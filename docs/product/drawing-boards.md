@@ -47,7 +47,9 @@ pannello Tavole di VectorCraft:
   vista) segnata; un clic porta la vista su una tavola e la sceglie;
 - il **nome**, **X**, **Y**, la **larghezza** e l'**altezza** della tavola
   scelta; X e Y la spostano col disegno che le sta sopra se la casella «Il
-  disegno va con la tavola» è spuntata;
+  disegno va con la tavola» è spuntata. Un valore confermato, o lasciato uscendo
+  dal campo, entra subito nel disegno, senza finestre; chiudendo Fub si aspetta
+  che ci sia entrato;
 - i pulsanti **Nuova tavola**, **Duplica tavola** (col disegno secondo la
   casella; la copia si chiama «… copia»), **Elimina tavola**, **Elimina le
   tavole vuote**, **Sposta su** e **Sposta giù** (l'ordine delle tavole nel

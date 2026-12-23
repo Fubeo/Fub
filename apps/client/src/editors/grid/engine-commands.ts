@@ -106,7 +106,7 @@ export const commandsMethods = {
     }
     if (this._triedFirst(() => { if (!this._command(id, params, after)) after?.(false); }, { moves: !this._changes(id), drop: () => after?.(false) })) return true;
     if (SORTS.has(id) && this._sortRegion(id, params)) return true;
-    this._finishEditing(true, "input", false);
+    this._closeWriting();
     this._give(id, params, false, undefined, HISTORY_RETRIES, after);
     return true;
   },
@@ -120,7 +120,7 @@ export const commandsMethods = {
     const range = this._selectedRange();
     if (this._others.length || range.rowStart !== range.rowEnd || range.columnStart !== range.columnEnd) return false;
     if (!this._serves("selection.currentRegion")) return false;
-    this._finishEditing(true, "input", false);
+    this._closeWriting();
     const moves = this._moves;
     const viewed = this._readOnly;
     const asked = this._commandSelection();
@@ -334,7 +334,8 @@ export const commandsMethods = {
     enterValues(entering.map((item) => item.text), this._life);
   },
 
-  /// Con `done`, il rifiuto va a chi aspetta invece che nell'avviso. Torna
+  /// Con `done`, il rifiuto va a chi aspetta invece che nell'avviso; con
+  /// `failed`, a chi ne ridice anche il testo (`_writeObjectNow`). Torna
   /// `false` se la risposta non vale più per la sessione di adesso (riaperta,
   /// o con celle scritte nel frattempo) e non si è applicata.
   async _giveNow(
@@ -347,11 +348,15 @@ export const commandsMethods = {
     moves: number,
     done?: (run: GridRun) => void,
     viewed = false,
+    failed?: (reason: string) => void,
   ): Promise<boolean> {
     const host = this._options.grid;
     const state = this._bytes;
     const current = () => !this._destroyed && epoch === this._bytesEpoch && edits === this._editEpoch && this._bytes === state;
-    if (!host || !state || !current()) return false;
+    if (!host || !state || !current()) {
+      this._publishSkipped(epoch, ticket);
+      return false;
+    }
     let outcome: GridCommandOutcome;
     let session: GridBytesSession;
     try {
@@ -390,6 +395,10 @@ export const commandsMethods = {
       // guarda, non con la prosa inglese del motore.
       const refusal = gridRefusalOf(error);
       const reason = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
+      if (failed) {
+        failed(reason);
+        return true;
+      }
       if (this._writes(command.id)) this._refusedWrite(reason, null);
       if (done) {
         done(refusal ? { ok: false, error: reason, refusal } : { ok: false, error: reason });
@@ -403,7 +412,9 @@ export const commandsMethods = {
     state.session = session;
     this._shownSession = session;
     this._commands = outcome.commands;
-    this._bytesMessage = null;
+    // Il testo di una casella l'avviso di prima lo ha tolto quando si è dato:
+    // ciò che è stato detto dopo resta.
+    if (!failed) this._bytesMessage = null;
     this._options.onCommands?.();
     // Il colore di una linguetta cambia senza cambiare i fogli: il piede lo
     // rilegge (rinomine, inserimenti e spostamenti li rilegge da sé).
@@ -521,7 +532,9 @@ export const commandsMethods = {
     ) return;
     if (!sameSheet) {
       // Ciò che si sta scrivendo resta nella sua cella, sul foglio di prima.
-      this._finishEditing(true, "input", false);
+      this._closeWriting();
+      // La chiave di un oggetto vale per il suo foglio.
+      this._selectedObject = null;
       this._sheetIndex = index;
       this._selection = next;
       this._showSheet(true);
@@ -623,6 +636,13 @@ export const commandsMethods = {
     this._unpublished = [];
     this._publishJournal(this._confirmedJournal, origin);
     return true;
+  },
+
+  /// Una scrittura che non parte, perché una prima di lei non è entrata: se è
+  /// l'ultima data, ciò che il provider ha già confermato va al documento lo
+  /// stesso.
+  _publishSkipped(this: GridEngine, epoch: number, ticket: number): void {
+    if (!this._destroyed && epoch === this._bytesEpoch && this._bytes) this._publishConfirmed(ticket, "input");
   },
 };
 export type CommandsMethods = typeof commandsMethods;

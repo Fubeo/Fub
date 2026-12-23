@@ -18,7 +18,7 @@ import { coordinateAt, normalizedSelection, positionOf, type GridPosition, type 
 import { type GridCellPatch } from "./operation";
 import { cellA1, type GridRange } from "./merges";
 import { fadeInValue } from "./grid-motion";
-import { keyPosition, localInput, refusedText, shownText, writtenValue } from "./workbook";
+import { keyPosition, localInput, refusedText, shownText, wholeText, writtenValue } from "./workbook";
 import { samePosition, tableRange } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { unknownFunction, type UnknownFunction } from "./funzioni";
@@ -136,7 +136,7 @@ export const writeMethods = {
     this._copied = null;
     this._copyMark = null;
     const refuse = (reason: string): false => {
-      this._refuseWrite(reason, refusedText(writes, this._decimal));
+      this._refuseWrite(reason, refusedText(writes, this._decimal), wholeText(writes, this._decimal));
       return false;
     };
     if (this._layout.behind()) return refuse(t("grid.draft.moved"));
@@ -290,8 +290,10 @@ export const writeMethods = {
     }
     if (!this._windowAt(editing.position)) return;
     const now = localInput(this._workbookCell(editing.position)?.bytes.input ?? "", this._decimal);
-    if (now === editing.original || now === editing.theirs) return;
-    if (now === editing.draft) {
+    if (now === editing.theirs || (now === editing.original && editing.theirs === null)) return;
+    // Le due mani hanno scritto lo stesso, o chi l'aveva cambiata l'ha rimessa:
+    // non c'è più niente da scegliere.
+    if (now === editing.draft || now === editing.original) {
       editing.original = now;
       editing.theirs = null;
       this._draftNotice.hidden = true;
@@ -304,7 +306,14 @@ export const writeMethods = {
   },
 
   /// «Tieni la tua»: la bozza resta, e confermata scrive sopra la cella nuova.
+  /// Come `_takeTheirs`, vale anche per la casella di testo che si scrive.
   _keepDraft(this: GridEngine): void {
+    const box = this._objectText;
+    if (box && box.theirs !== null) {
+      this._takeObjectText(box, box.theirs);
+      box.field.focus({ preventScroll: true });
+      return;
+    }
     const editing = this._editing;
     if (!editing || editing.theirs === null) return;
     editing.original = editing.theirs;
@@ -316,6 +325,11 @@ export const writeMethods = {
 
   /// «Prendi quella nuova»: la bozza si chiude e la cella mostra ciò che c'è.
   _takeTheirs(this: GridEngine): void {
+    if (this._objectText && this._objectText.theirs !== null) {
+      this._finishObjectText(false);
+      this._viewport.focus({ preventScroll: true });
+      return;
+    }
     if (this._editing?.theirs === null) return;
     this._finishEditing(false, "input");
   },

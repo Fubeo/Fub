@@ -57,6 +57,8 @@ const { createFakeHost } = await import("../../host/fake");
 const { documentSessions } = await import("../../state/document-session");
 const { state: shell } = await import("../../state/store");
 const { mountVectorSurface } = await import("./surface");
+const { InViaggio } = await import("./motore/in-viaggio");
+const { recordBeforeSwitchOff } = await import("../../state/before-switch-off");
 const { registerComponentRow } = await import("../../ui/commands");
 const { waiter, FIRST_IMPORT_MS } = await import("../../test-wait");
 
@@ -173,6 +175,38 @@ describe("il motore e la pagina Componenti", () => {
     await waitFor("il Rettangolo del motore acceso", () => acceso() === "motore:rectangle");
     // Il primo ingresso del Completo carica i suoi pezzi: le attese dicono cosa
     // manca prima che il test scada.
+  }, 3 * FIRST_IMPORT_MS);
+
+  it("chi spegne il motore fa registrare prima questo disegno, finché il riquadro vive", async () => {
+    const surface = mount();
+    await settle();
+    const registra = vi.spyOn(documentSessions, "recordHeld").mockResolvedValue([{ doc: DOC, reason: "è rimasto fuori" }]);
+    expect(await recordBeforeSwitchOff(["fub.graph"])).toEqual([]);
+    expect(registra).not.toHaveBeenCalled();
+    expect(await recordBeforeSwitchOff(["fub.motore-vettoriale"])).toEqual([{ doc: DOC, reason: "è rimasto fuori" }]);
+    expect(registra).toHaveBeenCalledWith(DOC);
+    surface.destroy();
+    mounted = [];
+    expect(await recordBeforeSwitchOff(["fub.motore-vettoriale"])).toEqual([]);
+  });
+
+  it("anche montata a pezzi (`lazy.ts`, `vector-source.ts`) la superficie dice le scritture in viaggio", async () => {
+    const { mountVectorSurfaceLazily } = await import("./lazy");
+    const surface = mountVectorSurfaceLazily(
+      { paneId: "pigro", documentId: DOC, parent },
+      { onChange: () => {}, onSelectionChange: () => {}, fonts: NO_FONTS },
+    );
+    mounted.push(surface);
+    // Prima del pezzo: niente in viaggio, e chi aspetta passa.
+    expect(surface.buffer!.inFlight!.any()).toBe(false);
+    await surface.buffer!.inFlight!.landed();
+    surface.buffer!.setDoc(documentSessions.text(DOC)!);
+    await waitFor("il disegno montato", () => parent.querySelector(".draw-editor") !== null);
+    const viaggi: unknown[] = [];
+    const parte = vi.spyOn(InViaggio.prototype, "any").mockImplementation(function (this: unknown) { viaggi.push(this); return true; });
+    expect(surface.buffer!.inFlight!.any()).toBe(true);
+    expect(viaggi).toHaveLength(1);
+    parte.mockRestore();
   }, 3 * FIRST_IMPORT_MS);
 
   it("tanti cambi di fila: una riapertura alla volta, vince l'ultimo", async () => {

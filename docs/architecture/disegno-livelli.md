@@ -83,10 +83,22 @@ client.
 
 Il livello corrente sta nel client, nella sessione del documento
 (`apps/client/src/editors/spatial/livello-corrente.ts`): una cella per
-`DocumentSession`, per chiave del livello (id di Fub, o `@posto`), condivisa
-dagli editor sullo stesso documento e mai scritta nel file né nella sessione
-del motore, che `Banco::ripristina` rifà a ogni comando. Un livello sparito non
-svuota la cella: finché manca si usa il più alto né nascosto né bloccato.
+`DocumentSession`, per chiave del livello (id di Fub, o `@posto` col testo in cui
+vale), condivisa dagli editor sullo stesso documento e mai scritta nel file né
+nella sessione del motore, che `Banco::ripristina` rifà a ogni comando. Un
+livello senza id si ritrova in un testo nuovo con la regola della selezione
+(`tools/editor/follow-layer.ts`,
+[la scelta segue i suoi oggetti](disegno-strumenti.md)): lui o nessuno. Un
+livello sparito o che non si riconosce non svuota la cella: finché manca si usa
+il più alto né nascosto né bloccato. Un menu o una finestra aperti ricordano il
+loro livello allo stesso modo e, se non c'è più, non cambiano niente e lo dicono
+(`draw.layer.gone`). Il motore conosce i livelli solo per id: se quello corrente
+non ne ha uno, la Penna, l'Evidenziatore e le forme del Semplice disegnano senza
+motore e gli danno un id nello stesso passo; gli strumenti del Completo
+(`motore:…`), Rettangolo compreso, si fermano, e l'avviso ha un pulsante
+(`draw.layer.prepare`) che dà l'id in un passo suo, senza altro cambio
+(`motore/livello-gesto.ts`). L'avviso ha un posto solo e si ritira quando il
+livello, lo strumento o l'editor non sono più quelli. Il Pennello tondo non porta il livello corrente.
 Sposta sul livello corrente (`object.arrange.sendToCurrentLayer`, famiglia
 `nucleo`) riceve l'id nel `value` (`layer`); il ponte lo toglie prima del motore
 (`famiglie/nucleo.rs`), lo risolve sui livelli della copia e lo mette come

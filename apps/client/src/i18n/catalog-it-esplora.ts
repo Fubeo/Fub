@@ -560,6 +560,7 @@ export const IT_ESPLORA = {
 "components.refused.core": "«{name}» è sempre acceso: senza, Fub non funziona.",
 "components.refused.unknown": "Fub non conosce il componente «{name}».",
 "components.refused.required": "«{name}» serve a {names}.",
+"components.refused.held": "Non si è spento niente, perché del lavoro aperto non si è registrato: {reason}.",
 "components.refused.profile": "Fub non conosce il profilo «{name}».",
 "components.failed": "Scelta non applicata: {reason}",
 "components.unreadable": "I componenti di questo vault non si leggono, per ora.",

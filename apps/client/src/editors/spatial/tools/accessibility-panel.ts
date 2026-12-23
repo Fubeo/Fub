@@ -68,6 +68,9 @@ export interface AccessPanelOptions {
   onFix(problem: Problem): void;
   /// Scrive la descrizione `text` dell'immagine `key`, già pulita.
   onDescribe(key: string, text: string): void;
+  /// L'immagine di cui si scriveva la descrizione non c'è più, o ne ha già una:
+  /// `text` è rimasto fuori.
+  onDescribeLost?(text: string): void;
   /// Dichiara decorativa l'immagine `key`.
   onDecorative(key: string): void;
   /// Sposta l'oggetto `key` nell'ordine di lettura, dopo il vicino seguente
@@ -81,6 +84,10 @@ export interface AccessPanelOptions {
 export interface AccessPanel {
   readonly element: HTMLElement;
   update(view: AccessView): void;
+  /// Il disegno è cambiato da fuori, prima di `update`: `now` dà la chiave di
+  /// adesso di un'immagine, `null` se non c'è più o non si sa quale sia. La
+  /// descrizione che si sta scrivendo resta alla sua immagine.
+  follow(now: (key: string) => string | null): void;
   /// Il fuoco va al primo problema, o all'ordine di lettura se non ce ne
   /// sono.
   focus(): void;
@@ -176,6 +183,9 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
   let drawn = "";
   /// La descrizione in scrittura: l'immagine e il campo.
   let describing: { readonly key: string; readonly field: HTMLInputElement } | null = null;
+  /// I problemi si ridisegnano da fuori: il campo che si sposta perde il fuoco, e
+  /// non si chiude.
+  let settling = false;
 
   const editable = (): boolean => view?.editable ?? false;
   const nameOf = (key: string | null): string => (key === null || view === null ? (key ?? "") : view.nameOf(key));
@@ -361,7 +371,7 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
   /// Chiude il campo della descrizione; se `write`, la descrizione scritta
   /// vale. Con `refocus` il fuoco torna sulla riga.
   const finishDescribing = (write: boolean, refocus = true): void => {
-    if (describing === null) return;
+    if (describing === null || settling) return;
     const { key, field } = describing;
     describing = null;
     const text = cleanName(field.value);
@@ -372,6 +382,17 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
       row?.querySelector<HTMLElement>('[data-action="describe"]')?.focus({ preventScroll: true });
     }
     if (write && text !== "") options.onDescribe(key, text);
+  };
+
+  /// L'immagine della descrizione in scrittura non c'è più, o non ne ha più
+  /// bisogno: il campo se ne va, e ciò che c'era scritto si dice.
+  const loseDescribing = (): void => {
+    if (describing === null) return;
+    const { field } = describing;
+    describing = null;
+    if (document.activeElement === field) heading.focus({ preventScroll: true });
+    const text = cleanName(field.value);
+    if (text !== "") options.onDescribeLost?.(text);
   };
 
   life.listen(list, "click", (event) => {
@@ -604,18 +625,23 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
 
   return {
     element,
+    follow(now) {
+      const key = describing === null ? null : now(describing.key);
+      if (key === null) loseDescribing();
+      else describing = { key, field: describing!.field };
+    },
     update(next) {
       const before = view;
       view = next;
       // La descrizione in scrittura resta finché la sua immagine ha il
       // problema; il resto si ridisegna.
-      if (describing !== null && !next.problems.some((problem) => problem.code === "S012" && problem.key === describing!.key)) {
-        const { field } = describing;
-        describing = null;
-        if (document.activeElement === field) heading.focus({ preventScroll: true });
-      }
+      if (describing !== null && !next.problems.some((problem) => problem.code === "S012" && problem.key === describing!.key)) loseDescribing();
+      const typing = describing !== null && document.activeElement === describing.field;
+      settling = true;
       if (before?.problems !== next.problems && next.problems.length <= PAGE) shown = PAGE;
       renderProblems(false);
+      settling = false;
+      if (typing && document.activeElement !== describing?.field) describing?.field.focus({ preventScroll: true });
       if (next.selected !== followed) {
         followed = next.selected;
         if (next.selected !== null && indexOf(next.selected) >= 0) active = next.selected;

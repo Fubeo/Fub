@@ -32,6 +32,7 @@ export const sheetsMethods = {
     const moved = this._seeLayout() ? this._editing : null;
     this._showSheet(top, loaded);
     if (moved && this._editing) this._loseMoved(this._editing);
+    this._checkObjectText();
     if (!loaded) this._footerSelection();
     this._options.onView?.();
   },
@@ -140,8 +141,7 @@ export const sheetsMethods = {
       // Il piede l'ha già segnata.
       drop: () => { if (!this._destroyed) this._sheetTabs?.footer.select(this.activeSheetId() ?? ""); },
     })) return;
-    this._finishEditing(true, "input", false);
-    this._finishObjectText(false);
+    this._closeWriting();
     this._selectedObject = null;
     this._sheetIndex = index;
     this._selection = { anchor: { row: 0, column: 0 }, focus: { row: 0, column: 0 } };

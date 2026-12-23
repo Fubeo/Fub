@@ -15,6 +15,8 @@ const IT = {
   crashed: "Riaperto dopo un guasto del motore",
   draftKept: "Una bozza di una versione precedente è da parte",
   cellsLost: "Le celle scelte sono cambiate: sceglile di nuovo. Il documento è rimasto com'era.",
+  reopenedTyping: "Il documento si è riaperto mentre scrivevi: le ultime lettere non ci sono.",
+  storyLost: "Il testo in cui scrivevi non c'è più: il cursore è lì vicino. Il documento è rimasto com'era.",
   choiceLost: "Ciò che hai scelto si è spostato mentre scrivevi: sceglilo di nuovo.",
 } as const;
 
@@ -28,6 +30,8 @@ const EN: Record<keyof typeof IT, string> = {
   crashed: "Reopened after an engine failure",
   draftKept: "A draft of an earlier version is kept aside",
   cellsLost: "The selected cells have changed: select them again. The document is as it was.",
+  reopenedTyping: "The document reopened while you were typing: the last letters are not in it.",
+  storyLost: "The text you were writing in is gone: the caret is close by. The document is as it was.",
   choiceLost: "What you selected moved while you were typing: select it again.",
 };
 

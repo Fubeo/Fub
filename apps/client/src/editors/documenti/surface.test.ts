@@ -741,6 +741,87 @@ describe("scrivere nel documento (T24)", () => {
     two.surface.destroy();
   });
 
+  describe("la casella dove sta il cursore, tolta da un altro riquadro", () => {
+    const inBox: DocPos = { story: { part: 7 }, path: [0], off: 2 };
+    const body = (off: number): DocSelection => ({ anchor: { story: "body", path: [0], off }, focus: { story: "body", path: [0], off } });
+    const setup = async () => {
+      let ctx!: DxPartContext;
+      let other!: DxPartContext;
+      const h = host();
+      const one = mount({ parts: [...input.parts, { name: "prova", mount: (context) => ((ctx = context), () => {}) }] }, undefined, h);
+      const two = mount({ parts: [{ name: "prova", mount: (context) => ((other = context), () => {}) }] }, undefined, h, "pane:2");
+      await opened(one.root);
+      await opened(two.root);
+      ctx.pane.setSelection({ anchor: inBox, focus: inBox });
+      await ctx.doc.caret();
+      expect(ctx.pane.selection()?.focus).toEqual(inBox);
+      clearHistory();
+      const ime = one.root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+      return {
+        ctx,
+        ime,
+        /** Il riquadro 2 la toglie, e scrive in fondo. */
+        remove: async () => {
+          one.worker().dropStories();
+          await other.doc.cmd("text.insert", { text: "b" }, { selection: body(19) });
+        },
+        press: (key: string, init: KeyboardEventInit = {}) => ime.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })),
+        text: async () => new TextDecoder().decode(await ctx.file.bytes()),
+        notices: () => recentNotices().map(({ text: said, times }) => [said, times]),
+        close: () => {
+          one.surface.destroy();
+          two.surface.destroy();
+        },
+      };
+    };
+    const told = [[dxText("storyLost"), 1]];
+
+    it("da fermo: il cursore si disegna nel corpo; la prima lettera non si scrive e lo si dice, poi si riparte da lì", async () => {
+      const { ctx, ime, remove, text, notices, close } = await setup();
+      await remove();
+      await vi.waitFor(() => expect(ctx.pane.selection()).toEqual(body(3)), { timeout: 2000 });
+      expect(ctx.pane.caret()?.selection).toEqual(body(3));
+      expect(ctx.pane.caret()?.caret).not.toBeNull();
+      expect(notices()).toEqual([]);
+      type(ime, "x");
+      type(ime, "y");
+      await ctx.doc.state([]);
+      expect(await text()).toBe("Cara Anna ti scrivob");
+      expect(notices()).toEqual(told);
+      type(ime, "z");
+      await ctx.doc.state([]);
+      expect(await text()).toBe("Carza Anna ti scrivob");
+      expect(notices()).toEqual(told);
+      close();
+    });
+
+    it("prima che il riquadro se ne accorga: ciò che si batte non finisce altrove", async () => {
+      const { ctx, ime, remove, text, notices, close } = await setup();
+      await remove();
+      type(ime, "x");
+      type(ime, "y");
+      await ctx.doc.state([]);
+      expect(await text()).toBe("Cara Anna ti scrivob");
+      expect(ctx.pane.selection()).toEqual(body(3));
+      expect(notices()).toEqual(told);
+      close();
+    });
+
+    it("nemmeno dopo un tasto che muove il cursore o sceglie tutto", async () => {
+      for (const [key, init] of [["ArrowRight", {}], ["a", { ctrlKey: true }]] as const) {
+        const { ctx, ime, remove, press, text, notices, close } = await setup();
+        await remove();
+        press(key, init);
+        type(ime, "x");
+        await ctx.doc.state([]);
+        expect(ctx.pane.selection()?.focus.story).toBe("body");
+        expect(await text()).toBe("Cara Anna ti scrivob");
+        expect(notices()).toEqual(told);
+        close();
+      }
+    });
+  });
+
   describe("celle scelte perse da fermo, perché un altro riquadro ha scritto", () => {
     /** Il riquadro 1 ha scelto le celle, il 2 scrive «b» in fondo e i nomi non valgono più: l'1 ha un cursore che nessuno ha messo lì. */
     const lost = async () => {

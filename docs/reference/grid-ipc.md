@@ -111,7 +111,9 @@ Una finestra porta fino a 1.024 tabelle; il libro fino a 4.096 nomi; un nome
 di tabella, di stile o definito è al massimo di 255 byte. Una finestra porta
 fino a 1.024 oggetti; il disegno di un grafico è al massimo di 1 MiB, i byte
 di un'immagine di 3 MiB in base64 (soltanto PNG, JPEG, GIF, BMP, WebP e SVG),
-il testo di una forma di 64 KiB; la richiesta elenca fino a 256 impronte di
+il testo di una forma di 32.768 caratteri (128 KiB): un comando ne scrive
+32.767, e chi ne riceve uno in più sa che nel file continua e non lo modifica;
+la richiesta elenca fino a 256 impronte di
 64 byte al più.
 
 Il registro conserva ownership e disposer per ogni binding. L'unload ritira il

@@ -2,6 +2,7 @@
 // createDrawEditor (`../editor.ts`): lavora sul contesto che i pezzi
 // condividono.
 
+import { perduta } from "../../motore/in-viaggio";
 import { modifierName } from "../../../../ui/commands";
 import { promptForm } from "../../../../ui/form-dialog";
 import type { MenuItem } from "../../../../ui/menu";
@@ -34,6 +35,7 @@ import {
 } from "../layers";
 import { BAR_FEATURES } from "./constants";
 import type { EditorContext } from "./context";
+import { ricorda } from "./follow-layer";
 import { checkedGrid, layerRefusal, layerState, layerTitle, union } from "./helpers";
 import type { Op } from "../../scene/ops";
 import { elementChildren } from "../../scene/model";
@@ -81,6 +83,8 @@ export interface LayersGridContext {
   /// livello di chiave `key` diventa quello corrente, e lo si annuncia.
   chooseLayerKey: (key: string) => void;
   intoItems: () => MenuItem[];
+  /// Porta gli oggetti scelti in cima a un livello, dove si vedevano.
+  moveIntoLayer: (layer: LayerInfo) => void;
   changeGrid: (next: Grid) => void;
   pageItems: () => MenuItem[];
 }
@@ -89,7 +93,7 @@ export interface LayersGridContext {
 export function installLayersGrid(ctx: EditorContext): void {
   const {
     has, suggestions, indexer, boardsNow, editable, currentIndex, newIds, announce, showGrid, docUnit, stepNow, lengthText, lengthSpoken,
-    turnView, outlineNow, syncProperties, currentLayer, choose, syncLayers, commit, cancelGesture, touchSettings, effectsExtent, keptLook, selectedUnits, followSelection, arranging, arrange, options
+    turnView, outlineNow, syncProperties, currentLayer, choose, commit, cancelGesture, touchSettings, effectsExtent, keptLook, selectedUnits, followSelection, arranging, arrange, options
   } = ctx;
   // --- Livelli -----------------------------------------------------------------
 
@@ -110,14 +114,7 @@ export function installLayersGrid(ctx: EditorContext): void {
       return false;
     }
     // Il livello corrente è già quello di dopo quando l'editor si rinfresca.
-    const before = ctx.chosen;
-    if (key !== null) ctx.chosen = { key, at: ctx.chosen?.at ?? 0 };
-    if (commit(label, asGesture(arranged.ops)) === null) {
-      ctx.chosen = before;
-      syncLayers();
-      return false;
-    }
-    return true;
+    return commit(label, asGesture(arranged.ops), key) !== null;
   };
   ctx.writeLayers = writeLayers;
 
@@ -150,12 +147,12 @@ export function installLayersGrid(ctx: EditorContext): void {
     }
     const engine = ctx.engine;
     const text = engine.normalized;
-    void porta.comando(write.request).then((esito) => {
+    const lavoro = porta.comando(write.request).then((esito): string | null | void => {
       if (ctx.disposed || !editable()) return;
       // Mentre il motore rispondeva il disegno è cambiato: l'esito parla del disegno di prima.
       if (ctx.engine !== engine || engine.normalized !== text) {
         announce(t("draw.livelli.cambiato"));
-        return;
+        return perduta(t("draw.livelli.cambiato"));
       }
       switch (esito.kind) {
         case "nativo":
@@ -174,6 +171,7 @@ export function installLayersGrid(ctx: EditorContext): void {
           if (writeLayers(write.label, { ops: esito.ops, keys: [] }, write.engineKey(esito.ops))) announce(write.said());
       }
     });
+    void ctx.options.motore?.inViaggio?.segue(lavoro, (motivo) => motivo ?? null);
   };
   ctx.layerWrite = layerWrite;
 
@@ -216,6 +214,18 @@ export function installLayersGrid(ctx: EditorContext): void {
   }
   ctx.layerFlag = flagWrite;
 
+  /// `run` sul livello `layer`, che un menu aperto o una finestra nominano: lo
+  /// si ritrova nel disegno di adesso, che intanto può essere cambiato. Se non
+  /// c'è più non si fa niente, e lo si dice.
+  const sulLivello = (layer: LayerInfo, run: (now: LayerInfo) => void): (() => void) => {
+    const ritrova = ricorda(ctx, layer);
+    return () => {
+      const now = ritrova();
+      if (now === null) announce(t("draw.layer.gone", { name: layerTitle(layer) }));
+      else run(now);
+    };
+  };
+
   /// Sceglie il livello corrente; se lì non si disegna, lo dice subito.
   function chooseLayer(layer: LayerInfo): void {
     if (!has("layers")) return;
@@ -253,22 +263,21 @@ export function installLayersGrid(ctx: EditorContext): void {
       return;
     }
     ctx.asking = true;
+    // Mentre la finestra è aperta il disegno può cambiare: il nome va al
+    // livello di cui si parlava.
+    let name = "";
+    const rename = sulLivello(layer, (now) => {
+      if (name === now.name) announce(t("draw.unchanged"));
+      else layerWrite(renameWrite(now, name, true));
+    });
     try {
       const answer = await promptForm({
         title: t("draw.layer.rename.dialog"),
         fields: [{ id: "name", label: t("draw.layer.name"), value: layer.name, kind: "text", required: true, maxLength: MAX_LAYER_NAME }],
       });
       if (answer === null || ctx.disposed || !editable()) return;
-      const name = layerName(answer.name ?? "");
-      // Mentre la finestra era aperta il disegno può essere cambiato: vale il
-      // livello che ha ancora la stessa chiave.
-      const now = currentIndex().layers.find((other) => keyOf(other) === keyOf(layer));
-      if (name === "" || now === undefined) return;
-      if (name === now.name) {
-        announce(t("draw.unchanged"));
-        return;
-      }
-      layerWrite(renameWrite(now, name, true));
+      name = layerName(answer.name ?? "");
+      if (name !== "") rename();
     } finally {
       ctx.asking = false;
     }
@@ -423,7 +432,7 @@ export function installLayersGrid(ctx: EditorContext): void {
 
   /// La voce della maschera di ritaglio del livello: Crea o Rilascia secondo il file; spenta su un
   /// livello bloccato (o di sola lettura) e, per crearla, su un livello vuoto.
-  const clipItem = (current: LayerInfo, name: string, frozen: DrawKey | null): MenuItem => {
+  const clipItem = (current: LayerInfo, name: string, frozen: DrawKey | null, lui: (run: () => void) => () => void): MenuItem => {
     const model = ctx.engine.model!;
     const group = chosenGroup();
     if (group !== null) {
@@ -442,7 +451,7 @@ export function installLayersGrid(ctx: EditorContext): void {
     return {
       label: t(clips ? "draw.livelli.ritaglio.rilascia" : "draw.livelli.ritaglio.crea", { name }),
       ...(off === null ? {} : { disabled: true, description: t(off) }),
-      run: () => toggleLayerClip(),
+      run: lui(toggleLayerClip),
     };
   };
 
@@ -462,11 +471,17 @@ export function installLayersGrid(ctx: EditorContext): void {
         checked,
         selected: checked,
         ...(state === "" ? {} : { description: state }),
-        run: () => chooseLayer(layer),
+        run: sulLivello(layer, chooseLayer),
       });
     }
     items.push({ label: t("draw.layer.new"), separator: true, run: () => addLayer() });
     if (current === null) return items;
+    // I comandi nominano il livello di adesso: se intanto il corrente è un
+    // altro, tornano a quello.
+    const lui = (run: () => void): (() => void) => sulLivello(current, (now) => {
+      if (now.path[0] !== currentLayer()?.path[0]) choose(now);
+      run();
+    });
     const name = layerTitle(current, LAYER_IN_COMMAND);
     const lone = layers.length < 2;
     const frozen = layerFrozen(current);
@@ -474,24 +489,24 @@ export function installLayersGrid(ctx: EditorContext): void {
       {
         label: t("draw.layer.rename", { name }),
         ...(frozen === null ? {} : { disabled: true, description: t(frozen) }),
-        run: () => void renameLayer(),
+        run: lui(() => void renameLayer()),
       },
-      { label: t(current.hidden ? "draw.layer.show" : "draw.layer.hide", { name }), run: () => hideLayer(!current.hidden) },
-      { label: t(current.locked ? "draw.layer.unlock" : "draw.layer.lock", { name }), run: () => lockLayer(!current.locked) },
-      { label: t("draw.layer.up", { name }), disabled: !canShiftLayer(layers, current, "up"), run: () => shiftLayer("up") },
-      { label: t("draw.layer.down", { name }), disabled: !canShiftLayer(layers, current, "down"), run: () => shiftLayer("down") },
+      { label: t(current.hidden ? "draw.layer.show" : "draw.layer.hide", { name }), run: lui(() => hideLayer(!current.hidden)) },
+      { label: t(current.locked ? "draw.layer.unlock" : "draw.layer.lock", { name }), run: lui(() => lockLayer(!current.locked)) },
+      { label: t("draw.layer.up", { name }), disabled: !canShiftLayer(layers, current, "up"), run: lui(() => shiftLayer("up")) },
+      { label: t("draw.layer.down", { name }), disabled: !canShiftLayer(layers, current, "down"), run: lui(() => shiftLayer("down")) },
     );
     // Duplica e Appiattisci li fa solo il motore del Completo.
     if ((ctx.livelliMotore?.() ?? null) !== null) {
       const hiddenOthers = layers.some((other) => other.hidden && other.path[0] !== current.path[0]);
       items.push(
-        { label: t("draw.livelli.duplica", { name }), run: () => duplicateLayer() },
+        { label: t("draw.livelli.duplica", { name }), run: lui(duplicateLayer) },
         {
           label: t("draw.livelli.sottolivello", { name }),
           ...(frozen === null ? {} : { disabled: true, description: t(frozen) }),
-          run: () => addSublayer(),
+          run: lui(addSublayer),
         },
-        clipItem(current, name, frozen),
+        clipItem(current, name, frozen, lui),
         {
           label: t("draw.livelli.raccogli"),
           disabled: ctx.selection.length === 0,
@@ -508,7 +523,7 @@ export function installLayersGrid(ctx: EditorContext): void {
               : hiddenOthers
                 ? { description: t("draw.livelli.appiattisci.scarta") }
                 : {}),
-          run: () => flattenLayer(),
+          run: lui(flattenLayer),
         },
       );
     }
@@ -533,7 +548,7 @@ export function installLayersGrid(ctx: EditorContext): void {
         danger: true,
         disabled: lone || current.locked,
         ...(lone ? { description: t("draw.layer.delete.last") } : current.locked ? { description: t("draw.layer.delete.locked") } : {}),
-        run: () => deleteLayer(),
+        run: lui(deleteLayer),
       },
     );
     return items;
@@ -698,6 +713,8 @@ export function installLayersGrid(ctx: EditorContext): void {
     announce(`${plural(moving, "draw.moved_to_layer.one", "draw.moved_to_layer.other", { name })}${kept}`);
   }
 
+  ctx.moveIntoLayer = moveIntoLayer;
+
   /// Le voci di «Sposta in un livello», dalla cima: spento il livello che ha
   /// già tutti gli oggetti scelti, e quello bloccato o nascosto, che lo dice.
   const intoItems = (): MenuItem[] => {
@@ -712,7 +729,7 @@ export function installLayersGrid(ctx: EditorContext): void {
         label: layerTitle(layer),
         disabled: here || layerRefusal(layer) !== null,
         ...(description === "" ? {} : { description }),
-        run: () => moveIntoLayer(layer),
+        run: sulLivello(layer, moveIntoLayer),
       });
     }
     return items;

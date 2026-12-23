@@ -36,7 +36,7 @@ describe("view.livePaintGaps: Visualizza › Mostra spazi vuoti pittura dinamica
     const { ctx, comando } = fingi(() => lettura("#0000ff"));
     expect(ctx.spaziPitturaHandles()).toEqual([]);
     await attendi();
-    expect(comando).toHaveBeenCalledWith({ id: "livePaint.info", selection: ["g1"], value: {} });
+    expect(comando).toHaveBeenCalledWith({ id: "livePaint.info", selection: ["g1"], value: {} }, { nonScrive: true });
     expect(ctx.showHandles).toHaveBeenCalledTimes(1);
     expect(ctx.spaziPitturaHandles()).toHaveLength(2);
     await attendi();

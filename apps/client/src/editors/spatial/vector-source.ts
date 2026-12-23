@@ -416,6 +416,7 @@ export function withSourceMode(
       // Il sorgente manda ogni battuta subito; a tenere qualcosa è il disegno.
       pendingText: () => inner.buffer!.pendingText?.() ?? null,
       commitPending: () => inner.buffer!.commitPending?.(),
+      inFlight: inner.buffer!.inFlight,
       watchPending: (listener) => inner.buffer!.watchPending?.(listener) ?? (() => {}),
     },
     focus() {

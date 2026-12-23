@@ -20,6 +20,7 @@ Ogni strada che porta via la pagina ha il suo modo di non perderlo:
 | Chiudere o riaprire il vault | `state/vault-session.ts` | come sopra, ma serve il file scritto: una bozza non basta |
 | Cambiare vault | `state/vault-session.ts` | registrato e salvato prima; ciò che si scrive durante l'apertura si salva nel vault lasciato, e se non riesce si dice |
 | Chiudere una finestra di documento | `state/document-windows.ts` | ogni battuta è già alla finestra principale; la chiusura aspetta l'ultima conferma |
+| Spegnere un componente dalla pagina «Componenti» | `state/before-switch-off.ts` | registrato nel documento prima di spegnere; se non entra non si spegne niente, e lo si dice |
 | Ricaricare la pagina | `beforeunload` in `close-guard.ts` e nella finestra di documento | se manca una copia, o un campo aperto tiene del testo, le bozze partono subito e la webview chiede; altrimenti passa |
 | Processo ucciso o webview caduta | nessuno | resta la bozza: l'ultimo secondo può mancare, e manca ciò che una bozza non prende (il testo aperto su un disegno SVG, una formula, un campo aperto) |
 
@@ -129,7 +130,14 @@ catalogo non ha diventa la frase generale.
 La Modifica di Excalidraw (il testo sulla tela e la Sorgente prima della sua
 pausa) e il disegno SVG (il testo battuto, un tracciato aperto dal secondo clic)
 usano la stessa porta degli altri editor; l'SVG non ha `pendingText`, perché il
-testo è nel motore. `recordHeld`, al contrario di `settled`, dice se qualcosa è
+testo è nel motore. Ha anche le sue scritture in viaggio (`InViaggio`,
+`editors/spatial/motore/in-viaggio.ts`): un gesto finito o un comando chiesto al
+motore, come il nome di una tavola, finché la risposta non è nel documento. Un
+comando senza finestra è in viaggio dalla pressione, anche mentre la sua
+famiglia si carica (`eseguiVoce`, `completo/esegui.ts`); una finestra che
+aspetta la persona e una lettura (`lettura`, `nonScrive`) non ci sono mai. Una
+risposta che rifiuta, o che non arriva entro i 10 secondi del motore, ferma una
+chiusura sola, con la ragione. `recordHeld`, al contrario di `settled`, dice se qualcosa è
 rimasto fuori.
 
 ## La superficie che se ne va mentre Fub resta aperto
@@ -185,6 +193,18 @@ dopo quella bozza non c'è più. La bozza vale per la revisione del file su cui 
 nata, quindi un salvataggio riuscito mentre si scrive ancora la fa rifare sulla
 revisione nuova (`state/document-session-package.ts`).
 
+## Spegnere un componente
+
+Spento un componente, l'host chiude subito ciò che gli appartiene: un tracciato
+aperto nel motore vettoriale non si registra più. Chi tiene del lavoro in un
+componente lo dice con `beforeSwitchOff` (`state/before-switch-off.ts`), e la
+pagina «Componenti» fa registrare prima di applicare una scelta che lo spegne: il
+suo interruttore, un componente da cui dipende, un profilo, il supporto rimasto
+senza chi lo usa. Se qualcosa non entra non si spegne niente, con la ragione. Il
+disegno usa `recordHeld`, come chi chiude. Spento da un'altra parte (la CLI, MCP,
+un'altra finestra) è tardi: ciò che era aperto si perde, e un annuncio lo dice
+subito.
+
 ## I campi aperti
 
 Un campo che scrive fuori dal testo della sua superficie (il foglietto di un
@@ -200,6 +220,11 @@ chiusura: si resta e si dice, perché ripetere può voler dire altro (una rinomi
 sposterebbe il file due volte). Lo svuotamento di chi cambia vault è uno solo
 (`leave` in `state/vault-session.ts`), e la demo passa da lì. Un campo nuovo che
 tiene testo e scrive chiudendosi va dichiarato qui.
+
+I campi dei pannelli del disegno scrivono uscendone, e li conferma il fuoco tolto
+da chi chiude. Uno che tiene un valore rifiutato (un numero che non si legge,
+`aria-invalid`) non ha scritto: `tools/campi-rifiutati.ts` lo dichiara, la
+chiusura si ferma su di lui, ed Esc lascia il valore di prima.
 
 Anche i segni fatti su un PDF mentre il suo `.fubann` sta nascendo
 (`editors/pdf/annotation-session.ts`) sono un campo aperto: la sessione del

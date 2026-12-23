@@ -1,10 +1,10 @@
 //! L'intestazione, il piè di pagina e il numero di pagina della pagina del
 //! cursore, come li mostra «Layout» del vassoio (T27).
 //!
-//! Si legge la pagina che il cursore guarda (nel corpo la sua, in
-//! un'intestazione quella su cui si scrive): l'intestazione e il piè che
-//! quella pagina mostra davvero, anche se vengono da una sezione prima. Il
-//! testo esce solo se è «semplice», un paragrafo senza oggetti né formato
+//! Si legge la pagina che il cursore guarda (nel corpo, in una nota o in una
+//! casella la sua, in un'intestazione quella su cui si scrive): l'intestazione
+//! e il piè che quella pagina mostra davvero, anche se vengono da una sezione
+//! prima. Il testo esce solo se è «semplice», un paragrafo senza oggetti né formato
 //! suo: è quello che il campo del vassoio può riscrivere (`insert.header`
 //! con `text`) senza perdere niente. Il resto si modifica sulla pagina.
 
@@ -23,7 +23,10 @@ pub(crate) fn state(s: &Session, layout: &DocLayout) -> Value {
     let page = if s.sel.focus.story == StoryRef::Body {
         layout.page_of(&s.sel.focus)
     } else {
-        Some(s.page_hint)
+        // Una nota o una casella stanno su una pagina loro; un'intestazione è la
+        // stessa su molte, e vale quella che il riquadro ha detto.
+        let caret = layout.caret_on(&s.sel.focus, s.page_hint);
+        Some(caret.map_or(s.page_hint, |c| c.page))
     };
     let shown = page.and_then(|pg| layout.pages.get(pg));
     let header = shown.and_then(|pg| pg.header_story);

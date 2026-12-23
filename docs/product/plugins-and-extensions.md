@@ -65,7 +65,9 @@ in un avviso, «Togli» o «Tienili», finché non si risponde. La regola è
 dell'host (`components_map`, `components_apply`): la pagina chiede una prova e
 applica; la mappa la legge lo stato dei componenti di tutta l'app
 (`state/components.ts`), una volta per evento, anche quando la scelta arriva
-dalla CLI o da MCP. I permessi dei componenti inclusi restano sotto, in
+dalla CLI o da MCP. Prima di spegnere si registra il lavoro ancora aperto, come un
+tracciato o un testo che si scrive su un disegno; se non entra non si spegne
+niente, e l'avviso dice perché. I permessi dei componenti inclusi restano sotto, in
 «Permessi dei componenti inclusi».
 
 Il gruppo «Disegnare» comincia con tre righe in fila: «Disegni» (i file SVG), «Motore
