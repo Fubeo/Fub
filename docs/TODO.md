@@ -80,8 +80,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
 - media · Il testo non confermato si perde ancora senza avviso chiudendo la scheda o il riquadro che lo contiene, e con un clic fuori dai riquadri a comparsa e dalle finestre col velo (nota del disegno, collegamento), dove anche la X di Fub conta come clic sul velo (`kit/popover.ts`, `ui/dialogs.ts`)
-- lieve · Lavagna: Invio premuto su una scheda mentre la sua nota si carica non la attiva, nemmeno a caricamento finito (visto nel banco con la risposta rallentata, da provare)
-- lieve · Disegno: dopo Annulla o Ripeti, o quando un altro riquadro cambia il testo, un oggetto scelto che non ha un id può scambiarsi con un altro (per Annulla dovrebbe bastare `followSteps`; letto, da provare)
+- lieve · Disegno: il livello corrente senza un id si ritrova per posto, e dopo un testo arrivato da fuori può essere un altro: si disegna lì, e i comandi sui livelli agiscono su quello. È condiviso fra i riquadri (`chosenIn` in `spatial/tools/editor/controls.ts`; letto, da provare)
 - lieve · Documento Word: se il file viene cancellato da fuori mentre il motore tace, l'avviso dice che il testo è in bozza anche se l'ultimo tasto non c'è ancora; i fogli lo segnalano già (`lost`; letto, da provare)
 - lieve · Margine: la disposizione arriva all'host 250 ms dopo la modifica, e chiudendo o ricaricando subito il nome appena dato a una scheda si può perdere (`ui/margin/vault-layout.ts`; letto, da provare)
 - lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma; disegno: spegnere il motore vettoriale da Componenti chiude la sessione senza registrare un tracciato aperto (`editors/spatial/motore/apertura.ts`, letto nel codice)

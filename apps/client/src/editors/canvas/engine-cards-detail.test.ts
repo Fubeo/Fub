@@ -298,7 +298,7 @@ describe("il gesto su una scheda di file che non si mostra (T93)", () => {
     engine.destroy();
   });
 
-  it("una scheda in caricamento non apre il campo, e il gesto non fa niente finché la resa non arriva", () => {
+  it("una scheda in caricamento non apre il campo né il file, e il gesto non entra prima che la resa arrivi", () => {
     const { renderer } = stateRenderer({ n: "loading" });
     const opened: string[] = [];
     const { engine, host } = mounted(boardSource(), {
@@ -370,7 +370,7 @@ describe("il gesto su una scheda di file che non si mostra (T93)", () => {
     engine.destroy();
   });
 
-  it("un PDF in caricamento non apre il campo, e il doppio clic e Invio non fanno niente", () => {
+  it("un PDF in caricamento non apre il campo né il file", () => {
     const opened: string[] = [];
     const { engine, host } = mounted(boardSource(BOARD), {
       cards: pdfCards(() => new Promise<PdfEngine>(() => {})),
