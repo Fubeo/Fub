@@ -23,6 +23,7 @@ use std::cell::RefCell;
 use std::ptr::{self, NonNull};
 
 use wordcraft_doc::StoryRef;
+use wordcraft_layout::display::Band;
 
 use crate::api::{Docs, Failure, Handle, MAX_INPUT_BYTES};
 
@@ -208,6 +209,25 @@ pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
         let outcome = b
             .docs
             .display(handle, page as usize)
+            .map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// Come [`fub_display`] per la fascia della pagina fra le altezze `from` e `to`, in punti
+/// (la pagina intera se `to` non viene dopo `from`). Con `watch` diverso da 0 i comandi
+/// dopo dicono se la lista è cambiata (vedi [`Docs::display_in`]).
+#[no_mangle]
+pub extern "C" fn fub_display_in(handle: Handle, page: u32, from: f32, to: f32, watch: u32) -> i32 {
+    let band = (from < to).then_some(Band {
+        top: from,
+        bottom: to,
+    });
+    with_bridge(|b| {
+        let outcome = b
+            .docs
+            .display_in(handle, page as usize, band, watch != 0)
             .map(String::into_bytes);
         b.answer(outcome)
     })

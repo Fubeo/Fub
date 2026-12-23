@@ -50,5 +50,3 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   il lavoro fermo finché il manutentore non scrive `/clear` e poi
   `/fub-coder`; andare avanti nella stessa, che a ogni passo rilegge circa
   118 mila token. Consigliata: fermarsi e avvisare. Chiesta il 2026-12-21.
-- **Segnalare a WordCraft** i difetti trovati nel loro motore: vuol dire
-  scrivere nel loro progetto a nome di Fub. Chiesta il 2026-12-14.

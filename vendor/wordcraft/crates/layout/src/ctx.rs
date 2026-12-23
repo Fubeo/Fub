@@ -81,6 +81,8 @@ pub(crate) struct Ctx<'a> {
     /// Items re-placed as repeated table header rows so far, in the whole layout (see
     /// [`MAX_HEADER_ITEMS`]).
     pub(crate) header_repeats: usize,
+    /// The formatting resolved lately.
+    pub(crate) resolved: super::resolved::Resolved,
 }
 
 /// A paragraph going on from the line of the one before, whose mark is hidden (#3986): a copy of
@@ -282,7 +284,7 @@ impl Ctx<'_> {
     /// Whether `p`'s paragraph mark is hidden, with hidden text not shown: Word then shows the
     /// paragraph on one line with the next one (#3986). A section's closing mark never joins.
     pub(crate) fn mark_hidden(&self, p: &Paragraph, table_chr: Option<&CharProps>) -> bool {
-        !self.opts.show_hidden && p.section.is_none() && self.doc.styles.resolve_char_in(p.props.style.as_deref(), table_chr, &p.mark).hidden
+        !self.opts.show_hidden && p.section.is_none() && self.resolve_mark_hidden(p, table_chr)
     }
 
     /// Whether `p` shows none of its text (it has none, or all of it is hidden and not shown).
@@ -298,12 +300,12 @@ impl Ctx<'_> {
     pub(crate) fn has_label(&self, p: &Paragraph) -> bool {
         p.props
             .numbering
-            .or_else(|| self.doc.styles.resolve_para(&p.props).numbering)
+            .or_else(|| self.resolve_para(&p.props).numbering)
             .filter(|n| n.num != 0)
             .is_some_and(|n| self.numbering.shows_label(n.num, n.level))
     }
     pub(crate) fn next_label(&mut self, p: &Paragraph) -> Option<(String, Level)> {
-        let n = p.props.numbering.or_else(|| self.doc.styles.resolve_para(&p.props).numbering).filter(|n| n.num != 0)?;
+        let n = p.props.numbering.or_else(|| self.resolve_para(&p.props).numbering).filter(|n| n.num != 0)?;
         self.counters.next_label_indexed(&self.numbering, n.num, n.level)
     }
 
@@ -635,6 +637,7 @@ mod tests {
             hf: Arc::new(HfLinks::new(doc.sections())),
             alphas: Default::default(),
             header_repeats: 0,
+            resolved: Default::default(),
         };
 
         ctx.fitted_boxes(&p);

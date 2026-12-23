@@ -55,8 +55,24 @@ montano (`paneOnly`).
 - **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura
   dipinge le pagine da un'altezza sopra lo schermo a due sotto e lascia le
   tele di quelle oltre quattro sopra o cinque sotto. La lista di una pagina
-  si chiede al worker una volta; un'immagine o un carattere che arriva fa
-  ridipingere.
+  si chiede al worker una volta, e di nuovo quando un comando dice che è
+  cambiata; un'immagine o un carattere che arriva fa ridipingere.
+- **Le fasce** (`paint/bands.ts`): di una pagina più alta di 4000 punti (la
+  pagina sola di Scrittura) si chiede la lista della fascia che serve ai
+  tasselli in vista, con uno schermo di margine per lato, e la fascia nuova
+  quando ne resta mezzo: un tasto costa ciò che si vede, non il documento. Una
+  fascia ha intere, e nell'ordine della pagina, tutte le voci che ci si
+  vedono, quindi un tassello è lo stesso che dalla lista intera e fra due
+  fasce non c'è giunta. La carta ha una versione (`stamp`): i tasselli
+  dipinti da una fascia restano buoni con quella dopo finché la pagina non
+  cambia. Cursore, selezione, ricerca e clic vengono dal motore e delle
+  fasce non sanno niente; chi legge la pagina intera (accessibilità, gomma,
+  lazo) la chiede per una volta, senza farla seguire.
+- **La densità dei tasselli** (`paint/tiles.ts`): oltre `DX_MAXPX` pixel
+  dipende dalle misure della pagina, quindi un Invio in Scrittura la cambia
+  per tutta la pagina. Ogni tassello sta sempre dove lo mette la densità con
+  cui è dipinto: se cambia, quelli in vista si ridipingono e si spostano
+  insieme, gli altri si buttano.
 - **La banda di stato**: la pagina letta (quella a due quinti dell'altezza) e
   le parole del documento, più ciò che
   offrono le parti.
@@ -219,7 +235,9 @@ montano (`paneOnly`).
   (`editors/core/tab-exit.ts`): Esc concede per due secondi il Tab che porta
   il fuoco fuori, e lo dice al lettore di schermo, o l'impostazione
   `editor.tab-focus` lo fa uscire sempre. La copia per i lettori di schermo (`.dx-flow`) dà le righe delle
-  pagine in vista, rifatta 300 ms dopo l'ultima modifica: la lista di
+  pagine in vista, rifatta 300 ms dopo l'ultima modifica cambiando solo i
+  paragrafi diversi (una pagina lunga si legge a fasce, e fra due il motore
+  serve i tasti): la lista di
   disegno non ha titoli, elenchi o tabelle da dire. Il dito non c'è ancora.
 - **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e
   Proprietà nell'ispettore. Leggono dal motore (`review.changes`,

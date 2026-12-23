@@ -122,13 +122,13 @@ export function event<T extends object>(type: string, fields: T): Event & T {
 type Spot = { readonly page: number; readonly x: number; readonly y: number };
 
 /// Un riquadro vero sopra `sessions`, con il testo, l'intestazione e gli oggetti, e i gesti di chi scrive.
-export async function desk(sessions: PackageSessions<DocEngine>, id: string, paneId = "pane:1") {
+export async function desk(sessions: PackageSessions<DocEngine>, id: string, paneId = "pane:1", paintContext: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null = () => createFakeCanvas().ctx) {
   const parent = document.createElement("div");
   document.body.append(parent);
   let ctx!: DxPartContext;
   const surface = mountDocumentiSurface(RICH_PROFILE, { paneId, documentId: id, parent }, {
     sessions,
-    paintContext: () => createFakeCanvas().ctx,
+    paintContext,
     paintPath: fakePath,
     frame,
     observeSize: () => () => {},
@@ -160,7 +160,7 @@ export async function desk(sessions: PackageSessions<DocEngine>, id: string, pan
   const strike = (name: string, init: KeyboardEventInit = {}): void => void ime.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
   const type = (data: string): void => void ime.dispatchEvent(event("beforeinput", { inputType: "insertText", data, dataTransfer: null }));
   return {
-    ctx, surface, settled, pause, click, strike, type,
+    ctx, surface, root, settled, pause, click, strike, type,
     /** Preme e rilascia; con `to` trascina fin lì. */
     press: async (from: Spot, to: Spot | null = null, init: PointerEventInit = {}): Promise<void> => {
       await pause();

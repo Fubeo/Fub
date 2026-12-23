@@ -123,6 +123,7 @@ fn new_ctx<'a>(
         hf: Arc::new(HfLinks::new(doc.sections())),
         alphas: Default::default(),
         header_repeats: 0,
+        resolved: Default::default(),
     }
 }
 
@@ -450,6 +451,7 @@ fn prepare_section_end(pb: &mut PageBuilder, sections: &[(usize, &SectionProps)]
 
 fn place_block(ctx: &mut Ctx, pb: &mut PageBuilder, outline: &Option<OutlinePass>, block: usize, body_top: f32) {
     let Some(b) = ctx.doc.body.get(block) else { return };
+    ctx.cache.placed = ctx.cache.placed.saturating_add(1);
     match (&**b, outline) {
         (Block::Para(p), Some(o)) => place_outline_para(ctx, pb, p, block, o),
         (Block::Table(_), Some(o)) if o.hidden.get(block).copied().unwrap_or(false) => {}
@@ -701,6 +703,7 @@ pub(crate) fn layout_pass(
     if mode.web {
         fit_web_page(&mut pages);
     }
+    ctx.cache.resolved = ctx.cache.resolved.saturating_add(ctx.resolved.made.get());
     ctx.grid = para::Grid::default();
     if !mode.reflow
         && may_rewrap
