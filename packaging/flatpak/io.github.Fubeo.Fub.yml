@@ -116,6 +116,9 @@ modules:
       # modulo WebAssembly della lavagna con lo stesso cargo).
       - cd apps/client && npm ci --offline --no-audit --no-fund
       - cd apps/client && npm run build
+      # Le licenze di Fub e di ciò che porta, dentro l'app e fra quelle del
+      # Flatpak.
+      - cd apps/client && npm run licenze
       # L'app e la CLI, come la release: `custom-protocol` serve il client dal
       # binario invece che dal server di sviluppo.
       - cargo build --release --locked --offline -p fub-app --features tauri/custom-protocol
@@ -129,6 +132,7 @@ modules:
       - install -Dm644 crates/fub-app/icons/128x128@2x.png ${FLATPAK_DEST}/share/icons/hicolor/256x256/apps/${FLATPAK_ID}.png
       - install -Dm644 packaging/flatpak/${FLATPAK_ID}.desktop ${FLATPAK_DEST}/share/applications/${FLATPAK_ID}.desktop
       - install -Dm644 packaging/flatpak/${FLATPAK_ID}.metainfo.xml ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      - install -Dm644 apps/client/dist/licenze.txt ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/licenze.txt
       # Scarta i caratteri dell'host che il fontconfig del runtime legge senza
       # famiglia: su di loro il processo web di WebKitGTK gira all'infinito
       # (il perché nel file).

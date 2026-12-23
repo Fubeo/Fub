@@ -52,3 +52,6 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   118 mila token. Consigliata: fermarsi e avvisare. Chiesta il 2026-12-21.
 - **Segnalare a WordCraft** i difetti trovati nel loro motore: vuol dire
   scrivere nel loro progetto a nome di Fub. Chiesta il 2026-12-14.
+- **L'indirizzo di contatto di Fub.** In `SECURITY.md` e `CODE_OF_CONDUCT.md`
+  va solo l'indirizzo del dominio `fubeo.dev`: manca il nome esatto della
+  casella. Chiesta il 2026-12-23.

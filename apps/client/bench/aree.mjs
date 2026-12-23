@@ -213,7 +213,7 @@ const FILE_PER_AREA = [
   [/^apps\/client\/src\/panels\/graph[a-z-]*\.ts$/, "grafo"],
   [/^apps\/client\/src\/panels\/settings[a-z.-]*\.(ts|json)$/, "impostazioni"],
   [/^apps\/client\/src\/panels\/(format-bar|mini-bar|selection-bubble|doc-search|document-head)\.ts$/, "nota"],
-  [/^apps\/client\/src\/panels\/(about|activity|reminders|quick-switcher|trash|components-page|component-profiles)\.ts$/, "cornice impostazioni"],
+  [/^apps\/client\/src\/panels\/(about|licences|activity|reminders|quick-switcher|trash|components-page|component-profiles)\.ts$/, "cornice impostazioni"],
   [/^apps\/client\/src\/ui\/(history-[a-z-]+|compare)\.ts$/, "cronologia"],
   [/^apps\/client\/src\/ui\/mermaid[a-z-]*\.ts$/, "nota esporta"],
   [/^apps\/client\/src\/ui\/diagram-menu\.ts$/, "nota"],

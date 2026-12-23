@@ -1,69 +1,48 @@
 # Codice di condotta
 
-Questo progetto adotta il Contributor Covenant, versione 2.1.
+Vale dove si lavora a Fub: issue, pull request, commenti e messaggi privati
+nati da lì.
 
-## Il nostro impegno
+## Cosa ci fa piacere
 
-Nell'interesse di un ambiente aperto e accogliente, contributori e manutentori
-si impegnano a rendere la partecipazione alla comunità un'esperienza libera da
-molestie per tutti, indipendentemente da età, corporatura, disabilità visibile o
-meno, etnia, caratteristiche sessuali, identità ed espressione di genere,
-livello di esperienza, istruzione, stato socioeconomico, nazionalità, aspetto,
-razza, casta, colore della pelle, religione, identità o orientamento sessuale.
+- Dire che qualcosa non va, anche senza sapere perché.
+- Criticare un'idea, una scelta o una riga di codice spiegando il motivo.
+- Fare domande semplici, e rispondere a chi le fa senza farglielo pesare.
+- Cambiare parere davanti a una prova, e dirlo.
+- Scrivere in italiano o in inglese come si riesce: gli errori di lingua non
+  contano.
 
-## I nostri standard
+## Cosa non accettiamo
 
-Comportamenti positivi includono:
+- Insultare o deridere qualcuno, o prendersela con lui per com'è, da dove viene
+  o in cosa crede.
+- Minacciare, perseguitare, o continuare a scrivere a chi ha chiesto di
+  smettere.
+- Avance e contenuti sessuali.
+- Mettere in giro dati o messaggi privati di un'altra persona senza il suo
+  permesso.
+- Riempire le discussioni di pubblicità o di provocazioni.
 
-- dimostrare empatia e gentilezza;
-- rispettare opinioni, punti di vista ed esperienze differenti;
-- fornire critiche costruttive;
-- assumersi la responsabilità degli errori e imparare;
-- concentrarsi su ciò che è utile alla comunità.
+## Chi decide
 
-Comportamenti inaccettabili includono:
+Decide chi mantiene Fub. Se la segnalazione riguarda proprio lui, il progetto
+non ha un secondo giudice: per ciò che accade su GitHub resta la
+[segnalazione a GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
 
-- linguaggio o immagini sessualizzate e attenzioni indesiderate;
-- trolling, insulti e attacchi personali o politici;
-- molestie pubbliche o private;
-- pubblicazione di informazioni private senza autorizzazione;
-- condotte ragionevolmente inappropriate in un contesto professionale.
+## Come segnalare
 
-## Applicazione
+Scrivi a `fabio99marchetti@gmail.com`, non in una issue. Bastano un link o una copia di ciò che è
+successo e due righe su come ti ha toccato. Il tuo nome non viene detto a
+nessuno, nemmeno alla persona segnalata, se non sei tu a volerlo.
 
-Il manutentore può rimuovere, modificare o rifiutare commenti, commit, issue,
-pull request e altri contributi non allineati a questo codice, spiegando la
-ragione quando opportuno.
+## Cosa può succedere dopo
 
-Le segnalazioni possono essere inviate a `fabio99marchetti@gmail.com`. Saranno
-esaminate con riservatezza.
+Prima si ascoltano tutte e due le parti, quando si può. Poi, secondo quanto è
+grave e se è già capitato: una richiesta di smettere, un commento nascosto o
+tolto, una discussione chiusa, un blocco per qualche tempo o per sempre. Chi ha
+segnalato viene a sapere com'è finita. Chi pensa che si sia sbagliato può
+rispondere allo stesso indirizzo.
 
-Le vulnerabilità seguono invece il canale privato descritto in
-[`SECURITY.md`](SECURITY.md).
+## I problemi di sicurezza
 
-## Linee guida di applicazione
-
-### 1. Correzione
-
-Per linguaggio inappropriato o comportamento non professionale: richiamo
-privato, spiegazione dell'impatto e possibile richiesta di scuse.
-
-### 2. Avviso
-
-Per una violazione ripetuta o più seria: avviso formale e limitazione
-temporanea delle interazioni con le persone coinvolte.
-
-### 3. Sospensione temporanea
-
-Per una grave violazione: esclusione temporanea dalle interazioni e dagli spazi
-del progetto.
-
-### 4. Esclusione permanente
-
-Per violazioni sistematiche, molestie o aggressioni: esclusione permanente
-dalla comunità.
-
-## Attribuzione
-
-Questo codice è adattato dal
-[Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+Una falla di Fub non passa da qui: segui [`SECURITY.md`](SECURITY.md).

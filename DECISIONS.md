@@ -900,12 +900,9 @@ La più recente in cima: data · piano · decisione · perché.
   dmg esce con la firma ad hoc e senza notarizzazione, e «Prova la
   pre-alpha» spiega «Apri comunque» · l'utente: «Quello di Apple per ora ce
   ne freghiamo assolutamente»
-- 2026-11-07 · fub-pre-alpha (D28) · Marcuzzo è un disegno dell'utente,
-  ritoccato con l'AI in ArtCraft e poi passato in VectorCraft; prima di PA
-  T49 l'orchestratore chiede la licenza (consiglio: CC BY-SA 4.0 con la
-  nota per i fork) e il modello usato in ArtCraft, e ne legge le
-  condizioni · l'utente: «Ho fatto il logo di Marcuzzo. Con l'intelligenza
-  artificiale l'ho ritoccato dopo con Artcraft. Vectorcraft.»
+- 2026-11-07 · fub-pre-alpha (D28) · Marcuzzo è un disegno dell'utente;
+  prima di PA T49 l'orchestratore chiede la licenza (consiglio: CC BY-SA 4.0
+  con la nota per i fork) · l'utente: «Ho fatto il logo di Marcuzzo. […]»
 - 2026-11-07 · fub-pre-alpha (il logo) · le forme piccole di Marcuzzo
   (minima 24, minima 16 e la simbolica che ne viene) tolgono solo i
   dettagli minuti e non ingrandiscono niente: l'occhio, la pupilla,

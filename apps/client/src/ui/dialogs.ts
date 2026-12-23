@@ -123,6 +123,27 @@ export function showDetails(title: string, reason: string, detail: string): void
   const raw = document.createElement("pre");
   raw.className = "palette-detail";
   raw.textContent = detail;
+  form.append(said, raw);
+  closeOnly(frame, form);
+}
+
+/// Un testo lungo da leggere, come le licenze: scorre anche da tastiera.
+export function showText(title: string, text: string): void {
+  const frame = openFrame(title, () => {});
+  const form = document.createElement("form");
+  form.className = "palette-form";
+  const shown = document.createElement("pre");
+  shown.className = "palette-detail palette-detail-long";
+  shown.tabIndex = 0;
+  shown.setAttribute("role", "region");
+  shown.setAttribute("aria-label", title);
+  shown.textContent = text;
+  form.append(shown);
+  closeOnly(frame, form);
+}
+
+/// Chiude il modulo di una finestra che si legge soltanto: un'azione, Chiudi.
+function closeOnly(frame: Frame, form: HTMLFormElement): void {
   const row = document.createElement("div");
   row.className = "palette-actions";
   const close = document.createElement("button");
@@ -130,7 +151,7 @@ export function showDetails(title: string, reason: string, detail: string): void
   close.className = "primary";
   close.textContent = t("app.close");
   placeActions(row, [close]);
-  form.append(said, raw, row);
+  form.append(row);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     frame.close();

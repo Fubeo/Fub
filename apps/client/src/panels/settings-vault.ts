@@ -8,6 +8,7 @@ import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
 import { marcuzzoElement } from "../ui/marcuzzo";
 import { SOURCE_URL, checkMessage } from "./about";
+import { openLicences } from "./licences";
 import { vaultNameEditor } from "./vault-rename";
 import { close, render, sectionBlock, settingsHooks, updateChecker } from "./settings";
 
@@ -45,7 +46,21 @@ export async function renderAbout(): Promise<HTMLElement[]> {
   // Marcuzzo, il logo (D26), accanto alla versione (`about-brand` T8).
   versionRow.classList.add("about-version", "about-brand");
   versionRow.append(marcuzzoElement("about-logo marcuzzo"), versionText, source);
-  about.body.append(versionRow);
+  const noticesRow = document.createElement("div");
+  noticesRow.className = "setting-row";
+  const noticesText = document.createElement("div");
+  noticesText.className = "setting-text";
+  noticesText.append(row("setting-label", t("about.notices")), row("muted setting-path", t("about.credits")));
+  const noticesControl = document.createElement("div");
+  noticesControl.className = "setting-control";
+  const notices = document.createElement("button");
+  notices.type = "button";
+  notices.className = "settings-btn";
+  notices.textContent = t("about.notices_read");
+  notices.addEventListener("click", () => void openLicences());
+  noticesControl.append(notices);
+  noticesRow.append(noticesText, noticesControl);
+  about.body.append(versionRow, noticesRow);
 
   const check = updateChecker?.state() ?? { kind: "idle" as const };
   const updates = sectionBlock(t("about.updates"), 1);
