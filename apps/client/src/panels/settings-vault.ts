@@ -8,7 +8,6 @@ import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
 import { marcuzzoElement } from "../ui/marcuzzo";
 import { SOURCE_URL, checkMessage } from "./about";
-import { openLicences } from "./licences";
 import { vaultNameEditor } from "./vault-rename";
 import { close, render, sectionBlock, settingsHooks, updateChecker } from "./settings";
 
@@ -57,7 +56,15 @@ export async function renderAbout(): Promise<HTMLElement[]> {
   notices.type = "button";
   notices.className = "settings-btn";
   notices.textContent = t("about.notices_read");
-  notices.addEventListener("click", () => void openLicences());
+  // Il lettore arriva al clic, in un chunk suo: importato all'avvio, Rollup lo
+  // metteva in quello della shell (`search`), che importa le Impostazioni, e i
+  // due restavano legati da un ciclo.
+  notices.addEventListener("click", () => {
+    void import("./licences").then(
+      ({ openLicences }) => openLicences(),
+      (error: unknown) => notify(errorText(error), "guasto"),
+    );
+  });
   noticesControl.append(notices);
   noticesRow.append(noticesText, noticesControl);
   about.body.append(versionRow, noticesRow);
