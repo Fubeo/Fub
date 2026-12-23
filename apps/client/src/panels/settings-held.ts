@@ -9,19 +9,20 @@
 // Un campo che un clic fuori scriverebbe si scrive (`change`, la sua strada di
 // sempre). Uno che aspetta un gesto (`data-needs-confirm`: una voce da
 // aggiungere, il CSS, un profilo) non lo si conferma al posto di chi scrive: il
-// testo torna nel campo quando il campo torna. Chi porta via la pagina lo sa da
-// `declareField` (`docs/architecture/page-leaving.md`).
+// testo torna nel campo quando il campo torna. Ogni voce, e ogni riga con una
+// scrittura in volo, si dichiara con `declareField`: quanto si aspetta un host
+// che tace e quando si esce lo stesso lo decide `commitFields`, come per ogni
+// campo aperto (`docs/architecture/page-leaving.md`). Qui sta solo ciò che è
+// delle Impostazioni: riportare il testo nel suo campo, su una pagina che forse
+// non c'è, e dire che cosa manca.
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
 import { composingKey } from "../kit/ime";
-import { HELD_WAIT_MS, inTime, LEAVE_WAIT_MS, withExit } from "../state/document-session-held";
-import { declareField } from "../state/open-fields";
-import type { Lifetime } from "../ui/lifetime";
+import { HELD_WAIT_MS, withExit } from "../state/document-session-held";
+import { declareField, type OpenField } from "../state/open-fields";
+import type { Lifetime, Teardown } from "../ui/lifetime";
 import { notify } from "../ui/notify";
 import { isDraftControl, isReplacingBody, savedValues, type Draft } from "./settings-drafts";
-
-/// Un poco meno di chi chiude: la ragione che dice di richiudere arriva da qui.
-const FIRST_WAIT_MS = HELD_WAIT_MS - 1_000;
 
 type DraftControl = HTMLInputElement | HTMLTextAreaElement;
 
@@ -42,6 +43,9 @@ interface HeldText {
   /// Aspetta un pulsante.
   readonly confirm: boolean;
   text: string;
+  /// L'ultimo gesto di chi scrive su questa voce (`OpenField.mark`): un testo
+  /// nuovo o una scrittura nuova, non quella che fa partire la chiusura.
+  mark: object;
   /// Il valore salvato da cui è partito. `null` dopo che un testo di prima è
   /// stato scritto: vale quello che mostrerà il prossimo disegno.
   base: string | null;
@@ -93,6 +97,8 @@ interface Registry {
   depart(key: string, ids?: readonly string[]): Flight;
   land(flight: Flight, reason: string | null): boolean;
   replace(old: Flight, next: Flight): void;
+  /// La riga `key` ha una scrittura da aspettare.
+  track(key: string): void;
   end(keys: ReadonlySet<string>): void;
   saw(values: Iterable<readonly [string, unknown]>): void;
   drafts(): Draft[];
@@ -141,6 +147,7 @@ export const heldDrafts = (): Draft[] => registry?.drafts() ?? [];
 export function trackWork(key: string, work: Promise<unknown>, reason: () => string | null): void {
   const all = Promise.allSettled([works.get(key), work]).then(reason);
   works.set(key, all);
+  registry?.track(key);
   void all.then(() => {
     if (works.get(key) === all) works.delete(key);
   });
@@ -174,14 +181,25 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
   const texts = new Map<string, HeldText>();
   /// Il campo il cui `change` o `submit` si sta gestendo adesso.
   let acting: string | null = null;
-  /// Una chiusura sta scrivendo: i rifiuti li dice lei.
-  let committing = 0;
-  /// Ciò che l'ultima chiusura fermata ha detto che si lascia, e ciò che si è
-  /// lasciato chiudendo di nuovo: scritture, e testi (`markOf`).
-  let told = new Set<unknown>();
-  const left = new Set<unknown>();
+  /// Chi chiude sta facendo partire una scrittura: non è un gesto di chi scrive.
+  let closingWrite = false;
+  /// Le chiusure che aspettano un esito, e fino a quando: i rifiuti li dicono
+  /// loro. Chi chiude rinuncia senza dirlo a chi si è dichiarato, quindi oltre
+  /// il limite un rifiuto si dice da sé, e nessuno sposta più il fuoco.
+  const listening = new Set<{ readonly until: number }>();
   /// I testi partiti da un vault che se n'è andato: un rifiuto li ridice.
   const gone = new Map<Flight, { label: string; text: string }>();
+
+  /// Le voci e le righe dichiarate a chi porta via la pagina.
+  const declared = new Map<HeldText, Teardown>();
+  const rows = new Map<string, { label: string; undeclare: Teardown }>();
+  const drop = (id: string): void => {
+    const held = texts.get(id);
+    if (!held) return;
+    texts.delete(id);
+    declared.get(held)?.();
+    declared.delete(held);
+  };
 
   const find = (id: string): DraftControl | null => {
     const el = body.querySelector(`[id="${CSS.escape(id)}"]`);
@@ -193,8 +211,6 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
     return el?.closest(".setting-row")?.closest("[hidden]") ? null : el;
   };
   const unsent = (held: HeldText): boolean => held.flying !== held.text;
-  const markOf = (held: HeldText): string => `${held.id}\n${held.text}`;
-  const pending = (held: HeldText): boolean => unsent(held) && !left.has(markOf(held));
   const labelOf = (el: DraftControl): string =>
     body.querySelector(`label[for="${CSS.escape(el.id)}"]:not(.sr-only)`)?.textContent?.trim() ||
     el.getAttribute("aria-label") ||
@@ -206,7 +222,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
   const tell = (label: string, reason: string, text: string): void => {
     const why = reason.replace(/[.\s]+$/, "");
     notify(
-      text === "" ? t("settings.draft.held", { label, reason: why }) : t("settings.draft.left", { label, reason: why, text }),
+      t("document.held", { doc: label, reason: text === "" ? why : t("settings.draft.left", { reason: why, text }) }),
       "guasto",
     );
   };
@@ -219,7 +235,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
     const saved = state?.saved ?? el.defaultValue;
     let held = texts.get(el.id);
     if (el.value === saved && (held?.flying ?? null) === null) {
-      texts.delete(el.id);
+      drop(el.id);
       return;
     }
     if (!held) {
@@ -232,6 +248,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         label: labelOf(el),
         confirm: needsConfirm(el),
         text: el.value,
+        mark: {},
         base: state?.base ?? saved,
         stale: undefined,
         flying: null,
@@ -242,23 +259,16 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         shown: true,
       };
       texts.set(el.id, held);
+      declared.set(held, declareField(openText(held)));
     }
     if (held.text !== el.value) {
+      held.mark = {};
       held.reason = null;
       held.over = null;
     }
     if (held.base === null && state && state !== held.stale) held.base = state.base;
     held.text = el.value;
     held.shown = true;
-  };
-
-  /// Un campo può cambiare il suo testo da sé (un numero riscritto in ordine).
-  const readFields = (): void => {
-    if (!ports.isOpen()) return;
-    for (const held of [...texts.values()]) {
-      const el = held.shown ? find(held.id) : null;
-      if (el) note(el);
-    }
   };
 
   /// Una scrittura della stessa voce è riuscita: il valore salvato è un altro.
@@ -286,11 +296,18 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         if (!held) continue;
         held.flying = held.text;
         held.flight = flight;
+        if (!closingWrite) held.mark = {};
         held.over = null;
         held.reason = null;
         if (!held.confirm) ports.explain(held.key, null);
       }
-      if (!ids && !mine) for (const held of texts.values()) if (held.key === key && !held.confirm) held.over = flight;
+      if (!ids && !mine) {
+        for (const held of texts.values()) {
+          if (held.key !== key || held.confirm) continue;
+          held.over = flight;
+          held.mark = {};
+        }
+      }
       return flight;
     },
     replace(old, next) {
@@ -303,6 +320,13 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         held.flight = null;
       }
     },
+    track(key) {
+      if (key.startsWith(LOOSE)) return;
+      const label = [...texts.values()].find((held) => held.key === key)?.label ?? rowLabel(key);
+      const row = rows.get(key);
+      if (row) row.label = label;
+      else rows.set(key, { label, undeclare: declareField(openRow(key)) });
+    },
     land(flight, reason) {
       const before = gone.get(flight);
       if (before) {
@@ -310,14 +334,14 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         if (reason !== null) tell(before.label, reason, before.text);
         return reason !== null;
       }
-      const quiet = ports.isOpen() || committing > 0;
+      const quiet = ports.isOpen() || [...listening].some(({ until }) => Date.now() < until);
       let said = false;
       let known = false;
       for (const held of [...texts.values()]) {
         if (held.over === flight) {
           // Il gesto più nuovo non è andato: il testo di prima resta com'era.
           held.over = null;
-          if (reason === null) texts.delete(held.id);
+          if (reason === null) drop(held.id);
           continue;
         }
         if (held.flight !== flight) {
@@ -329,7 +353,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         held.flying = null;
         held.flight = null;
         if (reason === null) {
-          if (same) texts.delete(held.id);
+          if (same) drop(held.id);
           else rebase(held);
           continue;
         }
@@ -344,7 +368,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         if (quiet) continue;
         tell(held.label, reason, held.text);
         said = true;
-        if (!held.confirm) texts.delete(held.id);
+        if (!held.confirm) drop(held.id);
       }
       if (!known && reason !== null && !quiet && !flight.key.startsWith(LOOSE)) {
         tell(flight.label, reason, "");
@@ -355,7 +379,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
     end(keys) {
       for (const held of [...texts.values()]) {
         // Un tasto del Disegno completo sta dentro l'impostazione `draw.keys`.
-        if ((keys.has(held.key) || keys.has(held.key.split(":")[0]!)) && !held.confirm && held.flying === null) texts.delete(held.id);
+        if ((keys.has(held.key) || keys.has(held.key.split(":")[0]!)) && !held.confirm && held.flying === null) drop(held.id);
       }
     },
     saw(values) {
@@ -378,6 +402,8 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
   works.clear();
   lifetime.add(() => {
     if (registry === own) registry = null;
+    for (const id of [...texts.keys()]) drop(id);
+    for (const { undeclare } of rows.values()) undeclare();
   });
 
   /// Il campo ha finito di gestire il suo gesto. Se niente è partito e il testo
@@ -406,27 +432,6 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
     el.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
-  /// Le scritture che una chiusura aspetta: quelle delle righe, e quelle che
-  /// portano il testo di un campo.
-  const flights = (): [string, Promise<string | null>][] => {
-    const carrying = new Set([...texts.values()].map((held) => held.flight?.key));
-    return [...works].filter(([key, work]) => !left.has(work) && (!key.startsWith(LOOSE) || carrying.has(key)));
-  };
-
-  /// Aspetta le scritture in volo, e dà i rifiuti. Quelle che tacciono restano
-  /// in `flights`: ciò che la chiusura prima ha già detto si aspetta poco.
-  const land = async (): Promise<Map<string, string>> => {
-    const refused = new Map<string, string>();
-    const waiting = flights();
-    if (waiting.length === 0) return refused;
-    const answers = waiting.map(([key, work]) => work.then((reason) => {
-      if (reason !== null) refused.set(key, reason);
-    }));
-    const again = waiting.every(([, work]) => told.has(work));
-    await inTime(Promise.all(answers), again ? LEAVE_WAIT_MS : FIRST_WAIT_MS).catch(() => {});
-    return refused;
-  };
-
   /// Porta al campo di una voce, col suo testo dentro. `null` se la sua pagina
   /// non ce l'ha più: allora la voce finisce, e chi chiama ridice il testo.
   const show = async (held: HeldText): Promise<DraftControl | null> => {
@@ -434,7 +439,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
     if (!visible(held.id)) await ports.reveal(held.page);
     ports.restore();
     const el = visible(held.id);
-    if (!el) texts.delete(held.id);
+    if (!el) drop(held.id);
     return el;
   };
   /// Dà il fuoco al campo. Falso se non lo prende: lì Esc non arriva.
@@ -447,95 +452,139 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
     return document.activeElement === el;
   };
 
-  /// Ciò che impedisce di uscire, o niente. Un testo rifiutato ferma sempre, col
-  /// fuoco nel suo campo: chi scrive ritenta, o lo lascia con Esc. Tutto il
-  /// resto ferma una volta sola: ciò che la chiusura prima ha già detto, se è
-  /// ancora uguale, si lascia. Una scrittura nuova o un testo nuovo non lo sono.
-  const commit = async (): Promise<void> => {
-    const line = (label: string, reason: string): string =>
-      t("settings.draft.held", { label, reason: reason.replace(/[.\s]+$/, "") });
-    const lines: string[] = [];
-    const lost = (held: HeldText): void => {
-      lines.push(t("settings.draft.left", { label: held.label, reason: t("settings.draft.no_field"), text: held.text }));
-    };
-    readFields();
-    for (const held of [...texts.values()]) {
-      if (held.confirm || !pending(held) || !held.shown || held.over !== null) continue;
-      const el = visible(held.id) ?? await show(held);
-      if (!el) lost(held);
-      else if (!el.disabled) write(el);
-    }
-    const answers = await land();
-    // I rifiuti tornano tutti nei campi; l'avviso parla del primo che si può
-    // correggere.
-    const refused = [...texts.values()].filter((held) => held.reason !== null && pending(held));
-    for (const held of refused) held.shown = true;
-    for (const held of refused) {
-      const el = await show(held);
-      if (!el) lost(held);
-      else if (focus(el)) throw new Error([line(held.label, withExit(held.reason!)), ...lines].join("; "));
-    }
-    // Una scelta senza testo: la riga mostra il valore di prima e il perché.
-    const speaking = new Set(refused.map((held) => held.key));
-    for (const [key, reason] of answers) {
-      if (!key.startsWith(LOOSE) && !speaking.has(key)) lines.push(line(rowLabel(key), reason));
-    }
-    const silent = flights();
-    const waiting = [...texts.values()].filter(pending);
-    const marks = new Set<unknown>([...silent.map(([, work]) => work), ...waiting.map(markOf)]);
-    if (lines.length === 0 && [...marks].every((mark) => told.has(mark))) {
-      for (const mark of marks) left.add(mark);
-      return;
-    }
-    if (marks.size === 0) throw new Error(lines.join("; "));
-    const first = waiting[0];
-    if (first) {
-      const el = await show(first);
-      if (el) focus(el);
-      else lost(first);
-    }
-    told = marks;
-    for (const [key] of silent) {
-      const carried = [...texts.values()].find((held) => held.flight?.key === key);
-      lines.push(line(carried?.label ?? rowLabel(key), t("document.held_no_answer")));
-    }
-    for (const held of waiting) {
-      if (!texts.has(held.id)) continue;
-      const reason = held.reason ?? t(held.confirm ? "document.held_unconfirmed" : "document.held_refused");
-      // Uno che non si vede si ridice col suo testo.
-      lines.push(visible(held.id) ? line(held.label, reason) : t("settings.draft.left", { label: held.label, reason, text: held.text }));
-    }
-    throw new Error(t("document.held_leave", { reason: lines.join("; ").replace(/[.\s]+$/, "") }));
+  /// Le Impostazioni mostrano una pagina alla volta: i campi di una chiusura ci
+  /// passano in fila.
+  let turns: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = turns.then(work);
+    turns = next.catch(() => {});
+    return next;
+  };
+  /// I campi che una chiusura fa scrivere insieme: il fuoco va al primo che lo
+  /// prende, gli altri riprendono il testo dove sono.
+  let batch: { focused: boolean } | null = null;
+  const sameBatch = (): { focused: boolean } => {
+    if (batch) return batch;
+    queueMicrotask(() => {
+      batch = null;
+    });
+    return (batch = { focused: false });
   };
 
-  lifetime.add(declareField({
-    name: () => t("settings.title"),
-    holds() {
-      readFields();
-      return flights().length > 0 || [...texts.values()].some(pending);
-    },
-    text() {
-      const open = [...texts.values()].filter((held) => !held.confirm && held.shown && pending(held));
-      return open.length === 0 ? null : JSON.stringify(open.map(({ id, text }) => [id, text]));
-    },
-    async commit() {
-      committing++;
-      try {
-        await commit();
-      } finally {
-        committing--;
-      }
-    },
-    explained: () => true,
-  }));
+  /// Un testo che non si può più riportare in un campo dove premere Esc: la voce
+  /// finisce, e chi chiude lo ridice. Fermare ogni volta non avrebbe uscita.
+  const lost = (held: HeldText, reason: string): Error => {
+    drop(held.id);
+    return new Error(t("settings.draft.left", { reason: (held.reason ?? reason).replace(/[.\s]+$/, ""), text: held.text }));
+  };
 
-  // Chi scrive ancora, qui o altrove, è rimasto: ciò che si era detto o lasciato
-  // conta di nuovo. Un clic o un tasto non bastano: anche la X e Alt+F4 lo sono.
-  lifetime.listen(window, "input", (event) => {
-    if (!event.isTrusted) return;
-    told = new Set();
-    left.clear();
-  }, { capture: true });
+  /// Scrive una voce per chi chiude, e ne aspetta l'esito senza un limite suo.
+  /// Un testo rifiutato o non confermato rifiuta ogni volta, col testo e il fuoco
+  /// nel campo.
+  const commitText = async (held: HeldText, until: number, first: { focused: boolean }): Promise<void> => {
+    const over = (): boolean => texts.get(held.id) !== held || Date.now() >= until;
+    let written = false;
+    while (!over()) {
+      const flying = held.over ?? held.flight;
+      const work = flying ? works.get(flying.key) : undefined;
+      if (work) {
+        await work;
+        continue;
+      }
+      if (!unsent(held)) return;
+      const writes = !held.confirm && held.shown && !written;
+      if (!writes && !held.confirm && held.reason === null) return;
+      const at = await inTurn(async (): Promise<"done" | "off" | "gone"> => {
+        if (over()) return "done";
+        const quiet = !writes && first.focused;
+        if (quiet) {
+          held.shown = true;
+          ports.restore();
+        }
+        const el = quiet ? visible(held.id) : await show(held);
+        if (!el) return quiet ? "done" : "gone";
+        if (over()) return "done";
+        if (el.disabled) return "off";
+        if (!writes) {
+          if (!quiet) first.focused = focus(el);
+          return "done";
+        }
+        closingWrite = true;
+        try {
+          write(el);
+        } finally {
+          closingWrite = false;
+        }
+        return "done";
+      });
+      if (at === "gone") throw lost(held, t("settings.draft.no_field"));
+      if (at === "off") {
+        // Una riga spenta finché l'host risponde: un host che tace è l'unico caso
+        // in cui un testo non confermato si lascia alla seconda chiusura, perché
+        // in quel campo non si può né confermare né premere Esc.
+        const busy = works.get(held.key);
+        if (!busy) throw lost(held, t("settings.draft.off"));
+        await busy;
+        continue;
+      }
+      if (writes) {
+        written = true;
+        continue;
+      }
+      if (over()) return;
+      throw new Error(held.reason === null ? t("document.held_unconfirmed") : withExit(held.reason));
+    }
+  };
+
+  const listen = async (work: (until: number) => Promise<void>): Promise<void> => {
+    const closing = { until: Date.now() + HELD_WAIT_MS };
+    listening.add(closing);
+    try {
+      await work(closing.until);
+    } finally {
+      listening.delete(closing);
+    }
+  };
+
+  /// Una voce tiene del testo, o il suo testo è in viaggio.
+  const holds = (held: HeldText): boolean =>
+    texts.get(held.id) === held && (unsent(held) || (held.flight !== null && works.has(held.flight.key)));
+
+  function openText(held: HeldText): OpenField {
+    return {
+      name: () => held.label,
+      holds() {
+        // Un campo può cambiare il suo testo da sé (un numero riscritto in ordine).
+        const el = ports.isOpen() && held.shown && texts.get(held.id) === held ? find(held.id) : null;
+        if (el) note(el);
+        return holds(held);
+      },
+      text: () => (held.confirm || !unsent(held) ? null : `${held.id}\n${held.text}`),
+      mark: () => held.mark,
+      commit() {
+        const first = sameBatch();
+        return listen((until) => commitText(held, until, first));
+      },
+      explained: () => true,
+    };
+  }
+
+  /// Una scrittura di riga senza un testo (una scelta, un interruttore). Una riga
+  /// che ha anche una voce la dichiara la voce.
+  function openRow(key: string): OpenField {
+    return {
+      name: () => rows.get(key)?.label ?? rowLabel(key),
+      holds: () => works.has(key) && ![...texts.values()].some((held) => held.key === key && holds(held)),
+      text: () => null,
+      mark: () => works.get(key) ?? null,
+      commit: () => listen(async () => {
+        const reason = await works.get(key);
+        // La riga mostra già il valore di prima, e la prossima chiusura esce.
+        if (reason) throw new Error(reason);
+      }),
+      explained: () => true,
+    };
+  }
 
   lifetime.listen(body, "input", (event) => {
     if (isDraftControl(event.target)) note(event.target);
@@ -565,13 +614,13 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
     if (!held || saved === undefined) return;
     // Il testo rifiutato sta sotto la riga, e il campo ha già il valore di prima.
     if (!held.shown) {
-      texts.delete(held.id);
+      drop(held.id);
       return;
     }
     // Sopra un testo in viaggio si torna a quello; di nuovo, a quello di prima.
     // La scrittura partita va avanti da sé.
     const before = held.flying !== null && el.value !== held.flying ? held.flying : saved;
-    if (before === saved) texts.delete(held.id);
+    if (before === saved) drop(held.id);
     if (el.value === before) return;
     event.preventDefault();
     event.stopPropagation();
@@ -597,7 +646,7 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
         if (held.reason === null || texts.get(held.id) !== held) continue;
         tell(held.label, held.reason, held.text);
         ports.explain(held.key, { message: held.reason, input: held.text });
-        texts.delete(held.id);
+        drop(held.id);
       }
     },
     forget(queued) {
@@ -613,10 +662,8 @@ export function mountHeldFields(body: HTMLElement, lifetime: Lifetime, ports: He
       for (const { flight, attempted } of stopped.values()) {
         tell(flight.label, t("settings.draft.vault_closed"), attempted ?? "");
       }
-      texts.clear();
+      for (const id of [...texts.keys()]) drop(id);
       works.clear();
-      told = new Set();
-      left.clear();
     },
   };
 }

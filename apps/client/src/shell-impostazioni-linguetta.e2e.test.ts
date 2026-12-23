@@ -414,7 +414,7 @@ describe("una scrittura in volo", () => {
       const first = box.close!();
       await vi.advanceTimersByTimeAsync(21_000);
       expect(await first).toBe(false);
-      expect((await notices()).some((text) => text.includes("Impostazioni"))).toBe(true);
+      expect((await notices()).some((text) => text.includes("Larghezza di prova"))).toBe(true);
       const second = box.close!();
       await vi.advanceTimersByTimeAsync(5_000);
       expect(await second).toBe(true);
@@ -528,10 +528,6 @@ describe("la seconda chiusura di fila esce, dopo che la prima ha detto che cosa 
       expect(field(FOLDERS)!.disabled).toBe(true);
       return ["Cartelle escluse"];
     }],
-    ["un testo da aggiungere che nessuno conferma", async () => {
-      await type(FOLDERS, "Due");
-      return ["Cartelle escluse"];
-    }],
     ["un campo che la pagina non ha più", async (host) => {
       await type(FOLDERS, "Due");
       press("w");
@@ -555,6 +551,58 @@ describe("la seconda chiusura di fila esce, dopo che la prima ha detto che cosa 
     expect(await closeMuted()).toBe(true);
   });
 
+  it("un testo che nessuno conferma la ferma ogni volta, ed Esc lo lascia", async () => {
+    await start();
+    await type(FOLDERS, "Due");
+    const { t } = await import("./i18n/strings");
+    for (let time = 0; time < 3; time++) {
+      expect(await box.close!()).toBe(false);
+      expect((await notices()).join("\n")).toContain(`Cartelle escluse: ${t("document.held_unconfirmed")}`);
+      expect(document.activeElement).toBe(field(FOLDERS));
+    }
+    escape(field(FOLDERS)!);
+    expect(await box.close!()).toBe(true);
+  });
+
+  it("un rifiuto arrivato quando chi chiudeva ha già rinunciato si dice, e non riapre la linguetta", async () => {
+    const host = await start();
+    const writes = hold(host);
+    await type(PORT, "44");
+    press("w");
+    await waitFor("la linguetta si chiude", () => panel().hidden);
+    await waitFor("la scrittura parte", () => writes.length === 1);
+    expect(await closeMuted()).toBe(false);
+    // Spento l'orologio finto il tempo torna indietro: resta dopo la chiusura.
+    const later = Date.now() + 21_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    writes[0]!.no("disco pieno");
+    await settle();
+    vi.mocked(Date.now).mockRestore();
+    expect(panel().hidden).toBe(true);
+    expect((await notices()).filter((text) => text.includes("disco pieno") && text.includes("«44»"))).toHaveLength(1);
+    expect(await box.close!()).toBe(true);
+  });
+
+  it("due testi fermi si dicono insieme, e nessuno si perde", async () => {
+    await start();
+    await type(FOLDERS, "Due");
+    await type(CSS, "a { color: red }");
+    expect(await box.close!()).toBe(false);
+    const said = (await notices())[0]!;
+    expect(said).toContain("Cartelle escluse");
+    expect(said).toContain("Frammenti CSS");
+    // Uno alla volta, ognuno riaperto nel suo campo.
+    const first = document.activeElement as HTMLInputElement;
+    expect([field(FOLDERS), field(CSS)]).toContain(first);
+    escape(first);
+    expect(await box.close!()).toBe(false);
+    const second = document.activeElement as HTMLInputElement;
+    expect(second.id).not.toBe(first.id);
+    expect(["Due", "a { color: red }"]).toContain(second.value);
+    escape(second);
+    expect(await box.close!()).toBe(true);
+  });
+
   it("un testo rifiutato la ferma ogni volta, ed Esc lo lascia anche mentre riparte", async () => {
     const host = await start();
     const writes = hold(host);
@@ -571,6 +619,101 @@ describe("la seconda chiusura di fila esce, dopo che la prima ha detto che cosa 
     writes[1]!.no("disco pieno");
     await settle();
     expect(await box.close!()).toBe(true);
+  });
+});
+
+/// Le Impostazioni e un campo qualunque nella stessa chiusura: un host muto, una
+/// risposta fra le due e una scrittura nuova devono avere lo stesso esito. Se le
+/// Impostazioni tornassero ad avere una regola loro, qui si separano.
+describe("la regola di un host che tace è quella di ogni campo aperto", () => {
+  async function both(host: FakeHost) {
+    const writes = hold(host);
+    await type(PORT, "44");
+    await mouse(null);
+    const { declareField } = await import("./state/open-fields");
+    const { t } = await import("./i18n/strings");
+    const plain = { holds: true, mark: {}, answer: () => {} };
+    let done: Promise<void>;
+    const fly = () => {
+      plain.mark = {};
+      done = new Promise<void>((resolve) => {
+        plain.answer = () => { plain.holds = false; resolve(); };
+      });
+    };
+    fly();
+    const undeclare = declareField({
+      name: () => "Campo qualunque",
+      holds: () => plain.holds,
+      text: () => null,
+      mark: () => plain.mark,
+      commit: () => done,
+    });
+    const silent = t("document.held_no_answer");
+    const last = async () => (await notices()).find((text) => text.includes("Campo qualunque")) ?? "";
+    /// L'avviso dà ai due la stessa frase, o la dà a uno solo.
+    const says = async (reason: string, ...names: string[]) => {
+      const text = await last();
+      return names.every((name) => text.includes(t("document.held", { doc: name, reason })));
+    };
+    return { writes, plain, fly, undeclare, says, silent, leave: t("document.held_leave", { reason: silent }) };
+  }
+  const NAMES = ["Larghezza di prova", "Campo qualunque"];
+  /// Quanto ci mette la chiusura, con l'esito.
+  async function timed(during?: () => void): Promise<[boolean, number]> {
+    vi.useFakeTimers();
+    try {
+      const from = Date.now();
+      let took = 0;
+      const closing = box.close!().then((out) => { took = Date.now() - from; return out; });
+      await vi.advanceTimersByTimeAsync(1_000);
+      during?.();
+      await vi.advanceTimersByTimeAsync(24_000);
+      return [await closing, took];
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("la prima chiusura lo dice di tutti e due, la seconda aspetta poco ed esce", async () => {
+    const two = await both(await start());
+    const { HELD_WAIT_MS, LEAVE_WAIT_MS } = await import("./state/document-session-held");
+    const [first, long] = await timed();
+    expect(first).toBe(false);
+    expect(long).toBeGreaterThanOrEqual(HELD_WAIT_MS);
+    expect(await two.says(two.leave, ...NAMES)).toBe(true);
+    const [second, short] = await timed();
+    expect(second).toBe(true);
+    expect(short).toBeLessThan(LEAVE_WAIT_MS + 1_000);
+    two.undeclare();
+  });
+
+  it("una risposta fra le due si salva, e la seconda esce senza lasciare niente", async () => {
+    const host = await start();
+    const two = await both(host);
+    expect((await timed())[0]).toBe(false);
+    two.writes[0]!.ok();
+    two.plain.answer();
+    await settle();
+    expect(await box.close!()).toBe(true);
+    const { settings } = await import("./host/query");
+    expect((await settings()).find((each) => each.spec.key === PORT)!.value).toBe(44);
+    two.undeclare();
+  });
+
+  it("una scrittura partita durante l'attesa ha la sua, prima di potersi lasciare", async () => {
+    const host = await start();
+    const two = await both(host);
+    expect((await timed(() => {
+      retype(PORT, "45");
+      leaveByMouse();
+      two.fly();
+    }))[0]).toBe(false);
+    expect(await two.says(two.silent, ...NAMES)).toBe(true);
+    expect(await two.says(two.leave, NAMES[0]!)).toBe(false);
+    expect((await timed())[0]).toBe(false);
+    expect(await two.says(two.leave, ...NAMES)).toBe(true);
+    expect((await timed())[0]).toBe(true);
+    two.undeclare();
   });
 });
 

@@ -6,9 +6,9 @@ export const EN_IMPOSTAZIONI_CAMPI: Record<keyof typeof IT_IMPOSTAZIONI_CAMPI, s
   "settings.step.decrease": "Decrease {label}",
   "settings.step.increase": "Increase {label}",
   "settings.dep.requires": "Requires “{name}”",
-  "settings.draft.held": "“{label}”: {reason}",
-  "settings.draft.left": "“{label}”: {reason}. You had typed “{text}”",
+  "settings.draft.left": "{reason}. You had typed “{text}”",
   "settings.draft.unread": "the typed value can't be read",
   "settings.draft.no_field": "its field is gone",
+  "settings.draft.off": "its field is turned off right now",
   "settings.draft.vault_closed": "the vault was closed",
 };

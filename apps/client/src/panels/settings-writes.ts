@@ -169,7 +169,7 @@ async function queueRow(
     // Il vault se n'è andato: le righe di adesso sono di un altro.
     if (turn !== vaultTurn()) {
       if (!landText(current.flight, reason) && reason !== null) {
-        notify(t("settings.draft.held", { label: current.flight.label || t("settings.title"), reason }), "guasto");
+        notify(t("document.held", { doc: current.flight.label || t("settings.title"), reason }), "guasto");
       }
       return;
     }
