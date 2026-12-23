@@ -398,18 +398,22 @@ del formato per ciò che non è una nota e il foglio per le altre. Cambia appena
 l'icona cambia, senza ridisegnare la pagina. Le Basi aperte da sole o dentro
 una nota non hanno figure.
 
-Ogni riquadro si toglie con la sua ×, e torna con i bottoni di «Rimetti:» in
-fondo alla pagina. Un riquadro si sposta trascinandolo per la maniglia (i sei
-punti in testa), oppure con **Ctrl Maiusc ↑** e **Ctrl Maiusc ↓** quando il
-fuoco è nel riquadro; al tocco, dove non si trascina, in testa ci sono le
-frecce su e giù. Un riquadro spostato corre al suo posto nuovo coi vicini,
+Ogni riquadro si toglie con «Togli dalla Scrivania», nel menu che aprono i tre
+puntini in testa o un clic sulla sua figura; l'avviso ha «Annulla», e i bottoni
+di «Rimetti:» in fondo alla pagina lo fanno tornare. Un riquadro si sposta
+trascinandolo per la testata, dallo stesso menu («Sposta su», «Sposta giù»,
+l'altra colonna), oppure con **Ctrl Maiusc** e una freccia quando il fuoco è
+nel riquadro. Un riquadro spostato corre al suo posto nuovo coi vicini,
 comunque lo si sposti; col movimento ridotto ci arriva subito. Tasti ripetuti
 in fretta contano tutti. In una finestra stretta i riquadri stanno in colonna.
 
 Quando la pagina si ridisegna, chi è alla tastiera resta dov'era: sulla presa
 del riquadro spostato, sulla riga del compito appena spuntato o, se la riga se
 n'è andata, su quella che ne ha preso il posto (poi la precedente, poi la
-testata del riquadro). Restano anche lo scorrimento e le misure.
+testata del riquadro). Tolto un riquadro, il fuoco va su quello che ne ha preso
+il posto (poi il precedente, poi l'altra colonna) o, se non ne restano, sul
+bottone che lo rimette; un bottone di «Rimetti:» lo dà al riquadro tornato.
+Restano anche lo scorrimento e le misure.
 
 L'ordine a due colonne e i riquadri tolti sono un'impostazione **del vault**
 (`desk.tiles`, con `"|"` a separare la colonna di sinistra da quella di destra;

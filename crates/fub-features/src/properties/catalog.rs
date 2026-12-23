@@ -33,6 +33,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(SAME_DAY_TITLE, "Altre note del {date}")
             .with(SAME_DAY_NONE, "Nessun'altra nota ha la data {date}.")
             .with(SAME_DAY_MORE, "e altre {count}")
+            .with(SAME_DAY_MORE_ONE, "e un'altra")
             .with(E_DAILY, "Non ho aperto la nota del {date}: {reason}")
             .with(
                 E_DAILY_OFF,
@@ -261,6 +262,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(SAME_DAY_TITLE, "Other notes on {date}")
             .with(SAME_DAY_NONE, "No other note has the date {date}.")
             .with(SAME_DAY_MORE, "and {count} more")
+            .with(SAME_DAY_MORE_ONE, "and one more")
             .with(E_DAILY, "Could not open the note for {date}: {reason}")
             .with(
                 E_DAILY_OFF,

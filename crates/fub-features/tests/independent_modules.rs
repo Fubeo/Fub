@@ -99,6 +99,9 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 /// - `calendar_grid` costruisce i dati di un mese coi suoi compiti, disegnati
 ///   dal calendario (`template`) e dalla Scrivania (`dashboard`) con le azioni
 ///   di ognuno.
+/// - `counted` sceglie il singolare o il plurale di un conto («e un'altra nota»,
+///   «e altre 3 note»): lo usano le viste che dicono quante righe restano
+///   fuori; dipende solo da `fub_abi` e non nomina nessuna feature.
 ///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.
@@ -110,6 +113,7 @@ const SHARED: &[&str] = &[
     "due_tasks",
     "daily_note",
     "calendar_grid",
+    "counted",
 ];
 
 /// La riga senza i nomi dei moduli condivisi, che sono vocabolario dichiarato.

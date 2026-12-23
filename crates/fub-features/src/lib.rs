@@ -104,6 +104,10 @@ mod daily_note;
 #[cfg(any(feature = "template", feature = "dashboard"))]
 #[allow(dead_code)]
 mod calendar_grid;
+// Il singolare e il plurale di un conto: lo usano le viste che dicono quante
+// righe restano fuori; non nomina nessuna feature.
+#[allow(dead_code)]
+mod counted;
 // Ogni feature ne usa una parte, e una build parziale lascia spento il resto.
 #[allow(dead_code)]
 mod formats;

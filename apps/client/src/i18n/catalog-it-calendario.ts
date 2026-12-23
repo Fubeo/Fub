@@ -36,6 +36,7 @@ export const IT_CALENDARIO = {
   "calendario.inArrivo": "In arrivo",
   "calendario.indiceSpento": "L'indice è spento: i compiti non si vedono",
   "calendario.altreNote": "e altre {n} note con compiti",
+  "calendario.altreNote.one": "e un'altra nota con compiti",
   "calendario.avviso.changed": "Il compito è cambiato nella nota: ricontrolla e riprova.",
   "calendario.avviso.read_only": "La nota è in sola lettura: impossibile spuntare il compito.",
   "calendario.avviso.failed": "Impossibile aggiornare il compito.",

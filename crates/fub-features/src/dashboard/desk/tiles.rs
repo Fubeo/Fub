@@ -4,6 +4,7 @@
 use super::strings::{MONTH_KEYS, WEEKDAY_KEYS};
 use super::tile_tasks::TasksCollected;
 use super::*;
+use crate::counted::counted;
 use fub_abi::error::PluginError;
 use fub_abi::locale::{civil_from_days, days_from_civil, days_in_month};
 use fub_abi::model::Block;
@@ -101,21 +102,14 @@ fn note_row(doc: &DocId, subtitle: Option<Text>, key: String) -> UiNode {
         .dragging_document(doc.clone())
 }
 
-/// Le righe, al più [`DESK_ROWS`], e la riga che conta le altre.
-pub(super) fn rows(items: Vec<UiNode>, total: usize) -> Vec<UiNode> {
+/// Le righe, al più [`DESK_ROWS`], e la riga che conta le altre (`one`, `many`).
+pub(super) fn rows(items: Vec<UiNode>, total: usize, one: &str, many: &str) -> Vec<UiNode> {
     let shown = items.len();
     let mut out = vec![UiNode::list(items)];
     if total > shown {
-        out.push(UiNode::text(Text::message(
-            S_MORE,
-            vec![count(total - shown)],
-        )));
+        out.push(UiNode::text(counted(one, many, total - shown)));
     }
     out
-}
-
-pub(super) fn count(n: usize) -> Arg {
-    Arg::int("count", i64::try_from(n).unwrap_or(i64::MAX))
 }
 
 pub(super) fn empty(title: &str, detail: Option<Text>) -> UiNode {
@@ -184,7 +178,7 @@ fn pinned(host: &dyn ReadApi, entries: &VaultEntries<'_>) -> Result<TileData, Pl
     let fallback = if total == 0 {
         vec![empty(S_PINNED_NONE, Some(Text::key(S_PINNED_NONE_DETAIL)))]
     } else {
-        rows(ui_items, total)
+        rows(ui_items, total, S_MORE_ONE, S_MORE)
     };
     Ok(TileData {
         n: Some(json!(total)),
