@@ -20,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 mod rename;
 pub use rename::{OutlineCommands, HEADING_RENAME};
 
+use crate::counted::counted;
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::event::{EventKind, EventMask};
@@ -84,6 +85,7 @@ pub const INCOMING_SECTION: &str = "outline-incoming";
 const INCOMING_SHOWN: u32 = 5;
 const INCOMING_COUNT: &str = "incoming_count";
 const INCOMING_MORE: &str = "incoming_more";
+const INCOMING_MORE_ONE: &str = "incoming_more.one";
 const A_COUNT: &str = "count";
 /// Apre la nota di una riga «In entrata»: il documento viaggia nel payload
 /// sotto [`DOC`], come nei Collegamenti.
@@ -614,6 +616,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(NO_MATCH, "Nessun titolo corrisponde.")
             .with(INCOMING_COUNT, "In entrata · {count}")
             .with(INCOMING_MORE, "e altri {count}")
+            .with(INCOMING_MORE_ONE, "e un altro")
             .with(NO_ACTIVE_DOC, "Nessuna nota aperta.")
             .with(EMPTY, "Nessun titolo.")
             .with("heading.rename.title", "Rinomina titolo")
@@ -686,6 +689,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(NO_MATCH, "No heading matches.")
             .with(INCOMING_COUNT, "Incoming · {count}")
             .with(INCOMING_MORE, "and {count} more")
+            .with(INCOMING_MORE_ONE, "and one more")
             .with(NO_ACTIVE_DOC, "No note open.")
             .with(EMPTY, "No headings.")
             .with("heading.rename.title", "Rename heading")
@@ -821,7 +825,7 @@ pub fn build_incoming_section(refs: &Paged<BacklinkRef>) -> Option<UiNode> {
     if hidden > 0 {
         items.push(
             UiNode::list_item(
-                Text::message(INCOMING_MORE, vec![Arg::int(A_COUNT, hidden as i64)]),
+                counted(INCOMING_MORE_ONE, INCOMING_MORE, hidden),
                 None,
                 Some(ActionRef::new(SHOW_INCOMING)),
             )

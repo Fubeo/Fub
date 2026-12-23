@@ -25,6 +25,7 @@
 //! la vista non mostra niente.
 
 use super::super::*;
+use crate::counted::counted;
 use crate::due_tasks::due_on;
 use fub_abi::model::{PropertyScalar, PropertyValue};
 use fub_abi::query::{DueBound, QueryExpr, QueryPredicate};
@@ -42,7 +43,9 @@ pub(in crate::template) const DAY_TASKS_OTHER: &str = "day.tasks.other";
 pub(in crate::template) const DAY_TASKS_TODAY_BARE: &str = "day.tasks.today.bare";
 pub(in crate::template) const DAY_TASKS_OTHER_BARE: &str = "day.tasks.other.bare";
 pub(in crate::template) const DAY_TASKS_MORE: &str = "day.tasks.more";
+pub(in crate::template) const DAY_TASKS_MORE_ONE: &str = "day.tasks.more.one";
 pub(in crate::template) const DAY_TASKS_UNREAD: &str = "day.tasks.unread";
+pub(in crate::template) const DAY_TASKS_UNREAD_ONE: &str = "day.tasks.unread.one";
 pub(in crate::template) const DAY_TASKS_NONE: &str = "day.tasks.none";
 pub(in crate::template) const DAY_TASKS_UNSERVED: &str = "day.tasks.unserved";
 pub(in crate::template) const DAY_TASKS_FAILED: &str = "day.tasks.failed";
@@ -54,6 +57,7 @@ pub(in crate::template) const DAY_CHANGED_BARE: &str = "day.changed.bare";
 pub(in crate::template) const DAY_CHANGED_FAILED: &str = "day.changed.failed";
 pub(in crate::template) const DAY_CHANGED_AT: &str = "day.changed.at";
 pub(in crate::template) const DAY_MORE: &str = "day.more";
+pub(in crate::template) const DAY_MORE_ONE: &str = "day.more.one";
 pub(in crate::template) const DAY_DOC: &str = "day.doc";
 pub(in crate::template) const DAY_DATE: &str = "day.date";
 
@@ -148,15 +152,12 @@ fn count(n: usize) -> Arg {
     Arg::int(A_COUNT, i64::try_from(n).unwrap_or(i64::MAX))
 }
 
-/// Le righe, al più [`DAY_ROWS`], e la riga che conta le altre (`more`).
-fn rows(items: Vec<UiNode>, total: usize, more: &str) -> Vec<UiNode> {
+/// Le righe, al più [`DAY_ROWS`], e la riga che conta le altre (`one`, `many`).
+fn rows(items: Vec<UiNode>, total: usize, one: &str, many: &str) -> Vec<UiNode> {
     let shown = items.len();
     let mut out = vec![UiNode::list(items)];
     if total > shown {
-        out.push(UiNode::text(Text::message(
-            more,
-            vec![count(total - shown)],
-        )));
+        out.push(UiNode::text(counted(one, many, total - shown)));
     }
     out
 }
@@ -246,6 +247,7 @@ fn tasks_group(host: &dyn ReadApi, date: &str, is_today: bool) -> Result<UiNode,
                 })
                 .collect(),
             total,
+            DAY_TASKS_MORE_ONE,
             DAY_TASKS_MORE,
         )
     };
@@ -253,9 +255,10 @@ fn tasks_group(host: &dyn ReadApi, date: &str, is_today: bool) -> Result<UiNode,
     // quante note restano, che è ciò che si sa senza leggerle.
     let unread = (notes.total as usize).saturating_sub(notes.items.len());
     if unread > 0 && total > 0 {
-        children.push(UiNode::text(Text::message(
+        children.push(UiNode::text(counted(
+            DAY_TASKS_UNREAD_ONE,
             DAY_TASKS_UNREAD,
-            vec![count(unread)],
+            unread,
         )));
     }
     Ok(group(
@@ -330,6 +333,7 @@ fn same_day_group(host: &dyn ReadApi, doc: &DocId, date: &str) -> Result<UiNode,
                 })
                 .collect(),
             total,
+            DAY_MORE_ONE,
             DAY_MORE,
         )
     };
@@ -404,6 +408,7 @@ fn changed_group(host: &dyn ReadApi, doc: &DocId, date: &str) -> Result<UiNode, 
                 })
                 .collect(),
             total,
+            DAY_MORE_ONE,
             DAY_MORE,
         )
     };
@@ -425,9 +430,14 @@ pub(in crate::template) fn day_strings_it(catalog: StringCatalog) -> StringCatal
         .with(DAY_TASKS_TODAY_BARE, "Compiti di oggi")
         .with(DAY_TASKS_OTHER_BARE, "Compiti del giorno")
         .with(DAY_TASKS_MORE, "E altri {count} compiti.")
+        .with(DAY_TASKS_MORE_ONE, "E un altro compito.")
         .with(
             DAY_TASKS_UNREAD,
             "Altre {count} note hanno compiti di questo giorno: li mostra la vista Compiti.",
+        )
+        .with(
+            DAY_TASKS_UNREAD_ONE,
+            "Un'altra nota ha compiti di questo giorno: li mostra la vista Compiti.",
         )
         .with(DAY_TASKS_NONE, "Nessun compito aperto scade in questo giorno.")
         .with(
@@ -449,6 +459,7 @@ pub(in crate::template) fn day_strings_it(catalog: StringCatalog) -> StringCatal
         )
         .with(DAY_CHANGED_AT, "Cambiata alle {time}")
         .with(DAY_MORE, "E altre {count} note.")
+        .with(DAY_MORE_ONE, "E un'altra nota.")
 }
 
 /// Le stringhe della pagina, in inglese.
@@ -462,9 +473,14 @@ pub(in crate::template) fn day_strings_en(catalog: StringCatalog) -> StringCatal
         .with(DAY_TASKS_TODAY_BARE, "Today's tasks")
         .with(DAY_TASKS_OTHER_BARE, "Tasks of the day")
         .with(DAY_TASKS_MORE, "And {count} more tasks.")
+        .with(DAY_TASKS_MORE_ONE, "And one more task.")
         .with(
             DAY_TASKS_UNREAD,
             "{count} more notes have tasks for this day: the Tasks view shows them.",
+        )
+        .with(
+            DAY_TASKS_UNREAD_ONE,
+            "One more note has tasks for this day: the Tasks view shows them.",
         )
         .with(DAY_TASKS_NONE, "No open task is due on this day.")
         .with(
@@ -486,6 +502,7 @@ pub(in crate::template) fn day_strings_en(catalog: StringCatalog) -> StringCatal
         )
         .with(DAY_CHANGED_AT, "Changed at {time}")
         .with(DAY_MORE, "And {count} more notes.")
+        .with(DAY_MORE_ONE, "And one more note.")
 }
 
 #[cfg(test)]
@@ -697,6 +714,24 @@ mod tests {
         let without = ViewInstance::new(DAY_PAGE_VIEW, "x", serde_json::Value::Null);
         let root = day_page(&without, &host).unwrap();
         assert!(matches!(&root.kind, UiKind::Stack { children, .. } if children.is_empty()));
+    }
+
+    #[test]
+    fn one_row_left_out_is_said_in_the_singular() {
+        let last = |total: usize, one: &str, more: &str| {
+            let UiKind::Text { content } = &rows(Vec::new(), total, one, more).pop().unwrap().kind
+            else {
+                panic!("la riga che conta le altre")
+            };
+            said(content)
+        };
+        for (one, more) in [
+            (DAY_TASKS_MORE_ONE, DAY_TASKS_MORE),
+            (DAY_MORE_ONE, DAY_MORE),
+        ] {
+            assert_eq!(last(1, one, more), format!("<{one}>"));
+            assert_eq!(last(2, one, more), format!("<{more} 2>"));
+        }
     }
 
     #[test]

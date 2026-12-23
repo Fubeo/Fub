@@ -108,28 +108,27 @@ export function dailyPath(iso: string): string {
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
-/// Il giorno (`AAAA-MM-GG`) della giornaliera `path`, estensione compresa,
-/// nella cartella `folderName` e col formato `pattern`; `null` se il nome non
-/// è quello che `dailyName` scriverebbe per un giorno. Si legge il nome coi
-/// token del formato e si controlla riscrivendolo: un nome ambiguo o un
-/// giorno che non esiste non è una giornaliera.
-export function dailyDateIn(folderName: string, pattern: string, path: string, language: string): string | null {
-  const slash = path.lastIndexOf("/");
-  const dot = path.lastIndexOf(".");
-  if (dot <= slash) return null;
-  const stem = path.slice(0, dot);
-  const prefix = `${folderName}/`;
-  if (!stem.startsWith(prefix)) return null;
-  const name = stem.slice(prefix.length);
+type Role = "year" | "year2" | "month" | "monthName" | "monthShort" | "day" | "skip";
+
+/// La regola di una cartella, un formato e una lingua, col formato già letto:
+/// l'albero la chiede per ogni nota di una cartella.
+interface DailyRule {
+  readonly folder: string;
+  readonly pattern: string;
+  readonly language: string;
+  readonly date: (path: string) => string | null;
+}
+
+function compileRule(folder: string, pattern: string, language: string): DailyRule {
   const [months, weekdays] = language === "it" ? [MONTHS_IT, WEEKDAYS_IT] : [MONTHS_EN, WEEKDAYS_EN];
   const short = (names: readonly string[]) => names.map((each) => [...each].slice(0, 3).join(""));
   const choice = (names: readonly string[]) => `(${names.map(escapeRegExp).join("|")})`;
-  type Role = "year" | "year2" | "month" | "monthName" | "monthShort" | "day" | "skip";
+  const shortMonths = short(months);
   const tokens: readonly (readonly [string, string, Role])[] = [
     ["YYYY", "(\\d{4})", "year"],
     ["YY", "(\\d{2})", "year2"],
     ["MMMM", choice(months), "monthName"],
-    ["MMM", choice(short(months)), "monthShort"],
+    ["MMM", choice(shortMonths), "monthShort"],
     ["MM", "(\\d{2})", "month"],
     ["M", "(\\d{1,2})", "month"],
     ["DD", "(\\d{2})", "day"],
@@ -160,25 +159,57 @@ export function dailyDateIn(folderName: string, pattern: string, path: string, l
       rest = rest.slice(char.length);
     }
   }
-  const found = new RegExp(`^${source}$`, "u").exec(name);
-  if (!found) return null;
-  let year: number | null = null;
-  let month: number | null = null;
-  let day: number | null = null;
-  for (const [index, role] of roles.entries()) {
-    const value = found[index + 1]!;
-    if (role === "year") year = Number(value);
-    else if (role === "year2") year ??= 2000 + Number(value);
-    else if (role === "month") month = Number(value);
-    else if (role === "monthName") month = months.indexOf(value) + 1;
-    else if (role === "monthShort") month = short(months).indexOf(value) + 1;
-    else if (role === "day") day = Number(value);
+  const shape = new RegExp(`^${source}$`, "u");
+  const prefix = `${folder}/`;
+
+  const date = (path: string): string | null => {
+    const slash = path.lastIndexOf("/");
+    const dot = path.lastIndexOf(".");
+    if (dot <= slash) return null;
+    const stem = path.slice(0, dot);
+    if (!stem.startsWith(prefix)) return null;
+    const name = stem.slice(prefix.length);
+    const found = shape.exec(name);
+    if (!found) return null;
+    let year: number | null = null;
+    let month: number | null = null;
+    let day: number | null = null;
+    for (const [index, role] of roles.entries()) {
+      const value = found[index + 1]!;
+      if (role === "year") year = Number(value);
+      else if (role === "year2") year ??= 2000 + Number(value);
+      else if (role === "month") month = Number(value);
+      else if (role === "monthName") month = months.indexOf(value) + 1;
+      else if (role === "monthShort") month = shortMonths.indexOf(value) + 1;
+      else if (role === "day") day = Number(value);
+    }
+    if (year === null || month === null || day === null) return null;
+    const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const civil = new Date(Date.UTC(year, month - 1, day));
+    if (civil.getUTCFullYear() !== year || civil.getUTCMonth() + 1 !== month || civil.getUTCDate() !== day) return null;
+    return dailyName(pattern, iso, language) === name ? iso : null;
+  };
+  return { folder, pattern, language, date };
+}
+
+/// L'ultima regola usata: si rifà quando cambia la cartella, il formato o la
+/// lingua, e chi chiede non deve dirlo.
+let compiled: DailyRule | null = null;
+
+function ruleFor(folder: string, pattern: string, language: string): DailyRule {
+  if (compiled?.folder !== folder || compiled.pattern !== pattern || compiled.language !== language) {
+    compiled = compileRule(folder, pattern, language);
   }
-  if (year === null || month === null || day === null) return null;
-  const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return null;
-  return dailyName(pattern, iso, language) === name ? iso : null;
+  return compiled;
+}
+
+/// Il giorno (`AAAA-MM-GG`) della giornaliera `path`, estensione compresa,
+/// nella cartella `folderName` e col formato `pattern`; `null` se il nome non
+/// è quello che `dailyName` scriverebbe per un giorno. Si legge il nome coi
+/// token del formato e si controlla riscrivendolo: un nome ambiguo o un
+/// giorno che non esiste non è una giornaliera.
+export function dailyDateIn(folderName: string, pattern: string, path: string, language: string): string | null {
+  return ruleFor(folderName, pattern, language).date(path);
 }
 
 /// Il giorno della giornaliera `path` con cartella e formato di adesso, o
@@ -186,6 +217,18 @@ export function dailyDateIn(folderName: string, pattern: string, path: string, l
 /// (`daily_of` in `crates/fub-features/src/template/view/day.rs`).
 export function dailyDate(path: string): string | null {
   return dailyDateIn(currentDailyFolder(), format, path, namesLanguage());
+}
+
+/// `dailyDate` per le note che stanno proprio in `folder`, o `null` se lì una
+/// giornaliera non può stare: chi disegna una cartella lo chiede una volta, e
+/// fuori dal diario non chiede niente per nota. Ogni `/` del formato, anche fra
+/// parentesi quadre, è una sottocartella in più.
+export function dailyDatesIn(folder: string): ((path: string) => string | null) | null {
+  const root = currentDailyFolder();
+  if (folder !== root && !folder.startsWith(`${root}/`)) return null;
+  const slashes = (text: string): number => text.split("/").length - 1;
+  if (slashes(folder) - slashes(root) !== slashes(format)) return null;
+  return ruleFor(root, format, namesLanguage()).date;
 }
 
 /// Il primo giorno della settimana: 1 = lunedì … 7 = domenica.
