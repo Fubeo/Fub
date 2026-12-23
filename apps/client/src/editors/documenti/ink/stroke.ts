@@ -4,7 +4,7 @@
 // grande quanto il corpo); alzando diventa un segno del documento
 // (`draw.stroke`, un passo di Annulla) e il canvas si svuota. Il tratto resta
 // sulla pagina dove è cominciato; Maiusc lo tiene dritto.
-import { cellsLost, DocWorkerCallError } from "../engine/client";
+import { placeLost, DocWorkerCallError } from "../engine/client";
 import { PDF_HAND } from "../../pdf/hand";
 import { POINTER_PRIORITY, type Disposer, type DxPartContext } from "../context";
 import { dragInk, panInk } from "./drag";
@@ -133,7 +133,7 @@ export function mountStroke(ctx: DxPartContext, engine: InkEngineState, notify: 
             });
           })
           .catch((error: unknown) => {
-            if (!cellsLost(error)) notify(strokeFailure(error), "guasto");
+            if (!placeLost(error)) notify(strokeFailure(error), "guasto");
           })
           .finally(stop);
       },

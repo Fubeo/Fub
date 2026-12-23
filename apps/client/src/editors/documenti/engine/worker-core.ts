@@ -55,7 +55,8 @@ export interface DocxWasmExports {
   fub_open(ptr: number, len: number, optionsPtr: number, optionsLen: number): number;
   fub_cmd(handle: number, ptr: number, len: number): number;
   fub_display(handle: number, page: number): number;
-  fub_hit(handle: number, page: number, x: number, y: number, header: number): number;
+  /** `within`: 0 il testo che si vede lì, 1 l'intestazione o il piè, 2 il corpo, 3 la parte `part`. */
+  fub_hit(handle: number, page: number, x: number, y: number, within: number, part: number): number;
   fub_caret(handle: number, ptr: number, len: number): number;
   fub_objects(handle: number, ptr: number, len: number): number;
   fub_set_drawing(handle: number, ptr: number, len: number): number;
@@ -125,6 +126,7 @@ const ENGINE_CODES: ReadonlySet<string> = new Set<DocEngineErrorCode>([
   "failed",
   "page",
   "cells",
+  "story",
 ]);
 
 /** Una chiamata che finisce con un errore del protocollo. */
@@ -167,7 +169,11 @@ function pos(value: unknown): DocPos {
 function selection(value: unknown): DocSelection {
   const s = record(value, "selection");
   const ends = { anchor: pos(s.anchor), focus: pos(s.focus) };
-  return typeof s.cells === "string" ? { ...ends, cells: s.cells } : ends;
+  return {
+    ...ends,
+    ...(typeof s.cells === "string" ? { cells: s.cells } : {}),
+    ...(typeof s.storyName === "string" ? { storyName: s.storyName } : {}),
+  };
 }
 
 function caret(value: unknown): DocCaret | null {
@@ -283,7 +289,7 @@ function ink(value: unknown): DocInk | null {
 function object(value: unknown): DocObject {
   const what = "object";
   const o = record(value, what);
-  if (!KINDS.has(o.kind) || !WRAPS.has(o.wrap) || !Array.isArray(o.boxes) || typeof o.alt !== "string") throw invalid(what);
+  if (!KINDS.has(o.kind) || !WRAPS.has(o.wrap) || !Array.isArray(o.boxes) || !Array.isArray(o.parts) || typeof o.alt !== "string") throw invalid(what);
   if (o.svg !== null && typeof o.svg !== "string") throw invalid(what);
   return {
     page: count(o.page, what),
@@ -305,6 +311,7 @@ function object(value: unknown): DocObject {
       if (!Array.isArray(b) || b.length !== 4) throw invalid(what);
       return [finite(b[0], what), finite(b[1], what), finite(b[2], what), finite(b[3], what)] as const;
     }),
+    parts: o.parts.map((part) => count(part, what)),
     hf: flag(o.hf, what),
     svg: o.svg,
     alt: o.alt,
@@ -597,7 +604,9 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         };
       }
       case "hit": {
-        ok(m.fub_hit(request.docId, request.page, request.x, request.y, request.header ? 1 : 0));
+        const { story } = request;
+        const [within, part] = request.seen ? [4, 0] : story === undefined ? [request.header ? 1 : 0, 0] : story === "body" ? [2, 0] : [3, story.part];
+        ok(m.fub_hit(request.docId, request.page, request.x, request.y, within, part));
         const out = json("hit");
         return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };
       }

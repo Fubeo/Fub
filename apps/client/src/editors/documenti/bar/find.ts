@@ -13,7 +13,7 @@ import { springValue } from "../../../moto";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
-import { skipped } from "../engine/client";
+import { placeLost, skipped } from "../engine/client";
 import type { DocFound, DocHit, DocSelection } from "../engine/protocol";
 import { boxStyle } from "../geometry";
 import { isCollapsed, ordered } from "../input/selection";
@@ -219,7 +219,7 @@ export function mount(ctx: DxPartContext): Disposer {
         },
       );
     } catch (error) {
-      if (life.closed || skipped(error)) return;
+      if (life.closed || skipped(error) || placeLost(error)) return;
       console.warn("documenti: la sostituzione non è riuscita", error);
       notify(t("find.replace_failed"), "guasto");
     } finally {
