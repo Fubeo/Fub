@@ -45,9 +45,9 @@ import {
   writeRow,
 } from "./settings";
 import { KEYBINDING_REASONS } from "./settings-shortcuts";
-import type { LayoutItem } from "./settings-layout";
+import { placeOf, type LayoutItem } from "./settings-layout";
 import { renderMappedControl } from "./settings-controls";
-import { moveThumb, segmentGroup } from "./settings-segm";
+import { choiceGlyph, moveThumb, segmentGroup } from "./settings-segm";
 
 /// Una riga di impostazione.
 ///
@@ -66,7 +66,8 @@ import { moveThumb, segmentGroup } from "./settings-segm";
 /// [0040]: ../../../docs/decisions/0192-impostazioni-locale-e-temi.md
 export function renderRow(entry: SettingEntry, name?: string, description?: string, item?: LayoutItem): HTMLElement {
   const el = document.createElement("div");
-  el.className = "setting-row";
+  // Le card stanno sotto il nome, larghe quanto la riga.
+  el.className = item?.form === "cards" ? "setting-row setting-row--wide" : "setting-row";
   // Identità stabile della riga: dopo un re-render il focus torna sullo
   // stesso controllo (A03) invece di cadere su BODY.
   el.dataset.settingKey = entry.spec.key;
@@ -709,11 +710,12 @@ function timezoneSuggestions(input: HTMLInputElement): HTMLDataListElement | nul
 /// nessuna delle tre luci è quella corrente.
 function segmentedField(entry: SettingEntry, id: string, options: UiOption[]): HTMLElement {
   const current = shownChoice(entry);
+  const glyph = placeOf(entry.spec.key)?.item.glyph;
   const customThemeActive = entry.spec.key === THEME_KEY && currentThemeId() !== SERIES_THEME_ID;
   // `aria-checked` dice da solo qual è l'opzione scelta, e il foglietto ci va.
   const group = segmentGroup(
     id,
-    options.map((op) => ({ value: op.value, label: optionLabel(op) })),
+    options.map((op) => ({ value: op.value, label: optionLabel(op), glyph: choiceGlyph(glyph, op.value) })),
     customThemeActive ? null : current,
   );
   // La scrittura è la stessa della `<select>`: `api.setSetting` con il valore
