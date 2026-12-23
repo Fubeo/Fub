@@ -51,8 +51,12 @@ export interface Choice {
   /** Se la scelta viene dalla tastiera che allarga la selezione: Maiusc e le frecce restano del testo. */
   extending(): boolean;
   choose(objects: readonly DocObject[]): void;
+  /** Sceglie al turno ciò che `find` trova allora, o niente: ciò che si preme dopo trova la scelta fatta. */
+  chooseAtTurn(find: () => Promise<readonly DocObject[]>): Promise<void>;
   /** Aggiunge un oggetto a quelli scelti, o lo toglie. */
   toggle(object: DocObject): void;
+  /** Una scelta (`chooseAtTurn`) aspetta ancora il suo turno: che cosa prenderà non si sa. */
+  pending(): boolean;
   /** Lascia gli oggetti, col cursore subito dopo il primo; con dei comandi in fila, ciò che sarà scelto al turno. */
   release(): void;
   /** Richiede gli oggetti scelti: il documento o la selezione sono cambiati. */
@@ -73,7 +77,8 @@ export function createChoice(ctx: DxPartContext, frame: Frame, pick: Pick, chang
   /** Le scelte messe da qui che aspettano ancora i comandi prima di loro: gli oggetti si richiedono dopo. */
   let placing = 0;
 
-  const key = (selection = ctx.pane.selection(), also = ctx.pane.also()): string => JSON.stringify([selection, also]);
+  const key = (selection = ctx.pane.selection(), also = ctx.pane.also()): string =>
+    JSON.stringify([selection && [selection.anchor, selection.focus, selection.cells], also]);
   const adopt = (objects: readonly DocObject[]): void => {
     chosen = objects;
     frame.show(objects);
@@ -157,7 +162,7 @@ export function createChoice(ctx: DxPartContext, frame: Frame, pick: Pick, chang
    * La scelta si fa al turno, coi posti di allora: `find` dà gli oggetti, nessuno per lasciarli (il cursore
    * va dopo il principale), `null` se non si ritrovano. Intanto si vede `shown`. `relative`: parte da ciò che è scelto.
    */
-  const atTurn = (shown: readonly DocObject[], find: () => Promise<readonly DocObject[] | null>, relative = false): void => {
+  const atTurn = (shown: readonly DocObject[], find: () => Promise<readonly DocObject[] | null>, relative = false): Promise<void> => {
     const mine = ++race;
     extending = false;
     if (shown.length > 0) adopt(shown);
@@ -173,7 +178,7 @@ export function createChoice(ctx: DxPartContext, frame: Frame, pick: Pick, chang
       drop();
       refresh(true);
     };
-    void ctx.pane.seek(async (): Promise<DxSought | null | undefined> => {
+    return ctx.pane.seek(async (): Promise<DxSought | null | undefined> => {
       let found: readonly DocObject[] = [];
       try {
         const all = await find();
@@ -212,10 +217,21 @@ export function createChoice(ctx: DxPartContext, frame: Frame, pick: Pick, chang
     } else {
       // I comandi in fila, o un cambiamento appena arrivato, possono averli spostati: si ritrovano al turno.
       const pages = pagesOf(all);
-      atTurn(all, () => again(all, pages));
+      void atTurn(all, () => again(all, pages));
     }
     // Il cursore nuovo può rispondere dopo la chiusura: niente da dire.
     void ctx.doc.caret().catch(() => {});
+  };
+  let sought = 0;
+  const chooseAtTurn = (find: () => Promise<readonly DocObject[]>): Promise<void> => {
+    ctx.layers.ime.focus({ preventScroll: true });
+    sought += 1;
+    const done = atTurn([], async () => {
+      sought -= 1;
+      return find();
+    });
+    void ctx.doc.caret().catch(() => {});
+    return done;
   };
   /** Lo stesso oggetto, anche se uno dei due è stato letto prima che il testo lo spostasse. */
   const alike = (a: DocObject, b: DocObject): boolean =>
@@ -235,7 +251,7 @@ export function createChoice(ctx: DxPartContext, frame: Frame, pick: Pick, chang
     // Se è già fra quelli scelti si sa solo al turno: qui i posti letti possono essere di momenti diversi.
     ctx.layers.ime.focus({ preventScroll: true });
     const pages = pagesOf([object]);
-    atTurn(without(chosen, (one) => alike(one, object), object), async () => {
+    void atTurn(without(chosen, (one) => alike(one, object), object), async () => {
       const it = (await again([object], pages))?.[0];
       if (!it) return null;
       const now = await chosenObjects(ctx);
@@ -256,7 +272,7 @@ export function createChoice(ctx: DxPartContext, frame: Frame, pick: Pick, chang
       ctx.pane.setSelection(selection);
     } else if (lead || ctx.doc.busy()) {
       // Ciò che è scelto lo dice il turno: un oggetto si lascia, il testo resta com'è.
-      atTurn([], async () => [], true);
+      void atTurn([], async () => [], true);
     } else return;
     void ctx.doc.caret().catch(() => {});
   };
@@ -266,6 +282,8 @@ export function createChoice(ctx: DxPartContext, frame: Frame, pick: Pick, chang
     has,
     extending: () => extending,
     choose,
+    chooseAtTurn,
+    pending: () => sought > 0,
     toggle,
     release,
     refresh,

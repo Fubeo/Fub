@@ -3,7 +3,7 @@
 // automatica, Nascondi l'inchiostro. Il lazo degli oggetti (Alt e trascinare) resta della parte «objects».
 import { t } from "../../../i18n/strings";
 import type { Disposer, DxPartContext } from "../context";
-import { DocWorkerCallError } from "../engine/client";
+import { DocWorkerCallError, placeLost } from "../engine/client";
 import type { DocObject } from "../engine/protocol";
 import { createInkEngineState } from "./engine-state";
 import { mountErase } from "./erase";
@@ -41,7 +41,7 @@ export function mount(ctx: DxPartContext, options: InkOptions): Disposer {
         notify(docInkText(hidden ? "visible" : "hidden"));
         return engine.refresh();
       })
-      .catch(() => notify(docInkText("failed"), "guasto"));
+      .catch((error: unknown) => placeLost(error) || notify(docInkText("failed"), "guasto"));
   });
 
   // Riproduci: i segni presi, o tutti quelli del documento; di nuovo il comando lo ferma.
@@ -105,7 +105,7 @@ export function mount(ctx: DxPartContext, options: InkOptions): Disposer {
       .then(({ count, shape }) => report(count, shape))
       .catch((error: unknown) => {
         if (noShape(error)) report(0, null);
-        else notify(docInkText("marksFailed"), "guasto");
+        else if (!placeLost(error)) notify(docInkText("marksFailed"), "guasto");
       });
   });
 
@@ -118,7 +118,7 @@ export function mount(ctx: DxPartContext, options: InkOptions): Disposer {
         notify(docInkText(on ? "autoOn" : "autoOff"));
         return engine.refresh();
       })
-      .catch(() => notify(docInkText("autoFailed"), "guasto"));
+      .catch((error: unknown) => placeLost(error) || notify(docInkText("autoFailed"), "guasto"));
   });
 
   return () => {

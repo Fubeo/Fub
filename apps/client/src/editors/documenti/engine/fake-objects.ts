@@ -38,6 +38,7 @@ const PLAIN: Omit<DocObject, "pos"> = {
   min: 4,
   textBox: false,
   boxes: [],
+  parts: [],
   hf: false,
   svg: null,
   alt: "",

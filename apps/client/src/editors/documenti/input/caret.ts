@@ -74,7 +74,9 @@ export function mountCaret(ctx: DxPartContext): CaretMarks {
       caretKey = key;
       blink = !blink;
     }
-    const style = `${boxStyle(view, { page: c.page, x: c.x, y: c.top, w: 0, h: c.height })};animation-name:dx-blink${blink ? "2" : ""}`;
+    // Nel testo girato di un quarto il cursore è coricato: largo, e alto niente.
+    const lying = c.height < c.width ? ";width:calc(var(--w)*var(--u));height:2px" : "";
+    const style = `${boxStyle(view, { page: c.page, x: c.x, y: c.top, w: c.width, h: c.height })}${lying};animation-name:dx-blink${blink ? "2" : ""}`;
     // Lo stile passa dal CSSOM (`style.cssText`), mai dall'attributo `style`:
     // la CSP dell'app rifiuta gli attributi di stile che il prototipo scriveva.
     if (caret && style !== caretStyle) {

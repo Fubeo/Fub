@@ -543,17 +543,25 @@ export function shownText(text: string): string {
 }
 
 /// Gli input di `cells` come si sono battuti, ognuno una volta, o `null` se non
-/// c'è testo (celle svuotate).
-export function refusedText(cells: Iterable<{ readonly after: string }>, decimal: "." | ","): string | null {
+/// c'è testo (celle svuotate). Uno `verbatim` non è di una cella, e resta com'è.
+export function refusedText(cells: Iterable<{ readonly after: string; readonly verbatim?: boolean }>, decimal: "." | ","): string | null {
   const texts = new Set<string>();
   let length = 0;
-  for (const { after } of cells) {
-    if (after === "" || texts.has(after)) continue;
-    texts.add(after);
+  for (const { after, verbatim } of cells) {
+    const text = verbatim ? after : localInput(after, decimal);
+    if (after === "" || texts.has(text)) continue;
+    texts.add(text);
     length += after.length;
     if (length > REFUSED_TEXT_SHOWN) break;
   }
-  return texts.size ? shownText([...texts].map((text) => localInput(text, decimal)).join("; ")) : null;
+  return texts.size ? shownText([...texts].join("; ")) : null;
+}
+
+/// Gli stessi input di `refusedText`, tutti e interi, uno per riga.
+export function wholeText(cells: Iterable<{ readonly after: string }>, decimal: "." | ","): string | null {
+  const texts = new Set<string>();
+  for (const { after } of cells) if (after !== "") texts.add(localInput(after, decimal));
+  return texts.size ? [...texts].join("\n") : null;
 }
 
 /// L'input del file come lo si legge e lo si scrive nella lingua: un numero

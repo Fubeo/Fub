@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use wordcraft_doc::Pos;
+use wordcraft_doc::{Pos, StoryRef};
 use wordcraft_engine::{KeptCells, Selection, Session};
 
 /// Quanti gruppi di celle si ricordano per riquadro, i più recenti: ne serve
@@ -37,6 +37,9 @@ pub(crate) struct PaneSelection {
     focus: Pos,
     #[serde(default)]
     cells: Option<String>,
+    /// Il nome della storia del cursore, se non è il corpo ([`crate::stories`]).
+    #[serde(default, rename = "storyName")]
+    story_name: Option<String>,
 }
 
 /// Un gruppo di celle col suo nome e il riquadro che le ha scelte.
@@ -52,6 +55,20 @@ pub(crate) struct KeptBlocks {
     kept: VecDeque<Kept>,
     /// Il nome con cui è arrivata l'ultima selezione, se si è ritrovata.
     current: Option<u64>,
+}
+
+impl PaneSelection {
+    /// La storia del cursore.
+    pub(crate) fn story(&self) -> StoryRef {
+        self.focus.story
+    }
+
+    /// Il nome di quella storia, se il ponte lo aveva dato: `0`, che non è di
+    /// nessuna, se non è un nome.
+    pub(crate) fn story_name(&self) -> Option<u64> {
+        let name = self.story_name.as_ref()?;
+        Some(name.parse().unwrap_or(0))
+    }
 }
 
 impl KeptBlocks {

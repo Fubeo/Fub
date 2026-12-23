@@ -26,6 +26,17 @@ export function turned(x: number, y: number, deg: number): { readonly x: number;
   return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
 }
 
+/**
+ * Se `p` sta sul testo del rettangolo `r`, in una casella girata di `deg`. Il motore dà il rettangolo diritto,
+ * già al suo posto e coi lati scambiati se è coricato (`clicks::turned`): qui gira intorno al suo centro.
+ */
+export function inTurned(r: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }, deg: number, p: { readonly x: number; readonly y: number }): boolean {
+  const half = ((deg % 180) + 180) % 180;
+  const lying = half >= 45 && half < 135;
+  const at = turned(p.x - r.x - r.w / 2, p.y - r.y - r.h / 2, -deg);
+  return Math.abs(at.x) <= (lying ? r.h : r.w) / 2 && Math.abs(at.y) <= (lying ? r.w : r.h) / 2;
+}
+
 const n2 = (v: number): number => Math.round(v * 100) / 100;
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, Math.max(lo, hi)));
 
