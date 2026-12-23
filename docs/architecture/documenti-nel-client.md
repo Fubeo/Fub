@@ -328,7 +328,10 @@ shell vede un documento solo.
   la battitura dopo l'ultima copia si perde. Annulla riparte dalla copia: toglie
   la battitura ridata, non ciò che la precede.
 - **Il file cancellato** da fuori ferma i salvataggi e lascia una bozza se il
-  documento era sporco. Cancellato da qui (`beginDeletion`, `delete`,
+  documento era sporco. Se il motore deve ancora eseguire un comando o dare i
+  byte, la bozza e l'avviso lo aspettano fino a 2 secondi (`LEAVE_WAIT_MS`), come
+  per i fogli; ciò che non arriva, o che la bozza non prende, l'avviso lo dice
+  (`lost`). Cancellato da qui (`beginDeletion`, `delete`,
   `cancelDeletion`), mentre la persona conferma non si scrive e non si salva;
   annullato o fallito il gesto, tutto riprende; riuscito, la bozza se ne va
   col file.

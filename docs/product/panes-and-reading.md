@@ -22,6 +22,14 @@ Quando chiudi o cambi una nota o un documento, Fub salva il punto di lettura
 - un'apertura con pagina esplicita (`#page=N`) o un salto a un titolo/blocco
   (`reveal`) vince sempre sulla ripresa.
 
+Il punto è del file e non del suo nome (`apps/client/src/state/file-names.ts`, la
+stessa regola della pagina letta di un PDF). Rinominato o spostato, da solo o con
+la cartella, il file lo porta con sé, anche se è successo a Fub chiuso e
+l'apertura del vault lo riconosce; un file che prende il nome di prima comincia
+da capo. Cancellato il file, il punto se ne va: un file nuovo con quel nome non lo
+eredita, e un ripristino dal cestino col suo nome lo ridà finché il vault resta
+aperto.
+
 L'impostazione **Dillo quando riprende** (`files.resume-note`, predefinita
 accesa) controlla il breve avviso sul fondo del foglio quando la ripresa sposta
 la vista, con il comando per tornare in cima.
