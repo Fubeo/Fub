@@ -132,6 +132,7 @@ import { newEntryPlace } from "../state/new-place";
 import { markChosen, mountChosenFolder } from "./explorer-chosen";
 import { releaseExplorerVeil } from "./explorer-veil";
 import { distinguishSiblings } from "./tree-names";
+import { holdRename } from "./explorer-rename-field";
 import { cancelHoverOpen, hoverOpening, scheduleHoverOpen } from "./explorer-hover";
 
 export const fileListEl = $("#file-list");
@@ -1292,14 +1293,15 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
     else await renameDoc(id, newItem, input.value);
   };
 
+  const write = holdRename({ input, name: current, problem, open: () => !closed, confirm });
   input.addEventListener("keydown", (e) => {
     if (composingKey(e)) return;
-    if (e.key === "Enter") void confirm();
+    if (e.key === "Enter") void write();
     else if (e.key === "Escape") cancel();
   });
-  // Cliccare altrove conferma il nome scritto, come nei file manager: solo
-  // Esc annulla.
-  input.addEventListener("blur", (e) => void confirm(e.relatedTarget));
+  // Cliccare altrove (o chiudere Fub) conferma il nome scritto, come nei file
+  // manager: solo Esc annulla.
+  input.addEventListener("blur", (e) => void write(e.relatedTarget));
 }
 
 async function renameDoc(from: string, newPageName: string, typed?: string): Promise<void> {

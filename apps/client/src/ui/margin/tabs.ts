@@ -7,6 +7,7 @@ import { animate } from "../../moto/animate";
 import { createGlider, type Glider } from "../../moto/glider";
 import { DURATION } from "../../moto/spring";
 import { iconEl } from "../icons";
+import { declareField } from "../../state/open-fields";
 import { openLifetime, type Lifetime } from "../lifetime";
 import { marginIconName, mountMarginIcons } from "./icons";
 import { showContextMenu, type MenuItem } from "../menu";
@@ -349,7 +350,19 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const inside = (node: EventTarget | Node | null): boolean =>
       node instanceof Node && (box.contains(node) || (pickEl?.contains(node) ?? false));
 
+    /// Il nome da scrivere: vuoto, o quello di serie, è nessun nome.
+    const written = (): string | null => {
+      const raw = input.value.trim();
+      return raw.length === 0 || raw === t(`margine.tab.${tab.id}` as Key) ? null : raw;
+    };
     let finished = false;
+    // Il fuoco che esce scrive un giro dopo: una ricarica non lo aspetta.
+    editLife.add(declareField({
+      name: () => marginTabLabel(tab),
+      holds: () => input.isConnected && (written() !== tab.name || icon !== tab.icon),
+      text: () => JSON.stringify([input.value, icon]),
+      commit: () => finish(true),
+    }));
     const finish = (commit: boolean): void => {
       if (finished) return;
       finished = true;
@@ -358,9 +371,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       closeIconPicker();
       lastSig = "";
       if (commit) {
-        const raw = input.value.trim();
-        const defKey = `margine.tab.${tab.id}` as Key;
-        const nextName = raw.length === 0 || raw === t(defKey) ? null : raw;
+        const nextName = written();
         const chosen = icon === tab.icon ? null : icon;
         change((now) => {
           const named = renamedTab(now, tab.id, nextName);

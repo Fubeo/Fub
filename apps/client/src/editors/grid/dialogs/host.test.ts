@@ -8,6 +8,7 @@ import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCommandState, GridSheetView } from "../../../host/contract";
 import type { GridRun } from "../engine";
 import { DIALOGS } from "./catalog";
+import { fieldsHold } from "../../../state/open-fields";
 import { mountGridDialogs, type DialogEngine, type GridDialogs } from "./host";
 import { t } from "./strings";
 
@@ -129,6 +130,28 @@ describe("le finestre dei fogli", () => {
     const dialogs = mount(state);
     expect(dialogs.open({ id: "openFile", params: "{}" })).toBe(false);
     expect(dialogs.current()).toBeNull();
+  });
+
+  it("cercare una funzione non è un testo da confermare; il nome di un foglio sì", async () => {
+    const state = fake();
+    state.answers["formulas.functions"] = { value: [{ name: "SUM", category: "MathTrig", signature: "SUM(number1, …)", description: "Adds numbers" }] };
+    state.answers["formulas.recentlyUsed"] = { value: [] };
+    const dialogs = mount(state);
+    dialogs.open({ id: "renameSheet", params: "{}" });
+    await settle();
+    const name = control<HTMLInputElement>(dialogs, "name");
+    name.value = "Riepilogo";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(fieldsHold()).toBe(true);
+    press(dialogs, "cancel");
+    await settle();
+    dialogs.open({ id: "insertFunction", params: "{}" });
+    await settle();
+    await vi.waitFor(() => expect(dialogs.current()?.querySelector('[data-key="search"]')).toBeTruthy());
+    const search = control<HTMLInputElement>(dialogs, "search");
+    search.value = "somma";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(fieldsHold()).toBe(false);
   });
 
   it("rinomina il foglio e si chiude quando il provider prende il comando", async () => {

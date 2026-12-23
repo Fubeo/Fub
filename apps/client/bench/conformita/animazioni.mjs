@@ -358,6 +358,15 @@ function confrontaMisura(voce, idStato, moto, atteso, trovato, riposo) {
       }
       continue;
     }
+    // `svanisce`: arrivato in fondo l'elemento esce dal documento. Il motore
+    // manuale lo toglie nell'ultimo campione stesso, il prototipo subito dopo:
+    // tolto vale opacità 0, e se nell'app resta è una differenza.
+    if (elemento.svanisce && moto === "pieno") {
+      const fondo = trovato.campioni.at(-1).letture;
+      const quasi = trovato.campioni.at(-2)?.letture[elemento.id];
+      if (fondo[elemento.id]) aggiungi([{ proprieta: "presenza", atteso: "non c'è", trovato: "c'è", motivo: "a corsa finita l'elemento resta" }]);
+      else if (quasi) fondo[elemento.id] = { ...quasi, valori: { ...quasi.valori, opacity: "0" } };
+    }
     if (!trovato.campioni.at(-1).letture[elemento.id]) {
       mancanti.push({ ...base, lato: "app" });
       continue;

@@ -219,6 +219,8 @@ const find: DialogBuilder = (context) => {
     title: t("grid.dialog.find.title"),
     body,
     className: "grid-dialog-wide",
+    // Una ricerca: riaprendo la finestra riparte da qui.
+    typed: false,
     actions: [
       { id: "close", label: t("grid.dialog.close") },
       { id: "next", label: t("grid.dialog.find.next"), kind: "primary", run: next },
@@ -273,7 +275,7 @@ const goTo: DialogBuilder = (context) => {
     ],
   });
   body = spec.body;
-  return spec;
+  return { ...spec, typed: false };
 };
 
 const SPECIAL: readonly (readonly [string, DialogKey])[] = [

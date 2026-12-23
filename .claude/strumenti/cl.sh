@@ -63,6 +63,8 @@ while :; do
   esac
 done
 [ -n "${1:-}" ] && [ -f "${2:-}" ] || uso
+# Uno script vuoto finirebbe verde in 0 secondi, e passerebbe per una prova.
+grep -q '[^[:space:]]' "$2" || { echo "lo script $2 è vuoto: non proverebbe niente, non lo lancio"; exit 2; }
 nome=$1; script=$2; shift 2
 righe=12; if [ $# -gt 0 ] && [ "$1" != -- ]; then righe=$1; shift; fi
 [[ "$righe" =~ ^[0-9]+$ ]] || uso
@@ -140,6 +142,15 @@ lavoro_dir="${FUB_CLUSTER_USA_E_GETTA:-\$HOME/fub-cluster/.usa-e-getta}/${nome//
 {
   # Il segno del lucchetto preso: separa l'attesa in fila dal lavoro.
   echo 'echo "@@fub-preso $(date +%s)"'
+  command cat <<'CARICO'
+# Le condizioni della macchina, per la telemetria: il carico e quanti core usano
+# i programmi che non sono di Fub. Solo quanto pesano, mai quali sono.
+fub_altri=$(LC_ALL=C top -b -n2 -d0.4 2>/dev/null < /dev/null | awk '/^top /{n++} n==2 && $1 ~ /^[0-9]+$/ && $9 >= 5 {print $1, $9}' |
+  while read -r p c; do
+    case "$(command cat "/proc/$p/cgroup" 2>/dev/null) $(readlink "/proc/$p/cwd" "/proc/$p/exe" 2>/dev/null)" in *session-*|*[Ff]ub*) ;; *) echo "$c" ;; esac
+  done | awk '{s += $1} END {printf "%.1f", s / 100}')
+echo "@@fub-carico $(cut -d' ' -f1 /proc/loadavg) $fub_altri"; unset fub_altri
+CARICO
   printf '%s\n' "${FUB_CLUSTER_PRELUDIO:-}"
   printf 'export FUB_CLONE=%s FUB_CORSIA=%s FUB_LAVORO=%s\n' "$clone" "$corsia" "$lavoro_dir"
   # La TMPDIR della corsia pesante solo dove le corsie la hanno fuori da /tmp.
@@ -238,6 +249,11 @@ attesa=$(( ${preso:-$t0} - t0 )); [ "$attesa" -lt 0 ] && attesa=0
 lavoro=$(( t1 - t0 - attesa ))
 read -r picco oom < <(grep -m1 -a '^@@fub-memoria ' "$log" | cut -d' ' -f2-)
 [[ "${oom:-}" =~ ^[0-9]+$ ]] || oom=
+read -r carico altri < <(grep -m1 -a '^@@fub-carico ' "$log" | cut -d' ' -f2-)
+# Il ramo provato, se lo script, il nome o gli argomenti lo dicono: lega il
+# tempo in fila al suo lavoro.
+ramo=$({ command cat "$script"; echo " $nome$argomenti"; } | grep -aoFf <(git -C "$FUB_REPO" for-each-ref --format='%(refname:short)' refs/heads | grep /) |
+  sort | uniq -c | sort -rn | awk 'NR == 1 {print $2}')
 [[ "${picco:-}" =~ ^[0-9]+$ ]] && mb=$(( picco / 1048576 )) || mb=
 grep -av 'libEGL\|MESA\|^@@fub-' "$log" | tail -n "$righe"
 # 124: fermato dal tempo massimo; 137: ucciso perché non si fermava (o la
@@ -254,5 +270,5 @@ fi
 [ -n "$(ls -A "$esiti" 2>/dev/null)" ] && echo "esiti: $esiti ($(find "$esiti" -type f | wc -l) file)"
 echo "rc=$rc $(( t1 - t0 ))s (in fila ${attesa}s, lavoro ${lavoro}s, corsia $corsia${mb:+, memoria al più ${mb} MB}) log=$log"
 "$FUB_DIR/telemetria.sh" registra cluster nome="$nome" corsia="$corsia" rc="$rc" attesa="$attesa" lavoro="$lavoro" max="$max" \
-  modo="$FUB_MODO" ${mb:+memoria="$mb"} ${oom:+oom="$oom"} > /dev/null 2>&1
+  modo="$FUB_MODO" ${ramo:+ramo="$ramo"} ${carico:+carico="$carico"} ${altri:+altri="$altri"} ${mb:+memoria="$mb"} ${oom:+oom="$oom"} > /dev/null 2>&1
 exit $rc

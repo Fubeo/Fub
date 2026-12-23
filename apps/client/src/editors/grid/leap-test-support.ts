@@ -97,3 +97,34 @@ export async function held(options: HeldOptions = {}) {
   grid.hold(true);
   return { ...mounted, grid, key, ctrl, type, press, formula, clipboard, release, turns, failReads, unreadSheet, shown, before, written, cells, dialogs };
 }
+
+/// Il foglio con `text` scritta e non confermata in B4; il motore rifiuta ciò
+/// che finisce con «/)».
+export async function opened(text: string, options: HeldOptions = {}) {
+  const mounted = await held({
+    ...options,
+    evaluate: (formula) => {
+      if (formula.endsWith("/)")) throw { kind: "bad_args", message: "Formula parse error" };
+    },
+  });
+  mounted.grid.hold(false);
+  mounted.viewport.focus();
+  mounted.go(3, 1);
+  mounted.viewport.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  await mounted.turns();
+  mounted.press(mounted.viewport, text[0]!);
+  const editor = findTextEditorOrThrow(mounted.host.querySelector<HTMLElement>(".grid-cell-editor")!);
+  editor.dispatch({ changes: { from: editor.state.doc.length, insert: text.slice(1) }, selection: { anchor: text.length }, userEvent: "input" });
+  const applied = mounted.grid.applied.length;
+  const given = mounted.grid.given.length;
+  const cell = (): string | null => {
+    const field = mounted.host.querySelector<HTMLElement>(".grid-cell-editor");
+    return field && !field.hidden ? findTextEditorOrThrow(field).state.doc.toString() : null;
+  };
+  return {
+    ...mounted,
+    openText: cell,
+    written: () => JSON.stringify(mounted.grid.applied.slice(applied)),
+    commands: () => mounted.grid.given.slice(given).map(({ command }) => command.id).filter((id) => id === "home.bold"),
+  };
+}

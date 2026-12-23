@@ -162,6 +162,29 @@ export const IT_CORNICE = {
 "recovery.no_backup": "nessun file precedente",
 "recovery.restart": "Riavvia Fub per applicare il recupero.",
 "help.not_found": "Scegli un'altra cartella o controlla che esista ancora.",
+"document.recreate.reborn":
+  "«{doc}» c'è di nuovo, con un altro testo: Fub non l'ha toccato. Qui vedi il tuo: confronta i due e scegli quale tenere.",
+"document.recreate.reborn_elsewhere":
+  "«{doc}» c'è di nuovo nel vault di prima, con un altro testo: Fub non l'ha toccato. {kept}",
+"document.recreate.reborn_closed":
+  "«{doc}» era tornata con un altro testo, ma non è più aperta: Fub non l'ha toccata. {kept} Puoi riprovare.",
+"document.recreate.vault_closed":
+  "Il vault di «{doc}» non è più aperto: Fub non può sapere se il file c'è. {kept} Riapri quel vault, poi premi ancora «Ricrea la nota».",
+"document.recreate.maybe_draft": "Se era in bozza, ciò che avevi scritto ti verrà riproposto quando riapri quel vault; altrimenti sta solo in questo avviso: non chiuderlo.",
+"document.recreate.reborn_undrafted":
+  "«{doc}» c'è di nuovo, con un altro testo: Fub non l'ha toccato. Il tuo è aperto qui, ma non si riesce a metterlo in bozza: scegli quale tenere prima di chiudere Fub, oppure riprova.",
+"document.recreate.reborn_not_opened":
+  "«{doc}» c'è di nuovo, con un altro testo: Fub non l'ha toccato, ma non si riesce ad aprirlo: {reason}. Ciò che avevi scritto è ancora qui: puoi riprovare.",
+"document.recreate.busy":
+  "«{doc}» c'è di nuovo e ha altre modifiche non salvate: Fub non ha toccato niente. {kept} Salva quelle modifiche, poi premi ancora «Ricrea la nota».",
+"document.recreate.sheet_missing":
+  "Il foglio «{doc}» non si può ricreare da qui: il file non c'è, e Fub ha soltanto le celle che hai scritto. {kept} Se il file torna, premi ancora «Ricrea la nota».",
+"document.recreate.in_draft": "Ciò che avevi scritto è in bozza: Fub te lo ripropone quando riapri il suo vault.",
+"document.recreate.in_history": "Ciò che avevi scritto è nella Cronologia della nota.",
+"document.recreate.only_here": "Ciò che avevi scritto sta solo in questo avviso: non chiuderlo.",
+"document.recreate.kept_note": "Testo non salvato di quando la nota è stata tolta, messo da parte il {when}",
+"document.recreate.not_opened": "«{doc}» è stata ricreata, ma non si apre: {reason}.",
+"document.recreate.failed": "«{doc}» non è stata ricreata: {reason}. Il tuo testo è ancora qui: puoi riprovare.",
 "help.already_exists": "Scegli un'altra destinazione.",
 "help.conflict": "Riprova dopo aver verificato le modifiche concorrenti.",
 "help.io": "Controlla lo spazio e riprova.",
@@ -689,6 +712,10 @@ export const IT_CORNICE = {
 "grid.draft.changed": "Mentre scrivevi in {cell}, la cella è cambiata: ora c'è «{theirs}».",
 "grid.draft.keep": "Tieni la tua",
 "grid.draft.take": "Prendi quella nuova",
+"grid.draft.locked": "Il foglio è passato in sola lettura mentre scrivevi.",
+"grid.draft.hidden": "La cella in cui scrivevi è stata nascosta.",
+"grid.draft.moved": "Le righe o le colonne del foglio possono essersi spostate mentre scrivevi, e il testo poteva finire in un'altra cella.",
+"grid.draft.copied": "È anche negli appunti.",
 "grid.draft.gone": "La cella che scrivevi non c'è più: «{draft}» non è entrato.",
 "grid.leap.lost": "Ciò che hai premuto dopo non è entrato nel foglio: rifallo.",
 "grid.leap.clipboard_late": "Gli appunti non hanno risposto in tempo: taglia o incolla di nuovo.",

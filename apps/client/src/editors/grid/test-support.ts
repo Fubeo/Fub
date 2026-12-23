@@ -700,7 +700,7 @@ export async function workbookMounted(
   grid: ReturnType<typeof workbookHost> | null = workbookHost(),
   journal = "",
   base?: () => string,
-  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onInsertFunction" | "onPaint" | "onColumnFilter" | "onFilter"> & Partial<Pick<GridEngineOptions, "onSelectionChange">> = {},
+  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onInsertFunction" | "onPaint" | "onColumnFilter" | "onFilter"> & Partial<Pick<GridEngineOptions, "onSelectionChange" | "writing">> = {},
 ) {
   const host = document.createElement("div");
   document.body.append(host);

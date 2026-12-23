@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DocumentSource } from "../../host/contract";
 import { DocumentSessionCollection, type DocumentSessionApi } from "../../state/document-session";
+import { t } from "../../i18n/strings";
 import { gridJournalText } from "../../state/grid-journal";
 import { findTextEditorOrThrow } from "../text/test-support";
 import { GridEngine } from "./engine";
@@ -240,9 +241,10 @@ describe("la griglia sulla sessione del documento", () => {
     engine.destroy();
   });
 
-  // IMP-031: la cella aperta tiene la sua bozza mentre la cartella si
-  // riapre sui byte cambiati fuori; confermata, finisce nel file.
-  it("una cella in scrittura resta aperta con il suo testo quando il file cambia fuori, e Invio lo salva (IMP-031)", async () => {
+  // IMP-031: la bozza della cella aperta non si perde quando la cartella si
+  // riapre sui byte cambiati fuori. L'altra app può avere spostato le righe:
+  // la cella si chiude, il file non cambia e l'avviso riporta il testo.
+  it("una cella in scrittura si chiude quando il file cambia fuori, e l'avviso riporta il suo testo (IMP-031)", async () => {
     const { grid, sessions, engine, host, viewport, cell, go, save, drain } = await documentWithGrid();
     go(8, 6);
     viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
@@ -256,15 +258,10 @@ describe("la griglia sulla sessione del documento", () => {
     expect(outcome).toMatchObject({ kind: "reloaded", changed: true });
     await drain();
     expect(cell(1, 0)?.textContent).toBe("Mutuo");
-    expect(engine.editMode()).toBe("insert");
-    expect(editor.state.doc.toString()).toBe("abc");
-    expect(host.querySelector<HTMLElement>(".grid-cell-editor")!.hidden).toBe(false);
-
-    host.querySelector<HTMLElement>(".grid-cell-editor .cm-content")!
-      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    await drain();
+    expect(engine.editingDraft()).toBeNull();
+    expect(host.textContent).toContain(t("grid.workbook.refused_text", { text: "abc" }));
     await save();
-    expect(grid.disk("s1", "r8", "c6")).toBe("abc");
+    expect(grid.disk("s1", "r8", "c6")).toBe("");
     expect(grid.disk("s1", "r1", "c0")).toBe("Mutuo");
     engine.destroy();
   });

@@ -385,13 +385,491 @@ describe("una nota cancellata da fuori con testo non salvato", () => {
     expect(action).toBeDefined();
     action!.click();
     await waitFor("il file torna col testo", () =>
-      host.atGate("writeDocument").some((w) => w.args[0] === "Benvenuto.md" && String(w.args[1]).includes("il testo non salvato")));
+      host.files()["Benvenuto.md"]?.includes("il testo non salvato") === true);
     await settle();
     // La bozza è ancora in scrittura: scartarla prima la lascerebbe dopo.
     expect(host.atGate("discardDraft")).toHaveLength(0);
 
     unlock();
     await waitFor("la bozza se ne va", () => host.atGate("discardDraft").some((call) => call.args[0] === "Benvenuto.md"));
+  });
+
+  const BORN = "Il testo di chi l'ha rifatta.\n";
+  const MINE = "il testo non salvato";
+  const offers = () => [...document.querySelectorAll<HTMLButtonElement>('.sheet-notice[data-notice="removed"] button')]
+    .filter((button) => button.textContent === "Ricrea la nota");
+  const toastOffers = () => [...document.querySelectorAll<HTMLButtonElement>(".toast .toast-action")]
+    .filter((button) => button.textContent === "Ricrea la nota");
+  const banner = () => document.querySelector<HTMLElement>(".conflict-banner:not([hidden])");
+  const said = async (part: string): Promise<boolean> => {
+    const { recentNotices } = await import("./ui/notify");
+    return recentNotices().some((notice) => notice.text.includes(part));
+  };
+  /// Benvenuto aperta con testo non salvato, e tolta da fuori: resta l'avviso.
+  const orphaned = async (panes = 1, commands: CommandSpec[] = [], prepare: (host: FakeHost) => void = () => {}): Promise<FakeHost> => {
+    const host = await start(VAULT, [], undefined, null, commands);
+    prepare(host);
+    if (panes === 2) {
+      await splitRight();
+      await waitFor("il secondo riquadro si apre", () => editorViews().length === 2);
+      await settle();
+    }
+    typeInEditor(` ${MINE}`);
+    host.removeFromOutside("Benvenuto.md");
+    await waitFor("ogni riquadro offre di ricrearla", () => offers().length === panes);
+    await waitFor("il testo è in bozza", () =>
+      host.atGate("saveDraft").some((call) => call.args[0] === "Benvenuto.md" && String(call.args[1]).includes(MINE)));
+    await settle();
+    return host;
+  };
+
+  for (const [from, offer] of [["dal riquadro", offers], ["dall'avviso a galla", toastOffers]] as const) {
+    it(`rinata con un altro testo, «Ricrea la nota» ${from} non la tocca e apre la scelta fra i due`, async () => {
+      const host = await orphaned();
+      const errors = vi.spyOn(console, "error");
+      host.writeFromOutside("Benvenuto.md", BORN);
+      await settle();
+      offer()[0]!.click();
+      await settle(20);
+      expect(host.files()["Benvenuto.md"]).toBe(BORN);
+
+      await waitFor("la scelta fra i due testi compare", () => banner() !== null);
+      await settle();
+      expect(host.files()["Benvenuto.md"]).toBe(BORN);
+      expect(editorViews()[0]!.state.doc.toString()).toContain(MINE);
+      expect(host.atGate("discardDraft")).toHaveLength(0);
+      expect(await said("Fub non l'ha toccato")).toBe(true);
+      expect(offers()).toHaveLength(0);
+      expect(toastOffers()).toHaveLength(0);
+      // Il gesto arriva in fondo: niente di ciò che segue la scelta si rompe.
+      expect(errors).not.toHaveBeenCalled();
+      errors.mockRestore();
+    });
+  }
+
+  it("rinata mentre «Ricrea la nota» sta scrivendo, vince chi è arrivato e il testo resta", async () => {
+    const host = await orphaned();
+    offers()[0]!.click();
+    host.writeFromOutside("Benvenuto.md", BORN);
+    await waitFor("la scelta fra i due testi compare", () => banner() !== null);
+    await settle();
+    expect(host.files()["Benvenuto.md"]).toBe(BORN);
+    expect(editorViews()[0]!.state.doc.toString()).toContain(MINE);
+  });
+
+  it("rinata con lo stesso testo, si apre senza conflitto e la bozza se ne va", async () => {
+    const host = await orphaned();
+    const draft = String(host.atGate("saveDraft").slice(-1)[0]!.args[1]);
+    host.writeFromOutside("Benvenuto.md", draft);
+    await settle();
+    offers()[0]!.click();
+    await waitFor("la bozza se ne va", () => host.atGate("discardDraft").some((call) => call.args[0] === "Benvenuto.md"));
+    await waitFor("la nota si apre", () => editorViews()[0]?.state.doc.toString().includes(MINE) === true);
+    await settle();
+    expect(host.files()["Benvenuto.md"]).toBe(draft);
+    expect(banner()).toBeNull();
+    expect(offers()).toHaveLength(0);
+  });
+
+  it("aperta in due riquadri, un gesto solo la ricrea e toglie tutti gli avvisi", async () => {
+    const host = await orphaned(2);
+    const [first, second] = offers();
+    first!.click();
+    second!.click();
+    await waitFor("gli avvisi se ne vanno", () => offers().length === 0);
+    await waitFor("la nota si riapre", () => editorViews().some((view) => view.state.doc.toString().includes(MINE)));
+    await settle();
+    expect(host.files()["Benvenuto.md"]).toContain(MINE);
+    expect(host.atGate("resourceWrite").filter((call) => call.args[0] === "Benvenuto.md")).toHaveLength(1);
+    expect(toastOffers()).toHaveLength(0);
+    expect(banner()).toBeNull();
+  });
+
+  it("se la scrittura non riesce lo dice, e «Ricrea la nota» resta e riprova", async () => {
+    const host = await orphaned();
+    const repair = host.fault("resourceWrite", "disco pieno");
+    offers()[0]!.click();
+    await waitFor("l'errore viene detto", () => toastOffers().some((button) => button.closest(".toast")!.textContent!.includes("disco pieno")));
+    repair();
+    expect(offers()).toHaveLength(1);
+    expect(toastOffers()).toHaveLength(1);
+    expect(host.atGate("discardDraft")).toHaveLength(0);
+    toastOffers()[0]!.click();
+    await waitFor("la seconda volta il file torna", () => host.files()["Benvenuto.md"]?.includes(MINE) === true);
+    await waitFor("l'avviso se ne va", () => offers().length === 0);
+  });
+
+  it("riaperta e modificata, le modifiche nuove non si coprono e l'avviso resta", async () => {
+    const host = await orphaned();
+    host.writeFromOutside("Benvenuto.md", BORN);
+    const { openDocument } = await import("./state/document-controller");
+    await openDocument("Benvenuto.md");
+    await settle();
+    typeInEditor("altra battuta");
+    toastOffers()[0]!.click();
+    await waitFor("lo dice", () => toastOffers().some((button) => button.closest(".toast")!.textContent!.includes("altre modifiche non salvate")));
+    expect(editorViews()[0]!.state.doc.toString()).toContain("altra battuta");
+    expect(editorViews()[0]!.state.doc.toString()).not.toContain(MINE);
+    expect(host.files()["Benvenuto.md"]).not.toContain(MINE);
+  });
+
+  it("cambiato vault, la nota rinata nel vault di prima non si tocca e qui non si apre niente", async () => {
+    const host = await orphaned();
+    host.writeFromOutside("Benvenuto.md", BORN);
+    await settle();
+    // Il vault di prima resta aperto nell'host: la risposta sul file è vera.
+    host.fault("closeVault", "occupato");
+    const { openVault } = await import("./desktop-shell");
+    await openVault("/altro");
+    await settle();
+    const { documentSessions } = await import("./state/document-session");
+    toastOffers()[0]!.click();
+    await waitFor("lo dice", () => toastOffers().some((button) => button.closest(".toast")!.textContent!.includes("nel vault di prima")));
+    await settle();
+    expect(host.atGate("resourceWrite").slice(-1)[0]!.args[3]).toBe("/vault");
+    expect(host.files()["Benvenuto.md"]).toBe(BORN);
+    expect(documentSessions.isDirty("Benvenuto.md")).toBe(false);
+    expect(banner()).toBeNull();
+  });
+
+  /// Le bozze come le tiene l'host, per vault: soltanto quelle scritte davvero.
+  const keepDrafts = (host: FakeHost): Map<string, string> => {
+    const drafts = new Map<string, string>();
+    const { api } = host.module;
+    const { saveDraft, discardDraft, queryIndex } = api;
+    const key = (doc: string, vault?: string | null) => `${vault ?? "/vault"}:${doc}`;
+    api.saveDraft = async (doc, text, base, vault, saving) => {
+      await saveDraft(doc, text, base, vault, saving);
+      drafts.set(key(doc, vault), text);
+    };
+    api.discardDraft = async (doc, vault) => {
+      await discardDraft(doc, vault);
+      drafts.delete(key(doc, vault));
+    };
+    api.queryIndex = async (query, vault) => {
+      // Anche per le bozze risponde prima l'host: un vault chiuso rifiuta.
+      const answer = await queryIndex(query, vault);
+      if (query.kind !== "drafts") return answer;
+      const items = [...drafts].filter(([at]) => at.startsWith(`${vault ?? "/vault"}:`)).map(([at, text]) => ({
+        doc: at.slice(at.indexOf(":") + 1), at: 0, base: null, exists: true, current: null, text,
+      }));
+      return { kind: "drafts", value: { items, offset: 0, total: items.length } };
+    };
+    return drafts;
+  };
+  const KEEP: CommandSpec = {
+    id: "version.keep", title: "Conserva un testo nella cronologia", description: "", keybinding: null, params: [],
+    scope: { writes: true, reach: "document", reversible: true }, surfaces: [],
+  };
+  const kept = (host: FakeHost) => host.atGate("invokeCommand").filter((call) => call.args[0] === "version.keep");
+  const toastText = () => toastOffers().map((button) => button.closest(".toast")!.textContent).join("\n");
+  /// La nota rinata, riaperta e modificata: il gesto trova un testo non suo.
+  const reopenedDirty = async (host: FakeHost): Promise<void> => {
+    host.writeFromOutside("Benvenuto.md", BORN);
+    const { openDocument } = await import("./state/document-controller");
+    await openDocument("Benvenuto.md");
+    await settle();
+    typeInEditor("altra battuta");
+    toastOffers()[0]!.click();
+    await waitFor("lo dice", () => toastText().includes("altre modifiche non salvate"));
+  };
+
+  it("salvate le altre modifiche e ripremuto, il testo in conflitto è davvero in bozza", async () => {
+    let drafts!: Map<string, string>;
+    const host = await orphaned(1, [], (made) => { drafts = keepDrafts(made); });
+    await reopenedDirty(host);
+    const { documentSessions } = await import("./state/document-session");
+    await documentSessions.flush("Benvenuto.md");
+    await waitFor("il salvataggio pulito scarta la bozza", () => drafts.size === 0);
+
+    toastOffers()[0]!.click();
+    await waitFor("la scelta compare", () => banner() !== null);
+    await waitFor("la bozza c'è", () => drafts.get("/vault:Benvenuto.md")?.includes(MINE) === true);
+    await waitFor("l'offerta si ritira", () => offers().length + toastOffers().length === 0);
+  });
+
+  it("finché il testo in conflitto non entra in bozza lo si dice e l'offerta resta", async () => {
+    let drafts!: Map<string, string>;
+    let repair!: () => void;
+    const host = await orphaned(1, [], (made) => {
+      drafts = keepDrafts(made);
+      repair = made.fault("saveDraft", "disco pieno");
+    });
+    host.writeFromOutside("Benvenuto.md", BORN);
+    await settle();
+    offers()[0]!.click();
+    await waitFor("la scelta compare", () => banner() !== null);
+    await waitFor("lo dice", () => toastText().includes("non si riesce a metterlo in bozza"));
+    expect(offers().length + toastOffers().length).toBeGreaterThan(0);
+    expect(host.files()["Benvenuto.md"]).toBe(BORN);
+
+    repair();
+    toastOffers()[0]!.click();
+    await waitFor("la bozza c'è", () => drafts.get("/vault:Benvenuto.md")?.includes(MINE) === true);
+    await waitFor("l'offerta si ritira", () => offers().length + toastOffers().length === 0);
+  });
+
+  it("prima di dire che ci sono altre modifiche mette il testo nella Cronologia, una volta sola", async () => {
+    const host = await orphaned(1, [KEEP]);
+    await reopenedDirty(host);
+    expect(toastText()).toContain("nella Cronologia");
+    toastOffers()[0]!.click();
+    await settle(20);
+    expect(toastText()).toContain("nella Cronologia");
+    expect(kept(host)).toHaveLength(1);
+    expect(kept(host)[0]!.args[1]).toMatchObject({ doc: "Benvenuto.md", text: expect.stringContaining(MINE) });
+  });
+
+  it("senza Cronologia dice che il testo sta solo nell'avviso", async () => {
+    const host = await orphaned();
+    await reopenedDirty(host);
+    expect(toastText()).toContain("solo in questo avviso");
+  });
+
+  for (const [name, commands, drafted, part] of [
+    ["in bozza, se c'è davvero", [KEEP], true, "è in bozza"],
+    ["nella Cronologia di quel vault, se la bozza non c'è", [KEEP], false, "nella Cronologia"],
+    ["solo nell'avviso, se non c'è altro", [], false, "solo in questo avviso"],
+  ] as const) {
+    it(`cambiato vault, dice dove sta il testo: ${name}`, async () => {
+      const host = await orphaned(1, [...commands], (made) => {
+        keepDrafts(made);
+        if (!drafted) made.fault("saveDraft", "disco pieno");
+      });
+      host.writeFromOutside("Benvenuto.md", BORN);
+      host.fault("closeVault", "occupato");
+      const { openVault } = await import("./desktop-shell");
+      await openVault("/altro");
+      await settle();
+      toastOffers()[0]!.click();
+      await waitFor("lo dice", () => toastText().includes("nel vault di prima"));
+      expect(toastText()).toContain(part);
+      if (part === "nella Cronologia") expect(kept(host)[0]!.args[3]).toBe("/vault");
+      if (drafted) expect(kept(host)).toHaveLength(0);
+    });
+  }
+
+  it("se il vault cambia mentre la nota rinata si apre, l'offerta resta e il testo non passa all'omonimo", async () => {
+    const host = await orphaned(1, [], (made) => { keepDrafts(made); made.fault("saveDraft", "disco pieno"); });
+    host.writeFromOutside("Benvenuto.md", BORN);
+    await settle();
+    const { documentSessions } = await import("./state/document-session");
+    const { state } = await import("./state/store");
+    const { openVault } = await import("./desktop-shell");
+    const answers = host.throttle("openVault");
+    const changing = openVault("/altro");
+    await waitFor("il vault nuovo si sta aprendo", () => host.atGate("openVault").some((call) => call.args[0] === "/altro"));
+    const publishes = host.throttle("setActiveContext");
+    toastOffers()[0]!.click();
+    await waitFor("il testo rientra", () => documentSessions.inspect("Benvenuto.md")?.result === "conflitto");
+    answers();
+    await waitFor("il vault è cambiato", () => state.vaultRoot === "/altro");
+    publishes();
+    await changing;
+    await settle(20);
+    expect(toastOffers().length).toBeGreaterThan(0);
+    expect(toastText()).toContain("nel vault di prima");
+    expect(documentSessions.isDirty("Benvenuto.md")).toBe(false);
+    expect(editorViews().some((view) => view.state.doc.toString().includes(MINE))).toBe(false);
+    expect(host.files()["Benvenuto.md"]).toBe(BORN);
+  });
+
+  it("se le sessioni si chiudono mentre il file rinato si legge, il testo non entra nel vault nuovo", async () => {
+    const host = await orphaned(1, [], (made) => { keepDrafts(made); });
+    host.writeFromOutside("Benvenuto.md", BORN);
+    await settle();
+    const { documentSessions } = await import("./state/document-session");
+    const { openVault } = await import("./desktop-shell");
+    const reads = host.throttle("readDocument");
+    toastOffers()[0]!.click();
+    await waitFor("la lettura è partita", () => host.atGate("readDocument").some((call) => call.args[0] === "Benvenuto.md"));
+    const closes = host.throttle("closeVault");
+    const changing = openVault("/altro");
+    await waitFor("il vault di prima si sta chiudendo", () => host.atGate("closeVault").length > 0);
+    reads();
+    await waitFor("lo dice", () => toastText().includes("nel vault di prima"));
+    // La finestra non è in nessun vault: nessuna bozza può rientrare adesso.
+    expect(documentSessions.restore("Altra.md", "testo", null)).toBeNull();
+    closes();
+    await changing;
+    await settle(20);
+    expect(documentSessions.isDirty("Benvenuto.md")).toBe(false);
+    expect(documentSessions.text("Benvenuto.md") ?? "").not.toContain(MINE);
+    expect(editorViews().some((view) => view.state.doc.toString().includes(MINE))).toBe(false);
+    expect(banner()).toBeNull();
+    expect(toastOffers().length).toBeGreaterThan(0);
+    expect(documentSessions.restore("Altra.md", "testo", null)).not.toBeNull();
+  });
+
+  /// Il testo è rientrato e l'apertura non è ancora finita: `act`, poi finisce.
+  const whileOpening = async (host: FakeHost, act: () => void | Promise<void>): Promise<void> => {
+    host.writeFromOutside("Benvenuto.md", BORN);
+    await settle();
+    const { documentSessions } = await import("./state/document-session");
+    const publishes = host.throttle("setActiveContext");
+    toastOffers()[0]!.click();
+    await waitFor("il testo rientra", () => documentSessions.inspect("Benvenuto.md")?.result === "conflitto");
+    await settle();
+    await act();
+    await settle();
+    publishes();
+    await settle(20);
+  };
+
+  it("se la nota sparisce di nuovo mentre si apre, il testo non si dà per salvo", async () => {
+    const host = await orphaned(1, [], (made) => { keepDrafts(made); made.fault("saveDraft", "disco pieno"); });
+    await whileOpening(host, () => { host.removeFromOutside("Benvenuto.md"); });
+    await waitFor("lo dice", () => toastText().includes("non è più aperta"));
+    expect(toastText()).toContain("solo in questo avviso");
+  });
+
+  it("se la nota cambia nome mentre si apre, in bozza ci va col nome nuovo", async () => {
+    let drafts!: Map<string, string>;
+    let repair!: () => void;
+    const host = await orphaned(1, [], (made) => { drafts = keepDrafts(made); repair = made.fault("saveDraft", "disco pieno"); });
+    const { documentSessions } = await import("./state/document-session");
+    await whileOpening(host, () => { documentSessions.rename("Benvenuto.md", "Rinominata.md"); repair(); });
+    expect(toastOffers()).toHaveLength(0);
+    expect(drafts.get("/vault:Rinominata.md")).toContain(MINE);
+  });
+
+  for (const doc of ["Benvenuto.md", "Conti.xlsx"]) {
+    it(`chiuso il vault di prima, non dice niente del file che non può guardare (${doc})`, async () => {
+      const host = await start({ ...VAULT, "Conti.xlsx": "" });
+      const drafts = keepDrafts(host);
+      drafts.set(`/vault:${doc}`, "testo");
+      const { offerRecreate } = await import("./state/recreate-note");
+      const recreate = offerRecreate({ doc, vault: "/vault", text: "testo" }, "document.deleted_dirty");
+      const { openVault } = await import("./desktop-shell");
+      await openVault("/altro");
+      await settle();
+      await recreate();
+      expect(toastText()).toContain("non è più aperto");
+      expect(toastText()).toContain("Se era in bozza");
+      expect(toastText()).not.toContain("il file non c'è");
+      expect(toastText()).not.toContain("Nessun vault aperto");
+
+      // Riaperto quel vault, lo stesso gesto torna a sapere del file.
+      await openVault("/vault");
+      await settle();
+      await recreate();
+      expect(toastText()).not.toContain("non è più aperto");
+      const { documentSessions } = await import("./state/document-session");
+      expect(documentSessions.inspect(doc)).toMatchObject({ result: "conflitto", text: "testo" });
+    });
+  }
+
+  it("l'avviso che tiene l'unica copia del testo non cade per far posto ad altri", async () => {
+    const host = await orphaned();
+    await reopenedDirty(host);
+    const { notify, openHistory } = await import("./ui/notify");
+    for (let i = 0; i < 5; i++) notify(`altro ${i}`, "info", { label: "Apri", run: () => {} });
+    expect(toastText()).toContain("solo in questo avviso");
+    document.querySelector<HTMLElement>(".toast-more")!.click();
+    expect(toastText()).toContain("solo in questo avviso");
+    // Anche col centro notifiche aperto il gesto ripremuto lo ridice a galla.
+    openHistory(true);
+    toastOffers()[0]!.click();
+    await settle(20);
+    expect(toastText()).toContain("solo in questo avviso");
+  });
+
+  /// Un foglio: il suo testo è il giornale delle celle.
+  const offerSheet = async (): Promise<() => Promise<void>> => {
+    const { offerRecreate } = await import("./state/recreate-note");
+    return offerRecreate({ doc: "Conti.xlsx", vault: "/vault", text: "giornale" }, "document.deleted_dirty");
+  };
+  const sheetWrites = (host: FakeHost) =>
+    [...host.atGate("writeDocument"), ...host.atGate("resourceWrite")].filter((call) => call.args[0] === "Conti.xlsx");
+
+  for (const drafted of [true, false]) {
+    it(`un foglio che manca non si scrive, e si dice dove sono le celle (${drafted ? "in bozza" : "solo qui"})`, async () => {
+      const host = await start(VAULT);
+      const drafts = keepDrafts(host);
+      if (drafted) drafts.set("/vault:Conti.xlsx", "giornale");
+      host.fault("readDocument", { kind: "not_found", message: "Conti.xlsx" });
+      await (await offerSheet())();
+      expect(sheetWrites(host)).toHaveLength(0);
+      expect(toastText()).toContain("non si può ricreare da qui");
+      expect(toastText()).toContain(drafted ? "è in bozza" : "solo in questo avviso");
+    });
+  }
+
+  for (const choice of ["mine", "theirs"] as const) {
+    it(`un foglio rinato si apre fermo in conflitto, e innesta le celle solo se lo si sceglie (${choice})`, async () => {
+      const host = await start({ ...VAULT, "Conti.xlsx": "" }, [], undefined, null, [KEEP]);
+      await (await offerSheet())();
+      const { documentSessions } = await import("./state/document-session");
+      expect(documentSessions.inspect("Conti.xlsx")).toMatchObject({ result: "conflitto", text: "giornale" });
+      expect(sheetWrites(host)).toHaveLength(0);
+      expect(toastOffers()).toHaveLength(0);
+      expect(host.atGate("saveDraft").some((call) => call.args[0] === "Conti.xlsx" && call.args[1] === "giornale")).toBe(true);
+
+      await waitFor("la scelta compare", () => banner() !== null);
+      const { resolveDiscardingMine, resolveKeepingMine } = await import("./state/document-controller-save");
+      await (choice === "mine" ? resolveKeepingMine : resolveDiscardingMine)("Conti.xlsx");
+      await settle();
+      expect(sheetWrites(host).map((call) => call.args[1])).toEqual(choice === "mine" ? ["giornale"] : []);
+      expect(kept(host)).toHaveLength(0);
+      expect(documentSessions.inspect("Conti.xlsx")).toMatchObject({ dirty: false, text: "" });
+    });
+  }
+
+  it("il testo che una superficie tiene ancora conta come una modifica, e non si copre", async () => {
+    const host = await orphaned();
+    host.writeFromOutside("Benvenuto.md", BORN);
+    const { openDocument } = await import("./state/document-controller");
+    await openDocument("Benvenuto.md");
+    await settle();
+    const { documentSessions } = await import("./state/document-session");
+    let held: string | null = `${BORN}tenuto`;
+    const listeners: ((pending: boolean) => void)[] = [];
+    documentSessions.attachSurface("Benvenuto.md", {
+      id: "tiene",
+      sync: () => {},
+      pendingText: () => held,
+      commitPending: () => {
+        if (held === null) return "nothing";
+        const text = held;
+        held = null;
+        documentSessions.acceptSurfaceChange("Benvenuto.md", "tiene", {
+          text, operation: { edits: [{ from: BORN.length, to: BORN.length, deleted: "", inserted: "tenuto" }], beforeLength: BORN.length, afterLength: text.length },
+        });
+        for (const listener of listeners) listener(false);
+        return undefined;
+      },
+      watchPending: (listener) => { listeners.push(listener); listener(true); return () => {}; },
+    });
+    toastOffers()[0]!.click();
+    await waitFor("lo dice", () => toastText().includes("altre modifiche non salvate"));
+    expect(documentSessions.text("Benvenuto.md")).toBe(`${BORN}tenuto`);
+  });
+
+  it("ricreata ma non aperta, lo dice senza far sembrare persa la nota", async () => {
+    const host = await orphaned();
+    const { panesWithDoc } = await import("./state/layout");
+    const { panes } = await import("./state/document-controller-state");
+    const pane = [...panes.values()][0]!;
+    const broken = vi.spyOn(pane.root.classList, "toggle").mockImplementation(() => { throw new Error("riquadro guasto"); });
+    offers()[0]!.click();
+    await waitFor("il file torna", () => host.files()["Benvenuto.md"]?.includes(MINE) === true);
+    try {
+      const { recentNotices } = await import("./ui/notify");
+      await waitFor("lo dice", () => recentNotices().some((notice) => notice.text.includes("è stata ricreata, ma non si apre")));
+    } finally { broken.mockRestore(); }
+    expect(panesWithDoc("Benvenuto.md").length).toBeLessThan(2);
+    expect(toastOffers()).toHaveLength(0);
+  });
+
+  it("si apre col nome che l'host ha dato al file, anche se quello di prima era scomposto", async () => {
+    const host = await start(VAULT);
+    const { api } = host.module;
+    const { resourceWrite } = api;
+    api.resourceWrite = (id, ...rest) => resourceWrite(id.normalize("NFC"), ...rest);
+    const { offerRecreate } = await import("./state/recreate-note");
+    await offerRecreate({ doc: "Caff\u0065\u0301.md", vault: "/vault", text: "testo" }, "document.deleted_dirty")();
+    const { activeDoc } = await import("./state/layout");
+    expect(activeDoc()).toBe("Caff\u00e9.md");
   });
 });
 

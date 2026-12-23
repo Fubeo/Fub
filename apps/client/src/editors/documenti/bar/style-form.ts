@@ -393,6 +393,6 @@ export function openStyleForm(anchor: HTMLElement, style: DocStyleEntry | null, 
       });
       paint();
     },
-    { label: style ? t("stl.title", { name: shownName }) : t("stl.titleNew"), focus: "input", back: o.back, cls: "dx-stf-pop", ...(o.host ? { host: o.host } : {}) },
+    { label: style ? t("stl.title", { name: shownName }) : t("stl.titleNew"), focus: "input", back: o.back, cls: "dx-stf-pop", typed: true, ...(o.host ? { host: o.host } : {}) },
   );
 }

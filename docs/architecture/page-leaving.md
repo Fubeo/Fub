@@ -58,7 +58,10 @@ Una registrazione che fallisce, che non risponde entro 15 secondi
 le finestre di documento stia sotto i 45 dell'host) o che lascia andare il testo
 senza che la sessione l'abbia avuto rifiuta la chiusura: gli editor non si
 fermano e l'avviso dice di quale documento e perché. Anche il prestito a
-un'altra app registra prima di fermare. `commitPending` rifiuta con la ragione
+un'altra app registra prima di fermare. Un foglio che
+riceve la sola lettura senza questo giro (una cancellazione che aspetta la
+risposta) registra da sé la cella aperta, poi si ferma; un testo rifiutato lo
+riporta nell'avviso. `commitPending` rifiuta con la ragione
 se il testo non entra, e dà `"nothing"` se non c'era niente da scrivere (un
 testo battuto e poi tolto) o se la sessione ha già tutto: quello non ferma
 nessuno. Un foglio mostra una cella prima che l'host la accetti, e a un rifiuto
@@ -105,6 +108,18 @@ ciò che fa chi scrive (`mark` di `inFlight`), non dai passi che il foglio fa da
 sé per portarle avanti. Cambiando vault, un documento lasciato in bozza si dice
 in bozza, non perso. Un valore che allo scadere è già nel
 giornale non manca a nessuno: si salva e si esce.
+
+Anche un documento Word ha le sue scritture in viaggio, tenute dalla sessione
+del pacchetto e non dalla superficie, così valgono anche dopo che il riquadro si
+è chiuso: i comandi dati e non ancora eseguiti dal motore, i byte che il motore
+sta preparando, la riapertura dopo un guasto. Finché ce ne sono il documento non
+si dice salvato e la ricarica chiede. Un motore che tace vale come un host che
+tace: la prima chiusura lo dice, la seconda esce. Un disco lento non è un motore
+che tace: registrare chiede al motore solo i byte, e chi salva aspetta l'host
+come per gli altri testi. Un motore caduto con delle
+modifiche che non sono tornate, anche se il documento non si è più riaperto,
+ferma una chiusura sola, con la ragione
+([Documenti nel client](documenti-nel-client.md#la-sessione-del-pacchetto)).
 
 Una ragione detta con una chiave del catalogo si traduce, e una che il
 catalogo non ha diventa la frase generale.
@@ -187,8 +202,12 @@ tiene testo e scrive chiudendosi va dichiarato qui.
 Anche i segni fatti su un PDF mentre il suo `.fubann` sta nascendo
 (`editors/pdf/annotation-session.ts`) sono un campo aperto: la sessione del
 documento non c'è ancora, e una bozza non li tiene. Restano dichiarati anche a
-scheda chiusa, finché entrano nella sessione o l'avviso dice perché no. Se l'host
-non risponde, la prima chiusura lo dice e la seconda esce, come per le superfici.
+scheda chiusa, finché entrano nella sessione o l'avviso dice perché no.
+
+Una scrittura già partita non ha più un campo dove premere Esc. Se l'host non
+risponde vale la regola delle superfici, in un posto solo per ogni campo
+dichiarato (`commitFields`): la prima chiusura lo dice, la seconda aspetta poco ed
+esce. `mark` distingue una scrittura dalla prossima, che ha il suo tempo.
 
 Per un campo in cui si scrive decide che cosa farebbe un clic fuori. Se lo
 scrive, chi chiude lo fa scrivere. Se non lo scrive, perché serve un gesto (inviare,
@@ -200,8 +219,17 @@ pagina non ferma niente. Sono così la risposta e il primo messaggio di un
 commento, in una nota e in un documento Word; la nota di un disegno e la barra
 che descrive un'immagine; i riquadri di data, elenco, copertina, sottopagina,
 scadenza, promemoria e collegamento di una nota; il modulo del link di un
-documento Word. Per data ed elenco un valore cambiato sotto è la ragione del
-rifiuto.
+documento Word; la cartella nuova nell'albero, il nome del vault, il titolo sopra
+la nota e la corsia nuova di una bacheca. Per data ed elenco un valore cambiato
+sotto è la ragione del rifiuto.
+
+Una finestra di dialogo lo dice da sé, in un punto solo (`kit/typed.ts`, da
+`openDialog` e `openFrame`): ferma chi chiude finché un suo campo ha un testo
+diverso da quando si è aperta. Non contano gli elenchi in cui si cerca; una
+finestra che cerca soltanto passa `typed: false`, e una che resta aperta dopo
+aver preso il testo chiama `taken()`. Un riquadro a comparsa spesso scrive da sé,
+quindi lo chiede con `typed` (il filtro e il nome di una proprietà nelle Basi, lo
+stile Word, la proprietà nuova o rinominata di una nota, l'immagine).
 
 La finestra non ha la cornice del sistema: la X è nella pagina. Per i riquadri a
 comparsa i pulsanti della finestra (`.window-controls`) non sono «fuori»
@@ -210,6 +238,12 @@ che la chiusura lo chieda. Un clic fuori altrove, anche sul menu che cambia
 vault, chiude il riquadro e il testo si perde.
 
 ## La ricarica chiede, non aspetta
+
+Un campo che scrive quando perde il fuoco (l'ispettore di una lavagna, il titolo
+e i livelli di un disegno, una didascalia) ricaricando non lo perde: prima di
+rispondere la pagina gli toglie il fuoco, guarda se da lì è nata una scrittura, e
+glielo rende (`asksBeforeLeaving`, `state/open-fields.ts`). La cella di un foglio,
+che è già nella bozza, resta aperta.
 
 Una pagina che si ricarica non aspetta le promesse, quindi una bozza partita in
 quel momento può non arrivare: finché la copia manca si chiede. Le bozze partono

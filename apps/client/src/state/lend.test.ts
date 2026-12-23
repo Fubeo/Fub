@@ -267,6 +267,11 @@ describe("un Word prestato a WordCraft", () => {
     const lend = await import("./lend");
     expect(lend.lentTo("Lettera.docx")).toBeNull();
     expect(editable()).toBe(true);
+    // Chiudendosi la scheda ritenta il salvataggio: si aspetta qui, o la
+    // scrittura arriverebbe all'host della prova dopo.
+    activeStop?.();
+    activeStop = null;
+    await waitFor("la scheda si è chiusa", () => host.atGate("documentClosed").length === 1);
   });
 
   it("mentre l'app sta per aprire il file la scheda è già in sola lettura, dal salvataggio in poi", async () => {
@@ -294,6 +299,23 @@ describe("un Word prestato a WordCraft", () => {
     await settle();
     expect(readOnly()).toBe(true);
     expect(written(host)).toBe("oh, ciao");
+  });
+
+  it("i tasti dati un attimo prima del prestito entrano nel file, e da subito non se ne prendono altri", async () => {
+    const host = await start();
+    await open("Lettera.docx");
+    await waitFor("il Word è modificabile", editable);
+    const lend = await import("./lend");
+    fields()[0]!.focus();
+    typeInDocument("o");
+    typeInDocument("h ");
+    // Il motore non ha ancora risposto a nessuno dei due.
+    const reservation = lend.reserveLend("Lettera.docx", () => true);
+    expect(readOnly()).toBe(true);
+    typeInDocument("NO");
+    expect(await lend.lendGate()!.flush()).toEqual([]);
+    expect(written(host)).toBe("oh ciao");
+    reservation.cancel();
   });
 
   it("il testo che la scheda tiene ancora si registra prima della sola lettura, anche se ci mette", async () => {

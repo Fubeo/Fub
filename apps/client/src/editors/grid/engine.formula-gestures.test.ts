@@ -4,41 +4,11 @@
 // e il gesto non si fa. Confermata senza provarla se ne andrebbe col rifiuto.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findTextEditorOrThrow } from "../text/test-support";
-import { held } from "./leap-test-support";
+import { opened as open } from "./leap-test-support";
 
 vi.setConfig({ testTimeout: 20_000 });
 
 afterEach(() => { vi.restoreAllMocks(); });
-
-/// Il foglio con `text` scritta e non confermata in B4; il motore rifiuta ciò
-/// che finisce con «/)».
-async function open(text: string) {
-  const mounted = await held({
-    evaluate: (formula) => {
-      if (formula.endsWith("/)")) throw { kind: "bad_args", message: "Formula parse error" };
-    },
-  });
-  mounted.grid.hold(false);
-  mounted.viewport.focus();
-  mounted.go(3, 1);
-  mounted.viewport.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-  await mounted.turns();
-  mounted.press(mounted.viewport, text[0]!);
-  const editor = findTextEditorOrThrow(mounted.host.querySelector<HTMLElement>(".grid-cell-editor")!);
-  editor.dispatch({ changes: { from: editor.state.doc.length, insert: text.slice(1) }, selection: { anchor: text.length }, userEvent: "input" });
-  const applied = mounted.grid.applied.length;
-  const given = mounted.grid.given.length;
-  const cell = (): string | null => {
-    const field = mounted.host.querySelector<HTMLElement>(".grid-cell-editor");
-    return field && !field.hidden ? findTextEditorOrThrow(field).state.doc.toString() : null;
-  };
-  return {
-    ...mounted,
-    openText: cell,
-    written: () => JSON.stringify(mounted.grid.applied.slice(applied)),
-    commands: () => mounted.grid.given.slice(given).map(({ command }) => command.id).filter((id) => id === "home.bold"),
-  };
-}
 
 type Sheet = Awaited<ReturnType<typeof open>>;
 

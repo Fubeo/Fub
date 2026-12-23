@@ -155,6 +155,8 @@ export function openAddPropertyMenu(anchor: HTMLElement, host: AddPropertyHost, 
     placement: "bottom",
     align: "start",
     className: "cm-fub-page-popover cm-fub-prop-popover",
+    // Il nome che si scrive è della proprietà nuova, non solo una ricerca.
+    typed: () => input.value.trim() !== "",
     lifetime: life,
     onClose: () => {
       own.close();

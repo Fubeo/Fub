@@ -60,6 +60,9 @@ if git -C "$w" diff --cached --quiet; then echo "niente da salvare"; else git -C
 prima=$(git -C "$w" rev-parse -q --verify '@{upstream}' 2>/dev/null)
 git -C "$w" push -q -u origin HEAD 2>&1 | grep -v '^remote:'
 echo "spinto $b $(git -C "$w" rev-parse --short HEAD)"
+# La telemetria ne ricava le tappe del lavoro (primo invio, correzioni).
+[ "$prima" != "$(git -C "$w" rev-parse HEAD)" ] && [ "$(git -C "$w" rev-parse -q --verify '@{upstream}' 2>/dev/null)" = "$(git -C "$w" rev-parse HEAD)" ] &&
+  evento "inviato $b $(git -C "$w" rev-parse --short HEAD)"
 # Una prova presto sul cluster, in background: tsc e i Vitest legati ai file
 # del client toccati. L'esito lo porta il custode, prima della CI.
 # FUB_PROVA_AUTO=0 la spegne.

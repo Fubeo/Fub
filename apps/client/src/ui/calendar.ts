@@ -179,7 +179,8 @@ function dayLong(iso: string): string {
   return `${weekdayName(isoDow(iso))} ${d.getDate()} ${monthName(d.getMonth() + 1)}`;
 }
 
-function dueLabel(iso: string, today: string): string {
+/// Il giorno di un compito rispetto a oggi: «ieri», «domani», «lun 23», «12 nov».
+export function dueLabel(iso: string, today: string): string {
   const diff = dayDiff(iso, today);
   if (diff === 0) return t("calendario.oggi.rel");
   if (diff === 1) return t("calendario.domani.rel");
