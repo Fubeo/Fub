@@ -89,6 +89,7 @@ export const ORDER = [
   "settings-pagine",
   "settings-anteprima",
   "settings-anteprima-scene",
+  "settings-figure",
   "settings-temi",
   "settings-gruppi",
   "welcome",

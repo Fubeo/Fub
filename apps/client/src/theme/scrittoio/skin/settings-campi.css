@@ -3,17 +3,34 @@
 /* --- la riga ----------------------------------------------------------------
  *
  * A sinistra il nome e ciò che lo spiega, a destra il controllo, allineato in
- * alto. Il testo scende di quanto serve perché la prima riga stia a metà
+ * alto. Come `.set-item` del simulatore, il controllo sta accanto finché c'è
+ * posto e se no scende intero sotto il nome: conta la larghezza della riga,
+ * non quella della finestra, e un controllo non copre mai un nome. Il testo scende di quanto serve perché la prima riga stia a metà
  * altezza di un controllo. La descrizione e la provenienza stanno sotto il
  * nome e non in un tooltip: quale livello vince non si deduce. */
 .setting-row {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(45%, 1fr) auto;
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 8px 24px;
   padding: 13px 0;
-  transition: opacity var(--duration-fast) var(--ease-out);
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.setting-row > .setting-text {
+  flex: 1 1 230px;
+}
+
+.setting-row > .setting-control {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+/* Un controllo grande (le card) sta sotto, largo quanto la riga. */
+.setting-row--wide > .setting-control {
+  flex: 1 1 100%;
 }
 
 .setting-text {
@@ -237,30 +254,20 @@
 }
 
 /* La scelta breve è il pozzetto col foglietto della cornice (`.segm`,
- * `skin/cornice.css`). La sua riga si dispone come `.set-item` del simulatore:
- * il pozzetto sta accanto al nome finché c'è posto, e se no scende intero
- * sotto, invece di spezzarsi in due file nella colonna di destra. */
-.setting-row:not(.setting-block):has(> .setting-control > .setting-segmented) {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-.setting-row:not(.setting-block) > .setting-text:has(~ .setting-control > .setting-segmented) {
-  flex: 1 1 230px;
-}
-
-.setting-row:not(.setting-block) > .setting-control:has(> .setting-segmented) {
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-
+ * `skin/cornice.css`). */
 /* A capo solo quando nemmeno la riga intera basta (il telefono, i nomi lunghi
  * delle altre lingue): nel simulatore non succede, e il foglietto segue anche
  * la seconda fila. */
 .setting-segmented {
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* Il piccolo segno di un'opzione (`.sg` del simulatore). */
+.setting-segm-glyph {
+  flex: none;
+  margin-left: -2px;
+  opacity: 0.85;
 }
 
 /* Un'opzione che qui non si può scegliere (una cornice che il sistema non
@@ -417,6 +424,7 @@
 }
 
 .setting-block > .setting-text {
+  flex: none;
   max-width: 72ch;
   padding-top: 0;
 }
@@ -547,10 +555,10 @@
   font-weight: var(--weight-medium);
   white-space: nowrap;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .settings-btn:hover {
@@ -629,86 +637,8 @@
 }
 
 
-/* --- controlli della mappa: cards, pick, step, dipendenze (T7) ------------ */
-
-.setting-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr));
-  gap: 10px;
-  width: 100%;
-}
-
-.setting-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding: 6px 6px 10px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--sheet);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.setting-card:hover {
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-
-.setting-card:active {
-  transform: scale(0.985);
-}
-
-.setting-card[aria-checked="true"] {
-  background: color-mix(in srgb, var(--accent-wash) 38%, var(--sheet));
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.setting-card-art {
-  display: block;
-  height: 54px;
-  border-radius: 7px;
-  background: var(--sheet-2);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-/* I campioni dei caratteri (simulatore, `.set-art` e `.fg-face`). */
-.setting-card-art.setting-face {
-  display: grid;
-  place-items: center;
-  place-content: center;
-  gap: 3px;
-  height: 72px;
-  overflow: hidden;
-  color: var(--text);
-  line-height: 1.2;
-}
-
-.setting-face-big {
-  font-size: 25px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.setting-face-line {
-  color: var(--muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
-.setting-card-label {
-  padding: 4px 6px 0;
-  font-size: 13.5px;
-  font-weight: var(--weight-bold);
-  line-height: 1.3;
-}
+/* --- controlli della mappa: pick, step, dipendenze (T7); le card stanno in
+ * `settings-figure.css` ---------------------------------------------------- */
 
 .setting-pick {
   display: inline-flex;
@@ -727,8 +657,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease);
 }
 
 .setting-pick:hover,
@@ -740,7 +670,7 @@
 .setting-pick-arrow {
   display: inline-flex;
   color: var(--muted);
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-state) var(--ease);
 }
 
 .setting-pick[aria-expanded="true"] .setting-pick-arrow {
@@ -757,7 +687,7 @@
   border-radius: 7px;
   background: var(--sheet);
   box-shadow: inset 0 0 0 1px var(--border);
-  transition: box-shadow var(--duration-fast) var(--ease-out);
+  transition: box-shadow var(--duration-state) var(--ease);
 }
 
 .setting-step:hover {
@@ -781,8 +711,8 @@
   font-size: var(--text-base);
   cursor: pointer;
   transition:
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    background var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .setting-step-btn:hover:not(:disabled) {
@@ -833,6 +763,7 @@
 }
 
 .settings-section--togs .settings-card > .setting-row {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 8px 12px;
@@ -842,8 +773,8 @@
   background: var(--sheet);
   box-shadow: inset 0 0 0 1px var(--border);
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background 160ms var(--ease);
 }
 
 .settings-section--togs .settings-card > .setting-row:hover {
@@ -888,7 +819,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .setting-row,
-  .setting-card,
   .setting-pick,
   .setting-pick-arrow,
   .setting-step,
@@ -898,7 +828,6 @@
     transition: none;
   }
 
-  .setting-card:active,
   .setting-step-btn:active:not(:disabled) {
     transform: none;
   }
