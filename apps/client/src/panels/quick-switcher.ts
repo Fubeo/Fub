@@ -63,6 +63,7 @@ import { markedTerms } from "../ui/highlight";
 import { enterSurface, exitSurface } from "../ui/motion";
 import { cancelScheduledPreview, hidePreview, schedulePreview, showStickyPreview } from "../state/preview";
 import { openDocument } from "../state/document-controller";
+import { leavesFor, newCoversHeld } from "../state/leave-pane";
 import { platformSupports } from "../platform/capabilities";
 import { listStep } from "../ui/list-step";
 import { offerNote } from "../ui/drag-types";
@@ -74,8 +75,10 @@ const OVERLAY_ID = "quick-switcher";
 const LIST_ID = `${OVERLAY_ID}-list`;
 const OPTION_ID_PREFIX = `${OVERLAY_ID}-option`;
 export type SwitcherOpenMode = "here" | "split" | "window";
+const openHere = async (doc: string): Promise<void> => void await openDocument(doc, { gesture: true });
+
 let dispatchOpen: (doc: string, mode: SwitcherOpenMode) => Promise<void> | void =
-  (doc) => openDocument(doc, { gesture: true });
+  openHere;
 
 /// Ctrl/Cmd apre accanto, con Maiusc in una finestra nuova. Dove la
 /// piattaforma ha una finestra sola, Maiusc resta un'apertura accanto.
@@ -153,7 +156,7 @@ export function closeQuickSwitcher(options: { readonly keepFocus?: boolean } = {
 /// Qui parte anche la memoria corta: la mette in ascolto chi ha interesse, che è
 /// questo pannello e nessun altro.
 export function mountQuickSwitcher(
-  open: (doc: string, mode: SwitcherOpenMode) => Promise<void> | void = (doc) => openDocument(doc, { gesture: true }),
+  open: (doc: string, mode: SwitcherOpenMode) => Promise<void> | void = openHere,
 ): () => void {
   dispatchOpen = open;
   const stopRemembering = rememberOpens();
@@ -191,7 +194,7 @@ export function mountQuickSwitcher(
   return () => {
     stopRemembering();
     closeQuickSwitcher();
-    if (dispatchOpen === open) dispatchOpen = (doc) => openDocument(doc, { gesture: true });
+    if (dispatchOpen === open) dispatchOpen = openHere;
   };
 }
 
@@ -391,9 +394,16 @@ export function openQuickSwitcher(): void {
   /// creare una seconda nota a chi ne stava cercando una.
   const create = async (name: string) => {
     rememberSearch(input.value);
+    // Una scheda che tiene del testo si mostra: il modale le lascia il posto, e la
+    // nota nasce soltanto se può aprirsi.
+    const covers = newCoversHeld();
+    if (covers) {
+      closeQuickSwitcher({ keepFocus: true });
+      if (!await leavesFor(null)) return;
+    }
     try {
       const doc = await createNote(name);
-      if (doc && alive) open(doc);
+      if (doc && (alive || covers)) open(doc);
     } catch (e) {
       notify(errorText(e), "guasto");
     }

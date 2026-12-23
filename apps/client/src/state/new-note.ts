@@ -14,6 +14,8 @@ import { chooseNoteType } from "../ui/note-type-menu";
 import { notify } from "../ui/notify";
 import { focusEditor, openDocument, showNewNoteMode } from "./document-controller";
 import { markFreshTitle } from "./fresh-title";
+import { layout } from "./layout";
+import { leavesFor } from "./leave-pane";
 import { preferredPaneMode } from "./pane-mode";
 import { createFromType, listNoteTypes, NO_TYPES, type NoteType, type NoteTypeList } from "./note-types";
 import { newNotePlace } from "./new-place";
@@ -35,7 +37,13 @@ export interface NewNoteOptions {
 }
 
 export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promise<void> {
+  const pane = layout.focus;
+  /// Se la scheda che si vede tiene del testo non si crea niente: la nota
+  /// resterebbe un file che nessuno ha aperto. Si chiede al gesto, prima che il
+  /// menu dei tipi prenda il fuoco, e di nuovo quando sta per nascere.
+  const gives = async (): Promise<boolean> => leavesFor(null, pane);
   try {
+    if (!await gives()) return;
     // Senza una cartella detta, la regola di `new-place.ts`: la cartella
     // scelta nell'albero, poi quella della nota aperta, poi lo spazio.
     const folder = options.folder !== undefined ? options.folder ?? undefined : await newNotePlace();
@@ -44,18 +52,23 @@ export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promis
     const list = await listNoteTypes().catch(() => NO_TYPES);
     let created: string | null;
     if (list.types.length === 0) {
+      if (!await gives()) return;
       created = await createNote(undefined, folder);
     } else {
       const chosen = await (options.choose ?? chooseNoteType)(list, options.anchor ?? newNoteAnchor());
-      if (chosen === undefined) return;
+      if (chosen === undefined || !await gives()) return;
       created = chosen === null ? await createNote(undefined, folder) : await createFromType(chosen, folder);
       if (chosen !== null) refreshDocuments();
     }
     if (created) {
       options.beforeOpen?.(created);
-      await openDocument(created);
+      // Si è scritto altrove mentre nasceva: resta davanti quel testo, e la nota
+      // è nell'albero.
+      if (!await openDocument(created, { pane })) return;
       // Nella modalità di serie, col titolo, anche da un riquadro in Sorgente.
       await showNewNoteMode(created, await preferredPaneMode());
+      // Intanto si è andati in un altro riquadro: il cursore resta là.
+      if (layout.focus !== pane && layout.panes[pane]) return;
     }
     focusEditor();
     // La nota nasce col nome di serie: il primo che si scrive è il nome, e il

@@ -6,8 +6,10 @@
 // intero, e chi rinomina non la sceglie.
 import type { KnownVault } from "../host/contract";
 import { t } from "../i18n/strings";
+import { keepsFocus, staysOpen } from "../kit/held-outside";
 import { composingKey } from "../kit/ime";
 import { declareUnsent } from "../state/open-fields";
+import { openLifetime } from "../ui/lifetime";
 
 /// L'etichetta col nome e il pulsante «Rinomina»: il pulsante mette al posto
 /// dell'etichetta un campo, e solo Invio salva. Uscire dal campo lascia
@@ -15,6 +17,10 @@ import { declareUnsent } from "../state/open-fields";
 /// impostazioni Esc la chiude prima che il campo lo veda, e il fuoco che se ne
 /// va non deve scrivere un nome a metà. `save` riceve il nome già ripulito,
 /// `""` per la cartella.
+///
+/// Un nome battuto e non confermato però non sparisce per un clic fuori o un
+/// Tab: il campo resta, col fuoco e l'avviso, come un riquadro
+/// (`kit/held-outside.ts`).
 export function vaultNameEditor(
   vault: KnownVault,
   folder: string,
@@ -55,6 +61,7 @@ export function vaultNameEditor(
       if (done) return;
       done = true;
       undeclare();
+      own.close();
       field.replaceWith(label);
       rename.hidden = false;
       if (!keep) {
@@ -77,7 +84,13 @@ export function vaultNameEditor(
         finish(false);
       }
     });
-    input.addEventListener("blur", () => finish(false));
+    const own = openLifetime();
+    own.listen(window, "pointerdown", (event) => {
+      if (event.target !== input) staysOpen(input, event);
+    }, { capture: true });
+    input.addEventListener("blur", (event) => {
+      if (!keepsFocus(own, input, event.relatedTarget, () => finish(false))) finish(false);
+    });
     label.replaceWith(field);
     rename.hidden = true;
     input.focus();

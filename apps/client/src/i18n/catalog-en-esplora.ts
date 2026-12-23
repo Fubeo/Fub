@@ -224,6 +224,8 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.new_folder": "New folder",
 "explorer.no_viewer": "Fub has no viewer for {name}: the file stays on disk as it is.",
 "explorer.new_folder_failed": "Cannot create the folder {folder}: {reason}",
+"explorer.new_folder_lost": "“{folder}” was not created: the folder meant to hold it is no longer in the list",
+"explorer.rename_lost": "The name “{typed}” was not given: “{name}” is no longer in the list",
 "explorer.move_failed": "Cannot move {doc} into {folder}: {reason}",
 "explorer.moving_many": "Moving {n} notes into {folder}…",
 "explorer.moved_many": "{n} notes moved into {folder}",

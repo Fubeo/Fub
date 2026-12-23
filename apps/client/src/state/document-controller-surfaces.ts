@@ -37,8 +37,11 @@ import {
   sameOverride,
   tabOverride,
   activeTab,
+  layout,
+  type Layout,
   type Tab,
 } from "./layout";
+import { coversHeld } from "./leave-pane";
 import { handToSystem, openVaultRoot, vaultArg } from "./vault";
 import { notify } from "../ui/notify";
 import { errorText } from "../host/errors";
@@ -442,7 +445,7 @@ export async function followRemote(target: NavigateTarget, from: string): Promis
     }
     const resolved = await resolvedReference({ kind: "path", value: target.path }, from);
     if (!resolved) throw new Error(t("preview.target_missing"));
-    await openDocument(resolved.doc, { gesture: true });
+    if (!await openDocument(resolved.doc, { gesture: true })) return;
     if (resolved.at) await reveal(resolved.doc, { span: resolved.at.span });
   } catch (error) {
     const page = target.kind === "wikilink" ? target.page
@@ -760,8 +763,10 @@ export async function showHeldDocuments(docs: readonly string[]): Promise<void> 
     const id = [...panes.values()].find((r) => r.parked.some((entry) => entry.leaving.held && entry.fate !== "leave" && entry.tab.doc === doc))?.id;
     if (id === undefined) continue;
     const index = paneState(id)?.tabs.findIndex((tab) => tab.k === "doc" && tab.doc === doc) ?? -1;
-    if (index >= 0) activateTab(id, index);
-    else openIn(id, doc);
+    const show = (l: Layout): void => (index >= 0 ? activateTab(id, index, l) : openIn(id, doc, l));
+    // Se davanti c'è già del testo che ferma la chiusura, resta quello.
+    if (coversHeld(show)) continue;
+    show(layout);
     moved = true;
   }
   if (moved) await synchronize();

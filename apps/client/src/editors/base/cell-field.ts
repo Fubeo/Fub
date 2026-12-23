@@ -20,6 +20,8 @@ export interface CellDraft {
 export interface CellPorts {
   /// La Base di cui si parla nell'avviso.
   name(): string;
+  /// La superficie della Base.
+  at(): Node;
   readonly drafts: Map<string, CellDraft>;
   /// Il testo è quello che la nota ha già.
   same(draft: CellDraft): boolean;
@@ -46,6 +48,7 @@ export function declareCells(ports: CellPorts): CellField {
     [...ports.drafts].filter(([, draft]) => draft.state !== "editing" || !ports.same(draft));
   const stop = declareField({
     name: ports.name,
+    at: ports.at,
     holds: () => writes.size > 0 || typing().length > 0,
     text: () => {
       const open = typing().filter(([, draft]) => draft.state !== "writing");

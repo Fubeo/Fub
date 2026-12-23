@@ -60,6 +60,7 @@ import {
 import { takeOpeningPage, takeGesture } from "./document-controller-open";
 import { theme, selectedMode, markMode, publishContext, writingModes, documentModes } from "./document-controller-modes";
 import { releaseTab, withdrawStateNotices, heldReadOnly } from "./document-controller-save";
+import { leaving, takeLeftField, type Change } from "./leave-pane";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { mountShellTabInPane, shellTabSpec, unmountShellTabFromPane } from "./shell-tabs";
@@ -235,7 +236,7 @@ export async function render(): Promise<void> {
 
 /// L'elemento col fuoco, se sta dentro un riquadro.
 function focusInPanes(): HTMLElement | null {
-  const focused = document.activeElement;
+  const focused = takeLeftField() ?? document.activeElement;
   if (!(focused instanceof HTMLElement)) return null;
   for (const r of panes.values()) if (r.root.contains(focused)) return focused;
   return null;
@@ -376,55 +377,82 @@ export function renderPane(id: string): Pane {
   return r;
 }
 
+/// Il cambio che chiude una scheda sola, e la rende.
+export function closingTab(paneId: string, asked: number): Change<Tab | null> {
+  return (l, at) => {
+    const index = at(paneId, asked);
+    const tab = paneState(paneId, l)?.tabs[index] ?? null;
+    if (tab) closeTab(paneId, index, l);
+    return tab;
+  };
+}
+
+/// Chiude delle schede di un riquadro e rilascia ciò che tenevano. `change` le
+/// chiude e le rende; se una tiene del testo non confermato non se ne chiude
+/// nessuna, e la scheda lo dice (`leave-pane.ts`).
+async function closeAndRelease(paneId: string, change: Change<readonly Tab[]>): Promise<void> {
+  const closed = leaving(change);
+  const gone = closed instanceof Promise ? await closed : closed;
+  if (!gone) return;
+  for (const tab of gone) await releaseTab(paneId, tab);
+  await synchronize();
+}
+
 /// Chiude una tab per indice, come la ×: rilascia ciò che teneva.
 export async function closeTabAt(paneId: string, index: number): Promise<void> {
-  const tab = paneState(paneId)?.tabs[index] ?? null;
-  closeTab(paneId, index);
-  await releaseTab(paneId, tab);
-  await synchronize();
+  if (!paneState(paneId)?.tabs[index]) return;
+  const one = closingTab(paneId, index);
+  await closeAndRelease(paneId, (l, at) => {
+    const tab = one(l, at);
+    return tab ? [tab] : [];
+  });
 }
 
 /// Chiude le tab a destra di `index` (le appuntate restano).
 export async function closeRightAndRelease(paneId: string, index: number): Promise<void> {
-  const tabs = paneState(paneId)?.tabs ?? [];
-  const victims: Tab[] = [];
-  for (let i = tabs.length - 1; i > index; i--) {
-    if (tabs[i]!.pinned) continue;
-    victims.push(tabs[i]!);
-    closeTab(paneId, i);
-  }
-  for (const tab of victims) await releaseTab(paneId, tab);
-  await synchronize();
+  await closeAndRelease(paneId, (l, at) => {
+    const from = at(paneId, index);
+    const tabs = paneState(paneId, l)?.tabs ?? [];
+    const victims: Tab[] = [];
+    for (let i = tabs.length - 1; from >= 0 && i > from; i--) {
+      if (tabs[i]!.pinned) continue;
+      victims.push(tabs[i]!);
+      closeTab(paneId, i, l);
+    }
+    return victims;
+  });
 }
 
 /// Chiude le altre tab tenendo quella a `keep` e le appuntate, rilasciando
 /// sessioni e view come `closeCurrentTab`: un flush per documento, mai un
 /// buffer perso — la sessione chiude solo quando nessuno la guarda più.
 export async function closeOthersAndRelease(paneId: string, keep: number): Promise<void> {
-  const tabs = paneState(paneId)?.tabs ?? [];
-  const victims = tabs.filter((tab, index) => index !== keep && !tab.pinned);
-  closeOthers(paneId, keep);
-  for (const tab of victims) await releaseTab(paneId, tab);
-  await synchronize();
+  await closeAndRelease(paneId, (l, at) => {
+    const kept = at(paneId, keep);
+    if (kept < 0) return [];
+    const victims = (paneState(paneId, l)?.tabs ?? []).filter((tab, index) => index !== kept && !tab.pinned);
+    closeOthers(paneId, kept, l);
+    return victims;
+  });
 }
 
 /// Chiude le non appuntate di un riquadro, rilasciando come sopra.
 export async function closeUnpinnedAndRelease(paneId: string): Promise<void> {
-  const tabs = paneState(paneId)?.tabs ?? [];
-  const victims = tabs.filter((tab) => !tab.pinned);
-  closeUnpinned(paneId);
-  for (const tab of victims) await releaseTab(paneId, tab);
-  await synchronize();
+  await closeAndRelease(paneId, (l) => {
+    const victims = (paneState(paneId, l)?.tabs ?? []).filter((tab) => !tab.pinned);
+    closeUnpinned(paneId, l);
+    return victims;
+  });
 }
 
 /// Chiude tutte le tab di un riquadro, anche le appuntate: chi lo chiede dal
 /// menu della scheda le ha nominate tutte.
 export async function closeAllAndRelease(paneId: string): Promise<void> {
-  const tabs = paneState(paneId)?.tabs ?? [];
-  const victims = [...tabs];
-  for (let i = tabs.length - 1; i >= 0; i--) closeTab(paneId, i);
-  for (const tab of victims) await releaseTab(paneId, tab);
-  await synchronize();
+  await closeAndRelease(paneId, (l) => {
+    const victims = [...(paneState(paneId, l)?.tabs ?? [])];
+    for (let i = victims.length - 1; i >= 0; i--) closeTab(paneId, i, l);
+    return victims;
+  });
 }
 
 export function redrawTabs(doc: string): void {

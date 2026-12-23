@@ -27,7 +27,7 @@ import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./ex
 import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
 import { loadOrganization, setOrder } from "../state/organization";
-import { markedDoc, on, saveActiveSpace, saveExpanded, state } from "../state/store";
+import { markedDoc, on, saveActiveSpace, saveExpanded, state, vaultVisit } from "../state/store";
 import { openVaultRoot } from "../state/vault";
 import { offerOutside } from "../ui/vault-transfer";
 import {
@@ -70,18 +70,15 @@ import {
 } from "../state/document-controller";
 import { newNoteInActiveSpace } from "../state/new-note";
 import { mountExplorerTypes, type ExplorerTypes } from "./explorer-types";
-import { renameKeepingBuffer } from "../state/document-session";
 import { trashManyWithConfirm, trashWithConfirm } from "./trash";
 import { mountTreeSelection, type TreeSelection } from "./explorer-selection";
 import { beginTreeMotion, type TreeMotion } from "./explorer-motion";
 import { changedOnlyInside, signatureOf, type View } from "./explorer-view";
-import { errorText } from "../host/errors";
 import { COMMANDS } from "../host/contract";
-import { folderForNote, nameFault } from "../rules/mirrored";
+import { folderForNote } from "../rules/mirrored";
 import { onLanguage, plural, t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import type { Lifetime } from "../ui/lifetime";
-import { nameFaultText } from "../ui/name-fault";
 import { api } from "../host/ipc";
 import { engineExtension, engineWarmup, type EngineWarmup } from "./engine-warmup";
 import { primaryClicksOnly } from "../ui/primary-clicks";
@@ -106,12 +103,11 @@ import {
 } from "./explorer-rows";
 import {
   copyEntries,
-  ensureSaved,
   newNote,
+  renameDoc,
   renameFolderTo,
   renamedPath,
   showKeptExtension,
-  reportRenameCollision,
   startNewFolder,
   folderForm,
 } from "./explorer-entries";
@@ -133,7 +129,7 @@ import { markChosen, mountChosenFolder } from "./explorer-chosen";
 import { dailyLevel, followNoteIcons } from "./explorer-daily";
 import { releaseExplorerVeil } from "./explorer-veil";
 import { distinguishSiblings } from "./tree-names";
-import { holdRename } from "./explorer-rename-field";
+import { holdRename, keepFields, keepInTree, leftByHand, problemOf, showNameProblem } from "./explorer-rename-field";
 import { cancelHoverOpen, hoverOpening, scheduleHoverOpen } from "./explorer-hover";
 
 export const fileListEl = $("#file-list");
@@ -698,7 +694,7 @@ function renderFileList(only: string | null = null): void {
   const hadFocusVisible = focused?.matches(":focus-visible") ?? false;
   const nearby = focusedEntry ? neighbours(focusedEntry) : [];
 
-  if (only === null || !patchFolder(only)) rebuildTree();
+  keepFields(() => { if (only === null || !patchFolder(only)) rebuildTree(); });
   markChosen();
 
   // Una voce appena rinominata col fuoco addosso: il fuoco la segue al path
@@ -1241,17 +1237,22 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   // resta dov'è (stesso `data-path`, stesso `aria-selected`), quindi un
   // ridisegno concorrente non sposta il fuoco fuori dall'albero e la riga
   // può mostrare il progresso con `aria-busy`.
-  const name = row.querySelector<HTMLElement>(".row-name");
   const input = document.createElement("input");
   input.value = preset ?? current;
   input.setAttribute("aria-label", current);
-  if (name) name.replaceWith(input);
-  else row.appendChild(input);
+  const place = (): void => {
+    const name = row.querySelector<HTMLElement>(".row-name");
+    if (name) name.replaceWith(input);
+    else row.appendChild(input);
+  };
+  const problemAnchor = (): HTMLElement => row.querySelector<HTMLElement>(":scope > .tree-row") ?? row;
+  place();
   const described = showKeptExtension(input, id, folder);
+  const suffix = described ? input.nextElementSibling : null;
   // Perché il nome non è andato bene, **accanto al campo** e non in un avviso
   // che sparisce: chi corregge ha la frase davanti mentre scrive. Si toglie alla
   // prima battuta, che è già la correzione.
-  if (problem) showNameProblem(input, row.querySelector<HTMLElement>(":scope > .tree-row") ?? row, problem, described);
+  if (problem) showNameProblem(input, problemAnchor(), problem, described);
   input.focus();
   input.select();
 
@@ -1259,9 +1260,32 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   // ma resta il campo — chi preme due volte non perde il nome digitato.
   let busy = false;
   let closed = false;
+  const visit = vaultVisit();
+  const release = keepInTree({
+    input,
+    put: () => {
+      const next = visit === vaultVisit() ? renameRow(id, folder) : null;
+      if (!next) return false;
+      row = next;
+      place();
+      if (suffix) input.after(suffix);
+      const said = problemOf(input);
+      if (said) problemAnchor().after(said);
+      return true;
+    },
+    lost: () => {
+      const typed = input.value.trim();
+      if (visit === vaultVisit() && typed !== "" && typed !== current) sayRenameLost(current, typed);
+      end();
+    },
+  });
+  const end = (): void => {
+    closed = true;
+    release();
+  };
   const cancel = () => {
     if (closed || busy) return;
-    closed = true;
+    end();
     renderFileList();
     entry(id)?.focus();
   };
@@ -1272,7 +1296,7 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
     if (closed || busy) return;
     const newItem = input.value.trim();
     if (!newItem || newItem === current || renamedPath(id, newItem, folder) === id) {
-      closed = true;
+      end();
       renderFileList();
       if (!(next instanceof HTMLElement)) entry(id)?.focus();
       return;
@@ -1280,7 +1304,7 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
     // Conferma ottimista chiusa subito: il campo sparisce, la riga mostra il
     // progresso (U11) e un altro giro non può partire dallo stesso campo.
     busy = true;
-    closed = true;
+    end();
     // Il fuoco resta sulla voce, come con Esc: un campo disabilitato lo
     // perderebbe, e chi ha premuto Invio si ritroverebbe su `body`. Un clic su
     // qualcosa di focalizzabile lo porta lì, e lì resta.
@@ -1303,75 +1327,7 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   });
   // Cliccare altrove (o chiudere Fub) conferma il nome scritto, come nei file
   // manager: solo Esc annulla.
-  input.addEventListener("blur", (e) => void write(e.relatedTarget));
-}
-
-async function renameDoc(from: string, newPageName: string, typed?: string): Promise<void> {
-  const to = renamedPath(from, newPageName);
-
-  // Il no arriva **prima** del giro IPC (§15.5), e con la stessa regola che il
-  // kernel applicherebbe (`rules/mirrored.ts`, legata alla gemella Rust dalla
-  // fixture del §6.2). Non è un doppione per comodità: la destinazione di un
-  // rename è un nome che *nasce*, e chiederlo al kernel vorrebbe dire un giro
-  // IPC, un `PluginError` da leggere e — soprattutto — il campo di testo già
-  // chiuso, cioè il nome da ridigitare.
-  //
-  // `normalizedName` qui sopra non serve più a *giudicare* — dalla 0068 se la
-  // calcola `nameFault` — ma a **mandare**: è la forma che verrebbe scritta sul
-  // disco (NFC, senza spazi ai bordi dei segmenti), ed è quella che il kernel
-  // deve ricevere perché il nome che l'utente rivede sia quello che c'è.
-  const failure = nameFault(to, "new");
-  if (failure !== null) {
-    reopenRename(
-      from,
-      typed ?? newPageName,
-      t("explorer.bad_name", { name: newPageName, reason: nameFaultText(failure) }),
-    );
-    return;
-  }
-
-  // Il rename riscrive i wikilink entranti, cioè file di terzi — e fra questi
-  // può esserci il documento aperto. Il buffer va messo in salvo prima, o la
-  // riscrittura del kernel finirebbe sotto una copia più vecchia.
-  if (await ensureSaved()) {
-    reopenRename(from, typed ?? newPageName);
-    return;
-  }
-  try {
-    const outcome = await renameKeepingBuffer(from, to);
-    if (reportRenameCollision(outcome, typed ?? newPageName)) return;
-  } catch (e) {
-    // Su errore il nome precedente resta e l'input si recupera (U11): il campo
-    // si riapre col testo digitato, non con un albero già ridisegnato, e la
-    // ragione sta accanto al campo.
-    reopenRename(from, typed ?? newPageName, t("explorer.rename_failed", { doc: from, to, reason: errorText(e) }));
-    return;
-  }
-  // `currentDoc` lo aggiorna l'evento `document_renamed`: l'identità è il path,
-  // e chi la migra è un solo punto.
-}
-
-/// Il perché di un nome rifiutato, sotto `anchor`, finché non si riprende a
-/// scrivere in `input`. `described`: l'id che descrive già il campo. Torna chi
-/// lo toglie prima.
-export function showNameProblem(input: HTMLInputElement, anchor: HTMLElement, problem: string, described: string | null = null): () => void {
-  const note = document.createElement("div");
-  note.className = "tree-rename-problem";
-  note.id = `rinomina-${++entryCount}`;
-  note.setAttribute("role", "alert");
-  note.textContent = problem;
-  anchor.after(note);
-  input.setAttribute("aria-invalid", "true");
-  input.setAttribute("aria-describedby", described ? `${note.id} ${described}` : note.id);
-  const clear = (): void => {
-    input.removeEventListener("input", clear);
-    note.remove();
-    input.removeAttribute("aria-invalid");
-    if (described) input.setAttribute("aria-describedby", described);
-    else input.removeAttribute("aria-describedby");
-  };
-  input.addEventListener("input", clear);
-  return clear;
+  input.addEventListener("blur", (e) => { if (leftByHand()) void write(e.relatedTarget); });
 }
 
 /// Riapre il campo di rinomina sullo stesso `treeitem` col testo digitato:
@@ -1379,9 +1335,18 @@ export function showNameProblem(input: HTMLInputElement, anchor: HTMLElement, pr
 export function reopenRename(id: string, typed: string, problem?: string, folder = false): void {
   renameFocus = null;
   renderFileList();
-  const row = folder ? folderRowOf(id) : entry(id);
-  if (!row) return;
-  startRename(row, id, typed, problem, folder);
+  const row = renameRow(id, folder);
+  if (row) startRename(row, id, typed, problem, folder);
+  else if (problem) notify(problem, "guasto");
+  else sayRenameLost(folder ? childName(id) : pageName(id), typed);
+}
+
+function renameRow(id: string, folder: boolean): HTMLElement | null {
+  return (folder ? folderRowOf(id) : entry(id)) ?? null;
+}
+
+function sayRenameLost(name: string, typed: string): void {
+  notify(t("explorer.rename_lost", { name, typed }), "guasto");
 }
 
 // --- drag & drop ------------------------------------------------------------

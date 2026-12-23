@@ -225,6 +225,8 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
   function declareWaiting(): Teardown {
     return declareField({
       name: () => options.pdfId.slice(options.pdfId.lastIndexOf("/") + 1),
+      // Le scritture partite vanno avanti anche a scheda chiusa.
+      at: () => null,
       holds: () => waiting.size > 0,
       text: () => null,
       mark: () => [...waiting].pop() ?? null,

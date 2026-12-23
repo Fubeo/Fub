@@ -12,6 +12,8 @@ type Written = Promise<string | null>;
 export interface LanePorts {
   /// La Base di cui si parla nell'avviso.
   name(): string;
+  /// La superficie della Base.
+  at(): Node;
   /// Tiene il conto di una scrittura in volo (`declareCells`).
   track(write: Written): Promise<void>;
   say(text: string): void;
@@ -48,6 +50,7 @@ export function laneFields(ports: LanePorts): LaneFields {
 
   const stopRename = declareField({
     name: ports.name,
+    at: ports.at,
     holds: () => {
       const next = renaming?.input.value.trim();
       return renaming !== null && renaming.input.isConnected && next !== "" && next !== renaming.name;

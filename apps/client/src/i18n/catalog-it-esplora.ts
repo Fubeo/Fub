@@ -249,6 +249,8 @@ export const IT_ESPLORA = {
 "explorer.new_folder": "Nuova cartella",
 "explorer.no_viewer": "Fub non ha un visualizzatore per {name}: il file resta sul disco com'è.",
 "explorer.new_folder_failed": "Non riesco a creare la cartella {folder}: {reason}",
+"explorer.new_folder_lost": "«{folder}» non è stata creata: la cartella che doveva contenerla non è più nell'elenco",
+"explorer.rename_lost": "Il nome «{typed}» non è stato dato: «{name}» non è più nell'elenco",
 "explorer.move_failed": "Non riesco a spostare {doc} in {folder}: {reason}",
 "explorer.moving_many": "Sposto {n} note in {folder}…",
 "explorer.moved_many": "{n} note spostate in {folder}",

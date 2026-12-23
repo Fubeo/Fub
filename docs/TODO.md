@@ -3,7 +3,6 @@
 ## In coda
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
-- Testo che si perde quando il campo perde il fuoco: il nome di una cartella nuova nell'albero e il nome del vault. Dopo il ramo del testo non confermato, con la sua regola (`docs/architecture/page-leaving.md`)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -73,8 +72,10 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
-- media · Il testo non confermato si perde ancora senza avviso chiudendo la scheda o il riquadro che lo contiene, e con un clic fuori dai riquadri a comparsa e dalle finestre col velo (nota del disegno, collegamento), dove anche la X di Fub conta come clic sul velo (`kit/popover.ts`, `ui/dialogs.ts`)
+
+- lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
 - lieve · Disegno: il livello corrente senza un id si ritrova per posto, e dopo un testo arrivato da fuori può essere un altro: si disegna lì, e i comandi sui livelli agiscono su quello. È condiviso fra i riquadri (`chosenIn` in `spatial/tools/editor/controls.ts`; letto, da provare)
+
 - lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma; disegno: spegnere il motore vettoriale da Componenti chiude la sessione senza registrare un tracciato aperto (`editors/spatial/motore/apertura.ts`, letto nel codice)
 - lieve · Chiudendo o ricaricando Fub restano scoperti: i campi del disegno «Completo» che scrivono attraverso il motore (il nome di una tavola), una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 - media · Tutto Fub: aprendo un elemento per scriverci, l'aspetto e la posizione non devono cambiare, e il cursore va sul carattere cliccato (chiesto dal manutentore il 2026-12-22). Le note le copre già l'editor Markdown; da controllare: celle e barra dei fogli, testo nei disegni, documenti Word, Basi, schede e lavagne, nomi e titoli che si rinominano sul posto

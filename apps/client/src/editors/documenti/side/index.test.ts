@@ -17,7 +17,7 @@ vi.mock("../../../state/kernel", () => ({
     return () => events.delete(run);
   },
 }));
-vi.mock("../../../ui/notify", () => ({ notify: host.notify }));
+vi.mock("../../../ui/notify", () => ({ notify: host.notify, showBesideField: () => {} }));
 
 import { DEFAULT_TABS } from "../../../ui/margin/model";
 import { officePopNow, officePopOff } from "../../../kit/office-bar/popover";
@@ -646,6 +646,23 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     handle.close();
     expect(fake.listeners.size).toBe(0);
     expect(layers.marks.childElementCount).toBe(0);
+  });
+
+  it("il filo che resta per la sua risposta è ancora il filo aperto", async () => {
+    const { open, settle, fake } = setup();
+    fake.comments = [...fake.comments, { id: 9, author: "Carla", date: null, resolved: false, parent: null, text: "Da rivedere", anchor: at(5) }];
+    const { el } = open(DX_SIDE_PANELS.comments);
+    await settle();
+    el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+    await settle();
+    const pop = officePopNow()!;
+    const reply = pop.querySelector("textarea")!;
+    reply.value = "Quasi pronto";
+    el.querySelector<HTMLElement>('[data-dx-cm="9"]')!.click();
+    await settle();
+    expect(officePopNow()).toBe(pop);
+    expect(reply.value).toBe("Quasi pronto");
+    expect(el.querySelector('[data-dx-cm="7"]')!.getAttribute("aria-current")).toBe("true");
   });
 
   it("chi chiude Fub si ferma su una risposta e su un commento non inviati, e li lascia nel campo", async () => {

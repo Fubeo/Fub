@@ -765,6 +765,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     text: () => (writing === null ? typed() : null),
     // La rinomina, non il campo: un ridisegno della testata lo rifà.
     mark: () => RENAMES.get(root) ?? null,
+    at: () => title,
     commit: async () => {
       const problem = await commit(true);
       if (problem !== null) throw new Error(problem);

@@ -9,7 +9,9 @@
 // - si gira dall'altra parte se da quella chiesta non c'è posto, e scivola
 //   lungo l'ancora per restare dentro la finestra;
 // - Esc è del piano in cima, e riporta il fuoco a chi l'aveva;
-// - un gesto fuori la chiude senza consumarlo: il clic arriva a chi doveva;
+// - un gesto fuori la chiude senza consumarlo: il clic arriva a chi doveva. Se
+//   dentro c'è del testo battuto e non confermato resta aperta, e quel gesto si
+//   ferma lì (`kit/held-outside.ts`);
 // - un popover aperto da dentro un altro non è «fuori» per il primo.
 import { DURATION, animate, exitGhost, type Pose } from "../moto";
 import { focusableElements, identifier } from "../ui/a11y";
@@ -19,7 +21,8 @@ import { dismissChildren, isTopLayer, layerHolds, onWindowControls, openLayer } 
 import { adopt } from "./owned";
 import { POP_ENTER } from "./pop-enter";
 import { composingKey } from "./ime";
-import { watchTyped } from "./typed";
+import { keepsFocus, staysOpen } from "./held-outside";
+import { heldIn, keepTyped, watchTyped } from "./typed";
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
 export type PopoverAlign = "start" | "center" | "end";
@@ -283,6 +286,8 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
   const reposition = (): void => {
     if (closed) return;
     if (anchorEl && !anchorEl.isConnected) {
+      // Senza più un'ancora resta dov'è, finché tiene del testo.
+      if (heldIn(surface)) return;
       close("detached");
       return;
     }
@@ -365,6 +370,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
       (event) => {
         if (event.target instanceof Node && layerHolds(layer, event.target)) return;
         if (onWindowControls(event.target)) return;
+        if (staysOpen(surface, event)) return;
         close("outside");
       },
       { capture: true },
@@ -382,6 +388,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
         return;
       }
       if (layerHolds(layer, next)) return;
+      if (keepsFocus(own, surface, next, () => close("outside"))) return;
       close("outside");
     });
     own.listen(
@@ -391,6 +398,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
         if (!unbound || onWindowControls(event.target)) return;
         unbound = false;
         if (event.target instanceof Node && layerHolds(layer, event.target)) return;
+        if (keepsFocus(own, surface, event.target, () => close("outside"))) return;
         close("outside");
       },
       { capture: true },
@@ -409,6 +417,11 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
         : current === inside[inside.length - 1]);
     if (!leaving) return;
     event.preventDefault();
+    const typed = heldIn(surface);
+    if (typed) {
+      keepTyped(typed);
+      return;
+    }
     close("tab");
   });
 

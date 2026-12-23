@@ -151,3 +151,37 @@ export function editorFrameRingGap(facts) {
   if (!outlined && !shadowed) return "il velo non dipinge un anello";
   return null;
 }
+
+// # Il riquadro che tiene del testo
+//
+// Un riquadro non modale in cui si è scritto senza confermare non lascia uscire
+// il Tab: il testo si perderebbe. È lecito (WCAG 2.1.2) solo se chi usa la
+// tastiera viene a sapere come uscirne e quel gesto esce davvero. I fatti li
+// raccoglie `a11y-held.mjs`.
+
+/// Perché il Tab dal capo del riquadro è una trappola; `null` se non lo è:
+///
+/// - `inside`: il fuoco è rimasto nel riquadro;
+/// - `notices`: i testi degli avvisi che si vedono interi;
+/// - `announced`: ciò che le regioni vive hanno detto dopo quel Tab.
+export function heldEdgeGap(facts) {
+  if (!facts) return "il riquadro non c'è più, o non ha controlli";
+  if (!facts.inside) return "il fuoco esce dal riquadro";
+  const exits = facts.notices.filter((text) => /\bEsc\b/.test(text));
+  if (exits.length === 0) return "nessun avviso a schermo dice che Esc esce";
+  if (!exits.some((text) => facts.announced.some((said) => said.includes(text)))) return "l'avviso non è annunciato";
+  return null;
+}
+
+/// Perché Esc non basta a uscire dal riquadro; `null` se basta:
+///
+/// - `found`: il riquadro c'era; `open`: c'è ancora dopo Esc;
+/// - `focused`: il fuoco sta su un elemento che si vede, non sul `body`;
+/// - `opener`: il fuoco è sul comando che l'ha aperto, `null` se non ne ha uno.
+export function heldExitGap(facts) {
+  if (!facts?.found) return "il riquadro non c'è più";
+  if (facts.open) return "il riquadro resta aperto";
+  if (!facts.focused) return "il fuoco si perde";
+  if (facts.opener === false) return "il fuoco non torna al comando che l'ha aperto";
+  return null;
+}

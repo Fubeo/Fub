@@ -8,19 +8,22 @@ import { resolvedReference } from "../host/query";
 import { on, setOpeningDoc, state, vaultVisit } from "./store";
 import { documentSessions, flushPendingSave } from "./document-session";
 import {
-  openIn,
   split,
   closePane,
   activeDoc,
   focusPane,
   layout,
   panesWithDoc,
+  pane as paneState,
   panes as layoutPanes,
   activeTab,
   removeEverywhere,
   type LayoutNode,
 } from "./layout";
 import { canSplit } from "./layout-limits";
+import { Closing } from "./document-session-held";
+import { leavesFocused, leavesFor, openInAsked } from "./leave-pane";
+import { fieldsHold } from "./open-fields";
 import { ensurePaneRecency, recentOther } from "./pane-recency";
 import { createNote, openVaultRoot } from "./vault";
 import { lentDocuments, mountLends, onLendChanged, provideLendGate, unlend } from "./lend";
@@ -55,7 +58,19 @@ export function invalidateLoads(doc: string): void {
 ///
 /// Buttare la vecchia sarebbe sbagliato: sono due note che l'utente ha chiesto
 /// di aprire, e le vuole aperte tutte e due. Vanno in fila.
+///
+/// Un campo che non si lascia ancora (il suo host tace) ferma soltanto le
+/// aperture del suo riquadro, che restano in ordine fra loro: si aspetta nella
+/// fila del riquadro, e in quella di tutti si salva e si apre.
 const openQueue = new Queue();
+const paneQueues = new Map<string, Queue>();
+
+function paneQueue(pane: string): Queue {
+  for (const id of paneQueues.keys()) if (!layout.panes[id]) paneQueues.delete(id);
+  let queue = paneQueues.get(pane);
+  if (!queue) paneQueues.set(pane, queue = new Queue());
+  return queue;
+}
 
 /// Quanto un'apertura aspetta un foglio il cui host non risponde: chi risponde
 /// lo fa molto prima, e oltre l'attesa si vedrebbe come un clic a vuoto.
@@ -63,7 +78,6 @@ const SAVE_BEHIND_MS = 500;
 
 // --- aprire e chiudere ------------------------------------------------------
 
-/// Apre un documento nel riquadro col fuoco.
 /// Come si apre un documento. `gesture`: l'apertura nasce da un gesto di chi
 /// usa Fub (un clic o Invio su una riga dell'albero, un risultato della
 /// ricerca, il passaggio veloce, un link o una figura in una nota). Lo vede
@@ -84,6 +98,9 @@ export interface OpenOptions {
   /// se intanto la finestra ne è uscita, l'id sarebbe quello di un omonimo e
   /// non si apre niente.
   readonly visit?: number | null;
+  /// Il riquadro in cui si è chiesta: di serie quello col fuoco alla chiamata.
+  /// Lo dice chi fra il gesto e la chiamata ha aspettato qualcosa.
+  readonly pane?: string;
 }
 
 /// Quante aperture sono state chieste finora, in tutto.
@@ -158,35 +175,51 @@ function focusStillOpening(asked: Element | null, doc: string): boolean {
   if (now === null || now === document.body || now === document.documentElement) return true;
   const target = panes.get(layout.focus);
   if (target?.shown?.k === "doc" && target.shown.doc === doc && target.editorEl.contains(now)) return false;
+  // Un campo che tiene del testo non è di nessuna apertura.
+  if (fieldsHold(undefined, now)) return false;
   if (now === asked) return true;
   for (const r of panes.values()) if (r.root.contains(now)) return true;
   return false;
 }
 
-export async function openDocument(id: string, options: OpenOptions = {}): Promise<void> {
+/// Apre un documento nel riquadro in cui lo si è chiesto, e dice se è aperto:
+/// `false` se una scheda che tiene del testo non confermato è rimasta davanti (e
+/// l'ha detto lei), o se l'apertura è superata. Chi dopo fa altro col documento
+/// (un punto da rivelare, il fuoco, la modalità) guarda la risposta.
+export async function openDocument(id: string, options: OpenOptions = {}): Promise<boolean> {
   // Un'apertura decisa prima di un'altra chiesta intanto è superata: quella
   // più nuova vince anche se arriva in fila prima (la regola delle gare in
   // `docs/architecture/runtime-events-and-jobs.md`).
-  if (options.unlessOpenedSince !== undefined && options.unlessOpenedSince !== openingsAsked) return;
+  if (options.unlessOpenedSince !== undefined && options.unlessOpenedSince !== openingsAsked) return false;
   openingsAsked++;
   const ticket = openingsAsked;
   // La riga del file si accende adesso, non quando il buffer è caricato.
   setOpeningDoc(id);
-  // Dove sta il fuoco al gesto: alla fine si guarda se è ancora lì.
-  const asked = document.activeElement;
+  // Il riquadro e il fuoco del gesto: mentre si aspetta possono cambiare.
+  const asked = options.pane ?? layout.focus;
+  const focused = document.activeElement;
   // Reserve the target before entering the shared flush queue. Otherwise the
   // last-tab release can close the owner while this opening is still waiting
   // for that same queue.
   const releaseIntent = documentSessions.retain(id);
-  try {
-    await openQueue.enqueue(async () => {
+  // Ciò che cede il posto nei suoi campi può avere del testo: se aspetta un
+  // gesto, l'apertura si ferma.
+  const closing = new Closing();
+  const yields = (): true | Promise<boolean> => leavesFor(id, asked, closing);
+  /// Il turno nella fila di tutti: l'esito, o ciò che c'è ancora da aspettare.
+  const turn = (): Promise<boolean | { readonly held: Promise<boolean> }> =>
+    openQueue.enqueue(async () => {
       // Cambio documento: prima si mette in salvo ciò che è appeso al debounce, così
       // nessuna modifica resta indietro. Tutti i buffer e non solo quello che si sta
       // lasciando: costa zero quando sono puliti, ed è la regola già scritta per le
       // azioni di view.
       await savedBehind();
-      if (options.visit !== undefined && (options.visit === null || options.visit !== vaultVisit())) return;
-      const pane = layout.focus;
+      if (options.visit !== undefined && (options.visit === null || options.visit !== vaultVisit())) return false;
+      // E di nuovo adesso: mentre si salvava si può aver scritto, o cambiato
+      // riquadro. Se c'è da aspettare si lascia il turno agli altri.
+      const may = yields();
+      if (may !== true) return { held: may };
+      const pane = layout.panes[asked] ? asked : layout.focus;
       // Il gesto va soltanto alla scheda che questa apertura fa nascere: un
       // documento che è già una scheda del riquadro prende il fuoco, e basta.
       const born = options.gesture === true
@@ -194,7 +227,7 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
       if (born) gestureBirths.set(pane, id);
       const page = options.page !== undefined && Number.isSafeInteger(options.page) && options.page >= 1 ? options.page : null;
       if (page !== null) openingPages.set(pane, { doc: id, page });
-      openIn(pane, id);
+      openInAsked(asked, id, layout);
       // Un PDF o un documento nato da un gesto, col consenso acceso: l'app ne
       // fa l'anteprima in sottofondo, per la nota e il passaggio (T31).
       if (born) void renderOnOpen(id);
@@ -210,11 +243,23 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
         if (r?.shown?.k === "doc" && r.shown.doc === id) r.surface?.showPage?.(page);
       }
       // Il fuoco va all'editor appena il testo c'è, senza aspettare il kernel.
-      if (selectedMode(panes.get(layout.focus))?.presentation !== "rendered" && focusStillOpening(asked, id)) focusEditor();
+      if (layout.focus === pane && selectedMode(panes.get(pane))?.presentation !== "rendered" && focusStillOpening(focused, id)) focusEditor();
       // Il contesto si pubblica DOPO aver caricato il buffer: prima, lo span della
       // selezione sarebbe quello del documento precedente. Se il giro di
       // disegno l'ha appena pubblicato, questa chiamata aspetta la sua.
       await publishContext();
+      return true;
+    });
+  try {
+    return await paneQueue(asked).enqueue(async () => {
+      for (;;) {
+        // Prima di salvare, perché un campo che scrive da sé entri nel salvataggio.
+        const may = yields();
+        if (may !== true && !await may) return false;
+        const done = await turn();
+        if (typeof done === "boolean") return done;
+        if (!await done.held) return false;
+      }
     });
   } finally {
     // Un'apertura più nuova ha già messo il suo documento: non si tocca.
@@ -230,19 +275,41 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
 /// dashboard): la view resta dov'è e la nota si apre accanto — nel primo altro
 /// riquadro, o in uno nuovo a destra. Chi clicca un nodo vuole leggere la nota
 /// senza perdere il grafo che stava guardando.
-export async function openFromView(id: string): Promise<void> {
+export async function openFromView(id: string): Promise<boolean> {
   const here = layout.focus;
-  if (activeTab(here)?.k !== "view") {
-    await openDocument(id);
-    return;
+  if (activeTab(here)?.k !== "view") return openDocument(id);
+  const other = layoutPanes().find((pane) => pane !== here);
+  return other ? openInPane(other, id) : openInNewPane(here, "row", id);
+}
+
+/// Apre in un riquadro che c'è già, che prende il fuoco.
+async function openInPane(pane: string, id: string, options: OpenOptions = {}): Promise<boolean> {
+  const may = leavesFocused();
+  if (may !== true && !await may) return false;
+  focusPane(pane);
+  return openDocument(id, options);
+}
+
+/// Divide `from` e apre nel riquadro nuovo, che se l'apertura non arriva si
+/// richiude; dove non si può dividere apre lì.
+async function openInNewPane(from: string, dir: "row" | "col", id: string, options: OpenOptions = {}): Promise<boolean> {
+  const may = leavesFocused();
+  if (may !== true && !await may) return false;
+  const added = split(from, dir);
+  if (!added) return openDocument(id, options);
+  focusPane(added);
+  let opened = false;
+  try {
+    opened = await openDocument(id, options);
+    return opened;
+  } finally {
+    if (!opened && paneState(added)?.tabs.length === 0) {
+      const back = layout.focus === added;
+      closePane(added);
+      if (back) focusPane(from);
+      void synchronize();
+    }
   }
-  const other = layoutPanes().find((pane) => pane !== here) ?? split(here, "row");
-  if (!other) {
-    await openDocument(id);
-    return;
-  }
-  focusPane(other);
-  await openDocument(id);
 }
 
 /// Le lavagne che i riquadri mostrano adesso, dove può cadere un blocco
@@ -284,51 +351,31 @@ export interface BesideOptions extends OpenOptions {
 /// Apre un documento in un riquadro nuovo accanto a quello col fuoco, a
 /// destra (`row`) o sotto (`col`): è il `split` di un `fub://open`. Con
 /// `reuse` torna al vicino che lo mostra già.
-export async function openDocumentBeside(id: string, dir: "row" | "col", options: BesideOptions = {}): Promise<void> {
+export async function openDocumentBeside(id: string, dir: "row" | "col", options: BesideOptions = {}): Promise<boolean> {
   const { reuse, ...open } = options;
   const near = reuse === true ? neighbourShowing(layout.focus, dir, id) : null;
-  const other = near ?? split(layout.focus, dir);
-  if (other) focusPane(other);
-  await openDocument(id, open);
+  return near === null ? openInNewPane(layout.focus, dir, id, open) : openInPane(near, id, open);
 }
 
 /// «Apri accanto» (T15): con un solo riquadro divide a destra (se `canSplit`
 /// lo permette); altrimenti mostra il file nel riquadro diverso da quello a
 /// fuoco che ha avuto il fuoco più di recente. Se il file è già in vista là,
 /// gli dà solo il fuoco senza riaprirlo.
-export async function openDocumentAside(id: string, options: OpenOptions = {}): Promise<void> {
+export async function openDocumentAside(id: string, options: OpenOptions = {}): Promise<boolean> {
   ensurePaneRecency();
   const alive = Object.keys(layout.panes);
   if (alive.length <= 1) {
-    if (canSplit(layout)) {
-      const added = split(layout.focus, "row");
-      if (added) {
-        focusPane(added);
-        try {
-          await openDocument(id, options);
-        } catch (error) {
-          closePane(added);
-          synchronize();
-          throw error;
-        }
-        return;
-      }
-    }
-    await openDocument(id, options);
-    return;
+    return canSplit(layout) ? openInNewPane(layout.focus, "row", id, options) : openDocument(id, options);
   }
   const other = recentOther(layout.focus, alive);
-  if (!other) {
-    await openDocument(id, options);
-    return;
-  }
+  if (!other) return openDocument(id, options);
+  if (activeDoc(other) !== id) return openInPane(other, id, options);
+  const may = leavesFocused();
+  if (may !== true && !await may) return false;
   focusPane(other);
-  if (activeDoc(other) === id) {
-    synchronize();
-    focusEditor();
-    return;
-  }
-  await openDocument(id, options);
+  void synchronize();
+  focusEditor();
+  return true;
 }
 
 /// Il riquadro accanto a `pane` nella direzione `dir` (a destra per `row`,
@@ -383,7 +430,7 @@ export async function openPathBeside(path: string, from?: string): Promise<void>
   if (!target) throw new Error(t("preview.target_missing"));
   const fragment = pathFragment(path);
   const page = fragment === null ? null : linkedPdfPage(target.doc, fragment);
-  await openDocumentBeside(target.doc, "row", { reuse: true, ...(page === null ? {} : { page }) });
+  if (!await openDocumentBeside(target.doc, "row", { reuse: true, ...(page === null ? {} : { page }) })) return;
   if (target.at) await reveal(target.doc, { span: target.at.span });
   else if (fragment !== null && page === null && activeDoc() === target.doc) {
     notify(t("document.reveal_unavailable", { doc: docTitle(target.doc) }), "info");
@@ -470,7 +517,7 @@ export async function openWikilink(
   );
   if (target) {
     const page = linkedPdfPage(target.doc, heading);
-    await openDocument(target.doc, page === null ? options : { ...options, page });
+    if (!await openDocument(target.doc, page === null ? options : { ...options, page })) return;
     // Il punto può non esserci — un heading rinominato, un `^abc` cancellato —
     // e allora resta la nota aperta in cima: è il degrado dichiarato di
     // `ResolvedRef.at`, non un caso da nascondere.
@@ -481,8 +528,11 @@ export async function openWikilink(
   // dare alla nota che si creerebbe, e crearla col nome vuoto sarebbe la
   // risposta peggiore di tutte.
   if (!page) return;
+  const pane = layout.focus;
+  const may = leavesFor(null, pane);
+  if (may !== true && !await may) return;
   const created = await createNote(page);
-  if (created) await openDocument(created);
+  if (created) await openDocument(created, { pane });
 }
 
 /// La pagina che un link a un PDF nomina dopo il `#`: `[[x.pdf#page=3]]` e
