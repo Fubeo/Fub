@@ -151,7 +151,8 @@ approving, merging, the messages to the maintainer.
    test expectation changed only to pass; `fub corpo <pr> <file>` updates it.
 8. **Read and approve at once:** `fub leggi` on the final diff, then
    `fub approva <pr | branch>` when sending, not after CI: the guard merges
-   when the full CI is green and checks that the line left the list; a plan
+   it as one commit, titled as the PR, when the full CI is green and checks
+   that the line left the list; a plan
    task's `- T<n> · …` line leaving it marks its `Stato:` done on the plan's
    branch (pieces such as `T21c`: by hand). Next area at once.
 9. **A UI area's closing PR:** `fub approva --app-vera` waits for the real

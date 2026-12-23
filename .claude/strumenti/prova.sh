@@ -13,6 +13,7 @@
 . "$(dirname "$(readlink -f "$0")")/comune.sh"; serve_cluster
 r=$1; shift; [ -n "$r" ] || { echo "uso: prova.sh <ramo> [--relativi | file vitest...]"; exit 2; }
 git -C "$FUB_REPO" fetch -q origin main "+refs/heads/$r:refs/remotes/origin/$r" || { echo "$r: ramo non spinto"; exit 1; }
+innesta
 sha=$(git -C "$FUB_REPO" rev-parse "origin/$r")
 modo=file
 if [ "${1:-}" = --relativi ]; then

@@ -9,8 +9,13 @@
 # docs/TODO.md che la PR chiude (quelle segnate col ramo da area.sh, e quella
 # data) siano uscite da main con lei, e lo dice se no; segna fatto nel
 # PLAN.md del suo piano ogni passo la cui riga `- T<n> · …` la PR ha tolto
-# (piano-stato.py); poi toglie worktree e ramo locale. Il diff si legge prima,
-# con leggi.sh. Chiamata a mano, alla fine stampa le PR aperte e il disco
+# (piano-stato.py); poi toglie worktree e ramo locale, solo se tutti i loro
+# commit sono nell'unione. La PR entra in main come un commit solo: titolo
+# «<titolo della PR> (#n)», nel corpo i titoli dei suoi commit, il ramo e la
+# riga «Testa del ramo: <commit>», da cui gli strumenti sanno che il ramo è in
+# main (innesta, comune.sh). Il messaggio è sempre esplicito, perché GitHub non
+# ci aggiunga un coautore (i commit di foto del robot); se succede, lo dice.
+# Il diff si legge prima, con leggi.sh. Chiamata a mano, alla fine stampa le PR aperte e il disco
 # libero, che servono al resoconto (prima lo faceva termina.sh); il custode la
 # chiama con FUB_CUSTODE=1 e ne fa a meno.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
@@ -49,12 +54,36 @@ if [ "${FOTO_VISTE:-}" != 1 ]; then
     fi
   done
 fi
-gh pr merge "$n" --merge --delete-branch --match-head-commit "$sha" > "$FUB_LOG/unisci-$n.log" 2>&1
+# La testa in questo repo, prima che GitHub tolga il ramo: serve al messaggio,
+# all'innesto e a sapere se il ramo locale ha qualcosa in più.
+git fetch -q origin main 2>/dev/null; git fetch -q origin "refs/heads/$ramo" 2>/dev/null
+git cat-file -e "$sha^{commit}" 2>/dev/null || { echo "non ho il commit ${sha:0:9} di $ramo: riprova"; exit 1; }
+innesta || { echo "non leggo da GitHub la testa di una PR già unita: riprova"; exit 1; }
+m=$(da_riallineare "$sha") && { echo "non unisco: $ramo $m"; exit 1; }
+titolo=$(gh pr view "$n" --json title -q .title)
+[ -n "$titolo" ] || { echo "non leggo il titolo della PR: riprova"; exit 1; }
+titolo=${titolo% (#"$n")}
+suoi=$(git log --no-merges --reverse --format=%s "origin/main..$sha" | grep -viE "$FIRME" | awk '!v[$0]++')
+[ "$suoi" = "$titolo" ] && suoi=""
+quanti=$(grep -c . <<<"$suoi")
+corpo=$(
+  if [ "$quanti" -gt 0 ]; then
+    head -n 40 <<<"$suoi" | sed 's/^/- /'
+    [ "$quanti" -gt 40 ] && echo "- … e altri $((quanti - 40))"
+    echo
+  fi
+  printf 'Ramo: %s\nTesta del ramo: %s\n' "$ramo" "$sha")
+# Senza --delete-branch: gh toglierebbe anche il ramo locale, senza guardare se
+# ha commit in più. I due rami si tolgono sotto.
+gh pr merge "$n" --squash --subject "$titolo (#$n)" --body "$corpo" --match-head-commit "$sha" > "$FUB_LOG/unisci-$n.log" 2>&1
 [ "$(gh pr view "$n" --json state -q .state)" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
 echo "unita #$n ($ramo, ${sha:0:9})"
 # I passi dei piani che la PR ha chiuso: lo `Stato:` del loro PLAN.md.
 unione=$(gh pr view "$n" --json mergeCommit -q .mergeCommit.oid)
 if [ -n "$unione" ] && git fetch -q origin main && git cat-file -e "$unione" 2>/dev/null; then
+  innesta
+  git log -1 --format=%B "$unione" | grep -qiE "$FIRME" &&
+    echo "ATTENZIONE: GitHub ha messo un coautore o una firma nel commit ${unione:0:9} di #$n"
   prima=$(mktemp); dopo=$(mktemp)
   if git show "$unione^1:docs/TODO.md" > "$prima" 2>/dev/null && git show "$unione:docs/TODO.md" > "$dopo" 2>/dev/null &&
     ! cmp -s "$prima" "$dopo"; then
@@ -73,9 +102,23 @@ if [ -f "$segno" ] || [ -n "${2:-}" ]; then
   done
   rm -f "$segno"
 fi
+# Il ramo su GitHub (di solito l'ha già tolto lui), se è ancora quello unito.
+[ "$(git ls-remote origin "refs/heads/$ramo" 2>/dev/null | cut -f1)" = "$sha" ] && git push -q origin --delete "$ramo" 2>/dev/null
+# Qui si toglie solo ciò che è tutto in main: con un commit non spinto, o un
+# innesto che manca, il ramo resta (pulisci.sh lo riguarda ogni giorno).
 wt=$(worktree_di "$ramo")
-[ -n "$wt" ] && { rm -f "$wt/apps/client/node_modules"; git worktree remove "$wt" 2>&1 | tail -n 1; }
-git branch -D "$ramo" > /dev/null 2>&1 && echo "tolti worktree e ramo locale"
+if ! git rev-parse -q --verify "refs/heads/$ramo" > /dev/null; then :
+elif ! git merge-base --is-ancestor "refs/heads/$ramo" origin/main; then
+  echo "ATTENZIONE: tengo il ramo locale $ramo${wt:+ e $wt}: ha commit che l'unione non ha, o non so dirlo"
+elif [ -n "$wt" ] && git -C "$wt" status --porcelain | grep -qvx '?? apps/client/node_modules'; then
+  echo "ATTENZIONE: tengo $wt: ha modifiche non salvate"
+else
+  if [ -n "$wt" ]; then
+    [ -L "$wt/apps/client/node_modules" ] && unlink "$wt/apps/client/node_modules"
+    git worktree remove "$wt" 2>&1 | tail -n 1
+  fi
+  git branch -D "$ramo" > /dev/null 2>&1 && echo "tolti worktree e ramo locale"
+fi
 if [ "${FUB_CUSTODE:-}" != 1 ]; then
   echo "--- PR aperte"; "$FUB_DIR/pr.sh"
   echo "--- disco: $(df -h / | awk 'NR == 2 {print $4 " liberi"}')"

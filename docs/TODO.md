@@ -4,6 +4,7 @@
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
 - lieve · Documenti Word: cambiando orientamento e tornando subito indietro, a volte una pagina che sta sbiadendo salta di 45 px (`documenti-carta-verso` del banco del movimento, regola 4: rossa in CI su 54c75ac1d e due volte su due sul PC di prova, verde quattro su quattro in un'altra corsa e sulla versione dopo). Dipende da quando risponde il motore: capire se il salto è dell'app (`editors/documenti/surface.ts`) o di come il banco lo misura
+- Avvisi e licenze dei materiali di terzi: caratteri Foxit, caratteri dell'interfaccia, dizionari, due icone di Lucide, motori Craft; un file con tutte le licenze dentro i pacchetti dell'app
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -100,3 +101,4 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
+- Le vecchie foto di confronto pesano 2,3 GB dei 2,5 della storia del progetto (misurato il 23 dicembre). Prima le foto nuove vanno tenute fuori dalla storia del codice; poi le vecchie si tolgono una volta sola, a rami chiusi e con una copia di sicurezza: riscrive `main`, quindi l'ultimo passo lo fa il manutentore

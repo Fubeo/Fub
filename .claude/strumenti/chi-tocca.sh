@@ -25,6 +25,7 @@ if ! git fetch -q origin main "${refspec[@]}" 2>/dev/null; then
   git fetch -q origin main || exit 1
   for r in "${refspec[@]}"; do git fetch -q origin "$r" 2>/dev/null; done
 fi
+innesta
 trovati=0
 while IFS=$'\t' read -r ramo chi titolo; do
   git rev-parse -q --verify "origin/$ramo" > /dev/null || continue

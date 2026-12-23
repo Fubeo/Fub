@@ -13,6 +13,9 @@
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 export TMPDIR=$FUB_LOG
 git -C "$FUB_REPO" fetch -q origin
+# Un ramo costruito su una PR unita in un commit solo prende main dalla base
+# giusta, la testa di quella PR, grazie agli innesti (comune.sh).
+innesta || { echo "$*: non leggo da GitHub la testa di una PR già unita, riprova"; exit 1; }
 da=origin/main
 lascia=
 if [ "${1:-}" = --lascia ]; then lascia=1; shift; fi
@@ -38,7 +41,12 @@ for b in "$@"; do
     git -C "$w" merge --abort 2>/dev/null; echo "$b: il ramo remoto non si unisce da solo"; esito=1; continue
   fi
   if git -C "$w" merge-base --is-ancestor "$da" HEAD; then echo "$b: già allineato"; continue; fi
-  if ! git -C "$w" merge -q --no-edit "$da" > /dev/null 2>&1; then
+  if [ -z "$lascia" ] && m=$(unione_dubbia "$(git -C "$w" rev-parse HEAD)"); then echo "$b: NON unito, $m"; esito=1; continue; fi
+  # Un ramo tutto in main solo grazie a un innesto non «avanza» fino a main: su
+  # GitHub sarebbe una riscrittura del ramo.
+  ff=--ff
+  git -C "$w" merge-base --is-ancestor HEAD "$da" && ! GIT_NO_REPLACE_OBJECTS=1 git -C "$w" merge-base --is-ancestor HEAD "$da" && ff=--no-ff
+  if ! git -C "$w" merge -q $ff --no-edit "$da" > /dev/null 2>&1; then
     resto=$(git -C "$w" diff --name-only --diff-filter=U |
       grep -vE '(^|/)skin\.css$|theme/author/(sample/|README\.md$|contract\.json$)|src/theme/.*\.generated\.|sheet-(dark|light)\.css$|^apps/client/bench/baseline/[^/]+\.png$')
     if [ -n "$resto" ] && [ -n "$lascia" ]; then

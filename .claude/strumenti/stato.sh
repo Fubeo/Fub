@@ -43,6 +43,7 @@ echo "--- PR"; "$FUB_DIR/pr.sh"
 q=$("$FUB_DIR/coda.sh"); [ -n "$q" ] && { echo "--- in coda"; echo "$q"; }
 echo "--- worktree"
 git -C "$FUB_REPO" fetch -q origin main
+innesta
 git -C "$FUB_REPO" worktree list --porcelain |
   awk '/^worktree /{w = substr($0, 10)} /^branch /{print w "\t" substr($0, 19)}' | grep '/\.claude/worktrees/' |
   { altri=0

@@ -102,6 +102,7 @@ approvata() { # <pr> <ramo> <sha>
   read -r a _ < "$f"
   [ "$a" = "$3" ] && return 0
   git fetch -q origin main "+refs/heads/$2:refs/remotes/origin/$2" 2>/dev/null || return 1
+  innesta
   git merge-base --is-ancestor "$a" "$3" 2>/dev/null || return 1
   for c in $(git rev-list --first-parent "$a..$3"); do
     read -r -a p <<<"$(git rev-list --parents -n 1 "$c")"
@@ -186,7 +187,7 @@ foto_stantie() { # $1 ramo, $2 testa della PR
 }
 
 giro() {
-  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio out cad verdi=""
+  local perche dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio out cad verdi=""
   dati=$(elenco_pr number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup) || return 0
   aperte=$(jq -r '.[].number' <<<"$dati")
   mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
@@ -215,7 +216,15 @@ giro() {
       [ $e = 0 ] || continue
       if approvata "$n" "$r" "$sha"; then
         { read -r _ foto; read -r riga; } < "$S/approvate/$n"
-        git fetch -q origin main 2>/dev/null
+        git fetch -q origin main 2>/dev/null; innesta
+        # Costruita su una PR nel frattempo unita in un commit solo: prima main.
+        if perche=$(da_riallineare "$sha"); then
+          if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r ($perche)"; continue; fi
+          out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
+          if grep -q ': allineato' <<<"$out"; then fatto "#$n verde ma costruita su una PR già unita: riallineata, ${out#*: }"
+          else avviso "base-$n-$sha" "#$n ($breve) verde ma $perche; non si riallinea: $out"; fi
+          continue
+        fi
         if foto_stantie "$r" "$sha"; then
           if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r (foto entrate in main dopo la corsa)"; continue; fi
           out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
@@ -227,6 +236,7 @@ giro() {
         tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
         out=$(FUB_CUSTODE=1 FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
         if grep -q '^unita' <<<"$out"; then fatto "unita #$n ($breve)$(grep -m1 spuntata <<<"$out" | sed 's/^/, /')"; rm -f "$S/approvate/$n" "$S/manutentore/$n"
+          grep -q '^ATTENZIONE' <<<"$out" && avviso "unita-$n" "#$n ($breve) unita, ma: $(sed -n 's/^ATTENZIONE: //p' <<<"$out" | paste -sd';')"
           # Gli strumenti cambiati in main si reinstallano subito (installa.sh
           # sostituisce i file senza toccare quelli in uso: questo giro finisce
           # col custode vecchio, il prossimo avvio prende il nuovo).
@@ -236,7 +246,7 @@ giro() {
         else avviso "unione-$n-$sha" "#$n ($breve) verde e letta, ma non unita: $(tail -n 2 <<<"$out" | tr '\n' ' ')"; fi
         continue
       fi
-      git fetch -q origin main "+refs/heads/$r:refs/remotes/origin/$r" 2>/dev/null
+      git fetch -q origin main "+refs/heads/$r:refs/remotes/origin/$r" 2>/dev/null; innesta
       if [ -f "$S/approvate/$n" ]; then read -r c _ < "$S/approvate/$n"; else c=origin/main; fi
       # Le foto del robot arrivate dopo la lettura (o tutte, senza lettura),
       # non quelle di altre PR entrate con main.
@@ -297,7 +307,7 @@ giro() {
   # Le PR che aspettano un'altra: le catene, poi quelle le cui attese sono
   # tutte chiuse.
   custode_fermato > /dev/null && return 0
-  git fetch -q origin 2>/dev/null
+  git fetch -q origin 2>/dev/null; innesta
   lega_catene
   for f in "$S"/dipende/*; do
     [ -f "$f" ] || continue; n=${f##*/}
@@ -310,8 +320,10 @@ giro() {
     # Una PR sopra che ha già preso l'ultima testa delle PR sotto non si
     # riallinea quando queste entrano: la sua CI ha già provato quei commit, e
     # un'altra corsa non proverebbe niente di nuovo (un conflitto con main la
-    # allinea comunque, più sopra).
-    t=""; for d in $(cat "$f"); do
+    # allinea comunque, più sopra). Vale solo per le unioni a due genitori: di
+    # una PR unita in un commit solo la sopra non ha l'unione, e la prende ora.
+    t=""; da_riallineare "origin/$r" > /dev/null && t=1
+    for d in $(cat "$f"); do
       sha=$(gh pr view "$d" --json headRefOid -q .headRefOid 2>/dev/null)
       [ -n "$sha" ] && git merge-base --is-ancestor "$sha" "origin/$r" 2>/dev/null || t=1
     done
@@ -362,7 +374,7 @@ giro() {
   # Una PR mia che non cambierebbe più niente in main (tutto il suo contenuto
   # è entrato con un'altra) si chiude col suo ramo; il worktree, se pulito, va
   # via. Si guarda solo quando main si è mosso.
-  git fetch -q origin main 2>/dev/null
+  git fetch -q origin main 2>/dev/null; innesta
   c=$(git rev-parse origin/main 2>/dev/null)
   if [ -n "$c" ] && [ "$c" != "$(cat "$S/main-visto" 2>/dev/null)" ]; then
     while IFS=$'\t' read -r n r <&5; do
@@ -370,10 +382,14 @@ giro() {
       t=$(git merge-tree --write-tree origin/main "origin/$r" 2>/dev/null) || continue
       [ "${t%%$'\n'*}" = "$(git rev-parse 'origin/main^{tree}')" ] || continue
       if [ $prova = 1 ]; then echo "farebbe: chiude #$n ($r), già tutta in main"; continue; fi
-      gh pr close "$n" --delete-branch -c "Tutto quello che questa PR porta è già in \`main\`: unirla non cambierebbe niente. Chiusa dal custode degli strumenti." > /dev/null 2>&1 || continue
+      # Senza --delete-branch, che toglierebbe anche il ramo locale alla cieca.
+      h=$(git rev-parse "origin/$r")
+      gh pr close "$n" -c "Tutto quello che questa PR porta è già in \`main\`: unirla non cambierebbe niente. Chiusa dal custode degli strumenti." > /dev/null 2>&1 || continue
       rm -f "$S/approvate/$n" "$S/dipende/$n" "$S/manutentore/$n"; g=""
+      [ "$(git ls-remote origin "refs/heads/$r" 2>/dev/null | cut -f1)" = "$h" ] && git push -q origin --delete "$r" 2>/dev/null
       w=$(worktree_di "$r")
-      if [ -n "$w" ] && [ -z "$(git -C "$w" status --porcelain)" ]; then
+      if [ -n "$w" ] && [ -z "$(git -C "$w" status --porcelain | grep -vx '?? apps/client/node_modules')" ] &&
+         git merge-base --is-ancestor "refs/heads/$r" "$h"; then
         rm -f "$w/apps/client/node_modules"
         git worktree remove "$w" 2>/dev/null && git branch -D -q "$r" 2>/dev/null && g=", worktree tolto"
       fi
@@ -432,7 +448,7 @@ giro() {
     else
       unite=""
       [ -n "$verde" ] && unite=$(git log --first-parent --format=%s "$verde..$h" 2>/dev/null |
-        sed -nE 's/^Merge pull request #([0-9]+) from [^/]+\/(.*)/#\1 (\2)/p' | paste -sd' ')
+        sed -nE 's/^Merge pull request #([0-9]+) from [^/]+\/(.*)/#\1 (\2)/p; s/^(.*) \(#([0-9]+)\)$/#\2 (\1)/p' | paste -sd' ')
       unite=${unite:+", unite dopo l'ultima corsa verde: $unite"}
       avviso "main-$c" "main rosso (corsa $c$([ "$esito" = failure ] || echo ", fermata a metà"))$unite:"$'\n'"${rossi%$'\n'}"
     fi
