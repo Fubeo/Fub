@@ -15,7 +15,7 @@ export const DOCUMENT: PartAnatomy = {
     { name: "document-link", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["cm-fub-link", "cm-fub-wikilink", "cm-fub-link-pill", "cm-fub-person", "cm-fub-embed", "cm-fub-embed-icon"] },
     { name: "document-callout", states: [S("rest"), S("focused")], hooks: ["callout"] },
     { name: "document-code", states: [S("rest"), S("hover"), S("pressed"), S("focused")], hooks: ["cm-fub-code-line"] },
-    { name: "document-figure", states: REST, hooks: ["math-block", "cm-fub-image", "mermaid-diagram"] },
+    { name: "document-figure", states: REST, hooks: ["math-block", "cm-fub-image", "mermaid-diagram", "cm-fub-below", "cm-fub-math-live", "cm-fub-math-preview"] },
     { name: "document-embed", states: REST, hooks: ["embed"] },
     { name: "document-blocks", layers: { "cm-fub-block-menu": "cornice" }, states: [S("rest"), S("hover"), S("selected"), S("focused")], hooks: ["cm-fub-block-handles", "cm-fub-blocks-touch", "cm-fub-block-add", "cm-fub-block-grip", "cm-fub-block-grip-eyes", "cm-fub-block-grip-held", "cm-fub-block-drop", "cm-fub-block-selected", "cm-fub-block-mark", "cm-fub-block-pass", "cm-fub-block-lift", "cm-fub-block-lift-card", "cm-fub-block-lift-full", "cm-fub-block-lift-shade", "cm-fub-block-lift-grip", "cm-fub-block-lift-tags", "cm-fub-block-lift-more", "cm-fub-block-lift-to", "cm-fub-block-slot", "cm-fub-block-id", "cm-fub-block-menu"] },
     // La testata della pagina (E3): la stessa in Scrittura e in Lettura.

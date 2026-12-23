@@ -40,11 +40,11 @@ pub(super) fn editor_settings() -> Vec<SettingSpec> {
         EDITOR_LIVE_REVEAL,
         C_EDITOR_LIVE_REVEAL,
         C_EDITOR_LIVE_REVEAL_DESC,
-        "mai",
+        "elemento",
         vec![
-            UiOption::new("mai", Text::key(C_EDITOR_LIVE_REVEAL_NEVER)),
             UiOption::new("elemento", Text::key(C_EDITOR_LIVE_REVEAL_ELEMENT)),
             UiOption::new("riga", Text::key(C_EDITOR_LIVE_REVEAL_LINE)),
+            UiOption::new("mai", Text::key(C_EDITOR_LIVE_REVEAL_NEVER)),
         ],
     ));
     // I blocchi come preferenza (D1, E2): una voce a sé, subito dopo i segni

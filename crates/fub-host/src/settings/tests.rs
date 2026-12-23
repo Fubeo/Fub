@@ -284,11 +284,11 @@ fn math_help_is_a_machine_choice_full_by_default() {
     assert!(machine.iter().any(|spec| spec.key == EDITOR_MATH_SOURCE));
 }
 
-/// La Live si scrive come in Word se nessuno sceglie altro: i segni si
-/// vedono soltanto in Sorgente, e le Preferenze offrono le altre due
-/// politiche, subito dopo la modalità iniziale.
+/// In Scrittura, se nessuno sceglie altro, i segni si vedono dove sta il
+/// cursore: è la prima delle tre politiche che le Preferenze offrono, subito
+/// dopo la modalità iniziale.
 #[test]
-fn live_reveal_defaults_to_never_next_to_the_initial_mode() {
+fn live_reveal_defaults_to_the_element_next_to_the_initial_mode() {
     let machine = core_machine_settings();
     let at = |key: &str| machine.iter().position(|spec| spec.key == key);
     assert_eq!(
@@ -299,9 +299,9 @@ fn live_reveal_defaults_to_never_next_to_the_initial_mode() {
     let SettingKind::Choice { default, options } = &spec.kind else {
         panic!("la rivelazione è una scelta");
     };
-    assert_eq!(default, "mai");
+    assert_eq!(default, "elemento");
     let values: Vec<&str> = options.iter().map(|option| option.value.as_str()).collect();
-    assert_eq!(values, ["mai", "elemento", "riga"]);
+    assert_eq!(values, ["elemento", "riga", "mai"]);
     assert!(!spec.program_writable);
 }
 

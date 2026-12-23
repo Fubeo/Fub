@@ -111,10 +111,12 @@ const shellCommand = (id) => (page) =>
     if (!entry?.run) throw new Error(`nessun comando ${command}`);
     await entry.run();
   }, id);
-/// Nei Blocchi, la riga con `first` viene prima di quella con `second`.
+/// Nei Blocchi, la riga con `first` viene prima di quella con `second`. Il
+/// cursore sta in «Il treno» e ne mostra i segni (`Il **treno**`): gli
+/// asterischi non contano.
 const blockOrder = (first, second) => (page) =>
   page.evaluate(([a, b]) => {
-    const texts = [...document.querySelectorAll(".pane.focus .pane-editor .cm-content > .cm-line")].map((line) => line.textContent);
+    const texts = [...document.querySelectorAll(".pane.focus .pane-editor .cm-content > .cm-line")].map((line) => line.textContent.replaceAll("*", ""));
     const at = (text) => texts.findIndex((line) => line.includes(text));
     return at(a) >= 0 && at(b) >= 0 && at(a) < at(b);
   }, [first, second]);
@@ -124,7 +126,7 @@ const cursorLine = (text, yes) => (page) =>
   page.evaluate(([want, inside]) => {
     const node = document.getSelection()?.focusNode;
     const line = (node instanceof Element ? node : node?.parentElement)?.closest(".pane.focus .pane-editor .cm-line");
-    return !!line && line.textContent.includes(want) === inside;
+    return !!line && line.textContent.replaceAll("*", "").includes(want) === inside;
   }, [text, yes]);
 /// Il cursore disegnato sta dove andrà la prima lettera: il suo riquadro e
 /// quello che CodeMirror dà alla posizione del cursore coincidono (entro un
@@ -149,7 +151,7 @@ const every = (...checks) => async (page) => {
 /// Il blocco «Il treno» preso per la maniglia e portato 90 px più giù, col
 /// tasto ancora premuto.
 const liftBlock = async (page) => {
-  await page.hover(".pane.focus .pane-editor .cm-content .cm-line:has-text('Il treno')");
+  await page.hover(`${EDITOR} ${TRAIN}`);
   await page.waitForSelector('.pane.focus .pane-editor .cm-fub-block-handles[data-active="true"]');
   const grip = await page.$(".pane.focus .pane-editor .cm-fub-block-grip");
   const box = await grip.boundingBox();
@@ -254,7 +256,9 @@ const showTable = async (page) => {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 };
 
-const TRAIN = ".cm-content .cm-line:has-text('Il treno')";
+/// Il blocco del cursore, preso per il testo dopo il grassetto: i segni di
+/// `Il **treno**` si vedono o no secondo dove sta il cursore.
+const TRAIN = ".cm-content .cm-line:has-text('parte alle')";
 const LIFT = `${EDITOR} .cm-fub-block-lift`;
 const SLOT = `${EDITOR} .cm-fub-block-slot`;
 /// Il blocco in mano, col posto ancora sull'origine (`home`) o altrove.

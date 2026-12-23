@@ -18,8 +18,10 @@ import { notify } from "../../../../../ui/notify";
 import type { LiveDeco, Reveal } from "../livepreview";
 import { liveStrings } from "../strings";
 import { liveReveal } from "../../../live-reveal";
+import { revealOf } from "../livepreview-model";
+import { revealRanges } from "../reveal-hold";
 import { copiedMarkdown } from "./copy";
-import { MARK_LEN, mayHaveComments, threadCuts, threadTail, type CommentThread } from "./syntax";
+import { MARK_LEN, mayCutComments, mayHaveComments, threadCuts, threadTail, type CommentThread } from "./syntax";
 import { threadsIn } from "./threads";
 
 /// Come si disegna un commento con la rivelazione `reveal`. Con `mai`
@@ -102,8 +104,8 @@ export function emptiedThreads(tr: Transaction, forms?: readonly SyntaxForm[]): 
   return emptied.length > 0 ? emptied : null;
 }
 
-/// Con i segni nascosti (`mai`) una modifica dell'utente non ne porta via
-/// metà: se tocca i segni di un commento senza prenderlo tutto, cancella il
+/// Dei commenti coi segni nascosti in questo momento (`hidden`; con `mai`,
+/// tutti) una modifica dell'utente non ne porta via metà: se tocca i segni di un commento senza prenderlo tutto, cancella il
 /// testo che si vede e lascia i segni e i messaggi dove sono. Così selezionare
 /// il passo e cancellarlo, anche con un segno nascosto dentro la selezione,
 /// svuota il passo invece di rompere il commento. La regola vale per ogni
@@ -116,7 +118,11 @@ export function emptiedThreads(tr: Transaction, forms?: readonly SyntaxForm[]): 
 /// tolti i segni, non cancella né scrive niente (prende soltanto un segno
 /// nascosto) non cambia il testo: i gesti di tastiera accanto ai segni li
 /// salta prima `livepreview.ts`, fino al testo che si vede.
-export function keepCommentMarks(tr: Transaction, forms?: readonly SyntaxForm[]): TransactionSpec | null {
+export function keepCommentMarks(
+  tr: Transaction,
+  forms?: readonly SyntaxForm[],
+  hidden: (thread: CommentThread) => boolean = () => true,
+): TransactionSpec | null {
   if (tr.effects.some((effect) => !effect.is(EditorView.announce))) return null;
   const doc = tr.startState.doc;
   interface Piece {
@@ -134,13 +140,13 @@ export function keepCommentMarks(tr: Transaction, forms?: readonly SyntaxForm[])
   tr.changes.iterChanges((fromA, toA, fromB, toB, text) => {
     const inserted = text.toString();
     const unchanged = { fromA, toA, fromB, toB, inserted, cuts: toA > fromA ? [{ from: fromA, to: toA }] : [], insertAt: fromA };
-    if (toA <= fromA || !mayHaveComments(doc.sliceString(doc.lineAt(fromA).from, doc.lineAt(toA).to))) {
+    if (toA <= fromA || !mayCutComments(doc.sliceString(doc.lineAt(fromA).from, doc.lineAt(toA).to))) {
       pieces.push(unchanged);
       return;
     }
     const kept: { from: number; to: number }[] = [];
     for (const thread of threadsIn(tr.startState, fromA, toA, forms)) {
-      if (fromA <= thread.from && thread.to <= toA) continue;
+      if ((fromA <= thread.from && thread.to <= toA) || !hidden(thread)) continue;
       for (const cut of threadCuts(thread)) if (cut.from < toA && fromA < cut.to) kept.push(cut);
     }
     if (kept.length === 0) {
@@ -222,7 +228,11 @@ export function keepCommentMarks(tr: Transaction, forms?: readonly SyntaxForm[])
 function removeEmptied(forms?: readonly SyntaxForm[]): Extension {
   return EditorState.transactionFilter.of((tr) => {
     if (!tr.docChanged || !(tr.isUserEvent("delete") || tr.isUserEvent("input") || tr.isUserEvent("move"))) return tr;
-    const reshaped = tr.startState.facet(liveReveal) === "mai" ? keepCommentMarks(tr, forms) : null;
+    // Un commento è nascosto quando nessun cursore lo tocca: a vista i suoi
+    // segni sono testo.
+    const state = tr.startState;
+    const reveal = revealOf(state, state.facet(liveReveal), revealRanges(state));
+    const reshaped = keepCommentMarks(tr, forms, (thread) => !reveal.marks(thread.from, thread.to, thread.from));
     const effective = reshaped ? tr.startState.update({ ...reshaped, filter: false }) : tr;
     const emptied = emptiedThreads(effective, forms);
     if (!emptied) return reshaped ?? tr;

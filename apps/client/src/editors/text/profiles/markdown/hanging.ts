@@ -2,13 +2,16 @@
 // segno, quelle che vanno a capo dal testo. La larghezza del prefisso (rientro,
 // segno, casella) si misura sulla riga com'è disegnata, perché il pallino e la
 // casella non sono larghi quanto i caratteri che sostituiscono; poi la riga
-// prende `padding-left` pari al prefisso e `text-indent` negativo uguale.
+// prende un rientro pari al prefisso e `text-indent` negativo uguale.
 //
 // Le righe che continuano il primo paragrafo della voce (`- [ ] Spedire…`
 // e sotto `  📅 2026-11-17`) sono righe a sé per CodeMirror, ma in Lettura
 // sono lo stesso paragrafo: partono anch'esse dal testo della voce. Il loro
 // rientro scritto si misura e si toglie dal prefisso, così il primo carattere
 // cade sotto il testo della riga d'apertura qualunque rientro abbiano.
+//
+// Il rientro va in `--file-hang`: dentro una citazione o un riquadro la riga ha
+// già il suo, e la pelle gli somma quello della voce.
 import { syntaxTree } from "@codemirror/language";
 import { type ChangeSet, type Extension, type Range, StateEffect } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
@@ -87,21 +90,35 @@ const measured = StateEffect.define<null>();
 
 function hangOf(width: number): Decoration {
   const px = Math.round(width * 10) / 10;
-  return Decoration.line({ class: "cm-fub-hanging", attributes: { style: `padding-left: ${px}px; text-indent: -${px}px` } });
+  return Decoration.line({ class: "cm-fub-hanging", attributes: { style: `--file-hang: ${px}px; text-indent: -${px}px` } });
 }
 
 /// Una riga che continua il paragrafo della voce: tutta spostata, perché il
 /// suo primo carattere e quelli che vanno a capo stiano sotto il testo.
 function continuedOf(shift: number): Decoration {
   const px = Math.round(shift * 10) / 10;
-  return Decoration.line({ class: "cm-fub-hanging cm-fub-continued", attributes: { style: `padding-left: ${px}px` } });
+  return Decoration.line({ class: "cm-fub-hanging cm-fub-continued", attributes: { style: `--file-hang: ${px}px` } });
 }
 
 // Il rientro negativo è della riga: i pezzi in blocco dentro di lei (il
 // pallino disegnato, la casella, le pastiglie) non lo ereditano.
 const theme = EditorView.baseTheme({
+  ".cm-line.cm-fub-hanging": { paddingLeft: "var(--file-hang)" },
   ".cm-fub-hanging *, .cm-fub-hanging *::before": { textIndent: "0" },
 });
+
+/// Dove comincia il testo della riga a `line`. Il `>` di una citazione, a vista,
+/// sta a sinistra di quel punto: lì conta il bordo interno della riga.
+function textStart(view: EditorView, line: number): { left: number; top: number } | null {
+  const at = view.coordsAtPos(line, 1);
+  if (!at || view.state.sliceDoc(line, line + 1) !== ">") return at;
+  const { node } = view.domAtPos(line);
+  const row = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
+  if (!row) return at;
+  const style = getComputedStyle(row);
+  const left = row.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + parseFloat(style.textIndent);
+  return Number.isFinite(left) ? { left, top: at.top } : at;
+}
 
 /// Il rientro sospeso: decorazioni di riga dalle larghezze misurate.
 export function hangingIndent(): Extension {
@@ -148,7 +165,7 @@ export function hangingIndent(): Extension {
             // spostamento che le è già stato dato: il padding sposta l'inizio
             // della riga e il testo insieme, la differenza resta quella.
             for (const { line, end, of } of prefixes) {
-              const start = view.coordsAtPos(line, 1);
+              const start = textStart(view, line);
               // Di una riga che continua conta dove finisce il rientro, non
               // dove comincia il primo carattere: se quel carattere apre una
               // pastiglia, il suo margine interno resterebbe fuori dal conto.

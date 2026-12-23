@@ -172,11 +172,13 @@ describe("i commenti di una nota, dal primo messaggio al file pulito", () => {
     const commented = "# Prestiti\n\nLa {==conferma dei prestiti==}{>>@Anna Bianchi DATA: Il museo risponde entro venerdì?<<} arriva entro venerdì.\n";
     await waitFor("il commento arriva al disco", () => onDisk(host) === commented);
 
-    // La risposta, dalla discussione.
+    // La risposta, dalla discussione: la apre il primo segno che c'è, la
+    // bolla del margine o la scheda del pannello (senza misure di testo la bolla
+    // non ha un posto; il suo clic lo prova `discussions.dom.test.ts`).
     const anchor = view.state.doc.toString().indexOf("conferma");
     await waitFor("il segno del commento", () => document.querySelector(`[data-anchor="${anchor}"]`) !== null);
     document.querySelector<HTMLElement>(`[data-anchor="${anchor}"]`)!.click();
-    await waitFor("la discussione", () => popover()?.querySelector(".cm-fub-comment-message") !== null);
+    await waitFor("la discussione", () => popover()?.querySelector(".cm-fub-comment-message") != null);
     typeAndSend("Sì, confermato.");
     const replied = commented.replace("?<<}", "?<<}{>>@Anna Bianchi DATA: Sì, confermato.<<}");
     await waitFor("la risposta arriva al disco", () => onDisk(host) === replied);

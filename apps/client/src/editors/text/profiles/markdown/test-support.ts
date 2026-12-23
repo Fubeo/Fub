@@ -1,7 +1,8 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { vi } from "vitest";
+import { liveReveal } from "../../live-reveal";
 
 // Il parser di CodeMirror lavora a tempo: 20 ms quando nasce uno stato e a
 // ogni transazione, e solo fino a 3000 caratteri quando lo stato nasce. Il
@@ -104,4 +105,9 @@ export function withStarvedBirths<T>(run: () => T): T {
   } finally {
     spy.mockRestore();
   }
+}
+
+/// La vista coi segni sempre nascosti (`editor.live-reveal` a `mai`).
+export function hideSigns(view: EditorView): void {
+  view.dispatch({ effects: StateEffect.appendConfig.of(Prec.highest(liveReveal.of("mai"))) });
 }

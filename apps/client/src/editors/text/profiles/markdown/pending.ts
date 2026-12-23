@@ -1,8 +1,10 @@
 // La guida della Live (07): un segno aperto a mano, sulla riga del cursore,
 // mette «in sospeso» il testo che lo segue, che prende subito lo stile che
 // avrà, e dopo il cursore appare in grigio la chiusura che manca. La chiusura
-// in grigio non è nel file: → o Tab la scrivono, Esc la spegne per quel segno,
-// lo spazio chiude apice e pedice. Un segno rimasto aperto su un'altra riga
+// in grigio non è nel file: Tab la scrive, e così → subito dopo aver scritto;
+// Esc la spegne per quel segno. Coi segni sempre nascosti (`mai`) lo spazio
+// chiude apice e pedice da sé, perché il segno rimasto aperto si vedrebbe
+// soltanto dopo; a vista, lo chiude chi scrive. Un segno rimasto aperto su un'altra riga
 // prende l'ondulato. Tutto guarda una riga alla volta: quella del cursore per
 // lo stato in sospeso, quelle in vista per l'ondulato.
 import { isolateHistory } from "@codemirror/commands";
@@ -11,7 +13,7 @@ import {
   Annotation, type EditorState, type Extension, type Line, Prec, type Range, StateEffect, StateField, type TransactionSpec,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
-import { liveGuide } from "../../live-reveal";
+import { liveGuide, signsHidden } from "../../live-reveal";
 import { frontmatterRange } from "./render";
 import { liveStrings } from "./strings";
 
@@ -222,12 +224,14 @@ export function pendingOfLine(text: string, column: number): readonly PendingMar
 const OPAQUE_BLOCKS = new Set(["FencedCode", "CodeBlock", "HTMLBlock", "CommentBlock"]);
 const OPAQUE_INLINE = new Set(["InlineCode", "URL", "Autolink", "HTMLTag", "Comment", "CodeText"]);
 
-/// La riga è codice, HTML, un commento o il frontmatter.
+/// La riga è codice, HTML, un commento, una formula a blocco o il frontmatter.
 function opaqueLine(state: EditorState, line: Line): boolean {
   const yaml = frontmatterRange(state.doc);
   if (yaml && line.from < yaml.to) return true;
   for (let node = syntaxTree(state).resolveInner(line.from, 1); node; node = node.parent!) {
     if (OPAQUE_BLOCKS.has(node.name)) return true;
+    // In `$$ … $$` un `^` o un `_` è LaTeX.
+    if (node.name === "Paragraph" && state.sliceDoc(node.from, node.from + 2) === "$$") return true;
     if (!node.parent) break;
   }
   return false;
@@ -326,7 +330,24 @@ function closing(text: string, from: number, cursor: number, insert: string): Tr
   };
 }
 
-/// → e Tab sulla chiusura in grigio la scrivono.
+/// La riga del cursore si sta scrivendo: l'ultima modifica è lì, e il cursore
+/// non si è mosso da allora.
+const writing = StateField.define<boolean>({
+  create: () => false,
+  update(value, tr) {
+    if (tr.docChanged) return tr.isUserEvent("input") || tr.isUserEvent("delete");
+    return tr.selection ? false : value;
+  },
+});
+
+/// → sulla chiusura in grigio la scrive, ma soltanto mentre si scrive: chi
+/// passa con le frecce su una riga che ha un segno aperto (`5 *stelle`) si
+/// muove, e la nota non cambia.
+function acceptMoving(view: EditorView): boolean {
+  return view.state.field(writing, false) === true && accept(view);
+}
+
+/// Tab sulla chiusura in grigio la scrive.
 function accept(view: EditorView): boolean {
   const guide = guideAt(view.state);
   if (!guide?.ghost) return false;
@@ -368,7 +389,7 @@ export function spaceClosing(state: EditorState): TransactionSpec | null {
 }
 
 const spaceCloses = EditorView.inputHandler.of((view, from, to, text) => {
-  if (text !== " " || from !== to || view.compositionStarted) return false;
+  if (!signsHidden(view.state) || text !== " " || from !== to || view.compositionStarted) return false;
   const spec = spaceClosing(view.state);
   if (!spec) return false;
   view.dispatch(spec);
@@ -408,7 +429,7 @@ export function leafTyping(state: EditorState, text: string): TransactionSpec | 
 }
 
 const leafCloses = EditorView.inputHandler.of((view, from, to, text) => {
-  if (from !== to || view.compositionStarted) return false;
+  if (!signsHidden(view.state) || from !== to || view.compositionStarted) return false;
   const spec = leafTyping(view.state, text);
   if (!spec) return false;
   view.dispatch(spec);
@@ -521,11 +542,11 @@ const theme = EditorView.baseTheme({
 /// che chiude apice e pedice, l'ondulato. `editor.live-guide` la spegne.
 export function pendingGuide(): Extension {
   return [
-    written, dismissed, guidePlugin, theme, spaceCloses, leafCloses,
+    written, dismissed, writing, guidePlugin, theme, spaceCloses, leafCloses,
     // Sopra il rientro delle voci e il Backspace della Live: vincono soltanto
     // quando la chiusura in grigio c'è, o è appena stata scritta.
     Prec.highest(keymap.of([
-      { key: "ArrowRight", run: accept },
+      { key: "ArrowRight", run: acceptMoving },
       { key: "Tab", run: accept },
       { key: "Escape", run: quiet },
       { key: "Backspace", run: unwrite },

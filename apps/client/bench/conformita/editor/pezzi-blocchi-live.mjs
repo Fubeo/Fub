@@ -69,28 +69,28 @@ export const PEZZI_BLOCCHI_LIVE = [
   // ── il richiamo e il collegamento ───────────────────────────────────────
   {
     id: "live.richiamo",
-    vista: "blocchi-live",
+    vista: "blocchi-richiamo",
     contesto: "documento",
     prototipo: ".blk[data-t='callout'] .callout",
-    app: ".pane.focus .cm-markdown-block .callout",
+    app: ".pane.focus .markdown-rendered .callout",
     proprieta: [...BASE, "display"],
   },
   {
     // L'icona del tipo: un elemento nel prototipo, il `::before` del richiamo
     // nell'app (il markup è di Rust, condiviso con la pubblicazione).
     id: "live.richiamo-icona",
-    vista: "blocchi-live",
+    vista: "blocchi-richiamo",
     contesto: "documento",
     prototipo: ".blk[data-t='callout'] .callout-i",
-    app: ".pane.focus .cm-markdown-block .callout::before",
+    app: ".pane.focus .markdown-rendered .callout::before",
     proprieta: ["font-size", "line-height"],
   },
   {
     id: "live.richiamo-titolo",
-    vista: "blocchi-live",
+    vista: "blocchi-richiamo",
     contesto: "documento",
     prototipo: ".callout-t",
-    app: ".pane.focus .callout-title",
+    app: ".pane.focus .markdown-rendered .callout-title",
     proprieta: ["font", "color", "margin"],
   },
   {

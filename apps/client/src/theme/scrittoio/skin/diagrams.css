@@ -167,6 +167,11 @@
   gap: 10px;
   padding-bottom: var(--space-4);
 }
+/* Lo stacco dal blocco dopo è della riga vuota che segue: il titolo sta
+   subito sotto il disegno, non dopo un vuoto. */
+.cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
+  margin-bottom: 0;
+}
 /* Le righe del recinto sono il riquadro del sorgente (`.dg-ed`): il vassoio
    del documento, angoli da 10 in cima e in fondo. Il corpo è `.dg-src`: mono
    da 12 su 1,7, 14 px dai lati. `.dg-src` scorre di lato; qui il sorgente va

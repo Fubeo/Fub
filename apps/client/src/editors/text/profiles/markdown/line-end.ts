@@ -6,6 +6,7 @@
 import { EditorSelection, type EditorState, type Extension, Prec, type SelectionRange } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { EditorView, keymap } from "@codemirror/view";
+import { signsHidden } from "../../live-reveal";
 import { linkAt } from "./menu";
 
 /// La fine del collegamento che ha `pos` dentro di sé. Il wikilink per primo:
@@ -23,7 +24,9 @@ function linkEnd(state: EditorState, pos: number): number | null {
 /// Dopo il collegamento se fra `pos` e la sua fine ci sono soltanto segni
 /// nascosti, altrimenti `pos` com'è: un indirizzo a vista resta da scrivere.
 export function pastHiddenLink(view: EditorView, pos: number): number {
-  const end = linkEnd(view.state, pos);
+  // Con `mai` in fondo a un grassetto si continua in grassetto; altrimenti la
+  // fine è quella della riga, dopo i segni, che lì tornano a vista.
+  const end = signsHidden(view.state) ? linkEnd(view.state, pos) : view.state.doc.lineAt(pos).to;
   if (end === null) return pos;
   let reached = pos;
   for (let before = -1; before !== reached && reached < end;) {
@@ -34,20 +37,38 @@ export function pastHiddenLink(view: EditorView, pos: number): number {
       });
     }
   }
-  return reached >= end ? end : pos;
+  return reached >= end ? end : signsHidden(view.state) ? pos : reached;
 }
 
-function end(extend: boolean) {
+/// Prima dei segni nascosti che finiscono in `pos`: con i segni al cursore
+/// Inizio va al vero inizio della riga (`**ciao**`: prima dei `**`, che
+/// tornano a vista). Con `mai` resta sulla prima lettera, dentro il formato.
+export function beforeHiddenSigns(view: EditorView, pos: number): number {
+  if (signsHidden(view.state)) return pos;
+  const start = view.state.doc.lineAt(pos).from;
+  let reached = pos;
+  for (let before = -1; before !== reached && reached > start;) {
+    before = reached;
+    for (const ranges of view.state.facet(EditorView.atomicRanges)) {
+      ranges(view).between(reached, reached, (from, to) => {
+        if (from >= start && from < reached && to >= reached) reached = from;
+      });
+    }
+  }
+  return reached;
+}
+
+function boundary(forward: boolean, extend: boolean) {
   return (view: EditorView): boolean => {
     let handled = false;
     const ranges = view.state.selection.ranges.map((range): SelectionRange => {
-      const moved = view.moveToLineBoundary(range, true);
-      const head = pastHiddenLink(view, moved.head);
+      const moved = view.moveToLineBoundary(range, forward);
+      const head = forward ? pastHiddenLink(view, moved.head) : beforeHiddenSigns(view, moved.head);
       if (head !== moved.head) handled = true;
-      const assoc = head === moved.head ? moved.assoc : -1;
+      const assoc = head === moved.head ? moved.assoc : forward ? -1 : 1;
       return extend ? EditorSelection.range(range.anchor, head, undefined, undefined, assoc) : EditorSelection.cursor(head, assoc);
     });
-    // Senza un collegamento da saltare Fine è di CodeMirror.
+    // Senza segni da saltare Inizio e Fine sono di CodeMirror.
     if (!handled) return false;
     view.dispatch({ selection: EditorSelection.create(ranges, view.state.selection.mainIndex), scrollIntoView: true, userEvent: "select" });
     return true;
@@ -55,5 +76,8 @@ function end(extend: boolean) {
 }
 
 export function endPastLinks(): Extension {
-  return Prec.high(keymap.of([{ key: "End", run: end(false), shift: end(true) }]));
+  return Prec.high(keymap.of([
+    { key: "End", run: boundary(true, false), shift: boundary(true, true) },
+    { key: "Home", run: boundary(false, false), shift: boundary(false, true) },
+  ]));
 }

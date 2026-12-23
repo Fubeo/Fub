@@ -1,6 +1,7 @@
-// Lo spazio al bordo di un elemento, in Live. Markdown non vuole spazi
+// Lo spazio al bordo di un elemento, in Live coi segni sempre nascosti
+// (`editor.live-reveal` a `mai`; a vista, lo spazio va dov'è il cursore). Markdown non vuole spazi
 // contro i segni (`**ciao **` non è grassetto, `^a b^` non è apice), e in
-// Live i segni non si vedono: lo spazio scritto lì li farebbe apparire.
+// `mai` i segni non si vedono: lo spazio scritto lì li farebbe apparire.
 //
 // - Alla fine del testo di un elemento lo spazio va dopo i segni di
 //   chiusura, e la lettera che segue li riporta dopo di sé: si continua a
@@ -12,6 +13,7 @@
 import { type EditorState, type Extension, Prec, StateEffect, StateField, type TransactionSpec } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import { EditorView, keymap } from "@codemirror/view";
+import { signsHidden } from "../../live-reveal";
 import { elementMarksAt, type CursorElement, type ElementMarks } from "./cursor-elements";
 import { heldPairAt, spaceBeforePair } from "./empty-pair";
 
@@ -159,6 +161,7 @@ export function carriedLetter(state: EditorState, text: string): TransactionSpec
 
 /// Backspace sugli spazi rimandati: l'ultimo riporta il cursore dentro.
 function uncarry(view: EditorView): boolean {
+  if (!signsHidden(view.state)) return false;
   const head = caret(view.state);
   const pending = view.state.field(carried, false);
   if (head === null || !pending || pending.cursor !== head) return false;
@@ -173,7 +176,7 @@ function uncarry(view: EditorView): boolean {
 }
 
 const typing = EditorView.inputHandler.of((view, from, to, text) => {
-  if (from !== to || view.compositionStarted || [...text].length !== 1) return false;
+  if (!signsHidden(view.state) || from !== to || view.compositionStarted || [...text].length !== 1) return false;
   const spec = text === " " ? edgeSpace(view.state) : carriedLetter(view.state, text);
   if (!spec) return false;
   view.dispatch(spec);
