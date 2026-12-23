@@ -19,6 +19,7 @@ import { showPanel } from "./sidebar";
 import { writeClipboardText } from "../platform/clipboard";
 import { searchFor } from "../state/search-port";
 import { openDocument } from "../state/document-controller";
+import { declareUnsent } from "../state/open-fields";
 import { newNoteInActiveSpace } from "../state/new-note";
 import { newEntryPlace } from "../state/new-place";
 import { addBookmark, bookmarkTitle, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
@@ -181,6 +182,14 @@ export function startNewFolder(parent: string, name = ""): void {
   field.focus();
 
   let closed = false;
+  // Un clic altrove lascia perdere la cartella: chi chiude Fub si ferma sul
+  // nome scritto.
+  const undeclare = declareUnsent({
+    name: () => t("explorer.new_folder"),
+    field: () => field,
+    holds: () => !field.disabled && field.value.trim() !== "" && field.value.trim() !== name.trim(),
+    gesture: "confirm",
+  });
   /// Toglie la frase del nome rifiutato, se c'è.
   let clearProblem: (() => void) | null = null;
   /// Esc o un nome vuoto rendono il fuoco all'albero (UX-203):
@@ -203,6 +212,7 @@ export function startNewFolder(parent: string, name = ""): void {
     // disabilitato durante il comando l'ha già perso: è su `body`.
     if (restore && focusIsLost()) giveBack();
     clearProblem?.();
+    undeclare();
     field.remove();
   };
   const focusIsLost = (): boolean => {
@@ -231,6 +241,7 @@ export function startNewFolder(parent: string, name = ""): void {
       // Un ridisegno dell'albero può aver tolto il campo intanto: resta l'avviso.
       if (!field.isConnected) {
         closed = true;
+        undeclare();
         notify(problem, "guasto");
         return;
       }

@@ -10,6 +10,7 @@ import type { DocumentSource, Origin, PluginError } from "../host/contract";
 import { findTextEditorOrThrow } from "../editors/text/test-support";
 import { GridEngine } from "../editors/grid/engine";
 import { settle, workbookHost } from "../editors/grid/test-support";
+import { t } from "../i18n/strings";
 import { gridJournalText, parseGridJournal, recordGridJournal } from "./grid-journal";
 
 const DOC = "conti.xlsx";
@@ -482,16 +483,23 @@ describe("annulla di un foglio mentre si salva", () => {
     pane.engine.destroy();
   });
 
-  it("una cella scritta dopo l'annulla, mentre si salva, entra dopo di lui (IMP-6400)", async () => {
+  // Un Annulla oltre un salvataggio può disfare anche una riga inserita: finché
+  // non ha risposto la cella non si apre, e ciò che si batte aspetta.
+  const typed = (pane: Awaited<ReturnType<typeof openGrid>>, text: string) => {
+    const viewport = pane.parent.querySelector<HTMLElement>(".grid-viewport")!;
+    for (const key of [...text, "Enter"]) viewport.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  };
+
+  it("ciò che si batte dopo l'annulla, mentre si salva, entra dopo di lui (IMP-6400)", async () => {
     const { grid, disk, sessions, pane, saving } = await savingCommand((pane) => {
       pane.typeWithoutEnter(9, 6, "=5");
       pane.engine.commitPending();
     });
 
+    pane.engine.selectCell("G11");
     expect(pane.engine.undo()).toBe(true);
     await settle();
-    pane.typeWithoutEnter(10, 6, "dopo");
-    pane.engine.commitPending();
+    typed(pane, "dopo");
     await settle();
     disk.release();
     await saved(sessions, saving);
@@ -501,6 +509,27 @@ describe("annulla di un foglio mentre si salva", () => {
     expect(pane.cell(9, 6)?.textContent ?? "").toBe("");
     expect(pane.cell(10, 6)?.textContent).toBe("dopo");
     expect(sessions.inspect(DOC)).toMatchObject({ result: "ok", dirty: false, text: "" });
+    pane.detach();
+    pane.engine.destroy();
+  });
+
+  it("una cella cliccata sul foglio di prima dell'annulla: il testo non entra altrove, e si dice (IMP-6400)", async () => {
+    const { grid, disk, sessions, pane, saving } = await savingCommand((pane) => {
+      pane.typeWithoutEnter(9, 6, "=5");
+      pane.engine.commitPending();
+    });
+
+    expect(pane.engine.undo()).toBe(true);
+    await settle();
+    pane.cell(10, 6)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    typed(pane, "dopo");
+    await settle();
+    disk.release();
+    await saved(sessions, saving);
+
+    expect(grid.disk("s1", "r9", "c6")).toBe("");
+    for (let row = 8; row < 13; row += 1) expect(grid.disk("s1", `r${row}`, "c6")).not.toContain("dopo");
+    expect(pane.parent.textContent).toContain(t("grid.workbook.refused_text", { text: "dopo" }));
     pane.detach();
     pane.engine.destroy();
   });

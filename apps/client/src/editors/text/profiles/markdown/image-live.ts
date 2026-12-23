@@ -207,6 +207,7 @@ function openImageDialog(view: EditorView, from: number, to: number, anchor: Ele
     content,
     label: liveStrings.t("live.image.title"),
     className: "cm-fub-image-popover",
+    typed: true,
     lifetime: owner,
     onClose: (reason) => {
       life.close();

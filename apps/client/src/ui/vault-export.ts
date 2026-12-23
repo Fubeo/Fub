@@ -169,6 +169,7 @@ export function openVaultExport(prefill: Readonly<Record<string, string>>, host:
     const report = exportReport(outcome);
     for (const field of [formatLabel, folderLabel, options, targetLabel]) field.hidden = true;
     submit.hidden = true;
+    frame.taken();
     cancel.textContent = t("app.close");
     result.hidden = false;
     result.replaceChildren(element("p", "vault-export-summary", outcome.notify ?? ""));

@@ -65,6 +65,7 @@ import { trackScroll } from "../../../ui/scroll-metrics";
 import { MAX_LAYER_NAME } from "./layers";
 import { signOf, signTitle } from "./object-signs";
 import { cleanName, NAME_MAX } from "./naming";
+import { wireNameField } from "./name-field";
 import { composingKey } from "../../../kit/ime";
 
 /// Oltre questo numero di righe l'albero disegna solo quelle che si vedono.
@@ -867,18 +868,10 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     return true;
   };
 
-  life.listen(field, "keydown", (event) => {
-    if ((event.key !== "Enter" && event.key !== "Escape") || composingKey(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    finishRename(event.key === "Enter", true);
-  });
-  // Uscire dal campo scrive il nome; passare a un'altra finestra no, e al
-  // ritorno il campo è ancora lì.
-  life.listen(field, "blur", () => {
-    if (typeof document.hasFocus === "function" && !document.hasFocus()) return;
-    finishRename(true, false);
-  });
+  wireNameField(field, {
+    changed: () => renaming !== null && cleanName(field.value) !== cleanName(entryOf(renaming)?.name ?? ""),
+    finish: finishRename,
+  }, life);
 
   /// Applica il filtro scritto adesso; un filtro nuovo riapre ciò che era
   /// stato chiuso col vecchio.

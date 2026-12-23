@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { commitFields, fieldsHold } from "../../../state/open-fields";
 import { outline } from "../describe";
 import { readScene } from "../scene/read";
 import { doc } from "../scene/test-support";
@@ -180,6 +181,21 @@ describe("i problemi", () => {
     expect(document.activeElement).toBe(host.querySelector("h2"));
     expect(host.querySelector(".draw-access-count")!.textContent).toBe("nessun problema");
     expect(host.querySelector<HTMLElement>(".draw-access-empty")!.hidden).toBe(false);
+  });
+
+  it("a finestra non attiva la descrizione aspetta, e chiudere Fub la scrive", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    mount();
+    rows()[2]!.querySelector<HTMLButtonElement>('[data-action="describe"]')!.click();
+    expect(fieldsHold()).toBe(false);
+    const field = host.querySelector<HTMLInputElement>(".draw-access-describe")!;
+    field.value = "Il porto";
+    field.blur();
+    expect(calls).toEqual([]);
+    expect(await commitFields()).toEqual([]);
+    expect(calls).toEqual(["describe ob2b2b2b2 Il porto"]);
+    expect(fieldsHold()).toBe(false);
+    vi.restoreAllMocks();
   });
 
   it("una descrizione si scrive nella riga: Invio la scrive, Esc lascia com'era", () => {

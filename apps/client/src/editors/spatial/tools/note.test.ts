@@ -105,14 +105,21 @@ describe("il dialogo", () => {
     expect(await answer).toBeNull();
   });
 
+  /// Come chi batte: la finestra conta ciò che si scrive, non i valori messi.
+  const write = (field: HTMLInputElement | HTMLTextAreaElement, text: string): void => {
+    field.focus();
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
   it("chi chiude Fub si ferma sul testo non confermato, e lo lascia dov'è; Esc lo lascia", async () => {
     const answer = promptNote({ note: { body: "Corpo", label: "Etichetta" } });
     // Il testo di prima non ferma niente.
     expect(await commitFields()).toEqual([]);
-    label().value = "Un'altra";
+    write(label(), "Un'altra");
     expect(fieldsHold()).toBe(true);
-    label().value = "Etichetta";
-    body().value = "Corpo cambiato";
+    write(label(), "Etichetta");
+    write(body(), "Corpo cambiato");
     label().focus();
     expect(await commitFields()).toEqual([
       { doc: "Modifica la nota", reason: "il testo non è ancora confermato. Confermalo, oppure premi Esc nel campo per lasciarlo" },
@@ -127,7 +134,7 @@ describe("il dialogo", () => {
 
   it("confermata, non ferma più niente", async () => {
     const answer = promptNote();
-    body().value = "Nuova";
+    write(body(), "Nuova");
     expect(fieldsHold()).toBe(true);
     submit();
     expect(await answer).toEqual({ body: "Nuova", label: "Nuova" });
