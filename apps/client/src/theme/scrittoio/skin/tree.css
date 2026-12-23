@@ -387,6 +387,15 @@
   font-weight: var(--weight-regular);
   line-height: var(--leading-tight);
 }
+/* Rinominando, il nome resta dov'era: bordo e riempimento escono verso la
+   figura, che è a 6 px, e una cartella tiene il suo peso. */
+.plain-list .tree-row input {
+  margin-left: -5px;
+  padding-left: 4px;
+}
+.plain-list .tree-row.folder > input {
+  font-weight: var(--weight-medium);
+}
 /* Il contorno è già blu: l'anello gli aggiunge ciò che manca al suo spessore,
    non un secondo giro. */
 .plain-list .tree-row input:focus-visible,

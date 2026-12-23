@@ -26,8 +26,18 @@
       "chiaro-1280/pieno",
       "scuro-1280/pieno"
     ],
-    "motivo": "La luce corre con la molla `GLIDE` dell'app, la stessa di ogni luce che scorre (`moto/glider.ts`): si assesta in circa 200 ms invece di 300. Partenza, arrivo e gesto sono quelli del prototipo.",
-    "riferimento": "moto/spring.ts (GLIDE), moto/glider.ts"
+    "motivo": "Il prototipo stringe la scheda mentre se ne scrive il nome (da 68 a 63 px) e la luce la segue. Il manutentore ha chiesto che aprendo un nome per scriverci niente si muova: la scheda resta larga uguale e la luce, che le sta sotto, parte già arrivata.",
+    "riferimento": "skin/margine.css (.mtab.editing), moto/glider.ts"
+  },
+  {
+    "pezzo": "margine.modifica.luce",
+    "proprieta": "da.geometria.larghezza",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il prototipo stringe la scheda mentre se ne scrive il nome (da 68 a 63 px) e la luce la segue. Il manutentore ha chiesto che aprendo un nome per scriverci niente si muova: la scheda resta larga uguale e la luce, che le sta sotto, parte già arrivata.",
+    "riferimento": "skin/margine.css (.mtab.editing), moto/glider.ts"
   },
   {
     "pezzo": "margine.cambio-scheda.scelta",

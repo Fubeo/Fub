@@ -418,7 +418,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       const target = await resolvedReference({ kind: "wiki", value: { page, heading, block } }, from ?? activeDoc() ?? undefined);
       if (!target) throw new Error(t("preview.target_missing"));
       const pdfPage = linkedPdfPage(target.doc, heading);
-      await openDocumentBeside(target.doc, "row", pdfPage === null ? {} : { page: pdfPage });
+      if (!await openDocumentBeside(target.doc, "row", pdfPage === null ? {} : { page: pdfPage })) return;
       if (target.at) await reveal(target.doc, { span: target.at.span });
     },
     onShowFile: async (file, from, where) => {
@@ -430,12 +430,12 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       if (where === "app") await handToSystem(id, true);
       else emit("reveal-path", id);
     },
-    onOpenDocument: (doc) => openDocument(doc),
+    onOpenDocument: async (doc) => void await openDocument(doc),
     onOpenFigure: openFigure,
     onOpenPath: async (path, from) => {
       const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
       if (!target) throw new Error(t("preview.target_missing"));
-      await openDocument(target.doc, { gesture: true });
+      if (!await openDocument(target.doc, { gesture: true })) return;
       if (target.at) await reveal(target.doc, { span: target.at.span });
     },
     // Il menu di una scheda della lavagna (T17) e «Apri a lato per questo»
@@ -507,7 +507,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     moveBlock: { notes: moveNotes, headings: moveHeadings, move: moveBlock },
     tableSheet: { turn: tableToSheet },
     // La lavagna nuova si apre a lato, o nel vicino che la mostra già.
-    boardBlock: boardBlockPort((doc) => openDocumentBeside(doc, "row", { reuse: true })),
+    boardBlock: boardBlockPort(async (doc) => void await openDocumentBeside(doc, "row", { reuse: true })),
     syncBlock: syncBlockPort,
     pageIcons: {
       icon: linkedPageIcon,

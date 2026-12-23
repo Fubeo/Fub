@@ -135,6 +135,8 @@ tela chiede alla vista `edit()` prima di `enter()`; la nota
   diventa mentre si scrive, l'editor resta fermo col lucchetto. Il file
   tolto mentre si scrive riporta la scheda alla resa, che dice «File
   mancante»; il testo resta nella bozza della sessione.
+- **Il cursore** va dove cade il doppio clic; con Invio, in cima. L'editor rispetta gli
+  a capo del file, che la resa unisce: in un paragrafo su più righe quelle dopo la prima possono spostarsi.
 - **Uscire.** Esc, un clic fuori o la scheda che si spegne: l'editor registra
   il testo e salva (`leave()`), poi si smonta e la nota rifà la resa col
   testo nuovo. Con Esc la scheda resta scelta, col fuoco. La shell monta
@@ -144,7 +146,8 @@ tela chiede alla vista `edit()` prima di `enter()`; la nota
 
 ## Scrivere in una scheda di testo
 
-- **Cresce**, nel Live e nel campo semplice: si allarga col testo fino a 480 px, poi va a capo e cresce in altezza (griglia di 8 px); non si restringe da sola. Ridimensionata a mano da quando la lavagna è aperta, solo in altezza.
+- **Cresce**, nel Live e nel campo semplice: si allarga col testo fino a 480 px, poi va a capo e cresce in altezza (griglia di 8 px); non si restringe da sola. Se il testo andava già a capo all'apertura, o ridimensionata a mano da quando la lavagna è aperta, solo in altezza.
+- **Ferma aprendola.** Il testo che si scrive ha voce, margini e righe di quello che si legge: il doppio clic mette il cursore sulla lettera cliccata, anche nel nome di un gruppo, e niente si sposta. Fanno eccezione i segni del Markdown della riga del cursore e il rientro di elenchi e citazioni.
 - **Esc** (se non chiude dei suggerimenti) registra e chiude, e la scheda resta
   scelta; un secondo Esc toglie la scelta.
 - **Ctrl+Invio** registra, chiude e apre in scrittura una scheda di testo larga uguale 24 px sotto (**Ctrl+Maiusc+Invio**: a destra, con un filo); su un'altra scheda, gruppi esclusi, scende sotto di lei al più 20 volte, poi resta sopra.

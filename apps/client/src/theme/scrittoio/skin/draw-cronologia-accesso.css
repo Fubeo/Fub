@@ -103,10 +103,14 @@
   background: var(--overlay-hover);
   color: var(--text);
 }
+/* Il nome che si scrive ha la voce della riga e sta dov'era: il bordo e il
+   riempimento escono a sinistra. */
 .draw-history-rename {
-  padding: var(--space-1) var(--space-2);
+  margin-left: calc(-1 * var(--space-2) - 1px);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  color: inherit;
+  font: inherit;
 }
 
 /* La verifica dell'accessibilità: la gravità è un segno e una parola, mai

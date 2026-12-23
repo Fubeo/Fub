@@ -9,10 +9,11 @@
 // - `Ctrl+Invio`: usa `openDocumentAside`.
 // - Clic su `.ph-doc` nella testata: apre la tavola ferma col filtro pronto.
 import { t } from "../../../i18n/strings";
-import { openDocument, openDocumentAside, synchronize } from "../../../state/document-controller";
+import { closeTabAt, openDocument, openDocumentAside, synchronize } from "../../../state/document-controller";
 import { nameTab } from "../../../state/document-controller-draw";
 import { documentSessions } from "../../../state/document-session";
-import { activeTab, closeTab, focusPane, layout, sameTab, type Tab } from "../../../state/layout";
+import { activeTab, focusPane, layout, sameTab, type Tab } from "../../../state/layout";
+import { leaving, takingFocus } from "../../../state/leave-pane";
 import { ensureOpenOrder, openEntries, type OpenOrderEntry } from "../../../state/open-order";
 import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
@@ -88,20 +89,23 @@ function goToEntry(entry: OpenOrderEntry, aside = false): void {
     return cur !== null && sameTab(cur, entry.tab);
   });
   if (showing) {
-    focusPane(showing);
-    void synchronize();
+    void takingFocus(() => {
+      focusPane(showing);
+      void synchronize();
+    });
     return;
   }
   if (entry.tab.k === "doc") {
     void openDocument(entry.tab.doc, { gesture: true });
   } else {
-    const pane = layout.panes[entry.paneId];
-    const idx = pane?.tabs.findIndex((each) => sameTab(each, entry.tab)) ?? -1;
-    if (pane && idx >= 0) {
+    void leaving((l) => {
+      const pane = l.panes[entry.paneId];
+      const idx = pane?.tabs.findIndex((each) => sameTab(each, entry.tab)) ?? -1;
+      if (!pane || idx < 0) return false;
       pane.active = idx;
-      focusPane(entry.paneId);
-      void synchronize();
-    }
+      focusPane(entry.paneId, l);
+      return true;
+    }, (done) => { if (done) void synchronize(); }, { command: true });
   }
 }
 
@@ -281,12 +285,21 @@ function pickCurrent(aside = false): void {
 function closeEntryAt(idx: number): void {
   const entry = sw.list[idx];
   if (!entry) return;
+  const closing: Promise<void>[] = [];
   for (const [paneId, p] of Object.entries(layout.panes)) {
     for (let i = p.tabs.length - 1; i >= 0; i--) {
-      if (sameTab(p.tabs[i]!, entry.tab)) closeTab(paneId, i);
+      if (sameTab(p.tabs[i]!, entry.tab)) closing.push(closeTabAt(paneId, i));
     }
   }
-  void synchronize();
+  // Una scheda che tiene del testo non confermato resta aperta, col fuoco nel suo
+  // campo: la tavola lo coprirebbe. Una che ha aspettato l'host se n'è andata, e
+  // l'elenco si rifà.
+  const { host } = sw;
+  void Promise.all(closing).then(() => {
+    if (!sw.open || sw.host !== host) return;
+    if (openEntries().some((each) => sameTab(each.tab, entry.tab))) closeTabSwitcher(true);
+    else if (sw.list.some((each) => sameTab(each.tab, entry.tab))) renderList();
+  });
   if (openEntries().length === 0) {
     closeTabSwitcher(false);
     return;

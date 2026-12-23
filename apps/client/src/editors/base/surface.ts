@@ -27,7 +27,8 @@ import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, type CellDraft } from "./cell-field";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
-import { listFooter, shownText, tableFooter } from "./footer";
+import { fieldLetterAt } from "../../ui/letter-at";
+import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
 import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
@@ -213,8 +214,19 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<st
 }
 
 /// Il posto del fuoco nella tabella, per ritrovarlo dopo un ridisegno: la cella
-/// (la nota e la colonna) o la griglia. Un fuoco fuori dalla tabella non ne ha.
-type TableFocus = { readonly doc: string; readonly column: string } | "grid";
+/// (la nota e la colonna, e nel suo campo la scelta) o la griglia. Un fuoco
+/// fuori dalla tabella non ne ha.
+type TextChoice = readonly [start: number, end: number, direction: "forward" | "backward" | "none"];
+type TableFocus = { readonly doc: string; readonly column: string; readonly choice?: TextChoice } | "grid";
+/// Il fuoco che la Base ridà a una cella: il cursore torna dov'era (`choice`), o
+/// in fondo. Non si sceglie tutto come arrivando con Tab: la battuta dopo
+/// cancellerebbe il valore.
+function refocus(control: HTMLElement, choice?: TextChoice): void {
+  control.focus({ preventScroll: true });
+  if (!(control instanceof HTMLInputElement) || control.type !== "text" || document.activeElement !== control) return;
+  const end = control.value.length;
+  control.setSelectionRange(...(choice ?? [end, end, "none"] as const));
+}
 const draftKey = (doc: string, column: string): string => `${doc}\u0000${column}`;
 function tableFocusOf(target: Element | null): TableFocus | null {
   if (target === null || target.closest(".base-table-viewport") === null) return null;
@@ -222,7 +234,10 @@ function tableFocusOf(target: Element | null): TableFocus | null {
   const doc = cell?.parentElement?.dataset.doc;
   if (cell === null || doc === undefined) return "grid";
   const column = cell.dataset.cell === "0" ? FILE_COLUMN : cell.querySelector<HTMLElement>("[data-column]")?.dataset.column;
-  return column === undefined ? "grid" : { doc, column };
+  if (column === undefined) return "grid";
+  if (!(target instanceof HTMLInputElement) || target.type !== "text") return { doc, column };
+  const end = target.value.length;
+  return { doc, column, choice: [target.selectionStart ?? end, target.selectionEnd ?? end, target.selectionDirection ?? "none"] };
 }
 
 export function mountBaseSurface(
@@ -766,6 +781,7 @@ export function mountBaseSurface(
   };
   const cells = declareCells({
     name: () => noteTitle(context.documentId),
+    at: () => root,
     drafts: cellDrafts,
     // Il testo tornato al valore letto non ha niente da scrivere.
     same: (draft) => rows.some((row) => row.doc === draft.doc && cellText(row.values[draft.column]) === draft.text),
@@ -777,6 +793,7 @@ export function mountBaseSurface(
   });
   const laneInputs = laneFields({
     name: () => noteTitle(context.documentId),
+    at: () => root,
     track: (write) => cells.track(write),
     say: (text) => { status.textContent = text; },
     draw: () => draw(),
@@ -810,7 +827,7 @@ export function mountBaseSurface(
     const row = [...body.querySelectorAll<HTMLElement>("[data-doc]")].find((each) => each.dataset.doc === doc && each.querySelector(".base-cell") !== null);
     const field = [...(row?.querySelectorAll<HTMLElement>(".base-cell") ?? [])].find((each) => each.dataset.column === column);
     const control = field?.querySelector<HTMLElement>("input, button");
-    if (control) control.focus({ preventScroll: true });
+    if (control) refocus(control);
     else root.focus({ preventScroll: true });
   };
   // Le celle in conflitto, sopra le righe: una scelta per cella, come il
@@ -1383,12 +1400,44 @@ export function mountBaseSurface(
       // Un numero si legge coi separatori della lingua; col fuoco il campo
       // torna al valore com'è, quello che si scrive. Un testo in modifica si
       // mostra com'è.
+      //
+      // Qui la forma non resta ferma: i separatori che spariscono spostano le
+      // cifre di qualche pixel. Cambiare il testo più tardi, alla prima battuta
+      // (`beforeinput`), le terrebbe ferme ma perde ciò che si scrive: WebKitGTK
+      // butta quella battuta, e copiando si prenderebbe il numero scritto per
+      // chi legge, non il valore. Il cursore invece va sulla cifra cliccata.
       const shown = shownText(value, resolvedLanguage());
       if (!draft && value?.kind === "number" && shown !== control.value) {
         const raw = control.value;
         control.value = shown;
-        control.addEventListener("focus", () => { if (control.value === shown) control.value = raw; });
-        control.addEventListener("blur", () => { if (control.value === raw) control.value = shown; });
+        // Vero finché il campo mostra i separatori: un «1.200» battuto a mano è
+        // uno virgola due, e non si confonde col 1200 che si leggeva.
+        let dressed = true;
+        // La cifra premuta, nel valore, finché il clic non finisce.
+        let pressed: number | null = null;
+        control.addEventListener("mousedown", (event) => {
+          pressed = dressed && event.button === 0 ? rawCaret(shown, raw, fieldLetterAt(control, event.clientX) ?? shown.length) : null;
+        });
+        control.addEventListener("focus", () => {
+          if (!dressed) return;
+          dressed = false;
+          control.value = raw;
+          // Arrivando dalla tastiera il valore si sceglie tutto, come in ogni
+          // campo: il browser l'aveva fatto sul testo di prima.
+          if (pressed === null) control.select();
+        });
+        // Trascinando o con un doppio clic la scelta è quella della persona.
+        control.addEventListener("click", (event) => {
+          if (pressed !== null && event.detail === 1 && control.selectionStart === control.selectionEnd) control.setSelectionRange(pressed, pressed);
+          pressed = null;
+        });
+        control.addEventListener("blur", () => {
+          pressed = null;
+          // Passando a un'altra finestra il campo resta quello che si scrive.
+          if (control.value !== raw || document.activeElement === control) return;
+          control.value = shown;
+          dressed = true;
+        });
       }
       // La tabella si allarga col suo contenuto, come nel prototipo: il campo
       // è largo quanto il valore che mostra, non le venti lettere di un campo
@@ -1494,7 +1543,7 @@ export function mountBaseSurface(
         const cell = at > 0 || wanted.column === FILE_COLUMN ? row?.querySelector(`td[data-cell="${at}"]`) : null;
         const control = cell?.querySelector<HTMLElement>("input, button");
         if (control) {
-          control.focus({ preventScroll: true });
+          refocus(control, wanted.choice);
           if (document.activeElement === control) return;
         }
       }

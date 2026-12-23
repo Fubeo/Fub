@@ -29,6 +29,7 @@
 import { platformSupports } from "../../../platform/capabilities";
 import { openDocument, synchronize } from "../../../state/document-controller";
 import { focusPane, moveTab, moveTabToPane, pane, splitWithTab, type SplitEdge } from "../../../state/layout";
+import { leaving } from "../../../state/leave-pane";
 import { NOTE_DRAG_TYPE, TAB_DRAG_TYPE } from "../../../ui/drag-types";
 import type { Lifetime } from "../../../ui/lifetime";
 import { byId } from "../frame/dom";
@@ -197,13 +198,16 @@ export function mountTabDrop(lifetime: Lifetime): void {
     clear();
     if (!place || !dropped) return;
     event.preventDefault();
-    const done =
-      place.zone === "strip" || place.zone === "center"
-        ? place.target === dropped.pane
-          ? moveTab(dropped.pane, dropped.index, (pane(dropped.pane)?.tabs.length ?? 1) - 1)
-          : moveTabToPane(dropped.pane, dropped.index, place.target)
-        : splitWithTab(dropped.pane, dropped.index, place.target, place.zone) !== null;
-    if (done) void synchronize();
+    const { target, zone } = place;
+    const joins = zone === "strip" || zone === "center";
+    if (joins && target === dropped.pane) {
+      if (moveTab(dropped.pane, dropped.index, (pane(dropped.pane)?.tabs.length ?? 1) - 1)) void synchronize();
+      return;
+    }
+    void leaving((l, at) => {
+      const index = at(dropped.pane, dropped.index);
+      return joins ? moveTabToPane(dropped.pane, index, target, l) : splitWithTab(dropped.pane, index, target, zone, l) !== null;
+    }, (done) => { if (done) void synchronize(); });
   });
   // Una linguetta lasciata fuori dalla finestra diventa una finestra. Il
   // browser non dice sempre dove è finito il puntatore: si agisce solo se il

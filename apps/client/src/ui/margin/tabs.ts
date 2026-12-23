@@ -111,8 +111,11 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     });
     if (groups.length === 0) return;
     container.classList.remove("tight");
-    const ed = container.querySelector<HTMLElement>(".mtab.editing .mtab-in");
-    if (ed) ed.style.maxWidth = "";
+    const ed = container.querySelector<HTMLElement>(".mtab.editing > .mtab-name");
+    if (ed) {
+      ed.style.maxWidth = "";
+      ed.style.minWidth = ed.dataset.least ?? "";
+    }
     for (const G of groups) {
       for (const tab of G.tabs) tab.classList.remove("over");
       G.more.hidden = true;
@@ -166,6 +169,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         // Un nome lungo scorre dentro il suo campo, la fila non si taglia.
         const narrowed = Math.max(34, edW - excess);
         excess -= edW - narrowed;
+        ed.style.minWidth = "";
         ed.style.maxWidth = `${narrowed}px`;
       }
       if (excess > 0) container.classList.add("tight");
@@ -339,8 +343,17 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     input.autocomplete = "off";
     input.setAttribute("aria-label", t("margine.tab.nome"));
 
-    box.append(icoBtn, input);
+    // Il nome tiene il posto, invisibile, e il campo gli sta sopra: la scheda è
+    // larga quanto lo sarà alla fine, e il nome sta dov'era.
+    const name = document.createElement("span");
+    name.className = "mtab-name";
+    const place = document.createTextNode(input.value);
+    name.append(place, input);
+    box.append(icoBtn, name);
     btn.replaceWith(box);
+    // Accorciando il nome la scheda non si stringe: sta in mezzo, e la figura
+    // scivolerebbe a ogni lettera tolta.
+    if (name.offsetWidth > 0) name.style.minWidth = name.dataset.least = `${name.offsetWidth}px`;
 
     const editLife = openLifetime();
     renderLife?.add(() => editLife.close());
@@ -359,6 +372,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     // Il fuoco che esce scrive un giro dopo: una ricarica non lo aspetta.
     editLife.add(declareField({
       name: () => marginTabLabel(tab),
+      at: () => input,
       holds: () => input.isConnected && (written() !== tab.name || icon !== tab.icon),
       text: () => JSON.stringify([input.value, icon]),
       commit: () => finish(true),
@@ -387,7 +401,10 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     };
 
     // Il campo cresce col nome: la fila si rimisura a ogni lettera.
-    editLife.listen(input, "input", () => fitTabs());
+    editLife.listen(input, "input", () => {
+      place.data = input.value;
+      fitTabs();
+    });
     editLife.listen(icoBtn, "click", (e) => {
       e.stopPropagation();
       if (pickEl) {

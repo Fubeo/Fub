@@ -10,7 +10,7 @@ const fake = vi.hoisted(() => ({
   rememberOpens: vi.fn(),
   forgetAll: vi.fn(),
   createNote: vi.fn(),
-  openDocument: vi.fn(),
+  openDocument: vi.fn(async () => true),
   notify: vi.fn(),
   setTooltip: vi.fn(),
 }));

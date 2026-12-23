@@ -15,6 +15,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { findHeld, HELD, inspectHeld } from "./a11y-held.mjs";
 import { editorFrameRingGap, modalComboboxGap } from "./a11y-rules.mjs";
 import { areeDagliArgomenti, nelleAree } from "./aree.mjs";
 import { SCENE, LIGHTS, sceneUrl } from "./scene.mjs";
@@ -500,7 +501,7 @@ async function inspectSemantics(page) {
 /// prodotta da Invio/Spazio. I click vengono fermati in cattura: si osserva
 /// l'evento browser senza aprire modali, cambiare note o mutare la scena.
 async function inspectKeyboard(page) {
-  const refreshProbes = () => page.evaluate(async () => {
+  const refreshProbes = () => page.evaluate(async (held) => {
     // Lo scroll può montare o smontare controlli virtualizzati.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const hidden = (el) => {
@@ -529,7 +530,9 @@ async function inspectKeyboard(page) {
       .filter((el) => !hidden(el))
       .filter((el) => el.getAttribute("role") !== "menu" || !ownMenu(el))
       .at(-1);
-    const scope = modal ?? document;
+    // Un riquadro che tiene del testo riprende il fuoco: il giro è il suo
+    // (`a11y-held.mjs`).
+    const scope = modal ?? document.querySelector(`[${held}]`) ?? document;
     const nodes = [...scope.querySelectorAll("*")].filter(
       (el) => !hidden(el) && !el.matches(":disabled") && el.tabIndex >= 0,
     );
@@ -565,7 +568,7 @@ async function inspectKeyboard(page) {
         ["button", "menuitem", "tab", "checkbox", "radio", "switch"].includes(el.getAttribute("role")),
       link: el.tagName === "A" && el.hasAttribute("href"),
     }));
-  });
+  }, HELD);
   const failures = [];
 
   try {
@@ -594,6 +597,7 @@ async function inspectKeyboard(page) {
       if (previousTabIndex === null) body.removeAttribute("tabindex");
       else body.setAttribute("tabindex", previousTabIndex);
     });
+    const held = await findHeld(page);
     await page.evaluate(() => {
       window.__a11yKeyboardProbe = { active: false, target: null, clicks: 0 };
       window.__a11yKeyboardListener = (event) => {
@@ -691,6 +695,17 @@ async function inspectKeyboard(page) {
         const boxIndicator =
           box !== null &&
           hasIndicator(getComputedStyle(box), getComputedStyle(box, "::before"), getComputedStyle(box, "::after"));
+        // Il campo della data a parole (promemoria, proprietà) ha un filo anche
+        // a riposo: conta solo se col fuoco dentro il filo cambia, a confronto
+        // con una copia vuota della sua scatola.
+        const dateIndicator = (() => {
+          if (el.tagName !== "INPUT" || !wrapper?.classList.contains("cm-fub-prop-date-field")) return false;
+          const rest = wrapper.cloneNode(false);
+          wrapper.after(rest);
+          const shadow = getComputedStyle(rest).boxShadow;
+          rest.remove();
+          return getComputedStyle(wrapper).boxShadow !== "none" && getComputedStyle(wrapper).boxShadow !== shadow;
+        })();
         // Un cursore (`input[type=range]`) disegna l'anello sulla sua manopola,
         // `::-webkit-slider-thumb`, che `getComputedStyle` non sa leggere:
         // conta una regola della pelle che dà un'ombra o un contorno alla
@@ -779,7 +794,7 @@ async function inspectKeyboard(page) {
             });
           })();
         const indicator =
-          (el.matches(":focus-visible") && (hasIndicator(style, pseudo, after) || rowIndicator || boxIndicator || thumbIndicator || svgPartIndicator || descendantIndicator || markIndicator)) ||
+          (el.matches(":focus-visible") && (hasIndicator(style, pseudo, after) || rowIndicator || boxIndicator || dateIndicator || thumbIndicator || svgPartIndicator || descendantIndicator || markIndicator)) ||
           (el.tagName === "IFRAME" && shellIndicator);
         // I fatti del combobox, per l'eccezione della finestra modale: solo
         // per un campo combobox senza un indicatore suo.
@@ -890,6 +905,9 @@ async function inspectKeyboard(page) {
           // Il testo di un documento Word tiene il Tab (rientra, come in una
           // nota) e lo lascia uscire dopo Esc (`editors/core/tab-exit.ts`).
           textExit: el.matches("textarea.dx-ime"),
+          // Un campo dell'ora o del giorno del browser ha più parti, e il Tab
+          // le passa una alla volta senza cambiare controllo.
+          parts: el.matches('input:is([type="time"], [type="date"], [type="datetime-local"], [type="month"], [type="week"])'),
         };
       });
     let candidates = await refreshProbes();
@@ -956,6 +974,12 @@ async function inspectKeyboard(page) {
       }
       if (actual?.probe === null) {
         await refreshProbes();
+        actual = await readActual();
+      }
+      // Anno, mese, giorno, ore, minuti, metà del giorno e il calendario: di più
+      // non ce n'è, e un campo che tiene ancora il Tab resta rosso.
+      for (let part = 0; part < 7 && actual?.parts && actual.probe === previousProbe; part += 1) {
+        await page.keyboard.press("Tab");
         actual = await readActual();
       }
       if (
@@ -1199,6 +1223,7 @@ async function inspectKeyboard(page) {
       previousApp = focused.app;
       index = Number(focused.probe) + 1;
     }
+    if (held) failures.push(...await inspectHeld(page));
   } finally {
     await page.evaluate(() => {
       if (window.__a11yKeyboardListener) {

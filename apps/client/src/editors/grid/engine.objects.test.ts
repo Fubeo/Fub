@@ -237,6 +237,38 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
+  it("il testo di una casella si scrive com'è disegnato: voce, margine e allineamento", async () => {
+    const { engine, host, viewport } = await workbookMounted(workbookHost());
+    await widened(viewport);
+    const label = objectAt(host, "shape:2")!.querySelector<HTMLElement>(".grid-object-text")!;
+    const names = ["color", "fontFamily", "fontSize", "fontWeight", "fontStyle", "textAlign"] as const;
+    const drawn = names.map((name) => label.style[name]);
+    const inset = label.style.paddingLeft;
+    objectAt(host, "shape:2")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const field = host.querySelector<HTMLTextAreaElement>(".grid-object-text-editor")!;
+    expect(names.map((name) => field.style[name])).toEqual(drawn);
+    expect(field.style.textAlign).toBe("center");
+    expect(field.style.paddingLeft).toBe(inset);
+    expect(objectAt(host, "shape:2")!.classList.contains("writing")).toBe(true);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(objectAt(host, "shape:2")!.classList.contains("writing")).toBe(false);
+    engine.destroy();
+  });
+
+  it("premere una casella già scelta non la ridisegna: il browser dà il doppio clic solo se resta lei", async () => {
+    const { engine, host, viewport } = await workbookMounted(workbookHost());
+    await widened(viewport);
+    const press = (target: EventTarget, type: string) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX: 40, clientY: 40 }));
+    press(objectAt(host, "shape:2")!, "pointerdown");
+    press(viewport, "pointerup");
+    const label = objectAt(host, "shape:2")!.querySelector(".grid-object-text")!;
+    press(label, "pointerdown");
+    press(viewport, "pointerup");
+    expect(label.isConnected).toBe(true);
+    engine.destroy();
+  });
+
   it("scrive il testo di una casella sul posto con shape.setText", async () => {
     const grid = workbookHost();
     const { engine, host, viewport } = await workbookMounted(grid);

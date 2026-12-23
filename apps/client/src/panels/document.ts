@@ -40,6 +40,7 @@ import {
   type LayoutNode,
   type SplitNode,
 } from "../state/layout";
+import { keepFieldOnFrame, leaving } from "../state/leave-pane";
 import { $ } from "../ui/dom";
 import { closeContextMenu, showContextMenu } from "../ui/menu";
 import { confirm } from "../platform/confirm";
@@ -129,6 +130,7 @@ export type { DocumentDeps } from "../state/document-controller";
 /// Monta l'area principale con la cornice di questa shell: accende il
 /// controller dei riquadri e gli consegna la vista.
 export function mountDocument(lifetime: Lifetime, d: DocumentDeps): void {
+  keepFieldOnFrame(lifetime);
   setDeps(d);
   lifetime.add(registerFormatIcons());
   followChromePrefs(lifetime);
@@ -464,7 +466,7 @@ function createPane(id: string): PaneElements {
     showContextMenu(event, current.tabs.map((tab, index) => ({
       label: nameTab(tab) + (tab.k === "doc" && documentSessions.isDirty(tab.doc) ? ` · ${t("save.unsaved")}` : ""),
       selected: index === current.active,
-      run: () => activateTab(id, index),
+      run: () => void leaving((l, at) => activateTab(id, at(id, index), l)),
     })));
   });
   tabsShell.append(tabMenuEl);

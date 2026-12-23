@@ -33,10 +33,12 @@ vi.mock("./vault", () => ({
   refreshDocuments: () => { calls.refreshed += 1; },
 }));
 vi.mock("./document-controller", () => ({
-  openDocument: (doc: string) => { calls.opened.push(doc); return Promise.resolve(); },
+  openDocument: (doc: string) => { calls.opened.push(doc); return Promise.resolve(true); },
   focusEditor: () => { calls.focused += 1; },
   showNewNoteMode: () => Promise.resolve(),
 }));
+// Nessun campo tiene del testo: chi lo tiene sta in `shell-testo-non-confermato.e2e.test.ts`.
+vi.mock("./leave-pane", () => ({ leavesFor: () => true }));
 vi.mock("./pane-mode", () => ({ preferredPaneMode: () => Promise.resolve(undefined) }));
 vi.mock("../ui/notify", () => ({
   notify: (message: string, tone: string) => { calls.notices.push([message, tone]); },

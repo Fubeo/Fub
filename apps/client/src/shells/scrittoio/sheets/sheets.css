@@ -78,6 +78,20 @@
   flex: 1 1 auto;
   max-width: 360px;
 }
+/* Nella testata a riga unica il campo è largo quanto il nome che si legge
+   (`--title-w`, misurato da `title-rename.ts`) e cresce solo col testo: ciò
+   che gli sta accanto, come il numerino dei documenti aperti, non si sposta. */
+.pane-head .sheet-title-edit {
+  flex: 0 1 auto;
+  min-width: var(--title-w, 28px);
+}
+.pane-head .sheet-title-edit > .kit-field {
+  max-width: none;
+}
+.pane-head .sheet-title-edit .kit-field-input {
+  field-sizing: content;
+  min-width: 0;
+}
 .sheet-title-error {
   box-sizing: border-box;
   max-width: min(360px, calc(100vw - 32px));

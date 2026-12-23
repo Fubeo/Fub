@@ -187,6 +187,12 @@ presta all'app ([Il prestito](craft-files.md#il-prestito)).
 
 Sul computer i file aperti di un riquadro vivono come pillole nella testata (`.ph-tabs`), senza una barra separata delle linguette. Con un solo file aperto non compaiono né il numero né le pillole. Con `chrome.tabs = "head"` (predefinito) la fila è chiusa e si apre o richiude cliccando sul numero `.ph-count` (o premendo Esc dentro le pillole); con `chrome.tabs = "tabs"` è sempre aperta. La scelta del clic vale solo per quel riquadro finché non cambia l'impostazione. Sul telefono resta la striscia `.pane-tabs`; la finestra documento separata ha un file solo e la stessa testata, con la linguetta solo per chi ascolta.
 
+Una scheda in cui c'è del testo battuto e non confermato (il titolo a metà, un
+commento non inviato) non si chiude e non si copre: il fuoco torna nel campo e
+un avviso dice come confermarlo, o che Esc lo lascia. Lo stesso fa un clic fuori da
+un riquadro o da una finestra. La regola:
+[Quando la pagina se ne va](../architecture/page-leaving.md#la-scheda-e-il-riquadro).
+
 ## Pagina nel menu del riquadro
 
 Zoom (ingrandisci, riduci, ripristina) e adattamento della carta (larghezza e pagina intera, dove la superficie li offre) stanno nel sottomenu «Pagina» dentro il menu `⋯` del riquadro (`pane-menu.ts` e il ramo generico di `openPaneMenu`).

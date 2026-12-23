@@ -43,6 +43,8 @@ import { withPathPicker } from "./path-fields";
 import { shapedField, type FolderNotes, type NoteInFolder, type ShapedField } from "./palette-shapes";
 import { listStep } from "./list-step";
 import { composingKey } from "../kit/ime";
+import { staysOpen } from "../kit/held-outside";
+import { bornFrom } from "../kit/layers";
 import { watchTyped } from "../kit/typed";
 import { fuzzyScore } from "./fuzzy";
 import { proseNodes } from "./prose";
@@ -846,7 +848,8 @@ function openOverlay(closePrevious = true): HTMLElement {
     box.className = "palette-box";
     overlay.appendChild(box);
     overlay.addEventListener("mousedown", (e) => {
-      if (e.target === overlay) closeCommandPalette();
+      // Il modulo di un comando in cui si è scritto resta (`kit/held-outside.ts`).
+      if (overlay && e.target === overlay && !staysOpen(overlay, e)) closeCommandPalette();
     });
     document.body.appendChild(overlay);
   }
@@ -859,6 +862,7 @@ function openOverlay(closePrevious = true): HTMLElement {
   enterSurface(overlay);
   // Dopo l'inserimento nel documento: `intrappolaFuoco` mette a fuoco il primo
   // elemento, e un elemento fuori dal documento non lo può prendere.
+  bornFrom(overlay, document.activeElement);
   releasePalette = trapFocus(overlay, closeCommandPalette);
   return overlay.querySelector<HTMLElement>(".palette-box")!;
 }

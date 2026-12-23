@@ -36,6 +36,7 @@ import { t } from "../../../i18n/strings";
 import { pageName } from "../../../rules/mirrored";
 import { attachHoverCard } from "../../../kit/hover-card";
 import { activeDoc } from "../../../state/layout";
+import { leavesFor } from "../../../state/leave-pane";
 import { state } from "../../../state/store";
 import { createNote } from "../../../state/vault";
 import type { Lifetime } from "../../../ui/lifetime";
@@ -144,7 +145,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
   return node;
 }
 
-function action(label: string, run: () => void | Promise<void>, primary = false): HTMLButtonElement {
+function action(label: string, run: () => unknown, primary = false): HTMLButtonElement {
   const button = el("button", primary ? "link-card-action link-card-primary" : "link-card-action", label);
   button.type = "button";
   button.addEventListener("click", () => {
@@ -206,6 +207,7 @@ function missing(link: LinkRef): HTMLElement {
     head(pageName(name), ""),
     el("p", "link-card-note", t("link_card.missing")),
     actionsOf(action(t("link_card.create"), async () => {
+      if (!await leavesFor(null)) return;
       const doc = await createNote(pageName(name), state.activeSpace ?? undefined);
       if (doc) await openNote(doc, "here");
     }, true)),

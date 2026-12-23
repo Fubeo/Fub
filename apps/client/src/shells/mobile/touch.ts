@@ -1,7 +1,6 @@
 // Adattatori touch della shell mobile: gli stessi layout, pannelli e
 // switcher del desktop, raggiunti dai gesti e dai link che il sistema apre.
 
-import { layout, openIn } from "../../state/layout";
 import { openDocument } from "../../state/document-controller";
 import { openQuickSwitcher } from "../../panels/quick-switcher";
 import { showPanel } from "../../panels/sidebar";
@@ -22,9 +21,8 @@ export function openMobileSwitcher(): void {
   openQuickSwitcher();
 }
 
-export function openMobileDoc(id: string): Promise<void> {
-  openIn(layout.focus, id);
-  return openDocument(id);
+export async function openMobileDoc(id: string): Promise<void> {
+  await openDocument(id);
 }
 
 export function mountMobileChrome(lifetime: Lifetime): void {

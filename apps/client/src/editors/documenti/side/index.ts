@@ -439,7 +439,9 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
           if (!disposed) light();
         },
       });
-      openThread = el ? { id, el, key: threadKey(current), replies: current.replies.length } : null;
+      // `null` anche quando resta aperto il filo di prima, col suo testo: è
+      // ancora lui, e se invece si è chiuso l'ha già detto `done`.
+      if (el) openThread = { id, el, key: threadKey(current), replies: current.replies.length };
       light();
     });
   };
@@ -583,7 +585,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
               applyTracking(true, named(null));
             },
           }),
-        { label: docSideText("trackName"), ...(anchor ? {} : { at: selectionRect(ctx) }), center: true, focus: "input", back, lifetime },
+        { label: docSideText("trackName"), ...(anchor ? {} : { at: selectionRect(ctx) }), center: true, focus: "input", back, typed: true, lifetime },
       );
     });
   };

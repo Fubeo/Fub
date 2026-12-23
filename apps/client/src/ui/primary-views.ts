@@ -6,6 +6,7 @@
 import type { ViewSpec } from "../host/contract";
 import { t } from "../i18n/strings";
 import { layout, openViewIn } from "../state/layout";
+import { leaving } from "../state/leave-pane";
 import { notify } from "./notify";
 
 const specs = new Map<string, ViewSpec>();
@@ -77,5 +78,6 @@ export function openPrimaryView(view: string, params: unknown = null): void {
     notify(t("views.open_unavailable", { view }), "guasto");
     return;
   }
-  openViewIn(layout.focus, view, layout, params);
+  const pane = layout.focus;
+  void leaving((l) => openViewIn(pane, view, l, params), undefined, { command: true });
 }

@@ -831,11 +831,11 @@ export const pointerMethods = {
     }
     const object = target.closest<HTMLElement>(".grid-object");
     if (object) {
-      if (object.dataset.object) this._beginObjectText(object.dataset.object);
+      if (object.dataset.object) this._beginObjectText(object.dataset.object, { x: event.clientX, y: event.clientY });
       return;
     }
     const position = this._pressedCell(target, event.clientX, event.clientY);
-    if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit");
+    if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit", { x: event.clientX, y: event.clientY });
   },
 
   /// Il menu del tasto destro dietro una formula in prova si apre al suo

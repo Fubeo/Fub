@@ -5644,6 +5644,15 @@ kbd,
   font-weight: var(--weight-regular);
   line-height: var(--leading-tight);
 }
+/* Rinominando, il nome resta dov'era: bordo e riempimento escono verso la
+   figura, che è a 6 px, e una cartella tiene il suo peso. */
+.plain-list .tree-row input {
+  margin-left: -5px;
+  padding-left: 4px;
+}
+.plain-list .tree-row.folder > input {
+  font-weight: var(--weight-medium);
+}
 /* Il contorno è già blu: l'anello gli aggiunge ciò che manca al suo spessore,
    non un secondo giro. */
 .plain-list .tree-row input:focus-visible,
@@ -7066,10 +7075,29 @@ kbd,
   outline-offset: 3px;
 }
 /* Il campo sta nella testata, che è più bassa di un modulo: un passo meno alto
-   dei campi del kit, e l'alone del fuoco resta dentro. */
+   dei campi del kit, e l'alone del fuoco resta dentro. Il nome che si scrive
+   ha la voce del nome letto e sta dov'era: il bordo e il riempimento escono
+   a sinistra (`--space-3` e 1 px). */
 .sheet-title-edit .kit-field-box {
   height: 28px;
-  font-size: var(--text-sm);
+  margin-left: calc(-1 * var(--space-3) - 1px);
+  color: inherit;
+  font-size: inherit;
+}
+.sheet-title-edit .kit-field-box > .kit-field-input {
+  padding-left: var(--space-3);
+  font: inherit;
+}
+.pane-head .sheet-title-edit {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+/* Anche a destra bordo e riempimento escono: il campo occupa solo il nome. */
+.pane-head .sheet-title-edit .kit-field-box {
+  margin-right: calc(-1 * var(--space-3) - 1px);
+}
+.pane-head .sheet-title-edit .kit-field-box > .kit-field-input {
+  padding-right: var(--space-3);
 }
 .sheet-title-error {
   margin: 0;
@@ -7921,7 +7949,10 @@ kbd,
   display: none;
 }
 
-.ph-dir:not(:empty) + .ph-name::before {
+/* La barra resta anche mentre il nome si scrive (`title-rename.ts` nasconde
+   `.ph-name` e gli mette il campo accanto): senza, il nome slitterebbe. */
+.ph-dir:not(:empty) + .ph-name::before,
+.ph-dir:not(:empty) + .ph-name[hidden] + .sheet-title-edit::before {
   content: "/";
   margin-right: 6px;
   color: var(--border-strong);
@@ -7942,7 +7973,8 @@ kbd,
   display: block;
 }
 
-.pane[data-focus] .ph-name {
+.pane[data-focus] .ph-name,
+.pane[data-focus] .sheet-title-edit {
   color: var(--text);
 }
 
@@ -16280,21 +16312,29 @@ textarea.of-in {
   color: var(--muted);
 }
 
+/* «Annulla» e «Conferma» ci sono sempre, spenti finché non si scrive: se
+   comparissero solo allora il testo della barra si sposterebbe di 56 px sotto
+   il clic che lo apre. */
 .xl-fxe {
   display: inline-flex;
   gap: 2px;
 }
 
-.xl-fxe[hidden] {
-  display: none;
+.xl-fxe .gb:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+  transition: none;
 }
 
-.xl-fxe [data-fx="no"]:hover {
+.xl-fxe [data-fx="no"]:enabled:hover {
   color: var(--danger);
 }
 
-.xl-fxe [data-fx="ok"] {
+/* Si accende e si spegne con la cella, di colpo: `.gb` farebbe sfumare il
+   colore, che qui non cambia al passaggio. Il fondo sfuma come negli altri. */
+.xl-fxe [data-fx="ok"]:enabled {
   color: var(--accent);
+  transition-property: background, transform;
 }
 
 /* Il riquadro degli aiuti lo apre CodeMirror, che gli dà la sua veste di
@@ -16530,13 +16570,26 @@ textarea.of-in {
   background: var(--cn, var(--c));
 }
 
-.xl-st.editing {
-  padding: 0 3px 0 9px;
+/* Il nome che si scrive sta dov'era il nome letto: lo `span` resta, tiene il
+   posto (`visibility`) e segue ciò che si scrive, così la linguetta è larga
+   quanto lo sarà alla fine; il campo gli sta sopra, col suo riempimento fuori.
+   I 2 px in più a destra sono il posto del cursore in fondo. */
+.xl-st.editing > .xl-st-name {
+  position: relative;
+  visibility: hidden;
+  white-space: pre;
 }
 
-.xl-st input {
+.xl-st .xl-st-name > input {
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  visibility: visible;
+  box-sizing: border-box;
+  width: calc(100% + 12px);
   height: 20px;
-  min-width: 48px;
+  min-width: 0;
+  margin-top: -10px;
   padding: 0 5px;
   border: 0;
   outline: 0;
@@ -17339,10 +17392,21 @@ textarea.of-in {
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* La casella che si scrive è la casella: il suo fondo, la sua voce e il suo
+   margine (`_beginObjectText`); cambia l'anello, che sta dentro e non prende
+   posto. Il testo disegnato si nasconde nella struttura. */
 .grid-object-text-editor {
-  border: 2px solid var(--accent);
-  background: var(--bg-elev);
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--accent);
   color: var(--doc-fg);
+  line-height: 1.2;
+}
+.grid-object-text-editor:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 /* I segni della selezione prendono `--grid-mark` (in `structure.css`).
    Il rettangolo: quattro lati di 2 px, uno sul filo e uno dentro; la cella
@@ -17528,14 +17592,13 @@ textarea.of-in {
 }
 /* I segni della griglia sulla carta del file prendono l'accento della carta
    (la regola è in `structure.css`, che ridichiara i ruoli); qui la cella in
-   modifica e il testo di un oggetto hanno il fondo della carta, sotto
-   l'inchiostro della carta, non quello dei pannelli (il quadratino del
+   modifica ha il fondo della carta, sotto l'inchiostro della carta, non
+   quello dei pannelli (il quadratino del
    riempimento ha il bordo della carta da sé, `.grid-mark-handle`). La cella
    aperta nel livello dei segni prende poi la carta della sua cella
    (`--file-fill`, in `structure.css`), che pesa di più e ricade sullo stesso
    `--doc-bg`. */
-.look-file .grid-cell-editor,
-.look-file .grid-object-text-editor {
+.look-file .grid-cell-editor {
   background: var(--doc-bg);
 }
 /* Una cella di una cartella di Excel che legge una cella cambiata mostra
@@ -19241,7 +19304,7 @@ input.canvas-toolbar-item {
    l'ultima riga intera (#411): l'ombra si ferma a un terzo, così quella riga
    si legge ancora. Dentro la scheda attiva il testo scorre, e l'ombra non
    c'è. */
-.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note {
+.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note:not(.canvas-text-live) {
   mask-image: linear-gradient(to bottom, var(--text) calc(100% - 24px), color-mix(in srgb, var(--text) 30%, transparent));
   -webkit-mask-image: linear-gradient(to bottom, var(--text) calc(100% - 24px), color-mix(in srgb, var(--text) 30%, transparent));
 }
@@ -19592,7 +19655,17 @@ input.canvas-toolbar-item {
   font-size: var(--text-sm);
 }
 /* Il testo di una scheda è una nota in piccolo: il carattere di lettura, un
-   gradino sotto, e i titoli che non si prendono la scheda. */
+   gradino sotto, e i titoli che non si prendono la scheda. La nota letta in
+   una scheda di file (`.canvas-card-note-content`) ha la stessa forma, un
+   gradino più piccola. Sono le misure di chi scrive (`.canvas-card-note
+   .cm-content`, più sotto): aprendo la scheda il testo resta dov'è. */
+.canvas-card-note-content {
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  white-space: normal;
+}
 .canvas-markdown {
   color: var(--doc-fg);
   font-family: var(--font-reading);
@@ -19600,42 +19673,36 @@ input.canvas-toolbar-item {
   line-height: var(--leading-normal);
   white-space: normal;
 }
-.canvas-markdown p,
-.canvas-markdown ul,
-.canvas-markdown ol,
-.canvas-markdown blockquote,
-.canvas-markdown pre {
+:is(.canvas-markdown, .canvas-card-note-content) :is(p, ul, ol, blockquote, pre) {
   margin: 0 0 var(--space-4);
 }
-.canvas-markdown h1,
-.canvas-markdown h2,
-.canvas-markdown h3,
-.canvas-markdown h4,
-.canvas-markdown h5,
-.canvas-markdown h6 {
+/* Le righe di un paragrafo stanno dove sono scritte, come mentre si scrive. */
+:is(.canvas-markdown, .canvas-card-note-content) p {
+  white-space: pre-line;
+}
+:is(.canvas-markdown, .canvas-card-note-content) :is(h1, h2, h3, h4, h5, h6) {
   margin: 0 0 var(--space-3);
   font-size: 1.12em;
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
 }
-.canvas-markdown ul,
-.canvas-markdown ol {
+:is(.canvas-markdown, .canvas-card-note-content) :is(ul, ol) {
   padding-left: 1.3em;
 }
-.canvas-markdown a {
+:is(.canvas-markdown, .canvas-card-note-content) a {
   color: var(--doc-link);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
-.canvas-markdown code {
+:is(.canvas-markdown, .canvas-card-note-content) code {
   padding: 0.08em 0.32em;
   border-radius: var(--radius-xs);
   background: var(--doc-fill-soft);
   font-family: var(--font-mono);
   font-size: 0.88em;
 }
-.canvas-markdown > :last-child {
+:is(.canvas-markdown, .canvas-card-note-content) > :last-child {
   margin-bottom: 0;
 }
 /* La misura e l'allineamento del testo di una scheda (T92, `fub:text`), sul
@@ -19678,17 +19745,18 @@ input.canvas-toolbar-item {
   text-transform: uppercase;
 }
 /* Il nome del gruppo in scrittura (UX-716): la voce dell'etichetta, nel suo
-   posto (il riempimento del campo esce dal margine del corpo), sulla carta
-   del campo; il gruppo che sale sopra le schede resta trasparente, così le
-   schede si vedono. */
+   posto e del suo colore (il riempimento del campo esce dal margine del
+   corpo), sulla carta del campo, alta quanto la riga: il titolo delle schede
+   sotto resta scoperto. Il gruppo che sale sopra le schede resta
+   trasparente, così le schede si vedono. */
 .canvas-node-group:has(> .canvas-card-body > .canvas-field-editor) {
   background: transparent;
 }
 .canvas-node-group > .canvas-card-body > .canvas-field-editor {
   width: calc(100% + 2 * var(--space-3));
-  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
-  box-shadow: var(--shadow-1);
-  color: var(--text);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) 0;
+  padding-block: var(--space-1);
+  color: var(--muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-caps);
@@ -19770,7 +19838,6 @@ input.canvas-toolbar-item {
 }
 /* Si scrive dentro la scheda, non in un campo posato sopra: il campo perde
    bordo e fondo, e resta l'anello del fuoco. */
-.canvas-text-editor,
 .canvas-field-editor {
   min-height: 0;
   margin: 0;
@@ -19781,6 +19848,25 @@ input.canvas-toolbar-item {
   color: var(--text);
   font: inherit;
   line-height: var(--leading-normal);
+}
+/* Il campo semplice di una scheda di testo, finché l'editor delle note non c'è
+   (o al suo posto, se non si monta), ha la voce e il posto del testo letto. */
+.canvas-text-editor {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-lg);
+  line-height: var(--leading-normal);
+}
+.canvas-text-editor:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 /* Scrivere in una scheda di nota (N6 T41, prototipo T27). La barra di
    formattazione nella riga delle opzioni: niente filo sotto (la testata
@@ -19808,19 +19894,54 @@ input.canvas-toolbar-item {
 .canvas-card-note .cm-editor.cm-focused {
   outline: none;
 }
+/* Il margine è già del corpo della scheda. */
 .canvas-card-note .cm-content {
-  padding: var(--space-5) var(--space-6);
+  padding: 0;
   font-family: var(--font-reading);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
 }
+/* Il testo di una scheda di testo è un gradino più grande, come a riposo
+   (`.canvas-markdown`). */
+.canvas-text-live .cm-content {
+  font-size: var(--text-lg);
+}
 .canvas-card-note .cm-content > .cm-line {
   padding-inline: 0;
+}
+/* Una riga vuota fra due blocchi è alta quanto la distanza che la scheda letta
+   lascia fra loro, e dopo un titolo quella distanza la dà già il titolo:
+   aprendo la scheda i blocchi sotto non scendono. Sotto il cursore, e in
+   fondo al testo, torna una riga intera, perché ci si scrive. */
+.canvas-card-note .cm-content > .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+  height: var(--space-4);
+  overflow: hidden;
+  line-height: var(--space-4);
+}
+.canvas-card-note .cm-content > .cm-fub-heading-line + .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+  height: 0;
+  line-height: 0;
+}
+/* La testata della pagina (titolo grande, proprietà, fatti) è del foglio: la
+   nota letta nella scheda non ce l'ha, e aprendola spingerebbe giù il testo.
+   Resta il titolo quando è lui il primo titolo della nota, che lì si ripiega
+   (`data-title-fold`): con la voce che ha a riposo. */
+.canvas-card-note .cm-fub-page:not([data-title-fold]),
+.canvas-card-note .cm-fub-page > :not(.cm-fub-page-title) {
+  display: none;
+}
+.canvas-card-note .cm-fub-page > .cm-fub-page-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-reading);
+  font-size: 1.12em;
+  font-weight: var(--weight-bold);
+  letter-spacing: 0;
+  line-height: var(--leading-tight);
 }
 .canvas-card-note .cm-editor .cm-content .cm-fub-heading-line {
   padding-top: 0;
   padding-bottom: var(--space-3);
-  font-size: var(--text-lg);
+  font-size: 1.12em;
   font-weight: var(--weight-bold);
   letter-spacing: 0;
   line-height: var(--leading-tight);
@@ -20955,6 +21076,21 @@ input.canvas-toolbar-item {
   margin: 0 0 var(--space-2);
   padding: var(--space-1) var(--space-2);
   color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+}
+/* Il nome della corsia che si riscrive prende il posto del titolo: stessa
+   voce, stesso posto, e il bordo del campo esce di 1 px. */
+.base-kanban-column > input {
+  box-sizing: border-box;
+  width: calc(100% + 2px);
+  height: auto;
+  min-height: 0;
+  margin: -1px -1px calc(var(--space-2) - 1px);
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font: inherit;
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-bold);
@@ -23843,12 +23979,6 @@ button.draw-isolation-crumb:hover {
 .draw-objects-filter {
   gap: var(--space-2);
 }
-.draw-objects-search,
-.draw-objects-kind {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
 /* Alti quanto i campi del kit, nella stessa riga; col dito 44 px. Il
    selettore è doppio perché la struttura della shell fissa `min-height: 44px`
    a questi due, da sola. */
@@ -23858,6 +23988,8 @@ button.draw-isolation-crumb:hover {
   height: var(--control-h);
   min-height: 0;
   padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
 }
 @media (pointer: coarse) {
   .draw-objects-filter .draw-objects-search,
@@ -23865,10 +23997,14 @@ button.draw-isolation-crumb:hover {
     min-height: 44px;
   }
 }
+/* Il nome che si scrive ha la voce della riga e sta dov'era: il bordo e il
+   riempimento escono a sinistra. */
 .draw-object-rename {
-  padding: var(--space-1) var(--space-2);
+  margin-left: calc(-1 * var(--space-2) - 1px);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  color: inherit;
+  font: inherit;
 }
 .draw-objects-tree:focus-visible {
   outline: none;
@@ -24980,10 +25116,14 @@ button.draw-isolation-crumb:hover {
   background: var(--overlay-hover);
   color: var(--text);
 }
+/* Il nome che si scrive ha la voce della riga e sta dov'era: il bordo e il
+   riempimento escono a sinistra. */
 .draw-history-rename {
-  padding: var(--space-1) var(--space-2);
+  margin-left: calc(-1 * var(--space-2) - 1px);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  color: inherit;
+  font: inherit;
 }
 
 /* La verifica dell'accessibilità: la gravità è un segno e una parola, mai
@@ -38409,6 +38549,15 @@ footer.pane-status .status-focus-exit:hover {
   gap: 6px;
   pointer-events: none;
 }
+/* Un avviso che parla del campo in cui si scrive sta sopra il velo della sua
+   finestra, e scende in fondo se coprirebbe lei (`showBesideField`). */
+.toasts[data-over] {
+  z-index: calc(var(--z-modal) + 1);
+}
+.toasts[data-low] {
+  top: auto;
+  bottom: calc(var(--status-h) + 14px);
+}
 
 .toast-f {
   display: flex;
@@ -42506,7 +42655,7 @@ footer.pane-status .status-focus-exit:hover {
   padding-top: calc((var(--control-h) - 1.45em) / 2);
 }
 
-.setting-text label,
+.setting-text > label,
 .setting-label {
   position: relative;
   display: block;
@@ -42514,6 +42663,26 @@ footer.pane-status .status-focus-exit:hover {
   font-size: 14px;
   font-weight: var(--weight-bold);
   line-height: 1.35;
+}
+
+/* Il nome che si riscrive sul posto (`panels/vault-rename.ts`): la voce e il
+   posto dell'etichetta. Il campo è alto quanto la riga più il suo bordo, che
+   esce dai lati, così la riga sotto non si sposta; accanto resta l'icona. */
+.setting-label > .setting-input.setting-label-edit {
+  box-sizing: border-box;
+  width: min(280px, calc(100% - 28px));
+  height: 24px;
+  min-height: 0;
+  margin: calc((1.35em - 24px) / 2) 0 calc((1.35em - 24px) / 2) calc(-1 * var(--space-3) - 1px);
+  padding: 0 var(--space-3);
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+}
+
+/* Il campo ha tutta la larghezza della riga: un nome lungo non si taglia. */
+.setting-text:has(> .setting-label > .setting-label-edit) {
+  flex: 1 1 auto;
 }
 
 /* Una riga con un valore scelto porta un punto d'accento accanto al nome,
@@ -51427,6 +51596,10 @@ footer.pane-status .status-focus-exit:hover {
   min-width: 68px;
 }
 
+.mgroup[data-g="ctx"] .mtab.editing {
+  min-width: 68px;
+}
+
 .mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
   min-width: 0;
 }
@@ -51518,10 +51691,23 @@ footer.pane-status .status-focus-exit:hover {
   padding: 0;
 }
 
+/* La scheda che si scrive è larga e disposta come quella scelta: la figura,
+   ora un pulsante da 20 px, le sta attorno di 2; il nome resta nel suo `span`,
+   invisibile, a tenere il posto, e il campo gli sta sopra. */
 .mtabs .mtab.editing {
-  padding: 0 5px 0 2px;
-  gap: 2px;
+  padding: 0 9px 0 5px;
+  gap: 4px;
   overflow: visible;
+}
+
+.mtabs .mtab.editing > .mtab-name {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 112px;
+  overflow: visible;
+  visibility: hidden;
+  white-space: pre;
 }
 
 .mtab-ico {
@@ -51542,9 +51728,15 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mtab-in {
-  min-width: 34px;
-  max-width: 124px;
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  visibility: visible;
+  box-sizing: border-box;
+  width: calc(100% + 8px);
+  min-width: 0;
   height: 20px;
+  margin-top: -10px;
   padding: 0 3px;
   border: 0;
   border-radius: 4px;

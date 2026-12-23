@@ -15,9 +15,10 @@ import { focusableElements } from "../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
 import { composingKey } from "../ime";
-import { onWindowControls } from "../layers";
+import { keepsFocus, staysOpen } from "../held-outside";
+import { bornFrom, onWindowControls } from "../layers";
 import { adopt } from "../owned";
-import { watchTyped } from "../typed";
+import { heldIn, keepTyped, watchTyped } from "../typed";
 
 export interface OfficePopOptions {
   /// Classi in più sul riquadro, oltre a `of-pop`.
@@ -96,11 +97,18 @@ export function officePopOffWithin(root: Node): void {
 }
 
 /// Apre un riquadro sotto (o sopra) `anchor` e lo riempie con `fill`. Lo
-/// stesso comando lo richiude: allora restituisce `null`. `fill` riceve anche la
+/// stesso comando lo richiude: allora restituisce `null`, e lo restituisce anche
+/// se il riquadro aperto adesso tiene del testo non confermato: resta quello, con
+/// l'avviso. `fill` riceve anche la
 /// vita del riquadro, per ciò che deve finire quando si chiude.
 export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Lifetime) => void, o: OfficePopOptions = {}): HTMLElement | null {
   // Un componente già chiuso non apre niente, e non chiude il riquadro altrui.
   if (o.lifetime?.closed) return null;
+  const typed = now && heldIn(now.el);
+  if (typed) {
+    keepTyped(typed);
+    return null;
+  }
   const same = now !== null && now.anchor === anchor && !o.at;
   officePopOff();
   dismissTooltip(anchor);
@@ -112,6 +120,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
   el.setAttribute("role", "dialog");
   if (o.label) el.setAttribute("aria-label", o.label);
   el.tabIndex = -1;
+  bornFrom(el, anchor);
   const own = openLifetime();
   if (o.typed) own.add(watchTyped(el, () => o.label ?? "").stop);
   fill(el, own);
@@ -139,6 +148,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
       (e) => {
         const t = e.target instanceof Element ? e.target : null;
         if (t && (el.contains(t) || anchored?.contains(t) || t.closest(".context-menu") || onWindowControls(t))) return;
+        if (staysOpen(el, e)) return;
         officePopOff();
       },
       { capture: true },
@@ -148,6 +158,9 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
   // tornerà qui; oppure gli è stato tolto, e lo dice il prossimo che lo
   // riceve (come `kit/popover.ts`).
   const holds = (t: Node): boolean => el.contains(t) || anchored?.contains(t) === true || (t instanceof Element && t.closest(".context-menu") !== null);
+  const leave = (): void => {
+    if (now === me) officePopOff();
+  };
   let unbound = false;
   own.listen(el, "focusout", (e) => {
     const next = e.relatedTarget;
@@ -155,8 +168,8 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
       unbound = true;
       return;
     }
-    if (holds(next)) return;
-    if (now === me) officePopOff();
+    if (holds(next) || keepsFocus(own, el, next, leave)) return;
+    leave();
   });
   own.listen(
     doc,
@@ -165,7 +178,8 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
       if (!unbound || onWindowControls(e.target)) return;
       unbound = false;
       if (e.target instanceof Node && holds(e.target)) return;
-      if (now === me) officePopOff();
+      if (keepsFocus(own, el, e.target, leave)) return;
+      leave();
     },
     { capture: true },
   );
@@ -179,7 +193,9 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
     // Il fuoco sul riquadro stesso (un clic sul suo fondo) vale un capo.
     if (inside.length > 0 && doc.activeElement !== edge && doc.activeElement !== el) return;
     e.preventDefault();
-    officePopOff(true);
+    const typed = heldIn(el);
+    if (typed) keepTyped(typed);
+    else officePopOff(true);
   });
   // Le sue coordinate sono quelle del comando all'apertura: la finestra che
   // cambia misura lo staccherebbe da lui.
@@ -189,8 +205,8 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
     own.listen(view, "resize", () => {
       const a = doc.activeElement;
       const scrive = a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
-      if (scrive && el.contains(a)) return;
-      if (now === me) officePopOff();
+      if ((scrive && el.contains(a)) || heldIn(el)) return;
+      leave();
     });
   if (o.lifetime) {
     const release = adopt(o.lifetime, () => {

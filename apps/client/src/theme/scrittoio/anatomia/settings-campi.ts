@@ -29,6 +29,7 @@ export const SETTINGS_CAMPI: PartAnatomy = {
         "setting-features-group",
         "setting-field-error",
         "setting-input",
+        "setting-label-edit",
         "setting-label",
         "setting-list",
         "setting-list-add",

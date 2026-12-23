@@ -17,7 +17,7 @@ import { vaultStatus } from "../host/query";
 import { plural, t } from "../i18n/strings";
 import { allCommands, keybindingKey, loadKeyOverrides } from "../ui/commands";
 import { conflictMessage } from "../ui/key-conflicts";
-import type { NoticeAction, Tone } from "../ui/notify";
+import { showBesideField, type NoticeAction, type Tone } from "../ui/notify";
 import { openDocument, openingsSoFar, recoverDrafts, resetDocumentsForVault, synchronize } from "./document-controller";
 import { Closing } from "./document-session-held";
 import { documentSessions, flushPendingSave } from "./document-session";
@@ -145,6 +145,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     const refused = await recordEverything(closing = new Closing());
     if (refused.length > 0) {
       ports.notify(heldNotice(refused), "guasto");
+      showBesideField();
       return false;
     }
     let done = false;
@@ -448,6 +449,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     const refused = await holdDocumentSurfaces(closing = new Closing());
     if (refused.length > 0) {
       ports.notify(heldNotice(refused), "guasto");
+      showBesideField();
       return false;
     }
     let done = false;

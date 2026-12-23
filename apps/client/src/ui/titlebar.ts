@@ -20,8 +20,13 @@ import { $ } from "./dom";
 import { icon } from "./icons";
 import { setTooltip } from "./tooltip";
 import type { Lifetime } from "./lifetime";
+import { swallowGesture } from "../kit/held-outside";
 import { platformSupports } from "../platform/capabilities";
 import { t, onLanguage } from "../i18n/strings";
+
+/// I veli delle finestre di dialogo: premere il velo è premere loro stessi, non
+/// ciò che contengono. La figura a tutto schermo copre apposta.
+const VEILS = ".modale:not(.lightbox), .kit-dialog-scrim";
 
 /// Monta i controlli finestra e il doppio click della titlebar.
 ///
@@ -70,6 +75,20 @@ export function mountTitlebar(lifetime: Lifetime): void {
   // uno che perdendolo butta il testo l'avrebbe già perso quando la chiusura
   // si ferma a chiederlo (`state/open-fields.ts`).
   for (const control of [min, max, close]) lifetime.listen(control, "mousedown", (e) => e.preventDefault());
+  // Una finestra col velo copre anche i controlli, che si vedono sotto: premerli
+  // vale per la finestra di Fub e non come un clic sul velo, che chiuderebbe la
+  // domanda aperta e lascerebbe Fub dov'è. Sta qui e non in ogni velo.
+  const underVeil = (e: MouseEvent): HTMLButtonElement | null => {
+    if (!(e.target instanceof Element) || !e.target.matches(VEILS)) return null;
+    return [min, max, close].find((control) => {
+      const { left, right, top, bottom } = control.getBoundingClientRect();
+      return left <= e.clientX && e.clientX < right && top <= e.clientY && e.clientY < bottom;
+    }) ?? null;
+  };
+  lifetime.listen(globalThis.window, "pointerdown", (e: PointerEvent) => {
+    const control = e.button === 0 ? underVeil(e) : null;
+    if (control) swallowGesture(e, (click) => { if (underVeil(click) === control) control.click(); });
+  }, { capture: true });
   min.addEventListener("click", (e) => {
     e.stopPropagation();
     void window.minimize();
