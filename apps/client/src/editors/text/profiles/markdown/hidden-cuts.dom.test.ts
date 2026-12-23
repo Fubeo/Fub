@@ -1,78 +1,15 @@
 // @vitest-environment happy-dom
 // Una cancellazione toglie soltanto ciò che si vede nel momento del tasto: un
 // segno, un indirizzo o un commento nascosto resta nel file. Un elemento di cui
-// se ne va tutto il testo se ne va coi suoi segni.
+// se ne va tutto il testo se ne va coi suoi segni. Gli elementi uno dentro
+// l'altro, su due righe o con più scelte stanno in `hidden-cuts-nested.dom.test.ts`.
 import { describe, expect, it } from "vitest";
-import { EditorSelection, Prec, StateEffect } from "@codemirror/state";
-import { EditorView, runScopeHandlers } from "@codemirror/view";
-import {
-  deleteCharBackward, deleteCharForward, deleteGroupBackward, deleteGroupForward, deleteToLineEnd, deleteToLineStart,
-} from "@codemirror/commands";
-import { markdown } from "@codemirror/lang-markdown";
-import { markdownGrammar } from "./grammar";
-import { createTextEngine } from "../../engine";
-import { liveReveal, type RevealPolicy } from "../../live-reveal";
-import { livePreview } from "./livepreview";
+import { StateEffect } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import type { RevealPolicy } from "../../live-reveal";
 import { toggleBold } from "./commands";
+import { after, KEYS, mount, unseen } from "./hidden-cuts-support";
 import { parsedView } from "./test-support";
-
-/// Una nota coi cursori dove stanno i `|`; `⟦` e `⟧` sono i capi di una scelta.
-function mount(spec: string, policy?: RevealPolicy) {
-  const parent = document.createElement("div");
-  document.body.append(parent);
-  const engine = createTextEngine(parent, {
-    onChange() {},
-    onSelectionChange() {},
-    extensions: () => [
-      markdown({ base: markdownGrammar }),
-      ...(policy ? [Prec.highest(liveReveal.of(policy))] : []),
-      livePreview({ openWikilink() {}, searchTag() {} }),
-    ],
-  });
-  const heads: { from: number; to: number }[] = [];
-  let doc = "";
-  for (const letter of spec) {
-    if (letter === "|") heads.push({ from: doc.length, to: doc.length });
-    else if (letter === "⟦") heads.push({ from: doc.length, to: doc.length });
-    else if (letter === "⟧") heads[heads.length - 1]!.to = doc.length;
-    else doc += letter;
-  }
-  engine.setDoc(doc);
-  const view = parsedView(parent);
-  const select = (ranges: typeof heads) => view.dispatch({ selection: EditorSelection.create(ranges.map(({ from, to }) => EditorSelection.range(from, to))) });
-  if (heads.length) select(heads);
-  return {
-    view, select,
-    key(name: keyof typeof KEYS) {
-      const { key, ctrlKey, command } = KEYS[name];
-      if (!key || !runScopeHandlers(view, new KeyboardEvent("keydown", { key, ctrlKey }), "editor")) command(view);
-      parsedView(view);
-    },
-    text: () => {
-      let out = view.state.doc.toString();
-      for (const { head } of [...view.state.selection.ranges].reverse()) out = `${out.slice(0, head)}|${out.slice(head)}`;
-      return out;
-    },
-    done: () => { engine.destroy(); parent.remove(); },
-  };
-}
-
-const KEYS = {
-  back: { key: "Backspace", ctrlKey: false, command: deleteCharBackward },
-  canc: { key: "Delete", ctrlKey: false, command: deleteCharForward },
-  wordBack: { key: "Backspace", ctrlKey: true, command: deleteGroupBackward },
-  wordCanc: { key: "Delete", ctrlKey: true, command: deleteGroupForward },
-  lineBack: { key: "", ctrlKey: false, command: deleteToLineStart },
-  lineCanc: { key: "", ctrlKey: false, command: deleteToLineEnd },
-} as const;
-
-function after(spec: string, key: keyof typeof KEYS, policy?: RevealPolicy): string {
-  const m = mount(spec, policy);
-  try {
-    m.key(key);
-    return m.text();
-  } finally { m.done(); }
-}
 
 describe("la parola cancellata si ferma ai segni che non si vedono", () => {
   it.each([undefined, "mai"] as const)("indietro, con la politica %s", (policy) => {
@@ -136,18 +73,6 @@ describe("la definizione di una nota", () => {
     expect(after("a[^1]\n\n[^1]: |", "back", "mai")).toBe("a[^1]\n\n|");
   });
 });
-
-/// I tratti che la vista non mostra: sostituiti da niente.
-function unseen(view: EditorView): { from: number; to: number }[] {
-  const out: { from: number; to: number }[] = [];
-  for (const source of view.state.facet(EditorView.decorations)) {
-    const set = typeof source === "function" ? source(view) : source;
-    set.between(0, view.state.doc.length, (from, to, value) => {
-      if (from < to && value.point && !value.spec.widget) out.push({ from, to });
-    });
-  }
-  return out;
-}
 
 /// Gli elementi della prova a tappeto, col testo che se ne legge.
 const ELEMENTS: readonly { source: string; text: string }[] = [

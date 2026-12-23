@@ -17,13 +17,13 @@
 // Tocca soltanto le cancellazioni e le scritture sopra una selezione che
 // prendono anche del testo: chi toglie soltanto segni (la guida, le due fermate
 // al bordo) sa già che cosa fa.
-import { EditorSelection, EditorState, type Extension, Transaction, type TransactionSpec } from "@codemirror/state";
+import { type ChangeSet, EditorSelection, EditorState, type Extension, Transaction, type TransactionSpec } from "@codemirror/state";
 import { signsHidden } from "../../live-reveal";
 import { withLineBreaks } from "../../line-breaks";
 import type { ElementMarks } from "./cursor-elements";
 import { openedPair } from "./empty-pair";
 import { brokenTwins, elementsTouching } from "./format-toggle";
-import { FORMATS, type HiddenIn, hiddenUnits, type Unit } from "./hidden-units";
+import { FORMATS, type HiddenIn, hiddenUnits, paragraphAt, type Unit } from "./hidden-units";
 
 /// Una modifica nelle posizioni del documento di prima.
 export interface Cut {
@@ -35,6 +35,49 @@ export interface Cut {
 function cutsOf(tr: Transaction): Cut[] {
   const out: Cut[] = [];
   tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => out.push({ from: fromA, to: toA, insert: inserted.toString() }));
+  return out;
+}
+
+/// I segni che un taglio lascerebbe contro un a capo, dove non fanno più
+/// niente: `b|c **uno⏎due**` fino a fine riga dà `b⏎**due**`, non `b**⏎due**`.
+/// Ognuno col posto dove va, accanto al testo che resta. I tag reggono da sé.
+function movedSigns(
+  state: EditorState,
+  elements: readonly ElementMarks[],
+  gone: (at: number) => boolean,
+  written: (at: number) => boolean,
+): { from: number; to: number; at: number }[] {
+  const signs = elements.filter((marks) => /^[*_~^=]+$/.test(state.sliceDoc(marks.from, marks.openTo)));
+  const opening = new Set<number>();
+  const closing = new Set<number>();
+  for (const marks of signs) {
+    for (let at = marks.from; at < marks.openTo; at++) opening.add(at);
+    for (let at = marks.closeFrom; at < marks.to; at++) closing.add(at);
+  }
+  const out: { from: number; to: number; at: number }[] = [];
+  const letter = (at: number) => state.sliceDoc(at, at + 1);
+  // Da fuori a dentro: due segni nello stesso posto restano nel loro ordine.
+  for (const marks of [...signs].sort((a, b) => a.from - b.from || b.to - a.to)) {
+    let at = marks.openTo;
+    let broken = false;
+    for (; at < marks.closeFrom && !written(at); at++) {
+      if (gone(at) || opening.has(at) || /[ \t]/.test(letter(at)) || (broken && letter(at) === ">")) continue;
+      if (letter(at) !== "\n") break;
+      broken = true;
+    }
+    if (broken && at < marks.closeFrom) out.push({ from: marks.from, to: marks.openTo, at });
+  }
+  for (const marks of [...signs].sort((a, b) => a.closeFrom - b.closeFrom || b.from - a.from)) {
+    let at = marks.closeFrom;
+    let broken = false;
+    for (; at > marks.openTo && !written(at); at--) {
+      const before = at - 1;
+      if (gone(before) || closing.has(before) || /[ \t>]/.test(letter(before))) continue;
+      if (letter(before) !== "\n") break;
+      broken = true;
+    }
+    if (broken && at > marks.openTo) out.push({ from: marks.closeFrom, to: marks.to, at });
+  }
   return out;
 }
 
@@ -99,8 +142,8 @@ function keptMarks(state: EditorState, cuts: readonly Cut[], units: readonly Uni
     changed = false;
     for (const marks of elements) {
       if (emptied.has(marks) || every(marks.from, marks.to)) continue;
-      const written = cuts.some((cut) => cut.insert && marks.openTo <= cut.from && cut.from <= marks.closeFrom);
-      if (written || !all(marks.openTo, marks.closeFrom)) continue;
+      const wrote = cuts.some((cut) => cut.insert && marks.openTo <= cut.from && cut.from <= marks.closeFrom);
+      if (wrote || !all(marks.openTo, marks.closeFrom)) continue;
       emptied.add(marks);
       changed = true;
       for (let at = marks.from; at < marks.openTo; at++) dropped.add(at);
@@ -113,6 +156,9 @@ function keptMarks(state: EditorState, cuts: readonly Cut[], units: readonly Uni
     for (let at = marks.closeFrom; at < marks.to; at++) if (deleted.has(at)) kept.add(at);
   }
   for (const unit of textless) for (let at = unit.from; at < unit.to; at++) if (deleted.has(at)) kept.add(at);
+  const written = (at: number) => cuts.some((cut) => cut.insert && cut.from === at);
+  const moved = movedSigns(state, elements.filter((marks) => !emptied.has(marks) && !every(marks.from, marks.to) && touched(marks.from, marks.to)), gone, written);
+  for (const { from: at, to: end } of moved) for (let sign = at; sign < end; sign++) dropped.add(sign);
   if (!kept.size && ![...dropped].some((at) => !deleted.has(at))) return null;
   const removed = (at: number) => (deleted.has(at) && !kept.has(at)) || dropped.has(at);
   const changes: { from: number; to: number; insert?: string }[] = [];
@@ -130,6 +176,7 @@ function keptMarks(state: EditorState, cuts: readonly Cut[], units: readonly Uni
   // Il testo scritto va a capo con "\n" (`Text.toString`), e le sue lunghezze
   // sono posizioni; nella nota entra con i suoi a capo.
   for (const cut of cuts) if (cut.insert) changes.push({ from: cut.from, to: cut.from, insert: withLineBreaks(state, cut.insert) });
+  for (const sign of moved) changes.push({ from: sign.at, to: sign.at, insert: state.sliceDoc(sign.from, sign.to) });
   const set = state.changes(changes);
   const last = cuts[cuts.length - 1]!;
   const cursor = last.insert ? set.mapPos(last.from, -1) + last.insert.length : set.mapPos(last.to, -1);
@@ -141,27 +188,44 @@ function keptMarks(state: EditorState, cuts: readonly Cut[], units: readonly Uni
 const BY_HAND = ["delete.backward", "delete.forward", "delete.selection", "delete.cut", "input.type", "input.paste"];
 
 /// Gli elementi coi segni nascosti che `cuts` tocca: di un taglio su più righe
-/// contano la prima e l'ultima, le altre se ne vanno intere.
+/// contano il primo e l'ultimo paragrafo, gli altri se ne vanno interi.
 function hiddenAt(state: EditorState, cuts: readonly Cut[], hiddenIn: HiddenIn): Unit[] {
-  const rows = new Set<number>();
+  const blocks = new Map<number, { from: number; to: number }>();
   for (const cut of cuts) {
     if (cut.from === cut.to) continue;
-    rows.add(state.doc.lineAt(cut.from).number).add(state.doc.lineAt(cut.to).number);
+    for (const pos of [cut.from, cut.to]) {
+      const text = paragraphAt(state, pos);
+      const block = { from: state.doc.lineAt(text.from).from, to: state.doc.lineAt(text.to).to };
+      blocks.set(block.from, block);
+    }
   }
-  return [...rows].flatMap((n) => {
-    const line = state.doc.line(n);
-    // Senza un segno sulla riga non c'è niente di nascosto.
-    if (!/[*_~^=<`[\]%\\]/.test(line.text)) return [];
-    const hidden = hiddenIn(state, line.from, line.to);
+  return [...blocks.values()].flatMap((block) => {
+    // Senza un segno nel paragrafo non c'è niente di nascosto.
+    if (!/[*_~^=<`[\]%\\]/.test(state.sliceDoc(block.from, block.to))) return [];
+    const hidden = hiddenIn(state, block.from, block.to);
     if (!hidden.some((span) => cuts.some((cut) => cut.from < span.to && span.from < cut.to))) return [];
     return hiddenUnits(state, hidden);
   });
 }
 
+/// Gli elementi di formato che ogni taglio tocca.
 function formatsAt(state: EditorState, cuts: readonly Cut[]): Unit[] {
-  const from = Math.min(...cuts.map((cut) => cut.from));
-  const to = Math.max(from + 1, ...cuts.map((cut) => cut.to));
-  return FORMATS.flatMap((element) => elementsTouching(state, from, to, element));
+  const found = new Map<string, Unit>();
+  for (const { from, to } of cuts) {
+    for (const element of FORMATS) {
+      for (const marks of elementsTouching(state, from, Math.max(from + 1, to), element)) found.set(`${marks.from}:${marks.openTo}`, marks);
+    }
+  }
+  return [...found.values()];
+}
+
+/// Dove restano i cursori di più scelte: ognuno alla fine del suo taglio, dopo
+/// ciò che vi ha scritto.
+function caretsAfter(state: EditorState, cuts: readonly Cut[], changes: ChangeSet): EditorSelection {
+  return EditorSelection.create(state.selection.ranges.map((range) => {
+    const wrote = cuts.find((cut) => cut.insert && range.from <= cut.from && cut.from <= range.to);
+    return EditorSelection.cursor(wrote ? changes.mapPos(wrote.from, -1) + wrote.insert.length : changes.mapPos(range.to, -1));
+  }), state.selection.mainIndex);
 }
 
 function guard(hiddenIn: HiddenIn): Extension {
@@ -174,18 +238,23 @@ function guard(hiddenIn: HiddenIn): Extension {
     const userEvent = tr.annotation(Transaction.userEvent);
     // Un gesto di formato (`input` e basta) toglie e cambia segni di proposito.
     const command = userEvent === "input";
-    // Con più scelte insieme ognuna ha la sua: coi segni al cursore ciò che è
-    // scelto si vede, e restano da guardare i soli cursori.
-    if (!command && (ranges.length === 1 || carets)) {
+    const several = ranges.length > 1;
+    if (!command) {
       const cuts = cutsOf(tr);
-      // Una cancellazione parte dal cursore o dalla scelta. Una sostituzione
-      // (`:s` di Vim, un'autocorrezione) sa che cosa cambia, anche se non si
-      // vede: scriverla accanto a ciò che toglie lo raddoppierebbe.
-      const deletes = BY_HAND.some((event) => tr.isUserEvent(event))
-        && cuts.every((cut) => cut.from < cut.to && !(carets && cut.insert) && ranges.some((range) => range.from <= cut.to && cut.from <= range.to));
+      // Una cancellazione parte dal cursore o dalla scelta, ma ciò che toglie
+      // può non toccarli: il gesto salta un segno nascosto, o i commenti
+      // (`comments/mask.ts`) l'hanno già spezzata. Una sostituzione (`:s` di
+      // Vim, un'autocorrezione) sa che cosa cambia, anche se non si vede:
+      // scriverla accanto a ciò che toglie lo raddoppierebbe.
+      const deletes = BY_HAND.some((event) => tr.isUserEvent(event)) && cuts.every((cut) => {
+        const near = ranges.some((range) => range.from <= cut.to && cut.from <= range.to);
+        // Fra più scelte un cursore scrive senza togliere niente.
+        if (cut.from === cut.to) return several && !carets && near;
+        return !(carets && cut.insert) && (near || tr.isUserEvent("delete"));
+      });
       let units = deletes ? hiddenAt(state, cuts, hiddenIn) : [];
       let formatsOnly = false;
-      if (always && ranges.length === 1) {
+      if (always && (!several || deletes)) {
         const formats = formatsAt(state, cuts);
         const others = units.filter((unit) => !formats.some((marks) => unit.from === marks.from && unit.openTo === marks.openTo));
         formatsOnly = !others.some((unit) => cuts.some((cut) => cut.from < unit.to && unit.from < cut.to));
@@ -201,7 +270,7 @@ function guard(hiddenIn: HiddenIn): Extension {
           // la cancellazione in avanti ha saltato, dopo quelli all'indietro. Con
           // `mai` il punto a schermo è lo stesso, e i segni di un formato il
           // cursore li passa: ciò che si scrive dopo non vi rientra.
-          selection: carets && !formatsOnly && cuts.every((cut) => !cut.insert) ? state.selection.map(changes, -1) : EditorSelection.cursor(plan.cursor),
+          selection: several ? caretsAfter(state, cuts, changes) : carets && !formatsOnly && cuts.every((cut) => !cut.insert) ? state.selection.map(changes, -1) : EditorSelection.cursor(plan.cursor),
           scrollIntoView: tr.scrollIntoView,
           ...(userEvent ? { userEvent } : {}),
         };
@@ -212,7 +281,7 @@ function guard(hiddenIn: HiddenIn): Extension {
     // nascosti: a vista li cambia chi scrive. Un gesto di formato invece non
     // l'ha scritto nessuno a mano: deve lasciare una nota che ogni programma
     // legge uguale (`**c****i****ao**` non lo è).
-    if (ranges.length > 1 || !(always || command)) return tr;
+    if (several || !(always || command)) return tr;
     // Il gesto che apre una coppia vuota l'ha già provata con una lettera
     // dentro: vuota, si legge diversa (`**====**`), e non dice niente.
     if (!tr.isUserEvent("input.type") && tr.effects.some((effect) => effect.is(openedPair))) return tr;

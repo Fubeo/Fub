@@ -13,7 +13,7 @@ const AT_END = /[ \t]\^[A-Za-z0-9-]+[ \t]*$/;
 const LONE = /^\^[A-Za-z0-9-]+[ \t]*$/;
 const SKIP = new Set(["FencedCode", "CodeBlock", "HTMLBlock", "CommentBlock"]);
 
-const hidden = Decoration.replace({});
+const hiddenSign = Decoration.replace({});
 const faint = Decoration.mark({ class: "cm-fub-block-id" });
 
 function inCode(state: EditorState, pos: number): boolean {
@@ -63,7 +63,7 @@ function decorate(state: EditorState, lines: readonly number[]): DecorationSet {
     const tail = AT_END.exec(line.text);
     if (!tail || inCode(state, line.from)) continue;
     const from = line.from + tail.index;
-    out.push((hide ? hidden : faint).range(hide ? from : from + 1, line.to));
+    out.push((hide ? hiddenSign : faint).range(hide ? from : from + 1, line.to));
   }
   return Decoration.set(out, true);
 }
@@ -113,3 +113,24 @@ const blockIdField = StateField.define<BlockIds>({
 });
 
 export const blockIdMarks: Extension = blockIdField;
+
+/// Gli id che adesso non si vedono fra `from` e `to`, con lo spazio che li
+/// stacca dal testo: senza, l'indirizzo diventerebbe testo.
+export function hiddenBlockIds(state: EditorState, from: number, to: number): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  if (state.facet(liveReveal) !== "mai") return out;
+  state.field(blockIdField, false)?.decorations.between(from, to, (start, end) => { out.push({ from: start, to: end }); });
+  return out;
+}
+
+/// I segni nascosti `hidden` con gli id che non si vedono, per chi cancella
+/// accanto a un cursore.
+export function withBlockIds(state: EditorState, hidden: DecorationSet | undefined): DecorationSet | null {
+  let out = hidden;
+  for (const { head } of out ? state.selection.ranges : []) {
+    for (const id of hiddenBlockIds(state, head, head)) {
+      out = out!.update({ filterFrom: id.from, filterTo: id.to, filter: (from, to) => from < id.from || id.to < to, add: [hiddenSign.range(id.from, id.to)] });
+    }
+  }
+  return out ?? null;
+}

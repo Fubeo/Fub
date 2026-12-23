@@ -106,7 +106,9 @@ uno per uno, e niente li rimette o li toglie al posto di chi scrive.
   nascosti: dopo `[il sito](http://…) ` **Ctrl+Backspace** toglie lo spazio e si
   ferma, e il segno torna a vista. Un indirizzo, un commento `%%…%%` o l'`^id` di
   un blocco nascosto resta nel file; un elemento di cui se ne va tutto il testo
-  se ne va coi suoi segni. Vale con ogni valore della preferenza.
+  se ne va coi suoi segni. Di un formato che va a capo, i segni seguono il testo
+  che resta: tolto l'inizio fino a fine riga, `**` passa alla riga dopo. Vale con
+  ogni valore della preferenza e con più scelte insieme.
 - Il clic su una casella la spunta e lascia il cursore dov'era.
 - **Un elemento aperto resta lo stesso elemento.** Entrando cambiano solo i segni:
   cornice, sfondo, icona, carattere e interlinea restano quelli della resa, il

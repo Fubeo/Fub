@@ -198,7 +198,9 @@ const hidePairs = EditorView.decorations.compute([emptyPairs, liveReveal], (stat
   const sign = signsHidden(state) ? hiddenSign : shownSign;
   return Decoration.set(state.field(emptyPairs).flatMap((pair) => {
     const middle = pair.from + pair.open;
-    return [sign.range(pair.from, middle), sign.range(middle, middle + pair.close)];
+    // Un lato senza segni non ha niente da disegnare.
+    return [{ from: pair.from, to: middle }, { from: middle, to: middle + pair.close }]
+      .filter(({ from, to }) => from < to).map(({ from, to }) => sign.range(from, to));
   }), true);
 });
 

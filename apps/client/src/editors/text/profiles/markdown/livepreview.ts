@@ -81,7 +81,8 @@ import { TableWidget, tableGrids, tableOfBlock } from "./table-widget";
 import { typedTable, typingTable } from "./typed-table";
 import { propertiesExtension } from "./properties";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
-import type { HiddenIn } from "./hidden-units";
+import type { HiddenIn, Span } from "./hidden-units";
+import { hiddenBlockIds, withBlockIds } from "./block-id";
 import { revealHold, revealRanges } from "./reveal-hold";
 import { pendingGuide } from "./pending";
 import { liveHints } from "./hints";
@@ -1795,27 +1796,16 @@ export function livePreview(
   // lettera, e l'ultima lettera di un elemento porta via i suoi segni: nel
   // file non resta un `****`. Conta ciò che la vista nasconde adesso: un segno
   // a vista si cancella come testo.
-  const deleteNear = (forward: boolean) => (view: EditorView): boolean => {
-    if (view.state.readOnly) return false;
-    const hidden = view.plugin(plugin)?.hidden;
-    if (!hidden) return false;
-    if (!forward && footnoteStart(view)) return true;
-    const plan = hiddenDeletion(view.state, hidden, forward);
-    if (!plan) return false;
-    view.dispatch(plan);
-    return true;
-  };
   // La parola intera (Mod-Backspace, Mod-Canc; Alt su macOS, come in
   // `defaultKeymap`) salta i segni nello stesso modo, fino alla parola che si
   // vede.
-  const deleteWordNear = (forward: boolean) => (view: EditorView): boolean => {
-    if (view.state.readOnly) return false;
-    const hidden = view.plugin(plugin)?.hidden;
+  const deleteNear = (forward: boolean, plan: typeof hiddenDeletion) => (view: EditorView): boolean => {
+    const hidden = view.state.readOnly ? null : withBlockIds(view.state, view.plugin(plugin)?.hidden);
     if (!hidden) return false;
     if (!forward && footnoteStart(view)) return true;
-    const plan = hiddenGroupDeletion(view.state, hidden, forward);
-    if (!plan) return false;
-    view.dispatch(plan);
+    const spec = plan(view.state, hidden, forward);
+    if (!spec) return false;
+    view.dispatch(spec);
     return true;
   };
   // I segni che la vista nasconde fra `from` e `to`, dallo stato: li chiede un
@@ -1823,17 +1813,18 @@ export function livePreview(
   const hiddenIn: HiddenIn = (state, from, to) => {
     const yaml = frontmatterRange(state.doc);
     if (yaml && from < yaml.to) return [];
-    return computeDecorations(state, revealOf(state, state.facet(liveReveal), revealRanges(state)), from, to, forms, callbacks.cellValues !== undefined)
+    const signs: Span[] = computeDecorations(state, revealOf(state, state.facet(liveReveal), revealRanges(state)), from, to, forms, callbacks.cellValues !== undefined)
       .filter((item) => item.kind === "hide" || item.kind === "embed-icon" || item.kind === "link-pill")
       // Lo spazio che stacca un `^id` dal testo è parte del suo segno: senza,
       // l'indirizzo del blocco diventerebbe testo.
       .map((item) => item.from > from && /^[ \t]\^[^\s^]+$/.test(state.sliceDoc(item.from - 1, item.to)) ? { from: item.from - 1, to: item.to } : item);
+    return signs.concat(hiddenBlockIds(state, from, to));
   };
   const deleteKeys = Prec.high(keymap.of([
-    { key: "Backspace", run: deleteNear(false) },
-    { key: "Delete", run: deleteNear(true) },
-    { key: "Mod-Backspace", mac: "Alt-Backspace", run: deleteWordNear(false) },
-    { key: "Mod-Delete", mac: "Alt-Delete", run: deleteWordNear(true) },
+    { key: "Backspace", run: deleteNear(false, hiddenDeletion) },
+    { key: "Delete", run: deleteNear(true, hiddenDeletion) },
+    { key: "Mod-Backspace", mac: "Alt-Backspace", run: deleteNear(false, hiddenGroupDeletion) },
+    { key: "Mod-Delete", mac: "Alt-Delete", run: deleteNear(true, hiddenGroupDeletion) },
   ]));
   // Le schede delle note che il testo ha (anche quelle ancora link, la nota
   // che non c'è o la domanda in corso): l'editor le tiene finché le ha, e chi

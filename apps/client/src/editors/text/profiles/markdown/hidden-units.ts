@@ -32,34 +32,54 @@ export type HiddenIn = (state: EditorState, from: number, to: number) => readonl
 const BLOCK_ID = /[ \t]*\^[\p{L}\p{N}_-]+[ \t]*$/u;
 const LEADING = new Set(["HeaderMark", "QuoteMark"]);
 
+/// Il paragrafo di `pos`, o la sua riga se non è in un paragrafo: un elemento
+/// può andare a capo, e i suoi due segni stare su righe diverse.
+export function paragraphAt(state: EditorState, pos: number): Span {
+  const line = state.doc.lineAt(pos);
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.to, -1); node; node = node.parent) {
+    if (node.name === "Paragraph" && node.from <= line.to && line.from <= node.to) return { from: node.from, to: node.to };
+  }
+  return line;
+}
+
 const holds = (unit: Span, span: Span): boolean => unit.from <= span.from && span.to <= unit.to;
+
+/// `span` sta nel testo dell'elemento: è il segno di un altro che ci sta
+/// dentro (`[uno %%s%% due](…)`).
+const inText = (unit: Unit, span: Span): boolean => unit.openTo <= span.from && span.to <= unit.closeFrom;
 
 /// L'elemento dell'albero di cui `span` è un segno.
 function fromTree(state: EditorState, span: Span): Unit | null {
   const slice = (from: number, to: number) => state.sliceDoc(from, to);
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(span.from, 1); node; node = node.parent) {
     if (!holds(node, span)) continue;
-    if (node.name === "HTMLTag") {
-      const pair = inlineHtmlPartner(slice, node);
-      if (pair) return { from: node.from, openTo: node.to, closeFrom: pair.close.from, to: pair.close.to };
-      for (let open = node.prevSibling; open; open = open.prevSibling) {
-        if (open.name !== "HTMLTag") continue;
-        const own = inlineHtmlPartner(slice, open);
-        if (own?.close.from === node.from) return { from: open.from, openTo: open.to, closeFrom: node.from, to: node.to };
-      }
-      return null;
+    const unit = unitOf(slice, node);
+    if (unit && !inText(unit, span)) return unit;
+  }
+  return null;
+}
+
+/// Un elemento dell'albero coi suoi segni, se `node` ne ha.
+function unitOf(slice: (from: number, to: number) => string, node: SyntaxNode): Unit | null {
+  if (node.name === "HTMLTag") {
+    const pair = inlineHtmlPartner(slice, node);
+    if (pair) return { from: node.from, openTo: node.to, closeFrom: pair.close.from, to: pair.close.to };
+    for (let open = node.prevSibling; open; open = open.prevSibling) {
+      if (open.name !== "HTMLTag") continue;
+      const own = inlineHtmlPartner(slice, open);
+      if (own?.close.from === node.from) return { from: open.from, openTo: open.to, closeFrom: node.from, to: node.to };
     }
-    if (node.name === "Escape") return { from: node.from, openTo: node.from + 1, closeFrom: node.to, to: node.to };
-    if (node.name === "InlineCode") {
-      const marks = node.getChildren("CodeMark");
-      if (marks.length >= 2) return { from: node.from, openTo: marks[0]!.to, closeFrom: marks[marks.length - 1]!.from, to: node.to };
-    }
-    if (node.name === "Link") {
-      const marks = node.getChildren("LinkMark");
-      if (marks.length < 2) return null;
-      if (node.getChild("URL")) return { from: node.from, openTo: marks[0]!.to, closeFrom: marks[1]!.from, to: node.to };
-      if (slice(node.from, node.from + 2) === "[^") return { from: node.from, openTo: node.from + 2, closeFrom: node.to - 1, to: node.to };
-    }
+  }
+  if (node.name === "Escape") return { from: node.from, openTo: node.from + 1, closeFrom: node.to, to: node.to };
+  if (node.name === "InlineCode") {
+    const marks = node.getChildren("CodeMark");
+    if (marks.length >= 2) return { from: node.from, openTo: marks[0]!.to, closeFrom: marks[marks.length - 1]!.from, to: node.to };
+  }
+  if (node.name === "Link") {
+    const marks = node.getChildren("LinkMark");
+    if (marks.length < 2) return null;
+    if (node.getChild("URL")) return { from: node.from, openTo: marks[0]!.to, closeFrom: marks[1]!.from, to: node.to };
+    if (slice(node.from, node.from + 2) === "[^") return { from: node.from, openTo: node.from + 2, closeFrom: node.to - 1, to: node.to };
   }
   return null;
 }
@@ -90,9 +110,10 @@ export function hiddenUnits(state: EditorState, hidden: readonly Span[]): Unit[]
     }
     const id = BLOCK_ID.exec(line.text);
     if (id && span.from >= line.from + id.index && !text.startsWith("%%")) {
-      // L'id sta col testo della sua riga, e se ne va con lui.
+      // L'id sta col testo del suo paragrafo, e se ne va con lui.
       const at = line.from + id.index;
-      add({ from: line.from, openTo: line.from, closeFrom: at, to: line.to });
+      const from = Math.min(paragraphAt(state, at).from, at);
+      add({ from, openTo: from, closeFrom: at, to: line.to });
       continue;
     }
     add(fromTree(state, span) ?? { from: span.from, openTo: span.to, closeFrom: span.to, to: span.to });

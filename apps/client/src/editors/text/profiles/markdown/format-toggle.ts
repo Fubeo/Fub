@@ -26,9 +26,9 @@ import {
 import { syntaxTree } from "@codemirror/language";
 import type { Tree } from "@lezer/common";
 import { markdownGrammar } from "./grammar";
-import { commentCutsOf, nativeCuts, nativeInlines } from "./render-inline";
+import { commentCutsOf, nativeCuts, nativeInlines, writtenLink } from "./render-inline";
 import { threadsIn } from "./comments/threads";
-import { mayHaveComments } from "./comments/syntax";
+import { mayCutComments } from "./comments/syntax";
 import { textSpans } from "../../../../rules/syntax";
 import { signsHidden } from "../../live-reveal";
 import { type CursorElement, elementMarksAt, HTML_TWIN, type ElementMarks } from "./cursor-elements";
@@ -130,7 +130,7 @@ function readSignsOf(text: string): SignsRead {
   // trova con la regola del provider (`textSpans`), soltanto nel testo del
   // modello: non contiene e non attraversa un altro elemento in riga
   // (`==**x**==` resta a vista, `**==x==**` no).
-  const natives = nativeInlines(tree.topNode, 0, text.length - indent, (link) => ({ from: link.from, to: link.to }), []);
+  const natives = nativeInlines(tree.topNode, 0, text.length - indent, (link) => writtenLink((from, to) => text.slice(from + indent, to + indent), link) ?? { from: link.from, to: link.to }, []);
   // I segni e i messaggi dei commenti (`comments/`) non sono testo: `{==x==}`
   // non è un evidenziato.
   const cuts = [...nativeCuts(natives), ...commentCutsOf(text.slice(indent), tree, natives)]
@@ -786,7 +786,21 @@ function stillHeld(state: EditorState, pos: number, outcome: Outcome): Outcome {
   return { ...outcome, pair: { ...held, from, open: cursor - from, close: to - cursor } };
 }
 
-function atCursor(state: EditorState, pos: number, element: FormatElement): Outcome {
+/// Un cursore in mezzo a un segno a vista (`**due*|*`) sta nell'elemento di
+/// quel segno: il gesto parte dal bordo del suo testo, e il segno resta intero.
+function offSign(state: EditorState, pos: number): number {
+  if (emptyPairsOf(state).some((pair) => pair.from + pair.open === pos)) return pos;
+  for (const element of ELEMENTS) {
+    for (const marks of elementsTouching(state, Math.max(0, pos - 1), Math.min(state.doc.length, pos + 1), element)) {
+      if (marks.from < pos && pos < marks.openTo) return marks.openTo;
+      if (marks.closeFrom < pos && pos < marks.to) return marks.closeFrom;
+    }
+  }
+  return pos;
+}
+
+function atCursor(state: EditorState, cursor: number, element: FormatElement): Outcome {
+  const pos = offSign(state, cursor);
   const here = { from: pos, to: pos, empty: true };
   const stay = (changes: ChangeSet) => EditorSelection.cursor(changes.mapPos(pos, 1));
   const peeled = peel(state, pos, element);
@@ -910,7 +924,7 @@ function toggleRange(state: EditorState, range: SelectionRange, element: FormatE
 /// un passo resta com'è: si formatta il testo commentato.
 function wholeComments(state: EditorState, from: number, to: number): [number, number] {
   const line = state.doc.lineAt(from);
-  if (!mayHaveComments(state.sliceDoc(line.from, state.doc.lineAt(to).to))) return [from, to];
+  if (!mayCutComments(state.sliceDoc(line.from, state.doc.lineAt(to).to))) return [from, to];
   let a = from;
   let b = to;
   for (const thread of threadsIn(state, from, to)) {

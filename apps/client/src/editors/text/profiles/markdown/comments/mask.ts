@@ -21,7 +21,7 @@ import { liveReveal } from "../../../live-reveal";
 import { revealOf } from "../livepreview-model";
 import { revealRanges } from "../reveal-hold";
 import { copiedMarkdown } from "./copy";
-import { MARK_LEN, mayHaveComments, threadCuts, threadTail, type CommentThread } from "./syntax";
+import { MARK_LEN, mayCutComments, mayHaveComments, threadCuts, threadTail, type CommentThread } from "./syntax";
 import { threadsIn } from "./threads";
 
 /// Come si disegna un commento con la rivelazione `reveal`. Con `mai`
@@ -140,7 +140,7 @@ export function keepCommentMarks(
   tr.changes.iterChanges((fromA, toA, fromB, toB, text) => {
     const inserted = text.toString();
     const unchanged = { fromA, toA, fromB, toB, inserted, cuts: toA > fromA ? [{ from: fromA, to: toA }] : [], insertAt: fromA };
-    if (toA <= fromA || !mayHaveComments(doc.sliceString(doc.lineAt(fromA).from, doc.lineAt(toA).to))) {
+    if (toA <= fromA || !mayCutComments(doc.sliceString(doc.lineAt(fromA).from, doc.lineAt(toA).to))) {
       pieces.push(unchanged);
       return;
     }
