@@ -1,8 +1,8 @@
 {
-  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-impostazioni` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-impostazioni al commit 5ee663d7bcca39c6c29fa29f1a796671765eef4d.",
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-impostazioni` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-impostazioni al commit 34603a62e1a2ff3899fe88ef4635d81a9dd4626c.",
   "prototipo": "cornice-impostazioni",
   "ramo": "piano/cornice-impostazioni",
-  "commit": "5ee663d7bcca39c6c29fa29f1a796671765eef4d",
+  "commit": "34603a62e1a2ff3899fe88ef4635d81a9dd4626c",
   "file": "PLAN-ui/fub-simulatore.html",
   "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
   "traduzioni": {
@@ -834,6 +834,52 @@
         "fub": {}
       }
     },
+    "impostazioni.scelta-segno": {
+      "chiaro-1280": {
+        "prototipo": "[data-set-seg=\"appearance.density\"] > [data-v=\"compact\"] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "margin-left": "-2px",
+          "opacity": "0.85"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "[data-set-seg=\"appearance.density\"] > [data-v=\"compact\"] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "margin-left": "-2px",
+          "opacity": "0.85"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": "[data-set-seg=\"appearance.density\"] > [data-v=\"compact\"] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "margin-left": "-2px",
+          "opacity": "0.85"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": "[data-set-seg=\"appearance.density\"] > [data-v=\"compact\"] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "margin-left": "-2px",
+          "opacity": "0.85"
+        },
+        "fub": {}
+      }
+    },
     "impostazioni.campione": {
       "chiaro-1280": {
         "prototipo": ".set-item[data-k=\"appearance.font\"] .set-card[data-opt=\"newsreader\"] .set-art",
@@ -992,6 +1038,3088 @@
           "color": "rgb(158, 167, 161)",
           "font-size": "11.5px",
           "font-weight": "400"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.luce-fila": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.contrasto-fila": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagrammi-fila": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.card": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "padding-top": "6px",
+          "padding-right": "6px",
+          "padding-bottom": "10px",
+          "padding-left": "6px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset",
+          "transition-property": "none",
+          "transition-duration": "0s"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "padding-top": "6px",
+          "padding-right": "6px",
+          "padding-bottom": "10px",
+          "padding-left": "6px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset",
+          "transition-property": "none",
+          "transition-duration": "0s"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "padding-top": "6px",
+          "padding-right": "6px",
+          "padding-bottom": "10px",
+          "padding-left": "6px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset",
+          "transition-property": "none",
+          "transition-duration": "0s"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "padding-top": "6px",
+          "padding-right": "6px",
+          "padding-bottom": "10px",
+          "padding-left": "6px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset",
+          "transition-property": "none",
+          "transition-duration": "0s"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.card-nome": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "6px",
+          "padding-left": "6px",
+          "line-height": "17.55px",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "13.5px",
+          "font-weight": "600"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "6px",
+          "padding-left": "6px",
+          "line-height": "17.55px",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "13.5px",
+          "font-weight": "600"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "6px",
+          "padding-left": "6px",
+          "line-height": "17.55px",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "13.5px",
+          "font-weight": "600"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "6px",
+          "padding-left": "6px",
+          "line-height": "17.55px",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "13.5px",
+          "font-weight": "600"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.card-nota": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] > small",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "6px",
+          "line-height": "16.2px",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "12px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] > small",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "6px",
+          "line-height": "16.2px",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "12px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] > small",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "6px",
+          "line-height": "16.2px",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "12px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] > small",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "6px",
+          "line-height": "16.2px",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "12px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.card-scelta": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "color(srgb 0.916706 0.972235 0.94)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "color(srgb 0.0506667 0.15898 0.110118)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "color(srgb 0.916706 0.972235 0.94)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "color(srgb 0.0506667 0.15898 0.110118)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.card-segno": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]::after",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "11px",
+          "right": "11px",
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "rgb(0, 110, 70)",
+          "box-shadow": "rgb(252, 254, 253) 0px 0px 0px 2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]::after",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "11px",
+          "right": "11px",
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "rgb(83, 196, 142)",
+          "box-shadow": "rgb(19, 28, 22) 0px 0px 0px 2px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]::after",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "11px",
+          "right": "11px",
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "rgb(0, 110, 70)",
+          "box-shadow": "rgb(252, 254, 253) 0px 0px 0px 2px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[aria-checked=\"true\"]::after",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "11px",
+          "right": "11px",
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "rgb(83, 196, 142)",
+          "box-shadow": "rgb(19, 28, 22) 0px 0px 0px 2px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.figura-riquadro": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > .set-fig",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "overflow-x": "hidden",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > .set-fig",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "overflow-x": "hidden",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > .set-fig",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "overflow-x": "hidden",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"high\"] > .set-fig",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "overflow-x": "hidden",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.luce-figura": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"light\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "block",
+          "background-color": "rgb(243, 247, 244)",
+          "aspect-ratio": "16 / 10"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"light\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "block",
+          "background-color": "rgb(27, 36, 30)",
+          "aspect-ratio": "16 / 10"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"light\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "block",
+          "background-color": "rgb(243, 247, 244)",
+          "aspect-ratio": "16 / 10"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"light\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "block",
+          "background-color": "rgb(27, 36, 30)",
+          "aspect-ratio": "16 / 10"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.luce-finestra": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"dark\"] .pw-sheet",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "overflow-x": "hidden"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"dark\"] .pw-sheet",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "overflow-x": "hidden"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"dark\"] .pw-sheet",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "overflow-x": "hidden"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"dark\"] .pw-sheet",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "overflow-x": "hidden"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.luce-sistema": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.theme\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.contrasto-sistema": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.contrast\"] .set-card[data-opt=\"system\"] .pw + .pw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "clip-path": "polygon(60% 0px, 100% 0px, 100% 100%, 40% 100%)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-armonia": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-armonia-1": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(204, 238, 218)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(3, 61, 38)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(204, 238, 218)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(3, 61, 38)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-armonia-2": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(204, 238, 218)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(3, 61, 38)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(204, 238, 218)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(3, 61, 38)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-armonia-3": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(204, 238, 218)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(3, 61, 38)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(204, 238, 218)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(3, 61, 38)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-armonia-filo": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(176, 187, 179)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(63, 75, 67)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(176, 187, 179)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"armonia\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(63, 75, 67)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-acquerello": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(251, 245, 234)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(42, 38, 33)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(251, 245, 234)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(42, 38, 33)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-acquerello-1": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(253, 227, 207)",
+          "box-shadow": "rgb(230, 180, 141) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(89, 65, 47)",
+          "box-shadow": "rgb(143, 103, 71) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(253, 227, 207)",
+          "box-shadow": "rgb(230, 180, 141) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(89, 65, 47)",
+          "box-shadow": "rgb(143, 103, 71) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-acquerello-2": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(220, 236, 217)",
+          "box-shadow": "rgb(156, 195, 154) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(51, 75, 55)",
+          "box-shadow": "rgb(95, 138, 99) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(220, 236, 217)",
+          "box-shadow": "rgb(156, 195, 154) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(51, 75, 55)",
+          "box-shadow": "rgb(95, 138, 99) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-acquerello-3": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(231, 220, 244)",
+          "box-shadow": "rgb(185, 163, 218) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(70, 59, 92)",
+          "box-shadow": "rgb(126, 106, 166) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(231, 220, 244)",
+          "box-shadow": "rgb(185, 163, 218) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(70, 59, 92)",
+          "box-shadow": "rgb(126, 106, 166) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-acquerello-filo": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(185, 165, 143)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(141, 123, 104)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(185, 165, 143)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"acquerello\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(141, 123, 104)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-aurora": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(244, 242, 255)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(20, 18, 41)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(244, 242, 255)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(20, 18, 41)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-aurora-1": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(90, 75, 216)",
+          "box-shadow": "rgb(90, 75, 216) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(108, 92, 238)",
+          "box-shadow": "rgb(108, 92, 238) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(90, 75, 216)",
+          "box-shadow": "rgb(90, 75, 216) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(108, 92, 238)",
+          "box-shadow": "rgb(108, 92, 238) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-aurora-2": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(14, 159, 154)",
+          "box-shadow": "rgb(14, 159, 154) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(23, 179, 173)",
+          "box-shadow": "rgb(23, 179, 173) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(14, 159, 154)",
+          "box-shadow": "rgb(14, 159, 154) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(23, 179, 173)",
+          "box-shadow": "rgb(23, 179, 173) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-aurora-3": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(209, 67, 124)",
+          "box-shadow": "rgb(209, 67, 124) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(224, 85, 141)",
+          "box-shadow": "rgb(224, 85, 141) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(209, 67, 124)",
+          "box-shadow": "rgb(209, 67, 124) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(224, 85, 141)",
+          "box-shadow": "rgb(224, 85, 141) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-aurora-filo": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(128, 121, 194)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(128, 121, 194)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(128, 121, 194)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"aurora\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(128, 121, 194)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-blueprint": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(31, 79, 143)",
+          "height": "64px",
+          "background-image": "linear-gradient(rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px)",
+          "background-size": "8px 8px, 8px 8px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(15, 42, 77)",
+          "height": "64px",
+          "background-image": "linear-gradient(rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px)",
+          "background-size": "8px 8px, 8px 8px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(31, 79, 143)",
+          "height": "64px",
+          "background-image": "linear-gradient(rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px)",
+          "background-size": "8px 8px, 8px 8px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(15, 42, 77)",
+          "height": "64px",
+          "background-image": "linear-gradient(rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, rgba(0, 0, 0, 0) 1px)",
+          "background-size": "8px 8px, 8px 8px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-blueprint-1": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-blueprint-2": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-blueprint-3": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgba(255, 255, 255, 0.07)",
+          "box-shadow": "rgb(219, 233, 255) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-blueprint-filo": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(179, 205, 242)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(179, 205, 242)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(179, 205, 242)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"blueprint\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(179, 205, 242)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-inchiostro": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(251, 248, 238)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(28, 26, 22)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(251, 248, 238)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "background-color": "rgb(28, 26, 22)",
+          "height": "64px",
+          "background-image": "none",
+          "background-size": "auto"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-inchiostro-1": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(43, 42, 39) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(233, 227, 211) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(43, 42, 39) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(233, 227, 211) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-inchiostro-2": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(43, 42, 39) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(233, 227, 211) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(43, 42, 39) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(233, 227, 211) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-inchiostro-3": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(179, 38, 30) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(232, 105, 95) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(179, 38, 30) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] i:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "17px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(232, 105, 95) 0px 0px 0px 1.5px inset"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.diagramma-inchiostro-filo": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(43, 42, 39)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(233, 227, 211)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(43, 42, 39)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.diagram-style\"] .set-card[data-opt=\"inchiostro\"] s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "13px",
+          "height": "1.5px",
+          "background-color": "rgb(233, 227, 211)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.documento-auto": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.documento-auto-foglio": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "linear-gradient(115deg, rgb(255, 255, 255) 50%, rgb(252, 254, 253) 50.5%)",
+          "color": "color(srgb 0.101961 0.123529 0.105882)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "linear-gradient(115deg, rgb(255, 255, 255) 50%, rgb(19, 28, 22) 50.5%)",
+          "color": "color(srgb 0.503922 0.513726 0.503922)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "linear-gradient(115deg, rgb(255, 255, 255) 50%, rgb(252, 254, 253) 50.5%)",
+          "color": "color(srgb 0.101961 0.123529 0.105882)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"auto\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "linear-gradient(115deg, rgb(255, 255, 255) 50%, rgb(19, 28, 22) 50.5%)",
+          "color": "color(srgb 0.503922 0.513726 0.503922)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.documento-file": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.documento-file-foglio": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(29, 29, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(29, 29, 27)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(29, 29, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"page\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(29, 29, 27)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.documento-adattato": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.documento-adattato-foglio": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"appearance.content-look\"] .set-card[data-opt=\"adapted\"] .set-art > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "44px",
+          "height": "50px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px",
+          "margin-top": "14px",
+          "background-image": "none",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.barra-fila": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.proprieta-fila": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-cards",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--affiancate": "3",
+          "display": "grid",
+          "row-gap": "10px",
+          "column-gap": "10px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.barra-completa": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.barra-completa-fila": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.barra-completa-comando": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(87, 98, 91)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(158, 167, 161)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(87, 98, 91)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"completa\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(158, 167, 161)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.barra-compatta": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "5px",
+          "column-gap": "5px",
+          "padding-left": "12px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.barra-compatta-fila": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "11px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px",
+          "row-gap": "2.5px",
+          "column-gap": "2.5px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.barra-compatta-comando": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(87, 98, 91)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(158, 167, 161)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(87, 98, 91)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.toolbar\"] .set-card[data-opt=\"compatta\"] .set-art > span > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "1.5px",
+          "border-top-right-radius": "1.5px",
+          "border-bottom-right-radius": "1.5px",
+          "border-bottom-left-radius": "1.5px",
+          "background-color": "rgb(158, 167, 161)",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.proprieta-visible": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.proprieta-source": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(243, 247, 244)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] .set-art",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "background-color": "rgb(27, 36, 30)",
+          "height": "64px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-left": "14px"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.proprieta-valore": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] i u:last-child",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "3px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(0, 110, 70)",
+          "opacity": "0.7"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] i u:last-child",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "3px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(83, 196, 142)",
+          "opacity": "0.7"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] i u:last-child",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "3px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(0, 110, 70)",
+          "opacity": "0.7"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"visible\"] i u:last-child",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "3px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(83, 196, 142)",
+          "opacity": "0.7"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.proprieta-codice": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "line-height": "9.775px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "padding-left": "0px",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "8.5px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "line-height": "9.775px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "padding-left": "0px",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "8.5px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "line-height": "9.775px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "padding-left": "0px",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "8.5px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".set-item[data-k=\"editor.properties\"] .set-card[data-opt=\"source\"] code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "line-height": "9.775px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "padding-left": "0px",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "8.5px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      }
+    },
+    "impostazioni.misura-nome": {
+      "chiaro-1280": {
+        "prototipo": ".set-item[data-k=\"appearance.measure\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "--copre": "no"
         },
         "fub": {}
       }

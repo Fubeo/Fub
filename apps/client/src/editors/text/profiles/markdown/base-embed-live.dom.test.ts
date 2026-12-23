@@ -49,6 +49,8 @@ function mousedown(view: EditorView, detail = 1): boolean {
   const target = frame(view)!;
   const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, detail, clientX: 20, clientY: 20 });
   target.dispatchEvent(event);
+  // Il rilascio: finché il tasto è premuto la sorgente non si apre.
+  view.contentDOM.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, detail }));
   return event.defaultPrevented;
 }
 

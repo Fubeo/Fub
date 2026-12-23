@@ -21,7 +21,7 @@ import { followPath, followWikilink, textLinkGesture } from "./link-gesture";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { mountMarkdown } from "./mount";
 import { mountMathBlocks } from "./math";
-import { CalloutTypeWidget } from "./callout";
+import { CalloutNameWidget, CalloutTypeWidget } from "./callout";
 import { blockGesture } from "./block-gesture";
 import { calloutHead } from "./callout-head";
 import { type LiveFormula } from "./math-live";
@@ -176,11 +176,15 @@ class InlineImageWidget extends WidgetType {
     if (from.html !== this.html) return false;
     dom.dataset.fubImage = String(this.length);
     dom.classList.toggle("cm-fub-image-selected", this.selected);
+    dom.classList.toggle("cm-fub-image-below", this.below);
     return true;
   }
+  /// Sola nel paragrafo e con la sorgente a vista: sta sotto di lei.
+  private get below(): boolean { return this.length === 0 && this.html.startsWith("<figure"); }
   toDOM(view: EditorView) {
     const root = document.createElement("span");
     root.className = this.selected ? "cm-fub-image cm-fub-image-selected" : "cm-fub-image";
+    root.classList.toggle("cm-fub-image-below", this.below);
     root.dataset.fubImage = String(this.length);
     const unmount = this.callbacks.mountRendered
       ? this.callbacks.mountRendered(root, this.html, {})
@@ -193,6 +197,11 @@ class InlineImageWidget extends WidgetType {
     const measure = () => view.requestMeasure();
     root.addEventListener("load", measure, true);
     root.addEventListener("markdown-resize", measure);
+    // Il clic semplice la seleziona soltanto: la resa, che lo riceve dopo,
+    // aprirebbe l'immagine a tutta finestra sopra la nota.
+    root.addEventListener("click", (event) => {
+      if (!event.ctrlKey && !event.metaKey) event.preventDefault();
+    }, true);
     const handle = document.createElement("span");
     handle.className = "cm-fub-image-handle";
     markPresence(handle, "request");
@@ -335,6 +344,15 @@ const codeLine = Decoration.line({ class: "cm-fub-codeblock" });
 
 export const codeHeaderLine = Decoration.line({ class: "cm-fub-code-header-line" });
 
+export const codeOpenLine = Decoration.line({ class: "cm-fub-code-open-line" });
+
+const fenceShownLine = Decoration.line({ class: "cm-fub-fence-shown-line" });
+
+/// I comandi della testata in fondo a un recinto d'apertura a vista.
+export function codeTools(info: string, wraps: boolean): Decoration {
+  return Decoration.widget({ widget: new CodeHeaderWidget(info, wraps, true), side: 1 });
+}
+
 export const fenceCloseLine = Decoration.line({ class: "cm-fub-fence-close-line" });
 
 export const HEADING_LINES: Partial<Record<LiveDecoKind, Decoration>> = Object.fromEntries(
@@ -352,7 +370,8 @@ const calloutLines = new Map<string, Decoration>();
 function calloutLine(type: string): Decoration {
   let line = calloutLines.get(type);
   if (!line) {
-    line = Decoration.line({ class: "cm-fub-callout-line", attributes: { "data-callout": type } });
+    const [name, head] = type.split(" ");
+    line = Decoration.line({ class: head ? "cm-fub-callout-line cm-fub-callout-head-line" : "cm-fub-callout-line", attributes: { "data-callout": name! } });
     calloutLines.set(type, line);
   }
   return line;
@@ -411,6 +430,10 @@ export function reminderTitle(done: boolean, when: { date: string; time: string 
   return done || reminderNotificationsOn() ? head : `${head} ${liveStrings.t("reminder.title.off")}`;
 }
 
+const listSignMark = Decoration.mark({ class: "cm-fub-near cm-fub-list-sign" });
+
+const taskSignMark = Decoration.mark({ class: "cm-fub-near cm-fub-task-sign" });
+
 const taskMark = Decoration.mark({ class: "cm-fub-bullet cm-fub-bullet-task" });
 
 const marksMap: Partial<Record<LiveDecoKind, Decoration>> = Object.fromEntries(
@@ -432,7 +455,10 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
     case "entity":
       return Decoration.replace({ widget: new EntityWidget(d.data ?? "") });
     case "image":
-      return Decoration.replace({ widget: new InlineImageWidget(d.data ?? "", d.to - d.from, d.selected === true, callbacks) });
+      // Senza ampiezza è la resa accanto alla sorgente rivelata.
+      return d.from === d.to
+        ? Decoration.widget({ widget: new InlineImageWidget(d.data ?? "", 0, false, callbacks), side: 1 })
+        : Decoration.replace({ widget: new InlineImageWidget(d.data ?? "", d.to - d.from, d.selected === true, callbacks) });
     case "cell-value": {
       const target = parseWikilinkInner(d.data ?? "");
       const ref = cellValueRef(target.page, target.heading);
@@ -450,6 +476,10 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
       return codeLine;
     case "code-header":
       return Decoration.replace({ widget: new CodeHeaderWidget(d.data ?? "", true) });
+    case "code-tools":
+      return codeTools(d.data ?? "", true);
+    case "fence-shown":
+      return fenceShownLine;
     case "fence-close":
       return hidden;
     case "html":
@@ -458,15 +488,21 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
       return Decoration.mark({ class: "cm-fub-math-source", attributes: { [ATTR_TEX]: d.data ?? "" } });
     case "list-bullet":
       return d.data === "task" ? taskMark : bulletMark;
+    case "list-sign":
+      return d.data === "task" ? marksMap.near! : listSignMark;
+    case "task-sign":
+      return taskSignMark;
     case "quote-line":
       return quoteLine;
     case "callout-line":
       return calloutLine(d.data ?? "");
     case "callout-type": {
-      const data = d.data ?? "";
-      const fold = data.endsWith("+") || data.endsWith("-") ? data.slice(-1) as "+" | "-" : null;
-      return Decoration.replace({ widget: new CalloutTypeWidget(fold ? data.slice(0, -1) : data, fold) });
+      const [head = "", still] = (d.data ?? "").split(" ");
+      const fold = head.endsWith("+") || head.endsWith("-") ? head.slice(-1) as "+" | "-" : null;
+      return Decoration.widget({ widget: new CalloutTypeWidget(fold ? head.slice(0, -1) : head, fold, still === "still"), side: -1 });
     }
+    case "callout-name":
+      return d.data ? Decoration.replace({ widget: new CalloutNameWidget(d.data) }) : hidden;
     case "callout-title":
       return calloutTitle;
     case "column-label":

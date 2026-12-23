@@ -92,8 +92,9 @@ const systemHigh = (): boolean => media("(prefers-contrast: more)");
 export function pwPaint(win: HTMLElement, get: PreviewGet): void {
   const theme = get("appearance.theme");
   const contrast = get("appearance.contrast");
-  const light: Theme = theme === "system" || theme === undefined ? (systemDark() ? "dark" : "light") : theme === "dark" ? "dark" : "light";
-  const high = contrast === "system" ? systemHigh() : contrast === "high";
+  // Ogni altro valore è «come il sistema»: l'host lo scrive vuoto.
+  const light: Theme = theme === "dark" || theme === "light" ? theme : systemDark() ? "dark" : "light";
+  const high = contrast === "high" || (contrast !== "normal" && systemHigh());
   const hue = typeof get("appearance.accent") === "number" ? (get("appearance.accent") as number) : DEFAULT_ACCENT_HUE;
   const themeId = typeof get("appearance.theme-id") === "string" && get("appearance.theme-id") !== "" ? String(get("appearance.theme-id")) : SERIES_THEME_ID;
   pwColors(win, themeId, light, high, hue);

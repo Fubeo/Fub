@@ -94,14 +94,6 @@
   .pv-cap { height: 84px; }
   .pv-cap p:not(.pv-idle), .pv-io, .pv-scale { display: none; }
 }
-/* Sotto i 900 e i 760px di finestra il foglio delle impostazioni ha il suo margine
- * (`settings.css`): la fascia lo segue per toccare i bordi. */
-@media (max-width: 900px) {
-  .set-pv { margin-inline: calc(-1 * var(--space-8)); padding-inline: var(--space-8); top: calc(-1 * var(--space-7)); }
-}
-@media (max-width: 760px) {
-  .set-pv { margin-inline: calc(-1 * var(--space-6)); padding-inline: var(--space-6); top: calc(-1 * var(--space-6)); }
-}
 
 /* ═══ la finestrina: Fub in miniatura (48 × 30 em) ═══ */
 .pw { --p-bg: var(--bg); --p-bar: var(--bg-hover); --p-sheet: var(--sheet); --p-tray: var(--sheet-2); --p-line: var(--border); --p-mute: var(--border-strong); --p-ink: var(--text); --p-acc: var(--accent); --p-sel: var(--sel); --p-wash: var(--accent-wash); --p-r: 0.9em; --dg: 0.8em;

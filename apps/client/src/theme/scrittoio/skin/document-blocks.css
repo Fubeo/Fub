@@ -2,10 +2,15 @@
 
 /* ── Citazioni e richiami ────────────────────────────────────────────────── */
 
+/* Il rientro di una voce d'elenco (`hanging.ts`), che una citazione e un
+   riquadro sommano al proprio. */
+.cm-editor .cm-content .cm-line.cm-fub-hanging {
+  padding-left: var(--file-hang);
+}
 /* La citazione è un filo e un corsivo in grafite: nessun fondo. */
 .markdown-rendered blockquote,
 .cm-editor .cm-content .cm-line.cm-fub-quote {
-  padding-left: 1em;
+  padding-left: calc(1em + var(--file-hang, 0px));
   border-left: 2px solid var(--border-strong);
   color: var(--muted);
   font-style: italic;
@@ -14,6 +19,14 @@
 .markdown-rendered blockquote em,
 .cm-editor .cm-content .cm-fub-quote .cm-fub-em {
   font-style: normal;
+}
+/* Il `>` a vista, con lo spazio che lo segue, sta nel rientro: il testo resta
+   dov'era. */
+.cm-editor .cm-content .cm-fub-quote-mark {
+  display: inline-block;
+  width: 0.85em;
+  margin-inline-start: -0.85em;
+  white-space: pre;
 }
 .cm-editor .cm-content .cm-fub-quote-mark,
 .cm-editor .cm-content .cm-fub-quote-mark span {
@@ -31,7 +44,10 @@
 .markdown-rendered:where(:not(.print-page *)) .callout {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* L'icona ha una misura fissa: il testo comincia allo stesso punto coi
+     caratteri a colori di ogni sistema, e in Scrittura le righe del riquadro
+     aperto (sotto) sanno dove metterlo. */
+  grid-template-columns: 24px minmax(0, 1fr);
   column-gap: 12px;
   row-gap: 0;
   padding: 14px var(--space-6);
@@ -50,36 +66,43 @@
 /* L'icona del tipo (il prototipo `.callout-i`): un segno a colori alto una
    riga del testo, così sta sul primo rigo qualunque sia l'interlinea scelta.
    Un tipo che la pelle non conosce ha la lampadina, come nel prototipo. */
-.markdown-rendered:where(:not(.print-page *)) .callout::before {
+.markdown-rendered:where(:not(.print-page *)) .callout::before,
+.cm-editor .cm-content .cm-fub-callout-type::before {
   content: "💡";
   grid-column: 1;
   grid-row: 1 / span 99;
   font-size: 20px;
   line-height: calc(var(--text-reading) * var(--leading-relaxed));
 }
-.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="note"], [data-callout="info"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"], [data-callout="todo"], [data-callout="example"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="note"], [data-callout="info"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"], [data-callout="todo"], [data-callout="example"])::before,
+.cm-editor .cm-content .cm-fub-callout-line:is([data-callout="note"], [data-callout="info"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"], [data-callout="todo"], [data-callout="example"]) .cm-fub-callout-type::before {
   content: "📝";
 }
-.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"], [data-callout="important"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"], [data-callout="important"])::before,
+.cm-editor .cm-content .cm-fub-callout-line:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"], [data-callout="important"]) .cm-fub-callout-type::before {
   content: "⚠️";
 }
-.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="question"], [data-callout="help"], [data-callout="faq"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="question"], [data-callout="help"], [data-callout="faq"])::before,
+.cm-editor .cm-content .cm-fub-callout-line:is([data-callout="question"], [data-callout="help"], [data-callout="faq"]) .cm-fub-callout-type::before {
   content: "❓";
 }
-.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="success"], [data-callout="check"], [data-callout="done"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="success"], [data-callout="check"], [data-callout="done"])::before,
+.cm-editor .cm-content .cm-fub-callout-line:is([data-callout="success"], [data-callout="check"], [data-callout="done"]) .cm-fub-callout-type::before {
   content: "✅";
 }
-.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"], [data-callout="missing"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"], [data-callout="missing"])::before,
+.cm-editor .cm-content .cm-fub-callout-line:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"], [data-callout="missing"]) .cm-fub-callout-type::before {
   content: "⛔";
 }
-.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="quote"], [data-callout="cite"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="quote"], [data-callout="cite"])::before,
+.cm-editor .cm-content .cm-fub-callout-line:is([data-callout="quote"], [data-callout="cite"]) .cm-fub-callout-type::before {
   content: "💬";
 }
 /* Il richiamo ripiegabile è un `<details>`, che non ogni motore lascia fare
    da griglia: lì l'icona sta in assoluto, nello stesso posto. */
 .markdown-rendered:where(:not(.print-page *)) details.callout {
   display: block;
-  padding-left: calc(var(--space-6) + 32px);
+  padding-left: calc(var(--space-6) + 36px);
 }
 .markdown-rendered:where(:not(.print-page *)) details.callout::before {
   position: absolute;
@@ -94,11 +117,27 @@
   color: var(--accent-soft);
   font: var(--weight-bold) var(--text-md) / 1.4 var(--font-ui);
 }
-/* Il richiamo ripiegabile tiene il suo triangolo: il sommario resta una riga
-   a sé, e il testo comincia sotto. */
 .markdown-rendered .callout > summary.callout-title {
   display: list-item;
   cursor: pointer;
+}
+/* Il richiamo ripiegabile tiene la sua freccia davanti al titolo, quella dei
+   ripiegabili: il triangolo del browser ha una misura per motore, e in
+   Scrittura il titolo si sposterebbe entrando. */
+.markdown-rendered:where(:not(.print-page *)) .callout > summary.callout-title {
+  display: block;
+  list-style: none;
+}
+.markdown-rendered:where(:not(.print-page *)) .callout > summary.callout-title::before {
+  display: inline-block;
+  width: 1.4em;
+  color: var(--doc-gutter-fg);
+  line-height: 1;
+  text-align: center;
+  content: "▸";
+}
+.markdown-rendered:where(:not(.print-page *)) details.callout[open] > summary.callout-title::before {
+  content: "▾";
 }
 .markdown-rendered summary.callout-title:focus-visible {
   border-radius: var(--radius-xs);
@@ -170,96 +209,87 @@
 .markdown-rendered .callout kbd {
   font-size: var(--text-sm);
 }
-/* In Live il colore del tipo sta solo sulla sua pastiglia: il titolo resta
-   neutro, come in Lettura. */
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="note"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="info"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="abstract"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="summary"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="todo"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="tldr"] .cm-fub-callout-type {
-  color: var(--info);
+/* In Scrittura le righe di un paragrafo restano righe, anche in un riquadro
+   che si vede reso (ripiegabile, o con dentro una tabella). */
+.cm-editor .cm-content .callout > p {
+  white-space: pre-line;
 }
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="tip"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="hint"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="success"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="check"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="done"] .cm-fub-callout-type {
-  color: var(--success);
-}
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="warning"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="caution"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="attention"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="important"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="question"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="help"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="faq"] .cm-fub-callout-type {
-  color: var(--warning);
-}
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="danger"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="error"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="failure"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="fail"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="bug"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="missing"] .cm-fub-callout-type {
-  color: var(--danger);
-}
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="example"] .cm-fub-callout-type {
-  color: var(--accent);
-}
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="quote"] .cm-fub-callout-type,
-.cm-editor .cm-content .cm-fub-callout-line[data-callout="cite"] .cm-fub-callout-type {
-  color: var(--doc-gutter-fg);
-}
-
-/* In Live, col cursore dentro, il callout resta un riquadro (D1): le righe
-   hanno la carta del richiamo a riposo, la stessa per ogni tipo, gli angoli la
-   prima e l'ultima; la testata è la pastiglia del tipo e il titolo. */
+/* In Live un callout è fatto di righe, e quello reso torna a righe col cursore
+   dentro: è sempre lo stesso riquadro (D1). Ogni riga ha la sua carta e il suo filo di lato, la prima e l'ultima gli angoli e
+   il filo sopra e sotto, e il testo comincia dove comincia a riposo. Il filo è
+   un bordo, che gira con gli angoli: il pixel che occupa è tolto al margine. */
 .cm-editor .cm-content .cm-line.cm-fub-callout-line {
-  padding-inline: var(--space-6);
+  position: relative;
+  padding-right: calc(var(--space-6) - 1px);
+  padding-left: calc(var(--space-6) + 35px + var(--file-hang, 0px));
+  border: solid color-mix(in srgb, var(--accent) 14%, transparent);
+  border-width: 0 1px;
   background: color-mix(in srgb, var(--accent) 6%, var(--doc-bg));
+}
+.cm-editor .cm-content .cm-line.cm-fub-callout-line[data-callout="columns"] {
+  padding-left: calc(var(--space-6) - 1px + var(--file-hang, 0px));
 }
 /* La prima riga del riquadro: quella che non segue un'altra sua riga (il
    fratello a sinistra ha un nome, vedi `theme/fratelli.test.ts`). */
 .cm-editor .cm-content .cm-fub-callout-line:not(.cm-fub-callout-line + :where(.cm-fub-callout-line)) {
-  padding-top: 14px;
+  padding-top: 13px;
+  border-top-width: 1px;
   border-top-left-radius: var(--radius-menu);
   border-top-right-radius: var(--radius-menu);
 }
 .cm-editor .cm-content .cm-fub-callout-line:has(+ :not(.cm-fub-callout-line)),
 .cm-editor .cm-content .cm-fub-callout-line:last-child {
-  padding-bottom: 14px;
+  padding-bottom: 13px;
+  border-bottom-width: 1px;
   border-bottom-right-radius: var(--radius-menu);
   border-bottom-left-radius: var(--radius-menu);
 }
-/* Sulla carta del riquadro il verde dei segni vicini non si legge abbastanza
-   (il tipo scritto a mano, `[!tip`, resta sorgente col cursore dentro): lì i
-   segni prendono il colore dei commenti della Sorgente, il passo sotto. */
-.cm-editor .cm-content .cm-fub-callout-line .cm-fub-near,
-.cm-editor .cm-content .cm-fub-callout-line .cm-fub-near * {
-  color: var(--syn-comment);
+/* La riga del titolo ha il carattere del titolo reso, segni compresi: alta
+   uguale, col cursore sopra o no, e i 2 px sotto sono il suo margine. */
+.cm-editor .cm-content .cm-line.cm-fub-callout-head-line:not([data-callout="columns"]) {
+  color: var(--accent-soft);
+  font: var(--weight-bold) var(--text-md) / 1.4 var(--font-ui);
 }
-.cm-editor .cm-content .cm-fub-callout-type,
+.cm-editor .cm-content .cm-fub-callout-head-line:has(+ .cm-fub-callout-line) {
+  padding-bottom: 2px;
+}
 .cm-editor .cm-content .cm-fub-callout-title {
-  color: var(--doc-heading);
-  font-family: var(--font-ui);
-  font-size: 0.82em;
-  font-weight: var(--weight-bold);
+  color: var(--accent-soft);
 }
+/* L'icona è il pulsante dei tipi: sta dov'è a riposo, fuori dal testo. */
 .cm-editor .cm-content .cm-fub-callout-type {
-  margin-inline-end: var(--space-2);
+  position: absolute;
+  top: 13px;
+  left: calc(var(--space-6) - 1px);
+  width: 24px;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-xs);
   background: none;
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+.cm-editor .cm-content button.cm-fub-callout-type {
   cursor: pointer;
 }
-.cm-editor .cm-content .cm-fub-callout-type:hover,
+.cm-editor .cm-content button.cm-fub-callout-type:hover,
 .cm-editor .cm-content .cm-fub-callout-type[aria-expanded="true"],
 .cm-editor .cm-content .cm-fub-callout-fold:hover {
   background: var(--doc-fill-soft);
 }
 .cm-editor .cm-content .cm-fub-callout-fold {
+  display: inline-block;
+  width: 1.4em;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
   color: var(--doc-gutter-fg);
   background: none;
+  font: inherit;
+  line-height: 1;
+  text-align: center;
   cursor: pointer;
 }
 .cm-editor .cm-content .cm-fub-callout-type:focus-visible,
@@ -408,7 +438,8 @@
 .markdown-rendered ul {
   padding-left: 1.25em;
 }
-.cm-editor .cm-content .cm-fub-bullet:not(.cm-fub-bullet-task) {
+.cm-editor .cm-content .cm-fub-bullet:not(.cm-fub-bullet-task),
+.cm-editor .cm-content .cm-fub-list-sign {
   margin-inline: 0.3em 0.35em;
 }
 .markdown-rendered li,
@@ -458,6 +489,11 @@
   border-radius: 5px;
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--doc-rule);
+}
+/* `[ ]` col cursore sopra occupa quanto la casella: il testo resta dov'è. */
+.cm-editor .cm-content .cm-fub-task-sign {
+  display: inline-block;
+  min-width: calc(17px + 0.46em);
 }
 .markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"]::before,
 .cm-editor .cm-content .cm-fub-checkbox::before {
@@ -556,6 +592,63 @@
   padding-bottom: var(--space-4);
   border-bottom-right-radius: var(--radius-control);
   border-bottom-left-radius: var(--radius-control);
+}
+/* Il codice dentro un riquadro o una citazione: la carta e il filo restano i
+   loro, e il blocco sta dove comincia il testo, disegnato dietro la riga. */
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock,
+.cm-editor .cm-content .cm-line.cm-fub-quote.cm-fub-codeblock {
+  position: relative;
+  isolation: isolate;
+  padding-right: var(--space-5);
+  padding-left: calc(1em + var(--space-5));
+  border-radius: 0;
+  background: none;
+}
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock {
+  padding-right: calc(var(--space-6) + var(--space-5) - 1px);
+  padding-left: calc(var(--space-6) + 35px + var(--space-5));
+  background: color-mix(in srgb, var(--accent) 6%, var(--doc-bg));
+}
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock::before,
+.cm-editor .cm-content .cm-line.cm-fub-quote.cm-fub-codeblock::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 1em;
+  background: var(--sheet-2);
+}
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock::before {
+  right: calc(var(--space-6) - 1px);
+  left: calc(var(--space-6) + 35px);
+}
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock[data-callout="columns"] {
+  padding-left: calc(var(--space-6) + var(--space-5) - 1px);
+}
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock[data-callout="columns"]::before {
+  left: calc(var(--space-6) - 1px);
+}
+.cm-editor .cm-content .cm-line.cm-fub-codeblock:not(.cm-fub-codeblock + :where(.cm-fub-codeblock))::before {
+  border-top-left-radius: var(--radius-control);
+  border-top-right-radius: var(--radius-control);
+}
+.cm-editor .cm-content .cm-line.cm-fub-codeblock:has(+ :not(.cm-fub-codeblock))::before,
+.cm-editor .cm-content .cm-line.cm-fub-codeblock:last-child::before {
+  border-bottom-right-radius: var(--radius-control);
+  border-bottom-left-radius: var(--radius-control);
+}
+/* In fondo al riquadro il codice lascia il suo margine e gli angoli. */
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock:has(+ :not(.cm-fub-callout-line)),
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock:last-child {
+  padding-bottom: calc(var(--space-4) + 13px);
+  border-bottom-right-radius: var(--radius-menu);
+  border-bottom-left-radius: var(--radius-menu);
+}
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock:has(+ :not(.cm-fub-callout-line))::before,
+.cm-editor .cm-content .cm-line.cm-fub-callout-line.cm-fub-codeblock:last-child::before {
+  bottom: 13px;
 }
 /* La testata del blocco in Live (C1), al posto del recinto d'apertura: la
    lingua a sinistra, «A capo» e «Copia» a destra, nei toni del margine. */

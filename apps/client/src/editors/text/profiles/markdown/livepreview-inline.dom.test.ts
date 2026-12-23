@@ -214,7 +214,7 @@ describe("le righe nascoste dopo i blocchi resi", () => {
   // vede, e la prima riga dopo il blocco porta `cm-markdown-gap-lead`, su cui
   // la pelle toglie lo stacco del blocco: il testo sotto non si sposta.
   it("col cursore su una di loro la prima riga dopo il blocco ne prende lo stacco", () => {
-    const text = "Prima.\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n\nDopo.\n\n> [!tip] Consiglio\n> Il tram 28.\n\nFine.\n";
+    const text = "Prima.\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n\nDopo.\n\n> [!tip]+ Consiglio\n> Il tram 28.\n\nFine.\n";
     const firstBlank = text.indexOf("| 1 | 2 |\n") + "| 1 | 2 |\n".length;
     const view = liveView(text, "mai", text.indexOf("Prima"));
     const lead = () => [...view.contentDOM.querySelectorAll(".cm-line.cm-markdown-gap-lead")].map((line) => ({

@@ -7,16 +7,18 @@ import {
   RangeSet,
   type TransactionSpec,
 } from "@codemirror/state";
-import { Decoration } from "@codemirror/view";
+import type { Decoration, EditorView } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
+import { signsHidden } from "../../live-reveal";
+import { FOOTNOTE_DEFINITION } from "./grammar";
 import { Coverage, grownSpan, SpanIndex } from "./live-spans";
 import type { LiveDeco, LiveDecoKind } from "./livepreview-model";
 
 /// Le decorazioni che una pastiglia può attraversare: quelle di riga, e il
 /// barrato della voce fatta, che finisce col fine riga (dove la pastiglia, se
 /// continua, va comunque a capo).
-export const LINE_KINDS: ReadonlySet<LiveDecoKind> = new Set(["quote-line", "codeblock-line", "callout-line", "done"]);
+export const LINE_KINDS: ReadonlySet<LiveDecoKind> = new Set(["quote-line", "codeblock-line", "callout-line", "fence-shown", "code-tools", "done"]);
 
 /// La pastiglia della scadenza, allargata finché non taglia più niente.
 ///
@@ -126,22 +128,41 @@ const MARKED_ELEMENTS: Readonly<Record<string, string>> = {
   InlineCode: "CodeMark",
 };
 
-/// L'elemento coi segni il cui contenuto è esattamente `from`–`to`: è quello
+function isHidden(hidden: RangeSet<Decoration>, mark: { from: number; to: number }): boolean {
+  let found = false;
+  hidden.between(mark.from, mark.to, (from, to) => { if (from <= mark.from && mark.to <= to) found = true; });
+  return found;
+}
+
+/// L'elemento coi segni nascosti il cui contenuto è esattamente `from`–`to`: è quello
 /// che una cancellazione lascerebbe vuoto.
-function elementOfContent(state: EditorState, from: number, to: number): { from: number; to: number } | null {
+function elementOfContent(state: EditorState, hidden: RangeSet<Decoration>, from: number, to: number): { from: number; to: number } | null {
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1); node; node = node.parent) {
     const mark = MARKED_ELEMENTS[node.name];
     if (!mark) continue;
     const marks = node.getChildren(mark);
-    if (marks.length >= 2 && marks[0]!.to === from && marks[marks.length - 1]!.from === to) return node;
+    if (marks.length >= 2 && marks[0]!.to === from && marks[marks.length - 1]!.from === to) return isHidden(hidden, marks[0]!) ? node : null;
     if (node.from < from && to < node.to) return null;
   }
   return null;
 }
 
-/// La cancellazione di un carattere con la politica `mai`, accanto ai segni
-/// nascosti (`hidden`): il cursore salta i segni e cancella la lettera dopo
-/// di loro, e una lettera che è tutto il contenuto del suo elemento porta via
+/// Backspace a inizio testo della definizione di una nota coi segni nascosti:
+/// toglierebbe `]: ` e lascerebbe `[^1`. Come in Word non fa niente, e se la
+/// nota è vuota la toglie intera. `false` se non è questo il caso.
+export function footnoteStart(view: EditorView): boolean {
+  const { state } = view;
+  const { ranges, main } = state.selection;
+  if (!signsHidden(state) || ranges.length > 1 || !main.empty) return false;
+  const line = state.doc.lineAt(main.head);
+  const start = FOOTNOTE_DEFINITION.exec(line.text)?.[0].length;
+  if (start === undefined || main.head !== line.from + start) return false;
+  if (start === line.length) view.dispatch({ changes: { from: line.from, to: line.to }, userEvent: "delete.backward", scrollIntoView: true });
+  return true;
+}
+
+/// La cancellazione di un carattere accanto ai segni nascosti (`hidden`): il
+/// cursore salta i segni e cancella la lettera dopo di loro, e una lettera che è tutto il contenuto del suo elemento porta via
 /// anche i segni. `null` quando non c'è niente di questo, e vale il tasto di
 /// sempre: una selezione, un segno a inizio o fine riga (il prefisso di un
 /// blocco), una lettera qualunque.
@@ -174,10 +195,10 @@ export function hiddenDeletion(
     const column = pos - line.from;
     const from = forward ? pos : line.from + findClusterBreak(line.text, column, false);
     const to = forward ? line.from + findClusterBreak(line.text, column, true) : pos;
-    let element = elementOfContent(state, from, to);
+    let element = elementOfContent(state, hidden, from, to);
     // `***x***`: l'elemento vuoto è tutto il contenuto di quello che lo
     // contiene, e se ne vanno anche i segni di fuori.
-    for (let outer = element; outer; outer = elementOfContent(state, outer.from, outer.to)) element = outer;
+    for (let outer = element; outer; outer = elementOfContent(state, hidden, outer.from, outer.to)) element = outer;
     if (element) {
       special = true;
       return { changes: { from: element.from, to: element.to }, range: EditorSelection.cursor(element.from) };
@@ -189,8 +210,8 @@ export function hiddenDeletion(
   return { ...result, scrollIntoView: true, userEvent: forward ? "delete.forward" : "delete.backward" };
 }
 
-/// La cancellazione di una parola (Mod-Backspace, Mod-Canc) con la politica
-/// `mai`, accanto ai segni nascosti (`hidden`): il cursore salta i segni e
+/// La cancellazione di una parola (Mod-Backspace, Mod-Canc)
+/// accanto ai segni nascosti (`hidden`): il cursore salta i segni e
 /// cancella la parola che si vede dopo di loro, come `deleteGroupBackward` e
 /// `deleteGroupForward` di CodeMirror, senza entrare nel segno che viene dopo.
 /// Senza questo la parola si fermava al segno: un segno nascosto è atomico, e
@@ -246,8 +267,8 @@ export function hiddenGroupDeletion(
     const to = Math.max(pos, start);
     // La parola che è tutto il contenuto del suo elemento porta via anche i
     // segni, come l'ultima lettera: nel file non resta un `****`.
-    let element = skipped ? elementOfContent(state, from, to) : null;
-    for (let outer = element; outer; outer = elementOfContent(state, outer.from, outer.to)) element = outer;
+    let element = skipped ? elementOfContent(state, hidden, from, to) : null;
+    for (let outer = element; outer; outer = elementOfContent(state, hidden, outer.from, outer.to)) element = outer;
     if (element) return { changes: { from: element.from, to: element.to }, range: EditorSelection.cursor(element.from) };
     return { changes: { from, to }, range: EditorSelection.cursor(from) };
   });
