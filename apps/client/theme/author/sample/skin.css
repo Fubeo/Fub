@@ -16323,14 +16323,18 @@ textarea.of-in {
 .xl-fxe .gb:disabled {
   color: var(--muted);
   opacity: 0.4;
+  transition: none;
 }
 
 .xl-fxe [data-fx="no"]:enabled:hover {
   color: var(--danger);
 }
 
+/* Si accende e si spegne con la cella, di colpo: `.gb` farebbe sfumare il
+   colore, che qui non cambia al passaggio. Il fondo sfuma come negli altri. */
 .xl-fxe [data-fx="ok"]:enabled {
   color: var(--accent);
+  transition-property: background, transform;
 }
 
 /* Il riquadro degli aiuti lo apre CodeMirror, che gli dà la sua veste di
