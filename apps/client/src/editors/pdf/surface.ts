@@ -29,6 +29,10 @@ const pdfViewModule = lazyPart(() => import("./view"));
 /// Chi salva un PDF lo scrive spesso in più volte: si rilegge quando si ferma.
 const RELOAD_MS = 300;
 
+/// Quanto di una pagina deve spuntare dal basso perché conti come raggiunta
+/// (`legato.js`, `rpVisit`).
+const READ_EDGE = 40;
+
 /// Le modalità del PDF nella cornice: «Visualizzazione» e «Modifica» (T25).
 export const PDF_MODES: readonly SurfaceMode[] = [
   {
@@ -54,6 +58,9 @@ export const PDF_MODES: readonly SurfaceMode[] = [
 /// Contratto delle pagine lette per il piano del margine (`piano/cornice-margine` T9/T14/T18).
 export interface PdfSurfacePages {
   current(): number;
+  /// La pagina più lontana in vista adesso, al bordo basso del foglio: in vista
+  /// ridotta l'ultima pagina non arriva mai a essere quella corrente. `0` finché
+  /// le pagine non sono disposte.
   furthest(): number;
   total(): number;
   subscribe(listener: () => void): () => void;
@@ -111,7 +118,6 @@ export function mountPdfSurface(
   let locked = false;
   let wantedPage: number | null = context.page ?? pdfPageFromFragment(context.documentId);
   let currentMode: PdfModeId = "view";
-  let furthestPage = 1;
   let annotationsVisible = true;
 
   const statusListeners = new Set<() => void>();
@@ -162,9 +168,7 @@ export function mountPdfSurface(
       pdfStatus = createPdfStatus(view.state, null, life);
       life.add(pdfStatus.subscribe(emitStatus));
       life.add(
-        view.state.onEvent("page", (idx) => {
-          const p = idx + 1;
-          if (p > furthestPage) furthestPage = p;
+        view.state.onEvent("page", () => {
           emitPages();
           if (!followingScroll) {
             for (const l of [...scrollListeners]) l();
@@ -172,6 +176,9 @@ export function mountPdfSurface(
         }),
       );
       life.add(view.state.onEvent("state", emitPages));
+      life.add(view.state.onEvent("layout", emitPages));
+      // La pagina al bordo basso cambia anche senza che cambi quella corrente.
+      life.listen(view.state.els.scroll, "scroll", emitPages, { passive: true });
     }
     emitStatus();
     emitPages();
@@ -309,7 +316,11 @@ export function mountPdfSurface(
 
   const pages: PdfSurfacePages = {
     current: () => (view ? view.state.cur + 1 : 1),
-    furthest: () => furthestPage,
+    furthest() {
+      if (!view?.state.laid) return 0;
+      const { layout, els, ch } = view.state;
+      return pageAt(layout, els.scroll.scrollTop + Math.max(0, ch - READ_EDGE)) + 1;
+    },
     total: () => doc?.pageCount ?? 0,
     subscribe(listener) {
       pageListeners.add(listener);

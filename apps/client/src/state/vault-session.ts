@@ -32,7 +32,7 @@ import { enterVault, leaveVault } from "./kernel";
 import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
 import { captureOpenSpots, flushSpots, loadSpots } from "./resume";
-import { flushReadProgress } from "../ui/read-progress";
+import { flushReadProgress, loadReadProgress } from "../ui/read-progress";
 import { reloadWithNotice } from "../ui/intents";
 
 /// Ciò che l'apertura di un vault chiede alla shell che la compone.
@@ -260,7 +260,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // loro: `Promise.all` lo tiene fermo. Nessuna delle quattro può rifiutare —
     // tutte e quattro hanno il proprio `catch` dentro — quindi qui non c'è la
     // domanda «cosa resta a metà se una va storta».
-    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots()]);
+    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots(), loadReadProgress()]);
     if (!alive()) return;
     await synchronize();
     if (!alive()) return;

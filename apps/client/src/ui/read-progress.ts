@@ -1,30 +1,58 @@
-// Avanzamento di lettura nei PDF lunghi (`piano/cornice-margine`, T18):
-// dai 12 pagine in su ricorda la pagina più lontana raggiunta per ogni file
-// nello stato di vista `resume.read` (LRU 400 voci) e disegna `.rp-bar` sotto
-// il nome del file in `.ph-doc`.
+// Avanzamento di lettura nei PDF lunghi (`piano/cornice-margine`, T18): da 12
+// pagine in su ricorda per ogni file la pagina più lontana a cui ci si è
+// fermati, nello stato di vista `resume.read` (per vault, al più 400 voci), e
+// disegna `.rp-bar` sotto il nome del file nella testata del riquadro.
+import { pdfIdWithoutFragment } from "../editors/media/pdf-ids";
+import type { PdfSurfacePages } from "../editors/pdf/surface";
 import { api } from "../host/ipc";
 import { settings } from "../host/query";
 import { t } from "../i18n/strings";
+import { panes, type Pane } from "../state/document-controller-state";
 import { onEvent } from "../state/kernel";
 import { settingTouches } from "../state/setting-change";
-import { on } from "../state/store";
+import { allCommands, readBinding } from "./commands";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { setTooltip } from "./tooltip";
 
 export const RP_LONG = 12;
 export const RESUME_READ_KEY = "resume.read";
 const MAX_ENTRIES = 400;
+/// Fermarsi è non muoversi per questo tempo, lo stesso della ripresa: le pagine
+/// attraversate scorrendo non contano come lette.
+const REST_MS = 160;
 const SAVE_DEBOUNCE_MS = 2000;
 const SETTING_KEY = "files.read-progress";
 
+/// La testata di un riquadro che mostra un documento, e la superficie seguita.
+interface Head {
+  readonly pane: Pane;
+  readonly el: HTMLElement;
+  readonly doc: string;
+  /// Il percorso intero, che è il suggerimento della testata senza la riga.
+  readonly path: string;
+  name: string;
+  readonly pages: PdfSurfacePages | null;
+  readonly life: Lifetime;
+  rest: ReturnType<typeof setTimeout> | null;
+}
+
 const maxPageByDoc = new Map<string, number>();
 const pageCountByDoc = new Map<string, number>();
+const heads = new Map<string, Head>();
 
 let enabled = true;
 let dirty = false;
+/// Finché lo stato del vault non è stato letto bene non si scrive: un guasto di
+/// lettura non deve costare le pagine già ricordate.
+let writable = false;
 let generation = 0;
 let saveLife: Lifetime | null = null;
-let refreshHeads: (() => void) | null = null;
+let writing: Promise<void> = Promise.resolve();
+
+function cancelSave(): void {
+  saveLife?.close();
+  saveLife = null;
+}
 
 function scheduleSave(): void {
   if (saveLife) return;
@@ -33,89 +61,116 @@ function scheduleSave(): void {
   const id = setTimeout(() => {
     if (saveLife === life) saveLife = null;
     life.close();
-    void flushReadProgress().catch(() => {});
+    void save().catch(() => {});
   }, SAVE_DEBOUNCE_MS);
   life.add(() => clearTimeout(id));
 }
 
-export async function flushReadProgress(): Promise<void> {
-  saveLife?.close();
-  saveLife = null;
-  if (!dirty) return;
-  dirty = false;
-  await api.setViewState(RESUME_READ_KEY, {
-    v: 1,
-    max: [...maxPageByDoc.entries()],
+/// Le scritture vanno in fila: una lenta non rimette il valore di prima.
+function save(): Promise<void> {
+  cancelSave();
+  const mine = generation;
+  const next = writing.catch(() => {}).then(async () => {
+    if (!dirty || !writable || mine !== generation) return;
+    dirty = false;
+    try {
+      await api.setViewState(RESUME_READ_KEY, { v: 1, max: [...maxPageByDoc] });
+    } catch (error) {
+      if (mine === generation) dirty = true;
+      throw error;
+    }
   });
+  writing = next;
+  return next;
 }
 
-export async function loadReadProgress(): Promise<void> {
-  const token = ++generation;
-  saveLife?.close();
-  saveLife = null;
-  dirty = false;
-  maxPageByDoc.clear();
-  try {
-    const raw = await api.viewState(RESUME_READ_KEY);
-    if (token !== generation) return;
-    if (raw && typeof raw === "object") {
-      const parsed = raw as { v?: unknown; max?: unknown };
-      if (parsed.v === 1 && Array.isArray(parsed.max)) {
-        for (const entry of parsed.max) {
-          if (
-            Array.isArray(entry) &&
-            typeof entry[0] === "string" &&
-            typeof entry[1] === "number" &&
-            Number.isFinite(entry[1]) &&
-            entry[1] > 0
-          ) {
-            maxPageByDoc.set(entry[0], Math.floor(entry[1]));
-          }
-        }
-      }
-    }
-  } catch {
-    // Ignora errori di lettura stato di vista.
+/// Salva subito, con la pagina su cui ci si trova adesso: si chiama prima di
+/// chiudere il vault o la finestra.
+export async function flushReadProgress(): Promise<void> {
+  for (const head of [...heads.values()]) if (head.rest !== null) settle(head);
+  await save();
+}
+
+function dropOldest(): void {
+  while (maxPageByDoc.size > MAX_ENTRIES) {
+    const oldest = maxPageByDoc.keys().next().value;
+    if (oldest === undefined) return;
+    maxPageByDoc.delete(oldest);
   }
-  refreshHeads?.();
+}
+
+function readStored(raw: unknown): void {
+  if (!raw || typeof raw !== "object") return;
+  const { v, max } = raw as { v?: unknown; max?: unknown };
+  if (v !== 1 || !Array.isArray(max)) return;
+  for (const entry of max as unknown[]) {
+    if (!Array.isArray(entry)) continue;
+    const [doc, page] = entry as unknown[];
+    if (typeof doc !== "string" || !doc || typeof page !== "number" || !Number.isFinite(page) || page < 1) continue;
+    maxPageByDoc.set(doc, Math.floor(page));
+  }
+  dropOldest();
+}
+
+/// Legge le pagine del vault appena aperto. Lo chiama l'apertura del vault
+/// prima di disegnare i riquadri, come per la ripresa (`loadSpots`).
+export async function loadReadProgress(): Promise<void> {
+  const mine = ++generation;
+  cancelSave();
+  // I riquadri a schermo sono ancora quelli del vault di prima: non devono
+  // scrivere le loro pagine in quello nuovo. Il disegno li riaggancia.
+  for (const id of [...heads.keys()]) forget(id);
+  maxPageByDoc.clear();
+  pageCountByDoc.clear();
+  dirty = false;
+  writable = false;
+  const [stored] = await Promise.all([
+    api.viewState(RESUME_READ_KEY).then(
+      (value) => ({ value: value as unknown }),
+      () => null,
+    ),
+    rereadSetting(),
+  ]);
+  if (mine !== generation) return;
+  if (stored) {
+    writable = true;
+    readStored(stored.value);
+  }
+  paintAll();
 }
 
 async function rereadSetting(): Promise<void> {
   try {
     const entry = (await settings()).find((e) => e.spec.key === SETTING_KEY);
     if (!entry) return;
-    const next = entry.value !== false;
-    if (next !== enabled) {
-      enabled = next;
-      refreshHeads?.();
-    }
+    enabled = entry.value !== false;
+    paintAll();
   } catch {
     // Mantiene l'ultimo valore letto.
   }
 }
 
-/// Aggiorna la pagina più lontana raggiunta per un documento (solo in avanti).
+/// Ci si è fermati a `farPage`: la pagina ricordata va solo in avanti.
 export function recordReadPage(doc: string, farPage: number, pageCount: number): void {
   if (!Number.isFinite(farPage) || !Number.isFinite(pageCount) || pageCount <= 0) return;
   pageCountByDoc.set(doc, Math.floor(pageCount));
   const far = Math.floor(farPage);
-  if (far <= 0) return;
-  const prev = maxPageByDoc.get(doc) ?? 0;
-  if (far > prev) {
+  // I PDF corti non hanno la riga: non tolgono il posto a quelli lunghi.
+  if (far > 0 && pageCount >= RP_LONG) {
+    const known = maxPageByDoc.get(doc) ?? 0;
+    // In fondo va anche chi non avanza: è il file letto più di recente.
     maxPageByDoc.delete(doc);
-    maxPageByDoc.set(doc, far);
-    while (maxPageByDoc.size > MAX_ENTRIES) {
-      const oldest = maxPageByDoc.keys().next().value;
-      if (oldest === undefined) break;
-      maxPageByDoc.delete(oldest);
+    maxPageByDoc.set(doc, Math.max(known, far));
+    dropOldest();
+    if (far > known) {
+      dirty = true;
+      scheduleSave();
     }
-    dirty = true;
-    scheduleSave();
   }
-  refreshHeads?.();
+  paintAll();
 }
 
-/// Percentuale letta di un PDF lungo (`0` se sotto 12 pagine, mai letto o spento).
+/// Percentuale letta di un PDF lungo (`0` sotto 12 pagine, mai letto o spento).
 export function readProgressPercent(doc: string, pageCount: number): number {
   if (!enabled || pageCount < RP_LONG) return 0;
   const far = maxPageByDoc.get(doc) ?? 0;
@@ -123,78 +178,153 @@ export function readProgressPercent(doc: string, pageCount: number): number {
   return Math.max(1, Math.round(Math.min(1, far / pageCount) * 100));
 }
 
-/// Percentuale letta usando il conteggio pagine noto per `doc` (per il commutatore `.sw-read`).
-export function readProgressForDoc(doc: string): number {
-  return readProgressPercent(doc, pageCountByDoc.get(doc) ?? 0);
+/// Quante pagine ha un PDF e quanto se n'è letto, per la tavola dei file
+/// aperti. `null` finché il file non è stato aperto in questa sessione: il
+/// numero delle pagine lo sa solo il lettore.
+export function readingOf(path: string): { readonly pages: number; readonly pct: number } | null {
+  const doc = pdfIdWithoutFragment(path);
+  const pages = pageCountByDoc.get(doc);
+  return pages === undefined ? null : { pages, pct: readProgressPercent(doc, pages) };
 }
 
-/// Applica o rimuove `.rp-bar` dentro `.ph-doc` per un documento.
-export function updateReadProgressHead(phDoc: HTMLElement, doc: string, title: string): void {
-  const count = pageCountByDoc.get(doc) ?? 0;
-  const pct = readProgressPercent(doc, count);
-  let bar = phDoc.querySelector<HTMLElement>(":scope > .rp-bar");
+function paint({ el, doc, path, name }: Head): void {
+  const pct = readProgressPercent(doc, pageCountByDoc.get(doc) ?? 0);
   if (pct <= 0) {
-    if (bar) bar.remove();
-    if (phDoc.dataset.rpOrigLabel !== undefined) {
-      if (phDoc.dataset.rpOrigLabel === "") phDoc.removeAttribute("aria-label");
-      else phDoc.setAttribute("aria-label", phDoc.dataset.rpOrigLabel);
-      delete phDoc.dataset.rpOrigLabel;
-    }
+    if (clearBar(el)) setTooltip(el, path);
     return;
   }
-  if (phDoc.dataset.rpOrigLabel === undefined) {
-    phDoc.dataset.rpOrigLabel = phDoc.getAttribute("aria-label") ?? "";
-  }
+  let bar = el.querySelector<HTMLElement>(":scope > .rp-bar");
   if (!bar) {
     bar = document.createElement("i");
     bar.className = "rp-bar";
     bar.setAttribute("aria-hidden", "true");
-    phDoc.append(bar);
+    el.append(bar);
   }
   bar.style.setProperty("--rp", `${pct}%`);
-  phDoc.setAttribute("aria-label", t("legato.read.label", { title, pct }));
-  setTooltip(phDoc, t("legato.read.tip", { pct }));
+  // Un `div` senza ruolo non può avere un nome.
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-label", t("legato.read.label", { title: name, pct }));
+  const keys = readBinding(allCommands().find((entry) => entry.id === "shell.tab.recent")?.binding);
+  setTooltip(el, t("legato.read.tip", { pct }), { tasti: keys || undefined, lunga: path });
 }
 
-export function mountReadProgress(lifetime: Lifetime, root: ParentNode = document): void {
-  const syncAll = (): void => {
-    for (const phDoc of root.querySelectorAll<HTMLElement>(".ph-doc[data-doc]")) {
-      const doc = phDoc.dataset.doc;
-      if (!doc) continue;
-      const title = phDoc.dataset.title ?? doc;
-      updateReadProgressHead(phDoc, doc, title);
-    }
-  };
-  refreshHeads = syncAll;
+function clearBar(el: HTMLElement): boolean {
+  const bar = el.querySelector(":scope > .rp-bar");
+  if (!bar) return false;
+  bar.remove();
+  el.removeAttribute("role");
+  el.removeAttribute("aria-label");
+  return true;
+}
 
-  lifetime.add(on("vault", () => void loadReadProgress()));
-  lifetime.add(on("layout", syncAll));
+function paintAll(): void {
+  for (const [id, head] of [...heads]) {
+    if (panes.get(id) === head.pane) paint(head);
+    else forget(id);
+  }
+}
+
+function forget(id: string): void {
+  heads.get(id)?.life.close();
+  heads.delete(id);
+}
+
+/// Ci si è fermati: vale la pagina che si vede adesso.
+function settle(head: Head): void {
+  if (head.rest !== null) clearTimeout(head.rest);
+  head.rest = null;
+  const { pane, pages, doc } = head;
+  if (!pages || panes.get(pane.id) !== pane || heads.get(pane.id) !== head) return;
+  recordReadPage(doc, pages.furthest(), pages.total());
+}
+
+function pagesOf(pane: Pane, path: string): PdfSurfacePages | null {
+  // Durante un cambio di file la testata è già del nuovo e la superficie no.
+  if (pane.shown?.k !== "doc" || pane.shown.doc !== path) return null;
+  return (pane.surface as { pages?: PdfSurfacePages } | null)?.pages ?? null;
+}
+
+/// Disegna la riga nella testata di `pane` e segue le pagine del suo PDF. La
+/// chiama ogni disegno della testata; `path` è `null` per ciò che non è un file.
+export function drawReadProgress(pane: Pane, el: HTMLElement, path: string | null, name: string): void {
+  if (path === null || !pdfIdWithoutFragment(path).toLowerCase().endsWith(".pdf")) {
+    forget(pane.id);
+    clearBar(el);
+    return;
+  }
+  const pages = pagesOf(pane, path);
+  const known = heads.get(pane.id);
+  if (known && known.pane === pane && known.el === el && known.path === path && known.pages === pages) {
+    known.name = name;
+    paint(known);
+    return;
+  }
+  forget(pane.id);
+  const life = openLifetime();
+  const head: Head = { pane, el, doc: pdfIdWithoutFragment(path), path, name, pages, life, rest: null };
+  heads.set(pane.id, head);
+  if (pages) {
+    const moved = (): void => {
+      const total = pages.total();
+      if (total <= 0) return;
+      if (pageCountByDoc.get(head.doc) !== total) {
+        pageCountByDoc.set(head.doc, total);
+        paintAll();
+      }
+      if (head.rest !== null) clearTimeout(head.rest);
+      head.rest = setTimeout(() => settle(head), REST_MS);
+    };
+    life.add(pages.subscribe(moved));
+    life.add(() => {
+      if (head.rest !== null) clearTimeout(head.rest);
+      head.rest = null;
+    });
+    moved();
+  }
+  paint(head);
+}
+
+/// Il PDF ha cambiato nome o cartella: la pagina lo segue.
+function moveEntry(from: string, to: string): void {
+  const page = maxPageByDoc.get(from);
+  const count = pageCountByDoc.get(from);
+  if (count !== undefined) {
+    pageCountByDoc.delete(from);
+    pageCountByDoc.set(to, count);
+  }
+  if (page === undefined) return;
+  maxPageByDoc.delete(from);
+  maxPageByDoc.set(to, Math.max(page, maxPageByDoc.get(to) ?? 0));
+  dirty = true;
+  scheduleSave();
+  paintAll();
+}
+
+export function mountReadProgress(lifetime: Lifetime): void {
   lifetime.add(
     onEvent("setting_changed", ({ key }) => {
-      if (settingTouches(key, (k) => k === SETTING_KEY)) {
-        void rereadSetting();
-      }
+      if (settingTouches(key, (k) => k === SETTING_KEY)) void rereadSetting();
     }),
   );
+  // Un'eliminazione invece non toglie la voce: un file ripristinato, o riscritto
+  // da un altro programma, ritrova la sua pagina; il tetto fa il resto.
+  lifetime.add(onEvent("document_renamed", ({ from, to }) => moveEntry(from, to)));
+  lifetime.add(onEvent("entry_renamed", ({ from, to }) => moveEntry(from, to)));
   lifetime.add(() => {
-    if (refreshHeads === syncAll) refreshHeads = null;
+    for (const id of [...heads.keys()]) forget(id);
+    cancelSave();
   });
-  void rereadSetting();
-  void loadReadProgress();
 }
 
-export function _setReadProgressEnabledForTest(value: boolean): void {
-  enabled = value;
-  refreshHeads?.();
-}
-
+/** Solo per i test: come una finestra appena aperta. */
 export function _resetReadProgressForTest(): void {
-  saveLife?.close();
-  saveLife = null;
-  dirty = false;
+  cancelSave();
+  for (const id of [...heads.keys()]) forget(id);
   generation++;
   enabled = true;
+  dirty = false;
+  writable = false;
+  writing = Promise.resolve();
   maxPageByDoc.clear();
   pageCountByDoc.clear();
-  refreshHeads = null;
 }

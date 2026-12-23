@@ -43,6 +43,12 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
     "M13 3.75v3.5a2 2 0 0 0 2 2h3.5",
     "M5.5 12.25h13M5.5 16.25h13M10.5 12.25v8",
   ],
+  // Le pagine di un PDF nella tavola dei file aperti (`icons.js`, `pdf`).
+  "f-pdf": [
+    "M13 3.75H8.5a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3V9.25",
+    "M13 3.75v3.5a2 2 0 0 0 2 2h3.5",
+    "M8.75 13.25h6.5M8.75 16.5h4",
+  ],
   // Il menu del vault del simulatore (`menus.js` 5; figure in `icons.js` 80 e
   // `dialoghi.js` 62–63): «Rinomina il vault…», «Importa note…», «Esporta il vault…».
   pencil: ["M5 19l.85-3.85L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.85 18.15z"],
