@@ -397,10 +397,11 @@ export function mountGrid(
     selectedText: () => engine.selectedText(),
     setReadOnly: (readOnly) => {
       shellReadOnly = readOnly;
-      // Una formula che si prova, e ciò che si è premuto dopo, sono di prima
-      // del blocco: entrano, e il foglio si chiude dietro di loro. Se la
-      // formula è rifiutata il blocco vale lo stesso.
-      if (readOnly && engine.holding()) engine.afterHeld(applyReadOnly, applyReadOnly);
+      // Il testo della cella aperta, una formula che si prova e ciò che si è
+      // premuto dopo sono di prima del blocco: entrano, e il foglio si chiude
+      // dietro di loro. Se la formula è rifiutata il blocco vale lo stesso, e
+      // il motore ne ridice il testo.
+      if (readOnly && (engine.holding() || engine.editingDraft() !== null)) engine.afterHeld(applyReadOnly, applyReadOnly);
       else applyReadOnly();
     },
     setTheme: (theme) => {

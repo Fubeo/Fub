@@ -88,14 +88,27 @@ export const sessionMethods = {
     for (const step of this._redo) step.journaled = false;
   },
 
-  /// Annulla o ripeti del documento, nella sessione a comandi.
-  _documentHistory(this: GridEngine, id: typeof UNDO | typeof REDO): boolean {
+  /// Annulla (`undo`) o Ripeti (`null`) dalla barra con una cella aperta: come
+  /// ogni comando, prima la confermano. Annulla toglie così il testo appena
+  /// entrato, e Ripeti lo riporta; dopo un testo nuovo invece non c'è più niente
+  /// da ripetere. Vero se il passo non va fatto adesso: la formula si prova
+  /// (rifiutata resta aperta), o non c'è più niente da ripetere.
+  _closesFirst(this: GridEngine, undo: (() => void) | null): boolean {
+    const editing = this._editing;
+    if (!editing) return false;
+    if (this._triedFirst(undo ?? (() => {}))) return true;
+    this._finishEditing(true, "input", false);
+    return undo === null && editing.draft !== editing.original;
+  },
+
+  /// Annulla o ripeti del documento, nella sessione a comandi. `refused` come
+  /// in `_undoAfter`.
+  _documentHistory(this: GridEngine, id: typeof UNDO | typeof REDO, refused?: number): boolean {
     // Mentre la cartella si riapre (dopo un salvataggio) il passo va in coda,
     // e arriva alla sessione nuova.
     if (this._readOnly) this._noticeReadOnly();
     if ((!this._bytes && !this._bytesOpening) || this._readOnly || !this._serves(id)) return false;
-    this._finishEditing(false, "input", false);
-    this._give(id, "{}", true);
+    this._give(id, "{}", true, undefined, undefined, undefined, undefined, undefined, undefined, refused);
     return true;
   },
 
@@ -125,6 +138,9 @@ export const sessionMethods = {
   /// quelle scritte mentre si apre partono dopo di lei.
   _openWorkbook(this: GridEngine, journal: string, reset: boolean): void {
     const epoch = ++this._bytesEpoch;
+    const base = this._currentBase();
+    if (reset) this._layout.reset(base, journal);
+    else this._layout.reopen(base, this._journal, journal, Boolean(this._options.writing?.()), () => shownWindows(this._windows, this._sheet().id));
     // Con una cella aperta, il foglio come si vede adesso: la riapertura dice
     // se le sue celle sono cambiate, oltre a quella che si scrive.
     const shown = !reset && this._editing ? shownWindows(this._windows, this._sheet().id) : null;
@@ -141,6 +157,7 @@ export const sessionMethods = {
       this._heldHistory = [];
       this._dropLeap(true);
       this._leapNotice = null;
+      this._leapText = null;
     }
     // Una sessione nuova del provider non ha la history di quella di prima:
     // i passi si annullano con le loro patch (un salvataggio ha messo il
@@ -192,6 +209,7 @@ export const sessionMethods = {
         const disk = isErrorKind(error, "conflict") ? await this._options.diskRevision?.().catch(() => null) : null;
         if (!disk || disk === base || this._destroyed || epoch !== this._bytesEpoch) throw error;
         session = await host.openGridBytes(surface.id, doc, journal, disk);
+        this._layout.outside(shownWindows(this._windows, this._sheet().id), journal);
       }
       opened = { surface: surface.id, instance: session.instance };
       validateBytesSession(session);
@@ -210,7 +228,9 @@ export const sessionMethods = {
       const state: BytesState = { surface: surface.id, instance: session.instance, session };
       const windows = await this._readBytesWindows(state, sheet.id, !top, []);
       if (this._destroyed || epoch !== this._bytesEpoch) return;
+      this._layout.opened(journal, shownWindows(windows, sheet.id), this._editing?.coordinate);
       this._confirm(journal);
+      const seen = this._layout.shown;
       opened = null;
       this._bytes = state;
       this._shownSession = session;
@@ -221,10 +241,14 @@ export const sessionMethods = {
       this._options.onCommands?.();
       this._bytesConflicts = session.conflicts.length;
       this._lost = false;
-      this._bytesMessage = this._saidOpening;
+      // Un testo non entrato poco prima resta detto, finché non si fa altro.
+      const refused = this._refusedSaid?.given === this._given ? this._refusedSaid.message : null;
+      this._bytesMessage = this._saidOpening ?? refused;
       this._saidOpening = null;
       this._root.dataset.gridProtocol = "v2";
       this._showView(sheet.id, top);
+      // Le celle spostate da fuori: ciò che si è premuto era del foglio di prima.
+      if (!reset && seen !== this._layout.shown && this._leaping?.next.length) this._loseLeap(this._leaping);
       this._afterRewrite(top, shown);
       this._refreshFilter();
       this._followMedia();
@@ -235,6 +259,8 @@ export const sessionMethods = {
       this._heldHistory = [];
       for (const [index, step] of held.entries()) {
         if (!(await this._awaitWriting()) && !this._destroyed && epoch === this._bytesEpoch) {
+          // Una scrittura di prima non è entrata: ne toglierebbe una più vecchia.
+          if (this._refused.count !== step.refused) continue;
           await this._giveNow(step.command, true, epoch, this._editEpoch, this._carriedTicket, step.moves);
           continue;
         }
@@ -445,7 +471,10 @@ export const sessionMethods = {
       const now = performance.now();
       this._unread = [...this._unread.filter(({ at }) => now - at < UNREAD_MS), { refused, at: now }];
     }
-    return text === null ? reason : joinNotices(reason, t("grid.workbook.refused_text", { text }));
+    if (text === null) return reason;
+    const message = joinNotices(reason, t("grid.workbook.refused_text", { text }));
+    this._refusedSaid = { message, given: this._given };
+    return message;
   },
 
   _refuseWrite(this: GridEngine, message: string, text: string | null): void {
@@ -496,12 +525,18 @@ export const sessionMethods = {
   /// volte va con l'ultima.
   async _rewriteCarried(this: GridEngine, carried: readonly GridRequestPatch[], epoch: number): Promise<void> {
     const last = new Map<string, GridRequestPatch>();
+    // Se le celle possono essersi spostate resta il testo, detto.
+    const gone = carried.filter((patch) => this._layout.stale(patch));
+    if (gone.length) this._refuseWrite(t("grid.draft.moved"), refusedText(gone, this._decimal));
     for (const patch of carried) {
+      if (this._layout.stale(patch)) continue;
       const key = `${patch.cell.sheet}\u0000${patch.cell.row}\u0000${patch.cell.column}`;
       last.delete(key);
       last.set(key, { cell: { ...patch.cell }, before: null, after: patch.after });
     }
     const patches = [...last.values()];
+    if (!patches.length) return;
+    this._layout.stamp(...patches);
     const sheet = this._sheet();
     for (const patch of patches) {
       const position = patch.cell.sheet === sheet.id ? positionOf(sheet, patch.cell) : null;
@@ -518,6 +553,7 @@ export const sessionMethods = {
     const journal = parseGridJournal(text);
     this._confirmedJournal = text;
     this._confirmedCommands = journal.commands.length > 0;
+    this._layout.confirm(journal.commands);
     return journal;
   },
 
@@ -557,6 +593,7 @@ export const sessionMethods = {
     if (!host || !state || !current()) return;
     let confirmed: GridJournal;
     try {
+      if (patches.some((patch) => this._layout.stale(patch))) throw new Error(t("grid.draft.moved"));
       const commit = await host.applyGridBytes(state.surface, state.instance, { revision: state.session.revision, patches });
       if (!current()) return;
       confirmed = this._confirm(applySourceEdit(this._confirmedJournal, commit.edit));

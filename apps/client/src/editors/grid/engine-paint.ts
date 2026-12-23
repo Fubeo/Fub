@@ -11,7 +11,8 @@ import { cellRoles } from "./card-roles";
 import { rectPieces, type Bands, type MarkPart, type Rect } from "./marks";
 import { horizontalOf, iconOf, paintBorders, paintCell, spills } from "./paint";
 import { morphChildren, placeInOrder, setAttributeIfChanged, syncAttributes } from "./dom-sync";
-import { cellKey } from "./workbook";
+import { t } from "../../i18n/strings";
+import { cellKey, shownText } from "./workbook";
 import {
   axisLayout,
   commonSize,
@@ -181,12 +182,10 @@ export const paintMethods = {
         this._mountCellEditor(editing.position, cell);
         this._positionEditor(editing.position);
       } else {
-        this._editing = null;
-        this._cellEditorHost.hidden = true;
-        this._cellEditorHost.setAttribute("aria-hidden", "true");
-        this._editorForReaders(null);
-        this._plane.append(this._cellEditorHost);
-        this._pendingChanged();
+        // Nascosta da fuori (un filtro, una riga nascosta da un comando in
+        // volo): il testo non ha più dove stare, e si dice.
+        this._finishEditing(false, "input", false);
+        if (editing.draft !== editing.original) this._refuseWrite(t("grid.draft.hidden"), shownText(editing.draft));
       }
     }
     const active = this._active();
