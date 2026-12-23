@@ -5,6 +5,7 @@
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
 - lieve · Documenti Word molto lunghi: ogni lettera costa 200 ms nel motore su 15.000 paragrafi (circa 500 pagine), 17 ms su 1.000 (misurato il 23 dicembre col motore vero, senza interfaccia): la battuta si vede in ritardo. Trovare che cosa si rifà da capo a ogni tasto
 - lieve · Documenti Word: cambiando orientamento e tornando subito indietro, a volte una pagina che sta sbiadendo salta di 45 px (`documenti-carta-verso` del banco del movimento, regola 4: rossa in CI su 54c75ac1d e due volte su due sul PC di prova, verde quattro su quattro in un'altra corsa e sulla versione dopo). Dipende da quando risponde il motore: capire se il salto è dell'app (`editors/documenti/surface.ts`) o di come il banco lo misura
+- lieve · Vecchie foto di confronto nella storia del progetto: 2,3 GB su 2,5 (misurato il 23 dicembre), codice e resto circa 190 MB. Prima tenere le foto nuove fuori dalla storia del codice, poi togliere una volta sola le vecchie, a rami chiusi e con una copia di sicurezza: riscrive main, quindi il passo finale lo fa il manutentore
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -76,10 +77,12 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
 
-- lieve · Disegno: il livello corrente senza un id si ritrova per posto, e dopo un testo arrivato da fuori può essere un altro: si disegna lì, e i comandi sui livelli agiscono su quello. È condiviso fra i riquadri (`chosenIn` in `spatial/tools/editor/controls.ts`; letto, da provare)
-
-- lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma; disegno: spegnere il motore vettoriale da Componenti chiude la sessione senza registrare un tracciato aperto (`editors/spatial/motore/apertura.ts`, letto nel codice)
-- lieve · Chiudendo o ricaricando Fub restano scoperti: i campi del disegno «Completo» che scrivono attraverso il motore (il nome di una tavola), una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
+- lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma
+- lieve · Disegno «Completo»: ciò che è scritto a metà in un campo delle sezioni (nome, misura di una tavola) sparisce se arriva un testo da fuori, perché le sezioni si rifanno (`createSezioniList` in `spatial/tools/resources-panel.ts`): prima le tavole vanno riconosciute per id e non per posto
+- lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)
+- lieve · Disegno «Completo»: ciò che si incolla, un simbolo inserito e una forma o un grafico fatti con un clic vanno nel livello più alto visibile e libero, non in quello corrente, con o senza id: quei comandi non dicono il livello (`famiglie/mod.rs` del motore; letto, da provare)
+- lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
+- lieve · Chiudendo o ricaricando Fub restano scoperti: una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 - lieve · Tutto Fub, app Linux: nella casella di testo e nella linguetta di un foglio, nella scheda del margine e nel testo Excalidraw Ctrl+Z non annulla (WebKitGTK lo lascia a `ui/keyboard.ts`, e quei campi fermano il tasto)
 - lieve · Banco: i casi della forma ferma (numero di una Base, casella e linguetta del foglio, gruppi e titoli della lavagna, Excalidraw, nome nella testata, Word) diventano fissi in `bench/cursore-fermo.mjs`, accanto alle note
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni

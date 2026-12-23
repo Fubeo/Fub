@@ -136,7 +136,7 @@ export function passoDiStile(voce: VoceDiStile, carattere: CarattereDelTesto, st
 async function leggi(dipendenze: DipendenzeComando, id: string, value: unknown): Promise<unknown> {
   const sessione = await dipendenze.motore?.pronta(ATTESA_MOTORE_MS);
   if (sessione === null || sessione === undefined || dipendenze.vita.closed) return null;
-  const esito = await sessione.comando({ id: `disegno.${id}`, selection: [], value, preview: false });
+  const esito = await sessione.comando({ id: `disegno.${id}`, selection: [], value, preview: false }, { nonScrive: true });
   if (esito === null || dipendenze.vita.closed || "kind" in esito || esito.refused !== null) return null;
   return esito.reading ?? null;
 }

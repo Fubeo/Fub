@@ -199,6 +199,7 @@ export function installColoriMotore(ctx: EditorContext, scriviDaSe: (id: FieldId
       console.error(error);
     });
     ultimo = done;
+    void porta.inViaggio?.segue(done);
     return null;
   };
   ctx.coloreDalMotore = coloreDalMotore;

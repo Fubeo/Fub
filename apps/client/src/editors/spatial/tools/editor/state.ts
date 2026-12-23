@@ -2,6 +2,7 @@
 // (`../editor.ts`): lavora sul contesto che i pezzi condividono.
 
 import { followIsolation } from "./follow-isolation";
+import { followLayer } from "./follow-layer";
 import { textFollower } from "./follow-text";
 import { DEFAULT_PEN, type PenId, type SavedPen } from "../../../../ink/pens";
 import { resolvedLanguage } from "../../../../i18n/strings";
@@ -139,9 +140,12 @@ export interface StateContext {
   /// per il documento di prima non entra in quello nuovo.
   loads: number;
   /// Il livello corrente scelto, dal livello Standard: la sua chiave, e il
-  /// suo posto fra i figli della radice per ritrovarlo quando la chiave non
-  /// c'è più. `null` finché nessuno ne sceglie uno. Legge e scrive `livello`.
+  /// testo in cui vale (`follow-layer.ts`). `null` finché nessuno ne sceglie
+  /// uno. Legge e scrive `livello`.
   chosen: LivelloScelto | null;
+  /// Il livello corrente del disegno appena cambiato: diventa `chosen` quando la
+  /// superficie si rinfresca, e chi ascolta trova già la scena nuova.
+  chosenNext: LivelloScelto | null;
   /// La cella del livello corrente del disegno, condivisa dagli editor sullo
   /// stesso documento (`livello-corrente.ts`).
   livello: CellaLivello;
@@ -304,6 +308,9 @@ export function installState(ctx: EditorContext): void {
     const followed = (keys: readonly string[]): string[] => keys.flatMap((key) => follow(key) ?? []);
     ctx.selection = followed(ctx.selection);
     followIsolation(ctx, follow);
+    followLayer(ctx, from.normalized, follow);
+    ctx.tree.follow(follow);
+    ctx.accessPanel.follow(follow);
     // Il gesto in corso nel motore, annullato, rimette la selezione di prima.
     if (ctx.current?.kind === "motore") ctx.current.before = followed(ctx.current.before);
   };
@@ -373,6 +380,7 @@ export function installState(ctx: EditorContext): void {
   // non la svuota.
   const cella = options.livello ?? cellaLivello();
   ctx.livello = cella;
+  ctx.chosenNext = null;
   Object.defineProperty(ctx, "chosen", {
     get: () => cella.get(),
     set: (scelto: LivelloScelto | null) => cella.set(scelto),

@@ -69,7 +69,9 @@ chiesto da una persona chiude prima il tracciato (o il testo che si scrive)
 com'è, in un passo; una lettura di un pannello (`chiama` di
 `completo/esegui.ts`, `OpzioniComando.lettura` di `motore/sessione.ts`)
 invece aspetta che si chiuda: un pannello che si rifà dopo il clic non chiude
-il testo appena cominciato. Con la
+il testo appena cominciato. Una lettura che serve a un comando appena chiesto
+non può aspettare (`OpzioniComando.nonScrive`): chiude il tracciato come un
+comando, ma chi chiude Fub non la conta fra le modifiche. Con la
 Selezione diretta lo stato porta i punti scelti (`DrawingToolState.anchors`).
 Il doppio clic segue VectorCraft: giù, su, giù, su e poi un evento
 `double_click` a parte. `gesti.ts` lo riconosce al secondo rilascio di uno

@@ -61,7 +61,7 @@ const PUNTO = `<text id="ot1t1t1t1" x="40" y="200" fill="#000000" font-family="I
 const SOURCE = doc(`${LAYER}${AREA}${PUNTO}</g>`);
 
 /// Un motore che c'è e non risponde mai: al campo basta che ci sia.
-const MOTORE = { adesso: () => null, pronta: () => new Promise(() => undefined), assente: () => null } as unknown as MotoreDelDisegno;
+const MOTORE = { adesso: () => null, pronta: () => new Promise(() => undefined), assente: () => null, quandoCambia: () => () => undefined } as unknown as MotoreDelDisegno;
 
 let host: HTMLElement;
 let owner: Lifetime;

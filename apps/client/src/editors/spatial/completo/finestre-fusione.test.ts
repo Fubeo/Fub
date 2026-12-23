@@ -94,7 +94,7 @@ describe("la finestra delle Opzioni fusione… (riga ui.blendOptions)", () => {
       dalDisegno: { spacing: "steps", steps: 7, distance: 10, orientation: "path", easingType: "easeOut", ramp: 40, colorShift: -25 },
     });
     expect(comando).toHaveBeenCalledTimes(1);
-    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "object.blend.info", selection: ["f1"] }));
+    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "object.blend.info", selection: ["f1"] }), { nonScrive: true });
     c.chiudi();
   });
 

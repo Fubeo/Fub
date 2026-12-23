@@ -21,6 +21,7 @@ import { INK_KEY, inkCopyKey, PAGE_SHEET } from "./constants";
 import { inlineChrome, type DrawChrome, type DrawPanelId, type DrawPanelPiece } from "./chrome/hosts";
 import { pannelliTab } from "./chrome/pannelli-tab";
 // La scheda Risorse (T10): il pannello, e i tipi del registro del Completo.
+import { dichiaraRifiutati } from "../campi-rifiutati";
 import { createResourcesPanel, type PannelloRisorse } from "../resources-panel";
 import type { Selezione, Sezioni, TavoleDocumento } from "../../completo/sezioni";
 import type { MotoreDelDisegno } from "../../motore/gesti";
@@ -168,6 +169,7 @@ export function installStage(ctx: EditorContext): void {
     selezione: selezioneSezioni,
   });
   resources.element.hidden = true;
+  dichiaraRifiutati([panel.element, resources.element], life);
   let completoAperto = false;
   dock.append(tree.element, panel.element, historyPanel.element, accessPanel.element, resources.element);
   header.append(ctx.topStart, toolbar);

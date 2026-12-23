@@ -33,8 +33,10 @@ export interface ContestoCompleto {
   readonly registraFila: (strumento: string, costruisci: CostruisciFila) => void;
   /// Manda la voce `id` dell'indice (un comando del motore) con altri valori fissi, dal
   /// percorso unico di `esegui.ts` (T13, giro 2): la sezione «Allinea» lo usa per i pulsanti,
-  /// quella dei punti (T12, giro 4) coi punti scelti. Si risolve a giro finito.
-  readonly esegui: (id: string, valori?: Readonly<Record<string, unknown>>) => Promise<void>;
+  /// quella dei punti (T12, giro 4) coi punti scelti. Una voce con finestra la
+  /// apre; `senzaFinestra` manda il comando coi valori dati, quando li ha già un campo.
+  /// Si risolve a giro finito.
+  readonly esegui: (id: string, valori?: Readonly<Record<string, unknown>>, opzioni?: { readonly senzaFinestra?: boolean }) => Promise<void>;
 }
 
 /// Ciò che il file `index.ts` di una famiglia esporta di serie.

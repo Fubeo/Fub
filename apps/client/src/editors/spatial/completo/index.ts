@@ -9,6 +9,7 @@
 // `apri` porta l'indice e prepara il nucleo, e basta.
 
 import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricatore } from "./carica";
+import { perduta } from "../motore/in-viaggio";
 import { STRUMENTO_PENNELLO } from "../motore/pennello-tondo";
 import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
@@ -396,12 +397,19 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   const registraFila = (strumento: string, costruisci: CostruisciFila): void => {
     fileProprie.set(strumento, costruisci);
   };
+  /// Un comando già chiesto che aspetta ancora qualcosa (l'indice, lo stato, il
+  /// motore): chi chiude lo sa da subito. `lavoro` dà il perché, se non parte.
+  const inViaggio = (lavoro: Promise<string | null | void>): void => {
+    void (ctx.motore?.inViaggio?.segue(lavoro, (perche) => perche ?? null) ?? lavoro);
+  };
   // Un comando dell'indice con altri valori fissi, dal percorso unico (`eseguiVoce`): la
   // sezione «Allinea» lo usa per i suoi pulsanti. Il primo clic porta la famiglia della voce
   // (chunk e preparazione), come la finestra di un comando; dopo un errore il clic la riprova.
   // Il comando parte solo da una famiglia pronta. Chiuso il Completo, non parte.
   const eseguiPerId = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean } = {}): Promise<void> => {
     if (chiuso) return Promise.resolve();
+    // Chi chiude sa del comando prima che l'indice e la famiglia arrivino.
+    const partito = ctx.motore?.inViaggio?.parte();
     return indice().then(async (pronto) => {
       if (chiuso) return;
       const voce = pronto.voci.find((one) => one.id === id);
@@ -413,15 +421,19 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         // Il nome della voce, non della sezione: lo stesso percorso serve Allinea,
         // Elaborazione tracciati e Trasforma, ognuna con la sua famiglia.
         const chiave = stato.kind === "errore" && stato.perche === "no-memory" ? "draw.comando.nonPronto.memoria" : "draw.comando.nonPronto";
-        dipendenze.annuncia(t(chiave, { comando: nomeVoce(voce) }));
+        const frase = t(chiave, { comando: nomeVoce(voce) });
+        dipendenze.annuncia(frase);
+        partito?.(perduta(frase));
         return;
       }
       const fisso = (voce.chiamata as { readonly valore?: unknown }).valore;
       const base = typeof fisso === "object" && fisso !== null ? (fisso as Readonly<Record<string, unknown>>) : {};
       // Una sezione che manda il comando lo manda senza la finestra della voce (la rotazione, K6 T13 giro 3).
       const senza = opzioni.senzaFinestra === true ? { ...voce, finestra: false } : voce;
+      // Una finestra aspetta la persona: chi chiude non aspetta lei.
+      if (senza.finestra) partito?.();
       await lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: conValori(voce, base, valori) } });
-    });
+    }).finally(() => partito?.());
   };
   // L'ultima elaborazione andata (`object.pathfinder.*`, dalla sezione, dal menu o dai
   // tasti), che Ripeti Elaborazione tracciati rifà sugli oggetti scelti adesso (K6 T13,
@@ -661,7 +673,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     esegui: eseguiPerId,
     leggi: () => chiama(dipendenze, "disegno.document.inspect", { depth: 0 }, false).then((esito) => (esito === null || esito.refused !== null ? null : esito.reading)),
     preferenze: () => chiama(dipendenze, "disegno.prefs.get", {}, false).then((esito) => (esito === null || esito.refused !== null ? null : esito.reading)),
-    imposta: (chiave, valore) => void comandoDellaFila("disegno.prefs.set", { key: chiave, value: valore }, t("draw.trasforma.titolo"), undefined),
+    imposta: (chiave, valore) => inViaggio(comandoDellaFila("disegno.prefs.set", { key: chiave, value: valore }, t("draw.trasforma.titolo"), undefined)),
     riferimento: { indice: 4 },
   });
   // La sezione «Colore» (K6 T14, giro 1): riempimento e contorno, scambia, nessuno e di serie.
@@ -698,10 +710,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     esegui: () => {
       const ultimo = ultimoEffetto;
       if (ultimo === null || chiuso) return;
-      void indice().then((pronto) => {
+      inViaggio(indice().then((pronto) => {
         const voce = pronto.voci.find((una) => una.id === ultimo.id);
         if (voce !== undefined && !chiuso) void lancia(voce);
-      });
+      }));
     },
   });
   // Allinea a sinistra, al centro, a destra (Ctrl+Maiusc+L, C, R di VectorCraft): il comando della
@@ -715,19 +727,22 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       comando: "disegno.text.setRangeStyle",
       stato: () => null,
       esegui: () =>
-        void passoSulTesto(dipendenze, id).then((passo) => {
-          if (passo === null || dipendenze.vita.closed) return;
-          if ("perche" in passo) {
-            if (passo.perche === "famiglia") dipendenze.annuncia(t("draw.testo.facciaMancante", { famiglia: passo.famiglia, faccia: passo.faccia }));
-            else
-              void indice().then((pronto) => {
-                const voce = pronto.voci.find((una) => una.id === id);
-                if (voce !== undefined && !chiuso) dipendenze.annuncia(t("draw.comando.nonPronto", { comando: nomeVoce(voce) }));
-              });
-            return;
+        inViaggio(passoSulTesto(dipendenze, id).then(async (passo) => {
+          if (passo === null || dipendenze.vita.closed) return null;
+          if (!("perche" in passo)) {
+            await eseguiPerId("text.setRangeStyle", passo.valore, { senzaFinestra: true });
+            return null;
           }
-          return eseguiPerId("text.setRangeStyle", passo.valore, { senzaFinestra: true });
-        }),
+          if (passo.perche === "famiglia") {
+            dipendenze.annuncia(t("draw.testo.facciaMancante", { famiglia: passo.famiglia, faccia: passo.faccia }));
+            return null;
+          }
+          const voce = (await indice()).voci.find((una) => una.id === id);
+          if (voce === undefined || chiuso) return null;
+          const frase = t("draw.comando.nonPronto", { comando: nomeVoce(voce) });
+          dipendenze.annuncia(frase);
+          return perduta(frase);
+        })),
     });
   }
   for (const [id, justify] of ALLINEA_TESTO) {
@@ -834,7 +849,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     if (partenza === undefined || ctx.motore === null) return null;
     const sessione = await ctx.motore.pronta(ATTESA_MOTORE_FILA_MS);
     if (ctx.life.closed || sessione === null) return null;
-    const esito = await sessione.comando({ id: partenza.lettura, selection: [...(opzioni.tasti?.selezione() ?? [])], value: {} });
+    const esito = await sessione.comando({ id: partenza.lettura, selection: [...(opzioni.tasti?.selezione() ?? [])], value: {} }, { nonScrive: true });
     if (esito === null || "kind" in esito || esito.reading === undefined || esito.reading === null) return null;
     return partenza.campi(esito.reading);
   };
@@ -941,26 +956,27 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   const leggiPerLaFila = async (id: string, valore: unknown): Promise<unknown> => {
     const sessione = ctx.motore === null ? null : await ctx.motore.pronta(ATTESA_MOTORE_FILA_MS);
     if (ctx.life.closed || sessione === null) return null;
-    const esito = await sessione.comando({ id, selection: [], value: valore });
+    const esito = await sessione.comando({ id, selection: [], value: valore }, { nonScrive: true });
     if (esito === null || "kind" in esito) return null;
     return esito.reading ?? null;
   };
-  const comandoDellaFila = async (id: string, valore: unknown, etichetta: string, rileggi: (() => void) | undefined): Promise<void> => {
+  const comandoDellaFila = async (id: string, valore: unknown, etichetta: string, rileggi: (() => void) | undefined): Promise<string | null> => {
     const sessione = ctx.motore === null ? null : await ctx.motore.pronta(ATTESA_MOTORE_FILA_MS);
-    if (ctx.life.closed) return;
+    if (ctx.life.closed) return null;
     if (sessione === null) {
       dipendenze.annuncia(t("draw.window.unanswered"));
-      return;
+      return perduta(t("draw.window.unanswered"));
     }
     const esito = await sessione.comando({ id, selection: [...dipendenze.selezione()], value: valore });
-    if (ctx.life.closed) return;
+    if (ctx.life.closed) return null;
     if (esito === null || ("kind" in esito && esito.kind === "assente")) {
       dipendenze.annuncia(t("draw.window.unanswered"));
-      return;
+      return null;
     }
     // Gli argomenti rifiutati si dicono con la frase del motore; lo stato si rilegge lo stesso.
     applicaRisposta(esito, etichetta, dipendenze);
     rileggi?.();
+    return null;
   };
   // Una voce del menu o della ricerca: uno strumento lo sceglie l'editor; un
   // comando del motore parte dal percorso unico.
@@ -1036,12 +1052,12 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         if (propria?.comando !== undefined) {
           // Lo stato del suo comando, letto adesso: spento, il perché va detto e niente parte.
           const comando = propria.comando;
-          void statoComandi(ctx.motore, dipendenze.selezione()).then((stato) => {
+          inViaggio(statoComandi(ctx.motore, dipendenze.selezione()).then((stato) => {
             if (chiuso) return;
             const motivo = motivoDelComando(stato, comando);
             if (motivo === null) propria.esegui();
             else dipendenze.annuncia(motivo);
-          });
+          }));
         } else if (propria !== undefined) {
           if (propria.stato() === null) propria.esegui();
         } else if (opzioni.clientVoce?.(id) === null) opzioni.tasti?.client?.(id);
@@ -1180,7 +1196,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const propria = fileProprie.get(strumento);
       if (propria !== undefined && ctx.motore !== null) {
         const azioni = {
-          esegui: (id: string, valore: unknown, etichetta: string) => void comandoDellaFila(id, valore, etichetta, ambiente?.rileggi),
+          esegui: (id: string, valore: unknown, etichetta: string) => inViaggio(comandoDellaFila(id, valore, etichetta, ambiente?.rileggi)),
           leggi: (id: string, valore: unknown) => leggiPerLaFila(id, valore),
           annuncia: dipendenze.annuncia,
           opzione: cambia,

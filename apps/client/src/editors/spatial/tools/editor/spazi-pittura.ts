@@ -51,7 +51,7 @@ export function installSpaziPittura(ctx: EditorContext): void {
     const trovati: OverlayHandle[] = [];
     for (const id of ids) {
       // Un guasto del motore lascia senza gli spazi di quel gruppo, non senza il disegno.
-      const esito = await sessione.comando({ id: "livePaint.info", selection: [id], value: {} }).catch(() => null);
+      const esito = await sessione.comando({ id: "livePaint.info", selection: [id], value: {} }, { nonScrive: true }).catch(() => null);
       if (ctx.owner.closed || questo !== giro) return;
       if (esito !== null && !("kind" in esito)) trovati.push(...spaziDellaLettura(esito.reading));
     }

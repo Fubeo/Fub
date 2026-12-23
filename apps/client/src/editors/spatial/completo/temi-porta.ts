@@ -88,7 +88,7 @@ export function creaPortaTemi(dipendenze: DipendenzeTemi): PortaTemi {
     async elenco() {
       const s = await sessione();
       if (s === null) return { kind: "assente" };
-      const esito = await s.comando({ id: "disegno.colorTheme.list", selection: [], value: {}, preview: false });
+      const esito = await s.comando({ id: "disegno.colorTheme.list", selection: [], value: {}, preview: false }, { nonScrive: true });
       if (esito === null || "kind" in esito || dipendenze.vita.closed || esito.refused !== null) return { kind: "assente" };
       return { kind: "pronti", temi: temiDi(esito.reading) };
     },

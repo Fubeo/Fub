@@ -4,6 +4,7 @@
 
 import { DURATION, animate } from "../../../../moto";
 import { keyOf } from "../../describe";
+import { rivediAvviso } from "../../motore/livello-gesto";
 import { elementChildren } from "../../scene/model";
 import { t } from "../../strings";
 import { HANDLE_REACH_PX, LABEL_ROOM_PX } from "../../painter/overlay";
@@ -17,6 +18,7 @@ import type { LayerInfo } from "../hit";
 import { inLayer, rootLayers } from "../layers";
 import { ARRANGE_SHOWN, BAR_FEATURES } from "./constants";
 import type { EditorContext } from "./context";
+import { adottaLivello, livelloDi, scelto } from "./follow-layer";
 import { layerState, layerTitle, union } from "./helpers";
 import { statoFoglioVuoto } from "./foglio-vuoto";
 import { composingKey } from "../../../../kit/ime";
@@ -176,25 +178,15 @@ export function installControls(ctx: EditorContext): void {
 
   // --- Il livello corrente ---------------------------------------------------
 
-  /// Il livello scelto, se c'è ancora: per chiave; o allo stesso posto, se ha
-  /// perso l'id con annulla o se non l'aveva e l'ha ricevuto. Se se n'è
-  /// andato (cancellato da un altro riquadro, dal testo, da un altro
-  /// programma), `null`: si disegna nel livello in cima (`currentLayer`).
-  const chosenIn = (layers: readonly LayerInfo[]): LayerInfo | null => {
-    if (ctx.chosen === null) return null;
-    const { key, at } = ctx.chosen;
-    return layers.find((layer) => keyOf(layer) === key)
-      ?? layers.find((layer) => layer.path[0] === at && (layer.id === null || key.startsWith("@")))
-      ?? null;
-  };
-
   /// Il livello in cui si disegna, quando l'interfaccia offre i livelli:
-  /// quello scelto; se nessuno l'ha scelto, o se non c'è più, il più alto che
+  /// quello scelto (`follow-layer.ts`); se nessuno l'ha scelto, o se se n'è
+  /// andato o non si sa più quale sia (cancellato da un altro riquadro, dal
+  /// testo, da un altro programma), il più alto che
   /// si vede e non è bloccato, o il più alto. `null` se il disegno non ha
   /// livelli.
   function currentLayer(): LayerInfo | null {
     const layers = rootLayers(currentLayers());
-    const found = chosenIn(layers);
+    const found = livelloDi(ctx, ctx.chosen);
     if (found !== null) return found;
     for (let i = layers.length - 1; i >= 0; i--) if (!layers[i]!.locked && !layers[i]!.hidden) return layers[i]!;
     return layers[layers.length - 1] ?? null;
@@ -205,7 +197,7 @@ export function installControls(ctx: EditorContext): void {
   /// della radice che lo contiene.
   const choose = (chosen: LayerInfo): void => {
     const layer = chosen.path.length === 1 ? chosen : (rootLayers(currentLayers()).find((each) => each.path[0] === chosen.path[0]) ?? chosen);
-    ctx.chosen = { key: keyOf(layer), at: layer.path[0]! };
+    ctx.chosen = scelto(ctx, keyOf(layer));
     syncLayers();
   };
   ctx.choose = choose;
@@ -236,6 +228,7 @@ export function installControls(ctx: EditorContext): void {
   /// Il pulsante dei livelli c'è quando l'interfaccia li offre, e mostra il
   /// nome del livello corrente e il suo stato; l'albero dice qual è.
   function syncLayers(): void {
+    rivediAvviso(ctx);
     layerGroup.hidden = !has("layers");
     layersButton.disabled = !editable();
     ctx.layersMenuButton.hidden = !has("layers") || (ctx.livelliMotore?.() ?? null) === null;
@@ -703,12 +696,9 @@ export function installControls(ctx: EditorContext): void {
     ctx.index = null;
     ctx.marks = null;
     ctx.selection = inOrder(ctx.selection);
-    // Il livello scelto si ritrova anche se ha cambiato posto o chiave; se
-    // non c'è più la scelta resta, e torna se il livello torna (annulla).
-    if (ctx.chosen !== null) {
-      const layer = chosenIn(rootLayers(currentLayers()));
-      if (layer !== null) ctx.chosen = { key: keyOf(layer), at: layer.path[0]! };
-    }
+    // Il livello scelto ha la chiave di adesso; se non c'è più la scelta resta
+    // quella di prima, e torna se il livello torna (annulla).
+    adottaLivello(ctx);
     syncControls();
     if (ctx.hotGuide !== null && (ctx.scene.root.guides?.[ctx.hotGuide] === undefined || ctx.scene.root.guides[ctx.hotGuide]!.locked)) ctx.hotGuide = null;
     showHandles();

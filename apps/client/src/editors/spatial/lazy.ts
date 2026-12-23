@@ -261,6 +261,11 @@ function lazily(
       getDoc: () => surface?.buffer?.getDoc() ?? text ?? "",
       pendingText: () => surface?.buffer?.pendingText?.() ?? null,
       commitPending: () => surface?.buffer?.commitPending?.(),
+      inFlight: {
+        any: () => surface?.buffer?.inFlight?.any() ?? false,
+        landed: () => surface?.buffer?.inFlight?.landed() ?? Promise.resolve(),
+        mark: () => surface?.buffer?.inFlight?.mark() ?? "",
+      },
       watchPending(listener) {
         pendingListeners.add(listener);
         return () => pendingListeners.delete(listener);
