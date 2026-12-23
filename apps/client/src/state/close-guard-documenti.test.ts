@@ -453,3 +453,23 @@ describe("chiudere mentre il motore di un documento ha dei comandi in fila", () 
     expect(notices).toHaveLength(1);
   });
 });
+
+describe("il file di un documento sparisce da fuori", () => {
+  it("il motore tace su un tasto: l'esito dice che manca, e non che è in bozza", async () => {
+    const r = await letter();
+    clock();
+    r.worker().hush();
+    r.type("a");
+    const outcome = Promise.resolve(r.sessions.handleExternalRemoval(DOC));
+    await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 100);
+    expect(await outcome).toEqual({ kind: "removed", dirty: true, lost: true });
+    expect(r.draft()).toBeNull();
+  });
+
+  it("il motore risponde in tempo: il tasto è nella bozza", async () => {
+    const r = await letter({ delayMs: 20 });
+    r.type("a");
+    expect(await r.sessions.handleExternalRemoval(DOC)).toEqual({ kind: "removed", dirty: true });
+    expect(r.draft()).toBe("aciao");
+  });
+});

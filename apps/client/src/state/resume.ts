@@ -3,12 +3,14 @@
 // e riporta lì una superficie montata da capo quando `files.resume === "spot"`.
 import type { SurfaceScrollPoint } from "../editors/core/registry";
 import { api } from "../host/ipc";
+import { FileNames } from "./file-names";
 import { onEvent } from "./kernel";
 import { settings } from "../host/query";
 import { settingTouches } from "./setting-change";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { panes } from "./document-controller-state";
 import type { Tab } from "./layout";
+import { state, vaultArg } from "./store";
 
 export const RESUME_SPOTS_KEY = "resume.spots";
 export const RESUME_MAX_SPOTS = 400;
@@ -28,6 +30,11 @@ type ResumeMode = "spot" | "top";
 
 const spots = new Map<string, SurfaceScrollPoint>();
 const pendingArrival = new Map<string, string>();
+/// I nomi lasciati da un file rinominato o cancellato, col punto di chi è stato
+/// cancellato: il riquadro che se ne va lo leggerebbe ancora, e il punto
+/// tornerebbe sotto un nome che non è più suo. Vale finché il nome non è di nuovo
+/// di un file che si apre.
+const gone = new Map<string, SurfaceScrollPoint | null>();
 const listeners = new Set<(spot: ResumedSpot) => void>();
 
 let resumeMode: ResumeMode = "spot";
@@ -49,18 +56,58 @@ function isValidPoint(raw: unknown): raw is SurfaceScrollPoint {
 }
 
 function recordSpot(doc: string, point: SurfaceScrollPoint): void {
-  if (!isValidPoint(point)) return;
+  if (!isValidPoint(point) || gone.has(doc)) return;
   const prev = spots.get(doc);
   if (prev && prev.offset === point.offset && prev.top === point.top) return;
   spots.delete(doc);
   spots.set(doc, { offset: point.offset, top: point.top });
-  while (spots.size > RESUME_MAX_SPOTS) {
-    const oldest = spots.keys().next().value;
+  dropOldest(spots);
+  touched();
+}
+
+function dropOldest(map: Map<string, unknown>): void {
+  while (map.size > RESUME_MAX_SPOTS) {
+    const oldest = map.keys().next().value;
     if (oldest === undefined) break;
-    spots.delete(oldest);
+    map.delete(oldest);
   }
+}
+
+function touched(): void {
   dirty = true;
   scheduleSave();
+}
+
+function leaveName(doc: string, point: SurfaceScrollPoint | null): void {
+  gone.delete(doc);
+  gone.set(doc, point);
+  dropOldest(gone);
+}
+
+const names = new FileNames({
+  // Il nome nuovo era libero: un punto che portasse già è di un file di prima.
+  moved(from, to) {
+    // Il ripristino dal cestino è una rinomina da `.trash/`, dove il file ha un
+    // altro nome: il punto è quello che aveva quando è stato cancellato.
+    const restored = from.startsWith(".trash/") ? gone.get(to) : undefined;
+    const point = spots.get(from) ?? restored;
+    const had = spots.delete(from);
+    const stale = spots.delete(to);
+    if (point) spots.set(to, point);
+    leaveName(from, null);
+    gone.delete(to);
+    for (const [paneId, doc] of pendingArrival) if (doc === from) pendingArrival.set(paneId, to);
+    if (had || stale || point) touched();
+  },
+  removed(id) {
+    leaveName(id, spots.get(id) ?? null);
+    if (spots.delete(id)) touched();
+  },
+});
+
+/// Il punto segue il file: va montato prima di aprire un vault.
+export function mountResume(lifetime: Lifetime): void {
+  names.mount(lifetime);
 }
 
 function scheduleSave(): void {
@@ -143,7 +190,8 @@ export async function flushSpots(): Promise<void> {
     v: 1,
     spots: [...spots.entries()].map(([doc, pt]) => [doc, { offset: pt.offset, top: pt.top }]),
   };
-  await api.setViewState(RESUME_SPOTS_KEY, payload);
+  // Il vault per nome: mentre se ne apre un altro il corrente dell'host è già quello.
+  await api.setViewState(RESUME_SPOTS_KEY, payload, ...vaultArg(state.vaultRoot));
 }
 
 export async function loadSpots(): Promise<void> {
@@ -154,7 +202,9 @@ export async function loadSpots(): Promise<void> {
   watchLife = null;
   spots.clear();
   pendingArrival.clear();
+  gone.clear();
   dirty = false;
+  names.reading();
 
   await rereadResumeSetting();
   let raw: unknown = null;
@@ -164,6 +214,11 @@ export async function loadSpots(): Promise<void> {
     raw = null;
   }
   if (mine !== generation) return;
+  readStored(raw);
+  names.read();
+}
+
+function readStored(raw: unknown): void {
   if (!raw || typeof raw !== "object") return;
   const obj = raw as { v?: unknown; spots?: unknown };
   if (obj.v !== 1 || !Array.isArray(obj.spots)) return;
@@ -173,10 +228,7 @@ export async function loadSpots(): Promise<void> {
     if (typeof doc !== "string" || doc.length === 0 || !isValidPoint(pt)) continue;
     spots.delete(doc);
     spots.set(doc, { offset: pt.offset, top: pt.top });
-    if (spots.size > RESUME_MAX_SPOTS) {
-      const oldest = spots.keys().next().value;
-      if (oldest !== undefined) spots.delete(oldest);
-    }
+    dropOldest(spots);
   }
 }
 
@@ -185,6 +237,8 @@ export function expectArrival(
   doc: string,
   explicitPage: number | null,
 ): void {
+  // Un file si apre sotto questo nome: il punto, da qui, è suo.
+  gone.delete(doc);
   if (explicitPage !== null) {
     pendingArrival.delete(paneId);
     return;
@@ -271,6 +325,8 @@ export function _resetResumeForTest(mode: ResumeMode = "spot"): void {
   watchLife = null;
   spots.clear();
   pendingArrival.clear();
+  gone.clear();
+  names.read();
   listeners.clear();
   resumeMode = mode;
   dirty = false;

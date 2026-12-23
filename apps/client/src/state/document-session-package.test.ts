@@ -13,7 +13,7 @@ import {
   type PackageSessionEvent,
   type PackageSessionPort,
 } from "./document-session-package";
-import { HELD_WAIT_MS } from "./document-session-held";
+import { HELD_WAIT_MS, LEAVE_WAIT_MS } from "./document-session-held";
 import { fakeApi } from "./document-session-test-support";
 
 const DOC = "lettera.docx";
@@ -703,11 +703,79 @@ describe("la sessione del pacchetto", () => {
     await lease.ready;
     lease.engine.text = "orfano";
     lease.edited("a");
-    expect(r.sessions.removed(DOC)).toEqual({ kind: "removed", dirty: true });
+    expect(await r.sessions.removed(DOC)).toEqual({ kind: "removed", dirty: true });
     await vi.advanceTimersByTimeAsync(5_000);
     expect(r.port.writePackage).not.toHaveBeenCalled();
     expect(lease.saveState()).toBe("fallito");
     expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("orfano");
+  });
+
+  describe("il file sparito mentre il motore deve ancora qualcosa", () => {
+    /// L'esito della rimozione, chiesto adesso: `now` è `null` finché si aspetta.
+    async function removing(r: Rig) {
+      const end: { now: unknown } = { now: null };
+      void Promise.resolve(r.sessions.removed(DOC)).then((outcome) => { end.now = outcome; });
+      await vi.advanceTimersByTimeAsync(0);
+      return end;
+    }
+    async function writing() {
+      const r = rig();
+      const lease = r.sessions.acquire(DOC);
+      await lease.ready;
+      return { r, lease };
+    }
+
+    it("un comando che non torna: dopo due secondi si dice che l'ultima modifica manca", async () => {
+      const { r, lease } = await writing();
+      lease.command();
+      const end = await removing(r);
+      expect(end.now).toBeNull();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS);
+      expect(end.now).toEqual({ kind: "removed", dirty: true, lost: true });
+    });
+
+    it("i byte che non arrivano: la bozza non c'è, e si dice", async () => {
+      const { r, lease } = await writing();
+      lease.engine.text = "orfano";
+      lease.edited("a");
+      lease.engine.gate = new Promise(() => {});
+      const end = await removing(r);
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS);
+      expect(end.now).toEqual({ kind: "removed", dirty: true, lost: true });
+      expect(r.state.drafts.has(DOC)).toBe(false);
+    });
+
+    it("lento: ciò che arriva in tempo è nella bozza, e non manca niente", async () => {
+      const { r, lease } = await writing();
+      const done = lease.command();
+      const end = await removing(r);
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS / 2);
+      lease.engine.text = "orfano";
+      lease.edited("a");
+      done();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(end.now).toEqual({ kind: "removed", dirty: true });
+      expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("orfano");
+    });
+
+    it("il disco rifiuta la bozza: manca anche se il motore ha risposto", async () => {
+      const { r, lease } = await writing();
+      r.port.saveDraft.mockRejectedValue(new Error("disco pieno"));
+      lease.engine.text = "orfano";
+      lease.edited("a");
+      expect((await removing(r)).now).toEqual({ kind: "removed", dirty: true, lost: true });
+    });
+
+    it("pulito, o già tutto in bozza: la risposta è subito quella", async () => {
+      const { r, lease } = await writing();
+      expect(r.sessions.removed("altro.docx")).toBeNull();
+      r.port.writePackage.mockImplementation(() => new Promise(() => {}));
+      lease.engine.text = "orfano";
+      lease.edited("a");
+      await vi.advanceTimersByTimeAsync(1_000);
+      lease.engine.gate = new Promise(() => {});
+      expect(r.sessions.removed(DOC)).toEqual({ kind: "removed", dirty: true });
+    });
   });
 });
 
