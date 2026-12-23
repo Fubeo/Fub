@@ -391,11 +391,25 @@ di riquadri:
   scelta e i dati di `fub:calendar`. Un giorno apre la sua nota del giorno, e la
   crea se non c'è, come il calendario.
 
+Davanti al nome di ogni nota, in Appuntate, Recenti e Base e nelle righe del
+foglio vuoto, c'è la sua figura: l'icona scelta (un'emoji o una figura, la
+stessa dell'albero), altrimenti il calendario per una nota del giorno, il segno
+del formato per ciò che non è una nota e il foglio per le altre. Cambia appena
+l'icona cambia, senza ridisegnare la pagina. Le Basi aperte da sole o dentro
+una nota non hanno figure.
+
 Ogni riquadro si toglie con la sua ×, e torna con i bottoni di «Rimetti:» in
 fondo alla pagina. Un riquadro si sposta trascinandolo per la maniglia (i sei
 punti in testa), oppure con **Ctrl Maiusc ↑** e **Ctrl Maiusc ↓** quando il
 fuoco è nel riquadro; al tocco, dove non si trascina, in testa ci sono le
-frecce su e giù. In una finestra stretta i riquadri stanno in colonna.
+frecce su e giù. Un riquadro spostato corre al suo posto nuovo coi vicini,
+comunque lo si sposti; col movimento ridotto ci arriva subito. Tasti ripetuti
+in fretta contano tutti. In una finestra stretta i riquadri stanno in colonna.
+
+Quando la pagina si ridisegna, chi è alla tastiera resta dov'era: sulla presa
+del riquadro spostato, sulla riga del compito appena spuntato o, se la riga se
+n'è andata, su quella che ne ha preso il posto (poi la precedente, poi la
+testata del riquadro). Restano anche lo scorrimento e le misure.
 
 L'ordine a due colonne e i riquadri tolti sono un'impostazione **del vault**
 (`desk.tiles`, con `"|"` a separare la colonna di sinistra da quella di destra;
@@ -407,7 +421,9 @@ impostazioni, nel gruppo «Scrivania».
 La pagina è dichiarata da `crates/fub-features/src/dashboard/desk.rs` come nodo
 `fub:desk` con il proprio albero di ripiego, con la sua prova in
 `crates/fub-features/tests/dashboard_e2e.rs`; la maniglia, il trascinamento e
-i tasti li disegna la shell in `apps/client/src/ui/desk.ts`.
+i tasti li disegna la shell in `apps/client/src/ui/desk-board.ts`, il passaggio
+da un disegno al successivo sta in `desk-redraw.ts` e le figure delle note in
+`note-figure.ts`, nella stessa cartella.
 
 ## Il componente
 

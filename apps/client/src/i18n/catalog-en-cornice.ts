@@ -576,6 +576,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "sheet.desk.health": "To fix",
 "sheet.desk.health_one": "Broken link: {dest}",
 "sheet.desk.health_many": "{n} broken links",
+"sheet.desk.health_many.one": "One broken link",
 "sheet.thread.label": "Headings of {name}",
 "mode.group": "Pane mode",
 "mode.source": "Source",

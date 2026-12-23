@@ -708,8 +708,13 @@ export default defineConfig({
           // Il margine destro, il calendario, la Scrivania e il kit del
           // sollevamento (`ui/margin/`, `ui/calendar.ts`, `ui/desk-board.ts`,
           // `ui/lift.ts`): cambiano con la cornice del margine e da soli tengono
-          // il chunk condiviso della shell (`search`) sotto il budget.
-          if (/\/src\/ui\/(lift|calendar|desk-board|margin\/[a-z-]+)\.ts$/.test(id)) return "margin-desk";
+          // il chunk condiviso della shell (`search`) sotto il budget. Con la
+          // Scrivania stanno il passaggio da un disegno al successivo
+          // (`desk-redraw.ts`, che usa `lift`) e le figure delle note
+          // (`note-figure.ts`, che prende il foglio da `margin/icons.ts` e che
+          // `desk-board.ts` importa): fuori di qui `note-figure` finiva in un
+          // chunk suo, legato a questo da un ciclo.
+          if (/\/src\/ui\/(lift|calendar|desk-board|desk-redraw|note-figure|margin\/[a-z-]+)\.ts$/.test(id)) return "margin-desk";
           if (/\/src\/panels\/activity\.ts$/.test(id)) return "activity";
           // Ciò che la shell divide con le Impostazioni e la pagina dei
           // componenti: la cartella dei temi, Marcuzzo, i profili e i permessi

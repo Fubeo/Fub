@@ -135,9 +135,24 @@ porta i punti di `path.curvature` e `path.setAnchors`. Un `id` del motore è
 La risposta a un clic può arrivare quando chi disegna ha già fatto altro.
 L'ordine resta quello dei suoi gesti: ciò che sceglie dopo il rilascio
 (Ctrl+A, Home, un oggetto dai Livelli) non lo cambia la risposta, di cui vale
-solo ciò che scrive (`ctx.picks`). Un passo scritto segue gli oggetti scelti
-senza id, che si chiamano per percorso (`tools/editor/follow-steps.ts`): uno
-tolto non lascia la scelta a chi ne prende il posto. Un comando del motore senza
+solo ciò che scrive (`ctx.picks`).
+
+Un oggetto senza id si chiama per percorso, e la scelta lo segue: un passo
+scritto, annullato o ripetuto dice da sé che cosa si è spostato
+(`tools/editor/follow-steps.ts`); per un testo che arriva da un altro riquadro,
+dal sorgente o da fuori si confrontano i due alberi
+(`tools/editor/follow-text.ts`). Uno tolto, o che non si ritrova con certezza
+(due gemelli di cui ne resta uno, una figura con un'altra geometria, una copia
+arrivata o andata nello stesso testo), esce dalla scelta: non passa a chi ne
+prende il posto. Un caso solo non si distingue: «duplica, sposta la copia,
+cancella l'originale», arrivato in un testo solo, è uguale a «sposta
+l'originale», e la scelta va sulla copia. Oltre qualche centinaio di oggetti
+cambiati insieme da fuori, o pochi in un disegno di decine di migliaia, non si
+cerca: chi è cambiato esce. Il gruppo
+isolato segue la stessa regola (`tools/editor/follow-isolation.ts`): resta lui,
+o si esce dall'isolamento.
+
+Un comando del motore senza
 finestra parte quando i gesti prima di lui hanno la loro risposta (`ctx.inFila`):
 se l'attesa si sente lo si dice, e al tempo limite del motore il comando rinuncia
 e la fila va avanti (`motore/fila.ts`).

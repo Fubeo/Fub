@@ -6,17 +6,17 @@ import type { ActionRef } from "../host/contract";
 import { api } from "../host/ipc";
 import { plural, t, type Key } from "../i18n/strings";
 import { springValue, type SpringValue } from "../moto/value";
-import { reducedMotion } from "../theme/reduced-motion";
 import { calendarGrid, dueLabel, type CalendarPayload } from "./calendar";
 import { allCommands, displayBinding, type CommandEntry } from "./commands";
-import { customRenderer, NO_RENDER_CONTEXT, registerCustomRenderer, type OnAction } from "./custom";
+import { customRenderer, registerCustomRenderer, type OnAction } from "./custom";
 import { iconEl, registerIcon } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
-import { activatable, focusLost } from "./a11y";
-import { edgeDrag, gripEyes, liftDrag, liftStep, type EdgeSnapCandidate } from "./lift";
-import { noteIcon } from "./margin/icons";
+import { activatable } from "./a11y";
+import { mountHandover, type DeskHandover } from "./desk-redraw";
+import { edgeDrag, gripEyes, liftDrag, type EdgeSnapCandidate } from "./lift";
 import { openRuns } from "./margin/motion";
 import { showContextMenu, type MenuItem } from "./menu";
+import { followNoteFigures, noteFigure } from "./note-figure";
 import { notify } from "./notify";
 import { setTooltip } from "./tooltip";
 import { exactTime, relativeTime } from "./when";
@@ -78,6 +78,22 @@ export interface DeskBoardPayload {
   readonly cols: readonly [readonly DeskTilePayload[], readonly DeskTilePayload[]];
   readonly hidden: readonly DeskHiddenPayload[];
   readonly notice?: string;
+}
+
+/// Ciò che una Scrivania passa a quella che la ridisegna.
+interface DeskMemory {
+  readonly sizes: DeskSizes;
+  /// Una misura non ancora scritta: vince su quella che si sta leggendo.
+  readonly unsaved: boolean;
+  readonly moves: DeskMoves;
+}
+
+/// Le mosse in viaggio: dove andrà ogni riquadro chiesto e non ancora
+/// ridisegnato, e la coda che le manda una alla volta, così una risposta
+/// vecchia non arriva dopo una nuova.
+interface DeskMoves {
+  readonly to: Map<string, { readonly c: 0 | 1; readonly i: number }>;
+  tail: Promise<void> | null;
 }
 
 interface DeskSizes {
@@ -254,7 +270,9 @@ function renderTileBody(
       h.className = "d-card-h";
       const b = document.createElement("b");
       b.textContent = String(item.title ?? "");
-      h.append(noteIcon(), b);
+      const doc = String(item.doc ?? "");
+      btn.dataset.doc = doc;
+      h.append(noteFigure(doc), b);
       btn.append(h);
       if (typeof item.excerpt === "string" && item.excerpt.trim()) {
         const p = document.createElement("span");
@@ -265,7 +283,6 @@ function renderTileBody(
       const sm = document.createElement("small");
       sm.textContent = String(item.folder || t("scrivania.vault"));
       btn.append(sm);
-      const doc = String(item.doc ?? "");
       const openRef = item.open as ActionRef | undefined;
       life.listen(btn, "click", (e) => {
         if ((e.ctrlKey || e.metaKey) && doc) {
@@ -304,8 +321,9 @@ function renderTileBody(
       const folder = String(item.folder || t("scrivania.vault"));
       sm.textContent = mtime > 0 ? `${relativeTime(mtime)} · ${folder}` : folder;
       if (mtime > 0) setTooltip(sm, exactTime(mtime));
-      btn.append(noteIcon(), name, sm);
       const doc = String(item.doc ?? "");
+      btn.dataset.doc = doc;
+      btn.append(noteFigure(doc), name, sm);
       const openRef = item.open as ActionRef | undefined;
       life.listen(btn, "click", (e) => {
         if ((e.ctrlKey || e.metaKey) && doc) {
@@ -347,6 +365,9 @@ function renderTileBody(
           el.setAttribute("role", "checkbox");
           el.setAttribute("aria-checked", done ? "true" : "false");
           if (done) el.dataset.done = "";
+          // Per ritrovarla dopo un ridisegno (`desk-redraw.ts`).
+          el.dataset.doc = String(row.doc ?? "");
+          el.dataset.at = String(row.at ?? "");
 
           const box = document.createElement("i");
           box.className = "row-box";
@@ -390,7 +411,7 @@ function renderTileBody(
     if (unread > 0) {
       const u = document.createElement("div");
       u.className = "d-more";
-      u.textContent = t("scrivania.tasks.unread", { n: unread });
+      u.textContent = plural(unread, "scrivania.tasks.unread.one", "scrivania.tasks.unread");
       wrap.append(u);
     }
     return wrap;
@@ -485,7 +506,7 @@ function renderTileBody(
       if (renderer) {
         const host = document.createElement("div");
         wrap.append(host);
-        const dispose = renderer(host, basePayload, onAction, NO_RENDER_CONTEXT);
+        const dispose = renderer(host, basePayload, onAction, { container: null, figure: noteFigure });
         if (dispose) life.add(dispose);
       }
     } else if (noFiles) {
@@ -504,7 +525,7 @@ function renderTileBody(
 export function renderDeskBoard(
   payload: DeskBoardPayload,
   onAction: OnAction,
-): { element: HTMLElement; teardown: () => void } {
+): DeskHandover<DeskMemory> {
   ensureDeskIcons();
   const lifetime = openLifetime();
 
@@ -514,6 +535,8 @@ export function renderDeskBoard(
 
   let sizes: DeskSizes = { split: 0.5, h: {} };
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /// Una misura data qui: quella che si sta ancora leggendo è più vecchia.
+  let touched = false;
   const writeSizes = (): void => {
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = null;
@@ -522,6 +545,7 @@ export function renderDeskBoard(
       .catch(() => {});
   };
   const saveSizes = (): void => {
+    touched = true;
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = setTimeout(writeSizes, 250);
   };
@@ -739,13 +763,43 @@ export function renderDeskBoard(
     saveSizes();
   };
 
+  let moves: DeskMoves = { to: new Map(), tail: null };
   const findTilePos = (id: string): { c: 0 | 1; i: number; tile: DeskTilePayload } | null => {
     for (const c of [0, 1] as const) {
       const i = payload.cols[c].findIndex((x) => x.tile === id);
-      if (i >= 0) return { c, i, tile: payload.cols[c][i]! };
+      if (i >= 0) return { ...(moves.to.get(id) ?? { c, i }), tile: payload.cols[c][i]! };
     }
     return null;
   };
+
+  /// Sposta un riquadro; `false` se lì non c'è un posto. Un tasto ripetuto
+  /// prima del ridisegno parte da dove la mossa di prima lo porterà.
+  const moveTile = (id: string, c: 0 | 1, i: number): boolean => {
+    const ref = findTilePos(id)?.tile.drop[c]?.[i];
+    if (!ref) return false;
+    const queue = moves;
+    const place = { c, i };
+    queue.to.set(id, place);
+    const send = async (): Promise<void> => {
+      // Nel frattempo ne è arrivata una più nuova per lo stesso riquadro.
+      if (queue.to.get(id) !== place) return;
+      try {
+        await onAction(ref, []);
+      } finally {
+        if (queue.to.get(id) === place) queue.to.delete(id);
+      }
+    };
+    const run = (queue.tail ? queue.tail.then(send) : send()).catch(() => {});
+    queue.tail = run;
+    void run.then(() => {
+      if (queue.tail === run) queue.tail = null;
+    });
+    return true;
+  };
+
+  /// Il posto accanto, nell'altra colonna: alla stessa altezza, o in fondo.
+  const besidePlace = (pos: { i: number; tile: DeskTilePayload }, col: 0 | 1): number =>
+    Math.min(pos.i, (pos.tile.drop[col]?.length ?? 1) - 1);
 
   const openTileMenu = (tileEl: HTMLElement, anchor: HTMLElement): void => {
     const id = tileEl.dataset.tile;
@@ -754,9 +808,7 @@ export function renderDeskBoard(
     if (!pos) return;
     const name = tileTitle(id);
     const curH = sizes.h[id] ?? "fit";
-    const colLen = payload.cols[pos.c].length;
     const otherCol: 0 | 1 = pos.c === 0 ? 1 : 0;
-    const targetPos = Math.min(pos.i, payload.cols[otherCol].length);
 
     const items: MenuItem[] = [
       {
@@ -781,29 +833,20 @@ export function renderDeskBoard(
         icon: "caret-up",
         hint: "Ctrl ⇧ ↑",
         disabled: pos.i === 0,
-        run: () => {
-          const ref = pos.tile.drop[pos.c]?.[pos.i - 1];
-          if (ref) onAction(ref, []);
-        },
+        run: () => void moveTile(id, pos.c, pos.i - 1),
       },
       {
         label: t("scrivania.menu.down"),
         icon: "caret-down",
         hint: "Ctrl ⇧ ↓",
-        disabled: pos.i >= colLen - 1,
-        run: () => {
-          const ref = pos.tile.drop[pos.c]?.[pos.i + 1];
-          if (ref) onAction(ref, []);
-        },
+        disabled: pos.tile.drop[pos.c]?.[pos.i + 1] === undefined,
+        run: () => void moveTile(id, pos.c, pos.i + 1),
       },
       {
         label: pos.c === 0 ? t("scrivania.menu.right") : t("scrivania.menu.left"),
         icon: pos.c === 0 ? "arrow-right" : "arrow-left",
         hint: pos.c === 0 ? "Ctrl ⇧ →" : "Ctrl ⇧ ←",
-        run: () => {
-          const ref = pos.tile.drop[otherCol]?.[targetPos];
-          if (ref) onAction(ref, []);
-        },
+        run: () => void moveTile(id, otherCol, besidePlace(pos, otherCol)),
       },
       {
         label: t("scrivania.menu.hide"),
@@ -1003,8 +1046,7 @@ export function renderDeskBoard(
       name: tileTitle(id),
       slot: (s) => s.classList.add("tile"),
       drop: (to, col) => {
-        const ref = pos.tile.drop[col]?.[to];
-        if (ref) onAction(ref, []);
+        if (col === 0 || col === 1) moveTile(id, col, to);
       },
       click: grip ? () => openTileMenu(tileEl, grip) : undefined,
     });
@@ -1034,23 +1076,17 @@ export function renderDeskBoard(
 
     if (e.ctrlKey && e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       const nextIdx = pos.i + (e.key === "ArrowUp" ? -1 : 1);
-      const ref = pos.tile.drop[pos.c]?.[nextIdx];
-      if (!ref) return;
+      if (!moveTile(id, pos.c, nextIdx)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!reducedMotion()) liftStep(allTiles(), () => {});
-      onAction(ref, []);
       return;
     }
     if (e.ctrlKey && e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
       const targetCol: 0 | 1 = e.key === "ArrowLeft" ? 0 : 1;
       if (targetCol === pos.c) return;
-      const targetIdx = Math.min(pos.i, payload.cols[targetCol].length);
-      const ref = pos.tile.drop[targetCol]?.[targetIdx];
-      if (!ref) return;
+      if (!moveTile(id, targetCol, besidePlace(pos, targetCol))) return;
       e.preventDefault();
       e.stopPropagation();
-      onAction(ref, []);
       return;
     }
     if (target?.matches(".box-size")) {
@@ -1072,48 +1108,41 @@ export function renderDeskBoard(
   scroller.append(page);
   root.append(scroller, guide);
 
+  followNoteFigures(root, lifetime);
+
+  const showSizes = (next: DeskSizes): void => {
+    sizes = next;
+    stopSplit();
+    showSplit(sizes.split);
+    splitEl.setAttribute("aria-valuenow", String(Math.round(sizes.split * 100)));
+    for (const el of allTiles()) {
+      const tid = el.dataset.tile;
+      if (tid && sizes.h[tid] !== undefined) {
+        setBoxHeight(el, sizes.h[tid]!);
+        boxEdges(el);
+      }
+    }
+  };
+
   // Carica misure locali salvate (split + altezze) in modo asincrono
   void api
     .viewState(DESK_SIZES_KEY)
     .then((raw) => {
-      if (lifetime.closed) return;
-      sizes = parseSizes(raw);
-      stopSplit();
-      showSplit(sizes.split);
-      splitEl.setAttribute("aria-valuenow", String(Math.round(sizes.split * 100)));
-      for (const el of allTiles()) {
-        const tid = el.dataset.tile;
-        if (tid && sizes.h[tid] !== undefined) {
-          setBoxHeight(el, sizes.h[tid]!);
-          boxEdges(el);
-        }
-      }
+      if (!lifetime.closed && !touched) showSizes(parseSizes(raw));
     })
     .catch(() => {});
 
   return {
     element: root,
     teardown: () => lifetime.close(),
+    memory: () => ({ sizes, unsaved: saveTimer !== null, moves }),
+    adopt: (from) => {
+      moves = from.moves;
+      if (touched) return;
+      touched = from.unsaved;
+      showSizes(from.sizes);
+    },
   };
-}
-
-/// Le prese di un riquadro: chi ci sta sopra da tastiera ci ritorna.
-const HANDLES = ["box-grip", "box-more", "box-size"] as const;
-
-/// Spostare un riquadro ridisegna la Scrivania intera, e la presa col fuoco se
-/// ne va con la vecchia: il fuoco torna alla stessa presa dello stesso riquadro,
-/// così le frecce lo spostano ancora. Si chiama prima che `host` sia sostituito.
-function keepHandleFocus(host: HTMLElement): void {
-  const scope = host.parentElement;
-  const active = document.activeElement;
-  if (!scope || !active || !host.contains(active)) return;
-  const id = active.closest<HTMLElement>(".tile[data-tile]")?.dataset.tile;
-  const handle = HANDLES.find((name) => active.classList.contains(name));
-  if (!id || !handle) return;
-  queueMicrotask(() => {
-    if (!focusLost()) return;
-    scope.querySelector<HTMLElement>(`.tile[data-tile="${CSS.escape(id)}"] .${handle}`)?.focus();
-  });
 }
 
 let registered = false;
@@ -1122,14 +1151,7 @@ export function registerDeskBoardRenderer(): void {
   registered = true;
   registerCustomRenderer(
     DESK_NS,
-    (host, payload, onAction) => {
-      const { element, teardown } = renderDeskBoard(payload as DeskBoardPayload, onAction);
-      host.replaceChildren(element);
-      return () => {
-        keepHandleFocus(host);
-        teardown();
-      };
-    },
+    (host, payload, onAction) => mountHandover(host, renderDeskBoard(payload as DeskBoardPayload, onAction)),
     isDeskPayload,
   );
 }
