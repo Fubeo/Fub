@@ -198,6 +198,23 @@ fn edits(seed: u64, steps: usize, web: bool) {
         ("references.updateToc", json!({})),
         ("review.trackChanges", json!({})),
         ("format.bold", json!({})),
+        ("layout.columns", json!({"count": 2})),
+        (
+            "layout.columns",
+            json!({"count": 3, "apply": "document", "separator": true}),
+        ),
+        ("layout.columns", json!({"count": 1})),
+        ("text.columnBreak", json!({})),
+        ("layout.break", json!({"kind": "nextPage"})),
+        ("layout.break", json!({"kind": "continuous"})),
+        ("layout.break", json!({"kind": "oddPage"})),
+        ("layout.orientation", json!({"value": "landscape"})),
+        ("layout.orientation", json!({"value": "portrait"})),
+        ("insert.textBox", json!({"text": "Un'altra casella"})),
+        ("view.webLayout", json!({"width": 320.0})),
+        ("view.webLayout", json!({"width": 500.0})),
+        ("view.printLayout", json!({})),
+        ("view.printLayout", json!({})),
         ("edit.undo", json!({})),
         ("edit.undo", json!({})),
         ("edit.redo", json!({})),
@@ -225,17 +242,28 @@ fn edits(seed: u64, steps: usize, web: bool) {
         }
         check(&mut docs, h, &format!("seme {seed}, passo {step}, {id}"));
     }
-    assert!(done.len() >= 15, "pochi comandi riusciti: {done:?}");
+    assert!(done.len() >= 20, "pochi comandi riusciti: {done:?}");
+    for id in [
+        "layout.columns",
+        "text.columnBreak",
+        "layout.break",
+        "layout.orientation",
+        "insert.textBox",
+        "view.webLayout",
+        "view.printLayout",
+    ] {
+        assert!(done.contains(id), "{id} mai riuscito: {done:?}");
+    }
 }
 
 #[test]
 fn random_edits_give_the_pages_of_a_fresh_layout() {
-    edits(7, 160, false);
+    edits(7, 240, false);
 }
 
 #[test]
 fn random_edits_in_the_web_view_give_the_page_of_a_fresh_layout() {
-    edits(11, 90, true);
+    edits(11, 140, true);
 }
 
 /// Un comando dice quali liste ha guardato, e una fascia in cui non cambia niente non è sporca.
