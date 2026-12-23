@@ -49,7 +49,6 @@
 1551 crates/fub-canvas-core/src/ink.rs
 1554 crates/fub-canvas-core/src/ops.rs
 2031 crates/fub-canvas-core/src/spec.rs
-1578 crates/fub-cli/src/cli/command.rs
 1639 crates/fub-cli/src/mcp/tools.rs
 2192 crates/fub-cli/tests/mcp.rs
 1614 crates/fub-disegno/src/apertura.rs

@@ -13,9 +13,8 @@ fn global_on(vault: &std::path::Path, config: &std::path::Path) -> GlobalArgs {
     }
 }
 
-fn text_args(global: &GlobalArgs, doc: &str, text: &str) -> WriteArgs {
+fn text_args(doc: &str, text: &str) -> WriteArgs {
     WriteArgs {
-        global: global.clone(),
         doc: doc.into(),
         base: None,
         force: false,
@@ -36,7 +35,7 @@ fn a_new_note_is_written_and_its_revision_told() {
     write_with(
         &mut connection,
         &global,
-        text_args(&global, "Nuova.md", "dalla riga di comando\n"),
+        text_args("Nuova.md", "dalla riga di comando\n"),
         |_| Ok(()),
         |value| *printed.borrow_mut() = Some(value.clone()),
     )
@@ -65,7 +64,7 @@ fn a_note_created_during_the_prompt_is_not_overwritten() {
     let result = write_with(
         &mut connection,
         &global,
-        text_args(&global, "Nuova.md", "dalla riga di comando\n"),
+        text_args("Nuova.md", "dalla riga di comando\n"),
         |_| {
             std::fs::write(&other, "dell'altra applicazione\n").unwrap();
             Ok(())

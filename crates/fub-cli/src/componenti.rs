@@ -373,7 +373,7 @@ fn stampa(global: &GlobalArgs, format: &OutputFormat, data: Value, righe: &[Stri
     if format.is_human() {
         if !global.quiet {
             for riga in righe {
-                println!("{riga}");
+                crate::say(riga);
             }
         }
         return;

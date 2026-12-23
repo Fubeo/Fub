@@ -3,8 +3,7 @@
 
 use crate::cli::{CreateArgs, EditArgs, GlobalArgs, ReadArgs, VaultAction, WriteArgs};
 use crate::commands::{
-    doc_id, parse_json_object, read_file_text, read_stdin_text, render_error_text, Connection,
-    Failure,
+    doc_id, parse_json_object, read_file_text, render_error_text, stdin_text, Connection, Failure,
 };
 use crate::output::envelope_ok;
 use crate::output::OutputFormat;
@@ -19,6 +18,11 @@ pub fn vault(
     print: impl Fn(&serde_json::Value),
 ) -> Result<(), Failure> {
     match action {
+        // Il vault aperto qui è quello delle righe dopo: nel repl lo nomina chi
+        // scrive, non l'ambiente.
+        VaultAction::Open { path: None } if connection.in_session() => Err(Failure::bad_args(
+            "vault open nel repl vuole il path del vault: `vault open PATH`",
+        )),
         VaultAction::Open { path } => {
             let path = path
                 .or_else(|| {
@@ -30,7 +34,7 @@ pub fn vault(
                 .ok_or_else(|| {
                     Failure::new(2, "bad_args", "vault open vuole un path (o FUB_VAULT)")
                 })?;
-            connection.open_vault(&path)?;
+            connection.switch_vault(&path)?;
             if let Some(root) = connection.host.app_root() {
                 print(&envelope_ok(
                     serde_json::json!({ "root": root.as_str(), "via": "app" }),
@@ -67,7 +71,7 @@ pub fn vault(
             None => Err(Failure::new(1, "not_found", "nessun vault corrente")),
         },
         VaultAction::Use { path } => {
-            connection.open_vault(&path)?;
+            connection.switch_vault(&path)?;
             print(&envelope_ok(serde_json::json!({ "current": path })));
             Ok(())
         }
@@ -133,11 +137,13 @@ pub fn read(
     Ok(())
 }
 
+/// Il testo di `--text`, `--file` o dello standard input; `None` se nessuno
+/// l'ha dato.
 fn resolve_source(
     args_stdin: bool,
     text: Option<String>,
     file: Option<String>,
-) -> Result<String, Failure> {
+) -> Result<Option<String>, Failure> {
     let mut count = 0;
     if args_stdin {
         count += 1;
@@ -151,16 +157,13 @@ fn resolve_source(
     if count > 1 {
         return Err(Failure::bad_args("--stdin/--text/--file: uno solo"));
     }
-    if let Some(text) = text {
+    if text.is_some() {
         return Ok(text);
     }
     if let Some(path) = file {
-        return read_file_text(&path);
+        return read_file_text(&path).map(Some);
     }
-    if args_stdin || !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
-        return read_stdin_text();
-    }
-    Err(Failure::bad_args("sorgente assente: --text/--file/--stdin"))
+    stdin_text(args_stdin)
 }
 
 pub fn write(
@@ -191,7 +194,11 @@ pub(super) fn write_with(
 ) -> Result<(), Failure> {
     vault_required(connection)?;
     let id = doc_id(&args.doc)?;
-    let source = resolve_source(args.stdin, args.text, args.file)?;
+    let source = resolve_source(args.stdin, args.text, args.file)?.ok_or_else(|| {
+        Failure::bad_args(
+            "sorgente assente: --text/--file/--stdin; per svuotare la nota: --text \"\"",
+        )
+    })?;
     // La scrittura diretta usa la guardia CAS: base letta, o force detta.
     // `None` è una nota che non c'era: la si **crea**, in modo esclusivo.
     let base = if let Some(base) = args.base.as_deref() {
@@ -249,16 +256,14 @@ pub fn create(
     print: impl Fn(&serde_json::Value),
 ) -> Result<(), Failure> {
     vault_required(connection)?;
-    let source = if args.text.is_some()
-        || args.file.is_some()
-        || args.stdin
-        || !std::io::IsTerminal::is_terminal(&std::io::stdin())
-    {
-        resolve_source(args.stdin, args.text, args.file)?
-    } else {
-        String::new()
-    };
-    // Template: riuso del comando di registro, mai copia della logica.
+    if args.template.is_some() && (args.text.is_some() || args.file.is_some() || args.stdin) {
+        return Err(Failure::bad_args(
+            "--text/--file/--stdin o --template, non tutti e due",
+        ));
+    }
+    // Template: riuso del comando di registro, mai copia della logica. Lo
+    // standard input non si legge: una pipe che nessuno chiude non si distingue
+    // da un testo che tarda, e l'elenco di uno script non è per questa nota.
     if let Some(template) = args.template.as_deref() {
         let title = args
             .title
@@ -292,6 +297,7 @@ pub fn create(
         ));
         return Ok(());
     }
+    let source = resolve_source(args.stdin, args.text, args.file)?.unwrap_or_default();
     // Creazione = comando di registro (note.create): nome, estensione e
     // AlreadyExists se occupato sono suoi, e senza un nome lo sceglie lui.
     let create_args = match args.name.as_deref().map(doc_id).transpose()? {

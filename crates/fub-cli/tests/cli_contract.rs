@@ -178,6 +178,452 @@ fn create_and_uri_new_write_into_the_note_the_command_made() {
     );
 }
 
+/// Un'opzione senza il suo valore, o seguita da un'altra opzione, è un errore
+/// d'uso: `write … --text` svuotava la nota, `--text --force` ci scriveva
+/// dentro «--force».
+#[test]
+fn un_valore_mancante_e_un_errore_e_la_nota_resta() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vault = tmp.path().join("vault");
+    let config = tmp.path().join("config");
+    std::fs::create_dir(&vault).unwrap();
+    let nota = vault.join("a.md");
+    std::fs::write(&nota, "# Da tenere\n").unwrap();
+    let run = |args: &[&str]| {
+        let mut all = vec![
+            "--vault",
+            vault.to_str().unwrap(),
+            "--config-dir",
+            config.to_str().unwrap(),
+            "--format",
+            "json",
+            "--yes",
+        ];
+        all.extend_from_slice(args);
+        cli(&all)
+    };
+
+    for (args, messaggio) in [
+        (&["write", "a.md", "--text"][..], "--text vuole un valore"),
+        (
+            &["write", "a.md", "--text", "--force"],
+            "--text vuole un valore",
+        ),
+        (
+            &["write", "a.md", "--text", "--quiet"],
+            "--text vuole un valore",
+        ),
+        (
+            &["write", "a.md", "--text", "--base=abc"],
+            "--text vuole un valore",
+        ),
+        (&["create", "b.md", "--text"], "--text vuole un valore"),
+        (
+            &["create", "b.md", "--title", "--text", "x"],
+            "--title vuole un valore",
+        ),
+        (
+            &["capture", "--note", "b.md", "--title", "B", "--text"],
+            "--text vuole un valore",
+        ),
+        (
+            &["daily", "--append", "--date", "2026-10-19"],
+            "--append vuole un testo",
+        ),
+    ] {
+        let output = run(args);
+        let errore = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {errore}");
+        let errore: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap();
+        assert_eq!(errore["kind"], "bad_args", "{args:?}");
+        assert!(errore.to_string().contains(messaggio), "{args:?}: {errore}");
+        assert_eq!(
+            std::fs::read_to_string(&nota).unwrap(),
+            "# Da tenere\n",
+            "{args:?}"
+        );
+        assert_eq!(
+            std::fs::read_dir(&vault)
+                .unwrap()
+                .filter(|voce| {
+                    let nome = voce.as_ref().unwrap().file_name();
+                    nome.to_string_lossy().ends_with(".md")
+                })
+                .count(),
+            1,
+            "{args:?}: nessuna nota nuova"
+        );
+    }
+
+    // Un testo vuoto detto, il nome di un'opzione dopo `=` e un testo che
+    // comincia con dei trattini restano testi.
+    for (args, atteso) in [
+        (&["--text", ""][..], ""),
+        (&["--text=--force"], "--force"),
+        (&["--text="], ""),
+        (
+            &["--text", "---\nstato: aperto\n---\n# A\n"],
+            "---\nstato: aperto\n---\n# A\n",
+        ),
+        (&["--text", "- uno\n- due\n"], "- uno\n- due\n"),
+        (&["--text", "---"], "---"),
+        (&["--text", "--non-esiste"], "--non-esiste"),
+    ] {
+        let mut all = vec!["write", "a.md"];
+        all.extend_from_slice(args);
+        let output = run(&all);
+        assert!(
+            output.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(std::fs::read_to_string(&nota).unwrap(), atteso, "{args:?}");
+    }
+}
+
+/// `capture` tiene le opzioni globali anche quando seguono il suo nome:
+/// perdeva `--dry-run`, e scriveva davvero, e `-v`, e scriveva altrove.
+#[test]
+fn capture_tiene_le_opzioni_globali_dopo_il_suo_nome() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = tmp.path().join("config");
+    let [vault, altro] = ["vault", "altro"].map(|nome| {
+        let vault = tmp.path().join(nome);
+        std::fs::create_dir(&vault).unwrap();
+        vault
+    });
+    let run = |note: &str, dopo: &[&str]| {
+        let mut args = vec![
+            "--vault",
+            vault.to_str().unwrap(),
+            "--config-dir",
+            config.to_str().unwrap(),
+            "--yes",
+            "capture",
+            "--title",
+            "A",
+            "--text",
+            "x",
+            "--note",
+            note,
+        ];
+        args.extend_from_slice(dopo);
+        let output = cli(&args);
+        assert!(
+            output.status.success(),
+            "{dopo:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+
+    let detto = run("prova.md", &["--dry-run", "--format", "json"]);
+    assert!(!vault.join("prova.md").exists(), "--dry-run non scrive");
+    let detto: serde_json::Value = serde_json::from_str(&detto).expect("--format json");
+    assert!(detto.to_string().contains("\"dry_run\":true"), "{detto}");
+
+    run("prova.md", &["-v", altro.to_str().unwrap()]);
+    assert!(altro.join("prova.md").is_file(), "-v sceglie il vault");
+    assert!(!vault.join("prova.md").exists(), "e solo quello");
+}
+
+/// Nel REPL le opzioni globali di una riga valgono per quella riga e vincono
+/// su quelle dell'avvio; `--dry-run` vale da qualunque parte arrivi.
+#[test]
+fn le_opzioni_di_una_riga_del_repl_valgono_per_quella_riga() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vault = tmp.path().join("vault");
+    std::fs::create_dir(&vault).unwrap();
+    let config = tmp.path().join("config");
+    let repl = |avvio: &[&str], righe: &str| {
+        let ingresso = tmp.path().join("righe");
+        std::fs::write(&ingresso, righe).unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_fub-cli"))
+            .args(["--vault", vault.to_str().unwrap()])
+            .args(["--config-dir", config.to_str().unwrap()])
+            .args(avvio)
+            .arg("repl")
+            .env("FUB_CONFIG_DIR", &config)
+            .stdin(std::fs::File::open(&ingresso).unwrap())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{avvio:?} {righe}: {output:?}");
+        (
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let nota = vault.join("a.md");
+    let scritta = || std::fs::read_to_string(&nota).ok();
+
+    // `--dry-run` sulla riga, all'avvio, e contro un `--yes` dall'altra parte.
+    repl(&["--yes"], "write a.md --text uno --dry-run\n");
+    assert_eq!(scritta(), None, "--dry-run sulla riga");
+    repl(&["--dry-run"], "--yes write a.md --text uno\n");
+    assert_eq!(scritta(), None, "--dry-run all'avvio");
+    // `--no-input` sulla riga toglie il `--yes` dell'avvio.
+    let (_, errori) = repl(&["--yes"], "write a.md --text uno --no-input\n");
+    assert_eq!(scritta(), None, "--no-input sulla riga: {errori}");
+    assert!(!errori.is_empty(), "il rifiuto si dice");
+    // `--yes` sulla riga vale, e la riga dopo torna alle opzioni dell'avvio.
+    let (_, errori) = repl(
+        &["--no-input"],
+        "write a.md --text uno --yes\nwrite a.md --text due\n",
+    );
+    assert_eq!(scritta().as_deref(), Some("uno"), "{errori}");
+
+    // Formato e limite di una riga; la riga dopo li ha di nuovo dell'avvio.
+    std::fs::write(vault.join("b.md"), "b").unwrap();
+    let (uscita, errori) = repl(
+        &["--format", "json", "--verbose"],
+        "files --limit 1\nfiles\nread a.md --format text\n",
+    );
+    let righe: Vec<&str> = uscita.split("fub> ").collect();
+    assert_eq!(
+        [righe[1], righe[2]].map(|riga| riga.contains("a.md") && riga.contains("b.md")),
+        [false, true],
+        "{uscita} {errori}"
+    );
+    assert!(
+        serde_json::from_str::<serde_json::Value>(righe[3]).is_err(),
+        "--format text: {uscita}"
+    );
+
+    // Ciò che si decide aprendo il vault, e due opzioni opposte, si rifiutano.
+    for (riga, atteso) in [
+        ("--vault altrove", "il vault non cambia per riga"),
+        ("--config-dir altrove", "--config-dir non cambia per riga"),
+        ("--standalone", "--standalone non cambia per riga"),
+        ("--no-watcher", "--no-watcher non cambia per riga"),
+        (
+            "--yes --no-input",
+            "--no-input e --yes non si usano insieme",
+        ),
+        ("--format xml", "--format vuole"),
+    ] {
+        let (_, errori) = repl(&["--yes"], &format!("write a.md --text no {riga}\n"));
+        assert!(errori.contains(atteso), "{riga}: {errori}");
+        assert_eq!(scritta().as_deref(), Some("uno"), "{riga}");
+    }
+}
+
+/// Il modello e il testo insieme: il testo si perdeva senza dirlo.
+#[test]
+fn create_rifiuta_un_testo_insieme_al_modello() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vault = tmp.path().join("vault");
+    std::fs::create_dir_all(vault.join("Templates")).unwrap();
+    std::fs::write(vault.join("Templates/Base.md"), "dal modello\n").unwrap();
+    std::fs::write(tmp.path().join("testo"), "mio").unwrap();
+    let testo = tmp.path().join("testo");
+    let config = tmp.path().join("config");
+    let create = |altro: &[&str]| {
+        let mut args = vec![
+            "--vault",
+            vault.to_str().unwrap(),
+            "--config-dir",
+            config.to_str().unwrap(),
+            "--yes",
+            "create",
+            "Nuova",
+            "--template",
+            "Templates/Base.md",
+        ];
+        args.extend_from_slice(altro);
+        cli(&args)
+    };
+    for altro in [
+        &["--text", "mio"][..],
+        &["--text", ""],
+        &["--file", testo.to_str().unwrap()],
+        &["--stdin"],
+    ] {
+        let output = create(altro);
+        let errore = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{altro:?}: {errore}");
+        assert!(errore.contains("non tutti e due"), "{altro:?}: {errore}");
+        assert!(!vault.join("Nuova.md").exists(), "{altro:?}");
+    }
+    // Il modello da solo funziona, anche con lo standard input vuoto.
+    let output = create(&[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        std::fs::read_to_string(vault.join("Nuova.md")).unwrap(),
+        "dal modello\n"
+    );
+}
+
+/// Uno standard input vuoto che nessuno ha nominato non è un testo: `write`
+/// ci svuotava la nota. Chi vuole svuotarla lo dice.
+#[test]
+fn uno_standard_input_vuoto_non_detto_non_svuota_la_nota() {
+    let tmp = tempfile::tempdir().unwrap();
+    let vault = tmp.path().join("vault");
+    std::fs::create_dir(&vault).unwrap();
+    let config = tmp.path().join("config");
+    let nota = vault.join("a.md");
+    std::fs::write(&nota, "# Da tenere\n").unwrap();
+    let ingresso = tmp.path().join("ingresso");
+    let run = |args: &[&str], testo: &str| {
+        std::fs::write(&ingresso, testo).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_fub-cli"))
+            .args(["--vault", vault.to_str().unwrap()])
+            .args(["--config-dir", config.to_str().unwrap(), "--yes"])
+            .args(args)
+            .stdin(std::fs::File::open(&ingresso).unwrap())
+            .output()
+            .unwrap()
+    };
+    let letta = || std::fs::read_to_string(&nota).unwrap();
+
+    for args in [
+        &["write", "a.md"][..],
+        &["write", "a.md", "--force"],
+        &["write", "a.md", "--dry-run"],
+        &["capture", "--title", "B", "--note", "b.md"],
+        &[
+            "capture", "--title", "A", "--note", "a.md", "--mode", "append",
+        ],
+    ] {
+        let output = run(args, "");
+        let errore = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {errore}");
+        assert!(errore.contains("--text \"\""), "{args:?}: {errore}");
+        assert_eq!(letta(), "# Da tenere\n", "{args:?}");
+        assert!(!vault.join("b.md").exists(), "{args:?}");
+    }
+
+    // Un testo che arriva davvero vale senza dirlo, e il vuoto detto è vuoto.
+    for (args, testo, atteso) in [
+        (&["write", "a.md"][..], "nuovo\n", "nuovo\n"),
+        (&["write", "a.md", "--stdin"], "", ""),
+        (&["write", "a.md", "--stdin"], "ancora\n", "ancora\n"),
+        (&["write", "a.md", "--text", ""], "", ""),
+    ] {
+        let output = run(args, testo);
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        assert_eq!(letta(), atteso, "{args:?}");
+    }
+
+    // Una nota nuova senza testo nasce vuota, come da un terminale.
+    for (args, nome) in [
+        (&["create", "vuota"][..], "vuota.md"),
+        (&["create", "detta", "--stdin"], "detta.md"),
+    ] {
+        let output = run(args, "");
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        assert_eq!(std::fs::read_to_string(vault.join(nome)).unwrap(), "");
+    }
+}
+
+/// Nel REPL lo standard input porta i comandi: chi vuole un testo da lì
+/// risponde subito, e le righe dopo restano comandi.
+#[test]
+fn nel_repl_nessun_comando_aspetta_lo_standard_input() {
+    use std::io::Read;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    let tmp = tempfile::tempdir().unwrap();
+    let vault = tmp.path().join("vault");
+    std::fs::create_dir(&vault).unwrap();
+    let config = tmp.path().join("config");
+    std::fs::write(vault.join("a.md"), "# Da tenere\n").unwrap();
+    let ingresso = tmp.path().join("righe");
+    std::fs::write(
+        &ingresso,
+        "write a.md\nwrite a.md --stdin\ncapture --title B --note b.md\nmcp\n\
+         --format json help\n--limit 1 help read\n--format json completion zsh\n\
+         create c\nread a.md\n",
+    )
+    .unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_fub-cli"))
+        .args(["--quiet", "--vault", vault.to_str().unwrap()])
+        .args(["--config-dir", config.to_str().unwrap()])
+        .args(["--format", "json", "--yes", "repl"])
+        .env("FUB_CONFIG_DIR", &config)
+        .stdin(std::fs::File::open(&ingresso).unwrap())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::fs::File::create(tmp.path().join("errori")).unwrap())
+        .spawn()
+        .unwrap();
+    let mut stdout = child.stdout.take().unwrap();
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut pezzo = [0u8; 4096];
+        while let Ok(letti @ 1..) = stdout.read(&mut pezzo) {
+            let _ = sender.send(pezzo[..letti].to_vec());
+        }
+    });
+    // L'apertura del vault ha il suo tempo (#301). Dal primo prompt, i primi
+    // quattro comandi si rifiutano senza toccare il disco: bastano secondi.
+    // `create` ci scrive, e ha di nuovo il tempo lungo.
+    let mut uscita = Vec::new();
+    for (prompt, secondi) in [(1, 60), (5, 5), (10, 60)] {
+        let fine = Instant::now() + Duration::from_secs(secondi);
+        while String::from_utf8_lossy(&uscita).matches("fub> ").count() < prompt {
+            let resta = fine.saturating_duration_since(Instant::now());
+            let Ok(pezzo) = receiver.recv_timeout(resta) else {
+                let _ = child.kill();
+                let _ = child.wait();
+                let errori = std::fs::read_to_string(tmp.path().join("errori")).unwrap();
+                panic!(
+                    "fermo prima del prompt {prompt}: {} {errori}",
+                    String::from_utf8_lossy(&uscita)
+                );
+            };
+            uscita.extend(pezzo);
+        }
+    }
+    assert!(child.wait().unwrap().success());
+    let uscita = String::from_utf8(uscita).unwrap();
+    let righe: Vec<&str> = uscita.split("fub> ").collect();
+    for aiuto in [righe[5], righe[6]] {
+        let aiuto: serde_json::Value = serde_json::from_str(aiuto).expect(&uscita);
+        assert!(aiuto.to_string().contains("--vault"), "{aiuto}");
+    }
+    assert!(righe[9].contains("Da tenere"), "{uscita}");
+    assert_eq!(std::fs::read_to_string(vault.join("c.md")).unwrap(), "");
+    assert!(!vault.join("b.md").exists());
+    let errori = std::fs::read_to_string(tmp.path().join("errori")).unwrap();
+    assert_eq!(errori.matches("bad_args").count(), 3, "{errori}");
+    assert!(errori.contains("mcp non parte da qui"), "{errori}");
+}
+
+/// Con un modello il testo lo dà il modello: lo standard input, che può essere
+/// una pipe che nessuno chiude o l'elenco che uno script sta leggendo, resta
+/// intatto.
+#[cfg(unix)]
+#[test]
+fn create_da_un_modello_non_tocca_lo_standard_input() {
+    use std::io::Seek;
+    let tmp = tempfile::tempdir().unwrap();
+    let vault = tmp.path().join("vault");
+    std::fs::create_dir_all(vault.join("Templates")).unwrap();
+    std::fs::write(vault.join("Templates/Base.md"), "dal modello\n").unwrap();
+    std::fs::write(tmp.path().join("elenco"), "uno\ndue\n").unwrap();
+    // La posizione nel file è una sola, qui e nel processo figlio.
+    let mut elenco = std::fs::File::open(tmp.path().join("elenco")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_fub-cli"))
+        .args(["--vault", vault.to_str().unwrap(), "--config-dir"])
+        .arg(tmp.path().join("config"))
+        .args([
+            "--yes",
+            "create",
+            "Nuova",
+            "--template",
+            "Templates/Base.md",
+        ])
+        .stdin(elenco.try_clone().unwrap())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        std::fs::read_to_string(vault.join("Nuova.md")).unwrap(),
+        "dal modello\n"
+    );
+    assert_eq!(elenco.stream_position().unwrap(), 0, "l'elenco è ancora lì");
+}
+
 /// I comandi della giornaliera, dell'outline, del conteggio e della nota a caso
 /// passano dai comandi e dalle view dei loro owner: il nome della giornaliera è
 /// quello di `note.daily`, i conteggi quelli del pannello statistiche.

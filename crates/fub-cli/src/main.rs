@@ -20,9 +20,14 @@ mod output;
 mod port;
 mod remote;
 
-use std::io::IsTerminal;
+use std::io::{BufRead, IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+/// Chi leggeva lo standard output se n'è andato (`… | head`).
+static STDOUT_CLOSED: AtomicBool = AtomicBool::new(false);
+
+/// Il codice con cui una shell racconta una pipe chiusa: 128 + SIGPIPE.
+const CLOSED_PIPE: i32 = 141;
 
 #[cfg(unix)]
 extern "C" fn on_sigint(_: i32) {
@@ -39,8 +44,35 @@ fn install_sigint() {
     }
 }
 
+/// Un'attesa o un ciclo si ferma qui: SIGINT, o nessuno che legga ancora.
 pub(crate) fn interrupted() -> bool {
-    INTERRUPTED.load(Ordering::SeqCst)
+    INTERRUPTED.load(Ordering::SeqCst) || STDOUT_CLOSED.load(Ordering::SeqCst)
+}
+
+/// Una riga sullo standard output.
+pub(crate) fn say(text: &str) {
+    print_raw(&format!("{text}\n"));
+}
+
+/// Un'uscita chiusa non è un errore: si finisce in silenzio
+/// ([`CLOSED_PIPE`]). Un altro errore, come un disco pieno, si dice.
+fn print_raw(text: &str) {
+    let mut stdout = std::io::stdout().lock();
+    match (stdout.write_all(text.as_bytes())).and_then(|()| stdout.flush()) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {
+            STDOUT_CLOSED.store(true, Ordering::SeqCst);
+        }
+        Err(e) => panic!("stdout: {e}"),
+    }
+}
+
+/// Una riga sullo standard error. Se è chiuso non resta a chi dirlo.
+fn complain(text: &str) {
+    match writeln!(std::io::stderr(), "{text}") {
+        Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => panic!("stderr: {e}"),
+        _ => {}
+    }
 }
 
 pub(crate) fn pause_or_interrupt(duration: std::time::Duration) -> Result<(), commands::Failure> {
@@ -59,7 +91,7 @@ pub(crate) fn pause_or_interrupt(duration: std::time::Duration) -> Result<(), co
     ))
 }
 
-use cli::{parse_cli, CliCommand, GlobalArgs, SyncAction, SyncArgs};
+use cli::{parse_cli, CliCommand, GlobalArgs, Invocation, SyncAction, SyncArgs};
 use commands::Connection;
 use output::{envelope_err, envelope_ok, OutputFormat};
 
@@ -71,45 +103,22 @@ fn main() {
 
 fn run(raw: Vec<String>) -> i32 {
     let parsed = parse_cli(&raw);
-    let command = match parsed {
-        Ok(command) => command,
+    let Invocation { global, command } = match parsed {
+        Ok(invocation) => invocation,
         Err(message) => {
-            let mut format: Option<&str> = None;
-            for (index, token) in raw.iter().enumerate() {
-                if let Some(value) = token.strip_prefix("--format=") {
-                    format = Some(value);
-                } else if token == "--format" {
-                    format = raw.get(index + 1).map(String::as_str);
-                }
-            }
-            let format = OutputFormat::parse(format);
+            let format = OutputFormat::parse(cli::format_of(&raw).as_deref());
             eprint_envelope(&GlobalArgs::default(), &format, 2, "bad_args", &message);
             return 2;
         }
     };
-    if let CliCommand::Help { global, topic } = &command {
-        let format = OutputFormat::parse(global.format.as_deref());
-        if let Err(message) = check_global_coherence(global) {
-            eprint_envelope(global, &format, 2, "bad_args", &message);
-            return 2;
-        }
-        let text = cli::help_text(topic.as_deref());
-        if format.is_human() {
-            println!("{text}");
-        } else {
-            print_value(
-                global,
-                &format,
-                &envelope_ok(serde_json::json!({ "help": text })),
-            );
-        }
-        return 0;
-    }
-    let global = command.global();
     let format = OutputFormat::parse(global.format.as_deref());
     if let Err(message) = check_global_coherence(&global) {
         eprint_envelope(&global, &format, 2, "bad_args", &message);
         return 2;
+    }
+    if let CliCommand::Help { topic } = &command {
+        print_help(&global, &format, topic.as_deref());
+        return ended_well();
     }
     let want_watcher = matches!(
         &command,
@@ -119,7 +128,7 @@ fn run(raw: Vec<String>) -> i32 {
         }) | CliCommand::Publish(cli::PublishArgs {
             action: cli::PublishAction::Watch { .. },
             ..
-        }) | CliCommand::Repl { .. }
+        }) | CliCommand::Repl
             | CliCommand::Mcp(_)
     );
     let connection = if want_watcher {
@@ -156,12 +165,13 @@ fn run(raw: Vec<String>) -> i32 {
         }
     };
     let result = dispatch(&mut connection, &global, &format, command);
-    if interrupted() {
+    if INTERRUPTED.load(Ordering::SeqCst) {
         eprint_envelope(&global, &format, 130, "cancelled", "interrotto da SIGINT");
         return 130;
     }
     match result {
-        Ok(()) => 0,
+        Err(_) if STDOUT_CLOSED.load(Ordering::SeqCst) => CLOSED_PIPE,
+        Ok(()) => ended_well(),
         Err(failure) => {
             eprint_envelope(
                 &global,
@@ -172,6 +182,27 @@ fn run(raw: Vec<String>) -> i32 {
             );
             failure.code
         }
+    }
+}
+
+fn ended_well() -> i32 {
+    if STDOUT_CLOSED.load(Ordering::SeqCst) {
+        CLOSED_PIPE
+    } else {
+        0
+    }
+}
+
+fn print_help(global: &GlobalArgs, format: &OutputFormat, topic: Option<&str>) {
+    let text = cli::help_text(topic);
+    if format.is_human() {
+        say(&text);
+    } else {
+        print_value(
+            global,
+            format,
+            &envelope_ok(serde_json::json!({ "help": text })),
+        );
     }
 }
 
@@ -212,7 +243,7 @@ pub(crate) fn print_value(global: &GlobalArgs, format: &OutputFormat, value: &se
         return;
     }
     let text = output::render(format, value, !global.no_color && color_enabled(global));
-    println!("{text}");
+    say(&text);
 }
 
 fn eprint_value(global: &GlobalArgs, format: &OutputFormat, value: &serde_json::Value) {
@@ -220,7 +251,7 @@ fn eprint_value(global: &GlobalArgs, format: &OutputFormat, value: &serde_json::
         return;
     }
     let text = output::render(format, value, !global.no_color && color_enabled(global));
-    eprintln!("{text}");
+    complain(&text);
 }
 
 fn color_enabled(global: &GlobalArgs) -> bool {
@@ -243,7 +274,10 @@ fn dispatch(
     command: CliCommand,
 ) -> Result<(), commands::Failure> {
     match command {
-        CliCommand::Help { .. } => unreachable!("help gestito in run"),
+        CliCommand::Help { topic } => {
+            print_help(global, format, topic.as_deref());
+            Ok(())
+        }
         CliCommand::Mcp(args) => {
             // Il server vive quanto il client: col watcher l'indice resta
             // quello del disco anche per ciò che altri scrivono intanto.
@@ -259,14 +293,8 @@ fn dispatch(
                 std::io::stdout().lock(),
             )
         }
-        CliCommand::Repl { .. } => {
-            let code = repl_loop(connection, global, format)?;
-            if code != 0 {
-                return Err(commands::Failure::new(code, "local", "repl fallita"));
-            }
-            Ok(())
-        }
-        CliCommand::Completion { shell, .. } => {
+        CliCommand::Repl => repl_loop(connection, global),
+        CliCommand::Completion { shell } => {
             let text = completer::completion_script(&shell)?;
             if format.is_json() {
                 print_value(
@@ -275,11 +303,11 @@ fn dispatch(
                     &envelope_ok(serde_json::json!({ "shell": shell, "script": text })),
                 );
             } else {
-                println!("{text}");
+                say(&text);
             }
             Ok(())
         }
-        CliCommand::Vault { action, .. } => local::vault(
+        CliCommand::Vault { action } => local::vault(
             connection,
             global,
             format,
@@ -328,10 +356,8 @@ fn dispatch(
         CliCommand::Wordcount(args) => {
             local::wordcount(connection, global, format, args, print_line(global, format))
         }
-        CliCommand::Random { .. } => {
-            local::random(connection, global, format, print_line(global, format))
-        }
-        CliCommand::Bookmarks { .. } => {
+        CliCommand::Random => local::random(connection, global, format, print_line(global, format)),
+        CliCommand::Bookmarks => {
             local::bookmarks(connection, global, format, print_line(global, format))
         }
         CliCommand::Views(args) => {
@@ -348,10 +374,8 @@ fn dispatch(
             local::diagnostics(connection, global, format, args, print_line(global, format))
         }
         CliCommand::Capture(args) => capture::capture(connection, global, format, args),
-        CliCommand::Uri { uri, execute, .. } => {
-            capture::uri(connection, global, format, uri, execute)
-        }
-        CliCommand::Callback { action, .. } => capture::callback_command(global, format, action),
+        CliCommand::Uri { uri, execute } => capture::uri(connection, global, format, uri, execute),
+        CliCommand::Callback { action } => capture::callback_command(global, format, action),
         CliCommand::Login(args) => {
             login::login(connection, global, format, args, print_line(global, format))
         }
@@ -374,7 +398,6 @@ fn dispatch(
             extension_id,
             browsers,
             uninstall,
-            ..
         } => local::native_install(
             global,
             format,
@@ -383,7 +406,7 @@ fn dispatch(
             uninstall,
             print_line(global, format),
         ),
-        CliCommand::Pair { action, .. } => {
+        CliCommand::Pair { action } => {
             local::pairing(global, format, action, print_line(global, format))
         }
     }
@@ -398,32 +421,34 @@ fn print_line<'a>(
 
 /// REPL interattiva: history su file, completamento sui comandi reali,
 /// nessuna password mai chiesta qui (il login usa file/stdin).
-fn repl_loop(
-    connection: &mut Connection,
-    global: &GlobalArgs,
-    format: &OutputFormat,
-) -> Result<i32, commands::Failure> {
-    use std::io::{BufRead, Write};
+fn repl_loop(connection: &mut Connection, global: &GlobalArgs) -> Result<(), commands::Failure> {
+    connection.start_session();
     let history_path = repl_history_path();
     let mut history: Vec<String> = completer::load_history(&history_path);
-    let stdin = std::io::stdin();
-    let mut lines = stdin.lock().lines();
     if !global.quiet {
-        println!(
+        say(&format!(
             "fub-cli interattiva. `help`, `exit` per uscire. Vault: {}",
             connection.describe()
-        );
+        ));
     }
+    let (mut number, mut skipped) = (0u64, 0u64);
     loop {
         if interrupted() {
             break;
         }
-        print!("fub> ");
-        let _ = std::io::stdout().flush();
-        let line = match lines.next() {
-            None => break,
-            Some(Err(_)) => break,
-            Some(Ok(line)) => line,
+        print_raw("fub> ");
+        // Una riga per volta, senza tenere lo standard input: la conferma di un
+        // comando lo legge anche lei.
+        let mut line = Vec::new();
+        let read = std::io::stdin().lock().read_until(b'\n', &mut line);
+        if read.map_err(|e| commands::Failure::local(format!("stdin: {e}")))? == 0 {
+            break;
+        }
+        number += 1;
+        let Ok(line) = String::from_utf8(line) else {
+            complain(&format!("repl: riga {number}: non è UTF-8, saltata"));
+            skipped += 1;
+            continue;
         };
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -437,26 +462,26 @@ fn repl_loop(
                 .strip_prefix("help ")
                 .map(str::trim)
                 .filter(|s| !s.is_empty());
-            println!("{}", cli::help_text(topic));
+            say(&cli::help_text(topic));
             continue;
         }
         if line == "history" {
             for entry in &history {
-                println!("{entry}");
+                say(entry);
             }
             continue;
         }
         if let Some(prefix) = line.strip_prefix("!") {
             let matches: Vec<&String> = history.iter().filter(|h| h.starts_with(prefix)).collect();
             match matches.as_slice() {
-                [] => eprintln!("nessun history per `{prefix}`"),
+                [] => complain(&format!("nessun history per `{prefix}`")),
                 [one] => {
-                    println!("{one}");
+                    say(one);
                     history.push((*one).clone());
                 }
                 many => {
                     for entry in many {
-                        println!("{entry}");
+                        say(entry);
                     }
                 }
             }
@@ -465,7 +490,7 @@ fn repl_loop(
         // Completamentoabilito: prefisso TAB simulato via `complete <prefisso>`.
         if let Some(prefix) = line.strip_prefix("complete ") {
             for candidate in completer::complete(prefix.trim(), connection.command_names()) {
-                println!("{candidate}");
+                say(&candidate);
             }
             continue;
         }
@@ -475,7 +500,7 @@ fn repl_loop(
         let argv = match shell_split(line) {
             Ok(argv) => argv,
             Err(message) => {
-                eprintln!("repl: {message}");
+                complain(&format!("repl: {message}"));
                 continue;
             }
         };
@@ -483,66 +508,49 @@ fn repl_loop(
             continue;
         }
         // Il REPL riusa parser+dispatch: una sola grammatica, non due.
-        let sub = match parse_cli(&argv) {
-            Ok(command) => command,
+        let Invocation {
+            global: line,
+            command,
+        } = match parse_cli(&argv) {
+            Ok(invocation) => invocation,
             Err(message) => {
-                eprintln!("repl: {message}");
+                complain(&format!("repl: {message}"));
                 continue;
             }
         };
-        if sub
-            .global()
-            .vault
-            .as_ref()
-            .is_some_and(|v| Some(v) != global.vault.as_ref())
+        if matches!(command, CliCommand::Repl) {
+            complain("repl: repl annidata non permessa");
+            continue;
+        }
+        if matches!(command, CliCommand::Mcp(_)) {
+            complain("repl: mcp non parte da qui, lo standard input porta i comandi");
+            continue;
+        }
+        let line = match check_global_coherence(&line)
+            .and_then(|()| match line.vault.as_deref() {
+                Some(root) => connection.check_line_vault(root).map_err(|f| f.message),
+                None => Ok(()),
+            })
+            .and_then(|()| global.for_line(&line))
         {
-            eprintln!("repl: il vault non cambia per riga");
-            continue;
-        }
-        if matches!(sub, CliCommand::Repl { .. }) {
-            eprintln!("repl: repl annidata non permessa");
-            continue;
-        }
-        // Il REPL non cambia formato/vault rispetto all'avvio: coerenza di sessione.
-        let merged = merge_repl_global(global, sub);
-        let code = match dispatch_repl(connection, global, format, merged) {
-            Ok(()) => 0,
-            Err(failure) => {
-                eprint_envelope(global, format, failure.code, failure.kind, &failure.message);
-                failure.code
+            Ok(line) => line,
+            Err(message) => {
+                complain(&format!("repl: {message}"));
+                continue;
             }
         };
-        let _ = code;
+        let format = OutputFormat::parse(line.format.as_deref());
+        if let Err(failure) = dispatch(connection, &line, &format, command) {
+            eprint_envelope(&line, &format, failure.code, failure.kind, &failure.message);
+        }
     }
     completer::save_history(&history_path, &history);
-    Ok(if interrupted() { 130 } else { 0 })
-}
-
-fn dispatch_repl(
-    connection: &mut Connection,
-    global: &GlobalArgs,
-    format: &OutputFormat,
-    command: CliCommand,
-) -> Result<(), commands::Failure> {
-    // Vietati in REPL: repl annidata, formati diversi, vault diversi.
-    if matches!(command, CliCommand::Repl { .. }) {
-        return Err(commands::Failure::new(2, "bad_args", "repl annidata"));
+    if skipped > 0 {
+        return Err(commands::Failure::local(format!(
+            "righe saltate perché non sono UTF-8: {skipped}"
+        )));
     }
-    if command.global().vault != global.vault {
-        return Err(commands::Failure::new(
-            2,
-            "bad_args",
-            "il repl non cambia vault: riavvia con --vault",
-        ));
-    }
-    dispatch(connection, global, format, command)
-}
-
-fn merge_repl_global(base: &GlobalArgs, command: CliCommand) -> CliCommand {
-    // Il comando del REPL eredita formato/quiet/verbose/colore dall'avvio:
-    // una sola sessione, non una per riga.
-    let global = base.clone();
-    command.with_global(global)
+    Ok(())
 }
 
 fn repl_history_path() -> std::path::PathBuf {

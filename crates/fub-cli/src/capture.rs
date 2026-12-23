@@ -70,12 +70,12 @@ pub fn build_payload(
         text
     } else if let Some(path) = args.text_file.as_deref() {
         super::commands::read_file_text(path)?
-    } else if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
-        super::commands::read_stdin_text()?
     } else {
-        return Err(Failure::bad_args(
-            "capture vuole --text/--text-file/stdin (o --file/--json)",
-        ));
+        super::commands::stdin_text(false)?.ok_or_else(|| {
+            Failure::bad_args(
+                "capture vuole --text/--text-file/stdin (o --file/--json); senza testo: --text \"\"",
+            )
+        })?
     };
     let mode = match args.mode.as_deref().map(|s| s.trim().to_ascii_lowercase()) {
         None => CaptureMode::Create,
@@ -162,6 +162,9 @@ fn apply_payload(
         .vault
         .clone()
         .or_else(|| connection.vault_selector().map(str::to_string));
+    if let Some(root) = payload.target.vault.as_deref() {
+        connection.check_line_vault(root)?;
+    }
     // Consenso: import non autenticato = approvazione esplicita sempre.
     let summary = format!(
         "capture `{}` -> {} ({})",
@@ -584,7 +587,6 @@ pub fn uri(
                 global,
                 format,
                 super::cli::SearchArgs {
-                    global: global.clone(),
                     query: q.unwrap_or_default(),
                     field: Vec::new(),
                     phrase: false,

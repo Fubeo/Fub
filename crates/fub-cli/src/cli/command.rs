@@ -6,14 +6,14 @@ use super::*;
 pub(super) fn parse_command(
     head: &str,
     parser: &mut Parser,
-    global: GlobalArgs,
+    global: &mut GlobalArgs,
 ) -> Result<CliCommand, String> {
     match head {
         "repl" | "interactive" | "shell" => {
             if parser.peek().is_some() {
                 return Err("repl non prende argomenti".to_string());
             }
-            Ok(CliCommand::Repl { global })
+            Ok(CliCommand::Repl)
         }
         "completion" => {
             let shell = parser
@@ -24,84 +24,44 @@ pub(super) fn parse_command(
             }
             Ok(CliCommand::Completion {
                 shell: shell.to_string(),
-                global,
             })
         }
-        "vault" => parse_vault(parser, global),
+        "vault" => parse_vault(parser),
         "mcp" => {
             let mut args = McpArgs {
-                global,
                 read_roots: Vec::new(),
                 write_roots: Vec::new(),
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                let roots = match name {
-                    "automation-read-root" => &mut args.read_roots,
-                    "automation-write-root" => &mut args.write_roots,
-                    _ => break,
-                };
-                let value = match inline {
-                    Some(value) => value.to_string(),
-                    None => {
-                        parser.next();
-                        parser.expect_value(&format!("--{name}"))?
-                    }
-                };
-                if inline.is_some() {
-                    parser.next();
-                }
-                if value.trim().is_empty() {
-                    return Err(format!("--{name} vuota"));
-                }
-                roots.push(value);
-            }
+            parser.options(vec![
+                Opt::each(&["automation-read-root"], "un valore", |v| {
+                    args.read_roots.push(root("--automation-read-root", v)?);
+                    Ok(())
+                })
+                .name(),
+                Opt::each(&["automation-write-root"], "un valore", |v| {
+                    args.write_roots.push(root("--automation-write-root", v)?);
+                    Ok(())
+                })
+                .name(),
+            ])?;
             Ok(CliCommand::Mcp(args))
         }
         "read" => {
-            let doc = parser
-                .next()
-                .ok_or_else(|| "read vuole un documento".to_string())?
-                .to_string();
+            let doc = parser.required("read vuole un documento")?.to_string();
             let mut args = ReadArgs {
-                global,
                 doc,
                 revision: false,
                 model: false,
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "revision" => {
-                        if inline.is_some() {
-                            return Err("--revision non prende valori".to_string());
-                        }
-                        args.revision = true;
-                        parser.next();
-                    }
-                    "model" => {
-                        if inline.is_some() {
-                            return Err("--model non prende valori".to_string());
-                        }
-                        args.model = true;
-                        parser.next();
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::flag(&["revision"], &mut args.revision),
+                Opt::flag(&["model"], &mut args.model),
+            ])?;
             Ok(CliCommand::Read(args))
         }
         "write" => {
-            let doc = parser
-                .next()
-                .ok_or_else(|| "write vuole un documento".to_string())?
-                .to_string();
+            let doc = parser.required("write vuole un documento")?.to_string();
             let mut args = WriteArgs {
-                global,
                 doc,
                 base: None,
                 force: false,
@@ -109,69 +69,17 @@ pub(super) fn parse_command(
                 text: None,
                 file: None,
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "base" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--base vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.base = Some(v);
-                    }
-                    "force" => {
-                        if inline.is_some() {
-                            return Err("--force non prende valori".to_string());
-                        }
-                        args.force = true;
-                        parser.next();
-                    }
-                    "stdin" => {
-                        if inline.is_some() {
-                            return Err("--stdin non prende valori".to_string());
-                        }
-                        args.stdin = true;
-                        parser.next();
-                    }
-                    "text" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.text = Some(v);
-                    }
-                    "file" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--file vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.file = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::value(&["base"], "un valore", &mut args.base).name(),
+                Opt::flag(&["force"], &mut args.force),
+                Opt::flag(&["stdin"], &mut args.stdin),
+                Opt::text(&["text"], &mut args.text),
+                Opt::value(&["file"], "un valore", &mut args.file).name(),
+            ])?;
             Ok(CliCommand::Write(args))
         }
         "create" => {
             let mut args = CreateArgs {
-                global,
                 name: None,
                 stdin: false,
                 text: None,
@@ -179,159 +87,46 @@ pub(super) fn parse_command(
                 template: None,
                 title: None,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.name.is_some() {
-                        break;
-                    }
-                    args.name = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "stdin" => {
-                        if inline.is_some() {
-                            return Err("--stdin non prende valori".to_string());
-                        }
-                        args.stdin = true;
-                        parser.next();
-                    }
-                    "text" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.text = Some(v);
-                    }
-                    "file" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--file vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.file = Some(v);
-                    }
-                    "template" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--template vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.template = Some(v);
-                    }
-                    "title" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.title = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::argument(&mut args.name),
+                Opt::flag(&["stdin"], &mut args.stdin),
+                Opt::text(&["text"], &mut args.text),
+                Opt::value(&["file"], "un valore", &mut args.file).name(),
+                Opt::value(&["template"], "un valore", &mut args.template).name(),
+                Opt::text(&["title"], &mut args.title).name(),
+            ])?;
             Ok(CliCommand::Create(args))
         }
         "exec" | "edit" | "invoke" => {
             let command = parser
-                .next()
-                .ok_or_else(|| "edit vuole un comando del registro".to_string())?
+                .required("edit vuole un comando del registro")?
                 .to_string();
-            let mut args_json = String::from("{}");
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "args" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--args vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args_json = v;
-                    }
-                    _ => break,
-                }
-            }
+            let mut args_json = None;
+            parser.options(vec![Opt::value(&["args"], "un valore", &mut args_json)])?;
+            let mut args_json = args_json.unwrap_or_else(|| "{}".to_string());
             if let Some(rest) = parser.peek() {
                 if !rest.starts_with('-') {
                     // Argomento posizionale JSON senza flag: `exec note.create '{"name":"x"}'`.
                     args_json = parser.next().unwrap_or("{}").to_string();
                 }
             }
-            Ok(CliCommand::Edit(EditArgs {
-                global,
-                command,
-                args_json,
-            }))
+            Ok(CliCommand::Edit(EditArgs { command, args_json }))
         }
         "files" | "ls" => {
             let mut args = FilesArgs {
-                global,
                 folder: None,
                 kind: None,
                 recursive: false,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.folder.is_some() {
-                        break;
-                    }
-                    args.folder = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "kind" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.kind = Some(v);
-                    }
-                    "recursive" | "r" => {
-                        if inline.is_some() {
-                            return Err("--recursive non prende valori".to_string());
-                        }
-                        args.recursive = true;
-                        parser.next();
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::argument(&mut args.folder),
+                Opt::text(&["kind"], &mut args.kind).name(),
+                Opt::flag(&["recursive", "r"], &mut args.recursive),
+            ])?;
             Ok(CliCommand::Files(args))
         }
         "query" => {
             let mut args = QueryArgs {
-                global,
                 query_json: None,
                 text: None,
                 tag: None,
@@ -341,64 +136,21 @@ pub(super) fn parse_command(
                 neighbors: None,
                 resolve: None,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.query_json.is_some() {
-                        break;
-                    }
-                    args.query_json = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                macro_rules! valued {
-                    ($field:ident, $flag:literal) => {{
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err(concat!($flag, " vuole un valore").to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.$field = Some(v);
-                    }};
-                }
-                match name {
-                    "text" => valued!(text, "--text"),
-                    "tag" => valued!(tag, "--tag"),
-                    "folder" => valued!(folder, "--folder"),
-                    "backlinks" => valued!(backlinks, "--backlinks"),
-                    "neighbors" => valued!(neighbors, "--neighbors"),
-                    "resolve" => valued!(resolve, "--resolve"),
-                    "property" | "prop" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--property vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.property.push(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::argument(&mut args.query_json),
+                Opt::value(&["text"], "un valore", &mut args.text),
+                Opt::value(&["tag"], "un valore", &mut args.tag).name(),
+                Opt::value(&["folder"], "un valore", &mut args.folder).name(),
+                Opt::value(&["backlinks"], "un valore", &mut args.backlinks).name(),
+                Opt::value(&["neighbors"], "un valore", &mut args.neighbors).name(),
+                Opt::value(&["resolve"], "un valore", &mut args.resolve).name(),
+                Opt::values(&["property", "prop"], "un valore", &mut args.property),
+            ])?;
             Ok(CliCommand::Query(args))
         }
         "search" => {
-            let query = parser
-                .next()
-                .ok_or_else(|| "search vuole una query".to_string())?
-                .to_string();
+            let query = parser.required_query("search vuole una query")?.to_string();
             let mut args = SearchArgs {
-                global,
                 query,
                 field: Vec::new(),
                 phrase: false,
@@ -406,365 +158,125 @@ pub(super) fn parse_command(
                 folder: None,
                 select: Vec::new(),
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "field" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.field.push(v);
-                    }
-                    "phrase" => {
-                        if inline.is_some() {
-                            return Err("--phrase non prende valori".to_string());
-                        }
-                        args.phrase = true;
-                        parser.next();
-                    }
-                    "tag" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.tag = Some(v);
-                    }
-                    "folder" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.folder = Some(v);
-                    }
-                    "select" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.select.push(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::texts(&["field"], &mut args.field).name(),
+                Opt::flag(&["phrase"], &mut args.phrase),
+                Opt::text(&["tag"], &mut args.tag).name(),
+                Opt::text(&["folder"], &mut args.folder).name(),
+                Opt::texts(&["select"], &mut args.select).name(),
+            ])?;
             Ok(CliCommand::Search(args))
         }
         "command" | "cmd" => {
             let mut args = CommandArgs {
-                global,
                 list: false,
                 name: None,
                 args_json: None,
                 show_plan: false,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.name.is_some() {
-                        break;
-                    }
-                    args.name = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
-                    }
-                    "args" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.args_json = Some(v);
-                    }
-                    "plan" => {
-                        if inline.is_some() {
-                            return Err("--plan non prende valori".to_string());
-                        }
-                        args.show_plan = true;
-                        parser.next();
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::flag(&["list"], &mut args.list),
+                Opt::argument(&mut args.name),
+                Opt::text(&["args"], &mut args.args_json),
+                Opt::flag(&["plan"], &mut args.show_plan),
+            ])?;
             Ok(CliCommand::Command(args))
         }
         "properties" | "prop" => {
             let mut args = PropertiesArgs {
-                global,
                 doc: None,
                 list: false,
                 set: Vec::new(),
                 remove: Vec::new(),
                 key: None,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.doc.is_some() {
-                        break;
-                    }
-                    args.doc = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
-                    }
-                    "set" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--set vuole chiave=valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.set.push(v);
-                    }
-                    "remove" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--remove vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.remove.push(v);
-                    }
-                    "key" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.key = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::argument(&mut args.doc),
+                Opt::flag(&["list"], &mut args.list),
+                Opt::values(&["set"], "chiave=valore", &mut args.set),
+                Opt::values(&["remove"], "un valore", &mut args.remove).name(),
+                Opt::text(&["key"], &mut args.key).name(),
+            ])?;
             Ok(CliCommand::Properties(args))
         }
         "tasks" | "task" => {
-            let doc = parser
-                .next()
-                .ok_or_else(|| "tasks vuole un documento".to_string())?
-                .to_string();
+            let doc = parser.required("tasks vuole un documento")?.to_string();
             let mut args = TasksArgs {
-                global,
                 doc,
                 list: false,
                 toggle_at: Vec::new(),
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
+            parser.options(vec![
+                Opt::flag(&["list"], &mut args.list),
+                Opt::number(&["toggle", "at"], |raw| {
+                    let raw = raw.unwrap_or("");
+                    if raw.is_empty() {
+                        return Err("--toggle vuole offset".to_string());
                     }
-                    "toggle" | "at" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--toggle vuole offset".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        for part in v.split(',') {
-                            args.toggle_at.push(
-                                part.trim()
-                                    .parse()
-                                    .map_err(|_| "--toggle vuole interi".to_string())?,
-                            );
-                        }
+                    for part in raw.split(',') {
+                        args.toggle_at.push(
+                            part.trim()
+                                .parse()
+                                .map_err(|_| "--toggle vuole interi".to_string())?,
+                        );
                     }
-                    _ => break,
-                }
-            }
+                    Ok(())
+                }),
+            ])?;
             Ok(CliCommand::Tasks(args))
         }
         "templates" | "template" => {
             let mut args = TemplatesArgs {
-                global,
                 list: false,
                 from: None,
                 name: None,
                 daily: false,
                 date: None,
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
-                    }
-                    "from" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--from vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.from = Some(v);
-                    }
-                    "name" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.name = Some(v);
-                    }
-                    "daily" => {
-                        if inline.is_some() {
-                            return Err("--daily non prende valori".to_string());
-                        }
-                        args.daily = true;
-                        parser.next();
-                    }
-                    "date" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.date = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::flag(&["list"], &mut args.list),
+                Opt::value(&["from"], "un valore", &mut args.from).name(),
+                Opt::text(&["name"], &mut args.name).name(),
+                Opt::flag(&["daily"], &mut args.daily),
+                Opt::text(&["date"], &mut args.date).name(),
+            ])?;
             Ok(CliCommand::Templates(args))
         }
         "daily" => {
-            let mut args = DailyArgs {
-                global,
-                date: None,
-                action: DailyAction::Path,
-            };
-            let mut actions = 0;
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "path" | "read" => {
-                        if inline.is_some() {
-                            return Err(format!("--{name} non prende valori"));
-                        }
-                        args.action = if name == "path" {
-                            DailyAction::Path
-                        } else {
-                            DailyAction::Read
-                        };
-                        actions += 1;
-                        parser.next();
-                    }
-                    "append" | "prepend" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.trim().is_empty() {
-                            return Err(format!("--{name} vuole un testo"));
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.action = if name == "append" {
-                            DailyAction::Append(v)
-                        } else {
-                            DailyAction::Prepend(v)
-                        };
-                        actions += 1;
-                    }
-                    "date" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--date vuole AAAA-MM-GG".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.date = Some(v);
-                    }
-                    _ => break,
-                }
-            }
-            if actions > 1 {
+            let mut date = None;
+            let (mut path, mut read) = (0, 0);
+            let (mut append, mut prepend) = (Vec::new(), Vec::new());
+            parser.options(vec![
+                Opt::count(&["path"], &mut path),
+                Opt::count(&["read"], &mut read),
+                Opt::each(&["append"], "un testo", |v| {
+                    append.push(DailyAction::Append(line("--append", v)?));
+                    Ok(())
+                }),
+                Opt::each(&["prepend"], "un testo", |v| {
+                    prepend.push(DailyAction::Prepend(line("--prepend", v)?));
+                    Ok(())
+                }),
+                Opt::value(&["date"], "AAAA-MM-GG", &mut date).name(),
+            ])?;
+            if path + read + append.len() + prepend.len() > 1 {
                 return Err(
                     "daily: un'azione sola fra --path, --read, --append e --prepend".to_string(),
                 );
             }
-            Ok(CliCommand::Daily(args))
+            let written = append.pop().or_else(|| prepend.pop());
+            let action = match written {
+                Some(action) => action,
+                None if read > 0 => DailyAction::Read,
+                None => DailyAction::Path,
+            };
+            Ok(CliCommand::Daily(DailyArgs { date, action }))
         }
         "outline" | "wordcount" => {
             let doc = parser
-                .next()
-                .ok_or_else(|| format!("{head} vuole un documento"))?
+                .required(&format!("{head} vuole un documento"))?
                 .to_string();
-            let args = DocArgs { global, doc };
+            let args = DocArgs { doc };
             Ok(if head == "outline" {
                 CliCommand::Outline(args)
             } else {
@@ -775,17 +287,16 @@ pub(super) fn parse_command(
             if parser.peek().is_some_and(|arg| split_flag(arg).is_none()) {
                 return Err("random non prende argomenti".to_string());
             }
-            Ok(CliCommand::Random { global })
+            Ok(CliCommand::Random)
         }
         "bookmarks" => {
             if parser.peek().is_some_and(|arg| split_flag(arg).is_none()) {
                 return Err("bookmarks non prende argomenti".to_string());
             }
-            Ok(CliCommand::Bookmarks { global })
+            Ok(CliCommand::Bookmarks)
         }
         "views" | "view" => {
             let mut args = ViewsArgs {
-                global,
                 list: false,
                 render: None,
                 instance: None,
@@ -793,231 +304,61 @@ pub(super) fn parse_command(
                 action: None,
                 payload_json: None,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.render.is_some() {
-                        break;
-                    }
-                    args.render = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
-                    }
-                    "instance" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.instance = Some(v);
-                    }
-                    "params" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.params_json = Some(v);
-                    }
-                    "action" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--action vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.action = Some(v);
-                    }
-                    "payload" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.payload_json = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::argument(&mut args.render),
+                Opt::flag(&["list"], &mut args.list),
+                Opt::text(&["instance"], &mut args.instance).name(),
+                Opt::text(&["params"], &mut args.params_json),
+                Opt::value(&["action"], "un valore", &mut args.action).name(),
+                Opt::text(&["payload"], &mut args.payload_json),
+            ])?;
             Ok(CliCommand::Views(args))
         }
         "plugin" => {
             let mut args = PluginArgs {
-                global,
                 list: false,
                 enable: None,
                 disable: None,
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
-                    }
-                    "enable" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--enable vuole un id".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.enable = Some(v);
-                    }
-                    "disable" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--disable vuole un id".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.disable = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::flag(&["list"], &mut args.list),
+                Opt::value(&["enable"], "un id", &mut args.enable).name(),
+                Opt::value(&["disable"], "un id", &mut args.disable).name(),
+            ])?;
             Ok(CliCommand::Plugin(args))
         }
         "componenti" => parse_componenti(parser, global),
         "theme" => {
             let mut args = ThemeArgs {
-                global,
                 list: false,
                 show: None,
                 light: None,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.show.is_some() {
-                        break;
-                    }
-                    args.show = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
-                    }
-                    "light" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.light = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::argument(&mut args.show),
+                Opt::flag(&["list"], &mut args.list),
+                Opt::text(&["light"], &mut args.light).name(),
+            ])?;
             Ok(CliCommand::Theme(args))
         }
         "diagnostics" | "diag" | "doctor" => {
             let mut args = DiagnosticsArgs {
-                global,
                 startup: false,
                 session: false,
                 jobs: false,
                 health: None,
                 status: false,
             };
+            parser.options(vec![
+                Opt::flag(&["startup"], &mut args.startup),
+                Opt::flag(&["session"], &mut args.session),
+                Opt::flag(&["jobs"], &mut args.jobs),
+                Opt::value(&["health"], "un controllo", &mut args.health).name(),
+                Opt::flag(&["status"], &mut args.status),
+            ])?;
             // Senza flag = tutto il locale disponibile.
-            let mut any = false;
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "startup" => {
-                        if inline.is_some() {
-                            return Err("--startup non prende valori".to_string());
-                        }
-                        args.startup = true;
-                        any = true;
-                        parser.next();
-                    }
-                    "session" => {
-                        if inline.is_some() {
-                            return Err("--session non prende valori".to_string());
-                        }
-                        args.session = true;
-                        any = true;
-                        parser.next();
-                    }
-                    "jobs" => {
-                        if inline.is_some() {
-                            return Err("--jobs non prende valori".to_string());
-                        }
-                        args.jobs = true;
-                        any = true;
-                        parser.next();
-                    }
-                    "health" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--health vuole un controllo".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.health = Some(v);
-                        any = true;
-                    }
-                    "status" => {
-                        if inline.is_some() {
-                            return Err("--status non prende valori".to_string());
-                        }
-                        args.status = true;
-                        any = true;
-                        parser.next();
-                    }
-                    _ => break,
-                }
-            }
-            if !any {
+            let any = args.startup || args.session || args.jobs || args.status;
+            if !any && args.health.is_none() {
                 args.startup = true;
                 args.session = true;
                 args.jobs = true;
@@ -1027,7 +368,6 @@ pub(super) fn parse_command(
         }
         "capture" => {
             let mut args = CaptureArgs {
-                global,
                 file: None,
                 payload_json: None,
                 title: None,
@@ -1040,89 +380,26 @@ pub(super) fn parse_command(
                 vault: None,
                 prop: Vec::new(),
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                macro_rules! valued_opt {
-                    ($field:ident, $flag:literal) => {{
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err(concat!($flag, " vuole un valore").to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.$field = Some(v);
-                    }};
-                }
-                match name {
-                    "file" => valued_opt!(file, "--file"),
-                    "json" | "payload" => valued_opt!(payload_json, "--json"),
-                    "title" => valued_opt!(title, "--title"),
-                    "text" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.text = Some(v);
-                    }
-                    "text-file" => valued_opt!(text_file, "--text-file"),
-                    "source-url" | "url" => valued_opt!(source_url, "--source-url"),
-                    "folder" => valued_opt!(folder, "--folder"),
-                    "note" => valued_opt!(note, "--note"),
-                    "mode" => valued_opt!(mode, "--mode"),
-                    "vault" => valued_opt!(vault, "--vault"),
-                    "prop" | "property" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--prop vuole chiave=valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.prop.push(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::value(&["file"], "un valore", &mut args.file).name(),
+                Opt::value(&["json", "payload"], "un valore", &mut args.payload_json),
+                Opt::value(&["title"], "un valore", &mut args.title),
+                Opt::text(&["text"], &mut args.text),
+                Opt::value(&["text-file"], "un valore", &mut args.text_file).name(),
+                Opt::value(&["source-url", "url"], "un valore", &mut args.source_url),
+                Opt::value(&["folder"], "un valore", &mut args.folder).name(),
+                Opt::value(&["note"], "un valore", &mut args.note).name(),
+                Opt::value(&["mode"], "un valore", &mut args.mode).name(),
+                Opt::value(&["vault"], "un valore", &mut args.vault).name(),
+                Opt::values(&["prop", "property"], "chiave=valore", &mut args.prop),
+            ])?;
             Ok(CliCommand::Capture(args))
         }
         "uri" => {
-            let uri = parser
-                .next()
-                .ok_or_else(|| "uri vuole un fub://…".to_string())?
-                .to_string();
+            let uri = parser.required("uri vuole un fub://…")?.to_string();
             let mut execute = false;
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "execute" | "apply" => {
-                        if inline.is_some() {
-                            return Err("--execute non prende valori".to_string());
-                        }
-                        execute = true;
-                        parser.next();
-                    }
-                    _ => break,
-                }
-            }
-            Ok(CliCommand::Uri {
-                global,
-                uri,
-                execute,
-            })
+            parser.options(vec![Opt::flag(&["execute", "apply"], &mut execute)])?;
+            Ok(CliCommand::Uri { uri, execute })
         }
         "callback" => {
             let verb = parser.next().unwrap_or("list");
@@ -1130,140 +407,46 @@ pub(super) fn parse_command(
                 "list" => CallbackAction::List,
                 "allow" => CallbackAction::Allow(
                     parser
-                        .next()
-                        .ok_or_else(|| "callback allow vuole uno schema".to_string())?
+                        .required("callback allow vuole uno schema")?
                         .to_string(),
                 ),
                 "revoke" => CallbackAction::Revoke(
                     parser
-                        .next()
-                        .ok_or_else(|| "callback revoke vuole uno schema".to_string())?
+                        .required("callback revoke vuole uno schema")?
                         .to_string(),
                 ),
                 _ => return Err("callback vuole list|allow|revoke".to_string()),
             };
-            Ok(CliCommand::Callback { global, action })
+            Ok(CliCommand::Callback { action })
         }
         "login" => {
             let mut args = LoginArgs {
-                global,
                 user: None,
                 password_file: None,
                 code_file: None,
                 enroll: false,
             };
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if args.user.is_some() {
-                        break;
-                    }
-                    args.user = Some(parser.next().unwrap_or("").to_string());
-                    continue;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "password-file" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--password-file vuole un path".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.password_file = Some(v);
-                    }
-                    "code-file" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--code-file vuole un path".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.code_file = Some(v);
-                    }
-                    "enroll" => {
-                        if inline.is_some() {
-                            return Err("--enroll non prende valori".to_string());
-                        }
-                        args.enroll = true;
-                        parser.next();
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::argument(&mut args.user),
+                Opt::value(&["password-file"], "un path", &mut args.password_file).name(),
+                Opt::value(&["code-file"], "un path", &mut args.code_file).name(),
+                Opt::flag(&["enroll"], &mut args.enroll),
+            ])?;
             Ok(CliCommand::Login(args))
         }
         "config" => {
             let mut args = ConfigArgs {
-                global,
                 list: false,
                 get: None,
                 set: Vec::new(),
                 reset: None,
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "list" => {
-                        if inline.is_some() {
-                            return Err("--list non prende valori".to_string());
-                        }
-                        args.list = true;
-                        parser.next();
-                    }
-                    "get" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--get vuole una chiave".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.get = Some(v);
-                    }
-                    "set" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--set vuole chiave=valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.set.push(v);
-                    }
-                    "reset" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--reset vuole una chiave".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.reset = Some(v);
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::flag(&["list"], &mut args.list),
+                Opt::value(&["get"], "una chiave", &mut args.get).name(),
+                Opt::values(&["set"], "chiave=valore", &mut args.set),
+                Opt::value(&["reset"], "una chiave", &mut args.reset).name(),
+            ])?;
             if !args.list && args.get.is_none() && args.set.is_empty() && args.reset.is_none() {
                 args.list = true;
             }
@@ -1278,37 +461,20 @@ pub(super) fn parse_command(
                 "once" => SyncAction::Once,
                 "watch" => {
                     let mut interval: u64 = 30;
-                    while let Some(arg) = parser.peek() {
-                        let Some((name, inline)) = split_flag(arg) else {
-                            break;
-                        };
-                        match name {
-                            "interval" => {
-                                let v = inline.map(str::to_string).unwrap_or_else(|| {
-                                    parser.next();
-                                    parser.next().unwrap_or("").to_string()
-                                });
-                                if v.is_empty() {
-                                    return Err("--interval vuole secondi".to_string());
-                                }
-                                if inline.is_some() {
-                                    parser.next();
-                                }
-                                interval =
-                                    v.parse::<u64>().ok().filter(|n| *n > 0).ok_or_else(|| {
-                                        "--interval vuole secondi > 0".to_string()
-                                    })?;
-                            }
-                            _ => break,
+                    parser.options(vec![Opt::number(&["interval"], |raw| {
+                        if raw.unwrap_or("").is_empty() {
+                            return Err("--interval vuole secondi".to_string());
                         }
-                    }
+                        interval = seconds(raw)?;
+                        Ok(())
+                    })])?;
                     SyncAction::Watch {
                         interval_secs: interval,
                     }
                 }
                 other => return Err(format!("sync: verbo sconosciuto `{other}`")),
             };
-            Ok(CliCommand::Sync(SyncArgs { global, action }))
+            Ok(CliCommand::Sync(SyncArgs { action }))
         }
         "publish" => {
             let verb = parser.next().ok_or_else(|| {
@@ -1318,80 +484,26 @@ pub(super) fn parse_command(
             let mut version: Option<u64> = None;
             let mut to_version: Option<u64> = None;
             let mut interval: u64 = 30;
-            while let Some(arg) = parser.peek() {
-                if !arg.starts_with('-') {
-                    if site.is_none() {
-                        site = Some(parser.next().unwrap_or("").to_string());
-                        continue;
-                    }
-                    break;
-                }
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "interval" if verb == "watch" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        interval = v
-                            .parse::<u64>()
-                            .ok()
-                            .filter(|n| *n > 0)
-                            .ok_or_else(|| "--interval vuole secondi > 0".to_string())?;
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                    }
-                    "site" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--site vuole un valore".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        site = Some(v);
-                    }
-                    "version" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--version vuole un numero".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        version = Some(
-                            v.parse()
-                                .map_err(|_| "--version vuole un numero".to_string())?,
-                        );
-                    }
-                    "to-version" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--to-version vuole un numero".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        to_version = Some(
-                            v.parse()
-                                .map_err(|_| "--to-version vuole un numero".to_string())?,
-                        );
-                    }
-                    _ => break,
-                }
+            let mut table = vec![
+                Opt::value(&["site"], "un valore", &mut site)
+                    .name()
+                    .or_argument(),
+                Opt::number(&["version"], |raw| {
+                    version = Some(remote_version("--version", raw)?);
+                    Ok(())
+                }),
+                Opt::number(&["to-version"], |raw| {
+                    to_version = Some(remote_version("--to-version", raw)?);
+                    Ok(())
+                }),
+            ];
+            if verb == "watch" {
+                table.push(Opt::number(&["interval"], |raw| {
+                    interval = seconds(raw)?;
+                    Ok(())
+                }));
             }
+            parser.options(table)?;
             let site = site
                 .filter(|s| !s.trim().is_empty())
                 .ok_or_else(|| "publish vuole un site (posizionale o --site)".to_string())?;
@@ -1407,46 +519,21 @@ pub(super) fn parse_command(
                 "rollback" => PublishAction::Rollback { site, to_version },
                 other => return Err(format!("publish: verbo sconosciuto `{other}`")),
             };
-            Ok(CliCommand::Publish(PublishArgs { global, action }))
+            Ok(CliCommand::Publish(PublishArgs { action }))
         }
         "native-install" => {
             let mut extension_id: Option<String> = None;
             let mut browsers = Vec::new();
             let mut uninstall = false;
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "extension-id" | "browser" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err(format!("--{name} vuole un valore"));
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        if name == "browser" {
-                            browsers.push(v);
-                        } else {
-                            extension_id = Some(v);
-                        }
-                    }
-                    "uninstall" => {
-                        parser.next();
-                        uninstall = true;
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::value(&["extension-id"], "un valore", &mut extension_id).name(),
+                Opt::values(&["browser"], "un valore", &mut browsers).name(),
+                Opt::flag(&["uninstall"], &mut uninstall),
+            ])?;
             let Some(extension_id) = extension_id else {
                 return Err("native-install vuole --extension-id".to_string());
             };
             Ok(CliCommand::NativeInstall {
-                global,
                 extension_id,
                 browsers,
                 uninstall,
@@ -1461,37 +548,15 @@ pub(super) fn parse_command(
                     let mut extension_id: Option<String> = None;
                     let mut vault: Option<String> = None;
                     let mut folder: Option<String> = None;
-                    while let Some(arg) = parser.peek() {
-                        let Some((name, inline)) = split_flag(arg) else {
-                            break;
-                        };
-                        macro_rules! valued_pair {
-                            ($field:ident, $flag:literal) => {{
-                                let v = inline.map(str::to_string).unwrap_or_else(|| {
-                                    parser.next();
-                                    parser.next().unwrap_or("").to_string()
-                                });
-                                if v.is_empty() {
-                                    return Err(concat!($flag, " vuole un valore").to_string());
-                                }
-                                if inline.is_some() {
-                                    parser.next();
-                                }
-                                $field = Some(v);
-                            }};
-                        }
-                        match name {
-                            "extension-id" => valued_pair!(extension_id, "--extension-id"),
-                            "vault" => valued_pair!(vault, "--vault"),
-                            "folder" => valued_pair!(folder, "--folder"),
-                            _ => break,
-                        }
-                    }
+                    parser.options(vec![
+                        Opt::value(&["extension-id"], "un valore", &mut extension_id).name(),
+                        Opt::value(&["vault"], "un valore", &mut vault).name(),
+                        Opt::value(&["folder"], "un valore", &mut folder).name(),
+                    ])?;
                     let Some(extension_id) = extension_id else {
                         return Err("pair vuole --extension-id".to_string());
                     };
                     Ok(CliCommand::Pair {
-                        global,
                         action: PairAction::Add {
                             extension_id,
                             vault,
@@ -1500,37 +565,20 @@ pub(super) fn parse_command(
                     })
                 }
                 "pairs" => Ok(CliCommand::Pair {
-                    global,
                     action: PairAction::List,
                 }),
                 "unpair" => {
                     let mut extension_id: Option<String> = None;
-                    while let Some(arg) = parser.peek() {
-                        let Some((name, inline)) = split_flag(arg) else {
-                            break;
-                        };
-                        match name {
-                            "extension-id" => {
-                                let v = inline.map(str::to_string).unwrap_or_else(|| {
-                                    parser.next();
-                                    parser.next().unwrap_or("").to_string()
-                                });
-                                if v.is_empty() {
-                                    return Err("--extension-id vuole un valore".to_string());
-                                }
-                                if inline.is_some() {
-                                    parser.next();
-                                }
-                                extension_id = Some(v);
-                            }
-                            _ => break,
-                        }
-                    }
+                    parser.options(vec![Opt::value(
+                        &["extension-id"],
+                        "un valore",
+                        &mut extension_id,
+                    )
+                    .name()])?;
                     let Some(extension_id) = extension_id else {
                         return Err("unpair vuole --extension-id".to_string());
                     };
                     Ok(CliCommand::Pair {
-                        global,
                         action: PairAction::Remove { extension_id },
                     })
                 }
@@ -1539,40 +587,44 @@ pub(super) fn parse_command(
         }
         "mfa" => {
             let mut args = MfaArgs {
-                global,
                 code_file: None,
                 enroll: false,
             };
-            while let Some(arg) = parser.peek() {
-                let Some((name, inline)) = split_flag(arg) else {
-                    break;
-                };
-                match name {
-                    "code-file" => {
-                        let v = inline.map(str::to_string).unwrap_or_else(|| {
-                            parser.next();
-                            parser.next().unwrap_or("").to_string()
-                        });
-                        if v.is_empty() {
-                            return Err("--code-file vuole un path".to_string());
-                        }
-                        if inline.is_some() {
-                            parser.next();
-                        }
-                        args.code_file = Some(v);
-                    }
-                    "enroll" => {
-                        if inline.is_some() {
-                            return Err("--enroll non prende valori".to_string());
-                        }
-                        args.enroll = true;
-                        parser.next();
-                    }
-                    _ => break,
-                }
-            }
+            parser.options(vec![
+                Opt::value(&["code-file"], "un path", &mut args.code_file).name(),
+                Opt::flag(&["enroll"], &mut args.enroll),
+            ])?;
             Ok(CliCommand::Mfa(args))
         }
         other => Err(format!("comando sconosciuto `{other}`")),
     }
+}
+
+/// Una radice dell'automazione di `mcp`.
+fn root(flag: &str, value: &str) -> Result<String, String> {
+    if value.trim().is_empty() {
+        return Err(format!("{flag} vuota"));
+    }
+    Ok(value.to_string())
+}
+
+/// La riga che `daily` scrive nella giornaliera.
+fn line(flag: &str, value: &str) -> Result<String, String> {
+    if value.trim().is_empty() {
+        return Err(format!("{flag} vuole un testo"));
+    }
+    Ok(value.to_string())
+}
+
+/// I secondi di `--interval`.
+fn seconds(raw: Option<&str>) -> Result<u64, String> {
+    raw.and_then(|raw| raw.parse().ok())
+        .filter(|seconds| *seconds > 0)
+        .ok_or_else(|| "--interval vuole secondi > 0".to_string())
+}
+
+/// Una versione pubblicata, per `publish`.
+fn remote_version(flag: &str, raw: Option<&str>) -> Result<u64, String> {
+    raw.and_then(|raw| raw.parse().ok())
+        .ok_or_else(|| format!("{flag} vuole un numero"))
 }

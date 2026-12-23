@@ -6,4 +6,5 @@
 mod cli_contract;
 mod clipper_native;
 mod mcp;
+mod sessione;
 mod through_app;

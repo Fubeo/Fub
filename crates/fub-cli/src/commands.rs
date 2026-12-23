@@ -5,6 +5,7 @@
 //! chi chiama redact prima di costruire il valore.
 
 use super::cli::GlobalArgs;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Clone, Debug)]
 pub struct Failure {
@@ -98,6 +99,9 @@ pub struct Connection {
     pub host: crate::port::HostPort,
     vault: Option<String>,
     standalone: bool,
+    /// Le righe del repl si susseguono su questa connessione: una riga non
+    /// sposta il vault di quelle dopo.
+    session: bool,
 }
 
 impl Connection {
@@ -142,6 +146,7 @@ impl Connection {
             host: crate::port::HostPort::new(host),
             vault,
             standalone: global.standalone,
+            session: false,
         };
         if mount {
             connection.ensure_open()?;
@@ -168,7 +173,45 @@ impl Connection {
         Ok(())
     }
 
+    /// Da qui in poi i comandi sono le righe del repl, che arrivano dallo
+    /// standard input.
+    pub fn start_session(&mut self) {
+        self.session = true;
+        STDIN_HAS_COMMANDS.store(true, Ordering::SeqCst);
+    }
+
+    /// Si è nel repl, dove ciò che un comando cambia vale per le righe dopo.
+    pub fn in_session(&self) -> bool {
+        self.session
+    }
+
+    /// Il vault che un comando nomina: nel repl può essere soltanto quello
+    /// della sessione, comunque sia scritto.
+    pub fn check_line_vault(&self, root: &str) -> Result<(), Failure> {
+        if !self.session {
+            return Ok(());
+        }
+        let real = |path: &str| std::path::Path::new(path).canonicalize().ok();
+        let current = (self.vault.clone())
+            .or_else(|| self.host.current().map(|root| root.into_string()))
+            .and_then(|current| real(&current));
+        if current.is_some() && current == real(root) {
+            return Ok(());
+        }
+        Err(Failure::bad_args("il vault non cambia per riga"))
+    }
+
+    /// Apre il vault nominato da un comando e lo rende quello della
+    /// connessione. Nel repl solo [`switch_vault`](Self::switch_vault) lo
+    /// cambia.
     pub fn open_vault(&mut self, root: &str) -> Result<(), Failure> {
+        self.check_line_vault(root)?;
+        self.switch_vault(root)
+    }
+
+    /// [`open_vault`](Self::open_vault) per chi chiede proprio di cambiare
+    /// vault: `vault use` e `vault open`.
+    pub fn switch_vault(&mut self, root: &str) -> Result<(), Failure> {
         std::path::Path::new(root)
             .canonicalize()
             .map_err(|error| Failure::local(format!("vault: {error}")))?;
@@ -265,7 +308,31 @@ pub fn doc_id(raw: &str) -> Result<fub_abi::DocId, Failure> {
     fub_host::doc_id(raw).map_err(|error| Failure::from_plugin(&error))
 }
 
-pub fn read_stdin_text() -> Result<String, Failure> {
+/// Vero quando lo standard input porta le righe del REPL: nessun comando può
+/// prenderlo per un testo ([`Connection::start_session`]).
+static STDIN_HAS_COMMANDS: AtomicBool = AtomicBool::new(false);
+
+/// Il testo che arriva dallo standard input. `declared` è `--stdin`: allora
+/// anche un testo vuoto è un testo. Senza, un terminale o un ingresso vuoto
+/// (cron, CI, un comando a monte fallito) sono `None`: nessuno l'ha dato.
+pub fn stdin_text(declared: bool) -> Result<Option<String>, Failure> {
+    if STDIN_HAS_COMMANDS.load(Ordering::SeqCst) {
+        return if declared {
+            Err(Failure::bad_args(
+                "--stdin non vale nel repl, dove lo standard input porta i comandi: usa --text o --file",
+            ))
+        } else {
+            Ok(None)
+        };
+    }
+    if !declared && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        return Ok(None);
+    }
+    let text = read_stdin_text()?;
+    Ok((declared || !text.is_empty()).then_some(text))
+}
+
+fn read_stdin_text() -> Result<String, Failure> {
     use std::io::Read;
     let mut buf = String::new();
     std::io::stdin()
@@ -275,7 +342,43 @@ pub fn read_stdin_text() -> Result<String, Failure> {
 }
 
 pub fn read_file_text(path: &str) -> Result<String, Failure> {
-    std::fs::read_to_string(path).map_err(|e| Failure::new(1, "local", format!("{path}: {e}")))
+    use std::io::Read;
+    let failed = |e: std::io::Error| Failure::new(1, "local", format!("{path}: {e}"));
+    let mut file = std::fs::File::open(path).map_err(failed)?;
+    // Un terminale ha più nomi (`/dev/tty`, `CONIN$`), e le righe scritte lì
+    // sono i comandi dopo.
+    let commands = || is_stdin(&file) || std::io::IsTerminal::is_terminal(&file);
+    if STDIN_HAS_COMMANDS.load(Ordering::SeqCst) && commands() {
+        return Err(Failure::bad_args(format!(
+            "{path} è lo standard input, che nel repl porta i comandi: usa --text o un altro file"
+        )));
+    }
+    let mut text = String::new();
+    file.read_to_string(&mut text).map_err(failed)?;
+    Ok(text)
+}
+
+/// `file` è lo standard input, con qualunque nome lo si sia aperto
+/// (`/dev/stdin`, `/dev/fd/0`, la pipe o il file da cui arrivano i comandi).
+#[cfg(unix)]
+fn is_stdin(file: &std::fs::File) -> bool {
+    use std::os::fd::AsFd;
+    use std::os::unix::fs::MetadataExt;
+    let identity = |file: &std::fs::File| file.metadata().map(|meta| (meta.dev(), meta.ino()));
+    let stdin = std::io::stdin()
+        .as_fd()
+        .try_clone_to_owned()
+        .map(std::fs::File::from);
+    match (stdin.and_then(|stdin| identity(&stdin)), identity(file)) {
+        (Ok(stdin), Ok(file)) => stdin == file,
+        _ => false,
+    }
+}
+
+/// Altrove lo standard input non ha un percorso con cui riaprirlo.
+#[cfg(not(unix))]
+fn is_stdin(_file: &std::fs::File) -> bool {
+    false
 }
 
 pub fn parse_json_object(raw: &str) -> Result<serde_json::Value, Failure> {
