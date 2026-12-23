@@ -232,6 +232,8 @@ export function mountBaseSurface(
     /// della vista riscrivono solo i file `.base`, quindi la barra la mostra
     /// ma non la cambia.
     sourceInNote?: boolean;
+    /// La figura davanti al titolo di ogni nota; di serie nessuna.
+    figure?: (doc: string) => Element | "";
   } = {},
 ): BufferedSurface {
   if (profile !== "base") throw new Error(`base surface profile ${profile} is not registered`);
@@ -653,6 +655,13 @@ export function mountBaseSurface(
     } finally { if (pending === request) pending = null; }
   };
   const open = (doc: string): void => { void Promise.resolve(deps.onOpenDocument(doc)).catch(presentError); };
+  /// Il titolo che apre la nota; il percorso sta nel suggerimento.
+  const opener = (doc: string): HTMLButtonElement => {
+    const title = button(noteTitle(doc), () => open(doc));
+    title.title = doc;
+    if (options.figure) title.prepend(options.figure(doc));
+    return title;
+  };
   // ---- Le scritture che l'utente ha chiesto ------------------------------
   // Una scrittura chiesta (una cella, una scheda o una colonna della Bacheca,
   // un giorno del calendario, una barra della linea del tempo) va fino in
@@ -1526,9 +1535,8 @@ export function mountBaseSurface(
         const fileCell = tr.insertCell();
         fileCell.dataset.cell = "0";
         // Il titolo della nota, in grassetto, apre la nota.
-        const title = button(noteTitle(row.doc), () => open(row.doc));
+        const title = opener(row.doc);
         title.className = "base-title";
-        title.title = row.doc;
         fileCell.append(title);
         for (const [position, column] of gridColumns().entries()) {
           const cell = tr.insertCell();
@@ -1694,7 +1702,7 @@ export function mountBaseSurface(
       const card = document.createElement("article");
       card.className = "base-card";
       card.dataset.doc = row.doc;
-      card.append(Object.assign(button(noteTitle(row.doc), () => open(row.doc)), { title: row.doc }));
+      card.append(opener(row.doc));
       for (const column of plan?.columns ?? []) {
         const field = document.createElement("div");
         field.className = "base-field";
@@ -1822,15 +1830,14 @@ export function mountBaseSurface(
         card.dataset.doc = row.doc;
         card.draggable = writable;
         // Il titolo della nota, come nella Tabella (UX-6400): il percorso nel suggerimento.
-        const opener = button(noteTitle(row.doc), () => open(row.doc));
-        opener.title = row.doc;
-        card.append(opener);
+        const title = opener(row.doc);
+        card.append(title);
         if (writable) {
           card.addEventListener("dragstart", (event) => event.dataTransfer?.setData(BASE_DOC_MIME, row.doc));
           // Da tastiera: Alt ← e Alt → spostano la scheda nella corsia
           // accanto, come il trascinamento.
-          opener.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
-          opener.addEventListener("keydown", (event) => {
+          title.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
+          title.addEventListener("keydown", (event) => {
             if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
             const next = lanes[index + (event.key === "ArrowLeft" ? -1 : 1)];
             if (!next) return;

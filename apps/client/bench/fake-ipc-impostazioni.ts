@@ -1050,7 +1050,8 @@ export const WORKBOOK_CHROME: readonly SettingEntry[] = WORKBOOK_DOC === null &&
 
 /// La cartella delle giornaliere come la dichiara `fub.template`
 /// (`daily.folder`): il diario del banco sta in `Diario/`.
-export const DAY_FOLDER: readonly SettingEntry[] = DAY_PAGE ? [{
+/// Anche nelle scene della Scrivania, dove una nota del giorno ha il calendario.
+export const DAY_FOLDER: readonly SettingEntry[] = DAY_PAGE || DESK !== null ? [{
   spec: {
     key: "daily.folder",
     label: "Cartella delle note del giorno",

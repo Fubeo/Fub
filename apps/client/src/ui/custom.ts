@@ -43,6 +43,9 @@ export type OnAction = (action: ActionRef, fields: FieldValue[]) => void;
 /// un renderer di qualunque `ns` lo riceve allo stesso modo.
 export interface CustomRenderContext {
   readonly container: string | null;
+  /// La figura davanti al nome di una nota, se chi monta ne vuole una: la
+  /// Scrivania, che le mette in ogni riquadro (`ui/note-figure.ts`).
+  readonly figure?: (doc: string) => Element | "";
 }
 
 export const NO_RENDER_CONTEXT: CustomRenderContext = { container: null };

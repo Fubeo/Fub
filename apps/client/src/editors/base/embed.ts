@@ -36,7 +36,7 @@ export function mountBaseEmbed(host: HTMLElement, payload: unknown, context: Cus
     documentWrites,
     propertyTypes: vaultPropertyTypes,
     mapTiles: appMapTiles(),
-  }, { view: embed.view, persistSelection: false, container: embed.container ?? embed.base ?? null, sourceInNote: embed.source !== undefined });
+  }, { view: embed.view, persistSelection: false, container: embed.container ?? embed.base ?? null, sourceInNote: embed.source !== undefined, figure: context.figure });
   // La scatola della Base dentro una nota sta in colonna col testo (la pelle).
   host.querySelector<HTMLElement>(":scope > .base-surface")?.setAttribute("data-embedded", "true");
   if (embed.source !== undefined) {
