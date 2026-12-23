@@ -149,6 +149,44 @@ scadenza, promemoria e collegamento di una nota; il modulo del link di un
 documento Word. Per data ed elenco un valore cambiato sotto è la ragione del
 rifiuto.
 
+Le Impostazioni stanno in una linguetta che si smonta anche solo passando dietro
+un'altra, e WebKit, tolto dalla pagina un campo col fuoco, non manda il suo
+`change`. `panels/settings-held.ts` tiene allora un registro del testo non
+salvato, una voce per campo, fuori dalla pagina: un ridisegno, un cambio di
+pagina, la ricerca e la linguetta che si smonta non lo toccano, e una voce
+finisce solo quando il testo è salvato, chi scrive lo lascia o un avviso lo
+ridice. Smontandola la linguetta scrive il testo battuto; se il valore non va o
+l'host rifiuta, anche prima e sotto la riga, l'avviso riporta ciò che c'era
+scritto; riaprendola il campo mostra il valore salvato, con sotto il motivo e il
+testo provato. Ciò che si batte mentre una scrittura è in volo resta nel campo al suo
+esito. Le scritture delle righe, una fila per chiave, stanno in
+`panels/settings-writes.ts`; ognuna ha il suo biglietto (`Flight`), con cui il
+registro sa di quale testo parla un esito.
+
+Esc lascia il testo, sempre: sopra uno in viaggio torna a quello, e di nuovo al
+valore salvato. Un altro gesto riuscito sulla stessa voce («Azzera», «Ripristina
+gruppo», un profilo applicato) la chiude: chi scrive ha scelto. Se invece il
+valore di un testo rifiutato cambia da fuori, il testo torna nel campo e la riga
+dice che il valore salvato è cambiato. I tasti del Disegno completo stanno in un
+valore solo: si scrivono in fila, ognuno sopra il valore appena riletto.
+
+Chiudendo Fub un testo rifiutato torna nel campo col fuoco e ferma ogni volta:
+si ritenta, o lo si lascia con Esc. Tutto il resto (l'host che tace, un testo non
+confermato, un campo spento o sparito) ferma una volta sola, nominando ciò che si
+lascia; se niente è cambiato, la chiusura dopo esce. Conta come cambiato un testo
+nuovo o una scrittura nuova, non il clic sulla X.
+
+Un campo che aspetta un gesto (`data-needs-confirm`: una cartella o un sito da
+aggiungere, i frammenti CSS, il nome e il JSON di un profilo) non si scrive: il
+testo torna nel campo quando il campo torna, e la chiusura di Fub si ferma e lo
+riapre lì, togliendo la ricerca. Diversamente dai campi di `declareUnsent`, che
+fermano ogni volta, la chiusura dopo lo lascia. Un campo nuovo delle Impostazioni con un
+pulsante suo porta quell'attributo, e il pulsante passa da `writeRow` o
+`confirmText`. La chiusura aspetta anche le altre scritture di riga in volo. Col
+vault se ne va anche il registro: un avviso ridice i testi non scritti e le
+scritture ancora in fila, che non partono più, e poi l'errore di una partita
+prima. Le righe del vault nuovo non ne sanno niente.
+
 La finestra non ha la cornice del sistema: la X è nella pagina. Per i riquadri a
 comparsa i pulsanti della finestra (`.window-controls`) non sono «fuori»
 (`onWindowControls`, `kit/layers.ts`), o premere la X butterebbe il testo prima

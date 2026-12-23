@@ -59,10 +59,9 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))
 
-- T14 · Le impostazioni in una linguetta
-
 ## Segnalazioni aperte
 
+- lieve · Impostazioni: le card a scelta (luce, contrasto, barre, diagrammi, modo dell'editor, link, date, ora, settimana…) hanno il riquadro della figura vuoto, e stanno in una colonna sola a destra invece che affiancate a tre come nel prototipo (`preferences/anteprima/figure.ts`: ci sono solo i campioni dei caratteri)
 - media · Disegno: «Sposta tracciato» verso l'interno, su una figura con dei fori, può far sparire un foro o tutta la figura (`crates/pathops/src/offset.rs` di VectorCraft; visto sul motore, da provare in Fub). L'upstream ha corretto il secondo caso (vectorcraft#12686)
 - [#626](https://github.com/Fubeo/Fub/issues/626) Editor Markdown: velocità, moto e rifiniture
 - [#614](https://github.com/Fubeo/Fub/issues/614) Banco: la lavagna incorporata del telefono a volte viene fotografata vuota

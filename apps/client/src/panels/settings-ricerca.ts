@@ -132,11 +132,12 @@ export function dressPageHead(
   const head = nodes.find((node) => node.matches("[data-settings-page-head]"));
   if (!head) return;
   const keys = new Set(shortcutCommands().map((command) => keybindingKey(command.id)));
-  const changed = tab === "scorciatoie"
-    ? all.filter((entry) => keys.has(entry.spec.key) && isModified(entry))
-    : rows.filter((entry) => isModified(entry) && pageIdForEntry(entry) === tab);
+  const own = tab === "scorciatoie"
+    ? all.filter((entry) => keys.has(entry.spec.key))
+    : rows.filter((entry) => pageIdForEntry(entry) === tab);
+  const changed = own.filter(isModified);
   const page = SETTINGS_PAGES.find((p) => p.id === tab);
-  const reset = page ? pageResetButton(t(page.title), changed) : null;
+  const reset = page ? pageResetButton(t(page.title), changed, own) : null;
   if (reset) head.querySelector(".settings-page-head-row")?.append(reset);
   if (tab === "scorciatoie" && ui.keysFilter) nodes.splice(nodes.indexOf(head) + 1, 0, ui.keysFilter.label);
 }

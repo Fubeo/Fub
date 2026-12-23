@@ -8,6 +8,7 @@ import { resolvedLanguage, t, type Key } from "../i18n/strings";
 import { allCommands } from "../ui/commands";
 import { iconEl } from "../ui/icons";
 import { showContextMenu, type MenuItem } from "../ui/menu";
+import { paintFace } from "../shells/scrittoio/preferences/anteprima/figure";
 import type { LayoutItem } from "./settings-layout";
 import { parseSettingNumber, show, shownChoice, type NumberProblem } from "./settings-model";
 import { blockedRows, installRadioGroup, refuseRow, writeRow } from "./settings";
@@ -62,6 +63,7 @@ function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: st
     art.setAttribute("aria-hidden", "true");
     art.dataset.art = item.art ?? "card";
     art.dataset.choice = option.value;
+    paintFace(art, item.face, option.value);
 
     const title = document.createElement("span");
     title.className = "setting-card-label";

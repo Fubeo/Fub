@@ -9,6 +9,8 @@ vi.mock("../../../i18n/strings", () => ({
 }));
 vi.mock("../../../ui/tooltip", () => ({ setTooltip: () => {} }));
 
+import { mountHeldFields } from "../../../panels/settings-held";
+import { fieldsHold } from "../../../state/open-fields";
 import {
   setThemeSettingsSource,
   themeSettings,
@@ -274,6 +276,25 @@ describe("le impostazioni del tema", () => {
     margin.dispatchEvent(new Event("change", { bubbles: true }));
     await settled();
     expect(source.write).not.toHaveBeenCalled();
+  });
+
+  it("un numero scritto e non salvato si scrive quando le impostazioni se ne vanno", async () => {
+    const source = fakeSource();
+    await mount(source);
+    const held = mountHeldFields(body, lifetime, {
+      isOpen: () => true,
+      page: () => "temi",
+      reveal: async () => {},
+      restore: () => {}, explain: () => {},
+    });
+    const field = control("paper.margin") as HTMLInputElement;
+    field.value = "30";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(fieldsHold()).toBe(true);
+    held.leave();
+    await settled();
+    expect(source.write).toHaveBeenCalledExactlyOnceWith("paper.margin", 30);
+    expect(fieldsHold()).toBe(false);
   });
 
   it("«azzera» azzera quella voce, e il fuoco passa al suo controllo", async () => {

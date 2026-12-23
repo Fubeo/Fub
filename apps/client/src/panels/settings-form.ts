@@ -39,6 +39,7 @@ import {
   formRows,
   formSnapshots,
   groupEntries,
+  lastEntries,
   markModified,
   render,
   rowSignature,
@@ -51,6 +52,8 @@ import {
 import { row } from "./settings-vault";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import { openableDetails } from "./settings-components";
+import { confirmText } from "./settings-held";
+import { settleRows } from "./settings-writes";
 import { openSubgroup, subgroupEnd, subgroupOrder } from "./settings-subgroups";
 import { renderThemeCatalog } from "./settings-temi-galleria";
 
@@ -259,7 +262,12 @@ export function groupReset(group: Group, changed: SettingEntry[]): HTMLButtonEle
       );
       if (!accepted || settingsLifetime?.closed) return;
       await write(async () => {
-        for (const entry of changed) await api.resetSetting(entry.spec.key);
+        for (const entry of changed) {
+          await api.resetSetting(entry.spec.key);
+          settleRows([entry.spec.key]);
+        }
+        // Le altre erano già di serie: un loro testo rifiutato finisce lo stesso.
+        settleRows(group.rows.map((entry) => entry.spec.key));
       });
     })();
   });
@@ -294,6 +302,7 @@ export function renderCssSnippets(entry: SettingEntry): HTMLElement {
   // L'id è l'identità del campo fra due ridisegni: con lui tornano il fuoco
   // e il testo non ancora salvato (#401).
   source.id = `setting-${CSS_SNIPPETS_KEY}`;
+  source.dataset.needsConfirm = "";
   source.setAttribute("aria-label", entry.spec.label);
   source.rows = 7;
   source.spellcheck = false;
@@ -328,7 +337,7 @@ export function renderCssSnippets(entry: SettingEntry): HTMLElement {
   save.textContent = t("settings.css.save");
   save.addEventListener("click", () => {
     save.disabled = true;
-    void saveCssSnippets(source.value).then(() => {
+    void confirmText([source.id], saveCssSnippets(source.value)).then(() => {
       if (panel.isConnected) void render();
     }).catch((error: unknown) => {
       status.textContent = t("settings.css.not_saved", { reason: errorText(error) });
@@ -430,29 +439,32 @@ export async function renderProfiles(index: number): Promise<HTMLElement> {
     nameInput.className = "setting-input";
     // Gli id tengono nome e JSON non ancora usati attraverso un ridisegno (#401).
     nameInput.id = `settings-profile-${scope}-name`;
+    nameInput.dataset.needsConfirm = "";
     nameInput.placeholder = t("settings.profiles.new_name");
     nameInput.setAttribute("aria-label", t("settings.profiles.new_name"));
     const json = document.createElement("textarea");
     json.className = "setting-code";
     json.id = `settings-profile-${scope}-json`;
+    json.dataset.needsConfirm = "";
     json.rows = 5;
     json.spellcheck = false;
     json.placeholder = t("settings.profiles.json_placeholder");
     json.setAttribute("aria-label", t("settings.profiles.json"));
     let busy = false;
-    const perform = async (action: () => Promise<unknown>, redraw = true) => {
+    // `used`: il campo il cui testo questo gesto conferma. `applies`: il gesto
+    // porta valori nuovi nelle righe, e chi scrive ha scelto quelli.
+    const perform = async (action: () => Promise<unknown>, used: HTMLElement | null = null, redraw = true, applies = redraw) => {
       if (busy) return;
       busy = true;
       for (const button of box.querySelectorAll<HTMLButtonElement>("button")) button.disabled = true;
       try {
-        await action();
+        await (used ? confirmText([used.id], action()) : action());
+        if (applies) settleRows(lastEntries.filter((entry) => entry.spec.scope === scope).map((entry) => entry.spec.key));
         if (settingsLifetime?.closed || !box.isConnected) return;
         if (redraw) {
           feedback.textContent = t("settings.profiles.saved");
-          // Il gesto riuscito ha usato nome e JSON: il ridisegno riparte
-          // vuoto, come sempre, e non li riporta come bozza.
-          nameInput.value = "";
-          json.value = "";
+          // Il testo usato dal gesto riuscito è scritto, e il ridisegno non lo
+          // riporta; quello dell'altro campo torna.
           await render();
         }
       } catch (error) {
@@ -477,19 +489,19 @@ export async function renderProfiles(index: number): Promise<HTMLElement> {
     duplicateRow.append(nameInput);
     button(duplicateRow, t("settings.profiles.duplicate"), () => {
       if (!nameInput.value.trim()) { feedback.textContent = t("settings.profiles.name_required"); return; }
-      void perform(() => api.duplicateSettingsProfile(scope, choice.value, nameInput.value.trim(), vault));
+      void perform(() => api.duplicateSettingsProfile(scope, choice.value, nameInput.value.trim(), vault), nameInput, true, false);
     });
     const transfer = document.createElement("div");
     transfer.className = "settings-actions";
     button(transfer, t("settings.profiles.export"), () => void perform(async () => {
       json.value = await api.exportSettingsProfile(scope, choice.value, vault);
       feedback.textContent = t("settings.profiles.exported");
-    }, false));
+    }, null, false));
     button(transfer, t("settings.profiles.import"), () => {
       if (!json.value.trim()) { feedback.textContent = t("settings.profiles.json_required"); return; }
       // Pass the source verbatim. Parsing/reserializing here would discard
       // opaque values the native profile store knows how to retain.
-      void perform(() => api.importSettingsProfile(scope, json.value, vault));
+      void perform(() => api.importSettingsProfile(scope, json.value, vault), json);
     });
     button(transfer, t("settings.profiles.reset"), () => {
       void (async () => {

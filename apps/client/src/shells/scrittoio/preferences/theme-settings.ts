@@ -13,6 +13,8 @@ import "./preferences.css";
 import { errorText } from "../../../host/errors";
 import { t } from "../../../i18n/strings";
 import { isShortChoice, matchesTerms, normalizeSearch, searchTerms } from "../../../panels/settings-model";
+import { rememberSavedValues, restoreDrafts } from "../../../panels/settings-drafts";
+import { departText, heldDrafts, landText, sawValues, themeWorkKey, trackWork } from "../../../panels/settings-held";
 import { createSegments, moveThumb, segmentGroup } from "../../../panels/settings-segm";
 import { THEME_KEY } from "../../../theme/theme";
 import { openLifetime, type Lifetime, type Teardown } from "../../../ui/lifetime";
@@ -142,8 +144,13 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
 
   /// Scrive o azzera una voce, e rilegge: il valore che si vede dopo è quello
   /// che la sorgente tiene, non quello che si è provato a scrivere.
-  const commit = async (key: string, attempted: string, focus: string, action: () => Promise<void>): Promise<void> => {
+  const commit = (key: string, attempted: string, focus: string, action: () => Promise<void>): void => {
+    trackWork(themeWorkKey(key), run(key, attempted, focus, action), () => failures.get(key)?.message ?? null);
+  };
+
+  const run = async (key: string, attempted: string, focus: string, action: () => Promise<void>): Promise<void> => {
     if (pending.has(key) || locked()) return;
+    const flight = departText(themeWorkKey(key));
     pending.add(key);
     failures.delete(key);
     draw();
@@ -156,6 +163,7 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     if (lifetime.closed) return;
     pending.delete(key);
     if (failure) failures.set(key, failure);
+    landText(flight, failure?.message ?? null);
     // Il controllo era spento durante l'attesa, e il fuoco è caduto: glielo
     // ridà il prossimo disegno, che è quello col valore riletto.
     refocus = { id: focus, key };
@@ -207,7 +215,7 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     });
     input.addEventListener("change", () => {
       const next = input.checked;
-      void commit(entry.spec.key, shown(entry.spec, next), id, () => source.write(entry.spec.key, next));
+      commit(entry.spec.key, shown(entry.spec, next), id, () => source.write(entry.spec.key, next));
     });
     return input;
   };
@@ -215,7 +223,7 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
   const choice = (entry: Entry, id: string, kind: Extract<ThemeSettingKind, { kind: "choice" }>): HTMLElement => {
     const value = String(entry.value);
     const write = (next: string, label: string): void => {
-      void commit(entry.spec.key, label, id, () => source.write(entry.spec.key, next));
+      commit(entry.spec.key, label, id, () => source.write(entry.spec.key, next));
     };
     // Un valore fuori dalle scelte resta visibile solo in una tendina: in un
     // gruppo nessun bottone risulterebbe acceso.
@@ -271,7 +279,7 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     name.htmlFor = slider.id;
     const write = (raw: string, from: string): void => {
       if (raw.trim() === "" || !Number.isFinite(Number(raw))) return;
-      void commit(entry.spec.key, raw, from, () => source.write(entry.spec.key, Number(raw)));
+      commit(entry.spec.key, raw, from, () => source.write(entry.spec.key, Number(raw)));
     };
     // Il cursore scrive al rilascio; mentre si trascina, il campo dice dove si è.
     slider.addEventListener("input", () => {
@@ -323,7 +331,7 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
       reset.textContent = t("settings.reset");
       setTooltip(reset, t("settings.reset.hint"));
       reset.addEventListener("click", () => {
-        void commit(spec.key, "", reset.id, () => source.reset(spec.key));
+        commit(spec.key, "", reset.id, () => source.reset(spec.key));
       });
       meta.append(reset);
       text.append(meta);
@@ -421,6 +429,10 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     }
     place();
     segments.sync(list);
+    // Un numero scritto e non salvato si riconosce, come nelle altre righe.
+    rememberSavedValues(list);
+    sawValues(entries.map((entry) => [themeWorkKey(entry.spec.key), entry.value]));
+    restoreDrafts(heldDrafts(), list, new WeakSet());
     // Su un controllo spento per l'attesa il fuoco non si posa: lo riprende il
     // disegno dopo l'esito.
     if (held !== null) standIn(held)?.focus({ preventScroll: true });
