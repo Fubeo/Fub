@@ -21,9 +21,9 @@
 1840 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
 2252 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
 1733 apps/client/src/editors/text/profiles/markdown/live-cards.ts
-1924 apps/client/src/editors/text/profiles/markdown/livepreview.ts
+1894 apps/client/src/editors/text/profiles/markdown/livepreview.ts
 1850 apps/client/src/editors/text/profiles/markdown/math/editor.ts
-1903 apps/client/src/editors/text/profiles/markdown/render.ts
+1900 apps/client/src/editors/text/profiles/markdown/render.ts
 1695 apps/client/src/editors/text/profiles/markdown/surface.test.ts
 2567 apps/client/src/editors/text/profiles/markdown/surface.ts
 2439 apps/client/src/host/fake.ts
@@ -65,7 +65,6 @@
 2330 crates/fub-features/tests/lavagna.rs
 1612 crates/fub-features/tests/properties_view_e2e.rs
 2093 crates/fub-features/tests/ts_mirror.rs
-1506 crates/fub-format-markdown/src/lib.rs
 1981 crates/fub-format-markdown/tests/the_corpus.rs
 1780 crates/fub-format-markdown/tests/transfer_e2e.rs
 1714 crates/fub-format-rich/src/projection.rs

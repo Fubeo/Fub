@@ -8,14 +8,31 @@ use fub_abi::model::{
 };
 use fub_abi::rules::loads;
 
+use crate::hidden;
 use fub_abi::html::{attr, escape};
+use std::borrow::Cow;
 use std::fmt::Write;
 
+/// La nota per chi la legge: senza i commenti `%%…%%` ([`crate::hidden`]).
+/// Fuori dallo schermo anche gli indirizzi dei titoli non li dicono.
 pub fn render_html(model: &DocumentModel, opts: &RenderOptions) -> String {
+    let mut body = hidden::without_comments(&model.body);
+    if opts.target != RenderTarget::Screen {
+        let public = hidden::Addresses::of(&model.body);
+        if public.hiding() || matches!(body, Cow::Owned(_)) {
+            hidden::use_public_anchors(body.to_mut(), &public);
+        }
+    }
+    render_body(&body, opts)
+}
+
+/// Gli stessi blocchi com'è scritto il loro testo: per un formato in cui `%%`
+/// non vuol dire niente.
+pub fn render_body(body: &[Block], opts: &RenderOptions) -> String {
     // La capacità si stima dal corpo: il numero di blocchi per una media
     // grezza di byte resi. Non tocca i byte, solo le riallocazioni.
-    let mut out = String::with_capacity(model.body.len() * 128);
-    render_top_blocks(&model.body, opts, &mut out);
+    let mut out = String::with_capacity(body.len() * 128);
+    render_top_blocks(body, opts, &mut out);
     out
 }
 
@@ -46,7 +63,7 @@ fn render_top_blocks(blocks: &[Block], opts: &RenderOptions, out: &mut String) {
                 "<details class=\"fub-details\"{}{}><summary>{}</summary>",
                 block_attrs(block),
                 if open { " open" } else { "" },
-                escape(summary.unwrap_or_default())
+                escape(&hidden::strip(summary.unwrap_or_default()))
             )
             .unwrap(),
             Some(DetailsRole::Close) => out.push_str("</details>"),
@@ -395,7 +412,7 @@ fn render_block(block: &Block, opts: &RenderOptions, out: &mut String) {
             // alla destinazione, entrambi escapati — dati, non markup.
             let title = title
                 .as_deref()
-                .map(|t| format!(" {}", escape(t)))
+                .map(|t| format!(" {}", escape(&hidden::strip(t))))
                 .unwrap_or_default();
             write!(
                 out,
@@ -889,16 +906,19 @@ fn render_inline(inline: &Inline, opts: &RenderOptions, out: &mut String) {
         Inline::Custom {
             custom_kind, attrs, ..
         } if custom_kind == fub_abi::model::custom_kind::COMMENT_MESSAGE => {
-            if matches!(opts.target, RenderTarget::Print | RenderTarget::Pdf) {
-                let field = |key: &str| attrs.get(key).and_then(|v| v.as_str());
+            // Anche nel messaggio un `%%…%%` è dell'autore per sé.
+            let field = |key: &str| attrs.get(key).and_then(|v| v.as_str()).map(hidden::strip);
+            let text = field("text").unwrap_or_default();
+            let only_comment = matches!(text, Cow::Owned(_)) && text.trim().is_empty();
+            if matches!(opts.target, RenderTarget::Print | RenderTarget::Pdf) && !only_comment {
                 out.push_str("<template class=\"comment-note\"");
                 if let Some(author) = field("author") {
-                    out.push_str(&attr("data-author", author));
+                    out.push_str(&attr("data-author", &author));
                 }
                 if let Some(date) = field("date") {
-                    out.push_str(&attr("data-date", date));
+                    out.push_str(&attr("data-date", &date));
                 }
-                write!(out, ">{}</template>", escape(field("text").unwrap_or(""))).unwrap();
+                write!(out, ">{}</template>", escape(&text)).unwrap();
             }
         }
         Inline::Custom {
@@ -1106,8 +1126,15 @@ fn render_link(
 /// Finché il parser sintetizzava l'etichetta dal bersaglio la differenza non si
 /// vedeva mai da qui; adesso che non la sintetizza più, il ripiego sulla sola
 /// `page` mangerebbe l'heading a schermo.
+///
+/// Un commento scritto nel titolo cercato non si mostra: il titolo si legge
+/// senza.
 fn inner(target: &LinkTarget, page: &str) -> String {
-    target.wiki_inner().unwrap_or_else(|| page.to_string())
+    let inner = target.wiki_inner().unwrap_or_else(|| page.to_string());
+    match hidden::strip(&inner) {
+        Cow::Owned(shown) => shown.trim().to_owned(),
+        Cow::Borrowed(_) => inner,
+    }
 }
 
 /// L'etichetta di un link, **con le opzioni di chi ha chiesto la resa**.
@@ -1141,7 +1168,9 @@ fn render_link_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MarkdownProvider;
     use fub_abi::model::Span;
+    use fub_abi::FormatProvider;
     use serde_json::json;
 
     fn custom_html(kind: &str, attrs: serde_json::Value, blocks: Vec<Block>) -> String {
@@ -1155,6 +1184,90 @@ mod tests {
         let mut out = String::new();
         render_block(&block, &RenderOptions::default(), &mut out);
         out
+    }
+
+    /// **Due estensioni omonime di due autori diversi non finiscono sulla
+    /// stessa classe CSS**, e questo vale sul lato blocco *e* sul lato inline.
+    ///
+    /// È il caso per cui il namespace di un `custom_kind` esiste: `terzi` e
+    /// `altri` possono chiamare `spoiler` la propria estensione senza mettersi
+    /// d'accordo, e il modello li tiene distinti. Il render li perdeva a metà
+    /// strada — il blocco scriveva il kind intero, l'inline lo tagliava al `:`
+    /// — quindi un tema scritto per lo `spoiler` di uno vestiva anche quello
+    /// dell'altro, in silenzio.
+    ///
+    /// **Il banco è stato rosso**, e sull'inline soltanto: rimettendo il taglio
+    /// del namespace i due span uscivano tutti e due su `inline-spoiler`.
+    ///
+    /// L'ultima metà è quella che tiene ferma la parte che **non** deve
+    /// cambiare: un kind del core non ha namespace, quindi la sua classe è
+    /// quella di prima. `.inline-highlight` è un selettore vero della shell
+    /// (`apps/client/src/theme/serie/pelle.css`), e allargare la classe con un prefisso
+    /// avrebbe scollegato il tema senza che niente diventasse rosso.
+    #[test]
+    fn two_kind_same_named_of_namespace_different_not_collide_on_the_class() {
+        let custom_inline = |kind: &str, key: &str, text: &str| Inline::Custom {
+            custom_kind: kind.into(),
+            attrs: serde_json::json!({ key: text }),
+            span: fub_abi::model::Span::EMPTY,
+        };
+        let custom_block = |kind: &str, source: &str| Block::Custom {
+            custom_kind: kind.into(),
+            attrs: serde_json::json!({ "source": source }),
+            blocks: vec![],
+            anchor: None,
+            span: fub_abi::model::Span::EMPTY,
+        };
+        let doc = DocumentModel {
+            body: vec![
+                Block::Paragraph {
+                    inlines: vec![
+                        custom_inline("terzi:spoiler", "source", "di terzi"),
+                        custom_inline("altri:spoiler", "source", "di altri"),
+                    ],
+                    anchor: None,
+                    span: fub_abi::model::Span::EMPTY,
+                },
+                custom_block("terzi:spoiler", "blocco di terzi"),
+                custom_block("altri:spoiler", "blocco di altri"),
+            ],
+            ..DocumentModel::empty(fub_abi::model::DocId::new("nota.md"))
+        };
+        let html = MarkdownProvider::new()
+            .render_html(&doc, &RenderOptions::preview())
+            .unwrap();
+
+        for side in ["inline", "block"] {
+            for ns in ["terzi", "altri"] {
+                assert!(
+                    html.contains(&format!("class=\"{side}-{ns}:spoiler\"")),
+                    "manca la classe `{side}-{ns}:spoiler`: {html}"
+                );
+            }
+            // E la classe senza namespace non esce affatto: se uscisse, i due
+            // autori sarebbero di nuovo lo stesso selettore.
+            assert!(
+                !html.contains(&format!("class=\"{side}-spoiler\"")),
+                "il namespace è stato tagliato sul lato {side}: {html}"
+            );
+        }
+
+        // La metà che non cambia: un kind del core resta dov'era.
+        let core = DocumentModel {
+            body: vec![Block::Paragraph {
+                inlines: vec![custom_inline(custom_kind::HIGHLIGHT, "text", "importante")],
+                anchor: None,
+                span: fub_abi::model::Span::EMPTY,
+            }],
+            ..DocumentModel::empty(fub_abi::model::DocId::new("nota.md"))
+        };
+        let html = MarkdownProvider::new()
+            .render_html(&core, &RenderOptions::preview())
+            .unwrap();
+        assert!(
+            html.contains("<span class=\"inline-highlight\">importante</span>"),
+            "html: {html}"
+        );
     }
 
     /// Il passo resta testo; il messaggio non c'è a schermo, e per la stampa

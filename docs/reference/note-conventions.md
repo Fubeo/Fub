@@ -108,8 +108,47 @@ riga, com'era scritto.
   vivo. Un messaggio va su una riga sola: un a capo diventa uno spazio.
 - Una riga `%%> …%%` senza una testa prima non è archivio: resta un commento
   `%%` come gli altri.
-- Obsidian e la Lettura di Fub non mostrano i commenti `%%`, e l'export li
-  toglie: l'archivio resta nel file, per chi lo vuole rileggere.
+- Obsidian e la Lettura di Fub non mostrano i commenti `%%`, e l'export e la
+  pubblicazione li tolgono: l'archivio resta nel file, per chi lo vuole
+  rileggere.
+
+### I commenti `%%…%%`
+
+Ciò che sta fra due `%%` è per chi scrive: resta nel file e non si vede in
+Lettura, anteprima, stampa, export HTML e pagine pubblicate, qualunque cosa
+contenga (tag, link, enfasi, codice, formule, un a capo).
+
+- I due segni stanno nello stesso paragrafo, titolo o cella, e allo stesso
+  livello: uno dentro un'enfasi e uno fuori non si accoppiano. Il titolo di un
+  riquadro, una nota in riga e un testo alternativo sono testi a sé.
+- `%%` dentro codice, formule o l'indirizzo di un link è testo. Un `%` scritto
+  `\%` o con un'entità (`&#37;`) non fa mai parte di un segno. Un `%%` senza
+  compagno resta com'è scritto e non nasconde niente («100%%»); `%%%%` anche.
+- I tag e i link dentro un commento restano della nota per la ricerca e il
+  grafo, come prima.
+- L'indirizzo di un titolo, dentro Fub, tiene il testo dei suoi commenti: i link
+  già scritti a `#quel-titolo` continuano a funzionare. Nell'anteprima, nella
+  stampa, nell'export e sul sito l'indirizzo si calcola senza, e i link fra le
+  pagine pubblicate lo seguono.
+
+### Ciò che la pubblicazione trattiene
+
+- Una nota va sul sito solo con `publish: true`. `private` e `draft` la
+  trattengono, comunque siano le maiuscole (`Private: true`), e vincono su
+  `publish`.
+- Se in una nota o in una scheda di lavagna resta un `%%` nel testo, fuori dal
+  codice, il sito non si pubblica e il messaggio dice in quale. Vale anche per
+  un `%%` solo: un commento che attraversa due paragrafi è fatto di due segni
+  senza compagno, e Fub non può distinguerlo da «100%%». Si chiude il commento
+  nel suo paragrafo, o si scrivono i due segni come codice, fra apici inversi.
+- Il sito si ferma anche se fra due segni c'è un'enfasi, un link o una nota in
+  riga con un `%%` solo dentro (`%%a **b%%** c%%`): i segni si accoppierebbero
+  in un altro ordine, e una parola nascosta si vedrebbe.
+- Lo stesso vale per un `%%` in una formula, nell'indirizzo di un link o di
+  un'immagine, in un blocco HTML e, se è solo, nel titolo di un link: lì il
+  commento si vedrebbe nella pagina o nella sua sorgente, o sposterebbe gli
+  altri. Si toglie da lì, e il sito si pubblica.
+- Una nota a piè di pagina richiamata solo da un commento non si pubblica.
 
 Le modifiche suggerite di CriticMarkup (`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`)
 non sono una convenzione di Fub: restano testo.

@@ -119,3 +119,15 @@ fn renaming_many_links_checks_each_one_once() {
         .expect("markdown rewrites its own links");
     assert_eq!(edits.len(), N);
 }
+
+/// Un paragrafo pieno di commenti spezzati da un tag: riscriverlo cercava, per
+/// ogni figlio, le coppie dall'inizio.
+#[test]
+fn many_split_comments_in_one_paragraph_are_written_in_line() {
+    let src = "a %%b #x c%% d ".repeat(N);
+    let model = parse(&src);
+    let written = MarkdownProvider::new()
+        .serialize(&model)
+        .expect("markdown serializes");
+    assert_eq!(written.matches("%%").count(), 2 * N);
+}

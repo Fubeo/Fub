@@ -94,7 +94,7 @@ pub(super) fn decode_segment(source: &str, s: &str, base: usize) -> String {
 /// L'entità che comincia a `si` (`s[si] == '&'`), scritta decodificata in
 /// `out`; restituisce la fine (esclusa) del consumo, o `None` se lì non c'è
 /// un'entità e la `&` resta letterale. Replica `comrak::entity::unescape`.
-fn entity(s: &str, is: usize, out: &mut String) -> Option<usize> {
+pub(super) fn entity(s: &str, is: usize, out: &mut String) -> Option<usize> {
     let text = &s[is + 1..];
     let bytes = text.as_bytes();
     // Riferimento numerico: `&#cifre;` o `&#xcifre;`. Il numero si accumula

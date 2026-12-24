@@ -311,8 +311,9 @@ impl FormatProvider for RichProvider {
         opts: &RenderOptions,
     ) -> Result<String, FormatError> {
         // Il modello comune è lo stesso di ogni formato: la resa del Markdown
-        // lo disegna già, e un'altra copia divergerebbe.
-        fub_format_markdown::MarkdownProvider::new().render_html(model, opts)
+        // lo disegna già, e un'altra copia divergerebbe. Un `%%` qui è testo,
+        // non un commento.
+        Ok(fub_format_markdown::render_body(&model.body, opts))
     }
 
     fn serialize(&self, _model: &DocumentModel) -> Result<String, FormatError> {

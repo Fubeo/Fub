@@ -488,6 +488,8 @@ fn push_text_features(
         let full_slice = slice == decoded || decode_segment(source, slice, base) == decoded;
         if full_slice {
             push_plain_or_tags(source, slice, base, ctx, acc, out);
+        } else if decoded.contains("%%") {
+            push_misplaced(source, base, decoded, out);
         } else if !decoded.is_empty() {
             out.push(Inline::Text(decoded.to_string()));
         }
@@ -525,7 +527,7 @@ fn push_text_features(
             .alias
             .clone()
             .unwrap_or_else(|| inner.split('|').next().unwrap_or_default().to_string());
-        let label = parsed.alias.map(|a| vec![Inline::Text(a)]);
+        let label = parsed.alias.as_deref().map(alias_texts);
         push_link(
             acc,
             out,
@@ -795,10 +797,7 @@ fn push_tags(
     };
     if tags.is_empty() {
         if !slice.is_empty() {
-            let text = decode_segment(source, slice, base);
-            let n = text.len();
-            out.push(Inline::Text(text));
-            return n;
+            return push_decoded(source, slice, base, out);
         }
         return 0;
     }
@@ -812,9 +811,7 @@ fn push_tags(
     let mut written = 0;
     for tag in tags {
         if tag.span.start > cursor {
-            let text = decode_segment(source, &slice[cursor..tag.span.start], base + cursor);
-            written += text.len();
-            out.push(Inline::Text(text));
+            written += push_decoded(source, &slice[cursor..tag.span.start], base + cursor, out);
         }
         let abs = Span::new(base + tag.span.start, base + tag.span.end);
         out.push(Inline::TagRef {
@@ -829,9 +826,160 @@ fn push_tags(
         cursor = tag.span.end;
     }
     if cursor < slice.len() {
-        let text = decode_segment(source, &slice[cursor..], base + cursor);
-        written += text.len();
-        out.push(Inline::Text(text));
+        written += push_decoded(source, &slice[cursor..], base + cursor, out);
     }
     written
+}
+
+/// Emette un pezzo di testo decodificato, e ne torna la lunghezza.
+///
+/// Un `%` scritto con un escape o con un'entità non fa un segno di commento col
+/// `%` che ha accanto, ma nel testo sciolto i due sarebbero uguali a un `%%`: si
+/// dividono in due testi, e chi accoppia i commenti (`crate::hidden`, la
+/// `CommentRule`) non li prende per tali. Un'entità sta in un testo suo.
+///
+/// Con `%\%%` l'archivio delle discussioni chiude un messaggio che finisce per
+/// `%`: lì si taglia prima dell'escape, con un testo **vuoto** in mezzo che dice a
+/// `crate::hidden` che c'era una barra.
+fn push_decoded(source: &str, slice: &str, base: usize, out: &mut Vec<Inline>) -> usize {
+    let whole = decode_segment(source, slice, base);
+    let len = whole.len();
+    if !whole.contains("%%") {
+        out.push(Inline::Text(whole));
+        return len;
+    }
+    let mut start = 0;
+    let mut push = |range: Range<usize>| {
+        out.push(Inline::Text(decode_segment(
+            source,
+            &slice[range.clone()],
+            base + range.start,
+        )));
+    };
+    let bytes = slice.as_bytes();
+    let mut at = 0;
+    while at < bytes.len() {
+        if bytes[at] == b'&' && !is_escaped(source, base + at) {
+            let mut sign = String::new();
+            if let Some(end) = entity(slice, at, &mut sign).filter(|_| sign == "%") {
+                if at > start {
+                    push(start..at);
+                }
+                push(at..end);
+                start = end;
+                at = end;
+                continue;
+            }
+        }
+        if bytes[at] == b'%' && is_escaped(source, base + at) {
+            let bar = at.saturating_sub(1);
+            let before_sign = bytes.get(at + 1) == Some(&b'%');
+            if bar > start && bytes[bar - 1] == b'%' {
+                push(start..bar);
+                start = bar;
+                if before_sign && crate::hidden::in_archive(&source[..base + bar - 1]) {
+                    push(bar..bar);
+                } else if before_sign {
+                    push(bar..at + 1);
+                    start = at + 1;
+                }
+            } else if before_sign {
+                push(start..at + 1);
+                start = at + 1;
+            }
+        }
+        at += 1;
+    }
+    if start < slice.len() {
+        push(start..slice.len());
+    }
+    len
+}
+
+/// Un nodo di testo di cui comrak non dice bene dov'è (una tabulazione sposta le
+/// sue colonne) e che porta un `%%`: lo si cerca sulla sua riga, per leggere gli
+/// escape. Se non si trova, o se i posti possibili sono scritti in modo diverso,
+/// ogni `%` sta da solo: nessun commento, e il sito si ferma.
+fn push_misplaced(source: &str, base: usize, decoded: &str, out: &mut Vec<Inline>) {
+    const NEAR: usize = 256;
+    let mut from = base.min(source.len());
+    while !source.is_char_boundary(from) {
+        from -= 1;
+    }
+    let before = source[..from].rfind('\n').map_or(0, |at| at + 1);
+    let after = source[from..]
+        .find('\n')
+        .map_or(source.len(), |at| from + at);
+    let line = before.max(from.saturating_sub(NEAR))..after.min(from + NEAR);
+    let mut found: Option<Vec<Inline>> = None;
+    for at in line {
+        if !source.is_char_boundary(at) || is_escaped(source, at) {
+            continue;
+        }
+        let Some(end) = written_as(source, at, decoded) else {
+            continue;
+        };
+        let mut texts = Vec::new();
+        push_decoded(source, &source[at..end], at, &mut texts);
+        // Due posti che si leggono uguali valgono uno.
+        if found.as_ref().is_some_and(|first| *first != texts) {
+            found = None;
+            break;
+        }
+        found = Some(texts);
+    }
+    if let Some(texts) = found {
+        out.extend(texts);
+        return;
+    }
+    out.extend(
+        decoded
+            .split_inclusive('%')
+            .map(|piece| Inline::Text(piece.to_owned())),
+    );
+}
+
+/// Dove finisce, nella sorgente, il testo `decoded` che comincia ad `at`.
+fn written_as(source: &str, at: usize, decoded: &str) -> Option<usize> {
+    let bytes = source.as_bytes();
+    let mut at = at;
+    let mut rest = decoded;
+    while !rest.is_empty() {
+        let mut sign = String::new();
+        let next = match bytes.get(at)? {
+            b'\\' if bytes.get(at + 1).is_some_and(u8::is_ascii_punctuation) => {
+                sign.push(bytes[at + 1] as char);
+                at + 2
+            }
+            b'&' => entity(source, at, &mut sign).unwrap_or_else(|| {
+                sign.push('&');
+                at + 1
+            }),
+            _ => {
+                let c = source[at..].chars().next()?;
+                sign.push(c);
+                at + c.len_utf8()
+            }
+        };
+        rest = rest.strip_prefix(sign.as_str())?;
+        at = next;
+    }
+    Some(at)
+}
+
+/// L'alias di un embed resta com'è scritto, barre comprese: un `%` sotto escape
+/// sta in un testo suo, come in [`push_decoded`].
+fn alias_texts(alias: &str) -> Vec<Inline> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    for (at, _) in alias.match_indices('%') {
+        if is_escaped(alias, at) {
+            out.push(Inline::Text(alias[start..=at].to_owned()));
+            start = at + 1;
+        }
+    }
+    if start < alias.len() || out.is_empty() {
+        out.push(Inline::Text(alias[start..].to_owned()));
+    }
+    out
 }

@@ -313,7 +313,8 @@ impl SyntaxRule for CommentRule {
                 open: "%%".into(),
                 close: "%%".into(),
             },
-            order: 0,
+            // Prima dell'evidenziato: `%%a ==b== c%%` è un commento solo.
+            order: -1,
             option: Some(syntax::COMMENTS.into()),
             produces: vec![custom_kind::COMMENT.into()],
         }

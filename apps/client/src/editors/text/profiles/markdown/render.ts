@@ -12,6 +12,7 @@ import { tocHtml, type TocEntry } from "./toc";
 import { decodeDestination } from "./link-syntax";
 import { onlyCellValues } from "./cell-value";
 import {
+  calloutKind, commentsDeclared,
   escapeHtml,
   figureHtml,
   mathBlock,
@@ -21,6 +22,7 @@ import {
   sourceAttributes,
   visibleText,
   type ContainerMath,
+  shownCalls, shownText,
 } from "./render-inline";
 import type {
   MarkdownBlock,
@@ -145,8 +147,9 @@ function rawHtmlBlock(source: string, from: number, to: number): string {
 }
 
 /// L'apertura di un ripiegabile accoppiato: il sommario è testo.
-function detailsOpening(slice: string, head: DetailsHead, from: number, to: number): string {
-  const summary = head.summary ? escapeHtml(slice.slice(head.summary.from, head.summary.to)) : "";
+function detailsOpening(slice: string, head: DetailsHead, from: number, to: number, forms?: readonly SyntaxForm[]): string {
+  const written = head.summary ? slice.slice(head.summary.from, head.summary.to) : "";
+  const summary = escapeHtml(shownText(written, forms));
   return `<details class="fub-details"${mdAttrs(from, to)}${head.open ? " open" : ""}><summary>${summary}</summary>`;
 }
 
@@ -220,7 +223,7 @@ interface Found {
 }
 
 /// Le definizioni di un blocco di primo livello, lette dal suo albero.
-function findDefinitions(source: string, top: SyntaxNode, openers: readonly number[]): Found {
+function findDefinitions(source: string, top: SyntaxNode, openers: readonly number[], forms?: readonly SyntaxForm[]): Found {
   const base = top.from;
   const defs: FootnoteDef[] = [];
   const headings: { at: number; anchor: string | null; slug: string; base: string; level: number; text: string }[] = [];
@@ -247,12 +250,14 @@ function findDefinitions(source: string, top: SyntaxNode, openers: readonly numb
       const anchor = findTrailingAnchor(source.slice(node.from, node.to));
       const level = headingLevel(name);
       const shown = visibleText(source, node);
+      // L'indice dice il titolo com'è per chi legge, senza i `%%…%%`.
+      const read = visibleText(source, node, commentsDeclared(forms));
       if (anchor) {
-        const text = shown.replace(/[ \t]*\^[A-Za-z0-9-]+[ \t]*$/, "").trim();
+        const text = read.replace(/[ \t]*\^[A-Za-z0-9-]+[ \t]*$/, "").trim();
         headings.push({ at: node.from - base, anchor: anchor.raw, slug: "", base: headingSlug(canonicalAnchor(anchor.raw)), level, text });
       } else {
         const slug = headingSlug(shown);
-        headings.push({ at: node.from - base, anchor: null, slug, base: headingSlug(slug), level, text: shown.trim() });
+        headings.push({ at: node.from - base, anchor: null, slug, base: headingSlug(slug), level, text: read.trim() });
       }
     } else if (name === "LinkReference") {
       const labelNode = node.getChild("LinkLabel");
@@ -287,7 +292,7 @@ function findDefinitions(source: string, top: SyntaxNode, openers: readonly numb
   }
 
   visit(top, false);
-  return { defs, headings, references, calls };
+  return { defs, headings, references, calls: shownCalls(source, top, calls, forms) };
 }
 
 /// Le definizioni del documento, dai blocchi di primo livello in ordine: vince
@@ -413,7 +418,7 @@ function loneFigure(paragraph: SyntaxNode, source: string, to: number, inner: st
   // Una cella chiesta come valore nel testo (`![[Conti.xlsx#Budget!C7|value]]`,
   // T53) è testo, non una figura: `value` non è una didascalia.
   if (onlyCellValues(source.slice(image.from, image.to))) return null;
-  return figureHtml(inner, visibleText(source, image), attrs);
+  return figureHtml(inner, visibleText(source, image, true), attrs);
 }
 
 function renderParagraphSegments(
@@ -719,7 +724,7 @@ function renderBlockquoteNode(node: SyntaxNode, aux: RenderAux): string {
   const first = (lines[0] ?? "").trim();
   const callout = CALLOUT_HEAD.exec(first);
   if (callout) {
-    const kind = callout[1]!.trim().toLowerCase();
+    const kind = calloutKind(callout[1]!, aux.ctx.forms);
     const title = callout[3]!.trim();
     if (kind === "columns") {
       const columns = columnNodes(node, source);
@@ -1248,9 +1253,9 @@ export interface PreviousRender {
 
 /// I blocchi della resa di prima che la modifica non tocca, per dove
 /// cominciano ora. Blocchi e modifiche sono in ordine: si scorrono insieme.
-function untouchedBlocks(previous: PreviousRender | undefined): Map<number, LazyBlock> {
+function untouchedBlocks(previous: PreviousRender | undefined, forms: readonly SyntaxForm[] | undefined): Map<number, LazyBlock> {
   const untouched = new Map<number, LazyBlock>();
-  if (!previous || !(previous.document instanceof LazyDocument)) return untouched;
+  if (!previous || !(previous.document instanceof LazyDocument) || previous.document.state.forms !== forms) return untouched;
   const changed: { fromA: number; toA: number; delta: number }[] = [];
   previous.changes.iterChangedRanges((fromA, toA, _fromB, toB) => changed.push({ fromA, toA, delta: toB - toA }));
   let next = 0;
@@ -1305,7 +1310,7 @@ function renderTop(node: SyntaxNode, found: Found, context: TopContext): LazyBlo
         kind: "html",
         source: slice,
         id: null,
-        render: () => head ? detailsOpening(slice, head, from, to) : closing ? "</details>" : rawHtmlBlock(source, from, to),
+        render: () => head ? detailsOpening(slice, head, from, to, aux.ctx.forms) : closing ? "</details>" : rawHtmlBlock(source, from, to),
       });
     }
     case "CommentBlock":
@@ -1447,7 +1452,7 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
   // Un nodo di primo livello che l'albero nuovo ha nello stesso punto, con
   // lo stesso nome e lo stesso testo, è il blocco di prima: ne tornano le
   // definizioni e, se quelle del documento non cambiano, la resa.
-  const untouched = untouchedBlocks(previous);
+  const untouched = untouchedBlocks(previous, forms);
   let openers: number[] | null = null;
   // Il cursore scorre i figli senza farne nodi: il nodo serve soltanto a chi
   // va letto di nuovo.
@@ -1470,7 +1475,7 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
       if (before) tops.push({ from, to, name, toc, node: null, found: before.record.found!, before });
       else {
         const node = cursor.node;
-        tops.push({ from, to, name, toc, node, found: findDefinitions(source, node, openers ??= footnoteOpeners(source)), before: null });
+        tops.push({ from, to, name, toc, node, found: findDefinitions(source, node, openers ??= footnoteOpeners(source), forms), before: null });
       }
     } while (cursor.nextSibling());
   }
@@ -1746,7 +1751,7 @@ function patchDocument(source: string, tree: Tree, forms: readonly SyntaxForm[] 
     const node = cursor.node;
     const toc = holdsToc(source, name, from, to, () => node);
     if (name === "Paragraph" && loneAnchorId(source.slice(from, to)) !== null) return null;
-    const entry = { from, to, name, toc, found: findDefinitions(source, node, footnoteOpeners(source, from, to)), block: null as LazyBlock | null };
+    const entry = { from, to, name, toc, found: findDefinitions(source, node, footnoteOpeners(source, from, to), forms), block: null as LazyBlock | null };
     if (!inert(entry)) return null;
     fresh.push({ entry, node });
     added.push(entry);
