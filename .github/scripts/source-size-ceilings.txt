@@ -71,7 +71,6 @@
 1560 crates/fub-format-rich/src/unproject.rs
 1685 crates/fub-format-rich/tests/odt.rs
 2324 crates/fub-format-xlsx/src/grid.rs
-1576 crates/fub-host/src/automation.rs
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs
 1549 crates/fub-host/src/support.rs

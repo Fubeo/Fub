@@ -29,7 +29,7 @@ use fub_abi::event::{EventKind, EventMask};
 use fub_abi::locale::{civil_from_days, days_from_civil, days_in_month, HourCycle};
 use fub_abi::model::{valid_civil_date, DocId, LinkTarget};
 use fub_abi::options::syntax;
-use fub_abi::rules::path_policy::{check as check_name, Naming};
+use fub_abi::rules::path_policy::{check as check_name, normalized, Naming};
 use fub_abi::rules::text_policy;
 use fub_abi::rules::yaml as yaml_rule;
 use fub_abi::session::ContextMask;
@@ -238,6 +238,7 @@ mod provider;
 mod strings;
 mod view;
 
+pub use create::{civil_date, template_document};
 use create::{
     civil_parts, context, created, daily, expand_full, file_name, format_time, from_template,
     from_type, plan, read_template, today, valid_time, with_extension, Ctx,

@@ -203,6 +203,17 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-host/src/automation/callback.rs::plain",
+            (
+                Family::PerCharacterCase,
+                "riduce il nome di un parametro della callback — senza spazi, maiuscole, trattini, \
+                 `_` e quadre — per riconoscere un segreto comunque sia scritto. Diverge da \
+                 `validate_callback` perché là si confrontano token di grammatica ASCII, qui nomi \
+                 scelti da chi scrive l'indirizzo: piegare di più rifiuta di più, che è il verso \
+                 sicuro.",
+            ),
+        ),
+        (
             "crates/fub-host/src/automation.rs::parse_fub_uri",
             (
                 Family::AsciiCase,
@@ -1165,27 +1176,6 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  come `vault_archive`, taglia da un solo capo perché dall'altro c'è un rifiuto. \
                  Diverge da lei perché qui la cartella è quella del salvataggio dal viewer e il \
                  nome si sanifica accanto (`sanitize_file_name`), mentre là si compongono `DocId`.",
-            ),
-        ),
-        // -- ConfineDiCartella: ambito dell'accoppiamento ---------------------
-        (
-            "crates/fub-host/src/automation.rs::pair_allows",
-            (
-                Family::FolderBoundary,
-                "taglia gli slash di entrambe le cartelle — richiesta e accoppiata — prima di \
-                 confrontarle: due tolleranze che devono coincidere, o l'accoppiamento negherebbe \
-                 ciò che ha promesso per un `/` di cortesia. Diverge da `request_folder_of` perché \
-                 qui si confrontano due cartelle, là se ne estrae una sola.",
-            ),
-        ),
-        (
-            "crates/fub-host/src/automation.rs::request_folder_of",
-            (
-                Family::FolderBoundary,
-                "estrae la cartella richiesta dal payload — `folder`, o il genitore di `note` via \
-                 `folders::parent`, o radice — tagliando gli slash perché il confronto con l'ambito \
-                 è per uguaglianza. Diverge da `pair_allows` perché qui la regola produce il termine \
-                 di confronto, là lo usa: produrre e usare non stanno nella stessa riga.",
             ),
         ),
         // -- ConfineDiCartella: slash finale delle basi remote ----------------

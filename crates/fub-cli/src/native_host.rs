@@ -5,21 +5,31 @@
 //! autorità della CLI (il comando dell'host `capture.apply`), risponde framed.
 //! Nessuna porta TCP, nessun secondo writer oltre quello host.
 
+use std::time::{Duration, Instant};
+
 use base64::Engine;
+use fub_abi::command::InvokeMode;
+use fub_abi::rules::{folders, path_policy};
+use fub_abi::DocId;
 use fub_host::automation::{
-    nm_frame_to_str, read_nm_frame, validate_nm_request, write_nm_frame, AutomationKind, NmRequest,
-    NmResponse,
+    nm_frame_to_str, nm_pairing_gate, read_nm_frame, validate_nm_request, write_nm_frame,
+    AutomationError, AutomationKind, NmRequest, NmResponse, PairScope,
 };
 use fub_host::automation::{
     CaptureEnvelope, CaptureTarget, NmAttachmentBegin, NmAttachmentChunk, NmAttachmentCommit,
 };
 
+/// Quanto si aspetta un vault occupato, in tutto, e ogni quanto si riprova.
+const VAULT_WAIT: Duration = Duration::from_secs(5);
+const VAULT_RETRY: Duration = Duration::from_millis(50);
+
 struct Transfer {
     id: String,
     envelope: CaptureEnvelope,
-    target: CaptureTarget,
     vault: String,
-    name: String,
+    /// Il documento che il commit scriverà: lo stesso che l'ambito giudica a
+    /// ogni messaggio.
+    doc: DocId,
     sha256: String,
     expected_bytes: u64,
     next_index: u32,
@@ -122,17 +132,9 @@ fn handle_frame(state: &mut NativeState, frame: &[u8]) -> serde_json::Value {
                 })?;
                 let mut authorized = request.clone();
                 authorized.payload.target.vault = Some(vault.clone());
-                let pairs = load_pairs_best_effort();
-                nm_gate(&pairs, &authorized).map_err(|(message, needs_pairing)| {
-                    if needs_pairing {
-                        NmResponse::needs_pairing(Some(&request.envelope.nonce), message)
-                    } else {
-                        NmResponse::err(AutomationKind::Denied, message)
-                    }
-                })?;
+                let scope = pairing_scope(&state.host, &request.envelope, &vault)?;
                 state.open_vault(&vault)?;
-                apply_capture(&state.host, &authorized)
-                    .map_err(|(kind, message)| NmResponse::err(kind, message))?;
+                apply_capture(&state.host, &authorized, &scope)?;
                 Ok(
                     serde_json::to_value(NmResponse::ok(&request.envelope.nonce))
                         .unwrap_or_default(),
@@ -177,37 +179,79 @@ impl NativeState {
             };
         }
         // Il lock di scrittura lo prende l'host aprendo, e lo tiene la sessione.
-        // Se il vault è dell'app aperta, la cattura la scrive lei.
-        match self.host.open(camino::Utf8Path::new(root)) {
-            Ok(_) => Ok(()),
-            Err(error)
-                if fub_host::automation::is_writer_busy(&error) && self.host.through_app(root) =>
-            {
-                Ok(())
+        // Se il vault è dell'app aperta, la cattura la scrive lei. Se è di
+        // un'altra cattura, che dura un attimo, si aspetta: l'estensione non
+        // riprova da sé.
+        let deadline = Instant::now() + VAULT_WAIT;
+        loop {
+            match self.host.open(camino::Utf8Path::new(root)) {
+                Ok(_) => return Ok(()),
+                Err(error) if !fub_host::automation::is_writer_busy(&error) => {
+                    return Err(NmResponse::err(map_kind(&error), error.to_string()))
+                }
+                Err(_) if self.host.through_app(root) => return Ok(()),
+                Err(_) if Instant::now() < deadline => std::thread::sleep(VAULT_RETRY),
+                Err(_) => {
+                    return Err(NmResponse::err(
+                        AutomationKind::Conflict,
+                        "NM: vault occupato da altro writer",
+                    ))
+                }
             }
-            Err(error) if fub_host::automation::is_writer_busy(&error) => Err(NmResponse::err(
-                AutomationKind::Conflict,
-                "NM: vault occupato da altro writer",
-            )),
-            Err(error) => Err(NmResponse::err(map_kind(&error), error.to_string())),
         }
     }
 }
 
-fn attachment_gate(
-    pairs: &[fub_host::automation::PairEntry],
+/// L'ambito dell'estensione in `vault`, riletto a ogni messaggio: un
+/// abbinamento tolto vale da subito.
+///
+/// Si chiede prima di aprire il vault: aprirlo ci scrive la cartella `.fub`, e
+/// lo farebbe conoscere a Fub.
+fn pairing_scope(
+    host: &fub_host::Host,
     envelope: &CaptureEnvelope,
-    target: &CaptureTarget,
+    vault: &str,
+) -> Result<PairScope, NmResponse> {
+    // `FUB_VAULT` l'ha scelto chi avvia l'host, non la richiesta.
+    let known = std::env::var("FUB_VAULT").is_ok_and(|own| own == vault)
+        || host.is_known_vault(camino::Utf8Path::new(vault));
+    nm_pairing_gate(&load_pairs_best_effort(), envelope, Some(vault), known)
+        .map_err(|error| NmResponse::needs_pairing(Some(&envelope.nonce), error.message()))
+}
+
+/// `doc` è nell'ambito? Senza `needs_pairing`: l'abbinamento c'è, ed è lui a
+/// dire di no.
+fn within_scope(
+    host: &port::HostPort,
+    scope: &PairScope,
+    vault: &str,
+    doc: &DocId,
 ) -> Result<(), NmResponse> {
-    fub_host::automation::nm_attachment_write_gate(pairs, envelope, target).map_err(
-        |(error, needs_pairing)| {
-            if needs_pairing {
-                NmResponse::needs_pairing(Some(&envelope.nonce), error.message())
-            } else {
-                NmResponse::err(error.kind(), error.message())
-            }
-        },
-    )
+    let root = host.root(Some(vault)).map_err(|error| refused(&error))?;
+    scope
+        .admits(root.as_std_path(), doc)
+        .map_err(|error: AutomationError| NmResponse::err(error.kind(), error.message()))
+}
+
+fn refused(error: &fub_abi::PluginError) -> NmResponse {
+    let message = match error {
+        // Il rifiuto dell'ambito è già una frase intera, per chi la legge nel
+        // popup.
+        fub_abi::PluginError::PermissionDenied(text) => text.to_string(),
+        error => error.to_string(),
+    };
+    NmResponse::err(map_kind(error), message)
+}
+
+/// Dove va un allegato: la cartella chiesta e il suo nome, nella forma che avrà
+/// sul disco. È il documento che si giudica a ogni messaggio e che si scrive.
+fn attachment_doc(target: &CaptureTarget, name: &str) -> Result<DocId, NmResponse> {
+    let folder = path_policy::from_outside(target.folder.as_deref().unwrap_or(""));
+    let path = match folders::normalized(&folder) {
+        "" => name.to_string(),
+        folder => format!("{folder}/{name}"),
+    };
+    fub_host::session::new_doc_id(&path).map_err(|error| refused(&error))
 }
 
 fn attachment_begin(
@@ -218,9 +262,7 @@ fn attachment_begin(
         .map_err(|error| NmResponse::err(error.kind(), error.message()))?;
     let vault = effective_vault(&state.host, request.target.vault.as_deref())
         .ok_or_else(|| NmResponse::err(AutomationKind::NotFound, "NM: nessun vault"))?;
-    let mut target = request.target;
-    target.vault = Some(vault.clone());
-    attachment_gate(&load_pairs_best_effort(), &request.envelope, &target)?;
+    let scope = pairing_scope(&state.host, &request.envelope, &vault)?;
     if state.transfer.is_some() {
         return Err(NmResponse::err(
             AutomationKind::Conflict,
@@ -228,6 +270,8 @@ fn attachment_begin(
         ));
     }
     state.open_vault(&vault)?;
+    let doc = attachment_doc(&request.target, &request.attachment.name)?;
+    within_scope(&state.host, &scope, &vault, &doc)?;
     use ring::rand::SecureRandom;
     let mut random = [0u8; 24];
     ring::rand::SystemRandom::new()
@@ -237,9 +281,8 @@ fn attachment_begin(
     state.transfer = Some(Transfer {
         id: id.clone(),
         envelope: request.envelope.clone(),
-        target,
         vault,
-        name: request.attachment.name,
+        doc,
         sha256: request.attachment.sha256,
         expected_bytes: request.attachment.bytes,
         next_index: 0,
@@ -264,11 +307,8 @@ fn attachment_chunk(
             "NM: busta trasferimento non corrisponde",
         ));
     }
-    attachment_gate(
-        &load_pairs_best_effort(),
-        &request.envelope,
-        &transfer.target,
-    )?;
+    let scope = pairing_scope(&state.host, &request.envelope, &transfer.vault)?;
+    within_scope(&state.host, &scope, &transfer.vault, &transfer.doc)?;
     if request.index != transfer.next_index {
         return Err(NmResponse::err(
             AutomationKind::Conflict,
@@ -309,11 +349,8 @@ fn attachment_commit(
             "NM: busta trasferimento non corrisponde",
         ));
     }
-    attachment_gate(
-        &load_pairs_best_effort(),
-        &request.envelope,
-        &transfer.target,
-    )?;
+    let scope = pairing_scope(&state.host, &request.envelope, &transfer.vault)?;
+    within_scope(&state.host, &scope, &transfer.vault, &transfer.doc)?;
     let transfer = state.transfer.take().expect("validated transfer above");
     if transfer.bytes.len() as u64 != transfer.expected_bytes {
         return Err(NmResponse::err(
@@ -333,12 +370,7 @@ fn attachment_commit(
             "NM: SHA-256 attachment diverso",
         ));
     }
-    let path = match transfer.target.folder.as_deref() {
-        Some(folder) if !folder.is_empty() => format!("{folder}/{}", transfer.name),
-        _ => transfer.name,
-    };
-    let doc = fub_host::doc_id(&path)
-        .map_err(|error| NmResponse::err(map_kind(&error), error.to_string()))?;
+    let doc = transfer.doc;
     state
         .host
         .write_document_bytes(Some(&transfer.vault), &doc, &transfer.bytes, None)
@@ -372,9 +404,11 @@ fn load_pairs_best_effort() -> Vec<fub_host::automation::PairEntry> {
     }
     serde_json::from_str::<serde_json::Value>(&raw)
         .ok()
-        .and_then(|v| v.get("pairs").cloned())
-        .and_then(|p| serde_json::from_value(p).ok())
+        .and_then(|file| fub_host::automation::pair_lines(&file).ok())
         .unwrap_or_default()
+        .into_iter()
+        .filter_map(|line| line.entry.ok())
+        .collect()
 }
 
 fn pairing_file() -> std::path::PathBuf {
@@ -397,27 +431,34 @@ fn pairing_file() -> std::path::PathBuf {
     std::env::temp_dir().join("fub-clipper-pairing.json")
 }
 
-fn nm_gate(
-    pairs: &[fub_host::automation::PairEntry],
-    request: &NmRequest,
-) -> Result<(), (String, bool)> {
-    use fub_host::automation::nm_write_gate;
-    match nm_write_gate(pairs, &request.envelope, &request.payload) {
-        Ok(()) => Ok(()),
-        Err((error, needs_pairing)) => Err((error.message().to_string(), needs_pairing)),
-    }
-}
-
 /// Scrive la cattura autorizzata nel vault che `open_vault` ha già aperto, con
 /// il comando dell'host `capture.apply`: lo stesso della CLI e del mobile.
+///
+/// Con un ambito ristretto le cartelle vanno al comando, che le giudica sul
+/// documento che scrive, sotto lo stesso turno: chiedere prima dove andrebbe e
+/// poi scrivere sarebbero due risposte.
 fn apply_capture(
     host: &port::HostPort,
     request: &NmRequest,
-) -> Result<(), (AutomationKind, String)> {
+    scope: &PairScope,
+) -> Result<(), NmResponse> {
     let payload = &request.payload;
-    host.capture(payload.target.vault.as_deref(), payload)
-        .map(|_| ())
-        .map_err(|e| (map_kind(&e), e.to_string()))
+    let vault = payload.target.vault.as_deref();
+    match scope {
+        PairScope::WholeVault => host.capture(vault, payload).map(|_| ()),
+        PairScope::Folders(folders) => {
+            fub_host::capture::limited_args(payload, folders).and_then(|args| {
+                host.invoke_user_command(
+                    vault,
+                    fub_host::capture::CAPTURE_APPLY,
+                    args,
+                    InvokeMode::Apply,
+                )
+                .map(|_| ())
+            })
+        }
+    }
+    .map_err(|error| refused(&error))
 }
 
 fn map_kind(error: &fub_abi::PluginError) -> AutomationKind {

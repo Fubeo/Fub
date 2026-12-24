@@ -161,7 +161,6 @@ impl VaultSession {
     pub fn root(&self) -> &Utf8Path {
         &self.root
     }
-    #[cfg(test)]
     pub(crate) fn workspace(&self) -> &Custody<Workspace> {
         &self.workspace
     }

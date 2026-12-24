@@ -103,17 +103,16 @@ pub(super) fn notes_create(
         _ => name.to_string(),
     };
     let id = match requested {
-        Some(name) => DocId::new(crate::formats::with_extension(
-            host,
-            &placed(name),
-            &extension,
+        // Il nome che la nota avrà sul disco: il kernel lo scrive normalizzato,
+        // e chi riceve l'esito deve poterla riaprire con quello.
+        Some(name) => DocId::new(fub_abi::rules::path_policy::normalized(
+            &crate::formats::with_extension(host, &placed(name), &extension),
         )),
         // Il nome libero lo chiede all'host: la convenzione D3 è una sola, e
         // sta nel vault che è l'unico a sapere cosa è occupato.
-        None => host.free_name(&DocId::new(placed(&format!(
-            "{}.{extension}",
-            untitled(host)
-        )))),
+        None => host.free_name(&DocId::new(fub_abi::rules::path_policy::normalized(
+            &placed(&format!("{}.{extension}", untitled(host))),
+        ))),
     };
     // Le proprietà iniziali sono un frontmatter: davanti a un `.base` o a un
     // canvas corromperebbero il file che nasce.

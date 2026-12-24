@@ -776,6 +776,13 @@ pub fn doc_id(raw: &str) -> Result<DocId, PluginError> {
     fub_kernel::valid_doc_id(raw).map_err(PluginError::from)
 }
 
+/// Il [`DocId`] che un documento **nuovo** avrà sul disco: la regola del kernel
+/// (`fub_kernel::new_doc_id`), nome normalizzato compreso. Chi deve giudicare
+/// dove si scriverà giudica questo, e questo scrive.
+pub fn new_doc_id(raw: &str) -> Result<DocId, PluginError> {
+    fub_kernel::new_doc_id(raw).map_err(PluginError::from)
+}
+
 /// Che cosa la shell tiene come testo di un documento: il sorgente che la
 /// porta di scrittura riceve, o il giornale delle celle di una cartella di
 /// Excel, i cui byte restano all'host (ADR 0216). Dopo un salvataggio il testo

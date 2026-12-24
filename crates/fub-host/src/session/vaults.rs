@@ -8,6 +8,13 @@ impl Host {
         self.vaults.handle().list()
     }
 
+    /// La cartella è un vault che Fub conosce già su questo computer? Vale la
+    /// radice vera: un altro nome dello stesso vault è lo stesso vault, e una
+    /// sua sottocartella non lo è.
+    pub fn is_known_vault(&self, root: &Utf8Path) -> bool {
+        canonical(root).is_ok_and(|root| self.vaults.handle().knows(&root))
+    }
+
     /// Il **vault da aprire all'avvio**, se la shell non ha ricevuto un
     /// `FUB_VAULT`: scorre i candidati del registro dal più recente e
     /// restituisce la radice del primo la cui cartella esiste ancora sul disco.

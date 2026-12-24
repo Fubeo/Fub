@@ -13,6 +13,10 @@
 
 use serde::{Deserialize, Serialize};
 
+mod callback;
+mod pairing;
+pub use pairing::{nm_pairing_gate, pair_lines, PairEntry, PairLine, PairScope};
+
 /// Il suffisso del **lock di scrittura** di un vault: il file è fratello della
 /// radice, `<cartella madre>/.<nome>.writer.lock`, come il lock degli snapshot.
 ///
@@ -267,7 +271,7 @@ pub struct CapturePayloadV1 {
 /// `extension_id` è l'estensione che ha emesso la richiesta (self-asserted sul
 /// filo, ma il canale NM lo raggiunge solo l'estensione che il browser ha
 /// autorizzato nel manifest: è il browser a tenere fuori le altre). Il pairing
-/// (`fub-cli pair`) confronta questo valore: senza, nessuna scrittura NM.
+/// (`fub-cli pair pair`) confronta questo valore: senza, nessuna scrittura NM.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptureEnvelope {
     pub nonce: String,
@@ -757,31 +761,6 @@ pub fn validate_nm_attachment_commit(request: &NmAttachmentCommit) -> Result<(),
     validate_transfer_id(&request.transfer_id)
 }
 
-/// The attachment inherits the same scope as its destination. The host must
-/// repeat this gate on begin, chunk and commit, binding transfer to extension
-/// id and target; no self-asserted transfer id conveys authority.
-pub fn nm_attachment_write_gate(
-    pairs: &[PairEntry],
-    envelope: &CaptureEnvelope,
-    target: &CaptureTarget,
-) -> Result<(), (AutomationError, bool)> {
-    let Some(id) = envelope.extension_id.as_deref() else {
-        return Err((
-            AutomationError::denied("NM: attachment richiede pairing"),
-            true,
-        ));
-    };
-    let folder = target.folder.as_deref().unwrap_or("");
-    if pair_allows(pairs, id, target.vault.as_deref(), folder) {
-        Ok(())
-    } else {
-        Err((
-            AutomationError::denied("NM: attachment fuori dall'ambito del pairing"),
-            true,
-        ))
-    }
-}
-
 // ---------------------------------------------------------------------------
 // URI fub://
 // ---------------------------------------------------------------------------
@@ -1261,7 +1240,7 @@ pub fn parse_fub_uri(raw: &str) -> Result<FubUri, AutomationError> {
 }
 
 /// Valida una callback senza seguirla: schema autorizzato, niente credenziali,
-/// niente segreti in query, niente `javascript:`/`data:` mai.
+/// niente segreti fra i parametri, niente `javascript:`/`data:` mai.
 pub fn validate_callback(raw: &str, policy: &CallbackPolicy) -> Result<String, AutomationError> {
     if raw.trim().is_empty() {
         return Err(AutomationError::bad_args("callback vuota"));
@@ -1355,135 +1334,10 @@ pub fn validate_callback(raw: &str, policy: &CallbackPolicy) -> Result<String, A
     if authority.is_some_and(|a| a.contains('@')) {
         return Err(AutomationError::bad_args("callback senza userinfo"));
     }
-    let query = raw
-        .split_once('?')
-        .map(|(_, q)| q.split('#').next().unwrap_or(""))
-        .unwrap_or("");
-    for parameter in query.split('&') {
-        let key = parameter.split('=').next().unwrap_or("");
-        let decoded = decode_param(&decode_param(key)).to_ascii_lowercase();
-        if [
-            "token",
-            "secret",
-            "password",
-            "bearer",
-            "access_token",
-            "api_key",
-        ]
-        .contains(&decoded.as_str())
-        {
-            return Err(AutomationError::bad_args("callback senza segreti in query"));
-        }
+    if callback::carries_a_secret(raw) {
+        return Err(AutomationError::bad_args("callback senza segreti"));
     }
     Ok(raw.to_string())
-}
-
-// ---------------------------------------------------------------------------
-// Pairing NM: chi può scrivere senza chiedere ogni volta
-// ---------------------------------------------------------------------------
-
-/// Voce di pairing: extension-id + ambito opzionale. `vault`/`folder`
-/// assenti = jolly su quell'asse; presenti = vincolo.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PairEntry {
-    pub extension_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub vault: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder: Option<String>,
-}
-
-fn folders_within(ancestor: &str, own: &str) -> bool {
-    fub_abi::rules::folders::within(ancestor, own, true)
-}
-
-/// La coppia copre questa richiesta? `request_folder` è la cartella
-/// destinazione (o il genitore della nota, o `""` per la radice).
-pub fn pair_allows(
-    pairs: &[PairEntry],
-    extension_id: &str,
-    request_vault: Option<&str>,
-    request_folder: &str,
-) -> bool {
-    let request_folder = request_folder.trim().trim_matches('/').to_string();
-    pairs.iter().any(|pair| {
-        if pair.extension_id != extension_id {
-            return false;
-        }
-        if let Some(paired_vault) = pair.vault.as_deref() {
-            match request_vault {
-                Some(requested) if requested == paired_vault => {}
-                // Vault assente nella richiesta: il chiamante userà quello
-                // accoppiato; il vincolo resta soddisfatto.
-                None => {}
-                _ => return false,
-            }
-        }
-        match pair.folder.as_deref() {
-            None => true,
-            Some(paired) => {
-                let paired = paired.trim().trim_matches('/');
-                if paired.is_empty() {
-                    return true;
-                }
-                if request_folder.is_empty() {
-                    // Radice richiesta contro ambito stretto: negato, a meno
-                    // che l'ambito non sia la radice stessa.
-                    return false;
-                }
-                request_folder == paired || folders_within(paired, &request_folder)
-            }
-        }
-    })
-}
-
-/// Cartella richiesta da un payload: `folder`, o il genitore di `note`, o radice.
-pub fn request_folder_of(payload: &CapturePayloadV1) -> String {
-    if let Some(folder) = payload.target.folder.as_deref() {
-        return folder.trim().trim_matches('/').to_string();
-    }
-    if let Some(note) = payload.target.note.as_deref() {
-        return fub_abi::rules::folders::parent(note.trim().trim_matches('/')).to_string();
-    }
-    String::new()
-}
-
-/// Gate NM: l'estensione deve dichiararsi e combaciare col pairing.
-///
-/// Il browser garantisce che solo l'estensione autorizzata raggiunga stdin;
-/// qui si garantisce che solo un'estensione *accoppiata* scriva: `extension_id`
-/// assente = denied con `needs_pairing` (non bad_args: il filo è giusto, manca
-/// il consenso). L'ambito segue `pair_allows`.
-pub fn nm_write_gate(
-    pairs: &[PairEntry],
-    envelope: &CaptureEnvelope,
-    payload: &CapturePayloadV1,
-) -> Result<(), (AutomationError, bool)> {
-    let Some(extension_id) = envelope
-        .extension_id
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-    else {
-        return Err((
-            AutomationError::denied("NM: extension_id assente: accoppia con `fub-cli pair`"),
-            true,
-        ));
-    };
-    let folder = request_folder_of(payload);
-    if pair_allows(
-        pairs,
-        extension_id,
-        payload.target.vault.as_deref(),
-        &folder,
-    ) {
-        return Ok(());
-    }
-    Err((
-        AutomationError::denied(format!(
-            "NM: `{extension_id}` non accoppiata per questa destinazione: `fub-cli pair --extension-id {extension_id}`"
-        )),
-        true,
-    ))
 }
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ use crate::commands::Failure;
 use crate::output::envelope_ok;
 use crate::output::OutputFormat;
 use base64::Engine;
+use fub_host::automation::{pair_lines, PairEntry, PairLine};
 
 use super::documents::items_len;
 
@@ -35,7 +36,9 @@ pub fn config_path(global: &GlobalArgs, name: &str) -> Result<std::path::PathBuf
     Err(Failure::local("nessuna config dir"))
 }
 
-pub fn load_pairs(global: &GlobalArgs) -> Result<Vec<fub_host::automation::PairEntry>, Failure> {
+/// Le voci del file, comprese quelle che non si capiscono: non danno niente, ma
+/// chi riscrive il file le lascia dove sono.
+fn load_lines(global: &GlobalArgs) -> Result<Vec<PairLine>, Failure> {
     let path = config_path(global, "clipper-pairing.json")?;
     // Soltanto un file assente è «nessun abbinamento»: un file che non si
     // legge, letto come vuoto, sarebbe riscritto dal prossimo `pair` con il
@@ -63,11 +66,7 @@ pub fn load_pairs(global: &GlobalArgs) -> Result<Vec<fub_host::automation::PairE
         .map_err(|e| Failure::local(format!("pairing illeggibile: {e}")))?;
     let value: serde_json::Value = serde_json::from_str(&raw)
         .map_err(|e| Failure::local(format!("pairing illeggibile: {e}")))?;
-    let pairs = value
-        .get("pairs")
-        .cloned()
-        .unwrap_or(serde_json::Value::Array(Vec::new()));
-    serde_json::from_value(pairs).map_err(|e| Failure::local(format!("pairing non valido: {e}")))
+    pair_lines(&value).map_err(|e| Failure::local(format!("pairing non valido: {}", e.message())))
 }
 
 pub fn save_owner_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), Failure> {
@@ -127,10 +126,8 @@ pub fn save_owner_file(path: &std::path::Path, bytes: &[u8]) -> Result<(), Failu
     written.map_err(|e| Failure::local(format!("secret file: {e}")))
 }
 
-fn save_pairs(
-    global: &GlobalArgs,
-    pairs: &[fub_host::automation::PairEntry],
-) -> Result<(), Failure> {
+fn save_lines(global: &GlobalArgs, lines: &[PairLine]) -> Result<(), Failure> {
+    let pairs: Vec<&serde_json::Value> = lines.iter().map(|line| &line.raw).collect();
     let path = config_path(global, "clipper-pairing.json")?;
     let bytes = serde_json::to_vec_pretty(&serde_json::json!({ "pairs": pairs }))
         .map_err(|e| Failure::local(format!("pairing: {e}")))?;
@@ -179,37 +176,57 @@ pub fn pairing(
                 },
             })
             .map_err(|e| Failure::from_automation(&e))?;
-            let mut pairs = load_pairs(global)?;
-            pairs.retain(|p| {
-                !(p.extension_id == extension_id && p.vault == vault && p.folder == folder)
-            });
-            pairs.push(fub_host::automation::PairEntry {
+            let new = PairEntry {
                 extension_id: extension_id.clone(),
                 vault: vault.clone(),
                 folder: folder.clone(),
+            };
+            let mut lines = load_lines(global)?;
+            lines.retain(|line| line.entry.as_ref() != Ok(&new));
+            let wider = lines
+                .iter()
+                .filter_map(|line| line.entry.as_ref().ok())
+                .any(|entry| entry.is_wider_than(&new));
+            lines.push(PairLine {
+                raw: serde_json::json!(new),
+                entry: Ok(new),
             });
-            save_pairs(global, &pairs)?;
-            print(&envelope_ok(
-                serde_json::json!({ "paired": extension_id, "vault": vault, "folder": folder }),
-            ));
+            save_lines(global, &lines)?;
+            let mut answer =
+                serde_json::json!({ "paired": extension_id, "vault": vault, "folder": folder });
+            if wider {
+                answer["warning"] = format!(
+                    "`{extension_id}` ha già un abbinamento più largo, che resta valido: può \
+                     scrivere anche fuori da questo. Per toglierlo: `fub-cli pair unpair \
+                     --extension-id {extension_id}`, che toglie tutti i suoi abbinamenti, e poi \
+                     di nuovo questo comando"
+                )
+                .into();
+            }
+            print(&envelope_ok(answer));
             Ok(())
         }
         PairAction::List => {
-            let pairs = load_pairs(global)?;
-            let items: Vec<serde_json::Value> =
-                pairs.into_iter().map(|p| serde_json::json!(p)).collect();
+            let items: Vec<serde_json::Value> = load_lines(global)?
+                .into_iter()
+                .map(|line| match line.entry {
+                    Ok(entry) => serde_json::json!(entry),
+                    Err(why) => serde_json::json!({ "entry": line.raw, "invalid": why }),
+                })
+                .collect();
             print(&envelope_ok(
                 serde_json::json!({ "items": items, "total": items_len(&items) }),
             ));
             Ok(())
         }
         PairAction::Remove { extension_id } => {
-            let mut pairs = load_pairs(global)?;
-            let before = pairs.len();
-            pairs.retain(|p| p.extension_id != extension_id);
-            save_pairs(global, &pairs)?;
+            let mut lines = load_lines(global)?;
+            let before = lines.len();
+            // Dalla voce com'è scritta: si toglie anche una che non si capisce.
+            lines.retain(|line| line.raw["extension_id"] != extension_id.as_str());
+            save_lines(global, &lines)?;
             print(&envelope_ok(
-                serde_json::json!({ "unpaired": extension_id, "removed": before - pairs.len() }),
+                serde_json::json!({ "unpaired": extension_id, "removed": before - lines.len() }),
             ));
             Ok(())
         }
