@@ -231,9 +231,8 @@ link di una voce ancora `pending`, che fino a quel momento combaciava con la
 sua preimmagine, il record prende la preimmagine nuova insieme allo stato; una
 voce cambiata da altri resta un `conflict`. Un'interruzione fra la rinomina e
 quella scrittura può lasciare un `conflict` di troppo, che non sposta né
-sovrascrive niente. Il record terminale viene rimosso. I
-file compagni `*.lock` dello storage non sono intent e vengono ignorati dalla
-scansione.
+sovrascrive niente. Il record terminale viene rimosso. I file compagni `*.lock`
+dello storage non sono intent, e la scansione li ignora.
 
 `mounts.json` è un oggetto JSON con `schema: 1` e `mounts`: ogni voce
 contiene `mount` (`name`, `target` assoluto, `namespace`) e `identity`
@@ -242,22 +241,20 @@ registrazione: senza collegamenti negli antenati, nella forma di
 `canonicalize` (su Windows quella estesa `\\?\`). Il namespace è l'identità
 stabile di routing; non è un `DocId` del vault. L'assenza del file significa
 nessun mount. Uno schema futuro, un file corrotto o duplicati strutturali
-vengono rifiutati, non reinterpretati come registro vuoto né sovrascritti. Una singola destinazione assente, sostituita
-o non più verificabile resta invece configurata ma inattiva: il vault apre,
-pubblica una diagnostica e non espone quella rotta; `mount.remove` continua a
-poterla eliminare senza toccare i byte esterni. Gli aggiornamenti fondono una
+vengono rifiutati, non reinterpretati come registro vuoto né sovrascritti. Una
+singola destinazione assente, sostituita o non più verificabile resta invece
+configurata ma inattiva: il vault apre, pubblica una diagnostica e non espone
+quella rotta; `mount.remove` continua a poterla eliminare. Unmount modifica solo
+il registro, mai i byte nella cartella esterna. Gli aggiornamenti fondono una
 singola aggiunta/rimozione sotto il lock atomico dello storage; l'aggiunta
 rivalida identità e componenti senza symlink prima e dopo il commit e annulla la
-voce se la seconda verifica fallisce. Unmount modifica solo il registro, mai i
-byte nella cartella esterna. I contenuti esterni non sono inclusi nello snapshot
-globale del vault: il backup conserva il riferimento.
-
-Il nome esatto delle chiavi sotto lo storage plugin appartiene al plugin.
+voce se la seconda verifica fallisce. I contenuti esterni non sono nello
+snapshot globale del vault: il backup conserva il riferimento.
 
 ## Storage dei plugin
 
-Lo storage persistente usa una radice per id. Due esempi mostrano perché la
-classificazione è per proprietario:
+Lo storage persistente usa una radice per id, e il nome esatto delle chiavi lì
+sotto appartiene al plugin. Gli esempi mostrano perché si classifica per proprietario:
 
 ### Ricerca
 
@@ -277,8 +274,7 @@ l'app muore prima del commit, alla riapertura quei documenti si rileggono.
 `fub.tasks` scrive in `.fub/data/plugins/fub.tasks/reminders.json` i
 promemoria che ha ricavato da ogni nota, con la revisione del sorgente da cui
 li ha ricavati: è ciò che gli permette di dire «questa nota ce l'ho» alla
-riapertura senza rileggerla
-([la riapertura tiepida](../architecture/plugin-runtime.md#la-riapertura-tiepida)).
+riapertura senza rileggerla ([la riapertura tiepida](../architecture/plugin-runtime.md#la-riapertura-tiepida)).
 Il file è una cache (`HostApi::cache_write`): sta fuori dal backup e dallo
 spazio dati del plugin, e perderlo costa solo una rilettura.
 
@@ -341,9 +337,8 @@ Una nota scritta fuori dal piano entra nel journal dalla sua ricevuta (anche
 dopo una chiusura improvvisa) o dal rapporto, e il rollback toglie anche quella.
 Se c'è solo l'impronta di ciò che si stava per scrivere, la nota si toglie quando
 ha ancora quei byte; se non c'è non resta niente da fare, e se ne ha altri il
-rollback si ferma e la nomina.
-Fuori dal piano un importer crea soltanto: una nota che il preflight non ha
-visto non ha una preimmagine, quindi non si sostituisce.
+rollback si ferma e la nomina. Fuori dal piano un importer crea soltanto: una
+nota che il preflight non ha visto non ha preimmagine, quindi non si sostituisce.
 
 Il journal sta in 16 MiB, sedici volte il piano (1 MiB): un piano accettato ci
 sta sempre, col rapporto. Il controllo si fa anche prima della prima scrittura.
