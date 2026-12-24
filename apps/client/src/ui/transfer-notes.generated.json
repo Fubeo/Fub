@@ -364,6 +364,10 @@
     "transfer.textpack.version_1": {
       "it": "Textbundle versione 1: importato in modo transitorio",
       "en": "textbundle version 1: imported transitionally"
+    },
+    "transfer.xml.truncated": {
+      "it": "XML troncato a 32 MiB di testi e percorsi: il resto non è entrato",
+      "en": "XML truncated at 32 MiB of texts and paths: the rest was left out"
     }
   }
 }

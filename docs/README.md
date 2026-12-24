@@ -56,7 +56,7 @@ flowchart LR
 | [La lavagna](product/lavagna.md) | schede, fili, inchiostro ed estratti nei file `.canvas` |
 | [Ricerca, link e grafo](product/search-links-and-graph.md), [spazio comandi (Ctrl O)](product/command-space.md) | trovare, seguire e comandare dalla tastiera |
 | [Compiti](product/tasks-and-reminders.md) e [Calendario](product/calendar.md) | i compiti del vault per scadenza, la Scrivania e il mese di foglietti |
-| [Importare ed esportare](product/import-and-export.md) ed [Esporta in PDF](product/pdf-export.md) | dentro e fuori dal vault; le pagine vere di una nota e la stampa |
+| [Importare ed esportare](product/import-and-export.md), [da Notion e Airtable](product/notion-import.md) ed [Esporta in PDF](product/pdf-export.md) | dentro e fuori dal vault; che cosa diventano pagine e database di Notion; le pagine vere di una nota e la stampa |
 | [Plugin ed estensioni](product/plugins-and-extensions.md) | come Fub cresce |
 | [Budget prestazionali](product/performance-budget.md) | i numeri e i gate della CI |
 | [Criteri di accettazione](product/acceptance.md) | quando una modifica è accettabile |

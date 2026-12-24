@@ -604,3 +604,16 @@ fn i_numeri_non_finiti_di_arrange_non_vanno_in_panico() {
     assert_eq!(align(&rects, Align::Left).len(), 3);
     assert_eq!(distribute(&rects, Axis::Vertical).len(), 3);
 }
+
+/// Un cappio (un arco da una scheda a sé stessa) non sposta niente: l'albero è
+/// quello degli altri archi.
+#[test]
+fn un_cappio_non_cambia_l_albero() {
+    let sizes = [(320.0, 160.0); 3];
+    let plain = [(0, 1), (1, 0), (2, 1)];
+    let looped = [(2, 2), (0, 1), (1, 0), (2, 1)];
+    assert_eq!(
+        tree(&sizes, &looped, Direction::Down, 24.0),
+        tree(&sizes, &plain, Direction::Down, 24.0)
+    );
+}

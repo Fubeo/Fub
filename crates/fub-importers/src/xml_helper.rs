@@ -172,34 +172,87 @@ fn open_tag(e: &BytesStart<'_>) -> Result<OpenTag, PluginError> {
     Ok(OpenTag { name, attrs })
 }
 
-/// Convenience collector: full element tree text for tiny documents.
-///
-/// Depth-first `(path, text)` pairs; used only by the generic importer for
-/// small XML. Large inputs should implement [`XmlSink`] directly.
+/// Convenience collector for the generic importer: one `` - `path`: value ``
+/// line per text run or attribute (`path@name`). Every line repeats its whole
+/// path, so the lines have their own limit ([`MAX_TOTAL_TEXT`], everything
+/// written counted): past it, `truncated` is set.
 #[derive(Default)]
 pub struct TreeSink {
     stack: Vec<String>,
-    pub texts: Vec<(String, String)>,
+    pub lines: String,
+    pub truncated: bool,
+}
+
+impl TreeSink {
+    fn keep(&mut self, attribute: Option<&str>, value: &str) {
+        if self.truncated {
+            return;
+        }
+        let before = self.lines.len();
+        if before > 0 {
+            self.lines.push('\n');
+        }
+        self.lines.push_str("- `");
+        for (depth, name) in self.stack.iter().enumerate() {
+            if depth > 0 {
+                self.lines.push('/');
+            }
+            self.lines.push_str(name);
+        }
+        if let Some(name) = attribute {
+            self.lines.push('@');
+            self.lines.push_str(name);
+        }
+        self.lines.push_str("`: ");
+        self.lines.push_str(value);
+        if self.lines.len() > MAX_TOTAL_TEXT {
+            self.lines.truncate(before);
+            self.truncated = true;
+        }
+    }
 }
 
 impl XmlSink for TreeSink {
     fn start(&mut self, tag: &OpenTag) -> Result<(), PluginError> {
         self.stack.push(tag.name.clone());
-        let prefix = self.stack.join("/");
-        for (k, v) in &tag.attrs {
-            self.texts.push((format!("{prefix}@{}", k), v.clone()));
+        for (name, value) in &tag.attrs {
+            self.keep(Some(name), value);
         }
         Ok(())
     }
     fn text(&mut self, text: &str) -> Result<(), PluginError> {
         let t = text.trim();
         if !t.is_empty() {
-            self.texts.push((self.stack.join("/"), t.to_string()));
+            self.keep(None, t);
         }
         Ok(())
     }
     fn end(&mut self, _name: &str) -> Result<(), PluginError> {
         self.stack.pop();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Tante righe corte: ciò che conta è quello che si scrive, non i soli
+    /// testi.
+    #[test]
+    fn il_limite_conta_le_righe_intere() {
+        let mut sink = TreeSink::default();
+        sink.start(&OpenTag {
+            name: "a".into(),
+            attrs: vec![("b".into(), "v".into())],
+        })
+        .unwrap();
+        assert_eq!(sink.lines, "- `a@b`: v");
+        for _ in 0..MAX_TOTAL_TEXT / 8 {
+            sink.text("v").unwrap();
+        }
+        assert!(sink.truncated);
+        assert!(sink.lines.len() <= MAX_TOTAL_TEXT, "{}", sink.lines.len());
+        assert!(sink.lines.ends_with("\n- `a`: v"));
     }
 }

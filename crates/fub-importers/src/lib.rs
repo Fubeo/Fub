@@ -65,6 +65,7 @@ mod notion_dates;
 mod notion_export;
 pub mod onenote;
 pub mod pipeline;
+mod prose;
 pub mod receipts;
 mod tar;
 pub mod template;

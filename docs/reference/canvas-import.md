@@ -74,10 +74,13 @@ ogni nodo di sinistra a ogni nodo di destra. Un trattino in più (`--->`) non
 cambia niente.
 
 **I blocchi.** `subgraph id [titolo]` … `end`, anche annidati. Senza titolo
-(`subgraph id`) il titolo è l'id; con un titolo di più parole senza id
-(`subgraph Le fasi`, o `subgraph "Le fasi"`) l'id è `subGraph` più il numero del
-blocco. `direction LR` dentro un blocco dà il verso di quel blocco; senza, vale
-quello del blocco che lo contiene. Un nodo sta nel blocco più interno in cui è
+(`subgraph id`) il titolo è l'id; un titolo di più parole non ha id, e resta
+intero anche con le parentesi (`subgraph Le fasi`, `subgraph "Le fasi"`,
+`subgraph Le fasi [v2]`): l'id è allora `subGraph` più il numero del blocco, da
+0. Se un altro blocco si chiama già così, o una scheda ha quel nome con un suo
+testo, prima o dopo, vale il primo numero libero dopo quelli di tutti i blocchi.
+`direction LR` dentro un blocco dà il verso di quel blocco; senza, vale quello
+del blocco che lo contiene. Un nodo sta nel blocco più interno in cui è
 nominato per la prima volta dentro un blocco; un nodo nominato solo fuori è
 libero. Un arco verso l'id di un blocco va al gruppo. Lo stesso id aperto due
 volte è `Invalid`; un `subgraph` senza `end` si chiude alla fine del testo; un
@@ -86,7 +89,8 @@ volte è `Invalid`; un `subgraph` senza `end` si chiude alla fine del testo; un
 **Ciò che si salta.** Le righe `classDef`, `class`, `style`, `linkStyle` e
 `click` non si tengono: la nota `line_skipped`. Una riga che non si capisce si
 salta tutta, con la nota `line_skipped`, e il resto vale finché resta almeno un
-nodo; senza nodi è `Invalid`, con la prima riga sbagliata.
+nodo. Senza nodi né blocchi, o senza nodi e con una riga sbagliata, è `Invalid`
+e nomina quella riga.
 
 ## La scaletta
 
@@ -108,9 +112,10 @@ diversi conta, nel loro primo blocco comune, come un arco fra i due elementi che
 li contengono; un arco fra un blocco e una scheda che sta dentro di lui non
 dispone niente. L'albero è quello di [`layout`](canvas-code.md#layout) con
 `kind: tree`: le radici sono gli elementi senza arco in arrivo, un ciclo si
-spezza, fra due fratelli ci sono 24 e fra due strati 96, e una posizione a metà
-pixel si arrotonda. Gli elementi di un blocco vanno nell'ordine in cui il testo
-li nomina.
+spezza, un arco da un elemento a sé stesso non conta, fra due fratelli ci sono 24
+e fra due strati 96, e una posizione a una frazione di pixel si arrotonda: anche
+la misura dei gruppi è sempre intera. Gli elementi di un blocco vanno
+nell'ordine in cui il testo li nomina.
 
 Il verso di Mermaid viene dall'intestazione (`TD` è `down`, `LR` è `right`, `BT`
 è `up`, `RL` è `left`). Quello di una scaletta è `direction`, di serie `right`:
@@ -140,7 +145,7 @@ mostra come avvisi, per prime, e `canvas.apply` le mette nell'esito
 | `TooMany` | un testo di più di 256 KiB; più di 2000 schede e gruppi; più di 10 000 archi (un `&` li moltiplica, e si conta prima di farli); più di 64 `subgraph` uno dentro l'altro; la lavagna oltre 100 000 schede o 200 000 archi |
 | `DuplicateId` | un id (con il suo `prefix`) che la lavagna ha già |
 | `UnknownNode` | `near` non è una scheda |
-| `Invalid` | un diagramma che non è flowchart, o senza intestazione; nessun nodo (con la prima riga che non si capisce); un `subgraph` aperto due volte; una scaletta senza testo; un posto dato due volte o `side` senza `near` |
+| `Invalid` | un diagramma che non è flowchart, o senza intestazione; nessun nodo né blocco, o nessun nodo e una riga che non si capisce (la nomina); un `subgraph` aperto due volte; una scaletta senza testo; un posto dato due volte o `side` senza `near` |
 
 `tests/import_vectors.rs` fa girare le coppie di
 `apps/client/src/__fixtures__/canvas-import/` (`about`, `before?`, `seed?`, `op`,

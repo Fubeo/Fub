@@ -95,6 +95,36 @@ enum Route {
     Verbatim,
 }
 
+/// Come finisce male una voce.
+enum EntryError {
+    /// La voce non si converte: si segna nel rapporto e si passa alla prossima.
+    Entry(PluginError),
+    /// La scrittura è riuscita e non la si può provare (la ricevuta non si
+    /// salva), o l'import è stato annullato: si ferma tutto l'archivio. Un
+    /// avviso nel rapporto farebbe passare la nota per mai toccata.
+    Import(PluginError),
+}
+
+impl From<PluginError> for EntryError {
+    fn from(error: PluginError) -> Self {
+        if is_cancelled(&error) {
+            EntryError::Import(error)
+        } else {
+            EntryError::Entry(error)
+        }
+    }
+}
+
+impl EntryError {
+    /// L'errore da segnare sulla voce, o `Err` se l'archivio deve fermarsi.
+    fn skippable(self) -> Result<PluginError, PluginError> {
+        match self {
+            EntryError::Entry(error) => Ok(error),
+            EntryError::Import(error) => Err(error),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct ArchiveImport;
 
@@ -140,15 +170,19 @@ impl ArchiveImport {
             .map(|e| e.name.as_str())
             .collect();
         let mut notion = crate::notion_export::Layout::detect(&names);
-        let mut early: HashMap<usize, Vec<u8>> = HashMap::new();
+        let mut early: HashMap<usize, Result<Vec<u8>, zip::EntryFailure>> = HashMap::new();
         if let Some(layout) = &mut notion {
             for (index, entry) in archive.entries.iter().enumerate() {
                 if !names.contains(&entry.name.as_str()) || !layout.needs_content(&entry.name) {
                     continue;
                 }
-                // A failure here is met again, and reported, in the main pass.
-                if let Ok(bytes) = zip::extract_entry(archive.data(), entry, &mut total) {
-                    early.insert(index, bytes);
+                // A failure is kept too: the main pass reports it without
+                // inflating the entry, and counting it, a second time.
+                let extracted = zip::extract_entry(archive.data(), entry, &mut total);
+                let over = matches!(extracted, Err(zip::EntryFailure::Archive(_)));
+                early.insert(index, extracted);
+                if over {
+                    break;
                 }
             }
             let texts: HashMap<&str, &str> = archive
@@ -156,7 +190,7 @@ impl ArchiveImport {
                 .iter()
                 .enumerate()
                 .filter_map(|(index, entry)| {
-                    let bytes = early.get(&index)?;
+                    let bytes = early.get(&index)?.as_ref().ok()?;
                     Some((entry.name.as_str(), std::str::from_utf8(bytes).ok()?))
                 })
                 .collect();
@@ -215,7 +249,7 @@ impl ArchiveImport {
                 continue;
             }
             let extracted = match early.remove(&index) {
-                Some(bytes) => Ok(bytes),
+                Some(extracted) => extracted,
                 None => zip::extract_entry(archive.data(), entry, &mut total),
             };
             let bytes = match extracted {
@@ -278,10 +312,8 @@ impl ArchiveImport {
                     &mut seen_names,
                 ),
             };
-            if let Err(e) = done {
-                if is_cancelled(&e) {
-                    return Err(e);
-                }
+            if let Err(failure) = done {
+                let e = failure.skippable()?;
                 let msg = e.to_string();
                 report.documents.push(fub_abi::transfer::ImportedDocument {
                     doc: request.destination("unreadable-entry.md"),
@@ -305,7 +337,7 @@ impl ArchiveImport {
         report: &mut ImportReport,
         label: &str,
         seen: &mut HashSet<String>,
-    ) -> Result<(), PluginError> {
+    ) -> Result<(), EntryError> {
         // Folder structure: sanitized components, files at root when nothing
         // namable remains above them. Collisions across folders with the same
         // tail are disambiguated by suffixing, never by overwriting.
@@ -477,12 +509,7 @@ impl ArchiveImport {
                 Ok(())
             }
             Route::Xml(text) => {
-                let pairs = crate::xml_generic::flatten(&text, name)?;
-                let body = pairs
-                    .iter()
-                    .map(|(p, v)| format!("- `{p}`: {v}"))
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                let body = crate::xml_generic::flatten(&text, name, label, report)?;
                 let doc_name = join_doc_path(&folder, &format!("{stem}.md"))
                     .unwrap_or_else(|| "entry.md".to_string());
                 let text = format!(
@@ -524,7 +551,7 @@ impl ArchiveImport {
         report: &mut ImportReport,
         label: &str,
         seen: &mut HashSet<String>,
-    ) -> Result<(), PluginError> {
+    ) -> Result<(), EntryError> {
         let target = layout.target(name);
         let doc_name = |path: &str| {
             let parts: Vec<String> = path.split('/').map(str::to_string).collect();
@@ -635,7 +662,7 @@ impl ArchiveImport {
         report: &mut ImportReport,
         seen: &mut HashSet<String>,
         title: Option<&str>,
-    ) -> Result<(), PluginError> {
+    ) -> Result<(), EntryError> {
         let sha = content_hash_hex(raw);
         let title = title.unwrap_or_else(|| {
             doc_name
@@ -663,7 +690,7 @@ impl ArchiveImport {
         host: &mut dyn HostApi,
         report: &mut ImportReport,
         seen: &mut HashSet<String>,
-    ) -> Result<(), PluginError> {
+    ) -> Result<(), EntryError> {
         let mut name = doc_name.clone();
         let mut suffix = 1;
         while !seen.insert(name.clone()) {
@@ -688,8 +715,8 @@ impl ArchiveImport {
             )
             .about(label),
         );
-        crate::common::write_asset(host, request, &doc, bytes, outcome, label, report)?;
-        Ok(())
+        crate::common::write_asset(host, request, &doc, bytes, outcome, label, report)
+            .map_err(EntryError::Import)
     }
     #[allow(clippy::too_many_arguments)]
     fn write_raw(
@@ -701,7 +728,7 @@ impl ArchiveImport {
         host: &mut dyn HostApi,
         report: &mut ImportReport,
         seen: &mut HashSet<String>,
-    ) -> Result<(), PluginError> {
+    ) -> Result<(), EntryError> {
         // In-archive collision disambiguation: `a/b.md` + `a-b.md` tails.
         let mut candidate = request.destination(&doc_name);
         if seen.contains(candidate.as_str()) {
@@ -717,7 +744,7 @@ impl ArchiveImport {
                 }
                 n += 1;
                 if n > 10_000 {
-                    return Err(bad_args("too many same-named entries in archive"));
+                    return Err(bad_args("too many same-named entries in archive").into());
                 }
             }
         }
@@ -748,6 +775,7 @@ impl ArchiveImport {
             }
         };
         crate::common::write_doc(host, request, &doc, text, outcome, label, report)
+            .map_err(EntryError::Import)
     }
 }
 
@@ -784,7 +812,7 @@ impl ArchiveImport {
                 });
                 continue;
             }
-            if let Err(e) = self.import_entry(
+            if let Err(failure) = self.import_entry(
                 archive_name,
                 &name,
                 payload,
@@ -794,9 +822,7 @@ impl ArchiveImport {
                 &label,
                 &mut seen,
             ) {
-                if is_cancelled(&e) {
-                    return Err(e);
-                }
+                let e = failure.skippable()?;
                 report.documents.push(fub_abi::transfer::ImportedDocument {
                     doc: request.destination("unreadable-entry.md"),
                     outcome: ImportOutcome::Failed(e.to_string()),

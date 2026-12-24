@@ -2,11 +2,13 @@
 //! su un'importazione già preparata la fanno scegliere per nome (UX-510).
 
 use fub_abi::command::{CommandEffect, CommandOutcome, CommandSpec, InvokeMode, ParamKind};
+use fub_abi::format::{FormatProvider, ParseContext};
 use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
 use fub_abi::text::{Strings, Text};
 use fub_abi::traits::{CommandProvider, DataWrite, Plugin, VaultStructure};
 use fub_abi::transfer::{ImportRequest, ImportSource};
+use fub_format_markdown::MarkdownProvider;
 use fub_importers::transfer_commands::job_choices;
 use fub_importers::{ImportCommands, ImportPlugin, JsonImport};
 use fub_sdk::testing::MemoryHost;
@@ -172,8 +174,17 @@ fn plan_summary(outcome: &CommandOutcome) -> &Text {
 
 #[test]
 fn sistemare_le_note_importate_si_legge_in_italiano() {
-    let mut host = MemoryHost::new();
-    host.create_document(&DocId::new("Windows.md"), "riga  \r\naltra\r\n")
+    let windows = "riga  \r\naltra\r\n";
+    let bear = "vedi bear://x-callback-url/open-note?id=1\n";
+    let model = |text: &str| {
+        MarkdownProvider::new()
+            .parse(&text.into(), &ParseContext::obsidian("a.md"))
+            .unwrap()
+    };
+    let mut host = MemoryHost::new()
+        .with_model("Windows.md", model(windows))
+        .with_model("Bear.md", model(bear));
+    host.create_document(&DocId::new("Windows.md"), windows)
         .unwrap();
     host.create_document(&DocId::new("Pulita.md"), "già a posto\n")
         .unwrap();
@@ -217,11 +228,7 @@ fn sistemare_le_note_importate_si_legge_in_italiano() {
         .unwrap();
     in_italiano(dedupe.notify.as_ref().unwrap(), "esito di dedupe");
 
-    host.create_document(
-        &DocId::new("Bear.md"),
-        "vedi bear://x-callback-url/open-note?id=1\n",
-    )
-    .unwrap();
+    host.create_document(&DocId::new("Bear.md"), bear).unwrap();
     let convert = ImportCommands
         .invoke(
             "import.convert_legacy",

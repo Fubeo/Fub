@@ -341,9 +341,13 @@ pub fn resolve_binary_destination(
     })
 }
 
-/// Write one document, honouring `Preview` (no writes) and propagating
-/// `Cancelled` as `Err`. Any other write failure becomes
-/// [`ImportOutcome::Failed`] so the import stays valid.
+/// Write one document, honouring `Preview` (no writes). A write that fails
+/// becomes [`ImportOutcome::Failed`] so the import stays valid.
+///
+/// `Err` means the import must stop: it was cancelled, or the write could not
+/// be announced or proven (its intention or receipt was not saved). Callers propagate it;
+/// turning it into a log note would make rollback take the target for one the
+/// import never touched, and drop the copy of what was there before.
 pub fn write_doc(
     host: &mut dyn HostApi,
     request: &ImportRequest,
@@ -357,32 +361,21 @@ pub fn write_doc(
     let writes = matches!(outcome, ImportOutcome::Created | ImportOutcome::Replaced)
         && request.mode == ImportMode::Apply;
     let outcome = if writes {
-        let res = match &outcome {
+        let done = if outcome == ImportOutcome::Replaced {
             // Condizionata alla revisione che il preflight ha visto, se il
             // commit l'ha detta: una modifica arrivata dopo non si copre.
-            ImportOutcome::Replaced => host
-                .write_document(doc, text, receipts::base_for(request, doc))
-                .map(Some),
-            _ => host.create_document(doc, text).map(|()| None),
+            let base = receipts::base_for(request, doc);
+            receipts::may_replace(request, doc).map_or_else(failed, |()| {
+                proven_write(host, request, doc, text.as_bytes(), |host| {
+                    host.write_document(doc, text, base).map(Some)
+                })
+            })
+        } else {
+            proven_write(host, request, doc, text.as_bytes(), |host| {
+                host.create_document(doc, text).map(|()| None)
+            })
         };
-        match res {
-            Ok(revision) => {
-                // La ricevuta subito dopo la scrittura, prima del bersaglio
-                // dopo: è ciò che dice al rollback che questa nota è dell'import.
-                // Una creazione non rende la revisione; la si rilegge soltanto
-                // se qualcuno la chiede.
-                if receipts::armed(request) {
-                    let revision = match revision {
-                        Some(revision) => revision,
-                        None => host.document_revision(doc)?,
-                    };
-                    receipts::record(host, request, doc, &revision)?;
-                }
-                outcome
-            }
-            Err(e) if is_cancelled(&e) => return Err(e),
-            Err(e) => ImportOutcome::Failed(e.to_string()),
-        }
+        done?.map_or_else(ImportOutcome::Failed, |()| outcome)
     } else {
         outcome
     };
@@ -392,6 +385,53 @@ pub fn write_doc(
         entry: Some(entry.to_string()),
     });
     Ok(())
+}
+
+/// L'esito di una scrittura: `Err` ferma l'import, `Ok(Err)` è una riga
+/// [`ImportOutcome::Failed`] del rapporto.
+type Written = Result<Result<(), String>, PluginError>;
+
+fn failed(error: PluginError) -> Written {
+    if is_cancelled(&error) {
+        Err(error)
+    } else {
+        Ok(Err(error.to_string()))
+    }
+}
+
+/// Scrive `doc` fra l'intenzione e la ricevuta: in ogni istante il rollback sa
+/// quali note l'import può aver lasciato. Una creazione non rende la revisione: è
+/// quella dei byte scritti. Riletta dal disco potrebbe già essere quella di un
+/// altro programma, e il rollback butterebbe la sua modifica.
+fn proven_write(
+    host: &mut dyn HostApi,
+    request: &ImportRequest,
+    doc: &DocId,
+    bytes: &[u8],
+    write: impl FnOnce(&mut dyn HostApi) -> Result<Option<Revision>, PluginError>,
+) -> Written {
+    receipts::intend(host, request, doc, bytes)?;
+    match write(host) {
+        Ok(revision) => {
+            if receipts::armed(request) {
+                let written = revision.unwrap_or_else(|| Revision::of_bytes(bytes));
+                receipts::record(host, request, doc, &written)?;
+            }
+            Ok(Ok(()))
+        }
+        Err(error) => {
+            // Rifiutata perché lì c'è la nota di un altro: l'intenzione non la
+            // deve rivendicare. Con ogni altro errore non si sa se qualcosa è
+            // stato scritto, e l'intenzione resta a dirlo.
+            if matches!(
+                error,
+                PluginError::AlreadyExists(_) | PluginError::Conflict(_)
+            ) {
+                receipts::withdraw(host, request, doc)?;
+            }
+            failed(error)
+        }
+    }
 }
 
 /// Binary assets use the same preview/conflict semantics as notes, but byte
@@ -405,35 +445,27 @@ pub fn write_asset(
     entry: &str,
     report: &mut ImportReport,
 ) -> Result<(), PluginError> {
-    let outcome = if request.mode == ImportMode::Apply {
-        match outcome {
-            ImportOutcome::Created => match host.write_document_bytes(doc, bytes, None) {
-                Ok(revision) => {
-                    receipts::record(host, request, doc, &revision)?;
-                    ImportOutcome::Created
-                }
-                Err(e) if is_cancelled(&e) => return Err(e),
-                Err(e) => ImportOutcome::Failed(e.to_string()),
-            },
-            ImportOutcome::Replaced => {
-                // La revisione del preflight, se il commit l'ha detta; senza,
-                // quella di adesso (la guardia di sempre).
-                let result = match receipts::expected(request, doc) {
+    let writes = matches!(outcome, ImportOutcome::Created | ImportOutcome::Replaced)
+        && request.mode == ImportMode::Apply;
+    let outcome = if writes {
+        let base = if outcome == ImportOutcome::Replaced {
+            // La revisione del preflight, se il commit l'ha detta; senza,
+            // quella di adesso (la guardia di sempre).
+            receipts::may_replace(request, doc)
+                .and_then(|()| match receipts::expected(request, doc) {
                     Some(revision) => Ok(revision),
                     None => host.document_revision(doc),
-                }
-                .and_then(|revision| host.write_document_bytes(doc, bytes, Some(revision)));
-                match result {
-                    Ok(revision) => {
-                        receipts::record(host, request, doc, &revision)?;
-                        ImportOutcome::Replaced
-                    }
-                    Err(e) if is_cancelled(&e) => return Err(e),
-                    Err(e) => ImportOutcome::Failed(e.to_string()),
-                }
-            }
-            other => other,
-        }
+                })
+                .map(Some)
+        } else {
+            Ok(None)
+        };
+        let done = base.map_or_else(failed, |base| {
+            proven_write(host, request, doc, bytes, |host| {
+                host.write_document_bytes(doc, bytes, base).map(Some)
+            })
+        });
+        done?.map_or_else(ImportOutcome::Failed, |()| outcome)
     } else {
         outcome
     };
@@ -595,6 +627,37 @@ mod base64_tests {
     fn rejects_incomplete_or_misplaced_input() {
         for bad in ["T", "TQ", "TWFu=", "TQ=A", "T===", "=TWF", "TW=u", "TWF\n"] {
             assert!(base64_decode(bad).is_err(), "`{bad}` must be rejected");
+        }
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+    use fub_abi::edit::WriteBase;
+    use fub_sdk::testing::MemoryHost;
+
+    /// Un altro programma salva la nota appena nata, prima della ricevuta: la
+    /// prova è dei byte dell'import, e il rollback non prende per sua la
+    /// modifica di quello.
+    #[test]
+    fn la_ricevuta_di_una_nota_nuova_e_dei_byte_scritti() {
+        let mut host = MemoryHost::new();
+        let mut request = ImportRequest::apply();
+        assert!(receipts::arm(&mut request, "job", []));
+        let doc = DocId::new("A.md");
+        proven_write(&mut host, &request, &doc, b"mia", |host| {
+            host.create_document(&doc, "mia")?;
+            host.write_document(&doc, "di un altro", WriteBase::Dictated)?;
+            Ok(None)
+        })
+        .unwrap()
+        .unwrap();
+        match receipts::read(&host, "job", &doc).unwrap() {
+            Some(receipts::Proof::Written(revision)) => {
+                assert_eq!(revision, Revision::of("mia"));
+            }
+            _ => panic!("manca la ricevuta"),
         }
     }
 }

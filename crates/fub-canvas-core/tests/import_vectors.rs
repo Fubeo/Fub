@@ -426,3 +426,132 @@ fn i_gruppi_stanno_sotto_e_nessuna_scheda_ne_copre_un_altra() {
         .iter()
         .any(|edge| edge.from_node == "W" && edge.to_node == "a"));
 }
+
+/// Le schede e i gruppi di un diagramma: l'id e il testo, o l'etichetta.
+fn cards_of(text: &str) -> (Vec<(String, String)>, Canvas) {
+    let compiled =
+        compile(&Canvas::default(), &mermaid(text), 0).unwrap_or_else(|e| panic!("{text}: {e}"));
+    let after = draft(&Canvas::default(), &compiled.patches).expect("si applica");
+    let cards = after
+        .nodes
+        .iter()
+        .map(|node| {
+            let shown = node.label.clone().or_else(|| node.text.clone());
+            (node.id.clone(), shown.unwrap_or_default())
+        })
+        .collect();
+    (cards, after)
+}
+
+fn pair(id: &str, shown: &str) -> (String, String) {
+    (id.to_owned(), shown.to_owned())
+}
+
+/// Un titolo senza id che finisce con una parentesi resta intero: le parole
+/// davanti non sono un id, e non si perdono.
+#[test]
+fn un_titolo_con_le_parentesi_resta_intero() {
+    for (written, title) in [
+        ("Area di lavoro [v2]", "Area di lavoro [v2]"),
+        ("Area di lavoro [\"v2\"]", "Area di lavoro [\"v2\"]"),
+        ("\"Area di lavoro\" [v2]", "\"Area di lavoro\" [v2]"),
+        ("\"Area di lavoro [v2]\"", "Area di lavoro [v2]"),
+        ("[v2]", "v2"),
+        ("lavoro [v2]", "v2"),
+    ] {
+        let (cards, _) = cards_of(&format!("flowchart TD\n  subgraph {written}\n    A\n  end"));
+        assert_eq!(cards[0].1, title, "{written}");
+    }
+}
+
+/// L'id automatico di un blocco non prende quello di una scheda o di un altro
+/// blocco, scritti prima o dopo.
+#[test]
+fn l_id_automatico_di_un_blocco_non_ne_prende_un_altro() {
+    let (cards, _) =
+        cards_of("flowchart TD\n  subGraph0[Testo]\n  subgraph \"Le fasi\"\n    A\n  end");
+    assert!(cards.contains(&pair("subGraph0", "Testo")), "{cards:?}");
+    assert!(cards.iter().any(|(_, shown)| shown == "Le fasi"));
+
+    let (cards, _) =
+        cards_of("flowchart TD\n  subgraph \"Le fasi\"\n    A\n  end\n  subGraph0[Testo]");
+    assert!(cards.contains(&pair("subGraph0", "Testo")), "{cards:?}");
+    assert!(cards.iter().any(|(_, shown)| shown == "Le fasi"));
+
+    for text in [
+        "flowchart TD\n  subgraph subGraph1\n    A\n  end\n  subgraph \"Le fasi\"\n    B\n  end",
+        "flowchart TD\n  subgraph \"Le fasi\"\n    A\n  end\n  subgraph subGraph0\n    B\n  end",
+    ] {
+        let (cards, _) = cards_of(text);
+        assert_eq!(cards.len(), 4, "{cards:?}");
+        assert!(cards.iter().any(|(_, shown)| shown == "Le fasi"));
+    }
+}
+
+/// Una freccia verso l'id automatico va al gruppo, scritta prima o dopo di lui.
+#[test]
+fn una_freccia_verso_l_id_automatico_va_al_gruppo() {
+    for text in [
+        "flowchart TD\n  subgraph \"Le fasi\"\n    A\n  end\n  B --> subGraph0",
+        "flowchart TD\n  B --> subGraph0\n  subgraph \"Le fasi\"\n    A\n  end",
+    ] {
+        let (cards, after) = cards_of(text);
+        assert_eq!(cards.len(), 3, "{cards:?}");
+        assert_eq!(cards[0], pair("subGraph0", "Le fasi"));
+        assert_eq!(after.edges[0].to_node, "subGraph0");
+    }
+}
+
+/// Un albero profondo dentro un blocco centra i genitori a frazioni di pixel: il
+/// gruppo ha comunque misure intere, e tiene le sue schede col margine.
+#[test]
+fn un_albero_a_frazioni_di_pixel_dentro_un_blocco_si_importa() {
+    let wide = "x".repeat(60);
+    for seed in 0..200_usize {
+        let mut text = String::from("flowchart TD\n  subgraph s [S]\n");
+        let mut state = seed;
+        for child in 1..24 {
+            state = (state * 1_103_515_245 + 12_345) % (1 << 31);
+            let parent = child - 1 - (state >> 16) % child.min(4);
+            let label = if (state >> 20) % 2 == 0 {
+                &wide
+            } else {
+                "corto"
+            };
+            text.push_str(&format!("    n{parent} --> n{child}[{label}]\n"));
+        }
+        text.push_str("  end\n");
+        let (_, after) = cards_of(&text);
+        let group = &after.nodes[0];
+        for card in &after.nodes[1..] {
+            assert!(
+                card.x >= group.x + 24
+                    && card.y >= group.y + 24
+                    && card.x + card.width <= group.x + group.width - 24
+                    && card.y + card.height <= group.y + group.height - 24,
+                "{text}"
+            );
+        }
+    }
+}
+
+/// Un legame invisibile non si disegna, e una nota lo dice.
+#[test]
+fn un_legame_invisibile_lascia_una_nota() {
+    let compiled =
+        compile(&Canvas::default(), &mermaid("graph TD\nA ~~~ B"), 0).expect("si compila");
+    assert_eq!(compiled.created.len(), 2);
+    assert_eq!(compiled.notes.len(), 1, "{:?}", compiled.notes);
+    assert!(compiled.notes[0].detail.contains("invisible"));
+}
+
+/// Un blocco solo, ripreso fuori come nodo, è un diagramma; con una riga che
+/// non si capisce e nessun nodo il rifiuto la nomina ancora.
+#[test]
+fn un_blocco_senza_nodi_si_importa() {
+    let (cards, _) = cards_of("flowchart TD\n  subgraph s [S]\n  end\n  s[Testo]");
+    assert_eq!(cards, vec![pair("s", "S")]);
+    let bad = mermaid("flowchart TD\n  subgraph s [S]\n  ???\n  end");
+    let error = compile(&Canvas::default(), &bad, 0).expect_err("rifiutato");
+    assert!(format!("{error:?}").contains("???"), "{error:?}");
+}
