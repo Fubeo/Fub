@@ -197,6 +197,9 @@ fn codice_frontmatter_e_definizioni_non_prendono_il_segno() {
         "# bear://x\n",
         // Qui il segno sarebbe un link.
         "[bear-link]: u\n\nbear://x\n",
+        "[ Bear-LINK ]: u\n\nbear://x\n",
+        // Il segno di kelvin per il parser è una `k`.
+        "[bear-lin\u{212a}]: u\n\nbear://x\n",
     ] {
         assert_eq!(convert(source), None, "{source:?}");
     }

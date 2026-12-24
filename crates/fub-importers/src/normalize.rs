@@ -444,10 +444,12 @@ fn has_legacy(source: &str) -> bool {
 fn convert_legacy_source(source: &str, model: &DocumentModel) -> Option<String> {
     let layout = Layout::of(model);
     // Se la nota definisce `[bear-link]`, il segno sarebbe un link.
+    // Il parser piega le etichette in Unicode: anche `K` (kelvin) è una `k`.
     let taken = |label: &&str| {
+        let label = label.to_lowercase();
         LEGACY_LINKS
             .iter()
-            .any(|(_, mark)| label.eq_ignore_ascii_case(mark.trim_matches(['[', ']'])))
+            .any(|(_, mark)| label == mark.trim_matches(['[', ']']))
     };
     if has_lone_return(source) || layout.labels.iter().any(taken) {
         return None;

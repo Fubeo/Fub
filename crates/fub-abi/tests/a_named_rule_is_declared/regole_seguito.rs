@@ -31,6 +31,16 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-importers/src/normalize.rs::convert_legacy_source",
+            (
+                Family::ContextualCase,
+                "chiede se una nota importata definisce già `[bear-link]` o `[craft-link]`, nel qual \
+                 caso il segno diventerebbe un link. L'etichetta è testo dell'autore e il parser la \
+                 piega in Unicode (il segno di kelvin è una `k`): l'ASCII ne mancherebbe una. \
+                 Diverge da `build_footnotes_view` perché di qua i nomi cercati sono due e fissi.",
+            ),
+        ),
+        (
             "crates/fub-features/src/outline.rs::build_footnotes_view",
             (
                 Family::ContextualCase,
@@ -552,6 +562,26 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                 "toglie `<` e `/` iniziali e abbassa il nome del tag in ASCII: il confine tollera \
                  la punteggiatura del sorgente, la regola è il vocabolario degli elementi. Diverge \
                  da `parse_attrs` perché qui si estrae il nome, là lo si confronta.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/prose.rs::html_block",
+            (
+                Family::AsciiCase,
+                "abbassa il nome del tag che apre una riga, già ristretto a lettere ASCII, cifre e \
+                 `-`, e lo cerca tra gli elementi che per CommonMark aprono un blocco HTML. Diverge \
+                 da `tag_name` perché quello legge un export in HTML, qui la riga è Markdown e la \
+                 risposta è dove finisce il blocco da lasciare com'è.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/prose.rs::read",
+            (
+                Family::AsciiCase,
+                "cerca nella riga la chiusura che `html_block` ha scelto (`</pre>`, `</script>`, \
+                 `-->`…): sono token ASCII, e una piegatura larga chiuderebbe il blocco dove il \
+                 parser lo tiene aperto. Diverge da `html_block` perché là si legge un nome isolato, \
+                 qui si cerca un token in mezzo a testo qualunque.",
             ),
         ),
         (
