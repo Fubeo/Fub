@@ -94,10 +94,11 @@
 //! numero scritto sul disco: la domanda si pone **dove si osserva**, una voce
 //! per volta, e la risposta è un sì o un no che non ha bisogno di essere
 //! confrontato con niente più tardi. Una voce la cui data non è nel passato al
-//! momento in cui la si mette in anagrafe è *racily clean*, e non si scrive:
-//! chi riapre non la trova e la rilegge, che è il costo di sempre — la
+//! momento in cui la si mette in anagrafe è *racily clean*, e si scrive senza
+//! impronta: chi riapre non le crede e rilegge, che è il costo di sempre — la
 //! rilettura dei pochi file toccati nel proprio millisecondo — pagato però nel
-//! caso giusto invece che in nessuno.
+//! caso giusto invece che in nessuno. La riga resta perché dice che la nota
+//! c'era: se sparisce, i suoi dati non sono di nessuno.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, RwLock};
@@ -300,6 +301,11 @@ impl StoredEntry {
     /// lunghezza), la data da sola cambia anche quando il contenuto non cambia.
     pub(crate) fn describes(&self, size: u64, mtime: u64) -> bool {
         self.size == size && self.mtime == mtime
+    }
+
+    /// Misura e impronta del contenuto, se si è letto.
+    pub(crate) fn text(&self) -> Option<(u64, &Revision)> {
+        Some((self.size, self.fingerprint.as_ref()?))
     }
 
     /// Il file che la voce descrive, oltre a misura e data: timbro di

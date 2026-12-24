@@ -64,7 +64,9 @@ nota rinominata ad app chiusa, per esempio da un client di sync, e le fa
 seguire icona, bozza e dati per-documento. Serve che il file sia lo stesso, con
 lo stesso contenuto. Se combacia una cosa sola, o se le candidate sono più
 d'una, Fub non sceglie: icona, bozza e dati restano sotto il nome vecchio e la
-raccolta non li tocca. Vale lo stesso se l'indicizzazione si è fermata prima
+raccolta non li tocca. Succede anche quando un client di sync mette la nota sopra
+un'altra come file nuovo, o quando il disco cambia i numeri con cui distingue i
+file, per esempio dopo un riavvio. Vale lo stesso se l'indicizzazione si è fermata prima
 della fine o se qualcosa non si è lasciato spostare.
 
 Il dubbio si rivede a ogni apertura, e l'anagrafe ricorda quali file potrebbero
@@ -87,8 +89,11 @@ restano sotto quello vecchio fino alla prossima apertura.
 
 Se di una rinomina fatta a Fub aperto non arriva notizia, vale come una fatta ad
 app chiusa: alla chiusura l'anagrafe scrive il file che aveva letto, non quello
-che trova sotto quel nome, e l'apertura dopo riconosce la nota. Dove il disco non
-sa dire se un file è lo stesso, i dati restano sotto il nome vecchio.
+che trova sotto quel nome, e l'apertura dopo riconosce la nota. Non la riconosce,
+e i dati restano sotto il nome vecchio, in tre casi: la nota è stata scritta o
+cambiata in quella sessione; sotto il nome c'è un altro file che Fub non ha letto
+(un altro editor che salva mettendo un file nuovo al posto del vecchio), e poi la
+nota sparisce; il disco non sa dire se un file è lo stesso.
 
 Se la nota ha preso il posto di un'altra che non c'è più, non ne eredita niente:
 i dati di quella finiscono in uno spazio `~displaced`, la sua bozza si ritrova

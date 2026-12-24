@@ -1038,15 +1038,17 @@ impl Workspace {
     /// cache» renderebbe quel numero la somma di due incidenti diversi. Va su
     /// `stderr` come il sidecar del cestino, ed è il §20.2 che gli darà una
     /// destinazione vera.
-    /// # Ciò che si è visto nel proprio istante non si scrive
+    /// # Ciò che si è visto nel proprio istante si scrive senza impronta
     ///
     /// Una voce la cui data non era nel passato quando la si è letta non è
     /// affidabile per la **prossima** apertura, e qui è dove quella risposta —
     /// presa al momento dell'osservazione, che è l'unico in cui la domanda ha
-    /// senso — si spende (difetto 0187). Saltarla costa la rilettura di quel
-    /// file alla riapertura; scriverla costerebbe un indice fermo su un
-    /// contenuto vecchio fino al primo evento che tornasse a toccare quel file,
-    /// e se nessuno lo toccasse, per sempre.
+    /// senso — si spende (difetto 0187). Senza impronta costa la rilettura di
+    /// quel file alla riapertura; con l'impronta costerebbe un indice fermo su
+    /// un contenuto vecchio fino al primo evento che tornasse a toccare quel
+    /// file, e se nessuno lo toccasse, per sempre. La riga ci vuole lo stesso:
+    /// se la nota poi sparisce, una che non risulta mai esistita ha i dati di
+    /// nessuno, e si raccolgono anche se era una rinomina.
     ///
     /// # Ciò che è sparito e non si sa se è stato rinominato resta scritto
     ///
@@ -1071,31 +1073,15 @@ impl Workspace {
             .entries
             .values()
             .filter(|entry| !retained.contains_key(&entry.id))
-            .filter_map(|entry| {
+            .map(|entry| {
                 // Un accesso solo all'osservazione: la stessa risposta decide
-                // se la voce si scrive e se il suo timbro era fermo.
+                // se l'impronta si scrive e se il timbro era fermo.
                 let observed_at = core.observed_at(&entry.id);
-                if crate::index::CoreIndex::seen_in_its_own_instant(entry.mtime, observed_at) {
-                    return None;
-                }
-                Some((entry, observed_at))
-            })
-            .map(|(entry, observed_at)| {
+                let believed =
+                    !crate::index::CoreIndex::seen_in_its_own_instant(entry.mtime, observed_at);
                 let now = FileWitness::of(&self.docs.vault, &entry.id);
-                // Il file da cui la voce ha l'impronta (una lettura della
-                // seconda fase, la riga certificata alla riapertura, una
-                // domanda sul contenuto). Se adesso sotto quel nome non c'è
-                // più, o ce n'è un altro senza che un evento l'abbia detto, la
-                // riga dice ancora **quello letto**, impronta e identità, e mai
-                // l'identità dell'altro: è la prova con cui la prossima
-                // apertura riconosce la nota rinominata di nascosto, e senza
-                // la raccolta ne toglieva i dati. Il file di adesso non ne è
-                // certificato: la riga va senza timbro, e si rilegge.
+                let (identity, unread) = self.proofs_of(entry, &now);
                 let read_on = core.learned_on(&entry.id);
-                let identity = match read_on {
-                    Some(read) if !read.agrees(&now) => read.identity,
-                    _ => now.identity,
-                };
                 // Il timbro certifica la riga alla riapertura, quindi si
                 // scrive solo se dice il file **letto**:
                 //
@@ -1117,7 +1103,8 @@ impl Workspace {
                 // prossima apertura rilegge il file invece di crederle.
                 let settled = observed_at.and_then(crate::storage::change_stamp_at_unix_millis);
                 let change_stamp = now.change_stamp.filter(|_| {
-                    read_on.is_some_and(|witness| witness.agrees(&now))
+                    believed
+                        && read_on.is_some_and(|witness| witness.agrees(&now))
                         && crate::transfer::change_stamp_settled(now.change_stamp, settled)
                 });
                 // I metadati si confrontano al loro posto e si copiano solo se
@@ -1127,12 +1114,14 @@ impl Workspace {
                     mtime: entry.mtime,
                     change_stamp,
                     identity,
-                    fingerprint: entry.fingerprint.clone(),
+                    fingerprint: entry.fingerprint.clone().filter(|_| believed),
                     metadata: None,
-                    rejoin: self
-                        .newcomers
-                        .get(&entry.id)
-                        .map(|new| crate::rejoin::Rejoin::newcomer(new.first)),
+                    rejoin: crate::rejoin::Rejoin {
+                        appeared: self.newcomers.get(&entry.id).map(|new| new.first),
+                        unread,
+                        ..Default::default()
+                    }
+                    .written(),
                 };
                 (entry, row)
             })
@@ -1156,7 +1145,8 @@ impl Workspace {
                             && stored.identity == row.identity
                             && stored.fingerprint == row.fingerprint
                             && stored.rejoin == row.rejoin
-                            && core.stores_metadata_as(&entry.id, stored.metadata.as_ref())
+                            && (stored.fingerprint.is_none() && stored.metadata.is_none()
+                                || core.stores_metadata_as(&entry.id, stored.metadata.as_ref()))
                     })
                 })
         });
@@ -1166,7 +1156,12 @@ impl Workspace {
         let mut table: BTreeMap<DocId, StoredEntry> = rows
             .into_iter()
             .map(|(entry, row)| {
-                let metadata = core.stored_metadata(&entry.id);
+                // Senza impronta non si crede nemmeno ai metadati.
+                let metadata = row
+                    .fingerprint
+                    .is_some()
+                    .then(|| core.stored_metadata(&entry.id))
+                    .flatten();
                 (entry.id.clone(), StoredEntry { metadata, ..row })
             })
             .collect();

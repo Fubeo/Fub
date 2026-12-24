@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 use fub_abi::model::DocId;
 use serde::{Deserialize, Serialize};
 
+use crate::storage::FileIdentity;
+
 /// Quanti nomi si tengono per una nota sola. Una cartella di file tutti uguali
 /// ricreata da un sync vale un nome per file **per ogni** nota sparita: oltre
 /// questo numero si ricorda soltanto che ce n'erano altri
@@ -20,6 +22,16 @@ pub(crate) const NAMES: usize = 32;
 pub(crate) struct FirstSeen {
     pub(crate) size: u64,
     pub(crate) mtime: u64,
+}
+
+/// Un file visto sotto il nome di una nota e **mai letto**: non è quello di cui
+/// la riga dice impronta e identità.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Unread {
+    pub(crate) size: u64,
+    pub(crate) mtime: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) identity: Option<FileIdentity>,
 }
 
 /// Il campo facoltativo `rejoin` di una riga dell'anagrafe
@@ -46,6 +58,17 @@ pub(crate) struct Rejoin {
     pub(crate) more: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) appeared: Option<FirstSeen>,
+    /// Alla chiusura sotto il nome della nota c'era un altro file, senza che
+    /// nessuno l'avesse detto: un editor che salva mettendo un file nuovo al
+    /// posto del vecchio, o un'altra nota finita lì. La nota può essere l'uno o
+    /// l'altro: si aspetta, e non si accoppia con nessuno dei due.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) unread: Option<Unread>,
+    /// Quando il dubbio è nato, uno dei nomi era di un'altra nota: sotto quel
+    /// nome ci sono i dati di **quella**, e dopo non lo dice più nessuno.
+    /// L'essere rimasti soli non basta ad accoppiarsi.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) occupied: bool,
 }
 
 impl Rejoin {
@@ -54,14 +77,6 @@ impl Rejoin {
         Rejoin {
             names: BTreeSet::from([to]),
             certain: true,
-            ..Rejoin::default()
-        }
-    }
-
-    /// La riga di un file presente ancora da confrontare.
-    pub(crate) fn newcomer(first: FirstSeen) -> Self {
-        Rejoin {
-            appeared: Some(first),
             ..Rejoin::default()
         }
     }
@@ -126,7 +141,19 @@ mod tests {
         let mut row: StoredEntry = serde_json::from_str(BEFORE).unwrap();
         for rejoin in [
             Rejoin::sure(DocId::new("b.md")),
-            Rejoin::newcomer(FirstSeen { size: 3, mtime: 7 }),
+            Rejoin {
+                appeared: Some(FirstSeen { size: 3, mtime: 7 }),
+                ..Rejoin::default()
+            },
+            Rejoin {
+                unread: Some(Unread {
+                    size: 4,
+                    mtime: 9,
+                    identity: None,
+                }),
+                occupied: true,
+                ..Rejoin::default()
+            },
         ] {
             row.rejoin = Some(rejoin);
             let line = serde_json::to_string(&row).unwrap();

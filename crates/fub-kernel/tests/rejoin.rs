@@ -36,6 +36,8 @@ use fub_abi::FormatProvider;
 use fub_kernel::{FormatRegistry, Subscription, Workspace};
 
 mod known_renames;
+mod other_identities;
+mod replaced_files;
 mod unseen_renames;
 
 /// Il plugin di prova che tiene qualcosa attaccato a una nota. Non serve che sia

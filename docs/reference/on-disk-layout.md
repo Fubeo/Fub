@@ -409,13 +409,22 @@ nessun plugin lo scrive. Il nome è riservato davvero: un plugin che lo nomina i
 `data_list` non lo elenca. La raccolta lo toglie per le voci che non sono più nel
 cestino.
 
+Una riga di `entries.json` senza `fingerprint` dice che la nota c'era e non che cosa
+conteneva: la sua data non era ancora passata quando Fub l'ha guardata, e la
+prossima apertura rilegge il file.
+
 Una riga di `entries.json` può nominare un file che non c'è più: resta finché non
 si sa se la nota è stata cancellata o rinominata. Il suo campo facoltativo
 `rejoin` dice chi potrebbe essere: `names` (al più 32 nomi), `certain` (la
 rinomina è riconosciuta e i dati sono ancora da spostare), `more` (i nomi erano
 di più). Sulla riga di un file che c'è, `rejoin.appeared` (`size`, `mtime`) dice
 che è comparso e che nessuna apertura finita l'ha ancora confrontato con le note
-sparite. Lo schema non cambia: una tabella senza il campo si legge come prima, e
+sparite. `rejoin.unread` (`size`, `mtime`, `identity` se si sa) è un altro file,
+mai letto, trovato alla chiusura sotto il nome della nota: `identity` della riga
+resta quella del file da cui viene l'impronta, e finché ci sono tutti e due la
+nota non si accoppia con nessuno. `rejoin.occupied` dice che uno dei nomi
+possibili era di un'altra nota: anche se resta il solo, non basta ad
+accoppiarla. Lo schema non cambia: una tabella senza il campo si legge come prima, e
 una copia di Fub più vecchia lo ignora e lo toglie alla scrittura successiva,
 con le righe dei file che non ci sono più.
 

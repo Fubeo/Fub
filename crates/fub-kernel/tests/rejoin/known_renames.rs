@@ -28,18 +28,40 @@ fn two_notes() -> Fixture {
 /// Sotto `doc` ci sono dati, bozza e icona della nota che si chiamava `owner`.
 #[track_caller]
 fn assert_belongs(f: &Fixture, ws: &Workspace, doc: &str, owner: &str) {
-    assert_eq!(f.data_of(doc), Some(format!("i dati di {owner}")), "{doc}");
-    assert_eq!(draft_of(ws, doc), Some(format!("bozza di {owner}")));
-    assert_eq!(icon_of(ws, doc), Some(owner[..1].to_uppercase()));
+    assert_belongs_when(f, ws, doc, owner, "");
+}
+
+#[track_caller]
+fn assert_belongs_when(f: &Fixture, ws: &Workspace, doc: &str, owner: &str, when: &str) {
+    let data = Some(format!("i dati di {owner}"));
+    assert_eq!(f.data_of(doc), data, "{doc} {when}");
+    let draft = Some(format!("bozza di {owner}"));
+    assert_eq!(draft_of(ws, doc), draft, "{doc} {when}");
+    let icon = Some(owner[..1].to_uppercase());
+    assert_eq!(icon_of(ws, doc), icon, "{doc} {when}");
 }
 
 #[track_caller]
 fn assert_chain(f: &Fixture, ws: &Workspace) {
-    assert_belongs(f, ws, "b.txt", "a.txt");
-    assert_belongs(f, ws, "c.txt", "b.txt");
-    for doc in ["a.txt", "c.txt~displaced"] {
-        assert!(!f.space(doc).exists(), "niente sotto {doc}");
+    assert_chain_when(f, ws, "");
+}
+
+#[track_caller]
+fn assert_chain_when(f: &Fixture, ws: &Workspace, when: &str) {
+    assert_belongs_when(f, ws, "b.txt", "a.txt", when);
+    assert_belongs_when(f, ws, "c.txt", "b.txt", when);
+    assert!(!f.space("a.txt").exists(), "niente sotto a.txt {when}");
+    for doc in ["b.txt", "c.txt"] {
+        assert!(!set_aside(f, doc).exists(), "da parte per {doc} {when}");
     }
+}
+
+/// Dove finiscono i dati che sotto `doc` hanno lasciato il posto. La tilde è
+/// del nome della cartella: codificata, sarebbe quella di un'altra nota.
+fn set_aside(f: &Fixture, doc: &str) -> Utf8PathBuf {
+    let space = f.space(doc);
+    let name = space.file_name().expect("la cartella");
+    space.with_file_name(format!("{name}~displaced"))
 }
 
 fn rename_in_fub(ws: &mut Workspace, from: &str, to: &str) {
@@ -112,25 +134,65 @@ fn a_crash_between_the_data_and_the_row_moves_nothing_twice() {
 
 /// Una riga scritta a metà: il supporto è finito, o il processo è morto, dentro
 /// l'append.
+///
+/// Dove comincia la seconda rinomina si misura in **ogni** vault: la riga porta
+/// l'identità del file, che su NTFS non ha sempre lo stesso numero di cifre, e
+/// un taglio preso da un altro vault poteva portarsi via anche la prima.
 #[test]
 fn a_row_cut_in_half_moves_nothing_twice() {
-    let f = two_notes();
-    let mut ws = f.open();
-    rename_in_fub(&mut ws, "b.txt", "c.txt");
-    let whole = std::fs::read(table(&f)).unwrap().len();
-    rename_in_fub(&mut ws, "a.txt", "b.txt");
-    drop(ws);
-    let after = std::fs::read(table(&f)).unwrap();
-    assert!(after.len() > whole, "la rinomina ha lasciato la sua riga");
-    for cut in (whole..after.len()).step_by(7) {
+    for kept in (0..).step_by(7) {
         let f = two_notes();
         let mut ws = f.open();
-        chain_in_fub(&mut ws);
+        rename_in_fub(&mut ws, "b.txt", "c.txt");
+        let whole = std::fs::read(table(&f)).unwrap().len();
+        rename_in_fub(&mut ws, "a.txt", "b.txt");
         drop(ws);
+        let mut bytes = std::fs::read(table(&f)).unwrap();
+        assert!(bytes.len() > whole, "la rinomina ha lasciato la sua riga");
+        let cut = whole + kept;
+        if cut >= bytes.len() {
+            break;
+        }
+        bytes.truncate(cut);
+        std::fs::write(table(&f), &bytes).unwrap();
+        let when = format!(
+            "col taglio a {cut} byte, {kept} dopo la prima rinomina; restava:\n{}",
+            String::from_utf8_lossy(&bytes)
+        );
+        assert_chain_when(&f, &f.open(), &when);
+    }
+}
+
+/// Le righe di **tutte e due** le rinomine perse insieme, come può fare la
+/// corrente che manca subito dopo: la catena si rifà, e i dati già spostati
+/// finiscono da parte. Da parte, non cancellati.
+#[test]
+fn a_chain_whose_rows_are_all_lost_deletes_nothing() {
+    for back in [0, 1, 40] {
+        let f = two_notes();
+        let mut ws = f.open();
+        let start = std::fs::read(table(&f)).unwrap().len();
+        rename_in_fub(&mut ws, "b.txt", "c.txt");
+        let whole = std::fs::read(table(&f)).unwrap().len();
+        rename_in_fub(&mut ws, "a.txt", "b.txt");
+        drop(ws);
+        let cut = if back == 0 { start } else { whole - back };
         let mut bytes = std::fs::read(table(&f)).unwrap();
         bytes.truncate(cut);
         std::fs::write(table(&f), bytes).unwrap();
-        assert_chain(&f, &f.open());
+
+        let ws = f.open();
+        assert_belongs(&f, &ws, "c.txt", "b.txt");
+        let kept = ["b.txt", "c.txt"]
+            .iter()
+            .find_map(|doc| std::fs::read_to_string(set_aside(&f, doc).join("annotazione")).ok());
+        assert_eq!(kept.as_deref(), Some("i dati di a.txt"), "taglio a {cut}");
+        let drafts = std::fs::read_dir(f.root.join(".fub/drafts"))
+            .expect("le bozze")
+            .flatten()
+            .filter_map(|draft| std::fs::read_to_string(draft.path()).ok())
+            .any(|draft| draft.contains("bozza di a.txt"));
+        assert!(drafts, "la bozza di a, taglio a {cut}");
     }
 }
 

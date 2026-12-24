@@ -14,14 +14,14 @@ use fub_kernel::MachineSettings;
 
 use super::*;
 
-const NOTES: [(&str, &str); 3] = [
+pub(super) const NOTES: [(&str, &str); 3] = [
     ("a.txt", "testo di a"),
     ("b.txt", "testo di b, lungo"),
     ("c.txt", "testo di c, ancora più lungo"),
 ];
 
 /// Tre note con tutto, e il vault aperto.
-fn three_notes() -> (Fixture, Workspace) {
+pub(super) fn three_notes() -> (Fixture, Workspace) {
     let f = Fixture::new();
     for (name, body) in NOTES {
         f.write(name, body);
@@ -34,7 +34,7 @@ fn three_notes() -> (Fixture, Workspace) {
 }
 
 /// La chiusura del vault, per la parte che riguarda l'anagrafe.
-fn close(ws: Workspace) {
+pub(super) fn close(ws: Workspace) {
     ws.store_entries();
 }
 
@@ -162,7 +162,7 @@ impl VaultStorage for NoIdentity {
     }
 }
 
-fn open_without_identity(f: &Fixture) -> Workspace {
+pub(super) fn open_without_identity(f: &Fixture) -> Workspace {
     beyond_the_millisecondo();
     let mut registry = FormatRegistry::new();
     registry

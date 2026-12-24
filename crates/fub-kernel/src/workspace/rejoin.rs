@@ -14,7 +14,10 @@ use super::*;
 use crate::docdata::Occupant;
 use crate::rejoin::{FirstSeen, Rejoin};
 use crate::storage::FileIdentity;
-use crate::vault::TrashOrigins;
+
+mod matching;
+
+use matching::{Candidates, Index, Key, Matching, Present, Vanished};
 
 /// Un file comparso ad app chiusa, com'era alla scansione.
 #[derive(Clone, Debug)]
@@ -295,251 +298,6 @@ fn migrate_side_data_with(
     followed
 }
 
-/// Lo stesso file con lo stesso contenuto: ciò che basta a riconoscere una nota
-/// sotto un altro nome.
-type Key = (FileIdentity, Revision);
-
-/// Una voce che l'anagrafe conosceva e che il vault di oggi non ha.
-struct Vanished {
-    id: DocId,
-    size: u64,
-    mtime: u64,
-    identity: Option<FileIdentity>,
-    fingerprint: Option<Revision>,
-    doubt: Rejoin,
-    /// Il suo nome sta (anche) nel cestino: è recuperabile, e non si accoppia.
-    in_trash: bool,
-}
-
-impl Vanished {
-    fn key(&self) -> Option<Key> {
-        Some((self.identity?, self.fingerprint.clone()?))
-    }
-}
-
-/// Un file del vault di oggi che può essere una nota sparita.
-struct Present<'a> {
-    entry: &'a VaultEntry,
-    identity: Option<FileIdentity>,
-    /// Il nome era già di un'altra nota, e questo è ciò che la sua riga dice
-    /// del contenuto di prima. `None` per un file comparso.
-    before: Option<(Option<FileIdentity>, Option<Revision>)>,
-    /// Misura e data della prima volta, se il file è comparso.
-    first: Option<FirstSeen>,
-}
-
-impl Present<'_> {
-    fn key(&self) -> Option<Key> {
-        Some((self.identity?, self.entry.fingerprint.clone()?))
-    }
-}
-
-/// I file di oggi per ciò che li può legare a una nota sparita. Si rifà a ogni
-/// giro senza quelli che hanno già trovato la loro: scorrerli ogni volta per
-/// scartarli costava il quadrato dei file (8.000 note uguali: il doppio
-/// dell'apertura).
-struct Index<'a> {
-    by_identity: BTreeMap<FileIdentity, Vec<&'a Present<'a>>>,
-    by_content: BTreeMap<(u64, &'a Revision), Vec<&'a DocId>>,
-    /// Comparsi o cambiati e non letti, o cambiati dopo la prima volta: resta
-    /// la misura che avevano, e non basta a escludere niente.
-    unread: BTreeMap<u64, Vec<&'a DocId>>,
-    /// Tutti i comparsi e i cambiati, per una nota sparita di cui manca
-    /// l'impronta.
-    by_size: BTreeMap<u64, Vec<&'a DocId>>,
-}
-
-impl<'a> Index<'a> {
-    fn new(present: &'a [Present<'a>], taken: &BTreeSet<DocId>) -> Self {
-        let mut index = Index {
-            by_identity: BTreeMap::new(),
-            by_content: BTreeMap::new(),
-            unread: BTreeMap::new(),
-            by_size: BTreeMap::new(),
-        };
-        for file in present {
-            let entry = file.entry;
-            if taken.contains(&entry.id) {
-                continue;
-            }
-            if let Some(identity) = file.identity {
-                index.by_identity.entry(identity).or_default().push(file);
-            }
-            // Anche un nome che c'era già e oggi ha altri byte: se sono quelli
-            // della nota sparita può esserle finito sopra lei, e dove il disco
-            // non dà identità non lo dice nient'altro.
-            index.by_size.entry(entry.size).or_default().push(&entry.id);
-            match &entry.fingerprint {
-                Some(read) => index
-                    .by_content
-                    .entry((entry.size, read))
-                    .or_default()
-                    .push(&entry.id),
-                None => index.unread.entry(entry.size).or_default().push(&entry.id),
-            }
-            let Some(first) = file.first else { continue };
-            if (first.size, first.mtime) != (entry.size, entry.mtime) {
-                index.unread.entry(first.size).or_default().push(&entry.id);
-            }
-        }
-        index
-    }
-
-    /// Chi può essere `gone`, senza ciò che la sua riga ricorda.
-    fn candidates<'s>(&'s self, gone: &'s Vanished) -> impl Iterator<Item = &'a DocId> + 's {
-        let (size, mtime) = (gone.size, gone.mtime);
-        let read = gone.fingerprint.clone();
-        let same_file = gone
-            .identity
-            .and_then(|identity| self.by_identity.get(&identity))
-            .into_iter()
-            .flatten()
-            .filter(move |file| {
-                // Un'identità si riusa: sopra un file che c'era già, e che un
-                // programma ha salvato sostituendolo, può capitare quella di
-                // una nota cancellata. Lì serve una prova in più.
-                file.first.is_some()
-                    || (file.entry.size == size
-                        && (file.entry.mtime == mtime || file.entry.fingerprint == read))
-            })
-            .map(|file| &file.entry.id);
-        let same_text = match &gone.fingerprint {
-            Some(read) => self.by_content.get(&(size, read)),
-            None => self.by_size.get(&size),
-        };
-        same_file
-            .chain(same_text.into_iter().flatten().copied())
-            .chain(self.unread.get(&size).into_iter().flatten().copied())
-    }
-}
-
-/// Chi può essere una nota sparita, a conti fatti.
-#[derive(Default)]
-struct Candidates {
-    live: BTreeSet<DocId>,
-    /// Nomi registrati che stanno nel cestino: la nota è recuperabile.
-    held: BTreeSet<DocId>,
-    /// Quelli raggiunti seguendo una rinomina riconosciuta adesso.
-    through_pair: BTreeSet<DocId>,
-    certain: bool,
-    more: bool,
-}
-
-/// Il confronto, con ciò che serve a rispondere e senza prestiti in scrittura.
-struct Matching<'a> {
-    entries: &'a BTreeMap<DocId, VaultEntry>,
-    trashed: Option<&'a TrashOrigins>,
-    gone: &'a BTreeMap<DocId, Vanished>,
-    paired: BTreeMap<DocId, DocId>,
-    taken: BTreeSet<DocId>,
-    /// Tutto il vault per contenuto, composto alla prima domanda: scorrerlo per
-    /// ogni nota con troppi nomi costava il quadrato dei file.
-    all: std::cell::OnceCell<ByContent<'a>>,
-}
-
-type ByContent<'a> = BTreeMap<(u64, &'a Revision), Vec<&'a DocId>>;
-
-impl<'a> Matching<'a> {
-    fn all_by_content(&self) -> &ByContent<'a> {
-        self.all.get_or_init(|| {
-            let mut all = ByContent::new();
-            for entry in self.entries.values() {
-                if let Some(read) = &entry.fingerprint {
-                    all.entry((entry.size, read)).or_default().push(&entry.id);
-                }
-            }
-            all
-        })
-    }
-
-    fn of(&self, gone: &Vanished, index: &Index<'a>, seen: &mut BTreeSet<DocId>) -> Candidates {
-        let mut found = Candidates {
-            certain: gone.doubt.certain && gone.doubt.names.len() == 1,
-            ..Candidates::default()
-        };
-        for name in &gone.doubt.names {
-            self.resolve(name, index, seen, &mut found);
-        }
-        if found.certain && !(found.live.is_empty() && found.held.is_empty()) {
-            return found;
-        }
-        found.certain = false;
-        // Ciò che è già di un'altra nota non è un candidato nuovo: l'indice non
-        // lo tiene.
-        for id in index.candidates(gone) {
-            if found.live.len() > crate::rejoin::NAMES {
-                found.more = true;
-                break;
-            }
-            found.live.insert(id.clone());
-        }
-        // Ce n'erano altri, e non si è scritto quali: resta il contenuto, su
-        // tutto il vault.
-        if gone.doubt.more && !found.more {
-            let all = self.all_by_content();
-            let same = gone.fingerprint.as_ref();
-            for id in same
-                .and_then(|read| all.get(&(gone.size, read)))
-                .into_iter()
-                .flatten()
-                .filter(|id| !self.taken.contains(**id))
-            {
-                if found.live.len() > crate::rejoin::NAMES {
-                    found.more = true;
-                    break;
-                }
-                found.live.insert((*id).clone());
-            }
-        }
-        found
-    }
-
-    /// Dov'è adesso la nota che ieri poteva chiamarsi `name`.
-    fn resolve(
-        &self,
-        name: &DocId,
-        index: &Index<'a>,
-        seen: &mut BTreeSet<DocId>,
-        found: &mut Candidates,
-    ) {
-        // Oltre il tetto non si decide più niente: seguire ogni nome di tante
-        // note uguali, sparite una seconda volta, costa il quadrato.
-        if found.live.len() > crate::rejoin::NAMES {
-            found.more = true;
-            return;
-        }
-        if let Some(to) = self.paired.get(name) {
-            found.live.insert(to.clone());
-            found.through_pair.insert(to.clone());
-            return;
-        }
-        let live = self.entries.contains_key(name);
-        // Un cestino che non si legge può avere dentro chi non si trova altrove.
-        let held = self.trashed.map_or(!live, |trashed| trashed.may_hold(name));
-        if live {
-            found.live.insert(name.clone());
-        }
-        if held {
-            found.held.insert(name.clone());
-            // Sotto quel nome c'è un'altra nota, o c'è stata: quale delle due
-            // sia non lo dice più nessuno.
-            found.certain &= !live;
-        }
-        if live || held {
-            return;
-        }
-        // È sparito anche lui: chi può essere lui può essere anche questa.
-        if let Some(hop) = self.gone.get(name).filter(|_| seen.insert(name.clone())) {
-            let hop = self.of(hop, index, seen);
-            found.certain &= hop.certain;
-            found.more |= hop.more;
-            found.live.extend(hop.live);
-            found.held.extend(hop.held);
-            found.through_pair.extend(hop.through_pair);
-        }
-    }
-}
-
 /// Aggiunge i nomi finché c'è posto.
 fn add_all<'a>(doubt: &mut Rejoin, names: impl IntoIterator<Item = &'a DocId>) {
     for name in names {
@@ -587,6 +345,7 @@ impl Workspace {
         let mut rows: BTreeMap<DocId, Row> = BTreeMap::new();
         let mut appeared: Vec<(&VaultEntry, FirstSeen)> = Vec::new();
         let mut changed: Vec<&VaultEntry> = Vec::new();
+        let mut twins: Vec<(&VaultEntry, Option<FileIdentity>)> = Vec::new();
         // I comparsi di un'apertura fermata che non ci sono più, per misura.
         let mut left: BTreeMap<u64, Vec<DocId>> = BTreeMap::new();
         self.entry_store.with_all_known(|known| {
@@ -621,6 +380,8 @@ impl Workspace {
             if rows.is_empty() {
                 return;
             }
+            let gone_texts: HashSet<(u64, &Revision)> =
+                rows.keys().filter_map(|id| known[id].text()).collect();
             for entry in entries.filter(|entry| entry.size != 0) {
                 let now = FirstSeen {
                     size: entry.size,
@@ -632,6 +393,9 @@ impl Workspace {
                     Some(row) => match row.rejoin.as_ref().and_then(|doubt| doubt.appeared) {
                         Some(first) => appeared.push((entry, first)),
                         None if !row.describes(entry.size, entry.mtime) => changed.push(entry),
+                        None if row.text().is_some_and(|text| gone_texts.contains(&text)) => {
+                            twins.push((entry, row.identity));
+                        }
                         None => {}
                     },
                 }
@@ -650,6 +414,17 @@ impl Workspace {
                 add_all(doubt, names.iter().filter(|name| *name != id));
             }
         }
+        // Con gli stessi byte e la stessa data di una nota sparita un file sembra
+        // quello di ieri anche se è lei, finita sopra: lo dice l'identità.
+        changed.extend(
+            twins
+                .into_iter()
+                .filter(|(entry, before)| {
+                    let now = self.docs.vault.file_identity(&entry.id);
+                    now.is_none() || now != *before
+                })
+                .map(|(entry, _)| entry),
+        );
         doubts.changed = changed.iter().map(|entry| entry.id.clone()).collect();
 
         // Le identità si chiedono fuori dal lucchetto dell'anagrafe. Una coppia
@@ -658,7 +433,12 @@ impl Workspace {
         for (id, row) in &rows {
             let doubt = &doubts.vanished[id];
             let settled = doubt.certain && !doubt.names.is_empty();
-            if let Some(identity) = row.identity.filter(|_| row.size != 0 && !settled) {
+            if row.size == 0 || settled {
+                continue;
+            }
+            let unread = doubt.unread.and_then(|unread| unread.identity);
+            let own = row.identity.filter(|own| Some(*own) != unread);
+            for identity in own.into_iter().chain(unread) {
                 by_identity.entry(identity).or_default().push(id);
             }
         }
@@ -704,7 +484,9 @@ impl Workspace {
                 for (entry, new) in seen {
                     // Per un nome che era di un'altra nota l'identità sola non
                     // basta ([`Index::candidates`]).
-                    if (*new || as_it_was(entry)) && !doubt.add(&entry.id) {
+                    // Di un file mai letto non se ne può avere un'altra.
+                    let enough = *new || as_it_was(entry) || row.identity != Some(*identity);
+                    if enough && !doubt.add(&entry.id) {
                         break;
                     }
                 }
@@ -712,12 +494,51 @@ impl Workspace {
                 // altro da nessuna delle due parti: è la nota, e lo resta
                 // qualunque cosa ci si scriva dopo.
                 doubt.certain = first_time
+                    && doubt.unread.is_none()
                     && row.read
                     && gone.len() == 1
                     && matches!(seen.as_slice(), [(entry, true)] if as_it_was(entry));
             }
         }
         doubts
+    }
+
+    /// Le prove da scrivere sulla riga di `entry`, col file che c'è adesso
+    /// sotto quel nome: l'identità del file da cui viene **la sua impronta**, e
+    /// a parte il file mai letto che ne ha preso il posto. Una riga che unisse
+    /// l'una all'altra direbbe un file che non è mai esistito, e la prossima
+    /// apertura gli darebbe i dati di un'altra nota.
+    ///
+    /// La voce sa da quale file ha imparato, salvo dopo una scrittura di Fub o
+    /// un evento del rilevatore: allora il file di adesso è il suo solo se ne
+    /// ha ancora misura e data. Se sotto il nome non c'è più niente la riga
+    /// resta con ciò che sapeva: è la nota rinominata di nascosto.
+    pub(super) fn proofs_of(
+        &self,
+        entry: &VaultEntry,
+        now: &FileWitness,
+    ) -> (Option<FileIdentity>, Option<crate::rejoin::Unread>) {
+        let read = self.indexes.core.learned_on(&entry.id);
+        if now.identity.is_some() && read.is_some_and(|read| read.identity == now.identity) {
+            return (now.identity, None);
+        }
+        let stat = self.docs.vault.stat(&entry.id);
+        let as_it_was = stat == Some((entry.size, entry.mtime));
+        let two_files = match read {
+            Some(read) => read.identity.is_some() && now.identity.is_some(),
+            None => false,
+        };
+        if as_it_was && !two_files {
+            // Un supporto che per una volta non risponde non toglie ciò che si sa.
+            let known = read.and_then(|read| read.identity);
+            return (now.identity.or(known), None);
+        }
+        let unread = stat.map(|(size, mtime)| crate::rejoin::Unread {
+            size,
+            mtime,
+            identity: now.identity,
+        });
+        (read.and_then(|read| read.identity), unread)
     }
 
     /// Un file ha cambiato nome mentre Fub guardava: il nome scritto nei dubbi
@@ -850,14 +671,22 @@ impl Workspace {
         let ids = id(from).zip(id(to)).filter(|(from, to)| from != to);
         let row = ids.as_ref().and_then(|(from, _)| {
             let entry = self.indexes.core.entries.get(from)?;
+            // L'identità del file da cui viene l'impronta, o niente.
+            let identity = match self.indexes.core.learned_on(from) {
+                Some(read) => read.identity,
+                None => self
+                    .entry_store
+                    .ask_known(from, |row| {
+                        row.identity
+                            .filter(|_| row.fingerprint == entry.fingerprint)
+                    })
+                    .flatten(),
+            };
             Some(StoredEntry {
                 size: entry.size,
                 mtime: entry.mtime,
                 change_stamp: None,
-                identity: self
-                    .entry_store
-                    .ask_known(from, |row| row.identity)
-                    .flatten(),
+                identity,
                 fingerprint: entry.fingerprint.clone(),
                 metadata: None,
                 rejoin: None,
@@ -1088,7 +917,7 @@ impl Workspace {
         if disappeared.is_empty() {
             return (Vec::new(), BTreeMap::new());
         }
-        let present = self.appeared_or_changed();
+        let present = self.appeared_or_changed(&disappeared);
         let mut matching = Matching {
             entries,
             trashed: trashed.as_ref(),
@@ -1117,6 +946,11 @@ impl Workspace {
             .filter(|file| file.before.is_some())
             .map(|file| &file.entry.id)
             .collect();
+        let taken_names: BTreeSet<&DocId> = present
+            .iter()
+            .filter(|file| file.took_a_name())
+            .map(|file| &file.entry.id)
+            .collect();
         let mut suspended = BTreeMap::new();
         loop {
             let index = Index::new(&present, &matching.taken);
@@ -1139,7 +973,12 @@ impl Workspace {
                 }
                 // Nessun candidato: non è una rinomina, è una cancellazione. La
                 // raccolta se ne occupa come si è sempre occupata.
-                let mut doubt = Rejoin::default();
+                let mut doubt = Rejoin {
+                    unread: gone.doubt.unread,
+                    occupied: gone.doubt.occupied
+                        || found.live.iter().any(|name| taken_names.contains(name)),
+                    ..Rejoin::default()
+                };
                 for name in found.live.iter().chain(&found.held) {
                     if !doubt.add(name) {
                         break;
@@ -1177,8 +1016,14 @@ impl Workspace {
     }
 
     /// I file che oggi ci sono e ieri no, e quelli che sotto lo stesso nome non
-    /// hanno più il contenuto di ieri. Un file di zero byte non dice niente.
-    fn appeared_or_changed(&self) -> Vec<Present<'_>> {
+    /// hanno più il contenuto di ieri, o hanno quello di una nota sparita e non
+    /// si può dire che siano rimasti lo stesso file. Un file di zero byte non
+    /// dice niente.
+    fn appeared_or_changed(&self, gone: &BTreeMap<DocId, Vanished>) -> Vec<Present<'_>> {
+        let gone_texts: HashSet<(u64, &Revision)> = gone
+            .values()
+            .filter_map(|gone| Some((gone.size, gone.fingerprint.as_ref()?)))
+            .collect();
         let mut present = Vec::new();
         for entry in self.indexes.core.entries.values() {
             if entry.size == 0 {
@@ -1194,14 +1039,13 @@ impl Workspace {
             let before = self.entry_store.ask_known(&entry.id, |row| {
                 let still =
                     row.describes(entry.size, entry.mtime) && row.fingerprint == entry.fingerprint;
-                (!still).then(|| (row.identity, row.fingerprint.clone()))
+                let twin = row.text().is_some_and(|text| gone_texts.contains(&text));
+                let unread = row.rejoin.as_ref().and_then(|doubt| doubt.unread);
+                (!still || twin).then(|| (still, row.identity, unread, row.fingerprint.clone()))
             });
-            let (before, first) = match (new, before) {
-                (Some(new), _) => (None, Some(new.first)),
-                (None, None) => (None, Some(now)),
-                (None, Some(Some(before))) => (Some(before), None),
-                (None, Some(None)) => continue,
-            };
+            if new.is_none() && matches!(before, Some(None)) {
+                continue;
+            }
             // L'identità della scansione vale finché il file è quello.
             let identity = match new.filter(|new| new.seen == now) {
                 Some(Newcomer {
@@ -1209,6 +1053,19 @@ impl Workspace {
                     ..
                 }) => Some(*identity),
                 _ => self.docs.vault.file_identity(&entry.id),
+            };
+            let (before, first) = match (new, before.flatten()) {
+                (Some(new), _) => (None, Some(new.first)),
+                (None, None) => (None, Some(now)),
+                (None, Some((true, was, _, _))) if was.is_some() && was == identity => continue,
+                // Fra ieri e oggi sotto quel nome è passato un file mai letto:
+                // che la nota di ieri sia quella della riga non si sa più.
+                (None, Some((_, _, Some(unread), read)))
+                    if unread.identity.is_none() || unread.identity != identity =>
+                {
+                    (Some((None, read)), None)
+                }
+                (None, Some((_, was, _, read))) => (Some((was, read)), None),
             };
             present.push(Present {
                 entry,
@@ -1255,6 +1112,7 @@ impl Workspace {
             .filter(|gone| {
                 !gone.in_trash
                     && !gone.doubt.more
+                    && !gone.doubt.occupied
                     && gone.doubt.names.iter().all(|name| open.contains(name))
             })
             .collect();
@@ -1340,6 +1198,9 @@ impl Workspace {
                 as_it_was && (entry.fingerprint.is_none() || entry.fingerprint != gone.fingerprint);
             return (!contradicted && (!taken || found.through_pair.contains(to)))
                 .then(|| to.clone());
+        }
+        if gone.doubt.occupied {
+            return None;
         }
         // Unica anche dalla parte delle note sparite. Uno dei suoi nomi
         // possibili, sparito anche lui, non è un'altra nota: era lo stesso file.
