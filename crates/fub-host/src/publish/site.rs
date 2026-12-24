@@ -926,7 +926,13 @@ pub(crate) fn opt_in(frontmatter: &serde_json::Map<String, serde_json::Value>) -
             _ => true,
         }
     }
-    if excluded(frontmatter.get("private")) || excluded(frontmatter.get("draft")) {
+    // Ciò che trattiene si legge comunque sia scritto: `Private: true` è di chi
+    // vuole tenere la nota per sé. Ciò che pubblica resta esatto.
+    let held = frontmatter.iter().any(|(key, value)| {
+        (key.eq_ignore_ascii_case("private") || key.eq_ignore_ascii_case("draft"))
+            && excluded(Some(value))
+    });
+    if held {
         OptIn::Held
     } else if truthy(frontmatter.get("publish")) {
         OptIn::Asked
@@ -1064,8 +1070,11 @@ pub fn collect_export(
             .format_of(&DocId(path.clone()))
             .is_some_and(|format| format.descriptor.id == fub_format_canvas::FORMAT_ID)
         {
-            let html = super::projection::canvas(&bytes)
-                .map_err(|reason| fub_abi::PluginError::BadArgs(reason.into()))?;
+            let html =
+                super::projection::canvas(&bytes).map_err(|reason| super::projection::Refusal {
+                    doc: path.clone(),
+                    reason,
+                })?;
             let output = format!("{path}.html");
             entries.push(ManifestPage {
                 path: output.clone(),
@@ -1097,13 +1106,21 @@ pub fn collect_export(
         });
         allowlist.push(path.clone());
     }
+    let anchors = super::projection::anchors(&selected);
     for model in &selected {
         let path = page_paths
             .get(&model.id.0)
             .expect("selected page has a route");
+        super::projection::link_titles(host, &model.id)?;
         let links = resolve_links(host, model)?;
-        let html = super::projection::page(model, site_id, &page_paths, &approved_assets, &links)
-            .map_err(|refusal| fub_abi::PluginError::BadArgs(refusal.to_string().into()))?;
+        let html = super::projection::page(
+            model,
+            site_id,
+            &page_paths,
+            &approved_assets,
+            &links,
+            &anchors,
+        )?;
         entries.push(ManifestPage {
             path: path.clone(),
             doc_id: Some(model.id.0.clone()),

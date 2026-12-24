@@ -1,5 +1,6 @@
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { foldNodeProp, type Language, type LanguageSupport } from "@codemirror/language";
+import { codeEnd } from "./comments/hidden";
 
 /// La definizione di una nota a piè di pagina, con la regola di comrak:
 /// `[^etichetta]:` in testa al blocco, un'etichetta senza spazi e gli spazi
@@ -65,6 +66,49 @@ const footnoteDefinitions: MarkdownConfig = {
   }],
 };
 
+/// Un codice dentro o a cavallo di un apice o di un pedice: il codice vince,
+/// come in CommonMark e per comrak. Lezer cerca la chiusura senza guardare gli
+/// apici inversi, e di ``~`~x` `` faceva un pedice; qui il segno che si
+/// chiuderebbe in un codice resta testo, e un codice intero è un codice. Senza
+/// apici inversi il costrutto lo legge Lezer.
+const codeBeatsScripts: MarkdownConfig = {
+  parseInline: [{
+    name: "CodeBeatsScripts",
+    // Fra le estensioni di `markdownLanguage` sta prima anche di `Superscript`.
+    before: "Subscript",
+    parse(cx, next, pos) {
+      if ((next !== 94 && next !== 126) || cx.char(pos + 1) === next) return -1;
+      const name = next === 94 ? "Superscript" : "Subscript";
+      const inner = [cx.elt(`${name}Mark`, pos, pos + 1)];
+      let codes = false;
+      for (let at = pos + 1; at < cx.end;) {
+        const char = cx.char(at);
+        if (char === next) {
+          inner.push(cx.elt(`${name}Mark`, at, at + 1));
+          return codes ? cx.addElement(cx.elt(name, pos, at + 1, inner)) : -1;
+        }
+        if (/\s/.test(String.fromCharCode(char))) return -1;
+        if (char === 92) inner.push(cx.elt("Escape", at, at + 2));
+        if (char !== 96) {
+          at += char === 92 ? 2 : 1;
+          continue;
+        }
+        const rest = cx.slice(at, cx.end);
+        const run = /^`+/.exec(rest)![0].length;
+        const end = codeEnd(rest, run, run);
+        if (end !== null) {
+          const stop = rest.slice(0, end).search(next === 94 ? /[\s^]/ : /[\s~]/);
+          if (stop >= 0) return rest.charCodeAt(stop) === next ? pos + 1 : -1;
+          inner.push(cx.elt("InlineCode", at, at + end, [cx.elt("CodeMark", at, at + run), cx.elt("CodeMark", at + end - run, at + end)]));
+          codes = true;
+        }
+        at += end ?? run;
+      }
+      return -1;
+    },
+  }],
+};
+
 /// Le piegature dove servono: titoli (il servizio di `lang-markdown`), voci
 /// di elenco, blocchi di codice e il frontmatter (`profile.ts`). CodeMirror
 /// piega ogni blocco, e un segno accanto a ogni paragrafo era rumore nel
@@ -93,7 +137,7 @@ type CodeLanguages = NonNullable<Parameters<typeof markdown>[0]>["codeLanguages"
 /// `markdownGrammar` ne metteva due una sull'altra, cioè due giri dell'albero
 /// a ogni tasto (su una nota di 7.000 righe 1,4 ms invece di 1,0 per tasto).
 export function markdownSupport(codeLanguages?: CodeLanguages): LanguageSupport {
-  return markdown({ base: markdownLanguage, extensions: [footnoteDefinitions, foldWhereUseful], codeLanguages });
+  return markdown({ base: markdownLanguage, extensions: [footnoteDefinitions, codeBeatsScripts, foldWhereUseful], codeLanguages });
 }
 
 /// La grammatica Markdown della shell, per chi analizza un testo fuori

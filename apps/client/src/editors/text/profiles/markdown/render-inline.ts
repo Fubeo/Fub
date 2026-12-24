@@ -3,7 +3,9 @@ import { inlineDelimiters, scanTags, textSpans, wikilink, type FoundWikilink, ty
 import { markdownGrammar } from "./grammar";
 import { decodeDestination, decodeEntities, normalizeLabel } from "./link-syntax";
 import type { MarkdownRenderContext } from "./render-types";
-import { COMMENTS_SYNTAX, containerThreads, mayHaveComments, threadCuts, type CommentThread } from "./comments/syntax";
+import { COMMENTS_SYNTAX, commentLevels, containerThreads, mayHaveComments, rangeIndex, threadCuts, type CommentThread, type RangeIndex } from "./comments/syntax";
+import { hiddenInRuns, hiddenInString, mayHide, withoutHidden } from "./comments/hidden";
+import { CALLOUT_HEAD } from "./callout-head";
 import { CONTENT_COLORS } from "../../../../ui/sanitize";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -147,7 +149,8 @@ export function embedSizeOf(alias: string | null): string | null {
 
 /// Un embed `![[…]]` come lo scrive la resa: chi lo idrata (nota trasclusa o
 /// media del vault) legge i `data-embed-*`.
-export function embedHtml(link: Pick<FoundWikilink, "page" | "heading" | "block" | "alias" | "target">, attrs = ""): string {
+/// `hides`: i commenti `%%…%%` dell'etichetta non si dicono.
+export function embedHtml(link: Pick<FoundWikilink, "page" | "heading" | "block" | "alias" | "target">, attrs = "", hides = false): string {
   const data = ` data-embed-page="${escapeHtml(link.page)}"`
     + (link.heading ? ` data-embed-heading="${escapeHtml(link.heading)}"` : "")
     + (link.block ? ` data-embed-block="${escapeHtml(link.block)}"` : "");
@@ -155,11 +158,12 @@ export function embedHtml(link: Pick<FoundWikilink, "page" | "heading" | "block"
   // dimensione per chi incorpora, non un'etichetta da mostrare.
   const size = embedSizeOf(link.alias);
   const shown = size !== null ? link.target : link.alias ?? link.target;
+  const label = hides && mayHide(shown) ? withoutHidden(shown).trim() : shown;
   const sized = size !== null ? ` data-embed-size="${escapeHtml(size)}"` : "";
-  return `<span class="embed"${data}${sized}${attrs}>${escapeHtml(shown)}</span>`;
+  return `<span class="embed"${data}${sized}${attrs}>${escapeHtml(label)}</span>`;
 }
 
-interface Piece { from: number; to: number; priority?: number; html: () => string }
+interface Piece { from: number; to: number; priority?: number; hides?: boolean; html: () => string }
 
 function escaped(value: string, at: number): boolean {
   let slashes = 0;
@@ -487,6 +491,16 @@ export function commentsDeclared(forms?: readonly SyntaxForm[]): boolean {
   return inlineDelimiters(forms).some((delimiter) => delimiter.name === COMMENTS_SYNTAX);
 }
 
+/// Un testo che il modello porta come stringa, come lo vede chi legge.
+export function shownText(written: string, forms?: readonly SyntaxForm[]): string {
+  return mayHide(written) && commentsDeclared(forms) ? withoutHidden(written) : written;
+}
+
+/// Il tipo di un riquadro, dalla parola scritta in `[!…]`.
+export function calloutKind(written: string, forms?: readonly SyntaxForm[]): string {
+  return shownText(written, forms).trim().toLowerCase();
+}
+
 /// Un link che lo è anche per il provider, senza le definizioni dei
 /// riferimenti: un rimando a una nota, o un link con la destinazione scritta.
 /// È la regola della Live, per chi legge un buffer.
@@ -511,39 +525,92 @@ export function containerComments(
   formulas: readonly Range[],
 ): CommentThread[] {
   if (!mayHaveComments(text)) return [];
+  const { atoms, notes } = textAtoms(text, container, natives, formulas);
+  return containerThreads(text, container.from, natives, [...atoms, ...notes]);
+}
+
+/// Ciò che in un contenitore non è testo, oltre agli inline nativi: le formule,
+/// i segni di blocco, i wikilink, e le note in riga a parte.
+function textAtoms(
+  text: string,
+  container: SyntaxNode,
+  natives: readonly NativeInline[],
+  formulas: readonly Range[],
+): { readonly atoms: Range[]; readonly notes: InlineFootnote[] } {
   const base = container.from;
   const atoms: Range[] = [...formulas];
   for (let child = container.firstChild; child; child = child.nextSibling) {
     if (child.name === "HeaderMark" || blockMark(child, container)) atoms.push({ from: child.from, to: child.to });
   }
-  const solid = natives.filter((native) => !native.content);
+  const solid = rangeIndex(natives.filter((native) => !native.content));
+  const maths = rangeIndex(formulas);
+  const around = rangeIndex(natives);
   for (const link of wikilink(text)) {
     const from = base + link.from, to = base + link.to;
-    if (solid.some((native) => native.from < to && from < native.to)) continue;
-    if (formulas.some((formula) => formula.from <= from && from < formula.to)) continue;
+    if (solid(from, to).length > 0 || maths(from, from + 1).length > 0) continue;
     atoms.push({ from, to });
   }
-  for (const note of scanInlineFootnotes(text)) {
-    const range = { from: base + note.from, to: base + note.to };
-    if (footnoteStands(range, natives)) atoms.push(range);
-  }
-  return containerThreads(text, base, natives, atoms);
+  const notes = scanInlineFootnotes(text)
+    .map((note) => ({ from: base + note.from, to: base + note.to, contentFrom: base + note.contentFrom, contentTo: base + note.contentTo }))
+    .filter((note) => footnoteStands(note, around(note.from, note.to)));
+  return { atoms, notes };
 }
 
-/// I segni e i messaggi dei commenti di un testo letto da solo col suo albero,
+/// I commenti `%%…%%` del contenitore `container` (`comments/hidden.ts`), in
+/// ordine e disgiunti: è la sola regola che li cerca, per la Lettura, la Live e
+/// chi legge il testo di un titolo. Il titolo di un riquadro e le note in riga
+/// sono testi a sé, come nel modello.
+export function containerHidden(
+  text: string,
+  container: SyntaxNode,
+  natives: readonly NativeInline[],
+  formulas: readonly Range[],
+): Range[] {
+  if (!mayHide(text)) return [];
+  const base = container.from;
+  const { atoms, notes } = textAtoms(text, container, natives, formulas);
+  for (const thread of containerComments(text, container, natives, formulas)) atoms.push(...threadCuts(thread));
+  let bodyFrom = 0;
+  const found: Range[] = [];
+  if (container.name === "Paragraph" && container.parent?.name === "Blockquote") {
+    const end = text.indexOf("\n");
+    const row = end < 0 ? text : text.slice(0, end);
+    const head = CALLOUT_HEAD.exec(row);
+    if (head) {
+      const title = row.length - head[3]!.length;
+      found.push(...hiddenInString(head[3]!, base + title));
+      bodyFrom = end < 0 ? text.length : end + 1;
+    }
+  }
+  const from = base + bodyFrom, to = base + text.length;
+  if (from < to) {
+    const body = natives.filter((native) => native.from >= from);
+    for (const runs of commentLevels(from, to, body, [...atoms, ...notes])) found.push(...hiddenInRuns(text, base, runs));
+    for (const note of notes) {
+      if (note.from >= from) found.push(...hiddenInString(text.slice(note.contentFrom - base, note.contentTo - base), note.contentFrom));
+    }
+  }
+  found.sort((a, b) => a.from - b.from || b.to - a.to);
+  let covered = -1;
+  return found.filter((range) => range.from >= covered && (covered = range.to) > 0);
+}
+
+/// I segni e i messaggi dei commenti, e i `%%…%%`, di un testo letto da solo col suo albero,
 /// coi suoi inline nativi. Per chi cerca gli elementi in riga fuori dalla resa
 /// (`format-toggle.ts`): `{==passo==}` non è un evidenziato, e un messaggio non
 /// porta elementi della nota.
 export function commentCutsOf(text: string, tree: Tree, natives: readonly NativeInline[]): Range[] {
-  if (!mayHaveComments(text)) return [];
+  if (!mayHaveComments(text) && !mayHide(text)) return [];
   const cuts: Range[] = [];
   tree.iterate({
     enter(node) {
       if (!isMathContainer(node.name)) return;
       const own = text.slice(node.from, node.to);
-      if (mayHaveComments(own)) {
+      if (mayHaveComments(own) || mayHide(own)) {
         const inside = natives.filter((native) => node.from <= native.from && native.to <= node.to);
-        for (const thread of containerComments(own, node.node, inside, containerMath(own, node.node).formulas)) cuts.push(...threadCuts(thread));
+        const formulas = containerMath(own, node.node).formulas;
+        for (const thread of containerComments(own, node.node, inside, formulas)) cuts.push(...threadCuts(thread));
+        cuts.push(...containerHidden(own, node.node, inside, formulas));
       }
       return false;
     },
@@ -551,40 +618,60 @@ export function commentCutsOf(text: string, tree: Tree, natives: readonly Native
   return cuts;
 }
 
-const commentCache = new WeakMap<MarkdownRenderContext, Map<string, readonly CommentThread[]>>();
+/// I commenti di un contenitore: quelli sul testo, e i `%%…%%`.
+interface ContainerNotes {
+  readonly threads: readonly CommentThread[];
+  readonly hidden: RangeIndex<Range>;
+}
+const NO_COMMENTS: ContainerNotes = { threads: [], hidden: () => [] };
+const commentCache = new WeakMap<MarkdownRenderContext, Map<string, ContainerNotes>>();
 
 /// I commenti di un contenitore per la resa, letti una volta.
-function commentsOf(context: MarkdownRenderContext, container: SyntaxNode): readonly CommentThread[] {
+function commentsOf(context: MarkdownRenderContext, container: SyntaxNode): ContainerNotes {
   let byContainer = commentCache.get(context);
   if (!byContainer) commentCache.set(context, byContainer = new Map());
   const key = `${container.name}:${container.from}:${container.to}`;
   let found = byContainer.get(key);
   if (!found) {
     const text = context.source.slice(container.from, container.to);
-    if (!mayHaveComments(text)) found = [];
+    if (!mayHaveComments(text) && !mayHide(text)) found = NO_COMMENTS;
     else {
       const formulas = mathOf(context, container).formulas;
       const natives = nativeInlines(container, container.from, container.to, (link) => linkNative(context, link), formulas);
-      found = containerComments(text, container, natives, formulas);
+      found = {
+        threads: containerComments(text, container, natives, formulas),
+        hidden: rangeIndex(containerHidden(text, container, natives, formulas)),
+      };
     }
     byContainer.set(key, found);
   }
   return found;
 }
 
-/// I commenti che stanno in `[from, to)` sotto `node`: quelli del contenitore
-/// che lo racchiude, o dei contenitori che contiene.
-function commentsAround(context: MarkdownRenderContext, node: SyntaxNode, from: number, to: number): CommentThread[] {
-  if (!commentsDeclared(context.forms) || !mayHaveComments(context.source.slice(from, to))) return [];
-  const inside = (thread: CommentThread) => from <= thread.from && thread.to <= to;
+/// I commenti in `[from, to)` sotto `node`: quelli del contenitore che lo
+/// racchiude, o dei contenitori che contiene. Una discussione ci sta intera; di
+/// un `%%…%%`, che può andare a capo in una citazione resa riga per riga, conta
+/// la parte che ci cade: qui può non restarne nessun segno.
+function commentsAround(context: MarkdownRenderContext, node: SyntaxNode, from: number, to: number): { threads: CommentThread[]; hidden: Range[] } {
+  const found: { threads: CommentThread[]; hidden: Range[] } = { threads: [], hidden: [] };
+  if (!commentsDeclared(context.forms)) return found;
+  const add = (container: SyntaxNode) => {
+    const { threads, hidden } = commentsOf(context, container);
+    found.threads.push(...threads.filter((thread) => from <= thread.from && thread.to <= to));
+    for (const range of hidden(from, to)) {
+      found.hidden.push({ from: Math.max(from, range.from), to: Math.min(to, range.to) });
+    }
+  };
   for (let up: SyntaxNode | null = node; up; up = up.parent) {
-    if (MATH_CONTAINERS[up.name]) return commentsOf(context, up).filter(inside);
+    if (MATH_CONTAINERS[up.name]) {
+      add(up);
+      return found;
+    }
   }
-  const found: CommentThread[] = [];
   const down = (current: SyntaxNode) => {
     for (let child = current.firstChild; child; child = child.nextSibling) {
       if (child.to <= from || child.from >= to) continue;
-      if (MATH_CONTAINERS[child.name]) found.push(...commentsOf(context, child).filter(inside));
+      if (MATH_CONTAINERS[child.name]) add(child);
       else down(child);
     }
   };
@@ -605,13 +692,23 @@ const HIDDEN_INLINE: Record<string, true> = {
 /// wikilink o il suo bersaglio. Ne nascono lo slug di un titolo, che prima
 /// veniva dalla sintassi e dava a `# [Guida](https://x)` un'ancora che nessun
 /// `#guida` trovava (D03), e l'`alt` di un'immagine, che teneva `**` (D17).
-export function visibleText(text: string | { sliceString(from: number, to: number): string }, container: SyntaxNode): string {
+///
+/// Lo slug tiene il testo dei `%%…%%`: è l'indirizzo dei link già scritti. Chi
+/// il testo lo mostra passa `shown`, e i commenti non ci sono.
+export function visibleText(
+  text: string | { sliceString(from: number, to: number): string },
+  container: SyntaxNode,
+  shown = false,
+): string {
   const slice = (from: number, to: number) => (typeof text === "string" ? text.slice(from, to) : text.sliceString(from, to));
   // I segni e i messaggi dei commenti non sono testo: ci stanno come un link
   // senza parole, e un wikilink dentro un messaggio non c'è.
-  const cuts = visibleCommentCuts(slice, container);
+  const cuts = visibleCommentCuts(slice, container, shown);
   const links = wikilink(slice(container.from, container.to))
-    .map((found) => ({ from: container.from + found.from, to: container.from + found.to, text: found.alias ?? found.target }))
+    .map((found) => {
+      const label = found.alias ?? found.target;
+      return { from: container.from + found.from, to: container.from + found.to, text: shown ? withoutHidden(label) : label };
+    })
     .filter((found) => cuts.every((cut) => found.to <= cut.from || cut.to <= found.from))
     .concat(cuts.map((cut) => ({ ...cut, text: "" })))
     .sort((a, b) => a.from - b.from);
@@ -654,9 +751,12 @@ export function visibleText(text: string | { sliceString(from: number, to: numbe
 }
 
 /// I segni e i messaggi dei commenti sotto `container`, per `visibleText`: un
-/// titolo o un testo alternativo non li dicono, come nel modello.
-function visibleCommentCuts(slice: (from: number, to: number) => string, container: SyntaxNode): Range[] {
-  if (!mayHaveComments(slice(container.from, container.to))) return [];
+/// titolo o un testo alternativo non li dicono, come nel modello. Con `hide`
+/// anche i `%%…%%`.
+function visibleCommentCuts(slice: (from: number, to: number) => string, container: SyntaxNode, hide: boolean): Range[] {
+  const own = slice(container.from, container.to);
+  hide &&= mayHide(own);
+  if (!hide && !mayHaveComments(own)) return [];
   const cuts: Range[] = [];
   const visit = (node: SyntaxNode) => {
     if (MATH_CONTAINERS[node.name]) {
@@ -664,14 +764,33 @@ function visibleCommentCuts(slice: (from: number, to: number) => string, contain
       const formulas = containerMath(text, node).formulas;
       const natives = nativeInlines(node, node.from, node.to, (link) => writtenLink(slice, link), formulas);
       for (const thread of containerComments(text, node, natives, formulas)) cuts.push(...threadCuts(thread));
+      if (hide) cuts.push(...containerHidden(text, node, natives, formulas));
       return;
     }
     for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
   };
+  // Un testo alternativo il modello lo porta come stringa.
+  const labels = (node: SyntaxNode) => {
+    if (node.name === "Image") {
+      const marks = node.getChildren("LinkMark");
+      const from = marks[0]?.to ?? node.from;
+      const to = marks.find((mark) => slice(mark.from, mark.from + 1) === "]")?.from ?? node.to;
+      cuts.push(...hiddenInString(slice(from, to), from));
+    } else for (let child = node.firstChild; child; child = child.nextSibling) labels(child);
+  };
+  if (hide) labels(container);
   let up: SyntaxNode | null = container;
   while (up && !MATH_CONTAINERS[up.name]) up = up.parent;
   visit(up ?? container);
   return cuts.filter((cut) => container.from <= cut.from && cut.to <= container.to);
+}
+
+/// I richiami di nota sotto `top` che chi legge vede: uno dentro un commento non
+/// richiama niente, e la sua definizione resta nella sorgente.
+export function shownCalls<T extends { readonly at: number }>(source: string, top: SyntaxNode, calls: readonly T[], forms?: readonly SyntaxForm[]): readonly T[] {
+  if (calls.length === 0 || !commentsDeclared(forms)) return calls;
+  const hidden = rangeIndex(visibleCommentCuts((from, to) => source.slice(from, to), top, true));
+  return calls.filter((call) => hidden(top.from + call.at, top.from + call.at + 1).length === 0);
 }
 
 /// Dove porta un link o un'immagine: la destinazione scritta o quella della
@@ -699,7 +818,8 @@ function linkTarget(
     ? url ? decodeDestination(source.slice(url.from, url.to)) : ""
     : definition?.href;
   if (href === undefined) return null;
-  const caption = title ? source.slice(title.from + 1, title.to - 1) : definition?.title;
+  const written = title ? source.slice(title.from + 1, title.to - 1) : definition?.title;
+  const caption = written === undefined ? undefined : shownText(written, context.forms);
   return { labelFrom: opener.to, labelTo: closer.from, href, caption };
 }
 
@@ -773,7 +893,7 @@ function renderNode(context: MarkdownRenderContext, node: SyntaxNode): string {
     if (!target) return text(context, node.from, node.to);
     const { labelFrom, labelTo, href, caption } = target;
     const titleAttr = caption === undefined ? "" : ` title="${attribute(caption)}"`;
-    if (node.name === "Image") return imageHtml(visibleText(source, node), href, caption, attrs);
+    if (node.name === "Image") return imageHtml(visibleText(source, node, commentsDeclared(context.forms)), href, caption, attrs);
     const internal = href !== "" && !href.startsWith("#") && !/^[a-z][\w+.-]*:/i.test(href);
     const anchor = href.startsWith("#") ? ` data-md-anchor="${attribute(href.slice(1))}"` : "";
     return `<a href="${attribute(href)}"${internal ? ` class="internal-path" data-path="${attribute(href)}"` : ""}${anchor}${titleAttr}${attrs}>${renderInline(context, labelFrom, labelTo, node)}</a>`;
@@ -820,9 +940,9 @@ export function renderInline(context: MarkdownRenderContext, from: number, to: n
       html: () => `<span class="math-inline" data-tex="${escapeHtml(tex)}"${sourceAttributes(start, end)}>${escapeHtml(tex)}</span>`,
     });
   }
-  const free = (start: number, end: number) => protectedRanges.every((range) => end <= range.from || start >= range.to);
   const inFormula = (at: number) => formulas.some((formula) => formula.from <= at && at < formula.to);
-  const delimiters = inlineDelimiters(context.forms);
+  // I `%%…%%` li dà `commentsAround`, anche a cavallo di un inline.
+  const delimiters = inlineDelimiters(context.forms).filter((delimiter) => delimiter.name !== COMMENTS_SYNTAX);
   // Gli inline che il modello del provider ha come nodi: una nota in riga non
   // li attraversa, e un evidenziato o un commento sta tutto in un testo fra due
   // di loro.
@@ -831,8 +951,20 @@ export function renderInline(context: MarkdownRenderContext, from: number, to: n
   // I commenti (`comments/syntax.ts`): il passo si legge col fondo del
   // commento, i segni e i messaggi non ci sono. Sono tagli per le regole che
   // vengono dopo, e dentro un messaggio nessun wikilink o tag.
-  for (const thread of plain ? [] : commentsAround(context, root, from, to)) {
+  const { threads, hidden } = plain ? { threads: [], hidden: [] } : commentsAround(context, root, from, to);
+  const hiddenAt = rangeIndex(hidden);
+  for (const range of hidden) {
+    cuts.push(range);
+    protectedRanges.push(range);
+    pieces.push({ ...range, priority: 6, hides: true, html: () => "" });
+  }
+  for (const thread of threads) {
     cuts.push(...threadCuts(thread));
+    // Un `%%…%%` che ne prende un capo lo spezza: i messaggi non sono comunque
+    // testo della nota.
+    if (hiddenAt(thread.from, thread.to).length > 0) {
+      for (const cut of threadCuts(thread)) pieces.push({ ...cut, html: () => "" });
+    }
     protectedRanges.push(...thread.messages);
     const passage = thread.passage;
     pieces.push({
@@ -850,44 +982,54 @@ export function renderInline(context: MarkdownRenderContext, from: number, to: n
   // aprire su una riga e chiudere sulla seguente, come per comrak (D27).
   const notes: InlineFootnote[] = [];
   if (!plain) {
+    const around = rangeIndex(natives);
     for (const note of scanInlineFootnotes(context.source.slice(from, to))) {
       const start = from + note.from, end = from + note.to;
-      if (!footnoteStands({ from: start, to: end }, natives)) continue;
+      if (!footnoteStands({ from: start, to: end }, around(start, end))) continue;
       notes.push({ from: start, to: end, contentFrom: from + note.contentFrom, contentTo: from + note.contentTo });
       pieces.push({
         from: start,
         to: end,
         priority: 3,
-        html: () => `<sup class="footnote-inline"${sourceAttributes(start, end)}>${renderInline(context, from + note.contentFrom, from + note.contentTo, root)}</sup>`,
+        // Una nota fatta di solo commento non dice niente.
+        html: () => hiddenAt(start, end).some((range) => range.from <= start + 2 && end - 1 <= range.to) ? "" : `<sup class="footnote-inline"${sourceAttributes(start, end)}>${renderInline(context, from + note.contentFrom, from + note.contentTo, root)}</sup>`,
       });
     }
   }
+  const protectedAt = rangeIndex(protectedRanges);
+  const free = (start: number, end: number) => protectedAt(start, end).length === 0;
+  // Un commento tutto dentro un wikilink è della sua etichetta: il link resta.
+  const comments = new Set<Range>(hidden);
+  const linkStands = (start: number, end: number) => protectedAt(start, end)
+    .every((range) => start < range.from && range.to < end && comments.has(range));
+  const cutsAt = rangeIndex<Range>([...cuts, ...notes]);
   let lineFrom = plain ? to : from;
   while (lineFrom < to) {
     const newline = context.source.indexOf("\n", lineFrom);
     const lineTo = newline < 0 ? to : Math.min(to, newline);
     const row = context.source.slice(lineFrom, lineTo);
     const base = lineFrom;
-    const rowCuts = [...cuts, ...notes].filter((cut) => cut.from < lineTo && lineFrom < cut.to)
+    const rowCuts = cutsAt(lineFrom, lineTo)
       .map((cut) => ({ from: Math.max(0, cut.from - base), to: Math.min(row.length, cut.to - base) }));
     const wikiRanges: Array<{ from: number; to: number }> = [];
     for (const link of wikilink(row)) {
       const start = base + link.from, end = base + link.to;
-      if (!free(start, end) || inFormula(start)) continue;
+      if (!linkStands(start, end) || inFormula(start)) continue;
       // Anche un wikilink che non nomina niente è un nodo del provider.
       rowCuts.push(link);
       if (!link.page && !link.heading && !link.block) continue;
       wikiRanges.push({ from: start, to: end });
       pieces.push({ from: start, to: end, priority: 1, html: () => {
-        if (link.embed) return embedHtml(link, sourceAttributes(start, end));
+        if (link.embed) return embedHtml(link, sourceAttributes(start, end), commentsDeclared(context.forms));
         const label = link.alias ?? link.target;
+        const shown = mayHide(label) ? shownText(label, context.forms).trim() : label;
         const data = ` data-wikilink-page="${escapeHtml(link.page)}"`
           + (link.heading ? ` data-wikilink-heading="${escapeHtml(link.heading)}"` : "")
           + (link.block ? ` data-wikilink-block="${escapeHtml(link.block)}"` : "");
         let labelFrom = link.alias !== null ? row.indexOf("|", link.innerFrom) + 1 : link.innerFrom;
         if (link.alias !== null) while (labelFrom < link.innerA && /\s/.test(row[labelFrom]!)) labelFrom++;
         const visibleFrom = base + labelFrom;
-        return `<a class="wikilink" href="#"${data}${sourceAttributes(start, end)}><span${sourceAttributes(visibleFrom, visibleFrom + label.length)}>${escapeHtml(label)}</span></a>`;
+        return `<a class="wikilink" href="#"${data}${sourceAttributes(start, end)}><span${sourceAttributes(visibleFrom, visibleFrom + label.length)}>${escapeHtml(shown)}</span></a>`;
       }});
     }
     for (const tag of scanTags(row)) {
@@ -898,11 +1040,6 @@ export function renderInline(context: MarkdownRenderContext, from: number, to: n
     }
     for (const span of textSpans(row, rowCuts, delimiters)) {
       const start = base + span.from, end = base + span.to;
-      // Un commento resta nel file e non nella resa (`fub:comments`).
-      if (span.name === "fub:comments") {
-        pieces.push({ from: start, to: end, priority: 4, html: () => "" });
-        continue;
-      }
       pieces.push({ from: start, to: end, html: () => `<mark class="inline-highlight"${sourceAttributes(start, end)}>${renderInline(context, base + span.contentFrom, base + span.contentTo, root, true)}</mark>` });
     }
     lineFrom = lineTo + 1;
@@ -911,7 +1048,11 @@ export function renderInline(context: MarkdownRenderContext, from: number, to: n
   let position = from;
   let html = "";
   for (const piece of pieces) {
-    if (piece.from < position || piece.to > to) continue;
+    if (piece.from < position || piece.to > to) {
+      // Un commento che comincia dentro ciò che è già reso nasconde il resto.
+      if (piece.hides && piece.from < position) position = Math.max(position, piece.to);
+      continue;
+    }
     html += text(context, position, piece.from) + piece.html();
     position = piece.to;
   }

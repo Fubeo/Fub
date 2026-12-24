@@ -755,7 +755,10 @@ fn a_rule_inline_enters_in_the_label_of_a_link() {
 /// Una regola in riga cerca soltanto dentro un testo del modello: non contiene
 /// e non attraversa un inline del provider, e ciò che trova non è più testo per
 /// la regola che viene dopo. La Lettura e l'anteprima dal vivo della shell
-/// leggono evidenziati e commenti con questa regola (`textSpans`).
+/// leggono gli evidenziati con questa regola (`textSpans`).
+///
+/// I commenti no: ciò che l'autore scrive per sé non si mostra mai, e l'anteprima
+/// accoppia i suoi `%%` su tutta la riga del modello (`hidden.rs`).
 #[test]
 fn an_inline_rule_does_not_cross_an_inline_of_the_provider() {
     let v = Vault::new();
@@ -770,29 +773,17 @@ fn an_inline_rule_does_not_cross_an_inline_of_the_provider() {
             "==a ^[b== c] z",
             "==a <sup class=\"footnote-inline\" data-label=\"b== c\">b== c</sup> z",
         ),
-        (
-            "%%a #b c%% z",
-            "%%a <span class=\"tag\" data-tag=\"b\">#b</span> c%% z",
-        ),
-        (
-            "%%a [[b]] c%% z",
-            "%%a <a class=\"wikilink\" data-wikilink-page=\"b\" href=\"#\">b</a> c%% z",
-        ),
+        ("%%a #b c%% z", " z"),
+        ("%%a [[b]] c%% z", " z"),
         // In ogni pezzo di testo la regola cerca di nuovo.
         (
             "==a *b* c== d== z",
             "==a <em>b</em> c<span class=\"inline-highlight\"> d</span> z",
         ),
-        // L'evidenziato viene prima del commento, e ciò che prende non è più
-        // testo per lui.
-        (
-            "%%a ==b== c%% z",
-            "%%a <span class=\"inline-highlight\">b</span> c%% z",
-        ),
-        (
-            "==a %%b%% c== z",
-            "<span class=\"inline-highlight\">a %%b%% c</span> z",
-        ),
+        // Il commento viene prima dell'evidenziato: ciò che ha dentro non è
+        // testo per lui, e uno dentro un evidenziato lo spezza.
+        ("%%a ==b== c%% z", " z"),
+        ("==a %%b%% c== z", "==a  c== z"),
     ];
     for (index, (source, _)) in cases.iter().enumerate() {
         v.put(&format!("r{index}.md"), &format!("{source}\n"));

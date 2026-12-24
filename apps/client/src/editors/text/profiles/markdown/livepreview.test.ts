@@ -438,12 +438,21 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
     expect(decorate(doc, [1])).toEqual([{ from: 2, to: 17, kind: "highlight", data: "comment" }]);
   });
 
-  it("un commento non contiene un wikilink o un tag: come nel provider, non c'è", () => {
-    const doc = "a %%[[Nota]] #tag%% b";
-    expect(ofKind(decorate(doc), "hide").map((d) => [d.from, d.to])).toEqual([[4, 6], [10, 12]]);
-    expect(ofKind(decorate(doc), "wikilink").map((d) => [d.from, d.to])).toEqual([[6, 10]]);
-    expect(ofKind(decorate(doc), "tag").map((d) => [d.from, d.to])).toEqual([[13, 17]]);
-    expect(ofKind(decorate(doc, [1]), "highlight")).toEqual([]);
+  it("un commento nasconde tutto ciò che ha dentro; aperto, tiene i suoi tag e i suoi link", () => {
+    const doc = "a %%[[Nota]] #tag **g** $x$%% b";
+    expect(decorate(doc)).toEqual([{ from: 2, to: 29, kind: "hide" }]);
+    const open = decorate(doc, [1]);
+    expect(ofKind(open, "highlight")).toEqual([{ from: 2, to: 29, kind: "highlight", data: "comment" }]);
+    expect(ofKind(open, "wikilink").map((d) => [d.from, d.to])).toEqual([[6, 10]]);
+    expect(ofKind(open, "tag").map((d) => [d.from, d.to])).toEqual([[13, 17]]);
+  });
+
+  it("un commento su più righe si nasconde riga per riga, e si mostra intero", () => {
+    const doc = "a %%uno #x\ndue%% b\nfine";
+    expect(decorate(doc)).toEqual([{ from: 2, to: 10, kind: "hide" }, { from: 11, to: 16, kind: "hide" }]);
+    expect(ofKind(decorate(doc, [2]), "highlight").map((d) => [d.from, d.to])).toEqual([[2, 10], [11, 16]]);
+    // Il `>` della seconda riga è della citazione, non del commento.
+    expect(ofKind(decorate("> a %%uno #x\n> due%% b"), "hide").map((d) => [d.from, d.to])).toContainEqual([15, 20]);
   });
 
   it("una formula in riga diventa widget fuori dalla riga attiva, non dentro il codice", () => {
@@ -495,11 +504,11 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
     expect(decorate("https://e.it/$x c$ y")).toEqual([{ from: 13, to: 18, kind: "math", data: "x c" }]);
   });
 
-  it("un wikilink aperto prima vince sulla formula; un evidenziato o un commento non la attraversano", () => {
-    // Come nel provider: evidenziato e commento stanno in un testo del
-    // modello, e la formula non lo è.
+  it("un wikilink aperto prima vince sulla formula; un evidenziato non la attraversa, un commento la nasconde", () => {
+    // Come nel provider: un evidenziato sta in un testo del modello, e la
+    // formula non lo è.
     expect(decorate("==a $b== c$ y")).toEqual([{ from: 4, to: 11, kind: "math", data: "b== c" }]);
-    expect(decorate("%%a $b$ c%% y")).toEqual([{ from: 4, to: 7, kind: "math", data: "b" }]);
+    expect(decorate("%%a $b$ c%% y")).toEqual([{ from: 0, to: 11, kind: "hide" }]);
     expect(decorate("==a $b$ c== y")).toEqual([{ from: 4, to: 7, kind: "math", data: "b" }]);
     expect(decorate("$a ==b$ c $d== e$ y").map((d) => [d.kind, d.data])).toEqual([["math", "a ==b"], ["math", "d== e"]]);
     // Un wikilink e un'immagine non leggono la formula che racchiudono.
@@ -552,14 +561,14 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
       ["==a <b>x</b> c== z", "==a <b>x</b> c== z"],
       ["==a [^1] c== z\n\n[^1]: n", "==a ^(1)^ c== z"],
       ["==a [^no] c== z", "==a [^no] c== z"],
-      ["%%a *b* c%% z", "%%a *b* c%% z"],
+      ["%%a *b* c%% z", " z"],
       ["*a %%b* c%% z", "*a %%b* c%% z"],
       ["%%a *b%% c* z", "%%a *b%% c* z"],
-      ["%%a [[b]] c%% z", "%%a [[b]] c%% z"],
+      ["%%a [[b]] c%% z", " z"],
       ["[[a %%b]] c%% z", "[[a %%b]] c%% z"],
       ["%%a [[b%% c]] z", "%%a [[b%% c]] z"],
-      ["%%a $b$ c%% z", "%%a $b$ c%% z"],
-      ["%%a #b c%% z", "%%a #b c%% z"],
+      ["%%a $b$ c%% z", " z"],
+      ["%%a #b c%% z", " z"],
       ["^[a $b] c$ z", "^[a $b] c$ z"],
       ["^[a](u) z", "^[a] z"],
       ["==a ^[b== c] z", "==a ^[b== c] z"],
@@ -572,9 +581,9 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
       ["[==a==](u) z", "[=(a)=] z"],
       ["==a *b* c== d== z", "==a *b* c=( d)= z"],
       ["==a\nb== c== z", "==a\nb=( c)= z"],
-      ["==a %%b%% c== z", "=(a %%b%% c)= z"],
-      ["%%a ==b== c%% z", "%%a =(b)= c%% z"],
-      ["==a %%b== c%% z", "=(a %%b)= c%% z"],
+      ["==a %%b%% c== z", "==a  c== z"],
+      ["%%a ==b== c%% z", " z"],
+      ["==a %%b== c%% z", "==a  z"],
       ["[[a$]] ==b$ c== z", "[[a$]] =(b$ c)= z"],
       ["*a ==b `c` d== e* z", "*a ==b c d== e* z"],
       ["==a *b== $c* d$ z", "=(a *b)= $c* d$ z"],

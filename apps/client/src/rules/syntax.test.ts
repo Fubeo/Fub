@@ -20,8 +20,8 @@ import { MARKDOWN_SYNTAX } from "./syntax.generated";
 describe("la dichiarazione, interpretata", () => {
   it("`==` e `%%` non sono scritti nella shell: vengono dai trigger di HighlightRule e CommentRule", () => {
     expect(inlineDelimiters()).toEqual([
-      { name: "fub:highlight", open: "==", close: "==" },
       { name: "fub:comments", open: "%%", close: "%%" },
+      { name: "fub:highlight", open: "==", close: "==" },
     ]);
     // E la prova che è *generato* e non copiato: cambiando la dichiarazione
     // cambia il risultato, senza toccare una riga di questo modulo.
@@ -82,10 +82,10 @@ describe("i tratti dentro un testo del modello", () => {
     expect(t("==a== ==b== ==c==", [{ from: 0, to: 11 }, { from: 2, to: 3 }])).toEqual([["highlight", 12, 17, 14, 15]]);
   });
 
-  it("l'evidenziato si cerca prima del commento, e ciò che trova non è più testo", () => {
-    expect(t("%%a ==b== c%% z", [])).toEqual([["highlight", 4, 9, 6, 7]]);
-    expect(t("==a %%b%% c== z", [])).toEqual([["highlight", 0, 13, 2, 11]]);
-    expect(t("==a %%b== c %%d%%", [])).toEqual([["highlight", 0, 9, 2, 7], ["comments", 12, 17, 14, 15]]);
+  it("il commento si cerca prima dell'evidenziato, e ciò che trova non è più testo", () => {
+    expect(t("%%a ==b== c%% z", [])).toEqual([["comments", 0, 13, 2, 11]]);
+    expect(t("==a %%b%% c== z", [])).toEqual([["comments", 4, 9, 6, 7]]);
+    expect(t("==a== %%d%%", [])).toEqual([["highlight", 0, 5, 2, 3], ["comments", 6, 11, 8, 9]]);
   });
 });
 

@@ -251,6 +251,40 @@ struct Acc {
     slugs: HeadingSlugs,
 }
 
+/// I segni di commento che il modello non dice, letti dall'albero di comrak.
+pub(crate) struct Marks {
+    /// Quanti `%%` stanno nel codice, dove sono testo.
+    pub(crate) in_code: usize,
+    /// Il titolo di un link ne ha uno senza compagno.
+    pub(crate) lone_in_a_title: bool,
+}
+
+pub(crate) fn marks(source: &str) -> Marks {
+    use crate::hidden::{lone_mark, MARK};
+    let arena = Arena::new();
+    let options = build_options(&ParseContext::obsidian("n.md"));
+    let root = comrak::parse_document(&arena, text_policy::strip_bom(source), &options);
+    code_beats_dollars(&arena, root, source, &options);
+    let mut marks = Marks {
+        in_code: 0,
+        lone_in_a_title: false,
+    };
+    for node in root.descendants() {
+        match &node.data.borrow().value {
+            NodeValue::Code(code) => marks.in_code += code.literal.matches(MARK).count(),
+            NodeValue::CodeBlock(code) => {
+                marks.in_code +=
+                    code.info.matches(MARK).count() + code.literal.matches(MARK).count();
+            }
+            NodeValue::Link(link) | NodeValue::Image(link) => {
+                marks.lone_in_a_title |= lone_mark(&link.title);
+            }
+            _ => {}
+        }
+    }
+    marks
+}
+
 pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel, FormatError> {
     // `offsets` sulla sorgente **intera** — è lì che vivono gli `Span` — e a
     // comrak la vista senza BOM, perché per lui un `U+FEFF` in testa sarebbe
@@ -436,6 +470,22 @@ fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &m
     }
 }
 
+/// Il titolo di un riquadro com'è scritto dopo `[!tipo]`.
+fn written_title<'a>(source: &'a str, span: Span, title: &str) -> Option<&'a str> {
+    let line = source.get(span.start..)?.lines().next()?;
+    let (_, after) = line.split_once("[!")?;
+    let (_, after) = after.split_once(']')?;
+    [after, after.trim_start_matches(['-', '+'])]
+        .into_iter()
+        .map(str::trim)
+        .find(|written| decoded(written).trim() == title.trim())
+}
+
+/// Un pezzo di sorgente come testo: escape ed entità sciolti.
+pub(crate) fn decoded(text: &str) -> String {
+    decode_segment(text, text, 0)
+}
+
 mod blocks;
 mod comments;
 mod definition_text;
@@ -452,7 +502,7 @@ use blocks::{
 use definition_text::{contains_span, definitions_from_slice, insert_definitions};
 use definitions::{recover_definitions, Definition};
 use frontmatter::{frontmatter_verbatim, parse_frontmatter};
-use html_entities::{decode_segment, under_escape};
+use html_entities::{decode_segment, entity, under_escape};
 use inlines::{convert_inlines, is_escaped};
 use spans::{
     clipped_after_sibling, clipped_to_child, lone_anchor, set_anchor, sourcepos_span, span_of,
@@ -623,12 +673,15 @@ fn convert_block<'a>(
         NodeValue::Alert(alert) => {
             let blocks = convert_block_children(node, source, offsets, ctx, acc, down);
             let kind = format!("{:?}", alert.alert_type).to_lowercase();
-            Some(custom(
-                custom_kind::CALLOUT,
-                serde_json::json!({ "type": kind, "title": alert.title }),
-                blocks,
-                span,
-            ))
+            let mut attrs = serde_json::json!({ "type": kind, "title": alert.title });
+            // Con un `%%` il titolo decodificato non dice più che cosa sia
+            // codice, escape o commento: accanto ne resta la sorgente.
+            if let Some(title) = alert.title.as_deref().filter(|t| t.contains("%%")) {
+                if let Some(written) = written_title(source, span, title) {
+                    attrs["source"] = written.into();
+                }
+            }
+            Some(custom(custom_kind::CALLOUT, attrs, blocks, span))
         }
         NodeValue::Table(t) => Some(convert_table(
             node,
