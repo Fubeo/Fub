@@ -13,6 +13,7 @@
 import type { Layout, LayoutNode, PaneState, Tab } from "./layout";
 import { parseLayout } from "./layout";
 import { asRecord } from "./guard";
+import { openVaultRoot } from "./store";
 import { loadWorkspaces, saveWorkspace, workspaceLoadSnapshot } from "./workspaces";
 
 /// Uno spazio tradotto, o le ragioni per cui non lo è.
@@ -87,13 +88,15 @@ export function translateObsidianWorkspaces(named: unknown): WorkspaceTranslatio
   });
 }
 
-/// Traduce e scrive fra i workspace del vault aperto.
-export async function importObsidianWorkspaces(named: unknown): Promise<WorkspaceImport> {
+/// Traduce e scrive fra i workspace di `vault`. `null` se, letti quelli che ha, il
+/// vault aperto è già un altro: non si scrive.
+export async function importObsidianWorkspaces(named: unknown, vault = openVaultRoot()): Promise<WorkspaceImport | null> {
   const spaces = translateObsidianWorkspaces(named);
   const out: WorkspaceImport = { added: 0, same: 0, lost: [], refused: false };
   if (spaces.length === 0) return out;
   const load = await loadWorkspaces();
-  if (load.kind === "future" || load.kind === "corrupt") {
+  if (vault !== openVaultRoot()) return null;
+  if (load.kind === "future" || load.kind === "corrupt" || load.kind === "failed") {
     return { ...out, lost: spaces.map((s) => s.name), refused: true };
   }
   const snapshot = workspaceLoadSnapshot();

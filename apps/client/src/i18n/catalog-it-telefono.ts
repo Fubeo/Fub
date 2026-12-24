@@ -1018,6 +1018,10 @@ export const IT_TELEFONO = {
 // riga a ogni click, e quattordici righe diverse dicono peggio di una riga
 // con «×14» ciò che è successo — che è la regola di `raccogli`.
 "state.not_remembered": "Non ho potuto ricordare come hai lasciato i pannelli.",
+"state.leave_unsaved":
+  "Il vault non ha risposto in tempo: le ultime modifiche a segnalibri, pannelli e punti di lettura potrebbero non essere salvate.",
+"state.close_unsaved":
+  "Il vault non risponde: le ultime modifiche a segnalibri, pannelli e punti di lettura potrebbero non essere salvate. Chiudi di nuovo per uscire comunque.",
 "organization.unreadable":
   "L'organizzazione del vault non si legge ({reason}): icone, appuntate e ordine di questa sessione non verranno salvati.",
 "organization.not_saved": "Organizzazione non salvata: {reason}",

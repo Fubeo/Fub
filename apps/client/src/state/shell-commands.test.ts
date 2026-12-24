@@ -4,7 +4,13 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../host/ipc", () => ({ api: {} }));
+const disk = vi.hoisted(() => ({ fails: false }));
+vi.mock("../host/ipc", () => ({ api: {
+  viewState: async () => { if (disk.fails) throw new Error("illeggibile"); return null; },
+  setViewState: async () => {},
+} }));
+const notified = vi.hoisted(() => [] as unknown[][]);
+vi.mock("../ui/notify", () => ({ notify: (...args: unknown[]) => notified.push(args) }));
 vi.mock("../host/query", () => ({ resolvedReference: vi.fn() }));
 vi.mock("./document-controller", () => ({ openDocument: vi.fn(async () => true), reveal: vi.fn() }));
 
@@ -26,6 +32,37 @@ describe("il bersaglio web di un segnalibro", () => {
       await openBookmarkTarget({ k: "web", url });
     }
     expect(opened).toEqual(["https://esempio.it/a"]);
+  });
+});
+
+describe("una vista con argomenti in un segnalibro", () => {
+  it("si riapre con i suoi argomenti, da sola e fra le schede", async () => {
+    const { activeTab } = await import("./layout");
+    await openBookmarkTarget({ k: "view", view: "acme:lista", params: { filtro: "x" } });
+    expect(activeTab()).toMatchObject({ k: "view", view: "acme:lista", params: { filtro: "x" } });
+    await openBookmarkTarget({ k: "tabs", tabs: [{ k: "view", view: "acme:lista", params: { filtro: "y" } }] });
+    expect(activeTab()).toMatchObject({ k: "view", view: "acme:lista", params: { filtro: "y" } });
+  });
+});
+
+describe("«Salva come segnalibro» dalla palette", () => {
+  it("dice «salvato» solo se il segnalibro è arrivato sul disco", async () => {
+    const { layout, openIn } = await import("./layout");
+    const { state } = await import("./store");
+    const { t } = await import("../i18n/strings");
+    state.vaultRoot = "/vault";
+    openIn(layout.focus, "nota.md", layout);
+    resetShellCommands();
+    mountShellOwnerCommands();
+    const save = allCommands().find((command) => command.id === "shell.bookmarks.save")!;
+    notified.length = 0;
+    disk.fails = true;
+    await save.run!();
+    disk.fails = false;
+    await save.run!();
+    expect(notified).toEqual([[t("bookmarks.save_failed"), "guasto"], [t("bookmarks.saved"), "info"]]);
+    resetShellCommands();
+    state.vaultRoot = "";
   });
 });
 

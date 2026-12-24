@@ -19,7 +19,8 @@ import { t } from "../i18n/strings";
 import { NO_OPTIONS, type SearchOptionName, type SearchOptions } from "../rules/search-options";
 import { deliverOutcome, planLines } from "../ui/palette";
 import { paletteHost } from "../state/palette-host";
-import { addBookmark } from "../state/bookmarks";
+import { openVaultRoot } from "../state/store";
+import { addBookmark, stillInVault } from "../state/bookmarks";
 import { promptText } from "../ui/dialogs";
 import { notify } from "../ui/notify";
 import { Race } from "../ui/race";
@@ -309,8 +310,9 @@ async function saveSearch(query: string): Promise<void> {
     notify(t("search.save.empty"), "info");
     return;
   }
+  const vault = openVaultRoot();
   const title = await promptText({ title: t("search.save"), label: t("bookmarks.name_title"), value: query });
-  if (title === null) return;
-  if (addBookmark(title, { k: "search", query })) notify(t("search.save.done"), "info");
+  if (title === null || !stillInVault(vault)) return;
+  if (await addBookmark(title, { k: "search", query })) notify(t("search.save.done"), "info");
   else notify(t("bookmarks.save_failed"), "guasto");
 }

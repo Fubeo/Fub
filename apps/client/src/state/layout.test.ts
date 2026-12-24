@@ -6,7 +6,7 @@
 // fa di un file di stato che dice una cosa che non si può disegnare. Sono le
 // tre cose che, sbagliate, si manifestano come «la finestra è strana» tre avvii
 // dopo, cioè nel modo più difficile da ricondurre alla causa.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyChromePrefs, CHROME_PANES_MAX_KEY } from "./chrome-prefs";
 import {
   setLook,
@@ -49,14 +49,15 @@ import {
   type Tab,
   type SplitNode,
 } from "./layout";
+import { settleStateWrites, state } from "./store";
 
 const viewState = vi.fn();
 const setViewState = vi.fn();
 
 vi.mock("../host/ipc", () => ({
   api: {
-    viewState: (key: string) => viewState(key),
-    setViewState: (key: string, value: unknown) => setViewState(key, value),
+    viewState: (...args: unknown[]) => viewState(...args),
+    setViewState: (...args: unknown[]) => setViewState(...args),
   },
 }));
 
@@ -1041,5 +1042,43 @@ describe("una linguetta rilasciata sul bordo di un foglio", () => {
     expect(splitWithTab(other, 0, "main", "top", l)).not.toBeNull();
     expect(documents(l.panes[other]!)).toEqual([]);
     expect(panes(l)).toHaveLength(3);
+  });
+});
+
+describe("la finestra di un vault che si sta ancora leggendo", () => {
+  const saved = (doc: string): Layout => {
+    const l = defaultLayout();
+    openIn(l.focus, doc, l);
+    return l;
+  };
+  afterEach(() => { state.vaultRoot = ""; });
+
+  it("la disposizione del vault di prima non si scrive in questo", async () => {
+    let answer = (_: unknown) => {};
+    let mode = (_: unknown) => {};
+    state.vaultRoot = "/B";
+    viewState.mockImplementation((key: string) => new Promise((done) => { if (key === "layout") answer = done; else mode = done; }));
+    const loading = loadLayout();
+    openIn(layout.focus, "di-a.md");
+    answer(saved("di-b.md"));
+    await new Promise((done) => setTimeout(done, 0));
+    mode(null);
+    await loading;
+    await settleStateWrites("/B");
+    expect(setViewState).not.toHaveBeenCalled();
+    expect(documents(layout.panes[layout.focus]!)).toEqual(["di-b.md"]);
+    openIn(layout.focus, "nuova.md");
+    await settleStateWrites("/B");
+    expect(setViewState).toHaveBeenCalledTimes(1);
+  });
+
+  it("una disposizione che non si è letta non si copre", async () => {
+    state.vaultRoot = "/B";
+    viewState.mockRejectedValue(new Error("illeggibile"));
+    await loadLayout();
+    expect(documents(layout.panes[layout.focus]!)).toEqual([]);
+    openIn(layout.focus, "nuova.md");
+    await settleStateWrites("/B");
+    expect(setViewState).not.toHaveBeenCalled();
   });
 });

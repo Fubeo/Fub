@@ -9,7 +9,7 @@ import { t } from "../i18n/strings";
 import { openDocument, openFromView } from "../state/document-controller-open";
 import { reveal, runEditorAction } from "../state/document-controller-modes";
 import { EDITOR_ACTION_NS, editorActionOf, editorActionParams } from "../editors/core/editor-actions";
-import { state } from "../state/store";
+import { openVaultRoot, state } from "../state/store";
 import { searchFor } from "../state/search-port";
 import { errorText } from "../host/errors";
 import { notify } from "./notify";
@@ -96,7 +96,11 @@ export function takeNoticeAfterReload(): string | null {
 /// non ha il suo ramo.
 export type ShellIntent = Exclude<ViewUpdate, { kind: "replace" } | { kind: "patch" }> | CommandEffect;
 
-export async function applyIntent(intent: ShellIntent): Promise<void> {
+/// Esegue un intento della shell.
+///
+/// `vault` è quello del gesto che l'ha dato: un comando può rispondere quando la
+/// finestra ne ha già aperto un altro.
+export async function applyIntent(intent: ShellIntent, vault = openVaultRoot()): Promise<void> {
   switch (intent.kind) {
     case "navigate":
       // Da una view (`doc_id`) la nota si apre accanto alla view; da un
@@ -138,9 +142,10 @@ export async function applyIntent(intent: ShellIntent): Promise<void> {
         break;
       }
       if (intent.ns === OBSIDIAN_IMPORTED_NS) {
-        await importBookmarks(intent.payload);
-        await importSnippets(intent.payload);
-        await importWorkspaces(intent.payload);
+        // Il primo che trova un altro vault aperto si ferma, lo dice, e ferma gli altri.
+        await importBookmarks(intent.payload, vault)
+          && await importSnippets(intent.payload, vault)
+          && await importWorkspaces(intent.payload, vault);
         break;
       }
       if (intent.ns === VAULT_RESTORED_NS) {
@@ -207,14 +212,25 @@ function openPage(payload: unknown): void {
   openWebLink(url, false);
 }
 
-/// I segnalibri di un import da Obsidian. Un esito senza segnalibri (il file
+/// Se l'import da Obsidian cominciato in `vault` può ancora scriverci; altrimenti
+/// lo dice. Si chiede dopo ogni attesa.
+async function importStillIn(vault: string | undefined): Promise<boolean> {
+  const { stillInVault } = await import("../state/bookmarks");
+  return stillInVault(vault, "intent.import_stopped");
+}
+
+/// I segnalibri di un import da Obsidian. Falso se ci si è fermati. Un esito senza segnalibri (il file
 /// non c'è) non dice niente: l'avviso delle impostazioni è già arrivato.
-async function importBookmarks(payload: unknown): Promise<void> {
+async function importBookmarks(payload: unknown, vault: string | undefined): Promise<boolean> {
   const items = (payload as { bookmarks?: unknown } | null)?.bookmarks;
-  if (!Array.isArray(items) || items.length === 0) return;
+  if (!Array.isArray(items) || items.length === 0) return true;
   const { importObsidianBookmarks } = await import("../state/obsidian-bookmarks");
+  if (!await importStillIn(vault)) return false;
   const done = await importObsidianBookmarks(items);
-  if (done.refused) notify(t("bookmarks.save_failed"), "guasto");
+  if (done.refused) {
+    notify(t("bookmarks.import_failed"), "guasto");
+    return true;
+  }
   const lost = done.lost.length ? done.lost.join(", ") : "";
   notify(
     t(lost ? "bookmarks.imported_lost" : "bookmarks.imported", { added: done.added, same: done.same, lost }),
@@ -222,20 +238,24 @@ async function importBookmarks(payload: unknown): Promise<void> {
   );
   if (done.added > 0) {
     const { openBookmarksPanel } = await import("../state/bookmarks-ui");
-    openBookmarksPanel();
+    // Il pannello mostrerebbe quelli dell'altro vault.
+    if (vault === openVaultRoot()) openBookmarksPanel();
   }
+  return true;
 }
 
 /// I frammenti CSS di un import da Obsidian, con lo stesso silenzio quando
 /// non ce ne sono.
-async function importSnippets(payload: unknown): Promise<void> {
+async function importSnippets(payload: unknown, vault: string | undefined): Promise<boolean> {
   const snippets = (payload as { snippets?: { files?: unknown; enabled?: unknown } } | null)?.snippets;
   const files = Array.isArray(snippets?.files) ? snippets.files : [];
   const enabled = Array.isArray(snippets?.enabled) ? snippets.enabled : [];
-  if (files.length === 0 && enabled.length === 0) return;
+  if (files.length === 0 && enabled.length === 0) return true;
   const { importObsidianSnippets } = await import("../theme/snippets");
+  if (!await importStillIn(vault)) return false;
   try {
-    const done = await importObsidianSnippets(snippets);
+    const done = await importObsidianSnippets(snippets, vault);
+    if (!done) return importStillIn(vault);
     const lost = done.lost.join(", ");
     notify(
       t(lost ? "settings.css.imported_lost" : "settings.css.imported", { added: done.added, on: done.on, same: done.same, lost }),
@@ -244,17 +264,21 @@ async function importSnippets(payload: unknown): Promise<void> {
   } catch (error) {
     notify(t("settings.css.import_failed", { reason: errorText(error) }), "guasto");
   }
+  return true;
 }
 
 /// Gli spazi di lavoro di un import da Obsidian, con lo stesso silenzio.
-async function importWorkspaces(payload: unknown): Promise<void> {
+async function importWorkspaces(payload: unknown, vault: string | undefined): Promise<boolean> {
   const named = (payload as { workspaces?: unknown } | null)?.workspaces;
-  if (!named || typeof named !== "object" || Object.keys(named).length === 0) return;
+  if (!named || typeof named !== "object" || Object.keys(named).length === 0) return true;
   const { importObsidianWorkspaces } = await import("../state/obsidian-workspaces");
-  const done = await importObsidianWorkspaces(named);
+  if (!await importStillIn(vault)) return false;
+  const done = await importObsidianWorkspaces(named, vault);
+  if (!done) return importStillIn(vault);
   if (done.refused) notify(t("workspaces.save_failed"), "guasto");
   const lost = done.lost.join(", ");
   notify(t(lost ? "workspaces.imported_lost" : "workspaces.imported", { added: done.added, same: done.same, lost }), "info");
+  return true;
 }
 
 /// Un'azione dell'editor chiesta da un comando (la barra di formattazione

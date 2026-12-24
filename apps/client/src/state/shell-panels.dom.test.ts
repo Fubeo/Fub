@@ -9,13 +9,13 @@ const fake = vi.hoisted(() => {
     listeners.set(event, set);
     return () => set.delete(callback);
   });
-  return { listeners, on, loadBookmarks: vi.fn(), loadWorkspaces: vi.fn() };
+  return { listeners, on, loadBookmarks: vi.fn(), shown: { kind: "empty" }, loadWorkspaces: vi.fn() };
 });
 vi.mock("./store", () => ({ on: fake.on, state: { expanded: new Set(), activeSpace: null } }));
 vi.mock("./kernel", () => ({ onEvent: () => () => {} }));
 vi.mock("./layout", () => ({ layout: { focus: "main", panes: { main: { tabs: [] } } }, pane: () => null,
   activeTab: () => null, documents: () => [] }));
-vi.mock("./bookmarks", () => ({ loadBookmarks: fake.loadBookmarks, bookmarkLoadSnapshot: () => ({ kind: "empty" }),
+vi.mock("./bookmarks", () => ({ loadBookmarks: fake.loadBookmarks, bookmarkLoadSnapshot: () => fake.shown,
   listBookmarks: () => [], listGroups: () => [] }));
 vi.mock("./workspaces", () => ({ loadWorkspaces: fake.loadWorkspaces,
   workspaceLoadSnapshot: () => ({ kind: "empty" }) }));
@@ -121,6 +121,32 @@ function closedDrawer() {
   });
   return { open, reveal, teardown };
 }
+
+describe("un elenco di segnalibri che non si è potuto leggere", () => {
+  it("non si mostra come vuoto: lo si dice, e «Riprova» rilegge", async () => {
+    document.body.innerHTML = '<aside id="sidebar"></aside>';
+    fake.shown = { kind: "failed" };
+    fake.loadBookmarks.mockResolvedValue({ kind: "failed" });
+    const life = openLifetime();
+    try {
+      mountBookmarksPanel(life);
+      openBookmarksPanel();
+      await vi.waitFor(() => expect(document.querySelector("#bookmarks-panel [role=status]")?.textContent).toBe("bookmarks.unread"));
+      const panel = document.getElementById("bookmarks-panel")!;
+      expect(panel.textContent).not.toContain("bookmarks.empty");
+      const retry = [...panel.querySelectorAll("button")].find((button) => button.textContent === "app.retry")!;
+      fake.shown = { kind: "empty" };
+      fake.loadBookmarks.mockClear();
+      retry.click();
+      await vi.waitFor(() => expect(panel.textContent).toContain("bookmarks.empty"));
+      expect(fake.loadBookmarks).toHaveBeenCalled();
+      expect(panel.textContent).not.toContain("bookmarks.unread");
+    } finally {
+      fake.shown = { kind: "empty" };
+      life.close();
+    }
+  });
+});
 
 // Segnalibri e workspace stanno nella barra laterale: a finestra stretta e sul
 // telefono la barra è un cassetto chiuso, e un comando che li mostra senza

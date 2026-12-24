@@ -21,6 +21,7 @@ import { errorText } from "../host/errors";
 import { CoalescingQueue } from "../ui/race";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
+import { inTime, LEAVE_WAIT_MS } from "./document-session-held";
 
 // --- i segnali --------------------------------------------------------------
 //
@@ -285,9 +286,9 @@ export const state: ShellState = {
 // era rimasti (o potarlo quando si dimentica un vault) non poteva. Ora passano
 // dalla stessa porta di tutto il resto, e il file è del kernel.
 //
-// **Il vault non è più nella chiave.** Non serve comporlo: lo store lo mette
-// come prima chiave da sé, ed è anche più corretto — `state.vaultRoot` è la
-// stringa che la shell ha in mano, il root canonico lo conosce il backend.
+// **Il vault non è nella chiave**, ma ogni chiamata lo nomina: una coda può
+// partire, e una risposta arrivare, quando la finestra ne ha già aperto un altro,
+// e senza nome l'host risponderebbe con quello.
 //
 // La **modalità** stava qui, e adesso non più: da quando i riquadri sono N è di
 // ciascuno, e vive dentro il layout (`state/layout.ts`) insieme alle linguetta. La
@@ -299,42 +300,253 @@ export const state: ShellState = {
 // layout, che è l'unico a scriverla: il criterio è *chi la possiede*, non *dove
 // sta la funzione che legge*.
 
+/// Come si ricorda una cosa di un vault.
+interface MemoryShape<T> {
+  readonly key: string;
+  /// Ciò che sta sul disco (`null` se non c'è niente) come valore.
+  parse(saved: unknown): T | Promise<T>;
+  /// Il valore come si scrive; `null` lo dimentica.
+  toDisk(value: T): unknown;
+  /// Il valore del vault aperto è questo. `late` se arriva dopo l'apertura.
+  apply(value: T, late: boolean): void;
+  /// Ciò che si è letto insieme a ciò che si è fatto prima di leggerlo. Senza,
+  /// un gesto fatto prima della lettura non si salva.
+  join?(saved: T, early: T): T;
+  /// Una scrittura non riuscita, o la lettura che la impedisce.
+  failed?(error: unknown): void;
+}
+
+/// Un vault, da quando vi si entra a quando se ne apre un altro.
+interface MemoryVisit<T> {
+  readonly vault: string | undefined;
+  /// Il valore di questo vault si è letto: da qui si può scrivere.
+  known: boolean;
+  /// L'ultimo valore letto o chiesto qui; `null` se ancora nessuno.
+  last: { value: T } | null;
+  early: { value: T } | null;
+  /// Ciò che una permanenza di prima nello stesso vault non ha fatto in tempo a unire.
+  inherited: { value: T } | null;
+  reading: Promise<boolean> | null;
+  saves: number;
+  error: unknown;
+  told: boolean;
+}
+
+/// Una cosa ricordata per vault, con una regola sola: **di un vault non si scrive
+/// niente finché non si è letto il suo valore**. Prima, ciò che la finestra tiene
+/// è del vault di prima, o è il predefinito di una lettura fallita, e scritto
+/// coprirebbe quello vero. Un gesto fatto intanto si unisce a ciò che si legge
+/// (`join`) e va nel **suo** vault, anche se la finestra ne ha aperto un altro;
+/// dopo una lettura fallita lo stesso gesto la riprova.
+///
+/// Di ogni vault conta **l'ultima permanenza**: la lettura di una di prima, se
+/// arriva tardi, non si applica e non si scrive, e ciò che aspettava di unire
+/// passa alla nuova. Una scrittura ancora in volo **è** il valore del vault: chi
+/// vi rientra parte da lei senza aspettarla, così un host che tace non tiene
+/// l'apertura; le scritture dopo le stanno dietro nella coda.
+///
+/// Legge e scrive con `readStateStrict` e `writeStateStrict`: aggiunge solo
+/// l'attesa. Senza un vault aperto e senza letture in corso scrive subito.
+export class VaultMemory<T> {
+  readonly #shape: MemoryShape<T>;
+  #visit: MemoryVisit<T> | null = null;
+  readonly #latest = new Map<string | undefined, MemoryVisit<T>>();
+  readonly #writes = new Map<string | undefined, { readonly saved: unknown }>();
+
+  constructor(shape: MemoryShape<T>) {
+    this.#shape = shape;
+  }
+
+  /// Si entra nel vault aperto: il suo valore si legge da capo. Falso se non si è letto.
+  open(): Promise<boolean> {
+    const visit = this.#enter(false);
+    const reading = this.#read(visit, false);
+    if (visit.inherited) void trackStateWrite(visit.vault, reading);
+    return reading;
+  }
+
+  /// Rilegge il valore del vault aperto. Se non riesce resta quello di prima.
+  async read(): Promise<void> {
+    await this.#read(this.#here(), true);
+  }
+
+  /// Il valore del vault aperto, se si è letto o chiesto qualcosa.
+  current(): T | undefined {
+    return this.#here().last?.value;
+  }
+
+  save(value: T): void {
+    const visit = this.#here();
+    visit.last = { value };
+    if (visit.known) {
+      this.#write(visit, value);
+    } else if (this.#shape.join) {
+      visit.early = { value };
+      void trackStateWrite(visit.vault, this.#read(visit, true));
+    } else if (!visit.reading) {
+      this.#tell(visit);
+    }
+  }
+
+  #enter(known: boolean): MemoryVisit<T> {
+    const vault = openVaultRoot();
+    const before = this.#latest.get(vault);
+    const visit: MemoryVisit<T> = {
+      vault, known, last: null, early: null, inherited: before ? this.#unjoined(before) : null,
+      reading: null, saves: 0, error: null, told: false,
+    };
+    this.#latest.set(vault, visit);
+    return this.#visit = visit;
+  }
+
+  /// Ciò che in `visit` si è fatto e non si è ancora unito a ciò che è scritto.
+  #unjoined({ inherited, early }: MemoryVisit<T>): { value: T } | null {
+    const { join } = this.#shape;
+    return inherited && early && join ? { value: join(inherited.value, early.value) } : early ?? inherited;
+  }
+
+  #here(): MemoryVisit<T> {
+    const vault = openVaultRoot();
+    return this.#visit?.vault === vault && this.#visit ? this.#visit : this.#enter(vault === undefined);
+  }
+
+  #read(visit: MemoryVisit<T>, late: boolean): Promise<boolean> {
+    if (visit.reading) return visit.reading;
+    const reading = this.#readNow(visit, late).finally(() => { visit.reading = null; });
+    return visit.reading = reading;
+  }
+
+  async #readNow(visit: MemoryVisit<T>, late: boolean): Promise<boolean> {
+    const { key, parse, join, apply } = this.#shape;
+    const saves = visit.saves;
+    let value: T;
+    try {
+      const writing = this.#writes.get(visit.vault);
+      value = await parse(writing ? structuredClone(writing.saved) : await readStateStrict<unknown>(key, visit.vault));
+    } catch (error) {
+      visit.error = error;
+      if (!visit.known && this.#unjoined(visit) && this.#latest.get(visit.vault) === visit) this.#tell(visit);
+      return visit.known;
+    }
+    // In questo vault si è rientrati: vale ciò che legge la permanenza nuova.
+    if (this.#latest.get(visit.vault) !== visit) return visit.known;
+    // Scritto mentre si leggeva: vale ciò che si è scritto.
+    if (visit.saves !== saves) return true;
+    const early = this.#unjoined(visit);
+    visit.early = visit.inherited = null;
+    visit.known = true;
+    if (early && join) value = join(value, early.value);
+    visit.last = { value };
+    if (this.#visit === visit && visit.vault === openVaultRoot()) apply(value, late);
+    if (early && join) this.#write(visit, value);
+    return true;
+  }
+
+  #write(visit: MemoryVisit<T>, value: T): void {
+    visit.saves += 1;
+    const writing = { saved: this.#shape.toDisk(value) };
+    this.#writes.set(visit.vault, writing);
+    void writeStateStrict(this.#shape.key, writing.saved, visit.vault)
+      .catch((error: unknown) => this.#failed(error))
+      .finally(() => { if (this.#writes.get(visit.vault) === writing) this.#writes.delete(visit.vault); });
+  }
+
+  /// Non si salva perché non si è letto: una volta per permanenza basta.
+  #tell(visit: MemoryVisit<T>): void {
+    if (visit.told) return;
+    visit.told = true;
+    this.#failed(visit.error);
+  }
+
+  #failed(error: unknown): void {
+    if (this.#shape.failed) this.#shape.failed(error);
+    else notify(t("state.not_remembered"), "info");
+  }
+}
+
 const EXPANDED_KEY = "expanded";
 const ACTIVE_SPACE_KEY = "activeSpace";
 const EXPLORER_SORT_KEY = "explorerSort";
 
-export async function loadExplorerSort(): Promise<void> {
-  const saved = await readState<string>(EXPLORER_SORT_KEY);
-  state.explorerSort = EXPLORER_SORTS.find((mode) => mode === saved) ?? "manual";
-}
-
-export function saveExplorerSort(): void {
+const explorerSort = new VaultMemory<ExplorerSort>({
+  key: EXPLORER_SORT_KEY,
+  parse: (saved) => EXPLORER_SORTS.find((mode) => mode === saved) ?? "manual",
   // L'ordine a mano è il predefinito: si dimentica invece di scriverlo.
-  writeState(EXPLORER_SORT_KEY, state.explorerSort === "manual" ? null : state.explorerSort);
-}
+  toDisk: (sort) => (sort === "manual" ? null : sort),
+  join: (_saved, chosen) => chosen,
+  apply: (sort) => { state.explorerSort = sort; },
+});
 
-export async function loadExpanded(): Promise<void> {
-  const saved = await readState<string[]>(EXPANDED_KEY);
-  state.expanded = new Set(Array.isArray(saved) ? saved : []);
-}
-
-export function saveExpanded(): void {
+const expandedFolders = new VaultMemory<string[]>({
+  key: EXPANDED_KEY,
+  parse: (saved) => (Array.isArray(saved) ? saved : []),
   // Nessuna cartella aperta si **dimentica** invece di scrivere una lista vuota:
   // è ciò che significa, e il file non si porta dietro una riga per ogni vault
   // che qualcuno ha aperto e richiuso.
-  writeState(
-    EXPANDED_KEY,
-    state.expanded.size > 0 ? [...state.expanded] : null,
-  );
+  toDisk: (folders) => (folders.length > 0 ? folders : null),
+  join: (saved, opened) => [...new Set([...saved, ...opened])],
+  apply: (folders, late) => {
+    state.expanded = new Set(folders);
+    // L'albero è già disegnato senza queste cartelle.
+    if (late) emit("documents");
+  },
+});
+
+const activeSpace = new VaultMemory<string | null>({
+  key: ACTIVE_SPACE_KEY,
+  parse: (saved) => (typeof saved === "string" ? saved : null),
+  toDisk: (space) => space,
+  join: (_saved, chosen) => chosen,
+  apply: (space) => { state.activeSpace = space; },
+});
+
+// Caricare comincia dal predefinito: ciò che c'era è del vault di prima.
+export async function loadExplorerSort(): Promise<void> {
+  state.explorerSort = "manual";
+  await explorerSort.open();
+}
+
+/// Chi chiede di ricordare come sta l'albero: un gesto sulle sue righe (`tree`),
+/// o la finestra per conto del vault aperto (`vault`).
+type Asker = "tree" | "vault";
+
+/// Falso, e tutto torna com'era, se il gesto era sull'albero del vault di prima.
+/// Vale anche per `saveExpanded` e `saveActiveSpace`.
+export function saveExplorerSort(asker: Asker = "tree"): boolean {
+  if (asker === "tree" && !treeOfOpenVault()) {
+    state.explorerSort = explorerSort.current() ?? "manual";
+    return false;
+  }
+  explorerSort.save(state.explorerSort);
+  return true;
+}
+
+export async function loadExpanded(): Promise<void> {
+  state.expanded = new Set();
+  await expandedFolders.open();
+}
+
+export function saveExpanded(asker: Asker = "tree"): boolean {
+  if (asker === "tree" && !treeOfOpenVault()) {
+    state.expanded = new Set(expandedFolders.current() ?? []);
+    return false;
+  }
+  expandedFolders.save([...state.expanded]);
+  return true;
 }
 
 export async function loadActiveSpace(): Promise<void> {
-  const saved = await readState<string>(ACTIVE_SPACE_KEY);
-  state.activeSpace = typeof saved === "string" ? saved : null;
+  state.activeSpace = null;
+  await activeSpace.open();
 }
 
-export function saveActiveSpace(): void {
-  writeState(ACTIVE_SPACE_KEY, state.activeSpace);
+export function saveActiveSpace(asker: Asker = "tree"): boolean {
+  if (asker === "tree" && !treeOfOpenVault()) {
+    state.activeSpace = activeSpace.current() ?? null;
+    return false;
+  }
+  activeSpace.save(state.activeSpace);
+  return true;
 }
 
 /// Rileggere: **assente non è un errore**, ed è il caso normale del primo avvio.
@@ -342,28 +554,82 @@ export function saveActiveSpace(): void {
 /// non si è potuto leggere — si riparte dal default, che è ciò che la shell
 /// mostrava prima che qualcuno guardasse qualcosa. Perdere lo scroll è meglio di
 /// una shell che non parte.
-export async function readState<T>(key: string): Promise<T | null> {
+///
+/// Chi su ciò che legge **riscrive** (un elenco della persona) usa invece
+/// `readStateStrict`: per lui «non si è letto» e «non c'è niente» sono due cose.
+export async function readState<T>(key: string, vault: string | undefined = openVaultRoot()): Promise<T | null> {
   try {
-    return await api.viewState<T>(key);
+    return await readStateStrict<T>(key, vault);
   } catch {
     return null;
   }
 }
 
-/// Le scritture di stato passano da una coda che **coalesce per chiave**: due
-/// scritture della stessa chiave accavallate sono una scrittura sola, con
-/// l'ultimo valore, e due chiavi diverse non si mettono in coda a vicenda. La
-/// forma sta in `ui/race.ts`, accanto a `Coda` — non qui, perché chi domani
-/// avrà bisogno di «deve arrivare, ma conta solo l'ultimo valore per quella
-/// chiave» la eredita dal posto che tutti attraversano.
+/// Come `readState`, ma una lettura fallita arriva a chi ha chiesto.
+export function readStateStrict<T>(key: string, vault: string | undefined = openVaultRoot()): Promise<T | null> {
+  return api.viewState<T>(key, ...vaultArg(vault));
+}
+
+/// Le scritture di stato passano da una coda che **coalesce per vault e
+/// chiave**: due scritture della stessa chiave accavallate sono una scrittura
+/// sola, con l'ultimo valore; due chiavi diverse, o la stessa in due vault, non
+/// si mettono in coda a vicenda. La forma sta in `ui/race.ts`, accanto a
+/// `Queue` — non qui, perché chi domani avrà bisogno di «deve arrivare, ma conta
+/// solo l'ultimo valore per quella chiave» la eredita dal posto che tutti
+/// attraversano.
 const stateQueue = new CoalescingQueue();
+
+/// Ciò che ogni vault aspetta ancora di scrivere.
+const unsettled = new Map<string, Set<Promise<unknown>>>();
+
+/// Segna `work` come una scrittura di `vault` ancora in corso, finché non finisce:
+/// `settleStateWrites` la aspetta. Serve a chi prima di scrivere legge.
+export function trackStateWrite<T>(vault: string | undefined, work: Promise<T>): Promise<T> {
+  const root = vault ?? "";
+  const pending = unsettled.get(root) ?? new Set<Promise<unknown>>();
+  unsettled.set(root, pending);
+  pending.add(work);
+  const done = () => {
+    pending.delete(work);
+    if (pending.size === 0 && unsettled.get(root) === pending) unsettled.delete(root);
+  };
+  work.then(done, done);
+  return work;
+}
+
+/// Le scritture di `vault` ancora senza risposta, una per una.
+export function waitingWrites(vault: string | undefined): object[] {
+  return [...(unsettled.get(vault ?? "") ?? [])];
+}
+
+/// Aspetta che le scritture chieste in `vault` siano finite, comprese quelle che
+/// arrivano nell'attesa. Si chiama **prima di chiuderlo nell'host**: un vault
+/// chiuso non riceve più niente. Si aspetta al più `ms`: un host che tace non
+/// tiene chi vuole andarsene. Falso se qualcosa è rimasto senza risposta, e chi
+/// ha chiamato lo dice.
+export async function settleStateWrites(vault: string | undefined, ms = LEAVE_WAIT_MS): Promise<boolean> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const pending = unsettled.get(vault ?? "");
+    if (!pending) return true;
+    if (Date.now() >= until) return false;
+    try {
+      await inTime(Promise.allSettled([...pending]), until - Date.now());
+    } catch {
+      return false;
+    }
+  }
+}
 
 /// Ricordare, **senza aspettare**: chi apre una cartella nell'albero non deve
 /// fermarsi per una scrittura su disco.
 ///
+/// Il vault è quello **del momento in cui si chiede**, non quello del momento in
+/// cui il turno arriva: nel mezzo la finestra può averne aperto un altro, e la
+/// disposizione del primo finirebbe nel secondo.
+///
 /// La scrittura passa dalla coda qui sopra: parte appena il turno della sua
-/// chiave arriva, e chi l'ha chiesta può sapere quando è finita — ma non si
-/// ferma ad aspettarla, e un errore resta un avviso, non un'eccezione.
+/// chiave arriva, e un errore resta un avviso, non un'eccezione.
 ///
 /// L'obiezione che teneva questo punto in console era giusta e riguardava il
 /// *testo*, non il canale: nominare la chiave voleva dire un avviso diverso a
@@ -372,12 +638,15 @@ const stateQueue = new CoalescingQueue();
 /// una riga con «×14» — che è esattamente ciò per cui `raccogli` esiste (§10.3).
 /// Il tono è `info`: non si è perso lavoro dell'utente, si è persa la memoria di
 /// come aveva lasciato i pannelli.
-export function writeState(key: string, value: unknown): void {
-  void stateQueue.enqueueByKey(key, () =>
-    api.setViewState(key, value).catch(() => {
-      notify(t("state.not_remembered"), "info");
-    }),
-  );
+export function writeState(key: string, value: unknown, vault: string | undefined = openVaultRoot()): void {
+  writeStateStrict(key, value, vault).catch(() => notify(t("state.not_remembered"), "info"));
+}
+
+/// Come `writeState`, ma chi scrive aspetta l'esito e l'errore è suo: un elenco
+/// della persona non è «come hai lasciato i pannelli».
+export function writeStateStrict(key: string, value: unknown, vault: string | undefined = openVaultRoot()): Promise<void> {
+  return trackStateWrite(vault, stateQueue.enqueueByKey(JSON.stringify([vault ?? "", key]), () =>
+    api.setViewState(key, value, ...vaultArg(vault))));
 }
 
 /// La radice del vault aperto adesso, o `undefined` se nessuno lo è: il **vault
@@ -415,8 +684,24 @@ export function leaveVaultVisit(): void {
 
 /// La finestra è nel vault `root`: da qui `openVaultRoot` nomina lui.
 export function enterVaultVisit(root: string): void {
+  if (state.vaultRoot && state.vaultRoot !== root) treeOfAnother = true;
   state.vaultRoot = root;
   leaving = false;
+}
+
+/// L'albero sullo schermo è ancora quello del vault di prima: fra l'ingresso in
+/// un vault e il suo primo elenco le righe vecchie restano, e si possono premere.
+let treeOfAnother = false;
+
+/// Se le righe dell'albero sono del vault aperto: un gesto su quelle di un altro
+/// non dice niente di questo.
+export function treeOfOpenVault(): boolean {
+  return !treeOfAnother;
+}
+
+/// L'albero disegna un elenco di `vault`.
+export function treeDrawnFor(vault: string | undefined): void {
+  if (vault === openVaultRoot()) treeOfAnother = false;
 }
 
 /// Il vault come **ultimo argomento** di una chiamata, o niente se non c'è: una

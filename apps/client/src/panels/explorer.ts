@@ -26,8 +26,8 @@ import {
 import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./explorer-filter";
 import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
-import { loadOrganization, setOrder } from "../state/organization";
-import { markedDoc, on, saveActiveSpace, saveExpanded, state, vaultVisit } from "../state/store";
+import { loadOrganization, organizationKnown, setOrder } from "../state/organization";
+import { markedDoc, on, saveActiveSpace, saveExpanded, state, treeDrawnFor, vaultVisit } from "../state/store";
 import { openVaultRoot } from "../state/vault";
 import { offerOutside } from "../ui/vault-transfer";
 import {
@@ -590,6 +590,7 @@ export function mountExplorer(lifetime: Lifetime): void {
 const race = new Race();
 
 export async function refreshFromKernel(force = false): Promise<void> {
+  const vault = openVaultRoot();
   await race.last(async (expected) => {
     const [folders, total] = await expected(Promise.all([loadVisible(), visibleTotal()]));
     const expectedItems = [
@@ -600,6 +601,7 @@ export async function refreshFromKernel(force = false): Promise<void> {
     ];
     const newItem: View = { folders, existing: await expected(existingDocuments(expectedItems)), total };
     const signature = signatureOf(newItem, state.explorerSort);
+    treeDrawnFor(vault);
     if (!force && signature === lastSignature) return;
     lastSignature = signature;
     const before = view;
@@ -672,9 +674,9 @@ let renameFocus: { from: string; to: string } | null = null;
 function renderFileList(only: string | null = null): void {
   // Uno spazio rimosso (o la cui cartella non esiste più) non può restare
   // selezionato: si torna a casa senza dire niente.
-  if (state.activeSpace !== null && !state.meta.spaces.includes(state.activeSpace)) {
+  if (state.activeSpace !== null && organizationKnown() && !state.meta.spaces.includes(state.activeSpace)) {
     state.activeSpace = null;
-    saveActiveSpace();
+    saveActiveSpace("vault");
   }
   renderSpaceStrip();
   renderSpaceTitle();
@@ -1018,7 +1020,7 @@ export let selection: TreeSelection | null = null;
 /// (`patchFolder`).
 export function toggleFolder(path: string): void {
   if (!state.expanded.delete(path)) state.expanded.add(path);
-  saveExpanded();
+  if (!saveExpanded()) return void refreshFromKernel(true);
   toggled = path;
   const motion = drag === null ? beginTreeMotion(fileListEl, path, treeLife ?? undefined) : null;
   treeMotion = motion;
@@ -1097,7 +1099,7 @@ async function followActive(): Promise<void> {
     }
   }
   if (opened) {
-    saveExpanded();
+    saveExpanded("vault");
     await refreshFromKernel(true);
   }
   if (state.currentDoc !== doc) return;
@@ -1149,7 +1151,7 @@ async function revealActive(): Promise<void> {
 async function revealPath(path: string, open: boolean): Promise<boolean> {
   if (state.activeSpace !== null && !path.startsWith(`${state.activeSpace}/`)) {
     state.activeSpace = null;
-    saveActiveSpace();
+    saveActiveSpace("vault");
   }
   const root = state.activeSpace ?? "";
   let opened = false;
@@ -1159,14 +1161,14 @@ async function revealPath(path: string, open: boolean): Promise<boolean> {
       opened = true;
     }
   }
-  if (opened) saveExpanded();
+  if (opened) saveExpanded("vault");
   revealSidePanel("sidebar");
   showPanel("files");
   await refreshFromKernel(true);
   const li = entry(path);
   if (!li) {
     // Una cartella che non c'è non resta fra le aperte salvate.
-    if (open && state.expanded.delete(path)) saveExpanded();
+    if (open && state.expanded.delete(path)) saveExpanded("vault");
     return false;
   }
   roving(path);

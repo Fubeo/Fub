@@ -4,9 +4,12 @@
 // entra spento e si nomina, e un id che c'è già non si riscrive.
 import { beforeEach, expect, it, vi } from "vitest";
 
-const machine = vi.hoisted(() => ({ value: '{"version":1,"snippets":[]}', writes: [] as string[] }));
+const machine = vi.hoisted(() => ({ value: '{"version":1,"snippets":[]}', writes: [] as string[], reading: () => {} }));
 vi.mock("../host/query", () => ({
-  settings: async () => [{ spec: { key: "appearance.css-snippets" }, value: machine.value }],
+  settings: async () => {
+    machine.reading();
+    return [{ spec: { key: "appearance.css-snippets" }, value: machine.value }];
+  },
 }));
 vi.mock("../host/ipc", () => ({
   api: {
@@ -19,6 +22,7 @@ vi.mock("../host/ipc", () => ({
 vi.mock("../state/kernel", () => ({ onEvent: () => () => {} }));
 
 const { importObsidianSnippets, obsidianSnippetId } = await import("./snippets");
+const { state } = await import("../state/store");
 
 const PAYLOAD = {
   files: [
@@ -53,6 +57,16 @@ it("chi regge si accende come in Obsidian, chi no entra spento e si nomina", asy
   const again = await importObsidianSnippets(PAYLOAD);
   expect(again).toMatchObject({ added: 0, same: 3 });
   expect(machine.writes).toHaveLength(1);
+});
+
+it("se mentre legge si apre un altro vault si ferma prima di scrivere", async () => {
+  state.vaultRoot = "/A";
+  machine.reading = () => { state.vaultRoot = "/B"; };
+  const done = await importObsidianSnippets(PAYLOAD, "/A");
+  machine.reading = () => {};
+  state.vaultRoot = "";
+  expect(done).toBeNull();
+  expect(machine.writes).toEqual([]);
 });
 
 it("un documento di una versione futura non si riscrive", async () => {

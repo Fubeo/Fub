@@ -15,6 +15,8 @@ const world = vi.hoisted(() => ({
   closeVault: (_root: string): Promise<unknown[]> => Promise.resolve([]),
   openVault: (root: string): Promise<unknown> => Promise.resolve({ root }),
   alive: true,
+  writing: Promise.resolve() as Promise<void>,
+  spots: Promise.resolve() as Promise<void>,
   closed: [] as string[],
   reloads: [] as (string | null)[],
   steps: [] as string[],
@@ -35,6 +37,10 @@ vi.mock("../host/ipc", () => ({
     openVault: (root: string) => {
       world.steps.push(`apre ${root}`);
       return world.openVault(root);
+    },
+    setViewState: async (key: string) => {
+      await world.writing;
+      world.steps.push(`scrive ${key}`);
     },
   },
 }));
@@ -79,7 +85,7 @@ vi.mock("./document-session", () => ({
 }));
 vi.mock("./resume", () => ({
   captureOpenSpots: () => world.steps.push("posti"),
-  flushSpots: () => Promise.resolve(),
+  flushSpots: () => world.spots,
   loadSpots: () => Promise.resolve(),
 }));
 vi.mock("../ui/read-progress", () => ({
@@ -93,9 +99,9 @@ vi.mock("../i18n/strings", async (importOriginal) => ({
 }));
 
 import { reloadExpected } from "./hold-surfaces";
-import { Closing, HeldText } from "./document-session-held";
+import { Closing, HeldText, LEAVE_WAIT_MS } from "./document-session-held";
 import { declareField } from "./open-fields";
-import { state } from "./store";
+import { state, writeState } from "./store";
 import { createVaultSession, takeClosedVault } from "./vault-session";
 
 const notices: { text: string; tone: string | undefined }[] = [];
@@ -256,6 +262,60 @@ describe("close", () => {
     expect(world.closed).toEqual([]);
     expect(notices).toHaveLength(1);
     expect(notices[0]!.text).toContain("formula non valida");
+  });
+
+  it("ciò che lo stato di vista deve ancora scrivere arriva prima della chiusura", async () => {
+    let write!: () => void;
+    world.writing = new Promise((done) => { write = done; });
+    writeState("bookmarks", { v: 1 });
+    const closing = session().close();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(world.closed).toEqual([]);
+    write();
+    await closing;
+    world.writing = Promise.resolve();
+    expect(world.steps.slice(-2)).toEqual(["scrive bookmarks", "chiude /home/io/Appunti"]);
+  });
+
+  it("un host che non scrive non tiene chiuso il vault: si chiude, e dopo la ricarica lo si dice", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer!: () => void;
+      world.writing = new Promise((done) => { answer = done; });
+      writeState("bookmarks", { v: 2 });
+      const closing = session().close();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 3);
+      await closing;
+      expect(world.closed).toEqual(["/home/io/Appunti"]);
+      expect(world.reloads).toEqual(["state.leave_unsaved"]);
+      // Le prove dopo non devono aspettare questa scrittura.
+      answer();
+      await vi.advanceTimersByTimeAsync(0);
+    } finally {
+      world.writing = Promise.resolve();
+      vi.useRealTimers();
+    }
+  });
+
+  it("aprendone un altro, un host che tace a più passaggi si dice una volta", async () => {
+    vi.useFakeTimers();
+    let answer!: () => void;
+    try {
+      world.writing = world.spots = new Promise((done) => { answer = done; });
+      writeState("bookmarks", { v: 3 });
+      let alive = true;
+      world.closeVault = () => { alive = false; return Promise.resolve([]); };
+      const opening = session(() => alive).open("/home/io/Altro");
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 4);
+      await opening;
+      expect(world.closed).toEqual(["/home/io/Appunti"]);
+      expect(notices).toEqual([{ text: "state.leave_unsaved", tone: "guasto" }]);
+    } finally {
+      answer();
+      await vi.advanceTimersByTimeAsync(0);
+      world.writing = world.spots = Promise.resolve();
+      vi.useRealTimers();
+    }
   });
 
   it("con un salvataggio in sospeso non chiude niente", async () => {

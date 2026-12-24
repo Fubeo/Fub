@@ -50,7 +50,7 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
   if (target.k === "folder") {
     const store = await import("./store");
     state.expanded.add(target.path);
-    store.saveExpanded();
+    store.saveExpanded("vault");
     store.emit("organization");
     return;
   }
@@ -59,9 +59,9 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
     return;
   }
   if (target.k === "view") {
-    const { view } = target;
+    const { view, params } = target;
     const pane = layout.focus;
-    void leaving((l) => openViewIn(pane, view, l), undefined, { command: true });
+    void leaving((l) => openViewIn(pane, view, l, params), undefined, { command: true });
     return;
   }
   if (target.k === "web") {
@@ -92,7 +92,7 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
       }
     } else if (tab.k === "view") {
       const pane = layout.focus;
-      const opened = leaving((l) => { openViewIn(pane, tab.view, l); return true; }, undefined, { queue: true, command: true });
+      const opened = leaving((l) => { openViewIn(pane, tab.view, l, tab.params); return true; }, undefined, { queue: true, command: true });
       if (await opened === null) return;
     }
   }
@@ -255,14 +255,14 @@ export function mountShellOwnerCommands(): void {
     title: "commands.bookmarks.save",
     description: "commands.bookmarks.save.desc",
     layer: "document",
-    run: () => {
+    run: async () => {
       const doc = activeDoc();
       if (!doc) {
         notify(t("docsearch.no_doc"), "guasto");
         return;
       }
-      addBookmark(bookmarkTitle(doc), { k: "doc", doc });
-      notify(t("bookmarks.saved"), "info");
+      if (await addBookmark(bookmarkTitle(doc), { k: "doc", doc })) notify(t("bookmarks.saved"), "info");
+      else notify(t("bookmarks.save_failed"), "guasto");
     },
   });
   registerShellCommand({
@@ -407,8 +407,8 @@ export async function applyWorkspaceById(id: string): Promise<void> {
   if (entry) {
     state.expanded = new Set(entry.expanded);
     state.activeSpace = entry.activeSpace && state.meta.spaces.includes(entry.activeSpace) ? entry.activeSpace : null;
-    saveExpanded();
-    saveActiveSpace();
+    saveExpanded("vault");
+    saveActiveSpace("vault");
     emit("organization");
   }
   if (computed.geometry) restoreShellGeometry(computed.geometry);

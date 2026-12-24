@@ -11,7 +11,7 @@ import { panes, type Pane } from "../state/document-controller-state";
 import { FileNames } from "../state/file-names";
 import { onEvent } from "../state/kernel";
 import { settingTouches } from "../state/setting-change";
-import { state, vaultArg } from "../state/store";
+import { openVaultRoot, state, trackStateWrite, vaultArg } from "../state/store";
 import { allCommands, readBinding } from "./commands";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { setTooltip } from "./tooltip";
@@ -72,6 +72,7 @@ function scheduleSave(): void {
 function save(): Promise<void> {
   cancelSave();
   const mine = generation;
+  const waits = dirty && writable;
   const next = writing.catch(() => {}).then(async () => {
     if (!dirty || !writable || mine !== generation) return;
     dirty = false;
@@ -84,7 +85,7 @@ function save(): Promise<void> {
     }
   });
   writing = next;
-  return next;
+  return waits ? trackStateWrite(openVaultRoot(), next) : next;
 }
 
 /// Salva subito, con la pagina su cui ci si trova adesso: si chiama prima di

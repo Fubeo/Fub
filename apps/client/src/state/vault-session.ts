@@ -29,11 +29,12 @@ import { setPrimaryViews } from "../ui/primary-views";
 import { loadOrganization } from "./organization";
 import { preferredPaneMode } from "./pane-mode";
 import { enterVault, leaveVault } from "./kernel";
-import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./store";
+import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, settleStateWrites, state } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
-import { captureOpenSpots, flushSpots, loadSpots } from "./resume";
+import { flushViewState } from "./flush-view";
+import { loadSpots } from "./resume";
 import { flushMarginLayouts } from "../ui/margin/vault-layout";
-import { flushReadProgress, loadReadProgress } from "../ui/read-progress";
+import { loadReadProgress } from "../ui/read-progress";
 import { reloadWithNotice } from "../ui/intents";
 
 /// Ciò che l'apertura di un vault chiede alla shell che la compone.
@@ -123,6 +124,9 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// l'apertura: il vault nuovo è già aperto, e un guasto chiudendo il vecchio
   /// non deve lasciare la shell a metà. Si dice, voce per voce.
   async function closeLeftVault(root: string): Promise<void> {
+    // Un segnalibro o una disposizione ancora in coda hanno il nome di questo
+    // vault: chiuso lui, l'host li rifiuterebbe.
+    if (!await settleStateWrites(root)) sayUnsaved();
     try {
       const troubles = await api.closeVault(root);
       for (const trouble of troubles) ports.notify(t("vault.close.trouble", { error: errorText(trouble) }), "guasto");
@@ -136,6 +140,15 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// Il giro di chiusura in corso: chi apre il vault nuovo non riaspetta ciò che
   /// lo svuotamento ha già lasciato. Ogni svuotamento ne comincia uno.
   let closing = new Closing();
+
+  /// Come si guardava il vault può non essere salvato: una volta per giro, perché
+  /// una scrittura che non risponde la incontrano più passaggi.
+  let unsavedSaid: Closing | null = null;
+  function sayUnsaved(): void {
+    if (unsavedSaid === closing) return;
+    unsavedSaid = closing;
+    ports.notify(t("state.leave_unsaved"), "guasto");
+  }
 
   async function leaveCurrent(alive: () => boolean = ports.alive): Promise<boolean> {
     if (!alive()) return false;
@@ -157,10 +170,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
         ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
         return false;
       }
-      captureOpenSpots();
-      await flushSpots().catch(() => {});
-      await flushReadProgress().catch(() => {});
-      await flushMarginLayouts();
+      if (!await flushViewState()) sayUnsaved();
       done = alive();
       return done;
     } finally {
@@ -199,7 +209,8 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // Ciò che nemmeno questo salva torna da `resetDocumentsForVault` e si dice.
     // Un campo aperto scriverebbe nel vault corrente, che adesso è l'altro: non
     // lo fa, e si dice.
-    // La disposizione del margine ha il nome del suo vault, e si aspetta qui.
+    // La disposizione del margine ha il nome del suo vault, e si aspetta qui: se
+    // non risponde la nomina `heldFields`.
     await flushMarginLayouts();
     const lost = [...(await documentSessions.recordHeld(undefined, undefined, closing)).map(({ doc }) => doc), ...heldFields()];
     await flushPendingSave(closing);
@@ -490,10 +501,10 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// La chiusura vera, a editor già svuotati e fermi. Vero se la pagina si sta
   /// ricaricando.
   async function leaveForWelcome(root: string, alive: () => boolean): Promise<boolean> {
-    captureOpenSpots();
-    await flushSpots().catch(() => {});
-    await flushReadProgress().catch(() => {});
-    await flushMarginLayouts();
+    const troubles: string[] = [];
+    const viewed = await flushViewState();
+    const landed = await settleStateWrites(root);
+    if (!(viewed && landed)) troubles.push(t("state.leave_unsaved"));
     if (!alive()) return false;
     // Il segno va scritto prima di chiudere: dopo, senza storage, la pagina
     // resterebbe su un vault che l'host ha già lasciato.
@@ -504,7 +515,6 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
       ports.notify(t("vault.close.no_storage"), "guasto");
       return false;
     }
-    const troubles: string[] = [];
     try {
       for (const trouble of await api.closeVault(root)) troubles.push(t("vault.close.trouble", { error: errorText(trouble) }));
     } catch (error) {

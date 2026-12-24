@@ -12,14 +12,13 @@ import { onClose } from "../host/ipc";
 import { t } from "../i18n/strings";
 import { openLifetime, type Teardown } from "../ui/lifetime";
 import { showBesideField, type Tone } from "../ui/notify";
-import { captureOpenSpots, flushSpots } from "./resume";
-import { flushMarginLayouts } from "../ui/margin/vault-layout";
-import { flushReadProgress } from "../ui/read-progress";
 import { documentSessions, flushBeforeClose } from "./document-session";
 import { Closing } from "./document-session-held";
 import { drainDocumentWindows } from "./document-windows";
+import { flushViewState, waitingViewState } from "./flush-view";
 import { heldNotice, holdDocumentSurfaces, releaseDocumentSurfaces, reloadExpected } from "./hold-surfaces";
 import { asksBeforeLeaving } from "./open-fields";
+import { openVaultRoot, settleStateWrites } from "./store";
 
 /// Ciò che la guardia chiede alla shell che la monta.
 export interface CloseGuardPorts {
@@ -49,6 +48,10 @@ function askBeforeUnload(event: BeforeUnloadEvent): void {
 /// L'iscrizione **non si attende**: parte qui, in sincrono, e il disposer la
 /// scioglie quando arriva — anche se viene chiamato prima che sia arrivata.
 export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
+  /// Le scritture di cui si è già detto che possono non essere salvate. Un avviso
+  /// vale per loro: se arrivano, o se dopo se ne ferma un'altra, si dice di nuovo.
+  let announced = new Set<object>();
+  const NAMELESS = {};
   const closeListener = onClose(async () => {
     const closing = new Closing();
     try {
@@ -71,10 +74,24 @@ export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
         ports.notify(t("document.close_unprotected", { docs: unprotected.join(", ") }), "guasto");
         return false;
       }
-      captureOpenSpots();
-      await flushSpots().catch(() => {});
-      await flushReadProgress().catch(() => {});
-      await flushMarginLayouts();
+      // Come si guardava il vault, e gli elenchi della persona (i segnalibri):
+      // un host che tace si dice una volta, poi chi vuole uscire esce.
+      const vault = openVaultRoot();
+      // Prima di scrivere: ciò che aggiunge questa chiusura non è un gesto nuovo.
+      const before = waitingViewState(vault);
+      const viewed = await flushViewState(closing);
+      const landed = await settleStateWrites(vault);
+      if (!(viewed && landed)) {
+        const hung = waitingViewState(vault);
+        if (hung.length === 0) hung.push(NAMELESS);
+        const insists = hung.some((one) => announced.has(one)) && before.every((one) => announced.has(one));
+        if (!insists) {
+          announced = new Set(hung);
+          releaseDocumentSurfaces();
+          ports.notify(t("state.close_unsaved"), "guasto");
+          return false;
+        }
+      }
       return true;
     } catch (error) {
       releaseDocumentSurfaces();

@@ -10,7 +10,7 @@ import { settingTouches } from "./setting-change";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { panes } from "./document-controller-state";
 import type { Tab } from "./layout";
-import { state, vaultArg } from "./store";
+import { openVaultRoot, state, trackStateWrite, vaultArg } from "./store";
 
 export const RESUME_SPOTS_KEY = "resume.spots";
 export const RESUME_MAX_SPOTS = 400;
@@ -191,12 +191,13 @@ export async function flushSpots(): Promise<void> {
     spots: [...spots.entries()].map(([doc, pt]) => [doc, { offset: pt.offset, top: pt.top }]),
   };
   // Il vault per nome: mentre se ne apre un altro il corrente dell'host è già quello.
-  await api.setViewState(RESUME_SPOTS_KEY, payload, ...vaultArg(state.vaultRoot));
+  await trackStateWrite(openVaultRoot(), api.setViewState(RESUME_SPOTS_KEY, payload, ...vaultArg(state.vaultRoot)));
 }
 
 export async function loadSpots(): Promise<void> {
   ensureSettingSubscription();
   const mine = ++generation;
+  const vault = state.vaultRoot;
   cancelSaveTimer();
   watchLife?.close();
   watchLife = null;
@@ -209,7 +210,7 @@ export async function loadSpots(): Promise<void> {
   await rereadResumeSetting();
   let raw: unknown = null;
   try {
-    raw = await api.viewState(RESUME_SPOTS_KEY);
+    raw = await api.viewState(RESUME_SPOTS_KEY, ...vaultArg(vault));
   } catch {
     raw = null;
   }
