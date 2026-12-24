@@ -9,7 +9,7 @@
 > `crates/fub-format-xlsx/tests/fixtures/vassoio.tsv`.
 > **Decisioni:** [ADR 0219](../decisions/0219-la-cartella-si-modifica-con-i-comandi-di-gridcraft.md).
 
-Il resto della superficie (griglia, celle, selezione, appunti, finestre,
+Il resto della superficie (griglia, celle, selezione, appunti,
 tavolozza, oggetti, stampa) è nella [superficie dei fogli](grid-surface.md).
 
 ## Il vassoio
@@ -60,8 +60,10 @@ Alcune voci aprono un riquadro sotto di sé (`vassoio/pop-*.ts`, sull'
 scale di colori, cancella regole), gli stili di tabella (gli stili veri di
 Excel nei colori del tema; dentro una tabella cambiano il suo stile), i
 simboli, l'elenco delle funzioni per categoria e il commento della cella
-attiva, aperto accanto alla cella col filo e il campo per rispondere. Il
-pulsante fx della barra della formula apre sempre l'elenco delle funzioni;
+attiva, aperto accanto alla cella col filo e il campo per rispondere: ciò che
+si è scritto resta nel campo finché il motore non l'ha preso, e un rifiuto si
+legge lì sotto, o in un avviso col testo se il riquadro non c'è più. Le risposte
+vanno alla cella su cui il riquadro si è aperto. Il pulsante fx della barra della formula apre sempre l'elenco delle funzioni;
 la finestra delle funzioni (`dialogs/`) resta per chi la chiede da «Comandi»
 o dalla tavolozza. Chiuso un riquadro il fuoco torna alla griglia; cambiata
 la cella attiva il riquadro si chiude, perché parla della cella di prima.
@@ -74,7 +76,9 @@ scelta e lo posa sulla prossima selezione fatta col puntatore, anche in un
 altro foglio della cartella; Esc lo spegne. Ctrl F apre la riga Trova del kit
 (`vassoio/trova.ts`) sotto la barra della formula, Ctrl H la apre con
 Sostituisci: le celle le trova `edit.find` una volta a parola, e andare avanti
-muove solo la selezione. La finestra intera, con più scelte, resta nella
+muove solo la selezione. Sostituire quando la parola, il foglio o il suo
+contenuto sono appena cambiati aspetta le celle nuove, e «Sostituisci» cambia soltanto la cella che il conto indica. La
+finestra intera, con più scelte, resta nella
 tavolozza e in «Comandi». Lo zoom (`engine-zoom.ts`, `vassoio/zoom.ts`) si
 vede mentre il cursore si trascina e si scrive nella cartella al rilascio, con
 un comando solo; in sola lettura resta quello del file.
@@ -83,6 +87,24 @@ Il filtro automatico mette un pulsante nell'intestazione di ogni colonna
 filtrata (`engine-filtro.ts`); il clic apre il riquadro dei valori della
 colonna (`vassoio/pop-filtro.ts`), che `grid-mount.ts` carica al primo
 pulsante premuto e che applica le scelte in un solo `data.filterBy`.
+
+## Le finestre dei fogli
+
+Le finestre della cartella (`apps/client/src/editors/grid/dialogs/`, elencate
+in `catalog.ts`) si aprono da un controllo della barra, spento con il comando
+che la finestra darebbe, o dall'esito di un comando che chiede una finestra
+(`GridDialog`). Ognuna legge con le letture del provider (`cell.get`,
+`formulas.nameManager`…) e, confermata, dà un solo comando del catalogo (la
+finestra di un commento uno per ciò che è cambiato); un rifiuto resta scritto
+nella finestra aperta, e nella finestra di un commento un OK dato di nuovo
+manda soltanto ciò che non era entrato. Formato celle dà soltanto ciò che è
+cambiato, e l'esempio del formato lo calcola il provider con `TEXT`; il
+collegamento manda il testo della cella soltanto se lo si è cambiato, così una
+formula o un numero restano; un testo svuotato diventa l'indirizzo. Rimuovi duplicati e Ordina elencano le colonne
+per nome fino a 64; oltre, le colonne si scrivono a lettere. Le pagine di
+«Adatta a» sono numeri interi. Crea tabella dà l'area di dati della cella e
+dice che senza intestazioni i dati scendono; ordinare da una cella sola
+allarga prima la selezione a quell'area.
 
 ## «Comandi»
 

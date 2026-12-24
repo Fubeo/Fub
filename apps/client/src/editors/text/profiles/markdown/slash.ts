@@ -172,7 +172,7 @@ const LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/;
 /// Il genere di una riga, per i Suggeriti.
 function kindOf(text: string): SlashPlace["above"] {
   if (/^#{1,6}\s/.test(text)) return "heading";
-  if (/^\s*[-*+]\s+\[.\]/.test(text)) return "task";
+  if (/^\s*[-*+]\s+\[.\](?=\s|$)/.test(text)) return "task";
   if (LIST_MARK.test(text)) return "list";
   if (/^\s*>/.test(text)) return "quote";
   return "paragraph";

@@ -16,6 +16,12 @@ export interface FormPage {
   readonly fields: (values: Values) => readonly FieldSpec[];
 }
 
+/// Un'azione in più. Con `given` fa gli stessi controlli dell'OK, e riceve i
+/// parametri che il suo comando avrebbe avuto.
+export interface FormAction extends SpecAction {
+  readonly given?: (params: Params) => boolean | Promise<boolean>;
+}
+
 export interface FormOptions {
   readonly title: string;
   readonly values: Values;
@@ -38,7 +44,7 @@ export interface FormOptions {
   readonly done?: (result: unknown) => boolean | void;
   readonly ok?: string;
   /// Azioni prima di Annulla («Cancella tutto», «Rimuovi collegamento»).
-  readonly extra?: readonly SpecAction[];
+  readonly extra?: readonly FormAction[];
   readonly className?: string;
 }
 
@@ -95,35 +101,44 @@ export function formHandle(context: DialogContext, options: FormOptions): FormHa
   }
   redraw();
 
+  /// I parametri dai valori, o `null` con la ragione scritta nella finestra.
+  const checked = (): Params | null => {
+    const all = specs();
+    const params = checkNumbers(all, values) ?? (options.params ? options.params(values) : shown(all, values));
+    if (typeof params !== "string") return params;
+    context.fail(params);
+    return null;
+  };
   const ok: SpecAction = {
     id: "ok",
     label: options.ok ?? t("grid.dialog.ok"),
     kind: "primary",
     run: async () => {
-      const all = specs();
-      const wrong = checkNumbers(all, values);
-      if (wrong) {
-        context.fail(wrong);
-        return false;
-      }
-      const params = options.params ? options.params(values) : shown(all, values);
-      if (typeof params === "string") {
-        context.fail(params);
-        return false;
-      }
+      const params = checked();
+      if (!params) return false;
       const command = typeof options.command === "string" ? options.command : options.command(values);
       const result = await context.ask(command, params, options.refused);
       if (result === undefined) return false;
       return options.done?.(result) !== false;
     },
   };
+  const extra = (options.extra ?? []).map(({ given, ...action }): SpecAction =>
+    given
+      ? {
+          ...action,
+          run: () => {
+            const params = checked();
+            return params !== null && given(params);
+          },
+        }
+      : action);
   return {
     values,
     redraw,
     spec: {
       title: options.title,
       body,
-      actions: [...(options.extra ?? []), { id: "cancel", label: t("grid.dialog.cancel") }, ok],
+      actions: [...extra, { id: "cancel", label: t("grid.dialog.cancel") }, ok],
       submit: "ok",
       className: options.className,
     },

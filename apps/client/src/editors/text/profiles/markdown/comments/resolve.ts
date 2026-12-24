@@ -17,6 +17,8 @@
 // righe dell'archivio. Ogni gesto è una transazione sola: un passo
 // d'annullamento.
 import type { ChangeSpec, Text } from "@codemirror/state";
+import type { Tree } from "@lezer/common";
+import { markdownGrammar } from "../grammar";
 import { messageHeader, oneLine, type Discussion, type MessageHeader } from "./model";
 
 /// La riga di testa di una discussione risolta.
@@ -49,17 +51,38 @@ export function archiveUnescape(text: string): string {
 const HEAD = /^%%fub:risolto (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?): ?(.*)%%$/;
 const MESSAGE = /^%%> (.*)%%$/;
 
+/// Ciò che può cominciare un blocco scritto com'è: una recinzione o dell'HTML.
+const LITERAL_START = /`{3}|~{3}|</;
+const LITERAL_BLOCKS: ReadonlySet<string> = new Set(["FencedCode", "CodeBlock", "HTMLBlock", "CommentBlock"]);
+
+/// `pos` sta in un blocco scritto com'è (codice, HTML), secondo `tree`.
+function inLiteralBlock(tree: Tree, pos: number): boolean {
+  for (let node: ReturnType<Tree["resolveInner"]> | null = tree.resolveInner(pos, 1); node; node = node.parent) {
+    if (LITERAL_BLOCKS.has(node.name)) return true;
+  }
+  return false;
+}
+
 /// Le discussioni archiviate nel testo `doc`, in ordine. Una riga di messaggio
-/// senza una testa prima resta testo della nota.
+/// senza una testa prima resta testo della nota, e così un archivio mostrato
+/// come esempio in un blocco di codice.
 export function readArchive(doc: Text): ArchivedDiscussion[] {
   const text = doc.toString();
   if (!text.includes(ARCHIVE_HEAD)) return [];
   const out: { from: number; to: number; resolved: string; quote: string; messages: MessageHeader[] }[] = [];
   let current: (typeof out)[number] | null = null;
+  // La nota si legge col parser solo se c'è una testa, e qualcosa prima che
+  // possa contenerla.
+  let tree: Tree | null = null;
+  const literal = (pos: number): boolean => {
+    if (!tree && !LITERAL_START.test(text.slice(0, pos))) return false;
+    tree ??= markdownGrammar.parser.parse(text);
+    return inLiteralBlock(tree, pos);
+  };
   for (let line = 1; line <= doc.lines; line += 1) {
     const row = doc.line(line);
     const head = HEAD.exec(row.text);
-    if (head) {
+    if (head && !literal(row.from)) {
       current = { from: row.from, to: row.to, resolved: head[1]!, quote: archiveUnescape(head[2]!), messages: [] };
       out.push(current);
       continue;

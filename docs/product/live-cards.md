@@ -160,13 +160,12 @@ colonna che si legge dall'alto in basso; posizioni, fili e tratti stanno nel
 
 - **A riposo** si vede tutta la lavagna, inquadrata nella zona; la testata
   dice quante schede ha. La rotella scorre la nota, un clic attiva la zona.
-- **Da attiva** è la lavagna vera, sulla stessa sessione della sua
-  linguetta: si spostano le schede, si tirano i fili, si scrive nelle
-  schede, e la penna c'è (il tasto P e il menu radiale); scegliendo delle
-  schede compare la barra della selezione. La testata, la barra dei comandi,
-  la colonna degli strumenti e il navigatore non ci sono: tornano **A tutta
-  pagina**. Si scrive nel `.canvas`, mai nella nota; Esc esce e la zona
-  torna a mostrare tutta la lavagna.
+- **Da attiva** è la lavagna vera, sulla stessa sessione della sua linguetta: si
+  spostano le schede, si tirano i fili, si scrive nelle schede, e la penna c'è
+  (il tasto P e il menu radiale); scegliendo delle schede compare la barra della
+  selezione. La testata, la barra dei comandi, la colonna degli strumenti e il
+  navigatore non ci sono: tornano **A tutta pagina**. Si scrive nel `.canvas`,
+  mai nella nota; Esc esce e la zona mostra di nuovo tutta la lavagna.
 - **«Lavagna»** nel menu «/» passa da `canvas.create` («Nuova lavagna»):
   chiede il nome («Lavagna», «Lavagna 1», … nella cartella della nota), crea
   lì una lavagna vuota, scrive l'embed e apre la zona già attiva. Se la
@@ -185,18 +184,16 @@ da attiva. La pelle sta nella sezione T47 di `theme/scrittoio/skin/live-cards.cs
 
 ## Dalla nota alla lavagna, e ritorno
 
-Blocchi e schede passano da una nota a una lavagna e indietro. Sono sempre
-due file con **un annulla solo**: la nota e la lavagna si scrivono tutte e
-due o nessuna, e l'annulla le rimette com'erano tutte e due (se uno dei due
-è cambiato dopo, non tocca niente e lo dice). Andata e ritorno danno lo
-stesso testo.
+Blocchi e schede passano da una nota a una lavagna e indietro. Sono sempre due
+file con **un annulla solo**: la nota e la lavagna si scrivono tutte e due o
+nessuna, e l'annulla le rimette com'erano tutte e due (se uno dei due è cambiato
+dopo, non tocca niente e lo dice). Andata e ritorno danno lo stesso testo.
 
-- **«Porta su una lavagna»** nel menu di una scheda viva (o di una scelta
-  di blocchi che ne ha una), e nella palette sulla selezione o sul blocco del
-  cursore, crea una lavagna accanto alla nota, col suo nome
-  («Mostra.canvas», poi «Mostra 1.canvas», …), con una scheda per blocco
-  nello stesso ordine, una sotto l'altra, e la apre a lato. I blocchi
-  lasciano la nota.
+- **«Porta su una lavagna»** nel menu di una scheda viva (o di una scelta di
+  blocchi che ne ha una), e nella palette sulla selezione o sul blocco del
+  cursore, crea una lavagna accanto alla nota, col suo nome («Mostra.canvas»,
+  poi «Mostra 1.canvas», …), con una scheda per blocco nello stesso ordine, una
+  sotto l'altra, e la apre a lato. I blocchi lasciano la nota.
   - Un titolo porta con sé la sua sezione, fino al titolo dopo dello stesso
     livello o più alto: è una scheda sola.
   - Una voce di primo livello di un elenco è una scheda; due voci una dopo
@@ -205,14 +202,15 @@ stesso testo.
     file, con la parte e la misura dell'embed: niente si copia. Un embed che
     non si risolve resta una scheda di testo.
   - Il resto è una scheda di testo col suo Markdown com'è scritto.
+  - Un blocco toccato dalla selezione va intero (non quello di una riga al cui
+    inizio finisce), fra due selezioni resta; l'avviso conta le schede.
 - **Trascinare** un blocco su una lavagna aperta a lato lo porta lì, a
   destra di ciò che la lavagna ha: il riquadro si accende col bordo
   dell'accento e il cartellino dice «Porta sulla lavagna «…»». Con
   Ctrl al rilascio il blocco si copia e resta anche nella nota.
-- **«Porta in una nota»** dalla palette, sulla lavagna aperta, fa il
-  contrario: crea una nota accanto alla lavagna col suo nome, con le schede
-  in colonna da in alto a sinistra a in basso a destra, e le schede lasciano
-  la lavagna.
+- **«Porta in una nota»** dalla palette, sulla lavagna aperta, fa il contrario:
+  crea una nota accanto alla lavagna col suo nome, con le schede in colonna da
+  in alto a sinistra a in basso a destra, e le schede lasciano la lavagna.
   - Le schede di un gruppo stanno insieme, sotto il nome del gruppo scritto
     come titolo.
   - Una scheda di testo dà il suo testo, una di file il suo embed, una di
@@ -251,17 +249,18 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
   errore il suo colore; in una tabella del file l'intestazione è in grassetto
   su un fondo d'accento tenue (mai sotto un testo colorato dal file), i totali
   in grassetto con un filo sopra.
-- **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e
-  si scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un
-  carattere aprono la cella, la selezione si copia con Ctrl+C come testo a
-  tabulazioni. Confermata la cella, il foglio ricalcola e il file si salva.
-  La griglia comincia dalla prima cella della parte. Il gruppo **Foglio**
-  della barra di formato dice la cella attiva e la sua formula, e ha
-  **Apri**. Righe, colonne, formati e grafici si cambiano nel foglio aperto.
+- **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e si
+  scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un carattere
+  aprono la cella, la selezione si copia con Ctrl+C come testo a tabulazioni. Il
+  doppio clic sulla scheda a riposo apre quella cella sul foglio della parte,
+  anche se la cartella ne ha un altro attivo; se la griglia non ci arriva non
+  apre niente. Confermata la cella, il foglio ricalcola e il file si salva. La
+  griglia comincia dalla prima cella della parte. Il gruppo **Foglio** della
+  barra di formato dice la cella attiva e la sua formula, e ha **Apri**. Righe,
+  colonne, formati e grafici si cambiano nel foglio aperto.
 - Una parte che non c'è più dice «Intervallo non trovato: Budget!A1:E7»;
-  **Scegli di nuovo** elenca i fogli, i nomi e le tabelle della cartella e
-  riscrive la parte nell'embed (un passo d'annullamento). In sola lettura il
-  pulsante non c'è.
+  **Scegli di nuovo** (non in sola lettura) elenca fogli, nomi e tabelle della
+  cartella e riscrive la parte nell'embed (un passo d'annullamento).
 
 La parte la trova il provider del foglio col comando composto `fub.part`
 (`{part?: "Budget!A1:E7"}`, `crates/fub-format-xlsx/src/parts.rs`), che legge
@@ -321,10 +320,9 @@ alla cornice («Grafico 4») non arriva a Fub.
 - Un grafico non ha celle: la scheda non si attiva e non si scrive. Il
   grafico si cambia nel foglio aperto, con **Apri**.
 - Un titolo che il file non ha dice «Intervallo non trovato», e **Scegli di
-  nuovo** elenca anche i grafici della cartella («Grafico Vendite»). Un
-  grafico che il file ha ma che non si disegna (oltre la misura di una
-  finestra) dice «Il grafico non si può disegnare qui: aprilo nel foglio»,
-  con **Apri**.
+  nuovo** elenca anche i grafici della cartella («Grafico Vendite»). Un grafico
+  che il file ha ma che non si disegna (oltre la misura di una finestra) dice
+  «Il grafico non si può disegnare qui: aprilo nel foglio», con **Apri**.
 
 `fub.part` risponde, per un grafico, `{found: true, kind: "chart", sheet,
 range, chart}`: `range` sono le celle che il grafico copre, `chart` il suo id
@@ -332,13 +330,12 @@ nel file. La scheda legge la finestra di quelle celle e ne mostra soltanto
 il disegno del grafico (`objects` della finestra). I grafici come parti sono
 `chart_named` in `crates/fub-format-xlsx/src/objects.rs`.
 
-**Il grafico da una tabella.** Nel menu di una tabella Markdown (il tasto
-destro su una cella), **Grafico da questa tabella** scrive sotto la tabella
-un recinto Mermaid normale coi valori di adesso: una torta (`pie`) per una
-sola colonna di numeri, al più otto righe, tutte piene e mai negative;
-altrimenti le barre di `xychart-beta`, e una linea per colonna quando le
-colonne di numeri sono più d'una. Le etichette sono la prima colonna che non
-è di numeri.
+**Il grafico da una tabella.** Nel menu di una tabella Markdown (il tasto destro
+su una cella), **Grafico da questa tabella** scrive sotto la tabella un recinto
+Mermaid normale coi valori di adesso: una torta (`pie`) per una sola colonna di
+numeri, al più otto righe, tutte piene e mai negative; altrimenti le barre di
+`xychart-beta`, e una linea per colonna se le colonne di numeri sono più d'una.
+Le etichette sono la prima colonna non di numeri.
 
 - **Non è un grafico vivo**, e lo dice: un commento `%%` dentro il recinto
   porta la data dei valori, e l'avviso lo ripete. Sulla stessa tabella la

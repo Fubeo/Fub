@@ -102,6 +102,10 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 /// - `counted` sceglie il singolare o il plurale di un conto («e un'altra nota»,
 ///   «e altre 3 note»): lo usano le viste che dicono quante righe restano
 ///   fuori; dipende solo da `fub_abi` e non nomina nessuna feature.
+/// - `source_lines` sono le righe intere che un comando prende da una nota e
+///   ciò che si toglie quando la lasciano: «Sposta in…» e «Sincronizza»
+///   (`commands`) e «Porta su una lavagna» (`lavagna`) hanno la stessa regola,
+///   e due copie avevano già lo stesso difetto; lavora su una stringa.
 ///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.
@@ -114,6 +118,7 @@ const SHARED: &[&str] = &[
     "daily_note",
     "calendar_grid",
     "counted",
+    "source_lines",
 ];
 
 /// La riga senza i nomi dei moduli condivisi, che sono vocabolario dichiarato.

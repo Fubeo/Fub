@@ -529,6 +529,12 @@ export interface SurfaceActiveCellSource {
    * the surface can't.
    */
   select?(sheet: string, cell: string): boolean;
+  /**
+   * Opens `cell` of the sheet named `sheet` for writing, once that sheet and
+   * that cell are really shown; opens nothing if the surface can't get there.
+   * `false` when the surface can't even try.
+   */
+  openCell?(sheet: string, cell: string): boolean;
 }
 
 /**

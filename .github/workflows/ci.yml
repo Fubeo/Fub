@@ -333,6 +333,8 @@ jobs:
         run: node .github/scripts/check-release-gate.mjs --self-test
       - name: le baseline dal runner e il riuso rifiutano artefatti e corse fuori regola
         run: node .github/scripts/baseline-dal-runner.mjs --self-test
+      - name: i pacchetti di sistema arrivano anche con lo specchio di Ubuntu lento
+        run: node --test .github/scripts/pacchetti-di-sistema.test.mjs
       - name: i commenti di Rust restano attaccati a ciò che descrivono
         run: node .github/scripts/check-rust-comments.mjs
       - name: il contratto attraversa il confine
@@ -414,9 +416,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Dipendenze di sistema di Tauri
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -493,9 +493,7 @@ jobs:
       - name: Dipendenze di sistema di Tauri
         if: matrix.os == 'ubuntu-latest'
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
       - name: il bersaglio dei componenti, prima dei test che lo pretendono
         run: |
@@ -625,10 +623,7 @@ jobs:
           save-if: false
           shared-key: test
       - name: LibreOffice senza interfaccia
-        run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer-nogui
+        run: .github/scripts/pacchetti-di-sistema.sh --no-install-recommends libreoffice-writer-nogui
       - name: un salvataggio innestato si legge come il file di partenza
         env:
           FUB_SOFFICE: soffice
@@ -1314,9 +1309,7 @@ jobs:
           cache-dependency-path: apps/client/package-lock.json
       - name: Dipendenze di sistema di Tauri
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
       # Il motore dei documenti dalla cache che `invarianti` riempie, come nel
       # banco visivo: `vite build` non lo ricompila.
@@ -1398,9 +1391,7 @@ jobs:
           cache-dependency-path: apps/client/package-lock.json
       - name: Dipendenze di sistema di Tauri, WebKitWebDriver e un display virtuale
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          .github/scripts/pacchetti-di-sistema.sh libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev webkit2gtk-driver xvfb
       - run: npm ci
         working-directory: apps/client

@@ -94,6 +94,12 @@ describe("le discussioni del buffer", () => {
     const doc = "| a | b |\n| - | - |\n| {==x==}{>>@A: uno \\| due<<} | y |\n";
     expect(allDiscussions(stateOf(doc))[0]).toMatchObject({ inCell: true, messages: [{ text: "uno | due" }] });
   });
+  it("un messaggio scritto in una cella non la divide, neanche con le barre rovesciate", () => {
+    for (const text of ["a|b", "a||b", "|", "a\\|b", "a\\\\|b"]) {
+      const bare = [...cleanMessage(text, true).matchAll(/(\\*)\|/g)].filter((run) => run[1]!.length % 2 === 0);
+      expect(bare, text).toEqual([]);
+    }
+  });
 });
 
 describe("dove va un commento nuovo", () => {

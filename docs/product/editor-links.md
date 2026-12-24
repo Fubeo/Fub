@@ -11,6 +11,9 @@
 come ciò che si è scritto, in fondo c'è «Crea «Nome»»: scrive `[[Nome]]` e crea
 la nota nella cartella delle note nuove; una barra nel nome è una cartella,
 come nel lanciatore. Se la nota non si crea, il link resta e non si risolve.
+In un link ancora aperto la scelta sostituisce ciò che sta fra `[[` e il
+cursore, e il testo dopo il cursore resta. Dopo `|` si scrive l'alias, e non
+si propone niente.
 
 Un link senza estensione trova anche un allegato, come in Obsidian:
 `[[Capitolo 3 - Analisi della letteratura]]` apre

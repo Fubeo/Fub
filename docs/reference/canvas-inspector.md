@@ -78,7 +78,37 @@ arrivo (Automatico, Sopra, Destra, Sotto, Sinistra) e «Inverti la
 direzione»; con più fili scelti chiede di sceglierne uno. Ogni modifica, da
 «Scheda», «Avanzate» o «Fili», è un commit della lavagna con il suo annulla
 (`commitPatches` del motore); un annulla rende il file uguale, byte per byte.
-In sola lettura tutto si legge e niente si cambia.
+In sola lettura tutto si legge e niente si cambia, «Avanzate» compresa.
+
+Ciò che si è scritto in un campo, testo o numero, e non ancora confermato
+quando si sceglie un altro elemento va all'elemento per cui era scritto, non a
+quello nuovo; lo stesso vale nella
+[riga delle opzioni](canvas-input.md#la-riga-delle-opzioni). Vale anche quando
+la linguetta se ne va: si sceglie un filo dopo una scheda, si chiude o si
+lascia la lavagna (`chrome/editing-part.ts`; la regola dei testi è in
+`chrome/typed-text.ts`). Un valore che la lavagna non prende, o che non si può
+leggere (un JSON non valido, un numero sbagliato), resta scritto nel campo col
+perché in un avviso, anche se intanto se ne conferma un altro, finché non lo si
+corregge o lo si lascia con Esc; se si lascia l'elemento non si scrive, e un
+avviso lo dice. Il colore scritto in «Altro…» si prende con Invio: chiudere il
+riquadro lo annulla.
+
+In «Avanzate» (`chrome/raw-table.ts`) i valori in sospeso si scrivono in un
+commit solo, e un annulla li riporta tutti; uno che non si legge resta nel suo
+campo e non trattiene gli altri. Se la lavagna rifiuta l'insieme, si provano
+uno per volta e restano scritti solo quelli rifiutati. Se la stessa scheda cambia da un'altra parte mentre si scrive, la
+tabella segue i suoi campi e tiene il testo in corso, il cursore e il fuoco.
+
+Per la sessione ciò che si è scritto e non confermato vale come il testo in
+sospeso di una scheda (`chrome/drafts.ts`): entra nella bozza di recupero, e
+salvare, chiudere, prestare o eliminare la lavagna lo fa prima registrare. Un
+valore che non si prende ferma il prestito e la chiusura come un testo
+rifiutato, e resta in vista anche mentre la lavagna è in sola lettura. Se
+l'elemento scelto se ne va per un cambio arrivato da un altro riquadro o da
+fuori, ciò che resta si scrive appena la sessione ha finito di consegnare quel
+cambio; se non c'è più nessuno dei suoi elementi, un avviso dice che è perso.
+Un testo sostituito intero (`setDoc`) non riceve ciò che era scritto per quello
+di prima.
 
 ## «Fonti»
 

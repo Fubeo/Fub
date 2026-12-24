@@ -220,6 +220,16 @@ export function mountCanvasSurface(
   context.parent.append(host, source);
   // Chi ascolta il testo in sospeso delle schede: la sessione, tramite il controller.
   const pendingWatchers = new Set<(pending: boolean) => void>();
+  // Un avviso solo per il campo di una scheda e per l'ispettore: «niente» si
+  // dice quando nessuno dei due tiene più testo.
+  let cardPending = false;
+  let heldTold = false;
+  const pendingChanged = (typed: boolean): void => {
+    const holding = cardPending || inspector.holding();
+    if (holding ? !typed && heldTold : !heldTold) return;
+    heldTold = holding;
+    for (const watcher of [...pendingWatchers]) watcher(holding);
+  };
   // Chi ascolta la banda di stato (T52): la shell, quando la lavagna ha il fuoco.
   const statusWatchers = new Set<() => void>();
   // L'ispettore (T58): legge il testo della lavagna e porta la vista su una
@@ -228,12 +238,14 @@ export function mountCanvasSurface(
   // commit solo, col suo annulla; senza motore non c'è niente da scrivere.
   const inspector = createCanvasInspector({
     source: () => engine?.getDoc() ?? null,
+    pendingChanged,
     // Il salto dall'ispettore entra nella storia di Indietro (T99), come gli altri salti.
     reveal: (byte) => mode === "canvas" && engine !== null && engine.revealSource(byte, "jump"),
     edit: {
       selection: () => engine?.selection() ?? { nodes: [], edges: [] },
       doc: () => engine?.doc() ?? null,
-      commit: (patches) => engine?.commitPatches(patches),
+      commit: (patches) => engine?.commitPatches(patches) ?? false,
+      notice: (text) => engine?.notice(text),
       readOnly: () => heldReadOnly,
       // «Sostituisci il file…» (T99): il comando del menu della scheda, che
       // vuole il selettore dei file e una scheda di file sola.
@@ -283,6 +295,7 @@ export function mountCanvasSurface(
       if (patches.length > 0 && patches.every((patch) => patch.kind === "ink")) inspector.inkChanged();
       else inspector.changed();
       callbacks.onChange(context.paneId, change);
+      readSource();
     },
     onSelectionChange: () => {
       inspector.selectionChanged();
@@ -305,13 +318,19 @@ export function mountCanvasSurface(
     ...(callbacks.parts ? { parts: callbacks.parts } : {}),
     ...(compact ? {} : { viewMemory: VIEW_MEMORY }),
     onPendingChange: (pending) => {
-      for (const watcher of [...pendingWatchers]) watcher(pending);
+      cardPending = pending;
+      pendingChanged(pending);
     },
     onStatusChange: () => {
       for (const watcher of [...statusWatchers]) watcher();
     },
     ...(callbacks.onOpenSettings ? { onOpenSettings: callbacks.onOpenSettings } : {}),
   });
+  let mode: "canvas" | "source" = profile === CANVAS_SOURCE_PROFILE ? "source" : "canvas";
+  /// Il testo a sola lettura segue la lavagna finché lo si guarda.
+  const readSource = (): void => {
+    if (mode === "source" && engine) source.textContent = canvasSourceFallback(engine.getDoc());
+  };
   // La tela usa il nucleo, che si carica alla prima lavagna aperta e poi
   // resta. Finché non c'è la superficie tiene ciò che la shell le dice, e lo
   // consegna alla tela appena montata, nello stesso ordine.
@@ -412,7 +431,6 @@ export function mountCanvasSurface(
     });
     resizeWatch.observe(host);
   }
-  let mode: "canvas" | "source" = profile === CANVAS_SOURCE_PROFILE ? "source" : "canvas";
   const surface: EditorSurface = {
     family: CANVAS_FAMILY,
     profile: profile === CANVAS_SOURCE_PROFILE ? CANVAS_SOURCE_PROFILE : CANVAS_PROFILE,
@@ -425,6 +443,7 @@ export function mountCanvasSurface(
       mode = next;
       context.parent.dataset.surfaceMode = next;
       host.hidden = next === "source";
+      readSource();
       // Senza tela il testo resta in vista.
       source.hidden = next !== "source" && !failed;
       offerInspector();
@@ -433,6 +452,10 @@ export function mountCanvasSurface(
       setDoc: (text: string): void => {
         source.textContent = canvasSourceFallback(text);
         if (engine) {
+          // Ciò che si era scritto è del documento di prima: si registra lì,
+          // come il testo di una scheda, e poi si dimentica.
+          inspector.commitPending();
+          inspector.replaced();
           engine.setDoc(text);
           if (compact) engine.fitAll(CARD_FIT_MARGIN);
           inspector.changed();
@@ -453,8 +476,13 @@ export function mountCanvasSurface(
         source.textContent = canvasSourceFallback(text);
       },
       getDoc: (): string => engine?.getDoc() ?? held ?? "",
-      pendingText: (): string | null => engine?.pendingText() ?? null,
-      commitPending: (): void => engine?.commitPending(),
+      pendingText: (): string | null => engine?.pendingText(inspector.typed()) ?? null,
+      // Anche ciò che si è scritto nell'ispettore: chi porta via la superficie
+      // lo chiede finché è attaccata al documento.
+      commitPending: (): void => {
+        engine?.commitPending();
+        inspector.commitPending();
+      },
       watchPending: (listener: (pending: boolean) => void): (() => void) => {
         pendingWatchers.add(listener);
         return () => pendingWatchers.delete(listener);
@@ -516,6 +544,9 @@ export function mountCanvasSurface(
         }
       : {}),
     setReadOnly: (readOnly: boolean): void => {
+      // Ciò che si è scritto nell'ispettore si registra prima di fermarsi, come
+      // il testo di una scheda (`_closeField`).
+      if (readOnly && !heldReadOnly) inspector.commitPending();
       heldReadOnly = readOnly;
       engine?.setReadOnly(readOnly);
       // «Scheda» e «Fili» si spengono (e «Sostituisci il file…» se ne va) subito.
@@ -531,6 +562,7 @@ export function mountCanvasSurface(
       engine?.setSyntaxForms(forms);
     },
     destroy: (): void => {
+      if (!destroyed) inspector.commitPending();
       destroyed = true;
       engine?.destroy();
       engine = null;

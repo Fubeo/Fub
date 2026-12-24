@@ -68,6 +68,10 @@ describe("un elemento su due righe", () => {
     expect(after("> b|c **xx\n> yy** z", "lineCanc", policy)).toBe("> b|\n> **yy** z");
     expect(after("a **xx\nyy** z|", "lineBack", policy).replace("|", "")).toBe("a **xx**\n");
   });
+  it("il segno che risale non entra in un tag della riga sopra", () => {
+    expect(after("**<u>a</u>\nb|**", "back", "mai").replace("|", "")).toBe("**<u>a</u>**\n");
+    expect(after("> **<kbd>a</kbd>\n> b|** z", "back", "mai").replace("|", "")).toBe("> **<kbd>a</kbd>**\n>  z");
+  });
 });
 
 describe("più scelte insieme, coi segni sempre nascosti", () => {
@@ -79,6 +83,48 @@ describe("più scelte insieme, coi segni sempre nascosti", () => {
   it("anche quando ci si scrive sopra", () => {
     expect(typed("⟦uno⟧ **al⟦fa** b⟧e", "Z", "mai")).toBe("Z| **alZ|**e");
     expect(typed("|uno **al⟦fa** b⟧e", "Z", "mai")).toBe("Z|uno **alZ|**e");
+  });
+  it("su più righe danno ciò che danno le stesse cancellazioni una alla volta", () => {
+    expect(after("> **ab\n> ⟦cd⟧\n> ⟦ef⟧**", "back", "mai").replaceAll("|", "")).toBe("> **ab**\n> \n> ");
+    expect(after("> > **ab\n> > ⟦cd⟧\n> > ⟦ef⟧** z", "back", "mai").replaceAll("|", "")).toBe("> > **ab**\n> > \n> >  z");
+    expect(after("> **⟦ab⟧\n> ⟦cd⟧\n> ef** z", "back", "mai").replaceAll("|", "")).toBe("> \n> \n> **ef** z");
+  });
+  it("un elemento a cui restano solo gli a capo perde anche i segni", () => {
+    expect(after("> **⟦ab⟧\n> ⟦cd⟧** z", "back", "mai").replaceAll("|", "")).toBe("> \n>  z");
+    expect(after("*⟦ab⟧\n⟦cd⟧\n⟦ef⟧*", "back", "mai").replaceAll("|", "")).toBe("\n\n");
+    expect(typed("**⟦ab⟧\n⟦cd⟧**", "Z", "mai").replaceAll("|", "")).toBe("**Z\nZ**");
+  });
+});
+
+describe("due elementi che il taglio mette accanto", () => {
+  /// Come `after`, ma si ferma: un taglio che non finisce mai blocca Fub, e
+  /// bloccherebbe anche la prova.
+  function bounded(spec: string): string {
+    const m = mount(spec, "mai");
+    try {
+      const { doc } = m.view.state;
+      const slice = doc.sliceString.bind(doc);
+      let left = 20_000;
+      doc.sliceString = (...args) => {
+        if (left-- <= 0) throw new Error("il taglio non finisce");
+        return slice(...args);
+      };
+      m.key("back");
+      return m.text();
+    } finally { m.done(); }
+  }
+  it("due caratteri protetti restano due", () => {
+    expect(bounded("⟦\\⟧*⟦ \\⟧*")).toBe("\\|*\\|*");
+    expect(bounded("\\*⟦ \\⟧*")).toBe("\\*\\|*");
+    expect(bounded("\\*⟦ ⟧\\*")).toBe("\\*|\\*");
+  });
+  it("due collegamenti a note e due rimandi non diventano uno verso un posto che non c'è", () => {
+    expect(bounded("[[Uno⟦]] e [[⟧Due]]")).toBe("[[Uno]][[|Due]]");
+    expect(bounded("![[Uno⟦]] e ![[⟧Due]]")).toBe("![[Uno]]![[|Due]]");
+    const notes = "\n\n[^1]: x\n[^2]: y\n";
+    expect(bounded(`a[^1⟦] e [^⟧2]${notes}`)).toBe(`a[^1][^|2]${notes}`);
+    // Lo stesso collegamento col suo testo invece si ricuce.
+    expect(bounded("[uno⟦](u) e [⟧due](u)")).toBe("[uno|due](u)");
   });
 });
 

@@ -68,12 +68,22 @@ export interface NumberField {
   readonly input: HTMLInputElement;
   value(): number | null;
   /// Scrive il valore senza confermarlo: è il programma, non l'utente. Ciò
-  /// che si sta scrivendo resta, finché il campo ha il fuoco.
-  setValue(value: number | null): void;
+  /// che si sta scrivendo resta, finché il campo ha il fuoco. Con `same` il
+  /// valore è ancora quello dello stesso oggetto: resta anche un testo non
+  /// preso, col suo errore, finché non lo si corregge o lo si lascia con Esc.
+  /// Senza, il campo mostra il valore nuovo e nessun errore di prima.
+  setValue(value: number | null, same?: boolean): void;
   /// Mette o toglie l'errore del campo con la sua frase: chi conferma un valore che
   /// il campo non prende (un valore di partenza fuori dai limiti) lo dice così.
   setError(message: string | null): void;
   setDisabled(disabled: boolean): void;
+  /// Conferma ciò che è scritto, come lasciare il campo: serve a chi lo toglie
+  /// prima che il fuoco se ne vada. Rende il motivo di un testo non preso; un
+  /// campo svuotato non ha testo da perdere.
+  confirm(): string | null;
+  /// Ciò che è scritto e non confermato: il numero, o le parole di perché non
+  /// si legge; `null` se non c'è niente di scritto, o il campo è vuoto.
+  draft(): number | string | null;
   focus(): void;
 }
 
@@ -315,16 +325,13 @@ export function numberField(options: NumberFieldOptions): NumberField {
     input,
     value: () => value,
     setError: showError,
-    setValue(next) {
+    setValue(next, same = false) {
+      const draft = input.value;
+      const drafting = draft !== shown && (document.activeElement === input || (same && draft.trim() !== ""));
       value = next;
-      const drafting = document.activeElement === input && input.value !== shown;
-      if (drafting) {
-        const draft = input.value;
-        paint();
-        input.value = draft;
-      } else {
-        paint();
-      }
+      paint();
+      if (drafting && draft !== shown) input.value = draft;
+      else showError(null);
     },
     setDisabled(disabled) {
       input.disabled = disabled;
@@ -332,6 +339,13 @@ export function numberField(options: NumberFieldOptions): NumberField {
       if (disabled) unit.setAttribute("aria-disabled", "true");
       else unit.removeAttribute("aria-disabled");
     },
+    confirm() {
+      if (scrub || input.readOnly || input.disabled) return null;
+      const blank = input.value.trim() === "";
+      commitTyped();
+      return blank || error.hidden ? null : error.textContent;
+    },
+    draft: () => (scrub || input.value === shown || input.value.trim() === "" ? null : typed()),
     focus: () => input.focus(),
   };
 }

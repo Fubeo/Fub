@@ -389,8 +389,10 @@ export function styleValues(style: Json): Values {
 export function stylePatch(start: Values, values: Values): Json {
   const changed = (key: string): boolean => JSON.stringify(start[key]) !== JSON.stringify(values[key]);
   const patch: Json = {};
-  const numberKeys = ["category", "decimals", "thousands", "negative", "symbol", "type", "code"];
-  if (numberKeys.some(changed)) patch.numFmt = formatCode(values);
+  // Si confronta il codice, non i campi: chi sceglie una categoria e torna
+  // indietro lascia un tipo o un codice diversi in campi che non valgono più.
+  const numFmt = formatCode(values);
+  if (numFmt !== formatCode(start)) patch.numFmt = numFmt;
 
   const align: Json = {};
   if (changed("h")) align.h = values.h;

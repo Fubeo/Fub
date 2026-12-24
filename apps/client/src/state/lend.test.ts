@@ -447,6 +447,22 @@ describe("un Word prestato a WordCraft", () => {
     expect(lend.lentTo("Lettera.docx")).toBeNull();
   });
 
+  it("la chiusura di un vault già lasciato non tocca i prestiti di questo", async () => {
+    const host = await start();
+    await open("Lettera.docx");
+    await openWithFromTree("Lettera.docx", "WordCraft");
+    const lend = await import("./lend");
+    await waitFor("il prestito", () => lend.lentTo("Lettera.docx") !== null);
+    host.emit({ type: "vault_closed", root: "/altro" });
+    await settle();
+    expect(lend.lentTo("Lettera.docx")).toBe("WordCraft");
+    expect(readOnly()).toBe(true);
+    const { openVaultRoot } = await import("./store");
+    host.emit({ type: "vault_closed", root: openVaultRoot()! });
+    await settle();
+    expect(lend.lentTo("Lettera.docx")).toBeNull();
+  });
+
   it("l'app del sistema, o un documento senza scheda, non presta", async () => {
     const host = await start();
     await open("Lettera.docx");

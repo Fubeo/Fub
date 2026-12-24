@@ -496,6 +496,23 @@ export const pointerMethods = {
     });
   },
 
+  /**
+   * La scelta nuova, al posto di tutta quella di prima: anche i tratti del
+   * Lazo se ne vanno, o un taglia sulle schede scelte adesso porterebbe via
+   * pure loro. Avvisare e ridisegnare è di chi chiama.
+   */
+  _choose(this: CanvasEngine, nodes: readonly string[], edges: readonly string[] = []): void {
+    this._selection = [...nodes];
+    this._edgeSelection = [...edges];
+    this._strokeSelection = new Set();
+  },
+
+  /** La scheda `id` è tutta la scelta, senza fili né tratti. */
+  _onlyChosen(this: CanvasEngine, id: string): boolean {
+    return this._selection.length === 1 && this._selection[0] === id
+      && this._edgeSelection.length === 0 && this._strokeSelection.size === 0;
+  },
+
   /** La scheda `nodeId` presa col clic: `additive` (Maiuscolo) la aggiunge o la toglie. */
   _selectNode(this: CanvasEngine, nodeId: string, additive: boolean): void {
     if (additive) {
@@ -503,8 +520,7 @@ export const pointerMethods = {
         ? this._selection.filter((id) => id !== nodeId)
         : [...this._selection, nodeId];
     } else if (!this._selection.includes(nodeId)) {
-      this._selection = [nodeId];
-      this._strokeSelection = new Set();
+      this._choose([nodeId]);
     } else {
       return;
     }
@@ -514,17 +530,13 @@ export const pointerMethods = {
   },
 
   _selectEdge(this: CanvasEngine, edgeId: string): void {
-    this._edgeSelection = [edgeId];
-    this._selection = [];
-    this._strokeSelection = new Set();
+    this._choose([], [edgeId]);
     this._options.onSelectionChange();
     this._displaySelection();
   },
 
   _clearSelection(this: CanvasEngine): void {
-    this._selection = [];
-    this._edgeSelection = [];
-    this._strokeSelection = new Set();
+    this._choose([]);
     this._options.onSelectionChange();
     this._displaySelection();
   },

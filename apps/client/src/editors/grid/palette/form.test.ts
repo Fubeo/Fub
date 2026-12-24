@@ -99,6 +99,50 @@ describe("i parametri della finestra costruita", () => {
     expect(formParams(required, { colors: "[\"#fff\"]" }, new Set())).toEqual({ ok: true, params: { colors: ["#fff"] } });
   });
 
+  it("ciò che si cerca o si scrive va com'è, spazi compresi; nomi, riferimenti, numeri e colori puliti", () => {
+    const fields = [
+      field("table", "testo"),
+      field("target", "testo"),
+      field("delimiter", "testo"),
+      field("what", "testo"),
+      field("password", "segreto"),
+      field("with", "testo", true),
+      field("cell", "cella", true),
+      field("count", "numero", true),
+      field("color", "colore", true),
+    ];
+    const values = { table: " Conti ", target: " https://fub.example ", delimiter: " ", what: " ", password: " segreta ", with: "", cell: " B2 ", count: " 3 ", color: " #ff0000 " };
+    expect(formParams(fields, values, new Set())).toEqual({
+      ok: true,
+      params: { table: "Conti", target: "https://fub.example", delimiter: " ", what: " ", password: " segreta ", cell: "B2", count: 3, color: "#ff0000" },
+    });
+    expect(formParams(fields, { ...values, what: "" }, new Set()).ok).toBe(false);
+    expect(formParams(fields, { ...values, table: " " }, new Set()).ok).toBe(false);
+  });
+
+  it("del gruppo «uno fra» una scelta parte vuota, e una casella spenta non conta", () => {
+    const fields = [
+      field("palette", "scelta", false, { valori: ["a"], unoFra: 0 }),
+      field("sheet", "foglio", false, { unoFra: 0 }),
+      field("clear", "sino", false, { unoFra: 0 }),
+      field("range", "intervallo", true, { unoFra: 0 }),
+    ];
+    const [section] = formSpecs(fields, ["Foglio1"]);
+    const inside = section!.kind === "section" ? section!.fields : [];
+    // Senza la voce vuota si vedrebbe scelto ciò che non parte.
+    for (const spec of inside.slice(0, 2)) expect(spec.kind === "select" && spec.options[0]?.value).toBe("");
+    expect(formParams(fields, { clear: true }, new Set(["clear"]))).toEqual({ ok: true, params: { clear: true } });
+    expect(formParams(fields, { clear: false, range: "A1:A3" }, new Set(["clear"]))).toEqual({ ok: true, params: { range: "A1:A3" } });
+    expect(formParams(fields, { clear: false }, new Set(["clear"])).ok).toBe(false);
+  });
+
+  it("«Cancella regole» senza un intervallo e con la casella spenta vale per la selezione", () => {
+    const { campi } = CATALOG_COMMANDS.find((command) => command.motore === "home.clearRules")!;
+    expect(formParams(campi, {}, new Set())).toEqual({ ok: true, params: { sheet: false } });
+    expect(formParams(campi, { sheet: false, range: "A1:A3" }, new Set(["sheet"]))).toEqual({ ok: true, params: { range: "A1:A3" } });
+    expect(formParams(campi, { sheet: true }, new Set(["sheet"]))).toEqual({ ok: true, params: { sheet: true } });
+  });
+
   it("mette il gruppo «uno fra» in una sezione sua", () => {
     const specs = formSpecs(COMMAND.campi, ["Foglio1"]);
     expect(specs.map((spec) => spec.kind)).toEqual(["text", "text", "number", "check", "custom", "select", "select", "section"]);

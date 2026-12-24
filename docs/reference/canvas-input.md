@@ -301,15 +301,15 @@ cambiano la lavagna sono spente col perché, non nascoste.
   mancante) toglie le schede, mai i file, e lo dice nel posto degli avvisi:
   «Tolta dalla lavagna. Il file resta.», «{n} schede tolte dalla lavagna. I
   file restano.», o «Scheda tolta.» senza schede di file. «Annulla» accanto fa
-  ciò che fa `Ctrl+Z`; la modifica dopo spegne l'avviso, così «Annulla» annulla
-  sempre il togliere e niente altro.
-- **Sposta anche il file nel cestino** manda ogni file scelto nel cestino col
-  gesto dell'albero (`note.trash`, la domanda del cestino di sistema, l'avviso
-  della shell con «Annulla»), una volta per file; poi toglie ogni scheda di
-  quel file, anche non scelta, e lo dice («2 schede tolte dalla lavagna.
-  «Idee.md» è nel cestino.»). Un file che l'host rifiuta lascia le sue schede e
-  l'errore dell'host nel posto degli avvisi. Non è mai la conseguenza di un
-  tasto: il comando non ne ha.
+  ciò che fa `Ctrl+Z`; la modifica dopo spegne l'avviso, così annulla sempre e
+  solo il togliere.
+- **Sposta anche il file nel cestino** (senza tasto; spento oltre il limite
+  interattivo) manda ogni file scelto nel cestino col gesto dell'albero
+  (`note.trash`, la domanda del cestino di sistema, l'avviso della shell con
+  «Annulla»), una volta per file; poi toglie ogni sua scheda, anche non scelta,
+  e lo dice («2 schede tolte dalla lavagna. «Idee.md» è nel cestino.»). Un file
+  che l'host rifiuta lascia le sue schede e l'errore dell'host nel posto degli
+  avvisi; se intanto si supera il limite, la scheda resta e un avviso lo dice.
 
 ## I fili
 

@@ -4,7 +4,7 @@
  *       `local.fub.clipper`): the ONLY authenticated route. Auth is
  *       browser-enforced (allowed_origins/allowed_extensions in the host
  *       manifest written by `fub-cli native-install --extension-id`) PLUS
- *       host-side pairing (`fub-cli pair --extension-id [--vault --folder]`,
+ *       host-side pairing (`fub-cli pair pair --extension-id [--vault --folder]`,
  *       otherwise denied with needs_pairing). Writes require the pair match.
  *   (2) fub://capture URI (short captures) and (3) .fubcapture.json file for
  *       `fub-cli capture --file`: UNAUTHENTICATED imports — any page can open

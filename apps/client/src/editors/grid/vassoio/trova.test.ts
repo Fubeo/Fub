@@ -183,6 +183,40 @@ describe("la riga Trova del foglio", () => {
     expect(searches()).toHaveLength(2);
   });
 
+  it.each([
+    ["one", ["F6"], false],
+    ["all", [], true],
+  ])("sostituire (%s) subito dopo aver cambiato parola cerca prima quella nuova", async (id, at, all) => {
+    find.open(true);
+    type("tot");
+    await quiet();
+    asked = [];
+    chosen = [];
+    answer = (command, { what }) => command === "edit.find" ? (what === "iva" ? found("F6") : found("A1", "C3")) : { ok: true, result: '{"replaced":1}' };
+    type("iva");
+    replacement().value = "IVA";
+    button(id).click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked.slice(0, 2)).toEqual([
+      ["edit.find", { what: "iva", all: true }],
+      ["edit.replace", { what: "iva", with: "IVA", all }],
+    ]);
+    expect(chosen).not.toContain("C3");
+    expect(chosen).toEqual(expect.arrayContaining(at));
+  });
+
+  it("una parola senza risultati non sostituisce la cella della parola di prima", async () => {
+    find.open(true);
+    type("tot");
+    await quiet();
+    answer = () => NOTHING;
+    asked = [];
+    type("zz");
+    button("one").click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked.map(([id]) => id)).toEqual(["edit.find"]);
+  });
+
   it("se la parola resta nella cella sostituita, va avanti lo stesso", async () => {
     find.open(true);
     type("tot");
@@ -217,6 +251,41 @@ describe("la riga Trova del foglio", () => {
     expect(document.activeElement).toBe(word());
     expect(second().hidden).toBe(false);
     expect(surface.querySelectorAll(".of-find")).toHaveLength(1);
+  });
+
+  it.each([
+    ["foglio", () => { state.sheet = "s2"; }],
+    ["contenuto", () => { state.doc = "altro"; }],
+  ])("cambiato il %s, sostituire aspetta le celle nuove", async (_what, change) => {
+    find.open(true);
+    type("tot");
+    await quiet();
+    change();
+    const free: ((run: GridRun) => void)[] = [];
+    answer = (id) => id === "edit.find" ? new Promise((resolve) => { free.push(resolve); }) : { ok: true, result: '{"replaced":1}' };
+    find.refresh();
+    asked = [];
+    chosen = [];
+    button("one").click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked.map(([id]) => id)).toEqual(["edit.find"]);
+    expect(chosen).toEqual([]);
+    for (const each of free) each(found("Z9"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked[1]![0]).toBe("edit.replace");
+    expect(chosen[chosen.length - 1]).toBe("Z9");
+  });
+
+  it("se il foglio cambia mentre le celle arrivano non si sostituisce, e si ricerca", async () => {
+    find.open(true);
+    type("tot");
+    await quiet();
+    type("iva");
+    asked = [];
+    answer = () => { state.sheet = "s2"; return found("F6"); };
+    button("one").click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked.map(([id]) => id)).toEqual(["edit.find", "edit.find"]);
   });
 
   it("in sola lettura si cerca e non si sostituisce, anche se ci si passa a riga aperta", async () => {

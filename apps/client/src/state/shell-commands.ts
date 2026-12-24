@@ -322,7 +322,7 @@ export function mountShellOwnerCommands(): void {
         loadWorkspaceFlow();
         return;
       }
-      const updated = updateWorkspace(id, layout, currentExpanded(), state.activeSpace, captureShellGeometry());
+      const updated = await updateWorkspace(id, layout, currentExpanded(), state.activeSpace, captureShellGeometry());
       notify(t(updated ? "workspaces.updated" : "workspaces.update_failed"), updated ? "info" : "guasto");
     },
   });
@@ -341,7 +341,7 @@ export function mountShellOwnerCommands(): void {
       }
       const name = await promptText({ title: t("workspaces.rename"), label: t("workspaces.rename_title"), value: entry.name });
       if (name === null) return;
-      if (!renameWorkspace(entry.id, name)) notify(t("workspaces.rename_failed"), "guasto");
+      if (!await renameWorkspace(entry.id, name)) notify(t("workspaces.rename_failed"), "guasto");
       else ui.refreshWorkspacesPanel();
     },
   });
@@ -364,7 +364,7 @@ export function mountShellOwnerCommands(): void {
         danger: true,
       });
       if (!ok) return;
-      if (!deleteWorkspace(id)) notify(t("workspaces.delete_failed"), "guasto");
+      if (!await deleteWorkspace(id)) notify(t("workspaces.delete_failed"), "guasto");
       else {
         ui.clearCurrentWorkspace();
         ui.refreshWorkspacesPanel();

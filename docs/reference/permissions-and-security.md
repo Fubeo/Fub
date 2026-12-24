@@ -329,13 +329,15 @@ test ferma un `fetch` senza quelle opzioni.
 ## Clipper del browser
 
 Il clipper ha un solo canale autenticato, l'host nativo `fub-clipper-host`
-abbinato con `fub-cli pair`. `fub://capture` e il file `.fubcapture.json`
-sono importazioni non autenticate: qualunque pagina apre un `fub://`, e
-l'origine che la cattura dichiara è un'etichetta. Una cattura da lì chiede
-sempre conferma, con limiti di coda e di `nonce`. L'estensione non ha
-permessi di host all'installazione, e la chiave dell'assistente sta di serie
-nella memoria di sessione del browser. Le regole sono in
-[Il clipper del browser](web-clipper.md).
+abbinato con `fub-cli pair pair`; un abbinamento limitato a una cartella si
+controlla sul documento che si scriverà, non sui campi della richiesta, e uno
+senza vault raggiunge soltanto i vault che Fub conosce già su questo computer.
+`fub://capture` e il file `.fubcapture.json` sono importazioni non autenticate:
+qualunque pagina apre un `fub://`, e l'origine che la cattura dichiara è
+un'etichetta. Una cattura da lì chiede sempre conferma, con limiti di coda e di
+`nonce`. L'estensione non ha permessi di host all'installazione, e la chiave
+dell'assistente sta di serie nella memoria di sessione del browser. Le regole
+sono in [Il clipper del browser](web-clipper.md).
 
 ## Server MCP
 

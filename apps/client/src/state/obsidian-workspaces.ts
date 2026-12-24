@@ -14,7 +14,7 @@ import type { Layout, LayoutNode, PaneState, Tab } from "./layout";
 import { parseLayout } from "./layout";
 import { asRecord } from "./guard";
 import { openVaultRoot } from "./store";
-import { loadWorkspaces, saveWorkspace, workspaceLoadSnapshot } from "./workspaces";
+import { loadWorkspaces, saveWorkspaces } from "./workspaces";
 
 /// Uno spazio tradotto, o le ragioni per cui non lo è.
 export interface WorkspaceTranslation {
@@ -99,8 +99,8 @@ export async function importObsidianWorkspaces(named: unknown, vault = openVault
   if (load.kind === "future" || load.kind === "corrupt" || load.kind === "failed") {
     return { ...out, lost: spaces.map((s) => s.name), refused: true };
   }
-  const snapshot = workspaceLoadSnapshot();
-  const names = new Set(snapshot.kind === "ok" ? snapshot.store.workspaces.map((w) => w.name) : []);
+  const names = new Set(load.kind === "ok" ? load.store.workspaces.map((w) => w.name) : []);
+  const wanted: Parameters<typeof saveWorkspaces>[0][number][] = [];
   for (const space of spaces) {
     for (const kind of space.lost) out.lost.push(`${space.name}: ${kind}`);
     if (names.has(space.name.trim())) {
@@ -111,12 +111,15 @@ export async function importObsidianWorkspaces(named: unknown, vault = openVault
       out.lost.push(space.name);
       continue;
     }
-    if (!saveWorkspace(space.name, space.layout, [], null)) {
-      out.refused = true;
-      continue;
-    }
+    wanted.push({ name: space.name, layout: space.layout, expanded: [], activeSpace: null });
     names.add(space.name.trim());
-    out.added++;
+  }
+  if (wanted.length === 0) return out;
+  const saved = await saveWorkspaces(wanted);
+  if (saved) out.added = saved.length;
+  else {
+    out.refused = true;
+    out.lost.push(...wanted.map((w) => w.name));
   }
   return out;
 }

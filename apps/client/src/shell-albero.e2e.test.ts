@@ -899,7 +899,7 @@ describe("una conferma sola", () => {
     const workspaces = await import("./state/workspaces");
     const ui = await import("./state/workspaces-ui");
     const { layout } = await import("./state/layout");
-    const saved = workspaces.saveWorkspace("Sera", layout, [], null)!;
+    const saved = (await workspaces.saveWorkspace("Sera", layout, [], null))!;
     ui.setCurrentWorkspace(saved.id);
     const registry = await import("./ui/commands");
     const remove = registry.allCommands().find((entry) => entry.id === "shell.workspace.delete")!;
@@ -929,7 +929,7 @@ describe("un workspace salvato segue le rinomine", () => {
     openIn("main", "note/Spesa.md", assetto);
     openIn("main", "Benvenuto.md", assetto);
     assetto.panes.main.history = { past: [{ k: "doc", doc: "note/Spesa.md" }], future: [] };
-    const saved = workspaces.saveWorkspace("Mattina", assetto, [], null)!;
+    const saved = (await workspaces.saveWorkspace("Mattina", assetto, [], null))!;
 
     host.renameFromOutside("note/Spesa.md", "note/Lista della spesa.md");
     await waitFor("il workspace salvato nomina la nota nuova", () =>

@@ -196,4 +196,25 @@ describe("i riferimenti delle copie e `OPS` del nucleo", () => {
       expect(head(free[1]!.ink)).toEqual([head(free[0]!.ink)[0]! + dx * 100, head(free[0]!.ink)[1]! + dy * 100]);
     });
   });
+
+  it("un tratto libero con un id nuovo è seguito da ciò che la lista gli fa dopo; prima della sua nascita no", () => {
+    withCore(SOURCE, (core, doc) => {
+      const free = (JSON.parse(SOURCE) as { "fub:ink": { strokes: unknown[] } })["fub:ink"].strokes[0]!;
+      const copies = asCopies(doc, [
+        { op: "restyle_strokes", layer: "board", ids: ["s-free"], color: "#0072b2" },
+        { op: "add_strokes", layer: "board", strokes: [free] },
+        { op: "move_strokes", layer: "board", ids: ["s-free"], dx: 10, dy: 0 },
+        { op: "restyle_strokes", layer: "board", ids: ["s-free"], color: "#d55e00" },
+        { op: "erase_strokes", layer: "a", ids: ["s-free"] },
+        { op: "erase_strokes", layer: "board", ids: ["s-free"] },
+      ], 7n) as Array<{ ids?: string[]; strokes?: Array<{ id: string }> }>;
+      const fresh = copies[1]!.strokes![0]!.id;
+      expect(fresh).not.toBe("s-free");
+      expect(copies.map((op) => op.ids?.[0])).toEqual(["s-free", undefined, fresh, fresh, "s-free", fresh]);
+      // Il tratto della lavagna resta: si toglie la copia.
+      const after = JSON.parse(written(SOURCE, [copies[1], copies[5]])) as { "fub:ink": { strokes: Array<{ id: string }> } };
+      expect(after["fub:ink"].strokes.map((stroke) => stroke.id)).toEqual(["s-free"]);
+      expect(core.check(copies.slice(0, 4), 7n).ok).toBe(true);
+    });
+  });
 });

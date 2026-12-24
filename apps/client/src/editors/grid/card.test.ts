@@ -27,8 +27,9 @@ import {
   SHEET_NOTE_COLUMN_HEADER,
   SHEET_NOTE_ROW_HEADER,
   SHEET_NOTE_ROW_HEIGHT,
-  sheetPartAnswer,
 } from "./card";
+import { sheetPartAnswer } from "./card-part";
+import type { GridHost } from "./engine";
 import { workbookHost } from "./test-support";
 import {
   type Bench,
@@ -150,6 +151,21 @@ describe("la scheda di foglio", () => {
     expect(b.root().dataset.cardState).toBe("missing");
     expect(b.missing.count).toBe(1);
     expect(b.grid.opens).toHaveLength(0);
+  });
+
+  it("il file sparisce mentre la scheda è attiva: lascia l'altezza che aveva chiesto e non è più attiva", async () => {
+    let there = true;
+    const b = bench({ note: true, source: async () => (there ? { journal: "", base: "base-1", format: FORMAT } : null) });
+    const view = b.mount("live");
+    await settle();
+    expect(view.enter!()).toBe(true);
+    expect(b.fits[b.fits.length - 1]).toBeGreaterThan(0);
+    there = false;
+    b.port.changed[0]!();
+    await settle();
+    expect(b.missing.count).toBe(1);
+    expect(b.fits[b.fits.length - 1]).toBeNull();
+    expect(b.root().dataset.cardEntered).toBeUndefined();
   });
 
   it("uno `Stale` all'apertura si riprova una volta con la base di adesso, poi non si mostra", async () => {
@@ -383,6 +399,17 @@ describe("la scheda di foglio", () => {
     expect(merged.getAttribute("aria-colspan")).toBe("5");
     expect(cell(b.root(), 3, 4).getAttribute("aria-colindex")).toBe("5");
     expect(cell(b.root(), 3, 4).hasAttribute("aria-colspan")).toBe(false);
+  });
+
+  it("una cella unita con la prima riga nascosta si disegna dalla prima che si vede, col suo contenuto", async () => {
+    const b = bench({ merges: [{ row: 1, column: 1, rows: 3, columns: 2 }], hiddenRows: new Set([1]) });
+    b.mount("live");
+    await settle();
+    const merged = b.root().querySelectorAll<HTMLElement>(".grid-cell.merged");
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.dataset).toMatchObject({ row: "2", column: "1" });
+    expect(merged[0]!.textContent).toBe(display(1, 1));
+    expect(merged[0]!.style.height).toBe(`${SHEET_CARD_ROW_HEIGHT * 2}px`);
   });
 
   it("una cella unita che comincia sopra la vista si disegna dalla prima riga in vista", async () => {
@@ -673,6 +700,8 @@ function writingPort(state: CardEditorState = "salvato"): WritingPort {
         },
         context,
         onContext: (listener) => surface.activeCell!.subscribe(() => listener(context())),
+        select: (sheet, at) => surface.activeCell!.select!(sheet, at),
+        openCell: (sheet, at) => surface.activeCell!.openCell!(sheet, at),
         destroy,
       };
     },
@@ -710,9 +739,12 @@ const gridViewport = (made: Bench) => writer(made)!.querySelector<HTMLElement>("
 
 /// Una scheda viva con la porta, e la scrittura cominciata col doppio clic
 /// sulla cella (`row`, `column`) della resa.
+/// Il foglio della resa si chiama come quello che la griglia mostra.
+const WRITING_SHEETS = [{ id: "s1", name: "Conti", rows: 100, columns: 26 }];
+
 async function writingOn(row: number, column: number, state: CardEditorState = "salvato") {
   const port = writingPort(state);
-  const made = bench({ editors: port });
+  const made = bench({ editors: port, sheets: WRITING_SHEETS });
   const view = made.mount("live");
   await settle();
   expect(view.edit!(cell(made.root(), row, column))).toBe(true);
@@ -926,7 +958,7 @@ describe("la scheda di foglio che scrive (T42)", () => {
     expect(port.destroyed).toBe(1);
     expect(made.root().hidden).toBe(false);
     await settle();
-    expect(view.cellRect!("s1", "B3")).not.toBeNull();
+    expect(view.cellRect!("Conti", "B3")).not.toBeNull();
     // La resa si rilegge col file di adesso.
     expect(made.grid.opens.length).toBe(opens + 1);
   });
@@ -945,7 +977,7 @@ describe("la scheda di foglio che scrive (T42)", () => {
 
   it("Invio sulla cella scelta della resa apre quella cella", async () => {
     const port = writingPort();
-    const made = bench({ editors: port });
+    const made = bench({ editors: port, sheets: WRITING_SHEETS });
     const view = made.mount("live");
     await settle();
     expect(view.enter!()).toBe(true);
@@ -996,7 +1028,7 @@ describe("la scheda di foglio che scrive (T42)", () => {
     expect(plain.mount("live").edit!()).toBe(false);
 
     const port = writingPort();
-    const made = bench({ editors: port });
+    const made = bench({ editors: port, sheets: WRITING_SHEETS });
     expect(made.mount("snapshot").edit!()).toBe(false);
     expect(port.opened).toEqual([]);
 
@@ -1010,7 +1042,7 @@ describe("la scheda di foglio che scrive (T42)", () => {
 
   it("distrutta mentre la griglia arriva, la griglia arrivata si smonta subito", async () => {
     const port = writingPort();
-    const made = bench({ editors: port });
+    const made = bench({ editors: port, sheets: WRITING_SHEETS });
     const view = made.mount("live");
     await settle();
     expect(view.edit!(cell(made.root(), 1, 1))).toBe(true);
@@ -1261,6 +1293,92 @@ describe("la parte di un foglio (T43)", () => {
     expect(view.edit!()).toBe(true);
     await until("la griglia c'è", () => made.writings.some((writing) => writing?.context));
     expect(selected).toEqual([["s2", "C4"]]);
+  });
+});
+
+describe("la cella del doppio clic è quella che si apre, sul suo foglio", () => {
+  /// La parte `range` di `sheet`, con i fogli della cartella delle prove, e il
+  /// doppio clic sulla cella (`row`, `column`) della resa. `Conti` è l'attivo.
+  async function writingPart(sheet: string, range: string, row: number, column: number, before?: (port: WritingPort) => void, more = {}) {
+    const port = writingPort();
+    before?.(port);
+    const made = bench({
+      editors: port,
+      sheets: [{ id: "Conti", rows: 106, columns: 26 }, { id: "Note", rows: 101, columns: 26 }],
+      subpath: `#${sheet}!${range}`,
+      part: () => found(sheet, range),
+      ...more,
+    });
+    const view = made.mount("live");
+    await settle();
+    expect(view.edit!(cell(made.root(), row, column))).toBe(true);
+    await until("la griglia c'è", () => made.writings.some((writing) => writing?.context));
+    return { port, made };
+  }
+  const at = (port: WritingPort) => {
+    const active = port.surfaces[0]!.activeCell!.read()!;
+    return `${active.sheet}!${active.name}`;
+  };
+  const pause = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it("la parte sta su un altro foglio: finché la griglia mostra quello di prima non si apre niente, poi la sua cella", async () => {
+    const { port, made } = await writingPart("Note", "A1:C4", 1, 1, (each) => each.grid.hold(true));
+    await pause();
+    expect(opened(made), "la cella B2 di Conti non si apre").toBe(false);
+    port.grid.release();
+    await until("la cella si apre", () => opened(made));
+    expect(at(port)).toBe("Note!B2");
+  });
+
+  it("le celle del foglio arrivano dopo: la cella si apre quando ci sono, anche vuota", async () => {
+    const late = deferred<void>();
+    const { port, made } = await writingPart("Note", "A1:C4", 3, 2, ({ grid }) => {
+      const host = grid.host as { -readonly [K in keyof GridHost]: GridHost[K] };
+      const read = host.gridBytesWindow.bind(host);
+      host.gridBytesWindow = async (surface, instance, request) => {
+        if (request.sheet === "s2") await late.promise;
+        return read(surface, instance, request);
+      };
+    });
+    await until("la griglia è sul foglio", () => at(port) === "Note!C4");
+    await pause();
+    expect(opened(made)).toBe(false);
+    late.resolve();
+    await until("la cella si apre", () => opened(made));
+    expect(at(port)).toBe("Note!C4");
+  });
+
+  it("la parte è in fondo al foglio attivo: la griglia ci scorre e apre la cella", async () => {
+    const { port, made } = await writingPart("Conti", "A90:C95", 91, 1);
+    await until("la cella si apre", () => opened(made));
+    expect(at(port)).toBe("Conti!B92");
+  });
+
+  it("la griglia non arriva al foglio: non si apre niente", async () => {
+    const refused = await writingPart("Note", "A1:C4", 1, 1, (each) => each.grid.failCommand({ kind: "bad_args", message: "no sheet" }));
+    await pause();
+    expect(opened(refused.made)).toBe(false);
+    expect(at(refused.port)).toBe("Conti!A1");
+  });
+
+  it("ciò che si scrive mentre la griglia ci va entra in quella cella, dopo ciò che c'è", async () => {
+    const { port, made } = await writingPart("Note", "A1:C4", 0, 0, (each) => each.grid.hold(true));
+    press(gridViewport(made), { key: "5" });
+    port.grid.release();
+    await until("la cella si apre", () => opened(made));
+    await pause();
+    expect(at(port)).toBe("Note!A1");
+    expect(inCell(made)!.textContent).toBe("Una nota5");
+    expect(port.grid.applied).toEqual([]);
+  });
+
+  it("su un'unione si apre la sua cella in alto a sinistra", async () => {
+    const merges = [{ row: 1, column: 1, rows: 2, columns: 2 }];
+    const { port, made } = await writingPart("Conti", "A1:D6", 1, 1, undefined, { merges });
+    await until("la cella si apre", () => opened(made));
+    expect(at(port)).toBe("Conti!B2");
   });
 });
 

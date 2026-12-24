@@ -445,8 +445,7 @@ export const cardsMethods = {
       // rimandato di `_scheduleLabels`.
       if (!this._labelsCurrent()) this._labelCard(entry);
       if (!this._selection.includes(id)) {
-        this._selection = [id];
-        this._edgeSelection = [];
+        this._choose([id]);
         this._options.onSelectionChange();
         this._displaySelection();
       }

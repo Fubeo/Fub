@@ -135,7 +135,7 @@ export async function refreshWorkspacesPanel(): Promise<void> {
         { separator: true, label: t("workspaces.rename"), run: async () => {
           const next = await promptText({ title: t("workspaces.rename"), label: t("workspaces.rename_title"), value: w.name });
           if (next === null) return;
-          if (renameWorkspace(w.id, next)) void refreshWorkspacesPanel();
+          if (await renameWorkspace(w.id, next)) void refreshWorkspacesPanel();
           else notify(t("workspaces.rename_failed"), "guasto");
         } },
         { separator: true, label: t("workspaces.delete"), danger: true, run: async () => {
@@ -145,7 +145,7 @@ export async function refreshWorkspacesPanel(): Promise<void> {
             danger: true,
           });
           if (!ok) return;
-          if (deleteWorkspace(w.id)) {
+          if (await deleteWorkspace(w.id)) {
             if (currentId === w.id) currentId = null;
             void refreshWorkspacesPanel();
           } else notify(t("workspaces.delete_failed"), "guasto");
@@ -161,8 +161,7 @@ export async function refreshWorkspacesPanel(): Promise<void> {
 export async function saveWorkspaceFlow(): Promise<WorkspaceEntry | null> {
   const name = await promptText({ title: t("commands.workspace.save"), label: t("workspaces.save_title") });
   if (name === null) return null;
-  if (workspaceLoadSnapshot().kind === "failed") await loadWorkspaces();
-  const entry = saveWorkspace(name, layout, [...state.expanded], state.activeSpace, captureShellGeometry());
+  const entry = await saveWorkspace(name, layout, [...state.expanded], state.activeSpace, captureShellGeometry());
   if (!entry) {
     notify(t(workspaceLoadSnapshot().kind === "failed" ? "workspaces.unread" : "workspaces.save_failed"), "guasto");
     return null;
@@ -179,7 +178,7 @@ export function loadWorkspaceFlow(): void {
 
 async function updateWorkspaceFlow(id: string): Promise<void> {
   const { updateWorkspace } = await import("./workspaces");
-  const entry = updateWorkspace(id, layout, [...state.expanded], state.activeSpace, captureShellGeometry());
+  const entry = await updateWorkspace(id, layout, [...state.expanded], state.activeSpace, captureShellGeometry());
   if (!entry) notify(t("workspaces.update_failed"), "guasto");
   else {
     setCurrentWorkspace(id);
@@ -223,7 +222,7 @@ export function mountWorkspacesEvents(parent: Lifetime): Teardown {
   };
   parent.add(dispose);
   life.add(onEvent("document_renamed", (e) => {
-    renameInWorkspaces(e.from, e.to);
+    void renameInWorkspaces(e.from, e.to);
   }));
   life.add(on("vault", () => {
     currentId = null;
@@ -261,7 +260,7 @@ export function mountWorkspacesPanel(parent: Lifetime): Teardown {
   };
   parent.add(dispose);
   life.add(onEvent("document_renamed", (e) => {
-    renameInWorkspaces(e.from, e.to);
+    void renameInWorkspaces(e.from, e.to);
   }));
   life.add(on("vault", () => {
     currentId = null;

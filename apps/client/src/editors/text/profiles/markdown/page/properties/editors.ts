@@ -600,7 +600,7 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
       text.textContent = kind === "tags" ? `#${item}` : item;
       const remove = button("cm-fub-prop-chip-remove", "×", liveStrings.t("page.properties.list.remove", { item }));
       own.listen(remove, "click", () => {
-        apply(items.filter((_, i) => i !== index));
+        apply(items.filter((_, i) => i !== index), { without: index });
         input.focus();
       });
       chip.append(text, remove);
@@ -611,9 +611,10 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
   /// Ciò che si era scelto quando il valore è cambiato sotto: resta
   /// mostrato, e Invio (o «Scrivi la mia») lo scrive.
   let pending: string[] | null = null;
-  /// `true` se è scritto.
-  const apply = (next: string[]): boolean => {
-    const outcome = commit(state, next);
+  /// `true` se è scritto. `write` dice la stessa scelta sul valore che c'è: con
+  /// una scelta da confermare le voci mostrate non sono quelle, e vale `next`.
+  const apply = (next: string[], write: PropertyWrite = next): boolean => {
+    const outcome = commit(state, pending ? next : write);
     if (outcome === "conflict") {
       pending = next;
       items = next;
@@ -650,7 +651,7 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
       input.value = "";
     } else if (event.key === "Backspace" && input.value === "" && items.length > 0) {
       event.preventDefault();
-      apply(items.slice(0, -1));
+      apply(items.slice(0, -1), { without: items.length - 1 });
     }
   });
   draw();

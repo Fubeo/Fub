@@ -1051,6 +1051,26 @@ describe("«Affianca»: le schede nelle colonne", () => {
     expect(removeColumnAt(EditorState.create({ doc: "![[A.pdf]]" }), 2)).toBeNull();
   });
 
+  it("le righe del riquadro che non sono della colonna tolta restano, byte per byte", () => {
+    const without = (doc: string, name: string) => {
+      const state = EditorState.create({ doc });
+      return state.update(removeColumnAt(state, doc.indexOf(`${name}.pdf`))!).state.doc.toString();
+    };
+    const column = (name: string) => `> > [!column]\n> > ![[${name}.pdf]]`;
+    // Prima della prima colonna, fra le colonne e in coda a una.
+    expect(without(`> [!columns]\n> prima\n>\n${column("A")}\n>\n${column("B")}\n>\n${column("C")}\n\nDopo`, "A"))
+      .toBe(`> [!columns]\n> prima\n>\n${column("B")}\n>\n${column("C")}\n\nDopo`);
+    expect(without(`> [!columns]\n${column("A")}\n>\n> in mezzo\n>\n${column("B")}`, "B"))
+      .toBe(`> [!columns]\n${column("A")}\n>\n> in mezzo`);
+    expect(without(`> [!columns]\n${column("A")}\n>\n${column("B")}\n> >\n> > fine\n> coda`, "A"))
+      .toBe(`> [!columns]\n${column("B")}\n> >\n> > fine\n> coda`);
+    expect(without(`> [!columns]\n${column("A")}\n>\n> resta`, "A")).toBe("> [!columns]\n> resta");
+    // Un altro riquadro attaccato sotto non è di questo.
+    expect(without(`${columnsOf(["A", "B"])}\n${columnsOf(["C", "D"])}`, "A")).toBe(`![[B.pdf]]\n${columnsOf(["C", "D"])}`);
+    // I segni come sono scritti restano così.
+    expect(without(columnsOf(["A", "B", "C"]).replaceAll("> > ", ">>"), "B")).toBe(columnsOf(["A", "C"]).replaceAll("> > ", ">>"));
+  });
+
   it("cinque schede: al più quattro colonne, e la voce spenta lo dice", () => {
     const full = mdState(`![[E.pdf]]\n\n${columnsOf(["A", "B", "C", "D"])}\n`);
     expect(besideCardAt(full, 0)).toBe("full");

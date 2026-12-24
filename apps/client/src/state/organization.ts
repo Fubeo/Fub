@@ -122,12 +122,15 @@ async function write(
   writing: () => Promise<void>,
   apply: (org: typeof state.meta) => void,
 ): Promise<void> {
+  const vault = openVaultRoot();
   try {
     await writing();
   } catch (e) {
     notify(t("organization.not_saved", { reason: errorText(e) }), "guasto");
     return;
   }
+  // Lo specchio, intanto, può essere diventato quello di un altro vault.
+  if (vault !== openVaultRoot()) return;
   apply(state.meta);
   emit("organization");
 }

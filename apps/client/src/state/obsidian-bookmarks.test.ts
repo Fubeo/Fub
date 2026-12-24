@@ -8,7 +8,7 @@ const saved = new Map<string, unknown>();
 let broken = false;
 vi.mock("./store", () => ({
   openVaultRoot: () => "/vault",
-  trackStateWrite: (_vault: string, work: unknown) => work,
+  inStateTurn: (_key: string, _vault: string, job: () => Promise<unknown>) => job(),
   readStateStrict: async (key: string) => {
     if (broken) throw new Error("illeggibile");
     return structuredClone(saved.get(key) ?? null);

@@ -622,7 +622,7 @@ export default defineConfig({
           // verso il basso: nessuna importa un modulo che starebbe nel chunk
           // condiviso, e il plugin `bundle-size-budgets` ferma la build se il
           // chunk entra in un ciclo.
-          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model|notice|link|count)\.ts$|\/src\/editors\/text\/profiles\/markdown\/note-facts\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model|notice|link|count|spot)\.ts$|\/src\/editors\/text\/profiles\/markdown\/note-facts\.ts$/.test(id)) {
             return "markdown-comments";
           }
           // Il renderer delle viste dichiarative (`UiNode`) con il suo

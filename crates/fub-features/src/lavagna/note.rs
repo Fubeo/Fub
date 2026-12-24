@@ -13,8 +13,9 @@
 //!
 //! Chi chiama dice i byte della scelta (`at`, inizio e fine, e `text`, ciò che
 //! ci ha letto): se la nota è cambiata non si muove niente. Senza `at` vale la
-//! selezione della nota attiva, o il blocco del cursore. Una scheda per blocco,
-//! nello stesso ordine, una sotto l'altra:
+//! selezione della nota attiva, o il blocco del cursore: un blocco che la
+//! selezione tocca va intero, anche se comincia o finisce lì dentro. Una scheda
+//! per blocco, nello stesso ordine, una sotto l'altra, e l'esito dice quante:
 //!
 //! - un blocco è uno di primo livello della nota, o una voce di primo livello
 //!   di un elenco; ciò che sta fra due blocchi resta col primo, così nessun
@@ -57,9 +58,9 @@ use fub_abi::command::{
 use fub_abi::edit::{EditRequest, Fnv1a, Revision, TextEdit};
 use fub_abi::error::PluginError;
 use fub_abi::format::LinkInsert;
-use fub_abi::model::{Block, DocId, DocumentModel, LinkTarget, Span};
+use fub_abi::model::{DocId, DocumentModel, LinkTarget, Span};
 use fub_abi::rules::folders;
-use fub_abi::rules::path_policy::{self, Naming};
+use fub_abi::rules::path_policy::{self, NameFault, Naming};
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{HostApi, IndexQuery, IndexResult};
 use fub_canvas_core::commit::Core;
@@ -67,6 +68,11 @@ use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 use fub_canvas_core::ops::{compile, AddCardArgs, CanvasOp};
 
 use super::*;
+use crate::source_lines::{line_range, removal};
+
+mod ranges;
+
+use ranges::{chosen_spans, context_ranges, groups};
 
 /// La capacità di una nota in prosa: si tagliano e si incollano righe.
 const PROSE: &str = fub_abi::options::source::PROSE;
@@ -81,7 +87,9 @@ pub(super) const KEEP: &str = "keep";
 
 const P_FROM_NOTE: &str = "canvas.from_note.p_plan";
 const N_FROM_NOTE_MOVED: &str = "canvas.from_note.n_moved";
+const N_FROM_NOTE_MOVED_ONE: &str = "canvas.from_note.n_moved.one";
 const N_FROM_NOTE_COPIED: &str = "canvas.from_note.n_copied";
+const N_FROM_NOTE_COPIED_ONE: &str = "canvas.from_note.n_copied.one";
 const U_FROM_NOTE: &str = "canvas.from_note.u_undo";
 const E_FROM_NO_NOTE: &str = "canvas.from_note.e_no_note";
 const E_FROM_NOTHING: &str = "canvas.from_note.e_nothing";
@@ -160,13 +168,23 @@ pub(super) const STRINGS: &[(&str, &str, &str)] = &[
     ),
     (
         N_FROM_NOTE_MOVED,
-        "Portato sulla lavagna «{to}».",
-        "Brought onto the whiteboard “{to}”.",
+        "Portato sulla lavagna «{to}»: {count} schede.",
+        "Brought onto the whiteboard “{to}”: {count} cards.",
+    ),
+    (
+        N_FROM_NOTE_MOVED_ONE,
+        "Portato sulla lavagna «{to}»: una scheda.",
+        "Brought onto the whiteboard “{to}”: one card.",
     ),
     (
         N_FROM_NOTE_COPIED,
-        "Copiato sulla lavagna «{to}».",
-        "Copied onto the whiteboard “{to}”.",
+        "Copiato sulla lavagna «{to}»: {count} schede.",
+        "Copied onto the whiteboard “{to}”: {count} cards.",
+    ),
+    (
+        N_FROM_NOTE_COPIED_ONE,
+        "Copiato sulla lavagna «{to}»: una scheda.",
+        "Copied onto the whiteboard “{to}”: one card.",
     ),
     (
         U_FROM_NOTE,
@@ -299,7 +317,9 @@ pub(super) const STRINGS: &[(&str, &str, &str)] = &[
 pub(super) const KEYS: &[&str] = &[
     P_FROM_NOTE,
     N_FROM_NOTE_MOVED,
+    N_FROM_NOTE_MOVED_ONE,
     N_FROM_NOTE_COPIED,
+    N_FROM_NOTE_COPIED_ONE,
     U_FROM_NOTE,
     E_FROM_NO_NOTE,
     E_FROM_NOTHING,
@@ -418,6 +438,7 @@ fn new_file(
     folder: Option<&str>,
     stem: &str,
     extension: &str,
+    fits: impl Fn(&DocId) -> Result<(), PluginError>,
 ) -> Result<DocId, PluginError> {
     let folder = match folder {
         Some(folder) => folders::normalized(&path_policy::from_outside(folder)).to_string(),
@@ -444,11 +465,17 @@ fn new_file(
         .filter(|name| !name.trim().is_empty());
     match given {
         Some(name) => {
-            let doc = checked(&crate::formats::with_extension(
-                host,
-                &placed(&name),
-                extension,
-            ))?;
+            let written = placed(&name);
+            // «Mappe/» non nomina un file: come in `create`.
+            if written
+                .rsplit('/')
+                .next()
+                .is_some_and(|last| last.trim().is_empty())
+            {
+                return Err(create::bad_name(&written, &NameFault::Empty));
+            }
+            let doc = checked(&crate::formats::with_extension(host, &written, extension))?;
+            fits(&doc)?;
             if host.free_name(&doc) != doc {
                 return Err(PluginError::AlreadyExists(Text::message(
                     E_TAKEN,
@@ -493,16 +520,15 @@ pub(super) fn canvas_from_note(
                     )));
                 }
             }
-            line_range(&note.source, start, end)
-                .ok_or_else(|| PluginError::BadArgs(Text::key(E_FROM_RANGE)))?
+            vec![line_range(&note.source, start, end)
+                .ok_or_else(|| PluginError::BadArgs(Text::key(E_FROM_RANGE)))?]
         }
-        None => context_range(context.as_ref(), &doc, &note)?,
+        None => context_ranges(context.as_ref(), &doc, &note)?,
     };
-    let spans = card_spans(&note, chosen.0, chosen.1);
-    let (Some(first), Some(last)) = (spans.first(), spans.last()) else {
+    let spans = chosen_spans(&note, &chosen);
+    if spans.is_empty() {
         return Err(PluginError::BadArgs(Text::key(E_FROM_NOTHING)));
-    };
-    let taken = (first.0, last.1);
+    }
     let cards: Vec<AddCardArgs> = spans
         .iter()
         .map(|&(start, end)| card_of(&*host, &doc, &note, start, end))
@@ -511,10 +537,7 @@ pub(super) fn canvas_from_note(
     let landing = match to {
         Some(to) => Landing::Existing(to),
         None => {
-            if host
-                .format_of(&DocId::new("x.canvas"))
-                .is_none_or(|format| format.descriptor.id != CANVAS_FORMAT)
-            {
+            if !is_canvas(&*host, &DocId::new("x.canvas")) {
                 return Err(PluginError::BadArgs(Text::key(E_NO_FORMAT)));
             }
             Landing::New(new_file(
@@ -524,6 +547,14 @@ pub(super) fn canvas_from_note(
                 args.text(FOLDER),
                 doc.page_name(),
                 "canvas",
+                |new| match is_canvas(&*host, new) {
+                    true => Ok(()),
+                    false => Err(PluginError::BadArgs(about(
+                        E_NAME_NOT_CANVAS,
+                        new,
+                        Vec::new(),
+                    ))),
+                },
             )?)
         }
     };
@@ -568,14 +599,14 @@ pub(super) fn canvas_from_note(
         }
     };
     if !keep {
-        let (from, until) = removal(&note.source, taken.0, taken.1);
-        plan = plan.edit(
-            doc.clone(),
-            EditRequest::new(
-                note.revision.clone(),
-                vec![TextEdit::delete(Span::new(from, until))],
-            ),
-        );
+        let cuts = groups(&note.source, &spans)
+            .into_iter()
+            .map(|(start, end)| {
+                let (from, until) = removal(&note.source, start, end);
+                TextEdit::delete(Span::new(from, until))
+            })
+            .collect();
+        plan = plan.edit(doc.clone(), EditRequest::new(note.revision.clone(), cuts));
     }
 
     let target = landing.doc().clone();
@@ -587,28 +618,36 @@ pub(super) fn canvas_from_note(
     }
     let applied = plan.apply(host).map_err(PluginError::from)?;
     let undo = undo_of(&applied, named(U_FROM_NOTE, &[("to", &target)]));
-    let notice = if keep {
-        N_FROM_NOTE_COPIED
-    } else {
-        N_FROM_NOTE_MOVED
-    };
-    let outcome = CommandOutcome::notify(named(notice, &[("to", &target)])).undoable(undo);
+    let notice = Text::message(
+        match (keep, spans.len()) {
+            (false, 1) => N_FROM_NOTE_MOVED_ONE,
+            (false, _) => N_FROM_NOTE_MOVED,
+            (true, 1) => N_FROM_NOTE_COPIED_ONE,
+            (true, _) => N_FROM_NOTE_COPIED,
+        },
+        vec![
+            Arg::text("to", target.page_name()),
+            Arg::int("count", i64::try_from(spans.len()).unwrap_or(i64::MAX)),
+        ],
+    );
+    let outcome = CommandOutcome::notify(notice).undoable(undo);
     Ok(match landing {
         Landing::New(doc) => outcome.with_effect(CommandEffect::Navigate { doc }),
         Landing::Existing(_) => outcome,
     })
 }
 
+fn is_canvas(host: &dyn HostApi, doc: &DocId) -> bool {
+    host.format_of(doc)
+        .is_some_and(|format| format.descriptor.id == CANVAS_FORMAT)
+}
+
 /// Una lavagna nominata nel campo `name`: come [`canvas_doc`], per un campo
 /// che non si chiama `doc`.
 fn canvas_doc_in(args: &Args<'_>, name: &str, host: &dyn HostApi) -> Result<DocId, PluginError> {
-    let is_canvas = |doc: &DocId| {
-        host.format_of(doc)
-            .is_some_and(|format| format.descriptor.id == CANVAS_FORMAT)
-    };
-    let doc = crate::formats::document_named_by(args, name, host, is_canvas)?
+    let doc = crate::formats::document_named_by(args, name, host, |doc| is_canvas(host, doc))?
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_NO_DOC)))?;
-    if !is_canvas(&doc) {
+    if !is_canvas(host, &doc) {
         return Err(PluginError::BadArgs(about(E_NOT_CANVAS, &doc, Vec::new())));
     }
     Ok(doc)
@@ -620,143 +659,6 @@ fn given_bytes(at: &[f64]) -> Result<(usize, usize), PluginError> {
     let [start, end] = at else { return Err(bad()) };
     let whole = |n: f64| (n.is_finite() && n >= 0.0 && n.fract() == 0.0).then_some(n as usize);
     whole(*start).zip(whole(*end)).ok_or_else(bad)
-}
-
-/// L'intervallo portato su righe intere: comincia all'inizio di una riga,
-/// finisce alla fine di una (gli a capo in coda restano fuori), sta su confini
-/// di carattere e non è vuoto. È la regola di «Sposta in…»
-/// (`commands/move_block.rs`): i moduli di feature non si nominano fra loro.
-fn line_range(source: &str, start: usize, end: usize) -> Option<(usize, usize)> {
-    if start >= end || end > source.len() {
-        return None;
-    }
-    if !source.is_char_boundary(start) || !source.is_char_boundary(end) {
-        return None;
-    }
-    let bytes = source.as_bytes();
-    if start > 0 && bytes[start - 1] != b'\n' {
-        return None;
-    }
-    let mut end = end;
-    while end > start && matches!(bytes[end - 1], b'\n' | b'\r') {
-        end -= 1;
-    }
-    if end < source.len() && !matches!(bytes[end], b'\n' | b'\r') {
-        return None;
-    }
-    (end > start && !source[start..end].trim().is_empty()).then_some((start, end))
-}
-
-/// La scelta della nota attiva, senza `at`: le righe della selezione, o il
-/// blocco del cursore. Le coordinate valgono per il file soltanto a buffer
-/// pulito (decisione 0007).
-fn context_range(
-    context: Option<&fub_abi::session::ViewContext>,
-    doc: &DocId,
-    note: &Note,
-) -> Result<(usize, usize), PluginError> {
-    let nothing = || PluginError::BadArgs(Text::key(E_FROM_NOTHING));
-    let context = context
-        .filter(|context| context.doc.as_ref() == Some(doc))
-        .ok_or_else(nothing)?;
-    let selections = context.selections.as_ref().ok_or_else(nothing)?;
-    let placed = selections
-        .placed()
-        .ok_or_else(|| PluginError::BadArgs(Text::key(E_FROM_DIRTY)))?
-        .all();
-    let (Some(first), Some(last)) = (placed.first(), placed.last()) else {
-        return Err(nothing());
-    };
-    let (start, end) = (first.span.start, last.span.end);
-    let source = &note.source;
-    if start > source.len() || end > source.len() {
-        return Err(nothing());
-    }
-    let (start, end) = if start == end {
-        let block = note
-            .model
-            .body
-            .iter()
-            .map(Block::span)
-            .find(|span| span.start <= start && start <= span.end)
-            .ok_or_else(nothing)?;
-        (block.start, block.end)
-    } else {
-        (start, end)
-    };
-    let line_start = source[..start].rfind('\n').map_or(0, |i| i + 1);
-    let line_end = source[end..].find('\n').map_or(source.len(), |i| end + i);
-    line_range(source, line_start, line_end).ok_or_else(nothing)
-}
-
-/// Dove comincia ogni blocco di primo livello della nota (e ogni voce di primo
-/// livello di un elenco), in ordine.
-fn block_starts(body: &[Block]) -> Vec<usize> {
-    let mut starts = Vec::new();
-    for block in body {
-        match block {
-            Block::List { items, .. } if !items.is_empty() => {
-                starts.extend(items.iter().map(|item| item.span.start));
-            }
-            other => starts.push(other.span().start),
-        }
-    }
-    starts.sort_unstable();
-    starts.dedup();
-    starts
-}
-
-/// I tratti della scelta `start..end`, uno per scheda (le regole sono in testa
-/// al modulo): un titolo porta la sua sezione, e fra due blocchi nessun byte
-/// resta fuori.
-fn card_spans(note: &Note, start: usize, end: usize) -> Vec<(usize, usize)> {
-    let source = &note.source;
-    let starts = block_starts(&note.model.body);
-    // Si comincia dal primo blocco della scelta: ciò che c'è prima (righe
-    // vuote, il frontmatter) non è un blocco.
-    let Some(&start) = starts.iter().find(|&&s| s >= start && s < end) else {
-        return Vec::new();
-    };
-    // Le sezioni dei titoli che cominciano nella scelta, anche oltre.
-    let outline = &note.model.outline;
-    let mut end = end;
-    let mut sections: Vec<(usize, usize)> = Vec::new();
-    for (index, heading) in outline.iter().enumerate() {
-        let at = heading.span.start;
-        if at < start || at >= end {
-            continue;
-        }
-        let until = outline[index + 1..]
-            .iter()
-            .find(|next| next.level <= heading.level)
-            .map_or(source.len(), |next| next.span.start);
-        let until = trimmed_end(source, at, until);
-        sections.push((at, until));
-        end = end.max(until);
-    }
-    let inside_a_section = |cut: usize| sections.iter().any(|&(from, to)| from < cut && cut < to);
-    let mut cuts: Vec<usize> = starts
-        .iter()
-        .copied()
-        .filter(|&s| s > start && s < end && !inside_a_section(s))
-        .collect();
-    cuts.push(end);
-    let mut spans = Vec::new();
-    let mut from = start;
-    for cut in cuts {
-        let until = trimmed_end(source, from, cut.min(end));
-        if until > from {
-            spans.push((from, until));
-        }
-        from = cut;
-    }
-    spans
-}
-
-/// La fine di `from..to` senza gli spazi e gli a capo in coda.
-fn trimmed_end(source: &str, from: usize, to: usize) -> usize {
-    let to = to.min(source.len()).max(from);
-    from + source[from..to].trim_end().len()
 }
 
 /// La scheda di un tratto della nota: un file per un embed da solo, il testo
@@ -860,38 +762,6 @@ fn embed_size(inner: &str) -> (Option<i64>, Option<i64>) {
     }
 }
 
-/// Che cosa si toglie dalla nota quando i blocchi la lasciano: le loro righe
-/// con l'a capo, e una delle due righe vuote che resterebbero attaccate; in
-/// fondo alla nota anche le righe vuote prima. È la regola di «Sposta in…».
-fn removal(source: &str, start: usize, end: usize) -> (usize, usize) {
-    let mut to = end;
-    if source[to..].starts_with("\r\n") {
-        to += 2;
-    } else if source[to..].starts_with('\n') {
-        to += 1;
-    }
-    let blank_before =
-        start == 0 || source[..start].ends_with("\n\n") || source[..start].ends_with("\n\r\n");
-    if to >= source.len() {
-        let mut from = start;
-        while from > 0 {
-            let line_start = source[..from - 1].rfind('\n').map_or(0, |i| i + 1);
-            if line_start == 0 || !source[line_start..from].trim().is_empty() {
-                break;
-            }
-            from = line_start;
-        }
-        return (from, source.len());
-    }
-    if blank_before {
-        let next_end = source[to..].find('\n').map_or(source.len(), |i| to + i + 1);
-        if source[to..next_end].trim().is_empty() {
-            to = next_end;
-        }
-    }
-    (start, to)
-}
-
 // ---------------------------------------------------------------------------
 // Dalla lavagna alla nota
 // ---------------------------------------------------------------------------
@@ -942,6 +812,7 @@ pub(super) fn canvas_to_note(
                 args.text(FOLDER),
                 doc.page_name(),
                 &extension,
+                |new| crate::formats::require(&*host, new, PROSE),
             )?)
         }
     };
@@ -1498,7 +1369,7 @@ fn inserted(source: &str, at: usize, body: &str) -> String {
             out.push_str(newline);
         }
     }
-    out.push_str(&body.replace('\n', newline));
+    out.push_str(&body.replace("\r\n", "\n").replace('\n', newline));
     out.push_str(newline);
     if !after.is_empty() && !after.starts_with('\n') && !after.starts_with("\r\n") {
         out.push_str(newline);
@@ -1567,6 +1438,8 @@ mod tests {
         assert_eq!(inserted("A", 1, "X"), "\n\nX\n");
         assert_eq!(inserted("", 0, "X"), "X\n");
         assert_eq!(inserted("A\r\n", 3, "X\nY"), "\r\nX\r\nY\r\n");
+        // Una scheda può portare già gli a capo di Windows.
+        assert_eq!(inserted("A\r\n", 3, "X\r\nY"), "\r\nX\r\nY\r\n");
     }
 
     #[test]

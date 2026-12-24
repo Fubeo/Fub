@@ -407,6 +407,33 @@ fn move_block_refuses_a_range_that_is_not_whole_lines() {
     assert!(matches!(error, PluginError::BadArgs(_)), "{error:?}");
 }
 
+/// Il segno d'ordine dei byte in testa al file è del file, non del primo
+/// blocco: il blocco si trova, si sposta da solo, e il segno resta dov'è.
+#[test]
+fn move_block_the_first_block_leaves_the_byte_order_mark_behind() {
+    for (source, left) in [
+        ("\u{feff}Solo.\n", "\u{feff}"),
+        ("\u{feff}Uno.\n\nDue.\n", "\u{feff}Due.\n"),
+    ] {
+        let end = source.find('\n').unwrap();
+        for start in [None, Some(0), Some(3)] {
+            let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+            host.set_active(Some("Riunione.md"));
+            host.set_caret(Some(4));
+            let mut args = json!({ "to": "Progetto.md", "leave": "none" });
+            if let Some(start) = start {
+                args["at"] = json!([start, end]);
+            }
+            apply(&mut host, args);
+            assert_eq!(text(&host, "Riunione.md"), left);
+            assert_eq!(
+                text(&host, "Progetto.md"),
+                format!("{DEST}\n{}\n", &source[3..end])
+            );
+        }
+    }
+}
+
 #[test]
 fn move_block_rules_on_text() {
     assert_eq!(line_range("a\nbc\n", 2, 5), Some((2, 4)));

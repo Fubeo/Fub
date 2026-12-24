@@ -304,12 +304,20 @@ function structural(map: FormulaMap, atom: Atom): boolean {
   return text === "&" || text.startsWith("\\\\") || text.startsWith("\\cr");
 }
 
+/// Il segno in `at` è preceduto da una `\` che lo protegge: da un numero
+/// dispari di barre, perché `\\` è un comando intero.
+function escapedAt(tex: string, at: number): boolean {
+  let slashes = 0;
+  while (tex[at - 1 - slashes] === "\\") slashes++;
+  return slashes % 2 === 1;
+}
+
 /// Un testo incollato: senza i delimitatori di una formula (`$…$`, `\(…\)`,
 /// `\[…\]`); se ha le graffe dispari, un dollaro o un accento grave lo rifiuta,
 /// perché romperebbe la formula o la nota.
 export function insertText(state: MathState, text: string): Outcome {
   const body = text.trim().replace(/^(?:\$\$?|\\\(|\\\[)\s*([\s\S]*?)\s*(?:\$\$?|\\\)|\\\])$/, "$1");
-  if (!body || body.includes("`") || /(?<!\\)\$/.test(body) || /(?<!\\)%/.test(body)) return NONE;
+  if (!body || body.includes("`") || /(?<!\\)(?:\\\\)*[$%]/.test(body)) return NONE;
   let depth = 0;
   for (let i = 0; i < body.length; i++) {
     if (body[i] === "\\") {
@@ -319,7 +327,7 @@ export function insertText(state: MathState, text: string): Outcome {
     if (body[i] === "{") depth++;
     else if (body[i] === "}" && --depth < 0) return NONE;
   }
-  if (depth !== 0 || /\\$/.test(body)) return NONE;
+  if (depth !== 0 || escapedAt(body, body.length)) return NONE;
   return put(state, body.replace(/\s*\n\s*/g, " "));
 }
 
@@ -903,7 +911,7 @@ export function openPair(state: MathState, key: string): MathState | null {
   const close = OPENERS[key];
   if (!close) return null;
   const before = state.tex.slice(0, state.caret);
-  if (/(?:^|[^\\])(?:\\\\)*\\$/.test(before)) return null;
+  if (escapedAt(before, before.length)) return null;
   return { tex: before + key + close + state.tex.slice(state.caret), caret: state.caret + 1 };
 }
 
@@ -917,7 +925,7 @@ export function stepOver(state: MathState, key: string): number | null {
 export function dropPair(state: MathState): MathState | null {
   const { tex, caret } = state;
   if (caret === 0 || !["{}", "()", "[]"].includes(tex.slice(caret - 1, caret + 1))) return null;
-  if (tex[caret - 2] === "\\") return null;
+  if (escapedAt(tex, caret - 1)) return null;
   return { tex: tex.slice(0, caret - 1) + tex.slice(caret + 1), caret: caret - 1 };
 }
 

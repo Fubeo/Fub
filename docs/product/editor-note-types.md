@@ -56,7 +56,9 @@ nota:
 
 «Scegli il tipo» apre l'elenco dei tipi e scrive nel testo della nota, in un
 solo passo d'annullamento, il link nuovo e le proprietà del tipo che mancano,
-vuote; non toglie niente. In sola lettura l'avviso resta e il pulsante no.
+vuote; non toglie niente. Se `tipo` è scritto in una forma che perderebbe
+qualcosa a riscriverla (un commento, una mappa, un testo su più righe), apre lo
+YAML sulla sua riga. In sola lettura l'avviso resta e il pulsante no.
 
 ## «In evidenza» scrive nel tipo
 

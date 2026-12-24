@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { parsed } from "./test-support";
 import { EditorState } from "@codemirror/state";
-import { codeBlockAt, headingText, listItemAt, sectionAt, tagAt } from "./menu";
+import { codeBlockAt, headingText, listItemAt, sectionAt, tagAt, taskAt } from "./menu";
+import { blockAt } from "./block-groups";
+import { slashPlace } from "./slash";
 
 const stateOf = (doc: string): EditorState => parsed(EditorState.create({ doc, extensions: [markdown()] }));
 
@@ -16,6 +18,18 @@ describe("il punto sotto il tasto destro", () => {
     expect(listItemAt(state, 22)?.kind).toBe("ordered");
     expect(listItemAt(state, 34)?.kind).toBe("task");
     expect(listItemAt(stateOf("testo\n"), 2)).toBeNull();
+  });
+
+  it("un collegamento di una lettera in cima a una voce non è una casella", () => {
+    for (const doc of ["- [A](https://a.it)", "1. [x](https://a.it)", "- [A][rif]", "- [1]: nota", "- [x]unito"]) {
+      const state = stateOf(doc);
+      expect(taskAt(state, 3), doc).toBeNull();
+      expect(blockAt(state, 3)?.kind, doc).not.toBe("task");
+      expect(slashPlace(stateOf(`${doc}\n`), doc.length + 1, doc.length + 1).above, doc).toBe("list");
+    }
+    expect(taskAt(stateOf("- [ ] fare"), 0)).toEqual({ symbol: 3, checked: false });
+    expect(taskAt(stateOf("  2) [x]"), 0)).toEqual({ symbol: 6, checked: true });
+    expect(taskAt(stateOf("- [/]\tin corso"), 0)).toEqual({ symbol: 3, checked: true });
   });
 
   it("la sezione di un titolo arriva al titolo seguente dello stesso livello, fuori dal codice", () => {

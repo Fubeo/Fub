@@ -234,6 +234,38 @@ describe("le finestre della stampa", () => {
     expect(params).toMatchObject({ orientation: "landscape", paper: "A4", titleRows: "1:2", titleCols: "A:A", printArea: "A1:F40" });
   });
 
+  it("né l'OK né l'anteprima scrivono un numero sbagliato", async () => {
+    const state = fake();
+    state.answers["pageLayout.pageSetup"] = SETTINGS;
+    mounted = mountGridDialogs(state.engine);
+    mounted.open({ id: "pageSetup", params: "{}" });
+    await settle();
+    const write = (key: string, text: string): void => {
+      const input = mounted!.current()!.querySelector<HTMLInputElement>(`[data-key="${key}"]`)!;
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    };
+    const cases = [
+      // Il motore legge soltanto pagine intere: una e mezza diventerebbe
+      // «automatico».
+      ["fitWidth", "1,5", t("grid.dialog.error.whole", { label: t("grid.dialog.page.fit_width").replace(/:$/, "") })],
+      ["left", "due", t("grid.dialog.error.number", { label: t("grid.dialog.page.margin.left").replace(/:$/, "") })],
+    ] as const;
+    for (const [key, wrong, reason] of cases) {
+      write(key, wrong);
+      for (const action of ["preview", "ok"]) {
+        press(mounted, action);
+        await settle();
+        expect(mounted.current()?.querySelector('[role="alert"]')?.textContent, `${key}: ${action}`).toBe(reason);
+      }
+      write(key, "1");
+    }
+    expect(state.runs).toEqual([]);
+    press(mounted, "preview");
+    await settle();
+    expect(state.runs).toMatchObject([["pageLayout.pageSetup", { fitWidth: 1 }]]);
+  });
+
   it("l'anteprima disegna la prima pagina del PDF della sessione e smonta il lettore", async () => {
     const { loader, seen } = reader(2);
     const state = fake({ loader, exportPdf: true });

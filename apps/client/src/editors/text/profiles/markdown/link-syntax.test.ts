@@ -82,6 +82,14 @@ describe("le destinazioni dei link", () => {
     expect(linkDestination("https://x.it/a%29")).toBe("https://x.it/a%29");
   });
 
+  it("uno spazio che non è ASCII si codifica coi suoi byte UTF-8", () => {
+    for (const name of ["Schermata 10.24.33\u202FAM.png", "a\u00A0b", "a\u3000b\uFEFF", "a\tb <c> (d)"]) {
+      expect(decodeURIComponent(linkDestination(name))).toBe(name);
+      expect(linkDestination(name)).toMatch(/^[!-~]+$/);
+    }
+    expect(linkDestination("a\u202Fb")).toBe("a%E2%80%AFb");
+  });
+
   it("si rilegge senza parentesi angolari, escape ed entità", () => {
     expect(decodeDestination("<La mia nota.md>")).toBe("La mia nota.md");
     expect(decodeDestination("a\\(b\\)&amp;c")).toBe("a(b)&c");

@@ -250,4 +250,10 @@ describe("la fonte del tipo", () => {
     const state = EditorState.create({ doc: "---\ntipo: [\n---\nTesto" });
     expect(typedChanges(state, LIBRO)).toBeNull();
   });
+
+  it("un `tipo` con un commento o un'ancora non si riscrive", () => {
+    for (const line of ["tipo: Bozza # da decidere", "tipo: &t Bozza", "tipo: |\n  Bozza"]) {
+      expect(typedChanges(EditorState.create({ doc: `---\n${line}\n---\nTesto` }), LIBRO), line).toBeNull();
+    }
+  });
 });

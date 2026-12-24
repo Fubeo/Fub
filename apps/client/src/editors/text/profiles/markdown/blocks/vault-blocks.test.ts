@@ -77,6 +77,20 @@ describe("la scelta di un blocco", () => {
     expect(view.state.doc.toString()).toBe(here);
   });
 
+  it("l'alias che segue resta suo, anche con la barra protetta di una cella", async () => {
+    for (const [spec, wanted] of [
+      ["[[^^riserva|al]]", "[[Riunione#^riserva|al]]"],
+      [String.raw`| [[^^riserva\|al]] | b |`, String.raw`| [[Riunione#^riserva\|al]] | b |`],
+      ["| [[^^riserva| b |", "| [[Riunione#^riserva]]| b |"],
+    ] as const) {
+      const view = editor(spec);
+      const [hit] = blocksOfNotes([{ doc: "Riunione.md", text: RIUNIONE }], "riserva", 50);
+      const from = spec.indexOf("^^");
+      expect(await linkVaultBlock(view, port(), hit!, { from, to: from + "^^riserva".length }, writable)).toBe(true);
+      expect(view.state.doc.toString()).toBe(wanted);
+    }
+  });
+
   it("una nota che si legge soltanto: l'id non entra, e si offre il link alla sezione", async () => {
     const view = editor("vedi [[^^sara");
     const [hit] = blocksOfNotes([{ doc: "Riunione.md", text: RIUNIONE }], "sara", 50);

@@ -181,14 +181,20 @@ export interface DiscussionView {
   /// Chi risponde, quando le impostazioni arrivano: le sue iniziali, e se
   /// chiedergli il nome (la regola del primo commento).
   signer(name: string | null, askName?: boolean): void;
+  /// La risposta scritta e non inviata, vuota se non c'è.
+  unsent(): string;
+  /// Rimette nel campo una risposta non inviata.
+  restore(text: string): void;
+  /// `node` è il campo della risposta.
+  isField(node: Element | null): boolean;
   focus(): void;
 }
 
 export interface DiscussionActions {
   readonly readOnly: boolean;
   /// La risposta; `name` è il nome scritto nel campo che lo chiede, `null`
-  /// se il campo non c'è.
-  reply(text: string, name: string | null): void;
+  /// se il campo non c'è. `false` se non si è potuta scrivere: resta nel campo.
+  reply(text: string, name: string | null): boolean;
   resolve(): void;
   remove(): void;
   /// «Link»: copia il link che porta al blocco del commento. Senza, il
@@ -220,9 +226,9 @@ export function discussionView(discussion: Discussion, me: string | null, action
     reply = writer(me, t("comments.reply.placeholder"), t("comments.reply.label"), t("comments.reply.send"), life, () => {
       const text = reply!.input.value;
       const written = name ? name.field.value() : null;
+      if (!actions.reply(text, written)) return;
       reply!.input.value = "";
       reply!.input.dispatchEvent(new Event("input"));
-      actions.reply(text, written);
       // Il nome è scritto: le risposte dopo lo portano già.
       if (written !== null && written.trim() !== "") {
         name?.element.remove();
@@ -258,6 +264,13 @@ export function discussionView(discussion: Discussion, me: string | null, action
         name = null;
       }
     },
+    unsent: () => (reply && reply.input.value.trim() !== "" ? reply.input.value : ""),
+    restore(text) {
+      if (!reply) return;
+      reply.input.value = text;
+      reply.input.dispatchEvent(new Event("input"));
+    },
+    isField: (node) => reply !== null && node === reply.input,
     focus() {
       (reply?.input ?? list).focus?.();
     },
@@ -267,6 +280,8 @@ export function discussionView(discussion: Discussion, me: string | null, action
 /// Il primo messaggio di un commento nuovo.
 export interface ComposerView {
   readonly element: HTMLElement;
+  /// `node` è il campo del messaggio.
+  isField(node: Element | null): boolean;
   focus(): void;
 }
 
@@ -318,6 +333,7 @@ export function composerView(options: ComposerOptions, life: Lifetime): Composer
   element.append(write.row, foot);
   return {
     element,
+    isField: (node) => node === write.input,
     focus() {
       (name && name.value().trim() === "" ? name : write.input).focus();
     },

@@ -94,6 +94,22 @@ describe("le voci del frontmatter", () => {
     ]);
   });
 
+  it("una mappa, o un elenco con dentro mappe o elenchi, non è semplice: riscritta diventerebbe testo", () => {
+    const simple = (value: string) => {
+      const block = propertyBlock(mk(`---\nk:${value}\n---\n`))!;
+      expect(block.unreadable, value).toBe(false);
+      return block.entries[0]!.simple;
+    };
+    for (const value of [
+      " {a: 1, b: 2}", " {}", " [{a: 1}, b]", " [[a, b], c]", " [[Nota]]", " [a: 1, b]", " [\"a\": 1]", " [\"a\":1]", " [&x a, b]", " [!!str 1]",
+      "\n  - name: Mario", "\n  - a\n  - name: Mario", "\n  - \"a\": 1", "\n  - nome:", "\n  - - a", "\n  - - a\n  - b", "\n  -\n    - a",
+    ]) expect(simple(value), value).toBe(false);
+    for (const value of [
+      " []", " [a, b]", " [\"a: b\", 'c: {d}', e]", " [a:b, https://x.it/a]", " [\"[[Nota]]\", \"[[Altra, nota]]\"]",
+      "\n  - a\n  - b", "\n- a\n- b", "\n  - \"a: b\"\n  - 'c: d'", "\n  - https://x.it/a", "\n  - a [b] {c}", "\n  - -x", "\n  - \"[[Nota]]\"",
+    ]) expect(simple(value), value).toBe(true);
+  });
+
   it("un valore con un a capo si scrive fra virgolette, con le sequenze di YAML", () => {
     const change = setProperty(mk("---\n---\n"), "titolo", "uno\ndue\tfine")!;
     expect(change.insert).toBe("titolo: \"uno\\ndue\\tfine\"\n");
@@ -114,6 +130,57 @@ describe("le voci del frontmatter", () => {
     expect(write("2026-03-20T10:30:45+01:00")).toBe("d: 2026-03-20T10:30:45+01:00\n");
     expect(write("non una data")).toBe("d: non una data\n");
     expect(write("")).toBe("d:\n");
+  });
+
+  describe("un elenco: le voci non toccate restano scritte com'erano", () => {
+    /// Il valore dopo che le voci lette sono passate da `change`.
+    const write = (value: string, change: (items: string[]) => string[], key = "tags") => {
+      const state = mk(`---\n${key}: ${value}\nz: 1\n---\nx\n`.replace(": \n", ":\n"));
+      const entry = propertyBlock(state)!.entries[0]!;
+      const edit = setProperty(state, key, change([...entry.items ?? [entry.value]]))!;
+      const text = state.update({ changes: edit }).state.doc.toString();
+      return text.slice(`---\n${key}:`.length, text.indexOf("\nz: 1")).trimStart().replace(/^-/, "\n  -");
+    };
+    const add = (items: string[]) => [...items, "nuovo"];
+
+    it("aggiungere una voce non cambia il tipo delle altre, in riga e una per riga", () => {
+      for (const [before, after] of [
+        ["[1, true, null]", "[1, true, null, nuovo]"],
+        ["[a, 'b, c', \"x: y\"]", "[a, 'b, c', \"x: y\", nuovo]"],
+        ["[a, 2026-01-01, ~, 007, 1.50, on]", "[a, 2026-01-01, ~, 007, 1.50, on, nuovo]"],
+        ["['1', 2]", "['1', 2, nuovo]"],
+        ["\n  - 1\n  - '2'\n  - a, b", "\n  - 1\n  - '2'\n  - a, b\n  - nuovo"],
+        // Un valore solo che diventa un elenco.
+        ["true", "[true, nuovo]"],
+        ["a, b", "[\"a, b\", nuovo]"],
+      ]) expect(write(before!, add), before).toBe(after);
+    });
+
+    it("una voce vuota non si vede, ma resta al suo posto", () => {
+      expect(write("\n  - a\n  -\n  - b", add)).toBe("\n  - a\n  -\n  - b\n  - nuovo");
+      expect(write("[\"\", a]", add)).toBe("[\"\", a, nuovo]");
+      expect(write("\n  - a\n  -\n  - b", (items) => items.filter((item) => item !== "a"))).toBe("\n  -\n  - b");
+    });
+
+    it("un valore solo e vuoto non è una voce", () => {
+      for (const empty of ["\"\"", "''", ""]) expect(write(empty, () => ["nuovo"]), empty).toBe("[nuovo]");
+    });
+
+    it("tolta per posto, di due voci che si leggono uguali va via quella", () => {
+      const state = mk("---\ntags: ['1', 1, a]\n---\nx\n");
+      for (const [without, after] of [[0, "[1, a]"], [1, "['1', a]"], [2, "['1', 1]"], [9, "['1', 1, a]"]] as const) {
+        expect(setProperty(state, "tags", { without })!.insert).toBe(`tags: ${after}`);
+      }
+    });
+
+    it("togliere o spostare una voce lascia le altre com'erano; la virgola in fondo non è una voce", () => {
+      expect(write("[1, true, null]", (items) => items.filter((item) => item !== "true"))).toBe("[1, null]");
+      expect(write("[1, true]", (items) => items.reverse())).toBe("[true, 1]");
+      expect(write("[1, 1, a]", (items) => items.slice(1))).toBe("[1, a]");
+      expect(write("[1, a, ]", add)).toBe("[1, a, nuovo]");
+      expect(write("[]", add)).toBe("[nuovo]");
+      expect(write("[1]", () => ["1", "2"])).toBe("[1, \"2\"]");
+    });
   });
 
   it("le ancore e gli alias del frontmatter si riconoscono", () => {

@@ -68,9 +68,8 @@ export const cropMethods = {
     if (this._activeId !== null) this._leaveCard(true, false);
     const entry = this._cards.get(id);
     if (!entry) return;
-    if (this._selection.length !== 1 || this._selection[0] !== id || this._edgeSelection.length > 0) {
-      this._selection = [id];
-      this._edgeSelection = [];
+    if (!this._onlyChosen(id)) {
+      this._choose([id]);
       this._options.onSelectionChange();
       this._displaySelection();
     }
@@ -197,7 +196,9 @@ export const cropMethods = {
       if (ok && natural) next.height = this._cropHeightFor(entry, zoneRatio(chosen, natural));
       op = ok ? setOp(node, next) : null;
     }
-    const focused = editor !== null && entry !== undefined && entry.article.contains(document.activeElement);
+    const focused = editor !== null && entry !== undefined
+      // La barra del ritaglio sta fuori dalla scheda: chiudendola il fuoco cadrebbe nel vuoto.
+      && (entry.article.contains(document.activeElement) || editor.contains(document.activeElement));
     this._crop = null;
     editor?.close();
     if (entry) delete entry.article.dataset.cardCropping;

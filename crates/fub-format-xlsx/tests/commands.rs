@@ -978,6 +978,35 @@ fn modificare_un_commento_tiene_le_risposte() {
     assert!(thread.threaded && thread.resolved);
 }
 
+/// «Sostituisci» una volta sola, cercando in tutta la cartella, cambia la
+/// cella attiva e non quella con lo stesso indirizzo negli altri fogli (la
+/// patch `0013` di `vendor/gridcraft`).
+#[test]
+fn sostituire_una_volta_nella_cartella_tocca_solo_la_cella_attiva() {
+    let bytes = Package {
+        sheets: vec![sheet("Uno", BODY), sheet("Due", BODY)],
+        ..Package::default()
+    }
+    .bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let replaced = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command(
+            "edit.replace",
+            r#"{"what":"tre","with":"quattro","all":false,"within":"workbook"}"#,
+            "A3",
+        ),
+    )
+    .unwrap();
+    let revision = &replaced.commit.revision;
+    let first = cells(&mut provider, &session.instance, revision, "s1");
+    assert_eq!(input(&first, "s1", "A3"), "quattro");
+    let second = cells(&mut provider, &session.instance, revision, "s2");
+    assert_eq!(input(&second, "s2", "A3"), "tre");
+}
+
 #[test]
 fn incollare_da_un_intervallo_della_cartella_porta_formule_e_si_rifa() {
     let bytes = one_sheet(BODY);

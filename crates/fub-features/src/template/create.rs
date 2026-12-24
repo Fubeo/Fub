@@ -13,7 +13,7 @@ pub(super) fn from_template(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_NO_TEMPLATE)))?;
-    let tpl = DocId::new(with_extension(host, template)?);
+    let tpl = template_document(host, template)?;
     let title = args
         .text(NAME)
         .map(str::trim)
@@ -33,7 +33,7 @@ pub(super) fn from_template(
         (Some(folder), false) => format!("{folder}/{title}"),
         _ => title,
     };
-    let id = host.free_name(&DocId::new(with_extension(host, &wanted)?));
+    let id = host.free_name(&DocId::new(normalized(&with_extension(host, &wanted)?)));
     // Il modello si legge anche per l'anteprima: un modello che manca si dice
     // lì, accanto al campo, non dopo «Applica».
     let grezzo = read_template(host, &tpl)?;
@@ -94,7 +94,7 @@ pub(super) fn from_type(
         (Some(folder), false) => format!("{folder}/{title}"),
         _ => title,
     };
-    let id = host.free_name(&DocId::new(with_extension(host, &wanted)?));
+    let id = host.free_name(&DocId::new(normalized(&with_extension(host, &wanted)?)));
     crate::formats::require(host, &id, syntax::FRONTMATTER)?;
     let name = found.reference.name.clone();
     let summary = Text::message(P_FROM_TYPE, vec![Arg::text(TYPE, &name)]);
@@ -179,14 +179,35 @@ pub(super) fn daily(
             vec![Arg::text(A_VALUE, &name)],
         )));
     }
-    let id = DocId::new(path);
+    // Una nota nuova nasce col nome normalizzato, come la scrive il kernel; una
+    // che c'è già si apre col nome che ha.
+    //
+    // «C'è già» lo dice l'elenco oppure il disco: subito dopo l'apertura del
+    // vault l'elenco si sta ancora riempiendo, e una nota del giorno che non
+    // vi compare si creerebbe sopra quella che c'è.
+    let there = |host: &dyn HostApi, id: &DocId| -> Result<bool, PluginError> {
+        if host.list_documents(None)?.items.iter().any(|d| d == id) {
+            return Ok(true);
+        }
+        match host.document_revision(id) {
+            Ok(_) => Ok(true),
+            Err(PluginError::NotFound(_)) => Ok(false),
+            Err(error) => Err(error),
+        }
+    };
+    let mut id = DocId::new(normalized(&path));
+    if id.as_str() != path {
+        let asked = DocId::new(path);
+        if there(host, &asked)? {
+            id = asked;
+        }
+    }
     let title = name.rsplit('/').next().unwrap_or(&name).to_string();
     let summary = Text::message(P_DAILY, vec![Arg::text(DATE, &date)]);
     if mode.is_dry_run() {
         return Ok(plan(summary, id));
     }
-    let exists = host.list_documents(None)?.items.iter().any(|d| d == &id);
-    if exists {
+    if there(host, &id)? {
         return Ok(CommandOutcome::notify(Text::message(
             D_DAILY_OPEN,
             vec![Arg::text(DATE, &date)],
@@ -288,6 +309,13 @@ fn context_of(host: &dyn ReadApi, date: &str) -> Result<Ctx, PluginError> {
         hour: format!("{hh:02}"),
         minute: format!("{mm:02}"),
     })
+}
+
+/// La data civile di quell'istante, `YYYY-MM-DD`: quella che `note.daily` usa
+/// quando non gliene si dà una. Chi risolve la giornaliera prima di scriverla la
+/// passa a tutte e due le chiamate, così la mezzanotte non le separa.
+pub fn civil_date(now_ms: u64, locale: &fub_abi::locale::Locale) -> Result<String, PluginError> {
+    Ok(context_at(now_ms, locale)?.date)
 }
 
 pub(super) fn context_at(
@@ -441,6 +469,16 @@ pub(super) fn read_template(
         )),
         other => other,
     })
+}
+
+/// Il documento che `note.from_template` legge per il template chiamato `name`.
+/// Chi deve giudicarlo prima di chiedere la nota (una cattura limitata a una
+/// cartella) giudica questo, non il nome com'è scritto.
+pub fn template_document(
+    host: &(impl fub_abi::traits::VaultRead + fub_abi::traits::SettingsRead + ?Sized),
+    name: &str,
+) -> Result<DocId, PluginError> {
+    Ok(DocId::new(with_extension(host, name)?))
 }
 
 /// Un nome che non porta già un formato del vault riceve l'estensione delle

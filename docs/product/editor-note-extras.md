@@ -75,12 +75,15 @@ testo si scrive lì. Tab porta il cursore in fondo al testo della colonna dopo
 e Maiusc+Tab a quella prima; su una voce d'elenco Tab resta il rientro della
 voce, e nell'ultima colonna (o nella prima, con Maiusc+Tab) il tasto fa quello
 che fa fuori dalle colonne. Una colonna senza righe ne riceve una. Le crea «Colonne» (`markdown.columns`) dalla barra o dal
-«/», con un blocco per colonna delle righe selezionate; coi blocchi accesi anche
+«/», con un blocco per colonna delle righe selezionate (un blocco di codice o una
+formula resta uno anche con delle righe vuote dentro, e le righe vuote ripetute restano); coi blocchi accesi anche
 «Colonne» nel menu del blocco, che mette il blocco accanto al fratello che lo
 segue (o la selezione di blocchi, una colonna per blocco), e il blocco
 trascinato e lasciato sul bordo destro (o sinistro) di un altro, che gli va accanto o in
 fondo alle sue colonne. Un callout `[!columns]` con un solo `[!column]`, più
-di quattro o altro testo fra loro resta un callout. Gli altri programmi le
+di quattro o altro testo fra loro resta un callout. Togliere una colonna toglie
+soltanto le sue righe: con una colonna sola e nient'altro il riquadro si
+scioglie, con dell'altro testo resta. Gli altri programmi le
 leggono come citazioni annidate, e l'export come callout annidati.
 
 ## L'indice

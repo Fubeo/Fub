@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // La griglia su una cartella di Excel: i gesti del puntatore.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n/strings";
 import { findTextEditorOrThrow } from "../text/test-support";
 import { parseGridJournal } from "../../state/grid-journal";
 import { settle, shownRanges, workbookHost, workbookMounted } from "./test-support";
@@ -477,6 +478,51 @@ describe("GridEngine con una cartella di Excel", () => {
       send("paste");
       await settle();
       expect(pastes()).toHaveLength(3);
+      engine.destroy();
+    });
+
+    it("con più intervalli scelti, o mentre la cartella si riapre, il taglio non si incolla come testo e resta vivo", async () => {
+      let base = "sha256:prima";
+      const grid = workbookHost({ base: () => base });
+      const { engine, viewport, host, cell, go } = await workbookMounted(grid, "", () => base);
+      const copied = new Map<string, string>();
+      const send = (type: string) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "clipboardData", {
+          value: { getData: (kind: string) => copied.get(kind) ?? "", setData: (kind: string, text: string) => { copied.set(kind, text); } },
+        });
+        viewport.dispatchEvent(event);
+      };
+      const notice = () => host.querySelector<HTMLElement>(".grid-notice")!.textContent;
+      const other = (row: number, column: number) => {
+        cell(row, column)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, ctrlKey: true, button: 0 }));
+        viewport.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, ctrlKey: true }));
+      };
+      go(1, 1);
+      send("cut");
+      go(3, 2);
+      other(3, 0);
+      expect(engine.rangeCount()).toBe(2);
+      send("paste");
+      await settle();
+      expect([grid.applied, grid.given]).toEqual([[], []]);
+      expect(notice()).toContain(t("grid.multi.refused"));
+      expect(host.querySelector(".grid-mark-cut:not([hidden])")).not.toBeNull();
+
+      go(3, 2);
+      base = "sha256:salvato";
+      engine.syncDoc(engine.getDoc());
+      await Promise.resolve();
+      await Promise.resolve();
+      send("paste");
+      expect(notice()).toContain(t("grid.workbook.reopened"));
+      await settle();
+      await settle();
+      expect([grid.applied, grid.given]).toEqual([[], []]);
+      send("paste");
+      await settle();
+      expect(grid.given.map(({ command }) => command.id)).toEqual(["fub.pasteFrom"]);
+      expect(JSON.parse(grid.given[0].command.params)).toMatchObject({ source: "B2", move: true });
       engine.destroy();
     });
 

@@ -329,6 +329,16 @@ describe("il link al blocco", () => {
     expect(blockAnchor(settled, blocksOf(settled), 0, random)).toEqual({ fragment: anchor.fragment, changes: null });
   });
 
+  it("se la riga dopo è già un altro blocco, l'id resta staccato da lui", () => {
+    for (const [doc, last] of [["```\nx\n```\nDopo", "```\nx\n```"], ["| a |\n| - |\n| 1 |\n# Dopo", "| a |\n| - |\n| 1 |"]] as const) {
+      const state = stateOf(doc);
+      const anchor = blockAnchor(state, blocksOf(state), 0, random);
+      const next = parsed(state.update({ changes: anchor.changes! }).state);
+      expect(next.doc.toString()).toBe(`${last}\n\n${anchor.fragment}\n\n${doc.slice(last.length + 1)}`);
+      expect(blockAnchor(next, blocksOf(next), 0, random)).toEqual({ fragment: anchor.fragment, changes: null });
+    }
+  });
+
   it("una voce con sottovoci prende l'id sulla sua riga", () => {
     const state = stateOf("- padre\n  - figlio");
     const anchor = blockAnchor(state, blocksOf(state), 0, random);

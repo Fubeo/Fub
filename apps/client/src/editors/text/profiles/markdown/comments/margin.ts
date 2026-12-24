@@ -346,8 +346,11 @@ function archiveDecorations(state: EditorState, runs: readonly { from: number; t
   return Decoration.set(hidden, true);
 }
 
-/// Una modifica tocca una riga con `%%`, prima o dopo? Solo allora l'archivio
-/// si rilegge: le altre battute spostano i tratti e basta.
+const ARCHIVE_EDGE = /%%|`{3}|~{3}/;
+
+/// Una modifica tocca una riga con `%%` o una recinzione di codice (dentro, un
+/// archivio è un esempio), prima o dopo? Solo allora l'archivio si rilegge: le
+/// altre battute spostano i tratti e basta.
 function touchesArchive(tr: Transaction): boolean {
   let touched = false;
   const before = tr.startState.doc;
@@ -356,7 +359,7 @@ function touchesArchive(tr: Transaction): boolean {
     if (touched) return;
     const a = before.sliceString(before.lineAt(fromA).from, before.lineAt(toA).to);
     const b = after.sliceString(after.lineAt(fromB).from, after.lineAt(toB).to);
-    touched = a.includes("%%") || b.includes("%%");
+    touched = ARCHIVE_EDGE.test(a) || ARCHIVE_EDGE.test(b);
   });
   return touched;
 }

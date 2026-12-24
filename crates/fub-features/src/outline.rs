@@ -374,7 +374,16 @@ fn move_section(action: &UiAction, host: &mut dyn HostApi) -> Result<(), PluginE
             "Section boundaries are invalid.".into(),
         ));
     }
-    let replacement = format!("{}{}", &source[b..c], &source[a..b]);
+    let (upper, lower) = (&source[a..b], &source[b..c]);
+    let replacement = if lower.ends_with('\n') {
+        format!("{lower}{upper}")
+    } else {
+        // In fondo a una nota senza l'a capo finale: lo stacco che le due
+        // sezioni avevano resta fra loro, o il titolo di sopra finirebbe in
+        // coda all'ultima riga.
+        let text = upper.trim_end_matches(['\r', '\n']);
+        format!("{lower}{}{text}", &upper[text.len()..])
+    };
     host.apply_edit(
         &doc,
         EditRequest::new(base, vec![TextEdit::replace(Span::new(a, c), replacement)]),

@@ -8,7 +8,7 @@ import { textButton } from "../../../kit";
 import type { DialogBuilder } from "./host";
 import { formHandle } from "./form";
 import type { Choice, FieldSpec, Values } from "./fields";
-import { cellName, columnIndex, columnLetters, parseArea } from "./refs";
+import { cellName, columnIndex, columnLetters, listable, parseArea } from "./refs";
 import { t } from "./strings";
 
 interface Level {
@@ -24,10 +24,9 @@ const sort: DialogBuilder = async (context) => {
   const asked = typeof context.params.range === "string" ? context.params.range : context.engine.selectionRefs().range;
   const area = parseArea(asked.replace(/^.*!/, ""));
   const columns: Choice[] = [];
-  if (area) {
-    const count = Math.min(64, area.lastColumn - area.column + 1);
+  if (area && listable(area)) {
     const names = await Promise.all(
-      Array.from({ length: count }, async (_, offset) => {
+      Array.from({ length: area.lastColumn - area.column + 1 }, async (_, offset) => {
         const info = await context.read("cell.get", { cell: cellName(area.row, area.column + offset) });
         const text = info && typeof info === "object" ? (info as { text?: unknown }).text : undefined;
         return typeof text === "string" ? text.slice(0, 24) : "";
@@ -41,7 +40,7 @@ const sort: DialogBuilder = async (context) => {
       });
     });
   }
-  const first = columns[0]?.value ?? columnLetters(context.engine.selection().focus.column);
+  const first = columnLetters(area?.column ?? context.engine.selection().focus.column);
   const levels: Level[] = [{ column: first, by: "values", order: "asc" }];
   let current = 0;
   const values: Values = { header: context.params.header !== false };

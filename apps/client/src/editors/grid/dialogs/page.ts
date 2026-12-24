@@ -171,6 +171,11 @@ export function setupParams(values: Values): Record<string, unknown> | string {
     headings: values.headings === true,
   };
   if (values.fit === "fit") {
+    // Il motore conta le pagine intere, e legge una frazione come zero, cioè
+    // «automatico».
+    for (const [key, label] of [["fitWidth", "grid.dialog.page.fit_width"], ["fitHeight", "grid.dialog.page.fit_height"]] as const) {
+      if (!Number.isInteger(values[key])) return t("grid.dialog.error.whole", { label: t(label).replace(/:$/, "") });
+    }
     params.fitWidth = values.fitWidth;
     params.fitHeight = values.fitHeight;
   } else {
@@ -294,12 +299,7 @@ const pageSetup: DialogBuilder = async (context) => {
             label: t("grid.dialog.page.preview"),
             // Prima si scrive, poi si guarda: l'anteprima mostra ciò che l'OK
             // avrebbe dato.
-            run: async () => {
-              const params = setupParams(values);
-              if (typeof params === "string") {
-                context.fail(params);
-                return false;
-              }
+            given: async (params) => {
               if (!(await context.give("pageLayout.pageSetup", params))) return false;
               context.open("printPreview");
               return false;

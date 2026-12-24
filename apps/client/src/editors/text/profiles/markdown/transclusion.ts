@@ -41,7 +41,7 @@ import { icon, registerIcon } from "../../../../ui/icons";
 import { lazyPart } from "../../../../ui/lazy-part";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { createTextEngine, type TextEngine } from "../../engine";
-import { blockSelection } from "./blocks/selection";
+import { blockSelection, setBlockSelection } from "./blocks/selection";
 import { selectionBlock } from "./block-groups";
 import type { HoldRender, TranscludedEmbed } from "./mount";
 import { liveStrings } from "./strings";
@@ -682,11 +682,16 @@ export class Transclusions {
     return null;
   }
 
-  /// «Modifica qui» sul blocco che comincia alla riga di `lineFrom`.
+  /// «Modifica qui» sul blocco che comincia alla riga di `lineFrom`. Aperto
+  /// l'editor, il blocco non è più scelto: la scelta nasconderebbe anche la
+  /// selezione di quell'editor. Non prima: finché si apre, una lettera battuta
+  /// prenderebbe il posto della trasclusione.
   editAt(view: EditorView, lineFrom: number): boolean {
     const found = this.find(view, lineFrom);
     if (!found?.editable) return false;
-    void found.edit();
+    void found.edit().then((opened) => {
+      if (opened && found.phase === "editing" && view.state.field(blockSelection, false)) view.dispatch({ effects: setBlockSelection.of(null) });
+    });
     return true;
   }
 

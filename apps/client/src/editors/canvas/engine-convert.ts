@@ -43,7 +43,7 @@ export const convertMethods = {
    */
   async _extractNote(this: CanvasEngine, id: string): Promise<void> {
     const notes = this._options.notes;
-    if (!notes || this._readOnly || this._destroyed || !this._doc) return;
+    if (!notes || this._readOnly || this._destroyed || !this._doc || this._isSceneOversized()) return;
     // Il testo che si sta scrivendo nella scheda va nella nota.
     if (!this._closeField(false)) return;
     const node = this._doc?.nodes.find((one) => one.id === id);
@@ -57,6 +57,12 @@ export const convertMethods = {
     // La scheda è cambiata mentre si sceglieva il nome: nessuna nota nasce.
     const before = this._doc?.nodes.find((one) => one.id === id);
     if (before?.type !== "text" || (before.text ?? "") !== text) return;
+    // Cresciuta oltre il limite nell'attesa: la lavagna non si scrive, e una
+    // nota senza la sua scheda non nasce.
+    if (this._isSceneOversized()) {
+      this._showNotice(t("canvas.too_large"));
+      return;
+    }
     const path = await notes.create(folder, name, text);
     const opened = (): void => {
       void Promise.resolve(this._options.onOpenPath?.(`/${path.replace(/^\/+/, "")}`, this._options.documentId))
@@ -163,8 +169,7 @@ export const convertMethods = {
     }
     const card = this._writeOps(this._copyNoteTextOps(source, text))?.[0];
     if (card === undefined) return;
-    this._selection = [card];
-    this._edgeSelection = [];
+    this._choose([card]);
     this._options.onSelectionChange();
     this._displaySelection();
     this._statusSettle();
@@ -200,10 +205,16 @@ export const convertMethods = {
     if (!pick || this._readOnly || this._destroyed || !this._doc) return;
     const node = this._doc.nodes.find((one) => one.id === id);
     if (node?.type !== "file") return;
+    const shown = node.file;
     const chosen = await pick();
     if (!isVaultPath(chosen) || this._destroyed || this._readOnly || !this._doc) return;
     const current = this._doc.nodes.find((one) => one.id === id);
-    if (current?.type !== "file" || current.file === chosen) return;
+    if (current?.type === "file" && current.file === chosen) return;
+    // Puntata altrove nell'attesa (un'altra vista, una rinomina), o tolta: il file scelto era per quella di prima.
+    if (current?.type !== "file" || current.file !== shown) {
+      this._showNotice(t("canvas.replace_file.stale"));
+      return;
+    }
     if (this._writeOps(this._replaceFileOps(current, chosen))) this._statusSettle();
   },
 
@@ -236,9 +247,9 @@ export const convertMethods = {
       const id = this._writeOps(this._addOps(type, file, at))?.[0];
       const node = id === undefined ? undefined : this._doc?.nodes.find((one) => one.id === id);
       if (!node) return null;
-      this._selection = [node.id];
-      this._edgeSelection = [];
+      this._choose([node.id]);
       this._options.onSelectionChange();
+      this._displaySelection();
       return node;
     }
     // Collegata (T67): la scheda nasce col filo dal gesto di Collega (T24).
@@ -282,9 +293,9 @@ export const convertMethods = {
     const id = this._writeOps(ops)?.[0];
     const placed = id === undefined ? undefined : this._doc?.nodes.find((one) => one.id === id);
     if (!placed) return null;
-    this._selection = [placed.id];
-    this._edgeSelection = [];
+    this._choose([placed.id]);
     this._options.onSelectionChange();
+    this._displaySelection();
     return placed;
   },
 
@@ -344,9 +355,9 @@ export const convertMethods = {
     // Le schede copiate vengono prima dei fili fra loro (`created`).
     const copies = created.slice(0, nodes.length);
     this._lastDuplicate = { sources: nodes.map((node) => node.id), copies };
-    this._selection = copies;
-    this._edgeSelection = [];
+    this._choose(copies);
     this._options.onSelectionChange();
+    this._displaySelection();
   },
 
   /**

@@ -7,7 +7,7 @@
 import type { DialogBuilder, DialogContext, Params } from "./host";
 import { formDialog } from "./form";
 import { readNumber, required, type FieldSpec, type Values } from "./fields";
-import { cellName, columnIndex, columnLetters, parseArea, type Area } from "./refs";
+import { cellName, columnIndex, columnLetters, listable, parseArea, type Area } from "./refs";
 import { t } from "./strings";
 
 /// Le colonne scritte a lettere («A, C»): l'elenco, o la ragione per cui non
@@ -28,11 +28,11 @@ function selectedArea(context: DialogContext): Area | null {
 }
 
 /// Il testo della prima riga di un'area, colonna per colonna: i nomi delle
-/// intestazioni. Non più di 64 colonne, perché ognuna è una lettura.
+/// intestazioni. Vuoto per un'area troppo larga da elencare (`listable`).
 async function headerNames(context: DialogContext, area: Area): Promise<readonly string[]> {
-  const columns = Math.min(64, area.lastColumn - area.column + 1);
+  if (!listable(area)) return [];
   return Promise.all(
-    Array.from({ length: columns }, async (_, offset) => {
+    Array.from({ length: area.lastColumn - area.column + 1 }, async (_, offset) => {
       const info = await context.read("cell.get", { cell: cellName(area.row, area.column + offset) });
       const text = info && typeof info === "object" ? (info as { text?: unknown }).text : undefined;
       return typeof text === "string" ? text : "";

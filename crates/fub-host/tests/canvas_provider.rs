@@ -207,3 +207,43 @@ fn a_name_with_its_extension_reaches_the_canvas_and_survives_a_rename() {
     assert_eq!(sources(workspace, "Piano.canvas"), ["Riunione.md"]);
     assert_eq!(sources(workspace, "Progetto.md"), ["Riunione.md"]);
 }
+
+/// Un nome con spazi e accenti: la scheda di file tiene il percorso letterale,
+/// il link e l'immagine Markdown di una scheda di testo si riscrivono come in
+/// una nota, e la rinomina non fallisce per una lavagna che ne ha.
+#[test]
+fn a_rename_reaches_the_markdown_links_of_a_text_card() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+    std::fs::create_dir(root.join("Tavole")).unwrap();
+    std::fs::write(root.join("Altra.md"), "contenuto").unwrap();
+    let text = "à [n](../Altra.md) e ![[Altra]]";
+    std::fs::write(root.join("Tavole/nota.md"), text).unwrap();
+    let source = serde_json::json!({
+        "nodes": [
+            { "id": "t", "type": "text", "x": 0, "y": 0, "width": 200, "height": 100, "text": text },
+            { "id": "f", "type": "file", "x": 300, "y": 0, "width": 200, "height": 100, "file": "Altra.md" }
+        ],
+        "edges": []
+    });
+    std::fs::write(root.join("Tavole/board.canvas"), source.to_string()).unwrap();
+    let mut mounted = mounted(&root);
+    let workspace = &mut mounted.workspace;
+
+    let new = DocId::new("Città/Nuova Nota.md");
+    workspace
+        .rename_document(&DocId::new("Altra.md"), &new)
+        .expect("la rinomina riesce");
+
+    let note = workspace
+        .read_source(&DocId::new("Tavole/nota.md"))
+        .unwrap();
+    let board = workspace
+        .read_source(&DocId::new("Tavole/board.canvas"))
+        .unwrap();
+    let canvas = parse_canvas(&board).unwrap();
+    assert_ne!(note, text);
+    assert_eq!(canvas.nodes[0].text.as_deref(), Some(note.as_str()));
+    assert_eq!(canvas.nodes[1].file.as_deref(), Some("Città/Nuova Nota.md"));
+    assert_eq!(workspace.backlinks(&new).len(), 5);
+}

@@ -242,7 +242,9 @@ confermare), il campo si dichiara con `declareUnsent`, nello stesso file: la
 chiusura non fa quel gesto al posto di chi scrive. Si ferma ogni volta che il
 testo è ancora lì, dice se manca l'invio o la conferma e che Esc lo lascia, e
 riporta il fuoco nel campo. Un campo vuoto, col testo di prima o non più nella
-pagina non ferma niente. Sono così la risposta e il primo messaggio di un
+pagina non ferma niente. Se il riquadro si chiude ma il suo testo resta tenuto
+da parte (la risposta a un commento), lo dichiara `declareKept`: ferma allo
+stesso modo, e riapre il riquadro col testo nel campo. Sono così la risposta e il primo messaggio di un
 commento, in una nota e in un documento Word; la nota di un disegno e la barra
 che descrive un'immagine; i riquadri di data, elenco, copertina, sottopagina,
 scadenza, promemoria e collegamento di una nota; il modulo del link di un
@@ -256,7 +258,8 @@ diverso da quando si è aperta. Non contano gli elenchi in cui si cerca; una
 finestra che cerca soltanto passa `typed: false`, e una che resta aperta dopo
 aver preso il testo chiama `taken()`. Un riquadro a comparsa spesso scrive da sé,
 quindi lo chiede con `typed` (il filtro e il nome di una proprietà nelle Basi, lo
-stile Word, la proprietà nuova o rinominata di una nota, l'immagine).
+stile Word, la proprietà nuova o rinominata di una nota, l'immagine, la risposta
+nella scheda di un commento dei fogli).
 
 Le Impostazioni stanno in una linguetta che si smonta anche solo passando dietro
 un'altra, e WebKit, tolto dalla pagina un campo col fuoco, non manda il suo
@@ -412,6 +415,17 @@ Gli altri modi in cui un riquadro si chiude (`PopoverCloseReason`):
 | `parent` | il riquadro da cui è nato resta aperto, perché conta anche il testo dei nati da lui |
 | `lifetime` (si smonta la superficie) | si ferma prima, dalla domanda di chi chiude la scheda; ciò che non chiede lo smonta |
 | `manual` | lo decide chi l'ha aperto, dopo il gesto. Nel vassoio un altro riquadro non prende il posto di uno che tiene del testo |
+
+## La scrittura dopo la chiusura
+
+Una sessione chiusa mentre scrive finisce da sola, col suo ultimo testo, ma solo
+sul file che conosceva: la revisione da cui il testo discende o quella vista a
+«Mantieni il mio testo». Se è cambiato, sparito o illeggibile, il testo va in
+bozza, e la bozza di un file che c'era ha sempre una base: senza, il recupero
+rifarebbe un file cancellato. Chi riapre il documento, e il recupero delle bozze,
+la aspettano al più `LEAVE_WAIT_MS`. Oltre, il documento è della sessione nuova:
+quella chiusa non scrive più né file né bozza, e lo dice (`save-failed` con
+`left`). La regola sta in `ClosedWrites` (`state/document-session-parts.ts`).
 
 ## La ricarica chiede, non aspetta
 

@@ -253,6 +253,14 @@ describe("il selettore", () => {
     expect(picker.count()).toBe("1 di 6 scelte");
   });
 
+  it("una sezione scritta col suo capitolo è la stessa: resta spuntata, e Invio non la perde", () => {
+    const picker = open({ chosen: ["Relazione#Misure", "Sparita"] });
+    expect(picker.row("Misure").getAttribute("aria-selected")).toBe("true");
+    expect(picker.count()).toBe("1 di 6 scelte");
+    picker.key("Enter");
+    expect(picker.put).toHaveBeenCalledWith(["Misure"]);
+  });
+
   it("un titolo doppio scelto: il piede avvisa che si vedrà il primo", () => {
     const picker = open({}, [{ level: 2, text: "Esercizi" }, { level: 2, text: "Esercizi" }, { level: 2, text: "Fine" }]);
     const hint = picker.el.querySelector<HTMLElement>(".canvas-parts-field-hint")!;

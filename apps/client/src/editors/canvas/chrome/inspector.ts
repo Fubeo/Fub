@@ -32,20 +32,22 @@ import { onLanguage, t, type Key } from "../../../i18n/strings";
 import { identifier } from "../../../ui/a11y";
 import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import { createColorPicker, numberField, openPopover, type NumberField, type PopoverHandle } from "../../../kit";
+import { composingKey } from "../../../kit/ime";
+import { numberField, type NumberField } from "../../../kit";
 import { textCardName } from "../card-name";
 import { cardKindOf } from "../../core/cards/contract";
-import { colorChoiceOf, colorLook, colorMenuLabel, colorName, colorValueOf, NOTE_COLORS, writeColor, type CanvasColorChoice } from "../colors";
 import { DROP_MIN_SIZE } from "../drop-layout";
 import { edgeEnd, reversedEdge, type CanvasDocument, type CanvasEdge, type CanvasEdgeSide, type CanvasNode } from "../model";
 import { upsertEdgePatch, upsertNodePatch, type CanvasPatch } from "../operation";
-import { pickerText } from "../pen-menu";
 import { partsSections, type PartsHeading } from "../parts-picker";
 import { readingOrder, type ReadingEntry } from "../reading-order";
 import { boardSources, sourceBar, sourceNeeds, type BoardSource, type SourceFacts, type SourcePiece } from "../sources";
-import { rawFields, setRawField, type RawProblem } from "./raw-node";
+import { rawTable, type RawTable, type RawTablePort } from "./raw-table";
+import { colorWell, type ColorWell } from "./color-well";
+import { heldDrafts, type Draft, type DraftView } from "./drafts";
+import { editingPart } from "./editing-part";
+import { typedText } from "./typed-text";
 import { ensureCanvasIcons } from "./icons";
-import { composingKey } from "../../../kit/ime";
 
 /** L'id della linguetta «Schede»: l'ispettore lo ricorda. */
 export const CARDS_PANEL_ID = "canvas.cards";
@@ -377,8 +379,10 @@ export interface CanvasEditPort {
   readonly selection: () => CanvasSelection;
   /** Il modello della lavagna adesso; `null` senza lavagna. */
   readonly doc: () => CanvasDocument | null;
-  /** Le toppe, mai vuote: un commit solo, col suo annulla. */
-  readonly commit: (patches: readonly CanvasPatch[]) => void;
+  /** Le toppe, mai vuote: un commit solo, col suo annulla. Falso se la lavagna non le ha prese, e lo ha detto. */
+  readonly commit: (patches: readonly CanvasPatch[]) => boolean;
+  /** Un avviso sulla lavagna: un testo scritto che non si è potuto prendere quando il suo campo se n'è andato. */
+  readonly notice?: (text: string) => void;
   /** Vero in sola lettura: tutto si legge, niente si cambia. */
   readonly readOnly: () => boolean;
   /**
@@ -400,6 +404,11 @@ export interface CanvasInspectorPort {
   readonly reveal: (byte: number) => boolean;
   /** La scelta e le modifiche per «Scheda» e «Fili» (T59); senza, solo «Schede». */
   readonly edit?: CanvasEditPort;
+  /**
+   * Ciò che i campi tengono può essere cambiato (`holding`). `typed` se ci si è
+   * appena scritto; altrimenti è solo una rilettura.
+   */
+  readonly pendingChanged?: (typed: boolean) => void;
   /** Ciò che «Fonti» chiede oltre il testo (T77); senza, le barre dicono solo ciò che la lavagna sa. */
   readonly sources?: CanvasSourcesPort;
 }
@@ -443,6 +452,14 @@ export interface CanvasInspector {
   inkChanged(): void;
   /** La scelta della lavagna è cambiata. */
   selectionChanged(): void;
+  /** La superficie se ne va, si ferma o si salva: ciò che è scritto nei campi e non confermato si scrive. */
+  commitPending(): void;
+  /** Il documento è un altro: ciò che si era scritto per quello di prima non conta più. */
+  replaced(): void;
+  /** Se i campi tengono qualcosa che la lavagna non ha, anche rifiutato. */
+  holding(): boolean;
+  /** Mette in una lavagna ciò che i campi tengono e si legge (la bozza); `null` se non ce n'è. */
+  typed(): ((doc: CanvasDocument) => CanvasDocument) | null;
   /** Una scheda ha cominciato o smesso di mostrare «File mancante»: «Fonti» si ridisegna. */
   filesChanged(): void;
   /** La superficie se ne va: niente più linguette, niente più avvisi. */
@@ -450,9 +467,11 @@ export interface CanvasInspector {
 }
 
 /** Un elenco montato in una linguetta. */
-interface Mounted {
+interface Mounted extends DraftView {
   refresh(): void;
   mark(): void;
+  /** Conferma ciò che i campi tengono ancora (`commitPending`). */
+  confirm?(): void;
 }
 
 /** Le schede lette l'ultima volta. */
@@ -482,6 +501,7 @@ export function createCanvasInspector(port: CanvasInspectorPort): CanvasInspecto
   const cardViews = new Set<Mounted>();
   let offered = false;
   let disposed = false;
+  let committing = false;
   let read: Read | null = null;
   let stale = true;
   /// La scheda scelta dall'elenco, finché la scelta della lavagna non cambia
@@ -530,16 +550,27 @@ export function createCanvasInspector(port: CanvasInspectorPort): CanvasInspecto
     },
   };
 
+  /// Ciò che i campi tengono; ogni passo che può cambiarlo lo dice alla superficie.
+  const heard = (typed: boolean): void => port.pendingChanged?.(typed);
+  const held = heldDrafts(port.edit ?? { doc: () => null, commit: () => false, readOnly: () => true }, mounted, () => heard(false));
+
   /// «Scheda» e «Fili» (T59): montano chi sta scelto, e se non c'è niente da
   /// scegliere non si offrono.
-  const editing = (mountPart: (host: HTMLElement, edit: CanvasEditPort) => { readonly handle: Mounted; unmount(): void }): ((host: HTMLElement) => () => void) => (host) => {
+  const editing = (mountPart: (host: HTMLElement, edit: CanvasEditPort, settle: Settle) => { readonly handle: Mounted; unmount(): void }): ((host: HTMLElement) => () => void) => (host) => {
     const edit = port.edit;
     if (disposed || !edit) return () => {};
-    const view = mountPart(host, edit);
+    const view = mountPart(host, edit, held.settle);
     mounted.add(view.handle);
+    const life = openLifetime();
+    life.listen(host, "input", () => heard(true));
+    // Dopo i campi, che confermano o lasciano. L'Esc di un campo non esce da
+    // lui: lo dice il tasto che si alza.
+    for (const type of ["change", "keydown", "keyup", "focusout", "pointerup"] as const) life.listen(host, type, () => heard(false));
     return () => {
+      life.close();
       mounted.delete(view.handle);
       view.unmount();
+      heard(false);
     };
   };
   const card: SurfacePanel = { id: CARD_PANEL_ID, title: () => t("canvas.inspector.card"), icon: "properties", mount: editing(mountCard) };
@@ -708,22 +739,47 @@ export function createCanvasInspector(port: CanvasInspectorPort): CanvasInspecto
       offered = on;
       announce();
     },
+    // La lavagna o la sessione stanno ancora consegnando il testo: una scelta
+    // che cambia qui si conferma dopo.
     changed() {
       stale = true;
-      announce();
-      if (mounted.size === 0) return;
-      for (const view of mounted) view.refresh();
+      held.delivering(() => {
+        announce();
+        for (const view of mounted) view.refresh();
+      });
+      heard(false);
     },
     inkChanged() {
       stale = true;
-      announce();
-      for (const view of mounted) if (!cardViews.has(view) && !sourceViews.has(view)) view.refresh();
+      held.delivering(() => {
+        announce();
+        for (const view of mounted) if (!cardViews.has(view) && !sourceViews.has(view)) view.refresh();
+      });
+      heard(false);
     },
     selectionChanged() {
       if (!picking && picked !== null) picked = null;
       announce();
       for (const view of mounted) view.mark();
+      heard(false);
     },
+    commitPending() {
+      // Una conferma che la sessione respinge può riportare qui.
+      if (committing) return;
+      committing = true;
+      try {
+        held.flush();
+        for (const view of [...mounted]) view.confirm?.();
+      } finally {
+        committing = false;
+      }
+      heard(false);
+    },
+    replaced() {
+      held.forget();
+    },
+    holding: held.holding,
+    typed: held.typed,
     filesChanged() {
       if (sourceViews.size > 0) repaintSources();
     },
@@ -1445,20 +1501,20 @@ export function edgePatches(doc: CanvasDocument, ids: readonly string[], change:
   return patches;
 }
 
-/** Un commit solo sulle schede `ids`; niente se non cambia qualcosa o se è sola lettura. */
-function writeNodes(edit: CanvasEditPort, ids: readonly string[], change: (node: CanvasNode) => CanvasNode): void {
+/** Un commit solo sulle schede `ids`, se cambia qualcosa; falso se non si scrive o la lavagna non l'ha preso. */
+function writeNodes(edit: CanvasEditPort, ids: readonly string[], change: (node: CanvasNode) => CanvasNode): boolean {
   const doc = edit.doc();
-  if (doc === null || edit.readOnly()) return;
+  if (doc === null || edit.readOnly()) return false;
   const patches = nodePatches(doc, ids, change);
-  if (patches.length > 0) edit.commit(patches);
+  return patches.length === 0 || edit.commit(patches);
 }
 
 /** Come `writeNodes`, per i fili. */
-function writeEdges(edit: CanvasEditPort, ids: readonly string[], change: (edge: CanvasEdge) => CanvasEdge): void {
+function writeEdges(edit: CanvasEditPort, ids: readonly string[], change: (edge: CanvasEdge) => CanvasEdge): boolean {
   const doc = edit.doc();
-  if (doc === null || edit.readOnly()) return;
+  if (doc === null || edit.readOnly()) return false;
   const patches = edgePatches(doc, ids, change);
-  if (patches.length > 0) edit.commit(patches);
+  return patches.length === 0 || edit.commit(patches);
 }
 
 /** La scheda col colore `color` (`undefined`: quello di serie, il campo se ne va). */
@@ -1517,283 +1573,8 @@ export function withLabel(edge: CanvasEdge, label: string): CanvasEdge {
   return next;
 }
 
-/** Il valore del pozzo: `undefined` quello di serie, `null` se è misto. */
-type WellValue = string | undefined | null;
-
-interface ColorWell {
-  readonly element: HTMLElement;
-  setValue(value: WellValue): void;
-  setDisabled(disabled: boolean): void;
-}
-
-/**
- * Il pozzo del colore della scheda (T47): un pulsante col colore e il suo
- * nome, che apre la lista delle scelte del menu della tela; «Altro…» mette il
- * selettore del kit nella stessa finestra. `write` riceve il colore da
- * scrivere, `undefined` per toglierlo.
- */
-function colorWell(life: Lifetime, dom: Document, write: (color: string | undefined) => void, readOnly: () => boolean): ColorWell {
-  let value: WellValue = undefined;
-  let popover: PopoverHandle | null = null;
-
-  const element = dom.createElement("div");
-  element.className = "kit-color-well";
-  const button = dom.createElement("button");
-  button.type = "button";
-  button.className = "kit-color-well-button";
-  button.id = identifier("canvas-inspector-color");
-  button.setAttribute("aria-haspopup", "dialog");
-  button.setAttribute("aria-expanded", "false");
-  const chip = dom.createElement("span");
-  chip.className = "kit-color-chip";
-  chip.setAttribute("aria-hidden", "true");
-  const name = dom.createElement("span");
-  button.append(chip, name);
-  element.append(button);
-
-  const paint = (): void => {
-    chip.classList.toggle("none", value === undefined);
-    chip.classList.toggle("mixed", value === null);
-    const look = typeof value === "string" ? colorLook(value) : null;
-    if (look) chip.dataset.canvasColor = look.key;
-    else delete chip.dataset.canvasColor;
-    if (look?.custom) chip.style.setProperty("--canvas-color", look.custom);
-    else chip.style.removeProperty("--canvas-color");
-    const shown = value === null ? t("canvas.inspector.color_mixed") : colorName(value);
-    name.textContent = shown;
-    button.setAttribute("aria-label", t("canvas.options.color_value", { name: shown }));
-  };
-
-  const close = (): void => {
-    popover?.close();
-  };
-
-  const pick = (list: HTMLElement, own: Lifetime): void => {
-    const current = typeof value === "string" && value.startsWith("#") ? value : null;
-    const picker = createColorPicker({
-      value: current,
-      text: pickerText(),
-      free: true,
-      lifetime: own,
-      onChange: (color) => {
-        const written = writeColor(color);
-        if (written !== null) write(written);
-        close();
-      },
-    });
-    list.replaceChildren(picker.element);
-    picker.focus();
-  };
-
-  const open = (): void => {
-    if (popover !== null || readOnly()) return;
-    const own = openLifetime();
-    const list = dom.createElement("div");
-    list.className = "canvas-inspector-swatches";
-    list.setAttribute("role", "radiogroup");
-    list.setAttribute("aria-label", t("canvas_menu.color"));
-    const chosen = value === null ? null : colorChoiceOf(value ?? undefined);
-    const swatch = (choice: CanvasColorChoice): HTMLButtonElement => {
-      const item = dom.createElement("button");
-      item.type = "button";
-      item.className = "canvas-inspector-swatch";
-      item.setAttribute("role", "radio");
-      item.setAttribute("aria-checked", String(choice === chosen));
-      const dot = dom.createElement("span");
-      dot.className = "kit-color-chip";
-      dot.setAttribute("aria-hidden", "true");
-      const color = colorValueOf(choice);
-      if (choice === "none") dot.classList.add("none");
-      else if (typeof color === "string") {
-        const look = colorLook(color);
-        if (look) dot.dataset.canvasColor = look.key;
-      }
-      const label = dom.createElement("span");
-      label.textContent = colorMenuLabel(choice);
-      item.append(dot, label);
-      own.listen(item, "click", () => {
-        if (choice === "other") {
-          pick(list, own);
-          return;
-        }
-        write(colorValueOf(choice) ?? undefined);
-        close();
-      });
-      return item;
-    };
-    const notes = dom.createElement("p");
-    notes.className = "canvas-inspector-heading";
-    notes.textContent = t("canvas_menu.color.notes");
-    const plain: CanvasColorChoice[] = ["none", "1", "2", "3", "4", "5", "6"];
-    list.append(
-      ...plain.map(swatch),
-      notes,
-      ...NOTE_COLORS.map((note) => swatch(note.id)),
-      swatch("other"),
-    );
-    popover = openPopover({
-      anchor: button,
-      content: list,
-      label: t("canvas_menu.color"),
-      className: "canvas-inspector-popover",
-      lifetime: own,
-      onClose: () => {
-        button.setAttribute("aria-expanded", "false");
-        popover = null;
-        own.close();
-      },
-    });
-    button.setAttribute("aria-expanded", "true");
-  };
-
-  life.listen(button, "click", () => {
-    if (popover !== null) close();
-    else open();
-  });
-  life.add(close);
-  paint();
-
-  return {
-    element,
-    setValue(next) {
-      value = next;
-      paint();
-    },
-    setDisabled(disabled) {
-      button.disabled = disabled;
-      if (disabled) close();
-    },
-  };
-}
-
-/** Il nome di un problema del nodo grezzo, per chi legge. */
-function rawProblemText(problem: RawProblem): string {
-  switch (problem) {
-    case "json":
-      return t("canvas.inspector.raw.problem.json");
-    case "number":
-      return t("canvas.inspector.raw.problem.number");
-    case "text":
-      return t("canvas.inspector.raw.problem.text");
-    case "small":
-      return t("canvas.inspector.raw.problem.small", { min: String(DROP_MIN_SIZE) });
-    case "id":
-      return t("canvas.inspector.raw.problem.id");
-    case "type":
-      return t("canvas.inspector.raw.problem.type");
-    case "ink":
-      return t("canvas.inspector.raw.problem.ink");
-    case "shape":
-      return t("canvas.inspector.raw.problem.shape");
-  }
-}
-
-/** La tabella di «Avanzate»: i campi del nodo, ognuno col suo JSON, scritto a mano. */
-interface RawTable {
-  readonly element: HTMLElement;
-  /** Il nodo com'è adesso: i campi che non si stanno scrivendo si rileggono. */
-  sync(node: CanvasNode): void;
-}
-
-function rawTable(dom: Document, life: Lifetime, edit: CanvasEditPort, node: CanvasNode): RawTable {
-  let current = node;
-  /// I campi con un JSON che non si è preso: restano scritti finché non si corregge.
-  const drafts = new Set<string>();
-  const inputs = new Map<string, HTMLInputElement>();
-
-  const table = dom.createElement("table");
-  table.className = "canvas-inspector-raw";
-  const error = dom.createElement("p");
-  error.className = "canvas-inspector-note";
-  error.setAttribute("aria-live", "polite");
-  error.hidden = true;
-  const show = (message: string | null): void => {
-    error.textContent = message ?? "";
-    error.hidden = message === null;
-  };
-  const textOf = (key: string): string => rawFields(current).find((field) => field.key === key)?.text ?? "";
-
-  const commit = (key: string, input: HTMLInputElement): void => {
-    const now = edit.doc()?.nodes.find((each) => each.id === current.id);
-    if (now === undefined || edit.readOnly()) return;
-    const edited = setRawField(now, key, input.value);
-    if ("problem" in edited) {
-      drafts.add(key);
-      input.setAttribute("aria-invalid", "true");
-      show(t("canvas.inspector.raw.field_problem", { field: key, problem: rawProblemText(edited.problem) }));
-      return;
-    }
-    drafts.delete(key);
-    input.removeAttribute("aria-invalid");
-    show(null);
-    writeNodes(edit, [now.id], () => edited.node);
-  };
-
-  for (const field of rawFields(node)) {
-    const row = dom.createElement("tr");
-    const head = dom.createElement("th");
-    head.scope = "row";
-    const id = identifier("canvas-inspector-raw");
-    const name = dom.createElement("label");
-    name.htmlFor = id;
-    name.textContent = field.key;
-    head.append(name);
-    const cell = dom.createElement("td");
-    if (field.lock === "ink" || field.lock === "shape") {
-      row.dataset.locked = "";
-      cell.textContent = t(field.lock === "ink" ? "canvas.inspector.ink_locked" : "canvas.inspector.shape_locked");
-    } else {
-      const input = dom.createElement("input");
-      input.type = "text";
-      input.id = id;
-      input.value = field.text;
-      input.spellcheck = false;
-      input.autocomplete = "off";
-      // `id` e `type` si leggono e si copiano, non si scrivono.
-      input.readOnly = field.lock !== null;
-      inputs.set(field.key, input);
-      if (field.lock === null) {
-        const key = field.key;
-        life.listen(input, "change", () => commit(key, input));
-        life.listen(input, "keydown", (event) => {
-          if (composingKey(event)) return;
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit(key, input);
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            drafts.delete(key);
-            input.removeAttribute("aria-invalid");
-            show(null);
-            input.value = textOf(key);
-          }
-        });
-      }
-      cell.append(input);
-    }
-    row.append(head, cell);
-    table.append(row);
-  }
-
-  const wrap = dom.createElement("div");
-  const note = dom.createElement("p");
-  note.className = "canvas-inspector-note";
-  note.textContent = t("canvas.inspector.raw_note");
-  wrap.append(table, error, note);
-
-  return {
-    element: wrap,
-    sync(next) {
-      current = next;
-      for (const field of rawFields(next)) {
-        const input = inputs.get(field.key);
-        if (input === undefined || input === dom.activeElement || drafts.has(field.key)) continue;
-        input.value = field.text;
-      }
-    },
-  };
-}
+/** Consegna agli elementi che si lasciano ciò che si era scritto per loro. */
+type Settle = (drafts: readonly Draft[]) => void;
 
 /** I numeri della scheda: la chiave del campo. */
 type GeometryKey = "x" | "y" | "width" | "height";
@@ -1818,7 +1599,7 @@ function labelled(dom: Document, text: string, control: HTMLElement): HTMLElemen
 }
 
 /** La parte «Scheda»: i numeri, il colore, il file e «Avanzate», il nodo grezzo di una scheda sola. */
-function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
+function mountCard(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mount {
   ensureCanvasIcons();
   const life = openLifetime();
   const dom = host.ownerDocument;
@@ -1828,9 +1609,6 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
   host.append(box);
   life.add(() => box.remove());
 
-  /// Le schede scelte, nell'ordine del documento: si costruisce di nuovo solo
-  /// quando la scelta cambia, così il pozzo e i numeri (col fuoco) restano.
-  let built: string | null = null;
   /// Gli ascolti dell'ultima costruzione.
   let inner: Lifetime | null = null;
   /// «Avanzate» aperto: si ricorda da una scelta all'altra.
@@ -1842,23 +1620,37 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
   /// subito dopo la riga del file (`path`), e in sola lettura fuori dal DOM.
   let replace: HTMLElement | null = null;
   let raw: RawTable | null = null;
-  /// La tabella di «Avanzate» e i suoi ascolti, con i campi che mostra.
-  let rawBody: HTMLElement | null = null;
-  let rawLife: Lifetime | null = null;
-  let rawKeys: string | null = null;
+  const rawPort: RawTablePort = {
+    readOnly: () => edit.readOnly(),
+    node: (id) => edit.doc()?.nodes.find((each) => each.id === id),
+    write: (node) => writeNodes(edit, [node.id], () => node),
+  };
 
-  /// La tabella di «Avanzate»: si rifà solo quando cambiano i campi del nodo (un
-  /// colore nuovo aggiunge `color`), senza toccare il pozzo né i numeri.
-  const showRaw = (only: CanvasNode): void => {
-    if (rawBody === null) return;
-    const keys = Object.keys(only).join("\n");
-    if (keys === rawKeys) return;
-    rawLife?.close();
-    rawLife = openLifetime();
-    rawKeys = keys;
-    rawBody.replaceChildren();
-    raw = rawTable(dom, rawLife, edit, only);
-    rawBody.append(raw.element);
+  /// Le schede dei campi, e ciò che vi si è scritto e non confermato: va a loro
+  /// se la scelta cambia, o la parte si smonta, prima che il campo perda il fuoco.
+  let ids: readonly string[] = [];
+  const drafts = (): Draft[] => {
+    if (edit.readOnly()) return [];
+    const of = ids;
+    const typed = GEOMETRY.flatMap(([key, labelKey]): Draft[] => {
+      const next = numbers?.[key].draft() ?? null;
+      if (next === null) return [];
+      return [{
+        kind: "node",
+        ids: of,
+        change: (node) => (typeof next === "number" ? { ...node, [key]: next } : t("canvas.inspector.raw.field_problem", { field: t(labelKey), problem: next })),
+      }];
+    });
+    return [...typed, ...(raw?.drafts() ?? [])];
+  };
+  /// Li conferma sul posto (`commitPending`): ciò che non si prende resta nel campo.
+  const confirm = (): void => {
+    const refused = GEOMETRY.flatMap(([key, labelKey]) => {
+      const problem = numbers?.[key].confirm() ?? null;
+      return problem === null ? [] : [t("canvas.inspector.raw.field_problem", { field: t(labelKey), problem })];
+    });
+    refused.push(...(raw?.confirm() ?? []));
+    if (refused.length > 0) edit.notice?.(refused.join(" "));
   };
 
   const build = (nodes: CanvasNode[]): void => {
@@ -1871,10 +1663,6 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
     path = null;
     replace = null;
     raw = null;
-    rawLife?.close();
-    rawLife = null;
-    rawKeys = null;
-    rawBody = null;
     const [only] = nodes;
     if (nodes.length === 0) {
       const gone = dom.createElement("p");
@@ -1883,7 +1671,7 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
       box.append(gone);
       return;
     }
-    const ids = nodes.map((node) => node.id);
+    ids = nodes.map((node) => node.id);
     if (nodes.length > 1) {
       const many = dom.createElement("p");
       many.className = "canvas-inspector-note";
@@ -1903,7 +1691,7 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
         ...(key === "width" || key === "height" ? { min: DROP_MIN_SIZE } : {}),
         mixedText: t("canvas.inspector.mixed"),
         problem: (problem) => t(`canvas.inspector.problem.${problem}`),
-        onCommit: (next) => writeNodes(edit, ids, (node) => ({ ...node, [key]: next })),
+        onCommit: (next) => (writeNodes(edit, ids, (node) => ({ ...node, [key]: next })) ? undefined : t("canvas.change_refused")),
         lifetime: own,
       });
       made[key] = field;
@@ -1977,8 +1765,8 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
         toggle.setAttribute("aria-expanded", String(advanced));
         body.hidden = !advanced;
       });
-      rawBody = body;
-      showRaw(only);
+      raw = rawTable(dom, own, rawPort, only);
+      body.append(raw.element);
       box.append(heading, body);
     }
   };
@@ -1987,7 +1775,7 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
     if (numbers === null || well === null) return;
     const readOnly = edit.readOnly();
     for (const [key] of GEOMETRY) {
-      numbers[key].setValue(commonValue(nodes.map((node) => node[key])));
+      numbers[key].setValue(commonValue(nodes.map((node) => node[key])), true);
       numbers[key].setDisabled(readOnly);
     }
     well.setValue(colorOf(nodes));
@@ -1999,31 +1787,18 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort): Mount {
       if (readOnly) replace.remove();
       else if (!replace.isConnected) path.parentElement?.after(replace);
     }
-    if (only !== undefined && nodes.length === 1) showRaw(only);
     if (raw !== null && only !== undefined) raw.sync(only);
   };
 
-  const refresh = (): void => {
-    if (life.closed) return;
-    const { nodes } = chosenOf(edit);
-    const signature = nodes.map((node) => node.id).join("\n");
-    if (signature !== built) {
-      built = signature;
-      build(nodes);
-    }
-    sync(nodes);
-  };
-
-  life.add(() => {
-    inner?.close();
-    inner = null;
-    rawLife?.close();
-    rawLife = null;
-  });
-  refresh();
+  const part = editingPart(() => chosenOf(edit).nodes, build, sync, () => settle(drafts()));
+  life.add(() => inner?.close());
+  part.refresh();
   return {
-    handle: { refresh, mark: refresh },
-    unmount: () => life.close(),
+    handle: { refresh: part.refresh, mark: part.refresh, confirm, drafts, forget: part.forget },
+    unmount: () => {
+      part.leave();
+      life.close();
+    },
   };
 }
 
@@ -2037,7 +1812,7 @@ interface EdgeParts {
 }
 
 /** La parte «Fili»: il filo scelto, con la sua etichetta, le punte, i lati e l'inversione. */
-function mountEdge(host: HTMLElement, edit: CanvasEditPort): Mount {
+function mountEdge(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mount {
   ensureCanvasIcons();
   const life = openLifetime();
   const dom = host.ownerDocument;
@@ -2047,9 +1822,26 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort): Mount {
   host.append(box);
   life.add(() => box.remove());
 
-  let built: string | null = null;
   let inner: Lifetime | null = null;
   let parts: EdgeParts | null = null;
+  /// Il filo del campo dell'etichetta, e il testo scritto e non confermato.
+  const typing = typedText();
+
+  const drafts = (): Draft[] => {
+    const id = typing.owner();
+    if (parts === null || id === null || edit.readOnly() || !typing.dirty(parts.label.value)) return [];
+    const text = parts.label.value;
+    return [{ kind: "edge", ids: [id], change: (edge) => withLabel(edge, text) }];
+  };
+
+  /// L'etichetta scritta va al suo filo. Confermata solo se la lavagna l'ha
+  /// presa: rifiutata, resta scritta.
+  const confirm = (): void => {
+    const id = typing.owner();
+    if (parts === null || id === null || !typing.dirty(parts.label.value)) return;
+    const text = parts.label.value;
+    if (writeEdges(edit, [id], (edge) => withLabel(edge, text))) typing.shows(id, true, text);
+  };
 
   const build = (edges: CanvasEdge[]): void => {
     inner?.close();
@@ -2072,7 +1864,15 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort): Mount {
     label.id = identifier("canvas-inspector-edge-label");
     label.autocomplete = "off";
     label.spellcheck = false;
-    own.listen(label, "change", () => writeEdges(edit, [id], (edge) => withLabel(edge, label.value)));
+    own.listen(label, "change", confirm);
+    // Esc lascia il testo di prima, come nei numeri e in «Avanzate».
+    own.listen(label, "keydown", (event) => {
+      if (event.key !== "Escape" || composingKey(event) || !typing.dirty(label.value)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      label.value = edit.doc()?.edges.find((each) => each.id === id)?.label ?? "";
+      typing.shows(id, true, label.value);
+    });
 
     const tipsHeading = dom.createElement("h3");
     tipsHeading.className = "canvas-inspector-heading";
@@ -2135,7 +1935,10 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort): Mount {
     const [only] = edges;
     if (parts === null || only === undefined || edges.length !== 1) return;
     const readOnly = edit.readOnly();
-    if (parts.label !== dom.activeElement) parts.label.value = only.label ?? "";
+    const text = only.label ?? "";
+    const typed = typing.owner() === only.id && typing.differs(parts.label.value);
+    if (!typed && parts.label.value !== text) parts.label.value = text;
+    typing.shows(only.id, !readOnly, typed ? undefined : text);
     parts.label.readOnly = readOnly;
     const current = tipsOf(only);
     for (const [choice, option] of parts.tips) {
@@ -2149,25 +1952,15 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort): Mount {
     parts.reverse.disabled = readOnly;
   };
 
-  const refresh = (): void => {
-    if (life.closed) return;
-    const { edges } = chosenOf(edit);
-    const signature = edges.map((edge) => edge.id).join("\n");
-    if (signature !== built) {
-      built = signature;
-      build(edges);
-    }
-    sync(edges);
-  };
-
-  life.add(() => {
-    inner?.close();
-    inner = null;
-  });
-  refresh();
+  const part = editingPart(() => chosenOf(edit).edges, build, sync, () => settle(drafts()));
+  life.add(() => inner?.close());
+  part.refresh();
   return {
-    handle: { refresh, mark: refresh },
-    unmount: () => life.close(),
+    handle: { refresh: part.refresh, mark: part.refresh, confirm, drafts, forget: part.forget },
+    unmount: () => {
+      part.leave();
+      life.close();
+    },
   };
 }
 

@@ -79,10 +79,10 @@ import { notify } from "../../ui/notify";
 import type { CardCellBox, CardContext, CardEditor, CardEditorState, CardMode, CardRenderer, CardView } from "../core/cards/contract";
 import type { CanvasNode } from "../canvas/model";
 import { tsvRows } from "../core/tsv";
-import { editCellIn } from "./compact";
+import { PART_COMMAND, partText, sheetPartAnswer, sheetRef, type FoundPart, type LostPart, type SheetPart } from "./card-part";
 import type { GridHost } from "./engine";
 import { markCell } from "./card-roles";
-import { cellA1, expandToMerges, mergeAnchor, mergeAt, parseCellA1, parseRangeA1, type GridRange } from "./merges";
+import { cellA1, expandToMerges, mergeAnchor, mergeAt, parseCellA1, type GridRange } from "./merges";
 import { columnLabel, type GridPosition } from "./model";
 import { drawObject, GridMediaCache, objectLabel } from "./objects";
 import { hasBorders, paintBorders, paintCell } from "./paint";
@@ -127,8 +127,6 @@ const NOTE_METRICS = { rowHeader: SHEET_NOTE_ROW_HEADER, columnHeader: SHEET_NOT
 /// Nella nota la scheda è alta quanto la parte, fino a queste righe di
 /// serie; oltre si scorre dentro.
 const MAX_FIT_ROWS = 16;
-/// Il comando del provider che dice dove sta una parte (`fub.part`).
-const PART_COMMAND = "fub.part";
 /// Una finestra chiede al più queste righe e colonne: i limiti di
 /// `validateBytesWindow`.
 const MAX_WINDOW_ROWS = 256;
@@ -184,73 +182,6 @@ interface ShownCells {
 
 /// La porta dice che il file non c'è.
 class SheetMissing extends Error {}
-
-/// La parte che la scheda mostra (T43): il foglio, per id e per nome, e il
-/// rettangolo, come lo dice il provider; per un grafico (T54) anche il suo id
-/// nel file.
-interface SheetPart {
-  readonly sheet: string;
-  readonly name: string;
-  readonly range: GridRange;
-  readonly chart: number | null;
-}
-
-/// Dove sta una parte trovata, come la dice `fub.part`.
-export interface FoundPart {
-  readonly sheet: string;
-  readonly range: GridRange;
-  /// L'id del grafico che la parte nomina (T54); `null` per celle.
-  readonly chart: number | null;
-}
-
-/// Una parte che il provider non trova: il testo cercato e le parti che ci
-/// sono (`kind` `sheet`, `name`, `table`).
-interface LostPart {
-  readonly text: string;
-  readonly parts: readonly { readonly kind: string; readonly name: string }[];
-}
-
-/// La risposta di `fub.part`: dove sta, le parti che ci sono, o `null` se non
-/// si legge (un provider diverso): allora la scheda mostra il foglio attivo.
-export function sheetPartAnswer(
-  result: string | null | undefined,
-): FoundPart | { readonly parts: LostPart["parts"] } | null {
-  if (typeof result !== "string") return null;
-  let json: unknown;
-  try {
-    json = JSON.parse(result);
-  } catch {
-    return null;
-  }
-  if (typeof json !== "object" || json === null) return null;
-  const answer = json as { found?: unknown; kind?: unknown; sheet?: unknown; range?: unknown; chart?: unknown; parts?: unknown };
-  if (answer.found === true) {
-    const range = typeof answer.range === "string" ? parseRangeA1(answer.range) : null;
-    if (typeof answer.sheet !== "string" || !range) return null;
-    if (answer.kind !== "chart") return { sheet: answer.sheet, range, chart: null };
-    // Un grafico senza un id che si legge non si sa trovare nella finestra.
-    const chart = answer.chart;
-    return typeof chart === "number" && Number.isSafeInteger(chart) && chart >= 0 ? { sheet: answer.sheet, range, chart } : null;
-  }
-  if (answer.found !== false || !Array.isArray(answer.parts)) return null;
-  const parts = answer.parts.flatMap((part: unknown) => {
-    if (typeof part !== "object" || part === null) return [];
-    const { kind, name } = part as { kind?: unknown; name?: unknown };
-    return typeof kind === "string" && typeof name === "string" && name !== "" ? [{ kind, name }] : [];
-  });
-  return { parts };
-}
-
-/// Il testo della parte nel `subpath` (`#Budget!A1:E7` → `Budget!A1:E7`);
-/// vuoto senza parte.
-function partText(subpath: string | null): string {
-  return subpath === null ? "" : subpath.replace(/^#/, "").trim();
-}
-
-/// Il nome di un foglio come lo scrive una formula: fra apici se serve.
-export function sheetRef(name: string): string {
-  return /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && !/^[A-Za-z]{1,3}[0-9]+$/.test(name) ? name : `'${name.replaceAll("'", "''")}'`;
-}
 
 class SheetCard implements CardView {
   readonly #port: SheetCardPort;
@@ -505,24 +436,22 @@ class SheetCard implements CardView {
     life.add(editor.onState(report));
     report(editor.state());
     // La cella attiva e la sua formula: dati per la tela, a ogni cambio. La
-    // prima volta che ci sono, la griglia mostra la cartella: allora si apre
-    // la cella del doppio clic (o quella scelta sulla resa), una volta sola.
-    let pending = cell;
-    // La griglia mostra il foglio attivo dall'inizio: la prima volta si porta
-    // alla parte (T43), alla cella del doppio clic o alla prima della parte.
+    // prima volta che ci sono la griglia mostra la cartella, dall'inizio del
+    // foglio attivo: allora, una volta sola, si apre la cella del doppio clic
+    // (o quella scelta sulla resa) sul foglio della resa, o senza una cella ci
+    // si porta alla prima della parte (T43).
     const part = this.#part;
-    let landing = part === null ? null : { name: part.name, cell: cell ?? { row: part.range.rowStart, column: part.range.columnStart } };
+    const sheet = part?.name ?? this.#shown?.sheet;
+    // Sopra un'unione si scrive nella sua cella in alto a sinistra.
+    const pending = cell && cellA1(mergeAnchor(this.#shown?.merges ?? [], cell));
+    let landed = false;
     const tell = (): void => {
       if (this.#editLife !== life) return;
       const context = editor.context?.() ?? null;
-      if (landing !== null && context !== null) {
-        const at = landing;
-        landing = null;
-        editor.select?.(at.name, cellA1(at.cell));
-      }
-      if (pending !== null && context !== null) {
-        editCellIn(writer, pending);
-        pending = null;
+      if (!landed && context !== null) {
+        landed = true;
+        if (pending !== null && sheet !== undefined) editor.openCell?.(sheet, pending);
+        else if (part !== null) editor.select?.(part.name, cellA1({ row: part.range.rowStart, column: part.range.columnStart }));
       }
       this.#context.writing?.({ toolbar: null, context: editor.context?.() ?? null });
     };
@@ -868,7 +797,7 @@ class SheetCard implements CardView {
   #freeze(): void {
     // Una scheda ferma non scrive: la griglia si smonta (il giornale va alla
     // sessione) e restano le celle disegnate.
-    this.#stopEditingFrozen();
+    this.#stopEditing();
     this.#generation += 1;
     this.#closeSession();
     this.#entered = false;
@@ -1237,8 +1166,6 @@ class SheetCard implements CardView {
 
     const rowAt = new Map(rows.map((slot, at) => [slot.index, at] as const));
     const columnAt = new Map(columns.map((slot, at) => [slot.index, at] as const));
-    const firstRow = rows[0]?.index ?? 0;
-    const firstColumn = columns[0]?.index ?? 0;
     for (const row of rows) {
       // La riga della griglia ARIA: non si disegna (`display: contents`), le
       // celle restano posate sulla griglia. Entra solo con almeno una cella:
@@ -1256,9 +1183,10 @@ class SheetCard implements CardView {
         if (merge) {
           // Un'unione si disegna una volta, dalla sua prima cella in vista,
           // con il contenuto e l'aspetto della sua cella in alto a sinistra.
-          const top = Math.max(merge.row, firstRow);
-          const left = Math.max(merge.column, firstColumn);
-          if (row.index !== top || column.index !== left) continue;
+          // La prima può essere nascosta: allora comincia dalla dopo.
+          const top = rows.find((slot) => slot.index >= merge.row);
+          const left = columns.find((slot) => slot.index >= merge.column);
+          if (row !== top || column !== left) continue;
           source = { row: merge.row, column: merge.column };
           lastRow = lastSlot(rows, rowAt, merge.row + merge.rows - 1) ?? row;
           lastColumn = lastSlot(columns, columnAt, merge.column + merge.columns - 1) ?? column;
@@ -1389,29 +1317,9 @@ class SheetCard implements CardView {
     void this.#load();
   }
 
-  /// Smette di scrivere perché la scheda si ferma: come `#stopEditing`, ma
-  /// senza riaprire la lettura; la prossima accensione la riapre.
-  #stopEditingFrozen(): void {
-    const life = this.#editLife;
-    if (life === null) return;
-    const writer = this.#writer;
-    this.#editLife = null;
-    this.#editor = null;
-    this.#writer = null;
-    life.close();
-    writer?.remove();
-    this.#hideRender(false);
-  }
-
-  #cellOf(event: Event): GridPosition | null {
-    const target = event.target instanceof Element ? event.target.closest<HTMLElement>(".grid-cell[data-row][data-column]") : null;
-    if (!target || !this.#root.contains(target)) return null;
-    return { row: Number(target.dataset.row), column: Number(target.dataset.column) };
-  }
-
   #pointerDown(event: PointerEvent): void {
     if (!this.#entered || this.#mode !== "live" || event.button !== 0) return;
-    const cell = this.#cellOf(event);
+    const cell = this.#cellAt(event.target);
     if (!cell) return;
     event.stopPropagation();
     event.preventDefault();
@@ -1430,7 +1338,7 @@ class SheetCard implements CardView {
       this.#dragging = false;
       return;
     }
-    const cell = this.#cellOf(event);
+    const cell = this.#cellAt(event.target);
     if (!cell) return;
     event.stopPropagation();
     const focus = this.#selection.focus;
@@ -1489,6 +1397,10 @@ class SheetCard implements CardView {
   #showMissing(): void {
     this.#grid = null;
     this.#windows = [];
+    this.#unfit();
+    this.#entered = false;
+    delete this.#root.dataset.cardEntered;
+    this.#forgetChart();
     this.#setState("missing", [this.#placeholder()]);
     this.#context.missing();
   }

@@ -24,8 +24,7 @@ export const menuApi = {
     const edge = node ? null : element ? this._edgeAt(element) : this._edgeSelection[0] ?? null;
     const chosen = node ? !this._selection.includes(node) : edge ? !this._edgeSelection.includes(edge) : at !== null && (this._selection.length > 0 || this._edgeSelection.length > 0);
     if (chosen) {
-      this._selection = node ? [node] : [];
-      this._edgeSelection = edge ? [edge] : [];
+      this._choose(node ? [node] : [], edge ? [edge] : []);
       this._options.onSelectionChange();
       this._displaySelection();
     }

@@ -19,6 +19,7 @@ import { leavesFor } from "./leave-pane";
 import { preferredPaneMode } from "./pane-mode";
 import { createFromType, listNoteTypes, NO_TYPES, type NoteType, type NoteTypeList } from "./note-types";
 import { newNotePlace } from "./new-place";
+import { vaultVisit } from "./store";
 import { createNote, refreshDocuments } from "./vault";
 
 /// Chi sa chiedere il tipo: il menu della shell, o un finto nei test.
@@ -38,10 +39,14 @@ export interface NewNoteOptions {
 
 export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promise<void> {
   const pane = layout.focus;
+  // La cartella è del vault in cui si è chiesto: se intanto la finestra ne apre
+  // un altro la nota non nasce, e quella già nata non si apre lì.
+  const visit = vaultVisit();
+  const here = (): boolean => visit === vaultVisit();
   /// Se la scheda che si vede tiene del testo non si crea niente: la nota
   /// resterebbe un file che nessuno ha aperto. Si chiede al gesto, prima che il
   /// menu dei tipi prenda il fuoco, e di nuovo quando sta per nascere.
-  const gives = async (): Promise<boolean> => leavesFor(null, pane);
+  const gives = async (): Promise<boolean> => await leavesFor(null, pane) && here();
   try {
     if (!await gives()) return;
     // Senza una cartella detta, la regola di `new-place.ts`: la cartella
@@ -60,6 +65,7 @@ export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promis
       created = chosen === null ? await createNote(undefined, folder) : await createFromType(chosen, folder);
       if (chosen !== null) refreshDocuments();
     }
+    if (!here()) return;
     if (created) {
       options.beforeOpen?.(created);
       // Si è scritto altrove mentre nasceva: resta davanti quel testo, e la nota

@@ -122,6 +122,15 @@ describe("C9 · la persona", () => {
     expect(view.state.doc.toString()).toBe("Chiedi a Anna Rossi domani.\n");
   });
 
+  it("non toglie un altro link arrivato allo stesso posto", () => {
+    const { view, host } = mount(DOC);
+    const menu = point(host, view, AT);
+    const other = "Chiedi a [[Progetti/Tetto nuovo della casa]].\n";
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: other } });
+    item(menu, "markdown.person.remove").run!();
+    expect(view.state.doc.toString()).toBe(other);
+  });
+
   it("con l'alias il nome è l'alias; un link che non è una persona ha il menu del link", () => {
     const { view, host } = mount("Con [[Persone/Anna Rossi|Anna R.]] e [[Ricette]].\n");
     expect(point(host, view, 8)?.target.name).toBe("Anna R.");
