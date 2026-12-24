@@ -130,7 +130,7 @@ pub(super) fn notes_move(
         }
         failed.push(Failure::of(from, error));
     }
-    links.extend(relink::rewrite_property_links(host, &found, &moved));
+    links.extend(relink::rewrite_property_links(host, &found, &moved).failures);
 
     let made = moved.len();
     let count = Arg::int(A_COUNT, made as i64);

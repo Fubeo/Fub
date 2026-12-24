@@ -6,14 +6,18 @@ use fub_abi::model::{Block, DocId, Heading};
 use fub_abi::session::AnchoredSelection;
 use fub_abi::text::Text;
 
-use super::{Note, E_FROM_DIRTY, E_FROM_NOTHING};
-use crate::source_lines::{content_start, line_range};
+use super::{named, Note, E_FROM_CHANGED, E_FROM_DIRTY, E_FROM_NOTHING};
+use crate::source_lines::{
+    block_at, block_lines, code_indent, content_start, id_owner, is_lone_id, still_there,
+    with_own_id,
+};
 
 /// La scelta della nota attiva, senza `at`: per ogni selezione i blocchi che
 /// tocca, interi, o il blocco del cursore. Ciò che sta fra due selezioni non è
 /// scelto. Una selezione che finisce all'inizio di una riga (Maiusc+Giù, triplo
 /// clic) di quella riga non prende niente. Le coordinate valgono per il file
-/// soltanto a buffer pulito (decisione 0007).
+/// soltanto a buffer pulito (decisione 0007), e se sono di questo testo: anche
+/// una selezione sola più vecchia della nota ferma tutto.
 pub(super) fn context_ranges(
     context: Option<&fub_abi::session::ViewContext>,
     doc: &DocId,
@@ -24,52 +28,108 @@ pub(super) fn context_ranges(
         .filter(|context| context.doc.as_ref() == Some(doc))
         .ok_or_else(nothing)?;
     let selections = context.selections.as_ref().ok_or_else(nothing)?;
-    let ranges: Vec<(usize, usize)> = selections
+    let placed = selections
         .placed()
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_FROM_DIRTY)))?
-        .all()
+        .all();
+    let old = |selection: &&AnchoredSelection| !still_there(&note.source, selection);
+    if placed.iter().any(old) {
+        return Err(PluginError::Conflict(named(
+            E_FROM_CHANGED,
+            &[("doc", doc)],
+        )));
+    }
+    let ranges: Vec<(usize, usize)> = placed
         .into_iter()
         .filter_map(|selection| selected_range(selection, note))
         .collect();
     if ranges.is_empty() {
         return Err(nothing());
     }
-    Ok(ranges)
+    Ok(with_ids_of_whole_lists(note, together(ranges)))
+}
+
+/// Le scelte in ordine, e una sola dove si coprono: un elenco intero e una sua
+/// voce sono l'elenco.
+fn together(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    ranges.sort_unstable();
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for (start, end) in ranges {
+        match out.last_mut() {
+            Some(last) if start < last.1 => last.1 = last.1.max(end),
+            _ => out.push((start, end)),
+        }
+    }
+    out
+}
+
+/// L'id di un elenco, che una selezione di poche voci gli lascia, va con
+/// l'ultima voce se le scelte insieme le prendono tutte: di quell'elenco non
+/// resta niente, e l'id passerebbe al blocco di sopra.
+fn with_ids_of_whole_lists(note: &Note, mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    let blocks = block_spans(note);
+    let taker = |ranges: &[(usize, usize)], at: usize| {
+        ranges
+            .iter()
+            .position(|&(start, end)| start <= at && at < end)
+    };
+    for block in &note.model.body {
+        let Block::List { items, .. } = block else {
+            continue;
+        };
+        let takers: Option<Vec<usize>> = items
+            .iter()
+            .map(|item| taker(&ranges, item.span.start))
+            .collect();
+        let last = takers.as_ref().and_then(|takers| takers.last().copied());
+        let whole = items
+            .last()
+            .and_then(|item| blocks.iter().find(|&&(from, _)| from == item.span.start));
+        if let (Some(last), Some(&(_, until))) = (last, whole) {
+            ranges[last].1 = ranges[last].1.max(until);
+        }
+    }
+    ranges
 }
 
 /// I blocchi di una selezione, interi: quelli di cui ha scelto almeno un
 /// carattere, dal primo all'ultimo; senza niente di scelto, quello del cursore.
-/// `None` se non nomina niente, o se le coordinate non sono di questo testo.
+/// Un `^id` da solo sulla sua riga è del blocco di sopra, e va con lui: quello
+/// di un elenco è dell'elenco intero, e una sua voce sola non lo prende (per
+/// più selezioni insieme lo dice [`with_ids_of_whole_lists`]). `None` se non nomina niente.
 fn selected_range(selection: &AnchoredSelection, note: &Note) -> Option<(usize, usize)> {
     let source = &note.source;
     let (start, end) = (selection.span.start, selection.span.end);
-    source.get(start..end)?;
     if start < end {
         let mut touched = block_spans(note)
             .into_iter()
             .filter(|&(from, until)| from < end && until > start);
         let first = touched.next()?;
         let last = touched.next_back().unwrap_or(first);
-        return Some((first.0, last.1));
+        // L'id di un elenco che comincia prima della scelta sta in coda alla
+        // sua ultima voce: scelto anche lui vuol dire l'elenco, altrimenti
+        // resta all'elenco.
+        let anchors = &note.model.anchors;
+        let of_the_list = anchors.iter().find(|anchor| {
+            anchor.span.start < first.0
+                && anchor.marker.start >= first.0
+                && anchor.marker.end <= last.1
+        });
+        let whole = match of_the_list {
+            Some(id) if id.marker.start < end && id.marker.end > start => (id.span.start, last.1),
+            Some(id) => (first.0, trimmed_end(source, last.0, id.marker.start)),
+            None => (first.0, last.1),
+        };
+        return Some(whole);
     }
     // In testa al file, prima del segno d'ordine dei byte, il cursore è del
     // primo blocco.
     let caret = start.max(content_start(source));
-    let block = note
-        .model
-        .body
-        .iter()
+    let block = block_at(source, &note.model.body, caret)
         .map(Block::span)
-        .find(|span| span.start <= caret && caret <= span.end)?;
-    let line_start = source
-        .get(..block.start)?
-        .rfind('\n')
-        .map_or(content_start(source), |i| i + 1);
-    let line_end = source
-        .get(block.end..)?
-        .find('\n')
-        .map_or(source.len(), |i| block.end + i);
-    line_range(source, line_start, line_end)
+        .or_else(|| id_owner(&note.model.body, &note.model.anchors, caret))?;
+    let range = block_lines(source, block)?;
+    Some(with_own_id(source, &note.model.anchors, range))
 }
 
 /// I tratti di tutte le scelte, uno per scheda, in ordine. Una scelta che
@@ -108,20 +168,18 @@ fn line_indent(source: &str, at: usize) -> usize {
 
 /// Dove comincia ogni blocco di primo livello della nota (e ogni voce di primo
 /// livello di un elenco), in ordine. Il codice rientrato comincia dal suo
-/// rientro, che lo fa codice.
+/// rientro, che lo fa codice. Un `^id` in più, da solo sulla sua riga, non è un
+/// blocco: è di quello di sopra.
 fn block_starts(note: &Note) -> Vec<usize> {
     let mut starts = Vec::new();
     for block in &note.model.body {
         match block {
+            id if is_lone_id(id) && !starts.is_empty() => {}
             Block::List { items, .. } if !items.is_empty() => {
                 starts.extend(items.iter().map(|item| item.span.start));
             }
             Block::CodeBlock { span, .. } => {
-                // Un blocco recintato ha al più tre spazi davanti.
-                let line = line_indent(&note.source, span.start);
-                let indented =
-                    span.start - line > 3 || note.source[line..span.start].contains('\t');
-                starts.push(if indented { line } else { span.start });
+                starts.push(code_indent(&note.source, block).unwrap_or(span.start));
             }
             other => starts.push(other.span().start),
         }

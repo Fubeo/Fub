@@ -164,12 +164,14 @@ fn read_tasks_in_range(
     let mut out = Vec::new();
     for hit in page.items {
         let doc = hit.doc;
+        // La revisione prima del modello: è lei a dire alla spunta se la nota è
+        // ancora quella da cui viene la posizione.
+        let rev = host.document_revision(&doc).ok().map(|r| r.0);
         let model = match host.read_model(&doc) {
             Ok(m) => m,
             Err(PluginError::NotFound(_)) => continue,
             Err(e) => return Err(e),
         };
-        let rev = host.document_revision(&doc).ok().map(|r| r.0);
         for task in due_between(&model, &doc, min, hi) {
             out.push((task, rev.clone()));
         }

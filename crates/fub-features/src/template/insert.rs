@@ -73,10 +73,11 @@ pub(super) fn insert_datetime(
         .map(str::to_string)
         .unwrap_or_else(|| insert_format(host));
     let value = datetime_now(host, &format)?;
-    let source = host.read_document(&doc)?;
-    let clamped = at.min(source.len());
-    let at = snap_to_boundary(&source, clamped);
+    // La revisione prima del testo: una nota cambiata fra le due domande è un
+    // conflitto, non un inserimento nel punto di un testo che non c'è più.
     let revision = host.document_revision(&doc)?;
+    let source = host.read_document(&doc)?;
+    let at = snap_to_boundary(&source, at);
     let request = EditRequest::new(revision, vec![TextEdit::insert(at, &value)]);
     if mode.is_dry_run() {
         return Ok(
@@ -187,14 +188,16 @@ pub(super) fn insert_template(
     // Il segno di modello resta nel modello: nella nota che lo riceve non
     // arriva (vedi `marks`).
     let props = unmarked_properties(host, props);
+    // Prima delle proprietà e del testo che si leggono qui sotto: se la nota
+    // cambia nel frattempo, l'inserimento trova un conflitto.
+    let revision = host.document_revision(&doc)?;
     let missing = if merge_props && !props.is_empty() {
         missing_properties(host, &doc, &props)?
     } else {
         Vec::new()
     };
     let source = host.read_document(&doc)?;
-    let at = snap_to_boundary(&source, at.min(source.len()));
-    let revision = host.document_revision(&doc)?;
+    let at = snap_to_boundary(&source, at);
     let request = EditRequest::new(revision, vec![TextEdit::insert(at, &body)]);
     let summary = Text::message(
         P_INSERT_TPL,

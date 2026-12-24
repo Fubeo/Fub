@@ -53,6 +53,10 @@ pub(super) fn selection_wikilink(
         .placed()
         .ok_or_else(|| state(E_DIRTY_SELECTION))?;
 
+    // La revisione prima del testo: se la nota cambia fra le due domande, gli
+    // edit calcolati sul testo vecchio trovano un conflitto. Nell'ordine
+    // inverso avrebbero la revisione del testo nuovo, e passerebbero.
+    let revision = host.document_revision(&doc)?;
     let source = host.read_document(&doc)?;
     // Il testo che verrà sostituito è quello del **file**, non quello del
     // buffer: sono lo stesso testo (uno span esiste solo a buffer pulito), e
@@ -83,7 +87,7 @@ pub(super) fn selection_wikilink(
             crate::formats::link_text(host, &doc, &link)?,
         ));
     }
-    let request = EditRequest::new(host.document_revision(&doc)?, edits);
+    let request = EditRequest::new(revision, edits);
     // Una selezione sola si racconta col testo che ha dentro; N si raccontano
     // col numero, perché elencarli non aiuterebbe nessuno a capire cosa sta per
     // succedere.
@@ -189,8 +193,16 @@ pub(super) fn vault_replace(
             }
             continue;
         }
-        let source = host.read_document(&doc)?;
-        let spans = occurrences(&source, find, whole_word);
+        if occurrences(&host.read_document(&doc)?, find, whole_word).is_empty() {
+            continue;
+        }
+        // La revisione prima del testo su cui si contano gli edit, che per
+        // questo si rilegge: nell'ordine inverso una nota cambiata fra le due
+        // domande passerebbe il controllo coi punti del testo vecchio. Si
+        // chiede solo per le note che hanno l'ago: sono poche, e la scansione
+        // del vault resta di una lettura per nota.
+        let revision = host.document_revision(&doc)?;
+        let spans = occurrences(&host.read_document(&doc)?, find, whole_word);
         if spans.is_empty() {
             continue;
         }
@@ -205,7 +217,7 @@ pub(super) fn vault_replace(
         // piano non è un'ipotesi vaga ma una promessa verificabile.
         planned.push(PlannedEdit::new(
             doc.clone(),
-            EditRequest::new(host.document_revision(&doc)?, edits),
+            EditRequest::new(revision, edits),
         ));
     }
 

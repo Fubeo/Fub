@@ -128,10 +128,12 @@ pub(super) fn collect(host: &dyn ReadApi, today: i64) -> TasksCollected {
     let mut late: Vec<(DueTask, Option<String>)> = Vec::new();
     let mut today_list: Vec<(DueTask, Option<String>)> = Vec::new();
     for doc in docs {
+        // La revisione prima del modello: è lei a dire alla spunta se la nota è
+        // ancora quella da cui viene la posizione.
+        let rev = host.document_revision(&doc).ok().map(|r| r.0);
         let Ok(model) = host.read_model(&doc) else {
             continue;
         };
-        let rev = host.document_revision(&doc).ok().map(|r| r.0);
         for task in due_between(&model, &doc, i64::MIN, today) {
             if task.day < today {
                 if !task.done {

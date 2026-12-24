@@ -1093,18 +1093,11 @@ fn unlinked_mentions(
         Err(_) if !crate::formats::understands(host, active, PROSE) => Vec::new(),
         Err(error) => return Err(error),
     };
-    let mut names = vec![active.page_name().to_string()];
-    names.extend(aliases);
-    names.retain(|name| !name.is_empty());
-    names.sort();
-    names.dedup();
+    // Oltre il tetto si cercano i primi: il nome della nota c'è sempre.
+    let mut names = mentions::names(active, aliases);
+    names.truncate(mentions::MAX_NAMES);
     if names.is_empty() {
         return Ok(Vec::new());
-    }
-    if names.len() > 32 {
-        return Err(PluginError::BadArgs(
-            "too many names/aliases for unlinked scan".into(),
-        ));
     }
     let matching = combine_queries(
         QueryExpr {
@@ -1150,10 +1143,9 @@ fn unlinked_mentions(
             }
             let base = host.document_revision(&hit.doc)?;
             let source = host.read_document(&hit.doc)?;
+            // Una nota troppo lunga si salta: le altre restano.
             if source.len() > MAX_MENTION_BYTES {
-                return Err(PluginError::BadArgs(
-                    "unlinked source exceeds 256 KiB".into(),
-                ));
+                continue;
             }
             // Il modello si chiede solo se il nome c'è: dice dove il testo è
             // prosa, fuori da link e codice.
@@ -1255,15 +1247,9 @@ fn outbound_unlinked_mentions(
                 Some(aliases) => aliases,
                 None => host.read_model(&hit.doc)?.frontmatter.aliases(),
             };
-            let mut names = vec![hit.doc.page_name().to_string()];
-            names.extend(aliases);
-            names.retain(|name| !name.is_empty());
-            names.sort();
-            names.dedup();
-            if names.len() > 32 {
-                return Err(PluginError::BadArgs(
-                    "too many names/aliases for unlinked scan".into(),
-                ));
+            let names = mentions::names(&hit.doc, aliases);
+            if names.len() > mentions::MAX_NAMES {
+                continue;
             }
             let mut spans = BTreeSet::new();
             for name in &names {
@@ -1356,11 +1342,10 @@ fn build_unlinked_view(mentions: &[UnlinkedMention]) -> UiNode {
                     ),
                 ],
             )
+            // Col bersaglio: due note con lo stesso alias offrono la stessa parola.
             .with_key(format!(
-                "{}#{}:{}",
-                mention.doc.as_str(),
-                mention.start,
-                mention.end
+                "{}#{}:{}>{}",
+                mention.doc, mention.start, mention.end, mention.target
             ))
         })
         .collect();

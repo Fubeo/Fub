@@ -136,6 +136,15 @@ pub(super) fn merge(
                 continue;
             }
         }
+        // La revisione prima del testo, come nella simulazione: così una
+        // destinazione cambiata fra le due domande è un conflitto.
+        let revision = match host.document_revision(&into) {
+            Ok(revision) => revision,
+            Err(and) => {
+                failed.push(Failure::of(source.clone(), and));
+                continue;
+            }
+        };
         let current = match host.read_document(&into) {
             Ok(current) => current,
             Err(and) => {
@@ -160,13 +169,6 @@ pub(super) fn merge(
             format!("{lead}{inserted}{separator}")
         } else {
             format!("{separator}{inserted}")
-        };
-        let revision = match host.document_revision(&into) {
-            Ok(revision) => revision,
-            Err(and) => {
-                failed.push(Failure::of(source.clone(), and));
-                continue;
-            }
         };
         let request = EditRequest::new(revision, vec![TextEdit::insert(at, text)]);
         match host.apply_edit(&into, request) {

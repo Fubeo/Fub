@@ -3,17 +3,19 @@
 //! Una menzione è il nome di una nota (o un suo alias) scritto **in prosa**: in
 //! un paragrafo, un titolo, una cella, come parola intera. Non lo è il testo che
 //! sta già dentro un collegamento (`[[Progetti/Alpha|Alfa]]`), dentro il codice
-//! (`` `_index` ``, un blocco recintato), in un tag, in una formula o nel
-//! frontmatter: collegarlo vorrebbe dire scrivere un link dentro un link o
-//! dentro il codice, e il documento si rovina (`_[[[[index]]]]`).
+//! (`` `_index` ``, un blocco recintato), in un indirizzo scritto nudo
+//! (`https://sito.it/Alpha`), in un tag, in una formula o nel frontmatter:
+//! collegarlo vorrebbe dire scrivere un link dentro un link o dentro il codice,
+//! e il documento si rovina (`_[[[[index]]]]`).
 //!
 //! La regola sta qui una volta sola, e la usano tutti quelli che ne hanno
 //! bisogno: le due liste del pannello (menzioni entranti e uscenti) e il
 //! comando [`MENTION_LINK`], che la ricontrolla sul testo attuale prima di
 //! scrivere. La struttura viene dal modello del formato (blocchi, link, tag
-//! con i loro span); l'unico pezzo di sintassi letto dal sorgente è il codice
-//! in linea, che il modello porta senza posizione: le coppie di apici inversi
-//! della stessa lunghezza, come le legge CommonMark.
+//! con i loro span); dal sorgente si leggono i due pezzi di sintassi di cui il
+//! modello non dice la posizione: il codice in linea (le coppie di apici inversi
+//! della stessa lunghezza, come le legge CommonMark) e gli indirizzi nudi, che
+//! la Lettura mostra come link.
 //!
 //! Il collegamento è un comando, e non una scrittura della vista, perché un
 //! comando dichiara il proprio inverso: la conversione è **una** voce della
@@ -25,7 +27,7 @@ use fub_abi::command::{
 };
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
-use fub_abi::model::{Block, DocumentModel, Inline, Span};
+use fub_abi::model::{Block, DocId, DocumentModel, Inline, Span};
 use fub_abi::options::source::PROSE;
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
@@ -62,10 +64,11 @@ impl Prose {
     /// Le foglie sono i blocchi che portano testo in linea (paragrafi, titoli,
     /// celle), dentro liste, citazioni e blocchi personalizzati che ne hanno;
     /// da ciascuna si tolgono i link, i tag, i nodi in linea personalizzati
-    /// (le formule) e il codice in linea. Il frontmatter, i blocchi di codice e
-    /// ciò che il modello non porta come testo restano fuori da sé. Uno span
-    /// del modello che non cade in `source` non è prosa: il modello non è di
-    /// questo testo, e meglio nessuna menzione che una sbagliata.
+    /// (le formule), il codice in linea e gli indirizzi nudi. Il frontmatter,
+    /// i blocchi di codice e ciò che il modello non porta come testo restano
+    /// fuori da sé. Uno span del modello che non cade in `source` non è prosa:
+    /// il modello non è di questo testo, e meglio nessuna menzione che una
+    /// sbagliata.
     pub(super) fn of(model: &DocumentModel, source: &str) -> Self {
         let mut leaves = Vec::new();
         let mut cells = Vec::new();
@@ -85,6 +88,7 @@ impl Prose {
                 .map(|span| (span.start.max(leaf.start), span.end.min(leaf.end)))
                 .collect();
             cuts.extend(code_spans(text, leaf.start));
+            cuts.extend(bare_addresses(text, leaf.start));
             cuts.sort_unstable();
             let mut at = leaf.start;
             for (start, end) in cuts {
@@ -227,6 +231,74 @@ fn code_spans(text: &str, base: usize) -> Vec<(usize, usize)> {
     }
     out
 }
+
+/// Gli indirizzi scritti nudi in `text` (che comincia al byte `base` del
+/// sorgente): `schema://…`, `mailto:…`, `www.…` dal loro inizio fino allo
+/// spazio o a un `<`, e la parola che contiene una mail. Un po' più largo dei
+/// link della Lettura apposta: una menzione in meno costa un gesto, una dentro
+/// un indirizzo lo rompe.
+fn bare_addresses(text: &str, base: usize) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    for word in text.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>')) {
+        if let Some(start) = address_start(word) {
+            out.push((base + at + start, base + at + word.len()));
+        }
+        // Un separatore può essere lungo più di un byte (uno spazio unificatore).
+        at += word.len();
+        at += text[at..].chars().next().map_or(0, char::len_utf8);
+    }
+    out
+}
+
+/// Dove comincia l'indirizzo nella parola `word`, se c'è.
+fn address_start(word: &str) -> Option<usize> {
+    let after = |at: usize| word[at..].chars().next().is_some_and(char::is_alphanumeric);
+    let scheme = word.match_indices("://").find_map(|(at, sign)| {
+        let start = word[..at]
+            .rfind(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
+            .map_or(0, |i| {
+                i + word[i..].chars().next().map_or(1, char::len_utf8)
+            });
+        (start < at && word.len() > at + sign.len()).then_some(start)
+    });
+    let prefix = ["www.", "mailto:"].into_iter().filter_map(|sign| {
+        // Il segno vale con qualunque maiuscola (`WWW.`).
+        let mut windows = word.as_bytes().windows(sign.len()).enumerate();
+        windows.find_map(|(at, seen)| {
+            (seen.eq_ignore_ascii_case(sign.as_bytes())
+                && after(at + sign.len())
+                && !word[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(char::is_alphanumeric))
+            .then_some(at)
+        })
+    });
+    let mail = word.match_indices('@').find_map(|(at, _)| {
+        let start = word[..at]
+            .rfind(|c: char| !(c.is_alphanumeric() || matches!(c, '+' | '-' | '.' | '_')))
+            .map_or(0, |i| {
+                i + word[i..].chars().next().map_or(1, char::len_utf8)
+            });
+        let host = word[at + 1..].find('.').map(|dot| at + 1 + dot);
+        (start < at && after(at + 1) && host.is_some_and(|dot| after(dot + 1))).then_some(start)
+    });
+    scheme.into_iter().chain(prefix).chain(mail).min()
+}
+
+/// I nomi che si cercano di una nota: il suo e i suoi alias, una volta l'uno,
+/// il suo per primo.
+pub(super) fn names(doc: &DocId, aliases: Vec<String>) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    std::iter::once(doc.page_name().to_string())
+        .chain(aliases)
+        .filter(|name| !name.is_empty() && seen.insert(name.clone()))
+        .collect()
+}
+
+/// Quanti nomi di una nota si cercano al più.
+pub(super) const MAX_NAMES: usize = 32;
 
 /// Il comando che collega una menzione.
 pub struct MentionCommands;
@@ -391,6 +463,35 @@ mod tests {
             .mentions(source, name)
             .map(|(start, end)| format!("{start}:{}", &source[start..end]))
             .collect()
+    }
+
+    /// Un indirizzo scritto nudo è un collegamento già da sé: «Collega» su un
+    /// suo pezzo lo spezzerebbe. Vale anche in una cella, e per una mail.
+    #[test]
+    fn a_bare_address_is_not_prose() {
+        for source in [
+            "Vedi https://sito.it/Alpha/doc per il resto.\n",
+            "Vedi (www.sito.it/Alpha).\n",
+            "Vedi **HTTPS://sito.it/?q=Alpha&b=1**.\n",
+            "Vedi <https://sito.it/Alpha>.\n",
+            "Vedi obsidian://open?file=Alpha.\n",
+            "Scrivi a Alpha@sito.it o a mailto:x@Alpha.it.\n",
+            "Vedi WWW.sito.it/Alpha, o Www.Alpha.it.\n",
+            "Vedi MAILTO:Alpha@localhost.\n",
+            "| a | b |\n| --- | --- |\n| https://sito.it/Alpha | x |\n",
+        ] {
+            assert!(found(source, "Alpha").is_empty(), "{source}");
+        }
+        for (source, at) in [
+            ("https://sito.it/Alpha e Alpha dopo\n", "24:Alpha"),
+            ("Alpha: https://sito.it\n", "0:Alpha"),
+            ("Alpha(https://sito.it)\n", "0:Alpha"),
+            ("Le www. e Alpha, @Alpha no\n", "10:Alpha"),
+            ("sito.it/Alpha\n", "8:Alpha"),
+            ("tra // e Alpha :// niente\n", "9:Alpha"),
+        ] {
+            assert_eq!(found(source, "Alpha")[0], at, "{source}");
+        }
     }
 
     /// IMP-102: il testo dentro un collegamento non è una menzione, né il

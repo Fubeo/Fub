@@ -401,6 +401,11 @@ fn catalog_it() -> StringCatalog {
              il collegamento: resta col nome vecchio",
         )
         .with(
+            E_RELINK_FORM,
+            "un collegamento nelle proprietà di «{doc}» è scritto in una forma che Fub \
+             non riscrive: resta col nome vecchio, riscrivilo dalla nota",
+        )
+        .with(
             E_RELINK_INDEX,
             "l'indice ha dato una risposta inattesa ({kind}): i collegamenti nelle \
              proprietà non si sono riscritti. Riprova; se succede ancora, ricostruisci l'indice",
@@ -1129,6 +1134,11 @@ fn catalog_en() -> StringCatalog {
             E_RELINK_UNWRITABLE,
             "the new name of “{doc}” has characters that would change the link in a \
              property: it keeps the old name",
+        )
+        .with(
+            E_RELINK_FORM,
+            "a link in the properties of “{doc}” is written in a form Fub does not \
+             rewrite: it keeps the old name, rewrite it from the note",
         )
         .with(
             E_RELINK_INDEX,
