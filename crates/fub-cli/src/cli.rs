@@ -278,7 +278,7 @@ pub fn help_text(topic: Option<&str>) -> String {
             "sync" => "sync status|once|watch [--interval SEC]".to_string(),
             "pair" => "pair pair --extension-id ID [--vault PATH] [--folder PATH] | pairs | unpair --extension-id ID".to_string(),
             "native-install" => "native-install --extension-id ID [--browser chrome|chromium|edge|brave|vivaldi|firefox]… [--uninstall]\nSenza --yes dice dove scriverebbe il manifest dell'host nativo e lo mostra; con --yes lo scrive per l'utente in ogni browser trovato (Windows: anche la chiave HKCU). L'id decide la famiglia: 32 lettere a–p = Chromium, altrimenti Firefox. Un file d'altri non si tocca. Dopo: `pair pair --extension-id ID`.".to_string(),
-            "repl" => "repl: sessione interattiva; history solo comandi non sensibili. Le opzioni globali di una riga valgono per quella riga; il vault cambia solo con `vault use` o `vault open`.".to_string(),
+            "repl" => "repl: sessione interattiva; history solo comandi non sensibili. Le opzioni globali di una riga valgono per quella riga; il vault cambia solo con `vault use` o `vault open`. Un valore con spazi va fra virgolette; su Windows `\\` è un carattere dei percorsi e solo `\\\"` scrive una virgoletta, altrove `\\` protegge il carattere dopo.".to_string(),
             "completion" => "completion bash|zsh|fish".to_string(),
             "help" => "help [comando]".to_string(),
             other => format!("nessun help per `{other}`"),

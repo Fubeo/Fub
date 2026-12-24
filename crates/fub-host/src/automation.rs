@@ -855,7 +855,7 @@ impl CallbackPolicy {
     }
 }
 
-fn decode_param(value: &str) -> String {
+pub(crate) fn decode_param(value: &str) -> String {
     // Canonicalizzazione encoding: percent-decode + NFC, la stessa per ogni
     // trasporto. `+` resta `+`: nei query fub:// non è spazio.
     let decoded = fub_abi::rules::path::percent_decode(value);

@@ -141,7 +141,7 @@ impl Host {
         {
             // La coda è della macchina e l'azione compone comandi del
             // registro, ognuno col suo prestito: niente sessione presa qui.
-            let result = crate::uri_inbox::invoke(self, &self.uris, &spec, args, mode);
+            let result = crate::uri_inbox::invoke(self, &self.uris, vault, &spec, args, mode);
             return self.localized_host_result(vault, result);
         }
         if command == crate::obsidian_import::OBSIDIAN_IMPORT {

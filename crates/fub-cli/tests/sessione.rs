@@ -93,7 +93,9 @@ fn una_riga_non_cambia_il_vault_di_quelle_dopo() {
             .to_string(),
         )
         .unwrap();
+        // Dentro il JSON il percorso è una stringa JSON: su Windows ha dei `\`.
         let riga = riga
+            .replace(r#""ALTRO""#, &serde_json::json!(testo(&altro)).to_string())
             .replace("ALTRO", testo(&altro))
             .replace("CATTURA", testo(&banco.dove("cattura.json")));
         let output = banco.repl(format!("{riga}\nwrite a.md --text Y --force\n"));

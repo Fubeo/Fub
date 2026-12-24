@@ -43,8 +43,8 @@ use fub_abi::PluginError;
 use serde_json::{json, Value};
 
 use crate::automation::{
-    parse_fub_uri, validate_callback, validate_capture_v1, CallbackPolicy, CaptureMode,
-    CapturePayloadV1, CaptureTarget, FubUri,
+    decode_param, parse_fub_uri, validate_callback, validate_capture_v1, CallbackPolicy,
+    CaptureMode, CapturePayloadV1, CaptureTarget, FubUri,
 };
 use crate::Host;
 
@@ -209,6 +209,7 @@ pub(crate) fn specs() -> [CommandSpec; 2] {
 pub(crate) fn invoke(
     host: &Host,
     inbox: &UriInbox,
+    vault: Option<&str>,
     spec: &CommandSpec,
     args: Value,
     mode: InvokeMode,
@@ -226,7 +227,7 @@ pub(crate) fn invoke(
         .text(URI)
         .expect("spec validata")
         .to_string();
-    apply(host, inbox, &raw, mode)
+    apply(host, inbox, vault, &raw, mode)
 }
 
 /// L'URI letto con le regole di tutti, callback comprese: l'app non ne apre
@@ -254,7 +255,8 @@ fn bad_uri(why: &str) -> PluginError {
     ))
 }
 
-fn vault_of(uri: &FubUri) -> Option<&str> {
+/// Il vault che l'URI nomina, com'è scritto: per radice o per nome.
+pub fn vault_of(uri: &FubUri) -> Option<&str> {
     match uri {
         FubUri::Open { vault, .. }
         | FubUri::New { vault, .. }
@@ -266,10 +268,26 @@ fn vault_of(uri: &FubUri) -> Option<&str> {
     }
 }
 
+/// Lo stesso URI senza il parametro `vault`: vale il vault di chi lo esegue.
+/// I nomi dei parametri si leggono come in [`parse_fub_uri`].
+pub fn without_vault(raw: &str) -> String {
+    let Some((action, query)) = raw.split_once('?') else {
+        return raw.to_string();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|pair| {
+            let key = pair.split_once('=').map_or(*pair, |(key, _)| key);
+            decode_param(key).trim() != "vault"
+        })
+        .collect();
+    format!("{action}?{}", kept.join("&"))
+}
+
 /// Il vault che l'URI nomina, fra quelli che questa macchina conosce: per la
 /// radice o per il nome che l'utente vede, che è il nome scelto o quello della
 /// cartella. Un nome che due vault condividono non sceglie nessuno dei due.
-fn known_root(host: &Host, asked: &str) -> Option<String> {
+pub fn known_root(host: &Host, asked: &str) -> Option<String> {
     let entries = host.known_vaults();
     if let Some(entry) = entries
         .iter()
@@ -355,12 +373,14 @@ fn describe(host: &Host, raw: &str) -> Value {
     out
 }
 
-/// Esegue l'azione di un URI che scrive, nel vault che nomina se è aperto,
-/// altrimenti in quello corrente. Aprire un altro vault è un gesto della
+/// Esegue l'azione di un URI che scrive, nel vault che nomina se è aperto; se
+/// non ne nomina, in quello scelto da chi chiama (`selected`), o nel corrente
+/// se nessuno ha scelto. Aprire un altro vault è un gesto della
 /// shell, con la sua conferma: qui un vault non aperto è un rifiuto.
 fn apply(
     host: &Host,
     inbox: &UriInbox,
+    selected: Option<&str>,
     raw: &str,
     mode: InvokeMode,
 ) -> Result<CommandOutcome, PluginError> {
@@ -374,7 +394,7 @@ fn apply(
             ))
         })?),
     };
-    let vault = root.as_deref();
+    let vault = root.as_deref().or(selected);
     if vault.is_none() && !host.has_current_vault() {
         return Err(PluginError::Unserved(Text::key("host.uri.no_vault")));
     }
