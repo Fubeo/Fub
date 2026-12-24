@@ -70,9 +70,35 @@ pub(super) fn riempimento_dei_pezzi(
     Ok(Some((ricolorato, prima, colore)))
 }
 
-/// L'aspetto senza il colore del riempimento, quello del tratto, lo
+/// L'opacità dello strato di `canale` dopo un cambio, se il file ne dice
+/// un'altra: `prima` e `dopo` sono le opacità dello strato che dipinge, se
+/// c'è, e `velato` dice se quella in vigore nel file non è 1, anche dove lo
+/// strato non dipingeva.
+pub(super) fn scrivi_opacita(
+    canale: &str,
+    (prima, dopo): (Option<f32>, Option<f32>),
+    velato: bool,
+    attrs: &mut Map<String, Value>,
+) {
+    let scritta = crate::gesti::forme::opacita_scritta;
+    let Some(dopo) = dopo.map(scritta) else {
+        return;
+    };
+    let uguale = match prima.map(scritta) {
+        Some(prima) => prima == dopo,
+        None => dopo.is_none() && !velato,
+    };
+    if !uguale {
+        attrs.insert(
+            format!("{canale}-opacity"),
+            dopo.unwrap_or_else(|| json!("1")),
+        );
+    }
+}
+
+/// L'aspetto senza il colore e l'opacità del riempimento e del tratto, lo
 /// spessore, gli estremi, gli angoli, il loro limite e il tratteggio
-/// semplice: ciò che `fill`, `stroke`, `stroke-width`, `stroke-linecap`,
+/// semplice: ciò che `fill`, `stroke`, le loro `-opacity`, `stroke-width`, `stroke-linecap`,
 /// `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray` e
 /// `stroke-dashoffset` dicono. Un tratteggio adattato agli angoli resta: la
 /// scena non ha un attributo per dirlo.
@@ -80,9 +106,11 @@ pub(super) fn senza_colori(a: &Appearance) -> Appearance {
     let mut a = a.clone();
     if let Some(f) = a.fill_mut() {
         f.paint = Paint::None;
+        f.opacity = 1.0;
     }
     if let Some(s) = a.stroke_mut() {
         s.paint = Paint::None;
+        s.opacity = 1.0;
         s.width = 0.0;
         s.cap = LineCap::default();
         s.join = LineJoin::default();
@@ -204,10 +232,7 @@ pub(super) fn scrivi_stile_del_tratto(
                 if scala <= 0.0 || !scala.is_finite() {
                     return Err(no("il tratteggio non si scrive in uno spazio schiacciato"));
                 }
-                let parole: Vec<String> = lunghezze
-                    .iter()
-                    .map(|l| numero(l / scala, DECIMALI_GEOMETRIA))
-                    .collect();
+                let parole: Vec<String> = lunghezze.iter().map(|l| lunghezza(*l, scala)).collect();
                 json!(parole.join(" "))
             }
         };
@@ -243,7 +268,7 @@ pub(super) fn scrivi_stile_del_tratto(
                 if scala <= 0.0 || !scala.is_finite() {
                     return Err(no("il tratteggio non si scrive in uno spazio schiacciato"));
                 }
-                json!(numero(o / scala, DECIMALI_GEOMETRIA))
+                json!(lunghezza(o, scala))
             }
         };
         attrs.insert("stroke-dashoffset".into(), valore);
@@ -259,8 +284,9 @@ pub(super) fn scrivi_stile_del_tratto(
 /// (`apps/client/src/ink/number.ts`): `floor(v × 10ⁿ + 0,5)`, niente zeri in
 /// fondo, niente esponente, mai `-0`.
 pub fn numero(v: f64, decimali: usize) -> String {
-    const POTENZE: [f64; 5] = [1.0, 10.0, 100.0, 1_000.0, 10_000.0];
-    let fattore = POTENZE[decimali.min(4)];
+    const POTENZE: [f64; 9] = [1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8];
+    let decimali = decimali.min(DECIMALI_MASSIMI);
+    let fattore = POTENZE[decimali];
     let unita = fub_scene::ink::round_half_up(v, fattore);
     if unita == 0.0 || !unita.is_finite() {
         return "0".into();
@@ -286,13 +312,59 @@ pub fn numero(v: f64, decimali: usize) -> String {
     }
 }
 
+/// I decimali a cui si arriva dove quelli di sempre sposterebbero o assottiglierebbero l'oggetto.
+const DECIMALI_MASSIMI: usize = 8;
+
+/// La lunghezza `v`, nelle unità del documento, scritta in uno spazio ingrandito `scala` volte: due
+/// decimali, e in uno spazio più grande del documento quanti ne servono perché si riapra uguale (lì
+/// uno spessore 1 può valere 0,004).
+pub(crate) fn lunghezza(v: f64, scala: f64) -> String {
+    let locale = v / scala;
+    let uguale = |s: &String| {
+        let scarto = s
+            .parse::<f64>()
+            .map_or(f64::INFINITY, |l| (l * scala - v).abs());
+        scala <= 1.0 + 1e-6 || scarto <= 0.005 * v.abs().min(1.0) + 1e-9
+    };
+    (DECIMALI_GEOMETRIA..DECIMALI_MASSIMI)
+        .map(|d| numero(locale, d))
+        .find(uguale)
+        .unwrap_or_else(|| numero(locale, DECIMALI_MASSIMI))
+}
+
+/// La `transform` nuova `t` di `n`, un oggetto del documento in un genitore che ha la matrice `g`:
+/// quattro decimali, e di più quando i punti dell'oggetto, lontani dall'origine, si sposterebbero di
+/// oltre `scarto` unità del documento.
+pub(super) fn scrivi_trasformazione(t: Affine, g: Affine, n: &Node, scarto: f64) -> String {
+    let Some(r) = n.geometric_bounds() else {
+        return scrivi_matrice(t);
+    };
+    let al_locale = (g * t).inverse();
+    let angoli = [(r.x0, r.y0), (r.x1, r.y0), (r.x0, r.y1), (r.x1, r.y1)].map(Point::from);
+    let ferma = |decimali: &usize| {
+        let c = t
+            .as_coeffs()
+            .map(|v| numero(v, *decimali).parse::<f64>().unwrap_or(v));
+        let scritta = g * Affine::new(c) * al_locale;
+        angoli.iter().all(|p| {
+            let d = scritta * *p - *p;
+            // Una matrice che non si inverte non si misura: restano i quattro decimali.
+            !(d.x.abs() > scarto || d.y.abs() > scarto)
+        })
+    };
+    let decimali = (DECIMALI_MATRICE..DECIMALI_MASSIMI)
+        .find(ferma)
+        .unwrap_or(DECIMALI_MASSIMI);
+    matrice_scritta(t, decimali)
+}
+
 /// `matrix(a b c d e f)` con quattro decimali, come `formatTransform`.
 pub fn scrivi_matrice(m: Affine) -> String {
-    let c: Vec<String> = m
-        .as_coeffs()
-        .iter()
-        .map(|v| numero(*v, DECIMALI_MATRICE))
-        .collect();
+    matrice_scritta(m, DECIMALI_MATRICE)
+}
+
+fn matrice_scritta(m: Affine, decimali: usize) -> String {
+    let c: Vec<String> = m.as_coeffs().iter().map(|v| numero(*v, decimali)).collect();
     format!("matrix({})", c.join(" "))
 }
 
@@ -558,7 +630,10 @@ pub(super) fn scrivi_aspetto(
             attrs.insert("stroke-opacity".into(), o);
         }
         let scala = locale.determinant().abs().sqrt();
-        attrs.insert("stroke-width".into(), json!(g2(s.width * scala)));
+        attrs.insert(
+            "stroke-width".into(),
+            json!(lunghezza(s.width, 1.0 / scala)),
+        );
         match s.cap {
             LineCap::Butt => {}
             LineCap::Round => {

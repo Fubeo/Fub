@@ -38,7 +38,7 @@ use vectorcraft_engine::tools::{Cursor, Mods, Overlay, ToolKey};
 use vectorcraft_engine::{EngineError, Session, ViewInfo};
 use vectorcraft_geom::{Affine, BezPath, PathEl, Point};
 
-use super::testo::{TEXT_FAMILY, TEXT_FONT, TEXT_SIZE};
+use super::testo::{sul_tracciato, TEXT_FAMILY, TEXT_FONT, TEXT_SIZE};
 use super::{esito_vuoto, evento, forme, selezione_di_fub, Banco, Contesto, InCorso};
 use crate::apertura::Copia;
 use crate::differenza::{self, numero};
@@ -315,11 +315,6 @@ pub(crate) fn gesto(
             .ok()
             .flatten()
             .or_else(|| fusione_da_continuare(sessione, ponte, id));
-    banco.scelti_dello_strumento = scelti.map(|punti| Scelti {
-        strumento: id.to_string(),
-        punti,
-        vista: cx.vista,
-    });
     banco.ripristina(copia);
     let differenza = match differenza {
         Ok(Ok(d)) => d,
@@ -334,6 +329,12 @@ pub(crate) fn gesto(
         Ok(None) => esito.refused = Some(DrawingRefusal::Empty),
         Err(r) => return rifiuta(banco, esito, r.rifiuto()),
     }
+    // Solo di un gesto riuscito: i punti di uno rifiutato non sono nel disegno.
+    banco.scelti_dello_strumento = scelti.map(|punti| Scelti {
+        strumento: id.to_string(),
+        punti,
+        vista: cx.vista,
+    });
     esito.selection = selezione_di_fub(copia, &differenza, &selezione);
     esito.state = dopo_commit.ok();
     esito
@@ -626,25 +627,30 @@ pub(crate) fn con_le_righe(
             return;
         }
         let elem = &mut op["elem"];
-        let Some(nodo) = elem["attrs"]["id"]
+        let Some((nodo, locale)) = elem["attrs"]["id"]
             .as_str()
             .and_then(|id| per_id.get(id))
-            .and_then(|n| dopo.node(*n))
+            .and_then(|n| Some((dopo.node(*n)?, *differenza.locali.get(n)?)))
         else {
             return;
         };
         let NodeKind::Text(t) = &nodo.kind else {
             return;
         };
+        let m = locale * t.xf;
         let x = elem["attrs"]["x"].as_str().unwrap_or("0").to_string();
         elem["children"] = match &t.kind {
             // Le righe di un testo in area e le colonne di uno verticale.
             TextKind::Area { .. } | TextKind::Point
                 if t.vertical || !matches!(t.kind, TextKind::Point) =>
             {
-                match differenza::righe_scritte(t, t.xf, None) {
+                match differenza::righe_scritte(t, m, None) {
                     Ok(r) => Value::Array(r.righe),
-                    Err(_) => return,
+                    // Senza le righe il testo scritto si perderebbe.
+                    Err(_) => {
+                        fallito = true;
+                        return;
+                    }
                 }
             }
             TextKind::OnPath { path, start, .. } => {
@@ -655,11 +661,15 @@ pub(crate) fn con_le_righe(
                     return;
                 };
                 presi.insert(id.clone());
-                let (figlio, tracciato) = sul_tracciato(t, path, *start, &id);
+                let nel_genitore = vectorcraft_doc::text::TextObject {
+                    xf: m,
+                    ..(**t).clone()
+                };
+                let (figlio, tracciato) = sul_tracciato(&nel_genitore, path, *start, &id);
                 tracciati.push(tracciato);
                 json!([figlio])
             }
-            _ => Value::Array(righe_del_testo(t, &x, t.xf)),
+            _ => Value::Array(righe_del_testo(t, &x, m)),
         };
         cambiato = true;
     };
@@ -703,23 +713,6 @@ pub(crate) fn con_le_righe(
         return Err(DrawingRefusal::TooLarge);
     }
     Ok(fuori)
-}
-
-/// Il `textPath` di un testo su tracciato nuovo e il tracciato che segue,
-/// una risorsa `id` privata (formato del testo, §5): il `d` nelle coordinate
-/// del testo, che non ha `transform`, e lo `startOffset` come distanza, che
-/// all'inizio del tracciato non si scrive.
-fn sul_tracciato(
-    t: &vectorcraft_doc::text::TextObject,
-    path: &vectorcraft_geom::PathData,
-    start: f64,
-    id: &str,
-) -> (Value, Value) {
-    let d = path.transformed(t.xf);
-    (
-        differenza::figlio_sul_tracciato(t, &d, start, id),
-        json!({ "tag": "path", "attrs": { "id": id, "fub:role": "private", "d": differenza::scrivi_d(&d) } }),
-    )
 }
 
 /// Annulla il gesto in corso: l'interazione del motore si ferma (lo
@@ -1534,15 +1527,14 @@ fn segni_nuovi(sessione: &Session, ponte: &Ponte, copia: &Copia) -> Vec<DrawingO
                 dashed: false,
             });
         }
-        for sp in &pd.subpaths {
-            for a in &sp.anchors {
-                fuori.push(DrawingOverlay::Anchor {
-                    at: in_scena(a.p, indietro),
-                    role: DrawingOverlayRole::Selection,
-                    filled: false,
-                    size: f64::from(sessione.prefs.anchor_size.max(1)) * 2.0 + 1.0,
-                });
-            }
+        let posto = (MAX_DRAWING_OVERLAYS / 2).saturating_sub(fuori.len());
+        for a in pd.subpaths.iter().flat_map(|sp| &sp.anchors).take(posto) {
+            fuori.push(DrawingOverlay::Anchor {
+                at: in_scena(a.p, indietro),
+                role: DrawingOverlayRole::Selection,
+                filled: false,
+                size: f64::from(sessione.prefs.anchor_size.max(1)) * 2.0 + 1.0,
+            });
         }
         if fuori.len() >= MAX_DRAWING_OVERLAYS / 2 {
             break;

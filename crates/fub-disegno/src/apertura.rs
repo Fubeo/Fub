@@ -192,12 +192,13 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         modificabile = false;
     }
     let mut mappa = Mappa::nuova(elementi, &mut documento);
-    profili_nel_motore(&mappa, &profili, &mut documento);
+    crate::profilo::motore::sui_contorni(&mappa, &profili, &mut documento);
     spazi_fra_le_righe(&mappa, &mut documento);
     testi_in_area(&mappa, &mut documento);
     testi_verticali(&mappa, &mut documento);
     angoli_dei_riquadri(&mappa, &mut documento);
     crate::ricetta::nomi_di_ruolo(&ricette, &mut documento);
+    mappa.testi_bloccati(testo, &scena.items, &mut documento);
     mappa.lega_le_facce(&documento);
     mappa.lega_i_ritagli(&documento);
     mappa.ricette = ricette;
@@ -416,6 +417,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
         in_risorsa: bool,
         indice: Option<usize>,
         evenodd: bool,
+        velati: [bool; 2],
     }
     let mut visti: HashMap<Vec<usize>, Visto> = HashMap::new();
     for item in items {
@@ -425,16 +427,18 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
             .split_last()
             .map(|(_, g)| g.to_vec())
             .unwrap_or_default();
-        let (ctm_genitore, risorsa_genitore, indice_genitore, evenodd_genitore) =
+        let (ctm_genitore, risorsa_genitore, indice_genitore, evenodd_genitore, velati) =
             match visti.get(&genitore) {
-                Some(v) => (v.ctm, v.in_risorsa, v.indice, v.evenodd),
-                None => (Some(base), false, None, false),
+                Some(v) => (v.ctm, v.in_risorsa, v.indice, v.evenodd, v.velati),
+                None => (Some(base), false, None, false, [false; 2]),
             };
         let attr = attributi(testo, e.span.bytes[0])
             .map(|(_, a)| a)
             .unwrap_or_default();
         let evenodd =
             valore(&attr, "fill-rule").map_or(evenodd_genitore, |r| r.trim() == "evenodd");
+        let opacita = ["fill-opacity", "stroke-opacity"].map(|k| valore(&attr, k));
+        let velati = crate::mappa::velati(opacita, velati);
         let propria = match valore(&attr, "transform") {
             Some(t) => leggi_trasformazione(t),
             None => Some(Affine::IDENTITY),
@@ -475,14 +479,12 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 motivo,
                 testo: (e.tag == "text").then(|| info_testo(testo, e)),
                 clip_path: valore(&attr, "clip-path").is_some(),
-                ritaglio: valore(&attr, "clip-path").and_then(|v| {
-                    let v = v.trim();
-                    let id = v.strip_prefix("url(#")?.strip_suffix(')')?;
-                    (!id.is_empty()).then(|| id.to_string())
-                }),
+                ritaglio: valore(&attr, "clip-path").and_then(crate::mappa::id_di_url),
                 privato: valore(&attr, "fub:role") == Some("private"),
                 ritaglia: false,
                 evenodd,
+                velati,
+                opacita: opacita.map(|v| v.map(str::to_string)),
             });
         }
         // La forma di un `clipPath` privato: la scena non scende in una
@@ -519,6 +521,8 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     privato: false,
                     ritaglia: false,
                     evenodd: false,
+                    velati: [false; 2],
+                    opacita: [None, None],
                 });
             }
         }
@@ -529,6 +533,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 in_risorsa,
                 indice: indice.or(indice_genitore),
                 evenodd,
+                velati,
             },
         );
     }
@@ -540,8 +545,9 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
 /// commento, un testo, un `use`) o se il `clipPath` è vuoto.
 fn forma_del_ritaglio(testo: &str, span: [usize; 2]) -> Option<(&'static str, Role, usize)> {
     let b = testo.as_bytes();
-    let (dopo_il_nome, _) = attributi(testo, span[0])?;
-    let fine = dopo_il_nome + testo.get(dopo_il_nome..span[1])?.find('>')?;
+    let (dopo_il_nome, attr) = attributi(testo, span[0])?;
+    let da = attr.last().map_or(dopo_il_nome, |a| a.a);
+    let fine = da + testo.get(da..span[1])?.find('>')?;
     if b.get(fine.checked_sub(1)?) == Some(&b'/') {
         return None;
     }
@@ -997,9 +1003,9 @@ fn copia_per_l_import(
 /// Una linea a spessore variabile del file (`fub:shape="width"`) per il motore: la linea centrale
 /// in `d`, il colore del riempimento come contorno largo quanto il suo punto più largo, con gli
 /// estremi e gli angoli del formato. Il profilo va sul contorno dopo l'import
-/// ([`profili_nel_motore`]). Una linea con un colore che non è scritto sull'elemento (ereditato o in
-/// `style`), che non è un colore pieno, o con un contorno suo resta l'area piena che il motore
-/// legge.
+/// ([`crate::profilo::motore::sui_contorni`]). Una linea con un colore che non è scritto
+/// sull'elemento (ereditato o in `style`), che non è un colore pieno, o con un contorno suo che si
+/// vede resta l'area piena che il motore legge.
 fn linea_variabile(
     v: &fub_scene::varwidth::VarWidth,
     attr: &[Attributo],
@@ -1030,6 +1036,20 @@ fn linea_variabile(
     }
     modifiche.push((d.valore_da, d.valore_a, v.spine.clone()));
     modifiche.push((fill.valore_da, fill.valore_a, "none".to_string()));
+    // Il contorno che non si vede lascia il posto a quello della linea.
+    const CONTORNO: [&str; 8] = [
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "stroke-miterlimit",
+        "stroke-dasharray",
+        "stroke-dashoffset",
+        "stroke-opacity",
+    ];
+    for a in attr.iter().filter(|a| CONTORNO.contains(&a.nome.as_str())) {
+        modifiche.push((a.da, a.a, String::new()));
+    }
     if let Some(o) = attr.iter().find(|a| a.nome == "fill-opacity") {
         modifiche.push((o.da, o.a, String::new()));
         let valore = o.valore.clone();
@@ -1043,33 +1063,11 @@ fn linea_variabile(
         dopo_il_nome,
         dopo_il_nome,
         format!(
-            " stroke=\"{}\" stroke-width=\"{peso}\" stroke-linecap=\"{cap}\" stroke-linejoin=\"{join}\"",
+            " stroke=\"{}\" stroke-width=\"{peso}\" stroke-linecap=\"{cap}\" stroke-linejoin=\"{join}\" stroke-dasharray=\"none\"",
             fub_abi::html::escape(&colore)
         ),
     ));
     Some(profilo)
-}
-
-/// Il profilo di ogni linea a spessore variabile del file sul contorno del suo oggetto del motore.
-fn profili_nel_motore(mappa: &Mappa, profili: &[(String, WidthProfile)], doc: &mut Document) {
-    for (nome, profilo) in profili {
-        let Some(nodo) = mappa
-            .elementi()
-            .iter()
-            .find(|e| &e.nome == nome)
-            .and_then(|e| e.nodo)
-        else {
-            continue;
-        };
-        let Some(n) = doc.node_mut(nodo) else {
-            continue;
-        };
-        for item in &mut n.appearance.items {
-            if let vectorcraft_doc::AppearanceItem::Stroke(s) = item {
-                s.profile = Some(profilo.clone());
-            }
-        }
-    }
 }
 
 /// Le carte da lasciare fuori dalla copia per l'import: se fra i figli
@@ -1399,7 +1397,7 @@ pub(crate) fn leggi_trasformazione(s: &str) -> Option<Affine> {
         }
         let aperta = rest.find('(')?;
         let nome = rest[..aperta].trim();
-        let chiusa = rest.find(')')?;
+        let chiusa = aperta + rest[aperta..].find(')')?;
         let args = numeri(&rest[aperta + 1..chiusa]);
         if args.is_empty() && !rest[aperta + 1..chiusa].trim().is_empty() {
             return None;
@@ -1458,6 +1456,7 @@ mod tests {
         ));
         assert_eq!(leggi_trasformazione("translate(a)"), None);
         assert_eq!(leggi_trasformazione("wobble(1)"), None);
+        assert_eq!(leggi_trasformazione("a)b(1"), None);
         assert_eq!(leggi_trasformazione(""), Some(Affine::IDENTITY));
         assert_eq!(numeri("1e2-3.5.5"), vec![100.0, -3.5, 0.5]);
     }

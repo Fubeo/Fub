@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use vectorcraft_doc::{Document, LayerColor, Node, NodeId, Scaling};
+use vectorcraft_doc::{Document, ForeignAttribute, LayerColor, Node, NodeId, NodeKind, Scaling};
 use vectorcraft_geom::{Affine, Rect};
 use vectorcraft_svg::{ExportOptions, ImageMode, ObjectIds, Styling};
 
@@ -74,6 +74,7 @@ impl Stampo {
     ) -> Result<Option<String>, String> {
         let mut copia = n.clone();
         copia.name = None;
+        senza_stato_vecchio(&mut copia);
         // Nascosto o no, il corpo è la grafica dell'oggetto: lo stato lo
         // scrive la differenza con un `set` (l'esportazione salterebbe un
         // oggetto nascosto).
@@ -106,6 +107,32 @@ impl Stampo {
             return Ok(None);
         }
         pezzi.elemento(id, nuovo_id).map(Some)
+    }
+}
+
+/// Toglie a `n`, e agli oggetti dentro, il `fub:locked` e il `fub:guide` che
+/// il motore ha tenuto dal file quando non sono più bloccati o guide.
+fn senza_stato_vecchio(n: &mut Node) {
+    let vecchio = |a: &ForeignAttribute, n: &Node| {
+        a.ns == fub_scene::FUB_NS
+            && match a.name.as_str() {
+                "locked" => !n.locked,
+                "guide" => !matches!(n.kind, NodeKind::Path { guide: true, .. }),
+                _ => false,
+            }
+    };
+    let da_togliere = |n: &Node| {
+        let attrs = n.extras().attrs.as_deref();
+        attrs.is_some_and(|x| x.foreign.iter().any(|a| vecchio(a, n)))
+    };
+    if da_togliere(n) {
+        let com_e = n.clone();
+        n.edit_attrs(|x| x.foreign.retain(|a| !vecchio(a, &com_e)));
+    }
+    if let Some(figli) = n.children_mut() {
+        for c in figli.iter_mut() {
+            senza_stato_vecchio(Arc::make_mut(c));
+        }
     }
 }
 

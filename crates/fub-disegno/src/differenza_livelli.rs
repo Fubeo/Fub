@@ -63,19 +63,7 @@ impl Lavoro<'_> {
     /// nuovo.
     pub(super) fn stato_del_corpo(&mut self, nodo: &Node, riscritto: bool, id: &str) {
         if riscritto {
-            if let Some(prima) = self
-                .elemento(nodo.id)
-                .and_then(Elemento::id_del_file)
-                .map(str::to_string)
-            {
-                self.set.retain(|op| {
-                    let solo_stato = op["attrs"].as_object().is_some_and(|a| {
-                        a.keys()
-                            .all(|k| k == "display" || k == "fub:locked" || k == "fub:guide")
-                    });
-                    !(op["id"] == prima && solo_stato)
-                });
-            }
+            self.stato_di_prima_via(nodo.id);
         }
         let mut attrs = Map::new();
         if !nodo.visible {
@@ -92,6 +80,25 @@ impl Lavoro<'_> {
             self.set
                 .push(json!({ "op": "set", "id": id, "attrs": attrs }));
         }
+    }
+
+    /// Toglie il `set` dello stato ([`Lavoro::stato`]) dall'elemento di prima
+    /// di un oggetto riscritto, che se ne va: per id del file, o per quello
+    /// che `stato` gli ha dato con un `ident`.
+    pub(super) fn stato_di_prima_via(&mut self, nodo: NodeId) {
+        let prima = self
+            .elemento(nodo)
+            .and_then(Elemento::id_del_file)
+            .map(str::to_string)
+            .or_else(|| self.ids.get(&nodo).cloned());
+        let Some(prima) = prima else { return };
+        self.set.retain(|op| {
+            let solo_stato = op["attrs"].as_object().is_some_and(|a| {
+                a.keys()
+                    .all(|k| k == "display" || k == "fub:locked" || k == "fub:guide")
+            });
+            !(op["id"] == prima && solo_stato)
+        });
     }
 
     /// Il posto di un oggetto nuovo fra i fratelli di dopo, figli di

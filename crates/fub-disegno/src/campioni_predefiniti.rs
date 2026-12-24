@@ -89,23 +89,29 @@ pub(crate) fn porta_i_predefiniti(
     prima: &Document,
     dopo: &Document,
 ) -> (Document, Vec<DrawingLoss>) {
-    let di_prima: HashSet<&str> = prima
-        .swatches_iter()
-        .map(|s| s.name.as_str())
-        .chain(prima.swatch_groups.iter().map(|g| g.name.as_str()))
-        .collect();
-    let del_disegno = |nome: &str| di_prima.contains(nome);
+    // I campioni del disegno sono tutti globali, quelli di serie che il motore rimette non lo sono
+    // mai: così si distinguono anche con lo stesso nome. Un gruppo è del disegno se ha i suoi campioni.
+    let campione_del_disegno = |s: &Swatch| s.global && prima.swatch(&s.name).is_some();
+    let gruppo_del_disegno = |g: &SwatchGroup| {
+        prima.swatch_groups.iter().any(|x| x.name == g.name)
+            && (g.swatches.is_empty() || g.swatches.iter().any(campione_del_disegno))
+    };
     // I nomi presi nel documento che si scrive: quelli del disegno rimasti dopo il comando.
     let mut presi: HashSet<String> = dopo
         .swatches_iter()
+        .filter(|s| campione_del_disegno(s))
         .map(|s| s.name.clone())
-        .chain(dopo.swatch_groups.iter().map(|g| g.name.clone()))
-        .filter(|n| del_disegno(n))
+        .chain(
+            dopo.swatch_groups
+                .iter()
+                .filter(|g| gruppo_del_disegno(g))
+                .map(|g| g.name.clone()),
+        )
         .collect();
     let mut perdite = Vec::new();
     let mut approssimati = false;
     let mut porta = |s: &Swatch, presi: &mut HashSet<String>| -> Option<Swatch> {
-        if s.is_reserved() || del_disegno(&s.name) {
+        if s.is_reserved() || campione_del_disegno(s) {
             return Some(s.clone());
         }
         let nome = in_italiano(&s.name).to_string();
@@ -138,7 +144,7 @@ pub(crate) fn porta_i_predefiniti(
         .collect();
     let mut gruppi: Vec<SwatchGroup> = Vec::new();
     for g in dopo.swatch_groups.iter() {
-        let del_file = del_disegno(&g.name);
+        let del_file = gruppo_del_disegno(g);
         let mut nome = if del_file {
             g.name.clone()
         } else {
@@ -161,7 +167,7 @@ pub(crate) fn porta_i_predefiniti(
             let di_un_gruppo = dopo
                 .swatch_groups
                 .iter()
-                .any(|x| x.name == nome && del_disegno(&x.name));
+                .any(|x| x.name == nome && gruppo_del_disegno(x));
             if presi.contains(&nome) && !di_un_gruppo {
                 // Il nome è di un campione del disegno: il gruppo prende un numero.
                 nome = (2..)

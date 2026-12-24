@@ -174,19 +174,20 @@ l'attributo `fub:group` dei suoi campioni, uno dopo l'altro nella stessa
 `defs`: nessun elemento nuovo, nessuna versione e nessuna migrazione, e un Fub
 più vecchio vede i campioni senza gruppo. Un `fub:group` che non si legge come
 gruppo (vuoto, col nome di un campione o di un motivo, sparso) lascia i campioni
-senza gruppo e resta com'è nel file.
+senza gruppo e resta com'è nel file. Un campione che il motore non tiene (nome
+già letto o riservato) resta anche lui, e nessun comando lo tocca.
 
 Nuovo gruppo colori, Modifica gruppo colori, Separa gruppo colori e Aggiungi ai
-campioni di un tema scrivono o tolgono l'attributo; un comando che farebbe un
-gruppo vuoto è un `BadArgs` col perché in italiano, e il file resta com'era.
-Campioni predefiniti (`swatch.resetDefaults`) rimette i campioni di serie del
-motore coi nomi in italiano (`campioni_predefiniti.rs`: nel motore non c'è una
-strada per la lingua dell'app); un nome già nel disegno non torna, e con
-`replace` chi usava un campione tolto tiene il suo colore. Ciò che il formato
-non sa dire, le sfumature di serie e i colori non RGB scritti come `#rrggbb`,
-va nelle `losses` dell'esito (`Unsupported`, `Approximated`), e il client lo
-dice con «fatto» (`applicaEsito` in `completo/esegui.ts`). La finestra del
-nuovo gruppo (`ui.newColorGroup`) non c'è ancora.
+campioni di un tema scrivono o tolgono l'attributo; una libreria aggiunta porta
+campioni senza gruppo e lascia i gruppi del disegno; un comando che farebbe un
+gruppo vuoto è un `BadArgs` in italiano, e il file resta com'era. Campioni
+predefiniti (`swatch.resetDefaults`) rimette quelli di serie del motore coi nomi
+in italiano (`campioni_predefiniti.rs`: il motore non sa la lingua dell'app); un
+nome già nel disegno non torna, e con `replace` chi usava un campione tolto
+tiene il colore. Ciò che il formato non sa dire, le sfumature di serie e i
+colori non RGB scritti come `#rrggbb`, va nelle `losses` dell'esito
+(`Unsupported`, `Approximated`), e il client lo dice (`applicaEsito` in
+`completo/esegui.ts`). Manca la finestra di Nuovo gruppo (`ui.newColorGroup`).
 
 ## Chi possiede che cosa
 

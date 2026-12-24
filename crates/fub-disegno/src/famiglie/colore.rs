@@ -54,8 +54,8 @@ use std::sync::Arc;
 
 use fub_abi::{DrawingDisabledReason, DrawingRefusal, PluginError};
 use fub_motori::{ErroreMotore, Servizi};
-use vectorcraft_doc::color::Paint;
 use serde_json::Value;
+use vectorcraft_doc::color::Paint;
 use vectorcraft_doc::hit::{hit_test_visible, HitOptions};
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 use vectorcraft_geom::Point;
@@ -63,8 +63,8 @@ use vectorcraft_geom::Point;
 use super::aspetto::testo;
 use super::tracciati::{inchiostro_toccato, sceglie_inchiostro};
 use super::{byte_delle_tabelle, libera_le_tabelle, nodi_scelti, StatoFamiglia, Tradotto};
-use crate::campioni::{gruppo_vuoto, TESTO_GRUPPO_VUOTO};
 use crate::apertura::Copia;
+use crate::campioni::{gruppo_vuoto, TESTO_GRUPPO_VUOTO};
 
 /// Le tabelle del motore che la famiglia fa crescere (patch 0008).
 pub(crate) const TABELLE: &[&str] = &["user_profiles"];
@@ -88,7 +88,11 @@ pub(crate) const CAMPIONA: &str = "paint.sampleColor";
 
 /// Le sfumature del riempimento o del contorno degli oggetti scelti (K6 T15,
 /// giro 5): i punti, il tipo e l'angolo, la geometria, l'ultima usata.
-pub(crate) const SFUMATURE: [&str; 3] = ["paint.editGradient", "paint.setGradientGeom", "paint.lastGradient"];
+pub(crate) const SFUMATURE: [&str; 3] = [
+    "paint.editGradient",
+    "paint.setGradientGeom",
+    "paint.lastGradient",
+];
 
 /// Le letture del colore (K6 T14, sfumatura libera e colori recenti): il motore
 /// le dà con lo stato della sessione (i colori recenti, riempimento e tratto
@@ -118,24 +122,43 @@ fn argomenti_delle_librerie(id: &str, argomenti: &Value) -> Option<String> {
     if !LIBRERIE_LETTURE.contains(&id) {
         return None;
     }
-    if ["path", "user"].iter().any(|k| argomenti.get(*k).is_some_and(|v| !v.is_null())) {
+    if ["path", "user"]
+        .iter()
+        .any(|k| argomenti.get(*k).is_some_and(|v| !v.is_null()))
+    {
         return Some("Questa operazione non può scrivere o leggere un file.".into());
     }
     if id == "swatch.library.save" {
         if let Some(formato) = argomenti.get("format").filter(|v| !v.is_null()) {
-            let formato = formato.as_str().map(|f| f.trim_start_matches('.').to_ascii_lowercase());
-            if !formato.as_deref().is_some_and(|f| FORMATI_LIBRERIE.contains(&f)) {
+            let formato = formato
+                .as_str()
+                .map(|f| f.trim_start_matches('.').to_ascii_lowercase());
+            if !formato
+                .as_deref()
+                .is_some_and(|f| FORMATI_LIBRERIE.contains(&f))
+            {
                 return Some("Il formato non c'è: scegli vcswatches, gpl, ase o css.".into());
             }
         }
-        if argomenti.get("name").and_then(Value::as_str).is_some_and(|n| n.trim().is_empty()) {
+        if argomenti
+            .get("name")
+            .and_then(Value::as_str)
+            .is_some_and(|n| n.trim().is_empty())
+        {
             return Some("La libreria ha bisogno di un nome.".into());
         }
         return None;
     }
-    let ha = |k: &str| argomenti.get(k).and_then(Value::as_str).is_some_and(|t| !t.is_empty());
+    let ha = |k: &str| {
+        argomenti
+            .get(k)
+            .and_then(Value::as_str)
+            .is_some_and(|t| !t.is_empty())
+    };
     if !ha("data") && !ha("dataBase64") {
-        return Some("La libreria da caricare non ha un contenuto: scegli di nuovo il file.".into());
+        return Some(
+            "La libreria da caricare non ha un contenuto: scegli di nuovo il file.".into(),
+        );
     }
     None
 }
@@ -171,7 +194,9 @@ fn messaggio_dei_temi(id: &str, messaggio: &str) -> Option<String> {
     }
     if let Some(resto) = messaggio.strip_prefix("a theme is already called ") {
         let nome = resto.split(" (replace").next().unwrap_or(resto);
-        return Some(format!("C'è già un tema «{nome}»: scegli un altro nome, o sostituisci quello."));
+        return Some(format!(
+            "C'è già un tema «{nome}»: scegli un altro nome, o sostituisci quello."
+        ));
     }
     if let Some(resto) = messaggio.strip_prefix("no saved theme called ") {
         let nome = resto.split(" (see").next().unwrap_or(resto);
@@ -205,8 +230,12 @@ fn argomenti_delle_letture(id: &str, argomenti: &Value) -> Option<&'static str> 
     match id {
         "color.convert" => {
             let to = argomenti.get("to");
-            (assente(to) || !matches!(to.and_then(Value::as_str), Some("rgb" | "cmyk" | "gray" | "lab")))
-                .then_some("«to» è rgb, cmyk, gray o lab.")
+            (assente(to)
+                || !matches!(
+                    to.and_then(Value::as_str),
+                    Some("rgb" | "cmyk" | "gray" | "lab")
+                ))
+            .then_some("«to» è rgb, cmyk, gray o lab.")
         }
         "color.gamutCheck" => {
             let colori = argomenti.get("colors");
@@ -224,14 +253,25 @@ fn argomenti_delle_letture(id: &str, argomenti: &Value) -> Option<&'static str> 
             let passi = argomenti.get("steps");
             let ampiezza = argomenti.get("amount");
             let variazione = argomenti.get("variation");
-            if !assente(passi) && !passi.and_then(Value::as_u64).is_some_and(|n| (1..=20).contains(&n)) {
+            if !assente(passi)
+                && !passi
+                    .and_then(Value::as_u64)
+                    .is_some_and(|n| (1..=20).contains(&n))
+            {
                 return Some("«steps» è un numero intero da 1 a 20.");
             }
-            if !assente(ampiezza) && !ampiezza.and_then(Value::as_f64).is_some_and(|n| (0.0..=100.0).contains(&n)) {
+            if !assente(ampiezza)
+                && !ampiezza
+                    .and_then(Value::as_f64)
+                    .is_some_and(|n| (0.0..=100.0).contains(&n))
+            {
                 return Some("«amount» è un numero da 0 a 100.");
             }
             if !assente(variazione)
-                && !matches!(variazione.and_then(Value::as_str), Some("tintsShades" | "warmCool" | "vividMuted"))
+                && !matches!(
+                    variazione.and_then(Value::as_str),
+                    Some("tintsShades" | "warmCool" | "vividMuted")
+                )
             {
                 return Some("«variation» è tintsShades, warmCool o vividMuted.");
             }
@@ -277,7 +317,8 @@ pub(crate) const RICOLORA: &str = "recolor.apply";
 /// Le letture di Ricolora che guardano la scelta (i suoi colori, e le proposte di riduzione e
 /// casuali): sono spente come la scrittura quando la scelta non va (niente, bloccata, Inchiostro,
 /// non mappata), perché la finestra non si apre su una scelta che non si può ricolorare.
-pub(crate) const LETTURE_DELLA_SCELTA: [&str; 3] = ["recolor.colors", "recolor.reduce", "recolor.randomize"];
+pub(crate) const LETTURE_DELLA_SCELTA: [&str; 3] =
+    ["recolor.colors", "recolor.reduce", "recolor.randomize"];
 
 /// Le voci di Modifica › Modifica colori.
 pub(crate) const MODIFICA_COLORI: [&str; 10] = [
@@ -315,18 +356,26 @@ pub(crate) const CAMPIONI: [&str; 14] = [
 
 /// La libreria di campioni di base che `swatch.library.add` nomina (per id, o per nome in ogni caso),
 /// con i suoi campioni. Le librerie di sfumature non sono campioni del formato.
-fn libreria_di_base(nome: &str) -> Result<Arc<vectorcraft_color::libraries::SwatchLibrary>, PluginError> {
-    use vectorcraft_color::libraries::{builtin_library, BuiltinLibrary, GRADIENT_LIBRARIES, SWATCH_LIBRARIES};
+fn libreria_di_base(
+    nome: &str,
+) -> Result<Arc<vectorcraft_color::libraries::SwatchLibrary>, PluginError> {
+    use vectorcraft_color::libraries::{
+        builtin_library, BuiltinLibrary, GRADIENT_LIBRARIES, SWATCH_LIBRARIES,
+    };
     let trovata = |b: &&BuiltinLibrary| b.id == nome || b.name.eq_ignore_ascii_case(nome);
     if let Some(b) = SWATCH_LIBRARIES.iter().find(trovata) {
-        return builtin_library(b.id).ok_or_else(|| PluginError::BadArgs(format!("Non c'è la libreria di campioni «{nome}».").into()));
+        return builtin_library(b.id).ok_or_else(|| {
+            PluginError::BadArgs(format!("Non c'è la libreria di campioni «{nome}».").into())
+        });
     }
     if GRADIENT_LIBRARIES.iter().any(|b| trovata(&b)) {
         return Err(PluginError::BadArgs(
             format!("«{nome}» è una libreria di sfumature: il formato del disegno non ha campioni di sfumatura.").into(),
         ));
     }
-    Err(PluginError::BadArgs(format!("Non c'è la libreria di campioni «{nome}».").into()))
+    Err(PluginError::BadArgs(
+        format!("Non c'è la libreria di campioni «{nome}».").into(),
+    ))
 }
 
 /// Gli argomenti di `swatch.library.add` che il motore direbbe in inglese: la libreria c'è, i nomi
@@ -336,11 +385,14 @@ fn argomenti_della_libreria(valore: &Value) -> Result<(), PluginError> {
         .get("library")
         .and_then(Value::as_str)
         .filter(|n| !n.is_empty())
-        .ok_or_else(|| PluginError::BadArgs("Scegli la libreria di campioni da aggiungere.".into()))?;
+        .ok_or_else(|| {
+            PluginError::BadArgs("Scegli la libreria di campioni da aggiungere.".into())
+        })?;
     let libreria = libreria_di_base(nome)?;
     if valore.get("apply").is_some_and(|a| !a.is_null()) {
         return Err(PluginError::BadArgs(
-            "Il colore da applicare si sceglie dopo: aggiungi i campioni, poi scegli il colore.".into(),
+            "Il colore da applicare si sceglie dopo: aggiungi i campioni, poi scegli il colore."
+                .into(),
         ));
     }
     let scelti: Vec<&vectorcraft_color::Swatch> = match valore.get("names") {
@@ -348,24 +400,41 @@ fn argomenti_della_libreria(valore: &Value) -> Result<(), PluginError> {
         Some(Value::Array(nomi)) => {
             let mut scelti = vec![];
             for n in nomi {
-                let n = n.as_str().ok_or_else(|| PluginError::BadArgs("«names» è una lista di nomi di campioni.".into()))?;
+                let n = n.as_str().ok_or_else(|| {
+                    PluginError::BadArgs("«names» è una lista di nomi di campioni.".into())
+                })?;
                 match (libreria.group(n), libreria.swatch(n)) {
                     (Some(gruppo), _) => scelti.extend(gruppo.swatches.iter()),
                     (None, Some(campione)) => scelti.push(campione),
                     (None, None) => {
-                        return Err(PluginError::BadArgs(format!("Non c'è il campione «{n}» in «{}».", libreria.name).into()));
+                        return Err(PluginError::BadArgs(
+                            format!("Non c'è il campione «{n}» in «{}».", libreria.name).into(),
+                        ));
                     }
                 }
             }
             scelti
         }
-        Some(_) => return Err(PluginError::BadArgs("«names» è una lista di nomi di campioni.".into())),
+        Some(_) => {
+            return Err(PluginError::BadArgs(
+                "«names» è una lista di nomi di campioni.".into(),
+            ))
+        }
     };
     // Il formato ha solo colori pieni globali: una sfumatura o un tinta della libreria (che il motore
     // copierebbe com'è) si dice qui, non come `unsupported` dopo.
-    if let Some(sfumatura) = scelti.iter().find(|s| !matches!(s.paint, vectorcraft_doc::color::Paint::Solid { swatch: None, .. })) {
+    if let Some(sfumatura) = scelti.iter().find(|s| {
+        !matches!(
+            s.paint,
+            vectorcraft_doc::color::Paint::Solid { swatch: None, .. }
+        )
+    }) {
         return Err(PluginError::BadArgs(
-            format!("«{}» non è un colore pieno: il formato del disegno ha solo colori pieni.", sfumatura.name).into(),
+            format!(
+                "«{}» non è un colore pieno: il formato del disegno ha solo colori pieni.",
+                sfumatura.name
+            )
+            .into(),
         ));
     }
     Ok(())
@@ -374,7 +443,7 @@ fn argomenti_della_libreria(valore: &Value) -> Result<(), PluginError> {
 /// Un campione che il comando nomina nei suoi argomenti deve essere un campione del file: i colori
 /// dei gruppi e i Nessuno non ci sono.
 fn campione_del_file(copia: &Copia, nome: &str) -> Result<(), PluginError> {
-    if nome.starts_with('[') || !copia.campioni.elenco.iter().any(|c| c.nome == nome) {
+    if !copia.campioni.del_motore().iter().any(|c| c.nome == nome) {
         return Err(PluginError::BadArgs(
             format!("«{nome}» non è un campione del disegno.").into(),
         ));
@@ -384,20 +453,33 @@ fn campione_del_file(copia: &Copia, nome: &str) -> Result<(), PluginError> {
 
 /// I comandi che creano o riscrivono un gruppo di colori: un gruppo che resta vuoto si rifiuta con
 /// [`TESTO_GRUPPO_VUOTO`], perché il file non lo scrive.
-const FANNO_UN_GRUPPO: [&str; 3] = ["swatch.newGroup", "swatch.editGroup", "colorTheme.addToSwatches"];
+const FANNO_UN_GRUPPO: [&str; 3] = [
+    "swatch.newGroup",
+    "swatch.editGroup",
+    "colorTheme.addToSwatches",
+];
 
 /// Il nome di un gruppo di colori nuovo senza nome: il motore direbbe «Color Group».
 pub(crate) const NOME_DI_UN_GRUPPO: &str = "Gruppo colori";
 
 /// Un gruppo di colori che il comando nomina nei suoi argomenti (`chiave`) deve essere un gruppo del
 /// file.
-fn gruppo_del_file<'a>(copia: &Copia, valore: &'a Value, chiave: &str) -> Result<&'a str, PluginError> {
+fn gruppo_del_file<'a>(
+    copia: &Copia,
+    valore: &'a Value,
+    chiave: &str,
+) -> Result<&'a str, PluginError> {
     let nome = valore
         .get(chiave)
         .and_then(Value::as_str)
         .filter(|n| !n.trim().is_empty())
         .ok_or_else(|| PluginError::BadArgs("Scegli il gruppo di colori.".into()))?;
-    if !copia.campioni.elenco.iter().any(|c| c.gruppo.as_deref() == Some(nome)) {
+    if !copia
+        .campioni
+        .elenco
+        .iter()
+        .any(|c| c.gruppo.as_deref() == Some(nome))
+    {
         return Err(PluginError::BadArgs(
             format!("«{nome}» non è un gruppo di colori del disegno.").into(),
         ));
@@ -408,7 +490,10 @@ fn gruppo_del_file<'a>(copia: &Copia, valore: &'a Value, chiave: &str) -> Result
 /// Le frasi in italiano per i rifiuti dei gruppi di colori che passano i controlli di prima
 /// (`swatch.rs` del motore li dice in inglese).
 fn messaggio_dei_gruppi(id: &str, messaggio: &str) -> Option<String> {
-    if !matches!(id, "swatch.newGroup" | "swatch.editGroup" | "swatch.ungroup") {
+    if !matches!(
+        id,
+        "swatch.newGroup" | "swatch.editGroup" | "swatch.ungroup"
+    ) {
         return None;
     }
     if let Some(resto) = messaggio.split("no colour group `").nth(1) {
@@ -422,7 +507,9 @@ fn messaggio_dei_gruppi(id: &str, messaggio: &str) -> Option<String> {
         return Some("I colori del gruppo sono un elenco di colori, come «#ff0000».".into());
     }
     if messaggio.contains("can't be edited or removed") {
-        return Some("«Nessuno» e «Registrazione» non si cambiano e non si tolgono da un gruppo.".into());
+        return Some(
+            "«Nessuno» e «Registrazione» non si cambiano e non si tolgono da un gruppo.".into(),
+        );
     }
     None
 }
@@ -472,7 +559,9 @@ fn sugli_scelti(id: &str) -> bool {
 fn sfumatura_fuori_dalla_scena(valore: &Value) -> bool {
     let c = |chiave: &str| valore.get(chiave).filter(|v| !v.is_null());
     let punto_ricco = |p: &Value| {
-        p.get("midpoint").filter(|v| !v.is_null()).is_some_and(|v| v.as_f64() != Some(0.5))
+        p.get("midpoint")
+            .filter(|v| !v.is_null())
+            .is_some_and(|v| v.as_f64() != Some(0.5))
             || p.get("swatch").filter(|v| !v.is_null()).is_some()
     };
     c("kind").is_some_and(|v| v.as_str() == Some("freeform"))
@@ -483,7 +572,9 @@ fn sfumatura_fuori_dalla_scena(valore: &Value) -> bool {
         || c("item").is_some()
         || c("index").is_some()
         || c("target").is_some_and(|v| v.as_str() != Some("object"))
-        || c("stops").and_then(Value::as_array).is_some_and(|p| p.iter().any(punto_ricco))
+        || c("stops")
+            .and_then(Value::as_array)
+            .is_some_and(|p| p.iter().any(punto_ricco))
 }
 
 /// Vero se un oggetto scelto dopo il comando ha una sfumatura che la scena
@@ -491,11 +582,14 @@ fn sfumatura_fuori_dalla_scena(valore: &Value) -> bool {
 /// sfumatura usata può essere libera.
 fn sfumatura_ricca(dopo: &Document, scelti: &[NodeId]) -> bool {
     fn ricca(n: &Node) -> bool {
-        let pittura = |p: &Paint| matches!(p, Paint::Gradient(g) if !crate::sfumature::scrivibile(g));
+        let pittura =
+            |p: &Paint| matches!(p, Paint::Gradient(g) if !crate::sfumature::scrivibile(g));
         n.appearance.items.iter().any(|i| match i {
             vectorcraft_doc::AppearanceItem::Fill(f) => pittura(&f.paint),
             vectorcraft_doc::AppearanceItem::Stroke(s) => {
-                pittura(&s.paint) || (matches!(s.paint, Paint::Gradient(_)) && !crate::sfumature::del_tratto_scrivibile(s))
+                pittura(&s.paint)
+                    || (matches!(s.paint, Paint::Gradient(_))
+                        && !crate::sfumature::del_tratto_scrivibile(s))
             }
         }) || n.children().into_iter().flatten().any(|c| ricca(c))
     }
@@ -521,7 +615,10 @@ impl StatoFamiglia for Stato {
     fn legge(&self, id: &str) -> bool {
         // Le letture del colore e quelle di Ricolora (i colori della scelta, le proposte di
         // riduzione e casuali) non cambiano il file; `recolor.apply` sì.
-        LETTURE.contains(&id) || LETTURE_DELLA_SCELTA.contains(&id) || TEMI_LETTURE.contains(&id) || LIBRERIE_LETTURE.contains(&id)
+        LETTURE.contains(&id)
+            || LETTURE_DELLA_SCELTA.contains(&id)
+            || TEMI_LETTURE.contains(&id)
+            || LIBRERIE_LETTURE.contains(&id)
     }
 
     /// Le frasi in italiano per i rifiuti dei temi (K6 T14, temi): il nome vuoto o già usato, il tema
@@ -555,7 +652,9 @@ impl StatoFamiglia for Stato {
             } else if matches!(id, "swatch.new" | "swatch.edit" | "swatch.addUsedColors") {
                 o.insert("global".into(), Value::Bool(true));
             } else if id == "swatch.newGroup"
-                && o.get("name").and_then(Value::as_str).is_none_or(|n| n.trim().is_empty())
+                && o.get("name")
+                    .and_then(Value::as_str)
+                    .is_none_or(|n| n.trim().is_empty())
             {
                 // Senza nome il motore lo chiamerebbe «Color Group».
                 o.insert("name".into(), Value::String(NOME_DI_UN_GRUPPO.into()));
@@ -566,29 +665,44 @@ impl StatoFamiglia for Stato {
 
     /// Gli argomenti dei comandi di campioni che il file non può prendere, prima del motore e col
     /// perché in italiano: il campione nominato deve esserci, e la posizione essere un intero.
-    fn argomenti_della_copia(id: &str, copia: &Copia, _selezione: &[String], valore: Value) -> Result<Value, PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        copia: &Copia,
+        _selezione: &[String],
+        valore: Value,
+    ) -> Result<Value, PluginError> {
         let senza_nome = || PluginError::BadArgs("Scegli il campione.".into());
         match id {
             "swatch.library.add" => argomenti_della_libreria(&valore)?,
             "swatch.duplicate" => {
-                let nome = valore.get("name").and_then(Value::as_str).ok_or_else(senza_nome)?;
+                let nome = valore
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .ok_or_else(senza_nome)?;
                 campione_del_file(copia, nome)?;
             }
             "swatch.merge" => {
                 let nomi = nomi_di_campioni(&valore).unwrap_or_default();
                 if nomi.len() < 2 {
-                    return Err(PluginError::BadArgs("Scegli due o più campioni da unire.".into()));
+                    return Err(PluginError::BadArgs(
+                        "Scegli due o più campioni da unire.".into(),
+                    ));
                 }
                 for nome in &nomi {
                     campione_del_file(copia, nome)?;
                 }
                 if !senza_doppioni(&nomi) {
-                    return Err(PluginError::BadArgs("Un campione si unisce una volta sola: togli il doppione.".into()));
+                    return Err(PluginError::BadArgs(
+                        "Un campione si unisce una volta sola: togli il doppione.".into(),
+                    ));
                 }
                 // Il primo resta; gli altri si tolgono, e chi li usa da un oggetto bloccato non si riscrive.
                 if let Some(nome) = crate::campioni::usato_da_un_bloccato(copia, &nomi[1..]) {
                     return Err(PluginError::BadArgs(
-                        format!("«{nome}» è usato da un oggetto bloccato: sbloccalo prima di unirlo.").into(),
+                        format!(
+                            "«{nome}» è usato da un oggetto bloccato: sbloccalo prima di unirlo."
+                        )
+                        .into(),
                     ));
                 }
             }
@@ -605,9 +719,14 @@ impl StatoFamiglia for Stato {
             }
             "swatch.editGroup" => {
                 gruppo_del_file(copia, &valore, "group")?;
-                let colori = valore.get("colors").and_then(Value::as_array).ok_or_else(|| {
-                    PluginError::BadArgs("I colori del gruppo sono un elenco di colori, come «#ff0000».".into())
-                })?;
+                let colori = valore
+                    .get("colors")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| {
+                        PluginError::BadArgs(
+                            "I colori del gruppo sono un elenco di colori, come «#ff0000».".into(),
+                        )
+                    })?;
                 if colori.is_empty() {
                     return Err(PluginError::BadArgs(TESTO_GRUPPO_VUOTO.into()));
                 }
@@ -618,21 +737,31 @@ impl StatoFamiglia for Stato {
                         "Sposta campione cambia il posto di un campione, non il suo gruppo: usa «Modifica gruppo colori».".into(),
                     ));
                 }
-                let nomi = nomi_di_campioni(&valore).filter(|nomi| !nomi.is_empty()).ok_or_else(senza_nome)?;
+                let nomi = nomi_di_campioni(&valore)
+                    .filter(|nomi| !nomi.is_empty())
+                    .ok_or_else(senza_nome)?;
                 for nome in &nomi {
                     campione_del_file(copia, nome)?;
                 }
                 if !senza_doppioni(&nomi) {
-                    return Err(PluginError::BadArgs("Un campione si sposta una volta sola: togli il doppione.".into()));
+                    return Err(PluginError::BadArgs(
+                        "Un campione si sposta una volta sola: togli il doppione.".into(),
+                    ));
                 }
-                if valore.get("to").is_some_and(|to| !to.is_null() && to.as_u64().is_none()) {
-                    return Err(PluginError::BadArgs("La posizione è un numero intero, dal primo campione: 0.".into()));
+                if valore
+                    .get("to")
+                    .is_some_and(|to| !to.is_null() && to.as_u64().is_none())
+                {
+                    return Err(PluginError::BadArgs(
+                        "La posizione è un numero intero, dal primo campione: 0.".into(),
+                    ));
                 }
             }
             // La guida limitata ai campioni del documento vuole campioni a colore pieno: senza, il motore
             // lo direbbe in inglese, e la frase è questa.
             "color.harmony"
-                if valore.get("limitTo").and_then(Value::as_str) == Some("document") && senza_campioni(copia) =>
+                if valore.get("limitTo").and_then(Value::as_str) == Some("document")
+                    && senza_campioni(copia) =>
             {
                 return Err(PluginError::BadArgs(TESTO_GUIDA_SENZA_CAMPIONI.into()));
             }
@@ -716,7 +845,8 @@ impl StatoFamiglia for Stato {
         _selezione: &[String],
         valore: &Value,
     ) -> Option<DrawingRefusal> {
-        (SFUMATURE.contains(&id) && sfumatura_fuori_dalla_scena(valore)).then_some(DrawingRefusal::Unsupported)
+        (SFUMATURE.contains(&id) && sfumatura_fuori_dalla_scena(valore))
+            .then_some(DrawingRefusal::Unsupported)
     }
 
     /// In una selezione con testi e forme la sfumatura va alle forme, una
@@ -737,7 +867,11 @@ impl StatoFamiglia for Stato {
     /// o riscritto globali, e un gruppo rimasto vuoto si rifiuta col suo perché; i predefiniti
     /// prendono i nomi italiani, e ciò che il file non prende diventa una perdita dell'esito
     /// ([`crate::campioni_predefiniti`]).
-    fn traduci_dopo(id: &str, copia: &Copia, dopo: &Document) -> Result<Option<Tradotto>, PluginError> {
+    fn traduci_dopo(
+        id: &str,
+        copia: &Copia,
+        dopo: &Document,
+    ) -> Result<Option<Tradotto>, PluginError> {
         let senza_perdite = |documento: Option<Document>| {
             documento.map(|documento| Tradotto {
                 documento,
@@ -745,14 +879,21 @@ impl StatoFamiglia for Stato {
             })
         };
         match id {
-            "swatch.library.add" => Ok(senza_perdite(crate::campioni::porta_nel_formato(dopo, true))),
+            "swatch.library.add" => Ok(senza_perdite(crate::campioni::porta_nel_formato(
+                dopo,
+                Some(&copia.documento),
+            ))),
             _ if FANNO_UN_GRUPPO.contains(&id) => {
                 if dopo.swatch_groups.iter().any(gruppo_vuoto) {
                     return Err(PluginError::BadArgs(TESTO_GRUPPO_VUOTO.into()));
                 }
-                Ok(senza_perdite(crate::campioni::porta_nel_formato(dopo, false)))
+                Ok(senza_perdite(crate::campioni::porta_nel_formato(
+                    dopo, None,
+                )))
             }
-            "swatch.ungroup" => Ok(senza_perdite(crate::campioni::porta_nel_formato(dopo, false))),
+            "swatch.ungroup" => Ok(senza_perdite(crate::campioni::porta_nel_formato(
+                dopo, None,
+            ))),
             "swatch.resetDefaults" => {
                 let (documento, perdite) =
                     crate::campioni_predefiniti::porta_i_predefiniti(&copia.documento, dopo);
@@ -790,7 +931,11 @@ fn riempimenti_pieni(documento: &Document, scelti: &[NodeId]) -> usize {
             NodeKind::Text(testo) => testo.first_style().fill.color().is_some(),
             NodeKind::Mesh(trama) => !trama.points.is_empty(),
             NodeKind::Image(_) => {
-                nodo.extras().colorize.as_deref().and_then(Paint::color).is_some()
+                nodo.extras()
+                    .colorize
+                    .as_deref()
+                    .and_then(Paint::color)
+                    .is_some()
                     || nodo.appearance.fill_paint().color().is_some()
             }
             _ => nodo.appearance.fill_paint().color().is_some(),
@@ -843,7 +988,10 @@ pub(crate) fn rifiuto_del_contagocce(
     let (punto, _) = clic?;
     let colpito = hit_test_visible(&copia.documento, punto, HitOptions::default())?;
     // Un'immagine non ha un id di Fub: si dice che è un'immagine, non che non è mappata.
-    if matches!(copia.documento.node(colpito.leaf).map(|n| &n.kind), Some(NodeKind::Image(_))) {
+    if matches!(
+        copia.documento.node(colpito.leaf).map(|n| &n.kind),
+        Some(NodeKind::Image(_))
+    ) {
         return Some(DrawingRefusal::Unsupported);
     }
     let Some(id) = id_del_nodo(copia, colpito.leaf) else {

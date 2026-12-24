@@ -214,6 +214,34 @@ pub(super) fn adatta(b: &Node, a: &Node) -> Option<Affine> {
     m.is_finite().then_some(m)
 }
 
+/// La similitudine che porta i punti di `b` su quelli di `a` quando stanno
+/// tutti su una retta (un connettore dritto senza punta), dove [`adatta`] non
+/// ha una matrice sola: la fissano i due punti più lontani. Chi la usa
+/// controlla che porti anche gli altri.
+pub(super) fn retta_mossa(b: &Node, a: &Node) -> Option<Affine> {
+    let (mut p, mut q) = (Vec::new(), Vec::new());
+    punti(b, &mut p);
+    punti(a, &mut q);
+    let p0 = *p.first().filter(|_| p.len() == q.len())?;
+    let lontano = |i: &usize| (p[*i] - p0).hypot();
+    let i = (0..p.len()).max_by(|i, j| lontano(i).total_cmp(&lontano(j)))?;
+    let (v, w) = (p[i] - p0, q[i] - q[0]);
+    let quadrato = v.x * v.x + v.y * v.y;
+    let (re, im) = (
+        (v.x * w.x + v.y * w.y) / quadrato,
+        (v.x * w.y - v.y * w.x) / quadrato,
+    );
+    let m = Affine::new([
+        re,
+        im,
+        -im,
+        re,
+        q[0].x - re * p0.x + im * p0.y,
+        q[0].y - im * p0.x - re * p0.y,
+    ]);
+    (m.is_finite() && m.determinant().abs() > 1e-9).then_some(m)
+}
+
 /// `n` mosso da `m` come lo muovono gli strumenti; `None` se il motore va in
 /// panico.
 pub(super) fn mosso_da(n: &Node, m: Affine, tratti: bool) -> Option<Node> {

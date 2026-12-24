@@ -282,13 +282,21 @@ pub(crate) fn operazioni(
         .collect();
     let restano: HashSet<u32> = poi.iter().map(|a| a.id).collect();
     let mut ops: Vec<Value> = Vec::new();
+    // La carta tolta dopo cui vanno quelle delle tavole nuove: se ne va per ultima.
+    let nascono = poi.iter().any(|a| !del_file.contains_key(&a.id));
+    let mut carta_in_fondo: Option<Value> = None;
 
     // Le tavole tolte, con le loro carte.
     for d in &t.del_file {
         if !restano.contains(&d.motore) {
             ops.push(json!({ "op": "remove", "target": d.id }));
             if let Some(c) = &d.carta {
-                ops.push(json!({ "op": "remove", "target": c }));
+                let via = json!({ "op": "remove", "target": c });
+                if nascono && t.ultima_carta.as_ref() == Some(c) {
+                    carta_in_fondo = Some(via);
+                } else {
+                    ops.push(via);
+                }
             }
         }
     }
@@ -388,6 +396,7 @@ pub(crate) fn operazioni(
         }
         precedente = Some(id);
     }
+    ops.extend(carta_in_fondo);
     // La pagina copre le tavole.
     if let (Some(p), Some(f)) = (t.pagina, fuori) {
         if let Some(vb) = pagina_allargata(p, f) {

@@ -30,10 +30,14 @@ pub const ATTESA_MASSIMA: Duration = Duration::from_secs(30);
 /// Il reimport in corso e il suo esito.
 #[derive(Default)]
 struct Stato {
-    /// L'ultima revisione chiesta.
-    chiesta: u64,
-    /// L'esito del reimport dell'ultima revisione chiesta, quando c'è.
-    pronta: Option<(u64, Result<Copia, ErroreApertura>)>,
+    /// Quanti reimport sono stati chiesti: il numero dell'ultimo. La
+    /// revisione non basta, perché un testo intero può arrivare con la
+    /// stessa di prima.
+    chiesto: u64,
+    /// L'ultimo reimport chiesto è ancora da installare.
+    da_installare: bool,
+    /// L'esito dell'ultimo reimport chiesto, quando c'è.
+    pronta: Option<Result<Copia, ErroreApertura>>,
 }
 
 #[derive(Default)]
@@ -129,15 +133,17 @@ impl Sincronia {
 
     fn reimporta(&self, lavori: &Lavori) {
         let revisione = self.revisione;
-        {
+        let numero = {
             let mut stato = self
                 .attesa
                 .stato
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            stato.chiesta = revisione;
+            stato.chiesto += 1;
+            stato.da_installare = true;
             stato.pronta = None;
-        }
+            stato.chiesto
+        };
         let testo = self.testo.clone();
         let attesa = Arc::clone(&self.attesa);
         lavori.in_sottofondo(move || {
@@ -146,8 +152,8 @@ impl Sincronia {
                 .stato
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .chiesta
-                != revisione
+                .chiesto
+                != numero
             {
                 return;
             }
@@ -158,11 +164,32 @@ impl Sincronia {
             };
             let mut stato = attesa.stato.lock().unwrap_or_else(PoisonError::into_inner);
             // Un risultato vecchio non copre lo stato nuovo.
-            if stato.chiesta == revisione {
-                stato.pronta = Some((revisione, esito));
+            if stato.chiesto == numero {
+                stato.pronta = Some(esito);
                 attesa.finito.notify_all();
             }
         });
+    }
+
+    /// La copia resa da [`Self::pronta`] è nel motore.
+    pub fn installata(&self) {
+        self.attesa
+            .stato
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .da_installare = false;
+    }
+
+    /// La copia resa da [`Self::pronta`] non entra nel motore: i gesti si
+    /// rifiutano subito, come per un reimport fallito, finché non arriva un
+    /// altro testo.
+    pub fn non_installata(&self, motivo: String) {
+        let mut stato = self
+            .attesa
+            .stato
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        stato.pronta = Some(Err(ErroreApertura::Panico(motivo)));
     }
 
     /// Prima di un gesto alla revisione `revisione` su una copia importata
@@ -176,26 +203,27 @@ impl Sincronia {
         if revisione != self.revisione {
             return Err(DrawingRefusal::Stale);
         }
-        if importata == self.revisione {
-            return Ok(Pronta::Gia);
-        }
         let fine = Instant::now() + massimo;
         let mut stato = self
             .attesa
             .stato
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        // Un testo intero arrivato con la revisione della copia si reimporta
+        // lo stesso: la revisione uguale non dice che il testo lo è.
+        if !stato.da_installare && importata == self.revisione {
+            return Ok(Pronta::Gia);
+        }
         loop {
-            match &stato.pronta {
-                Some((r, Ok(_))) if *r == self.revisione => {
-                    let Some((_, Ok(copia))) = stato.pronta.take() else {
-                        return Err(DrawingRefusal::NotReady);
-                    };
-                    return Ok(Pronta::Nuova(Box::new(copia)));
+            match stato.pronta.take() {
+                Some(Ok(copia)) => return Ok(Pronta::Nuova(Box::new(copia))),
+                // Il reimport è fallito: la copia resta vecchia, finché non
+                // arriva un altro testo.
+                Some(Err(e)) => {
+                    stato.pronta = Some(Err(e));
+                    return Err(DrawingRefusal::Stale);
                 }
-                // Il reimport è fallito: la copia resta vecchia.
-                Some((r, Err(_))) if *r == self.revisione => return Err(DrawingRefusal::Stale),
-                _ => {}
+                None => {}
             }
             let adesso = Instant::now();
             if adesso >= fine {
@@ -275,6 +303,22 @@ mod tests {
             deleted: deleted.into(),
             inserted: inserted.into(),
         }
+    }
+
+    #[test]
+    fn una_copia_che_non_si_installa_non_fa_aspettare() {
+        let mut sincronia = Sincronia::nuova("<svg/>".into());
+        // Come dopo un `sync`: il reimport è finito e la copia è stata resa.
+        sincronia.revisione = 1;
+        sincronia.attesa.stato.lock().expect("libero").da_installare = true;
+        sincronia.non_installata("guasto".into());
+        let massimo = Duration::from_secs(20);
+        let inizio = Instant::now();
+        for _ in 0..2 {
+            let esito = sincronia.pronta(1, 0, massimo);
+            assert!(matches!(esito, Err(DrawingRefusal::Stale)));
+        }
+        assert!(inizio.elapsed() < massimo / 2);
     }
 
     #[test]

@@ -188,8 +188,8 @@ Radice di un documento nuovo:
 - **`transform`:** in lettura qualunque lista di funzioni SVG (`matrix`,
   `translate`, `scale`, `rotate`, `skewX`, `skewY`), separate da spazi o
   virgole; una lista malformata rende l'elemento estraneo. In scrittura una
-  sola `matrix(a b c d e f)` con al massimo 4 decimali, omessa se è
-  l'identità: spostare o ruotare non riscrive la geometria.
+  sola `matrix(a b c d e f)` con al massimo 4 decimali (di più solo dove
+  serve, §7), omessa se è l'identità: spostare o ruotare non riscrive la geometria.
 - **`font-family`:** si scrivono `Inter, sans-serif`, `Literata, serif`,
   `JetBrains Mono, monospace` o una famiglia del vault con la sua generica
   ([testo](scene-format-text.md), §9). Altri valori sono ammessi in lettura.
@@ -315,10 +315,13 @@ non converte `d`. Solo i valori nuovi seguono le regole sui numeri.
    7. `fub:ink`, che è il più lungo.
 3. **Numeri:** al massimo 2 decimali per la geometria e 4 per `matrix`, per
    il rapporto di una stella e per le posizioni del profilo di uno spessore
-   variabile, senza zeri finali, senza esponente; `-0` si scrive `0`. Si
-   arrotonda con `floor(v × 10ⁿ + 0,5)` in doppia precisione, la stessa regola
-   in Rust e in TypeScript, e si scrivono le cifre esatte dell'intero che ne
-   risulta, anche oltre 2⁵³.
+   variabile, senza zeri finali, senza esponente; `-0` si scrive `0`. Il
+   Disegno completo arriva a 8 solo dove l'arrotondamento si vedrebbe: la
+   `matrix` di un oggetto grande o lontano dall'origine, lo spessore e il
+   tratteggio in uno spazio ingrandito. Si arrotonda con
+   `floor(v × 10ⁿ + 0,5)` in doppia precisione, la stessa regola in Rust e in
+   TypeScript, e si scrivono le cifre esatte dell'intero che ne risulta, anche
+   oltre 2⁵³.
 4. **`d`:** comandi assoluti, ciascuno attaccato alle sue coordinate e
    separato dal successivo da uno spazio: `M10 20 L30 40 Z`.
 5. **Escape:** negli attributi `&amp;`, `&lt;`, `&gt;`, `&quot;`, più `&#9;`,

@@ -93,6 +93,72 @@ impl Lavoro<'_> {
         false
     }
 
+    /// Se il posto `genitore` di un oggetto nuovo gli dà una `fill-opacity` e
+    /// una `stroke-opacity` che non sono 1 ([`Elemento::velati`]).
+    fn velati_dentro(&self, genitore: Option<NodeId>) -> [bool; 2] {
+        let mut corrente = genitore;
+        while let Some(id) = corrente {
+            if let Some(e) = self.elemento(id) {
+                return e.velati;
+            }
+            corrente = self.gruppi_nuovi.get(&id).copied().flatten();
+        }
+        [false; 2]
+    }
+
+    /// `fill-opacity` e `stroke-opacity` che il posto `genitore` dà a chi non ne scrive di sue.
+    fn opacita_dentro(&self, genitore: Option<NodeId>) -> [Option<String>; 2] {
+        let mappa = &self.copia.mappa;
+        let mut corrente = genitore;
+        while let Some(id) = corrente {
+            if let Some(i) = mappa.del_nodo(id) {
+                return mappa.opacita_dentro(i).map(|v| v.map(str::to_string));
+            }
+            corrente = self.gruppi_nuovi.get(&id).copied().flatten();
+        }
+        [None, None]
+    }
+
+    /// Un oggetto passato da `vecchio` a `nuovo` si vede come prima (il motore tiene l'opacità
+    /// di ogni oggetto): dove il posto nuovo ne darebbe un'altra, e né lui né il gesto ne
+    /// scrivono una, prende quella che ereditava.
+    fn opacita_di_prima(
+        &mut self,
+        n: &Node,
+        vecchio: Option<NodeId>,
+        nuovo: Option<NodeId>,
+    ) -> Result<(), Rifiuto> {
+        let Some(sue) = self.elemento(n.id).map(|e| e.opacita.clone()) else {
+            return Ok(());
+        };
+        let (prima, dopo) = (self.opacita_dentro(vecchio), self.opacita_dentro(nuovo));
+        let valore = |v: &Option<String>| v.as_deref().map_or(Ok(1.0), str::parse::<f64>);
+        let foglia = n.children().is_none();
+        let dipinge = [
+            n.appearance.fill().is_some_and(|f| !f.paint.is_none()),
+            n.appearance.stroke().is_some_and(|s| !s.paint.is_none()),
+        ];
+        let mut attrs = Map::new();
+        for (i, (_, opacita)) in OPACITA.into_iter().enumerate() {
+            if sue[i].is_none() && valore(&prima[i]) != valore(&dopo[i]) && (dipinge[i] || !foglia)
+            {
+                attrs.insert(opacita.into(), json!(prima[i].as_deref().unwrap_or("1")));
+            }
+        }
+        if attrs.is_empty() {
+            return Ok(());
+        }
+        let id = self.bersaglio(n.id)?;
+        for op in self.set.iter().filter(|op| op["id"] == id.as_str()) {
+            attrs.retain(|k, _| op["attrs"].get(k).is_none());
+        }
+        if !attrs.is_empty() {
+            self.set
+                .push(json!({ "op": "set", "id": id, "attrs": attrs }));
+        }
+        Ok(())
+    }
+
     pub(super) fn id_nuovo(&mut self, specie: Specie) -> Result<String, Rifiuto> {
         let mappa = &self.copia.mappa;
         let dati = &self.dati;
@@ -166,7 +232,9 @@ impl Lavoro<'_> {
             if posto.genitore.is_some_and(|g| !poi.nodi.contains_key(&g)) {
                 continue;
             }
-            if self.dentro_un_riscritto(posto.genitore, prima) {
+            if self.dentro_un_riscritto(posto.genitore, prima)
+                || posto.genitore.is_some_and(|g| self.nel_loro_d.contains(&g))
+            {
                 continue;
             }
             if self.copia.mappa.e_radice(*id) {
@@ -236,11 +304,11 @@ impl Lavoro<'_> {
         let mut contenitori: Vec<(Option<NodeId>, &Vec<Arc<Node>>)> = Vec::new();
         fn raccogli<'a>(
             n: &'a Arc<Node>,
-            riscritti: &HashSet<NodeId>,
+            fermi: &dyn Fn(NodeId) -> bool,
             prima: &Posti<'_>,
             out: &mut Vec<(Option<NodeId>, &'a Vec<Arc<Node>>)>,
         ) {
-            if riscritti.contains(&n.id) {
+            if fermi(n.id) {
                 return;
             }
             // Un tracciato composto o una forma composta nuovi si scrivono
@@ -252,7 +320,7 @@ impl Lavoro<'_> {
             if let Some(figli) = n.children() {
                 out.push((Some(n.id), figli));
                 for c in figli {
-                    raccogli(c, riscritti, prima, out);
+                    raccogli(c, fermi, prima, out);
                 }
             }
         }
@@ -260,8 +328,9 @@ impl Lavoro<'_> {
         // sono i livelli in cima, e il loro ordine è quello dei figli della
         // radice.
         contenitori.push((None, &dopo.layers));
+        let fermi = |n: NodeId| self.riscritti.contains(&n) || self.nel_loro_d.contains(&n);
         for l in &dopo.layers {
-            raccogli(l, &self.riscritti, prima, &mut contenitori);
+            raccogli(l, &fermi, prima, &mut contenitori);
         }
         for (genitore, figli) in contenitori {
             // Solo i figli che c'erano già; i nuovi e i riscritti li mette
@@ -308,6 +377,7 @@ impl Lavoro<'_> {
                             "lo spostamento in un altro gruppo cambierebbe la sua transform",
                         ));
                     }
+                    self.opacita_di_prima(c, vecchio, genitore)?;
                 }
                 let target = self.bersaglio(c.id)?;
                 let parent = match genitore {
@@ -335,21 +405,39 @@ impl Lavoro<'_> {
         let mut nuovi: Vec<Nuovo<'_>> = Vec::new();
         fn cerca<'a>(
             n: &'a Arc<Node>,
-            prima: &Posti<'_>,
-            riscritti: &HashSet<NodeId>,
-            liberati: &HashSet<NodeId>,
+            nel_loro_d: &HashSet<NodeId>,
+            rimasto: &dyn Fn(NodeId) -> bool,
             out: &mut Vec<Nuovo<'a>>,
         ) {
-            let Some(figli) = n.children() else { return };
+            let Some(figli) = n.children().filter(|_| !nel_loro_d.contains(&n.id)) else {
+                return;
+            };
+            // La forma che ritaglia sta nel `clipPath`: nel file non è un
+            // fratello, e un oggetto nuovo non le va dopo.
+            let forma = usize::from(n.clips() && figli.first().is_some_and(|c| rimasto(c.id)));
+            if let Some(c) = figli.first().filter(|_| forma == 1) {
+                cerca(c, nel_loro_d, rimasto, out);
+            }
+            let figli: Vec<&Arc<Node>> = figli.iter().skip(forma).collect();
             for (i, c) in figli.iter().enumerate() {
-                if prima.nodi.contains_key(&c.id)
-                    && !riscritti.contains(&c.id)
-                    && !liberati.contains(&c.id)
-                {
-                    cerca(c, prima, riscritti, liberati, out);
+                if rimasto(c.id) {
+                    cerca(c, nel_loro_d, rimasto, out);
                 } else {
-                    out.push((Some(n.id), figli.iter().collect(), i));
+                    out.push((Some(n.id), figli.clone(), i));
                 }
+            }
+        }
+        let rimasto = |id: NodeId| {
+            prima.nodi.contains_key(&id)
+                && !self.riscritti.contains(&id)
+                && !self.liberati.contains(&id)
+        };
+        let mut nei_livelli: HashMap<NodeId, Vec<Nuovo<'_>>> = HashMap::new();
+        for l in &dopo.layers {
+            if prima.nodi.contains_key(&l.id) {
+                let mut dentro = Vec::new();
+                cerca(l, &self.nel_loro_d, &rimasto, &mut dentro);
+                nei_livelli.insert(l.id, dentro);
             }
         }
         for (i, l) in dopo.layers.iter().enumerate() {
@@ -371,7 +459,7 @@ impl Lavoro<'_> {
                 }
                 continue;
             }
-            cerca(l, prima, &self.riscritti, &self.liberati, &mut nuovi);
+            nuovi.extend(nei_livelli.remove(&l.id).unwrap_or_default());
         }
         // Lo stampo del corpo espanso, fatto alla prima ricetta del gesto.
         let mut stampo: Option<crate::espansa::Stampo> = None;
@@ -541,12 +629,13 @@ impl Lavoro<'_> {
                         && !ha_pezzi_rimasti(nodo, prima, &self.assorbiti)));
             let elem_o_raw = if con_ricetta {
                 let stampo = stampo.get_or_insert_with(|| crate::espansa::Stampo::di(dopo));
-                let raw = stampo
+                let mut raw = stampo
                     .corpo(nodo, locale, &id, &mut |specie| {
                         self.id_nuovo(specie).map_err(|e| format!("{e:?}"))
                     })
                     .map_err(no)?
                     .ok_or(Rifiuto::Vuoto)?;
+                pieno_nel_corpo(&mut raw, self.velati_dentro(genitore));
                 // Riscritto senza più niente che solo il motore sa dire (gli
                 // Oggetti sul tracciato espansi: lo stesso gruppo, ora
                 // semplice): il corpo basta, e la ricetta di prima cade. Un
@@ -572,10 +661,23 @@ impl Lavoro<'_> {
                         self.evenodd_dentro(genitore),
                     )?,
                 };
+                if tag == "text" {
+                    self.locali.insert(nodo.id, locale);
+                }
+                pieno_negli_attributi(&mut attrs, self.velati_dentro(genitore));
                 attrs.insert("id".into(), json!(id));
                 if e_guida(nodo) {
                     attrs.insert("fub:guide".into(), json!("true"));
                     attrs.insert("display".into(), json!("none"));
+                }
+                if riscritto {
+                    self.stato_di_prima_via(nodo.id);
+                }
+                if !nodo.visible {
+                    attrs.insert("display".into(), json!("none"));
+                }
+                if nodo.locked {
+                    attrs.insert("fub:locked".into(), json!("true"));
                 }
                 json!({ "elem": { "tag": tag, "attrs": attrs } })
             };
@@ -589,4 +691,32 @@ impl Lavoro<'_> {
         }
         Ok(())
     }
+}
+
+/// Le opacità del riempimento e del contorno, nell'ordine di [`Elemento::velati`].
+const OPACITA: [(&str, &str); 2] = [("fill", "fill-opacity"), ("stroke", "stroke-opacity")];
+
+/// Un riempimento o un contorno pieno non scrive la sua opacità: dove il
+/// posto ne dà un'altra (`velati`) serve, o l'oggetto la erediterebbe.
+fn pieno_negli_attributi(attrs: &mut Map<String, Value>, velati: [bool; 2]) {
+    for ((canale, opacita), velato) in OPACITA.into_iter().zip(velati) {
+        let dipinge = attrs.get(canale).is_some_and(|v| v != "none");
+        if velato && dipinge && !attrs.contains_key(opacita) {
+            attrs.insert(opacita.into(), json!("1"));
+        }
+    }
+}
+
+/// [`pieno_negli_attributi`] sul tag di apertura di un corpo espanso.
+fn pieno_nel_corpo(raw: &mut String, velati: [bool; 2]) {
+    let Some((dopo_il_nome, attr)) = crate::apertura::attributi(raw, 0) else {
+        return;
+    };
+    let mancanti: String = OPACITA
+        .into_iter()
+        .zip(velati)
+        .filter(|((_, opacita), velato)| *velato && !attr.iter().any(|a| a.nome == *opacita))
+        .map(|((_, opacita), _)| format!(" {opacita}=\"1\""))
+        .collect();
+    raw.insert_str(dopo_il_nome, &mancanti);
 }

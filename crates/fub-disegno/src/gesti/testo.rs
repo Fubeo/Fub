@@ -340,12 +340,35 @@ impl Strumento for Testo {
         elem["attrs"]["fill"] = json!(colore.to_hex());
         elem["children"] = Value::Array(tspan(&x, &righe));
         match serde_json::to_string(&ops) {
+            Ok(testo) if testo.len() > fub_abi::MAX_DRAWING_OPS_BYTES => {
+                esito.ops = None;
+                esito.selection.clear();
+                esito.refused = Some(DrawingRefusal::TooLarge);
+                return;
+            }
             Ok(testo) => esito.ops = Some(testo),
             Err(_) => return vuoto(esito),
         }
         // Il testo nuovo è la selezione.
         esito.selection = id.into_iter().collect();
     }
+}
+
+/// Il `textPath` di un testo su tracciato nuovo e il tracciato che segue,
+/// una risorsa `id` privata (formato del testo, §5): il `d` nelle coordinate
+/// del testo, che non ha `transform`, e lo `startOffset` come distanza, che
+/// all'inizio del tracciato non si scrive.
+pub(super) fn sul_tracciato(
+    t: &vectorcraft_doc::text::TextObject,
+    path: &vectorcraft_geom::PathData,
+    start: f64,
+    id: &str,
+) -> (Value, Value) {
+    let d = path.transformed(t.xf);
+    (
+        crate::differenza::figlio_sul_tracciato(t, &d, start, id),
+        json!({ "tag": "path", "attrs": { "id": id, "fub:role": "private", "d": crate::differenza::scrivi_d(&d) } }),
+    )
 }
 
 #[cfg(test)]

@@ -350,6 +350,8 @@ pub fn costrutti(n: &Node) -> Vec<Costrutto> {
         NodeKind::Intertwine { .. } => out.push(Intreccio),
     }
     let (mut riempimenti, mut contorni) = (0, 0);
+    // I contorni che dipingono: uno senza colore non sta sopra a niente.
+    let mut dipinti = 0;
     for item in &appearance.items {
         let (paint, effetti) = match item {
             AppearanceItem::Fill(f) => {
@@ -361,6 +363,7 @@ pub fn costrutti(n: &Node) -> Vec<Costrutto> {
             }
             AppearanceItem::Stroke(s) => {
                 contorni += 1;
+                dipinti += usize::from(!matches!(s.paint, Paint::None));
                 if s.profile.is_some() {
                     out.push(SpessoreVariabile);
                 }
@@ -385,7 +388,14 @@ pub fn costrutti(n: &Node) -> Vec<Costrutto> {
                 (&s.paint, !s.effects.is_empty())
             }
         };
-        if effetti {
+        // Un modo di fusione, uno strato nascosto o il contorno sotto il
+        // riempimento: `fill` e `stroke` di SVG non li dicono.
+        let (fusione, nascosto) = match item {
+            AppearanceItem::Fill(f) => (f.blend != BlendMode::Normal, !f.visible),
+            AppearanceItem::Stroke(s) => (s.blend != BlendMode::Normal, !s.visible),
+        };
+        let sotto = item.is_fill() && dipinti > 0;
+        if effetti || (!matches!(paint, Paint::None) && (fusione || nascosto || sotto)) {
             out.push(AspettoImpilato);
         }
         match paint {

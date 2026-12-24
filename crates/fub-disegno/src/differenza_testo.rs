@@ -261,9 +261,38 @@ pub(super) fn da_riscrivere(b: &Node, a: &Node) -> bool {
     }
     // Un'interlinea che nessun pezzo di prima aveva (scrivere o cancellare
     // unisce e divide i pezzi senza cambiarla).
-    let interlinea = |r: &TextRun| r.style.leading.map(f64::to_bits);
-    let prima: Vec<Option<u64>> = tb.runs.iter().map(interlinea).collect();
-    ta.runs.iter().any(|r| !prima.contains(&interlinea(r)))
+    nuovo_nei_pezzi(tb, ta, |s| s.leading.map(f64::to_bits))
+}
+
+/// Un'interlinea, uguale a un'altra a meno degli arrotondamenti.
+struct Interlinea(Option<f64>);
+
+impl PartialEq for Interlinea {
+    fn eq(&self, altra: &Self) -> bool {
+        match (self.0, altra.0) {
+            (Some(x), Some(y)) => vicini(x, y),
+            (x, y) => x.is_none() && y.is_none(),
+        }
+    }
+}
+
+/// Vero se un pezzo di dopo ha un valore che prima non aveva: con le stesse parole si guarda lettera
+/// per lettera, con parole nuove basta che nessun pezzo di prima lo avesse.
+fn nuovo_nei_pezzi<T: PartialEq>(
+    tb: &TextObject,
+    ta: &TextObject,
+    f: impl Fn(&CharStyle) -> T,
+) -> bool {
+    if testo_dei_pezzi(&tb.runs) == testo_dei_pezzi(&ta.runs) {
+        fn stili(t: &TextObject) -> impl Iterator<Item = &CharStyle> {
+            t.runs
+                .iter()
+                .flat_map(|r| r.text.chars().map(move |_| &r.style))
+        }
+        return stili(tb).zip(stili(ta)).any(|(b, a)| f(b) != f(a));
+    }
+    let prima: Vec<T> = tb.runs.iter().map(|r| f(&r.style)).collect();
+    ta.runs.iter().any(|r| !prima.contains(&f(&r.style)))
 }
 
 /// Il `<text>` `e` riscritto col testo `a` del motore, che era `b` (K6
@@ -627,25 +656,10 @@ fn carattere(
 ) -> Result<(), Rifiuto> {
     // L'interlinea e la crenatura di dopo sono già in qualche pezzo di prima
     // (scrivere o cancellare unisce e divide i pezzi senza cambiarle).
-    let interlinee: Vec<Option<f64>> = tb.runs.iter().map(|r| r.style.leading).collect();
-    let stessa = |x: &Option<f64>, y: &Option<f64>| match (x, y) {
-        (None, None) => true,
-        (Some(x), Some(y)) => vicini(*x, *y),
-        _ => false,
-    };
-    if ta
-        .runs
-        .iter()
-        .any(|r| !interlinee.iter().any(|l| stessa(l, &r.style.leading)))
-    {
+    if nuovo_nei_pezzi(tb, ta, |s| Interlinea(s.leading)) {
         return Err(no(INTERLINEA));
     }
-    let crenatura = |s: &CharStyle| (s.kerning.map(f64::to_bits), s.optical_kerning);
-    if ta.runs.iter().any(|r| {
-        !tb.runs
-            .iter()
-            .any(|q| crenatura(&q.style) == crenatura(&r.style))
-    }) {
+    if nuovo_nei_pezzi(tb, ta, |s| (s.kerning.map(f64::to_bits), s.optical_kerning)) {
         return Err(no(CRENATURA));
     }
     // Ciò che resta, senza ciò che si scrive: uguale a quello di un pezzo di
@@ -662,8 +676,7 @@ fn carattere(
         s.strikethrough = false;
         s
     };
-    let resti: Vec<CharStyle> = tb.runs.iter().map(|r| resto(&r.style)).collect();
-    if ta.runs.iter().any(|r| !resti.contains(&resto(&r.style))) {
+    if nuovo_nei_pezzi(tb, ta, resto) {
         return Err(no(
             "il carattere cambia in un modo che gli attributi del testo non dicono",
         ));
@@ -860,6 +873,31 @@ mod prove {
         assert_eq!(nuove, ["Piog", "gia", "sul mare"]);
         let nuove = righe_nuove(&file, "Pioggia \nsul mare", "Pioggia è 🌧 \nsul mare").unwrap();
         assert_eq!(nuove, ["Pioggia è 🌧", "sul mare"]);
+    }
+
+    #[test]
+    fn un_valore_preso_da_un_altro_pezzo_e_nuovo() {
+        let testo = |pezzi: &[(&str, f64)]| {
+            let mut t = TextObject::point(vectorcraft_geom::Point::ZERO, "", CharStyle::default());
+            t.runs = pezzi
+                .iter()
+                .map(|(parole, interlinea)| {
+                    let stile = CharStyle {
+                        leading: Some(*interlinea),
+                        ..CharStyle::default()
+                    };
+                    TextRun::new(*parole, stile)
+                })
+                .collect();
+            t
+        };
+        let prima = testo(&[("uno", 10.0), ("due", 20.0)]);
+        let nuova = |dopo: &TextObject| nuovo_nei_pezzi(&prima, dopo, |s| Interlinea(s.leading));
+        assert!(!nuova(&testo(&[("u", 10.0), ("no", 10.0), ("due", 20.0)])));
+        assert!(nuova(&testo(&[("unodue", 10.0)])));
+        // Cancellata la prima parte, resta il valore della seconda.
+        assert!(!nuova(&testo(&[("due", 20.0)])));
+        assert!(nuova(&testo(&[("due", 30.0)])));
     }
 
     #[test]

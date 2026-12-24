@@ -87,9 +87,9 @@ impl Lavoro<'_> {
                         }
                         continue;
                     }
-                    if let (Some(c), Some(d)) = (taglierina(p.nodo), taglierina(dopo.nodo)) {
+                    if let (Some(c), true) = (taglierina(p.nodo), dopo.nodo.clips()) {
                         let legata = self.elemento(c.id).is_some_and(|e| e.ritaglia);
-                        if legata && d.id != c.id {
+                        if legata && taglierina(dopo.nodo).is_none_or(|d| d.id != c.id) {
                             return Err(no(FORMA_TOLTA));
                         }
                     }
@@ -163,6 +163,11 @@ impl Lavoro<'_> {
                 attrs.insert("transform".into(), Value::Null);
             }
             attrs.entry("clip-rule").or_insert(Value::Null);
+            if tag == "rect" {
+                // Gli angoli tornati vivi.
+                attrs.entry("rx").or_insert(Value::Null);
+                attrs.entry("ry").or_insert(Value::Null);
+            }
             self.set
                 .push(json!({ "op": "set", "id": risorsa, "part": [0], "attrs": attrs }));
             return Ok(());
@@ -171,7 +176,11 @@ impl Lavoro<'_> {
             .id
             .clone()
             .ok_or_else(|| no("la maschera non ha un id"))?;
-        let mut forma = forma;
+        // Il `clipPath` nuovo non ha la transform di quello di prima.
+        let del_gruppo = gruppo
+            .ctm()
+            .ok_or_else(|| no("la transform della maschera non si legge"))?;
+        let mut forma = forma_che_ritaglia(a, del_gruppo.inverse())?;
         let nuova = self.id_nuovo(Specie::Risorsa)?;
         let id_forma = self.id_nuovo(Specie::Risorsa)?;
         forma["attrs"]["id"] = json!(id_forma);

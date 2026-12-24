@@ -25,7 +25,6 @@ use std::sync::Arc;
 
 use fub_scene::{Item, Role};
 use serde_json::{json, Value};
-use vectorcraft_color::BlendMode;
 use vectorcraft_doc::{Document, Node, NodeKind, Symbol, SYMBOL_HALF, SYMBOL_SIZES};
 use vectorcraft_geom::Affine;
 
@@ -165,12 +164,20 @@ pub(crate) fn usi_provvisori(testo: &str, items: &[Item]) -> Vec<(usize, String)
 /// provvisorie, dà a ogni simbolo il nome del suo `<title>` e ne tiene
 /// l'elenco.
 pub(crate) fn leggi(items: &[Item], doc: &mut Document) -> Simboli {
-    // Le istanze provvisorie si tolgono: il simbolo resta.
+    // Le istanze provvisorie si tolgono: il simbolo resta. Un oggetto del
+    // file col nome che comincia allo stesso modo non è una di loro.
+    let del_file: HashSet<&str> = items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Element(e) => e.id.as_deref(),
+            _ => None,
+        })
+        .collect();
     let mut provvisorie = Vec::new();
     doc.walk(|n| {
         if n.name
             .as_deref()
-            .is_some_and(|nome| nome.starts_with(PREFISSO_USO))
+            .is_some_and(|nome| nome.starts_with(PREFISSO_USO) && !del_file.contains(nome))
         {
             provvisorie.push(n.id);
         }
@@ -178,15 +185,22 @@ pub(crate) fn leggi(items: &[Item], doc: &mut Document) -> Simboli {
     for id in provvisorie {
         let _ = doc.remove(id);
     }
-    // I simboli che l'arte di un altro ripete restano col loro id.
+    // I simboli che l'arte di un altro, o una maschera, ripete restano col
+    // loro id.
     let mut annidati: HashSet<String> = HashSet::new();
-    for s in &doc.symbols {
-        vectorcraft_doc::swatches::walk_with_masks(&s.art, &mut |m| {
+    let mut annota = |arte: &Node| {
+        vectorcraft_doc::swatches::walk_with_masks(arte, &mut |m| {
             if let NodeKind::SymbolInstance { symbol, .. } = &m.kind {
                 annidati.insert(symbol.clone());
             }
-        });
-    }
+        })
+    };
+    doc.symbols.iter().for_each(|s| annota(&s.art));
+    doc.walk(|n| {
+        if let Some(m) = &n.extras().mask {
+            annota(&m.art);
+        }
+    });
     let mut elenco = Vec::new();
     let mut presi: HashSet<String> = doc.symbols.iter().map(|s| s.name.clone()).collect();
     let mut rinomina: HashMap<String, String> = HashMap::new();
@@ -457,12 +471,7 @@ fn opzioni_fuori_formato(doc: &Document, s: &Symbol) -> Option<&'static str> {
 
 /// Un'arte che si scrive figlio per figlio: un gruppo senza niente di suo.
 fn gruppo_semplice(n: &Node) -> bool {
-    matches!(n.kind, NodeKind::Group { clip: false, .. })
-        && n.opacity >= 1.0
-        && n.blend == BlendMode::Normal
-        && n.appearance.items.is_empty()
-        && n.extras().mask.is_none()
-        && n.visible
+    n.visible && crate::ricetta::costrutti(n) == [crate::ricetta::Costrutto::Gruppo]
 }
 
 /// Ha un'istanza dentro: il contenuto di un simbolo nuovo non la scrive.

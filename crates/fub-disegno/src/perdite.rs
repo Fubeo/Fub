@@ -33,11 +33,11 @@ use serde_json::Value;
 use crate::apertura::{attributi, valore, Attributo};
 use crate::mappa::Mappa;
 
-/// Le parti raccolte, al più [`MAX_DRAWING_LOSSES`]: oltre si contano soltanto.
+/// Le parti raccolte. Si tengono tutte, perché [`controlla`] le protegga tutte; al client ne vanno
+/// al più [`MAX_DRAWING_LOSSES`] ([`da_mandare`]).
 #[derive(Clone, Debug, Default)]
 pub struct Perdite {
     voci: Vec<DrawingLoss>,
-    oltre: usize,
 }
 
 impl Perdite {
@@ -54,10 +54,6 @@ impl Perdite {
         kind: DrawingLossKind,
         detail: impl Into<String>,
     ) {
-        if self.voci.len() >= MAX_DRAWING_LOSSES {
-            self.oltre += 1;
-            return;
-        }
         let mut element = element.into();
         if element.is_empty() {
             element.push_str("svg");
@@ -84,20 +80,15 @@ impl Perdite {
         &self.voci
     }
 
-    /// Quante parti sono rimaste fuori dall'elenco perché era pieno.
-    pub fn oltre(&self) -> usize {
-        self.oltre
-    }
-
-    /// Quante parti in tutto, comprese quelle oltre il tetto.
-    pub fn quante(&self) -> usize {
-        self.voci.len() + self.oltre
-    }
-
-    /// L'elenco da mandare.
+    /// L'elenco intero.
     pub fn in_elenco(self) -> Vec<DrawingLoss> {
         self.voci
     }
+}
+
+/// Le parti di `perdite` che il client riceve.
+pub(crate) fn da_mandare(perdite: &[DrawingLoss]) -> Vec<DrawingLoss> {
+    perdite[..perdite.len().min(MAX_DRAWING_LOSSES)].to_vec()
 }
 
 /// Il nome di un elemento in una parte: il suo id, o il tag con il percorso
@@ -400,12 +391,14 @@ mod tests {
     #[test]
     fn tetto() {
         let mut p = Perdite::nuove();
-        for _ in 0..MAX_DRAWING_LOSSES + 3 {
-            p.non_mappato("x", "prova");
+        for i in 0..MAX_DRAWING_LOSSES + 3 {
+            p.non_mappato(format!("x{i}"), "prova");
         }
-        assert_eq!(p.voci().len(), MAX_DRAWING_LOSSES);
-        assert_eq!(p.oltre(), 3);
-        assert_eq!(p.quante(), MAX_DRAWING_LOSSES + 3);
+        let voci = p.in_elenco();
+        assert_eq!(da_mandare(&voci).len(), MAX_DRAWING_LOSSES);
+        // Una parte oltre il tetto è protetta come le altre.
+        let ultima = format!("x{}", MAX_DRAWING_LOSSES + 2);
+        assert!(controlla(&voci, &[json!({ "op": "remove", "target": ultima })]).is_err());
     }
 
     fn approssima(tag_aperto: &str) -> Option<&'static str> {

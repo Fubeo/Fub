@@ -19,6 +19,7 @@ mod comandi;
 mod common;
 mod contagocce;
 mod differenza;
+mod disegno_intatto;
 mod effetti;
 mod famiglie_inter;
 mod forma_parametrica;
