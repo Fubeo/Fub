@@ -68,7 +68,7 @@ use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 use fub_canvas_core::ops::{compile, AddCardArgs, CanvasOp};
 
 use super::*;
-use crate::source_lines::{line_range, removal};
+use crate::source_lines::{line_range, removal, with_own_id};
 
 mod ranges;
 
@@ -520,8 +520,9 @@ pub(super) fn canvas_from_note(
                     )));
                 }
             }
-            vec![line_range(&note.source, start, end)
-                .ok_or_else(|| PluginError::BadArgs(Text::key(E_FROM_RANGE)))?]
+            let range = line_range(&note.source, start, end)
+                .ok_or_else(|| PluginError::BadArgs(Text::key(E_FROM_RANGE)))?;
+            vec![with_own_id(&note.source, &note.model.anchors, range)]
         }
         None => context_ranges(context.as_ref(), &doc, &note)?,
     };

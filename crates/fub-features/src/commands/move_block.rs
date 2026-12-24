@@ -30,7 +30,10 @@
 //! partenza), e che il link porti davvero lì lo dice la risoluzione del vault.
 
 use super::*;
-use crate::source_lines::{line_range, removal};
+use crate::source_lines::{
+    block_at, block_lines, code_indent, content_start, holds_caret, id_owner, is_lone_id,
+    line_range, removal, still_there, with_own_id,
+};
 
 use fub_abi::command::{AppliedPlan, Choice, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
@@ -172,6 +175,7 @@ pub(super) fn notes_block_move(
         }
         None => caret_range(context.as_ref(), &request.doc, &from)?,
     };
+    let range = with_own_id(&from.source, &from.model.anchors, range);
     let planned = plan_move(host, &request, from, range)?;
 
     if mode.is_dry_run() {
@@ -246,46 +250,53 @@ pub(super) fn caret_range(
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NO_CARET)))?;
     // Le coordinate valgono per il file soltanto a buffer pulito (decisione
     // 0007): con un buffer sporco il blocco detto non è quello del disco.
-    let caret = selections
+    let placed = selections
         .placed()
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_DIRTY)))?
-        .all()
+        .all();
+    let selection = placed
         .first()
-        .map(|selection| selection.span.start)
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NO_CARET)))?;
-    let span = block_at(&from.model.body, caret)
+    if !still_there(&from.source, selection) {
+        return Err(PluginError::Conflict(one(
+            E_BLOCK_CHANGED,
+            A_DOC,
+            doc.page_name(),
+        )));
+    }
+    // In testa al file, prima del segno d'ordine dei byte, il cursore è del
+    // primo blocco.
+    let caret = selection.span.start.max(content_start(&from.source));
+    let span = block_at(&from.source, &from.model.body, caret)
+        .map(|block| item_at(&from.source, block, caret).unwrap_or(block.span()))
+        // Sulla riga di un `^id` che sta da solo: è del blocco di sopra.
+        .or_else(|| id_owner(&from.model.body, &from.model.anchors, caret))
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NOT_FOUND)))?;
-    line_range(&from.source, span.start, span.end)
+    block_lines(&from.source, span)
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_BLOCK_NOT_FOUND)))
 }
 
-/// Lo span del blocco di primo livello che contiene `at` (la voce, in un
-/// elenco).
-fn block_at(body: &[Block], at: usize) -> Option<Span> {
-    let block = body.iter().find(|block| {
-        let span = block.span();
-        span.start <= at && at <= span.end
-    })?;
-    if let Block::List { items, .. } = block {
-        if let Some(item) = items
-            .iter()
-            .find(|item| item.span.start <= at && at <= item.span.end)
-        {
-            return Some(item.span);
-        }
-    }
-    Some(block.span())
+/// La voce di primo livello di `block` in cui sta il cursore, se è un elenco.
+fn item_at(source: &str, block: &Block, at: usize) -> Option<Span> {
+    let Block::List { items, .. } = block else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| item.span)
+        .rfind(|span| holds_caret(source, *span, at))
 }
 
 /// Quanti blocchi di primo livello (o voci di primo livello di un elenco)
 /// l'intervallo tocca, e di che specie è il primo: serve alla trasclusione, che
-/// porta un blocco solo, e a dove scriverne l'id.
+/// porta un blocco solo, e a dove scriverne l'id. Un `^id` in più sotto un
+/// blocco non conta: è suo.
 pub(super) fn blocks_in(body: &[Block], start: usize, end: usize) -> (usize, Option<IdPlace>) {
     let mut count = 0;
     let mut place = None;
     for block in body {
         let span = block.span();
-        if span.end <= start || span.start >= end {
+        if span.end <= start || span.start >= end || (count > 0 && is_lone_id(block)) {
             continue;
         }
         match block {
@@ -331,17 +342,27 @@ pub(super) fn eol_of(source: &str) -> &'static str {
     }
 }
 
+/// In `start` comincia un codice rientrato di primo livello: tolto il rientro,
+/// sarebbe testo.
+fn starts_with_code(from: &Read, start: usize) -> bool {
+    from.model
+        .body
+        .iter()
+        .any(|block| code_indent(&from.source, block) == Some(start))
+}
+
 /// Il testo del blocco come va scritto altrove: a capo LF, e senza il rientro
 /// che aveva dentro un elenco (la prima riga lo dice, e tutte le righe non
-/// vuote devono averlo).
-fn moved_body(text: &str) -> String {
+/// vuote devono averlo). Il rientro che fa di un blocco un codice resta.
+fn moved_body(text: &str, code: bool) -> String {
     let lf = text.replace("\r\n", "\n");
     let first = lf.lines().next().unwrap_or("");
     let indent: String = first
         .chars()
         .take_while(|c| *c == ' ' || *c == '\t')
         .collect();
-    if indent.is_empty()
+    if code
+        || indent.is_empty()
         || !lf
             .lines()
             .all(|line| line.trim().is_empty() || line.starts_with(&indent))
@@ -756,7 +777,7 @@ fn plan_move(
         &reference(host, &request.doc)?,
         &target_reference,
     )?;
-    let mut body = moved_body(&carried);
+    let mut body = moved_body(&carried, starts_with_code(&from, start));
     // Il link e la trasclusione nominano il blocco col suo id, se ne ha uno;
     // la trasclusione glielo dà se non ce l'ha.
     let own_id = (count == 1)
@@ -914,7 +935,7 @@ fn plan_within(
     if at >= start && at <= cut_to {
         return Err(PluginError::BadArgs(Text::key(E_BLOCK_THERE)));
     }
-    let body = moved_body(&source[start..end]);
+    let body = moved_body(&source[start..end], starts_with_code(&from, start));
     // Si toglie prima, poi si inserisce sul testo senza il blocco: le righe
     // vuote attorno al punto d'arrivo si contano su ciò che resterà.
     let mut without = String::with_capacity(source.len());

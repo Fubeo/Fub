@@ -528,6 +528,16 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-features/src/backlinks/mentions.rs::address_start",
+            (
+                Family::AsciiCase,
+                "riconosce `www.` e `mailto:` in testa a un indirizzo nudo, che il testo può \
+                 scrivere `WWW.` o `Mailto:`: l'host DNS e lo schema sono ASCII. Diverge dalla \
+                 piegatura dei nomi di nota cercati fra le menzioni perché qui non si confronta \
+                 un nome: si decide solo dove comincia un tratto da non collegare.",
+            ),
+        ),
+        (
             "crates/fub-host/src/map_tiles.rs::tile_host",
             (
                 Family::AsciiCase,

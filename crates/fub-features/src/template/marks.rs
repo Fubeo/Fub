@@ -78,25 +78,27 @@ pub(super) fn strip_marks(host: &mut dyn HostApi, doc: &DocId) -> Vec<Failure> {
     if marks.is_empty() || !crate::formats::understands(host, doc, syntax::FRONTMATTER) {
         return Vec::new();
     }
-    let model = match host.read_model(doc) {
-        Ok(model) => model,
-        Err(and) => return vec![Failure::other(and)],
-    };
-    let changes: Vec<(String, serde_json::Value)> = model
-        .frontmatter
-        .0
-        .iter()
-        .filter_map(|(key, value)| unmarked(value, &marks).map(|clean| (key.clone(), clean)))
-        .collect();
     let mut failed = Vec::new();
-    for (key, clean) in changes {
-        let revision = match host.document_revision(doc) {
-            Ok(revision) => revision,
+    let mut tried: BTreeSet<String> = BTreeSet::new();
+    // Un giro per proprietà, e ognuno rilegge: la scrittura di prima ha
+    // cambiato la revisione. La revisione viene prima del modello, così un
+    // valore scritto da altri nel frattempo è un conflitto e non si perde.
+    loop {
+        let read = host
+            .document_revision(doc)
+            .and_then(|revision| Ok((revision, host.read_model(doc)?)));
+        let (revision, model) = match read {
+            Ok(read) => read,
             Err(and) => {
                 failed.push(Failure::other(and));
-                continue;
+                break;
             }
         };
+        let marked = model.frontmatter.0.iter().find_map(|(key, value)| {
+            let clean = unmarked(value, &marks).filter(|_| !tried.contains(key))?;
+            Some((key.clone(), clean))
+        });
+        let Some((key, clean)) = marked else { break };
         // Un testo vuoto si scrive vuoto: `""` letto come YAML è il nulla, e
         // una proprietà di tipo testo lo tiene come testo vuoto.
         let value = match &clean {
@@ -114,6 +116,7 @@ pub(super) fn strip_marks(host: &mut dyn HostApi, doc: &DocId) -> Vec<Failure> {
         ) {
             failed.push(Failure::other(and));
         }
+        tried.insert(key);
     }
     failed
 }

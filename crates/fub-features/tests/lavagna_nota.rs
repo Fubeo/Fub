@@ -615,6 +615,17 @@ mod lavagna_nota {
                 &["\tcod\n\te"],
                 "Uno.\n\nDue.\n",
             ),
+            // Gli spazi in coda alla riga se ne vanno col blocco.
+            (
+                "Uno.\n\nDue.  \n\nTre.\n",
+                "Due",
+                &["Due."],
+                "Uno.\n\nTre.\n",
+            ),
+            ("Uno.\n\nDue. \t", "Due", &["Due."], "Uno.\n"),
+            // Fino a inizio riga, anche se il blocco dopo è attaccato.
+            ("- a\n- b\n", "- a\n", &["- a"], "- b\n"),
+            ("Uno.\n# Due\n", "Uno.\n", &["Uno."], "# Due\n"),
             // Il solo a capo di una riga non sceglie niente di quel blocco.
             ("Uno.\n\nDue.\n", "\n\nDue.", &["Due."], "Uno.\n"),
         ];
@@ -641,6 +652,208 @@ mod lavagna_nota {
             "Portato sulla lavagna «Diario»: 2 schede."
         );
         assert_eq!(source(&ws, "Diario.md"), after);
+    }
+
+    /// Chi dice i byte del solo blocco (il menu di una scheda viva) porta anche
+    /// l'id scritto sulla riga sotto: lasciato lì, passerebbe al blocco di sopra
+    /// e i link delle altre note porterebbero a quello.
+    #[test]
+    fn lavagna_l_id_sulla_sua_riga_va_col_blocco_detto_in_byte() {
+        for block in ["```\na\n```", "| a |\n| - |\n| c |", "> uno", "![[Pianta]]"] {
+            for eol in ["\n", "\r\n"] {
+                let text = format!("Sopra.\n\n{block}\n\n^mio\n\nFine.\n").replace('\n', eol);
+                let chosen = block.replace('\n', eol);
+                let start = text.find(&chosen).unwrap();
+                for keep in [false, true] {
+                    let (_vault, mut ws) = with_diary(&text);
+                    let outcome = invoke(
+                        &mut ws,
+                        CANVAS_FROM_NOTE,
+                        json!({
+                            "doc": "Diario.md",
+                            "at": [start, start + chosen.len()],
+                            "text": chosen,
+                            "keep": keep,
+                        }),
+                        InvokeMode::Apply,
+                    )
+                    .unwrap_or_else(|error| panic!("{text:?}: {error:?}"));
+                    assert_eq!(texts(&ws, &outcome), [format!("{block}\n\n^mio")]);
+                    let left = match keep {
+                        true => text.clone(),
+                        false => "Sopra.\n\nFine.\n".replace('\n', eol),
+                    };
+                    assert_eq!(source(&ws, "Diario.md"), left, "{text:?}");
+                    undo(&mut ws).expect("si annulla");
+                    assert_eq!(source(&ws, "Diario.md"), text);
+                }
+            }
+        }
+    }
+
+    /// Lo stesso dal cursore, nel blocco o sulla riga dell'id, anche con un
+    /// rientro o con due id: l'ultima scheda di un elenco porta l'id
+    /// dell'elenco, che se ne va intero.
+    #[test]
+    fn lavagna_l_id_sulla_sua_riga_va_col_blocco_del_cursore() {
+        type Case<'a> = (&'a str, &'a str, &'a [&'a str]);
+        let cases: &[Case] = &[
+            ("> uno", "^mio", &["> uno\n\n^mio"]),
+            (
+                "| a |\n| - |\n| c |",
+                "^mio",
+                &["| a |\n| - |\n| c |\n\n^mio"],
+            ),
+            ("```\na\n```", "^mio", &["```\na\n```\n\n^mio"]),
+            ("- una\n- due", "^mio", &["- una", "- due\n\n^mio"]),
+            (" > uno", "^mio", &["> uno\n\n^mio"]),
+            ("    cod", "^mio", &["    cod\n\n^mio"]),
+            ("> uno", "^mio\n\n^due", &["> uno\n\n^mio\n\n^due"]),
+            ("Testo ^uno", "^mio", &["Testo ^uno\n\n^mio"]),
+        ];
+        for &(block, ids, cards) in cases {
+            for eol in ["\n", "\r\n"] {
+                let text = format!("Sopra.\n\n{block}\n\n{ids}\n\nFine.\n").replace('\n', eol);
+                let first = text.find(&block.replace('\n', eol)).unwrap();
+                let mut carets = vec![(first + 4, first + 4)];
+                for id in ids.split("\n\n") {
+                    let at = text.find(id).unwrap();
+                    // Il cursore, e una selezione di un pezzo dell'id.
+                    carets.extend([(at + 2, at + 2), (at + 1, at + 3)]);
+                }
+                for (start, end) in carets {
+                    let (_vault, mut ws) = with_diary(&text);
+                    select(&ws, &text, start, end);
+                    let outcome = invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply)
+                        .unwrap_or_else(|error| panic!("{text:?} {start}: {error:?}"));
+                    assert_eq!(texts(&ws, &outcome), cards, "{text:?} {start}..{end}");
+                    assert_eq!(
+                        source(&ws, "Diario.md"),
+                        "Sopra.\n\nFine.\n".replace('\n', eol),
+                        "{text:?} {start}..{end}"
+                    );
+                    undo(&mut ws).expect("si annulla");
+                    assert_eq!(source(&ws, "Diario.md"), text);
+                }
+            }
+        }
+    }
+
+    /// Una voce scelta da sola lascia all'elenco il suo id; l'elenco scelto
+    /// intero lo porta.
+    #[test]
+    fn lavagna_una_voce_scelta_lascia_l_id_al_suo_elenco() {
+        type Case<'a> = (&'a str, &'a [&'a str], &'a str);
+        let text = "Sopra.\n\n- una\n- due\n\n^mio\n\nFine.\n";
+        let cases: &[Case] = &[
+            ("ue", &["- due"], "Sopra.\n\n- una\n\n^mio\n\nFine.\n"),
+            ("un", &["- una"], "Sopra.\n\n- due\n\n^mio\n\nFine.\n"),
+            (
+                "una\n- du",
+                &["- una", "- due\n\n^mio"],
+                "Sopra.\n\nFine.\n",
+            ),
+            (
+                "ue\n\n^mio\n\nFi",
+                &["- una", "- due\n\n^mio", "Fine."],
+                "Sopra.\n",
+            ),
+        ];
+        for &(chosen, cards, left) in cases {
+            let (_vault, mut ws) = with_diary(text);
+            let start = text.find(chosen).unwrap();
+            select(&ws, text, start, start + chosen.len());
+            let outcome =
+                invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+            assert_eq!(texts(&ws, &outcome), cards, "{chosen:?}");
+            assert_eq!(source(&ws, "Diario.md"), left, "{chosen:?}");
+        }
+    }
+
+    /// Se un elenco resta lo dicono tutte le selezioni insieme: portate via le
+    /// sue voci una per una, il suo id va con l'ultima; se ne resta una, l'id
+    /// resta all'elenco.
+    #[test]
+    fn lavagna_piu_selezioni_nello_stesso_elenco_decidono_insieme_dell_id() {
+        type Case<'a> = (&'a str, &'a [&'a str], &'a [&'a str], &'a str);
+        let cases: &[Case] = &[
+            (
+                "Sopra.\n\n- a\n- b\n\n^l\n\nFine.\n",
+                &["- a", "- b"],
+                &["- a", "- b\n\n^l"],
+                "Sopra.\n\nFine.\n",
+            ),
+            (
+                "- a\n- b\n\n^l\n",
+                &["- a", "- b"],
+                &["- a", "- b\n\n^l"],
+                "",
+            ),
+            (
+                "- a\n- b\n\n^l\n\n^m\n\nFine.\n",
+                &["- a", "- b"],
+                &["- a", "- b\n\n^l\n\n^m"],
+                "Fine.\n",
+            ),
+            (
+                "Sopra.\n\n- a\n- b\n- c\n\n^l\n\nFine.\n",
+                &["- b", "- c"],
+                &["- b", "- c"],
+                "Sopra.\n\n- a\n\n^l\n\nFine.\n",
+            ),
+            (
+                "Sopra.\n\n- a\n- b\n- c\n\n^l\n\nFine.\n",
+                &["- a", "- c"],
+                &["- a", "- c"],
+                "Sopra.\n\n- b\n\n^l\n\nFine.\n",
+            ),
+            (
+                "Sopra.\n\n- a\n  - x\n  - y\n- b\n\n^l\n\nFine.\n",
+                &["- x", "- y"],
+                &["- a\n  - x\n  - y"],
+                "Sopra.\n\n- b\n\n^l\n\nFine.\n",
+            ),
+            (
+                "Sopra.\n\n- a\n  - x\n- b\n\n^l\n\nFine.\n",
+                &["- x", "- b"],
+                &["- a\n  - x", "- b\n\n^l"],
+                "Sopra.\n\nFine.\n",
+            ),
+            // L'id scelto da solo nomina l'elenco intero, anche dopo una sua
+            // voce già scelta.
+            (
+                "Sopra.\n\n- a\n- b\n\n^l\n\nFine.\n",
+                &["- b", "^l"],
+                &["- a", "- b\n\n^l"],
+                "Sopra.\n\nFine.\n",
+            ),
+        ];
+        for &(text, chosen, cards, left) in cases {
+            let mut placed: Vec<AnchoredSelection> = chosen
+                .iter()
+                .map(|piece| {
+                    let start = text.find(piece).unwrap();
+                    AnchoredSelection::new(Span::new(start, start + piece.len()), *piece)
+                })
+                .collect();
+            // La primaria può essere l'ultima della nota.
+            for _ in 0..2 {
+                placed.reverse();
+                let (_vault, mut ws) = with_diary(text);
+                ws.set_active_context(Some(
+                    ViewContext::new("main")
+                        .with_doc(Some(DocId::new("Diario.md")))
+                        .with_selections(Some(SelectionSet::Anchored(AnchoredSelections {
+                            primary: placed[0].clone(),
+                            secondary: placed[1..].to_vec(),
+                        }))),
+                ));
+                let outcome =
+                    invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+                assert_eq!(texts(&ws, &outcome), cards, "{text:?} {chosen:?}");
+                assert_eq!(source(&ws, "Diario.md"), left, "{text:?} {chosen:?}");
+            }
+        }
     }
 
     /// Senza una selezione vale il blocco del cursore, anche in testa a una
@@ -673,9 +886,96 @@ mod lavagna_nota {
             ));
             let error = invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply)
                 .expect_err("non è un posto del file");
-            assert!(matches!(error, PluginError::BadArgs(_)), "{error:?}");
+            assert!(matches!(error, PluginError::Conflict(_)), "{error:?}");
         }
         assert_eq!(source(&ws, "Diario.md"), "è così\n");
+    }
+
+    /// Un contesto più vecchio della nota non nomina più i suoi blocchi: si
+    /// rifiuta tutto, anche se una delle selezioni vale ancora, e niente si
+    /// scrive.
+    #[test]
+    fn lavagna_un_contesto_piu_vecchio_della_nota_si_rifiuta() {
+        let before = "Uno.\n\nDue.\n\nTre, più lungo.\n";
+        let due = before.find("Due.").unwrap();
+        let end = before.len() - 1;
+        for (now, spans) in [
+            // Le coordinate ci stanno ancora, il testo è un altro.
+            ("Zero.\n\nUno.\n\nDue.\n\nFine.\n", vec![(due, due + 4)]),
+            // Oltre la fine, da sole o accanto a una che vale ancora.
+            ("Uno.\n", vec![(due, end)]),
+            ("Uno.\n", vec![(end, end)]),
+            ("Uno.\n", vec![(0, 4), (due, end)]),
+        ] {
+            let (_vault, mut ws) = with_diary(now);
+            select_many(&ws, before, &spans);
+            let error = invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply)
+                .expect_err("la nota è cambiata");
+            assert!(matches!(error, PluginError::Conflict(_)), "{error:?}");
+            assert_eq!(source(&ws, "Diario.md"), now);
+            assert!(ws.read_source(&DocId::new("Diario.canvas")).is_err());
+        }
+
+        // Una finestra può dire gli a capo del file come `\n`.
+        let text = "Uno\r\ndue.\r\n\r\nTre.\r\n";
+        let (_vault, mut ws) = with_diary(text);
+        ws.set_active_context(Some(
+            ViewContext::new("main")
+                .with_doc(Some(DocId::new("Diario.md")))
+                .with_selections(Some(SelectionSet::anchored(Span::new(0, 9), "Uno\ndue."))),
+        ));
+        invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(source(&ws, "Diario.md"), "Tre.\r\n");
+    }
+
+    /// Col segno d'ordine dei byte in testa, qualunque scelta si porta o si
+    /// rifiuta, il segno resta e l'annulla rimette la nota.
+    #[test]
+    fn lavagna_ogni_scelta_di_una_nota_col_bom_lascia_il_bom() {
+        for text in [
+            "\u{feff}Uno.\n",
+            "\u{feff}\n\n  Uno.\n\n",
+            "\u{feff}- è\n- b",
+        ] {
+            let (_vault, mut ws) = with_diary(text);
+            let at = |i: &usize| text.is_char_boundary(*i);
+            for start in (0..=text.len()).filter(at) {
+                for end in (start..=text.len()).filter(at) {
+                    select(&ws, text, start, end);
+                    if invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).is_ok() {
+                        let left = source(&ws, "Diario.md");
+                        assert!(left.starts_with('\u{feff}'), "{text:?} {start}..{end}");
+                        undo(&mut ws).expect("si annulla");
+                    }
+                    assert_eq!(source(&ws, "Diario.md"), text, "{start}..{end}");
+                }
+            }
+        }
+    }
+
+    /// Le schede con gli a capo di Windows arrivano in una nota come i suoi.
+    #[test]
+    fn lavagna_gli_a_capo_delle_schede_diventano_quelli_della_nota() {
+        let board = r#"{"nodes": [
+  {"id": "a", "type": "text", "text": "Uno\r\ndue", "x": 0, "y": 0, "width": 200, "height": 60}
+], "edges": []}"#;
+        for eol in ["\n", "\r\n"] {
+            let vault = Vault::new();
+            let text = "Prima.\n".replace('\n', eol);
+            std::fs::write(vault.root.join("Diario.md"), &text).expect("si scrive");
+            std::fs::write(vault.root.join("Mappa.canvas"), board).expect("si scrive");
+            let mut ws = vault.open();
+            ws.reindex().expect("reindex");
+            invoke(
+                &mut ws,
+                CANVAS_TO_NOTE,
+                json!({ "doc": "Mappa.canvas", "to": "Diario.md" }),
+                InvokeMode::Apply,
+            )
+            .expect("le schede vanno nella nota");
+            let wanted = "Prima.\n\nUno\ndue\n";
+            assert_eq!(source(&ws, "Diario.md"), wanted.replace('\n', eol));
+        }
     }
 
     /// Un titolo dentro una citazione o un elenco non ha una sezione che esce

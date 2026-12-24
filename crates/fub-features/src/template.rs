@@ -16,7 +16,7 @@
 //! testo: un template che cita una variabile ignota la ritrova identica nella
 //! nota, non un errore e non una stringa vuota.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fub_abi::command::{
     Args, Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope,

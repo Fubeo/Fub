@@ -939,3 +939,74 @@ fn calendar_toggle_changed_task_refuses_without_writing() {
         "- [ ] Testo nuovo 📅 2023-11-14\n"
     );
 }
+
+/// Una nota che un altro riscrive mentre il comando la legge: la revisione,
+/// chiesta prima del testo, fa rifiutare la scrittura calcolata sul vecchio.
+#[test]
+fn an_insertion_does_not_land_in_a_note_rewritten_while_it_was_read() {
+    use fub_abi::VaultRead as _;
+    let doc = DocId::new("nota.md");
+    let host = || {
+        let host = MemoryHost::new()
+            .with_document("nota.md", "prima dopo")
+            .with_document("Templates/t.md", "CORPO")
+            .with_document("sorgente.md", "SORGENTE")
+            .with_backlink("sorgente.md", &[]);
+        host.set_active(Some("nota.md"));
+        host.set_caret(Some(6));
+        host.rewritten_by_others_once_read("nota.md", "tutt'altro testo");
+        host
+    };
+    let datetime = serde_json::json!({});
+    let template = serde_json::json!({ "template": "Templates/t.md" });
+    for (what, args) in [("data", &datetime), ("modello", &template)] {
+        let mut host = host();
+        let result = if what == "data" {
+            insert_datetime(Args::new(args), InvokeMode::Apply, &mut host)
+        } else {
+            insert_template(Args::new(args), InvokeMode::Apply, &mut host)
+        };
+        assert!(
+            matches!(result, Err(PluginError::Conflict(_))),
+            "{what}: {result:?}"
+        );
+        assert_eq!(
+            host.read_document(&doc).unwrap(),
+            "tutt'altro testo",
+            "{what}"
+        );
+    }
+
+    let mut host = host();
+    let args = serde_json::json!({ "from": ["sorgente.md"], "into": "nota.md" });
+    let outcome = merge(Args::new(&args), InvokeMode::Apply, &mut host).unwrap();
+    assert_eq!(outcome.partial.expect("una sola, e non riuscita").done, 0);
+    assert_eq!(host.read_document(&doc).unwrap(), "tutt'altro testo");
+    assert_eq!(
+        host.read_document(&DocId::new("sorgente.md")).unwrap(),
+        "SORGENTE",
+        "la sorgente non va nel cestino"
+    );
+}
+
+/// Il segno di modello si toglie contro la revisione del testo da cui si è
+/// letto: se un altro riscrive la nota nel mezzo, chi scrive la proprietà
+/// riceve una revisione passata e rifiuta.
+#[test]
+fn the_template_mark_is_stripped_against_the_text_it_was_read_from() {
+    use fub_abi::VaultRead as _;
+    let source = "---\ncategoria: modello\n---\n";
+    let mut host = MemoryHost::new()
+        .with_document("nota.md", source)
+        .with_model("nota.md", parsed_model("nota.md", source));
+    let doc = DocId::new("nota.md");
+    let read = host.document_revision(&doc).unwrap();
+    host.rewritten_by_others_once_read("nota.md", "---\ncategoria: riunione\n---\n");
+    marks::strip_marks(&mut host, &doc);
+    let asked = host.commands_asked();
+    assert_eq!(asked.len(), 1, "una proprietà, una richiesta");
+    for (command, args) in &asked {
+        assert_eq!(command, PROP_SET);
+        assert_eq!(args["expected_revision"], serde_json::json!(read.0));
+    }
+}

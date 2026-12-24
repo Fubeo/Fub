@@ -382,3 +382,96 @@ fn ids_follow_the_contract_rule_underscore_and_unicode_included() {
         after.replace(other, "Ancora. ^città_2")
     );
 }
+
+/// Il `^id` su una riga sua (tabella, codice, citazione) è già l'id del blocco:
+/// dal cursore si riusa quello, e nella nota non se ne scrive un secondo.
+#[test]
+fn the_id_on_its_own_line_is_reused_from_the_caret() {
+    for block in ["| a |\n| --- |\n| 1 |", "```\ncodice\n```", "> citata"] {
+        let source = format!("Prima.\n\n{block}\n\n^mio\n\nDopo.\n");
+        for caret in [
+            source.find(block).unwrap() + 1,
+            source.find("^mio").unwrap(),
+        ] {
+            let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+            host.set_active(Some("Riunione.md"));
+            host.set_caret(Some(caret));
+            let outcome = apply(&mut host, json!({ "to": "Progetto.md" }));
+            assert_eq!(text(&host, "Riunione.md"), source, "{block}: un id solo");
+            assert_eq!(
+                text(&host, "Progetto.md"),
+                format!("{DEST}\n![[Riunione#^mio]]\n")
+            );
+            undo(&mut host, &outcome);
+            assert_eq!(text(&host, "Progetto.md"), DEST);
+        }
+    }
+}
+
+/// Un blocco rientrato, o con due id sotto, ha già il suo id.
+#[test]
+fn the_id_below_an_indented_block_is_reused() {
+    for (block, ids) in [
+        (" > cit", "^mio"),
+        ("    codice", "^mio"),
+        ("> cit", "^mio\n\n^due"),
+    ] {
+        let source = format!("Prima.\n\n{block}\n\n{ids}\n\nDopo.\n");
+        let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+        apply(
+            &mut host,
+            json!({ "doc": "Riunione.md", "at": at(&source, block), "text": block, "to": "Progetto.md" }),
+        );
+        assert_eq!(text(&host, "Riunione.md"), source, "{block}: un id solo");
+        assert_eq!(
+            text(&host, "Progetto.md"),
+            format!("{DEST}\n![[Riunione#^mio]]\n")
+        );
+    }
+}
+
+/// Una selezione più vecchia della nota non nomina più il suo blocco: si
+/// rifiuta, e niente si scrive.
+#[test]
+fn the_sync_of_a_selection_older_than_the_note_is_refused() {
+    for (start, chosen) in [(8, "Vecchio"), (400, "Vecchio"), (400, "")] {
+        let source = "Prima.\n\nSecondo.\n";
+        let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+        host.set_active(Some("Riunione.md"));
+        host.set_selection(start, chosen);
+        let error = invoke(&mut host, json!({ "to": "Progetto.md" }), InvokeMode::Apply)
+            .expect_err("la nota è cambiata");
+        let PluginError::Conflict(Text::Message(message)) = &error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(message.key, E_SYNC_CHANGED);
+        assert_eq!(text(&host, "Riunione.md"), source);
+        assert_eq!(text(&host, "Progetto.md"), DEST);
+    }
+}
+
+/// Dal cursore anche un blocco rientrato si trova, e quello dopo il segno
+/// d'ordine dei byte.
+#[test]
+fn the_caret_finds_an_indented_block_and_the_one_after_the_bom() {
+    for (source, synced) in [
+        ("    codice\n\nDopo.\n", "    codice\n\n^mio\n\nDopo.\n"),
+        (" > cit\n\nDopo.\n", " > cit\n\n^mio\n\nDopo.\n"),
+        ("  Testo\n", "  Testo ^mio\n"),
+        (" - a\n - b\n", " - a ^mio\n - b\n"),
+        ("\u{feff}Uno.\n", "\u{feff}Uno. ^mio\n"),
+    ] {
+        let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+        host.set_active(Some("Riunione.md"));
+        host.set_caret(Some(0));
+        let outcome = invoke(
+            &mut host,
+            json!({ "to": "Progetto.md", "id": "mio" }),
+            InvokeMode::Apply,
+        )
+        .unwrap_or_else(|error| panic!("{source:?}: {error:?}"));
+        assert_eq!(text(&host, "Riunione.md"), synced);
+        undo(&mut host, &outcome);
+        assert_eq!(text(&host, "Riunione.md"), source);
+    }
+}

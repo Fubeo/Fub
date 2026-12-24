@@ -145,6 +145,11 @@ pub struct MemoryHost {
     /// il banco proverebbe «create_document rifiuta sempre» invece di «rifiuta
     /// chi ha perso la corsa».
     steals_the_name_free: AtomicBool,
+    /// I comandi chiesti con `run_command`, coi loro argomenti, in ordine.
+    commands_asked: Mutex<Vec<(String, serde_json::Value)>>,
+    /// Le scritture di qualcun altro in attesa, per documento: si accendono con
+    /// [`MemoryHost::rewritten_by_others_once_read`].
+    rewritten_once_read: Mutex<BTreeMap<String, String>>,
     /// Contatore per timbrare le voci del cestino con id distinti.
     trashed: AtomicU64,
     /// Le impostazioni **dichiarate** (§11.1) e ciò che è stato scritto: il
@@ -231,8 +236,10 @@ impl VaultRead for MemoryHost {
     fn read_document(&self, id: &DocId) -> Result<String, PluginError> {
         let bytes = self.read_document_bytes(id)?;
         // Come il vault vero: non si indovina un encoding, si dice di no.
-        String::from_utf8(bytes)
-            .map_err(|and| PluginError::Io(format!("{id} non è UTF-8: {and}").into()))
+        let text = String::from_utf8(bytes)
+            .map_err(|and| PluginError::Io(format!("{id} non è UTF-8: {and}").into()))?;
+        self.others_rewrite(id);
+        Ok(text)
     }
 
     fn read_document_bytes(&self, id: &DocId) -> Result<Vec<u8>, PluginError> {
@@ -272,12 +279,17 @@ impl VaultRead for MemoryHost {
     /// prova una feature sul modello deve dire quale modello sta provando.
     fn read_model(&self, id: &DocId) -> Result<DocumentModel, PluginError> {
         let id = fenced_doc_id(id)?;
-        self.models
+        let model = self
+            .models
             .lock()
             .unwrap()
             .get(id.as_str())
             .cloned()
-            .ok_or_else(|| PluginError::Internal(format!("{id}: nessun modello seminato").into()))
+            .ok_or_else(|| {
+                PluginError::Internal(format!("{id}: nessun modello seminato").into())
+            })?;
+        self.others_rewrite(&id);
+        Ok(model)
     }
 
     /// Il registro **seminato**, e sotto di esso il markdown che ogni vault di

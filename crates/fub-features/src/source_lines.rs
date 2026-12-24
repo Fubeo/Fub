@@ -2,6 +2,9 @@
 //! «Sincronizza» (`commands`) e «Porta su una lavagna» (`lavagna`), che non si
 //! nominano fra loro. Non nomina nessuna feature.
 
+use fub_abi::model::{Anchor, Block, Span};
+use fub_abi::session::AnchoredSelection;
+
 /// Dove comincia il testo della nota: dopo il segno d'ordine dei byte, se il
 /// file ne ha uno. Il segno è del file, non del primo blocco.
 pub(crate) fn content_start(source: &str) -> usize {
@@ -13,8 +16,8 @@ pub(crate) fn content_start(source: &str) -> usize {
 }
 
 /// L'intervallo `start..end` portato su righe intere: comincia all'inizio di
-/// una riga, finisce alla fine di una (gli a capo in coda restano fuori), sta
-/// su confini di carattere e non è vuoto. `None` se non è così. In testa al
+/// una riga, finisce alla fine di una (le righe vuote in coda, anche di soli
+/// spazi, restano fuori), sta su confini di carattere e non è vuoto. `None` se non è così. In testa al
 /// file il segno d'ordine dei byte resta fuori.
 pub(crate) fn line_range(source: &str, start: usize, end: usize) -> Option<(usize, usize)> {
     if start >= end || end > source.len() {
@@ -35,7 +38,119 @@ pub(crate) fn line_range(source: &str, start: usize, end: usize) -> Option<(usiz
     if end < source.len() && !matches!(bytes[end], b'\n' | b'\r') {
         return None;
     }
+    // Gli spazi in coda all'ultima riga scritta sono suoi.
+    let text = &source[start..end];
+    let written = text.trim_end_matches([' ', '\t', '\r', '\n']).len();
+    let own = text[written..].find(['\r', '\n']);
+    let end = own.map_or(end, |blank| start + written + blank);
     (end > start && !source[start..end].trim().is_empty()).then_some((start, end))
+}
+
+/// Le righe intere dello span di un blocco o di una voce: lo span comincia
+/// dopo il rientro, che è suo, e può finire con l'a capo.
+pub(crate) fn block_lines(source: &str, span: Span) -> Option<(usize, usize)> {
+    let before = source.get(..span.start)?;
+    let start = before.rfind('\n').map_or(0, |i| i + 1);
+    let text = source.get(span.start..span.end)?;
+    let last = span.start + text.trim_end_matches(['\r', '\n']).len();
+    let end = source[last..]
+        .find(['\r', '\n'])
+        .map_or(source.len(), |i| last + i);
+    line_range(source, start, end)
+}
+
+/// Dove comincia il rientro che fa di `block` un codice; `None` se non è un
+/// codice rientrato (uno recintato ha al più tre spazi davanti).
+pub(crate) fn code_indent(source: &str, block: &Block) -> Option<usize> {
+    let Block::CodeBlock { span, .. } = block else {
+        return None;
+    };
+    let line = source[..span.start].trim_end_matches([' ', '\t']).len();
+    let indent = &source[line..span.start];
+    (indent.len() > 3 || indent.contains('\t')).then_some(line)
+}
+
+/// Il cursore in `at` sta su questo blocco (o voce): in un punto qualunque
+/// delle sue righe, il rientro compreso.
+pub(crate) fn holds_caret(source: &str, span: Span, at: usize) -> bool {
+    let (start, end) = block_lines(source, span).unwrap_or((span.start, span.end));
+    start <= at && at <= end.max(span.end)
+}
+
+/// Il blocco di primo livello del cursore. Un `^id` da solo sulla sua riga non
+/// è un blocco: è di quello di sopra ([`id_owner`]).
+pub(crate) fn block_at<'a>(source: &str, body: &'a [Block], at: usize) -> Option<&'a Block> {
+    // Fra due che si toccano vale quello che comincia lì.
+    body.iter()
+        .rfind(|block| !is_lone_id(block) && holds_caret(source, block.span(), at))
+}
+
+/// La selezione è ancora di questo testo: fra i suoi byte c'è ciò che dice di
+/// aver scelto. Il contesto pubblicato può essere più vecchio della nota, e
+/// allora i suoi byte sono di un altro blocco. Gli a capo contano uguali (una
+/// finestra può dire `\n` per `\r\n`) e il segno d'ordine dei byte non conta;
+/// un cursore dice solo di stare nel testo.
+pub(crate) fn still_there(source: &str, selection: &AnchoredSelection) -> bool {
+    let plain = |text: &str| text.replace("\r\n", "\n").replace(['\r', '\u{feff}'], "");
+    source
+        .get(selection.span.start..selection.span.end)
+        .is_some_and(|there| there == selection.text || plain(there) == plain(&selection.text))
+}
+
+/// Un `^id` da solo sulla sua riga che nel modello è un paragrafo a sé: il
+/// blocco di sopra un id ce l'ha già.
+pub(crate) fn is_lone_id(block: &Block) -> bool {
+    matches!(
+        block,
+        Block::Paragraph { inlines, anchor: Some(_), .. } if inlines.is_empty()
+    )
+}
+
+/// Di quale blocco è il `^id` scritto da solo sulla riga di `at`: quello che
+/// lo porta nel modello o, se è un id in più, quello che gli sta sopra. In
+/// testa alla nota, sopra a niente, è di sé stesso. `None` se `at` non sta su
+/// un id.
+pub(crate) fn id_owner(body: &[Block], anchors: &[Anchor], at: usize) -> Option<Span> {
+    let anchor = anchors
+        .iter()
+        .find(|anchor| anchor.marker.start <= at && at <= anchor.marker.end)?;
+    if anchor.span.start != anchor.marker.start {
+        return Some(anchor.span);
+    }
+    let above = body
+        .iter()
+        .filter(|block| !is_lone_id(block))
+        .map(Block::span)
+        .filter(|span| span.end <= anchor.marker.start)
+        .max_by_key(|span| span.start);
+    Some(above.unwrap_or(anchor.span))
+}
+
+/// L'intervallo `start..end`, che finisce con una riga, con le righe degli
+/// `^id` scritti da soli sotto il suo ultimo blocco (una tabella, un codice,
+/// una citazione: lì non ci stanno in coda). Senza, un blocco che se ne va
+/// lascerebbe il suo id a quello di sopra, e i link delle altre note
+/// porterebbero lì. Vale per tutti gli id di fila, anche quelli in più. L'id
+/// di un elenco è dell'elenco intero: una voce sola delle sue non lo prende.
+pub(crate) fn with_own_id(
+    source: &str,
+    anchors: &[Anchor],
+    (start, mut end): (usize, usize),
+) -> (usize, usize) {
+    loop {
+        let rest = &source[end..];
+        let below = end + rest.len() - rest.trim_start_matches([' ', '\t', '\r', '\n']).len();
+        // Lo span del blocco può cominciare dopo il rientro, mai prima di
+        // `start` se il blocco sta nell'intervallo.
+        let own = anchors
+            .iter()
+            .find(|anchor| anchor.marker.start == below && anchor.span.start >= start);
+        let Some(anchor) = own else {
+            return (start, end);
+        };
+        let rest = &source[anchor.marker.end..];
+        end = anchor.marker.end + rest.find(['\r', '\n']).unwrap_or(rest.len());
+    }
 }
 
 /// Che cosa si toglie dalla nota quando le righe `start..end` la lasciano e al
@@ -43,7 +158,15 @@ pub(crate) fn line_range(source: &str, start: usize, end: usize) -> Option<(usiz
 /// vuote che resterebbero attaccate. In fondo alla nota anche le righe vuote
 /// prima.
 pub(crate) fn removal(source: &str, start: usize, end: usize) -> (usize, usize) {
+    // Gli spazi in coda all'ultima riga sono suoi.
+    let blank = source[end..].len() - source[end..].trim_start_matches([' ', '\t']).len();
     let mut to = end;
+    if matches!(
+        source.as_bytes().get(end + blank),
+        None | Some(b'\r' | b'\n')
+    ) {
+        to += blank;
+    }
     if source[to..].starts_with("\r\n") {
         to += 2;
     } else if source[to..].starts_with('\n') {
@@ -85,6 +208,12 @@ mod tests {
         assert_eq!(line_range(source, 0, 8), Some((3, 7)));
         assert_eq!(line_range(source, 3, 7), Some((3, 7)));
         assert_eq!(line_range("\u{feff}\n", 0, 3), None, "solo il segno");
+        assert_eq!(
+            line_range("- b\n \n\t\n", 0, 6),
+            Some((0, 3)),
+            "righe vuote"
+        );
+        assert_eq!(line_range("a  \n \n", 0, 5), Some((0, 3)), "i suoi spazi");
         assert_eq!(removal(source, 3, 7), (3, 9));
         assert_eq!(removal("\u{feff}Uno.", 3, 7), (3, 7));
     }

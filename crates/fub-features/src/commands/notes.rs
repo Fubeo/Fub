@@ -241,9 +241,10 @@ pub(super) fn notes_rename(
     // non porta più qui; si riscrivono dopo, col nome nuovo (IMP-2805).
     let found = super::relink::property_links_to(&*host, std::slice::from_ref(&doc))?;
     let report = host.rename_document_reporting(&doc, &to)?;
-    let (property_links, failures) =
-        super::relink::rewrite_property_links_counted(host, &found, &[(doc.clone(), to.clone())]);
-    let renamed = renamed_effect(&doc, &to, report, property_links);
+    let relinked =
+        super::relink::rewrite_property_links(host, &found, &[(doc.clone(), to.clone())]);
+    let failures = relinked.failures;
+    let renamed = renamed_effect(&doc, &to, report, relinked.links);
     // L'inverso di una rinomina è **la rinomina all'incontrario**, e con essa
     // torna indietro gratis anche tutto ciò che la rinomina si era portata
     // dietro: i wikilink riscritti nelle sorgenti, l'organizzazione, lo stato

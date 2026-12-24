@@ -259,6 +259,7 @@ const E_FOLDER_ROLLBACK: &str = "err.folder_rollback";
 const E_RELINK_CHANGED: &str = "err.relink_changed";
 const E_RELINK_UNREACHABLE: &str = "err.relink_unreachable";
 const E_RELINK_UNWRITABLE: &str = "err.relink_unwritable";
+const E_RELINK_FORM: &str = "err.relink_form";
 const E_RELINK_INDEX: &str = "err.relink_index";
 const E_UNDECLARED_KEY: &str = "err.undeclared_key";
 const E_NOT_PROGRAM_WRITABLE: &str = "err.not_program_writable";
@@ -555,7 +556,7 @@ fn archive_conflict(item: &ArchiveItem) -> PluginError {
 
 /// Riscrive i link delle proprietà verso la nota appena spostata, e rilegge le
 /// voci di `rewritten` che ha cambiato lei: quelle ancora come il registro le
-/// aspettava, e scritte senza errori.
+/// aspettava prima, e scritte.
 fn archive_property_links(
     host: &mut dyn HostApi,
     batch: &mut ArchiveBatch,
@@ -569,13 +570,12 @@ fn archive_property_links(
         let item = &batch.items[later];
         sources.contains(&item.from) && archive_unchanged(&*host, item)
     });
-    let failures = relink::rewrite_property_links(host, found, moved);
-    ours.retain(|&later| {
-        let from = &batch.items[later].from;
-        !failures.iter().any(|f| f.subject.as_ref() == Some(from))
-    });
+    let relinked = relink::rewrite_property_links(host, found, moved);
+    // Anche una nota con un link rimasto indietro, se gli altri si sono
+    // scritti: il cambiamento è nostro, non un conflitto.
+    ours.retain(|&later| relinked.written.contains(&batch.items[later].from));
     archive_refresh(&*host, batch, &ours);
-    failures
+    relinked.failures
 }
 
 /// Resume one authoritative archive batch. Only an unchanged source with an
@@ -623,7 +623,7 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                     match relink::property_links_left_behind(&*host, &item.from, &item.to) {
                         Ok(found) => report
                             .link_failures
-                            .extend(relink::rewrite_property_links(host, &found, &moved)),
+                            .extend(relink::rewrite_property_links(host, &found, &moved).failures),
                         Err(error) => report
                             .link_failures
                             .push(Failure::of(item.from.clone(), error)),
