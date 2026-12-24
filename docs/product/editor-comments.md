@@ -48,7 +48,18 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   nome», col pallino grigio. Esc chiude, e il fuoco torna dove stava.
 - Se la nota cambia mentre la discussione è aperta, la discussione segue il
   suo passo; se il commento non c'è più (cancellato, o cambiato sul disco),
-  si chiude e un avviso lo dice.
+  un avviso lo dice e la discussione si chiude. Con una risposta scritta e non
+  inviata resta aperta, così il testo si può copiare; un commento o una
+  risposta che non si possono scrivere restano nel loro campo.
+- Una risposta non inviata non va persa se si apre un'altra discussione, si
+  chiude questa o si usa «Risolvi» o «Elimina»: riaprendo la discussione (dopo
+  «Annulla», se era risolta o eliminata) torna nel suo campo, anche se la nota
+  è diventata di sola lettura. Torna alla sua discussione anche se nel frattempo
+  ne è cambiato il primo messaggio; se Fub non può dire quale sia (la sua è
+  stata tolta e ce n'è una uguale), resta in un riquadro senza commento, da
+  copiare. Esc nel campo la lascia; Esc da un pulsante o dalla nota chiude
+  soltanto il riquadro. Finché c'è, chiudere la nota, il vault o Fub si ferma
+  come con un campo aperto, e la riporta davanti.
 
 ## Scrivere un commento
 
@@ -60,7 +71,10 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   (`{==…==}{>>…<<}`). Senza selezione il commento va sul punto del cursore.
   Ctrl Invio o «Commenta» lo scrivono, e l'avviso «Commento scritto nel
   testo» mostra il pezzo di Markdown scritto (il messaggio lungo si accorcia).
-  Un clic fuori dal campo lo chiude senza scrivere, come Esc.
+  Esc lo chiude senza scrivere (fuori dal campo, con del testo, torna prima nel
+  campo), e un clic fuori fa lo stesso se è vuoto. Un
+  testo cominciato resta aperto con un avviso, anche quando si apre un'altra
+  discussione o si comincia un altro commento.
 - Una selezione su più blocchi diventa un commento sul primo blocco, e il
   primo messaggio lo dice. Nel codice e nelle formule un commento non sta: va
   su un punto, subito dopo il blocco, e il primo messaggio lo dice.
@@ -84,7 +98,8 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   Lettura non mostrano: il formato è in
   [Convenzioni delle note](../reference/note-conventions.md#larchivio-dei-risolti).
   In Scrittura l'archivio torna a vista quando il cursore ci entra; in
-  Sorgente si vede sempre.
+  Sorgente si vede sempre. Un archivio d'esempio dentro un blocco di codice è
+  testo: non si legge, non si nasconde e «Svuota i risolti» non lo tocca.
 - **Elimina** toglie tutto: segni e messaggi.
 - **Link** copia un link al punto del commento, `[[Nota#^id]]`: porta al
   blocco che contiene il commento. Se il blocco non ha ancora un id, Fub lo
@@ -187,7 +202,8 @@ Il segno, la discussione e il pannello stanno in `comments/`: `model.ts`
 (leggere le discussioni, la firma, dove va un commento nuovo), `resolve.ts`
 (Risolvi, Elimina, l'archivio), `margin.ts` (il margine, il segno nel testo,
 l'archivio nascosto), `thread.ts` (il riquadro della discussione e del primo
-messaggio), `discussions.ts` (i gesti, l'annullamento, gli avvisi; i testi
+messaggio), `spot.ts` (il posto di una discussione nel testo che cambia),
+`discussions.ts` (i gesti, l'annullamento, gli avvisi; i testi
 degli avvisi in `notice.ts`), `link.ts` (il link al commento), `count.ts` (il
 numero per la riga dei dati),
 `inspector.ts` (il pannello) e `author.ts` (la firma dalle impostazioni);
@@ -208,7 +224,5 @@ la discussione e il pannello in `theme/scrittoio/skin/document-meta.css`, compon
   statistiche toglie solo i commenti che il file salvato ha già: un commento
   appena scritto si conta coi suoi segni fino al salvataggio.
 - In Lettura un commento su un punto non ha segno: si apre dal pannello.
-- Una riga che ha la forma dell'archivio dentro un blocco di codice si legge
-  come archivio nel pannello.
 - In Vim `l` e `h` attraversano un segno nascosto un carattere alla volta (una
   coda lunga chiede decine di battute), come gli indirizzi nascosti dei link.

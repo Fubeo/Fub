@@ -12,6 +12,8 @@ import { forgetSigner } from "./author";
 import { markdownComments, type MarkdownComments } from "./discussions";
 import { parsedView } from "../test-support";
 import type { NoticeMessage } from "../../../../../ui/notify";
+import { leaveArea } from "../../../../../state/leave-pane";
+import { commitFields, fieldsHold } from "../../../../../state/open-fields";
 import { declareClipboard } from "../../../../../platform/clipboard";
 import { blockModel } from "../blocks/model";
 import { noteCommentCount, noteFactsExtensions } from "../note-facts";
@@ -26,8 +28,10 @@ vi.mock("../../../../../ui/notify", async (actual) => {
   return {
     ...real,
     // Il codice dentro un avviso si legge come testo, tra accenti gravi.
-    notify: (message: NoticeMessage, _tone: string, action?: { label: string; run: () => void }) =>
-      notices.calls.push({ message: typeof message === "string" ? message : message.map((part) => (typeof part === "string" ? part : `\`${part.code}\``)).join(""), action }),
+    notify: (message: NoticeMessage, _tone: string, action?: { label: string; run: () => void }) => {
+      notices.calls.push({ message: typeof message === "string" ? message : message.map((part) => (typeof part === "string" ? part : `\`${part.code}\``)).join(""), action });
+      return { withdraw() {} };
+    },
   };
 });
 const store = vi.hoisted(() => ({ name: "Anna Bianchi", mode: "nome", saved: [] as [string, unknown][], fail: false }));
@@ -121,6 +125,9 @@ async function settle(): Promise<void> {
 const popover = () => document.querySelector<HTMLElement>(".cm-fub-comment-popover");
 /// L'ultimo avviso.
 const last = () => notices.calls[notices.calls.length - 1]!;
+
+/// Il testo nel campo del riquadro aperto, `undefined` se è chiuso.
+const typed = () => popover()?.querySelector<HTMLTextAreaElement>(".cm-fub-comment-input")?.value;
 
 /// Scrive nel campo del riquadro aperto e invia con Mod-Invio.
 function typeAndSend(text: string): void {
@@ -315,6 +322,26 @@ describe("il primo messaggio", () => {
     typeAndSend("Ok");
     expect(dated(view.state.doc.toString())).toBe("Prima. Un {==paragrafo==}{>>@Anna Bianchi DATA: Ok<<}.\n");
   });
+
+  it("un invio che non può scrivere lascia il riquadro aperto col testo", async () => {
+    const harness = mount("Un paragrafo.\n", 3, 12);
+    const { view, comments } = harness;
+    comments.comment();
+    await settle();
+    // La nota è diventata di sola lettura mentre si scriveva.
+    harness.setReadOnly(true);
+    typeAndSend("Un pensiero lungo");
+    expect(last().message).toContain("sola lettura");
+    expect(typed()).toBe("Un pensiero lungo");
+    // Il passo non c'è più.
+    harness.setReadOnly(false);
+    const doc = view.state.doc.toString();
+    view.dispatch({ changes: { from: 3, to: 12 } });
+    typeAndSend("Un pensiero lungo");
+    expect(last().message).toContain("non c'è più");
+    expect(typed()).toBe("Un pensiero lungo");
+    expect(view.state.doc.toString()).toBe(doc.slice(0, 3) + doc.slice(12));
+  });
 });
 
 describe("la discussione", () => {
@@ -335,6 +362,316 @@ describe("la discussione", () => {
     expect(popover()!.querySelectorAll(".cm-fub-comment-message")).toHaveLength(3);
     expect(dated(last().message)).toBe("Risposta aggiunta in coda: `{>>@Anna Bianchi DATA: Fatto<<}`");
     expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it("una risposta che non si può scrivere resta nel campo", async () => {
+    const harness = mount(NOTE, 0);
+    harness.comments.open(ANCHOR);
+    await settle();
+    harness.setReadOnly(true);
+    typeAndSend("Una risposta lunga");
+    expect(last().message).toContain("sola lettura");
+    expect(typed()).toBe("Una risposta lunga");
+    harness.setReadOnly(false);
+    typeAndSend(typed()!);
+    expect(typed()).toBe("");
+    expect(harness.view.state.doc.toString()).toContain("Una risposta lunga<<}");
+  });
+
+  it("il commento tolto da fuori mentre si risponde: il riquadro resta finché c'è la risposta", async () => {
+    const { view, comments } = mount(NOTE, 0);
+    comments.open(ANCHOR);
+    await settle();
+    const input = popover()!.querySelector<HTMLTextAreaElement>(".cm-fub-comment-input")!;
+    input.value = "Una risposta lunga";
+    input.dispatchEvent(new Event("input"));
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "Riscritta.\n" } });
+    view.dispatch({ changes: { from: 0, insert: "E ancora. " } });
+    expect(notices.calls.filter((each) => each.message.includes("non c'è più"))).toHaveLength(1);
+    expect(typed()).toBe("Una risposta lunga");
+    typeAndSend("Una risposta lunga");
+    expect(notices.calls.filter((each) => each.message.includes("non c'è più"))).toHaveLength(2);
+    expect(typed()).toBe("Una risposta lunga");
+    expect(view.state.doc.toString()).toBe("E ancora. Riscritta.\n");
+  });
+
+  it("una risposta non inviata si ritrova: aperta un'altra discussione, chiuso il riquadro, dopo Risolvi e Annulla", async () => {
+    const other = "{==altro==}{>>@Eva Neri 2026-11-02 10:00: E qui?<<}";
+    const { view, comments } = mount(`${NOTE}\n${other}\n`, 0);
+    const open = async (anchor: number) => {
+      comments.open(anchor);
+      await settle();
+    };
+    const draft = (text: string) => {
+      const input = popover()!.querySelector<HTMLTextAreaElement>(".cm-fub-comment-input")!;
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    };
+    await open(ANCHOR);
+    draft("Una risposta lunga");
+    await open(view.state.doc.toString().indexOf("altro"));
+    expect(typed()).toBe("");
+    await open(ANCHOR);
+    expect(typed()).toBe("Una risposta lunga");
+    press("Risolvi");
+    last().action!.run();
+    await open(ANCHOR);
+    expect(typed()).toBe("Una risposta lunga");
+    // Inviata, non torna.
+    typeAndSend(typed()!);
+    await open(view.state.doc.toString().indexOf("altro"));
+    await open(ANCHOR);
+    expect(typed()).toBe("");
+  });
+
+  describe("il testo non inviato di un riquadro chiuso", () => {
+    const other = "{==altro==}{>>@Eva Neri 2026-11-02 10:00: E qui?<<}";
+    const TWO = `${NOTE}\n${other}\n`;
+    const OTHER = TWO.indexOf("altro");
+    const write = (text: string) => {
+      const input = popover()!.querySelector<HTMLTextAreaElement>(".cm-fub-comment-input")!;
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const escape = () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const open = async (each: Harness, anchor: number) => {
+      each.comments.open(anchor);
+      await settle();
+    };
+
+    it("in sola lettura la risposta torna nel campo, e resta anche dopo", async () => {
+      const each = mount(TWO);
+      await open(each, ANCHOR);
+      write("Una risposta lunga");
+      await open(each, OTHER);
+      each.setReadOnly(true);
+      await open(each, ANCHOR);
+      expect(typed()).toBe("Una risposta lunga");
+      await open(each, OTHER);
+      each.setReadOnly(false);
+      await open(each, ANCHOR);
+      expect(typed()).toBe("Una risposta lunga");
+    });
+
+    it("Esc nel campo lascia la risposta, come dice l'avviso", async () => {
+      const each = mount(TWO);
+      await open(each, ANCHOR);
+      write("Una risposta lunga");
+      escape();
+      expect(popover()).toBeNull();
+      expect(fieldsHold()).toBe(false);
+      await open(each, ANCHOR);
+      expect(typed()).toBe("");
+    });
+
+    it("un commento nuovo a metà resta aperto: un altro commento o una discussione non lo chiudono", async () => {
+      const each = mount(TWO, 0, 2);
+      each.comments.comment();
+      await settle();
+      write("Un pensiero lungo");
+      each.view.dispatch({ selection: { anchor: TWO.indexOf("poi"), head: TWO.indexOf("poi") + 3 } });
+      for (const ask of [() => each.comments.comment(), () => each.comments.open(ANCHOR)]) {
+        notices.calls.length = 0;
+        (document.activeElement as HTMLElement).blur();
+        ask();
+        await settle();
+        expect(typed()).toBe("Un pensiero lungo");
+        expect(document.activeElement).toBe(popover()!.querySelector(".cm-fub-comment-input"));
+        expect(notices.calls.map((call) => call.message).join()).toContain("non è ancora inviato");
+      }
+      typeAndSend("Un pensiero lungo");
+      expect(dated(each.view.state.doc.toString())).toContain("{==Il==}{>>@Anna Bianchi DATA: Un pensiero lungo<<}");
+    });
+
+    it("chi porta via la pagina o la scheda si ferma, e il testo torna nel suo campo", async () => {
+      const each = mount(TWO);
+      const pane = each.view.dom.parentElement!;
+      await open(each, ANCHOR);
+      write("Una risposta lunga");
+      await open(each, OTHER);
+      escape();
+      expect(popover()).toBeNull();
+      expect(fieldsHold()).toBe(true);
+      expect(fieldsHold(undefined, each.reading)).toBe(false);
+      expect(await leaveArea(pane)).toBe(false);
+      expect(typed()).toBe("Una risposta lunga");
+      expect(document.activeElement).toBe(popover()!.querySelector(".cm-fub-comment-input"));
+      expect(last().message).toContain("non è ancora inviato");
+      // Una seconda volta è lo stesso campo, detto una volta sola.
+      expect(await commitFields(undefined, undefined, undefined, pane)).toHaveLength(1);
+      escape();
+      expect(await leaveArea(pane)).toBe(true);
+    });
+
+    it("la discussione eliminata con la risposta a metà: la chiusura la mostra ancora", async () => {
+      const each = mount(TWO);
+      await open(each, ANCHOR);
+      write("Una risposta lunga");
+      press("Elimina");
+      expect(popover()).toBeNull();
+      expect(await leaveArea(each.view.dom.parentElement!)).toBe(false);
+      expect(typed()).toBe("Una risposta lunga");
+      expect(popover()!.querySelector(".cm-fub-comment-quote")!.textContent).toBe("passo");
+      escape();
+      expect(fieldsHold()).toBe(false);
+    });
+
+    describe("la risposta conosce la sua discussione", () => {
+      const first = "{>>@Eva Neri 2026-11-02 10:00: ok?<<}";
+      const TWINS = `{==uno==}${first} x\n\n{==due==}${first} y\n`;
+      const quote = () => popover()?.querySelector(".cm-fub-comment-quote")?.textContent;
+      const at = (each: Harness, text: string) => each.view.state.doc.toString().indexOf(text);
+      const leave = (each: Harness) => leaveArea(each.view.dom.parentElement!);
+      /// Una risposta scritta in «due», e il riquadro chiuso senza inviarla.
+      const drafted = async (doc = TWINS) => {
+        const each = mount(doc);
+        await open(each, at(each, "due"));
+        write("Per due");
+        await open(each, at(each, "uno"));
+        expect(typed()).toBe("");
+        escape();
+        return each;
+      };
+
+      it("due discussioni con lo stesso primo messaggio: la risposta torna alla sua", async () => {
+        const each = await drafted();
+        each.view.dispatch({ changes: { from: 0, insert: "Prima. " } });
+        await open(each, at(each, "uno"));
+        expect(typed()).toBe("");
+        escape();
+        expect(await leave(each)).toBe(false);
+        expect(quote()).toBe("due");
+        typeAndSend(typed()!);
+        expect(dated(each.view.state.doc.toString())).toMatch(/uno==\}\{>>[^}]*\} x\n\n\{==due==\}.*Per due<<\} y/);
+        expect(fieldsHold()).toBe(false);
+      });
+
+      it("la sua tolta dal testo: la chiusura la mostra senza commento, non sull'altra", async () => {
+        const each = await drafted();
+        const text = each.view.state.doc.toString();
+        each.view.dispatch({ changes: { from: at(each, "{==due"), to: text.length } });
+        await open(each, at(each, "uno"));
+        expect(typed()).toBe("");
+        escape();
+        expect(await leave(each)).toBe(false);
+        expect([quote(), typed()]).toEqual(["due", "Per due"]);
+        const before = each.view.state.doc.toString();
+        typeAndSend(typed()!);
+        expect(each.view.state.doc.toString()).toBe(before);
+        expect(typed()).toBe("Per due");
+      });
+
+      it("due commenti su un punto uguali, il suo tolto: non va sull'altro, nemmeno dopo Annulla", async () => {
+        const each = mount(`Uno ${first} x\n\nDue ${first} y\n`);
+        const second = at(each, "Due ") + 4;
+        await open(each, second);
+        write("Per due");
+        press("Elimina");
+        await open(each, 4);
+        expect(typed()).toBe("");
+        escape();
+        expect(await leave(each)).toBe(false);
+        expect(typed()).toBe("Per due");
+        const before = each.view.state.doc.toString();
+        typeAndSend(typed()!);
+        expect(each.view.state.doc.toString()).toBe(before);
+      });
+
+      it("tolta e rimessa, se è la sola ritrova la risposta", async () => {
+        const each = await drafted(TWINS.replace("ok?", "sì?"));
+        const from = at(each, "{==due");
+        each.view.dispatch({ changes: { from, to: each.view.state.doc.length } });
+        undo(each.view);
+        await open(each, at(each, "due"));
+        expect(typed()).toBe("Per due");
+      });
+
+      it("il primo messaggio cambiato: il riquadro aperto e la risposta messa da parte restano suoi", async () => {
+        const each = mount(TWINS);
+        await open(each, at(each, "due"));
+        write("Per due");
+        const edit = (from: string, to: string) => {
+          const start = each.view.state.doc.toString().lastIndexOf(from);
+          each.view.dispatch({ changes: { from: start, to: start + from.length, insert: to } });
+        };
+        notices.calls.length = 0;
+        edit("ok?", "va bene?");
+        expect(notices.calls).toHaveLength(0);
+        expect(popover()!.textContent).toContain("va bene?");
+        await open(each, at(each, "uno"));
+        edit("va bene?", "sicuro?");
+        await open(each, at(each, "due"));
+        expect(typed()).toBe("Per due");
+        typeAndSend(typed()!);
+        expect(dated(each.view.state.doc.toString())).toContain("sicuro?<<}{>>@Anna Bianchi DATA: Per due<<}");
+      });
+
+      it("col riquadro di un commento tolto si scrive ancora nella nota", async () => {
+        const each = mount(`${"Testo lungo. ".repeat(20)}\n\n${TWINS.replace("ok?", "sì?")}`);
+        await open(each, at(each, "due"));
+        write("Per due");
+        await open(each, at(each, "uno"));
+        each.view.dispatch({ changes: { from: 0, to: each.view.state.doc.length } });
+        expect(await leave(each)).toBe(false);
+        expect(typed()).toBe("Per due");
+        const errors: unknown[] = [];
+        const log = vi.spyOn(console, "error").mockImplementation((...args) => void errors.push(args));
+        try {
+          for (const letter of ["a", "b", "c"]) each.view.dispatch({ changes: { from: each.view.state.doc.length, insert: letter } });
+        } finally {
+          log.mockRestore();
+        }
+        expect(errors).toEqual([]);
+        expect(each.view.state.doc.toString()).toBe("abc");
+        expect(typed()).toBe("Per due");
+      });
+    });
+
+    it("Esc fuori dal campo chiude il riquadro e tiene la risposta", async () => {
+      const each = mount(TWO);
+      for (const elsewhere of [() => popover()!.querySelector<HTMLElement>(".cm-fub-comment-actions button")!.focus(), () => (document.activeElement as HTMLElement).blur()]) {
+        await open(each, ANCHOR);
+        write("Una risposta lunga");
+        elsewhere();
+        escape();
+        expect(popover()).toBeNull();
+        expect(fieldsHold()).toBe(true);
+        await open(each, ANCHOR);
+        expect(typed()).toBe("Una risposta lunga");
+      }
+    });
+
+    it("Esc fuori dal campo di un commento nuovo a metà riporta nel campo", async () => {
+      const each = mount(TWO, 0, 2);
+      each.comments.comment();
+      await settle();
+      write("Un pensiero lungo");
+      (document.activeElement as HTMLElement).blur();
+      escape();
+      expect(typed()).toBe("Un pensiero lungo");
+      expect(document.activeElement).toBe(popover()!.querySelector(".cm-fub-comment-input"));
+      escape();
+      expect(popover()).toBeNull();
+    });
+
+    it("due note con una risposta a metà: si riapre un riquadro alla volta", async () => {
+      const notes = [mount(TWO), mount(TWO)];
+      for (const each of notes) {
+        await open(each, ANCHOR);
+        write("Una risposta lunga");
+        await open(each, OTHER);
+        escape();
+      }
+      for (let left = 2; left > 0; left--) {
+        expect(await commitFields()).toHaveLength(left);
+        await settle();
+        expect(document.querySelectorAll(".cm-fub-comment-popover")).toHaveLength(1);
+        expect(typed()).toBe("Una risposta lunga");
+        escape();
+      }
+      expect(fieldsHold()).toBe(false);
+    });
   });
 
   it("«Link» copia il link al blocco del commento, scrive l'id in un passo suo e lo dice", async () => {

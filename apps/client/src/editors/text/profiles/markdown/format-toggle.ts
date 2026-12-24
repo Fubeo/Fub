@@ -24,7 +24,7 @@ import {
   Annotation, ChangeSet, EditorSelection, EditorState, type Extension, type SelectionRange, type StateCommand, type StateEffect, StateField, Text, Transaction,
 } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { blockPrefixAt } from "./block-prefix";
 import { markdownGrammar } from "./grammar";
 import { paragraphAt } from "./hidden-units";
@@ -518,6 +518,8 @@ function leafAt(state: EditorState, range: { from: number; to: number; empty: bo
   return null;
 }
 
+const CODE_NODES: ReadonlySet<string> = new Set(["InlineCode", "FencedCode", "CodeBlock"]);
+
 /// Gli elementi `element` che toccano `[from, to)`: quelli dell'albero e
 /// quelli coi tag gemelli.
 export function elementsTouching(state: EditorState, from: number, to: number, element: FormatElement): ElementMarks[] {
@@ -550,15 +552,23 @@ export function elementsTouching(state: EditorState, from: number, to: number, e
   }
   const form = element === "underline" ? SIGNS[element] : twin(element);
   if (form) {
+    // I tag scritti nel codice sono testo.
+    const coded = (pos: number): boolean => {
+      for (let at: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); at; at = at.parent) if (CODE_NODES.has(at.name)) return true;
+      return false;
+    };
     for (let line = state.doc.lineAt(from); ; line = state.doc.line(line.number + 1)) {
       // I tag uguali si annidano (`<sub><sub></sub>a</sub>`): ogni chiusura
       // va con l'ultima apertura ancora libera.
       const opened: number[] = [];
       for (let at = 0; at < line.text.length;) {
-        if (line.text.startsWith(form.open, at)) {
+        const tag = [form.open, form.close].find((one) => line.text.startsWith(one, at));
+        if (tag === undefined) at++;
+        else if (coded(line.from + at)) at += tag.length;
+        else if (tag === form.open) {
           opened.push(at);
           at += form.open.length;
-        } else if (line.text.startsWith(form.close, at)) {
+        } else {
           const open = opened.pop();
           if (open !== undefined) {
             const start = line.from + open;
@@ -566,7 +576,7 @@ export function elementsTouching(state: EditorState, from: number, to: number, e
             if (stop > from && start < to) found.push({ from: start, openTo: start + form.open.length, closeFrom: line.from + at, to: stop });
           }
           at += form.close.length;
-        } else at++;
+        }
       }
       if (line.to >= to || line.number === state.doc.lines) break;
     }

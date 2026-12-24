@@ -218,7 +218,9 @@ cambio esterno aggiorna i due rami senza aggiungere un evento locale.
 
 Prima di inviare un cambio esterno, `HistoryFootprints` conserva al massimo 512
 intervalli non vuoti e anchor di cancellazione, soltanto come coordinate UTF-16:
-non conserva testo, inversi o frame. `footprintsOverlap()` valuta il
+non conserva testo, inversi o frame. Registra anche ciò che scrivono annulla e
+ripeti, in due stati, uno per ramo: ciò che ha scritto un annulla smette di
+contare quando non resta niente da ripetere. `footprintsOverlap()` valuta il
 `ChangeDesc` reale. Quando il controllo segnala un overlap o una metadata
 sconosciuta, anche per un errore di mapping, fa eseguire a
 `resetNativeHistory()` due transazioni pubbliche

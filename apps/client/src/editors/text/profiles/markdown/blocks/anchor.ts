@@ -60,7 +60,10 @@ export function blockAnchor(state: EditorState, blocks: readonly Block[], index:
   const lone = LONE.exec(tail.text);
   if (lone && tail.from > block.from) return { fragment: `^${lone[1]}`, changes: null };
   const id = freshId(state, random);
-  return { fragment: `^${id}`, changes: { from: block.to, insert: withLineBreaks(state, `\n\n^${id}`) } };
+  // Attaccato alla riga dopo aprirebbe il suo paragrafo, e non sarebbe più un
+  // indirizzo.
+  const next = tail.number < state.doc.lines ? state.doc.line(tail.number + 1).text.trim() : "";
+  return { fragment: `^${id}`, changes: { from: block.to, insert: withLineBreaks(state, `\n\n^${id}${next === "" ? "" : "\n"}`) } };
 }
 
 /// Il link wiki al blocco, nella nota `page` (vuota: questa nota).

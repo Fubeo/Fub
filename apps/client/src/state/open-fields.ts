@@ -5,7 +5,7 @@
 // quando si chiudono (Invio, il fuoco che se ne va). Qui si dichiarano a chi
 // porta via la pagina: la chiusura, il vault, la ricarica.
 import { t } from "../i18n/strings";
-import { belongsTo } from "../kit/layers";
+import { belongsTo, openLayers } from "../kit/layers";
 import { declareTyped, setKeeper, typedForms, type TypedForm } from "../kit/typed";
 import type { Teardown } from "../ui/lifetime";
 import { notify, showBesideField } from "../ui/notify";
@@ -86,6 +86,34 @@ function unsentField(unsent: TypedForm): OpenField {
     explained: () => true,
     at: () => unsent.field(),
   };
+}
+
+/// Un testo non inviato il cui campo si è chiuso senza che chi scriveva lo
+/// lasciasse: lo tiene ancora chi lo dichiara.
+export interface KeptText {
+  name(): string;
+  holds(): boolean;
+  /// La superficie a cui appartiene, come `OpenField.at`.
+  at(): Node | null;
+  /// Riapre il campo col testo dentro, e gli dà il fuoco.
+  reopen(): void;
+}
+
+/// Dichiara un testo tenuto da parte: vale come un campo di `declareUnsent`, che
+/// chi porta via la pagina riapre per mostrarlo. Non sopra un altro riquadro col
+/// suo testo a metà, che si contenderebbe il fuoco: lì torna la volta dopo.
+export function declareKept(kept: KeptText): Teardown {
+  return declareField({
+    name: () => kept.name(),
+    holds: () => kept.holds(),
+    text: () => null,
+    commit: () => {
+      if (openLayers() === 0 || !typedForms().some((form) => form.holds())) kept.reopen();
+      throw new Error(t("document.held_unsent"));
+    },
+    explained: () => true,
+    at: () => kept.at(),
+  });
 }
 
 // Un clic fuori che non chiude (`kit/held-outside.ts`) dice ciò che direbbe la

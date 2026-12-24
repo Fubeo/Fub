@@ -172,6 +172,13 @@ describe("i comandi scritti per nome", () => {
   });
 });
 
+describe("due graffe vuote", () => {
+  it("dopo un a capo di riga `\\\\` se ne vanno insieme, dopo una barra sola no", () => {
+    expect(dropPair(s("a \\\\{|}"))).toEqual(s("a \\\\|"));
+    expect(dropPair(s("a \\{|}"))).toBeNull();
+  });
+});
+
 describe("l'incolla", () => {
   it("toglie i delimitatori di una formula", () => {
     expect(result(s("|"), insertText(s("|"), "\\(x^2\\)"))).toBe("x^2|");
@@ -182,6 +189,11 @@ describe("l'incolla", () => {
     expect(insertText(s("|"), "\\frac{a").kind).toBe("none");
     expect(insertText(s("|"), "a $ b").kind).toBe("none");
     expect(insertText(s("|"), "`a`").kind).toBe("none");
+  });
+
+  it("dopo due barre un segno è scoperto, dopo tre no", () => {
+    for (const text of ["a \\\\$ b", "a \\\\% b", "a \\\\\\"]) expect(insertText(s("|"), text).kind, text).toBe("none");
+    for (const text of ["a \\$ b", "a \\\\\\$ b", "a \\\\\\% b", "a & b \\\\"]) expect(result(s("|"), insertText(s("|"), text)), text).toBe(`${text}|`);
   });
 });
 

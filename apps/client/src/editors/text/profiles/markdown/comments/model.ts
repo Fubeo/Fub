@@ -11,6 +11,7 @@ import type { EditorState, Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { wikilink, type SyntaxForm } from "../../../../../rules/syntax";
 import { commentsDeclared, containerMath, isMathContainer, nativeInlines, writtenLink } from "../render-inline";
+import { escapePipes } from "../table-model";
 import { MARK_LEN, type CommentThread } from "./syntax";
 import { threadsIn } from "./threads";
 
@@ -179,7 +180,7 @@ export function stamp(now: Date): string {
 /// chiusura `<<}` che lo finirebbe prima; in una cella la `|` è `\|`.
 export function cleanMessage(text: string, inCell = false): string {
   let clean = oneLine(text).replace(/<<\}/g, "<< }");
-  if (inCell) clean = clean.replace(/(^|[^\\])\|/g, "$1\\|").replace(/(^|[^\\])\|/g, "$1\\|");
+  if (inCell) clean = escapePipes(clean);
   return clean;
 }
 

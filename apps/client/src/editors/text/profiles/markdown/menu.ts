@@ -6,6 +6,7 @@ import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import { scanTags } from "../../../../rules/mirrored";
+import { listItem } from "../../../../rules/syntax";
 import { containerMath, isMathContainer, mathBlock } from "./render-inline";
 import { fileText } from "../../line-breaks";
 
@@ -75,17 +76,16 @@ export function linkAt(state: EditorState, pos: number): MarkdownLinkAt | null {
   return null;
 }
 
-const TASK = /^(\s*(?:[-*+]|\d+[.)])\s+)\[([^\]\r\n])\]/;
 const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
 
 /// La casella della voce di lista sulla riga di `pos`: dove sta il suo
-/// simbolo e se è segnata.
+/// simbolo e se è segnata. La regola è quella della sintassi (`listItem`): in
+/// `- [A](https://…)` non c'è una casella, e la `A` è del collegamento.
 export function taskAt(state: EditorState, pos: number): { readonly symbol: number; readonly checked: boolean } | null {
   const line = state.doc.lineAt(pos);
-  const match = TASK.exec(line.text);
-  if (!match) return null;
-  const symbol = line.from + match[1]!.length + 1;
-  return { symbol, checked: match[2] !== " " };
+  const item = listItem(line.text);
+  if (!item || item.symbol === null || item.quote !== "") return null;
+  return { symbol: line.from + item.boxFrom + 1, checked: item.symbol !== " " };
 }
 
 /// La riga di `pos` è una voce di lista.

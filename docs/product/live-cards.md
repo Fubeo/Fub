@@ -205,6 +205,8 @@ stesso testo.
     file, con la parte e la misura dell'embed: niente si copia. Un embed che
     non si risolve resta una scheda di testo.
   - Il resto è una scheda di testo col suo Markdown com'è scritto.
+  - Un blocco toccato dalla selezione va intero (non quello di una riga al cui
+    inizio finisce), fra due selezioni resta; l'avviso conta le schede.
 - **Trascinare** un blocco su una lavagna aperta a lato lo porta lì, a
   destra di ciò che la lavagna ha: il riquadro si accende col bordo
   dell'accento e il cartellino dice «Porta sulla lavagna «…»». Con

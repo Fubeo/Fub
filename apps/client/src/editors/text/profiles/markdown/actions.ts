@@ -65,6 +65,7 @@ import {
 import { besideAddress, isAddressLine } from "./block-id";
 import { perBlock } from "./per-block";
 import { decodeDestination, escapeLinkLabel, linkDestination, normalizeLabel } from "./link-syntax";
+import { escapePipes } from "./table-model";
 import { CALLOUT_TYPES } from "./kinds";
 import { EDIT_FORMULA_ACTION, EDIT_FORMULA_CHORD, editFormulaCommand, formulaAtCursor } from "./math-open";
 import { changePageClasses, writablePageClasses } from "./page/classes";
@@ -357,36 +358,56 @@ function wrapCallout(state: EditorState, dispatch: (tr: Transaction) => void, ty
 /// nella prima.
 const insertColumns: StateCommand = (target) => columnsOf(2)(target);
 
+/// La riga vuota `line` sta dentro un blocco che comincia dopo `from`: il
+/// codice, la formula, i paragrafi di una stessa voce. Fra due voci sta fra due
+/// blocchi.
+function insideBlock(state: EditorState, line: Line, from: number): boolean {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.from, 1); node?.parent; node = node.parent) {
+    if (node.name === "BulletList" || node.name === "OrderedList") continue;
+    if (node.from >= from && node.from < line.from && node.to > line.to) return true;
+  }
+  return false;
+}
+
 /// Le colonne, almeno `count`: i blocchi scelti, e colonne vuote fino a
-/// `count`.
+/// `count`. Ogni riga fra il primo e l'ultimo blocco resta, anche quelle fra
+/// due selezioni; le righe vuote ai bordi restano fuori.
 function columnsOf(count: number): StateCommand {
   return ({ state, dispatch }) => {
-  if (state.readOnly) return false;
-  const nl = "\n";
-  const lines = selectedLines(state);
-  const first = lines[0]!;
-  const last = lines[lines.length - 1]!;
-  const chunks: string[][] = [];
-  for (const line of lines) {
-    // Un indirizzo su una riga sua resta col blocco che chiude.
-    if (isAddressLine(line.text) && chunks.length > 1) { chunks.pop(); chunks[chunks.length - 1]!.push(""); }
-    if (line.text.trim() === "") { if (chunks.length > 0 && chunks[chunks.length - 1]!.length > 0) chunks.push([]); continue; }
-    if (chunks.length === 0) chunks.push([]);
-    chunks[chunks.length - 1]!.push(line.text);
-  }
-  const blocks = chunks.filter((chunk) => chunk.length > 0);
-  if (blocks.length > 4) return false;
-  while (blocks.length < count) blocks.push([""]);
-  const column = (body: string[]) => [`> > [!column]`, ...body.map((text) => text === "" ? "> > " : `> > ${text}`)].join(nl);
-  const text = [`> [!columns]`, blocks.map(column).join(`${nl}>${nl}`)].join(nl);
-  const cursor = first.from + `> [!columns]${nl}> > [!column]${nl}> > `.length + (blocks[0]![0]?.length ?? 0);
-  dispatch(state.update({
-    changes: { from: first.from, to: last.to, insert: withLineBreaks(state, text) },
-    selection: EditorSelection.cursor(cursor),
-    scrollIntoView: true,
-    userEvent: "input",
-  }));
-  return true;
+    if (state.readOnly) return false;
+    const nl = "\n";
+    const chosen = selectedLines(state);
+    const written = chosen.filter((line) => line.text.trim() !== "");
+    const first = written[0] ?? chosen[0]!;
+    const last = written[written.length - 1] ?? first;
+    // I blocchi, e quante righe vuote precedono ognuno.
+    const blocks: { gap: number; body: string[] }[] = [];
+    let gap = 0;
+    for (let n = first.number; n <= last.number; n++) {
+      const line = state.doc.line(n);
+      const block = blocks[blocks.length - 1];
+      if (line.text.trim() === "") {
+        if (block && gap === 0 && insideBlock(state, line, first.from)) block.body.push(line.text);
+        else gap++;
+        continue;
+      }
+      // Un indirizzo su una riga sua resta col blocco che chiude.
+      if (block && (gap === 0 || isAddressLine(line.text))) block.body.push(...Array<string>(gap).fill(""), line.text);
+      else blocks.push({ gap, body: [line.text] });
+      gap = 0;
+    }
+    if (blocks.length > 4) return false;
+    while (blocks.length < count) blocks.push({ gap: 1, body: [""] });
+    const column = (body: string[]) => [`> > [!column]`, ...body.map((text) => `> > ${text}`)].join(nl);
+    const text = `> [!columns]${nl}${blocks.map(({ gap: before, body }, i) => (i === 0 ? "" : `>${nl}`.repeat(before)) + column(body)).join(nl)}`;
+    const cursor = first.from + `> [!columns]${nl}> > [!column]${nl}> > `.length + blocks[0]!.body[0]!.length;
+    dispatch(state.update({
+      changes: { from: first.from, to: last.to, insert: withLineBreaks(state, text) },
+      selection: EditorSelection.cursor(cursor),
+      scrollIntoView: true,
+      userEvent: "input",
+    }));
+    return true;
   };
 }
 
@@ -691,7 +712,7 @@ const insertTable: StateCommand = ({ state, dispatch }) => {
   const selected = state.doc.sliceString(range.from, range.to);
   const rows = selected.split(/\r?\n/).filter((row) => row.trim() !== "");
   if (!range.empty && rows.length > 0 && rows.every((row) => row.includes("\t"))) {
-    const cells = rows.map((row) => row.split("\t").map((cell) => cell.trim().replace(/\|/g, "\\|")));
+    const cells = rows.map((row) => row.split("\t").map((cell) => escapePipes(cell.trim())));
     const width = Math.max(...cells.map((row) => row.length));
     const line = (row: string[]) =>
       `| ${Array.from({ length: width }, (_, i) => row[i] ?? "").join(" | ")} |`;

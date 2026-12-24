@@ -524,6 +524,9 @@ describe("Markdown clipboard paste", () => {
     )))!;
     expect(tasks).toContain("[x] fatto");
     expect(tasks).toContain("[ ] da fare");
+    // Nel codice la barra rovesciata è un carattere: la `|` non va scoperta.
+    const code = (await markdownFromClipboard(clipboard("<table><tr><th>a</th></tr><tr><td><code>a\\|b</code></td></tr></table>")))!;
+    expect(code.trim().split("\n")[2]).toBe("| `a\\|b` |");
     // L'involucro di Google Docs non è un grassetto.
     expect(await markdownFromClipboard(clipboard(
       '<b style="font-weight:normal;" id="docs-internal-guid-1"><p>testo <b>forte</b></p></b>',

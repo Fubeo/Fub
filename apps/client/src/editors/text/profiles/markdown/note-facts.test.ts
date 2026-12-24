@@ -244,6 +244,13 @@ describe("il posto della riga a ogni battuta", () => {
     }
   });
 
+  it("tolto il titolo in cima, la riga non resta sotto un titolo che non c'è più", () => {
+    for (const insert of ["   ", "\n\n"]) {
+      const { state } = apply(factsState("# A\n\nciao"), { from: 0, to: 3, insert });
+      expect(placed(state), JSON.stringify(insert)).toEqual({ at: 0, side: -1 });
+    }
+  });
+
   it("dopo modifiche a caso è dove la mette una lettura da capo", () => {
     const base = "Prima.\n\n# Titolo\n\nTesto.\n\n## Due\n\nAltro.\n\n# Ancora\n\nFine.\n";
     const pieces = ["a", "\n", "\n\n", "# ", "## ", "```\n", "---\n", "===\n", "> ", "- ", "#", "---\ntags: [a]\n---\n"];

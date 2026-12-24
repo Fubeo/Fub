@@ -170,10 +170,16 @@ export function cellAtOffset(parsed: ParsedTable, offset: number): GridPosition 
 
 // ── Scrittura ────────────────────────────────────────────────────────────────
 
+/// Le `|` di un testo protette con `\|`: una preceduta da un numero dispari di
+/// `\` lo è già, e un'altra `\` la scoprirebbe.
+export function escapePipes(text: string): string {
+  return text.replace(/(\\*)\|/g, (run, slashes: string) => (slashes.length % 2 === 0 ? `${slashes}\\|` : run));
+}
+
 /// Il testo di una cella com'è nella sorgente: pipe protette, l'a capo come
 /// `<br>` (GFM non ha righe dentro una cella).
 export function escapeCell(text: string): string {
-  return text.replace(/\r?\n/g, "<br>").replace(/\|/g, "\\|");
+  return escapePipes(text.replace(/\r?\n/g, "<br>"));
 }
 
 /// Quante colonne occupa un testo in un carattere a larghezza fissa: i
@@ -268,6 +274,10 @@ function sameShape(parsed: TableData, next: TableData): boolean {
   return parsed.aligns.every((align, index) => align === next.aligns[index]);
 }
 
+/// Un testo che, primo sulla riga senza una pipe davanti, aprirebbe un altro
+/// blocco (una voce, un titolo, una citazione, un recinto) o non si vedrebbe.
+const NEEDS_BORDER = /^(?:$|>|#{1,6}(?:\s|$)|[-+*](?:\s|$)|\d{1,9}[.)](?:\s|$)|`{3}|~{3})/;
+
 /// Le modifiche che portano la sorgente da `parsed` a `next`, relative
 /// all'inizio della tabella, in ordine e senza sovrapposizioni.
 export function tableChanges(parsed: ParsedTable, next: TableData): TableChange[] {
@@ -285,6 +295,21 @@ export function tableChanges(parsed: ParsedTable, next: TableData): TableChange[
     // le manca: si riscrive la riga, e soltanto lei.
     if (changed.some((dirty, c) => dirty && c >= line.cells.length)) {
       changes.push({ from: line.from, to: line.to, insert: rowLine(row, line.prefix) });
+      // Un'intestazione e un delimitatore di lunghezze diverse non sono più
+      // una tabella.
+      if (r === 0) {
+        const { from, to, prefix: indent } = parsed.lines[1]!;
+        changes.push({ from, to, insert: `${indent}| ${next.aligns.map((align) => delimiterCell(align)).join(" | ")} |` });
+      }
+      return;
+    }
+    // Senza la pipe di bordo una cella vuota all'estremo della riga non c'è: la
+    // riga prende le sue pipe.
+    const last = line.cells.length - 1;
+    const bareStart = line.cells[0]!.from === line.from + line.prefix.length;
+    const bareEnd = line.cells[last]!.to === line.to;
+    if ((bareStart && changed[0] && NEEDS_BORDER.test(row[0]!.trim())) || (bareEnd && changed[last] && row[last]!.trim() === "")) {
+      changes.push({ from: line.from, to: line.to, insert: rowLine(row.slice(0, last + 1), line.prefix) });
       return;
     }
     changed.forEach((dirty, c) => {
@@ -292,8 +317,8 @@ export function tableChanges(parsed: ParsedTable, next: TableData): TableChange[
       const span = line.cells[c]!;
       const segment = parsed.source.slice(span.from, span.to);
       const content = escapeCell(row[c]!);
-      const lead = segment.trim() === "" ? " " : /^\s*/.exec(segment)![0] || " ";
-      const trail = segment.trim() === "" ? " " : /\s*$/.exec(segment)![0] || " ";
+      const lead = segment.trim() === "" ? " " : /^\s*/.exec(segment)![0] || (c === 0 && bareStart ? "" : " ");
+      const trail = segment.trim() === "" ? " " : /\s*$/.exec(segment)![0] || (c === last && bareEnd ? "" : " ");
       changes.push({ from: span.from, to: span.to, insert: content === "" ? " " : `${lead}${content}${trail}` });
     });
   });

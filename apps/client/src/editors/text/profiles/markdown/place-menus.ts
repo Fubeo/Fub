@@ -102,6 +102,7 @@ function personMenu(host: PlaceMenuHost, link: Extract<MarkdownLinkAt, { kind: "
   // Il nome come si legge: l'alias, o la pagina senza le cartelle.
   const name = link.text && link.text !== link.page ? link.text : fileName(link.page);
   const first = name.trim().split(/\s+/)[0] || name;
+  const source = host.read((state) => state.doc.sliceString(link.from, link.to));
   return {
     target: { kind: "person", name },
     context: [
@@ -112,7 +113,7 @@ function personMenu(host: PlaceMenuHost, link: Extract<MarkdownLinkAt, { kind: "
         label: t("editor_menu.person.remove"),
         icon: "fmt-clear",
         run: () => void host.write((state) =>
-          state.doc.sliceString(link.from, link.to).startsWith("[[") ? { changes: { from: link.from, to: link.to, insert: name }, userEvent: "input" } : null),
+          state.doc.sliceString(link.from, link.to) === source ? { changes: { from: link.from, to: link.to, insert: name }, userEvent: "input" } : null),
       }] : []),
     ],
     note: { kind: "note", id: host.docId() },

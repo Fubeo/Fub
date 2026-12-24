@@ -24,7 +24,8 @@ export interface TextSpan {
 const BLOCK_ID = /^[\p{L}\p{N}_-]+$/u;
 const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/// Un recinto di apici non ha altri apici sulla riga: con quelli è codice nel testo.
+const FENCE = /^ {0,3}(`{3,}(?![^\n]*`)|~{3,})/;
 const LIST_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
 const TRAILING_ID = /[ \t]\^([\p{L}\p{N}_-]+)[ \t]*$/u;
 const LONE_ID = /^[ \t]*\^([\p{L}\p{N}_-]+)[ \t]*$/u;
@@ -52,11 +53,15 @@ interface Line {
   readonly text: string;
   /// Dentro un blocco di codice recintato o nel frontmatter.
   readonly code: boolean;
+  /// La prima riga del suo recinto; assente fuori dal codice e nel frontmatter.
+  readonly fence?: number;
 }
 
 interface Heading {
   /// La prima riga del titolo (per un setext, la prima del suo paragrafo).
   readonly line: number;
+  /// L'ultima: per un setext, la sottolineatura.
+  readonly last: number;
   readonly level: number;
   readonly text: string;
 }
@@ -91,17 +96,19 @@ function markCode(lines: Line[]): Line[] {
     }
   }
   let fence: string | null = null;
+  let opened = 0;
   for (let n = start; n < out.length; n++) {
     const line = out[n]!;
     const opening = FENCE.exec(line.text);
     if (fence !== null) {
-      out[n] = { ...line, code: true };
+      out[n] = { ...line, code: true, fence: opened };
       if (opening && opening[1]![0] === fence[0] && opening[1]!.length >= fence.length && line.text.trim() === opening[1]) {
         fence = null;
       }
     } else if (opening) {
-      out[n] = { ...line, code: true };
+      out[n] = { ...line, code: true, fence: n };
       fence = opening[1]!;
+      opened = n;
     }
   }
   return out;
@@ -130,14 +137,16 @@ function headingsOf(lines: readonly Line[]): Heading[] {
     const line = lines[n]!;
     const hash = atx(line);
     if (hash) {
-      out.push({ line: n, level: hash.level, text: hash.text });
+      out.push({ line: n, last: n, level: hash.level, text: hash.text });
       continue;
     }
-    if (line.code || n === 0 || !SETEXT.test(line.text) || !paragraphLine(lines[n - 1])) continue;
+    // Una riga che ha già chiuso un titolo non fa parte di quello dopo.
+    const closed = out[out.length - 1]?.last ?? -1;
+    if (line.code || n - 1 <= closed || !SETEXT.test(line.text) || !paragraphLine(lines[n - 1])) continue;
     let first = n - 1;
-    while (first > 0 && paragraphLine(lines[first - 1]) && !out.some((h) => h.line === first - 1)) first--;
+    while (first - 1 > closed && paragraphLine(lines[first - 1])) first--;
     const text = lines.slice(first, n).map((l) => l.text.trim()).join(" ");
-    out.push({ line: first, level: line.text.trim().startsWith("=") ? 1 : 2, text });
+    out.push({ line: first, last: n, level: line.text.trim().startsWith("=") ? 1 : 2, text });
   }
   return out;
 }
@@ -212,57 +221,48 @@ function sections(lines: readonly Line[], wanted: string): TextSpan[] {
 }
 
 /// La prima riga del blocco che finisce alla riga `last`: si risale finché le
-/// righe sono piene, senza passare un titolo e fermandosi all'inizio di una
-/// voce d'elenco.
-function blockStart(lines: readonly Line[], last: number): number {
-  const end = lines[last]!;
-  if (atx(end)) return last;
-  if (end.code) {
-    // La chiusura di un recinto: il blocco è il recinto intero.
-    let first = last;
-    while (first > 0 && lines[first - 1]!.code) first--;
-    return first;
-  }
+/// righe sono piene, senza passare un titolo. Con `whole` è il blocco che chiude
+/// un elenco, una citazione o una tabella sopra un id su una riga sua; senza, ci
+/// si ferma all'inizio di una voce d'elenco. Un titolo o un recinto è intero.
+function blockStart(lines: readonly Line[], headings: ReadonlyMap<number, Heading>, last: number, whole: boolean): number {
+  const heading = headings.get(last);
+  if (heading) return heading.line;
+  const fence = lines[last]!.fence;
+  if (fence !== undefined) return fence;
   let first = last;
   while (
     first > 0 &&
-    !LIST_ITEM.test(lines[first]!.text) &&
+    (whole || !LIST_ITEM.test(lines[first]!.text)) &&
     !blank(lines[first - 1]) &&
     !lines[first - 1]!.code &&
-    atx(lines[first - 1]!) === null
+    !headings.has(first - 1)
   ) {
     first--;
   }
   return first;
 }
 
-/// Il blocco che chiude un elenco, una citazione o una tabella sopra un id su
-/// una riga sua: tutte le righe piene fino alla vuota precedente.
-function wholeBlockStart(lines: readonly Line[], last: number): number {
-  const end = lines[last]!;
-  if (end.code || atx(end)) return blockStart(lines, last);
-  let first = last;
-  while (first > 0 && !blank(lines[first - 1]) && !lines[first - 1]!.code && atx(lines[first - 1]!) === null) first--;
-  return first;
-}
-
 function blocks(lines: readonly Line[], wanted: string): TextSpan[] {
   const key = resolutionKey(wanted);
   const out: TextSpan[] = [];
+  // I titoli, per la loro ultima riga.
+  const headings = new Map(headingsOf(lines).map((heading) => [heading.last, heading]));
   lines.forEach((line, n) => {
     if (line.code) return;
     const lone = LONE_ID.exec(line.text);
     if (lone) {
       if (resolutionKey(lone[1]!) !== key) return;
-      if (n > 1 && blank(lines[n - 1]) && !blank(lines[n - 2])) {
-        out.push({ from: lines[wholeBlockStart(lines, n - 2)]!.from, to: line.to });
-      } else if (n > 0 && !blank(lines[n - 1]) && !lines[n - 1]!.code) {
-        out.push({ from: lines[blockStart(lines, n - 1)]!.from, to: line.to });
-      }
+      let last = n - 1;
+      while (last >= 0 && blank(lines[last])) last--;
+      // In cima alla nota o sotto il frontmatter non c'è un blocco a cui
+      // appartenere: l'id sta da solo.
+      const alone = last < 0 || (lines[last]!.code && lines[last]!.fence === undefined);
+      const first = alone ? n : blockStart(lines, headings, last, last < n - 1);
+      out.push({ from: lines[first]!.from, to: line.to });
       return;
     }
     const tail = TRAILING_ID.exec(line.text);
-    if (tail && resolutionKey(tail[1]!) === key) out.push({ from: lines[blockStart(lines, n)]!.from, to: line.to });
+    if (tail && resolutionKey(tail[1]!) === key) out.push({ from: lines[blockStart(lines, headings, n, false)]!.from, to: line.to });
   });
   return out;
 }

@@ -50,6 +50,34 @@ describe("l'àncora di un tratto", () => {
     expect(slice(text, "#^zz")).toBeNull();
   });
 
+  it("due titoli setext attaccati restano due, ognuno con la sua sottolineatura", () => {
+    const text = "Uno\n===\nDue\n---\nCorpo ^c\n";
+    expect(slice(text, "#Uno")).toBe("Uno\n===\nDue\n---\nCorpo ^c");
+    expect(slice(text, "#Due")).toBe("Due\n---\nCorpo ^c");
+    // Una riga di trattini sotto la sottolineatura è un filetto, non un titolo.
+    expect(slice("Uno\n===\n---\nSotto\n\n## B\n", "#Uno")).toBe("Uno\n===\n---\nSotto\n\n## B");
+    // Il blocco sotto un titolo setext non prende il titolo.
+    expect(slice(text, "#^c")).toBe("Corpo ^c");
+  });
+
+  it("tre apici con altri apici sulla riga sono codice nel testo, non un recinto", () => {
+    const text = "```foo``` nel testo.\n\n## B\n\nCorpo. ^b\n";
+    expect(slice(text, "#B")).toBe("## B\n\nCorpo. ^b");
+    expect(slice(text, "#^b")).toBe("Corpo. ^b");
+    expect(slice("~~~ a`b\n## Finto\n~~~\n", "#Finto")).toBeNull();
+  });
+
+  it("l'id su una riga sua dopo un recinto prende quel recinto e basta", () => {
+    const two = "```\na\n```\n```\nb\n```\n";
+    expect(slice(`${two}\n^c\n`, "#^c")).toBe("```\nb\n```\n\n^c");
+    // Attaccato, o staccato da più righe vuote, è lo stesso blocco.
+    expect(slice(`${two}^c\n`, "#^c")).toBe("```\nb\n```\n^c");
+    expect(slice(`${two}\n\n^c\n`, "#^c")).toBe("```\nb\n```\n\n\n^c");
+    // Le proprietà non sono un blocco: l'id resta da solo.
+    expect(slice("---\ntipo: x\n---\n\n^c\n", "#^c")).toBe("^c");
+    expect(slice("---\ntipo: x\n---\n```\na\n```\n\n^c\n", "#^c")).toBe("```\na\n```\n\n^c");
+  });
+
   it("un id dentro un blocco di codice non è un'àncora", () => {
     expect(slice("```\nx ^c\n```\n", "#^c")).toBeNull();
   });

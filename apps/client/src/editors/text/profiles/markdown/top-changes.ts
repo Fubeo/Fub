@@ -46,7 +46,9 @@ export function topChanges(tr: Transaction, before: Tree): TopChanges | null {
   let node = tree.topNode.childBefore(fromB);
   if (node?.prevSibling) node = node.prevSibling;
   node ??= tree.topNode.firstChild;
-  const start = node ? node.from : tr.state.doc.length;
+  // Senza un nodo prima, il primo può cominciare dopo la modifica: ciò che c'era
+  // nel tratto cambiato non è di prima.
+  const start = Math.min(node ? node.from : tr.state.doc.length, fromB);
   const nodes: SyntaxNode[] = [];
   for (; node; node = node.nextSibling) {
     if (node.from > toB) {

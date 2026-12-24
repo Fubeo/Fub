@@ -83,6 +83,8 @@ export interface PopoverOptions {
   dismissOnOutside?: boolean;
   /// Esc la chiude. Di serie sì.
   dismissOnEscape?: boolean;
+  /// Prima che Esc la chiuda, con chi ha il fuoco: `true` la lascia aperta.
+  keepOnEscape?: (focus: Element | null) => boolean;
   /// Alla chiusura il fuoco torna a chi l'aveva. Di serie sì.
   returnFocus?: boolean;
   /// All'apertura il fuoco entra nella superficie. Di serie sì.
@@ -357,6 +359,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
         if (event.key !== "Escape" || composingKey(event) || !isTopLayer(layer)) return;
         event.preventDefault();
         event.stopPropagation();
+        if (options.keepOnEscape?.(doc.activeElement)) return;
         close("escape");
       },
       { capture: true },
