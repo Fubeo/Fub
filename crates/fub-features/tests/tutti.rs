@@ -15,6 +15,7 @@ mod custom_blocks_e2e;
 mod data_channel_e2e;
 mod draw_export;
 mod draw_interop;
+mod draw_interop_opacity;
 mod draw_templates;
 mod first_snapshot_does_not_rewrite_the_index;
 mod folders_e2e;

@@ -1,6 +1,8 @@
 //! La differenza, prima parte: gli elementi composti, i tolti, l'ordine e i nuovi.
 
+use super::copie::{Copiato, Rimandato};
 use super::*;
+use crate::espansa::{Riscritti, Stampo};
 
 impl Lavoro<'_> {
     /// I tracciati composti fatti o sciolti dal gesto ([`Lavoro::liberati`],
@@ -440,8 +442,18 @@ impl Lavoro<'_> {
                 nei_livelli.insert(l.id, dentro);
             }
         }
+        let mut copie = Vec::new();
+        let mut rimandati: Vec<Rimandato<'_>> = Vec::new();
         for (i, l) in dopo.layers.iter().enumerate() {
             if !prima.nodi.contains_key(&l.id) {
+                if let Some(nome) = self.nome_di_prima(l) {
+                    copie.push(Copiato {
+                        nodo: l.id,
+                        originale: nome.to_string(),
+                        posto: None,
+                        id: None,
+                    });
+                }
                 self.livello_nuovo(dopo, i)?;
                 // Il contenuto di un livello nuovo: gli oggetti nuovi
                 // (Duplica livello) dentro, dopo il `g`, ciascuno col suo
@@ -462,12 +474,24 @@ impl Lavoro<'_> {
             nuovi.extend(nei_livelli.remove(&l.id).unwrap_or_default());
         }
         // Lo stampo del corpo espanso, fatto alla prima ricetta del gesto.
-        let mut stampo: Option<crate::espansa::Stampo> = None;
+        let mut stampo: Option<Stampo> = None;
+        // Se qualche oggetto nuovo è un connettore agganciato.
+        let con_i_capi = nuovi.iter().any(|(_, f, i)| copie::ha_capi(f[*i]));
         let mut k = 0;
         while k < nuovi.len() {
             let (genitore, fratelli, i) = nuovi[k].clone();
             k += 1;
             let nodo = fratelli[i];
+            // Prima dei rami, che scrivono ciascuno il suo `add`: nessuna
+            // copia resta fuori.
+            if let Some(nome) = self.nome_di_prima(nodo) {
+                copie.push(Copiato {
+                    nodo: nodo.id,
+                    originale: nome.to_string(),
+                    posto: Some(self.add.len()),
+                    id: None,
+                });
+            }
             let parent = self.genitore(genitore)?;
             let locale = self.matrice_del_genitore(genitore)?.inverse();
             if !locale.is_finite() {
@@ -495,7 +519,9 @@ impl Lavoro<'_> {
                 let pos = self.posto(genitore, &fratelli, i)?;
                 self.add.push(json!({
                     "op": "add", "parent": parent, "pos": pos,
-                    "elem": { "tag": "g", "attrs": attrs, "children": [] },
+                    "elem": {
+                        "tag": "g", "attrs": attrs, "children": self.titoli_del_nuovo(nodo, dopo)
+                    },
                 }));
                 if !di_prima {
                     let dentro = (0..figli.len()).map(|j| (Some(nodo.id), figli.clone(), j));
@@ -525,10 +551,13 @@ impl Lavoro<'_> {
                 self.ids.insert(nodo.id, id.clone());
                 self.gruppi_nuovi.insert(nodo.id, genitore);
                 let pos = self.posto(genitore, &fratelli, i)?;
-                let mut elem = json!({ "tag": "g", "attrs": { "id": id } });
-                if let Some(nome) = nome {
-                    elem["children"] = json!([{ "tag": "title", "attrs": {}, "text": nome }]);
-                }
+                let titoli = match nome {
+                    Some(nome) => vec![json!({ "tag": "title", "attrs": {}, "text": nome })],
+                    None => self.titoli_del_nuovo(nodo, dopo),
+                };
+                let mut attrs = Map::new();
+                attrs.insert("id".into(), json!(id));
+                let elem = con_figli("g", attrs, titoli);
                 self.add
                     .push(json!({ "op": "add", "parent": parent, "pos": pos, "elem": elem }));
                 if let Some(figli) = nodo.children() {
@@ -550,10 +579,12 @@ impl Lavoro<'_> {
                 attrs.insert("id".into(), json!(id));
                 attrs.extend(testo.attrs);
                 self.ids.insert(nodo.id, id);
+                let mut figli = self.titoli_del_nuovo(nodo, dopo);
+                figli.extend(testo.righe);
                 let pos = self.posto(genitore, &fratelli, i)?;
                 self.add.push(json!({
                     "op": "add", "parent": parent, "pos": pos,
-                    "elem": { "tag": "text", "attrs": attrs, "children": testo.righe },
+                    "elem": { "tag": "text", "attrs": attrs, "children": figli },
                 }));
                 continue;
             }
@@ -585,19 +616,19 @@ impl Lavoro<'_> {
                     let attrs =
                         attributi_dell_istanza(nodo, &id, locale * *xf * scala.inverse(), &rid)?;
                     self.ids.insert(nodo.id, id.clone());
+                    let figli = self.titoli_del_nuovo(nodo, dopo);
                     let pos = self.posto(genitore, &fratelli, i)?;
                     self.add.push(json!({
                         "op": "add", "parent": parent, "pos": pos,
-                        "elem": { "tag": "use", "attrs": attrs },
+                        "elem": con_figli("use", attrs, figli),
                     }));
                     continue;
                 }
             }
-            // Un oggetto riscritto tiene il suo id se è già della forma nuova.
+            // Un oggetto riscritto tiene il suo id (`differenza_riscrittura.rs`).
             let vecchio = riscritto
                 .then(|| self.elemento(nodo.id).and_then(Elemento::id_del_file))
                 .flatten()
-                .filter(|id| id::e_nuovo(id, Specie::Oggetto))
                 .map(str::to_string);
             let id = match vecchio {
                 Some(id) => id,
@@ -618,7 +649,10 @@ impl Lavoro<'_> {
                     Some(("path".to_string(), attrs))
                 }
                 None if riscritto => None,
-                None => self.scrittore.and_then(|s| s(nodo, locale)),
+                None => self
+                    .scrittore
+                    .and_then(|s| s(nodo, locale))
+                    .or_else(|| self.forma_copiata(nodo, locale, self.evenodd_dentro(genitore))),
             };
             // Un oggetto ricco, o uno riscritto, va con il corpo espanso (la
             // grafica che il motore disegna) e la sua ricetta, se nessuno dei
@@ -628,29 +662,25 @@ impl Lavoro<'_> {
                     || (ricetta::esito_albero(nodo) > Esito::Corpo
                         && !ha_pezzi_rimasti(nodo, prima, &self.assorbiti)));
             let elem_o_raw = if con_ricetta {
-                let stampo = stampo.get_or_insert_with(|| crate::espansa::Stampo::di(dopo));
-                let mut raw = stampo
-                    .corpo(nodo, locale, &id, &mut |specie| {
-                        self.id_nuovo(specie).map_err(|e| format!("{e:?}"))
-                    })
-                    .map_err(no)?
-                    .ok_or(Rifiuto::Vuoto)?;
-                pieno_nel_corpo(&mut raw, self.velati_dentro(genitore));
-                // Riscritto senza più niente che solo il motore sa dire (gli
-                // Oggetti sul tracciato espansi: lo stesso gruppo, ora
-                // semplice): il corpo basta, e la ricetta di prima cade. Un
-                // tracciato che non disegna niente la tiene: l'import non lo
-                // porterebbe.
-                if ricetta::esito_albero(nodo) > Esito::Corpo || ricetta::non_disegna(nodo) {
-                    let byte = ricetta::codifica(nodo, locale).map_err(no)?;
-                    self.ricette.nuove.push(vectorcraft_svg::recipe_element(
-                        &id,
-                        &ricetta::impronta(&raw),
-                        &byte,
-                    ));
+                let pezzi = if riscritto {
+                    self.riscritti_dentro(nodo)
+                } else {
+                    self.copia_dentro(nodo, dopo, con_i_capi, &mut copie)?
+                };
+                if !riscritto && !pezzi.is_empty() && copie::ha_capi(nodo) {
+                    rimandati.push(Rimandato {
+                        posto: self.add.len(),
+                        nodo,
+                        genitore,
+                        locale,
+                        id: id.clone(),
+                        pezzi,
+                    });
+                    json!({ "raw": "" })
+                } else {
+                    let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo));
+                    self.con_la_ricetta(stampo, nodo, genitore, locale, &id, &pezzi)?
                 }
-                self.stato_del_corpo(nodo, riscritto, &id);
-                json!({ "raw": raw })
             } else {
                 let (tag, mut attrs) = match scritto {
                     Some(e) => e,
@@ -679,7 +709,7 @@ impl Lavoro<'_> {
                 if nodo.locked {
                     attrs.insert("fub:locked".into(), json!("true"));
                 }
-                json!({ "elem": { "tag": tag, "attrs": attrs } })
+                json!({ "elem": con_figli(&tag, attrs, self.titoli_del_nuovo(nodo, dopo)) })
             };
             self.ids.insert(nodo.id, id);
             let pos = self.posto(genitore, &fratelli, i)?;
@@ -689,8 +719,58 @@ impl Lavoro<'_> {
             }
             self.add.push(op);
         }
+        for r in rimandati {
+            let nodo = self.coi_capi_delle_copie(r.nodo, &r.pezzi, &copie);
+            let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo));
+            let corpo =
+                self.con_la_ricetta(stampo, &nodo, r.genitore, r.locale, &r.id, &r.pezzi)?;
+            self.add[r.posto]["raw"] = corpo["raw"].clone();
+        }
+        self.aggancia_le_copie(&copie);
         Ok(())
     }
+
+    /// Il corpo espanso di `nodo`, per il suo `add`, e la sua ricetta.
+    fn con_la_ricetta(
+        &mut self,
+        stampo: &mut Stampo,
+        nodo: &Node,
+        genitore: Option<NodeId>,
+        locale: Affine,
+        id: &str,
+        pezzi: &Riscritti,
+    ) -> Result<Value, Rifiuto> {
+        let mut raw = stampo
+            .corpo(nodo, locale, id, pezzi, &mut |specie| {
+                self.id_nuovo(specie).map_err(|e| format!("{e:?}"))
+            })
+            .map_err(no)?
+            .ok_or(Rifiuto::Vuoto)?;
+        pieno_nel_corpo(&mut raw, self.velati_dentro(genitore));
+        // Riscritto senza più niente che solo il motore sa dire (gli Oggetti
+        // sul tracciato espansi: lo stesso gruppo, ora semplice): il corpo
+        // basta, e la ricetta di prima cade. Un tracciato che non disegna
+        // niente la tiene: l'import non lo porterebbe.
+        if ricetta::esito_albero(nodo) > Esito::Corpo || ricetta::non_disegna(nodo) {
+            let byte = ricetta::codifica(nodo, locale).map_err(no)?;
+            self.ricette.nuove.push(vectorcraft_svg::recipe_element(
+                id,
+                &ricetta::impronta(&raw),
+                &byte,
+            ));
+        }
+        self.stato_del_corpo(nodo, self.riscritti.contains(&nodo.id), id);
+        Ok(json!({ "raw": raw }))
+    }
+}
+
+/// L'`elem` con quei figli, se ce ne sono.
+fn con_figli(tag: &str, attrs: Map<String, Value>, figli: Vec<Value>) -> Value {
+    let mut elem = json!({ "tag": tag, "attrs": attrs });
+    if !figli.is_empty() {
+        elem["children"] = json!(figli);
+    }
+    elem
 }
 
 /// Le opacità del riempimento e del contorno, nell'ordine di [`Elemento::velati`].

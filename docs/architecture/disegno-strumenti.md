@@ -168,6 +168,34 @@ cosa fa del disegno:
 I test che camminano su tutti i comandi, e quindi anche su uno nuovo, sono
 `tests/uso_dei_comandi.rs` e quello della radice scalata.
 
+## Le copie degli oggetti
+
+Una copia fatta dal motore (Duplica, per esempio) che è
+l'originale mosso da una matrice prende tutti gli attributi
+che l'originale ha nel file, con un id nuovo e la sua `transform`: una freccia,
+un connettore, un poligono, una stella e un tratto di penna restano ciò che
+sono, non un tracciato qualunque (`src/differenza_copie.rs`, `forma_copiata`), e
+tengono titolo e descrizione. Se il comando cambia anche altro, l'oggetto si
+scrive come uno nuovo.
+
+Un capo agganciato passa alla copia del suo oggetto, se è stata copiata nello
+stesso comando, e se no si stacca, come fa il client (`connector-copies.ts`). Vale
+per ogni oggetto copiato, qualunque sia la strada che lo scrive: una forma, un
+gruppo, un gruppo ritagliato, un sottolivello, un'istanza di simbolo, e i pezzi
+dentro un gruppo copiato, nell'SVG e nella ricetta. L'originale non cambia.
+
+## Un gruppo riscritto intero
+
+Ciò che un `set` non può dire (l'opacità di un gruppo, uno stato della forma che
+ritaglia) fa riscrivere il gruppo intero, con la sua ricetta. Il gruppo e i pezzi
+tengono i loro id, titoli e descrizioni (`src/differenza_riscrittura.rs`), così
+connettori, `<use>` e ogni altro riferimento portano ancora a loro, anche dopo
+Annulla e Ripeti. Restano fuori la forma che ritaglia, che nel `clipPath` è un
+tracciato senza id, un pezzo che l'export fonde con un altro o non scrive (senza
+riempimento né traccia, un gruppo vuoto) e uno con attributi che il motore non
+legge (`data-*`, una classe, un commento). Il `clipPath`
+privato che nessuno nomina più se ne va.
+
 ## L'ordine dei gesti e delle risposte
 
 La risposta a un clic può arrivare quando chi disegna ha già fatto altro.

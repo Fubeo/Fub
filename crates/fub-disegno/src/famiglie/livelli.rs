@@ -273,8 +273,16 @@ impl StatoFamiglia for Stato {
             },
             // Duplica livello copia le righe che la scheda Livelli manda (anche un livello bloccato:
             // la copia resta bloccata, come in VectorCraft); senza righe il motore copierebbe il
-            // livello corrente del motore, che non è quello del client.
-            "layer.duplicate" => livelli_del_valore(copia, valore).err(),
+            // livello corrente del motore, che non è quello del client. La copia sta accanto alla riga,
+            // e un livello o un gruppo bloccato non prende niente: come Sposta con `copy`.
+            "layer.duplicate" => match livelli_del_valore(copia, valore) {
+                Ok(righe) => righe
+                    .iter()
+                    .filter_map(|&r| copia.mappa.elemento(r).and_then(|e| e.genitore))
+                    .any(|g| copia.mappa.bloccato(g))
+                    .then_some(DrawingRefusal::Locked),
+                Err(motivo) => Some(motivo),
+            },
             "layer.move" => righe_da_spostare(copia, valore),
             "layer.flatten" => livello_da_appiattire(copia, valore),
             "layer.clippingMask.toggle" => livello_che_ritaglia(copia, selezione, valore),

@@ -110,6 +110,30 @@ pub struct Elemento {
     pub velati: [bool; 2],
     /// `fill-opacity` e `stroke-opacity` come sono scritte sull'elemento.
     pub opacita: [Option<String>; 2],
+    /// Gli attributi di una forma del formato, come sono nel file: la sua
+    /// copia li porta con sé. Vuoto per ogni altro elemento.
+    pub scritti: Vec<(String, String)>,
+}
+
+/// [`Elemento::scritti`]: di una freccia, un connettore, un poligono, una
+/// stella o un tratto della penna il motore ha soltanto i punti.
+pub(crate) fn scritti(ruolo: Role, attr: &[crate::apertura::Attributo]) -> Vec<(String, String)> {
+    let forma = matches!(
+        ruolo,
+        Role::Arrow | Role::Connector | Role::Ngon | Role::Star | Role::Stroke
+    );
+    let di_una_forma = attr.iter().filter(|_| forma);
+    di_una_forma
+        .map(|a| (a.nome.clone(), a.valore.clone()))
+        .collect()
+}
+
+/// [`Elemento::propria`] dall'attributo `transform`.
+pub(crate) fn propria(attr: &[crate::apertura::Attributo]) -> Option<Affine> {
+    valore(attr, "transform").map_or(
+        Some(Affine::IDENTITY),
+        crate::apertura::leggi_trasformazione,
+    )
 }
 
 /// [`Elemento::velati`] di un elemento con `valori` nel file, dentro un
@@ -172,6 +196,70 @@ impl Elemento {
 /// perdita, perché un cambio della forma lo riscrive.
 pub(crate) const RITAGLIO_LEGATO: &str = "il ritaglio di una maschera, che la maschera riscrive";
 
+/// Un `<title>` o un `<desc>` del file.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Titolo {
+    pub tag: &'static str,
+    /// Il suo posto fra i figli elemento.
+    pub indice: usize,
+    /// Com'è scritto.
+    pub scritto: String,
+    /// Le sue parole, con le entità sciolte.
+    pub testo: String,
+}
+
+impl Titolo {
+    /// Quello scritto `scritto`, senza figli.
+    fn di(tag: &'static str, indice: usize, scritto: &str) -> Titolo {
+        let dentro = scritto
+            .split_once('>')
+            .and_then(|(_, r)| r.rsplit_once("</"))
+            .map_or("", |(parole, _)| parole);
+        let scritto = if scritto.starts_with(&format!("<{tag}")) {
+            scritto.to_string()
+        } else {
+            // Col prefisso di SVG, che altrove può mancare.
+            format!("<{tag}>{dentro}</{tag}>")
+        };
+        Titolo {
+            tag,
+            indice,
+            scritto,
+            testo: crate::apertura::sciogli(dentro),
+        }
+    }
+}
+
+/// I `<title>` e i `<desc>` primi figli dell'elemento scritto `elemento`.
+fn titoli_in_testa(elemento: &str) -> Vec<Titolo> {
+    let mut fuori = Vec::new();
+    let letto = crate::apertura::attributi(elemento, 0);
+    let dopo_il_tag = letto.and_then(|(nome, attr)| {
+        let i = attr.last().map_or(nome, |a| a.a);
+        elemento[i..].split_once('>')
+    });
+    let Some((_, mut resto)) = dopo_il_tag.filter(|(tag, _)| !tag.ends_with('/')) else {
+        return fuori;
+    };
+    'figli: loop {
+        resto = resto.trim_start();
+        for tag in ["title", "desc"] {
+            let suo = resto
+                .strip_prefix('<')
+                .and_then(|r| r.strip_prefix(tag))
+                .is_some_and(|r| r.starts_with(['>', ' ']));
+            let fine = format!("</{tag}>");
+            if let Some(a) = resto.find(&fine).filter(|_| suo) {
+                let (scritto, poi) = resto.split_at(a + fine.len());
+                fuori.push(Titolo::di(tag, fuori.len(), scritto));
+                resto = poi;
+                continue 'figli;
+            }
+        }
+        return fuori;
+    }
+}
+
 /// Oggetti del motore ↔ elementi di Fub.
 #[derive(Clone, Debug, Default)]
 pub struct Mappa {
@@ -182,6 +270,12 @@ pub struct Mappa {
     /// Ogni id del file, anche di elementi fuori dalla mappa: gli id nuovi
     /// non devono esserne uguali.
     ids: HashSet<String>,
+    /// I `<title>` e i `<desc>` di ogni elemento, per il suo percorso.
+    titoli: HashMap<Vec<usize>, Vec<Titolo>>,
+    /// Il corpo espanso di ogni oggetto con la ricetta, com'è nel file.
+    corpi: HashMap<String, String>,
+    /// Quanti figli elemento ha la radice.
+    pub(crate) figli_della_radice: usize,
     /// Le ricette del file ([`crate::ricetta`]).
     pub(crate) ricette: crate::ricetta::Ricette,
 }
@@ -260,14 +354,63 @@ impl Mappa {
             per_id,
             radici,
             ids,
+            titoli: HashMap::new(),
+            corpi: HashMap::new(),
+            figli_della_radice: 0,
             ricette: Default::default(),
         }
+    }
+
+    /// Ciò che del file serve a rimettere un oggetto riscritto al suo posto e
+    /// non è un oggetto: i titoli, i figli della radice, i testi estranei
+    /// bloccati.
+    pub(crate) fn leggi_il_resto(&mut self, testo: &str, items: &[Item], doc: &mut Document) {
+        for item in items {
+            let figli = match item {
+                Item::Element(e) => {
+                    let [da, a] = e.span.bytes;
+                    let scritto = testo.get(da..a).unwrap_or("");
+                    if let Some(id) = e.id.as_ref().filter(|id| self.ricette.applicata(id)) {
+                        self.corpi.insert(id.clone(), scritto.to_string());
+                    }
+                    if let Role::Title | Role::Desc = e.role {
+                        if let Some((k, sopra)) = e.path.split_last() {
+                            let suoi = self.titoli.entry(sopra.to_vec()).or_default();
+                            suoi.push(Titolo::di(e.tag, *k, scritto));
+                        }
+                    } else if e.title.is_some() || scritto.contains("<desc") {
+                        // Quelli di una forma o di un testo la scena non li
+                        // elenca.
+                        if !matches!(e.tag, "svg" | "g" | "a" | "defs") {
+                            self.titoli.insert(e.path.clone(), titoli_in_testa(scritto));
+                        }
+                    }
+                    e.path.first().map_or(0, |k| k + 1)
+                }
+                Item::Foreign(f) if f.parent_path.as_ref().is_some_and(Vec::is_empty) => {
+                    f.elements[1]
+                }
+                _ => 0,
+            };
+            self.figli_della_radice = self.figli_della_radice.max(figli);
+        }
+        self.testi_bloccati(testo, items, doc);
+    }
+
+    /// Il corpo dell'elemento `id`, se ha una ricetta applicata.
+    pub(crate) fn corpo(&self, id: &str) -> Option<&str> {
+        self.corpi.get(id).map(String::as_str)
+    }
+
+    /// I titoli dell'elemento `percorso`.
+    pub(crate) fn titoli(&self, percorso: &[usize]) -> &[Titolo] {
+        self.titoli.get(percorso).map_or(&[], Vec::as_slice)
     }
 
     /// Blocca nel motore i testi con un id che il file dice bloccati ma che per Fub sono estranei
     /// (un `<text>` senza `<tspan>`): fuori dalla mappa nessun altro li blocca, e un gruppo
     /// riscritto con la sua ricetta perderebbe il blocco.
-    pub(crate) fn testi_bloccati(&self, testo: &str, items: &[Item], doc: &mut Document) {
+    fn testi_bloccati(&self, testo: &str, items: &[Item], doc: &mut Document) {
         let mut nomi = HashSet::new();
         for item in items {
             let Item::Foreign(f) = item else { continue };
@@ -340,7 +483,12 @@ impl Mappa {
                 .collect();
             let figli: Vec<(usize, usize)> = (0..self.elementi.len())
                 .filter(|j| self.elementi[*j].genitore == Some(i))
-                .filter_map(|j| Some((j, *self.elementi[j].percorso.last()?)))
+                .filter_map(|j| {
+                    // Un titolo non è un pezzo.
+                    let (k, sopra) = self.elementi[j].percorso.split_last()?;
+                    let prima = self.titoli(sopra).iter().filter(|t| t.indice < *k);
+                    Some((j, k - prima.count()))
+                })
                 .collect();
             if figli.iter().any(|(_, k)| *k >= pezzi.len()) {
                 continue;

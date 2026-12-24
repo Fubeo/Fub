@@ -329,6 +329,12 @@ fn canonicalizza(ops: &mut Value) {
                 } else if let Some(n) = s.strip_prefix('#').and_then(|id| mappa.get(id)) {
                     // Un riferimento nudo, come `href` del testo su tracciato.
                     *s = format!("#{n}");
+                } else if let Some((n, lato)) = s
+                    .split_once(' ')
+                    .and_then(|(id, lato)| Some((mappa.get(id)?, lato)))
+                {
+                    // Il capo di un connettore: `id lato`.
+                    *s = format!("{n} {lato}");
                 } else if s.starts_with("url(#") && !s.contains('<') {
                     // Un colore legato a un campione: `url(#id) #hex`.
                     for (vecchio, nuovo) in mappa {
@@ -338,11 +344,19 @@ fn canonicalizza(ops: &mut Value) {
                     // XML: l'attributo `id="…"`, il riferimento `url(#…)` o
                     // `href="#…"`, e `for="…"` della ricetta (il metadato che dice
                     // a quale elemento appartiene).
-                    *s = senza_sigillo(s);
+                    *s = capi_nelle_ricette(&senza_sigillo(s), mappa);
                     for (vecchio, nuovo) in mappa {
                         *s = s
                             .replace(&format!("id=\"{vecchio}\""), &format!("id=\"{nuovo}\""))
                             .replace(&format!("for=\"{vecchio}\""), &format!("for=\"{nuovo}\""))
+                            .replace(
+                                &format!("fub:from=\"{vecchio} "),
+                                &format!("fub:from=\"{nuovo} "),
+                            )
+                            .replace(
+                                &format!("fub:to=\"{vecchio} "),
+                                &format!("fub:to=\"{nuovo} "),
+                            )
                             .replace(&format!("url(#{vecchio})"), &format!("url(#{nuovo})"))
                             .replace(
                                 &format!("href=\"#{vecchio}\""),
@@ -357,6 +371,27 @@ fn canonicalizza(ops: &mut Value) {
         }
     }
     rinomina(ops, &mappa);
+}
+
+/// I capi dei connettori dentro le ricette di `xml`, coi nomi di `mappa`.
+fn capi_nelle_ricette(xml: &str, mappa: &HashMap<String, String>) -> String {
+    let Some((testo, lette)) = ricette(xml) else {
+        return xml.to_string();
+    };
+    let mut pezzi = testo.split("@ricetta");
+    let mut out = pezzi.next().unwrap_or_default().to_string();
+    for (letta, dopo) in lette.iter().zip(pezzi) {
+        let mut json = letta.to_string();
+        for (vecchio, nuovo) in mappa {
+            json = json.replace(
+                &format!("\"value\":\"{vecchio} "),
+                &format!("\"value\":\"{nuovo} "),
+            );
+        }
+        out += &vectorcraft_svg::base64_encode(json.as_bytes());
+        out += dopo;
+    }
+    out
 }
 
 /// Il sigillo di una ricetta (`hash="…"`) cambia da una prova all'altra con

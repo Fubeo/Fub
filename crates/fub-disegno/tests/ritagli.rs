@@ -26,7 +26,7 @@ use serde_json::{json, Value};
 /// Due quadrati (`oa1a1a1a1`, `oe5e5e5e5`), un'ellisse sopra
 /// (`ob2b2b2b2`), un quadrato verde (`oc3c3c3c3`) e un testo in cima
 /// (`od4d4d4d4`).
-const RITAGLIO: &str = include_str!("famiglie/tracciati/ritaglio.svg");
+pub(crate) const RITAGLIO: &str = include_str!("famiglie/tracciati/ritaglio.svg");
 /// Il gruppo `og1g1g1g1` ritagliato da un cerchio in `<defs>`, come lo
 /// scrive Inkscape.
 const INKSCAPE: &str = include_str!("famiglie/tracciati/ritaglio-inkscape.svg");
@@ -35,7 +35,7 @@ const SULL_OGGETTO: &str = include_str!("famiglie/tracciati/ritaglio-sull-oggett
 /// Tre tracciati aperti e uno chiuso, per Media.
 const MEDIA: &str = include_str!("famiglie/tracciati/media.svg");
 
-fn motore() -> Arc<Disegni> {
+pub(crate) fn motore() -> Arc<Disegni> {
     let ds = disegni();
     ds.filtra(Filtro::Tutte);
     ds
@@ -43,7 +43,7 @@ fn motore() -> Arc<Disegni> {
 
 /// Apre il disegno: le sole perdite ammesse sono le risorse in `<defs>`
 /// (il `clipPath`), che l'apertura dice e tiene byte per byte.
-fn apri(ds: &Arc<Disegni>, testo: &str) -> Disegno {
+pub(crate) fn apri(ds: &Arc<Disegni>, testo: &str) -> Disegno {
     let (d, aperto) = Disegno::apri_con(ds, testo).expect("il disegno si apre");
     for p in &aperto.losses {
         let detto = format!("{p:?}");
@@ -55,7 +55,7 @@ fn apri(ds: &Arc<Disegni>, testo: &str) -> Disegno {
     d
 }
 
-fn comando(d: &mut Disegno, id: &str, scelti: &[&str], valore: Value) -> DrawingOutcome {
+pub(crate) fn comando(d: &mut Disegno, id: &str, scelti: &[&str], valore: Value) -> DrawingOutcome {
     d.comando(DrawingCommandRequest {
         revision: d.revisione(),
         id: format!("disegno.{id}"),
@@ -81,21 +81,23 @@ fn spenta(d: &Disegno, id: &str, scelti: &[&str]) -> Option<DrawingDisabledReaso
     info.disabled_reason
 }
 
-fn un_passo(esito: &DrawingOutcome) -> Value {
+pub(crate) fn un_passo(esito: &DrawingOutcome) -> Value {
     assert!(esito.refused.is_none(), "rifiutato: {esito:?}");
     let ops = ops_di(esito);
     let elenco = ops.as_array().expect("ops in un elenco");
     assert_eq!(elenco.len(), 1, "più di un passo: {ops}");
     // Un passo: un `batch`, o una sola operazione.
     assert!(
-        elenco[0]["op"] == "batch" || elenco[0]["op"] == "set",
+        ["batch", "set", "add"]
+            .iter()
+            .any(|op| elenco[0]["op"] == *op),
         "non è un passo solo: {ops}"
     );
     ops
 }
 
 /// L'id dell'elemento che porta `clip-path="url(#…)"` nel testo.
-fn gruppo_ritagliato(testo: &str) -> String {
+pub(crate) fn gruppo_ritagliato(testo: &str) -> String {
     let prima = testo
         .split("clip-path=\"url(#")
         .next()
@@ -347,7 +349,7 @@ fn media_e_unisci_unisce_due_estremi_o_dice_perche() {
 }
 
 /// L'id della forma dentro il `clipPath` del testo.
-fn forma_del_ritaglio(testo: &str) -> String {
+pub(crate) fn forma_del_ritaglio(testo: &str) -> String {
     let dentro = testo.split("<clipPath ").nth(1).expect("un clipPath");
     let forma = dentro.split('>').nth(1).expect("una forma");
     forma

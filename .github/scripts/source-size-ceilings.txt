@@ -59,7 +59,7 @@
 1926 crates/fub-features/src/backlinks.rs
 1971 crates/fub-features/src/base.rs
 1680 crates/fub-features/src/draw/create.rs
-2039 crates/fub-features/src/draw/interop.rs
+1993 crates/fub-features/src/draw/interop.rs
 1849 crates/fub-features/tests/commands_e2e.rs
 2330 crates/fub-features/tests/lavagna.rs
 1612 crates/fub-features/tests/properties_view_e2e.rs

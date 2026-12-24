@@ -33,7 +33,8 @@ use vectorcraft_doc::{Appearance, Node, NodeId, NodeKind};
 use vectorcraft_geom::{Affine, FillRule};
 
 use super::{
-    elem, no, proprieta_uguali, scrivi_d, tracciato_composto, trasformato, Lavoro, Rifiuto,
+    adatta, elem, mosso_da, no, nodi_vicini, proprieta_uguali, scrivi_d, tracciato_composto,
+    trasformato, Lavoro, Rifiuto,
 };
 use crate::id::Specie;
 use crate::mappa::{Elemento, Posti};
@@ -132,6 +133,23 @@ impl Lavoro<'_> {
         b: &Node,
         a: &Node,
     ) -> Result<(), Rifiuto> {
+        // Di una forma che ritaglia il file tiene solo la geometria (formato
+        // della scena, «Ritagli e maschere»): colore, opacità, nome,
+        // visibilità e blocco li tiene la ricetta del gruppo, riscritto intero
+        // ([`Lavoro::confronta`]); un livello non ce l'ha, e rifiuta. Lo
+        // spessore che segue la scala viene con la geometria.
+        let solo_la_forma = |prima: Node| {
+            let mut c = prima;
+            c.kind = a.kind.clone();
+            c.bbox_angle = a.bbox_angle;
+            nodi_vicini(&c, a)
+        };
+        let scalata = || adatta(b, a).and_then(|m| mosso_da(b, m, true));
+        if !solo_la_forma(b.clone()) && !scalata().is_some_and(solo_la_forma) {
+            return Err(no(
+                "la forma che ritaglia tiene solo la sua geometria: colore, opacità, visibilità e blocco si danno alla maschera",
+            ));
+        }
         let gruppo = e
             .genitore
             .and_then(|i| self.copia.mappa.elemento(i))

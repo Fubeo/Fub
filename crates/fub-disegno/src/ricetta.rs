@@ -29,7 +29,7 @@
 //! collegamento a un file o un simbolo o un motivo che il documento non ha la
 //! fanno rifiutare, così nessun percorso del disco arriva al motore.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 
 use fub_scene::Item;
@@ -997,6 +997,45 @@ fn senza_file(byte: &[u8]) -> Result<(), Rifiutata> {
         // Un JSON che non si legge lo dice `node_from_recipe`.
         _ => Ok(()),
     }
+}
+
+/// I simboli che usano le ricette di `testo` che valgono ancora, col nome che
+/// hanno nel motore. L'import legge un simbolo d'altri soltanto se un `<use>`
+/// lo mostra, e l'arte espansa di una ricetta non ne ha
+/// ([`crate::simboli::usi_provvisori`]).
+pub(crate) fn simboli_usati(testo: &str, items: &[Item]) -> BTreeSet<String> {
+    let mut nomi = BTreeSet::new();
+    let voci = vectorcraft_svg::recipes(testo);
+    if voci.is_empty() || voci.len() > MAX_RICETTE || !testo.contains("<symbol") {
+        return nomi;
+    }
+    let corpi: HashMap<&str, &str> = items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Element(e) => {
+                let [da, a] = e.span.bytes;
+                Some((e.id.as_deref()?, testo.get(da..a)?))
+            }
+            _ => None,
+        })
+        .collect();
+    for v in &voci {
+        let corpo = corpi.get(v.for_id.as_str());
+        if corpo.map(|c| impronta(c)) != v.hash {
+            continue;
+        }
+        let letto = v
+            .bytes()
+            .and_then(|b| vectorcraft_svg::node_from_recipe(&b).ok());
+        let mut coda: Vec<&Node> = letto.iter().collect();
+        while let Some(n) = coda.pop() {
+            if let NodeKind::SymbolInstance { symbol, .. } = &n.kind {
+                nomi.insert(symbol.clone());
+            }
+            coda.extend(n.children().into_iter().flatten().map(|c| c.as_ref()));
+        }
+    }
+    nomi
 }
 
 /// Rifiuta una ricetta che usa un simbolo o un motivo che il documento non ha.

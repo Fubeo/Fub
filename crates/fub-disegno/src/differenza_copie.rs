@@ -1,0 +1,340 @@
+//! La copia di una forma del formato: una freccia, un connettore, un
+//! poligono, una stella o un tratto della penna che un comando duplica.
+//!
+//! Il motore ne tiene i punti, e l'oggetto nuovo, scritto dai soli punti,
+//! sarebbe un tracciato qualunque: niente `fub:shape`, niente campioni della
+//! penna. La copia dice invece le stesse cose dell'originale: gli attributi
+//! del suo elemento, un id nuovo e la `transform` del posto nuovo.
+//!
+//! - **Una copia è uguale all'originale**, mossa da una matrice: punti e
+//!   aspetto tornano con quelli che il motore ha dato alla copia. Se il
+//!   comando cambia altro, l'oggetto si scrive come ogni altro nuovo.
+//! - **I capi di un connettore seguono la copia**, con le regole del client
+//!   (`connector-copies.ts`): `fub:from` e `fub:to` nominano la copia
+//!   dell'oggetto a cui è agganciato, se è copiato nello stesso comando, e se
+//!   no si tolgono. Un valore fuori dalla grammatica resta com'è.
+
+use super::*;
+use crate::espansa::Riscritti;
+use vectorcraft_doc::ForeignAttribute;
+
+/// Gli attributi dell'originale che una copia non porta: chi scrive l'oggetto
+/// nuovo li mette da sé.
+const DELL_ORIGINALE: [&str; 5] = ["id", "transform", "display", "fub:locked", "fub:guide"];
+
+const CAPI: [&str; 2] = ["fub:from", "fub:to"];
+
+/// Un oggetto nuovo copiato da un altro.
+pub(super) struct Copiato {
+    pub nodo: NodeId,
+    /// L'id nel file dell'oggetto di cui è la copia.
+    pub originale: String,
+    /// Il posto del suo `add` fra quelli del gesto.
+    pub posto: Option<usize>,
+    /// Il suo id, se sta in un corpo espanso: di un altro lo dice
+    /// [`Lavoro::ids`].
+    pub id: Option<String>,
+}
+
+/// Le copie di ogni oggetto del file, nell'ordine in cui si scrivono.
+type PerId<'a> = HashMap<&'a str, Vec<&'a str>>;
+
+/// Un corpo espanso che si scrive quando ogni copia ha il suo id: dentro ci
+/// sono capi di connettori.
+pub(super) struct Rimandato<'a> {
+    pub posto: usize,
+    pub nodo: &'a Node,
+    pub genitore: Option<NodeId>,
+    pub locale: Affine,
+    pub id: String,
+    pub pezzi: Riscritti,
+}
+
+impl Lavoro<'_> {
+    /// L'elemento di Fub di cui `nodo`, nuovo, è una copia: il motore gli
+    /// lascia il nome, che è l'id del file.
+    fn originale(&self, nodo: &Node) -> Option<&Elemento> {
+        let mappa = &self.copia.mappa;
+        mappa.elemento(mappa.dell_id(self.nome_di_prima(nodo)?)?)
+    }
+
+    /// Il nome di `nodo`, se è un id del file. Alla copia di un livello il
+    /// motore aggiunge « copy».
+    pub(super) fn nome_di_prima<'n>(&self, nodo: &'n Node) -> Option<&'n str> {
+        let nome = nodo.name.as_deref()?;
+        [Some(nome), nome.strip_suffix(" copy")]
+            .into_iter()
+            .flatten()
+            .find(|nome| self.copia.mappa.dell_id(nome).is_some())
+    }
+
+    /// L'oggetto di cui `nodo`, nuovo, è una copia, se il comando l'ha
+    /// lasciato dov'era e com'era: un pezzo di un oggetto diviso ha lo stesso
+    /// nome e non è una copia.
+    fn copiato(&self, nodo: &Node, dopo: &Document) -> Option<(&Elemento, &Node)> {
+        let e = self.originale(nodo)?;
+        let prima = self.copia.documento.node(e.nodo?)?;
+        let resta = dopo.node(prima.id)?;
+        (resta.id != nodo.id && resta == prima).then_some((e, prima))
+    }
+
+    /// I titoli di `nodo` come figli di un `elem`: i suoi, o quelli
+    /// dell'oggetto di cui è una copia.
+    pub(super) fn titoli_del_nuovo(&self, nodo: &Node, dopo: &Document) -> Vec<Value> {
+        self.elemento(nodo.id)
+            .or_else(|| self.copiato(nodo, dopo).map(|(e, _)| e))
+            .map(|e| self.titoli_dell_elemento(e))
+            .unwrap_or_default()
+    }
+
+    /// I pezzi di `nodo`, copia di un oggetto, per il corpo espanso: i titoli
+    /// dell'originale, e id nuovi. Con `nominati` ogni pezzo riceve il suo
+    /// qui, ed entra fra le `copie`: un connettore copiato lo può nominare.
+    pub(super) fn copia_dentro(
+        &mut self,
+        nodo: &Node,
+        dopo: &Document,
+        nominati: bool,
+        copie: &mut Vec<Copiato>,
+    ) -> Result<Riscritti, Rifiuto> {
+        let Some((_, prima)) = self.copiato(nodo, dopo) else {
+            return Ok(Riscritti::new());
+        };
+        let (mut di_prima, mut nuovi) = (vec![prima.id], vec![nodo.id]);
+        riscrittura_intera::numera(prima, &mut di_prima);
+        riscrittura_intera::numera(nodo, &mut nuovi);
+        if di_prima.len() != nuovi.len() {
+            return Ok(Riscritti::new());
+        }
+        let mut pezzi = self.riscritti_dentro(prima);
+        let mut fuori = Riscritti::new();
+        for (prima, nuovo) in di_prima.iter().zip(nuovi) {
+            let Some(mut pezzo) = pezzi.remove(prima) else {
+                continue;
+            };
+            let originale = pezzo.id.take().filter(|_| nominati && nuovo != nodo.id);
+            if let Some(originale) = originale {
+                let id = self.id_nuovo(Specie::Oggetto)?;
+                pezzo.id = Some(id.clone());
+                copie.push(Copiato {
+                    nodo: nuovo,
+                    originale,
+                    posto: None,
+                    id: Some(id),
+                });
+            }
+            if pezzo.id.is_some() || !pezzo.titoli.is_empty() {
+                fuori.insert(nuovo, pezzo);
+            }
+        }
+        Ok(fuori)
+    }
+
+    /// Il `<path>` di `nodo`, copia di una forma del formato, in un genitore
+    /// che ha `locale` come inversa della sua matrice.
+    pub(super) fn forma_copiata(
+        &self,
+        nodo: &Node,
+        locale: Affine,
+        evenodd_genitore: bool,
+    ) -> Option<(String, Map<String, Value>)> {
+        let e = self.originale(nodo).filter(|e| !e.scritti.is_empty())?;
+        if self.copia.mappa.ricette.applicata(e.id_del_file()?) {
+            return None;
+        }
+        let prima = self.copia.documento.node(e.nodo?)?;
+        let (m, con_tratti) = copia_mossa(prima, nodo)?;
+        let nello_spazio = m * e.ctm()?;
+        let t = locale * nello_spazio;
+        let dal_documento = nello_spazio.inverse();
+        if !t.is_finite() || !dal_documento.is_finite() {
+            return None;
+        }
+        let ha = |nome: &str| e.scritti.iter().any(|(n, _)| n == nome);
+
+        // Ciò che l'originale eredita la copia lo scrive: può nascere in un
+        // altro genitore. Una sfumatura dell'originale è già nei suoi attributi.
+        let mut solo = nodo.clone();
+        if let Some(f) = solo.appearance.fill_mut() {
+            if ha("fill") && matches!(f.paint, Paint::Gradient(_)) {
+                f.paint = Paint::None;
+            }
+        }
+        if let Some(s) = solo.appearance.stroke_mut() {
+            if ha("stroke") && matches!(s.paint, Paint::Gradient(_)) {
+                s.paint = Paint::None;
+            }
+        }
+        let mut attrs = Map::new();
+        scrivi_aspetto(&solo, dal_documento, "path", &self.riferimenti, &mut attrs).ok()?;
+        if e.evenodd != evenodd_genitore {
+            let regola = if e.evenodd { "evenodd" } else { "nonzero" };
+            attrs.insert("fill-rule".into(), json!(regola));
+        }
+        let spessore = attrs.get("stroke-width").cloned();
+        for (nome, valore) in &e.scritti {
+            if !DELL_ORIGINALE.contains(&nome.as_str()) {
+                attrs.insert(nome.clone(), json!(valore));
+            }
+        }
+        // Uno spessore che non ha seguito la scala è un numero nuovo. Il
+        // tratteggio e uno `style` non lo seguono.
+        if !con_tratti {
+            if ha("style") || ha("stroke-dasharray") {
+                return None;
+            }
+            attrs.insert("stroke-width".into(), spessore?);
+        }
+        if !vicina_all_identita(t) {
+            let g = locale.inverse();
+            attrs.insert(
+                "transform".into(),
+                json!(scrivi_trasformazione(t, g, nodo, 0.01)),
+            );
+        }
+        Some(("path".into(), attrs))
+    }
+
+    fn per_id<'a>(&'a self, copie: &'a [Copiato]) -> PerId<'a> {
+        let mut per_id = PerId::new();
+        for c in copie {
+            if let Some(id) = c.id.as_ref().or_else(|| self.ids.get(&c.nodo)) {
+                per_id.entry(&c.originale).or_default().push(id);
+            }
+        }
+        per_id
+    }
+
+    /// Rivolge alle copie i capi dei connettori copiati, quando ogni oggetto
+    /// nuovo ha il suo id: `copie` sono gli oggetti nuovi nell'ordine in cui
+    /// si scrivono. La copia numero `k` di un connettore si aggancia alla
+    /// copia numero `k` dell'oggetto.
+    pub(super) fn aggancia_le_copie(&mut self, copie: &[Copiato]) {
+        let mut add = std::mem::take(&mut self.add);
+        let per_id = self.per_id(copie);
+        for c in copie {
+            let Some(attrs) = c
+                .posto
+                .and_then(|posto| add.get_mut(posto)?.pointer_mut("/elem/attrs"))
+                .and_then(Value::as_object_mut)
+            else {
+                continue;
+            };
+            let k = self.ids.get(&c.nodo).and_then(|id| numero(&per_id, c, id));
+            for capo in CAPI {
+                let Some(valore) = attrs.get(capo).and_then(Value::as_str) else {
+                    continue;
+                };
+                match capo_della_copia(valore, |id| per_id.get(id)?.get(k?).copied()) {
+                    Some(nuovo) => attrs.insert(capo.into(), json!(nuovo)),
+                    None => attrs.remove(capo),
+                };
+            }
+        }
+        self.add = add;
+    }
+
+    /// `nodo`, copia di un oggetto con la ricetta, coi capi dei connettori
+    /// dentro rivolti ai suoi pezzi, o alle altre copie dello stesso gesto.
+    pub(super) fn coi_capi_delle_copie(
+        &self,
+        nodo: &Node,
+        pezzi: &Riscritti,
+        copie: &[Copiato],
+    ) -> Node {
+        let per_id = self.per_id(copie);
+        let k = copie
+            .iter()
+            .find(|c| c.nodo == nodo.id)
+            .and_then(|c| numero(&per_id, c, self.ids.get(&nodo.id)?));
+        let suoi: HashMap<&str, &str> = copie
+            .iter()
+            .filter(|c| pezzi.contains_key(&c.nodo))
+            .filter_map(|c| Some((c.originale.as_str(), c.id.as_deref()?)))
+            .collect();
+        let mut nuovo = nodo.clone();
+        cambia_i_capi(&mut nuovo, &|id| {
+            let suo = suoi.get(id).copied();
+            suo.or_else(|| per_id.get(id)?.get(k?).copied())
+        });
+        nuovo
+    }
+}
+
+/// Quale copia dello stesso oggetto è `c`, che ha l'id `id`.
+fn numero(per_id: &PerId<'_>, c: &Copiato, id: &str) -> Option<usize> {
+    let copie = per_id.get(c.originale.as_str())?;
+    copie.iter().position(|x| *x == id)
+}
+
+/// Il capo `valore` rivolto alla copia del suo oggetto, che `copia` dà dal suo
+/// id; `None` se l'oggetto non è copiato.
+fn capo_della_copia<'a>(valore: &str, copia: impl Fn(&str) -> Option<&'a str>) -> Option<String> {
+    match fub_scene::connectors::read_connector_end(valore) {
+        Some(letto) => copia(&letto.id).map(|id| valore.replacen(&letto.id, id, 1)),
+        None => Some(valore.to_string()),
+    }
+}
+
+fn e_un_capo(a: &ForeignAttribute) -> bool {
+    a.ns == fub_scene::FUB_NS && matches!(a.name.as_str(), "from" | "to")
+}
+
+/// Se `n`, o un oggetto dentro, è un connettore agganciato.
+pub(super) fn ha_capi(n: &Node) -> bool {
+    let suoi = n.extras().attrs.as_deref();
+    suoi.is_some_and(|x| x.foreign.iter().any(e_un_capo))
+        || n.children().into_iter().flatten().any(|c| ha_capi(c))
+}
+
+fn cambia_i_capi<'a>(n: &mut Node, copia: &dyn Fn(&str) -> Option<&'a str>) {
+    if !ha_capi(n) {
+        return;
+    }
+    n.edit_attrs(|x| {
+        x.foreign.retain_mut(|a| {
+            if !e_un_capo(a) {
+                return true;
+            }
+            let nuovo = capo_della_copia(&a.value, copia);
+            if let Some(nuovo) = &nuovo {
+                a.value = nuovo.clone();
+            }
+            nuovo.is_some()
+        })
+    });
+    for c in n.children_mut().into_iter().flatten() {
+        cambia_i_capi(Arc::make_mut(c), copia);
+    }
+}
+
+/// La matrice che porta `prima` su `copia`, se `copia` è `prima` mosso e
+/// niente altro, e se i tratti hanno seguito la scala.
+fn copia_mossa(prima: &Node, copia: &Node) -> Option<(Affine, bool)> {
+    let m = adatta(prima, copia)
+        .filter(|m| m.determinant().abs() > 1e-9)
+        .or_else(|| retta_mossa(prima, copia))?;
+    [true, false].into_iter().find_map(|tratti| {
+        let mut mosso = mosso_da(prima, m, tratti)?;
+        if let (Some((a, ra)), Some((b, rb))) =
+            (tracciato_composto(&mosso), tracciato_composto(copia))
+        {
+            // I sottotracciati hanno id loro, che non si scrivono.
+            let uguali = ra == rb
+                && json_vicini(
+                    &serde_json::to_value(&a).ok()?,
+                    &serde_json::to_value(&b).ok()?,
+                );
+            if let (true, Some(di_ora), Some(figli)) =
+                (uguali, copia.children(), mosso.children_mut())
+            {
+                *figli = di_ora.to_vec();
+            }
+        }
+        mosso.id = copia.id;
+        mosso.locked = copia.locked;
+        mosso.visible = copia.visible;
+        mosso.bbox_angle = copia.bbox_angle;
+        nodi_vicini(&mosso, copia).then_some((m, tratti))
+    })
+}

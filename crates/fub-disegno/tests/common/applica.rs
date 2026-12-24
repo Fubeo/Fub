@@ -68,7 +68,8 @@ fn dentro(testo: &str, genitore: &str) -> Result<(usize, usize), String> {
 /// `destination`, ramo `first`): dopo il titolo, i metadati, le descrizioni, le `defs` e le carte o le
 /// tavole (`fub:role="paper"` o `"board"`) che stanno in testa. Un `first` sulla radice si mette dopo
 /// l'ultimo di questi, come nel client: il `metadata` della ricetta viene dopo la carta, non prima.
-fn dopo_la_testa(testo: &str, inizio: usize) -> Result<usize, String> {
+/// In un altro genitore la testa sono il titolo e la descrizione.
+fn dopo_la_testa(testo: &str, inizio: usize, radice: bool) -> Result<usize, String> {
     let mut fine = inizio;
     let mut i = inizio;
     loop {
@@ -84,8 +85,11 @@ fn dopo_la_testa(testo: &str, inizio: usize) -> Result<usize, String> {
         let fine_tag = fine_del_tag(testo, da)?;
         let tag = &testo[da..fine_tag];
         let in_testa = match nome.as_str() {
-            "title" | "desc" | "metadata" | "defs" => true,
-            "rect" => tag.contains("fub:role=\"paper\"") || tag.contains("fub:role=\"board\""),
+            "title" | "desc" => true,
+            "metadata" | "defs" => radice,
+            "rect" if radice => {
+                tag.contains("fub:role=\"paper\"") || tag.contains("fub:role=\"board\"")
+            }
             _ => false,
         };
         if !in_testa {
@@ -209,6 +213,16 @@ fn applica_op(testo: &mut String, op: &Value) -> Result<(), String> {
                 .into_iter()
                 .find(|e| e.path == percorso)
                 .ok_or_else(|| format!("nessun elemento in {percorso:?}"))?;
+            if op["tag"] != e.tag {
+                return Err(format!("in {percorso:?} c'è un {}: {op}", e.tag));
+            }
+            if op["id"].is_null() {
+                // Come il client: `null` toglie l'id.
+                return togli(testo, e.span.bytes[0], "id");
+            }
+            if e.id.is_some() {
+                return Err(format!("l'elemento in {percorso:?} ha già un id: {op}"));
+            }
             let at = e.span.bytes[0] + 1 + e.tag.len();
             testo.insert_str(at, &format!(" id=\"{}\"", testo_di(&op["id"], "id")?));
         }
@@ -267,11 +281,7 @@ fn inserisci(testo: &mut String, op: &Value, corpo: &str) -> Result<(), String> 
     let (inizio, fine) = dentro(testo, genitore)?;
     let pos = &op["pos"];
     let dove = if pos.get("first").is_some() {
-        if genitore == "#root" {
-            dopo_la_testa(testo, inizio)?
-        } else {
-            inizio
-        }
+        dopo_la_testa(testo, inizio, genitore == "#root")?
     } else if pos.get("last").is_some() {
         fine
     } else {

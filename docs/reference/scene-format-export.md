@@ -237,21 +237,29 @@ del vault resta l'originale.
   con `fub:inside` o `fub:along` diventa il testo legato (`containerId`)
   della sua forma o della sua linea; `fontFamily` è 3 per un carattere
   monospaziato, 2 per gli altri. La trasparenza del tratto e del
-  riempimento sta nel colore (`#rrggbbaa`), quella dei gruppi in
+  riempimento sta nel colore (`#rrggbbaa`), quella
+  dell'oggetto e di ciò che lo contiene, livelli e gruppi, moltiplicata in
   `opacity`. Le tavole del disegno intero sono `frame`, e un oggetto ha il
   `frameId` della tavola che ne contiene il centro.
 - **draw.io:** un `mxfile` non compresso, un `diagram` per pagina: il disegno
   o la selezione una, le tavole una per tavola col nome della tavola, il
   disegno intero col suo titolo. Ogni livello è una cella figlia di `0`, con
-  `locked=1` se è bloccato; gli oggetti fuori da un livello stanno in una
+  `locked=1` se è bloccato, da sé o per ciò che lo contiene; gli oggetti fuori da un livello stanno in una
   cella `1`. Le forme sono celle `vertex` con lo stile `rounded`, `ellipse` o
   `rhombus`, i testi celle `text`, il connettore una cella `edge` con
   `source` e `target`, `exitX`/`exitY` ed `entryX`/`entryY` per un capo al
   centro di un lato, i punti di mezzo in `Array`; l'etichetta è il `value`
   della cella, in HTML. Un oggetto con un collegamento sta in un
-  `UserObject` col suo `link`.
+  `UserObject` col suo `link`. L'opacità di un testo sta in `textOpacity`,
+  perché `opacity` non lo tocca, e un oggetto con id `0`, la radice di
+  draw.io, ne prende un altro.
+- **Gli id** sono unici nei due formati. Se il disegno ripete un id, il primo
+  oggetto nell'ordine del documento lo tiene, e chi lo nomina va a lui; gli altri
+  escono con un `_2`, `_3`… in coda, ognuno con la sua opacità e il suo posto. Una
+  regola di `<style>` per id vale per tutti, come in un browser.
 - **Le immagini** nei due formati: un'immagine raster resta coi suoi byte;
-  ogni altro oggetto che non ha una forma nel programma, e ogni elemento
+  ogni altro oggetto che non ha una forma nel programma, o che ha un filtro,
+  una maschera o un ritaglio, suo o di ciò che lo contiene, e ogni elemento
   estraneo che si vede e ha un id, esce come SVG incorporato, la derivazione
   della selezione del solo oggetto (§2) col margine di un'unità, ripulita
   (§3) e con le immagini del vault dentro. Gli oggetti nascosti, quelli senza
