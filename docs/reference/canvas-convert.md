@@ -13,7 +13,8 @@ Sono comandi del catalogo della lavagna (`canvas.extract_note`,
 `canvas.copy_note_text`, `canvas.replace_file`, vedi
 [i tasti e i gesti](canvas-input.md#il-menu-della-scheda)): stanno nel menu
 della scheda e in `Ctrl+/`, non hanno un tasto, e in sola lettura sono
-spenti col perché. Ognuno cambia la lavagna con un solo commit, che un
+spenti col perché; «Estrai in una nota…» lo è anche su una lavagna oltre il
+limite interattivo ([le schede](canvas-cards.md)). Ognuno cambia la lavagna con un solo commit, che un
 annulla riporta. La scheda convertita tiene il suo id, quindi tiene posto,
 misura, colore, fili e inchiostro (`fub:ink` della scheda).
 
@@ -69,5 +70,7 @@ selettore dei file di sempre (quello di «Aggiungi file»); la scheda punta al f
 file di prima: la sezione o la pagina (`subpath`) e le parti (`fub:parts`).
 Con un file di un'altra specie la scheda cambia specie; l'inchiostro resta
 nel file com'era e si disegna con la regola della specie nuova
-([l'inchiostro](canvas-ink.md)). Senza un selettore dei file il comando è
-spento col perché.
+([l'inchiostro](canvas-ink.md)). Se mentre si sceglie la
+scheda punta già a un altro file, o non c'è più, non cambia niente e un avviso
+lo dice. Senza un selettore dei
+file il comando è spento col perché.

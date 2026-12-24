@@ -43,6 +43,29 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe("CanvasEngine: un clic che trema", () => {
+  it("sotto la soglia del trascinamento la scheda non si sposta, né a vista né nel modello", () => {
+    const { engine, host, changes } = mounted();
+    const card = host.querySelector<HTMLElement>('.canvas-node[data-node="t"]')!;
+    const style = card.getAttribute("style");
+    const at = (kind: string, x: number) => new PointerEvent(kind, { bubbles: true, button: 0, buttons: kind === "pointerup" ? 0 : 1, pointerId: 5, clientX: x, clientY: 10 });
+    card.dispatchEvent(at("pointerdown", 10));
+    card.dispatchEvent(at("pointermove", 12));
+    expect(card.getAttribute("style")).toBe(style);
+    card.dispatchEvent(at("pointerup", 12));
+    expect(engine.doc()!.nodes.find((node) => node.id === "t")).toMatchObject({ x: 40, y: 40 });
+    expect(changes).toHaveLength(0);
+    // Oltre la soglia si sposta (dove, lo dicono le guide), e segue anche il ritorno.
+    card.dispatchEvent(at("pointerdown", 10));
+    card.dispatchEvent(at("pointermove", 90));
+    expect(engine.doc()!.nodes.find((node) => node.id === "t")!.x).toBeGreaterThan(100);
+    card.dispatchEvent(at("pointermove", 10));
+    card.dispatchEvent(at("pointerup", 10));
+    expect(engine.doc()!.nodes.find((node) => node.id === "t")!.x).toBe(40);
+    engine.destroy();
+  });
+});
+
 describe("CanvasEngine: trascinare e incollare (T15)", () => {
   const BASE_IDS = ["t", "f", "g", "w"];
 
@@ -131,6 +154,25 @@ describe("CanvasEngine: trascinare e incollare (T15)", () => {
     }
     expect(engine.undo()).toBe(true);
     expect(born(engine)).toEqual([]);
+    engine.destroy();
+  });
+
+  it("il file che prende il posto di un altro non ne tiene il capitolo né le parti", async () => {
+    const source = JSON.stringify({
+      nodes: [{
+        id: "f", type: "file", file: "Libri/vecchio.pdf", subpath: "#page=3", x: 40, y: 40, width: 240, height: 320,
+        "fub:parts": { kind: "pages", pages: "3-5" }, "x-mio": 1,
+      }],
+      edges: [],
+    });
+    const { engine, host, changes } = mounted(source, { attachments: { deposit: vi.fn(), resolvePaths: async () => ["Libri/nuovo.pdf"] } });
+    vi.spyOn(document, "elementFromPoint").mockReturnValue(host.querySelector('.canvas-node[data-node="f"]'));
+    drop(host, transfer());
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    const card = readCanvas(engine.getDoc()).nodes[0]!;
+    expect(card).toMatchObject({ id: "f", file: "Libri/nuovo.pdf", "x-mio": 1 });
+    expect(card.subpath).toBeUndefined();
+    expect(card["fub:parts"]).toBeUndefined();
     engine.destroy();
   });
 

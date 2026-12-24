@@ -225,6 +225,27 @@ Le regole dei byte nuovi:
 Il lavoro è lineare: una scheda uguale prima e dopo si confronta come struct
 e non diventa un valore JSON.
 
+### I link quando un documento cambia nome
+
+Una rinomina riscrive nella lavagna ciò che portava al documento, e solo quei
+byte (`rewrite_links` di `fub-format-canvas`; i casi in
+`crates/fub-format-canvas/tests/rename_links.rs`):
+
+- **Il `file` di una scheda** è il percorso letterale dalla radice del vault,
+  senza `/` davanti e senza `%XX`: `Note/Riunione di marzo.md`. Una lavagna
+  che ha un `%20` scritto da una rinomina di Fub di prima si legge ancora, e
+  torna letterale alla prossima rinomina di quel documento; perciò un nome che
+  contiene davvero `%20` si legge come uno spazio.
+- **Il `#` in `file`** può essere del nome (`Appunti C#.md`). Il frammento
+  comincia dal primo `#` preceduto da un nome con l'estensione
+  (`Nota.md#Titolo`); se non c'è e il valore intero finisce con un'estensione,
+  il `#` è del nome; se no vale il primo `#`. La regola è del grafo e della
+  rinomina: la tela taglia ancora al primo `#`, e la scheda di una nota con un
+  `#` nel nome non ne mostra il contenuto.
+- **Il testo di una scheda** è Markdown e segue la regola delle note, del
+  provider Markdown: wikilink, link e immagini Markdown si riscrivono con titolo,
+  alias e frammento com'erano.
+
 ## I colori
 
 `color`, su una scheda o su un arco, è uno dei sei colori di JSON Canvas

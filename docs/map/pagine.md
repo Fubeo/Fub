@@ -172,6 +172,7 @@
 - Come la shell deposita un file nel vault (`resource_write`, il riuso dello stesso contenuto)? → [reference/resource-write.md](../reference/resource-write.md)
 - Qual è il contratto delle due porte IPC dei componenti? → [reference/components-contract.md](../reference/components-contract.md)
 - Quali file Fub scrive a livello macchina e dentro un vault (layout su disco)? → [reference/on-disk-layout.md](../reference/on-disk-layout.md)
+- Che cosa contiene lo snapshot dell'intero vault, e come si applica e si recupera? → [reference/vault-snapshot.md](../reference/vault-snapshot.md)
 - Come la Cronologia conserva, pota, rinomina e ripristina le versioni (e le note dei testi conservati)? → [reference/versioning-store.md](../reference/versioning-store.md)
 - Come si fidano bundle, capability, confini del vault e runtime WASM? → [reference/permissions-and-security.md](../reference/permissions-and-security.md)
 - Con quali regole si installa o si collega un tema da una cartella? → [reference/theme-folder-security.md](../reference/theme-folder-security.md)

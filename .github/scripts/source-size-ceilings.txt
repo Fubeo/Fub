@@ -8,7 +8,7 @@
 2889 apps/client/bench/grid-gestures.mjs
 2150 apps/client/bench/webview/run.mjs
 2603 apps/client/src/editors/base/surface.ts
-2182 apps/client/src/editors/canvas/chrome/inspector.ts
+1975 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
 1541 apps/client/src/editors/canvas/parity.test.ts
 1597 apps/client/src/editors/grid/card.ts

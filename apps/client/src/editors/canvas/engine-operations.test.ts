@@ -168,6 +168,30 @@ describe("menu, barra, campi e tasti scrivono con le operazioni (T23)", () => {
     engine.destroy();
   });
 
+  it("un commit che il nucleo rifiuta si dice, come una compilazione rifiutata", () => {
+    const source = linked();
+    const refusing: CanvasCorePort = {
+      ready: canvasCoreReady,
+      openNow: (text) => {
+        const core = openCoreNow(text);
+        return core && new Proxy(core, {
+          get(target, key) {
+            if (key === "commit") return () => { throw new CanvasCoreError("limit", "troppo"); };
+            const value = Reflect.get(target, key) as unknown;
+            return typeof value === "function" ? value.bind(target) as unknown : value;
+          },
+        });
+      },
+    };
+    const { engine, host, changes } = mounted(source, { core: refusing });
+    pick(host, "a");
+    command(engine, "canvas.color.2").run();
+    expect(engine.getDoc()).toBe(source);
+    expect(changes).toHaveLength(0);
+    expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.change_refused"));
+    engine.destroy();
+  });
+
   it("l'operazione d'un comando è quella che scrive: il colore «Altro…», le frecce, il gruppo", () => {
     const { engine, host } = mounted(linked());
     pick(host, "a");

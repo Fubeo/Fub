@@ -267,6 +267,9 @@ function* freshIds(seed: bigint, taken: Set<string>): Generator<string> {
   }
 }
 
+/** Le operazioni che nominano dei tratti già nati, in `ids`. */
+const STROKE_FOLLOWERS: ReadonlySet<unknown> = new Set(["erase_strokes", "move_strokes", "restyle_strokes"]);
+
 /** `op` con gli id di `renamed` sostituiti nei soli campi di `CARD_REFERENCES`. */
 function renamedOp(op: Op, renamed: ReadonlyMap<string, string>): Op {
   const paths = typeof op.op === "string" ? CARD_REFERENCES[op.op] ?? [] : [];
@@ -316,7 +319,8 @@ function movedCard(op: Op, dx: number, dy: number): Op {
  * della lavagna prendono un id nuovo (dal seme, come quelli del nucleo), e
  * ogni operazione che li nomina lo segue, nei soli campi di
  * `CARD_REFERENCES`. Un tratto libero che la radice ha già prende un id
- * nuovo anche lui. Con `place` il blocco (le schede nate col loro posto e i
+ * nuovo anche lui, e lo seguono le operazioni della lista che lo cancellano,
+ * spostano o ritoccano dopo la sua nascita. Con `place` il blocco (le schede nate col loro posto e i
  * tratti liberi) si sposta come un Ctrl+V: le schede di quanto dice `place`,
  * i tratti della radice con un `move_strokes` dopo la loro `add_strokes`; i
  * tratti di una scheda vanno con lei. Senza, le copie nascono dove sono gli
@@ -340,16 +344,24 @@ export function asCopies(doc: CanvasDocument, ops: readonly unknown[], seed: big
   const fresh = freshIds(seed ^ 0x5eedc0de5eedc0den, taken);
   const renamed = new Map<string, string>();
   for (const id of clashing) if (!renamed.has(id)) renamed.set(id, fresh.next().value as string);
+  // I tratti liberi rinati: le operazioni dopo la loro nascita li seguono,
+  // quelle prima parlano dei tratti che la lavagna ha già.
+  const strokesReborn = new Map<string, string>();
   const copies = ops.map((op) => {
     if (!isRecord(op)) return op;
     const copy = renamedOp(op, renamed);
+    if (STROKE_FOLLOWERS.has(copy.op) && copy.layer === "board" && Array.isArray(copy.ids)) {
+      return { ...copy, ids: copy.ids.map((id) => strokesReborn.get(id) ?? id) };
+    }
     if (copy.op === "add_strokes" && copy.layer === "board" && Array.isArray(copy.strokes)) {
       return {
         ...copy,
-        strokes: copy.strokes.map((stroke) =>
-          isRecord(stroke) && typeof stroke.id === "string" && board.has(stroke.id)
-            ? { ...stroke, id: fresh.next().value as string }
-            : stroke),
+        strokes: copy.strokes.map((stroke) => {
+          if (!isRecord(stroke) || typeof stroke.id !== "string" || !board.has(stroke.id)) return stroke;
+          const id = fresh.next().value as string;
+          strokesReborn.set(stroke.id, id);
+          return { ...stroke, id };
+        }),
       };
     }
     return copy;

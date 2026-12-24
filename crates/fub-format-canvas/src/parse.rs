@@ -99,7 +99,7 @@ pub fn parse_document(source: &str, ctx: &ParseContext) -> Result<DocumentModel,
                         ));
                     }
                     links.push(Link {
-                        target: vault_path_target(file),
+                        target: LinkTarget::Path(vault_path(file)),
                         embed: is_media_path(file),
                         span: Span::new(lit.content_start, lit.content_end),
                         context: Some(file.to_string()),
@@ -258,19 +258,42 @@ fn display_file(file: &str, subpath: Option<&str>) -> String {
     }
 }
 
-/// Stesso normalizzatore per il rewrite: confronta il valore logico del
-/// literale col target osservato dal kernel senza duplicare la regola.
-pub(crate) fn vault_path_target_for_rewrite(file: &str) -> LinkTarget {
-    vault_path_target(file)
+/// Divide il `file` di una card in percorso e frammento (`Nota.md#Titolo`).
+///
+/// Nel JSON Canvas il percorso è letterale, e un `#` può far parte del nome
+/// (`Appunti C#.md`). Il frammento comincia dal primo `#` preceduto da un nome
+/// con l'estensione; se non ce n'è uno e il valore intero finisce con
+/// un'estensione, il `#` è del nome. Altrimenti vale il primo `#`.
+fn split_file(file: &str) -> (&str, &str) {
+    file.match_indices('#')
+        .map(|(at, _)| at)
+        .chain([file.len()])
+        .find(|&at| has_extension(&file[..at]))
+        .map(|at| file.split_at(at))
+        .unwrap_or_else(|| rules_path::split_fragment(file))
+}
+
+/// Se l'ultimo segmento finisce con un'estensione: lettere e cifre ASCII, con
+/// almeno una lettera (`Nota#v1.2` non ne ha).
+fn has_extension(path: &str) -> bool {
+    let name = path.trim_end().rsplit('/').next().unwrap_or(path);
+    name.rsplit_once('.').is_some_and(|(stem, ext)| {
+        !stem.is_empty()
+            && ext.chars().all(|c| c.is_ascii_alphanumeric())
+            && ext.chars().any(|c| c.is_ascii_alphabetic())
+    })
 }
 
 /// Il `file` JSON Canvas è un DocId letterale relativo al vault — **non** un
-/// URL relativo alla nota. Si normalizza con le regole path del contratto
-/// (percent-decode → segmenti → join) e si marca dalla radice con `/`:
-/// altrimenti il grafo risolverebbe una card di `Boards/tela.canvas` a partire
-/// da `Boards/`, anziché dalla radice del vault.
-fn vault_path_target(file: &str) -> LinkTarget {
-    let (path, fragment) = rules_path::split_fragment(file);
+/// URL relativo alla nota. Si normalizza (segmenti → join) e si marca dalla
+/// radice con `/`: altrimenti il grafo risolverebbe una card di
+/// `Boards/tela.canvas` a partire da `Boards/`, anziché dalla radice del vault.
+///
+/// I `%XX` si decodificano: le rinomine di Fub li hanno scritti nel `file`
+/// fino a dicembre 2026, e quelle lavagne devono continuare a portare al loro
+/// documento.
+pub(crate) fn vault_path(file: &str) -> String {
+    let (path, fragment) = split_file(file);
     let decoded = rules_path::percent_decode(path.trim());
     let mut segments: Vec<&str> = Vec::new();
     for seg in decoded.split('/') {
@@ -282,13 +305,14 @@ fn vault_path_target(file: &str) -> LinkTarget {
             other => segments.push(other),
         }
     }
-    let mut out = format!("/{}", segments.join("/"));
-    out.push_str(fragment);
-    LinkTarget::Path(out)
+    // Un `LinkTarget::Path` è un riferimento URI: chi lo risolve taglia al `#`
+    // e decodifica. I due segni che cambierebbero il nome si codificano.
+    let name = segments.join("/").replace('%', "%25").replace('#', "%23");
+    format!("/{name}{fragment}")
 }
 
 fn is_media_path(file: &str) -> bool {
-    let (path, _) = rules_path::split_fragment(file);
+    let (path, _) = split_file(file);
     let lower = path.to_ascii_lowercase();
     [
         ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".bmp", ".ico", ".mp4", ".webm",
@@ -300,7 +324,7 @@ fn is_media_path(file: &str) -> bool {
 
 /// Contesto di lettura della card: le stesse sintassi accese del documento,
 /// così un flag spento fuori resta spento dentro.
-fn card_ctx(ctx: &ParseContext) -> ParseContext {
+pub(crate) fn card_ctx(ctx: &ParseContext) -> ParseContext {
     let mut options = OptionMap::new();
     for name in [
         syntax::WIKILINKS,

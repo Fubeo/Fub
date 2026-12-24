@@ -99,9 +99,8 @@ export const keysMethods = {
   _focusCard(this: CanvasEngine, node: CanvasNode): void {
     const entry = this._cards.get(node.id);
     if (!entry) return;
-    if (this._selection.length !== 1 || this._selection[0] !== node.id || this._edgeSelection.length > 0) {
-      this._selection = [node.id];
-      this._edgeSelection = [];
+    if (!this._onlyChosen(node.id)) {
+      this._choose([node.id]);
       this._options.onSelectionChange();
       this._displaySelection();
     }

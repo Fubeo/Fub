@@ -1021,7 +1021,7 @@ pub(super) fn request_of(revision: Revision, mut edits: Vec<TextEdit>) -> EditRe
 }
 
 /// Le note che linkano `doc`, tutte, pagina per pagina.
-fn backlinkers(host: &dyn HostApi, doc: &DocId) -> Result<Vec<DocId>, PluginError> {
+pub(super) fn backlinkers(host: &dyn HostApi, doc: &DocId) -> Result<Vec<DocId>, PluginError> {
     const WINDOW: u32 = 200;
     let mut out: Vec<DocId> = Vec::new();
     let mut offset = 0u32;

@@ -564,3 +564,117 @@ fn a_panic_inside_a_undo_does_not_carries_via_the_stack() {
         "la nuova operazione non è entrata nella pila dopo il panico"
     );
 }
+
+/// Archiviare note che si collegano fra loro **per percorso**, o che hanno
+/// collegamenti relativi propri, cambia i loro byte: è la rinomina che
+/// riscrive i link, non qualcun altro. Nessun conflitto, e un annullamento solo
+/// riporta tutto com'era.
+#[test]
+fn archiving_notes_that_link_each_other_by_path_is_not_a_conflict() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    let notes = [
+        ("a.md", "vedi [b](b.md) e [fuori](cartella/resta.md)\n"),
+        ("b.md", "vedi [a](a.md) e [c](c.md)\n"),
+        ("c.md", "---\nrif: \"[[a.md]]\"\n---\nvedi [b](b.md)\n"),
+        ("sola.md", "vedi [fuori](cartella/resta.md)\n"),
+        ("cartella/resta.md", "vedi [a](../a.md)\n"),
+    ];
+    for (id, body) in notes {
+        ws.write_document(&DocId::new(id), body, WriteBase::Dictated)
+            .expect("scrive");
+    }
+
+    let outcome = outcome(
+        &mut ws,
+        VAULT_ARCHIVE,
+        serde_json::json!({ "docs": ["a.md", "b.md", "c.md", "sola.md"] }),
+    );
+    assert!(outcome.partial.is_none(), "{:?}", outcome.partial);
+    assert_eq!(
+        text(&ws, "Archivio/a.md"),
+        "vedi [b](b.md) e [fuori](../cartella/resta.md)\n"
+    );
+    assert_eq!(text(&ws, "Archivio/b.md"), "vedi [a](a.md) e [c](c.md)\n");
+    assert_eq!(
+        text(&ws, "cartella/resta.md"),
+        "vedi [a](../Archivio/a.md)\n"
+    );
+
+    cancels(&mut ws);
+    for (id, body) in notes {
+        assert_eq!(text(&ws, id), body, "{id}");
+    }
+}
+
+/// Archivia `qui/a.md` e `b.md`, che la nomina nel testo, mentre qualcun altro
+/// scrive `b.md` a metà: il gancio lo fa quando l'archiviazione riscrive la
+/// proprietà di `resta.md`, dopo la rinomina di `qui/a.md`. Con `stuck` una terza
+/// nota che nomina `qui/a.md` è in sola lettura, e la rinomina risponde con un
+/// errore dopo aver spostato.
+fn archive_while_someone_writes_b(stuck: bool) {
+    const THEIRS: &str = "il lavoro di un altro\n";
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    for (id, body) in [
+        ("qui/a.md", "prima\n"),
+        ("b.md", "vedi [a](qui/a.md)\n"),
+        ("resta.md", "---\nrif: \"[[qui/a]]\"\n---\ncorpo\n"),
+        ("ferma.md", "vedi [a](qui/a.md)\n"),
+    ] {
+        ws.write_document(&DocId::new(id), body, WriteBase::Dictated)
+            .expect("scrive");
+    }
+    let (locked, b) = (vault.root.join("ferma.md"), vault.root.join("b.md"));
+    read_only(&locked, stuck);
+    ws.set_before_write_hook(
+        COMMANDS_ID,
+        Some(Arc::new(move |_, id| {
+            if id == &DocId::new("resta.md") {
+                std::fs::write(&b, THEIRS).expect("scrive da fuori");
+            }
+            Ok(())
+        })),
+    );
+
+    let outcome = outcome(
+        &mut ws,
+        VAULT_ARCHIVE,
+        serde_json::json!({ "docs": ["qui/a.md", "b.md"] }),
+    );
+    read_only(&locked, false);
+    assert_eq!(
+        std::fs::read_to_string(vault.root.join("b.md")).expect("b.md resta dov'era"),
+        THEIRS
+    );
+    assert!(exists(&ws, "Archivio/a.md"));
+    assert!(!exists(&ws, "Archivio/b.md"));
+    let count = outcome.partial.expect("b.md non si è archiviata");
+    assert!(count.failures.iter().any(|failure| {
+        failure.subject == Some(DocId::new("b.md"))
+            && matches!(failure.error, PluginError::Conflict(_))
+    }));
+}
+
+fn read_only(path: &camino::Utf8Path, read_only: bool) {
+    let mut permissions = std::fs::metadata(path).expect("metadati").permissions();
+    // Su Unix `set_readonly(false)` dà la scrittura a tutti: va bene per una
+    // cartella temporanea.
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(read_only);
+    std::fs::set_permissions(path, permissions).expect("permessi");
+}
+
+/// Una nota cambiata da altri a metà archiviazione resta dov'è e si dice,
+/// anche se poco prima l'archiviazione stessa ne aveva riscritto i link.
+#[test]
+fn a_note_changed_by_someone_else_while_archiving_is_a_conflict() {
+    archive_while_someone_writes_b(false);
+}
+
+/// Lo stesso quando la rinomina ha spostato la nota e poi ha risposto con un
+/// errore per un altro link.
+#[test]
+fn a_failed_link_rewrite_does_not_hide_a_change_made_by_someone_else() {
+    archive_while_someone_writes_b(true);
+}

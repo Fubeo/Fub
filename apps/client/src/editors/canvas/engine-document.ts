@@ -332,6 +332,8 @@ export const documentMethods = {
     }
     if (compiled.patches.length === 0) return null;
     if (!this._commit(compiled.patches, "input")) {
+      // Un nucleo perso si riapre da sé, e lo dice la barra: qui è un rifiuto.
+      if (refused !== null && this._core && !this._destroyed) this._showNotice(t(refused));
       if (!this._destroyed) this._drawToolbar();
       return null;
     }
