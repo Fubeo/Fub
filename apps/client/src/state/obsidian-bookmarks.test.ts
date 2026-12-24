@@ -5,11 +5,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const saved = new Map<string, unknown>();
+let broken = false;
 vi.mock("./store", () => ({
-  state: { vaultRoot: "/vault" },
-  readState: async (key: string) => saved.get(key) ?? null,
-  writeState: (key: string, value: unknown) => {
-    saved.set(key, JSON.parse(JSON.stringify(value)));
+  openVaultRoot: () => "/vault",
+  trackStateWrite: (_vault: string, work: unknown) => work,
+  readStateStrict: async (key: string) => {
+    if (broken) throw new Error("illeggibile");
+    return structuredClone(saved.get(key) ?? null);
+  },
+  writeStateStrict: async (key: string, value: unknown) => {
+    saved.set(key, structuredClone(value));
   },
 }));
 
@@ -56,6 +61,16 @@ describe("i segnalibri di Obsidian", () => {
     expect(again).toMatchObject({ added: 0, same: 6, refused: false });
     expect(listBookmarks()).toHaveLength(6);
     expect(listGroups()).toHaveLength(2);
+  });
+
+  it("un elenco che non si legge resta com'è, e lo si dice", async () => {
+    await importObsidianBookmarks(ITEMS.slice(0, 1));
+    const before = saved.get("bookmarks");
+    broken = true;
+    const done = await importObsidianBookmarks(ITEMS);
+    broken = false;
+    expect(done).toMatchObject({ added: 0, same: 0, refused: true });
+    expect(saved.get("bookmarks")).toEqual(before);
   });
 
   it("uno store di una versione futura non si tocca, e lo si dice", async () => {

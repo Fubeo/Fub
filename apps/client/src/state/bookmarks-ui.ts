@@ -18,10 +18,11 @@ import {
   setBookmarkGroup,
   stepBookmark,
   stepGroup,
+  stillInVault,
   type Bookmark,
   type BookmarkTarget,
 } from "./bookmarks";
-import { on } from "./store";
+import { on, openVaultRoot } from "./store";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { refreshOn, registerPanel, unregisterPanel, type Panel } from "../ui/panel-host";
 import { showContextMenu } from "../ui/menu";
@@ -72,13 +73,29 @@ function ensurePanel(): HTMLElement {
   return el;
 }
 
-// Carica prima lo stato salvato, come il menu dell'albero: l'aggiunta non
-// parte da una memoria vuota.
 async function dropBookmarks(ids: string[]): Promise<void> {
-  await loadBookmarks();
-  const added = bookmarkDropped(ids);
+  const added = await bookmarkDropped(ids);
   if (added < ids.length) notify(t("bookmarks.save_failed"), "guasto");
   else notify(t("bookmarks.saved"), "info");
+  void refresh();
+}
+
+/// Dopo una modifica: se non è arrivata sul disco lo si dice, e il pannello si
+/// ridisegna comunque, perché mostra ciò che il disco ha detto.
+function settled(done: boolean): void {
+  if (!done) notify(t("bookmarks.change_failed"), "guasto");
+  void refresh();
+}
+
+/// Uno spostamento di un passo: il primo non sale e l'ultimo non scende, e non è
+/// un guasto.
+async function stepped(move: Promise<boolean | null>): Promise<void> {
+  settled(await move !== null);
+}
+
+/// «Riprova» quando l'elenco non si è potuto leggere.
+async function reload(): Promise<void> {
+  await loadBookmarks();
   void refresh();
 }
 
@@ -100,17 +117,20 @@ async function refresh(): Promise<void> {
   save.addEventListener("click", async () => {
     const p = pane(layout.focus);
     if (!p) return;
+    const vault = openVaultRoot();
+    const tabs = [...p.tabs];
     const name = await promptText({ title: t("bookmarks.save_tabs"), label: t("bookmarks.name_title"), value: t("bookmarks.default_tabs") });
-    if (name === null) return;
-    const created = saveTabsAsBookmark(name, [...p.tabs]);
+    if (name === null || !stillInVault(vault)) return;
+    const created = await saveTabsAsBookmark(name, tabs);
     if (!created) notify(t("bookmarks.save_failed"), "guasto");
-    else void refresh();
+    void refresh();
   });
   const add = document.createElement("button");
   add.type = "button";
   add.textContent = t("bookmarks.add");
   add.setAttribute("aria-label", t("bookmarks.add_hint"));
   add.addEventListener("click", (event) => {
+    const vault = openVaultRoot();
     const doc = activeTab();
     const options: Array<{ label: string; target: BookmarkTarget }> = [];
     if (doc?.k === "doc") {
@@ -118,7 +138,7 @@ async function refresh(): Promise<void> {
       options.push({ label: t("bookmarks.type.heading"), target: { k: "doc", doc: doc.doc, heading: "" } });
       options.push({ label: t("bookmarks.type.block"), target: { k: "doc", doc: doc.doc, block: "" } });
     }
-    if (doc?.k === "view") options.push({ label: t("bookmarks.type.view"), target: { k: "view", view: doc.view } });
+    if (doc?.k === "view") options.push({ label: t("bookmarks.type.view"), target: { k: "view", view: doc.view, ...(doc.params == null ? {} : { params: doc.params }) } });
     const query = document.getElementById("search-input");
     if (query instanceof HTMLInputElement && query.value.trim())
       options.push({ label: t("bookmarks.type.search"), target: { k: "search", query: query.value.trim() } });
@@ -139,9 +159,9 @@ async function refresh(): Promise<void> {
           target.block = block;
         }
         const title = await promptText({ title: t("bookmarks.add"), label: t("bookmarks.name_title"), value: label });
-        if (title === null) return;
-        if (!addBookmark(title, target)) notify(t("bookmarks.save_failed"), "guasto");
-        else void refresh();
+        if (title === null || !stillInVault(vault)) return;
+        if (!await addBookmark(title, target)) notify(t("bookmarks.save_failed"), "guasto");
+        void refresh();
       },
     })));
   });
@@ -164,6 +184,18 @@ async function refresh(): Promise<void> {
     warn.className = "palette-desc";
     warn.textContent = t("bookmarks.corrupt");
     el.appendChild(warn);
+    return;
+  }
+  if (status.kind === "failed") {
+    const warn = document.createElement("p");
+    warn.className = "palette-desc";
+    warn.setAttribute("role", "status");
+    warn.textContent = t("bookmarks.unread");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = t("app.retry");
+    retry.addEventListener("click", () => void reload());
+    el.append(warn, retry);
     return;
   }
   const search = document.createElement("input");
@@ -217,28 +249,23 @@ function drawLists(el: HTMLElement): void {
       row.appendChild(count);
       row.addEventListener("contextmenu", (e) => {
         e.preventDefault();
+        const vault = openVaultRoot();
         showContextMenu(e, [
           { label: t("bookmarks.rename"), run: async () => {
             const next = await promptText({ title: t("bookmarks.rename"), label: t("bookmarks.rename_title"), value: g.title });
-            if (next === null) return;
-            renameGroup(g.id, next);
-            void refresh();
+            if (next === null || next.trim() === "" || !stillInVault(vault)) return;
+            settled(await renameGroup(g.id, next));
           } },
-          { separator: true, label: t("bookmarks.move_up"), run: () => {
-            if (stepGroup(g.id, -1)) void refresh();
-          } },
-          { label: t("bookmarks.move_down"), run: () => {
-            if (stepGroup(g.id, 1)) void refresh();
-          } },
+          { separator: true, label: t("bookmarks.move_up"), run: () => stepped(stepGroup(g.id, -1)) },
+          { label: t("bookmarks.move_down"), run: () => stepped(stepGroup(g.id, 1)) },
           { separator: true, label: t("bookmarks.delete"), danger: true, run: async () => {
             const ok = await confirm(t("bookmarks.delete_group_confirm", { title: g.title }), {
               title: t("bookmarks.delete"),
               okLabel: t("bookmarks.delete"),
               danger: true,
             });
-            if (!ok) return;
-            removeGroup(g.id);
-            void refresh();
+            if (!ok || !stillInVault(vault)) return;
+            settled(await removeGroup(g.id));
           } },
         ]);
       });
@@ -280,30 +307,25 @@ function rowFor(b: Bookmark): HTMLElement {
   button.addEventListener("click", () => void openBookmarkTarget(b.target));
   button.addEventListener("contextmenu", (e) => {
     e.preventDefault();
+    const vault = openVaultRoot();
     showContextMenu(e, [
       { label: t("bookmarks.open"), run: () => void openBookmarkTarget(b.target) },
       { label: t("bookmarks.rename"), run: async () => {
         const next = await promptText({ title: t("bookmarks.rename"), label: t("bookmarks.rename_title"), value: b.title });
-        if (next === null) return;
-        renameBookmark(b.id, next);
-        void refresh();
+        if (next === null || next.trim() === "" || !stillInVault(vault)) return;
+        settled(await renameBookmark(b.id, next));
       } },
-      { separator: true, label: t("bookmarks.move_up"), run: () => {
-        if (stepBookmark(b.id, -1)) void refresh();
-      } },
-      { label: t("bookmarks.move_down"), run: () => {
-        if (stepBookmark(b.id, 1)) void refresh();
-      } },
-      { label: t("bookmarks.assign_group"), run: () => void assignGroupFlow(b.id).then(() => refresh()) },
+      { separator: true, label: t("bookmarks.move_up"), run: () => stepped(stepBookmark(b.id, -1)) },
+      { label: t("bookmarks.move_down"), run: () => stepped(stepBookmark(b.id, 1)) },
+      { label: t("bookmarks.assign_group"), run: () => assignGroupFlow(b.id, vault) },
       { separator: true, label: t("bookmarks.delete"), danger: true, run: async () => {
         const ok = await confirm(t("bookmarks.delete_confirm", { title: b.title }), {
           title: t("bookmarks.delete"),
           okLabel: t("bookmarks.delete"),
           danger: true,
         });
-        if (!ok) return;
-        removeBookmark(b.id);
-        void refresh();
+        if (!ok || !stillInVault(vault)) return;
+        settled(await removeBookmark(b.id));
       } },
     ]);
   });
@@ -322,11 +344,11 @@ function describeTarget(b: Bookmark): string {
   return t("bookmarks.tabs_count", { count: target.tabs.length });
 }
 
-async function assignGroupFlow(bookmarkId: string): Promise<void> {
+async function assignGroupFlow(bookmarkId: string, vault: string | undefined): Promise<void> {
   const groups = listGroups();
   if (groups.length === 0) {
     const created = await newBookmarkGroup();
-    if (created) setBookmarkGroup(bookmarkId, created.id);
+    if (created && stillInVault(vault)) settled(await setBookmarkGroup(bookmarkId, created.id));
     return;
   }
   const choice = await pickFromList<string>({
@@ -334,13 +356,14 @@ async function assignGroupFlow(bookmarkId: string): Promise<void> {
     placeholder: t("bookmarks.group_filter"),
     items: groups.map((g) => ({ label: g.title, detail: String(g.bookmarkIds.length), value: g.id })),
   });
-  if (choice !== null) setBookmarkGroup(bookmarkId, choice);
+  if (choice !== null && stillInVault(vault)) settled(await setBookmarkGroup(bookmarkId, choice));
 }
 
 export async function newBookmarkGroup(): Promise<{ id: string } | null> {
+  const vault = openVaultRoot();
   const name = await promptText({ title: t("bookmarks.new_group"), label: t("bookmarks.group_title") });
-  if (name === null) return null;
-  const group = addGroup(name);
+  if (name === null || !stillInVault(vault)) return null;
+  const group = await addGroup(name);
   if (!group) {
     notify(t("bookmarks.group_failed"), "guasto");
     return null;

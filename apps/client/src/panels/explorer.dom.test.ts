@@ -51,6 +51,7 @@ vi.mock("../host/dialog", () => ({
 }));
 
 const { createFakeHost } = await import("../host/fake");
+const { t } = await import("../i18n/strings");
 const rawHtml = (await import("../../index.html?raw")).default;
 
 const BYTES = { bytes: new Uint8Array([0x7b, 0x7d]), mime: "application/octet-stream" };
@@ -278,6 +279,75 @@ describe("«Note» sopra l'albero", () => {
     expect(allTitle().hidden).toBe(false);
     expect(allCount().hidden).toBe(true);
     expect(allCount().textContent).toBe("");
+  });
+});
+
+describe("fra un vault e l'altro", () => {
+  it("un clic su una cartella del vault di prima non la ricorda in quello nuovo", async () => {
+    await start();
+    const { enterVaultVisit, state } = await import("../state/store");
+    enterVaultVisit("/altro");
+    row("Guida")!.click();
+    expect([...state.expanded]).toEqual([]);
+    await quiet();
+    // L'elenco del vault nuovo è arrivato: qui il clic conta.
+    row("Guida")!.click();
+    await quiet();
+    expect([...state.expanded]).toEqual(["Guida"]);
+  });
+
+  it("una cartella del vault di prima non diventa uno spazio di quello nuovo", async () => {
+    await start();
+    const { enterVaultVisit, state } = await import("../state/store");
+    const { addSpace } = await import("./explorer-spaces");
+    enterVaultVisit("/altro");
+    addSpace("Guida");
+    await quiet();
+    expect(state.meta.spaces).toEqual([]);
+    expect(state.activeSpace).toBeNull();
+    addSpace("Guida");
+    await quiet();
+    expect(state.meta.spaces).toEqual(["Guida"]);
+  });
+
+  it("uno spazio del vault di prima, tolto dal suo menu, non si toglie da quello nuovo", async () => {
+    await start();
+    const { emit, enterVaultVisit, state } = await import("../state/store");
+    const { setSpace } = await import("../state/organization");
+    await setSpace("Guida", true);
+    emit("organization");
+    await quiet();
+    const chip = [...document.querySelectorAll<HTMLElement>(".space-chip")].find((one) => one.textContent?.includes("Guida"))!;
+    chip.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+    const remove = [...document.querySelectorAll<HTMLElement>('#context-menu [role="menuitem"]')]
+      .find((entry) => entry.querySelector(".menu-label")?.textContent === t("explorer.not_a_space"))!;
+    enterVaultVisit("/altro");
+    remove.click();
+    await quiet();
+    expect(state.meta.spaces).toEqual(["Guida"]);
+  });
+
+  it("«Espandi tutto» sull'albero di prima non apre le cartelle di quello nuovo", async () => {
+    await start();
+    const { enterVaultVisit, state } = await import("../state/store");
+    const { expandAll } = await import("./explorer-spaces");
+    enterVaultVisit("/altro");
+    await expandAll();
+    expect([...state.expanded]).toEqual([]);
+  });
+
+  it("uno spazio non si toglie perché l'organizzazione non si è letta", async () => {
+    const host = await start();
+    const { emit, state } = await import("../state/store");
+    const { loadOrganization, setSpace } = await import("../state/organization");
+    await setSpace("Guida", true);
+    state.activeSpace = "Guida";
+    vi.spyOn(host.module.api, "queryIndex").mockImplementation(async () => { throw new Error("illeggibile"); });
+    await loadOrganization();
+    vi.restoreAllMocks();
+    emit("documents");
+    await quiet();
+    expect(state.activeSpace).toBe("Guida");
   });
 });
 

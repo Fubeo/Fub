@@ -50,7 +50,9 @@
 import { existingDocuments, settings } from "../host/query";
 import { onEvent } from "./kernel";
 import { settingTouches } from "./setting-change";
-import { readState, on, writeState } from "./store";
+import { openVaultRoot, on, readStateStrict, trackStateWrite, writeState, writeStateStrict } from "./store";
+import { notify } from "../ui/notify";
+import { t } from "../i18n/strings";
 
 /// Quante se ne ricordano, **per elenco**.
 ///
@@ -81,17 +83,50 @@ export const HISTORY_KEY = "history.enabled";
 let opens: string[] = [];
 let searches: string[] = [];
 
+/// Di quale vault sono le due liste, e se ciò che il suo disco ricordava è già
+/// dentro. Aprendo un vault la nota ripristinata si annuncia prima della
+/// lettura: quella nota si tiene, si posa in cima a ciò che si legge e fino ad
+/// allora non si scrive niente, o coprirebbe la cronologia del vault.
+let owner: string | undefined;
+let known = false;
+
+/// L'ultima lettura, dell'interruttore o delle liste, non è riuscita: la prossima
+/// cosa da ricordare la riprova.
+let unread = false;
+
+/// Che non si ricorda si è già detto, in questa permanenza.
+let told = false;
+
+/// La cancellazione chiesta e non ancora scritta: fino ad allora sul disco c'è
+/// ancora ciò che si è cancellato, e non si rilegge.
+let erasing: Promise<void> | null = null;
+
+/// Le liste sono del vault aperto: quelle di un altro si lasciano qui.
+function ours(): void {
+  const vault = openVaultRoot();
+  if (owner === vault) return;
+  owner = vault;
+  known = false;
+  unread = false;
+  told = false;
+  erasing = null;
+  enabled = null;
+  forgetRecent();
+}
+
 /// Il giro di lettura che vale: ogni `loadHistory` e ogni svuotamento lo
 /// avanzano. Al cambio di vault veloce la lettura del vault di prima può
 /// rispondere dopo quella del nuovo, e una risposta vecchia non scrive.
 let generation = 0;
 
-/// L'interruttore, come l'ha letto l'ultima volta.
+/// L'interruttore del vault aperto, come l'ha letto l'ultima volta; `null` finché
+/// non si è letto.
 ///
-/// Parte **acceso**, che è il default dello schema: partire spento e poi
-/// accendersi vorrebbe dire che le prime aperture dopo l'avvio si perdono nel
-/// buco fra il montaggio e la prima risposta del canale dati.
-let enabled = true;
+/// Quello di un altro vault non vale qui: il suo «spento» cancellerebbe la
+/// cronologia di questo, il suo «acceso» scriverebbe dove qualcuno ha detto di
+/// no. Finché non si sa non si scrive e non si cancella: ciò che si apre si tiene
+/// in memoria, e si unisce quando la risposta arriva.
+let enabled: boolean | null = null;
 
 /// La lista con `voce` in cima, senza doppioni e lunga al più `max`.
 ///
@@ -118,6 +153,7 @@ export function withOnTop(list: string[], entry: string, max = HOW_MANY): string
 /// che non si sono visti sono quelli successi ad app **spenta**, e quelli non
 /// arrivano a nessun ascoltatore.
 export function recentNotes(): string[] {
+  ours();
   return opens;
 }
 
@@ -127,6 +163,7 @@ export function recentNotes(): string[] {
 /// normalizzata non è la query che qualcuno ha scritto, e riproporgliela
 /// riscritta è il modo di far dubitare che sia sua.
 export function recentSearches(): string[] {
+  ours();
   return searches;
 }
 
@@ -143,9 +180,10 @@ export function recentSearches(): string[] {
 /// La usano tutte e due le superfici che propongono dei nomi: il quick switcher
 /// a query vuota e l'autocompletamento dei wikilink su `[[` appena aperto.
 export async function existingRecentNotes(): Promise<string[]> {
-  if (opens.length === 0) return [];
-  const existing = await existingDocuments(opens);
-  return opens.filter((d) => existing.has(d));
+  const notes = recentNotes();
+  if (notes.length === 0) return [];
+  const existing = await existingDocuments(notes);
+  return notes.filter((d) => existing.has(d));
 }
 
 /// Ricorda una ricerca. Chiamata da chi **cerca davvero**, non da chi digita.
@@ -158,6 +196,7 @@ export async function existingRecentNotes(): Promise<string[]> {
 export function rememberSearch(text: string): void {
   const q = text.trim();
   if (q === "") return;
+  ours();
   searches = withOnTop(searches, q);
   persist();
 }
@@ -185,13 +224,21 @@ export function forgetRecent(): void {
 /// che non è invocabile da CLI né da un'automazione: lo si trova nella palette e
 /// nelle impostazioni, e basta.
 export function forgetAll(): void {
+  ours();
   forgetRecent();
+  // Senza sapere l'interruttore si cancella, che è ciò che si è chiesto, ma ciò
+  // che viene dopo aspetta di saperlo.
+  known = enabled !== null;
+  unread = enabled === null;
   // `null` e non due liste vuote: «non ricordo niente» si scrive dimenticando la
   // chiave, non scrivendoci dentro l'elenco vuoto — così un file di stato aperto
   // con un editor di testo dopo un «cancella» non contiene una riga che parli di
   // ricerche. Per un dato di privacy la differenza fra «assente» e «vuoto» è
   // quella che si vede guardando il file.
-  writeState(STATE_KEY, null);
+  const writing = writeStateStrict(STATE_KEY, null)
+    .catch(() => { notify(t("state.not_remembered"), "info"); })
+    .finally(() => { if (erasing === writing) erasing = null; });
+  erasing = writing;
 }
 
 /// Mette via le due liste, se si può.
@@ -201,7 +248,13 @@ export function forgetAll(): void {
 /// scrive un elenco vuoto — non scrive. È anche la riga che il presidio prova,
 /// e la prova guardando le chiamate al canale e non leggendo il codice.
 function persist(): void {
-  if (!enabled) return;
+  if (enabled === false) return;
+  if (enabled === null || !known) {
+    // Coprirebbe una cronologia mai letta, o scriverebbe dove forse si è detto di
+    // no. Se la lettura è fallita si riprova.
+    if (unread) void trackStateWrite(openVaultRoot(), loadHistory());
+    return;
+  }
   writeState(
     STATE_KEY,
     opens.length === 0 && searches.length === 0 ? null : { note: opens, searches },
@@ -231,13 +284,17 @@ function readLists(v: unknown): { note: string[]; searches: string[] } {
 /// qualcosa che non vuole lasciare lì.
 async function rereadToggle(): Promise<void> {
   const first = enabled;
+  const vault = openVaultRoot();
   try {
     // Senza filtro per componente: l'id del bundle di core (`fub.core`) è una
     // costante di Rust, e ricopiarla qui creerebbe la seconda metà di una coppia
     // che nessun presidio tiene insieme. La chiave basta a trovarla.
     const entry = (await settings()).find((e) => e.spec.key === HISTORY_KEY);
-    if (!entry) return;
-    enabled = entry.value !== false;
+    // Di un altro vault, ormai: il suo interruttore non cancella la memoria di questo.
+    if (vault !== openVaultRoot()) return;
+    // Un host che risponde e non dichiara la chiave non ha un interruttore: vale
+    // il predefinito dello schema, acceso.
+    enabled = entry ? entry.value !== false : enabled ?? true;
   } catch {
     // Nessun vault aperto, o il canale dati che non risponde: si resta com'era.
     // L'unico verso pericoloso sarebbe il contrario — dare per acceso un
@@ -245,29 +302,58 @@ async function rereadToggle(): Promise<void> {
     // vale è l'ultimo **letto**, non un default riapplicato a ogni errore.
     return;
   }
-  if (first && !enabled) forgetAll();
+  if (first === true && enabled === false) forgetAll();
+}
+
+/// Ciò che si è aperto o cercato non si salva: una volta per permanenza basta.
+function tellUnread(): void {
+  if (told || (opens.length === 0 && searches.length === 0)) return;
+  told = true;
+  notify(t("state.not_remembered"), "info");
 }
 
 /// Rilegge le due liste dal disco: l'interruttore prima, perché a memoria spenta
 /// non c'è niente da rileggere e c'è semmai qualcosa da cancellare.
 export async function loadHistory(): Promise<void> {
+  ours();
   const mine = ++generation;
+  const vault = openVaultRoot();
+  unread = false;
   await rereadToggle();
-  const saved = await readState<unknown>(STATE_KEY);
-  if (mine !== generation) return;
-  if (!enabled) {
+  let saved: unknown = null;
+  let failed = false;
+  try {
+    if (enabled !== null && erasing === null) saved = await readStateStrict<unknown>(STATE_KEY, vault);
+  } catch {
+    failed = true;
+  }
+  if (mine !== generation || vault !== openVaultRoot()) return;
+  if (enabled === false) {
     // Spenta all'avvio, e sul disco c'era ancora qualcosa: si cancella qui.
     // Il caso vero è chi spegne, chiude l'app e la riapre — o chi riapre con
     // questa versione un vault in cui l'interruttore era già spento — e in
     // entrambi trovare la traccia di prima ancora lì è la cosa che
     // l'interruttore prometteva di non fare. Se non c'era niente non si scrive:
-    // spenta vuol dire che questo modulo non tocca il disco.
-    if (saved !== null) forgetAll();
+    // spenta vuol dire che questo modulo non tocca il disco. Se non si è potuto
+    // leggere si cancella lo stesso: potrebbe esserci.
+    if (failed || saved !== null) forgetAll();
+    // Riaccesa ricomincia da qui: sul disco non c'è niente da coprire.
+    known = true;
+    return;
+  }
+  if (failed || enabled === null) {
+    unread = true;
+    tellUnread();
     return;
   }
   const lists = readLists(saved);
-  opens = lists.note;
-  searches = lists.searches;
+  // Ciò che si è ricordato prima di leggere sta in cima a ciò che si è letto.
+  const early = known ? { note: [], searches: [] } : { note: opens, searches };
+  const over = (top: string[], rest: string[]) => [...top, ...rest.filter((e) => !top.includes(e))].slice(0, HOW_MANY);
+  opens = over(early.note, lists.note);
+  searches = over(early.searches, lists.searches);
+  known = true;
+  if (early.note.length > 0 || early.searches.length > 0) persist();
 }
 
 /// Comincia a ricordare.
@@ -279,6 +365,7 @@ export async function loadHistory(): Promise<void> {
 export function rememberOpens(): () => void {
   const stopActive = on("active-doc", (doc) => {
     if (doc === null) return;
+    ours();
     opens = withOnTop(opens, doc);
     persist();
   });
@@ -286,14 +373,18 @@ export function rememberOpens(): () => void {
   // Le due metà nello stesso punto, perché fra l'una e l'altra la memoria è di
   // nessuno e chi la guardasse lì in mezzo vedrebbe l'archivio sbagliato.
   const stopVault = on("vault", () => {
-    forgetRecent();
+    ours();
+    // Riaperto lo stesso vault: si rileggono, e nel frattempo non si scrive.
+    if (known) forgetRecent();
+    known = false;
+    told = false;
     void loadHistory();
   });
   // L'interruttore che cambia: da questo pannello, da un'altra finestra, da un
   // `settings.json` riscritto sotto. L'evento porta la chiave ma non il valore
   // (§11.1): si rilegge solo quando la chiave è la sua.
   const stopSetting = onEvent("setting_changed", ({ key }) => {
-    if (settingTouches(key, (changed) => changed === HISTORY_KEY)) void rereadToggle();
+    if (settingTouches(key, (changed) => changed === HISTORY_KEY)) void (enabled === null ? loadHistory() : rereadToggle());
   });
   return () => {
     stopActive();

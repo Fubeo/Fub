@@ -1,7 +1,7 @@
 // L'esploratore: le note fissate, gli spazi, l'ordinamento e il comprimere o espandere tutto.
 import { vaultFolders } from "../host/query";
 import { setIcon, setPinned, setSpace } from "../state/organization";
-import { markedDoc, saveActiveSpace, saveExpanded, saveExplorerSort, state } from "../state/store";
+import { markedDoc, saveActiveSpace, saveExpanded, saveExplorerSort, state, treeOfOpenVault } from "../state/store";
 import { LEVEL_PAGE, childName, folderNoteOf, type ExplorerSort } from "../rules/organizer";
 import { iconEl } from "../ui/icons";
 import { Lifetime } from "../ui/lifetime";
@@ -260,7 +260,8 @@ function selectSpace(path: string | null): void {
 
 /// Registra una cartella come spazio (se già non lo è) e la seleziona.
 export function addSpace(path: string): void {
-  if (!state.meta.spaces.includes(path)) void setSpace(path, true);
+  // Una cartella dell'albero di prima non è uno spazio di questo vault.
+  if (treeOfOpenVault() && !state.meta.spaces.includes(path)) void setSpace(path, true);
   selectSpace(path);
 }
 
@@ -269,8 +270,8 @@ export function addSpace(path: string): void {
 function removeSpace(path: string): void {
   if (!state.meta.spaces.includes(path)) return;
   if (state.activeSpace === path) state.activeSpace = null;
-  saveActiveSpace();
-  void setSpace(path, false);
+  if (saveActiveSpace()) void setSpace(path, false);
+  else void refreshFromKernel(true);
 }
 
 /// Il "+" della striscia: un menu con le cartelle del vault non ancora spazi.
@@ -352,8 +353,9 @@ export async function expandAll(): Promise<void> {
       }
     }
     if (!added) break;
-    saveExpanded();
+    const kept = saveExpanded();
     await refreshFromKernel(true);
+    if (!kept) return;
   }
 }
 

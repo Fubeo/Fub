@@ -7,7 +7,7 @@
 // volte gli è stato detto di scrivere. È la differenza fra «nel modulo c'è un
 // `if`» e «a interruttore spento sul disco non finisce niente», e per un dato
 // di privacy la seconda è la sola frase che valga qualcosa.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   loadHistory,
   HISTORY_KEY,
@@ -17,7 +17,9 @@ import {
   rememberSearch,
   forgetRecent,
   rememberOpens,
+  recentNotes,
 } from "./recent";
+import { emit, settleStateWrites, state } from "./store";
 
 const viewState = vi.fn();
 const setViewState = vi.fn();
@@ -25,10 +27,13 @@ const settings = vi.fn();
 
 vi.mock("../host/ipc", () => ({
   api: {
-    viewState: (key: string) => viewState(key),
-    setViewState: (key: string, value: unknown) => setViewState(key, value),
+    viewState: (...args: unknown[]) => viewState(...args),
+    setViewState: (...args: unknown[]) => setViewState(...args),
   },
 }));
+
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("../ui/notify", () => ({ notify }));
 
 vi.mock("../host/query", () => ({
   settings: () => settings(),
@@ -248,5 +253,169 @@ describe("il cambio di vault veloce", () => {
     old({ note: ["a.md"], searches: ["di A"] });
     await first;
     expect(recentSearches()).toEqual(["di B"]);
+  });
+});
+
+// Aprendo un vault la nota ripristinata si annuncia (`active-doc`) prima del
+// segnale `vault`: in quel tratto la memoria è ancora quella dell'altro.
+it("la nota ripristinata in un altro vault non gli porta la cronologia di quello di prima", async () => {
+  const disk = new Map<string, unknown>([["/B", { note: ["vecchia-b.md"], searches: ["di b"] }]]);
+  viewState.mockImplementation(async (_key: string, vault = state.vaultRoot) => structuredClone(disk.get(vault) ?? null));
+  setViewState.mockImplementation(async (_key: string, value: unknown, vault = state.vaultRoot) => void disk.set(vault, value));
+  const stop = rememberOpens();
+  try {
+    state.vaultRoot = "/A";
+    await loadHistory();
+    rememberSearch("segreto di a");
+    state.vaultRoot = "/B";
+    emit("active-doc", "b.md");
+    emit("vault", "/B");
+    await vi.waitFor(() => expect(recentNotes()).toEqual(["b.md", "vecchia-b.md"]));
+    expect(recentSearches()).toEqual(["di b"]);
+    await settleStateWrites("/B");
+    expect(disk.get("/B")).toEqual({ note: ["b.md", "vecchia-b.md"], searches: ["di b"] });
+  } finally {
+    stop();
+    state.vaultRoot = "";
+  }
+});
+
+describe("una cronologia che non si è letta, o riaccesa", () => {
+  const disk = new Map<string, unknown>();
+  let fails = false;
+  let stop = () => {};
+  const fire = () => { for (const handler of [...settingHandlers]) handler({ key: HISTORY_KEY }); };
+  const turn = () => new Promise((done) => setTimeout(done, 0));
+
+  beforeEach(() => {
+    disk.clear();
+    fails = false;
+    viewState.mockImplementation(async (_key: string, vault: string) => {
+      if (fails) throw new Error("illeggibile");
+      return structuredClone(disk.get(vault) ?? null);
+    });
+    setViewState.mockImplementation(async (_key: string, value: unknown, vault: string) => void disk.set(vault, value));
+    state.vaultRoot = "/R";
+    stop = rememberOpens();
+  });
+  afterEach(() => {
+    stop();
+    state.vaultRoot = "";
+  });
+
+  it("riaccesa ricomincia a scrivere, senza riaprire il vault", async () => {
+    settings.mockResolvedValue(toggle(false));
+    await loadHistory();
+    settings.mockResolvedValue(toggle(true));
+    fire();
+    await turn();
+    emit("active-doc", "nuova.md");
+    await turn();
+    expect(disk.get("/R")).toEqual({ note: ["nuova.md"], searches: [] });
+  });
+
+  it("una lettura fallita non si copre, e la nota dopo riprova", async () => {
+    disk.set("/R", { note: ["vecchia.md"], searches: ["ieri"] });
+    fails = true;
+    await loadHistory();
+    emit("active-doc", "a.md");
+    await turn();
+    expect(disk.get("/R")).toEqual({ note: ["vecchia.md"], searches: ["ieri"] });
+    fails = false;
+    emit("active-doc", "b.md");
+    await turn();
+    expect(disk.get("/R")).toEqual({ note: ["b.md", "a.md", "vecchia.md"], searches: ["ieri"] });
+  });
+
+  it("spenta cancella anche ciò che non si è potuto leggere", async () => {
+    disk.set("/R", { note: ["vecchia.md"], searches: ["ieri"] });
+    settings.mockResolvedValue(toggle(false));
+    await loadHistory();
+    await turn();
+    disk.set("/R", { note: ["vecchia.md"], searches: ["ieri"] });
+    fails = true;
+    await loadHistory();
+    await turn();
+    expect(disk.get("/R")).toBeNull();
+  });
+});
+
+describe("un vault di cui non si sa l'interruttore", () => {
+  const disk = new Map<string, unknown>();
+  let stop = () => {};
+  const calm = async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); };
+  const enter = async (vault: string) => {
+    state.vaultRoot = vault;
+    emit("vault", vault);
+    await calm();
+  };
+  beforeEach(async () => {
+    disk.clear();
+    notify.mockClear();
+    viewState.mockImplementation(async (_key: string, vault: string) => structuredClone(disk.get(vault) ?? null));
+    setViewState.mockImplementation(async (_key: string, value: unknown, vault: string) => void disk.set(vault, value));
+    stop = rememberOpens();
+    settings.mockResolvedValue(toggle(false));
+    await enter("/spento");
+    disk.set("/B", { note: ["b.md"], searches: [] });
+    settings.mockRejectedValue(new Error("illeggibili"));
+    await enter("/B");
+  });
+  afterEach(() => {
+    stop();
+    state.vaultRoot = "";
+  });
+
+  it("lo spento dell'altro non cancella le sue cose, e finché non si sa non si scrive", async () => {
+    expect(disk.get("/B")).toEqual({ note: ["b.md"], searches: [] });
+    rememberSearch("una");
+    await calm();
+    rememberSearch("due");
+    await calm();
+    expect(disk.get("/B")).toEqual({ note: ["b.md"], searches: [] });
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("letto dopo, acceso, unisce ciò che si è ricordato intanto", async () => {
+    rememberSearch("una");
+    await calm();
+    settings.mockResolvedValue(toggle(true));
+    rememberSearch("due");
+    await calm();
+    expect(disk.get("/B")).toEqual({ note: ["b.md"], searches: ["due", "una"] });
+  });
+
+  it("letto dopo, spento, cancella", async () => {
+    settings.mockResolvedValue(toggle(false));
+    for (const handler of [...settingHandlers]) handler({ key: HISTORY_KEY });
+    await calm();
+    expect(disk.get("/B")).toBeNull();
+  });
+
+  it("cancellata a mano, ciò che c'era non torna e il seguito aspetta l'interruttore", async () => {
+    forgetAll();
+    rememberSearch("dopo");
+    await calm();
+    expect(disk.get("/B")).toBeNull();
+    settings.mockResolvedValue(toggle(true));
+    rememberSearch("poi");
+    await calm();
+    expect(disk.get("/B")).toEqual({ note: [], searches: ["poi", "dopo"] });
+  });
+
+  it("una cronologia che non si legge si dice una volta sola per permanenza", async () => {
+    settings.mockResolvedValue(toggle(true));
+    viewState.mockRejectedValue(new Error("illeggibile"));
+    await enter("/C");
+    notify.mockClear();
+    rememberSearch("una");
+    await calm();
+    rememberSearch("due");
+    await calm();
+    expect(notify).toHaveBeenCalledTimes(1);
+    await enter("/D");
+    rememberSearch("tre");
+    await calm();
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 });

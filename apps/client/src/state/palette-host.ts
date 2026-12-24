@@ -87,8 +87,8 @@ export const paletteHost = {
 /// disegni si aprono in Visualizzazione.
 export const creationHost = {
   ...paletteHost,
-  onEffect: async (effect: ShellIntent): Promise<void> => {
-    await applyIntent(effect);
+  onEffect: async (effect: ShellIntent, vault?: string): Promise<void> => {
+    await applyIntent(effect, vault);
     if (effect.kind === "navigate" && "doc" in effect) await showWritingMode(effect.doc);
   },
 };

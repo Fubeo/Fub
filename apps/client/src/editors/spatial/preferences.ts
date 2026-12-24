@@ -37,7 +37,7 @@ import { notify } from "../../ui/notify";
 import { validCurve } from "../../ink/input/pressure";
 import { exportMemoryOf, type ExportMemory } from "./tools/export-plan";
 import { isPenId } from "../../ink/pens";
-export { PENS_KEY, currentSavedPens, readSavedPens, saveSavedPens } from "../../state/saved-pens";
+export { PENS_KEY, currentSavedPens, readSavedPens, saveSavedPens, watchSavedPens } from "../../state/saved-pens";
 import { DEFAULT_GRID, isBarrelAction, isEraseMode, isFidelity, isPenOutput, validClosed, validStep, validSteady, validSteps, type Grid } from "./tools/grid";
 import { RECENT_COLORS } from "./tools/palette";
 import { SPAZI_COMPLETO, TOOLS, type ToolId, type Workspace } from "./tools/registry";

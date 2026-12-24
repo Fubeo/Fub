@@ -31,9 +31,11 @@ import {
   type Layout,
 } from "./layout";
 import { parseBookmarkStore, parseBookmarkTarget, saveTabsAsBookmark } from "./bookmarks";
+import { state } from "./store";
 import { parseShellGeometry } from "./shell-geometry";
 import { applyWorkspace, getWorkspace, parseWorkspaceStore, renameInWorkspaces, saveWorkspace } from "./workspaces";
 vi.mock("../host/query", () => ({ existingDocuments: async () => new Set<string>() }));
+vi.mock("../host/ipc", () => ({ api: { viewState: async () => null, setViewState: async () => {} } }));
 
 function command(id: string): CommandEntry {
   return {
@@ -214,16 +216,18 @@ describe("i segnalibri eterogenei", () => {
 
   // Un segnalibro ricorda identità: la superficie scelta per una linguetta
   // resta della linguetta, e si toglie salvando, non alla rilettura.
-  it("salvare le tab come segnalibro non porta via la superficie scelta", () => {
+  it("salvare le tab come segnalibro non porta via la superficie scelta", async () => {
+    state.vaultRoot = "/vault";
     const l = layoutWith("a.svg", "b.md");
     setTabOverride("main", 0, { family: "text", profile: "svg" }, l);
     setPinnedTab("main", 0, true, l);
-    const saved = saveTabsAsBookmark("Disegni", [...l.panes.main.tabs]);
+    const saved = await saveTabsAsBookmark("Disegni", [...l.panes.main.tabs]);
     expect(saved?.target).toEqual({
       k: "tabs",
       tabs: [{ k: "doc", doc: "a.svg", pinned: true }, { k: "doc", doc: "b.md" }],
     });
     expect(l.panes.main.tabs[0]).toHaveProperty("override");
+    state.vaultRoot = "";
   });
 
   it("l’ignoto si conserva per le versioni future, il futuro non si riscrive", () => {

@@ -2,6 +2,7 @@ import { api } from "../host/ipc";
 import { settings } from "../host/query";
 import { errorText } from "../host/errors";
 import { onEvent } from "../state/kernel";
+import { openVaultRoot } from "../state/store";
 import type { Lifetime } from "../ui/lifetime";
 import { t } from "../i18n/strings";
 import { ThemeCssError, describeCssViolations, sanitizeUserCss } from "../ui/sanitize-css";
@@ -211,7 +212,9 @@ export function obsidianSnippetId(name: string): string {
 /// scritto a mano: quello che regge si accende se era acceso in Obsidian,
 /// quello che nomina agganci che Fub non ha entra spento — lo si può correggere
 /// dalle impostazioni — e si nomina. Un id che c'è già non si riscrive.
-export async function importObsidianSnippets(payload: unknown): Promise<SnippetImport> {
+///
+/// `null` se, letti quelli di Fub, il vault aperto non è più `vault`: non si scrive.
+export async function importObsidianSnippets(payload: unknown, vault = openVaultRoot()): Promise<SnippetImport | null> {
   const record = payload && typeof payload === "object" ? payload as { files?: unknown; enabled?: unknown } : {};
   const files = Array.isArray(record.files)
     ? record.files.filter((f): f is { name: string; css: string } =>
@@ -224,6 +227,7 @@ export async function importObsidianSnippets(payload: unknown): Promise<SnippetI
   }
   if (files.length === 0) return out;
   const entry = (await settings()).find((item) => item.spec.key === CSS_SNIPPETS_KEY);
+  if (vault !== openVaultRoot()) return null;
   // Un documento di una versione futura o rovinato non si riscrive: lo dice
   // `parseCssSnippets`, e i frammenti restano fuori, per nome.
   const doc = parseCssSnippets(typeof entry?.value === "string" ? entry.value : DEFAULT_CSS_SNIPPETS);

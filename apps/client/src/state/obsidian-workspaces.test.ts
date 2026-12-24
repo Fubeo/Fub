@@ -5,9 +5,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const saved = new Map<string, unknown>();
-vi.mock("./store", () => ({
-  state: { vaultRoot: "/vault" },
-  readState: async (key: string) => saved.get(key) ?? null,
+const world = vi.hoisted(() => ({ state: { vaultRoot: "/vault" }, reading: () => {} }));
+vi.mock("./store", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./store")>(),
+  state: world.state,
+  openVaultRoot: () => world.state.vaultRoot || undefined,
+  readStateStrict: async (key: string) => {
+    world.reading();
+    return saved.get(key) ?? null;
+  },
   writeState: (key: string, value: unknown) => {
     saved.set(key, JSON.parse(JSON.stringify(value)));
   },
@@ -73,5 +79,24 @@ describe("gli spazi di lavoro di Obsidian", () => {
 
     const again = await importObsidianWorkspaces(NAMED);
     expect(again).toMatchObject({ added: 0, same: 1 });
+  });
+
+  it("un elenco che non si legge non si copre", async () => {
+    world.state.vaultRoot = "/illeggibile";
+    world.reading = () => { throw new Error("disco"); };
+    const done = await importObsidianWorkspaces(NAMED);
+    world.reading = () => {};
+    world.state.vaultRoot = "/vault";
+    expect(done).toMatchObject({ added: 0, refused: true });
+    expect([...saved]).toEqual([]);
+  });
+
+  it("se mentre li legge si apre un altro vault non scrive in nessuno", async () => {
+    world.reading = () => { world.state.vaultRoot = "/altro"; };
+    const done = await importObsidianWorkspaces(NAMED, "/vault");
+    world.reading = () => {};
+    world.state.vaultRoot = "/vault";
+    expect(done).toBeNull();
+    expect([...saved]).toEqual([]);
   });
 });
