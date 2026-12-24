@@ -232,10 +232,17 @@ const ALLOWLIST: &[(&str, &str, usize, Reason)] = &[
         Reason::TheFormatThatImplementsIt,
     ),
     (
-        // La riga del journal dell'anagrafe, non un documento: `serialize`
+        // Le righe del journal dell'anagrafe, non un documento: `serialize`
         // compone i record `Record { v, mutation }` del formato di storage
-        // del kernel, uno per riga, e la scrittura è l'append della coda o
-        // lo snapshot della compattazione — serde, come gli altri tre.
+        // del kernel, uno per riga, e qui la scrittura è l'append della coda
+        // delle rinomine — serde, come gli altri tre.
+        "crates/fub-kernel/src/entries/tail.rs",
+        "serialize",
+        1,
+        Reason::AnotherSerialize,
+    ),
+    (
+        // La stessa funzione, chiamata dal salvataggio a differenze.
         "crates/fub-kernel/src/entries.rs",
         "serialize",
         1,

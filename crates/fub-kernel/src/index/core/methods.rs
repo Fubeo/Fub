@@ -454,8 +454,8 @@ impl CoreIndex {
         // il file può essere riscritto in quello stesso millisecondo, dopo che
         // l'abbiamo guardato, e `mtime + size` direbbe lo stesso di prima.
         // Quella voce si tiene in memoria — dove è vera, perché il contenuto lo
-        // si è appena letto — e **non si scrive** in anagrafe, così la prossima
-        // apertura la rilegge invece di crederle.
+        // si è appena letto — e in anagrafe si scrive **senza impronta**, così la
+        // prossima apertura la rilegge invece di crederle.
         //
         // Sta qui e non nei chiamanti perché qui ci passano tutti: la
         // scansione, il rilevatore, la scrittura che sa cosa ha scritto. E la
@@ -538,7 +538,7 @@ impl CoreIndex {
     /// fino alla prossima apertura**: la sua data non era nel passato quando
     /// la si è letta, quindi una scrittura arrivata subito dopo sarebbe
     /// indistinguibile da nessuna scrittura (difetto 0187). Chi scrive
-    /// l'anagrafe la salta. Un istante che non si conosce è un'osservazione
+    /// l'anagrafe la scrive senza impronta. Un istante che non si conosce è un'osservazione
     /// di cui non ci si fida.
     pub(crate) fn seen_in_its_own_instant(mtime: u64, observed_at: Option<u64>) -> bool {
         observed_at.is_none_or(|observed_at| mtime >= observed_at)

@@ -1610,8 +1610,8 @@ impl Vault {
             .map_err(|and| KernelError::Io { path, source: and })
     }
 
-    /// Aggiunge al sidecar di una voce l'organizzazione che la nota si è portata
-    /// via ([`ParkedOrganization`]).
+    /// Scrive nel sidecar l'organizzazione che la nota si è portata via, o
+    /// (`None`) che lo stato è rimasto al suo path ([`TrashSidecar::parked`]).
     ///
     /// Un sidecar che non c'è o che non si capisce **non si inventa**: chi
     /// parcheggia lascia allora l'organizzazione dov'è, e la nota la ritrova
@@ -1619,7 +1619,7 @@ impl Vault {
     pub fn park_organization(
         &self,
         trashed: &DocId,
-        organization: ParkedOrganization,
+        organization: Option<ParkedOrganization>,
     ) -> Result<()> {
         let path = self.trash_sidecar_path(trashed);
         let io = |source| KernelError::Io {
@@ -1639,7 +1639,7 @@ impl Vault {
                 format!("sidecar del cestino in versione {}", sidecar.v),
             )));
         }
-        sidecar.parked = Some(organization);
+        sidecar.parked = organization;
         let json = serde_json::to_string(&sidecar).expect("a sidecar is always serializable");
         self.storage
             .write(&path, json.as_bytes())

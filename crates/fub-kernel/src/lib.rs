@@ -72,6 +72,7 @@ pub mod properties;
 mod providers;
 pub mod random;
 pub mod registry;
+mod rejoin;
 mod rename_recovery;
 pub mod renderer;
 pub mod safety;
@@ -133,7 +134,7 @@ pub use workspace::{
     new_doc_id, valid_doc_id, Barred, CatchUpSnapshot, CompletedExternalAssetRename,
     CompletedRejoin, CompletedSyncChange, ExternalRenamePlan, GraphUpdate, IndexBatchStep,
     Indexing, JournalFailure, Opening, ParsedBatch, ParsedChange, ParsedExplicitRename,
-    ParsedExternalAssetRename, ParsedExternalRename, PendingExternalAssetRename,
+    ParsedExternalAssetRename, ParsedExternalRename, PendingEntryRows, PendingExternalAssetRename,
     PendingJournalRecord, PendingRejoin, PendingSyncChange, PlacedDocumentBytesWrite,
     PlacedDocumentWrite, PreparedCatchUp, PreparedDocumentBytesWrite, PreparedExplicitRename,
     PreparedExternalAssetRename, PreparedReadOnlyCommand, PreparedResourceOpen,

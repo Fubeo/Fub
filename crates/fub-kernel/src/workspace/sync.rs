@@ -456,7 +456,7 @@ impl Workspace {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
             });
-            ws.emit_event(Event::DocumentRenamed {
+            ws.emit_rename_before_data(Event::DocumentRenamed {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
             });
@@ -511,7 +511,9 @@ impl Workspace {
         };
         self.report_losses(removal_losses);
         self.report_losses(feed.losses);
+        let left_behind = !side_data.errors.is_empty();
         self.report_rename_side_data(side_data);
+        self.record_external_rename(&snapshot.from_id, &snapshot.to_id, left_behind);
         let current = !self.indexes.core.entries.contains_key(&snapshot.from_id)
             && self.indexes.core.entries.get(&snapshot.to_id) == Some(&installed)
             && self.entry_fingerprint(&snapshot.to_id) == installed.fingerprint
@@ -584,7 +586,7 @@ impl Workspace {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
             });
-            ws.emit_event(Event::EntryRenamed {
+            ws.emit_rename_before_data(Event::EntryRenamed {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
                 kind: installed.kind,
@@ -617,6 +619,8 @@ impl Workspace {
             installed,
             doc_data_errors,
         } = completed;
+        let left_behind = !doc_data_errors.is_empty();
+        self.record_external_rename(&snapshot.from_id, &snapshot.to_id, left_behind);
         for error in doc_data_errors {
             self.doc_data_warnings.push(format!(
                 "lo stato per-documento di {} non ha potuto seguire la rinomina in {} — {error}",

@@ -31,6 +31,8 @@ mod query_index_lock;
 mod race_stop;
 mod read_model_lock;
 mod registration_lock;
+mod rename_rows_leave_the_hold;
+mod renames_in_one_batch;
 mod runtime_index_flush_lock;
 mod switches;
 mod the_bridge;

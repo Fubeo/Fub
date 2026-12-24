@@ -32,8 +32,12 @@ dove. La raccolta non tocca quei nomi. Se uno spazio non si lascia spostare per
 un guasto del disco, una rinomina fatta da Fub si ferma prima di muovere il
 file e riporta indietro ciò che aveva già spostato. Una rinomina fatta da
 un'altra applicazione arriva a file già spostato: i dati restano sotto il nome
-vecchio e l'avviso lo segnala, ma finché restano lì la raccolta li tratta come
-lo spazio di una nota che non c'è più.
+vecchio e l'avviso lo segnala. La raccolta non li tocca e Fub ritenta alla
+prossima apertura ([come riconosce una rinomina](vault-and-files.md)).
+
+Un ripristino dal cestino riporta i dati insieme al file. Se le cartelle dei
+plugin non si leggono, o uno spazio non si lascia spostare, il ripristino non
+riesce e la nota resta nel cestino con tutto ciò che è suo.
 
 `vault.archive` applica la stessa regola a un insieme di file. Verifica tutte le
 sorgenti, le revisioni e le destinazioni prima della prima mossa e pubblica un
