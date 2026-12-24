@@ -10,15 +10,23 @@
 // `parseLayout`: un valore che non regge la forma vale come assente, futuro
 // (`v > 1`) = sola lettura con fallback esplicito, mai riscrittura
 // automatica. Nessuna rete, nessun provider chiamato, nessun lock tenuto.
+//
+// **L'autorità è il disco, non la copia in memoria.** Ogni modifica legge
+// l'elenco del vault in cui è stata chiesta, ci si posa sopra, lo scrive e
+// aspetta l'esito; solo allora cambia ciò che si vede. Una lettura che non
+// riesce ferma la modifica: scrivere senza aver letto cancellerebbe l'elenco.
 import { emptyFilter, matchesPath, parsePathFilter } from "./path-filter";
 import type { Tab } from "./layout";
-import { readState, writeState, state } from "./store";
+import { openVaultRoot, readStateStrict, trackStateWrite, writeStateStrict } from "./store";
+import { t } from "../i18n/strings";
+import { notify } from "../ui/notify";
+import { Queue } from "../ui/race";
 import { asRecord } from "./guard";
 import { isFolderPage } from "../rules/mirrored";
 
 /// Versione dello schema scritto da questa shell.
 export const BOOKMARKS_VERSION = 1;
-/// Chiave dello stato di vista. Il vault lo mette lo store da sé.
+/// Chiave dello stato di vista. Il vault lo nomina ogni chiamata.
 export const BOOKMARKS_KEY = "bookmarks";
 
 /// Dove porta un segnalibro. Riusa identità esistenti: DocId per i doc,
@@ -62,15 +70,15 @@ export type BookmarkLoad =
   | { kind: "ok"; store: BookmarkStoreV1 }
   | { kind: "empty" }
   | { kind: "corrupt"; raw: unknown }
+  /// Il disco non ha risposto: cosa c'è non si sa, e non si scrive.
+  | { kind: "failed" }
   | { kind: "future"; version: number; raw: unknown };
 
-let memory: BookmarkStoreV1 = { v: 1, bookmarks: [], groups: [] };
-let status: BookmarkLoad["kind"] = "empty";
-let rawFuture: unknown = null;
-let futureVersion = 0;
-let rawCorrupt: unknown = null;
-let loadedVault = "";
-let loadGeneration = 0;
+/// L'ultimo elenco letto o scritto, e di quale vault è: è ciò che si mostra.
+let shown: { vault: string | undefined; load: BookmarkLoad } = { vault: undefined, load: { kind: "empty" } };
+
+/// Le operazioni di ogni vault, una alla volta: due aggiunte di fila si vedono.
+const queues = new Map<string, Queue>();
 
 function cleanString(v: unknown): string | null {
   return typeof v === "string" && v.trim() !== "" ? v : null;
@@ -163,7 +171,9 @@ function parseTabRef(v: unknown): Tab | null {
     return typeof o.doc === "string" && o.doc ? { k: "doc", doc: o.doc, ...pinned, ...stack } : null;
   }
   if (o.k === "view") {
-    return typeof o.view === "string" && o.view ? { k: "view", view: o.view, ...pinned, ...stack } : null;
+    // Gli argomenti dicono cosa mostra la vista: senza, riapre un'altra cosa.
+    const params = o.params === undefined || o.params === null ? {} : { params: o.params };
+    return typeof o.view === "string" && o.view ? { k: "view", view: o.view, ...params, ...pinned, ...stack } : null;
   }
   return null;
 }
@@ -231,56 +241,81 @@ export function parseBookmarkStore(v: unknown): BookmarkStoreV1 | null {
     ...(quarantine.bookmarks.length || quarantine.groups.length ? { quarantine } : {}) };
 }
 
-/// Rilegge dal disco senza mai riscrivere: assente = `empty`, futuro =
-/// `future` (sola lettura), rotto = `corrupt`. La riscrittura automatica di
+function emptyStore(): BookmarkStoreV1 {
+  return { v: 1, bookmarks: [], groups: [] };
+}
+
+/// Se `vault`, quello in cui il gesto è cominciato, è ancora aperto. Un nome o una
+/// conferma si aspettano, e intanto la finestra può aprirne un altro: lì non si
+/// scrive, e nel primo l'host, che lo ha chiuso, di solito rifiuterebbe. Allora
+/// non si fa niente, e lo si dice.
+export function stillInVault(
+  vault: string | undefined,
+  message: "bookmarks.vault_changed" | "intent.import_stopped" = "bookmarks.vault_changed",
+): boolean {
+  if (vault === openVaultRoot()) return true;
+  notify(t(message), "guasto");
+  return false;
+}
+
+/// Che cosa dice il disco. Assente = `empty`, futuro = `future` (sola
+/// lettura), rotto = `corrupt`, non letto = `failed`.
+async function readStore(vault: string): Promise<BookmarkLoad> {
+  let saved: unknown;
+  try {
+    saved = await readStateStrict<unknown>(BOOKMARKS_KEY, vault);
+  } catch {
+    return { kind: "failed" };
+  }
+  if (saved === null || saved === undefined) return { kind: "empty" };
+  const obj = asRecord(saved);
+  if (obj && typeof obj.v === "number" && obj.v > BOOKMARKS_VERSION) {
+    return { kind: "future", version: obj.v, raw: saved };
+  }
+  const store = parseBookmarkStore(saved);
+  return store ? { kind: "ok", store } : { kind: "corrupt", raw: saved };
+}
+
+/// Mette in fila un'operazione sull'elenco di `vault`, che la chiusura del vault
+/// aspetta.
+function inTurn<T>(vault: string, job: () => Promise<T>): Promise<T> {
+  const queue = queues.get(vault) ?? new Queue();
+  queues.set(vault, queue);
+  return trackStateWrite(vault, queue.enqueue(job));
+}
+
+/// Mostra `load`, se il suo vault è ancora quello aperto.
+function show(vault: string, load: BookmarkLoad): void {
+  if (openVaultRoot() === vault) shown = { vault, load };
+}
+
+/// Rilegge dal disco senza mai riscrivere. La riscrittura automatica di
 /// un futuro/corroto con un vuoto sarebbe la perdita che questo modulo
 /// esiste per non fare.
 export async function loadBookmarks(): Promise<BookmarkLoad> {
-  const vault = state.vaultRoot;
-  const generation = ++loadGeneration;
-  if (vault !== loadedVault) {
-    loadedVault = vault;
-    memory = { v: 1, bookmarks: [], groups: [] };
-    status = "empty";
-  }
-  const saved = await readState<unknown>(BOOKMARKS_KEY);
-  if (generation !== loadGeneration || vault !== state.vaultRoot) return bookmarkLoadSnapshot();
-  if (saved === null || saved === undefined) {
-    memory = { v: 1, bookmarks: [], groups: [] };
-    status = "empty";
-    return { kind: "empty" };
-  }
-  const obj = asRecord(saved);
-  if (obj && typeof obj.v === "number" && obj.v > BOOKMARKS_VERSION) {
-    memory = { v: 1, bookmarks: [], groups: [] };
-    status = "future";
-    rawFuture = saved;
-    futureVersion = obj.v;
-    return { kind: "future", version: obj.v, raw: saved };
-  }
-  const parsed = parseBookmarkStore(saved);
-  if (!parsed) {
-    memory = { v: 1, bookmarks: [], groups: [] };
-    status = "corrupt";
-    rawCorrupt = saved;
-    return { kind: "corrupt", raw: saved };
-  }
-  memory = parsed;
-  status = "ok";
-  return { kind: "ok", store: snapshot() };
-}
-export function bookmarkLoadSnapshot(): BookmarkLoad {
-  if (status === "future") return { kind: "future", version: futureVersion, raw: rawFuture };
-  if (status === "corrupt") return { kind: "corrupt", raw: rawCorrupt };
-  if (status === "empty") return { kind: "empty" };
-  return { kind: "ok", store: snapshot() };
+  const vault = openVaultRoot();
+  if (vault === undefined) return { kind: "empty" };
+  return inTurn(vault, async () => {
+    const load = await readStore(vault);
+    show(vault, load);
+    return copyOf(load);
+  });
 }
 
-function snapshot(): BookmarkStoreV1 {
+/// L'ultimo elenco letto del vault aperto, per chi disegna senza rileggere.
+export function bookmarkLoadSnapshot(): BookmarkLoad {
+  return shown.vault === openVaultRoot() ? copyOf(shown.load) : { kind: "empty" };
+}
+
+function copyOf(load: BookmarkLoad): BookmarkLoad {
+  return load.kind === "ok" ? { kind: "ok", store: copyStore(load.store) } : load;
+}
+
+function copyStore(store: BookmarkStoreV1): BookmarkStoreV1 {
   return {
-    ...memory,
-    bookmarks: memory.bookmarks.map((b) => ({ ...b, target: cloneTarget(b.target) })),
-    groups: memory.groups.map((g) => ({ ...g, bookmarkIds: [...g.bookmarkIds] })),
+    ...store,
+    bookmarks: store.bookmarks.map((b) => ({ ...b, target: cloneTarget(b.target) })),
+    groups: store.groups.map((g) => ({ ...g, bookmarkIds: [...g.bookmarkIds] })),
   };
 }
 
@@ -289,14 +324,50 @@ function cloneTarget(t: BookmarkTarget): BookmarkTarget {
   return { ...t } as BookmarkTarget;
 }
 
-function persist(): void {
-  if (status === "future" || status === "corrupt") return;
-  loadGeneration++;
-  const empty = memory.bookmarks.length === 0 && memory.groups.length === 0
-    && !memory.quarantine?.bookmarks.length && !memory.quarantine?.groups.length;
-  writeState(BOOKMARKS_KEY, empty ? null : memory);
-  if (empty) status = "empty";
-  else status = "ok";
+/// Una modifica dell'elenco: `change` riceve ciò che il disco ha detto, lo
+/// ritocca e rende l'esito, o `null` se non c'è niente da cambiare.
+///
+/// Rende `null` anche quando la modifica **non è sul disco**: nessun vault
+/// aperto, elenco non letto, futuro o rotto, scrittura fallita. Chi l'ha chiesta
+/// dice «salvato» solo davanti a un esito.
+export async function editBookmarks<T>(change: (store: BookmarkStoreV1) => T | null): Promise<T | null> {
+  const vault = openVaultRoot();
+  if (vault === undefined) return null;
+  return inTurn(vault, async () => {
+    const load = await readStore(vault);
+    if (load.kind !== "ok" && load.kind !== "empty") {
+      show(vault, load);
+      return null;
+    }
+    const store = load.kind === "ok" ? load.store : emptyStore();
+    const result = change(store);
+    if (result === null) return null;
+    const empty = store.bookmarks.length === 0 && store.groups.length === 0
+      && !store.quarantine?.bookmarks.length && !store.quarantine?.groups.length;
+    try {
+      await writeStateStrict(BOOKMARKS_KEY, empty ? null : store, vault);
+    } catch {
+      return null;
+    }
+    show(vault, empty ? { kind: "empty" } : { kind: "ok", store });
+    return result;
+  });
+}
+
+/// Una modifica che riesce o no, senza altro da rendere.
+async function edited(change: (store: BookmarkStoreV1) => boolean): Promise<boolean> {
+  return await editBookmarks((store) => change(store) || null) === true;
+}
+
+/// Uno spostamento: `false` se non c'era dove andare, `null` se non è arrivato sul
+/// disco. Solo il secondo è un guasto.
+async function stepped(change: (store: BookmarkStoreV1) => boolean): Promise<boolean | null> {
+  let still = false;
+  const done = await editBookmarks((store) => {
+    still = !change(store);
+    return still ? null : true;
+  });
+  return still ? false : done;
 }
 
 function makeId(prefix: string): string {
@@ -306,17 +377,22 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${rand}`;
 }
 
-/// Lo stato dell'ultimo `loadBookmarks`, per chi disegna senza rileggere.
+/// Lo stato dell'ultima lettura, per chi disegna senza rileggere.
 export function bookmarkStatus(): BookmarkLoad["kind"] {
-  return status;
+  return bookmarkLoadSnapshot().kind;
+}
+
+function shownStore(): BookmarkStoreV1 {
+  const load = bookmarkLoadSnapshot();
+  return load.kind === "ok" ? load.store : emptyStore();
 }
 
 export function listBookmarks(): Bookmark[] {
-  return snapshot().bookmarks;
+  return shownStore().bookmarks;
 }
 
 export function listGroups(): BookmarkGroup[] {
-  return snapshot().groups;
+  return shownStore().groups;
 }
 
 /// Il nome di serie del segnalibro di un percorso: il nome del file, e per la
@@ -328,14 +404,26 @@ export function bookmarkTitle(path: string): string {
   return parts.pop() ?? path;
 }
 
-export function addBookmark(title: string, target: BookmarkTarget): Bookmark | null {
-  if (status === "future" || status === "corrupt") return null;
+/// Aggiunge a `store` un segnalibro, o `null` senza un nome.
+export function putBookmark(store: BookmarkStoreV1, title: string, target: BookmarkTarget): Bookmark | null {
   const clean = title.trim();
   if (!clean) return null;
   const bookmark: Bookmark = { id: makeId("b"), title: clean, target: cloneTarget(target), created: Date.now() };
-  memory.bookmarks.push(bookmark);
-  persist();
+  store.bookmarks.push(bookmark);
   return bookmark;
+}
+
+/// Aggiunge a `store` un gruppo vuoto, o `null` senza un nome.
+export function putGroup(store: BookmarkStoreV1, title: string): BookmarkGroup | null {
+  const clean = title.trim();
+  if (!clean) return null;
+  const group: BookmarkGroup = { id: makeId("g"), title: clean, bookmarkIds: [] };
+  store.groups.push(group);
+  return group;
+}
+
+export async function addBookmark(title: string, target: BookmarkTarget): Promise<Bookmark | null> {
+  return editBookmarks((store) => putBookmark(store, title, target));
 }
 
 /// Salva le tab aperte come un segnalibro solo (F20): il gruppo resta dove
@@ -343,7 +431,7 @@ export function addBookmark(title: string, target: BookmarkTarget): Bookmark | n
 /// Nemmeno viste: la superficie scelta per una linguetta (un disegno guardato
 /// come sorgente) resta della linguetta, e il segnalibro riapre il documento
 /// sulla sua superficie. Si toglie qui, apposta, e non per caso alla rilettura.
-export function saveTabsAsBookmark(title: string, tabs: Tab[]): Bookmark | null {
+export async function saveTabsAsBookmark(title: string, tabs: Tab[]): Promise<Bookmark | null> {
   const clean = tabs.filter((t) =>
     (t.k === "doc" && t.doc) || (t.k === "view" && t.view),
   );
@@ -356,134 +444,94 @@ function withoutOverride(tab: Tab): Tab {
   return { k: "doc", doc: tab.doc, ...(tab.pinned ? { pinned: true } : {}), ...(tab.stack ? { stack: tab.stack } : {}) };
 }
 
-export function removeBookmark(id: string): boolean {
-  if (status === "future" || status === "corrupt") return false;
-  if (!memory.bookmarks.some((b) => b.id === id)) return false;
-  memory.bookmarks = memory.bookmarks.filter((b) => b.id !== id);
-  memory.groups = memory.groups.map((g) => ({ ...g, bookmarkIds: g.bookmarkIds.filter((b) => b !== id) }));
-  persist();
+export async function removeBookmark(id: string): Promise<boolean> {
+  return edited((store) => {
+    if (!store.bookmarks.some((b) => b.id === id)) return false;
+    store.bookmarks = store.bookmarks.filter((b) => b.id !== id);
+    for (const g of store.groups) g.bookmarkIds = g.bookmarkIds.filter((b) => b !== id);
+    return true;
+  });
+}
+
+export async function renameBookmark(id: string, title: string): Promise<boolean> {
+  return edited((store) => retitle(store.bookmarks, id, title));
+}
+
+function retitle(entries: { id: string; title: string }[], id: string, title: string): boolean {
+  const entry = entries.find((e) => e.id === id);
+  const clean = title.trim();
+  if (!entry || !clean) return false;
+  entry.title = clean;
   return true;
 }
 
-export function renameBookmark(id: string, title: string): boolean {
-  if (status === "future" || status === "corrupt") return false;
-  const clean = title.trim();
-  if (!clean) return false;
-  let touched = false;
-  memory.bookmarks = memory.bookmarks.map((b) => {
-    if (b.id !== id) return b;
-    touched = true;
-    return { ...b, title: clean };
-  });
-  if (touched) persist();
-  return touched;
+function swap<T>(list: T[], from: number, to: number): void {
+  [list[from], list[to]] = [list[to]!, list[from]!];
 }
 
 /// Un passo su (`-1`) o giù (`1`) fra i segnalibri che si vedono insieme:
 /// quelli del suo gruppo, nell'ordine del gruppo, o quelli senza gruppo. Lo
 /// spostamento nell'elenco intero non basta: un gruppo disegna i suoi in
 /// `bookmarkIds`, e un vicino nell'elenco può stare in un altro gruppo.
-export function stepBookmark(id: string, step: -1 | 1): boolean {
-  if (status === "future" || status === "corrupt") return false;
-  if (!memory.bookmarks.some((b) => b.id === id)) return false;
-  const known = new Set(memory.bookmarks.map((b) => b.id));
-  const group = memory.groups.find((g) => g.bookmarkIds.includes(id));
-  if (group) {
-    const ids = [...group.bookmarkIds];
-    const from = ids.indexOf(id);
-    let to = from + step;
-    while (to >= 0 && to < ids.length && !known.has(ids[to]!)) to += step;
-    if (to < 0 || to >= ids.length) return false;
-    [ids[from], ids[to]] = [ids[to]!, ids[from]!];
-    memory.groups = memory.groups.map((g) => (g.id === group.id ? { ...g, bookmarkIds: ids } : g));
-    persist();
+export async function stepBookmark(id: string, step: -1 | 1): Promise<boolean | null> {
+  return stepped((store) => {
+    if (!store.bookmarks.some((b) => b.id === id)) return false;
+    const known = new Set(store.bookmarks.map((b) => b.id));
+    const ids = store.groups.find((g) => g.bookmarkIds.includes(id))?.bookmarkIds;
+    if (ids) {
+      const from = ids.indexOf(id);
+      let to = from + step;
+      while (to >= 0 && to < ids.length && !known.has(ids[to]!)) to += step;
+      if (to < 0 || to >= ids.length) return false;
+      swap(ids, from, to);
+      return true;
+    }
+    const grouped = new Set(store.groups.flatMap((g) => g.bookmarkIds));
+    const loose = store.bookmarks.filter((b) => !grouped.has(b.id)).map((b) => b.id);
+    const neighbour = loose[loose.indexOf(id) + step];
+    if (neighbour === undefined) return false;
+    swap(store.bookmarks, store.bookmarks.findIndex((b) => b.id === id), store.bookmarks.findIndex((b) => b.id === neighbour));
     return true;
-  }
-  const grouped = new Set(memory.groups.flatMap((g) => g.bookmarkIds));
-  const loose = memory.bookmarks.filter((b) => !grouped.has(b.id)).map((b) => b.id);
-  const neighbour = loose[loose.indexOf(id) + step];
-  if (neighbour === undefined) return false;
-  const list = [...memory.bookmarks];
-  const from = list.findIndex((b) => b.id === id);
-  const to = list.findIndex((b) => b.id === neighbour);
-  [list[from], list[to]] = [list[to]!, list[from]!];
-  memory.bookmarks = list;
-  persist();
-  return true;
+  });
 }
 
 /// Un passo su o giù per un gruppo, fra i gruppi.
-export function stepGroup(id: string, step: -1 | 1): boolean {
-  if (status === "future" || status === "corrupt") return false;
-  const from = memory.groups.findIndex((g) => g.id === id);
-  const to = from + step;
-  if (from < 0 || to < 0 || to >= memory.groups.length) return false;
-  const list = [...memory.groups];
-  [list[from], list[to]] = [list[to]!, list[from]!];
-  memory.groups = list;
-  persist();
-  return true;
-}
-
-export function addGroup(title: string): BookmarkGroup | null {
-  if (status === "future" || status === "corrupt") return null;
-  const clean = title.trim();
-  if (!clean) return null;
-  const group: BookmarkGroup = { id: makeId("g"), title: clean, bookmarkIds: [] };
-  memory.groups = [...memory.groups, group];
-  persist();
-  return group;
-}
-
-export function removeGroup(id: string): boolean {
-  if (status === "future" || status === "corrupt") return false;
-  if (!memory.groups.some((g) => g.id === id)) return false;
-  memory.groups = memory.groups.filter((g) => g.id !== id);
-  persist();
-  return true;
-}
-
-export function renameGroup(id: string, title: string): boolean {
-  if (status === "future" || status === "corrupt") return false;
-  const clean = title.trim();
-  if (!clean) return false;
-  let touched = false;
-  memory.groups = memory.groups.map((g) => {
-    if (g.id !== id) return g;
-    touched = true;
-    return { ...g, title: clean };
+export async function stepGroup(id: string, step: -1 | 1): Promise<boolean | null> {
+  return stepped((store) => {
+    const from = store.groups.findIndex((g) => g.id === id);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= store.groups.length) return false;
+    swap(store.groups, from, to);
+    return true;
   });
-  if (touched) persist();
-  return touched;
 }
 
-export function setBookmarkGroup(bookmarkId: string, groupId: string | null): boolean {
-  if (status === "future" || status === "corrupt") return false;
-  if (!memory.bookmarks.some((b) => b.id === bookmarkId)) return false;
-  if (groupId !== null && !memory.groups.some((g) => g.id === groupId)) return false;
-  memory.groups = memory.groups.map((g) => {
-    if (groupId !== null && g.id === groupId) {
-      return g.bookmarkIds.includes(bookmarkId)
-        ? g
-        : { ...g, bookmarkIds: [...g.bookmarkIds, bookmarkId] };
+export async function addGroup(title: string): Promise<BookmarkGroup | null> {
+  return editBookmarks((store) => putGroup(store, title));
+}
+
+export async function removeGroup(id: string): Promise<boolean> {
+  return edited((store) => {
+    if (!store.groups.some((g) => g.id === id)) return false;
+    store.groups = store.groups.filter((g) => g.id !== id);
+    return true;
+  });
+}
+
+export async function renameGroup(id: string, title: string): Promise<boolean> {
+  return edited((store) => retitle(store.groups, id, title));
+}
+
+export async function setBookmarkGroup(bookmarkId: string, groupId: string | null): Promise<boolean> {
+  return edited((store) => {
+    if (!store.bookmarks.some((b) => b.id === bookmarkId)) return false;
+    if (groupId !== null && !store.groups.some((g) => g.id === groupId)) return false;
+    for (const g of store.groups) {
+      if (g.id !== groupId) g.bookmarkIds = g.bookmarkIds.filter((b) => b !== bookmarkId);
+      else if (!g.bookmarkIds.includes(bookmarkId)) g.bookmarkIds.push(bookmarkId);
     }
-    return g.bookmarkIds.includes(bookmarkId)
-      ? { ...g, bookmarkIds: g.bookmarkIds.filter((b) => b !== bookmarkId) }
-      : g;
+    return true;
   });
-  persist();
-  return true;
-}
-
-/// Solo per i banchi: rilegge la memoria senza toccare il disco.
-export function setBookmarksForTest(store: BookmarkStoreV1): void {
-  memory = parseBookmarkStore(store) ?? { v: 1, bookmarks: [], groups: [] };
-  status = memory.bookmarks.length === 0 && memory.groups.length === 0
-    && !memory.quarantine?.bookmarks.length && !memory.quarantine?.groups.length ? "empty" : "ok";
-}
-
-export function futureRawForTest(): { version: number; raw: unknown } {
-  return { version: futureVersion, raw: rawFuture };
 }
 
 // Un segnalibro resta col filtro se il titolo o la destinazione lo
@@ -503,13 +551,10 @@ export function bookmarkMatches(title: string, where: string, query: string): bo
   );
 }
 
-// Le voci lasciate cadere sul pannello, ognuna un segnalibro col suo nome:
-// quante sono entrate (una che non entra non ferma le altre).
-export function bookmarkDropped(ids: readonly string[]): number {
-  let added = 0;
-  for (const id of ids) {
-    const title = bookmarkTitle(id);
-    if (addBookmark(title, { k: "doc", doc: id })) added += 1;
-  }
-  return added;
+// Le voci lasciate cadere sul pannello, ognuna un segnalibro col suo nome, con
+// una scrittura sola: quante sono entrate.
+export async function bookmarkDropped(ids: readonly string[]): Promise<number> {
+  const added = await editBookmarks((store) =>
+    ids.filter((id) => putBookmark(store, bookmarkTitle(id), { k: "doc", doc: id })).length || null);
+  return added ?? 0;
 }

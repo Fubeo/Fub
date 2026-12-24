@@ -51,12 +51,16 @@ pub(super) fn merge(
         check_relative_assets(host, source, &into, None)?;
         // Una sorgente che altri citano si può cestinare solo se i loro link
         // passano alla destinazione: lo dice qui il piano dell'host, così la
-        // simulazione li mostra, e un host che non lo sa fare rifiuta prima di
-        // toccare niente, come prima.
-        if trash_sources && has_backlinks(host, source)? {
+        // simulazione li mostra (anche quelli delle proprietà, che non sono
+        // backlink del testo), e un host che non lo sa fare rifiuta prima di
+        // toccare niente.
+        if trash_sources {
             match host.link_retarget_edits(source, &into) {
                 Ok(edits) => relinks.extend(edits.into_iter().filter(|edit| &edit.doc != source)),
-                Err(PluginError::Unserved(_)) => return Err(referenced(source)),
+                Err(PluginError::Unserved(_)) if has_backlinks(host, source)? => {
+                    return Err(referenced(source))
+                }
+                Err(PluginError::Unserved(_)) => {}
                 Err(and) => return Err(and),
             }
         }
@@ -89,8 +93,13 @@ pub(super) fn merge(
         let request = EditRequest::new(revision, vec![TextEdit::insert(at, preview)]);
         let mut edits = vec![PlannedEdit::new(into, request)];
         edits.extend(relinks);
-        return Ok(CommandOutcome::done()
-            .with_effect(CommandEffect::Plan(CommandPlan::of_edits(summary, edits))));
+        // Una sorgente che va nel cestino è una nota toccata.
+        let trashed = bodies.iter().filter(|_| trash_sources);
+        let plan = trashed.fold(
+            CommandPlan::of_edits(summary, edits),
+            |plan, (source, _)| plan.with_doc(source.clone()),
+        );
+        return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
     }
     let mut failed: Vec<Failure> = Vec::new();
     let mut back_edits: Vec<PlannedEdit> = Vec::new();

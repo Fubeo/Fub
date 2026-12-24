@@ -39,7 +39,7 @@ import { MAIN_PANE } from "../host/contract";
 import type { SurfaceOverride } from "../editors/core/registry";
 import { isLook, type Look } from "../theme/content-look";
 import { canSplit } from "./layout-limits";
-import { emit, readState, writeState } from "./store";
+import { emit, openVaultRoot, readState, VaultMemory } from "./store";
 
 /// Cosa tiene una linguetta.
 ///
@@ -1084,6 +1084,19 @@ const LAYOUT_KEY = "layout";
 /// stava leggendo — e non si riscrive più. Vedi `loadLayout`.
 const MODE_KEY_LEGACY = "mode";
 
+/// La modalità dei riquadri di una finestra che non si ricorda.
+let startMode: Promise<string | undefined> = Promise.resolve(undefined);
+
+/// La finestra del vault. Senza `join`: finché la sua non è letta, sullo schermo
+/// ci sono ancora i riquadri del vault di prima, e non c'è niente da unire. Se
+/// non si è potuta leggere, quella sul disco resta com'è fino alla riapertura.
+const memory = new VaultMemory<Layout>({
+  key: LAYOUT_KEY,
+  parse: async (saved) => parseLayout(saved) ?? defaultLayout(await startMode),
+  toDisk: persistableLayout,
+  apply: (read) => { layout = read; },
+});
+
 /// Annuncia che il layout è cambiato e lo mette da parte.
 ///
 /// Le due cose insieme perché sono la stessa: ogni mutazione qui dentro passa da
@@ -1128,7 +1141,7 @@ export function persistableLayout(l: Layout = layout): Layout {
 function changed(): void {
   if (trying) return;
   emit("layout");
-  writeState(LAYOUT_KEY, persistableLayout(layout));
+  memory.save(layout);
 }
 
 /// Rilegge la finestra com'era, e **la migrazione della modalità**.
@@ -1157,12 +1170,16 @@ function changed(): void {
 /// nuovi (`editor.default-mode`): vale solo quando non c'è niente da
 /// ricordare, e arriva come promessa perché la si chiede insieme alle altre due.
 export async function loadLayout(preferred?: Promise<string | undefined>): Promise<void> {
-  const [saved, inheritedMode, preferredMode] = await Promise.all([
-    readState<unknown>(LAYOUT_KEY),
-    readState<string>(MODE_KEY_LEGACY),
-    preferred ?? Promise.resolve(undefined),
-  ]);
-  layout = parseLayout(saved) ?? defaultLayout(validMode(inheritedMode) ?? validMode(preferredMode));
+  const vault = openVaultRoot();
+  const opening = memory.open();
+  const mode = startMode = Promise.all([
+    readState<string>(MODE_KEY_LEGACY, vault),
+    preferred?.catch(() => undefined),
+  ]).then(([inherited, chosen]) => validMode(inherited) ?? validMode(chosen));
+  if (await opening) return;
+  const start = await mode;
+  // Arrivata a vault cambiato: è la finestra dell'altro.
+  if (vault === openVaultRoot()) layout = defaultLayout(start);
 }
 
 function validMode(v: unknown): string | undefined {

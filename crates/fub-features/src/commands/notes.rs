@@ -470,7 +470,24 @@ pub(super) fn notes_subpage(
             ),
             None => one(P_CREATE, A_DOC, child.as_str()),
         };
-        return Ok(plan(summary, docs));
+        let mut outcome = plan(summary, docs);
+        // Lo spostamento riscrive i link verso la nota: la prova annidata, a
+        // cui l'host propaga il modo, dice in quali documenti.
+        if let Some(page) = &moved {
+            let args = serde_json::json!({ "doc": doc.as_str(), "to": page.as_str() });
+            let renamed = host.run_command(NOTES_RENAME, args)?.effect;
+            if let (CommandEffect::Plan(plan), CommandEffect::Plan(renamed)) =
+                (&mut outcome.effect, renamed)
+            {
+                for doc in renamed.docs {
+                    if !plan.docs.contains(&doc) {
+                        plan.docs.push(doc);
+                    }
+                }
+                plan.edits.extend(renamed.edits);
+            }
+        }
+        return Ok(outcome);
     }
 
     if let Some(page) = &moved {
@@ -558,7 +575,9 @@ pub(super) fn trash_restore(
             .into_iter()
             .find(|and| and.id == entry)
             .ok_or_else(|| PluginError::BadArgs(one(AND_NOT_IN_TRASH, A_ENTRY, entry.as_str())))?;
-        let target = to.unwrap_or(entry.original);
+        // Il ripristino altrove toglie la nota anche dal posto d'origine, che
+        // il cestino le tiene: il piano nomina tutti e due, la meta per prima.
+        let target = to.unwrap_or_else(|| entry.original.clone());
         let summary = Text::message(
             P_RESTORE,
             vec![
@@ -566,7 +585,7 @@ pub(super) fn trash_restore(
                 Arg::text(A_DOC, target.as_str()),
             ],
         );
-        return Ok(plan(summary, vec![target]));
+        return Ok(plan(summary, vec![target, entry.original]));
     }
 
     let target = host.restore_document(&entry, to)?;

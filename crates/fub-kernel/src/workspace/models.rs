@@ -470,4 +470,16 @@ impl Workspace {
     pub fn resolve_link(&self, page: &str) -> Option<DocId> {
         self.indexes.core.graph.resolve_wiki(page)
     }
+
+    /// Il documento che `target` nomina fra i soli che `keep` tiene, per chi
+    /// del vault vede una parte: la risposta di
+    /// [`IndexQuery::Resolve`](fub_abi::traits::IndexQuery::Resolve) in un vault
+    /// che contiene soltanto quelli.
+    pub fn resolve_among(
+        &self,
+        target: &LinkTarget,
+        keep: &dyn Fn(&DocId) -> bool,
+    ) -> Option<DocId> {
+        self.indexes.core.resolve_among(target, keep)
+    }
 }

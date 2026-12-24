@@ -15,7 +15,7 @@
 import type { Layout, PaneHistory, Tab } from "./layout";
 import { HISTORY_LIMIT, parseLayout, persistableLayout, renameInLayout } from "./layout";
 import { existingDocuments } from "../host/query";
-import { readState, writeState, state } from "./store";
+import { readStateStrict, writeState, state } from "./store";
 import { asRecord } from "./guard";
 import { parseShellGeometry, type ShellGeometry } from "./shell-geometry";
 
@@ -46,6 +46,8 @@ export interface WorkspaceStoreV1 {
 export type WorkspaceLoad =
   | { kind: "ok"; store: WorkspaceListSnapshot }
   | { kind: "empty" }
+  /// Non si è (ancora) letto: non si sa che cosa c'è, e non si scrive.
+  | { kind: "failed" }
   | { kind: "corrupt"; raw: unknown }
   | { kind: "future"; version: number; raw: unknown };
 
@@ -266,8 +268,14 @@ function snapshotList(): WorkspaceListSnapshot {
   };
 }
 
+/// Se l'elenco in memoria è quello del vault aperto, e si può riscrivere: di uno
+/// futuro, rovinato o mai letto si coprirebbe il contenuto.
+function writable(): boolean {
+  return loadedVault === state.vaultRoot && (status === "ok" || status === "empty");
+}
+
 function persist(): void {
-  if (status === "future" || status === "corrupt") return;
+  if (!writable()) return;
   loadGeneration++;
   if (memory.workspaces.length === 0 && !memory.quarantine?.length) {
     writeState(WORKSPACES_KEY, null);
@@ -291,13 +299,16 @@ export async function loadWorkspaces(): Promise<WorkspaceLoad> {
   if (vault !== loadedVault) {
     loadedVault = vault;
     memory = { v: 1, workspaces: [] };
-    status = "empty";
+    status = "failed";
     renamedDuringLoad = [];
   }
   loadsInFlight++;
   let saved: unknown;
   try {
-    saved = await readState<unknown>(WORKSPACES_KEY);
+    saved = await readStateStrict<unknown>(WORKSPACES_KEY, vault || undefined);
+  } catch {
+    // Resta ciò che si sapeva, o «non letto»; le rinomine aspettano la lettura dopo.
+    return workspaceLoadSnapshot();
   } finally {
     loadsInFlight--;
   }
@@ -345,7 +356,7 @@ function renameInMemory(from: string, to: string): boolean {
 /// Una scrittura sola per tutti i workspace toccati; `updated` resta quello
 /// dell'utente, perché l'assetto non l'ha cambiato lui.
 export function renameInWorkspaces(from: string, to: string): boolean {
-  if (loadsInFlight > 0) renamedDuringLoad.push([from, to]);
+  if (loadsInFlight > 0 || status === "failed") renamedDuringLoad.push([from, to]);
   if (status !== "ok") return false;
   const touched = renameInMemory(from, to);
   if (touched) persist();
@@ -354,7 +365,7 @@ export function renameInWorkspaces(from: string, to: string): boolean {
 export function workspaceLoadSnapshot(): WorkspaceLoad {
   if (status === "future") return { kind: "future", version: futureVersion, raw: rawFuture };
   if (status === "corrupt") return { kind: "corrupt", raw: rawCorrupt };
-  if (status === "empty") return { kind: "empty" };
+  if (status === "empty" || status === "failed") return { kind: status };
   return { kind: "ok", store: snapshotList() };
 }
 
@@ -368,6 +379,7 @@ export function futureWorkspaceForTest(): { version: number; raw: unknown } {
 
 export function setWorkspacesForTest(store: WorkspaceStoreV1): void {
   memory = parseWorkspaceStore(store) ?? { v: 1, workspaces: [] };
+  loadedVault = state.vaultRoot;
   status = memory.workspaces.length === 0 && !memory.quarantine?.length ? "empty" : "ok";
 }
 
@@ -390,7 +402,7 @@ export function saveWorkspace(
   activeSpace: string | null,
   geometry?: ShellGeometry,
 ): WorkspaceEntry | null {
-  if (status === "future" || status === "corrupt") return null;
+  if (!writable()) return null;
   const clean = cleanName(name);
   if (!clean) return null;
   const entry: WorkspaceEntry = {
@@ -415,7 +427,7 @@ export function updateWorkspace(
   activeSpace: string | null,
   geometry?: ShellGeometry,
 ): WorkspaceEntry | null {
-  if (status === "future" || status === "corrupt") return null;
+  if (!writable()) return null;
   let touched = false;
   memory.workspaces = memory.workspaces.map((w) => {
     if (w.id !== id) return w;
@@ -429,7 +441,7 @@ export function updateWorkspace(
 }
 
 export function renameWorkspace(id: string, name: string): boolean {
-  if (status === "future" || status === "corrupt") return false;
+  if (!writable()) return false;
   const clean = cleanName(name);
   if (!clean) return false;
   let touched = false;
@@ -443,7 +455,7 @@ export function renameWorkspace(id: string, name: string): boolean {
 }
 
 export function deleteWorkspace(id: string): boolean {
-  if (status === "future" || status === "corrupt") return false;
+  if (!writable()) return false;
   if (!memory.workspaces.some((w) => w.id === id)) return false;
   memory.workspaces = memory.workspaces.filter((w) => w.id !== id);
   persist();

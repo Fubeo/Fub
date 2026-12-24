@@ -8,11 +8,20 @@ import {
   loadActiveSpace,
   loadExpanded,
   loadExplorerSort,
+  readState,
+  settleStateWrites,
+  writeState,
+  writeStateStrict,
   saveExplorerSort,
   on,
   saveExpanded,
+  saveActiveSpace,
+  enterVaultVisit,
+  treeDrawnFor,
   state,
 } from "./store";
+
+import { LEAVE_WAIT_MS } from "./document-session-held";
 
 const viewState = vi.fn();
 const setViewState = vi.fn();
@@ -25,8 +34,8 @@ vi.mock("../ui/notify", () => ({
 
 vi.mock("../host/ipc", () => ({
   api: {
-    viewState: (key: string) => viewState(key),
-    setViewState: (key: string, value: unknown) => setViewState(key, value),
+    viewState: (...args: unknown[]) => viewState(...args),
+    setViewState: (...args: unknown[]) => setViewState(...args),
   },
 }));
 
@@ -36,6 +45,7 @@ beforeEach(() => {
   setViewState.mockResolvedValue(undefined);
   state.expanded = new Set();
   state.activeSpace = null;
+  state.vaultRoot = "";
   notify.mockReset();
 });
 
@@ -97,6 +107,53 @@ describe("ricordare", () => {
     setViewState.mockRejectedValue(new Error("file illeggibile"));
     expect(() => saveExpanded()).not.toThrow();
     warn.mockRestore();
+  });
+});
+
+describe("il vault di chi scrive e di chi legge", () => {
+  it("una scrittura in coda va nel vault in cui è stata chiesta, e non copre quella dell'altro", async () => {
+    let release = () => {};
+    setViewState.mockImplementationOnce(() => new Promise<void>((done) => (release = done)));
+    state.vaultRoot = "/A";
+    writeState("k", 1);
+    await Promise.resolve();
+    await Promise.resolve();
+    writeState("k", 2);
+    state.vaultRoot = "/B";
+    writeState("k", 3);
+    release();
+    await settleStateWrites("/A");
+    await settleStateWrites("/B");
+    expect(setViewState.mock.calls).toEqual([["k", 1, "/A"], ["k", 3, "/B"], ["k", 2, "/A"]]);
+  });
+
+  it("un errore arriva a chi aspetta l'esito, e a chi non lo aspetta diventa un avviso", async () => {
+    setViewState.mockRejectedValue(new Error("disco pieno"));
+    await expect(writeStateStrict("k", 1)).rejects.toThrow("disco pieno");
+    expect(notify).not.toHaveBeenCalled();
+    writeState("k", 1);
+    await settleStateWrites(undefined);
+    await Promise.resolve();
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("una lettura nomina il vault in cui è stata chiesta", async () => {
+    viewState.mockResolvedValue(null);
+    state.vaultRoot = "/A";
+    await readState("k");
+    expect(viewState).toHaveBeenCalledWith("k", "/A");
+  });
+
+  it("una risposta arrivata a vault cambiato non si posa sull'altro", async () => {
+    let answer = (_: unknown) => {};
+    viewState.mockImplementation(() => new Promise((done) => (answer = done)));
+    state.vaultRoot = "/A";
+    const loading = loadExpanded();
+    state.vaultRoot = "/B";
+    state.expanded = new Set(["di-b"]);
+    answer(["di-a"]);
+    await loading;
+    expect([...state.expanded]).toEqual(["di-b"]);
   });
 });
 
@@ -188,4 +245,209 @@ describe("l'ordine dell'albero", () => {
     state.explorerSort = "manual";
     saveExplorerSort();
   });
+});
+
+describe("il vault che si sta ancora leggendo", () => {
+  const disk = new Map<string, unknown>();
+  let release = () => {};
+  let fails = false;
+  /// Il disco, con le letture di `/B` ferme finché non si chiama `release`.
+  beforeEach(() => {
+    disk.clear();
+    fails = false;
+    const gate = new Promise<void>((done) => (release = done));
+    viewState.mockImplementation(async (key: string, vault: string) => {
+      if (vault === "/B") await gate;
+      if (fails) throw new Error("illeggibile");
+      return structuredClone(disk.get(`${vault} ${key}`) ?? null);
+    });
+    setViewState.mockImplementation(async (key: string, value: unknown, vault: string) => void disk.set(`${vault} ${key}`, value));
+  });
+
+  it("una cartella aperta intanto si aggiunge alle sue, e quelle dell'altro no", async () => {
+    disk.set("/A expanded", ["di-a"]);
+    disk.set("/B expanded", ["di-b"]);
+    state.vaultRoot = "/A";
+    await loadExpanded();
+    state.vaultRoot = "/B";
+    const loading = loadExpanded();
+    state.expanded.add("aperta-ora");
+    saveExpanded();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(disk.get("/B expanded")).toEqual(["di-b"]);
+    release();
+    await loading;
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["di-b", "aperta-ora"]);
+    expect([...state.expanded]).toEqual(["di-b", "aperta-ora"]);
+  });
+
+  it("una cartella aperta e il vault subito lasciato: resta nel suo", async () => {
+    disk.set("/B expanded", ["di-b"]);
+    state.vaultRoot = "/B";
+    const loading = loadExpanded();
+    state.expanded.add("aperta-ora");
+    saveExpanded();
+    state.vaultRoot = "/C";
+    release();
+    await loading;
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["di-b", "aperta-ora"]);
+    expect(disk.has("/C expanded")).toBe(false);
+  });
+
+  it("dopo una lettura fallita non si copre niente, e il gesto dopo riprova", async () => {
+    disk.set("/B expanded", ["di-b"]);
+    fails = true;
+    release();
+    state.vaultRoot = "/B";
+    await loadExpanded();
+    state.expanded.add("prima");
+    saveExpanded();
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["di-b"]);
+    fails = false;
+    state.expanded.add("poi");
+    saveExpanded();
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["di-b", "prima", "poi"]);
+  });
+
+  it("l'ordine e lo spazio dell'altro vault non finiscono in questo", async () => {
+    disk.set("/A explorerSort", "name-asc");
+    disk.set("/A activeSpace", "di-a");
+    disk.set("/B activeSpace", "di-b");
+    state.vaultRoot = "/A";
+    await Promise.all([loadExplorerSort(), loadActiveSpace()]);
+    state.vaultRoot = "/B";
+    const loading = Promise.all([loadExplorerSort(), loadActiveSpace()]);
+    saveExplorerSort();
+    expect(state.activeSpace).toBeNull();
+    release();
+    await loading;
+    await settleStateWrites("/B");
+    expect(disk.get("/B explorerSort") ?? null).toBeNull();
+    expect(state.activeSpace).toBe("di-b");
+  });
+
+  /// Entra in un vault come fa la finestra, e fa partire le letture.
+  const enter = (vault: string) => {
+    enterVaultVisit(vault);
+    return Promise.all([loadExpanded(), loadExplorerSort(), loadActiveSpace()]);
+  };
+
+  it("un gesto sull'albero di prima, ancora disegnato, non conta per il nuovo", async () => {
+    disk.set("/A expanded", ["a1"]);
+    disk.set("/B expanded", ["b1"]);
+    disk.set("/B activeSpace", "spazioB");
+    await enter("/A");
+    treeDrawnFor("/A");
+    const loading = enter("/B");
+    state.expanded.add("a2-di-A");
+    saveExpanded();
+    state.activeSpace = "spazio-di-A";
+    saveActiveSpace();
+    release();
+    await loading;
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["b1"]);
+    expect(disk.get("/B activeSpace")).toBe("spazioB");
+    // Lette le sue cose, l'albero di prima può essere ancora sullo schermo.
+    state.expanded.delete("b1");
+    saveExpanded();
+    expect([...state.expanded]).toEqual(["b1"]);
+    treeDrawnFor("/A");
+    state.activeSpace = null;
+    saveActiveSpace();
+    expect(state.activeSpace).toBe("spazioB");
+    // Disegnato il suo, i gesti contano.
+    treeDrawnFor("/B");
+    state.expanded.add("b2");
+    saveExpanded();
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["b1", "b2"]);
+  });
+
+  it("un gesto sull'albero di B prima della sua lettura resta", async () => {
+    disk.set("/B expanded", ["b1"]);
+    await enter("/A");
+    const loading = enter("/B");
+    treeDrawnFor("/B");
+    state.expanded.add("b2");
+    saveExpanded();
+    release();
+    await loading;
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["b1", "b2"]);
+  });
+
+  it("riaprire il vault con una scrittura che non risponde non resta appeso, e riparte da ciò che si era scritto", async () => {
+    release();
+    disk.set("/B expanded", ["b1"]);
+    await enter("/B");
+    treeDrawnFor("/B");
+    let land = () => {};
+    setViewState.mockImplementation((key: string, value: unknown, vault: string) =>
+      new Promise<void>((done) => (land = () => { disk.set(`${vault} ${key}`, value); done(); })));
+    state.expanded.add("b2");
+    saveExpanded();
+    let opened = false;
+    void enter("/B").then(() => (opened = true));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(opened).toBe(true);
+    expect([...state.expanded]).toEqual(["b1", "b2"]);
+    treeDrawnFor("/B");
+    state.expanded.add("b3");
+    saveExpanded();
+    land();
+    await new Promise((done) => setTimeout(done, 0));
+    land();
+    await settleStateWrites("/B");
+    expect(disk.get("/B expanded")).toEqual(["b1", "b2", "b3"]);
+  });
+
+  it("tornare nel vault con la prima lettura in sospeso: quella non copre il più nuovo", async () => {
+    const answers: Array<() => void> = [];
+    viewState.mockImplementation((key: string, vault: string) => new Promise((done) => {
+      const answer = () => done(structuredClone(disk.get(`${vault} ${key}`) ?? null));
+      if (vault === "/A") answers.push(answer);
+      else answer();
+    }));
+    disk.set("/A expanded", ["old"]);
+    state.vaultRoot = "/A";
+    const first = loadExpanded();
+    state.expanded.add("g1");
+    saveExpanded();
+    state.vaultRoot = "/C";
+    await loadExpanded();
+    state.vaultRoot = "/A";
+    const second = loadExpanded();
+    answers[1]!();
+    await second;
+    expect([...state.expanded]).toEqual(["old", "g1"]);
+    state.expanded.delete("g1");
+    state.expanded.add("g2");
+    saveExpanded();
+    await new Promise((done) => setTimeout(done, 0));
+    answers[0]!();
+    await first;
+    await settleStateWrites("/A");
+    expect(disk.get("/A expanded")).toEqual(["old", "g2"]);
+    expect([...state.expanded]).toEqual(["old", "g2"]);
+  });
+});
+
+it("un host che non risponde non tiene chi lascia il vault: si smette di aspettare, e lo si sa", async () => {
+  vi.useFakeTimers();
+  try {
+    setViewState.mockImplementation(() => new Promise(() => {}));
+    state.vaultRoot = "/muto";
+    writeState("k", 1);
+    let done: unknown = "aspetta";
+    void settleStateWrites("/muto").then((all) => (done = all));
+    await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 1);
+    expect(done).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });

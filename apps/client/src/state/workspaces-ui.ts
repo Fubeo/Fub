@@ -75,6 +75,8 @@ function ensurePanel(): HTMLElement {
 export async function refreshWorkspacesPanel(): Promise<void> {
   const el = ensurePanel();
   if (el.hidden) return;
+  // Non letto: guardarlo è il momento di riprovare.
+  if (workspaceLoadSnapshot().kind === "failed") await loadWorkspaces();
   const status = workspaceLoadSnapshot();
   el.replaceChildren();
   const head = document.createElement("div");
@@ -95,10 +97,10 @@ export async function refreshWorkspacesPanel(): Promise<void> {
     el.appendChild(warn);
     return;
   }
-  if (status.kind === "corrupt") {
+  if (status.kind === "corrupt" || status.kind === "failed") {
     const warn = document.createElement("p");
     warn.className = "palette-desc";
-    warn.textContent = t("workspaces.corrupt");
+    warn.textContent = t(status.kind === "corrupt" ? "workspaces.corrupt" : "workspaces.unread");
     el.appendChild(warn);
     return;
   }
@@ -159,9 +161,10 @@ export async function refreshWorkspacesPanel(): Promise<void> {
 export async function saveWorkspaceFlow(): Promise<WorkspaceEntry | null> {
   const name = await promptText({ title: t("commands.workspace.save"), label: t("workspaces.save_title") });
   if (name === null) return null;
+  if (workspaceLoadSnapshot().kind === "failed") await loadWorkspaces();
   const entry = saveWorkspace(name, layout, [...state.expanded], state.activeSpace, captureShellGeometry());
   if (!entry) {
-    notify(t("workspaces.save_failed"), "guasto");
+    notify(t(workspaceLoadSnapshot().kind === "failed" ? "workspaces.unread" : "workspaces.save_failed"), "guasto");
     return null;
   }
   setCurrentWorkspace(entry.id);

@@ -53,7 +53,8 @@ import { proseNodes } from "./prose";
 /// all'utente, e mettere in salvo i buffer prima di un comando che scrive. Il
 /// resto (invocare, disegnare, chiedere) è suo.
 export interface PaletteHost {
-  onEffect(effect: CommandEffect): Promise<void> | void;
+  /// `vault` è quello in cui il comando è partito.
+  onEffect(effect: CommandEffect, vault?: string): Promise<void> | void;
   /// Dopo l'effetto: l'esito intero e il comando che l'ha dato, per chi deve
   /// fare qualcosa in più (un documento appena nato si apre per scriverci).
   /// Facoltativo: chi non lo dà non cambia.
@@ -602,6 +603,7 @@ export async function openSlashPalette(
     const spec = entry.spec;
     if (busy || !current() || !spec) return;
     busy = true;
+    const vault = openVaultRoot();
     try {
       const result = await invokeSlash(
         spec, args, host.flushPendingSave, current, host.publishContext,
@@ -640,7 +642,7 @@ export async function openSlashPalette(
         return;
       }
       closeSlashPalette(owner);
-      await deliverOutcome(result.outcome, host, entry.id);
+      await deliverOutcome(result.outcome, host, entry.id, vault);
     } catch (error) {
       if (current()) host.notify(errorText(error), "guasto");
     } finally {
@@ -1332,7 +1334,7 @@ async function execute(
       // che l'esito apre lo prende da lì (chiudendo dopo, la palette glielo
       // riporterebbe via).
       closeCommandPalette();
-      await deliverOutcome(outcome, host, spec.id);
+      await deliverOutcome(outcome, host, spec.id, vault);
       return;
     } catch (e) {
       failed(e, box, host);
@@ -1342,7 +1344,7 @@ async function execute(
   try {
     const outcome = await api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
     closeCommandPalette();
-    await deliverOutcome(outcome, host, spec.id);
+    await deliverOutcome(outcome, host, spec.id, vault);
   } catch (e) {
     failed(e, box, host);
   }
@@ -1378,7 +1380,7 @@ function showLayer(
     try {
       const outcome = await api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
       closeCommandPalette();
-      await deliverOutcome(outcome, host, spec.id);
+      await deliverOutcome(outcome, host, spec.id, vault);
     } catch (e) {
       failed(e, box, host);
       // Il rifiuto lascia la palette aperta con la frase che dice cosa fare
@@ -1406,6 +1408,7 @@ export async function deliverOutcome(
   outcome: CommandOutcome,
   host: Pick<PaletteHost, "onEffect" | "notify" | "afterOutcome">,
   id?: string,
+  vault = openVaultRoot(),
 ) {
   // Un'operazione a metà si **vede** a metà (§23.14). Il `notify` lo dice già a
   // parole — «Note archiviate: 11 · Non spostate: …» — ma con lo stesso colore
@@ -1435,7 +1438,7 @@ export async function deliverOutcome(
     );
   }
   if (id) rememberCommand(id);
-  await host.onEffect(outcome.effect);
+  await host.onEffect(outcome.effect, ...vaultArg(vault));
   await host.afterOutcome?.(outcome, id);
 }
 

@@ -100,41 +100,22 @@ pub(super) fn fill_ops(
         host,
         read: HashMap::new(),
     };
-    // Gli id delle schede aggiunte in questa lista con un `file`: un `resize`
-    // che le segue trova il suo file anche se la scheda non è ancora nel modello.
-    let mut added: HashMap<String, String> = HashMap::new();
+    let mut cards = Cards::of(canvas);
     let mut notes = Vec::new();
     for (index, op) in ops.iter_mut().enumerate() {
+        let Some(file) = cards.measured(op) else {
+            continue;
+        };
         match op {
-            CanvasOp::AddCard(card) => {
-                if card.node.is_none() && card.content_size.is_none() {
-                    if let Some(file) = &card.file {
-                        card.content_size = files.size(file);
-                    }
-                }
-                if let (Some(id), Some(file)) = (&card.id, &card.file) {
-                    added.insert(id.clone(), file.clone());
-                }
-            }
-            CanvasOp::Resize(args) => {
-                if args.fit.is_none() || args.content_size.is_some() {
-                    continue;
-                }
-                if let Some(file) = card_file(canvas, &added, &args.id) {
-                    args.content_size = files.size(&file);
-                }
-            }
+            CanvasOp::AddCard(card) => card.content_size = files.size(&file),
+            CanvasOp::Resize(args) => args.content_size = files.size(&file),
             CanvasOp::SpreadPages(args) => {
-                if let Some(file) = card_file(canvas, &added, &args.id) {
-                    if let Some(pages) = files.pages(&file) {
-                        notes.extend(fill_spread(index, args, pages));
-                    }
+                if let Some(pages) = files.pages(&file) {
+                    notes.extend(fill_spread(index, args, pages));
                 }
             }
             CanvasOp::Excerpt(args) => {
-                if let Some(file) = card_file(canvas, &added, &args.id) {
-                    notes.extend(fill_excerpt(index, &mut files, &file, args));
-                }
+                notes.extend(fill_excerpt(index, &mut files, &file, args));
             }
             CanvasOp::Draw(DrawArgs {
                 on: Some(InkOn::Page(on)),
@@ -144,10 +125,8 @@ pub(super) fn fill_ops(
                 on: Some(InkOn::Page(on)),
                 ..
             }) => {
-                if let Some(file) = card_file(canvas, &added, &on.card) {
-                    if let Some(pages) = files.pages(&file) {
-                        notes.extend(fill_page(index, on, pages));
-                    }
+                if let Some(pages) = files.pages(&file) {
+                    notes.extend(fill_page(index, on, pages));
                 }
             }
             _ => {}
@@ -156,17 +135,75 @@ pub(super) fn fill_ops(
     notes
 }
 
-/// Il file della scheda `id`: aggiunta prima nella lista, o nel modello. La
-/// parte dal primo `#` non è del percorso.
-fn card_file(canvas: &Canvas, added: &HashMap<String, String>, id: &str) -> Option<String> {
-    let file = added.get(id).cloned().or_else(|| {
-        canvas
-            .nodes
-            .iter()
-            .find(|node| node.id == id)
-            .and_then(|node| node.file.clone())
-    })?;
-    Some(file.split('#').next().unwrap_or(&file).to_owned())
+/// I file che la lista `ops` farebbe leggere su `canvas`, ognuno una volta: gli
+/// stessi di [`fill_ops`], per chi deve sapere prima se si possono leggere.
+pub(super) fn files_of(canvas: &Canvas, ops: &[CanvasOp]) -> Vec<String> {
+    let mut cards = Cards::of(canvas);
+    let mut files = Vec::new();
+    for file in ops.iter().filter_map(|op| cards.measured(op)) {
+        if measurable(&file).is_some() && !files.contains(&file) {
+            files.push(file);
+        }
+    }
+    files
+}
+
+/// I file delle schede, mentre la lista scorre: quelle del modello e quelle
+/// aggiunte prima, che un `resize` trova anche se non sono ancora nel modello.
+struct Cards<'c> {
+    canvas: &'c Canvas,
+    added: HashMap<String, String>,
+}
+
+impl<'c> Cards<'c> {
+    fn of(canvas: &'c Canvas) -> Self {
+        Cards {
+            canvas,
+            added: HashMap::new(),
+        }
+    }
+
+    /// Il file che `op` misura, se ne misura uno: è il solo posto che lo
+    /// decide. Va chiesto per ogni operazione, nell'ordine della lista.
+    fn measured(&mut self, op: &CanvasOp) -> Option<String> {
+        match op {
+            CanvasOp::AddCard(card) => {
+                if let (Some(id), Some(file)) = (&card.id, &card.file) {
+                    self.added.insert(id.clone(), file.clone());
+                }
+                card.file
+                    .clone()
+                    .filter(|_| card.node.is_none() && card.content_size.is_none())
+            }
+            CanvasOp::Resize(args) if args.fit.is_some() && args.content_size.is_none() => {
+                self.file(&args.id)
+            }
+            CanvasOp::SpreadPages(args) => self.file(&args.id),
+            CanvasOp::Excerpt(args) => self.file(&args.id),
+            CanvasOp::Draw(DrawArgs {
+                on: Some(InkOn::Page(on)),
+                ..
+            })
+            | CanvasOp::EraseAlong(EraseAlongArgs {
+                on: Some(InkOn::Page(on)),
+                ..
+            }) => self.file(&on.card),
+            _ => None,
+        }
+    }
+
+    /// Il file della scheda `id`: aggiunta prima nella lista, o nel modello. La
+    /// parte dal primo `#` non è del percorso.
+    fn file(&self, id: &str) -> Option<String> {
+        let file = self.added.get(id).cloned().or_else(|| {
+            self.canvas
+                .nodes
+                .iter()
+                .find(|node| node.id == id)
+                .and_then(|node| node.file.clone())
+        })?;
+        Some(file.split('#').next().unwrap_or(&file).to_owned())
+    }
 }
 
 /// Il conto delle pagine del file in `page_count`: se ne era dato un altro,
@@ -284,13 +321,16 @@ fn page_size(files: &mut Files<'_>, file: &str, page: u64) -> Option<[f64; 2]> {
     files.pages(file)?.get(at).copied()
 }
 
-/// Ciò che dà `file`: le misure di un'immagine, o delle pagine di un PDF. Un
-/// file di un'altra specie non si legge.
-fn read_content(host: &dyn HostApi, file: &str) -> Option<Content> {
+/// La specie di un file che si misura: un'immagine o un PDF. Un file di
+/// un'altra specie non si legge.
+fn measurable(file: &str) -> Option<CardKind> {
     let kind = layout::kind_of_path(file);
-    if !matches!(kind, CardKind::Image | CardKind::Pdf) {
-        return None;
-    }
+    matches!(kind, CardKind::Image | CardKind::Pdf).then_some(kind)
+}
+
+/// Ciò che dà `file`: le misure di un'immagine, o delle pagine di un PDF.
+fn read_content(host: &dyn HostApi, file: &str) -> Option<Content> {
+    let kind = measurable(file)?;
     let bytes = host.read_document_bytes(&DocId::new(file)).ok()?;
     if bytes.len() > MAX_BYTES {
         return None;

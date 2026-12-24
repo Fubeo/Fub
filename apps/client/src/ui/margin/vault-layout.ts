@@ -6,7 +6,7 @@
 import { isErrorKind } from "../../host/errors";
 import { api } from "../../host/ipc";
 import { t } from "../../i18n/strings";
-import { heldReason, inTime, LEAVE_WAIT_MS } from "../../state/document-session-held";
+import { heldReason, inTime, LEAVE_WAIT_MS, type Closing } from "../../state/document-session-held";
 import { declareField } from "../../state/open-fields";
 import { vaultArg } from "../../state/store";
 import type { Teardown } from "../lifetime";
@@ -31,6 +31,10 @@ interface Kept extends VaultLayout {
   readonly idle: boolean;
   /// Quando ciò che manca al disco è scritto, o non si può scrivere.
   landed(): Promise<void>;
+  /// L'ultima modifica, come la conosce il giro di chiusura (`Closing.fields`).
+  readonly edited: object;
+  /// C'è qualcosa che il disco non ha.
+  readonly waiting: boolean;
 }
 
 function openLayout(vault: string | undefined): Kept {
@@ -175,6 +179,12 @@ function openLayout(vault: string | undefined): Kept {
       return bars.size === 0 && state !== "reading" && pending.length === 0 && !unsaved;
     },
     landed: () => (held ? commit() : Promise.resolve()),
+    get edited() {
+      return edited;
+    },
+    get waiting() {
+      return held !== null;
+    },
     change(edit) {
       // Senza un vault la disposizione vive quanto la sua barra: un avviso
       // premuto dopo scriverebbe nel vault aperto nel frattempo.
@@ -223,8 +233,17 @@ export function vaultLayout(vault: string | undefined): VaultLayout {
 
 /// Le disposizioni in viaggio, dopo che i campi aperti sono già stati aspettati:
 /// una modifica può arrivare mentre la chiusura scrive il resto. Si aspetta poco, e
-/// chi non risponde non ferma nessuno.
-export async function flushMarginLayouts(): Promise<void> {
-  const landed = Promise.allSettled([...kept.values()].map((layout) => layout.landed()));
-  await inTime(landed, LEAVE_WAIT_MS).catch(() => {});
+/// chi non risponde non ferma nessuno: falso se qualcuno è rimasto senza risposta.
+/// Una modifica che `closing` ha già detto e lasciato indietro non conta: chi
+/// chiude per la seconda volta non va fermato di nuovo per la stessa cosa.
+export async function flushMarginLayouts(closing?: Closing): Promise<boolean> {
+  const answers = await Promise.all([...kept.values()].map((layout) =>
+    inTime(layout.landed().catch(() => {}), LEAVE_WAIT_MS)
+      .then(() => true, () => closing?.fields.has(layout.edited) ?? false)));
+  return !answers.includes(false);
+}
+
+/// Le modifiche che il disco non ha ancora, una per disposizione.
+export function waitingMarginLayouts(): object[] {
+  return [...kept.values()].filter((layout) => layout.waiting).map((layout) => layout.edited);
 }

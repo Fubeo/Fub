@@ -15,7 +15,7 @@ vi.mock("../host/ipc", () => ({ api: {} }));
 vi.mock("../host/query", () => ({ organizationQuery: () => box.read!() }));
 vi.mock("../ui/notify", () => ({ notify: vi.fn() }));
 
-const { loadOrganization } = await import("./organization");
+const { loadOrganization, organizationKnown } = await import("./organization");
 const { emptyMeta, on, state } = await import("./store");
 
 function organization(pinned: string[]): Organization {
@@ -52,5 +52,30 @@ describe("loadOrganization", () => {
     expect(state.meta.pinned).toEqual([]);
     expect(heard).toHaveBeenCalledTimes(1);
     off();
+  });
+
+  it("finché il vault nuovo non ha risposto, e se non si legge, dice che non è la sua", async () => {
+    state.vaultRoot = "/A";
+    box.read = async () => organization(["a.md"]);
+    await loadOrganization();
+    expect(organizationKnown()).toBe(true);
+    state.vaultRoot = "/B";
+    let answer = (_: Organization) => {};
+    box.read = () => new Promise((done) => (answer = done));
+    const loading = loadOrganization();
+    expect(organizationKnown()).toBe(false);
+    // La risposta arriva quando la finestra ha già un altro vault.
+    state.vaultRoot = "/C";
+    answer(organization(["b.md"]));
+    await loading;
+    expect(state.meta.pinned).toEqual(["a.md"]);
+    expect(organizationKnown()).toBe(false);
+    box.read = async () => { throw new Error("illeggibile"); };
+    await loadOrganization();
+    expect(organizationKnown()).toBe(false);
+    box.read = async () => organization([]);
+    await loadOrganization();
+    expect(organizationKnown()).toBe(true);
+    state.vaultRoot = "";
   });
 });

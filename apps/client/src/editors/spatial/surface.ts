@@ -82,6 +82,7 @@ import {
   readRecentColors,
   readSavedPens,
   saveSavedPens,
+  watchSavedPens,
   currentSavedPens,
   saveExportMemory,
   saveGrid,
@@ -465,7 +466,6 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   let colorsChosen = false;
   /// Le penne salvate, come i colori.
   let pens = currentSavedPens();
-  let pensChosen = false;
   /// I suggerimenti, come il livello.
   let suggested = currentSuggested();
 
@@ -715,7 +715,6 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       pens,
       onPensChange: (next) => {
         pens = next;
-        pensChosen = true;
         saveSavedPens(next);
       },
       suggestions: suggested,
@@ -1151,11 +1150,12 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     colors = next;
     editor?.setRecentColors(next);
   });
-  void readSavedPens().then((next) => {
-    if (life.closed || pensChosen) return;
+  // Una penna salvata prima della lettura torna qui unita a quelle del vault.
+  life.add(watchSavedPens((next) => {
     pens = next;
     editor?.setSavedPens(next);
-  });
+  }));
+  void readSavedPens();
   life.add(watchSuggested((next) => {
     suggested = next;
     editor?.setSuggestions(next);

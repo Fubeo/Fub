@@ -160,6 +160,44 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e
   sensibile alle maiuscole, solo sulle note dei risultati. Una ricerca si
   salva come segnalibro.
+- **Segnalibri.** Ogni modifica (`editBookmarks` in `state/bookmarks.ts`)
+  rilegge l'elenco dal disco, lo ritocca e lo riscrive, una alla volta e per il
+  vault in cui è stata chiesta. Un elenco non letto, rotto o di una versione
+  futura non si copre mai: la modifica non passa, chi l'ha chiesta lo dice, e
+  il pannello offre «Riprova» per una lettura fallita. «Salvato» si dice solo
+  quando la scrittura è arrivata. L'import da Obsidian è una scrittura sola.
+  Un gesto che aspetta un nome o una conferma vale per il vault in cui è
+  cominciato (`stillInVault`): se intanto se ne è aperto un altro non si scrive
+  in nessuno dei due, e lo si dice. Lo stesso l'import da Obsidian, che si ferma
+  dov'è arrivato (segnalibri, frammenti CSS, workspace) e lo dice una volta. Anche
+  l'elenco dei workspace (`state/workspaces.ts`) non si riscrive se non si è
+  letto: salvarne uno o guardare il pannello riprova la lettura.
+- **Stato di vista.** `readState` e `writeState` (`state/store.ts`) nominano il
+  vault dell'istante in cui si chiede, e la coda coalesce per vault e chiave: un
+  cambio di vault nel mezzo non sposta niente nell'altro. Chi riscrive un elenco
+  della persona usa `readStateStrict`, che distingue «non letto» da «non c'è», e
+  `writeStateStrict`, che rende l'esito. Cartelle aperte, ordine, spazio, penne
+  salvate e disposizione passano da `VaultMemory`: di un vault non si scrive
+  niente finché non si è letto il suo valore. Un gesto fatto intanto si unisce a
+  ciò che si legge e va nel suo vault; dopo una lettura fallita la fa riprovare.
+  Un gesto sull'albero del vault di prima, ancora disegnato mentre il nuovo si
+  legge, non vale per nessuno dei due. Riaprendo un vault con una scrittura ancora
+  senza risposta si parte dal valore di quella, senza aspettarla; e una lettura
+  arrivata da una permanenza passata non copre ciò che si è scritto dopo.
+  La disposizione no: prima della lettura i riquadri sono ancora del vault di
+  prima, e dopo una lettura fallita quella sul disco resta com'è fino alla
+  riapertura. Anche recenti e ricerche (`state/recent.ts`) sono di un vault: una
+  cronologia non letta non si copre, si dice una volta, e la cosa da ricordare dopo
+  riprova; a memoria spenta si cancella anche ciò che non si è potuto leggere.
+  Finché non si è letto l'interruttore di **quel** vault non si scrive e non si
+  cancella niente.
+- **Lasciare un vault, chiudere la finestra.** `flushViewState`
+  (`state/flush-view.ts`) scrive punti di lettura, pagine lette e margine, e
+  `settleStateWrites` aspetta le scritture di stato del vault; ciascuno al più
+  `LEAVE_WAIT_MS`. Se l'host tace il vault si lascia lo stesso e un avviso dice
+  che cosa può non essere salvato; la finestra si rifiuta di chiudersi una volta,
+  con l'avviso, e la chiusura dopo passa. L'avviso vale per le scritture di cui
+  parla: se dopo se ne fermano altre, la finestra lo ridice.
 - **Scrivania.** Il riquadro vuoto offre nota nuova, nota del giorno, da
   modello (solo se il comando è nel registro), recenti, bozze da recuperare e
   «Da sistemare» (una riga per nota con collegamenti rotti, da

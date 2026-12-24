@@ -38,12 +38,17 @@ use fub_abi::{
 use serde_json::{json, Value};
 
 use super::access::{Access, Scope};
+use super::own_vault;
+use super::reads;
 use super::RpcError;
 use crate::commands::{doc_id, paginate, render_text_value, Connection, Failure};
 use crate::componenti::{Orfani, Vista, OPZIONI_MCP};
 use crate::local::{link_target, match_json, outcome_json, search_expr};
 
 const LIMIT_DEFAULT: u32 = 50;
+
+/// I comandi dichiarati in sola lettura che scrivono file fuori dal vault.
+const WRITES_OUTSIDE: [&str; 1] = ["vault.export"];
 
 /// I comandi del componente «Lavagna» (`fub.lavagna`): ids del contratto,
 /// come `note.create`, perché la CLI non dipende da `fub-features`. Leggono,
@@ -545,7 +550,8 @@ fn documents(
         .map_err(plugin)?
     {
         IndexResult::Documents(paged) => {
-            let items: Vec<Value> = paged.items.iter().map(match_json).collect();
+            let mut items: Vec<Value> = paged.items.iter().map(match_json).collect();
+            reads::hide_scores(access, &mut items);
             Ok(json!({ "items": items, "offset": paged.offset, "total": paged.total }))
         }
         other => Err(Failure::local(format!(
@@ -733,6 +739,9 @@ fn query(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure
         }
         _ => {
             let target = link_target(required(args, "resolve")?);
+            if !access.read.is_all() {
+                return reads::resolve(c, access, &target);
+            }
             match c
                 .host
                 .query_index(
@@ -741,10 +750,8 @@ fn query(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure
                 )
                 .map_err(plugin)?
             {
-                // Un bersaglio fuori dalle radici non si dice: per l'agente
-                // il link non porta da nessuna parte.
                 IndexResult::Resolved(resolved) => Ok(json!({
-                    "resolved": resolved.map(|r| r.doc.as_str().to_string()).filter(|doc| access.read.contains(doc))
+                    "resolved": resolved.map(|r| r.doc.as_str().to_string())
                 })),
                 other => Err(Failure::local(format!(
                     "resolve ha risposto {}",
@@ -785,27 +792,6 @@ fn write(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure
     Ok(json!({ "doc": id.as_str(), "revision": revision.as_str() }))
 }
 
-/// I documenti che il piano di un comando toccherebbe, tutti sotto le radici
-/// di scrittura. Un piano senza documenti raggiunge il vault: lo si esegue
-/// soltanto se si scrive dappertutto.
-fn check_plan(access: &Access, effect: &CommandEffect, what: &str) -> Result<Vec<DocId>, Failure> {
-    let docs = match effect {
-        CommandEffect::Plan(plan) => plan.docs.clone(),
-        _ => Vec::new(),
-    };
-    if docs.is_empty() && !access.write.is_all() {
-        return Err(Failure::new(
-            4,
-            "denied",
-            format!("`{what}` non dice quali note tocca: si esegue soltanto con tutto il vault fra le radici di scrittura"),
-        ));
-    }
-    for doc in &docs {
-        access.check_write(doc.as_str())?;
-    }
-    Ok(docs)
-}
-
 fn create(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure> {
     access.check_writer()?;
     let text = text_arg(args, "text")?;
@@ -821,11 +807,14 @@ fn create(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
         // Come `create --template` della CLI: il titolo, o il nome, è il
         // nome della nota del modello.
         let mut command = json!({ "template": template });
-        if let Some(title) = text_arg(args, "title")?.or(text_arg(args, "name")?) {
+        let title = text_arg(args, "title")?.or(text_arg(args, "name")?);
+        if let Some(title) = title {
             command["name"] = json!(title);
         }
+        reads::check_template(access, template)?;
+        reads::check_new_name(access, title)?;
         let planned = invoke("note.from_template", command.clone(), InvokeMode::DryRun)?;
-        let docs = check_plan(access, &planned.effect, "note.from_template")?;
+        let docs = access.check_plan(&planned.effect, "note.from_template")?;
         let outcome = invoke("note.from_template", command, InvokeMode::Apply)?;
         let doc = match &outcome.effect {
             CommandEffect::Navigate { doc } => Some(doc.clone()),
@@ -837,7 +826,9 @@ fn create(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
     }
     // `note.create` sceglie estensione e nome libero: la prova nomina la
     // nota, le radici la giudicano.
-    let command = match text_arg(args, "name")? {
+    let name = text_arg(args, "name")?;
+    reads::check_new_name(access, name)?;
+    let command = match name {
         Some(name) => json!({ "name": doc_id(name)?.as_str() }),
         None => json!({}),
     };
@@ -847,7 +838,7 @@ fn create(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
         _ => None,
     }
     .ok_or_else(|| Failure::local("note.create non ha nominato la nota"))?;
-    access.check_write(id.as_str())?;
+    access.check_new(id.as_str())?;
     let revision = match text {
         // Col testo, la nota nasce già scritta e in modo esclusivo, come per
         // `write` della CLI su una nota che non c'è: niente nota vuota nel
@@ -878,6 +869,11 @@ fn canvas_create(c: &Connection, access: &Access, args: &Value) -> Result<Value,
             command[key] = json!(value);
         }
     }
+    let folder = command["folder"].as_str();
+    let placed = command["name"]
+        .as_str()
+        .and_then(|name| fub_host::canvas_placed(name, folder));
+    reads::check_new_name(access, placed.as_deref())?;
     let invoke = |mode| {
         c.host
             .invoke_user_command(c.vault_selector(), CANVAS_CREATE, command.clone(), mode)
@@ -888,7 +884,7 @@ fn canvas_create(c: &Connection, access: &Access, args: &Value) -> Result<Value,
         _ => None,
     }
     .ok_or_else(|| Failure::local(format!("{CANVAS_CREATE} non ha nominato la lavagna")))?;
-    access.check_write(id.as_str())?;
+    access.check_new(id.as_str())?;
     // La lavagna che nasce è quella che `Navigate` apre: di solito la stessa
     // della prova; se è un'altra, deve stare anche lei sotto le radici, ma a
     // quel punto è già scritta, e lo si dice invece di tacerlo.
@@ -917,8 +913,7 @@ fn canvas_create(c: &Connection, access: &Access, args: &Value) -> Result<Value,
 /// prova o si scrive; con `preview` la lavagna di dopo si disegna prima della
 /// scrittura, con la stessa base, così l'immagine è quella che si scrive.
 fn canvas_apply(c: &Connection, access: &Access, args: &Value) -> Result<Output, Failure> {
-    let id = doc(args, "doc")?;
-    access.check_read(id.as_str())?;
+    let id = reads::found(c, access, doc(args, "doc")?, reads::is_canvas)?;
     access.check_write(id.as_str())?;
     // Il comando le prende come testo (non c'è un parametro JSON): una lista
     // si riscrive, un testo passa com'è e lo legge il comando.
@@ -927,6 +922,9 @@ fn canvas_apply(c: &Connection, access: &Access, args: &Value) -> Result<Output,
     let apply = bool_arg(args, "apply")?;
     let preview = bool_arg(args, "preview")?;
     let command = json!({ "doc": id.as_str(), "ops": ops, "base": base });
+    if !reads::check_canvas_files(c, access, &id, base, &ops)? {
+        return Err(stale_conflict(c, &command));
+    }
 
     let check = without_envelope(lavagna_payload(
         lavagna(c, CANVAS_CHECK, command.clone(), InvokeMode::Apply)?,
@@ -1190,8 +1188,7 @@ pub(super) fn guide(c: &Connection, topic: Option<&str>) -> Result<Value, Failur
 
 /// `fub_canvas_read`: la lavagna come la legge `canvas.read`, con la sua revisione.
 fn canvas_read(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure> {
-    let id = doc(args, "doc")?;
-    access.check_read(id.as_str())?;
+    let id = reads::named(c, access, doc(args, "doc")?, reads::is_canvas)?;
     let mut command = json!({ "doc": id.as_str() });
     if let Some(form) = text_arg(args, "form")? {
         command["form"] = json!(form);
@@ -1260,7 +1257,7 @@ fn is_canvas(doc: &str) -> bool {
 fn commands(c: &Connection, args: &Value) -> Result<Value, Failure> {
     let page = page_of(args)?;
     let specs = c.host.commands(c.vault_selector()).map_err(plugin)?;
-    let (specs, total) = paginate(specs, page.offset, Some(page.limit));
+    let (specs, total) = paginate(own_vault::offered(specs), page.offset, Some(page.limit));
     let items: Vec<Value> = specs
         .iter()
         .map(|spec| {
@@ -1290,11 +1287,6 @@ fn commands(c: &Connection, args: &Value) -> Result<Value, Failure> {
 
 fn invoke(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failure> {
     let command = required(args, "command")?;
-    let command_args = match args.get("args") {
-        None | Some(Value::Null) => json!({}),
-        Some(Value::Object(map)) => Value::Object(map.clone()),
-        Some(_) => return Err(Failure::bad_args("`args` è un oggetto")),
-    };
     // Un comando raggiunge il vault intero, non una cartella: con radici di
     // lettura più strette non si invoca niente.
     if !access.read.is_all() {
@@ -1304,6 +1296,7 @@ fn invoke(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
             "fub_invoke vuole tutto il vault fra le radici di lettura",
         ));
     }
+    let command_args = own_vault::arguments(c, command, args.get("args"))?;
     let run = |mode| {
         c.host
             .invoke_user_command(c.vault_selector(), command, command_args.clone(), mode)
@@ -1320,9 +1313,12 @@ fn invoke(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
         .iter()
         .find(|spec| spec.id == command)
         .is_some_and(|spec| spec.scope.writes);
+    if WRITES_OUTSIDE.contains(&command) {
+        access.check_outside(command)?;
+    }
     if writes {
         access.check_writer()?;
-        check_plan(access, &run(InvokeMode::DryRun)?.effect, command)?;
+        access.check_plan(&run(InvokeMode::DryRun)?.effect, command)?;
     }
     let outcome = run(InvokeMode::Apply)?;
     Ok(json!({ "dry_run": false, "outcome": outcome_json(&outcome) }))
@@ -1332,14 +1328,15 @@ fn invoke(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
 /// disegno di una lavagna (`canvas.preview`). L'immagine, quando c'è, diventa un
 /// contenuto immagine di MCP; il testo porta tutto il resto, senza i byte.
 fn preview(c: &Connection, access: &Access, args: &Value) -> Result<Output, Failure> {
-    let id = doc(args, "doc")?;
-    access.check_read(id.as_str())?;
+    let given = doc(args, "doc")?;
+    let canvas = is_canvas(given.as_str());
+    let id = reads::named(c, access, given, |id| !canvas || reads::is_canvas(id))?;
     let size = match text_arg(args, "size")? {
         None => "small",
         Some(size @ ("small" | "large")) => size,
         Some(_) => return Err(Failure::bad_args("`size` è \"small\" o \"large\"")),
     };
-    if is_canvas(id.as_str()) {
+    if canvas {
         return canvas_preview(c, &id, size);
     }
     // Soltanto `doc` e `size`: niente che chieda all'app di farne una.

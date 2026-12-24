@@ -13,6 +13,8 @@
 //!   e il server non scrive log. Su stderr va soltanto l'errore che lo ferma.
 
 mod access;
+mod own_vault;
+mod reads;
 mod tools;
 
 use std::io::{BufRead, Write};

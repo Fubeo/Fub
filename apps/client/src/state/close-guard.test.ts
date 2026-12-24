@@ -11,10 +11,13 @@ const world = vi.hoisted(() => ({
   freeze: [] as boolean[],
   onFreeze: (_frozen: boolean): void => {},
   sessions: null as unknown,
+  /// La scrittura di uno stato di vista, e il salvataggio dei punti di lettura.
+  writing: Promise.resolve() as Promise<void>,
+  spots: Promise.resolve() as Promise<void>,
 }));
 
 vi.mock("../host/ipc", () => ({
-  api: {},
+  api: { setViewState: () => world.writing },
   onClose: (handler: () => Promise<boolean>) => {
     world.close = handler;
     return Promise.resolve(() => {});
@@ -28,7 +31,7 @@ vi.mock("./document-controller", () => ({
   },
 }));
 vi.mock("./document-windows", () => ({ drainDocumentWindows: () => world.drain() }));
-vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => Promise.resolve() }));
+vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => world.spots }));
 vi.mock("../ui/read-progress", () => ({ flushReadProgress: () => Promise.resolve() }));
 vi.mock("./document-session", async (importOriginal) => {
   const real = await importOriginal<typeof import("./document-session")>();
@@ -50,6 +53,7 @@ import { type Closing, HELD_WAIT_MS, LEAVE_WAIT_MS, heldReason } from "./documen
 import { RECORD_WAIT_MS } from "./hold-surfaces";
 import { expectReload } from "./hold-surfaces";
 import { declareField } from "./open-fields";
+import { state, writeState } from "./store";
 import { acceptText, fakeApi } from "./document-session-test-support";
 
 const DOC = "conti.csv";
@@ -126,6 +130,80 @@ afterEach(() => {
 });
 
 describe("la chiusura della finestra", () => {
+  describe("ciò che lo stato di vista deve ancora scrivere", () => {
+    beforeEach(() => { state.vaultRoot = "/v"; });
+    afterEach(() => {
+      state.vaultRoot = "";
+      world.writing = world.spots = Promise.resolve();
+    });
+
+    it("arriva prima che la finestra si chiuda", async () => {
+      let write!: () => void;
+      world.writing = new Promise((done) => { write = done; });
+      writeState("bookmarks", { v: 1 });
+      let end: boolean | null = null;
+      void world.close!().then((closed) => { end = closed; });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(end).toBeNull();
+      write();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(end).toBe(true);
+      expect(notices).toEqual([]);
+    });
+
+    it("se l'host tace lo si dice una volta, e chiudere di nuovo chiude", async () => {
+      world.writing = world.spots = new Promise(() => {});
+      writeState("bookmarks", { v: 1 });
+      const first = world.close!();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 3);
+      await expect(first).resolves.toBe(false);
+      expect(notices).toEqual([t("state.close_unsaved")]);
+      expect(last(world.freeze)).toBe(false);
+      const again = world.close!();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 3);
+      await expect(again).resolves.toBe(true);
+    });
+
+    it("ciò che non risponde più tardi si dice di nuovo, e chi insiste esce", async () => {
+      const close = async (): Promise<boolean> => {
+        const end = world.close!();
+        await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 3);
+        return end;
+      };
+      // Un altro vault: la coda di `/v` è ferma dal test di prima.
+      state.vaultRoot = "/w";
+      let land = () => {};
+      world.spots = Promise.resolve();
+      world.writing = new Promise((done) => { land = done; });
+      writeState("bookmarks", { v: 1 });
+      expect(await close()).toBe(false);
+      expect(notices).toHaveLength(1);
+      // Quella è arrivata, e un'altra no: è un'altra perdita.
+      land();
+      await vi.advanceTimersByTimeAsync(0);
+      world.writing = new Promise(() => {});
+      writeState("bookmarks", { v: 2 });
+      expect(await close()).toBe(false);
+      expect(notices).toHaveLength(2);
+      // Una nuova accanto a quella già detta si dice anche lei.
+      writeState("layout", { v: 1 });
+      expect(await close()).toBe(false);
+      expect(notices).toHaveLength(3);
+      expect(await close()).toBe(true);
+    });
+
+    it("i soli punti di lettura senza risposta si dicono una volta, e poi si esce", async () => {
+      world.writing = Promise.resolve();
+      world.spots = new Promise(() => {});
+      for (const end of [false, true]) {
+        const closing = world.close!();
+        await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 3);
+        await expect(closing).resolves.toBe(end);
+      }
+      expect(notices).toEqual([t("state.close_unsaved")]);
+    });
+  });
+
   it("registra la cella aperta prima di fermare gli editor", async () => {
     cell(DOC).type("a,1");
     await expect(world.close!()).resolves.toBe(true);

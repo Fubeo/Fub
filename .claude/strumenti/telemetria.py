@@ -15,6 +15,7 @@ from datetime import datetime
 # e senza questa riga `prove-rosse` cadeva sull'import e il passo si saltava.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import telemetria_assetti as assetti  # noqa: E402
+import telemetria_condizioni as condizioni  # noqa: E402
 import telemetria_contesto as contesto  # noqa: E402
 import telemetria_lavori as lavori  # noqa: E402
 import telemetria_metodo as metodo  # noqa: E402
@@ -164,6 +165,10 @@ def raccogli_subagenti(cur):
 
 def raccogli_estesi(cur):
     return lavori.raccogli_estesi()
+
+
+def raccogli_condizioni(cur):
+    return condizioni.raccogli_e_avvisa(registri_agente())
 
 
 def raccogli_assetti(cur):
@@ -432,7 +437,7 @@ def raccogli_fonti():
     cur = carica("cursore.json", {})
     esiti = []
     for f in (raccogli_ci, raccogli_rossi, raccogli_pr, raccogli_agente, raccogli_contesto, raccogli_subagenti, raccogli_estesi,
-              raccogli_riparazioni, raccogli_assetti, raccogli_prestazioni, raccogli_qualita, raccogli_notte):
+              raccogli_riparazioni, raccogli_assetti, raccogli_condizioni, raccogli_prestazioni, raccogli_qualita, raccogli_notte):
         try:
             esiti.append(f(cur))
         except Exception as e:  # una fonte giù non ferma le altre
@@ -852,6 +857,7 @@ def rapporto(giorni):
     q = calcola(giorni)
     dal = datetime.fromtimestamp(q["da"]).strftime("%d/%m %H:%M")
     r = [f"# Telemetria del flusso di lavoro: ultimi {giorni} giorni (dal {dal})"]
+    r += ["", "## Le sette domande sul modo di lavorare", ""] + condizioni.domande(q["da"])
     r += ["", "## Assetto e lavori", ""] + assetti.sezione(q["da"]) + lavori.sezione(q["da"])
 
     r += ["", "## Cluster", ""]

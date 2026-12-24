@@ -10,7 +10,8 @@
 #                               registri dei job caduti, PR chiuse coi loro
 #                               file), registri di Claude Code (chiamate e
 #                               token per giorno; quanto riempiono il contesto
-#                               i comandi: telemetria_contesto.py), tempi di
+#                               i comandi: telemetria_contesto.py; chi lavorava,
+#                               aspettava o rileggeva: telemetria_condizioni.py), tempi di
 #                               main nell'app vera
 #                               (cluster)
 #   telemetria.sh rapporto [g]  il quadro degli ultimi [g] giorni (1) e «dove

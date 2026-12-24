@@ -609,6 +609,33 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
     Ok(report)
 }
 
+/// I documenti che un'archiviazione interrotta deve ancora toccare: la prossima
+/// la finisce prima di cominciare, e il suo piano li nomina. Un registro che non
+/// si legge ferma l'esecuzione, che lo dice da sé.
+fn archive_left_docs(host: &mut dyn HostApi) -> Vec<DocId> {
+    let batch = host.data_read(ARCHIVE_RECOVERY).ok().flatten();
+    let batch = batch.and_then(|bytes| serde_json::from_slice::<ArchiveBatch>(&bytes).ok());
+    let mut docs = Vec::new();
+    for item in batch.into_iter().flat_map(|batch| batch.items) {
+        if !matches!(item.status, ArchiveStatus::Pending) {
+            continue;
+        }
+        if let Ok(ArchivePosition::Moved) = archive_position(host, &item) {
+            let left = relink::property_links_left_behind(&*host, &item.from, &item.to);
+            let left = left.unwrap_or_default().into_values().flatten();
+            docs.extend(left.map(|link| link.source));
+        } else {
+            let args = serde_json::json!({ "doc": item.from.as_str(), "to": item.to.as_str() });
+            let renamed = host.run_command(NOTES_RENAME, args).map(|done| done.effect);
+            if let Ok(CommandEffect::Plan(plan)) = renamed {
+                docs.extend(plan.docs);
+            }
+        }
+        docs.extend([item.from, item.to]);
+    }
+    docs
+}
+
 /// Dry-run composes nested rename plans; apply first records every revision and
 /// destination, then drives the same recovery path used after a restart.
 fn vault_archive(
@@ -656,6 +683,11 @@ fn vault_archive(
                 }
             }
             edits.extend(plan.edits);
+        }
+        for d in archive_left_docs(host) {
+            if seen.insert(d.clone()) {
+                touched_docs.push(d);
+            }
         }
         let summary = archive(P_ARCHIVE, docs.len(), &folder, None);
         let mut plan = CommandPlan::of_edits(summary, edits);

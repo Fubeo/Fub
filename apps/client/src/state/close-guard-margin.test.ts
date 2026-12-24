@@ -12,6 +12,8 @@ const world = vi.hoisted(() => ({
   /// Una scrittura della disposizione: di serie va a buon fine.
   write: (): Promise<void> => Promise.resolve(),
   onOpen: (): void => {},
+  /// Mentre il vault si svuota.
+  onDrain: (): void => {},
   alive: true,
 }));
 
@@ -49,7 +51,7 @@ vi.mock("./document-controller", () => ({
     return Promise.resolve([]);
   },
 }));
-vi.mock("./document-windows", () => ({ drainDocumentWindows: () => Promise.resolve(true) }));
+vi.mock("./document-windows", () => ({ drainDocumentWindows: async () => { world.onDrain(); return true; } }));
 vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => Promise.resolve(), loadSpots: () => Promise.resolve() }));
 vi.mock("../ui/read-progress", () => ({ flushReadProgress: () => Promise.resolve(), loadReadProgress: () => Promise.resolve() }));
 vi.mock("../ui/intents", () => ({ reloadWithNotice: () => {} }));
@@ -101,6 +103,7 @@ beforeEach(async () => {
   world.steps.length = 0;
   world.write = () => Promise.resolve();
   world.onOpen = () => {};
+  world.onDrain = () => {};
   world.alive = true;
   root = `/margine-${(count += 1)}`;
   state.vaultRoot = root;
@@ -179,6 +182,44 @@ describe("una modifica del margine e subito dopo", () => {
 });
 
 describe("la disposizione che non si scrive", () => {
+  it("fatta mentre l'altro si apre e l'host tace: si passa, e lo si dice una volta", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
+    let go = () => {};
+    try {
+      world.onOpen = () => {
+        go = hold();
+        name("Letture");
+      };
+      const opening = session().open("/altro");
+      await vi.advanceTimersByTimeAsync((HELD_WAIT_MS + LEAVE_WAIT_MS) * 3);
+      await opening;
+      expect(world.steps).toContain("smonta");
+      expect(notices).toEqual([t("demo.unsaved", { files: t("margine.region") })]);
+    } finally {
+      go();
+      vi.useRealTimers();
+    }
+  });
+
+  it("fatta mentre si riapre lo stesso vault e l'host tace: si passa, e lo si dice una volta", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
+    let go = () => {};
+    try {
+      world.onDrain = () => {
+        go = hold();
+        name("Letture");
+      };
+      const opening = session().reopen();
+      await vi.advanceTimersByTimeAsync((HELD_WAIT_MS + LEAVE_WAIT_MS) * 4);
+      await opening;
+      expect(world.steps).toContain(`chiude ${root}`);
+      expect(notices).toEqual([t("demo.unsaved", { files: t("margine.region") })]);
+    } finally {
+      go();
+      vi.useRealTimers();
+    }
+  });
+
   it("l'host la rifiuta: la prima chiusura lo dice, la seconda riprova ed esce", async () => {
     world.write = () => Promise.reject(new Error("disco pieno"));
     name("Bozze");
@@ -201,6 +242,7 @@ describe("la disposizione che non si scrive", () => {
     const second = closing();
     await vi.advanceTimersByTimeAsync(2 * LEAVE_WAIT_MS + 500);
     expect(second.now).toBe(true);
+    expect(notices).toHaveLength(1);
     go();
   });
 

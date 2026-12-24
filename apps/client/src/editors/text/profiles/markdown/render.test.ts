@@ -148,14 +148,51 @@ describe("contenuto Markdown reso", () => {
     expect(root.querySelector("mark")?.textContent).toBe("sì");
   });
 
-  it("evidenziato e commento stanno in un testo del modello, come nel provider", () => {
-    // Un wikilink o un tag spezzano il testo, e un evidenziato si legge prima
-    // di un commento: di questo commento non resta niente.
+  it("un commento nasconde tutto ciò che ha dentro, come nel provider", () => {
     const root = content("Prima %%segreto [[Altra]] #tag ==no==%% dopo ==sì==");
-    expect(root.textContent).toBe("Prima %%segreto Altra #tag no%% dopo sì");
-    expect(root.querySelector(".wikilink")?.textContent).toBe("Altra");
-    expect(root.querySelector(".tag")?.textContent).toBe("#tag");
-    expect(Array.from(root.querySelectorAll("mark"), (mark) => mark.textContent)).toEqual(["no", "sì"]);
+    expect(root.textContent).toBe("Prima  dopo sì");
+    expect(root.querySelector(".wikilink, .tag")).toBeNull();
+    expect(Array.from(root.querySelectorAll("mark"), (mark) => mark.textContent)).toEqual(["sì"]);
+  });
+
+  it("un commento sparisce da ogni testo che si legge, su più righe comprese", () => {
+    for (const [source, expected] of [
+      ["a %%uno #x\ndue%% b", "a  b"],
+      ["> a %%uno #x\n> due%% b", "a  b"],
+      ["- voce %%[[n]] x%% fine", "voce  fine"],
+      ["# Titolo %%#x segreto%% fine", "Titolo  fine"],
+      ["| a %%#x segreto%% b |\n| - |\n| **c** %%*d*%% |", "a  bc"],
+      ["> [!note] Capo %%**segreto** #x%%\n> corpo %%#y z%% qui", "Capo corpo  qui"],
+      // Il titolo di un riquadro è un testo a sé: un segno non passa al corpo.
+      ["> [!note] Capo %%uno\n> due%% qui", "Capo %%unodue%% qui"],
+      ["a ^[nota %%#x segreto%% qui] b", "a nota  qui b"],
+      ["a ^[%%#x segreto%%] b", "a  b"],
+      ["a [link %%#x segreto%% qui](https://e.it) b", "a link  qui b"],
+      ["a [[nota|alias %%segreto%% qui]] b", "a alias  qui b"],
+      ["<details><summary>Capo %%segreto%%</summary>\n\ncorpo\n\n</details>", "Capo corpo"],
+      // I commenti sul testo restano legati ai loro segni.
+      ["%%a {==b==}{>>messaggio<<} c%% d", "d"],
+      ["{==a %%#x segreto%% b==}{>>messaggio<<} c", "a  b c"],
+      ["%%x {==a%% b==}{>>messaggio<<} c", "b c"],
+      // Ciò che non è un commento resta com'è scritto.
+      ["sconto 100%% netto **ora**", "sconto 100%% netto ora"],
+      ["codice `%%x%%` e %%#y z%% qui", "codice %%x%% e  qui"],
+      ["$a %%b%%$ c", "a %%b%% c"],
+      ["\\%%a #x b%% c", "%%a #x b%% c"],
+      ["a %%> @A: 100%\\%% b", "a  b"],
+      ["%%%% a", "%%%% a"],
+    ] as const) {
+      expect((content(source).textContent ?? "").trim(), source).toBe(expected);
+    }
+  });
+
+  it("l'indice, il testo alternativo e la didascalia non dicono i commenti", () => {
+    const { html } = renderMarkdown("```toc\n```\n\n# Uno %%*segreto* #x%%\n\n![Foto %%*segreto* qui%% bella](foto.png)");
+    expect(html).not.toContain(">segreto");
+    expect(html).not.toContain("%%");
+    expect(html).toContain("<figcaption");
+    // L'ancora resta quella dei link già scritti.
+    expect(html).toContain('id="uno-segreto-x"');
   });
 
   it("evidenziato, commento e nota in riga non attraversano un inline del provider", () => {
@@ -187,14 +224,14 @@ describe("contenuto Markdown reso", () => {
       ["==a <b>x</b> c== z", "==a <b>x</b> c== z"],
       ["==a [^1] c== z\n\n[^1]: n", "==a [1] c== z"],
       ["==a [^no] c== z", "==a [^no] c== z"],
-      ["%%a *b* c%% z", "%%a *b* c%% z"],
+      ["%%a *b* c%% z", " z"],
       ["*a %%b* c%% z", "*a %%b* c%% z"],
       ["%%a *b%% c* z", "%%a *b%% c* z"],
-      ["%%a [[b]] c%% z", "%%a [[b]] c%% z"],
+      ["%%a [[b]] c%% z", " z"],
       ["[[a %%b]] c%% z", "[[a %%b]] c%% z"],
       ["%%a [[b%% c]] z", "%%a [[b%% c]] z"],
-      ["%%a $b$ c%% z", "%%a $b$ c%% z"],
-      ["%%a #b c%% z", "%%a #b c%% z"],
+      ["%%a $b$ c%% z", " z"],
+      ["%%a #b c%% z", " z"],
       ["^[a $b] c$ z", "^[a $b] c$ z"],
       ["^[a](u) z", "^[a] z"],
       ["==a ^[b== c] z", "==a ^(b== c) z"],
@@ -212,9 +249,9 @@ describe("contenuto Markdown reso", () => {
       // Ogni regola cerca in ogni testo, e l'evidenziato viene prima.
       ["==a *b* c== d== z", "==a *b* c=( d)= z"],
       ["==a\nb== c== z", "==a\nb=( c)= z"],
-      ["==a %%b%% c== z", "=(a %%b%% c)= z"],
-      ["%%a ==b== c%% z", "%%a =(b)= c%% z"],
-      ["==a %%b== c%% z", "=(a %%b)= c%% z"],
+      ["==a %%b%% c== z", "==a  c== z"],
+      ["%%a ==b== c%% z", " z"],
+      ["==a %%b== c%% z", "==a  z"],
       // Il dollaro che un wikilink ha preso non apre una formula.
       ["[[a$]] ==b$ c== z", "[[a$]] =(b$ c)= z"],
       // Anche dentro un'enfasi un inline spezza il testo, e un nodo che

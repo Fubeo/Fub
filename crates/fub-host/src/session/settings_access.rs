@@ -514,6 +514,19 @@ impl Host {
         query_workspace(&self.session_workspace(vault)?, query)
     }
 
+    /// Il documento che `target` nomina fra i soli che `keep` tiene
+    /// ([`Workspace::resolve_among`]).
+    pub fn resolve_among(
+        &self,
+        vault: Option<&str>,
+        target: &fub_abi::LinkTarget,
+        keep: &dyn Fn(&DocId) -> bool,
+    ) -> Result<Option<DocId>, PluginError> {
+        let workspace = self.session_workspace(vault)?;
+        let workspace = workspace.read()?;
+        Ok(workspace.resolve_among(target, keep))
+    }
+
     /// Il `Guard` di un componente concede questa famiglia, **adesso**?
     ///
     /// È per chi agisce a nome di un componente fuori dal kernel, con una

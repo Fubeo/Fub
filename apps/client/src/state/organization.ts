@@ -27,19 +27,38 @@
 // nota lo farà senza passare da un pannello.
 import { api } from "../host/ipc";
 import { organizationQuery } from "../host/query";
-import { emit, emptyMeta, state } from "./store";
+import { emit, emptyMeta, openVaultRoot, state } from "./store";
 import { errorText } from "../host/errors";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
+
+let readIn: string | undefined;
+let unread = false;
+
+/// Se `state.meta` è del vault aperto. Mentre lo si legge è ancora quella del
+/// vault di prima, e dopo una lettura fallita è vuota: che uno spazio lì manchi
+/// non dice che sia stato tolto.
+export function organizationKnown(): boolean {
+  return !unread;
+}
 
 /// Rilegge l'organizzazione del vault appena aperto. Non lancia: un sidecar
 /// rotto è una condizione prevista, non un avvio fallito — il kernel risponde
 /// con l'organizzazione vuota e rifiuta le scritture una per una, che è ciò che
 /// tiene al sicuro quella che non è riuscito a leggere.
 export async function loadOrganization(): Promise<void> {
+  const vault = openVaultRoot();
+  if (vault !== readIn) unread = true;
   try {
-    state.meta = await organizationQuery();
+    const meta = await organizationQuery();
+    // La risposta di un vault che non è più quello aperto non è la sua.
+    if (vault !== openVaultRoot()) return;
+    state.meta = meta;
+    readIn = vault;
+    unread = false;
   } catch (e) {
+    if (vault !== openVaultRoot()) return;
+    unread = true;
     // Un'organizzazione congelata è una sessione di lavoro buttata: il kernel
     // rifiuta ogni scrittura una per una — ed è giusto, perché ciò che non ha
     // letto non lo sovrascrive — ma finché non lo si dice a chi sta lavorando,

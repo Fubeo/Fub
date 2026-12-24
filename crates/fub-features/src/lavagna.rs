@@ -37,6 +37,7 @@
 mod apply;
 mod check;
 mod create;
+pub use create::placed;
 mod guide;
 mod note;
 #[cfg(feature = "draw")]
@@ -55,6 +56,8 @@ use fub_abi::text::Strings;
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
 use fub_abi::ui::UiOption;
+#[cfg(feature = "draw")]
+use fub_canvas_core::commit::Core;
 use fub_canvas_core::ops::{chosen_pages, CanvasOp, CompileNote, SPREAD_GROUP_ABOVE};
 use fub_canvas_core::{Canvas, CanvasError};
 use serde_json::Value;
@@ -684,6 +687,37 @@ fn measure_ops(host: &dyn HostApi, canvas: &Canvas, ops: &mut [CanvasOp]) -> Vec
 
 #[cfg(not(feature = "draw"))]
 fn measure_ops(_host: &dyn HostApi, _canvas: &Canvas, _ops: &mut [CanvasOp]) -> Vec<CompileNote> {
+    Vec::new()
+}
+
+/// I file del vault che la lista `ops`, com'è scritta, farebbe leggere sulla
+/// lavagna `source`: le immagini e i PDF che `canvas.check`, `canvas.apply` e
+/// `canvas.preview` misurano da sé. Per chi concede una parte sola del vault e
+/// deve giudicarli prima. Una lavagna o una lista che non si legge non fa
+/// leggere niente.
+#[cfg(feature = "draw")]
+pub fn files_measured(source: &str, ops: &str) -> Vec<String> {
+    let Ok(core) = Core::open(source) else {
+        return Vec::new();
+    };
+    // `canvas.apply` legge la lista dal testo, gli altri due passando per un
+    // `Value`: dove le due letture divergono (una chiave ripetuta) contano
+    // tutte e due.
+    let direct = serde_json::from_str::<Vec<CanvasOp>>(ops);
+    let through = serde_json::from_str::<Value>(ops).and_then(serde_json::from_value);
+    let mut files = Vec::new();
+    for ops in [direct, through].into_iter().flatten() {
+        for file in prefill::files_of(core.canvas(), &ops) {
+            if !files.contains(&file) {
+                files.push(file);
+            }
+        }
+    }
+    files
+}
+
+#[cfg(not(feature = "draw"))]
+pub fn files_measured(_source: &str, _ops: &str) -> Vec<String> {
     Vec::new()
 }
 

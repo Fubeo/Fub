@@ -22,7 +22,7 @@ import { openDocument } from "../state/document-controller";
 import { declareField } from "../state/open-fields";
 import { newNoteInActiveSpace } from "../state/new-note";
 import { newEntryPlace } from "../state/new-place";
-import { addBookmark, bookmarkTitle, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
+import { addBookmark, bookmarkTitle, type BookmarkTarget } from "../state/bookmarks";
 import {
   flushPendingSave,
   renameKeepingBuffer,
@@ -109,12 +109,10 @@ export async function duplicateEntry(id: string): Promise<void> {
 }
 
 /// Il percorso della voce relativo al vault, negli appunti.
-/// «Segnalibro» dal menu di una riga: carica prima lo stato salvato, così
-/// l'aggiunta non parte da una memoria vuota.
+/// «Segnalibro» dal menu di una riga.
 export async function bookmarkEntry(target: BookmarkTarget, path: string): Promise<void> {
-  await loadBookmarks();
   const title = bookmarkTitle(path);
-  if (addBookmark(title, target)) notify(t("bookmarks.saved"), "info");
+  if (await addBookmark(title, target)) notify(t("bookmarks.saved"), "info");
   else notify(t("bookmarks.save_failed"), "guasto");
 }
 

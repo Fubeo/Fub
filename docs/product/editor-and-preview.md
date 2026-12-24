@@ -139,9 +139,9 @@ di espansione e dimensione mostra un errore leggibile e conserva il testo.
 La resa condivisa supporta task, highlight, callout annidati e ripiegabili, wikilink con alias,
 heading e block id, tabelle, note a piè di pagina etichettate e inline. Nelle immagini Markdown il
 suffisso dell'alt `|larghezza` o `|larghezzaxaltezza` è una dimensione, non testo alternativo. I
-commenti `%%…%%` restano nel file, non nella resa; in Scrittura si vedono, attenuati, col cursore dentro o al bordo (con `mai` e `riga`, sulla sua riga). Dei
+[commenti `%%…%%`](../reference/note-conventions.md#i-commenti-), con tutto ciò che hanno dentro, restano nel file, non nella resa; in Scrittura si vedono, attenuati, col cursore dentro o al bordo (con `mai` e `riga`, sulla sua riga). Dei
 [commenti con la discussione](../reference/note-conventions.md) la resa mostra il passo, non i messaggi.
-Evidenziati e commenti non attraversano link, wikilink, tag, codice, enfasi,
+Gli evidenziati non attraversano link, wikilink, tag, codice, enfasi,
 formule o note in riga; una nota attraversata si perde.
 
 `editor.live-reveal` dice quanto si vede dei segni. Con `elemento`, il predefinito,

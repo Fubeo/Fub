@@ -960,6 +960,10 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "kernel.listener_failed": "A kernel event listener threw: {reason}",
 "store.listener_failed": "A listener of «{signal}» threw: {reason}",
 "state.not_remembered": "Could not remember how you left the panels.",
+"state.leave_unsaved":
+  "The vault did not answer in time: your latest changes to bookmarks, panels and reading positions may not be saved.",
+"state.close_unsaved":
+  "The vault is not answering: your latest changes to bookmarks, panels and reading positions may not be saved. Close again to leave anyway.",
 "organization.unreadable":
   "The vault organization cannot be read ({reason}): icons, pins and ordering of this session will not be saved.",
 "organization.not_saved": "Organization not saved: {reason}",

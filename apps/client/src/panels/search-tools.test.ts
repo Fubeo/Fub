@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { calls, outcome, delivered, saved } = vi.hoisted(() => ({
+const { calls, outcome, delivered, saved, asked, notices } = vi.hoisted(() => ({
+  asked: { during: () => {} },
+  notices: [] as string[],
   calls: [] as Array<{ id: string; args: Record<string, unknown>; mode: string }>,
   outcome: { value: null as unknown },
   delivered: [] as string[],
@@ -22,12 +24,15 @@ vi.mock("../ui/palette", () => ({
 vi.mock("../state/palette-host", () => ({
   paletteHost: { onEffect: () => {}, notify: () => {}, flushPendingSave: async () => [] as string[] },
 }));
-vi.mock("../state/bookmarks", () => ({
-  addBookmark: (title: string, target: unknown) => (saved.push({ title, target }), { id: "b1" }),
+vi.mock("../state/bookmarks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../state/bookmarks")>()),
+  addBookmark: async (title: string, target: unknown) => (saved.push({ title, target }), { id: "b1" }),
 }));
-vi.mock("../ui/dialogs", () => ({ promptText: async () => "Le mie note" }));
-vi.mock("../ui/notify", () => ({ notify: () => {} }));
+vi.mock("../ui/dialogs", () => ({ promptText: async () => (asked.during(), "Le mie note") }));
+vi.mock("../ui/notify", () => ({ notify: (text: string) => void notices.push(text) }));
 
+import { t } from "../i18n/strings";
+import { state } from "../state/store";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { mountSearchTools, type Replacement, type SearchTools } from "./search-tools";
 
@@ -198,5 +203,20 @@ describe("salva ricerca", () => {
     button("Salva ricerca").click();
     await settle();
     expect(saved).toEqual([{ title: "Le mie note", target: { k: "search", query: "foo" } }]);
+  });
+
+  it("se nel frattempo il vault è cambiato non la salva nell'altro, e lo dice", async () => {
+    state.vaultRoot = "/A";
+    asked.during = () => { state.vaultRoot = "/B"; };
+    notices.length = 0;
+    try {
+      button("Salva ricerca").click();
+      await settle();
+      expect(saved).toEqual([]);
+      expect(notices).toEqual([t("bookmarks.vault_changed")]);
+    } finally {
+      asked.during = () => {};
+      state.vaultRoot = "";
+    }
   });
 });

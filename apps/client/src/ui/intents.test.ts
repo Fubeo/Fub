@@ -18,12 +18,19 @@ vi.mock("../state/document-controller-modes", () => ({
   },
 }));
 vi.mock("../state/search-port", () => ({ searchFor: vi.fn() }));
-const imported = vi.hoisted(() => ({ items: [] as unknown[], added: 0, opened: 0 }));
+const imported = vi.hoisted(() => ({ items: [] as unknown[], added: 0, opened: 0, refused: false, during: () => {}, further: [] as string[] }));
 vi.mock("../state/obsidian-bookmarks", () => ({
   importObsidianBookmarks: async (items: unknown[]) => {
     imported.items.push(...items);
-    return { added: imported.added, same: 1, lost: ["graph"], refused: false };
+    imported.during();
+    return { added: imported.added, same: 1, lost: ["graph"], refused: imported.refused };
   },
+}));
+vi.mock("../theme/snippets", () => ({
+  importObsidianSnippets: async () => { imported.further.push("css"); return { added: 1, on: 0, same: 0, lost: [] }; },
+}));
+vi.mock("../state/obsidian-workspaces", () => ({
+  importObsidianWorkspaces: async () => { imported.further.push("workspace"); return { added: 1, same: 0, lost: [], refused: false }; },
 }));
 vi.mock("../state/bookmarks-ui", () => ({ openBookmarksPanel: () => imported.opened++ }));
 // L'ispettore vero si monta sulla pagina intera: qui conta solo quale scheda
@@ -135,6 +142,50 @@ describe("l'import da Obsidian", () => {
     expect(imported.items).toEqual(items);
     expect(notified).toEqual([[t("bookmarks.imported_lost", { added: 2, same: 1, lost: "graph" }), "info"]]);
     expect(imported.opened).toBe(1);
+  });
+
+  it("se l'elenco di Fub non si legge o non si salva dice solo quello", async () => {
+    imported.refused = true;
+    imported.opened = 0;
+    await applyIntent({ kind: "custom", ns: OBSIDIAN_IMPORTED_NS, payload: { written: [], bookmarks: [{ type: "file", path: "Nota.md" }] } });
+    imported.refused = false;
+    expect(notified).toEqual([[t("bookmarks.import_failed"), "guasto"]]);
+  });
+
+  it("di un altro vault, ormai: non entrano in questo, e lo si dice", async () => {
+    imported.items.length = 0;
+    const { state } = await import("../state/store");
+    state.vaultRoot = "/B";
+    try {
+      await applyIntent({ kind: "custom", ns: OBSIDIAN_IMPORTED_NS, payload: { written: [], bookmarks: [{ type: "file", path: "Nota.md" }] } }, "/A");
+    } finally {
+      state.vaultRoot = "";
+    }
+    expect(imported.items).toEqual([]);
+    expect(notified).toEqual([[t("intent.import_stopped"), "guasto"]]);
+  });
+
+  it("un vault aperto a metà: ciò che resta non entra nell'altro, e lo si dice una volta", async () => {
+    imported.items.length = 0;
+    imported.opened = 0;
+    const { state } = await import("../state/store");
+    state.vaultRoot = "/A";
+    imported.during = () => { state.vaultRoot = "/C"; };
+    try {
+      await applyIntent({ kind: "custom", ns: OBSIDIAN_IMPORTED_NS, payload: {
+        written: [],
+        bookmarks: [{ type: "file", path: "Nota.md" }],
+        snippets: { files: [{ name: "larga", css: "p { color: #333; }" }], enabled: [] },
+        workspaces: { Scrivere: { main: {} } },
+      } }, "/A");
+    } finally {
+      imported.during = () => {};
+      state.vaultRoot = "";
+    }
+    expect(imported.items).toHaveLength(1);
+    expect(imported.further).toEqual([]);
+    expect(imported.opened).toBe(0);
+    expect(notified.filter(([text]) => text === t("intent.import_stopped"))).toHaveLength(1);
   });
 
   it("senza segnalibri non dice niente: l'avviso delle impostazioni c'è già", async () => {

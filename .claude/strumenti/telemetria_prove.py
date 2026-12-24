@@ -11,11 +11,12 @@ import subprocess
 import tempfile
 import time
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 
 import telemetria_assetti as assetti
 import telemetria_base as base
 import telemetria_ci as ci
+import telemetria_condizioni as cond
 import telemetria_difetti as difetti
 import telemetria_lavori as lavori
 import telemetria_metodo as metodo
@@ -34,7 +35,7 @@ class Prova(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        for modulo in (base, assetti, lavori, metodo):
+        for modulo in (base, assetti, lavori, metodo, cond):
             if hasattr(modulo, "STATO"):
                 self.metti(modulo, "STATO", self.dir.name)
         self.metti(base, "T", os.path.join(self.dir.name, "telemetria"))
@@ -485,6 +486,209 @@ main_da_leggere && echo subito
 for i in 1 2 3; do main_illeggibile main-3 x; echo "giro $i"; done
 main_da_leggere || echo aspetta""")
         self.assertEqual(r.stdout.split("\n")[:-1], ["subito", "giro 1", "giro 2", "AVVISO main-3", "giro 3", "aspetta"])
+
+
+class Condizioni(Prova):
+    """Una sessione finta: chi guida apre un ramo, un agente scrive, un altro
+    rilegge, il primo corregge. Nessun comando di telemetria a mano."""
+    ALBERO = "/r/.claude/worktrees/foglio"
+
+    def setUp(self):
+        super().setUp()
+        self.t0 = ORA - 6 * 3600
+        self.p = os.path.join(self.dir.name, "p")
+        self.sub = os.path.join(self.p, "s1", "subagents")
+        os.makedirs(self.sub)
+        self.n = 0
+        base.salva("condizioni.json", {"dal": self.t0 - 3600, "fino": self.t0 - 3600, "registri": {}, "cartelle": {}, "giri": []})
+
+    def riga(self, m, **k):
+        """Una riga di registro, `m` minuti dopo l'inizio (None: senza ora)."""
+        ora = {} if m is None else {"timestamp": datetime.fromtimestamp(self.t0 + m * 60, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")}
+        return json.dumps({**ora, **k}, separators=(",", ":")) + "\n"
+
+    def dice(self, m, testo, origine=None):
+        return self.riga(m, type="user", message={"role": "user", "content": testo}, **({"origin": {"kind": origine}, "isMeta": True} if origine else {}))
+
+    def fa(self, m, nome=None, stop="tool_use", mod="claude-x", **ingresso):
+        """Una risposta: usa lo strumento `nome`, o finisce il turno."""
+        self.n += 1
+        c = [{"type": "tool_use", "id": f"t{self.n}", "name": nome, "input": ingresso}] if nome else [{"type": "text", "text": "ecco"}]
+        uso = {"input_tokens": 1, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 10, "output_tokens": 5}
+        return self.riga(m, type="assistant", effort="medium", message={"id": f"m{self.n}", "model": mod, "usage": uso, "content": c, "stop_reason": stop})
+
+    def esito(self, m):
+        return self.riga(m, type="user", message={"role": "user", "content": [{"type": "tool_result", "tool_use_id": f"t{self.n}", "content": "ok"}]})
+
+    def scrivi(self, m, albero=None, righe=4):
+        return self.fa(m, "Edit", file_path=(albero or self.ALBERO) + "/a.ts", old_string="x", new_string="\n".join("y" * righe)) + self.esito(m)
+
+    def registro(self, chi, *righe, guida=False):
+        with open(os.path.join(self.p if guida else self.sub, f"{chi}.jsonl" if guida else f"agent-{chi}.jsonl"), "a") as f:
+            f.write("".join(righe))
+
+    def leggi(self):
+        cond.raccogli(self.p)
+        return {k: [x for x in cond.tratti() if x["agente"] == k] for k in {x["agente"] for x in cond.tratti()}}
+
+    def sessione(self):
+        self.registro("s1", self.dice(0, "Vai"), self.fa(1, "Bash", command="fub nuovo fix/foglio"), self.esito(1),
+                      self.fa(2, "Agent", prompt="…"), self.esito(2), self.fa(2, stop="end_turn"), guida=True)
+        self.registro("a1", self.dice(3, "Leggi l'incarico."), self.scrivi(5), self.fa(6, "Bash", command="fub cl foglio-1 /tmp/x.sh"), self.esito(16),
+                      self.fa(20, "SubagentHandback", message="fatto"),
+                      # la correzione dopo la rilettura
+                      self.dice(60, "La rilettura ha trovato due difetti", "coordinator"), self.scrivi(62, righe=7),
+                      self.fa(70, "SubagentHandback", message="fatto"))
+        self.registro("b2", self.dice(25, "Leggi l'incarico."), self.fa(26, "Read", file_path=self.ALBERO + "/a.ts"), self.esito(26),
+                      self.fa(32, "Bash", command=f"git -C {self.ALBERO} diff > /dev/null"), self.esito(32), self.fa(35, "SubagentHandback", message="due difetti"))
+        base.aggiungi("cluster", {"t": round(self.t0 + 16 * 60), "nome": "foglio-1", "corsia": "pesante", "rc": 0, "attesa": 240, "lavoro": 360,
+                                  "modo": "cluster", "sessione": "s1"})
+        base.aggiungi("pr", {"t": round(self.t0 + 120 * 60), "n": 7, "ramo": "fix/foglio", "titolo": "fix(x): foglio", "unita": True,
+                             "aperta": round(self.t0 + 80 * 60), "ore": 1, "merge": "abc", "file": ["apps/client/a.ts"]})
+        base.salva("pr-estesi.json", {"7": {"merge": "abc", "primo": None, "righe": 30}})
+        with open(os.path.join(base.STATO, "eventi.log"), "w") as f:
+            f.write(f"{datetime.fromtimestamp(self.t0 + 60):%m-%d %H:%M} ramo nuovo fix/foglio\n")
+
+    def test_una_sessione_finta_da_tutte_le_voci(self):
+        self.sessione()
+        ag = self.leggi()
+        a, b = ag["a1"], ag["b2"][0]
+        self.assertEqual([x["ruolo"] for x in a + [b]], ["scrive", "scrive", "rilegge"])
+        self.assertEqual([(x["lavoro"], x["modello"], x["effort"]) for x in a + [b]], [("foglio", "claude-x", "medium")] * 3)
+        self.assertEqual([x["correzione"] for x in a], [False, True])
+        self.assertEqual([round((y - x) / 60) for x, y in a[0]["attese"]], [10])
+        self.assertEqual((a[0]["righe"], a[1]["righe"], a[0]["token"][1]), (4, 7, 3000))
+        with self.adesso():
+            w = cond.lavori_misurati(self.t0)[0]
+            righe = cond.domande(self.t0)
+        self.assertEqual((w["n"], w["tipo"], w["grande"], w["chi"], w["giri"], w["riletture"]), (7, "interfaccia", "piccola", "con subagenti", 1, 1))
+        self.assertEqual(w["righe_dopo"], 7)
+        self.assertEqual(w["condizioni"]["attivi"]["s"], "misurata")
+        self.assertEqual(cond.prove()[0]["agente"], "a1")
+        self.assertEqual([x[0] for x in righe[:7]], list("1234567"))
+
+    @contextlib.contextmanager
+    def adesso(self):
+        """La raccolta è arrivata fin qui."""
+        st = base.carica("condizioni.json", {})
+        base.salva("condizioni.json", {**st, "fino": ORA})
+        yield
+
+    def test_media_degli_agenti_sull_intervallo_e_non_all_istante(self):
+        self.sessione()
+        self.leggi()
+        with self.adesso():
+            s = cond.scheda(self.t0 + 6 * 60, self.t0 + 30 * 60)
+        # a1 lavora 4 minuti e ne aspetta 10, b2 lavora 5 minuti: su 24.
+        self.assertAlmostEqual(s["lavorano"]["v"], 9 / 24, 1)
+        self.assertAlmostEqual(s["aspettano"]["v"], 10 / 24, 1)
+
+    def test_sconosciuto_non_e_zero(self):
+        self.leggi()
+        for da, a in ((self.t0 - 9 * 3600, self.t0), (self.t0, ORA + 3600)):  # prima dell'inizio, dopo l'ultima raccolta
+            v = cond.scheda(da, a)["attivi"]
+            self.assertEqual((v["v"], v["s"]), (None, "sconosciuta"))
+        self.assertIsNone(cond.fascia(None))
+        self.assertIn("non confrontabile", cond.confronto([{"g": "a", "v": 1, "s": None}] * 20 + [{"g": "b", "v": 1, "s": None}] * 20))
+
+    def test_confronto_solo_fra_simili(self):
+        f = lambda g, s, n: [{"g": g, "v": 60, "s": s}] * n  # noqa: E731
+        self.assertIn("non confrontabile", cond.confronto(f("1", ("Rust",), 20) + f("2", ("CI",), 20)))
+        self.assertIn("non confrontabile", cond.confronto(f("1", ("CI",), 20) + f("2", ("CI",), 3)))
+        self.assertNotIn("non confrontabile", cond.confronto(f("1", ("CI",), 20) + f("2", ("CI",), 20)))
+
+    def test_ore_mancanti(self):
+        self.registro("c3", self.dice(None, "x"), self.scrivi(None), self.fa(None, "SubagentHandback", message=""))
+        x = self.leggi()["c3"][0]
+        self.assertIsNone(x["da"])
+        self.assertEqual((x["ruolo"], x["chiamate"]), ("scrive", 2))
+        self.assertLess(cond.completezza(self.t0)[0], 1)
+
+    def test_registro_tagliato_a_meta(self):
+        ultima = self.scrivi(9)
+        self.registro("d4", self.dice(3, "x"), self.scrivi(5), '{"type":"assistant","rotta\n', ultima[:40])
+        self.assertEqual(self.leggi()["d4"][0]["chiamate"], 1)
+        self.registro("d4", ultima[40:])
+        x = self.leggi()["d4"]
+        self.assertEqual((len(x), x[0]["chiamate"], x[0]["righe"]), (1, 2, 8))
+
+    def test_ripreso_dopo_ore(self):
+        # Interrotto senza consegnare: un tratto nuovo, ma non una correzione.
+        self.registro("e5", self.dice(0, "x"), self.scrivi(2), self.dice(200, "La pausa è finita", "coordinator"), self.scrivi(203))
+        x = self.leggi()["e5"]
+        self.assertEqual([(t["correzione"], round((t["a"] - t["da"]) / 60)) for t in x], [(False, 2), (False, 3)])
+
+    def test_chi_ha_scritto_non_rilegge_il_suo(self):
+        self.registro("m1", self.dice(0, "x"), self.scrivi(1), self.fa(2, "SubagentHandback", message=""))
+        self.registro("n2", self.dice(3, "x"), self.scrivi(4), self.fa(5, "SubagentHandback", message=""))
+        self.registro("m1", self.dice(6, "a che punto?", "coordinator"), self.fa(7, "Read", file_path=self.ALBERO + "/a.ts"), self.fa(8, "SubagentHandback", message=""))
+        self.assertEqual([(t["ruolo"], t["correzione"]) for t in self.leggi()["m1"]], [("scrive", False), ("scrive", False)])
+
+    def test_un_esperimento_si_giudica_solo_ad_agenti_pari(self):
+        r = {"prima": [1] * 9, "dopo": [1] * 9}
+        e = {"t": ORA - 3600, "controllo": ORA, "voci": {"detto": "x"}, "casi_minimi": 8, "agenti_veri": 3.0}
+        for dopo, giudica in ((3.2, True), (1.0, False), (None, False)):
+            self.metti(metodo, "agenti_veri", lambda da, a, v=dopo: v)
+            self.assertEqual(metodo.simili(e, r) is None, giudica, dopo)
+        self.assertIsNone(metodo.simili({**e, "voci": {"agenti": "4"}}, r))
+        self.assertIn("casi", metodo.simili({**e, "casi_minimi": 10}, r))
+
+    def test_un_incarico_nuovo_non_e_una_correzione(self):
+        altro = self.ALBERO.replace("foglio", "altro")
+        self.registro("l1", self.dice(0, "x"), self.scrivi(1), self.fa(2, "SubagentHandback", message=""), self.dice(3, "y", "coordinator"), self.scrivi(4, altro),
+                      self.fa(5, "SubagentHandback", message=""), self.dice(6, "z", "coordinator"), self.scrivi(7, altro))
+        self.assertEqual([(t["lavoro"], t["correzione"]) for t in self.leggi()["l1"]], [("foglio", False), ("altro", False), ("altro", True)])
+
+    def test_un_avviso_dopo_una_prova_e_attesa(self):
+        self.registro("f6", self.dice(0, "x"), self.scrivi(1), self.fa(2, stop="end_turn"),
+                      self.dice(32, "[SYSTEM NOTIFICATION]", "task-notification"), self.fa(33, "SubagentHandback", message=""))
+        x = self.leggi()["f6"]
+        self.assertEqual((len(x), [round((b - a) / 60) for a, b in x[0]["attese"]]), (1, [30]))
+
+    def test_due_agenti_su_un_worktree(self):
+        self.registro("g7", self.dice(0, "x"), self.scrivi(5), self.fa(9, "SubagentHandback", message=""))
+        self.registro("h8", self.dice(1, "x"), self.scrivi(6), self.fa(9, "SubagentHandback", message=""))
+        ag = self.leggi()
+        self.assertEqual([ag[k][0]["ruolo"] for k in ("g7", "h8")], ["scrive", "scrive"])
+        with self.adesso():
+            self.assertAlmostEqual(cond.scheda(self.t0 + 120, self.t0 + 480)["attivi"]["v"], 2, 1)
+
+    def test_prova_ripetuta_senza_cambiamenti(self):
+        cmd = lambda m: self.fa(m, "Bash", command="fub prova fix/foglio") + self.esito(m)  # noqa: E731
+        self.registro("i9", self.dice(0, "x"), self.scrivi(1), cmd(2), cmd(4), self.scrivi(5), cmd(6))
+        self.assertEqual([p["uguale"] for p in self.leggi()["i9"][0]["prove"]], [False, True, False])
+
+    def test_avviso_se_la_quota_scende(self):
+        giri = [{"t": ORA - 3600 * i, "quota": 0.9, "n": 50} for i in range(5, 0, -1)]
+        self.assertIsNone(cond.avviso(giri + [{"t": ORA, "quota": 0.85, "n": 50}]))
+        self.assertIn("scesa", cond.avviso(giri + [{"t": ORA, "quota": 0.5, "n": 50}]))
+        self.assertIsNone(cond.avviso(giri + [{"t": ORA, "quota": 0.5, "n": 3}]))
+
+    def test_una_raccolta_caduta_avvisa_una_volta(self):
+        def cade(_):
+            raise RuntimeError("giù")
+        self.metti(cond, "raccogli", cade)
+        for _ in range(2):
+            with self.assertRaises(RuntimeError):
+                cond.raccogli_e_avvisa(self.p)
+        with open(os.path.join(base.STATO, "casella")) as f:
+            self.assertEqual(f.read().count("condizioni"), 1)
+
+    def test_scrive_solo_chi_scrive_nel_worktree(self):
+        for c, atteso in ((f"cat > {self.ALBERO}/a.ts <<'E'\nuno\nE", "foglio"), (f"W={self.ALBERO}; sed -i s/a/b/ $W/a.ts", "foglio"),
+                          (f"python3 - <<'E'\np='{self.ALBERO}/a'\nopen(p,'w').write(x)\nE", "foglio"), ("git -C .claude/worktrees/foglio commit -qm x", "foglio"),
+                          (f"git -C {self.ALBERO} diff > /tmp/x 2>&1", None), (f"cp {self.ALBERO}/a.ts /tmp/b.ts && sed -i s/a/b/ /tmp/b.ts", None),
+                          (f"grep -n '=> x' {self.ALBERO}/a.ts", None),
+                          # Python: conta il bersaglio, non ciò che lo script legge.
+                          (f"python3 - <<'E'\ns=open('{self.ALBERO}/a').read()\np='/tmp/x/a'\nopen(p,'w').write(s)\nE", None),
+                          (f"S=/tmp/x; python3 - <<'E'\nr='{self.ALBERO}/a'\njson.dump(r,open(S+'x.json','w'))\nE", None),
+                          (f"S=/tmp/s/x; python3 - <<'E'\nS='/tmp/s/x'\ns=open('{self.ALBERO}/a').read()\nopen(S+'/a','w').write(s)\nE", None),
+                          (f"python3 - {self.ALBERO}/a /tmp/b <<'E'\nb=open(sys.argv[1]).read()\nopen(sys.argv[2],'w').write(b)\nE", None),
+                          (f"python3 - <<'E'\nB='{self.ALBERO}/'\ndef sub(f):\n p=B+f\n open(p,'w').write(x)\nE", "foglio"),
+                          (f"python3 - {self.ALBERO}/a <<'E'\nimport sys\np=sys.argv[1]\nopen(p,'w').write(x)\nE", "foglio"),
+                          (f"W={self.ALBERO}; T=$W/src; python3 - $T/a <<'E'\nimport sys\np=sys.argv[1]\nopen(p,'w').write(x)\nE", "foglio"),
+                          (f"cd {self.ALBERO}/src\npython3 - <<'E'\nfor p in ('a','b'):\n open(p,'w').write(x)\nE", "foglio")):
+            self.assertEqual(cond.scritto("Bash", {"command": c})[0], atteso, c)
 
 
 def lancia():

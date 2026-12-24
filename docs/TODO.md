@@ -3,7 +3,6 @@
 ## In coda
 
 - Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
-- Avvisi e licenze dei materiali di terzi: caratteri Foxit, caratteri dell'interfaccia, dizionari, due icone di Lucide, motori Craft; un file con tutte le licenze dentro i pacchetti dell'app
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -120,9 +119,31 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Lavagna: un SVG modificato mentre la scheda è viva lascia in memoria una copia a ogni salvataggio, finché la scheda non si chiude (`cards/kinds/image.ts`, `showVector`)
 - lieve · Lavagna: se la lettura di un disegno in una scheda fallisce, Invio apre una scrittura che aspetta senza fine (`cards/kinds/drawing.ts`, `edit`)
 - lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
+- medio · Anteprime dei file Craft: annullata in coda e richiesta entro un minuto, la scheda aspetta un esito che non arriva (`craft_render.rs` 98-126); se il programma manca o supera 20 secondi non si riprova finché il file non cambia o Fub non riparte (`craft/render.rs` 470-486)
+- lieve · Nucleo: un'esportazione in cartella interrotta di colpo lascia una cartella incompleta che sembra buona (`export_folder.rs` 143-187); un componente spento dalla riga di comando lascia vivi i disegni aperti, e più componenti cambiati insieme restano a metà se uno fallisce (`componenti.rs` 737-757)
+- medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
+- medio · Pubblicazione: un link a una sezione della stessa nota, un percorso con `%20` o che comincia con `/` fermano tutto il sito, e il messaggio, in inglese, non nomina la nota (`publish/projection.rs` 424-434, `publish/site.rs` 1002-1087, 1165); lo ferma anche il nome di un documento non pubblicato scritto nel testo
+- medio · Importazione da Obsidian: i «File esclusi» diventano cartelle fuori dal vault, le note spariscono da elenco e ricerca (i file restano), e l'elenco sostituisce quello di Fub (`obsidian_import.rs` 541-567)
+- medio · Pubblicazione: se la rete cade subito dopo l'invio il pannello dice «non online» e non offre il ritiro (`publish/commands.rs` 1021, 1044, 1069); togliere l'ultima nota dal sito è rifiutato senza dire che va ritirato (982-987)
+- lieve · Pubblicazione: le attività perdono la casella (`publish/projection.rs` 213-217); «Prova v…» mostra sempre 1 (`publish/views.rs` 592); ogni ridisegno del pannello rilegge tutta la prova (303-314)
+- grave · Fogli: «Rimuovi duplicati» su più di 64 colonne confronta solo le prime 64 e può cancellare righe diverse (`dialogs/data.ts`); «Collegamento» su una formula o un numero lo trasforma in testo anche senza toccare il testo (`dialogs/notes.ts`); «Sostituisci» una volta sola, cercando in tutta la cartella, cambia la stessa cella su ogni foglio (`cmd/edit.rs`)
+- medio · Fogli: tagliare e incollare con più intervalli scelti scrive il testo mostrato al posto di formule e numeri (`engine-clipboard.ts`); ridimensionare un oggetto scorso sotto le righe bloccate lo sposta fra quelle (`engine-objects.ts`)
+- lieve · Due Fub aperti sullo stesso vault: lo stato di vista si legge dalla memoria (`viewstate.rs`), e un segnalibro aggiunto in uno può coprire quello dell'altro
+- lieve · Annullare una tabella diventata foglio mentre il foglio è cambiato mostra la sigla `host.vault.moved` (`jobs/porte_vault.rs` 254-259); i pesi della ricerca restano fermi fino alla riapertura se mancavano le impronte (`mount.rs` 812-827)
+- lieve · Importazione da Obsidian: un file di `.obsidian` illeggibile ferma tutto; valori di tipo sbagliato sovrascrivono quelli di Fub senza dirlo (`obsidian_import.rs` 436-474, 700-721); scheda di un collegamento: tempo quadratico su una pagina ostile (`link_card.rs` 451-475)
+- medio · Dopo uno snapshot del vault, o un suo ripristino, la finestra non viene avvisata che il vault è di nuovo aperto, e quel vault diventa il corrente anche se non lo era: con due vault aperti un comando che non nomina il vault va in quello sbagliato
+- medio · Una sveglia di un componente aggiunto che doveva suonare a Fub chiuso si recupera solo se altro sveglia il giro dei lavori; chiudendo prima il vault è persa
+- medio · Disco pieno o vault in sola lettura quando una sveglia avanza: tutti i lavori di sfondo si fermano fino alla riapertura del vault
+- lieve · Un allegato depositato senza nominare il vault, mentre cambia quello corrente, può ricevere «c'è già» guardando l'altro vault
+- lieve · Aprire un allegato da un disco lento mentre si apre o si chiude un altro vault può bloccare i comandi di tutti
+- lieve · Chiudere l'app durante uno snapshot non chiude in ordine nessun vault aperto
+- lieve · Una sveglia di un componente suona tardi se il computer è stato sospeso prima della sua ora, e un intervallo enorme può fermare il thread dei lavori
+- medio · Impostazioni: se il file delle impostazioni del computer si guasta, Fub non lo ripristina da una copia, e da sano lo segnala come scritto da una versione più nuova (`support.rs` legge fino alla versione 1, il file si scrive nella 2).
 
 ## Più avanti
 
+- Telemetria: ogni dato porta le condizioni in cui è nato (agenti attivi davvero, chi lo ha prodotto, tipo e grandezza del lavoro, carico delle macchine) e i confronti si fanno solo fra dati simili, altrimenti «non confrontabile».
+- Cattura veloce: una cattura in aggiunta che fallisce lascia le proprietà della nota già cambiate.
 - Snellire il codice dove ha senso, a comportamento identico: strade doppie, codice che nessuno usa, passaggi inutili, riuso (cifratura fra app e servizio, opzioni della riga di comando, schede della lavagna, piccole funzioni comuni). Ogni file letto uno per uno; ciò che lascia lo stesso risultato si applica, ciò che si vede lo decide il manutentore
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))
 - Il piano sospeso della cronologia ad albero ([piano](https://github.com/Fubeo/Fub/blob/piano/cronologia-albero/PLAN.md))
@@ -134,7 +155,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - Le foto e la libreria delle foto (K7, K8) su PhotoCraft e LightCraft, misurati in [K0](misure/2026-10-31-motori-linux-ryzen.md): fatto quando ogni comando del motore si raggiunge da Fub
 - [#785](https://github.com/Fubeo/Fub/issues/785) La wiki del vault scritta da un modello, con citazioni verificate: tre scelte del manutentore aperte
 - [#692](https://github.com/Fubeo/Fub/issues/692) Portable Markdown: riguardarlo quando la specifica si stabilizza
-- [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
+- Rifare quasi da capo la sincronizzazione fra computer, scelta del manutentore del 23 dicembre: fino ad allora il codice che c'è non si rilegge e non si snellisce. Da coprire con prove prima di scriverla: cancellazioni e rinomine fatte su due computer insieme, coda rovinata, file grandi; comprende [#9](https://github.com/Fubeo/Fub/issues/9), tenuta nel tempo e riconciliazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
 - Le vecchie foto di confronto pesano 2,3 GB dei 2,5 della storia del progetto (misurato il 23 dicembre). Prima le foto nuove vanno tenute fuori dalla storia del codice; poi le vecchie si tolgono una volta sola, a rami chiusi e con una copia di sicurezza: riscrive `main`, quindi l'ultimo passo lo fa il manutentore

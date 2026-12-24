@@ -270,5 +270,5 @@ fi
 [ -n "$(ls -A "$esiti" 2>/dev/null)" ] && echo "esiti: $esiti ($(find "$esiti" -type f | wc -l) file)"
 echo "rc=$rc $(( t1 - t0 ))s (in fila ${attesa}s, lavoro ${lavoro}s, corsia $corsia${mb:+, memoria al più ${mb} MB}) log=$log"
 "$FUB_DIR/telemetria.sh" registra cluster nome="$nome" corsia="$corsia" rc="$rc" attesa="$attesa" lavoro="$lavoro" max="$max" \
-  modo="$FUB_MODO" ${ramo:+ramo="$ramo"} ${carico:+carico="$carico"} ${altri:+altri="$altri"} ${mb:+memoria="$mb"} ${oom:+oom="$oom"} > /dev/null 2>&1
+  modo="$FUB_MODO" sessione="${CLAUDE_CODE_SESSION_ID:-nessuna}" ${ramo:+ramo="$ramo"} ${carico:+carico="$carico"} ${altri:+altri="$altri"} ${mb:+memoria="$mb"} ${oom:+oom="$oom"} > /dev/null 2>&1
 exit $rc

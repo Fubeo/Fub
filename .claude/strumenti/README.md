@@ -372,7 +372,7 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
 (JSON lines), reports in `$FUB_LOG/telemetria-<date>.md`.
 
 - **Recorded as it happens:** each cluster job (`cl.sh`: name, lane, time
-  queued, time working, outcome), each wake-up of the agent (`sveglia.sh`:
+  queued, time working, outcome, the session that asked for it), each wake-up of the agent (`sveglia.sh`:
   reason), and in `eventi.log` a branch put in the queue (`coda.sh`: «in coda
   <branch>»), a PR read and approved (`approva.sh`: «letta #N»), a PR waiting
   for others (`dipende.sh`: «dipende #N aspetta #M») and a PR stopped on a
@@ -421,6 +421,24 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   from git, the config's dated comments and the transcripts, and marked
   «ricostruito». A fact belongs to the setup it starts in; one across a change
   stays out of the comparisons.
+- **Conditions and the seven questions** (`telemetria_condizioni.py`,
+  `condizioni.json`): from the transcripts alone, reading only what is new, the
+  stretches of every agent, the one that directs included: when it worked, when
+  it waited for a job, which worktree, model, effort, tokens, jobs asked for. A
+  message after a delivery, or a pause over ten minutes, opens a new stretch.
+  The role comes from behaviour: who wrote in the worktree writes, who only read
+  a work another agent wrote reviews. A fact's conditions (agents active and
+  waiting on average over its interval, jobs and CI runs beside it, machine,
+  method) are «misurata», «ricostruita» or «sconosciuta»; unknown is never zero
+  and stays out of the comparisons, which are made only between works alike in
+  type, size and agents active, with at least 8 cases a side, else «non
+  confrontabile» and why. It starts at the first collection's midnight: older
+  data has no conditions. The report and the sheet open with one line per
+  question: how many agents, alone or with subagents, model by role, the brief,
+  the separate review, the checks before sending, where time and context go.
+  Nobody notes anything by hand; what no source tells is listed as not
+  collected. Each collection measures the share of facts with full conditions,
+  and a notice goes to the inbox if it drops or the collection fails or stalls.
 - **Before and after** (`telemetria.sh confronto [id | #pr]`): for each change,
   the measures it can move, before and after, within the same kind of PR, lane
   or role: median, quartiles, cases, and a verdict: better, worse, equal or
@@ -431,6 +449,7 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   in time resemble each other, so the thresholds are calibrated on the real data
   with fake changes at random moments (`telemetria.sh taratura [--cerca]`): at
   most about 5% of false verdicts, and a measure that cannot get there gives none.
+  These comparisons do not know the conditions above, and say so.
   It never speaks of causes. Speed always stands beside quality: faster with
   more defects is not an improvement. `telemetria.sh spiega <measure>`: source,
   calculation, cases and limits of a number.
@@ -447,12 +466,14 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   open experiments) and a notice in the inbox. `telemetria.sh foglio` shows it,
   `telemetria.sh analisi --bene … --costo … --togli … [--prova "<change>"
   --atteso "<measure> giù" --controllo <days>] [--esito <id> tieni|togli|rinvia]`
-  answers. A change to try is an experiment, one at a time per measure; at its
+  answers. A change to try is an experiment, one at a time per measure, which
+  records the real average of active agents and the minimum cases; with a
+  different number of agents after, it is «non confrontabile». At its
   date it comes back in the sheet with a proposal, and one that gave nothing is
   proposed for removal.
 - `telemetria.sh prova` runs the self-tests on made-up data, and `installa.sh`
   runs it too.
-- **The report** (`telemetria.sh rapporto [days]`): the setup, its changes and
+- **The report** (`telemetria.sh rapporto [days]`): the seven questions, the setup, its changes and
   verdicts, work and subagents, cluster load per lane and
   per job kind, CI time and cancellations, the slowest jobs and the slowest
   steps inside them, the reds (how many were at random: the same job passed
