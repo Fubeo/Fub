@@ -147,7 +147,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Registratore: chiudere il vault mentre si registra perde l'ultimo secondo, e la protezione della registrazione in corso non arriva a un'altra finestra dell'app (`editors/media/recorder-store.ts`)
 - medio · Basi: una data con l'ora scritta senza specie dichiarata (`quando: 2026-08-10T10:30`) perde l'ora quando la scheda si trascina su un altro giorno; in una corsia di date o di collegamenti il valore scritto dal trascinamento è testo, o il collegamento senza il suo nome scelto (`editors/base/`)
 - lieve · Basi: una scheda lasciata in una corsia vuota aggiunta a mano con una virgola nel nome («a, c») prende un valore solo; un numero scritto in una cella vuota di una colonna numerica non dichiarata resta testo; dopo un trascinamento fallito il calendario può cambiare mese
-- lieve · PDF: gli strumenti scelti prima che arrivi la mano salvata si perdono; i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese; un'annotazione scritta a metà mentre quella prima si carica (`editors/pdf/surface.ts`) è da provare
+- lieve · PDF: riscegliere lo strumento di serie prima che arrivi quello salvato non vale; i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese; un file scritto a metà da un altro programma mentre la prima lettura è in corso (`editors/pdf/surface.ts`) è da provare
 
 ## Più avanti
 
