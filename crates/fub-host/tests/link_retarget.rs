@@ -93,3 +93,36 @@ fn a_missing_note_is_named() {
         "{missing:?}"
     );
 }
+
+/// Un'unione porta su `Nuova` i link verso `Vecchia`, ma nessuna nota cambia
+/// posto: un'immagine accanto a chi scrive resta quella.
+#[test]
+fn a_plan_leaves_the_links_to_the_attachments_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_owned()).unwrap();
+    for (rel, body) in [
+        ("a/Vecchia.md", "![](foto.png)"),
+        ("a/Lettore.md", "![](foto.png) [v](./Vecchia.md#parte)"),
+        ("a/foto.png", "x"),
+        ("b/Nuova.md", "Altro"),
+    ] {
+        std::fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
+        std::fs::write(root.join(rel), body).unwrap();
+    }
+    let mut formats = FormatRegistry::new();
+    formats.register(MarkdownProvider::boxed()).unwrap();
+    let mut ws = Workspace::new(&root, formats).unwrap();
+    ws.reindex().unwrap();
+    let edits = ws
+        .link_retarget_edits(&DocId::new("a/Vecchia.md"), &DocId::new("b/Nuova.md"))
+        .unwrap();
+    let [(reader, edit)] = edits.as_slice() else {
+        panic!("un solo lettore: {edits:?}");
+    };
+    assert_eq!(reader.as_str(), "a/Lettore.md");
+    ws.apply_edit(reader, edit.clone()).unwrap();
+    assert_eq!(
+        ws.read_source(reader).unwrap(),
+        "![](foto.png) [v](../b/Nuova.md#parte)"
+    );
+}

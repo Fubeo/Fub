@@ -280,6 +280,18 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-markdown/src/rewrite.rs::normalized_label",
+            (
+                Family::ContextualCase,
+                "l'etichetta di una definizione di link (`[Foto]: img/foto.png`), per dire quale \
+                 definizione usa un riferimento quando la rinomina ne riscrive la destinazione. La \
+                 regola è di CommonMark, non di Fub: gli spazi si stringono a uno e il caso si \
+                 piega, senza NFC. Dove `comrak` piega di più (`ẞ` in `ss`) le due etichette \
+                 non si trovano: la definizione si cerca allora dal bersaglio, e nel dubbio il \
+                 link resta com'è. Non è il nome di una nota, di un tag o di un path.",
+            ),
+        ),
+        (
             "crates/fub-kernel/src/index/plan.rs::name_of_predicate",
             (
                 Family::ContextualCase,

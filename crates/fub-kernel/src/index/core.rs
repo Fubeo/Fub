@@ -64,12 +64,14 @@ use crate::tag_counts::TagCounts;
 use crate::workspace::GraphUpdate;
 
 mod entries;
+mod link_texts;
 mod methods;
 mod provider;
 mod states;
 
 use entries::{count_direct, resolve_entry_in_folder, subtree_start};
 pub(crate) use entries::{resolve_entry_in, EntryNames};
+pub(crate) use link_texts::{DocTexts, LinkState, LinkTexts, OriginalLink, RawText, Renamed};
 pub(crate) use states::{JobsState, WatchState};
 
 /// I metadati di un documento tenuti in cache: identità, frontmatter (alias),
@@ -184,6 +186,9 @@ pub(crate) struct CoreIndex {
     /// timbro) la confronta con questo testimone. Se ne va con la voce, o
     /// quando la voce cambia.
     learned_on: BTreeMap<DocId, crate::same_content::FileWitness>,
+    /// Il testo di partenza dei link per percorso che le rinomine di questa
+    /// sessione hanno riscritto. Se ne va con la voce, o quando la nota cambia.
+    link_texts: LinkTexts,
     /// **Le cartelle** (§14.3), come la camminata le ha viste.
     ///
     /// Un insieme di path e non una mappa di record: ciò che si sa di una
@@ -202,9 +207,9 @@ pub(crate) struct CoreIndex {
     pub(crate) tags: TagCounts,
     pub(crate) graph: LinkGraph,
     pub(crate) graph_update: GraphUpdate,
-    /// Generazione dei metadati da cui il grafo si ricostruisce. Avanza a ogni
-    /// `restore` / alimentazione / rimozione: una fotografia presa prima non
-    /// si installa sopra una scrittura arrivata in mezzo.
+    /// Generazione di ciò da cui il grafo si ricostruisce, metadati e
+    /// file. Avanza a ogni `restore` / alimentazione / rimozione / file nuovo o
+    /// sparito: una fotografia presa prima non si installa sopra una scrittura arrivata in mezzo.
     pub(crate) graph_epoch: u64,
     /// Serve a un controllo solo — distinguere un link a una nota da un
     /// riferimento a un allegato — ed è **condiviso** col workspace invece che

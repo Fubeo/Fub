@@ -440,6 +440,94 @@ fn a_dotted_name_resolves_via_the_extensionless_fallback() {
 }
 
 #[test]
+fn a_path_with_the_extension_of_an_attachment_never_names_the_note_beside_it() {
+    // Il PDF non è un documento e il grafo non lo conosce: risponde di no, a
+    // qualunque caso e dalla coda del percorso, e lo trova chi risolve gli
+    // allegati.
+    let note = DocumentModel::empty(DocId::new("lavoro/atti/Bando.md"));
+    let drawing = DocumentModel::empty(DocId::new("lavoro/atti/Mappa.svg"));
+    let twin = DocumentModel::empty(DocId::new("lavoro/atti/Mappa.md"));
+    let graph = LinkGraph::build([&note, &drawing, &twin]);
+    for page in [
+        "lavoro/atti/Bando.pdf",
+        "Lavoro/Atti/bando.PDF",
+        "atti/Bando.pdf",
+        "Atti/bando.PDF",
+    ] {
+        assert_eq!(graph.resolve_wiki(page), None, "{page}");
+    }
+    // Un documento con quell'estensione si raggiunge, a meno del caso.
+    for page in [
+        "lavoro/atti/Mappa.svg",
+        "lavoro/atti/mappa.SVG",
+        "atti/Mappa.svg",
+        "ATTI/mappa.SVG",
+    ] {
+        assert_eq!(
+            graph.resolve_wiki(page),
+            Some(DocId::new("lavoro/atti/Mappa.svg")),
+            "{page}"
+        );
+    }
+}
+
+#[test]
+fn a_path_to_a_file_that_is_there_never_names_the_note_beside_it() {
+    let docs = [
+        "x/B.md",
+        "x/v1.md",
+        "x/v1.2.md",
+        "y/x/C.md",
+        "x/LICENSE.md",
+        "D.doc.md",
+    ]
+    .map(|id| DocumentModel::empty(DocId::new(id)));
+    let mut graph = LinkGraph::build(docs.iter());
+    let to = |graph: &LinkGraph, page: &str| {
+        graph
+            .resolve_wiki(page)
+            .map_or(String::new(), |id| id.to_string())
+    };
+    // Finché il file non c'è, il nome senza estensione resta il ripiego.
+    assert_eq!(to(&graph, "x/B.doc"), "x/B.md");
+    assert_eq!(to(&graph, "x/C.doc"), "y/x/C.md");
+    let files = ["x/B.doc", "y/x/C.doc", "x/LICENSE", "D.doc"].map(DocId::new);
+    for file in &files {
+        assert!(graph.set_file(file) && !graph.set_file(file), "{file}");
+    }
+    for page in ["x/B.doc", "X/b.DOC", "x/C.doc", "y/x/C.doc"] {
+        assert_eq!(to(&graph, page), "", "{page}");
+    }
+    for (page, note) in [
+        ("x/B", "x/B.md"),
+        ("x/B.md", "x/B.md"),
+        ("x/B.xls", "x/B.md"),
+        ("x/C", "y/x/C.md"),
+        // Senza estensione il nome della nota precede quello del file.
+        ("x/LICENSE", "x/LICENSE.md"),
+        // Il punto che non è di un'estensione resta nel nome.
+        ("x/v1.2", "x/v1.2.md"),
+        ("x/v1", "x/v1.md"),
+    ] {
+        assert_eq!(to(&graph, page), note, "{page}");
+    }
+    let root = DocId::new("a.md");
+    assert_eq!(graph.resolve_path(&root, "D.doc"), None);
+    assert_eq!(
+        graph.resolve_path(&root, "x/v1.2"),
+        Some(DocId::new("x/v1.2.md"))
+    );
+    for file in &files {
+        assert!(graph.unset_file(file) && !graph.unset_file(file), "{file}");
+    }
+    assert_eq!(to(&graph, "x/B.doc"), "x/B.md");
+    assert_eq!(
+        graph.resolve_path(&root, "D.doc"),
+        Some(DocId::new("D.doc.md"))
+    );
+}
+
+#[test]
 fn a_name_with_the_extension_of_an_attachment_names_the_attachment() {
     // `atti/Bando.pdf.fubann` annota `atti/Bando.pdf`, e il suo nome
     // pagina è `Bando.pdf`. Un link al PDF, wikilink o path, non è un

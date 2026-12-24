@@ -87,7 +87,14 @@ mod plugin_calls;
 pub use plugin_calls::*;
 mod queries;
 pub use queries::*;
+mod link_writes;
+use link_writes::{
+    invoke_prepared_link_rewrites, link_at, no_link_rewrite, KnownText, LinkAt, LinkFate, PathLink,
+    PreparedLinkRewriteOutcome, Unwritable,
+};
 mod rename;
+mod rename_links;
+use rename_links::{path_reference, PathRebase, PathTexts, RewrittenTexts};
 mod rename_plans;
 pub use rename_plans::*;
 mod resources;
@@ -118,7 +125,9 @@ use fub_abi::format::{
     RenderTarget, SourceKind,
 };
 use fub_abi::locale::Locale;
-use fub_abi::model::{canonical_anchor, heading_matches, DocId, DocumentModel, LinkTarget};
+use fub_abi::model::{
+    canonical_anchor, heading_matches, Block, DocId, DocumentModel, LinkTarget, Span,
+};
 use fub_abi::query::{Matches, QueryEvaluator, QueryPredicate};
 use fub_abi::session::ViewContext;
 use fub_abi::settings::{

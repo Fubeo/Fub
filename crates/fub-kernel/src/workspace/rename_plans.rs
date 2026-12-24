@@ -1,5 +1,7 @@
 //! I passi di una rinomina chiesta da Fub (documento, allegato, identità): preparati, applicati, conclusi.
 
+use std::collections::HashMap;
+
 use super::*;
 
 /// Lettura e parse owned di una rinomina esplicita di documento.
@@ -42,7 +44,7 @@ pub struct MovedExplicitAssetRename {
     pub(super) stat: crate::storage::Stat,
     pub(super) identity: Option<crate::storage::FileIdentity>,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
-    pub(super) stale_byte_links: Vec<String>,
+    pub(super) stale_links: Vec<String>,
     /// Quanti riferimenti al documento rinominato le riscritture portano:
     /// il conto di [`RenameReport`](fub_abi::RenameReport).
     pub(super) links_rewritten: usize,
@@ -56,7 +58,7 @@ pub struct PendingExplicitAssetRename {
     pub(super) workspace_id: u64,
     pub(super) installed: VaultEntry,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
-    pub(super) stale_byte_links: Vec<String>,
+    pub(super) stale_links: Vec<String>,
     /// Quanti riferimenti al documento rinominato le riscritture portano:
     /// il conto di [`RenameReport`](fub_abi::RenameReport).
     pub(super) links_rewritten: usize,
@@ -78,7 +80,7 @@ pub struct CompletedExplicitAssetRename {
     pub(super) to: DocId,
     pub(super) owns_batch: bool,
     pub(super) rewrite_failures: Vec<String>,
-    pub(super) stale_byte_links: Vec<String>,
+    pub(super) stale_links: Vec<String>,
     /// Quanti riferimenti al documento rinominato le riscritture portano:
     /// il conto di [`RenameReport`](fub_abi::RenameReport).
     pub(super) links_rewritten: usize,
@@ -95,7 +97,7 @@ pub struct ParsedExplicitRename {
     pub(super) stat: crate::storage::Stat,
     pub(super) identity: Option<crate::storage::FileIdentity>,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
-    pub(super) stale_byte_links: Vec<String>,
+    pub(super) stale_links: Vec<String>,
     /// Quanti riferimenti al documento rinominato le riscritture portano:
     /// il conto di [`RenameReport`](fub_abi::RenameReport).
     pub(super) links_rewritten: usize,
@@ -109,7 +111,7 @@ pub struct ParsedExplicitRename {
 pub struct PendingExplicitRename {
     pub(super) identity: PendingIdentityMigration,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
-    pub(super) stale_byte_links: Vec<String>,
+    pub(super) stale_links: Vec<String>,
     /// Quanti riferimenti al documento rinominato le riscritture portano:
     /// il conto di [`RenameReport`](fub_abi::RenameReport).
     pub(super) links_rewritten: usize,
@@ -130,7 +132,7 @@ pub struct CompletedExplicitRename {
     pub(super) recovery: RenameRecoveryReceipt,
     pub(super) owns_batch: bool,
     pub(super) rewrite_failures: Vec<String>,
-    pub(super) stale_byte_links: Vec<String>,
+    pub(super) stale_links: Vec<String>,
     /// Quanti riferimenti al documento rinominato le riscritture portano:
     /// il conto di [`RenameReport`](fub_abi::RenameReport).
     pub(super) links_rewritten: usize,
@@ -163,6 +165,8 @@ pub(super) struct ExplicitRenameSnapshot {
     pub(super) to: DocId,
     pub(super) from_entry: VaultEntry,
     pub(super) to_entry: Option<VaultEntry>,
+    /// I testi di partenza dei link riscritti, da ricordare al commit.
+    pub(super) link_texts: Vec<RewrittenTexts>,
     pub(super) syntax_generation: u64,
     pub(super) routing_generation: u64,
 }
@@ -180,6 +184,8 @@ pub(super) struct PreparedExplicitLinkRewrite {
     /// altri: si riscrivono, ma non lo nominano, e il conto che una persona
     /// legge («con i 4 link che la nominano») non le comprende.
     pub(super) naming: usize,
+    /// Che cosa si sa dei link per percorso fra [`Self::rewrites`].
+    pub(super) paths: HashMap<LinkAt, PathLink>,
 }
 
 /// Fotografia provider-owned di una sorgente da riscrivere: handle condiviso,
@@ -243,7 +249,7 @@ impl PreparedExplicitRename {
     /// migrare side-data o file. Tutto avviene senza un prestito del workspace.
     pub fn invoke(self) -> Result<ParsedExplicitRename> {
         let PreparedExplicitRename {
-            snapshot,
+            mut snapshot,
             storage,
             parser,
             source_kind,
@@ -316,12 +322,14 @@ impl PreparedExplicitRename {
             SourceKind::Bytes => DocumentSource::Bytes(bytes),
         };
         let model = parser.invoke(source)?;
+        let outcome = invoke_prepared_link_rewrites(storage.as_ref(), rewrites, Unwritable::Leave)?;
+        let stale_links = outcome.stale_link_lines(&snapshot.from);
+        outcome.settle(&mut snapshot.link_texts);
         let PreparedLinkRewriteOutcome {
             edits: durable_rewrites,
-            unwritable_bytes,
             naming_links: links_rewritten,
-        } = invoke_prepared_link_rewrites(storage.as_ref(), rewrites)?;
-        let stale_byte_links = stale_byte_link_lines(&unwritable_bytes, &snapshot.from);
+            ..
+        } = outcome;
 
         // Rename "case-only" (`nota.md` → `Nota.md`): su un filesystem
         // case-insensitive (macOS/Windows) `storage.exists` vede lo STESSO
@@ -411,7 +419,7 @@ impl PreparedExplicitRename {
             stat: after,
             identity,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -516,7 +524,7 @@ impl PendingExplicitRename {
         let PendingExplicitRename {
             identity,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -541,7 +549,7 @@ impl PendingExplicitRename {
             recovery,
             owns_batch,
             rewrite_failures: Vec::new(),
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             journal_fault,
         }
@@ -576,188 +584,12 @@ impl CompletedExplicitRename {
     }
 }
 
-/// Riscrittura format-owned, batch detached per sorgente.
-///
-/// Il kernel non conosce grammatica né escaping di alcun formato: per ogni
-/// sorgente legge i byte nella forma del suo provider, invoca una volta
-/// [`FormatProvider::rewrite_links`] sotto [`Gate::FormatParse`] e valida il
-/// vincolo d'output — ogni [`TextEdit`] entro uno span osservato, bounds UTF-8,
-/// patch non sovrapposte (validatore [`EditRequest`] esistente); ogni richiesta
-/// effettiva coperta oppure errore esplicito. `None` = capability mancante, mai
-/// fallback raw: errore tipizzato per la sorgente. Niente parsing JSON/Markdown
-/// nel kernel, nessun provider sotto lock, nessuna omissione silenziosa.
-/// La CAS di [`EditRequest`] resta la preimmagine per-file; i conflitti restano
-/// [`KernelError::Stale`]/`AlreadyExists`, senza protocollo parallelo.
-///
-/// L'unica eccezione è una sorgente a byte ([`SourceKind::Bytes`]) che non sa
-/// riscriversi (provider assente o `Ok(None)`): i file Craft dichiarano i loro
-/// collegamenti ma Fub non li scrive mai (D-3). Quella sorgente non ferma il
-/// piano: resta com'è e finisce in [`PreparedLinkRewriteOutcome::unwritable_bytes`],
-/// e chi chiama decide che cosa dirne. Una sorgente a byte che risponde con
-/// degli edit resta un errore, come prima.
-pub(super) fn invoke_prepared_link_rewrites(
-    storage: &dyn crate::storage::VaultStorage,
-    rewrites: Vec<PreparedExplicitLinkRewrite>,
-) -> Result<PreparedLinkRewriteOutcome> {
-    let mut out = Vec::new();
-    let mut unwritable_bytes = Vec::new();
-    let mut naming_links = 0;
-    for prepared in rewrites {
-        if prepared.source_kind == SourceKind::Bytes && prepared.provider.is_none() {
-            unwritable_bytes.push(prepared.destination);
-            continue;
-        }
-        let bytes = storage
-            .read(&prepared.source_path)
-            .map_err(|source| KernelError::Io {
-                path: prepared.source_path.clone(),
-                source,
-            })?;
-        let source = match prepared.source_kind {
-            SourceKind::Text => {
-                let text =
-                    fub_abi::rules::text_policy::decode(&bytes).map_err(|at| KernelError::Io {
-                        path: prepared.source_path.clone(),
-                        source: std::io::Error::new(
-                            std::io::ErrorKind::InvalidData,
-                            format!("il file non è UTF-8: il primo byte non valido è a {at}"),
-                        ),
-                    })?;
-                DocumentSource::Text(text.to_string())
-            }
-            SourceKind::Bytes => DocumentSource::Bytes(bytes),
-        };
-        let revision = match &source {
-            DocumentSource::Text(text) => Revision::of(text),
-            DocumentSource::Bytes(bytes) => Revision::of_bytes(bytes),
-        };
-        let Some(provider) = prepared.provider.clone() else {
-            return Err(no_link_rewrite(&prepared.destination));
-        };
-        let provider_id = prepared.provider_id.clone();
-        let destination = prepared.destination.clone();
-        let ctx = prepared.ctx.clone();
-        let wanted = prepared.rewrites.clone();
-        let edits = crate::safety::caught(
-            &provider_id,
-            Gate::FormatParse,
-            destination.as_str(),
-            FormatError::Parse,
-            || provider.rewrite_links(&source, &ctx, &wanted),
-        )?;
-        let edits = match edits {
-            Some(edits) => edits,
-            None if prepared.source_kind == SourceKind::Bytes => {
-                unwritable_bytes.push(destination);
-                continue;
-            }
-            None => return Err(no_link_rewrite(&destination)),
-        };
-        validate_rewrite_output(&wanted, &edits, &source, &destination)?;
-        if edits.is_empty() {
-            continue;
-        }
-        let request = EditRequest::new(revision, edits);
-        let result = match &source {
-            DocumentSource::Text(text) => {
-                let (next, _) = request
-                    .apply_to(text)
-                    .map_err(|error| KernelError::BadEdit {
-                        doc: destination.to_string(),
-                        why: error.to_string(),
-                    })?;
-                Revision::of(&next)
-            }
-            DocumentSource::Bytes(_) => {
-                unreachable!("validate_rewrite_output rejects edits over a byte source")
-            }
-        };
-        naming_links += prepared.naming;
-        out.push(RenameRecoveryEdit::new(destination, request, result));
-    }
-    Ok(PreparedLinkRewriteOutcome {
-        edits: out,
-        unwritable_bytes,
-        naming_links,
-    })
-}
-
-/// Il risultato di [`invoke_prepared_link_rewrites`]: gli edit da applicare e
-/// le sorgenti a byte lasciate com'erano, nell'ordine del piano.
-pub(super) struct PreparedLinkRewriteOutcome {
-    pub(super) edits: Vec<RenameRecoveryEdit>,
-    pub(super) unwritable_bytes: Vec<DocId>,
-    /// La somma di [`PreparedExplicitLinkRewrite::naming`] sulle sorgenti che
-    /// hanno davvero un edit in [`Self::edits`]: i riferimenti al documento
-    /// rinominato che la rinomina riscriverà.
-    pub(super) naming_links: usize,
-}
-
-/// L'errore di una sorgente che il suo formato non sa riscrivere.
-pub(super) fn no_link_rewrite(destination: &DocId) -> KernelError {
-    KernelError::Format(FormatError::Parse(format!(
-        "il formato di {destination} non offre la riscrittura dei link"
-    )))
-}
-
-/// Una riga per ogni file a byte che punta ancora al nome vecchio `from`: la
-/// rinomina è fatta, le note sono aggiornate, e queste righe arrivano a chi
-/// l'ha chiesta nell'esito parziale [`KernelError::LinkRewrite`].
-pub(super) fn stale_byte_link_lines(unwritable: &[DocId], from: &DocId) -> Vec<String> {
-    unwritable
-        .iter()
-        .map(|src| format!("{src}: un file a byte non si riscrive, il link punta ancora a {from}"))
-        .collect()
-}
-
-/// Vincolo d'output della porta format-owned: copertura totale, confini
-/// dichiarati, validità UTF-8 e non sovrapposizione. Riusa il validatore
-/// [`EditRequest`]; qui si aggiunge solo il recinto (entro span osservati) e la
-/// copertura (ogni richiesta effettiva servita oppure errore esplicito).
-pub(super) fn validate_rewrite_output(
-    wanted: &[LinkRewrite],
-    edits: &[TextEdit],
-    source: &DocumentSource,
-    destination: &DocId,
-) -> Result<()> {
-    let text = match source {
-        DocumentSource::Text(text) => text.as_str(),
-        DocumentSource::Bytes(_) => {
-            return Err(KernelError::Format(FormatError::Parse(format!(
-                "riscrittura dei link non applicabile a una sorgente non testuale in {destination}"
-            ))));
-        }
-    };
-    if !wanted.is_empty() && edits.is_empty() {
-        return Err(KernelError::Format(FormatError::Parse(format!(
-            "il formato di {destination} non ha riscritto alcun riferimento richiesto"
-        ))));
-    }
-    for edit in edits {
-        let inside = wanted
-            .iter()
-            .any(|want| edit.span.start >= want.span.start && edit.span.end <= want.span.end);
-        if !inside {
-            return Err(KernelError::Format(FormatError::Parse(format!(
-                "il formato di {destination} ha scritto fuori dai riferimenti dichiarati"
-            ))));
-        }
-    }
-    EditRequest::new(Revision::of(text), edits.to_vec())
-        .apply_to(text)
-        .map(|_| ())
-        .map_err(|and| KernelError::BadEdit {
-            doc: destination.to_string(),
-            why: and.to_string(),
-        })
-}
-
 impl PreparedExplicitAssetRename {
     /// Verifica l'identità dell'asset, prepara le CAS dei riferimenti e
     /// persiste l'intent recuperabile prima di migrare side-data o file.
     pub fn invoke(self) -> Result<MovedExplicitAssetRename> {
         let PreparedExplicitAssetRename {
-            snapshot,
+            mut snapshot,
             storage,
             rewrites,
             side_data,
@@ -798,12 +630,14 @@ impl PreparedExplicitAssetRename {
             return Err(KernelError::Stale(snapshot.from.to_string()));
         }
         let identity = identity_after;
+        let outcome = invoke_prepared_link_rewrites(storage.as_ref(), rewrites, Unwritable::Leave)?;
+        let stale_links = outcome.stale_link_lines(&snapshot.from);
+        outcome.settle(&mut snapshot.link_texts);
         let PreparedLinkRewriteOutcome {
             edits: durable_rewrites,
-            unwritable_bytes,
             naming_links: links_rewritten,
-        } = invoke_prepared_link_rewrites(storage.as_ref(), rewrites)?;
-        let stale_byte_links = stale_byte_link_lines(&unwritable_bytes, &snapshot.from);
+            ..
+        } = outcome;
         let same_file = storage.same_file(&snapshot.from_path, &snapshot.to_path);
         if !same_file && storage.exists(&snapshot.to_path) {
             return Err(KernelError::AlreadyExists(snapshot.to.to_string()));
@@ -873,7 +707,7 @@ impl PreparedExplicitAssetRename {
             stat: after,
             identity,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -984,7 +818,7 @@ impl PendingExplicitAssetRename {
             workspace_id,
             installed,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -1025,7 +859,7 @@ impl PendingExplicitAssetRename {
             to,
             owns_batch,
             rewrite_failures,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             journal_fault,
         }

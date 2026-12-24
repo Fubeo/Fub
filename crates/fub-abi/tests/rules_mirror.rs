@@ -150,8 +150,8 @@ fn resolution_key_cases() -> Vec<Value> {
 /// I casi ostili: la cartella in comune che si ferma prima del file (un file
 /// che si chiama come la cartella del sorgente), i `../`, il non-ASCII che resta
 /// leggibile, lo spazio, le parentesi, `%`, `?` e `#` che si codificano, la
-/// punteggiatura del set «path» che resta nuda, e i due punti, che restano nudi
-/// anche quando il primo segmento sembra uno schema.
+/// punteggiatura del set «path» che resta nuda, e i due punti, che restano nudi:
+/// se il primo segmento sembra uno schema gli sta davanti `./`.
 fn relative_ref_cases() -> Vec<Value> {
     [
         ("note.md", "altra.md"),
@@ -166,6 +166,10 @@ fn relative_ref_cases() -> Vec<Value> {
         ("x.svg", "100% vero?.md"),
         ("x.svg", "c#.md"),
         ("x.svg", "nota:1.md"),
+        ("x.svg", "nota:1/dentro.md"),
+        ("a/x.svg", "nota:1.md"),
+        ("x.svg", "c:1.md"),
+        ("x.svg", "più:1.md"),
         ("x.svg", "it's!$&+,;=@*~.md"),
         ("x.svg", "tab\tquote\"<>.md"),
         ("x.svg", "colori 🎨.md"),

@@ -65,47 +65,65 @@ impl MemoryHost {
                 if key.is_empty() {
                     return None;
                 }
-                let by_path = |id: &DocId| resolution_key(&strip_ext(id.as_str()));
+                let page_path = |id: &DocId| strip_ext(id.as_str());
+                let by_path = |id: &DocId| resolution_key(&page_path(id));
+                let full = |id: &DocId| resolution_key(id.as_str());
+                // Con l'estensione di un allegato il nome senza non basta:
+                // `[[atti/Bando.pdf]]` non è `atti/Bando.md`.
+                let attachment = fub_abi::rules::media::mime_of(&DocId::new(&*key)).is_some();
                 if key.contains('/') {
                     let stem = strip_ext(&key);
-                    if let Some(id) = ids.iter().find(|id| {
-                        is_doc(id) && by_path(id) == stem && exact_key(id.as_str()) == exact
-                    }) {
-                        return Some(id.clone());
-                    }
-                    if let Some(id) = pick(&stem, &strip_ext(&exact), &by_path, &|id| {
-                        exact_key(&strip_ext(id.as_str()))
-                    }) {
+                    if let Some(id) = pick(&key, &exact, &full, &|id| exact_key(id.as_str())) {
                         return Some(id);
                     }
+                    // Nemmeno quando il file scritto c'è, qualunque estensione
+                    // abbia.
+                    let file = |id: &&DocId| !is_doc(id) && stem != key && full(id) == key;
+                    if let Some(id) = ids.iter().find(file) {
+                        return Some(id.clone());
+                    }
+                    if !attachment {
+                        for (key, exact) in [(&key, &exact), (&stem, &strip_ext(&exact))] {
+                            if let Some(id) =
+                                pick(key, exact, &by_path, &|id| exact_key(&page_path(id)))
+                            {
+                                return Some(id);
+                            }
+                        }
+                    }
                     // Il path parziale, come nel grafo: la coda del path a
-                    // confine di cartella, prima chi combacia in tutto, poi
-                    // nel caso, poi il più vicino alla radice.
-                    let (key_tail, stem_tail) = (format!("/{key}"), format!("/{stem}"));
-                    let suffixes: Vec<&DocId> = ids
-                        .iter()
-                        .filter(|id| {
-                            let path = by_path(id);
-                            is_doc(id) && (path.ends_with(&key_tail) || path.ends_with(&stem_tail))
-                        })
-                        .collect();
-                    let exact_tail = format!("/{exact}");
-                    let exact_stem_tail = format!("/{}", strip_ext(&exact));
-                    if let Some(id) = suffixes
-                        .iter()
-                        .find(|id| exact_key(id.as_str()).ends_with(&exact_tail))
-                        .or_else(|| {
-                            suffixes.iter().find(|id| {
-                                exact_key(&strip_ext(id.as_str())).ends_with(&exact_stem_tail)
-                            })
-                        })
-                        .or_else(|| suffixes.first())
-                    {
-                        return Some((*id).clone());
+                    // confine di cartella, coi passi del path dalla radice.
+                    let tail = |tail: &str, exact: &str, form: &dyn Fn(&DocId) -> String| {
+                        let (tail, exact) = (format!("/{tail}"), format!("/{exact}"));
+                        let named: Vec<&DocId> = ids
+                            .iter()
+                            .filter(|id| is_doc(id) && resolution_key(&form(id)).ends_with(&tail))
+                            .collect();
+                        named
+                            .iter()
+                            .find(|id| exact_key(&form(id)).ends_with(&exact))
+                            .or_else(|| named.first())
+                            .map(|id| (*id).clone())
+                    };
+                    if let Some(id) = tail(&key, &exact, &|id| id.as_str().to_string()) {
+                        return Some(id);
+                    }
+                    let key_tail = format!("/{key}");
+                    let file = |id: &DocId| !is_doc(id) && full(id).ends_with(&key_tail);
+                    if stem != key && ids.iter().any(file) {
+                        return None;
+                    }
+                    if !attachment {
+                        let found = tail(&key, &exact, &page_path)
+                            .or_else(|| tail(&stem, &strip_ext(&exact), &page_path));
+                        if found.is_some() {
+                            return found;
+                        }
                     }
                 }
                 let by_name = |id: &DocId| resolution_key(id.page_name());
-                if let Some(id) = pick(&key, &exact, &by_name, &|id| exact_key(id.page_name())) {
+                let named = || pick(&key, &exact, &by_name, &|id| exact_key(id.page_name()));
+                if let Some(id) = (!attachment).then(named).flatten() {
                     return Some(id);
                 }
                 // Il nome con la sua estensione (`[[board.canvas]]`), prima
@@ -143,7 +161,7 @@ impl MemoryHost {
                 // L'allegato per nome senza estensione (`[[Capitolo 3]]` per
                 // `Capitolo 3.pdf`), se quella scritta non è l'estensione di
                 // un allegato: come `EntryNames::named_without_extension`.
-                if fub_abi::rules::media::mime_of(&DocId::new(page.as_str())).is_some() {
+                if attachment {
                     return None;
                 }
                 ids.iter()
@@ -182,9 +200,13 @@ impl MemoryHost {
                 {
                     return Some(id.clone());
                 }
-                if let Some(id) = pick(&key, &exact, &by_path, &|id| {
-                    exact_key(&strip_ext(id.as_str()))
-                }) {
+                let page = || {
+                    pick(&key, &exact, &by_path, &|id| {
+                        exact_key(&strip_ext(id.as_str()))
+                    })
+                };
+                let attachment = fub_abi::rules::media::mime_of(&DocId::new(&*key)).is_some();
+                if let Some(id) = (!attachment).then(page).flatten() {
                     return Some(id);
                 }
                 // L'anagrafe: il path esatto, poi la sua chiave.

@@ -91,6 +91,30 @@ pub(super) fn decode_segment(source: &str, s: &str, base: usize) -> String {
     out
 }
 
+/// La destinazione di un link inline come la decodifica `clean_url` di comrak:
+/// prima le entità, poi le barre, quindi `\&amp;` è `&`.
+pub(crate) fn decode_destination(dest: &str) -> String {
+    let mut plain = String::with_capacity(dest.len());
+    let mut at = 0;
+    while let Some(c) = dest[at..].chars().next() {
+        if let Some(end) = (c == '&').then(|| entity(dest, at, &mut plain)).flatten() {
+            at = end;
+        } else {
+            plain.push(c);
+            at += c.len_utf8();
+        }
+    }
+    let mut out = String::with_capacity(plain.len());
+    let mut chars = plain.chars().peekable();
+    while let Some(c) = chars.next() {
+        let escaped = (c == '\\')
+            .then(|| chars.next_if(char::is_ascii_punctuation))
+            .flatten();
+        out.push(escaped.unwrap_or(c));
+    }
+    out
+}
+
 /// L'entità che comincia a `si` (`s[si] == '&'`), scritta decodificata in
 /// `out`; restituisce la fine (esclusa) del consumo, o `None` se lì non c'è
 /// un'entità e la `&` resta letterale. Replica `comrak::entity::unescape`.

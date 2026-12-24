@@ -16,15 +16,19 @@ impl PreparedLinkRetarget {
     /// documento è cambiato.
     ///
     /// Un file a byte che non sa riscriversi ferma il piano, come una sorgente
-    /// di testo senza riscrittura: qui non c'è una rinomina già fatta a cui
-    /// appendere l'avviso, e chi unisce le note cestinerebbe un file a cui quel
+    /// di testo o un link che il formato non riscrive: qui non c'è una rinomina
+    /// già fatta a cui appendere l'avviso, e chi unisce le note cestinerebbe un file a cui quel
     /// link punta ancora.
     pub fn edits(self) -> Result<Vec<(DocId, EditRequest)>> {
         let PreparedLinkRewriteOutcome {
             edits,
             unwritable_bytes,
-            naming_links: _,
-        } = invoke_prepared_link_rewrites(self.storage.as_ref(), self.rewrites)?;
+            ..
+        } = invoke_prepared_link_rewrites(
+            self.storage.as_ref(),
+            self.rewrites,
+            Unwritable::Refuse,
+        )?;
         if let Some(destination) = unwritable_bytes.first() {
             return Err(no_link_rewrite(destination));
         }
@@ -184,7 +188,7 @@ impl Workspace {
         let rewrites = if from == to {
             Vec::new()
         } else {
-            self.prepare_explicit_link_rewrites(&from, &to, true)
+            self.prepare_explicit_link_rewrites(&from, &to, true).0
         };
         Ok(PreparedLinkRetarget {
             storage: Arc::clone(self.docs.vault.storage()),

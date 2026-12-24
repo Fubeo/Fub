@@ -2991,7 +2991,27 @@
     {
       "from": "x.svg",
       "to": "nota:1.md",
-      "out": "nota:1.md"
+      "out": "./nota:1.md"
+    },
+    {
+      "from": "x.svg",
+      "to": "nota:1/dentro.md",
+      "out": "./nota:1/dentro.md"
+    },
+    {
+      "from": "a/x.svg",
+      "to": "nota:1.md",
+      "out": "../nota:1.md"
+    },
+    {
+      "from": "x.svg",
+      "to": "c:1.md",
+      "out": "c:1.md"
+    },
+    {
+      "from": "x.svg",
+      "to": "più:1.md",
+      "out": "più:1.md"
     },
     {
       "from": "x.svg",

@@ -680,6 +680,7 @@ impl Workspace {
         let _phase = tracing::info_span!(target: "fub.apertura", "graph_sources").entered();
         GraphSources::from_docs(
             self.indexes.core.metas.values(),
+            self.indexes.core.graph_files(),
             self.indexes.core.graph_epoch,
             self.indexes.core.graph.prose().clone(),
         )

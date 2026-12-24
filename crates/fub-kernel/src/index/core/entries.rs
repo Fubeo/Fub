@@ -260,7 +260,12 @@ impl EntryNames {
     /// La voce il cui **path intero** ha questa chiave: la prima in ordine di
     /// path, che è ciò che rispondeva la scansione.
     pub(crate) fn by_path_key(&self, key: &str) -> Option<DocId> {
-        self.by_path.get(key)?.iter().next().cloned()
+        self.with_path_key(key).next().cloned()
+    }
+
+    /// Tutte le voci il cui path intero ha questa chiave, in ordine di path.
+    pub(crate) fn with_path_key(&self, key: &str) -> impl Iterator<Item = &DocId> {
+        self.by_path.get(key).into_iter().flatten()
     }
 }
 

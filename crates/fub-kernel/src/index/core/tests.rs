@@ -909,3 +909,56 @@ fn path_and_extension_refusals_are_keys_spoken_in_italian() {
         }
     }
 }
+
+/// I testi di partenza dei link valgono per la nota com'era dopo la rinomina:
+/// una scrittura o la sua scomparsa li tolgono, e non restano ad accumularsi.
+#[test]
+fn a_note_that_changes_or_goes_leaves_no_link_text_behind() {
+    use crate::index::core::{DocTexts, LinkState, Renamed};
+
+    let storage = Arc::new(crate::storage::MemStorage::new());
+    let root = camino::Utf8Path::new("/vault");
+    let mut index = CoreIndex::new(
+        Arc::new(crate::registry::FormatRegistry::new()),
+        Arc::new(std::sync::RwLock::new(
+            crate::settings::SettingsStore::open(
+                root,
+                storage.clone(),
+                crate::settings::MachineSettings::in_memory(),
+            ),
+        )),
+        crate::organization::OrganizationStore::in_memory(),
+        Arc::new(crate::drafts::Drafts::open(root, storage)),
+    );
+    let note = DocId::new("a.md");
+    let entry = |text: &str| VaultEntry {
+        id: note.clone(),
+        kind: EntryKind::Document,
+        size: text.len() as u64,
+        mtime: 0,
+        fingerprint: Some(Revision::of(text)),
+    };
+    let remember = |index: &mut CoreIndex| {
+        index.set_entry(entry("dopo"));
+        let broken = Some(Renamed {
+            from: DocId::new("x.png"),
+            to: DocId::new("y.png"),
+        });
+        let state = LinkState {
+            original: None,
+            broken,
+        };
+        let texts = DocTexts::new(Revision::of("dopo"), [("y.png".to_string(), state)]);
+        index.remember_link_texts(note.clone(), Some(texts));
+        assert_eq!(index.remembered_link_texts(), 1);
+    };
+
+    remember(&mut index);
+    index.set_entry(entry("dopo"));
+    assert!(index.link_texts_of(&note).is_some(), "la nota è la stessa");
+    index.set_entry(entry("scritta a mano"));
+    assert_eq!(index.remembered_link_texts(), 0);
+    remember(&mut index);
+    index.remove_entry(&note);
+    assert_eq!(index.remembered_link_texts(), 0);
+}
