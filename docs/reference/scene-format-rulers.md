@@ -14,7 +14,8 @@ all'apertura `fub:guides` diventa l'elenco delle guide del motore, e un
 comando che le cambia riscrive l'attributo intero nella forma canonica (§2).
 Una guida che non cambia si riscrive com'era, coi suoi riferimenti; una
 guida senza livello che si sposta prende il primo livello visibile e
-sbloccato, come in VectorCraft. Una guida `locked` non si sposta, non cambia
+sbloccato, come in VectorCraft. Una tavola che si sposta porta con sé le sue
+guide, anche quando il comando ne cambia altre. Una guida `locked` non si sposta, non cambia
 livello e non si toglie da sola; se ne va con la sua tavola, col suo livello
 o con «Cancella guide». Con un valore fuori grammatica, o con una radice
 ruotata o inclinata, i comandi delle guide sono spenti e il valore resta

@@ -127,7 +127,8 @@ fn figli_del_simbolo(items: &[Item], percorso: &[usize]) -> (Option<Value>, Vec<
 }
 
 /// I `<use>` provvisori della copia per l'import, uno per ogni simbolo di
-/// Fub che nessuna istanza usa: il byte dove va e il testo. Vanno in fondo
+/// Fub che nessuna istanza usa e per ogni simbolo d'altri che è rimasto
+/// soltanto in una ricetta: il byte dove va e il testo. Vanno in fondo
 /// all'ultimo livello di Fub, o in fondo alla radice se non ce n'è uno.
 pub(crate) fn usi_provvisori(testo: &str, items: &[Item]) -> Vec<(usize, String)> {
     let usati: HashSet<&str> = items
@@ -137,11 +138,23 @@ pub(crate) fn usi_provvisori(testo: &str, items: &[Item]) -> Vec<(usize, String)
             _ => None,
         })
         .collect();
-    let senza: Vec<&str> = simboli_di_fub(items)
-        .into_iter()
-        .map(|(id, _, _)| id)
+    let di_fub = simboli_di_fub(items);
+    let mut senza: Vec<String> = di_fub
+        .iter()
+        .map(|(id, _, _)| *id)
         .filter(|id| !usati.contains(id))
+        .map(str::to_string)
         .collect();
+    let nelle_ricette = crate::ricetta::simboli_usati(testo, items);
+    senza.extend(nelle_ricette.into_iter().filter(|nome| {
+        // I titoli dei simboli di Fub non sono id, e un nome che non è un id
+        // semplice non è di un simbolo che il motore ha letto dal file.
+        !di_fub
+            .iter()
+            .any(|(id, titolo, _)| nome == id || titolo.is_some_and(|t| t.trim() == nome))
+            && testo.contains(&format!("id=\"{nome}\""))
+            && !nome.contains(['<', '>', '&', '"'])
+    }));
     if senza.is_empty() {
         return Vec::new();
     }
@@ -551,7 +564,7 @@ fn contenuto_scritto(
     let mut fuori = Vec::new();
     for pezzo in pezzi {
         let id = nuovo_id(Specie::Oggetto)?;
-        if let Some(raw) = stampo.corpo(pezzo, scala, &id, nuovo_id)? {
+        if let Some(raw) = stampo.corpo(pezzo, scala, &id, &Default::default(), nuovo_id)? {
             fuori.push(raw);
         }
     }

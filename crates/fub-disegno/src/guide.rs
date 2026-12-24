@@ -213,34 +213,38 @@ pub(crate) fn operazione(
     if let Some(motivo) = g.ferme {
         return Err(NonSiScrive::Ferme(motivo));
     }
-    // Ogni guida di dopo, legata alla guida del file da cui viene: prima le
-    // uguali, poi quelle che si sono spostate con la loro tavola.
+    // Una guida di prima dove la porta la sua tavola, se si è spostata.
+    let portata = |x: &Guide| {
+        let d = x
+            .artboard
+            .and_then(|t| spostamento(prima, poi, t, x.vertical));
+        d.filter(|d| d.abs() >= 1e-9).map(|d| Guide {
+            pos: x.pos + d,
+            ..x.clone()
+        })
+    };
+    // Ogni guida di dopo, legata alla guida del file da cui viene: prima
+    // quelle portate dalla loro tavola, poi quelle rimaste dov'erano. Al
+    // contrario una guida portata dove ce n'era un'altra le prenderebbe il
+    // blocco.
     let mut legata: Vec<Option<usize>> = vec![None; b.len()];
     let mut presa = vec![false; a.len()];
-    for (j, y) in b.iter().enumerate() {
-        if let Some(i) = (0..a.len()).find(|&i| !presa[i] && uguali(&a[i], y)) {
-            presa[i] = true;
-            legata[j] = Some(i);
-        }
-    }
-    for (j, y) in b.iter().enumerate() {
-        if legata[j].is_some() {
-            continue;
-        }
-        let Some(t) = y.artboard else { continue };
-        let Some(dx) = spostamento(prima, poi, t, y.vertical) else {
-            continue;
-        };
-        if dx.abs() < 1e-9 {
-            continue;
-        }
-        let mossa = |x: &Guide| Guide {
-            pos: x.pos + dx,
-            ..x.clone()
-        };
-        if let Some(i) = (0..a.len()).find(|&i| !presa[i] && uguali(&mossa(&a[i]), y)) {
-            presa[i] = true;
-            legata[j] = Some(i);
+    for con_la_tavola in [true, false] {
+        for (j, y) in b.iter().enumerate() {
+            if legata[j].is_some() {
+                continue;
+            }
+            let viene_da = |x: &Guide| {
+                if con_la_tavola {
+                    portata(x).is_some_and(|x| uguali(&x, y))
+                } else {
+                    uguali(x, y)
+                }
+            };
+            if let Some(i) = (0..a.len()).find(|&i| !presa[i] && viene_da(&a[i])) {
+                presa[i] = true;
+                legata[j] = Some(i);
+            }
         }
     }
     let rimasta_senza_livello = |i: usize| {
@@ -288,10 +292,17 @@ pub(crate) fn operazione(
             layer: y.layer.and_then(livello),
         }));
     }
-    // Il motore toglie col livello anche le guide che ci ha messo lui: nel file non sono sue.
+    // Il motore toglie col livello anche le guide che ci ha messo lui: nel file
+    // non sono sue. Se intanto la loro tavola si è spostata, vanno con lei.
     for (i, d) in g.del_file.iter().enumerate() {
         if rimasta_senza_livello(i) {
-            parti.push(scrivi(d));
+            parti.push(match portata(&a[i]) {
+                Some(x) => scrivi(&GuidaDelFile {
+                    at: nel_file(radice, x.vertical, x.pos),
+                    ..d.clone()
+                }),
+                None => scrivi(d),
+            });
         }
     }
     let valore = if parti.is_empty() {
@@ -358,5 +369,41 @@ mod tests {
         assert!((nel_file(radice, false, y) - 8.0).abs() < 1e-9);
         assert!(storta(Affine::rotate(0.3)));
         assert!(!storta(radice));
+    }
+
+    /// Il livello che il motore aveva dato alla guida se ne va, e la sua
+    /// tavola intanto si sposta: la guida resta, dove la porta la tavola.
+    #[test]
+    fn una_guida_rimasta_va_con_la_sua_tavola() {
+        let mut prima = Document::new(100.0, 100.0);
+        let tavola = prima.artboards[0].id;
+        let livello = prima.layers[0].id;
+        prima.guides = vec![Guide {
+            artboard: Some(tavola),
+            layer: Some(livello),
+            ..Guide::new(true, 20.0)
+        }];
+        let mut poi = prima.clone();
+        poi.guides.clear();
+        poi.layers.clear();
+        let radice = Affine::new([2.0, 0.0, 0.0, 2.0, 0.0, 0.0]);
+        let g = GuideAperte {
+            del_file: vec![GuidaDelFile {
+                axis: Axis::X,
+                at: 10.0,
+                locked: true,
+                board: Some("b1".into()),
+                layer: None,
+            }],
+            ferme: None,
+        };
+        let scritte = |poi: &Document| {
+            let op = operazione(&g, &prima, poi, radice, &|_| Some("b1".into()), &|_| None);
+            op.unwrap().unwrap()["attrs"]["fub:guides"].clone()
+        };
+        assert_eq!(scritte(&poi), "x 10 board=b1 locked");
+        poi.artboards[0].rect.x0 += 30.0;
+        poi.artboards[0].rect.x1 += 30.0;
+        assert_eq!(scritte(&poi), "x 25 board=b1 locked");
     }
 }

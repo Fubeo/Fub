@@ -28,16 +28,24 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
-use base64::engine::general_purpose::STANDARD as BASE64;
-use base64::Engine as _;
 use fub_abi::error::PluginError;
 use fub_abi::transfer::{ArtifactSink, ExportReport, TransferNote};
 use fub_scene::connectors::{Anchor, ConnectorEnd, ConnectorKind};
-use fub_scene::export::{clean, embed_images, Background, Scope, Source};
+use fub_scene::export::{Scope, Source};
 use fub_scene::{ConnectorFacts, Item, Role};
 use resvg::tiny_skia::{PathSegment, Rect, Transform};
 use resvg::usvg::{self, roxmltree, FontFamily, FontStyle, Node, Paint, TextAnchor};
 use serde_json::{json, Map, Value};
+
+mod around;
+mod ids;
+mod losses;
+mod pictures;
+
+use around::Around;
+use ids::Names;
+use losses::Losses;
+use pictures::Wanted;
 
 use super::{data_uri, not_utf8, unreadable, Drawing, File, Outcome, Page, CHUNK};
 
@@ -201,6 +209,7 @@ struct Label {
     id: String,
     words: Words,
     at: Placed,
+    opacity: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -211,7 +220,7 @@ struct Shape {
     groups: Vec<String>,
     locked: bool,
     link: Option<String>,
-    /// L'opacità dei gruppi che lo contengono.
+    /// La sua opacità e quella di ciò che lo contiene, insieme.
     opacity: f64,
     kind: Kind,
     /// La forma (`fub:inside`) o la linea (`fub:along`) di cui un testo è
@@ -242,108 +251,13 @@ struct Read {
     background: Option<Rgba>,
     /// La misura della pagina nelle unità del disegno.
     size: [f64; 2],
+    names: Names,
 }
 
-/// Ciò che cambia passando all'altro programma, contato per il rapporto.
-#[derive(Default)]
-struct Losses {
-    pictures: usize,
-    hidden: usize,
-    no_id: usize,
-    empty: usize,
-    foreign: usize,
-    text_styles: usize,
-    fonts: usize,
-    dashes: usize,
-    tips: usize,
-    layers: usize,
-    groups: BTreeSet<String>,
-    boards: usize,
-}
-
-impl Losses {
-    fn notes(&self, target: Target) -> Vec<String> {
-        let name = target.name();
-        let count = |n: usize, one: &str, many: &str| {
-            (n > 0).then(|| match n {
-                1 => one.to_string(),
-                n => many.replace("{n}", &n.to_string()),
-            })
-        };
-        [
-            count(
-                self.pictures,
-                "1 object (a freehand stroke, a curved path, an effect or a symbol) became a \
-                 picture: it looks the same, but is no longer an editable shape",
-                "{n} objects (freehand strokes, curved paths, effects or symbols) became \
-                 pictures: they look the same, but are no longer editable shapes",
-            ),
-            count(
-                self.hidden,
-                "1 hidden object or layer was left out",
-                "{n} hidden objects or layers were left out",
-            ),
-            count(
-                self.no_id,
-                "1 object without an id was left out",
-                "{n} objects without an id were left out",
-            ),
-            count(
-                self.empty,
-                "1 object draws nothing and was left out",
-                "{n} objects draw nothing and were left out",
-            ),
-            count(
-                self.foreign,
-                "1 piece of SVG that Fub does not edit was left out",
-                "{n} pieces of SVG that Fub does not edit were left out",
-            ),
-            count(
-                self.text_styles,
-                &format!(
-                    "1 text with mixed sizes, colours or weights took the style of its first \
-                     part, as {name} has one style per text"
-                ),
-                &format!(
-                    "{{n}} texts with mixed sizes, colours or weights took the style of their \
-                     first part, as {name} has one style per text"
-                ),
-            ),
-            count(
-                self.fonts,
-                "1 text uses Excalidraw's Helvetica or Cascadia instead of its own font",
-                "{n} texts use Excalidraw's Helvetica or Cascadia instead of their own fonts",
-            ),
-            count(
-                self.dashes,
-                "1 dash pattern became Excalidraw's dashed or dotted line",
-                "{n} dash patterns became Excalidraw's dashed or dotted line",
-            ),
-            count(
-                self.tips,
-                &format!("1 line tip became the nearest one {name} has"),
-                &format!("{{n}} line tips became the nearest one {name} has"),
-            ),
-            count(
-                self.layers,
-                "",
-                "the {n} layers were merged into one, as Excalidraw has no layers",
-            ),
-            count(
-                self.groups.len(),
-                "1 group was dissolved: its objects are exported one by one",
-                "{n} groups were dissolved: their objects are exported one by one",
-            ),
-            count(
-                self.boards,
-                "the board is not a page of its own: export the boards to get one page each",
-                "the {n} boards are on one page: export the boards to get one page each",
-            ),
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|note| !note.is_empty())
-        .collect()
+impl Read {
+    /// L'id che nel file ha ciò che esce come `id`: chi lo nomina usa quello.
+    fn name<'r>(&'r self, id: &'r str) -> &'r str {
+        self.names.get(id).map_or(id, String::as_str)
     }
 }
 
@@ -544,7 +458,6 @@ struct Context {
     groups: Vec<String>,
     locked: bool,
     link: Option<String>,
-    opacity: f64,
     /// I figli non si leggono: appartengono a un oggetto già letto, o a
     /// qualcosa che non si esporta.
     closed: bool,
@@ -587,15 +500,13 @@ struct Reader<'x> {
 }
 
 impl Reader<'_> {
-    fn attr(&self, id: &str, name: &str) -> Option<&str> {
-        self.xml.get(id).and_then(|node| node.attribute(name))
+    /// Un id come `id`, che nessun elemento ha.
+    fn free(&self, id: String) -> String {
+        ids::free(id, |id| self.xml.contains_key(id))
     }
 
-    fn href(&self, id: &str) -> Option<String> {
-        let node = self.xml.get(id)?;
-        node.attribute("href")
-            .or_else(|| node.attribute((XLINK_NS, "href")))
-            .map(str::to_string)
+    fn attr(&self, id: &str, name: &str) -> Option<&str> {
+        self.xml.get(id).and_then(|node| node.attribute(name))
     }
 
     /// La punta che il marcatore `name` (`marker-start`, `marker-end`)
@@ -931,6 +842,15 @@ fn words(
     })
 }
 
+fn parse(text: &str) -> Result<roxmltree::Document<'_>, String> {
+    let options = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..roxmltree::ParsingOptions::default()
+    };
+    roxmltree::Document::parse_with_options(text, options)
+        .map_err(|error| format!("not a readable SVG drawing: {error}"))
+}
+
 /// Legge una pagina per `target`.
 fn read_page(
     drawing: &mut Drawing<'_>,
@@ -939,7 +859,12 @@ fn read_page(
     losses: &mut Losses,
 ) -> Result<Read, String> {
     let text = std::str::from_utf8(&page.text).map_err(|_| not_utf8())?;
-    let scene = fub_scene::read(text).map_err(|error| unreadable(&error))?;
+    let unique = ids::unique(text, &parse(text)?);
+    let (scene, text, names) = match &unique {
+        Some(it) => (it.scene.as_str(), it.painted.as_str(), it.names.clone()),
+        None => (text, text, Names::new()),
+    };
+    let scene = fub_scene::read(scene).map_err(|error| unreadable(&error))?;
     if scene.truncated
         || (scene.items.len() <= 1 && {
             let counts = &scene.summary.counts;
@@ -951,13 +876,8 @@ fn read_page(
             target.name()
         ));
     }
-    let tree = drawing.tree(&page.text)?;
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        ..roxmltree::ParsingOptions::default()
-    };
-    let xml = roxmltree::Document::parse_with_options(text, options)
-        .map_err(|error| format!("not a readable SVG drawing: {error}"))?;
+    let tree = drawing.tree(text.as_bytes())?;
+    let xml = parse(text)?;
     let view = view_transform(xml.root_element(), tree.size());
     let inv = view.invert().unwrap_or_default();
     let reader = Reader {
@@ -979,6 +899,7 @@ fn read_page(
         frames: Vec::new(),
         background: None,
         size: [page_view[2], page_view[3]],
+        names,
     };
     if page.board.is_none() && matches!(page.scope, Scope::Drawing) {
         read.frames = source
@@ -992,16 +913,9 @@ fn read_page(
             .collect();
     }
     let mut contexts: HashMap<Vec<usize>, Context> = HashMap::new();
-    contexts.insert(
-        Vec::new(),
-        Context {
-            opacity: 1.0,
-            ..Context::default()
-        },
-    );
-    // Ciò che le immagini possono ancora occupare: il file intero si misura
-    // alla fine, contro ciò che l'export tiene ancora.
-    let mut room = drawing.room;
+    contexts.insert(Vec::new(), Context::default());
+    let around = around::read(tree.root());
+    let mut wanted: Vec<Wanted> = Vec::new();
     for entry in &scene.items {
         let item = match entry {
             Item::Element(item) => item,
@@ -1041,18 +955,17 @@ fn read_page(
                             .any(|n| n.has_tag_name((SVG_NS, "textPath"))),
                         lines: None,
                     };
-                    let Some(kind) =
-                        object(&reader, &source, drawing, &facts, node, &mut room, losses)
-                    else {
-                        continue;
-                    };
+                    let around = around.get(id).copied().unwrap_or_default();
+                    let at = read.shapes.len();
+                    let (kind, opacity) =
+                        object(&reader, &facts, node, around, at, &mut wanted, losses);
                     read.shapes.push(Shape {
                         id: id.to_string(),
                         layer: parent.layer,
                         groups: parent.groups.clone(),
                         locked: parent.locked,
                         link: parent.link.clone(),
-                        opacity: parent.opacity,
+                        opacity,
                         kind,
                         label_of: None,
                         label: None,
@@ -1094,7 +1007,12 @@ fn read_page(
                         Node::Path(path) => path.fill(),
                         _ => None,
                     })
-                    .and_then(|fill| Reader::color(fill.paint(), fill.opacity().get()));
+                    .and_then(|fill| Reader::color(fill.paint(), fill.opacity().get()))
+                    .map(|mut color| {
+                        let id = item.id.as_deref().unwrap_or_default();
+                        color.alpha *= around.get(id).map_or(1.0, |around| around.opacity);
+                        color
+                    });
                 read.background = read.background.or(paint);
                 contexts.insert(item.path.clone(), closed);
                 continue;
@@ -1110,19 +1028,19 @@ fn read_page(
                     id: item
                         .id
                         .clone()
-                        .unwrap_or_else(|| format!("fub-layer-{index}")),
+                        .unwrap_or_else(|| reader.free(format!("fub-layer-{index}"))),
                     name: item
                         .layer
                         .as_ref()
                         .map(|layer| layer.name.clone())
                         .unwrap_or_default(),
-                    locked: item.locked,
+                    locked: parent.locked || item.locked,
                 });
                 contexts.insert(
                     item.path.clone(),
                     Context {
                         layer: Some(index),
-                        locked: item.locked,
+                        locked: parent.locked || item.locked,
                         ..parent
                     },
                 );
@@ -1133,21 +1051,18 @@ fn read_page(
                 let effects = matches!(node, Some(Node::Group(group))
                     if !group.filters().is_empty() || group.mask().is_some() || group.clip_path().is_some());
                 if !effects {
-                    let opacity = match node {
-                        Some(Node::Group(group)) => group.opacity().get() as f64,
-                        _ => 1.0,
-                    };
                     let mut context = parent.clone();
-                    context.opacity *= opacity;
                     context.locked |= item.locked;
                     if item.role == Role::Group {
                         let id = item.id.clone().unwrap_or_else(|| {
                             let path: Vec<String> =
                                 item.path.iter().map(usize::to_string).collect();
-                            format!("fub-group-{}", path.join("-"))
+                            reader.free(format!("fub-group-{}", path.join("-")))
                         });
                         context.groups.insert(0, id);
-                    } else if let Some(href) = item.id.as_deref().and_then(|id| reader.href(id)) {
+                    } else if let Some(href) =
+                        element_at(xml.root_element(), &item.path).and_then(href)
+                    {
                         context.link = Some(href);
                     }
                     contexts.insert(item.path.clone(), context);
@@ -1178,16 +1093,19 @@ fn read_page(
             text_path: item.text_path.is_some(),
             lines: item.lines.clone(),
         };
-        let Some(kind) = object(&reader, &source, drawing, &facts, node, &mut room, losses) else {
-            continue;
-        };
+        let around = around.get(id.as_str()).copied().unwrap_or_default();
+        let at = read.shapes.len();
+        let (kind, opacity) = object(&reader, &facts, node, around, at, &mut wanted, losses);
         read.shapes.push(Shape {
             id,
             layer: parent.layer,
             groups: parent.groups.clone(),
             locked: parent.locked || item.locked,
-            link: parent.link.clone(),
-            opacity: parent.opacity,
+            link: (item.role == Role::Link)
+                .then(|| element_at(xml.root_element(), &item.path).and_then(href))
+                .flatten()
+                .or_else(|| parent.link.clone()),
+            opacity,
             kind,
             label_of: item
                 .inside
@@ -1196,34 +1114,87 @@ fn read_page(
             label: None,
         });
     }
-    attach_labels(&mut read.shapes);
+    draw_pictures(text, &wanted, drawing, &mut read, losses);
+    attach_labels(&mut read);
     Ok(read)
 }
 
-/// La forma di un oggetto o, se non ne ha una, la sua immagine; `None` per
-/// un oggetto che non disegna niente, che si conta.
+/// La forma di un oggetto, con l'opacità con cui si vede; se non ne ha una,
+/// il posto della sua immagine, che si disegna alla fine ([`draw_pictures`]).
+///
+/// Un effetto dell'oggetto o di ciò che lo contiene non ha una forma nei due
+/// programmi: l'oggetto esce come immagine. L'immagine derivata tiene i suoi
+/// contenitori, quindi ha già dentro la loro opacità.
 fn object(
     reader: &Reader<'_>,
-    source: &Source<'_>,
-    drawing: &mut Drawing<'_>,
     facts: &Facts<'_>,
     node: &Node,
-    room: &mut usize,
+    around: Around,
+    shape: usize,
+    wanted: &mut Vec<Wanted>,
     losses: &mut Losses,
-) -> Option<Kind> {
-    if let Some(kind) = reader.kind(facts, node, losses) {
-        return Some(kind);
-    }
-    match picture(source, drawing, facts.id, node, &reader.inv, room) {
-        Some(kind) => {
-            losses.pictures += 1;
-            Some(kind)
-        }
-        None => {
-            losses.empty += 1;
-            None
+) -> (Kind, f64) {
+    if !around.effects {
+        if let Some(kind) = reader.kind(facts, node, losses) {
+            return (kind, around.opacity);
         }
     }
+    let seen = around.filtered.unwrap_or_else(|| match node {
+        Node::Group(group) => group.abs_layer_bounding_box().to_rect(),
+        node => node.abs_stroke_bounding_box(),
+    });
+    let [x, y, w, h] = bounds(&reader.inv, seen);
+    let at = Placed {
+        x: x - PICTURE_MARGIN,
+        y: y - PICTURE_MARGIN,
+        w: w + 2.0 * PICTURE_MARGIN,
+        h: h + 2.0 * PICTURE_MARGIN,
+        angle: 0.0,
+    };
+    wanted.push(Wanted {
+        shape,
+        id: facts.id.to_string(),
+        rect: [at.x, at.y, at.w, at.h],
+    });
+    let uri = String::new();
+    (Kind::Picture { at, uri }, 1.0)
+}
+
+/// Disegna le immagini di `wanted`; un oggetto che non disegna niente non
+/// esce, e si conta. Il file intero si misura alla fine, contro ciò che
+/// l'export tiene ancora.
+fn draw_pictures(
+    text: &str,
+    wanted: &[Wanted],
+    drawing: &mut Drawing<'_>,
+    read: &mut Read,
+    losses: &mut Losses,
+) {
+    let mut room = drawing.room;
+    let mut empty = BTreeSet::new();
+    let drawn = pictures::draw(text, wanted, drawing, &mut room);
+    for (one, drawn) in wanted.iter().zip(drawn) {
+        match (drawn, &mut read.shapes[one.shape].kind) {
+            (Some(drawn), Kind::Picture { uri, .. }) => {
+                *uri = drawn;
+                losses.pictures += 1;
+            }
+            _ => {
+                empty.insert(one.shape);
+                losses.empty += 1;
+            }
+        }
+    }
+    let mut at = 0..;
+    read.shapes
+        .retain(|_| at.next().is_none_or(|at| !empty.contains(&at)));
+}
+
+/// Dove porta il collegamento `node`.
+fn href(node: roxmltree::Node<'_, '_>) -> Option<String> {
+    node.attribute("href")
+        .or_else(|| node.attribute((XLINK_NS, "href")))
+        .map(str::to_string)
 }
 
 /// L'elemento a `path`, gli indici dei figli elemento dalla radice.
@@ -1236,55 +1207,11 @@ fn element_at<'a, 'i>(
     })
 }
 
-/// L'oggetto come immagine: la derivazione della selezione del solo
-/// oggetto, ripulita, con le immagini del vault dentro finché ci stanno.
-fn picture(
-    source: &Source<'_>,
-    drawing: &mut Drawing<'_>,
-    id: &str,
-    node: &Node,
-    inv: &Transform,
-    room: &mut usize,
-) -> Option<Kind> {
-    let seen = match node {
-        Node::Group(group) => group.abs_layer_bounding_box().to_rect(),
-        node => node.abs_stroke_bounding_box(),
-    };
-    let [x, y, w, h] = bounds(inv, seen);
-    let rect = [
-        x - PICTURE_MARGIN,
-        y - PICTURE_MARGIN,
-        w + 2.0 * PICTURE_MARGIN,
-        h + 2.0 * PICTURE_MARGIN,
-    ];
-    let scope = Scope::Selection {
-        ids: vec![id.to_string()],
-        rect,
-    };
-    let derived = source.derive(&scope, Background::None).ok()?;
-    let cleaned = clean(&derived, &scope).ok()?;
-    let embedded = embed_images(&cleaned, |href| drawing.embed(href, room)).ok()?;
-    let uri = format!(
-        "data:image/svg+xml;base64,{}",
-        BASE64.encode(embedded.as_bytes())
-    );
-    *room = room.saturating_sub(uri.len());
-    Some(Kind::Picture {
-        at: Placed {
-            x: rect[0],
-            y: rect[1],
-            w: rect[2],
-            h: rect[3],
-            angle: 0.0,
-        },
-        uri,
-    })
-}
-
 /// Un testo che è l'etichetta di una forma o di una linea della pagina
 /// diventa l'etichetta di quella: in Excalidraw il testo legato, in draw.io
 /// il valore della cella.
-fn attach_labels(shapes: &mut Vec<Shape>) {
+fn attach_labels(read: &mut Read) {
+    let mut shapes = std::mem::take(&mut read.shapes);
     let mut taken: Vec<usize> = Vec::new();
     for at in 0..shapes.len() {
         let (Some(target), Kind::Text { at: placed, words }) =
@@ -1296,9 +1223,10 @@ fn attach_labels(shapes: &mut Vec<Shape>) {
             id: shapes[at].id.clone(),
             words: words.clone(),
             at: *placed,
+            opacity: shapes[at].opacity,
         };
         let host = shapes.iter().position(|shape| {
-            shape.id == target
+            read.name(&shape.id) == target
                 && shape.label.is_none()
                 && matches!(shape.kind, Kind::Box { .. } | Kind::Line { .. })
         });
@@ -1310,22 +1238,24 @@ fn attach_labels(shapes: &mut Vec<Shape>) {
     for at in taken.into_iter().rev() {
         shapes.remove(at);
     }
+    read.shapes = shapes;
 }
 
 /// L'oggetto a cui si aggancia un capo che nomina `id`: l'oggetto stesso, o
 /// per un gruppo la sua forma con l'etichetta, o la prima.
-fn bound_to<'s>(shapes: &'s [Shape], id: &str) -> Option<&'s Shape> {
+fn bound_to<'s>(read: &'s Read, id: &str) -> Option<&'s Shape> {
+    let shapes = &read.shapes;
     let bindable = |shape: &&Shape| !matches!(shape.kind, Kind::Line { .. });
     shapes
         .iter()
         .filter(bindable)
-        .find(|shape| shape.id == id)
+        .find(|shape| read.name(&shape.id) == id)
         .or_else(|| {
             let members = || {
                 shapes
                     .iter()
                     .filter(bindable)
-                    .filter(|shape| shape.groups.iter().any(|group| group == id))
+                    .filter(|shape| shape.groups.iter().any(|group| read.name(group) == id))
             };
             members()
                 .find(|shape| shape.label.is_some())
@@ -1479,14 +1409,14 @@ fn excalidraw(read: &Read, losses: &mut Losses) -> Value {
         }
         if let Kind::Line { ends, .. } = &shape.kind {
             for (at, end) in ends.iter().enumerate() {
-                let Some(target) = end.as_ref().and_then(|end| bound_to(&read.shapes, &end.id))
-                else {
+                let Some(target) = end.as_ref().and_then(|end| bound_to(read, &end.id)) else {
                     continue;
                 };
-                bound
-                    .entry(target.id.clone())
-                    .or_default()
-                    .push(json!({ "type": "arrow", "id": shape.id }));
+                let arrow = json!({ "type": "arrow", "id": shape.id });
+                let list = bound.entry(target.id.clone()).or_default();
+                if !list.contains(&arrow) {
+                    list.push(arrow);
+                }
                 bindings.insert((shape.id.clone(), at), target.id.clone());
             }
         }
@@ -1642,6 +1572,7 @@ fn excalidraw(read: &Read, losses: &mut Losses) -> Value {
         elements.push(Value::Object(map));
         if let Some(label) = &shape.label {
             let mut text = element(&label.id, "text", &label.at, &shape, None);
+            text.insert("opacity".into(), json!((label.opacity * 100.0).round()));
             text.insert("frameId".into(), frame);
             put_words(&mut text, &label.words, Some(&shape.id));
             elements.push(Value::Object(text));
@@ -1732,7 +1663,8 @@ fn style_look(style: &mut String, look: &Look) {
     }
 }
 
-fn style_words(style: &mut String, words: &Words) {
+/// Il testo di una cella: `opacity` non lo tocca, la sua è `textOpacity`.
+fn style_words(style: &mut String, words: &Words, opacity: f64) {
     let font_style = words.bold as u8 | (words.italic as u8) << 1;
     let _ = write!(
         style,
@@ -1743,6 +1675,10 @@ fn style_words(style: &mut String, words: &Words) {
         font_style,
         align_name(words.align),
     );
+    let alpha = words.color.alpha * opacity;
+    if alpha < 1.0 {
+        let _ = write!(style, "textOpacity={};", (alpha * 100.0).round());
+    }
 }
 
 fn style_common(style: &mut String, shape: &Shape, angle: f64) {
@@ -1789,6 +1725,23 @@ fn geometry(at: &Placed) -> String {
         num(at.w),
         num(at.h)
     )
+}
+
+/// La cella `0` è la radice di draw.io: l'oggetto o il livello con quell'id
+/// ne prende un altro, che nessuno ha.
+fn free_root_cell(read: &mut Read) {
+    let ids = read.shapes.iter().map(|shape| &shape.id);
+    let taken: BTreeSet<String> = ids
+        .chain(read.layers.iter().map(|layer| &layer.id))
+        .cloned()
+        .collect();
+    let free = ids::free("0_".to_string(), |id| taken.contains(id));
+    let shapes = read.shapes.iter_mut().map(|shape| &mut shape.id);
+    let layers = read.layers.iter_mut().map(|layer| &mut layer.id);
+    if let Some(root) = shapes.chain(layers).find(|id| *id == "0") {
+        *root = free.clone();
+        read.names.insert(free, "0".to_string());
+    }
 }
 
 /// Una pagina di draw.io, `<diagram>` compreso.
@@ -1851,7 +1804,7 @@ fn drawio_page(read: &Read, name: &str, number: usize, losses: &mut Losses, out:
                 style.push_str("whiteSpace=wrap;html=1;");
                 style_look(&mut style, look);
                 if let Some(label) = &shape.label {
-                    style_words(&mut style, &label.words);
+                    style_words(&mut style, &label.words, label.opacity);
                 }
                 style_common(&mut style, shape, at.angle);
                 cell(
@@ -1869,7 +1822,7 @@ fn drawio_page(read: &Read, name: &str, number: usize, losses: &mut Losses, out:
                 let mut style =
                     "text;html=1;whiteSpace=nowrap;verticalAlign=top;spacing=0;overflow=visible;"
                         .to_string();
-                style_words(&mut style, words);
+                style_words(&mut style, words, shape.opacity);
                 style_common(&mut style, shape, at.angle);
                 cell(
                     out,
@@ -1918,7 +1871,7 @@ fn drawio_page(read: &Read, name: &str, number: usize, losses: &mut Losses, out:
                 }
                 style_look(&mut style, look);
                 if let Some(label) = &shape.label {
-                    style_words(&mut style, &label.words);
+                    style_words(&mut style, &label.words, label.opacity);
                 }
                 style_common(&mut style, shape, 0.0);
                 let mut attrs = String::new();
@@ -1928,7 +1881,7 @@ fn drawio_page(read: &Read, name: &str, number: usize, losses: &mut Losses, out:
                         .enumerate()
                 {
                     let Some(end) = &ends[at] else { continue };
-                    let Some(other) = bound_to(&read.shapes, &end.id) else {
+                    let Some(other) = bound_to(read, &end.id) else {
                         continue;
                     };
                     let _ = write!(attrs, " {key}=\"{}\"", xml_attr(&other.id));
@@ -2006,10 +1959,11 @@ pub(super) fn write(
         }
         Target::Drawio => {
             let mut text = String::from("<mxfile host=\"Fub\" agent=\"Fub\">");
-            for (number, (read, page)) in reads.iter().zip(&file.pages).enumerate() {
+            for (number, (read, page)) in reads.iter_mut().zip(&file.pages).enumerate() {
                 if page.board.is_none() && !read.frames.is_empty() {
                     losses.boards += read.frames.len();
                 }
+                free_root_cell(read);
                 let name = page.board.clone().unwrap_or_else(|| drawing.title.clone());
                 drawio_page(read, &name, number + 1, &mut losses, &mut text);
             }

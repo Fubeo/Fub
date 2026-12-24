@@ -95,10 +95,14 @@ use testo::{da_riscrivere, riscrittura, sul_tracciato_cambiato, testo_cambiato, 
 
 #[path = "differenza_confronto.rs"]
 mod confronto;
+#[path = "differenza_copie.rs"]
+mod copie;
 #[path = "differenza_livelli.rs"]
 mod livelli;
 #[path = "differenza_ordine.rs"]
 mod ordine;
+#[path = "differenza_riscrittura.rs"]
+mod riscrittura_intera;
 #[path = "differenza_scrittura.rs"]
 mod scrittura;
 pub use scrittura::*;
@@ -392,6 +396,7 @@ pub(crate) fn differenza(
         };
     ops.extend(dei_campioni.in_fondo);
     ops.extend(simboli.tolti);
+    let ops = riscrittura_intera::con_gli_id_di_prima(&copia.mappa, ops)?;
     if ops.len() > MAX_DRAWING_OPS {
         return Err(Rifiuto::TroppoGrande);
     }

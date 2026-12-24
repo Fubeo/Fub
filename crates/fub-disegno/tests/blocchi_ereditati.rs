@@ -165,6 +165,26 @@ fn una_riga_non_entra_in_un_livello_bloccato() {
 }
 
 #[test]
+fn una_riga_dentro_una_bloccata_non_si_duplica() {
+    for (attributi, atteso) in [
+        (r#"fub:locked="true""#, Some(DrawingRefusal::Locked)),
+        ("", None),
+    ] {
+        let testo = livello_dentro_un_livello(attributi);
+        let (mut d, _) = apri(&testo);
+        let riga = nodo(&mut d, "l9c0d1e2f");
+        let esito = esegui(&mut d, "layer.duplicate", &[], json!({"ids": [riga]}))
+            .expect("il comando risponde");
+        assert_eq!(esito.refused, atteso, "{attributi}");
+    }
+    // Il livello bloccato stesso si duplica: la copia gli sta accanto, non dentro.
+    let (mut d, _) = apri(&livello_dentro_un_livello(r#"fub:locked="true""#));
+    let riga = nodo(&mut d, "l5e6f7a8b");
+    let esito = esegui(&mut d, "layer.duplicate", &[], json!({"ids": [riga]})).expect("risponde");
+    assert_eq!(esito.refused, None);
+}
+
+#[test]
 fn appiattire_non_perde_un_oggetto_bloccato_di_un_livello_nascosto() {
     let testo = disegno(
         r##"<g id="l1a2b3c4d" fub:layer="Livello 1"><rect id="oa1a1a1a1" x="10" y="10" width="20" height="20" fill="#ff0000"/></g>

@@ -17,6 +17,7 @@
 //! cui si rimanda) diventano id nuovi di Fub, e i prefissi che il frammento
 //! usa si legano sull'elemento.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use vectorcraft_doc::{Document, ForeignAttribute, LayerColor, Node, NodeId, NodeKind, Scaling};
@@ -29,6 +30,21 @@ use crate::id::Specie;
 /// dell'esportazione del motore, più fini dei due della geometria di Fub
 /// perché le curve cotte (angoli tondi, contorni) restino quelle.
 const DECIMALI: u8 = 3;
+
+/// Ciò che un oggetto riscritto porta con sé dal file: il suo id e i suoi
+/// `<title>` e `<desc>`, com'erano scritti.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Pezzo {
+    pub id: Option<String>,
+    pub titoli: String,
+}
+
+/// Gli oggetti di un corpo che c'erano già nel file.
+pub(crate) type Riscritti = HashMap<NodeId, Pezzo>;
+
+/// Il nome che un oggetto dentro il corpo ha per l'esportazione, che ne fa
+/// il suo id: così si ritrova fra gli elementi scritti.
+const SEGNAPOSTO: &str = "fubpezzo";
 
 /// Il documento su cui si esporta un oggetto alla volta: le risorse del
 /// disegno vero (sfumature, motivi, simboli, stili), nessun livello, una
@@ -65,11 +81,17 @@ impl Stampo {
     /// composta in Intersezione di due forme che non si toccano): un `g`
     /// vuoto, riaperto, non diventerebbe un oggetto del motore e la ricetta
     /// resterebbe senza il suo oggetto.
+    ///
+    /// `riscritti` sono `n` e gli oggetti dentro che il file aveva già:
+    /// tengono il loro id e i loro titoli. Uno nascosto va nel corpo con
+    /// `display="none"`; uno che l'esportazione non scrive (una forma che
+    /// ritaglia, un pezzo cotto in un altro) non ha dove metterli.
     pub(crate) fn corpo(
         &mut self,
         n: &Node,
         locale: Affine,
         id: &str,
+        riscritti: &Riscritti,
         nuovo_id: &mut dyn FnMut(Specie) -> Result<String, String>,
     ) -> Result<Option<String>, String> {
         let mut copia = n.clone();
@@ -79,7 +101,10 @@ impl Stampo {
         // scrive la differenza con un `set` (l'esportazione salterebbe un
         // oggetto nascosto).
         copia.visible = true;
-        senza_nomi(&mut copia);
+        let mut nomi = Nomi::default();
+        let dentro = |id: NodeId| riscritti.get(&id).filter(|_| id != n.id);
+        nomi.metti(&mut copia, &dentro);
+        nomi.proprio = riscritti.get(&n.id).map(|p| p.titoli.as_str());
         copia.transform(locale, Scaling::from(true));
         let mut livello = Node::layer(NodeId(u64::MAX), "", LayerColor::Preset(0));
         livello.name = None;
@@ -91,7 +116,11 @@ impl Stampo {
             artboard: Some(0),
             styling: Styling::PresentationAttributes,
             decimals: DECIMALI,
-            object_ids: ObjectIds::Minimal,
+            object_ids: if nomi.pezzi.is_empty() {
+                ObjectIds::Minimal
+            } else {
+                ObjectIds::LayerNames
+            },
             images: ImageMode::Embed,
             minify: true,
             outline_text: true,
@@ -106,7 +135,23 @@ impl Stampo {
         if !pezzi.elementi.iter().any(|e| disegna(e)) {
             return Ok(None);
         }
-        pezzi.elemento(id, nuovo_id).map(Some)
+        let mut corpo = pezzi.elemento(id, &nomi, nuovo_id)?;
+        let mut nascosti = Vec::new();
+        nascosti_dentro(n, &dentro, &mut nascosti);
+        for (nodo, id) in nascosti {
+            // L'esportazione li salta: vanno in fondo al corpo, dove non si
+            // vedono, perché chi li nomina li trovi.
+            let Some(fine) = corpo.strip_suffix("</g>").map(str::len) else {
+                break;
+            };
+            if let Some(mut suo) = self.corpo(nodo, locale, id, riscritti, nuovo_id)? {
+                let tag = inizio(&suo).len();
+                let dove = tag - if suo[..tag].ends_with("/>") { 2 } else { 1 };
+                suo.insert_str(dove, " display=\"none\"");
+                corpo.insert_str(fine, &suo);
+            }
+        }
+        Ok(Some(corpo))
     }
 }
 
@@ -136,14 +181,38 @@ fn senza_stato_vecchio(n: &mut Node) {
     }
 }
 
-/// Toglie i nomi agli oggetti dentro `n`: l'esportazione ne farebbe id.
-fn senza_nomi(n: &mut Node) {
-    if let Some(figli) = n.children_mut() {
-        for c in figli.iter_mut() {
+/// I nomi che gli oggetti dentro un corpo prendono per l'esportazione.
+#[derive(Default)]
+struct Nomi<'a> {
+    /// Il pezzo del segnaposto numero `k`.
+    pezzi: Vec<&'a Pezzo>,
+    /// I titoli dell'oggetto intero.
+    proprio: Option<&'a str>,
+}
+
+impl<'a> Nomi<'a> {
+    /// Dà un segnaposto a ogni oggetto dentro `n` che è in `riscritti`, e
+    /// toglie il nome agli altri: l'esportazione ne farebbe id. La forma che
+    /// ritaglia un gruppo finisce in un `clipPath`, e non ne prende.
+    fn metti(&mut self, n: &mut Node, riscritti: &dyn Fn(NodeId) -> Option<&'a Pezzo>) {
+        let ritaglia = n.clips();
+        for (i, c) in n.children_mut().into_iter().flatten().enumerate() {
             let c = Arc::make_mut(c);
-            c.name = None;
-            senza_nomi(c);
+            let pezzo = riscritti(c.id).filter(|_| !(ritaglia && i == 0));
+            c.name = pezzo.map(|p| {
+                self.pezzi.push(p);
+                format!("{SEGNAPOSTO}{}", self.pezzi.len() - 1)
+            });
+            self.metti(c, riscritti);
         }
+    }
+
+    /// Il numero del segnaposto da cui viene `id`: l'esportazione aggiunge
+    /// `-2`, `-3`… quando scrive un oggetto più volte.
+    fn numero(&self, id: &str) -> Option<usize> {
+        let resto = id.strip_prefix(SEGNAPOSTO)?;
+        let k: usize = resto.split('-').next()?.parse().ok()?;
+        (k < self.pezzi.len()).then_some(k)
     }
 }
 
@@ -199,24 +268,48 @@ impl Pezzi {
     fn elemento(
         mut self,
         id: &str,
+        nomi: &Nomi<'_>,
         nuovo_id: &mut dyn FnMut(Specie) -> Result<String, String>,
     ) -> Result<String, String> {
         // Gli id dell'esportazione diventano id nuovi di Fub: le risorse
-        // `r…`, il resto `o…`.
-        let mut rinomina: Vec<(String, String)> = Vec::new();
+        // `r…`, il resto `o…`. Il primo elemento di un pezzo prende il suo.
+        let mut rinomina: HashMap<String, String> = HashMap::new();
         for vecchio in ids(&self.risorse) {
-            rinomina.push((vecchio, nuovo_id(Specie::Risorsa)?));
+            rinomina.insert(vecchio, nuovo_id(Specie::Risorsa)?);
         }
-        for testo in &self.elementi {
-            for vecchio in ids(testo) {
-                if !rinomina.iter().any(|(v, _)| *v == vecchio) {
-                    rinomina.push((vecchio, nuovo_id(Specie::Oggetto)?));
-                }
+        for vecchio in self.elementi.iter().flat_map(|e| ids(e)) {
+            if nomi.numero(&vecchio).is_none() && !rinomina.contains_key(&vecchio) {
+                rinomina.insert(vecchio, nuovo_id(Specie::Oggetto)?);
             }
         }
-        self.risorse = rinominato(&self.risorse, &rinomina);
-        for e in &mut self.elementi {
-            *e = rinominato(e, &rinomina);
+        let cambiato = |id: &str| rinomina.get(id).cloned();
+        self.risorse = rinominato(&self.risorse, &mut |id, _| Ok(cambiato(id)))?;
+        let mut titoli: HashMap<String, &str> = HashMap::new();
+        titoli.extend(nomi.proprio.map(|t| (vectorcraft_svg::xml_escape(id), t)));
+        let mut dati: HashSet<usize> = HashSet::new();
+        for testo in &mut self.elementi {
+            let nuovo = rinominato(testo, &mut |id, dato| {
+                let Some(k) = nomi.numero(id) else {
+                    return Ok(cambiato(id));
+                };
+                // Il primo elemento di un pezzo è lui; gli altri, che
+                // l'esportazione scrive per lo stesso oggetto, sono nuovi.
+                let pezzo = nomi.pezzi[k];
+                let suo = pezzo.id.as_deref().map(vectorcraft_svg::xml_escape);
+                if !dato {
+                    return Ok(suo);
+                }
+                if !dati.insert(k) {
+                    return nuovo_id(Specie::Oggetto).map(Some);
+                }
+                let suo = match suo {
+                    Some(suo) => suo,
+                    None => nuovo_id(Specie::Oggetto)?,
+                };
+                titoli.insert(suo.clone(), &pezzo.titoli);
+                Ok(Some(suo))
+            })?;
+            *testo = senza_segnaposto(&nuovo);
         }
         let mut legami = String::new();
         let tutto = format!("{}{}", self.risorse, self.elementi.concat());
@@ -241,7 +334,7 @@ impl Pezzi {
                     .unwrap_or(tag.len());
                 let mut fuori = solo.clone();
                 fuori.insert_str(dopo_il_nome, &format!("{id_attr}{legami}"));
-                let fuori = con_gli_id(&fuori, nuovo_id)?;
+                let fuori = con_gli_id(&fuori, &titoli, nuovo_id)?;
                 if nel_formato(&fuori, id) {
                     return Ok(fuori);
                 }
@@ -258,7 +351,7 @@ impl Pezzi {
             fuori.push_str(&self.elementi.concat());
             fuori.push_str("</g>");
         }
-        let fuori = con_gli_id(&fuori, nuovo_id)?;
+        let fuori = con_gli_id(&fuori, &titoli, nuovo_id)?;
         if !nel_formato(&fuori, id) {
             return Err(format!(
                 "il corpo espanso non è un elemento del formato della scena: {}",
@@ -289,8 +382,12 @@ const RISORSE: [&str; 7] = [
 /// sta dentro una risorsa, una `defs`, i metadati o un `foreignObject`, e
 /// gli elementi di un altro namespace; una risorsa fuori da una `defs`
 /// prende l'id di una risorsa.
+///
+/// Dentro ogni elemento il cui id è in `titoli` vanno, per primi, i suoi
+/// titoli.
 fn con_gli_id(
     elemento: &str,
+    titoli: &HashMap<String, &str>,
     nuovo_id: &mut dyn FnMut(Specie) -> Result<String, String>,
 ) -> Result<String, String> {
     let rotto = || "il corpo espanso non si legge".to_string();
@@ -345,6 +442,19 @@ fn con_gli_id(
         } else {
             fuori.push_str(tag);
         }
+        let suoi = (!fermo && !titoli.is_empty())
+            .then(|| attributi(tag).into_iter().find(|(k, _)| k == "id"))
+            .flatten()
+            .and_then(|(_, id)| titoli.get(&id))
+            .filter(|t| !t.is_empty());
+        if let Some(suoi) = suoi {
+            if tag.ends_with("/>") {
+                fuori.truncate(fuori.len() - 2);
+                fuori.push_str(&format!(">{suoi}</{nome}>"));
+            } else {
+                fuori.push_str(suoi);
+            }
+        }
         if !tag.ends_with("/>") {
             aperti.push(
                 fermo
@@ -391,6 +501,92 @@ fn disegna(elemento: &str) -> bool {
         let nome = &nome[..fine];
         !nome.is_empty() && nome != "g" && !nome.starts_with(['/', '!', '?'])
     })
+}
+
+/// Gli oggetti nascosti dentro `n` che il file aveva già, col loro id: i più
+/// in alto, senza la forma che ritaglia.
+fn nascosti_dentro<'a>(
+    n: &'a Node,
+    riscritti: &dyn Fn(NodeId) -> Option<&'a Pezzo>,
+    fuori: &mut Vec<(&'a Node, &'a str)>,
+) {
+    let figli = n.children().into_iter().flatten();
+    for c in figli.skip(usize::from(n.clips())) {
+        match riscritti(c.id).and_then(|p| p.id.as_deref()) {
+            Some(id) if !c.visible => fuori.push((c, id)),
+            _ if !c.visible => {}
+            _ => nascosti_dentro(c, riscritti, fuori),
+        }
+    }
+}
+
+/// Un elemento di un corpo.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Tratto {
+    /// Gli indici dei figli elemento dal primo elemento del corpo (`[0]`);
+    /// un `<title>` o un `<desc>` non conta.
+    pub percorso: Vec<usize>,
+    pub tag: String,
+    pub id: Option<String>,
+    /// I suoi `<title>` e `<desc>`, com'erano scritti.
+    pub titoli: String,
+}
+
+/// Gli elementi di `corpo`, dal primo all'ultimo, coi suoi estranei; `None`
+/// se non si legge.
+pub(crate) fn tratti(corpo: &str) -> Option<Vec<Tratto>> {
+    let mut fuori: Vec<Tratto> = Vec::new();
+    // Gli elementi aperti: il posto in `fuori` e quanti figli hanno già.
+    let mut aperti: Vec<(usize, usize)> = Vec::new();
+    let mut in_cima = 0;
+    let mut i = 0;
+    while let Some(k) = corpo[i..].find('<') {
+        let da = i + k;
+        let resto = &corpo[da..];
+        let salto = [("<!--", "-->"), ("<![CDATA[", "]]>"), ("<?", "?>")]
+            .into_iter()
+            .find(|(inizio, _)| resto.starts_with(inizio));
+        if let Some((_, fine)) = salto {
+            i = da + resto.find(fine)? + fine.len();
+            continue;
+        }
+        i = fine_del_tag(corpo, da)?;
+        if resto.starts_with("</") {
+            aperti.pop()?;
+            continue;
+        }
+        let tag = resto[1..]
+            .split(|c: char| c.is_ascii_whitespace() || c == '/' || c == '>')
+            .next()?;
+        let chiuso = corpo[..i].ends_with("/>");
+        if matches!(tag, "title" | "desc") {
+            if !chiuso {
+                let fine = format!("</{tag}>");
+                i += corpo[i..].find(&fine)? + fine.len();
+            }
+            if let Some((padre, _)) = aperti.last() {
+                fuori[*padre].titoli.push_str(&corpo[da..i]);
+            }
+            continue;
+        }
+        let (mut percorso, n) = match aperti.last_mut() {
+            Some((padre, n)) => (fuori[*padre].percorso.clone(), n),
+            None => (Vec::new(), &mut in_cima),
+        };
+        percorso.push(*n);
+        *n += 1;
+        let (_, attr) = crate::apertura::attributi(corpo, da)?;
+        if !chiuso {
+            aperti.push((fuori.len(), 0));
+        }
+        fuori.push(Tratto {
+            percorso,
+            tag: tag.to_string(),
+            id: attr.into_iter().find(|a| a.nome == "id").map(|a| a.valore),
+            titoli: String::new(),
+        });
+    }
+    aperti.is_empty().then_some(fuori)
 }
 
 /// Il tag d'apertura di un elemento, fino al `>` compreso.
@@ -561,20 +757,74 @@ fn ids(testo: &str) -> Vec<String> {
     fuori
 }
 
-/// `testo` con ogni id di `rinomina` cambiato, dove si dà e dove si rimanda
-/// (`url(#…)`, `href="#…"`).
-fn rinominato(testo: &str, rinomina: &[(String, String)]) -> String {
-    let mut fuori = testo.to_string();
-    for (vecchio, nuovo) in rinomina {
-        for (prima, dopo) in [
-            (format!(" id=\"{vecchio}\""), format!(" id=\"{nuovo}\"")),
-            (format!("#{vecchio})"), format!("#{nuovo})")),
-            (format!("#{vecchio}\""), format!("#{nuovo}\"")),
-            (format!("#{vecchio}'"), format!("#{nuovo}'")),
-        ] {
-            fuori = fuori.replace(&prima, &dopo);
+/// L'id nuovo al posto di uno, e se quello è dove si dà.
+type Rinomina<'a> = dyn FnMut(&str, bool) -> Result<Option<String>, String> + 'a;
+
+/// `testo` con gli id che `cambia` riscrive, dove si dà e dove si rimanda
+/// (`url(#…)`, `href="#…"`), in una passata sola: un id nuovo può essere
+/// uguale a uno di prima. `cambia` riceve l'id e se è dove si dà.
+fn rinominato(testo: &str, cambia: &mut Rinomina<'_>) -> Result<String, String> {
+    const DATO: &str = " id=\"";
+    let mut fuori = String::with_capacity(testo.len());
+    let mut i = 0;
+    while let Some(k) = testo[i..].find([' ', '#']) {
+        let da = i + k;
+        let dato = testo[da..].starts_with(DATO);
+        let (inizio, fini): (usize, &[char]) = if dato {
+            (da + DATO.len(), &['"'])
+        } else if testo[da..].starts_with('#') {
+            (da + 1, &[')', '"', '\''])
+        } else {
+            fuori.push_str(&testo[i..=da]);
+            i = da + 1;
+            continue;
+        };
+        fuori.push_str(&testo[i..inizio]);
+        i = inizio;
+        let Some(fine) = testo[inizio..].find(fini) else {
+            continue;
+        };
+        if let Some(nuovo) = cambia(&testo[inizio..inizio + fine], dato)? {
+            fuori.push_str(&nuovo);
+            i = inizio + fine;
         }
     }
+    fuori.push_str(&testo[i..]);
+    Ok(fuori)
+}
+
+/// `corpo` con gli id di `cambi` dove si danno; chi li nomina resta com'è.
+pub(crate) fn solo_gli_id(corpo: &str, cambi: &HashMap<String, String>) -> String {
+    let mut fuori = String::with_capacity(corpo.len());
+    let mut i = 0;
+    while let Some(k) = corpo[i..].find('<') {
+        let tag = i + k;
+        let id = crate::apertura::attributi(corpo, tag)
+            .and_then(|(_, attr)| attr.into_iter().find(|a| a.nome == "id"));
+        let nuovo = id.and_then(|a| Some((cambi.get(&a.valore)?, a)));
+        let (fin_qui, dopo) = nuovo
+            .as_ref()
+            .map_or((tag + 1, tag + 1), |(_, a)| (a.valore_da, a.valore_a));
+        fuori.push_str(&corpo[i..fin_qui]);
+        fuori.push_str(nuovo.map_or("", |(id, _)| id));
+        i = dopo;
+    }
+    fuori.push_str(&corpo[i..]);
+    fuori
+}
+
+/// `testo` senza i `data-name` che l'esportazione dà a un segnaposto scritto
+/// più volte.
+fn senza_segnaposto(testo: &str) -> String {
+    let nome = format!(" data-name=\"{SEGNAPOSTO}");
+    let mut fuori = String::with_capacity(testo.len());
+    let mut resto = testo;
+    while let Some(i) = resto.find(&nome) {
+        fuori.push_str(&resto[..i]);
+        let dopo = &resto[i + nome.len()..];
+        resto = dopo.find('"').map_or("", |f| &dopo[f + 1..]);
+    }
+    fuori.push_str(resto);
     fuori
 }
 
@@ -593,7 +843,7 @@ mod prove {
         let mut n = 0;
         let e = Pezzi::di(svg)
             .expect("si legge")
-            .elemento("oa1a1a1a1", &mut |s| conta(s, &mut n))
+            .elemento("oa1a1a1a1", &Nomi::default(), &mut |s| conta(s, &mut n))
             .expect("un elemento");
         assert_eq!(
             e,
@@ -607,7 +857,7 @@ mod prove {
         let mut n = 0;
         let e = Pezzi::di(svg)
             .expect("si legge")
-            .elemento("oa1a1a1a1", &mut |s| conta(s, &mut n))
+            .elemento("oa1a1a1a1", &Nomi::default(), &mut |s| conta(s, &mut n))
             .expect("un elemento");
         assert_eq!(
             e,
@@ -620,6 +870,7 @@ mod prove {
         let mut n = 0;
         let e = con_gli_id(
             r##"<g id="oa1a1a1a1"><title>t</title><text x="1"><tspan>a</tspan></text><clipPath><rect/></clipPath><metadata><x:y xmlns:x="urn:x"/></metadata><x:z xmlns:x="urn:x"><path/></x:z><path id="o12345678"/></g>"##,
+            &HashMap::new(),
             &mut |s| conta(s, &mut n),
         )
         .expect("si legge");
@@ -627,7 +878,7 @@ mod prove {
             e,
             r##"<g id="oa1a1a1a1"><title>t</title><text id="o00000001" x="1"><tspan>a</tspan></text><clipPath id="r00000002"><rect/></clipPath><metadata><x:y xmlns:x="urn:x"/></metadata><x:z xmlns:x="urn:x"><path/></x:z><path id="o12345678"/></g>"##
         );
-        assert!(con_gli_id("<g><path/>", &mut |s| conta(s, &mut n)).is_err());
+        assert!(con_gli_id("<g><path/>", &HashMap::new(), &mut |s| conta(s, &mut n)).is_err());
     }
 
     #[test]
@@ -636,7 +887,7 @@ mod prove {
         let mut n = 0;
         let e = Pezzi::di(svg)
             .expect("si legge")
-            .elemento("oa1a1a1a1", &mut |s| conta(s, &mut n))
+            .elemento("oa1a1a1a1", &Nomi::default(), &mut |s| conta(s, &mut n))
             .expect("un elemento");
         assert_eq!(
             e,
@@ -645,7 +896,7 @@ mod prove {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><g><path transform="matrix(1 0 0 1 2 0)" d="M0 0"/></g></svg>"##;
         let e = Pezzi::di(svg)
             .expect("si legge")
-            .elemento("oa1a1a1a1", &mut |s| conta(s, &mut n))
+            .elemento("oa1a1a1a1", &Nomi::default(), &mut |s| conta(s, &mut n))
             .expect("un elemento");
         assert_eq!(
             e,
@@ -654,7 +905,7 @@ mod prove {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><g/></svg>"##;
         let e = Pezzi::di(svg)
             .expect("si legge")
-            .elemento("oa1a1a1a1", &mut |s| conta(s, &mut n))
+            .elemento("oa1a1a1a1", &Nomi::default(), &mut |s| conta(s, &mut n))
             .expect("un elemento");
         assert_eq!(e, r##"<g id="oa1a1a1a1"/>"##);
     }

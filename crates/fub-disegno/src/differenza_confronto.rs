@@ -17,12 +17,14 @@ impl Lavoro<'_> {
         if uguali(b, a) {
             return Ok(());
         }
+        // La forma che ritaglia non è un oggetto del file: si nomina con la parte
+        // del suo `clipPath`, mai col suo id, e neanche il suo stato si scrive.
+        if let Some(e) = self.elemento(a.id).filter(|e| e.ritaglia).cloned() {
+            return self.forma_del_ritaglio(&e, b, a);
+        }
         let b = &self.stato(b, a)?;
         if uguali(b, a) {
             return Ok(());
-        }
-        if let Some(e) = self.elemento(a.id).filter(|e| e.ritaglia).cloned() {
-            return self.forma_del_ritaglio(&e, b, a);
         }
         let radice = self.copia.mappa.e_radice(a.id);
         let livello = matches!(a.kind, NodeKind::Layer { .. })
@@ -601,9 +603,22 @@ impl Lavoro<'_> {
         let (m, con_tratti) = match self.forma_mossa(e, b, a) {
             Some(mossa) => mossa,
             None => {
-                let m = self.adatta(b, a).unwrap_or(Affine::IDENTITY);
-                let mosso = mosso_da(b, m, true)
+                let fissata = self.adatta(b, a);
+                // I due punti di una `<line>` non fissano una matrice sola: come per
+                // le forme del formato basta la similitudine che li porta, e l'angolo
+                // del riquadro, che non si scrive, è quello di dopo.
+                let retta = || {
+                    retta_mossa(b, a)
+                        .filter(|_| e.tag == "line" && !self.punti)
+                        .filter(|m| !vicina_all_identita(*m))
+                };
+                let sulla_retta = fissata.is_none().then(retta).flatten();
+                let m = fissata.or(sulla_retta).unwrap_or(Affine::IDENTITY);
+                let mut mosso = mosso_da(b, m, true)
                     .ok_or_else(|| no("l'oggetto non si muove con una matrice"))?;
+                if sulla_retta.is_some() {
+                    mosso.bbox_angle = a.bbox_angle;
+                }
                 (m, mosso)
             }
         };

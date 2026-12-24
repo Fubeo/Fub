@@ -293,7 +293,7 @@ impl Lavoro<'_> {
         let attrs = self.attributi_del_livello(l, None)?;
         self.add.push(json!({
             "op": "add", "parent": "#root", "pos": pos,
-            "elem": { "tag": "g", "attrs": attrs, "children": [] },
+            "elem": { "tag": "g", "attrs": attrs, "children": self.titoli_del_nuovo(l, dopo) },
         }));
         Ok(())
     }
@@ -384,12 +384,17 @@ impl Lavoro<'_> {
 
     /// Il nome di un livello nuovo. Duplica livello nomina la copia «X copy»
     /// col nome del livello nel motore, che per un livello di Fub è il suo
-    /// id: la copia prende il nome che si vede, `fub:layer`, con « copia».
+    /// id: la copia prende il nome che si vede, `fub:layer`, con « copia». Un
+    /// sottolivello copiato dentro di lui tiene il suo nome e basta.
     pub(super) fn nome_della_copia(&self, nome: &str) -> String {
-        let mappa = &self.copia.mappa;
-        nome.strip_suffix(" copy")
-            .and_then(|id| mappa.dell_id(id))
-            .and_then(|i| mappa.elementi()[i].livello.as_deref())
-            .map_or_else(|| nome.to_string(), |vero| format!("{vero} copia"))
+        let vero = |id: &str| {
+            let mappa = &self.copia.mappa;
+            mappa.elementi()[mappa.dell_id(id)?].livello.as_deref()
+        };
+        let copia = nome.strip_suffix(" copy").and_then(vero);
+        copia
+            .map(|vero| format!("{vero} copia"))
+            .or_else(|| vero(nome).map(str::to_string))
+            .unwrap_or_else(|| nome.to_string())
     }
 }

@@ -42,7 +42,8 @@ Duplica livello (`layer.duplicate`) copia le righe di `ids`: la copia va subito
 sopra l'originale, come livello del file, col nome «… copia» e i suoi oggetti
 (`differenza_livelli.rs`, `livello_nuovo`). Anche un livello bloccato si copia: la copia
 nasce sbloccata, prende gli oggetti e si blocca con un `set` alla fine, perché
-la scena non mette niente in un livello bloccato. Sposta righe (`layer.move`,
+la scena non mette niente in un livello bloccato; per la stessa ragione una riga
+che sta dentro un livello o un gruppo bloccato non si duplica (`Locked`). Sposta righe (`layer.move`,
 `ids`, `target`, `place` sopra, sotto o dentro, `copy`) e Riordina
 (`node.move`) spostano righe nella scena; come in VectorCraft un livello o un
 gruppo bloccato non prende niente e una riga non va dentro se stessa
@@ -75,7 +76,12 @@ vuoto rifiuta `Empty`; uno con in cima un gruppo, un'immagine o un testo
 `Unsupported`; uno bloccato `Locked` (`famiglie/livelli.rs`,
 `livello_che_ritaglia`). Duplica livello di un livello che ritaglia scrive la
 copia con un `clipPath` privato suo, con la copia della forma
-(`ritaglio_del_livello_nuovo`), come in VectorCraft. Nel client la voce sta nel
+(`ritaglio_del_livello_nuovo`), come in VectorCraft. Il `clipPath` tiene soltanto
+la geometria della forma: spostarla o cambiarne i punti riscrive quella, mentre
+opacità, colore, visibilità o blocco non hanno un posto lì. In un gruppo fanno
+riscrivere la maschera intera con la sua [ricetta](disegno.md#la-ricetta), che li
+tiene ([Un gruppo riscritto intero](disegno-strumenti.md#un-gruppo-riscritto-intero)); in un livello, che non ha ricetta, il
+comando rifiuta `Unsupported` (`forma_del_ritaglio`). Nel client la voce sta nel
 menu dei livelli, con «Crea» o «Rilascia» secondo il `clip-path` del livello,
 spenta su un livello vuoto o bloccato; con un gruppo scelto da solo la voce è
 del gruppo, come in VectorCraft, spenta su un gruppo vuoto. Imposta livello corrente e Individua oggetto sono del

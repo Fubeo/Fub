@@ -199,10 +199,10 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
     testi_verticali(&mappa, &mut documento);
     angoli_dei_riquadri(&mappa, &mut documento);
     crate::ricetta::nomi_di_ruolo(&ricette, &mut documento);
-    mappa.testi_bloccati(testo, &scena.items, &mut documento);
+    mappa.ricette = ricette;
+    mappa.leggi_il_resto(testo, &scena.items, &mut documento);
     mappa.lega_le_facce(&documento);
     mappa.lega_i_ritagli(&documento);
-    mappa.ricette = ricette;
     campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
     let guide = crate::guide::leggi(testo, &scena.items, base, &mappa, &tavole, &mut documento);
     perdite::classifica(&mut perdite, testo, &scena.items, &mappa);
@@ -440,10 +440,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
             valore(&attr, "fill-rule").map_or(evenodd_genitore, |r| r.trim() == "evenodd");
         let opacita = ["fill-opacity", "stroke-opacity"].map(|k| valore(&attr, k));
         let velati = crate::mappa::velati(opacita, velati);
-        let propria = match valore(&attr, "transform") {
-            Some(t) => leggi_trasformazione(t),
-            None => Some(Affine::IDENTITY),
-        };
+        let propria = crate::mappa::propria(&attr);
         let stile_con_transform = valore(&attr, "style").is_some_and(|s| s.contains("transform"));
         let propria = if stile_con_transform { None } else { propria };
         let ctm = match (ctm_genitore, propria) {
@@ -486,6 +483,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 evenodd,
                 velati,
                 opacita: opacita.map(|v| v.map(str::to_string)),
+                scritti: crate::mappa::scritti(e.role, &attr),
             });
         }
         // La forma di un `clipPath` privato: la scena non scende in una
@@ -506,10 +504,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     nome: String::new(),
                     livello: None,
                     genitore: Some(k),
-                    propria: match valore(&a, "transform") {
-                        Some(t) => leggi_trasformazione(t),
-                        None => Some(Affine::IDENTITY),
-                    },
+                    propria: crate::mappa::propria(&a),
                     ctm_genitore: None,
                     bloccato: false,
                     nascosto: false,
@@ -524,6 +519,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     evenodd: false,
                     velati: [false; 2],
                     opacita: [None, None],
+                    scritti: Vec::new(),
                 });
             }
         }
@@ -1203,7 +1199,7 @@ pub(crate) fn valore<'a>(attr: &'a [Attributo], nome: &str) -> Option<&'a str> {
 }
 
 /// Le entità XML sciolte (le cinque predefinite e i riferimenti numerici).
-fn sciogli(s: &str) -> String {
+pub(crate) fn sciogli(s: &str) -> String {
     if !s.contains('&') {
         return s.to_string();
     }
