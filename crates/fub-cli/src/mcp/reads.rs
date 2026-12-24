@@ -7,9 +7,10 @@
 //! documento che il comando leggerà davvero, e lo si giudica con
 //! [`Access::check_read`]. Chi legge tutto il vault non paga niente.
 
-use fub_abi::rules::path_policy;
+use fub_abi::rules::{media, path_policy};
 use fub_abi::{
-    document_named, DocId, DocumentNamed, IndexQuery, IndexResult, LinkTarget, PluginError,
+    document_named, DocId, DocumentNamed, EntryKind, IndexQuery, IndexResult, LinkTarget,
+    PluginError,
 };
 use serde_json::{json, Value};
 
@@ -47,9 +48,10 @@ pub fn check_new_name(access: &Access, name: Option<&str>) -> Result<(), Failure
     access.check_new(id.as_str())
 }
 
-/// Una lavagna per i comandi `canvas.*`, che leggono anche le maiuscole.
+/// Una lavagna per i comandi `canvas.*`, che leggono anche le maiuscole: la
+/// regola è quella della specie di un file ([`media::kind_of`]).
 pub fn is_canvas(doc: &DocId) -> bool {
-    doc.as_str().to_ascii_lowercase().ends_with(".canvas")
+    media::kind_of(doc, &["canvas".to_string()]) == EntryKind::Document
 }
 
 /// Il documento che un comando che legge troverà per `given`: chi legge tutto
