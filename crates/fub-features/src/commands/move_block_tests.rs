@@ -483,3 +483,280 @@ fn move_block_internal_links_keep_pointing_at_the_source_note() {
     assert_eq!(text(&host, "Riunione.md"), source);
     assert_eq!(text(&host, "Progetto.md"), DEST);
 }
+
+/// Le specie di blocco il cui `^id` sta su una riga sua, e il blocco che le
+/// precede: è lui che riceverebbe l'id se restasse indietro.
+const OWN_LINE_ID: [(&str, &str); 6] = [
+    ("la tabella", "| a | b |\n| --- | --- |\n| 1 | 2 |"),
+    ("il codice", "```\ncodice\n```"),
+    ("la citazione", "> citata"),
+    ("la riga", "---"),
+    ("il paragrafo", "Testo qualunque."),
+    ("l'elenco di una voce", "- sola"),
+];
+
+/// Il `^id` su una riga sua è del blocco: lo segue, e i link delle altre note
+/// con lui. Rimasto indietro sarebbe del paragrafo di sopra, e i link
+/// porterebbero lì.
+#[test]
+fn move_block_from_the_caret_takes_the_id_on_its_own_line() {
+    for (what, block) in OWN_LINE_ID {
+        for eol in ["\n", "\r\n"] {
+            let source = format!("Prima.\n\n{block}\n\n^mio\n\nDopo.\n").replace('\n', eol);
+            let other = "Vedi [[Riunione#^mio]].\n";
+            let notes = [
+                ("Riunione.md", source.as_str()),
+                ("Progetto.md", DEST),
+                ("Altra.md", other),
+            ];
+            let start = source.find(&block.replace('\n', eol)).unwrap();
+            // Il cursore nel blocco, o sulla riga dell'id.
+            for caret in [start + 1, source.find("^mio").unwrap() + 2] {
+                let mut host = vault(&notes).with_backlink("Riunione.md", &["Altra.md"]);
+                host.set_active(Some("Riunione.md"));
+                host.set_caret(Some(caret));
+                let outcome = apply(&mut host, json!({ "to": "Progetto.md", "leave": "none" }));
+                assert_eq!(
+                    text(&host, "Riunione.md"),
+                    format!("Prima.{eol}{eol}Dopo.{eol}"),
+                    "{what}: l'id non resta alla nota"
+                );
+                assert_eq!(
+                    text(&host, "Progetto.md"),
+                    format!("{DEST}\n{block}\n\n^mio\n"),
+                    "{what}: l'id arriva col blocco"
+                );
+                assert_eq!(text(&host, "Altra.md"), "Vedi [[Progetto#^mio]].\n");
+                undo(&mut host, &outcome);
+                assert_eq!(text(&host, "Riunione.md"), source, "{what}");
+                assert_eq!(text(&host, "Progetto.md"), DEST, "{what}");
+                assert_eq!(text(&host, "Altra.md"), other, "{what}");
+            }
+        }
+    }
+}
+
+/// Lo stesso quando l'intervallo lo dà chi chiama e si ferma al blocco; la
+/// trasclusione lasciata al suo posto nomina quell'id, non uno nuovo.
+#[test]
+fn move_block_a_given_range_takes_its_id_line_too() {
+    let table = OWN_LINE_ID[0].1;
+    let source = format!("Prima.\n\n{table}\n\n^mio\n\nDopo.\n");
+    let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(&source, table), "text": table, "to": "Progetto.md", "leave": "embed" }),
+    );
+    assert_eq!(
+        text(&host, "Riunione.md"),
+        "Prima.\n\n![[Progetto#^mio]]\n\nDopo.\n"
+    );
+    assert_eq!(
+        text(&host, "Progetto.md"),
+        format!("{DEST}\n{table}\n\n^mio\n")
+    );
+}
+
+/// L'id di un elenco è dell'elenco: una sua voce che se ne va lo lascia dov'è.
+#[test]
+fn move_block_an_item_leaves_the_id_of_its_list() {
+    let source = "Prima.\n\n- una\n- due\n\n^elenco\n";
+    for item in ["una", "due"] {
+        let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+        host.set_active(Some("Riunione.md"));
+        host.set_caret(Some(source.find(item).unwrap()));
+        apply(&mut host, json!({ "to": "Progetto.md", "leave": "none" }));
+        assert_eq!(
+            text(&host, "Progetto.md"),
+            format!("{DEST}\n- {item}\n"),
+            "la voce da sola"
+        );
+        let left = text(&host, "Riunione.md");
+        assert!(left.ends_with("\n\n^elenco\n"), "{left}");
+    }
+}
+
+/// Un blocco rientrato prende il suo id come gli altri: lo span del modello
+/// comincia dopo il rientro, l'intervallo a inizio riga.
+#[test]
+fn move_block_an_indented_block_takes_its_id_line_too() {
+    for (block, moved) in [(" > cit", "> cit"), ("    codice", "    codice")] {
+        let source = format!("Prima.\n\n{block}\n\n^mio\n\nDopo.\n");
+        let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+        let outcome = apply(
+            &mut host,
+            json!({ "doc": "Riunione.md", "at": at(&source, block), "text": block, "to": "Progetto.md", "leave": "none" }),
+        );
+        assert_eq!(text(&host, "Riunione.md"), "Prima.\n\nDopo.\n", "{block}");
+        let there = text(&host, "Progetto.md");
+        assert!(there.contains(moved), "{there}");
+        assert!(there.ends_with("\n\n^mio\n"), "{there}");
+        undo(&mut host, &outcome);
+        assert_eq!(text(&host, "Riunione.md"), source);
+    }
+}
+
+/// Tutti gli id scritti da soli sotto un blocco vanno con lui: uno rimasto
+/// passerebbe al blocco di sopra. Vale dal blocco e da ognuna di quelle righe.
+#[test]
+fn move_block_every_id_line_below_the_block_goes_along() {
+    for (block, ids) in [
+        ("> cit", "^mio\n\n^due"),
+        ("Testo ^uno", "^mio"),
+        ("Testo ^uno", "^mio\n\n^due"),
+        ("# Titolo", "^mio"),
+    ] {
+        let source = format!("Prima.\n\n{block}\n\n{ids}\n\nDopo.\n");
+        let mut carets = vec![source.find(block).unwrap() + 1];
+        carets.extend(source.match_indices('^').map(|(at, _)| at + 1));
+        for caret in carets {
+            let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+            host.set_active(Some("Riunione.md"));
+            host.set_caret(Some(caret));
+            apply(&mut host, json!({ "to": "Progetto.md", "leave": "none" }));
+            assert_eq!(
+                text(&host, "Riunione.md"),
+                "Prima.\n\nDopo.\n",
+                "{source:?} da {caret}"
+            );
+            assert_eq!(
+                text(&host, "Progetto.md"),
+                format!("{DEST}\n{block}\n\n{ids}\n")
+            );
+        }
+    }
+    // È sempre un blocco solo: la trasclusione nomina il suo primo id.
+    let source = "Prima.\n\n> cit\n\n^mio\n\n^due\n";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, "> cit"), "to": "Progetto.md", "leave": "embed" }),
+    );
+    assert_eq!(text(&host, "Riunione.md"), "Prima.\n\n![[Progetto#^mio]]\n");
+    // Una voce lascia all'elenco tutti i suoi.
+    let source = "Prima.\n\n- una\n- due\n\n^mio\n\n^due\n";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, "- due"), "to": "Progetto.md", "leave": "none" }),
+    );
+    assert_eq!(text(&host, "Progetto.md"), format!("{DEST}\n- due\n"));
+}
+
+/// Una selezione più vecchia della nota non nomina più il suo blocco: si
+/// rifiuta, e niente si scrive.
+#[test]
+fn move_block_a_selection_older_than_the_note_is_refused() {
+    for (start, chosen) in [(8, "Vecchio"), (400, "Vecchio"), (400, "")] {
+        let source = "Prima.\n\nSecondo.\n";
+        let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+        host.set_active(Some("Riunione.md"));
+        host.set_selection(start, chosen);
+        let error = invoke(&mut host, json!({ "to": "Progetto.md" }), InvokeMode::Apply)
+            .expect_err("la nota è cambiata");
+        let PluginError::Conflict(Text::Message(message)) = &error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(message.key, E_BLOCK_CHANGED);
+        assert_eq!(text(&host, "Riunione.md"), source);
+        assert_eq!(text(&host, "Progetto.md"), DEST);
+    }
+}
+
+/// Una riga di soli spazi sotto l'ultima voce non è sua: resta fra l'elenco e
+/// il suo id, che non si attacca alla voce di sopra, e non arriva di là.
+#[test]
+fn move_block_an_item_leaves_the_blank_line_before_the_id_of_its_list() {
+    let source = "- a\n- b\n \n^l\n";
+    for (leave, stays, arrives) in [
+        ("none", "- a\n \n^l\n", "- b\n"),
+        ("link", "- a\n- [[Progetto]]\n \n^l\n", "- b\n"),
+        ("embed", "", ""),
+    ] {
+        for block in [None, Some("- b"), Some("- b\n "), Some("- b\n \n")] {
+            let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+            host.set_active(Some("Riunione.md"));
+            host.set_caret(Some(source.find("- b").unwrap() + 2));
+            let mut args = json!({ "to": "Progetto.md", "leave": leave });
+            if let Some(block) = block {
+                args["at"] = at(source, block);
+                args["text"] = json!(block);
+            }
+            let outcome = apply(&mut host, args);
+            let (here, there) = (text(&host, "Riunione.md"), text(&host, "Progetto.md"));
+            if leave == "embed" {
+                // L'id nuovo è della voce, quello dell'elenco resta dov'era.
+                let id = there.trim_end().rsplit_once(" ^").expect("un id").1;
+                assert_eq!(there, format!("{DEST}\n- b ^{id}\n"), "{block:?}");
+                assert_eq!(here, format!("- a\n- ![[Progetto#^{id}]]\n \n^l\n"));
+            } else {
+                assert_eq!(here, stays, "{leave} {block:?}");
+                assert_eq!(there, format!("{DEST}\n{arrives}"), "{leave} {block:?}");
+            }
+            undo(&mut host, &outcome);
+            assert_eq!(text(&host, "Riunione.md"), source);
+        }
+    }
+}
+
+/// Dal cursore un blocco rientrato si trova da ogni punto della sua riga, il
+/// rientro compreso, e in testa alla nota anche da prima del segno d'ordine
+/// dei byte. Il codice rientrato resta codice: il rientro va con lui.
+#[test]
+fn move_block_the_caret_finds_an_indented_block_and_the_one_after_the_bom() {
+    for (source, block, moved, left) in [
+        (
+            "Prima.\n\n    codice\n\nDopo.\n",
+            "    codice",
+            "    codice",
+            "Prima.\n\nDopo.\n",
+        ),
+        (
+            "Prima.\n\n > cit\n\nDopo.\n",
+            " > cit",
+            "> cit",
+            "Prima.\n\nDopo.\n",
+        ),
+        (
+            "Prima.\n\n  Testo\n\nDopo.\n",
+            "  Testo",
+            "Testo",
+            "Prima.\n\nDopo.\n",
+        ),
+        ("Prima.\n\n - a\n - b\n", " - a", "- a", "Prima.\n\n - b\n"),
+        ("Prima.\n\n - a\n - b\n", " - b", "- b", "Prima.\n\n - a\n"),
+        (
+            "\u{feff}Uno.\n\nDue.\n",
+            "\u{feff}Uno.",
+            "Uno.",
+            "\u{feff}Due.\n",
+        ),
+        (
+            "\u{feff}  Uno.\n\nDue.\n",
+            "\u{feff}  Uno.",
+            "Uno.",
+            "\u{feff}Due.\n",
+        ),
+    ] {
+        let start = source.find(block).unwrap();
+        for caret in (start..=start + block.len()).filter(|&at| source.is_char_boundary(at)) {
+            let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+            host.set_active(Some("Riunione.md"));
+            host.set_caret(Some(caret));
+            let outcome = invoke(
+                &mut host,
+                json!({ "to": "Progetto.md", "leave": "none" }),
+                InvokeMode::Apply,
+            )
+            .unwrap_or_else(|error| panic!("{source:?} da {caret}: {error:?}"));
+            assert_eq!(text(&host, "Riunione.md"), left, "{source:?} da {caret}");
+            assert_eq!(
+                text(&host, "Progetto.md"),
+                format!("{DEST}\n{moved}\n"),
+                "{source:?} da {caret}"
+            );
+            undo(&mut host, &outcome);
+            assert_eq!(text(&host, "Riunione.md"), source);
+        }
+    }
+}

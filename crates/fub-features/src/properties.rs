@@ -826,6 +826,24 @@ mod tests {
         }
     }
 
+    /// La lista nuova si calcola su quella letta: se un altro ci aggiunge un
+    /// alias nel frattempo, il suo non si perde.
+    #[test]
+    fn an_alias_does_not_replace_the_one_written_while_the_note_is_read() {
+        use fub_abi::traits::{CommandProvider, VaultRead};
+        let new = "---\naliases: [Immanuel, Il filosofo]\n---\n";
+        let mut host = crate::note_types::vault(&[("Kant.md", "---\naliases: [Immanuel]\n---\n")]);
+        host.rewritten_by_others_once_read("Kant.md", new);
+        let answer = PropertiesCommands.invoke(
+            NOTES_ALIAS_ADD,
+            serde_json::json!({ "doc": "Kant.md", "alias": "Emanuele" }),
+            fub_abi::command::InvokeMode::Apply,
+            &mut host,
+        );
+        assert_eq!(host.read_document(&DocId::new("Kant.md")).unwrap(), new);
+        assert!(matches!(answer, Err(PluginError::Conflict(_))));
+    }
+
     #[test]
     fn serializes_empty_holds_the_delimiters() {
         let s = serialize_block(&serde_json::Map::new()).unwrap();

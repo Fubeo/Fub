@@ -40,13 +40,15 @@
 //!
 //! | misura | conto |
 //! |---|---|
-//! | `vault.replace` su 2000 note, 3 combaciano | **2003 letture**, 119 019 byte |
-//! | idem su 1000 note | 1003 letture, 59 019 byte |
+//! | `vault.replace` su 2000 note, 3 combaciano | **2006 letture**, 121 076 byte |
+//! | idem su 1000 note | 1006 letture, 60 076 byte |
 //! | ricostruzione di 200 documenti con uno snapshot ciascuno | **200 letture** |
 //! | idem con `meta.json` di prima delle impronte registrate | **400 letture**, 20 290 byte |
 //!
-//! 2003 = una lettura per nota, più una per ogni nota che entra nel piano
-//! (`document_revision`, che è la base della modifica). 200 = un `meta.json` per
+//! 2006 = una lettura per nota, più due per ogni nota che entra nel piano: la
+//! revisione che fa da base alla modifica, e poi il testo su cui si contano gli
+//! edit, letto **dopo** di lei perché una nota cambiata nel mezzo sia un
+//! conflitto. 200 = un `meta.json` per
 //! cartella e nessuno snapshot aperto; 400 = anche lo snapshot, ma una volta
 //! sola: nessun blob si apre due volte.
 
@@ -90,7 +92,7 @@ fn replace(host: &mut MemoryHost, mode: InvokeMode) {
 }
 
 /// **Il numero della riga 0040**: senza `docs`, `vault.replace` apre ogni nota
-/// del vault, e apre una seconda volta quelle che entrano nel piano.
+/// del vault, e altre due volte quelle che entrano nel piano.
 ///
 /// L'uguaglianza è esatta apposta. Una soglia direbbe «non troppe» e resterebbe
 /// verde a qualunque cosa succeda sotto; un'uguaglianza dice **quante**, e
@@ -98,9 +100,9 @@ fn replace(host: &mut MemoryHost, mode: InvokeMode) {
 /// riscrivere il numero — che è esattamente il momento in cui deve leggere il
 /// resto di questo file.
 ///
-/// *Provato in rosso* costruendo la base della modifica dal sorgente già letto
-/// (`Revision::of(&source)` al posto di `host.document_revision(&doc)`): 2000
-/// letture invece di 2003.
+/// *Provato in rosso* chiedendo la revisione dopo il testo, senza rileggerlo:
+/// 2003 letture invece di 2006, e una nota cambiata fra le due domande si
+/// scriveva coi punti del testo vecchio.
 #[test]
 fn replace_opens_every_notes_in_the_vault() {
     let mut host = vault(NOTE, 3);
@@ -110,8 +112,8 @@ fn replace_opens_every_notes_in_the_vault() {
     let (count, _byte) = host.read_totals();
     assert_eq!(
         count,
-        NOTE + 3,
-        "attese una lettura per nota più una per ciascuna delle tre che entrano nel piano"
+        NOTE + 2 * 3,
+        "attese una lettura per nota più due per ciascuna delle tre che entrano nel piano"
     );
 }
 

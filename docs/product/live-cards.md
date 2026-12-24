@@ -204,6 +204,11 @@ dopo, non tocca niente e lo dice). Andata e ritorno danno lo stesso testo.
   - Il resto è una scheda di testo col suo Markdown com'è scritto.
   - Un blocco toccato dalla selezione va intero (non quello di una riga al cui
     inizio finisce), fra due selezioni resta; l'avviso conta le schede.
+  - Un `^id` da solo sulla riga sotto il blocco (o più d'uno, di fila) va nella
+    sua scheda, che è allora di testo anche per un embed. L'id di un elenco è
+    dell'elenco intero: va con l'ultima voce se si scelgono tutte, anche una
+    per una, altrimenti resta lì.
+  - Se fra i byte della scelta ora c'è altro, non si porta niente e lo dice.
 - **Trascinare** un blocco su una lavagna aperta a lato lo porta lì, a
   destra di ciò che la lavagna ha: il riquadro si accende col bordo
   dell'accento e il cartellino dice «Porta sulla lavagna «…»». Con

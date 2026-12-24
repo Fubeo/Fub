@@ -205,7 +205,7 @@ fn move_folder(
         )));
     }
 
-    warnings.extend(super::relink::rewrite_property_links(host, &found, &moved));
+    warnings.extend(super::relink::rewrite_property_links(host, &found, &moved).failures);
 
     let mut origin = vec![from.to_string()];
     origin.extend(tree.folders.iter().cloned());

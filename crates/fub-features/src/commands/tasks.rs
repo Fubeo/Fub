@@ -90,19 +90,19 @@ pub(super) fn notes_task_toggle(
         }
     };
 
-    // Chi dice quale revisione ha letto la confronta **prima** di tutto: con una
-    // nota cambiata, la posizione può non nominare più un compito, e l'errore
-    // giusto è «la nota è cambiata», non «qui non c'è un compito». Il confronto
-    // si rifà più sotto sulla revisione su cui il formato ha calcolato le spunte,
-    // per una nota che cambia nel frattempo.
-    if let Some(expected) = args.text(A_REVISION) {
-        if host.document_revision(&doc)?.0 != expected {
-            return Err(PluginError::Conflict(one(
-                AND_TASK_CHANGED,
-                A_DOC,
-                doc.as_str(),
-            )));
-        }
+    // La revisione si chiede **prima** del modello: tutto ciò che segue vale per
+    // quella, e una nota che un altro cambia nel frattempo è un conflitto. Chi
+    // dice quale revisione ha letto (la vista dei compiti, un recinto) la
+    // confronta qui: con una nota cambiata la posizione può non nominare più un
+    // compito, e l'errore giusto è «la nota è cambiata», non «qui non c'è un
+    // compito».
+    let changed = || PluginError::Conflict(one(AND_TASK_CHANGED, A_DOC, doc.as_str()));
+    let revision = host.document_revision(&doc)?;
+    if args
+        .text(A_REVISION)
+        .is_some_and(|expected| revision.0 != expected)
+    {
+        return Err(changed());
     }
 
     let model = host.read_model(&doc)?;
@@ -134,15 +134,14 @@ pub(super) fn notes_task_toggle(
     });
 
     // Il simbolo lo scrive il formato: qui si decide soltanto la direzione.
-    // Ogni risposta porta la revisione su cui è stata calcolata, e devono
-    // essere tutte la stessa: un file cambiato fra due domande è un conflitto,
-    // non una spunta scritta su due versioni diverse.
-    let mut base: Option<Revision> = None;
+    // Ogni risposta porta la revisione su cui è stata calcolata, e deve essere
+    // quella del modello che ha dato le posizioni: un file cambiato fra due
+    // domande è un conflitto, non una spunta sul compito sbagliato.
     let mut edits = Vec::with_capacity(markers.len());
     let mut done = false;
     // Il sorgente serve solo se si spunta qualcosa: è lì che sta la regola di
-    // una ricorrenza. Lo si legge una volta, e deve essere della revisione su
-    // cui il formato ha calcolato le spunte.
+    // una ricorrenza. Lo si legge una volta, prima delle spunte: se è più nuovo
+    // della revisione, lo sono anche loro.
     let recurring = if markers.iter().any(|m| m.symbol.is_none()) {
         let source = host.read_document(&doc)?;
         let locale = host.user_locale();
@@ -159,16 +158,8 @@ pub(super) fn notes_task_toggle(
         let request = host
             .task_state_edit(&doc, marker, to_done)?
             .ok_or_else(|| crate::formats::unsupported(&doc))?;
-        match &base {
-            Some(base) if *base != request.base => {
-                return Err(PluginError::Conflict(one(
-                    AND_TASK_CHANGED,
-                    A_DOC,
-                    doc.as_str(),
-                )));
-            }
-            Some(_) => {}
-            None => base = Some(request.base),
+        if request.base != revision {
+            return Err(changed());
         }
         // Un compito ricorrente che si spunta lascia sopra di sé il prossimo,
         // come fa Tasks: la riga fatta resta dov'era, con la sua storia.
@@ -178,31 +169,6 @@ pub(super) fn notes_task_toggle(
             }
         }
         edits.extend(request.edits);
-    }
-    let revision = match base {
-        Some(base) => base,
-        None => host.document_revision(&doc)?,
-    };
-    // Chi ha letto la nota prima di chiedere la spunta (la vista dei compiti, un
-    // recinto) dice quale revisione ha letto: se la nota non è più quella, la
-    // posizione può nominare un altro compito, e non si scrive niente. È il
-    // controllo e la scrittura nello stesso passo: l'edit qui sotto porta questa
-    // stessa revisione, e l'host lo rifiuta se il file cambia ancora.
-    if let Some(expected) = args.text(A_REVISION) {
-        if revision.0 != expected {
-            return Err(PluginError::Conflict(one(
-                AND_TASK_CHANGED,
-                A_DOC,
-                doc.as_str(),
-            )));
-        }
-    }
-    if recurring.is_some() && host.document_revision(&doc)? != revision {
-        return Err(PluginError::Conflict(one(
-            AND_TASK_CHANGED,
-            A_DOC,
-            doc.as_str(),
-        )));
     }
     let request = EditRequest::new(revision, edits);
     let summary = one(

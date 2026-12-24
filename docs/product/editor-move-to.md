@@ -16,7 +16,8 @@ Lo fa il comando del nucleo `note.block.move`
 (`crates/fub-features/src/commands/move_block.rs`), con i byte del blocco e
 il testo letto lì: se la nota è cambiata e fra quei byte c'è altro, non si
 muove niente. Il blocco arriva con gli a capo della nota d'arrivo e senza il
-rientro che aveva in un elenco; una voce entra nell'elenco che chiude la nota.
+rientro che aveva in un elenco (un codice rientrato lo tiene, o sarebbe testo);
+una voce entra nell'elenco che chiude la nota.
 Al posto del blocco il link è `[[Progetto]]`, o `[[Progetto#^id]]` se il
 blocco ha un id; una voce d'elenco tiene il suo segno (`- [[Progetto]]`), non
 la casella. La trasclusione è `![[Progetto#^id]]`: un blocco senza id ne
@@ -29,6 +30,11 @@ un disco pieno lasciano tutte le note com'erano, e il messaggio lo dice. La
 notifica «Spostato in fondo a «Progetto». Qui resta il link.» ha «Annulla»,
 che rimette tutte le note in un passo, oppure non tocca niente se una è
 cambiata dopo.
+
+Un `^id` scritto da solo sulla riga sotto il blocco (una tabella, un codice,
+una citazione) si sposta con lui, e così quelli di fila sotto al primo: non
+passano al blocco di sopra. L'id di un elenco è dell'elenco intero, e una voce
+sola lo lascia lì.
 
 **I link seguono il blocco.** Un id (`^abc123`) e un titolo restano col
 blocco, e i link wiki che li nominano nella nota di partenza, in quella

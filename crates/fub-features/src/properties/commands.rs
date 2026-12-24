@@ -862,6 +862,9 @@ fn add_alias(
     if alias.is_empty() {
         return Err(PluginError::BadArgs(Text::key(E_EMPTY_KEY)));
     }
+    // La lista si calcola su questa revisione: se un altro ci scrive prima di
+    // noi è un conflitto, non il suo alias perso.
+    let revision = host.document_revision(&doc)?;
     let model = host.read_model(&doc)?;
     let key =
         if model.frontmatter.0.get(ALIASES).is_none() && model.frontmatter.0.get(ALIAS).is_some() {
@@ -889,7 +892,7 @@ fn add_alias(
     rewrite(
         key,
         &None,
-        None,
+        Some(&revision.0),
         host,
         &doc,
         mode,

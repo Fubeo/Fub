@@ -20,10 +20,11 @@
 
 use super::move_block::{
     blocks_in, caret_range, eol_of, fresh_id, given_bytes, insertion, is_item, read, reference,
-    request_of, IdPlace, Read, E_BLOCK_DIRTY, E_BLOCK_NOT_FOUND, E_BLOCK_NO_CARET, E_BLOCK_RANGE,
+    request_of, IdPlace, Read, E_BLOCK_CHANGED, E_BLOCK_DIRTY, E_BLOCK_NOT_FOUND, E_BLOCK_NO_CARET,
+    E_BLOCK_RANGE,
 };
 use super::*;
-use crate::source_lines::line_range;
+use crate::source_lines::{line_range, with_own_id};
 
 use fub_abi::command::{AppliedPlan, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
@@ -101,6 +102,7 @@ pub(super) fn notes_block_sync(
         }
         None => caret_range(context.as_ref(), &doc, &from).map_err(caret_error)?,
     };
+    let range = with_own_id(&from.source, &from.model.anchors, range);
 
     let target = match &to {
         Some(to) => Some((to.clone(), read(host, to)?)),
@@ -141,6 +143,12 @@ pub(super) fn notes_block_sync(
 
 /// Gli errori del cursore di «Sposta in…» detti per questo gesto.
 fn caret_error(error: PluginError) -> PluginError {
+    if let PluginError::Conflict(Text::Message(mut message)) = error {
+        if message.key == E_BLOCK_CHANGED {
+            message.key = E_SYNC_CHANGED.to_string();
+        }
+        return PluginError::Conflict(Text::Message(message));
+    }
     let PluginError::BadArgs(Text::Message(message)) = &error else {
         return error;
     };

@@ -146,7 +146,7 @@ impl SettingKind {
         match (self, value) {
             (SettingKind::Toggle { .. }, SettingValue::Toggle(_)) => None,
             (SettingKind::Number { min, max, .. }, SettingValue::Number(n)) => {
-                if min.is_some_and(|m| *n < m) || max.is_some_and(|m| *n > m) {
+                if !n.is_finite() || min.is_some_and(|m| *n < m) || max.is_some_and(|m| *n > m) {
                     return Some(format!(
                         "{n} is out of the admitted range ({}…{})",
                         min.map(|m| m.to_string()).unwrap_or_else(|| "-∞".into()),
@@ -708,6 +708,21 @@ mod tests {
         };
         assert!(kind.rejects(&SettingValue::Number(4.0)).is_some());
         assert!(kind.rejects(&SettingValue::Number(8.0)).is_none());
+        // Un non numero sfugge a ogni confronto, e un infinito a un estremo che
+        // non c'è: in JSON diventerebbero `null`.
+        let open = SettingKind::Number {
+            default: 1.0,
+            min: None,
+            max: None,
+        };
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for kind in [&kind, &open] {
+                assert!(
+                    kind.rejects(&SettingValue::Number(value)).is_some(),
+                    "{value}"
+                );
+            }
+        }
         // E la specie sbagliata è un rifiuto anche quando il valore sarebbe
         // sensato: un `true` in un campo numerico è un file scritto male, non
         // un uno.

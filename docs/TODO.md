@@ -114,7 +114,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Con un `.gitignore` non UTF-8 il vault non si apre (`vault.rs` 53-80)
 - medio · `![[Nota#^id]]` verso una voce d'elenco o un paragrafo in citazione non trova niente (`workspace.rs` 1170)
 - medio · Un vault alla radice di un'unità, o con la cartella madre non scrivibile, non si apre: il lucchetto di scrittura sta nella madre (`fub-host/src/automation.rs` 42-55, `session/opening.rs` 211)
-- medio · Rinominare una nota citata con un link a riferimento (`[testo][r]`) è rifiutato (`fub-format-markdown/src/rewrite.rs` 154-224)
+- lieve · Rinominare o spostare una nota: in un link a riferimento (`[testo][r]`) la definizione dentro una citazione con la destinazione sulla riga dopo resta com'è, con un avviso (`fub-format-markdown/src/rewrite.rs`)
 - medio · Rinominare una nota citata da una nota illeggibile fallisce tutta, senza dire quale (`workspace/rename_plans.rs` 610-629)
 - medio · Due vault: alcune preferenze di lavagne, disegni, Basi, PDF e barre si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`setViewState` in `editors/{canvas,spatial,base,pdf}`, `ui/{views,desk-board}.ts`, `kit/floating-bar/store.ts`); l'host finto dei banchi ignora il vault e non se ne accorge (`host/fake.ts`); una penna salvata in un disegno aperto non arriva all'altro, che può coprirla
 - lieve · Nucleo: registro: «conserva N giorni» si ferma a una riga rotta e si svuota se l'ultima operazione passa 10.000 righe (`journal.rs` 641-683); nome di recupero di una bozza con un punto nella cartella (`drafts.rs` 676)
@@ -144,6 +144,9 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Una sveglia di un componente suona tardi se il computer è stato sospeso prima della sua ora, e un intervallo enorme può fermare il thread dei lavori
 - medio · Impostazioni: se il file delle impostazioni del computer si guasta, Fub non lo ripristina da una copia, e da sano lo segnala come scritto da una versione più nuova (`support.rs` legge fino alla versione 1, il file si scrive nella 2).
 - lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; il collegamento di una voce che finisce con del codice va sulla riga di chiusura; un `^id` da solo messo in una colonna perde il collegamento; `^id` su un titolo sottolineato o dopo i `#` di chiusura (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
+- medio · Note con a capo misti (CRLF e LF nello stesso file): l'editor manda ai comandi le posizioni contate sul testo con i soli LF, più corte di un byte per ogni CRLF che precede (`selections`, `renderedOffset` e `lineSeparator` in `editors/text/engine.ts`). Dal cursore un comando («Sposta in…», «Sincronizza», «Porta su una lavagna») può prendere il blocco sbagliato; con del testo scelto dopo il primo CRLF si rifiuta e dice a torto che la nota è cambiata. Le posizioni vanno convertite in un punto solo del client
+- medio · Un capoverso rientrato con un tab dentro una voce d'elenco ha nel modello Markdown uno span che finisce troppo presto (`\tcodice`: 10..13 invece di 10..16), e così la voce (`fub-format-markdown`). I comandi dal cursore arrivano a fine riga; gli altri che usano quegli span non sono stati guardati
+- lieve · «Sposta in…»: un codice rientrato messo in fondo a una nota che finisce con un elenco si legge come parte dell'ultima voce, e di solito come testo. Il testo arriva intero (`commands/move_block.rs`)
 
 ## Più avanti
 

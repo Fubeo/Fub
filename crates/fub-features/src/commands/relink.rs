@@ -14,15 +14,16 @@
 //! percorso un percorso; e se il nome nuovo è ambiguo si scrive il percorso.
 //! Si tocca soltanto la pagina dentro `[[…]]`: titolo, blocco, alias, le
 //! virgolette e il resto dello YAML restano come sono. Ogni nota si scrive col
-//! suo CAS: una cambiata nel frattempo è un fallimento dichiarato, e così una
-//! il cui frontmatter non porta più il link che si era visto.
+//! suo CAS: una cambiata nel frattempo è un fallimento dichiarato. Un link che
+//! non si può scrivere si dichiara, una volta per nota, e non trattiene gli
+//! altri della stessa nota.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use fub_abi::model::{parse_wikilink_inner, LinkTarget, PropertyScalar, PropertyValue};
 use fub_abi::query::{PropertyLinkPredicate, QueryExpr};
 use fub_abi::rules::path::{resolution_key, strip_ext};
-use fub_abi::rules::properties::lone_wikilink;
+use fub_abi::rules::properties::{links as property_links, lone_wikilink};
 use fub_abi::traits::{Excerpts, PropertySelect};
 
 use super::*;
@@ -152,31 +153,33 @@ pub(crate) fn property_links_left_behind(
     Ok(found)
 }
 
+/// Com'è andata la riscrittura dei link di proprietà.
+#[derive(Default)]
+pub(crate) struct Relinked {
+    /// Quanti link sono stati riscritti davvero: uno per ogni valore cambiato.
+    pub(crate) links: usize,
+    /// Le note scritte, col posto che hanno adesso; anche quelle in cui
+    /// qualche link è rimasto indietro.
+    pub(crate) written: BTreeSet<DocId>,
+    /// Le note con almeno un link rimasto col nome vecchio, ognuna una volta
+    /// sola e col suo motivo.
+    pub(crate) failures: Vec<Failure>,
+}
+
 /// Riscrive, dopo le rinomine `moved` (da → a), i link raccolti prima da
-/// [`property_links_to`]. Torna le note che non si sono lasciate riscrivere,
-/// ognuna col suo motivo; le altre sono già scritte.
+/// [`property_links_to`]. Una nota con un link che non si può scrivere scrive
+/// comunque gli altri.
 pub(crate) fn rewrite_property_links(
     host: &mut dyn HostApi,
     found: &BTreeMap<DocId, Vec<PropertyLink>>,
     moved: &[(DocId, DocId)],
-) -> Vec<Failure> {
-    rewrite_property_links_counted(host, found, moved).1
-}
-
-/// Come [`rewrite_property_links`], e dice anche quanti link ha riscritto
-/// davvero: uno per ogni valore cambiato nelle note scritte, non quelle
-/// rimaste indietro.
-pub(crate) fn rewrite_property_links_counted(
-    host: &mut dyn HostApi,
-    found: &BTreeMap<DocId, Vec<PropertyLink>>,
-    moved: &[(DocId, DocId)],
-) -> (usize, Vec<Failure>) {
+) -> Relinked {
     // Una sorgente spostata anche lei (la nota stessa, una cartella intera)
     // si scrive al suo posto nuovo.
     let now: BTreeMap<&DocId, &DocId> = moved.iter().map(|(from, to)| (from, to)).collect();
     let mut per_source: BTreeMap<DocId, BTreeMap<String, String>> = BTreeMap::new();
-    let mut failures = Vec::new();
-    let mut rewritten = 0;
+    let mut unwritable: BTreeMap<DocId, PluginError> = BTreeMap::new();
+    let mut done = Relinked::default();
     for (from, to) in moved {
         let Some(links) = found.get(from) else {
             continue;
@@ -191,36 +194,92 @@ pub(crate) fn rewrite_property_links_counted(
                         .insert(link.page.clone(), next);
                 }
                 Ok(None) => {}
-                Err(error) => failures.push(Failure::of(source, error)),
+                Err(error) => {
+                    unwritable.entry(source).or_insert(error);
+                }
             }
         }
     }
+    // Una nota col suo motivo, uno solo: i link che si possono scrivere si
+    // scrivono comunque, e chi resta indietro non trattiene gli altri.
     for (source, pages) in per_source {
-        if failures.iter().any(|f| f.subject.as_ref() == Some(&source)) {
-            continue;
-        }
-        let written = (|| -> Result<usize, PluginError> {
-            let revision = host.document_revision(&source)?;
-            let text = host.read_document(&source)?;
-            let edits = frontmatter_link_edits(&text, &pages);
-            let seen: BTreeSet<&str> = edits.iter().map(|(page, _)| page.as_str()).collect();
-            if seen.len() != pages.len() {
-                return Err(PluginError::Conflict(Text::message(
-                    E_RELINK_CHANGED,
-                    vec![Arg::text("doc", source.as_str())],
-                )));
+        match rewrite_note(host, &source, &pages) {
+            Ok((count, left)) => {
+                done.links += count;
+                if count > 0 {
+                    done.written.insert(source.clone());
+                }
+                if let Some(error) = left {
+                    unwritable.entry(source).or_insert(error);
+                }
             }
-            let edits: Vec<_> = edits.into_iter().map(|(_, edit)| edit).collect();
-            let count = edits.len();
-            host.apply_edit(&source, EditRequest::new(revision, edits))?;
-            Ok(count)
-        })();
-        match written {
-            Ok(count) => rewritten += count,
-            Err(error) => failures.push(Failure::of(source, error)),
+            Err(error) => {
+                unwritable.insert(source, error);
+            }
         }
     }
-    (rewritten, failures)
+    done.failures = unwritable
+        .into_iter()
+        .map(|(source, error)| Failure::of(source, error))
+        .collect();
+    done
+}
+
+/// Riscrive in `source` i link di proprietà di `pages` (pagina vecchia →
+/// nuova). Torna quanti ne ha scritti e, se qualcuno è rimasto col nome
+/// vecchio, perché: è cambiato, o sta lì in una forma che non si riscrive.
+/// Un errore: non si è scritto niente.
+fn rewrite_note(
+    host: &mut dyn HostApi,
+    source: &DocId,
+    pages: &BTreeMap<String, String>,
+) -> Result<(usize, Option<PluginError>), PluginError> {
+    // Le pagine dei link delle proprietà come li conta l'indice, in ordine: una
+    // riscrittura cambia le pagine e non quanti sono, quindi quelle di prima e
+    // quelle di dopo si confrontano una per una.
+    let written = |host: &dyn HostApi| -> Option<Vec<Option<String>>> {
+        let model = host.read_model(source).ok()?;
+        let links = property_links(&model.frontmatter).into_iter();
+        Some(
+            links
+                .map(|(_, target)| match target {
+                    LinkTarget::Wiki { page, .. } => Some(page),
+                    _ => None,
+                })
+                .collect(),
+        )
+    };
+    let revision = host.document_revision(source)?;
+    let text = host.read_document(source)?;
+    let before = written(&*host).unwrap_or_default();
+    let edits = frontmatter_link_edits(&text, pages);
+    let missing = pages
+        .keys()
+        .any(|wanted| edits.iter().all(|(page, _)| page != wanted));
+    let count = edits.len();
+    let mut after = None;
+    if count > 0 {
+        let edits = edits.into_iter().map(|(_, edit)| edit).collect();
+        host.apply_edit(source, EditRequest::new(revision, edits))?;
+        after = written(&*host);
+    }
+    let after = after.as_ref().unwrap_or(&before);
+    let behind = before.len() != after.len()
+        || before.iter().zip(after).any(|(old, now)| {
+            let next = old.as_ref().and_then(|page| pages.get(page));
+            next.is_some() && next != now.as_ref()
+        });
+    let reason = |key: &str| {
+        PluginError::Conflict(Text::message(key, vec![Arg::text("doc", source.as_str())]))
+    };
+    let left = if behind {
+        Some(reason(E_RELINK_FORM))
+    } else if missing {
+        Some(reason(E_RELINK_CHANGED))
+    } else {
+        None
+    };
+    Ok((count, left))
 }
 
 /// Le note che i link raccolti toccherebbero, per il piano di una prova a
@@ -329,9 +388,9 @@ fn replacement(
     if next == page {
         return Ok(None);
     }
-    // Il link sta dentro uno YAML, spesso fra virgolette: un nome che le
-    // chiuderebbe, o che cambierebbe il senso del link, non si scrive.
-    if next.contains(['"', '\'', '\\', '\n', '\r', '|', '#', '^', '[', ']']) {
+    // Un nome che cambierebbe il senso del link non si scrive. Le virgolette
+    // sì: chi scrive nello YAML sa fra quali sta (`yaml_page`).
+    if next.contains(['\\', '\n', '\r', '|', '#', '^', '[', ']']) {
         return Err(PluginError::Conflict(Text::message(
             E_RELINK_UNWRITABLE,
             vec![Arg::text("doc", to.as_str())],
@@ -388,10 +447,12 @@ fn frontmatter_link_edits(
     };
     let text = &source[block.clone()];
     let mut edits = Vec::new();
-    for value in yaml_string_values(text) {
-        let raw = &text[value.clone()];
-        let lead = raw.len() - raw.trim_start().len();
-        let Some(inner) = raw
+    for (value, quote) in yaml_string_values(text) {
+        let Some((read, at)) = yaml_read(&text[value.clone()], quote) else {
+            continue;
+        };
+        let lead = read.len() - read.trim_start().len();
+        let Some(inner) = read
             .trim()
             .strip_prefix("[[")
             .and_then(|rest| rest.strip_suffix("]]"))
@@ -403,7 +464,6 @@ fn frontmatter_link_edits(
         if inner.contains("[[") || inner.contains("]]") || inner.contains('\n') {
             continue;
         }
-        let inner_start = value.start + lead + 2;
         let LinkTarget::Wiki { page, .. } = parse_wikilink_inner(inner).target else {
             continue;
         };
@@ -414,17 +474,75 @@ fn frontmatter_link_edits(
         // ai bordi: il resto dell'interno resta com'è.
         let cut = inner.find(['#', '^', '|']).unwrap_or(inner.len());
         let raw = &inner[..cut];
-        let lead = raw.len() - raw.trim_start().len();
-        let start = block.start + inner_start + lead;
-        let end = start + raw.trim().len();
-        edits.push((page, TextEdit::replace(Span::new(start, end), next.clone())));
+        let first = lead + 2 + (raw.len() - raw.trim_start().len());
+        let last = first + raw.trim().len();
+        let base = block.start + value.start;
+        edits.push((
+            page,
+            TextEdit::replace(
+                Span::new(base + at[first], base + at[last]),
+                yaml_page(next, quote),
+            ),
+        ));
     }
     edits
 }
 
+/// Il testo di una stringa YAML scritta `raw` fra le virgolette `quote`
+/// (nessuna in un blocco), e per ogni suo byte dov'è scritto in `raw`, fine
+/// compresa. `None` per un `\` che non è un carattere solo.
+fn yaml_read(raw: &str, quote: Option<char>) -> Option<(String, Vec<usize>)> {
+    let mut read = String::with_capacity(raw.len());
+    let mut at = Vec::with_capacity(raw.len() + 1);
+    let mut chars = raw.char_indices();
+    while let Some((start, c)) = chars.next() {
+        let c = match (quote, c) {
+            (Some('\''), '\'') => {
+                chars.next();
+                c
+            }
+            (Some('"'), '\\') => match chars.next()?.1 {
+                c @ ('"' | '\\' | '/' | ' ') => c,
+                't' => '\t',
+                'n' => '\n',
+                '_' => '\u{a0}',
+                hex @ ('x' | 'u' | 'U') => {
+                    let digits = match hex {
+                        'x' => 2,
+                        'u' => 4,
+                        _ => 8,
+                    };
+                    let mut code = 0;
+                    for _ in 0..digits {
+                        code = code * 16 + chars.next()?.1.to_digit(16)?;
+                    }
+                    char::from_u32(code)?
+                }
+                _ => return None,
+            },
+            _ => c,
+        };
+        read.push(c);
+        at.resize(read.len(), start);
+    }
+    at.push(raw.len());
+    Some((read, at))
+}
+
+/// Il nome `page` come si scrive dentro una stringa YAML fra `quote`: il
+/// contrario di [`yaml_read`].
+fn yaml_page(page: &str, quote: Option<char>) -> String {
+    match quote {
+        Some('\'') => page.replace('\'', "''"),
+        Some('"') => page.replace('\\', "\\\\").replace('"', "\\\""),
+        _ => page.to_string(),
+    }
+}
+
 /// Gli intervalli di byte, nel frontmatter `text`, del contenuto grezzo di
 /// ogni **valore** stringa che può essere un link solo: le stringhe fra
-/// virgolette (`"…"`, `'…'`, anche su più righe) e i blocchi `|`/`>`.
+/// virgolette (`"…"`, `'…'`, anche su più righe) e i blocchi `|`/`>`, con le
+/// virgolette che le chiudono.
 /// Restano fuori i commenti, le chiavi e gli scalari senza virgolette: uno
 /// scalare nudo non comincia con `[` in YAML (`a: [[X]]` è un elenco di
 /// elenchi, non una stringa), quindi non è mai un link solo.
@@ -433,7 +551,7 @@ fn frontmatter_link_edits(
 /// Uno YAML che non si legge non ha link per l'indice, e un link che qui
 /// sfuggisse fa fallire la nota in modo dichiarato (`E_RELINK_CHANGED`), mai
 /// una riscrittura al posto sbagliato.
-fn yaml_string_values(text: &str) -> Vec<std::ops::Range<usize>> {
+fn yaml_string_values(text: &str) -> Vec<(std::ops::Range<usize>, Option<char>)> {
     let b = text.as_bytes();
     let blank = |c: u8| matches!(c, b' ' | b'\t' | b'\r' | b'\n');
     let ends_token = |i: usize| i >= b.len() || blank(b[i]);
@@ -445,48 +563,71 @@ fn yaml_string_values(text: &str) -> Vec<std::ops::Range<usize>> {
     };
     let mut out = Vec::new();
     let mut i = 0;
-    // Quanti `[`/`{` aperti: dentro, `,` `]` `}` sono segni e non testo.
-    let mut depth = 0usize;
+    // I `[`/`{` aperti: dentro, `,` `]` `}` sono segni e non testo.
+    let mut open: Vec<u8> = Vec::new();
+    // La colonna del `?` che apre una chiave, finché la chiave dura.
+    let mut key = None;
     // Il prossimo segno apre un nodo (a inizio riga, dopo `: `, `- `, `[`…).
     let mut node = true;
-    // Dentro uno scalare nudo, fino a `: `, a un commento o alla riga dopo.
+    // Dentro uno scalare nudo, fino a `: `, a un commento o a una riga che non
+    // lo continua.
     let mut plain = false;
-    let mut line_start = true;
-    let mut indent = 0;
+    // Dove comincia l'ultimo scalare.
+    let mut start = 0;
+    // La colonna della chiave o del trattino che apre il valore in corso: le
+    // righe del valore sono rientrate più di lei.
+    let mut parent = None;
+    let line_of = |at: usize| {
+        b[..at]
+            .iter()
+            .rposition(|&c| c == b'\n')
+            .map_or(0, |n| n + 1)
+    };
+    let column = |at: usize| at - line_of(at);
     while i < b.len() {
         let c = b[i];
         if c == b'\n' {
             i += 1;
-            line_start = true;
             node = true;
-            plain = false;
-            indent = b[i..].iter().take_while(|&&c| c == b' ').count();
+            // Uno scalare nudo continua sulle righe più rientrate, qualunque
+            // segno ci sia in testa; fra `[…]` fino al segno che lo chiude.
+            plain = plain
+                && b[i..]
+                    .iter()
+                    .position(|&c| !blank(c))
+                    .is_some_and(|next| !open.is_empty() || Some(column(i + next)) > parent);
             continue;
         }
         if matches!(c, b' ' | b'\t' | b'\r') {
             i += 1;
             continue;
         }
-        let at_line_start = std::mem::replace(&mut line_start, false);
         // Un commento comincia con `#` dopo uno spazio, o a inizio riga.
         if c == b'#' && (i == 0 || blank(b[i - 1])) {
             i = line_end(i);
             continue;
         }
+        // Una riga non più rientrata del `?` finisce la sua chiave.
+        if key.is_some() && b[line_of(i)..i].iter().all(|&c| blank(c)) && Some(column(i)) <= key {
+            key = None;
+        }
         if plain {
-            let flow_end = depth > 0 && matches!(b.get(i + 1), Some(b',' | b']' | b'}'));
+            let flow_end = !open.is_empty() && matches!(b.get(i + 1), Some(b',' | b']' | b'}'));
             match c {
                 b':' if ends_token(i + 1) || flow_end => {
                     plain = false;
                     node = true;
+                    if open.is_empty() {
+                        parent = Some(column(start));
+                    }
                 }
-                b',' if depth > 0 => {
+                b',' if !open.is_empty() => {
                     plain = false;
                     node = true;
                 }
-                b']' | b'}' if depth > 0 => {
+                b']' | b'}' if !open.is_empty() => {
                     plain = false;
-                    depth -= 1;
+                    open.pop();
                 }
                 _ => {}
             }
@@ -494,25 +635,40 @@ fn yaml_string_values(text: &str) -> Vec<std::ops::Range<usize>> {
             continue;
         }
         match c {
+            // Un'ancora o un'etichetta (`&x`, `!!str`): il valore viene dopo.
+            b'&' | b'!' if node => {
+                let ends =
+                    |c: u8| blank(c) || (!open.is_empty() && matches!(c, b',' | b']' | b'}'));
+                i = b[i..]
+                    .iter()
+                    .position(|&c| ends(c))
+                    .map_or(b.len(), |n| i + n);
+            }
             b'"' | b'\'' if node => {
                 let Some(close) = quoted_end(b, i) else {
                     break;
                 };
-                // Una stringa seguita da `:` è una chiave; una a inizio riga
-                // fuori da `[…]` continua uno scalare nudo della riga sopra.
+                // Una stringa seguita da `:` è una chiave.
                 let after = b[close + 1..]
                     .iter()
                     .find(|&&c| c != b' ' && c != b'\t')
                     .copied();
-                if after != Some(b':') && !(at_line_start && depth == 0) {
-                    out.push(i + 1..close);
+                // Anche dopo un `?`, e fra `{…}` dove comincia una coppia.
+                let pair = open.last() == Some(&b'{')
+                    && b[..i]
+                        .iter()
+                        .rfind(|&&c| !blank(c))
+                        .is_some_and(|c| matches!(c, b'{' | b','));
+                if after != Some(b':') && key.is_none() && !pair {
+                    out.push((i + 1..close, Some(c as char)));
                 }
+                start = i;
                 i = close + 1;
                 node = false;
             }
-            b'|' | b'>' if node && depth == 0 => {
+            b'|' | b'>' if node && open.is_empty() => {
                 // L'intestazione (`|-`, `>+2`, un commento) finisce la riga;
-                // il contenuto sono le righe più rientrate di quella.
+                // il contenuto sono le righe più rientrate della chiave.
                 let mut at = line_end(i);
                 let first = (at + 1).min(b.len());
                 let mut last = first;
@@ -521,7 +677,8 @@ fn yaml_string_values(text: &str) -> Vec<std::ops::Range<usize>> {
                     let end = line_end(line);
                     let row = &b[line..end];
                     let empty = row.iter().all(|&c| blank(c));
-                    if !empty && row.iter().take_while(|&&c| c == b' ').count() <= indent {
+                    let indent = row.iter().take_while(|&&c| c == b' ').count();
+                    if !empty && Some(indent) <= parent {
                         break;
                     }
                     if !empty {
@@ -529,38 +686,47 @@ fn yaml_string_values(text: &str) -> Vec<std::ops::Range<usize>> {
                     }
                     at = end;
                 }
-                if last > first {
-                    out.push(first..last);
+                if last > first && key.is_none() {
+                    out.push((first..last, None));
                 }
-                // Riparte dal `\n` che chiude il blocco: la riga dopo
-                // ricalcola il suo rientro.
+                // Riparte dal `\n` che chiude il blocco.
                 i = at;
                 node = false;
             }
-            b'[' | b'{' if node || depth > 0 => {
-                depth += 1;
+            b'[' | b'{' if node || !open.is_empty() => {
+                open.push(c);
                 node = true;
                 i += 1;
             }
-            b']' | b'}' if depth > 0 => {
-                depth -= 1;
+            b']' | b'}' if !open.is_empty() => {
+                open.pop();
                 node = false;
                 i += 1;
             }
-            b',' if depth > 0 => {
+            b',' if !open.is_empty() => {
                 node = true;
                 i += 1;
             }
-            b':' if ends_token(i + 1) || depth > 0 => {
+            b':' if ends_token(i + 1) || !open.is_empty() => {
                 node = true;
+                if open.is_empty() {
+                    // La chiave fra virgolette sulla stessa riga; dopo un `?`
+                    // il segno è da solo.
+                    parent = Some(column(if start < line_of(i) { i } else { start }));
+                }
                 i += 1;
             }
-            b'-' | b'?' if node && depth == 0 && ends_token(i + 1) => {
+            b'-' | b'?' if node && open.is_empty() && ends_token(i + 1) => {
                 node = true;
+                if c == b'?' && key.is_none() {
+                    key = Some(column(i));
+                }
+                parent = Some(column(i));
                 i += 1;
             }
             _ => {
                 plain = true;
+                start = i;
                 node = false;
                 i += 1;
             }
@@ -713,6 +879,118 @@ mod tests {
             apply(source, frontmatter_link_edits(source, &vecchio())),
             expected
         );
+    }
+
+    /// Un link sulla riga sotto la chiave o il trattino è il suo valore; una
+    /// stringa che continua uno scalare nudo non lo è.
+    #[test]
+    fn a_link_on_the_line_below_its_key_is_rewritten() {
+        for source in [
+            "---\nprogetto:\n  \"[[Vecchio]]\"\ndopo: 1\n---\n",
+            "---\nprogetto: # il solito\n\n  '[[Vecchio#Fasi|V]]'\n---\n",
+            "---\r\nprogetto:\r\n  \"[[Vecchio]]\"\r\n---\r\n",
+            "---\nelenco:\n  -\n    \"[[Vecchio]]\"\n  - altro\n---\n",
+            "---\n\"chiave\":\n  \"[[Vecchio]]\"\n---\n",
+            // Dopo un testo nudo finito, anche su più righe, si ricomincia.
+            "---\na: b\n  c\nd:\n  \"[[Vecchio]]\"\n---\n",
+            "---\na:\n- b\n-\n  \"[[Vecchio]]\"\n---\n",
+            "---\na:\n- b: 1\n- \"[[Vecchio]]\"\n---\n",
+            "---\na: &x\n  - \"[[Vecchio]]\"\n---\n",
+            "---\na: &x \"[[Vecchio]]\"\n---\n",
+            "---\na:\n  >-\n  [[Vecchio]]\n---\n",
+        ] {
+            let edits = frontmatter_link_edits(source, &vecchio());
+            assert_eq!(counted_by_index(source, "Vecchio"), 1, "{source}");
+            assert_eq!(
+                apply(source, edits),
+                source.replace("Vecchio", "Nuovo"),
+                "{source}"
+            );
+        }
+        for source in [
+            "---\nprogetto: a parole\n  \"[[Vecchio]]\"\n---\n",
+            "---\nprogetto:\n  a parole\n  \"[[Vecchio]]\"\n---\n",
+            "---\nprogetto:\n  \"[[Vecchio]]\": chiave\n---\n",
+            "---\na: b\n  ?\n  \"[[Vecchio]]\"\n---\n",
+            "---\na: b\n  -\n\n  \"[[Vecchio]]\"\n---\n",
+            "---\r\na: b\r\n  -\r\n\r\n  \"[[Vecchio]]\"\r\n---\r\n",
+            "---\na:\n  - b\n    ?\n    \"[[Vecchio]]\"\n---\n",
+        ] {
+            assert_eq!(counted_by_index(source, "Vecchio"), 0, "{source}");
+            assert!(
+                frontmatter_link_edits(source, &vecchio()).is_empty(),
+                "{source}"
+            );
+        }
+    }
+
+    /// Una chiave non è un link della proprietà, comunque sia scritta: dopo un
+    /// `?` o senza valore fra `{…}`. Il valore accanto sì.
+    #[test]
+    fn a_key_with_its_own_mark_or_without_a_value_stays() {
+        for (source, links) in [
+            ("---\n? \"[[Vecchio]]\"\n: 1\n---\n", 0),
+            ("---\n?\n  \"[[Vecchio]]\"\n: 1\n---\n", 0),
+            ("---\na: {\"[[Vecchio]]\"}\n---\n", 0),
+            ("---\na: {b: 1, '[[Vecchio]]'}\n---\n", 0),
+            ("---\na: [{\"[[Vecchio]]\"}]\n---\n", 0),
+        ] {
+            assert_eq!(counted_by_index(source, "Vecchio"), links, "{source}");
+            assert!(
+                frontmatter_link_edits(source, &vecchio()).is_empty(),
+                "{source}"
+            );
+        }
+        for source in [
+            "---\n? a\n: \"[[Vecchio]]\"\n---\n",
+            "---\n? \"a\"\nb: \"[[Vecchio]]\"\n---\n",
+            "---\na: [{b: 1}, \"[[Vecchio]]\"]\n---\n",
+        ] {
+            assert_eq!(counted_by_index(source, "Vecchio"), 1, "{source}");
+            assert_eq!(
+                apply(source, frontmatter_link_edits(source, &vecchio())),
+                source.replace("Vecchio", "Nuovo"),
+                "{source}"
+            );
+        }
+    }
+
+    /// La pagina si legge come la legge lo YAML (`''`, `\"`, `\u…`), e il nome
+    /// nuovo si scrive come lo vogliono le virgolette che ha attorno.
+    #[test]
+    fn a_page_written_with_escapes_is_read_and_written_as_yaml() {
+        for (source, old, new, expected) in [
+            (
+                "---\na: '[[L''amico|l''altro]]'\n---\n",
+                "L'amico",
+                "L'ospite",
+                "---\na: '[[L''ospite|l''altro]]'\n---\n",
+            ),
+            (
+                "---\na: \"[[Caff\\u00e8#Uno]]\"\n---\n",
+                "Caffè",
+                "Tè",
+                "---\na: \"[[Tè#Uno]]\"\n---\n",
+            ),
+            (
+                "---\na: \"[[Il \\\"caso\\\"]]\"\n---\n",
+                "Il \"caso\"",
+                "Il \"fatto\" d'oggi",
+                "---\na: \"[[Il \\\"fatto\\\" d'oggi]]\"\n---\n",
+            ),
+            (
+                "---\na: >-\n  [[L'amico]]\n---\n",
+                "L'amico",
+                "Il \"caso\"",
+                "---\na: >-\n  [[Il \"caso\"]]\n---\n",
+            ),
+        ] {
+            assert_eq!(counted_by_index(source, old), 1, "{source}");
+            let pages = BTreeMap::from([(old.to_string(), new.to_string())]);
+            let written = apply(source, frontmatter_link_edits(source, &pages));
+            assert_eq!(written, expected);
+            assert_eq!(counted_by_index(&written, new), 1, "{written}");
+        }
     }
 
     /// Uno YAML troncato in ogni punto (virgolette aperte, `\` in fondo, un

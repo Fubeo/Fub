@@ -1054,3 +1054,63 @@ fn a_note_moved_to_another_folder_is_said_as_a_move() {
         "«Note/Progetti/Nota B.md» rinominata in «Note/Progetti/Nota C.md»"
     );
 }
+
+/// La revisione si chiede **prima** del testo: se un altro scrive fra le due
+/// domande, la modifica calcolata sul testo vecchio non passa.
+#[test]
+fn a_note_rewritten_while_it_is_read_is_not_edited_on_the_old_text() {
+    const OLD: &str = "parlo del gatto";
+    const NEW: &str = "Kant, e poi il resto";
+    for (command, args) in [
+        (SELECTION_WIKILINK, json!({})),
+        (VAULT_REPLACE, json!({ "find": "gatto", "replace": "cane" })),
+    ] {
+        let mut host = MemoryHost::new().with_document("nota.md", OLD);
+        host.set_active(Some("nota.md"));
+        host.set_selection(10, "gatto");
+        host.rewritten_by_others_once_read("nota.md", NEW);
+        let refused = match invoke(&mut host, command, args, InvokeMode::Apply) {
+            Err(PluginError::Conflict(_)) => true,
+            Err(other) => panic!("{command}: {other:?}"),
+            // La nota cambiata resta fuori, o si conta fra le fallite.
+            Ok(outcome) => {
+                command == VAULT_REPLACE && outcome.partial.is_none_or(|partial| partial.done == 0)
+            }
+        };
+        assert!(refused, "{command}");
+        assert_eq!(
+            host.read_document(&DocId::new("nota.md")).unwrap(),
+            NEW,
+            "{command}: il testo dell'altro resta com'è"
+        );
+    }
+}
+
+/// Lo stesso per la spunta di un compito: la posizione viene dal modello, e se
+/// un altro scrive dopo che lo si è letto nomina un compito diverso. Anche per
+/// un compito che ricorre, che oltre alla spunta scrive il successivo.
+#[test]
+fn a_task_of_a_note_rewritten_while_it_is_read_is_not_toggled() {
+    let was = "- [ ] Annaffia 🔁 every week 📅 2026-10-19\n";
+    for (old, new) in [
+        (TASK_SOURCE, "- [ ] disdire la spesa\n"),
+        (was, "- [ ] Pota 🔁 every week 📅 2026-10-19\n"),
+    ] {
+        for mode in [InvokeMode::Apply, InvokeMode::DryRun] {
+            let mut host = crate::note_types::vault(&[("nota.md", old)]);
+            host.rewritten_by_others_once_read("nota.md", new);
+            let answer = invoke(
+                &mut host,
+                NOTES_TASK_TOGGLE,
+                json!({ "doc": "nota.md", "at": [3] }),
+                mode,
+            );
+            assert_eq!(
+                host.read_document(&DocId::new("nota.md")).unwrap(),
+                new,
+                "il testo dell'altro resta com'è"
+            );
+            assert!(matches!(answer, Err(PluginError::Conflict(_))), "{old:?}");
+        }
+    }
+}
