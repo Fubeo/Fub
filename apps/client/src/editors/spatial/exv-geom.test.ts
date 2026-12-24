@@ -31,6 +31,27 @@ describe("exv-geom", () => {
     expect(a["x"] as number + pts[pts.length - 1][0]).toBeCloseTo(296, 0);
   });
 
+  it("una freccia fra forme con lo stesso centro, o sulla stessa forma, tiene numeri veri", () => {
+    const ends = (points: number[][], s: ExvElement, e: ExvElement): ExvElement => {
+      const a = { id: "a", type: "arrow", x: 50, y: 25, points, startBinding: { elementId: s.id }, endBinding: { elementId: e.id } } as ExvElement;
+      snapArrow(a, byId([s, e, a]));
+      return a;
+    };
+    for (const type of ["rectangle", "ellipse", "diamond"]) {
+      const p = edgePt(box("r", 0, { type }), [50, 25]);
+      expect(p.every(Number.isFinite), type).toBe(true);
+    }
+    const zero = box("z", 50, { y: 25, width: 0, height: 0 });
+    const around = box("r", 0);
+    const same = ends([[0, 0], [30, 0]], around, box("r2", 0));
+    const small = ends([[0, 0], [30, 0]], zero, around);
+    const bent = ends([[0, 0], [0, 0], [30, 0]], around, box("r2", 0));
+    for (const a of [same, small, bent]) expect((a["points"] as number[][]).flat().concat(a["x"] as number, a["y"] as number).every(Number.isFinite)).toBe(true);
+    // I due capi sulla stessa forma: ognuno resta dal suo lato.
+    const loop = ends([[-60, 0], [60, 0]], around, around);
+    expect(loop["x"]).toBeCloseTo(-4, 0);
+  });
+
   it("eliminare toglie il testo contenuto e stacca le frecce", () => {
     const t = { id: "t", type: "text", x: 10, y: 10, containerId: "r1", text: "x" } as ExvElement;
     const r1 = box("r1", 0, { boundElements: [{ id: "t", type: "text" }, { id: "a", type: "arrow" }] });

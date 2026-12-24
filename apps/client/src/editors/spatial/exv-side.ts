@@ -16,8 +16,10 @@ import { t as drawT } from "./strings";
 import { icon as shellIcon } from "../../ui/icons";
 import { relativeTime } from "../../ui/when";
 import type { SurfacePanel, SurfacePanels } from "../core/registry";
-import { exvKindName, exvName, type ExvEditor } from "./exv-edit";
+import type { ExvEditor } from "./exv-edit";
 import { byId, ink } from "./exv-geom";
+import { exvKindName, exvName } from "./exv-names";
+import { openLifetime } from "../../ui/lifetime";
 import { exvBounds } from "./exv-render";
 import { ensureDrawIcons } from "./icons";
 import type { ExvElement, ExvFile } from "./exv-scene";
@@ -231,8 +233,8 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
     const re = H.redo;
     if (!un.length && !re.length) return vuoto("history-0", t("exv.side.hist.empty"), t("exv.side.hist.empty.text"));
     const row = (h: { label: string; at: number } | null, k: string, cur: boolean, fut: boolean): string => {
-      const name = h ? h.label : t(un.length >= 200 ? "exv.side.hist.before" : "exv.side.hist.origin");
-      const label = `${h ? h.label : t("exv.side.hist.origin")}${cur ? t("exv.side.hist.now") : fut ? t("exv.side.hist.undone") : ""}`;
+      const name = h ? h.label : t(H.cut ? "exv.side.hist.before" : "exv.side.hist.origin");
+      const label = `${name}${cur ? t("exv.side.hist.now") : fut ? t("exv.side.hist.undone") : ""}`;
       return (
         `<div class="tree-row svh${fut ? " svh-fut" : ""}" data-k="history-${k}" data-exh="${k}"${edit ? ' role="button" tabindex="0"' : ""}${cur ? ' aria-current="step"' : ""} aria-label="${esc(label)}">` +
         `<i class="svh-dot" aria-hidden="true"></i><span class="row-name">${esc(name)}</span>` +
@@ -354,6 +356,19 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
     deps.say(t(on ? "exv.side.hidden" : "exv.side.shown", { name }));
     renderAll();
   };
+
+  // Premere sul disegno cambia la scelta prima che il campo perda il fuoco: ciò
+  // che ci si è scritto vale per la scelta di adesso, e si scrive ora.
+  const onPress = (event: Event): void => {
+    const target = event.target instanceof Node ? event.target : null;
+    if (!draft || [...mounted.keys()].some((root) => root.contains(target))) return;
+    for (const root of mounted.keys()) {
+      const input = root.querySelector<HTMLInputElement>(`#exdf-${draft.k}`);
+      if (input) return commitField(input);
+    }
+  };
+  const life = openLifetime();
+  life.listen(document, "pointerdown", onPress, { capture: true });
 
   const wire = (root: HTMLElement): (() => void) => {
     const onClick = (event: MouseEvent): void => {
@@ -527,6 +542,7 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
     refresh,
     destroy() {
       destroyed = true;
+      life.close();
       if (blurTimer !== null) clearTimeout(blurTimer);
       if (frame !== null && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(frame);
       frame = null;

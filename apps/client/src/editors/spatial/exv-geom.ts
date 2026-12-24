@@ -103,9 +103,10 @@ export function edgePt(s: ExvElement, aim: Pt, gap = 4): Pt {
   const q = a ? rot(aim, c, -a) : aim;
   const dx = q[0] - c[0];
   const dy = q[1] - c[1];
-  const L = Math.hypot(dx, dy) || 1;
-  const ux = dx / L;
-  const uy = dy / L;
+  const L = Math.hypot(dx, dy);
+  // Dal centro nessun lato è più vicino degli altri: si esce dall'alto.
+  const ux = L ? dx / L : 0;
+  const uy = L ? dy / L : -1;
   const hw = Math.max(num(s["width"]) / 2, 0.5);
   const hh = Math.max(num(s["height"]) / 2, 0.5);
   const t = s.type === "ellipse"
@@ -136,6 +137,14 @@ export const absPts = (e: ExvElement): Pt[] => {
   return points(e).map(([px, py]) => [x + px, y + py] as const);
 };
 
+/** Maiusc: `p` portato agli angoli di 15° attorno a `o`. */
+export function snap15(o: Pt, p: Pt): Pt {
+  const step = Math.PI / 12;
+  const ang = Math.round(Math.atan2(p[1] - o[1], p[0] - o[0]) / step) * step;
+  const L = Math.hypot(p[0] - o[0], p[1] - o[1]);
+  return [o[0] + L * Math.cos(ang), o[1] + L * Math.sin(ang)];
+}
+
 /** Una freccia legata si riaggancia alle sue forme: i capi legati tornano sul bordo. */
 export function snapArrow(a: ExvElement, by: ById): void {
   const P = absPts(a).map((p) => [p[0], p[1]] as [number, number]);
@@ -145,8 +154,10 @@ export function snapArrow(a: ExvElement, by: ById): void {
   const eB = binding(a, "endBinding");
   const s = sB ? by.get(sB.elementId) : undefined;
   const t = eB ? by.get(eB.elementId) : undefined;
-  const aimS: Pt = n > 1 ? P[1] : t ? center(t) : P[n];
-  const aimE: Pt = n > 1 ? P[n - 1] : s ? center(s) : P[0];
+  // Coi due capi sulla stessa forma ognuno resta dal lato in cui sta.
+  const loop = s !== undefined && s === t;
+  const aimS: Pt = n > 1 ? P[1] : loop ? P[0] : t ? center(t) : P[n];
+  const aimE: Pt = n > 1 ? P[n - 1] : loop ? P[n] : s ? center(s) : P[0];
   if (s && sB) P[0] = [...edgePt(s, aimS, sB.gap ?? 4)];
   if (t && eB) P[n] = [...edgePt(t, aimE, eB.gap ?? 4)];
   setPts(a, P);
@@ -183,9 +194,26 @@ export function unbindArrow(a: ExvElement, by: ById, k: "startBinding" | "endBin
   if (s && Array.isArray(s["boundElements"]) && !still) s["boundElements"] = bound(s).filter((x) => x.id !== a.id);
 }
 
+/** Una freccia spostata si stacca dalle forme che restano ferme; torna le forme toccate. */
+export function freeArrows(by: ById, moved: ReadonlySet<string>): ExvElement[] {
+  const out: ExvElement[] = [];
+  for (const id of moved) {
+    const a = by.get(id);
+    if (a?.type !== "arrow") continue;
+    for (const k of ["startBinding", "endBinding"] as const) {
+      const to = binding(a, k)?.elementId;
+      if (to === undefined || moved.has(to)) continue;
+      unbindArrow(a, by, k);
+      const s = by.get(to);
+      if (s) out.push(s);
+    }
+  }
+  return out;
+}
+
 /**
  * Togliere (`exvDelete`): con la forma va il suo testo; le frecce legate restano,
- * slegate; nessun riferimento resta appeso. Torna gli id tolti.
+ * slegate, e ciò che stava in una cornice resta libero; nessun riferimento resta appeso. Torna gli id tolti.
  */
 export function deleteEls(els: readonly ExvElement[], by: ById, ids: readonly string[]): Set<string> {
   const gone = new Set(ids);
@@ -201,6 +229,7 @@ export function deleteEls(els: readonly ExvElement[], by: ById, ids: readonly st
       continue;
     }
     if (bound(e).some((b) => gone.has(b.id))) e["boundElements"] = bound(e).filter((b) => !gone.has(b.id));
+    if (typeof e["frameId"] === "string" && gone.has(e["frameId"])) e["frameId"] = null;
     const sB = binding(e, "startBinding");
     const eB = binding(e, "endBinding");
     if (sB && gone.has(sB.elementId)) e["startBinding"] = null;

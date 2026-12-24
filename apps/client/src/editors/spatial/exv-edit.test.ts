@@ -436,4 +436,123 @@ describe("exv-edit: la Modifica dei disegni", () => {
     drag(stage, [200, 200], [260, 240]);
     expect(changes).toHaveLength(0);
   });
+
+  // ——— ciò che non si vede, i lucchetti, le frecce e le cornici ———
+  const LOCKED = { ...ELEMENTS[1], locked: true };
+  const arrow = (over: Record<string, unknown> = {}) => ({
+    id: "a1", type: "arrow", x: 114, y: 45, width: 182, height: 5, points: [[0, 0], [182, 5]], version: 1,
+    startBinding: { elementId: "r1", focus: 0, gap: 4 }, endBinding: { elementId: "r2", focus: 0, gap: 4 }, ...over,
+  });
+  const linked = () => [
+    { ...ELEMENTS[0], boundElements: [{ id: "a1", type: "arrow" }] },
+    { ...ELEMENTS[1], boundElements: [{ id: "a1", type: "arrow" }] },
+    arrow(),
+  ];
+  const panel = (surface: ReturnType<typeof mount>["surface"], id: string): HTMLElement => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    surface.panels!.list().find((x) => x.id === `ex.${id}`)!.mount(host);
+    return host.querySelector<HTMLElement>(".exv-side")!;
+  };
+  const menuItems = (stage: HTMLElement, x: number, y: number): HTMLElement[] => {
+    stage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: PAD + x, clientY: PAD + y }));
+    return [...[...document.querySelectorAll<HTMLElement>("[role=menu]")].slice(-1)[0]!.querySelectorAll<HTMLElement>("[role^=menuitem]")];
+  };
+
+  it("Seleziona tutto, dai tasti e dal menu, non prende ciò che l'occhio nasconde", () => {
+    const { surface, root, stage, changes } = mount();
+    panel(surface, "layers").querySelector<HTMLElement>("#exl-eye-r1")!.click();
+    key(root, "a", { ctrlKey: true });
+    expect(root.querySelectorAll(".exv-ov .svv-sel")).toHaveLength(1);
+    key(root, "Escape");
+    menuItems(stage, 200, 300).find((b) => b.textContent?.includes("Seleziona tutto"))!.click();
+    key(root, "Delete");
+    expect(el(changes[0].text, "r1").isDeleted).toBeFalsy();
+    expect(el(changes[0].text, "r2").isDeleted).toBe(true);
+  });
+
+  it("un elemento col lucchetto scelto dai Livelli non si elimina, non si taglia e non si allinea", () => {
+    const { surface, root, stage, changes } = mount(file([ELEMENTS[0], LOCKED]));
+    const layers = panel(surface, "layers");
+    layers.querySelector<HTMLElement>('[data-exl="r2"]')!.click();
+    expect(root.querySelectorAll(".exv-ov .svv-sel")).toHaveLength(1);
+    key(root, "Delete");
+    key(root, "x", { ctrlKey: true });
+    layers.querySelector<HTMLElement>('[data-exl="r1"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    expect(root.querySelectorAll(".exv-ov .svv-sel")).toHaveLength(2);
+    key(root, "ArrowLeft", { ctrlKey: true, shiftKey: true });
+    key(root, "Delete");
+    expect(changes).toHaveLength(0);
+    const off = menuItems(stage, 10, 45).filter((b) => /Elimina|Taglia|Allinea/.test(b.textContent ?? ""));
+    expect(off).toHaveLength(3);
+    for (const item of off) expect(item.matches(":disabled, [aria-disabled=true]")).toBe(true);
+  });
+
+  it("tagliando una cornice una forma col lucchetto resta col suo testo", () => {
+    const frame = { id: "f1", type: "frame", x: -20, y: -20, width: 600, height: 400, version: 1 };
+    const label = { id: "t9", type: "text", x: 210, y: 40, width: 40, height: 25, text: "dentro", originalText: "dentro", containerId: "r2", frameId: "f1", version: 1 };
+    const { surface, root, changes } = mount(file([{ ...ELEMENTS[0], frameId: "f1" }, { ...LOCKED, frameId: "f1", boundElements: [{ id: "t9", type: "text" }] }, label, frame]));
+    panel(surface, "layers").querySelector<HTMLElement>('[data-exl="f1"]')!.click();
+    key(root, "x", { ctrlKey: true });
+    expect(el(changes[0].text, "r1").isDeleted).toBe(true);
+    expect(el(changes[0].text, "r2").isDeleted).toBeFalsy();
+    expect(el(changes[0].text, "t9").isDeleted).toBeFalsy();
+  });
+
+  it("la gomma lascia un elemento col lucchetto anche se è in un gruppo", () => {
+    const { root, stage, changes } = mount(file([{ ...ELEMENTS[0], groupIds: ["g"] }, { ...LOCKED, groupIds: ["g"] }]));
+    key(root, "e");
+    drag(stage, [10, 45], [10, 50]);
+    expect(el(changes[0].text, "r1").isDeleted).toBe(true);
+    expect(el(changes[0].text, "r2").isDeleted).toBeFalsy();
+  });
+
+  it("un clic sul punto di una freccia non la stacca e non scrive", () => {
+    const { root, stage, changes } = mount(file(linked()));
+    drag(stage, [200, 47], [200, 47]);
+    expect(root.querySelectorAll(".exv-ov .exv-pt")).toHaveLength(2);
+    drag(stage, [114, 45], [114, 45]);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("un capo trascinato sulla forma dell'altro capo non ci si aggancia", () => {
+    const { stage, changes } = mount(file(linked()));
+    drag(stage, [200, 47], [200, 47]);
+    drag(stage, [296, 50], [60, 45]);
+    const a = el(changes[0].text, "a1");
+    expect(a["endBinding"]).toBeNull();
+    expect((a["startBinding"] as { elementId: string }).elementId).toBe("r1");
+    expect(el(changes[0].text, "r2")["boundElements"]).toEqual([]);
+  });
+
+  it("togliere una cornice libera ciò che teneva; tagliarla porta via ciò che ha copiato", () => {
+    const FRAME = { id: "f1", type: "frame", x: 200, y: 0, width: 300, height: 200, name: "Cornice", version: 1 };
+    const inFrame = file([ELEMENTS[0], { ...ELEMENTS[1], frameId: "f1" }, FRAME]);
+    const a = mount(inFrame);
+    drag(a.stage, [200, 100], [200, 100]);
+    key(a.root, "Delete");
+    expect(el(a.changes[0].text, "f1").isDeleted).toBe(true);
+    expect(el(a.changes[0].text, "r2")).toMatchObject({ frameId: null, version: 2 });
+    expect(el(a.changes[0].text, "r2").isDeleted).toBeFalsy();
+    const b = mount(inFrame);
+    drag(b.stage, [200, 100], [200, 100]);
+    key(b.root, "x", { ctrlKey: true });
+    expect(elements(b.changes[0].text).filter((e) => e.isDeleted).map((e) => e.id)).toEqual(["r2", "f1"]);
+  });
+
+  it("una freccia spostata coi tasti o dal Design si stacca dalle forme ferme, come trascinandola", () => {
+    const a = mount(file(linked()));
+    drag(a.stage, [200, 47], [200, 47]);
+    key(a.root, "ArrowDown", { shiftKey: true });
+    expect(el(a.changes[0].text, "a1")).toMatchObject({ y: 50, startBinding: null, endBinding: null });
+    expect(el(a.changes[0].text, "r1")["boundElements"]).toEqual([]);
+    const b = mount(file(linked()));
+    drag(b.stage, [200, 47], [200, 47]);
+    const input = panel(b.surface, "design").querySelector<HTMLInputElement>("#exdf-y")!;
+    input.value = "80";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(el(b.changes[0].text, "a1")).toMatchObject({ y: 80, startBinding: null, endBinding: null });
+    expect(el(b.changes[0].text, "r2")["boundElements"]).toEqual([]);
+  });
 });

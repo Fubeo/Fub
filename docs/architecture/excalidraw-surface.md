@@ -45,7 +45,8 @@ le chiavi `index` che servono. Le frecce spostano di 1 px (Maiusc: 5 px; i
 passi vicini fanno un passo solo nella cronologia), Ctrl Maiusc + freccia
 allinea la scelta su quel lato, Maiusc H / Maiusc V capovolgono attorno al
 centro della scelta, Invio scrive nella forma scelta, Ctrl Maiusc L chiude o
-toglie il lucchetto (un elemento chiuso non si prende né si sposta),
+toglie il lucchetto (un elemento chiuso non si prende né si sposta; se è nella
+scelta non la si elimina, taglia né allinea, e la gomma lo lascia),
 Ctrl Alt C / Ctrl Alt V copiano lo stile di un elemento e lo incollano sulla
 scelta, solo nei campi che valgono per ciascun tipo (`exvFits`). Il tasto
 destro, o il tasto Menu / Maiusc F10, apre le azioni sulla scelta come
@@ -57,12 +58,49 @@ tela, al più al 400%. Canc, Esc che annulla il gesto a metà,
 Ctrl Z / Ctrl Y. Durante il gesto
 cambiano solo gli elementi in memoria; il file si riscrive una volta al
 rilascio (`exvWrite`), tocca `version`/`versionNonce`/`updated` degli elementi
-cambiati e tiene ogni campo che Fub non conosce. La cronologia è della
-superficie: i passi vicini (1,2 s) si uniscono, al massimo 200. Il blocco
+cambiati e tiene ogni campo che Fub non conosce. Il blocco
 `compressed-json` del plugin si legge e si riscrive compresso, a righe di 256
 caratteri, con `spatial/lz-string.ts` (LZ-String in base64, uguale al carattere
 alla libreria originale). In sola lettura, fuori da Modifica o con una scena
 che Fub non sa leggere nessun gesto scrive.
+
+**Cosa si riscrive del file** (`spatial/exv-scene.ts`): solo «Text Elements»,
+«Element Links» e il blocco della scena, che resta al byte se la scena non
+cambia. Gli a capo restano com'erano: in un file CRLF ciò che si riscrive va a
+capo CRLF, e un LF sparso nel resto rimane LF. Un testo può contenere ciò che
+nel file fa da confine (`## `, `%%`, tre apici inversi): dove finisce una
+sezione lo dicono le sue righe `testo ^id`, non il primo titolo; un titolo che
+nessun elemento ha è di un'altra sezione e resta, come la riga `^_dummy!_` del
+plugin. Con due testi dallo stesso id valgono altrettante righe. Se più blocchi
+si leggono come scena, uno che sta dentro un testo di quello dopo è solo testo.
+Nel JSON non compresso ognuno dei tre apici si scrive `\u0060`, che il plugin
+legge uguale. Prima di consegnare il testo `exvWrite` lo rilegge: se la scena
+non è la stessa, o una sezione sparirebbe, il file resta com'era, un avviso lo
+dice, la tela torna al file e un testo appena battuto resta nel suo campo.
+
+**Un testo che il file non può prendere** (rifiutato, o il file nel frattempo non
+si legge più) resta nel campo con un avviso; Ctrl Invio riprova, un secondo Esc lo
+lascia. Chi chiude il riquadro riceve testo e ragione (`openText`,
+`commitPending`) e li ridice, come per la cella di un foglio. Vale anche per la
+Sorgente quando ciò che si è battuto e il testo arrivato da fuori, buoni da soli,
+insieme non darebbero più un disegno che si legge: il file tiene il testo da
+fuori, la Sorgente quello battuto; Esc lo lascia, scriverci ancora riprova.
+
+**La cronologia** (`spatial/exv-history.ts`) è della superficie: i passi vicini
+(1,2 s) si uniscono se in mezzo il file non è cambiato altrove, al massimo 200.
+Se il file è cambiato altrove (la Sorgente, un altro riquadro, un'altra app) il
+passo si applica elemento per elemento e il cambiamento altrui resta; se
+tocca proprio ciò che è cambiato altrove non si fa, un avviso lo dice, e quel
+passo e quelli dietro escono dalla cronologia. Un cambiamento da fuori ferma il
+gesto in corso, tranne il tratto a mano, che continua, e il testo che si sta
+battendo, che resta nel campo: se il suo elemento non c'è più diventa un testo
+nuovo, e un campo non toccato prende il testo del file. Un gesto fermato a metà
+si dice con un avviso. Nel campo e nella Sorgente il cambiamento arriva subito,
+col cursore al suo posto, e ciò che si è battuto passa sul testo nuovo; se tocca
+lo stesso punto restano entrambi, e ciò che si è solo tolto non torna
+(`spatial/exv-source-move.ts`, che confronta per righe anche un file grande). Più passi in un
+colpo si applicano alla scena e il file si scrive una volta sola; annullando
+un'aggiunta, ciò che un altro ci ha messo o agganciato resta, libero.
 
 Accanto al foglio il disegno di Excalidraw porta tre schede sue
 (`spatial/exv-side.ts`, operazioni in `spatial/exv-side-ops.ts`, come
@@ -73,7 +111,9 @@ l'occhio nasconde solo alla vista (non scrive nel file), il lucchetto scrive
 i colori del tratto e del fondo e i campi X, Y, L, A, angolo, spessore,
 opacità e corpo del testo, con − e + (Maiusc: dieci passi) e scrittura libera;
 le misure spostano e stirano la scelta come le maniglie, uno stile salta gli
-elementi bloccati, un campo che non è un numero si segna e non scrive.
+elementi bloccati, un campo che non è un numero si segna e non scrive. Un
+valore scritto vale per la scelta di quel momento, anche se subito dopo si preme
+sul disegno.
 **Cronologia**: i passi della superficie; il clic su un passo ci torna con una
 scrittura sola. In sola lettura le schede dicono perché non si modifica. Le tre
 viste (`ex.layers`, `ex.design`, `ex.history`) stanno nella scheda di serie

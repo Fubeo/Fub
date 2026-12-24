@@ -25,6 +25,7 @@ import {
   EXV_BINDS,
   EXV_BOX,
   fitText,
+  freeArrows,
   hitEl,
   ink,
   innerOf,
@@ -35,16 +36,20 @@ import {
   rebind,
   reorderKeys,
   setPts,
+  snap15,
   snapArrow,
   topOf,
   touch,
   unbindArrow,
   type ById,
 } from "./exv-geom";
+import { fitsStyle, STYLE_FIELDS } from "./exv-style-fields";
 import { EXV_DEFAULT_STYLE, type ExvStyleState, type ExvSurfaceHost, type ExvToolId } from "./exv-host";
+import { ExvHistory, type ExvStep } from "./exv-history";
+import { exvName } from "./exv-names";
 import { center, col, exvBounds, family, num, type Pt } from "./exv-render";
 import { placeTyping, typingCaret } from "./exv-type-place";
-import { typedFile, typedValue, writeTyped, type ExvTyping } from "./exv-typed";
+import { relinkTyped, typedFile, typedFrom, typedNew, typedValue, writeTyped, type ExvTyping } from "./exv-typed";
 import { exvWrite, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 
 /** Ciò che la superficie dà alla Modifica: il file, la camera, la tela. */
@@ -78,6 +83,8 @@ export interface ExvEditIO {
   toggleSplit(): void;
   /** Dice una cosa nella barra per un momento («Annullato: …»). */
   say(text: string): void;
+  /** Dice ciò che non è andato: si vede anche dove la barra lascia il posto agli strumenti. */
+  warn(text: string): void;
   /** La tela che riceve i gesti. */
   readonly stage: HTMLElement;
   readonly codec?: ExvCodec;
@@ -97,18 +104,10 @@ export interface ExvEditSide {
   commit(label: string, changed: ReadonlyArray<ExvElement | undefined>, join?: string | null): boolean;
   /** Elimina gli elementi (Canc su una riga dei Livelli). */
   remove(ids: readonly string[]): void;
-  /** I passi fatti e quelli disfatti, dal più vecchio. */
-  history(): { readonly undo: readonly Step[]; readonly redo: readonly Step[] };
+  /** I passi fatti e quelli disfatti, dal più vecchio; `cut` se di più vecchi non ce ne sono più. */
+  history(): { readonly undo: readonly ExvStep[]; readonly redo: readonly ExvStep[]; readonly cut: boolean };
   /** Salta a un passo della Cronologia (`r<j>`, `u<i>`, `o`) con una scrittura sola. */
   goTo(key: string): void;
-}
-
-interface Step {
-  label: string;
-  at: number;
-  b: string;
-  a: string;
-  join: string | null;
 }
 
 export interface ExvEditor {
@@ -127,14 +126,17 @@ export interface ExvEditor {
   typedText(): string | null;
   /** Chiude il testo che si sta battendo e lo scrive. */
   settle(): void;
+  /** Il testo che il file non ha potuto prendere, ancora nel suo campo, e perché. */
+  stuck(): { readonly text: string; readonly reason: string } | null;
   /** Il doppio clic in Modifica: scrive dove si clicca, o dentro la forma. */
   doubleClick(event: MouseEvent): boolean;
   /** La camera si è mossa: il riquadro del testo la segue. */
   reposition(): void;
   /** Ciò che la barra dice della scelta, quando non sta dicendo altro. */
   what(): string;
-  /** Il file è cambiato da fuori (Sorgente, un altro riquadro): la scelta si ripulisce. */
-  synced(): void;
+  /** La scena si è riletta (la Sorgente, un altro riquadro, un'altra app): un gesto a metà si ferma, la scelta si ripulisce.
+   *  Dà ciò che c'è da dire a chi disegna, se il gesto si è fermato. */
+  synced(): string | null;
   /** Un gesto a metà si annulla (la modalità cambia, il riquadro si chiude). */
   cancel(): void;
   /** Il tasto destro in Modifica: sceglie ciò che sta sotto e dà le voci del menu (`exvMenu`);
@@ -147,54 +149,11 @@ export interface ExvEditor {
 }
 
 const LIVE_TOOLS: ReadonlySet<ExvToolId> = new Set(["select", "hand", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "eraser"]);
-const JOIN_WAIT = 1200;
 const NONE: ReadonlySet<string> = new Set();
-const MAX_STEPS = 200;
-
-const STYLE_FIELDS: ReadonlyArray<[keyof ExvStyleState, string]> = [
-  ["stroke", "strokeColor"],
-  ["bg", "backgroundColor"],
-  ["fill", "fillStyle"],
-  ["strokeWidth", "strokeWidth"],
-  ["strokeStyle", "strokeStyle"],
-  ["roughness", "roughness"],
-  ["opacity", "opacity"],
-  ["fontSize", "fontSize"],
-  ["fontFamily", "fontFamily"],
-  ["align", "textAlign"],
-  ["startArrowhead", "startArrowhead"],
-  ["endArrowhead", "endArrowhead"],
-];
 
 /** Una maniglia: un punto di una linea (`pt`) o un angolo, un lato della scelta (`h`). */
 type Handle = { pt: number; X: number; Y: number } | { h: string; X: number; Y: number };
 
-/** Il tipo di un elemento, detto a parole (`exvKindOf`). */
-export const exvKindName = (e: ExvElement): string => (KIND[e.type] ? t(KIND[e.type]) : e.type);
-
-/** Il nome di un elemento nella barra e nei passi (`exvName`). */
-export function exvName(e: ExvElement, by: ById): string {
-  const clean = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim();
-  if (e.type === "text") return clean(e.originalText ?? e.text) || t("exv.kind.empty-text");
-  const inner = innerOf(by, e)[0];
-  if (inner) return clean(inner.originalText ?? inner.text);
-  if (typeof e["name"] === "string" && e["name"]) return e["name"];
-  return exvKindName(e);
-}
-const KIND: Readonly<Record<string, Parameters<typeof t>[0]>> = {
-  rectangle: "exv.kind.rectangle",
-  diamond: "exv.kind.diamond",
-  ellipse: "exv.kind.ellipse",
-  arrow: "exv.kind.arrow",
-  line: "exv.kind.line",
-  freedraw: "exv.kind.freedraw",
-  text: "exv.kind.text",
-  image: "exv.image",
-  frame: "exv.frame",
-  magicframe: "exv.frame",
-  embeddable: "exv.embed",
-  iframe: "exv.embed",
-};
 const ART: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   rectangle: "exv.art.rectangle",
   diamond: "exv.art.diamond",
@@ -215,18 +174,6 @@ export interface ExvEditorOptions {
 let clip: ExvElement[] | null = null;
 /** Lo stile copiato con Ctrl Alt C (`EX_HAND.styleCopy`): vale fra tutti i disegni aperti. */
 let styleClip: Record<string, unknown> | null = null;
-/** Quali campi di stile valgono per un tipo di elemento (`exvFits`). */
-export function fitsStyle(type: string, field: string): boolean {
-  const box = EXV_BOX.has(type);
-  const lin = type === "arrow" || type === "line";
-  if (field === "strokeColor" || field === "opacity") return true;
-  if (field === "backgroundColor" || field === "fillStyle") return box || type === "line";
-  if (field === "strokeWidth" || field === "strokeStyle" || field === "roughness") return box || lin || (field === "strokeWidth" && type === "freedraw");
-  if (field === "startArrowhead" || field === "endArrowhead") return type === "arrow";
-  if (field === "fontSize" || field === "fontFamily" || field === "textAlign") return type === "text";
-  return false;
-}
-
 export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): ExvEditor {
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
@@ -239,10 +186,14 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   let band: [Pt, Pt] | null = null;
   let bindHi: string | null = null;
   let erasing: Set<string> | null = null;
-  let drag: { stop(cancel: boolean): void } | null = null;
+  /** Il gesto in corso; `resync` lo porta sulla scena riletta, senza si annulla. */
+  let drag: { stop(cancel: boolean): void; resync?(): void } | null = null;
+  /** Il puntatore si è mosso da quando il gesto è cominciato. */
+  let moved = false;
   let space = false;
-  const undo: Step[] = [];
-  const redo: Step[] = [];
+  const hist = new ExvHistory();
+  /** Perché l'ultimo passo non si è potuto scrivere; `null` se si è scritto. */
+  let refused: string | null = null;
 
   const notify = (): void => {
     for (const fn of [...listeners]) fn();
@@ -255,9 +206,10 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   const live = (): ExvElement[] => (scene() ?? []).filter((e) => !e.isDeleted);
   const hiddenNow = (): ReadonlySet<string> => io.hidden?.() ?? NONE;
   /** Si disegna se il riquadro è in Modifica, il documento si scrive e il file si sa riscrivere. */
-  const editable = (): boolean => {
+  const editable = (): boolean => io.mode() === "draw" && writes();
+  const writes = (): boolean => {
     const f = io.file();
-    return io.mode() === "draw" && io.writable() && f !== null && f.ok && !f.legacy && (!f.compressed || io.codec !== undefined);
+    return io.writable() && f !== null && f.ok && !f.legacy && (!f.compressed || io.codec !== undefined);
   };
   const selEls = (m: ById = by()): ExvElement[] => sel.map((k) => m.get(k)).filter((e): e is ExvElement => e !== undefined && !e.isDeleted);
   const whatOf = (els: readonly ExvElement[], m: ById): string =>
@@ -280,58 +232,51 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const at = now();
     for (const e of set) touch(e, at);
     const before = io.text();
-    const after = exvWrite(f, f.scene, io.codec);
-    if (after === before) return false;
-    const last = undo[undo.length - 1];
-    if (join && last && last.join === join && at - last.at < JOIN_WAIT) {
-      last.a = after;
-      last.at = at;
-      last.label = label;
-    } else {
-      undo.push({ label, at, b: before, a: after, join });
-      if (undo.length > MAX_STEPS) undo.shift();
+    let after: string;
+    try {
+      after = exvWrite(f, f.scene, io.codec);
+    } catch {
+      // Riletto non sarebbe lo stesso disegno: il file resta com'era, e la tela torna come lui.
+      refused = t("exv.save_refused", { label });
+      io.reload();
+      if (!closing) io.warn(refused);
+      notify();
+      return false;
     }
-    redo.length = 0;
+    refused = null;
+    if (after === before) return false;
+    hist.record(label, at, before, after, join);
     io.write(after, "input");
     sel = sel.filter((k) => by().has(k));
     notify();
     return true;
   };
-  const travel = (back: boolean): void => {
-    if (typing) return typeDone(true);
+  /** `steps` passi della cronologia (meno: annulla); il file si scrive una volta (`exvHistGo`). */
+  const go = (steps: number, said: (step: ExvStep) => string): void => {
+    if (typing) return typeDone();
     if (drag) drag.stop(true);
-    const step = (back ? undo : redo).pop();
-    if (!step) return;
-    (back ? redo : undo).push(step);
-    io.write(back ? step.b : step.a, back ? "undo" : "redo");
+    if (!steps || !Number.isFinite(steps) || !editable()) return;
+    const { text, done, stale } = hist.go(steps, io.text(), io.codec);
+    if (text !== null && text !== io.text()) io.write(text, steps > 0 ? "redo" : "undo");
     const m = by();
     sel = sel.filter((k) => m.get(k) && !m.get(k)!.isDeleted);
-    io.say(t(back ? "exv.act.undone" : "exv.act.redone", { label: step.label }));
+    if (stale) io.warn(t(steps > 0 ? "exv.hist.stale.redo" : "exv.hist.stale", { label: stale.label }));
+    else if (done) io.say(said(done));
+    else return;
     notify();
   };
+  const travel = (back: boolean): void => go(back ? -1 : 1, ({ label }) => t(back ? "exv.act.undone" : "exv.act.redone", { label }));
+  /** Un clic nella Cronologia. */
+  const goTo = (k: string): void =>
+    go(hist.stepsTo(k), () => {
+      const top = hist.undo[hist.undo.length - 1];
+      return t("exv.hist.went", { label: top ? top.label : t(hist.cut ? "exv.hist.before" : "exv.hist.origin") });
+    });
 
-  /** Un clic nella Cronologia: i passi cambiano pila tutti insieme, il file si scrive una volta (`exvHistGo`). */
-  const goTo = (k: string): void => {
-    if (typing) return typeDone(true);
-    if (drag) drag.stop(true);
-    const i = Number(k.slice(1));
-    const steps = k === "o" ? -undo.length : k[0] === "u" ? -(undo.length - 1 - i) : redo.length - i;
-    if (!steps || !Number.isFinite(steps)) return;
-    let h: Step | undefined;
-    for (let s = 0; s < Math.abs(steps); s++) {
-      const next = (steps > 0 ? redo : undo).pop();
-      if (!next) break;
-      (steps > 0 ? undo : redo).push(next);
-      h = next;
-    }
-    if (!h) return;
-    io.write(steps > 0 ? h.a : h.b, steps > 0 ? "redo" : "undo");
-    const m = by();
-    sel = sel.filter((q) => m.get(q) && !m.get(q)!.isDeleted);
-    const top = undo[undo.length - 1];
-    io.say(t("exv.hist.went", { label: top ? top.label : t("exv.hist.origin") }));
-    notify();
-  };
+  const anyLocked = (els: readonly ExvElement[]): boolean => els.some((q) => q["locked"] === true);
+  /** Tutto ciò che si prende: né ciò che è nascosto né ciò che ha il lucchetto. */
+  const selectAll = (): void =>
+    select(live().filter((q) => q["locked"] !== true && !hiddenNow().has(q.id) && !(q.type === "text" && q["containerId"])).map((q) => q.id));
 
   // ——— trovare: dall'alto; una forma vuota si prende dal bordo ———
   const tol = (): number => 6 / io.scale();
@@ -406,7 +351,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   };
 
   // ——— i gesti ———
-  const capture = (event: PointerEvent, move: (ev: PointerEvent) => void, up: (cancel: boolean, ev: PointerEvent | null) => void, kind: string): void => {
+  const capture = (event: PointerEvent, move: (ev: PointerEvent) => void, up: (cancel: boolean, ev: PointerEvent | null) => void, kind: string, resync?: () => void): void => {
     const el = io.stage;
     const pid = event.pointerId;
     try {
@@ -415,7 +360,9 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       /* il puntatore se n'è già andato */
     }
     const mv = (ev: PointerEvent): void => {
-      if (ev.pointerId === pid) move(ev);
+      if (ev.pointerId !== pid) return;
+      moved = true;
+      move(ev);
     };
     const end = (ev: PointerEvent): void => {
       if (ev.pointerId === pid) stop(ev.type === "pointercancel", ev);
@@ -437,7 +384,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
     el.dataset.drag = kind;
-    drag = { stop: (cancel) => stop(cancel, null) };
+    moved = false;
+    drag = { stop: (cancel) => stop(cancel, null), resync };
   };
   const revert = (): void => {
     bindHi = null;
@@ -496,18 +444,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       }
       const cur = by();
       const ch = [...S].map((k) => cur.get(k)!);
-      // una freccia spostata da sola si stacca dalle forme che restano ferme
-      for (const q of [...ch]) {
-        if (q.type !== "arrow") continue;
-        for (const k of ["startBinding", "endBinding"] as const) {
-          const b = q[k] as { elementId?: string } | null | undefined;
-          if (b?.elementId && !S.has(b.elementId)) {
-            const s = cur.get(b.elementId);
-            unbindArrow(q, cur, k);
-            if (s) ch.push(s);
-          }
-        }
-      }
+      ch.push(...freeArrows(cur, S));
       const re = rebind(scene()!, cur, S).map((k) => cur.get(k));
       commit(t("exv.act.move", { what: whatOf(selEls(cur), cur) }), [...ch, ...re]);
     }, "move");
@@ -613,12 +550,18 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const a = selEls()[0];
     const P0 = absPts(a);
     const end = i === 0 ? "startBinding" : i === P0.length - 1 ? "endBinding" : null;
+    // La forma dell'altro capo non si prende due volte, come tracciando una freccia nuova.
+    const taken = (a[end === "startBinding" ? "endBinding" : "startBinding"] as { elementId?: string } | null | undefined)?.elementId;
+    let moved = false;
     capture(event, (ev) => {
+      if (!moved && Math.hypot(ev.clientX - event.clientX, ev.clientY - event.clientY) < 3) return;
+      moved = true;
       const p = at(ev);
       const P = P0.map((q) => [q[0], q[1]] as [number, number]);
       P[i] = [p[0], p[1]];
       if (ev.shiftKey && P.length > 1) P[i] = [...snap15(P[i === 0 ? 1 : i - 1], p)];
-      bindHi = a.type === "arrow" && end ? bindAt(P[i], a.id) : null;
+      const under = a.type === "arrow" && end ? bindAt(P[i], a.id) : null;
+      bindHi = under === taken ? null : under;
       setPts(a, P);
       io.repaint();
     }, (cancel) => {
@@ -628,6 +571,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
         revert();
         return;
       }
+      if (!moved) return;
       const m = by();
       const cur = m.get(a.id)!;
       const ch: Array<ExvElement | undefined> = [cur];
@@ -738,15 +682,22 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       const pts = q["points"] as number[][];
       q["lastCommittedPoint"] = pts[pts.length - 1];
       commit(t("exv.act.add", { what: t("exv.art.freedraw") }), [q]);
-    }, "create");
+    }, "create", () => {
+      // Il file è cambiato altrove: il tratto non tocca nient'altro e continua sulla scena nuova.
+      const els = scene();
+      if (!els || !editable()) return drag?.stop(true);
+      if (els.includes(q)) return;
+      els.push(q);
+      io.repaint();
+    });
   };
 
-  const remove = (ids: readonly string[], verb: "exv.act.erase" | "exv.act.delete" | "exv.act.untext" | "exv.act.cut"): void => {
+  const remove = (ids: readonly string[], verb: "exv.act.erase" | "exv.act.delete" | "exv.act.untext" | "exv.act.cut", said: readonly string[] = ids): void => {
     const els = scene();
     if (!els || !ids.length) return;
     const m = byId(els);
-    const what = whatOf(ids.map((k) => m.get(k)).filter((e): e is ExvElement => e !== undefined), m);
-    const sig = (q: ExvElement): string => JSON.stringify([q["boundElements"], q["startBinding"], q["endBinding"]]);
+    const what = whatOf(said.map((k) => m.get(k)).filter((e): e is ExvElement => e !== undefined), m);
+    const sig = (q: ExvElement): string => JSON.stringify([q["boundElements"], q["startBinding"], q["endBinding"], q["frameId"]]);
     const before = new Map(els.map((q) => [q.id, sig(q)]));
     const gone = deleteEls(els, m, ids);
     const ch = els.filter((q) => gone.has(q.id) || before.get(q.id) !== sig(q));
@@ -756,6 +707,11 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
 
   // ——— il testo: si batte in un riquadro sopra la tela (`exvTextAt`, `exvTypeOpen`, `exvTypeDone`) ———
   let typing: ExvTyping | null = null;
+  /** Perché il testo battuto non è entrato nel file, da quando si è provato. */
+  let stopped: string | null = null;
+  let composing = false;
+  /** Si sta scrivendo il testo del campo: un rifiuto lo dice `typeStay`, una volta sola. */
+  let closing = false;
   const ta = document.createElement("textarea");
   ta.className = "exv-type";
   ta.hidden = true;
@@ -769,9 +725,11 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   };
   /** Apre il campo: con `p` (un clic sul testo) il cursore va sulla lettera cliccata, senza (Invio) si sceglie tutto. */
   const typeOpen = (q: ExvElement, c: ExvElement | null, isNew: boolean, p: Pt | null = null): void => {
-    if (typing) typeDone(true);
+    if (typing) typeDone();
+    if (typing) return;
     if (topOf(by(), c ?? q)["locked"] === true) return;
-    const was = String(q["originalText"] ?? q["text"] ?? "");
+    const was = typedFrom(q);
+    stopped = null;
     typing = { t: q, c, isNew, was, w0: num(q["width"]) };
     ta.value = was;
     ta.hidden = false;
@@ -803,55 +761,116 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     if (e && dbl) return;
     typeNew(p, null);
   };
-  /** Chiude il testo: lo scrive se è cambiato; un testo nuovo vuoto non lascia niente, uno svuotato si toglie. */
-  const typeDone = (save: boolean): void => {
-    const T = typing;
-    if (!T) return;
+  const typeShut = (): void => {
     typing = null;
     io.held?.(false);
-    const s = typedValue(ta.value);
-    const had = document.activeElement === ta;
     ta.hidden = true;
     ta.value = "";
+  };
+  /** La scena si è riletta: il testo che si batte la segue (`relinkTyped`), e se era fermo si può riprovare. */
+  const typeRelink = (): void => {
+    const els = scene();
+    if (!typing || !els) return;
+    const next = relinkTyped(els, typing, ta.value, composing, random);
+    if (!next) return typeShut();
+    typing = next.typing;
+    stopped = null;
+    if (next.value !== ta.value) {
+      const [from, to] = [next.at(ta.selectionStart), next.at(ta.selectionEnd)];
+      ta.value = next.value;
+      ta.setSelectionRange(from, to);
+    }
+    place();
+  };
+  /** La composizione è finita: ora passa ciò che nel frattempo è cambiato altrove. */
+  const typeComposed = (): void => {
+    if (!composing) return;
+    composing = false;
+    typeRelink();
+  };
+  /** Il testo battuto resta nel suo campo: si dice perché, e come lasciarlo. */
+  const typeStay = (reason: string): void => {
+    stopped = reason.replace(/[.\s]+$/, "");
+    io.warn(t("document.held_exit", { reason: stopped }));
+  };
+  const whyShut = (): string => {
+    const f = io.file();
+    if (f && !f.ok) return t("exv.dead", { why: t(`exv.why.${f.why}`) });
+    return t(f?.legacy ? "exv.legacy" : "document.held_refused");
+  };
+  /** Chiude il testo: lo scrive se è cambiato; un testo nuovo vuoto non lascia niente, uno svuotato si toglie.
+   *  Uno che non si può scrivere resta nel suo campo, finché un altro Esc (`leave`) non lo lascia. */
+  const typeDone = (leave = false): void => {
+    typeComposed();
+    const T = typing;
+    if (!T) return;
+    const s = typedValue(ta.value);
+    refused = null;
+    const fresh = typedNew(T, ta.value) && !(leave && stopped !== null);
+    if (fresh && !writes()) return typeStay(whyShut());
+    const written = ta.value;
+    const had = document.activeElement === ta;
+    typeShut();
     const back = (): void => {
       if (had) io.stage.focus({ preventScroll: true });
     };
-    if (!save || s === T.was || (!s && T.isNew) || !editable()) {
+    if (!fresh) {
       io.repaint();
       return back();
     }
     const { t: q, c } = T;
-    if (!s) {
-      remove([q.id], "exv.act.untext");
-      return back();
+    closing = true;
+    if (!s) remove([q.id], "exv.act.untext");
+    else {
+      const ch = writeTyped(scene()!, T, s);
+      sel = [c ? c.id : q.id];
+      const m = by();
+      const label = T.isNew
+        ? c
+          ? t("exv.act.textIn", { what: whatOf([c], m) })
+          : t("exv.act.textAdd")
+        : t("exv.act.text", { what: whatOf([c ?? q], m) });
+      commit(label, ch);
     }
-    const ch = writeTyped(scene()!, T, s);
-    sel = [c ? c.id : q.id];
-    const m = by();
-    const label = T.isNew
-      ? c
-        ? t("exv.act.textIn", { what: whatOf([c], m) })
-        : t("exv.act.textAdd")
-      : t("exv.act.text", { what: whatOf([c ?? q], m) });
-    commit(label, ch);
-    if (tool === "text" && !locked) setTool("select");
+    closing = false;
+    if (refused !== null) {
+      typing = T;
+      ta.value = written;
+      ta.hidden = false;
+      io.held?.(true);
+      typeRelink();
+      io.repaint();
+      typeStay(refused);
+      if (had) ta.focus({ preventScroll: true });
+      return;
+    }
+    if (s && tool === "text" && !locked) setTool("select");
     back();
+  };
+  /** Come `typeDone`, ma senza ripetere un avviso già dato se niente è cambiato. */
+  const typeSettle = (): void => {
+    if (stopped === null || (refused === null && writes())) typeDone();
   };
   ta.addEventListener("input", () => {
     place();
+    stopped = null;
     if (typing) io.held?.(true);
   });
+  ta.addEventListener("compositionstart", () => {
+    composing = true;
+  });
+  ta.addEventListener("compositionend", typeComposed);
   ta.addEventListener("keydown", (event) => {
     if (event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
       event.preventDefault();
-      typeDone(true);
+      typeDone(event.key === "Escape");
     } else if (event.key === "Tab") {
       event.preventDefault();
       document.execCommand("insertText", false, "    ");
     }
     event.stopPropagation();
   });
-  ta.addEventListener("blur", () => typeDone(true));
+  ta.addEventListener("blur", typeSettle);
 
   // ——— duplicare, copiare, incollare, l'ordine e i gruppi (`exvDuplicate` … `exvGroup`) ———
   let last: Pt | null = null;
@@ -871,10 +890,12 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   const copy = (cut: boolean): void => {
     const m = by();
     const S = selEls(m);
-    if (!S.length) return;
+    if (!S.length || (cut && anyLocked(S))) return;
     clip = JSON.parse(JSON.stringify(pool())) as ExvElement[];
     notify();
-    if (cut) remove(S.map((q) => q.id), "exv.act.cut");
+    // Si toglie ciò che si è copiato, anche il contenuto di una cornice; ciò che ha il lucchetto
+    // resta, col testo che ha dentro.
+    if (cut) remove(clip.filter((q) => topOf(m, m.get(q.id)!)["locked"] !== true).map((q) => q.id), "exv.act.cut", S.map((q) => q.id));
     else io.say(t("exv.act.copy", { what: whatOf(S, m) }));
   };
   const paste = (): void => {
@@ -1015,7 +1036,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       units.set(g, [...(units.get(g) ?? []), q]);
     }
     const B = exvBounds(S);
-    if (units.size < 2 || !B) return;
+    if (units.size < 2 || !B || anyLocked(S)) return;
     const ch: ExvElement[] = [];
     for (const U of units.values()) {
       const b = exvBounds(U)!;
@@ -1043,8 +1064,9 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       q["x"] = r2(num(q["x"]) + dx);
       q["y"] = r2(num(q["y"]) + dy);
     }
+    const freed = freeArrows(m, all);
     const re = rebind(scene()!, m, all).map((k) => m.get(k));
-    commit(t("exv.act.move", { what: whatOf(S, m) }), [...[...all].map((k) => m.get(k)), ...re], `nudge:${sel.join()}`);
+    commit(t("exv.act.move", { what: whatOf(S, m) }), [...[...all].map((k) => m.get(k)), ...freed, ...re], `nudge:${sel.join()}`);
   };
   /** Invio sulla scelta: scrive il suo testo, o uno nuovo al centro della forma. */
   const enterText = (): boolean => {
@@ -1067,7 +1089,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       const id = hit(p);
       if (!id) return;
       let added = false;
-      for (const k of groupOf(id)) if (!taken.has(k)) {
+      const m = by();
+      for (const k of groupOf(id, m)) if (!taken.has(k) && m.get(k)!["locked"] !== true) {
         taken.add(k);
         added = true;
       }
@@ -1181,8 +1204,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       }
       commit(t("exv.act.style", { what: whatOf(S, m) }), [...touched], `style:${Object.keys(patch).join()}:${sel.join()}`);
     },
-    canUndo: () => undo.length > 0,
-    canRedo: () => redo.length > 0,
+    canUndo: () => hist.undo.length > 0,
+    canRedo: () => hist.redo.length > 0,
     undo: () => travel(true),
     redo: () => travel(false),
     zoom: () => io.scale(),
@@ -1204,7 +1227,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     moveSet,
     commit: (label, changed, join = null) => commit(label, changed, join),
     remove: (ids) => remove(ids, "exv.act.delete"),
-    history: () => ({ undo, redo }),
+    history: () => hist,
     goTo,
   };
 
@@ -1213,8 +1236,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     side,
     pointerDown(event) {
       if (typing) {
-        typeDone(true);
-        if (event.button === 0 && tool === "text") {
+        typeDone();
+        if (typing || (event.button === 0 && tool === "text")) {
           event.preventDefault();
           return true;
         }
@@ -1262,8 +1285,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       }
       if (!editable()) return false;
       if (mod && !event.altKey && !event.shiftKey && k === "a") {
-        const m = by();
-        select(live().filter((q) => q["locked"] !== true && !(q.type === "text" && q["containerId"])).map((q) => q.id).filter((id) => m.has(id)));
+        selectAll();
         return true;
       }
       if (mod && !event.altKey && event.shiftKey && event.key.startsWith("Arrow")) {
@@ -1303,7 +1325,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
         return true;
       }
       if ((event.key === "Delete" || event.key === "Backspace") && !mod && sel.length) {
-        remove(sel.slice(), "exv.act.delete");
+        if (!anyLocked(selEls())) remove(sel.slice(), "exv.act.delete");
         return true;
       }
       return false;
@@ -1313,7 +1335,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     },
     menu(event) {
       if (!editable()) return null;
-      if (typing) typeDone(true);
+      if (typing) typeDone();
+      if (typing) return null;
       if (event) {
         const p = at(event);
         last = p;
@@ -1332,22 +1355,23 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
           title: t("exv.menu.title"),
           items: [
             { label: t("exv.menu.paste"), hint: "Ctrl V", disabled: !clip?.length, run: paste },
-            { label: t("exv.menu.selectAll"), hint: "Ctrl A", run: () => select(live().filter((q) => q["locked"] !== true && !(q.type === "text" && q["containerId"])).map((q) => q.id)) },
+            { label: t("exv.menu.selectAll"), hint: "Ctrl A", run: selectAll },
             ...(anyLocked ? [{ label: t("exv.menu.unlockAll"), run: unlockAll }] : []),
           ],
         };
       }
+      const shut = anyLocked(S);
       const ord = (label: string, hint: string, how: "front" | "back" | "fwd" | "bwd"): MenuItem => ({ label, hint, run: () => order(how) });
       const al = (label: string, side: Side, hint?: string): MenuItem => ({ label, hint, run: () => align(side) });
       return {
         bounds: exvBounds(S),
         title: one ? exvName(one, m) : t("exv.what.many", { n: S.length }),
         items: [
-          { label: t("exv.menu.cut"), icon: "cut", hint: "Ctrl X", run: () => copy(true) },
+          { label: t("exv.menu.cut"), icon: "cut", hint: "Ctrl X", disabled: shut, run: () => copy(true) },
           { label: t("exv.menu.copy"), hint: "Ctrl C", run: () => copy(false) },
           { label: t("exv.menu.paste"), hint: "Ctrl V", disabled: !clip?.length, run: paste },
           { label: t("exv.menu.dup"), hint: "Ctrl D", run: duplicate },
-          { label: t("exv.menu.delete"), icon: "trash", hint: "Canc", danger: true, run: () => remove(sel.slice(), "exv.act.delete") },
+          { label: t("exv.menu.delete"), icon: "trash", hint: "Canc", danger: true, disabled: shut, run: () => remove(sel.slice(), "exv.act.delete") },
           {
             label: t("exv.menu.order"), description: t("exv.menu.order.desc"), separator: true, submenu: true,
             items: [
@@ -1358,7 +1382,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
             ],
           },
           {
-            label: t("exv.menu.align"), disabled: S.length < 2, submenu: true,
+            label: t("exv.menu.align"), disabled: S.length < 2 || shut, submenu: true,
             items: [
               al(t("exv.menu.align.left"), "left", "Ctrl Maiusc ←"),
               al(t("exv.menu.align.hc"), "hc"),
@@ -1418,9 +1442,15 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       const f = io.file();
       if (!typing || !f?.ok) return null;
       const s = typedValue(ta.value);
-      return s === typing.was || (!s && typing.isNew) ? io.text() : typedFile(f, typing, s, now(), io.codec);
+      try {
+        return !typedNew(typing, ta.value) ? io.text() : typedFile(f, typing, s, now(), io.codec);
+      } catch {
+        // Un testo che non si può scrivere non fa bozza: resta nel suo campo.
+        return null;
+      }
     },
-    settle: () => typeDone(true),
+    settle: typeSettle,
+    stuck: () => (typing && stopped !== null && typedNew(typing, ta.value) ? { text: ta.value, reason: stopped } : null),
     doubleClick(event) {
       if (!editable() || typing) return false;
       event.preventDefault();
@@ -1435,34 +1465,23 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       return "";
     },
     synced() {
-      if (typing) {
-        typing = null;
-        io.held?.(false);
-        ta.hidden = true;
-        ta.value = "";
-      }
+      // Un gesto che si ferma si dice; la banda della scelta e un clic non perdono niente.
+      const lost = drag !== null && band === null && moved;
+      if (drag?.resync) drag.resync();
+      else drag?.stop(true);
+      typeRelink();
       const m = by();
       const next = sel.filter((k) => m.get(k) && !m.get(k)!.isDeleted);
       if (next.length !== sel.length) {
         sel = next;
         notify();
       }
+      return lost && drag === null ? t("exv.drag.outside") : null;
     },
     cancel() {
       drag?.stop(true);
-      typeDone(true);
+      typeSettle();
     },
     reposition: place,
   };
-
-  /** Maiusc: angoli di 15° attorno a `o`. */
-  function snap15(o: Pt, p: Pt): Pt {
-    const step = Math.PI / 12;
-    const ang = Math.round(Math.atan2(p[1] - o[1], p[0] - o[0]) / step) * step;
-    const L = Math.hypot(p[0] - o[0], p[1] - o[1]);
-    return [o[0] + L * Math.cos(ang), o[1] + L * Math.sin(ang)];
-  }
 }
-
-/** Il passaggio del puntatore non serve ai test: resta per la sovrapposizione. */
-export type { Step as ExvStep };
