@@ -53,9 +53,25 @@ pub(crate) struct SimboloDelFile {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Simboli {
     pub elenco: Vec<SimboloDelFile>,
+    /// Gli id dei simboli che un `<use>` del file ripete senza che il motore
+    /// ne abbia fatto una sua istanza: togliendo il simbolo, il disegno di
+    /// quel `<use>` sparirebbe.
+    pub usati_da_altri: HashSet<String>,
 }
 
 impl Simboli {
+    /// Segna i simboli che un `<use>` del file mostra ma che il motore non conosce come istanza
+    /// (`legate` sono quelle che conosce).
+    pub(crate) fn segna_usati_da_altri(&mut self, items: &[Item], legate: &HashSet<Vec<usize>>) {
+        self.usati_da_altri = items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Element(e) if !legate.contains(&e.path) => e.symbol.clone(),
+                _ => None,
+            })
+            .collect();
+    }
+
     /// Il simbolo del file che il motore chiama `nome`.
     pub(crate) fn del_nome(&self, nome: &str) -> Option<&SimboloDelFile> {
         self.elenco.iter().find(|s| s.nome == nome)
@@ -162,8 +178,11 @@ pub(crate) fn usi_provvisori(testo: &str, items: &[Item]) -> Vec<(usize, String)
 
 /// Lega i simboli del motore a quelli del file: toglie le istanze
 /// provvisorie, dà a ogni simbolo il nome del suo `<title>` e ne tiene
-/// l'elenco.
-pub(crate) fn leggi(items: &[Item], doc: &mut Document) -> Simboli {
+/// l'elenco. Un simbolo del file è nella scala della scena: la sua misura
+/// naturale è quella di serie del motore portata nei punti da `radice`, così
+/// ogni comando che la legge lo mette, lo ridefinisce e lo scioglie grande
+/// com'è nel file.
+pub(crate) fn leggi(items: &[Item], radice: Affine, doc: &mut Document) -> Simboli {
     // Le istanze provvisorie si tolgono: il simbolo resta. Un oggetto del
     // file col nome che comincia allo stesso modo non è una di loro.
     let del_file: HashSet<&str> = items
@@ -254,7 +273,20 @@ pub(crate) fn leggi(items: &[Item], doc: &mut Document) -> Simboli {
             }
         }
     }
-    Simboli { elenco }
+    let [a, _, _, d, _, _] = radice.as_coeffs();
+    if (a, d) != (1.0, 1.0) && !doc.symbols.is_empty() {
+        let lato = 2.0 * SYMBOL_HALF;
+        let misure: serde_json::Map<String, Value> = doc
+            .symbols
+            .iter()
+            .map(|s| (s.name.clone(), json!([lato * a, lato * d])))
+            .collect();
+        doc.unknown.insert(SYMBOL_SIZES.into(), misure.into());
+    }
+    Simboli {
+        elenco,
+        usati_da_altri: HashSet::new(),
+    }
 }
 
 /// `nome`, o `nome 2`, `nome 3`… se è già preso.
@@ -312,9 +344,12 @@ pub(crate) struct ScritturaDeiSimboli {
     pub tolti: Vec<Value>,
     /// L'id nel file di ogni simbolo del motore dopo il gesto.
     pub ids: std::collections::HashMap<String, String>,
+    /// Dai punti del motore alla scala della scena: il contenuto scritto sta
+    /// nelle misure del file, come le istanze che lo usano già.
+    pub misura: Affine,
     /// La matrice che il contenuto scritto ha in più rispetto all'arte del
-    /// motore, per i simboli nuovi con una misura naturale: un'istanza si
-    /// scrive col suo `xf` per l'inversa.
+    /// motore, per i simboli scritti dal gesto con una misura diversa:
+    /// un'istanza si scrive col suo `xf` per l'inversa.
     pub scale: std::collections::HashMap<String, Affine>,
     /// Per ogni simbolo del motore dopo il gesto, le transform sotto cui
     /// il suo `<symbol>` disegna l'arte come il motore ([`Riuso`]).
@@ -322,10 +357,15 @@ pub(crate) struct ScritturaDeiSimboli {
 }
 
 impl ScritturaDeiSimboli {
-    /// Un'istanza di `nome` con la transform `t` (quella del `use`, nello
-    /// spazio del contenuto scritto) si scrive come `use`? Se no, come in
-    /// VectorCraft, si scrive con la sua copia dell'arte.
-    pub fn si_riusa(&self, nome: &str, t: Affine) -> bool {
+    /// Un'istanza di `nome` con la transform `xf` del motore si scrive come
+    /// `use`? Se no, come in VectorCraft, si scrive con la sua copia
+    /// dell'arte.
+    pub fn si_riusa(&self, nome: &str, xf: Affine) -> bool {
+        // Un contenuto scritto dal gesto ha già la scala della scena.
+        let t = match self.scale.get(nome) {
+            Some(scala) => self.misura * xf * scala.inverse(),
+            None => xf,
+        };
         self.riusi.get(nome).is_some_and(|r| r.permette(t))
     }
 }
@@ -434,22 +474,31 @@ impl Riuso {
     }
 }
 
+/// I lati della misura naturale del simbolo `nome`, in punti, se ne ha una.
+fn lati_naturali(doc: &Document, nome: &str) -> Option<(f64, f64)> {
+    let lati = doc.unknown.get(SYMBOL_SIZES)?.get(nome)?;
+    Some((lati.get(0)?.as_f64()?, lati.get(1)?.as_f64()?))
+}
+
 /// La misura naturale del simbolo `nome` come matrice: l'arte del motore,
 /// normalizzata in un quadrato di lato `2·SYMBOL_HALF`, portata alla sua
-/// misura. L'identità per un simbolo senza misura naturale (quelli del
-/// file).
-fn scala_naturale(doc: &Document, nome: &str) -> Affine {
-    let misura = doc
-        .unknown
-        .get(SYMBOL_SIZES)
-        .and_then(|m| m.get(nome))
-        .and_then(|v| Some((v.get(0)?.as_f64()?, v.get(1)?.as_f64()?)));
-    match misura {
-        Some((w, h)) if w > 0.0 && h > 0.0 => {
-            Affine::scale_non_uniform(w / (2.0 * SYMBOL_HALF), h / (2.0 * SYMBOL_HALF))
-        }
-        _ => Affine::IDENTITY,
+/// misura nel file (`misura` porta dai punti alla scala della scena).
+/// Senza misura naturale vale quella di serie, come nel motore. L'identità per
+/// un simbolo del file ([`leggi`]), già nella sua scala.
+fn scala_scritta(doc: &Document, nome: &str, misura: Affine) -> Affine {
+    let lato = 2.0 * SYMBOL_HALF;
+    let (w, h) = lati_naturali(doc, nome)
+        .filter(|(w, h)| *w > 0.0 && *h > 0.0)
+        .unwrap_or((lato, lato));
+    let scala = misura * Affine::scale_non_uniform(w / lato, h / lato);
+    let uguale = |(a, b): (&f64, &f64)| (a - b).abs() < 1e-9;
+    if (scala.as_coeffs().iter())
+        .zip(&Affine::IDENTITY.as_coeffs())
+        .all(uguale)
+    {
+        return Affine::IDENTITY;
     }
+    scala
 }
 
 /// Le opzioni di un simbolo che il formato non ha, o `None`.
@@ -514,15 +563,20 @@ fn contenuto_scritto(
 
 /// Le operazioni sui simboli del file fra `prima` e `dopo`. I simboli del
 /// motore si legano a quelli del file per nome; uno che cambia nome tiene
-/// la sua arte (lo stesso `Arc`).
+/// la sua arte (lo stesso `Arc`). `radice` porta la scena nei punti del
+/// motore.
 pub(crate) fn operazioni(
+    radice: Affine,
     file: &Simboli,
     prima: &Document,
     dopo: &Document,
     stampo: &mut Option<crate::espansa::Stampo>,
     nuovo_id: &mut dyn FnMut(Specie) -> Result<String, String>,
 ) -> Result<ScritturaDeiSimboli, String> {
-    let mut fuori = ScritturaDeiSimboli::default();
+    let mut fuori = ScritturaDeiSimboli {
+        misura: radice.with_translation(Default::default()).inverse(),
+        ..Default::default()
+    };
     let di_prima = |nome: &str| prima.symbols.iter().find(|s| s.name == nome);
     let mut legati: HashSet<&str> = HashSet::new();
     for s in &file.elenco {
@@ -535,6 +589,9 @@ pub(crate) fn operazioni(
                 .find(|x| Arc::ptr_eq(&x.art, &vecchio.art) && di_prima(&x.name).is_none())
         });
         let Some(nuovo) = nuovo else {
+            if file.usati_da_altri.contains(&s.id) {
+                return Err("il simbolo serve a un'istanza che il motore non riconosce".into());
+            }
             fuori.tolti.push(json!({ "op": "remove", "target": s.id }));
             continue;
         };
@@ -559,7 +616,7 @@ pub(crate) fn operazioni(
             // L'arte ridefinita è normalizzata con la sua misura: il file la
             // tiene alla misura vera, e ogni istanza si riscrive con
             // l'inversa.
-            let scala = scala_naturale(dopo, &nuovo.name);
+            let scala = scala_scritta(dopo, &nuovo.name, fuori.misura);
             let raw = contenuto_scritto(&nuovo.art, scala, stampo, nuovo_id)?;
             if scala != Affine::IDENTITY {
                 fuori.scale.insert(nuovo.name.clone(), scala);
@@ -582,7 +639,7 @@ pub(crate) fn operazioni(
             return Err(format!("{motivo} non si scrive nel file"));
         }
         let stampo = stampo.get_or_insert_with(|| crate::espansa::Stampo::di(dopo));
-        let scala = scala_naturale(dopo, &s.name);
+        let scala = scala_scritta(dopo, &s.name, fuori.misura);
         let contenuto = contenuto_scritto(&s.art, scala, stampo, nuovo_id)?;
         let id = nuovo_id(Specie::Risorsa)?;
         // Il simbolo sta nella `fub-defs`, figlia della radice: il suo

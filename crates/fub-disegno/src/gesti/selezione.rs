@@ -802,7 +802,7 @@ fn analizza_davvero(cx: &Contesto<'_>) -> Option<(Gesto, DrawingPointer)> {
                 continue;
             };
             match elemento(cx, j) {
-                Some(e) if !e.bloccato && !e.nascosto && e.nodo.is_some() => qui = j,
+                Some(e) if !mappa.bloccato(j) && !mappa.nascosto(j) && e.nodo.is_some() => qui = j,
                 _ => break,
             }
         }

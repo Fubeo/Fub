@@ -42,7 +42,7 @@ impl StatoFamiglia for Stato {
 
     /// Le opzioni della modifica globale cambiano la sessione del motore, non il file: rispondono con le
     /// opzioni e con il conteggio di ciò che Avvia prenderebbe, una lettura.
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         id == "select.globalEditOptions"
     }
 
@@ -56,7 +56,9 @@ impl StatoFamiglia for Stato {
         if vuole_selezione(id) && selezione.is_empty() {
             return Some(DrawingDisabledReason::NoSelection);
         }
-        if (cambia_il_livello(id) || crea_livello(id) || ALTRI_LIVELLI.contains(&id)) && !copia.modificabile {
+        if (cambia_il_livello(id) || crea_livello(id) || ALTRI_LIVELLI.contains(&id))
+            && !copia.modificabile
+        {
             return Some(DrawingDisabledReason::ReadOnly);
         }
         // Con un oggetto che la mappa non ha in selezione, nessun comando che cambia il documento parte.
@@ -67,7 +69,9 @@ impl StatoFamiglia for Stato {
         }
         // `esegui` rifiuta ogni comando con un elemento non mappato in selezione, prima della famiglia: le
         // due voci del giro 7 (il carattere, e le opzioni che contano la scelta) si spengono con lo stesso motivo.
-        if matches!(id, "select.font" | "select.globalEditOptions") && matches!(nodi_scelti(copia, selezione), Err(DrawingRefusal::Unmapped)) {
+        if matches!(id, "select.font" | "select.globalEditOptions")
+            && matches!(nodi_scelti(copia, selezione), Err(DrawingRefusal::Unmapped))
+        {
             return Some(DrawingDisabledReason::Unmapped);
         }
         if vuole_selezione(id) {
@@ -103,15 +107,33 @@ impl StatoFamiglia for Stato {
                     text: "Nel disegno non ci sono oggetti di testo.".into(),
                 })
             }
-            "select.object.strayPoints" => senza_oggetti(copia, e_punto_isolato, "Nel disegno non ci sono punti isolati."),
-            "select.object.openPaths" => senza_oggetti(copia, e_tracciato_aperto, "Nel disegno non ci sono tracciati aperti."),
-            "select.font" | "select.object.pointText" | "select.object.areaText" => spento_testi(id, copia),
+            "select.object.strayPoints" => senza_oggetti(
+                copia,
+                e_punto_isolato,
+                "Nel disegno non ci sono punti isolati.",
+            ),
+            "select.object.openPaths" => senza_oggetti(
+                copia,
+                e_tracciato_aperto,
+                "Nel disegno non ci sono tracciati aperti.",
+            ),
+            "select.font" | "select.object.pointText" | "select.object.areaText" => {
+                spento_testi(id, copia)
+            }
             _ => None,
         }
     }
 
-    fn traduci_dopo(id: &str, copia: &Copia, dopo: &Document) -> Result<Option<Tradotto>, PluginError> {
-        Ok(if id == "layer.collectInNew" { nome_della_raccolta(copia, dopo) } else { None })
+    fn traduci_dopo(
+        id: &str,
+        copia: &Copia,
+        dopo: &Document,
+    ) -> Result<Option<Tradotto>, PluginError> {
+        Ok(if id == "layer.collectInNew" {
+            nome_della_raccolta(copia, dopo)
+        } else {
+            None
+        })
     }
 
     /// Il confronto del testo senza un testo fra gli oggetti scelti non parte: `empty`, come un comando
@@ -127,7 +149,12 @@ impl StatoFamiglia for Stato {
     /// Il nome di un livello, nuovo o rinominato, è quello che il formato tiene
     /// (`nome_di_livello_sbagliato`): se no `BadArgs` col perché, prima del motore. Un livello nuovo
     /// senza nome prende il primo «Livello N» libero, come la scheda nativa.
-    fn argomenti_della_copia(id: &str, copia: &Copia, selezione: &[String], mut valore: Value) -> Result<Value, PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        copia: &Copia,
+        selezione: &[String],
+        mut valore: Value,
+    ) -> Result<Value, PluginError> {
         if matches!(id, "layer.merge" | "layer.reverse") {
             righe_da_unire_o_invertire(id, copia, &valore)?;
             return Ok(valore);
@@ -165,7 +192,11 @@ impl StatoFamiglia for Stato {
                 }
             }
             None => {}
-            Some(_) => return Err(PluginError::BadArgs("Il nome del livello dev'essere un testo.".into())),
+            Some(_) => {
+                return Err(PluginError::BadArgs(
+                    "Il nome del livello dev'essere un testo.".into(),
+                ))
+            }
         }
         Ok(valore)
     }
@@ -173,29 +204,42 @@ impl StatoFamiglia for Stato {
     /// I livelli negli argomenti: senza nessuno il comando non parte (il motore prenderebbe il livello
     /// corrente, quello da cancellare o da spostare). Un livello bloccato non si cancella, non si sposta
     /// e non si rinomina né si colora; un livello non va dentro se stesso.
-    fn rifiuto_valore(id: &str, copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+    fn rifiuto_valore(
+        id: &str,
+        copia: &Copia,
+        selezione: &[String],
+        valore: &Value,
+    ) -> Option<DrawingRefusal> {
         match id {
             // Senza maschere nel file il motore sceglierebbe solo ritagli suoi (un `clip-path` scritto
             // su un tracciato), che la selezione di Fub non sa dire: niente da scegliere.
-            "select.object.clippingMasks" => (!c_e_una_maschera(copia)).then_some(DrawingRefusal::Empty),
+            "select.object.clippingMasks" => {
+                (!c_e_una_maschera(copia)).then_some(DrawingRefusal::Empty)
+            }
             "layer.setCurrent" => livelli_del_valore(copia, valore).err(),
             // Senza righe negli argomenti i livelli da tenere sono quelli della selezione: senza scelta
             // il motore terrebbe il livello corrente, che la scheda di Fub non mostra. `empty`, come la
             // voce spenta («Scegli qualcosa»).
-            "layer.hideOthers" | "layer.lockOthers" => match valore.get("ids").or_else(|| valore.get("id")) {
-                None | Some(Value::Null) if selezione.is_empty() => Some(DrawingRefusal::Empty),
-                None | Some(Value::Null) => None,
+            "layer.hideOthers" | "layer.lockOthers" => match righe_date(valore) {
+                None if selezione.is_empty() => Some(DrawingRefusal::Empty),
+                None => None,
                 Some(_) => livelli_del_valore(copia, valore).err(),
             },
             "layer.selectAll" => livelli_del_valore(copia, valore).err(),
             // Unire o invertire cambia l'ordine o il contenuto di un livello bloccato: si rifiuta, con
             // il perché. Le righe senza livello, o poche, le dice `argomenti_della_copia`.
             "layer.merge" | "layer.reverse" => match livelli_del_valore(copia, valore) {
-                Ok(livelli) => livelli.iter().any(|&i| bloccato_con_antenati(copia, i)).then_some(DrawingRefusal::Locked),
+                Ok(livelli) => livelli
+                    .iter()
+                    .any(|&i| copia.mappa.bloccato(i))
+                    .then_some(DrawingRefusal::Locked),
                 Err(motivo) => Some(motivo),
             },
             "layer.delete" => match livelli_del_valore(copia, valore) {
-                Ok(livelli) => livelli.iter().any(|&i| bloccato_con_antenati(copia, i)).then_some(DrawingRefusal::Locked),
+                Ok(livelli) => livelli
+                    .iter()
+                    .any(|&i| copia.mappa.bloccato(i))
+                    .then_some(DrawingRefusal::Locked),
                 Err(motivo) => Some(motivo),
             },
             "layer.setProps" => {
@@ -203,20 +247,27 @@ impl StatoFamiglia for Stato {
                     Ok(livelli) => livelli,
                     Err(motivo) => return Some(motivo),
                 };
-                let cambia_nome_o_colore = CHIAVI_DI_UN_LIVELLO_BLOCCATO.iter().any(|chiave| valore.get(*chiave).is_some());
-                if cambia_nome_o_colore && livelli.iter().any(|&i| bloccato_con_antenati(copia, i)) {
+                let cambia_nome_o_colore = CHIAVI_DI_UN_LIVELLO_BLOCCATO
+                    .iter()
+                    .any(|chiave| valore.get(*chiave).is_some());
+                if cambia_nome_o_colore && livelli.iter().any(|&i| copia.mappa.bloccato(i)) {
                     return Some(DrawingRefusal::Locked);
                 }
                 fuori_dal_formato(valore)
             }
             "layer.new" => fuori_dal_formato(valore),
-            "layer.newSublayer" => genitore_del_sottolivello(copia, valore).or_else(|| fuori_dal_formato(valore)),
+            "layer.newSublayer" => {
+                genitore_del_sottolivello(copia, valore).or_else(|| fuori_dal_formato(valore))
+            }
             // Raccogli in un nuovo livello: le righe date, o senza righe gli oggetti scelti (quelli
             // bloccati li ha già rifiutati `esegui`). Toglierle da un livello bloccato lo cambia.
             "layer.collectInNew" => match valore.get("ids") {
                 None | Some(Value::Null) => selezione.is_empty().then_some(DrawingRefusal::Empty),
                 Some(_) => match livelli_del_valore(copia, valore) {
-                    Ok(righe) => righe.iter().any(|&i| bloccato_con_antenati(copia, i)).then_some(DrawingRefusal::Locked),
+                    Ok(righe) => righe
+                        .iter()
+                        .any(|&i| copia.mappa.bloccato(i))
+                        .then_some(DrawingRefusal::Locked),
                     Err(motivo) => Some(motivo),
                 },
             },
@@ -234,16 +285,25 @@ impl StatoFamiglia for Stato {
                 let Some(chi) = copia.mappa.del_nodo(NodeId(chi)) else {
                     return Some(DrawingRefusal::Unmapped);
                 };
-                if bloccato_con_antenati(copia, chi) {
+                if copia.mappa.bloccato(chi) {
                     return Some(DrawingRefusal::Locked);
                 }
                 match valore.get("parent") {
                     None | Some(Value::Null) => None,
                     Some(parent) => {
-                        let Some(parent) = parent.as_u64().and_then(|n| copia.mappa.del_nodo(NodeId(n))) else {
+                        let Some(parent) = parent
+                            .as_u64()
+                            .and_then(|n| copia.mappa.del_nodo(NodeId(n)))
+                        else {
                             return Some(DrawingRefusal::Unmapped);
                         };
-                        dentro_se_stesso(copia, chi, parent).then_some(DrawingRefusal::Unsupported)
+                        if dentro_se_stesso(copia, chi, parent) {
+                            return Some(DrawingRefusal::Unsupported);
+                        }
+                        copia
+                            .mappa
+                            .bloccato(parent)
+                            .then_some(DrawingRefusal::Locked)
                     }
                 }
             }
@@ -256,7 +316,9 @@ impl StatoFamiglia for Stato {
 /// l'oggetto scelto, e «Tutto sugli stessi livelli». Gli altri lavorano su tutto
 /// il disegno.
 fn vuole_selezione(id: &str) -> bool {
-    id.starts_with("select.same.") || id == "select.object.allOnSameLayers" || ALTRI_LIVELLI.contains(&id)
+    id.starts_with("select.same.")
+        || id == "select.object.allOnSameLayers"
+        || ALTRI_LIVELLI.contains(&id)
 }
 
 /// Nascondi altri e Blocca altri (≡ › Livelli): tengono i livelli di primo livello di ciò che è scelto
@@ -268,7 +330,7 @@ const ALTRI_LIVELLI: [&str; 2] = ["layer.hideOthers", "layer.lockOthers"];
 /// livelli di primo livello degli oggetti scelti, nell'ordine della selezione e senza doppioni. Gli
 /// oggetti che la mappa non ha o che sono bloccati li ha già rifiutati `esegui`.
 fn livelli_della_selezione(copia: &Copia, selezione: &[String], mut valore: Value) -> Value {
-    if valore.get("ids").or_else(|| valore.get("id")).is_some_and(|v| !v.is_null()) {
+    if righe_date(&valore).is_some() {
         return valore;
     }
     let Ok(nodi) = nodi_scelti(copia, selezione) else {
@@ -297,7 +359,14 @@ fn livelli_della_selezione(copia: &Copia, selezione: &[String], mut valore: Valu
 fn cambia_il_livello(id: &str) -> bool {
     matches!(
         id,
-        "layer.delete" | "layer.setProps" | "layer.merge" | "layer.reverse" | "node.move" | "layer.move" | "layer.flatten" | "layer.clippingMask.toggle"
+        "layer.delete"
+            | "layer.setProps"
+            | "layer.merge"
+            | "layer.reverse"
+            | "node.move"
+            | "layer.move"
+            | "layer.flatten"
+            | "layer.clippingMask.toggle"
     )
 }
 
@@ -321,14 +390,26 @@ fn righe_da_unire_o_invertire(id: &str, copia: &Copia, valore: &Value) -> Result
         return Err(PluginError::BadArgs(perche.into()));
     }
     if id == "layer.merge" {
-        if distinte.iter().any(|&i| copia.mappa.elemento(i).is_none_or(|e| e.ruolo != Role::Layer)) {
-            return Err(PluginError::BadArgs("Per unire servono livelli, non oggetti: scegli dei livelli.".into()));
+        if distinte.iter().any(|&i| {
+            copia
+                .mappa
+                .elemento(i)
+                .is_none_or(|e| e.ruolo != Role::Layer)
+        }) {
+            return Err(PluginError::BadArgs(
+                "Per unire servono livelli, non oggetti: scegli dei livelli.".into(),
+            ));
         }
         return Ok(());
     }
-    let genitori: Vec<Option<usize>> = distinte.iter().map(|&i| copia.mappa.elemento(i).and_then(|e| e.genitore)).collect();
+    let genitori: Vec<Option<usize>> = distinte
+        .iter()
+        .map(|&i| copia.mappa.elemento(i).and_then(|e| e.genitore))
+        .collect();
     if genitori.iter().any(|g| *g != genitori[0]) {
-        return Err(PluginError::BadArgs("Per invertire l'ordine le righe devono stare nello stesso livello o gruppo.".into()));
+        return Err(PluginError::BadArgs(
+            "Per invertire l'ordine le righe devono stare nello stesso livello o gruppo.".into(),
+        ));
     }
     Ok(())
 }
@@ -336,7 +417,10 @@ fn righe_da_unire_o_invertire(id: &str, copia: &Copia, valore: &Value) -> Result
 /// Nuovo livello, Nuovo sottolivello, Duplica livello e Raccogli in un nuovo livello non vogliono
 /// un oggetto scelto, ma cambiano il documento.
 fn crea_livello(id: &str) -> bool {
-    matches!(id, "layer.new" | "layer.newSublayer" | "layer.duplicate" | "layer.collectInNew")
+    matches!(
+        id,
+        "layer.new" | "layer.newSublayer" | "layer.duplicate" | "layer.collectInNew"
+    )
 }
 
 /// Il genitore di Nuovo sottolivello (`parent`) è un livello della mappa e non è bloccato: senza
@@ -350,10 +434,17 @@ fn genitore_del_sottolivello(copia: &Copia, valore: &Value) -> Option<DrawingRef
             None => return Some(DrawingRefusal::Unmapped),
         },
     };
-    if copia.mappa.elemento(genitore).is_none_or(|e| e.ruolo != Role::Layer) {
+    if copia
+        .mappa
+        .elemento(genitore)
+        .is_none_or(|e| e.ruolo != Role::Layer)
+    {
         return Some(DrawingRefusal::Unsupported);
     }
-    bloccato_con_antenati(copia, genitore).then_some(DrawingRefusal::Locked)
+    copia
+        .mappa
+        .bloccato(genitore)
+        .then_some(DrawingRefusal::Locked)
 }
 
 /// Il livello che ritaglia (`layer.clippingMask.toggle`): la riga `id`, un livello o un gruppo, o
@@ -361,7 +452,11 @@ fn genitore_del_sottolivello(copia: &Copia, valore: &Value) -> Option<DrawingRef
 /// corrente, che non è quello del client: `empty`. Un livello o un gruppo bloccato non cambia; uno
 /// vuoto non ha con che ritagliare (`empty`), e uno con in cima un gruppo, un'immagine o un testo
 /// non si fa (`unsupported`).
-fn livello_che_ritaglia(copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+fn livello_che_ritaglia(
+    copia: &Copia,
+    selezione: &[String],
+    valore: &Value,
+) -> Option<DrawingRefusal> {
     let nodo = match valore.get("id") {
         None | Some(Value::Null) => match nodi_scelti(copia, selezione).as_deref() {
             Ok([scelto]) => *scelto,
@@ -384,7 +479,7 @@ fn livello_che_ritaglia(copia: &Copia, selezione: &[String], valore: &Value) -> 
     if !matches!(ruolo, Some(Role::Layer | Role::Group)) {
         return Some(DrawingRefusal::Unsupported);
     }
-    if bloccato_con_antenati(copia, riga) {
+    if copia.mappa.bloccato(riga) {
         return Some(DrawingRefusal::Locked);
     }
     // Fare il ritaglio vuole un oggetto in cima che sia un tracciato (anche composto): un livello
@@ -413,7 +508,10 @@ fn nome_della_raccolta(copia: &Copia, dopo: &Document) -> Option<Tradotto> {
     let [nuovo] = nuovi[..] else { return None };
     let mut documento = dopo.clone();
     documento.node_mut(nuovo)?.name = Some(copia.mappa.nome_libero());
-    Some(Tradotto { documento, perdite: Vec::new() })
+    Some(Tradotto {
+        documento,
+        perdite: Vec::new(),
+    })
 }
 
 /// Le voci di Uguale che confrontano il testo scelto: vogliono un testo fra gli oggetti scelti.
@@ -451,10 +549,16 @@ fn ha_testo(copia: &Copia, selezione: &[String]) -> bool {
 /// sceglie per specie (`by_kind`) e la specie si legge dal suo documento, che la copia tiene. Il controllo
 /// guarda tutto il documento, anche gli oggetti nascosti o bloccati, come «Tutti gli oggetti di testo»: la
 /// voce resta accesa anche se il motore non ne sceglie nessuno.
-fn senza_oggetti(copia: &Copia, specie: fn(&Node) -> bool, perche: &str) -> Option<DrawingDisabledReason> {
+fn senza_oggetti(
+    copia: &Copia,
+    specie: fn(&Node) -> bool,
+    perche: &str,
+) -> Option<DrawingDisabledReason> {
     let mut c_e = false;
     copia.documento.walk(|n| c_e |= specie(n));
-    (!c_e).then(|| DrawingDisabledReason::Other { text: perche.into() })
+    (!c_e).then(|| DrawingDisabledReason::Other {
+        text: perche.into(),
+    })
 }
 
 fn spento_testi(id: &str, copia: &Copia) -> Option<DrawingDisabledReason> {
@@ -483,27 +587,15 @@ fn spento_testi(id: &str, copia: &Copia) -> Option<DrawingDisabledReason> {
     // gli altri: un testo su un livello bloccato o nascosto resta fuori).
     let c_e_scelto = copia.mappa.elementi().iter().enumerate().any(|(i, e)| {
         e.ruolo == Role::Text
-            && !bloccato_con_antenati(copia, i)
-            && !nascosto_con_antenati(copia, i)
-            && e.nodo.and_then(|n| copia.documento.node(n)).is_some_and(specie)
+            && !copia.mappa.bloccato(i)
+            && !copia.mappa.nascosto(i)
+            && e.nodo
+                .and_then(|n| copia.documento.node(n))
+                .is_some_and(specie)
     });
-    (!c_e_scelto).then(|| DrawingDisabledReason::Other { text: nascosti.into() })
-}
-
-/// L'elemento `i` o un suo antenato è nascosto nella mappa.
-fn nascosto_con_antenati(copia: &Copia, mut i: usize) -> bool {
-    loop {
-        let Some(e) = copia.mappa.elemento(i) else {
-            return false;
-        };
-        if e.nascosto {
-            return true;
-        }
-        match e.genitore {
-            Some(genitore) => i = genitore,
-            None => return false,
-        }
-    }
+    (!c_e_scelto).then(|| DrawingDisabledReason::Other {
+        text: nascosti.into(),
+    })
 }
 
 /// Un testo di punto, come «Oggetti testo per punti»: il motore lo dice `TextKind::Point`.
@@ -539,12 +631,20 @@ fn e_testo(n: &Node) -> bool {
 fn carattere_da_cercare(copia: &Copia, valore: &Value) -> Result<(), PluginError> {
     let famiglia = match valore.get("family") {
         Some(Value::String(f)) if !f.is_empty() => f.as_str(),
-        _ => return Err(PluginError::BadArgs("Scegli il carattere da cercare.".into())),
+        _ => {
+            return Err(PluginError::BadArgs(
+                "Scegli il carattere da cercare.".into(),
+            ))
+        }
     };
     let stile = match valore.get("style") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) if !s.is_empty() => Some(s.as_str()),
-        Some(_) => return Err(PluginError::BadArgs("Lo stile del carattere dev'essere un testo, non vuoto.".into())),
+        Some(_) => {
+            return Err(PluginError::BadArgs(
+                "Lo stile del carattere dev'essere un testo, non vuoto.".into(),
+            ))
+        }
     };
     let modificabile = copia.documento.editable();
     let (mut c_e, mut scelto) = (false, false);
@@ -556,7 +656,9 @@ fn carattere_da_cercare(copia: &Copia, valore: &Value) -> Result<(), PluginError
     });
     let nome = nome_del_carattere(famiglia, stile);
     if !c_e {
-        return Err(PluginError::BadArgs(format!("Nel disegno non ci sono testi con il carattere {nome}.").into()));
+        return Err(PluginError::BadArgs(
+            format!("Nel disegno non ci sono testi con il carattere {nome}.").into(),
+        ));
     }
     if !scelto {
         return Err(PluginError::BadArgs(
@@ -588,13 +690,20 @@ fn nome_del_carattere(famiglia: &str, stile: Option<&str>) -> String {
 /// non è questo è `BadArgs` col perché, prima del motore (che lo direbbe in inglese).
 fn opzioni_della_modifica_globale(copia: &Copia, valore: &Value) -> Result<(), PluginError> {
     for chiave in ["appearance", "size", "includeCanvas"] {
-        if !matches!(valore.get(chiave), None | Some(Value::Null) | Some(Value::Bool(_))) {
-            return Err(PluginError::BadArgs(format!("«{chiave}» dev'essere vero o falso.").into()));
+        if !matches!(
+            valore.get(chiave),
+            None | Some(Value::Null) | Some(Value::Bool(_))
+        ) {
+            return Err(PluginError::BadArgs(
+                format!("«{chiave}» dev'essere vero o falso.").into(),
+            ));
         }
     }
     let intervallo = match valore.get("artboards") {
         None | Some(Value::Null) => return Ok(()),
-        Some(Value::String(s)) if s.trim().is_empty() || s.trim().eq_ignore_ascii_case("all") => return Ok(()),
+        Some(Value::String(s)) if s.trim().is_empty() || s.trim().eq_ignore_ascii_case("all") => {
+            return Ok(())
+        }
         Some(Value::String(s)) => s,
         Some(_) => return Err(PluginError::BadArgs(TAVOLE_SBAGLIATE.into())),
     };
@@ -604,15 +713,24 @@ fn opzioni_della_modifica_globale(copia: &Copia, valore: &Value) -> Result<(), P
 }
 
 /// Il perché di `artboards` che non va, in italiano.
-const TAVOLE_SBAGLIATE: &str = "Le tavole vanno indicate con «all» o con un intervallo, per esempio 1, 3-5.";
+const TAVOLE_SBAGLIATE: &str =
+    "Le tavole vanno indicate con «all» o con un intervallo, per esempio 1, 3-5.";
 
 /// Le chiavi di `layer.setProps` che un livello bloccato non prende.
-const CHIAVI_DI_UN_LIVELLO_BLOCCATO: [&str; 6] = ["name", "color", "template", "printable", "preview", "dimImages"];
+const CHIAVI_DI_UN_LIVELLO_BLOCCATO: [&str; 6] = [
+    "name",
+    "color",
+    "template",
+    "printable",
+    "preview",
+    "dimImages",
+];
 
 /// Le opzioni di un livello che il formato della scena non ha (§3: un livello ha nome, blocco e
 /// visibilità): il colore, il modello, la stampa, l'anteprima e le immagini sbiadite. Chiederle è
 /// `unsupported`, prima del motore, e niente cambia.
-const OPZIONI_FUORI_DAL_FORMATO: [&str; 5] = ["color", "template", "printable", "preview", "dimImages"];
+const OPZIONI_FUORI_DAL_FORMATO: [&str; 5] =
+    ["color", "template", "printable", "preview", "dimImages"];
 
 /// `unsupported` se gli argomenti chiedono un'opzione di [`OPZIONI_FUORI_DAL_FORMATO`].
 fn fuori_dal_formato(valore: &Value) -> Option<DrawingRefusal> {
@@ -622,18 +740,32 @@ fn fuori_dal_formato(valore: &Value) -> Option<DrawingRefusal> {
         .then_some(DrawingRefusal::Unsupported)
 }
 
+/// Le righe negli argomenti di un comando sui livelli, `ids` o `id`: `null` vale come non scritto.
+fn righe_date(valore: &Value) -> Option<&Value> {
+    ["ids", "id"]
+        .iter()
+        .find_map(|k| valore.get(*k).filter(|v| !v.is_null()))
+}
+
 /// I livelli che il comando nomina nei suoi argomenti, con `ids` o con `id`, come elementi della mappa.
 /// Nessuno è `empty`; un numero che la mappa non ha, o che non è un numero, è `unmapped`.
 fn livelli_del_valore(copia: &Copia, valore: &Value) -> Result<Vec<usize>, DrawingRefusal> {
-    let mut nomi: Vec<&Value> = valore.get("ids").and_then(Value::as_array).map(|lista| lista.iter().collect()).unwrap_or_default();
-    nomi.extend(valore.get("id"));
+    let mut nomi: Vec<&Value> = valore
+        .get("ids")
+        .and_then(Value::as_array)
+        .map(|lista| lista.iter().collect())
+        .unwrap_or_default();
+    nomi.extend(valore.get("id").filter(|v| !v.is_null()));
     if nomi.is_empty() {
         return Err(DrawingRefusal::Empty);
     }
     nomi.into_iter()
         .map(|nome| {
             let n = nome.as_u64().ok_or(DrawingRefusal::Unmapped)?;
-            copia.mappa.del_nodo(NodeId(n)).ok_or(DrawingRefusal::Unmapped)
+            copia
+                .mappa
+                .del_nodo(NodeId(n))
+                .ok_or(DrawingRefusal::Unmapped)
         })
         .collect()
 }
@@ -668,18 +800,28 @@ fn righe_da_spostare(copia: &Copia, valore: &Value) -> Option<DrawingRefusal> {
         return Some(DrawingRefusal::Unsupported);
     }
     let copia_soltanto = valore.get("copy").and_then(Value::as_bool).unwrap_or(false);
-    if !copia_soltanto && righe.iter().any(|&r| bloccato_con_antenati(copia, r)) {
+    if !copia_soltanto && righe.iter().any(|&r| copia.mappa.bloccato(r)) {
         return Some(DrawingRefusal::Locked);
     }
-    let dentro = matches!(valore.get("place").and_then(Value::as_str), None | Some("inside" | "into"));
-    let genitore = if dentro { Some(bersaglio) } else { copia.mappa.elemento(bersaglio).and_then(|e| e.genitore) };
-    genitore.is_some_and(|g| bloccato_con_antenati(copia, g)).then_some(DrawingRefusal::Locked)
+    let dentro = matches!(
+        valore.get("place").and_then(Value::as_str),
+        None | Some("inside" | "into")
+    );
+    let genitore = if dentro {
+        Some(bersaglio)
+    } else {
+        copia.mappa.elemento(bersaglio).and_then(|e| e.genitore)
+    };
+    genitore
+        .is_some_and(|g| copia.mappa.bloccato(g))
+        .then_some(DrawingRefusal::Locked)
 }
 
 /// Appiattisci (`layer.flatten`): tutto finisce nel livello della riga data, i livelli nascosti si
 /// scartano. Senza riga non parte (`empty`: il motore prenderebbe il suo livello corrente, che non è
 /// quello del client); un livello nascosto non prende niente (`hidden`, come in VectorCraft); e poiché
-/// ogni livello cambia, uno bloccato lo ferma (`locked`).
+/// ogni livello cambia, uno bloccato lo ferma (`locked`), e così un oggetto bloccato di un livello
+/// nascosto, che se ne andrebbe con il suo livello.
 fn livello_da_appiattire(copia: &Copia, valore: &Value) -> Option<DrawingRefusal> {
     let riga = match valore.get("id") {
         None | Some(Value::Null) => return Some(DrawingRefusal::Empty),
@@ -692,14 +834,21 @@ fn livello_da_appiattire(copia: &Copia, valore: &Value) -> Option<DrawingRefusal
     while let Some(g) = copia.mappa.elemento(livello).and_then(|e| e.genitore) {
         livello = g;
     }
-    if nascosto_con_antenati(copia, livello) {
+    if copia.mappa.nascosto(livello) {
         return Some(DrawingRefusal::Hidden);
     }
     copia
         .mappa
         .elementi()
         .iter()
-        .any(|e| e.ruolo == Role::Layer && e.bloccato)
+        .enumerate()
+        .any(|(i, e)| {
+            e.bloccato
+                && copia
+                    .mappa
+                    .risali(i)
+                    .any(|a| a.ruolo == Role::Layer && (a.bloccato || a.nascosto))
+        })
         .then_some(DrawingRefusal::Locked)
 }
 
@@ -712,7 +861,9 @@ fn colori_da_cercare(valore: &Value) -> Result<(), PluginError> {
             None | Some(Value::Null) => {}
             Some(v) => {
                 if vectorcraft_engine::cmd::color_value(v).is_none() {
-                    return Err(PluginError::BadArgs(format!("Il colore del {nome} non si legge: scrivilo come #rrggbb.").into()));
+                    return Err(PluginError::BadArgs(
+                        format!("Il colore del {nome} non si legge: scrivilo come #rrggbb.").into(),
+                    ));
                 }
                 uno = true;
             }
@@ -721,23 +872,9 @@ fn colori_da_cercare(valore: &Value) -> Result<(), PluginError> {
     if uno {
         Ok(())
     } else {
-        Err(PluginError::BadArgs("Scegli un colore di riempimento, di contorno o tutti e due.".into()))
-    }
-}
-
-/// Il livello `i`, o un suo antenato, è bloccato nella mappa.
-fn bloccato_con_antenati(copia: &Copia, mut i: usize) -> bool {
-    loop {
-        let Some(e) = copia.mappa.elemento(i) else {
-            return false;
-        };
-        if e.bloccato {
-            return true;
-        }
-        match e.genitore {
-            Some(genitore) => i = genitore,
-            None => return false,
-        }
+        Err(PluginError::BadArgs(
+            "Scegli un colore di riempimento, di contorno o tutti e due.".into(),
+        ))
     }
 }
 

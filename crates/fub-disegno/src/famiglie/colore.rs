@@ -612,7 +612,7 @@ impl StatoFamiglia for Stato {
         libera_le_tabelle(TABELLE)
     }
 
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         // Le letture del colore e quelle di Ricolora (i colori della scelta, le proposte di
         // riduzione e casuali) non cambiano il file; `recolor.apply` sì.
         LETTURE.contains(&id)

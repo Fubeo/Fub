@@ -6,6 +6,7 @@
 mod aggiungi_punti;
 mod applica_radice;
 mod argomenti_rifiutati;
+mod blocchi_ereditati;
 mod campioni;
 mod campioni_gruppi;
 mod campioni_ordine;
@@ -68,3 +69,5 @@ mod testo_verticale;
 mod tracciati_matrice;
 mod tracciati_punti;
 mod tratto_avanzato;
+#[cfg(feature = "completo")]
+mod uso_dei_comandi;

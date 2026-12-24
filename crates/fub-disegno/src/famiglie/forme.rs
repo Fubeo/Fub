@@ -29,16 +29,15 @@
 //!   rettangolo, un'ellisse) diventa un tracciato qualsiasi. Senza forme dal
 //!   vivo scelte il motore non cambia niente, ed è `empty`.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use fub_abi::{DrawingDisabledReason, DrawingRefusal, PluginError};
 use fub_motori::{ErroreMotore, Servizi};
-use fub_scene::Role;
 use serde_json::Value;
-use vectorcraft_doc::{Node, NodeId, NodeKind, ShapeMode};
+use vectorcraft_doc::{Document, Node, NodeId, NodeKind, ShapeMode};
 use vectorcraft_engine::EngineError;
 
+use super::tracciati::{inchiostro_toccato, tocca_inchiostro};
 use super::{nodi_scelti, StatoFamiglia};
 use crate::apertura::Copia;
 use crate::catalogo::COMANDI_DI_FORMA;
@@ -107,7 +106,7 @@ fn unibile(nodo: &Node) -> bool {
 
 /// Perché il Generatore non unisce gli oggetti scelti, per il gesto: meno di due
 /// (`empty`, il solo motivo che un gesto ha per «non tocca niente»), un oggetto che
-/// non si unisce (`unmapped`), o uno bloccato (`locked`, da [`nodi_scelti`]).
+/// non si unisce o un tratto della penna di Fub (`unmapped`), o uno bloccato (`locked`, da [`nodi_scelti`]).
 pub(crate) fn rifiuto_del_generatore(
     copia: &Copia,
     selezione: &[String],
@@ -119,6 +118,9 @@ pub(crate) fn rifiuto_del_generatore(
     if nodi.len() < 2 {
         return Some(DrawingRefusal::Empty);
     }
+    if tocca_inchiostro(copia, selezione) {
+        return Some(DrawingRefusal::Unmapped);
+    }
     let tutti = nodi
         .iter()
         .all(|n| copia.documento.node(*n).is_some_and(unibile));
@@ -127,7 +129,7 @@ pub(crate) fn rifiuto_del_generatore(
 
 /// Perché il comando del Generatore è spento sulla selezione: niente scelto, il
 /// disegno o un oggetto bloccato (`read_only`), meno di due oggetti (`needs_two`),
-/// un oggetto che non è una forma (`needs_path`).
+/// un tratto della penna di Fub (`fub_ink`), un oggetto che non è una forma (`needs_path`).
 fn generatore_spento(copia: &Copia, selezione: &[String]) -> Option<DrawingDisabledReason> {
     if selezione.is_empty() {
         return Some(DrawingDisabledReason::NoSelection);
@@ -142,6 +144,9 @@ fn generatore_spento(copia: &Copia, selezione: &[String]) -> Option<DrawingDisab
     };
     if nodi.len() < 2 {
         return Some(DrawingDisabledReason::NeedsTwo);
+    }
+    if tocca_inchiostro(copia, selezione) {
+        return Some(DrawingDisabledReason::FubInk);
     }
     let tutti = nodi
         .iter()
@@ -180,32 +185,16 @@ fn componibile(nodo: &Node) -> bool {
     }
 }
 
-/// Un tratto della penna di Fub (`fub:ink`, ruolo `Stroke` o `Width`) è
-/// scelto, o sta dentro un oggetto scelto: in una forma composta perderebbe
-/// il suo inchiostro.
-fn tocca_inchiostro(copia: &Copia, selezione: &[String]) -> bool {
-    let mappa = &copia.mappa;
-    let scelti: HashSet<usize> = selezione.iter().filter_map(|id| mappa.dell_id(id)).collect();
-    mappa.elementi().iter().enumerate().any(|(i, e)| {
-        if !crate::famiglie::tracciati::inchiostro(copia, e) {
-            return false;
-        }
-        let mut j = Some(i);
-        while let Some(k) = j {
-            if scelti.contains(&k) {
-                return true;
-            }
-            j = mappa.elemento(k).and_then(|e| e.genitore);
-        }
-        false
-    })
-}
-
 /// Le forme composte fra gli oggetti scelti.
 fn composte_scelte(copia: &Copia, nodi: &[NodeId]) -> Vec<NodeId> {
     nodi.iter()
         .copied()
-        .filter(|n| copia.documento.node(*n).is_some_and(Node::is_compound_shape))
+        .filter(|n| {
+            copia
+                .documento
+                .node(*n)
+                .is_some_and(Node::is_compound_shape)
+        })
         .collect()
 }
 
@@ -216,13 +205,18 @@ fn composta_spenta(id: &str, copia: &Copia, nodi: &[NodeId]) -> Option<DrawingDi
         if nodi.len() < 2 {
             return Some(DrawingDisabledReason::NeedsTwo);
         }
-        let tutti = nodi
-            .iter()
-            .all(|n| copia.documento.node(*n).is_some_and(|nodo| !nodo.locked && componibile(nodo)));
+        let tutti = nodi.iter().all(|n| {
+            copia
+                .documento
+                .node(*n)
+                .is_some_and(|nodo| !nodo.locked && componibile(nodo))
+        });
         return (!tutti).then_some(DrawingDisabledReason::NeedsPath);
     }
     if SULLA_COMPOSTA.contains(&id) && composte_scelte(copia, nodi).is_empty() {
-        return Some(DrawingDisabledReason::Other { text: SCEGLI_UNA_COMPOSTA.into() });
+        return Some(DrawingDisabledReason::Other {
+            text: SCEGLI_UNA_COMPOSTA.into(),
+        });
     }
     None
 }
@@ -295,16 +289,38 @@ impl StatoFamiglia for Stato {
     /// Metodo forma col metodo che i membri hanno già: il motore non cambia
     /// niente, ma lascerebbe scelti i membri, e l'esito sembrerebbe un cambio
     /// della selezione. È `empty`, come ogni comando che non cambia niente.
-    fn rifiuto_valore(id: &str, copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+    fn rifiuto_valore(
+        id: &str,
+        copia: &Copia,
+        selezione: &[String],
+        valore: &Value,
+    ) -> Option<DrawingRefusal> {
         if id != METODO_FORMA {
             return None;
         }
-        let metodo = valore.get("mode").and_then(Value::as_str).and_then(ShapeMode::parse)?;
+        let metodo = valore
+            .get("mode")
+            .and_then(Value::as_str)
+            .and_then(ShapeMode::parse)?;
         let membri = Self::uno_alla_volta(id, copia, selezione)?;
-        let tutti = membri
-            .iter()
-            .all(|n| copia.documento.node(*n).is_some_and(|m| m.extras().shape_mode == metodo));
+        let tutti = membri.iter().all(|n| {
+            copia
+                .documento
+                .node(*n)
+                .is_some_and(|m| m.extras().shape_mode == metodo)
+        });
         (!membri.is_empty() && tutti).then_some(DrawingRefusal::Empty)
+    }
+
+    /// Un tratto della penna di Fub toccato senza essere scelto (lo scarabocchio di Shaper lavora
+    /// sulle forme che attraversa): `unmapped`, e niente cambia.
+    fn rifiuto_dopo(
+        _id: &str,
+        copia: &Copia,
+        dopo: &Document,
+        _scelti: &[NodeId],
+    ) -> Option<DrawingRefusal> {
+        inchiostro_toccato(copia, dopo).then_some(DrawingRefusal::Unmapped)
     }
 
     /// Metodo forma gira su ogni membro delle forme composte scelte: il
@@ -326,7 +342,12 @@ impl StatoFamiglia for Stato {
     /// Le lunghezze delle proprietà della forma (raggio degli angoli, raggio e lato del poligono)
     /// arrivano nella scena, come le legge Ispeziona documento (`nucleo::forma_della_selezione`):
     /// vanno al documento del motore con la scala della radice.
-    fn argomenti_della_copia(id: &str, copia: &Copia, _selezione: &[String], valore: Value) -> Result<Value, PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        copia: &Copia,
+        _selezione: &[String],
+        valore: Value,
+    ) -> Result<Value, PluginError> {
         if id != PROPRIETA_FORMA {
             return Ok(valore);
         }
@@ -347,16 +368,9 @@ impl StatoFamiglia for Stato {
         if !COMANDI_DI_FORMA.contains(&id) {
             return Ok(None);
         }
-        let mut livelli: Vec<_> = copia.mappa.elementi().iter().filter(|e| e.ruolo == Role::Layer).collect();
-        if livelli.is_empty() {
-            return Ok(None);
-        }
-        livelli.sort_by(|a, b| a.percorso.cmp(&b.percorso));
-        let scelto = livelli
-            .iter()
-            .rev()
-            .find(|e| !e.nascosto && !e.bloccato)
-            .ok_or(DrawingRefusal::Locked)?;
-        scelto.nodo.map(Some).ok_or(DrawingRefusal::Unmapped)
+        let livello = copia.mappa.livello_dove_disegnare(None)?;
+        livello
+            .map(|e| e.nodo.ok_or(DrawingRefusal::Unmapped))
+            .transpose()
     }
 }

@@ -262,6 +262,7 @@ pub(crate) fn differenza(
         let dati = &mut lavoro.dati;
         let mut stampo = None;
         crate::simboli::operazioni(
+            copia.radice,
             &copia.simboli,
             &copia.documento,
             dopo,

@@ -23,7 +23,6 @@
 //!   unità del motore, come per gli strumenti: il motore li controlla.
 
 use fub_abi::{DrawingDisabledReason, DrawingRefusal, PluginError};
-use fub_scene::Role;
 use serde_json::Value;
 use vectorcraft_doc::{Node, NodeId, NodeKind};
 
@@ -71,7 +70,11 @@ fn tracciato(nodo: &Node) -> bool {
 
 /// Spento: la Matita vale sempre (con il disegno modificabile); gli altri
 /// vogliono una selezione di tracciati, o nessuna per Gomma e Coltello.
-pub(super) fn spento(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingDisabledReason> {
+pub(super) fn spento(
+    id: &str,
+    copia: &Copia,
+    selezione: &[String],
+) -> Option<DrawingDisabledReason> {
     if !copia.modificabile {
         return Some(DrawingDisabledReason::ReadOnly);
     }
@@ -122,24 +125,17 @@ pub(super) fn livello(id: &str, copia: &Copia) -> Result<Option<NodeId>, Drawing
     if id != MATITA {
         return Ok(None);
     }
-    let mut livelli: Vec<_> = copia.mappa.elementi().iter().filter(|e| e.ruolo == Role::Layer).collect();
-    if livelli.is_empty() {
-        return Ok(None);
-    }
-    livelli.sort_by(|a, b| a.percorso.cmp(&b.percorso));
-    let scelto = livelli
-        .iter()
-        .rev()
-        .find(|e| !e.nascosto && !e.bloccato)
-        .ok_or(DrawingRefusal::Locked)?;
-    scelto.nodo.map(Some).ok_or(DrawingRefusal::Unmapped)
+    let livello = copia.mappa.livello_dove_disegnare(None)?;
+    livello
+        .map(|e| e.nodo.ok_or(DrawingRefusal::Unmapped))
+        .transpose()
 }
 
 /// Il valore del comando nel documento del motore: i punti passano da coordinate
 /// di scena a quelle del documento (come i punti dei comandi su un punto), i campi
 /// che nominano un tracciato del motore sono rifiutati.
-pub(super) fn argomenti(id: &str, copia: &Copia, mut valore: Value) -> Result<Value, PluginError> {
-    let Some(o) = valore.as_object_mut() else {
+pub(super) fn argomenti(id: &str, valore: Value) -> Result<Value, PluginError> {
+    let Some(o) = valore.as_object() else {
         return Ok(valore);
     };
     if let Some(campo) = CAMPI_DEL_MOTORE.iter().find(|c| o.contains_key(**c)) {
@@ -161,12 +157,13 @@ pub(super) fn argomenti(id: &str, copia: &Copia, mut valore: Value) -> Result<Va
         if let Some(t) = o.get("tolerance").filter(|v| !v.is_null()) {
             match t.as_f64() {
                 Some(t) if t.is_finite() && (1.0..=100.0).contains(&t) => {}
-                _ => return Err(PluginError::BadArgs("La tolleranza di Unisci va da 1 a 100 punti.".into())),
+                _ => {
+                    return Err(PluginError::BadArgs(
+                        "La tolleranza di Unisci va da 1 a 100 punti.".into(),
+                    ))
+                }
             }
         }
-    }
-    if let Some(Value::Array(punti)) = o.get_mut("points") {
-        nel_documento(punti, copia);
     }
     Ok(valore)
 }
@@ -176,24 +173,4 @@ fn punto_numerico(p: &Value) -> bool {
     p.as_array().is_some_and(|a| {
         (a.len() == 2 || a.len() == 3) && a.iter().all(|n| n.as_f64().is_some_and(f64::is_finite))
     })
-}
-
-/// Porta i punti `[x, y]` o `[x, y, pressione]` dalla scena al documento; ciò che
-/// non è un punto numerico lo lascia com'è, e il motore lo rifiuta.
-pub(super) fn nel_documento(punti: &mut [Value], copia: &Copia) {
-    let radice = copia.radice;
-    for p in punti.iter_mut() {
-        let Some(a) = p.as_array_mut() else { continue };
-        let (Some(x), Some(y)) = (a.first().and_then(Value::as_f64), a.get(1).and_then(Value::as_f64))
-        else {
-            continue;
-        };
-        let q = radice * vectorcraft_geom::Point::new(x, y);
-        a[0] = numero(q.x);
-        a[1] = numero(q.y);
-    }
-}
-
-fn numero(x: f64) -> Value {
-    serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number)
 }

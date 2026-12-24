@@ -26,7 +26,7 @@ use serde_json::Value;
 use vectorcraft_doc::NodeId;
 use vectorcraft_geom::Affine;
 
-use super::{nodi_scelti, selezione_spenta, StatoFamiglia};
+use super::{nodi_scelti, nodo_del_file, selezione_spenta, StatoFamiglia};
 use crate::apertura::Copia;
 
 /// Lo stato della famiglia: non tiene niente.
@@ -165,7 +165,11 @@ impl StatoFamiglia for Stato {
                             nodo_nel_riferimento(copia, r)?;
                         }
                     }
-                    if let Some(file) = sorgente.get("node").and_then(Value::as_str).map(str::to_string) {
+                    if let Some(file) = sorgente
+                        .get("node")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                    {
                         sorgente.insert("node".into(), Value::from(nodo_del_file(copia, &file)?.0));
                     }
                 }
@@ -224,9 +228,12 @@ fn guida_spenta(id: &str, copia: &Copia) -> Option<DrawingDisabledReason> {
     if !copia.modificabile {
         return Some(DrawingDisabledReason::ReadOnly);
     }
-    copia.guide.ferme.map(|motivo| DrawingDisabledReason::Other {
-        text: motivo.frase().into(),
-    })
+    copia
+        .guide
+        .ferme
+        .map(|motivo| DrawingDisabledReason::Other {
+            text: motivo.frase().into(),
+        })
 }
 
 /// Gli indici delle guide scelte (`guides`), tolti dal valore: il motore li
@@ -238,7 +245,9 @@ pub(crate) fn guide_scelte(copia: &Copia, valore: &mut Value) -> Result<Vec<usiz
     };
     let quante = copia.documento.guides.len();
     let Some(lista) = lista.as_array() else {
-        return Err(PluginError::BadArgs("«guides» è un elenco di indici.".into()));
+        return Err(PluginError::BadArgs(
+            "«guides» è un elenco di indici.".into(),
+        ));
     };
     let mut scelte = Vec::with_capacity(lista.len());
     for v in lista.iter().take(10_000) {
@@ -286,7 +295,9 @@ fn guida_nel_motore(copia: &Copia, valore: &mut Value) -> Result<(), PluginError
     }
     if let Some(file) = o.get("layer").and_then(Value::as_str).map(str::to_string) {
         let nodo = crate::guide::livello_del_file(&copia.mappa, &copia.documento, &file)
-            .ok_or_else(|| PluginError::BadArgs(format!("«{file}» non è un livello del disegno.").into()))?;
+            .ok_or_else(|| {
+                PluginError::BadArgs(format!("«{file}» non è un livello del disegno.").into())
+            })?;
         o.insert("layer".into(), Value::from(nodo.0));
     }
     Ok(())
@@ -302,14 +313,19 @@ fn guida_letta(copia: &Copia, i: usize, riga: &mut Value) {
         let nel_file = crate::guide::nel_file(copia.radice, verticale, pos);
         o.insert("pos".into(), Value::from(nel_file));
     }
-    let tavola = copia.documento.guides.get(i).and_then(|g| g.artboard).and_then(|t| {
-        copia
-            .tavole
-            .del_file
-            .iter()
-            .find(|d| d.motore == t)
-            .map(|d| d.id.clone())
-    });
+    let tavola = copia
+        .documento
+        .guides
+        .get(i)
+        .and_then(|g| g.artboard)
+        .and_then(|t| {
+            copia
+                .tavole
+                .del_file
+                .iter()
+                .find(|d| d.motore == t)
+                .map(|d| d.id.clone())
+        });
     if let Some(t) = tavola {
         o.insert("board".into(), Value::from(t));
     }
@@ -395,7 +411,10 @@ fn misure_nel_motore(valore: &mut Value, radice: Affine) -> Result<(), PluginErr
 /// come in VectorCraft; Adatta alla selezione e Converti in tavole senza
 /// oggetti scelti.
 fn tavola_spenta(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingDisabledReason> {
-    let sugli_oggetti = matches!(id, "artboard.fitToSelection" | "artboard.convertToArtboards");
+    let sugli_oggetti = matches!(
+        id,
+        "artboard.fitToSelection" | "artboard.convertToArtboards"
+    );
     if sugli_oggetti {
         if selezione.is_empty() {
             return Some(DrawingDisabledReason::NoSelection);
@@ -430,14 +449,6 @@ fn nodo_nel_riferimento(copia: &Copia, r: &mut Value) -> Result<(), PluginError>
         r["node"] = Value::from(nodo_del_file(copia, &file)?.0);
     }
     Ok(())
-}
-
-/// L'id del file `file` come nodo del motore, o l'argomento che non lo è.
-fn nodo_del_file(copia: &Copia, file: &str) -> Result<NodeId, PluginError> {
-    nodi_scelti(copia, &[file.to_string()])
-        .ok()
-        .and_then(|n| n.first().copied())
-        .ok_or_else(|| PluginError::BadArgs(format!("«{file}» non è nel disegno.").into()))
 }
 
 /// Vero se il nodo `n` è una quota.

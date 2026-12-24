@@ -301,8 +301,30 @@ impl Banco {
         esito
     }
 
-    /// Esegue un pezzo del gesto `gesto` sulla copia `copia`.
+    /// Rimette nella sessione le preferenze del disegno, senza ciò che uno strumento ha cambiato
+    /// per il suo gesto (le calamite spente, il testo segnaposto). Le opzioni tenute degli
+    /// strumenti restano: sono del motore, non del gesto.
+    pub fn preferenze_del_disegno(&mut self) {
+        let sessione = &mut self.sessione;
+        let tenute = std::mem::take(&mut sessione.prefs.tool_settings);
+        let raggio = sessione.prefs.corner_radius;
+        sessione.prefs = self.prefs.clone();
+        sessione.prefs.tool_settings = tenute;
+        sessione.prefs.corner_radius = raggio;
+    }
+
+    /// Esegue un pezzo del gesto `gesto` sulla copia `copia`. Quando il gesto finisce, comunque
+    /// finisca (commit, annullato, rifiutato), la sessione torna alle preferenze del disegno: i
+    /// comandi che vengono dopo non vedono quelle del gesto.
     pub fn gesto(&mut self, copia: &Copia, gesto: &DrawingGesture) -> DrawingOutcome {
+        let esito = self.pezzo_di_gesto(copia, gesto);
+        if self.in_corso.is_none() {
+            self.preferenze_del_disegno();
+        }
+        esito
+    }
+
+    fn pezzo_di_gesto(&mut self, copia: &Copia, gesto: &DrawingGesture) -> DrawingOutcome {
         let mut esito = esito_vuoto(gesto.revision);
         if gesto.phase == DrawingPhase::Cancel {
             let del_motore = matches!(

@@ -319,20 +319,22 @@ fn chiave_sola(testo: &str) -> bool {
 }
 
 /// Per ogni comando del motore, gli argomenti che portano un percorso (solo i
-/// comandi che ne hanno). Letti dagli schemi una volta.
-pub fn percorsi() -> &'static HashMap<&'static str, Vec<String>> {
-    static PERCORSI: OnceLock<HashMap<&'static str, Vec<String>>> = OnceLock::new();
-    PERCORSI.get_or_init(|| {
-        let specs = vectorcraft_engine::guard::catch_panic(vectorcraft_engine::command_specs)
-            .unwrap_or_default();
-        specs
+/// comandi che ne hanno). Letti dagli schemi una volta; `None` se gli schemi non si leggono.
+pub fn percorsi() -> Option<&'static HashMap<&'static str, Vec<String>>> {
+    static PERCORSI: OnceLock<Option<HashMap<&'static str, Vec<String>>>> = OnceLock::new();
+    let letti = PERCORSI.get_or_init(|| {
+        let specs =
+            vectorcraft_engine::guard::catch_panic(vectorcraft_engine::command_specs).ok()?;
+        let percorsi = specs
             .iter()
             .filter_map(|spec| {
                 let argomenti = argomenti_di_percorso(spec.params);
                 (!argomenti.is_empty()).then_some((spec.id, argomenti))
             })
-            .collect()
-    })
+            .collect();
+        Some(percorsi)
+    });
+    letti.as_ref()
 }
 
 /// La guardia prima del motore: rifiuta un comando escluso o servito da Fub, e
@@ -355,7 +357,10 @@ pub fn controlla(id: &str, valore: &Value) -> Result<(), RifiutoDisco> {
             comando: id.to_string(),
         });
     }
-    let Some(argomenti) = percorsi().get(id) else {
+    let percorsi = percorsi().ok_or_else(|| {
+        RifiutoDisco::Elenco("gli schemi dei comandi del motore non si leggono".into())
+    })?;
+    let Some(argomenti) = percorsi.get(id) else {
         return Ok(());
     };
     for argomento in argomenti {

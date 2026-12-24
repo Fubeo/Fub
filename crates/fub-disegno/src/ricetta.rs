@@ -911,6 +911,8 @@ fn applica(
         RecipeError::Newer(n) => Rifiutata::Nuova(n),
         altro => Rifiutata::Motivo(format!("non si legge ({altro})")),
     })?;
+    // Vale ciò che il motore ha letto, non solo il testo della ricetta.
+    senza_file(&vectorcraft_svg::recipe_of(&letto))?;
     risorse_presenti(doc, &letto)?;
     let (nodo, messo) = match nodo {
         Ok(n) => (n, false),

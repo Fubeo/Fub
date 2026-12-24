@@ -14,6 +14,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use fub_abi::DrawingRefusal;
 use fub_scene::{Item, Role};
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 use vectorcraft_geom::Affine;
@@ -424,6 +425,63 @@ impl Mappa {
     /// L'elemento `i`.
     pub fn elemento(&self, i: usize) -> Option<&Elemento> {
         self.elementi.get(i)
+    }
+
+    /// L'elemento `i` e i suoi antenati, da dentro a fuori.
+    pub fn risali(&self, i: usize) -> impl Iterator<Item = &Elemento> {
+        std::iter::successors(self.elementi.get(i), |e| {
+            e.genitore.and_then(|g| self.elementi.get(g))
+        })
+    }
+
+    /// Vero se l'elemento `i` è bloccato, da sé o per un antenato. È la sola regola del blocco:
+    /// ogni comando e ogni gesto passano da qui, e `Elemento::bloccato` da solo dice soltanto
+    /// che cosa c'è scritto sull'elemento.
+    pub fn bloccato(&self, i: usize) -> bool {
+        self.risali(i).any(|e| e.bloccato)
+    }
+
+    /// Vero se l'elemento `i` è nascosto, da sé o per un antenato (come [`Mappa::bloccato`]).
+    pub fn nascosto(&self, i: usize) -> bool {
+        self.risali(i).any(|e| e.nascosto)
+    }
+
+    /// Il livello che riceve un oggetto nuovo: quello `scelto` (l'id nel file), o senza scelta il
+    /// più alto che non è né nascosto né bloccato, contando gli antenati. `None` senza livelli: la
+    /// radice. Un livello scelto che non c'è più è `locked` (non c'è dove disegnare), uno nascosto
+    /// `hidden`, uno bloccato `locked`, e così un disegno senza un livello libero.
+    pub fn livello_dove_disegnare(
+        &self,
+        scelto: Option<&str>,
+    ) -> Result<Option<&Elemento>, DrawingRefusal> {
+        let mut livelli: Vec<usize> = (0..self.elementi.len())
+            .filter(|i| self.elementi[*i].ruolo == Role::Layer)
+            .collect();
+        let i = match scelto {
+            Some(id) => {
+                let i = livelli
+                    .into_iter()
+                    .find(|i| self.elementi[*i].id.as_deref() == Some(id))
+                    .ok_or(DrawingRefusal::Locked)?;
+                if self.nascosto(i) {
+                    return Err(DrawingRefusal::Hidden);
+                }
+                if self.bloccato(i) {
+                    return Err(DrawingRefusal::Locked);
+                }
+                i
+            }
+            None if livelli.is_empty() => return Ok(None),
+            None => {
+                livelli.sort_by(|a, b| self.elementi[*a].percorso.cmp(&self.elementi[*b].percorso));
+                livelli
+                    .into_iter()
+                    .rev()
+                    .find(|i| !self.nascosto(*i) && !self.bloccato(*i))
+                    .ok_or(DrawingRefusal::Locked)?
+            }
+        };
+        Ok(self.elementi.get(i))
     }
 
     /// Quanti elementi sono mappati: quelli che il motore ha, più la carta che Fub tiene fuori dal

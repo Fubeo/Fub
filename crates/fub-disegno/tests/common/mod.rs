@@ -579,6 +579,44 @@ pub fn ops_di(esito: &fub_abi::DrawingOutcome) -> Value {
     })
 }
 
+/// Il comando `disegno.<id>` sugli oggetti `scelti`, com'è: il rifiuto sta nell'esito.
+pub fn esegui(
+    d: &mut Disegno,
+    id: &str,
+    scelti: &[&str],
+    valore: Value,
+) -> Result<fub_abi::DrawingOutcome, fub_abi::PluginError> {
+    d.comando(fub_abi::DrawingCommandRequest {
+        revision: d.revisione(),
+        id: format!("disegno.{id}"),
+        selection: scelti.iter().map(|s| (*s).to_string()).collect(),
+        value: valore,
+        preview: false,
+    })
+}
+
+/// Il numero del motore dell'elemento con l'id del file `id`, come lo legge la scheda Livelli
+/// (`document.inspect`: il nome di un nodo è l'id del file).
+pub fn nodo(d: &mut Disegno, id: &str) -> u64 {
+    fn cerca(v: &Value, id: &str) -> Option<u64> {
+        match v {
+            Value::Object(o) => o
+                .values()
+                .any(|v| v.as_str() == Some(id))
+                .then(|| o.get("id").and_then(Value::as_u64))
+                .flatten()
+                .or_else(|| o.values().find_map(|v| cerca(v, id))),
+            Value::Array(a) => a.iter().find_map(|v| cerca(v, id)),
+            _ => None,
+        }
+    }
+    let lettura = esegui(d, "document.inspect", &[], serde_json::json!({}))
+        .expect("document.inspect risponde")
+        .reading
+        .expect("document.inspect legge");
+    cerca(&lettura, id).unwrap_or_else(|| panic!("{id} non c'è in {lettura}"))
+}
+
 #[cfg(test)]
 mod prove {
     use super::*;

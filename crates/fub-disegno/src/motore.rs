@@ -484,15 +484,32 @@ impl Disegno {
         richiesta: DrawingCommandRequest,
     ) -> Result<DrawingOutcome, PluginError> {
         if e_preferenza(&richiesta.id) && !richiesta.preview {
-            self.preferenze_del_disegno();
+            // Un gesto lasciato a metà si annulla.
+            if self.banco.in_corso.is_some() {
+                self.banco.ripristina(&self.copia);
+            }
+            self.banco.preferenze_del_disegno();
+        }
+        // Un comando che arriva a metà di un gesto vede le preferenze del disegno, non quelle del
+        // gesto; se il gesto resta vivo (lo stato e le opzioni di uno strumento) le ritrova.
+        let del_gesto = self
+            .banco
+            .in_corso
+            .is_some()
+            .then(|| self.banco.sessione.prefs.clone());
+        if del_gesto.is_some() {
+            self.banco.preferenze_del_disegno();
         }
         let prima = crate::preferenze::json_di(&self.banco.sessione.prefs);
         let esito = self.comando_e_basta(richiesta);
         let dopo = crate::preferenze::json_di(&self.banco.sessione.prefs);
+        let cambi = crate::preferenze::differenza(&prima, &dopo);
         if prima != dopo {
-            let cambi = crate::preferenze::differenza(&prima, &dopo);
             self.banco.prefs = crate::preferenze::con(&self.banco.prefs, &cambi);
             self.preferenze.aggiungi(&prima, &dopo);
+        }
+        if let Some(prefs) = del_gesto.filter(|_| self.banco.in_corso.is_some()) {
+            self.banco.sessione.prefs = crate::preferenze::con(&prefs, &cambi);
         }
         esito
     }
@@ -561,22 +578,6 @@ impl Disegno {
         esito.reading = Some(crate::preferenze::lettura_senza_cartelle(lettura));
         esito.validate()?;
         Ok(esito)
-    }
-
-    /// La sessione torna alle preferenze del disegno, senza ciò che uno
-    /// strumento di K5 ha cambiato per il suo gesto, come prima di un gesto
-    /// con uno strumento del motore: le opzioni tenute degli strumenti
-    /// restano. Un gesto lasciato a metà si annulla.
-    fn preferenze_del_disegno(&mut self) {
-        if self.banco.in_corso.is_some() {
-            self.banco.ripristina(&self.copia);
-        }
-        let sessione = &mut self.banco.sessione;
-        let tenute = std::mem::take(&mut sessione.prefs.tool_settings);
-        let raggio = sessione.prefs.corner_radius;
-        sessione.prefs = self.banco.prefs.clone();
-        sessione.prefs.tool_settings = tenute;
-        sessione.prefs.corner_radius = raggio;
     }
 
     fn comando_e_basta(

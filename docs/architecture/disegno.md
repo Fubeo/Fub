@@ -140,9 +140,9 @@ fratelli. Il resto è `Unsupported`; un oggetto fuori dalla mappa toccato è
 Il client scrive le misure nella scena (le unità del `viewBox`); prima del
 motore ogni comando le porta nel suo documento con la radice (`copia.radice`):
 un punto la prende intera, uno spostamento o una misura la scala del suo asse,
-uno spessore o una distanza la scala media. I comandi con misure semplici sono
-in `src/famiglie/scala.rs`, che riporta anche ciò che `document.node` legge;
-gli altri punti passano nella loro famiglia.
+uno spessore o una distanza la scala media. La tabella è una sola,
+`src/famiglie/scala.rs`, e porta indietro anche ciò che le letture rendono;
+[le eccezioni](disegno-strumenti.md#che-cosa-un-comando-può-toccare).
 
 Dopo ogni gesto la sessione del motore torna alla copia: lo stato vero è il
 file. Un panico (`vectorcraft_engine::guard::catch_panic`) rende il gesto

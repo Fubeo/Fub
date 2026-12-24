@@ -29,7 +29,7 @@ impl StatoFamiglia for Stato {
     }
 
     /// Le cinque finestre del grafico, chiamate senza valori, leggono.
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         LETTURE.contains(&id)
     }
 

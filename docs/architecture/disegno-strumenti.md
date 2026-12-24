@@ -132,6 +132,42 @@ porta i punti di `path.curvature` e `path.setAnchors`. Un `id` del motore è
 `bad_args`; un elemento bloccato `locked`, un tratto della penna di Fub
 `unmapped`; chiudere un tracciato già chiuso è `empty`.
 
+## Che cosa un comando può toccare
+
+Ogni comando passa dalla stessa verifica (`famiglie/accesso.rs`), nell'elenco e
+nell'esecuzione; una famiglia aggiunge solo le regole sue. L'**uso** dice che
+cosa fa del disegno:
+
+| Uso | Esempi | In sola lettura | Con un oggetto bloccato scelto |
+|---|---|---|---|
+| legge | `document.inspect`, `edit.copy`, `guide.list` | sì | sì |
+| sceglie | `select.*`, `layer.selectAll` | sì | sì |
+| per riga | `layer.setProps`, `object.unlockAll` | no | sì |
+| cambia | tutti gli altri, anche quelli nuovi | no | no (`locked`) |
+
+- **Gli oggetti nominati negli argomenti** (`id`, `ids`, `group`…) valgono come
+  quelli scelti: si nominano con l'id del file, e blocco, carta e inchiostro li
+  fermano allo stesso modo. Nominato in `object.setProps`, un oggetto bloccato si
+  sblocca e si mostra; altre proprietà insieme passano solo se la chiamata lo
+  sblocca. Lo Spruzzo con Alt salta le istanze bloccate o nascoste.
+- **Blocco e visibilità si ereditano**: un oggetto dentro un livello o un gruppo
+  bloccato o nascosto lo è anche lui (`Mappa::bloccato`, `Mappa::nascosto`).
+- **Le misure** passano nel documento del motore da `famiglie/scala.rs`. Restano
+  in punti le misure di serie, i passi e i limiti del motore: l'elenco, col
+  perché di ognuna, è `IN_PUNTI` nel test, che dà ogni comando a un disegno e al
+  suo gemello con la radice scalata e vuole le stesse operazioni.
+- **Le preferenze** che un gesto cambia per sé tornano quelle del disegno quando
+  il gesto finisce.
+- **Un simbolo** nuovo o ridefinito si scrive alla scala della scena, così le
+  istanze del file non cambiano misura: all'apertura ogni simbolo prende dalla
+  radice la sua misura naturale nel motore. Uno che un `<use>` del file mostra ancora
+  non si elimina (`Unsupported`), anche se il motore non conosce quell'istanza.
+- **Una forma in un livello ruotato** nasce dritta sul disegno: `rect` o
+  `ellipse` con le sue misure e la `transform` che toglie la rotazione.
+
+I test che camminano su tutti i comandi, e quindi anche su uno nuovo, sono
+`tests/uso_dei_comandi.rs` e quello della radice scalata.
+
 ## L'ordine dei gesti e delle risposte
 
 La risposta a un clic può arrivare quando chi disegna ha già fatto altro.

@@ -96,7 +96,7 @@ impl StatoFamiglia for Stato {
     /// i tasti e il pannello): una lettura, `{index}`.
     /// Le letture della Trasparenza (K6 T15, giro maschere): i valori del pannello e la maschera
     /// dell'oggetto scelto. Non cambiano il documento.
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         id == PUNTO_DELLA_SFUMATURA || matches!(id, LETTURA_TRASPARENZA | LETTURA_MASCHERA)
     }
 
@@ -106,7 +106,9 @@ impl StatoFamiglia for Stato {
         if id == CREA_MASCHERA {
             let booleano = |chiave: &str| argomenti.get(chiave).is_none_or(Value::is_boolean);
             if !booleano("clip") || !booleano("invert") {
-                return Err(PluginError::BadArgs("clip e invert sono vero o falso".into()));
+                return Err(PluginError::BadArgs(
+                    "clip e invert sono vero o falso".into(),
+                ));
             }
         }
         if id != CONTORNO {
@@ -130,7 +132,8 @@ impl StatoFamiglia for Stato {
                 .as_array()
                 .map(|a| a.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>())
                 .unwrap_or(None);
-            let Some(lunghezze) = lunghezze.filter(|l| l.iter().all(|v| v.is_finite() && *v >= 0.0))
+            let Some(lunghezze) =
+                lunghezze.filter(|l| l.iter().all(|v| v.is_finite() && *v >= 0.0))
             else {
                 return Err(PluginError::BadArgs(
                     "il tratteggio è una lista di lunghezze non negative".into(),
@@ -192,7 +195,9 @@ impl StatoFamiglia for Stato {
             return match spento_oggetti(copia, selezione)? {
                 DrawingDisabledReason::NoSelection => Some(DrawingRefusal::Empty),
                 DrawingDisabledReason::ReadOnly => Some(DrawingRefusal::Locked),
-                DrawingDisabledReason::Unmapped | DrawingDisabledReason::FubInk => Some(DrawingRefusal::Unmapped),
+                DrawingDisabledReason::Unmapped | DrawingDisabledReason::FubInk => {
+                    Some(DrawingRefusal::Unmapped)
+                }
                 _ => Some(DrawingRefusal::Unsupported),
             };
         }
@@ -228,12 +233,14 @@ impl StatoFamiglia for Stato {
         // farebbe diversa dal file.
         if id == CREA_MASCHERA {
             let c = |chiave: &str| valore.get(chiave).and_then(Value::as_bool);
-            return (c("clip") == Some(false) || c("invert") == Some(true)).then_some(DrawingRefusal::Unsupported);
+            return (c("clip") == Some(false) || c("invert") == Some(true))
+                .then_some(DrawingRefusal::Unsupported);
         }
         if id == CONTORNO_AVANZATO {
             // Il pennello non ha una forma nel file.
             let c = |chiave: &str| valore.get(chiave).is_some();
-            return (c("brush") || fuori_dalla_scena(valore)).then_some(DrawingRefusal::Unsupported);
+            return (c("brush") || fuori_dalla_scena(valore))
+                .then_some(DrawingRefusal::Unsupported);
         }
         (id == CONTORNO && fuori_dalla_scena(valore)).then_some(DrawingRefusal::Unsupported)
     }
@@ -281,8 +288,7 @@ pub(super) fn testo(copia: &Copia, n: NodeId) -> bool {
 /// `fub:shape="width"` (`profilo::motore`), il resto con la sua ricetta.
 fn fuori_dalla_scena(valore: &Value) -> bool {
     let c = |chiave: &str| valore.get(chiave).filter(|v| !v.is_null());
-    c("item").is_some()
-        || c("target").is_some_and(|v| v.as_str() != Some("object"))
+    c("item").is_some() || c("target").is_some_and(|v| v.as_str() != Some("object"))
 }
 
 /// Perché Crea maschera di opacità non vale sulle scelte: niente scelto, un oggetto solo (la
@@ -303,7 +309,10 @@ fn spento_maschera(copia: &Copia, selezione: &[String]) -> Option<DrawingDisable
     if scelti.len() < 2 {
         return Some(DrawingDisabledReason::NeedsTwo);
     }
-    if scelti.iter().any(|n| copia.documento.node(*n).is_some_and(|nodo| nodo.locked)) {
+    if scelti
+        .iter()
+        .any(|n| copia.documento.node(*n).is_some_and(|nodo| nodo.locked))
+    {
         return Some(DrawingDisabledReason::ReadOnly);
     }
     let cima = piu_alto(copia, &scelti).and_then(|n| copia.documento.node(n));
@@ -313,7 +322,14 @@ fn spento_maschera(copia: &Copia, selezione: &[String]) -> Option<DrawingDisable
 /// Un tracciato che fa da maschera: un tracciato che non è una guida né un ritaglio, o un composto.
 fn tracciato_di_maschera(nodo: &vectorcraft_doc::Node) -> bool {
     use vectorcraft_doc::NodeKind;
-    matches!(nodo.kind, NodeKind::Path { guide: false, clipping: false, .. } | NodeKind::Compound { .. })
+    matches!(
+        nodo.kind,
+        NodeKind::Path {
+            guide: false,
+            clipping: false,
+            ..
+        } | NodeKind::Compound { .. }
+    )
 }
 
 /// Il più alto fra `nodi` nell'ordine di pittura del motore (l'ultimo che il giro del documento
@@ -357,8 +373,17 @@ fn spento_oggetti(copia: &Copia, selezione: &[String]) -> Option<DrawingDisabled
     }
     // Il colore di un testo sta nei suoi caratteri: il riempimento dell'oggetto, scritto sul `<text>`,
     // lo spegnerebbe per intero. Il testo non si riduce ancora.
-    let testo = |n: &NodeId| copia.documento.node(*n).is_some_and(|nodo| matches!(nodo.kind, NodeKind::Text(_)));
-    scelti.iter().any(testo).then(|| DrawingDisabledReason::Other {
-        text: "Il testo non si cambia ancora nell'aspetto: il suo colore sta nei caratteri.".into(),
-    })
+    let testo = |n: &NodeId| {
+        copia
+            .documento
+            .node(*n)
+            .is_some_and(|nodo| matches!(nodo.kind, NodeKind::Text(_)))
+    };
+    scelti
+        .iter()
+        .any(testo)
+        .then(|| DrawingDisabledReason::Other {
+            text: "Il testo non si cambia ancora nell'aspetto: il suo colore sta nei caratteri."
+                .into(),
+        })
 }

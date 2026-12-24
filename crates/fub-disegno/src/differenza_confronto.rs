@@ -160,7 +160,7 @@ impl Lavoro<'_> {
             .get(sa)
             .copied()
             .unwrap_or(Affine::IDENTITY);
-        if !self.simboli.si_riusa(sa, *xa * scala.inverse()) {
+        if !self.simboli.si_riusa(sa, *xa) {
             self.riscritti.insert(a.id);
             return Ok(Some(()));
         }
