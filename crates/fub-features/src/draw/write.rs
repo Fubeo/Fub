@@ -105,8 +105,7 @@ fn deliver<E: std::fmt::Display>(
 pub(crate) fn svg_png(svg: &str, title: &str) -> Result<Vec<u8>, String> {
     let options = usvg::Options {
         font_family: SANS.to_string(),
-        fontdb: Arc::clone(fub_fonts()),
-        ..usvg::Options::default()
+        ..closed_options()
     };
     let tree = Tree::from_str(svg, &options).map_err(|error| error.to_string())?;
     let size = tree.size().to_int_size();

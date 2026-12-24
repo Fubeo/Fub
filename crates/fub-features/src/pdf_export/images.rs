@@ -44,11 +44,7 @@ impl Scrittore<'_> {
         // Il testo del vettore (le etichette di un diagramma) resta testo, coi
         // caratteri di serie di Fub, che sono quelli dei diagrammi; `svg2pdf`
         // li incorpora in sotto-insieme.
-        let opzioni = usvg::Options {
-            fontdb: per_il_pdf::caratteri_di_serie(),
-            ..usvg::Options::default()
-        };
-        let albero = match usvg::Tree::from_str(svg, &opzioni) {
+        let albero = match usvg::Tree::from_str(svg, &per_il_pdf::opzioni_svg()) {
             Ok(albero) => albero,
             Err(errore) => {
                 self.avvisi.push(Avviso::VettoreIlleggibile {
@@ -110,7 +106,7 @@ impl Scrittore<'_> {
              viewBox=\"0 0 {w} {h}\"><image width=\"{w}\" height=\"{h}\" \
              preserveAspectRatio=\"none\" href=\"data:{tipo};base64,{dati}\"/></svg>"
         );
-        let Ok(albero) = usvg::Tree::from_str(&svg, &usvg::Options::default()) else {
+        let Ok(albero) = usvg::Tree::from_str(&svg, &per_il_pdf::opzioni_svg()) else {
             return mancante(self);
         };
         if !albero.root().has_children() {

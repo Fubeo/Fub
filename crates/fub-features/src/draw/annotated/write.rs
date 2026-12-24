@@ -48,6 +48,8 @@ pub(super) struct NoteMark {
     pub(super) icon: bool,
     /// Il colore del foglietto (`/C` e riempimento dell'icona).
     pub(super) color: NoteColor,
+    /// Vero se una copertura sta sopra la nota: nel PDF redatto non c'è.
+    pub(super) covered: bool,
 }
 
 /// Il PDF che si sta annotando.
@@ -428,6 +430,7 @@ mod tests {
                     name: Some("o1".into()),
                     icon: false,
                     color: NoteColor::Yellow,
+                    covered: false,
                 },
                 NoteMark {
                     rect: [300.0, 400.0, 304.0, 412.0],
@@ -435,6 +438,7 @@ mod tests {
                     name: Some("o1".into()),
                     icon: true,
                     color: NoteColor::Pink,
+                    covered: false,
                 },
             ],
         );

@@ -320,9 +320,18 @@ dei due tocca il PDF del vault.
   copertura diventa un'immagine a 200 punti per pollice, con le annotazioni e
   i commenti del PDF disegnati dentro: il contenuto sotto le coperture non c'è
   più, e il testo di quella pagina non si seleziona né si cerca. Le altre
-  pagine si copiano come sono, con le annotazioni sopra. Del documento restano
-  le pagine e nient'altro: niente segnalibri, allegati, script, moduli,
-  struttura per l'accessibilità o metadati.
+  pagine si copiano con le annotazioni sopra e con le sole immagini, i
+  caratteri e i disegni che usano: ciò che serviva soltanto a una pagina
+  coperta non c'è. Restano però intere, anche con ciò che non si vede, come un
+  testo sotto un'immagine o in un livello spento: va coperto ogni posto dove
+  un dato compare. Una pagina che Fub non legge con certezza diventa
+  un'immagine, e il registro lo dice. Se una pagina che deve diventare
+  un'immagine è troppo complessa o troppo rovinata per disegnarla per intero,
+  il file non si crea e l'errore dice quale pagina è: si può provare a
+  salvare di nuovo il PDF con un altro programma e annotare quella copia. Una
+  nota sotto una copertura non si esporta. Del documento restano le pagine e
+  nient'altro: niente segnalibri, allegati, script, moduli, struttura per
+  l'accessibilità o metadati.
 
 Il file si chiama come il PDF, con una parola fra parentesi nella lingua
 dell'interfaccia: «Bando (annotato).pdf», «Bando (redatto).pdf». Prima

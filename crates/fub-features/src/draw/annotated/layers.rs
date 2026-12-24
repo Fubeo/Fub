@@ -11,13 +11,17 @@
 //! visualizzazione, casi limite compresi: un livello che `/OCGs` non elenca
 //! si vede, uno stato `/ViewState /OFF` dell'uso lo nasconde.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
-use lopdf::{Document, Object, ObjectId};
+use lopdf::{dictionary, Dictionary, Document, Object, ObjectId};
 
 /// Quanto può essere annidata un'espressione di visibilità: un livello più a
 /// fondo, per pdf.js, è un'espressione vuota.
 const NESTING: usize = 10;
+
+/// Quante voci dell'elenco `/Order` si leggono: oltre, il lettore mostra i
+/// livelli senza un elenco suo. Che cosa si vede sulle pagine non cambia.
+const ORDER_MAX: usize = 100_000;
 
 /// I livelli della configurazione di serie, e quali si vedono.
 #[derive(Debug, Default)]
@@ -25,24 +29,9 @@ pub(super) struct Layers {
     groups: BTreeMap<ObjectId, bool>,
 }
 
-/// Un'espressione `/VE`: un operatore e i suoi termini.
-struct Expression {
-    operator: Operator,
-    terms: Vec<Term>,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Operator {
-    And,
-    Or,
-    Not,
-}
-
-enum Term {
-    Group(ObjectId),
-    /// Un'espressione annidata; `None` se non si legge, e allora vale vera.
-    Nested(Option<Expression>),
-}
+/// Le espressioni `/VE` già decise: l'array, per il suo posto in memoria, e a
+/// che profondità.
+type Decided = HashMap<(*const Object, usize), Option<bool>>;
 
 impl Layers {
     /// I livelli di `doc`. Senza `/OCProperties`, senza `/D` o senza un
@@ -110,14 +99,14 @@ impl Layers {
         self.groups.get(&id).copied()
     }
 
-    fn membership(&self, doc: &Document, dict: &lopdf::Dictionary) -> bool {
-        if let Some(expression) = dict
+    fn membership(&self, doc: &Document, dict: &Dictionary) -> bool {
+        if let Some(visible) = dict
             .get(b"VE")
             .ok()
             .and_then(|value| array(doc, value))
-            .and_then(|items| expression(doc, items, 1))
+            .and_then(|items| self.expression(doc, items, 1, &mut Decided::new()))
         {
-            return self.evaluate(&expression);
+            return visible;
         }
         // I livelli dell'elenco: uno solo, o un array. Un elemento che non è
         // un riferimento a un livello elencato decide per «si vede».
@@ -182,65 +171,199 @@ impl Layers {
         }
     }
 
-    fn evaluate(&self, expression: &Expression) -> bool {
-        if expression.terms.is_empty() {
-            return true;
+    /// Se ciò che ha l'espressione `items` si vede, come la legge pdf.js: un
+    /// operatore valido e almeno un termine, altrimenti niente. Una regola che
+    /// torna in più termini si decide una volta sola.
+    fn expression(
+        &self,
+        doc: &Document,
+        items: &[Object],
+        depth: usize,
+        decided: &mut Decided,
+    ) -> Option<bool> {
+        if depth > NESTING || items.len() < 2 {
+            return None;
         }
-        for term in &expression.terms {
-            let state = match term {
-                Term::Group(id) => match self.group(*id) {
-                    Some(state) => state,
-                    None => return true,
+        let key = (items.as_ptr(), depth);
+        if let Some(known) = decided.get(&key) {
+            return *known;
+        }
+        let result = self.decide(doc, items, depth, decided);
+        decided.insert(key, result);
+        result
+    }
+
+    fn decide(
+        &self,
+        doc: &Document,
+        items: &[Object],
+        depth: usize,
+        decided: &mut Decided,
+    ) -> Option<bool> {
+        let operator = doc.dereference(&items[0]).ok()?.1.as_name().ok()?;
+        if !matches!(operator, b"And" | b"Or" | b"Not") {
+            return None;
+        }
+        let mut empty = true;
+        for item in &items[1..] {
+            let state = match doc.dereference(item) {
+                // Un'espressione annidata che non si legge vale vera.
+                Ok((_, Object::Array(nested))) => self
+                    .expression(doc, nested, depth + 1, decided)
+                    .unwrap_or(true),
+                Ok(_) => match item.as_reference() {
+                    // Un livello non elencato decide per «si vede».
+                    Ok(id) => match self.group(id) {
+                        Some(state) => state,
+                        None => return Some(true),
+                    },
+                    Err(_) => continue,
                 },
-                Term::Nested(Some(nested)) => self.evaluate(nested),
-                Term::Nested(None) => true,
+                Err(_) => continue,
             };
-            match expression.operator {
-                Operator::And if !state => return false,
-                Operator::Or if state => return true,
-                Operator::Not => return !state,
+            empty = false;
+            match operator {
+                b"And" if !state => return Some(false),
+                b"Or" if state => return Some(true),
+                b"Not" => return Some(!state),
                 _ => {}
             }
         }
-        expression.operator == Operator::And
+        Some(empty || operator == b"And")
     }
 
-    /// I livelli e i dizionari di appartenenza fra `ids` che non si vedono.
-    pub(super) fn hidden<'a>(
-        &'a self,
-        doc: &'a Document,
-        ids: impl Iterator<Item = ObjectId> + 'a,
-    ) -> impl Iterator<Item = ObjectId> + 'a {
-        ids.filter(move |id| {
-            let kind = doc
-                .get_dictionary(*id)
-                .ok()
-                .and_then(|dict| dict.get(b"Type").and_then(Object::as_name).ok());
-            matches!(kind, Some(b"OCG" | b"OCMD")) && !self.visible(doc, &Object::Reference(*id))
-        })
+    /// Gli stessi livelli in un documento dove il livello `old` è
+    /// `copied[old]`.
+    pub(super) fn translated(&self, copied: &BTreeMap<ObjectId, ObjectId>) -> Layers {
+        Layers {
+            groups: self
+                .groups
+                .iter()
+                .filter_map(|(old, visible)| Some((*copied.get(old)?, *visible)))
+                .collect(),
+        }
     }
 }
 
-/// L'espressione `items` letta come pdf.js: un operatore valido e almeno un
-/// termine, altrimenti niente.
-fn expression(doc: &Document, items: &[Object], depth: usize) -> Option<Expression> {
-    if depth > NESTING || items.len() < 2 {
+/// Le `/OCProperties` di `doc` con i soli livelli di `copied`, che dà il
+/// numero nuovo di ciascuno: la configurazione di serie, senza il suo nome né
+/// le altre. Nell'elenco che un lettore mostra (`/Order`) un titolo resta
+/// solo se sotto ha un livello che c'è. `None` se di livelli non ne resta.
+pub(super) fn properties(
+    doc: &Document,
+    copied: &BTreeMap<ObjectId, ObjectId>,
+) -> Option<Dictionary> {
+    let own = dict(doc, doc.catalog().ok()?.get(b"OCProperties").ok()?)?;
+    let default = dict(doc, own.get(b"D").ok()?)?;
+    let groups = |list: &Object| -> Vec<Object> {
+        array(doc, list)
+            .into_iter()
+            .flatten()
+            .filter_map(|item| copied.get(&item.as_reference().ok()?))
+            .map(|new| Object::Reference(*new))
+            .collect()
+    };
+    let listed = groups(own.get(b"OCGs").ok()?);
+    if listed.is_empty() {
         return None;
     }
-    let operator = match doc.dereference(&items[0]).ok()?.1.as_name().ok()? {
-        b"And" => Operator::And,
-        b"Or" => Operator::Or,
-        b"Not" => Operator::Not,
-        _ => return None,
-    };
-    let terms = items[1..]
-        .iter()
-        .filter_map(|item| match doc.dereference(item).ok()?.1 {
-            Object::Array(nested) => Some(Term::Nested(expression(doc, nested, depth + 1))),
-            _ => item.as_reference().ok().map(Term::Group),
-        })
-        .collect();
-    Some(Expression { operator, terms })
+    let mut kept = Dictionary::new();
+    for key in [b"BaseState".as_slice(), b"Intent", b"ListMode"] {
+        if let Some((_, Object::Name(name))) =
+            default.get(key).ok().and_then(|v| doc.dereference(v).ok())
+        {
+            kept.set(key.to_vec(), Object::Name(name.clone()));
+        }
+    }
+    for key in [b"ON".as_slice(), b"OFF", b"Locked"] {
+        let list = default.get(key).map(groups).unwrap_or_default();
+        if !list.is_empty() {
+            kept.set(key.to_vec(), list);
+        }
+    }
+    if let Some(items) = default.get(b"Order").ok().and_then(|v| array(doc, v)) {
+        if let Some(order) = order(doc, items, copied, 0, &mut 0) {
+            kept.set("Order", order);
+        }
+    }
+    if let Some(sets) = default.get(b"RBGroups").ok().and_then(|v| array(doc, v)) {
+        let sets: Vec<Object> = sets
+            .iter()
+            .map(groups)
+            .filter(|set| !set.is_empty())
+            .map(Object::Array)
+            .collect();
+        kept.set("RBGroups", sets);
+    }
+    if let Some(rules) = default.get(b"AS").ok().and_then(|v| array(doc, v)) {
+        let rules: Vec<Object> = rules
+            .iter()
+            .filter_map(|rule| {
+                let rule = dict(doc, rule)?;
+                let groups = rule.get(b"OCGs").map(groups).unwrap_or_default();
+                let event = rule.get(b"Event").and_then(Object::as_name).ok()?;
+                let categories: Vec<Object> = array(doc, rule.get(b"Category").ok()?)?
+                    .iter()
+                    .filter(|item| matches!(item, Object::Name(_)))
+                    .cloned()
+                    .collect();
+                (!groups.is_empty()).then(|| {
+                    Object::Dictionary(dictionary! {
+                        "Event" => Object::Name(event.to_vec()),
+                        "Category" => categories,
+                        "OCGs" => groups,
+                    })
+                })
+            })
+            .collect();
+        kept.set("AS", rules);
+    }
+    Some(dictionary! { "OCGs" => listed, "D" => kept })
+}
+
+/// L'elenco `/Order` con i soli livelli di `copied`. I figli di un livello che
+/// non c'è salgono al suo posto. `None` se le voci lette, contate in `read`,
+/// sono più di [`ORDER_MAX`].
+fn order(
+    doc: &Document,
+    items: &[Object],
+    copied: &BTreeMap<ObjectId, ObjectId>,
+    depth: usize,
+    read: &mut usize,
+) -> Option<Vec<Object>> {
+    let mut out = Vec::new();
+    if depth > NESTING {
+        return Some(out);
+    }
+    let mut parent = false;
+    for item in items {
+        *read += 1;
+        if *read > ORDER_MAX {
+            return None;
+        }
+        if let Some(nested) = array(doc, item) {
+            let titled = matches!(nested.first(), Some(Object::String(..)));
+            let inner = order(doc, nested, copied, depth + 1, read)?;
+            if inner.is_empty() {
+                continue;
+            }
+            if titled {
+                let mut group = vec![nested[0].clone()];
+                group.extend(inner);
+                out.push(Object::Array(group));
+            } else if parent {
+                out.push(Object::Array(inner));
+            } else {
+                out.extend(inner);
+            }
+        } else if let Some(new) = item.as_reference().ok().and_then(|id| copied.get(&id)) {
+            out.push(Object::Reference(*new));
+            parent = true;
+        } else {
+            parent = false;
+        }
+    }
+    Some(out)
 }
 
 /// Vero se l'uso del livello dice che a schermo non si vede.
@@ -253,7 +376,7 @@ fn view_off(doc: &Document, id: ObjectId) -> bool {
     state().unwrap_or(false)
 }
 
-fn dict<'a>(doc: &'a Document, value: &'a Object) -> Option<&'a lopdf::Dictionary> {
+fn dict<'a>(doc: &'a Document, value: &'a Object) -> Option<&'a Dictionary> {
     doc.dereference(value).ok()?.1.as_dict().ok()
 }
 
@@ -264,7 +387,6 @@ fn array<'a>(doc: &'a Document, value: &'a Object) -> Option<&'a Vec<Object>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lopdf::dictionary;
 
     /// Un documento con tre livelli: `a` acceso, `b` spento, `c` acceso ma
     /// spento a schermo dall'uso; `d` non è elencato.
@@ -290,7 +412,7 @@ mod tests {
         (doc, [a, b, c, d])
     }
 
-    fn ocmd(doc: &mut Document, dict: lopdf::Dictionary) -> Object {
+    fn ocmd(doc: &mut Document, dict: Dictionary) -> Object {
         let mut dict = dict;
         dict.set("Type", "OCMD");
         Object::Reference(doc.add_object(dict))
@@ -306,8 +428,52 @@ mod tests {
         // Un livello che l'elenco non ha si vede, anche se `/OFF` lo nomina.
         assert!(layers.visible(&doc, &Object::Reference(d)));
         assert!(layers.visible(&doc, &Object::Null));
-        let hidden: Vec<ObjectId> = layers.hidden(&doc, [a, b, c, d].into_iter()).collect();
-        assert_eq!(hidden, vec![b, c]);
+        // In un altro documento, con altri numeri, lo stato resta lo stesso.
+        let copied = BTreeMap::from([(a, b), (b, a)]);
+        let layers = layers.translated(&copied);
+        assert!(!layers.visible(&doc, &Object::Reference(a)));
+        assert!(layers.visible(&doc, &Object::Reference(b)));
+    }
+
+    #[test]
+    fn the_configuration_keeps_only_the_layers_that_are_there() {
+        let (mut doc, [a, b, c, d]) = document();
+        let title = |text: &str| Object::string_literal(text);
+        let root = doc.trailer.get(b"Root").unwrap().as_reference().unwrap();
+        doc.get_dictionary_mut(root).unwrap().set(
+            "OCProperties",
+            dictionary! {
+                "OCGs" => vec![a.into(), b.into(), c.into(), d.into()],
+                "Configs" => vec![dictionary! { "Name" => title("altra") }.into()],
+                "D" => dictionary! {
+                    "Name" => title("nome"), "Creator" => title("chi"), "BaseState" => "ON",
+                    "OFF" => vec![b.into(), d.into()], "Locked" => vec![a.into()],
+                    "Order" => vec![
+                        a.into(),
+                        vec![b.into(), c.into()].into(),
+                        vec![title("vuoto"), a.into()].into(),
+                        vec![title("pieno"), d.into(), vec![a.into()].into()].into(),
+                    ],
+                    "RBGroups" => vec![vec![a.into(), b.into()].into(), vec![a.into()].into()],
+                    "AS" => vec![dictionary! { "Event" => "View", "Category" => vec!["View".into()], "OCGs" => vec![a.into(), c.into()] }.into()],
+                },
+            },
+        );
+        let copied = BTreeMap::from([(b, (71, 0)), (c, (72, 0)), (d, (73, 0))]);
+        let new = |n: u32| Object::Reference((n, 0));
+        assert_eq!(
+            properties(&doc, &copied).unwrap(),
+            dictionary! {
+                "OCGs" => vec![new(71), new(72), new(73)],
+                "D" => dictionary! {
+                    "BaseState" => "ON", "OFF" => vec![new(71), new(73)],
+                    "Order" => vec![new(71), new(72), vec![title("pieno"), new(73)].into()],
+                    "RBGroups" => vec![vec![new(71)].into()],
+                    "AS" => vec![dictionary! { "Event" => "View", "Category" => vec!["View".into()], "OCGs" => vec![new(72)] }.into()],
+                },
+            }
+        );
+        assert_eq!(properties(&doc, &BTreeMap::new()), None);
     }
 
     #[test]

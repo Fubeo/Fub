@@ -5,14 +5,14 @@
 //! disegno. Le altre pagine si copiano con il loro contenuto e le annotazioni
 //! sopra, come nel PDF annotato ma dentro la pagina.
 //!
-//! Del documento originale si porta solo ciò che serve a mostrare le pagine:
-//! il contenuto, le risorse, la geometria, i livelli con la loro
-//! configurazione e la lingua. Restano fuori i segnalibri, gli allegati, gli
-//! script e le azioni, i moduli con i loro dati, la struttura per
-//! l'accessibilità, i metadati e le miniature: sono tutti posti dove il testo
-//! di una pagina redatta può sopravvivere. La copia passa da [`Copier`] con
-//! il recinto [`DOCUMENT`], che non attraversa pagine, annotazioni,
-//! struttura, segnalibri né file incorporati.
+//! Del documento originale si porta solo ciò che serve a mostrare le pagine
+//! copiate: il contenuto, le risorse che il contenuto nomina, la geometria, i
+//! livelli che quelle risorse usano e la lingua. La copia passa da [`Used`],
+//! che di ogni oggetto conosce le chiavi da portare e lascia ogni altra:
+//! metadati, miniature, struttura, dati delle applicazioni. Restano fuori
+//! anche i segnalibri, gli allegati, gli script e le azioni, i moduli con i
+//! loro dati. Una pagina di cui non si legge con certezza che cosa usa
+//! diventa un'immagine anche lei.
 //!
 //! Le annotazioni del PDF (commenti, timbri, campi dei moduli) si disegnano
 //! dentro la pagina con il loro aspetto, come le mostra l'editor, e non
@@ -21,18 +21,19 @@
 //! di Fub e i collegamenti delle pagine non redatte che portano a un indirizzo
 //! o a un'altra pagina del documento.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, HashSet};
 
 use lopdf::{dictionary, Dictionary, Document, Object, ObjectId};
 use resvg::usvg::Tree;
 use sha2::{Digest, Sha256};
 
-use super::copy::{Copier, DOCUMENT};
+use super::copy::Copier;
 use super::geometry::{inherited, rect, Geometry, Matrix};
-use super::layers::Layers;
+use super::layers::{self, Layers};
 use super::overlay::{self, unit_to_annotations};
 use super::page::{self, free_name, operands, real};
 use super::raster::Image;
+use super::used::{Kind, Used};
 use super::write::{note_annotations, resolved_array, text, NoteMark};
 
 /// La versione che il PDF redatto chiede almeno: i livelli sono del PDF 1.5.
@@ -65,6 +66,9 @@ const UNSEEN: i64 = 1 | 2 | 32;
 /// Le azioni con nome che si limitano a sfogliare.
 const NAVIGATION: [&[u8]; 4] = [b"NextPage", b"PrevPage", b"FirstPage", b"LastPage"];
 
+/// Quanto si sale fra i campi a cui un campo appartiene.
+const FIELD_DEPTH: usize = 32;
+
 /// Quanto si scende in un albero dei nomi.
 const NAME_TREE_DEPTH: usize = 32;
 
@@ -81,8 +85,8 @@ pub(super) struct Appearance {
 /// Le annotazioni del PDF di una pagina, come le disegna pdf.js.
 pub(super) struct Found {
     pub(super) drawn: Vec<Appearance>,
-    /// Le annotazioni che pdf.js disegnerebbe da sé, senza un aspetto
-    /// scritto: qui mancano.
+    /// Le annotazioni e i campi che pdf.js disegnerebbe da sé, senza un
+    /// aspetto scritto: qui mancano.
     pub(super) unshown: usize,
 }
 
@@ -131,7 +135,7 @@ pub(super) fn appearances(doc: &Document, page: ObjectId, layers: &Layers) -> Fo
             }
         }
         let Some(stream) = appearance(doc, annotation) else {
-            if SELF_DRAWN.contains(&subtype) {
+            if SELF_DRAWN.contains(&subtype) || (subtype == b"Widget" && filled(doc, annotation)) {
                 found.unshown += 1;
             }
             continue;
@@ -170,6 +174,46 @@ pub(super) fn appearances(doc: &Document, page: ObjectId, layers: &Layers) -> Fo
         });
     }
     found
+}
+
+/// Vero se il campo `widget` non scrive nessun aspetto ma ha qualcosa da
+/// mostrare: un valore, suo o del campo a cui appartiene, un colore o una
+/// didascalia. Un pulsante in uno stato senza disegno ha un aspetto, e non
+/// manca niente.
+fn filled(doc: &Document, widget: &Dictionary) -> bool {
+    let entry = |dict: &Dictionary, key: &[u8]| {
+        dict.get(key)
+            .ok()
+            .and_then(|value| doc.dereference(value).ok())
+            .map(|(_, value)| value.clone())
+    };
+    let written =
+        matches!(entry(widget, b"AP"), Some(Object::Dictionary(states)) if states.has(b"N"));
+    let area = widget
+        .get(b"Rect")
+        .ok()
+        .and_then(|value| rect(doc, value))
+        .is_some_and(|[x0, y0, x1, y1]| x1 > x0 && y1 > y0);
+    if written || !area {
+        return false;
+    }
+    if matches!(entry(widget, b"MK"), Some(Object::Dictionary(look)) if !look.is_empty()) {
+        return true;
+    }
+    let mut field = Some(widget.clone());
+    for _ in 0..FIELD_DEPTH {
+        let Some(dict) = field else {
+            break;
+        };
+        match entry(&dict, b"V") {
+            None | Some(Object::Null) => {}
+            Some(Object::String(text, _)) => return !text.is_empty(),
+            Some(Object::Name(state)) => return state != b"Off",
+            Some(_) => return true,
+        }
+        field = entry(&dict, b"Parent").and_then(|parent| parent.as_dict().cloned().ok());
+    }
+    false
 }
 
 /// L'aspetto che pdf.js usa: `/N` se è un flusso, altrimenti lo stato `/AS`
@@ -257,8 +301,10 @@ pub(super) struct Body {
     pub(super) unshown: usize,
 }
 
-/// Le risorse e il contenuto della pagina `page`, copiati in `into`, con gli
-/// aspetti delle sue annotazioni già sopra.
+/// La pagina `page` con tutto ciò che raggiunge, copiata in `into`, con gli
+/// aspetti delle sue annotazioni già sopra. Serve a disegnarla in
+/// un'immagine, anche quando il suo contenuto non si legge con certezza; in
+/// un file che si consegna va [`Redacted::copy`].
 pub(super) fn body(
     copier: &mut Copier<'_>,
     layers: &Layers,
@@ -274,38 +320,52 @@ pub(super) fn body(
         .and_then(|(_, value)| value.as_dict().ok())
         .cloned()
         .unwrap_or_default();
-    let resources = copier.dictionary(&own, into);
-    let xobjects = copier.dictionary(&xobjects, into);
+    let mut resources = copier.dictionary(&own, into);
+    resources.set("XObject", copier.dictionary(&xobjects, into));
     let contents = page::contents(source, page)
         .iter()
         .map(|item| copier.value(item, into))
         .collect();
     let found = appearances(source, page, layers);
-    let mut body = Body {
-        resources,
-        xobjects,
-        contents,
-        above: String::new(),
-        flattened: 0,
-        unshown: found.unshown,
-    };
-    for appearance in found.drawn {
-        let Some(form) = copier.form(appearance.stream, into) else {
-            continue;
-        };
-        let [x0, y0, x1, y1] = appearance.rect;
-        let name = body.name(form);
-        body.above.push_str(&format!(
-            "q {} re W n {} cm /{name} Do Q\n",
-            operands(&[x0, y0, x1 - x0, y1 - y0]),
-            operands(&appearance.matrix.0),
-        ));
-        body.flattened += 1;
+    let mut body = Body::new(resources, contents, found.unshown);
+    for appearance in &found.drawn {
+        if let Some(form) = copier.form(appearance.stream, into) {
+            body.appearance(form, appearance);
+        }
     }
     body
 }
 
 impl Body {
+    /// Un contenuto con le sue risorse, che hanno gli XObject sul posto.
+    fn new(mut resources: Dictionary, contents: Vec<Object>, unshown: usize) -> Body {
+        let xobjects = match resources.remove(b"XObject") {
+            Some(Object::Dictionary(xobjects)) => xobjects,
+            _ => Dictionary::new(),
+        };
+        Body {
+            resources,
+            xobjects,
+            contents,
+            above: String::new(),
+            flattened: 0,
+            unshown,
+        }
+    }
+
+    /// Disegna sopra il contenuto l'aspetto di un'annotazione, copiato in
+    /// `form`.
+    fn appearance(&mut self, form: ObjectId, appearance: &Appearance) {
+        let [x0, y0, x1, y1] = appearance.rect;
+        let name = self.name(form);
+        self.above.push_str(&format!(
+            "q {} re W n {} cm /{name} Do Q\n",
+            operands(&[x0, y0, x1 - x0, y1 - y0]),
+            operands(&appearance.matrix.0),
+        ));
+        self.flattened += 1;
+    }
+
     /// Un nome nuovo fra gli XObject per `xobject`.
     fn name(&mut self, xobject: ObjectId) -> String {
         let name = free_name(&self.xobjects, "Fub");
@@ -384,7 +444,9 @@ pub(super) struct Redacted<'a> {
     source: &'a Document,
     layers: &'a Layers,
     doc: Document,
-    copier: Copier<'a>,
+    used: Used<'a>,
+    /// La pagina nuova di ogni pagina originale, per i collegamenti.
+    places: BTreeMap<ObjectId, ObjectId>,
     pages: ObjectId,
     /// Le pagine nuove, nell'ordine di quelle originali.
     kids: Vec<ObjectId>,
@@ -402,17 +464,14 @@ impl<'a> Redacted<'a> {
     ) -> Redacted<'a> {
         let mut doc = Document::with_version("1.7");
         let root_pages = doc.new_object_id();
-        let mut copier = Copier::new(source, &DOCUMENT);
-        let mut seen = BTreeSet::new();
+        let mut places = BTreeMap::new();
         let kids = pages
             .iter()
             .map(|old| {
                 let new = doc.new_object_id();
                 // Una pagina che l'albero elenca due volte: i riferimenti
                 // vanno alla prima copia.
-                if seen.insert(*old) {
-                    copier.seed(*old, new);
-                }
+                places.entry(*old).or_insert(new);
                 new
             })
             .collect();
@@ -420,7 +479,8 @@ impl<'a> Redacted<'a> {
             source,
             layers,
             doc,
-            copier,
+            used: Used::new(source),
+            places,
             pages: root_pages,
             kids,
             tally: Tally::default(),
@@ -467,8 +527,21 @@ impl<'a> Redacted<'a> {
         self.doc.objects.insert(new, Object::Dictionary(dict));
     }
 
-    /// La pagina numero `index` (da 0), `old` nel documento originale,
-    /// copiata con le annotazioni di Fub `overlay` sopra e le note.
+    /// Legge ciò che la pagina `old` usa. Un errore dice che cosa non si legge
+    /// con certezza: allora la pagina non si può copiare, e va in
+    /// un'immagine.
+    pub(super) fn read(&mut self, old: ObjectId) -> Result<(), String> {
+        let appearances: Vec<ObjectId> = appearances(self.source, old, self.layers)
+            .drawn
+            .iter()
+            .map(|appearance| appearance.stream)
+            .collect();
+        self.used.read(old, &appearances)
+    }
+
+    /// La pagina numero `index` (da 0), `old` nel documento originale e già
+    /// letta da [`read`](Redacted::read), copiata con le annotazioni di Fub
+    /// `overlay` sopra e le note.
     pub(super) fn copy(
         &mut self,
         index: usize,
@@ -478,7 +551,17 @@ impl<'a> Redacted<'a> {
         notes: &[NoteMark],
     ) -> Result<(), String> {
         let new = self.kids[index];
-        let mut body = body(&mut self.copier, self.layers, old, &mut self.doc);
+        let found = appearances(self.source, old, self.layers);
+        let mut body = Body::new(
+            self.used.resources(old, &mut self.doc),
+            self.used.streams(old, &mut self.doc),
+            found.unshown,
+        );
+        for appearance in &found.drawn {
+            if let Some(form) = self.used.appearance(appearance.stream, old, &mut self.doc) {
+                body.appearance(form, appearance);
+            }
+        }
         self.tally.flattened += body.flattened;
         self.tally.unshown += body.unshown;
         if let Some(tree) = overlay {
@@ -500,21 +583,18 @@ impl<'a> Redacted<'a> {
         // l'albero nuovo non ha i nodi intermedi.
         for key in [b"MediaBox".as_slice(), b"CropBox", b"Rotate"] {
             if let Some(value) = inherited(self.source, old, key) {
-                let value = self.copier.value(value, &mut self.doc);
-                dict.set(key.to_vec(), value);
+                self.plain(&mut dict, key, value);
             }
         }
-        let own = self.source.get_dictionary(old).ok();
-        for key in [
-            b"BleedBox".as_slice(),
-            b"TrimBox",
-            b"ArtBox",
-            b"UserUnit",
-            b"Group",
-        ] {
-            if let Some(value) = own.and_then(|own| own.get(key).ok()) {
-                let value = self.copier.value(value, &mut self.doc);
-                dict.set(key.to_vec(), value);
+        if let Ok(own) = self.source.get_dictionary(old) {
+            for key in [b"BleedBox".as_slice(), b"TrimBox", b"ArtBox", b"UserUnit"] {
+                if let Ok(value) = own.get(key) {
+                    self.plain(&mut dict, key, value);
+                }
+            }
+            if let Ok(value) = own.get(b"Group") {
+                self.used
+                    .put(&mut dict, b"Group", value, Kind::Group, None, &mut self.doc);
             }
         }
         let mut annots = self.links(old, new);
@@ -526,14 +606,26 @@ impl<'a> Redacted<'a> {
         Ok(())
     }
 
+    /// Mette in `dict` il valore semplice `value`, se lo è.
+    fn plain(&mut self, dict: &mut Dictionary, key: &[u8], value: &'a Object) {
+        let value = self.used.plain(value, &mut self.doc);
+        if !matches!(value, Object::Null) {
+            dict.set(key.to_vec(), value);
+        }
+    }
+
     /// I collegamenti della pagina che restano: verso un indirizzo, verso una
     /// pagina del documento, o che sfogliano. Del collegamento si porta il
     /// riquadro e il bordo; l'aspetto, se c'è, è già disegnato nella pagina.
     fn links(&mut self, old: ObjectId, new: ObjectId) -> Vec<Object> {
         let source = self.source;
-        let annots = resolved_array(source, source.get_dictionary(old).ok(), b"Annots");
+        let annots = source
+            .get_dictionary(old)
+            .and_then(|page| page.get(b"Annots"))
+            .and_then(|value| source.dereference(value))
+            .and_then(|(_, value)| value.as_array());
         let mut out = Vec::new();
-        for item in &annots {
+        for item in annots.into_iter().flatten() {
             let Some(link) = source
                 .dereference(item)
                 .ok()
@@ -553,15 +645,27 @@ impl<'a> Redacted<'a> {
                 b"Rect".as_slice(),
                 b"QuadPoints",
                 b"Border",
-                b"BS",
                 b"C",
                 b"H",
                 b"F",
             ] {
                 if let Ok(value) = link.get(key) {
-                    let value = self.copier.value(value, &mut self.doc);
-                    copied.set(key.to_vec(), value);
+                    self.plain(&mut copied, key, value);
                 }
+            }
+            let style = link
+                .get(b"BS")
+                .ok()
+                .and_then(|value| source.dereference(value).ok())
+                .and_then(|(_, value)| value.as_dict().ok());
+            if let Some(style) = style {
+                let mut border = Dictionary::new();
+                for key in [b"W".as_slice(), b"S", b"D"] {
+                    if let Ok(value) = style.get(key) {
+                        self.plain(&mut border, key, value);
+                    }
+                }
+                copied.set("BS", border);
             }
             match target {
                 Target::Action(action) => copied.set("A", action),
@@ -573,7 +677,7 @@ impl<'a> Redacted<'a> {
     }
 
     /// Dove porta un collegamento, se è un posto sicuro.
-    fn target(&mut self, link: &Dictionary) -> Option<Target> {
+    fn target(&mut self, link: &'a Dictionary) -> Option<Target> {
         let source = self.source;
         let action = link
             .get(b"A")
@@ -614,26 +718,23 @@ impl<'a> Redacted<'a> {
     /// Una destinazione esplicita nel documento nuovo. Una destinazione con
     /// nome si risolve, perché i nomi del documento non si portano; una che
     /// porta a una pagina che non c'è non è una destinazione.
-    fn destination(&mut self, dest: &Object) -> Option<Object> {
+    fn destination(&mut self, dest: &'a Object) -> Option<Object> {
         let source = self.source;
         let explicit = match source.dereference(dest).ok()?.1 {
-            Object::Array(items) => items.clone(),
+            Object::Array(items) => items,
             Object::Name(name) => named(source, name)?,
             Object::String(name, _) => named(source, name)?,
             _ => return None,
         };
         let first = explicit.first()?;
         let page = match first {
-            Object::Reference(_) => self.copier.value(first, &mut self.doc),
+            Object::Reference(old) => Object::Reference(*self.places.get(old)?),
             Object::Integer(_) => first.clone(),
             _ => return None,
         };
-        if matches!(page, Object::Null) {
-            return None;
-        }
         let mut copied = vec![page];
         for item in &explicit[1..] {
-            copied.push(self.copier.value(item, &mut self.doc));
+            copied.push(self.used.plain(item, &mut self.doc));
         }
         Some(Object::Array(copied))
     }
@@ -642,15 +743,17 @@ impl<'a> Redacted<'a> {
     pub(super) fn finish(mut self) -> Result<Vec<u8>, String> {
         let source = self.source;
         let mut catalog = dictionary! { "Type" => "Catalog", "Pages" => self.pages };
-        if let Ok(original) = source.catalog() {
-            for key in [b"OCProperties".as_slice(), b"Lang"] {
-                if let Ok(value) = original.get(key) {
-                    let value = self.copier.value(value, &mut self.doc);
-                    catalog.set(key.to_vec(), value);
-                }
+        if let Ok(value) = source.catalog().and_then(|original| original.get(b"Lang")) {
+            // Un testo qualunque scritto qui passerebbe nella copia.
+            let value = source.dereference(value).map_or(value, |(_, value)| value);
+            if value.as_str().is_ok_and(is_language) {
+                self.plain(&mut catalog, b"Lang", value);
             }
         }
-        self.copier.finish(&mut self.doc);
+        self.used.finish(&mut self.doc);
+        if let Some(properties) = layers::properties(source, self.used.layers()) {
+            catalog.set("OCProperties", properties);
+        }
         let count = self.kids.len() as i64;
         self.doc.objects.insert(
             self.pages,
@@ -694,7 +797,7 @@ enum Target {
 
 /// La destinazione con nome `name`: nell'albero `/Names /Dests` o nel
 /// dizionario `/Dests` del catalogo, come array o come dizionario con `/D`.
-fn named(doc: &Document, name: &[u8]) -> Option<Vec<Object>> {
+fn named<'a>(doc: &'a Document, name: &[u8]) -> Option<&'a Vec<Object>> {
     let catalog = doc.catalog().ok()?;
     let from_tree = catalog
         .get(b"Names")
@@ -704,7 +807,7 @@ fn named(doc: &Document, name: &[u8]) -> Option<Vec<Object>> {
         .and_then(|names| names.get(b"Dests").ok())
         .and_then(|value| doc.dereference(value).ok())
         .and_then(|(_, value)| value.as_dict().ok())
-        .and_then(|tree| name_tree(doc, tree, name, 0));
+        .and_then(|tree| name_tree(doc, tree, name, 0, &mut HashSet::new()));
     let found = from_tree.or_else(|| {
         let dests = doc
             .dereference(catalog.get(b"Dests").ok()?)
@@ -715,26 +818,27 @@ fn named(doc: &Document, name: &[u8]) -> Option<Vec<Object>> {
         dests.get(name).ok()
     })?;
     match doc.dereference(found).ok()?.1 {
-        Object::Array(items) => Some(items.clone()),
+        Object::Array(items) => Some(items),
         Object::Dictionary(dict) => doc
             .dereference(dict.get(b"D").ok()?)
             .ok()?
             .1
             .as_array()
-            .ok()
-            .cloned(),
+            .ok(),
         _ => None,
     }
 }
 
-/// Il valore di `key` in un albero dei nomi.
+/// Il valore di `key` in un albero dei nomi. Un nodo già visitato, in
+/// `visited`, non si visita di nuovo.
 fn name_tree<'a>(
     doc: &'a Document,
     node: &'a Dictionary,
     key: &[u8],
     depth: usize,
+    visited: &mut HashSet<*const Dictionary>,
 ) -> Option<&'a Object> {
-    if depth > NAME_TREE_DEPTH {
+    if depth > NAME_TREE_DEPTH || !visited.insert(node) {
         return None;
     }
     if let Some(names) = node
@@ -770,7 +874,7 @@ fn name_tree<'a>(
                 }
             }
         }
-        name_tree(doc, kid, key, depth + 1)
+        name_tree(doc, kid, key, depth + 1, visited)
     })
 }
 
@@ -827,6 +931,14 @@ fn span(start: u32, end: u32) -> String {
     } else {
         format!("{start}-{end}")
     }
+}
+
+/// Se `value` ha la forma di un codice di lingua, come `it` o `en-GB`.
+fn is_language(value: &[u8]) -> bool {
+    value.len() <= 35
+        && value
+            .split(|byte| *byte == b'-')
+            .all(|part| !part.is_empty() && part.iter().all(u8::is_ascii_alphanumeric))
 }
 
 #[cfg(test)]
@@ -933,6 +1045,56 @@ mod tests {
         );
         // L'inchiostro senza aspetto pdf.js lo disegnerebbe; il collegamento no.
         assert_eq!(found.unshown, 1);
+    }
+
+    #[test]
+    fn a_field_with_something_to_show_and_no_appearance_is_counted() {
+        let rect = || vec![Object::Integer(0), 0.into(), 10.into(), 10.into()];
+        let mut doc = Document::with_version("1.7");
+        let parent = doc.add_object(dictionary! { "V" => Object::string_literal("Rossi") });
+        let field = |more: Dictionary| {
+            let mut dict = dictionary! { "Subtype" => "Widget", "Rect" => rect() };
+            dict.extend(&more);
+            dict
+        };
+        for (what, dict, expected) in [
+            (
+                "valore",
+                dictionary! { "V" => Object::string_literal("Rossi") },
+                1,
+            ),
+            ("valore del campo", dictionary! { "Parent" => parent }, 1),
+            (
+                "aspetto senza `/N`",
+                dictionary! { "Parent" => parent, "AP" => Dictionary::new() },
+                1,
+            ),
+            (
+                "didascalia",
+                dictionary! { "MK" => dictionary! { "CA" => Object::string_literal("OK") } },
+                1,
+            ),
+            (
+                "vuoto",
+                dictionary! { "V" => Object::string_literal("") },
+                0,
+            ),
+            ("senza valore", Dictionary::new(), 0),
+            ("spento", dictionary! { "V" => "Off" }, 0),
+            ("nascosto", dictionary! { "F" => 2, "Parent" => parent }, 0),
+            (
+                "senza area",
+                dictionary! { "Parent" => parent, "Rect" => vec![Object::Integer(0); 4] },
+                0,
+            ),
+        ] {
+            let widget = doc.add_object(field(dict));
+            let page = doc.add_object(
+                dictionary! { "Type" => "Page", "Annots" => vec![Object::Reference(widget)] },
+            );
+            let found = appearances(&doc, page, &Layers::default());
+            assert_eq!(found.unshown, expected, "{what}");
+        }
     }
 
     #[test]

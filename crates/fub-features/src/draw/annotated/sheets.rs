@@ -377,6 +377,9 @@ pub(super) struct Reading {
     /// riquadro del suo testo in coordinate delle annotazioni (`[x0 y0 x1
     /// y1]`); `None` se la nota non si vede.
     pub(super) notes: Vec<Option<[f64; 4]>>,
+    /// Per ogni nota, vero se una copertura disegnata dopo di lei ne tocca il
+    /// riquadro.
+    pub(super) covered: Vec<bool>,
 }
 
 /// Legge l'albero della copia marcata della pagina `number`.
@@ -399,6 +402,7 @@ pub(super) fn read_marks(sheets: &Sheets<'_>, number: u32, tree: &Tree) -> Readi
         covers: 0,
         opaque: 0,
         notes: vec![None; page.notes.len()],
+        covered: vec![false; page.notes.len()],
     };
     let marks: BTreeMap<&str, usize> = page
         .notes
@@ -420,6 +424,15 @@ pub(super) fn read_marks(sheets: &Sheets<'_>, number: u32, tree: &Tree) -> Readi
                         .is_some_and(|fill| fill.opacity().get() >= 1.0 && opaque(fill.paint()));
                 if covers && (used || page.rects.contains(path.id())) {
                     reading.covers += 1;
+                    let cover = node.abs_bounding_box();
+                    for (rect, covered) in reading.notes.iter().zip(&mut reading.covered) {
+                        *covered |= rect.is_some_and(|[x0, y0, x1, y1]| {
+                            x0 < f64::from(cover.right())
+                                && f64::from(cover.left()) < x1
+                                && y0 < f64::from(cover.bottom())
+                                && f64::from(cover.top()) < y1
+                        });
+                    }
                 } else if covers {
                     reading.opaque += 1;
                 }
