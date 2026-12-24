@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { EditorChange } from "../core/text-operation";
+import { applyOperation, lineFeeds, operationFromText, type EditorChange } from "../core/text-operation";
 import { exvWords, mountExvSurface } from "./exv-surface";
 import { openWebLink } from "../../ui/web-viewer";
 
@@ -165,6 +165,227 @@ describe("exv-surface", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect((onChange.mock.calls[0]![0] as EditorChange).text).toBe(`${file()}coda`);
     expect(held).toEqual([true, false]);
+  });
+
+  describe("un cambiamento da fuori con la Sorgente aperta", () => {
+    const outside = (): string => file().replace('"x": 10', '"x": 99');
+    const open = (start = file(), options: Parameters<typeof mount>[0] = {}) => {
+      vi.useFakeTimers();
+      const changes: EditorChange[] = [];
+      const held: boolean[] = [];
+      const m = mount({ ...options, onChange: (c) => changes.push(c) });
+      m.surface.buffer!.setDoc(start);
+      m.surface.setMode("source");
+      m.surface.buffer!.watchPending!((on) => held.push(on));
+      const pre = m.root.querySelector<HTMLElement>(".exv-pre")!;
+      pre.focus();
+      expect(document.activeElement).toBe(pre);
+      const type = (text: string): void => {
+        pre.textContent = text;
+        pre.dispatchEvent(new Event("input"));
+      };
+      const caret = (from: number, to = from): void => document.getSelection()!.setBaseAndExtent(pre.firstChild!, from, pre.firstChild!, to);
+      return { ...m, buffer: m.surface.buffer!, changes, held, pre, type, caret };
+    };
+    const mine = (text: string): string => text.replace("Ciao ^abc", "Ciao bello ^abc");
+
+    for (const via of ["syncDoc", "setDoc"] as const)
+      it(`ciò che si batte passa sul testo nuovo (${via})`, () => {
+        const { buffer, changes, held, pre, type } = open();
+        type(mine(file()));
+        buffer[via](outside());
+        expect(pre.textContent).toBe(mine(outside()));
+        expect(buffer.getDoc()).toBe(outside());
+        expect(buffer.pendingText!()).toBe(mine(outside()));
+        expect(held).toEqual([true]);
+        expect(changes).toHaveLength(0);
+        vi.advanceTimersByTime(500);
+        expect(changes).toHaveLength(1);
+        expect(changes[0]).toMatchObject({ text: mine(outside()), origin: "input" });
+        expect(applyOperation(outside(), changes[0]!.operation)).toBe(mine(outside()));
+        expect(held).toEqual([true, false]);
+        expect(buffer.pendingText!()).toBeNull();
+      });
+
+    it("col fuoco nella Sorgente il testo nuovo arriva subito, e il cursore con lui", () => {
+      const { buffer, changes, pre, caret, type } = open();
+      const at = file().indexOf('"files"');
+      caret(at + 7, at);
+      const next = file().replace("Ciao ^abc", "Ciao a tutti ^abc");
+      buffer.syncDoc(next);
+      expect(pre.textContent).toBe(next);
+      const s = document.getSelection()!;
+      expect([s.anchorOffset, s.focusOffset]).toEqual([next.indexOf('"files"') + 7, next.indexOf('"files"')]);
+      type(`${next}x`);
+      vi.advanceTimersByTime(500);
+      expect(changes[0]!.text).toBe(`${next}x`);
+    });
+
+    it("la stessa parola: restano tutte e due", () => {
+      const { buffer, type } = open();
+      type(file().replace("Ciao ^abc", "Cielo ^abc"));
+      buffer.syncDoc(file().replace("Ciao ^abc", "Salve ^abc"));
+      expect(buffer.pendingText!()).toBe(file().replace("Ciao ^abc", "SalveCielo ^abc"));
+    });
+
+    it("lo stesso testo non sposta niente e non scrive", () => {
+      const { buffer, changes, pre, caret } = open();
+      caret(5);
+      const node = pre.firstChild;
+      buffer.syncDoc(file());
+      buffer.setDoc(file());
+      expect(pre.firstChild).toBe(node);
+      buffer.commitPending!();
+      expect(changes).toHaveLength(0);
+    });
+
+    const leave: Record<string, (s: ReturnType<typeof open>) => void> = {
+      "uscendo dalla Sorgente": (s) => s.surface.setMode("read"),
+      "chiudendo": (s) => s.surface.destroy(),
+      "in sola lettura": (s) => s.surface.setReadOnly!(true),
+      "togliendo il fuoco": (s) => s.pre.blur(),
+      "scrivendo subito": (s) => s.buffer.commitPending!(),
+    };
+    for (const [how, go] of Object.entries(leave))
+      for (const composing of [false, true])
+        it(`${how}${composing ? " a composizione aperta" : ""} si scrivono tutti e due`, () => {
+          const s = open();
+          if (composing) s.pre.dispatchEvent(new Event("compositionstart"));
+          s.type(mine(file()));
+          s.buffer.syncDoc(outside());
+          go(s);
+          expect(s.changes.map((c) => c.text)).toEqual([mine(outside())]);
+          expect(s.held[s.held.length - 1]).toBe(false);
+        });
+
+    it("in sola lettura il testo da fuori si vede e non si riscrive", () => {
+      const { surface, buffer, changes, pre } = open();
+      surface.setReadOnly!(true);
+      buffer.syncDoc(outside());
+      surface.buffer!.commitPending!();
+      expect(pre.textContent).toBe(outside());
+      expect(changes).toHaveLength(0);
+    });
+
+    it("sotto una composizione il testo non si tocca: passa quando finisce", () => {
+      const { buffer, changes, pre, type } = open();
+      pre.dispatchEvent(new Event("compositionstart"));
+      type(mine(file()));
+      const node = pre.firstChild;
+      buffer.syncDoc(outside());
+      const twice = outside().replace('"y": 20', '"y": 77');
+      buffer.syncDoc(twice);
+      vi.advanceTimersByTime(2000);
+      expect(pre.firstChild).toBe(node);
+      expect(changes).toHaveLength(0);
+      expect(buffer.pendingText!()).toBe(mine(twice));
+      pre.dispatchEvent(new Event("compositionend"));
+      expect(pre.textContent).toBe(mine(twice));
+      vi.advanceTimersByTime(500);
+      expect(changes.map((c) => c.text)).toEqual([mine(twice)]);
+    });
+
+    const three = (change: Record<string, object> = {}): string => {
+      const texts = ["uno", "due", "tre"].map((text, i) => ({ id: `t${i}`, type: "text", x: i, y: 0, width: 9, height: 9, text, rawText: text, originalText: text, ...change[text] }) as Record<string, unknown>);
+      return `${HEAD}# Excalidraw Data\n\n## Text Elements\n${texts.map((e) => `${String(e.rawText)} ^${String(e.id)}\n\n`).join("")}%%\n## Drawing\n\`\`\`json\n${JSON.stringify({ elements: texts }, null, "\t")}\n\`\`\`\n%%\n`;
+    };
+    it("un cambiamento con la sua operazione, sopra e sotto ciò che si batte, non lo porta nel JSON", () => {
+      const { buffer, changes, type } = open(three());
+      const next = three({ uno: { text: "UNO", rawText: "UNO", originalText: "UNO" }, tre: { x: 9999 } });
+      type(three().replace("due ^", "due MIO ^"));
+      buffer.syncDoc({ text: next, operation: operationFromText(three(), next) });
+      vi.advanceTimersByTime(500);
+      expect(changes.map((c) => c.text)).toEqual([next.replace("due ^", "due MIO ^")]);
+    });
+
+    it("un disegno compresso: il testo battuto passa, e uno battuto dentro il blocco non lo rompe", () => {
+      const codec = { decompress: (d: string) => atob(d), compress: (j: string) => btoa(j) };
+      const packed = (md: string): string =>
+        md.replace(/```json\n([\s\S]*?)\n```/, (_m, json: string) => `\`\`\`compressed-json\n${btoa(json).match(/.{1,256}/g)!.join("\n\n")}\n\`\`\``);
+      const base = packed(three());
+      const next = packed(three({ uno: { x: 77, text: "UNO", rawText: "UNO", originalText: "UNO" }, tre: { x: 9999 } }));
+      const s = open(base, { codec });
+      s.type(base.replace("due ^", "due MIO ^"));
+      s.buffer.syncDoc(next);
+      vi.advanceTimersByTime(500);
+      expect(s.changes.map((c) => c.text)).toEqual([next.replace("due ^", "due MIO ^")]);
+
+      // Un numero cambiato a mano nel blocco, e lo stesso blocco riscritto da fuori.
+      const typed = packed(three({ uno: { x: 5 } }));
+      const other = open(base, { codec });
+      other.type(typed);
+      other.buffer.syncDoc(next);
+      vi.advanceTimersByTime(500);
+      expect(other.changes).toHaveLength(0);
+      expect(other.buffer.getDoc()).toBe(next);
+      expect(other.buffer.openText!()).toBe(typed);
+    });
+
+    // Due valori diversi per lo stesso numero: insieme darebbero un JSON che non si legge.
+    const clash = () => {
+      const s = open();
+      const typed = file().replace('"x": 10', '"x": 10.5');
+      const next = file().replace('"x": 10,', '"x": "a",');
+      s.type(typed);
+      s.buffer.syncDoc(next);
+      return { ...s, typed, next };
+    };
+    const said = (s: { root: HTMLElement }): string => s.root.querySelector(".svv-what")!.textContent!;
+
+    it("se insieme non si leggono più, il file resta quello da fuori e ciò che si è battuto resta lì", () => {
+      const s = clash();
+      expect(s.buffer.pendingText!()).toBeNull();
+      vi.advanceTimersByTime(500);
+      expect(s.changes).toHaveLength(0);
+      expect(s.buffer.getDoc()).toBe(s.next);
+      expect(s.pre.textContent).toBe(s.typed);
+      expect(said(s)).toContain("Esc");
+      expect(s.held[s.held.length - 1]).toBe(true);
+      expect(s.buffer.openText!()).toBe(s.typed);
+      expect(() => s.buffer.commitPending!()).toThrow();
+      s.surface.setMode("read");
+      s.surface.setReadOnly!(true);
+      s.buffer.syncDoc(file().replace("Ciao ^abc", "Salve ^abc"));
+      s.buffer.syncDoc(s.next);
+      s.surface.setReadOnly!(false);
+      s.surface.setMode("source");
+      expect(s.pre.textContent).toBe(s.typed);
+      expect(s.changes).toHaveLength(0);
+    });
+
+    it("ciò che è rimasto lì si lascia con Esc, si corregge, o passa quando il file cambia ancora", () => {
+      const esc = clash();
+      vi.advanceTimersByTime(500);
+      esc.pre.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(esc.pre.textContent).toBe(esc.next);
+      expect(esc.held[esc.held.length - 1]).toBe(false);
+      expect(esc.buffer.openText!()).toBeNull();
+      esc.buffer.commitPending!();
+      expect(esc.changes).toHaveLength(0);
+
+      const fixed = clash();
+      vi.advanceTimersByTime(500);
+      fixed.type(file().replace("Ciao ^abc", "Ciao bello ^abc"));
+      vi.advanceTimersByTime(500);
+      expect(fixed.changes.map((c) => c.text)).toEqual([fixed.next.replace("Ciao ^abc", "Ciao bello ^abc")]);
+      expect(fixed.held[fixed.held.length - 1]).toBe(false);
+
+      const back = clash();
+      vi.advanceTimersByTime(500);
+      const later = file().replace("Ciao ^abc", "Salve ^abc");
+      back.buffer.syncDoc(later);
+      vi.advanceTimersByTime(500);
+      expect(back.changes.map((c) => c.text)).toEqual([later.replace('"x": 10', '"x": 10.5')]);
+      expect(back.buffer.openText!()).toBeNull();
+    });
+
+    it("un file che va a capo CRLF dà un'operazione che la sessione accetta", () => {
+      const crlf = file().replaceAll("\n", "\r\n");
+      const { changes, type } = open(crlf);
+      type(mine(crlf));
+      vi.advanceTimersByTime(500);
+      expect(applyOperation(lineFeeds(crlf), changes[0]!.operation)).toBe(lineFeeds(mine(crlf)));
+    });
   });
 
   it("in sola lettura la Sorgente non si scrive", () => {

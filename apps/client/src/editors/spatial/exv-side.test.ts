@@ -121,6 +121,21 @@ describe("exv-side: Livelli, Design e Cronologia", () => {
     expect(el(last(changes), "r2")["strokeColor"]).toBeUndefined();
   });
 
+  it("un valore scritto in un campo vale per la sua scelta anche se si preme altrove sul disegno", () => {
+    const { stage, changes, panel } = mount(file([ELEMENTS[0], { ...ELEMENTS[1], locked: false }]));
+    panel("layers").querySelector<HTMLElement>('[data-exl="r1"]')!.click();
+    const input = panel("design").querySelector<HTMLInputElement>("#exdf-x")!;
+    input.focus();
+    input.value = "77";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const at = { bubbles: true, button: 0, buttons: 1, pointerId: 1, isPrimary: true, clientX: 28 + 330, clientY: 28 + 50 };
+    stage.dispatchEvent(new PointerEvent("pointerdown", at));
+    stage.dispatchEvent(new PointerEvent("pointerup", at));
+    expect(changes).toHaveLength(1);
+    expect(el(last(changes), "r1")["x"]).toBe(77);
+    expect(el(last(changes), "r2")["x"]).toBe(300);
+  });
+
   it("la Cronologia torna all'origine con una scrittura sola", () => {
     const { changes, panel } = mount();
     const before = file();

@@ -6,8 +6,9 @@
 
 import { t } from "../../i18n/strings";
 import type { ExvEditSide } from "./exv-edit";
-import { exvName, fitsStyle } from "./exv-edit";
-import { absPts, byId, fitText, innerOf, measure, r2, rebind, setPts, type ById } from "./exv-geom";
+import { fitsStyle } from "./exv-style-fields";
+import { absPts, byId, fitText, freeArrows, innerOf, measure, r2, rebind, setPts, type ById } from "./exv-geom";
+import { exvName } from "./exv-names";
 import { exvBounds, num, type Pt } from "./exv-render";
 import type { ExvElement, ExvFile } from "./exv-scene";
 
@@ -218,7 +219,7 @@ export class ExvSideOps {
         q.x = r2(num(q.x) + dx);
         q.y = r2(num(q.y) + dy);
       }
-      return done("exv.act.move", members());
+      return done("exv.act.move", [...members(), ...freeArrows(m, all)]);
     }
     // Larghezza e altezza: si stira dall'angolo in alto a sinistra; i testi
     // restano in proporzione, come con le maniglie.

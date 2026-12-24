@@ -18,19 +18,21 @@ import type { FloatingBarController } from "../../kit/floating-bar/types";
 import { plural, t } from "../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { showContextMenu, type MenuItem, type MenuPoint } from "../../ui/menu";
+import { notify } from "../../ui/notify";
 import { isAllowedLink } from "../../ui/sanitize";
 import { openWebLink } from "../../ui/web-viewer";
 import { pdfPaperNight, onPaperChange, PDV_NIGHT } from "../pdf/paper";
 import { EXV_FAMILY, EXV_PROFILE } from "../core/component-surfaces";
 import { openHintSource } from "../core/hints";
 import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../core/registry";
-import { operationFromText, type EditorChange } from "../core/text-operation";
+import { lineFeeds, operationFromText, type EditorChange } from "../core/text-operation";
 import { createExvEditor, type ExvEditor } from "./exv-edit";
 import { createExvSide, type ExvSide } from "./exv-side";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
 import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
 import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 import type { Pt } from "./exv-render";
+import { moveTyped, textOffset, type MovedText } from "./exv-source-move";
 import { mountExvFloatingBar } from "./floating-bar-exv";
 import { exvHints } from "./hints";
 import { saveExcalidrawStroke, watchExcalidrawStroke, currentExcalidrawStroke, type ExcalidrawStroke } from "./excalidraw-stroke";
@@ -208,6 +210,14 @@ export function mountExvSurface(
   let cw = 0;
   let ch = 0;
   let pending: ReturnType<typeof setTimeout> | null = null;
+  // Il testo da cui è partita la Sorgente: ciò che ha di diverso lo si è battuto.
+  let sourceBase = "";
+  let composing = false;
+  // Perché ciò che si è battuto nella Sorgente è rimasto lì: insieme al testo
+  // arrivato da fuori non darebbe più un disegno che si legge.
+  let stuck: string | null = null;
+  let stuckSaid = false;
+  const sourceOpen = (): boolean => pending !== null || stuck !== null;
   let fb: FloatingBarController | null = null;
   let destroyed = false;
   let sayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -229,7 +239,8 @@ export function mountExvSurface(
   // Ciò che il documento non ha ancora — la Sorgente prima della sua pausa, il
   // testo che si batte sulla tela — si dice a chi tiene le bozze e le chiusure.
   const pendingListeners = new Set<(on: boolean) => void>();
-  const tellPending = (on: boolean): void => {
+  const tellPending = (now: boolean): void => {
+    const on = now || stuck !== null || (editor?.stuck() ?? null) !== null;
     for (const listener of [...pendingListeners]) listener(on);
   };
   const editor: ExvEditor | null = host || !options.edit ? null : createExvEditor({
@@ -241,7 +252,7 @@ export function mountExvSurface(
       sourceText = next;
       load(next);
       sourceSync();
-      options.onChange?.({ text: next, operation: operationFromText(before, next), origin });
+      options.onChange?.({ text: next, operation: operationFromText(lineFeeds(before), lineFeeds(next)), origin });
     },
     reload: () => {
       parsedText = null;
@@ -265,6 +276,11 @@ export function mountExvSurface(
       syncSplit();
     },
     say: flash,
+    warn: (message) => {
+      flash(message);
+      // In Modifica gli attrezzi prendono il posto delle parole della barra.
+      if (fb && mode === "draw") notify(message, "guasto");
+    },
     hidden: () => hidden,
     hand: () => stroke === "hand",
     stage,
@@ -514,36 +530,116 @@ export function mountExvSurface(
     parsedText = text;
     file = exvParse(text, options.codec);
     paint();
-    editor?.synced();
+    const stopped = editor?.synced() ?? null;
     sayWhat();
+    if (stopped === null) return;
+    flash(stopped);
+    if (fb) notify(stopped, "info");
   };
 
   // ——— la Sorgente: il file com'è; si scrive dopo una pausa, o lasciandola ———
+  // Il file cambiato altrove ci arriva subito, anche mentre si batte: ciò che non
+  // si è ancora scritto passa sul testo nuovo (`exv-source-move.ts`).
+  const sourceTyped = (): string => (readOnly && stuck === null ? sourceBase : (pre.textContent ?? ""));
+  /** Il testo battuto sul testo nuovo; `null` se da soli si leggono e insieme no. */
+  const sourceMoved = (): MovedText | null => {
+    const typed = sourceTyped();
+    const moved = moveTyped(sourceBase, typed, sourceText);
+    if (typed === sourceBase || moved.text === sourceText || moved.text === typed || !file?.ok) return moved;
+    const reads = (text: string): boolean => exvParse(text, options.codec).ok;
+    return reads(moved.text) || !reads(typed) ? moved : null;
+  };
+  /** `false` se il testo battuto non può passare: resta nella Sorgente, sul testo da cui è partito. */
+  const sourceMove = (): boolean => {
+    const focused = document.activeElement === pre;
+    const untouched = sourceTyped() === sourceBase;
+    if (readOnly && !untouched) return false;
+    const moved = untouched && !focused ? null : sourceMoved();
+    if (!moved && !untouched) return false;
+    sourceBase = sourceText;
+    stuckSaid = false;
+    if (stuck !== null) {
+      stuck = null;
+      if (moved && moved.text !== sourceText) sourceLater();
+      else tellPending(pending !== null);
+    }
+    const text = moved ? moved.text : sourceText;
+    if (pre.textContent === text) return true;
+    const s = focused && moved ? document.getSelection() : null;
+    const from = s && textOffset(pre, s.anchorNode, s.anchorOffset);
+    const to = s && textOffset(pre, s.focusNode, s.focusOffset);
+    const top = scroll.scrollTop;
+    pre.textContent = text;
+    scroll.scrollTop = top;
+    const node = pre.firstChild;
+    if (s && moved && node && from !== null && to !== null) s.setBaseAndExtent(node, moved.at(from), node, moved.at(to));
+    return true;
+  };
   const sourceSync = (): void => {
-    if (!splitOpen() && mode !== "source") return;
-    if (document.activeElement !== pre && pre.textContent !== sourceText) pre.textContent = sourceText;
+    if (!splitOpen() && mode !== "source" && !sourceOpen()) return;
+    // Sotto una composizione il testo non si tocca: passa quando finisce.
+    if (!composing) sourceMove();
     pre.contentEditable = readOnly || mode === "read" ? "false" : "plaintext-only";
   };
   const commitSource = (): void => {
     if (pending !== null) clearTimeout(pending);
     pending = null;
+    if (!readOnly && sourceBase !== sourceText && !sourceMove()) {
+      stuck = t("document.held_refused");
+      tellPending(true);
+      if (stuckSaid) return;
+      stuckSaid = true;
+      const message = t("document.held_exit", { reason: stuck });
+      flash(message);
+      if (fb) notify(message, "guasto");
+      return;
+    }
+    // Ciò che era fermo ed è passato si scrive ora, non dopo un'altra pausa.
+    if (pending !== null) clearTimeout(pending);
+    pending = null;
     tellPending(false);
+    if (readOnly) return;
     const next = pre.textContent ?? "";
-    if (next === sourceText || readOnly) return;
+    if (next === sourceText) return;
     const before = sourceText;
     sourceText = next;
+    sourceBase = next;
     load(next);
-    options.onChange?.({ text: next, operation: operationFromText(before, next), origin: "input" });
+    options.onChange?.({ text: next, operation: operationFromText(lineFeeds(before), lineFeeds(next)), origin: "input" });
+  };
+  const sourceLater = (): void => {
+    if (pending !== null) clearTimeout(pending);
+    pending = setTimeout(() => {
+      if (!composing || sourceBase === sourceText) commitSource();
+    }, SOURCE_PAUSE);
   };
   life.listen(pre, "input", () => {
-    if (pending !== null) clearTimeout(pending);
-    pending = setTimeout(commitSource, SOURCE_PAUSE);
+    stuck = null;
+    sourceLater();
     tellPending(true);
   });
+  const composed = (): void => {
+    composing = false;
+    if (sourceBase === sourceText) return;
+    sourceSync();
+    if (pending !== null) sourceLater();
+  };
+  life.listen(pre, "compositionstart", () => {
+    composing = true;
+  });
+  life.listen(pre, "compositionend", composed);
   life.listen(pre, "blur", () => {
+    composed();
     if (pending !== null) commitSource();
   });
   life.listen(pre, "keydown", (event: KeyboardEvent) => {
+    if (event.key === "Escape" && stuck !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      pre.textContent = sourceBase;
+      sourceMove();
+      return;
+    }
     if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || pre.contentEditable === "false") return;
     event.preventDefault();
     document.execCommand("insertText", false, "\t");
@@ -964,7 +1060,8 @@ export function mountExvSurface(
     setMode(next) {
       if (!allowed.has(next)) throw new RangeError(`surface mode ${next} is not supported`);
       if (mode === next) return;
-      if (pending !== null) commitSource();
+      composed();
+      if (sourceOpen()) commitSource();
       if (next !== "draw") editor?.cancel();
       mode = next;
       root.dataset.mode = next;
@@ -983,7 +1080,7 @@ export function mountExvSurface(
       // Prima si scrive ciò che è a metà, poi si ferma: in sola lettura né la
       // Sorgente né il testo sulla tela arrivano più al documento.
       if (next && !readOnly) {
-        if (pending !== null) commitSource();
+        if (sourceOpen()) commitSource();
         editor?.cancel();
       }
       readOnly = next;
@@ -1005,13 +1102,18 @@ export function mountExvSurface(
         sourceSync();
       },
       getDoc: () => sourceText,
-      pendingText: () => (pending !== null ? (pre.textContent ?? "") : (editor?.typedText() ?? null)),
+      pendingText: () => (sourceOpen() ? (sourceMoved()?.text ?? null) : (editor?.typedText() ?? null)),
       commitPending() {
-        if (pending !== null) commitSource();
+        if (sourceOpen()) commitSource();
+        if (stuck !== null) throw new Error(stuck);
         editor?.settle();
+        const left = editor?.stuck();
+        if (left) throw new Error(left.reason);
       },
+      openText: () => (stuck !== null ? pre.textContent : (editor?.stuck()?.text ?? null)),
       watchPending(listener) {
         pendingListeners.add(listener);
+        if (stuck !== null || editor?.stuck()) listener(true);
         return () => pendingListeners.delete(listener);
       },
     },
@@ -1027,7 +1129,7 @@ export function mountExvSurface(
       cancelAnimationFrame(sizing);
       if (destroyed) return;
       destroyed = true;
-      if (pending !== null) commitSource();
+      if (sourceOpen()) commitSource();
       editor?.cancel();
       fb?.destroy();
       fb = null;
