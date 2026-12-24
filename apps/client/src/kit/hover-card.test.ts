@@ -10,6 +10,7 @@ import {
 } from "./hover-card";
 import { openLayers } from "./layers";
 import { listenerLedger, pointer, press } from "./testing";
+import { typedForms } from "./typed";
 
 interface Deferred {
   promise: Promise<Node | null>;
@@ -557,6 +558,78 @@ describe("a comando", () => {
     expect(calls.length).toBe(1);
     handle.hide();
     expect(handle.open).toBe(false);
+  });
+});
+
+describe("una scheda in cui si scrive", () => {
+  const form = (): HTMLElement => {
+    const el = document.createElement("form");
+    el.append(document.createElement("textarea"), document.createElement("button"));
+    return el;
+  };
+  const closeWait = (): Promise<unknown> => wait(HOVER_CLOSE_DELAY_MS + 1);
+  async function writing(text: string): Promise<{ one: HTMLElement; two: HTMLElement; field: HTMLTextAreaElement; handle: HoverCardHandle }> {
+    const one = link("uno");
+    const two = link("due");
+    const handle = attachHoverCard({
+      delegate: { root: document.body, selector: ".wikilink" }, load, lifetime: life, label: (el) => el.textContent!, typed: true,
+    });
+    one.dispatchEvent(pointer("pointerover"));
+    await wait(HOVER_OPEN_DELAY_MS);
+    calls[0].answer.resolve(form());
+    await wait(0);
+    const field = document.querySelector("textarea")!;
+    field.focus();
+    if (text) {
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    return { one, two, field, handle };
+  }
+
+  it("resta aperta col puntatore altrove finché il fuoco è nel campo, anche vuoto", async () => {
+    const { field } = await writing("");
+    document.body.dispatchEvent(pointer("pointermove"));
+    await closeWait();
+    expect(field.isConnected).toBe(true);
+    field.blur();
+    document.body.dispatchEvent(pointer("pointermove"));
+    await closeWait();
+    expect(field.isConnected).toBe(false);
+  });
+
+  it("col testo battuto non cede a un altro bersaglio, al suo, né a uno sparito", async () => {
+    const { one, two, field, handle } = await writing("una risposta");
+    field.blur();
+    two.dispatchEvent(pointer("pointerover"));
+    await wait(HOVER_OPEN_DELAY_MS);
+    handle.show(two);
+    handle.show(one, { focus: true });
+    await wait(0);
+    expect(calls).toHaveLength(1);
+    const pressed = vi.fn();
+    one.addEventListener("pointerdown", pressed);
+    one.dispatchEvent(pointer("pointerdown", { cancelable: true }));
+    expect(pressed).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field);
+    one.remove();
+    document.body.dispatchEvent(pointer("pointermove"));
+    await closeWait();
+    expect(field.isConnected).toBe(true);
+    expect(typedForms().map((each) => [each.name(), each.holds()])).toEqual([["uno", true]]);
+    // Esc è la via d'uscita, e il contenuto non resta dichiarato.
+    press(field, "Escape");
+    expect(cards()).toEqual([]);
+    expect(typedForms()).toEqual([]);
+  });
+
+  it("Esc riporta il fuoco dov'era", async () => {
+    const before = document.createElement("button");
+    document.body.append(before);
+    before.focus();
+    const { field } = await writing("testo");
+    press(field, "Escape");
+    expect(document.activeElement).toBe(before);
   });
 });
 

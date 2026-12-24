@@ -256,7 +256,8 @@ diverso da quando si è aperta. Non contano gli elenchi in cui si cerca; una
 finestra che cerca soltanto passa `typed: false`, e una che resta aperta dopo
 aver preso il testo chiama `taken()`. Un riquadro a comparsa spesso scrive da sé,
 quindi lo chiede con `typed` (il filtro e il nome di una proprietà nelle Basi, lo
-stile Word, la proprietà nuova o rinominata di una nota, l'immagine).
+stile Word, la proprietà nuova o rinominata di una nota, l'immagine, la risposta
+nella scheda di un commento dei fogli).
 
 Le Impostazioni stanno in una linguetta che si smonta anche solo passando dietro
 un'altra, e WebKit, tolto dalla pagina un campo col fuoco, non manda il suo

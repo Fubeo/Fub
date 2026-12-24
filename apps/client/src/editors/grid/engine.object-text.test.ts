@@ -636,6 +636,33 @@ describe("il testo di una casella aperta", () => {
     m.engine.destroy();
   });
 
+  it.each([
+    ["", false],
+    [", anche riportate da una riapertura", true],
+  ])("rifiutata l'ultima di più celle, si ridice soltanto lei%s", async (_name, carried) => {
+    const m = await typing("Conti di casa", undefined, (grid) => {
+      const was = grid.host.applyGridBytes!;
+      Object.assign(grid.host, { applyGridBytes: async (...args: Parameters<typeof was>) => {
+        if (args[2].patches.some((patch) => patch.after === "b")) throw { kind: "permission_denied", message: "no" };
+        return was(...args);
+      } });
+    });
+    m.engine.command("home.bold");
+    await rested();
+    cell(m, 3, "a");
+    if (carried) {
+      write(m, "shape:2", "SPESE");
+      confirm(m);
+    }
+    cell(m, 4, "b");
+    if (carried) m.saved();
+    await rested();
+    await rested();
+    expect(m.refused).toEqual(["b"]);
+    expect(m.engine.getDoc()).toBe(m.grid.journal());
+    m.engine.destroy();
+  });
+
   it("un comando fra una cella rifiutata e un'altra: il documento ha ciò che ha il provider", async () => {
     const first = refusing();
     const m = await typing("Conti di casa", undefined, first.patch);
@@ -724,6 +751,59 @@ describe("il testo di una casella aperta", () => {
     m.saved();
     await rested();
     expect([m.texts(), m.refused, m.engine.inFlight()]).toEqual([[], [], false]);
+    m.engine.destroy();
+  });
+
+  it("riscritta durante la riapertura e rifiutata, si ridice: la riportata è più vecchia", async () => {
+    const file = remembering();
+    const m = await typing("UNO", file.window, (grid) => {
+      file.patch(grid);
+      const { gridBytesCommand } = grid.host;
+      Object.assign(grid.host, { gridBytesCommand: async (...args: Parameters<NonNullable<typeof gridBytesCommand>>) => {
+        if (args[2].command.params.includes("DUE")) throw { kind: "bad_args", message: "no" };
+        return gridBytesCommand!(...args);
+      } });
+    });
+    confirm(m);
+    m.saved();
+    await Promise.resolve();
+    write(m, "shape:2", "DUE");
+    confirm(m);
+    // Con un'altra scrittura dietro, il rifiuto guarda fra quelle in viaggio.
+    cell(m, 3, "a");
+    await rested();
+    expect(m.engine.getDoc()).toContain("UNO");
+    expect(m.refused).toEqual(["DUE"]);
+    m.engine.destroy();
+  });
+
+  it("un comando dato durante la riapertura e poi una cella: due Annulla tolgono tutti e due", async () => {
+    const m = await typing("Conti di casa");
+    m.field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    // Il grassetto aspetta il provider quando la cella si scrive.
+    let bold: (() => void) | null = null;
+    const { gridBytesCommand } = m.grid.host;
+    Object.assign(m.grid.host, { gridBytesCommand: async (...args: Parameters<NonNullable<typeof gridBytesCommand>>) => {
+      if (args[2].command.id === "home.bold") await new Promise<void>((resolve) => { bold = resolve; });
+      return gridBytesCommand!(...args);
+    } });
+    m.reopen();
+    m.engine.command("home.bold");
+    await rested();
+    expect(bold).not.toBeNull();
+    const before = m.engine.getDoc();
+    cell(m, 3, "a");
+    // Il giornale con la sola cella non va al documento: gli manca il grassetto.
+    expect(m.engine.getDoc()).toBe(before);
+    bold!();
+    await rested();
+    expect(m.engine.getDoc()).toContain("home.bold");
+    m.engine.undo();
+    await rested();
+    m.engine.undo();
+    await rested();
+    expect(m.given().slice(-2)).toEqual(["edit.undo", "edit.undo"]);
+    expect(m.engine.getDoc()).toBe("");
     m.engine.destroy();
   });
 

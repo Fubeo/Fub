@@ -206,7 +206,7 @@ export const commandsMethods = {
       // ferma dietro di lui; se la scrittura ha fatto riaprire la cartella va
       // alla sessione nuova, che ritrova la cronologia, appena si apre.
       if (history && await this._awaitWriting()) {
-        // La riapertura azzera i comandi in coda (`_pendingCommandMode`).
+        // La riapertura ha azzerato i comandi in coda (`_pendingCommandMode`).
         if (!this._destroyed) this._holdHistory([{ command, moves, refused: refusals }]);
         finish({ ok: false, error: null });
         return;
@@ -223,7 +223,8 @@ export const commandsMethods = {
         if (history && this._refused.count !== refusals) this._publishConfirmed(ticket, "input");
         else reached = await this._giveNow(command, history, epoch, edits, ticket, moves, done ? finish : undefined, seen);
       } finally {
-        if (epoch === this._bytesEpoch) this._pendingCommandMode = Math.max(0, this._pendingCommandMode - 1);
+        // Contato fra quelli della sessione in cui si è dato.
+        if (given === this._bytesEpoch) this._pendingCommandMode = Math.max(0, this._pendingCommandMode - 1);
         finish({ ok: false, error: null });
       }
       // Un salvataggio ha riaperto la cartella mentre il passo era in volo:
@@ -589,7 +590,8 @@ export const commandsMethods = {
 
   /// Se la sessione è a comandi, o lo sarà quando la coda arriva al provider.
   _commandMode(this: GridEngine): boolean {
-    return this._confirmedCommands || this._pendingCommandMode > 0;
+    // Ciò che una riapertura riporta va al provider come comando.
+    return this._confirmedCommands || this._pendingCommandMode > 0 || this._carried.length > 0;
   },
 
   /// Se il comando `id` può cambiare la cartella: chi non si sa, sì.

@@ -685,7 +685,11 @@ export class GridEngine {
     this._viewport.addEventListener("paste", grid((event) => this._paste(event)), { signal });
     this._viewport.addEventListener("dblclick", grid((event) => this._doubleClick(event)), { signal });
     this._formulaHost.addEventListener("focusin", () => this._enterFormulaBar(), { signal });
-    this._formulaHost.addEventListener("focusout", () => this._commitAfterBlur("formula"), { signal });
+    // Come la cella qui sotto: chi va all'avviso sta scegliendo che cosa resta.
+    this._formulaHost.addEventListener("focusout", (event) => {
+      if (event.relatedTarget instanceof Node && this._draftNotice.contains(event.relatedTarget)) return;
+      this._commitAfterBlur("formula");
+    }, { signal });
     // In sola lettura la barra della formula non cambia, e lo dice come la
     // cella (il simulatore, `xlsx-edit.js`): non resta muta sotto le dita.
     this._formulaHost.addEventListener("beforeinput", () => {
@@ -1229,6 +1233,29 @@ export class GridEngine {
     const cell = this._viewport.querySelector<HTMLElement>(".grid-cell.active");
     const box = (cell ?? this._viewport).getBoundingClientRect();
     return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+  }
+
+  /// La cella `position` del foglio mostrato è letta: la si può aprire.
+  cellRead(position: GridPosition): boolean {
+    return this._workbook !== null && this._windowAt(position) !== undefined;
+  }
+
+  /// Apre in scrittura la cella `reference` del foglio `sheet`, che può non
+  /// essere quello mostrato: `params` sono quelli di `selection.set` che ci
+  /// porta. Finché il provider non risponde la griglia mostra la cella di
+  /// prima: l'apertura è il primo gesto della coda, che aspetta la risposta e
+  /// le celle; ciò che si preme dopo viene dopo. Se non ci si arriva non si
+  /// apre niente. Falso se non si può nemmeno chiedere.
+  openCell(sheet: string, reference: string, params: string): boolean {
+    if (!this.writable()) return false;
+    this._viewport.focus({ preventScroll: true });
+    if (!this.command("selection.set", params)) return false;
+    const open = (): void => {
+      const refs = this.selectionRefs();
+      if (refs.sheet === sheet && refs.active === reference) this._beginEditing("cell", this._active(), undefined, "edit");
+    };
+    if (!this._afterLeap(open, { moves: true })) open();
+    return true;
   }
 
   /// Si scrive nelle celle: una cartella letta e un documento non in sola

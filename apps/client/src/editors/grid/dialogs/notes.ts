@@ -55,8 +55,10 @@ function annotation(threaded: boolean): DialogBuilder {
     const existing = info.comment ?? null;
     const thread = existing ? existing.threaded === true : threaded;
     const cell = string(info.cell) || context.engine.selectionRefs().active;
-    const text = existing ? string(existing.text) : "";
-    const resolved = existing?.resolved === true;
+    // Ciò che la cella ha adesso: ogni comando preso lo aggiorna, così un OK
+    // dato di nuovo dopo un rifiuto manda soltanto ciò che manca.
+    let text = existing ? string(existing.text) : "";
+    let resolved = existing?.resolved === true;
     const replies = existing ? replyLines(existing) : [];
     const canReply = thread && existing !== null && context.serves("review.replyComment");
     const canResolve = thread && existing !== null && context.serves("review.resolveComment");
@@ -85,14 +87,21 @@ function annotation(threaded: boolean): DialogBuilder {
       label: t("grid.dialog.ok"),
       kind: "primary",
       run: async () => {
-        const steps: [string, Record<string, unknown>][] = [];
         const written = String(values.text ?? "");
-        if (!existing || written !== text) steps.push([thread ? "review.newComment" : "review.newNote", { cell, text: written }]);
+        if (!existing || written !== text) {
+          if (!(await context.give(thread ? "review.newComment" : "review.newNote", { cell, text: written }))) return false;
+          text = written;
+        }
         const reply = String(values.reply ?? "").trim();
-        if (canReply && reply) steps.push(["review.replyComment", { cell, text: reply }]);
-        if (canResolve && (values.resolved === true) !== resolved) steps.push(["review.resolveComment", { cell, resolved: values.resolved === true }]);
-        for (const [id, params] of steps) {
-          if (!(await context.give(id, params))) return false;
+        if (canReply && reply) {
+          if (!(await context.give("review.replyComment", { cell, text: reply }))) return false;
+          values.reply = "";
+          handle.redraw();
+        }
+        const solved = values.resolved === true;
+        if (canResolve && solved !== resolved) {
+          if (!(await context.give("review.resolveComment", { cell, resolved: solved }))) return false;
+          resolved = solved;
         }
         return true;
       },
@@ -107,10 +116,11 @@ function annotation(threaded: boolean): DialogBuilder {
 const insertLink: DialogBuilder = async (context) => {
   const info = await cellInfo(context);
   const link = info.hyperlink ?? null;
+  const shown = string(info.text);
   return formDialog(context, {
     title: t(link ? "grid.dialog.link.edit" : "grid.dialog.link.title"),
     values: {
-      text: string(info.text),
+      text: shown,
       target: link ? string(link.target) : "https://",
       tooltip: link ? string(link.tooltip) : "",
     },
@@ -124,7 +134,10 @@ const insertLink: DialogBuilder = async (context) => {
       const target = String(values.target ?? "").trim();
       if (!target || target === "https://") return t("grid.dialog.error.required", { label: t("grid.dialog.link.target").replace(/:$/, "") });
       const params: Record<string, unknown> = { target };
-      if (values.text) params.text = values.text;
+      // Il motore scrive il testo nella cella: quello che si vede già, mandato
+      // indietro, metterebbe un testo al posto di una formula o di un numero.
+      // Svuotato vale l'indirizzo, come in Excel.
+      if (values.text !== shown) params.text = values.text || target;
       if (values.tooltip) params.tooltip = values.tooltip;
       return params;
     },

@@ -263,15 +263,19 @@ export const objectsMethods = {
     const frame = this._frame;
     const scale = WORKBOOK_SCALE * frame.zoom;
     // `rect` sta nel piano della zona da cui l'oggetto è partito: nel
-    // riquadro una fascia ferma non è scorsa. Dove l'angolo cade sopra le
-    // righe o le colonne bloccate l'ancora è loro, e lì un punto sta fermo
-    // con lo scorrimento; altrove è del corpo.
+    // riquadro una fascia ferma non è scorsa. Dove il gesto porta l'angolo
+    // sopra le righe o le colonne bloccate l'ancora è loro, e lì un punto sta
+    // fermo con lo scorrimento; altrove è del corpo, anche se lo scorrimento
+    // ne aveva già portato l'angolo sotto la fascia.
     const from = this._objectZone(object);
     const scroll = this._zoneScroll(from === "left" || from === "corner", from === "top" || from === "corner");
     const screenX = rect.left - scroll.left - frame.rowHeader;
     const screenY = rect.top - scroll.top - frame.columnHeader;
-    const frozenX = frame.frozenColumns > 0 && screenX < frame.frozenWidth;
-    const frozenY = frame.frozenRows > 0 && screenY < frame.frozenHeight;
+    const start = this._objectRect(object);
+    const underX = start !== null && from !== "left" && from !== "corner" && start.left - scroll.left - frame.rowHeader < frame.frozenWidth;
+    const underY = start !== null && from !== "top" && from !== "corner" && start.top - scroll.top - frame.columnHeader < frame.frozenHeight;
+    const frozenX = frame.frozenColumns > 0 && screenX < frame.frozenWidth && !underX;
+    const frozenY = frame.frozenRows > 0 && screenY < frame.frozenHeight && !underY;
     const x = Math.max(0, frozenX ? screenX : screenX + this._viewport.scrollLeft);
     const y = Math.max(0, frozenY ? screenY : screenY + this._viewport.scrollTop);
     // Sulla stessa linea di una riga o di una colonna nascosta l'ancora resta

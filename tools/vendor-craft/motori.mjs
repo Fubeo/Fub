@@ -82,7 +82,7 @@ export const MOTORI = {
       ["la copia è l'upstream più le patch", "node", "tools/vendor-craft/vendor.mjs", "gridcraft", "check"],
       ["i test di GridCraft", "cargo", "test", "--manifest-path", "vendor/gridcraft/Cargo.toml", "--workspace", "--locked", "--no-fail-fast"],
       ["l'adattatore, il catalogo servito, il mirror e il corpus", "cargo", "test", "-p", "fub-format-xlsx", "--no-fail-fast"],
-      ["le cartelle nell'host", "cargo", "test", "-p", "fub-host", "--test", "xlsx_workbooks", "--no-fail-fast"],
+      ["le cartelle nell'host", "cargo", "test", "-p", "fub-host", "--test", "tutti", "xlsx_workbooks", "--no-fail-fast"],
       ["soltanto gli adattatori nominano il motore", "node", ".github/scripts/check-engine-boundary.mjs"],
       ["i confini delle dipendenze", "cargo", "test", "-p", "fub-abi", "--test", "dependency_invariant"],
       ["licenze e avvisi", "cargo", "deny", "check"],

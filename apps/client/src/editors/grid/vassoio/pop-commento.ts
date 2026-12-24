@@ -5,9 +5,10 @@
 // sempre come testo, mai come HTML.
 import { composingKey } from "../../../kit/ime";
 import { officePop, officePopOff } from "../../../kit/office-bar";
+import { tellRefusedComment } from "../comment-card";
 import { readResult } from "../dialogs/result";
 import { whenText } from "../riquadri/pannelli";
-import { button, editing, give, node, toGrid, usable } from "./pop-comune";
+import { ask, button, editing, give, node, toGrid, usable } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings";
 
@@ -32,9 +33,9 @@ interface Read {
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** Il commento della cella attiva da `cell.get`, o `null` se non si legge. */
-async function readComment(ctx: TrayContext): Promise<Read | null> {
-  let result = readResult(await ctx.engine.query("cell.get", "{}"));
+/** Il commento di `at` da `cell.get`, di serie la cella attiva, o `null` se non si legge. */
+async function readComment(ctx: TrayContext, at?: string): Promise<Read | null> {
+  let result = readResult(await ctx.engine.query("cell.get", JSON.stringify(at === undefined ? {} : { cell: at })));
   if (result && typeof result === "object" && "value" in result && !("cell" in result)) result = (result as { value: unknown }).value;
   if (!result || typeof result !== "object") return null;
   const { cell, text, comment } = result as Record<string, unknown>;
@@ -126,26 +127,48 @@ export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise
           el.append(label, row);
         }
       };
+      const error = node(doc, "p", "of-note");
+      error.setAttribute("role", "alert");
+      let sending = false;
       const send = async (): Promise<void> => {
         const area = el.querySelector("textarea");
-        if (!area || ctx.life.closed) return;
+        if (!area || ctx.life.closed || sending) return;
         const text = area.value.trim();
         if (!text) {
           area.focus();
           return;
         }
-        if (!now.thread) {
-          officePopOff();
-          back();
-          give(ctx, NEW, { cell: now.cell, text });
-          return;
+        // Il testo resta nel campo finché il comando non è entrato, e intanto
+        // non parte due volte né cambia.
+        sending = true;
+        area.readOnly = true;
+        try {
+          const refused = await ask(ctx, now.thread ? REPLY : NEW, { cell: now.cell, text });
+          if (ctx.life.closed || !el.isConnected) {
+            // Il riquadro o la scheda si sono chiusi prima della risposta: il
+            // rifiuto si dice comunque, col testo.
+            if (refused !== null) tellRefusedComment(refused, text);
+            return;
+          }
+          if (refused !== null) {
+            error.textContent = refused;
+            el.append(error);
+            return;
+          }
+          if (!now.thread) {
+            officePopOff();
+            back();
+            return;
+          }
+          const again = await readComment(ctx, now.cell);
+          if (ctx.life.closed || !el.isConnected) return;
+          if (again) now = again;
+          fill();
+          el.querySelector("textarea")?.focus();
+        } finally {
+          sending = false;
+          area.readOnly = false;
         }
-        give(ctx, REPLY, { cell: now.cell, text });
-        const again = await readComment(ctx);
-        if (ctx.life.closed || !el.isConnected) return;
-        if (again) now = again;
-        fill();
-        el.querySelector("textarea")?.focus();
       };
       fill();
       el.addEventListener("keydown", (e) => {

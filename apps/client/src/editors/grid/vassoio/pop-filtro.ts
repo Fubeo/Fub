@@ -320,9 +320,12 @@ export function fillFilterForm(root: HTMLElement, opts: FilterFormOptions): Filt
       return;
     }
     if (target === allBtn) {
-      if (readOnly) return;
+      const visible = visibleEntries();
+      // Niente da accendere o spegnere: riscrivere il filtro toglierebbe un
+      // criterio che non è un elenco di valori.
+      if (readOnly || visible.length === 0) return;
       const turnOn = allBtn.getAttribute("aria-checked") !== "true";
-      for (const e of visibleEntries()) e.checked = turnOn;
+      for (const e of visible) e.checked = turnOn;
       syncControls();
       scheduleApply();
       return;

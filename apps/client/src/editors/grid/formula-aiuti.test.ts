@@ -11,6 +11,16 @@ describe("editors/grid/formula-aiuti (Piano 7 T39)", () => {
     expect(closeOpenParens("=SUM(A1:A5")).toBe("=SUM(A1:A5)");
     expect(closeOpenParens('=IF(A1="(", SUM(B1:B3')).toBe('=IF(A1="(", SUM(B1:B3))');
     expect(closeOpenParens("testo (aperto")).toBe("testo (aperto");
+    // Una parentesi nel nome di un foglio non è della formula.
+    expect(closeOpenParens("='Spese (2026'!A1")).toBe("='Spese (2026'!A1");
+    expect(closeOpenParens("=SUM('Spese (l''anno)'!A1:A3")).toBe("=SUM('Spese (l''anno)'!A1:A3)");
+    expect(closeOpenParens(`=IF(A1="l'(",'a"b'!B1`)).toBe(`=IF(A1="l'(",'a"b'!B1)`);
+    // Fra parentesi quadre l'apostrofo protegge il segno dopo, e non apre un nome.
+    expect(closeOpenParens("=SUM(T[a'#b]")).toBe("=SUM(T[a'#b])");
+    expect(closeOpenParens(`=SUM(T[[#Data],[l'']'[ (x "]]`)).toBe(`=SUM(T[[#Data],[l'']'[ (x "]])`);
+    for (const whole of ["=SUM(T[a'#b])", `=SUM(T[(x "y])+LEN("(")`]) expect(closeOpenParens(whole)).toBe(whole);
+    expect(closeOpenParens("=SUM(T[a'#b];MAX(A1:A3")).toBe("=SUM(T[a'#b];MAX(A1:A3))");
+    expect(closeOpenParens("=SUM('[Conti (1].xlsx]Uno'!A1")).toBe("=SUM('[Conti (1].xlsx]Uno'!A1)");
   });
 
   it("legge le funzioni una volta sola, e riprova solo se la lettura fallisce", async () => {

@@ -402,6 +402,91 @@ describe("le finestre dei fogli", () => {
     expect(dialogs.current()).toBeNull();
   });
 
+  it("Rimuovi duplicati, Subtotali e Ordina non lasciano fuori colonne di una selezione larga", async () => {
+    const state = fake();
+    // Settanta colonne, da B a BS.
+    state.engine.selectionRefs = () => ({ sheet: "Foglio1", range: "B1:BS3", active: "B1" });
+    // Il fuoco della selezione è l'angolo opposto alla cella attiva.
+    state.engine.selection = () => ({ anchor: { row: 0, column: 1 }, focus: { row: 2, column: 70 } }) as never;
+    state.answers["cell.get"] = { text: "Nome" };
+    const dialogs = mount(state);
+    dialogs.open({ id: "removeDuplicates", params: "{}" });
+    await settle();
+    press(dialogs, "ok");
+    await settle();
+    // Senza `columns` il motore confronta tutta la selezione.
+    expect(state.runs).toEqual([["data.removeDuplicates", { header: true }]]);
+    for (const [id, key] of [["subtotal", "groupBy"], ["sort", "column0"]] as const) {
+      dialogs.open({ id, params: "{}" });
+      await settle();
+      const column = control<HTMLInputElement>(dialogs, key);
+      expect(column.tagName).toBe("INPUT");
+      if (id === "sort") expect(column.value).toBe("B");
+      column.value = "br";
+      column.dispatchEvent(new Event("input"));
+      press(dialogs, "ok");
+      await settle();
+    }
+    expect(state.runs.slice(1)).toMatchObject([
+      ["data.subtotal", { groupBy: "BR" }],
+      ["data.sort", { keys: [{ column: "BR", order: "asc" }] }],
+    ]);
+  });
+
+  it("Collegamento non riscrive la cella se il testo non è cambiato", async () => {
+    const state = fake();
+    state.answers["cell.get"] = { cell: "B2", text: "1,50 €", hyperlink: null };
+    const dialogs = mount(state);
+    const link = async (text?: string): Promise<void> => {
+      dialogs.open({ id: "insertLink", params: "{}" });
+      await settle();
+      const fields: [string, string][] = [["target", "https://fub.example"], ...(text === undefined ? [] : [["text", text] as [string, string]])];
+      for (const [key, value] of fields) {
+        const input = control<HTMLInputElement>(dialogs, key);
+        input.value = value;
+        input.dispatchEvent(new Event("input"));
+      }
+      press(dialogs, "ok");
+      await settle();
+    };
+    await link();
+    await link("Listino");
+    // Svuotato, la cella mostra l'indirizzo, come in Excel.
+    await link("");
+    expect(state.runs).toEqual([
+      ["insert.link", { target: "https://fub.example" }],
+      ["insert.link", { target: "https://fub.example", text: "Listino" }],
+      ["insert.link", { target: "https://fub.example", text: "https://fub.example" }],
+    ]);
+  });
+
+  it("Modifica commento, rifiutato a metà, non rimanda la risposta già presa", async () => {
+    const state = fake();
+    state.answers["cell.get"] = { cell: "C4", comment: { author: "Ada", text: "Da rivedere", threaded: true, resolved: false, replies: [] } };
+    const { run } = state.engine;
+    state.engine.run = async (id, params) => {
+      if (id === "review.resolveComment" && !state.runs.some(([given]) => given === id)) state.refuse = "Foglio protetto.";
+      return run(id, params);
+    };
+    const dialogs = mount(state);
+    dialogs.open({ id: "comment", params: "{}" });
+    await settle();
+    const reply = control<HTMLTextAreaElement>(dialogs, "reply");
+    reply.value = "Grazie";
+    reply.dispatchEvent(new Event("input"));
+    const resolved = control<HTMLInputElement>(dialogs, "resolved");
+    resolved.checked = true;
+    resolved.dispatchEvent(new Event("change"));
+    press(dialogs, "ok");
+    await settle();
+    expect(dialogs.current()?.textContent).toContain("Foglio protetto.");
+    expect(control<HTMLTextAreaElement>(dialogs, "reply").value).toBe("");
+    press(dialogs, "ok");
+    await settle();
+    expect(state.runs.map(([id]) => id)).toEqual(["review.replyComment", "review.resolveComment", "review.resolveComment"]);
+    expect(dialogs.current()).toBeNull();
+  });
+
   it("si smonta senza lasciare finestre", async () => {
     const state = fake();
     const dialogs = mount(state);

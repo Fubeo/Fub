@@ -2,6 +2,7 @@
 // ritorno del fuoco alla griglia (`xlBack` del simulatore), lo stato di un
 // comando letto dal motore, il comando dato come lo dà una voce del vassoio.
 import { officePopNow, officePopOff } from "../../../kit/office-bar";
+import { t as shellT } from "../../../i18n/strings";
 import { commandUnavailable } from "../palette/commands";
 import type { TrayContext } from "./sezioni";
 
@@ -61,6 +62,16 @@ export const editing = (ctx: TrayContext): boolean => (ctx.engine.editMode?.() ?
 /** Dà il comando `id` come una voce del vassoio (`TrayContext.give`). */
 export function give(ctx: TrayContext, id: string, params: Readonly<Record<string, unknown>> = {}): void {
   if (!ctx.life.closed) ctx.give(id, JSON.stringify(params));
+}
+
+/**
+ * Dà il comando `id` e dice com'è andato: `null` se è entrato, se no la
+ * ragione. Per ciò che si è scritto in un riquadro, che resta finché il
+ * comando non è entrato.
+ */
+export async function ask(ctx: TrayContext, id: string, params: Readonly<Record<string, unknown>>): Promise<string | null> {
+  const run = await ctx.engine.run?.(id, JSON.stringify(params));
+  return run?.ok ? null : run?.error ?? shellT("grid.comment.lost");
 }
 
 /** Un pulsante del riquadro, col nome per chi legge lo schermo. */

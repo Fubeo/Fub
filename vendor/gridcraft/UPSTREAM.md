@@ -38,7 +38,7 @@ L'interfaccia (`ui-egui`) e il server MCP (`mcp`) non sono copiati.
 | `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); i test di `src/tests/` di ciascuna |
 | `crates/chart/` | `crates/chart/` | nessuna |
 | `crates/pdf/` | `crates/pdf/` | nessuna |
-| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `src/tests.rs` per `0004`, `0006`, `0007`, `0010` e `0012` |
+| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012` e `0013` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | nessuna |
 
@@ -182,6 +182,12 @@ Le patch di `patches/`, una per ragione:
   cambia. Il CSV dell'export di Fub (`fub-importers/src/csv.rs`) segue la
   stessa regola. In `xlsx/src/tests/csv_tests.rs` e `engine/src/tests.rs` i
   test lo dicono.
+- `0013-sostituire-una-sola-cella`: «Sostituisci» una volta sola
+  (`edit.replace` con `all: false`) in tutta la cartella guardava soltanto
+  l'indirizzo della cella attiva, e riscriveva la cella con lo stesso
+  indirizzo di ogni foglio che conteneva il testo. In
+  `engine/src/cmd/edit.rs` una sostituzione sola resta sul foglio attivo;
+  «Sostituisci tutto» non cambia. In `engine/src/tests.rs` il test lo dice.
 
 ### Le patch per tipo
 
@@ -211,6 +217,7 @@ Ogni patch ha un tipo, che dice quando può uscire dalla pila:
 | `0010-modifica-di-note-e-commenti` | UPSTREAM-BUGFIX | `commands.rs`: `modificare_un_commento_tiene_le_risposte` | da proporre | quando «Modifica commento» tiene il thread |
 | `0011-cache-liberabili` | UPSTREAM-API | la pressione di memoria di Fub: `fub-format-xlsx/src/motore.rs` chiama `release_spelling_dictionary` e `clear_number_format_cache`, e `fub-format-xlsx/tests/motore.rs` lo prova; poi i test della patch in `spelling.rs` e `display.rs` | da proporre: il testo qui sotto | quando l'upstream ha un modo di liberare le due cache |
 | `0012-formule-come-testo` | UPSTREAM-BUGFIX | `commands.rs`: `negli_appunti_un_testo_che_sembra_una_formula_resta_testo` (`fub.copyHtml`); il salvataggio CSV non è servito da Fub | da proporre | quando l'upstream scrive come testo i campi che sembrano formule |
+| `0013-sostituire-una-sola-cella` | UPSTREAM-BUGFIX | `commands.rs`: `sostituire_una_volta_nella_cartella_tocca_solo_la_cella_attiva` | da proporre | quando `all: false` si ferma alla cella attiva |
 
 Senza `0005` o `0009` `fub-format-xlsx` non compila, e senza `0008` o
 `0010` il test della tabella fallisce: lo si è provato togliendo ciascuna
@@ -297,7 +304,7 @@ aggiornamento va così:
    rifà a mano.
 3. `gate` esegue le prove di `tools/vendor-craft/motori.mjs` e le riassume:
    `check`, i test di GridCraft, quelli di `fub-format-xlsx` e di `fub-host`
-   (`xlsx_workbooks`), il confine del motore, gli invarianti di dipendenza e
+   (il modulo `xlsx_workbooks` di `tests/tutti.rs`), il confine del motore, gli invarianti di dipendenza e
    `cargo deny check`. Con `FUB_XLSX_CORPUS=<cartella>` i test di
    `fub-format-xlsx` classificano anche un corpus esterno.
 

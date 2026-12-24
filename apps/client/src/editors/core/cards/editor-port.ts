@@ -506,6 +506,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         return stop;
       },
       select: (sheet, cell) => !editor.destroyed && (editor.surface.activeCell?.select?.(sheet, cell) ?? false),
+      openCell: (sheet, cell) => !editor.destroyed && (editor.surface.activeCell?.openCell?.(sheet, cell) ?? false),
       surface: () => (editor.destroyed ? null : editor.surface),
       destroy: (options) => destroy(editor, options?.quiet !== true),
     };

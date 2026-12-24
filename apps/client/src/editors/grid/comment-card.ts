@@ -9,12 +9,19 @@
 // thread. Chi usa la tastiera ha lo stesso thread nella descrizione della cella
 // attiva (`commentDescription`) e gli stessi gesti nella finestra della nota
 // (Maiusc+F2).
+//
+// Finché si scrive una risposta la scheda resta (`typed` di
+// `kit/hover-card.ts`): la mandano Invio o Rispondi, la lascia Esc, e gli altri
+// gesti aspettano.
 import type { GridComment } from "../../host/contract";
 import { attachHoverCard, textButton, type HoverCardHandle } from "../../kit";
 import { identifier } from "../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { t } from "../../i18n/strings";
 import { composingKey } from "../../kit/ime";
+import { heldIn, keepTyped } from "../../kit/typed";
+import { notify } from "../../ui/notify";
+import { joinNotices } from "./engine-parts";
 
 /// Il selettore delle celle che hanno una scheda.
 export const COMMENT_CELL = ".grid-cell[data-comment]";
@@ -63,6 +70,12 @@ function post(author: string, text: string): HTMLElement {
   return item;
 }
 
+/// Il rifiuto di un comando dato da un riquadro che non c'è più: si dice con ciò
+/// che vi si era scritto, che altrimenti sarebbe perso.
+export function tellRefusedComment(reason: string, text: unknown): void {
+  notify(joinNotices(reason, typeof text === "string" ? t("grid.workbook.refused_text", { text }) : null), "guasto");
+}
+
 export function attachCommentCards(host: CommentCardHost): HoverCardHandle {
   /// I pulsanti della scheda aperta: vivono fino alla prossima, o allo
   /// smontaggio della griglia.
@@ -87,17 +100,29 @@ export function attachCommentCards(host: CommentCardHost): HoverCardHandle {
     error.setAttribute("role", "alert");
     error.hidden = true;
     /// Il comando, e la scheda si chiude se il provider lo prende: la finestra
-    /// riletta porta il thread nuovo. Se no la ragione resta scritta qui.
-    const give = async (id: string, params: Record<string, unknown>): Promise<boolean> => {
-      const run = await host.run(id, { cell: at, ...params });
-      if (life.closed) return run.ok;
-      if (run.ok) {
-        close();
-        return true;
+    /// riletta porta il thread nuovo. Se no la ragione resta scritta qui. Uno
+    /// alla volta: un doppio Invio manderebbe due volte la stessa risposta.
+    let giving = false;
+    const give = async (id: string, params: Record<string, unknown>): Promise<void> => {
+      if (giving) return;
+      giving = true;
+      try {
+        const run = await host.run(id, { cell: at, ...params });
+        const gone = life.closed || !root.isConnected;
+        if (run.ok) {
+          if (!gone) close();
+          return;
+        }
+        const reason = run.error ?? t("grid.comment.lost");
+        if (gone) {
+          tellRefusedComment(reason, params.text);
+          return;
+        }
+        error.textContent = reason;
+        error.hidden = false;
+      } finally {
+        giving = false;
       }
-      error.textContent = run.error ?? t("grid.comment.lost");
-      error.hidden = false;
-      return false;
     };
     const button = (label: string, run: () => void, kind: "normal" | "primary" | "danger" = "normal"): HTMLButtonElement => {
       const pressed = textButton({ label, kind, onPress: run, lifetime: life });
@@ -119,7 +144,11 @@ export function attachCommentCards(host: CommentCardHost): HoverCardHandle {
       life.listen(form, "submit", (event) => {
         event.preventDefault();
         const text = field.value.trim();
-        if (text) void give("review.replyComment", { text });
+        if (!text || giving) return;
+        // In viaggio il testo non cambia: preso il comando la scheda si chiude,
+        // e ciò che si aggiungesse andrebbe perso.
+        field.readOnly = true;
+        void give("review.replyComment", { text }).finally(() => { field.readOnly = false; });
       });
       // Invio manda, Maiusc+Invio va a capo, come nei commenti di Excel.
       life.listen(field, "keydown", (event) => {
@@ -130,23 +159,30 @@ export function attachCommentCards(host: CommentCardHost): HoverCardHandle {
       root.append(form);
     }
 
+    /// Un gesto che chiude la scheda: con una risposta ancora da mandare non
+    /// parte, e il fuoco torna nel campo con l'avviso.
+    const act = (run: () => void) => (): void => {
+      const held = heldIn(root);
+      if (held) keepTyped(held);
+      else run();
+    };
     const actions = el("div", "grid-comment-actions");
     if (comment.threaded && host.serves("review.resolveComment")) {
-      actions.append(button(t(comment.resolved ? "grid.comment.reopen" : "grid.comment.resolve"), () => {
+      actions.append(button(t(comment.resolved ? "grid.comment.reopen" : "grid.comment.resolve"), act(() => {
         void give("review.resolveComment", { resolved: !comment.resolved });
-      }));
+      })));
     }
     if (host.serves(comment.threaded ? "review.newComment" : "review.newNote")) {
-      actions.append(button(t("grid.comment.edit"), () => {
+      actions.append(button(t("grid.comment.edit"), act(() => {
         close();
         host.edit(cell);
-      }));
+      })));
     }
     if (!comment.threaded && host.serves("review.showNote")) {
       actions.append(button(t("grid.comment.toggle_note"), () => void give("review.showNote", {})));
     }
     if (host.serves("review.deleteComment")) {
-      actions.append(button(t("grid.comment.delete"), () => void give("review.deleteComment", {}), "danger"));
+      actions.append(button(t("grid.comment.delete"), act(() => void give("review.deleteComment", {})), "danger"));
     }
     if (actions.childElementCount) root.append(actions);
     root.append(error);
@@ -158,6 +194,7 @@ export function attachCommentCards(host: CommentCardHost): HoverCardHandle {
     lifetime: host.lifetime,
     placement: "right",
     align: "start",
+    typed: true,
     label: (cell) => t("grid.comment.card", {
       kind: t(cell.dataset.comment === "thread" ? "grid.comment.kind.thread" : "grid.comment.kind.note"),
       cell: host.address(cell),

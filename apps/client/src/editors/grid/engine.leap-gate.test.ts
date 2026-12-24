@@ -15,6 +15,7 @@ const GATED: Readonly<Record<string, (engine: Engine) => unknown>> = {
   undo: (engine) => engine.undo(),
   redo: (engine) => engine.redo(),
   command: (engine) => engine.command("home.bold"),
+  openCell: (engine) => engine.openCell("Conti", "C3", JSON.stringify({ range: "C3", active: "C3" })),
   run: (engine) => engine.run("home.bold"),
   openDialog: (engine) => engine.openDialog("formatCells"),
   writeFormula: (engine) => engine.writeFormula("SUM("),
@@ -46,7 +47,7 @@ const INDIFFERENT = [
   "openText", "watchRefused",
   // Ciò che si vede adesso: chi agisce poi passa da un metodo qui sopra.
   "selection", "selectionRefs", "selectedText", "selectedObject", "cutRange", "rangeCount", "activeStyle", "activeComment",
-  "activeCellBox", "activeSheetId", "editMode", "editingDraft", "sheetView", "lineSize", "viewportSize", "renderedCellCount",
+  "activeCellBox", "activeSheetId", "editMode", "editingDraft", "sheetView", "lineSize", "viewportSize", "renderedCellCount", "cellRead",
   // Letture del provider sulla selezione di adesso: non cambiano niente.
   "query",
   // La cartella, il catalogo e lo stato.

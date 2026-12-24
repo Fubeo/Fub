@@ -252,8 +252,10 @@ GridCraft, e il giornale lo rifà. I valori si vedono subito come anteprima
 (regole di «Scrivere nelle celle»), la risposta del provider vince e un no
 rimette le celle; un taglio ha le formiche attorno alla sorgente finché il
 foglio non risponde, e si incolla una volta. Esc, una scrittura o un altro
-comando dimenticano la sorgente. `fub.copyHtml` legge testo e tabella HTML di
-un intervallo; senza `fub.pasteFrom` gli appunti portano gli input.
+comando dimenticano la sorgente. Con più intervalli scelti, o mentre la
+cartella si riapre, l'incolla è rifiutato con un avviso e la sorgente resta:
+non ripiega sul testo, che perderebbe i formati e farebbe di «001» un 1.
+`fub.copyHtml` legge testo e tabella HTML di un intervallo; senza `fub.pasteFrom` gli appunti portano gli input.
 
 Con `fub.pasteFrom` il bordo della selezione, preso a 3 px fuori dal
 quadratino, si tira: il contorno segue il puntatore, il rilascio dà un
@@ -264,21 +266,8 @@ Righe o colonne intere e più intervalli non si tirano.
 
 Sopra la barra della formula di una cartella a comandi sta il vassoio
 (`editors/grid/vassoio/`, sulla barra d'ufficio del kit), con «Comandi», il
-menu del tasto destro e la mini-barra: tutto nel
+menu del tasto destro, la mini-barra e le finestre: tutto nel
 [vassoio dei fogli](grid-tray.md).
-
-## Le finestre dei fogli
-
-Le finestre della cartella (`apps/client/src/editors/grid/dialogs/`, elencate
-in `catalog.ts`) si aprono da un controllo della barra, spento con il comando
-che la finestra darebbe, o dall'esito di un comando che chiede una finestra
-(`GridDialog`). Ognuna legge con le letture del provider (`cell.get`,
-`formulas.nameManager`…) e, confermata, dà un solo comando del catalogo (la
-finestra di un commento uno per ciò che è cambiato); un rifiuto resta scritto
-nella finestra aperta. Formato celle dà soltanto ciò che è cambiato, e
-l'esempio del formato lo calcola il provider con `TEXT`. Crea tabella dà
-l'area di dati della cella e dice che senza intestazioni i dati scendono;
-ordinare da una cella sola allarga prima la selezione a quell'area.
 
 ## I comandi nella tavolozza
 
@@ -293,10 +282,11 @@ Scelto, un comando si dà come lo darebbe la barra: con la finestra scritta a
 mano se ne ha una (`OWN_DIALOGS` in `palette/commands.ts`, controllata dai
 test contro la barra); altrimenti, se chiede un parametro obbligatorio, con
 una finestra costruita dai campi del catalogo (`palette/form.ts`), in cui una
-cella o un intervallo partono dalla selezione e un rifiuto del motore resta
-scritto dentro; altrimenti subito sulla selezione. I titoli e i nomi dei campi
-stanno in un catalogo dei testi a parte (`palette/strings.ts`), caricato con
-la superficie e non con la shell.
+cella o un intervallo partono dalla selezione, un testo va com'è scritto,
+spazi compresi, e un rifiuto del motore resta scritto dentro; altrimenti
+subito sulla selezione. I titoli e i nomi dei campi stanno in un catalogo dei
+testi a parte (`palette/strings.ts`), caricato con la superficie e non con la
+shell.
 
 Gli stessi comandi stanno nel menu «Comandi» della barra. Barra, menu e
 tavolozza danno un comando da un solo punto (`GridPalette.give`), che sceglie
@@ -383,7 +373,9 @@ casella di testo, che Ctrl+Invio o l'uscita scrivono ed Esc lascia: si scrive co
 cursore sulla lettera del doppio clic e il foglio fermo. Il campo sta accanto agli oggetti, si sposta e
 non si stacca mai (`engine-object-text.ts`). Chiusura, salvataggio, Annulla e riapertura sono quelli
 della cella aperta ([Fogli](../product/grid-editor.md)). Lo spostamento si mostra subito e diventa un solo comando `object.move` (cella
-dell'angolo, scarto e misura nei pixel del file); se non entra l'oggetto torna dov'era. Con un oggetto
+dell'angolo, scarto e misura nei pixel del file); se non entra l'oggetto torna dov'era. L'ancora passa
+alle righe o alle colonne bloccate soltanto se è il gesto a portarci sopra l'angolo, non se lo
+scorrimento ce l'aveva già portato sotto. Con un oggetto
 selezionato la barra mostra le schede contestuali del grafico e della forma.
 
 ## La revisione
@@ -394,7 +386,9 @@ thread risolto) e, al passaggio del puntatore, la scheda di
 se la griglia accetta comandi, Rispondi, Risolvi o Riapri, Modifica,
 Mostra/Nascondi per una nota ed Elimina. Ogni gesto è un comando del catalogo
 (`review.*`) con la cella nei parametri, perché vale per la cella indicata e
-non per quella attiva. A chi usa la tastiera il thread lo dice la cella attiva
+non per quella attiva. Finché si scrive una risposta la scheda resta anche col
+puntatore altrove, e gli altri gesti aspettano; la chiude Esc. Se il comando è
+rifiutato quando la scheda non c'è più, l'avviso ridice il testo. A chi usa la tastiera il thread lo dice la cella attiva
 (`aria-description`), e Maiusc+F2 apre la finestra della nota o del commento,
 che mostra le risposte e con lo stesso OK cambia il testo, risponde e risolve.
 Una finestra aperta su una cella che ha già l'altro tipo apre quello: una nota

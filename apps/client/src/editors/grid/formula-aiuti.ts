@@ -43,23 +43,27 @@ export interface FormulaAidSession {
 }
 
 /// Chiude le parentesi tonde rimaste aperte in una formula (ignorando quelle
-/// dentro stringhe tra virgolette), come `xlCommit` e Excel.
+/// dentro i testi tra virgolette, i nomi di foglio tra apici e le parentesi
+/// quadre), come `xlCommit` e Excel.
 export function closeOpenParens(formula: string): string {
   if (!formula.startsWith("=")) return formula;
   let depth = 0;
-  let inQuotes = false;
+  /// Il segno che chiude il testo o il nome in cui si è. Uno raddoppiato si
+  /// chiude e si riapre: dentro non c'è niente da contare.
+  let quote: string | null = null;
+  /// Quante quadre sono aperte. Lì dentro ci sono nomi di colonna, e
+  /// l'apostrofo protegge il segno che segue (`T[a'#b]`).
+  let square = 0;
   for (let i = 0; i < formula.length; i++) {
     const ch = formula[i]!;
-    if (ch === '"') {
-      if (inQuotes && formula[i + 1] === '"') {
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-      continue;
-    }
-    if (inQuotes) continue;
-    if (ch === "(") depth += 1;
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+    } else if (ch === "[") square += 1;
+    else if (square > 0) {
+      if (ch === "'") i += 1;
+      else if (ch === "]") square -= 1;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(") depth += 1;
     else if (ch === ")" && depth > 0) depth -= 1;
   }
   return depth > 0 ? `${formula}${")".repeat(depth)}` : formula;

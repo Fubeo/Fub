@@ -245,6 +245,14 @@ describe("la patch di Formato celle", () => {
     expect(stylePatch(start, { ...start, stacked: true })).toEqual({ align: { rotation: 255 } });
   });
 
+  it("non scrive il formato numero scelto e poi rimesso com'era", () => {
+    const start = styleValues(style);
+    // Passare da «Data» e tornare lascia nei valori il tipo di data scelto.
+    expect(stylePatch(start, { ...start, type: "dd/mm/yyyy", background: { Rgb: 0xff0000 } })).toEqual({
+      fill: { pattern: "Solid", fg: { Rgb: 0xff0000 }, bg: "Auto" },
+    });
+  });
+
   it("dà ai bordi accesi la linea scelta e spegne quelli tolti", () => {
     const start = styleValues(style);
     expect(stylePatch(start, { ...start, top: false, left: true, line: "Thick" }).borders).toEqual({
