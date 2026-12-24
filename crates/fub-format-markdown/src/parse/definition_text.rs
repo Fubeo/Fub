@@ -45,6 +45,7 @@ pub(super) fn definitions_from_slice(
                     span: def.span,
                     label: def.label,
                     url,
+                    dest: def.dest,
                     title,
                 });
             }
@@ -127,6 +128,7 @@ fn definition_at(slice: &str, pos: usize, base: usize) -> Option<RawDef> {
             span: Span::new(base + pos, base + content_end),
             label: label.to_string(),
             url: url.to_string(),
+            dest: Span::new(base + url_start, base + url_start + url.len()),
             title: title.map(str::to_string),
         },
         end: consumed,
@@ -174,7 +176,7 @@ pub(super) fn label_at(slice: &str, pos: usize) -> Option<(usize, &str)> {
 }
 
 /// La destinazione, nuda o fra `<…>` — come `manual_scan_link_url`.
-fn dest_at(slice: &str, pos: usize) -> Option<(usize, &str, usize)> {
+pub(crate) fn dest_at(slice: &str, pos: usize) -> Option<(usize, &str, usize)> {
     let b = slice.as_bytes();
     if pos >= b.len() {
         return None;
@@ -227,7 +229,7 @@ fn dest_at(slice: &str, pos: usize) -> Option<(usize, &str, usize)> {
 }
 
 /// Il titolo fra `"…"`, `'…'` o `(…)` — le parentesi non si annidano.
-fn title_at(slice: &str, pos: usize) -> Option<(usize, &str)> {
+pub(crate) fn title_at(slice: &str, pos: usize) -> Option<(usize, &str)> {
     let b = slice.as_bytes();
     let (open, close) = match b.get(pos) {
         Some(b'"') => (b'"', b'"'),

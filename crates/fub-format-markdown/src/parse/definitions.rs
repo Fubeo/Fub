@@ -35,6 +35,8 @@ pub(super) struct Definition {
     pub(super) span: Span,
     pub(super) label: String,
     pub(super) url: String,
+    /// La destinazione com'è scritta, senza le parentesi angolari.
+    pub(super) dest: Span,
     pub(super) title: Option<String>,
 }
 

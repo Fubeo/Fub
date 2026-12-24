@@ -116,7 +116,9 @@ export function relativeRef(from: string, to: string): string {
     const code = char.codePointAt(0)!;
     out += code > 0x7f || PATH_SAFE.test(char) ? char : `%${code.toString(16).toUpperCase().padStart(2, "0")}`;
   }
-  return out;
+  // Un primo segmento che si leggerebbe come lo schema di un indirizzo
+  // (`nota:1.png`) resta un path con `./` davanti.
+  return /^[A-Za-z][A-Za-z0-9+.-]+:/.test(out) ? `./${out}` : out;
 }
 
 /// Gli spazi che Rust toglie da un `str::trim`: la proprietà Unicode

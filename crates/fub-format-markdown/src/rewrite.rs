@@ -3,35 +3,99 @@
 //! Il kernel decide quale identità deve essere raggiunta; questo modulo possiede
 //! la sintassi persistita. Ogni richiesta viene ricontrollata contro il parse
 //! della sorgente corrente e produce una patch dentro lo span osservato, senza
-//! riserializzare il documento.
+//! riserializzare il documento. Un link per riferimento (`[testo][nome]`) ha la
+//! destinazione altrove: la patch cade nella sua definizione, una sola volta
+//! quanti che siano i link che la usano.
+
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
+use std::ops::Range;
 
 use fub_abi::format::{LinkRewrite, ParseContext};
-use fub_abi::model::{parse_wikilink_inner, LinkTarget, Span};
+use fub_abi::model::{parse_wikilink_inner, DocumentModel, LinkTarget, Span};
 use fub_abi::{FormatError, TextEdit};
 
 use crate::destination::{angled_dest, dest_text};
-use crate::parse::parse_markdown;
+use crate::parse::{decode_destination, dest_at, parse_with_definitions, title_at, DefinitionSite};
+
+/// La sorgente di una richiesta, letta.
+struct Reading {
+    source: String,
+    ctx: ParseContext,
+    model: DocumentModel,
+    /// I link in ordine di span, per cercarli invece di scorrerli: una rinomina
+    /// che riscrive centomila link di una nota lunga li scorreva centomila volte.
+    by_span: Vec<usize>,
+    definitions: Definitions,
+}
+
+impl Reading {
+    fn of(source: &str, ctx: &ParseContext) -> Result<Self, FormatError> {
+        let (model, sites) = parse_with_definitions(source, ctx)?;
+        let mut by_span: Vec<usize> = (0..model.links.len()).collect();
+        by_span.sort_by_key(|&at| span_key(model.links[at].span));
+        Ok(Reading {
+            source: source.to_string(),
+            ctx: ctx.clone(),
+            model,
+            by_span,
+            definitions: Definitions::new(sites),
+        })
+    }
+
+    fn holds(&self, rewrite: &LinkRewrite) -> bool {
+        let link = |at: &usize| &self.model.links[*at];
+        let key = span_key(rewrite.span);
+        let first = self
+            .by_span
+            .partition_point(|at| span_key(link(at).span) < key);
+        self.by_span[first..]
+            .iter()
+            .map(link)
+            .take_while(|link| link.span == rewrite.span)
+            .any(|link| link.target == rewrite.target)
+    }
+}
+
+fn span_key(span: Span) -> (usize, usize) {
+    (span.start, span.end)
+}
+
+thread_local! {
+    /// La lettura dell'ultima sorgente con una richiesta rifiutata. Chi si vede
+    /// rifiutare una richiesta cerca i link che non si possono riscrivere
+    /// ripetendola a pezzi, e rileggere la nota a ogni prova costava il
+    /// quadrato. È una sola per thread, e la prima richiesta su un'altra
+    /// sorgente la lascia andare.
+    static REFUSED: RefCell<Option<Reading>> = const { RefCell::new(None) };
+}
 
 pub(crate) fn rewrite_links(
     source: &str,
     ctx: &ParseContext,
     rewrites: &[LinkRewrite],
 ) -> Result<Vec<TextEdit>, FormatError> {
-    let model = parse_markdown(source, ctx)?;
-    // I link per span, per cercarli invece di scorrerli: una rinomina che
-    // riscrive centomila link di una nota lunga li scorreva centomila volte.
-    let mut observed_links: Vec<_> = model.links.iter().collect();
-    observed_links.sort_by_key(|link| (link.span.start, link.span.end));
+    let kept = REFUSED
+        .take()
+        .filter(|reading| reading.source == source && reading.ctx == *ctx);
+    let tried = kept.is_some();
+    let reading = match kept {
+        Some(reading) => reading,
+        None => Reading::of(source, ctx)?,
+    };
+    let edits = rewrite_read(&reading, rewrites);
+    if tried || edits.is_err() {
+        REFUSED.set(Some(reading));
+    }
+    edits
+}
+
+fn rewrite_read(reading: &Reading, rewrites: &[LinkRewrite]) -> Result<Vec<TextEdit>, FormatError> {
+    let source = reading.source.as_str();
     let mut edits = Vec::with_capacity(rewrites.len());
 
     for rewrite in rewrites {
-        let key = (rewrite.span.start, rewrite.span.end);
-        let first = observed_links.partition_point(|link| (link.span.start, link.span.end) < key);
-        let observed = observed_links[first..]
-            .iter()
-            .take_while(|link| link.span == rewrite.span)
-            .any(|link| link.target == rewrite.target);
-        if !observed {
+        if !reading.holds(rewrite) {
             return Err(FormatError::Parse(format!(
                 "markdown link changed under rewrite at {}..{}",
                 rewrite.span.start, rewrite.span.end
@@ -39,7 +103,7 @@ pub(crate) fn rewrite_links(
         }
         edits.push(match &rewrite.target {
             LinkTarget::Wiki { .. } => rewrite_wikilink(source, rewrite)?,
-            LinkTarget::Path(_) => rewrite_inline_path(source, rewrite)?,
+            LinkTarget::Path(_) => rewrite_path(source, rewrite, &reading.definitions)?,
             LinkTarget::Url(_) => {
                 return Err(FormatError::Parse(
                     "a remote URL is not rewritten by a vault rename".to_string(),
@@ -49,6 +113,9 @@ pub(crate) fn rewrite_links(
     }
 
     edits.sort_by_key(|edit| (edit.span.start, edit.span.end));
+    // Ogni riferimento a una definizione ha chiesto la stessa modifica: se ne
+    // hanno chieste due diverse, restano entrambe e il controllo sotto rifiuta.
+    edits.dedup();
     for pair in edits.windows(2) {
         if pair[1].span.start < pair[0].span.end {
             return Err(FormatError::Parse(
@@ -151,32 +218,111 @@ fn unescaped(inner: &str) -> (String, Vec<usize>) {
 /// La destinazione si riscrive nella forma che rileggendola torna la stessa
 /// ([`dest_text`], [`angled_dest`]): fra parentesi angolari resta fra
 /// angolari, una nuda resta nuda finché può.
-fn rewrite_inline_path(source: &str, rewrite: &LinkRewrite) -> Result<TextEdit, FormatError> {
+fn rewrite_path(
+    source: &str,
+    rewrite: &LinkRewrite,
+    definitions: &Definitions,
+) -> Result<TextEdit, FormatError> {
     let whole = source_slice(source, rewrite.span)?;
-    let destination = inline_destination(whole).ok_or_else(|| {
-        FormatError::Parse(
-            "path-link rewrite span is not an inline Markdown destination".to_string(),
-        )
-    })?;
+    let destination = match inline_destination(source, rewrite)? {
+        Some(inline) => inline,
+        None => definitions.of_link(whole, &rewrite.target).ok_or_else(|| {
+            FormatError::Parse(
+                "path-link has neither an inline destination nor a known definition".to_string(),
+            )
+        })?,
+    };
     let replacement = &rewrite.replacement;
     if replacement.is_empty() || replacement.contains(['\n', '\r']) {
         return Err(FormatError::Parse(
             "renamed path cannot be represented losslessly as a Markdown destination".to_string(),
         ));
     }
-    let angled = destination.start > 0 && whole.as_bytes()[destination.start - 1] == b'<';
+    let angled = destination.start > 0 && source.as_bytes()[destination.start - 1] == b'<';
     let written = if angled {
         angled_dest(replacement)
     } else {
         dest_text(replacement)
     };
-    Ok(TextEdit::replace(
-        Span::new(
-            rewrite.span.start + destination.start,
-            rewrite.span.start + destination.end,
-        ),
-        written,
-    ))
+    Ok(TextEdit::replace(destination, written))
+}
+
+/// Le definizioni di riferimento della sorgente, cercate per etichetta.
+struct Definitions {
+    sites: Vec<DefinitionSite>,
+    /// La prima definizione di ogni etichetta, che è quella che vale.
+    by_label: OnceCell<HashMap<String, usize>>,
+}
+
+impl Definitions {
+    fn new(sites: Vec<DefinitionSite>) -> Self {
+        Definitions {
+            sites,
+            by_label: OnceCell::new(),
+        }
+    }
+
+    /// La destinazione della definizione che il link `whole` usa. L'etichetta
+    /// si confronta come fa comrak; dove la sua normalizzazione e questa si
+    /// separano (maiuscole che si sciolgono in due lettere, un'etichetta a capo
+    /// dentro una citazione) decide il bersaglio, se è di una definizione sola.
+    fn of_link(&self, whole: &str, target: &LinkTarget) -> Option<Span> {
+        let leads_there = |site: &DefinitionSite| LinkTarget::classify(&site.url) == *target;
+        let by_label = self.by_label.get_or_init(|| {
+            let mut first = HashMap::new();
+            for (at, site) in self.sites.iter().enumerate() {
+                first.entry(normalized_label(&site.label)).or_insert(at);
+            }
+            first
+        });
+        let named = reference_label(whole).and_then(|label| by_label.get(&normalized_label(label)));
+        if let Some(&at) = named {
+            let site = &self.sites[at];
+            return leads_there(site).then_some(site.dest);
+        }
+        // Forse è un link inline che non si è saputo leggere. Un riferimento
+        // finisce con la parentesi della sua etichetta, salvo quando va a capo
+        // in una citazione, dove lo span di comrak si ferma prima.
+        if whole.contains("](") && !whole.ends_with(']') {
+            return None;
+        }
+        let mut same_target = self.sites.iter().filter(|site| leads_there(site));
+        let only = same_target.next()?;
+        same_target.next().is_none().then_some(only.dest)
+    }
+}
+
+/// L'etichetta di `[testo][nome]`, `[nome][]` o `[nome]`: un'etichetta non
+/// contiene parentesi quadre nude, quindi è ciò che segue l'ultima.
+fn reference_label(link: &str) -> Option<&str> {
+    let last = after_last_bracket(link.strip_suffix(']')?)?;
+    if !last.trim().is_empty() {
+        return Some(last);
+    }
+    after_last_bracket(
+        link.strip_suffix(']')?
+            .strip_suffix(last)?
+            .strip_suffix("][")?,
+    )
+}
+
+fn after_last_bracket(text: &str) -> Option<&str> {
+    let mut escaped = false;
+    let mut after = None;
+    for (at, byte) in text.bytes().enumerate() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' => escaped = true,
+            b'[' => after = Some(at + 1),
+            _ => {}
+        }
+    }
+    after.map(|at| &text[at..])
+}
+
+fn normalized_label(label: &str) -> String {
+    let words: Vec<&str> = label.split_whitespace().collect();
+    words.join(" ").to_lowercase()
 }
 
 fn source_slice(source: &str, span: Span) -> Result<&str, FormatError> {
@@ -188,86 +334,61 @@ fn source_slice(source: &str, span: Span) -> Result<&str, FormatError> {
     })
 }
 
-/// Restituisce il contenuto della destinazione di `[label](dest "title")` o
-/// `![alt](<dest>)`, escludendo parentesi e parentesi angolari.
-fn inline_destination(link: &str) -> Option<std::ops::Range<usize>> {
-    let bytes = link.as_bytes();
-    let label_start = match bytes {
-        [b'!', b'[', ..] => 2,
-        [b'[', ..] => 1,
-        _ => return None,
-    };
+/// La destinazione di `[label](dest "title")` o `![alt](<dest>)`, senza le
+/// parentesi, angolari comprese; `None` se il link non è inline.
+///
+/// Un `](` può stare anche dentro il codice, un attributo HTML o un'immagine
+/// del testo del link. Quello vero porta al bersaglio del link e si chiude dove
+/// il link finisce; se lo fanno in due non si sa quale sia, e si rifiuta.
+fn inline_destination(source: &str, rewrite: &LinkRewrite) -> Result<Option<Span>, FormatError> {
+    let whole = source_slice(source, rewrite.span)?;
+    let mut candidates = whole
+        .match_indices("](")
+        .map(|(at, _)| rewrite.span.start + at + 2)
+        .filter_map(|opener| destination_closing_at(source, opener, rewrite.span.end))
+        .filter(|dest| {
+            let written = &source[dest.clone()];
+            let leads_there =
+                |dest: &str| LinkTarget::classify(&decode_destination(dest)) == rewrite.target;
+            // In una cella il parser toglie prima la barra di ogni `\|`.
+            leads_there(written)
+                || (written.contains("\\|") && leads_there(&written.replace("\\|", "|")))
+        });
+    let first = candidates.next();
+    if first.is_some() && candidates.next().is_some() {
+        return Err(FormatError::Parse(
+            "path-link destination is ambiguous; refusing a partial link".to_string(),
+        ));
+    }
+    Ok(first.map(|dest| Span::new(dest.start, dest.end)))
+}
 
-    let mut escaped = false;
-    let mut nested = 0usize;
-    let mut opener = None;
-    for at in label_start..bytes.len() {
-        let byte = bytes[at];
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        if byte == b'\\' {
-            escaped = true;
-            continue;
-        }
-        match byte {
-            b'[' => nested += 1,
-            b']' if nested > 0 => nested -= 1,
-            b']' if bytes.get(at + 1) == Some(&b'(') => {
-                opener = Some(at + 2);
-                break;
-            }
-            _ => {}
-        }
-    }
-    let mut at = opener?;
-    while bytes.get(at).is_some_and(u8::is_ascii_whitespace) {
-        at += 1;
-    }
-    if bytes.get(at) == Some(&b'<') {
-        let start = at + 1;
-        at = start;
-        escaped = false;
-        while at < bytes.len() {
-            let byte = bytes[at];
-            if escaped {
-                escaped = false;
-            } else if byte == b'\\' {
-                escaped = true;
-            } else if byte == b'>' {
-                return (at > start).then_some(start..at);
-            }
-            at += 1;
-        }
+/// La destinazione che comincia dopo la parentesi in `opener`, se il link si
+/// chiude in `end`.
+fn destination_closing_at(source: &str, opener: usize, end: usize) -> Option<Range<usize>> {
+    let blanks = |at: usize| {
+        let rest = source.as_bytes()[at..].iter();
+        at + rest.take_while(|byte| is_blank(**byte)).count()
+    };
+    let (after, dest, start) = dest_at(source, blanks(opener))?;
+    let title = blanks(after);
+    let title_end = match title_at(source, title) {
+        Some((title_end, _)) if title > after => title_end,
+        _ => title,
+    };
+    let close = blanks(title_end);
+    if source.as_bytes().get(close) != Some(&b')') {
         return None;
     }
+    // Fra la destinazione e la parentesi c'è un a capo: per comrak il link
+    // finisce con la destinazione.
+    let broken = source[after..close].contains(['\n', '\r']);
+    let closes = if broken { after } else { close + 1 };
+    (closes == end && !dest.is_empty()).then(|| start..start + dest.len())
+}
 
-    let start = at;
-    let mut parens = 0usize;
-    escaped = false;
-    while at < bytes.len() {
-        let byte = bytes[at];
-        if escaped {
-            escaped = false;
-            at += 1;
-            continue;
-        }
-        if byte == b'\\' {
-            escaped = true;
-            at += 1;
-            continue;
-        }
-        match byte {
-            b'(' => parens += 1,
-            b')' if parens > 0 => parens -= 1,
-            b')' => break,
-            byte if byte.is_ascii_whitespace() && parens == 0 => break,
-            _ => {}
-        }
-        at += 1;
-    }
-    (at > start).then_some(start..at)
+fn is_blank(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
 }
 
 #[cfg(test)]
@@ -276,6 +397,7 @@ mod tests {
     use fub_abi::model::LinkTarget;
 
     use super::*;
+    use crate::parse::parse_markdown;
 
     fn rewritten(source: &str, replacement: &str) -> String {
         let ctx = ParseContext::obsidian("note.md");
@@ -432,5 +554,159 @@ mod tests {
         )
         .expect_err("stale target");
         assert!(matches!(err, FormatError::Parse(_)));
+    }
+
+    /// Tutti i link per percorso della sorgente, verso `to`.
+    fn all_paths(source: &str, to: impl Fn(&str) -> &'static str) -> Result<String, FormatError> {
+        let ctx = ParseContext::obsidian("note.md");
+        let model = parse_markdown(source, &ctx).expect("parse");
+        let rewrites: Vec<_> = model
+            .links
+            .iter()
+            .filter_map(|link| match &link.target {
+                LinkTarget::Path(path) => Some(LinkRewrite {
+                    span: link.span,
+                    target: link.target.clone(),
+                    replacement: to(path).to_string(),
+                }),
+                _ => None,
+            })
+            .collect();
+        assert!(!rewrites.is_empty(), "nessun link in {source:?}");
+        let edits = rewrite_links(source, &ctx, &rewrites)?;
+        Ok(EditRequest::new(Revision::of(source), edits)
+            .apply_to(source)
+            .expect("apply")
+            .0)
+    }
+
+    #[test]
+    fn a_reference_is_rewritten_once_in_its_definition() {
+        for (source, expected) in [
+            ("[a][r]\n\n[r]: old.md\n", "[a][r]\n\n[r]: new.md\n"),
+            ("[r][]\n\n[r]: old.md 'T'", "[r][]\n\n[r]: new.md 'T'"),
+            (
+                "![r]\n\n[r]:  <old.md>  \"T\"\n",
+                "![r]\n\n[r]:  <new.md>  \"T\"\n",
+            ),
+            // Molti riferimenti, scritti in modi diversi.
+            (
+                "[a][Il  Nome] ![il nome][] [IL NOME] [b [c]][il nome]\n\n[Il Nome]:\n  old.md\n",
+                "[a][Il  Nome] ![il nome][] [IL NOME] [b [c]][il nome]\n\n[Il Nome]:\n  new.md\n",
+            ),
+            // La prima definizione vale, la seconda e quella che nessuno usa no.
+            (
+                "[r]\n\n[r]: old.md\n[r]: old.md\n[s]: old.md\n",
+                "[r]\n\n[r]: new.md\n[r]: old.md\n[s]: old.md\n",
+            ),
+            // Dentro una citazione, una lista, e in testa a un paragrafo.
+            ("> [r]\n>\n> [r]: old.md\n", "> [r]\n>\n> [r]: new.md\n"),
+            ("- [r]\n\n  [r]: old.md\n", "- [r]\n\n  [r]: new.md\n"),
+            ("[r]: old.md\ntesto [r]\n", "[r]: new.md\ntesto [r]\n"),
+            (
+                "[a\\]b]\n\n[a\\]b]: old.md\n",
+                "[a\\]b]\n\n[a\\]b]: new.md\n",
+            ),
+            // L'etichetta a capo dentro una citazione: decide il bersaglio.
+            (
+                "> [x][uno\n> due]\n\n[uno due]: old.md\n",
+                "> [x][uno\n> due]\n\n[uno due]: new.md\n",
+            ),
+            // Un'immagine per riferimento dentro un link scritto per esteso.
+            (
+                "[![i][r]](old.md)\n\n[r]: old.md\n",
+                "[![i][r]](new.md)\n\n[r]: new.md\n",
+            ),
+        ] {
+            let read = all_paths(source, |_| "new.md");
+            assert_eq!(read.as_deref(), Ok(expected), "{source:?}");
+        }
+        assert_eq!(
+            all_paths("[r]\n\n[r]: old.md\n", |_| "a b(.md").unwrap(),
+            "[r]\n\n[r]: <a b(.md>\n"
+        );
+    }
+
+    /// `](` nel codice, in un attributo o nel titolo non apre la destinazione, e
+    /// una destinazione che non si sa indicare con certezza si rifiuta.
+    #[test]
+    fn only_the_destination_of_the_link_itself_is_rewritten() {
+        for (source, expected) in [
+            ("[`x](y`](old.md) z", "[`x](y`](new.md) z"),
+            ("[`x](old.md`](old.md) z", "[`x](old.md`](new.md) z"),
+            (
+                "[`x](y`][r]\n\n[r]: old.md\n",
+                "[`x](y`][r]\n\n[r]: new.md\n",
+            ),
+            (
+                "[`x](old.md)`][r]\n\n[r]: old.md\n",
+                "[`x](old.md)`][r]\n\n[r]: new.md\n",
+            ),
+            (
+                "[<a title=\"](\">z</a>](old.md)",
+                "[<a title=\"](\">z</a>](new.md)",
+            ),
+            ("[![i](old.md)](old.md)", "[![i](new.md)](new.md)"),
+            (
+                "[a](old.md \"](old.md\") ![b]( <old.md> '(' )",
+                "[a](new.md \"](old.md\") ![b]( <new.md> '(' )",
+            ),
+            ("[a](\\old&#46;md)", "[a](new.md)"),
+            ("[a](old.md\n\"t\") b", "[a](new.md\n\"t\") b"),
+            ("[a](\nold.md\n) b", "[a](\nnew.md\n) b"),
+            ("[a](old.md \"t\nu\") b", "[a](new.md \"t\nu\") b"),
+        ] {
+            let read = all_paths(source, |_| "new.md");
+            assert_eq!(read.as_deref(), Ok(expected), "{source:?}");
+        }
+        let two = "[`](b.md' '`](b.md')";
+        assert!(all_paths(two, |_| "new.md").is_err(), "{two}");
+        // La barra di una cella, che il parser toglie prima di leggere il link.
+        assert_eq!(
+            all_paths("| a |\n|---|\n| [l](a\\|b.md) |\n", |_| "new.md").unwrap(),
+            "| a |\n|---|\n| [l](new.md) |\n"
+        );
+    }
+
+    /// La lettura tenuta dopo un rifiuto vale solo per la stessa sorgente.
+    #[test]
+    fn a_refusal_does_not_change_the_answers_that_follow() {
+        let ctx = ParseContext::obsidian("note.md");
+        let ask = |source: &str, replacement: &str| {
+            let model = parse_markdown(source, &ctx).expect("parse");
+            let link = model.links.first().expect("link");
+            let request = LinkRewrite {
+                span: link.span,
+                target: link.target.clone(),
+                replacement: replacement.to_string(),
+            };
+            rewrite_links(source, &ctx, &[request])
+        };
+        let kept = || REFUSED.with_borrow(Option::is_some);
+        assert!(ask("[a](old.md)", "").is_err());
+        assert!(ask("[a](old.md)", "new.md").is_ok());
+        assert!(kept());
+        let edits = ask("[abc](old.md)", "new.md").expect("un'altra sorgente");
+        assert_eq!(edits[0].span, Span::new(6, 12));
+        assert!(!kept(), "la lettura di prima è andata");
+    }
+
+    #[test]
+    fn two_references_cannot_send_their_definition_to_two_places() {
+        let ctx = ParseContext::obsidian("note.md");
+        let source = "[r] [r]\n\n[r]: old.md\n";
+        let model = parse_markdown(source, &ctx).expect("parse");
+        let rewrites: Vec<_> = model
+            .links
+            .iter()
+            .zip(["uno.md", "due.md"])
+            .map(|(link, to)| LinkRewrite {
+                span: link.span,
+                target: link.target.clone(),
+                replacement: to.to_string(),
+            })
+            .collect();
+        assert_eq!(rewrites.len(), 2);
+        rewrite_links(source, &ctx, &rewrites).expect_err("una definizione, due destinazioni");
     }
 }

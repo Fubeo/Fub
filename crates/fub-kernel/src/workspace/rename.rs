@@ -1,5 +1,7 @@
 //! Rinominare e spostare documenti e allegati, con la riscrittura dei link.
 
+use std::collections::HashMap;
+
 use super::*;
 
 impl Workspace {
@@ -115,6 +117,9 @@ impl Workspace {
             .get(from)
             .cloned()
             .ok_or_else(|| KernelError::NotFound(from.to_string()))?;
+        // Il piano di riscrittura va calcolato PRIMA di toccare il grafo:
+        // serve la risoluzione con il vecchio nome ancora in vigore.
+        let (rewrites, link_texts) = self.prepare_explicit_link_rewrites(from, &to, false);
         Ok(Some(PreparedExplicitRename {
             snapshot: ExplicitRenameSnapshot {
                 workspace_id: self.workspace_id,
@@ -124,15 +129,14 @@ impl Workspace {
                 to: to.clone(),
                 from_entry,
                 to_entry,
+                link_texts,
                 syntax_generation: self.syntax_generation,
                 routing_generation: self.indexes.routing_generation(),
             },
             storage: Arc::clone(self.docs.vault.storage()),
             parser,
             source_kind: descriptor.source,
-            // Il piano di riscrittura va calcolato PRIMA di toccare il grafo:
-            // serve la risoluzione con il vecchio nome ancora in vigore.
-            rewrites: self.prepare_explicit_link_rewrites(from, &to, false),
+            rewrites,
             side_data: self.prepare_rename_side_data(from, &to),
             recovery_root: self.docs.vault.root().to_owned(),
         }))
@@ -200,7 +204,7 @@ impl Workspace {
             stat: _,
             identity: _,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -208,10 +212,11 @@ impl Workspace {
         let identity = self
             .migrate_identity_core(&snapshot.from, &snapshot.to, model, fingerprint)
             .expect("la fotografia del core è stata appena riconvalidata");
+        self.install_link_texts(snapshot.link_texts);
         Ok(PendingExplicitRename {
             identity,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -246,7 +251,7 @@ impl Workspace {
             recovery: _,
             owns_batch,
             rewrite_failures,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             journal_fault,
         } = completed;
@@ -262,11 +267,11 @@ impl Workspace {
                 None,
             );
         }
-        // Le righe dei file a byte vanno in coda solo qui: l'intent di recupero
-        // si chiude quando le riscritture vere sono riuscite, e un file a byte
-        // che non si riscrive non ha niente da recuperare.
+        // Le righe dei link non riscritti vanno in coda solo qui: l'intent di
+        // recupero si chiude quando le riscritture vere sono riuscite, e un
+        // link che non si riscrive non ha niente da recuperare.
         let mut failed = rewrite_failures;
-        failed.extend(stale_byte_links);
+        failed.extend(stale_links);
         // Dentro il lotto questo `index-updated` non esce: diventa il
         // `batch-ended` che la chiusura emette. Resta scritto qui perché il
         // rename **ha** aggiornato l'indice, e chi legge questo metodo non deve
@@ -313,6 +318,9 @@ impl Workspace {
         if to_entry.is_some() || self.indexes.core.metas.contains_key(&to) {
             return Err(KernelError::AlreadyExists(to.to_string()));
         }
+        // Il piano PRIMA di spostare: si risolve con il vecchio path ancora in
+        // vigore, come per i documenti.
+        let (rewrites, link_texts) = self.prepare_explicit_entry_link_rewrites(from, &to);
         Ok(Some(PreparedExplicitAssetRename {
             snapshot: ExplicitRenameSnapshot {
                 workspace_id: self.workspace_id,
@@ -322,13 +330,12 @@ impl Workspace {
                 to: to.clone(),
                 from_entry,
                 to_entry,
+                link_texts,
                 syntax_generation: self.syntax_generation,
                 routing_generation: self.indexes.routing_generation(),
             },
             storage: Arc::clone(self.docs.vault.storage()),
-            // Il piano PRIMA di spostare: si risolve con il vecchio path ancora in
-            // vigore, come per i documenti.
-            rewrites: self.prepare_explicit_entry_link_rewrites(from, &to),
+            rewrites,
             side_data: PreparedAssetRenameSideData {
                 from: from.clone(),
                 to,
@@ -411,7 +418,7 @@ impl Workspace {
             stat,
             identity: _,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -427,11 +434,12 @@ impl Workspace {
         self.indexes.core.remove_entry(&snapshot.from);
         self.indexes.core.ensure_folders_of(&snapshot.to);
         self.indexes.core.set_entry(installed.clone());
+        self.install_link_texts(snapshot.link_texts);
         Ok(PendingExplicitAssetRename {
             workspace_id: snapshot.workspace_id,
             installed,
             rewrites,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             side_data,
             recovery,
@@ -466,11 +474,11 @@ impl Workspace {
             to,
             owns_batch,
             mut rewrite_failures,
-            stale_byte_links,
+            stale_links,
             links_rewritten,
             journal_fault,
         } = completed;
-        rewrite_failures.extend(stale_byte_links);
+        rewrite_failures.extend(stale_links);
         for error in side_data.errors {
             self.doc_data_warnings.push(format!(
                 "lo stato per-documento di {} non ha potuto seguire la rinomina in {} — {error}",
@@ -552,15 +560,34 @@ impl Workspace {
         &self,
         from: &DocId,
         to: &DocId,
-    ) -> Vec<PreparedExplicitLinkRewrite> {
+    ) -> (Vec<PreparedExplicitLinkRewrite>, Vec<RewrittenTexts>) {
         let mut plan = Vec::new();
+        let mut link_texts = Vec::new();
         // Il riferimento wiki nuovo dipende solo da `from` e `to`: si chiede
         // all'anagrafe alla prima wikilink che lo richiede, non a ognuna.
         let mut wiki_ref: Option<String> = None;
         for (src, metadata) in &self.indexes.core.metas {
             let mut rewrites = Vec::new();
-            for link in &metadata.links {
-                if self.indexes.core.resolve_entry(src, &link.target).as_ref() != Some(from) {
+            let mut paths = HashMap::new();
+            let mut texts = PathTexts::new(self, src, &metadata.links, from, to, false);
+            for (at, link) in metadata.links.iter().enumerate() {
+                let named = self.indexes.core.resolve_entry(src, &link.target);
+                if named.as_ref() != Some(from) {
+                    if named.is_none() {
+                        texts.gained(at, src);
+                    }
+                    continue;
+                }
+                // Il grafo risponde per primo, come per chi apre il link: un
+                // `[[Bando]]` che è la nota `Bando.md` non segue `Bando.pdf`.
+                // Si chiede solo qui, dove l'anagrafe ha già detto di sì.
+                let graph = &self.indexes.core.graph;
+                let is_document = match &link.target {
+                    LinkTarget::Wiki { page, .. } => graph.resolve_wiki(page).is_some(),
+                    LinkTarget::Path(written) => graph.resolve_path(src, written).is_some(),
+                    LinkTarget::Url(_) => false,
+                };
+                if is_document {
                     continue;
                 }
                 let replacement = match &link.target {
@@ -583,17 +610,26 @@ impl Workspace {
                         })
                         .clone(),
                     LinkTarget::Path(written) => {
-                        let (path, fragment) = rules_path::split_fragment(written);
-                        let new = if path.trim_start().starts_with('/') {
-                            format!("/{}", rules_path::percent_encode_path(to.as_str()))
-                        } else {
-                            rules_path::relative_ref(src, to)
-                        };
-                        let rewritten = format!("{new}{fragment}");
-                        if rewritten == *written {
+                        let Some(reference) = path_reference(written, src, to, true) else {
                             continue;
-                        }
-                        rewritten
+                        };
+                        let rebase = PathRebase {
+                            source: src.clone(),
+                            target_before: from.clone(),
+                            target_after: to.clone(),
+                            reference,
+                        };
+                        let Some((text, known)) = texts.text(at, &rebase) else {
+                            continue;
+                        };
+                        paths.insert(
+                            link_at(link.span),
+                            PathLink {
+                                names_it: true,
+                                known,
+                            },
+                        );
+                        text
                     }
                     LinkTarget::Url(_) => continue,
                 };
@@ -603,6 +639,7 @@ impl Workspace {
                     replacement,
                 });
             }
+            link_texts.extend(texts.finish(src));
             if rewrites.is_empty() {
                 continue;
             }
@@ -619,6 +656,7 @@ impl Workspace {
                     source_kind: format_plan.source_kind,
                     naming: rewrites.len(),
                     rewrites,
+                    paths,
                 }),
                 None => plan.push(PreparedExplicitLinkRewrite {
                     source_path,
@@ -629,10 +667,11 @@ impl Workspace {
                     source_kind: SourceKind::Text,
                     naming: rewrites.len(),
                     rewrites,
+                    paths,
                 }),
             };
         }
-        plan
+        (plan, link_texts)
     }
 
     /// Fotografia provider-owned per una sorgente del piano di riscrittura:
@@ -665,6 +704,7 @@ impl Workspace {
         // remove+add: l'identità è la chiave, e la chiave è cambiata. (Chi
         // tiene stato *per-documento* invece migra la chiave sull'evento
         // `DocumentRenamed`.)
+        let link_texts = self.indexes.core.take_link_texts(from);
         let removal = self
             .prepare_document_rename_removal(from)?
             .ok_or_else(|| KernelError::NotFound(from.to_string()))?;
@@ -672,6 +712,9 @@ impl Workspace {
         // L'anagrafe migra come tutto il resto: la chiave è il path, e il path
         // è cambiato.
         self.touch_entry(to, Some(fingerprint.clone()));
+        self.indexes
+            .core
+            .remember_link_texts(to.clone(), link_texts);
         let installed = self
             .indexes
             .core
@@ -1088,7 +1131,7 @@ impl Workspace {
         from: &DocId,
         to: &DocId,
         retarget: bool,
-    ) -> Vec<PreparedExplicitLinkRewrite> {
+    ) -> (Vec<PreparedExplicitLinkRewrite>, Vec<RewrittenTexts>) {
         // Chi conta come omonimo di `to`: nella rinomina `to` non esiste
         // ancora; nel retarget c'è, ed è proprio lui.
         let rival = |id: &DocId| id != from && !(retarget && id == to);
@@ -1189,6 +1232,7 @@ impl Workspace {
         sources.insert(from.clone());
 
         let mut prepared = Vec::new();
+        let mut link_texts = Vec::new();
         for source in sources {
             let Some(metadata) = self.indexes.core.metas.get(&source) else {
                 continue;
@@ -1198,7 +1242,9 @@ impl Workspace {
             // qui sotto, e i link Markdown che lo puntavano (non quelli che
             // `from` ha verso altri e che una mossa ri-basa).
             let mut naming = 0;
-            for link in &metadata.links {
+            let mut paths = HashMap::new();
+            let mut texts = PathTexts::new(self, &source, &metadata.links, from, to, retarget);
+            for (at, link) in metadata.links.iter().enumerate() {
                 let replacement = match &link.target {
                     LinkTarget::Wiki { page, .. } => {
                         // Riscrivi solo se il link puntava davvero a `from`
@@ -1226,21 +1272,20 @@ impl Workspace {
                             new_ref.clone()
                         }
                     }
-                    LinkTarget::Path(written) => {
-                        let Some((new_target, names_from)) =
-                            self.rebased_path_link(from, to, &source, written)
+                    LinkTarget::Path(_) => {
+                        let Some(rebase) =
+                            self.rebased_path_link(from, to, &source, &link.target, retarget)
                         else {
+                            texts.gained(at, &source);
                             continue;
                         };
-                        let (_, fragment) = rules_path::split_fragment(written);
-                        let rewritten = format!("{new_target}{fragment}");
-                        if rewritten == *written {
+                        let Some((text, known)) = texts.text(at, &rebase) else {
                             continue;
-                        }
-                        if names_from {
-                            naming += 1;
-                        }
-                        rewritten
+                        };
+                        let names_it = rebase.target_before == *from;
+                        naming += usize::from(names_it);
+                        paths.insert(link_at(link.span), PathLink { names_it, known });
+                        text
                     }
                     LinkTarget::Url(_) => continue,
                 };
@@ -1250,12 +1295,6 @@ impl Workspace {
                     replacement,
                 });
             }
-            if rewrites.is_empty() {
-                continue;
-            }
-            let Ok(source_path) = self.docs.vault.path_for(&source) else {
-                continue;
-            };
             // La sorgente rinominata vive ormai al path nuovo: la sua
             // riscrittura va applicata lì — e la base resta valida, perché un
             // rename sposta il file senza toccarne il contenuto. È una proprietà
@@ -1265,6 +1304,13 @@ impl Workspace {
                 to.clone()
             } else {
                 source.clone()
+            };
+            link_texts.extend(texts.finish(&destination));
+            if rewrites.is_empty() {
+                continue;
+            }
+            let Ok(source_path) = self.docs.vault.path_for(&source) else {
+                continue;
             };
             match self.rewrite_plan_for(&destination) {
                 Some(rewrite) => prepared.push(PreparedExplicitLinkRewrite {
@@ -1276,6 +1322,7 @@ impl Workspace {
                     source_kind: rewrite.source_kind,
                     rewrites,
                     naming,
+                    paths,
                 }),
                 None => prepared.push(PreparedExplicitLinkRewrite {
                     source_path,
@@ -1286,56 +1333,10 @@ impl Workspace {
                     source_kind: SourceKind::Text,
                     rewrites,
                     naming,
+                    paths,
                 }),
             };
         }
-        prepared
-    }
-
-    /// La destinazione che il link markdown `written`, scritto dentro `src`,
-    /// deve avere dopo il rename `from` → `to`, e se il link puntava a `from`
-    /// (e non a un altro file, ri-basato perché a spostarsi è `src`); `None`
-    /// se non va toccato.
-    ///
-    /// Ci sono tre modi di non toccarlo, e sono tre cose diverse: il link non
-    /// risolve (è già rotto — riscriverlo sarebbe indovinare); né la sorgente
-    /// né il bersaglio si spostano (il path relativo continua a valere); il
-    /// link parte dalla radice del vault e a spostarsi è solo la sorgente (la
-    /// radice non si muove).
-    ///
-    /// L'estensione ricompare sempre nel riferimento nuovo, anche se il
-    /// vecchio ne era privo: vedi [`fub_abi::rules::path::relative_ref`].
-    pub(super) fn rebased_path_link(
-        &self,
-        from: &DocId,
-        to: &DocId,
-        src: &DocId,
-        written: &str,
-    ) -> Option<(String, bool)> {
-        let resolved = self.indexes.core.graph.resolve_path(src, written)?;
-        let source_moves = src == from;
-        let target_moves = resolved == *from;
-        if !source_moves && !target_moves {
-            return None;
-        }
-        let (path, _) = rules_path::split_fragment(written);
-        let from_root = path.trim_start().starts_with('/');
-        if from_root {
-            if !target_moves {
-                return None;
-            }
-            // Un link dalla radice resta dalla radice: è una scelta di stile
-            // di chi scrive, e il rename non è il momento di discuterla.
-            return Some((
-                format!("/{}", rules_path::percent_encode_path(to.as_str())),
-                true,
-            ));
-        }
-        let src_after = if source_moves { to } else { src };
-        let target_after = if target_moves { to } else { &resolved };
-        Some((
-            rules_path::relative_ref(src_after, target_after),
-            target_moves,
-        ))
+        (prepared, link_texts)
     }
 }

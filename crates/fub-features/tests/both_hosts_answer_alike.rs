@@ -819,12 +819,20 @@ fn a_second_format_is_seen_alike() {
             ("Progetti/Idea.md", "idea"),
             ("Archivio/Vecchi/Idea.md", "vecchia"),
             ("Progetti/spesa.lista", "latte"),
+            ("Archivio/Atti/Bando.md", "accanto al suo PDF"),
+            ("Archivio/Atti/Bando.pdf.md", "ne parla"),
+            ("Archivio/Atti/v1.md", "uno"),
+            ("Archivio/Atti/v1.2.md", "uno e due"),
         ] {
             host.create_document(&DocId::new(name), text)
                 .expect("si scrive");
         }
         host.write_document_bytes(&DocId::new("Progetti/foto.png"), b"png", None)
             .expect("un allegato si deposita");
+        host.write_document_bytes(&DocId::new("Archivio/Atti/Bando.pdf"), b"pdf", None)
+            .expect("un allegato si deposita");
+        host.write_document_bytes(&DocId::new("Archivio/Atti/Bando.doc"), b"doc", None)
+            .expect("un file ignoto si deposita");
         host.write_document_bytes(&DocId::new("Progetti/dati.xyz"), b"?", None)
             .expect("un file ignoto si deposita");
 
@@ -953,6 +961,67 @@ fn a_second_format_is_seen_alike() {
                     other => format!("fuori tema: {}", other.kind_name()),
                 })),
             ));
+        }
+        // Qui la risposta giusta è scritta: due host che sbagliano uguale
+        // passano ogni confronto.
+        for (target, right) in [
+            (
+                LinkTarget::wiki("Archivio/Atti/Bando.pdf"),
+                "Archivio/Atti/Bando.pdf",
+            ),
+            (
+                LinkTarget::wiki("archivio/atti/bando.PDF"),
+                "Archivio/Atti/Bando.pdf",
+            ),
+            (
+                LinkTarget::wiki("Archivio/Atti/Bando.doc"),
+                "Archivio/Atti/Bando.doc",
+            ),
+            (
+                LinkTarget::wiki("archivio/atti/bando.DOC"),
+                "Archivio/Atti/Bando.doc",
+            ),
+            (LinkTarget::wiki("Bando.pdf"), "Archivio/Atti/Bando.pdf"),
+            (LinkTarget::wiki("Atti/Bando.pdf"), ""),
+            (LinkTarget::wiki("Atti/Bando.doc"), ""),
+            (LinkTarget::wiki("Atti/Bando.md"), "Archivio/Atti/Bando.md"),
+            (LinkTarget::wiki("atti/bando"), "Archivio/Atti/Bando.md"),
+            (
+                LinkTarget::wiki("Archivio/Atti/v1.2"),
+                "Archivio/Atti/v1.2.md",
+            ),
+            (LinkTarget::wiki("Atti/v1.2"), "Archivio/Atti/v1.2.md"),
+            (LinkTarget::wiki("Atti/v1"), "Archivio/Atti/v1.md"),
+            (
+                LinkTarget::wiki("progetti/SPESA.lista"),
+                "Progetti/spesa.lista",
+            ),
+            (
+                LinkTarget::Path("Archivio/Atti/Bando.doc".into()),
+                "Archivio/Atti/Bando.doc",
+            ),
+            (
+                LinkTarget::Path("Archivio/Atti/bando.pdf".into()),
+                "Archivio/Atti/Bando.pdf",
+            ),
+            (
+                LinkTarget::Path("Archivio/Atti/v1.2".into()),
+                "Archivio/Atti/v1.2.md",
+            ),
+            (LinkTarget::Path("Archivio/Manca.pdf".into()), ""),
+        ] {
+            let found = host
+                .query_index(IndexQuery::Resolve {
+                    target: target.clone(),
+                    from: Some(DocId::new("Piano.md")),
+                })
+                .map(|result| match result {
+                    IndexResult::Resolved(found) => {
+                        found.map_or(String::new(), |found| found.doc.to_string())
+                    }
+                    other => format!("fuori tema: {}", other.kind_name()),
+                });
+            assert_eq!(found.as_deref(), Ok(right), "{target:?}");
         }
         journal
     });

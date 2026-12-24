@@ -286,6 +286,35 @@ pub(crate) fn marks(source: &str) -> Marks {
 }
 
 pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel, FormatError> {
+    parse_collecting(source, ctx, None)
+}
+
+/// Dove sta scritta la destinazione di una definizione di riferimento: ciò che
+/// il modello non porta, e che serve solo a chi la riscrive.
+pub(crate) struct DefinitionSite {
+    pub(crate) label: String,
+    /// La destinazione decodificata.
+    pub(crate) url: String,
+    /// La destinazione com'è scritta, senza le parentesi angolari.
+    pub(crate) dest: Span,
+}
+
+/// Il parse, con le definizioni nell'ordine in cui stanno nella sorgente.
+pub(crate) fn parse_with_definitions(
+    source: &str,
+    ctx: &ParseContext,
+) -> Result<(DocumentModel, Vec<DefinitionSite>), FormatError> {
+    let mut sites = Vec::new();
+    let model = parse_collecting(source, ctx, Some(&mut sites))?;
+    sites.sort_by_key(|site| site.dest.start);
+    Ok((model, sites))
+}
+
+fn parse_collecting(
+    source: &str,
+    ctx: &ParseContext,
+    sites: Option<&mut Vec<DefinitionSite>>,
+) -> Result<DocumentModel, FormatError> {
     // `offsets` sulla sorgente **intera** — è lì che vivono gli `Span` — e a
     // comrak la vista senza BOM, perché per lui un `U+FEFF` in testa sarebbe
     // testo del primo blocco. La traslazione fra le due è una, e sta in
@@ -313,6 +342,13 @@ pub fn parse_markdown(source: &str, ctx: &ParseContext) -> Result<DocumentModel,
     // sourcepos dei paragrafi che restano: il contenuto residuo non comincia
     // più alla riga del primo `[`.
     let defs = recover_definitions(root, source, &offsets, &options);
+    if let Some(sites) = sites {
+        sites.extend(defs.iter().map(|def| DefinitionSite {
+            label: def.label.clone(),
+            url: def.url.clone(),
+            dest: def.dest,
+        }));
+    }
 
     let mut acc = Acc::default();
     let mut frontmatter = Frontmatter::default();
@@ -500,8 +536,10 @@ use blocks::{
     term_span, written_alias,
 };
 use definition_text::{contains_span, definitions_from_slice, insert_definitions};
+pub(crate) use definition_text::{dest_at, title_at};
 use definitions::{recover_definitions, Definition};
 use frontmatter::{frontmatter_verbatim, parse_frontmatter};
+pub(crate) use html_entities::decode_destination;
 use html_entities::{decode_segment, entity, under_escape};
 use inlines::{convert_inlines, is_escaped};
 use spans::{

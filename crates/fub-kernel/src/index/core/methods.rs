@@ -119,6 +119,7 @@ impl CoreIndex {
             names: EntryNames::default(),
             observed_at: BTreeMap::new(),
             learned_on: BTreeMap::new(),
+            link_texts: LinkTexts::default(),
             scanned: false,
             folders: BTreeSet::new(),
             tags: TagCounts::default(),
@@ -165,6 +166,7 @@ impl CoreIndex {
         self.tags.clear();
         self.observed_at.clear();
         self.learned_on.clear();
+        self.link_texts.clear();
         self.scanned = false;
         self.graph_epoch = 0;
     }
@@ -497,7 +499,16 @@ impl CoreIndex {
         if !same {
             self.learned_on.remove(&entry.id);
         }
+        self.link_texts
+            .now_is(&entry.id, entry.fingerprint.as_ref());
         self.names.insert_entry(&entry.id, entry.kind);
+        let changed = match entry.kind {
+            EntryKind::Document => self.graph.unset_file(&entry.id),
+            _ => self.graph.set_file(&entry.id),
+        };
+        if changed {
+            self.graph_epoch = self.graph_epoch.wrapping_add(1);
+        }
         self.entries.insert(entry.id.clone(), entry);
     }
 
@@ -608,6 +619,10 @@ impl CoreIndex {
     /// sparizione deve portare con sé.
     pub(crate) fn remove_entry(&mut self, id: &DocId) -> Option<EntryKind> {
         self.names.remove_entry(id);
+        self.link_texts.forget(id);
+        if self.graph.unset_file(id) {
+            self.graph_epoch = self.graph_epoch.wrapping_add(1);
+        }
         self.observed_at.remove(id);
         self.learned_on.remove(id);
         self.entries.remove(id).map(|and| and.kind)
@@ -665,7 +680,20 @@ impl CoreIndex {
 
     pub(crate) fn rebuild_graph(&mut self) {
         let _phase = tracing::info_span!(target: "fub.apertura", "rebuild_graph").entered();
-        self.graph = LinkGraph::build_with(self.metas.values(), self.graph.prose().clone());
+        self.graph = LinkGraph::build_with_files(
+            self.metas.values(),
+            self.graph_files(),
+            self.graph.prose().clone(),
+        );
+    }
+
+    /// I file che non sono documenti, per il grafo
+    /// ([`LinkGraph::set_file`]).
+    pub(crate) fn graph_files(&self) -> impl Iterator<Item = &DocId> {
+        self.entries
+            .values()
+            .filter(|entry| entry.kind != EntryKind::Document)
+            .map(|entry| &entry.id)
     }
 
     /// Il frontmatter di un documento, per chi compone una riga di risposta.
@@ -757,7 +785,8 @@ impl CoreIndex {
             .map(NamesOnly)
             .collect();
         let source = DocId::new("");
-        let graph = LinkGraph::build_with(&kept, self.graph.prose().clone());
+        let files = self.graph_files().filter(|id| keep(id));
+        let graph = LinkGraph::build_with_files(&kept, files, self.graph.prose().clone());
         named_doc(&graph, &source, target).or_else(|| {
             let mut names = EntryNames::default();
             let mut entries = BTreeMap::new();

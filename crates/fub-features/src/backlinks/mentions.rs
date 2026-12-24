@@ -52,6 +52,8 @@ pub(super) const E_ARGS: &str = "mention.e_args";
 #[derive(Debug, Default)]
 pub(super) struct Prose {
     ranges: Vec<(usize, usize)>,
+    /// Le celle di tabella.
+    cells: Vec<Span>,
 }
 
 impl Prose {
@@ -66,10 +68,12 @@ impl Prose {
     /// questo testo, e meglio nessuna menzione che una sbagliata.
     pub(super) fn of(model: &DocumentModel, source: &str) -> Self {
         let mut leaves = Vec::new();
+        let mut cells = Vec::new();
         let mut excluded: Vec<Span> = model.links.iter().map(|link| link.span).collect();
         for block in &model.body {
-            walk_block(block, &mut leaves, &mut excluded);
+            walk_block(block, &mut leaves, &mut cells, &mut excluded);
         }
+        leaves.extend(&cells);
         let mut ranges = Vec::new();
         for leaf in leaves {
             let Some(text) = source.get(leaf.start..leaf.end) else {
@@ -94,7 +98,14 @@ impl Prose {
             }
         }
         ranges.sort_unstable();
-        Prose { ranges }
+        Prose { ranges, cells }
+    }
+
+    /// Il byte `at` sta in una cella di tabella.
+    fn in_cell(&self, at: usize) -> bool {
+        self.cells
+            .iter()
+            .any(|cell| cell.start <= at && at < cell.end)
     }
 
     /// `source[start..end]` è una menzione: sta tutta nella prosa ed è una
@@ -124,7 +135,12 @@ impl Prose {
     }
 }
 
-fn walk_block(block: &Block, leaves: &mut Vec<Span>, excluded: &mut Vec<Span>) {
+fn walk_block(
+    block: &Block,
+    leaves: &mut Vec<Span>,
+    cells: &mut Vec<Span>,
+    excluded: &mut Vec<Span>,
+) {
     match block {
         Block::Heading { inlines, span, .. } | Block::Paragraph { inlines, span, .. } => {
             leaves.push(*span);
@@ -133,18 +149,18 @@ fn walk_block(block: &Block, leaves: &mut Vec<Span>, excluded: &mut Vec<Span>) {
         Block::List { items, .. } => {
             for item in items {
                 for block in &item.blocks {
-                    walk_block(block, leaves, excluded);
+                    walk_block(block, leaves, cells, excluded);
                 }
             }
         }
         Block::Quote { blocks, .. } | Block::Custom { blocks, .. } => {
             for block in blocks {
-                walk_block(block, leaves, excluded);
+                walk_block(block, leaves, cells, excluded);
             }
         }
         Block::Table { head, rows, .. } => {
             for cell in head.iter().chain(rows).flat_map(|row| &row.cells) {
-                leaves.push(cell.span);
+                cells.push(cell.span);
                 walk_inlines(&cell.inlines, excluded);
             }
         }
@@ -302,7 +318,8 @@ fn link_mention(
     if host.document_revision(&doc)? != expected || source.get(start..end) != Some(mention) {
         return Err(changed());
     }
-    if !Prose::of(&model, &source).is_mention(&source, start, end) {
+    let prose = Prose::of(&model, &source);
+    if !prose.is_mention(&source, start, end) {
         return Err(PluginError::Conflict(Text::message(
             E_NOT_A_MENTION,
             vec![Arg::text(A_MENTION, mention)],
@@ -317,6 +334,11 @@ fn link_mention(
         &doc,
         &crate::formats::wikilink(&reference, Some(mention), false),
     )?;
+    let link = if prose.in_cell(start) {
+        crate::formats::in_table_cell(&link)
+    } else {
+        link
+    };
     let request = EditRequest::new(
         expected,
         vec![TextEdit::replace(Span::new(start, end), link)],
@@ -507,6 +529,55 @@ mod tests {
             let err = link(&mut host, "index", at, &read, InvokeMode::Apply).expect_err(text);
             assert!(matches!(err, PluginError::Conflict(_)), "{text}: {err:?}");
             assert_eq!(source(&host), text);
+        }
+    }
+
+    /// In una cella la `|` del testo del link chiuderebbe la colonna: si scrive
+    /// `\\|`, la riga tiene le sue celle e il link porta dove deve.
+    #[test]
+    fn an_alias_in_a_table_cell_keeps_the_row_whole() {
+        for before in [
+            "| chi | quando |\n|---|---|\n| Mario Rossi | ieri |\n",
+            "| Mario Rossi | quando |\n|---|---|\n| io | ieri |\n",
+            "> | chi | quando |\n> |---|---|\n> | con Mario Rossi | ieri |\n",
+        ] {
+            let mut host = note(before);
+            let read = revision(&host);
+            let at = before.find("Mario").unwrap();
+            let outcome =
+                link(&mut host, "Mario Rossi", at, &read, InvokeMode::Apply).expect("collega");
+            let after = source(&host);
+            assert_eq!(
+                after,
+                before.replace("Mario Rossi", "[[people/Rossi.md\\|Mario Rossi]]")
+            );
+            let model = fub_format_markdown::MarkdownProvider::new()
+                .parse(&after.as_str().into(), &ParseContext::obsidian("nota.md"))
+                .expect("si legge");
+            let [link] = model.links.as_slice() else {
+                panic!("un link solo: {:?}", model.links);
+            };
+            assert_eq!(
+                link.target,
+                fub_abi::model::LinkTarget::wiki("people/Rossi.md")
+            );
+            let table = match &model.body[0] {
+                Block::Quote { blocks, .. } => &blocks[0],
+                block => block,
+            };
+            let Block::Table { head, rows, .. } = table else {
+                panic!("resta una tabella: {table:?}");
+            };
+            for row in head.iter().chain(rows) {
+                assert_eq!(row.cells.len(), 2, "{after}");
+            }
+            let undo = outcome.undo.expect("si annulla");
+            let [UndoStep::Edit(step)] = undo.steps.as_slice() else {
+                panic!("un passo solo: {:?}", undo.steps);
+            };
+            host.apply_edit(&step.doc, step.edit.clone())
+                .expect("annulla");
+            assert_eq!(source(&host), before);
         }
     }
 

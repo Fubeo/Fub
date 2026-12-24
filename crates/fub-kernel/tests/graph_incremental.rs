@@ -62,6 +62,8 @@ const KEYS: &[&str] = &[
     "a.canvas",
     "nota.txt",
     "Nota.md",
+    "sub/Nota.doc",
+    "sub/v1.2",
     "",
 ];
 
@@ -82,7 +84,20 @@ const DESTS: &[&str] = &[
     "Nota.md#heading",
     "Nota%20B.md",
     "#solo-ancora",
+    "Nota.doc",
+    "sub/v1.2",
     "",
+];
+
+/// I file che non sono documenti: stanno accanto alle note, e i loro nomi sono
+/// fra quelli che i link scrivono.
+const FILES: &[&str] = &[
+    "sub/Nota.doc",
+    "SUB/nota.doc",
+    "deep/sub/Nota.doc",
+    "sub/v1.2",
+    "Nota.doc",
+    "sub/Nota",
 ];
 
 /// Gli alias dichiarabili nel frontmatter: collidono di proposito fra loro e
@@ -125,6 +140,11 @@ enum Op {
     Remove {
         path: &'static str,
     },
+    /// Un file che non è un documento arriva (`true`) o se ne va.
+    File {
+        path: &'static str,
+        there: bool,
+    },
 }
 
 fn gen_op(rng: &mut Rng) -> Op {
@@ -133,6 +153,12 @@ fn gen_op(rng: &mut Rng) -> Op {
     // più volte in una sequenza lunga.
     if rng.below(4) == 0 {
         return Op::Remove { path };
+    }
+    if rng.below(5) == 0 {
+        return Op::File {
+            path: FILES[rng.below(FILES.len())],
+            there: rng.below(3) > 0,
+        };
     }
     let links = (0..rng.below(4))
         .map(|_| KEYS[rng.below(KEYS.len())])
@@ -275,6 +301,7 @@ fn run_sequence_with(seed: u64, ops: usize, prose: ProseFormats) {
     let mut rng = Rng::new(seed);
     let mut state: BTreeMap<DocId, DocumentModel> = BTreeMap::new();
     let mut graph = LinkGraph::with_prose(prose.clone());
+    let mut files: std::collections::BTreeSet<DocId> = Default::default();
     let mut log: Vec<Op> = Vec::new();
 
     for step in 0..ops {
@@ -296,9 +323,17 @@ fn run_sequence_with(seed: u64, ops: usize, prose: ProseFormats) {
                 graph.remove(&id);
                 state.remove(&id);
             }
+            Op::File { path, there } => {
+                let id = DocId::new(*path);
+                if *there {
+                    assert_eq!(graph.set_file(&id), files.insert(id));
+                } else {
+                    assert_eq!(graph.unset_file(&id), files.remove(&id));
+                }
+            }
         }
 
-        let rebuilt = LinkGraph::build_with(state.values(), prose.clone());
+        let rebuilt = LinkGraph::build_with_files(state.values(), &files, prose.clone());
         let (got, want) = (observe(&graph), observe(&rebuilt));
         assert_eq!(
             got, want,

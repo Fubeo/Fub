@@ -120,21 +120,43 @@ alla radice, poi l'ordine dei path; fra formati diversi dello stesso path
 (`Progetto.md`, `Progetto.canvas`) il nome nudo porta prima al formato che
 dichiara un sorgente di prosa (`fub:prose-source`), e l'estensione scritta
 sceglie l'altro. Un nome o un path che finisce con l'estensione di un allegato
-noto (`[[Bando.pdf]]`) nomina quel file, mai un documento con un'estensione in
-più come `Bando.pdf.fubann`. Heading e blocchi condividono slug e ancore; un
+noto (`[[Bando.pdf]]`, `[[atti/Bando.pdf]]`) nomina quel file, mai un documento
+con un'estensione in più come `Bando.pdf.fubann` né la nota accanto con lo
+stesso nome, `Bando.md`. In un percorso vale per ogni file che c'è, qualunque
+estensione abbia (`[[atti/Bando.doc]]`). Heading e blocchi condividono slug e ancore; un
 punto rinominato apre la nota senza inventare una destinazione. Completamento e
 cambio rapido propongono nomi per pertinenza senza riordinare nella shell; la
 rinomina riscrive solo i wikilink che la nominavano (anche in una proprietà), e
-l'estensione se scritta. Il pannello mostra incoming, outgoing con contesto,
-menzioni non collegate nei due versi con filtro, e la conversione esplicita in
-wikilink. Una menzione è il nome o un alias, parola intera in prosa: non in un
+l'estensione se scritta.
+
+Un link Markdown per percorso (a `altra.md`, all'immagine `foto/mare.png`) segue
+invece anche chi lo scrive: spostare una nota, un disegno o una cartella ricalcola i
+suoi percorsi relativi, verso i documenti e verso ogni altro file. Non cambia un
+link già rotto, un URL, o un percorso dalla radice (`/foto/mare.png`) il cui
+file sta fermo. Un link per riferimento (`[testo][nome]`) si riscrive nella sua
+definizione, una volta sola quanti che siano i riferimenti; una forma che il
+formato non sa riscrivere resta com'era e l'esito la nomina, senza fermare
+l'operazione. Il testo ricalcolato è canonico; quello di partenza (`./foto`,
+gli escape, le maiuscole, un nome senza estensione) torna quando dal posto nuovo
+nomina ancora lo stesso file: i link interni di una cartella spostata restano
+com'erano scritti, e annullare ridà il testo di prima. Un link rotto che una
+rinomina fa puntare per caso a un file torna rotto solo se la rinomina dopo è
+proprio quella all'incontrario e il suo testo non nomina nessun file; altrimenti
+segue il file. Il kernel ricorda questi testi in memoria
+(`index/core/link_texts.rs`), finché la nota resta come Fub l'ha lasciata: se
+qualcuno la scrive o la toglie, o dopo la chiusura del vault, annullare porta al
+file giusto con il testo canonico.
+
+Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei
+due versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o un alias, parola intera in prosa: non in un
 link, nel codice, in un tag, in una formula o nel frontmatter; disegni, fogli e
 documenti non ne offrono, e la sezione delle uscenti lo dice. La converte
 `mention.link`: rilegge la nota alla revisione e allo span dichiarati, rifiuta
 se il testo è cambiato o non è più una menzione, e si annulla in un passo con
 «Annulla l'ultima operazione». Il riferimento scritto è il più corto che la
 risoluzione manda davvero alla nota (nome, con estensione, percorso senza o con
-estensione); un alias resta testo del link (`[[Rossi|Mario]]`).
+estensione); un alias resta testo del link (`[[Rossi|Mario]]`, e
+`[[Rossi\|Mario]]` in una cella di tabella, che resta una).
 Il pannello tag mostra gerarchia piatta o ad albero, ordinamento per nome o
 conteggio e selezione multipla per esemplare; click e selezione lanciano
 tramite RunSearch la stessa ricerca che si scriverebbe nella barra
