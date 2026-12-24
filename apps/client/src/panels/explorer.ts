@@ -27,7 +27,7 @@ import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./ex
 import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
 import { loadOrganization, organizationKnown, setOrder } from "../state/organization";
-import { markedDoc, on, saveActiveSpace, saveExpanded, state, treeDrawnFor, vaultVisit } from "../state/store";
+import { markedDoc, on, saveActiveSpace, saveExpanded, state, treeDrawnFor, treeOfOpenVault, vaultVisit } from "../state/store";
 import { openVaultRoot } from "../state/vault";
 import { offerOutside } from "../ui/vault-transfer";
 import {
@@ -1433,7 +1433,8 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
 /// Al ridisegno le righe scivolano dal posto che avevano al nuovo ordine, che
 /// il gesto sia un rilascio o una voce di menu.
 export function applyReorder(parent: string, dragged: string, target: string, before: boolean): void {
-  const node = children(parent);
+  // Un ordine dell'albero di prima non è di questo vault.
+  const node = treeOfOpenVault() ? children(parent) : undefined;
   if (!node) return;
   const names = orderedNames(node).filter((n) => n !== dragged);
   const at = names.indexOf(target);

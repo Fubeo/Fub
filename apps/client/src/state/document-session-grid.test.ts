@@ -354,6 +354,36 @@ describe("la cella aperta di un foglio e la sessione", () => {
   });
 });
 
+describe("una cella aperta mentre si legge il disco", () => {
+  it("un cambio da fuori non butta ciò che si è scritto durante la lettura", async () => {
+    let moved: string | null = null;
+    const grid: Workbook = workbookHost({ base: () => moved ?? grid.base() });
+    const disk = diskApi(grid, () => moved ?? grid.base());
+    const sessions = new DocumentSessionCollection(disk.api);
+    const pane = await openGrid(sessions, grid);
+    moved = "sha256:riscritto-fuori";
+    const read = disk.api.openDocument;
+    let release = (): void => {};
+    disk.api.openDocument = async (...args) => {
+      disk.api.openDocument = read;
+      await new Promise<void>((resolve) => { release = resolve; });
+      return read(...args);
+    };
+    const change = sessions.handleExternalChange(DOC, WATCHER);
+    await settle();
+    pane.typeWithoutEnter(1, 1, "abc");
+    release();
+
+    const outcome = await change;
+    await settle();
+    await sessions.get(DOC)!.recordHeld();
+    expect(inputIn(sessions.text(DOC)!, "1,1")).toBe("abc");
+    expect(outcome).toEqual({ kind: "warning", cause: "altra_app" });
+    pane.detach();
+    pane.engine.destroy();
+  });
+});
+
 describe("annulla di un foglio mentre si salva", () => {
   /// Una formula salvata porta la cartella nei comandi; poi `step` cambia la
   /// cartella con un comando, e la sessione comincia a scriverlo.

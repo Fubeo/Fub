@@ -26,7 +26,7 @@ import { notify, type NoticeHandle } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
-import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure } from "./saving";
+import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure, saveFailureOf } from "./saving";
 import { resolvedLanguage, t, type Key } from "../i18n/strings";
 import { vaultArg } from "./store";
 import { panes, view } from "./document-controller-state";
@@ -487,6 +487,13 @@ export function handleSessionEvent(event: DocumentSessionEvent): void | Promise<
     syncBlindDraftNotice();
     return;
   }
+  if (event.kind === "save-failed" && event.left) {
+    // La nota che si vede adesso è di un'altra sessione, o di nessuna: niente
+    // riga sul foglio né «Riprova», che salverebbe lei.
+    console.warn(`l'ultimo testo di ${event.id} non è rimasto:`, event.error);
+    notify(t("document.save_failed", { doc: pageName(event.id), reason: saveFailureOf(event.error).reason }), "guasto");
+    return;
+  }
   if (event.kind === "save-failed") {
     if (event.outcome === "conflitto") {
       // A schermo basta la barra del conflitto; fuori schermo un avviso, uno
@@ -668,6 +675,8 @@ export async function recoverDrafts(): Promise<number> {
   void refreshLimitedMode();
   let drafts: DraftInfo[];
   try {
+    // Prima finisce chi si sta chiudendo: la sua bozza può essere ancora in viaggio.
+    await documentSessions.leftSettled();
     // Una bozza con lo stesso testo del file non è da recuperare: si toglie
     // invece di diventare un conflitto (IMP-1801).
     drafts = await documentSessions.withoutSuperseded(toRecover(await unsavedDrafts()));

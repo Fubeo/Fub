@@ -100,9 +100,9 @@ function isVaultPath(doc: string): boolean {
 
 /// Duplica un file accanto all'originale (`note.duplicate`): il kernel sceglie
 /// il nome libero e copia i byte. Torna l'id della copia, dall'effetto `navigate`.
-export async function duplicateNote(doc: string, folder?: string): Promise<string | null> {
+export async function duplicateNote(doc: string, folder?: string, vault = openVaultRoot()): Promise<string | null> {
   const args = folder === undefined ? { doc } : { doc, folder };
-  const outcome = await api.invokeCommand(COMMANDS.duplicate, args, undefined, openVaultRoot());
+  const outcome = await api.invokeCommand(COMMANDS.duplicate, args, undefined, vault);
   refreshDocuments();
   return outcome.effect.kind === "navigate" ? outcome.effect.doc : null;
 }

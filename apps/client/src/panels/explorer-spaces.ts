@@ -1,7 +1,7 @@
 // L'esploratore: le note fissate, gli spazi, l'ordinamento e il comprimere o espandere tutto.
 import { vaultFolders } from "../host/query";
 import { setIcon, setPinned, setSpace } from "../state/organization";
-import { markedDoc, saveActiveSpace, saveExpanded, saveExplorerSort, state, treeOfOpenVault } from "../state/store";
+import { markedDoc, saveActiveSpace, saveExpanded, saveExplorerSort, state, treeOfOpenVault, vaultVisit } from "../state/store";
 import { LEVEL_PAGE, childName, folderNoteOf, type ExplorerSort } from "../rules/organizer";
 import { iconEl } from "../ui/icons";
 import { Lifetime } from "../ui/lifetime";
@@ -77,13 +77,18 @@ export function renderAllTitle(): void {
   allCountEl.textContent = total === 0 ? "" : String(total);
 }
 
+// Una riga dell'albero di prima non dice niente dell'organizzazione di questo
+// vault: `api.setPinned` e le altre scrivono in quello aperto.
 export function togglePin(id: string): void {
+  if (!treeOfOpenVault()) return;
   void setPinned(id, !state.meta.pinned.includes(id));
 }
 
 export function chooseIcon(at: MouseEvent, path: string): void {
+  if (!treeOfOpenVault()) return;
+  const visit = vaultVisit();
   pickIcon(at, (icon) => {
-    void setIcon(path, icon ?? null);
+    if (visit === vaultVisit()) void setIcon(path, icon ?? null);
   }, { current: state.meta.icons[path] ?? null });
 }
 

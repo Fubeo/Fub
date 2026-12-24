@@ -14,6 +14,7 @@ vi.mock("../host/query", async (original) => {
   const real = await original<typeof import("../host/query")>();
   return {
     ...real,
+    unsavedDrafts: vi.fn(async () => []),
     vaultEntries: vi.fn(async () => ({
       items: listed.ids.map((id) => ({ id })),
       total: listed.ids.length,
@@ -79,5 +80,35 @@ describe("sheetCellOf", () => {
     expect(sheetCellOf("#Budget")).toBeNull();
     expect(sheetCellOf("#C7")).toBeNull();
     expect(sheetCellOf(null)).toBeNull();
+  });
+});
+
+describe("handleSessionEvent", () => {
+  it("l'ultimo testo di una sessione chiusa che non è rimasto si dice, senza un «Riprova» che salverebbe un'altra sessione", async () => {
+    const { handleSessionEvent } = await import("./document-controller-save");
+    const { t } = await import("../i18n/strings");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    void handleSessionEvent({ kind: "save-failed", id: "Home.md", error: new Error(t("document.held_lost")), outcome: "fallito", left: true });
+    const said = [...document.querySelectorAll<HTMLElement>(".notice, .toast, [role=alert], [role=status]")].filter((each) => each.textContent?.includes(t("document.held_lost")));
+    expect(said.length).toBeGreaterThan(0);
+    expect(document.body.textContent).toContain(t("document.save_failed", { doc: "Home", reason: t("document.held_lost") }));
+    expect(said.some((each) => [...each.querySelectorAll("button")].some((button) => button.textContent === t("app.retry")))).toBe(false);
+  });
+});
+
+describe("recoverDrafts", () => {
+  it("aspetta chi si sta chiudendo prima di elencare le bozze: la sua può essere ancora in viaggio", async () => {
+    const { recoverDrafts } = await import("./document-controller-save");
+    const { documentSessions } = await import("./document-session");
+    const order: string[] = [];
+    let settle = (): void => {};
+    vi.spyOn(documentSessions, "leftSettled").mockImplementation(() => new Promise<void>((resolve) => { settle = () => { order.push("chiusa"); resolve(); }; }));
+    vi.spyOn(documentSessions, "withoutSuperseded").mockImplementation(async () => { order.push("bozze"); return []; });
+    const recovering = recoverDrafts();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(order).toEqual([]);
+    settle();
+    await recovering;
+    expect(order).toEqual(["chiusa", "bozze"]);
   });
 });

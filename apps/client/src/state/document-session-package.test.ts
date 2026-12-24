@@ -552,6 +552,75 @@ describe("la sessione del pacchetto", () => {
     expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("mio");
   });
 
+  it("chi chiude con un comando ancora in viaggio su un documento pulito lo aspetta, e la lettera va nel file", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const done = lease.command();
+    lease.release();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(lease.engine.disposed).toBe(false);
+    lease.engine.text = "disco e lettera";
+    lease.edited("a");
+    done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fileText(r)).toBe("disco e lettera");
+    expect(lease.engine.disposed).toBe(true);
+    expect(r.sessions.has(DOC)).toBe(false);
+  });
+
+  it("un comando dato mentre chi chiude salva si aspetta anche lui", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const slow = deferred();
+    r.port.writePackage.mockImplementationOnce(async (header, bytes) => {
+      await slow.promise;
+      return fakeDocumentPackageApi(r.state).writePackage(header, bytes);
+    });
+    lease.engine.text = "uno";
+    lease.edited("a");
+    lease.release();
+    await vi.advanceTimersByTimeAsync(0);
+    const done = lease.command();
+    slow.resolve();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(lease.engine.disposed).toBe(false);
+    lease.engine.text = "uno due";
+    lease.edited("a");
+    done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fileText(r)).toBe("uno due");
+    expect(lease.engine.disposed).toBe(true);
+  });
+
+  it("un comando che non torna non tiene aperta la sessione oltre il tetto di chi chiude", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    lease.command();
+    lease.release();
+    await vi.advanceTimersByTimeAsync(PACKAGE_CLOSE_WAIT_MS - 1);
+    expect(lease.engine.disposed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lease.engine.disposed).toBe(true);
+    expect(r.sessions.has(DOC)).toBe(false);
+  });
+
+  it("un comando rimasto fuori da chi chiude si dice: né il file né la bozza lo hanno", async () => {
+    const r = rig();
+    const failed: DocumentSessionEvent[] = [];
+    r.sessions.connect((event) => { if (event.kind === "save-failed") failed.push(event); });
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    lease.command();
+    lease.release();
+    await vi.advanceTimersByTimeAsync(PACKAGE_CLOSE_WAIT_MS - 1);
+    expect(failed).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toEqual([expect.objectContaining({ id: DOC, outcome: "fallito" })]);
+  });
+
   it("un riquadro che arriva mentre l'ultimo chiude trova la sessione ancora aperta", async () => {
     const r = rig();
     const a = r.sessions.acquire(DOC);
@@ -943,6 +1012,152 @@ describe("la collezione delle sessioni con le sessioni del pacchetto", () => {
     await vi.advanceTimersByTimeAsync(20);
     expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("mio");
     expect(collection.protectNow()).toEqual([]);
+  });
+
+  it("una bozza che non si scrive si dice una volta, e di nuovo quando torna", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const r = rig();
+    const collection = new DocumentSessionCollection(fakeApi(), () => null);
+    collection.attachPackages(r.sessions);
+    const said: DocumentSessionEvent[] = [];
+    collection.subscribe((event) => {
+      if (event.kind.startsWith("draft-")) said.push(event);
+    });
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    r.port.writePackage.mockImplementation(() => new Promise(() => {}));
+    r.port.saveDraft.mockRejectedValueOnce(new Error("disco pieno")).mockRejectedValueOnce(new Error("disco pieno"));
+    for (const text of ["uno", "due"]) {
+      lease.engine.text = text;
+      lease.edited("a");
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(said).toEqual([{ kind: "draft-blind", id: DOC }]);
+    expect(collection.isDraftBlind()).toBe(true);
+    for (const text of ["tre", "quattro"]) {
+      lease.engine.text = text;
+      lease.edited("a");
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(said).toEqual([{ kind: "draft-blind", id: DOC }, { kind: "draft-restored", id: DOC }]);
+    expect(collection.isDraftBlind()).toBe(false);
+    warn.mockRestore();
+  });
+
+  describe("una nota e un documento, e la bozza del documento non si scrive", () => {
+    async function blind() {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const r = rig();
+      const api = fakeApi();
+      const collection = new DocumentSessionCollection(api, () => null);
+      collection.attachPackages(r.sessions);
+      const said: DocumentSessionEvent[] = [];
+      collection.subscribe((event) => {
+        if (event.kind.startsWith("draft-")) said.push(event);
+      });
+      const lease = r.sessions.acquire(DOC);
+      await lease.ready;
+      const written = r.port.writePackage.getMockImplementation();
+      r.port.writePackage.mockImplementation(() => new Promise(() => {}));
+      r.port.saveDraft.mockRejectedValueOnce(new Error("disco pieno"));
+      lease.engine.text = "uno";
+      lease.edited("a");
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(said).toEqual([{ kind: "draft-blind", id: DOC }]);
+      warn.mockRestore();
+      const note = async (text: string) => {
+        collection.restore("Nota.md", text, { kind: "descends_from", value: "r" });
+        await collection.flushDraft("Nota.md");
+      };
+      return { r, api, collection, said, lease, note, written };
+    }
+
+    it("la bozza riuscita della nota non ritira l'avviso; quella del documento sì", async () => {
+      const { api, collection, said, lease, note } = await blind();
+      await note("testo");
+      expect(api.saveDraft).toHaveBeenCalled();
+      expect(said).toHaveLength(1);
+      expect(collection.isDraftBlind()).toBe(true);
+      lease.engine.text = "due";
+      lease.edited("a");
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(said.slice(1)).toEqual([{ kind: "draft-restored", id: DOC }]);
+      expect(collection.isDraftBlind()).toBe(false);
+    });
+
+    it("segue la rinomina, e se ne va quando il documento si chiude", async () => {
+      const { collection, note } = await blind();
+      collection.rename(DOC, "nuovo.docx");
+      await note("testo");
+      expect(collection.isDraftBlind()).toBe(true);
+      collection.closeAll();
+      expect(collection.isDraftBlind()).toBe(false);
+    });
+  });
+
+  describe("una rinomina sul nome di un altro documento aperto", () => {
+    async function two() {
+      const r = rig();
+      r.state.files.set("altro.docx", { ...r.state.files.get(DOC)!, bytes: enc("altro") });
+      const api = fakeApi();
+      const collection = new DocumentSessionCollection(api, () => null);
+      collection.attachPackages(r.sessions);
+      const a = r.sessions.acquire(DOC);
+      const b = r.sessions.acquire("altro.docx");
+      await a.ready;
+      await b.ready;
+      return { r, api, collection, a, b };
+    }
+
+    it("pacchetto su pacchetto: è una collisione, e ognuno resta col suo nome", async () => {
+      const { r, collection, a, b } = await two();
+      expect(collection.rename(DOC, "altro.docx")).toEqual({ kind: "collision", from: DOC, to: "altro.docx" });
+      expect([a.id(), b.id()]).toEqual([DOC, "altro.docx"]);
+      b.engine.text = "altro ancora";
+      b.edited("b");
+      expect(await collection.flushPendingSave()).toEqual([]);
+      expect(dec(r.state.files.get("altro.docx")!.bytes)).toBe("altro ancora");
+      expect(fileText(r)).toBe("disco");
+    });
+
+    it("pacchetto su testo e testo su pacchetto: la stessa regola", async () => {
+      const { collection, a, b } = await two();
+      await collection.read("nota.md");
+      expect(collection.rename(DOC, "nota.md")).toEqual({ kind: "collision", from: DOC, to: "nota.md" });
+      expect(collection.rename("nota.md", "altro.docx")).toEqual({ kind: "collision", from: "nota.md", to: "altro.docx" });
+      expect([a.id(), b.id()]).toEqual([DOC, "altro.docx"]);
+      expect(collection.text("nota.md")).toBe("nota.md: disco");
+    });
+
+    it("il nome di un documento sparito è libero, anche se un riquadro lo mostra ancora", async () => {
+      const { r, collection, a, b } = await two();
+      r.state.files.delete("altro.docx");
+      await collection.handleExternalRemoval("altro.docx");
+      expect(collection.rename(DOC, "altro.docx")).toEqual({ kind: "renamed", from: DOC, to: "altro.docx" });
+      b.release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(a.id()).toBe("altro.docx");
+      expect(r.sessions.has("altro.docx")).toBe(true);
+    });
+  });
+
+  it("persi degli eventi, anche un documento del pacchetto si rilegge, se è pulito", async () => {
+    const r = rig();
+    const collection = new DocumentSessionCollection(fakeApi(), () => null);
+    collection.attachPackages(r.sessions);
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    // Uguale a prima: il motore resta com'è, con la sua storia.
+    expect(await collection.reloadIfClean(DOC)).toEqual({ kind: "reloaded", text: "", changed: false });
+    expect(lease.engine.opened).toEqual(["disco"]);
+    r.state.files.set(DOC, { ...r.state.files.get(DOC)!, revision: 5, bytes: enc("loro") });
+    expect(await collection.reloadIfClean(DOC)).toEqual({ kind: "reloaded", text: "", changed: true });
+    expect(lease.engine.text).toBe("loro");
+    lease.engine.text = "mio";
+    lease.edited("a");
+    r.state.files.set(DOC, { ...r.state.files.get(DOC)!, revision: 6, bytes: enc("altri") });
+    expect(await collection.reloadIfClean(DOC)).toEqual({ kind: "dirty" });
+    expect(lease.engine.text).toBe("mio");
   });
 
   it("una copia è un documento nuovo, e non prende il posto di uno che c'è", async () => {

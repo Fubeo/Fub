@@ -2,7 +2,7 @@
 import { revealSidePanel } from "../ui/side-panels";
 import { settings } from "../host/query";
 import { COMMANDS, type CommandOutcome } from "../host/contract";
-import { saveActiveSpace, saveExpanded, state, vaultVisit } from "../state/store";
+import { expandAfterGesture, saveActiveSpace, saveExpanded, state, treeGestureHolds, vaultVisit } from "../state/store";
 import {
   createFolder,
   duplicateNote,
@@ -84,14 +84,15 @@ export function copyEntries(ids: string[]): void {
 }
 
 /// Incolla nella cartella: ogni file è una copia dei suoi byte, col nome
-/// dell'originale se lì è libero. Uno che non riesce non ferma gli altri.
+/// dell'originale se lì è libero. Uno che non riesce non ferma gli altri, e
+/// tutti vanno nel vault del gesto, anche se intanto la finestra ne apre un altro.
 export async function pasteEntries(folder: string): Promise<void> {
   const vault = openVaultRoot();
   const ids = copied.filter((entry) => entry.vault === vault).map((entry) => entry.id);
   if (ids.length === 0) return;
   for (const id of ids) {
     try {
-      await duplicateNote(id, folder);
+      await duplicateNote(id, folder, vault);
     } catch (error) {
       notify(t("explorer.paste_failed", { name: childName(id), reason: errorText(error) }), "guasto");
     }
@@ -134,14 +135,12 @@ export function searchInFolder(path: string): void {
 export async function newNote(folder: string | null = state.activeSpace): Promise<void> {
   // Il gesto è quello di ogni shell (`state/new-note.ts`): coi tipi nel vault
   // chiede prima il tipo, nel menu sotto «Nuova nota» (E5).
+  const visit = vaultVisit();
   await newNoteInActiveSpace({
     anchor: newNoteEl,
     folder,
     beforeOpen: () => {
-      if (folder && !state.expanded.has(folder)) {
-        state.expanded.add(folder);
-        saveExpanded();
-      }
+      if (folder && !state.expanded.has(folder)) expandAfterGesture(visit, folder);
     },
   });
 }
@@ -267,10 +266,7 @@ export function startNewFolder(parent: string, name = ""): void {
     const wanted = parent ? `${parent}/${name}` : name;
     try {
       await createFolder(wanted);
-      if (parent && !state.expanded.has(parent)) {
-        state.expanded.add(parent);
-        saveExpanded();
-      }
+      if (parent && !state.expanded.has(parent)) expandAfterGesture(visit, parent);
       close();
       await refreshFromKernel(true);
       // La cartella nata prende il fuoco, se nessun altro l'ha preso intanto.
@@ -383,8 +379,9 @@ export async function renameDoc(from: string, newPageName: string, typed?: strin
   // Il rename riscrive i wikilink entranti, cioè file di terzi — e fra questi
   // può esserci il documento aperto. Il buffer va messo in salvo prima, o la
   // riscrittura del kernel finirebbe sotto una copia più vecchia.
-  if (await ensureSaved()) {
-    reopenRename(from, typed ?? newPageName);
+  const visit = vaultVisit();
+  if (await ensureSaved(visit)) {
+    if (treeGestureHolds(visit)) reopenRename(from, typed ?? newPageName);
     return;
   }
   try {
@@ -425,10 +422,10 @@ export async function renameFolderTo(from: string, newName: string, typed: strin
 
 /// Sposta una cartella dentro un'altra (drag, «Sposta in…»): stesso comando
 /// della rinomina, col path intero nuovo.
-export async function moveFolderInto(path: string, folderPath: string): Promise<void> {
+export async function moveFolderInto(path: string, folderPath: string, visit = vaultVisit()): Promise<void> {
   if (folderPath === path || folderPath.startsWith(`${path}/`)) return;
   const to = folderPath ? `${folderPath}/${childName(path)}` : childName(path);
-  const problem = await moveFolder(path, to);
+  const problem = await moveFolder(path, to, undefined, visit);
   if (problem !== null) notify(problem, "guasto");
 }
 
@@ -441,14 +438,17 @@ async function moveFolder(
   from: string,
   to: string,
   failed: "explorer.folder_move_failed" | "explorer.folder_rename_failed" = "explorer.folder_move_failed",
+  visit = vaultVisit(),
 ): Promise<string | null> {
   if (to === from || moving.has(from)) return null;
-  if (await ensureSaved()) return t(failed, { folder: from, to, reason: t("explorer.folder_unsaved") });
+  if (await ensureSaved(visit)) {
+    return treeGestureHolds(visit) ? t(failed, { folder: from, to, reason: t("explorer.folder_unsaved") }) : null;
+  }
   moving.add(from);
   markMoving(from, true);
   try {
     const outcome = await renameFolder(from, to);
-    followFolder(from, to);
+    if (visit === vaultVisit()) followFolder(from, to);
     notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }));
   } catch (e) {
     return t(failed, { folder: from, to, reason: errorText(e) });
@@ -456,9 +456,7 @@ async function moveFolder(
     moving.delete(from);
     markMoving(from, false);
   }
-  const parent = parentOf(to);
-  if (parent) state.expanded.add(parent);
-  saveExpanded();
+  expandAfterGesture(visit, parentOf(to));
   await refreshFromKernel(true);
   return null;
 }
@@ -517,6 +515,7 @@ export function undoGesture(undoable: boolean): { label: string; run: () => void
 /// vault anche quando `files.trash` sceglie il sistema: è da lì che
 /// l'annullamento le riporta tutte insieme.
 export async function trashFolderWithConfirm(path: string): Promise<void> {
+  const visit = vaultVisit();
   const ask = await settings()
     .then((entries) => entries.find((entry) => entry.spec.key === FILES_CONFIRM_TRASH)?.value !== false)
     .catch(() => true);
@@ -525,7 +524,7 @@ export async function trashFolderWithConfirm(path: string): Promise<void> {
     okLabel: t("trash.move"),
   }).catch(() => false);
   if (!ok) return;
-  if (await ensureSaved()) return;
+  if (await ensureSaved(visit)) return;
   try {
     const outcome = await trashFolder(path);
     notify(outcome.notify ?? t("explorer.folder_trashed", { folder: path }), "info", undoGesture(outcome.undo !== null));
@@ -548,8 +547,15 @@ export async function trashFolderWithConfirm(path: string): Promise<void> {
 /// Chi legge un documento — aprirne un altro, un'azione di view — continua a
 /// chiamare `flushPendingSave` e a proseguire: lì il testo non salvato resta nel
 /// suo buffer, che è sporco, e il tentativo dopo riparte da lì.
-export async function ensureSaved(): Promise<boolean> {
+///
+/// Vero anche, senza avviso, se intanto la finestra ha cambiato vault: il gesto
+/// nomina file di quello di prima, e un comando partito ora muoverebbe quelli
+/// omonimi del nuovo. `visit` è la permanenza in cui il gesto è cominciato, per
+/// chi prima di qui ha già aspettato.
+export async function ensureSaved(visit = vaultVisit()): Promise<boolean> {
+  if (!treeGestureHolds(visit)) return true;
   const pending = await flushPendingSave();
+  if (!treeGestureHolds(visit)) return true;
   if (pending.length === 0) return false;
   notify(t("document.unsaved_blocks", { doc: pending.join(", ") }), "guasto");
   return true;
@@ -586,6 +592,7 @@ async function makeFolderPage(id: string, title: string): Promise<void> {
 export async function convertToFolder(id: string): Promise<void> {
   // Sposta un file esattamente come la rinomina — è una rinomina — e prima non
   // metteva in salvo niente affatto (difetto 0206).
+  const visit = vaultVisit();
   if (await ensureSaved()) return;
   const stem = pageName(id);
   const dir = parentOf(id);
@@ -606,7 +613,6 @@ export async function convertToFolder(id: string): Promise<void> {
     notify(t("explorer.to_folder_failed", { doc: id, reason: errorText(e) }), "guasto");
     return;
   }
-  state.expanded.add(folderPath);
-  saveExpanded();
+  expandAfterGesture(visit, folderPath);
   void refreshFromKernel(true);
 }

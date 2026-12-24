@@ -28,7 +28,8 @@ la cartella, il file lo porta con sé, anche se è successo a Fub chiuso e
 l'apertura del vault lo riconosce; un file che prende il nome di prima comincia
 da capo. Cancellato il file, il punto se ne va: un file nuovo con quel nome non lo
 eredita, e un ripristino dal cestino col suo nome lo ridà finché il vault resta
-aperto.
+aperto. Se all'apertura i punti salvati non si leggono, Fub riprova prima di
+scriverne di nuovi e li unisce: finché non ci riesce non tocca quelli sul disco.
 
 L'impostazione **Dillo quando riprende** (`files.resume-note`, predefinita
 accesa) controlla il breve avviso sul fondo del foglio quando la ripresa sposta

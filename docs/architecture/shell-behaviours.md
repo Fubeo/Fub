@@ -169,9 +169,12 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Un gesto che aspetta un nome o una conferma vale per il vault in cui è
   cominciato (`stillInVault`): se intanto se ne è aperto un altro non si scrive
   in nessuno dei due, e lo si dice. Lo stesso l'import da Obsidian, che si ferma
-  dov'è arrivato (segnalibri, frammenti CSS, workspace) e lo dice una volta. Anche
-  l'elenco dei workspace (`state/workspaces.ts`) non si riscrive se non si è
-  letto: salvarne uno o guardare il pannello riprova la lettura.
+  dov'è arrivato (segnalibri, frammenti CSS, workspace) e lo dice una volta.
+- **Workspace.** L'elenco (`state/workspaces.ts`) segue la regola dei
+  segnalibri: ogni modifica rilegge il disco, in fila (`inStateTurn` in
+  `state/store.ts`), e quello che ha scritto un'altra finestra resta. «Salvato»
+  si dice solo a scrittura arrivata. Una rinomina di file che non è riuscita a
+  entrare nell'elenco aspetta la prossima lettura.
 - **Stato di vista.** `readState` e `writeState` (`state/store.ts`) nominano il
   vault dell'istante in cui si chiede, e la coda coalesce per vault e chiave: un
   cambio di vault nel mezzo non sposta niente nell'altro. Chi riscrive un elenco
@@ -181,7 +184,10 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   niente finché non si è letto il suo valore. Un gesto fatto intanto si unisce a
   ciò che si legge e va nel suo vault; dopo una lettura fallita la fa riprovare.
   Un gesto sull'albero del vault di prima, ancora disegnato mentre il nuovo si
-  legge, non vale per nessuno dei due. Riaprendo un vault con una scrittura ancora
+  legge, non vale per nessuno dei due: né lo stato di vista, né
+  l'organizzazione, né un file spostato, rinominato o cestinato. Così un gesto che
+  finisce quando il vault è un altro (`treeGestureHolds`): il comando non ancora
+  partito non parte. Riaprendo un vault con una scrittura ancora
   senza risposta si parte dal valore di quella, senza aspettarla; e una lettura
   arrivata da una permanenza passata non copre ciò che si è scritto dopo.
   La disposizione no: prima della lettura i riquadri sono ancora del vault di
