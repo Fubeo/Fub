@@ -6,13 +6,15 @@
 // In Scrittura le proprietà le mostra la testata della pagina
 // (`page/header.ts`, `headerShowsProperties`): qui resta lo YAML.
 import {
+  ChangeSet,
+  EditorSelection,
   EditorState,
   Facet,
   StateField,
+  Text,
   Transaction,
   type Extension,
   type StateCommand,
-  type Text,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { t } from "../../../../i18n/strings";
@@ -532,12 +534,24 @@ const guardOpening = EditorState.transactionFilter.of((transaction) => {
   const inserted = seen.inserted;
   if (inserted === null) return transaction;
   if (inserted === "") return {};
-  const at = block.to < doc.length ? block.to + 1 : block.to;
-  // `inserted` va a capo con "\n" (`Text.toString`): la lunghezza è in posizioni.
-  const insert = block.to < doc.length ? inserted : `\n${inserted}`;
+  // Scende sotto la chiusura il solo testo scritto lì: le modifiche degli
+  // altri cursori restano dove sono, e ogni cursore segue il suo testo.
+  const head = transaction.changes.mapPos(block.from, -1);
+  const tail = head + inserted.length;
+  const ended = block.to < doc.length;
+  const at = transaction.changes.mapPos(ended ? block.to + 1 : block.to, -1);
+  const lead = ended ? 0 : 1;
+  const text = transaction.newDoc.slice(head, tail);
+  const moved = ChangeSet.of([
+    { from: head, to: tail },
+    { from: at, insert: ended ? text : Text.of(["", ""]).append(text) },
+  ], transaction.newDoc.length);
+  const start = moved.mapPos(at, -1) + lead;
+  const place = (pos: number) => pos > head && pos <= tail ? start + pos - head : moved.mapPos(pos, 1);
+  const { ranges, mainIndex } = transaction.newSelection;
   return {
-    changes: { from: at, insert: withLineBreaks(transaction.startState, insert) },
-    selection: { anchor: at + insert.length },
+    changes: transaction.changes.compose(moved),
+    selection: EditorSelection.create(ranges.map((range) => EditorSelection.range(place(range.anchor), place(range.head))), mainIndex),
     scrollIntoView: true,
     userEvent: transaction.annotation(Transaction.userEvent) ?? "input",
   };

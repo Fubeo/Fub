@@ -253,7 +253,7 @@ function findDefinitions(source: string, top: SyntaxNode, openers: readonly numb
       // L'indice dice il titolo com'è per chi legge, senza i `%%…%%`.
       const read = visibleText(source, node, commentsDeclared(forms));
       if (anchor) {
-        const text = read.replace(/[ \t]*\^[A-Za-z0-9-]+[ \t]*$/, "").trim();
+        const text = read.replace(/[ \t]*\^[^\s^]+[ \t]*$/, "").trim();
         headings.push({ at: node.from - base, anchor: anchor.raw, slug: "", base: headingSlug(canonicalAnchor(anchor.raw)), level, text });
       } else {
         const slug = headingSlug(shown);
@@ -783,8 +783,8 @@ function renderTableNode(node: SyntaxNode, aux: RenderAux): string {
   const aligns: ("left" | "center" | "right" | null)[] = [];
   if (alignRow) {
     const cells = source.slice(alignRow.from, alignRow.to).split("|");
-    const inner = cells.slice(1, cells.length - 1);
-    const list = inner.length > 0 ? inner : cells.filter((c) => c.trim() !== "");
+    // Le `|` ai lati si possono non scrivere: solo ciò che sta fuori da loro è vuoto.
+    const list = cells.slice(cells[0]!.trim() === "" ? 1 : 0, cells[cells.length - 1]!.trim() === "" ? -1 : undefined);
     for (const cell of list) {
       const text = cell.trim();
       const left = text.startsWith(":");

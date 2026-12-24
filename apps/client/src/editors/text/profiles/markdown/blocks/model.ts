@@ -9,13 +9,14 @@
 // Il campo si aggiorna come la resa della Live (F1): dopo una modifica rifà
 // soltanto i blocchi di primo livello che la toccano, e si ferma al primo che
 // torna uguale a uno di prima; il resto si sposta con le modifiche.
-import { syntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorState, StateField, type Text, type Transaction } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { calloutHead } from "../callout-head";
 import { detailsHead, isDetailsClose as isDetailsCloseText } from "../details";
 import { frontmatterRange } from "../render";
 import { liveStrings } from "../strings";
+import { LONE_ID_LINE } from "../../../../core/section-anchor";
 
 export type BlockKind =
   | "frontmatter"
@@ -172,8 +173,6 @@ function draftsOf(nodes: readonly SyntaxNode[], doc: Text, skipTo: number): Draf
   return out;
 }
 
-const LONE_ANCHOR = /^\^[A-Za-z0-9-]+[ \t]*$/;
-
 /// Un `^id` su una riga sua, dopo un blocco, è l'indirizzo di quel blocco e
 /// non un paragrafo: si attacca al blocco di primo livello sopra, come lo
 /// legge il kernel, e si sposta e si elimina con lui.
@@ -185,7 +184,7 @@ function attachAnchors(blocks: Block[], doc: Text): Block[] {
     const block = blocks[i]!;
     if (block.depth !== 0) continue;
     const lone = block.kind === "paragraph" && lastTop >= 0 && blocks[lastTop]!.kind !== "frontmatter" &&
-      block.to - block.from <= 80 && LONE_ANCHOR.test(doc.sliceString(block.from, block.to));
+      block.to - block.from <= 80 && LONE_ID_LINE.test(doc.sliceString(block.from, block.to));
     if (lone) {
       drop.add(i);
       grow.set(lastTop, block.to);
@@ -203,6 +202,22 @@ function attachAnchors(blocks: Block[], doc: Text): Block[] {
     out.push({ ...block, to: grow.get(i) ?? block.to, parent: block.parent === -1 ? -1 : index[block.parent]! });
   });
   return out;
+}
+
+/// Dove finisce il blocco senza gli indirizzi su una riga loro che
+/// `attachAnchors` gli ha dato: chi lo riscrive li lascia fuori.
+export function bodyEnd(state: EditorState, block: Block): number {
+  const { doc } = state;
+  if (block.depth !== 0 || block.kind === "frontmatter") return block.to;
+  let to = block.to;
+  for (;;) {
+    const line = doc.lineAt(to);
+    if (line.from <= block.from || !LONE_ID_LINE.test(line.text)) return to;
+    // Un `^id` nel codice, o seconda riga di un paragrafo, è del blocco stesso.
+    const node = (ensureSyntaxTree(state, block.to, WHOLE_TREE_MS) ?? syntaxTree(state)).topNode.childAfter(line.from);
+    if (node?.name !== "Paragraph" || node.from !== line.from) return to;
+    to = lastLineEnd(doc, block.from, line.from - 1);
+  }
 }
 
 /// Quanto si aspetta, al più, che il parser finisca una nota intera quando

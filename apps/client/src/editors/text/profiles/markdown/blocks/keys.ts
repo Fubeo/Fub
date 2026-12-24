@@ -10,7 +10,6 @@
 // Mod-Shift-↑/↓ le righe scelte; Esc non è di Scrittura.
 // Nessuno vale durante una composizione, né con Vim fuori dal modo
 // inserimento (H15).
-import { copyWithoutIds } from "../block-id";
 import { indentUnit, syntaxTree } from "@codemirror/language";
 import { indentLess, indentMore } from "@codemirror/commands";
 import { selectNextOccurrence } from "@codemirror/search";
@@ -22,9 +21,9 @@ import { calloutHead } from "../callout-head";
 import { keepingHeader, movesHeader } from "../commands";
 import { frontmatterRange } from "../render";
 import { headerHiddenUntil } from "./header-guard";
-import { type Block, type BlockKind, innermostAt, subtreeEnd } from "./model";
+import { type Block, type BlockKind, bodyEnd, innermostAt, subtreeEnd } from "./model";
 import { cursorRun, moveRun, siblingsOf } from "./move";
-import { blockSelection, duplicateRun, runOfSelection, selectBlocks, setBlockSelection, spanOf, vimNormal } from "./selection";
+import { blockSelection, copyRun, duplicateRun, runOfSelection, selectBlocks, setBlockSelection, vimNormal } from "./selection";
 import { modelNear, modelOf, unwrap } from "./transform";
 
 type Command = (view: EditorView) => boolean;
@@ -70,6 +69,8 @@ export function mergeUpChange(state: EditorState, blocks: readonly Block[]): { f
   if (at <= 0) return null;
   const above = blocks[sibs[at - 1]!]!;
   if (!TEXTUAL.has(above.kind)) return null;
+  // Fra i due c'è del testo che non è di un blocco: non se ne va con le righe vuote.
+  if (state.doc.sliceString(above.to, blocks[index]!.from).trim() !== "") return null;
   // Il blocco sopra finisce nel suo ultimo discendente: il testo va lì.
   return { from: above.to, to: blocks[index]!.from };
 }
@@ -158,12 +159,12 @@ function inCode(view: EditorView): boolean {
 /// impostazioni (`indentUnit`, di serie due spazi come nel prototipo), non
 /// il carattere Tab di `insertTab`.
 const codeTab: Command = (view) => {
-  if (!inCode(view)) return false;
+  if (view.state.readOnly || !inCode(view)) return false;
   if (view.state.selection.ranges.some((range) => !range.empty)) return indentMore(view);
   view.dispatch(view.state.update(view.state.replaceSelection(view.state.facet(indentUnit)), { scrollIntoView: true, userEvent: "input" }));
   return true;
 };
-const codeUntab: Command = (view) => (inCode(view) ? indentLess(view) : false);
+const codeUntab: Command = (view) => (!view.state.readOnly && inCode(view) ? indentLess(view) : false);
 
 /// La fine dell'ultima riga non vuota fra `from` e `to`, mai prima di `from`.
 function trimEnd(state: EditorState, from: number, to: number): number {
@@ -183,17 +184,18 @@ const QUOTE_HEAD = /^\s*(?:>[ \t]?)+/;
 export function blockTextSpan(state: EditorState, blocks: readonly Block[], index: number): { from: number; to: number } {
   const block = blocks[index]!;
   const first = state.doc.lineAt(block.from);
+  const to = bodyEnd(state, block);
   if (block.kind === "code") {
     const code = codeTextAt(state, Math.min(block.to, first.to + 1));
     if (code) return code;
     // Un recinto ancora vuoto non ha testo; il codice rientrato è tutto testo.
-    return /^\s*(?:`{3,}|~{3,})/.test(first.text) ? { from: first.to, to: first.to } : { from: block.from, to: block.to };
+    return /^\s*(?:`{3,}|~{3,})/.test(first.text) ? { from: first.to, to: first.to } : { from: block.from, to };
   }
   const parts = block.kind === "details" ? null : unwrap(state, blocks, index);
   if (!parts) return { from: block.from, to: block.to };
   // Le righe proprie finiscono dove comincia il primo figlio.
   const end = subtreeEnd(blocks, index);
-  const ownTo = trimEnd(state, block.from, end > index + 1 ? blocks[index + 1]!.from - 1 : block.to);
+  const ownTo = trimEnd(state, block.from, end > index + 1 ? blocks[index + 1]!.from - 1 : to);
   switch (block.kind) {
     case "heading": {
       const atx = ATX_HEAD.exec(first.text);
@@ -274,9 +276,8 @@ const duplicateBlock: Command = (view) => {
   const run = cursorRun(state, blocks);
   if (!run || blocks[run.first]!.kind === "frontmatter") return false;
   const spec = duplicateRun(state, blocks, run);
-  const span = spanOf(blocks, run);
   const copy = (spec.selection as EditorSelection).main.from;
-  const { place } = copyWithoutIds(state, span.from, span.to);
+  const { place } = copyRun(state, blocks, run);
   const { anchor, head } = state.selection.main;
   view.dispatch({ ...spec, selection: EditorSelection.single(copy + place(anchor), copy + place(head)), effects: [] });
   return true;

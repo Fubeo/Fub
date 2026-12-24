@@ -661,3 +661,12 @@ describe("le formule col puntatore", () => {
     expect(home.childElementCount).toBe(0);
   });
 });
+
+describe("una funzione che somiglia a una cella", () => {
+  it("LOG10( è una funzione, e F4 non la tocca; LOG10 da solo resta una cella", () => {
+    expect(tokenizeFormula("=LOG10(100)").filter((item) => item.kind === "reference")).toEqual([]);
+    expect(tokenizeFormula("=LOG10 (A1)").filter((item) => item.kind === "reference").map((item) => item.text)).toEqual(["A1"]);
+    expect(referenceAt("=LOG10(100)", 3)).toBeNull();
+    expect(referenceAt("=LOG10+1", 3)?.text).toBe("LOG10");
+  });
+});

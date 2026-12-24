@@ -139,6 +139,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Chiudere l'app durante uno snapshot non chiude in ordine nessun vault aperto
 - lieve · Una sveglia di un componente suona tardi se il computer è stato sospeso prima della sua ora, e un intervallo enorme può fermare il thread dei lavori
 - medio · Impostazioni: se il file delle impostazioni del computer si guasta, Fub non lo ripristina da una copia, e da sano lo segnala come scritto da una versione più nuova (`support.rs` legge fino alla versione 1, il file si scrive nella 2).
+- lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; il collegamento di una voce che finisce con del codice va sulla riga di chiusura; un `^id` da solo messo in una colonna perde il collegamento; `^id` su un titolo sottolineato o dopo i `#` di chiusura (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
 
 ## Più avanti
 

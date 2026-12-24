@@ -49,6 +49,7 @@ import { calloutTypeSource, codeLanguageSource, slashMenuExtension, type SlashMe
 import { headingLinkText, noteTargets, pathWithoutExtension } from "./kinds";
 import type { VaultBlockPort } from "./blocks/vault-blocks";
 import { vimNormal } from "./blocks/selection";
+import { ANCHOR_CHAR, ID_AT_END } from "../../../core/section-anchor";
 
 export { headingLinkText };
 
@@ -184,13 +185,14 @@ export function blockContext(before: string): (ContextMatch & { page: string }) 
   const hash = inner.indexOf("#^");
   if (hash === -1) return null;
   const query = inner.slice(hash + 2);
-  if (!/^[A-Za-z0-9-]*$/u.test(query)) return null;
+  if (!ID_TYPED.test(query)) return null;
   return { from: open + 2 + hash + 2, query, page: inner.slice(0, hash) };
 }
 
 /// Quanti caratteri del testo di un blocco accompagnano il suo id.
 const BLOCK_TEXT = 60;
-const BLOCK_ID_AT_END = /(?:^|[ \t])\^([A-Za-z0-9-]+)[ \t]*$/u;
+/// Ciò che si è scritto fin qui di un id.
+const ID_TYPED = new RegExp(`^${ANCHOR_CHAR}*$`, "u");
 const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 
 /// Gli id di blocco di una nota Markdown, nell'ordine in cui compaiono: un
@@ -218,7 +220,7 @@ export function blockIds(markdown: string): BlockOption[] {
       fence = marker;
       continue;
     }
-    const match = BLOCK_ID_AT_END.exec(line);
+    const match = ID_AT_END.exec(line);
     if (match && !seen.has(match[1]!)) {
       seen.add(match[1]!);
       const own = line.slice(0, match.index).trim();
@@ -480,7 +482,7 @@ export function blockSource(blocksOf: NonNullable<CompletionSources["blocksOf"]>
         apply: closed ? block.id : `${block.id}]]`,
         type: "text",
       })),
-      validFor: /^[A-Za-z0-9-]*$/u,
+      validFor: ID_TYPED,
     };
   };
 }

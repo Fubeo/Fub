@@ -3,9 +3,10 @@
 // callout `[!columns]` con un `[!column]` annidato per colonna, da due a
 // quattro, la stessa forma che la Lettura rende in griglia (`render.ts`).
 import { ChangeSet, type ChangeSpec, type EditorState, type TransactionSpec } from "@codemirror/state";
-import { fileText, withLineBreaks } from "../../../line-breaks";
-import { type Block } from "./model";
+import { fileText } from "../../../line-breaks";
+import { type Block, bodyEnd } from "./model";
 import { type BlockRun, siblingsOf } from "./move";
+import { sealed } from "./seams";
 
 export const MAX_COLUMNS = 4;
 
@@ -95,18 +96,19 @@ export function dropAsColumn(state: EditorState, blocks: readonly Block[], run: 
   const doc = state.doc;
   const moving = doc.sliceString(blocks[run.first]!.from, blocks[run.last]!.to);
   const added = column(moving, nl);
-  const hostText = doc.sliceString(host.from, host.to);
+  // L'indirizzo su una riga sua resta sotto tutte le colonne.
+  const body = bodyEnd(state, host);
+  const address = fileText(state, body, host.to);
   let insert: string;
   if (count === null) {
-    const pair = [column(hostText, nl), added];
+    const pair = [column(doc.sliceString(host.from, host.to), nl), added];
     insert = [`> [!columns]`, (side === "left" ? pair.reverse() : pair).join(between(nl))].join(nl);
   } else if (side === "left") {
     // Dopo la riga `> [!columns]`, prima della prima colonna.
     const head = doc.lineAt(host.from);
-    insert = head.text + nl + added + between(nl) + fileText(state, head.to + 1, host.to);
+    insert = head.text + nl + added + (head.to < body ? between(nl) + fileText(state, head.to + 1, body) : "") + address;
   } else {
-    // `hostText` va a capo con "\n" (`sliceString`): prende quelli della nota.
-    insert = withLineBreaks(state, hostText) + between(nl) + added;
+    insert = fileText(state, host.from, body) + between(nl) + added + address;
   }
   // La tratta se ne va con le righe vuote che la separavano dal vicino sopra,
   // o da quello sotto se è la prima.
@@ -114,7 +116,7 @@ export function dropAsColumn(state: EditorState, blocks: readonly Block[], run: 
     ? { from: blocks[sibs[a - 1]!]!.to, to: blocks[run.last]!.to }
     : { from: blocks[run.first]!.from, to: b + 1 < sibs.length ? blocks[sibs[b + 1]!]!.from : blocks[run.last]!.to };
   return {
-    changes: detached(state, [gone, { from: host.from, to: host.to, insert }], host.from, host.to),
+    changes: sealed(state, detached(state, [gone, { from: host.from, to: host.to, insert }], host.from, host.to), "move.drop").changes,
     scrollIntoView: true,
     userEvent: "move.drop",
   };

@@ -195,13 +195,14 @@ export function mathmlHtml(mathml: string): string {
 
 // ── L'incolla nella nota ─────────────────────────────────────────────────────
 
-/// Che cosa entra nella nota da un incolla di `plain` in `pos`: il TeX nudo
-/// dentro una formula, le formule di Fub fuori. `null`: l'incolla segue la
-/// sua strada (`../paste.ts`).
-export function notePaste(state: EditorState, pos: number, plain: string): string | null {
+/// Che cosa entra nella nota da un incolla di `plain` al posto di `[pos, to]`:
+/// il TeX nudo dentro una formula, le formule di Fub fuori. Una selezione che
+/// esce dalla formula ne toglie il `$` di chiusura: lì si è fuori. `null`:
+/// l'incolla segue la sua strada (`../paste.ts`).
+export function notePaste(state: EditorState, pos: number, plain: string, to = pos): string | null {
   if (isStrictlyInsideCode(state, pos)) return null;
   const formula = formulaAt(state, pos);
-  if (formula && pos >= formula.from + formula.dollars && pos <= formula.to - formula.dollars) {
+  if (formula && pos >= formula.from + formula.dollars && to <= formula.to - formula.dollars) {
     const unwrapped = unwrapFormula(plain);
     return unwrapped ? unwrapped.tex : null;
   }
@@ -218,7 +219,8 @@ export const formulaPaste = EditorView.domEventHandlers({
     if (carriedMarkdown(data) !== null) return false;
     const plain = data.getData("text/plain");
     if (!plain) return false;
-    const insert = notePaste(view.state, view.state.selection.main.from, plain.replace(/\r\n?/g, "\n"));
+    const { from, to } = view.state.selection.main;
+    const insert = notePaste(view.state, from, plain.replace(/\r\n?/g, "\n"), to);
     if (insert === null) return false;
     event.preventDefault();
     view.dispatch(view.state.replaceSelection(textLines(insert)), { userEvent: "input.paste" });

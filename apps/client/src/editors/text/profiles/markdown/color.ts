@@ -16,6 +16,7 @@ import { blockGesture } from "./block-gesture";
 import { textEnd } from "./block-id";
 import { openedPair } from "./empty-pair";
 import { textParts } from "./format-toggle";
+import { isStrictlyInsideCode } from "./parser";
 import { liveStrings } from "./strings";
 import { colorClasses } from "./render-inline";
 
@@ -39,7 +40,7 @@ export function colorRange(state: EditorState): { from: number; to: number } | n
   if (!main.empty) {
     // Di una scelta con più blocchi parla il primo (`per-block.ts`).
     const [first] = main.to <= state.doc.lineAt(main.from).to ? [main] : textParts(state, main.from, main.to, true);
-    return first ? inside(state, first.from, first.to) : { from: main.from, to: main.to };
+    return (first && colorPieces(state, first.from, first.to)[0]) ?? null;
   }
   return lineText(state, main.head, main.head);
 }
@@ -63,7 +64,48 @@ function inside(state: EditorState, start: number, end: number): { from: number;
   if (whole && colorClasses(whole[3] ?? whole[4] ?? "") && !whole[5]!.toLowerCase().includes(`</${whole[2]!.toLowerCase()}>`)) {
     return { from: start + whole[1]!.length, to: end - `</${whole[2]}>`.length };
   }
+  // Una scelta da dentro un tratto colorato a dentro un altro prende i loro
+  // tag, o il colore nuovo comincerebbe in uno e finirebbe nell'altro.
+  const open = OPEN_BEFORE.exec(state.doc.sliceString(Math.max(0, start - 120), start));
+  const close = /^<\/(span|mark)>/i.exec(state.doc.sliceString(end, end + 7));
+  if (open && close && !paired(state.doc.sliceString(start, end), open[1]!)) return { from: start - open[0].length, to: end + close[0].length };
   return { from: start, to: end };
+}
+
+/// I tratti di `start`–`end` che un colore può avvolgere. Una scelta che
+/// comincia o finisce dentro un tratto già colorato ne prende un tag solo:
+/// lì si divide, o i tag si incrocerebbero (`<a>…<b>…</a>…</b>`). Nessuno, se
+/// fra i tag ci sono soltanto spazi.
+export function colorPieces(state: EditorState, start: number, end: number): { from: number; to: number }[] {
+  const whole = inside(state, start, end);
+  const text = state.doc.sliceString(start, end);
+  if (whole.from !== start || whole.to !== end || !/<\/?(?:span|mark)\b/i.test(text)) return [whole];
+  const open: { name: string; from: number; to: number }[] = [];
+  const alone: { from: number; to: number }[] = [];
+  for (const tag of text.matchAll(/<(\/?)(span|mark)\b[^>]*>/gi)) {
+    const at = { name: tag[2]!.toLowerCase(), from: start + tag.index, to: start + tag.index + tag[0].length };
+    if (isStrictlyInsideCode(state, at.from)) continue;
+    const pair = tag[1] ? open.map((each) => each.name).lastIndexOf(at.name) : -1;
+    if (!tag[1]) open.push(at);
+    else if (pair < 0) alone.push(at);
+    // Quelli aperti dopo e rimasti senza chiusura sono soli anche loro.
+    else alone.push(...open.splice(pair).slice(1));
+  }
+  const cuts = [...alone, ...open].sort((a, b) => a.from - b.from);
+  return [...cuts, { from: end, to: end }].flatMap((cut, i) => {
+    const from = i === 0 ? start : cuts[i - 1]!.to;
+    return state.doc.sliceString(from, cut.from).trim() ? [inside(state, from, cut.from)] : [];
+  });
+}
+
+/// In `text` ogni tag `name` che si chiude vi si era aperto, e viceversa.
+function paired(text: string, name: string): boolean {
+  let depth = 0;
+  for (const [tag] of text.matchAll(new RegExp(`</?${name}\\b[^>]*>`, "gi"))) {
+    depth += tag[1] === "/" ? -1 : 1;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
 }
 
 const WHOLE = /^(<(span|mark)\s+class\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>)([\s\S]*)<\/\2>$/i;
@@ -84,6 +126,8 @@ function wrapperOf(state: EditorState, from: number, to: number): Wrapper | null
   const name = open[1]!.toLowerCase();
   const closing = `</${name}>`;
   if (state.doc.sliceString(to, to + closing.length).toLowerCase() !== closing) return null;
+  // L'apertura di un tratto e la chiusura di un altro non sono un tag solo.
+  if (!paired(state.doc.sliceString(from, to), name)) return null;
   return {
     open: { from: from - open[0].length, to: from },
     close: { from: to, to: to + closing.length },
@@ -116,8 +160,9 @@ type ColorPlan =
 function colorPlan(state: EditorState, kind: ColorKind, color: ContentColor | null, at?: { from: number; to: number }): ColorPlan | null {
   if (state.readOnly) return null;
   const range = at ?? colorRange(state);
-  // Una riga ancora vuota: c'è da fare solo se c'è un colore da dare.
-  if (!range) return color ? { k: "empty" } : null;
+  // Una riga ancora vuota: c'è da fare solo se c'è un colore da dare. In una
+  // scelta senza testo, niente.
+  if (!range) return color && state.selection.main.empty ? { k: "empty" } : null;
   const wrapper = wrapperOf(state, range.from, range.to);
   const kept = (wrapper?.classes.split(" ") ?? []).filter((each) => !each.startsWith(PREFIX[kind]));
   const classes = colorClasses([...kept, ...(color ? [`${PREFIX[kind]}${color}`] : [])].join(" "));
@@ -128,7 +173,12 @@ function colorPlan(state: EditorState, kind: ColorKind, color: ContentColor | nu
 /// Se `setContentColor` agirebbe qui, senza costruire la transazione.
 export function colorApplies(kind: ColorKind, color: ContentColor | null): (state: EditorState) => boolean {
   // Di più blocchi basta che uno abbia un colore da togliere: lo dice il comando.
-  return (state) => (color === null && state.selection.main.to > state.doc.lineAt(state.selection.main.from).to) || colorPlan(state, kind, color) !== null;
+  return (state) => {
+    const { from, to, empty } = state.selection.main;
+    if (color === null && to > state.doc.lineAt(from).to) return true;
+    if (empty || to > state.doc.lineAt(from).to) return colorPlan(state, kind, color) !== null;
+    return colorPieces(state, from, to).some((piece) => colorPlan(state, kind, color, piece) !== null);
+  };
 }
 
 /// Dà al tratto il colore `color` del testo o del fondo; `null` lo toglie.
@@ -181,12 +231,15 @@ export function setContentColor(kind: ColorKind, color: ContentColor | null, at?
       shift = open.length;
     }
     const main = state.selection.main;
+    // Il cursore resta sulla sua lettera; prima del testo ci entra, dopo le
+    // chiusure resta dopo di loro.
+    const set = state.changes(changes);
     const selection = at ? undefined : main.empty
-      ? EditorSelection.cursor(Math.max(range.from + shift, main.head + shift))
+      ? EditorSelection.cursor(main.head <= range.from ? range.from + shift : set.mapPos(main.head, -1))
       : EditorSelection.range(range.from + shift, range.to + shift);
     const lead = { from: state.doc.lineAt(range.from).from, to: range.to };
     const annotations = blockGesture.of({ kind: "color", lead, ...(color ? {} : { say: liveStrings.t("blocks.colored.none") }) });
-    dispatch(state.update({ changes, selection, effects, userEvent: "input.format", scrollIntoView: true, annotations }));
+    dispatch(state.update({ changes: set, selection, effects, userEvent: "input.format", scrollIntoView: true, annotations }));
     return true;
   };
 }

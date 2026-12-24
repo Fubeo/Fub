@@ -134,3 +134,11 @@ describe("i link della resa", () => {
     expect(Array.from(root.querySelectorAll("h1, h2"), (heading) => heading.id.replace(/^.*?(?=guida|uno)/, ""))).toEqual(["guida", "uno-due-tre", "guida-1"]);
   });
 });
+
+describe("la destinazione di un link", () => {
+  it("un'entità con la `\\` davanti è testo, non un'entità", () => {
+    expect(decodeDestination("?a=\\&amp;b")).toBe("?a=&amp;b");
+    expect(decodeDestination("?a=1&amp;b")).toBe("?a=1&b");
+    expect(decodeDestination("a\\_b&#x41;")).toBe("a_bA");
+  });
+});

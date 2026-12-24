@@ -451,3 +451,38 @@ describe("le azioni con gli argomenti dei comandi rapidi", () => {
     expect(action("markdown.table").withParams?.({})).toBe(action("markdown.table").run);
   });
 });
+
+describe("il testo che un'azione non deve toccare", () => {
+  it("il collegamento dentro un wikilink o un incorporamento non fa niente", () => {
+    expect(run("markdown.link", "Vedi [[No|ta]] ora")).toBe("Vedi [[No|ta]] ora");
+    expect(run("markdown.link", "![[No|ta]]")).toBe("![[No|ta]]");
+  });
+
+  it("il blocco di codice col linguaggio lascia scelto il testo, non il linguaggio", () => {
+    const state = mk("‹hello›");
+    let tr: Transaction | null = null;
+    action("markdown.codeblock").withParams!({ language: "python" })!({ state, dispatch: (made) => { tr = made; } });
+    expect(show((tr as unknown as Transaction).state)).toBe("```python\n‹hello›\n```");
+  });
+
+  it("il diagramma da modello sotto una citazione non porta i suoi segni nel recinto", async () => {
+    await loadDiagramTemplates();
+    const state = mk("> testo|");
+    let tr: Transaction | null = null;
+    action("markdown.diagram").withParams!({ template: "flowchart" })!({ state, dispatch: (made) => { tr = made; } });
+    const doc = (tr as unknown as Transaction).state.doc.toString();
+    expect(doc).toMatch(/^> testo\n```mermaid\nflowchart/);
+    expect(doc.split("\n").slice(1).filter((line) => line.startsWith(">"))).toEqual([]);
+  });
+
+  it("la nota a piè di pagina in fondo alla nota ha la definizione staccata dal richiamo", () => {
+    expect(run("markdown.footnote", "|")).toBe("[^1]\n\n[^1]: |");
+    expect(run("markdown.footnote", "Testo\n\n|")).toBe("Testo\n\n[^1]\n\n[^1]: |");
+    expect(run("markdown.footnote", "Te|sto\n")).toBe("Te[^1]sto\n\n[^1]: |");
+  });
+
+  it("«Togli la formattazione» vale su ogni riga scelta, e non nel codice né nei commenti", () => {
+    expect(run("markdown.clear", "‹==uno==\n==due==\n%%tre%%›")).toBe("‹uno\ndue\ntre›");
+    expect(run("markdown.clear", "‹a `==foo==` b\nc›")).toBe("‹a ==foo== b\nc›");
+  });
+});

@@ -160,3 +160,10 @@ describe("dove si è", () => {
     expect(holesOf(mapFormula("\\frac{a}{b}"))).toEqual([]);
   });
 });
+
+describe("`\\verb*`", () => {
+  it("si ferma al suo secondo segno: il resto della formula ha i suoi punti", () => {
+    const tex = "\\verb*|a{b| + x";
+    expect(stopsOf(mapFormula(tex))).toEqual([0, tex.indexOf("+"), tex.indexOf("x"), tex.length]);
+  });
+});

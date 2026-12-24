@@ -3,7 +3,7 @@
 // numerate sorelle che seguono riprendono la sequenza dal numero d'inizio
 // della tratta, nella stessa transazione, e cambiano soltanto le cifre che
 // cambiano. Il delimitatore (`.` o `)`) resta quello di ogni voce.
-import { EditorState, type ChangeSpec, type Text, type Transaction } from "@codemirror/state";
+import { type ChangeSet, EditorState, type ChangeSpec, type Text, Transaction } from "@codemirror/state";
 import { listItem, type ListEntry } from "../../../../rules/syntax";
 import { smartLists } from "../../smart-lists";
 
@@ -73,11 +73,11 @@ export function renumberChanges(doc: Text, lines: Iterable<{ line: number; head?
 /// Se ciò che resta della tratta `run` conta ancora dalla sua prima voce: una
 /// voce è rimasta, col numero che le veniva da lì. Tolta la tratta intera, o
 /// fino a dove i numeri ricominciano, segue un altro elenco, che tiene i suoi.
-function goesOn(tr: Transaction, run: readonly { line: number; item: ListEntry }[]): boolean {
+function goesOn(old: Text, changes: ChangeSet, run: readonly { line: number; item: ListEntry }[]): boolean {
   const gone: { from: number; to: number }[] = [];
-  tr.changes.iterChangedRanges((from, to) => gone.push({ from, to }));
+  changes.iterChangedRanges((from, to) => gone.push({ from, to }));
   const left = run.findIndex(({ line, item }) => {
-    const row = tr.startState.doc.line(line);
+    const row = old.line(line);
     const start = item.quote.length + item.indent.length;
     const to = row.from + row.text.indexOf(item.bullet, start) + 1;
     return !gone.some((range) => range.from <= row.from + start && range.to >= to);
@@ -87,18 +87,25 @@ function goesOn(tr: Transaction, run: readonly { line: number; item: ListEntry }
 
 const RENUMBERED = ["delete", "move", "input.drop", "input.paste"];
 
+/// Le modifiche che la rinumerazione aggiunge a `changes`, sul documento nuovo
+/// `doc`: nessuna se l'evento non la chiede o gli elenchi non sono intelligenti.
+export function renumbering(state: EditorState, changes: ChangeSet, doc: Text, userEvent: string): ChangeSpec[] {
+  const is = (event: string) => userEvent === event || userEvent.startsWith(`${event}.`);
+  if (!RENUMBERED.some(is) || !state.facet(smartLists)) return [];
+  const old = state.doc;
+  const lines: { line: number; head?: ListEntry }[] = [];
+  changes.iterChangedRanges((fromA, _ta, fromB, toB) => {
+    const run = runOf(old, old.lineAt(fromA).number);
+    const head = run && ((toB > fromB && is("move")) || goesOn(old, changes, run)) ? run[0]!.item : undefined;
+    for (let n = doc.lineAt(fromB).number; n <= doc.lineAt(toB).number; n++) lines.push({ line: n, head });
+  });
+  return renumberChanges(doc, lines);
+}
+
 /// Dopo una cancellazione o uno spostamento di righe, le voci che seguono si
 /// rinumerano nella stessa transazione.
 export const renumberLists = EditorState.transactionFilter.of((tr: Transaction) => {
-  if (!tr.docChanged || !RENUMBERED.some((event) => tr.isUserEvent(event)) || !tr.startState.facet(smartLists)) return tr;
-  const doc = tr.newDoc;
-  const old = tr.startState.doc;
-  const lines: { line: number; head?: ListEntry }[] = [];
-  tr.changes.iterChangedRanges((fromA, _ta, fromB, toB) => {
-    const run = runOf(old, old.lineAt(fromA).number);
-    const head = run && ((toB > fromB && tr.isUserEvent("move")) || goesOn(tr, run)) ? run[0]!.item : undefined;
-    for (let n = doc.lineAt(fromB).number; n <= doc.lineAt(toB).number; n++) lines.push({ line: n, head });
-  });
-  const changes = renumberChanges(doc, lines);
+  if (!tr.docChanged) return tr;
+  const changes = renumbering(tr.startState, tr.changes, tr.newDoc, tr.annotation(Transaction.userEvent) ?? "");
   return changes.length ? [tr, { changes, sequential: true }] : tr;
 });

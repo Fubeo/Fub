@@ -37,6 +37,7 @@ import { calloutMark, fixedLine } from "./text-parts";
 import { signsHidden } from "../../live-reveal";
 import { type CursorElement, elementMarksAt, HTML_TWIN, type ElementMarks } from "./cursor-elements";
 import { emptyPairsOf, heldPairAt, openedPair, type EmptyPair } from "./empty-pair";
+import { ID_AT_END } from "../../../core/section-anchor";
 
 export type FormatElement = "strong" | "em" | "strike" | "underline" | "sup" | "sub" | "highlight";
 
@@ -1001,8 +1002,8 @@ export function* textParts(state: EditorState, from: number, to: number, flows: 
       last = fixed.last;
       for (const cell of fixed.cells) if (cell.from < to && at < cell.to) yield* trimmed(Math.max(at, cell.from), Math.min(to, cell.to));
     } else {
-      const id = /(?:^|[ \t]+)\^[A-Za-z0-9-]+[ \t]*$/.exec(last.text);
-      const end = Math.min(to, id ? last.from + id.index : last.to);
+      const id = ID_AT_END.exec(last.text);
+      const end = Math.min(to, id ? last.from + last.text.slice(0, id.index).trimEnd().length : last.to);
       if (start < end) {
         const marks = last === line || flows && holds(start, end) ? [{ from: start, to: end }] : byLine(doc, start, end);
         for (const part of marks) yield* trimmed(part.from, part.to);

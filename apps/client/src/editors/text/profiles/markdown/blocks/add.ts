@@ -21,7 +21,8 @@ function isList(block: Block): boolean {
 }
 
 /// La riga nuova che «+» aggiunge sotto il blocco: una voce sorella per una
-/// voce, un paragrafo vuoto altrimenti. Ridà la modifica e dove va il cursore.
+/// voce, un paragrafo vuoto altrimenti, staccato anche da ciò che gli finisce
+/// sotto. Ridà la modifica e dove va il cursore.
 export function addBelow(state: EditorState, blocks: readonly Block[], index: number): AddedBlock {
   const block = blocks[index]!;
   const end = block.to;
@@ -36,7 +37,8 @@ export function addBelow(state: EditorState, blocks: readonly Block[], index: nu
   }
   const indent = /^\s*/.exec(first)![0];
   const insert = `\n\n${block.depth > 0 ? indent : ""}`;
-  return { changes: { from: end, insert: withLineBreaks(state, insert) }, cursor: end + insert.length };
+  const below = end < state.doc.length ? state.doc.lineAt(end + 1).text.trim() : "";
+  return { changes: { from: end, insert: withLineBreaks(state, below === "" ? insert : `${insert}\n`) }, cursor: end + insert.length };
 }
 
 /// La riga nuova che Alt+«+» aggiunge sopra il blocco. Una voce prende una

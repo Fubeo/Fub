@@ -1555,10 +1555,10 @@ export class LiveCards {
     const boards = this.host.boards;
     const path = card.path;
     if (!boards || path === null || !this.canAnnotate(card)) return false;
-    const kit = await this.host.port.load().catch(() => null);
-    if (!kit?.annotationBoard || card.destroyed) return false;
     this.#annotating = true;
     try {
+      const kit = await this.host.port.load().catch(() => null);
+      if (!kit?.annotationBoard || card.destroyed) return false;
       const body = card.root.querySelector<HTMLElement>(".live-card-body");
       const width = Math.round(body?.clientWidth || card.root.clientWidth || 640);
       const height = Math.round(body?.clientHeight || 400);

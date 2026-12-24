@@ -176,6 +176,9 @@ dopo l'ultima battuta.
   finestra perde il focus o si nasconde e quando gli appunti hanno un altro
   testo, così un commento non si attacca mai a un testo copiato da un'altra
   app.
+- Taglia del tasto destro toglie il testo che ha messo negli appunti, anche se
+  mentre si scrivevano si è scelto altro; se in quel momento la nota è
+  cambiata non toglie niente.
 - Un taglio mostra un avviso solo, quello del taglio; Canc e Backspace quello
   del commento tolto.
 - L'HTML che va verso altre app è quello della Lettura: niente segni, niente

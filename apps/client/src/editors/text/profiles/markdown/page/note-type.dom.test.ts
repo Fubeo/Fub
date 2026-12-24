@@ -165,6 +165,22 @@ describe("il tipo nella testata", () => {
     expect(notify).toHaveBeenCalledWith("Non ho potuto leggere i tipi del vault: si è verificato un problema imprevisto", "guasto");
   });
 
+  it("due clic mentre l'elenco arriva aprono un riquadro solo, che resta quando la testata cambia", async () => {
+    let answer = (): void => {};
+    const waiting = new Promise<void>((resolve) => { answer = resolve; });
+    const view = mount("---\ntipo: \"[[Tipi/Romanzo]]\"\n---\nTesto", {}, { listTypes: () => waiting.then(() => TYPES) });
+    const button = view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-type-notice button")!;
+    button.click();
+    button.click();
+    answer();
+    await settle();
+    expect(document.querySelectorAll(".note-type-popover")).toHaveLength(1);
+    // Con un riquadro aperto la testata non si rifà: rifarla lo chiuderebbe.
+    view.dispatch({ changes: { from: 4, insert: "anno: 1965\n" } });
+    await settle();
+    expect(document.querySelectorAll(".note-type-popover")).toHaveLength(1);
+  });
+
   it("«Scegli il tipo» scrive il link e le proprietà che mancano, senza togliere niente, in un passo d'annullamento", async () => {
     const doc = "---\ntipo: \"[[Tipi/Romanzo]]\"\nautore: Herbert\n---\nTesto";
     const view = mount(doc, {});

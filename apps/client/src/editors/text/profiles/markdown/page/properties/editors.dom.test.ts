@@ -634,6 +634,22 @@ describe("la Relazione (T35)", () => {
     expect(text(view)).toBe("---\nlibri: [\"[[Libri/Dune]]\", \"[[Libri/Solaris]]\"]\n---\nTesto");
   });
 
+  it("con un conflitto da risolvere, cercare un'altra nota non toglie «Scrivi la mia»", async () => {
+    const { view } = mount("---\nlibri: [\"[[Libri/Dune]]\"]\n---\n", { propertyTypes: () => types, relations: port() });
+    valueOf(view, "libri").click();
+    await settle();
+    const doc = text(view);
+    view.dispatch({ changes: { from: doc.indexOf("Dune"), to: doc.indexOf("Dune") + 4, insert: "Ubik" } });
+    options().find((element) => element.textContent?.includes("Solaris"))!.click();
+    const note = popover().querySelector<HTMLElement>(".cm-fub-prop-note")!;
+    expect(note.querySelector(".cm-fub-prop-note-action")).not.toBeNull();
+    type(popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!, "ub");
+    await settle();
+    expect(note.hidden).toBe(false);
+    note.querySelector<HTMLElement>(".cm-fub-prop-note-action")!.click();
+    expect(text(view)).toBe("---\nlibri: [\"[[Libri/Dune]]\", \"[[Libri/Solaris]]\"]\n---\n");
+  });
+
   it("col puntatore: un clic toglie una nota legata; un nome che non c'è si crea e si lega", async () => {
     const { view } = mount("---\nlibri: [\"[[Libri/Dune]]\", \"[[Libri/Ubik]]\"]\n---\n", { propertyTypes: () => types, relations: port() });
     valueOf(view, "libri").click();
@@ -1025,6 +1041,25 @@ describe("Selezione e Stato: l'editor delle opzioni (prototipo, `propEditor`, pa
     expect(popover().querySelector(".cm-fub-prop-note")!.textContent).toContain("ora vale «In corso»");
     expect(rows().find((element) => element.textContent === "✓Annullato")!.getAttribute("aria-selected")).toBe("true");
     popover().querySelector<HTMLElement>(".cm-fub-prop-note-action")!.click();
+    expect(text(view)).toBe("---\nstato: Annullato\n---\n");
+  });
+
+  it("con un conflitto da risolvere, cercare o creare senza riuscirci non toglie «Scrivi la mia»", async () => {
+    const addPropertyOption = async (): Promise<string | null> => "il registro è pieno";
+    const { view } = mount("---\nstato: Fatto\n---\n", { propertyTypes: registry, addPropertyOption });
+    valueOf(view, "stato").click();
+    view.dispatch({ changes: { from: 11, to: 16, insert: "In corso" } });
+    rows().find((element) => element.textContent?.endsWith("Annullato"))!.click();
+    const note = () => popover().querySelector<HTMLElement>(".cm-fub-prop-note")!;
+    type(search(), "Rivista");
+    expect(note().hidden).toBe(false);
+    expect(note().textContent).toContain("ora vale «In corso»");
+    key(search(), "Enter");
+    await vi.waitFor(() => expect(note().textContent).toContain("il registro è pieno"));
+    expect(note().textContent).toContain("ora vale «In corso»");
+    type(search(), "");
+    expect(note().textContent).not.toContain("il registro è pieno");
+    note().querySelector<HTMLElement>(".cm-fub-prop-note-action")!.click();
     expect(text(view)).toBe("---\nstato: Annullato\n---\n");
   });
 

@@ -150,4 +150,37 @@ describe("gli appunti che rispondono tardi", () => {
       }
     }
   });
+
+  it("«Taglia» toglie il testo che ha copiato, anche se nel frattempo se ne è scelto un altro", async () => {
+    let answer = (): void => {};
+    const waiting = new Promise<void>((resolve) => { answer = resolve; });
+    const undeclare = declareClipboard(() => waiting, { read: async () => [], write: () => waiting, supports: () => true });
+    try {
+      const { ed, menuAt } = editor();
+      menuAt("due parole", 0, 3)!.clipboard!.run("cut");
+      EditorView.findFromDOM(document.body)!.dispatch({ selection: { anchor: 4, head: 10 } });
+      answer();
+      await vi.waitFor(() => expect(ed.buffer.getDoc()).not.toBe("due parole"));
+      expect(ed.buffer.getDoc()).toBe(" parole");
+    } finally {
+      undeclare();
+    }
+  });
+
+  it("«Taglia» non toglie niente se il testo è cambiato mentre gli appunti rispondevano", async () => {
+    let answer = (): void => {};
+    const waiting = new Promise<void>((resolve) => { answer = resolve; });
+    const undeclare = declareClipboard(() => waiting, { read: async () => [], write: () => waiting, supports: () => true });
+    try {
+      const { ed, menuAt } = editor();
+      menuAt("due parole", 0, 3)!.clipboard!.run("cut");
+      // Il testo cresce altrove: la scelta è ancora lì, sulle stesse lettere.
+      EditorView.findFromDOM(document.body)!.dispatch({ changes: { from: 10, insert: ", e altro" } });
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(ed.buffer.getDoc()).toBe("due parole, e altro");
+    } finally {
+      undeclare();
+    }
+  });
 });

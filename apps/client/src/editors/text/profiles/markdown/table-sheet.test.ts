@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { state } from "../../../../state/store";
 import { parseTable } from "./table-model";
 import type { CellReading, CellValuePort } from "./cell-value";
 import { cellsOrigin, FUB_CELLS_TYPE, rememberCellsCopy } from "./cells-clipboard";
@@ -162,5 +163,32 @@ describe("detachedTable", () => {
     expect(await detachedTable(port(null), "Conti", "Nota.md", "A1:B2", "it")).toEqual({ failed: expect.stringContaining("non è nel vault") });
     expect(await detachedTable(port("Conti.xlsx", true), "Conti", "Nota.md", "A1:B2", "it")).toEqual({ failed: expect.stringContaining("non ha più") });
     expect(await detachedTable(port("Conti.xlsx"), "Conti", "Nota.md", "Grafico", "it")).toEqual({ failed: expect.stringContaining("intervallo") });
+  });
+});
+
+describe("le parentesi del formato contabile", () => {
+  it("ci sono con la valuta fuori come con la valuta dentro", () => {
+    for (const [text, look] of [
+      ["$(1.200)", { number: -1200, parens: true, currency: "$", currency_after: false }],
+      ["(1.200) €", { number: -1200, parens: true, currency: "€", currency_after: true, currency_spaced: true }],
+      ["($1.200)", { number: -1200, parens: true, currency: "$" }],
+    ] as const) expect(readNumberLook(text, "it"), text).toMatchObject(look);
+  });
+});
+
+describe("l'ultima copia da un foglio", () => {
+  it("vale soltanto nel vault da cui viene", () => {
+    const origin = { doc: "Conti.xlsx", sheet: "Foglio1", range: "A1:B2" };
+    const pasted = { getData: (type: string) => type === "text/plain" ? "a\tb" : "" };
+    const before = state.vaultRoot;
+    try {
+      state.vaultRoot = "/prova/uno";
+      rememberCellsCopy("a\tb", origin);
+      expect(cellsOrigin(pasted)).toEqual(origin);
+      state.vaultRoot = "/prova/due";
+      expect(cellsOrigin(pasted)).toBeNull();
+    } finally {
+      state.vaultRoot = before;
+    }
   });
 });

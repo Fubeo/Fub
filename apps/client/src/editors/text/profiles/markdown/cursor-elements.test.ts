@@ -61,3 +61,11 @@ describe("gli elementi del cursore", () => {
     expect(names(mainElements(current))).toEqual(["em"]);
   });
 });
+
+describe("i segni scritti dentro il codice", () => {
+  it("sono testo: è premuto soltanto il codice, non una coppia che lo contiene", () => {
+    expect(names(mainElements(state("a `==foo==` b", [[7]])))).toEqual(["code"]);
+    expect(names(mainElements(state("a `%%foo%%` b", [[7]])))).toEqual(["code"]);
+    expect(names(mainElements(state("a ==b `c` d== e", [[5]])))).toEqual(["highlight"]);
+  });
+});

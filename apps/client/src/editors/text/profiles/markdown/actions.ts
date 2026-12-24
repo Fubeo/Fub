@@ -34,7 +34,7 @@ import {
 } from "./cursor-elements";
 import { pairElementsAt } from "./empty-pair";
 import { addProperty, canMoveProperty, moveProperty } from "./properties";
-import { colorApplies, colorsAt, CONTENT_COLORS, setContentColor } from "./color";
+import { colorApplies, colorPieces, colorsAt, CONTENT_COLORS, setContentColor } from "./color";
 import {
   dedentListItem,
   deleteTableColumn,
@@ -620,9 +620,12 @@ function codeBlockIn(language: string): StateCommand {
     if (!toggleCodeBlock({ state, dispatch: (tr) => { made = tr; } }) || !made) return false;
     const tr = made as Transaction;
     const fence = enclosingCodeFence(tr.state);
-    dispatch(fence
-      ? state.update({ changes: tr.changes.compose(tr.state.changes({ from: fence.open.to, insert: language })), selection: tr.selection, scrollIntoView: true, userEvent: "input" })
-      : tr);
+    if (!fence) {
+      dispatch(tr);
+      return true;
+    }
+    const named = tr.state.changes({ from: fence.open.to, insert: language });
+    dispatch(state.update({ changes: tr.changes.compose(named), selection: tr.newSelection.map(named, 1), scrollIntoView: true, userEvent: "input" }));
     return true;
   };
 }
@@ -754,9 +757,12 @@ function given(params: Readonly<Record<string, unknown>>): boolean {
 
 /// Il link: la selezione ne diventa il testo, o l'indirizzo se lo è già; il
 /// cursore finisce dove resta da scrivere. Dentro un link lo toglie, e resta
-/// il testo.
+/// il testo. Un wikilink e un incorporamento sono già un collegamento, e non
+/// di questa forma: lì non c'è niente da fare.
 const toggleLink: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false;
+  const here = mainElements(state);
+  if (here.has("wikilink") || here.has("embed")) return false;
   const link = enclosing(state, LINK);
   if (link) {
     const marks = link.getChildren("LinkMark");
@@ -852,8 +858,8 @@ function diagramOf(id: string): StateCommand | null {
     const nl = "\n";
     const blank = line.text.trim() === "";
     const before = blank ? "" : nl;
-    const indent = /^[\s>]*/.exec(line.text)![0];
-    const body = templateText(template, t("slash.locale").slice(0, 2), indent);
+    // Il recinto sta a filo del margine, come quello vuoto: anche il corpo.
+    const body = templateText(template, t("slash.locale").slice(0, 2), "");
     const open = "```mermaid";
     const at = blank ? line.from : line.to;
     const insert = `${before}${open}${nl}${body}${nl}\`\`\``;
@@ -899,11 +905,14 @@ const insertFootnote: StateCommand = ({ state, dispatch }) => {
   let n = 1;
   while (used.has(String(n))) n += 1;
   const reference = `[^${n}]`;
-  // `text` va a capo con "\n", come le posizioni del documento.
+  // `text` va a capo con "\n", come le posizioni del documento. La riga vuota
+  // davanti alla definizione si conta col richiamo già scritto: in fondo alla
+  // nota sta lui sull'ultima riga.
   const nl = "\n";
-  const tail = text.endsWith(`${nl}${nl}`) || text === "" ? "" : text.endsWith(nl) ? nl : `${nl}${nl}`;
-  const definition = `${tail}${reference}: `;
   const at = state.selection.main.to;
+  const called = `${text.slice(0, at)}${reference}${text.slice(at)}`;
+  const tail = called.endsWith(`${nl}${nl}`) ? "" : called.endsWith(nl) ? nl : `${nl}${nl}`;
+  const definition = `${tail}${reference}: `;
   dispatch(state.update({
     changes: [{ from: at, insert: reference }, { from: state.doc.length, insert: withLineBreaks(state, definition) }],
     selection: EditorSelection.cursor(state.doc.length + reference.length + definition.length),
@@ -1089,20 +1098,22 @@ const clearFormatting: StateCommand = ({ state, dispatch }) => {
         },
       });
     }
-    // `==` e `%%` sulla riga: stessi due casi.
-    const line = state.doc.lineAt(range.from);
-    if (range.to <= line.to) {
+    // `==` e `%%`, che l'albero non conosce, riga per riga: stessi due casi.
+    // Nel codice sono testo, e in `{==passo==}` sono di un commento.
+    for (let line = state.doc.lineAt(range.from); ; line = state.doc.line(line.number + 1)) {
       for (const pattern of [HIGHLIGHT_PAIR, COMMENT_PAIR]) {
         for (const match of line.text.matchAll(pattern)) {
           const from = line.from + match.index;
           const to = from + match[0].length;
           const contains = from <= range.from && range.to <= to;
           const within = range.from <= from && to <= range.to;
-          if (!(contains || within) || seen.has(from)) continue;
+          if (!(contains || within) || seen.has(from) || isStrictlyInsideCode(state, from + 1)) continue;
+          if (state.doc.sliceString(Math.max(0, from - 1), from) === "{" && state.doc.sliceString(to, to + 1) === "}") continue;
           seen.add(from);
           specs.push({ from, to: from + 2 }, { from: to - 2, to });
         }
       }
+      if (line.to >= range.to) break;
     }
   }
   specs.sort((a, b) => a.from - b.from);
@@ -1131,7 +1142,7 @@ function colorActions(): [string, MarkdownAction][] {
   for (const [kind, prefix] of [["text", "markdown.color"], ["fill", "markdown.background"]] as const) {
     for (const color of [null, ...CONTENT_COLORS]) {
       entries.push([`${prefix}.${color ?? "default"}`, {
-        run: perBlock(setContentColor(kind, color)),
+        run: perBlock(setContentColor(kind, color), true, colorPieces),
         active: (state) => colorsAt(state)[kind] === color,
         applicable: colorApplies(kind, color),
         prose: true,

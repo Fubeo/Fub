@@ -32,8 +32,6 @@ import {
   annotationBoardStem,
   CARD_MAX_HEIGHT,
   CARD_MIN_HEIGHT,
-  extractEmbedAt,
-  sheetExcerptPart,
   type LiveCardBoards,
   type LiveCardKit,
   type LiveCardsPort,
@@ -41,7 +39,7 @@ import {
 import type { CardContext, CardKind, CardMode, CardRenderer, CardView } from "../../../core/cards/contract";
 import { blockAt, markdownBlockGroup, sheetCardGroup, type BlockGroupHost } from "./block-groups";
 import { mountMarkdown } from "./mount";
-import { embedSize, pdfPassage } from "./media";
+import { embedSize } from "./media";
 import { removeColumnAt } from "./callout";
 import { blockModel } from "./blocks/model";
 import { pdfCardRenderer } from "../../../core/cards/kinds/pdf";
@@ -1191,61 +1189,6 @@ describe("la scheda PDF nella nota (T45)", () => {
 
 // --- Gli estratti e «Annota» (E25, T49) --------------------------------------
 
-describe("gli estratti: la parte dell'embed", () => {
-  it("un passo di PDF si legge come lo scrive Obsidian, col colore o senza", () => {
-    expect(pdfPassage("#page=2&selection=4,0,4,163")).toEqual({ page: 2, selection: "4,0,4,163" });
-    expect(pdfPassage("#page=12&selection=1,2,3,4&color=yellow")).toEqual({ page: 12, selection: "1,2,3,4" });
-    expect(pdfPassage("#page=2")).toBeNull();
-    expect(pdfPassage("#selection=4,0,4,163")).toBeNull();
-    expect(pdfPassage("#page=0&selection=4,0,4,163")).toBeNull();
-    expect(pdfPassage("#page=2&selection=4,0")).toBeNull();
-    expect(pdfPassage("#page=2&selection=4,0,4,163&altro=1")).toBeNull();
-    expect(pdfPassage("#Budget!A1")).toBeNull();
-    expect(pdfPassage(null)).toBeNull();
-    expect(liveCardPart("#page=2&selection=4,0,4,163")).toBe("p. 2 · un passo");
-  });
-
-  it("un estratto di foglio si scrive come in una formula; ciò che romperebbe il collegamento no", () => {
-    expect(sheetExcerptPart("Budget", "B2:C4")).toBe("Budget!B2:C4");
-    expect(sheetExcerptPart("Budget", "$b$2:$c$4")).toBe("Budget!B2:C4");
-    expect(sheetExcerptPart("Conti 2025", "A1")).toBe("'Conti 2025'!A1");
-    expect(sheetExcerptPart("L'anno", "A1")).toBe("'L''anno'!A1");
-    // Un nome che sembra una cella va fra apici.
-    expect(sheetExcerptPart("A1", "B2")).toBe("'A1'!B2");
-    expect(sheetExcerptPart("Conti#2", "A1")).toBeNull();
-    expect(sheetExcerptPart("Conti|2", "A1")).toBeNull();
-    expect(sheetExcerptPart("Budget", "Totali")).toBeNull();
-    expect(sheetExcerptPart("", "A1")).toBeNull();
-  });
-
-  it("«Estrai» scrive sotto la scheda, staccato da righe vuote; dentro un riquadro, sotto il riquadro", () => {
-    const at = (doc: string, line: number, part: string): string => {
-      const state = mdState(doc);
-      // L'embed dove sta nella riga, anche dentro un riquadro `>`.
-      const row = state.doc.line(line);
-      const range = { from: row.from + row.text.indexOf("![["), to: row.from + row.text.lastIndexOf("]]") + 2 };
-      return applied(state, extractEmbedAt(state, range, part));
-    };
-    expect(at("![[Conti.xlsx#Budget]]\n\nDopo\n", 1, "Budget!B2:C4"))
-      .toBe("![[Conti.xlsx#Budget]]\n\n![[Conti.xlsx#Budget!B2:C4]]\n\nDopo\n");
-    expect(at("![[Conti.xlsx|640x300]]\nDopo", 1, "'Conti 2025'!A1"))
-      .toBe("![[Conti.xlsx|640x300]]\n\n![[Conti.xlsx#'Conti 2025'!A1]]\n\nDopo");
-    expect(at("Prima\n\n![[Archivio/Conti.xlsx]]", 3, "A1:B2"))
-      .toBe("Prima\n\n![[Archivio/Conti.xlsx]]\n\n![[Archivio/Conti.xlsx#A1:B2]]");
-    // Un estratto di un estratto: un altro intervallo dello stesso file.
-    expect(at("![[Conti.xlsx#Budget!A1:E7]]\n", 1, "Budget!B2:C3"))
-      .toBe("![[Conti.xlsx#Budget!A1:E7]]\n\n![[Conti.xlsx#Budget!B2:C3]]\n");
-    // Nelle colonne (T42) l'estratto va sotto il riquadro, non dentro.
-    const columns = "> [!columns]\n> ![[Conti.xlsx]]\n>\n> ![[A.pdf]]\n\nDopo";
-    expect(at(columns, 2, "Conti!A1"))
-      .toBe("> [!columns]\n> ![[Conti.xlsx]]\n>\n> ![[A.pdf]]\n\n![[Conti.xlsx#Conti!A1]]\n\nDopo");
-    const state = mdState("![[Conti.xlsx]]");
-    const range = embedRangeAtLine(state, 0)!;
-    expect(extractEmbedAt(state, range, "Bud|get!A1")).toBeNull();
-    expect(extractEmbedAt(state, { from: 0, to: 4 }, "A1")).toBeNull();
-  });
-});
-
 describe("«Estrai» sulla scheda (T49)", () => {
   it("dal foglio attivo scrive l'estratto delle celle scelte sotto la scheda, in un passo d'annullamento", async () => {
     const doc = "Testo\n\n![[Conti.xlsx]]\n\nFine\n";
@@ -1423,6 +1366,17 @@ describe("«Annota» (T49)", () => {
     // Annullare toglie la zona dalla nota (la lavagna resta, come dopo il «/»).
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(before);
+  });
+
+  it("chiesta due volte mentre i pezzi si caricano crea una lavagna sola", async () => {
+    const { boards } = boardsOver();
+    const create = vi.spyOn(boards, "create");
+    const { view, cards } = rig("Testo\n\n![[Contratto.pdf]]\n", { boards, annotationBoard: board });
+    await settle();
+    const found = cards.find(view, view.state.doc.line(3).from)!;
+    const done = await Promise.all([cards.annotate(found), cards.annotate(found)]);
+    expect(done).toEqual([true, false]);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("un nome preso fa scegliere il seguente; una lavagna che non si crea lascia la nota com'era", async () => {

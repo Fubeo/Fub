@@ -18,6 +18,7 @@ import { liveStrings } from "../strings";
 import type { Block } from "./model";
 import { type BlockRun, headingText, type MoveSpec, moveSiblings, pinnedFirst, siblingsOf } from "./move";
 import { fileText } from "../../../line-breaks";
+import { ID_AT_END } from "../../../../core/section-anchor";
 
 /// Un posto fuori dalla colonna dove il blocco in mano può cadere.
 export interface DropTarget {
@@ -80,7 +81,7 @@ function headingAt(state: EditorState, blocks: readonly Block[], at: number, tit
 /// per nome: la prova che conta resta la riga dello span.
 export function headingPlainText(state: EditorState, block: Block): string {
   return headingText(state, block)
-    .replace(/\s+\^[A-Za-z0-9][A-Za-z0-9_-]*\s*$/, "")
+    .replace(ID_AT_END, "")
     .replace(/!?\[\[[^\]|]*\|([^\]]*)\]\]/g, "$1")
     .replace(/!?\[\[([^\]]*)\]\]/g, "$1")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
