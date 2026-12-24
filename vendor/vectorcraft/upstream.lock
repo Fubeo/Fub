@@ -55,6 +55,10 @@ sha256 = "sha256:c9d5713d74f0cc4717b8b9b4e402917087f2ba92ec6d2291f25c43a985f5bc2
 path = "patches/0012-rientro-con-i-fori.patch"
 sha256 = "sha256:ba70e9f1c989242499b25b660bc320ea8dbeb90b429922d95fa60f53cd0c931f"
 
+[[patch]]
+path = "patches/0013-spruzzo-e-blocchi.patch"
+sha256 = "sha256:38838e56c7b94db9cc3cca277729b95b19ba0a0d79bcac7faed688b007243800"
+
 [[file]]
 path = "ASSETS.md"
 upstream = "sha256:2417b03b20596fb6d2b266c5acb2d31c1dd33a4922f1db49b4979f6d23975eaa"
@@ -1216,6 +1220,7 @@ upstream = "sha256:9c650129da91be7817976a9642ae62d31fe3f2bd119303a18992577d3ce0d
 [[file]]
 path = "crates/engine/src/cmd/brushsym/symbols.rs"
 upstream = "sha256:31161fcd35d9a35ae6303ede59f057f830acab6b8f2f4de58e3a63e81fb89330"
+result = "sha256:747ec5b62c5a5e344f92a764314e3ac880a3f94566dd5d21b74b215ca29897cf"
 
 [[file]]
 path = "crates/engine/src/cmd/buildcmds.rs"
@@ -2303,7 +2308,7 @@ upstream = "sha256:58aafffcf9f11a728a21404a04b0e425d77b204cbdc3926dd1bf32f480999
 [[file]]
 path = "crates/engine/src/tests/brushsym.rs"
 upstream = "sha256:01327db0b0b3d67bd1bc93ea925cbfb6014a90d77bb59ea1f54ed66a4406b8d1"
-result = "sha256:0f50b8d607fa72e0719d096290c502e6d1ff650d5e8c6c68f9d985e174673b7c"
+result = "sha256:184a3f29eda9da8d9adf402e715360c9dddacfe760b96567822d0c51f82ac348"
 
 [[file]]
 path = "crates/engine/src/tests/build.rs"

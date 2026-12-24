@@ -730,20 +730,6 @@ fn ordine_non_scrivibile() -> NonSiScrive {
     )
 }
 
-/// L'elemento `i` della mappa, o un suo antenato, è bloccato.
-fn bloccato_con_antenati(mappa: &crate::mappa::Mappa, mut i: usize) -> bool {
-    while let Some(e) = mappa.elemento(i) {
-        if e.bloccato {
-            return true;
-        }
-        match e.genitore {
-            Some(g) => i = g,
-            None => return false,
-        }
-    }
-    false
-}
-
 /// Il primo dei campioni `nomi` che un oggetto bloccato (lui o un antenato) usa come riempimento o
 /// contorno, se c'è: unirlo riscriverebbe l'oggetto, e la fusione non si fa.
 pub(crate) fn usato_da_un_bloccato(
@@ -758,7 +744,7 @@ pub(crate) fn usato_da_un_bloccato(
         .enumerate()
         .find_map(|(i, e)| {
             let nodo = e.nodo?;
-            if !bloccato_con_antenati(&copia.mappa, i) {
+            if !copia.mappa.bloccato(i) {
                 return None;
             }
             let b = copia.documento.node(nodo)?;
@@ -777,7 +763,7 @@ pub(crate) fn usato_da_un_bloccato(
 pub(crate) fn tolto_a_un_bloccato(copia: &crate::apertura::Copia, dopo: &Document) -> bool {
     use vectorcraft_doc::swatches::node_paints;
     let mappa = &copia.mappa;
-    let bloccato = |i: usize| bloccato_con_antenati(mappa, i);
+    let bloccato = |i: usize| mappa.bloccato(i);
     // Il campione a cui un colore è legato: se il comando lo toglie o lo cambia con un altro (la
     // fusione), l'oggetto bloccato cambia.
     let campione = |p: &Paint| match p {

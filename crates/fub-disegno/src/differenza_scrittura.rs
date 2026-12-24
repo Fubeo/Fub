@@ -335,7 +335,7 @@ pub(crate) fn lunghezza(v: f64, scala: f64) -> String {
 /// La `transform` nuova `t` di `n`, un oggetto del documento in un genitore che ha la matrice `g`:
 /// quattro decimali, e di più quando i punti dell'oggetto, lontani dall'origine, si sposterebbero di
 /// oltre `scarto` unità del documento.
-pub(super) fn scrivi_trasformazione(t: Affine, g: Affine, n: &Node, scarto: f64) -> String {
+pub(crate) fn scrivi_trasformazione(t: Affine, g: Affine, n: &Node, scarto: f64) -> String {
     let Some(r) = n.geometric_bounds() else {
         return scrivi_matrice(t);
     };

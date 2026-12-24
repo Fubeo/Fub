@@ -15,9 +15,6 @@ use fub_abi::PluginError;
 use serde_json::Value;
 use vectorcraft_color::Color;
 
-use super::mano::nel_documento;
-use crate::apertura::Copia;
-
 /// Il comando del motore del pennello tondo.
 pub(crate) const PENNELLO: &str = "path.blob";
 
@@ -26,36 +23,58 @@ const DIAMETRO: (f64, f64) = (0.1, 2500.0);
 
 /// Gli argomenti del pennello: il tratto nel documento, il colore controllato e il diametro, se c'è.
 /// `color` resta nel valore: il dispatcher lo legge per la tavolozza, il motore non lo usa.
-pub(super) fn argomenti(mut valore: Value, copia: &Copia) -> Result<Value, PluginError> {
-    let Some(o) = valore.as_object_mut() else {
-        return Err(PluginError::BadArgs("Il pennello vuole il suo tratto: i punti, e il colore.".into()));
+pub(super) fn argomenti(valore: Value) -> Result<Value, PluginError> {
+    let Some(o) = valore.as_object() else {
+        return Err(PluginError::BadArgs(
+            "Il pennello vuole il suo tratto: i punti, e il colore.".into(),
+        ));
     };
     if o.contains_key("ids") {
-        return Err(PluginError::BadArgs("Il pennello dipinge un tratto nuovo: non si passano gli id del motore.".into()));
+        return Err(PluginError::BadArgs(
+            "Il pennello dipinge un tratto nuovo: non si passano gli id del motore.".into(),
+        ));
     }
-    let colore = o.get("color").and_then(Value::as_str).and_then(Color::from_hex);
+    let colore = o
+        .get("color")
+        .and_then(Value::as_str)
+        .and_then(Color::from_hex);
     if colore.is_none() {
-        return Err(PluginError::BadArgs("Il colore del pennello va scritto come #rrggbb.".into()));
+        return Err(PluginError::BadArgs(
+            "Il colore del pennello va scritto come #rrggbb.".into(),
+        ));
     }
     match o.get("size").filter(|v| !v.is_null()).map(Value::as_f64) {
         None => {}
         Some(Some(d)) if d.is_finite() && (DIAMETRO.0..=DIAMETRO.1).contains(&d) => {}
-        Some(_) => return Err(PluginError::BadArgs("Il diametro del pennello va da 0,1 a 2500 punti.".into())),
+        Some(_) => {
+            return Err(PluginError::BadArgs(
+                "Il diametro del pennello va da 0,1 a 2500 punti.".into(),
+            ))
+        }
     }
-    let Some(Value::Array(punti)) = o.get_mut("points") else {
-        return Err(PluginError::BadArgs("Il pennello vuole il suo tratto: una lista di punti [x, y].".into()));
+    let Some(Value::Array(punti)) = o.get("points") else {
+        return Err(PluginError::BadArgs(
+            "Il pennello vuole il suo tratto: una lista di punti [x, y].".into(),
+        ));
     };
     let dritti = punti.iter().all(|p| {
-        p.as_array().is_some_and(|a| (a.len() == 2 || a.len() == 3) && a.iter().all(|n| n.as_f64().is_some_and(f64::is_finite)))
+        p.as_array().is_some_and(|a| {
+            (a.len() == 2 || a.len() == 3)
+                && a.iter().all(|n| n.as_f64().is_some_and(f64::is_finite))
+        })
     });
     if punti.is_empty() || !dritti {
-        return Err(PluginError::BadArgs("Il pennello vuole il suo tratto: una lista di punti [x, y].".into()));
+        return Err(PluginError::BadArgs(
+            "Il pennello vuole il suo tratto: una lista di punti [x, y].".into(),
+        ));
     }
-    nel_documento(punti, copia);
     Ok(valore)
 }
 
 /// Il colore del pennello nel valore, già controllato da [`argomenti`].
 pub(crate) fn colore(valore: &Value) -> Option<Color> {
-    valore.get("color").and_then(Value::as_str).and_then(Color::from_hex)
+    valore
+        .get("color")
+        .and_then(Value::as_str)
+        .and_then(Color::from_hex)
 }

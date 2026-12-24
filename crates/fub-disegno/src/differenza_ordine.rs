@@ -571,7 +571,7 @@ impl Lavoro<'_> {
                     .simboli
                     .ids
                     .get(symbol)
-                    .filter(|_| self.simboli.si_riusa(symbol, *xf * scala.inverse()))
+                    .filter(|_| self.simboli.si_riusa(symbol, *xf))
                     .cloned();
                 if let Some(rid) = rid {
                     let vecchio = riscritto

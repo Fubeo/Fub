@@ -43,7 +43,9 @@ impl StatoFamiglia for Stato {
     /// Il motore non vede i byte delle immagini del vault, e il suo ritaglio riscriverebbe i pixel:
     /// li rifiuta, e la voce resta accesa per il client.
     fn rifiuto(id: &str, _copia: &Copia, _selezione: &[String]) -> Option<DrawingRefusal> {
-        DEL_CLIENT.contains(&id).then_some(DrawingRefusal::Unsupported)
+        DEL_CLIENT
+            .contains(&id)
+            .then_some(DrawingRefusal::Unsupported)
     }
 
     fn spento(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingDisabledReason> {
@@ -54,25 +56,17 @@ impl StatoFamiglia for Stato {
             return Some(DrawingDisabledReason::NoSelection);
         }
         let mappa = &copia.mappa;
-        let bloccata = |mut i: usize| loop {
-            let Some(e) = mappa.elemento(i) else { return false };
-            if e.bloccato {
-                return true;
-            }
-            match e.genitore {
-                Some(g) => i = g,
-                None => return false,
-            }
-        };
         let immagini: Vec<usize> = selezione
             .iter()
             .filter_map(|id| mappa.dell_id(id))
             .filter(|i| mappa.elemento(*i).is_some_and(|e| e.ruolo == Role::Image))
             .collect();
         if immagini.is_empty() {
-            return Some(DrawingDisabledReason::Other { text: SENZA_IMMAGINE.into() });
+            return Some(DrawingDisabledReason::Other {
+                text: SENZA_IMMAGINE.into(),
+            });
         }
-        if !copia.modificabile || immagini.iter().all(|i| bloccata(*i)) {
+        if !copia.modificabile || immagini.iter().all(|i| mappa.bloccato(*i)) {
             return Some(DrawingDisabledReason::ReadOnly);
         }
         None

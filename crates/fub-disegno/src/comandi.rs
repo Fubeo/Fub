@@ -215,20 +215,6 @@ fn inchiostro(r: Role) -> bool {
     matches!(r, Role::Stroke | Role::Width)
 }
 
-/// Vero se l'elemento `i` o un suo antenato è bloccato.
-fn bloccato(copia: &Copia, mut i: usize) -> bool {
-    while let Some(e) = copia.mappa.elemento(i) {
-        if e.bloccato {
-            return true;
-        }
-        match e.genitore {
-            Some(g) => i = g,
-            None => return false,
-        }
-    }
-    false
-}
-
 /// Gli oggetti del motore che il comando cambia, o perché no.
 fn bersagli(
     copia: &Copia,
@@ -251,7 +237,7 @@ fn bersagli(
         if e.nodo.is_none() && e.ruolo != Role::Paper {
             return Err(DrawingRefusal::Unmapped);
         }
-        if bloccato(copia, i) {
+        if copia.mappa.bloccato(i) {
             return Err(DrawingRefusal::Locked);
         }
         scelti.push(i);

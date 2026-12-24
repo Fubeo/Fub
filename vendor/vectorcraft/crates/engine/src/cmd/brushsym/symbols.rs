@@ -658,7 +658,8 @@ pub(super) fn symbol_spray(s: &mut Session, p: &Value) -> Result<Value> {
     // Only a new Symbol Set needs a layer that takes new art.
     let parent = if alt || set.is_some() { st.insertion_parent() } else { st.target_parent()? };
     if alt {
-        // Remove instances of this symbol under the brush (within the set, or anywhere).
+        // Remove instances of this symbol under the brush (within the set, or anywhere), but
+        // hidden or locked ones, as `symbol.adjust`.
         let d = &st.doc;
         let scope: Vec<NodeId> = match set {
             Some(g) => d.node(g).and_then(|n| n.children()).map(|c| c.iter().map(|c| c.id).collect()).unwrap_or_default(),
@@ -666,6 +667,10 @@ pub(super) fn symbol_spray(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let doomed: Vec<NodeId> = scope
             .into_iter()
+            .filter({
+                let editable = d.editable();
+                move |id| editable(*id)
+            })
             .filter(|id| {
                 d.node(*id).is_some_and(|n| {
                     matches!(&n.kind, NodeKind::SymbolInstance { symbol, .. } if *symbol == name)

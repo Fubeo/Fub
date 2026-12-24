@@ -13,7 +13,7 @@ use serde_json::Value;
 use vectorcraft_doc::{NodeId, NodeKind};
 use vectorcraft_tools::builder::is_live_paint;
 
-use super::{nodi_scelti, selezione_spenta, StatoFamiglia};
+use super::{nodi_da_leggere, nodi_scelti, nodo_del_file, selezione_spenta, StatoFamiglia};
 use crate::apertura::Copia;
 
 /// I comandi che lavorano su un gruppo della Pittura dinamica dato come
@@ -154,11 +154,15 @@ impl StatoFamiglia for Stato {
         if !COL_GRUPPO.contains(&id) {
             return Ok(valore);
         }
+        // `livePaint.info` accetta il gruppo anche come `id`.
+        if let Some(file) = valore.get("id").and_then(Value::as_str) {
+            let nodo = nodo_del_file(copia, file)?.0;
+            valore["id"] = Value::from(nodo);
+        }
         let gruppo = match valore.get("group") {
             Some(Value::String(file)) => {
-                let nodo = nodi_scelti(copia, std::slice::from_ref(file))
+                let nodo = nodo_del_file(copia, file)
                     .ok()
-                    .and_then(|n| n.first().copied())
                     .filter(|n| copia.documento.node(*n).is_some_and(is_live_paint))
                     .ok_or_else(|| {
                         PluginError::BadArgs(
@@ -180,14 +184,6 @@ impl StatoFamiglia for Stato {
         }
         Ok(valore)
     }
-}
-
-/// L'id del file `file` come nodo del motore, o l'argomento che non lo è.
-fn nodo_del_file(copia: &Copia, file: &str) -> Result<NodeId, PluginError> {
-    nodi_scelti(copia, &[file.to_string()])
-        .ok()
-        .and_then(|n| n.first().copied())
-        .ok_or_else(|| PluginError::BadArgs(format!("«{file}» non è nel disegno.").into()))
 }
 
 /// Gli `ids` di Crea trama sfumatura come id del file diventano nodi del
@@ -245,7 +241,7 @@ fn trama_scelta(copia: &Copia, selezione: &[String]) -> Option<NodeId> {
 
 /// Il primo gruppo della Pittura dinamica fra gli oggetti scelti.
 fn gruppo_scelto(copia: &Copia, selezione: &[String]) -> Option<NodeId> {
-    nodi_scelti(copia, selezione)
+    nodi_da_leggere(copia, selezione)
         .ok()?
         .into_iter()
         .find(|n| copia.documento.node(*n).is_some_and(is_live_paint))
@@ -262,7 +258,10 @@ fn misura_scritta(mut valore: Value) -> Value {
     if o.get("size").and_then(Value::as_str) == Some("custom") {
         o.insert("size".into(), punti.unwrap_or(Value::Null));
     }
-    if o.get("color").and_then(Value::as_str).is_some_and(|c| c.trim().is_empty()) {
+    if o.get("color")
+        .and_then(Value::as_str)
+        .is_some_and(|c| c.trim().is_empty())
+    {
         o.remove("color");
     }
     valore
@@ -276,7 +275,9 @@ mod prove {
     #[test]
     fn la_misura_personalizzata_diventa_i_punti() {
         assert_eq!(
-            misura_scritta(json!({"detect": true, "size": "custom", "points": 9.5, "color": "#00ff00"})),
+            misura_scritta(
+                json!({"detect": true, "size": "custom", "points": 9.5, "color": "#00ff00"})
+            ),
             json!({"detect": true, "size": 9.5, "color": "#00ff00"})
         );
         assert_eq!(
@@ -284,6 +285,9 @@ mod prove {
             json!({"size": "large"})
         );
         // «Personalizzata» senza punti: il motore rifiuta la misura con la sua frase.
-        assert_eq!(misura_scritta(json!({"size": "custom"})), json!({"size": null}));
+        assert_eq!(
+            misura_scritta(json!({"size": "custom"})),
+            json!({"size": null})
+        );
     }
 }

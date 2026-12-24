@@ -89,7 +89,10 @@ pub(crate) trait StatoFamiglia: Send + Sync + 'static {
     /// quando non cambia il documento: cambia solo la sessione del motore e
     /// rende un valore (`paint.toggleActive` rende `{fillActive}`). Di serie
     /// no: un comando della cronologia che non cambia niente è `empty`.
-    fn legge(&self, _id: &str) -> bool {
+    fn legge(_id: &str) -> bool
+    where
+        Self: Sized,
+    {
         false
     }
 
@@ -277,6 +280,13 @@ macro_rules! famiglie {
                 }
             }
 
+            /// Il comando `id`, che va nella cronologia del motore, è una lettura.
+            fn legge(self, id: &str) -> bool {
+                match self {
+                    $(Famiglia::$variante => <$modulo::Stato as StatoFamiglia>::legge(id),)*
+                }
+            }
+
             /// Perché il comando `id` della famiglia è spento.
             fn spento(
                 self,
@@ -431,6 +441,9 @@ macro_rules! famiglie {
         }
     };
 }
+
+mod accesso;
+pub(crate) use accesso::{nodi_da_leggere, nodi_scelti, nodo_del_file, selezione_spenta};
 
 /// L'inchiostro di Fub e gli strumenti dei tracciati (T12): il ponte lo
 /// chiede a ogni `commit`.
@@ -934,7 +947,11 @@ pub(crate) fn elenco(copia: &Copia, selezione: &[String]) -> Vec<fub_abi::Drawin
         .filter(|r| r.fonte == Fonte::Motore && r.stato == StatoRiga::Fatto && r.sotto.is_none())
         .filter_map(|r| {
             let famiglia = r.famiglia?;
-            let perche = famiglia.spento(&r.id, copia, selezione);
+            let perche = accesso::spento(
+                accesso::uso(&r.id, famiglia.legge(&r.id)),
+                copia,
+                famiglia.spento(&r.id, copia, selezione),
+            );
             Some(fub_abi::DrawingCommandInfo {
                 id: format!("{PREFISSO}{}", r.id),
                 enabled: perche.is_none(),
@@ -942,28 +959,6 @@ pub(crate) fn elenco(copia: &Copia, selezione: &[String]) -> Vec<fub_abi::Drawin
             })
         })
         .collect()
-}
-
-/// I comandi che un disegno in sola lettura fa lo stesso: copiare e leggere gli
-/// appunti, che non cambiano il file. Tagliare, incollare, importare e i
-/// conflitti di campioni restano rifiutati.
-fn si_legge_in_sola_lettura(id: &str) -> bool {
-    matches!(
-        id,
-        "edit.copy"
-            // I temi del colore stanno nelle preferenze, non nel disegno: si salvano e si tolgono
-            // anche in sola lettura (K6 T14, temi).
-            | "colorTheme.save"
-            | "colorTheme.delete"
-            // Le librerie di campioni: salvarne una e caricarne una dai dati non scrivono il disegno
-            // (K6 T14, librerie).
-            | "swatch.library.save"
-            | "swatch.library.load"
-            | "clipboard.flavours"
-            | "clipboard.exportSvg"
-            | "clipboard.exportPng"
-            | "clipboard.exportText"
-    )
 }
 
 /// Sposta con le frecce: prende anche le guide scelte (`guides`).
@@ -1001,15 +996,22 @@ pub(crate) fn esegui(
         Ok(None) => return Ok(rifiuta(DrawingRefusal::NoMemory)),
         Err(errore) => return Err(PluginError::Internal(errore.to_string().into())),
     };
-    // In sola lettura il file non cambia: si copia e si leggono gli appunti (il
-    // Completo copia da qui), ma non si taglia, non si incolla e non si importa.
-    if !copia.modificabile && !si_legge_in_sola_lettura(&riga.id) {
+    // Che cosa il comando fa del disegno: chi cambia il file si rifiuta in sola lettura e con un
+    // oggetto bloccato scelto; chi legge o sceglie no (`accesso`).
+    let uso = accesso::uso(&riga.id, famiglia.legge(&riga.id));
+    if !copia.modificabile && uso.cambia_il_file() {
         return Ok(rifiuta(DrawingRefusal::Unsupported));
     }
     if let Some(motivo) = famiglia.rifiuto_prima_dei_nodi(&riga.id, copia, &richiesta.selection) {
         return Ok(rifiuta(motivo));
     }
     let scelti = match nodi_scelti(copia, &richiesta.selection) {
+        Err(DrawingRefusal::Locked) if uso != accesso::Uso::Cambia => {
+            nodi_da_leggere(copia, &richiesta.selection)
+        }
+        scelti => scelti,
+    };
+    let scelti = match scelti {
         Ok(scelti) => scelti,
         Err(r) => return Ok(rifiuta(r)),
     };
@@ -1072,6 +1074,19 @@ pub(crate) fn esegui(
             None => vec![scelti.clone()],
         };
     let argomenti = nata.stato().adatta(&riga.id, valore)?;
+    // Gli oggetti che gli argomenti nominano passano dalla stessa verifica di quelli scelti.
+    let nominati = accesso::nominati(&riga.id, copia, &argomenti);
+    if uso == accesso::Uso::Cambia {
+        if let Some(motivo) = nominati.rifiuto {
+            return Ok(rifiuta(motivo));
+        }
+        if !nominati.del_file.is_empty()
+            && famiglia.rifiuto(&riga.id, copia, &nominati.del_file)
+                == Some(DrawingRefusal::Unmapped)
+        {
+            return Ok(rifiuta(DrawingRefusal::Unmapped));
+        }
+    }
     let pennello_colore = if riga.id == tracciati::pennello::PENNELLO {
         tracciati::pennello::colore(&argomenti)
     } else {
@@ -1085,6 +1100,9 @@ pub(crate) fn esegui(
     // ricorda fra due richieste: il ricordo del banco va nello stato del documento.
     let ultimo = banco.ultimo_di_selezione.clone();
     let scelti_dello_strumento = banco.scelti_dello_strumento.clone();
+    // Il comando cambia anche lo stile delle forme nuove: quello della
+    // sessione resta com'era, anche se il motore si ferma a metà.
+    let stile = banco.sessione.paint.clone();
     let sessione = &mut banco.sessione;
     let fatto = vectorcraft_engine::guard::catch_panic(|| {
         // I punti scelti della Maglia tornano scelti per i comandi che li
@@ -1094,9 +1112,6 @@ pub(crate) fn esegui(
             &riga.id,
             scelti_dello_strumento.as_ref(),
         )?;
-        // Il comando cambia anche lo stile delle forme nuove: quello della
-        // sessione resta com'era.
-        let stile = sessione.paint.clone();
         // Il pennello tondo dipinge col colore che il client ha mandato: solo per questo comando, poi la
         // tavolozza della sessione torna com'era (qui sotto).
         if let Some(colore) = pennello_colore {
@@ -1137,9 +1152,9 @@ pub(crate) fn esegui(
                 giri.iter().flatten().for_each(|n| stato.selection.add(*n));
             }
         }
-        sessione.paint = stile;
         fatto
     });
+    banco.sessione.paint = stile;
     let risultato = match fatto {
         Ok(Ok(risultato)) => risultato,
         Ok(Err(EngineError::BadParams { msg, .. })) => {
@@ -1234,6 +1249,17 @@ pub(crate) fn esegui(
     };
     let mut esito = esito_vuoto(richiesta.revision);
     match differenza.testo() {
+        // Una lettura, o una scelta, che ha cambiato il disegno: dove il file non si tocca niente cambia.
+        Ok(Some(_)) if !uso.cambia_il_file() && !copia.modificabile => {
+            return Ok(rifiuta(DrawingRefusal::Unsupported));
+        }
+        Ok(Some(_))
+            if !uso.cambia_il_file()
+                && (nominati.rifiuto.is_some()
+                    || nodi_scelti(copia, &richiesta.selection).is_err()) =>
+        {
+            return Ok(rifiuta(DrawingRefusal::Locked));
+        }
         // L'anteprima di un comando con finestra: i contorni di ciò che
         // cambierebbe, senza operazioni, e la copia resta com'è.
         Ok(Some(_)) if richiesta.preview => {
@@ -1264,14 +1290,12 @@ pub(crate) fn esegui(
         }
         Ok(None) => {
             let legge = vectorcraft_engine::find_command(&riga.id).is_some_and(|c| !c.journal)
-                || nata.stato().legge(&riga.id);
+                || famiglia.legge(&riga.id);
             if !legge || risultato.is_null() {
                 return Ok(rifiuta(DrawingRefusal::Empty));
             }
             let mut lettura = nata.stato().lettura(&riga.id, copia, risultato);
-            if riga.id == "document.node" {
-                scala::tratto_nella_scena(copia.radice, &mut lettura);
-            }
+            scala::nella_scena(&riga.id, copia.radice, &mut lettura);
             let byte = serde_json::to_vec(&lettura).map_or(usize::MAX, |b| b.len());
             if byte > MAX_DRAWING_OPS_BYTES {
                 return Ok(rifiuta(DrawingRefusal::TooLarge));
@@ -1310,56 +1334,6 @@ pub(crate) fn rifiuto_dello_strumento(
         }
         _ => None,
     }
-}
-
-/// Perché la selezione spegne un comando che la usa, o `None` se va bene: un
-/// pezzo che il motore non ha è `unmapped`, uno bloccato è di sola lettura. È
-/// la stessa regola che `esegui` applica a ogni comando (le famiglie che
-/// chiedono la selezione la riusano, senza ripeterla).
-pub(crate) fn selezione_spenta(
-    copia: &Copia,
-    selezione: &[String],
-) -> Option<fub_abi::DrawingDisabledReason> {
-    match nodi_scelti(copia, selezione) {
-        Ok(_) => None,
-        Err(DrawingRefusal::Locked) => Some(fub_abi::DrawingDisabledReason::ReadOnly),
-        Err(_) => Some(fub_abi::DrawingDisabledReason::Unmapped),
-    }
-}
-
-/// Gli oggetti del motore della selezione di Fub: un id che la mappa non ha,
-/// o che il motore non sa modificare, è `unmapped`; uno bloccato (lui o un
-/// antenato) `locked`, e così la carta, che non si cambia (nel motore o
-/// fuori, vedi `apertura::CARTA_FUORI`).
-pub(crate) fn nodi_scelti(
-    copia: &Copia,
-    selezione: &[String],
-) -> Result<Vec<NodeId>, DrawingRefusal> {
-    let mappa = &copia.mappa;
-    selezione
-        .iter()
-        .map(|id| {
-            let i = mappa.dell_id(id).ok_or(DrawingRefusal::Unmapped)?;
-            if mappa
-                .elemento(i)
-                .is_some_and(|e| e.ruolo == fub_scene::Role::Paper)
-            {
-                return Err(DrawingRefusal::Locked);
-            }
-            let nodo = mappa
-                .elemento(i)
-                .and_then(|e| e.nodo)
-                .ok_or(DrawingRefusal::Unmapped)?;
-            let mut j = Some(i);
-            while let Some(e) = j.and_then(|j| mappa.elemento(j)) {
-                if e.bloccato {
-                    return Err(DrawingRefusal::Locked);
-                }
-                j = e.genitore;
-            }
-            Ok(nodo)
-        })
-        .collect()
 }
 
 /// `disegno.famiglia.prepara { famiglia }`: la lettura con lo stato della

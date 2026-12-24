@@ -80,6 +80,11 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)
 - lieve · Disegno «Completo»: ciò che si incolla, un simbolo inserito e una forma o un grafico fatti con un clic vanno nel livello più alto visibile e libero, non in quello corrente, con o senza id: quei comandi non dicono il livello (`famiglie/mod.rs` del motore; letto, da provare)
 - lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
+- medio · Disegno, comandi sul formato: le forme di ritaglio con opacità, nascoste o bloccate, le `<line>` scalate o ruotate, le guide tenute, la copia di una freccia e l'esportazione (`draw/interop.rs`) non seguono ancora le regole dei comandi
+- lieve · Disegno con la radice scalata: un'istanza di simbolo con un contorno non è riconosciuta dal motore, e scollegarla o sostituirla si rifiuta
+- lieve · Disegno: le aperture di «Pittura dinamica» non si vedono mai, il motore le manda come quattro numeri e il client aspetta coppie di punti (`spazi-pittura.ts` 23-40)
+- lieve · Disegno: duplicare un livello dentro uno bloccato aggiunge la copia lo stesso (`layer.duplicate`)
+- lieve · `fub-disegno` non compila senza le funzioni predefinite (`--no-default-features`), e nessun controllo se ne accorge
 - lieve · Chiudendo o ricaricando Fub restano scoperti: una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 - lieve · Tutto Fub, app Linux: nella casella di testo e nella linguetta di un foglio, nella scheda del margine e nel testo Excalidraw Ctrl+Z non annulla (WebKitGTK lo lascia a `ui/keyboard.ts`, e quei campi fermano il tasto)
 - lieve · Banco: i casi della forma ferma (numero di una Base, casella e linguetta del foglio, gruppi e titoli della lavagna, Excalidraw, nome nella testata, Word) diventano fissi in `bench/cursore-fermo.mjs`, accanto alle note

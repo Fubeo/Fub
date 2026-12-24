@@ -161,8 +161,9 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         }
     };
     let mut documento = documento;
-    let simboli = crate::simboli::leggi(&scena.items, &mut documento);
+    let mut simboli = crate::simboli::leggi(&scena.items, base, &mut documento);
     let legate = crate::simboli::istanze_legate(&scena.items, &simboli, &documento);
+    simboli.segna_usati_da_altri(&scena.items, &legate);
     for e in elementi.iter_mut().filter(|e| legate.contains(&e.percorso)) {
         e.motivo = None;
     }

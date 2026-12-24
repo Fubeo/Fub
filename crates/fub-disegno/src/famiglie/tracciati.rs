@@ -204,7 +204,10 @@ fn elaborabile(nodo: &Node) -> bool {
                 *forme += 1;
                 !lettere.elements().is_empty()
             }
-            NodeKind::Group { clip: false, children } => children.iter().all(|c| conta(c, forme)),
+            NodeKind::Group {
+                clip: false,
+                children,
+            } => children.iter().all(|c| conta(c, forme)),
             _ => false,
         }
     }
@@ -219,9 +222,12 @@ fn elaborazione_spenta(copia: &Copia, nodi: &[NodeId]) -> Option<DrawingDisabled
     if nodi.len() < 2 {
         return Some(DrawingDisabledReason::NeedsTwo);
     }
-    let tutti = nodi
-        .iter()
-        .all(|n| copia.documento.node(*n).is_some_and(|nodo| !nodo.locked && elaborabile(nodo)));
+    let tutti = nodi.iter().all(|n| {
+        copia
+            .documento
+            .node(*n)
+            .is_some_and(|nodo| !nodo.locked && elaborabile(nodo))
+    });
     (!tutti).then_some(DrawingDisabledReason::NeedsPath)
 }
 
@@ -239,14 +245,20 @@ const SEMPLIFICA_E_SMUSSA: [&str; 2] = ["object.path.simplify", "object.path.smo
 
 /// Il perché, in italiano, per un testo o una forma viva scelti da sola (o con altri che non sono tracciati).
 const TESTO_NON_SI_SEMPLIFICA: &str = "Il testo non si semplifica: prima crea i profili.";
-const FORMA_NON_SI_SEMPLIFICA: &str = "Una forma non si semplifica: prima trasformala in tracciato.";
+const FORMA_NON_SI_SEMPLIFICA: &str =
+    "Una forma non si semplifica: prima trasformala in tracciato.";
 
 /// Il perché di Semplifica e Smussa quando la scelta non ha nessun tracciato, ma solo testo o forme
 /// primitive (un `rect` o un `ellipse` di Fub, che il motore non ha come nodo). Si guarda il tag di
 /// ciascun elemento della mappa, prima di legarlo al motore. `None` se c'è almeno un altro elemento
 /// (un tracciato, un'immagine…), o se la scelta è vuota.
 fn solo_testo_o_forme(copia: &Copia, selezione: &[String]) -> Option<&'static str> {
-    frase_di_testo_o_forme(copia, selezione, TESTO_NON_SI_SEMPLIFICA, FORMA_NON_SI_SEMPLIFICA)
+    frase_di_testo_o_forme(
+        copia,
+        selezione,
+        TESTO_NON_SI_SEMPLIFICA,
+        FORMA_NON_SI_SEMPLIFICA,
+    )
 }
 
 /// Aggiungi punti (K6 T12): sul testo e sulle forme primitive il motore non ha un segmento da
@@ -267,15 +279,26 @@ fn argomenti_aggiungi_punti(valore: Value) -> Result<Value, fub_abi::PluginError
     match valore.get("count").filter(|v| !v.is_null()) {
         None => Ok(valore),
         Some(v) => match v.as_f64() {
-            Some(n) if n.is_finite() && n.fract() == 0.0 && (1.0..=100.0).contains(&n) => Ok(valore),
-            Some(_) => Err(fub_abi::PluginError::BadArgs("Quanti punti: un numero intero da 1 a 100.".into())),
-            None => Err(fub_abi::PluginError::BadArgs("Quanti punti è un numero, non un testo.".into())),
+            Some(n) if n.is_finite() && n.fract() == 0.0 && (1.0..=100.0).contains(&n) => {
+                Ok(valore)
+            }
+            Some(_) => Err(fub_abi::PluginError::BadArgs(
+                "Quanti punti: un numero intero da 1 a 100.".into(),
+            )),
+            None => Err(fub_abi::PluginError::BadArgs(
+                "Quanti punti è un numero, non un testo.".into(),
+            )),
         },
     }
 }
 
 /// La frase per una scelta di soli testi e forme primitive, con le due frasi del comando.
-fn frase_di_testo_o_forme(copia: &Copia, selezione: &[String], testo: &'static str, forma: &'static str) -> Option<&'static str> {
+fn frase_di_testo_o_forme(
+    copia: &Copia,
+    selezione: &[String],
+    testo: &'static str,
+    forma: &'static str,
+) -> Option<&'static str> {
     if selezione.is_empty() {
         return None;
     }
@@ -287,7 +310,10 @@ fn frase_di_testo_o_forme(copia: &Copia, selezione: &[String], testo: &'static s
             "rect" | "ellipse" => {}
             // Una forma viva di Fub (un rettangolo arrotondato, un'ellisse con la sua ricetta) ha un nodo
             // con la sua forma: vale come una forma primitiva.
-            _ if elemento.nodo.and_then(|n| copia.documento.node(n)).is_some_and(|n| n.live_shape().is_some()) => {}
+            _ if elemento
+                .nodo
+                .and_then(|n| copia.documento.node(n))
+                .is_some_and(|n| n.live_shape().is_some()) => {}
             _ => return None,
         }
     }
@@ -319,7 +345,9 @@ fn estremi_da_unire(
                 .iter()
                 .flat_map(|(id, punti)| punti.iter().map(move |&(si, ai)| (*id, si, ai)))
                 .collect();
-            let [x, y] = tutti.as_slice() else { return None };
+            let [x, y] = tutti.as_slice() else {
+                return None;
+            };
             for &(id, si, ai) in [x, y] {
                 let quanti = aperto(id, si)?;
                 if ai != 0 && ai + 1 != quanti {
@@ -333,15 +361,22 @@ fn estremi_da_unire(
             for n in nodi {
                 match doc.node(*n).map(|nodo| &nodo.kind) {
                     Some(NodeKind::Path { .. }) => tracciati.push(*n),
-                    Some(NodeKind::Compound { children, .. }) => tracciati.extend(children.iter().map(|c| c.id)),
+                    Some(NodeKind::Compound { children, .. }) => {
+                        tracciati.extend(children.iter().map(|c| c.id))
+                    }
                     _ => {}
                 }
             }
             let aperti: Vec<(NodeId, usize)> = tracciati
                 .iter()
                 .flat_map(|&id| {
-                    let quanti = doc.node(id).and_then(|n| n.path_data()).map_or(0, |pd| pd.subpaths.len());
-                    (0..quanti).filter(move |&si| aperto(id, si).is_some()).map(move |si| (id, si))
+                    let quanti = doc
+                        .node(id)
+                        .and_then(|n| n.path_data())
+                        .map_or(0, |pd| pd.subpaths.len());
+                    (0..quanti)
+                        .filter(move |&si| aperto(id, si).is_some())
+                        .map(move |si| (id, si))
                 })
                 .collect();
             match aperti.as_slice() {
@@ -469,7 +504,12 @@ impl StatoFamiglia for Stato {
     /// `empty`, prima del motore, che non saprebbe quali unire. Un comando su
     /// un punto il cui tracciato non si cambia, o che chiude un tracciato già
     /// chiuso: il suo rifiuto (`tracciati_punti.rs`).
-    fn rifiuto_valore(id: &str, copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+    fn rifiuto_valore(
+        id: &str,
+        copia: &Copia,
+        selezione: &[String],
+        valore: &Value,
+    ) -> Option<DrawingRefusal> {
         if curva::CURVA.contains(&id) {
             return curva::rifiuto_valore(copia, valore);
         }
@@ -485,15 +525,22 @@ impl StatoFamiglia for Stato {
         let nodi = nodi_scelti(copia, selezione).ok()?;
         let scelti = punti(copia, &mut valore.clone()).ok()?;
         let scelti = (!scelti.is_empty()).then_some(&scelti);
-        estremi_da_unire(copia, &nodi, scelti).is_none().then_some(DrawingRefusal::Empty)
+        estremi_da_unire(copia, &nodi, scelti)
+            .is_none()
+            .then_some(DrawingRefusal::Empty)
     }
 
     /// I comandi su un punto: `element` diventa l'oggetto del motore, le
     /// coordinate della scena passano nel suo documento, gli indici si
     /// controllano sulla copia (`tracciati_punti.rs`).
-    fn argomenti_della_copia(id: &str, copia: &Copia, _selezione: &[String], valore: Value) -> Result<Value, fub_abi::PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        copia: &Copia,
+        _selezione: &[String],
+        valore: Value,
+    ) -> Result<Value, fub_abi::PluginError> {
         if mano::MANO.contains(&id) {
-            return mano::argomenti(id, copia, valore);
+            return mano::argomenti(id, valore);
         }
         if curva::CURVA.contains(&id) {
             return curva::argomenti(id, copia, valore);
@@ -508,13 +555,13 @@ impl StatoFamiglia for Stato {
             return griglia::argomenti(valore);
         }
         if strumenti::STRUMENTI.contains(&id) {
-            return strumenti::argomenti(id, copia, valore);
+            return strumenti::argomenti(id, valore);
         }
         if id == AGGIUNGI_PUNTI {
             return argomenti_aggiungi_punti(valore);
         }
         if id == pennello::PENNELLO {
-            return pennello::argomenti(valore, copia);
+            return pennello::argomenti(valore);
         }
         if id == pulisci::PULISCI {
             return pulisci::argomenti(valore);
@@ -533,9 +580,14 @@ impl StatoFamiglia for Stato {
 
     /// Semplifica e Smussa su solo testo o forme primitive: `unsupported`, prima dei nodi della scelta
     /// (che per un `rect` darebbero `unmapped`), con la stessa frase della voce spenta (K6 T12).
-    fn rifiuto_prima_dei_nodi(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
+    fn rifiuto_prima_dei_nodi(
+        id: &str,
+        copia: &Copia,
+        selezione: &[String],
+    ) -> Option<DrawingRefusal> {
         if id == AGGIUNGI_PUNTI {
-            return solo_testo_o_forme_senza_punti(copia, selezione).map(|_| DrawingRefusal::Unsupported);
+            return solo_testo_o_forme_senza_punti(copia, selezione)
+                .map(|_| DrawingRefusal::Unsupported);
         }
         if id == griglia::DIVIDI_IN_GRIGLIA {
             return griglia::rifiuto_prima(copia, selezione);
@@ -584,7 +636,9 @@ impl StatoFamiglia for Stato {
             return griglia::rifiuto_del_motore(errore);
         }
         // Il pennello su un livello bloccato: il motore dà un solo messaggio anche per uno nascosto.
-        if id == pennello::PENNELLO && matches!(errore, EngineError::Other(m) if m == "the target layer is locked or hidden") {
+        if id == pennello::PENNELLO
+            && matches!(errore, EngineError::Other(m) if m == "the target layer is locked or hidden")
+        {
             return Some(DrawingRefusal::Locked);
         }
         let vuoto = matches!(errore, EngineError::Other(m) if m.ends_with(RISULTATO_VUOTO));
@@ -683,6 +737,23 @@ pub(crate) fn sceglie_inchiostro(copia: &Copia, selezione: &[String]) -> bool {
     })
 }
 
+/// Come [`sceglie_inchiostro`], contando anche i tratti dentro un oggetto scelto: per un comando che
+/// rifà da capo i tracciati scelti (Generatore forme, Crea forma composta), che gli toglierebbe
+/// l'inchiostro. Un comando che muove il gruppo intero non ne ha bisogno.
+pub(crate) fn tocca_inchiostro(copia: &Copia, selezione: &[String]) -> bool {
+    let mappa = &copia.mappa;
+    let scelti: Vec<usize> = selezione
+        .iter()
+        .filter_map(|id| mappa.dell_id(id))
+        .collect();
+    !scelti.is_empty()
+        && mappa.elementi().iter().enumerate().any(|(i, e)| {
+            inchiostro(copia, e)
+                && std::iter::successors(Some(i), |j| mappa.elemento(*j)?.genitore)
+                    .any(|j| scelti.contains(&j))
+        })
+}
+
 /// Vero se `e` è un tratto dell'Inchiostro: un tratto, o una linea a spessore variabile che il
 /// motore non legge come contorno a profilo (`profilo::motore`).
 pub(crate) fn inchiostro(copia: &Copia, e: &crate::mappa::Elemento) -> bool {
@@ -709,9 +780,13 @@ fn media_schiaccia(copia: &Copia, dopo: &Document) -> bool {
         if std::ptr::eq(prima, ora) {
             return false;
         }
-        let Some(dati) = ora.path_data() else { return false };
+        let Some(dati) = ora.path_data() else {
+            return false;
+        };
         let mut punti = dati.anchors().map(|(_, _, a)| a.p);
-        let Some(primo) = punti.next() else { return false };
+        let Some(primo) = punti.next() else {
+            return false;
+        };
         let mut altri = punti.peekable();
         altri.peek().is_some() && altri.all(|p| (p - primo).hypot() < 1e-6)
     })
@@ -723,10 +798,11 @@ fn media_schiaccia(copia: &Copia, dopo: &Document) -> bool {
 pub(crate) fn inchiostro_toccato(copia: &Copia, dopo: &Document) -> bool {
     copia.mappa.elementi().iter().any(|e| {
         inchiostro(copia, e)
-            && e.nodo.is_some_and(|n| match (copia.documento.node(n), dopo.node(n)) {
-                (Some(prima), Some(ora)) => !std::ptr::eq(prima, ora),
-                (Some(_), None) => true,
-                _ => false,
-            })
+            && e.nodo
+                .is_some_and(|n| match (copia.documento.node(n), dopo.node(n)) {
+                    (Some(prima), Some(ora)) => !std::ptr::eq(prima, ora),
+                    (Some(_), None) => true,
+                    _ => false,
+                })
     })
 }

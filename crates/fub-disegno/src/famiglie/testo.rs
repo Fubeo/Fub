@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use fub_abi::{DrawingDisabledReason, DrawingRefusal, PluginError};
-use serde_json::{json, Value};
 use fub_motori::{ErroreMotore, Servizi};
+use serde_json::{json, Value};
 use vectorcraft_doc::{Document, NodeId, NodeKind};
 use vectorcraft_geom::{Affine, Point};
 
@@ -58,7 +58,15 @@ const OPZIONI_AREA: &str = "text.areaOptions";
 const OPZIONI_TRACCIATO: &str = "type.pathOptions";
 
 /// Le lunghezze delle due finestre di opzioni, che vanno e tornano con la scala della radice.
-const LUNGHEZZE_DELLE_OPZIONI: &[&str] = &["width", "height", "gutter", "rowGutter", "inset", "firstBaselineMin", "spacing"];
+const LUNGHEZZE_DELLE_OPZIONI: &[&str] = &[
+    "width",
+    "height",
+    "gutter",
+    "rowGutter",
+    "inset",
+    "firstBaselineMin",
+    "spacing",
+];
 
 /// I comandi che in VectorCraft mandano gli strumenti Testo e la Selezione diretta: dal client
 /// nominano gli oggetti con l'id del file (o li prendono dalla selezione) e danno punti e
@@ -122,26 +130,46 @@ fn oggetto_nominato(
     valore: &Value,
     adatto: impl Fn(&NodeKind) -> bool,
 ) -> Result<NodeId, PluginError> {
-    let preso = |n: NodeId| copia.documento.node(n).is_some_and(|nodo| adatto(&nodo.kind));
+    let preso = |n: NodeId| {
+        copia
+            .documento
+            .node(n)
+            .is_some_and(|nodo| adatto(&nodo.kind))
+    };
     match valore.get(chiave) {
-        Some(Value::String(nome)) => nodo_dell_id(copia, nome)
-            .filter(|n| preso(*n))
-            .ok_or_else(|| argomento_sbagliato(id, format!("`{nome}` is not an object this command takes"))),
-        Some(_) => Err(argomento_sbagliato(id, format!("name the object in `{chiave}` with its id in the file"))),
+        Some(Value::String(nome)) => {
+            nodo_dell_id(copia, nome)
+                .filter(|n| preso(*n))
+                .ok_or_else(|| {
+                    argomento_sbagliato(id, format!("`{nome}` is not an object this command takes"))
+                })
+        }
+        Some(_) => Err(argomento_sbagliato(
+            id,
+            format!("name the object in `{chiave}` with its id in the file"),
+        )),
         None => selezione
             .iter()
             .filter_map(|nome| nodo_dell_id(copia, nome))
             .find(|n| preso(*n))
-            .ok_or_else(|| argomento_sbagliato(id, format!("missing `{chiave}`, and no object selected takes it"))),
+            .ok_or_else(|| {
+                argomento_sbagliato(
+                    id,
+                    format!("missing `{chiave}`, and no object selected takes it"),
+                )
+            }),
     }
 }
 
 /// Il punto `[x, y]` della chiave `chiave`, dalla scena al documento del motore.
 fn punto_nel_motore(campi: &mut serde_json::Map<String, Value>, chiave: &str, radice: Affine) {
-    let xy = campi.get(chiave).and_then(Value::as_array).and_then(|o| match o.as_slice() {
-        [x, y] => Some([x.as_f64()?, y.as_f64()?]),
-        _ => None,
-    });
+    let xy = campi
+        .get(chiave)
+        .and_then(Value::as_array)
+        .and_then(|o| match o.as_slice() {
+            [x, y] => Some([x.as_f64()?, y.as_f64()?]),
+            _ => None,
+        });
     if let Some([x, y]) = xy {
         let p = radice * Point::new(x, y);
         campi.insert(chiave.into(), Value::Array(vec![numero(p.x), numero(p.y)]));
@@ -160,11 +188,18 @@ fn argomenti_degli_strumenti(
     let testo = |k: &NodeKind| matches!(k, NodeKind::Text(_));
     let tracciato = |k: &NodeKind| matches!(k, NodeKind::Path { guide: false, .. });
     let nodo = match id {
-        "text.createInPath" => Some(("path", oggetto_nominato(id, "path", copia, selezione, &valore, tracciato)?)),
-        "text.discardEmpty" => Some(("id", oggetto_nominato(id, "id", copia, selezione, &valore, testo)?)),
-        "text.reshapeArea" | "text.reshapePath" if valore.get("items").is_none() => {
-            Some(("id", oggetto_nominato(id, "id", copia, selezione, &valore, testo)?))
-        }
+        "text.createInPath" => Some((
+            "path",
+            oggetto_nominato(id, "path", copia, selezione, &valore, tracciato)?,
+        )),
+        "text.discardEmpty" => Some((
+            "id",
+            oggetto_nominato(id, "id", copia, selezione, &valore, testo)?,
+        )),
+        "text.reshapeArea" | "text.reshapePath" if valore.get("items").is_none() => Some((
+            "id",
+            oggetto_nominato(id, "id", copia, selezione, &valore, testo)?,
+        )),
         _ => None,
     };
     let elementi = match valore.get("items").and_then(Value::as_array) {
@@ -188,8 +223,12 @@ fn argomenti_degli_strumenti(
     // Un testo nuovo nasce col carattere e il corpo di Fub, come quello degli strumenti: il
     // carattere di serie del motore Fub non lo ha.
     if FANNO_UN_TESTO.contains(&id) {
-        campi.entry("font").or_insert_with(|| json!(crate::gesti::testo::TEXT_FONT));
-        campi.entry("size").or_insert_with(|| json!(crate::gesti::testo::TEXT_SIZE));
+        campi
+            .entry("font")
+            .or_insert_with(|| json!(crate::gesti::testo::TEXT_FONT));
+        campi
+            .entry("size")
+            .or_insert_with(|| json!(crate::gesti::testo::TEXT_SIZE));
     }
     if let Some((chiave, n)) = nodo {
         campi.insert(chiave.into(), json!(n.0));
@@ -331,7 +370,7 @@ impl StatoFamiglia for Stato {
     }
 
     /// Le due finestre di opzioni senza valori leggono quelle del primo testo scelto.
-    fn legge(&self, id: &str) -> bool {
+    fn legge(id: &str) -> bool {
         id == OPZIONI_AREA || id == OPZIONI_TRACCIATO
     }
 
@@ -394,18 +433,25 @@ impl StatoFamiglia for Stato {
         valore: &Value,
     ) -> Option<DrawingRefusal> {
         if FANNO_UN_TESTO.contains(&id) {
-            let parole = valore.get("text").and_then(Value::as_str).is_some_and(|t| !t.is_empty());
-            let segnaposto = valore.get("placeholder").and_then(Value::as_bool).unwrap_or(false);
+            let parole = valore
+                .get("text")
+                .and_then(Value::as_str)
+                .is_some_and(|t| !t.is_empty());
+            let segnaposto = valore
+                .get("placeholder")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             return (!parole && !segnaposto).then_some(DrawingRefusal::Empty);
         }
         if id != CAMBIA_LE_PAROLE {
             return None;
         }
-        let (e, _) = testo_nominato(copia, valore).ok()?;
-        if e.bloccato {
+        testo_nominato(copia, valore).ok()?;
+        let i = copia.mappa.dell_id(valore.get("element")?.as_str()?)?;
+        if copia.mappa.bloccato(i) {
             return Some(DrawingRefusal::Locked);
         }
-        e.nascosto.then_some(DrawingRefusal::Hidden)
+        copia.mappa.nascosto(i).then_some(DrawingRefusal::Hidden)
     }
 
     /// `text.editRange` nomina il testo con l'id di Fub (`element`) e dà le
@@ -413,7 +459,12 @@ impl StatoFamiglia for Stato {
     /// il pezzo che cambia, in byte del testo del motore, che il motore
     /// sostituisce in un passo. Così il client manda il testo una volta, alla
     /// conferma, e non conta byte di un testo che non vede.
-    fn argomenti_della_copia(id: &str, copia: &Copia, selezione: &[String], valore: Value) -> Result<Value, PluginError> {
+    fn argomenti_della_copia(
+        id: &str,
+        copia: &Copia,
+        selezione: &[String],
+        valore: Value,
+    ) -> Result<Value, PluginError> {
         if DEGLI_STRUMENTI.contains(&id) {
             return argomenti_degli_strumenti(id, copia, selezione, valore);
         }
@@ -424,7 +475,10 @@ impl StatoFamiglia for Stato {
             return Ok(valore);
         }
         let (_, nodo) = testo_nominato(copia, &valore)?;
-        if ["start", "end", "insert", "runs"].iter().any(|k| valore.get(k).is_some()) {
+        if ["start", "end", "insert", "runs"]
+            .iter()
+            .any(|k| valore.get(k).is_some())
+        {
             return Err(sbagliato("give the new words whole in `text`"));
         }
         let nuovo = valore

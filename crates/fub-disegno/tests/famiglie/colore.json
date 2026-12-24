@@ -5827,7 +5827,16 @@
       ],
       "argomenti": {},
       "atteso": {
-        "rifiuto": "locked"
+        "lettura": {
+          "checked": 2,
+          "outOfGamut": [
+            {
+              "hex": "#ff0000",
+              "deltaE": 5.523568153381348,
+              "count": 1
+            }
+          ]
+        }
       }
     },
     {

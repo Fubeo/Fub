@@ -740,6 +740,38 @@ fn una_ricetta_non_porta_file() {
     assert!(avvisi[0].detail.contains("file"), "{}", avvisi[0].detail);
 }
 
+/// Vale ciò che il motore legge: un campo scritto due volte non cambia la risposta.
+#[test]
+fn una_ricetta_si_guarda_come_la_legge_il_motore() {
+    let (id, testo) = con_ricetta();
+    let r = vectorcraft_svg::recipes(&testo)[0].clone();
+    let mut json: Value = serde_json::from_slice(&r.bytes().expect("si legge")).expect("json");
+    json["node"]["kind"] = serde_json::json!("QUI");
+    let json = serde_json::to_string(&json).expect("json");
+    for tipi in [("image", "group"), ("group", "image")] {
+        let kind = format!(
+            r#"{{"type":"{}","key":"k","width":1,"height":1,"xf":[1,0,0,1,0,0],"children":[],"clip":false,"type":"{}"}}"#,
+            tipi.0, tipi.1
+        );
+        let byte = json.replace("\"QUI\"", &kind).into_bytes();
+        let nuova = vectorcraft_svg::recipe_element(&id, r.hash.as_deref().expect("hash"), &byte);
+        let doppio = format!(
+            "{}{nuova}{}",
+            &testo[..r.range.start],
+            &testo[r.range.end..]
+        );
+        let (n, perdite) = oggetto(&doppio, &id);
+        assert!(
+            matches!(n.kind, NodeKind::Path { .. }),
+            "{tipi:?}: {:?}",
+            n.kind
+        );
+        let avvisi = avvisi(&perdite);
+        assert_eq!(avvisi.len(), 1, "{perdite:?}");
+        assert!(avvisi[0].detail.contains("file"), "{}", avvisi[0].detail);
+    }
+}
+
 #[test]
 fn troppe_ricette_aprono_in_sola_lettura() {
     // Ricette corte, perché il file resti sotto il tetto dei byte: oltre il
