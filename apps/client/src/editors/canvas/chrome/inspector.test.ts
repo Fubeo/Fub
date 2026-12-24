@@ -337,6 +337,25 @@ describe("la superficie della lavagna con l'ispettore", () => {
     surface.destroy();
   });
 
+  it("due campi di «Avanzate» in sospeso tornano com'erano con un annulla solo", () => {
+    const { surface, parent } = mountBoard(source());
+    const panels = surface.panels!;
+    const { host: list } = mountPanel(panels.list()[0]!);
+    [...list.querySelectorAll<HTMLElement>(".canvas-inspector-row")].find((each) => each.dataset.node === "domande")!.click();
+    const { host } = mountPanel(panels.list().find((panel) => panel.id === CARD_PANEL_ID)!);
+    const field = (key: string) => host.querySelector<HTMLInputElement>(`.canvas-inspector-raw tr[data-key="${key}"] input`)!;
+    const before = surface.buffer!.getDoc();
+    const [x, width] = [field("x").value, field("width").value];
+    field("x").value = "1234";
+    field("width").value = "777";
+    surface.buffer!.commitPending!();
+    expect(surface.buffer!.getDoc()).toMatch(/1234[^]*777|777[^]*1234/);
+    parent.querySelector<HTMLElement>(".canvas-viewport")!.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(surface.buffer!.getDoc()).toBe(before);
+    expect([field("x").value, field("width").value]).toEqual([x, width]);
+    surface.destroy();
+  });
+
   it("«Fonti» vede il file mancante dal segnaposto della scheda", async () => {
     const { surface, parent } = mountBoard(source());
     const panels = surface.panels!;
@@ -354,24 +373,46 @@ describe("la superficie della lavagna con l'ispettore", () => {
 // --- «Scheda» e «Fili» (T59) --------------------------------------------------------
 
 /** Un modello che applica le toppe come la tela, e ricorda le toppe chieste. */
+/** La shell, in piccolo: monta le linguette che l'ispettore offre e smonta subito quelle che toglie. */
+function framed(inspector: CanvasInspector): (id: string) => HTMLElement | null {
+  const shown = new Map<SurfacePanel, { host: HTMLElement; unmount: () => void }>();
+  const draw = (): void => {
+    const list = inspector.panels.list();
+    const gone = [...shown].filter(([panel]) => !list.includes(panel));
+    for (const [panel] of gone) shown.delete(panel);
+    for (const panel of list) if (!shown.has(panel)) shown.set(panel, mountPanel(panel));
+    for (const [, each] of gone) {
+      each.unmount();
+      each.host.remove();
+    }
+  };
+  inspector.panels.subscribe(draw);
+  draw();
+  return (id) => [...shown].find(([panel]) => panel.id === id)?.[1].host ?? null;
+}
+
 function fakeEdit(nodes: CanvasNode[], edges: CanvasEdge[], sel: { nodes: string[]; edges: string[] }, readOnly = false) {
   let doc: CanvasDocument = { nodes: structuredClone(nodes), edges: structuredClone(edges) };
   const commits: CanvasPatch[][] = [];
-  const hooks = { changed: (): void => {} };
+  const hooks = { changed: (): void => {}, refuse: false as boolean | ((patches: readonly CanvasPatch[]) => boolean) };
+  const notices: string[] = [];
   const port: CanvasEditPort = {
     selection: () => ({ nodes: [...sel.nodes], edges: [...sel.edges] }),
     doc: () => doc,
+    notice: (text) => void notices.push(text),
     commit(patches) {
+      if (typeof hooks.refuse === "function" ? hooks.refuse(patches) : hooks.refuse) return false;
       commits.push([...patches]);
       for (const patch of patches) {
         if (patch.kind === "upsert-node") doc = { ...doc, nodes: doc.nodes.map((each) => (each.id === patch.after.id ? structuredClone(patch.after) : each)) };
         if (patch.kind === "upsert-edge") doc = { ...doc, edges: doc.edges.map((each) => (each.id === patch.after.id ? structuredClone(patch.after) : each)) };
       }
       hooks.changed();
+      return true;
     },
     readOnly: () => readOnly,
   };
-  return { port, commits, doc: () => doc, hooks };
+  return { port, commits, doc: () => doc, hooks, notices };
 }
 
 /** Una lavagna offerta con la scelta `sel` e la sua porta di modifica. */
@@ -640,6 +681,376 @@ describe("le parti «Scheda» e «Fili» (T59)", () => {
     from!.dispatchEvent(new Event("change"));
     expect(doc().edges[0]!.fromSide).toBe("top");
     expect(commits).toHaveLength(4);
+  });
+});
+
+describe("il testo scritto e non confermato (T59)", () => {
+  const card = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({ ...node(id, 40, 40), ...extra });
+  const EDGES: CanvasEdge[] = [{ id: "e1", fromNode: "a", toNode: "b", label: "uno" }, { id: "e2", fromNode: "b", toNode: "a", label: "due" }];
+  const labelIn = (host: HTMLElement) => host.querySelector<HTMLInputElement>(".canvas-inspector-field > input");
+  const rawIn = (host: HTMLElement, key: string) => [...host.querySelectorAll<HTMLTableRowElement>(".canvas-inspector-raw tr")]
+    .find((row) => row.querySelector("th")?.textContent === key)?.querySelector("input") ?? null;
+
+  it("scegliere un altro filo, o nessuno, scrive l'etichetta sul filo di prima", () => {
+    const { inspector, doc, commits, sel } = editing([card("a"), card("b")], EDGES, { nodes: [], edges: ["e1"] });
+    const host = partOf(inspector, EDGE_PANEL_ID);
+    labelIn(host)!.focus();
+    labelIn(host)!.value = "nuova";
+    sel.edges = ["e2"];
+    inspector.selectionChanged();
+    expect(doc().edges.map((edge) => edge.label)).toEqual(["nuova", "due"]);
+    expect(labelIn(host)!.value).toBe("due");
+    labelIn(host)!.value = "altra";
+    sel.edges = [];
+    inspector.selectionChanged();
+    expect(doc().edges.map((edge) => edge.label)).toEqual(["nuova", "altra"]);
+    // Una volta per testo: rileggere non riscrive.
+    inspector.selectionChanged();
+    expect(commits).toHaveLength(2);
+  });
+
+  it("un'etichetta non toccata, cambiata altrove o già confermata, non si riscrive", () => {
+    const { inspector, doc, commits, port, sel } = editing([card("a"), card("b")], EDGES, { nodes: [], edges: ["e1"] });
+    const host = partOf(inspector, EDGE_PANEL_ID);
+    labelIn(host)!.value = "mia";
+    labelIn(host)!.dispatchEvent(new Event("change"));
+    labelIn(host)!.focus();
+    const e1 = port.doc()!.edges[0]!;
+    port.commit([{ kind: "upsert-edge", before: e1, after: { ...e1, label: "altrove" } } as CanvasPatch]);
+    commits.length = 0;
+    sel.edges = ["e2"];
+    inspector.selectionChanged();
+    expect(commits).toHaveLength(0);
+    expect(doc().edges[0]!.label).toBe("altrove");
+  });
+
+  it("scegliere un'altra scheda scrive i campi di «Avanzate» su quella di prima; un JSON che non si legge no", () => {
+    const { inspector, doc, commits, sel } = editing([card("a"), card("b")], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    rawIn(host, "x")!.value = "300";
+    rawIn(host, "y")!.value = "12 ore";
+    sel.nodes = ["b"];
+    inspector.selectionChanged();
+    expect(doc().nodes.map((each) => [each.x, each.y])).toEqual([[300, 40], [40, 40]]);
+    expect(rawIn(host, "x")!.value).toBe("40");
+    expect(commits).toHaveLength(1);
+  });
+
+  it("più campi di «Avanzate» in sospeso sono un commit solo, e quello che la lavagna rifiuta non trattiene gli altri", () => {
+    const { inspector, doc, commits, hooks } = editing([card("a")], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    rawIn(host, "x")!.value = "300";
+    rawIn(host, "width")!.value = "500";
+    rawIn(host, "text")!.value = "senza virgolette";
+    inspector.commitPending();
+    expect(doc().nodes[0]).toMatchObject({ x: 300, width: 500 });
+    expect(commits).toHaveLength(1);
+    expect(rawIn(host, "text")!.value).toBe("senza virgolette");
+    expect(rawIn(host, "text")!.getAttribute("aria-invalid")).toBe("true");
+    expect(host.querySelector(".canvas-inspector-raw + .canvas-inspector-note")!.textContent).toContain("text: ");
+    // Rifiutata dalla lavagna, non dalla tabella.
+    hooks.refuse = (patches) => patches.some((patch) => patch.kind === "upsert-node" && patch.after.y === 999);
+    rawIn(host, "x")!.value = "320";
+    rawIn(host, "y")!.value = "999";
+    inspector.commitPending();
+    expect(doc().nodes[0]).toMatchObject({ x: 320, y: 40, width: 500 });
+    expect(commits).toHaveLength(2);
+    expect(rawIn(host, "y")!.value).toBe("999");
+  });
+
+  it("in sola lettura, anche se lo diventa dopo, i campi di «Avanzate» si leggono e basta", () => {
+    let readOnly = true;
+    const nodes = [card("a"), card("b")];
+    const sel = { nodes: ["a"], edges: [] as string[] };
+    const edit = fakeEdit(nodes, [], sel);
+    const inspector = createCanvasInspector({ source: () => source(nodes), reveal: () => true, edit: { ...edit.port, readOnly: () => readOnly } });
+    inspector.offer(true);
+    const host = partOf(inspector, CARD_PANEL_ID);
+    expect(rawIn(host, "x")!.readOnly).toBe(true);
+    readOnly = false;
+    inspector.changed();
+    expect(rawIn(host, "x")!.readOnly).toBe(false);
+    expect(rawIn(host, "id")!.readOnly).toBe(true);
+    readOnly = true;
+    inspector.changed();
+    expect(rawIn(host, "x")!.readOnly).toBe(true);
+    // Il testo rimasto nel campo non si scrive.
+    rawIn(host, "x")!.value = "300";
+    sel.nodes = ["b"];
+    inspector.selectionChanged();
+    expect(edit.commits).toHaveLength(0);
+  });
+
+  it("se la scelta cambia genere la linguetta si smonta, e il testo va al suo elemento, una volta", () => {
+    const { inspector, doc, commits, sel } = editing([card("a"), card("b")], EDGES, { nodes: [], edges: ["e1"] });
+    const part = framed(inspector);
+    labelIn(part(EDGE_PANEL_ID)!)!.focus();
+    labelIn(part(EDGE_PANEL_ID)!)!.value = "nuova";
+    sel.edges = [];
+    sel.nodes = ["a"];
+    inspector.selectionChanged();
+    expect(part(EDGE_PANEL_ID)).toBeNull();
+    expect(doc().edges.map((edge) => edge.label)).toEqual(["nuova", "due"]);
+    rawIn(part(CARD_PANEL_ID)!, "x")!.focus();
+    rawIn(part(CARD_PANEL_ID)!, "x")!.value = "300";
+    sel.nodes = [];
+    sel.edges = ["e2"];
+    inspector.selectionChanged();
+    expect(part(CARD_PANEL_ID)).toBeNull();
+    expect(doc().nodes.map((each) => each.x)).toEqual([300, 40]);
+    sel.edges = [];
+    sel.nodes = ["a"];
+    inspector.selectionChanged();
+    numberInputs(part(CARD_PANEL_ID)!)[1]!.focus();
+    numberInputs(part(CARD_PANEL_ID)!)[1]!.value = "70";
+    sel.nodes = [];
+    inspector.selectionChanged();
+    expect(doc().nodes.map((each) => each.y)).toEqual([70, 40]);
+    expect(commits).toHaveLength(3);
+  });
+
+  it("X, Y, Larghezza e Altezza vanno alle schede di prima; ciò che non si legge si dice", () => {
+    const { inspector, doc, commits, notices, sel } = editing([card("a"), card("b"), card("c")], [], { nodes: ["a", "b"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    numberInputs(host)[0]!.focus();
+    numberInputs(host)[0]!.value = "300";
+    sel.nodes = ["c"];
+    inspector.selectionChanged();
+    expect(doc().nodes.map((each) => each.x)).toEqual([300, 300, 40]);
+    expect(numberInputs(host)[0]!.value).toBe("40");
+    expect(commits).toHaveLength(1);
+    expect(notices).toEqual([]);
+    numberInputs(host)[2]!.focus();
+    numberInputs(host)[2]!.value = "dieci";
+    sel.nodes = ["a"];
+    inspector.selectionChanged();
+    expect(commits).toHaveLength(1);
+    expect(notices).toEqual(["Larghezza: Non è un'espressione che si legge."]);
+    // Un campo svuotato non ha testo da perdere.
+    numberInputs(host)[2]!.value = "";
+    sel.nodes = ["c"];
+    inspector.selectionChanged();
+    expect(notices).toHaveLength(1);
+    // Un JSON che non si legge.
+    rawIn(host, "text")!.value = "senza virgolette";
+    sel.nodes = ["a"];
+    inspector.selectionChanged();
+    expect(commits).toHaveLength(1);
+    expect(notices[1]).toContain("text: ");
+  });
+
+  it("una chiave che arriva o se ne va altrove non prende il campo che si sta scrivendo", () => {
+    const { inspector, doc, commits, port } = editing([card("a", { color: "1" })], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    const input = rawIn(host, "x")!;
+    input.focus();
+    input.value = "3";
+    input.setSelectionRange(1, 1);
+    const elsewhere = (change: (now: CanvasNode) => CanvasNode): void => {
+      const now = port.doc()!.nodes[0]!;
+      port.commit([{ kind: "upsert-node", before: now, after: change(now) } as CanvasPatch]);
+    };
+    elsewhere((now) => ({ ...now, background: "foto.png" }) as CanvasNode);
+    expect(rawIn(host, "background")!.value).toBe('"foto.png"');
+    elsewhere(({ color: _gone, ...now }) => now as CanvasNode);
+    expect(rawIn(host, "color")).toBeNull();
+    // Un ordine diverso muove le righe: il fuoco resta.
+    elsewhere(({ x, ...now }) => ({ ...now, x }) as CanvasNode);
+    expect(commits).toHaveLength(3);
+    expect(doc().nodes[0]!.x).toBe(40);
+    expect(rawIn(host, "x")).toBe(input);
+    expect([input.value, input.selectionStart, document.activeElement === input]).toEqual(["3", 1, true]);
+    expect([...host.querySelectorAll(".canvas-inspector-raw th")].map((each) => each.textContent)).toEqual(Object.keys(doc().nodes[0]!));
+    input.value = "300";
+    enter(input);
+    expect(doc().nodes[0]!.x).toBe(300);
+  });
+
+  it("il campo di una chiave tolta altrove resta finché vi si scrive", () => {
+    const { inspector, port } = editing([card("a", { color: "1" })], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    const input = rawIn(host, "color")!;
+    input.focus();
+    input.value = '"4"';
+    const { color: _gone, ...bare } = port.doc()!.nodes[0]!;
+    port.commit([{ kind: "upsert-node", before: port.doc()!.nodes[0]!, after: bare } as CanvasPatch]);
+    expect(rawIn(host, "color")!.value).toBe('"4"');
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(rawIn(host, "color")).toBeNull();
+  });
+
+  it("un testo che la lavagna rifiuta non vale come confermato: resta scritto e si riprova", () => {
+    const { inspector, doc, hooks, sel } = editing([card("a"), card("b")], EDGES, { nodes: [], edges: ["e1"] });
+    const part = framed(inspector);
+    hooks.refuse = true;
+    labelIn(part(EDGE_PANEL_ID)!)!.value = "nuova";
+    labelIn(part(EDGE_PANEL_ID)!)!.dispatchEvent(new Event("change"));
+    inspector.changed();
+    expect(labelIn(part(EDGE_PANEL_ID)!)!.value).toBe("nuova");
+    hooks.refuse = false;
+    sel.edges = [];
+    sel.nodes = ["a"];
+    inspector.selectionChanged();
+    expect(doc().edges[0]!.label).toBe("nuova");
+    hooks.refuse = true;
+    const input = rawIn(part(CARD_PANEL_ID)!, "x")!;
+    input.value = "300";
+    enter(input);
+    inspector.changed();
+    expect(rawIn(part(CARD_PANEL_ID)!, "x")!.value).toBe("300");
+    hooks.refuse = false;
+    enter(input);
+    expect(doc().nodes[0]!.x).toBe(300);
+  });
+
+  it("chi porta via la superficie fa scrivere ciò che i campi tengono (`commitPending`)", () => {
+    const { inspector, doc, commits } = editing([card("a")], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    numberInputs(host)[0]!.focus();
+    numberInputs(host)[0]!.value = "300";
+    inspector.commitPending();
+    inspector.commitPending();
+    expect(doc().nodes[0]!.x).toBe(300);
+    expect(commits).toHaveLength(1);
+  });
+
+  it("un numero che non si legge, o rifiutato, resta nel suo campo con l'errore", () => {
+    const { inspector, doc, hooks, sel } = editing([card("a"), card("b", { x: 9 })], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    const [x, y] = numberInputs(host) as [HTMLInputElement, HTMLInputElement];
+    x.focus();
+    x.value = "300 e qualcosa";
+    x.blur();
+    y.focus();
+    y.value = "70";
+    y.blur();
+    expect(doc().nodes[0]!.y).toBe(70);
+    expect([x.value, x.getAttribute("aria-invalid")]).toEqual(["300 e qualcosa", "true"]);
+    hooks.refuse = true;
+    x.focus();
+    x.value = "310";
+    x.blur();
+    inspector.changed();
+    expect([x.value, x.getAttribute("aria-invalid")]).toEqual(["310", "true"]);
+    // Un'altra scheda mostra il suo valore, senza l'errore di prima.
+    sel.nodes = ["b"];
+    inspector.selectionChanged();
+    expect([numberInputs(host)[0]!.value, numberInputs(host)[0]!.getAttribute("aria-invalid")]).toEqual(["9", null]);
+  });
+
+  it("l'avviso di «Avanzate» resta finché una riga è da correggere", () => {
+    const { inspector } = editing([card("a")], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    const note = host.querySelector<HTMLElement>(".canvas-inspector-raw + .canvas-inspector-note")!;
+    const text = rawIn(host, "text")!;
+    const change = (input: HTMLInputElement, value: string): void => {
+      input.value = value;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    change(text, "senza");
+    const said = note.textContent;
+    change(rawIn(host, "x")!, "300");
+    expect([text.getAttribute("aria-invalid"), note.hidden, note.textContent]).toEqual(["true", false, said]);
+    const y = rawIn(host, "y")!;
+    change(y, "no");
+    expect(note.textContent).not.toBe(said);
+    y.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect([note.hidden, note.textContent]).toEqual([false, said]);
+    change(text, '"buono"');
+    expect([text.hasAttribute("aria-invalid"), note.hidden]).toEqual([false, true]);
+  });
+
+  it("Esc nell'etichetta di un filo lascia il testo di prima", () => {
+    const { inspector, doc, commits } = editing([card("a"), card("b")], EDGES, { nodes: [], edges: ["e1"] });
+    const label = labelIn(partOf(inspector, EDGE_PANEL_ID))!;
+    label.value = "nuova";
+    expect(inspector.holding()).toBe(true);
+    label.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect([label.value, inspector.holding(), commits.length]).toEqual(["uno", false, 0]);
+    expect(doc().edges[0]!.label).toBe("uno");
+  });
+
+  it("la scheda scelta tolta da fuori: ciò che si scriveva si dice perso", async () => {
+    const { inspector, notices, doc } = editing([card("a"), card("b")], [], { nodes: ["a"], edges: [] });
+    const host = partOf(inspector, CARD_PANEL_ID);
+    rawIn(host, "text")!.value = '"lungo testo"';
+    doc().nodes.splice(0, 1);
+    inspector.changed();
+    expect(inspector.holding()).toBe(true);
+    await Promise.resolve();
+    expect(notices).toEqual([t("canvas.inspector.typed_gone")]);
+    expect(inspector.holding()).toBe(false);
+  });
+
+  /** «Scheda» di `domande` sulla superficie vera. */
+  function onSurface(): { surface: EditorSurface; host: HTMLElement; parent: HTMLElement } {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const surface = mountCanvasSurface("canvas", { paneId: "p", documentId: "board.canvas", parent }, { onChange: () => {}, onSelectionChange: () => {} });
+    surface.buffer!.setDoc(source());
+    const { host: list } = mountPanel(surface.panels!.list()[0]!);
+    [...list.querySelectorAll<HTMLElement>(".canvas-inspector-row")].find((each) => each.dataset.node === "domande")!.click();
+    return { surface, parent, host: mountPanel(surface.panels!.list().find((panel) => panel.id === CARD_PANEL_ID)!).host };
+  }
+  const input = (field: HTMLInputElement, value: string): void => {
+    field.focus();
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  it("fermarsi in sola lettura registra prima ciò che si è scritto, e lascia in vista ciò che non si legge", () => {
+    const { surface, host } = onSurface();
+    input(rawIn(host, "x")!, "1234");
+    input(rawIn(host, "text")!, "senza virgolette");
+    input(numberInputs(host)[2]!, "777");
+    surface.setReadOnly!(true);
+    const board = JSON.parse(surface.buffer!.getDoc()) as CanvasDocument;
+    expect(board.nodes.find((each) => each.id === "domande")).toMatchObject({ x: 1234, width: 777 });
+    expect(rawIn(host, "text")!.value).toBe("senza virgolette");
+    surface.setReadOnly!(false);
+    expect(rawIn(host, "text")!.value).toBe("senza virgolette");
+    surface.destroy();
+  });
+
+  it("un avviso solo per la superficie: chi scrive, chi conferma, chi lascia", () => {
+    const { surface, host } = onSurface();
+    const told: boolean[] = [];
+    surface.buffer!.watchPending!((pending) => told.push(pending));
+    const x = rawIn(host, "x")!;
+    input(x, "12");
+    input(x, "1234");
+    expect(told).toEqual([true, true]);
+    expect(surface.buffer!.pendingText!()).toContain("1234");
+    expect(surface.buffer!.getDoc()).not.toContain("1234");
+    x.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(told).toEqual([true, true, false]);
+    expect(surface.buffer!.pendingText!()).toBeNull();
+    const width = numberInputs(host)[2]!;
+    input(width, "555");
+    width.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    width.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true }));
+    expect(told).toEqual([true, true, false, true, false]);
+    surface.destroy();
+  });
+
+  it("un testo sostituito intero non riceve ciò che si era scritto per quello di prima", async () => {
+    const { surface, host } = onSurface();
+    input(rawIn(host, "x")!, "1234");
+    const other = source();
+    surface.buffer!.setDoc(other);
+    await Promise.resolve();
+    expect(surface.buffer!.getDoc()).toBe(other);
+    surface.destroy();
+  });
+
+  it("il testo a sola lettura mostra anche le modifiche fatte qui", () => {
+    const { surface, host, parent } = onSurface();
+    input(rawIn(host, "x")!, "1234");
+    enter(rawIn(host, "x")!);
+    surface.setMode!("source");
+    expect(parent.querySelector(".canvas-source")!.textContent).toBe(surface.buffer!.getDoc());
+    expect(surface.buffer!.getDoc()).toContain("1234");
+    surface.destroy();
   });
 });
 

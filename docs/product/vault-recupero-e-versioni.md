@@ -40,7 +40,12 @@ sorgenti, le revisioni e le destinazioni prima della prima mossa e pubblica un
 record durevole dell'intero batch. Dopo ogni file registra l'avanzamento. Una
 riapertura può quindi riconciliare sia una mossa già registrata sia una mossa
 conclusa appena prima dell'interruzione, senza ripeterla e senza toccare una
-destinazione estranea. I file completati formano un'unica operazione annullabile
+destinazione estranea. Se una nota dell'insieme ne nomina un'altra, spostarla
+ne cambia il testo: quel cambiamento è dell'archiviazione stessa, non un
+conflitto, e la nota si sposta con le altre. Una nota cambiata da altri dopo il
+comando resta invece dov'è, e l'esito la nomina; resta dov'è anche quando, a
+metà, la riscrittura di un collegamento non è riuscita e non si sa più di chi
+sia il cambiamento. I file completati formano un'unica operazione annullabile
 nell'esito del comando.
 
 
@@ -234,7 +239,7 @@ Il meccanismo dello snapshot (manifest schema 1, preflight, staging, recovery
 al crash e lock sibling) è in
 [storage-and-identity.md](../architecture/storage-and-identity.md#snapshot-globale);
 il formato su disco del contenitore è in
-[on-disk-layout.md](../reference/on-disk-layout.md#snapshot-globale-offline).
+[vault-snapshot.md](../reference/vault-snapshot.md).
 
 Questo flusso è distinto da `fub.versioning`:
 `version.restore` ripristina un solo documento con CAS per-file e non è una

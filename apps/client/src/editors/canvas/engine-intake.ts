@@ -14,7 +14,7 @@ import { CanvasCoreError, type CanvasCompiled, type CanvasIntentOp } from "./was
 import { MEASURE_IMAGE_PARALLEL, MAX_DROP_GHOSTS, CanvasDepositCards } from "./engine-options";
 import { DropGhost } from "./engine-parts";
 import { snap, measuredImage, isVaultPath, externalUrl } from "./engine-geometry";
-import { setOp, lostCore } from "./engine-names";
+import { lostCore } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
 export const intakeMethods = {
@@ -88,8 +88,7 @@ export const intakeMethods = {
       // Su una scheda di file il primo file ne prende il posto (A-8): una `set`.
       if (file && unique.length) {
         const path = unique.shift()!;
-        const op = setOp(file, { ...file, file: path, subpath: undefined });
-        if (op) ops.push(op);
+        ops.push(...(this._replaceFileOps(file, path) ?? []));
         bear(path, file.id);
       }
       if (unique.length) {

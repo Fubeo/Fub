@@ -1,6 +1,7 @@
 // Il motore della lavagna: i metodi pubblici del documento (aprire, seguire,
 // leggere, scrivere, annullare). Metodi della classe `CanvasEngine`, montati
 // sul suo prototipo da `engine.ts` (`editors/core/mix-methods.ts`).
+import { t } from "../../i18n/strings";
 import type { Theme } from "../../theme/theme";
 import type { SyntaxForm } from "../../host/contract";
 import { type TextOperation } from "../core/text-operation";
@@ -47,8 +48,7 @@ export const documentApi = {
     this._connectFrom = null;
     // Un documento nuovo: si esce dalla scheda dell'altro.
     this._leaveCard(false, false);
-    this._selection = [];
-    this._edgeSelection = [];
+    this._choose([]);
     this._undo = [];
     this._redo = [];
     this._inkOverField = [];
@@ -122,11 +122,18 @@ export const documentApi = {
   /**
    * Un gesto dell'ispettore (T59): le toppe fanno un commit solo, col suo
    * annulla, come un gesto della tela. Senza lavagna o in sola lettura non
-   * cambia niente, come gli altri gesti.
+   * cambia niente, come gli altri gesti. Rende falso, e lo dice, se la lavagna
+   * non le ha prese: l'ispettore tiene ciò che si è scritto.
    */
-  commitPatches(this: CanvasEngine, patches: readonly CanvasPatch[]): void {
-    if (patches.length === 0) return;
-    this._commit(patches, "input");
+  commitPatches(this: CanvasEngine, patches: readonly CanvasPatch[]): boolean {
+    if (patches.length === 0 || this._commit(patches, "input")) return true;
+    if (!this._readOnly) this._showNotice(t(this._isSceneOversized() ? "canvas.too_large" : "canvas.change_refused"));
+    return false;
+  },
+
+  /** Un avviso dell'ispettore, dove la tela mette i suoi. */
+  notice(this: CanvasEngine, text: string): void {
+    this._showNotice(text);
   },
 
   /**
@@ -151,8 +158,7 @@ export const documentApi = {
     if (!node) return false;
     this._closeField(false);
     this._cancelGestures();
-    this._selection = [node.id];
-    this._edgeSelection = [];
+    this._choose([node.id]);
     if (how === "jump") this._jumpCamera(this._fitTarget([node]));
     else this._fitCamera(false, [node]);
     this._render();

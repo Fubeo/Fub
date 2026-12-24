@@ -41,7 +41,7 @@
 //! un messaggio e un effetto, non dati). Chi deve mostrare il cestino lo legge
 //! dal canale di lettura — la shell dal suo IPC, una view da `list_trash`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
@@ -496,6 +496,53 @@ fn archive_position(
     })
 }
 
+/// Le voci ancora da spostare, dopo `index`, che la rinomina di `index`
+/// riscrive perché ne nominano la nota (nel testo o, `found`, nelle proprietà):
+/// solo quelle che adesso sono come il registro le ha viste. Cambieranno per
+/// mano nostra e non di altri, quindi dopo si rileggono (`archive_refresh`). Un
+/// indice che non risponde non ne nomina nessuna: resta il conflitto, che non
+/// sposta niente.
+fn archive_rewritten_by(
+    host: &dyn HostApi,
+    batch: &ArchiveBatch,
+    index: usize,
+    found: &BTreeMap<DocId, Vec<relink::PropertyLink>>,
+) -> Vec<usize> {
+    let mut sources = move_block::backlinkers(host, &batch.items[index].from).unwrap_or_default();
+    sources.extend(relink::property_link_sources(found));
+    batch
+        .items
+        .iter()
+        .enumerate()
+        .skip(index + 1)
+        .filter(|(_, item)| {
+            matches!(item.status, ArchiveStatus::Pending)
+                && sources.contains(&item.from)
+                && archive_unchanged(host, item)
+        })
+        .map(|(later, _)| later)
+        .collect()
+}
+
+/// Se la sorgente è ancora come il registro la aspetta.
+fn archive_unchanged(host: &dyn HostApi, item: &ArchiveItem) -> bool {
+    matches!(archive_revision(host, &item.from), Ok(Some(revision)) if revision == item.preimage)
+}
+
+/// Subito dopo una nostra scrittura riuscita: le voci che ha riscritto si
+/// aspettano nei byte di adesso. Dopo una scrittura fallita non si chiama: la
+/// sorgente può essere rimasta indietro proprio perché altri l'hanno cambiata.
+/// La porta non dice quale revisione ha scritto, quindi un cambio di altri nel
+/// mezzo fra la scrittura e questa lettura passa per nostro.
+fn archive_refresh(host: &dyn HostApi, batch: &mut ArchiveBatch, rewritten: &[usize]) {
+    for &later in rewritten {
+        let item = &mut batch.items[later];
+        if let Ok(Some(revision)) = archive_revision(host, &item.from) {
+            item.preimage = revision;
+        }
+    }
+}
+
 fn archive_conflict(item: &ArchiveItem) -> PluginError {
     PluginError::Conflict(
         format!(
@@ -504,6 +551,31 @@ fn archive_conflict(item: &ArchiveItem) -> PluginError {
         )
         .into(),
     )
+}
+
+/// Riscrive i link delle proprietà verso la nota appena spostata, e rilegge le
+/// voci di `rewritten` che ha cambiato lei: quelle ancora come il registro le
+/// aspettava, e scritte senza errori.
+fn archive_property_links(
+    host: &mut dyn HostApi,
+    batch: &mut ArchiveBatch,
+    rewritten: &[usize],
+    found: &BTreeMap<DocId, Vec<relink::PropertyLink>>,
+    moved: &[(DocId, DocId)],
+) -> Vec<Failure> {
+    let sources = relink::property_link_sources(found);
+    let mut ours: Vec<usize> = rewritten.to_vec();
+    ours.retain(|&later| {
+        let item = &batch.items[later];
+        sources.contains(&item.from) && archive_unchanged(&*host, item)
+    });
+    let failures = relink::rewrite_property_links(host, found, moved);
+    ours.retain(|&later| {
+        let from = &batch.items[later].from;
+        !failures.iter().any(|f| f.subject.as_ref() == Some(from))
+    });
+    archive_refresh(&*host, batch, &ours);
+    failures
 }
 
 /// Resume one authoritative archive batch. Only an unchanged source with an
@@ -527,7 +599,7 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
 
     let mut report = ArchiveRecovery::default();
     for index in 0..batch.items.len() {
-        let item = &batch.items[index];
+        let item = &batch.items[index].clone();
         let status = match &item.status {
             ArchiveStatus::Done => {
                 report.done.push(item.from.clone());
@@ -575,16 +647,27 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                                 Default::default()
                             }
                         };
+                    let rewritten = archive_rewritten_by(&*host, &batch, index, &found);
                     let result = host.rename_document(&item.from, &item.to);
+                    if result.is_ok() {
+                        archive_refresh(&*host, &mut batch, &rewritten);
+                    }
                     // A backlink update may fail *after* the underlying rename.
                     // Reclassification, not the returned error, decides whether
-                    // this move belongs to the completed batch.
-                    match archive_position(host, item)? {
+                    // this move belongs to the completed batch. La destinazione
+                    // era libera, e la rinomina può aver riscritto i link
+                    // relativi della nota stessa: i suoi byte non si confrontano.
+                    let position = if renamed_anyway(&*host, &item.from, &item.to, true) {
+                        ArchivePosition::Moved
+                    } else {
+                        archive_position(host, item)?
+                    };
+                    match position {
                         ArchivePosition::Moved => {
                             let moved = [(item.from.clone(), item.to.clone())];
-                            report
-                                .link_failures
-                                .extend(relink::rewrite_property_links(host, &found, &moved));
+                            report.link_failures.extend(archive_property_links(
+                                host, &mut batch, &rewritten, &found, &moved,
+                            ));
                             ArchiveStatus::Done
                         }
                         ArchivePosition::Conflict => ArchiveStatus::Failed(archive_conflict(item)),
@@ -1003,7 +1086,7 @@ fn settings_import(
         .as_object()
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_NOT_AN_OBJECT)))?;
 
-    let declared: std::collections::BTreeMap<String, SettingEntry> = declared(host)?
+    let declared: BTreeMap<String, SettingEntry> = declared(host)?
         .into_iter()
         .map(|and| (and.spec.key.clone(), and))
         .collect();

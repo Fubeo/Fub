@@ -346,7 +346,9 @@ export const commandsMethods = {
       if (!this._options.notes) return null;
       if (id === "canvas.extract_note") {
         return {
-          disabled: () => writable() ?? (only()?.type === "text" ? null : t("canvas.commands.why.one_text")),
+          // Oltre il limite la nota nascerebbe e la lavagna rifiuterebbe la scheda.
+          disabled: () => writable() ?? (this._isSceneOversized() ? t("canvas.too_large") : null)
+            ?? (only()?.type === "text" ? null : t("canvas.commands.why.one_text")),
           // `value` è il percorso della nota appena nata: la crea la shell, prima.
           op: (input) => {
             const one = only();
@@ -588,7 +590,7 @@ export const commandsMethods = {
       case "canvas.trash_file":
         return {
           disabled: () => {
-            const why = writable();
+            const why = writable() ?? (this._isSceneOversized() ? t("canvas.too_large") : null);
             if (why !== null) return why;
             if (!this._options.onTrashPath) return t("canvas.commands.why.no_trash");
             return this._selectedNodes().some((node) => node.type === "file" && isVaultPath(cardTarget(node).path))
@@ -889,8 +891,7 @@ export const commandsMethods = {
     if (!this._doc || this._readOnly || this._isSceneOversized()) return;
     const group = this._writeOps(this._groupOps())?.[0];
     if (group === undefined) return;
-    this._selection = [group];
-    this._edgeSelection = [];
+    this._choose([group]);
     this._options.onSelectionChange();
     this._render();
   },
@@ -924,8 +925,7 @@ export const commandsMethods = {
 
   _selectAll(this: CanvasEngine): void {
     if (!this._doc) return;
-    this._selection = this._doc.nodes.map((n) => n.id);
-    this._edgeSelection = [];
+    this._choose(this._doc.nodes.map((n) => n.id));
     this._options.onSelectionChange();
     this._render();
   },
@@ -944,12 +944,12 @@ export const commandsMethods = {
       const index = this._doc.nodes.indexOf(focus);
       const next = this._doc.nodes[index + (forward ? 1 : -1)];
       if (next) {
-        this._selection = [next.id];
+        this._choose([next.id]);
         this._options.onSelectionChange();
         this._render();
       }
     } else if (this._doc.nodes.length) {
-      this._selection = [this._doc.nodes[0].id];
+      this._choose([this._doc.nodes[0].id]);
       this._options.onSelectionChange();
       this._render();
     }

@@ -342,6 +342,23 @@ describe("CanvasEngine: il testo di una scheda", () => {
     engine.destroy();
   });
 
+  it("l'editor delle note che arriva a composizione aperta nel campo non resta fermo", async () => {
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    const { port, opened } = textPort("live", gate);
+    const { engine, host } = mounted(canvasSource(), withTextPort(port));
+    await openLive(host);
+    host.querySelector('.canvas-node[data-node="t"] textarea')!.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    open();
+    await settle();
+    expect(opened).toHaveLength(1);
+    // Il campo se n'è andato, e con lui la sua composizione: Esc chiude.
+    opened[0]!.area.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await settle();
+    expect(opened[0]!.destroyed).toBe(true);
+    engine.destroy();
+  });
+
   it("Invio ed Esc che chiudono una composizione (WebKit: dopo compositionend, col codice 229) non chiudono il campo", () => {
     const { engine, host } = mounted();
     const input = openField(host, "t");

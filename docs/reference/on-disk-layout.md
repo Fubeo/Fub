@@ -226,7 +226,12 @@ ha sorgente, destinazione, preimmagine e stato `pending`, `done` o `conflict`.
 Il comando valida tutte le preimmagini e le destinazioni prima della prima
 mutazione, quindi pubblica il record. Dopo ogni rinomina ne aggiorna lo stato;
 alla riapertura riconcilia anche il caso in cui il file sia stato spostato ma
-lo stato non sia ancora stato scritto. Il record terminale viene rimosso. I
+lo stato non sia ancora stato scritto. Quando una rinomina del batch riscrive i
+link di una voce ancora `pending`, che fino a quel momento combaciava con la
+sua preimmagine, il record prende la preimmagine nuova insieme allo stato; una
+voce cambiata da altri resta un `conflict`. Un'interruzione fra la rinomina e
+quella scrittura può lasciare un `conflict` di troppo, che non sposta né
+sovrascrive niente. Il record terminale viene rimosso. I
 file compagni `*.lock` dello storage non sono intent e vengono ignorati dalla
 scansione.
 
@@ -474,76 +479,6 @@ dall'app. Le regole sono in
 
 ## Snapshot globale offline
 
-L'applicazione globale di uno snapshot è distinta dal backup per-file di
-`fub.versioning` e dal drill indipendente dell'issue
-[#7](https://github.com/Fubeo/Fub/issues/7). Lo scope completo comprende
-documenti, allegati, file sconosciuti, `.trash/`, ogni voce autorevole sotto
-`.fub/` e lo storage autorevole dei plugin. La configurazione macchina resta
-fuori dal vault. Le cache dichiarate ricostruibili non entrano nel manifest:
-`.fub/data/plugins/<id>/` è cache solo quando contiene `.fub-cache-root`;
-altrimenti è storage autorevole legacy. Le letture e le scritture dei dati di
-un plugin scelgono la radice con la stessa regola: se il disco non sa dire se
-la radice o il marker ci sono, rispondono con l'errore invece di scegliere.
-La prima scrittura di cache posa il marker soltanto dopo aver portato i dati
-legacy in `.fub/plugins/<id>/`, sia dal percorso diretto sia da un job. Se la
-radice canonica esiste già, le voci passano una per una senza sostituzione.
-Un nome presente in entrambe le radici ferma la scrittura di cache: il marker
-non si posa e la radice legacy resta autorevole.
-
-Il modulo `fub_kernel::snapshot` usa un manifest schema 1, ordinato per path
-relativo normalizzato. Ogni entry registra classe, proprietario, schema quando
-applicabile, dimensione e digest SHA-256. Il kernel non possiede il
-`FormatRegistry`: documenti, allegati e sconosciuti usano una sola classe
-`user`; settings/organizzazione/drafts/journal, cestino, sidecar e plugin hanno
-classi proprie. Il preflight rifiuta versioni future, path assoluti o con
-traversal, duplicati, symlink, file speciali, entry mancanti e mismatch di
-dimensione o digest.
-
-La base revision è il digest deterministico del manifest autorevole live.
-L'applicazione richiede un vault chiuso/quiescente e una radice canonica priva
-di symlink, prende un lock cooperativo stabile sibling, prepara uno staging
-privato e ricontrolla la base revision
-immediatamente prima del commit. Un record persistente coordina `prepare`,
-`commit` e `finalize`: la root precedente resta in un contenitore `.old` finché
-la nuova è pubblicata. La recovery startup riconosce solo schema, id e nomi
-propri, completa o annulla la fase osservata e non cancella artefatti ignoti.
-Se la root pubblicata non corrisponde al manifest atteso e la precedente è
-ancora intera, la recovery rimette la precedente al suo posto e sposta la
-pubblicata accanto, in un contenitore `.rejected` che non cancella: il vault
-si riapre invece di restare bloccato.
-
-
-Per lo schema 1 la pubblicazione ricrea il contenitore con directory POSIX
-`0700` e file `0600`, anche se la sorgente aveva permessi più permissivi:
-owner, ACL, xattr e bit executable non fanno parte del manifest e non vengono
-preservati. Su Windows non c'è questa normalizzazione POSIX: ACL e proprietà
-sono quelle con cui il filesystem crea lo staging (normalmente ereditate dal
-parent), non sono rappresentate né garantite dallo snapshot.
-Writer cooperativi ottengono all-or-old-or-new. Writer esterni, filesystem senza
-rename o fsync durevoli e guasti che impediscono il rollback sono fuori dalla
-garanzia universale; l'esito espone una necessità di recovery invece di fingere
-atomicità. Alla riapertura le cache escluse sono invalidate e ricostruite.
-
-I comandi dell'host `vault.snapshot.create` (`target`) e `vault.snapshot.apply`
-(`source`, `backup`) portano questo protocollo nel registro dei comandi. Le
-destinazioni sono path assoluti, nuovi e fuori dal vault. Entrambi chiudono il
-vault, lavorano sotto il claim di applicazione e lo riaprono anche dopo un
-errore, così la recovery dell'apertura completa o annulla la fase osservata.
-Il ripristino legge e valida lo snapshot prima di chiudere il vault. Poi
-cattura lo stato attuale e lo scrive in `backup`, e riallinea la base revision
-dello snapshot su quella appena catturata prima di applicarlo. La prova a vuoto
-esegue gli stessi controlli di destinazione e di lettura senza chiudere niente.
-Dopo il ripristino la shell ricarica la finestra, perché ogni stato in memoria
-appartiene al contenuto sostituito.
-La shell offre i due comandi nel menu File e nel menu del chip del vault. Nel
-loro modulo ogni path ha un «Scegli…» che apre il dialogo di sistema: una
-cartella esistente per `source`, il dialogo di salvataggio per un nome nuovo in
-`target` e `backup`. Il path scelto resta nel campo e arriva al comando di
-sempre: non esiste una porta IPC dedicata.
-
-Il drill backup/restore dell'issue #7 resta una prova offline separata del
-fixture storico e del restore completo con `Host`; non è l'applicatore globale
-e il suo manifesto indipendente può mantenere l'impronta legacy prevista dal
-drill. `fub.versioning::version.restore` resta invece una scrittura CAS di un
-solo documento.
-
+Il contenitore di uno snapshot dell'intero vault, il suo manifest, la recovery e i
+comandi che lo creano e lo applicano sono in
+[vault-snapshot.md](vault-snapshot.md).

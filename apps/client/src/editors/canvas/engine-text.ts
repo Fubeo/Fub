@@ -135,10 +135,8 @@ export const textMethods = {
   _leaveField(this: CanvasEngine, focus: boolean, choose = false): void {
     const id = this._editor?.id;
     if (!this._closeField(false)) return;
-    if (choose && id !== undefined && this._doc?.nodes.some((node) => node.id === id)
-      && (this._selection.length !== 1 || this._selection[0] !== id || this._edgeSelection.length > 0)) {
-      this._selection = [id];
-      this._edgeSelection = [];
+    if (choose && id !== undefined && this._doc?.nodes.some((node) => node.id === id) && !this._onlyChosen(id)) {
+      this._choose([id]);
       this._options.onSelectionChange();
     }
     this._render();
@@ -208,8 +206,7 @@ export const textMethods = {
 
   _pruneSelection(this: CanvasEngine): void {
     if (!this._doc) {
-      this._selection = [];
-      this._edgeSelection = [];
+      this._choose([]);
       return;
     }
     const nodes = new Set(this._doc.nodes.map((n) => n.id));
@@ -420,8 +417,7 @@ export const textMethods = {
     const written = this._writeOps(ops)?.[0];
     const node = written === undefined ? undefined : this._doc?.nodes.find((one) => one.id === written);
     if (!node) return null;
-    this._selection = [node.id];
-    this._edgeSelection = [];
+    this._choose([node.id]);
     this._options.onSelectionChange();
     return node;
   },
@@ -517,6 +513,8 @@ export const textMethods = {
     const caret = input.selectionEnd ?? input.value.length;
     // Gli ascolti del campo smettono prima che esca: toglierlo col fuoco non lo chiude.
     simple.abort();
+    // Il suo `compositionend` non arriva più: la composizione finisce qui.
+    editor.composing = false;
     editor.live = live;
     editor.place = host;
     const signal = editor.lifetime.signal;

@@ -6,14 +6,15 @@
 //! dell'intero documento: ogni edit tocca solo i byte dello span richiesto,
 //! il resto dei byte resta identico — escape e campi unknown compresi.
 //!
-//! Due famiglie, stessa chirurgia sullo span esatto emesso dal parse:
-//! - `Path` (card file `file`): lo span copre il contenuto del literale; il
-//!   `replacement` è il nuovo path URI-like deciso dal kernel: il prefisso
-//!   `/` del grafo si omette nel JSON Canvas, poi si scrive JSON-escapato.
-//! - `Wiki` (wikilink dentro card `text`): lo span copre `[[..]]`/`![[..]]`
-//!   nei byte grezzi; si converte in coordinate decodificate via mappa esatta,
-//!   si riscrive il solo interno (page sostituita, heading/blocco/alias
-//!   invariati), si rimappa in byte grezzi e si sostituisce solo quello.
+//! Decide il literale in cui cade lo span, non la specie del bersaglio:
+//! - `file` di una card: lo span copre il contenuto del literale. Il
+//!   `replacement` è il nuovo path URI-like deciso dal kernel; nel JSON Canvas
+//!   va il percorso **letterale** relativo al vault, quindi si toglie il
+//!   prefisso `/` del grafo, si decodificano i `%XX` e si scrive JSON-escapato.
+//! - `text` di una card: è Markdown, e la regola è quella delle note. Gli span
+//!   si portano nel testo decodificato via mappa esatta, il provider Markdown
+//!   riscrive wikilink, link e immagini (e rifiuta i nomi che non sa scrivere),
+//!   le sue modifiche si rimappano nei byte grezzi.
 //!
 //! Mai interi valori, mai prima occorrenza per contenuto: con escape prima o
 //! dentro il target, Unicode, o due link identici, lo span identifica
@@ -25,16 +26,19 @@
 //! in un'altra card non corrisponde a nessun percorso e viene rifiutato, anche
 //! se il testo coincide.
 
-use fub_abi::format::{LinkRewrite, ParseContext};
-use fub_abi::model::Span;
-use fub_abi::model::{parse_wikilink_inner, LinkTarget};
-use fub_abi::{FormatError, TextEdit};
+use std::collections::BTreeMap;
+
+use fub_abi::format::{DocumentSource, LinkRewrite, ParseContext};
+use fub_abi::model::{LinkTarget, Span};
+use fub_abi::rules::path::{percent_decode, split_fragment};
+use fub_abi::{FormatError, FormatProvider, TextEdit};
+use fub_format_markdown::MarkdownProvider;
 
 use super::json_map::{
     canvas_literals, decoded_to_raw, literal_containing, raw_to_decoded, CanvasField, LiteralPath,
     MappedLiteral,
 };
-use super::parse::vault_path_target_for_rewrite;
+use super::parse::{card_ctx, vault_path};
 
 /// Riscrittura batch reale, consumata dal trait `FormatProvider::rewrite_links`.
 pub fn rewrite_links(
@@ -42,11 +46,52 @@ pub fn rewrite_links(
     ctx: &ParseContext,
     rewrites: &[LinkRewrite],
 ) -> Result<Vec<TextEdit>, FormatError> {
-    let _ = ctx;
     let literals = canvas_literals(source).map_err(FormatError::Parse)?;
     let mut edits = Vec::with_capacity(rewrites.len());
+    // Le richieste di ogni card di testo, insieme: il suo Markdown si legge una
+    // volta sola.
+    let mut in_text: BTreeMap<usize, (&MappedLiteral, Vec<LinkRewrite>)> = BTreeMap::new();
     for rewrite in rewrites {
-        edits.push(rewrite_one(&literals, rewrite)?);
+        if let LinkTarget::Url(_) = rewrite.target {
+            return Err(FormatError::Parse(
+                "canvas rewrite of a remote URL is not a vault rename".to_string(),
+            ));
+        }
+        let literal = literal_containing(&literals, rewrite.span.start, rewrite.span.end);
+        match literal.map(|lit| (lit, &lit.path)) {
+            Some((
+                lit,
+                LiteralPath::Node {
+                    field: CanvasField::Text,
+                    ..
+                },
+            )) => {
+                let decoded = LinkRewrite {
+                    span: decoded_span(lit, rewrite.span)?,
+                    target: rewrite.target.clone(),
+                    replacement: rewrite.replacement.clone(),
+                };
+                let (_, wanted) = in_text
+                    .entry(lit.content_start)
+                    .or_insert_with(|| (lit, Vec::new()));
+                wanted.push(decoded);
+            }
+            Some((
+                lit,
+                LiteralPath::Node {
+                    field: CanvasField::File,
+                    ..
+                },
+            )) => edits.push(rewrite_file_literal(lit, rewrite)?),
+            _ => {
+                return Err(FormatError::Parse(
+                    "canvas rewrite span is not inside a text or file card".to_string(),
+                ))
+            }
+        }
+    }
+    for (lit, wanted) in in_text.into_values() {
+        rewrite_text_literal(lit, ctx, &wanted, &mut edits)?;
     }
     // Ordine stabile per span, come EditRequest vuole un insieme non
     // sovrapposto: due rewrite sullo stesso punto = errore, non merge.
@@ -61,31 +106,56 @@ pub fn rewrite_links(
     Ok(edits)
 }
 
-pub fn rewrite_canvas_links(
-    source: &str,
-    rewrites: &[LinkRewrite],
-) -> Result<Vec<TextEdit>, FormatError> {
-    rewrite_links(source, &ParseContext::bare("canvas-rewrite"), rewrites)
+/// Lo span nel testo decodificato del literale che lo contiene.
+fn decoded_span(lit: &MappedLiteral, span: Span) -> Result<Span, FormatError> {
+    raw_to_decoded(
+        &lit.map,
+        lit.content_end - lit.content_start,
+        span.start - lit.content_start,
+        span.end - lit.content_start,
+    )
+    .map(|(start, end)| Span::new(start, end))
+    .ok_or_else(|| {
+        FormatError::Parse("canvas rewrite span splits a JSON escape or character".to_string())
+    })
 }
 
-fn rewrite_one(literals: &[MappedLiteral], rewrite: &LinkRewrite) -> Result<TextEdit, FormatError> {
-    match &rewrite.target {
-        LinkTarget::Path(_) => rewrite_file_literal(literals, rewrite),
-        LinkTarget::Wiki { .. } => rewrite_wiki_in_text(literals, rewrite),
-        LinkTarget::Url(_) => Err(FormatError::Parse(
-            "canvas rewrite of a remote URL is not a vault rename".to_string(),
-        )),
+/// Card testo: riscrive i link con la regola delle note, sullo stesso testo e
+/// con lo stesso contesto con cui il parse li ha trovati.
+fn rewrite_text_literal(
+    lit: &MappedLiteral,
+    ctx: &ParseContext,
+    wanted: &[LinkRewrite],
+    edits: &mut Vec<TextEdit>,
+) -> Result<(), FormatError> {
+    let rewritten = MarkdownProvider::new()
+        .rewrite_links(
+            &DocumentSource::Text(lit.decoded.clone()),
+            &card_ctx(ctx),
+            wanted,
+        )?
+        .ok_or_else(|| {
+            FormatError::Parse("the text of a canvas card has no link rule".to_string())
+        })?;
+    let raw_len = lit.content_end - lit.content_start;
+    for edit in rewritten {
+        let (start, end) = decoded_to_raw(&lit.map, raw_len, edit.span.start, edit.span.end)
+            .ok_or_else(|| {
+                FormatError::Parse("canvas text link does not map to JSON bytes".to_string())
+            })?;
+        edits.push(TextEdit::replace(
+            Span::new(lit.content_start + start, lit.content_start + end),
+            json_escape(&edit.text),
+        ));
     }
+    Ok(())
 }
 
-/// Card file: lo span copre il contenuto del literale `file` del nodo il cui
-/// path normalizzato corrisponde al target atteso. Si verifica sul decodificato
-/// che il valore logico corrisponda, poi si sostituiscono solo i byte dello
-/// span con il replacement JSON-escapato. Il `replacement` è già il path
-/// URI-like deciso dal kernel; si toglie l'eventuale `/` di radice del grafo
-/// perché nel JSON Canvas il path della card resta relativo al vault.
+/// Card file: lo span copre il contenuto del literale. Si verifica che il
+/// valore logico corrisponda al target atteso, poi si scrive il percorso
+/// letterale. Un `%20` che fa parte del nome resta scritto `%20`.
 fn rewrite_file_literal(
-    literals: &[MappedLiteral],
+    lit: &MappedLiteral,
     rewrite: &LinkRewrite,
 ) -> Result<TextEdit, FormatError> {
     let LinkTarget::Path(expected) = &rewrite.target else {
@@ -93,57 +163,20 @@ fn rewrite_file_literal(
             "canvas file rewrite carries a non-path target".to_string(),
         ));
     };
-    // Lo span sta dentro un literale solo (i contenuti sono disgiunti), e
-    // quel literale dev'essere il `file` di un nodo il cui contenuto logico è
-    // il target atteso.
-    let lit = literal_containing(literals, rewrite.span.start, rewrite.span.end)
-        .filter(|lit| {
-            matches!(
-                lit.path,
-                LiteralPath::Node {
-                    field: CanvasField::File,
-                    ..
-                }
-            ) && match vault_path_target_for_rewrite(&lit.decoded) {
-                LinkTarget::Path(normalized) => {
-                    &normalized == expected || path_matches(&normalized, expected)
-                }
-                _ => unreachable!("vault normalizer returns Path"),
-            }
-        })
-        .ok_or_else(|| {
-            FormatError::Parse(
-                "canvas rewrite span is not inside a matching file literal".to_string(),
-            )
-        })?;
-    let rel_start = rewrite.span.start - lit.content_start;
-    let rel_end = rewrite.span.end - lit.content_start;
-    let raw_len = lit.content_end - lit.content_start;
-    let Some((ds, de)) = raw_to_decoded(&lit.map, raw_len, rel_start, rel_end) else {
-        return Err(FormatError::Parse(
-            "canvas rewrite span splits a JSON escape or character".to_string(),
-        ));
-    };
-    let current = lit.decoded.get(ds..de).ok_or_else(|| {
+    let span = decoded_span(lit, rewrite.span)?;
+    let current = lit.decoded.get(span.start..span.end).ok_or_else(|| {
         FormatError::Parse("canvas rewrite span is not on a char boundary".to_string())
     })?;
-    let current_normalized = match vault_path_target_for_rewrite(current) {
-        LinkTarget::Path(p) => p,
-        _ => unreachable!("vault normalizer returns Path"),
-    };
-    if &current_normalized != expected && !path_matches(&current_normalized, expected) {
+    if !path_matches(&vault_path(current), expected) {
         return Err(FormatError::Parse(format!(
             "canvas rewrite target changed under us: expected {expected:?}, found {current:?}"
         )));
     }
+    let (path, fragment) = split_fragment(&rewrite.replacement);
+    let path = percent_decode(path.strip_prefix('/').unwrap_or(path));
     Ok(TextEdit::replace(
         rewrite.span,
-        json_escape(
-            rewrite
-                .replacement
-                .strip_prefix('/')
-                .unwrap_or(&rewrite.replacement),
-        ),
+        json_escape(&format!("{path}{fragment}")),
     ))
 }
 
@@ -153,127 +186,17 @@ fn path_matches(current_normalized: &str, expected: &str) -> bool {
     if current_normalized == expected {
         return true;
     }
-    let (c_path, c_frag) = fub_abi::rules::path::split_fragment(current_normalized);
-    let (e_path, e_frag) = fub_abi::rules::path::split_fragment(expected);
+    let (c_path, c_frag) = split_fragment(current_normalized);
+    let (e_path, e_frag) = split_fragment(expected);
     if c_frag.is_empty() || e_frag.is_empty() {
         return c_path == e_path;
     }
     false
 }
 
-/// Wikilink dentro una card `text`: lo span copre `[[..]]`/`![[..]]` nei byte
-/// grezzi del literale `text` del nodo corrispondente. Si converte in
-/// coordinate decodificate, si verifica che l'interno parsi al target atteso,
-/// si riscrive il solo interno e si rimappa in grezzo.
-fn rewrite_wiki_in_text(
-    literals: &[MappedLiteral],
-    rewrite: &LinkRewrite,
-) -> Result<TextEdit, FormatError> {
-    let LinkTarget::Wiki { .. } = &rewrite.target else {
-        return Err(FormatError::Parse(
-            "canvas text rewrite carries a non-wiki target".to_string(),
-        ));
-    };
-    // Lo span sta dentro un literale solo (i contenuti sono disgiunti): dev'essere
-    // il `text` di un nodo, e alle coordinate decodificate dello span deve
-    // esserci un wikilink che parsa al target atteso.
-    let found = literal_containing(literals, rewrite.span.start, rewrite.span.end)
-        .filter(|lit| {
-            matches!(
-                lit.path,
-                LiteralPath::Node {
-                    field: CanvasField::Text,
-                    ..
-                }
-            )
-        })
-        .and_then(|lit| {
-            let rel_start = rewrite.span.start - lit.content_start;
-            let rel_end = rewrite.span.end - lit.content_start;
-            let raw_len = lit.content_end - lit.content_start;
-            let (ds, de) = raw_to_decoded(&lit.map, raw_len, rel_start, rel_end)?;
-            let slice = lit.decoded.get(ds..de)?;
-            let inner_span = strip_brackets(slice)?;
-            let parsed = parse_wikilink_inner(&slice[inner_span.clone()]);
-            (parsed.target == rewrite.target).then_some((lit, inner_span, parsed))
-        });
-    let (lit, inner_span, parsed) = found.ok_or_else(|| {
-        FormatError::Parse(
-            "canvas rewrite span does not cover a matching wikilink in any text card".to_string(),
-        )
-    })?;
-    // `found` garantisce già percorso + target + interno verificato: si rimappa
-    // il solo interno in byte grezzi, senza rileggere lo span.
-    let raw_len = lit.content_end - lit.content_start;
-    let new_inner = rewrite_wiki_inner(&rewrite.replacement, &parsed);
-    let rel_start = rewrite.span.start - lit.content_start;
-    let rel_end = rewrite.span.end - lit.content_start;
-    let Some((ds, _)) = raw_to_decoded(&lit.map, raw_len, rel_start, rel_end) else {
-        return Err(FormatError::Parse(
-            "canvas rewrite span splits a JSON escape or character".to_string(),
-        ));
-    };
-    let inner_ds = ds + inner_span.start;
-    let inner_de = ds + inner_span.end;
-    let Some((inner_rs, inner_re)) = decoded_to_raw(&lit.map, raw_len, inner_ds, inner_de) else {
-        return Err(FormatError::Parse(
-            "canvas wikilink inner does not map to JSON bytes".to_string(),
-        ));
-    };
-    Ok(TextEdit::replace(
-        Span::new(lit.content_start + inner_rs, lit.content_start + inner_re),
-        json_escape_inner(&new_inner),
-    ))
-}
-
-fn rewrite_wiki_inner(replacement: &str, parsed: &fub_abi::model::ParsedWikilink) -> String {
-    let base = match &parsed.target {
-        LinkTarget::Wiki { heading, block, .. } => {
-            let mut out = String::from(replacement);
-            if let Some(h) = heading {
-                out.push('#');
-                out.push_str(h);
-            }
-            if let Some(b) = block {
-                if heading.is_none() {
-                    out.push('#');
-                }
-                out.push('^');
-                out.push_str(b);
-            }
-            out
-        }
-        _ => replacement.to_string(),
-    };
-    match &parsed.alias {
-        Some(alias) => format!("{base}|{alias}"),
-        None => base,
-    }
-}
-
-/// Interno di `[[..]]`/`![[..]]` senza parentesi, su una fetta già verificata.
-/// `None` se la fetta non è un wikilink intero.
-fn strip_brackets(slice: &str) -> Option<std::ops::Range<usize>> {
-    let (inner_start, inner_end) = if let Some(rest) = slice.strip_prefix("![[") {
-        if !rest.ends_with("]]") {
-            return None;
-        }
-        (3, slice.len() - 2)
-    } else if let Some(rest) = slice.strip_prefix("[[") {
-        if !rest.ends_with("]]") {
-            return None;
-        }
-        (2, slice.len() - 2)
-    } else {
-        return None;
-    };
-    (slice.is_char_boundary(inner_start) && slice.is_char_boundary(inner_end))
-        .then_some(inner_start..inner_end)
-}
-
 /// Escaping JSON canonico di un frammento (virgolette escluse dal chiamante —
 /// l'edit copre solo i byte dello span, mai i delimitatori del literale).
-fn json_escape_inner(value: &str) -> String {
+fn json_escape(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     for ch in value.chars() {
         match ch {
@@ -291,10 +214,4 @@ fn json_escape_inner(value: &str) -> String {
         }
     }
     out
-}
-
-/// Escaping JSON del replacement Path (stessa tabella; lo slash resta nudo
-/// come in ogni encoder standard — `\/` in ingresso si rilegge uguale).
-fn json_escape(value: &str) -> String {
-    json_escape_inner(value)
 }

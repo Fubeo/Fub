@@ -48,6 +48,21 @@ afterEach(() => {
 });
 
 describe("il campo numerico del kit", () => {
+  it("confirm prende ciò che è scritto come lasciare il campo, e dice perché non l'ha preso", () => {
+    const made = field();
+    const input = made.element.querySelector("input")!;
+    expect(made.confirm()).toBeNull();
+    expect(commits).toEqual([]);
+    type(input, "300");
+    expect(made.confirm()).toBeNull();
+    expect(commits).toEqual([300]);
+    type(input, "tre");
+    expect(made.confirm()).toMatch(/^non va: /);
+    type(input, "");
+    expect(made.confirm()).toBeNull();
+    expect(commits).toEqual([300]);
+  });
+
   it("è uno spinbutton col nome, il valore e l'unità detti", () => {
     const { input, element } = field();
     expect(input.getAttribute("role")).toBe("spinbutton");
@@ -191,6 +206,30 @@ describe("il campo numerico del kit", () => {
     expect(commits).toEqual([9]);
     made.setValue(80);
     expect(made.input.value).toBe("80");
+  });
+
+  it("un testo non preso resta col suo errore finché l'oggetto è lo stesso, poi se ne va", () => {
+    const made = field();
+    type(made.input, "trecento e");
+    press(made.input, "Enter");
+    expect(made.input.getAttribute("aria-invalid")).toBe("true");
+    made.setValue(80, true);
+    expect([made.input.value, made.input.getAttribute("aria-invalid")]).toEqual(["trecento e", "true"]);
+    expect(made.draft()).toEqual(expect.any(String));
+    // Esc dà il valore di adesso, non quello di quando si scriveva.
+    press(made.input, "Escape");
+    expect([made.input.value, made.input.getAttribute("aria-invalid"), made.draft()]).toEqual(["80", null, null]);
+    type(made.input, "81");
+    expect(made.draft()).toBe(81);
+    // Il valore è diventato quello scritto: niente in sospeso.
+    made.setValue(81, true);
+    expect(made.draft()).toBeNull();
+    // Un altro oggetto: il suo valore, e nessun errore di prima.
+    type(made.input, "boh");
+    press(made.input, "Enter");
+    made.setValue(5);
+    expect([made.input.value, made.input.getAttribute("aria-invalid"), made.draft()]).toEqual(["5", null, null]);
+    expect(made.element.querySelector<HTMLElement>("[role=alert], .kit-number-error, .kit-field-error")?.hidden ?? true).toBe(true);
   });
 
   it("chiudere la vita toglie gli ascolti", () => {

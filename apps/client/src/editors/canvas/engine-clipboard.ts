@@ -366,7 +366,7 @@ export const clipboardMethods = {
    */
   async _trashSelectedFiles(this: CanvasEngine): Promise<void> {
     const trash = this._options.onTrashPath;
-    if (!trash || !this._doc || this._readOnly) return;
+    if (!trash || !this._doc || this._readOnly || this._isSceneOversized()) return;
     const chosen = this._selectedNodes();
     const paths = [...new Set(chosen.filter((node) => node.type === "file").map((node) => cardTarget(node).path))]
       .filter(isVaultPath);
@@ -383,6 +383,8 @@ export const clipboardMethods = {
         break;
       }
       if (this._destroyed) return;
+      // Cresciuta oltre il limite nell'attesa: le schede non si toglierebbero, gli altri file restano.
+      if (this._isSceneOversized()) break;
     }
     if (this._destroyed) return;
     if (failure !== null) this._showIntakeError(failure);
@@ -393,7 +395,11 @@ export const clipboardMethods = {
     const gone = new Set(trashed);
     const cards = this._doc.nodes.filter((node) => node.type === "file" && gone.has(cardTarget(node).path)).map((node) => node.id);
     const ids = [...cards, ...(this._source === document ? plain : [])];
-    if (!this._removeNodes(ids, [])) return;
+    if (!this._removeNodes(ids, [])) {
+      // Il file è nel cestino e la sua scheda no: si dice perché, se un rifiuto dell'host non lo dice già.
+      if (failure === null && this._isSceneOversized()) this._showNotice(t("canvas.too_large"));
+      return;
+    }
     this._pruneSelection();
     this._options.onSelectionChange();
     const key = trashed.length > 1
@@ -714,8 +720,7 @@ export const clipboardMethods = {
     const born = new Set(this._doc.nodes.map((node) => node.id));
     const cards = created.filter((id) => born.has(id));
     if (cards.length > 0) {
-      this._selection = cards;
-      this._edgeSelection = [];
+      this._choose(cards);
       this._displaySelection();
       this._options.onSelectionChange();
     }

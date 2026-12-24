@@ -491,13 +491,13 @@ export function strokeRecord(
   }
   // Il pezzo che continua in un altro non si assottiglia alla fine. Sulla
   // pagina e sulla cella lo spessore va nelle unità dell'ancora, come i
-  // campioni, e con lui l'assottigliamento di `pf1`, che le penne danno in
+  // campioni, e con lui il taglio di `nib1` e l'assottigliamento di `pf1`, che le penne danno in
   // proporzione alla misura (`pen_brush` in `fub-ink-codec`), come `draw`.
   const input = closedAtLimit(brushForInput(look.brush, stroke.pressure), stroke.split);
   const brush: InkBrush = k === 1
     ? input
     : isNib1(input)
-      ? { ...input, size: input.size * k }
+      ? { ...input, size: input.size * k, tip: input.tip * k }
       : { ...input, size: input.size * k, taperStart: input.taperStart * k, taperEnd: input.taperEnd * k };
   const brushText = formatInkBrush(brush);
   if (stroke.samples.length > INK_MAX_SAMPLES) return { ok: false, reason: "full" };

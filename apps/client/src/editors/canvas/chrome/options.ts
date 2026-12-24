@@ -66,6 +66,7 @@ import {
 import { ensureCanvasIcons } from "./icons";
 import { TEXT_ALIGNS, TEXT_SIZES, type TextAlign, type TextSize } from "../text-style";
 import type { DragEmptyAction } from "../../../rules/canvas-settings";
+import { typedText } from "./typed-text";
 
 /// Che cosa mostra la riga.
 export type CanvasOptionsMode = "ink" | "select" | "lasso" | "cards" | "hand" | "text" | "connect" | "edge" | "writing";
@@ -325,45 +326,32 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
   edgeLabel.dataset.canvasField = "edge-label";
   edgeLabel.autocomplete = "off";
   edgeLabel.spellcheck = false;
-  /// Il filo del campo: cambiando filo il campo si riscrive anche col fuoco.
-  let labelOf: string | null = null;
-  /// Ciò che il campo diceva del suo filo l'ultima volta che l'ha letto o
-  /// scritto, e se quel filo si poteva scrivere: un valore diverso è testo
-  /// scritto e non ancora registrato.
-  let labelBase = "";
-  let labelEditable = false;
+  /// Il filo del campo, e il testo scritto e non ancora registrato.
+  const typing = typedText();
   const readEdgeLabel = (): void => {
     const edge = ctx.edge?.() ?? null;
-    // Scegliere un altro filo, o nessuno, col dito sulla lavagna arriva prima
-    // del `change` del campo, che a quel punto vede il filo nuovo: il testo
-    // scritto va al filo di prima ora, o riscrivendo il campo si perde.
-    const typed = labelOf !== null && labelOf !== edge?.id && labelEditable && edgeLabel.value !== labelBase
-      ? { id: labelOf, label: edgeLabel.value }
-      : null;
-    if (edge === null) {
-      labelOf = null;
-    } else {
+    // Il testo scritto e non confermato va al filo di prima ora, o riscrivendo il campo si perde.
+    const same = edge !== null && edge.id === typing.owner();
+    const left = typing.leave(edge?.id ?? null, edgeLabel.value);
+    if (edge !== null) {
       // Mentre ci si scrive il campo resta di chi scrive, finché il filo è lo stesso.
-      if (edge.id !== labelOf || document.activeElement !== edgeLabel) {
-        if (edgeLabel.value !== edge.label) edgeLabel.value = edge.label;
-        labelBase = edge.label;
-      }
-      labelOf = edge.id;
-      labelEditable = edge.editable;
+      const reread = !same || document.activeElement !== edgeLabel;
+      if (reread && edgeLabel.value !== edge.label) edgeLabel.value = edge.label;
+      typing.shows(edge.id, edge.editable, reread ? edge.label : undefined);
       edgeLabel.readOnly = !edge.editable;
     }
     // Per ultimo: la scrittura ridisegna la riga e rilegge il campo, che è già del filo nuovo.
-    if (typed) ctx.labelEdge?.(typed.id, typed.label);
+    if (left) ctx.labelEdge?.(left.id, left.text);
   };
   lifetime.listen(edgeLabel, "change", () => {
     const edge = ctx.edge?.() ?? null;
-    if (!edge || edge.id !== labelOf) return;
-    labelBase = edgeLabel.value;
+    if (!edge || edge.id !== typing.owner()) return;
+    typing.shows(edge.id, edge.editable, edgeLabel.value);
     if (edge.editable && edgeLabel.value !== edge.label) ctx.labelEdge?.(edge.id, edgeLabel.value);
     // Scritto, rifiutato o in sola lettura, il campo dice l'etichetta del filo adesso.
     const now = ctx.edge?.() ?? null;
     if (now && now.id === edge.id && edgeLabel.value !== now.label) edgeLabel.value = now.label;
-    if (now && now.id === edge.id) labelBase = now.label;
+    if (now && now.id === edge.id) typing.shows(now.id, now.editable, now.label);
   });
   const edgeLabelItem = item("edge-label", 3, edgeLabel);
   const edgeItem = item("edge", 1, group("group", "canvas.options.edge",
