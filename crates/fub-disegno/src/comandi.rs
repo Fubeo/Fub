@@ -61,7 +61,7 @@ use vectorcraft_doc::color::Color;
 use vectorcraft_doc::{LineCap, NodeId};
 
 use crate::apertura::Copia;
-use crate::differenza::{self, numero};
+use crate::differenza::{self, lunghezza, numero};
 use crate::gesti::forme::d_della_freccia;
 use crate::gesti::{esito_vuoto, Banco};
 
@@ -164,7 +164,8 @@ struct Bersaglio {
     nodo: NodeId,
     /// Il colore del tratto va nel riempimento (un tratto a penna).
     nel_riempimento: bool,
-    /// Una linea a spessore variabile per lo spessore: la scrive Fub, non il
+    /// Una linea a spessore variabile per lo spessore, o per il colore quando
+    /// il motore la tiene come contorno a profilo: la scrive Fub, non il
     /// motore.
     variabile: bool,
 }
@@ -283,8 +284,20 @@ fn bersagli(
             }
             continue;
         }
-        let variabile = specie == Specie::Spessore && e.ruolo == Role::Width;
+        // Nel motore il colore di una linea a profilo è del contorno, nel file
+        // del riempimento.
+        let a_profilo = || {
+            let n = e.nodo.and_then(|n| copia.documento.node(n));
+            n.is_some_and(|n| crate::profilo::motore::variabile(n).is_some())
+        };
+        let variabile = e.ruolo == Role::Width
+            && match specie {
+                Specie::Spessore => true,
+                Specie::Tratto => a_profilo(),
+                Specie::Riempimento => false,
+            };
         let nel_riempimento = match specie {
+            Specie::Tratto if variabile => false,
             Specie::Tratto if inchiostro(e.ruolo) => true,
             Specie::Tratto if contornato(e.ruolo) => false,
             Specie::Riempimento if riempito(e.ruolo) => true,
@@ -388,7 +401,7 @@ fn chiamate(
     let mut fuori = Vec::new();
     match azione {
         Azione::Tratto(c) => {
-            let tratti = ids(&|b| !b.nel_riempimento);
+            let tratti = ids(&|b| !b.nel_riempimento && !b.variabile);
             let penne = ids(&|b| b.nel_riempimento);
             if !tratti.is_empty() {
                 fuori.push((MOTORE_TRATTO, parametri_colore(c.as_deref(), &tratti)));
@@ -458,16 +471,16 @@ pub(crate) fn esegui(
             Err(r) => return rifiuta(esito, r),
         }
     };
-    if let Azione::Spessore(w) = azione {
+    if let Azione::Spessore(_) = azione {
         let ids = &differenza.ids;
         if let Err(r) = punte_e_tratteggi(&mut differenza.ops, ids, copia, &presi, testo) {
             return rifiuta(esito, r);
         }
-        if let Err(r) = linee_variabili(&mut differenza, copia, &presi, testo, *w) {
-            return rifiuta(esito, r);
-        }
     } else {
         senza_spessore(&mut differenza.ops);
+    }
+    if let Err(r) = linee_variabili(&mut differenza, copia, &presi, testo, azione) {
+        return rifiuta(esito, r);
     }
     match differenza.testo() {
         Ok(Some(ops)) => esito.ops = Some(ops),
@@ -532,7 +545,12 @@ const TRATTEGGI: [&[f64]; 3] = [&[4.0, 3.0], &[1.0, 2.0], &[4.0, 2.0, 1.0, 2.0]]
 /// `spessore` con gli estremi `estremi` (`dashValue` del client): un
 /// estremo arrotondato o quadrato toglie mezzo spessore per parte al
 /// trattino e lo dà allo spazio.
-fn valore_del_tratteggio(motivo: &[f64], spessore: f64, estremi: LineCap) -> String {
+fn valore_del_tratteggio(
+    motivo: &[f64],
+    spessore: f64,
+    estremi: LineCap,
+    scritta: impl Fn(f64) -> String,
+) -> String {
     let fine = if estremi == LineCap::Butt {
         0.0
     } else {
@@ -547,7 +565,7 @@ fn valore_del_tratteggio(motivo: &[f64], spessore: f64, estremi: LineCap) -> Str
             } else {
                 parte * spessore + fine
             };
-            numero(v, 2)
+            scritta(v)
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -627,9 +645,11 @@ fn punte_e_tratteggi(
         let prima = tratto.width / scala;
         if let Some(motivo) = TRATTEGGI
             .iter()
-            .find(|m| valore_del_tratteggio(m, prima, tratto.cap) == scritto)
+            .find(|m| valore_del_tratteggio(m, prima, tratto.cap, |v| numero(v, 2)) == scritto)
         {
-            let nuovo = valore_del_tratteggio(motivo, spessore, tratto.cap);
+            let nuovo = valore_del_tratteggio(motivo, spessore, tratto.cap, |v| {
+                lunghezza(v * scala, scala)
+            });
             if nuovo != scritto {
                 attrs.insert("stroke-dasharray".into(), json!(nuovo));
             }
@@ -638,10 +658,10 @@ fn punte_e_tratteggi(
     Ok(())
 }
 
-/// Lo spessore `spessore` sulle linee a spessore variabile fra i `presi`
-/// (`widthTo` di `tools/look/write.ts`): il profilo riscalato perché il
-/// punto più largo sia spesso `spessore`, nelle unità della linea, e il
-/// contorno pieno ricalcolato ([`crate::profilo`]); si scrivono `fub:geom` e
+/// L'`azione` sulle linee a spessore variabile fra i `presi`. Il colore è il
+/// loro `fill`. Lo spessore (`widthTo` di `tools/look/write.ts`): il profilo
+/// riscalato perché il punto più largo sia spesso quanto detto, nelle unità
+/// della linea, e il contorno pieno ricalcolato ([`crate::profilo`]); si scrivono `fub:geom` e
 /// `d` se `fub:geom` cambia. Uno spessore 0, o un contorno che non riesce,
 /// la lascia com'è, come nel client. Una linea senza id ne riceve uno con
 /// `ident`.
@@ -650,7 +670,7 @@ fn linee_variabili(
     copia: &Copia,
     presi: &[Bersaglio],
     testo: &str,
-    spessore: f64,
+    azione: &Azione,
 ) -> Result<(), DrawingRefusal> {
     if !presi.iter().any(|b| b.variabile) {
         return Ok(());
@@ -671,13 +691,25 @@ fn linee_variabili(
         let Some(v) = item.varwidth.as_ref() else {
             continue;
         };
-        let Some(scritto) = crate::profilo::con_spessore(v, spessore) else {
-            continue;
+        let grezzo = |nome: &str| attributo_grezzo(testo, item.span.bytes[0], nome);
+        let attrs = match azione {
+            Azione::Spessore(spessore) => {
+                let Some(scritto) = crate::profilo::con_spessore(v, *spessore) else {
+                    continue;
+                };
+                if grezzo("fub:geom").as_deref() == Some(scritto.geom.as_str()) {
+                    continue;
+                }
+                json!({ "fub:geom": scritto.geom, "d": scritto.d })
+            }
+            Azione::Tratto(colore) | Azione::Riempimento(colore) => {
+                let colore = colore.as_deref().unwrap_or("none");
+                if grezzo("fill").as_deref() == Some(colore) {
+                    continue;
+                }
+                json!({ "fill": colore })
+            }
         };
-        let grezzo = attributo_grezzo(testo, item.span.bytes[0], "fub:geom");
-        if grezzo.as_deref() == Some(scritto.geom.as_str()) {
-            continue;
-        }
         let gia = differenza.ids.get(&b.nodo).map(String::as_str);
         let id = match (e.id_del_file(), gia) {
             (Some(id), _) | (None, Some(id)) => id.to_string(),
@@ -695,7 +727,7 @@ fn linee_variabili(
         nuovi.push(json!({
             "op": "set",
             "id": id,
-            "attrs": { "fub:geom": scritto.geom, "d": scritto.d },
+            "attrs": attrs,
         }));
     }
     if nuovi.is_empty() {
@@ -817,7 +849,8 @@ fn senza_spessore(ops: &mut Vec<Value>) {
     let nominati: HashSet<String> = ops
         .iter()
         .filter(|op| op["op"] != "ident")
-        .filter_map(|op| op["id"].as_str().map(str::to_string))
+        .flat_map(|op| [&op["id"], &op["target"], &op["parent"], &op["pos"]["after"]])
+        .filter_map(|id| id.as_str().map(str::to_string))
         .collect();
     ops.retain(|op| {
         op["op"] != "ident" || op["id"].as_str().is_some_and(|id| nominati.contains(id))

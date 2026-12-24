@@ -353,7 +353,7 @@ impl Disegno {
             revision: 0,
             mapped: copia.mappati(),
             unmapped: copia.non_mappati(),
-            losses: copia.perdite.clone(),
+            losses: crate::perdite::da_mandare(&copia.perdite),
         };
         aperto.validate()?;
         Ok((
@@ -415,10 +415,12 @@ impl Disegno {
         {
             Pronta::Gia => Ok(()),
             Pronta::Nuova(mut copia) => {
-                self.banco
-                    .installa(&mut copia)
-                    .map_err(|_| DrawingRefusal::Unsupported)?;
+                if let Err(motivo) = self.banco.installa(&mut copia) {
+                    self.sincronia.non_installata(motivo);
+                    return Err(DrawingRefusal::Unsupported);
+                }
                 self.copia = *copia;
+                self.sincronia.installata();
                 Ok(())
             }
         }

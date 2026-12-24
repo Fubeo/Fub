@@ -243,6 +243,14 @@ pub(crate) fn operazione(
             legata[j] = Some(i);
         }
     }
+    let rimasta_senza_livello = |i: usize| {
+        !presa[i]
+            && g.del_file.get(i).is_some_and(|d| d.layer.is_none())
+            && a[i].layer.is_some_and(|l| poi.node(l).is_none())
+            && a[i]
+                .artboard
+                .is_none_or(|t| poi.artboards.iter().any(|q| q.id == t))
+    };
     // Una guida bloccata che manca dopo se ne va solo con la sua tavola, col
     // suo livello o con tutte le altre (Cancella guide).
     if !b.is_empty() {
@@ -279,6 +287,12 @@ pub(crate) fn operazione(
             board: y.artboard.and_then(tavola),
             layer: y.layer.and_then(livello),
         }));
+    }
+    // Il motore toglie col livello anche le guide che ci ha messo lui: nel file non sono sue.
+    for (i, d) in g.del_file.iter().enumerate() {
+        if rimasta_senza_livello(i) {
+            parti.push(scrivi(d));
+        }
     }
     let valore = if parti.is_empty() {
         Value::Null

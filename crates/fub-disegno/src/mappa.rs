@@ -14,9 +14,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use fub_scene::Role;
+use fub_scene::{Item, Role};
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 use vectorcraft_geom::Affine;
+
+use crate::apertura::{attributi, valore};
 
 /// La lunghezza massima del nome di un livello di Fub, in caratteri
 /// (`fub:layer`, `docs/reference/scene-format.md` §3).
@@ -101,6 +103,24 @@ pub struct Elemento {
     /// La `fill-rule` in vigore è `evenodd`: scritta sull'elemento o, se
     /// non c'è, ereditata dal genitore.
     pub evenodd: bool,
+    /// Se `fill-opacity` e `stroke-opacity` in vigore (scritte sull'elemento
+    /// o ereditate) non sono 1: un riempimento o un contorno che nasce
+    /// pieno le deve coprire.
+    pub velati: [bool; 2],
+    /// `fill-opacity` e `stroke-opacity` come sono scritte sull'elemento.
+    pub opacita: [Option<String>; 2],
+}
+
+/// [`Elemento::velati`] di un elemento con `valori` nel file, dentro un
+/// genitore che ha `ereditati`.
+pub(crate) fn velati(valori: [Option<&str>; 2], ereditati: [bool; 2]) -> [bool; 2] {
+    [0, 1].map(|i| valori[i].map_or(ereditati[i], |v| v.trim().parse() != Ok(1.0)))
+}
+
+/// L'id di un riferimento `url(#id)`.
+pub(crate) fn id_di_url(v: &str) -> Option<String> {
+    let id = v.trim().strip_prefix("url(#")?.strip_suffix(')')?;
+    (!id.is_empty()).then(|| id.to_string())
 }
 
 /// Ciò che la differenza sa di un `<text>` del file per scriverne le parole
@@ -243,6 +263,55 @@ impl Mappa {
         }
     }
 
+    /// Blocca nel motore i testi con un id che il file dice bloccati ma che per Fub sono estranei
+    /// (un `<text>` senza `<tspan>`): fuori dalla mappa nessun altro li blocca, e un gruppo
+    /// riscritto con la sua ricetta perderebbe il blocco.
+    pub(crate) fn testi_bloccati(&self, testo: &str, items: &[Item], doc: &mut Document) {
+        let mut nomi = HashSet::new();
+        for item in items {
+            let Item::Foreign(f) = item else { continue };
+            let [da, a] = f.span.bytes;
+            for (i, _) in testo.get(da..a).unwrap_or("").match_indices("<text") {
+                let attr = attributi(testo, da + i).map_or_else(Vec::new, |(_, a)| a);
+                if valore(&attr, "fub:locked") == Some("true") {
+                    nomi.extend(valore(&attr, "id").map(str::to_string));
+                }
+            }
+        }
+        if nomi.is_empty() {
+            return;
+        }
+        let mut trovati = Vec::new();
+        doc.walk(|n| {
+            if matches!(n.kind, NodeKind::Text(_))
+                && !self.per_nodo.contains_key(&n.id)
+                && n.name.as_ref().is_some_and(|nome| nomi.contains(nome))
+            {
+                trovati.push(n.id);
+            }
+        });
+        for nodo in trovati {
+            if let Some(n) = doc.node_mut(nodo) {
+                n.locked = true;
+            }
+        }
+    }
+
+    /// `fill-opacity` e `stroke-opacity` che il file dà a chi sta dentro l'elemento `i` e non ne
+    /// scrive di sue; `None` dove nessuno le scrive.
+    pub(crate) fn opacita_dentro(&self, i: usize) -> [Option<&str>; 2] {
+        [0, 1].map(|canale| {
+            let mut corrente = self.elementi.get(i);
+            while let Some(e) = corrente {
+                if let Some(v) = &e.opacita[canale] {
+                    return Some(v.trim());
+                }
+                corrente = e.genitore.and_then(|g| self.elementi.get(g));
+            }
+            None
+        })
+    }
+
     /// Lega le facce e i bordi di ogni gruppo della Pittura dinamica agli
     /// elementi figli del suo elemento, per posizione: il file li scrive come
     /// il motore li tiene, senza il gruppo nascosto delle sorgenti, e il
@@ -330,7 +399,9 @@ impl Mappa {
             if self.elementi[j].id.is_none() || self.elementi[j].nodo.is_some() {
                 continue;
             }
-            legami.push((i, j, k, c.id, e.ctm()));
+            // La forma sta nello spazio del `clipPath`, che può avere una sua transform.
+            let ctm = e.ctm().zip(risorsa.propria).map(|(g, r)| g * r);
+            legami.push((i, j, k, c.id, ctm));
         }
         for (i, j, k, nodo, ctm) in legami {
             // Il `clipPath` non è una perdita: la maschera lo riscrive.

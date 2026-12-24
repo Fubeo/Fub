@@ -89,6 +89,23 @@ pub struct CampioniDelFile {
     pub motivi: Vec<String>,
 }
 
+impl CampioniDelFile {
+    /// I campioni che il motore conosce: il primo di ogni nome, senza i nomi riservati del motore.
+    /// Gli altri restano nel file come sono, e chi li usa anche.
+    pub(crate) fn del_motore(&self) -> Vec<&Campione> {
+        let mut visti: HashSet<&str> = HashSet::new();
+        self.elenco
+            .iter()
+            .filter(|c| {
+                Color::from_hex(&c.colore).is_some()
+                    && c.nome != NESSUNO
+                    && c.nome != vectorcraft_doc::color::swatch::REGISTRATION
+                    && visti.insert(c.nome.as_str())
+            })
+            .collect()
+    }
+}
+
 /// I campioni che un elemento usa: l'id del campione del riempimento e
 /// quello del contorno.
 #[derive(Clone, Debug, Default)]
@@ -103,6 +120,8 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
     let mut prima_defs: Option<String> = None;
     // Le `defs` con un id, per percorso: il genitore di un campione è quello del suo percorso.
     let mut defs_per_percorso: HashMap<Vec<usize>, String> = HashMap::new();
+    // La `defs` di ogni campione, anche senza id.
+    let mut padri: Vec<Vec<usize>> = Vec::new();
     for item in items {
         let Item::Element(e) = item else { continue };
         if e.role == Role::Defs {
@@ -128,6 +147,7 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
                     .cloned();
                 let gruppo = attributi(testo, e.span.bytes[0])
                     .and_then(|(_, attr)| valore(&attr, ATTRIBUTO_GRUPPO).map(str::to_owned));
+                padri.push(e.path[..e.path.len().saturating_sub(1)].to_vec());
                 campioni.elenco.push(Campione {
                     id: id.clone(),
                     nome: s.name.clone(),
@@ -170,11 +190,8 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
                 .filter(|(_, c)| c.gruppo.as_deref() == Some(g.as_str()))
                 .map(|(i, _)| i)
                 .collect();
-            let primo = &campioni.elenco[posti[0]];
             posti.windows(2).any(|w| w[1] != w[0] + 1)
-                || posti
-                    .iter()
-                    .any(|i| campioni.elenco[*i].genitore != primo.genitore)
+                || posti.iter().any(|i| padri[*i] != padri[posti[0]])
         })
         .collect();
     for c in &mut campioni.elenco {
@@ -246,14 +263,11 @@ pub(crate) fn nel_motore(
         .cloned();
     let mut elenco: Vec<Swatch> = nessuno.into_iter().collect();
     let mut gruppi: Vec<SwatchGroup> = Vec::new();
-    let mut visti: HashSet<String> = HashSet::new();
-    for c in &campioni.elenco {
+    let del_motore = campioni.del_motore();
+    for c in &del_motore {
         let Some(colore) = Color::from_hex(&c.colore) else {
             continue;
         };
-        if !visti.insert(c.nome.clone()) || c.nome == NESSUNO {
-            continue;
-        }
         let campione = Swatch {
             name: c.nome.clone(),
             paint: Paint::solid(colore),
@@ -279,8 +293,7 @@ pub(crate) fn nel_motore(
     }
     let nome_di = |id: &Option<String>| -> Option<String> {
         let id = id.as_deref()?;
-        campioni
-            .elenco
+        del_motore
             .iter()
             .find(|c| c.id == id)
             .map(|c| c.nome.clone())
@@ -329,7 +342,7 @@ impl Riferimenti {
     /// I riferimenti dei campioni del file, senza comando.
     pub(crate) fn del_file(campioni: &CampioniDelFile) -> Riferimenti {
         let prima: HashMap<String, String> = campioni
-            .elenco
+            .del_motore()
             .iter()
             .map(|c| (c.nome.clone(), c.id.clone()))
             .collect();
@@ -490,20 +503,25 @@ fn del_documento<'a>(
 
 /// I campioni che un comando lascia nel motore, portati nel formato del disegno (K6 T14): nel file un
 /// campione si usa sempre per riferimento, quindi diventa **globale** (il motore fa non globali i
-/// colori nuovi di un gruppo e quelli delle librerie). Con `piatto` (`swatch.library.add`, decisione
-/// del coordinatore) i gruppi si sciolgono: i membri vanno dopo i campioni senza gruppo, nell'ordine
-/// dei gruppi. `None` se il documento è già nel formato.
-pub(crate) fn porta_nel_formato(dopo: &Document, piatto: bool) -> Option<Document> {
-    let serve = (piatto && !dopo.swatch_groups.is_empty())
+/// colori nuovi di un gruppo e quelli delle librerie). Con `sciogli` (`swatch.library.add`, decisione
+/// del coordinatore) i gruppi che `sciogli`, il documento di prima, non aveva si sciolgono: i membri
+/// vanno dopo i campioni senza gruppo, nell'ordine dei gruppi; quelli del disegno restano. `None` se
+/// il documento è già nel formato.
+pub(crate) fn porta_nel_formato(dopo: &Document, sciogli: Option<&Document>) -> Option<Document> {
+    let nuovo_gruppo = |nome: &str| {
+        sciogli.is_some_and(|prima| !prima.swatch_groups.iter().any(|g| g.name == nome))
+    };
+    let serve = dopo.swatch_groups.iter().any(|g| nuovo_gruppo(&g.name))
         || dopo.swatches_iter().any(|s| !s.is_reserved() && !s.global);
     if !serve {
         return None;
     }
     let mut nuovo = dopo.clone();
-    if piatto {
-        let gruppi = std::mem::take(&mut *nuovo.swatch_groups);
-        for gruppo in gruppi {
+    for gruppo in std::mem::take(&mut *nuovo.swatch_groups) {
+        if nuovo_gruppo(&gruppo.name) {
             nuovo.swatches.extend(gruppo.swatches);
+        } else {
+            nuovo.swatch_groups.push(gruppo);
         }
     }
     for swatch in nuovo.swatches_iter_mut().filter(|s| !s.is_reserved()) {
@@ -524,7 +542,7 @@ pub(crate) fn operazioni(
         ..OpsDeiCampioni::default()
     };
     let poi = del_documento(dopo, &campioni.motivi)?;
-    let prima = &campioni.elenco;
+    let prima = campioni.del_motore();
     let uguali_di_prima = prima.len() == poi.len()
         && prima.iter().zip(&poi).all(|(a, d)| {
             a.nome == d.nome && a.colore == d.colore && a.gruppo.as_deref() == d.gruppo
@@ -559,7 +577,7 @@ pub(crate) fn operazioni(
         let (nome, colore) = (&d.nome, &d.colore);
         match compagno[j] {
             Some(i) => {
-                let c = &prima[i];
+                let c = prima[i];
                 if c.nome != *nome {
                     if campioni.motivi.iter().any(|m| m == nome) {
                         return Err(NonSiScrive::NomeDiUnMotivo((*nome).to_string()));
@@ -635,6 +653,21 @@ pub(crate) fn operazioni(
         .iter()
         .all(|c| c.genitore.is_some() && c.genitore == defs);
     let fermi = crate::differenza::sottosequenza_crescente(&compagno);
+    // I membri di un gruppo stanno in una `defs` sola, se no alla riapertura il gruppo è sparso e si
+    // ignora: un campione nuovo nasce dov'è quello prima di lui nel suo gruppo.
+    let mut dove: Vec<Option<String>> = Vec::with_capacity(poi.len());
+    for (j, d) in poi.iter().enumerate() {
+        let nel_gruppo = j > 0 && d.gruppo.is_some() && poi[j - 1].gruppo == d.gruppo;
+        dove.push(match compagno[j] {
+            Some(i) if fermi.contains(&j) => prima[i].genitore.clone(),
+            None if nel_gruppo => dove[j - 1].clone(),
+            _ => defs.clone().or_else(|| Some(DEFS_DI_FUB.to_string())),
+        });
+        let nuovo_senza_posto = compagno[j].is_none() && dove[j].is_none();
+        if nel_gruppo && (dove[j] != dove[j - 1] || nuovo_senza_posto) {
+            return Err(ordine_non_scrivibile());
+        }
+    }
     let mut in_ordine: Vec<Value> = Vec::new();
     let mut in_defs_nuova: Vec<Value> = Vec::new();
     for j in 0..poi.len() {
@@ -648,6 +681,15 @@ pub(crate) fn operazioni(
             json!({ "after": ids[j - 1] })
         };
         let dopo_un_predecessore = !in_coda && j > 0;
+        if let (None, Some(altra)) = (compagno[j], &dove[j]) {
+            if j > 0 && defs.as_ref().is_some_and(|d| d != altra) {
+                in_ordine.push(json!({
+                    "op": "add", "parent": altra, "pos": { "after": ids[j - 1] },
+                    "elem": elementi[j].clone(),
+                }));
+                continue;
+            }
+        }
         match compagno[j] {
             Some(_) if fermi.contains(&j) => {}
             Some(i) => {
@@ -744,15 +786,21 @@ pub(crate) fn tolto_a_un_bloccato(copia: &crate::apertura::Copia, dopo: &Documen
         } => Some(nome.clone()),
         _ => None,
     };
+    // Un nome cambiato: quello vecchio non c'è più, e il nuovo prima non c'era. Nel file cambia il
+    // campione, non chi lo usa.
+    let rinominato = |x: &Paint, y: &Paint| {
+        matches!((campione(x), campione(y)), (Some(x), Some(y))
+            if dopo.swatch(&x).is_none() && copia.documento.swatch(&y).is_none())
+    };
     mappa.elementi().iter().enumerate().any(|(i, e)| {
         let Some(nodo) = e.nodo else { return false };
         let (Some(b), Some(a)) = (copia.documento.node(nodo), dopo.node(nodo)) else {
             return false;
         };
         bloccato(i)
-            && node_paints(b)
-                .zip(node_paints(a))
-                .any(|(x, y)| campione(x).is_some() && campione(x) != campione(y))
+            && node_paints(b).zip(node_paints(a)).any(|(x, y)| {
+                campione(x).is_some() && campione(x) != campione(y) && !rinominato(x, y)
+            })
     })
 }
 

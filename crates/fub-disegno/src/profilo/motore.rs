@@ -18,13 +18,15 @@
 
 use vectorcraft_doc::color::{BlendMode, Paint};
 use vectorcraft_doc::{
-    AppearanceItem, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer, WidthProfile,
+    AppearanceItem, Document, LineCap, LineJoin, Node, NodeKind, StrokeAlign, StrokeLayer,
+    WidthProfile,
 };
 use vectorcraft_geom::{Affine, PathData};
 
 use fub_scene::varwidth::{VarWidth, WidthCap, WidthJoin, MAX_POINTS};
 
 use super::{attributi, curve::leggi_d, spessore, Scritto};
+use crate::mappa::Mappa;
 use crate::ricetta::{self, Costrutto};
 
 /// Quanto prima e dopo uno spigolo del profilo sta il punto sulla retta.
@@ -33,6 +35,28 @@ const ACCANTO: f64 = 0.01;
 /// Quanto due larghezze lette dal file possono scostarsi da quelle di un profilo del menu (il file
 /// le scrive con due decimali).
 const TOLLERANZA: f64 = 0.0051;
+
+/// Il profilo di ogni linea a spessore variabile del file sul contorno del suo oggetto del motore.
+pub(crate) fn sui_contorni(mappa: &Mappa, profili: &[(String, WidthProfile)], doc: &mut Document) {
+    for (nome, profilo) in profili {
+        let Some(nodo) = mappa
+            .elementi()
+            .iter()
+            .find(|e| &e.nome == nome)
+            .and_then(|e| e.nodo)
+        else {
+            continue;
+        };
+        let Some(n) = doc.node_mut(nodo) else {
+            continue;
+        };
+        for item in &mut n.appearance.items {
+            if let AppearanceItem::Stroke(s) = item {
+                s.profile = Some(profilo.clone());
+            }
+        }
+    }
+}
 
 /// Il contorno di `n` se `n` è una linea a spessore variabile che il formato sa dire: un tracciato
 /// semplice, un sottotracciato solo, col solo contorno, pieno, centrato, a profilo.
@@ -164,8 +188,53 @@ pub(crate) fn dal_file(v: &VarWidth) -> Option<(f64, WidthProfile)> {
                     && ((a.2 - b.2) * mezzo).abs() <= TOLLERANZA
             })
     });
-    let points = del_menu.map_or(fattori, |p| p.points.to_vec());
+    let points = del_menu.map_or_else(|| sfoltiti(fattori, mezzo), |p| p.points.to_vec());
     Some((peso, WidthProfile { points }))
+}
+
+/// I `punti` del file senza quelli che [`denso`] ha messo accanto agli spigoli, se `denso` li rimette
+/// dove sono: arrotondati nel file non stanno più proprio sulla retta, e a ogni scrittura ognuno
+/// sarebbe uno spigolo nuovo con altri due punti accanto.
+fn sfoltiti(punti: Vec<(f64, f64, f64)>, mezzo: f64) -> Vec<(f64, f64, f64)> {
+    // Due letture arrotondate: il punto e lo spigolo da cui viene.
+    let vicine = |a: f64, b: f64| ((a - b) * mezzo).abs() <= 2.0 * TOLLERANZA;
+    let uguali = |a: &(f64, f64, f64), b: &(f64, f64, f64)| {
+        (a.0 - b.0).abs() <= 1.01e-4 && vicine(a.1, b.1) && vicine(a.2, b.2)
+    };
+    let accanto = |a: f64, b: f64| b > a && b - a <= ACCANTO + 1e-4;
+    let aggiunto = |k: usize, uno_solo: bool| {
+        if k == 0 || k + 1 >= punti.len() {
+            return false;
+        }
+        let (a, q, b) = (punti[k - 1], punti[k], punti[k + 1]);
+        let (prima, dopo) = (accanto(a.0, q.0), accanto(q.0, b.0));
+        if !(a.0 < q.0 && q.0 < b.0) || !(prima || dopo) || (uno_solo && prima && dopo) {
+            return false;
+        }
+        uguali(&q, &fra(a, b, q.0))
+    };
+    // Accanto a uno spigolo appena accennato anche lui sembra sulla retta: allora si tiene chi ha un
+    // punto vicino da tutte e due le parti.
+    for uno_solo in [false, true] {
+        let radi: Vec<_> = (0..punti.len())
+            .filter(|k| !aggiunto(*k, uno_solo))
+            .map(|k| punti[k])
+            .collect();
+        let rifatti = denso(&radi);
+        if radi.len() < punti.len()
+            && rifatti.len() == punti.len()
+            && rifatti.iter().zip(&punti).all(|(a, b)| uguali(a, b))
+        {
+            return radi;
+        }
+    }
+    punti
+}
+
+/// Il punto in `t` sulla retta fra `a` e `b`.
+fn fra(a: (f64, f64, f64), b: (f64, f64, f64), t: f64) -> (f64, f64, f64) {
+    let u = (t - a.0) / (b.0 - a.0);
+    (t, a.1 + (b.1 - a.1) * u, a.2 + (b.2 - a.2) * u)
 }
 
 /// I punti `p` con, accanto a ogni spigolo che non sta ai capi, un punto sulla retta da ogni parte
@@ -173,10 +242,6 @@ pub(crate) fn dal_file(v: &VarWidth) -> Option<(f64, WidthProfile)> {
 pub(crate) fn denso(p: &[(f64, f64, f64)]) -> Vec<(f64, f64, f64)> {
     let n = p.len();
     let mut out = Vec::with_capacity(n * 3);
-    let su = |a: (f64, f64, f64), b: (f64, f64, f64), t: f64| {
-        let u = (t - a.0) / (b.0 - a.0);
-        (t, a.1 + (b.1 - a.1) * u, a.2 + (b.2 - a.2) * u)
-    };
     for k in 0..n {
         let q = p[k];
         let prima = (k > 0 && p[k - 1].0 < q.0).then(|| p[k - 1]);
@@ -184,12 +249,12 @@ pub(crate) fn denso(p: &[(f64, f64, f64)]) -> Vec<(f64, f64, f64)> {
         let spigolo = k > 0 && k + 1 < n && !dritto(prima, q, dopo);
         if let (true, Some(a)) = (spigolo, prima) {
             let d = ACCANTO.min((q.0 - a.0) / 3.0);
-            out.push(su(a, q, q.0 - d));
+            out.push(fra(a, q, q.0 - d));
         }
         out.push(q);
         if let (true, Some(b)) = (spigolo, dopo) {
             let d = ACCANTO.min((b.0 - q.0) / 3.0);
-            out.push(su(q, b, q.0 + d));
+            out.push(fra(q, b, q.0 + d));
         }
     }
     out
@@ -244,6 +309,56 @@ mod prove {
         let d = denso(&p);
         let t: Vec<f64> = d.iter().map(|q| q.0).collect();
         assert_eq!(t, vec![0.0, 0.49, 0.5, 0.5, 0.51, 1.0]);
+    }
+
+    #[test]
+    fn un_profilo_a_mano_riscritto_piu_volte_ha_sempre_gli_stessi_punti() {
+        let due = |x: f64| (x * 100.0).round() / 100.0;
+        for punti in [
+            vec![
+                [0.0, 1.0, 2.0],
+                [0.33, 5.0, 3.3],
+                [0.7, 2.1, 4.7],
+                [1.0, 0.4, 0.9],
+            ],
+            vec![
+                [0.0, 5.0, 5.0],
+                [0.25, 20.0, 20.0],
+                [0.4, 19.9, 20.1],
+                [1.0, 5.0, 5.0],
+            ],
+            vec![
+                [0.0, 3.0, 3.0],
+                [0.5, 3.0, 3.0],
+                [0.5, 1.0, 1.0],
+                [1.0, 2.0, 1.0],
+            ],
+        ] {
+            let mut profile: Vec<[f64; 3]> = punti.clone();
+            let mut quanti = Vec::new();
+            for _ in 0..6 {
+                let v = VarWidth {
+                    cap: WidthCap::Butt,
+                    join: WidthJoin::Miter,
+                    profile,
+                    spine: "M0 0 L100 0".into(),
+                };
+                let (peso, w) = dal_file(&v).expect("si legge");
+                assert_eq!(w.points.len(), punti.len(), "{w:?}");
+                profile = denso(&w.points)
+                    .into_iter()
+                    .map(|(t, l, r)| {
+                        [
+                            (t * 1e4).round() / 1e4,
+                            due(l * peso / 2.0),
+                            due(r * peso / 2.0),
+                        ]
+                    })
+                    .collect();
+                quanti.push(profile.clone());
+            }
+            assert_eq!(quanti[0], quanti[5]);
+        }
     }
 
     #[test]

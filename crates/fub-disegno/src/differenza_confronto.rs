@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// Di quanto una `transform` arrotondata può spostare un oggetto, in unità del documento: in un
+/// foglio di mille unità per mille i quattro decimali di sempre bastano.
+const SCARTO: f64 = 0.1;
+
 impl Lavoro<'_> {
     /// Gli oggetti che ci sono prima e dopo, dall'alto: i `set`.
     pub(super) fn confronta(
@@ -36,36 +40,28 @@ impl Lavoro<'_> {
             }
         }
         if let Some(e) = oggetto {
-            // Una linea a spessore variabile, prima o dopo: spostata, ruotata o scalata cambia
-            // solo la sua `transform`; ogni altro cambio la riscrive intera, col suo `fub:geom`
-            // o come tracciato (`profilo::motore`).
+            // Una linea a spessore variabile, prima o dopo, e un oggetto con la sua ricetta:
+            // spostati, ruotati o scalati cambia solo la loro `transform`, e `fub:geom` o la
+            // ricetta resta. Ogni altro cambio li riscrive interi, la linea col suo `fub:geom` o
+            // come tracciato (`profilo::motore`).
             let variabile = |n: &Node| crate::profilo::motore::variabile(n).is_some();
-            if variabile(b) || variabile(a) {
-                if let Some(m) = self.adatta(b, a) {
-                    if mosso_da(b, m, true).is_some_and(|c| nodi_vicini(&c, a)) {
-                        if !vicina_all_identita(m) {
-                            let t = nuova_trasformazione(&e, m)?;
-                            let id = self.bersaglio(a.id)?;
-                            self.set.push(json!({ "op": "set", "id": id, "attrs": { "transform": scrivi_matrice(t) } }));
-                        }
-                        return Ok(());
-                    }
-                }
-                self.riscritti.insert(a.id);
-                return Ok(());
-            }
+            let linea = variabile(b) || variabile(a);
             let con_ricetta =
                 e.id.as_deref()
                     .is_some_and(|id| self.copia.mappa.ricette().applicata(id));
-            if con_ricetta {
-                // Spostato, ruotato o scalato: cambia solo la sua `transform`
-                // e la ricetta resta. Ogni altro cambio lo riscrive intero.
-                if let Some(m) = self.adatta(b, a) {
-                    if mosso_da(b, m, true).is_some_and(|c| nodi_vicini(&c, a)) {
+            if linea || con_ricetta {
+                // Una linea su una retta non fissa una matrice sola: basta la similitudine.
+                let retta = || retta_mossa(b, a).filter(|_| linea && !self.punti);
+                if let Some(m) = self.adatta(b, a).or_else(retta) {
+                    let mosso = mosso_da(b, m, true).is_some_and(|mut c| {
+                        if linea {
+                            c.bbox_angle = a.bbox_angle;
+                        }
+                        nodi_vicini(&c, a)
+                    });
+                    if mosso {
                         if !vicina_all_identita(m) {
-                            let t = nuova_trasformazione(&e, m)?;
-                            let id = self.bersaglio(a.id)?;
-                            self.set.push(json!({ "op": "set", "id": id, "attrs": { "transform": scrivi_matrice(t) } }));
+                            self.muovi(&e, a, m)?;
                         }
                         return Ok(());
                     }
@@ -106,16 +102,21 @@ impl Lavoro<'_> {
                     self.dati.clone(),
                     self.riscritti.clone(),
                     self.sfumature.len(),
+                    self.testi_riscritti.clone(),
+                    self.tracciati_dei_testi.len(),
                 );
                 match self.confronta_comune(b, a, prima, radice, livello) {
                     Ok(()) => return Ok(()),
                     Err(_) => {
-                        let (ident, set, ids, dati, riscritti, sfumature) = prima_del_tentativo;
+                        let (ident, set, ids, dati, riscritti, sfumature, testi, tracciati) =
+                            prima_del_tentativo;
                         self.ident.truncate(ident);
                         self.set.truncate(set);
                         self.sfumature.truncate(sfumature);
                         self.ids = ids;
                         self.dati = dati;
+                        self.testi_riscritti = testi;
+                        self.tracciati_dei_testi.truncate(tracciati);
                         self.riscritti = riscritti;
                         self.riscritti.insert(a.id);
                         return Ok(());
@@ -212,6 +213,17 @@ impl Lavoro<'_> {
         Ok(Some(()))
     }
 
+    /// Il `set` della `transform` dell'elemento `e`, l'oggetto `a` dopo che `m` l'ha mosso.
+    fn muovi(&mut self, e: &Elemento, a: &Node, m: Affine) -> Result<(), Rifiuto> {
+        let t = nuova_trasformazione(e, m)?;
+        let g = e.ctm_genitore.unwrap_or(Affine::IDENTITY);
+        let id = self.bersaglio(a.id)?;
+        let transform = scrivi_trasformazione(t, g, a, SCARTO);
+        self.set
+            .push(json!({ "op": "set", "id": id, "attrs": { "transform": transform } }));
+        Ok(())
+    }
+
     /// Il confronto di un oggetto che non si riscrive intero.
     pub(super) fn confronta_comune(
         &mut self,
@@ -222,6 +234,7 @@ impl Lavoro<'_> {
         livello: bool,
     ) -> Result<(), Rifiuto> {
         if let Some(attrs) = self.composto_cambiato(b, a)? {
+            self.nel_loro_d.insert(a.id);
             if !attrs.is_empty() {
                 let id = self.bersaglio(a.id)?;
                 self.set
@@ -242,9 +255,11 @@ impl Lavoro<'_> {
                     .zip(fa)
                     .all(|(x, y)| Arc::ptr_eq(x, y) || **x == **y)
                 && fa.iter().all(|c| self.copia.mappa.del_nodo(c.id).is_none());
+            // Una freccia o un connettore mossi interi: i sottotracciati sono
+            // altri, ma li dice la `transform`.
             if let Some(e) = self
                 .elemento(a.id)
-                .filter(|e| e.tag == "path" && stessi)
+                .filter(|e| e.tag == "path" && (stessi || self.forma_mossa(e, b, a).is_some()))
                 .cloned()
             {
                 let attrs = self.foglia_scritta(&e, b, a)?;
@@ -276,9 +291,7 @@ impl Lavoro<'_> {
                             .elemento(a.id)
                             .cloned()
                             .ok_or_else(|| no("gruppo senza elemento"))?;
-                        let t = nuova_trasformazione(&e, m)?;
-                        let id = self.bersaglio(a.id)?;
-                        self.set.push(json!({ "op": "set", "id": id, "attrs": { "transform": scrivi_matrice(t) } }));
+                        self.muovi(&e, a, m)?;
                         return Ok(());
                     }
                 }
@@ -402,6 +415,9 @@ impl Lavoro<'_> {
         else {
             return Ok(None);
         };
+        if self.forma_mossa(e, b, a).is_some() {
+            return Ok(None);
+        }
         let con_la_stessa_regola = |n: &Node| {
             let mut c = senza_figli(n);
             if let NodeKind::Compound { rule, .. } = &mut c.kind {
@@ -428,6 +444,7 @@ impl Lavoro<'_> {
                 return Err(no("l'elemento ha una transform che non si inverte"));
             }
             attrs.insert("d".into(), json!(scrivi_d(&trasformato(&pa, locale))));
+            senza_la_forma(e, &mut attrs);
         }
         if rb != ra {
             attrs.insert(
@@ -485,15 +502,52 @@ impl Lavoro<'_> {
         Ok(attrs)
     }
 
+    /// La matrice che porta `b` su `a` ([`adatta`]); con un cambio dei punti
+    /// solo se è una traslazione. Una matrice che schiaccia non si scrive: la
+    /// `transform` non si invertirebbe più, e l'oggetto non cambierebbe più.
+    pub(super) fn adatta(&self, b: &Node, a: &Node) -> Option<Affine> {
+        adatta(b, a).filter(|m| m.determinant().abs() > 1e-9 && (!self.punti || traslazione(*m)))
+    }
+
+    /// Una freccia, un connettore, un poligono o una stella con tutti i punti
+    /// mossi da una stessa matrice: la matrice, e `b` portato da lei. Come per
+    /// ogni forma del formato cambia soltanto la `transform`, e `fub:geom`
+    /// resta vero (scene-format-shapes, «Quando si riscrive `d`»). `None` se i
+    /// punti sono cambiati uno per uno, o se la matrice schiaccia.
+    fn forma_mossa(&self, e: &Elemento, b: &Node, a: &Node) -> Option<(Affine, Node)> {
+        if chiavi_della_forma(e).is_empty() {
+            return None;
+        }
+        let m = self
+            .adatta(b, a)
+            .or_else(|| retta_mossa(b, a).filter(|_| !self.punti))
+            .filter(|m| !vicina_all_identita(*m))?;
+        let mut mosso = mosso_da(b, m, true)?;
+        let stessi_punti = match (tracciato_composto(&mosso), tracciato_composto(a)) {
+            (Some((pb, _)), Some((pa, _))) => json_vicini(
+                &serde_json::to_value(&pb).ok()?,
+                &serde_json::to_value(&pa).ok()?,
+            ),
+            (None, None) => json_vicini(
+                &serde_json::to_value(&mosso.kind).ok()?,
+                &serde_json::to_value(&a.kind).ok()?,
+            ),
+            _ => false,
+        };
+        if !stessi_punti {
+            return None;
+        }
+        // I sottotracciati e l'angolo del riquadro non si scrivono.
+        if let (Some(di_ora), Some(figli)) = (a.children(), mosso.children_mut()) {
+            *figli = di_ora.to_vec();
+        }
+        mosso.bbox_angle = a.bbox_angle;
+        Some((m, mosso))
+    }
+
     /// Gli attributi cambiati di un oggetto senza figli, e le sfumature
     /// nuove del riempimento (`fill`) o del contorno (`stroke`), ancora
     /// senza id ([`Lavoro::foglia_scritta`]).
-    /// La matrice che porta `b` su `a` ([`adatta`]); con un cambio dei punti
-    /// solo se è una traslazione.
-    pub(super) fn adatta(&self, b: &Node, a: &Node) -> Option<Affine> {
-        adatta(b, a).filter(|m| !self.punti || traslazione(*m))
-    }
-
     pub(super) fn foglia(
         &self,
         e: &Elemento,
@@ -544,18 +598,29 @@ impl Lavoro<'_> {
         };
         // Una matrice che schiaccia (Media che allinea tutti i punti su una
         // retta) non è uno spostamento: il tracciato si riscrive col suo `d`.
-        let m = self
-            .adatta(b, a)
-            .filter(|m| m.determinant().abs() > 1e-9)
-            .unwrap_or(Affine::IDENTITY);
-        let con_tratti =
-            mosso_da(b, m, true).ok_or_else(|| no("l'oggetto non si muove con una matrice"))?;
+        let (m, con_tratti) = match self.forma_mossa(e, b, a) {
+            Some(mossa) => mossa,
+            None => {
+                let m = self.adatta(b, a).unwrap_or(Affine::IDENTITY);
+                let mosso = mosso_da(b, m, true)
+                    .ok_or_else(|| no("l'oggetto non si muove con una matrice"))?;
+                (m, mosso)
+            }
+        };
         let geometria_ok = geometrie_vicine(&con_tratti, a);
         let mut t_nuova = t;
         let candidato = if geometria_ok {
             if !vicina_all_identita(m) {
                 t_nuova = nuova_trasformazione(e, m)?;
-                attrs.insert("transform".into(), json!(scrivi_matrice(t_nuova)));
+                // Una forma del formato mossa scriveva il suo `d`, preciso al centesimo.
+                let scarto = match chiavi_della_forma(e) {
+                    [] => SCARTO,
+                    _ => 0.01,
+                };
+                attrs.insert(
+                    "transform".into(),
+                    json!(scrivi_trasformazione(t_nuova, g, a, scarto)),
+                );
             }
             con_tratti
         } else if let (
@@ -579,7 +644,11 @@ impl Lavoro<'_> {
             // Un tracciato cambiato punto per punto: il `d` nuovo, nello
             // spazio dell'elemento.
             let locale = (g * t).inverse();
+            if !locale.is_finite() {
+                return Err(no("l'elemento ha una transform che non si inverte"));
+            }
             attrs.insert("d".into(), json!(scrivi_d(&trasformato(pa, locale))));
+            senza_la_forma(e, &mut attrs);
             let mut c = b.clone();
             c.kind = a.kind.clone();
             c.bbox_angle = a.bbox_angle;
@@ -680,12 +749,50 @@ impl Lavoro<'_> {
             if scala <= 0.0 || !scala.is_finite() {
                 return Err(no("lo spessore non si scrive in uno spazio schiacciato"));
             }
-            attrs.insert(
-                "stroke-width".into(),
-                json!(numero(wa / scala, DECIMALI_GEOMETRIA)),
-            );
+            attrs.insert("stroke-width".into(), json!(lunghezza(wa, scala)));
         }
         scrivi_stile_del_tratto(sb, sa, scala, &mut attrs)?;
+        let del_riempimento = |n: &Node| {
+            let f = n.appearance.fill()?;
+            (!matches!(f.paint, Paint::None)).then_some(f.opacity)
+        };
+        let del_tratto = |n: &Node| {
+            let s = n.appearance.stroke()?;
+            (!matches!(s.paint, Paint::None)).then_some(s.opacity)
+        };
+        for (canale, opacita, velato) in [
+            (
+                "fill",
+                (del_riempimento(&candidato), del_riempimento(a)),
+                e.velati[0],
+            ),
+            (
+                "stroke",
+                (del_tratto(&candidato), del_tratto(a)),
+                e.velati[1],
+            ),
+        ] {
+            scrivi_opacita(canale, opacita, velato, &mut attrs);
+        }
         Ok((attrs, nuove))
+    }
+}
+
+/// Gli attributi che dicono la forma di una freccia, un connettore, un poligono o una stella; vuoto
+/// per ogni altro elemento.
+fn chiavi_della_forma(e: &Elemento) -> &'static [&'static str] {
+    use fub_scene::Role;
+    match e.ruolo {
+        Role::Arrow | Role::Ngon | Role::Star => &["fub:shape", "fub:geom"],
+        Role::Connector => &["fub:shape", "fub:geom", "fub:from", "fub:to"],
+        _ => &[],
+    }
+}
+
+/// I punti cambiati a mano di una freccia, un connettore, un poligono o una stella: `fub:geom` non li
+/// dice più, e chi ricalcola il `d` da lì li perderebbe. Resta un tracciato, col suo `d`.
+fn senza_la_forma(e: &Elemento, attrs: &mut Map<String, Value>) {
+    for chiave in chiavi_della_forma(e) {
+        attrs.insert((*chiave).into(), Value::Null);
     }
 }

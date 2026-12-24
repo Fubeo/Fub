@@ -160,6 +160,10 @@ pub struct Differenza {
     /// Gli id di Fub degli oggetti che non ne avevano uno nel file: i nuovi
     /// e quelli che hanno ricevuto un id con `ident`.
     pub ids: HashMap<NodeId, String>,
+    /// Dei testi nuovi scritti dallo strumento, la matrice dalle coordinate
+    /// della scena a quelle dell'elemento che li contiene: le righe si
+    /// aggiungono dopo, e vanno nello stesso spazio degli attributi.
+    pub(crate) locali: HashMap<NodeId, Affine>,
 }
 
 impl Differenza {
@@ -219,9 +223,11 @@ pub(crate) fn differenza(
         dentro: Vec::new(),
         set: Vec::new(),
         ids: HashMap::new(),
+        locali: HashMap::new(),
         gruppi_nuovi: HashMap::new(),
         dati: HashSet::new(),
         riscritti: HashSet::new(),
+        nel_loro_d: HashSet::new(),
         testi_riscritti: HashMap::new(),
         tracciati_dei_testi: Vec::new(),
         ricette: ricetta::Scritte::default(),
@@ -320,6 +326,7 @@ pub(crate) fn differenza(
         dentro,
         set,
         ids,
+        locali,
         ricette: scritte,
         sfumature,
         simboli,
@@ -343,7 +350,7 @@ pub(crate) fn differenza(
     remove.sort_by(|a, b| b.0.cmp(&a.0));
     // Un oggetto che esce da un elemento tolto (separare un gruppo) si sposta
     // prima che il suo genitore se ne vada: dopo, la scena non lo troverebbe.
-    let (salvati, moves) = salvati_prima(copia, &remove, moves)?;
+    let (salvati, moves) = salvati_prima(copia, &ident, &remove, moves)?;
     let mut ops = ident;
     ops.extend(salvati);
     ops.extend(remove.into_iter().map(|(_, op)| op));
@@ -387,7 +394,7 @@ pub(crate) fn differenza(
     if ops.len() > MAX_DRAWING_OPS {
         return Err(Rifiuto::TroppoGrande);
     }
-    Ok(Differenza { ops, ids })
+    Ok(Differenza { ops, ids, locali })
 }
 
 /// Il `set` di `fub:guides` sulla radice, se le guide del motore sono
@@ -482,12 +489,18 @@ fn attributi_dell_istanza(
 /// spostamento di prima cambierebbe il percorso.
 fn salvati_prima(
     copia: &Copia,
+    ident: &[Value],
     remove: &[(Vec<usize>, Value)],
     moves: Vec<Value>,
 ) -> Result<(Vec<Value>, Vec<Value>), Rifiuto> {
     if remove.is_empty() || moves.is_empty() {
         return Ok((Vec::new(), moves));
     }
+    // Un oggetto senza id nel file ha quello che gli dà il suo `ident`.
+    let col_suo_ident = |id: &str| {
+        let op = ident.iter().find(|op| op["id"] == id)?;
+        serde_json::from_value::<Vec<usize>>(op["path"].clone()).ok()
+    };
     let percorso_di = |id: &str| {
         copia
             .mappa
@@ -495,6 +508,7 @@ fn salvati_prima(
             .iter()
             .find(|e| e.id.as_deref() == Some(id))
             .map(|e| e.percorso.clone())
+            .or_else(|| col_suo_ident(id))
     };
     let (mut salvati, mut altri) = (Vec::new(), Vec::new());
     for m in moves {
@@ -610,11 +624,16 @@ struct Lavoro<'a> {
     /// I gruppi nuovi fatti di oggetti di prima, col loro genitore: il
     /// `<g>` non ha `transform`, il suo spazio è quello del genitore.
     gruppi_nuovi: HashMap<NodeId, Option<NodeId>>,
+    /// Vedi [`Differenza::locali`].
+    locali: HashMap<NodeId, Affine>,
     /// Gli id dati in questo gesto.
     dati: HashSet<String>,
     /// Gli oggetti che si riscrivono interi: l'elemento di prima si toglie e
     /// al suo posto va il corpo espanso con la ricetta nuova.
     riscritti: HashSet<NodeId>,
+    /// I `<path>` con più sottotracciati riscritti nel loro `d`: i
+    /// sottotracciati nuovi o tolti sono già lì, e non sono elementi.
+    nel_loro_d: HashSet<NodeId>,
     /// I testi che si riscrivono interi (anche in `riscritti`): al posto
     /// dell'elemento di prima va il `<text>` con lo stesso id e le righe
     /// nuove (K6 T16).
