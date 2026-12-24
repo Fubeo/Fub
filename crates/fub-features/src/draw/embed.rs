@@ -153,6 +153,22 @@ pub(super) fn lock(refused: &Mutex<Refused>) -> MutexGuard<'_, Refused> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Le opzioni di `usvg` di serie: di un SVG si mostrano le immagini raster che
+/// ha dentro ([`raster`]), mai un file che nomina né un SVG annidato, e il
+/// testo usa i caratteri di Fub. Ogni SVG che entra in un'esportazione parte da
+/// qui, mai da `usvg::Options::default()`.
+pub(crate) fn closed_options() -> usvg::Options<'static> {
+    usvg::Options {
+        resources_dir: None,
+        image_href_resolver: ImageHrefResolver {
+            resolve_data: Box::new(|_, data, _| raster(data)),
+            resolve_string: Box::new(|_, _| None),
+        },
+        fontdb: Arc::clone(fub_fonts()),
+        ..usvg::Options::default()
+    }
+}
+
 /// Le opzioni di `usvg` per un documento. Sono il confine di questo modulo:
 /// vedi la documentazione in testa al file. `vault` sono le immagini del vault
 /// che il documento può nominare; senza, ogni riferimento resta fuori.
@@ -165,7 +181,6 @@ pub(super) fn options<'a>(
     let embedded = Arc::clone(refused);
     let external = Arc::clone(refused);
     usvg::Options {
-        resources_dir: None,
         font_family: SERIF.to_string(),
         image_href_resolver: ImageHrefResolver {
             resolve_data: Box::new(move |_, data, _| {
@@ -190,9 +205,8 @@ pub(super) fn options<'a>(
                 }
             }),
         },
-        fontdb: Arc::clone(fub_fonts()),
         font_resolver: typefaces.resolver(),
-        ..usvg::Options::default()
+        ..closed_options()
     }
 }
 

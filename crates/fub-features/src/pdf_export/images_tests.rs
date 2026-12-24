@@ -199,3 +199,48 @@ fn pdf_export_un_immagine_rotta_o_troppo_grande_lascia_il_posto_vuoto() {
         lopdf::Document::load_mem(&scritto.pdf).expect("il resto del PDF si scrive");
     }
 }
+
+/// Un vettore mostra le immagini che ha dentro, e nient'altro: né un file che
+/// nomina, né un SVG dentro un `data:`.
+#[test]
+fn pdf_export_un_vettore_mostra_solo_le_immagini_che_ha_dentro() {
+    use base64::Engine as _;
+    let cartella = tempfile::tempdir().unwrap();
+    let file = cartella.path().join("rosso.png");
+    let rosso = foto(4, 4, [255, 0, 0], false);
+    std::fs::write(&file, &rosso).unwrap();
+    let base64 = |byte: &[u8]| base64::engine::general_purpose::STANDARD.encode(byte);
+    let annidato = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>"##;
+    for (caso, href, visibile) in [
+        ("un file", file.display().to_string(), false),
+        (
+            "un'immagine dentro",
+            format!("data:image/png;base64,{}", base64(&rosso)),
+            true,
+        ),
+        (
+            "un SVG dentro",
+            format!("data:image/svg+xml;base64,{}", base64(annidato.as_bytes())),
+            false,
+        ),
+    ] {
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">\
+             <rect width=\"10\" height=\"10\" fill=\"#0000ff\"/>\
+             <image x=\"50\" y=\"50\" width=\"50\" height=\"50\" href=\"{href}\"/></svg>"
+        );
+        let pezzi = vec![Pezzo::Vettore {
+            x: 0.0,
+            y: 0.0,
+            w: 100.0,
+            h: 100.0,
+            svg,
+            nodo: None,
+        }];
+        let scritto = scrivi(&elenco(vec![], vec![pezzi]), &Banco::default()).unwrap();
+        let img = ridisegna(&scritto.pdf, 0);
+        assert_eq!(super::tests::pixel(&img, 5, 5), [0, 0, 255], "{caso}");
+        let [r, g, b] = super::tests::pixel(&img, 75, 75);
+        assert_eq!(r > 200 && g < 60 && b < 60, visibile, "{caso}: {r} {g} {b}");
+    }
+}

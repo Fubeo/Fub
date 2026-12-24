@@ -557,11 +557,10 @@ pub(crate) mod per_il_pdf {
     /// Il file di un carattere di Fub per nome (`inter-latin-wght-normal.woff2`).
     pub(crate) use super::typefaces::fub_file as file_di_fub;
 
-    /// I caratteri di serie di Fub (Inter, Literata, JetBrains Mono), per il
-    /// testo dentro un vettore: sono quelli dei diagrammi.
-    pub(crate) fn caratteri_di_serie() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
-        std::sync::Arc::clone(super::embed::fub_fonts())
-    }
+    /// Le opzioni con cui si legge un SVG: le immagini che ha dentro, nessun
+    /// file, e i caratteri di serie di Fub (Inter, Literata, JetBrains Mono),
+    /// che sono quelli dei diagrammi.
+    pub(crate) use super::embed::closed_options as opzioni_svg;
 }
 
 /// La famiglia di `serif` fra quelle di [`facce`].
@@ -577,9 +576,9 @@ mod pdf;
 mod write;
 
 use embed::{
-    data_uri, external_note, fub_fonts, glyphs_note, heading, listed, lock, missing_glyphs,
-    options, title, vault_note, vault_path, LeftOut, Refused, VaultImages, HREF_SHOWN, MONO, SANS,
-    SERIF, UNBLED_NOTE,
+    closed_options, data_uri, external_note, fub_fonts, glyphs_note, heading, listed, lock,
+    missing_glyphs, options, title, vault_note, vault_path, LeftOut, Refused, VaultImages,
+    HREF_SHOWN, MONO, SANS, SERIF, UNBLED_NOTE,
 };
 use export::{check_target, not_utf8, unreadable, Drawing, File, Format, Outcome, Page};
 pub use export::{DrawioExport, ExcalidrawExport, JpegExport, PdfExport, PngExport, SvgExport};
@@ -620,6 +619,40 @@ use embed::{raster, FACES};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// L'SVG di un altro crate mostra le immagini che ha dentro, e nient'altro:
+    /// né un file che nomina, né un SVG dentro un `data:`.
+    #[test]
+    fn a_foreign_svg_shows_only_the_images_inside_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("rosso.png");
+        let mut red = Pixmap::new(4, 4).unwrap();
+        red.fill(resvg::tiny_skia::Color::from_rgba8(255, 0, 0, 255));
+        let red = red.encode_png().unwrap();
+        std::fs::write(&file, &red).unwrap();
+        let nested = r##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#ff0000"/></svg>"##;
+        for (what, href, shown) in [
+            ("un file", file.display().to_string(), false),
+            (
+                "un'immagine dentro",
+                format!("data:image/png;base64,{}", BASE64.encode(&red)),
+                true,
+            ),
+            (
+                "un SVG dentro",
+                format!("data:image/svg+xml;base64,{}", BASE64.encode(nested)),
+                false,
+            ),
+        ] {
+            let svg = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">\
+                 <image width=\"8\" height=\"8\" href=\"{href}\"/></svg>"
+            );
+            let png = svg_png(&svg, "prova").unwrap();
+            let image = image::load_from_memory(&png).unwrap().to_rgba8();
+            assert_eq!(image.get_pixel(4, 4).0[3] == 255, shown, "{what}");
+        }
+    }
 
     /// Un testo come lo legge chi guarda, nella lingua data.
     fn said(text: &Text, language: &str) -> String {

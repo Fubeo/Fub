@@ -57,7 +57,9 @@ use super::{
     CHUNK,
 };
 
+mod content;
 mod copy;
+mod drawable;
 mod geometry;
 mod layers;
 mod overlay;
@@ -65,8 +67,10 @@ mod page;
 mod raster;
 mod redact;
 mod sheets;
+mod used;
 mod write;
 
+use drawable::Budget;
 pub(super) use geometry::Geometry;
 use layers::Layers;
 use overlay::unit_to_annotations;
@@ -111,6 +115,7 @@ const E_PDF_DAMAGED: &str = "e_annotated_pdf_damaged";
 const E_TOO_LARGE: &str = "e_annotated_too_large";
 const E_UNREADABLE: &str = "e_annotated_unreadable";
 const E_CHANGED: &str = "e_annotated_changed";
+const E_UNSAFE_PAGE: &str = "e_annotated_page_unsafe";
 const E_FAILED: &str = "e_annotated_failed";
 
 /// Gli errori dei due export, in italiano.
@@ -140,6 +145,10 @@ pub(super) fn in_italian(catalog: StringCatalog) -> StringCatalog {
         .with(
             E_CHANGED,
             "Le annotazioni «{doc}» sono di un'altra versione di «{pdf}», e una copertura potrebbe non stare più su ciò che nasconde. Apri le annotazioni e conferma questa versione prima di esportare il PDF redatto.",
+        )
+        .with(
+            E_UNSAFE_PAGE,
+            "Non ho esportato il PDF: la pagina {page} di «{pdf}» doveva diventare un'immagine, ma è troppo complessa o il file è rovinato, e Fub non riesce a disegnarla per intero. Prova a salvare di nuovo il PDF con un altro programma e ad annotare quella copia.",
         )
         .with(
             E_FAILED,
@@ -175,6 +184,10 @@ pub(super) fn in_english(catalog: StringCatalog) -> StringCatalog {
             E_CHANGED,
             "The annotations «{doc}» belong to another version of «{pdf}», and a cover may no longer sit on what it hides. Open the annotations and confirm this version before exporting the redacted PDF.",
         )
+        .with(
+            E_UNSAFE_PAGE,
+            "The PDF was not exported: page {page} of «{pdf}» had to become an image, but it is too complex or the file is damaged, and Fub cannot draw all of it. Try saving the PDF again with another program and annotating that copy.",
+        )
         .with(E_FAILED, "No PDF was exported: «{doc}» failed ({reason}).")
 }
 
@@ -197,7 +210,8 @@ pub struct AnnotatedPdfExport;
 /// più.
 ///
 /// Una pagina con almeno una copertura diventa un'immagine, con le
-/// annotazioni dentro; le altre si copiano con le annotazioni sopra. Del
+/// annotazioni dentro; le altre si copiano con le annotazioni sopra e con le
+/// sole risorse che usano, o diventano immagini se non si leggono. Del
 /// documento restano solo le pagine, i livelli e la lingua: niente
 /// segnalibri, allegati, script, moduli, struttura né metadati. Annotazioni
 /// di un'altra versione del PDF non si redigono.
@@ -783,7 +797,8 @@ impl Pages {
             self.resized.push(number);
         }
         let mut notes = Vec::new();
-        for (note, rect) in sheets.notes(number).iter().zip(&reading.notes) {
+        let read = reading.notes.iter().zip(&reading.covered);
+        for (note, (rect, covered)) in sheets.notes(number).iter().zip(read) {
             match rect {
                 Some(rect) => notes.push(NoteMark {
                     rect: *rect,
@@ -791,6 +806,7 @@ impl Pages {
                     name: note.id.clone(),
                     icon: !note.drawn,
                     color: note.color,
+                    covered: *covered,
                 }),
                 None => self.hidden += 1,
             }
@@ -972,26 +988,59 @@ fn redacted(
     let mut lowered = Vec::new();
     let mut incomplete = Vec::new();
     let mut uncovered = Vec::new();
+    let mut unread: Vec<(u32, String)> = Vec::new();
+    let mut buried = 0usize;
+    let mut budget = Budget::new();
     let failed = |reason: String| Failure::other(doc, reason);
     for (index, page) in list.iter().copied().enumerate() {
         let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
         let geometry = Geometry::of(document, page);
-        if !annotated.contains(&number) {
-            redacted
-                .copy(index, page, &geometry, None, &[])
-                .map_err(failed)?;
-            continue;
+        let mut sheet = if annotated.contains(&number) {
+            pages.sheet(sheets, number, geometry.size())?
+        } else {
+            Sheet {
+                tree: None,
+                reading: Reading::default(),
+                notes: Vec::new(),
+            }
+        };
+        let notes = sheet.notes.len();
+        sheet.notes.retain(|note| !note.covered);
+        buried += notes - sheet.notes.len();
+        let covered = sheet.reading.covers > 0;
+        if !covered {
+            if let Err(reason) = redacted.read(page) {
+                unread.push((number, reason));
+            }
         }
-        let sheet = pages.sheet(sheets, number, geometry.size())?;
-        if sheet.reading.covers > 0 {
-            let rendered =
-                raster::render(document, page, &geometry, &layers, sheet.tree.as_ref(), dpi)
-                    .map_err(|reason| {
-                        failed(format!("page {number} could not be redacted: {reason}"))
-                    })?;
+        if covered || unread.last().is_some_and(|(last, _)| *last == number) {
+            let rendered = raster::render(
+                document,
+                page,
+                &geometry,
+                &layers,
+                sheet.tree.as_ref(),
+                dpi,
+                &mut budget,
+            )
+            .map_err(|error| match error {
+                raster::Unrendered::Unsafe(reason) => Failure::new(
+                    format!("page {number} of {pdf} cannot be drawn safely: {reason}"),
+                    E_UNSAFE_PAGE,
+                    vec![
+                        Arg::text("pdf", pdf.to_string()),
+                        Arg::text("page", number.to_string()),
+                    ],
+                ),
+                raster::Unrendered::Failed(reason) => {
+                    failed(format!("page {number} could not be redacted: {reason}"))
+                }
+            })?;
             redacted.tally.flattened += rendered.flattened;
             redacted.tally.unshown += rendered.unshown;
-            rasterized.push(number);
+            if covered {
+                rasterized.push(number);
+            }
             if rendered.dpi < dpi - 0.5 {
                 lowered.push(number);
             }
@@ -1023,6 +1072,30 @@ fn redacted(
             if rasterized.len() == 1 { "an image" } else { "images" },
             dpi.round(),
         )));
+    }
+    if !unread.is_empty() {
+        let numbers: Vec<u32> = unread.iter().map(|(number, _)| *number).collect();
+        notes.push(Note::warning(format!(
+            "{} {} became {} without {} links and selectable text, because what {} could not be read with certainty ({})",
+            pages_word_first(numbers.len()),
+            ranges(&numbers),
+            if numbers.len() == 1 { "an image" } else { "images" },
+            if numbers.len() == 1 { "its" } else { "their" },
+            if numbers.len() == 1 { "it uses" } else { "they use" },
+            unread
+                .iter()
+                .map(|(_, reason)| reason.as_str())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>()
+                .join("; "),
+        )));
+    }
+    if buried > 0 {
+        notes.push(Note::info(match buried {
+            1 => "1 note is under a cover and was not exported".to_string(),
+            n => format!("{n} notes are under covers and were not exported"),
+        }));
     }
     if !lowered.is_empty() {
         notes.push(Note::warning(format!(
