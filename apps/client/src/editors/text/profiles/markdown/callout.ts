@@ -125,10 +125,22 @@ const COLUMNS_LINE = /^>[ \t]?\[!columns\][ \t]*$/i;
 const COLUMN_LINE = /^>[ \t]?>[ \t]?\[!column\][ \t]*$/i;
 /// Il prefisso di una riga dentro una colonna: `> > ` (o `> >` vuota).
 const COLUMN_PREFIX = /^>[ \t]?>[ \t]?/;
+/// Una riga del riquadro senza niente: stacca un pezzo dal dopo.
+const BARE_QUOTE = /^>[ \t]*$/;
 
-/// Le colonne del `[!columns]` che contiene `pos`: dove sta il riquadro, e il
-/// testo di ogni colonna senza i prefissi. `null` fuori da un `[!columns]`.
-export function columnsAround(state: EditorState, pos: number): { from: number; to: number; columns: { from: number; to: number; text: string }[] } | null {
+interface Column {
+  readonly from: number;
+  /// La fine dell'ultima riga del suo testo (della testata, se non ne ha).
+  to: number;
+  /// Le sue righe, testata compresa: quelle in mezzo che non hanno il
+  /// prefisso di una colonna sono del riquadro.
+  readonly lines: { readonly from: number; readonly to: number; readonly text: string }[];
+}
+
+/// Le colonne del `[!columns]` che contiene `pos`, e dove sta il riquadro: un
+/// altro `[!columns]` attaccato sotto non è suo. `null` fuori da un
+/// `[!columns]`.
+export function columnsAround(state: EditorState, pos: number): { from: number; to: number; columns: Column[] } | null {
   const doc = state.doc;
   let head = doc.lineAt(pos);
   while (!COLUMNS_LINE.test(head.text)) {
@@ -136,42 +148,51 @@ export function columnsAround(state: EditorState, pos: number): { from: number; 
     head = doc.line(head.number - 1);
   }
   let last = head;
-  while (last.number < doc.lines && doc.line(last.number + 1).text.startsWith(">")) last = doc.line(last.number + 1);
-  if (pos > last.to) return null;
-  const columns: { from: number; to: number; text: string }[] = [];
-  let current: { from: number; to: number; lines: string[] } | null = null;
-  for (let n = head.number + 1; n <= last.number; n++) {
-    const line = doc.line(n);
-    if (COLUMN_LINE.test(line.text)) {
-      if (current) columns.push({ from: current.from, to: current.to, text: current.lines.join("\n") });
-      current = { from: line.from, to: line.to, lines: [] };
-      continue;
-    }
-    if (!current) continue;
+  const columns: Column[] = [];
+  while (last.number < doc.lines) {
+    const line = doc.line(last.number + 1);
+    if (!line.text.startsWith(">") || COLUMNS_LINE.test(line.text)) break;
+    last = line;
+    if (COLUMN_LINE.test(line.text)) columns.push({ from: line.from, to: line.to, lines: [line] });
     // `>` da sola stacca una colonna dalla dopo: non è del suo testo.
-    if (!COLUMN_PREFIX.test(line.text)) continue;
-    current.lines.push(line.text.replace(COLUMN_PREFIX, ""));
-    current.to = line.to;
+    else if (columns.length && COLUMN_PREFIX.test(line.text)) {
+      const current = columns[columns.length - 1]!;
+      current.lines.push(line);
+      current.to = line.to;
+    }
   }
-  if (current) columns.push({ from: current.from, to: current.to, text: current.lines.join("\n") });
-  return { from: head.from, to: last.to, columns };
+  return pos > last.to ? null : { from: head.from, to: last.to, columns };
 }
 
-/// Toglie la colonna che contiene `pos`. Restano due colonne o più: il
-/// riquadro le tiene; ne resta una: il riquadro diventa il suo testo; nessuna:
-/// il riquadro se ne va. Un passo d'annullamento; `null` fuori da una colonna.
+/// Toglie la colonna che contiene `pos`: se ne vanno soltanto le sue righe e
+/// una `>` che la staccava dalle vicine, il resto non si tocca. Se nel riquadro
+/// resta una colonna e nient'altro, il riquadro diventa il suo testo; se non
+/// resta niente, se ne va. Un passo d'annullamento; `null` fuori da una colonna.
 export function removeColumnAt(state: EditorState, pos: number): TransactionSpec | null {
   const found = columnsAround(state, pos);
-  if (!found) return null;
-  const gone = found.columns.findIndex((column) => pos >= column.from && pos <= column.to);
-  if (gone < 0) return null;
-  const nl = state.lineBreak;
-  const rest = found.columns.filter((_, index) => index !== gone).map((column) => column.text);
-  const quoted = (text: string) => ["> > [!column]", ...text.split("\n").map((line) => (line === "" ? "> >" : `> > ${line}`))].join(nl);
-  const insert = rest.length >= 2
-    ? ["> [!columns]", rest.map(quoted).join(`${nl}>${nl}`)].join(nl)
-    : rest.length === 1 ? rest[0]!.split("\n").join(nl) : "";
-  return { changes: { from: found.from, to: found.to, insert }, selection: { anchor: found.from }, userEvent: "delete.block", scrollIntoView: true };
+  const gone = found?.columns.find((column) => pos >= column.from && pos <= column.to);
+  if (!found || !gone) return null;
+  const spec = { userEvent: "delete.block", scrollIntoView: true } as const;
+  const doc = state.doc;
+  const rest = found.columns.filter((column) => column !== gone);
+  const owned = new Set(found.columns.flatMap((column) => column.lines.map((line) => line.from)));
+  let others = false;
+  for (let line = doc.lineAt(found.from); line.to < found.to;) {
+    line = doc.line(line.number + 1);
+    if (!owned.has(line.from) && !BARE_QUOTE.test(line.text)) others = true;
+  }
+  if (rest.length <= 1 && !others) {
+    const lines = rest[0]?.lines.slice(1).map((line) => line.text.replace(COLUMN_PREFIX, "")) ?? [];
+    return { ...spec, changes: { from: found.from, to: found.to, insert: withLineBreaks(state, lines.join("\n")) }, selection: { anchor: found.from } };
+  }
+  // Ogni riga se ne va con l'a capo che la precede: la testata del riquadro
+  // sta sempre sopra.
+  const cut = gone.lines.map((line) => ({ from: line.from - 1, to: line.to }));
+  const before = doc.lineAt(gone.from - 1);
+  const after = gone.to < found.to ? doc.lineAt(gone.to + 1) : null;
+  if (before.from > found.from && BARE_QUOTE.test(before.text)) cut.unshift({ from: before.from - 1, to: before.to });
+  else if (after && BARE_QUOTE.test(after.text)) cut.push({ from: after.from - 1, to: after.to });
+  return { ...spec, changes: cut, selection: { anchor: found.from } };
 }
 
 /// Tab e Maiusc+Tab in una colonna (UX-611): il cursore va in fondo al testo

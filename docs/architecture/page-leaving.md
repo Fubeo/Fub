@@ -242,7 +242,9 @@ confermare), il campo si dichiara con `declareUnsent`, nello stesso file: la
 chiusura non fa quel gesto al posto di chi scrive. Si ferma ogni volta che il
 testo è ancora lì, dice se manca l'invio o la conferma e che Esc lo lascia, e
 riporta il fuoco nel campo. Un campo vuoto, col testo di prima o non più nella
-pagina non ferma niente. Sono così la risposta e il primo messaggio di un
+pagina non ferma niente. Se il riquadro si chiude ma il suo testo resta tenuto
+da parte (la risposta a un commento), lo dichiara `declareKept`: ferma allo
+stesso modo, e riapre il riquadro col testo nel campo. Sono così la risposta e il primo messaggio di un
 commento, in una nota e in un documento Word; la nota di un disegno e la barra
 che descrive un'immagine; i riquadri di data, elenco, copertina, sottopagina,
 scadenza, promemoria e collegamento di una nota; il modulo del link di un

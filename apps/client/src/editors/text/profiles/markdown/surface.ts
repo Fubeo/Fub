@@ -57,7 +57,6 @@ import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { notify } from "../../../../ui/notify";
 import { clipboardSupports, readClipboard, writeClipboardData, writeClipboardText } from "../../../../platform/clipboard";
 import { closeSlashPalette, openSlashPalette, slashPaletteHolds } from "../../../../ui/palette";
-import { closeContextMenuFrom } from "../../../../ui/menu";
 import { redirectFocusReturn } from "../../../../ui/a11y";
 import type {
   BufferedSurface,
@@ -135,6 +134,7 @@ import { pngOf } from "../../../core/png";
 import { IMAGE_WIDTHS, MENU_CODE_LANGUAGES as CODE_LANGUAGES, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
 import { elementMenu, pointMenu, propertiesMenu, type PlaceMenuHost } from "./place-menus";
 import { dispatchTaskToggles } from "./task-toggle";
+import { closeMenuOnChange, closeTextMenus } from "./stale-menus";
 import { composingKey } from "../../../../kit/ime";
 
 /// Quanti caratteri del paragrafo dice la testata del menu.
@@ -1027,7 +1027,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       actionsChanged();
     },
     theme: getCurrentTheme(),
-    extensions: () => [profile.extensions(), comments.extension(), transclusions.keys()],
+    extensions: () => [profile.extensions(), comments.extension(), transclusions.keys(), closeMenuOnChange(parent)],
   });
   if (opts.linkCards) {
     life.add(opts.linkCards.watch(() => {
@@ -1454,9 +1454,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     // testo aperto da qui si chiude: le sue voci (Taglia, Incolla, Trasforma)
     // agirebbero sul modo di prima; se aveva il fuoco, il fuoco era nostro.
     const ownedBefore = ownsFocus();
-    const menuHadFocus = closeContextMenuFrom(parent);
+    const menuHadFocus = closeTextMenus(parent);
     const hadFocus = ownedBefore || menuHadFocus;
-    closeSlashPalette(parent);
     if (next === mode) return;
     readingPoint = null;
     const previous = mode;
@@ -1727,7 +1726,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         if (text === null && entry.types.includes("text/plain")) text = await (await entry.getType("text/plain")).text();
         if (!plain && html === null && entry.types.includes("text/html")) html = await (await entry.getType("text/html")).text();
       }
-      if (life.closed || (text === null && html === null)) return;
+      if (!editable() || (text === null && html === null)) return;
       engine.paste(text ?? "", plain ? null : html);
     }).catch(() => notify(t("editor_menu.paste_failed"), "guasto"));
   };
@@ -1753,7 +1752,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         void copyRich(text).then(
           () => {
             rememberCut(carry);
-            if (op === "cut" && !life.closed) engine.deleteSelection();
+            if (op === "cut" && editable()) engine.deleteSelection();
           },
           () => notify(t("editor_menu.copy_failed"), "guasto"),
         );
@@ -2423,7 +2422,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     },
     buffer: {
       setDoc: (text) => {
-        closeSlashPalette(parent);
+        closeTextMenus(parent);
         engine.setDoc(text);
         syncReading();
         // Il testo di un documento appena rinominato dal titolo: l'H1

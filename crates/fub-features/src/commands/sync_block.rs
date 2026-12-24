@@ -19,11 +19,11 @@
 //! cambiata e non si scrive niente.
 
 use super::move_block::{
-    blocks_in, caret_range, eol_of, fresh_id, given_bytes, insertion, is_item, line_range, read,
-    reference, request_of, IdPlace, Read, E_BLOCK_DIRTY, E_BLOCK_NOT_FOUND, E_BLOCK_NO_CARET,
-    E_BLOCK_RANGE,
+    blocks_in, caret_range, eol_of, fresh_id, given_bytes, insertion, is_item, read, reference,
+    request_of, IdPlace, Read, E_BLOCK_DIRTY, E_BLOCK_NOT_FOUND, E_BLOCK_NO_CARET, E_BLOCK_RANGE,
 };
 use super::*;
+use crate::source_lines::line_range;
 
 use fub_abi::command::{AppliedPlan, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
@@ -293,7 +293,14 @@ fn id_insertion(
     match place.unwrap_or(IdPlace::OwnLine) {
         IdPlace::OwnLine => {
             let eol = eol_of(source);
-            TextEdit::insert(end, format!("{eol}{eol}{marker}"))
+            // Attaccato alla riga dopo aprirebbe il suo paragrafo.
+            let below = source[end..].split_inclusive('\n').nth(1);
+            let apart = if below.is_some_and(|line| !line.trim().is_empty()) {
+                eol
+            } else {
+                ""
+            };
+            TextEdit::insert(end, format!("{eol}{eol}{marker}{apart}"))
         }
         IdPlace::Tail => {
             let at = start + body.trim_end().len();

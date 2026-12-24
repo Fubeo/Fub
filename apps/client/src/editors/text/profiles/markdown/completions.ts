@@ -315,14 +315,11 @@ export function wikilinkSource(
     const before = ctx.state.doc.sliceString(line.from, ctx.pos);
     const match = wikilinkContext(before);
     if (!match) return null;
-    // Dopo `#` si scrive un titolo, non il nome della nota: lo completano le
-    // sorgenti dei titoli.
-    if (headingContext(before) || vaultHeadingContext(before) || blockContext(before) || vaultBlockContext(before)) return null;
-    const cursorOffset = ctx.pos - line.from;
-    const afterCursor = line.text.slice(cursorOffset);
-    const suffix = afterCursor.search(/(?:[|#]|\]\])/);
-    const to = suffix === -1 ? line.to : ctx.pos + suffix;
-    const after = line.text.slice(to - line.from);
+    // Dopo `#` si scrive un titolo e dopo `|` l'alias, non il nome della nota:
+    // una nota scelta qui li cancellerebbe. I titoli e i blocchi li completano
+    // le loro sorgenti.
+    if (/[|#]/.test(before.slice(match.from)) || vaultBlockContext(before)) return null;
+    const { to, closed } = fieldEnd(ctx);
     const docs = await searchNotes(match.query);
     return {
       from: line.from + match.from,
@@ -333,7 +330,7 @@ export function wikilinkSource(
       options: [
         ...noteCompletions(
           docs,
-          after.startsWith("]]") || after.startsWith("|") || after.startsWith("#"),
+          closed,
           match.query.includes("/"),
         ),
         ...newNoteCompletion(docs, match.query, createNote),
@@ -386,13 +383,12 @@ export function newNoteCompletion(
 }
 
 /// Scrive `text` fra `from` e `to` e chiude il link: il cursore va dopo il
-/// `]]` che c'è già subito dopo, o dopo quello che scrive.
+/// `]]` che c'è già più avanti, con l'alias in mezzo, o dopo quello che scrive.
 function closeLinkAt(view: EditorView, from: number, to: number, text: string): void {
-  const closed = view.state.doc.sliceString(to, to + 2) === "]]";
-  const insert = closed ? text : `${text}]]`;
+  const close = linkClose(view.state.doc.sliceString(to, view.state.doc.lineAt(to).to));
   view.dispatch({
-    changes: { from, to, insert },
-    selection: { anchor: from + text.length + 2 },
+    changes: { from, to, insert: close === null ? `${text}]]` : text },
+    selection: { anchor: from + text.length + (close ?? 0) + 2 },
     userEvent: "input.complete",
   });
 }
@@ -418,23 +414,29 @@ export function enterInOpenLink(view: EditorView): boolean {
     startCompletion(view);
     return true;
   }
-  const rest = state.doc.sliceString(range.head, line.to);
-  const close = rest.indexOf("]]");
-  const reaches = close >= 0 && !rest.slice(0, close).includes("[[");
-  if (reaches) view.dispatch({ selection: { anchor: range.head + close + 2 }, userEvent: "select" });
+  const close = linkClose(state.doc.sliceString(range.head, line.to));
+  if (close !== null) view.dispatch({ selection: { anchor: range.head + close + 2 }, userEvent: "select" });
   else closeLinkAt(view, range.head, range.head, "");
   return true;
 }
 
+/// Dove si chiude, in `rest`, il link che il cursore ha aperto prima; `null` se
+/// non si chiude: il `]]` di un altro link più avanti non è il suo.
+export function linkClose(rest: string): number | null {
+  const close = rest.indexOf("]]");
+  return close < 0 || rest.slice(0, close).includes("[[") ? null : close;
+}
+
 /// Fin dove arriva il campo che si completa: fino a `|`, `#` o `]]` dopo il
-/// cursore, o alla fine della riga. `closed` dice se il link è già chiuso.
+/// cursore; in una cella di tabella la barra è `\|`, e il campo finisce prima
+/// della `\`, che senza la sua barra aprirebbe un'altra cella. Un link che non
+/// si chiude finisce al cursore: ciò che segue è testo della nota, e la scelta
+/// non lo tocca. `closed` dice se il link è già chiuso.
 function fieldEnd(ctx: CompletionContext): { to: number; closed: boolean } {
   const line = ctx.state.doc.lineAt(ctx.pos);
-  const afterCursor = line.text.slice(ctx.pos - line.from);
-  const suffix = afterCursor.search(/(?:[|#]|\]\])/);
-  const to = suffix === -1 ? line.to : ctx.pos + suffix;
-  const after = line.text.slice(to - line.from);
-  return { to, closed: after.startsWith("]]") || after.startsWith("|") };
+  const after = line.text.slice(ctx.pos - line.from);
+  const closed = linkClose(after) !== null;
+  return { to: closed ? ctx.pos + after.search(/\\?\||#|\]\]/) : ctx.pos, closed };
 }
 
 /// La sorgente dei titoli di una nota, dopo `[[Nota#` o `[[#`.

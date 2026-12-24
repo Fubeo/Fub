@@ -130,6 +130,47 @@ describe("la scrittura", () => {
     expect(apply(one, insertRows(parsed(one), 1))).toBe("| x   |\n| --- |\n|     |");
   });
 
+  it("una riga senza pipe ai bordi tiene le sue colonne quando una cella di bordo si svuota", () => {
+    const source = "a | b | c\n- | - | -\n1 | 2 | 3\n   4 | 5 | 6";
+    const cell = (row: number, col: number, text: string) => apply(source, setCell(parsed(source), row, col, text));
+    for (const row of [0, 1, 2]) {
+      for (const col of [0, 2]) {
+        for (const text of ["", "- x", "# x", "> x", "nuova"]) {
+          const want = parsed(source).rows.map((cells, r) => cells.map((old, c) => (r === row && c === col ? text : old)));
+          expect(parsed(cell(row, col, text)).rows, `${row},${col} ${text}`).toEqual(want);
+        }
+      }
+    }
+    expect(cell(1, 0, "")).toBe("a | b | c\n- | - | -\n|  | 2 | 3 |\n   4 | 5 | 6");
+    // Quattro spazi sarebbero codice, e una lista chiuderebbe la tabella.
+    expect(cell(2, 0, "x").split("\n")[3]).toBe("   x | 5 | 6");
+    expect(cell(1, 0, "- x").split("\n")[2]).toBe("| - x | 2 | 3 |");
+  });
+
+  it("pipe e barre rovesciate in una cella non cambiano quante celle ha la riga", () => {
+    const texts = [""];
+    for (let length = 0, from = 0; length < 5; length++) {
+      const to = texts.length;
+      for (; from < to; from++) for (const char of ["\\", "|", "a"]) texts.push(texts[from]! + char);
+    }
+    for (const source of ["| a | b | c |\n| - | - | - |\n| 1 | 2 | 3 |", "|a|b|c|\n|-|-|-|\n|1|2|3|", "a|b|c\n-|-|-\n1|2|3"]) {
+      for (const text of texts) {
+        for (const col of [0, 1, 2]) {
+          const next = setCell(parsed(source), 1, col, text);
+          for (const written of [apply(source, next), serializeTable(next)]) {
+            const row = parseTable(written)?.rows[1];
+            if (row?.length !== 3 || row.some((cell, c) => c !== col && cell !== ["1", "2", "3"][c])) expect.fail(`${text} in ${col}:\n${written}`);
+          }
+        }
+      }
+    }
+  });
+
+  it("scrivere l'intestazione di una colonna che c'è soltanto nel corpo allarga anche il delimitatore", () => {
+    const source = "| a |\n| :-- |\n| 1 | 2 |";
+    expect(apply(source, setCell(parsed(source), 0, 1, "b"))).toBe("| a | b |\n| :-- | --- |\n| 1 | 2 |");
+  });
+
   it("nessuna modifica, nessun cambiamento", () => {
     const source = "| a |\n| --- |\n| 1 |";
     expect(tableChanges(parsed(source), parsed(source))).toEqual([]);

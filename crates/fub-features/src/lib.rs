@@ -118,6 +118,11 @@ pub mod graph;
 pub mod inventory;
 #[cfg(feature = "lavagna")]
 pub mod lavagna;
+// Le righe intere di una nota e ciò che si toglie quando un blocco la lascia:
+// le usano i comandi sui blocchi e la lavagna; non nomina nessuna feature.
+#[cfg(any(feature = "commands", feature = "lavagna"))]
+#[allow(dead_code)]
+mod source_lines;
 // I tipi di nota: i modelli ne creano le note, le proprietà ne cambiano il
 // tipo e dicono quando manca. Ognuna ne usa una parte.
 // Anche il PDF delle note (coi disegni) li legge: il profilo predefinito per

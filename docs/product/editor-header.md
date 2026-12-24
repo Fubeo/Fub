@@ -187,10 +187,11 @@ cssclasses: [wide, sans]
   altro riquadro, il file da fuori) non si scrive: l'editor resta con ciò che
   si scriveva e lo dice, e una seconda conferma (in Elenco e Persone anche
   «Scrivi la mia») scrive. Con ancore o alias nel frontmatter «Metti in
-  evidenza» apre lo YAML invece di spostare righe. Una voce che un editor non saprebbe riscrivere senza
-  perdere niente (un commento, una mappa, un testo su più righe) apre lo YAML
-  sulla sua riga, come prima: la testata cede il posto alle righe del
-  frontmatter finché il cursore ci sta.
+  evidenza» apre lo YAML invece di spostare righe. Una voce che un editor non
+  saprebbe riscrivere senza perdere niente (un commento, una mappa, anche
+  dentro un elenco, un testo su più righe) apre lo YAML sulla sua riga, come
+  prima: la testata cede il posto alle righe del frontmatter finché il cursore
+  ci sta.
 - **Il menu della proprietà** si apre dal nome (o col menu contestuale, o
   Shift+F10, sul valore) e dice nome e tipo: «Rinomina» cambia la chiave in
   questa nota (un nome già preso lo dice); «Tipo» dichiara il tipo nel

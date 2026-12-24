@@ -180,6 +180,25 @@ fn crlf_notes_keep_their_line_breaks() {
     );
 }
 
+/// Attaccato alla riga dopo, l'id aprirebbe il suo paragrafo e non sarebbe più
+/// un indirizzo.
+#[test]
+fn an_id_on_its_own_line_stays_apart_from_the_block_right_below() {
+    for eol in ["\n", "\r\n"] {
+        let source = "```\ncodice\n```\nDopo\n".replace('\n', eol);
+        let fence = "```\ncodice\n```".replace('\n', eol);
+        let mut host = vault(&[("Riunione.md", source.as_str())]);
+        apply(
+            &mut host,
+            json!({ "doc": "Riunione.md", "at": at(&source, &fence), "text": fence, "id": "cod" }),
+        );
+        assert_eq!(
+            text(&host, "Riunione.md"),
+            "```\ncodice\n```\n\n^cod\n\nDopo\n".replace('\n', eol)
+        );
+    }
+}
+
 #[test]
 fn without_a_target_only_the_id_is_written_with_the_one_asked() {
     let mut host = vault(&[("Riunione.md", SOURCE)]);

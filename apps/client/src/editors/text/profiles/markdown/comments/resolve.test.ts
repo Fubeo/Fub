@@ -91,6 +91,21 @@ describe("Svuota i risolti", () => {
     const state = stateOf(doc);
     expect(state.update({ changes: clearArchiveChanges(state.doc)! }).state.doc.toString()).toBe("Prima.\n\n\nDopo.\n");
   });
+  it("un archivio mostrato come esempio in un blocco di codice è codice: non si legge, non si nasconde e non si svuota", () => {
+    const example = "%%fub:risolto 2026-11-16 14:02: q%%\n%%> @A: m%%";
+    for (const code of [`\`\`\`\n${example}\n\`\`\``, `~~~md\n\n${example}\n~~~`, `<pre>\n${example}\n</pre>`]) {
+      const only = stateOf(`Così:\n\n${code}\n`);
+      expect(readArchive(only.doc), code).toEqual([]);
+      expect(archiveRuns(only.doc), code).toEqual([]);
+      expect(clearArchiveChanges(only.doc), code).toBeNull();
+      // Con l'archivio vero sotto se ne va solo quello.
+      const both = stateOf(`Così:\n\n${code}\n\n${example}\n`);
+      expect(both.update({ changes: clearArchiveChanges(both.doc)! }).state.doc.toString()).toBe(`Così:\n\n${code}\n`);
+    }
+    // Il codice chiuso dentro un elenco non copre l'archivio che segue.
+    const listed = stateOf(`- \`\`\`js\n  x\n  \`\`\`\n\n${example}\n`);
+    expect(readArchive(listed.doc)).toHaveLength(1);
+  });
   it("senza archivio non c'è niente da svuotare", () => {
     expect(clearArchiveChanges(Text.of(["Solo testo."]))).toBeNull();
   });

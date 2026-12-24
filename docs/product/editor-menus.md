@@ -7,6 +7,9 @@
 
 ## L'anatomia del menu
 
+Nelle note il menu si chiude se il testo cambia mentre è aperto (da un altro
+riquadro, dal disco): le sue voci valgono per il testo di quando si è aperto.
+
 Il tasto destro, il tasto Menu o Maiusc+F10 aprono in ogni editor un menu con
 le stesse parti, nello stesso ordine; una parte vuota non c'è.
 

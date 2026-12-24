@@ -111,6 +111,19 @@ describe("Invio dentro un link appena scritto", () => {
     }
   });
 
+  it("«Crea» sul nome di un link con l'alias cambia il nome e tiene l'alias", async () => {
+    const { engine, view } = editor(["Alfa.md"]);
+    try {
+      type(view, String.raw`vedi [[Zeta\|al]] e poi`, "vedi [[Zeta".length);
+      expect(await menu(view)).toEqual(["Crea «Zeta»"]);
+      expect(enter(view)).toBe(true);
+      expect(engine.getDoc()).toBe(String.raw`vedi [[Zeta\|al]] e poi`);
+      expect(view.state.selection.main.head).toBe(String.raw`vedi [[Zeta\|al]]`.length);
+    } finally {
+      engine.destroy();
+    }
+  });
+
   it("con la nota che c'è, Invio sceglie lei e «Crea» non c'è", async () => {
     const { engine, view } = editor(["Zeta.md", "Zetaplus.md"]);
     try {

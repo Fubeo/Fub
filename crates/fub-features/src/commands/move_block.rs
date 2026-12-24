@@ -30,6 +30,7 @@
 //! partenza), e che il link porti davvero lì lo dice la risoluzione del vault.
 
 use super::*;
+use crate::source_lines::{line_range, removal};
 
 use fub_abi::command::{AppliedPlan, Choice, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
@@ -229,30 +230,6 @@ pub(super) fn given_bytes(at: &[f64]) -> Result<(usize, usize), PluginError> {
     whole(*start).zip(whole(*end)).ok_or_else(bad)
 }
 
-/// L'intervallo `start..end` portato su righe intere: comincia all'inizio di
-/// una riga, finisce alla fine di una (gli a capo in coda restano fuori), sta
-/// su confini di carattere e non è vuoto. `None` se non è così.
-pub(super) fn line_range(source: &str, start: usize, end: usize) -> Option<(usize, usize)> {
-    if start >= end || end > source.len() {
-        return None;
-    }
-    if !source.is_char_boundary(start) || !source.is_char_boundary(end) {
-        return None;
-    }
-    let bytes = source.as_bytes();
-    if start > 0 && bytes[start - 1] != b'\n' {
-        return None;
-    }
-    let mut end = end;
-    while end > start && matches!(bytes[end - 1], b'\n' | b'\r') {
-        end -= 1;
-    }
-    if end < source.len() && !matches!(bytes[end], b'\n' | b'\r') {
-        return None;
-    }
-    (end > start && !source[start..end].trim().is_empty()).then_some((start, end))
-}
-
 /// Il blocco del cursore: quello di primo livello che lo contiene, o la voce
 /// di elenco di primo livello se è un elenco.
 pub(super) fn caret_range(
@@ -442,41 +419,6 @@ pub(super) fn insertion(target: &str, at: usize, body: &str) -> String {
     // Una nota vuota che comincia con righe vuote non ne prende altre.
     let lead = if before.is_empty() { "" } else { lead };
     format!("{lead}{body}{tail}")
-}
-
-/// Che cosa si toglie dalla nota di partenza quando al posto del blocco non
-/// resta niente: le sue righe con l'a capo, e una delle due righe vuote che
-/// resterebbero attaccate. In fondo alla nota anche le righe vuote prima.
-fn removal(source: &str, start: usize, end: usize) -> (usize, usize) {
-    let mut to = end;
-    if source[to..].starts_with("\r\n") {
-        to += 2;
-    } else if source[to..].starts_with('\n') {
-        to += 1;
-    }
-    let blank_before =
-        start == 0 || source[..start].ends_with("\n\n") || source[..start].ends_with("\n\r\n");
-    if to >= source.len() {
-        // In fondo: via anche le righe vuote che lo precedevano, tenendo l'a
-        // capo che chiude la riga prima.
-        let mut from = start;
-        while from > 0 {
-            let line_start = source[..from - 1].rfind('\n').map_or(0, |i| i + 1);
-            if line_start == 0 || !source[line_start..from].trim().is_empty() {
-                break;
-            }
-            from = line_start;
-        }
-        return (from, source.len());
-    }
-    if blank_before {
-        // Una riga vuota dopo il blocco si unirebbe a quella prima.
-        let next_end = source[to..].find('\n').map_or(source.len(), |i| to + i + 1);
-        if source[to..next_end].trim().is_empty() {
-            to = next_end;
-        }
-    }
-    (start, to)
 }
 
 /// Il titolo che `asked` nomina: lo slug (è ciò che manda il dialogo), o il

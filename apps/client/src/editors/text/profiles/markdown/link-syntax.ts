@@ -60,9 +60,11 @@ function closingBackticks(text: string, from: number, run: number): number {
 
 /// La destinazione `(…)` di un link verso `url`: le parentesi, gli spazi e le
 /// parentesi angolari si codificano, così il primo `)` non chiude il link a
-/// metà dell'indirizzo. Un indirizzo già codificato resta com'è.
+/// metà dell'indirizzo. Di uno spazio fuori dall'ASCII (U+202F nei nomi delle
+/// schermate di macOS) si codificano i byte UTF-8. Un indirizzo già codificato
+/// resta com'è.
 export function linkDestination(url: string): string {
-  return url.replace(/[()<>\s]/gu, (char) => `%${char.codePointAt(0)!.toString(16).toUpperCase().padStart(2, "0")}`);
+  return url.replace(/[()<>\s]/gu, (char) => char === "(" ? "%28" : char === ")" ? "%29" : encodeURIComponent(char));
 }
 
 /// L'indirizzo che una destinazione scritta nomina: senza le parentesi

@@ -16,6 +16,7 @@ import { closeCompletion } from "@codemirror/autocomplete";
 import { EditorSelection, EditorState, type ChangeSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
+import { linkClose } from "../completions";
 import { trackSlashRange } from "../slash";
 import { liveStrings } from "../strings";
 import { headingLinkText } from "../kinds";
@@ -209,7 +210,8 @@ function linkHere(
   return insertLink(view, port, range, `#${anchor.fragment}`, target, anchor.changes);
 }
 
-/// Scrive `link` al posto di `range`, chiuso da `]]` se non lo è già.
+/// Scrive `link` al posto di `range`, chiuso da `]]` se non lo è già (anche
+/// più avanti, dopo l'alias).
 function insertLink(
   view: EditorView,
   port: VaultBlockPort,
@@ -224,12 +226,12 @@ function insertLink(
     port.notify(liveStrings.t("blocks.vault.orphan", { name: target.name }));
     return false;
   }
-  const after = view.state.doc.sliceString(range.to, range.to + 2);
-  const insert = after === "]]" || after.startsWith("|") ? link : `${link}]]`;
+  const after = view.state.doc.sliceString(range.to, view.state.doc.lineAt(range.to).to);
+  const insert = linkClose(after) === null ? `${link}]]` : link;
   const changes = view.state.changes([{ from: range.from, to: range.to, insert }, ...(also ? [also] : [])]);
   view.dispatch({
     changes,
-    selection: EditorSelection.cursor(changes.mapPos(range.to, 1) + (insert === link && after === "]]" ? 2 : 0)),
+    selection: EditorSelection.cursor(changes.mapPos(range.to, 1) + (insert === link && after.startsWith("]]") ? 2 : 0)),
     scrollIntoView: true,
     userEvent: "input.complete",
   });

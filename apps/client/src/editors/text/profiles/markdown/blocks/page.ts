@@ -35,7 +35,7 @@ import { freshTitle } from "./fresh-title";
 import { FEATURED_LIMIT, featuredProperties } from "../page/featured";
 import { entryStamp, type WriteOutcome } from "../page/properties/row";
 import { liveStrings } from "../strings";
-import { typedChanges } from "../page/note-type";
+import { typedChanges, TYPE_KEY } from "../page/note-type";
 import type { NoteType } from "../../../../../state/note-types";
 import { errorText } from "../../../../../host/errors";
 import { offerUndo, undoOffers } from "../undo-offer";
@@ -92,7 +92,7 @@ function writeProperty(view: EditorView, key: string, value: PropertyWrite | nul
   if (block?.unreadable) return;
   const entry = block ? lastEntry(block.entries, key) : undefined;
   if (entry) {
-    const shown = value === null ? null : Array.isArray(value) ? value.join(", ") : typeof value === "object" ? (value as { date: string }).date : String(value);
+    const shown = value === null ? null : Array.isArray(value) ? value.join(", ") : typeof value === "object" ? ("date" in value ? value.date : null) : String(value);
     const same = shown !== null && entry.value === shown;
     if (same) return;
     if (!entry.simple) {
@@ -239,9 +239,16 @@ function featurePropertyInNote(view: EditorView, key: string, on: boolean): void
 }
 
 /// «Scegli il tipo»: `tipo` diventa il link al tipo e le sue proprietà che
-/// mancano arrivano vuote, in un passo d'annullamento solo. Niente si toglie.
+/// mancano arrivano vuote, in un passo d'annullamento solo. Niente si toglie;
+/// un `tipo` con un commento o un'ancora si apre nello YAML, da cambiare lì.
 function chooseTypeInNote(view: EditorView, type: NoteType): void {
   if (view.state.readOnly) return;
+  const block = propertyBlock(view.state);
+  const typed = block && !block.unreadable ? lastEntry(block.entries, TYPE_KEY) : undefined;
+  if (typed && !typed.simple) {
+    openPropertyAt(view, typed.from);
+    return;
+  }
   const changes = typedChanges(view.state, type);
   if (changes) view.dispatch({ changes, annotations: isolateHistory.of("full"), userEvent: "input" });
 }

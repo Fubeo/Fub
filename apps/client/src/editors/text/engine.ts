@@ -1041,7 +1041,7 @@ export class TextEngine {
   }
 
   private clearFootprintsWithoutHistory(): void {
-    this.footprints.clearIfNoHistory(undoDepth(this.view.state), redoDepth(this.view.state));
+    this.footprints.keepBranches(undoDepth(this.view.state), redoDepth(this.view.state));
   }
 
   private resetNativeHistory(): boolean {
@@ -1091,7 +1091,10 @@ export class TextEngine {
     const origin = this.updateOrigin(update);
     if (update.docChanged) {
       const operation = this.operationFromUpdate(update);
-      this.footprints.advance(update.changes, origin === "user" && this.isHistoryableLocal(update));
+      // Anche annulla e ripeti scrivono: il comando opposto toglie proprio quel
+      // testo, e con lui ciò che un altro riquadro vi avesse messo dentro.
+      this.footprints.advance(update.changes, origin === "undo" || origin === "redo" ? origin
+        : origin === "user" && this.isHistoryableLocal(update) ? "edit" : null);
       if (origin === "user") {
         this.options.onChange({ text: this.rendered(update.state), operation, origin: "input" });
       } else if (origin === "undo" || origin === "redo") {

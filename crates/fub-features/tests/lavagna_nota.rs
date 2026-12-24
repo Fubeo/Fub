@@ -12,7 +12,8 @@ use camino::Utf8PathBuf;
 use fub_abi::command::{CommandEffect, CommandOutcome, InvokeMode};
 use fub_abi::edit::WriteBase;
 use fub_abi::event::Actor;
-use fub_abi::model::DocId;
+use fub_abi::model::{DocId, Span};
+use fub_abi::session::{AnchoredSelection, AnchoredSelections, SelectionSet, ViewContext};
 use fub_abi::PluginError;
 use fub_features::lavagna::{CANVAS_FROM_NOTE, CANVAS_TO_NOTE};
 use fub_features::{CoreCommands, LavagnaCommands, COMMANDS_ID, LAVAGNA_ID, VAULT_UNDO};
@@ -157,7 +158,7 @@ mod lavagna_nota {
         );
         assert_eq!(
             there.notify.as_ref().expect("si racconta").to_string(),
-            "Portato sulla lavagna «Mostra»."
+            "Portato sulla lavagna «Mostra»: 4 schede."
         );
 
         // Ritorno: una nota nuova col testo di prima.
@@ -205,7 +206,7 @@ mod lavagna_nota {
         assert_eq!(nodes(&ws, opened(&outcome).as_str()).len(), 4);
         assert_eq!(
             outcome.notify.as_ref().expect("si racconta").to_string(),
-            "Copiato sulla lavagna «Mostra»."
+            "Copiato sulla lavagna «Mostra»: 4 schede."
         );
     }
 
@@ -428,5 +429,299 @@ mod lavagna_nota {
         undo(&mut ws).expect("si annulla");
         assert_eq!(source(&ws, BOARD), BOARD_TEXT);
         assert_eq!(source(&ws, "Diario.md"), "# Diario\n\nPrima.\n\nDopo.\n");
+    }
+
+    /// Un vault con la sola `Diario.md`, scritta così.
+    fn with_diary(text: &str) -> (Vault, Workspace) {
+        let vault = Vault::new();
+        std::fs::write(vault.root.join("Diario.md"), text).expect("si scrive");
+        let mut ws = vault.open();
+        ws.reindex().expect("reindex");
+        (vault, ws)
+    }
+
+    /// La nota aperta con `span` selezionato (vuoto: il cursore).
+    fn select(ws: &Workspace, text: &str, start: usize, end: usize) {
+        ws.set_active_context(Some(
+            ViewContext::new("main")
+                .with_doc(Some(DocId::new("Diario.md")))
+                .with_selections(Some(SelectionSet::anchored(
+                    Span::new(start, end),
+                    &text[start..end],
+                ))),
+        ));
+    }
+
+    /// Maiusc+Giù e il triplo clic finiscono la selezione all'inizio della
+    /// riga dopo: di quella riga non è scelto niente, e il suo blocco resta.
+    #[test]
+    fn lavagna_una_selezione_fino_a_inizio_riga_non_prende_il_blocco_dopo() {
+        for text in ["Uno.\n\nDue.\n\nTre.\n", "Uno.\r\n\r\nDue.\r\n\r\nTre.\r\n"] {
+            let (_vault, mut ws) = with_diary(text);
+            select(&ws, text, 0, text.find("Due.").unwrap());
+            let outcome = invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply)
+                .expect("sulla lavagna");
+            let cards = nodes(&ws, opened(&outcome).as_str());
+            assert_eq!(cards.len(), 1, "{cards:#?}");
+            assert_eq!(cards[0]["text"], "Uno.");
+            assert_eq!(source(&ws, "Diario.md"), text[text.find("Due.").unwrap()..]);
+        }
+
+        // Il cursore all'inizio di una riga nomina invece il blocco di quella.
+        let text = "Uno.\n\nDue.\n";
+        let (_vault, mut ws) = with_diary(text);
+        let at = text.find("Due.").unwrap();
+        select(&ws, text, at, at);
+        invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(source(&ws, "Diario.md"), "Uno.\n");
+    }
+
+    /// Il segno d'ordine dei byte in testa al file è del file, non del primo
+    /// blocco: resta nella nota, e non va sulla scheda.
+    #[test]
+    fn lavagna_il_primo_blocco_di_una_nota_col_bom_se_ne_va_e_il_bom_resta() {
+        for (text, left) in [
+            ("\u{feff}Solo.\n", "\u{feff}"),
+            ("\u{feff}Uno.\n\nDue.\n", "\u{feff}Due.\n"),
+        ] {
+            for whole in [false, true] {
+                let (_vault, mut ws) = with_diary(text);
+                let end = text.find('\n').unwrap();
+                let start = if whole { 0 } else { 3 };
+                select(&ws, text, start, end);
+                let outcome = invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply)
+                    .expect("sulla lavagna");
+                let cards = nodes(&ws, opened(&outcome).as_str());
+                assert_eq!(cards[0]["text"], text[3..end]);
+                assert_eq!(source(&ws, "Diario.md"), left);
+            }
+        }
+    }
+
+    /// La nota aperta con più selezioni, la prima è la principale.
+    fn select_many(ws: &Workspace, text: &str, spans: &[(usize, usize)]) {
+        let placed = |&(start, end): &(usize, usize)| {
+            AnchoredSelection::new(Span::new(start, end), &text[start..end])
+        };
+        let mut set = AnchoredSelections::one(placed(&spans[0]));
+        set.secondary = spans[1..].iter().map(placed).collect();
+        ws.set_active_context(Some(
+            ViewContext::new("main")
+                .with_doc(Some(DocId::new("Diario.md")))
+                .with_selections(Some(SelectionSet::Anchored(set))),
+        ));
+    }
+
+    fn texts(ws: &Workspace, outcome: &CommandOutcome) -> Vec<String> {
+        nodes(ws, opened(outcome).as_str())
+            .iter()
+            .map(|card| card["text"].as_str().unwrap_or_default().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn lavagna_con_piu_selezioni_cio_che_sta_in_mezzo_resta_nella_nota() {
+        let text = "Uno.\n\nDue.\n\nTre.\n\nQuattro.\n";
+        let at = |word: &str| {
+            let start = text.find(word).unwrap();
+            (start, start + word.len())
+        };
+        let (_vault, mut ws) = with_diary(text);
+        select_many(&ws, text, &[at("Tre."), at("Uno.")]);
+        let outcome =
+            invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(texts(&ws, &outcome), ["Uno.", "Tre."]);
+        assert_eq!(source(&ws, "Diario.md"), "Due.\n\nQuattro.\n");
+        undo(&mut ws).expect("si annulla");
+        assert_eq!(source(&ws, "Diario.md"), text);
+
+        // Due scelte attaccate in fondo lasciano la nota come una sola.
+        select_many(&ws, text, &[at("Tre."), at("Quattro.")]);
+        invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(source(&ws, "Diario.md"), "Uno.\n\nDue.\n");
+    }
+
+    /// Un titolo porta la sua sezione: una seconda scelta lì dentro non fa una
+    /// scheda in più.
+    #[test]
+    fn lavagna_una_selezione_dentro_la_sezione_di_un_altra_non_si_ripete() {
+        let text = "Prima.\n\n# Uno\n\nTesto.\n\n# Due\n";
+        let (_vault, mut ws) = with_diary(text);
+        let title = text.find("# Uno").unwrap();
+        let inside = text.find("Testo.").unwrap();
+        select_many(&ws, text, &[(title, title), (inside, inside + 6)]);
+        let outcome =
+            invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(texts(&ws, &outcome), ["# Uno\n\nTesto."]);
+        assert_eq!(source(&ws, "Diario.md"), "Prima.\n\n# Due\n");
+    }
+
+    /// Un blocco toccato da una selezione va intero: niente si spezza, e di
+    /// ciò che è scelto niente resta nella nota.
+    #[test]
+    fn lavagna_un_blocco_toccato_da_una_selezione_va_intero() {
+        type Case<'a> = (&'a str, &'a str, &'a [&'a str], &'a str);
+        let code = "```\na\nb\n```";
+        let table = "| a | b |\n| - | - |\n| c | d |";
+        let callout = "> [!note] T\n> uno\n> due";
+        let after = "Fine.\n";
+        let whole = |block: &str| format!("{block}\n\n{after}");
+        let blocks = [whole(code), whole(table), whole(callout)];
+        let blocks_crlf = blocks[2].replace('\n', "\r\n");
+        // Il testo della nota, ciò che si sceglie, le schede, ciò che resta.
+        let cases: &[Case] = &[
+            // Comincia dentro un paragrafo: prima si perdeva la sua testa.
+            (
+                "Uno\ndue.\n\nTre.\n\nFine.\n",
+                "e.\n\nTr",
+                &["Uno\ndue.", "Tre."],
+                after,
+            ),
+            // Dentro un blocco solo.
+            ("Uno\ndue.\n\nFine.\n", "due", &["Uno\ndue."], after),
+            // Finisce dentro: prima se ne andava un pezzo.
+            ("Uno\ndue.\n\nFine.\n", "Un", &["Uno\ndue."], after),
+            (&blocks[0], "```\na", &[code], after),
+            (&blocks[0], "b", &[code], after),
+            (&blocks[1], "| c", &[table], after),
+            (&blocks[2], "uno", &[callout], after),
+            (&blocks_crlf, "uno", &[callout], "Fine.\r\n"),
+            // Una voce di primo livello porta le sue.
+            ("- a\n- b\n  - c\n- d\n", "c", &["- b\n  - c"], "- a\n- d\n"),
+            // L'id sulla sua riga è del blocco sopra.
+            (
+                "```\na\n```\n\n^cod\n\nFine.\n",
+                "a\n",
+                &["```\na\n```\n\n^cod"],
+                after,
+            ),
+            // Il rientro se ne va col suo blocco.
+            (
+                "Uno.\n\n  Due.\n\nFine.\n",
+                "Due",
+                &["Due."],
+                "Uno.\n\nFine.\n",
+            ),
+            // Il rientro del codice rientrato è il codice: va nella scheda.
+            (
+                "Uno.\n\n    cod\n      e\n\nDue.\n",
+                "\n\n    c",
+                &["    cod\n      e"],
+                "Uno.\n\nDue.\n",
+            ),
+            (
+                "Uno.\n\n\tcod\n\te\n\nDue.\n",
+                "e\n",
+                &["\tcod\n\te"],
+                "Uno.\n\nDue.\n",
+            ),
+            // Il solo a capo di una riga non sceglie niente di quel blocco.
+            ("Uno.\n\nDue.\n", "\n\nDue.", &["Due."], "Uno.\n"),
+        ];
+        for &(text, chosen, cards, left) in cases {
+            let (_vault, mut ws) = with_diary(text);
+            let start = text.find(chosen).unwrap();
+            select(&ws, text, start, start + chosen.len());
+            let outcome = invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply)
+                .unwrap_or_else(|error| panic!("{chosen:?} in {text:?}: {error:?}"));
+            assert_eq!(texts(&ws, &outcome), cards, "{chosen:?} in {text:?}");
+            assert_eq!(source(&ws, "Diario.md"), left, "{chosen:?} in {text:?}");
+        }
+
+        // Due selezioni nello stesso blocco ne fanno una scheda sola, e l'esito
+        // dice quante sono andate.
+        let text = "Uno\ndue.\n\nTre.\n\nFine.\n";
+        let (_vault, mut ws) = with_diary(text);
+        select_many(&ws, text, &[(4, 6), (0, 2), (10, 11)]);
+        let outcome =
+            invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(texts(&ws, &outcome), ["Uno\ndue.", "Tre."]);
+        assert_eq!(
+            outcome.notify.as_ref().expect("si racconta").to_string(),
+            "Portato sulla lavagna «Diario»: 2 schede."
+        );
+        assert_eq!(source(&ws, "Diario.md"), after);
+    }
+
+    /// Senza una selezione vale il blocco del cursore, anche in testa a una
+    /// nota col segno d'ordine dei byte.
+    #[test]
+    fn lavagna_il_cursore_in_testa_a_una_nota_col_bom_nomina_il_primo_blocco() {
+        let text = "\u{feff}Uno.\n\nDue.\n";
+        let (_vault, mut ws) = with_diary(text);
+        select(&ws, text, 0, 0);
+        let outcome =
+            invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(texts(&ws, &outcome), ["Uno."]);
+        assert_eq!(
+            outcome.notify.as_ref().expect("si racconta").to_string(),
+            "Portato sulla lavagna «Diario»: una scheda."
+        );
+        assert_eq!(source(&ws, "Diario.md"), "\u{feff}Due.\n");
+    }
+
+    /// Una selezione che non corrisponde al file (a metà di un carattere) è un
+    /// rifiuto, non un crash.
+    #[test]
+    fn lavagna_una_selezione_a_meta_di_un_carattere_si_rifiuta() {
+        let (_vault, mut ws) = with_diary("è così\n");
+        for (start, end) in [(1, 4), (0, 1)] {
+            ws.set_active_context(Some(
+                ViewContext::new("main")
+                    .with_doc(Some(DocId::new("Diario.md")))
+                    .with_selections(Some(SelectionSet::anchored(Span::new(start, end), "x"))),
+            ));
+            let error = invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply)
+                .expect_err("non è un posto del file");
+            assert!(matches!(error, PluginError::BadArgs(_)), "{error:?}");
+        }
+        assert_eq!(source(&ws, "Diario.md"), "è così\n");
+    }
+
+    /// Un titolo dentro una citazione o un elenco non ha una sezione che esce
+    /// dal suo blocco.
+    #[test]
+    fn lavagna_un_titolo_in_una_citazione_non_porta_via_i_blocchi_dopo() {
+        for block in ["> # Titolo\n> testo", "- # Titolo\n  testo"] {
+            let text = format!("{block}\n\nDopo.\n\nAncora.\n");
+            let (_vault, mut ws) = with_diary(&text);
+            select(&ws, &text, 0, block.len());
+            let outcome =
+                invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+            assert_eq!(texts(&ws, &outcome), [block]);
+            assert_eq!(source(&ws, "Diario.md"), "Dopo.\n\nAncora.\n");
+        }
+        // E non chiude la sezione di un titolo della nota.
+        let text = "# Uno\n\n> # Citato\n\nDopo.\n\n# Due\n";
+        let (_vault, mut ws) = with_diary(text);
+        select(&ws, text, 0, 5);
+        invoke(&mut ws, CANVAS_FROM_NOTE, Value::Null, InvokeMode::Apply).expect("va");
+        assert_eq!(source(&ws, "Diario.md"), "# Due\n");
+    }
+
+    /// Il file nuovo ha il formato di ciò che ci si scrive dentro, qualunque
+    /// nome gli si dia.
+    #[test]
+    fn lavagna_un_nome_di_un_altro_formato_si_rifiuta() {
+        let (_vault, mut ws) = with_note();
+        for name in ["Mappa.md", "Mappe/"] {
+            let mut args = chosen_args();
+            args["name"] = name.into();
+            invoke(&mut ws, CANVAS_FROM_NOTE, args, InvokeMode::Apply).expect_err(name);
+        }
+        assert!(ws.read_source(&DocId::new("Mappa.md")).is_err());
+
+        let (_vault, mut ws) = with_board();
+        for name in ["Elenco.canvas", "Note/"] {
+            invoke(
+                &mut ws,
+                CANVAS_TO_NOTE,
+                json!({ "doc": BOARD, "name": name }),
+                InvokeMode::Apply,
+            )
+            .expect_err(name);
+        }
+        assert!(ws.read_source(&DocId::new("Elenco.canvas")).is_err());
+        assert_eq!(source(&ws, BOARD), BOARD_TEXT);
     }
 }

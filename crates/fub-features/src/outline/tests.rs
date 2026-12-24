@@ -508,6 +508,29 @@ fn nested_section_move_preserves_all_unmoved_bytes_and_crlf() {
     assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), after);
 }
 
+/// L'ultima sezione può finire senza a capo: spostandola, il titolo dell'altra
+/// resta all'inizio di una riga, con lo stacco che le due sezioni avevano.
+#[test]
+fn moving_the_last_section_without_a_final_newline_keeps_the_headings_apart() {
+    for (before, after) in [
+        ("# A\n\nuno\n\n# B\n\ndue", "# B\n\ndue\n\n# A\n\nuno"),
+        (
+            "# A\r\n\r\nuno\r\n\r\n# B\r\n\r\ndue",
+            "# B\r\n\r\ndue\r\n\r\n# A\r\n\r\nuno",
+        ),
+        ("# A\n# B", "# B\n# A"),
+    ] {
+        for (id, index) in [(MOVE_DOWN, 0), (MOVE_UP, 1)] {
+            let mut host = seeded_markdown(before);
+            let instance = ViewInstance::only(OUTLINE_VIEW);
+            let tree = OutlineView.render_view(&instance, &host).unwrap();
+            let action = action_named(&tree, id, index).expect("le due sezioni si scambiano");
+            OutlineView.on_action(&instance, action, &mut host).unwrap();
+            assert_eq!(host.read_document(&DocId::new("nota.md")).unwrap(), after);
+        }
+    }
+}
+
 #[test]
 fn stale_and_non_sibling_section_moves_are_typed_and_do_not_write() {
     use fub_abi::edit::WriteBase;

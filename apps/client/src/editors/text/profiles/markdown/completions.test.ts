@@ -177,6 +177,54 @@ describe("wikilinkSource (headless)", () => {
     expect(tail.to).toBe(open.length);
   });
 
+  /// La riga dopo la scelta della prima voce col cursore al `¦`; `null` senza proposte.
+  async function chosen(spec: string, source = wikilinkSource(searchNotes)): Promise<string | null> {
+    const at = spec.indexOf("¦");
+    const doc = spec.slice(0, at) + spec.slice(at + 1);
+    const res = (await source(ctxAt(doc, at))) as CompletionResult | null;
+    return res && doc.slice(0, res.from) + String(res.options[0]!.apply) + doc.slice(res.to ?? at);
+  }
+
+  it("dopo l'alias o dopo un titolo già scritto non propone note, che li cancellerebbero", async () => {
+    for (const spec of ["[[Nota|ali¦", "[[Nota|ali¦as]]", "[[Nota|¦]]", "[[Nota#Uno#Due¦]]", "[[Nota#^due parole¦]]", "[[Nota#Uno|ali¦]]"]) {
+      expect(await chosen(spec), spec).toBeNull();
+    }
+    // Sul nome, l'alias e il titolo che seguono restano.
+    expect(await chosen("[[Al¦|alias]] fine")).toBe("[[Alpha|alias]] fine");
+    expect(await chosen("[[A¦l#Uno]] fine")).toBe("[[Alpha#Uno]] fine");
+  });
+
+  it("un link aperto in mezzo a una riga non si porta via il testo che segue", async () => {
+    expect(await chosen("vedi [[Al¦ e poi altro")).toBe("vedi [[Alpha]] e poi altro");
+    expect(await chosen("vedi [[Al¦ e poi #tag")).toBe("vedi [[Alpha]] e poi #tag");
+    expect(await chosen("vedi [[Al¦ e [[Beta]]")).toBe("vedi [[Alpha]] e [[Beta]]");
+    const headings = headingSource(async () => [{ text: "Piano", level: 1 }]);
+    expect(await chosen("vedi [[Alpha#Pi¦ e poi altro", headings)).toBe("vedi [[Alpha#Piano]] e poi altro");
+    expect(await chosen("vedi [[Alpha#Pi¦ e [[Beta]]", headings)).toBe("vedi [[Alpha#Piano]] e [[Beta]]");
+    const blocks = blockSource(async () => [{ id: "abc", text: "x" }]);
+    expect(await chosen("vedi [[Alpha#^a¦ e poi altro", blocks)).toBe("vedi [[Alpha#^abc]] e poi altro");
+  });
+
+  it("in una cella di tabella la barra resta protetta: `\\|` finisce il campo dalla `\\`", async () => {
+    expect(await chosen(String.raw`| [[Al¦\|al]] | b |`)).toBe(String.raw`| [[Alpha\|al]] | b |`);
+    expect(await chosen(String.raw`| [[A¦l\|al]] | b |`)).toBe(String.raw`| [[Alpha\|al]] | b |`);
+    const headings = headingSource(async () => [{ text: "Piano", level: 1 }]);
+    expect(await chosen(String.raw`| [[Alpha#Pi¦\|al]] | b |`, headings)).toBe(String.raw`| [[Alpha#Piano\|al]] | b |`);
+    const vault = vaultHeadingSource(async () => [{ doc: "Alpha.md", text: "Piano", level: 1 }]);
+    expect(await chosen(String.raw`| [[##Pi¦\|al]] | b |`, vault)).toBe(String.raw`| [[Alpha#Piano\|al]] | b |`);
+    const blocks = blockSource(async () => [{ id: "abc", text: "x" }]);
+    expect(await chosen(String.raw`| [[Alpha#^a¦\|al]] | b |`, blocks)).toBe(String.raw`| [[Alpha#^abc\|al]] | b |`);
+  });
+
+  it("un titolo scelto prima di un altro titolo non chiude il link nel mezzo", async () => {
+    const headings = headingSource(async () => [{ text: "Piano", level: 1 }]);
+    expect(await chosen("[[Alpha#Pi¦#Sotto]] fine", headings)).toBe("[[Alpha#Piano#Sotto]] fine");
+  });
+
+  it("la barra della cella dopo un link non chiuso non è la sua: il link si chiude", async () => {
+    expect(await chosen("| [[Al¦| b |")).toBe("| [[Alpha]]| b |");
+  });
+
   it("fuori contesto risponde null: nessun popup", async () => {
     const doc = "testo normale";
     expect(await wikilinkSource(searchNotes)(ctxAt(doc, doc.length))).toBeNull();

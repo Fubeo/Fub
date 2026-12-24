@@ -14,6 +14,7 @@ import { cellsOrigin } from "./cells-clipboard";
 import { declaredLanguage } from "./render";
 import { resolvedLanguage } from "../../../../i18n/strings";
 import { cellsEmbed, tsvTable } from "./table-sheet";
+import { escapePipes } from "./table-model";
 
 // Un commento CriticMarkup (`{>>…<<}`, T21) è Markdown di Fub: incollato da
 // una nota resta commento, invece di passare dall'HTML che non lo porta. Lo
@@ -94,7 +95,7 @@ addRule("gfm-table-cell", {
   replacement: (content, node, options) => {
     // La cella in Markdown è una riga sola: gli a capo diventano spazi e la
     // barra, che chiuderebbe la colonna, si scrive protetta.
-    cellMarkdown.set(node, content.replace(/\s*\n+\s*/g, " ").replace(/\|/g, "\\|").trim());
+    cellMarkdown.set(node, escapePipes(content.replace(/\s*\n+\s*/g, " ")).trim());
     return options.defaultReplacement?.(content, node, options) ?? content;
   },
 });
@@ -243,12 +244,6 @@ const PASTED_URL = /^(?:https?:\/\/|mailto:)\S+$/iu;
 /// un paragrafo è lo stesso carattere, e nell'indirizzo `%7C`.
 function linkMarkdown(text: string, url: string): string {
   return `[${escapePipes(escapeLinkLabel(text))}](${linkDestination(url).replace(/\|/gu, "%7C")})`;
-}
-
-/// Un `|` preceduto da un numero pari di `\` non è escapato, e lo diventa; uno
-/// già escapato resta com'è.
-function escapePipes(text: string): string {
-  return text.replace(/(\\*)\|/gu, (run, slashes: string) => (slashes.length % 2 === 0 ? `${slashes}\\|` : run));
 }
 
 function linkOverSelection(view: EditorView, data: DataTransfer): string | null {
@@ -433,6 +428,14 @@ const addressChoiceGestures = EditorView.domEventHandlers({
   },
 });
 
+/// Un incolla che arriva dopo il tasto (gli appunti letti dal sistema, il
+/// convertitore ancora in viaggio) entra soltanto in un editor montato e che si
+/// può scrivere: smontato o diventato di sola lettura nel frattempo non riceve
+/// niente, e il testo resta negli appunti.
+function canReceive(view: EditorView): boolean {
+  return view.dom.isConnected && !view.state.readOnly;
+}
+
 const pasteHandler = EditorView.domEventHandlers({
   paste(event, view) {
     if (view.state.readOnly || view.compositionStarted || !event.clipboardData) return false;
@@ -525,7 +528,7 @@ const pasteHandler = EditorView.domEventHandlers({
       .then((turndown) => convert(rich.html, turndown), () => null)
       .then((markdown) => {
         const text = markdown ?? plain;
-        if (text) insert(text);
+        if (text && canReceive(view)) insert(text);
       });
     return true;
   },
@@ -552,8 +555,7 @@ async function plainClipboardText(): Promise<string | null> {
 export const pastePlainText: Command = (view) => {
   if (view.state.readOnly) return false;
   void plainClipboardText().then((text) => {
-    // Un editor smontato o diventato di sola lettura nel frattempo non riceve niente.
-    if (!text || !view.dom.isConnected || view.state.readOnly) return;
+    if (!text || !canReceive(view)) return;
     view.dispatch(view.state.replaceSelection(textLines(text)), { userEvent: "input.paste", scrollIntoView: true });
   });
   return true;

@@ -471,6 +471,27 @@ describe("elenco ed etichette", () => {
     expect(text(view)).toBe("---\ntemi: [storia, musica]\n---\nTesto");
   });
 
+  it("di due voci che si leggono uguali la «×» toglie la sua", () => {
+    const { view } = mount("---\ntemi: ['1', 1]\n---\nTesto");
+    valueOf(view, "temi").click();
+    const crosses = () => popover().querySelectorAll<HTMLElement>("[aria-label='Togli «1»']");
+    crosses()[0]!.click();
+    expect(text(view)).toBe("---\ntemi: [1]\n---\nTesto");
+    expect(crosses()).toHaveLength(1);
+  });
+
+  it("con una scelta da confermare la «×» toglie la voce mostrata, non quella che ne ha preso il posto", () => {
+    const { view } = mount("---\ntemi: [a, b, c]\n---\nTesto");
+    valueOf(view, "temi").click();
+    const at = text(view).indexOf("[a") + 1;
+    view.dispatch({ changes: { from: at, insert: "nuova, " } });
+    const cross = (name: string) => popover().querySelector<HTMLElement>(`[aria-label='Togli «${name}»']`)!.click();
+    cross("a");
+    expect(text(view)).toBe("---\ntemi: [nuova, a, b, c]\n---\nTesto");
+    cross("b");
+    expect(text(view)).toBe("---\ntemi: [c]\n---\nTesto");
+  });
+
   it("cento voci stanno nel riquadro, che scorre", () => {
     const items = Array.from({ length: 100 }, (_, i) => `v${i}`);
     const { view } = mount(`---\nvoci: [${items.join(", ")}]\n---\n`);
@@ -1125,6 +1146,17 @@ describe("i bordi", () => {
     expect(valueOf(view, "luogo").tagName).toBe("SPAN");
     expect(row(view, "luogo").querySelector("button")).toBeNull();
     expect(row(view, "fatto").querySelector("[role=checkbox]")).toBeNull();
+  });
+
+  it("una mappa e un elenco di mappe non li riscrive nessun editor: si apre lo YAML", () => {
+    for (const value of [" {a: 1, b: 2}", "\n  - name: Mario\n  - name: Anna"]) {
+      const source = `---\nmeta:${value}\n---\nTesto`;
+      const { view } = mount(source);
+      valueOf(view, "meta").click();
+      expect(document.querySelector(".cm-fub-prop-popover, .cm-fub-page-prop input"), value).toBeNull();
+      expect(view.state.doc.lineAt(view.state.selection.main.head).text, value).toMatch(/^meta:/);
+      expect(text(view), value).toBe(source);
+    }
   });
 
   it("una voce con un commento non la riscrive nessun editor: si apre lo YAML", () => {

@@ -243,6 +243,45 @@ describe("blocchi", () => {
     expect(run("markdown.columns", "‹a\n\nb\n\nc\n\nd\n\ne›")).toBe("‹a\n\nb\n\nc\n\nd\n\ne›");
   });
 
+  it("nelle colonne ogni blocco resta col suo indirizzo, staccato o attaccato", () => {
+    const columns = (...bodies: string[]) => `> [!columns]\n${bodies.map((body) => `> > [!column]\n${body.split("\n").map((line) => `> > ${line}`).join("\n")}`).join("\n>\n")}`;
+    const made = (spec: string) => run("markdown.columns", spec).replace("|", "");
+    expect(made("‹uno\n\ndue\n^b›")).toBe(columns("uno", "due\n^b"));
+    expect(made("‹uno\n\ndue\n\n^b›")).toBe(columns("uno", "due\n\n^b"));
+    expect(made("‹uno\n^a\n\ndue\n^b\n\ntre›")).toBe(columns("uno\n^a", "due\n^b", "tre"));
+    expect(made("‹uno\n\ndue\n\n^b\n^c›")).toBe(columns("uno", "due\n\n^b\n^c"));
+    expect(made("‹uno\n\ndue\n^b\n^c›")).toBe(columns("uno", "due\n^b\n^c"));
+  });
+
+  it("nelle colonne una riga vuota dentro un blocco non lo spezza, e nessuna riga si perde", () => {
+    const code = "```js\nuno();\n\n\ndue();\n```";
+    expect(run("markdown.columns", `‹${code}\n\nfine›`).replace("|", "")).toBe(
+      "> [!columns]\n> > [!column]\n> > ```js\n> > uno();\n> > \n> > \n> > due();\n> > ```\n>\n> > [!column]\n> > fine");
+    // Il paragrafo di una voce resta nella voce; due voci sono due blocchi.
+    expect(run("markdown.columns", "‹- a\n\n  ancora a\n\n- b›").replace("|", "")).toBe(
+      "> [!columns]\n> > [!column]\n> > - a\n> > \n> >   ancora a\n>\n> > [!column]\n> > - b");
+    // Più righe vuote fra due blocchi restano fra le due colonne.
+    expect(run("markdown.columns", "‹uno\n\n\ndue›").replace("|", "")).toBe(
+      "> [!columns]\n> > [!column]\n> > uno\n>\n>\n> > [!column]\n> > due");
+  });
+
+  it("con più selezioni le colonne tengono anche il testo che sta in mezzo", () => {
+    const doc = "uno\n\nmezzo\n\ndue";
+    const state = parsed(EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.range(0, 3), EditorSelection.range(12, 15)]),
+      extensions: [EditorState.allowMultipleSelections.of(true), markdown({ base: markdownLanguage })],
+    }));
+    let after = doc;
+    action("markdown.columns").run({ state, dispatch: (tr) => { after = tr.state.doc.toString(); } });
+    expect(after).toContain("> > mezzo");
+  });
+
+  it("le colonne lasciano fuori le righe vuote ai bordi: il testo dopo non ci entra", () => {
+    expect(run("markdown.columns", "‹\nuno\n\ndue\n\n›tre").replace("|", "")).toBe(
+      "\n> [!columns]\n> > [!column]\n> > uno\n>\n> > [!column]\n> > due\n\ntre");
+  });
+
   it("dentro un callout lo toglie e lascia il testo, titolo compreso", () => {
     expect(stateAt("markdown.callout", "> [!tip] Consiglio\n> uno|").active).toBe(true);
     expect(stateAt("markdown.callout", "> solo citazione|").active).toBe(false);
@@ -298,6 +337,7 @@ describe("tabelle", () => {
 
   it("righe separate da tabulazioni diventano la tabella", () => {
     expect(run("markdown.table", "‹nome\tvoto\nAda\t10›")).toBe("‹| nome | voto |\n| --- | --- |\n| Ada | 10 |›");
+    expect(run("markdown.table", "‹a|b\tc\\|d›").replace(/[‹›]/g, "")).toBe("| a\\|b | c\\|d |\n| --- | --- |");
   });
 
   it("le operazioni valgono dentro una tabella e sono spente fuori", () => {
