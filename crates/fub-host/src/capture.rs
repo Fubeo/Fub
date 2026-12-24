@@ -18,6 +18,12 @@
 //! cattura. Una nota nata da questa cattura e rimasta senza testo torna nel
 //! cestino.
 //!
+//! **Una destinazione sola.** Il documento si risolve una volta, sotto il turno
+//! di scrittura, col nome che avrà sul disco; un ambito ristretto
+//! ([`PairScope`]) giudica quello, e quello si scrive. Chi chiede con un ambito
+//! passa le sue cartelle al comando ([`apply_within`]) invece di chiedere prima
+//! dove andrebbe la cattura: fra le due domande la risposta può cambiare.
+//!
 //! [`new_note`] è `fub://new` con le stesse regole: il nome dal titolo quando
 //! manca, il titolo `# …` dove comincia il corpo, e le stesse garanzie.
 
@@ -26,6 +32,7 @@ use fub_abi::command::{
     InvokeMode, ParamKind, ParamSpec,
 };
 use fub_abi::edit::{Revision, WriteBase};
+use fub_abi::event::Actor;
 use fub_abi::model::DocId;
 use fub_abi::options::{source, syntax};
 use fub_abi::rules::folders;
@@ -33,10 +40,11 @@ use fub_abi::rules::path_policy::{self, Naming};
 use fub_abi::rules::text_policy;
 use fub_abi::text::{Arg, Text};
 use fub_abi::PluginError;
+use fub_kernel::JournalOp;
 
 use crate::automation::{
     validate_capture_v1, validate_target_path, validate_title, AutomationError, CaptureMode,
-    CapturePayloadV1,
+    CapturePayloadV1, PairScope,
 };
 use crate::Host;
 
@@ -45,6 +53,8 @@ pub const CAPTURE_APPLY: &str = "capture.apply";
 
 const PAYLOAD: &str = "payload_json";
 const TEMPLATE: &str = "template";
+/// Le sole cartelle in cui la cattura può scrivere, come elenco JSON.
+const FOLDERS: &str = "folders";
 
 // I comandi del registro che la cattura compone. Si nominano per id: ognuno è
 // di una feature che si può spegnere, e allora la risposta giusta è il suo
@@ -59,6 +69,10 @@ const NOTE_TRASH: &str = "note.trash";
 /// limite di un segmento anche con l'estensione e con caratteri da 4 byte.
 const STEM_MAX_CHARS: usize = 80;
 const STEM_MAX_BYTES: usize = 200;
+
+/// Quante volte si prova a scrivere il testo in una nota che continua a
+/// cambiare, prima di rispondere con il conflitto.
+const TEXT_ATTEMPTS: usize = 3;
 
 /// La spec del comando: una sola, per l'elenco e per il dispatcher.
 pub(crate) fn spec() -> CommandSpec {
@@ -77,6 +91,11 @@ pub(crate) fn spec() -> CommandSpec {
             Text::key("host.param.template"),
             ParamKind::Text,
         ))
+        .with_param(ParamSpec::new(
+            FOLDERS,
+            Text::key("host.param.folder"),
+            ParamKind::Text,
+        ))
         .with_scope(CommandScope::writing(CommandReach::Vault))
 }
 
@@ -89,6 +108,17 @@ pub(crate) fn invoke(
     mode: InvokeMode,
 ) -> Result<CommandOutcome, PluginError> {
     spec().validate_args(&args)?;
+    // La validazione legge `null` come un argomento non dato. Qui non dato vuol
+    // dire tutto il vault, quindi un limite scritto male è un errore.
+    let folders = match args.get(FOLDERS) {
+        None => None,
+        Some(serde_json::Value::String(raw)) => Some(raw.as_str()),
+        Some(_) => {
+            return Err(invalid(AutomationError::bad_args(format!(
+                "`{FOLDERS}` non è un elenco di cartelle"
+            ))))
+        }
+    };
     let args = Args::new(&args);
     let raw = args.text(PAYLOAD).expect("spec validata");
     let payload: CapturePayloadV1 = serde_json::from_str(raw).map_err(|why| {
@@ -98,8 +128,21 @@ pub(crate) fn invoke(
         ))
     })?;
     let template = args.text(TEMPLATE);
+    let scope = match folders {
+        None => PairScope::WholeVault,
+        Some(raw) => {
+            let folders: Vec<String> = serde_json::from_str(raw).map_err(|why| {
+                invalid(AutomationError::bad_args(format!(
+                    "`{FOLDERS}` non è un elenco di cartelle: {why}"
+                )))
+            })?;
+            PairScope::of_folders(&folders).map_err(invalid)?
+        }
+    };
     if mode.is_dry_run() {
-        let doc = plan(host, vault, &payload, template)?;
+        let doc = Capture::clip(host, vault, &payload, template)?
+            .within(&scope)
+            .resolved()?;
         let summary = Text::message(
             "host.capture.plan",
             vec![
@@ -111,7 +154,7 @@ pub(crate) fn invoke(
             CommandPlan::of_edits(summary, Vec::new()).with_doc(doc),
         )));
     }
-    let doc = apply(host, vault, &payload, template)?;
+    let doc = apply_within(host, vault, &payload, template, &scope)?;
     Ok(CommandOutcome::notify(Text::message(
         "host.capture.done",
         vec![Arg::text("doc", doc.as_str())],
@@ -127,7 +170,7 @@ pub fn plan(
     payload: &CapturePayloadV1,
     template: Option<&str>,
 ) -> Result<DocId, PluginError> {
-    Capture::clip(host, vault, payload, template)?.planned()
+    Capture::clip(host, vault, payload, template)?.resolved()
 }
 
 /// Scrive la cattura e dice in quale documento.
@@ -141,9 +184,43 @@ pub fn apply(
     payload: &CapturePayloadV1,
     template: Option<&str>,
 ) -> Result<DocId, PluginError> {
-    let capture = Capture::clip(host, vault, payload, template)?;
-    let planned = capture.planned()?;
-    capture.write(&planned)
+    apply_within(host, vault, payload, template, &PairScope::WholeVault)
+}
+
+/// [`apply`] per chi può scrivere soltanto in `scope`. Fuori risponde
+/// `PermissionDenied` prima di scrivere, con le cartelle permesse nel messaggio
+/// e mai la nota, che ci sia o no.
+pub fn apply_within(
+    host: &Host,
+    vault: Option<&str>,
+    payload: &CapturePayloadV1,
+    template: Option<&str>,
+    scope: &PairScope,
+) -> Result<DocId, PluginError> {
+    Capture::clip(host, vault, payload, template)?
+        .within(scope)
+        .write()
+}
+
+/// Gli argomenti di [`CAPTURE_APPLY`] per una cattura limitata a `folders`.
+pub fn limited_args(
+    payload: &CapturePayloadV1,
+    folders: &[String],
+) -> Result<serde_json::Value, PluginError> {
+    let json = |text: Result<String, serde_json::Error>| {
+        text.map_err(|why| PluginError::Internal(why.to_string().into()))
+    };
+    Ok(serde_json::json!({
+        PAYLOAD: json(serde_json::to_string(payload))?,
+        FOLDERS: json(serde_json::to_string(folders))?,
+    }))
+}
+
+/// La nota che `append` e `prepend` nominano, col nome che ha: si giudica e si
+/// apre quello, anche se un nome nuovo si scriverebbe in un altro modo.
+fn existing_note(payload: &CapturePayloadV1) -> Result<DocId, PluginError> {
+    let note = payload.target.note.as_deref().unwrap_or_default();
+    crate::doc_id(&path_policy::from_outside(note))
 }
 
 /// La nota che `fub://new` chiede.
@@ -170,11 +247,10 @@ pub fn new_note(
     mode: InvokeMode,
 ) -> Result<DocId, PluginError> {
     let capture = Capture::new_note(host, vault, note)?;
-    let planned = capture.planned()?;
     if mode.is_dry_run() {
-        return Ok(planned);
+        return capture.resolved();
     }
-    capture.write(&planned)
+    capture.write()
 }
 
 /// Una cattura validata, con la destinazione già decisa.
@@ -183,6 +259,8 @@ struct Capture<'a> {
     vault: Option<&'a str>,
     target: Target,
     content: Content<'a>,
+    /// Dove chi chiede può scrivere.
+    scope: PairScope,
 }
 
 /// Che cosa si scrive nel documento.
@@ -225,13 +303,10 @@ impl<'a> Capture<'a> {
             validate_target_path("template", template, false).map_err(invalid)?;
         }
         let target = match payload.target.mode {
-            CaptureMode::Append | CaptureMode::Prepend => {
-                let note = payload.target.note.as_deref().unwrap_or_default();
-                Target::Existing {
-                    doc: crate::doc_id(&path_policy::from_outside(note))?,
-                    prepend: payload.target.mode == CaptureMode::Prepend,
-                }
-            }
+            CaptureMode::Append | CaptureMode::Prepend => Target::Existing {
+                doc: existing_note(payload)?,
+                prepend: payload.target.mode == CaptureMode::Prepend,
+            },
             CaptureMode::Daily => Target::Made {
                 command: NOTE_DAILY,
                 args: serde_json::json!({}),
@@ -270,6 +345,7 @@ impl<'a> Capture<'a> {
             vault: payload.target.vault.as_deref().or(vault),
             target,
             content: Content::Clip(payload),
+            scope: PairScope::WholeVault,
         })
     }
 
@@ -307,34 +383,129 @@ impl<'a> Capture<'a> {
                 args: args.into(),
             },
             content: title.map_or(Content::Nothing, Content::Title),
+            scope: PairScope::WholeVault,
         })
+    }
+
+    /// La stessa cattura, di chi può scrivere soltanto in `scope`.
+    fn within(mut self, scope: &PairScope) -> Self {
+        self.scope = scope.clone();
+        self
+    }
+
+    /// Il documento che la cattura scriverebbe, senza scrivere: risolto,
+    /// giudicato e controllato come in [`write`](Self::write).
+    fn resolved(&self) -> Result<DocId, PluginError> {
+        self.checked(&self.day()?)
+    }
+
+    /// La data civile di adesso, chiesta una volta: la giornaliera risolta e
+    /// quella scritta sono dello stesso giorno anche a cavallo della
+    /// mezzanotte. `None` per ogni altra destinazione.
+    fn day(&self) -> Result<Option<String>, PluginError> {
+        #[cfg(feature = "template")]
+        if let Target::Made {
+            command: NOTE_DAILY,
+            ..
+        } = &self.target
+        {
+            let (now, locale) = self.host.vault_clock(self.vault)?;
+            return fub_features::template::civil_date(now, &locale).map(Some);
+        }
+        Ok(None)
+    }
+
+    /// Il documento risolto, dopo il giudizio dell'ambito e i controlli.
+    ///
+    /// Con un ambito ristretto il giudizio viene prima di ogni controllo che
+    /// legge il documento o lo nomina: per una nota nominata, prima di leggerla;
+    /// per una che un comando sceglie, su un piano senza proprietà, che del
+    /// documento non guarda il formato.
+    fn checked(&self, day: &Option<String>) -> Result<DocId, PluginError> {
+        if self.scope != PairScope::WholeVault {
+            let doc = match &self.target {
+                Target::Existing { doc, .. } => doc.clone(),
+                Target::Made { command, args } => {
+                    // Il template prima di tutto: il piano lo legge, e direbbe
+                    // se c'è anche fuori dall'ambito.
+                    if let Some(name) = args.get(TEMPLATE).and_then(|name| name.as_str()) {
+                        self.admits(&self.template(name)?)?;
+                    }
+                    let mut args = args.clone();
+                    if let Some(args) = args.as_object_mut() {
+                        args.remove("properties");
+                    }
+                    self.destination(command, &args, day)
+                        .map_err(without_a_name)?
+                }
+            };
+            self.admits(&doc)?;
+        }
+        let doc = self.planned(day)?;
+        // Il piano intero è lo stesso documento: il secondo giudizio non si
+        // fida che resti così.
+        self.admits(&doc)?;
+        Ok(doc)
+    }
+
+    /// Il documento del template `name`, con la regola del comando che lo legge.
+    #[cfg(feature = "template")]
+    fn template(&self, name: &str) -> Result<DocId, PluginError> {
+        let workspace = self
+            .host
+            .with_session(self.vault, |session| session.workspace().clone())?;
+        let workspace = workspace.read()?;
+        workspace.with_read_host(fub_features::template::TEMPLATE_ID, |host| {
+            fub_features::template::template_document(host, name)
+        })
+    }
+
+    /// Senza i template il comando non c'è, e il piano lo dirà.
+    #[cfg(not(feature = "template"))]
+    fn template(&self, name: &str) -> Result<DocId, PluginError> {
+        Ok(DocId::new(name))
+    }
+
+    /// `doc` è dove chi chiede può scrivere?
+    fn admits(&self, doc: &DocId) -> Result<(), PluginError> {
+        if self.scope == PairScope::WholeVault {
+            return Ok(());
+        }
+        let root = self.host.root(self.vault)?;
+        self.scope.admits(root.as_std_path(), doc).map_err(invalid)
+    }
+
+    /// Il documento che `command` creerebbe, o aprirebbe, detto dal suo piano.
+    fn destination(
+        &self,
+        command: &str,
+        args: &serde_json::Value,
+        day: &Option<String>,
+    ) -> Result<DocId, PluginError> {
+        let outcome = self.host.invoke_user_command(
+            self.vault,
+            command,
+            dated(args, day),
+            InvokeMode::DryRun,
+        )?;
+        match outcome.effect {
+            CommandEffect::Plan(plan) => {
+                plan.docs.into_iter().next().ok_or_else(|| unnamed(command))
+            }
+            _ => Err(unnamed(command)),
+        }
     }
 
     /// Il documento che la cattura scriverebbe, dopo i controlli che non
     /// scrivono: che il documento ci sia se deve esserci, e che il suo
     /// formato accetti il testo, se ce n'è, e le proprietà, se ce ne sono.
-    fn planned(&self) -> Result<DocId, PluginError> {
+    fn planned(&self, day: &Option<String>) -> Result<DocId, PluginError> {
         let doc = match &self.target {
             Target::Existing { doc, .. } => {
                 self.host.read_document(self.vault, doc)?;
                 doc.clone()
             }
-            Target::Made { command, args } => {
-                let outcome = self.host.invoke_user_command(
-                    self.vault,
-                    command,
-                    args.clone(),
-                    InvokeMode::DryRun,
-                )?;
-                match outcome.effect {
-                    CommandEffect::Plan(plan) => plan
-                        .docs
-                        .into_iter()
-                        .next()
-                        .ok_or_else(|| unnamed(command))?,
-                    _ => return Err(unnamed(command)),
-                }
-            }
+            Target::Made { command, args } => self.destination(command, args, day)?,
         };
         if let Content::Nothing = self.content {
             return Ok(doc);
@@ -361,28 +532,57 @@ impl<'a> Capture<'a> {
         Ok(doc)
     }
 
-    /// Le scritture, nell'ordine che rende sicuro un nuovo tentativo.
-    fn write(&self, planned: &DocId) -> Result<DocId, PluginError> {
+    /// Risolve la destinazione e la scrive, nell'ordine che rende sicuro un
+    /// nuovo tentativo.
+    ///
+    /// Il turno di scrittura del vault si tiene per tutto: fra la risoluzione e
+    /// la nascita della nota, fra questa e il testo, o fra il controllo e il cestino, un'altra
+    /// scrittura di questo host aspetta. Chi scrive senza passare dall'host (un
+    /// altro programma) si vede dalla revisione.
+    fn write(&self) -> Result<DocId, PluginError> {
+        let workspace = self
+            .host
+            .with_session(self.vault, |session| session.workspace().clone())?;
+        let _turn = workspace.write_turn();
+        let day = self.day()?;
+        let resolved = self.checked(&day)?;
         let (doc, fresh) = match &self.target {
             Target::Existing { doc, .. } => (doc.clone(), false),
             Target::Made { command, args } => {
-                // `note.daily` apre la nota del giorno se c'è già: è nata qui
-                // soltanto se prima non c'era. Gli altri due creano sempre.
-                let fresh = *command != NOTE_DAILY || !self.exists(planned)?;
+                #[cfg(test)]
+                tests::meanwhile(tests::Moment::BeforeTheNote);
                 let outcome = self.host.invoke_user_command(
                     self.vault,
                     command,
-                    args.clone(),
+                    pinned(command, args, &day, &resolved),
                     InvokeMode::Apply,
                 )?;
+                // `note.daily` apre la nota del giorno se c'è già, e dà un
+                // annullamento soltanto se l'ha creata lui: lo dice chi l'ha
+                // fatto, non una domanda di prima. Gli altri due creano sempre.
+                let fresh = *command != NOTE_DAILY || outcome.undo.is_some();
+                #[cfg(test)]
+                tests::meanwhile(tests::Moment::AfterACommand);
                 match outcome.effect {
                     CommandEffect::Navigate { doc } => (doc, fresh),
                     _ => return Err(unnamed(command)),
                 }
             }
         };
-        if let Err(error) = self.properties(&doc).and_then(|()| self.text(&doc)) {
-            if fresh {
+        // Che cosa questa cattura ha lasciato nella nota, finché ci riesce.
+        let mut left = self.revision(&doc);
+        let done = if doc == resolved {
+            self.properties(&doc, &mut left)
+                .and_then(|()| self.text(&doc))
+        } else {
+            // Il comando è finito altrove: un altro programma ha preso il nome
+            // in mezzo. Quella nota nessuno l'ha giudicata.
+            Err(moved(&resolved))
+        };
+        if let Err(error) = done {
+            // Una nota che nel frattempo è cambiata contiene il lavoro di
+            // qualcun altro: resta dov'è.
+            if fresh && self.only_ours(&doc, left.as_ref()) {
                 // La nota è nata qui e non ha ricevuto il testo: torna nel
                 // cestino, così un nuovo tentativo ritrova il vault di prima.
                 // Se anche questo fallisce, l'errore da dire resta il primo.
@@ -398,12 +598,55 @@ impl<'a> Capture<'a> {
         Ok(doc)
     }
 
-    fn exists(&self, doc: &DocId) -> Result<bool, PluginError> {
-        match self.host.read_document(self.vault, doc) {
-            Ok(_) => Ok(true),
-            Err(PluginError::NotFound(_)) => Ok(false),
-            Err(error) => Err(error),
+    /// Nella nota c'è soltanto ciò che questa cattura ha lasciato in `left`?
+    ///
+    /// `left` è una rilettura, e fra la scrittura e la rilettura un altro
+    /// programma può aver scritto: da sola non prova niente. Lo prova il
+    /// registro del vault, che di ogni scrittura di Fub dice da quale revisione
+    /// a quale: dalla nascita della nota fino a `left` la catena dev'essere
+    /// intera. Nel dubbio la risposta è no.
+    fn only_ours(&self, doc: &DocId, left: Option<&Revision>) -> bool {
+        let Some(left) = left else { return false };
+        if self.revision(doc).as_ref() != Some(left) {
+            return false;
         }
+        let Ok(journal) = self.host.journal(self.vault) else {
+            return false;
+        };
+        let mut last: Option<Revision> = None;
+        for record in journal.records {
+            let outside = record.origin.actor == Actor::Watcher;
+            match record.op {
+                JournalOp::Created { doc: made, to } if &made == doc => {
+                    last = (!outside).then_some(to);
+                }
+                JournalOp::Edited {
+                    doc: edited,
+                    from,
+                    to,
+                    ..
+                } if &edited == doc => {
+                    last = last.filter(|last| !outside && *last == from).map(|_| to);
+                }
+                JournalOp::Written {
+                    doc: written,
+                    from,
+                    to,
+                } if &written == doc => {
+                    last = last
+                        .filter(|last| !outside && from.as_ref() == Some(last))
+                        .map(|_| to);
+                }
+                _ => {}
+            }
+        }
+        last.as_ref() == Some(left)
+    }
+
+    /// La revisione di adesso, o `None` se la nota non si legge.
+    fn revision(&self, doc: &DocId) -> Option<Revision> {
+        let (_, revision) = self.host.read_document(self.vault, doc).ok()?;
+        Some(revision)
     }
 
     /// Le proprietà che il payload chiede, nessuna fuori da una cattura.
@@ -416,8 +659,8 @@ impl<'a> Capture<'a> {
 
     /// Le proprietà del payload, una per una. Ripeterle non cambia niente, ed
     /// è per questo che vengono prima del testo. Una nota di `note.create` le
-    /// ha già, dalla nascita.
-    fn properties(&self, doc: &DocId) -> Result<(), PluginError> {
+    /// ha già, dalla nascita. `left` segue ciò che ognuna lascia nella nota.
+    fn properties(&self, doc: &DocId, left: &mut Option<Revision>) -> Result<(), PluginError> {
         if matches!(
             self.target,
             Target::Made {
@@ -436,12 +679,28 @@ impl<'a> Capture<'a> {
                 serde_json::json!({ "doc": doc.as_str(), "key": key, "value": value.to_string() }),
                 InvokeMode::Apply,
             )?;
+            #[cfg(test)]
+            tests::meanwhile(tests::Moment::AfterACommand);
+            *left = self.revision(doc);
         }
         Ok(())
     }
 
-    /// Il testo catturato, in una scrittura sola che discende dalla lettura.
+    /// Il testo catturato. Se la nota cambia fra la lettura e la scrittura si
+    /// rilegge e si riprova, al più [`TEXT_ATTEMPTS`] volte: un conflitto non ha
+    /// scritto niente, quindi riprovare non duplica.
     fn text(&self, doc: &DocId) -> Result<(), PluginError> {
+        for _ in 1..TEXT_ATTEMPTS {
+            match self.text_once(doc) {
+                Err(PluginError::Conflict(_)) => {}
+                outcome => return outcome,
+            }
+        }
+        self.text_once(doc)
+    }
+
+    /// Un tentativo: una scrittura sola che discende dalla lettura.
+    fn text_once(&self, doc: &DocId) -> Result<(), PluginError> {
         if let Content::Nothing = self.content {
             return Ok(());
         }
@@ -470,6 +729,8 @@ impl<'a> Capture<'a> {
         } else {
             joined(&source, &chunk, eol)
         };
+        #[cfg(test)]
+        tests::meanwhile(tests::Moment::BeforeTheText);
         self.host
             .write_document(self.vault, doc, &text, WriteBase::DescendsFrom(revision))?;
         Ok(())
@@ -512,10 +773,7 @@ impl<'a> Capture<'a> {
         let model = self.host.read_model(self.vault, doc)?;
         let (_, again) = self.host.read_document(self.vault, doc)?;
         if &again != revision {
-            return Err(PluginError::Conflict(Text::message(
-                "host.capture.moved",
-                vec![Arg::text("doc", doc.as_str())],
-            )));
+            return Err(moved(doc));
         }
         let start = model.body_start(source).map_err(|span| {
             PluginError::Internal(
@@ -624,6 +882,61 @@ fn invalid(error: AutomationError) -> PluginError {
     error.to_plugin_error()
 }
 
+/// `args` con la data risolta, se la destinazione è la giornaliera.
+fn dated(args: &serde_json::Value, day: &Option<String>) -> serde_json::Value {
+    let mut args = args.clone();
+    if let (Some(args), Some(day)) = (args.as_object_mut(), day) {
+        args.insert("date".into(), day.as_str().into());
+    }
+    args
+}
+
+/// Gli argomenti con cui `command` scrive proprio `resolved`: la data già
+/// scelta per la giornaliera, il nome intero per una nota nuova. La cartella
+/// vuota è la radice, e serve a chi ne avrebbe una di serie.
+fn pinned(
+    command: &str,
+    args: &serde_json::Value,
+    day: &Option<String>,
+    resolved: &DocId,
+) -> serde_json::Value {
+    let mut args = dated(args, day);
+    if command != NOTE_DAILY {
+        if let Some(args) = args.as_object_mut() {
+            args.insert("name".into(), resolved.as_str().into());
+            args.insert("folder".into(), "".into());
+        }
+    }
+    args
+}
+
+/// La nota non è più quella che la cattura aveva guardato.
+fn moved(doc: &DocId) -> PluginError {
+    PluginError::Conflict(Text::message(
+        "host.capture.moved",
+        vec![Arg::text("doc", doc.as_str())],
+    ))
+}
+
+/// Un errore nato prima del giudizio dell'ambito, senza il suo testo: potrebbe
+/// nominare una nota che chi chiede non deve conoscere. Il genere resta, e un
+/// comando che manca si dice com'è.
+fn without_a_name(error: PluginError) -> PluginError {
+    const WHY: &str = "non si può dire dove andrebbe la cattura";
+    match error {
+        error @ (PluginError::UnknownCommand(_)
+        | PluginError::Unserved(_)
+        | PluginError::Cancelled(_)) => error,
+        PluginError::BadArgs(_) => PluginError::BadArgs(WHY.into()),
+        PluginError::PermissionDenied(_) => PluginError::PermissionDenied(WHY.into()),
+        PluginError::NotFound(_) => PluginError::NotFound(WHY.into()),
+        PluginError::Conflict(_) | PluginError::AlreadyExists(_) => {
+            PluginError::Conflict(WHY.into())
+        }
+        _ => PluginError::Internal(WHY.into()),
+    }
+}
+
 /// Un comando del registro che non ha detto quale documento ha toccato.
 fn unnamed(command: &str) -> PluginError {
     PluginError::Internal(format!("`{command}` non ha nominato un documento").into())
@@ -631,7 +944,346 @@ fn unnamed(command: &str) -> PluginError {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+    use std::sync::Arc;
+
     use super::*;
+    use crate::automation::CaptureTarget;
+
+    /// Dove, dentro una scrittura, un altro può infilarsi.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    pub(super) enum Moment {
+        /// Prima del comando che crea la nota, o la apre.
+        BeforeTheNote,
+        /// Appena un comando ha scritto: la nota è nata, o ha una proprietà
+        /// in più.
+        AfterACommand,
+        /// Fra la lettura del documento e la scrittura che ne discende.
+        BeforeTheText,
+    }
+
+    type Meanwhile = Box<dyn FnMut(Moment)>;
+
+    thread_local! {
+        static MEANWHILE: RefCell<Option<Meanwhile>> = const { RefCell::new(None) };
+    }
+
+    /// Fa succedere adesso quello che il test ha preparato: l'incrocio è una
+    /// chiamata, non una corsa fra thread. Ciò che succede dentro non si
+    /// incrocia a sua volta.
+    pub(super) fn meanwhile(moment: Moment) {
+        let Some(mut act) = MEANWHILE.with(|slot| slot.borrow_mut().take()) else {
+            return;
+        };
+        act(moment);
+        MEANWHILE.with(|slot| *slot.borrow_mut() = Some(act));
+    }
+
+    fn on_meanwhile(act: impl FnMut(Moment) + 'static) {
+        MEANWHILE.with(|slot| *slot.borrow_mut() = Some(Box::new(act)));
+    }
+
+    fn open_vault() -> (tempfile::TempDir, Arc<Host>) {
+        let dir = tempfile::tempdir().unwrap();
+        let host = Host::without_watcher();
+        host.open(camino::Utf8Path::from_path(dir.path()).unwrap())
+            .unwrap();
+        (dir, Arc::new(host))
+    }
+
+    fn daily(title: &str) -> CapturePayloadV1 {
+        CapturePayloadV1 {
+            v: 1,
+            title: title.into(),
+            markdown: format!("Testo di {title}.\n"),
+            source_url: None,
+            properties: None,
+            target: CaptureTarget {
+                vault: None,
+                folder: None,
+                note: None,
+                mode: CaptureMode::Daily,
+            },
+        }
+    }
+
+    #[test]
+    fn two_captures_on_a_new_daily_note_are_both_there() {
+        let (_dir, host) = open_vault();
+        let mut others = 1;
+        let other = Arc::clone(&host);
+        on_meanwhile(move |moment| {
+            if moment == Moment::BeforeTheText && others > 0 {
+                others -= 1;
+                apply(&other, None, &daily("Seconda"), None).unwrap();
+            }
+        });
+        let doc = apply(&host, None, &daily("Prima"), None).unwrap();
+        let (text, _) = host.read_document(None, &doc).unwrap();
+        assert_eq!(text.matches("Testo di Prima.").count(), 1, "{text:?}");
+        assert_eq!(text.matches("Testo di Seconda.").count(), 1, "{text:?}");
+    }
+
+    #[test]
+    fn a_capture_that_gives_up_leaves_what_the_others_wrote() {
+        let (_dir, host) = open_vault();
+        let written = Rc::new(Cell::new(0));
+        let (other, count) = (Arc::clone(&host), Rc::clone(&written));
+        // Qualcuno scrive ogni volta, prima di lei: la cattura si arrende.
+        on_meanwhile(move |moment| {
+            if moment == Moment::BeforeTheText {
+                count.set(count.get() + 1);
+                apply(&other, None, &daily("Altra"), None).unwrap();
+            }
+        });
+        let doc = plan(&host, None, &daily("Prima"), None).unwrap();
+        let refused = apply(&host, None, &daily("Prima"), None);
+        assert!(
+            matches!(refused, Err(PluginError::Conflict(_))),
+            "{refused:?}"
+        );
+        let (text, _) = host.read_document(None, &doc).unwrap();
+        assert_eq!(text.matches("Testo di Altra.").count(), written.get());
+        assert!(!text.contains("Testo di Prima."), "{text:?}");
+    }
+
+    #[test]
+    fn a_failed_capture_does_not_trash_a_daily_note_someone_else_made() {
+        let (_dir, host) = open_vault();
+        host.invoke_user_command(
+            None,
+            "property.type.set",
+            serde_json::json!({ "key": "voto", "type": "number" }),
+            InvokeMode::Apply,
+        )
+        .unwrap();
+        let other = Arc::clone(&host);
+        on_meanwhile(move |moment| {
+            if moment == Moment::BeforeTheNote {
+                apply(&other, None, &daily("Altra"), None).unwrap();
+            }
+        });
+        let mut wrong = daily("Prima");
+        wrong.properties = serde_json::json!({ "voto": "alto" }).as_object().cloned();
+        let doc = plan(&host, None, &wrong, None).unwrap();
+        apply(&host, None, &wrong, None).unwrap_err();
+        let (text, _) = host.read_document(None, &doc).unwrap();
+        assert!(text.contains("Testo di Altra."), "{text:?}");
+    }
+
+    #[test]
+    fn a_daily_note_born_from_a_failed_capture_goes_back_to_the_trash() {
+        let (_dir, host) = open_vault();
+        host.invoke_user_command(
+            None,
+            "property.type.set",
+            serde_json::json!({ "key": "voto", "type": "number" }),
+            InvokeMode::Apply,
+        )
+        .unwrap();
+        let mut wrong = daily("Prima");
+        wrong.properties = serde_json::json!({ "autore": "io", "voto": "alto" })
+            .as_object()
+            .cloned();
+        let doc = plan(&host, None, &wrong, None).unwrap();
+        apply(&host, None, &wrong, None).unwrap_err();
+        assert!(matches!(
+            host.read_document(None, &doc),
+            Err(PluginError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn a_failed_capture_does_not_trash_what_another_program_wrote() {
+        // Il testo di un altro programma arriva appena dopo la nascita della
+        // nota (0) o appena dopo la prima proprietà (1).
+        for when in [0, 1] {
+            let (dir, host) = open_vault();
+            host.invoke_user_command(
+                None,
+                "property.type.set",
+                serde_json::json!({ "key": "voto", "type": "number" }),
+                InvokeMode::Apply,
+            )
+            .unwrap();
+            let mut wrong = daily("Prima");
+            wrong.properties = serde_json::json!({ "autore": "io", "voto": "alto" })
+                .as_object()
+                .cloned();
+            let doc = plan(&host, None, &wrong, None).unwrap();
+            let path = dir.path().join(doc.as_str());
+            let (file, mut commands) = (path.clone(), 0);
+            on_meanwhile(move |moment| {
+                if moment == Moment::AfterACommand {
+                    if commands == when {
+                        let text = std::fs::read_to_string(&file).unwrap();
+                        std::fs::write(&file, format!("{text}\nDi un altro.\n")).unwrap();
+                    }
+                    commands += 1;
+                }
+            });
+            apply(&host, None, &wrong, None).unwrap_err();
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            assert!(text.contains("Di un altro."), "momento {when}: {text:?}");
+        }
+    }
+
+    /// Un orologio che il test sposta a mano.
+    struct Hand(std::sync::atomic::AtomicU64);
+
+    impl fub_kernel::time::Clock for Hand {
+        fn now_unix_millis(&self) -> u64 {
+            self.0.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    #[test]
+    fn the_note_written_is_the_note_resolved_even_across_midnight() {
+        const DAY: u64 = 86_400_000;
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Arc::new(Hand((20_000 * DAY + DAY / 2).into()));
+        let host = Host::without_watcher().with_clock(clock.clone());
+        host.open(camino::Utf8Path::from_path(dir.path()).unwrap())
+            .unwrap();
+        let resolved = plan(&host, None, &daily("Prima"), None).unwrap();
+        on_meanwhile(move |moment| {
+            if moment == Moment::BeforeTheNote {
+                clock.0.fetch_add(DAY, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
+        let written = apply(&host, None, &daily("Prima"), None).unwrap();
+        assert_eq!(written, resolved);
+    }
+
+    #[test]
+    fn a_new_note_is_born_where_it_was_resolved() {
+        let (_dir, host) = open_vault();
+        let mut payload = daily("Prima");
+        payload.target.mode = CaptureMode::Create;
+        let other = Arc::clone(&host);
+        on_meanwhile(move |moment| {
+            if moment == Moment::BeforeTheNote {
+                other
+                    .set_setting_for_user(
+                        None,
+                        "files.new-note-folder",
+                        fub_abi::settings::SettingValue::Text("Altra".into()),
+                    )
+                    .unwrap();
+            }
+        });
+        let doc = apply(&host, None, &payload, None).unwrap();
+        assert_eq!(doc.as_str(), "Prima.md");
+    }
+
+    #[test]
+    fn the_answer_names_the_note_as_it_is_on_disk() {
+        let (dir, host) = open_vault();
+        let mut payload = daily("Prima");
+        payload.target.mode = CaptureMode::Create;
+        for (asked, written) in [
+            ("Clips/ sub/x", "Clips/sub/x.md"),
+            ("Clips /y", "Clips/y.md"),
+            ("Cafe\u{301}/z", "Caf\u{e9}/z.md"),
+        ] {
+            payload.target.note = Some(asked.into());
+            let doc = apply(&host, None, &payload, None).unwrap();
+            assert_eq!(doc.as_str(), written);
+            let text = std::fs::read_to_string(dir.path().join(written)).unwrap();
+            assert!(text.contains("Testo di Prima."), "{asked}: {text:?}");
+        }
+    }
+
+    fn put(dir: &tempfile::TempDir, note: &str, text: &str) {
+        let path = dir.path().join(note);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    fn set(host: &Host, key: &str, value: &str) {
+        let value = fub_abi::settings::SettingValue::Text(value.into());
+        host.set_setting_for_user(None, key, value).unwrap();
+    }
+
+    /// Una nota che l'elenco del vault non ha ancora: arrivata sul disco dopo
+    /// l'apertura, senza un watcher che lo dica. È com'è ogni nota finché
+    /// l'indice si costruisce.
+    #[test]
+    fn a_daily_note_on_disk_is_found_before_the_list_has_it() {
+        let (dir, host) = open_vault();
+        set(&host, "daily.folder", "Clips");
+        let doc = plan(&host, None, &daily("Prima"), None).unwrap();
+        put(&dir, doc.as_str(), "Scritta a mano.\n");
+        let mut payload = daily("Prima");
+        payload.properties = serde_json::json!({ "autore": "io" }).as_object().cloned();
+        assert_eq!(apply(&host, None, &payload, None).unwrap(), doc);
+        let text = std::fs::read_to_string(dir.path().join(doc.as_str())).unwrap();
+        for part in ["Scritta a mano.", "Testo di Prima.", "autore: io"] {
+            assert_eq!(text.matches(part).count(), 1, "{part}: {text:?}");
+        }
+    }
+
+    #[test]
+    fn folders_that_are_not_a_text_are_an_error_and_not_the_whole_vault() {
+        let (_dir, host) = open_vault();
+        let mut payload = daily("Prima");
+        payload.target.mode = CaptureMode::Create;
+        let raw = serde_json::to_string(&payload).unwrap();
+        for folders in [
+            serde_json::json!(null),
+            "".into(),
+            "null".into(),
+            "[]".into(),
+            serde_json::json!(["Clips"]),
+        ] {
+            for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+                let args = serde_json::json!({ PAYLOAD: raw, FOLDERS: folders });
+                let refused = host.invoke_user_command(None, CAPTURE_APPLY, args, mode);
+                assert!(
+                    matches!(refused, Err(PluginError::BadArgs(_))),
+                    "{folders} {mode:?}: {refused:?}"
+                );
+            }
+        }
+        let args = serde_json::json!({ PAYLOAD: raw });
+        host.invoke_user_command(None, CAPTURE_APPLY, args, InvokeMode::Apply)
+            .unwrap();
+    }
+
+    /// Un modello si legge: fuori dalle cartelle permesse il suo testo
+    /// finirebbe nella nota, e la risposta direbbe se c'è.
+    #[test]
+    fn a_template_outside_the_allowed_folders_is_refused_there_or_not() {
+        let (dir, host) = open_vault();
+        put(&dir, "Altra/Diario.md", "Segreto.\n");
+        put(&dir, "Clips/Modello.md", "Dal modello.\n");
+        let scope = PairScope::of_folders(&["Clips".into()]).unwrap();
+        let mut payload = daily("Prima");
+        payload.target.mode = CaptureMode::Create;
+        payload.target.folder = Some("Clips".into());
+        let mut answers = Vec::new();
+        for template in [
+            "Altra/Diario",
+            "Altra/Diario.md",
+            "Altra/Nessuna",
+            "Nessuna.md",
+        ] {
+            let refused = apply_within(&host, None, &payload, Some(template), &scope).unwrap_err();
+            assert!(
+                matches!(refused, PluginError::PermissionDenied(_)),
+                "{template}: {refused:?}"
+            );
+            answers.push(refused.to_string());
+        }
+        answers.dedup();
+        assert_eq!(answers.len(), 1, "{answers:?}");
+        for template in ["Clips/Modello", "Clips/Modello.md"] {
+            let doc = apply_within(&host, None, &payload, Some(template), &scope).unwrap();
+            let (text, _) = host.read_document(None, &doc).unwrap();
+            assert!(text.contains("Dal modello."), "{template}: {text:?}");
+        }
+    }
 
     #[test]
     fn a_title_becomes_one_portable_segment() {
