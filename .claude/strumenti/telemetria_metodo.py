@@ -10,6 +10,7 @@ from datetime import datetime
 
 from telemetria_assetti import (MISURE, Fatti, assetto, cambi, cambio, confronta, descrivi, esperimenti,
                                 leggi_atteso, nomi, quando, riassunto, senza_verdetto, testo_confronto)
+from telemetria_condizioni import agenti_veri, domande, fascia
 from telemetria_base import LOG, ORA, STATO, aggiungi, carica, leggi, minuti, salva
 from telemetria_lavori import lavori
 
@@ -67,6 +68,18 @@ def proposta(e, righe):
     return "rinvia", r["perche"] if r else "la misura non si può confrontare"
 
 
+def simili(e, r):
+    """Perché il prima e il dopo di un esperimento non si confrontano, o None:
+    pochi casi contro quelli decisi all'inizio, o un numero di agenti diverso."""
+    if min(len(r["prima"]), len(r["dopo"])) < e.get("casi_minimi", 0):
+        return f"meno dei {e['casi_minimi']} casi decisi all'inizio"
+    prima, dopo = e.get("agenti_veri"), agenti_veri(e["t"], e["controllo"])
+    if "agenti" in e["voci"] or fascia(prima) and fascia(prima) == fascia(dopo):
+        return None
+    detto = [f"{x:.1f}" if x is not None else "sconosciuti" for x in (prima, dopo)]
+    return f"agenti attivi in media prima {detto[0]}, dopo {detto[1]}"
+
+
 def righe_esperimenti(tutti, fatti):
     out = []
     for e in esperimenti():
@@ -79,7 +92,10 @@ def righe_esperimenti(tutti, fatti):
         misure = {m} | {k for k, v in MISURE.items() if v[1] == "qualità"}
         rs = confronta(c, tutti, fatti, [k for k in MISURE if k in misure])
         r = next(x for x in rs if x["misura"] == m)
-        che, perche = proposta(e, rs)
+        if (no := simili(e, r)):
+            r["verdetto"], che, perche = "non confrontabile", "togli" if e["rinvii"] else "rinvia", no
+        else:
+            che, perche = proposta(e, rs)
         out.append(f"{testa}. DA CHIUDERE: prima {riassunto(m, r['prima'])}, dopo {riassunto(m, r['dopo'])}, {r['verdetto']}. "
                    f"Proposta: {che}, {perche} (--esito {e['id']} {che}).")
     return out
@@ -105,6 +121,7 @@ def foglio(da, perse):
          f"Dal {quando(da)}: {len(ls)} PR unite. I numeri dicono se prima e dopo sono diversi, mai perché.", "",
          "## Assetto di adesso", "", f"- {f'Dal {quando(dal)}: ' if dal else ''}{descrivi(st)}."]
     nuovi = [c for c in tutti if c["t"] >= da][::-1]
+    r += ["", "## Le sette domande", ""] + domande(da)
     r += ["", "## Che cosa è cambiato", ""] + (
         [f"- {quando(c['t'])} [{c['id']}] {c['testo'][:100]}" + (f" (#{c['pr']})" if c.get("pr") else "") + f": {', '.join(c['voci'])}"
          for c in nuovi[:6]] or ["- Niente."])
