@@ -112,6 +112,7 @@
 - Come funzionano il calendario di foglietti, le note del giorno e l'agenda? → [product/calendar.md](../product/calendar.md)
 - Come funziona il margine a riquadri nella barra destra? → [product/margin.md](../product/margin.md)
 - Come si porta dentro e fuori dal vault (import/export)? → [product/import-and-export.md](../product/import-and-export.md)
+- Che cosa diventano le pagine e i database di Notion e le tabelle di Airtable? → [product/notion-import.md](../product/notion-import.md)
 - Come si creano un documento Word o una cartella Excel dal vault? → [product/new-documents.md](../product/new-documents.md)
 - Come cresce Fub senza modificare il kernel (plugin ed estensioni)? → [product/plugins-and-extensions.md](../product/plugins-and-extensions.md)
 - Quali sono i numeri e i gate prestazionali della CI? → [product/performance-budget.md](../product/performance-budget.md)

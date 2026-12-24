@@ -1030,14 +1030,7 @@ impl NotionApiImport {
                     fm.push_str(&front_matter_lines(props, &mut properties));
                 }
                 fm.push_str("---\n\n");
-                if let Err(e) = write_doc(host, request, &doc, &fm, outcome, &source.name, report) {
-                    if is_cancelled(&e) {
-                        return Err(e);
-                    }
-                    report
-                        .log
-                        .push(notes::failed(&e).about(source.name.clone()));
-                }
+                write_doc(host, request, &doc, &fm, outcome, &source.name, report)?;
             }
             cursor = v
                 .get("next_cursor")
@@ -1254,16 +1247,7 @@ impl ImportProvider for AirtableApiImport {
                         }
                     }
                     fm.push_str("---\n\n");
-                    if let Err(e) =
-                        write_doc(host, request, &doc, &fm, outcome, &source.name, &mut report)
-                    {
-                        if is_cancelled(&e) {
-                            return Err(e);
-                        }
-                        report
-                            .log
-                            .push(notes::failed(&e).about(source.name.clone()));
-                    }
+                    write_doc(host, request, &doc, &fm, outcome, &source.name, &mut report)?;
                 }
                 offset = v.get("offset").and_then(|o| o.as_str()).map(str::to_string);
                 if offset.is_none() {

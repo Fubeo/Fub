@@ -11,7 +11,7 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, is_cancelled, resolve_destination, write_doc};
+use crate::common::{bad_args, resolve_destination, write_doc};
 use crate::notes;
 use crate::xml_helper::{self, TreeSink};
 
@@ -19,6 +19,8 @@ use crate::xml_helper::{self, TreeSink};
 const OPML_FLATTENED: &str = "transfer.opml.flattened";
 /// Un OPML con più di 10 000 elementi `outline`: il resto non entra.
 const OPML_TRUNCATED: &str = "transfer.opml.truncated";
+/// Un XML coi testi e i loro percorsi oltre 32 MiB: il resto non entra.
+const XML_TRUNCATED: &str = "transfer.xml.truncated";
 
 /// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
 pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
@@ -32,21 +34,38 @@ pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
         "OPML troncato a 10 000 elementi «outline»",
         "OPML truncated at 10 000 outlines",
     ),
+    (
+        XML_TRUNCATED,
+        "XML troncato a 32 MiB di testi e percorsi: il resto non è entrato",
+        "XML truncated at 32 MiB of texts and paths: the rest was left out",
+    ),
 ];
 
 fn media_base(media: Option<&str>) -> Option<&str> {
     media.map(|m| m.split(';').next().unwrap_or(m).trim())
 }
 
-/// Flatten XML text to `(path, value)` pairs. Exported for archive fan-out.
-pub fn flatten(text: &str, source_name: &str) -> Result<Vec<(String, String)>, PluginError> {
+/// Un XML coi suoi testi, uno per riga: «`percorso`: valore». Oltre il limite di
+/// [`TreeSink`] il resto non entra, e il rapporto lo dice parlando di `about`.
+/// Lo usano anche gli archivi.
+pub(crate) fn flatten(
+    text: &str,
+    source_name: &str,
+    about: &str,
+    report: &mut ImportReport,
+) -> Result<String, PluginError> {
     let mut sink = TreeSink::default();
     xml_helper::parse_str(text, &mut sink)
         .map_err(|e| bad_args(format!("`{source_name}`: {e}")))?;
-    if sink.texts.is_empty() {
+    if sink.lines.is_empty() && !sink.truncated {
         return Err(bad_args(format!("`{source_name}`: no text content found")));
     }
-    Ok(sink.texts)
+    if sink.truncated {
+        report
+            .log
+            .push(notes::warning(XML_TRUNCATED, Vec::new()).about(about.to_string()));
+    }
+    Ok(sink.lines)
 }
 
 #[derive(Default)]
@@ -85,20 +104,14 @@ impl ImportProvider for GenericXmlImport {
         let markdown = if is_opml {
             opml_to_markdown(&text, &source.name, &mut report)?
         } else {
-            let pairs = flatten(&text, &source.name)?;
-            let body = pairs
-                .iter()
-                .take(10_000)
-                .map(|(p, v)| format!("- `{p}`: {v}"))
-                .collect::<Vec<_>>()
-                .join("\n");
+            let body = flatten(&text, &source.name, &source.name, &mut report)?;
             format!(
                 "---\ntitle: {}\nsource_file: {}\n---\n\n{body}\n",
                 crate::common::yaml_scalar(stem),
                 crate::common::yaml_scalar(&source.name),
             )
         };
-        if let Err(e) = write_doc(
+        write_doc(
             host,
             request,
             &doc,
@@ -106,14 +119,7 @@ impl ImportProvider for GenericXmlImport {
             outcome,
             &source.name,
             &mut report,
-        ) {
-            if is_cancelled(&e) {
-                return Err(e);
-            }
-            report
-                .log
-                .push(notes::failed(&e).about(source.name.clone()));
-        }
+        )?;
         Ok(report)
     }
 }
@@ -177,13 +183,7 @@ fn opml_to_markdown(
     xml_helper::parse_str(text, &mut c).map_err(|e| bad_args(format!("`{source_name}`: {e}")))?;
     if c.lines.is_empty() {
         // No outlines: fall back to the generic flattening, reported.
-        let pairs = flatten(text, source_name)?;
-        let body = pairs
-            .iter()
-            .take(10_000)
-            .map(|(p, v)| format!("- `{p}`: {v}"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = flatten(text, source_name, source_name, report)?;
         report
             .log
             .push(notes::info(OPML_FLATTENED, Vec::new()).about(source_name.to_string()));

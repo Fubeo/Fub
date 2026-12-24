@@ -47,6 +47,7 @@ use crate::csv::{parse_table, CsvTable};
 use crate::notes;
 use crate::notion::percent_decode;
 use crate::notion_dates::{claim_end_key, end_key, is_long_form, notion_value, NotionDate};
+use crate::prose::LineKind;
 
 /// Il tipo di una colonna del CSV, deciso da tutti i suoi valori.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -965,56 +966,87 @@ fn without_property_lines(body: &str, headers: &[String], row: &[String]) -> Str
 }
 
 /// `<aside>…</aside>` (il callout dell'export) diventa `> [!note]`, col testo
-/// citato. Un `<aside>` senza chiusura resta com'è, e lo si dice.
+/// citato riga per riga com'era. Un `<aside>` senza chiusura resta com'è, e lo
+/// si dice; quelli scritti dentro un blocco di codice sono testo della persona.
 fn asides(text: &str, warnings: &mut Vec<Message>) -> String {
+    const OPEN: &str = "<aside>";
+    const CLOSE: &str = "</aside>";
+    if !text.contains(OPEN) {
+        return text.to_string();
+    }
+    // Per CommonMark un `<aside>` apre un blocco HTML, che nasconde i recinti
+    // delle righe dopo. Nella nota però quel testo sarà prosa: si legge con una
+    // parola sola al posto dei tag, lunga uguale (con righe vuote) perché le
+    // posizioni restino quelle.
+    let blank = |tag: &str| format!("x{}", "\n".repeat(tag.len() - 1));
+    let masked = text
+        .replace(OPEN, &blank(OPEN))
+        .replace(CLOSE, &blank(CLOSE));
+    let read = crate::prose::read(&masked);
+    let in_code = |at: usize| {
+        let line = read.partition_point(|line| line.next <= at);
+        read.get(line)
+            .is_some_and(|line| matches!(line.kind, LineKind::Fence | LineKind::Code))
+    };
+
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let mut starts = Vec::with_capacity(lines.len());
+    let mut at = 0;
+    for line in &lines {
+        starts.push(at);
+        at += line.len();
+    }
     let mut out = String::with_capacity(text.len());
+    let mut may_close = true;
     let mut i = 0;
     while i < lines.len() {
-        let line = lines[i];
-        let Some(first) = line.trim().strip_prefix("<aside>") else {
-            out.push_str(line);
+        let indent = lines[i].len() - lines[i].trim_start().len();
+        let opens = lines[i][indent..].starts_with(OPEN) && !in_code(starts[i] + indent);
+        if !opens {
+            out.push_str(lines[i]);
             i += 1;
             continue;
-        };
-        let mut inner: Vec<String> = Vec::new();
+        }
+        // Le righe di dentro, ognuna con la sua fine di riga.
+        let mut inner: Vec<&str> = Vec::new();
+        let mut from = indent + OPEN.len();
         let mut j = i;
-        let mut current = first.to_string();
         let closed = loop {
-            if let Some(before) = current.trim_end().strip_suffix("</aside>") {
-                inner.push(before.trim_end().to_string());
-                break true;
-            }
-            inner.push(current.trim_end().to_string());
-            j += 1;
-            if j >= lines.len() {
+            let Some(line) = lines.get(j).filter(|_| may_close) else {
                 break false;
+            };
+            if let Some(before) = line.trim_end().strip_suffix(CLOSE) {
+                if before.len() >= from && !in_code(starts[j] + before.len()) {
+                    inner.push(&before[from..]);
+                    break true;
+                }
             }
-            current = lines[j].trim_end_matches(['\n', '\r']).to_string();
+            inner.push(&line[from..]);
+            from = 0;
+            j += 1;
         };
         if !closed {
+            // Da qui in poi non c'è una chiusura per nessuno: non si ricerca.
+            may_close = false;
             warnings.push(notes::message(notes::NOTION_ASIDE_UNCLOSED, Vec::new()));
-            out.push_str(line);
+            out.push_str(lines[i]);
             i += 1;
             continue;
         }
-        while inner.first().is_some_and(|l| l.trim().is_empty()) {
-            inner.remove(0);
-        }
-        while inner.last().is_some_and(|l| l.trim().is_empty()) {
-            inner.pop();
-        }
-        out.push_str("> [!note]");
-        for content in &inner {
-            out.push('\n');
-            if content.trim().is_empty() {
-                out.push('>');
-            } else {
-                out.push_str("> ");
-                out.push_str(content);
+        let filled = |line: &&str| !line.trim().is_empty();
+        let first = inner.iter().position(filled).unwrap_or(inner.len());
+        let last = inner.iter().rposition(filled).map_or(first, |at| at + 1);
+        out.push_str("> [!note]\n");
+        for content in &inner[first..last] {
+            out.push('>');
+            if !content.trim_end_matches(['\n', '\r']).is_empty() {
+                out.push(' ');
+            }
+            out.push_str(content);
+            if !content.ends_with('\n') {
+                out.push('\n');
             }
         }
-        out.push('\n');
         i = j + 1;
     }
     out
@@ -1170,9 +1202,44 @@ mod tests {
             "Prima\n\n> [!note]\n> 💡 Qui le specifiche.\n>\n> Seconda riga.\n\nDopo\n"
         );
         assert!(warnings.is_empty());
+        // Gli a capo voluti (due spazi in fondo) restano.
+        assert_eq!(
+            asides("<aside>\nuna  \ndue\n</aside>\n", &mut warnings),
+            "> [!note]\n> una  \n> due\n"
+        );
         let open = asides("<aside>\nsenza fine\n", &mut warnings);
         assert_eq!(open, "<aside>\nsenza fine\n");
         assert_eq!(warnings.len(), 1);
+    }
+
+    /// Molti `<aside>` mai chiusi non si cercano la chiusura uno per uno.
+    #[test]
+    fn many_open_asides_cost_their_length() {
+        for piece in ["<aside>\n", "<aside>\na\n\n", "<aside>\na\n</aside>\n"] {
+            let grows = crate::prose::growth(4_000, |n| {
+                std::hint::black_box(asides(&piece.repeat(n), &mut Vec::new()));
+            });
+            assert!(grows < 10.0, "{piece:?}: {grows:.1} volte");
+        }
+    }
+
+    /// Un `<aside>` scritto dentro un blocco di codice è un esempio della
+    /// persona: resta, e non chiude quello che lo contiene.
+    #[test]
+    fn an_aside_inside_code_is_left_alone() {
+        let mut warnings = Vec::new();
+        let html = "```html\n<aside>\n  a  \n</aside>\n```\n";
+        assert_eq!(asides(html, &mut warnings), html);
+        let indented = "Prima\n\n    <aside>\n    a\n    </aside>\n";
+        assert_eq!(asides(indented, &mut warnings), indented);
+        assert_eq!(
+            asides(
+                "<aside>\n💡 Così:\n```html\n<b>  \n  \n</aside>\n```\nfine\n</aside>\nDopo\n",
+                &mut warnings
+            ),
+            "> [!note]\n> 💡 Così:\n> ```html\n> <b>  \n>   \n> </aside>\n> ```\n> fine\nDopo\n"
+        );
+        assert!(warnings.is_empty(), "{warnings:?}");
     }
 
     #[test]

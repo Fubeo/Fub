@@ -17,7 +17,7 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, content_hash_hex, is_cancelled, resolve_destination, write_doc};
+use crate::common::{bad_args, content_hash_hex, resolve_destination, write_doc};
 use crate::notes;
 
 /// Il tetto di immagini di un import è pieno: le altre restano come indirizzi.
@@ -939,7 +939,7 @@ impl ImportProvider for HtmlImport {
             yaml_scalar(stem),
             yaml_scalar(&source.name),
         );
-        if let Err(e) = write_doc(
+        write_doc(
             host,
             request,
             &doc,
@@ -947,14 +947,7 @@ impl ImportProvider for HtmlImport {
             outcome,
             &source.name,
             &mut report,
-        ) {
-            if is_cancelled(&e) {
-                return Err(e);
-            }
-            report
-                .log
-                .push(notes::failed(&e).about(source.name.clone()));
-        }
+        )?;
         Ok(report)
     }
 }

@@ -66,6 +66,9 @@ struct Reader {
     written: Vec<bool>,
     /// I blocchi aperti, il più dentro in fondo.
     open: Vec<usize>,
+    /// I blocchi senza id: il loro si sceglie alla fine, quando si conoscono
+    /// tutti i nomi.
+    unnamed: Vec<usize>,
     /// Quanti elementi (schede e blocchi) finora: dà l'ordine.
     order: usize,
     /// La prima riga che non si capisce: il numero e la riga.
@@ -187,40 +190,41 @@ impl Reader {
         }
         self.room_for_one()?;
         let index = self.sketch.groups.len();
-        let automatic = || format!("subGraph{index}");
         let rest = rest.trim();
         let (name, label) = if let Some(open) = rest.find('[').filter(|_| rest.ends_with(']')) {
             let name = rest[..open].trim();
-            let title = text_of(&rest[open + 1..rest.len() - 1]);
-            let name = if name.is_empty() || name.contains(char::is_whitespace) {
-                automatic()
+            if name.contains(char::is_whitespace) {
+                // Più parole non sono un id: il titolo è tutto, parentesi
+                // comprese.
+                (None, text_of(rest))
             } else {
-                name.to_owned()
-            };
-            (name, title)
+                let title = text_of(&rest[open + 1..rest.len() - 1]);
+                (Some(name).filter(|name| !name.is_empty()), title)
+            }
         } else if rest.starts_with('"') {
-            (automatic(), text_of(rest))
+            (None, text_of(rest))
         } else if rest.is_empty() {
-            (automatic(), String::new())
+            (None, String::new())
         } else if rest.contains(char::is_whitespace) {
-            (automatic(), rest.to_owned())
+            (None, rest.to_owned())
         } else {
-            (rest.to_owned(), rest.to_owned())
+            (Some(rest), rest.to_owned())
         };
         let parent = self.open.last().copied();
-        match self.names.get(&name) {
-            Some(End::Group(_)) => {
+        if let Some(name) = name {
+            if let Some(End::Group(_)) = self.names.get(name) {
                 // Lo stesso id due volte: Mermaid apre un blocco nuovo, la
                 // lavagna non può avere due id uguali.
                 return Err(ImportError::Invalid(format!(
                     "the subgraph {name:?} is opened twice"
                 )));
             }
-            Some(End::Node(_)) | None => {}
+            self.names.insert(name.to_owned(), End::Group(index));
+        } else {
+            self.unnamed.push(index);
         }
-        self.names.insert(name.clone(), End::Group(index));
         self.sketch.groups.push(SketchGroup {
-            name,
+            name: name.unwrap_or_default().to_owned(),
             label,
             parent,
             direction: None,
@@ -262,9 +266,14 @@ impl Reader {
         }
         for (pair, link) in ends.windows(2).zip(links) {
             if let Some(style) = link.style {
+                let result = if link.invisible {
+                    "not drawn"
+                } else {
+                    "drawn as a plain line"
+                };
                 self.notes.push(
                     NoteCode::StyleDropped,
-                    format!("line {number}: a {style} link is drawn as a plain line"),
+                    format!("line {number}: a {style} link is {result}"),
                 );
             }
             if link.invisible {
@@ -371,9 +380,34 @@ impl Reader {
         );
     }
 
+    /// Dà l'id ai blocchi che non ne hanno: `subGraph` più il numero del blocco,
+    /// se nessun altro blocco si chiama così e nessuna scheda ha quel nome con un
+    /// suo testo (una scheda solo nominata è una freccia verso il blocco). Se no
+    /// il primo numero libero dopo quelli di tutti i blocchi.
+    fn name_groups(&mut self) {
+        let mut next = self.sketch.groups.len();
+        for index in std::mem::take(&mut self.unnamed) {
+            let mut name = format!("subGraph{index}");
+            let free = match self.names.get(&name) {
+                None => true,
+                Some(&End::Node(node)) => !self.written[node],
+                Some(End::Group(_)) => false,
+            };
+            if !free {
+                while self.names.contains_key(&format!("subGraph{next}")) {
+                    next += 1;
+                }
+                name = format!("subGraph{next}");
+            }
+            self.names.insert(name.clone(), End::Group(index));
+            self.sketch.groups[index].name = name;
+        }
+    }
+
     /// Lo schizzo, dopo l'ultima riga. Un nodo che ha lo stesso id di un blocco
     /// aperto dopo è quel blocco: gli archi vanno al gruppo.
     fn finish(mut self) -> Result<Sketch, ImportError> {
+        self.name_groups();
         let merged: Vec<(usize, usize)> = self
             .sketch
             .nodes
@@ -422,7 +456,10 @@ impl Reader {
                 edge.to = fix(edge.to);
             }
         }
-        if self.sketch.nodes.is_empty() {
+        // I soli blocchi sono un diagramma, se tutto ciò che c'era si è capito.
+        if self.sketch.nodes.is_empty()
+            && (self.sketch.groups.is_empty() || self.first_bad.is_some())
+        {
             return Err(ImportError::Invalid(match self.first_bad {
                 Some((number, line)) => {
                     format!("the diagram has no nodes: line {number} `{line}` is not understood")
@@ -702,7 +739,7 @@ impl<'a> Cursor<'a> {
                 label: None,
                 from_arrow: false,
                 to_arrow: false,
-                style: None,
+                style: Some("invisible"),
                 invisible: true,
             }
         } else {

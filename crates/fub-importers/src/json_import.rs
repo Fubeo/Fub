@@ -28,7 +28,7 @@ use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSourc
 use fub_abi::PluginError;
 
 use crate::common::{
-    bad_args, content_hash_hex, is_cancelled, resolve_destination, sanitize_component, write_doc,
+    bad_args, content_hash_hex, resolve_destination, sanitize_component, write_doc,
     MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
@@ -492,13 +492,7 @@ impl ImportProvider for JsonImport {
             } else {
                 n.markdown
             };
-            if let Err(e) = write_doc(host, request, &doc, &markdown, outcome, &entry, &mut report)
-            {
-                if is_cancelled(&e) {
-                    return Err(e);
-                }
-                report.log.push(notes::failed(&e).about(entry));
-            }
+            write_doc(host, request, &doc, &markdown, outcome, &entry, &mut report)?;
         }
         Ok(report)
     }

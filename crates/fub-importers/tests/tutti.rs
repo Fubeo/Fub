@@ -4,6 +4,7 @@
 //! eseguibili a sé (vedi `[[test]]` nel Cargo.toml).
 
 mod comandi_in_italiano;
+mod import_senza_perdite;
 mod notion_daily;
 mod notion_export;
 mod transfer_paths;

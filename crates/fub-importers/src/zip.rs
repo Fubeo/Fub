@@ -231,13 +231,32 @@ pub fn extract(
 
 /// Extract and validate one entry body.
 ///
-/// `total_so_far` is the running archive total; exceeding
+/// `total_so_far` is the running archive total: it counts what each entry
+/// inflated, also when the entry then fails. Exceeding
 /// [`MAX_TOTAL_UNCOMPRESSED`] (or the ratio check on large entries) is
 /// [`EntryFailure::Archive`]; everything else is [`EntryFailure::Entry`].
 pub fn extract_entry(
     data: &[u8],
     entry: &ZipEntry,
     total_so_far: &mut u64,
+) -> Result<Vec<u8>, EntryFailure> {
+    let mut inflated = 0;
+    let result = extract_body(data, entry, &mut inflated);
+    *total_so_far = total_so_far.saturating_add(inflated);
+    if *total_so_far > MAX_TOTAL_UNCOMPRESSED {
+        return Err(EntryFailure::Archive(bad_args(
+            "ZIP archive exceeds the 256 MiB total budget",
+        )));
+    }
+    result
+}
+
+/// The entry body, checked; `inflated` gets the bytes it produced, whatever
+/// the outcome.
+fn extract_body(
+    data: &[u8],
+    entry: &ZipEntry,
+    inflated: &mut u64,
 ) -> Result<Vec<u8>, EntryFailure> {
     if entry.encrypted {
         return Err(EntryFailure::Entry(bad_args(format!(
@@ -256,6 +275,7 @@ pub fn extract_entry(
         0 => {
             // Tolerant on the stored length: the size and CRC checks below
             // decide.
+            *inflated = body.len() as u64;
             body.to_vec()
         }
         8 => {
@@ -295,6 +315,7 @@ pub fn extract_entry(
                 let used_in = (de.total_in() - before_in) as usize;
                 let made = (de.total_out() - before_out) as usize;
                 out.extend_from_slice(&buf[..made]);
+                *inflated = out.len() as u64;
                 input = &input[used_in.min(input.len())..];
                 if matches!(status, Status::StreamEnd) {
                     break;
@@ -357,15 +378,6 @@ pub fn extract_entry(
             "ZIP entry `{}` fails its CRC check",
             entry.name
         ))));
-    }
-
-    *total_so_far = total_so_far.checked_add(out.len() as u64).ok_or_else(|| {
-        EntryFailure::Archive(bad_args("ZIP archive exceeds the 256 MiB total budget"))
-    })?;
-    if *total_so_far > MAX_TOTAL_UNCOMPRESSED {
-        return Err(EntryFailure::Archive(bad_args(
-            "ZIP archive exceeds the 256 MiB total budget",
-        )));
     }
     Ok(out)
 }
@@ -589,6 +601,29 @@ mod tests {
                     assert!(out == *body, "{} bytes come back intact", body.len());
                 }
             }
+        }
+    }
+
+    /// What an entry inflated counts towards the archive total even when the
+    /// entry then fails; one damaged entry alone still leaves the archive good.
+    #[test]
+    fn a_damaged_entry_counts_what_it_inflated() {
+        let body = vec![b'a'; 1024 * 1024];
+        let deflated = deflate_raw(&body, Compression::fast());
+        let mut bad_crc = build_entry("a.txt", &body, &deflated, 8, false);
+        set_central(&mut bad_crc, CENTRAL_CRC, 0);
+        let mut cut = deflated.clone();
+        cut.truncate(deflated.len() - 8);
+        let cut = build_entry("a.txt", &body, &cut, 8, false);
+        for zip in [&bad_crc, &cut] {
+            let archive = parse(zip).unwrap();
+            let mut total = 0;
+            let failure = extract_entry(zip, &archive.entries[0], &mut total).unwrap_err();
+            assert!(matches!(failure, EntryFailure::Entry(_)), "{failure:?}");
+            assert!(total > 900_000, "{total}");
+            let mut total = MAX_TOTAL_UNCOMPRESSED - 1000;
+            let failure = extract_entry(zip, &archive.entries[0], &mut total).unwrap_err();
+            assert!(matches!(failure, EntryFailure::Archive(_)), "{failure:?}");
         }
     }
 

@@ -14,6 +14,9 @@
 //!   se la revisione attuale è quella;
 //! - per un importer senza ricevute vale ciò che il suo rapporto dichiara
 //!   scritto, con l'impronta riletta subito dopo l'apply;
+//! - una nota scritta **fuori dal piano** (il nome previsto è stato preso nel
+//!   frattempo, e l'importer ne ha scelto un altro) entra nel journal dalla sua
+//!   ricevuta, o dal rapporto: il rollback toglie anche quella;
 //! - ciò che non ha né l'una né l'altra, e non è com'era prima, è **ambiguo**: il
 //!   rollback non lo indovina, si ferma con un conflitto e tiene backup e
 //!   journal.
@@ -50,10 +53,17 @@ use fub_abi::PluginError;
 
 use crate::command_strings as strings;
 use crate::common::{bad_args, content_hash_hex, MAX_MANIFEST_BYTES, MAX_TOTAL_UNCOMPRESSED};
-use crate::receipts;
+use crate::receipts::{self, Proof};
 use crate::template::{Importer, StagingManifest};
 
 const JOURNAL_SCHEMA: u32 = 1;
+
+/// Quanto è grande al più un registro del commit. Un'anteprima accettata sta in
+/// [`MAX_MANIFEST_BYTES`] e ogni nota ci occupa almeno una quarantina di byte;
+/// nel registro la stessa nota prende il suo nome, circa trecento byte di
+/// impronte e la riga del rapporto. Sedici volte l'anteprima bastano quindi
+/// sempre: un'importazione riuscita non si annulla per il proprio registro.
+const MAX_JOURNAL_BYTES: usize = 16 * MAX_MANIFEST_BYTES;
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Preimage {
@@ -96,13 +106,14 @@ fn backup_path(job: &str, index: usize) -> String {
 fn save(job: &str, journal: &Journal, host: &mut dyn HostApi) -> Result<(), PluginError> {
     let raw = serde_json::to_vec(journal)
         .map_err(|e| bad_args(format!("commit journal cannot be serialized: {e}")))?;
-    if raw.len() > MAX_MANIFEST_BYTES {
-        return Err(bad_args("commit journal exceeds 1 MiB"));
+    if raw.len() > MAX_JOURNAL_BYTES {
+        return Err(bad_args("commit journal exceeds 16 MiB"));
     }
     host.data_write(&journal_path(job), &raw)
 }
 
 fn load(job: &str, host: &dyn DataRead) -> Result<Option<Journal>, PluginError> {
+    StagingManifest::validate_job(job)?;
     let Some(raw) = host.data_read(&journal_path(job))? else {
         if host.data_read(&receipt_path(job))?.is_some() {
             return Err(PluginError::Conflict(
@@ -111,8 +122,8 @@ fn load(job: &str, host: &dyn DataRead) -> Result<Option<Journal>, PluginError> 
         }
         return Ok(None);
     };
-    if raw.len() > MAX_MANIFEST_BYTES {
-        return Err(bad_args("commit journal exceeds 1 MiB"));
+    if raw.len() > MAX_JOURNAL_BYTES {
+        return Err(bad_args("commit journal exceeds 16 MiB"));
     }
     let mut journal: Journal = serde_json::from_slice(&raw)
         .map_err(|e| bad_args(format!("commit journal unreadable: {e}")))?;
@@ -124,7 +135,7 @@ fn load(job: &str, host: &dyn DataRead) -> Result<Option<Journal>, PluginError> 
     }
     if let Some(receipt) = host.data_read(&receipt_path(job))? {
         // A torn receipt never destroys the immutable preimage journal.
-        if receipt.len() <= MAX_MANIFEST_BYTES {
+        if receipt.len() <= MAX_JOURNAL_BYTES {
             if let Ok(saved) = serde_json::from_slice::<Journal>(&receipt) {
                 if saved.schema != JOURNAL_SCHEMA || saved.source_sha != journal.source_sha {
                     return Err(PluginError::Conflict(
@@ -141,8 +152,8 @@ fn load(job: &str, host: &dyn DataRead) -> Result<Option<Journal>, PluginError> 
 fn save_receipt(job: &str, journal: &Journal, host: &mut dyn HostApi) -> Result<(), PluginError> {
     let raw = serde_json::to_vec(journal)
         .map_err(|e| bad_args(format!("commit receipt cannot be serialized: {e}")))?;
-    if raw.len() > MAX_MANIFEST_BYTES {
-        return Err(bad_args("commit receipt exceeds 1 MiB"));
+    if raw.len() > MAX_JOURNAL_BYTES {
+        return Err(bad_args("commit receipt exceeds 16 MiB"));
     }
     host.data_write(&receipt_path(job), &raw)
 }
@@ -311,6 +322,9 @@ fn commit_with(
             receipt: None,
         });
     }
+    // Ciò che un ritorno indietro interrotto può aver lasciato non è di questo
+    // import: si toglie prima che ci sia un journal a cui attribuirlo.
+    receipts::clear(host, job)?;
     save(job, &journal, host)?;
     let mut apply = request.clone();
     apply.mode = ImportMode::Apply;
@@ -320,14 +334,17 @@ fn commit_with(
     // sono la prova di ciò che è dell'import. Una che non si legge vale come
     // assente, cioè ambigua.
     for entry in &mut journal.entries {
-        entry.receipt = receipts::read(host, job, &entry.doc)
-            .ok()
-            .flatten()
-            .map(|revision| revision.0);
+        entry.receipt = match receipts::read(host, job, &entry.doc) {
+            Ok(Some(Proof::Written(revision))) => Some(revision.0),
+            _ => None,
+        };
     }
-    let mut persist_error = None;
+    let planned = journal.entries.len();
+    let off_plan = add_off_plan(job, &mut journal, result.as_ref().ok(), host);
+    let mut persist_error = off_plan.err();
     if let Ok(report) = &result {
-        if report.documents == manifest.preview.documents
+        if persist_error.is_none()
+            && report.documents == manifest.preview.documents
             && !report
                 .documents
                 .iter()
@@ -348,14 +365,24 @@ fn commit_with(
                 }
             }
             if persist_error.is_none() {
-                journal.committed = Some(report.clone());
+                // I documenti sono quelli dell'anteprima, e lo stesso vale per
+                // le note che si registrano: il registro resta nel suo limite
+                // anche se l'apply ha avuto molto da dire.
+                journal.committed = Some(ImportReport {
+                    log: if report.log.len() > manifest.preview.log.len() {
+                        manifest.preview.log.clone()
+                    } else {
+                        report.log.clone()
+                    },
+                    ..report.clone()
+                });
                 if let Err(e) = save_receipt(job, &journal, host) {
                     persist_error = Some(e);
                 } else {
                     // Le ricevute sono ora nel journal committato: quelle
                     // sciolte non servono più, e se non si tolgono restano
                     // solo file orfani.
-                    let _ = receipts::clear(host, job, journal.entries.iter().map(|e| &e.doc));
+                    let _ = receipts::clear(host, job);
                     return Ok(report.clone());
                 }
             }
@@ -371,13 +398,14 @@ fn commit_with(
     // provare.
     journal.committed = None;
     if let Ok(report) = &result {
-        for entry in &mut journal.entries {
-            let claimed = report.documents.iter().any(|d| {
-                d.doc == entry.doc
-                    && matches!(d.outcome, ImportOutcome::Created | ImportOutcome::Replaced)
-            });
-            entry.untouched = !claimed && entry.receipt.is_none();
-            entry.after_sha = if claimed && entry.receipt.is_none() {
+        for (at, entry) in journal.entries.iter_mut().enumerate() {
+            let created = said(report, &entry.doc, &ImportOutcome::Created);
+            let replaced = said(report, &entry.doc, &ImportOutcome::Replaced);
+            entry.untouched = !created && !replaced && entry.receipt.is_none();
+            // Una sostituita fuori dal piano non ha una copia di prima: senza
+            // impronta il rollback si ferma e la nomina, invece di cancellarla.
+            let provable = created || (replaced && at < planned);
+            entry.after_sha = if provable && entry.receipt.is_none() {
                 host.read_document_bytes(&entry.doc)
                     .ok()
                     .map(|bytes| content_hash_hex(&bytes))
@@ -413,6 +441,55 @@ fn commit_with(
             &host.user_locale(),
         )),
     }
+}
+
+/// Il rapporto dà a `doc` l'esito `outcome`?
+fn said(report: &ImportReport, doc: &DocId, outcome: &ImportOutcome) -> bool {
+    report
+        .documents
+        .iter()
+        .any(|d| d.doc == *doc && d.outcome == *outcome)
+}
+
+/// Aggiunge al journal i documenti che l'importer ha scritto fuori dal piano:
+/// quelli di cui ha detto qualcosa (una ricevuta o un'intenzione), e quelli che
+/// il rapporto dichiara creati. Senza, il rollback finirebbe bene lasciandoli nel
+/// vault.
+///
+/// Fuori dal piano un importer crea soltanto: [`receipts::may_replace`] gli nega
+/// di sostituire ciò che il preflight non ha visto. Uno di terzi che dichiara di
+/// averlo fatto non ha una copia di prima da rimettere: la voce resta senza
+/// prova, e il rollback si ferma nominandola.
+fn add_off_plan(
+    job: &str,
+    journal: &mut Journal,
+    report: Option<&ImportReport>,
+    host: &dyn HostApi,
+) -> Result<(), PluginError> {
+    let receipts = receipts::list(host, job)?
+        .into_iter()
+        .map(|(doc, proof)| match proof {
+            Proof::Written(revision) => (doc, Some(revision.0)),
+            Proof::Intended(_) => (doc, None),
+        });
+    let reported = report
+        .into_iter()
+        .flat_map(|report| report.changed())
+        .map(|doc| (doc.clone(), None));
+    let mut known: HashSet<DocId> = journal.entries.iter().map(|e| e.doc.clone()).collect();
+    for (doc, receipt) in receipts.chain(reported) {
+        if known.insert(doc.clone()) {
+            journal.entries.push(Preimage {
+                doc,
+                existed: false,
+                before_sha: None,
+                after_sha: None,
+                untouched: false,
+                receipt,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Un commit fermato a metà che non è riuscito a tornare indietro da solo.
@@ -472,7 +549,7 @@ enum Undo {
 /// Decide, **senza cambiare niente**, che cosa il rollback fa di `entry`.
 fn decide(
     entry: &Preimage,
-    receipt: Option<Revision>,
+    proof: Option<Proof>,
     current: Option<(Vec<u8>, Revision)>,
 ) -> Result<Undo, PluginError> {
     let Some((bytes, revision)) = current else {
@@ -490,17 +567,24 @@ fn decide(
     if entry.before_sha.as_deref() == Some(sha.as_str()) {
         return Ok(Undo::Leave);
     }
-    let changed_after =
-        || PluginError::Conflict(strings::about_doc(strings::ERR_CHANGED_AFTER, &entry.doc));
-    match (receipt, entry.after_sha.as_deref()) {
-        (Some(receipt), _) if receipt == revision => Ok(Undo::Revert(revision)),
-        (Some(_), _) => Err(changed_after()),
-        (None, Some(after)) if after == sha => Ok(Undo::Revert(revision)),
-        (None, Some(_)) => Err(changed_after()),
-        (None, None) => Err(PluginError::Conflict(strings::about_doc(
-            strings::ERR_UNPROVEN,
+    let ours = match (proof, entry.after_sha.as_deref()) {
+        (Some(Proof::Written(receipt)), _) => receipt == revision,
+        (_, Some(after)) => after == sha,
+        (Some(Proof::Intended(intended)), None) if intended == sha => true,
+        _ => {
+            return Err(PluginError::Conflict(strings::about_doc(
+                strings::ERR_UNPROVEN,
+                &entry.doc,
+            )))
+        }
+    };
+    if ours {
+        Ok(Undo::Revert(revision))
+    } else {
+        Err(PluginError::Conflict(strings::about_doc(
+            strings::ERR_CHANGED_AFTER,
             &entry.doc,
-        ))),
+        )))
     }
 }
 
@@ -508,26 +592,35 @@ fn decide(
 /// A target is the import's when its receipt names the revision it holds now,
 /// or, without a receipt, when the report claimed it and its digest is the one
 /// read right after the apply: later user edits are a conflict, never erased.
+/// A write cut short before its receipt is proven by the intention left before
+/// it, when the target holds exactly those bytes.
 /// A target that is neither as it was nor provably the import's (a crash during
 /// provider.import, a writer that raced the apply) stops the rollback with a
 /// conflict before anything changes: backups and journal stay.
 pub fn rollback(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
-    let Some(journal) = load(job, host)? else {
+    let Some(mut journal) = load(job, host)? else {
         return Ok(());
     };
+    // Un import committato si prova col solo journal. Dopo una chiusura
+    // improvvisa invece il journal è ancora quello del preflight.
+    let interrupted = journal.committed.is_none();
+    if interrupted {
+        add_off_plan(job, &mut journal, None, host)?;
+    }
     // Check every target and backup before changing any of them. A later
     // user edit in one document must not make us partly roll back the others.
     let mut undo = Vec::with_capacity(journal.entries.len());
     for (index, entry) in journal.entries.iter().enumerate() {
-        let receipt = match &entry.receipt {
-            Some(revision) => Some(Revision::new(revision.clone())),
-            None => receipts::read(host, job, &entry.doc)?,
+        let proof = match &entry.receipt {
+            Some(revision) => Some(Proof::Written(Revision::new(revision.clone()))),
+            None if interrupted => receipts::read(host, job, &entry.doc)?,
+            None => None,
         };
-        if entry.untouched && receipt.is_none() {
+        if entry.untouched && proof.is_none() {
             undo.push(Undo::Leave);
             continue;
         }
-        let step = decide(entry, receipt, stable_read(host, &entry.doc)?)?;
+        let step = decide(entry, proof, stable_read(host, &entry.doc)?)?;
         if matches!(step, Undo::Revert(_)) && entry.existed {
             let original = host
                 .data_read(&backup_path(job, index))?
@@ -562,8 +655,7 @@ pub fn rollback(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
             host.data_remove(&backup_path(job, index))?;
         }
     }
-    receipts::clear(host, job, journal.entries.iter().map(|entry| &entry.doc))?;
-    Ok(())
+    receipts::clear(host, job)
 }
 
 /// **Rinuncia al rollback di un import interrotto** (FUB-007): toglie il
@@ -585,6 +677,7 @@ pub fn rollback(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
 ///
 /// Non c'è niente da abbandonare se il job non ha un journal: torna `Ok`.
 pub fn abandon(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
+    StagingManifest::validate_job(job)?;
     // Un journal che non si legge non ha un rollback da proteggere: si rifiuta
     // soltanto quello committato.
     if let Ok(Some(Journal {
@@ -600,20 +693,16 @@ pub fn abandon(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
     // interrompe resta al più qualche byte orfano, mai un journal appeso.
     host.data_remove(&receipt_path(job))?;
     host.data_remove(&journal_path(job))?;
-    for dir in [
-        format!("imports/preimages/{job}"),
-        format!("imports/receipts/{job}"),
-    ] {
-        // L'elenco è della cartella; un altro job che ne condivide il prefisso
-        // (`a` e `ab`) non è di questo.
-        let under = format!("{dir}/");
-        for path in host.data_list(&dir)? {
-            if path.starts_with(&under) {
-                host.data_remove(&path)?;
-            }
+    // L'elenco è della cartella; un altro job che ne condivide il prefisso
+    // (`a` e `ab`) non è di questo.
+    let dir = format!("imports/preimages/{job}");
+    let under = format!("{dir}/");
+    for path in host.data_list(&dir)? {
+        if path.starts_with(&under) {
+            host.data_remove(&path)?;
         }
     }
-    Ok(())
+    receipts::clear(host, job)
 }
 
 #[cfg(test)]

@@ -325,12 +325,31 @@ conservati (`version.keep`), rinomine, ripristino e recupero sono in
 ```
 
 Il journal è scritto prima dell'apply e nomina ogni bersaglio che il piano crea o
-sostituisce (schema 1). Una ricevuta la lascia l'importer subito dopo ogni
-scrittura riuscita, con la revisione che il bersaglio ha avuto in quell'istante;
-il commit le raccoglie nel journal e le toglie quando chiude. Un importer che non
+sostituisce (schema 1). Prima di ogni scrittura l'importer lascia una ricevuta
+con l'impronta dei byte che sta per scrivere (`intends`), e a scrittura riuscita
+la completa con la revisione di quei byte, non con una riletta dal disco; il
+commit le raccoglie nel journal e le toglie quando chiude. Le ricevute rimaste da
+un giro precedente dello stesso job si tolgono prima di salvare il journal nuovo,
+e se non si riesce l'import non comincia. Un import committato si prova solo col
+suo journal: una ricevuta sciolta trovata dopo non conta. Un importer che non
 lascia ricevute (un componente di terzi) è ammesso: i suoi bersagli si provano
 con ciò che il suo rapporto dichiara scritto e con l'impronta riletta subito
-dopo l'apply.
+dopo l'apply. Se la ricevuta non si salva prima della scrittura, la nota non si
+scrive, l'import si ferma e torna indietro.
+
+Una nota scritta fuori dal piano entra nel journal dalla sua ricevuta (anche
+dopo una chiusura improvvisa) o dal rapporto, e il rollback toglie anche quella.
+Se c'è solo l'impronta di ciò che si stava per scrivere, la nota si toglie quando
+ha ancora quei byte; se non c'è non resta niente da fare, e se ne ha altri il
+rollback si ferma e la nomina.
+Fuori dal piano un importer crea soltanto: una nota che il preflight non ha
+visto non ha una preimmagine, quindi non si sostituisce.
+
+Il journal sta in 16 MiB, sedici volte il piano (1 MiB): un piano accettato ci
+sta sempre, col rapporto. Il controllo si fa anche prima della prima scrittura.
+Del rapporto si registrano le righe dell'apply solo se non sono più di quelle
+dell'anteprima. Una versione di Fub che ammetteva 1 MiB rifiuta un journal più
+grande, e quell'import non si può annullare da lì.
 
 Il rollback riporta indietro soltanto ciò che l'import può provare scritto da
 sé: un bersaglio la cui revisione attuale è quella della ricevuta (o, senza

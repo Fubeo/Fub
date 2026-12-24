@@ -35,8 +35,8 @@ use fub_abi::transfer::{
 use fub_abi::PluginError;
 
 use crate::common::{
-    bad_args, content_hash_hex, is_cancelled, is_ident, plain_number, resolve_destination,
-    title_file_stem, write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
+    bad_args, content_hash_hex, is_ident, plain_number, resolve_destination, title_file_stem,
+    write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
 
@@ -504,7 +504,7 @@ impl ImportProvider for CsvImport {
             let (doc, outcome) =
                 resolve_destination(host, request, wanted, &entry, &mut report.log);
             clean &= note.convertible;
-            if let Err(e) = write_doc(
+            write_doc(
                 host,
                 request,
                 &doc,
@@ -512,13 +512,7 @@ impl ImportProvider for CsvImport {
                 outcome,
                 &entry,
                 &mut report,
-            ) {
-                if is_cancelled(&e) {
-                    return Err(e);
-                }
-                clean = false;
-                report.log.push(notes::failed(&e).about(entry.clone()));
-            }
+            )?;
         }
         let convertible =
             clean && !table.headers.is_empty() && table.headers.iter().all(|h| is_ident(h.trim()));

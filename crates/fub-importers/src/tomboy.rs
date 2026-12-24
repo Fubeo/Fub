@@ -16,8 +16,7 @@ use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
 
-use crate::common::{bad_args, is_cancelled, resolve_destination, write_doc};
-use crate::notes;
+use crate::common::{bad_args, resolve_destination, write_doc};
 use crate::xml_helper::{self, OpenTag, XmlSink};
 
 fn media_base(media: Option<&str>) -> Option<&str> {
@@ -293,7 +292,7 @@ impl ImportProvider for TomboyImport {
         fm.push_str("---\n\n");
         let body = unesc(&note.body_xml).trim().to_string();
         let markdown = format!("{fm}{body}\n");
-        if let Err(e) = write_doc(
+        write_doc(
             host,
             &req,
             &doc,
@@ -301,14 +300,7 @@ impl ImportProvider for TomboyImport {
             outcome,
             &source.name,
             &mut report,
-        ) {
-            if is_cancelled(&e) {
-                return Err(e);
-            }
-            report
-                .log
-                .push(notes::failed(&e).about(source.name.clone()));
-        }
+        )?;
         Ok(report)
     }
 }

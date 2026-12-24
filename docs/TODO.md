@@ -69,6 +69,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 - [#314](https://github.com/Fubeo/Fub/issues/314) Skin facili da creare: una pelle che eredita da quella di serie
 - [#283](https://github.com/Fubeo/Fub/issues/283) S7 nella WebView vera: nessun fotogramma oltre 33 ms, misura su una macchina con la GPU
 - [#865](https://github.com/Fubeo/Fub/issues/865) macOS: 6 test rossi nella corsa settimanale (temi collegati, pennello a macchia)
+- Lettore Markdown, posizioni sbagliate: tutto ciò che nella riga viene dopo una tabulazione si legge spostato (`Testo⇥^rif ` dà il nome `ri`); si spostano anche un indirizzo dopo un `[[…]]` su più righe, un blocco di codice dentro una voce di elenco, un paragrafo attaccato sopra una tabella con righe CRLF, e un paragrafo rientrato dopo una nota a piè di pagina senza richiami si legge come codice (`crates/fub-format-markdown`, `offsets.rs`)
 
 ## Difetti del collaudo del 10 novembre
 
@@ -127,8 +128,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Importazione da Obsidian: i «File esclusi» diventano cartelle fuori dal vault, le note spariscono da elenco e ricerca (i file restano), e l'elenco sostituisce quello di Fub (`obsidian_import.rs` 541-567)
 - medio · Pubblicazione: se la rete cade subito dopo l'invio il pannello dice «non online» e non offre il ritiro (`publish/commands.rs` 1021, 1044, 1069); togliere l'ultima nota dal sito è rifiutato senza dire che va ritirato (982-987)
 - lieve · Pubblicazione: le attività perdono la casella (`publish/projection.rs` 213-217); «Prova v…» mostra sempre 1 (`publish/views.rs` 592); ogni ridisegno del pannello rilegge tutta la prova (303-314)
-- grave · Fogli: «Rimuovi duplicati» su più di 64 colonne confronta solo le prime 64 e può cancellare righe diverse (`dialogs/data.ts`); «Collegamento» su una formula o un numero lo trasforma in testo anche senza toccare il testo (`dialogs/notes.ts`); «Sostituisci» una volta sola, cercando in tutta la cartella, cambia la stessa cella su ogni foglio (`cmd/edit.rs`)
-- medio · Fogli: tagliare e incollare con più intervalli scelti scrive il testo mostrato al posto di formule e numeri (`engine-clipboard.ts`); ridimensionare un oggetto scorso sotto le righe bloccate lo sposta fra quelle (`engine-objects.ts`)
 - lieve · Due Fub aperti sullo stesso vault: lo stato di vista si legge dalla memoria (`viewstate.rs`), e un segnalibro aggiunto in uno può coprire quello dell'altro
 - lieve · Annullare una tabella diventata foglio mentre il foglio è cambiato mostra la sigla `host.vault.moved` (`jobs/porte_vault.rs` 254-259); i pesi della ricerca restano fermi fino alla riapertura se mancavano le impronte (`mount.rs` 812-827)
 - lieve · Importazione da Obsidian: un file di `.obsidian` illeggibile ferma tutto; valori di tipo sbagliato sovrascrivono quelli di Fub senza dirlo (`obsidian_import.rs` 436-474, 700-721); scheda di un collegamento: tempo quadratico su una pagina ostile (`link_card.rs` 451-475)
