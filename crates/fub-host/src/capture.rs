@@ -980,8 +980,23 @@ mod tests {
         MEANWHILE.with(|slot| *slot.borrow_mut() = Some(act));
     }
 
-    fn on_meanwhile(act: impl FnMut(Moment) + 'static) {
+    /// Prepara ciò che [`meanwhile`] farà succedere, finché vive ciò che torna:
+    /// va tenuto in una variabile dichiarata dopo l'host, così esce prima.
+    fn on_meanwhile(act: impl FnMut(Moment) + 'static) -> Prepared {
         MEANWHILE.with(|slot| *slot.borrow_mut() = Some(Box::new(act)));
+        Prepared
+    }
+
+    /// Svuota lo slot sullo stack del test, anche quando un controllo fallisce.
+    #[must_use = "lasciato cadere subito, il test non prepara niente"]
+    struct Prepared;
+
+    impl Drop for Prepared {
+        fn drop(&mut self) {
+            // Fuori dal prestito: con la chiusura può cadere un intero `Host`.
+            let act = MEANWHILE.with(|slot| slot.borrow_mut().take());
+            drop(act);
+        }
     }
 
     fn open_vault() -> (tempfile::TempDir, Arc<Host>) {
@@ -1008,12 +1023,33 @@ mod tests {
         }
     }
 
+    /// Ciò che un test prepara se ne va col test, anche se il test fallisce: un
+    /// `Host` rimasto nello slot si chiuderebbe alla fine del thread, dove su
+    /// Windows aspettare i suoi thread non finisce mai.
+    #[test]
+    fn what_a_test_prepared_lets_go_of_the_host() {
+        for fails in [false, true] {
+            let (_dir, host) = open_vault();
+            let left = Arc::downgrade(&host);
+            let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                let other = Arc::clone(&host);
+                let _act = on_meanwhile(move |_| {
+                    let _ = &other;
+                });
+                assert_eq!(Arc::strong_count(&host), 2);
+                assert!(!fails, "il test che fallisce");
+            }));
+            assert_eq!(ended.is_err(), fails);
+            assert!(left.upgrade().is_none(), "fallisce: {fails}");
+        }
+    }
+
     #[test]
     fn two_captures_on_a_new_daily_note_are_both_there() {
         let (_dir, host) = open_vault();
         let mut others = 1;
         let other = Arc::clone(&host);
-        on_meanwhile(move |moment| {
+        let _act = on_meanwhile(move |moment| {
             if moment == Moment::BeforeTheText && others > 0 {
                 others -= 1;
                 apply(&other, None, &daily("Seconda"), None).unwrap();
@@ -1031,7 +1067,7 @@ mod tests {
         let written = Rc::new(Cell::new(0));
         let (other, count) = (Arc::clone(&host), Rc::clone(&written));
         // Qualcuno scrive ogni volta, prima di lei: la cattura si arrende.
-        on_meanwhile(move |moment| {
+        let _act = on_meanwhile(move |moment| {
             if moment == Moment::BeforeTheText {
                 count.set(count.get() + 1);
                 apply(&other, None, &daily("Altra"), None).unwrap();
@@ -1059,7 +1095,7 @@ mod tests {
         )
         .unwrap();
         let other = Arc::clone(&host);
-        on_meanwhile(move |moment| {
+        let _act = on_meanwhile(move |moment| {
             if moment == Moment::BeforeTheNote {
                 apply(&other, None, &daily("Altra"), None).unwrap();
             }
@@ -1114,7 +1150,7 @@ mod tests {
             let doc = plan(&host, None, &wrong, None).unwrap();
             let path = dir.path().join(doc.as_str());
             let (file, mut commands) = (path.clone(), 0);
-            on_meanwhile(move |moment| {
+            let _act = on_meanwhile(move |moment| {
                 if moment == Moment::AfterACommand {
                     if commands == when {
                         let text = std::fs::read_to_string(&file).unwrap();
@@ -1147,7 +1183,7 @@ mod tests {
         host.open(camino::Utf8Path::from_path(dir.path()).unwrap())
             .unwrap();
         let resolved = plan(&host, None, &daily("Prima"), None).unwrap();
-        on_meanwhile(move |moment| {
+        let _act = on_meanwhile(move |moment| {
             if moment == Moment::BeforeTheNote {
                 clock.0.fetch_add(DAY, std::sync::atomic::Ordering::SeqCst);
             }
@@ -1162,7 +1198,7 @@ mod tests {
         let mut payload = daily("Prima");
         payload.target.mode = CaptureMode::Create;
         let other = Arc::clone(&host);
-        on_meanwhile(move |moment| {
+        let _act = on_meanwhile(move |moment| {
             if moment == Moment::BeforeTheNote {
                 other
                     .set_setting_for_user(
