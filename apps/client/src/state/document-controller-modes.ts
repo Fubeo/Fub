@@ -21,7 +21,7 @@ import { api } from "../host/ipc";
 import { renderPrint, resolvedReference } from "../host/query";
 import { type PaneMode, type ViewContext } from "../host/contract";
 import { linkPreference, markdownDestination, wikiPathCandidates, type LinkFormat, type LinkPreference } from "./note-links";
-import { emit } from "./store";
+import { emit, openVaultRoot, trackStateWrite } from "./store";
 import { syntaxForms } from "../host/query";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { dropPendingResume } from "./resume";
@@ -320,14 +320,17 @@ export async function toggleRecorder(r: Pane, doc: string): Promise<void> {
     return;
   }
   const surface = r.surface;
+  // Il vault di adesso: chi ne apre un altro mentre registra non ne sposta i pezzi.
+  const vault = openVaultRoot();
   try {
     const [attachment, { createViewStateCrashDeposit, mountRecorderSurface }] = await Promise.all([attachmentDeposit(doc), recorderPart.load()]);
     if (r.surface !== surface || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
     // Un secondo clic mentre il codice arrivava ha già aperto il registratore.
     if (r.disposeRecorder) return;
     r.disposeRecorder = mountRecorderSurface(view.recorderHost(r), {
-      staging: createViewStateCrashDeposit({ get: (key) => api.viewState(key), set: api.setViewState }),
+      staging: createViewStateCrashDeposit({ get: (key) => api.viewState(key, vault), set: (key, value) => api.setViewState(key, value, vault) }, vault),
       attachment,
+      finishing: (work) => void trackStateWrite(vault, work),
       onEmbed: (link) => {
         if (r.surface !== surface) throw new Error(t("errors.document.editor_closed"));
         insertAttachmentLinks(r, doc, [link]);

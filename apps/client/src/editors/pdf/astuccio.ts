@@ -11,7 +11,6 @@ import {
   setHandSide,
   setHandTool,
   toolStyleGroup,
-  type PdfToolId,
 } from "./hand";
 import type { PdfModeId, PdfViewState } from "./state";
 import { tintColor } from "./marks";
@@ -22,6 +21,7 @@ import { clearSelection, deleteSelection, disposeSelection, escapeSelection, dow
 import { down as shapesDown } from "./tools/shapes";
 import { closeNote, installNoteClicks, leaveNotes, noteIsOpen, down as noteDown } from "./notes";
 import { goToPage } from "./pages";
+import { toolOfKey } from "./tool-keys";
 import { zoomTo } from "./zoom";
 import { readSavedPens } from "../../state/saved-pens";
 import { saveHandPen, savedForHand, unsavePen, useSavedPen } from "./saved-pens";
@@ -219,24 +219,6 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   life.add(() => state.els.scroll.removeEventListener("pointerdown", onPointerDown));
 
   // Scorciatoie tastiera in modalità Modifica (`pdkKey`)
-  const KEY_TO_TOOL: Readonly<Record<string, PdfToolId>> = {
-    v: "select",
-    h: "hand",
-    z: "zoom",
-    p: "pen",
-    e: "eraser",
-    r: "rect",
-    o: "ellipse",
-    l: "line",
-    n: "note",
-    c: "cover",
-  };
-  const SHIFT_KEY_TO_TOOL: Readonly<Record<string, PdfToolId>> = {
-    p: "hi",
-    v: "lasso",
-    l: "arrow",
-  };
-
   const onKeyDown = (e: KeyboardEvent): void => {
     if (state.doc.state !== "ready") return;
     if (e.key === "Escape" && noteIsOpen(state)) {
@@ -273,7 +255,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
       if (deleteSelection(state)) e.preventDefault();
       return;
     }
-    const mapped = e.shiftKey ? SHIFT_KEY_TO_TOOL[low] : KEY_TO_TOOL[low];
+    const mapped = toolOfKey(e.key, e.shiftKey);
     if (mapped) {
       e.preventDefault();
       setHandTool(mapped);

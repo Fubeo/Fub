@@ -1,7 +1,7 @@
 // La «mano» condivisa dell'astuccio PDF: una sola per tutti i fogli aperti (T19).
 // Portata da `PDF_HAND` di `PLAN-ui/src/pdf-tools.js` (riga 16), persistita in `pdf.hand`.
 import { api } from "../../host/ipc";
-import type { PenId } from "../../ink/pens";
+import { isPenId, MAX_PEN_SIZE, MIN_PEN_SIZE, PENS, type PenId } from "../../ink/pens";
 import type { Teardown } from "../../ui/lifetime";
 import type { PdfNoteColorIt } from "./annotations";
 
@@ -69,6 +69,10 @@ const VALID_TOOLS: ReadonlySet<string> = new Set([
 const VALID_SIDES: ReadonlySet<string> = new Set(["sinistra", "basso", "destra"]);
 const VALID_NOTES: ReadonlySet<string> = new Set(["giallo", "menta", "rosa", "azzurro", "lilla", "pesca"]);
 
+const isColor = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+const isSize = (value: unknown): value is number =>
+  typeof value === "number" && value >= MIN_PEN_SIZE && value <= MAX_PEN_SIZE;
+
 const listeners = new Set<() => void>();
 let loaded = false;
 
@@ -104,23 +108,38 @@ export function setHandSide(side: PdfDockSide): void {
   notifyHandChange();
 }
 
+/// Rilegge la mano salvata. Ogni valore si controlla da solo, e uno cambiato
+/// mentre la lettura era in volo resta quello di chi l'ha scelto.
 export async function loadPdfHand(): Promise<void> {
   if (loaded) return;
   loaded = true;
+  const before = structuredClone(PDF_HAND);
   try {
     const raw = await api.viewState<unknown>(PDF_HAND_KEY);
     if (typeof raw !== "string") return;
-    const parsed = JSON.parse(raw) as Partial<PdfHandState>;
-    if (parsed.tool && VALID_TOOLS.has(parsed.tool)) PDF_HAND.tool = parsed.tool;
-    if (parsed.nav === "hand" || parsed.nav === "zoom") PDF_HAND.nav = parsed.nav;
-    if (parsed.shape === "rect" || parsed.shape === "ellipse" || parsed.shape === "line" || parsed.shape === "arrow") {
-      PDF_HAND.shape = parsed.shape;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return;
+    const saved = parsed as Record<keyof PdfHandState, unknown>;
+    const chosen = JSON.stringify(before) !== JSON.stringify(PDF_HAND);
+    const take = <T extends object, K extends keyof T>(now: T, was: T, from: unknown, key: K, ok: (value: unknown) => boolean): void => {
+      const value = (from as Partial<Record<K, unknown>> | null | undefined)?.[key];
+      if (now[key] === was[key] && ok(value)) now[key] = value as T[K];
+    };
+    take(PDF_HAND, before, saved, "tool", (v) => VALID_TOOLS.has(v as string));
+    take(PDF_HAND, before, saved, "nav", (v) => v === "hand" || v === "zoom");
+    take(PDF_HAND, before, saved, "shape", (v) => v === "rect" || v === "ellipse" || v === "line" || v === "arrow");
+    take(PDF_HAND, before, saved, "side", (v) => VALID_SIDES.has(v as string));
+    take(PDF_HAND, before, saved, "penKind", (v) => typeof v === "string" && isPenId(v) && PENS[v].tool === "pen");
+    const style = saved.style as Partial<Record<PdfStyleGroup, unknown>> | null | undefined;
+    for (const g of ["pen", "hi", "shape"] as const) {
+      take(PDF_HAND.style[g], before.style[g], style?.[g], "c", isColor);
+      take(PDF_HAND.style[g], before.style[g], style?.[g], "s", isSize);
     }
-    if (parsed.side && VALID_SIDES.has(parsed.side)) PDF_HAND.side = parsed.side;
-    if (parsed.style?.note?.c && VALID_NOTES.has(parsed.style.note.c)) {
-      PDF_HAND.style.note.c = parsed.style.note.c;
-    }
-    for (const listener of [...listeners]) listener();
+    take(PDF_HAND.style.note, before.style.note, style?.note, "c", (v) => VALID_NOTES.has(v as string));
+    take(PDF_HAND.style.cover, before.style.cover, style?.cover, "c", (v) => v === "carta" || isColor(v));
+    // La scelta arrivata prima ha salvato gli altri valori di serie: si riscrivono i suoi.
+    if (chosen) notifyHandChange();
+    else for (const listener of [...listeners]) listener();
   } catch {
     // Stato salvato illeggibile: restano i valori del prototipo
   }

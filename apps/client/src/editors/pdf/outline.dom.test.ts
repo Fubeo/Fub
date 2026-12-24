@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
 import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle } from "./doc";
@@ -225,6 +226,31 @@ describe("editors/pdf/outline (T15 riquadri del margine)", () => {
 
     stopOl();
     stopInfo();
+    life.close();
+    view.destroy();
+  });
+
+  it("in un indice fuori ordine vale la voce più vicina sopra la pagina, e finché si legge non dice «nessun indice»", async () => {
+    const rows = [
+      { title: "Appendice", page: 10, depth: 0 },
+      { title: "Capitolo", page: 3, depth: 0 },
+    ];
+    expect(activeOutlineIndex(rows, 4)).toBe(1);
+    expect(activeOutlineIndex(rows, 11)).toBe(0);
+
+    const hostEl = document.createElement("div");
+    document.body.append(hostEl);
+    let answer = (_items: PdfOutlineItem[]): void => {};
+    const doc: PdfDoc = { ...makeDoc([[595, 842]], []), outline: () => new Promise((resolve) => (answer = resolve)) };
+    const view = mountPdfView(hostEl, { title: "a.pdf", documentId: "a.pdf", doc, annotations: null, openExternal: null, retry: () => {} });
+    const life = openLifetime();
+    const panel = createPdfPanels({ getState: () => view.state, onReady: () => () => {} }, life).list()[0]!;
+    const { host } = wrapBox(panel.id);
+    const stop = panel.mount(host);
+    expect(host.textContent).toContain(t("pdf.box.loading"));
+    answer([]);
+    await vi.waitFor(() => expect(host.textContent).toContain(t("pdf.box.outline.empty")));
+    if (typeof stop === "function") stop();
     life.close();
     view.destroy();
   });

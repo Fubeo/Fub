@@ -182,6 +182,8 @@ function appendPaperControls(pop: HTMLElement): void {
 export function holdPaper(life: Lifetime): void {
   holders += 1;
   if (holders === 1) {
+    // Senza nessuno che la tenesse il tema può essere cambiato senza dirlo.
+    cachedTone = null;
     if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
       const mo = new MutationObserver(() => retoneAll());
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

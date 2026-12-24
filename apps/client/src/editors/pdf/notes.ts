@@ -8,6 +8,7 @@ import { notify } from "../../ui/notify";
 import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
 import { notifyHandChange, PDF_HAND } from "./hand";
 import { pageX } from "./layout";
+import { goToPage } from "./pages";
 import type { Lifetime } from "../../ui/lifetime";
 import { declareField } from "../../state/open-fields";
 import type { PdfViewState } from "./state";
@@ -111,6 +112,23 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+/// Un segno così lontano dalla finestra che il suo foglietto non ha più dove stare.
+function isFar(state: PdfViewState, y: number, zp: number): boolean {
+  const ch = state.ch || state.els.stage.clientHeight || 600;
+  return y + PDF_NOTE * zp < -ch * 0.5 || y > ch * 1.5;
+}
+
+/// Porta in vista la pagina di un segno lontano, o il suo foglietto si
+/// richiuderebbe appena aperto.
+function bringNear(state: PdfViewState, page: number, id: string): void {
+  const box = state.layout.pages[page - 1];
+  const size = state.doc.pages[page - 1];
+  const mark = state.annotations?.store.items(page).find((m) => m.id === id);
+  if (!box || !size?.[0] || !mark) return;
+  const zp = box.width / size[0];
+  if (isFar(state, box.top + (mark.y ?? 0) * zp - state.els.scroll.scrollTop, zp)) goToPage(state, page, mark.y ?? 0);
+}
+
 function placeNote(state: PdfViewState, open: OpenNoteState): void {
   const store = state.annotations?.store;
   const mark = store?.items(open.page1Based).find((m) => m.id === open.id);
@@ -127,7 +145,7 @@ function placeNote(state: PdfViewState, open: OpenNoteState): void {
   const y = box.top + (mark.y ?? 0) * zp - state.els.scroll.scrollTop;
   const ch = state.ch || state.els.stage.clientHeight || 600;
   const cw = state.cw || state.els.stage.clientWidth || 800;
-  if (y + PDF_NOTE * zp < -ch * 0.5 || y > ch * 1.5) {
+  if (isFar(state, y, zp)) {
     closeNote(state, false);
     return;
   }
@@ -211,6 +229,7 @@ function declareNotes(state: PdfViewState, life: Lifetime): void {
           continue;
         }
         if (await saveDraft(state, id, draft)) continue;
+        bringNear(state, draft.page, id);
         openNote(state, draft.page, id, draft.fresh);
         const open = OPEN_NOTES.get(state);
         if (open) {

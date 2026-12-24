@@ -241,8 +241,29 @@ describe("la linea del tempo nella superficie", () => {
       const said = notified[notified.length - 1]!;
       expect(said).toMatchObject({ message: "«Mostra» spostata: 15 agosto 2026 → 23 agosto 2026.", action: { label: "Annulla" } });
       said.action!.run();
-      await vi.waitFor(() => expect(files.get("Mostra.md")!.text).toBe("---\ninizio: 2026-08-12\nfine: 2026-08-20\n---\n# Mostra\n"));
-      expect(invokeCommand.mock.calls.filter(([command]) => command === COMMANDS.undo)).toHaveLength(2);
+      await vi.waitFor(() => expect(files.get("Mostra.md")!.text).toBe('---\ninizio: "2026-08-12"\nfine: "2026-08-20"\n---\n# Mostra\n'));
+      // Riscrive le sue date: l'annulla del vault disferebbe l'ultima cosa fatta da chiunque.
+      expect(invokeCommand).not.toHaveBeenCalledWith(COMMANDS.undo);
+      await vi.waitFor(() => expect(notified[notified.length - 1]!.message).toBe("«Mostra» è tornata dov'era."));
+    } finally { done(); }
+  });
+
+  it("«Annulla» non disfa ciò che si è scritto dopo: se una delle date è cambiata lo dice e non tocca niente", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, files, invokeCommand, done } = mount(NOTES);
+    try {
+      await ready(host);
+      sized(host);
+      drag(bar(host, "Mostra.md"), 55, 85);
+      await vi.waitFor(() => expect(notified[notified.length - 1]?.action).toBeDefined());
+      const undo = notified[notified.length - 1]!.action!;
+      // La fine cambia dopo lo spostamento: la prima data, già rimessa, torna quella spostata.
+      const now = '---\ninizio: "2026-08-15"\nfine: 2026-09-01\n---\n# Mostra\n';
+      files.get("Mostra.md")!.text = now;
+      undo.run();
+      await vi.waitFor(() => expect(notified[notified.length - 1]).toMatchObject({ tone: "guasto", message: "«Mostra» è cambiata dopo lo spostamento: «Annulla» non l'ha toccata." }));
+      expect(files.get("Mostra.md")!.text).toBe(now);
+      expect(invokeCommand).not.toHaveBeenCalledWith(COMMANDS.undo);
     } finally { done(); }
   });
 
@@ -273,7 +294,8 @@ describe("la linea del tempo nella superficie", () => {
       sized(host);
       drag(bar(host, "Mostra.md"), 55, 85);
       await vi.waitFor(() => expect(host.querySelector(".base-status")!.textContent).toContain("è cambiata mentre la spostavi"));
-      expect(files.get("Mostra.md")!.text).toBe("---\ninizio: 2026-08-12\nfine: 2026-08-20\n---\n# Mostra\n");
+      // La data di prima è riscritta, non annullata: fra virgolette, come ogni data spostata.
+      expect(files.get("Mostra.md")!.text).toBe('---\ninizio: "2026-08-12"\nfine: 2026-08-20\n---\n# Mostra\n');
       expect(bar(host, "Mostra.md").textContent).toBe("12 ago → 20 ago");
     } finally { done(); }
   });

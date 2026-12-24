@@ -40,6 +40,8 @@ export interface PdfPageRec {
   px: number;
   pose: string;
   dead: boolean;
+  /// I segni sono cambiati mentre la pagina era da parte: si ridisegnano quando torna.
+  stale: boolean;
 }
 
 export interface PdfViewEventMap {

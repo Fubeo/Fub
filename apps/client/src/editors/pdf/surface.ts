@@ -1,6 +1,6 @@
 // Superficie EditorSurface della nuova vista PDF nella cornice (T5, T12).
 import { t } from "../../i18n/strings";
-import { openLifetime } from "../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { lazyPart } from "../../ui/lazy-part";
 import type {
   EditorSurface,
@@ -108,6 +108,8 @@ export function mountPdfSurface(
   let active = true;
   let doc: PdfDoc | null = null;
   let view: PdfViewHandle | null = null;
+  // Ciò che ascolta la vista montata: se la vista si rifà, se ne va con lei.
+  let viewLife: Lifetime | null = null;
   let pdfStatus: SurfaceStatus | null = null;
   let annotations: PdfAnnotationSession | null = null;
   // Le misure delle pagine restano a vista chiusa: un segno che aspettava il suo
@@ -150,11 +152,20 @@ export function mountPdfSurface(
   type ViewModule = Awaited<ReturnType<typeof pdfViewModule.load>>;
 
   /// Mette `nextDoc` nella vista (la monta la prima volta) e libera quello di prima.
-  function present(mod: ViewModule, nextDoc: PdfDoc, prevDoc: PdfDoc | null): void {
-    if (view) {
+  function present(mod: ViewModule, nextDoc: PdfDoc): void {
+    const prevDoc = doc;
+    doc = nextDoc;
+    if (view && view.state.annotations === annotations) {
       view.setDoc(nextDoc);
-      prevDoc?.release();
     } else {
+      // Gli strumenti e i segni si legano alle annotazioni quando la vista
+      // nasce: una nata senza (la prima lettura fallita) si rifà.
+      const hadFocus = view !== null && root.contains(document.activeElement);
+      if (view?.state.laid) wantedPage = view.state.cur + 1;
+      view?.destroy();
+      viewLife?.close();
+      const mountedLife = openLifetime();
+      viewLife = mountedLife;
       view = mod.mountPdfView(root, {
         title,
         documentId: bareId,
@@ -165,9 +176,9 @@ export function mountPdfSurface(
         initialPage: wantedPage,
       });
       view.setMode(currentMode);
-      pdfStatus = createPdfStatus(view.state, null, life);
-      life.add(pdfStatus.subscribe(emitStatus));
-      life.add(
+      pdfStatus = createPdfStatus(view.state, null, mountedLife);
+      mountedLife.add(pdfStatus.subscribe(emitStatus));
+      mountedLife.add(
         view.state.onEvent("page", () => {
           emitPages();
           if (!followingScroll) {
@@ -175,11 +186,13 @@ export function mountPdfSurface(
           }
         }),
       );
-      life.add(view.state.onEvent("state", emitPages));
-      life.add(view.state.onEvent("layout", emitPages));
+      mountedLife.add(view.state.onEvent("state", emitPages));
+      mountedLife.add(view.state.onEvent("layout", emitPages));
       // La pagina al bordo basso cambia anche senza che cambi quella corrente.
-      life.listen(view.state.els.scroll, "scroll", emitPages, { passive: true });
+      mountedLife.listen(view.state.els.scroll, "scroll", emitPages, { passive: true });
+      if (hadFocus) view.focus();
     }
+    prevDoc?.release();
     emitStatus();
     emitPages();
     emitViewReady();
@@ -193,9 +206,7 @@ export function mountPdfSurface(
       (mod) => {
         if (!active || gen !== loadGen) return;
         const nextDoc = openPdfDoc(bareId, () => Promise.reject(error instanceof Error ? error : new Error(String(error))));
-        const prevDoc = doc;
-        doc = nextDoc;
-        present(mod, nextDoc, prevDoc);
+        present(mod, nextDoc);
       },
       () => {},
     );
@@ -228,8 +239,13 @@ export function mountPdfSurface(
         nextDoc.release();
         return;
       }
-      const prevDoc = doc;
-      doc = nextDoc;
+      // A metà di un salvataggio il file si legge ma non è un PDF: le pagine
+      // buone restano, il prossimo cambio sul disco riprova. Uno che ora chiede
+      // la password è invece un file intero, e la chiede.
+      if (changed && doc?.state === "ready" && nextDoc.state === "failed") {
+        nextDoc.release();
+        return;
+      }
 
       if (!annotations && (deps.annotationHost || deps.annotations)) {
         const initialSource = deps.annotations
@@ -249,17 +265,19 @@ export function mountPdfSurface(
           });
           annotations.store.setLocked(locked);
           await annotations.open().catch(() => {});
+          // Prima di lasciare il posto a una lettura più nuova: quella trova la
+          // sessione già aperta, e nessuno lo direbbe più.
+          if (active) announceStoreNotices(annotations.store.notices());
           if (!active || gen !== loadGen) {
-            annotations.dispose();
-            annotations = null;
+            // La sessione resta alla lettura che ha preso il posto di questa;
+            // a superficie chiusa l'ha già sciolta `destroy`.
             nextDoc.release();
             return;
           }
-          announceStoreNotices(annotations.store.notices());
         }
       }
 
-      present(mod, nextDoc, prevDoc);
+      present(mod, nextDoc);
     } catch (error) {
       if (!active || gen !== loadGen || (changed && view)) return;
       // Il file non si legge: la vista lo dice, con «Riprova», invece di
@@ -427,6 +445,7 @@ export function mountPdfSurface(
       loadGen += 1;
       view?.destroy();
       view = null;
+      viewLife?.close();
       sizes = doc?.pages ?? [];
       doc?.release();
       doc = null;

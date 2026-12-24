@@ -34,11 +34,12 @@ la nota. Al rilascio Fub riscrive le date nella nota con
 `note.property.set`, una proprietà per volta e col valore letto come
 confronto: se la nota è cambiata mentre la si trascinava non si scrive
 niente, sotto la barra resta il perché, e la vista la rilegge com'è. Se la
-seconda scrittura non riesce, la prima si annulla, così una barra non resta
-mai a metà. La data resta della sua specie, come nel
+seconda scrittura non riesce, la prima data torna quella di prima; se intanto
+qualcuno l'ha cambiata non si tocca, e l'avviso dice che la nota si è spostata
+a metà e perché. La data resta della sua specie, come nel
 [calendario](bases-calendar.md): una data con l'ora tiene l'ora, i minuti e il
-fuso. L'avviso dice le date nuove e ha «Annulla», che annulla tutte e due le
-scritture.
+fuso. L'avviso dice le date nuove e ha «Annulla», che rimette tutte e due le
+date di prima; se intanto una è cambiata non tocca niente e lo dice.
 
 Non si spostano le note in sola lettura, quelle che non sono Markdown, le date
 che sono `file.*` o formule, e i valori che non sono date: la barra resta, ma

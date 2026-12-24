@@ -130,4 +130,10 @@ describe("editors/pdf/annotation-session", () => {
     expect(ro.store.writable()).toBe(false);
     ro.dispose();
   });
+
+  it.each(["R&D.pdf", "R&amp;D #2.pdf", "100% vero?.pdf", "l'atto \"unico\".pdf"])("un PDF mai annotato di nome %s si può annotare", (name) => {
+    const session = createAnnotationSession({ pdfId: `Atti/${name}`, host: makeFakeHost().host });
+    expect(session.store.writable()).toBe(true);
+    expect(session.store.notices()).toEqual([]);
+  });
 });

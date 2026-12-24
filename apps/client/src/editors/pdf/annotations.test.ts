@@ -212,4 +212,20 @@ describe("editors/pdf/annotations", () => {
     expect(store.count()).toBe(0);
     expect(store.canUndo()).toBe(false);
   });
+
+  it("se il file non prende il foglietto finito, resta quello di prima col suo passo", () => {
+    let commits = 0;
+    const store = createAnnotationStore({
+      source: EMPTY_FUBANN, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842],
+      // Posa, toglie, e al rimettere dice di no.
+      onCommit: () => (++commits === 3 ? {} : null),
+    });
+    const nota = store.add(3, { k: "note", c: "rosa", x: 10, y: 10, text: "prima" })!;
+    expect(store.complete(3, nota.id, { text: "Ciao" })).toBe(false);
+    expect(store.items(3)).toMatchObject([{ id: nota.id, text: "prima", c: "rosa" }]);
+    // Il passo d'annulla è ancora quello della posa, e un altro tentativo riesce.
+    expect(store.complete(3, nota.id, { text: "Ciao" })).toBe(true);
+    expect(store.undo()).toBe(true);
+    expect(store.count()).toBe(0);
+  });
 });

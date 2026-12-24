@@ -15,7 +15,7 @@ vi.mock("../../ui/notify", () => ({
 }));
 
 type Kind = "table" | "kanban" | "calendar" | "timeline";
-interface Note { doc: string; stato: string; inizio: string; fine: string; visto: boolean }
+interface Note { doc: string; stato: string; inizio: string; fine: string; visto: boolean; /** La proprietà `stato` com'è letta, se non è un testo. */ raw?: unknown }
 
 // Una data del core: `{ year, month, day, time }`, senza ora.
 const dateValue = (day: string) => {
@@ -26,14 +26,14 @@ const dateValue = (day: string) => {
 // Il core finto: `plan` e `derive` per la vista chiesta, `mutate` che si può
 // tenere ferma finché la prova non la lascia rispondere, e `note.property.set`
 // con la CAS sul valore letto, come il core.
-function mount(kind: Kind) {
+function mount(kind: Kind, lanes: string[] | null = null) {
   const today = localDay();
   const notes: Note[] = [
     { doc: "Opere/Nebbia.md", stato: "Arrivata", inizio: today, fine: addDays(today, 2), visto: false },
     { doc: "Opere/Campo.md", stato: "In prestito", inizio: addDays(today, 3), fine: addDays(today, 4), visto: false },
   ];
   const props = (note: Note) => [
-    { key: "stato", value: { kind: "text", value: note.stato } },
+    { key: "stato", value: note.raw ?? { kind: "text", value: note.stato } },
     { key: "inizio", value: dateValue(note.inizio) },
     { key: "fine", value: dateValue(note.fine) },
     { key: "visto", value: { kind: "bool", value: note.visto } },
@@ -75,14 +75,14 @@ function mount(kind: Kind) {
     const note = notes.find((each) => each.doc === args.doc)!;
     const key = args.key as "stato" | "inizio" | "fine" | "visto";
     const expected = JSON.parse(args.expected as string) as { value?: unknown };
-    const current = key === "stato" ? { kind: "text", value: note.stato } : key === "visto" ? { kind: "bool", value: note.visto } : dateValue(note[key]);
+    const current = key === "stato" ? note.raw ?? { kind: "text", value: note.stato } : key === "visto" ? { kind: "bool", value: note.visto } : dateValue(note[key]);
     if (JSON.stringify(expected.value) !== JSON.stringify(current)) throw { kind: "conflict", message: "La nota è cambiata: riprova." };
     if (key === "visto") note.visto = JSON.parse(args.value as string) as boolean;
     else note[key] = JSON.parse(args.value as string) as string;
     return { undo: { label: "Annulla la proprietà" } };
   });
   const surface = mountBaseSurface("base", { paneId: "base-scritture", documentId: "Opere.base", parent: host }, {
-    queryIndex, invokeCommand, viewState: async () => null, setViewState: async () => {},
+    queryIndex, invokeCommand, viewState: async <T,>(key: string) => (key.includes("lane") ? lanes : null) as T | null, setViewState: async () => {},
     onOpenDocument: () => {}, revision: () => "r1",
   });
   surface.buffer.setDoc(`views:\n  - {name: Vista, type: ${kind}}\n`);
@@ -222,6 +222,73 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
     } finally { close(); }
   });
 
+  it("la colonna non prende il nome di una che la ricerca nasconde: non si fondono", async () => {
+    const { host, notes, invokeCommand, close } = mount("kanban");
+    try {
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-kanban .base-kanban-card[data-doc]").length).toBe(2));
+      const search = host.querySelector<HTMLInputElement>("input.base-search")!;
+      search.value = "Nebbia";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-kanban .base-kanban-card[data-doc]").length).toBe(1));
+      [...host.querySelectorAll<HTMLButtonElement>(".base-kanban button")].find((each) => each.textContent === "Rinomina la colonna")!.click();
+      const input = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Rinomina Arrivata"]')!;
+      input.value = "In prestito";
+      press(input, { key: "Enter" });
+      await vi.waitFor(() => expect(host.textContent).toContain("Serve un nome di colonna nuovo"));
+      expect(invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
+      expect(notes[0]!.stato).toBe("Arrivata");
+    } finally { close(); }
+  });
+
+  it("oltre 128 colonne aggiunte la Base lo dice, e il nome scritto resta", async () => {
+    const { host, notes, invokeCommand, close } = mount("kanban", Array.from({ length: 128 }, (_, index) => `c${index}`));
+    try {
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-kanban .base-kanban-card[data-doc]").length).toBe(2));
+      const add = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Crea una colonna"]')!;
+      add.value = "Una di troppo";
+      press(add, { key: "Enter" });
+      await vi.waitFor(() => expect(host.textContent).toContain("Questa bacheca ha già 128 colonne aggiunte a mano"));
+      expect(host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Crea una colonna"]')!.value).toBe("Una di troppo");
+      [...host.querySelectorAll<HTMLButtonElement>(".base-kanban button")].find((each) => each.textContent === "Rinomina la colonna")!.click();
+      const input = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Rinomina Arrivata"]')!;
+      input.value = "Esposta";
+      press(input, { key: "Enter" });
+      await vi.waitFor(() => expect(notified.concat({ message: host.textContent! }).some((each) => each.message.includes("Questa bacheca ha già 128"))).toBe(true));
+      expect(invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
+      expect(notes[0]!.stato).toBe("Arrivata");
+    } finally { close(); }
+  });
+
+  it("la colonna di un elenco resta un elenco, e quella di un link non si rinomina: niente è scritto in nessuna nota", async () => {
+    const { host, notes, invokeCommand, release, close } = mount("kanban");
+    try {
+      const rename = async (from: string, to: string) => {
+        await vi.waitFor(() => expect(host.querySelector(`.base-kanban-column[data-group="${from}"]`)).not.toBeNull());
+        [...host.querySelectorAll<HTMLButtonElement>(`.base-kanban-column[data-group="${from}"] button`)].find((each) => each.textContent === "Rinomina la colonna")!.click();
+        const input = host.querySelector<HTMLInputElement>(`.base-kanban input[aria-label="Rinomina ${from}"]`)!;
+        input.value = to;
+        press(input, { key: "Enter" });
+      };
+      const text = (value: string) => ({ kind: "text", value });
+      // La stessa corsia in due note: un testo, e un elenco che si legge uguale.
+      notes[0]!.stato = notes[1]!.stato = "a, b";
+      notes[1]!.raw = { kind: "list", value: [text("a"), text("b")] };
+      changed("Opere/Campo.md", "stato");
+      release();
+      await rename("a, b", "a, c");
+      const sent = () => invokeCommand.mock.calls.filter(([command]) => command === "note.property.set").map(([, args]) => [args!.doc, args!.value]);
+      await vi.waitFor(() => expect(sent()).toEqual([["Opere/Nebbia.md", '"a, c"'], ["Opere/Campo.md", '["a","c"]']]));
+      // Ora la seconda nota ha un link: la colonna non si rinomina, nemmeno per la prima.
+      notes[0]!.stato = notes[1]!.stato = "Dune";
+      notes[1]!.raw = { kind: "link", value: { kind: "wiki", value: { page: "Libri/Dune", heading: null, block: null } } };
+      changed("Opere/Campo.md", "stato");
+      await rename("Dune", "Arrakis");
+      await vi.waitFor(() => expect(host.textContent).toContain("La colonna «Dune» non può diventare «Arrakis»"));
+      expect(sent()).toHaveLength(2);
+      expect(notes[0]!.stato).toBe("Dune");
+    } finally { close(); }
+  });
+
   it("la nota spostata nel calendario si scrive anche se la Base si chiude nel frattempo", async () => {
     notified.length = 0;
     const { host, notes, today, release, mutating, close } = mount("calendar");
@@ -267,6 +334,26 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
     } finally { close(); }
   });
 
+  it("la barra spostata a metà non disfa l'operazione di un altro: rimette la data sua, e se non può lo dice", async () => {
+    notified.length = 0;
+    const { host, notes, today, invokeCommand, release, mutating, close } = mount("timeline");
+    try {
+      await vi.waitFor(() => expect(host.querySelector('.base-tl-row[data-doc="Opere/Nebbia.md"] .base-tl-track')).not.toBeNull());
+      // La seconda data non passa, e la prima intanto è di un altro.
+      const real = invokeCommand.getMockImplementation()!;
+      invokeCommand.mockImplementation(async (command, args = {}) => {
+        if (args.key === "fine") { notes[0]!.inizio = addDays(today, 5); throw { kind: "conflict", message: "La nota è cambiata: riprova." }; }
+        return real(command, args);
+      });
+      press(host.querySelector('.base-tl-row[data-doc="Opere/Nebbia.md"] .base-tl-track')!, { key: "ArrowRight", shiftKey: true });
+      await mutating;
+      release();
+      await vi.waitFor(() => expect(host.textContent).toContain("«Nebbia» si è spostata a metà"));
+      expect(notes[0]!.inizio).toBe(addDays(today, 5));
+      expect(invokeCommand).not.toHaveBeenCalledWith("vault.undo");
+    } finally { close(); }
+  });
+
   it("la barra che non si sposta a Base chiusa si disfa e lo dice con un avviso", async () => {
     notified.length = 0;
     const { host, notes, today, invokeCommand, release, mutating, close } = mount("timeline");
@@ -280,7 +367,8 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
       release();
       await vi.waitFor(() => expect(failures()).toHaveLength(1));
       expect(failures()[0]!.message).toBe("«Nebbia» non si è spostata: La nota è cambiata: riprova.");
-      expect(invokeCommand).toHaveBeenCalledWith("vault.undo");
+      expect(notes[0]!.inizio).toBe(today);
+      expect(invokeCommand).not.toHaveBeenCalledWith("vault.undo");
     } finally { close(); }
   });
 });

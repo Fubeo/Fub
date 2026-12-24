@@ -66,8 +66,9 @@ export interface PdfAnnotationSession {
 }
 
 const EMPTY_PLACEHOLDER = (pdfId: string): string => {
-  const name = pdfId.slice(pdfId.lastIndexOf("/") + 1);
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="${encodeURI(name)}"></svg>\n`;
+  // Come lo scrive il vault: un link percent-codificato, dentro un attributo XML.
+  const name = encodeURI(pdfId.slice(pdfId.lastIndexOf("/") + 1)).replace(/[#?]/g, encodeURIComponent).replace(/&/g, "&amp;");
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="${name}"></svg>\n`;
 };
 
 let surfaceSeq = 0;

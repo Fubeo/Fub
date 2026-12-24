@@ -39,6 +39,16 @@ sempre, anche vuote. Posare una scheda in «Sì» o «No» scrive `true` o `fals
 quel valore. Le corsie di una casella non si rinominano e la bacheca non ne
 aggiunge.
 
+Anche nelle altre bacheche una scheda posata prende il valore delle schede che
+stanno già nella corsia, della loro specie (un numero, un elenco, un link), e
+la corsia «∅» toglie la proprietà (`laneWrite`). Una corsia non si rinomina col
+nome di un'altra, nemmeno se la ricerca la nasconde. Il nome nuovo tiene la
+specie dei valori: «a, b» di un elenco diventa «a, c» come due voci; dove il
+nome non basta (un link, un oggetto, un numero che diventa parola) la corsia
+non si rinomina, lo si dice e nessuna nota è scritta (`laneRename`). La bacheca tiene al più
+128 corsie aggiunte a mano (`MAX_ADDED_LANES`): oltre, lo dice e non ne
+aggiunge.
+
 Ogni scheda mostra il titolo della nota come la Tabella (`noteTitle`: il nome
 del file senza cartella né `.md`); il percorso intero sta nel suggerimento.
 Le Schede e l'Elenco seguono la stessa regola.

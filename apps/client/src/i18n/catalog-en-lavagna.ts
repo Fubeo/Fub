@@ -1041,6 +1041,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "errors.recorder.no_encoder": "No supported audio encoder started: {reason}",
  "errors.recorder.staging": "The recording could not be staged: {reason}",
  "errors.recorder.stopped": "Recording stopped because microphone access or staging failed",
+ "errors.recorder.live": "The recording is still running: stop it first",
  "errors.recorder.empty": "Recording {id} has no recoverable audio",
  "errors.recorder.container": "Recording {id} has an unrecognized audio container",
  "errors.attachment.bad_name": "“{name}” is not a usable file name",

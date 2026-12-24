@@ -44,6 +44,19 @@ cambiata mentre scrivevi in “colonna”», con due scelte:
 Se la nota cambiata non è più nella vista (un filtro la esclude), l'avviso
 riporta il testo scritto, con «Copia il mio testo» al posto di «Mantieni».
 
+## La specie del valore
+
+Il testo scritto tiene la specie che la proprietà aveva: un numero resta un
+numero, un sì/no un sì/no, un elenco un elenco (di quella sola voce). Il tipo
+dichiarato nel registro vince su quello del valore. Un testo che somiglia a un
+numero resta testo, se la cella aveva un testo; e sopra un numero restano testo
+`007` e ciò che un numero non è. Una proprietà che è un oggetto YAML, o
+un elenco con dentro oggetti o altri elenchi, non si sostituisce con niente,
+nemmeno se il registro la dichiara di un altro tipo: la scrittura è rifiutata.
+Svuotarla resta possibile. La regola è del comando
+`note.property.set`, che riceve il valore letto (`keeping_kind` in
+`crates/fub-features/src/properties/commands.rs`).
+
 ## Esc e la chiusura
 
 Esc lascia perdere il testo e mostra il valore del disco. Chiudere la Base

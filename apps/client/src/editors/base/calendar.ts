@@ -46,6 +46,12 @@ export function calendarState(today: IsoDay): CalendarState {
   return { year, month, focus: today, chosen: null, expanded: new Set(), refocus: null };
 }
 
+/// Porta il calendario sul giorno `day`: il suo mese e il fuoco.
+export function goToDay(state: CalendarState, day: IsoDay): void {
+  const [year, month] = day.split("-").map(Number) as [number, number];
+  Object.assign(state, { year, month, focus: day });
+}
+
 /// Oggi, nel fuso di chi guarda.
 export function localDay(now: Date = new Date()): IsoDay {
   return isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
@@ -365,9 +371,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
   const focusDay = (day: IsoDay): void => {
     const [year, month] = day.split("-").map(Number) as [number, number];
     if (year !== state.year || month !== state.month) {
-      state.year = year;
-      state.month = month;
-      state.focus = day;
+      goToDay(state, day);
       state.refocus = "day";
       input.redraw();
       return;
@@ -402,7 +406,8 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
       const row = noteIn(day, key.target);
       if (!row || input.busy || !input.movable(row)) return;
       state.chosen = row.doc;
-      state.focus = to;
+      // Oltre la fine del mese il calendario segue la nota, come le frecce.
+      goToDay(state, to);
       state.refocus = "note";
       input.move(row, to);
       return;

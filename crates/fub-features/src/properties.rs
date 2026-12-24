@@ -129,6 +129,8 @@ const ADD_SUBMIT: &str = "add_submit";
 const ADD_SECTION: &str = "add_section";
 const REMOVE_LABEL: &str = "remove_label";
 const E_EMPTY_KEY: &str = "e_empty_key";
+/// Un testo al posto di una proprietà che è un oggetto YAML.
+const E_OBJECT: &str = "e_object";
 const AND_NO_NOTES: &str = "e_no_note";
 const E_YAML: &str = "e_yaml";
 const P_SET: &str = "p_set";

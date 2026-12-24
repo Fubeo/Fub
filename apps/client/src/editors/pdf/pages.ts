@@ -1,5 +1,6 @@
 // Ciclo di vita delle pagine vive e parcheggiate, richiesta tessere e scorrimento (T5).
 // Portato da `PLAN-ui/src/pdf-view.js` (righe 140-275).
+import { PDF_TILE_MAX_PX } from "./doc";
 import {
   anchorAt,
   layoutAround,
@@ -136,6 +137,7 @@ export function createPageRec(state: PdfViewState, index: number): PdfPageRec {
     px: 0,
     pose: "",
     dead: false,
+    stale: false,
   };
   renderPageMarks(state, rec);
   return rec;
@@ -177,9 +179,12 @@ export function requestPageTiles(state: PdfViewState, rec: PdfPageRec, visible: 
   const tone = state.tone;
   const PW = Math.max(1, Math.round(box.width * state.q));
   const PH = Math.max(1, Math.round(box.height * state.q));
-  const big = PW * PH > PDV.BASE;
-  const bw = big ? Math.max(1, Math.round(Math.sqrt((PDV.BASE * w) / h))) : PW;
-  const bh = big ? Math.max(1, Math.round((bw * h) / w)) : PH;
+  // Il fondo sta nell'area e nel lato che il lettore accetta: una pagina molto
+  // lunga (uno scontrino, un sito salvato) passa il lato prima dell'area.
+  const big = PW * PH > PDV.BASE || PW > PDF_TILE_MAX_PX || PH > PDF_TILE_MAX_PX;
+  const side = Math.min(PDF_TILE_MAX_PX, (PDF_TILE_MAX_PX * w) / h);
+  const bw = big ? Math.max(1, Math.round(Math.min(Math.sqrt((PDV.BASE * w) / h), side))) : PW;
+  const bh = big ? clamp(Math.round((bw * h) / w), 1, PDF_TILE_MAX_PX) : PH;
   const key = `${bw}x${bh}:${tone.key}`;
   const prio = visible ? 0 : 2;
 
@@ -332,6 +337,10 @@ export function syncPages(state: PdfViewState): void {
       else rec = createPageRec(state, i);
       state.pages.set(i, rec);
       state.els.space.append(rec.el);
+      if (rec.stale) {
+        rec.stale = false;
+        renderPageMarks(state, rec);
+      }
     }
     const box = state.layout.pages[i];
     const size = state.doc.pages[i];
@@ -353,7 +362,12 @@ export function syncPages(state: PdfViewState): void {
   trimPages(state);
 }
 
-export function layoutView(state: PdfViewState, anchor?: PdfAnchor | null): void {
+/// `at` è il punto della finestra sotto cui resta `anchor`; di serie il bordo alto, al centro.
+export function layoutView(
+  state: PdfViewState,
+  anchor?: PdfAnchor | null,
+  at?: { readonly x: number; readonly y: number },
+): void {
   if (!state.on || state.doc.state !== "ready") return;
   const sizes = pageSizesOf(state);
   if (sizes.length === 0) return;
@@ -383,7 +397,7 @@ export function layoutView(state: PdfViewState, anchor?: PdfAnchor | null): void
   state.keep = null;
 
   if (keep) {
-    const pos = layoutAround(next, keep, cw / 2, 0, cw);
+    const pos = layoutAround(next, keep, at?.x ?? cw / 2, at?.y ?? 0, cw);
     state.els.scroll.scrollLeft = Math.max(0, pos.scrollLeft);
     state.els.scroll.scrollTop = Math.max(0, pos.scrollTop);
   }

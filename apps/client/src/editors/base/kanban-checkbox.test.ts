@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import { mountBaseSurface, noteTitle } from "./surface";
-import { boardLanes, isCheckboxLane, laneDefault, laneLabel, laneWrite } from "./kanban-lanes";
+import { boardLanes, isCheckboxLane, laneDefault, laneLabel, laneRename, laneWrite } from "./kanban-lanes";
 import { closeContextMenu } from "../../ui/menu";
 import { NO_TYPES, parsePropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 import type { BaseRow } from "./data";
@@ -43,8 +43,49 @@ describe("le corsie di una casella", () => {
 
   it("il valore scritto e quello di una nota nuova: sì/no veri, «Vuoto» toglie; il testo resta testo", () => {
     expect([laneWrite("true", true), laneWrite("false", true), laneWrite("", true), laneWrite("true", false)]).toEqual(["true", "false", null, JSON.stringify("true")]);
-    expect([laneDefault("true", true), laneDefault("false", true), laneDefault("", true), laneDefault("", false)]).toEqual([true, false, undefined, ""]);
+    expect([laneDefault("true", true), laneDefault("false", true), laneDefault("", true), laneDefault("", false)]).toEqual([true, false, undefined, undefined]);
+    expect(laneWrite("", false)).toBeNull();
     expect([laneLabel("", false), laneLabel("Fatto", true)]).toEqual(["∅", "Fatto"]);
+  });
+});
+
+describe("le corsie che non sono testo", () => {
+  const kept = (doc: string, value: BaseRow["values"][string], property: unknown): BaseRow => ({ doc, values: { voce: value }, properties: { voce: property } });
+  const board = (rows: BaseRow[], remembered: string[] = []) => boardLanes({ types: NO_TYPES, key: "prop.voce", property: "voce", page: [], rows: rows.map((each) => ({ ...each, values: { "prop.voce": each.values.voce! } })), remembered });
+
+  it("una scheda e una nota nuova ricevono il valore delle schede della corsia, non il suo nome", () => {
+    const link = { kind: "link", value: { kind: "wiki", value: { page: "Libri/Dune", heading: null, block: null } } };
+    const { written, fresh } = board([
+      kept("a.md", { kind: "number", value: 3 }, { kind: "number", value: 3 }),
+      kept("b.md", { kind: "text", value: "007" }, { kind: "text", value: "007" }),
+      kept("c.md", { kind: "list", value: [{ kind: "text", value: "a" }, { kind: "text", value: "b" }] }, { kind: "list", value: [{ kind: "text", value: "a" }, { kind: "text", value: "b" }] }),
+      kept("d.md", { kind: "link", value: { target: "Dune" } } as never, link),
+    ]);
+    expect([written("3"), written("007"), written("a, b"), written("Dune"), written("")]).toEqual(["3", '"007"', '["a","b"]', '"[[Libri/Dune]]"', null]);
+    expect([fresh("3"), fresh("007"), fresh("")]).toEqual([3, "007", undefined]);
+  });
+
+  it("il nome nuovo di una corsia tiene la specie del valore; dove non può, niente", () => {
+    const text = (value: string) => ({ kind: "text", value });
+    const list = (...items: unknown[]) => ({ kind: "list", value: items });
+    const link = { kind: "link", value: { kind: "wiki", value: { page: "Libri/Dune", heading: null, block: null } } };
+    const day = { kind: "date", value: { year: 2026, month: 8, day: 12, time: null } };
+    const renamed = (value: unknown, next: string) => laneRename({ kind: "value", value }, next);
+    expect([
+      renamed(text("Arrivata"), "a, b"), renamed(list(text("a"), text("b")), "a, c"), renamed(list(text("a")), "x"),
+      renamed({ kind: "number", value: 3 }, "4"), renamed(day, "2026-08-20"), renamed({ kind: "unknown", value: 3 }, "tre"),
+    ]).toEqual(['"a, b"', '["a","c"]', '["x"]', "4", '"2026-08-20"', '"tre"']);
+    expect([
+      renamed(link, "Arrakis"), renamed(list(link), "Arrakis"), renamed(list(text("a"), link), "a, b"),
+      renamed(list(text("Rossi, Mario")), "Rossi"), renamed(list(text("a"), text("b")), "a,c"), renamed(list(text("a"), text("b")), "a, "),
+      renamed({ kind: "number", value: 3 }, "tre"), renamed({ kind: "number", value: 3 }, "007"), renamed(day, "domani"), renamed(day, "2026-02-31"),
+      renamed({ kind: "unknown", value: { x: 1 } }, "x"), renamed(list({ kind: "unknown", value: { a: 1 } }), "x"),
+    ]).toEqual(Array.from({ length: 12 }, () => null));
+  });
+
+  it("una corsia vuota di una bacheca di numeri è un numero, di testi resta testo", () => {
+    expect(board([kept("a.md", { kind: "number", value: 3 }, { kind: "number", value: 3 })], ["4"]).fresh("4")).toBe(4);
+    expect(board([kept("a.md", { kind: "text", value: "3" }, { kind: "text", value: "3" })], ["4"]).fresh("4")).toBe("4");
   });
 });
 

@@ -26,6 +26,9 @@ const NOTES = [
   { doc: "Opere/Campo.md", properties: [{ key: "stato", value: "In prestito" }, { key: "valore", value: 800.5 }] },
 ];
 
+/// Il valore come lo manda l'host, con la sua specie (`PropertyValue`): la nota di prova lo scrive nudo.
+const tagged = (value: unknown): unknown => typeof value === "string" ? { kind: "text", value } : typeof value === "number" ? { kind: "number", value } : value;
+
 const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOTES = NOTES, documentId = "Opere.base") => {
   let revision = 1;
   let notes = seed.map((note) => ({ ...note, properties: note.properties.map((each) => ({ ...each })) }));
@@ -35,7 +38,7 @@ const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOT
   const text = () => ["views:", ...views.flatMap((view) => [`  - name: ${view.name}`, `    type: ${view.type}`, ...Object.entries(view.keys).map(([key, value]) => `    ${key}: ${JSON.stringify(value)}`)]), ""].join("\n");
   const viewOf = (name: unknown) => views.find((view) => view.name === name) ?? views[0]!;
   const queryIndex = async (request: IndexQuery): Promise<IndexResult> => {
-    if (request.kind === "documents") return { kind: "documents", value: { offset: 0, total: notes.length, items: notes } };
+    if (request.kind === "documents") return { kind: "documents", value: { offset: 0, total: notes.length, items: notes.map(({ doc, properties }) => ({ doc, properties: properties.map(({ key, value }) => ({ key, value: tagged(value) })) })) } };
     const query = request.kind === "custom" ? request.query as { op: string; view?: string | null; edits?: { doc: string; key: string; expected: unknown; value: string }[] } : null;
     if (!query) throw new Error("unexpected query");
     if (query.op === "parse") return { kind: "custom", value: { views: views.map((view) => view.name), types: views.map((view) => view.type) } };

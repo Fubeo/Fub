@@ -31,7 +31,7 @@ un'altra app» e «Mostra nella cartella».
 
 Un PDF che cambia sul disco si rilegge da sé, e la vista resta alla pagina in
 cui era; se il file nuovo non si legge (tolto, o a metà di un salvataggio)
-restano le pagine di prima. Un PDF rovinato o incompleto lo dice, con
+restano le pagine di prima, con le loro annotazioni. Un PDF rovinato o incompleto lo dice, con
 «Riprova» e «Apri con un'altra app».
 
 Nel margine destro compaiono i tre riquadri del PDF: **Indice** (sommario
@@ -129,7 +129,8 @@ Se il PDF si blocca mentre un foglietto è aperto, il foglietto resta aperto con
 il testo scritto, ma diventa di sola lettura: colori e cestino si spengono.
 Quello che il file non ha preso (il PDF bloccato, o una scrittura rifiutata)
 non si perde chiudendo il foglietto: riaprendolo si legge il testo scritto, e
-dopo lo sblocco il foglietto riparte da lì e si salva alla chiusura. Il testo
+dopo lo sblocco il foglietto riparte da lì e si salva alla chiusura. Se è
+rimasto su un'altra pagina, la vista ci torna prima di riaprirlo. Il testo
 resta finché la vista del PDF è aperta. Chiudendola si scrive, se adesso si può;
 se non si può, o se intanto il foglietto è stato tolto (da un altro riquadro, o
 col suo file), un avviso ridice il testo intero e la ragione, una volta sola: si
