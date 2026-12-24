@@ -239,10 +239,12 @@ export type ConflictChoice = "mine" | "theirs";
 export type DocumentSessionEvent =
   | { kind: "changed"; id: string }
   | { kind: "saved"; id: string }
-  | { kind: "save-failed"; id: string; error: unknown; outcome: "conflitto" | "fallito" }
+  /// `left`: era l'ultimo testo di una sessione già chiusa, che non è né nel
+  /// file né in una bozza. Non riguarda la sessione che ha adesso il documento.
+  | { kind: "save-failed"; id: string; error: unknown; outcome: "conflitto" | "fallito"; left?: true }
   | { kind: "draft-blind"; id: string }
-  /// Dopo un `draft-blind`, la prima bozza che torna a scriversi: la rete
-  /// sotto il testo non salvato c'è di nuovo (`id` è la nota di quella bozza).
+  /// Dopo un `draft-blind`, ogni documento non salvato ha di nuovo la sua bozza
+  /// (`id` è l'ultimo tornato). Chi si salva o si chiude esce senza dirlo.
   | { kind: "draft-restored"; id: string }
   | { kind: "deletion-changed"; id: string; pending: boolean };
 
@@ -252,6 +254,7 @@ export type DocumentSessionEvent =
 /// del salvataggio, chiusura, eco, conflitto e rimozione da un posto solo, e
 /// gli eventi arrivano agli stessi ascoltatori. `null` dove `id` non è suo.
 export interface PackageCompanion {
+  /** `draft-blind` e `draft-restored` arrivano a ogni bozza: a dirli una volta sola è la collezione. */
   connect(emit: (event: DocumentSessionEvent) => void): void;
   has(id: string): boolean;
   isDirty(id: string): boolean;
@@ -272,6 +275,11 @@ export interface PackageCompanion {
   protectNow(): string[];
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;
   resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null;
+  /** Rilegge `id` se è pulito. */
+  reloadIfClean(id: string): Promise<ReloadResult> | null;
+  /** Il nome `id` è di un documento aperto, che una rinomina non può coprire. */
+  occupies(id: string): boolean;
+  /** Sposta la sessione; che `to` sia libero lo ha guardato chi chiama (`occupies`). */
   rename(from: string, to: string): void;
   /** Il file è sparito. Una promessa se il motore deve ancora qualcosa: si aspetta poco, e `lost` dice se non è arrivato. */
   removed(id: string): ExternalRemovalResult | Promise<ExternalRemovalResult> | null;

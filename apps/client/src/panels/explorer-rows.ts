@@ -4,7 +4,7 @@ import { pickFromList, promptText } from "../ui/dialogs";
 import { vaultFolders, folderContent, WITHOUT_PAGE } from "../host/query";
 import { chosenIcon, pageIcon } from "../state/page-icons";
 import { type VaultFolder } from "../host/contract";
-import { saveExpanded, state } from "../state/store";
+import { expandAfterGesture, state, treeGestureHolds, vaultVisit } from "../state/store";
 import { createFolder, handToSystem, openVaultRoot } from "../state/vault";
 import {
   childName,
@@ -444,6 +444,7 @@ async function pickMoveFolder(id: string): Promise<void> {
 /// `false` se non si è spostato niente perché chi sceglie ha annullato.
 export async function pickMoveFolders(ids: readonly string[]): Promise<boolean> {
   if (ids.length === 0) return false;
+  const visit = vaultVisit();
   // Un selettore con filtro e non un menu contestuale: le cartelle di un vault
   // vero sono centinaia, e un menu senza posizione né scorrimento non le regge.
   const folders = await vaultFolders(FOLDER_PICK);
@@ -469,10 +470,10 @@ export async function pickMoveFolders(ids: readonly string[]): Promise<boolean> 
   if (choice === null) return false;
   const notes: string[] = [];
   for (const id of ids) {
-    if (folderRowOf(id)) await moveFolderInto(id, choice);
+    if (folderRowOf(id)) await moveFolderInto(id, choice, visit);
     else notes.push(id);
   }
-  await moveNotesInto(notes, choice);
+  await moveNotesInto(notes, choice, visit);
   return true;
 }
 
@@ -483,13 +484,14 @@ export async function pickMoveFolders(ids: readonly string[]): Promise<boolean> 
 /// dialogo annullato, e la scelta torna.
 export async function groupIntoNewFolder(ids: readonly string[]): Promise<boolean> {
   if (ids.length === 0) return false;
+  const visit = vaultVisit();
   const homes = new Set(ids.map(parentOf));
   const parent = homes.size === 1 ? [...homes][0]! : (state.activeSpace ?? "");
   const name = (await promptText({
     title: t("explorer.selection.group"),
     label: parent ? t("explorer.selection.group_where", { folder: parent }) : t("explorer.selection.group_where_root"),
   }))?.trim();
-  if (!name) return false;
+  if (!name || !treeGestureHolds(visit)) return false;
   const wanted = parent ? `${parent}/${name}` : name;
   let made: string;
   try {
@@ -500,9 +502,8 @@ export async function groupIntoNewFolder(ids: readonly string[]): Promise<boolea
     notify(t("explorer.new_folder_failed", { folder: wanted, reason: errorText(e) }), "guasto");
     return false;
   }
-  for (const folder of [parent, made]) if (folder) state.expanded.add(folder);
-  saveExpanded();
-  await moveNotesInto(ids, made);
+  expandAfterGesture(visit, parent, made);
+  await moveNotesInto(ids, made, visit);
   await refreshFromKernel(true);
   return true;
 }

@@ -419,6 +419,22 @@ function pathFragment(path: string): string | null {
   return fragment === "" ? null : fragment;
 }
 
+/// La pagina che un percorso indica dentro il PDF `doc` (`#page=3`), se la indica.
+function pageOf(doc: string, path: string): { page: number } | undefined {
+  const fragment = pathFragment(path);
+  const page = fragment === null ? null : linkedPdfPage(doc, fragment);
+  return page === null ? undefined : { page };
+}
+
+/// Apre un percorso del vault scritto in un link (una scheda della lavagna, un
+/// disegno, un `[testo](file.pdf#page=3)`) al punto che indica.
+export async function openPath(path: string, from?: string): Promise<void> {
+  const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
+  if (!target) throw new Error(t("preview.target_missing"));
+  if (!await openDocument(target.doc, { gesture: true, ...pageOf(target.doc, path) })) return;
+  if (target.at) await reveal(target.doc, { span: target.at.span });
+}
+
 /// «Apri a lato» di un percorso del vault (il menu di una scheda della
 /// lavagna, T17; «Apri a lato per questo», T45): accanto, o nel riquadro
 /// vicino che lo mostra già, allo stesso punto. `#page=N` di un PDF arriva
@@ -429,10 +445,10 @@ export async function openPathBeside(path: string, from?: string): Promise<void>
   const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
   if (!target) throw new Error(t("preview.target_missing"));
   const fragment = pathFragment(path);
-  const page = fragment === null ? null : linkedPdfPage(target.doc, fragment);
-  if (!await openDocumentBeside(target.doc, "row", { reuse: true, ...(page === null ? {} : { page }) })) return;
+  const page = pageOf(target.doc, path);
+  if (!await openDocumentBeside(target.doc, "row", { reuse: true, ...page })) return;
   if (target.at) await reveal(target.doc, { span: target.at.span });
-  else if (fragment !== null && page === null && activeDoc() === target.doc) {
+  else if (fragment !== null && !page && activeDoc() === target.doc) {
     notify(t("document.reveal_unavailable", { doc: docTitle(target.doc) }), "info");
   }
 }

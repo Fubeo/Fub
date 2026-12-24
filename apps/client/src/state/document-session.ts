@@ -21,17 +21,14 @@ import { rejoinDrafts, type DraftBuffer, type DraftBufferStore, type Restored } 
 import { state as shellState, vaultVisit } from "./store";
 import { renameNote, renamedLinks, vaultArg } from "./vault";
 import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
-import { rebaseGridJournalText } from "./grid-journal";
-import { type InFlightWrite, inFlightWrite } from "./text-revision";
+import { type InFlightWrite, inFlightWrite, textRevision } from "./text-revision";
 import { newOpenKey } from "./open-key";
 import { type Closing, inTime, LEAVE_WAIT_MS, type HeldRefusal } from "./document-session-held";
 import { SessionSurfaces } from "./document-session-surfaces";
+import { BlindDrafts, chosenFile, ClosedWrites, copyBase, failDeletedRead, documentKey, ExpectedWrites, journalLeft, notLeft, baseAfterClose, type DraftOutcome, type DraftWork, type SessionHooks, type SessionListener, type SessionState } from "./document-session-parts";
+export { isDocumentDeletedDuringRead } from "./document-session-parts";
 
 const SAVE_MS = 400;
-/// Quanto vale l'annuncio di una scrittura di un comando (`expectWrite`): il
-/// suo evento arriva mentre il comando scrive, cioè subito. Oltre, l'annuncio
-/// non zittisce più niente.
-const EXPECTED_WRITE_MS = 10_000;
 /** La cadenza delle bozze: al più una ogni `DRAFT_MS` mentre si scrive. */
 export const DRAFT_MS = 1_000;
 
@@ -58,92 +55,10 @@ import type {
   DocumentSessionEvent,
   PackageCompanion,
 } from "./document-session-contract";
-export type {
-  DetachSurface,
-  DocumentSurface,
-  DocumentSurfaceUpdate,
-  SurfaceEdit,
-  SurfaceChangeResult,
-  DocumentSessionApi,
-  DocumentSurfaceDescriptor,
-  DocumentSurfaceSource,
-  DocumentSessionSnapshot,
-  ExternalChangeResult,
-  ReloadResult,
-  ConflictResolutionResult,
-  KeepDiscarded,
-  RenameResult,
-  DeletionResult,
-  CloseResult,
-  ExternalRemovalResult,
-  ConflictChoice,
-  DocumentSessionEvent,
-} from "./document-session-contract";
-
-/// La chiave di una bozza lasciata da una cancellazione da fuori.
-function removedDraftKey(id: string, vault: string | null): string {
-  return `${vault ?? ""}\u0000${id}`;
-}
-
-type SessionListener = (event: DocumentSessionEvent) => void | Promise<void>;
-
-type SessionHooks = {
-  emit(event: DocumentSessionEvent): void | Promise<void>;
-  /// Il testo della sessione è il giornale delle celle di una cartella
-  /// (`text_kind` `grid_journal`): salvarlo lo mette nei byte.
-  journal(): boolean;
-  draftSucceeded(id: string): void;
-  draftFailed(id: string): void;
-};
-
-interface SessionState {
-  text: string;
-  base: WriteBase;
-  dirty: boolean;
-  result: Outcome;
-  echoes: number;
-  suspended: boolean;
-  pendingDeletion: boolean;
-  lifecycle: "open" | "closed";
-}
-
-interface DraftWork {
-  readonly id: string;
-  readonly generation: number;
-  readonly promise: Promise<void>;
-}
-
-interface DraftOutcome {
-  readonly generation: number;
-  readonly succeeded: boolean;
-  /// La bozza ha dentro anche il testo tenuto dalle superfici. Falso quando una
-  /// non ha saputo dirlo: quel testo vive ancora soltanto nella pagina.
-  readonly whole: boolean;
-}
+export type * from "./document-session-contract";
 
 const OWNER_TOKEN = Symbol("DocumentSession owner");
 type OwnerToken = typeof OWNER_TOKEN;
-
-function copyBase(base: WriteBase): WriteBase {
-  return base.kind === "dictated"
-    ? { kind: "dictated" }
-    : { kind: "descends_from", value: base.value };
-}
-
-class DocumentDeletedDuringRead extends Error {
-  constructor(id: string) {
-    super(`document ${id} was deleted while it was loading`);
-    this.name = "DocumentDeletedDuringRead";
-  }
-}
-
-function failDeletedRead(id: string): never {
-  throw new DocumentDeletedDuringRead(id);
-}
-
-export function isDocumentDeletedDuringRead(error: unknown): boolean {
-  return error instanceof DocumentDeletedDuringRead;
-}
 
 /** The per-document owner. Its constructor is guarded by the collection token. */
 export class DocumentSession implements DraftBuffer {
@@ -155,6 +70,14 @@ export class DocumentSession implements DraftBuffer {
   /// è nella sessione e, per un giornale, le superfici hanno il testo
   /// riportato sui byte nuovi (`writing`).
   #writing: Promise<void> | null = null;
+  /// «Mantieni il mio testo» non ancora sul disco: la revisione da cui il testo discendeva.
+  #chosenOver: string | null = null;
+  /// Il testo copre un file che c'era, anche se non si sa da quale versione discenda.
+  #existed = false;
+  /// Il file della scelta, letto se la sua scrittura ha dovuto aspettare (`baseAfterClose`).
+  #chosenFile: Promise<string | null> | null = null;
+  /// Chiusa da una rimozione o da uno scarto: del suo testo ha già deciso chi l'ha chiusa.
+  #left = false;
   /// La coda delle bozze, separata da quella del file (#485): una bozza parte
   /// anche mentre una scrittura lenta è in volo, con la base che quella
   /// scrittura conosce, così un crash in quei secondi ha comunque il testo.
@@ -411,6 +334,8 @@ export class DocumentSession implements DraftBuffer {
     this.#state.base = base === null ? { kind: "dictated" } : copyBase(base);
     this.#state.dirty = true;
     this.#state.result = base === null ? "conflitto" : "ok";
+    this.#chosenOver = null;
+    this.#existed = base === null;
     // Il testo viene da una bozza che l'host ha ancora.
     this.#storedDraft = text;
     this.#state.echoes = 0;
@@ -448,7 +373,10 @@ export class DocumentSession implements DraftBuffer {
     if (underChange === "altra_app" || underChange === "riscrittura") {
       return { kind: "warning", cause: underChange };
     }
-    return this.#reloadFromDisk(generation);
+    const reload = await this.#reloadFromDisk(generation);
+    // Durante la lettura una superficie ha cominciato a tenere testo: entra, e si decide di nuovo.
+    return reload.kind === "stale" && this.#held.any && this.#externalGeneration === generation
+      ? this.handleExternalChange(source, expected) : reload;
   }
 
   /** Reread a clean document during event reconciliation. */
@@ -546,12 +474,14 @@ export class DocumentSession implements DraftBuffer {
     // Si scarta soltanto il testo della scelta: quello messo in salvo, o
     // quello che c'era quando la lettura è partita.
     const chosen = kept ?? this.#state.text;
+    const marks = this.#held.marks();
     const valid = (): boolean =>
       this.#isOpen() &&
       this.#id === id &&
       this.#externalGeneration === generation &&
       this.#state.result === "conflitto" &&
-      this.#state.text === chosen;
+      this.#state.text === chosen &&
+      this.#held.unchangedSince(marks);
     let source: DocumentSource;
     try {
       source = await this.#api.readDocument(id);
@@ -595,11 +525,12 @@ export class DocumentSession implements DraftBuffer {
    */
   #reloadFromDisk(generation: number, discard?: () => boolean): Promise<DiskReloadResult> {
     const id = this.#id;
+    const marks = this.#held.marks();
     const current = (): boolean =>
       this.#isOpen() &&
       this.#id === id &&
       this.#externalGeneration === generation &&
-      (discard !== undefined || !this.#state.dirty);
+      (discard !== undefined || (!this.#state.dirty && this.#held.unchangedSince(marks)));
     return this.#api.readDocument(id).then(
       (source) => {
         if (!current() || (discard !== undefined && !discard())) {
@@ -810,12 +741,14 @@ export class DocumentSession implements DraftBuffer {
    */
   saveDraftAfterClose(text: string, base: string | null): Promise<void> {
     const id = this.#id;
+    this.#left = true;
     this.#clearDraftTimer();
     return this.#draftQueue.enqueue(() => this.#api.saveDraft(id, text, base));
   }
 
   /** Drop a draft after an external deletion already closed this session. */
   discardDraftAfterClose(): Promise<void> {
+    this.#left = true;
     this.#clearDraftTimer();
     return this.#dropDraft(this.#id);
   }
@@ -827,6 +760,9 @@ export class DocumentSession implements DraftBuffer {
     this.#activityGeneration++;
     this.#clearSaveTimer();
     this.#draftGeneration++;
+    this.#chosenOver = this.draftBase();
+    this.#existed = true;
+    this.#chosenFile = null;
     this.#state.base = { kind: "dictated" };
     this.#state.result = "in_corso";
     this.#emit({ kind: "changed", id: this.#id });
@@ -915,9 +851,8 @@ export class DocumentSession implements DraftBuffer {
     this.#draftTimer = undefined;
   }
 
-  #saveNow(id: string): Promise<void> {
-    if (!this.#isOpen() || this.#state.pendingDeletion) return Promise.resolve();
-    return this.#queue.enqueue(() => this.#writeBuffer(id));
+  async #saveNow(id: string): Promise<void> {
+    if (this.#isOpen() && !this.#state.pendingDeletion) await this.#queue.enqueue(() => this.#writeBuffer(id));
   }
 
   async #writeBuffer(id: string): Promise<void> {
@@ -942,14 +877,65 @@ export class DocumentSession implements DraftBuffer {
     const saving = this.#hooks.journal() ? null : inFlightWrite(text);
     this.#inFlight = saving;
     try {
-      const before = saving === null ? null : this.#draftBeforeWrite(id, base, saving);
+      const before = saving === null ? null : this.#draftBeforeWrite(id, saving);
+      if (before && base.kind === "dictated" && this.#existed) this.#chosenFile ??= chosenFile(this.#api, id);
       if (before) await before;
-      await this.#writeText(id, text, base);
+      // Nell'attesa una rinomina o una cancellazione l'ha fermata: `id` non è
+      // più il suo file. Chiusa invece scrive, col nome di adesso: è l'ultimo testo.
+      if (before && !this.#isOpen()) await this.#writeClosed();
+      else if (this.#state.suspended || this.#id !== id) {
+        if (this.#state.result === "in_corso") this.#state.result = "ok";
+        this.#emit({ kind: "changed", id: this.#id });
+      } else await this.#writeText(id, text, base);
     } finally {
       if (this.#inFlight === saving) this.#inFlight = null;
       this.#writing = null;
       done();
     }
+  }
+
+  /// L'ultimo testo di una sessione chiusa con una scrittura in corso: nel file, o in bozza.
+  async #writeClosed(): Promise<void> {
+    if (this.#left) return;
+    try {
+      const base = await baseAfterClose(this.#api, this.#id, this.#state.base, this.#existed ? this.#chosenFile : null);
+      if (this.#hooks.replaced()) throw notLeft();
+      if (this.#left) return;
+      await this.#api.writeDocument(this.#id, this.#state.text, base);
+    } catch (error) {
+      return this.#leaveInDraft(error);
+    }
+    if (!this.#hooks.replaced()) await this.#dropDraft(this.#id);
+  }
+
+  /// Il testo di una sessione chiusa che non è andato nel file. Se il documento
+  /// è già di un'altra sessione la bozza è sua, e resta da dirlo.
+  #leaveInDraft(error: unknown): Promise<void> {
+    return this.#draftQueue.enqueue(async () => {
+      if (this.#left) return;
+      if (this.#hooks.replaced()) throw notLeft();
+      await this.#api.saveDraft(this.#id, this.#state.text, this.draftBase()).catch(() => { throw error; });
+    }).catch((reason: unknown) => this.#emit({ kind: "save-failed", id: this.#id, error: reason, outcome: "fallito", left: true }));
+  }
+
+  /// Una sessione di prima ha finito, e la sua bozza può essere arrivata sopra a questa.
+  redraft(): void {
+    this.#draftGeneration++;
+    void this.#writeDraft(this.#id);
+  }
+
+  /// La bozza `text` è arrivata col nome `id`, che una rinomina ha intanto
+  /// cambiato: passa al nome di adesso, o quello di prima rinascerebbe.
+  async #draftMoved(id: string, text: string): Promise<void> {
+    if (this.#state.dirty && !this.#left && !this.#hooks.replaced()) await this.#api.saveDraft(this.#id, text, this.draftBase());
+    if (!this.#hooks.taken(id)) await this.#api.discardDraft(id);
+  }
+
+  /// La revisione che una bozza di adesso dichiara, anche dopo «Mantieni il mio
+  /// testo»: senza, un file sparito sembrerebbe una nota mai nata, e si rifarebbe da sé.
+  draftBase(): string | null {
+    if (this.#state.base.kind === "descends_from") return this.#state.base.value;
+    return this.#chosenOver ?? (this.#existed ? textRevision(this.#state.text) : null);
   }
 
   /**
@@ -965,7 +951,7 @@ export class DocumentSession implements DraftBuffer {
    * hanno registrato il loro (come in `#writeDraft`), mai quello del
    * salvataggio, più vecchio. Una bozza che non si scrive non ferma il salvataggio.
    */
-  #draftBeforeWrite(id: string, base: WriteBase, saving: InFlightWrite): Promise<void> | null {
+  #draftBeforeWrite(id: string, saving: InFlightWrite): Promise<void> | null {
     // Né bozza scritta né in partenza: si scrive subito, senza coda né microtask.
     if (this.#storedDraft === null && this.#draftWork === undefined) return null;
     return this.#draftQueue.enqueue(async () => {
@@ -974,8 +960,9 @@ export class DocumentSession implements DraftBuffer {
       const draft = this.#draftText() ?? this.#state.text;
       if (draft === this.#storedDraft) return;
       try {
-        await this.#api.saveDraft(id, draft, base.kind === "descends_from" ? base.value : null, saving.revision());
-        if (this.#id === id) this.#storedDraft = draft;
+        await this.#api.saveDraft(id, draft, this.draftBase(), saving.revision());
+        if (this.#id !== id) await this.#draftMoved(id, draft);
+        this.#storedDraft = draft;
       } catch {
         // Resta la bozza di prima: protegge ancora il testo, nel peggiore dei
         // casi come un conflitto da decidere.
@@ -992,6 +979,7 @@ export class DocumentSession implements DraftBuffer {
       // La scrittura non è andata a segno: le bozze di adesso non discendono
       // dal testo che portava.
       this.#inFlight = null;
+      if (!this.#isOpen() && !this.#deleting) return this.#leaveInDraft(error);
       if (!this.#isOpen() || this.#id !== id) return;
       const outcome = failureOutcome(error);
       this.#state.result = outcome;
@@ -1003,10 +991,16 @@ export class DocumentSession implements DraftBuffer {
 
     // Il file è sul disco: le bozze di adesso discendono da `produced`.
     this.#inFlight = null;
+    if (!this.#isOpen() && !this.#deleting && !this.#hooks.journal() && this.#state.text !== text) {
+      this.#state.base = { kind: "descends_from", value: produced };
+      return this.#writeClosed();
+    }
     if (!this.#isOpen() || this.#id !== id) return;
     const changed = this.#state.text !== text;
     this.#state.result = "ok";
     this.#state.base = { kind: "descends_from", value: produced };
+    this.#chosenOver = null;
+    this.#existed = false;
     if (this.#hooks.journal()) {
       this.#journalSaved(text, changed);
       return;
@@ -1043,16 +1037,7 @@ export class DocumentSession implements DraftBuffer {
   /// nuovi. Le superfici ricevono il testo per intero, perché la griglia si
   /// riapre su quei byte.
   #journalSaved(written: string, changed: boolean): void {
-    let next = "";
-    if (changed) {
-      try {
-        next = rebaseGridJournalText(this.#state.text, written);
-      } catch {
-        // Un testo che non è un giornale resta com'è, sporco: l'host lo
-        // rifiuterà al prossimo salvataggio, e niente si perde.
-        next = this.#state.text;
-      }
-    }
+    const next = changed ? journalLeft(this.#state.text, written) : "";
     this.#draftGeneration++;
     this.#state.text = next;
     if (next === "") {
@@ -1106,14 +1091,15 @@ export class DocumentSession implements DraftBuffer {
         }
         return;
       }
-      const base = this.#state.base.kind === "descends_from" ? this.#state.base.value : null;
+      const base = this.draftBase();
       const inFlight = this.#inFlight;
       try {
         const saving = inFlight === null ? null : inFlight.revision();
         await (saving === null
           ? this.#api.saveDraft(id, text, base)
           : this.#api.saveDraft(id, text, base, saving));
-        if (this.#id === id) this.#storedDraft = text;
+        if (this.#id !== id) await this.#draftMoved(id, text);
+        this.#storedDraft = text;
         if (
           !this.#isOpen() ||
           this.#id !== id ||
@@ -1207,10 +1193,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   readonly #draftSources = new Map<string, { readonly vault: string | null; readonly source: DocumentSource }>();
   readonly #listeners = new Set<SessionListener>();
   readonly #identityVersions = new Map<string, number>();
-  /// Le scritture che un comando sta per fare su un documento, annunciate da
-  /// chi lo lancia (`expectWrite`). Ognuna è un gettone con la sua scadenza:
-  /// la consuma il primo evento dell'utente su quel documento.
-  readonly #expectedWrites = new Map<string, { deadline: number }[]>();
+  readonly #expectedWrites = new ExpectedWrites();
   readonly #renaming = new Set<string>();
   readonly #deletions = new Map<string, Promise<DeletionResult>>();
   /// Aliases for an owner whose confirmation survives a rename. The pending
@@ -1222,7 +1205,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   /// Counts deletion attempts so a release already waiting on the old owner
   /// can retry after a failed deletion reopens that same owner.
   readonly #deletionVersions = new Map<string, number>();
-  #blindDraft = false;
+  readonly #blind = new BlindDrafts((id) => this.isDirty(id) || this.#sessions.get(id)?.hasPending() === true);
   /// A pending open reserves this owner before any flush/read `await`.
   readonly #openIntents = new Map<string, number>();
   /// I prestiti di chi tiene una sessione **già nata** per quello che è, non
@@ -1236,6 +1219,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   /// finita, e soltanto se tengono il testo ricreato. Una sessione che si
   /// riapre sull'id toglie la voce: da lì la bozza è sua.
   readonly #removedDrafts = new Map<string, { text: string; saving: Promise<void> }>();
+  readonly #closedWrites = new ClosedWrites<DocumentSession>();
   /// Il vault in cui è nata ciascuna sessione (FUB-001), `null` se nessun vault
   /// era aperto. Si fissa una volta e non cambia: la sessione scrive lì anche
   /// quando l'host ha già aperto un altro vault.
@@ -1275,7 +1259,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   /// Le sessioni del pacchetto (l'editor nuovo dei documenti) accanto a queste.
-  attachPackages(packages: PackageCompanion): void { this.#packages = packages; packages.connect((event) => void this.#emit(event)); }
+  attachPackages(packages: PackageCompanion): void { this.#packages = packages; packages.connect((event) => this.#draftNet(event)); }
   subscribe(listener: SessionListener): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -1302,11 +1286,9 @@ export class DocumentSessionCollection implements DraftBufferStore {
     return this.#sessions.get(id)?.writing() ?? null;
   }
 
-  /// Le bozze non arrivano più sul disco (l'ultima è fallita dopo un
-  /// `draft-blind`, e nessuna è tornata a scriversi): chi si monta dopo
-  /// l'evento lo rilegge qui.
+  /// Un documento non salvato ha l'ultima bozza fallita: chi si monta dopo l'evento lo rilegge qui.
   isDraftBlind(): boolean {
-    return this.#blindDraft;
+    return this.#blind.any();
   }
   /** Conservative fallback if a lifecycle flush rejects before reporting failures. */
   dirtyIds(): string[] {
@@ -1371,54 +1353,15 @@ export class DocumentSessionCollection implements DraftBufferStore {
     // lo consuma l'eco (`consumeUnderChange`), e l'annuncio aspetta il suo.
     const session = this.#sessions.get(id);
     const echo = source.batch === null && (session?.snapshot().echoes ?? 0) > 0;
-    const expected = source.actor.kind === "user" && !echo && this.#consumeExpected(id);
+    const expected = source.actor.kind === "user" && !echo && this.#expectedWrites.consume(id);
     if (!session) return (await this.#packages?.handleExternalChange(id, source)) ?? { kind: "untracked" };
     return session.handleExternalChange(source, expected);
   }
 
-  /**
-   * Annuncia che un comando lanciato da qui sta per riscrivere `id` (un gesto
-   * della barra di una Base scrive con `base.view.set`). L'evento di quella
-   * scrittura arriva come un cambio dell'utente in un lotto, e senza annuncio
-   * la sessione lo direbbe con «è cambiato su disco ed è stato ricaricato».
-   * Con l'annuncio la sessione ricarica in silenzio. Si annuncia **prima** di
-   * lanciare il comando, perché l'evento parte mentre il comando scrive,
-   * prima che la sua risposta arrivi; e si ritira se il comando non scrive
-   * (rifiutato, o niente da cambiare), o resterebbe a zittire un cambio vero.
-   * Soltanto un evento dell'utente lo consuma: un'altra app (il watcher) e il
-   * kernel avvisano sempre. L'annuncio scade dopo `EXPECTED_WRITE_MS`.
-   *
-   * `graceMs`: chi non sa se il comando ha scritto (un'azione di una view
-   * dichiarata) non ritira subito, perché l'evento può arrivare dopo la
-   * risposta: accorcia la scadenza a `graceMs` da adesso. Senza timer: la
-   * scadenza la legge chi consuma l'annuncio.
-   */
-  expectWrite(id: string): (graceMs?: number) => void {
-    const token = { deadline: Date.now() + EXPECTED_WRITE_MS };
-    const tokens = this.#expectedWrites.get(id) ?? [];
-    tokens.push(token);
-    this.#expectedWrites.set(id, tokens);
-    return (graceMs = 0) => {
-      if (graceMs > 0) {
-        token.deadline = Math.min(token.deadline, Date.now() + graceMs);
-        return;
-      }
-      const left = (this.#expectedWrites.get(id) ?? []).filter((each) => each !== token);
-      if (left.length) this.#expectedWrites.set(id, left);
-      else this.#expectedWrites.delete(id);
-    };
-  }
-
-  #consumeExpected(id: string): boolean {
-    const now = Date.now();
-    const live = (this.#expectedWrites.get(id) ?? []).filter((each) => each.deadline > now);
-    const taken = live.shift() !== undefined;
-    if (live.length) this.#expectedWrites.set(id, live);
-    else this.#expectedWrites.delete(id);
-    return taken;
-  }
+  /// L'annuncio della scrittura di un comando su `id` (`ExpectedWrites`).
+  expectWrite(id: string): (graceMs?: number) => void { return this.#expectedWrites.expect(id); }
   async reloadIfClean(id: string): Promise<ReloadResult> {
-    return (await this.#sessions.get(id)?.reloadIfClean()) ?? { kind: "missing" };
+    return (await this.#sessions.get(id)?.reloadIfClean()) ?? (await this.#packages?.reloadIfClean(id)) ?? { kind: "missing" };
   }
 
   async read(id: string): Promise<string> {
@@ -1447,6 +1390,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const open = newOpenKey();
     let adopted = false;
     try {
+      const leaving = this.#closedWrites.settled(vault, id);
+      if (leaving) await leaving;
       const source = await this.#api.openDocument(id, open, ...vaultArg(vault));
       const current = this.#sessions.get(id);
       if (current?.snapshot().lifecycle === "open") return current.text();
@@ -1541,6 +1486,12 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
   async forceReload(id: string): Promise<ReloadResult> {
     return (await this.#sessions.get(id)?.forceReload()) ?? { kind: "missing" };
+  }
+
+  /// Le sessioni chiuse del vault aperto hanno finito di scrivere, o non si
+  /// aspettano oltre: il recupero elenca le bozze dopo.
+  async leftSettled(): Promise<void> {
+    await this.#closedWrites.settled(this.#currentVault());
   }
 
   restore(id: string, text: string, base: WriteBase | null): Restored | null {
@@ -1695,7 +1646,9 @@ export class DocumentSessionCollection implements DraftBufferStore {
    */
   async flushBeforeClose(closing?: Closing): Promise<string[]> {
     for (const session of this.#sessions.values()) session.cancelDraftTimer();
-    const pending = await this.#flushOwners(closing);
+    const pending = new Set(await this.#flushOwners(closing));
+    // Pulita, ma con del testo che una superficie non ha saputo dare: in bozza.
+    for (const session of this.#sessions.values()) if (session.hasPending(closing)) pending.add(session);
     const unprotected: string[] = [];
     for (const session of pending) {
       if (!await session.flushDraft(closing)) unprotected.push(session.id);
@@ -1839,8 +1792,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     // recupero la bozza è «orfana» (la nota c'era) e non si riscrive da sola,
     // come farebbe una bozza «nuova». Resuscitare una nota cancellata è una
     // scelta di chi legge, non del recupero.
-    const snapshot = session.snapshot();
-    const base = snapshot.base.kind === "descends_from" ? snapshot.base.value : null;
+    const base = session.draftBase();
     session.close(true);
     if (this.#sessions.get(session.id) === session) this.#sessions.delete(session.id);
     this.#forgetPendingOwner(session);
@@ -1857,7 +1809,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const saving = session.saveDraftAfterClose(text, base).catch(() => {
       this.#emit({ kind: "draft-blind", id: session.id });
     });
-    this.#removedDrafts.set(removedDraftKey(session.id, vault), { text, saving });
+    this.#removedDrafts.set(documentKey(session.id, vault), { text, saving });
     return { kind: "removed", dirty, text, ...lost };
   }
 
@@ -1873,7 +1825,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
    * bozza col testo più nuovo.
    */
   async discardRemovedDraft(id: string, vault: string | null | undefined, text: string): Promise<void> {
-    const key = removedDraftKey(id, vault ?? null);
+    const key = documentKey(id, vault ?? null);
     const entry = this.#removedDrafts.get(key);
     if (!entry) {
       // La nota si è già riaperta e la bozza è passata a lei. Se è pulita,
@@ -1983,7 +1935,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
   async renameKeepingBuffer(from: string, to: string): Promise<RenameResult> {
     const target = this.#sessions.get(to);
-    if (target && target !== this.#renameSource(from)) return { kind: "collision", from, to };
+    if ((target && target !== this.#renameSource(from)) || (from !== to && this.#packages?.occupies(to))) return { kind: "collision", from, to };
     let command;
     const [outcome] = await this.renameManyKeepingBuffers([[from, to]], async () => {
       command = await renameNote(from, to);
@@ -2030,21 +1982,26 @@ export class DocumentSessionCollection implements DraftBufferStore {
     if (from === to) return { kind: "already-renamed", from, to };
     const session = this.#renameSource(from);
     const target = this.#sessions.get(to);
-    if (!session && !target && this.#packages?.has(from)) { this.#packages.rename(from, to); return { kind: "renamed", from, to }; }
+    if (!session && this.#packages?.has(from)) {
+      if (target || this.#packages.occupies(to)) return { kind: "collision", from, to };
+      this.#blind.renaming(from, to, () => this.#packages!.rename(from, to));
+      return { kind: "renamed", from, to };
+    }
     if (!session) {
       return target ? { kind: "already-renamed", from, to } : { kind: "missing", from, to };
     }
     if (session.id === to && target === session) {
       return { kind: "already-renamed", from, to };
     }
-    if (target && target !== session) {
+    if ((target && target !== session) || this.#packages?.occupies(to)) {
       session.resume();
       return { kind: "collision", from, to };
     }
-    session.rename(to);
+    this.#blind.renaming(from, to, () => session.rename(to));
     this.#formerNames.set(from, new WeakRef(session)).delete(to);
     if (this.#sessions.get(from) === session) this.#sessions.delete(from);
     this.#sessions.set(to, session);
+    this.#closedWrites.take(documentKey(to, this.#vaults.get(session) ?? null));
     if (session.isDeletionPending()) this.#rememberPendingOwner(from, session);
     return { kind: "renamed", from, to };
   }
@@ -2072,8 +2029,18 @@ export class DocumentSessionCollection implements DraftBufferStore {
   #release(session: DocumentSession): void {
     if (this.#released.has(session)) return;
     this.#released.add(session);
+    const [vault, id, writing] = [this.#vaults.get(session) ?? null, session.id, session.writing()];
+    if (writing) this.#closedWrites.add(documentKey(id, vault), session, writing, () => {
+      if (this.#ownsIn(id, vault)) this.#sessions.get(id)!.redraft();
+    });
     const open = this.#keys.get(session);
-    if (open !== undefined) this.#closeKey(open, this.#vaults.get(session) ?? null);
+    if (open !== undefined) this.#closeKey(open, vault);
+  }
+
+  /// Una sessione aperta ha `id` in quel vault.
+  #ownsIn(id: string, vault: string | null): boolean {
+    const owner = this.#sessions.get(id);
+    return owner !== undefined && (this.#vaults.get(owner) ?? null) === vault;
   }
 
   #closeKey(open: string, vault: string | null): void {
@@ -2219,24 +2186,24 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const session: DocumentSession = new DocumentSession(OWNER_TOKEN, id, text, base, api, {
       emit: (event) => this.#emit(event),
       journal: (): boolean => this.#journals.has(session),
-      draftSucceeded: (doc) => {
-        if (!this.#blindDraft) return;
-        this.#blindDraft = false;
-        this.#emit({ kind: "draft-restored", id: doc });
-      },
-      draftFailed: (doc) => {
-        if (this.#blindDraft) return;
-        this.#blindDraft = true;
-        this.#emit({ kind: "draft-blind", id: doc });
-      },
+      replaced: () => this.#closedWrites.replaced(session),
+      taken: (doc) => this.#ownsIn(doc, vault),
+      draftSucceeded: (doc) => this.#draftNet({ kind: "draft-restored", id: doc }),
+      draftFailed: (doc) => this.#draftNet({ kind: "draft-blind", id: doc }),
     });
     this.#vaults.set(session, vault);
     this.#keys.set(session, open ?? newOpenKey());
     this.#sessions.set(id, session); this.#formerNames.delete(id);
+    this.#closedWrites.take(documentKey(id, vault));
     // La bozza di una rimozione di prima è adesso di questa sessione: un
     // «Ricrea» rimasto sul vecchio avviso non la deve toccare.
-    this.#removedDrafts.delete(removedDraftKey(id, vault));
+    this.#removedDrafts.delete(documentKey(id, vault));
     return session;
+  }
+
+  /// L'esito di ogni bozza, detto solo quando l'avviso di tutti cambia.
+  #draftNet(event: DocumentSessionEvent): void {
+    if (event.kind === "draft-blind" ? this.#blind.failed(event.id) : event.kind !== "draft-restored" || this.#blind.written(event.id)) void this.#emit(event);
   }
 
   #emit(event: DocumentSessionEvent): void | Promise<void> {

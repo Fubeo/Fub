@@ -1,5 +1,5 @@
 // L'esploratore: dove si rilascia, spostare in una cartella, importare da fuori.
-import { saveExpanded, state } from "../state/store";
+import { expandAfterGesture, state, vaultVisit } from "../state/store";
 import { importIntoVault, moveNotes, refreshDocuments } from "../state/vault";
 import { carriesFiles, pickedFiles, readDropped, type Dropped } from "../ui/vault-transfer";
 import { childName, parentOf } from "../rules/organizer";
@@ -56,10 +56,10 @@ export function clearDropMarks(): void {
 /// riga (U11) con no-op sul secondo invio.
 export const moving = new Set<string>();
 
-async function moveIntoFolder(id: string, folderPath: string): Promise<void> {
+async function moveIntoFolder(id: string, folderPath: string, visit: number | null): Promise<void> {
   const to = folderPath ? `${folderPath}/${childName(id)}` : childName(id);
   if (to === id || moving.has(id)) return;
-  if (await ensureSaved()) return;
+  if (await ensureSaved(visit)) return;
   const moved = await moveNote(id, folderPath);
   const folder = folderPath || t("explorer.root");
   if (typeof moved === "string") {
@@ -69,8 +69,7 @@ async function moveIntoFolder(id: string, folderPath: string): Promise<void> {
   // Lo stesso avviso, con lo stesso Annulla, dello spostamento di una
   // cartella (UX-045). Un esito a metà l'ha già detto la rinomina, come guasto.
   if (!moved?.partial) notifyMoved(moved ?? undefined, t("explorer.note_moved", { doc: id, to }));
-  if (folderPath) state.expanded.add(folderPath);
-  saveExpanded();
+  expandAfterGesture(visit, folderPath);
   await refreshDocuments();
 }
 
@@ -102,13 +101,13 @@ async function moveNote(id: string, folderPath: string): Promise<CommandOutcome 
 /// path nuovo. Alla fine un avviso dice quante sono arrivate e, per nome e col
 /// loro perché, quali sono rimaste: nessuna resta indietro in silenzio, e
 /// nessuna si perde, perché una nota che non si sposta è ancora dov'era.
-export async function moveNotesInto(ids: readonly string[], folderPath: string): Promise<void> {
+export async function moveNotesInto(ids: readonly string[], folderPath: string, visit = vaultVisit()): Promise<void> {
   if (ids.length === 0) return;
   if (ids.length === 1) {
-    await moveIntoFolder(ids[0]!, folderPath);
+    await moveIntoFolder(ids[0]!, folderPath, visit);
     return;
   }
-  if (await ensureSaved()) return;
+  if (await ensureSaved(visit)) return;
   const folder = folderPath || t("explorer.root");
   const notes = [...new Set(ids)];
   const target = (id: string) => (folderPath ? `${folderPath}/${childName(id)}` : childName(id));
@@ -137,8 +136,7 @@ export async function moveNotesInto(ids: readonly string[], folderPath: string):
       markMoving(id, false);
     }
     progress.withdraw();
-    if (folderPath) state.expanded.add(folderPath);
-    saveExpanded();
+    expandAfterGesture(visit, folderPath);
   }
   tell(outcome, notes.length, busy, folder);
 }
@@ -186,13 +184,14 @@ export async function moveGroupInto(dragged: NonNullable<typeof drag>, folder: s
   // partono, non quando arrivano, o la fine di uno spostamento lungo
   // cancellerebbe la scelta fatta nel frattempo (IMP-1803).
   if (dragged.group.length > 1) selection?.clear();
+  const visit = vaultVisit();
   const notes: string[] = [];
   for (const path of dragged.group) {
     if (path === folder || folder.startsWith(`${path}/`) || parentOf(path) === folder) continue;
-    if (folderRowOf(path) || (path === dragged.path && dragged.kind === "folder")) await moveFolderInto(path, folder);
+    if (folderRowOf(path) || (path === dragged.path && dragged.kind === "folder")) await moveFolderInto(path, folder, visit);
     else notes.push(path);
   }
-  await moveNotesInto(notes, folder);
+  await moveNotesInto(notes, folder, visit);
 }
 
 /// La cartella che riceve un rilascio da fuori sotto `target`: la cartella
@@ -271,6 +270,7 @@ export function pickImport(folder: string, wholeFolder: boolean): void {
 /// non sono entrate col loro perché.
 async function importHere(dropped: Dropped, folder: string): Promise<void> {
   if (!dropped.files.length && !dropped.folders.length) return;
+  const visit = vaultVisit();
   let outcome;
   try {
     outcome = await importIntoVault(dropped, folder);
@@ -278,8 +278,7 @@ async function importHere(dropped: Dropped, folder: string): Promise<void> {
     notify(t("explorer.import_failed", { reason: errorText(error) }), "guasto");
     return;
   }
-  if (folder) state.expanded.add(folder);
-  saveExpanded();
+  expandAfterGesture(visit, folder);
   const where = folder || t("explorer.root");
   if (outcome.imported.length) {
     notify(t("explorer.imported", { count: String(outcome.imported.length), folder: where }), "info");

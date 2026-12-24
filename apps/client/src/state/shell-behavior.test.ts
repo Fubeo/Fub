@@ -5,6 +5,8 @@
 // riscritto, fallback che nomina invece di cancellare. Niente wiring/DOM,
 // niente snapshot di testo, niente conteggi di chiamate oltre il single-write.
 import { describe, expect, it, vi } from "vitest";
+// I workspace salvati stanno sul disco: qui è una mappa.
+const disk = vi.hoisted(() => new Map<string, unknown>());
 import { orderCommands, parsePaletteHistory, type PaletteHistory } from "../ui/palette";
 import type { CommandEntry } from "../ui/commands";
 import {
@@ -35,7 +37,10 @@ import { state } from "./store";
 import { parseShellGeometry } from "./shell-geometry";
 import { applyWorkspace, getWorkspace, parseWorkspaceStore, renameInWorkspaces, saveWorkspace } from "./workspaces";
 vi.mock("../host/query", () => ({ existingDocuments: async () => new Set<string>() }));
-vi.mock("../host/ipc", () => ({ api: { viewState: async () => null, setViewState: async () => {} } }));
+vi.mock("../host/ipc", () => ({ api: {
+  viewState: async (key: string) => structuredClone(disk.get(key) ?? null),
+  setViewState: async (key: string, value: unknown) => { disk.set(key, structuredClone(value)); },
+} }));
 
 function command(id: string): CommandEntry {
   return {
@@ -256,18 +261,18 @@ describe("i segnalibri eterogenei", () => {
 describe("i workspace nominati", () => {
   // Un workspace è l'assetto com'era, viste comprese: la linguetta del
   // disegno guardato come sorgente torna così.
-  it("salva e rilegge la superficie scelta per una linguetta", () => {
+  it("salva e rilegge la superficie scelta per una linguetta", async () => {
     const live = layoutWith("a.svg");
     setTabOverride("main", 0, { family: "text", profile: "svg" }, live);
-    const saved = saveWorkspace("Sorgenti", live, [], null)!;
+    const saved = (await saveWorkspace("Sorgenti", live, [], null))!;
     expect(getWorkspace(saved.id)!.layout.panes.main.tabs[0]).toEqual({
       k: "doc", doc: "a.svg", override: { family: "text", profile: "svg" },
     });
   });
 
-  it("salva l’assetto reale e lo rilegge identico", () => {
+  it("salva l’assetto reale e lo rilegge identico", async () => {
     const live = layoutWith("a.md", "b.md");
-    const saved = saveWorkspace(" Sera ", live, ["P"], null, {
+    const saved = await saveWorkspace(" Sera ", live, ["P"], null, {
       sidebar: { visible: false, width: 280 }, inspector: { visible: true, width: 300 },
       panel: "search", railOrder: ["search", "files"], hiddenPanels: ["files"],
     });
@@ -278,16 +283,16 @@ describe("i workspace nominati", () => {
     expect(reread?.workspaces[0]?.geometry).toEqual(saved?.geometry);
   });
 
-  it("una rinomina segue nelle schede, nella cronologia e nel pin, come nel layout vivo", () => {
+  it("una rinomina segue nelle schede, nella cronologia e nel pin, come nel layout vivo", async () => {
     const assetto = layoutWith("a.md", "b.md", "c.md");
     setPinnedTab("main", 0, true, assetto);
     assetto.panes.main.history = {
       past: [{ k: "doc", doc: "a.md" }, { k: "doc", doc: "b.md" }],
       future: [{ k: "doc", doc: "a.md" }],
     };
-    const saved = saveWorkspace("R", assetto, [], null)!;
+    const saved = (await saveWorkspace("R", assetto, [], null))!;
     const updated = saved.updated;
-    expect(renameInWorkspaces("a.md", "z.md")).toBe(true);
+    expect(await renameInWorkspaces("a.md", "z.md")).toBe(true);
     const after = getWorkspace(saved.id)!;
     const live = structuredClone(assetto);
     rename("a.md", "z.md", live);
@@ -298,12 +303,12 @@ describe("i workspace nominati", () => {
       future: [{ k: "doc", doc: "z.md" }],
     });
     expect(after.updated).toBe(updated);
-    expect(renameInWorkspaces("assente.md", "altro.md")).toBe(false);
+    expect(await renameInWorkspaces("assente.md", "altro.md")).toBe(false);
   });
 
   it("l’apply scarta i doc mancanti e nomina le view non dichiarate", async () => {
     const live = defaultLayout();
-    const saved = saveWorkspace("W", layoutWith("a.md"), [], null)!;
+    const saved = (await saveWorkspace("W", layoutWith("a.md"), [], null))!;
     const computed = await applyWorkspace(saved.id, live, () => false);
     expect(computed?.report.missingDocs).toEqual(["a.md"]);
     expect(computed?.layout.panes.main.tabs).toHaveLength(0);

@@ -413,6 +413,17 @@ Gli altri modi in cui un riquadro si chiude (`PopoverCloseReason`):
 | `lifetime` (si smonta la superficie) | si ferma prima, dalla domanda di chi chiude la scheda; ciò che non chiede lo smonta |
 | `manual` | lo decide chi l'ha aperto, dopo il gesto. Nel vassoio un altro riquadro non prende il posto di uno che tiene del testo |
 
+## La scrittura dopo la chiusura
+
+Una sessione chiusa mentre scrive finisce da sola, col suo ultimo testo, ma solo
+sul file che conosceva: la revisione da cui il testo discende o quella vista a
+«Mantieni il mio testo». Se è cambiato, sparito o illeggibile, il testo va in
+bozza, e la bozza di un file che c'era ha sempre una base: senza, il recupero
+rifarebbe un file cancellato. Chi riapre il documento, e il recupero delle bozze,
+la aspettano al più `LEAVE_WAIT_MS`. Oltre, il documento è della sessione nuova:
+quella chiusa non scrive più né file né bozza, e lo dice (`save-failed` con
+`left`). La regola sta in `ClosedWrites` (`state/document-session-parts.ts`).
+
 ## La ricarica chiede, non aspetta
 
 Un campo che scrive quando perde il fuoco (l'ispettore di una lavagna, il titolo

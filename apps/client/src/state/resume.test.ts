@@ -285,4 +285,36 @@ describe("il punto è del file, non del nome", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(written.mock.lastCall![2]).toBe("/uno");
   });
+
+  it("una lettura fallita non è una memoria vuota: i punti di prima restano, coi nuovi", async () => {
+    disk.set("/uno", { v: 1, spots: [["Note/Vecchia.md", { offset: 9, top: 0 }], [A, { offset: 1, top: 0 }], ["Note/Spostata.md", AT]] });
+    vi.mocked(api.viewState).mockRejectedValueOnce(new Error("illeggibile"));
+    await loadSpots();
+    reading(A);
+    renamed("Note/Spostata.md", "Archivio/Spostata.md");
+    await flushSpots();
+    expect(disk.get("/uno")).toEqual({ v: 1, spots: [["Note/Vecchia.md", { offset: 9, top: 0 }], ["Archivio/Spostata.md", AT], [A, AT]] });
+    expect(_spotForTest("Note/Vecchia.md")).toEqual({ offset: 9, top: 0 });
+  });
+
+  it("finché la memoria non si legge non si scrive niente, e si riprova", async () => {
+    disk.set("/uno", spotsOf("Note/Vecchia.md"));
+    vi.mocked(api.viewState).mockRejectedValue(new Error("illeggibile"));
+    await loadSpots();
+    reading(A);
+    await flushSpots();
+    expect(api.setViewState).not.toHaveBeenCalled();
+    vi.mocked(api.viewState).mockImplementation((async (_key: string, vault?: string) => disk.get(vault ?? state.vaultRoot) ?? null) as typeof api.viewState);
+    await flushSpots();
+    expect(disk.get("/uno")).toEqual({ v: 1, spots: [["Note/Vecchia.md", AT], [A, AT]] });
+  });
+
+  it("una scrittura fallita si ripete al salvataggio dopo", async () => {
+    reading(A);
+    vi.mocked(api.setViewState).mockRejectedValueOnce(new Error("disco pieno"));
+    await flushSpots().catch(() => {});
+    expect(disk.get("/uno")).toBeUndefined();
+    await flushSpots();
+    expect(disk.get("/uno")).toEqual(spotsOf(A));
+  });
 });

@@ -183,9 +183,9 @@ describe("workspaces-mode (T17)", () => {
     const last = world.notified[world.notified.length - 1];
     expect(last?.message).toContain("finestra.workspaces.loaded_missing");
 
-    expect(renameWorkspaceById("w1", "Nuovo")).toBe(true);
+    expect(await renameWorkspaceById("w1", "Nuovo")).toBe(true);
     expect(world.renamed).toEqual([["w1", "Nuovo"]]);
-    expect(renameWorkspaceById("w1", "   ")).toBe(false);
+    expect(await renameWorkspaceById("w1", "   ")).toBe(false);
 
     const card = renderWorkspaceCard({ id: "w1", name: "Nuovo", layout: target, expanded: [], activeSpace: null, updated: 0 });
     expect(card.querySelector(".wsv-map .wsv-p .wsv-n")?.textContent).toBe("Resta");
