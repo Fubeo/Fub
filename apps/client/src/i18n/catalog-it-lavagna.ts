@@ -1053,6 +1053,7 @@ export const IT_LAVAGNA = {
   "errors.recorder.no_encoder": "Nessun codificatore audio si è avviato: {reason}",
   "errors.recorder.staging": "La registrazione non si è potuta salvare: {reason}",
   "errors.recorder.stopped": "Registrazione interrotta: il microfono o il salvataggio non rispondono",
+  "errors.recorder.live": "La registrazione è ancora in corso: prima va fermata",
   "errors.recorder.empty": "La registrazione {id} non ha audio recuperabile",
   "errors.recorder.container": "La registrazione {id} ha un contenitore audio sconosciuto",
   "errors.attachment.bad_name": "«{name}» non è un nome di file utilizzabile",

@@ -204,10 +204,15 @@ export function readNumber(text: string, decimal: "," | "."): number | null {
 }
 
 /// Un numero nella forma della lingua, senza separatore delle migliaia: si
-/// rilegge uguale con `readNumber`.
+/// rilegge uguale con `readNumber`, che non conosce gli esponenti: `1e+21` e
+/// `1e-7` si scrivono per intero.
 export function formatNumber(value: number, decimal: "," | "."): string {
-  const text = String(value);
-  return /e/i.test(text) ? text : text.replace(".", decimal);
+  const parts = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(String(value));
+  if (!parts) return String(value).replace(".", decimal);
+  const digits = parts[2]! + (parts[3] ?? "");
+  const point = Number(parts[4]) + 1;
+  if (point <= 0) return `${parts[1]}0${decimal}${"0".repeat(-point)}${digits}`;
+  return `${parts[1]}${digits.padEnd(point, "0")}`;
 }
 
 /// Una data scritta come `2026-03-18`, controllata sul calendario, o `null`.

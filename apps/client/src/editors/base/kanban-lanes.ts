@@ -10,9 +10,14 @@
 //   posata in «Sì» scrive `true`, non il testo "true", e in «Vuoto» toglie la
 //   proprietà.
 // - Ogni altra proprietà: i valori come compaiono nelle righe.
+import type { LinkTarget } from "../../host/contract";
 import { t } from "../../i18n/strings";
 import { declaredType, type PropertyOption, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
-import { cellText, choiceLanes, type BaseCellValue, type BaseRow } from "./data";
+import { movedDateValue } from "./calendar";
+import { cellText, choiceLanes, type BaseCellValue, type BaseExpected, type BaseRow } from "./data";
+
+/// Quante corsie aggiunte a mano tiene una vista.
+export const MAX_ADDED_LANES = 128;
 
 /// Le corsie fisse di una casella, nell'ordine in cui si mostrano.
 const CHECKBOX_LANES = ["true", "false", ""] as const;
@@ -35,6 +40,10 @@ export interface BoardLanes {
   /// Le righe della pagina per valore, con le corsie aggiunte a mano.
   readonly groups: ReadonlyMap<string, BaseRow[]>;
   readonly lanes: BoardLane[];
+  /// Ciò che la nota di una scheda posata nella corsia riceve (`laneWrite`).
+  written(name: string): string | null;
+  /// Il valore di una nota nuova creata nella corsia (`laneDefault`).
+  fresh(name: string): unknown;
 }
 
 /// La proprietà fa corsie di casella: il registro la dice Casella, o (senza
@@ -63,20 +72,73 @@ export function laneLabel(name: string, checkbox: boolean): string {
   return name || "∅";
 }
 
-/// Il valore JSON che una scheda posata nella corsia scrive nella nota
-/// (`note.property.set`); `null` la toglie (la corsia «Vuoto» di una casella).
-export function laneWrite(name: string, checkbox: boolean): string | null {
-  if (checkbox && (name === "true" || name === "false")) return name;
-  if (checkbox && name === "") return null;
-  return JSON.stringify(name);
+/// Il valore da scrivere per avere quello letto (`PropertyValue` del core):
+/// `undefined` per ciò che non si riscrive uguale (una data, che non dice
+/// com'era scritta, un oggetto).
+function plainValue(read: unknown): unknown {
+  if (!read || typeof read !== "object") return undefined;
+  const { kind, value } = read as { kind?: unknown; value?: unknown };
+  if (kind === "text" || kind === "number" || kind === "bool") return value;
+  if (kind === "link") {
+    const target = value as LinkTarget;
+    if (target.kind !== "wiki") return undefined;
+    const { page, heading, block } = target.value;
+    return `[[${page}${block ? `#^${block}` : heading ? `#${heading}` : ""}]]`;
+  }
+  if (kind !== "list" || !Array.isArray(value)) return undefined;
+  const items = value.map(plainValue);
+  return items.includes(undefined) ? undefined : items;
 }
 
-/// Il valore che una nota nuova creata nella corsia riceve; `undefined` non
-/// scrive la proprietà.
-export function laneDefault(name: string, checkbox: boolean): unknown {
+/// Il valore che una nota nuova creata nella corsia riceve: quello delle
+/// schede che ci stanno, così un numero resta un numero, un elenco un elenco e
+/// un link un link; `undefined` non scrive la proprietà (la corsia vuota). Una
+/// corsia senza schede ha solo il suo nome: è un numero se lo sono tutti i
+/// valori della vista (`numeric`).
+export function laneDefault(name: string, checkbox: boolean, member?: unknown, numeric = false): unknown {
+  if (name === "") return undefined;
   if (checkbox && (name === "true" || name === "false")) return name === "true";
-  if (checkbox && name === "") return undefined;
-  return name;
+  const plain = plainValue(member);
+  if (plain !== undefined) return plain;
+  return numeric && String(Number(name)) === name ? Number(name) : name;
+}
+
+/// Il valore JSON che una scheda posata nella corsia scrive nella nota
+/// (`note.property.set`); `null` toglie la proprietà. Un nome solo resta un
+/// testo: il comando gli dà la specie del valore che la nota aveva.
+export function laneWrite(name: string, checkbox: boolean, member?: unknown, numeric = false): string | null {
+  const value = laneDefault(name, checkbox, member, numeric);
+  return value === undefined ? null : JSON.stringify(value);
+}
+
+/// Il valore JSON di una scheda quando la sua corsia prende il nome `next`:
+/// della stessa specie di quello letto, e che la corsia nuova mostra uguale.
+/// `null` se il nome non basta a dirlo: un link (la corsia mostra solo la nota
+/// a cui porta), un oggetto, una voce con dentro una virgola, un numero o una
+/// data che `next` non è. Allora non si rinomina niente.
+export function laneRename(read: BaseExpected, next: string): string | null {
+  if (read.kind === "absent") return JSON.stringify(next);
+  const { kind, value } = read.value as { kind: string; value?: unknown };
+  switch (kind) {
+    case "text": return JSON.stringify(next);
+    case "number": return Number.isFinite(Number(next)) && String(Number(next)) === next ? next : null;
+    case "bool": return next === "true" || next === "false" ? next : null;
+    case "date": {
+      const day = new Date(`${next}T00:00:00Z`);
+      if ((value as { time?: unknown }).time || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== next) return null;
+      return JSON.stringify(movedDateValue(read.value, next));
+    }
+    case "list": {
+      // `cellText` unisce le voci con «, »: si torna indietro solo se nessuna ne ha una sua.
+      const plain = (item: unknown): boolean => typeof item === "string" && item !== "" && item.trim() === item && !item.includes(",");
+      const items = next.split(", ");
+      const were = value as { kind: string; value?: unknown }[];
+      return were.every((item) => item.kind === "text" && plain(item.value)) && items.every(plain) ? JSON.stringify(items) : null;
+    }
+    // Un valore semplice che non va col suo tipo dichiarato: decide il comando.
+    case "unknown": return value !== null && typeof value === "object" ? null : JSON.stringify(next);
+    default: return null;
+  }
 }
 
 /// Le corsie della Bacheca sulla colonna `key` (la proprietà `property`
@@ -112,5 +174,15 @@ export function boardLanes(input: {
     const outside = [...groups.keys()].filter((name) => !(CHECKBOX_LANES as readonly string[]).includes(name));
     lanes = [...fixed.map((name) => lane(name, null, true)), ...outside.map((name) => lane(name, null, false))];
   } else lanes = [...groups.keys()].map((name) => lane(name, null, false));
-  return { choice, checkbox, groups, lanes };
+  const cells = input.rows.map((row) => row.values[key]).filter((value) => value && value.kind !== "empty");
+  const numeric = declared === "number" || (declared === null && cells.length > 0 && cells.every((value) => value!.kind === "number"));
+  const member = (name: string): unknown => {
+    const row = property === null ? undefined : input.rows.find((each) => cellText(each.values[key]) === name);
+    return row?.properties[property!];
+  };
+  return {
+    choice, checkbox, groups, lanes,
+    written: (name) => laneWrite(name, checkbox, member(name), numeric),
+    fresh: (name) => laneDefault(name, checkbox, member(name), numeric),
+  };
 }

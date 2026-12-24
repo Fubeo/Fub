@@ -255,6 +255,66 @@ fn check_expected(
     Ok(())
 }
 
+/// Il valore letto ha dentro oggetti, o elenchi in un elenco: ciò che si scrive
+/// in una cella non lo sa ridire, e il resto andrebbe perso. Un valore semplice
+/// che non va col suo tipo dichiarato resta da correggere.
+fn nested(observed: &PropertyValue) -> bool {
+    use serde_json::Value as Json;
+    let deep = |v: &Json| v.is_object() || v.is_array();
+    match observed {
+        PropertyValue::Unknown(Json::Array(items)) => items.iter().any(deep),
+        PropertyValue::Unknown(v) => v.is_object(),
+        PropertyValue::List(items) => items
+            .iter()
+            .any(|item| matches!(item, PropertyScalar::Unknown(v) if deep(v))),
+        _ => false,
+    }
+}
+
+/// Un testo scritto al posto di un valore letto tiene la specie di quel
+/// valore: chi scrive in una cella manda fra virgolette ciò che la persona ha
+/// digitato, e dice con `expected` che cosa c'era. Il tipo dichiarato vince
+/// sul valore letto; senza l'uno né l'altro il testo resta testo (`None`).
+///
+/// Un numero e un sì/no si leggono come li leggerebbe YAML: `007` resta testo,
+/// e così un intero con più cifre di quante un numero ne tenga. Un elenco
+/// resta un elenco, di quella sola voce.
+fn keeping_kind(
+    text: &str,
+    declared: Option<PropertyType>,
+    expected: Option<&Option<PropertyValue>>,
+) -> Option<serde_json::Value> {
+    use serde_json::Value as Json;
+    let observed = expected.and_then(Option::as_ref);
+    let as_number = || {
+        let digits = text.trim().trim_start_matches(['+', '-']);
+        let whole = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+        match parse_yaml_value(text) {
+            Json::Number(n) if !(whole && n.is_f64()) => Some(Json::Number(n)),
+            _ => None,
+        }
+    };
+    let as_bool = || match parse_yaml_value(text) {
+        Json::Bool(b) => Some(Json::Bool(b)),
+        _ => None,
+    };
+    match (declared, observed) {
+        (Some(PropertyType::Number), _) | (None, Some(PropertyValue::Number(_))) => as_number(),
+        (Some(PropertyType::Checkbox), _) | (None, Some(PropertyValue::Bool(_))) => as_bool(),
+        (
+            None
+            | Some(
+                PropertyType::List
+                | PropertyType::Tags
+                | PropertyType::Relation
+                | PropertyType::People,
+            ),
+            Some(PropertyValue::List(_)),
+        ) => Some(Json::Array(vec![Json::String(text.to_string())])),
+        _ => None,
+    }
+}
+
 fn set(
     args: Args<'_>,
     expected: Option<Option<PropertyValue>>,
@@ -264,6 +324,12 @@ fn set(
 ) -> Result<CommandOutcome, PluginError> {
     let doc = doc_from(args, host)?;
     let key = key_from(args)?;
+    if matches!(&expected, Some(Some(observed)) if nested(observed)) {
+        return Err(PluginError::BadArgs(Text::message(
+            E_OBJECT,
+            vec![Arg::text(KEY, &key)],
+        )));
+    }
     let grezzo = args.text(VALUE).unwrap_or("");
     let mut value = parse_yaml_value(grezzo);
     let declared = property_types(host).resolve(&key);
@@ -275,6 +341,11 @@ fn set(
     );
     if textual && !value.is_string() {
         value = serde_json::Value::String(grezzo.to_string());
+    }
+    if let serde_json::Value::String(text) = &value {
+        if let Some(kept) = keeping_kind(text, declared, expected.as_ref()) {
+            value = kept;
+        }
     }
     let mut candidate = fub_abi::model::Frontmatter::default();
     candidate.0.insert(key.clone(), value.clone());

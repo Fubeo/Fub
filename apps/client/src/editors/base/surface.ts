@@ -20,7 +20,7 @@ import {
   addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
   fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView,
   planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
-  type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
+  type BaseCellValue, type BaseDocumentWrites, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
 import { mountBaseToolbar, statusText } from "./toolbar";
@@ -30,9 +30,10 @@ import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, c
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
+import { BASE_DOC_MIME, calendarState, firstWeekday, goToDay, localDay, movedDateValue, renderCalendar, type CalendarState } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
-import { renderTimeline, timelineState, type TimelineRow, type TimelineState } from "./timeline";
+import { dateMoves } from "./date-moves";
+import { renderTimeline, timelineState, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
 import { declaredType, freeColor, NO_TYPES, optionsOf, parsePropertyTypes, sameTypes, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../../ui/menu";
@@ -44,7 +45,7 @@ import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
 import { relationKeys } from "../../state/relation-linkers";
-import { boardLanes, laneDefault, laneLabel, laneWrite } from "./kanban-lanes";
+import { boardLanes, laneLabel, laneRename, MAX_ADDED_LANES } from "./kanban-lanes";
 import { laneFields } from "./lane-fields";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
@@ -626,7 +627,7 @@ export function mountBaseSurface(
           const saved = await deps.viewState<unknown>(`base.kanban-lanes:${context.documentId}:${nextPlan.view}`);
           if (!valid(ticket)) return;
           if (saved === null) localLanes.set(nextPlan.view, new Set());
-          else if (Array.isArray(saved) && saved.length <= 128 && saved.every((lane) => typeof lane === "string" && lane.length <= 256)) localLanes.set(nextPlan.view, new Set(saved));
+          else if (Array.isArray(saved) && saved.length <= MAX_ADDED_LANES && saved.every((lane) => typeof lane === "string" && lane.length <= 256)) localLanes.set(nextPlan.view, new Set(saved));
           else throw new Error("base: corsie salvate malformate");
         }
         pushModel();
@@ -1217,7 +1218,9 @@ export function mountBaseSurface(
   // di questo file che la nominano: ogni chiave toccata, una per volta, con
   // la revisione. Le altre Basi del vault non si toccano.
   const renameProperty = async (from: string, to: string): Promise<void> => {
-    if (readOnly || lock() !== null || sequencing > 0 || busy) return;
+    if (readOnly || lock() !== null) return;
+    // Il nome chiesto prima che il file si scrivesse non si perde zitto.
+    if (sequencing > 0 || busy) { status.textContent = t("base.column.busy"); return; }
     sequencing++;
     pushModel();
     try {
@@ -1797,20 +1800,23 @@ export function mountBaseSurface(
     // Le corsie: le opzioni di una Selezione o di uno Stato (T9), «Sì», «No»,
     // «Vuoto» di una casella, o i valori come compaiono (`kanban-lanes.ts`).
     const property = columnProperty(key);
-    const { choice, checkbox, groups, lanes } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: localLanes.get(view) ?? [] });
+    const { choice, checkbox, groups, lanes, written, fresh } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: localLanes.get(view) ?? [] });
     const board = document.createElement("div");
     board.className = "base-kanban";
     const writable = !readOnly && !readOnlyColumn(key);
     /// Sposta una scheda in una corsia: la nota prende il valore, e un avviso lo dice.
     const move = (row: BaseRow, name: string) => {
-      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, laneWrite(name, checkbox)), row.doc, property ?? key, laneLabel(name, checkbox));
+      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, written(name)), row.doc, property ?? key, laneLabel(name, checkbox));
     };
-    const remember = (name: string) => {
+    /// Falso se le corsie aggiunte sono già troppe: niente è cambiato.
+    const remember = (name: string, instead?: string): boolean => {
       let lanes = localLanes.get(view);
       if (!lanes) { lanes = new Set(); localLanes.set(view, lanes); }
-      if (lanes.size >= 128 && !lanes.has(name)) throw new Error("base: troppe corsie");
+      if (lanes.size >= MAX_ADDED_LANES && !lanes.has(name) && (instead === undefined || !lanes.has(instead))) return false;
+      if (instead !== undefined) lanes.delete(instead);
       lanes.add(name);
       saveLanes(view);
+      return true;
     };
     lanes.forEach(({ name, label, members, option, fixed }, index) => {
       const lane = document.createElement("section");
@@ -1842,19 +1848,25 @@ export function mountBaseSurface(
       if (writable && name && !option && !fixed) {
         lane.append(button(t("base.lane.rename"), () => {
           const input = laneInputs.rename(name, {
-            taken: (next) => next.length > 256 || groups.has(next),
+            // Tutte le righe della vista, anche quelle che la ricerca o la
+            // pagina non mostrano: due corsie non si fondono.
+            taken: (next) => next.length > 256 || groups.has(next) || rows.some((row) => cellText(row.values[key]) === next),
             write: async (next) => {
-              remember(next);
-              localLanes.get(view)?.delete(name);
-              saveLanes(view);
+              const refuse = (message: string): string => { notice = message; draw(); return message; };
               // Le schede e il file di quando la colonna è stata rinominata:
               // ognuna si scrive col valore che si vedeva (`writeProperty`).
-              const members = rows.filter((row) => cellText(row.values[key]) === name);
+              const members = rows.filter((row) => cellText(row.values[key]) === name).map((row) => {
+                const expected = expectedProperty(row, key);
+                return { doc: row.doc, key, expected, value: laneRename(expected, next) };
+              });
+              // O tutte o nessuna: una sola che non tiene la sua specie ferma la colonna.
+              if (members.some((edit) => edit.value === null)) return refuse(t("base.lane.rename_kind", { name, next }));
+              if (!remember(next, name)) return refuse(t("base.lane.too_many", { count: MAX_ADDED_LANES }));
               const definition = source;
               try {
                 await persistQueue;
                 for (const member of members) {
-                  const mutations = await prepareBaseMutations(deps, definition, view, [{ doc: member.doc, key, expected: expectedProperty(member, key), value: JSON.stringify(next) }]);
+                  const mutations = await prepareBaseMutations(deps, definition, view, [member]);
                   for (const mutation of mutations) await writeProperty(mutation);
                 }
                 if (!destroyed) await reload(true);
@@ -1871,7 +1883,7 @@ export function mountBaseSurface(
           input.select();
         }));
       }
-      if (writable) lane.append(button(t("base.card.add"), () => void createNote(laneDefault(name, checkbox))));
+      if (writable) lane.append(button(t("base.card.add"), () => void createNote(fresh(name))));
       for (const row of members) {
         const card = document.createElement("article");
         card.className = "base-kanban-card";
@@ -1910,7 +1922,7 @@ export function mountBaseSurface(
         // Su una Selezione o uno Stato la corsia nuova è un'opzione nuova
         // del registro (lo Stato in Da fare, con un colore libero).
         if (choice && property !== null) return addLaneOption(property, name, choice.kind);
-        remember(name);
+        if (!remember(name)) return t("base.lane.too_many", { count: MAX_ADDED_LANES });
         draw();
         return true;
       }));
@@ -2119,64 +2131,23 @@ export function mountBaseSurface(
   // Il mese mostrato, il fuoco e i giorni aperti restano fra un ridisegno e
   // l'altro; nascono col primo calendario disegnato, sul mese di oggi.
   let calendar: CalendarState | null = null;
-  // Una nota in viaggio verso un altro giorno: niente altri gesti finché la
-  // sua scrittura non è finita.
-  let moving = false;
-  const dateFormat = (day: IsoDay): string => new Intl.DateTimeFormat(resolvedLanguage(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-    .format(new Date(`${day}T00:00:00Z`));
-  // La data di una nota spostata su un altro giorno, con `note.property.set`:
-  // il valore letto fa da confronto (una nota cambiata nel frattempo non si
-  // sovrascrive), la data resta nella sua forma (l'ora resta), e l'avviso
-  // offre l'annulla del vault.
-  const moveNote = async (row: BaseRow, day: IsoDay): Promise<void> => {
-    const key = plan?.dateKey;
-    if (!plan || !key || moving || destroyed) return;
-    const value = movedDateValue(row.properties[key], day);
-    if (value === null) return;
-    const view = plan.view;
-    const definition = source;
-    const name = noteTitle(row.doc);
-    moving = true;
-    notice = null;
-    draw();
-    try {
-      const mutations = await prepareBaseMutations(deps, definition, view, [{ doc: row.doc, key, expected: expectedProperty(row, key), value: JSON.stringify(value) }]);
-      let outcome: Awaited<ReturnType<typeof writeProperty>> | undefined;
-      for (const mutation of mutations) outcome = await writeProperty(mutation);
-      // L'avviso è della shell: lo spostamento e il suo annulla si dicono
-      // anche a Base chiusa.
-      const undo = outcome?.undo;
-      notify(t("base.calendar.moved", { note: name, date: dateFormat(day) }), "info", undo
-        ? { label: t("app.undo"), hint: typeof undo.label === "string" ? undo.label : undefined, run: () => void undoNoteMove() }
-        : undefined);
-    } catch (failure) {
-      // Niente è stato scritto: la nota resta dov'era, e il calendario la
-      // rilegge com'è ora. A Base chiusa non c'è un calendario che la
-      // mostri: l'avviso dice il motivo.
-      const message = isErrorKind(failure, "conflict") && !destroyed ? t("base.calendar.conflict", { note: name }) : t("base.calendar.failed", { note: name, reason: errorText(failure) });
-      unwritten(message, () => {
-        notice = message;
-        if (calendar && row.day) calendar.focus = row.day;
-      });
-    } finally {
-      moving = false;
-      if (!destroyed) await reload(false);
-    }
-  };
-  // «Annulla» di uno spostamento: l'annulla del vault, una volta per ogni
-  // proprietà scritta (le due date di una barra sono due scritture).
-  const undoNoteMove = async (count = 1, quiet = false): Promise<void> => {
-    try {
-      let said: string | null = null;
-      for (let index = 0; index < count; index++) {
-        const outcome = await deps.invokeCommand(COMMANDS.undo);
-        if (typeof outcome?.notify === "string" && outcome.notify !== "") said = outcome.notify;
-      }
-      if (said && !quiet) notify(said, "info");
-    } catch (failure) {
-      notify(t("commands.undo_failed", { reason: errorText(failure) }), "guasto");
-    }
-  };
+  // Le note che cambiano giorno, dal calendario e dalla linea del tempo.
+  const moves = dateMoves({
+    plan: () => destroyed ? null : plan,
+    preparing: () => {
+      const definition = source, view = plan!.view;
+      return (edits) => prepareBaseMutations(deps, definition, view, edits);
+    },
+    write: (mutation) => writeProperty(mutation),
+    title: noteTitle,
+    closed: () => destroyed,
+    started: () => { notice = null; draw(); },
+    unwritten: (message, day) => unwritten(message, () => {
+      notice = message;
+      if (calendar && day) goToDay(calendar, day);
+    }),
+    finished: async () => { if (!destroyed) await reload(false); },
+  });
   const drawCalendar = (page: BaseRow[]): void => {
     const today = localDay();
     calendar ??= calendarState(today);
@@ -2186,12 +2157,12 @@ export function mountBaseSurface(
       rows: page, state: calendar, locale: resolvedLanguage(), today, dateKey: key,
       title: noteTitle,
       movable: (row) => writableKey && !readOnly && /\.md$/i.test(row.doc) && movedDateValue(row.properties[key!], row.day ?? today) !== null,
-      busy: moving || busy,
+      busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
       labelOf: (key) => plan?.columnLabels[key] ?? key,
       chooseDateKey: (date) => void writeView("date", date),
       open,
-      move: (row, day) => void moveNote(row, day),
+      move: (row, day) => void moves.note(row, day),
       redraw: () => draw(),
     }));
   };
@@ -2199,66 +2170,6 @@ export function mountBaseSurface(
   // La scala, i giorni mostrati e la riga col fuoco restano fra un ridisegno
   // e l'altro; nascono col primo disegno, con oggi nella seconda colonna.
   let timeline: TimelineState | null = null;
-  // Le date di una barra spostata: una `note.property.set` per proprietà,
-  // ognuna col valore letto come confronto e la data nella sua forma. Se la
-  // seconda non passa, la prima si disfa: la barra non resta a metà. Una
-  // sola «Annulla» disfa tutte e due.
-  const moveSpan = async (row: TimelineRow, dates: { start?: IsoDay; end?: IsoDay }): Promise<void> => {
-    if (!plan || moving || destroyed) return;
-    const keys = { start: plan.startKey, end: plan.endKey };
-    const edits: { doc: string; key: string; expected: BaseExpected; value: string }[] = [];
-    for (const edge of ["start", "end"] as const) {
-      const day = dates[edge];
-      const key = keys[edge];
-      if (day === undefined) continue;
-      if (!key) return;
-      // Inizio e fine sulla stessa proprietà: una data sola.
-      if (edits.some((edit) => edit.key === key)) continue;
-      const value = movedDateValue(row.properties[key], day);
-      if (value === null) return;
-      edits.push({ doc: row.doc, key, expected: expectedProperty(row, key), value: JSON.stringify(value) });
-    }
-    if (edits.length === 0) return;
-    const view = plan.view;
-    const definition = source;
-    const name = noteTitle(row.doc);
-    const both = row.span.start !== null && row.span.end !== null;
-    const start = dates.start ?? row.span.start, end = dates.end ?? row.span.end;
-    const said = !both ? t("base.timeline.moved_point", { note: name, date: dateFormat((dates.start ?? dates.end)!) })
-      : dates.start !== undefined && dates.end !== undefined ? t("base.timeline.moved_span", { note: name, start: dateFormat(start!), end: dateFormat(end!) })
-        : dates.start !== undefined ? t("base.timeline.moved_start", { note: name, date: dateFormat(start!) })
-          : t("base.timeline.moved_end", { note: name, date: dateFormat(end!) });
-    moving = true;
-    notice = null;
-    draw();
-    let written = 0;
-    let undoable = true;
-    let hint: string | undefined;
-    try {
-      const mutations = await prepareBaseMutations(deps, definition, view, edits);
-      for (const mutation of mutations) {
-        const outcome = await writeProperty(mutation);
-        written++;
-        if (!outcome?.undo) undoable = false;
-        else if (typeof outcome.undo.label === "string") hint ??= outcome.undo.label;
-      }
-      // L'avviso è della shell: lo spostamento e il suo annulla si dicono
-      // anche a Base chiusa.
-      const count = written;
-      notify(said, "info", undoable
-        ? { label: t("app.undo"), hint, run: () => void undoNoteMove(count) }
-        : undefined);
-    } catch (failure) {
-      // Ciò che è già scritto si disfa, anche a Base chiusa, perché la barra
-      // non resti a metà; poi la linea del tempo rilegge la nota com'è.
-      if (written > 0) await undoNoteMove(written, true);
-      const message = isErrorKind(failure, "conflict") && !destroyed ? t("base.timeline.conflict", { note: name }) : t("base.timeline.failed", { note: name, reason: errorText(failure) });
-      unwritten(message, () => { notice = message; });
-    } finally {
-      moving = false;
-      if (!destroyed) await reload(false);
-    }
-  };
   const drawTimeline = (page: BaseRow[], undated: number): void => {
     const today = localDay();
     timeline ??= timelineState(today, firstWeekday(resolvedLanguage()));
@@ -2271,11 +2182,11 @@ export function mountBaseSurface(
         const key = edge === "start" ? startKey : endKey;
         return writableKey(key) && !readOnly && /\.md$/i.test(row.doc) && movedDateValue(row.properties[key], today) !== null;
       },
-      busy: moving || busy,
+      busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
       chooseStartKey: (key) => void writeView("start", key),
       open,
-      move: (row, dates) => void moveSpan(row, dates),
+      move: (row, dates) => void moves.span(row, dates),
       redraw: () => draw(),
     }));
   };
@@ -2359,7 +2270,7 @@ export function mountBaseSurface(
       const defaults: Record<string, unknown> = Object.assign(Object.create(null), plan?.createDefaults ?? {});
       if (lane !== undefined && plan?.group) {
         const key = plan.group.replace(/^prop\./, "");
-        if (Object.prototype.hasOwnProperty.call(defaults, key) && defaults[key] !== lane) throw new Error("base: corsia incompatibile con il filtro");
+        if (Object.prototype.hasOwnProperty.call(defaults, key) && JSON.stringify(defaults[key]) !== JSON.stringify(lane)) throw new Error("base: corsia incompatibile con il filtro");
         defaults[key] = lane;
       }
       await deps.invokeCommand("note.create", { ...(Object.keys(defaults).length ? { properties: JSON.stringify(defaults) } : {}), folder: newNoteFolder(plan, context.documentId) });
@@ -2532,7 +2443,11 @@ export function mountBaseSurface(
       items.push(
         { id: "base.cell.copy", label: t("base_menu.cell.copy"), enabled: value !== "", run: () => copy(value) },
         { id: "base.cell.search", label: t("base_menu.cell.search"), enabled: value !== "", run: () => searchFor(value) },
-        { id: "base.cell.clear", label: t("base_menu.cell.clear"), enabled: writable && value !== "", danger: true, run: () => void editCell(row, column, null) },
+        { id: "base.cell.clear", label: t("base_menu.cell.clear"), enabled: writable && value !== "", danger: true, run: () => {
+          // Un testo in attesa sulla stessa cella (un conflitto) se ne va con lei.
+          cellDrafts.delete(draftKey(row.doc, column)); drawConflicts();
+          void editCell(row, column, null);
+        } },
       );
     }
     return {

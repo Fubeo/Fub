@@ -34,6 +34,7 @@ mod pdf_book_e2e;
 mod pdf_export_e2e;
 mod people_property_e2e;
 mod properties_date_time_e2e;
+mod properties_kind_e2e;
 mod properties_view_e2e;
 mod property_kind_names;
 mod property_links_rename_e2e;

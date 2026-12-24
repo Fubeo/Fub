@@ -15,6 +15,7 @@ vi.mock("../host/query", async (original) => {
   return {
     ...real,
     unsavedDrafts: vi.fn(async () => []),
+    settings: vi.fn(async () => []),
     vaultEntries: vi.fn(async () => ({
       items: listed.ids.map((id) => ({ id })),
       total: listed.ids.length,
@@ -110,5 +111,42 @@ describe("recoverDrafts", () => {
     settle();
     await recovering;
     expect(order).toEqual(["chiusa", "bozze"]);
+  });
+});
+
+describe("toggleRecorder", () => {
+  it("la registrazione resta nel vault in cui è nata, e chi lo chiude aspetta il suo ultimo pezzo", async () => {
+    const { api } = await import("../host/ipc");
+    const { settleStateWrites, state } = await import("./store");
+    const { bindController, deps, view } = await import("./document-controller-state");
+    const { toggleRecorder } = await import("./document-controller-modes");
+    const recorder = await import("../editors/media/recorder-part");
+    vi.spyOn(api, "viewState").mockResolvedValue(null);
+    const written = vi.spyOn(api, "setViewState").mockResolvedValue(undefined);
+    const mounted = vi.spyOn(recorder, "mountRecorderSurface").mockReturnValue(() => {});
+    const [before, root] = [view, state.vaultRoot];
+    bindController(deps, { ...view, recorderHost: () => document.body });
+    try {
+      state.vaultRoot = "/primo";
+      await toggleRecorder({ surface: {}, shown: { k: "doc", doc: "Home.md" }, disposeRecorder: null } as never, "Home.md");
+      const deps = mounted.mock.calls[0]![1];
+      // L'altro vault è già quello corrente, e il registratore è ancora aperto.
+      state.vaultRoot = "/secondo";
+      await deps.staging.append("media.recordings.a", new Uint8Array([1]));
+      expect(written.mock.calls.length).toBeGreaterThan(0);
+      expect(written.mock.calls.every((call) => call[2] === "/primo")).toBe(true);
+      let last = (): void => {};
+      deps.finishing(new Promise((resolve) => { last = resolve; }));
+      let closed = false;
+      const settling = settleStateWrites("/primo").then(() => { closed = true; });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(closed).toBe(false);
+      last();
+      await settling;
+    } finally {
+      bindController(deps, before);
+      state.vaultRoot = root;
+      vi.restoreAllMocks();
+    }
   });
 });

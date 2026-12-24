@@ -99,4 +99,22 @@ describe("editors/pdf/paper", () => {
     expect(root.dataset.carta).toBe("giorno");
     delete document.documentElement.dataset.theme;
   });
+
+  it("un PDF aperto dopo un cambio di tema prende la carta di adesso", () => {
+    const paperOf = (): string | undefined => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const view = mountPdfView(host, { title: "paper.pdf", documentId: "Libri/paper.pdf", doc: makeDoc(), annotations: null, openExternal: null, retry: () => {} });
+      const paper = view.state.els.root.dataset.paper;
+      view.destroy();
+      return paper;
+    };
+    setPaperMode("sistema");
+    document.documentElement.dataset.theme = "light";
+    retoneAll();
+    expect(paperOf()).toBe("giorno");
+    document.documentElement.dataset.theme = "dark";
+    expect(paperOf()).toBe("notte");
+    delete document.documentElement.dataset.theme;
+  });
 });

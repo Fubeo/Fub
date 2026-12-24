@@ -1,3 +1,4 @@
+import { inStateTurn } from "../../state/store";
 import type { CrashDeposit } from "./recorder";
 
 /** Existing machine view-state port, injected by composition (never webview localStorage). */
@@ -49,14 +50,11 @@ function encode(bytes: Uint8Array): string {
  * Stages every recorder chunk through the machine's fsynced view-state port.
  * Index is committed before data so a crash never leaves an undiscoverable
  * recording. The schema is explicit; unknown future values are never rewritten.
+ * The index is one per vault: every pane's deposit takes turns on it, and a
+ * refused write does not stop the ones after it.
  */
-export function createViewStateCrashDeposit(port: RecordingStatePort): CrashDeposit {
-  let queue: Promise<void> = Promise.resolve();
-  function serialized<T>(work: () => Promise<T>): Promise<T> {
-    const result = queue.then(work);
-    queue = result.then(() => {}, () => {});
-    return result;
-  }
+export function createViewStateCrashDeposit(port: RecordingStatePort, vault?: string): CrashDeposit {
+  const serialized = <T>(work: () => Promise<T>): Promise<T> => inStateTurn(INDEX, vault, work);
   return {
     append(key, chunk) {
       return serialized(async () => {

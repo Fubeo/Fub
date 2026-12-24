@@ -768,8 +768,12 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
       const mark = (byPage.get(page) ?? []).find((it) => it.id === id);
       if (!mark) return false;
       if (!isWritableNow() || last?.addedId !== id) return setMarks(page, [{ id, patch }]);
-      if (!revert(undoStack, null)) return false;
-      return addMark(page, { ...mark, ...patch, id }) !== null;
+      const taken: UndoEntry[] = [];
+      if (!revert(undoStack, taken)) return false;
+      if (addMark(page, { ...mark, ...patch, id })) return true;
+      // Il file non prende il segno finito: torna com'era, col suo passo.
+      revert(taken, undoStack);
+      return false;
     },
 
     undo(): boolean {

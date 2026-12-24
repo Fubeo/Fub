@@ -127,6 +127,16 @@ describe("i valori nella loro specie", () => {
     expect(valueProblem({ subject: "valore", op: "greater_than", value: "3000" }, valore)).toBeNull();
   });
 
+  it("un numero grandissimo o piccolissimo si rilegge uguale, e il filtro si salva", () => {
+    for (const decimal of [",", "."] as const) for (const value of [1e21, -1.25e30, 1e-7, -2.5e-9]) {
+      const valore = typing({ valore: "number" }, decimal);
+      const filter = { condition: { property: "valore", op: "greater_than", value } } as const;
+      const shown = visualOf(filter, valore)!;
+      expect(valueProblem(shown[0]!, valore)).toBeNull();
+      expect(filterOfVisual(shown, valore)).toEqual(filter);
+    }
+  });
+
   it("una data si scrive ISO, e una data che non c'è sul calendario non passa", () => {
     const consegna = typing({ consegna: "date" });
     expect(filterOfVisual([{ subject: "consegna", op: "less_than", value: "2026-03-18" }], consegna))

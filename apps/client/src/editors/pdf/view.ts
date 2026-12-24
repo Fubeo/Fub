@@ -429,6 +429,7 @@ export function mountPdfView(parent: HTMLElement, options: PdfViewOptions): PdfV
   if (state.annotations) {
     const onAnn = (): void => {
       for (const rec of state.pages.values()) renderPageMarks(state, rec);
+      for (const rec of state.parked.values()) rec.stale = true;
       state.emit("ann", null);
     };
     life.add(state.annotations.store.subscribe(onAnn));

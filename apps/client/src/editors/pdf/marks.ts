@@ -281,11 +281,8 @@ export function markLayer(state: PdfViewState, rec: PdfPageRec, hi: boolean): SV
 
 /// Cerca il nodo SVG di un segno per `id` sugli strati di `rec` (T19).
 export function findMark(rec: PdfPageRec, id: string): SVGElement | null {
-  return (
-    rec.ann?.querySelector<SVGElement>(`[data-id="${id}"]`) ??
-    rec.hi?.querySelector<SVGElement>(`[data-id="${id}"]`) ??
-    null
-  );
+  const selector = `[data-id="${CSS.escape(id)}"]`;
+  return rec.ann?.querySelector<SVGElement>(selector) ?? rec.hi?.querySelector<SVGElement>(selector) ?? null;
 }
 
 /// Ridisegna gli strati di annotazione (`.pdv-hi`, `.pdv-ann` e backdrop) sulla pagina `rec`.

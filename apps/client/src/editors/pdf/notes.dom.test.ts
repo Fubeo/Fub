@@ -380,6 +380,23 @@ describe("editors/pdf/notes", () => {
     await Promise.resolve();
     expect(notices).toEqual([refusedText("Riscritto", t("pdf.ann.lost_note"))]);
   });
+
+  it("un foglietto rifiutato su una pagina lontana si riapre in vista col suo testo", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    openNote(view.state, 1, session.store.items(1)[0]!.id, false);
+    host.querySelector("textarea")!.value = "Riscritto";
+    session.store.setLocked(true);
+    // Scorrendo lontano il foglietto si chiude e la bozza resta da parte.
+    view.state.els.scroll.scrollTop = 5000;
+    view.state.els.scroll.dispatchEvent(new Event("scroll"));
+    expect(host.querySelector(".pdk-note")).toBeNull();
+    expect(await commitFields()).toHaveLength(1);
+    expect(host.querySelector(".pdk-note .pdk-nt")!.textContent).toBe("Riscritto");
+    view.destroy();
+    session.dispose();
+  });
 });
 
 /// Un PDF in Modifica con un foglietto già scritto nel suo file.

@@ -277,6 +277,21 @@ describe("il calendario nella superficie", () => {
     } finally { done(); }
   });
 
+  it("la nota spostata oltre la fine del mese porta il calendario con sé", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    const { host, files, done } = mount({ "Mostra.md": "---\nquando: 2026-08-31\n---\n" });
+    try {
+      await ready(host);
+      const note = day(host, "2026-08-31").querySelector<HTMLElement>('[data-doc="Mostra.md"]')!;
+      note.focus();
+      note.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(files.get("Mostra.md")!.text).toContain("2026-09-07"));
+      await vi.waitFor(() => expect(host.querySelector(".base-cal-title")!.textContent).toBe("Settembre 2026"));
+      await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset.doc).toBe("Mostra.md"));
+      expect(docsIn(host, "2026-09-07")).toEqual(["Mostra.md"]);
+    } finally { done(); }
+  });
+
   it("senza la proprietà data il calendario lo dice, e offre le proprietà data delle note", async () => {
     const { host, done } = mount(NOTES, {});
     try {

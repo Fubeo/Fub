@@ -30,7 +30,8 @@ i minuti, i secondi e il fuso (`2026-08-20T10:30` portata al 22 diventa
 `2026-08-22T10:30`). Il valore si scrive come tutte le proprietà cambiate da
 Fub, in ISO e tra virgolette: una data scritta in un altro ordine
 (`20/08/2026`, letta con l'ordine del vault) torna ISO. L'avviso dice dove è
-andata la nota e ha «Annulla», l'annulla del vault.
+andata la nota e ha «Annulla», che rimette la data di prima; se
+intanto è cambiata non la tocca e lo dice.
 
 Non si spostano le note in sola lettura, quelle che non sono Markdown, le date
 che sono `file.*` o formule, e i valori che non sono date.

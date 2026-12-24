@@ -144,6 +144,10 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Una sveglia di un componente suona tardi se il computer è stato sospeso prima della sua ora, e un intervallo enorme può fermare il thread dei lavori
 - medio · Impostazioni: se il file delle impostazioni del computer si guasta, Fub non lo ripristina da una copia, e da sano lo segnala come scritto da una versione più nuova (`support.rs` legge fino alla versione 1, il file si scrive nella 2).
 - lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; il collegamento di una voce che finisce con del codice va sulla riga di chiusura; un `^id` da solo messo in una colonna perde il collegamento; `^id` su un titolo sottolineato o dopo i `#` di chiusura (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
+- medio · Registratore: chiudere il vault mentre si registra perde l'ultimo secondo, e la protezione della registrazione in corso non arriva a un'altra finestra dell'app (`editors/media/recorder-store.ts`)
+- medio · Basi: una data con l'ora scritta senza specie dichiarata (`quando: 2026-08-10T10:30`) perde l'ora quando la scheda si trascina su un altro giorno; in una corsia di date o di collegamenti il valore scritto dal trascinamento è testo, o il collegamento senza il suo nome scelto (`editors/base/`)
+- lieve · Basi: una scheda lasciata in una corsia vuota aggiunta a mano con una virgola nel nome («a, c») prende un valore solo; un numero scritto in una cella vuota di una colonna numerica non dichiarata resta testo; dopo un trascinamento fallito il calendario può cambiare mese
+- lieve · PDF: gli strumenti scelti prima che arrivi la mano salvata si perdono; i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese; un'annotazione scritta a metà mentre quella prima si carica (`editors/pdf/surface.ts`) è da provare
 
 ## Più avanti
 

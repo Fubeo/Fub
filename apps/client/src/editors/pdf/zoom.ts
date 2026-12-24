@@ -7,7 +7,7 @@ import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { PDF_PT } from "./doc";
-import { anchorAt, PDV, PDV_STEPS, resolveZoom, type PdfAnchor, type PdfZoomFit } from "./layout";
+import { anchorAt, PDV, PDV_STEPS, resolveZoom, type PdfZoomFit } from "./layout";
 import { layoutView, syncPages } from "./pages";
 import type { PdfViewState } from "./state";
 
@@ -33,21 +33,19 @@ export function sliderToZoom(pos: number): number {
   return PDV.MIN * Math.exp(clamp(pos, 0, 1) * Math.log(PDV.MAX / PDV.MIN));
 }
 
-function applyZoomNow(state: PdfViewState, z: number, sx: number, sy: number, anchor?: PdfAnchor): void {
+function applyZoomNow(state: PdfViewState, z: number, sx: number, sy: number): void {
   if (!state.laid) return;
-  const anc =
-    anchor ??
-    anchorAt(
-      state.layout,
-      state.els.scroll.scrollLeft,
-      state.els.scroll.scrollTop,
-      sx,
-      sy,
-      state.cw || state.els.scroll.clientWidth || 800,
-    );
+  const anc = anchorAt(
+    state.layout,
+    state.els.scroll.scrollLeft,
+    state.els.scroll.scrollTop,
+    sx,
+    sy,
+    state.cw || state.els.scroll.clientWidth || 800,
+  );
   state.fit = "none";
   state.requestedZoom = clamp(z, PDV.MIN, PDV.MAX);
-  layoutView(state, anc);
+  layoutView(state, anc, { x: sx, y: sy });
 }
 
 /// Esportato per lo strumento lente dell'astuccio (T19): ingrandisce intorno al punto `(sx, sy)`.

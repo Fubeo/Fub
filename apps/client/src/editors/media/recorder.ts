@@ -45,6 +45,10 @@ function recordingKey(id: string): string {
   return `${RECORDING_PREFIX}${id}`;
 }
 
+/// Le registrazioni in corso, di ogni riquadro: finché una riceve pezzi, nessun
+/// altro la recupera, la salva o la scarta (perderebbe quelli che mancano).
+const live = new Set<string>();
+
 function newRecordingId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `rec-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
@@ -69,6 +73,8 @@ export interface AudioRecorder {
   start(): Promise<void>;
   stop(): Promise<RecordingMeta>;
   cancel(): Promise<void>;
+  /// Si risolve quando non resta più niente da scrivere nel deposito.
+  settled(): Promise<void>;
   destroy(): void;
 }
 
@@ -87,7 +93,10 @@ export function createAudioRecorder(deposit: CrashDeposit, events: RecorderEvent
   let bytes = 0;
   let startedAt = 0;
   let pendingWrite: Promise<void> = Promise.resolve();
-  let writeFailure: unknown = null;
+  /// Il primo pezzo che il deposito ha rifiutato, e perché.
+  let writeFailure: { readonly error: unknown } | null = null;
+  /// Cresce a ogni avvio e a ogni annullamento: un permesso arrivato tardi si riconosce.
+  let attempt = 0;
   let stopped: Promise<void> = Promise.resolve();
   let destroyed = false;
 
@@ -111,7 +120,14 @@ export function createAudioRecorder(deposit: CrashDeposit, events: RecorderEvent
     }
   }
 
+  async function settled(): Promise<void> {
+    await stopped;
+    await pendingWrite;
+    live.delete(id);
+  }
+
   return {
+    settled,
     get id() {
       return id;
     },
@@ -121,11 +137,15 @@ export function createAudioRecorder(deposit: CrashDeposit, events: RecorderEvent
     async start(): Promise<void> {
       if (destroyed) throw new Error("recorder is destroyed");
       if (state !== "idle") throw new Error(`cannot start from ${state}`);
+      const mine = ++attempt;
+      bytes = 0;
+      writeFailure = null;
       set("requesting");
       let media: MediaStream;
       try {
         media = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (error) {
+        if (mine !== attempt) return;
         // Lo stato porta il messaggio intero, per il registro; la frase per chi
         // legge dice la specie (vedi `errorText`).
         set("denied", errorText(error));
@@ -135,6 +155,11 @@ export function createAudioRecorder(deposit: CrashDeposit, events: RecorderEvent
         for (const track of media.getTracks()) track.stop();
         set("idle");
         throw new Error("recorder is destroyed");
+      }
+      // Annullato mentre si chiedeva il permesso: il microfono si lascia subito.
+      if (mine !== attempt) {
+        for (const track of media.getTracks()) track.stop();
+        return;
       }
       stream = media;
       const supported = preferredMimeTypes();
@@ -168,11 +193,13 @@ export function createAudioRecorder(deposit: CrashDeposit, events: RecorderEvent
       recorder.ondataavailable = (event: BlobEvent) => {
         if (event.data.size === 0) return;
         pendingWrite = pendingWrite.then(async () => {
+          // Dopo un pezzo perso non se ne scrive un altro: l'audio avrebbe un buco.
+          if (writeFailure) return;
           const chunk = new Uint8Array(await event.data.arrayBuffer());
           await deposit.append(key, chunk);
           bytes += chunk.byteLength;
         }).catch((error: unknown) => {
-          writeFailure = error;
+          writeFailure = { error };
           if (!destroyed) set("failed", `recording could not be staged: ${errorText(error)}`);
           try {
             if (recorder?.state === "recording") recorder.stop();
@@ -203,24 +230,30 @@ export function createAudioRecorder(deposit: CrashDeposit, events: RecorderEvent
       try {
         recorder.start(1000);
       } catch (error) {
+        // Mai partito: non ci sarà un `onstop` da aspettare.
+        recorder = null;
+        stopped = Promise.resolve();
         releaseStream();
         set("failed", `recording could not start: ${errorText(error)}`);
         throw error;
       }
+      live.add(id);
+      // Fermata, guasta o chiusa col riquadro: si libera dopo l'ultimo pezzo.
+      void settled();
       set("recording");
     },
     async stop(): Promise<RecordingMeta> {
       if (!recordingActive() || !recorder) throw new Error(`cannot stop from ${state}`);
       recorder.stop();
-      await stopped;
-      await pendingWrite;
+      await settled();
       releaseStream();
-      if (writeFailure) throw new Error(t("errors.recorder.staging", { reason: errorText(writeFailure, "specie") }));
+      if (writeFailure) throw new Error(t("errors.recorder.staging", { reason: errorText(writeFailure.error, "specie") }));
       if (destroyed || !recordingActive()) throw new Error(t("errors.recorder.stopped"));
       set("stopped");
       return { id, startedAt, mime, bytes, finalized: false };
     },
     async cancel(): Promise<void> {
+      attempt += 1;
       try { recorder?.stop(); } catch { /* already stopped */ }
       await stopped;
       releaseStream();
@@ -240,12 +273,23 @@ export function createAudioRecorder(deposit: CrashDeposit, events: RecorderEvent
   };
 }
 
-/** Le registrazioni non finalizzate nel deposito: recuperabili dopo un crash. */
-export async function recoverableRecordings(deposit: CrashDeposit): Promise<RecordingMeta[]> {
+/// Le registrazioni non finalizzate nel deposito: recuperabili dopo un crash.
+/// Una che non si legge resta dov'è e va a `unreadable`, senza nascondere le altre.
+export async function recoverableRecordings(
+  deposit: CrashDeposit,
+  unreadable?: (error: unknown) => void,
+): Promise<RecordingMeta[]> {
   const keys = await deposit.list(RECORDING_PREFIX);
   const out: RecordingMeta[] = [];
   for (const key of keys) {
-    const bytes = await deposit.read(key);
+    if (live.has(key.slice(RECORDING_PREFIX.length))) continue;
+    let bytes: Uint8Array | null;
+    try {
+      bytes = await deposit.read(key);
+    } catch (error) {
+      unreadable?.(error);
+      continue;
+    }
     if (!bytes || bytes.byteLength === 0) continue;
     out.push({
       id: key.slice(RECORDING_PREFIX.length),
@@ -280,6 +324,7 @@ export async function commitRecording(
   id: string,
   deposit: AttachmentDeposit,
 ): Promise<{ id: string; link: string }> {
+  if (live.has(id)) throw new Error(t("errors.recorder.live"));
   const { blob, meta } = await finalizeRecording(staging, id);
   const ext = meta.mime === "audio/mp4" ? "m4a" : meta.mime === "audio/ogg" ? "ogg" : "webm";
   const bytes = new Uint8Array(await blob.arrayBuffer());

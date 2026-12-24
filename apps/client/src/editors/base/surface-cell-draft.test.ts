@@ -45,12 +45,12 @@ function mount(options: { hide?: string } = {}) {
     throw new Error(`unexpected Base operation ${query.op}`);
   });
   const invokeCommand = vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
-    if (command !== "note.property.set") return {};
+    if (command !== "note.property.set" && command !== "note.property.remove") return {};
     const note = notes.find((each) => each.doc === args.doc)!;
     const key = args.key as "stato" | "voto";
     const expected = JSON.parse(args.expected as string) as { value?: unknown };
     if (JSON.stringify(expected.value) !== JSON.stringify({ kind: "text", value: note[key] })) throw { kind: "conflict", message: "La nota è cambiata: riprova." };
-    note[key] = JSON.parse(args.value as string) as string;
+    note[key] = args.value === undefined ? "" : JSON.parse(args.value as string) as string;
     return { undo: { label: "Annulla la proprietà" } };
   });
   const surface = mountBaseSurface("base", { paneId: "base-cella", documentId: "Opere.base", parent: host }, {
@@ -60,7 +60,7 @@ function mount(options: { hide?: string } = {}) {
   surface.buffer.setDoc("views:\n  - {name: Vista, type: table}\n");
   let closed = false;
   const close = () => { if (closed) return; closed = true; surface.destroy(); host.remove(); };
-  return { host, notes, invokeCommand, queryIndex, close };
+  return { host, notes, surface, invokeCommand, queryIndex, close };
 }
 
 const derives = (queryIndex: ReturnType<typeof mount>["queryIndex"]) => queryIndex.mock.calls.filter(([request]) => request.kind === "custom" && (request.query as { op: string }).op === "derive").length;
@@ -124,6 +124,30 @@ describe("la cella in modifica e la nota cambiata da fuori (IMP-137)", () => {
       await vi.waitFor(() => expect(notes[0]!.stato).toBe("Testo digitato"));
       await vi.waitFor(() => expect(host.querySelector(".conflict-banner")).toBeNull());
       expect(cell(host, "Opere/Nebbia.md").hasAttribute("aria-invalid")).toBe(false);
+    } finally { close(); }
+  });
+
+  it("«Svuota cella» su una cella in conflitto toglie anche il testo in attesa", async () => {
+    const { host, notes, surface, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      notes[0]!.stato = "Scaduta";
+      confirm(cell(host, "Opere/Nebbia.md"));
+      await vi.waitFor(() => expect(host.querySelector(".conflict-banner")).not.toBeNull());
+      await vi.waitFor(() => expect(cell(host, "Opere/Nebbia.md").defaultValue).toBe("Scaduta"));
+      const field = cell(host, "Opere/Nebbia.md");
+      field.setSelectionRange(0, 0);
+      const pointing = vi.spyOn(document, "elementFromPoint").mockReturnValue(field);
+      const menu = surface.contextMenu!({ x: 1, y: 1 })!;
+      pointing.mockRestore();
+      notified.length = 0;
+      const clear = menu.context!.find((each) => typeof each === "object" && "id" in each && each.id === "base.cell.clear");
+      (clear as { run(): void }).run();
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe(""));
+      close();
+      expect(notified).toEqual([]);
+      expect(notes[0]!.stato).toBe("");
     } finally { close(); }
   });
 

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { PdfDoc, PdfTileHandle } from "./doc";
 import { PDF_PT } from "./doc";
+import { anchorAt, type PdfAnchor } from "./layout";
 import { mountPdfView } from "./view";
 import { sliderToZoom, zoomTo, zoomToSlider } from "./zoom";
 
@@ -106,6 +107,23 @@ describe("editors/pdf/zoom", () => {
     zoomTo(view.state, 1.5 * PDF_PT, 200, 150);
     expect(zoomBtn.textContent).toBe("150 %");
 
+    view.destroy();
+  });
+
+  it("lo zoom tiene fermo il punto sotto il puntatore", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, { title: "zoom.pdf", documentId: "Libri/zoom.pdf", doc: makeDoc(), annotations: null, openExternal: null, retry: () => {} });
+    const { state } = view;
+    state.els.scroll.scrollTop = 900;
+    const under = (): PdfAnchor =>
+      anchorAt(state.layout, state.els.scroll.scrollLeft, state.els.scroll.scrollTop, 300, 250, state.cw);
+    const before = under();
+    zoomTo(state, state.zoom * 2, 300, 250);
+    const after = under();
+    expect(after.page).toBe(before.page);
+    expect(after.ry).toBeCloseTo(before.ry, 2);
+    expect(after.rx).toBeCloseTo(before.rx, 2);
     view.destroy();
   });
 });

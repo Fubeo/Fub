@@ -31,8 +31,8 @@ export interface LaneFields {
   rename(name: string, lane: LaneRename): HTMLInputElement;
   /// Il campo in fondo alla Bacheca `board` (la vista e la sua proprietà), col
   /// testo che aveva prima di un ridisegno. `add` rende la scrittura, se ne
-  /// parte una, o falso se il nome non va.
-  adding(board: string, add: (name: string) => Written | boolean): HTMLInputElement;
+  /// parte una, falso se il nome non va, o la frase che dice perché no.
+  adding(board: string, add: (name: string) => Written | boolean | string): HTMLInputElement;
   /// Prima di un ridisegno: rende chi ridà il fuoco al campo nuovo, se l'aveva.
   keepFocus(): () => void;
   stop(): void;
@@ -88,7 +88,7 @@ export function laneFields(ports: LanePorts): LaneFields {
         renaming = null;
         const next = input.value.trim();
         if (!next || next === name) { ports.draw(); return null; }
-        if (lane.taken(next)) { ports.say(t("base.lane.taken")); ports.draw(); return null; }
+        if (lane.taken(next)) { ports.draw(); ports.say(t("base.lane.taken")); return null; }
         const write = lane.write(next);
         sending = write;
         void ports.track(write);
@@ -123,7 +123,7 @@ export function laneFields(ports: LanePorts): LaneFields {
         // Una corsia fatta ridisegna la Bacheca: il campo nuovo è vuoto.
         kept.text = "";
         const write = add(typed.trim());
-        if (write === false) { kept.text = typed; ports.say(t("base.lane.taken")); return; }
+        if (write === false || typeof write === "string") { kept.text = typed; ports.say(write || t("base.lane.taken")); return; }
         if (write === true) return;
         sent = true;
         kept.text = typed;
