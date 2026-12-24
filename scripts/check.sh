@@ -279,6 +279,7 @@ if [ "$MODE" = rapido ]; then
   if [ "$(val github)" = 1 ]; then
     run "action pin a commit" node .github/scripts/check-actions-pinned.mjs
     run "baseline dal runner (autoprova)" node .github/scripts/baseline-dal-runner.mjs --self-test
+    run "pacchetti di sistema con lo specchio lento" node --test .github/scripts/pacchetti-di-sistema.test.mjs
     run "SBOM = Cargo.lock (autoprova)" node .github/scripts/sbom.mjs --self-test
     [ "$(val docs)" = 1 ] || run "ciclo locale = CI" bash -c 'node .github/scripts/check-locale-loop.mjs --self-test && node .github/scripts/check-locale-loop.mjs'
   fi
@@ -304,6 +305,7 @@ else
   vendor_guards
   run "cancello del rilascio (autoprova)" node .github/scripts/check-release-gate.mjs --self-test
   run "baseline dal runner (autoprova)" node .github/scripts/baseline-dal-runner.mjs --self-test
+  run "pacchetti di sistema con lo specchio lento" node --test .github/scripts/pacchetti-di-sistema.test.mjs
   if has_target wasm32-unknown-unknown; then
     run "il contratto attraversa il confine wasm" cargo build --manifest-path tools/varco-wasm/Cargo.toml --target wasm32-unknown-unknown
   else

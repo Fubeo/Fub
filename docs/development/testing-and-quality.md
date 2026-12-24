@@ -375,8 +375,9 @@ appena qualcuno inserisce un item nel mezzo.
   una pronta che non tocca il codice nativo, le dipendenze o la build del client (`webview` di `cosa cambia`).
 - La cache Rust salva solo da `main` (budget di 10 GB); gli altri job leggono
   la test cache di Linux (`shared-key: test`) senza risalvarla. Il motore dei documenti si compila una volta, in `invarianti`, e ha una cache sua ([le scene dei documenti](../architecture/documenti-nel-client.md#le-scene-del-banco)).
-- Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da
-  `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
+- I pacchetti apt passano da [`pacchetti-di-sistema.sh`](../../.github/scripts/pacchetti-di-sistema.sh): scarico a tempo, poi si riprova
+  da `archive.ubuntu.com` tenendo ciò che è arrivato. Un rosso «Specchio di Ubuntu lento o guasto» non è di Fub: rilancia il job.
+- Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
 - `motori-provenienza.yml` riscarica ogni copia di `vendor/` ogni settimana e
   sulle PR che toccano `vendor/` o `tools/vendor-craft/`, con strumento e
   upstream della base (motori: `vendor.mjs verify-upstream`; dati: sha256
@@ -386,8 +387,7 @@ appena qualcuno inserisce un item nel mezzo.
   base salvo l'aggiunta; upstream e mirror restano quelli della base.
 - Il gate di release (`.github/scripts/check-release-gate.mjs`) vuole verdi ogni
   job di un push su `main` e le foto, quindi una corsa a mano sul commit del tag: aggiungere o rinominare un job richiede di aggiornarlo.
-- Un test noto come instabile ha un'issue aperta: rilancia una volta i job
-  falliti; se un job resta rosso, indaga prima di dirlo instabile.
+- Un test noto come instabile ha un'issue aperta: rilancia una volta i job falliti; se un job resta rosso, indaga prima di dirlo instabile.
 - Una corsa: `gh run view <corsa> --json jobs`; il log di un job: `gh api repos/Fubeo/Fub/actions/jobs/<job>/logs`;
   un artefatto: `gh api repos/Fubeo/Fub/actions/artifacts/<id>/zip` (`gh run download` ne rifiuta alcuni).
 
