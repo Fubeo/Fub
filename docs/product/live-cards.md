@@ -254,7 +254,9 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
 - **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e
   si scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un
   carattere aprono la cella, la selezione si copia con Ctrl+C come testo a
-  tabulazioni. Confermata la cella, il foglio ricalcola e il file si salva.
+  tabulazioni. Il doppio clic sulla scheda a riposo apre quella cella sul
+  foglio della parte, anche se la cartella ne ha un altro attivo; se la griglia
+  non ci arriva non si apre niente. Confermata la cella, il foglio ricalcola e il file si salva.
   La griglia comincia dalla prima cella della parte. Il gruppo **Foglio**
   della barra di formato dice la cella attiva e la sua formula, e ha
   **Apri**. Righe, colonne, formati e grafici si cambiano nel foglio aperto.

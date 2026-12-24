@@ -65,12 +65,14 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
   let rowLife: Lifetime | null = null;
   let canReplace = false;
   let hits: readonly string[] = [];
+  /// La parola, il foglio e il testo del documento di cui `hits` sono le celle.
+  let found: { readonly what: string; readonly sheet: string | null; readonly doc: string } | null = null;
   let index = -1;
   let timer: ReturnType<typeof setTimeout> | null = null;
   /// Cambia a ogni ricerca: una risposta di una ricerca vecchia si scarta.
   let turn = 0;
   let replacing = false;
-  /// Il foglio e il testo su cui si è cercato.
+  /// Il foglio e il testo dell'ultima ricerca partita.
   let sheet: string | null = null;
   let doc = "";
 
@@ -82,6 +84,9 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
     const cell = hits[index];
     if (cell !== undefined) engine.selectCell(cell);
   };
+  /// Le celle trovate sono della parola scritta adesso, sul foglio di adesso.
+  const fresh = (): boolean =>
+    found !== null && found.what === row?.input.value && found.sheet === engine.activeSheetId() && found.doc === engine.getDoc();
   const hush = (): void => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
@@ -97,8 +102,10 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
     const what = row.input.value;
     sheet = engine.activeSheetId();
     doc = engine.getDoc();
+    const asked = { what, sheet, doc };
     if (what.trim() === "") {
       hits = [];
+      found = asked;
       index = -1;
       paint();
       return;
@@ -113,6 +120,7 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
       return;
     }
     hits = answer.ok ? foundCells(answer.result) : [];
+    found = asked;
     if (hits.length === 0) index = -1;
     else index = keep ? Math.min(Math.max(index, 0), hits.length - 1) : firstFrom(hits, engine.selectionRefs().active);
     paint();
@@ -131,14 +139,19 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
   };
 
   const replace = async (to: string, all: boolean): Promise<void> => {
-    const cell = hits[index];
-    if (!row || replacing || cell === undefined) return;
+    if (!row || replacing) return;
     replacing = true;
     try {
+      // La parola, il foglio o il suo contenuto sono cambiati e le celle nuove
+      // non sono ancora arrivate: quelle di prima non sono da sostituire.
+      const what = row.input.value;
+      if (!fresh()) await search(false);
+      const cell = hits[index];
+      if (!row || row.input.value !== what || !fresh() || cell === undefined) return;
       // Si sostituisce la cella che il conto indica, anche se intanto la
       // selezione è andata altrove.
       if (!all) engine.selectCell(cell);
-      const answer = await engine.run("edit.replace", JSON.stringify({ what: row.input.value, with: to, all }));
+      const answer = await engine.run("edit.replace", JSON.stringify({ what, with: to, all }));
       if (!answer.ok) {
         if (answer.error !== null) notify(t("find.replace_failed", { error: answer.error }), "guasto");
         return;
@@ -165,6 +178,8 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
       reveal();
     } finally {
       replacing = false;
+      // Ciò che è cambiato intanto non l'ha ancora ricercato nessuno.
+      find.refresh();
     }
   };
 
@@ -172,6 +187,7 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
     hush();
     turn += 1;
     hits = [];
+    found = null;
     index = -1;
     row = null;
     rowLife?.close();
@@ -274,10 +290,10 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
         const word = row.input.value;
         const focused = row.element.contains(document.activeElement);
         const before = document.activeElement;
-        const found = { hits, index };
+        const shown = { hits, found, index };
         drop();
         // Il conto di prima resta finché la ricerca nuova non risponde.
-        ({ hits, index } = found);
+        ({ hits, found, index } = shown);
         row = mount();
         row.open(word);
         if (!focused && before instanceof HTMLElement) before.focus({ preventScroll: true });

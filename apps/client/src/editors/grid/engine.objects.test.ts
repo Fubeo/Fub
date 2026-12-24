@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GridBytesWindow, GridCommandOutcome, GridWindowRequest } from "../../host/contract";
 import type { GridCommandEffect, GridHost } from "./engine";
 import xlsx from "../../__fixtures__/xlsx-grid.json";
+import { COLUMN_HEADER_HEIGHT } from "./engine-parts";
 import { settle, workbookHost, workbookMounted } from "./test-support";
 import { WEBKIT_COMPOSING } from "../../kit/testing";
+import { DEFAULT_SHEET_VIEW } from "./workbook";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -142,6 +144,35 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(params).toMatchObject({ kind: "chart", id: chart.id, at: "J10", dx: 0, dy: 0 });
     expect(params.width).toBeCloseTo(chart.width + 10, 1);
     expect(params.height).toBeCloseTo(chart.height + 20, 1);
+    engine.destroy();
+  });
+
+  it("un oggetto scorso sotto le righe bloccate resta ancorato alle sue: solo il gesto che ce lo porta lo blocca", async () => {
+    const grid = workbookHost({ window: (window) => { window.view = { ...DEFAULT_SHEET_VIEW, frozen_rows: 2, frozen_columns: 1 }; } });
+    const { engine, host, viewport } = await workbookMounted(grid);
+    await widened(viewport);
+    const pointer = (target: EventTarget, type: string, x: number, y: number) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: 1, clientX: x, clientY: y }));
+    const placed = () => JSON.parse(grid.given[grid.given.length - 1].command.params) as { at: string };
+    pointer(objectAt(host, "chart:3")!, "pointerdown", 100, 100);
+    pointer(viewport, "pointerup", 100, 100);
+    // Il grafico comincia alla riga 10: scorso, il suo angolo sta sotto la fascia.
+    const under = Number.parseFloat(objectAt(host, "chart:3")!.style.top) - COLUMN_HEADER_HEIGHT - 5;
+    viewport.scrollTop = under;
+    viewport.dispatchEvent(new Event("scroll"));
+    await settle();
+    viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    await settle();
+    expect(placed().at).toBe("J10");
+    // Tornato in vista e tirato sopra la fascia, invece, si blocca.
+    viewport.scrollTop = 0;
+    viewport.dispatchEvent(new Event("scroll"));
+    await settle();
+    pointer(objectAt(host, "chart:3")!, "pointerdown", 100, 400);
+    pointer(viewport, "pointermove", 100, 400 - under);
+    pointer(viewport, "pointerup", 100, 400 - under);
+    await settle();
+    expect(placed().at).toBe("J1");
     engine.destroy();
   });
 

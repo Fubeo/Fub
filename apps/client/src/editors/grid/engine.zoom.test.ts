@@ -107,6 +107,22 @@ describe("lo zoom del foglio", () => {
     b.engine.destroy();
   });
 
+  it("cambiare foglio mentre la molla corre non zooma quello nuovo", async () => {
+    const b = await mounted();
+    b.engine.zoomTo(200);
+    driver.advance(48);
+    const other = b.engine.sheetNames()[1]!;
+    const tab = [...b.host.querySelectorAll<HTMLElement>("[role=tab]")].find((each) => each.textContent?.includes(other))!;
+    tab.click();
+    await settle();
+    expect(b.engine.activeSheetId()).not.toBe("s1");
+    driver.advance(3000);
+    await settle();
+    expect(b.engine.zoomPercent()).toBe(100);
+    expect(b.zooms()).toEqual([]);
+    b.engine.destroy();
+  });
+
   it("Ctrl e la rotella vanno a passi del 10% e scrivono una volta, dopo la quiete", async () => {
     const b = await mounted();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

@@ -128,6 +128,9 @@ function freeField(field: CatalogField, label: string, multiline: boolean): Fiel
 function specOf(field: CatalogField, sheets: readonly string[]): FieldSpec {
   const label = fieldLabel(field);
   const key = field.nome;
+  // Un elenco chiuso mostra sempre una voce: dove si può non scegliere, anche
+  // in un gruppo «uno fra», la prima è quella vuota.
+  const none = field.facoltativo || field.unoFra !== undefined ? [{ value: "", label: t("fogli.form.none") }] : [];
   switch (field.tipo) {
     case "segreto":
       return { kind: "password", key, label };
@@ -141,12 +144,12 @@ function specOf(field: CatalogField, sheets: readonly string[]): FieldSpec {
       return { kind: "text", key, label, placeholder: "A1:B2" };
     case "foglio": {
       const options = sheets.map((name) => ({ value: name, label: name }));
-      return { kind: "select", key, label, options: field.facoltativo ? [{ value: "", label: t("fogli.form.none") }, ...options] : options };
+      return { kind: "select", key, label, options: [...none, ...options] };
     }
     case "scelta": {
       if (field.aperta) return freeField(field, label, false);
       const options = (field.valori ?? []).map((value) => ({ value, label: value }));
-      return { kind: "select", key, label, options: field.facoltativo ? [{ value: "", label: t("fogli.form.none") }, ...options] : options };
+      return { kind: "select", key, label, options: [...none, ...options] };
     }
     case "json":
       return freeField(field, label, true);
@@ -193,8 +196,18 @@ export function startValues(fields: readonly CatalogField[], engine: Pick<FormEn
   return values;
 }
 
+/// I testi in cui uno spazio conta: ciò che si cerca o si scrive in una cella,
+/// un separatore, un formato di numero. Gli altri sono nomi, riferimenti,
+/// indirizzi, e uno spazio in più li farebbe rifiutare.
+const AS_TYPED = new Set([
+  "what", "with", "input", "text", "value", "char", "delimiter", "other", "textQualifier", "code", "numberFormat",
+]);
+
 /// I parametri da mandare, o la ragione per cui non si parte. `touched` sono
-/// le caselle che si sono toccate: una casella facoltativa intatta non va.
+/// le caselle che si sono toccate: una casella facoltativa intatta non va, e
+/// di un gruppo «uno fra» vale soltanto quella accesa; spenta parte
+/// solo se il gruppo non chiede altro e non c'è altro. Una password e i testi
+/// di `AS_TYPED` vanno come sono scritti.
 export function formParams(
   fields: readonly CatalogField[],
   values: Values,
@@ -206,14 +219,15 @@ export function formParams(
     const raw = values[field.nome];
     const label = bareLabel(field);
     if (field.tipo === "sino") {
-      if (!field.facoltativo && field.unoFra === undefined) params[field.nome] = raw === true;
-      else if (touched.has(field.nome)) {
-        params[field.nome] = raw === true;
+      if (field.unoFra !== undefined) {
+        if (raw !== true) continue;
+        params[field.nome] = true;
         filled.add(field.nome);
-      }
+      } else if (!field.facoltativo || touched.has(field.nome)) params[field.nome] = raw === true;
       continue;
     }
-    const text = typeof raw === "string" ? raw.trim() : raw === undefined || raw === null ? "" : raw;
+    const asTyped = field.tipo === "segreto" || (field.tipo === "testo" && AS_TYPED.has(field.nome));
+    const text = typeof raw === "string" ? (asTyped ? raw : raw.trim()) : raw === undefined || raw === null ? "" : raw;
     if (text === "") {
       if (!field.facoltativo && field.unoFra === undefined) return { ok: false, error: t("fogli.form.error.required", { label }) };
       continue;
@@ -239,7 +253,11 @@ export function formParams(
     const labels = members.map((field) => `«${bareLabel(field)}»`).join(", ");
     const given = members.filter((field) => filled.has(field.nome));
     if (given.length > 1) return { ok: false, error: t("fogli.form.error.one_of", { labels }) };
-    if (given.length === 0 && members.some((field) => !field.facoltativo)) {
+    const needed = members.filter((field) => !field.facoltativo);
+    if (given.length > 0 || needed.length === 0) continue;
+    // Soltanto caselle: spente dicono già qualcosa («non tutto il foglio»).
+    if (needed.every((field) => field.tipo === "sino")) for (const field of needed) params[field.nome] = false;
+    else {
       return { ok: false, error: t("fogli.form.error.one_of_none", { labels }) };
     }
   }

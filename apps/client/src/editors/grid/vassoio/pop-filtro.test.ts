@@ -122,6 +122,18 @@ describe("editors/grid/vassoio/pop-filtro (Piano 7 T48)", () => {
     expect(onFilterBy).toHaveBeenCalledTimes(1);
   });
 
+  it("«(Seleziona tutto)» con una ricerca senza risultati non tocca il filtro", () => {
+    const onFilterBy = vi.fn();
+    // Un criterio che lascia vedere tutti i valori (per esempio un colore).
+    const pop = form({ column: "B", detail: DETAIL, hasCriterion: true, onSort: vi.fn(), onFilterBy });
+    const search = pop.element.querySelector<HTMLInputElement>("input.of-in")!;
+    search.value = "zz";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    pop.element.querySelector<HTMLButtonElement>("[data-all]")!.click();
+    pop.dispose();
+    expect(onFilterBy).not.toHaveBeenCalled();
+  });
+
   it("in sola lettura disabilita ordina, caselle e cancella e usa etichette numeriche quando numeric è vero", () => {
     const onSort = vi.fn();
     const onFilterBy = vi.fn();

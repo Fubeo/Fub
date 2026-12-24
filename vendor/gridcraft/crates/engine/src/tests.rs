@@ -582,6 +582,26 @@ fn copy_paste_shifts_formulas() {
 }
 
 #[test]
+fn replacing_one_match_in_the_workbook_changes_only_the_active_cell() {
+    let mut s = s();
+    s.execute("cell.set", json!({"cell": "A1", "input": "red"})).unwrap();
+    s.execute("home.insertSheet", json!({"name": "Two"})).unwrap();
+    s.execute("cell.set", json!({"cell": "A1", "input": "red"})).unwrap();
+    s.execute("sheet.activate", json!({"sheet": "Sheet1"})).unwrap();
+    let one = s.execute("edit.replace", json!({"what": "red", "with": "blue", "all": false, "within": "workbook"})).unwrap();
+    assert_eq!(one["replaced"], 1);
+    assert_eq!(v(&s, "A1"), Value::text("blue"));
+    s.execute("sheet.activate", json!({"sheet": "Two"})).unwrap();
+    assert_eq!(v(&s, "A1"), Value::text("red"));
+    // Every match still means every sheet.
+    s.execute("sheet.activate", json!({"sheet": "Sheet1"})).unwrap();
+    let every = s.execute("edit.replace", json!({"what": "red", "with": "green", "within": "workbook"})).unwrap();
+    assert_eq!(every["replaced"], 1);
+    s.execute("sheet.activate", json!({"sheet": "Two"})).unwrap();
+    assert_eq!(v(&s, "A1"), Value::text("green"));
+}
+
+#[test]
 fn text_that_looks_like_a_formula_leaves_as_text_and_numbers_stay_numbers() {
     let mut s = s();
     for (cell, input) in [("A1", "'=HYPERLINK(\"http://x\",\"y\")"), ("B1", "'@SUM(1)"), ("C1", "'-2+3"), ("D1", "-5"), ("E1", "'\tx")] {

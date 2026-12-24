@@ -69,6 +69,8 @@ export function conflict(): PluginError {
 
 export interface SheetShape {
   readonly id: string;
+  /// Il nome che si legge; senza, è `id`.
+  readonly name?: string;
   readonly rows: number;
   readonly columns: number;
 }
@@ -148,7 +150,7 @@ export function fakeHost(options: FakeOptions = {}): FakeHost {
       return {
         instance: `i${++counter}`,
         revision: host.revision,
-        sheets: list.map((sheet) => ({ id: sheet.id, name: sheet.id, row_count: sheet.rows, column_count: sheet.columns })),
+        sheets: list.map((sheet) => ({ id: sheet.id, name: sheet.name ?? sheet.id, row_count: sheet.rows, column_count: sheet.columns })),
         active: options.active ?? list[0]!.id,
         hidden: options.hidden ?? [],
         notices: [],

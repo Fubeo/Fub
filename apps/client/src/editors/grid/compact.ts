@@ -16,7 +16,8 @@
 // - `activeCellSource` dà la cella attiva e la sua formula come dati
 //   (`SurfaceActiveCellSource`): nella scheda la barra della formula della
 //   griglia non si vede, e la tela li mostra nella riga delle opzioni;
-// - `editCellIn` apre una cella della griglia montata, come il doppio clic.
+// - `editCellIn` apre una cella della griglia montata, come il doppio clic;
+//   `openCell` prima porta la griglia al suo foglio e aspetta di vederla.
 //
 // Il vassoio, le linguette, le finestre e la tavolozza non si montano: lo
 // decide `mountGrid` (`editors/core/bootstrap.ts`) con
@@ -26,6 +27,7 @@ import type { GridCommandOutcome, GridBytesSession, GridCommandState } from "../
 import type { SurfaceActiveCell, SurfaceActiveCellSource } from "../core/registry";
 import type { Lifetime } from "../../ui/lifetime";
 import type { GridEditMode, GridEngine, GridHost } from "./engine";
+import { parseCellA1 } from "./merges";
 import type { GridPosition } from "./model";
 
 /// I comandi del catalogo che la scheda serve: quelli che scrivono valori e
@@ -170,13 +172,17 @@ export interface GridActiveCellSource extends SurfaceActiveCellSource {
 /// un osservatore del DOM. Chi ascolta è avvisato una volta per giro, dopo
 /// i richiami del motore: a quel punto la barra è già aggiornata.
 export function activeCellSource(
-  engine: Pick<GridEngine, "book" | "selectionRefs" | "command">,
+  engine: Pick<GridEngine, "book" | "selectionRefs" | "command" | "cellRead" | "openCell">,
   root: HTMLElement,
   life: Lifetime,
 ): GridActiveCellSource {
   const listeners = new Set<() => void>();
   let queued = false;
   life.add(() => listeners.clear());
+  const goTo = (sheet: string, cell: string): string => {
+    const at = `'${sheet.replaceAll("'", "''")}'!${cell}`;
+    return JSON.stringify({ range: at, active: at });
+  };
   return {
     read(): SurfaceActiveCell | null {
       if (life.closed || engine.book() === null) return null;
@@ -185,8 +191,14 @@ export function activeCellSource(
     },
     select(sheet, cell) {
       if (life.closed || engine.book() === null) return false;
-      const at = `'${sheet.replaceAll("'", "''")}'!${cell}`;
-      return engine.command("selection.set", JSON.stringify({ range: at, active: at }));
+      return engine.command("selection.set", goTo(sheet, cell));
+    },
+    openCell(sheet, cell) {
+      const at = parseCellA1(cell);
+      if (life.closed || engine.book() === null || at === null) return false;
+      // Già in vista: si apre adesso, senza chiedere niente al provider.
+      if (engine.selectionRefs().sheet === sheet && engine.cellRead(at) && editCellIn(root, at)) return true;
+      return engine.openCell(sheet, cell, goTo(sheet, cell));
     },
     subscribe(listener) {
       if (life.closed) return () => {};

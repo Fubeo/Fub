@@ -12,8 +12,15 @@
 // che mette a fuoco un collegamento non è una domanda. Chi la chiede con
 // `show(target, { focus: true })` ci entra invece da tastiera: il fuoco va
 // alla prima azione, ed Esc o Tab oltre il bordo lo riportano dov'era.
+//
+// Una scheda in cui si scrive (`typed`) non se ne va da sola: finché il fuoco è
+// in un suo campo di testo, o un campo tiene del testo battuto, il puntatore
+// può stare dove vuole e nessun'altra scheda prende il suo posto. Si chiude con
+// Esc o con `hide()`.
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { Race } from "../ui/race";
+import { staysOpen } from "./held-outside";
+import { heldIn } from "./typed";
 import { openPopover, type PopoverAlign, type PopoverHandle, type PopoverPlacement } from "./popover";
 
 interface HoverCardCommon {
@@ -37,6 +44,9 @@ interface HoverCardCommon {
   gap?: number;
   /// Il nome accessibile della scheda, fisso o secondo il bersaglio.
   label?: string | ((target: HTMLElement) => string);
+  /// Nella scheda si scrive: resta finché si sta scrivendo, e ciò che non è
+  /// confermato ferma chi porta via la pagina (`kit/typed.ts`).
+  typed?: true;
   lifetime: Lifetime;
 }
 
@@ -65,8 +75,9 @@ interface OpenCard {
   life: Lifetime;
 }
 
-/// La scheda aperta, di chiunque sia: aprirne un'altra chiude questa.
-let current: HoverCardHandle | null = null;
+/// La scheda aperta, di chiunque sia: aprirne un'altra chiude questa, se non ci
+/// si sta scrivendo (`busy`).
+let current: { readonly handle: HoverCardHandle; busy(): boolean } | null = null;
 
 function keyboardFocus(el: HTMLElement): boolean {
   try {
@@ -94,6 +105,13 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
   let openTimer: number | undefined;
   let closeTimer: number | undefined;
 
+  /// Nella scheda aperta si sta scrivendo.
+  const busy = (): boolean => {
+    if (!options.typed || !card) return false;
+    const { element } = card.popover;
+    const at = doc.activeElement;
+    return heldIn(element) !== null || (at !== null && element.contains(at) && at.matches("textarea, input"));
+  };
   const targetOf = (node: EventTarget | null): HTMLElement | null => {
     if (!(node instanceof Element) || !root.contains(node)) return null;
     if (selector === null) return root;
@@ -120,12 +138,15 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
   };
   const leaveSoon = (): void => {
     if (!card || closeTimer !== undefined) return;
-    closeTimer = view.setTimeout(closeCard, closeDelay);
+    closeTimer = view.setTimeout(() => {
+      closeTimer = undefined;
+      if (!busy()) closeCard();
+    }, closeDelay);
   };
 
   const show = (target: HTMLElement, content: Node, byPointer: boolean, focus: boolean): void => {
     closeCard();
-    if (current !== handle) current?.hide();
+    if (current?.handle !== handle) current?.handle.hide();
     const life = openLifetime();
     const label = typeof options.label === "function" ? options.label(target) : options.label;
     const popover = openPopover({
@@ -143,13 +164,14 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
       role: label ? "region" : "group",
       label,
       autoFocus: focus,
-      returnFocus: focus,
+      returnFocus: focus || options.typed === true,
+      typed: options.typed,
       onClose() {
         life.close();
         if (card?.life !== life) return;
         card = null;
         stay();
-        if (current === handle) current = null;
+        if (current?.handle === handle) current = null;
       },
       lifetime,
     });
@@ -158,7 +180,7 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
       return;
     }
     card = { target, popover, life };
-    current = handle;
+    current = { handle, busy };
     // Chi ascolta sa che il bersaglio ha altro da dire, finché la scheda c'è.
     const details = target.getAttribute("aria-details");
     target.setAttribute("aria-details", popover.element.id);
@@ -180,7 +202,7 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
       // nessuna uscita: al primo movimento ci si accorge che non è più lì.
       life.listen(doc, "pointermove", (event) => {
         if (!target.isConnected) {
-          closeCard();
+          if (!busy()) closeCard();
           return;
         }
         const over = event.target;
@@ -192,6 +214,10 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
 
   const begin = (target: HTMLElement, byPointer: boolean, focus: boolean): void => {
     openTimer = undefined;
+    if (current?.busy()) {
+      pending = null;
+      return;
+    }
     const controller = new AbortController();
     loading = controller;
     // L'errore diventa un valore prima del cancello: vale «niente da mostrare».
@@ -205,7 +231,7 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
       const content = await expected(loaded.catch(() => null));
       loading = null;
       pending = null;
-      if (content && target.isConnected) show(target, content, byPointer, focus);
+      if (content && target.isConnected && !current?.busy()) show(target, content, byPointer, focus);
     });
   };
 
@@ -252,13 +278,15 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
   lifetime.listen(root, "pointerdown", (event) => {
     if (!targetOf(event.target)) return;
     cancelPending();
+    if (card && options.typed && staysOpen(card.popover.element, event)) return;
     closeCard();
-  });
+    // In cattura: il gesto che la scheda ferma non deve arrivare al bersaglio.
+  }, { capture: options.typed === true });
 
   const handle: HoverCardHandle = {
     show(target, { focus = false } = {}) {
       if (card?.target === target) {
-        if (!focus) return;
+        if (!focus || busy()) return;
         // Aperta dal passaggio, non riporterebbe il fuoco: si riapre.
         closeCard();
       }

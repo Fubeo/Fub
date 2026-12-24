@@ -130,7 +130,7 @@ describe("il foglio in una scheda", () => {
     const { host, engine } = await workbookMounted({ ...grid, host: compactGridHost(grid.host) });
     engine.destroy();
     life = openLifetime();
-    const fresh = { book: () => null, selectionRefs: () => engine.selectionRefs(), command: () => true };
+    const fresh = { book: () => null, selectionRefs: () => engine.selectionRefs(), command: () => true, cellRead: () => false, openCell: () => false };
     expect(activeCellSource(fresh, host, life).read()).toBeNull();
     expect(activeCellSource(fresh, host, life).select!("Budget", "A1")).toBe(false);
   });
@@ -139,7 +139,8 @@ describe("il foglio in una scheda", () => {
     const { host, engine } = await compactMounted();
     life = openLifetime();
     const command = vi.fn(() => true);
-    const source = activeCellSource({ book: () => engine.book(), selectionRefs: () => engine.selectionRefs(), command }, host, life);
+    const shown = { book: () => engine.book(), selectionRefs: () => engine.selectionRefs(), command, cellRead: () => false, openCell: () => false };
+    const source = activeCellSource(shown, host, life);
     expect(source.select!("Conti dell'anno", "C3")).toBe(true);
     expect(command).toHaveBeenCalledWith("selection.set", JSON.stringify({ range: "'Conti dell''anno'!C3", active: "'Conti dell''anno'!C3" }));
     life.close();

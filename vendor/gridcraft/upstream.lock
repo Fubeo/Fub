@@ -51,6 +51,10 @@ sha256 = "sha256:da2282f8c4a0d2300809d4ab56b2c48262df450bf6aa711e1983c1d1a5be995
 path = "patches/0012-formule-come-testo.patch"
 sha256 = "sha256:3df2ff76b171ef432b311316f81d9e80ab3c7817c69e679f372bd6ba54bfc26d"
 
+[[patch]]
+path = "patches/0013-sostituire-una-sola-cella.patch"
+sha256 = "sha256:654e1a76626405a7224ac0650efeff75513bc1078d088e38e2f0d89273e763b8"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -196,7 +200,7 @@ upstream = "sha256:30186e45a6d66709eb7496202591bcde1d4df980f81c969066bffe64e860d
 [[file]]
 path = "crates/engine/src/cmd/edit.rs"
 upstream = "sha256:80d0232c67a9e0f2ea6f952df0be6d7b132dc4cc7446b163094600e4fd9d02c2"
-result = "sha256:6a1e0c54bdb38932f6aa902582edd5af46bf37a99ed29ccc3c23eb8e2aeb1168"
+result = "sha256:496df269b9521560b55b8908c1bc549300834321127cfbe45f1a6456694e964c"
 
 [[file]]
 path = "crates/engine/src/cmd/extra.rs"
@@ -329,7 +333,7 @@ upstream = "sha256:cef99c655829725036d15191d6a1d7099ee7a2e5905311e6a6820e3269d17
 [[file]]
 path = "crates/engine/src/tests.rs"
 upstream = "sha256:27dc31170fa41f0280740741bf62f3d6c0d0284bc398b897fef895c1c69e0757"
-result = "sha256:df66be8e2a19009862c90926db28fc9dd88495b9d68b7b61a2d0906ce108f0fe"
+result = "sha256:671040f2aa74ad32208a9177f642867ecfa2fd57c3827e41425193d16cb08a63"
 
 [[file]]
 path = "crates/engine/tests/autofit_filter_buttons.rs"

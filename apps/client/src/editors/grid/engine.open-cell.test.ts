@@ -401,6 +401,22 @@ describe("la barra della formula di una cella aperta", () => {
     expect(sheet.shown(3, 1)).toBe("altro");
   });
 
+  it("«la cella è cambiata» si sceglie col tasto Tab anche dalla barra", async () => {
+    const sheet = await inBar("9");
+    sheet.engine.syncDoc(gridJournalText(recordGridJournal(parseGridJournal(""), { sheet: "s1", row: "r3", column: "c1" }, sheet.grid.disk("s1", "r3", "c1"), "altro")));
+    await sheet.turns();
+    const warning = sheet.host.querySelector<HTMLElement>(".grid-draft-notice")!;
+    expect(warning.hidden).toBe(false);
+    const take = [...warning.querySelectorAll("button")].find((button) => button.textContent === t("grid.draft.take"))!;
+    take.focus();
+    await sheet.turns();
+    expect(sheet.engine.editingDraft()).toBe("9");
+    take.click();
+    await sheet.turns();
+    expect(sheet.engine.editingDraft()).toBeNull();
+    expect(sheet.shown(3, 1)).toBe("altro");
+  });
+
   it("un altro riquadro cambia la cella e poi annulla: l'avviso se ne va, la bozza resta", async () => {
     const sheet = await opened("7");
     const key = { sheet: "s1", row: "r3", column: "c1" };

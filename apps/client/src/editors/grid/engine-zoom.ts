@@ -128,12 +128,18 @@ export const zoomMethods = {
       done();
       return;
     }
+    const sheet = this._sheet().id;
     zoom.target = target;
     zoom.spring = springValue({
       spring: "snap",
       initial: from,
       onUpdate: (value) => {
         if (zoom.target === null) return;
+        // Un altro foglio nel frattempo: come `commitZoom`, non è il suo zoom.
+        if (this._sheet().id !== sheet) {
+          this.previewZoom(null);
+          return;
+        }
         this._drawZoom(value);
         each?.();
         if (value !== target) return;
