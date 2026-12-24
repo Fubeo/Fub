@@ -4,6 +4,7 @@ use fub_host::automation::{
 };
 use std::io::Read;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 fn capture() -> NmRequest {
     NmRequest {
@@ -739,12 +740,14 @@ fn an_attachment_stays_in_the_paired_folder() {
 }
 
 /// Un host nativo a cui si parla un messaggio per volta.
+#[cfg(unix)]
 struct Port {
     child: std::process::Child,
     input: Option<std::process::ChildStdin>,
     output: std::process::ChildStdout,
 }
 
+#[cfg(unix)]
 impl Port {
     fn open(config: &std::path::Path) -> Port {
         let mut child = Command::new(env!("CARGO_BIN_EXE_fub-clipper-host"))
@@ -776,6 +779,7 @@ impl Port {
     }
 }
 
+#[cfg(unix)]
 impl Drop for Port {
     fn drop(&mut self) {
         self.input.take();
@@ -858,41 +862,90 @@ fn every_message_of_an_attachment_is_judged_on_the_file_it_will_write() {
     }
 }
 
+/// Quanto l'host aspetta un vault occupato prima di arrendersi, con un margine:
+/// un rifiuto che arriva prima non ha aspettato il suo turno.
+const HOST_WAITS: Duration = Duration::from_secs(4);
+
+/// Manda le catture tutte insieme, ognuna da un host suo, e rimanda quelle che
+/// hanno trovato il vault occupato, come fa chi usa l'estensione.
+///
+/// Su una macchina lenta la fila supera l'attesa dell'host, e il rifiuto è
+/// lecito: ma deve aver aspettato, e di quella cattura non resta niente. Le note
+/// si leggono a giro finito, quando nessuno scrive.
+fn send_together(paired: &Paired, mut requests: Vec<NmRequest>) {
+    let deadline = Instant::now() + Duration::from_secs(180);
+    while !requests.is_empty() {
+        let replies: Vec<(NmResponse, Duration)> = std::thread::scope(|scope| {
+            let running: Vec<_> = requests
+                .iter()
+                .map(|request| {
+                    let frame = serde_json::to_vec(request).unwrap();
+                    scope.spawn(move || {
+                        let start = Instant::now();
+                        let mut replies = host_frames(paired.tmp.path(), &[frame]);
+                        (replies.pop().unwrap(), start.elapsed())
+                    })
+                })
+                .collect();
+            running.into_iter().map(|one| one.join().unwrap()).collect()
+        });
+        let all: String = paired.notes().into_values().collect();
+        let mut again = Vec::new();
+        for (request, (reply, waited)) in requests.into_iter().zip(replies) {
+            if reply.ok {
+                continue;
+            }
+            assert_eq!(reply.kind.as_deref(), Some("conflict"), "{reply:?}");
+            assert!(waited >= HOST_WAITS, "{waited:?}: {reply:?}");
+            let text = &request.payload.markdown;
+            assert!(!all.contains(text), "rifiutata ma scritta, {text}: {all}");
+            again.push(request);
+        }
+        requests = again;
+        assert!(
+            requests.is_empty() || Instant::now() < deadline,
+            "{} catture ancora rifiutate",
+            requests.len()
+        );
+    }
+}
+
 #[test]
 fn captures_that_find_the_vault_busy_wait_their_turn() {
     let paired = Paired::new(Some("Clips"), &[]);
-    let mut request = capture();
-    request.payload.target = CaptureTarget {
-        mode: CaptureMode::Append,
-        vault: Some(paired.vault.to_str().unwrap().into()),
-        folder: None,
-        note: Some("Clips/Dentro.md".into()),
-    };
-    // Un altro programma ha il vault quando le catture partono, tutte insieme.
-    let holder = paired.host();
-    let ports: Vec<_> = (0..4)
-        .map(|_| {
-            let (config, request) = (paired.tmp.path().to_path_buf(), request.clone());
-            std::thread::spawn(move || Port::open(&config).ask(&request))
+    let texts: Vec<_> = (0..4).map(|n| format!("testo-{n}.")).collect();
+    let requests = texts
+        .iter()
+        .map(|text| {
+            let mut request = capture();
+            request.payload.markdown = text.clone();
+            request.payload.target = CaptureTarget {
+                mode: CaptureMode::Append,
+                vault: Some(paired.vault.to_str().unwrap().into()),
+                folder: None,
+                note: Some("Clips/Dentro.md".into()),
+            };
+            request
         })
         .collect();
-    std::thread::sleep(std::time::Duration::from_millis(700));
-    drop(holder);
-    for port in ports {
-        let reply = port.join().unwrap();
-        assert_eq!(reply["ok"], true, "{reply}");
+    // Un altro programma ha il vault quando le catture partono, tutte insieme.
+    let holder = paired.host();
+    std::thread::scope(|scope| {
+        scope.spawn(|| send_together(&paired, requests));
+        std::thread::sleep(Duration::from_millis(700));
+        drop(holder);
+    });
+    let note = &paired.notes()["Clips/Dentro.md"];
+    for text in texts {
+        assert_eq!(note.matches(&text).count(), 1, "{note}");
     }
-    assert_eq!(
-        paired.notes()["Clips/Dentro.md"].matches("bytes").count(),
-        4
-    );
 }
 
 #[test]
 fn a_vault_that_stays_busy_is_a_conflict_after_a_short_wait() {
     let paired = Paired::new(Some("Clips"), &[]);
     let _holder = paired.host();
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     let reply = paired.ask(CaptureMode::Append, None, Some("Clips/Dentro.md"));
     let waited = start.elapsed();
     assert_eq!(reply.kind.as_deref(), Some("conflict"), "{reply:?}");
@@ -900,19 +953,18 @@ fn a_vault_that_stays_busy_is_a_conflict_after_a_short_wait() {
     assert!(waited.as_secs() < 30, "{waited:?}");
 }
 
-/// La cattura giornaliera `title` in un vault, da un host nativo tutto suo.
-fn daily_from_its_own_host(paired: &Paired, title: &str) -> NmResponse {
+/// La cattura giornaliera `title` in un vault, col testo che la riconosce.
+fn daily(paired: &Paired, title: &str) -> NmRequest {
     let mut request = capture();
     request.payload.title = title.into();
+    request.payload.markdown = format!("testo di {title}.");
     request.payload.target = CaptureTarget {
         mode: CaptureMode::Daily,
         vault: Some(paired.vault.to_str().unwrap().into()),
         folder: None,
         note: None,
     };
-    host_frames(paired.tmp.path(), &[serde_json::to_vec(&request).unwrap()])
-        .pop()
-        .unwrap()
+    request
 }
 
 /// Ogni invio del browser è un processo nuovo, che apre il vault e trova
@@ -926,30 +978,23 @@ fn daily_captures_from_separate_hosts_all_land_in_the_one_note() {
         if there_already {
             // Una dopo l'altra, non insieme.
             for title in ["Prima-0", "Prima-1"] {
-                let reply = daily_from_its_own_host(&paired, title);
-                assert!(reply.ok, "{title}: {reply:?}");
+                send_together(&paired, vec![daily(&paired, title)]);
                 titles.push(title.to_string());
             }
         }
-        std::thread::scope(|scope| {
-            let running: Vec<_> = (0..hosts)
-                .map(|n| {
-                    let title = format!("Insieme-{n}");
-                    titles.push(title.clone());
-                    let paired = &paired;
-                    scope.spawn(move || daily_from_its_own_host(paired, &title))
-                })
-                .collect();
-            for one in running {
-                let reply = one.join().unwrap();
-                assert!(reply.ok, "{hosts} host, {there_already}: {reply:?}");
-            }
-        });
+        let together: Vec<_> = (0..hosts).map(|n| format!("Insieme-{n}")).collect();
+        send_together(
+            &paired,
+            together.iter().map(|title| daily(&paired, title)).collect(),
+        );
+        titles.extend(together);
         let notes = paired.notes();
         assert_eq!(notes.len(), 3, "una giornaliera sola: {notes:#?}");
         let all: String = notes.into_values().collect();
         for title in titles {
             assert_eq!(all.matches(&format!("# {title}\n")).count(), 1, "{all}");
+            let text = format!("testo di {title}.");
+            assert_eq!(all.matches(&text).count(), 1, "{all}");
         }
     }
 }
@@ -963,8 +1008,7 @@ fn a_new_host_does_not_split_the_diary() {
         let old = paired.vault.join(diary).join("2020-01-01.md");
         std::fs::create_dir_all(old.parent().unwrap()).unwrap();
         std::fs::write(old, "Vecchia.\n").unwrap();
-        let reply = daily_from_its_own_host(&paired, "Nuova");
-        assert!(reply.ok, "{reply:?}");
+        send_together(&paired, vec![daily(&paired, "Nuova")]);
         let notes = paired.notes();
         let doc = notes
             .iter()
