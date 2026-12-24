@@ -3,7 +3,6 @@
 ## In coda
 
 - Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
-- Avvisi e licenze dei materiali di terzi: caratteri Foxit, caratteri dell'interfaccia, dizionari, due icone di Lucide, motori Craft; un file con tutte le licenze dentro i pacchetti dell'app
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
