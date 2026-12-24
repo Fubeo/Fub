@@ -66,7 +66,9 @@ radice della sua sessione e la passa a `EventSink::emit` con ogni notice;
 l'app la manda alla shell nel campo `vault`
 ([contratto IPC](../reference/ipc-contract.md#eventi)).
 
-La shell mostra un vault alla volta. Cambiando vault, `vault-session.ts`:
+La shell mostra un vault alla volta. Aperture, chiusure e demo sono in una fila
+(`vault-queue.ts`): vale l'ultima scelta, che aspetta quella in corso 10 secondi
+al massimo. Un'apertura fallita lascia il vault di prima. Cambiando vault:
 
 1. scrive ciò che è in sospeso nel vault che lascia, prima e dopo
    `open_vault` del nuovo (ogni sessione scrive nel vault in cui è nata);
@@ -74,17 +76,15 @@ La shell mostra un vault alla volta. Cambiando vault, `vault-session.ts`:
 3. segna il vault come **lasciato** (`leaveVault` in `state/kernel.ts`):
    da qui il router scarta i suoi eventi;
 4. chiude il vault lasciato nell'host (`close_vault`): watcher, job, indici e
-   lock di scrittura. La demo è l'eccezione: lascia aperto il vault di prima,
-   a cui `close_demo` torna;
+   lock. La demo invece lascia aperto quello di prima, a cui `close_demo` torna;
 5. rende corrente il vault nuovo.
 
 Rientrare in un vault (tornare ad A, chiudere la demo) lo toglie dai lasciati
-**prima** di chiedere `open_vault`, perché i primi fatti dell'apertura (il job
-dell'indice) partono prima della risposta. `vault_opened` e `vault_closed`
-passano sempre: nominano la loro radice, e chi segue un lavoro di un vault che
-se ne va (un import, un controllo) li aspetta. Chi li ascolta confronta
-`root` con il vault a cui tiene. Un evento senza `vault` è della macchina e
-arriva sempre.
+**prima** di chiedere `open_vault`: i primi fatti dell'apertura precedono la
+risposta. `vault_opened` e `vault_closed` passano sempre, perché chi segue un
+lavoro di un vault che se ne va (un import, un controllo) li aspetta: chi ascolta
+confronta `root` con il suo vault. Un evento senza `vault` è della macchina e
+passa sempre.
 
 ### Lotto e piano su più documenti
 

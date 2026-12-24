@@ -32,6 +32,11 @@ const RECORD_SUFFIX: &str = ".record";
 const STAGING_SUFFIX: &str = ".staging";
 const OLD_SUFFIX: &str = ".old";
 const REJECTED_SUFFIX: &str = ".rejected";
+
+/// Il lock di scrittura del vault quando non può stare accanto alla radice: lo
+/// prende l'host, e non è contenuto del vault. Uno snapshot non lo porta.
+pub const INNER_WRITER_LOCK: &str = ".fub/writer.lock";
+
 static TRANSACTION_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 mod apply;
@@ -465,7 +470,7 @@ fn classify_path(
             .ok_or_else(|| SnapshotError::InvalidPath(path.to_owned()))?;
         return Ok((SnapshotClass::Plugin, format!("plugin:{owner}"), None));
     }
-    if path == ".fub/data/entries.json" {
+    if disk::is_derived_file(path) {
         return Err(SnapshotError::ExcludedDerived(path.to_owned()));
     }
     if path.starts_with(".trash/") {

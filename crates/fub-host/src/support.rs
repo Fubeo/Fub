@@ -45,6 +45,13 @@ use fub_abi::PluginError;
 
 use crate::Host;
 
+mod recovery;
+
+pub use recovery::{
+    config_health, recover_config_file, ConfigFileKind, ConfigReport, ConfigStatus, RecoverAction,
+    RecoverOutcome,
+};
+
 // --- demo isolata -----------------------------------------------------------
 
 /// Il nome della radice demo dentro la cartella di configurazione.
@@ -130,52 +137,56 @@ pub fn ensure_seeded(config_dir: Option<&Utf8Path>) -> Result<Utf8PathBuf, Plugi
     })?;
     // Un nome gia` occupato da un vault utente non diventa una demo: il
     // marcatore deve precedere qualunque semina o apertura.
-    let marker = root.join(DEMO_MARKER);
-    match std::fs::symlink_metadata(root.as_std_path()) {
-        Ok(_) => drop(validate_demo_root(&root)?),
+    //
+    // Da qui si scrive soltanto attraverso la cartella aperta e controllata,
+    // con gli stessi controlli dell'installazione: non per nome.
+    let unprepared = |and: std::io::Error| {
+        PluginError::Io(format!("non riesco a preparare la demo in {root}: {and}").into())
+    };
+    let dir = match std::fs::symlink_metadata(root.as_std_path()) {
+        Ok(_) => validate_demo_root(&root)?,
         Err(and) if and.kind() == std::io::ErrorKind::NotFound => {
-            std::fs::create_dir(root.as_std_path()).map_err(|and| {
-                PluginError::Io(format!("non riesco a preparare la demo in {root}: {and}").into())
-            })?;
+            std::fs::create_dir(root.as_std_path()).map_err(unprepared)?;
+            let dir =
+                crate::regular_file::open_dir_nofollow(root.as_std_path()).map_err(unprepared)?;
             let body = serde_json::json!({ "v": DEMO_SEED_VERSION, "seed": "fub-demo" });
             let bytes = serde_json::to_vec(&body)
                 .map_err(|and| PluginError::Internal(format!("demo: {and}").into()))?;
-            let mut file = std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(marker.as_std_path())
+            create_new_in(&dir, DEMO_MARKER)
+                .and_then(|mut file| file.write_all(&bytes))
                 .map_err(|and| {
                     PluginError::Io(format!("non riesco a marcare la demo in {root}: {and}").into())
                 })?;
-            file.write_all(&bytes).map_err(|and| {
-                PluginError::Io(format!("non riesco a marcare la demo in {root}: {and}").into())
-            })?;
+            dir
         }
         Err(and) => {
             return Err(PluginError::Io(
                 format!("non riesco a verificare {root}: {and}").into(),
             ))
         }
-    }
+    };
     let unwritten = |and: std::io::Error| {
         PluginError::Io(format!("non riesco a scrivere la demo in {root}: {and}").into())
     };
     for seed in SEED_NOTES {
-        let path = root.join(seed.path);
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent.as_std_path()).map_err(|and| {
-                PluginError::Io(format!("non riesco a preparare la demo in {root}: {and}").into())
-            })?;
+        // Al nome della sottocartella c'è altro (un file, un collegamento):
+        // vale come una nota che c'è già, e resta com'è.
+        if let Some((folder, _)) = seed.path.rsplit_once('/') {
+            match dir.create_dir(folder) {
+                Ok(()) => {}
+                Err(and) if and.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if !dir.symlink_metadata(folder).map_err(unprepared)?.is_dir() {
+                        continue;
+                    }
+                }
+                Err(and) => return Err(unprepared(and)),
+            }
         }
         // «C'è già» lo dice la creazione esclusiva, non un `exists` chiesto
         // prima: quello legge ogni errore — e un collegamento rotto — come
         // un'assenza, e la scrittura che seguiva sovrascriveva la nota
         // dell'utente o, attraverso il collegamento, un file fuori dalla demo.
-        let mut file = match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path.as_std_path())
-        {
+        let mut file = match create_new_in(&dir, seed.path) {
             Ok(file) => file,
             Err(and) if and.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(and) => return Err(unwritten(and)),
@@ -183,6 +194,13 @@ pub fn ensure_seeded(config_dir: Option<&Utf8Path>) -> Result<Utf8PathBuf, Plugi
         file.write_all(seed.text.as_bytes()).map_err(unwritten)?;
     }
     Ok(root)
+}
+
+/// Crea il file `path` dentro la cartella aperta `dir`, solo se non c'è.
+fn create_new_in(dir: &cap_std::fs::Dir, path: &str) -> std::io::Result<cap_std::fs::File> {
+    let mut options = cap_std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    dir.open_with(path, &options)
 }
 
 /// Il marcatore che dice «questa cartella è la demo di Fub».
@@ -201,7 +219,7 @@ fn validate_demo_root(root: &Utf8Path) -> Result<cap_std::fs::Dir, PluginError> 
             format!("{root} non sembra una demo di Fub: operazione rifiutata").into(),
         )
     };
-    let dir = open_dir_nofollow(root.as_std_path()).map_err(|_| invalid())?;
+    let dir = crate::regular_file::open_dir_nofollow(root.as_std_path()).map_err(|_| invalid())?;
     let marker = DEMO_MARKER;
     let metadata = dir.symlink_metadata(marker).map_err(|_| invalid())?;
     if !metadata.is_file() || metadata.file_type().is_symlink() {
@@ -215,37 +233,6 @@ fn validate_demo_root(root: &Utf8Path) -> Result<cap_std::fs::Dir, PluginError> 
         return Err(invalid());
     }
     Ok(dir)
-}
-
-/// Apre la cartella `path` soltanto se al suo posto c'è una cartella vera: un
-/// collegamento non si segue (`O_NOFOLLOW` su Unix,
-/// `FILE_FLAG_OPEN_REPARSE_POINT` su Windows) e il tipo si guarda
-/// sull'handle aperto.
-fn open_dir_nofollow(path: &std::path::Path) -> std::io::Result<cap_std::fs::Dir> {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        let flags = (rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::DIRECTORY).bits();
-        options.custom_flags(flags as i32);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-        options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
-    }
-    let file = options.open(path)?;
-    let metadata = file.metadata()?;
-    if !metadata.is_dir() || metadata.file_type().is_symlink() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "not a real directory",
-        ));
-    }
-    Ok(cap_std::fs::Dir::from_std_file(file))
 }
 
 /// Svuota la demo attraverso la cartella aperta e controllata `dir`, poi toglie
@@ -719,305 +706,6 @@ fn write_atomic(dest: &Utf8Path, bytes: &[u8]) -> Result<(), PluginError> {
     Ok(())
 }
 
-// --- recovery della configurazione ------------------------------------------
-
-/// Quale file di macchina si sta guardando.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ConfigFileKind {
-    MachineSettings,
-    VaultRegistry,
-    ViewState,
-}
-
-/// Come sta un file di macchina.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub struct ConfigReport {
-    pub kind: ConfigFileKind,
-    pub path: String,
-    pub status: ConfigStatus,
-}
-
-/// Lo stato, detto in chiaro: sano, assente (normale al primo avvio),
-/// illeggibile, o scritto da una versione futura.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum ConfigStatus {
-    Healthy,
-    Missing,
-    Unreadable { reason: String },
-    FutureVersion { found: String, supported: u32 },
-}
-
-/// Cosa fare di un file rotto. `BackupOnly` non scrive mai il file: copia i
-/// byte attuali in un `.bak` e si ferma. Le altre due fanno backup prima.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum RecoverAction {
-    BackupOnly,
-    RestoreBackup { backup: String },
-    ResetEmpty,
-}
-
-/// L'esito di un recovery: dove sta il backup e cosa si e` fatto.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub struct RecoverOutcome {
-    pub backup: Option<String>,
-    pub detail: String,
-    pub restart_required: bool,
-}
-
-/// Fotografa i tre file di macchina.
-///
-/// `Missing` non e` un errore: e` un'installazione nuova. `FutureVersion` non
-/// si ripara: si dice di aggiornare, e il file non si tocca. Il controllo
-/// legge solo il campo `version` (o `v`): mai i valori, mai i contenuti.
-pub fn config_health(config_dir: Option<&Utf8Path>) -> Vec<ConfigReport> {
-    let Some(dir) = config_dir else {
-        return Vec::new();
-    };
-    machine_files(dir)
-        .into_iter()
-        .map(|(kind, path)| {
-            let status = inspect_config_file(&path);
-            ConfigReport {
-                kind,
-                path: path.to_string(),
-                status,
-            }
-        })
-        .collect()
-}
-
-/// I tre file di macchina di una cartella di configurazione: gli unici che il
-/// recovery tocca.
-fn machine_files(dir: &Utf8Path) -> [(ConfigFileKind, Utf8PathBuf); 3] {
-    [
-        (
-            ConfigFileKind::MachineSettings,
-            crate::config::machine_settings_path(dir),
-        ),
-        (
-            ConfigFileKind::VaultRegistry,
-            crate::config::vault_registry_path(dir),
-        ),
-        (
-            ConfigFileKind::ViewState,
-            crate::config::view_states_path(dir),
-        ),
-    ]
-}
-
-/// Legge un file di configurazione e ne dice lo stato senza scriverlo.
-fn inspect_config_file(path: &Utf8Path) -> ConfigStatus {
-    let raw = match std::fs::read(path.as_std_path()) {
-        Ok(raw) => raw,
-        Err(and) if and.kind() == std::io::ErrorKind::NotFound => return ConfigStatus::Missing,
-        Err(and) => {
-            return ConfigStatus::Unreadable {
-                reason: format!("non riesco a leggere {path}: {and}"),
-            }
-        }
-    };
-    let value: serde_json::Value = match serde_json::from_slice(&raw) {
-        Ok(value) => value,
-        Err(and) => {
-            return ConfigStatus::Unreadable {
-                reason: format!("{path} non e` un JSON valido: {and}"),
-            }
-        }
-    };
-    let found = value
-        .get("version")
-        .or_else(|| value.get("v"))
-        .and_then(serde_json::Value::as_u64);
-    match found {
-        None => ConfigStatus::Unreadable {
-            reason: format!("{path} non ha un campo `version` leggibile"),
-        },
-        Some(found) if found <= u64::from(supported_schema_version()) => ConfigStatus::Healthy,
-        Some(found) => ConfigStatus::FutureVersion {
-            found: found.to_string(),
-            supported: supported_schema_version(),
-        },
-    }
-}
-
-/// La versione di schema che questa copia legge per i tre file di macchina
-/// (oggi tutti a 1: `settings.json`, `vaults.json`, `view-state.json`).
-fn supported_schema_version() -> u32 {
-    1
-}
-
-/// Recupera uno dei tre file di macchina di `config_dir` con backup
-/// obbligatorio. Quali file si possono toccare lo decide questa funzione, per
-/// ogni chiamante: un altro percorso e` rifiutato prima di leggerlo.
-///
-/// - Il file attuale (anche corrotto) e` copiato in `<path>.bak.<millis>`
-///   prima di qualunque scrittura: il precedente non si perde mai.
-/// - `FutureVersion` non si resetta mai: sovrascrivere cio` che una versione
-///   nuova ha scritto con uno stato vuoto e` perdita di dati certa.
-/// - `ResetEmpty` su un file sano e` rifiutato: azzerare cio` che si legge e`
-///   un gesto che non serve a niente e perde le scelte.
-/// - Dopo un recovery su `vaults.json` illeggibile serve riavviare: il registro
-///   rifiuta di riscrivere cio` che non ha letto (`readable == false`), e solo
-///   una riapertura pulisce quel cancello. Lo si dice in chiaro invece di
-///   fingere effetto immediato.
-pub fn recover_config_file(
-    config_dir: Option<&Utf8Path>,
-    path: &Utf8Path,
-    action: RecoverAction,
-) -> Result<RecoverOutcome, PluginError> {
-    let Some(dir) = config_dir else {
-        return Err(PluginError::Unserved(
-            "recovery non disponibile senza una cartella di configurazione".into(),
-        ));
-    };
-    if !machine_files(dir).iter().any(|(_, file)| file == path) {
-        return Err(PluginError::BadArgs(
-            format!("{path} non e` un file di configurazione recuperabile").into(),
-        ));
-    }
-    recover_machine_file(path, action)
-}
-
-fn recover_machine_file(
-    path: &Utf8Path,
-    action: RecoverAction,
-) -> Result<RecoverOutcome, PluginError> {
-    let current = match std::fs::read(path.as_std_path()) {
-        Ok(bytes) => Some(bytes),
-        Err(and) if and.kind() == std::io::ErrorKind::NotFound => None,
-        Err(and) => {
-            return Err(PluginError::Io(
-                format!("non riesco a leggere {path}: {and}").into(),
-            ))
-        }
-    };
-    let backup = match &current {
-        Some(bytes) => Some(backup_copy(path, bytes)?),
-        None => None,
-    };
-    if !matches!(action, RecoverAction::BackupOnly) {
-        if let Some(Ok(value)) = current
-            .as_ref()
-            .map(|bytes| serde_json::from_slice::<serde_json::Value>(bytes))
-        {
-            if let Some(version) = value.get("version").or_else(|| value.get("v")) {
-                let found = version.as_u64().ok_or_else(|| PluginError::BadArgs(
-                    format!("{path} ha una versione non rappresentabile: nessuna scrittura possibile").into()
-                ))?;
-                if found > u64::from(supported_schema_version()) {
-                    return Err(PluginError::BadArgs(
-                        format!("{path} e` scritto nella versione {found} (letta fino alla {}): aggiorna Fub invece di azzerare", supported_schema_version()).into()
-                    ));
-                }
-            }
-        }
-    }
-    match action {
-        RecoverAction::BackupOnly => Ok(RecoverOutcome {
-            backup,
-            detail: "Backup scritto, file invariato.".to_string(),
-            restart_required: false,
-        }),
-        RecoverAction::RestoreBackup { backup: from } => {
-            let from = Utf8PathBuf::from(from);
-            let bytes = std::fs::read(from.as_std_path()).map_err(|and| {
-                PluginError::NotFound(format!("backup {from} non leggibile: {and}").into())
-            })?;
-            // Il backup deve essere almeno un JSON con versione nota: ripristinare
-            // byte a caso sopra la configurazione e` un secondo guasto.
-            let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|and| {
-                PluginError::BadArgs(format!("backup {from} non valido: {and}").into())
-            })?;
-            let found = value
-                .get("version")
-                .or_else(|| value.get("v"))
-                .and_then(serde_json::Value::as_u64)
-                .ok_or_else(|| {
-                    PluginError::BadArgs(format!("backup {from} senza versione leggibile").into())
-                })?;
-            if found > u64::from(supported_schema_version()) {
-                return Err(PluginError::BadArgs(
-                    format!("backup {from} e` di una versione futura ({found}): non ripristinato")
-                        .into(),
-                ));
-            }
-            write_atomic(path, &bytes)?;
-            Ok(RecoverOutcome {
-                backup,
-                detail: format!("Ripristinato da {from}."),
-                restart_required: true,
-            })
-        }
-        RecoverAction::ResetEmpty => {
-            // Mai azzerare un file sano; una versione futura o non
-            // rappresentabile e` gia` stata rifiutata prima del match.
-            if inspect_config_file(path).is_healthy() {
-                return Err(PluginError::BadArgs(
-                    format!(
-                        "{path} si legge: azzerarlo perderebbe le scelte senza riparare niente"
-                    )
-                    .into(),
-                ));
-            }
-            let empty = empty_config_bytes(path);
-            write_atomic(path, &empty)?;
-            Ok(RecoverOutcome {
-                backup,
-                detail: "File ricreato vuoto (versione corrente), precedente in backup."
-                    .to_string(),
-                restart_required: true,
-            })
-        }
-    }
-}
-
-impl ConfigStatus {
-    fn is_healthy(&self) -> bool {
-        matches!(self, ConfigStatus::Healthy)
-    }
-}
-
-/// Copia i byte in un backup esclusivo: due recovery nello stesso millisecondo
-/// non sovrascrivono il backup precedente.
-fn backup_copy(path: &Utf8Path, bytes: &[u8]) -> Result<String, PluginError> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| PluginError::BadArgs("configurazione senza cartella".into()))?;
-    let prefix = format!(
-        "{}.bak.{}.",
-        path.file_name().unwrap_or("config"),
-        fub_kernel::time::now_unix_millis()
-    );
-    let mut backup = tempfile::Builder::new()
-        .prefix(&prefix)
-        .tempfile_in(parent.as_std_path())
-        .map_err(|and| PluginError::Io(format!("non riesco a salvare {path}: {and}").into()))?;
-    backup
-        .write_all(bytes)
-        .and_then(|()| backup.as_file().sync_all())
-        .map_err(|and| PluginError::Io(format!("non riesco a salvare {path}: {and}").into()))?;
-    let (_, persisted) = backup.keep().map_err(|and| {
-        PluginError::Io(format!("non riesco a conservare il backup di {path}: {and}").into())
-    })?;
-    let persisted = Utf8PathBuf::from_path_buf(persisted)
-        .map_err(|_| PluginError::BadArgs("percorso del backup non UTF-8".into()))?;
-    Ok(persisted.to_string())
-}
-
-/// Il contenuto vuoto per ciascun file, nella sua forma con versione.
-fn empty_config_bytes(path: &Utf8Path) -> Vec<u8> {
-    let name = path.file_name().unwrap_or_default();
-    let body = match name {
-        "settings.json" => serde_json::json!({ "version": 1, "values": {} }),
-        "vaults.json" => serde_json::json!({ "version": 1, "vaults": [] }),
-        _ => serde_json::json!({ "version": 1, "vaults": {} }),
-    };
-    serde_json::to_vec_pretty(&body).unwrap_or_else(|_| b"{}".to_vec())
-}
-
 // --- aiuto contestuale -------------------------------------------------------
 
 /// Quanto pesa il guasto, per chi disegna il tono dell'avviso.
@@ -1129,21 +817,6 @@ pub const HELP_KEYS: &[&str] = &[
     "help.internal",
 ];
 
-/// Diagnostica di schema futura, detta in chiaro per il recovery.
-///
-/// Torna `Some((found, supported))` se i byte sono un JSON con versione oltre
-/// quella supportata, `None` altrimenti. Serve a chi deve decidere fra
-/// «ripara» e «aggiorna» senza aprire il file a mano.
-pub fn future_schema_of(raw: &[u8]) -> Option<(u64, u32)> {
-    let value: serde_json::Value = serde_json::from_slice(raw).ok()?;
-    let found = value
-        .get("version")
-        .or_else(|| value.get("v"))
-        .and_then(serde_json::Value::as_u64)?;
-    let supported = supported_schema_version();
-    (found > u64::from(supported)).then_some((found, supported))
-}
-
 /// Quante note seme porta la demo (per l'anteprima e i presidi).
 pub fn seed_note_paths() -> Vec<&'static str> {
     SEED_NOTES.iter().map(|s| s.path).collect()
@@ -1207,6 +880,29 @@ mod tests {
             .unwrap()
             .file_type()
             .is_symlink());
+    }
+
+    /// La sottocartella delle note seme si guarda come le note: se al suo nome
+    /// c'è altro, lì non si scrive, e la demo si apre lo stesso.
+    #[cfg(unix)]
+    #[test]
+    fn seeding_does_not_write_through_a_linked_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let config = Utf8Path::from_path(temp.path()).unwrap();
+        let root = ensure_seeded(Some(config)).unwrap();
+        let outside = temp.path().join("fuori");
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::remove_dir_all(root.join("Guide")).unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("Guide")).unwrap();
+        std::fs::remove_file(root.join(SEED_NOTES[0].path)).unwrap();
+
+        ensure_seeded(Some(config)).unwrap();
+
+        assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
+        assert!(
+            root.join(SEED_NOTES[0].path).is_file(),
+            "the rest is seeded"
+        );
     }
 
     /// **Azzerare la demo cancella la cartella controllata, non quella che il
@@ -1426,97 +1122,6 @@ mod tests {
             Err(PluginError::BadArgs(_))
         ));
         assert!(!demo.join("report.json").exists());
-    }
-
-    /// Il recovery tocca soltanto i tre file di macchina della cartella di
-    /// configurazione: un altro percorso non si legge ne' si scrive (I75).
-    #[test]
-    fn recovery_touches_only_the_machine_files() {
-        let temp = tempfile::tempdir().unwrap();
-        let config = Utf8Path::from_path(temp.path()).unwrap();
-        let other = config.join("notes.json");
-        std::fs::write(&other, br#"{"version":1,"mine":true}"#).unwrap();
-        assert!(matches!(
-            recover_config_file(Some(config), &other, RecoverAction::ResetEmpty),
-            Err(PluginError::BadArgs(_))
-        ));
-        assert!(matches!(
-            recover_config_file(None, &other, RecoverAction::BackupOnly),
-            Err(PluginError::Unserved(_))
-        ));
-        assert_eq!(
-            std::fs::read(&other).unwrap(),
-            br#"{"version":1,"mine":true}"#
-        );
-        assert_eq!(std::fs::read_dir(config).unwrap().count(), 1, "no backup");
-        let settings = crate::config::machine_settings_path(config);
-        std::fs::write(&settings, br#"{"version":1,"values":{}}"#).unwrap();
-        let outcome =
-            recover_config_file(Some(config), &settings, RecoverAction::BackupOnly).unwrap();
-        assert!(outcome.backup.is_some());
-    }
-
-    #[test]
-    fn future_config_is_never_reset() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = Utf8Path::from_path(temp.path())
-            .unwrap()
-            .join("settings.json");
-        let known = Utf8Path::from_path(temp.path()).unwrap().join("safe.json");
-        std::fs::write(&known, br#"{"version":1,"values":{}}"#).unwrap();
-        for (version, reported) in [
-            ("4294967297", Some("4294967297")),
-            ("9007199254740993", Some("9007199254740993")),
-            ("18446744073709551616", None),
-        ] {
-            let raw = format!(r#"{{"version":{version},"values":{{"important":true}}}}"#);
-            std::fs::write(&path, &raw).unwrap();
-            assert_eq!(
-                future_schema_of(raw.as_bytes())
-                    .map(|v| v.0.to_string())
-                    .as_deref(),
-                reported
-            );
-            if let Some(expected) = reported {
-                let ConfigStatus::FutureVersion { found, .. } = inspect_config_file(&path) else {
-                    panic!("versione futura non riconosciuta: {version}");
-                };
-                assert_eq!(found, expected);
-            }
-            assert!(recover_machine_file(&path, RecoverAction::ResetEmpty).is_err());
-            assert!(recover_machine_file(
-                &path,
-                RecoverAction::RestoreBackup {
-                    backup: known.to_string()
-                }
-            )
-            .is_err());
-            assert_eq!(std::fs::read(&path).unwrap(), raw.as_bytes());
-        }
-    }
-
-    #[test]
-    fn recovery_backup_never_replaces_previous_copy() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = Utf8Path::from_path(temp.path())
-            .unwrap()
-            .join("settings.json");
-        let first = br#"{"version":1,"values":{"saved":"first"}}"#;
-        let second = br#"{"version":1,"values":{"saved":"second"}}"#;
-        std::fs::write(&path, first).unwrap();
-        let original = recover_machine_file(&path, RecoverAction::BackupOnly)
-            .unwrap()
-            .backup
-            .unwrap();
-        std::fs::write(&path, second).unwrap();
-        let later = recover_machine_file(&path, RecoverAction::BackupOnly)
-            .unwrap()
-            .backup
-            .unwrap();
-        assert_ne!(original, later);
-        assert_eq!(std::fs::read(original).unwrap(), first);
-        assert_eq!(std::fs::read(later).unwrap(), second);
-        assert_eq!(std::fs::read(path).unwrap(), second);
     }
 
     #[test]

@@ -15,75 +15,12 @@ use serde::{Deserialize, Serialize};
 
 mod callback;
 mod pairing;
+mod writer_lock;
 pub use pairing::{nm_pairing_gate, pair_lines, PairEntry, PairLine, PairScope};
-
-/// Il suffisso del **lock di scrittura** di un vault: il file è fratello della
-/// radice, `<cartella madre>/.<nome>.writer.lock`, come il lock degli snapshot.
-///
-/// Sta fuori dal vault apposta. Uno snapshot applicato sostituisce la radice
-/// intera con una rename, e l'azzeramento della demo la cancella: un lock
-/// dentro `.fub/` cambiava inode in tutti e due i casi, e un secondo processo
-/// otteneva un lock «nuovo» mentre il primo credeva di tenere ancora il vecchio.
-/// Il file non si rimuove mai: l'inode deve restare lo stesso fra i processi.
-pub const WRITER_LOCK_SUFFIX: &str = ".writer.lock";
-
-/// La chiave di catalogo dell'errore «un altro processo sta già scrivendo in
-/// questo vault». Viaggia in un [`PluginError::Conflict`](fub_abi::PluginError):
-/// chi deve distinguerlo da un altro conflitto usa [`is_writer_busy`].
-pub const E_WRITER_BUSY: &str = "host.vault.writer_busy";
-
-/// Il possesso esclusivo, fra processi, del diritto di scrivere in un vault.
-///
-/// Lo prende [`Host`](crate::Host) quando apre un vault e lo tiene la sessione
-/// finché non è chiusa: le shell (app, CLI, host nativo) non lo prendono da
-/// sé. L'handle aperto è il lease; chiuderlo lo rilascia, anche se il processo
-/// muore.
-pub struct VaultWriterLock {
-    _file: std::fs::File,
-}
-
-/// Il path del lock di scrittura di `root`, che deve essere già canonica.
-pub fn writer_lock_path(root: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
-    let invalid = || {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "vault root has no parent for its writer lock",
-        )
-    };
-    let parent = root.parent().ok_or_else(invalid)?;
-    let name = root.file_name().ok_or_else(invalid)?;
-    let mut file = std::ffi::OsString::from(".");
-    file.push(name);
-    file.push(WRITER_LOCK_SUFFIX);
-    Ok(parent.join(file))
-}
-
-/// Prende il lock di scrittura di `root` (canonica) senza aspettare:
-/// `WouldBlock` se un altro lo tiene.
-pub(crate) fn lock_vault_writer(root: &std::path::Path) -> std::io::Result<VaultWriterLock> {
-    let path = writer_lock_path(root)?;
-    // Un collegamento o una cartella al posto del lock farebbe bloccare a due
-    // processi due file diversi: la regola vale all'apertura, non prima.
-    let file = crate::regular_file::open_regular(&path, crate::regular_file::Access::Lock)?;
-    // Il lock di std è `flock` su Unix e `LockFileEx` su Windows, e muore col
-    // processo; l'handle aperto possiede il lease. La contesa è `WouldBlock`
-    // su ogni piattaforma: `fs2` su Windows dava l'errore grezzo 33, e un
-    // secondo scrittore diventava un guasto di I/O invece che «occupato».
-    file.try_lock().map_err(|error| match error {
-        std::fs::TryLockError::WouldBlock => std::io::Error::from(std::io::ErrorKind::WouldBlock),
-        std::fs::TryLockError::Error(error) => error,
-    })?;
-    Ok(VaultWriterLock { _file: file })
-}
-
-/// L'errore è «un altro processo scrive già in questo vault»?
-pub fn is_writer_busy(error: &fub_abi::PluginError) -> bool {
-    matches!(
-        error,
-        fub_abi::PluginError::Conflict(fub_abi::text::Text::Message(message))
-            if message.key == E_WRITER_BUSY
-    )
-}
+pub(crate) use writer_lock::lock_vault_writer;
+pub use writer_lock::{
+    is_writer_busy, writer_lock_path, VaultWriterLock, E_WRITER_BUSY, WRITER_LOCK_SUFFIX,
+};
 
 // ---------------------------------------------------------------------------
 // Errori tipizzati
@@ -1389,42 +1326,4 @@ pub fn write_nm_frame<W: std::io::Write>(
 /// Decodifica UTF-8 senza panico: byte non validi = bad_args, non sostituzione.
 pub fn nm_frame_to_str(frame: &[u8]) -> Result<&str, AutomationError> {
     std::str::from_utf8(frame).map_err(|_| AutomationError::bad_args("NM: frame non UTF-8"))
-}
-
-#[cfg(test)]
-mod writer_lock_tests {
-    /// Il lock dello scrittore è un file regolare accanto al vault: una
-    /// cartella o un collegamento al suo posto si rifiutano all'apertura, e
-    /// il file a cui il collegamento porta resta com'era.
-    #[test]
-    fn a_writer_lock_that_is_not_a_regular_file_is_refused() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("vault");
-        std::fs::create_dir(&root).unwrap();
-        let path = super::writer_lock_path(&root).unwrap();
-        std::fs::create_dir(&path).unwrap();
-        let error = super::lock_vault_writer(&root).err().expect("una cartella");
-        assert!(crate::regular_file::is_not_regular(&error), "{error:?}");
-        std::fs::remove_dir(&path).unwrap();
-        #[cfg(unix)]
-        {
-            let target = dir.path().join("altrove");
-            std::fs::write(&target, b"intatto").unwrap();
-            std::os::unix::fs::symlink(&target, &path).unwrap();
-            let error = super::lock_vault_writer(&root)
-                .err()
-                .expect("un collegamento");
-            assert!(crate::regular_file::is_not_regular(&error), "{error:?}");
-            assert_eq!(std::fs::read(&target).unwrap(), b"intatto");
-            std::fs::remove_file(&path).unwrap();
-        }
-        let held = super::lock_vault_writer(&root).expect("un file regolare si prende");
-        assert_eq!(
-            super::lock_vault_writer(&root)
-                .err()
-                .map(|error| error.kind()),
-            Some(std::io::ErrorKind::WouldBlock)
-        );
-        drop(held);
-    }
 }

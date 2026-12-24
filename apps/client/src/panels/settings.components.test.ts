@@ -179,7 +179,7 @@ async function openComponents(): Promise<void> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+  mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   document.querySelector<HTMLButtonElement>('button[data-settings-page="componenti"]')!.click();
   await vi.waitFor(() => {
@@ -234,7 +234,7 @@ async function openSettings(entries: SettingEntry[], themes: ThemeInfo[] = [], h
   box.themes = themes;
   document.documentElement.dataset.theme = box.themeLight;
   box.host = host ?? createFakeHost({ settings: entries });
-  mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+  mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   const targetPage = pageId ?? (themes.length > 0 ? "temi" : entries[0] ? pageIdForEntry(entries[0]) : "temi");
   await vi.waitFor(() => expect(document.querySelector(`button[data-settings-page="${targetPage}"]`)).not.toBeNull());
@@ -773,7 +773,7 @@ describe("la riga di un componente da aprire", () => {
         <button id="settings-close"></button>
         <div id="settings-body"></div>
       </section>`;
-    mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+    mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
   }
   const panel = () => document.querySelector<HTMLElement>("#settings-panel")!;
   const tabOf = (name: string) =>
@@ -835,7 +835,7 @@ describe("la riga di un componente da aprire", () => {
 
   it("smontato il pannello, la porta non apre più niente", () => {
     mountPanel();
-    const stop = mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
+    const stop = mountSettings({ openVault: async () => "opened", reloadProvider: box.reloadProvider });
     stop();
     expect(showComponent("fub.search")).toBe(false);
   });

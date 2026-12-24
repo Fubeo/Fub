@@ -53,6 +53,10 @@ ancora intera, la recovery rimette la precedente al suo posto e sposta la
 pubblicata accanto, in un contenitore `.rejected` che non cancella: il vault
 si riapre invece di restare bloccato.
 
+Dove la cartella madre non si può scrivere uno snapshot non si applica, e
+l'apertura salta la recovery. Si ferma soltanto se accanto alla radice c'è un
+record rimasto da prima, che lì non si può risolvere.
+
 Per lo schema 1 la pubblicazione ricrea il contenitore con directory POSIX
 `0700` e file `0600`, anche se la sorgente aveva permessi più permissivi:
 owner, ACL, xattr e bit executable non fanno parte del manifest e non vengono
@@ -71,6 +75,9 @@ I comandi dell'host `vault.snapshot.create` (`target`) e `vault.snapshot.apply`
 destinazioni sono path assoluti, nuovi e fuori dal vault. Entrambi chiudono il
 vault, lavorano sotto il claim di applicazione e lo riaprono anche dopo un
 errore, così la recovery dell'apertura completa o annulla la fase osservata.
+È il «chiudi, fai, riapri» di ogni altra riapertura: chi ascolta riceve
+`vault_closed` e poi `vault_opened` dello stesso vault, anche se il comando
+fallisce, e il vault corrente resta quello di prima.
 Il ripristino legge e valida lo snapshot prima di chiudere il vault. Poi
 cattura lo stato attuale e lo scrive in `backup`, e riallinea la base revision
 dello snapshot su quella appena catturata prima di applicarlo. La prova a vuoto

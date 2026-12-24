@@ -164,6 +164,12 @@ impl Host {
     /// Se era il corrente, corrente diventa un altro dei vault aperti — o
     /// nessuno, se non ne restano.
     pub fn close_vault(&self, root: &Utf8Path) -> Result<Vec<PluginError>, PluginError> {
+        self.close_noting_place(root).map(|(_, faults)| faults)
+    }
+
+    /// [`close_vault`](Self::close_vault) che torna anche il posto che il vault
+    /// aveva nell'ordine d'uso (`VaultSession::used`), per chi lo riaprirà.
+    fn close_noting_place(&self, root: &Utf8Path) -> Result<(u64, Vec<PluginError>), PluginError> {
         // **Fuori dal prestito esclusivo**, perché nel ramo che non conosce il
         // nome dato questa riga chiede al disco: e il lock che ferma ogni
         // comando dell'host non attraversa una domanda al filesystem.
@@ -189,19 +195,21 @@ impl Host {
                 SessionSlot::Applying(_) => return Err(applying_conflict(&root)),
             }
         };
+        let used = session.used;
         // I disegni del vault cadono con lui, fuori dal lock delle sessioni;
         // un gesto in corso tiene il suo finché non finisce.
         self.drawings.forget_vault(&session.root);
         // Il claim conserva il marker, ma non la guardia della mappa: watcher,
         // runner e provider terminano tutti fuori dal lock delle sessioni.
-        Ok(CloseClaim {
+        let faults = CloseClaim {
             sessions: &self.sessions,
             resources: Some(&self.resources),
             root,
             token,
             session: Some(session),
         }
-        .close())
+        .close();
+        Ok((used, faults))
     }
 
     /// Chiude **tutti** i vault aperti: è ciò che fa chi spegne l'app.
@@ -391,9 +399,29 @@ impl Host {
     }
 
     /// Chiude e riapre il vault di `root` (canonica), per ciò che si decide
-    /// solo montando: i formati registrati, come la lavagna. Il lease di
-    /// scrittura resta di questo processo fra la chiusura e la riapertura,
-    /// come per lo snapshot; il corrente resta quello di prima.
+    /// solo montando: i formati registrati, come la lavagna.
+    pub(crate) fn remount(&self, root: &Utf8Path) -> Result<Vec<PluginError>, PluginError> {
+        self.close_and_reopen(root, || Ok(()))
+            .map(|(faults, ())| faults)
+    }
+
+    /// «Chiudi, fai, riapri»: `work` lavora sul vault di `root` (canonica)
+    /// mentre è chiuso. La sola strada dell'host per riaprire un vault che
+    /// stava aperto: il rimontaggio, creare e applicare uno snapshot. Torna i
+    /// guasti della chiusura e ciò che `work` ha prodotto.
+    ///
+    /// Il lease di scrittura resta di questo processo fra la chiusura e la
+    /// riapertura: senza, un altro scrittore potrebbe entrare nel mezzo.
+    ///
+    /// Il vault riaperto riprende il posto che aveva nell'ordine d'uso: era il
+    /// corrente e lo resta, non lo era e non lo diventa. Un vault scelto nel
+    /// frattempo è venuto dopo, e corrente resta quello: il lavoro non disfa la
+    /// scelta e non può fallire per lei. I recenti non cambiano.
+    ///
+    /// Si riapre **anche se `work` fallisce**, per la via normale: la sua
+    /// recovery completa o annulla ciò che uno snapshot interrotto ha lasciato.
+    /// L'errore che torna è quello di `work`; quello della riapertura, in quel
+    /// caso, va nel log.
     ///
     /// **E lo dice a chi guarda.** La chiusura esce dal ponte come
     /// `VaultClosed`; il `VaultOpened` della riapertura invece no, perché il
@@ -403,13 +431,32 @@ impl Host {
     /// lo si emette sul bus del vault riaperto, che lo porta soltanto agli
     /// abbonati (il ponte, cioè `fub://event`) e non agli handler dei plugin,
     /// che il loro `VaultOpened` l'hanno già ricevuto dal kernel. Vale per
-    /// ogni strada che arriva qui: `components_apply` dell'app e il canale di
-    /// controllo (CLI, MCP).
-    pub(crate) fn remount(&self, root: &Utf8Path) -> Result<Vec<PluginError>, PluginError> {
-        let current = self.current();
+    /// ogni strada che arriva qui: i comandi dell'app e il canale di controllo
+    /// (CLI, MCP).
+    pub(super) fn close_and_reopen<R>(
+        &self,
+        root: &Utf8Path,
+        work: impl FnOnce() -> Result<R, PluginError>,
+    ) -> Result<(Vec<PluginError>, R), PluginError> {
         let _writer = self.writer_lease(root)?;
-        let faults = self.close_vault(root)?;
-        self.open(root)?;
+        let (used, faults) = self.close_noting_place(root)?;
+        let done = work();
+        let reopened = self.reopen_and_tell(root, used);
+        match (done, reopened) {
+            (Ok(done), Ok(())) => Ok((faults, done)),
+            (Ok(_), Err(error)) => Err(error),
+            (Err(error), reopened) => {
+                if let Err(reopen) = reopened {
+                    tracing::error!(target: "fub.host", "riapertura dopo errore: {reopen}");
+                }
+                Err(error)
+            }
+        }
+    }
+
+    fn reopen_and_tell(&self, root: &Utf8Path, used: u64) -> Result<(), PluginError> {
+        self.open_in_place(root)?;
+        self.sessions.write()?.take_back_place(root, used);
         self.read_workspace(Some(root.as_str()), |workspace| {
             workspace
                 .bus()
@@ -417,11 +464,7 @@ impl Host {
                     root: workspace.root().to_string(),
                 }));
             Ok(())
-        })?;
-        if let Some(current) = current.filter(|current| current != root) {
-            self.set_current(&current)?;
-        }
-        Ok(faults)
+        })
     }
 
     /// Esegue una lettura breve sul workspace selezionato. La custodia non

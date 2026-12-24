@@ -132,6 +132,7 @@ export const IT_CORNICE = {
 "demo.unavailable": "Demo non disponibile senza una cartella di configurazione.",
 "demo.switch_blocked": "Impossibile cambiare vault finché il salvataggio o una finestra documento non è conclusa.",
 "vault.left_in_draft": "L'ultimo testo di {files} non è nel file: è in una bozza, e lo ritrovi riaprendo il vault di prima.",
+"vault.not_answering": "Il vault «{vault}» non risponde: Fub non lo aspetta più e passa alla tua ultima scelta.",
 "demo.unsaved": "Le modifiche in {files} non sono state salvate: resta nel vault e riprova dopo averle sistemate.",
 "support.title": "Diagnostica e supporto",
 "support.detail": "Controlla l'anteprima completa prima di esportare. Il rapporto include conteggi e percorsi, mai contenuto delle note o righe di log.",

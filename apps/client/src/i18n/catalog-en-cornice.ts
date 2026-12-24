@@ -127,6 +127,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "demo.unavailable": "Demo unavailable without a machine configuration folder.",
 "demo.switch_blocked": "Cannot switch vaults until saving or an open document window has finished.",
 "vault.left_in_draft": "The last text in {files} is not in the file: it is in a draft, and comes back when you reopen the previous vault.",
+"vault.not_answering": "The vault “{vault}” isn't answering: Fub has stopped waiting for it and moves on to your latest choice.",
 "demo.unsaved": "Changes in {files} were not saved: stay in this vault and retry after resolving them.",
 "support.title": "Diagnostics and support",
 "support.detail": "Review the complete preview before exporting. The report includes counts and paths, never note contents or log lines.",

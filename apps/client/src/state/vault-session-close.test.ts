@@ -201,10 +201,15 @@ describe("open", () => {
   });
 
   it("chi lascia il vault da sé (la demo) passa dallo stesso svuotamento", async () => {
-    expect(await session().leave()).toBe(true);
-    expect(world.steps).toEqual(["registra", "salva", "posti"]);
+    const demo = {
+      prepare: () => { world.steps.push("demo"); return Promise.resolve(null); },
+      showEmpty: () => Promise.resolve(),
+    };
+    expect(await session().switchTo("Demo", demo)).toBe("opened");
+    expect(world.steps).toEqual(["registra", "salva", "posti", "demo"]);
     world.refused = [{ doc: "conti.csv", reason: "formula non valida" }];
-    expect(await session().leave()).toBe(false);
+    expect(await session().switchTo("Demo", demo)).toBe("stayed");
+    expect(world.steps.filter((step) => step === "demo")).toHaveLength(1);
     expect(notices[0]!.text).toContain("formula non valida");
   });
 

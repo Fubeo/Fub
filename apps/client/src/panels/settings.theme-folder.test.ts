@@ -150,7 +150,7 @@ async function open(options: {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  box.teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  box.teardown = mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   await vi.waitFor(() => expect(document.querySelector('[data-settings-page-head="temi"]')).not.toBeNull());
 }

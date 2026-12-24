@@ -47,11 +47,8 @@ const preview: SupportPreview = {
 };
 let current = "";
 const shell: OnboardingShell = {
-  openPath: vi.fn(async (path: string) => { current = path; }),
-  prepareSwitch: vi.fn(async () => true),
-  isOpening: () => false,
   currentVault: () => current,
-  returnTo: vi.fn(async (path: string | null) => { current = path ?? ""; }),
+  switchTo: vi.fn(),
 };
 let dispose: () => void;
 
@@ -69,9 +66,10 @@ function click(key: Parameters<typeof t>[0], within = "#onboarding-extra"): void
 beforeEach(async () => {
   vi.resetAllMocks();
   current = "";
-  vi.mocked(shell.openPath).mockImplementation(async (path) => { current = path; });
-  vi.mocked(shell.prepareSwitch).mockResolvedValue(true);
-  vi.mocked(shell.returnTo).mockImplementation(async (path) => { current = path ?? ""; });
+  vi.mocked(shell.switchTo).mockImplementation(async (change) => {
+    current = await change.prepare() ?? "";
+    return "opened";
+  });
   document.body.innerHTML = '<div id="titlebar-right"></div><div id="onboarding"></div>';
   fake.demoRoot.mockResolvedValue("/config/demo-vault");
   fake.openDemo.mockResolvedValue({ root: "/config/demo-vault", previous: "/vault" });
@@ -125,7 +123,6 @@ describe("onboarding machine actions", () => {
     await vi.waitFor(() => expect(button("demo.close", "#titlebar-right").disabled).toBe(false));
     click("demo.close", "#titlebar-right");
     await vi.waitFor(() => {
-      expect(shell.returnTo).toHaveBeenCalledWith(null);
       expect(current).toBe("");
       expect(document.activeElement).toBe(button("demo.open"));
     });

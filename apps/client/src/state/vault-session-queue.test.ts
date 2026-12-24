@@ -1,0 +1,428 @@
+// @vitest-environment happy-dom
+
+// Aprire, riaprire e chiudere passano da una coda sola: due scelte vicine
+// lasciano aperta nell'host soltanto l'ultima.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const world = vi.hoisted(() => ({
+  /// I vault aperti nell'host.
+  host: new Set<string>(),
+  steps: [] as string[],
+  /// Le aperture che aspettano un via, per radice.
+  gates: new Map<string, Promise<void>>(),
+  /// Il testo ancora da salvare, per vault.
+  pending: new Map<string, string[]>(),
+  current: (): string => "",
+  reloads: 0,
+  /// Il vault corrente dell'host.
+  hostCurrent: "",
+  /// La chiusura nell'host aspetta questa.
+  closing: Promise.resolve() as Promise<void>,
+  frozen: false,
+}));
+
+vi.mock("../host/ipc", () => ({
+  api: {
+    openVault: async (root: string) => {
+      world.steps.push(`apre ${root}`);
+      await world.gates.get(root);
+      if (root === "/guasto") throw new Error("non si apre");
+      world.host.add(root);
+      world.hostCurrent = root;
+      return { root, unread: [], extensions: [] };
+    },
+    closeVault: async (root: string) => {
+      world.steps.push(`chiude ${root}`);
+      await world.closing;
+      world.host.delete(root);
+      if (world.hostCurrent === root) world.hostCurrent = [...world.host].slice(-1)[0] ?? "";
+      return [];
+    },
+    pendingKeybindings: async () => ({}),
+    setViewState: async () => {},
+    viewState: async () => null,
+  },
+}));
+vi.mock("../host/query", () => ({ vaultStatus: async () => ({ watching: true }) }));
+vi.mock("./document-controller", () => ({
+  showHeldDocuments: async () => {},
+  freezeDocumentSurfaces: (on: boolean) => { world.frozen = on; },
+  resetDocumentsForVault: async () => [],
+  synchronize: async () => {},
+  recoverDrafts: async () => 0,
+  openingsSoFar: () => 0,
+  openDocument: async () => true,
+}));
+vi.mock("./layout", () => ({ activeTab: () => ({}), loadLayout: async () => {} }));
+vi.mock("./organization", () => ({ loadOrganization: async () => {} }));
+vi.mock("./pane-mode", () => ({ preferredPaneMode: () => "read" }));
+vi.mock("../ui/primary-views", () => ({ setPrimaryViews: () => {} }));
+vi.mock("../ui/commands", () => ({ allCommands: () => [], keybindingKey: (id: string) => id, loadKeyOverrides: async () => {} }));
+vi.mock("../ui/key-conflicts", () => ({ conflictMessage: () => null }));
+vi.mock("./vault", () => ({ beforeNote: async () => null, loadCommandSpecs: async () => {} }));
+vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: () => {} }));
+vi.mock("./document-windows", () => ({ drainDocumentWindows: async () => true }));
+vi.mock("./document-session", () => ({
+  flushPendingSave: async () => {
+    const root = world.current();
+    world.steps.push(`salva ${root}`);
+    return world.pending.get(root) ?? [];
+  },
+  documentSessions: { recordHeld: async () => [], holdsText: () => false, writesInFlight: () => false },
+}));
+vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: async () => {}, loadSpots: async () => {} }));
+vi.mock("../ui/read-progress", () => ({ flushReadProgress: async () => {}, loadReadProgress: async () => {} }));
+vi.mock("../ui/margin/vault-layout", () => ({ flushMarginLayouts: async () => {}, marginLayoutsPending: () => false }));
+vi.mock("../ui/intents", () => ({ reloadWithNotice: () => { world.reloads++; } }));
+
+import { reloadExpected } from "./hold-surfaces";
+import { state } from "./store";
+import { CHOICE_PATIENCE_MS } from "./vault-queue";
+import { createVaultSession, takeClosedVault, takeNextVault, type VaultChange } from "./vault-session";
+
+const notices: string[] = [];
+
+function session() {
+  return createVaultSession({
+    alive: () => true,
+    notify: (text) => { notices.push(text); },
+    setWatcherOff: () => {},
+    showVaultName: () => {},
+    enterSidebar: () => {},
+    mountDeclaredViews: async () => {},
+    syncRail: () => {},
+  });
+}
+
+/// Ferma l'apertura di `root`: quella che torna la lascia andare.
+function hold(root: string): () => void {
+  let go!: () => void;
+  world.gates.set(root, new Promise((done) => { go = done; }));
+  return go;
+}
+
+const settle = () => new Promise((done) => setTimeout(done, 5));
+
+beforeEach(() => {
+  world.current = () => state.vaultRoot;
+  world.host = new Set(["/primo"]);
+  world.steps.length = 0;
+  world.gates.clear();
+  world.pending.clear();
+  world.reloads = 0;
+  world.hostCurrent = "/primo";
+  world.closing = Promise.resolve();
+  world.frozen = false;
+  notices.length = 0;
+  sessionStorage.clear();
+  state.vaultRoot = "/primo";
+});
+
+/// La demo come la fa l'host: la apre e la rende corrente da sé.
+function demoChange(ready: Promise<void> = Promise.resolve()): VaultChange {
+  return {
+    keepLeft: true,
+    prepare: async () => {
+      world.steps.push("prepara la demo");
+      await ready;
+      world.host.add("/demo");
+      world.hostCurrent = "/demo";
+      return "/demo";
+    },
+    showEmpty: async () => { state.vaultRoot = ""; },
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  reloadExpected();
+  state.vaultRoot = "";
+});
+
+it("due scelte vicine: nell'host resta aperta soltanto l'ultima, anche se la prima risponde dopo", async () => {
+  const go = hold("/a");
+  const vaults = session();
+  const first = vaults.open("/a");
+  await settle();
+  const second = vaults.open("/b");
+  await settle();
+  go();
+  await Promise.all([first, second]);
+  expect([...world.host]).toEqual(["/b"]);
+  expect(state.vaultRoot).toBe("/b");
+  expect(notices).toEqual([]);
+});
+
+it("una scelta superata mentre aspettava non parte", async () => {
+  const go = hold("/a");
+  const vaults = session();
+  const all = [vaults.open("/a"), vaults.open("/b"), vaults.open("/c")];
+  await settle();
+  go();
+  await Promise.all(all);
+  expect(world.steps.filter((step) => step.startsWith("apre"))).toEqual(["apre /a", "apre /c"]);
+  expect([...world.host]).toEqual(["/c"]);
+});
+
+it("un'apertura che fallisce lascia usabile il vault di prima, e la scelta dopo si apre", async () => {
+  const vaults = session();
+  await expect(vaults.open("/guasto")).rejects.toThrow("non si apre");
+  expect(state.vaultRoot).toBe("/primo");
+  expect([...world.host]).toEqual(["/primo"]);
+  const go = hold("/guasto");
+  const broken = vaults.open("/guasto");
+  await settle();
+  const next = vaults.open("/b");
+  go();
+  await expect(broken).rejects.toThrow("non si apre");
+  await next;
+  expect([...world.host]).toEqual(["/b"]);
+});
+
+it("il testo che non si salva nel vault appena aperto ferma la scelta dopo: resta quello, col suo testo", async () => {
+  const go = hold("/a");
+  const vaults = session();
+  const first = vaults.open("/a");
+  await settle();
+  const second = vaults.open("/b");
+  world.pending.set("/a", ["nota.md"]);
+  go();
+  await Promise.all([first, second]);
+  expect(state.vaultRoot).toBe("/a");
+  expect([...world.host]).toEqual(["/a"]);
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toContain("nota.md");
+});
+
+it("una riapertura chiesta per il vault di prima non riapre quello nuovo", async () => {
+  const go = hold("/a");
+  const vaults = session();
+  const first = vaults.open("/a");
+  await settle();
+  const again = vaults.reopen();
+  go();
+  await Promise.all([first, again]);
+  expect(world.steps.filter((step) => step.startsWith("chiude"))).toEqual(["chiude /primo"]);
+  expect([...world.host]).toEqual(["/a"]);
+});
+
+it("chiudere mentre un vault si apre chiude quello, non il vault di prima due volte", async () => {
+  const go = hold("/a");
+  const vaults = session();
+  const first = vaults.open("/a");
+  await settle();
+  const closing = vaults.close();
+  await settle();
+  go();
+  await Promise.all([first, closing]);
+  expect([...world.host]).toEqual([]);
+  expect(world.steps.filter((step) => step.startsWith("chiude"))).toEqual(["chiude /primo", "chiude /a"]);
+  expect(world.reloads).toBe(1);
+});
+
+it("la demo chiesta dietro un'altra scelta parte da quella: ne salva il testo, e la lascia aperta per tornarci", async () => {
+  const go = hold("/a");
+  const vaults = session();
+  const first = vaults.open("/a");
+  await settle();
+  const demo = vaults.switchTo("la demo", demoChange());
+  go();
+  await Promise.all([first, demo]);
+  expect([...world.host]).toEqual(["/a", "/demo"]);
+  const after = world.steps.slice(world.steps.indexOf("chiude /primo") + 1);
+  expect(after.indexOf("salva /a")).toBeGreaterThanOrEqual(0);
+  expect(after.indexOf("salva /a")).toBeLessThan(after.indexOf("prepara la demo"));
+});
+
+it("ogni scelta sa com'è finita: aperta, ferma dov'era, o superata", async () => {
+  const go = hold("/a");
+  const vaults = session();
+  const all = [vaults.open("/a"), vaults.open("/b"), vaults.open("/c")];
+  await settle();
+  go();
+  expect(await Promise.all(all)).toEqual(["overtaken", "overtaken", "opened"]);
+  world.pending.set("/c", ["nota.md"]);
+  expect(await vaults.open("/d")).toBe("stayed");
+});
+
+it("un vault scelto mentre la demo si prepara vince, e non resta aperto niente di mezzo", async () => {
+  let ready!: () => void;
+  const vaults = session();
+  const demo = vaults.switchTo("la demo", demoChange(new Promise((done) => { ready = done; })));
+  await settle();
+  const chosen = vaults.open("/b");
+  await settle();
+  expect(world.steps).not.toContain("apre /b");
+  ready();
+  expect(await Promise.all([demo, chosen])).toEqual(["overtaken", "opened"]);
+  expect(state.vaultRoot).toBe("/b");
+  expect(world.hostCurrent).toBe("/b");
+  expect([...world.host]).toEqual(["/b"]);
+});
+
+it("la demo che non si apre torna al vault detto dall'host", async () => {
+  const vaults = session();
+  const change = { ...demoChange(), prepare: async () => "/guasto", undo: async () => "/primo" };
+  await expect(vaults.switchTo("la demo", change)).rejects.toThrow("non si apre");
+  expect(state.vaultRoot).toBe("/primo");
+  expect(world.hostCurrent).toBe("/primo");
+});
+
+describe("un vault che non risponde", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it("la scelta nuova parte dopo dieci secondi, con un avviso, e la risposta tardiva non cambia niente", async () => {
+    const go = hold("/morto");
+    const vaults = session();
+    const stuck = vaults.open("/morto");
+    await wait(60_000);
+    expect(notices).toEqual([]);
+    const chosen = vaults.open("/b");
+    await wait(CHOICE_PATIENCE_MS - 1);
+    expect(world.steps).not.toContain("apre /b");
+    await wait(1);
+    expect(await Promise.all([stuck, chosen])).toEqual(["overtaken", "opened"]);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("/morto");
+    expect(state.vaultRoot).toBe("/b");
+    go();
+    await wait(1);
+    expect(state.vaultRoot).toBe("/b");
+    expect(world.hostCurrent).toBe("/b");
+    expect([...world.host]).toEqual(["/b"]);
+    expect(notices).toHaveLength(1);
+  });
+
+  it("da sola continua senza limite", async () => {
+    const go = hold("/lento");
+    const opening = session().open("/lento");
+    await wait(CHOICE_PATIENCE_MS * 30);
+    go();
+    expect(await opening).toBe("opened");
+    expect(state.vaultRoot).toBe("/lento");
+    expect(notices).toEqual([]);
+  });
+
+  it("i dieci secondi partono da quando si sceglie, anche dietro a una riapertura", async () => {
+    hold("/morto");
+    const vaults = session();
+    void vaults.open("/morto");
+    await wait(1);
+    void vaults.reopen();
+    void vaults.open("/b");
+    await wait(4_000);
+    const last = vaults.open("/c");
+    await wait(CHOICE_PATIENCE_MS);
+    expect(await last).toBe("opened");
+    expect(state.vaultRoot).toBe("/c");
+    expect(world.steps).not.toContain("apre /b");
+  });
+
+  it("«Chiudi il vault» e la demo non restano ad aspettarlo", async () => {
+    hold("/morto");
+    const closing = session();
+    void closing.open("/morto");
+    await wait(1);
+    const closed = closing.close();
+    await wait(CHOICE_PATIENCE_MS);
+    await closed;
+    expect(world.reloads).toBe(1);
+    expect([...world.host]).toEqual([]);
+
+    const vaults = session();
+    void vaults.open("/morto");
+    await wait(1);
+    const demo = vaults.switchTo("la demo", demoChange());
+    await wait(CHOICE_PATIENCE_MS);
+    expect(await demo).toBe("opened");
+    expect(state.vaultRoot).toBe("/demo");
+  });
+
+  it("scelto di nuovo lo stesso, la prima risposta tardiva non lo chiude", async () => {
+    const go = hold("/a");
+    const vaults = session();
+    void vaults.open("/a");
+    await wait(1);
+    world.gates.delete("/a");
+    const again = vaults.open("/a");
+    await wait(CHOICE_PATIENCE_MS);
+    expect(await again).toBe("opened");
+    go();
+    await wait(1);
+    expect([...world.host]).toEqual(["/a"]);
+    expect(state.vaultRoot).toBe("/a");
+  });
+
+  it("una chiusura che non finisce non ricarica più la pagina, e lascia scrivere nel vault scelto dopo", async () => {
+    let done!: () => void;
+    world.closing = new Promise((resolve) => { done = resolve; });
+    const vaults = session();
+    const closing = vaults.close();
+    await wait(1);
+    expect(world.frozen).toBe(true);
+    const chosen = vaults.open("/b");
+    await wait(CHOICE_PATIENCE_MS);
+    done();
+    await wait(1);
+    await closing;
+    expect(await chosen).toBe("opened");
+    expect(world.reloads).toBe(0);
+    expect(world.frozen).toBe(false);
+    expect(takeClosedVault()).toBe(false);
+    expect(state.vaultRoot).toBe("/b");
+    expect(world.hostCurrent).toBe("/b");
+  });
+
+  it("scelto di nuovo il vault che si stava chiudendo, la chiusura tardiva non lo lascia chiuso nell'host", async () => {
+    let done!: () => void;
+    world.closing = new Promise((resolve) => { done = resolve; });
+    const vaults = session();
+    const closing = vaults.close();
+    await wait(1);
+    const again = vaults.open("/primo");
+    await wait(CHOICE_PATIENCE_MS);
+    expect(await again).toBe("opened");
+    done();
+    await wait(1);
+    await closing;
+    expect(state.vaultRoot).toBe("/primo");
+    expect([...world.host]).toEqual(["/primo"]);
+    expect(world.hostCurrent).toBe("/primo");
+    expect(world.reloads).toBe(0);
+  });
+});
+
+it("un vault scelto mentre l'host chiude si apre a pagina nuova, non in quella che se ne va", async () => {
+  let done!: () => void;
+  world.closing = new Promise((resolve) => { done = resolve; });
+  const vaults = session();
+  const closing = vaults.close();
+  await settle();
+  const during = vaults.open("/b");
+  done();
+  await closing;
+  expect(await during).toBe("overtaken");
+  expect(world.reloads).toBe(1);
+  expect(takeNextVault()).toBe("/b");
+  // Anche a ricarica già chiesta l'host non apre niente che la pagina nuova non
+  // sappia: l'ultimo scelto lo apre lei.
+  expect(await vaults.open("/c")).toBe("overtaken");
+  expect(world.steps.filter((step) => step.startsWith("apre"))).toEqual([]);
+  expect([...world.host]).toEqual([]);
+  expect(takeClosedVault()).toBe(true);
+  expect(takeNextVault()).toBe("/c");
+  expect(takeNextVault()).toBeNull();
+});
+
+it("un vault scelto mentre la chiusura sta ancora salvando si apre subito, senza ricaricare", async () => {
+  const vaults = session();
+  const closing = vaults.close();
+  const chosen = vaults.open("/b");
+  await closing;
+  expect(await chosen).toBe("opened");
+  expect(world.reloads).toBe(0);
+  expect(world.frozen).toBe(false);
+  expect([...world.host]).toEqual(["/b"]);
+});

@@ -48,7 +48,7 @@ use fub_abi::PluginError;
 use serde::{Deserialize, Serialize};
 
 /// La versione di schema del file (§15.3).
-const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
+pub(crate) const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
 
 /// Quanti vault **non preferiti** si ricordano. I preferiti non si contano e
 /// non scadono: sono una scelta, i recenti sono una traccia.

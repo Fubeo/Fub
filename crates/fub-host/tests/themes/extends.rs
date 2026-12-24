@@ -679,6 +679,60 @@ fn uninstall_rejects_a_symlinked_themes_root_without_touching_target() {
     );
 }
 
+/// Aggiornare e revocare un tema passano dagli stessi controlli
+/// dell'installazione e della disinstallazione.
+#[cfg(unix)]
+#[test]
+fn updating_and_revoking_check_the_themes_root_like_installing() {
+    let (_config_dir, config) = folders();
+    let (_outside_dir, outside) = folders();
+    let external = outside.join("test.external");
+    write_theme(&external, "test.external", "theme-1", "");
+    std::os::unix::fs::symlink(&outside, fub_host::config::themes_dir(&config)).unwrap();
+    let entries = || std::fs::read_dir(&external).unwrap().count();
+    let before = entries();
+
+    let (_source_dir, source) = folders();
+    write_theme(&source, "test.external", "theme-1", "");
+    let manifest = source.join("manifest.json");
+    let newer = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("1.0.0", "2.0.0");
+    std::fs::write(&manifest, newer).unwrap();
+    let digest = fub_host::theme::theme_tree_digest(&source).unwrap();
+    let provenance = serde_json::json!({ "generation": "1" });
+
+    let refused = [
+        fub_host::theme::update_theme(
+            &config,
+            &source,
+            "test.external",
+            "2.0.0",
+            &digest,
+            provenance.clone(),
+        )
+        .map(|_| ()),
+        fub_host::theme::set_theme_revoked(&config, "test.external", true),
+        fub_host::theme::set_theme_revoked_with_provenance(&config, "test.external", provenance),
+    ];
+    for outcome in refused {
+        assert!(
+            matches!(outcome, Err(fub_host::theme::ThemeError::Traversal { .. })),
+            "{outcome:?}"
+        );
+    }
+    assert_eq!(entries(), before);
+}
+
+/// Un nome che non è l'id di un tema non è un tema in uso.
+#[test]
+fn a_name_that_is_not_a_theme_id_counts_as_revoked() {
+    let (_config_dir, config) = folders();
+    std::fs::create_dir_all(fub_host::config::themes_dir(&config)).unwrap();
+    write_theme(&config.join("fuori"), "test.fuori", "theme-1", "");
+    assert!(fub_host::theme::theme_revoked(&config, "../fuori"));
+}
+
 #[cfg(unix)]
 #[test]
 fn uninstall_rejects_a_replaced_theme_root_without_touching_target() {

@@ -692,6 +692,14 @@ impl Sessions {
         }
     }
 
+    /// Un vault riaperto riprende il posto `used` che aveva prima della
+    /// chiusura, se nel frattempo nessuno l'ha scelto.
+    pub(super) fn take_back_place(&mut self, root: &Utf8Path, used: u64) {
+        if let Some(SessionSlot::Open(session)) = self.slots.get_mut(root) {
+            session.used = session.used.max(used);
+        }
+    }
+
     /// Questo vault è il più recente. `Ok(false)` se non è aperto; una
     /// chiusura ancora in corso resta invece un conflitto osservabile.
     pub(super) fn make_current(&mut self, root: &Utf8Path) -> Result<bool, PluginError> {

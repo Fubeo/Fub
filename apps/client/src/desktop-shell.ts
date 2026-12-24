@@ -129,7 +129,7 @@ import { adoptLegacyChrome, writeChrome } from "./state/machine-chrome";
 import { applyChromePrefs } from "./state/chrome-prefs";
 import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
-import { createVaultSession, takeClosedVault } from "./state/vault-session";
+import { createVaultSession, takeClosedVault, takeNextVault, type OpenOutcome } from "./state/vault-session";
 import { newNoteInActiveSpace } from "./state/new-note";
 import { creationHost, paletteHost } from "./state/palette-host";
 import { vaultGestures } from "./ui/vault-gestures";
@@ -269,7 +269,10 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   // I divisori si trascinano con un puntatore fine: su una shell touch-first
   // restano nascosti anche quando i pannelli sono affiancati.
   const resizable = platformSupports("finePointer");
-  let opening = false;
+  /// La cartella che si sta aprendo da questa schermata, e quante scelte si
+  /// sono fatte da qui: conta soltanto l'ultima.
+  let opening: string | null = null;
+  let flows = 0;
   let lastDir: string | null = null;
   let lastTrigger: HTMLElement | null = null;
   // Preferenze esplicite (L01): mai sovrascritte dall'adattamento. Sono
@@ -594,20 +597,24 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   /// apre è nuovo davvero (vuoto, senza `components.*`), prima di mostrarlo si
   /// chiede il profilo (`askVaultProfile`); altrimenti si apre come sempre.
   const openVaultFlow = async (dir: string, fresh = false): Promise<void> => {
-    if (opening || life.closed) return;
-    opening = true;
+    if (life.closed || opening === dir) return;
+    // Una scelta fatta mentre un vault si apre prende il suo posto: da qui la
+    // schermata la segue lei.
+    const mine = ++flows;
+    const here = (): boolean => !life.closed && mine === flows;
+    opening = dir;
     lastDir = dir;
     setError(null);
     setOpening(dir);
     holdWelcome = fresh;
     try {
-      await openVaultPath(dir, () => !life.closed);
-      if (life.closed) return;
+      const outcome = await openVaultPath(dir, () => !life.closed);
+      if (!here()) return;
       setOpening(null);
       const root = state.vaultRoot;
-      if (fresh && root && await isNewVault() && !life.closed && state.vaultRoot === root) {
+      if (fresh && outcome === "opened" && root && await isNewVault() && !life.closed && state.vaultRoot === root) {
         await askVaultProfile(root, hooks, life);
-        if (life.closed) return;
+        if (!here()) return;
       }
       holdWelcome = false;
       const welcomed = onboarding.contains(document.activeElement);
@@ -616,18 +623,20 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       // Il fuoco era sul benvenuto, che adesso non c'è più: passa al vault.
       if (fresh && welcomed && hasVault()) document.getElementById("panes")?.focus({ preventScroll: true });
     } catch (e) {
+      if (!here()) return;
       holdWelcome = false;
-      if (life.closed) return;
       setOpening(null);
       syncOnboarding();
       setError(errorText(e));
     } finally {
-      holdWelcome = false;
-      opening = false;
+      if (mine === flows) {
+        holdWelcome = false;
+        opening = null;
+      }
     }
   };
   const onPick = async (title?: string, fresh = false): Promise<void> => {
-    if (opening || life.closed) return;
+    if (life.closed) return;
     // Picker annullato = stato invariato (U04): un selettore che torna null
     // non tocca nulla.
     const dir = await pickVaultLocation(title);
@@ -692,32 +701,14 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     emit("vault", "");
   };
   mountOnboarding({
-    // La demo: il vault di prima resta aperto nell'host, perché chiudendo la
-    // demo l'host lo rende di nuovo corrente.
-    openPath: async (path) => {
-      await openVaultPath(path, () => !life.closed, true, true);
-      if (life.closed) return;
-      syncOnboarding();
-      applyAdaptive();
-    },
-    prepareSwitch: () => vaultSession.leave(() => !life.closed),
-    isOpening: () => opening,
     currentVault: () => state.vaultRoot,
-    returnTo: async (path) => {
-      if (path) {
-        if (life.closed) return;
-        try {
-          await openVaultPath(path, () => !life.closed, true);
-        } catch (error) {
-          await showEmptyVault();
-          throw error;
-        }
-      } else {
-        await showEmptyVault();
+    switchTo: async (change) => {
+      const outcome = await vaultSession.switchTo(t("demo.title"), { ...change, showEmpty: showEmptyVault }, () => !life.closed);
+      if (!life.closed) {
+        syncOnboarding();
+        applyAdaptive();
       }
-      if (life.closed) return;
-      syncOnboarding();
-      applyAdaptive();
+      return outcome;
     },
   }, pageWindowLifetime);
   // I `fub://` del sistema: aprire un altro vault passa dallo stesso flusso del
@@ -1290,7 +1281,9 @@ async function init(): Promise<Teardown> {
   pronta();
 
   // Dopo «Chiudi il vault» la ricarica va al benvenuto, non all'ultimo vault.
-  const initial = takeClosedVault() ? null : await api.initialVault();
+  // Un vault scelto mentre la pagina ricaricava viene prima di tutti e due.
+  const closed = takeClosedVault();
+  const initial = takeNextVault() ?? (closed ? null : await api.initialVault());
   if (!alive()) return teardown;
   // Chi apre un vault ripristina anche la sua disposizione (§1.2): è là dentro
   // che si sa quale fosse. Senza vault iniziale si disegna comunque il layout di
@@ -1330,7 +1323,11 @@ async function init(): Promise<Teardown> {
 /// pagina, e l'unica via d'uscita era riavviare.
 async function openInitialVault(path: string, alive: () => boolean): Promise<void> {
   try {
-    await openVaultPath(path, alive);
+    // Superata da un'altra scelta: la nota d'avvio non è per quel vault.
+    if (await openVaultPath(path, alive) !== "opened") {
+      if (!state.vaultRoot && alive()) await synchronize();
+      return;
+    }
   } catch (error) {
     if (!alive()) return;
     notify(t("app.initial_vault_failed", { path, reason: errorText(error) }), "guasto");
@@ -1380,7 +1377,7 @@ async function pickVault(): Promise<void> {
 /// precedente scritto prima, poi stato di vista, segnale `vault` e view. È la
 /// porta di una shell che sceglie i vault a modo suo (il pannello dello spazio
 /// su mobile): li sceglie lei, li apre questa.
-export function openVault(dir: string): Promise<void> {
+export function openVault(dir: string): Promise<OpenOutcome> {
   return openVaultPath(dir);
 }
 
