@@ -122,7 +122,9 @@ arriva con il motivo e non si esegue.
 
 Un collegamento per un altro vault noto apre quel vault dopo una conferma, con
 lo stesso flusso del pulsante. Se il vault non si apre, il collegamento si
-ferma. Un vault sconosciuto non si apre mai da un collegamento.
+ferma. Un vault sconosciuto non si apre mai da un collegamento. Un
+collegamento che scrive e non nomina un vault scrive in quello di chi esegue
+`uri.apply`: nell'app, quello aperto davanti.
 
 Dal terminale, `fub --version` (o `-V`) scrive la versione e `fub --help` (o
 `-h`) un aiuto breve: le opzioni, le azioni dei collegamenti `fub://` e il
