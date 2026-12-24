@@ -24,7 +24,7 @@ const root = process.argv[2] ?? process.cwd();
 const THRESHOLDS = {
   "fub-app": 85,
   "fub-features": 71,
-  "fub-host": 374,
+  "fub-host": 373,
   "fub-kernel": 160,
   "fub-wasm-host": 39,
 };

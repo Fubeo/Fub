@@ -130,8 +130,9 @@ function renderVaultRow(vault: KnownVault, index: number): HTMLElement {
         // stato iniziale si ricostruisce da `FUB_VAULT` — che quasi sempre
         // non c'è. Il backend avrebbe il vault aperto e la finestra sarebbe
         // vuota, senza nemmeno un modo di dirlo.
-        await settingsHooks.openVault(vault.root);
-        close();
+        // Superata da un'altra scelta, o ferma su un testo da salvare: il vault
+        // chiesto non c'è, e le Impostazioni restano davanti.
+        if (await settingsHooks.openVault(vault.root) === "opened") close();
       } catch (e) {
         notify(t("settings.open_failed", { reason: errorText(e) }), "guasto");
       }

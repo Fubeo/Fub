@@ -61,6 +61,7 @@ import {
 } from "./settings-drafts";
 import { settings } from "../host/query";
 import type { SettingEntry } from "../host/contract";
+import type { OpenOutcome } from "../state/vault-session";
 import { onEvent } from "../state/kernel";
 import { on } from "../state/store";
 import { $ } from "../ui/dom";
@@ -215,8 +216,8 @@ function optional<T extends HTMLElement>(id: string): T | null {
 /// ciclo (`main` monta questo pannello), quindi arrivano dal montaggio.
 export interface Hooks {
   /// Apre un vault e ricostruisce la shell attorno, come farebbe il selettore
-  /// di cartella.
-  openVault(root: string): Promise<void>;
+  /// di cartella. Dice com'è finita: un'altra scelta può averla superata.
+  openVault(root: string): Promise<OpenOutcome>;
   /// Riscopre view e comandi. Serve dopo aver acceso o spento un componente:
   /// `set_plugin_enabled` monta e smonta **subito** lato host, ma la scoperta
   /// gira solo all'apertura del vault — senza questa chiamata le view di un

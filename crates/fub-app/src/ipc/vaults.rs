@@ -1,5 +1,9 @@
 //! Comandi IPC dei vault: aprire, elencare, scegliere il corrente, chiudere, ricordare.
 
+use std::sync::mpsc::{RecvTimeoutError, TryRecvError};
+
+use fub_abi::text::{Arg, Text};
+
 use super::*;
 
 /// I vault aperti e quale è il corrente (§9.6): rispecchiato da `OpenVaults` in
@@ -54,28 +58,121 @@ pub(crate) async fn open_vault(
 // Su mobile `open_vault` apre da sé: questa resta per il desktop e le prove.
 #[cfg_attr(mobile, allow(dead_code))]
 pub(crate) async fn open_vault_in_lane(
-    source: impl HostSource,
+    source: impl HostSource + Clone,
     corsie: &domande::Corsie,
     path: String,
 ) -> Result<VaultInfo, PluginError> {
+    // La domanda più semplice: se il disco risponde a questa, il resto
+    // dell'apertura è lavoro e non attesa.
+    let asks = |root: &Utf8Path| drop(std::fs::metadata(root.as_std_path()));
+    open_vault_leaving_lane(source, corsie, path, asks, LANE_PATIENCE).await
+}
+
+/// Quanto un'apertura tiene la corsia dell'indice aspettando il disco del
+/// vault, o il processo che lo tiene. Un disco sano risponde in millisecondi e
+/// l'apertura non lascia mai il suo posto in fila; oltre, chi sceglie un altro
+/// vault non deve aspettare lei. Sta sotto i dieci secondi dopo i quali la
+/// shell manda comunque la scelta nuova (`apps/client/src/state/vault-queue.ts`).
+#[cfg_attr(mobile, allow(dead_code))]
+pub(crate) const LANE_PATIENCE: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// A che punto è un giro di apertura nella corsia.
+#[cfg_attr(mobile, allow(dead_code))]
+enum Opening {
+    Done(VaultInfo),
+    /// Il disco non ha ancora risposto: la sua domanda torna a chi aspetta.
+    Silent(std::sync::mpsc::Receiver<()>),
+    /// Un altro processo tiene il vault.
+    Busy(PluginError),
+}
+
+/// Apre `path` nella corsia dell'indice, e la lascia libera se il disco o un
+/// altro scrittore la terrebbero oltre `patience`: da lì aspetta fuori, senza
+/// limite per il disco e fino a [`WRITER_PATIENCE`] per lo scrittore, e
+/// rientra quando si può aprire. Una scelta venuta dopo la supera: allora non
+/// apre più niente e risponde `Cancelled`.
+///
+/// `asks` è la domanda al disco; gira su un thread suo, perché un disco di rete
+/// caduto può non farla tornare mai.
+#[cfg_attr(mobile, allow(dead_code))]
+pub(crate) async fn open_vault_leaving_lane(
+    source: impl HostSource + Clone,
+    corsie: &domande::Corsie,
+    path: String,
+    asks: impl FnOnce(&Utf8Path) + Send + 'static,
+    patience: std::time::Duration,
+) -> Result<VaultInfo, PluginError> {
+    let choice = corsie.scelta();
+    let root = Utf8PathBuf::from(path);
+    let started = std::time::Instant::now();
+    let (answers, answered) = std::sync::mpsc::channel();
+    let asked = root.clone();
+    // Il mittente cade con il thread, anche se non parte o se va in panico:
+    // vale come risposta, e l'errore vero lo dà l'apertura.
+    let _ = std::thread::Builder::new()
+        .name("fub-disco-vault".into())
+        .spawn(move || {
+            let _answers: std::sync::mpsc::Sender<()> = answers;
+            asks(&asked);
+        });
+    let mut disk = Some(answered);
+    let mut patience = patience;
     // Il lock di scrittura fra processi lo prende l'host aprendo, e lo lascia
     // chiudendo: qui non c'è niente da tenere. Un altro scrittore è un
     // conflitto con la sua chiave, che la shell legge come frase, ma solo dopo
     // averlo aspettato un poco: vedi [`open_waiting_for_writer`].
-    host_lane(
-        source,
-        corsie,
-        "vault open",
-        domande::CORSIA_INDICE,
-        move |host| {
-            for_the_shell(
-                host,
-                None,
-                open_waiting_for_writer(host, Utf8Path::new(&path), WRITER_PATIENCE, WRITER_POLL),
-            )
-        },
-    )
-    .await
+    loop {
+        let (mine, dir, disk_now) = (choice.clone(), root.clone(), disk.take());
+        let turn = host_lane(
+            source.clone(),
+            corsie,
+            "vault open",
+            domande::CORSIA_INDICE,
+            move |host| {
+                if mine.superata() {
+                    return Err(overtaken(&dir));
+                }
+                let entered = std::time::Instant::now();
+                if let Some(disk) = disk_now {
+                    if disk.recv_timeout(patience) == Err(RecvTimeoutError::Timeout) {
+                        return Ok(Opening::Silent(disk));
+                    }
+                }
+                let left = patience.saturating_sub(entered.elapsed());
+                match open_waiting_for_writer(host, &dir, left, WRITER_POLL) {
+                    Err(busy) if fub_host::automation::is_writer_busy(&busy) => {
+                        for_the_shell(host, None, Err(busy)).or_else(|busy| Ok(Opening::Busy(busy)))
+                    }
+                    outcome => for_the_shell(host, None, outcome).map(Opening::Done),
+                }
+            },
+        )
+        .await?;
+        match turn {
+            Opening::Done(info) => return Ok(info),
+            Opening::Busy(busy) if started.elapsed() >= WRITER_PATIENCE => return Err(busy),
+            Opening::Busy(_) => tokio::time::sleep(WRITER_POLL).await,
+            Opening::Silent(disk) => {
+                tracing::warn!(target: "fub.app", "the vault's disk does not answer, waiting aside");
+                while disk.try_recv() == Err(TryRecvError::Empty) {
+                    if choice.superata() {
+                        return Err(overtaken(&root));
+                    }
+                    tokio::time::sleep(WRITER_POLL).await;
+                }
+            }
+        }
+        // Il posto in fila è già perso: da qui un tentativo alla volta.
+        patience = std::time::Duration::ZERO;
+    }
+}
+
+#[cfg_attr(mobile, allow(dead_code))]
+fn overtaken(root: &Utf8Path) -> PluginError {
+    PluginError::Cancelled(Text::message(
+        "host.vault.overtaken",
+        vec![Arg::text("root", root.as_str())],
+    ))
 }
 
 /// Quanto l'app aspetta che un altro processo lasci il vault prima di dire
@@ -158,6 +255,7 @@ pub(crate) async fn set_current_vault_in_lane(
     corsie: &domande::Corsie,
     path: String,
 ) -> Result<(), PluginError> {
+    corsie.scelta();
     host_lane(
         source,
         corsie,
@@ -193,8 +291,16 @@ pub(crate) async fn close_vault_in_lane(
     corsie: &domande::Corsie,
     path: String,
 ) -> Result<Vec<PluginError>, PluginError> {
+    let choice = corsie.posto();
     vault_port(source, corsie, "vault close", move |host, windows| {
-        document_windows::close_vault(host, windows, &path)
+        // Chiudere il vault che si guarda è una scelta come aprirne un altro:
+        // un'apertura rimasta ad aspettare il disco non deve arrivarle dietro.
+        let looked_at = host.current().is_some_and(|current| current == path);
+        let faults = document_windows::close_vault(host, windows, &path)?;
+        if looked_at {
+            choice.vale();
+        }
+        Ok(faults)
     })
     .await
 }

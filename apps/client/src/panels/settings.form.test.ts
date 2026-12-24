@@ -87,7 +87,7 @@ async function openPanel(entries: SettingEntry[]): Promise<void> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   if (entries[0]) {
     const pageId = pageIdForEntry(entries[0]);
@@ -114,7 +114,7 @@ async function openFullPanel(entries: SettingEntry[]): Promise<void> {
       <span id="settings-count" role="status"></span>
       <div id="settings-scroll"><div id="settings-body"></div></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   if (entries[0]) {
     const pageId = pageIdForEntry(entries[0]);

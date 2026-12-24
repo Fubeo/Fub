@@ -536,3 +536,44 @@ fn restart_recovery_rolls_back_prepare_and_finalizes_commit() {
         b"restored"
     );
 }
+
+/// La radice di un disco non ha una cartella madre dove lasciare un record.
+#[cfg(unix)]
+#[test]
+fn a_disk_root_has_nothing_to_recover() {
+    let report = SnapshotApplier::recover(Utf8Path::new("/")).expect("nothing to do");
+    assert_eq!(report.recovered, 0);
+}
+
+/// Accanto alla radice non si può scrivere: senza record non c'è niente da
+/// recuperare; con un ripristino interrotto il vault non si apre a metà.
+#[cfg(unix)]
+#[test]
+fn recovery_beside_an_unwritable_parent_stops_only_on_a_record() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, root) = root();
+    fs::write(root.join("note.md"), b"stable").expect("note");
+    let mode = |mode| {
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(mode)).expect("permissions");
+    };
+    for unwritable in [0o555, 0o111] {
+        mode(unwritable);
+        let clean = SnapshotApplier::recover(&root);
+        mode(0o755);
+        assert_eq!(clean.expect("nothing to do").recovered, 0);
+    }
+
+    let base = SnapshotBundle::capture(&root).expect("capture");
+    let fault = Some(SnapshotFault::AfterOldMoved);
+    SnapshotApplier::apply_with_fault(&root, &base, fault).expect_err("stopped half way");
+    fs::remove_file(dir.path().join(format!(".vault{LOCK_SUFFIX}"))).expect("no lock file");
+    mode(0o555);
+    let blocked = SnapshotApplier::recover(&root);
+    mode(0o755);
+    blocked.expect_err("the record cannot be resolved here");
+    assert_eq!(
+        SnapshotApplier::recover(&root).expect("recovery").recovered,
+        1
+    );
+    assert_eq!(fs::read(root.join("note.md")).expect("note"), b"stable");
+}

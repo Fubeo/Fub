@@ -25,7 +25,7 @@ La cartella viene scelta in ordine:
 
 | Percorso relativo | Classe | Schema | Contenuto |
 |---|---|---:|---|
-| `settings.json` | autorevole | 1 | impostazioni della macchina |
+| `settings.json` | autorevole | 2 | impostazioni della macchina |
 | `vaults.json` | autorevole | 1 | vault recenti, preferiti, nome e icona |
 | `view-state.json` | autorevole locale | 1 | stato delle view di questa macchina |
 | `themes/<id>/manifest.json` | installato | manifest | identità e compatibilità del tema; `extends`, `fonts` e `icons` facoltativi |
@@ -487,6 +487,17 @@ finisce di chiudersi (una viva avrebbe preso il nuovo avvio). Dentro
 lo stesso host il lease è condiviso: riaprire un vault già aperto, o aprirlo in
 due chiamate concorrenti, non si esclude da solo. Snapshot e azzeramento della
 demo tengono il lease dalla chiusura alla riapertura.
+
+Se accanto alla radice non si può scrivere (cartella madre in sola lettura, o
+vault nella radice di un disco) il vault si apre lo stesso: vale il lock fratello
+che c'è già, preso in sola lettura, oppure `.fub/writer.lock` dentro il vault. Lì
+la radice non si può rinominare, quindi l'inode non cambia. Chi tiene uno dei due
+file controlla anche l'altro, e lo scrittore resta uno. Uno dei due che esiste
+ma non si lascia aprire ferma l'apertura, anche quello interno quando si tiene il
+fratello: non si saprebbe se un altro processo scrive. `.fub/writer.lock` è un file
+vuoto senza versione: non è contenuto, e gli snapshot lo escludono. Uno snapshot
+su questo vault non si può applicare, e un record di ripristino rimasto accanto
+alla radice ferma l'apertura finché la cartella madre non torna scrivibile.
 
 Con il vault aperto nell'app desktop, la CLI e l'host nativo del clipper non
 trovano soltanto `busy`: chiedono all'app per il canale di controllo, e l'app

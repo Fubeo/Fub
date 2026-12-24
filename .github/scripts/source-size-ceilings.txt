@@ -72,7 +72,6 @@
 2324 crates/fub-format-xlsx/src/grid.rs
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs
-1549 crates/fub-host/src/support.rs
 1645 crates/fub-kernel/src/entries.rs
 1817 crates/fub-kernel/src/storage/rooted.rs
 2149 crates/fub-kernel/src/vault.rs

@@ -666,3 +666,162 @@ fn il_vault_tenuto_oltre_l_attesa_resta_occupato() {
     assert!(partito.elapsed() >= std::time::Duration::from_millis(200));
     assert!(nuovo.vaults().is_empty());
 }
+
+/// Un disco che non risponde: il thread che lo interroga resta fermo finché il
+/// test non lo lascia andare.
+fn disco_muto() -> (
+    std::sync::mpsc::Sender<()>,
+    impl FnOnce(&camino::Utf8Path) + Send + 'static,
+) {
+    let (lascia, ferma) = std::sync::mpsc::channel::<()>();
+    (lascia, move |_: &camino::Utf8Path| {
+        let _ = ferma.recv();
+    })
+}
+
+fn cartella(dir: &tempfile::TempDir) -> Utf8PathBuf {
+    Utf8PathBuf::from_path_buf(dir.path().canonicalize().unwrap()).unwrap()
+}
+
+/// Un vault su un disco che non risponde non tiene la fila: quello scelto dopo
+/// si apre, e il primo, quando il disco torna, non si apre più.
+#[test]
+fn un_disco_che_non_risponde_non_ferma_il_vault_scelto_dopo() {
+    let banco = banco();
+    let corsie = domande::Corsie::default();
+    let (uno, due) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (muto, scelto) = (cartella(&uno), cartella(&due));
+    let (torna, disco) = disco_muto();
+    runtime().block_on(async {
+        let (fermo, aperto) = tokio::join!(
+            open_vault_leaving_lane(
+                Arc::clone(&banco.host),
+                &corsie,
+                muto.to_string(),
+                disco,
+                std::time::Duration::from_millis(50),
+            ),
+            async {
+                // La prima è già entrata in corsia: è lì che non deve restare.
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                let aperto = tokio::time::timeout(
+                    std::time::Duration::from_secs(20),
+                    open_vault_in_lane(Arc::clone(&banco.host), &corsie, scelto.to_string()),
+                )
+                .await
+                .expect("la fila è libera");
+                let _ = torna.send(());
+                aperto
+            },
+        );
+        aperto.expect("il vault scelto dopo si apre");
+        assert!(matches!(fermo.err(), Some(PluginError::Cancelled(_))));
+    });
+    assert_eq!(banco.host.current(), Some(scelto));
+    assert!(!banco.host.vaults().contains(&muto));
+}
+
+/// Senza altre scelte l'apertura lenta continua, e il vault si apre appena il
+/// disco risponde.
+#[test]
+fn un_disco_lento_senza_altre_scelte_si_aspetta() {
+    let banco = banco();
+    let corsie = domande::Corsie::default();
+    let dir = tempfile::tempdir().unwrap();
+    let lento = cartella(&dir);
+    let (torna, disco) = disco_muto();
+    runtime().block_on(async {
+        let (aperto, ()) = tokio::join!(
+            open_vault_leaving_lane(
+                Arc::clone(&banco.host),
+                &corsie,
+                lento.to_string(),
+                disco,
+                std::time::Duration::from_millis(20),
+            ),
+            async {
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                let _ = torna.send(());
+            },
+        );
+        aperto.expect("si apre");
+    });
+    assert_eq!(banco.host.current(), Some(lento));
+}
+
+/// Chiudere il vault corrente è una scelta: l'apertura che aspettava il disco
+/// non arriva dopo. Chiuderne un altro no.
+#[test]
+fn chiudere_il_vault_corrente_ferma_l_apertura_che_aspetta() {
+    for corrente in [true, false] {
+        let banco = banco();
+        let corsie = domande::Corsie::default();
+        let finestre = Arc::new(document_windows::DocumentWindows::default());
+        let (uno, due) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (muto, altro) = (cartella(&uno), cartella(&due));
+        banco.host.open(&altro).unwrap();
+        let chiuso = if corrente { &altro } else { &banco.root };
+        let (torna, disco) = disco_muto();
+        runtime().block_on(async {
+            let (fermo, chiusi) = tokio::join!(
+                open_vault_leaving_lane(
+                    Arc::clone(&banco.host),
+                    &corsie,
+                    muto.to_string(),
+                    disco,
+                    std::time::Duration::from_millis(20),
+                ),
+                async {
+                    // La prima è già entrata in corsia: è lì che non deve restare.
+                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                    let chiusi = close_vault_in_lane(
+                        (Arc::clone(&banco.host), Arc::clone(&finestre)),
+                        &corsie,
+                        chiuso.to_string(),
+                    )
+                    .await;
+                    let _ = torna.send(());
+                    chiusi
+                },
+            );
+            assert!(chiusi.unwrap().is_empty());
+            assert_eq!(fermo.is_err(), corrente);
+        });
+        assert_eq!(banco.host.vaults().contains(&muto), !corrente);
+    }
+}
+
+/// Un altro processo che tiene il vault non tiene la fila: chi ne sceglie un
+/// altro lo apre senza aspettare che il primo si liberi.
+#[test]
+fn un_vault_tenuto_da_altri_non_ferma_quello_scelto_dopo() {
+    let banco = banco();
+    let corsie = domande::Corsie::default();
+    let config = tempfile::tempdir().expect("config");
+    let nuovo = Arc::new(Host::without_watcher().with_config_dir(&cartella(&config)));
+    let dir = tempfile::tempdir().unwrap();
+    let scelto = cartella(&dir);
+    runtime().block_on(async {
+        let (tenuto, aperto) = tokio::join!(
+            open_vault_leaving_lane(
+                Arc::clone(&nuovo),
+                &corsie,
+                banco.root.to_string(),
+                |_: &camino::Utf8Path| {},
+                std::time::Duration::from_millis(50),
+            ),
+            async {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                tokio::time::timeout(
+                    std::time::Duration::from_secs(20),
+                    open_vault_in_lane(Arc::clone(&nuovo), &corsie, scelto.to_string()),
+                )
+                .await
+                .expect("la fila è libera")
+            },
+        );
+        aperto.expect("si apre");
+        assert!(matches!(tenuto.err(), Some(PluginError::Cancelled(_))));
+    });
+    assert_eq!(nuovo.current(), Some(scelto));
+}

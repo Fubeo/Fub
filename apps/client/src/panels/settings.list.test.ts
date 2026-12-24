@@ -81,7 +81,7 @@ async function openPanel(entries: SettingEntry[]): Promise<void> {
       <div id="settings-body"></div>
     </section>`;
   mountSettings({
-    openVault: async () => {},
+    openVault: async () => "opened",
     reloadProvider: async () => {},
   });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();

@@ -70,7 +70,9 @@
 //!   `reset_setting`, i profili, le scorciatoie), l'organizzazione del vault
 //!   (`set_icon`, `set_pinned`, `set_space`, `set_order`) e il vault corrente
 //!   (`open_vault`, `set_current_vault`, `close_vault`, con l'elenco dei vault
-//!   conosciuti che l'apertura aggiorna). Ci sta anche la schermata di
+//!   conosciuti che l'apertura aggiorna). Un'apertura che aspetta un disco
+//!   muto o un altro scrittore non tiene la corsia oltre `LANE_PATIENCE`
+//!   (`ipc/vaults.rs`): aspetta fuori, e rientra. Ci sta anche la schermata di
 //!   supporto (`support_preview`, `support_export`, `config_health`,
 //!   `recover_config`), che legge e riscrive quei dati e quei file: un vault
 //!   aperto subito prima dell'export è già escluso. Il recupero di
@@ -93,8 +95,9 @@
 
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use fub_abi::traits::IndexQuery;
 use fub_abi::PluginError;
@@ -137,6 +140,32 @@ type Lavoro = Box<dyn FnOnce() + Send + 'static>;
 #[derive(Default)]
 pub(crate) struct Corsie {
     file: Mutex<HashMap<String, Sender<Lavoro>>>,
+    /// Quanti posti si sono dati alle scelte di un vault: vedi [`Corsie::posto`].
+    posti: AtomicU64,
+    /// Le aperture con un posto fino a questo compreso sono superate.
+    superate: Arc<AtomicU64>,
+}
+
+/// Il posto di una richiesta fra le scelte di un vault, nell'ordine in cui la
+/// persona le ha fatte.
+#[derive(Clone)]
+pub(crate) struct Scelta {
+    mia: u64,
+    superate: Arc<AtomicU64>,
+}
+
+impl Scelta {
+    /// Dopo questa si è scelto un altro vault, o si è chiuso quello corrente:
+    /// un'apertura che aspetta ancora il disco non parte più.
+    pub(crate) fn superata(&self) -> bool {
+        self.superate.load(Ordering::SeqCst) >= self.mia
+    }
+
+    /// Questa richiesta è davvero una scelta: supera quelle fatte prima di lei,
+    /// mai quelle fatte dopo, anche se lo si sa solo a lavoro finito.
+    pub(crate) fn vale(&self) {
+        self.superate.fetch_max(self.mia - 1, Ordering::SeqCst);
+    }
 }
 
 /// La corsia di una domanda: quella del suo plugin, o quella dell'indice.
@@ -148,6 +177,22 @@ pub(crate) fn corsia(query: &IndexQuery) -> String {
 }
 
 impl Corsie {
+    /// Si sceglie un vault: le scelte di prima sono superate.
+    pub(crate) fn scelta(&self) -> Scelta {
+        let scelta = self.posto();
+        scelta.vale();
+        scelta
+    }
+
+    /// Un posto fra le scelte, per chi sa solo a lavoro fatto se ne è una:
+    /// finché non [`Scelta::vale`] non supera nessuno.
+    pub(crate) fn posto(&self) -> Scelta {
+        Scelta {
+            mia: self.posti.fetch_add(1, Ordering::SeqCst) + 1,
+            superate: Arc::clone(&self.superate),
+        }
+    }
+
     /// Mette `lavoro` in fondo alla corsia `nome` e ne aspetta la risposta.
     /// `cosa` nomina il lavoro negli errori.
     pub(crate) async fn chiedi<T, F>(
@@ -242,7 +287,6 @@ fn nome_thread(nome: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use std::time::{Duration, Instant};
 
     fn runtime() -> tokio::runtime::Runtime {

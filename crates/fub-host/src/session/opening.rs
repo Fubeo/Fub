@@ -18,6 +18,17 @@ impl Host {
     /// spostava il corrente e lasciava i recenti nell'ordine vecchio — cioè
     /// l'unica delle due cose che l'utente rivede al prossimo avvio.
     pub fn open(&self, root: &Utf8Path) -> Result<VaultInfo, PluginError> {
+        let (root, info) = self.open_in_place(root)?;
+        self.become_current(&root)?;
+        Ok(info)
+    }
+
+    /// [`open`](Self::open) senza decidere chi è corrente: torna la radice
+    /// canonica del vault, montato adesso o già aperto.
+    pub(super) fn open_in_place(
+        &self,
+        root: &Utf8Path,
+    ) -> Result<(Utf8PathBuf, VaultInfo), PluginError> {
         let root_is_directory = match std::fs::metadata(root.as_std_path()) {
             Ok(metadata) if metadata.is_dir() => true,
             Ok(_) => {
@@ -59,8 +70,7 @@ impl Host {
                 }
             };
             if let Some(info) = already_open {
-                self.become_current(&root)?;
-                return Ok(info);
+                return Ok((root, info));
             }
             // Il lease prima della recovery: anche completare uno snapshot
             // interrotto è scrivere nel vault.
@@ -99,8 +109,7 @@ impl Host {
 
         let _phase = tracing::info_span!(target: "fub.apertura", "open").entered();
         let info = self.mounts(&root, writer)?;
-        self.become_current(&root)?;
-        Ok(info)
+        Ok((root, info))
     }
 
     /// Esegue la recovery di eventuali snapshot globali lasciati da un crash
@@ -209,15 +218,19 @@ impl Host {
         }
         writers.retain(|_, lease| lease.strong_count() > 0);
         let lock = crate::automation::lock_vault_writer(root.as_std_path()).map_err(|error| {
-            if error.kind() == std::io::ErrorKind::WouldBlock {
-                PluginError::Conflict(Text::message(
+            use std::io::ErrorKind::{NotFound, WouldBlock};
+            match error.kind() {
+                WouldBlock => PluginError::Conflict(Text::message(
                     crate::automation::E_WRITER_BUSY,
                     vec![Arg::text("root", root.as_str())],
-                ))
-            } else {
-                PluginError::Io(
+                )),
+                // La cartella del vault non c'è, e accanto non si può scrivere.
+                NotFound => {
+                    PluginError::NotFound(format!("Non è una cartella valida: {root}").into())
+                }
+                _ => PluginError::Io(
                     format!("non riesco a prendere il lock di scrittura di {root}: {error}").into(),
-                )
+                ),
             }
         })?;
         let lease = Arc::new(lock);
@@ -239,7 +252,7 @@ impl Host {
         self.mounts_with_info(root, info_of, writer)
     }
 
-    pub(super) fn mounts_after_apply(
+    fn mounts_after_apply(
         &self,
         root: &Utf8Path,
         token: Arc<ApplyingToken>,

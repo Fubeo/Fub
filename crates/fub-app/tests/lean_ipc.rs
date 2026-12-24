@@ -1068,9 +1068,29 @@ fn disk_and_vault_ports_run_off_the_main_thread_through_their_lane() {
             "`{command}` must run off the main thread through `{helper}`"
         );
     }
-    // `open_vault` reaches the lane through its own function.
-    assert!(body_of("async fn open_vault_in_lane(")
-        .is_some_and(|body| body.contains("domande::CORSIA_INDICE")));
+    // `open_vault` reaches the lane through its own function, which opens
+    // inside the lane and leaves it only when the disk, or another writer,
+    // holds it longer than `LANE_PATIENCE`.
+    let opens = body_of("async fn open_vault_in_lane(").expect("`open_vault_in_lane` not found");
+    assert!(
+        opens.contains("open_vault_leaving_lane(") && opens.contains(" LANE_PATIENCE"),
+        "`open_vault_in_lane` must open through `open_vault_leaving_lane`, with `LANE_PATIENCE`"
+    );
+    let leaving =
+        body_of("async fn open_vault_leaving_lane(").expect("`open_vault_leaving_lane` not found");
+    let (outside, inside) = leaving
+        .split_once("host_lane(")
+        .expect("`open_vault_leaving_lane` must open through `host_lane`");
+    assert!(
+        inside.contains("domande::CORSIA_INDICE")
+            && inside.contains("open_waiting_for_writer(")
+            && !outside.contains("open_waiting_for_writer("),
+        "`open_vault_leaving_lane` must open the vault inside the lane `CORSIA_INDICE`"
+    );
+    assert!(
+        inside.contains("recv_timeout(patience)") && inside.contains("patience.saturating_sub("),
+        "`open_vault_leaving_lane` must hold the lane no longer than `patience`"
+    );
     assert!(body_of("async fn set_current_vault_in_lane(")
         .is_some_and(|body| body.contains("domande::CORSIA_INDICE")));
     // A configuration file is recovered in the lane where it is written

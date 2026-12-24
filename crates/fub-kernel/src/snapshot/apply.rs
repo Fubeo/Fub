@@ -1,7 +1,7 @@
 //! L'applicazione dello snapshot: fault injection dei test, report e
 //! `SnapshotApplier` con prepare/commit/finalize, più le due funzioni brevi.
 
-use std::fs;
+use std::{fs, io};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::edit::Revision;
@@ -12,7 +12,7 @@ use super::disk::{
     write_regular_file,
 };
 use super::recovery::{
-    abort_precommit, finalize_record, recover_locked, RecoveryPhase, RecoveryRecord,
+    abort_precommit, finalize_record, has_records, recover_locked, RecoveryPhase, RecoveryRecord,
     TransactionPaths,
 };
 use super::{SnapshotBundle, SnapshotError};
@@ -210,8 +210,43 @@ impl SnapshotApplier {
     /// Riconosce e risolve soltanto record con schema e nomi propri.
     pub fn recover(root: &Utf8Path) -> Result<SnapshotRecoveryReport, SnapshotError> {
         let root = recovery_root(root)?;
-        let _lock = acquire_lock(&root)?;
+        let (Some(parent), Some(name)) = (root.parent(), root.file_name()) else {
+            // La radice di un disco non ha una cartella madre: non si può
+            // sostituire con una rename, quindi non c'è niente da recuperare.
+            return Ok(SnapshotRecoveryReport::default());
+        };
+        let _lock = match acquire_lock(&root) {
+            Ok(lock) => lock,
+            // Dove il lock non si può creare non si può nemmeno spostare la
+            // radice. Un record rimasto da quando si poteva resta un errore:
+            // il vault potrebbe essere a metà di un ripristino.
+            Err(error) if is_unwritable(&error) && !may_be_interrupted(&root, parent, name)? => {
+                return Ok(SnapshotRecoveryReport::default());
+            }
+            Err(error) => return Err(error),
+        };
         recover_locked(&root)
+    }
+}
+
+fn is_unwritable(error: &SnapshotError) -> bool {
+    matches!(error, SnapshotError::Io { source, .. } if matches!(
+        source.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+    ))
+}
+
+/// Fra i fratelli di `root` c'è un record da risolvere? Se la cartella madre
+/// non si lascia nemmeno elencare non si sa: vale la radice, che un ripristino
+/// interrotto lascia intera (la vecchia o la nuova) oppure assente.
+fn may_be_interrupted(
+    root: &Utf8Path,
+    parent: &Utf8Path,
+    name: &str,
+) -> Result<bool, SnapshotError> {
+    match has_records(parent, name) {
+        Err(error) if is_unwritable(&error) => Ok(!root.is_dir()),
+        found => found,
     }
 }
 

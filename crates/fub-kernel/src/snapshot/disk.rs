@@ -11,7 +11,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use camino::{Utf8Path, Utf8PathBuf};
 
 use super::recovery::RecoveryRecord;
-use super::{validate_relative_path, SnapshotError, LOCK_SUFFIX, TRANSACTION_SEQUENCE};
+use super::{
+    validate_relative_path, SnapshotError, INNER_WRITER_LOCK, LOCK_SUFFIX, TRANSACTION_SEQUENCE,
+};
 
 pub(super) fn acquire_lock(root: &Utf8Path) -> Result<File, SnapshotError> {
     let parent = root
@@ -161,8 +163,8 @@ fn is_derived_directory(root: &Utf8Path, path: &str) -> Result<bool, SnapshotErr
     }
 }
 
-fn is_derived_file(path: &str) -> bool {
-    path == ".fub/data/entries.json"
+pub(super) fn is_derived_file(path: &str) -> bool {
+    path == ".fub/data/entries.json" || path == INNER_WRITER_LOCK
 }
 
 pub(super) fn create_private_directory(path: &Utf8Path) -> io::Result<()> {

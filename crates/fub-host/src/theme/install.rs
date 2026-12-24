@@ -92,7 +92,7 @@ fn install_theme_internal(
                 },
             )?;
         }
-        publish_staging(&staging, &dest, &theme.manifest.id)
+        publish_staging(&themes_root, &staging_name, &theme.manifest.id)
     })();
     if result.is_err() {
         let _ = themes_root.dir.remove_dir_all(&staging_name);
@@ -157,15 +157,16 @@ pub(super) fn create_staging(
 /// Pubblica la staging sotto l'id con un `rename`, atomico. Se nel frattempo
 /// sotto l'id è comparso qualcosa, è [`ThemeError::AlreadyInstalled`].
 pub(super) fn publish_staging(
-    staging: &Utf8Path,
-    dest: &Utf8Path,
+    themes_root: &files::ThemesRoot,
+    staging_name: &str,
     id: &str,
 ) -> Result<(), ThemeError> {
-    match std::fs::rename(staging, dest) {
+    let dir = &themes_root.dir;
+    match dir.rename(staging_name, dir, id) {
         Ok(()) => Ok(()),
-        Err(and) => match std::fs::symlink_metadata(dest) {
+        Err(and) => match dir.symlink_metadata(id) {
             Ok(_) => Err(ThemeError::AlreadyInstalled(id.to_owned())),
-            Err(_) => Err(ThemeError::disk(dest, and)),
+            Err(_) => Err(ThemeError::disk(themes_root.path.join(id), and)),
         },
     }
 }
@@ -318,11 +319,12 @@ pub(super) fn swap_theme(
     stamp: u128,
 ) -> Result<Option<(ThemeError, String)>, ThemeError> {
     let dest = themes_root.path.join(id);
-    let staging = themes_root.path.join(staging_name);
     let aside_name = format!("{STAGING_PREFIX}old-{}-{stamp}", std::process::id());
     let aside = themes_root.path.join(&aside_name);
-    std::fs::rename(&dest, &aside).map_err(|and| ThemeError::disk(&dest, and))?;
-    let published = swap_fault(1).and_then(|()| std::fs::rename(&staging, &dest));
+    let dir = &themes_root.dir;
+    dir.rename(id, dir, &aside_name)
+        .map_err(|and| ThemeError::disk(&dest, and))?;
+    let published = swap_fault(1).and_then(|()| dir.rename(staging_name, dir, id));
     match published {
         Ok(()) => {
             // Il nuovo è pubblicato: il vecchio da parte si toglie. Se non si
@@ -350,7 +352,7 @@ pub(super) fn swap_theme(
         }
         Err(and) => {
             let cause = DiskCause::of(&and);
-            match swap_fault(2).and_then(|()| std::fs::rename(&aside, &dest)) {
+            match swap_fault(2).and_then(|()| dir.rename(&aside_name, dir, id)) {
                 Ok(()) => Err(ThemeError::disk(&dest, and)),
                 Err(back) => Ok(Some((
                     ThemeError::Disk {
@@ -393,6 +395,25 @@ fn provenance_generation(provenance: &serde_json::Value) -> Result<u64, ThemeErr
         })
 }
 
+/// `themes/` di chi cambia un tema già installato: la radice passa dagli
+/// stessi controlli dell'installazione, e se manca non c'è nessun tema.
+fn existing_themes_root(config_dir: &Utf8Path, id: &str) -> Result<files::ThemesRoot, ThemeError> {
+    let Some(root) = open_themes_root(config_dir, id)? else {
+        return Err(ThemeError::Io(format!(
+            "{}: no such theme",
+            crate::config::themes_dir(config_dir).join(id)
+        )));
+    };
+    verify_themes_root(&root, id)?;
+    Ok(root)
+}
+
+/// La cartella canonica del tema installato `id`, per aggiornarlo o revocarlo.
+fn installed_root(config_dir: &Utf8Path, id: &str) -> Result<Utf8PathBuf, ThemeError> {
+    let themes_root = existing_themes_root(config_dir, id)?;
+    canonical_theme_root(&themes_root.path.join(id), id)
+}
+
 /// The pointer is published with one rename after the immutable generation
 /// has been copied and verified. Readers observe the old or the new tree.
 pub fn update_theme(
@@ -416,8 +437,7 @@ pub fn update_theme(
             "signed theme identity differs from source manifest".into(),
         ));
     }
-    let root = crate::config::themes_dir(config_dir).join(expected_id);
-    let root = canonical_theme_root(&root, expected_id)?;
+    let root = installed_root(config_dir, expected_id)?;
     let previous_pointer = read_theme_pointer(&root, expected_id)?;
     let current_dir = match &previous_pointer {
         Some(pointer) => selected_theme_dir(&root, expected_id, pointer)?,
@@ -535,7 +555,8 @@ pub fn theme_revocation_provenance(
 }
 
 pub fn theme_revoked(config_dir: &Utf8Path, id: &str) -> bool {
-    canonical_theme_root(&crate::config::themes_dir(config_dir).join(id), id)
+    check_id(id)
+        .and_then(|()| canonical_theme_root(&crate::config::themes_dir(config_dir).join(id), id))
         .and_then(|root| read_theme_pointer(&root, id))
         .map(|pointer| pointer.is_some_and(|pointer| pointer.revoked))
         .unwrap_or(true)
@@ -544,7 +565,7 @@ pub fn theme_revoked(config_dir: &Utf8Path, id: &str) -> bool {
 pub fn set_theme_revoked(config_dir: &Utf8Path, id: &str, revoked: bool) -> Result<(), ThemeError> {
     check_id(id)?;
     let _guard = lock_theme(config_dir, id);
-    let root = canonical_theme_root(&crate::config::themes_dir(config_dir).join(id), id)?;
+    let root = installed_root(config_dir, id)?;
     let previous_pointer = read_theme_pointer(&root, id)?;
     let mut pointer = previous_pointer.clone().unwrap_or(ThemePointer {
         version: 1,
@@ -572,7 +593,7 @@ pub fn set_theme_revoked_with_provenance(
     check_id(id)?;
     let _guard = lock_theme(config_dir, id);
     let incoming = provenance_generation(&provenance)?;
-    let root = canonical_theme_root(&crate::config::themes_dir(config_dir).join(id), id)?;
+    let root = installed_root(config_dir, id)?;
     let previous_pointer = read_theme_pointer(&root, id)?;
     let mut pointer = previous_pointer.clone().unwrap_or(ThemePointer {
         version: 1,
@@ -621,13 +642,7 @@ pub fn uninstall_theme(config_dir: &Utf8Path, id: &str) -> Result<(), ThemeError
     }
     let _guard = lock_theme(config_dir, id);
     let themes_dir = crate::config::themes_dir(config_dir);
-    let Some(root) = open_themes_root(config_dir, id)? else {
-        return Err(ThemeError::Io(format!(
-            "{}: no such theme",
-            themes_dir.join(id)
-        )));
-    };
-    verify_themes_root(&root, id)?;
+    let root = existing_themes_root(config_dir, id)?;
 
     let metadata = root.dir.symlink_metadata(id).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {

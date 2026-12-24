@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// Le stringhe del bundle di core: le sue, non quelle del locale.
 /// **Il catalogo che il bundle di core monta davvero**: quello di `fub-host`
 /// più quelli delle famiglie del kernel, sommati.
 ///
@@ -319,6 +318,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.snapshot.done.apply", "Vault ripristinato da «{source}»: {count} voci. Lo stato precedente è in «{backup}».")
         .with("host.snapshot.distinct", "Lo snapshot e il backup devono essere cartelle distinte.")
         .with("host.vault.writer_busy", "Un altro processo di Fub sta già scrivendo in «{root}». Chiudilo lì, o usa quell'istanza.")
+        .with("host.vault.overtaken", "«{root}» non si è aperto: intanto hai scelto un altro vault.")
         .with("host.snapshot.unreadable", "Non è uno snapshot leggibile: {path}")
         .with("host.path.not_absolute", "Serve un path assoluto: {path}")
         .with("host.path.invalid", "Non è una destinazione valida: {path}")
@@ -1045,6 +1045,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.snapshot.done.apply", "Vault restored from “{source}”: {count} entries. The previous state is in “{backup}”.")
         .with("host.snapshot.distinct", "The snapshot and the backup must be different folders.")
         .with("host.vault.writer_busy", "Another Fub process is already writing to \"{root}\". Close it there, or use that instance.")
+        .with("host.vault.overtaken", "\"{root}\" was not opened: you chose another vault in the meantime.")
         .with("host.snapshot.unreadable", "Not a readable snapshot: {path}")
         .with("host.path.not_absolute", "An absolute path is required: {path}")
         .with("host.path.invalid", "Not a valid destination: {path}")

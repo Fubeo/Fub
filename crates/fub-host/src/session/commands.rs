@@ -224,23 +224,16 @@ impl Host {
                     CommandPlan::of_edits(summary, Vec::new()),
                 )));
             }
-            // Il lease resta di questo processo fra la chiusura e la
-            // riapertura: senza, un altro scrittore potrebbe entrare nel vault
-            // mentre lo si copia.
-            let _writer = self.writer_lease(&root)?;
-            let faults = self.close_vault(&root)?;
-            for fault in faults {
-                tracing::warn!(target: "fub.snapshot", "chiusura prima dello snapshot: {fault}");
-            }
-            let captured = (|| {
+            let (faults, entries) = self.close_and_reopen(&root, || {
                 let _claim = self.claim_snapshot(&root).map_err(snapshot_host_error)?;
                 let bundle =
                     fub_kernel::snapshot::SnapshotBundle::capture(&root).map_err(snapshot_error)?;
                 bundle.write_to(&target).map_err(snapshot_error)?;
-                Ok::<usize, PluginError>(bundle.len())
-            })();
-            self.open(&root)?;
-            let entries = captured?;
+                Ok(bundle.len())
+            })?;
+            for fault in faults {
+                tracing::warn!(target: "fub.snapshot", "chiusura prima dello snapshot: {fault}");
+            }
             return Ok(CommandOutcome::notify(Text::message(
                 "host.snapshot.done.create",
                 vec![
@@ -277,39 +270,19 @@ impl Host {
                 CommandPlan::of_edits(summary, Vec::new()),
             )));
         }
-        let _writer = self.writer_lease(&root)?;
-        let faults = self.close_vault(&root)?;
-        for fault in faults {
-            tracing::warn!(target: "fub.snapshot", "chiusura prima del ripristino: {fault}");
-        }
-        let applied = (|| {
-            let claim = self.claim_snapshot(&root).map_err(snapshot_host_error)?;
+        let (faults, report) = self.close_and_reopen(&root, || {
+            let _claim = self.claim_snapshot(&root).map_err(snapshot_host_error)?;
             let current =
                 fub_kernel::snapshot::SnapshotBundle::capture(&root).map_err(snapshot_error)?;
             current.write_to(&backup).map_err(snapshot_error)?;
             let rebased = bundle
                 .rebased(current.base_revision().clone())
                 .map_err(snapshot_error)?;
-            let report =
-                fub_kernel::snapshot::apply_snapshot(&root, &rebased).map_err(snapshot_error)?;
-            self.mounts_after_apply(&root, claim.token(), claim.writer())?;
-            drop(claim);
-            Ok::<_, PluginError>(report)
-        })();
-        let report = match applied {
-            Ok(report) => {
-                self.become_current(&root)?;
-                report
-            }
-            Err(error) => {
-                // Riapre per la via normale, che completa o annulla ciò che il
-                // record persistente dice: l'errore resta quello del ripristino.
-                if let Err(reopen) = self.open(&root) {
-                    tracing::error!(target: "fub.snapshot", "riapertura dopo errore: {reopen}");
-                }
-                return Err(error);
-            }
-        };
+            fub_kernel::snapshot::apply_snapshot(&root, &rebased).map_err(snapshot_error)
+        })?;
+        for fault in faults {
+            tracing::warn!(target: "fub.snapshot", "chiusura prima del ripristino: {fault}");
+        }
         Ok(CommandOutcome::notify(Text::message(
             "host.snapshot.done.apply",
             vec![

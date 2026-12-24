@@ -886,6 +886,9 @@ mod folder_create_command_tests;
 mod snapshot_command_tests;
 
 #[cfg(test)]
+mod profile_log_level_tests;
+
+#[cfg(test)]
 mod command_titles_tests;
 
 #[cfg(test)]

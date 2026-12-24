@@ -378,6 +378,13 @@ impl Host {
                         .switch_profile(name)
                         .map_err(|e| PluginError::BadArgs(e.into()))
                 })?;
+                // Il livello del log segue il profilo da subito, come quando si
+                // scrive la sua chiave.
+                crate::settings::reapply_log_levels(
+                    crate::settings::LOG_LEVEL,
+                    &self.machine,
+                    &self.levels,
+                );
                 // A profile can alter any machine key; subscribers must reread
                 // the index, even when restoring a local key failed.
                 for entry in self.machine.entries() {
@@ -407,6 +414,13 @@ impl Host {
                         .reset_profile(name)
                         .map_err(|e| PluginError::BadArgs(e.into()))
                 })?;
+                // Il livello del log segue il profilo da subito, come quando si
+                // scrive la sua chiave.
+                crate::settings::reapply_log_levels(
+                    crate::settings::LOG_LEVEL,
+                    &self.machine,
+                    &self.levels,
+                );
                 // A profile can alter any machine key; subscribers must reread
                 // the index, even when restoring a local key failed.
                 for entry in self.machine.entries() {

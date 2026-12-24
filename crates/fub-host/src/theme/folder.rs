@@ -487,8 +487,7 @@ fn publish_folder(
     }
     let id = manifest.id.as_str();
     if present.is_none() {
-        let dest = themes_root.path.join(id);
-        return match publish_staging(&staging, &dest, id) {
+        return match publish_staging(themes_root, staging_name, id) {
             Ok(()) => outcome(manifest, Outcome::Installed { replaced: false }),
             // Un tema comparso sotto l'id fra la sonda e la pubblicazione: è
             // una collisione, di un tema che non si è potuto leggere.

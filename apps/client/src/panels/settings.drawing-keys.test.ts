@@ -101,7 +101,7 @@ async function openShortcuts(): Promise<HTMLDetailsElement> {
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   document.querySelector<HTMLButtonElement>('[data-settings-page="scorciatoie"]')!.click();
   await vi.waitFor(() => expect(document.querySelector("details.drawing-keys")).not.toBeNull());

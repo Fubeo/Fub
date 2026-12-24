@@ -157,7 +157,7 @@ async function openSettings(developer: boolean, extra: SettingEntry[] = []): Pro
       <button id="settings-close"></button>
       <div id="settings-body"></div>
     </section>`;
-  teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
+  teardown = mountSettings({ openVault: async () => "opened", reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   // Le Impostazioni si aprono sulla pagina «Temi», dove sta il bottone: la
   // modalità sviluppatore sta in «Avanzate» e qui non si vede.

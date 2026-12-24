@@ -54,7 +54,7 @@ use crate::storage::{do_not_overwrite, update_atomic};
 use fub_abi::schema::SchemaVersion;
 
 /// La versione di schema del file (§15.3).
-const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
+pub const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
 
 /// chiave → valore, per un esemplare.
 type Keys = BTreeMap<String, serde_json::Value>;
