@@ -341,10 +341,11 @@ impl Present<'_> {
 struct Index<'a> {
     by_identity: BTreeMap<FileIdentity, Vec<&'a Present<'a>>>,
     by_content: BTreeMap<(u64, &'a Revision), Vec<&'a DocId>>,
-    /// Comparsi e non letti, o cambiati dopo la prima volta: resta la misura
-    /// che avevano, e non basta a escludere niente.
+    /// Comparsi o cambiati e non letti, o cambiati dopo la prima volta: resta
+    /// la misura che avevano, e non basta a escludere niente.
     unread: BTreeMap<u64, Vec<&'a DocId>>,
-    /// Tutti i comparsi, per una nota sparita di cui manca l'impronta.
+    /// Tutti i comparsi e i cambiati, per una nota sparita di cui manca
+    /// l'impronta.
     by_size: BTreeMap<u64, Vec<&'a DocId>>,
 }
 
@@ -364,7 +365,9 @@ impl<'a> Index<'a> {
             if let Some(identity) = file.identity {
                 index.by_identity.entry(identity).or_default().push(file);
             }
-            let Some(first) = file.first else { continue };
+            // Anche un nome che c'era già e oggi ha altri byte: se sono quelli
+            // della nota sparita può esserle finito sopra lei, e dove il disco
+            // non dà identità non lo dice nient'altro.
             index.by_size.entry(entry.size).or_default().push(&entry.id);
             match &entry.fingerprint {
                 Some(read) => index
@@ -374,6 +377,7 @@ impl<'a> Index<'a> {
                     .push(&entry.id),
                 None => index.unread.entry(entry.size).or_default().push(&entry.id),
             }
+            let Some(first) = file.first else { continue };
             if (first.size, first.mtime) != (entry.size, entry.mtime) {
                 index.unread.entry(first.size).or_default().push(&entry.id);
             }

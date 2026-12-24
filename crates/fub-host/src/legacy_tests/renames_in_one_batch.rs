@@ -32,7 +32,10 @@ impl Bench {
     /// chi sono.
     fn new() -> (Self, Host) {
         let dir = tempfile::tempdir().expect("tempdir");
-        let root = Utf8PathBuf::from_path_buf(dir.path().to_owned()).expect("utf8");
+        // Canonica, come la nomina l'host: i path di un lotto partono da lì, e
+        // quelli di un'altra forma (su Windows il nome corto) sono di fuori.
+        let root = dir.path().canonicalize().expect("la radice");
+        let root = Utf8PathBuf::from_path_buf(root).expect("utf8");
         std::fs::create_dir_all(root.join("Schede")).expect("cartella");
         for doc in NOTES {
             std::fs::write(root.join(doc), format!("# Nota {doc}\n")).expect("nota");
@@ -267,4 +270,35 @@ fn a_renamed_folder_brings_the_data_of_its_notes() {
             ("Altrove/2.md", "Schede/2.md"),
         ],
     );
+}
+
+/// Un lotto che nomina il vault in un'altra forma non riguarda nessuna nota,
+/// come se l'evento si fosse perso: alla riapertura i dati seguono lo stesso.
+#[test]
+fn a_batch_from_another_form_of_the_root_loses_nothing() {
+    let (bench, host) = Bench::new();
+    bench.mv("b.md", "d.md");
+    bench.mv("a.md", "b.md");
+    let elsewhere = tempfile::tempdir().expect("tempdir");
+    let other = Utf8PathBuf::from_path_buf(elsewhere.path().to_owned()).expect("utf8");
+    let workspace = host
+        .with_session(None, |s| s.workspace().clone())
+        .expect("il vault è aperto");
+    ExternalSync::new(workspace).batch(&[
+        ExternalChange::Renamed {
+            from: other.join("b.md"),
+            to: other.join("d.md"),
+        },
+        ExternalChange::Renamed {
+            from: other.join("a.md"),
+            to: other.join("b.md"),
+        },
+    ]);
+    bench.assert_nothing_lost("nella sessione");
+    host.close();
+    for reopening in ["alla riapertura", "alla seconda"] {
+        let host = bench.open();
+        bench.assert_now(&host, reopening, &CHAIN);
+        host.close();
+    }
 }

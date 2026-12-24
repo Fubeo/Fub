@@ -85,6 +85,11 @@ quando arrivano insieme: l'ordine non conta, e con una cartella rinominata
 seguono tutte le sue note. Se il nome nuovo era già di una nota che c'è, i dati
 restano sotto quello vecchio fino alla prossima apertura.
 
+Se di una rinomina fatta a Fub aperto non arriva notizia, vale come una fatta ad
+app chiusa: alla chiusura l'anagrafe scrive il file che aveva letto, non quello
+che trova sotto quel nome, e l'apertura dopo riconosce la nota. Dove il disco non
+sa dire se un file è lo stesso, i dati restano sotto il nome vecchio.
+
 Se la nota ha preso il posto di un'altra che non c'è più, non ne eredita niente:
 i dati di quella finiscono in uno spazio `~displaced`, la sua bozza si ritrova
 fra quelle senza nota (`<nome>~recovery`), la sua icona si toglie. Se invece Fub

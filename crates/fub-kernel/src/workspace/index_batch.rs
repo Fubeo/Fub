@@ -1084,16 +1084,18 @@ impl Workspace {
                 let now = FileWitness::of(&self.docs.vault, &entry.id);
                 // Il file da cui la voce ha l'impronta (una lettura della
                 // seconda fase, la riga certificata alla riapertura, una
-                // domanda sul contenuto). Se adesso al suo posto c'è un altro
-                // file, con la stessa misura e la stessa data e senza un
-                // evento, la riga non porta l'impronta, e la prossima
-                // apertura rilegge il file invece di certificarlo con i byte
-                // di prima.
+                // domanda sul contenuto). Se adesso sotto quel nome non c'è
+                // più, o ce n'è un altro senza che un evento l'abbia detto, la
+                // riga dice ancora **quello letto**, impronta e identità, e mai
+                // l'identità dell'altro: è la prova con cui la prossima
+                // apertura riconosce la nota rinominata di nascosto, e senza
+                // la raccolta ne toglieva i dati. Il file di adesso non ne è
+                // certificato: la riga va senza timbro, e si rilegge.
                 let read_on = core.learned_on(&entry.id);
-                let fingerprint = entry
-                    .fingerprint
-                    .clone()
-                    .filter(|_| read_on.is_none_or(|witness| witness.agrees(&now)));
+                let identity = match read_on {
+                    Some(read) if !read.agrees(&now) => read.identity,
+                    _ => now.identity,
+                };
                 // Il timbro certifica la riga alla riapertura, quindi si
                 // scrive solo se dice il file **letto**:
                 //
@@ -1124,8 +1126,8 @@ impl Workspace {
                     size: entry.size,
                     mtime: entry.mtime,
                     change_stamp,
-                    identity: now.identity,
-                    fingerprint,
+                    identity,
+                    fingerprint: entry.fingerprint.clone(),
                     metadata: None,
                     rejoin: self
                         .newcomers

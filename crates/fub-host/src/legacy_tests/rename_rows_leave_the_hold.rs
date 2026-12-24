@@ -152,7 +152,10 @@ impl Bench {
     /// componente.
     fn new() -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
-        let root = Utf8PathBuf::from_path_buf(dir.path().to_owned()).expect("utf8");
+        // Canonica, come la nomina l'host: i path di un lotto partono da lì, e
+        // quelli di un'altra forma (su Windows il nome corto) sono di fuori.
+        let root = dir.path().canonicalize().expect("la radice");
+        let root = Utf8PathBuf::from_path_buf(root).expect("utf8");
         std::fs::create_dir_all(root.join("Schede")).expect("cartella");
         for doc in ["a", "b", "Schede/1", "Schede/2", "Schede/3"] {
             let doc = format!("{doc}.md");

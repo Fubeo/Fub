@@ -36,6 +36,7 @@ use fub_abi::FormatProvider;
 use fub_kernel::{FormatRegistry, Subscription, Workspace};
 
 mod known_renames;
+mod unseen_renames;
 
 /// Il plugin di prova che tiene qualcosa attaccato a una nota. Non serve che sia
 /// montato: la migrazione e la raccolta camminano il **disco**, apposta per
