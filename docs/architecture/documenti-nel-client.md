@@ -291,7 +291,9 @@ shell vede un documento solo.
   sulla stessa revisione del file si riprende (avviso «Modifiche non salvate
   ritrovate»); una bozza di un'altra revisione resta da parte e la banda lo
   dice. Il banco del recupero delle bozze di testo non le mostra
-  (`toRecover` in `state/drafts.ts`).
+  (`toRecover` in `state/drafts.ts`). Una bozza che non si scrive si dice come
+  quelle delle note, con un avviso solo per tutti: resta finché ogni documento
+  non salvato ha di nuovo la sua bozza (`BlindDrafts`).
 - **Il conflitto**: un file cambiato sotto la base ferma i salvataggi
   automatici (le bozze continuano) finché non si sceglie «mio» (si scrive
   sulla revisione nuova) o «loro» (si riapre il file e si butta la bozza). Un
@@ -300,6 +302,10 @@ shell vede un documento solo.
   pulito si guarda di nuovo appena prima di sostituirlo: ciò che si scrive
   mentre il file si legge resta, e il cambio diventa un avviso. Se con «loro» il
   file non si legge, o intanto si scrive, il conflitto resta da scegliere.
+  Quando si sono persi degli eventi un documento pulito si rilegge, e il motore
+  si riapre solo se la revisione è un'altra.
+- **La rinomina** su un nome che un documento aperto tiene già, a pacchetto o di
+  testo, è una collisione e non parte (`occupies`).
 - **Il guasto del motore**: la sessione aspetta la scrittura in corso e riapre
   il documento dall'ultima copia (avviso «Riaperto dopo un guasto del motore»):
   i byte dell'ultima serializzazione, tenuti in memoria fino a 16 MiB, o la

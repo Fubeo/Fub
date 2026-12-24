@@ -59,10 +59,12 @@ import { Queue } from "../ui/race";
 import type {
   ConflictChoice,
   ConflictResolutionResult,
+  DiskReloadResult,
   DocumentSessionEvent,
   ExternalChangeResult,
   ExternalRemovalResult,
   PackageCompanion,
+  ReloadResult,
 } from "./document-session-contract";
 import { HeldText, inTime, LEAVE_WAIT_MS, type Closing, type HeldRefusal } from "./document-session-held";
 import { newOpenKey } from "./open-key";
@@ -369,13 +371,14 @@ class PackageSession<E extends PackageEngine> {
   /// Legge il file (e la bozza, se serve) e apre il documento nel motore, dopo
   /// le aperture già chieste. `retry` è un'apertura come la prima, di un
   /// documento che i riquadri mostrano già come illeggibile. `false`: non si è
-  /// sostituito niente, perché intanto si è scritto o il motore è caduto.
-  #load(cause: "open" | "reload" | "crash" | "retry"): Promise<boolean> {
+  /// sostituito niente, perché intanto si è scritto, il motore è caduto, o a
+  /// `keeps` la revisione letta va bene com'è.
+  #load(cause: "open" | "reload" | "crash" | "retry", keeps?: (revision: string) => boolean): Promise<boolean> {
     return this.#openings.enqueue(async () => {
       /** Da qui in poi il motore non ha più il documento di prima. */
       let replacing = cause !== "reload";
       try {
-        return await this.#read(cause, () => (replacing = true));
+        return await this.#read(cause, () => (replacing = true), keeps);
       } catch (error) {
         // Una rilettura che non legge il file lascia a schermo il documento di
         // prima. Un motore caduto mentre apriva lo riapre il giro di `#crashed`,
@@ -399,7 +402,7 @@ class PackageSession<E extends PackageEngine> {
     void this.#writeDraft();
   }
 
-  async #read(cause: "open" | "reload" | "crash" | "retry", replacing: () => void): Promise<boolean> {
+  async #read(cause: "open" | "reload" | "crash" | "retry", replacing: () => void, keeps?: (revision: string) => boolean): Promise<boolean> {
     if (cause === "crash") {
       if (this.#falls > MAX_FALLS) throw new Error(t("document.engine_lost"));
       // Una scrittura già serializzata finisce prima: i suoi byte sono
@@ -410,6 +413,7 @@ class PackageSession<E extends PackageEngine> {
     }
     const edits = this.#edits;
     const read = await this.#deps.port.readPackage(this.id, this.open, ...vaultArg(this.vault));
+    if (keeps?.(read.revision)) return false;
     let notice: PackageNotice | null = cause === "crash" ? "crashed" : null;
     let from: Source = { bytes: read.bytes, base: read.revision, dirty: false, kept: null, draft: false };
     if (cause === "reload") {
@@ -804,8 +808,9 @@ class PackageSession<E extends PackageEngine> {
         // già della revisione di prima, e si rifà.
         if (generation === this.#generation && base !== this.#base) return await write();
         if (generation === this.#generation) this.#draftCopy = out.copy ?? null;
+        this.#draftNet("draft-restored");
       } catch (error) {
-        if (!this.#lost) console.warn(`documenti: la bozza di ${this.id} non si scrive`, error);
+        if (!this.#lost) this.#draftNet("draft-blind", error);
         return false;
       }
       this.#drafted = edits;
@@ -821,6 +826,13 @@ class PackageSession<E extends PackageEngine> {
     return { ...kept, bytes: kept.bytes };
   }
 
+  /// L'esito di ogni bozza, per l'avviso della shell: la collezione, che lo tiene
+  /// insieme a quello delle note, lo passa solo quando cambia.
+  #draftNet(kind: "draft-blind" | "draft-restored", error?: unknown): void {
+    if (kind === "draft-blind") console.warn(`documenti: la bozza di ${this.id} non si scrive`, error);
+    if (!this.#closed) this.#emit({ kind, id: this.id });
+  }
+
   /// Senza il motore: in bozza ci va la copia in memoria. `false` se non si scrive.
   async #draftKept(base: string): Promise<boolean> {
     const kept = this.#onlyHere();
@@ -828,9 +840,10 @@ class PackageSession<E extends PackageEngine> {
     try {
       await this.#deps.port.saveDraft(this.id, base, kept.bytes, ...vaultArg(this.vault));
     } catch (error) {
-      console.warn(`documenti: la bozza di ${this.id} non si scrive`, error);
+      this.#draftNet("draft-blind", error);
       return false;
     }
+    this.#draftNet("draft-restored");
     if (this.#kept?.copy === kept.copy) this.#draftCopy = kept.copy;
     return true;
   }
@@ -897,12 +910,23 @@ class PackageSession<E extends PackageEngine> {
 
   async handleExternalChange(source: Origin): Promise<ExternalChangeResult> {
     if (consumeOwnEcho(this.#state, source)) return { kind: "echo" };
-    if (this.#closed || this.#gone) return { kind: "untracked" };
-    const warning: ExternalChangeResult = { kind: "warning", cause: source.actor.kind === "watcher" ? "altra_app" : "riscrittura" };
+    const reload = await this.#reread(false);
+    if (reload.kind === "missing") return { kind: "untracked" };
+    if (reload.kind !== "dirty" && reload.kind !== "stale") return reload;
+    return { kind: "warning", cause: source.actor.kind === "watcher" ? "altra_app" : "riscrittura" };
+  }
+
+  /** Persi degli eventi: si rilegge il file, se il documento è pulito. Uguale a prima, il motore non si tocca. */
+  reloadIfClean(): Promise<ReloadResult> {
+    return this.#reread(true);
+  }
+
+  async #reread(onlyIfChanged: boolean): Promise<ReloadResult> {
+    if (this.#closed || this.#gone) return { kind: "missing" };
     // Un comando ancora in fila agirebbe sul documento riletto, e un motore
     // caduto si sta già riaprendo: si aspetta.
     if (this.#commands > 0 || this.#lost) await inTime(this.#until(() => this.#commands === 0 && !this.#lost)).catch(() => {});
-    if (this.#closed || this.#gone) return { kind: "untracked" };
+    if (this.#closed || this.#gone) return { kind: "missing" };
     // Un file che non si apriva è cambiato: forse adesso si apre.
     if (this.#error !== null) {
       try {
@@ -910,19 +934,20 @@ class PackageSession<E extends PackageEngine> {
       } catch {
         return { kind: "unavailable" };
       }
-      return this.#conflict !== null ? warning : { kind: "reloaded", text: "", changed: true };
+      return this.#conflict !== null ? { kind: "stale" } : { kind: "reloaded", text: "", changed: true };
     }
-    if (this.#base === null) return { kind: "untracked" };
-    if (this.dirty || this.#writing) return warning;
-    const reload = await this.#reload();
-    return reload.kind === "stale" ? warning : reload;
+    if (this.#base === null) return { kind: "missing" };
+    if (this.dirty || this.#writing) return { kind: "dirty" };
+    return this.#reload(onlyIfChanged);
   }
 
   /// Il file al posto del documento. `stale`: intanto si è scritto, e resta ciò che c'è.
-  async #reload(): Promise<{ kind: "reloaded"; text: ""; changed: true } | { kind: "stale" } | { kind: "unavailable" }> {
+  async #reload(onlyIfChanged = false): Promise<DiskReloadResult> {
     let loaded = false;
+    let same = false;
+    const keeps = (revision: string): boolean => (same = onlyIfChanged && revision === this.#base);
     try {
-      loaded = await this.#load("reload");
+      loaded = await this.#load("reload", keeps);
     } catch {
       if (!this.#lost) return { kind: "unavailable" };
     }
@@ -932,7 +957,7 @@ class PackageSession<E extends PackageEngine> {
       if (this.#error !== null) return { kind: "unavailable" };
       if (this.dirty || this.#lost) return { kind: "stale" };
     }
-    return { kind: "reloaded", text: "", changed: true };
+    return { kind: "reloaded", text: "", changed: !same };
   }
 
   async resolveConflict(choice: ConflictChoice): Promise<ConflictResolutionResult> {
@@ -1076,11 +1101,21 @@ class PackageSession<E extends PackageEngine> {
 
   async #settle(): Promise<void> {
     await inTime(this.#ready).catch(() => {});
-    if (this.#state.dirty || this.#writing) {
-      const saved = this.flush().then((dirty) => !dirty, () => false);
-      const ok = await Promise.race([saved, delay(this.#timers, PACKAGE_CLOSE_WAIT_MS).then(() => false)]);
-      if (!ok && this.#state.dirty) await this.#whileAnswering(this.flushDraft());
-    }
+    // `dirty` conta anche i comandi in viaggio: l'ultima lettera può non essere
+    // ancora nel documento, che allora sembra pulito.
+    if (!this.dirty && !this.#writing) return;
+    const saved = this.#flushAll().then((dirty) => !dirty, () => false);
+    const ok = await Promise.race([saved, delay(this.#timers, PACKAGE_CLOSE_WAIT_MS).then(() => false)]);
+    if (!ok && this.#state.dirty) await this.#whileAnswering(this.flushDraft());
+    // Il motore tace ancora su un comando: ciò che portava non è da nessuna parte, e si dice.
+    if (!ok && this.#commands > 0 && this.#holders === 0 && !this.#closed) this.#emit({ kind: "save-failed", id: this.id, error: new Error(t("document.held_no_answer")), outcome: "fallito" });
+  }
+
+  /// `flush`, ripetuto per i comandi dati mentre si salvava.
+  async #flushAll(): Promise<boolean> {
+    let dirty = await this.flush();
+    while (this.#commands > 0 && !this.#closed) dirty = await this.flush();
+    return dirty;
   }
 
   /** Chiude subito: motore, timer, chiave. */
@@ -1209,6 +1244,15 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
 
   resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null {
     return this.#sessions.get(id)?.resolveConflict(choice) ?? null;
+  }
+
+  /// Un file sparito non tiene il suo nome, anche se un riquadro lo mostra ancora.
+  occupies(id: string): boolean {
+    return this.#sessions.get(id)?.gone === false;
+  }
+
+  reloadIfClean(id: string): Promise<ReloadResult> | null {
+    return this.#sessions.get(id)?.reloadIfClean() ?? null;
   }
 
   rename(from: string, to: string): void {

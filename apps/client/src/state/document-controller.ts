@@ -169,6 +169,7 @@ import {
   openDocument,
   boardOffers,
   openDocumentBeside,
+  openPath,
   openPathBeside,
   isOpen,
   mountDocumentLends,
@@ -257,6 +258,7 @@ export {
   openFromView,
   type BesideOptions,
   openDocumentBeside,
+  openPath,
   openPathBeside,
   closeDocument,
   isOpen,
@@ -432,12 +434,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     },
     onOpenDocument: async (doc) => void await openDocument(doc),
     onOpenFigure: openFigure,
-    onOpenPath: async (path, from) => {
-      const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
-      if (!target) throw new Error(t("preview.target_missing"));
-      if (!await openDocument(target.doc, { gesture: true })) return;
-      if (target.at) await reveal(target.doc, { span: target.at.span });
-    },
+    onOpenPath: openPath,
     // Il menu di una scheda della lavagna (T17) e «Apri a lato per questo»
     // (T45): accanto, allo stesso punto.
     onOpenPathBeside: openPathBeside,

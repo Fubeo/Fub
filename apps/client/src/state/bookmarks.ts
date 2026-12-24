@@ -17,10 +17,9 @@
 // riesce ferma la modifica: scrivere senza aver letto cancellerebbe l'elenco.
 import { emptyFilter, matchesPath, parsePathFilter } from "./path-filter";
 import type { Tab } from "./layout";
-import { openVaultRoot, readStateStrict, trackStateWrite, writeStateStrict } from "./store";
+import { inStateTurn, openVaultRoot, readStateStrict, writeStateStrict } from "./store";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
-import { Queue } from "../ui/race";
 import { asRecord } from "./guard";
 import { isFolderPage } from "../rules/mirrored";
 
@@ -76,9 +75,6 @@ export type BookmarkLoad =
 
 /// L'ultimo elenco letto o scritto, e di quale vault è: è ciò che si mostra.
 let shown: { vault: string | undefined; load: BookmarkLoad } = { vault: undefined, load: { kind: "empty" } };
-
-/// Le operazioni di ogni vault, una alla volta: due aggiunte di fila si vedono.
-const queues = new Map<string, Queue>();
 
 function cleanString(v: unknown): string | null {
   return typeof v === "string" && v.trim() !== "" ? v : null;
@@ -276,14 +272,6 @@ async function readStore(vault: string): Promise<BookmarkLoad> {
   return store ? { kind: "ok", store } : { kind: "corrupt", raw: saved };
 }
 
-/// Mette in fila un'operazione sull'elenco di `vault`, che la chiusura del vault
-/// aspetta.
-function inTurn<T>(vault: string, job: () => Promise<T>): Promise<T> {
-  const queue = queues.get(vault) ?? new Queue();
-  queues.set(vault, queue);
-  return trackStateWrite(vault, queue.enqueue(job));
-}
-
 /// Mostra `load`, se il suo vault è ancora quello aperto.
 function show(vault: string, load: BookmarkLoad): void {
   if (openVaultRoot() === vault) shown = { vault, load };
@@ -295,7 +283,7 @@ function show(vault: string, load: BookmarkLoad): void {
 export async function loadBookmarks(): Promise<BookmarkLoad> {
   const vault = openVaultRoot();
   if (vault === undefined) return { kind: "empty" };
-  return inTurn(vault, async () => {
+  return inStateTurn(BOOKMARKS_KEY, vault, async () => {
     const load = await readStore(vault);
     show(vault, load);
     return copyOf(load);
@@ -333,7 +321,7 @@ function cloneTarget(t: BookmarkTarget): BookmarkTarget {
 export async function editBookmarks<T>(change: (store: BookmarkStoreV1) => T | null): Promise<T | null> {
   const vault = openVaultRoot();
   if (vault === undefined) return null;
-  return inTurn(vault, async () => {
+  return inStateTurn(BOOKMARKS_KEY, vault, async () => {
     const load = await readStore(vault);
     if (load.kind !== "ok" && load.kind !== "empty") {
       show(vault, load);

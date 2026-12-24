@@ -108,7 +108,7 @@ export async function loadWorkspaceWithUndo(id: string): Promise<WorkspaceLoadRe
 }
 
 /// Rinomina un workspace sul posto.
-export function renameWorkspaceById(id: string, nextName: string): boolean {
+export async function renameWorkspaceById(id: string, nextName: string): Promise<boolean> {
   const clean = nextName.trim();
   if (!clean) return false;
   return renameWorkspace(id, clean);

@@ -169,9 +169,12 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Un gesto che aspetta un nome o una conferma vale per il vault in cui è
   cominciato (`stillInVault`): se intanto se ne è aperto un altro non si scrive
   in nessuno dei due, e lo si dice. Lo stesso l'import da Obsidian, che si ferma
-  dov'è arrivato (segnalibri, frammenti CSS, workspace) e lo dice una volta. Anche
-  l'elenco dei workspace (`state/workspaces.ts`) non si riscrive se non si è
-  letto: salvarne uno o guardare il pannello riprova la lettura.
+  dov'è arrivato (segnalibri, frammenti CSS, workspace) e lo dice una volta.
+- **Workspace.** L'elenco (`state/workspaces.ts`) segue la regola dei
+  segnalibri: ogni modifica rilegge il disco, in fila (`inStateTurn` in
+  `state/store.ts`), e quello che ha scritto un'altra finestra resta. «Salvato»
+  si dice solo a scrittura arrivata. Una rinomina di file che non è riuscita a
+  entrare nell'elenco aspetta la prossima lettura.
 - **Stato di vista.** `readState` e `writeState` (`state/store.ts`) nominano il
   vault dell'istante in cui si chiede, e la coda coalesce per vault e chiave: un
   cambio di vault nel mezzo non sposta niente nell'altro. Chi riscrive un elenco
@@ -181,7 +184,10 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   niente finché non si è letto il suo valore. Un gesto fatto intanto si unisce a
   ciò che si legge e va nel suo vault; dopo una lettura fallita la fa riprovare.
   Un gesto sull'albero del vault di prima, ancora disegnato mentre il nuovo si
-  legge, non vale per nessuno dei due. Riaprendo un vault con una scrittura ancora
+  legge, non vale per nessuno dei due: né lo stato di vista, né
+  l'organizzazione, né un file spostato, rinominato o cestinato. Così un gesto che
+  finisce quando il vault è un altro (`treeGestureHolds`): il comando non ancora
+  partito non parte. Riaprendo un vault con una scrittura ancora
   senza risposta si parte dal valore di quella, senza aspettarla; e una lettura
   arrivata da una permanenza passata non copre ciò che si è scritto dopo.
   La disposizione no: prima della lettura i riquadri sono ancora del vault di
@@ -426,5 +432,5 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`chrome.panes.max`, `2–8`, di serie `4`) ed emette `fub:chrome-prefs` al
   cambio; valori invalidi tornano al predefinito senza riscrivere il file.
 - **Fogli affiancati.** `canSplit` (`state/layout-limits.ts`) limita `split` a `paneMax()` con avviso `finestra.panes.max_reached` (disposizioni salvate più grandi restano intere, D7); `swapPanes`/`movePane` (`state/layout-moves.ts`) scambiano o spostano un riquadro; `createPaneBar` (`panels/pane-bar.ts`) disegna la barra sul bordo destro (`data-pane-bar-host`).
-- **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso. Le Impostazioni (`panels/settings-tab.ts`) sono così, anche sul telefono: `#open-settings` e Ctrl+, le aprono o le portano davanti dove già sono, e senza una finestra modale le scorciatoie valgono anche lì (Ctrl+N crea una nota, Ctrl+W chiude solo loro). Il testo non salvato di un campo: [`page-leaving.md`](page-leaving.md#i-campi-aperti).
+- **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso. Le Impostazioni (`panels/settings-tab.ts`) sono così, anche sul telefono: `#open-settings` e Ctrl+, le aprono o le portano davanti dove già sono, e senza una finestra modale le scorciatoie valgono anche lì (Ctrl+N crea una nota, Ctrl+W chiude solo loro). Il testo non salvato di un campo: [`setting-values.md`](setting-values.md#il-testo-non-salvato).
 - **Binario.** `#rail` (largo `--rail-w`, bersagli `--rail-target`, piede `--chrome-btn`) muove `.sel-glide.rail-glide` (`createGlider`) sulla vista attiva e raccoglie in `.rail-overflow` («Viste del binario») le icone che eccedono l'altezza senza toccare `chrome.rail.hidden`.

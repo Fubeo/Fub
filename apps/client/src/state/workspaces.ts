@@ -12,10 +12,14 @@
 // vanno in `quarantine` senza nascondere i workspace e i riquadri sani.
 // Ogni tab ripristinata si verifica contro i documenti esistenti e le view
 // dichiarate. Nessuna rete, nessun lock tenuto.
+//
+// **L'autorità è il disco, non la copia in memoria**, come per i segnalibri: ogni
+// modifica legge l'elenco del vault in cui è stata chiesta, ci si posa sopra, lo
+// scrive e aspetta l'esito; solo allora cambia ciò che si vede.
 import type { Layout, PaneHistory, Tab } from "./layout";
 import { HISTORY_LIMIT, parseLayout, persistableLayout, renameInLayout } from "./layout";
 import { existingDocuments } from "../host/query";
-import { readStateStrict, writeState, state } from "./store";
+import { inStateTurn, openVaultRoot, readStateStrict, writeStateStrict } from "./store";
 import { asRecord } from "./guard";
 import { parseShellGeometry, type ShellGeometry } from "./shell-geometry";
 
@@ -50,6 +54,9 @@ export type WorkspaceLoad =
   | { kind: "failed" }
   | { kind: "corrupt"; raw: unknown }
   | { kind: "future"; version: number; raw: unknown };
+
+/// Come `WorkspaceLoad`, con l'elenco intero.
+type ListLoad = Exclude<WorkspaceLoad, { kind: "ok" }> | { kind: "ok"; store: WorkspaceStoreV1 };
 
 export interface WorkspaceListSnapshot {
   workspaces: Array<Pick<WorkspaceEntry, "id" | "name" | "expanded" | "activeSpace" | "updated"> & { tabs: number; panes: number }>;
@@ -242,21 +249,16 @@ export function parseWorkspaceStore(v: unknown): WorkspaceStoreV1 | null {
   return { ...rest, v: 1, workspaces, ...(quarantine.length ? { quarantine } : {}) };
 }
 
-let memory: WorkspaceStoreV1 = { v: 1, workspaces: [] };
-let status: WorkspaceLoad["kind"] = "empty";
-let futureVersion = 0;
-let rawFuture: unknown = null;
-let rawCorrupt: unknown = null;
-let loadedVault = "";
-let loadGeneration = 0;
-/// Le rinomine arrivate mentre lo store si stava rileggendo: la lettura in volo
-/// porta gli id di prima, e la lettura che vince le applica appena arriva.
-let loadsInFlight = 0;
-let renamedDuringLoad: Array<readonly [string, string]> = [];
+/// L'ultimo elenco letto o scritto, e di quale vault è: è ciò che si mostra.
+let shown: { vault: string | undefined; load: ListLoad } = { vault: undefined, load: { kind: "empty" } };
 
-function snapshotList(): WorkspaceListSnapshot {
+/// Le rinomine che l'elenco di un vault non ha ancora sul disco: la lettura dopo
+/// porta gli id di prima, e chi la fa le applica e le scrive.
+const renames = new Map<string | undefined, Array<readonly [string, string]>>();
+
+function snapshotList(store: WorkspaceStoreV1): WorkspaceListSnapshot {
   return {
-    workspaces: memory.workspaces.map((w) => ({
+    workspaces: store.workspaces.map((w) => ({
       id: w.id,
       name: w.name,
       expanded: [...w.expanded],
@@ -268,24 +270,6 @@ function snapshotList(): WorkspaceListSnapshot {
   };
 }
 
-/// Se l'elenco in memoria è quello del vault aperto, e si può riscrivere: di uno
-/// futuro, rovinato o mai letto si coprirebbe il contenuto.
-function writable(): boolean {
-  return loadedVault === state.vaultRoot && (status === "ok" || status === "empty");
-}
-
-function persist(): void {
-  if (!writable()) return;
-  loadGeneration++;
-  if (memory.workspaces.length === 0 && !memory.quarantine?.length) {
-    writeState(WORKSPACES_KEY, null);
-    status = "empty";
-    return;
-  }
-  writeState(WORKSPACES_KEY, memory);
-  status = "ok";
-}
-
 function makeId(prefix: string): string {
   const rand = typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID().slice(0, 8)
@@ -293,173 +277,188 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${rand}`;
 }
 
-export async function loadWorkspaces(): Promise<WorkspaceLoad> {
-  const vault = state.vaultRoot;
-  const generation = ++loadGeneration;
-  if (vault !== loadedVault) {
-    loadedVault = vault;
-    memory = { v: 1, workspaces: [] };
-    status = "failed";
-    renamedDuringLoad = [];
-  }
-  loadsInFlight++;
+/// Che cosa dice il disco. Assente = `empty`, futuro = `future` (sola
+/// lettura), rotto = `corrupt`, non letto = `failed`.
+async function readStore(vault: string | undefined): Promise<ListLoad> {
   let saved: unknown;
   try {
-    saved = await readStateStrict<unknown>(WORKSPACES_KEY, vault || undefined);
+    saved = await readStateStrict<unknown>(WORKSPACES_KEY, vault);
   } catch {
-    // Resta ciò che si sapeva, o «non letto»; le rinomine aspettano la lettura dopo.
-    return workspaceLoadSnapshot();
-  } finally {
-    loadsInFlight--;
+    return { kind: "failed" };
   }
-  const renamed = renamedDuringLoad;
-  if (loadsInFlight === 0) renamedDuringLoad = [];
-  if (generation !== loadGeneration || vault !== state.vaultRoot) return workspaceLoadSnapshot();
-  if (saved === null || saved === undefined) {
-    memory = { v: 1, workspaces: [] };
-    status = "empty";
-    return { kind: "empty" };
-  }
+  if (saved === null || saved === undefined) return { kind: "empty" };
   const obj = asRecord(saved);
   if (obj && typeof obj.v === "number" && obj.v > WORKSPACES_VERSION) {
-    memory = { v: 1, workspaces: [] };
-    status = "future";
-    futureVersion = obj.v;
-    rawFuture = saved;
     return { kind: "future", version: obj.v, raw: saved };
   }
-  const parsed = parseWorkspaceStore(saved);
-  if (!parsed) {
-    memory = { v: 1, workspaces: [] };
-    status = "corrupt";
-    rawCorrupt = saved;
-    return { kind: "corrupt", raw: saved };
-  }
-  memory = parsed;
-  status = "ok";
-  let touched = false;
-  for (const [from, to] of renamed) touched = renameInMemory(from, to) || touched;
-  if (touched) persist();
-  return { kind: "ok", store: snapshotList() };
+  const store = parseWorkspaceStore(saved);
+  return store ? { kind: "ok", store } : { kind: "corrupt", raw: saved };
 }
 
-function renameInMemory(from: string, to: string): boolean {
-  let touched = false;
-  for (const workspace of memory.workspaces) touched = renameInLayout(from, to, workspace.layout) || touched;
-  return touched;
+/// Mostra `load`, se il suo vault è ancora quello aperto. Una lettura mancata non
+/// copre ciò che di quel vault si sapeva.
+function show(vault: string | undefined, load: ListLoad): void {
+  if (openVaultRoot() !== vault || (load.kind === "failed" && shown.vault === vault)) return;
+  shown = { vault, load };
+}
+
+/// Ciò che si sa del vault aperto: `failed` finché non si è letto.
+function current(): ListLoad {
+  return shown.vault === openVaultRoot() ? shown.load : { kind: "failed" };
+}
+
+function told(load: ListLoad): WorkspaceLoad {
+  return load.kind === "ok" ? { kind: "ok", store: snapshotList(load.store) } : load;
+}
+
+/// Un'operazione sull'elenco di `vault`: lo legge, ci applica le rinomine che
+/// aspettavano, poi `change`, e scrive se qualcosa è cambiato. `change` rende
+/// l'esito, o `null` (senza aver toccato niente) se non c'è niente da cambiare.
+///
+/// Rende `null` anche quando la modifica **non è sul disco**: elenco non letto,
+/// futuro o rotto, scrittura fallita. Chi l'ha chiesta dice «salvato» solo
+/// davanti a un esito.
+function inTurn<T>(vault: string | undefined, change: (store: WorkspaceStoreV1, renamed: boolean) => T | null): Promise<T | null> {
+  return inStateTurn(WORKSPACES_KEY, vault, async () => {
+    const load = await readStore(vault);
+    if (load.kind !== "ok" && load.kind !== "empty") {
+      show(vault, load);
+      return null;
+    }
+    const store: WorkspaceStoreV1 = load.kind === "ok" ? load.store : { v: 1, workspaces: [] };
+    const waiting = renames.get(vault) ?? [];
+    const applied = waiting.length;
+    let renamed = false;
+    for (const [from, to] of waiting) {
+      for (const workspace of store.workspaces) renamed = renameInLayout(from, to, workspace.layout) || renamed;
+    }
+    const result = change(store, renamed);
+    const empty = store.workspaces.length === 0 && !store.quarantine?.length;
+    if (result !== null || renamed) {
+      try {
+        await writeStateStrict(WORKSPACES_KEY, empty ? null : store, vault);
+      } catch {
+        return null;
+      }
+    }
+    waiting.splice(0, applied);
+    show(vault, empty ? { kind: "empty" } : { kind: "ok", store });
+    return result;
+  });
+}
+
+/// Rilegge dal disco. Riscrive solo per le rinomine che aspettavano una lettura,
+/// mai un elenco futuro o rotto.
+export async function loadWorkspaces(): Promise<WorkspaceLoad> {
+  await inTurn(openVaultRoot(), () => null);
+  return workspaceLoadSnapshot();
 }
 
 /// Una nota rinominata segue anche nei workspace salvati, con la regola del
 /// layout vivo: schede e cronologia che la nominavano nominano il nuovo id.
 /// Senza, ripristinare il workspace scarterebbe la scheda come mancante mentre
 /// la nota c'è (ADR 0188: una rinomina aggiorna chi tiene stato per documento).
-/// Una scrittura sola per tutti i workspace toccati; `updated` resta quello
-/// dell'utente, perché l'assetto non l'ha cambiato lui.
-export function renameInWorkspaces(from: string, to: string): boolean {
-  if (loadsInFlight > 0 || status === "failed") renamedDuringLoad.push([from, to]);
-  if (status !== "ok") return false;
-  const touched = renameInMemory(from, to);
-  if (touched) persist();
-  return touched;
+/// Una scrittura sola per tutti i workspace toccati, e per le rinomine arrivate
+/// insieme; `updated` resta quello dell'utente, perché l'assetto non l'ha cambiato
+/// lui. Rende se con questa è cambiato qualcosa.
+export async function renameInWorkspaces(from: string, to: string): Promise<boolean> {
+  const vault = openVaultRoot();
+  const waiting = renames.get(vault) ?? [];
+  renames.set(vault, waiting);
+  waiting.push([from, to]);
+  return await inStateTurn(`${WORKSPACES_KEY}.renames`, vault, async () =>
+    // Le ha già portate chi è passato prima.
+    waiting.length === 0 ? null : inTurn(vault, (_store, renamed) => renamed || null)) === true;
 }
+
 export function workspaceLoadSnapshot(): WorkspaceLoad {
-  if (status === "future") return { kind: "future", version: futureVersion, raw: rawFuture };
-  if (status === "corrupt") return { kind: "corrupt", raw: rawCorrupt };
-  if (status === "empty" || status === "failed") return { kind: status };
-  return { kind: "ok", store: snapshotList() };
-}
-
-export function workspaceStatus(): WorkspaceLoad["kind"] {
-  return status;
-}
-
-export function futureWorkspaceForTest(): { version: number; raw: unknown } {
-  return { version: futureVersion, raw: rawFuture };
-}
-
-export function setWorkspacesForTest(store: WorkspaceStoreV1): void {
-  memory = parseWorkspaceStore(store) ?? { v: 1, workspaces: [] };
-  loadedVault = state.vaultRoot;
-  status = memory.workspaces.length === 0 && !memory.quarantine?.length ? "empty" : "ok";
+  return told(current());
 }
 
 export function getWorkspace(id: string): WorkspaceEntry | null {
-  const found = memory.workspaces.find((w) => w.id === id);
-  return found
-    ? { ...found, layout: cloneLayout(found.layout), expanded: [...found.expanded],
-        ...(found.geometry ? { geometry: structuredClone(found.geometry) } : {}) }
-    : null;
+  const load = current();
+  const found = load.kind === "ok" ? load.store.workspaces.find((w) => w.id === id) : undefined;
+  return found ? copyEntry(found) : null;
+}
+
+function copyEntry(entry: WorkspaceEntry): WorkspaceEntry {
+  return { ...entry, layout: cloneLayout(entry.layout), expanded: [...entry.expanded],
+    ...(entry.geometry ? { geometry: structuredClone(entry.geometry) } : {}) };
+}
+
+/// L'assetto com'è quando lo si chiede: la scrittura arriva dopo, e intanto i
+/// riquadri veri cambiano.
+function captured(layout: Layout, expanded: string[], activeSpace: string | null, geometry?: ShellGeometry) {
+  return {
+    layout: cloneLayout(persistableLayout(layout)),
+    expanded: [...expanded],
+    activeSpace,
+    ...(geometry ? { geometry: structuredClone(geometry) } : {}),
+    updated: Date.now(),
+  };
 }
 
 /// Salva l’assetto corrente con un nome (F22): il layout reale, non un
 /// riassunto. Nomi duplicati: l’ultimo vince sull’id più vecchio con lo
 /// stesso nome? No — i nomi possono ripetersi, gli id no: la scelta avviene
-/// per nome+data, mai per sovrascrittura silenziosa.
-export function saveWorkspace(
+/// per nome+data, mai per sovrascrittura silenziosa. `null` se non è sul disco.
+export async function saveWorkspace(
   name: string,
   layout: Layout,
   expanded: string[],
   activeSpace: string | null,
   geometry?: ShellGeometry,
-): WorkspaceEntry | null {
-  if (!writable()) return null;
-  const clean = cleanName(name);
-  if (!clean) return null;
-  const entry: WorkspaceEntry = {
-    id: makeId("w"),
-    name: clean,
-    layout: cloneLayout(persistableLayout(layout)),
-    expanded: [...expanded],
-    activeSpace,
-    updated: Date.now(),
-    ...(geometry ? { geometry: structuredClone(geometry) } : {}),
-  };
-  memory.workspaces.push(entry);
-  persist();
-  return { ...entry, layout: cloneLayout(entry.layout), expanded: [...entry.expanded] };
+): Promise<WorkspaceEntry | null> {
+  const [entry] = await saveWorkspaces([{ name, layout, expanded, activeSpace, ...(geometry ? { geometry } : {}) }]) ?? [];
+  return entry ?? null;
+}
+
+/// Salva più assetti con una scrittura sola. `null` se non sono sul disco.
+export async function saveWorkspaces(
+  wanted: readonly { name: string; layout: Layout; expanded: string[]; activeSpace: string | null; geometry?: ShellGeometry }[],
+): Promise<WorkspaceEntry[] | null> {
+  const entries = wanted.flatMap((w): WorkspaceEntry[] => {
+    const name = cleanName(w.name);
+    return name ? [{ id: makeId("w"), name, ...captured(w.layout, w.expanded, w.activeSpace, w.geometry) }] : [];
+  });
+  if (entries.length === 0) return null;
+  return inTurn(openVaultRoot(), (store) => {
+    store.workspaces.push(...entries);
+    return entries.map(copyEntry);
+  });
 }
 
 /// Aggiorna i dati di un workspace esistente con l’assetto corrente.
-export function updateWorkspace(
+export async function updateWorkspace(
   id: string,
   layout: Layout,
   expanded: string[],
   activeSpace: string | null,
   geometry?: ShellGeometry,
-): WorkspaceEntry | null {
-  if (!writable()) return null;
-  let touched = false;
-  memory.workspaces = memory.workspaces.map((w) => {
-    if (w.id !== id) return w;
-    touched = true;
-    return { ...w, layout: cloneLayout(persistableLayout(layout)), expanded: [...expanded], activeSpace,
-      ...(geometry ? { geometry: structuredClone(geometry) } : {}), updated: Date.now() };
+): Promise<WorkspaceEntry | null> {
+  const now = captured(layout, expanded, activeSpace, geometry);
+  return inTurn(openVaultRoot(), (store) => {
+    const entry = store.workspaces.find((w) => w.id === id);
+    return entry ? copyEntry(Object.assign(entry, now)) : null;
   });
-  if (!touched) return null;
-  persist();
-  return getWorkspace(id);
 }
 
-export function renameWorkspace(id: string, name: string): boolean {
-  if (!writable()) return false;
+export async function renameWorkspace(id: string, name: string): Promise<boolean> {
   const clean = cleanName(name);
   if (!clean) return false;
-  let touched = false;
-  memory.workspaces = memory.workspaces.map((w) => {
-    if (w.id !== id) return w;
-    touched = true;
-    return { ...w, name: clean, updated: Date.now() };
-  });
-  if (touched) persist();
-  return touched;
+  return await inTurn(openVaultRoot(), (store) => {
+    const entry = store.workspaces.find((w) => w.id === id);
+    return entry ? !!Object.assign(entry, { name: clean, updated: Date.now() }) : null;
+  }) === true;
 }
 
-export function deleteWorkspace(id: string): boolean {
-  if (!writable()) return false;
-  if (!memory.workspaces.some((w) => w.id === id)) return false;
-  memory.workspaces = memory.workspaces.filter((w) => w.id !== id);
-  persist();
-  return true;
+export async function deleteWorkspace(id: string): Promise<boolean> {
+  return await inTurn(openVaultRoot(), (store) => {
+    const rest = store.workspaces.filter((w) => w.id !== id);
+    if (rest.length === store.workspaces.length) return null;
+    store.workspaces = rest;
+    return true;
+  }) === true;
 }
 
 /// Applica un workspace al layout live con fallback esplicito: i doc che

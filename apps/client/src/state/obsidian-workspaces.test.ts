@@ -14,7 +14,7 @@ vi.mock("./store", async (importOriginal) => ({
     world.reading();
     return saved.get(key) ?? null;
   },
-  writeState: (key: string, value: unknown) => {
+  writeStateStrict: async (key: string, value: unknown) => {
     saved.set(key, JSON.parse(JSON.stringify(value)));
   },
 }));

@@ -18,7 +18,7 @@ import type { CommandSpec, Organization } from "../host/contract";
 import { EXPLORER_SORTS, type ExplorerSort } from "../rules/organizer";
 import { api } from "../host/ipc";
 import { errorText } from "../host/errors";
-import { CoalescingQueue } from "../ui/race";
+import { CoalescingQueue, Queue } from "../ui/race";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
 import { inTime, LEAVE_WAIT_MS } from "./document-session-held";
@@ -535,6 +535,15 @@ export function saveExpanded(asker: Asker = "tree"): boolean {
   return true;
 }
 
+/// Apre `folder` nell'albero alla fine di un gesto cominciato in `visit`
+/// (`vaultVisit()`): se intanto la finestra ha cambiato vault non è più una sua
+/// cartella, anche se l'albero nuovo è già disegnato.
+export function expandAfterGesture(visit: number | null, ...folders: string[]): void {
+  if (visit === null || visit !== vaultVisit()) return;
+  for (const folder of folders) if (folder) state.expanded.add(folder);
+  saveExpanded();
+}
+
 export async function loadActiveSpace(): Promise<void> {
   state.activeSpace = null;
   await activeSpace.open();
@@ -595,6 +604,19 @@ export function trackStateWrite<T>(vault: string | undefined, work: Promise<T>):
   };
   work.then(done, done);
   return work;
+}
+
+/// Le operazioni che leggono e poi scrivono la stessa chiave, una alla volta per
+/// vault: due aggiunte di fila si vedono.
+const turns = new Map<string, Queue>();
+
+/// Mette in fila un'operazione su `key` di `vault`, che la chiusura del vault
+/// aspetta. Per gli elenchi della persona, che si rileggono prima di riscriverli.
+export function inStateTurn<T>(key: string, vault: string | undefined, job: () => Promise<T>): Promise<T> {
+  const id = JSON.stringify([vault ?? "", key]);
+  const queue = turns.get(id) ?? new Queue();
+  turns.set(id, queue);
+  return trackStateWrite(vault, queue.enqueue(job));
 }
 
 /// Le scritture di `vault` ancora senza risposta, una per una.
@@ -697,6 +719,13 @@ let treeOfAnother = false;
 /// non dice niente di questo.
 export function treeOfOpenVault(): boolean {
   return !treeOfAnother;
+}
+
+/// Se un gesto dell'albero cominciato in `visit` (`vaultVisit()`) vale ancora:
+/// la finestra non ha cambiato vault, e le righe sono le sue. Un percorso preso
+/// da un altro vault nominerebbe, qui, il file con lo stesso nome.
+export function treeGestureHolds(visit: number | null): boolean {
+  return visit !== null && visit === vaultVisit() && treeOfOpenVault();
 }
 
 /// L'albero disegna un elenco di `vault`.

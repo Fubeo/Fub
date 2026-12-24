@@ -9,13 +9,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Organization } from "../host/contract";
 
-const box = vi.hoisted(() => ({ read: null as null | (() => Promise<Organization>) }));
+const box = vi.hoisted(() => ({ read: null as null | (() => Promise<Organization>), write: async (): Promise<void> => {} }));
 
-vi.mock("../host/ipc", () => ({ api: {} }));
+vi.mock("../host/ipc", () => ({ api: { setPinned: () => box.write() } }));
 vi.mock("../host/query", () => ({ organizationQuery: () => box.read!() }));
 vi.mock("../ui/notify", () => ({ notify: vi.fn() }));
 
-const { loadOrganization, organizationKnown } = await import("./organization");
+const { loadOrganization, organizationKnown, setPinned } = await import("./organization");
 const { emptyMeta, on, state } = await import("./store");
 
 function organization(pinned: string[]): Organization {
@@ -76,6 +76,23 @@ describe("loadOrganization", () => {
     box.read = async () => organization([]);
     await loadOrganization();
     expect(organizationKnown()).toBe(true);
+    state.vaultRoot = "";
+  });
+});
+
+describe("una scrittura", () => {
+  it("riuscita quando il vault aperto è un altro non si vede in quello nuovo", async () => {
+    let done = (): void => {};
+    box.write = () => new Promise((resolve) => { done = resolve; });
+    state.vaultRoot = "/A";
+    const writing = setPinned("a.md", true);
+    state.vaultRoot = "/B";
+    done();
+    await writing;
+    expect(state.meta.pinned).toEqual([]);
+    box.write = async () => {};
+    await setPinned("b.md", true);
+    expect(state.meta.pinned).toEqual(["b.md"]);
     state.vaultRoot = "";
   });
 });

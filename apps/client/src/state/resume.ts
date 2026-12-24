@@ -39,6 +39,11 @@ const listeners = new Set<(spot: ResumedSpot) => void>();
 
 let resumeMode: ResumeMode = "spot";
 let dirty = false;
+/// I punti del vault sul disco si sono letti: finché non è così non si scrive, o
+/// i pochi di questa sessione coprirebbero tutti gli altri.
+let known = true;
+/// I nomi cambiati prima di aver letto (`null` se il file è sparito).
+let unseen: [from: string, to: string | null][] = [];
 let generation = 0;
 let watchLife: Lifetime | null = null;
 let saveLife: Lifetime | null = null;
@@ -87,6 +92,7 @@ function leaveName(doc: string, point: SurfaceScrollPoint | null): void {
 const names = new FileNames({
   // Il nome nuovo era libero: un punto che portasse già è di un file di prima.
   moved(from, to) {
+    if (!known) unseen.push([from, to]);
     // Il ripristino dal cestino è una rinomina da `.trash/`, dove il file ha un
     // altro nome: il punto è quello che aveva quando è stato cancellato.
     const restored = from.startsWith(".trash/") ? gone.get(to) : undefined;
@@ -97,11 +103,12 @@ const names = new FileNames({
     leaveName(from, null);
     gone.delete(to);
     for (const [paneId, doc] of pendingArrival) if (doc === from) pendingArrival.set(paneId, to);
-    if (had || stale || point) touched();
+    if (had || stale || point || !known) touched();
   },
   removed(id) {
+    if (!known) unseen.push([id, null]);
     leaveName(id, spots.get(id) ?? null);
-    if (spots.delete(id)) touched();
+    if (spots.delete(id) || !known) touched();
   },
 });
 
@@ -186,12 +193,58 @@ export async function flushSpots(): Promise<void> {
   cancelSaveTimer();
   if (!dirty) return;
   dirty = false;
+  // Il vault per nome: mentre se ne apre un altro il corrente dell'host è già quello.
+  const vault = state.vaultRoot;
+  const mine = generation;
+  try {
+    if (known) await trackStateWrite(openVaultRoot(), write(vault));
+    else await trackStateWrite(openVaultRoot(), readLate(vault).then((read) => (read ? write(vault) : undefined)));
+  } catch (error) {
+    // Non scritti: il prossimo salvataggio ci riprova, nello stesso vault.
+    if (mine === generation) dirty = true;
+    throw error;
+  }
+}
+
+function write(vault: string): Promise<void> {
   const payload = {
     v: 1,
     spots: [...spots.entries()].map(([doc, pt]) => [doc, { offset: pt.offset, top: pt.top }]),
   };
-  // Il vault per nome: mentre se ne apre un altro il corrente dell'host è già quello.
-  await trackStateWrite(openVaultRoot(), api.setViewState(RESUME_SPOTS_KEY, payload, ...vaultArg(state.vaultRoot)));
+  return api.setViewState(RESUME_SPOTS_KEY, payload, ...vaultArg(vault));
+}
+
+/// Riprova la lettura che all'apertura non è riuscita, e unisce ciò che trova ai
+/// punti di questa sessione. Falso se non si può ancora scrivere.
+async function readLate(vault: string): Promise<boolean> {
+  const mine = generation;
+  let raw: unknown;
+  try {
+    raw = await api.viewState(RESUME_SPOTS_KEY, ...vaultArg(vault));
+  } catch {
+    if (mine === generation) dirty = true;
+    return false;
+  }
+  if (mine !== generation) return false;
+  if (known) return true;
+  const session = [...spots];
+  spots.clear();
+  readStored(raw);
+  for (const [from, to] of unseen) {
+    const point = spots.get(from);
+    spots.delete(from);
+    if (to === null) continue;
+    spots.delete(to);
+    if (point) spots.set(to, point);
+  }
+  for (const [doc, point] of session) {
+    spots.delete(doc);
+    spots.set(doc, point);
+  }
+  dropOldest(spots);
+  known = true;
+  unseen = [];
+  return true;
 }
 
 export async function loadSpots(): Promise<void> {
@@ -209,12 +262,15 @@ export async function loadSpots(): Promise<void> {
 
   await rereadResumeSetting();
   let raw: unknown = null;
+  let read = true;
   try {
     raw = await api.viewState(RESUME_SPOTS_KEY, ...vaultArg(vault));
   } catch {
-    raw = null;
+    read = false;
   }
   if (mine !== generation) return;
+  known = read;
+  unseen = [];
   readStored(raw);
   names.read();
 }
@@ -331,6 +387,8 @@ export function _resetResumeForTest(mode: ResumeMode = "spot"): void {
   listeners.clear();
   resumeMode = mode;
   dirty = false;
+  known = true;
+  unseen = [];
   generation += 1;
 }
 

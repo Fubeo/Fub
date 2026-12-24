@@ -39,55 +39,53 @@ fermerebbero più. Prima che la finestra ci sia un segnale fa uscire subito.
 Lo stesso segnale ripetuto dopo mezzo secondo ed entro dieci termina subito;
 segnali diversi, o lo stesso nello stesso istante, sono una richiesta sola
 (systemd può mandare SIGTERM e SIGHUP insieme). Una pagina che rifiuta ha una
-ragione, e Fub resta. Una pagina che non c'è più non risponderà: l'host lo sa da
-`web-process-terminated` ed esce, anche se la finestra si chiude con la X. Se
+ragione, e Fub resta. Se la pagina non c'è più, l'host lo sa da
+`web-process-terminated` ed esce, anche quando la finestra si chiude con la X. Se
 dopo 45 secondi la finestra è ancora lì, l'host fa una domanda a cui risponde
-qualunque pagina viva (`eval_with_callback`): con una risposta resta, col
-silenzio per altri 5 secondi esce. Una pagina che non ascoltava ancora (Fub che
-si avvia, una ricarica durante l'attesa) non ha rifiutato: finché la richiesta è
-aperta le si rimanda quando la sua guardia è montata, cioè al primo
-`session_notice`, e i 45 secondi ripartono.
+qualunque pagina viva (`eval_with_callback`): con una risposta resta, col silenzio
+per altri 5 secondi esce. Una pagina che non ascoltava ancora (Fub che si avvia,
+una ricarica durante l'attesa) non ha rifiutato: finché la richiesta è aperta le
+si rimanda quando la sua guardia è montata, cioè al primo `session_notice`, e i 45
+secondi ripartono.
 
 ## Prima si registra, poi si ferma
 
-La sola lettura butta ciò che una superficie tiene ancora per sé (la cella
-aperta di un foglio, il testo che si scrive su un disegno).
-`holdDocumentSurfaces` (`state/hold-surfaces.ts`) chiama `recordHeld` su tutte
-le sessioni, aspetta anche le registrazioni asincrone, ricontrolla, e ferma le
-superfici nello stesso passo sincrono del controllo: un tasto arrivato durante
-l'attesa si registra al giro dopo, e uno arrivato dopo trova gli editor fermi.
-Una registrazione che fallisce, che non risponde entro 15 secondi
-(`HELD_WAIT_MS`; 20 in tutto con i campi, `RECORD_WAIT_MS`, perché la somma con
-le finestre di documento stia sotto i 45 dell'host) o che lascia andare il testo
-senza che la sessione l'abbia avuto rifiuta la chiusura: gli editor non si
-fermano e l'avviso dice di quale documento e perché. Anche il prestito a
-un'altra app registra prima di fermare. Un foglio che
-riceve la sola lettura senza questo giro (una cancellazione che aspetta la
+La sola lettura butta ciò che una superficie tiene ancora per sé (la cella aperta
+di un foglio, il testo che si scrive su un disegno). `holdDocumentSurfaces`
+(`state/hold-surfaces.ts`) chiama `recordHeld` su tutte le sessioni, aspetta anche
+le registrazioni asincrone, ricontrolla, e nello stesso passo sincrono ferma le
+superfici: un tasto arrivato durante l'attesa si registra al giro dopo, uno
+arrivato più tardi trova gli editor fermi. Una registrazione che fallisce, che non
+risponde entro 15 secondi (`HELD_WAIT_MS`; 20 in tutto con i campi,
+`RECORD_WAIT_MS`, perché la somma con le finestre di documento stia sotto i 45
+dell'host) o che lascia andare il testo senza che la sessione l'abbia avuto
+rifiuta la chiusura: gli editor non si fermano e l'avviso dice di quale documento
+e perché. Anche il prestito a un'altra app registra prima di fermare. Un foglio
+che riceve la sola lettura senza questo giro (una cancellazione che aspetta la
 risposta) registra da sé la cella aperta, poi si ferma; un testo rifiutato lo
-riporta nell'avviso. `commitPending` rifiuta con la ragione
-se il testo non entra, e dà `"nothing"` se non c'era niente da scrivere (un
-testo battuto e poi tolto) o se la sessione ha già tutto: quello non ferma
-nessuno. Un foglio mostra una cella prima che l'host la accetti, e a un rifiuto
-rimette il giornale di prima: la sessione vede due modifiche accettate, quindi
-il rifiuto lo dice `commitPending` di `editors/core/grid-mount.ts`, da
-`refusal()` del motore: conta le sole scritture non entrate, non gli altri
-avvisi del foglio.
+riporta nell'avviso. `commitPending` rifiuta con la ragione se il testo non entra,
+e dà `"nothing"`, che non ferma nessuno, se non c'era niente da scrivere (un testo
+battuto e poi tolto) o la sessione ha già tutto. Un foglio mostra una cella prima
+che l'host la accetti, e a un rifiuto rimette il giornale di prima: la sessione
+vede due modifiche accettate, quindi il rifiuto lo dice `commitPending` di
+`editors/core/grid-mount.ts`, da `refusal()` del motore: conta le sole scritture
+non entrate, non gli altri avvisi del foglio.
 
 Ciò che è confermato ma non ancora accettato dall'host è un'altra cosa: una
 **scrittura in viaggio** (`inFlight` della superficie). In un foglio sono la
 formula, la cella di un foglio con comandi e il comando che cambia la cartella,
 finché l'host non risponde, anche mentre una riapertura dopo un salvataggio li
 riscrive; un valore che è già nel giornale della sessione no. Non sono testo
-tenuto: `holdsText()`, la bozza e chi legge il disco non le guardano. Le
-guardano soltanto chi salva o chiude, che le aspetta e riceve la ragione di un
-rifiuto (anche di una riapertura fallita prima), e `beforeunload`, che chiede
-conferma. Una formula confermata che il motore sta ancora provando non è partita:
-è testo tenuto, con ciò che si è premuto dopo. Una formula che non si legge resta
-aperta nella sua cella col suo testo, anche se si chiude senza aver dato Invio:
-non è un silenzio, la chiusura si rifiuta ogni volta e l'avviso dice Esc per
-lasciarla ([Grid Editor](../product/grid-editor.md)). Se intanto il foglio va da
-parte e torna, la sessione lo risà appena la superficie si riattacca
-(`watchPending` avvisa subito di ciò che è già tenuto).
+tenuto: `holdsText()`, la bozza e chi legge il disco non le guardano. Le guardano
+soltanto chi salva o chiude, che le aspetta e riceve la ragione di un rifiuto
+(anche di una riapertura fallita prima), e `beforeunload`, che chiede. Una formula
+confermata che il motore sta ancora provando non è partita: è testo tenuto, con
+ciò che si è premuto dopo. Una formula che non si legge resta aperta nella sua
+cella col suo testo, anche se si chiude senza aver dato Invio: non è un silenzio,
+quindi la chiusura si rifiuta ogni volta e l'avviso dice Esc per lasciarla ([Grid
+Editor](../product/grid-editor.md)). Se intanto il foglio va da parte e torna, la
+sessione lo risà appena la superficie si riattacca (`watchPending` avvisa subito
+di ciò che è già tenuto).
 
 Ciò che si è premuto mentre un salto aspetta il motore ha il limite della sua
 coda (10 secondi senza un passo, `HELD_WAIT` in `editors/grid/engine-leap.ts`),
@@ -112,17 +110,16 @@ sé per portarle avanti. Cambiando vault, un documento lasciato in bozza si dice
 in bozza, non perso. Un valore che allo scadere è già nel
 giornale non manca a nessuno: si salva e si esce.
 
-Anche un documento Word ha le sue scritture in viaggio, tenute dalla sessione
-del pacchetto e non dalla superficie, così valgono anche dopo che il riquadro si
-è chiuso: i comandi dati e non ancora eseguiti dal motore, i byte che il motore
-sta preparando, la riapertura dopo un guasto. Finché ce ne sono il documento non
-si dice salvato e la ricarica chiede. Un motore che tace vale come un host che
-tace: la prima chiusura lo dice, la seconda esce. Un disco lento non è un motore
-che tace: registrare chiede al motore solo i byte, e chi salva aspetta l'host
-come per gli altri testi. Un motore caduto con delle
-modifiche che non sono tornate, anche se il documento non si è più riaperto,
-ferma una chiusura sola, con la ragione
-([Documenti nel client](documenti-nel-client.md#la-sessione-del-pacchetto)).
+Anche un documento Word ha le sue scritture in viaggio, tenute dalla sessione del
+pacchetto e non dalla superficie, così valgono anche dopo che il riquadro si è
+chiuso: i comandi dati e non ancora eseguiti dal motore, i byte che il motore sta
+preparando, la riapertura dopo un guasto. Finché ce ne sono il documento non si
+dice salvato e la ricarica chiede. Un motore che tace vale come un host che tace:
+la prima chiusura lo dice, la seconda esce. Un disco lento non è un motore che
+tace: registrare chiede al motore solo i byte, e chi salva aspetta l'host come per
+gli altri testi. Un motore caduto con modifiche non tornate, anche se il documento
+non si è più riaperto, ferma una chiusura sola, con la ragione ([Documenti nel
+client](documenti-nel-client.md#la-sessione-del-pacchetto)).
 
 Una ragione detta con una chiave del catalogo si traduce, e una che il
 catalogo non ha diventa la frase generale.
@@ -165,17 +162,18 @@ disegno col motore), e da lì non conta più.
 | L'eliminazione fallisce | ciò che era in viaggio entra lo stesso |
 | Il file sparisce da fuori | si aspettano fino a 2 secondi prima della bozza e dell'avviso, che dice se l'ultima modifica non c'è |
 
-Un testo che non entra o è davanti a chi scrive (nella sua cella, o nella
-striscia del foglio) o lo ridice un avviso, col testo, una volta. Lo decide un
-posto solo, `Leaving` (`state/document-session-held.ts`), per i riquadri e per le
-schede della lavagna: ascolta i rifiuti della superficie (`watchRefused`) da
-quando se ne va a quando torna davanti, e non guarda se la sua linguetta c'è
-ancora. Chi mette via il foglio spesso lo fa registrare prima, quindi il motore
-passa anche i rifiuti degli ultimi secondi (`UNREAD_MS`): la striscia è sparita col
-foglio, e nessuno l'ha letta. Una superficie che non sa avvisare (un disegno) dà
-soltanto la ragione: la sessione la fa registrare con `commitBuffer`, che tiene il
-rifiuto per `Leaving` anche quando è arrivato a chi salvava. Che cosa sarà di una superficie da parte lo dice uno stato
-solo (`ParkedFate`): resta, finisce e si smonta, o finisce e non torna.
+Un testo che non entra o è davanti a chi scrive (nella sua cella, o nella striscia
+del foglio) o lo ridice un avviso, col testo, una volta. Lo decide un posto solo,
+`Leaving` (`state/document-session-held.ts`), per i riquadri e per le schede della
+lavagna: ascolta i rifiuti della superficie (`watchRefused`) da quando se ne va a
+quando torna davanti, e non guarda se la sua linguetta c'è ancora. Chi mette via
+il foglio spesso lo fa registrare prima, quindi il motore passa anche i rifiuti
+degli ultimi secondi (`UNREAD_MS`), spariti con la striscia prima che qualcuno li
+leggesse. Una superficie che non sa avvisare (un disegno) dà soltanto la ragione:
+la sessione la fa registrare con `commitBuffer`, che tiene il rifiuto per
+`Leaving` anche quando è arrivato a chi salvava. Il destino di una superficie da
+parte è uno stato solo (`ParkedFate`): resta, finisce e si smonta, o finisce e non
+torna.
 
 Il nome del file mostrato sta soltanto nella scheda del riquadro (`shown`), e le
 rinomine lo cambiano subito, anche due di fila prima di un ridisegno. Se la
@@ -207,19 +205,19 @@ subito.
 
 ## I campi aperti
 
-Un campo che scrive fuori dal testo della sua superficie (il foglietto di un
-PDF, la cella di una Base, la cartella nuova nell'albero, il titolo e il valore in
-riga di una proprietà) si dichiara con `declareField` (`state/open-fields.ts`):
-dice se tiene del testo, e lo scrive aspettando la fine. `holdDocumentSurfaces` li fa scrivere dopo le
-superfici; poi toglie il fuoco al campo attivo, come un clic fuori, e
-ricontrolla. Un rifiuto (un conflitto, un nome già preso, il disco pieno) ferma
-la chiusura con la ragione, il testo resta nel campo e il fuoco torna; l'avviso
-dice anche come uscirne, con Esc che lascia il testo di prima. Un campo che dopo
-una scrittura riuscita tiene ancora lo stesso testo non si riscrive nella stessa
-chiusura: si resta e si dice, perché ripetere può voler dire altro (una rinomina
-sposterebbe il file due volte). Lo svuotamento di chi cambia vault è uno solo
-(`leave` in `state/vault-session.ts`), e la demo passa da lì. Un campo nuovo che
-tiene testo e scrive chiudendosi va dichiarato qui.
+Un campo che scrive fuori dal testo della sua superficie (il foglietto di un PDF,
+la cella di una Base, la cartella nuova nell'albero, il titolo e il valore in riga
+di una proprietà) si dichiara con `declareField` (`state/open-fields.ts`): dice se
+tiene del testo, e lo scrive aspettando la fine. `holdDocumentSurfaces` fa
+scrivere i campi dopo le superfici, toglie il fuoco a quello attivo, come un clic
+fuori, e ricontrolla. Un rifiuto (un conflitto, un nome già preso, il disco pieno)
+ferma la chiusura con la ragione, il testo resta nel campo e il fuoco torna;
+l'avviso dice anche come uscirne, con Esc che lascia il testo di prima. Un campo
+che dopo una scrittura riuscita tiene ancora lo stesso testo non si riscrive nella
+stessa chiusura: si resta e si dice, perché ripetere può voler dire altro (una
+rinomina sposterebbe il file due volte). Lo svuotamento di chi cambia vault è uno
+solo (`leave` in `state/vault-session.ts`), e la demo passa da lì. Un campo nuovo
+che tiene testo e scrive chiudendosi va dichiarato qui.
 
 I campi dei pannelli del disegno scrivono uscendone, e li conferma il fuoco tolto
 da chi chiude. Uno che tiene un valore rifiutato (un numero che non si legge,
@@ -236,21 +234,21 @@ risponde vale la regola delle superfici, in un posto solo per ogni campo
 dichiarato (`commitFields`): la prima chiusura lo dice, la seconda aspetta poco ed
 esce. `mark` distingue una scrittura dalla prossima, che ha il suo tempo.
 
-Per un campo in cui si scrive decide che cosa farebbe un clic fuori. Se lo
-scrive, chi chiude lo fa scrivere. Se non lo scrive, perché serve un gesto (inviare,
+Per un campo in cui si scrive decide che cosa farebbe un clic fuori. Se lo scrive,
+chi chiude lo fa scrivere. Se non lo scrive, perché serve un gesto (inviare,
 confermare), il campo si dichiara con `declareUnsent`, nello stesso file: la
 chiusura non fa quel gesto al posto di chi scrive. Si ferma ogni volta che il
 testo è ancora lì, dice se manca l'invio o la conferma e che Esc lo lascia, e
 riporta il fuoco nel campo. Un campo vuoto, col testo di prima o non più nella
-pagina non ferma niente. Se il riquadro si chiude ma il suo testo resta tenuto
-da parte (la risposta a un commento), lo dichiara `declareKept`: ferma allo
-stesso modo, e riapre il riquadro col testo nel campo. Sono così la risposta e il primo messaggio di un
-commento, in una nota e in un documento Word; la nota di un disegno e la barra
-che descrive un'immagine; i riquadri di data, elenco, copertina, sottopagina,
-scadenza, promemoria e collegamento di una nota; il modulo del link di un
-documento Word; il nome del vault, il titolo sopra
-la nota e la corsia nuova di una bacheca. Per data ed elenco un valore cambiato
-sotto è la ragione del rifiuto.
+pagina non ferma niente. Se il riquadro si chiude ma il suo testo resta tenuto da
+parte (la risposta a un commento), lo dichiara `declareKept`: ferma allo stesso
+modo, e riapre il riquadro col testo nel campo. Sono così la risposta e il primo
+messaggio di un commento, in una nota e in un documento Word; la nota di un
+disegno e la barra che descrive un'immagine; i riquadri di data, elenco,
+copertina, sottopagina, scadenza, promemoria e collegamento di una nota; il modulo
+del link di un documento Word; il nome del vault, il titolo sopra la nota e la
+corsia nuova di una bacheca. Per data ed elenco un valore cambiato sotto è la
+ragione del rifiuto.
 
 Una finestra di dialogo lo dice da sé, in un punto solo (`kit/typed.ts`, da
 `openDialog` e `openFrame`): ferma chi chiude finché un suo campo ha un testo
@@ -261,45 +259,10 @@ quindi lo chiede con `typed` (il filtro e il nome di una proprietà nelle Basi, 
 stile Word, la proprietà nuova o rinominata di una nota, l'immagine, la risposta
 nella scheda di un commento dei fogli).
 
-Le Impostazioni stanno in una linguetta che si smonta anche solo passando dietro
-un'altra, e WebKit, tolto dalla pagina un campo col fuoco, non manda il suo
-`change`. `panels/settings-held.ts` tiene allora un registro del testo non
-salvato, una voce per campo, fuori dalla pagina: un ridisegno, un cambio di
-pagina, la ricerca e la linguetta che si smonta non lo toccano, e una voce
-finisce solo quando il testo è salvato, chi scrive lo lascia o un avviso lo
-ridice. Smontandola la linguetta scrive il testo battuto; se il valore non va o
-l'host rifiuta, anche prima e sotto la riga, l'avviso riporta ciò che c'era
-scritto; riaprendola il campo mostra il valore salvato, con sotto il motivo e il
-testo provato. Ciò che si batte mentre una scrittura è in volo resta nel campo al suo
-esito. Le scritture delle righe, una fila per chiave, stanno in
-`panels/settings-writes.ts`; ognuna ha il suo biglietto (`Flight`), con cui il
-registro sa di quale testo parla un esito.
-
-Esc lascia il testo, sempre: sopra uno in viaggio torna a quello, e di nuovo al
-valore salvato. Un altro gesto riuscito sulla stessa voce («Azzera», «Ripristina
-gruppo», un profilo applicato) la chiude: chi scrive ha scelto. Se invece il
-valore di un testo rifiutato cambia da fuori, il testo torna nel campo e la riga
-dice che il valore salvato è cambiato. I tasti del Disegno completo stanno in un
-valore solo: si scrivono in fila, ognuno sopra il valore appena riletto.
-
-Chi chiude trova una dichiarazione per voce, e una per ogni riga con una scrittura
-in volo senza testo: l'host che tace e la seconda chiusura seguono la regola di
-sopra, uguale per tutti. Alle Impostazioni resta solo di riportare il testo dove si
-può correggere: riaprono la linguetta sulla sua pagina, senza la ricerca, col testo
-e il fuoco nel campo, una pagina alla volta (con più testi il fuoco va al primo).
-Un rifiuto che arriva quando chi chiudeva ha già rinunciato si dice da sé, e non
-sposta il fuoco.
-
-Un campo che aspetta un gesto (`data-needs-confirm`: una cartella o un sito da
-aggiungere, i frammenti CSS, il nome e il JSON di un profilo) ferma ogni volta,
-come quelli di `declareUnsent`; non passa da lì perché il suo testo vale anche
-quando il campo non è nella pagina. Dove Esc non arriva c'è un'uscita: un testo il
-cui campo è spento o sparito si ridice nell'avviso e finisce, e uno in una riga
-spenta che aspetta l'host segue la sua scrittura. Un campo nuovo delle
-Impostazioni con un pulsante suo porta quell'attributo, e il pulsante passa da
-`writeRow` o `confirmText`. Col vault se ne va anche il registro: un avviso ridice
-i testi non scritti e le scritture ancora in fila, che non partono più, e poi
-l'errore di una partita prima. Le righe del vault nuovo non ne sanno niente.
+Le Impostazioni tengono il testo non salvato in un registro fuori dalla pagina,
+una dichiarazione per voce, con la stessa regola per l'host che tace e la
+seconda chiusura: [I valori delle
+impostazioni](setting-values.md#il-testo-non-salvato).
 
 La finestra non ha la cornice del sistema: la X è nella pagina. Per i riquadri a
 comparsa i pulsanti della finestra (`.window-controls`) non sono «fuori»
@@ -333,15 +296,15 @@ cambiato nome, e rende -1 se non c'è più. Chi prima del cambio deve salvare
 (`openDocument`, `applyShellLayout`) chiede con `mayLeave` e richiede subito prima
 di cambiare, perché mentre salvava si può aver scritto. Una disposizione caricata
 lascia andare i documenti vecchi soltanto dopo il cambio: se la seconda domanda
-dice no, niente se n'è già andato. Un'altra modalità della stessa scheda non cambia la disposizione e chiede con
-`leavesShown`.
+dice no, niente se n'è già andato. Un'altra modalità della stessa scheda non
+cambia la disposizione, e chiede con `leavesShown`.
 
 Dove sta un campo lo dice lui (`at`): conta il posto e non il documento, che può
-essere aperto anche altrove, e una finestra o un riquadro contano per la scheda
-da cui sono nati (`belongsTo`, `kit/layers.ts`). Senza `at` un campo non è di
-nessuna scheda: è così solo per le Impostazioni, che tengono il testo anche a
-linguetta chiusa e lo scrivono, lo dicono o lo rimettono nel campo. La loro
-linguetta si chiude, e a fermarsi è chi chiude Fub. Ogni altro campo dichiara `at`
+essere aperto anche altrove, e una finestra o un riquadro contano per la scheda da
+cui sono nati (`belongsTo`, `kit/layers.ts`). Senza `at` un campo non è di nessuna
+scheda: è così solo per le Impostazioni, che tengono il testo anche a linguetta
+chiusa e lo scrivono, lo dicono o lo rimettono nel campo. La loro linguetta si
+chiude, e a fermarsi è chi chiude Fub. Ogni altro campo dichiara `at`
 (`state/open-fields-at.guard.test.ts`).
 
 Un campo che perdendo il fuoco lascia il suo testo (il titolo) l'avrebbe già perso
@@ -351,7 +314,7 @@ fuoco, tolti i campi in cui si scrive, il contenuto dei riquadri e ciò che sta
 sopra la pagina, senza un elenco di pulsanti da tenere aggiornato. Riaprire la
 nota che già si vede non la porta via, ma sposterebbe il fuoco: anche lì il campo
 in cui si scrive lo tiene (`leavesFocused`). Un clic altrove, nella nota per
-esempio, lascia il nome di prima come sempre.
+esempio, lascia il nome di prima.
 
 Un **comando** che porta il fuoco in un altro riquadro non è un clic altrove:
 dividere, aprire accanto, andare al riquadro vicino o alla zona dopo, una scheda
@@ -395,10 +358,10 @@ clic **si consuma**: lasciato passare aprirebbe un altro riquadro o cambierebbe
 scheda, e il testo si perderebbe lo stesso. Un clic dentro una finestra aperta
 sopra, o sul suo velo, non è «fuori»: è di quella finestra. Il nome del vault, che
 non è in un riquadro, segue la stessa regola. Esc e «Annulla» lasciano il testo
-subito, senza domande. Senza testo battuto il clic chiude e arriva dove doveva.
-Lo stesso per la tastiera (`keepsFocus`): il fuoco portato via torna nel campo, e
-Tab o Maiusc+Tab dal capo del riquadro resta e ripete l'avviso, che si annuncia.
-Non è una trappola, perché Esc esce sempre: lo prova `bench:a11y`.
+subito, senza domande. Senza testo battuto il clic chiude e arriva dove doveva. Lo
+stesso per la tastiera (`keepsFocus`): il fuoco portato via torna nel campo, e Tab
+o Maiusc+Tab dal capo del riquadro resta e ripete l'avviso, che si annuncia. Non è
+una trappola, perché Esc esce sempre: lo prova `bench:a11y`.
 
 L'avviso, qui e quando una chiusura si ferma, si legge mentre si scrive: sta sopra
 il velo e, se coprirebbe il campo o la sua finestra, scende in fondo
@@ -416,6 +379,17 @@ Gli altri modi in cui un riquadro si chiude (`PopoverCloseReason`):
 | `lifetime` (si smonta la superficie) | si ferma prima, dalla domanda di chi chiude la scheda; ciò che non chiede lo smonta |
 | `manual` | lo decide chi l'ha aperto, dopo il gesto. Nel vassoio un altro riquadro non prende il posto di uno che tiene del testo |
 
+## La scrittura dopo la chiusura
+
+Una sessione chiusa mentre scrive finisce da sola, col suo ultimo testo, ma solo
+sul file che conosceva: la revisione da cui il testo discende o quella vista a
+«Mantieni il mio testo». Se è cambiato, sparito o illeggibile, il testo va in
+bozza, e la bozza di un file che c'era ha sempre una base: senza, il recupero
+rifarebbe un file cancellato. Chi riapre il documento, e il recupero delle bozze,
+la aspettano al più `LEAVE_WAIT_MS`. Oltre, il documento è della sessione nuova:
+la chiusa non scrive più né file né bozza, e lo dice (`save-failed` con `left`).
+La regola sta in `ClosedWrites` (`state/document-session-parts.ts`).
+
 ## La ricarica chiede, non aspetta
 
 Un campo che scrive quando perde il fuoco (l'ispettore di una lavagna, il titolo
@@ -426,9 +400,9 @@ che è già nella bozza, resta aperta.
 
 Una pagina che si ricarica non aspetta le promesse, quindi una bozza partita in
 quel momento può non arrivare: finché la copia manca si chiede. Le bozze partono
-comunque subito, perché mentre la domanda è aperta di solito finiscono. Il testo
-tenuto da una superficie che non sa dirlo (`pendingText` nullo: il testo su un
-disegno SVG, una formula) non è nella bozza, e per lui si chiede sempre.
+comunque subito: a domanda aperta di solito finiscono. Il testo tenuto da una
+superficie che non sa dirlo (`pendingText` nullo: il testo su un disegno SVG, una
+formula) non è nella bozza, e per lui si chiede sempre.
 
 La ricarica che segue la chiusura del vault è voluta e non chiede
 (`expectReload` in `state/hold-surfaces.ts`): l'host ha già lasciato quel vault,
