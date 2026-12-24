@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { EditorState } from "@codemirror/state";
+import { type ChangeSpec, EditorState } from "@codemirror/state";
 import { parsed } from "../test-support";
 import { markdownGrammar } from "../grammar";
 import { blockModel } from "./model";
@@ -64,7 +64,13 @@ function expectTrueSlots(doc: string, text: string): void {
 
 /// Dove sta, nel documento nuovo, la riga che cominciava in `pos`.
 function realTop(state: EditorState, next: EditorState, spec: { changes?: unknown; origin(pos: number): number | null }, pos: number): number | null {
-  const { from, to } = spec.changes as { from: number; to: number };
+  // La finestra riscritta, con le righe vuote delle giunture.
+  let from = state.doc.length;
+  let to = 0;
+  state.changes(spec.changes as ChangeSpec).iterChangedRanges((fromA, toA) => {
+    from = Math.min(from, fromA);
+    to = Math.max(to, toA);
+  });
   if (pos < from) return lineTop(next, pos);
   if (pos > to) return lineTop(next, pos + (next.doc.length - state.doc.length));
   for (let at = from; at <= from + (next.doc.length - state.doc.length) + (to - from); at++) {
@@ -94,6 +100,18 @@ describe("il posto alto quanto il rilascio", () => {
       // Soltanto i fratelli di primo livello: le voci si muovono nel loro elenco.
       if (blocks[first]!.parent < 0) expectTrueSlots(doc, text);
     }
+  });
+
+  it("conta la riga vuota che tiene staccati due vicini, intorno al blocco e nel buco", () => {
+    // Un elenco numerato che arriva sotto un punto, un titolo che se ne va da
+    // in mezzo a due paragrafi, un titolo sottolineato sotto del testo.
+    expectTrueSlots("- x\n- y\n1. a\n2. b", "- x");
+    expectTrueSlots("Uno\n# T\nDue\n\nFine", "# T");
+    expectTrueSlots("# T\nSotto\n\n- x\n1. a", "- x");
+    expectTrueSlots("Uno\n# T\nDue\n===\n\nFine", "# T");
+    // Il buco si vede già alla presa: i due paragrafi restano due.
+    const { geo } = grab(stateOf("Uno\n# T\nDue\n\nFine"), "# T");
+    expect(geo.gap).toBe(-LINE);
   });
 });
 

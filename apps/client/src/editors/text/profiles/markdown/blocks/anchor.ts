@@ -8,9 +8,8 @@ import { type ChangeSpec, type EditorState } from "@codemirror/state";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block, type BlockKind } from "./model";
 import { subtreeEnd } from "./model";
+import { ID_AT_END, LONE_ID_LINE } from "../../../../core/section-anchor";
 
-const ID_AT_END = /(?:^|[ \t])\^([A-Za-z0-9-]+)[ \t]*$/;
-const LONE = /^\^([A-Za-z0-9-]+)[ \t]*$/;
 const ATX = /^\s{0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 
 /// Le specie che hanno una coda di testo dove scrivere l'id.
@@ -23,12 +22,15 @@ export interface BlockAnchor {
   readonly changes: ChangeSpec | null;
 }
 
-/// L'ultima riga del contenuto proprio del blocco, figli esclusi.
+/// L'ultima riga scritta del contenuto proprio del blocco, figli esclusi: fra
+/// il testo di una voce e le sue sottovoci ci possono stare righe vuote.
 function ownLastLine(state: EditorState, blocks: readonly Block[], index: number) {
   const block = blocks[index]!;
   const end = subtreeEnd(blocks, index);
   const to = end > index + 1 ? Math.max(block.from, blocks[index + 1]!.from - 1) : block.to;
-  return state.doc.lineAt(to);
+  let line = state.doc.lineAt(to);
+  while (line.from > block.from && line.text.trim() === "") line = state.doc.line(line.number - 1);
+  return line;
 }
 
 /// Un id nuovo, che nella nota non c'è ancora.
@@ -57,7 +59,7 @@ export function blockAnchor(state: EditorState, blocks: readonly Block[], index:
   }
   // Il `^id` su una riga sua, attaccato al blocco dal modello.
   const tail = state.doc.lineAt(block.to);
-  const lone = LONE.exec(tail.text);
+  const lone = LONE_ID_LINE.exec(tail.text);
   if (lone && tail.from > block.from) return { fragment: `^${lone[1]}`, changes: null };
   const id = freshId(state, random);
   // Attaccato alla riga dopo aprirebbe il suo paragrafo, e non sarebbe più un

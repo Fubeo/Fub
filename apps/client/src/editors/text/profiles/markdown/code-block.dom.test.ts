@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { EditorState, Prec } from "@codemirror/state";
+import { Compartment, EditorState, Prec, StateEffect } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "./grammar";
 import { livePreview } from "./livepreview";
@@ -219,5 +219,32 @@ describe("con le altre politiche", () => {
     mount(SOURCE, 0, "riga");
     expect(text()).toContain("```rust");
     expect(document.querySelector(".cm-fub-code-header")).toBeNull();
+  });
+});
+
+describe("l'elenco dei linguaggi mentre la nota cambia", () => {
+  const openList = (view: EditorView) => {
+    view.dom.querySelector<HTMLElement>(".cm-fub-code-lang")!.click();
+    const rows = [...document.querySelectorAll<HTMLElement>("[role=option]")];
+    return rows.find((row) => row.textContent?.includes("Python"))!;
+  };
+
+  it("scrive nel suo blocco anche se il testo prima è cresciuto", () => {
+    const view = mount(`${SOURCE}\n\n\`\`\`js\nb\n\`\`\``, SOURCE.indexOf("fn"));
+    const python = openList(view);
+    view.dispatch({ changes: { from: 0, insert: "Una riga arrivata da un altro riquadro\n\n" } });
+    python.click();
+    expect(view.state.doc.toString()).toContain("```python\nfn main() {}");
+    expect(view.state.doc.toString()).toContain("```js\nb");
+  });
+
+  it("in sola lettura non scrive", () => {
+    const lock = new Compartment();
+    const view = mount(SOURCE, SOURCE.indexOf("fn"));
+    view.dispatch({ effects: StateEffect.appendConfig.of(lock.of([])) });
+    const python = openList(view);
+    view.dispatch({ effects: lock.reconfigure(EditorState.readOnly.of(true)) });
+    python.click();
+    expect(view.state.doc.toString()).toBe(SOURCE);
   });
 });

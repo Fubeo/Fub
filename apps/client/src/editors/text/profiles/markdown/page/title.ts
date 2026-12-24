@@ -10,6 +10,7 @@
 // Lettura (`header.ts`, `mountReadingHeader`), che lo nasconde nella resa; e
 // la rinomina dal titolo del foglio (`shells/scrittoio/sheets/title-rename.ts`)
 // attraverso `retitleIn`.
+import { ID_AT_END } from "../../../../core/section-anchor";
 
 /// Ciò che la regola legge di un documento: le righe, come le dà il `Text` di
 /// CodeMirror (che le soddisfa così com'è).
@@ -56,7 +57,7 @@ export function titleKey(text: string): string {
     // (`^blocco`) non si leggono.
     .replace(/%%.*?%%/g, "")
     .replace(/<!--.*?-->/g, "")
-    .replace(/(?:^|[ \t]+)\^[A-Za-z0-9-]+[ \t]*$/, "")
+    .replace(ID_AT_END, "")
     // `~~barrato~~` e `==evidenziato==`: conta il testo.
     .replace(/~~(.+?)~~/g, "$1")
     .replace(/==(.+?)==/g, "$1")

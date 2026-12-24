@@ -21,14 +21,24 @@ export interface TextSpan {
   readonly to: number;
 }
 
-const BLOCK_ID = /^[\p{L}\p{N}_-]+$/u;
+/// Un carattere di un id di blocco, come `valid_anchor` in
+/// `fub-abi/src/model.rs`: lettere e cifre di ogni scrittura, `-` e `_`. Lo
+/// scrivono con questo tutte le espressioni che cercano un `^id` (flag `u`).
+export const ANCHOR_CHAR = "[\\p{Alphabetic}\\p{N}_-]";
+/// L'id in coda a una riga di testo, o da solo su una riga rientrata: il
+/// gruppo è l'id, il tratto trovato comincia dallo spazio che lo stacca.
+export const ID_AT_END = new RegExp(`(?:^|[ \\t])\\^(${ANCHOR_CHAR}+)[ \\t]*$`, "u");
+/// Una riga che è soltanto un id, dal primo carattere.
+export const LONE_ID_LINE = new RegExp(`^\\^(${ANCHOR_CHAR}+)[ \\t]*$`, "u");
+
+const BLOCK_ID = new RegExp(`^${ANCHOR_CHAR}+$`, "u");
 const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
 /// Un recinto di apici non ha altri apici sulla riga: con quelli è codice nel testo.
 const FENCE = /^ {0,3}(`{3,}(?![^\n]*`)|~{3,})/;
 const LIST_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
-const TRAILING_ID = /[ \t]\^([\p{L}\p{N}_-]+)[ \t]*$/u;
-const LONE_ID = /^[ \t]*\^([\p{L}\p{N}_-]+)[ \t]*$/u;
+const TRAILING_ID = new RegExp(`[ \\t]\\^(${ANCHOR_CHAR}+)[ \\t]*$`, "u");
+const LONE_ID = new RegExp(`^[ \\t]*\\^(${ANCHOR_CHAR}+)[ \\t]*$`, "u");
 
 /// Legge un'àncora come la scrive un link: `#Titolo`, `#^id`, o le stesse
 /// senza il `#`. `null` per un'àncora vuota o un id che non è un id (lettere,

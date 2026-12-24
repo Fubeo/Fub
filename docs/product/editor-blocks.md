@@ -38,6 +38,17 @@ una nota a piè di pagina. Una voce di elenco è un blocco a sé, con le sue
 sottovoci come figli. Un `^id` scritto su una riga sua, sotto un blocco, fa
 parte di quel blocco e si sposta con lui.
 
+Dentro una voce può esserci anche testo che non è un blocco a sé, come un
+paragrafo fra due sottovoci. Un gesto sui blocchi (eliminare, tagliare,
+spostare, duplicare, copiare) prende **soltanto il testo dei blocchi scelti** e
+le righe vuote fra loro: quel testo resta al suo posto. Con in mezzo del testo
+così, «Sposta in…» per più blocchi non si offre (`blocks/pieces.ts`).
+Vale per ogni tasto che cancella e per il menu del tasto destro.
+
+I blocchi che il gesto non tocca restano della loro specie: dove due vicini
+nuovi si leggerebbero come uno solo (un `2.` sotto un paragrafo, del testo
+sotto un punto) si aggiunge una riga vuota, soltanto lì (`blocks/seams.ts`).
+
 Che cosa scrivono nel file colori, ripiegabili, colonne, indice, persone e
 date lo dice [Colori, colonne, persone e date](editor-note-extras.md); la
 testata della pagina sta nella [sua pagina](editor-header.md), i segnalibri web
@@ -69,7 +80,8 @@ link e il blocco sincronizzato sul blocco della maniglia. Ha:
 - **Trasforma in…**: paragrafo, titoli, elenchi, elenco di attività, citazione,
   riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni; un titolo che
   prende più righe le unisce con uno spazio, e le sottovoci restano blocchi
-  sotto. Una tabella non si trasforma;
+  sotto. Una tabella non si trasforma, e un blocco che è già di quel genere
+  resta com'è, con la sua spunta o il suo linguaggio;
 - **Colore ▸**, il testo e il fondo coi nove [colori](editor-note-extras.md#i-colori);
 - **Commenta** (Ctrl Alt M), sui blocchi di testo: apre il campo del commento
   sul blocco intero, come la scorciatoia;
@@ -167,7 +179,7 @@ un margine che esce sposta le righe dopo e il velo. Righe scritte con un solo a
 capo (Maiusc+Invio) sono un paragrafo solo, come in Markdown, e Esc le sceglie
 insieme.
 Shift+↑/↓ allarga ai fratelli, ↑/↓
-passano al blocco vicino, Canc e Backspace eliminano i blocchi con le loro righe
+passano al blocco vicino, mai al frontmatter, Canc e Backspace eliminano i blocchi con le loro righe
 vuote e l'avviso «Eliminato: Testo.» (o «Eliminati N blocchi.») offre
 «Annulla», che rimette il testo anche dopo altre modifiche (`undo-offer.ts`);
 tagliare non ha l'avviso, il testo è negli appunti. Mod+D duplica, Invio ed Esc tornano al testo;

@@ -321,3 +321,18 @@ describe("il frontmatter in Live", () => {
     view.destroy();
   });
 });
+
+describe("più cursori col primo davanti al frontmatter", () => {
+  it("ogni cursore scrive il suo testo, e la testata resta la prima riga", () => {
+    const doc = "---\ntitle: Nota\n---\nTesto";
+    const state = EditorState.create({
+      doc,
+      selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(doc.length)], 1),
+      extensions: [EditorState.allowMultipleSelections.of(true), propertiesDisplay.of("visible"), propertiesExtension()],
+    });
+    const next = state.update(state.replaceSelection("X"), { userEvent: "input.type" }).state;
+    expect(next.doc.toString()).toBe("---\ntitle: Nota\n---\nXTestoX");
+    const head = next.doc.toString().indexOf("XTesto") + 1;
+    expect(next.selection.ranges.map((range) => range.head)).toEqual([head, next.doc.length]);
+  });
+});

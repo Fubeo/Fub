@@ -103,3 +103,68 @@ describe("eliminare un blocco dice «Eliminato» con «Annulla»", () => {
     expect(view.state.doc.toString()).toBe(DOC);
   });
 });
+
+describe("il testo di una voce che non è di nessun blocco dell'elenco", () => {
+  const DOC = "- madre\n  - uno\n\n  Paragrafo.\n\n  - due\n- fine";
+  const LEFT = "- madre\n\n  Paragrafo.\n- fine";
+  const shift = (view: EditorView, key: string) => runScopeHandlers(view, new KeyboardEvent("keydown", { key, shiftKey: true }), "editor");
+
+  /// «uno» e «due» scelte, col paragrafo in mezzo.
+  function split(doc = DOC): EditorView {
+    const view = mount(doc, doc.indexOf("uno"));
+    press(view, "Escape");
+    shift(view, "ArrowDown");
+    return view;
+  }
+
+  function clip(view: EditorView, kind: "copy" | "cut" | "paste", text = ""): string {
+    const data = new DataTransfer();
+    if (text !== "") data.setData("text/plain", text);
+    view.contentDOM.dispatchEvent(new ClipboardEvent(kind, { bubbles: true, cancelable: true, clipboardData: data }));
+    return data.getData("text/plain");
+  }
+
+  it("Canc lo lascia, e «Annulla» rimette i blocchi intorno", () => {
+    const view = split();
+    press(view, "Delete");
+    expect(view.state.doc.toString()).toBe(LEFT);
+    last().action!.run();
+    expect(view.state.doc.toString()).toBe(DOC);
+  });
+
+  it("copiare e tagliare non lo mettono negli appunti, tagliare non lo toglie", () => {
+    const view = split();
+    expect(clip(view, "copy")).toBe("  - uno\n  - due");
+    expect(clip(view, "cut")).toBe("  - uno\n  - due");
+    expect(view.state.doc.toString()).toBe(LEFT);
+  });
+
+  it("incollare sopra i blocchi scelti lo lascia", () => {
+    const view = split();
+    clip(view, "paste", "  - nuova");
+    expect(view.state.doc.toString()).toBe("- madre\n  - nuova\n\n  Paragrafo.\n- fine");
+  });
+});
+
+describe("la testata non si sceglie coi tasti", () => {
+  it("Esc sul primo blocco, freccia su, Canc: le proprietà restano", () => {
+    const doc = "---\ntag: x\n---\n\nPrimo.\n\nSecondo.";
+    const view = mount(doc, doc.indexOf("Primo"));
+    press(view, "Escape");
+    press(view, "ArrowUp");
+    press(view, "Delete");
+    expect(view.state.doc.toString()).toBe("---\ntag: x\n---\n\nSecondo.");
+  });
+});
+
+it("Tab nel codice non scrive in una nota in sola lettura", () => {
+  const doc = "```js\nx\n```";
+  const view = new EditorView({
+    parent: document.body,
+    state: EditorState.create({ doc, selection: { anchor: 6 }, extensions: [markdown({ base: markdownGrammar }), blocksMode({}), EditorState.readOnly.of(true)] }),
+  });
+  parsedView(view);
+  views.push(view);
+  press(view, "Tab");
+  expect(view.state.doc.toString()).toBe(doc);
+});

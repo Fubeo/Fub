@@ -755,7 +755,8 @@ export class MathEditor {
     const to = dir === "undo" ? this.redoStack : this.undoStack;
     const next = from.pop();
     if (!next) return;
-    to.push(this.state);
+    // Un comando a metà (`x\al`) non è uno stato a cui «Ripeti» torna.
+    if (this.pending === null) to.push(this.state);
     this.pending = null;
     this.quickUndo = null;
     if (this.mode !== "visual") this.setField(next);
@@ -1080,16 +1081,11 @@ export class MathEditor {
       this.quickUndo = null;
       this.finishPending();
       const pasted = unwrapped ? unwrapped.tex : text;
-      const piece = this.piece;
-      if (piece) {
-        // Ciò che si incolla prende il posto del pezzo scelto, in un passo
-        // solo dell'annulla; se non entra, il pezzo resta.
-        const removed = rules.removePiece(this.state.tex, piece);
-        const outcome = removed.kind === "edit" ? rules.insertText(removed.state, pasted) : removed;
-        this.applyToPiece(outcome);
-        return;
-      }
-      this.apply(rules.insertText(this.state, pasted));
+      // Ciò che si incolla prende il posto del pezzo scelto, in un passo solo
+      // dell'annulla. Un LaTeX che non si legge non entra, e il pezzo resta.
+      const removed = this.piece ? rules.removePiece(this.state.tex, this.piece) : null;
+      if (removed && removed.kind !== "edit") return;
+      this.applyToPiece(rules.insertText(removed ? removed.state : this.state, pasted));
     });
     // Ctrl C e Ctrl X col pezzo scelto (T66): il suo LaTeX, senza dollari,
     // che si incolla in un'altra formula.
@@ -1693,7 +1689,8 @@ export class MathEditor {
         const symbol: MathState = { tex: tex.slice(0, caret) + ch + tex.slice(caret), caret: caret + 1 };
         if (this.reads(symbol.tex)) {
           this.pending = null;
-          this.commit(symbol);
+          // Il passo dell'annulla c'è già, da prima della `\`.
+          this.commit(symbol, false);
         }
         return;
       }

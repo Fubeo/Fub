@@ -24,6 +24,11 @@ describe("il taglio ricordato per l'incolla dal menu", () => {
     expect(carriedMarkdown(clipboard({ "text/plain": CUT.plain }))).toBeNull();
   });
 
+  it("in una nota CRLF un taglio di più righe si riconosce: gli appunti vanno a capo a modo loro", () => {
+    rememberCut({ plain: "uno\r\ndue", markdown: "{==uno\r\ndue==}{>>@Anna: sì<<}" });
+    expect(carriedMarkdown(fromMenu("uno\ndue"))).toBe("{==uno\r\ndue==}{>>@Anna: sì<<}");
+  });
+
   it("si dimentica quando la finestra perde il focus", () => {
     rememberCut(CUT);
     window.dispatchEvent(new Event("blur"));

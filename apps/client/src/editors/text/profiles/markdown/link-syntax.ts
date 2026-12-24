@@ -73,7 +73,8 @@ export function decodeDestination(written: string): string {
   const raw = written.length >= 2 && written.startsWith("<") && written.endsWith(">")
     ? written.slice(1, -1)
     : written;
-  return decodeEntities(raw.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
+  // In una passata sola: `\&amp;` è il testo `&amp;`, non un'entità.
+  return raw.replace(/\\([!-/:-@[-`{-~])|&[#\w]+;/g, (whole, escaped?: string) => escaped ?? decodeEntities(whole));
 }
 
 /// Un riferimento nominato solo, `&nome;` e nient'altro. Il nome più lungo

@@ -84,6 +84,22 @@ function say(note: HTMLElement, text: string | null): void {
   note.textContent = text ?? "";
 }
 
+/// Una frase di passaggio (una nota che non si crea), o `null` per toglierla:
+/// un conflitto ancora da risolvere resta detto, col suo pulsante, o la scelta
+/// segnata sembrerebbe scritta.
+function sayBeside(note: HTMLElement, text: string | null): void {
+  if (!note.querySelector(".cm-fub-prop-note-action")) {
+    say(note, text);
+    return;
+  }
+  note.querySelector("[data-passing]")?.remove();
+  if (text === null) return;
+  const passing = document.createElement("span");
+  passing.dataset.passing = "";
+  passing.textContent = `${text} `;
+  note.prepend(passing);
+}
+
 /// Il conflitto in un riquadro (elenco, persone): la frase, e il pulsante che
 /// scrive ciò che si era scelto sul valore di adesso. Il gesto non si perde.
 function sayConflict(note: HTMLElement, text: string, own: Lifetime, confirm: () => void): void {
@@ -808,7 +824,7 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     creating = false;
     if (own.closed) return;
     if (typeof made === "string") {
-      say(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
+      sayBeside(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
       input.focus();
       return;
     }
@@ -1029,7 +1045,7 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
     creating = false;
     if (own.closed) return;
     if (typeof made === "string") {
-      say(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
+      sayBeside(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
       input.focus();
       return;
     }
@@ -1054,7 +1070,7 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
   const look = (text: string) => {
     query = text;
     const question = ++asked;
-    say(note, null);
+    sayBeside(note, null);
     refresh(true);
     if (!port) return;
     void port.search(text, target).then((notes) => {
@@ -1210,7 +1226,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
     creating = false;
     if (own.closed) return;
     if (problem !== null) {
-      say(note, liveStrings.t("page.properties.options.failed", { name, reason: problem }));
+      sayBeside(note, liveStrings.t("page.properties.options.failed", { name, reason: problem }));
       input.focus();
       return;
     }
@@ -1222,7 +1238,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
 
   own.listen(input, "input", () => {
     query = input.value;
-    say(note, null);
+    sayBeside(note, null);
     refresh(true);
   });
   refresh(true);

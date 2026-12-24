@@ -703,3 +703,21 @@ describe("la testata del frontmatter sotto Alt-↑/↓ e Mod-d", () => {
     expect(pressOn("---\nicon: 🌿\n---\n|Uno\n\nDue", "Mod-d").doc.toString()).toBe("---\nicon: 🌿\n---\nUno\nUno\n\nDue");
   });
 });
+
+describe("una tabella dentro una citazione", () => {
+  const quoted = "> | A | B |\n> | --- | --- |\n> | uno | due |";
+  const after = (command: StateCommand, needle: string): string => {
+    let state = parsed(EditorState.create({
+      doc: quoted,
+      selection: EditorSelection.cursor(quoted.indexOf(needle)),
+      extensions: [markdown({ base: markdownLanguage })],
+    }));
+    expect(command({ state, dispatch: (tr: Transaction) => { state = tr.state; } })).toBe(true);
+    return state.doc.toString();
+  };
+
+  it("la riga nuova ha i segni della citazione, e la tabella resta una", () => {
+    expect(after(insertTableRow("after"), "uno")).toBe(`${quoted}\n> | | |`);
+    expect(after(insertTableRow("before"), "uno")).toBe("> | A | B |\n> | --- | --- |\n> | | |\n> | uno | due |");
+  });
+});

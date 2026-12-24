@@ -656,13 +656,18 @@ type TableAction =
   | { kind: "deleteColumn" | "moveColumn"; direction?: -1 | 1 }
   | { kind: "sortColumns"; direction: -1 | 1 };
 
+/// I segni di citazione davanti a una riga di tabella.
+const QUOTE_LEAD = /^(?:[ \t]*>)+/;
+
 /// The pipe positions belong to the source, not to the rendered cells. In
-/// particular, an escaped pipe is data, including when preceded by \\.
+/// particular, an escaped pipe is data, including when preceded by \\. The
+/// quote marks before the row belong to its prefix.
 function tableCells(text: string): { cells: string[]; starts: number[]; prefix: string; suffix: string } {
   const parts: string[] = [];
   const starts: number[] = [];
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
+  const lead = QUOTE_LEAD.exec(text)?.[0].length ?? 0;
+  let start = lead;
+  for (let i = lead; i < text.length; i++) {
     if (text[i] !== "|") continue;
     let slashes = 0;
     for (let j = i - 1; j >= 0 && text[j] === "\\"; j--) slashes++;
@@ -680,7 +685,7 @@ function tableCells(text: string): { cells: string[]; starts: number[]; prefix: 
   return {
     cells: parts.slice(first, last),
     starts: starts.slice(first, last),
-    prefix: left ? `${parts[0]}|` : "",
+    prefix: text.slice(0, lead) + (left ? `${parts[0]}|` : ""),
     suffix: right ? `|${parts[parts.length - 1]}` : "",
   };
 }

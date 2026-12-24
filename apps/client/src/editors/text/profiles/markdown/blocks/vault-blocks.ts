@@ -25,6 +25,7 @@ import { blockBytes } from "./move-to";
 import { buildBlocks, subtreeEnd, type Block } from "./model";
 import { modelOf } from "./transform";
 import { stateOfSource, syncCandidates } from "./sync-to";
+import { ID_AT_END, LONE_ID_LINE } from "../../../../core/section-anchor";
 
 /// Una nota che l'indice ha trovato, col suo testo.
 export interface VaultBlockNote {
@@ -66,8 +67,6 @@ export interface VaultBlockHit {
   readonly label: string;
 }
 
-const ID_AT_END = /(?:^|[ \t])\^[A-Za-z0-9-]+[ \t]*$/u;
-const LONE_ID = /^\^[A-Za-z0-9-]+[ \t]*$/u;
 const MARKER = /^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/u;
 /// Quanti caratteri del blocco si mostrano.
 const LABEL_MAX = 80;
@@ -83,7 +82,7 @@ function ownText(state: EditorState, blocks: readonly Block[], index: number): s
   const block = blocks[index]!;
   const to = subtreeEnd(blocks, index) > index + 1 ? Math.max(block.from, blocks[index + 1]!.from - 1) : block.to;
   const lines = state.doc.sliceString(block.from, to).split(/\r?\n/u);
-  while (lines.length > 1 && (LONE_ID.test(lines[lines.length - 1]!) || lines[lines.length - 1]!.trim() === "")) lines.pop();
+  while (lines.length > 1 && (LONE_ID_LINE.test(lines[lines.length - 1]!) || lines[lines.length - 1]!.trim() === "")) lines.pop();
   const last = lines.length - 1;
   lines[last] = lines[last]!.replace(ID_AT_END, "");
   return lines.join("\n").trimEnd();

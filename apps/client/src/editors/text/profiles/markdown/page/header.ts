@@ -382,10 +382,14 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
   const listTypes = host.listTypes;
   const chooseType = host.chooseType;
   // «Scegli il tipo»: dall'avviso e dal valore di `tipo` (T35).
+  // Un secondo clic mentre l'elenco arriva: vale la risposta dell'ultimo.
+  let asked = 0;
   const openChooser = writable && listTypes && chooseType ? (anchor: HTMLElement) => {
     closePopover();
     host.popover?.(true);
+    const question = ++asked;
     void listTypes().then((list) => {
+      if (question !== asked) return;
       if (life.closed || !anchor.isConnected) {
         host.popover?.(false);
         return;
@@ -398,6 +402,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
         host.popover?.(false);
       });
     }, (error: unknown) => {
+      if (question !== asked) return;
       host.popover?.(false);
       host.notify?.(liveStrings.t("page.type.list_failed", { reason: errorText(error, "specie") }), "guasto");
     });

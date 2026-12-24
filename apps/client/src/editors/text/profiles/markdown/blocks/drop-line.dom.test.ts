@@ -100,6 +100,16 @@ describe("trascinare un blocco: cade dove si apre il posto (IMP-614)", () => {
     expect(view.state.doc.toString()).toBe(DOC);
   });
 
+  it("il posto conta le righe vuote quanto sono alte nella nota, non quanto dice CodeMirror", () => {
+    const view = mount(DOC);
+    // Nella nota vera 20 px contro 29.
+    vi.spyOn(view, "viewportLineBlocks", "get").mockReturnValue([{ length: 0, height: 0 }, { length: 4, height: 40 }, { length: 0, height: 29 }] as never);
+    const hand = grab(view, "Riga uno", 90);
+    hand.move(170);
+    expect(hand.slot()?.style.top).toBe("129px");
+    hand.up(170);
+  });
+
   it("portato oltre il centro di «elemento a», cade dove si è aperto il posto, in un passo d'annullamento", () => {
     const view = mount(DOC);
     const hand = grab(view, "Riga uno", 90);

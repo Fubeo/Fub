@@ -7,7 +7,7 @@
 // scrive nel file, e due riquadri possono sceglierlo diversamente.
 import { syntaxTree } from "@codemirror/language";
 import {
-  EditorSelection, EditorState, type Extension, type Line, Prec, type Range, StateEffect, StateField, type TransactionSpec,
+  EditorSelection, EditorState, type Extension, type Line, MapMode, Prec, type Range, StateEffect, StateField, type TransactionSpec,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
@@ -276,9 +276,13 @@ const plugin = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     menu: PopoverHandle | null = null;
+    /// Dove comincia il blocco dell'elenco aperto, portato dalle modifiche;
+    /// `null` se una lo toglie.
+    menuAt: number | null = null;
     readonly life = openLifetime();
     constructor(readonly view: EditorView) { this.decorations = wrapDecorations(view); }
     update(update: ViewUpdate): void {
+      if (this.menuAt !== null) this.menuAt = update.changes.mapPos(this.menuAt, 1, MapMode.TrackDel);
       if (update.docChanged || codeWrapChanged(update)) {
         this.decorations = wrapDecorations(update.view);
       }
@@ -300,8 +304,9 @@ const plugin = ViewPlugin.fromClass(
       rows.setAttribute("aria-label", liveStrings.t("live.code.languages"));
       const all: readonly string[] = [...CODE_LANGUAGES];
       const choose = (language: string) => {
+        const at = this.menuAt;
         popover.close();
-        const fence = codeFenceAt(view.state, start);
+        const fence = at === null || view.state.readOnly ? null : codeFenceAt(view.state, at);
         if (fence) view.dispatch(setLanguage(fence, language));
         view.focus();
       };
@@ -342,12 +347,13 @@ const plugin = ViewPlugin.fromClass(
         lifetime: this.life,
         onClose: () => {
           life.close();
-          if (this.menu === popover) this.menu = null;
+          if (this.menu === popover) this.menu = this.menuAt = null;
           button.setAttribute("aria-expanded", "false");
         },
       });
       button.setAttribute("aria-expanded", "true");
       this.menu = popover;
+      this.menuAt = start;
       field.input.focus();
     }
     copy(button: HTMLElement): void {

@@ -9,6 +9,7 @@
 import { type EditorState, type SelectionRange, StateField } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
+import { isStrictlyInsideCode } from "./parser";
 import { containerMath, isMathContainer } from "./render-inline";
 
 export type CursorElement =
@@ -65,6 +66,8 @@ function pairAt(state: EditorState, range: Span, pattern: RegExp): { from: numbe
   for (const match of line.text.matchAll(pattern)) {
     const at = match.index;
     if (at < start && end < at + match[0].length || (at <= start && end <= at + match[0].length && start !== end)) {
+      // Una coppia scritta dentro il codice è testo; una che lo contiene no.
+      if (isStrictlyInsideCode(state, line.from + at + 1)) continue;
       return { from: line.from + at, to: line.from + at + match[0].length };
     }
   }

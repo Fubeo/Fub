@@ -37,6 +37,7 @@ import { t } from "../../../../i18n/strings";
 import { errorText } from "../../../../host/errors";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { declaredLanguage, frontmatterRange } from "./render";
+import { ANCHOR_CHAR } from "../../../core/section-anchor";
 
 export { locate, type ProseLocation, type ProsePiece, type ProseSegment };
 
@@ -75,7 +76,7 @@ const INLINE_MATH = /(?<![\\$])\$(?=\S)[^$\n]*?\S\$(?!\d)/g;
 /// Il rimando a una nota, `[^1]`.
 const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
 /// L'id di un blocco a fine riga, ` ^id`.
-const BLOCK_ID = /[ \t]\^[A-Za-z0-9-]+[ \t]*$/gm;
+const BLOCK_ID = new RegExp(`[ \\t]\\^${ANCHOR_CHAR}+[ \\t]*$`, "gmu");
 /// Gli spazi di rientro dopo un a capo e quelli prima: non sono doppi spazi
 /// della prosa.
 const LINE_EDGES = /[ \t]+(?=\n)|(?<=\n)[ \t]+/g;

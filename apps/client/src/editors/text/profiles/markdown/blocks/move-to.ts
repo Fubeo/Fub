@@ -12,7 +12,7 @@ import { actions, openFrame, pickFromList } from "../../../../../ui/dialogs";
 import { icon, registerIcon } from "../../../../../ui/icons";
 import { liveStrings } from "../strings";
 import type { Block } from "./model";
-import type { BlockRun } from "./move";
+import { type BlockRun, runParts } from "./move";
 import { spanOf } from "./selection";
 import { fileText } from "../../../line-breaks";
 
@@ -61,6 +61,13 @@ export function blockBytes(state: EditorState, blocks: readonly Block[], run: Bl
   const start = encoder.encode(fileText(state, 0, from)).length;
   const text = fileText(state, from, to);
   return { at: [start, start + encoder.encode(text).length], text };
+}
+
+/// La tratta è un pezzo solo del file. Con in mezzo il testo di nessuno
+/// (`pieces.ts`) il comando, che prende un tratto solo, porterebbe via anche
+/// quello: non si offre. Ci sta soltanto fra le voci di un elenco.
+export function inOnePiece(state: EditorState, blocks: readonly Block[], run: BlockRun): boolean {
+  return run.first === run.last || blocks[run.first]?.parent === -1 || runParts(state, blocks, run).length === 1;
 }
 
 /// La figura della voce, quella del prototipo: una freccia verso una pagina.

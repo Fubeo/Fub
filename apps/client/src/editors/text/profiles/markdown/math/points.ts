@@ -273,7 +273,7 @@ function readFormula(tex: string): FormulaMap {
       return;
     }
     let command = name();
-    if (v[i] === "*" && ARGS[`${command}*`] !== undefined) {
+    if (v[i] === "*" && (command === "verb" || ARGS[`${command}*`] !== undefined)) {
       i++;
       command += "*";
     }

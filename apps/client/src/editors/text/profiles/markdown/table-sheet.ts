@@ -88,7 +88,7 @@ export function readNumberLook(text: string, locale: string): SheetNumber | null
     decimals: read.percent ? read.decimals - 2 : read.decimals,
     grouped,
     percent: read.percent,
-    parens: body.startsWith("(") && body.endsWith(")"),
+    parens: /^\(.*\)$/u.test(body.replace(CURRENCY, "").trim()),
   };
   const symbol = CURRENCY.exec(body);
   if (symbol) {

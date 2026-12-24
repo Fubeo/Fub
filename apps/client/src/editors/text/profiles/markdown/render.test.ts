@@ -16,6 +16,13 @@ describe("contenuto Markdown reso", () => {
     expect(root.querySelector("h2")?.textContent).toBe("Dopo");
   });
 
+  it("una tabella senza i `|` esterni ha gli allineamenti sulle sue colonne", () => {
+    const aligned = (source: string) => Array.from(content(source).querySelectorAll<HTMLElement>("th"), (cell) => cell.style.textAlign || cell.getAttribute("align") || "");
+    const rows = "| A | B | C |\n| :-- | :-: | --: |\n| 1 | 2 | 3 |\n";
+    expect(new Set(aligned(rows)).size).toBe(3);
+    expect(aligned("A | B | C\n:-- | :-: | --:\n1 | 2 | 3\n")).toEqual(aligned(rows));
+  });
+
   it("mostra una task una sola volta, conservando le voci annidate", () => {
     const root = content("- [ ] Da fare\n  - dettaglio\n- [x] Fatto\n");
     expect(Array.from(root.querySelectorAll("li.task"), (item) => item.textContent)).toEqual(["Da faredettaglio", "Fatto"]);

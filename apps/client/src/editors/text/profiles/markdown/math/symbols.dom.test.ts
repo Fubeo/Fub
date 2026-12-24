@@ -119,4 +119,20 @@ describe("le proposte dei simboli", () => {
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
     expect(editor.tex).toBe("a");
   });
+
+  it("Ctrl Z dopo `\\,` torna alla formula di prima, mai a una barra sola", async () => {
+    const { editor, type, field, changes } = await open("x");
+    const control = (key: string) => field.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, cancelable: true }));
+    type("\\", ",");
+    expect(editor.tex).toBe("x\\,");
+    control("z");
+    expect(editor.tex).toBe("x");
+    control("y");
+    expect(editor.tex).toBe("x\\,");
+    // Col nome a metà: l'annullo lo toglie, e il ripristino non lo rimette.
+    type("+", "\\", "a", "l");
+    control("z");
+    control("y");
+    expect(changes.filter((tex) => /\\(?:a|al)?$/.test(tex))).toEqual([]);
+  });
 });

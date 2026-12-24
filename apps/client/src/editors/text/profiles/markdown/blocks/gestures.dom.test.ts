@@ -224,3 +224,16 @@ describe("un clic fuori dai blocchi toglie la selezione (gesti 58)", () => {
     expect(view.state.field(blockSelection)).not.toBeNull();
   });
 });
+
+describe("«Sposta in…» col testo di nessuno in mezzo", () => {
+  it("non si offre per due voci con un paragrafo fra loro; per una sola sì", () => {
+    const doc = "- Genitore\n\n  - A\n\n  Testo in mezzo.\n\n  - B\n";
+    const view = mount(doc, 0, { move: {} as NonNullable<BlocksOptions["move"]> });
+    const blocks = view.state.field(blockModel).blocks;
+    const at = (text: string) => blocks.findIndex((block) => view.state.sliceDoc(block.from, block.to).trimStart().startsWith(text));
+    const offered = () => show(view, at("- A")).mainItems(view.plugin(handlesView)!.shown!, (run) => run).some((entry) => entry.label === "Sposta in…");
+    expect(offered()).toBe(true);
+    view.dispatch(selectBlocks(view.state, blocks, at("- A"), at("- B")));
+    expect(offered()).toBe(false);
+  });
+});

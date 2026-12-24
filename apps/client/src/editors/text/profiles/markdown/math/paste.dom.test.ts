@@ -85,6 +85,14 @@ describe("incollare nel riquadro", () => {
     expect(changes[changes.length - 1]).toBe("\\frac{a}{b}");
   });
 
+  it("un LaTeX che non si legge non entra: la formula resta quella che si vede", async () => {
+    const { editor, field, changes } = await open("x");
+    paste(field(), "\\frac{a}");
+    paste(field(), "y^2^3");
+    expect(editor.tex).toBe("x");
+    expect(changes.filter((tex) => tex !== "x")).toEqual([]);
+  });
+
   it("nel campo del LaTeX lo stesso, al posto della scelta", async () => {
     const { field, changes } = await open("x + y", { preferences: SOURCE });
     field().setSelectionRange(4, 5);
@@ -180,6 +188,14 @@ describe("incollare nella nota", () => {
     const event = paste(view.contentDOM, "Sia \\(x^2\\):\n\n\\[\nx = 1\n\\]");
     expect(event.defaultPrevented).toBe(true);
     expect(view.state.doc.toString()).toBe("Testo\nSia $x^2$:\n\n$$\nx = 1\n$$");
+  });
+
+  it("al posto di una scelta che esce dalla formula il `$` che la chiude non si perde da solo", () => {
+    const doc = "prima $a + b$ dopo";
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: doc.indexOf("b$"), head: doc.indexOf("dopo") + 3 } });
+    paste(view.contentDOM, "$c$");
+    expect(view.state.doc.toString()).toBe("prima $a + $c$o");
   });
 
   it("il testo con dollari che non sono formule entra com'è", () => {

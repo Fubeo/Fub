@@ -97,3 +97,12 @@ describe("la copia come equazione", () => {
     expect(equationMathml("<span>niente</span>")).toBeNull();
   });
 });
+
+describe("una scelta che esce dalla formula", () => {
+  it("non è dentro la formula: il testo incollato tiene i suoi delimitatori", () => {
+    const doc = "prima $a + b$ dopo";
+    const state = stateOf(doc);
+    expect(notePaste(state, doc.indexOf("b$"), "$c$", doc.indexOf("dopo") + 3)).toBeNull();
+    expect(notePaste(state, doc.indexOf("b$"), "$c$", doc.indexOf("b$") + 1)).toBe("c");
+  });
+});

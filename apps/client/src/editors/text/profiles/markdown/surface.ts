@@ -103,7 +103,7 @@ import { MARKDOWN_EXPORTS } from "./exports";
 import { insertReferencesAt, markdownReference } from "./references";
 import { declaredLanguage, frontmatterRange, renderMarkdown } from "./render";
 import { clipboardHtml } from "./copy-html";
-import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, writeNoteCopy, type CarriedCut } from "./comments/copy";
+import { commentCut, copiedSelection, deleteCopied, FUB_MARKDOWN_TYPE, rememberCut, writeNoteCopy, type CarriedCut } from "./comments/copy";
 import { COMMENT_ACTION, COMMENT_CHORD, markdownComments } from "./comments/discussions";
 import type { ProofPorts } from "../../../core/proof-ports";
 import { forEachDiagnostic, type Diagnostic } from "@codemirror/lint";
@@ -763,7 +763,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const cut = carried;
     copied = null;
     carried = null;
-    if (text === null || !event.defaultPrevented || !event.clipboardData) return;
+    if (text === null || !event.defaultPrevented || !event.clipboardData?.getData("text/plain")) return; // Vuoto: taglio rifiutato.
     writeNoteCopy(event.clipboardData, clipboardHtml(text, forms));
     if (cut) event.clipboardData.setData(FUB_MARKDOWN_TYPE, cut.markdown);
   };
@@ -1748,11 +1748,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         const text = selectedSource();
         // Tagliare tutto il testo di un passo porta il commento: si legge prima
         // della scrittura negli appunti, sulla stessa selezione del testo.
-        const carry = op === "cut" ? engine.readState(carriedCut) : null;
+        const copied = engine.readState((state) => state);
         void copyRich(text).then(
           () => {
-            rememberCut(carry);
-            if (op === "cut" && editable()) engine.deleteSelection();
+            const cut = op === "cut" && editable() && engine.runViewCommand(deleteCopied(copied));
+            rememberCut(cut ? carriedCut(copied) : null);
           },
           () => notify(t("editor_menu.copy_failed"), "guasto"),
         );
