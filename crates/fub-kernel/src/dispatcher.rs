@@ -384,6 +384,11 @@ impl Dispatcher {
 
     // --- drenaggio ---------------------------------------------------------
 
+    /// Il drenaggio va rimandato: qualcuno più in alto sta ancora lavorando.
+    pub(crate) fn drain_postponed(&self) -> bool {
+        self.dispatching || self.in_provider_call || self.dispatch_deferred || self.batch.is_some()
+    }
+
     /// Apre un drenaggio, se se ne può aprire uno. Rende `false` — e in quel
     /// caso non c'è niente da chiudere — quando il drenaggio va rimandato o è
     /// inutile.
@@ -402,11 +407,7 @@ impl Dispatcher {
         // drena quando la SUA chiamata è tornata — mai dentro il suo frame
         // (a M5 il component model vieta la rientranza di un'istanza; la
         // semantica di consegna non può cambiare al freeze).
-        if self.dispatching
-            || self.in_provider_call
-            || self.dispatch_deferred
-            || self.batch.is_some()
-        {
+        if self.drain_postponed() {
             return false;
         }
         if !has_handlers {

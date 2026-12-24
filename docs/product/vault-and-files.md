@@ -61,14 +61,49 @@ serie, quindi un vault nella radice di una chiavetta si apre.
 
 L'anagrafe ricorda i file dell'apertura precedente: da lì Fub riconosce una
 nota rinominata ad app chiusa, per esempio da un client di sync, e le fa
-seguire bozza e dati per-documento. Un'anagrafe assente, rotta o di una
+seguire icona, bozza e dati per-documento. Serve che il file sia lo stesso, con
+lo stesso contenuto. Se combacia una cosa sola, o se le candidate sono più
+d'una, Fub non sceglie: icona, bozza e dati restano sotto il nome vecchio e la
+raccolta non li tocca. Vale lo stesso se l'indicizzazione si è fermata prima
+della fine o se qualcosa non si è lasciato spostare.
+
+Il dubbio si rivede a ogni apertura, e l'anagrafe ricorda quali file potrebbero
+essere quella nota. Finisce quando la nota si riconosce, quando il nome vecchio
+ricompare, o quando di quei file non ne resta nessuno, né nel vault né nel
+cestino. In quest'ultimo caso la nota conta come cancellata, e la raccolta
+scrive nel log ogni spazio che toglie. Modificare, rinominare o cestinare una
+candidata non chiude il dubbio, e un limite di tempo non c'è. Se la rinomina era
+certa e soltanto lo spostamento non è finito, Fub lo ritenta anche dopo una
+modifica.
+
+Più rinomine in fila si riconoscono tutte, anche quando una nota prende il nome
+che un'altra ha appena lasciato, e anche se l'apertura si ferma a metà. Quelle
+fatte in Fub non si rifanno se il programma si chiude all'improvviso.
+
+Le rinomine fatte da fuori mentre Fub è aperto seguono le stesse regole, anche
+quando arrivano insieme: l'ordine non conta, e con una cartella rinominata
+seguono tutte le sue note. Se il nome nuovo era già di una nota che c'è, i dati
+restano sotto quello vecchio fino alla prossima apertura.
+
+Se la nota ha preso il posto di un'altra che non c'è più, non ne eredita niente:
+i dati di quella finiscono in uno spazio `~displaced`, la sua bozza si ritrova
+fra quelle senza nota (`<nome>~recovery`), la sua icona si toglie. Se invece Fub
+riconosce la nota tardi e sotto il nome nuovo ci sono già dati, restano quelli e
+in `~displaced` vanno i vecchi.
+
+Due note che si sono scambiate il nome non si riconoscono: icona, bozza e dati
+restano sotto il nome che avevano. Una nota nuova creata con il nome vecchio,
+mentre il dubbio dura, si ritrova icona, bozza e dati di quella di prima.
+
+Un'anagrafe assente, rotta o di una
 versione più nuova si ricostruisce dal vault. Un'anagrafe che il disco non sa
 leggere parte vuota allo stesso modo, ma in quella sessione non si riscrive e
 la raccolta degli spazi orfani non gira: i dati delle note rinominate restano
 dove sono, e le riconosce la prima apertura che torna a leggerla.
 
 La raccolta toglie lo spazio per-documento soltanto di una nota che non c'è più
-sul disco. Una nota che le impostazioni escludono dal vault, perché sta in una
+sul disco, e non gira se le cartelle dei dati dei plugin non si lasciano
+elencare. Una nota che le impostazioni escludono dal vault, perché sta in una
 cartella di `files.excluded-folders` o perché è un file nascosto, esce
 dall'albero e dagli indici ma conserva i suoi dati: togliere l'esclusione la
 rimette com'era.

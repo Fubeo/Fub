@@ -275,6 +275,17 @@ impl<T> Durable<T> {
         self.0 = on_disk()?;
         Ok(())
     }
+
+    /// **Corregge sul posto**, per un fatto già successo sul disco che il file
+    /// di questa tabella racconterà appena può.
+    ///
+    /// È l'eccezione all'ordine del tipo, e vale per un caso solo: una cache i
+    /// cui dati si sono già mossi. Tenere la memoria di prima perché l'append
+    /// non è riuscito vorrebbe dire credere a un nome che non c'è più. Chi la
+    /// usa tiene da parte ciò che il file non ha ancora, e lo riprova.
+    pub(crate) fn amend(&mut self, change: impl FnOnce(&mut T)) {
+        change(&mut self.0);
+    }
 }
 
 impl<T> std::ops::Deref for Durable<T> {

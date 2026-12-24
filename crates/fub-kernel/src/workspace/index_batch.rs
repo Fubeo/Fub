@@ -904,7 +904,7 @@ impl Workspace {
                 let _phase = tracing::info_span!(target: "fub.apertura", "rejoin").entered();
                 self.rejoin_renamed_while_closed()
             };
-            self.suspended_from_rejoin = suspended;
+            self.settle_doubts(&pairs, suspended);
             if detach_rejoin {
                 rejoined = pairs;
             } else {
@@ -932,13 +932,7 @@ impl Workspace {
             ws.emit_event(Event::IndexUpdated);
             ws.dispatch_pending();
         });
-        let rejoin = PendingRejoin {
-            pairs: rejoined,
-            organization: Arc::clone(&self.organization),
-            drafts: Arc::clone(&self.drafts),
-            storage: Arc::clone(self.docs.vault.storage()),
-            doc_data_roots: self.docs.plugin_data_roots(),
-        };
+        let rejoin = self.pending_rejoin(rejoined);
         (opening, rejoin)
     }
 
@@ -1053,9 +1047,21 @@ impl Workspace {
     /// file alla riapertura; scriverla costerebbe un indice fermo su un
     /// contenuto vecchio fino al primo evento che tornasse a toccare quel file,
     /// e se nessuno lo toccasse, per sempre.
+    ///
+    /// # Ciò che è sparito e non si sa se è stato rinominato resta scritto
+    ///
+    /// La riga di una nota sparita è l'unica cosa con cui la prossima apertura
+    /// può riconoscerla sotto un altro nome (§23.1). Finché la sua sorte non è
+    /// decisa — apertura interrotta, ricongiungimento in dubbio, dati che non
+    /// hanno potuto seguire — la riga resta com'era, con scritto accanto chi
+    /// potrebbe essere ([`Rejoin`](crate::rejoin::Rejoin)). Ogni file che c'è ha
+    /// la sua riga, anche quei candidati: senza, la **loro** prossima rinomina
+    /// non si riconoscerebbe. Uno comparso che nessuna apertura ha ancora
+    /// confrontato lo porta scritto, o domani risulterebbe già noto.
     pub fn store_entries(&self) {
         let _phase = tracing::info_span!(target: "fub.apertura", "store_entries").entered();
         let core = &self.indexes.core;
+        let retained = self.retained_rows();
         // Ogni file si guarda **una volta**, qui, fuori dal lucchetto
         // dell'anagrafe: il confronto e la tabella nuova vengono dalle stesse
         // risposte. Guardarli due volte raddoppiava le domande al supporto
@@ -1064,6 +1070,7 @@ impl Workspace {
         let rows: Vec<(&VaultEntry, StoredEntry)> = core
             .entries
             .values()
+            .filter(|entry| !retained.contains_key(&entry.id))
             .filter_map(|entry| {
                 // Un accesso solo all'osservazione: la stessa risposta decide
                 // se la voce si scrive e se il suo timbro era fermo.
@@ -1120,6 +1127,10 @@ impl Workspace {
                     identity: now.identity,
                     fingerprint,
                     metadata: None,
+                    rejoin: self
+                        .newcomers
+                        .get(&entry.id)
+                        .map(|new| crate::rejoin::Rejoin::newcomer(new.first)),
                 };
                 (entry, row)
             })
@@ -1129,7 +1140,12 @@ impl Workspace {
         // documento per buttarli via in fondo a `store` (#524). Il confronto
         // è lo stesso di `store`, campo per campo, e ogni dubbio scrive.
         let unchanged = self.entry_store.already_holds(|known| {
-            rows.len() == known.len()
+            // Le righe conservate vengono da questa stessa tabella: può essere
+            // cambiato solo chi quella nota potrebbe essere.
+            rows.len() + retained.len() == known.len()
+                && retained
+                    .iter()
+                    .all(|(id, row)| known.get(id).is_some_and(|old| old.rejoin == row.rejoin))
                 && rows.iter().all(|(entry, row)| {
                     known.get(&entry.id).is_some_and(|stored| {
                         stored.size == row.size
@@ -1137,6 +1153,7 @@ impl Workspace {
                             && stored.change_stamp == row.change_stamp
                             && stored.identity == row.identity
                             && stored.fingerprint == row.fingerprint
+                            && stored.rejoin == row.rejoin
                             && core.stores_metadata_as(&entry.id, stored.metadata.as_ref())
                     })
                 })
@@ -1144,13 +1161,14 @@ impl Workspace {
         if unchanged {
             return;
         }
-        let table = rows
+        let mut table: BTreeMap<DocId, StoredEntry> = rows
             .into_iter()
             .map(|(entry, row)| {
                 let metadata = core.stored_metadata(&entry.id);
                 (entry.id.clone(), StoredEntry { metadata, ..row })
             })
             .collect();
+        table.extend(retained);
         if let Err(and) = self.entry_store.store(table) {
             tracing::warn!(target: "fub.kernel", "anagrafe: {and}");
         }

@@ -32,6 +32,9 @@ pub struct CompletedDocumentRestore {
     model: Option<DocumentModel>,
     documents: crate::documents::DocumentStoreHandle,
     moved: crate::vault::CompletedVaultRestore,
+    /// Lo stato per-documento uscito dal parcheggio con il file: se la mossa si
+    /// annulla, ci torna.
+    unparked: crate::docdata::Migration,
 }
 
 /// **Da dove torna lo stato per-documento** di una nota ripristinata (FUB-003).
@@ -121,6 +124,11 @@ impl PreparedDocumentRestore {
 
     /// Legge la sorgente, invoca parser e sintassi e infine compie la mossa
     /// no-replace usando soltanto handle owned.
+    ///
+    /// Lo stato messo al sicuro nel cestino torna **insieme** al file. Se non
+    /// può, il file resta nel cestino: tolta la voce, la raccolta del parcheggio
+    /// prenderebbe quello stato per il resto di una nota che non c'è più, e lo
+    /// cancellerebbe a una nota viva.
     pub fn invoke(self) -> Result<CompletedDocumentRestore> {
         let PreparedDocumentRestore {
             workspace_id,
@@ -151,14 +159,22 @@ impl PreparedDocumentRestore {
             }
             RestoreContent::Attachment => (documents.fingerprint(&entry.id)?, None),
         };
+        let roots = documents.data_roots()?;
         let moved = documents
             .prepare_restore(entry, target, source_revision)?
             .invoke()?;
+        let mut unparked = documents.unpark_data(&roots, &moved.entry().id, moved.target());
+        if let Some((path, source)) = unparked.stranded.take() {
+            moved.rollback()?;
+            documents.park_data_again(unparked);
+            return Err(KernelError::Io { path, source });
+        }
         Ok(CompletedDocumentRestore {
             workspace_id,
             model,
             documents,
             moved,
+            unparked,
         })
     }
 }
@@ -166,7 +182,9 @@ impl PreparedDocumentRestore {
 impl CompletedDocumentRestore {
     /// Annulla una mossa rifiutata dal core senza riprendere il workspace.
     pub fn rollback(self) -> Result<()> {
-        self.moved.rollback()
+        self.moved.rollback()?;
+        self.documents.park_data_again(self.unparked);
+        Ok(())
     }
 }
 
@@ -180,21 +198,10 @@ impl PendingDocumentRestore {
         // la coda ha un budget e può troncare (decisione 0034), e chi tiene
         // stato autorevole non può dipendere da una consegna best-effort.
         //
-        // Lo spazio che la nota aveva messo al sicuro cestinando torna **sempre**
-        // (è un controllo per plugin, e non fa niente dove non c'è): una voce
-        // il cui sidecar non si è scritto può avere lo spazio parcheggiato e
-        // nessun marcatore che lo dica.
-        self.doc_data_warnings.extend(
-            self.documents
-                .unpark_data(&self.trash_id, &self.target)
-                .into_iter()
-                .map(|error| {
-                    format!(
-                        "lo stato per-documento di {} non ha potuto tornare con la nota in {} — {error}",
-                        self.trash_id, self.target
-                    )
-                }),
-        );
+        // Lo spazio che la nota aveva messo al sicuro cestinando è già tornato
+        // con il file ([`PreparedDocumentRestore::invoke`]), qualunque cosa dica
+        // il sidecar: una voce il cui sidecar non si è scritto può averlo
+        // parcheggiato e nessun marcatore che lo dica.
         match &self.state {
             RestoredState::Parked {
                 original,
@@ -380,6 +387,14 @@ impl Workspace {
         }
 
         let entry = completed.moved.entry().clone();
+        self.doc_data_warnings
+            .extend(completed.unparked.messages.iter().map(|error| {
+                format!(
+                    "lo stato per-documento di {} non ha potuto tornare con la nota in {target} — {error}",
+                    entry.id
+                )
+            }));
+        self.follow_rejoin_restore(&entry.original, &target);
         let source_revision = completed.moved.revision().clone();
         let stat = completed.moved.stat();
         let restored_identity = completed.moved.identity();
@@ -421,14 +436,16 @@ impl Workspace {
         // d'arrivo: chi tiene la storia deve averla già spostata, o la nota
         // ripristinata ne comincerebbe una sua accanto a quella vera.
         match &state {
-            RestoredState::Parked { .. } => self.emit_event(Event::DocumentRenamed {
+            RestoredState::Parked { .. } => self.emit_rename_before_data(Event::DocumentRenamed {
                 from: entry.id.clone(),
                 to: target.clone(),
             }),
-            RestoredState::Legacy { from } => self.emit_event(Event::DocumentRenamed {
-                from: from.clone(),
-                to: target.clone(),
-            }),
+            RestoredState::Legacy { from } => {
+                self.emit_rename_before_data(Event::DocumentRenamed {
+                    from: from.clone(),
+                    to: target.clone(),
+                })
+            }
             RestoredState::Nothing => {}
         }
         let routing_generation = self.indexes.routing_generation();

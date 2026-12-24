@@ -100,7 +100,7 @@
 //! caso giusto invece che in nessuno.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::edit::Revision;
@@ -111,6 +111,10 @@ use crate::storage::{Durable, FileIdentity, VaultStorage};
 use crate::transfer::FileWitness;
 use crate::vault::data_root;
 use fub_abi::schema::SchemaVersion;
+
+mod tail;
+
+use tail::{diff, serialize};
 
 /// La versione di schema del file (§15.3).
 ///
@@ -252,11 +256,8 @@ pub(crate) struct StoredMeta {
     /// ragione è lecito scriverlo: questa tabella si crede solo finché
     /// dimensione e data dicono che il file non è cambiato, quindi lo span è
     /// ancora quello del sorgente che c'è. È la differenza con i tag, di cui si
-    /// scrivono i soli nomi.
-    ///
-    /// Ci sono dalla decisione 0049: senza, dopo un'apertura veloce
-    /// `[[Nota#^blocco]]` saprebbe dire *quale* documento e non *dove dentro* —
-    /// cioè il buco della §21.10 riaperto dalla cache invece che dalla firma.
+    /// scrivono i soli nomi. Senza, dopo un'apertura veloce `[[Nota#^blocco]]`
+    /// saprebbe dire *quale* documento e non *dove dentro* (decisione 0049).
     #[serde(default)]
     pub(crate) anchors: Vec<Anchor>,
     /// I tag **come la nota li scrive** (`#Rust`, non `rust`): è ciò che
@@ -286,6 +287,9 @@ pub(crate) struct StoredEntry {
     /// nessuno lo riparsa.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) metadata: Option<StoredMeta>,
+    /// Il dubbio di chi ricongiunge le rinomine ([`Rejoin`](crate::rejoin::Rejoin)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rejoin: Option<crate::rejoin::Rejoin>,
 }
 
 impl StoredEntry {
@@ -338,6 +342,13 @@ pub(crate) struct EntryStore {
     /// vault costa soltanto tempo — ma la sessione non la riscrive e non
     /// raccoglie ([`unread_fault`](Self::unread_fault)).
     unread: Option<std::io::ErrorKind>,
+    /// Ciò che `known` ha già e il file non ancora: le rinomine la cui riga non
+    /// si è ancora appesa ([`flush`](Self::flush)).
+    pending: Mutex<tail::Pending>,
+    /// Chi scrive il file, uno alla volta: tiene l'ordine delle righe senza
+    /// fermare chi ne accoda una sotto il prestito esclusivo del vault. Si
+    /// prende **prima** di `known` e di `pending`.
+    writer: Mutex<()>,
 }
 
 impl EntryStore {
@@ -363,6 +374,8 @@ impl EntryStore {
             path,
             storage,
             unread,
+            pending: Mutex::default(),
+            writer: Mutex::default(),
         }
     }
 
@@ -386,7 +399,12 @@ impl EntryStore {
         &self,
         holds: impl FnOnce(&BTreeMap<DocId, StoredEntry>) -> bool,
     ) -> bool {
-        if self.unread.is_some() {
+        // Un append in corso può ancora fallire: si aspetta di sapere com'è
+        // andato.
+        let Ok(_writer) = self.writer.lock() else {
+            return false;
+        };
+        if self.unread.is_some() || !self.all_written() {
             return false;
         }
         self.known.read().is_ok_and(|known| holds(&known))
@@ -412,11 +430,8 @@ impl EntryStore {
     /// resta dov'è, ed esce solo la risposta.
     ///
     /// Ce n'è uno solo, di cliente, ed è il ricongiungimento delle rinomine
-    /// fatte ad app chiusa (§23.1): la sua domanda — *cosa c'era ieri e non c'è
-    /// oggi?* — non si può fare un id alla volta, perché l'id di ciò che è
-    /// sparito non ce l'ha nessuno da nominare. Prima riceveva una copia della
-    /// tabella intera, metadati compresi, per leggerne misura, identità e
-    /// impronta (#523).
+    /// fatte ad app chiusa (§23.1): *cosa c'era ieri e non c'è oggi?* non si può
+    /// chiedere un id alla volta. Senza copie della tabella (#523).
     ///
     /// `ask` gira col lucchetto di lettura preso: solo lavoro in memoria,
     /// niente I/O e **nessuna** chiamata a questo `EntryStore` (né
@@ -483,9 +498,10 @@ impl EntryStore {
                 self.path
             ));
         }
+        let _writer = self.writer.lock().map_err(|and| and.to_string())?;
         {
             let known = self.known.read().map_err(|and| and.to_string())?;
-            if entries == **known {
+            if entries == **known && self.all_written() {
                 return Ok(());
             }
         }
@@ -547,8 +563,10 @@ impl EntryStore {
             // perché è comunque ciò che il disco ha. Se un supporto scegliesse
             // di non chiamare la fusione affatto, la memoria resta quella che
             // il chiamante voleva: la stessa tabella, senza l'arricchimento.
-            Ok(written.take().unwrap_or(table))
-        })
+            Ok::<_, String>(written.take().unwrap_or(table))
+        })?;
+        self.forget_pending();
+        Ok(())
     }
 }
 
@@ -675,48 +693,6 @@ fn count_records(raw: &[u8]) -> usize {
         .count()
 }
 
-/// Le mutazioni che portano `old` a `new`, in ordine di id: un `upsert`
-/// per ogni voce che cambia o nasce, un `remove` per ogni voce che sparisce.
-/// È ciò che si appende, e la sua lunghezza è il costo di un salvataggio —
-/// non la dimensione della tabella (difetto 0112).
-fn diff(new: &BTreeMap<DocId, StoredEntry>, old: &BTreeMap<DocId, StoredEntry>) -> Vec<Mutation> {
-    let mut mutations = Vec::new();
-    for (id, entry) in new {
-        match old.get(id) {
-            Some(previous) if previous == entry => {}
-            _ => mutations.push(Mutation::Upsert {
-                id: id.clone(),
-                entry: Box::new(entry.clone()),
-            }),
-        }
-    }
-    for id in old.keys() {
-        if !new.contains_key(id) {
-            mutations.push(Mutation::Remove { id: id.clone() });
-        }
-    }
-    mutations
-}
-
-/// Le righe dei record, ognuna auto-delimitante (`\n{…}\n`): chi appende dopo
-/// un'interruzione non si attacca in fondo a ciò che il crash ha lasciato, e
-/// l'ultima riga di un file scritto per intero è finita come le altre. È il
-/// formato del [`crate::journal`], e per la stessa ragione.
-fn serialize(mutations: &[Mutation]) -> Vec<u8> {
-    let mut lines = Vec::new();
-    for mutation in mutations {
-        let record = Record {
-            v: SCHEMA_VERSION,
-            mutation: mutation.clone(),
-        };
-        let json = serde_json::to_vec(&record).expect("an entry-store record serializes");
-        lines.push(b'\n');
-        lines.extend_from_slice(&json);
-        lines.push(b'\n');
-    }
-    lines
-}
-
 /// La compattazione: riscrive il file con la sola fotografia, sotto lucchetto
 /// ([`VaultStorage::update_derived`]).
 ///
@@ -792,6 +768,7 @@ mod tests {
             identity: None,
             fingerprint: None,
             metadata: None,
+            rejoin: None,
         }
     }
 
@@ -1412,6 +1389,7 @@ mod tests {
                 }],
                 tags: vec!["#Rust".to_owned(), format!("#tag/{the}")],
             }),
+            rejoin: None,
         }
     }
 

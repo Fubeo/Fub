@@ -123,7 +123,27 @@ impl Workspace {
     /// economia: un secondo posto da cui emettere sarebbe un posto da cui uscire
     /// senza origine o fuori dal lotto, e un evento non attribuito è
     /// indistinguibile da uno attribuito male.
+    ///
+    /// Chi cambia nome porta con sé anche il nome scritto nei dubbi del
+    /// ricongiungimento, e la riga dell'anagrafe: ogni rinomina passa di qui, a
+    /// dati spostati. Chi la dice prima usa
+    /// [`emit_rename_before_data`](Self::emit_rename_before_data).
     pub(crate) fn emit_event(&mut self, event: Event) {
+        if let Event::DocumentRenamed { from, to } | Event::EntryRenamed { from, to, .. } = &event {
+            self.follow_rejoin_names(from, to);
+            self.record_rename(from, to);
+        }
+        self.dispatch.emit(event);
+    }
+
+    /// Una rinomina detta quando i dati sono ancora sotto il nome vecchio: la
+    /// riga dell'anagrafe non si muove, o un processo che muore adesso li
+    /// lascerebbe lì senza che nessuno sappia più di chi sono. La sposta chi
+    /// porta i dati, a mossa finita ([`record_rename`](Self::record_rename)).
+    pub(super) fn emit_rename_before_data(&mut self, event: Event) {
+        if let Event::DocumentRenamed { from, to } | Event::EntryRenamed { from, to, .. } = &event {
+            self.follow_rejoin_names(from, to);
+        }
         self.dispatch.emit(event);
     }
 
@@ -404,6 +424,14 @@ impl Workspace {
     /// una garanzia in più per il solo terminale sarebbe una seconda promessa
     /// più debole accanto a una che già copre il caso.
     pub(super) fn dispatch_pending(&mut self) {
+        // Chi usa il workspace intero non ha un prestito da lasciare: le righe
+        // dell'anagrafe partono qui, a gesto finito. L'host rimanda il
+        // drenaggio, e le appende da sé fuori dal prestito.
+        if !self.dispatch.drain_postponed() {
+            if let Some(rows) = self.pending_entry_rows() {
+                rows.append();
+            }
+        }
         // Il ciclo consegna e basta: quando fermarsi, cosa scartare e cosa
         // mettere al posto di ciò che si scarta lo decide il [`Dispatcher`]
         // (§8.1). Qui resta ciò che il componente non può fare — chiamare un

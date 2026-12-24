@@ -701,9 +701,24 @@ pub(crate) fn with_event_drain<R>(
     Ok(result)
 }
 
+/// Appende le righe dell'anagrafe accodate da una rinomina, **fuori** dal
+/// prestito esclusivo (IMP-1805).
+pub(crate) fn append_entry_rows(workspace: &Custody<Workspace>) -> Result<(), PluginError> {
+    let rows = workspace.read()?.pending_entry_rows();
+    if let Some(rows) = rows {
+        rows.append();
+    }
+    Ok(())
+}
+
 /// Drena gli handler un notice alla volta, lasciando il workspace libero
 /// durante entrambe le callback esterne (`subscribed` e `handle`).
+///
+/// Prima degli eventi vanno al file le righe dell'anagrafe che la rinomina
+/// appena finita ha accodato: ogni rinomina dell'host passa di qui, e la
+/// prossima non deve spostare i suoi dati prima che ci siano.
 pub(crate) fn drain_events(workspace: &Custody<Workspace>) -> Result<(), PluginError> {
+    append_entry_rows(workspace)?;
     let mut drain = EventDrain::new();
     loop {
         let prepared = {

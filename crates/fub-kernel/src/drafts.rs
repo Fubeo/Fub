@@ -613,6 +613,16 @@ impl Drafts {
         Ok(DraftMove::Moved)
     }
 
+    /// La bozza di `doc` prende un nome di recupero: la nota non c'è più, il
+    /// suo nome è di un'altra, e il testo mai salvato non si offre su quella.
+    pub(crate) fn make_way(&self, doc: &DocId) -> std::io::Result<Option<Utf8PathBuf>> {
+        let path = self.path(doc);
+        let _mutating = self.mutating.acquire();
+        crate::error::optional(self.storage.stat(&path))?
+            .map(|_| self.recovery_name(doc, &path))
+            .transpose()
+    }
+
     /// Disfa ciò che [`migrate_tracked`](Self::migrate_tracked) ha fatto da
     /// `from` a `to`. Non tocca nient'altro: la bozza che `to` aveva già resta
     /// sua, e se `from` non ne aveva una non se ne prende una.

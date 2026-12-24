@@ -1,101 +1,6 @@
-//! Organizzazione, manutenzione, ricongiungimento delle rinomine e dati dei plugin.
+//! Organizzazione, manutenzione e dati dei plugin.
 
 use super::*;
-
-/// **Le rinomine fatte ad app chiusa**, riconosciute alla fine di
-/// un'indicizzazione, con i dati per-documento da portare dietro **fuori** dal
-/// prestito esclusivo ([`Workspace::finalize_finish_index_detached`]).
-///
-/// Spostare l'organizzazione, lo stato per-documento e le bozze è scrivere sul
-/// disco, una volta per ogni rinomina: dopo una riorganizzazione fatta con un
-/// altro programma sono decine di scritture, e dentro il prestito ognuna
-/// fermava le letture del vault (IMP-1805). Va eseguita sotto lo stesso turno
-/// di scrittura della chiusura, e prima della raccolta degli spazi orfani
-/// (`collect_doc_data`): prima si riconosce, poi si raccoglie.
-#[must_use = "i dati delle rinomine vanno spostati con `invoke` e poi detti con `finish_rejoin`"]
-pub struct PendingRejoin {
-    pub(super) pairs: Vec<(DocId, DocId)>,
-    pub(super) organization: Arc<OrganizationStore>,
-    pub(super) drafts: Arc<Drafts>,
-    pub(super) storage: Arc<dyn crate::storage::VaultStorage>,
-    pub(super) doc_data_roots: Vec<Utf8PathBuf>,
-}
-
-/// Le rinomine di un [`PendingRejoin`] con i dati già spostati: restano da
-/// dire ([`Workspace::finish_rejoin`]).
-#[must_use = "le rinomine vanno dette con `finish_rejoin`"]
-pub struct CompletedRejoin {
-    pub(super) pairs: Vec<(DocId, DocId)>,
-    pub(super) doc_data_warnings: Vec<String>,
-}
-
-impl PendingRejoin {
-    /// Nessuna rinomina da portare dietro.
-    pub fn is_empty(&self) -> bool {
-        self.pairs.is_empty()
-    }
-
-    /// Sposta i dati di ogni rinomina, senza prestito del workspace: gli
-    /// stessi tre canali, con gli stessi avvisi, di
-    /// [`Workspace::migrate_side_data`].
-    pub fn invoke(self) -> CompletedRejoin {
-        let PendingRejoin {
-            pairs,
-            organization,
-            drafts,
-            storage,
-            doc_data_roots,
-        } = self;
-        let mut doc_data_warnings = Vec::new();
-        for (from, to) in &pairs {
-            migrate_side_data_on(
-                &organization,
-                &drafts,
-                storage.as_ref(),
-                &doc_data_roots,
-                from,
-                to,
-                &mut doc_data_warnings,
-            );
-        }
-        CompletedRejoin {
-            pairs,
-            doc_data_warnings,
-        }
-    }
-}
-
-/// Il corpo di [`Workspace::migrate_side_data`] sugli handle posseduti: lo
-/// usano la via con il workspace in mano e [`PendingRejoin::invoke`], così i
-/// canali che seguono una rinomina restano scritti in un posto solo.
-pub(super) fn migrate_side_data_on(
-    organization: &OrganizationStore,
-    drafts: &Drafts,
-    storage: &dyn crate::storage::VaultStorage,
-    doc_data_roots: &[Utf8PathBuf],
-    from: &DocId,
-    to: &DocId,
-    doc_data_warnings: &mut Vec<String>,
-) {
-    if let Err(and) = organization.migrate(from.as_str(), to.as_str()) {
-        organization.warn(format!(
-            "l'organizzazione di {from} non ha potuto seguire la rinomina in \
-             {to}: {and}"
-        ));
-    }
-    for error in crate::docdata::migrate_data(storage, doc_data_roots, from, to) {
-        doc_data_warnings.push(format!(
-            "lo stato per-documento di {from} non ha potuto seguire la rinomina \
-             in {to} — {error}"
-        ));
-    }
-    if let Err(and) = drafts.migrate(from, to) {
-        organization.warn(format!(
-            "la bozza non salvata di {from} non ha potuto seguire la \
-             rinomina in {to}: {and}"
-        ));
-    }
-}
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(super) struct StoredCivilTime {
@@ -478,9 +383,13 @@ impl Workspace {
     /// seguirla sarebbe il verso sbagliato. È la stessa regola
     /// dell'organizzazione, applicata a chi non è il kernel.
     pub(super) fn migrate_doc_data(&mut self, from: &DocId, to: &DocId) {
-        let roots = self.docs.plugin_data_roots();
+        let (roots, fault) = self.docs.plugin_data_roots_and_fault();
         let storage = Arc::clone(self.docs.vault.storage());
-        for error in crate::docdata::migrate_data(storage.as_ref(), &roots, from, to) {
+        let errors = crate::docdata::migrate_data(storage.as_ref(), &roots, from, to);
+        for error in errors
+            .into_iter()
+            .chain(fault.map(|fault| fault.to_string()))
+        {
             self.doc_data_warnings.push(format!(
                 "lo stato per-documento di {from} non ha potuto seguire la rinomina \
                  in {to} — {error}"
@@ -728,7 +637,12 @@ impl Workspace {
         if self.indexes.core.watch.indexing != IndexingState::Ready {
             return Ok(0);
         }
-        let roots = self.docs.plugin_data_roots();
+        // Spazi che non si elencano non sono spazi che non ci sono: il guasto
+        // sale, e il giro si rifà quando si leggono.
+        let (roots, fault) = self.docs.plugin_data_roots_and_fault();
+        if let Some(fault) = fault {
+            return Err(fault);
+        }
         if roots.is_empty() {
             return Ok(0);
         }
@@ -771,7 +685,7 @@ impl Workspace {
             metas.contains_key(doc)
                 || entries.contains_key(doc)
                 || trashed.may_hold(doc)
-                || suspended.contains(doc)
+                || suspended.contains_key(doc)
                 || on_disk(doc)
         })?;
         // Lo spazio che una nota ha messo al sicuro cestinandosi vive quanto la
@@ -791,199 +705,6 @@ impl Workspace {
     /// ([`Vault::trash_originals`](crate::vault::Vault::trash_originals)).
     pub(super) fn trashed_originals(&self) -> Result<crate::vault::TrashOrigins> {
         self.docs.vault.trash_originals()
-    }
-
-    /// **Riconosce le rinomine che non ha visto nessuno** (§23.1), e restituisce
-    /// i documenti su cui il dubbio ha sospeso il giudizio.
-    ///
-    /// # Il problema
-    ///
-    /// Il path è la chiave, e lo è per sempre
-    /// ([0043](../../../docs/decisions/0188-identita-path-e-rename.md)). Chi
-    /// rinomina una nota mentre Fub è aperto — dalla shell, dal Finder, da un
-    /// client di sync — la fa seguire da tutto ciò che le sta attaccato, perché
-    /// il rilevatore accoppia i due path e si finisce in
-    /// [`migrate_identity`](Workspace::migrate_identity). Chi la rinomina mentre
-    /// Fub è **chiuso** non ha nessuno che accoppi: alla riapertura una nota
-    /// risulta sparita e ne risulta nata un'altra, e lo spazio per-documento, le
-    /// versioni e — l'unica copia di un testo mai salvato — la **bozza** restano
-    /// attaccati a un nome che non esiste più.
-    ///
-    /// Non è il caso di frontiera: un client di sync che rinomina ad app chiusa
-    /// è il caso *normale* di chi tiene il vault su due macchine.
-    ///
-    /// # La terza strada
-    ///
-    /// La 0043 ha scartato l'id esterno, e giustamente — una tabella
-    /// `path → id` tenuta dal kernel è «il path con un costume addosso». Ma la
-    /// riassociazione non deve passare da un id: passa dal **contenuto**. Il
-    /// materiale è già tutto su disco e non costa una lettura in più:
-    /// l'anagrafe è durevole fra un avvio e l'altro
-    /// ([0046](../../../docs/decisions/0188-identita-path-e-rename.md)) e porta
-    /// l'impronta di ogni documento che qualcuno ha letto, e l'impronta di ciò
-    /// che è comparso oggi l'ha appena calcolata
-    /// [`plan_batch`](Workspace::plan_batch) leggendolo.
-    ///
-    /// # Le tre regole, e perché nessuna si poteva scrivere senza deciderla
-    ///
-    /// 1. **Uno a uno, o niente.** Due impronte uguali sono una rinomina solo se
-    ///    una nota è *sparita*: due file identici comparsi senza che sparisse
-    ///    niente sono una copia, e trattarli come una rinomina sposterebbe la
-    ///    bozza dell'uno sull'altro. E quando ne spariscono N e ne compaiono N
-    ///    con la stessa impronta, l'accoppiamento non è unico.
-    /// 2. **Nel dubbio non si accoppia**, ed è il verso *opposto* a quello della
-    ///    [0085](../../../docs/decisions/0187-autorita-e-schemi-su-disco.md): là nel
-    ///    dubbio si conta come cambiamento, perché una rilettura di troppo costa
-    ///    un file aperto. Qui un accoppiamento sbagliato consegna il testo non
-    ///    salvato di una nota a un'altra, e non c'è nessun «di troppo» che
-    ///    costi così poco.
-    /// 3. **Nel dubbio non si nemmeno raccoglie.** Se le due mosse restano una
-    ///    sola — non accoppiare — il dubbio finisce a `remove_dir_all`, che è
-    ///    irreversibile, mentre aspettare costa qualche byte fermo. Quindi ciò
-    ///    che questa funzione mette in dubbio esce dalla porta e la raccolta lo
-    ///    salta: se domani l'ambiguità si scioglie (l'utente cancella la copia
-    ///    di troppo), il giro dopo accoppia.
-    ///
-    /// # Cosa resta fuori, e non per dimenticanza
-    ///
-    /// - **Il file vuoto**, che con un altro file vuoto ha per forza la stessa
-    ///   impronta: zero byte non sono una prova di identità, sono l'assenza di
-    ///   una prova. È il caso in cui la regola 1 sarebbe soddisfatta e la
-    ///   conclusione falsa.
-    /// - **Il cestino**: una nota cestinata non è sparita, è recuperabile, e
-    ///   spostarne i dati su un omonimo li toglierebbe a chi la ripristina.
-    /// - **Gli allegati**: la seconda fase calcola la stessa impronta dei
-    ///   documenti direttamente dai byte, così una rinomina ad app chiusa può
-    ///   ricongiungersi qui senza una riga di codice dedicata.
-    /// - **Un'anagrafe che non si è potuta leggere** (versione ignota, file
-    ///   rotto): niente ieri, niente spariti, nessuna rinomina da vedere. Il
-    ///   ricongiungimento è una capacità di un **derivato**, e perso il derivato
-    ///   si perde anche lei — per un giro, e in silenzio.
-    pub(super) fn rejoin_renamed_while_closed(&self) -> (Vec<(DocId, DocId)>, BTreeSet<DocId>) {
-        // Qui il cestino è una cautela in più, non la guardia: l'accoppiamento
-        // chiede lo stesso file (identità e impronta), e un file che sta nel
-        // cestino non è una voce del vault di oggi.
-        let trashed = self.trashed_originals().unwrap_or_default();
-        // C'era ieri, oggi non c'è, e portava l'impronta di un contenuto.
-        //
-        // La domanda si fa sulla tabella dov'è, senza copiarla (#523): si
-        // leggono misura, identità e impronta, e si copia l'impronta delle
-        // sole righe sparite. Dentro solo lavoro in memoria, e nessuna
-        // domanda all'anagrafe: rientrare nel suo lucchetto di lettura con
-        // uno scrittore in attesa può bloccarsi.
-        let disappeared = self.entry_store.with_all_known(|known| {
-            let mut disappeared: BTreeMap<(crate::storage::FileIdentity, Revision), Vec<DocId>> =
-                BTreeMap::new();
-            for (id, entry) in known {
-                if entry.size == 0
-                    || self.indexes.core.entries.contains_key(id)
-                    || trashed.may_hold(id)
-                {
-                    continue;
-                }
-                if let (Some(identity), Some(fingerprint)) =
-                    (entry.identity, entry.fingerprint.clone())
-                {
-                    disappeared
-                        .entry((identity, fingerprint))
-                        .or_default()
-                        .push(id.clone());
-                }
-            }
-            disappeared
-        });
-        if disappeared.is_empty() {
-            return (Vec::new(), BTreeSet::new());
-        }
-
-        // Oggi c'è, ieri non c'era. Si guardano solo le impronte per cui
-        // qualcosa è sparito: un vault appena aperto per la prima volta ha
-        // tutto «comparso» e niente «sparito», e non deve costare una mappa
-        // grande quanto il vault per scoprirlo.
-        let mut appeared: BTreeMap<(crate::storage::FileIdentity, Revision), Vec<DocId>> =
-            BTreeMap::new();
-        for entry in self.indexes.core.entries.values() {
-            // Fuori da `with_all_known`, e senza copiare la riga: basta
-            // sapere se c'è.
-            if entry.size == 0 || self.entry_store.ask_known(&entry.id, |_| ()).is_some() {
-                continue;
-            }
-            let (Some(identity), Some(fingerprint)) = (
-                self.docs.vault.file_identity(&entry.id),
-                entry.fingerprint.clone(),
-            ) else {
-                continue;
-            };
-            let key = (identity, fingerprint);
-            if disappeared.contains_key(&key) {
-                appeared.entry(key).or_default().push(entry.id.clone());
-            }
-        }
-
-        let mut suspended = BTreeSet::new();
-        let mut pairs: Vec<(DocId, DocId)> = Vec::new();
-        for (identity_and_digest, mut from) in disappeared {
-            let Some(a) = appeared.get(&identity_and_digest) else {
-                // Nessun candidato: non è una rinomina, è una cancellazione. La
-                // raccolta se ne occupa come si è sempre occupata.
-                continue;
-            };
-            if from.len() == 1 && a.len() == 1 {
-                pairs.push((from.remove(0), a[0].clone()));
-            } else {
-                suspended.extend(from);
-            }
-        }
-
-        for (from, to) in &pairs {
-            // Il pavimento e la porta insieme (0062): una riga nel log per chi
-            // fa assistenza, e l'evento di `announce_rejoin` per chi sta dentro
-            // l'app.
-            tracing::info!(
-                target: "fub.kernel",
-                "rinomina fatta ad app chiusa riconosciuta dall'impronta: {from} → {to}"
-            );
-        }
-        (pairs, suspended)
-    }
-
-    /// Le rinomine riconosciute, portate dietro **subito**: è la via di chi
-    /// tiene il workspace intero (`finish_index`, `reindex`).
-    pub(super) fn rejoin_now(&mut self, pairs: Vec<(DocId, DocId)>) {
-        for (from, to) in &pairs {
-            self.migrate_side_data(from, to);
-        }
-        self.announce_rejoin(pairs);
-    }
-
-    /// **E poi si dice**, con lo stesso evento della rinomina vista: chi tiene
-    /// stato per-documento fuori dallo spazio dichiarato — il versioning, che
-    /// ha uno store suo perché deve sopravvivere alla cancellazione (0044) —
-    /// non ha altro modo di saperlo. Che la coda possa troncare (0034) è la
-    /// ragione per cui i tre dati autorevoli che il kernel sa spostare sono
-    /// stati spostati **prima**, e non aspettando che qualcuno ascoltasse.
-    pub(super) fn announce_rejoin(&mut self, pairs: Vec<(DocId, DocId)>) {
-        if pairs.is_empty() {
-            return;
-        }
-        self.as_actor(Actor::Kernel, |ws| {
-            for (from, to) in pairs {
-                ws.emit_event(Event::DocumentRenamed { from, to });
-            }
-        });
-    }
-
-    /// Dice le rinomine di un [`PendingRejoin`] già eseguito: gli avvisi dei
-    /// dati che non hanno seguito, e un `DocumentRenamed` per ognuna. Non
-    /// tocca il disco.
-    pub fn finish_rejoin(&mut self, completed: CompletedRejoin) {
-        let CompletedRejoin {
-            pairs,
-            doc_data_warnings,
-        } = completed;
-        self.doc_data_warnings.extend(doc_data_warnings);
-        self.announce_rejoin(pairs);
-        self.dispatch_pending();
     }
 
     /// Cosa è andato storto **leggendo** la configurazione: un file malformato,
