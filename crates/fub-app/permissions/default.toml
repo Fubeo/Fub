@@ -129,6 +129,7 @@ commands.allow = [
   "adopt_keybindings",
   "discard_keybindings",
   "open_document_window",
+  "list_document_windows",
   "close_document_window",
   "finish_main_close",
 ]

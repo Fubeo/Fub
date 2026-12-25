@@ -372,6 +372,13 @@ export interface ResourceWriteOptions {
   readonly reuse?: "same-content";
 }
 
+/** Una finestra documento viva nel registro dell'host: la pagina principale
+ * appena caricata la chiede per riprenderla. */
+export interface DocumentWindowListed {
+  label: string;
+  request: DocumentWindowRequest;
+}
+
 /** IPC della sola finestra documento locale. Il vault è fissato dal parent. */
 export interface DocumentWindowRequest {
   surface: "document";

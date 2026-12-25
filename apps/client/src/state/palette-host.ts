@@ -4,6 +4,7 @@ import { notesByName, notesInFolder, settings, vaultEntries } from "../host/quer
 import { applyIntent, type ShellIntent } from "../ui/intents";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
+import { drainDocumentWindows } from "./document-windows";
 import { focusedSurfaceCommands, showWritingMode } from "./document-controller";
 import type { CommandOutcome, SettingEntry } from "../host/contract";
 import type { FolderNotes, NoteInFolder } from "../ui/palette-shapes";
@@ -48,6 +49,7 @@ export const paletteHost = {
   afterOutcome: openCreatedForWriting,
   notify,
   flushPendingSave,
+  closeDocumentWindows: () => drainDocumentWindows(),
   // I comandi della superficie col fuoco: quelli del foglio, con «Foglio».
   editorCommands: focusedSurfaceCommands,
   // Dal canale dati (§14.4), **con una finestra** (§2.9). Questi path

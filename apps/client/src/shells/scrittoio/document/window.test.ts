@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Status {
-  kind: "ready" | "frozen" | "error";
+  kind: "ready" | "frozen" | "error" | "lost";
   reason?: string;
 }
 
@@ -37,6 +37,7 @@ const world = vi.hoisted(() => ({
     navigated: unknown[];
     resolved: string[];
     disposed: number;
+    checks: number;
     /// Che cosa risponde `dispose`: vero se non resta niente da consegnare.
     drained: boolean;
     sendFails: string | null;
@@ -95,7 +96,7 @@ vi.mock("../../../state/document-bridge", () => ({
     const bridge = {
       request, apply, current, onState, onTheme,
       sent: [] as unknown[], navigated: [] as unknown[], resolved: [] as string[],
-      disposed: 0, drained: true, sendFails: null as string | null,
+      disposed: 0, checks: 0, drained: true, sendFails: null as string | null,
       keeps: false, keepFails: null as string | null, keeping: [] as { settle: () => void }[],
     };
     world.bridge = bridge;
@@ -121,6 +122,7 @@ vi.mock("../../../state/document-bridge", () => ({
         });
       }),
       undelivered: () => !bridge.drained,
+      check: () => { bridge.checks += 1; },
       dispose: () => {
         bridge.disposed += 1;
         return bridge.drained;
@@ -358,6 +360,32 @@ describe("il ponte", () => {
     bridge().onState({ kind: "error" });
     expect(el("document-window-conflict").hidden).toBe(true);
     expect(el("document-window-state").textContent).toBe('windows.local_error {"reason":""}');
+  });
+
+  it("se la principale non risponde: sola lettura, lo dice a parole, e non offre scelte che nessuno riceve", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    bridge().apply("ciao", null);
+    bridge().onState({ kind: "ready" });
+    bridge().onState({ kind: "lost" });
+    expect(engine()!.readOnly.slice(-1)[0]).toBe(true);
+    expect(engine()!.text).toBe("ciao");
+    expect(engine()!.destroyed).toBe(0);
+    expect(el("document-window-link").textContent).toBe("windows.lost");
+    expect(el("document-window-link").dataset.state).toBe("fallito");
+    expect(el("document-window-state").dataset.kind).toBe("error");
+    expect(el("document-window-state").textContent).toBe("windows.lost.detail");
+    expect(el("document-window-conflict").hidden).toBe(true);
+    bridge().onState({ kind: "ready" });
+    expect(engine()!.readOnly.slice(-1)[0]).toBe(false);
+    expect(el("document-window-state").textContent).toBe("");
+  });
+
+  it("tornando sulla finestra chiede se la principale c'è ancora", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    window.dispatchEvent(new Event("focus"));
+    expect(bridge().checks).toBe(1);
   });
 
   it("tornata pronta dopo un errore, l'avviso e le scelte se ne vanno", () => {

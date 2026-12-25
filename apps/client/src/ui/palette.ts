@@ -83,6 +83,9 @@ export interface PaletteHost {
   // pannello, perché il pannello trascina il DOM e la palette deve restare
   // testabile come funzioni pure.
   flushPendingSave(): Promise<string[]>;
+  // Chiude le finestre di documento del vault, salvandone il testo; falso se
+  // una resta aperta, e lo ha già detto. Assente dove c'è una finestra sola.
+  closeDocumentWindows?(): Promise<boolean>;
   // I comandi che la superficie del riquadro col fuoco aggiunge (il foglio):
   // si rileggono a ogni apertura, perché cambiano col riquadro e la selezione.
   editorCommands?(): CommandEntry[];
@@ -1297,6 +1300,23 @@ function fieldFor(
   }
 }
 
+/// I comandi che chiudono e riaprono il vault nell'host (il ripristino ricarica
+/// anche questa pagina): una finestra di documento aperta resterebbe sul vault
+/// di prima. L'host li rifiuta finché ce n'è una; qui si chiudono prima, col
+/// testo salvato, così è un gesto solo.
+const REOPENS_VAULT: ReadonlySet<string> = new Set(["vault.snapshot.create", "vault.snapshot.apply"]);
+
+/// Applica il comando; `null` se non è partito perché una finestra è rimasta.
+async function applyCommand(
+  spec: CommandSpec,
+  args: Record<string, unknown>,
+  host: PaletteHost,
+  vault: string | undefined,
+): Promise<CommandOutcome | null> {
+  if (REOPENS_VAULT.has(spec.id) && host.closeDocumentWindows && !await host.closeDocumentWindows()) return null;
+  return api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
+}
+
 /// Passo 3: simula se serve, mostra il piano, e applica solo dopo un sì.
 async function execute(
   spec: CommandSpec,
@@ -1342,7 +1362,8 @@ async function execute(
     }
   }
   try {
-    const outcome = await api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
+    const outcome = await applyCommand(spec, args, host, vault);
+    if (!outcome) return;
     closeCommandPalette();
     await deliverOutcome(outcome, host, spec.id, vault);
   } catch (e) {
@@ -1378,7 +1399,11 @@ function showLayer(
   apply.addEventListener("click", async () => {
     apply.disabled = true;
     try {
-      const outcome = await api.invokeCommand(spec.id, args, "apply", ...vaultArg(vault));
+      const outcome = await applyCommand(spec, args, host, vault);
+      if (!outcome) {
+        apply.disabled = !planApplies(spec, plan);
+        return;
+      }
       closeCommandPalette();
       await deliverOutcome(outcome, host, spec.id, vault);
     } catch (e) {

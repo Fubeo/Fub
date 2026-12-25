@@ -100,7 +100,7 @@ import {
   synchronize,
 } from "./panels/document";
 import { expectDocumentWrite, flushPendingSave } from "./state/document-session";
-import { openCurrentInNewWindow } from "./state/document-windows";
+import { watchDocumentWindows, openCurrentInNewWindow } from "./state/document-windows";
 import { mountExplorer } from "./panels/explorer";
 import { mountPageIcons } from "./state/page-icons";
 import { mountPeople } from "./state/people";
@@ -1295,6 +1295,9 @@ async function init(): Promise<Teardown> {
   // La schermata del profilo di un vault nuovo riscopre i provider come la
   // pagina «Componenti».
   mountAdaptiveShell({ reloadProvider });
+  // Una finestra di documento può essere sopravvissuta alla pagina di prima:
+  // da subito la sua X trova chi la ascolta, anche se nessun vault si apre.
+  pageWindowLifetime.add(watchDocumentWindows());
   if (initial) {
     // Il nome che la barra mostrerà per primo: la cartella.
     fase("vault", folderName(initial));

@@ -153,6 +153,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         config_health,
         recover_config,
         open_document_window,
+        list_document_windows,
         close_document_window,
         finish_main_close,
         read_document,

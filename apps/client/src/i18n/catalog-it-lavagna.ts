@@ -112,6 +112,19 @@ export const IT_LAVAGNA = {
     "La finestra di {doc} si è chiusa da sola. Ciò che aveva già passato alla finestra principale è salvato; le ultime modifiche che non aveva ancora confermato potrebbero mancare.",
   "windows.closed_alone_unsaved":
     "La finestra di {doc} si è chiusa da sola e il salvataggio non è confermato: il testo resta nella finestra principale. Le ultime modifiche che la finestra non aveva ancora confermato potrebbero mancare.",
+  "windows.list_failed": "Non riesco a sapere quali finestre di documento sono rimaste aperte: {reason}",
+  "windows.adopt_failed": "La finestra di {doc} è rimasta aperta ma non si ricollega: {reason}. Il suo testo si può ancora copiare da lì.",
+  "windows.stray.title": "Chiudere la finestra?",
+  "windows.stray.silent":
+    "La finestra di {doc} non risponde. Se la chiudi, le ultime modifiche scritte lì possono andare perse. Per tenerle, lasciala aperta e copia il testo.",
+  "windows.stray.elsewhere":
+    "La finestra di {doc} è del vault {vault}, che qui non è aperto. Se la chiudi, le ultime modifiche scritte lì possono andare perse. Per salvarle, apri prima quel vault.",
+  "windows.stray.opening":
+    "Fub sta ancora aprendo un vault e non può ricollegare la finestra di {doc}. Se la chiudi adesso, le ultime modifiche scritte lì possono andare perse. Per salvarle, aspetta la fine dell'apertura.",
+  "windows.stray.unlinked":
+    "La finestra di {doc} risponde, ma non si ricollega. Se la chiudi, le ultime modifiche scritte lì possono andare perse. Per tenerle, lasciala aperta e copia il testo.",
+  "windows.stray.close": "Chiudi la finestra",
+  "windows.stray.keep": "Lascia aperta",
   "windows.closed_gone": "{doc} non esiste più: la sua finestra si è chiusa senza salvare, perché non c'era niente da salvare.",
   "windows.hung_waiting":
     "La finestra di {doc} non risponde. La aspetto ancora qualche secondo; poi salvo il testo dalla finestra principale e la chiudo.",
@@ -1025,6 +1038,7 @@ export const IT_LAVAGNA = {
   "errors.bridge.bad_operation": "Operazione locale incoerente",
   "errors.bridge.drain_conflict": "Conflitto non recuperabile mentre si salvano le modifiche in sospeso",
   "errors.bridge.keep_unavailable": "la Cronologia non è accesa",
+  "errors.bridge.main_restarted": "la finestra principale si è ricaricata e il file ha un testo diverso da questo",
   "errors.bridge.no_answer": "la finestra principale non risponde",
   "errors.bridge.text_changed": "il testo della finestra è cambiato nel frattempo",
   "errors.theme.unavailable": "Tema non disponibile",

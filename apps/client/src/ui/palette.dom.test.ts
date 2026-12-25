@@ -272,6 +272,38 @@ describe("combobox della palette", () => {
     expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply", "apply"]);
   });
 
+  it("una copia completa chiude prima le finestre di documento, e se una resta non parte", async () => {
+    const snapshot: CommandSpec = {
+      ...command("vault.snapshot.apply", "Ripristina"),
+      scope: { writes: true, reach: "vault", reversible: false },
+    };
+    const steps: string[] = [];
+    fake.invokeCommand.mockImplementation(async (_id: string, _args: unknown, mode: string) => {
+      steps.push(mode);
+      return mode === "dry_run"
+        ? { notify: null, effect: { kind: "plan", summary: "Ripristina", docs: [], edits: [] }, undo: null, partial: null }
+        : { notify: null, effect: { kind: "done" }, undo: null, partial: null };
+    });
+    let closes = false;
+    const closing = vi.fn(async () => { steps.push("finestre"); return closes; });
+    Object.assign(host, { closeDocumentWindows: closing });
+    try {
+      const { overlay, input } = await openPalette([snapshot]);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(overlay.querySelector(".palette-summary")).not.toBeNull());
+      const apply = overlay.querySelector<HTMLButtonElement>(".palette-actions button")!;
+      const button = [...overlay.querySelectorAll<HTMLButtonElement>(".palette-actions button")].find((one) => one.classList.contains("danger")) ?? apply;
+      button.click();
+      await vi.waitFor(() => expect(button.disabled).toBe(false));
+      expect(steps).toEqual(["dry_run", "finestre"]);
+      closes = true;
+      button.click();
+      await vi.waitFor(() => expect(steps).toEqual(["dry_run", "finestre", "finestre", "apply"]));
+    } finally {
+      Reflect.deleteProperty(host, "closeDocumentWindows");
+    }
+  });
+
   it("un comando da simulare che non dà un piano si chiude prima di consegnare l'esito: la nota aperta tiene il fuoco", async () => {
     const vaultCommand: CommandSpec = {
       ...command("vault.cmd", "Sul vault"),

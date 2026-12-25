@@ -1,6 +1,6 @@
 //! I testi dei comandi dei documenti come pacchetto (la lettura con
 //! `prefer: "package"`, la scrittura del pacchetto e i caratteri del
-//! sistema), in ogni lingua: fuori da `catalog.rs`, che è al suo tetto di
+//! sistema) e delle finestre di documento, in ogni lingua: fuori da `catalog.rs`, che è al suo tetto di
 //! righe.
 
 use super::*;
@@ -51,6 +51,15 @@ pub(super) fn documenti_it(it: StringCatalog) -> StringCatalog {
         "host.document.draft_unread",
         "La bozza di «{doc}» non si legge, e resta dov'è: {why}",
     )
+    .with(
+        "host.vault.windows_open",
+        "Ci sono documenti aperti in altre finestre. Chiudi quelle finestre e riprova: \
+         il loro testo si salva quando si chiudono.",
+    )
+    .with(
+        "host.vault.closing",
+        "Il vault, o Fub, si sta già chiudendo. Riprova fra poco.",
+    )
 }
 
 /// Le righe inglesi dei comandi del pacchetto.
@@ -95,5 +104,14 @@ pub(super) fn documenti_en(en: StringCatalog) -> StringCatalog {
     .with(
         "host.document.draft_unread",
         "The draft of “{doc}” cannot be read, and stays where it is: {why}",
+    )
+    .with(
+        "host.vault.windows_open",
+        "Some documents are open in other windows. Close those windows and try again: \
+         their text is saved when they close.",
+    )
+    .with(
+        "host.vault.closing",
+        "The vault, or Fub, is already closing. Try again in a moment.",
     )
 }

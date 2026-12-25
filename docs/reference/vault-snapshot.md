@@ -78,6 +78,9 @@ errore, così la recovery dell'apertura completa o annulla la fase osservata.
 È il «chiudi, fai, riapri» di ogni altra riapertura: chi ascolta riceve
 `vault_closed` e poi `vault_opened` dello stesso vault, anche se il comando
 fallisce, e il vault corrente resta quello di prima.
+Se una finestra di documento è aperta su quel vault, l'app rifiuta con
+`permission_denied` prima di chiuderlo; la shell le chiude da sé prima di
+applicare ([la regola](../architecture/page-leaving.md#riaprire-il-vault-con-finestre-di-documento-aperte)).
 Il ripristino legge e valida lo snapshot prima di chiudere il vault. Poi
 cattura lo stato attuale e lo scrive in `backup`, e riallinea la base revision
 dello snapshot su quella appena catturata prima di applicarlo. La prova a vuoto

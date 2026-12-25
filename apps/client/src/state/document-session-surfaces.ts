@@ -107,6 +107,17 @@ export class SessionSurfaces implements Iterable<DocumentSurface> {
     }
   }
 
+  /// Il file ha un nome nuovo: lo sente chi deve ridirlo fuori da questa pagina.
+  renamed(id: string): void {
+    for (const surface of [...this]) {
+      try {
+        surface.renamed?.(id);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+
   /// La sessione finisce: nessuna superficie resta sottoscritta a chi non
   /// esiste più.
   close(): void {

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const world = vi.hoisted(() => ({
   close: null as null | (() => Promise<boolean>),
   drain: async (): Promise<boolean> => true,
+  scopes: [] as string[],
   freeze: [] as boolean[],
   onFreeze: (_frozen: boolean): void => {},
   sessions: null as unknown,
@@ -30,7 +31,7 @@ vi.mock("./document-controller", () => ({
     world.onFreeze(frozen);
   },
 }));
-vi.mock("./document-windows", () => ({ drainDocumentWindows: () => world.drain() }));
+vi.mock("./document-windows", () => ({ drainDocumentWindows: (scope: string) => { world.scopes.push(scope); return world.drain(); } }));
 vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => world.spots }));
 vi.mock("../ui/read-progress", () => ({ flushReadProgress: () => Promise.resolve() }));
 vi.mock("./document-session", async (importOriginal) => {
@@ -505,10 +506,13 @@ describe("la chiusura della finestra", () => {
 
   it("una finestra di documento che non si svuota ridà la scrittura", async () => {
     world.drain = async () => false;
+    world.scopes.length = 0;
     cell(DOC).type("a,1");
     await expect(world.close!()).resolves.toBe(false);
     expect(world.freeze).toEqual([true, false]);
     expect(sessions.text(DOC)).toBe("a,1");
+    // Uscendo contano anche le finestre rimaste da un altro vault.
+    expect(world.scopes).toEqual(["app"]);
   });
 });
 

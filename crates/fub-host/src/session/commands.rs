@@ -224,7 +224,8 @@ impl Host {
                     CommandPlan::of_edits(summary, Vec::new()),
                 )));
             }
-            let (faults, entries) = self.close_and_reopen(&root, || {
+            let permit = self.reopen_permit(&root)?;
+            let (faults, entries) = self.close_and_reopen(&root, permit, || {
                 let _claim = self.claim_snapshot(&root).map_err(snapshot_host_error)?;
                 let bundle =
                     fub_kernel::snapshot::SnapshotBundle::capture(&root).map_err(snapshot_error)?;
@@ -270,7 +271,8 @@ impl Host {
                 CommandPlan::of_edits(summary, Vec::new()),
             )));
         }
-        let (faults, report) = self.close_and_reopen(&root, || {
+        let permit = self.reopen_permit(&root)?;
+        let (faults, report) = self.close_and_reopen(&root, permit, || {
             let _claim = self.claim_snapshot(&root).map_err(snapshot_host_error)?;
             let current =
                 fub_kernel::snapshot::SnapshotBundle::capture(&root).map_err(snapshot_error)?;

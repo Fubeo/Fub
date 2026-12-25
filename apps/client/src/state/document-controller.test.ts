@@ -112,6 +112,31 @@ describe("recoverDrafts", () => {
     await recovering;
     expect(order).toEqual(["chiusa", "bozze"]);
   });
+
+  it("chiede le bozze del vault mostrato, e non le rimette in quello aperto intanto", async () => {
+    const { recoverDrafts } = await import("./document-controller-save");
+    const { documentSessions } = await import("./document-session");
+    const { unsavedDrafts } = await import("../host/query");
+    const { enterVaultVisit, leaveVaultVisit, state } = await import("./store");
+    vi.spyOn(documentSessions, "leftSettled").mockResolvedValue(undefined);
+    vi.spyOn(documentSessions, "withoutSuperseded").mockResolvedValue([]);
+    const rejoin = vi.spyOn(documentSessions, "rejoin").mockReturnValue([]);
+    try {
+      enterVaultVisit("/a");
+      await recoverDrafts();
+      expect(unsavedDrafts).toHaveBeenLastCalledWith("/a");
+      expect(rejoin).toHaveBeenCalledOnce();
+      const late = recoverDrafts();
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      expect(await late).toBe(0);
+      expect(unsavedDrafts).toHaveBeenLastCalledWith("/a");
+      expect(rejoin).toHaveBeenCalledOnce();
+    } finally {
+      rejoin.mockRestore();
+      state.vaultRoot = "";
+    }
+  });
 });
 
 describe("toggleRecorder", () => {

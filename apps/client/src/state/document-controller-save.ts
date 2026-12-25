@@ -28,7 +28,7 @@ import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure, saveFailureOf } from "./saving";
 import { resolvedLanguage, t, type Key } from "../i18n/strings";
-import { vaultArg } from "./store";
+import { openVaultRoot, vaultArg, vaultVisit } from "./store";
 import { panes, view } from "./document-controller-state";
 import { cardEditors } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
@@ -673,19 +673,22 @@ export function freezeDocumentSurfaces(frozen: boolean): void {
 /// che nessuno l'abbia mai visto.
 export async function recoverDrafts(): Promise<number> {
   void refreshLimitedMode();
+  const [vault, visit] = [openVaultRoot(), vaultVisit()];
   let drafts: DraftInfo[];
   try {
     // Prima finisce chi si sta chiudendo: la sua bozza può essere ancora in viaggio.
     await documentSessions.leftSettled();
     // Una bozza con lo stesso testo del file non è da recuperare: si toglie
     // invece di diventare un conflitto (IMP-1801).
-    drafts = await documentSessions.withoutSuperseded(toRecover(await unsavedDrafts()));
+    drafts = await documentSessions.withoutSuperseded(toRecover(await unsavedDrafts(vault)));
   } catch {
     // Un recupero che non parte non deve impedire di aprire il vault: è una
     // rete di sicurezza, e una rete che blocca la porta è peggio di nessuna
     // rete. Ciò che non si è letto lo dice il rapporto diagnostico.
     return 0;
   }
+  // Intanto la finestra può aver cambiato vault: queste bozze non sono del suo.
+  if (vaultVisit() !== visit) return 0;
   const rejoined = documentSessions.rejoin(drafts);
   // Editor, pallino sulla tab e barra di stato vengono portati dal recupero
   // stesso: `restoreDraft` sostituisce il testo autorevole e la sessione lo

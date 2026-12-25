@@ -19,9 +19,10 @@ Ogni strada che porta via la pagina ha il suo modo di non perderlo:
 | SIGTERM, SIGINT, SIGHUP su Linux | `crates/fub-app/src/segnali.rs` | come sopra, anche se il segnale va a tutti i processi di Fub (lo spegnimento, Ctrl+C in un terminale). Se la pagina è già caduta o non risponde, l'host esce da sé e resta la bozza |
 | Chiudere o riaprire il vault | `state/vault-session.ts` | come sopra, ma serve il file scritto: una bozza non basta |
 | Cambiare vault | `state/vault-session.ts` | registrato e salvato prima; ciò che si scrive durante l'apertura si salva nel vault lasciato, e se non riesce si dice |
-| Chiudere una finestra di documento | `state/document-windows.ts` | ogni battuta è già alla finestra principale; la chiusura aspetta l'ultima conferma |
+| Chiudere una finestra di documento | `state/document-windows.ts` | ogni battuta va alla finestra principale; la chiusura aspetta l'ultima conferma. Se la pagina principale è nuova prima la riprende; se la finestra non risponde, si chiede prima di chiuderla |
+| Copia completa o ripristino con finestre di documento aperte | `ui/palette.ts`, `state/document-windows.ts`; l'host rifiuta finché ne resta una | le finestre salvano e si chiudono prima; se una resta aperta il comando non parte e niente è cambiato |
 | Spegnere un componente dalla pagina «Componenti» | `state/before-switch-off.ts` | registrato nel documento prima di spegnere; se non entra non si spegne niente, e lo si dice |
-| Ricaricare la pagina | `beforeunload` in `close-guard.ts` e nella finestra di documento | se manca una copia, o un campo aperto tiene del testo, le bozze partono subito e la webview chiede; altrimenti passa |
+| Ricaricare la pagina | `beforeunload` in `close-guard.ts` e nella finestra di documento | se manca una copia, o un campo aperto tiene del testo, le bozze partono subito e la webview chiede; altrimenti passa. Le finestre di documento restano aperte e la pagina nuova le riprende, col testo che non era arrivato ([come](document-model.md#il-testo-non-salvato)) |
 | Processo ucciso o webview caduta | nessuno | resta la bozza: l'ultimo secondo può mancare, e manca ciò che una bozza non prende (il testo aperto su un disegno SVG, una formula, un campo aperto) |
 
 ## I segnali
@@ -47,6 +48,17 @@ per altri 5 secondi esce. Una pagina che non ascoltava ancora (Fub che si avvia,
 una ricarica durante l'attesa) non ha rifiutato: finché la richiesta è aperta le
 si rimanda quando la sua guardia è montata, cioè al primo `session_notice`, e i 45
 secondi ripartono.
+
+## Riaprire il vault con finestre di documento aperte
+
+Copia completa, ripristino e accensione o spegnimento della lavagna chiudono e
+riaprono il vault. Chiedono prima il permesso a `ReopenGuard`
+(`crates/fub-host/src/session/reopening.rs`), che nell'app è il registro delle
+finestre: con una finestra aperta su quel vault rifiutano prima di toccare
+qualcosa, da qualunque strada arrivi il comando, e finché il permesso è in mano
+non nascono finestre. Per la copia e il ripristino la palette chiude prima le
+finestre salvandone il testo, così il gesto resta uno; per la lavagna si legge il
+rifiuto.
 
 ## Prima si registra, poi si ferma
 

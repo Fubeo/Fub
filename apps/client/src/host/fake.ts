@@ -2141,11 +2141,11 @@ export function createFakeHost(options: Options = {}): FakeHost {
         }),
       closeDocumentWindow: ({ label }) =>
         installedOperation("closeDocumentWindow", [{ label }], () => {
-          const request = documentWindows.get(label);
-          if (!request) throw new Error(`host fake: finestra «${label}» non aperta`);
-          documentWindows.delete(label);
+          if (!documentWindows.delete(label)) throw new Error(`host fake: finestra «${label}» non aperta`);
           for (const handler of windowClosed) handler({ label, surface: "document" });
         }),
+      listDocumentWindows: () =>
+        gate("listDocumentWindows", [], Promise.resolve([...documentWindows].map(([label, request]) => ({ label, request })))),
       onDocumentWindowCloseRequested: (handler) => {
         calls.push({ gate: "onDocumentWindowCloseRequested", args: [] });
         windowCloseRequested.add(handler);

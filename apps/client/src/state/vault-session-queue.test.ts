@@ -8,6 +8,7 @@ const world = vi.hoisted(() => ({
   /// I vault aperti nell'host.
   host: new Set<string>(),
   steps: [] as string[],
+  adopted: [] as string[],
   /// Le aperture che aspettano un via, per radice.
   gates: new Map<string, Promise<void>>(),
   /// Il testo ancora da salvare, per vault.
@@ -19,6 +20,10 @@ const world = vi.hoisted(() => ({
   /// La chiusura nell'host aspetta questa.
   closing: Promise.resolve() as Promise<void>,
   frozen: false,
+  /// Il rientro delle bozze aspetta questa.
+  drafts: Promise.resolve() as Promise<void>,
+  /// Lo stato di vista, letto entrando in un vault, aspetta questa.
+  viewed: Promise.resolve() as Promise<void>,
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -49,11 +54,15 @@ vi.mock("./document-controller", () => ({
   freezeDocumentSurfaces: (on: boolean) => { world.frozen = on; },
   resetDocumentsForVault: async () => [],
   synchronize: async () => {},
-  recoverDrafts: async () => 0,
+  recoverDrafts: async () => {
+    world.steps.push(`bozze ${state.vaultRoot}`);
+    await world.drafts;
+    return 0;
+  },
   openingsSoFar: () => 0,
   openDocument: async () => true,
 }));
-vi.mock("./layout", () => ({ activeTab: () => ({}), loadLayout: async () => {} }));
+vi.mock("./layout", () => ({ activeTab: () => ({}), loadLayout: async () => { await world.viewed; } }));
 vi.mock("./organization", () => ({ loadOrganization: async () => {} }));
 vi.mock("./pane-mode", () => ({ preferredPaneMode: () => "read" }));
 vi.mock("../ui/primary-views", () => ({ setPrimaryViews: () => {} }));
@@ -61,7 +70,10 @@ vi.mock("../ui/commands", () => ({ allCommands: () => [], keybindingKey: (id: st
 vi.mock("../ui/key-conflicts", () => ({ conflictMessage: () => null }));
 vi.mock("./vault", () => ({ beforeNote: async () => null, loadCommandSpecs: async () => {} }));
 vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: () => {} }));
-vi.mock("./document-windows", () => ({ drainDocumentWindows: async () => true }));
+vi.mock("./document-windows", () => ({
+  adoptDocumentWindows: async () => { world.adopted.push(vaultOpening() ? "apertura in corso" : state.vaultRoot ?? ""); },
+  drainDocumentWindows: async () => true,
+}));
 vi.mock("./document-session", () => ({
   flushPendingSave: async () => {
     const root = world.current();
@@ -76,7 +88,7 @@ vi.mock("../ui/margin/vault-layout", () => ({ flushMarginLayouts: async () => {}
 vi.mock("../ui/intents", () => ({ reloadWithNotice: () => { world.reloads++; } }));
 
 import { reloadExpected } from "./hold-surfaces";
-import { state } from "./store";
+import { state, vaultOpening } from "./store";
 import { CHOICE_PATIENCE_MS } from "./vault-queue";
 import { createVaultSession, takeClosedVault, takeNextVault, type VaultChange } from "./vault-session";
 
@@ -107,12 +119,15 @@ beforeEach(() => {
   world.current = () => state.vaultRoot;
   world.host = new Set(["/primo"]);
   world.steps.length = 0;
+  world.adopted.length = 0;
   world.gates.clear();
   world.pending.clear();
   world.reloads = 0;
   world.hostCurrent = "/primo";
   world.closing = Promise.resolve();
   world.frozen = false;
+  world.drafts = Promise.resolve();
+  world.viewed = Promise.resolve();
   notices.length = 0;
   sessionStorage.clear();
   state.vaultRoot = "/primo";
@@ -161,6 +176,10 @@ it("una scelta superata mentre aspettava non parte", async () => {
   go();
   await Promise.all(all);
   expect(world.steps.filter((step) => step.startsWith("apre"))).toEqual(["apre /a", "apre /c"]);
+  // Le finestre di documento rimaste si riprendono a vault aperto, e solo per
+  // quello che resta: il loro testo si confronta con le sue note, e con le
+  // bozze già rientrate.
+  expect(world.adopted[world.adopted.length - 1]).toBe("/c");
   expect([...world.host]).toEqual(["/c"]);
 });
 
@@ -293,6 +312,67 @@ describe("un vault che non risponde", () => {
     expect(world.hostCurrent).toBe("/b");
     expect([...world.host]).toEqual(["/b"]);
     expect(notices).toHaveLength(1);
+  });
+
+  it("abbandonata dopo l'ingresso e senza un vault dopo: le finestre si riprendono e le bozze rientrano", async () => {
+    world.viewed = new Promise(() => {});
+    const vaults = session();
+    void vaults.open("/a");
+    await wait(1);
+    expect(state.vaultRoot).toBe("/a");
+    expect(vaultOpening()).not.toBeNull();
+    const next = expect(vaults.open("/guasto")).rejects.toThrow("non si apre");
+    await wait(CHOICE_PATIENCE_MS);
+    await next;
+    expect(state.vaultRoot).toBe("/a");
+    expect(vaultOpening()).toBeNull();
+    // La prima appena abbandonata: chi viene dopo le svuota con l'apertura già finita.
+    expect(world.adopted).toEqual(["/a", "/a"]);
+    expect(world.steps.filter((step) => step.startsWith("bozze"))).toEqual(["bozze /a"]);
+  });
+
+  it("finché le bozze non sono rientrate l'apertura è in corso, e una abbandonata non chiude quella dopo", async () => {
+    let back!: () => void;
+    world.drafts = new Promise((resolve) => { back = resolve; });
+    const vaults = session();
+    void vaults.open("/a");
+    await wait(1);
+    expect(vaultOpening()).not.toBeNull();
+    expect(world.adopted).toEqual([]);
+    world.drafts = Promise.resolve();
+    const go = hold("/b");
+    const chosen = vaults.open("/b");
+    await wait(CHOICE_PATIENCE_MS);
+    const second = vaultOpening();
+    expect(second).not.toBeNull();
+    back();
+    await wait(1);
+    expect(vaultOpening()).toBe(second);
+    go();
+    expect(await chosen).toBe("opened");
+    expect(vaultOpening()).toBeNull();
+    expect(world.adopted[world.adopted.length - 1]).toBe("/b");
+  });
+
+  it("la demo che si prepara e una riapertura sono aperture in corso", async () => {
+    const vaults = session();
+    let ready!: () => void;
+    const demo = vaults.switchTo("la demo", demoChange(new Promise((done) => { ready = done; })));
+    await wait(1);
+    expect(vaultOpening()).not.toBeNull();
+    ready();
+    await demo;
+    expect(vaultOpening()).toBeNull();
+    let closed!: () => void;
+    world.closing = new Promise((resolve) => { closed = resolve; });
+    const again = vaults.reopen();
+    await wait(1);
+    expect(vaultOpening()).not.toBeNull();
+    closed();
+    await again;
+    expect(vaultOpening()).toBeNull();
+    // Le finestre si riprendono appena rientrate le bozze, ad apertura finita.
+    expect(world.adopted).not.toContain("apertura in corso");
   });
 
   it("da sola continua senza limite", async () => {
