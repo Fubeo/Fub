@@ -360,7 +360,8 @@ export function svgForCore(markup: string, doc: Document = document): string | n
   }
   const host = doc.createElement("div");
   host.setAttribute("aria-hidden", "true");
-  Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", visibility: "hidden", pointerEvents: "none" });
+  // Niente `visibility: hidden`: si eredita e finirebbe scritto su ogni elemento dell'SVG.
+  Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", pointerEvents: "none" });
   host.append(live);
   const sheet = css.trim() ? adoptSheet(css, doc) : null;
   doc.body.append(host);

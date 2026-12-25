@@ -10,6 +10,7 @@ import type { ExportNote } from "./block-actions";
 import { blockId, printBlocks } from "./paginate/measure";
 import type { BlockSource, Scheduler } from "./paginate/slices";
 import { defaultProfile } from "./profile";
+import type { measureSheets } from "./probe";
 import { FOLLOW_QUIET_MS, openExportSpace, type ExportSpaceOptions } from "./space";
 import type { PdfToWrite } from "./save";
 import { WEBKIT_COMPOSING } from "../kit/testing";
@@ -435,6 +436,54 @@ describe("lo spazio «Esporta in PDF»", () => {
     expect(document.querySelector(".shell-dialog")).toBeNull();
     space.close();
     vi.unstubAllGlobals();
+  });
+
+  it("«Esporta» posiziona i blocchi sui fogli montati prima di misurarli per il PDF", async () => {
+    const originalOffsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetTop");
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.isConnected ? 31 : 0;
+      },
+    });
+    const recorded: { readonly page: number; readonly band: number; readonly transform: string }[] = [];
+    const customMeasureSheets: typeof measureSheets = (sheets) => {
+      sheets.forEach((sheet, page) => {
+        sheet.querySelectorAll<HTMLElement>(".export-fascia-content").forEach((inner, band) => {
+          recorded.push({ page, band, transform: inner.style.transform });
+        });
+      });
+      return { facce: [], pagine: sheets.map(() => ({ pezzi: [] })) };
+    };
+    const savePdf = vi.fn(async (build: (faces: readonly string[]) => Promise<PdfToWrite | null>) => {
+      await build([]);
+      return true;
+    });
+    let space: ReturnType<typeof open>["space"] | undefined;
+    try {
+      ({ space } = open({ savePdf, measureSheets: customMeasureSheets }));
+      await settle();
+      space.element.querySelector<HTMLButtonElement>(".export-go")!.click();
+      await settle();
+      expect(savePdf).toHaveBeenCalledOnce();
+      expect(recorded.length).toBeGreaterThan(0);
+      const resultPages = space.paginator.result?.pagination.pages ?? [];
+      const topUnscaled = recorded.filter(({ page, band }) => {
+        const placements = (resultPages[page]?.placements ?? []).filter(
+          (p) => p.box >= 0 && (p.part === "corpo" || p.part === "intestazione"),
+        );
+        const placement = placements[band];
+        return placement !== undefined && placement.from === 0 && placement.scale === 1;
+      });
+      expect(topUnscaled.length).toBeGreaterThan(0);
+      for (const entry of topUnscaled) {
+        expect(entry.transform).toBe("translateY(-31px) scale(1)");
+      }
+    } finally {
+      space?.close();
+      if (originalOffsetTop) Object.defineProperty(HTMLElement.prototype, "offsetTop", originalOffsetTop);
+      else Reflect.deleteProperty(HTMLElement.prototype, "offsetTop");
+    }
   });
 
   it("«Esporta» senza lo scrittore del PDF dice prima che si apre la stampa, e si può rinunciare (UX-720)", async () => {

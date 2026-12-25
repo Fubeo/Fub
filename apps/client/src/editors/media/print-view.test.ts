@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RenderedDocument } from "../../host/contract";
-import { copyRenderedText, mountPrintSurface, printRendered, settlePrint } from "./print-view";
+import { copyRenderedText, mountPrintSurface, printPages, printRendered, settlePrint } from "./print-view";
 import { writeClipboardText } from "../../platform/clipboard";
 import { errorText } from "../../host/errors";
 import { t } from "../../i18n/strings";
@@ -271,6 +271,38 @@ describe("la stampa di una resa montata", () => {
     });
     await expect(printRendered({ title: "Nota", rendered: { html: "", parts: [] }, mount }))
       .rejects.toThrow("resa non montabile");
+    expect(print).not.toHaveBeenCalled();
+    expect(document.querySelector(".print-host")).toBeNull();
+  });
+
+  it("printPages chiama onMounted una volta, prima di window.print, con i fogli già nel documento", () => {
+    const order: string[] = [];
+    let firstConnected = false;
+    print.mockImplementation(() => {
+      order.push("print");
+    });
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    const onMounted = vi.fn(() => {
+      order.push("mounted");
+      firstConnected = first.isConnected;
+    });
+    const teardown = printPages([first, second], { width: 794, height: 1123 }, undefined, onMounted);
+    expect(onMounted).toHaveBeenCalledOnce();
+    expect(print).toHaveBeenCalledOnce();
+    expect(order).toEqual(["mounted", "print"]);
+    expect(firstConnected).toBe(true);
+    teardown();
+    expect(document.querySelector(".print-host")).toBeNull();
+  });
+
+  it("se onMounted lancia in printPages non stampa, toglie .print-host e lascia passare l'errore", () => {
+    const sheet = document.createElement("div");
+    expect(() =>
+      printPages([sheet], { width: 794, height: 1123 }, undefined, () => {
+        throw new Error("posizionamento fallito");
+      }),
+    ).toThrow("posizionamento fallito");
     expect(print).not.toHaveBeenCalled();
     expect(document.querySelector(".print-host")).toBeNull();
   });

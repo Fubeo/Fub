@@ -726,7 +726,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     }
     try {
       const { page } = settings.layout;
-      printPages(printable, { width: page.width, height: page.height });
+      printPages(printable, { width: page.width, height: page.height }, undefined, () => pages.place(printable));
       return true;
     } catch (error) {
       notify(t("document.print_unavailable", { reason: errorText(error) }), "guasto");
@@ -755,6 +755,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     holder.append(...sheets);
     pages.element.append(holder);
     try {
+      pages.place(sheets);
       const list = pageListOf(sheets, settings.layout.page, { title: options.title, bookmarks }, {
         vectorOf: (image) => vectorOf(image, diagramMemory),
         fontFaces: [...themeFaces, ...fonts.fontFaces()],
