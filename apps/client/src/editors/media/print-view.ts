@@ -501,12 +501,16 @@ function pagesCss(size: { readonly width: number; readonly height: number }): st
  * stesse che lo spazio «Esporta in PDF» mostra («Stampa…»). Le pagine vanno
  * in un contenitore fuori vista, `window.print` le stampa una per foglio, e su
  * `afterprint` (che scatta anche quando la stampa si annulla) tutto si toglie.
+ * Se c'è `onMounted`, viene chiamato subito dopo aver montato le pagine nel
+ * documento e prima di `window.print` (per posizionare ciò che dipende dalla
+ * disposizione); se lancia, lo smontaggio pulisce tutto.
  * Torna il teardown, per chi chiude prima che `afterprint` arrivi.
  */
 export function printPages(
   pages: readonly HTMLElement[],
   size: { readonly width: number; readonly height: number },
   onAfterPrint?: () => void,
+  onMounted?: () => void,
 ): () => void {
   if (typeof window.print !== "function") throw new Error(t("errors.print.unavailable"));
   if (pages.length === 0) throw new Error(t("errors.print.no_pages"));
@@ -531,6 +535,7 @@ export function printPages(
   }
   try {
     life.listen(window, "afterprint", teardown);
+    onMounted?.();
     window.print();
   } catch (error) {
     teardown();

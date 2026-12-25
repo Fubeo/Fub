@@ -247,6 +247,24 @@ describe("l'SVG passato al core", () => {
     expect(document.adoptedStyleSheets).toHaveLength(0);
   });
 
+  it("non eredita visibility:hidden dal contenitore fuori dallo schermo", () => {
+    const out = svgForCore(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect width="20" height="10"/><path d="M0 0 L10 10"/></svg>',
+    )!;
+    const doc = new DOMParser().parseFromString(out, "image/svg+xml");
+    const all = [doc.documentElement, ...doc.querySelectorAll("*")];
+    expect(all.some((element) => element.getAttribute("visibility") === "hidden")).toBe(false);
+  });
+
+  it("conserva visibility:hidden solo sugli elementi che il diagramma nasconde", () => {
+    const out = svgForCore(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect style="visibility:hidden" width="20" height="10"/><path d="M0 0 L10 10"/></svg>',
+    )!;
+    const doc = new DOMParser().parseFromString(out, "image/svg+xml");
+    expect(doc.querySelector("rect")!.getAttribute("visibility")).toBe("hidden");
+    expect(doc.querySelector("path")!.getAttribute("visibility")).not.toBe("hidden");
+  });
+
   it("un testo che non è un SVG non passa", () => {
     expect(svgForCore("<html><body>no</body></html>")).toBeNull();
     expect(svgForCore("non è markup")).toBeNull();
