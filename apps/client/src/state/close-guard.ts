@@ -62,7 +62,7 @@ export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
         showBesideField();
         return false;
       }
-      if (!await drainDocumentWindows()) {
+      if (!await drainDocumentWindows("app")) {
         releaseDocumentSurfaces();
         return false;
       }

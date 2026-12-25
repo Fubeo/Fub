@@ -51,7 +51,7 @@ vi.mock("./document-controller", () => ({
     return Promise.resolve([]);
   },
 }));
-vi.mock("./document-windows", () => ({ drainDocumentWindows: async () => { world.onDrain(); return true; } }));
+vi.mock("./document-windows", () => ({ drainDocumentWindows: async () => { world.onDrain(); return true; }, adoptDocumentWindows: async () => {} }));
 vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => Promise.resolve(), loadSpots: () => Promise.resolve() }));
 vi.mock("../ui/read-progress", () => ({ flushReadProgress: () => Promise.resolve(), loadReadProgress: () => Promise.resolve() }));
 vi.mock("../ui/intents", () => ({ reloadWithNotice: () => {} }));

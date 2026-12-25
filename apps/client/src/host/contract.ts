@@ -69,6 +69,7 @@ export type {
   DocumentSource,
   DocumentText,
   DocumentWindowEvent,
+  DocumentWindowListed,
   DocumentWindowRequest,
   EditRequest,
   Failure,

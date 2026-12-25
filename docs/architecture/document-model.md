@@ -396,6 +396,27 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   niente, o una davvero muta. Una conferma (o un rifiuto) che arriva dopo il
   tempo limite ma prima della distruzione vale ancora: la coda svuotata
   chiude la finestra come sempre, senza avviso; il rifiuto la tiene aperta.
+- **Una finestra del documento e la pagina principale che si ricarica.** La
+  finestra sopravvive, e la pagina nuova chiede all'host quali sono rimaste
+  (`adoptDocumentWindows`): all'avvio, all'apertura di un vault e prima di ogni
+  svuotamento. Quelle del vault aperto si chiamano subito e si riprendono ad
+  apertura finita, comunque sia finita (`vaultOpening`); le altre aspettano il
+  loro vault. La X di ogni finestra trova sempre chi la ascolta
+  (`watchDocumentWindows`), anche se è nata mentre la pagina si ricaricava.
+  La finestra confronta il proprio testo con quello della sessione nuova. Le
+  battute non confermate che il file contiene già non si rimandano, le altre
+  sì. Vale il file se il testo della finestra era salvato quando la principale
+  gliel'ha dato (`saved`; se manca, non lo era) e da allora la nota non è
+  cambiata. Di un salvataggio venuto dopo la finestra non sa: può chiedere una
+  volta di troppo, mai perdere l'ultima copia. Se i due testi divergono resta
+  il suo, in conflitto: mai sopra il file in silenzio.
+  Se la pagina principale se ne va, o tace per 5 s dopo una battuta o il
+  ritorno del fuoco, la finestra lo dice, va in sola lettura e lascia copiare.
+  Una rinomina le arriva subito (`renamed`), o appena la si riprende. Non si
+  distrugge da sola: la X, il cambio di vault e l'uscita aspettano, poi chiedono
+  col motivo vero. È «muta» solo se tace per 5 s dalla chiamata; se ha risposto
+  aspetta la fine dell'apertura, 15 s al massimo. Un sì vale per quel motivo: se
+  cambia, si riprova. Quelle di un altro vault le tocca soltanto l'uscita.
 
 ## Invarianti
 

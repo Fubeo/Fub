@@ -399,9 +399,14 @@ impl Host {
     }
 
     /// Chiude e riapre il vault di `root` (canonica), per ciò che si decide
-    /// solo montando: i formati registrati, come la lavagna.
-    pub(crate) fn remount(&self, root: &Utf8Path) -> Result<Vec<PluginError>, PluginError> {
-        self.close_and_reopen(root, || Ok(()))
+    /// solo montando: i formati registrati, come la lavagna. Il permesso lo
+    /// chiede chi chiama, prima delle scritture che il rimontaggio completa.
+    pub(crate) fn remount(
+        &self,
+        root: &Utf8Path,
+        permit: ReopenPermit,
+    ) -> Result<Vec<PluginError>, PluginError> {
+        self.close_and_reopen(root, permit, || Ok(()))
             .map(|(faults, ())| faults)
     }
 
@@ -417,6 +422,9 @@ impl Host {
     /// corrente e lo resta, non lo era e non lo diventa. Un vault scelto nel
     /// frattempo è venuto dopo, e corrente resta quello: il lavoro non disfa la
     /// scelta e non può fallire per lei. I recenti non cambiano.
+    ///
+    /// `permit` è il permesso di [`ReopenGuard`]: chiedendolo per argomento
+    /// nessuno arriva qui senza averlo, e resta in mano per tutto il lavoro.
     ///
     /// Si riapre **anche se `work` fallisce**, per la via normale: la sua
     /// recovery completa o annulla ciò che uno snapshot interrotto ha lasciato.
@@ -436,8 +444,10 @@ impl Host {
     pub(super) fn close_and_reopen<R>(
         &self,
         root: &Utf8Path,
+        permit: ReopenPermit,
         work: impl FnOnce() -> Result<R, PluginError>,
     ) -> Result<(Vec<PluginError>, R), PluginError> {
+        let _permit = permit;
         let _writer = self.writer_lease(root)?;
         let (used, faults) = self.close_noting_place(root)?;
         let done = work();

@@ -782,6 +782,7 @@ export class DocumentSession implements DraftBuffer {
       this.scheduleSave();
       this.scheduleDraft();
     }
+    this.#surfaces.renamed(id);
   }
 
   close(force = false): boolean {
@@ -1990,9 +1991,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     if (!session) {
       return target ? { kind: "already-renamed", from, to } : { kind: "missing", from, to };
     }
-    if (session.id === to && target === session) {
-      return { kind: "already-renamed", from, to };
-    }
+    if (session.id === to && target === session) return { kind: "already-renamed", from, to };
     if ((target && target !== session) || this.#packages?.occupies(to)) {
       session.resume();
       return { kind: "collision", from, to };

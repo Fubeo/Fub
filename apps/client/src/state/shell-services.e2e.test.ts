@@ -380,6 +380,9 @@ describe("aprire un vault: i passi e il loro ordine", () => {
 
     const steps = [
       "initialVault",
+      // Le finestre di documento rimaste da una pagina di prima: la loro X
+      // trova chi la ascolta prima ancora che un vault si apra.
+      "listDocumentWindows",
       "openVault",
       "queryIndex:organization",
       "viewState:layout",

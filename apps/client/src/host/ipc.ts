@@ -20,6 +20,7 @@ import type {
   CommandSpec,
   DocumentSource,
   DocumentWindowEvent,
+  DocumentWindowListed,
   DocumentWindowRequest,
   FieldValue,
   DrawingCommandInfo,
@@ -693,6 +694,8 @@ export const api = {
     invoke<{ label: string }>("open_document_window", { request }),
   closeDocumentWindow: (request: { label: string }) =>
     invoke<void>("close_document_window", request),
+  // Le finestre rimaste dalla pagina di prima: dopo una ricarica lo sa l'host.
+  listDocumentWindows: () => invoke<DocumentWindowListed[]>("list_document_windows"),
   onDocumentWindowCloseRequested: (handler: (event: DocumentWindowEvent) => void): Promise<() => void> =>
     listen<DocumentWindowEvent>("fub://document-window-close-requested", ({ payload }) => handler(payload)),
   onDocumentWindowClosed: (handler: (event: DocumentWindowEvent) => void): Promise<() => void> =>

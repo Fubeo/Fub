@@ -1153,6 +1153,10 @@ fn every_synchronous_command_says_why_it_stays_on_the_main_thread() {
             "support screen: reads the diagnostics kept in memory by the open session",
         ),
         (
+            "list_document_windows",
+            "copies the registry of the native windows, kept in memory",
+        ),
+        (
             "close_document_window",
             "native window lifecycle: destroys a window",
         ),

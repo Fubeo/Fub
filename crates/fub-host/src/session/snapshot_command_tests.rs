@@ -1,5 +1,10 @@
 use super::*;
 
+/// Il permesso di chi non ha finestre di documento da tenere ferme.
+fn nessuno() -> ReopenPermit {
+    Box::new(())
+}
+
 fn fixture() -> (tempfile::TempDir, Utf8PathBuf, Utf8PathBuf, Host) {
     let dir = tempfile::tempdir().unwrap();
     let base = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
@@ -282,7 +287,7 @@ fn a_restore_stopped_half_way_reopens_on_the_old_content() {
     let host = Host::without_watcher().with_sink(openings.clone());
     host.open(&root).unwrap();
 
-    let outcome = host.close_and_reopen(&root, || {
+    let outcome = host.close_and_reopen(&root, nessuno(), || {
         let base = SnapshotBundle::capture(&root).map_err(snapshot_error)?;
         let rebased = snapshot
             .rebased(base.base_revision().clone())
@@ -313,7 +318,7 @@ fn a_vault_chosen_while_another_is_closed_stays_current() {
         });
         host.open(&left).unwrap();
         let (_, done) = host
-            .close_and_reopen(&root, || {
+            .close_and_reopen(&root, nessuno(), || {
                 host.open(&chosen).unwrap();
                 if close_the_left {
                     host.close_vault(&left).unwrap();
@@ -342,14 +347,14 @@ fn the_reopened_vault_stays_current_unless_another_is_chosen() {
     host.open(&other).unwrap();
     host.set_current(&root).unwrap();
 
-    host.close_and_reopen(&root, || {
+    host.close_and_reopen(&root, nessuno(), || {
         assert_eq!(host.current(), Some(other.clone()));
         Ok(())
     })
     .unwrap();
     assert_eq!(host.current(), Some(root.clone()), "nobody chose");
 
-    host.close_and_reopen(&root, || host.set_current(&other))
+    host.close_and_reopen(&root, nessuno(), || host.set_current(&other))
         .unwrap();
     assert_eq!(host.current(), Some(other), "the other was chosen");
 }
@@ -359,7 +364,7 @@ fn the_reopened_vault_stays_current_unless_another_is_chosen() {
 #[test]
 fn the_only_vault_comes_back_current_unless_another_is_chosen() {
     let (_dir, root, outside, host) = fixture();
-    host.close_and_reopen(&root, || {
+    host.close_and_reopen(&root, nessuno(), || {
         assert_eq!(host.current(), None);
         Ok(())
     })
@@ -368,7 +373,88 @@ fn the_only_vault_comes_back_current_unless_another_is_chosen() {
 
     let other = outside.join("altro");
     std::fs::create_dir(&other).unwrap();
-    host.close_and_reopen(&root, || host.open(&other).map(|_| ()))
+    host.close_and_reopen(&root, nessuno(), || host.open(&other).map(|_| ()))
         .unwrap();
     assert_eq!(host.current(), Some(other));
+}
+
+/// Un permesso negato a comando, e quanti ne sono in mano.
+#[derive(Default)]
+struct Guardia {
+    nega: std::sync::atomic::AtomicBool,
+    in_mano: Arc<std::sync::atomic::AtomicUsize>,
+    chiesti: std::sync::atomic::AtomicUsize,
+}
+
+struct InMano(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Drop for InMano {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+impl ReopenGuard for Guardia {
+    fn permit(&self, _root: &Utf8Path) -> Result<ReopenPermit, PluginError> {
+        use std::sync::atomic::Ordering::SeqCst;
+        self.chiesti.fetch_add(1, SeqCst);
+        if self.nega.load(SeqCst) {
+            return Err(document_windows_open());
+        }
+        self.in_mano.fetch_add(1, SeqCst);
+        Ok(Box::new(InMano(Arc::clone(&self.in_mano))))
+    }
+}
+
+/// Finestre di documento aperte: né creare né ripristinare uno snapshot tocca
+/// il vault, il disco o il backup, e il rifiuto è una frase. La prova a vuoto
+/// non chiude niente, e non chiede niente.
+#[test]
+fn open_document_windows_refuse_both_snapshot_commands_before_touching_anything() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let (_dir, root, outside, host) = fixture();
+    let guard = Arc::new(Guardia::default());
+    let host = host.with_reopen_guard(guard.clone());
+    let snap = outside.join("snap");
+    host.invoke_user_command(
+        None,
+        SNAPSHOT_CREATE,
+        serde_json::json!({ "target": snap }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    std::fs::write(root.join("nota.md"), "due\n").unwrap();
+    assert_eq!(guard.in_mano.load(SeqCst), 0, "il permesso si restituisce");
+    assert_eq!(guard.chiesti.load(SeqCst), 1);
+
+    guard.nega.store(true, SeqCst);
+    let backup = outside.join("backup");
+    let altro = outside.join("altro");
+    for (command, args) in [
+        (SNAPSHOT_CREATE, serde_json::json!({ "target": altro })),
+        (
+            SNAPSHOT_APPLY,
+            serde_json::json!({ "source": snap, "backup": backup }),
+        ),
+    ] {
+        host.invoke_user_command(None, command, args.clone(), InvokeMode::DryRun)
+            .unwrap();
+        let error = host
+            .invoke_user_command(None, command, args, InvokeMode::Apply)
+            .unwrap_err();
+        let PluginError::PermissionDenied(text) = &error else {
+            panic!("{command}: {error:?}")
+        };
+        assert!(
+            !text.to_string().contains("host.vault."),
+            "{command}: {text}"
+        );
+    }
+    assert!(!altro.exists() && !backup.exists());
+    assert_eq!(
+        std::fs::read_to_string(root.join("nota.md")).unwrap(),
+        "due\n"
+    );
+    assert!(host.commands(None).is_ok(), "il vault non è stato chiuso");
+    assert_eq!(guard.in_mano.load(SeqCst), 0);
 }

@@ -41,13 +41,14 @@ export interface SeriesFallback {
 /// Ciò che la testata dice della finestra. I nomi di `data-state` sono quelli
 /// dello stato di salvataggio, perché la pelle li conosce già: il punto spento
 /// a riposo, acceso mentre qualcosa è in corso, rosso quando serve una scelta.
-type Link = "waiting" | "linked" | "saving" | "held";
+type Link = "waiting" | "linked" | "saving" | "held" | "lost";
 
 const LINK_STATE: Record<Link, string> = {
   waiting: "in_corso",
   linked: "salvato",
   saving: "in_corso",
   held: "fallito",
+  lost: "fallito",
 };
 
 export function documentWindowRequest(search: string): DocumentWindowRequest | null {
@@ -144,6 +145,7 @@ export function bootDocumentWindow(series: SeriesFallback): void {
       next === "linked" ? "windows.linked"
         : next === "waiting" ? "windows.waiting"
         : next === "held" ? "windows.held"
+        : next === "lost" ? "windows.lost"
         : "windows.saving",
     );
     link.title = detail;
@@ -279,6 +281,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
         hold(status.reason ?? "");
         return;
       }
+      if (status.kind === "lost") {
+        // Si legge, si seleziona e si copia; scrivere no, perché nessuno salva.
+        tell(t("windows.lost.detail"));
+        say("lost", t("windows.lost.detail"));
+        return;
+      }
       state.dataset.kind = status.kind;
       state.textContent = status.kind === "frozen" ? t("windows.saving") : "";
       if (status.kind === "frozen") say("saving", t("windows.saving"));
@@ -301,6 +309,8 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     calm();
     bridge.resolveConflict("mine");
   });
+  // Chi torna qui per scrivere sa subito se di là c'è ancora qualcuno.
+  page.listen(window, "focus", () => bridge.check());
   page.listen(discard, "click", () => void discardChosen());
   // Una ricarica non aspetta il ponte: se la finestra principale non ha ancora
   // confermato del testo, la webview chiede prima di lasciare la pagina. La

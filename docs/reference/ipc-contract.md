@@ -7,10 +7,8 @@
 ## Principio
 
 L'IPC adatta il contratto dell'host alla webview. Non è un secondo dominio e non
-contiene policy.
-
-Il frontend usa un'interfaccia host; l'implementazione reale chiama Tauri e i
-test usano un fake.
+contiene policy. Il frontend usa un'interfaccia host; l'implementazione reale
+chiama Tauri e i test usano un fake.
 
 ## Famiglie di porte
 
@@ -28,6 +26,7 @@ test usano un fake.
 | eventi | ascolto del canale tipizzato |
 | sessione live | avviare, interrogare e fermare la sessione di un disegno, rispondere allo scrittore |
 | componenti | leggere la mappa dei componenti di un vault e applicare una scelta |
+| finestre di documento | aprirne una, chiuderla, elencare quelle rimaste (`list_document_windows`, senza argomenti: `[{ label, request }]`); solo dalla pagina principale |
 
 Le operazioni offerte da provider passano da porte generiche. Una feature non
 aggiunge una porta soltanto per evitare di usare il proprio registro.

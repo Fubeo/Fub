@@ -24,6 +24,9 @@ export interface DocumentSurface {
   /// La sessione si è chiusa per sempre e la superficie è già staccata: per
   /// chi vive oltre un riquadro, come una sessione live.
   closed?(): void;
+  /// Il file ha cambiato nome, e la sessione con lui: per chi lo ridice a
+  /// un'altra pagina. Un riquadro lo sa già da chi ha rinominato.
+  renamed?(id: string): void;
   /// Il testo intero con dentro ciò che la superficie tiene ancora per sé (una
   /// scheda della lavagna prima della sua pausa); `null` se non tiene niente.
   /// Lo legge soltanto la bozza.

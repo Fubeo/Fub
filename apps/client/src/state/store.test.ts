@@ -21,6 +21,7 @@ import {
   state,
 } from "./store";
 
+import { vaultOpened, vaultOpening, vaultOpens } from "./store";
 import { LEAVE_WAIT_MS } from "./document-session-held";
 
 const viewState = vi.fn();
@@ -450,4 +451,18 @@ it("un host che non risponde non tiene chi lascia il vault: si smette di aspetta
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("un'apertura la finisce soltanto chi l'ha cominciata, e chi aspettava quella di prima è servito", async () => {
+  const [first, second] = [{}, {}];
+  vaultOpens(first);
+  const over = vaultOpening();
+  vaultOpens(first);
+  expect(vaultOpening()).toBe(over);
+  vaultOpens(second);
+  await over;
+  expect(vaultOpened(first)).toBe(false);
+  expect(vaultOpening()).not.toBeNull();
+  expect(vaultOpened(second)).toBe(true);
+  expect(vaultOpening()).toBeNull();
 });

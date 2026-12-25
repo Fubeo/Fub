@@ -23,13 +23,13 @@ import { Closing } from "./document-session-held";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { expectReload, giveBackFocus, heldNotice, holdDocumentSurfaces, recordEverything, releaseDocumentSurfaces } from "./hold-surfaces";
 import { heldFields } from "./open-fields";
-import { drainDocumentWindows } from "./document-windows";
+import { adoptDocumentWindows, drainDocumentWindows } from "./document-windows";
 import { activeTab, loadLayout } from "./layout";
 import { setPrimaryViews } from "../ui/primary-views";
 import { loadOrganization } from "./organization";
 import { preferredPaneMode } from "./pane-mode";
 import { enterVault, leaveVault } from "./kernel";
-import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, settleStateWrites, state } from "./store";
+import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, settleStateWrites, state, vaultOpened, vaultOpens } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
 import { flushViewState } from "./flush-view";
 import { loadSpots } from "./resume";
@@ -219,6 +219,29 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     }
   }
 
+  /// Il vault in cui la finestra è entrata senza riavere ancora le sue bozze.
+  let draftsOwed: string | null = null;
+
+  async function bringDraftsBack(turn: Turn): Promise<void> {
+    const recovered = await recoverDrafts();
+    if (recovered > 0 && !turn.dropped) ports.notify(plural(recovered, "draft.found.one", "draft.found"), "info");
+  }
+
+  /// Alla fine di ogni giro. Un'apertura interrotta dopo l'ingresso (fallita, o
+  /// abbandonata per una scelta che non si è aperta) lascia la finestra in un
+  /// vault senza le sue bozze: rientrano adesso. Poi, se il giro apriva un
+  /// vault, l'apertura è finita comunque sia andata.
+  async function turnOver(turn: Turn): Promise<void> {
+    if (turn.dropped || leaving) return;
+    if (draftsOwed !== null && draftsOwed === state.vaultRoot) {
+      draftsOwed = null;
+      // Un guasto qui non deve coprire com'è finito il giro, né lasciarlo aperto.
+      await bringDraftsBack(turn).catch((error: unknown) => { ports.notify(errorText(error), "guasto"); });
+      if (turn.dropped) return;
+    }
+    if (vaultOpened(turn)) void adoptDocumentWindows();
+  }
+
   /// `alreadyDrained`: il vault corrente è già salvato, e forse l'host l'ha già
   /// lasciato. `keepLeft` lascia aperto nell'host quello da cui si viene.
   async function openVaultPath(
@@ -230,6 +253,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   ): Promise<OpenOutcome> {
     if (!alreadyDrained && !await leaveCurrent(alive)) return "stayed";
     if (!alive()) return "stayed";
+    vaultOpens(turn);
     const left = state.vaultRoot;
     // Rientrare in un vault lasciato (tornare da B ad A, chiudere la demo):
     // i suoi fatti tornano a passare **prima** dell'apertura, perché i primi
@@ -306,6 +330,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
       ports.notify(plural(info.unread.length, "vault.partial.one", "vault.partial"), "guasto");
     }
     enterVaultVisit(info.root);
+    draftsOwed = info.root;
     state.handledExtensions =
       info.extensions.length > 0 ? info.extensions : state.handledExtensions;
     // Lo stato di vista di **questo** vault (§11.2): come lo si stava guardando.
@@ -336,11 +361,14 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // là il vault ha perso qualcosa da leggere, qui l'utente ritrova qualcosa che
     // aveva scritto — ed è dopo il layout di proposito: il testo recuperato è un
     // buffer, e i buffer vanno messi quando i riquadri ci sono già.
-    const recovered = await recoverDrafts();
+    await bringDraftsBack(turn);
     if (!alive()) return "stayed";
-    if (recovered > 0) {
-      ports.notify(plural(recovered, "draft.found.one", "draft.found"), "info");
-    }
+    draftsOwed = null;
+    // Le finestre di documento rimaste da una pagina di prima (una ricarica, un
+    // ripristino) si riprendono adesso, con le bozze già al loro posto: il loro
+    // testo si confronta con quello che la persona ritrova qui. Non si aspetta.
+    vaultOpened(turn);
+    void adoptDocumentWindows();
     // Da qui in poi lo stato del vault è coerente: chi ne dipende può ripartire.
     emit("vault", info.root);
 
@@ -493,6 +521,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     if (!await emptied(turn, alive)) return;
     try {
       // Da qui l'host non sa più niente di quel vault, finché non si riapre.
+      vaultOpens(turn);
       leaveVaultVisit();
       await closeLeftVault(root);
       if (!alive()) return;
@@ -602,6 +631,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   const turns = createTurnQueue({
     dropped(turn) {
       ports.notify(t("vault.not_answering", { vault: turn.vault }), "guasto");
+      if (vaultOpened(turn)) void adoptDocumentWindows();
       // I primi fatti di un'apertura abbandonata non sono di questa finestra.
       if (turn.entering && turn.entering !== state.vaultRoot) leaveVault(turn.entering);
       forgetClosedVault();
@@ -637,6 +667,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
           releaseOwed = false;
           releaseDocumentSurfaces();
         }
+        await turnOver(turn);
       }
     });
   }
@@ -655,6 +686,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     wanted = null;
     return choose(name, alive, async (turn, here) => {
       if (!await leaveCurrent(here)) return "stayed";
+      vaultOpens(turn);
       const root = await change.prepare();
       if (root) turn.opened = root;
       if (!here()) return "stayed";
@@ -701,7 +733,12 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   function reopen(alive: () => boolean = ports.alive): Promise<void> {
     const asked = state.vaultRoot;
     return turns.follow(asked, async (turn) => {
-      if (!leaving && state.vaultRoot === asked) await reopenVault(turn, () => alive() && !turn.dropped);
+      if (leaving || state.vaultRoot !== asked) return;
+      try {
+        await reopenVault(turn, () => alive() && !turn.dropped);
+      } finally {
+        await turnOver(turn);
+      }
     });
   }
 

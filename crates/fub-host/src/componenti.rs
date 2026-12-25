@@ -733,6 +733,16 @@ impl Host {
         // La radice prima di scrivere: il rimontaggio la vuole canonica, e
         // `vault` può essere un altro nome dello stesso vault.
         let root = self.session_root(vault)?;
+        // E il permesso di rimontare, anche lui prima di scrivere: un rifiuto
+        // a scritture fatte lascerebbe la scelta a metà.
+        let permesso = if esito.scritture.iter().any(|s| s.id == LAVAGNA) {
+            Some(
+                self.reopen_permit(&root)
+                    .map_err(|errore| self.localized_error(Some(root.as_str()), errore))?,
+            )
+        } else {
+            None
+        };
         let vault = Some(root.as_str());
         for scrittura in esito.scritture.iter().filter(|s| s.bundle) {
             let errori = self.set_plugin_enabled(vault, &scrittura.id, scrittura.acceso)?;
@@ -741,8 +751,8 @@ impl Host {
         if !piano.chiavi.is_empty() {
             self.write_vault_settings(vault, piano.chiavi)?;
         }
-        if esito.scritture.iter().any(|s| s.id == LAVAGNA) {
-            esito.avvisi.extend(self.remount(&root)?);
+        if let Some(permesso) = permesso {
+            esito.avvisi.extend(self.remount(&root, permesso)?);
         }
         // Il motore del disegno spento (a mano, o con i disegni): le sue
         // istanze nel vault si chiudono. Riacceso, l'host non riapre niente:

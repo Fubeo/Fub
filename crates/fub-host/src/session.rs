@@ -103,7 +103,9 @@ mod vault_session;
 pub use package_drafts::DraftPackage;
 pub use packages::PackageRead;
 pub use vault_session::*;
+mod reopening;
 mod vaults;
+pub use reopening::{document_windows_open, vault_busy_closing, ReopenGuard, ReopenPermit};
 
 /// Chi monta Fub e tiene aperti i vault.
 pub struct Host {
@@ -118,6 +120,8 @@ pub struct Host {
     network: Option<Arc<dyn HostNetwork>>,
     pub(crate) clock: Arc<dyn fub_kernel::time::Clock>,
     sink: Option<Arc<dyn EventSink>>,
+    /// Chi può avere testo non ancora consegnato all'host: vedi [`ReopenGuard`].
+    reopen_guard: Option<Arc<dyn ReopenGuard>>,
     os_trash: Arc<dyn OsTrashBackend>,
     startup_source: Option<Arc<dyn StartupSource>>,
     /// Sorgente dei provider di formato, interrogata prima del workspace.
@@ -300,6 +304,7 @@ impl Host {
             clock: Arc::new(fub_kernel::time::SystemClock),
             os_trash: Arc::new(fub_kernel::FsStorage),
             sink: None,
+            reopen_guard: None,
             format_source: None,
             startup_source: None,
             session_notice: Mutex::new(None),
@@ -587,6 +592,12 @@ impl Host {
     /// Accende il ponte eventi verso `sink`.
     pub fn with_sink(mut self, sink: Arc<dyn EventSink>) -> Self {
         self.sink = Some(sink);
+        self
+    }
+
+    /// A chi si chiede il permesso prima di chiudere e riaprire un vault.
+    pub fn with_reopen_guard(mut self, guard: Arc<dyn ReopenGuard>) -> Self {
+        self.reopen_guard = Some(guard);
         self
     }
 

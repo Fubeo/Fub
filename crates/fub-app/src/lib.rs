@@ -230,7 +230,10 @@ pub fn run() {
     let bridge = sink.clone();
     // La webview è già dichiarata (in cima): il livello macchina dell'host
     // riceve lo schema, e con lui il default delle animazioni, nel costruttore.
-    let mut host = Host::new();
+    // Il registro delle finestre nasce prima dell'host: è lui a dire se un
+    // vault si può chiudere e riaprire.
+    let finestre = document_windows::DocumentWindows::default();
+    let mut host = Host::new().with_reopen_guard(Arc::new(finestre.clone()));
     if let Some(dir) = config_dir.as_deref() {
         host = host.with_config_dir(dir);
     }
@@ -354,7 +357,7 @@ pub fn run() {
         .manage(ViewerConfig(config_dir.clone()))
         .manage(CatalogConfig(config_dir.clone()))
         .manage(limited)
-        .manage(document_windows::DocumentWindows::default())
+        .manage(finestre)
         .manage(domande::Corsie::default())
         .manage(live::LiveSessions::new())
         .on_window_event(|window, event| {

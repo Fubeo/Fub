@@ -711,6 +711,34 @@ export function enterVaultVisit(root: string): void {
   leaving = false;
 }
 
+/// L'apertura di un vault in corso: di chi è, e chi ne aspetta la fine.
+let opening: { by: object; over: Promise<void>; end: () => void } | null = null;
+
+/// Comincia l'apertura di `by`. Fino alla fine non si sa quale vault mostrerà
+/// la finestra, né se il testo delle sue sessioni è già quello che la persona
+/// ritrova: prima del rientro delle bozze un confronto lo farebbe col file.
+export function vaultOpens(by: object): void {
+  if (opening?.by === by) return;
+  opening?.end();
+  let end: () => void = () => {};
+  const over = new Promise<void>((done) => { end = done; });
+  opening = { by, over, end };
+}
+
+/// L'apertura di `by` è finita, comunque sia andata: le bozze sono rientrate, è
+/// fallita, o la si è abbandonata. Falso se non era la sua.
+export function vaultOpened(by: object): boolean {
+  if (opening?.by !== by) return false;
+  opening.end();
+  opening = null;
+  return true;
+}
+
+/// La fine dell'apertura in corso, o `null` se non ce n'è una.
+export function vaultOpening(): Promise<void> | null {
+  return opening?.over ?? null;
+}
+
 /// L'albero sullo schermo è ancora quello del vault di prima: fra l'ingresso in
 /// un vault e il suo primo elenco le righe vecchie restano, e si possono premere.
 let treeOfAnother = false;

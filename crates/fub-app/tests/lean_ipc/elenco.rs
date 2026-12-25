@@ -107,6 +107,7 @@ pub(super) const ALLOWLIST: &[(&str, Why)] = &[
     ("config_health", Why::AppSurface),
     ("recover_config", Why::AppSurface),
     ("open_document_window", Why::AppSurface),
+    ("list_document_windows", Why::AppSurface),
     ("close_document_window", Why::AppSurface),
     ("finish_main_close", Why::AppSurface),
     // --- mobile (P14/F37): il confine OS sopra lo stesso `Host` ---------------

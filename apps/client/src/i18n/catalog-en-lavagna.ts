@@ -106,6 +106,19 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
     "The window for {doc} closed on its own. What it had already passed to the main window is saved; its last changes that were not yet confirmed may be missing.",
  "windows.closed_alone_unsaved":
     "The window for {doc} closed on its own and the save is not confirmed: the text stays in the main window. The last changes the window had not yet confirmed may be missing.",
+ "windows.list_failed": "Fub cannot tell which document windows are still open: {reason}",
+ "windows.adopt_failed": "The window for {doc} is still open but cannot be linked again: {reason}. You can still copy its text from there.",
+ "windows.stray.title": "Close the window?",
+ "windows.stray.silent":
+    "The window for {doc} does not answer. If you close it, the last changes written there may be lost. To keep them, leave it open and copy the text.",
+ "windows.stray.elsewhere":
+    "The window for {doc} belongs to the vault {vault}, which is not open here. If you close it, the last changes written there may be lost. To save them, open that vault first.",
+ "windows.stray.opening":
+    "Fub is still opening a vault and cannot link the window for {doc} again yet. If you close it now, the last changes written there may be lost. To save them, wait until the vault is open.",
+ "windows.stray.unlinked":
+    "The window for {doc} answers but cannot be linked again. If you close it, the last changes written there may be lost. To keep them, leave it open and copy the text.",
+ "windows.stray.close": "Close the window",
+ "windows.stray.keep": "Leave it open",
  "windows.closed_gone": "{doc} no longer exists: its window closed without saving, because there was nothing to save.",
  "windows.hung_waiting":
     "The window for {doc} is not responding. Fub waits a few more seconds, then saves the text from the main window and closes it.",
@@ -1013,6 +1026,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "errors.bridge.bad_operation": "Inconsistent local operation",
  "errors.bridge.drain_conflict": "Unrecoverable conflict while saving pending changes",
  "errors.bridge.keep_unavailable": "History is not turned on",
+ "errors.bridge.main_restarted": "the main window was reloaded and the file has a different text from this one",
  "errors.bridge.no_answer": "the main window does not answer",
  "errors.bridge.text_changed": "the text of the window changed in the meantime",
  "errors.theme.unavailable": "Theme not available",

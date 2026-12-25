@@ -65,7 +65,7 @@ vi.mock("../ui/primary-views", () => ({ setPrimaryViews: () => {} }));
 vi.mock("../ui/commands", () => ({}));
 vi.mock("./vault", () => ({}));
 vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: () => {} }));
-vi.mock("./document-windows", () => ({ drainDocumentWindows: () => Promise.resolve(world.drained) }));
+vi.mock("./document-windows", () => ({ adoptDocumentWindows: async () => {}, drainDocumentWindows: () => Promise.resolve(world.drained) }));
 vi.mock("./document-session", () => ({
   flushPendingSave: (closing: unknown) => {
     world.closings.push(closing);
