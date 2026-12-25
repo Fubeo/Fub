@@ -181,6 +181,38 @@ confermata o lasciata con Escape, l'annullamento che toglie la tabella appena
 inserita la toglie tutta e rimette il testo di prima. Dopo un Escape, Ripeti
 può rimettere le battute lasciate, una alla volta.
 
+Un comando della barra dato con la cella aperta conferma soltanto ciò che si è
+scritto (senza accettare un'eventuale proposta di completamento) e poi si
+applica sul testo confermato, in due passi d'annullamento. Un comando che in
+quella cella non vale lascia la cella aperta; i comandi di formattazione
+(grassetto, corsivo, togli formattazione…) la riaprono col cursore in fondo
+per continuare a scrivere, mentre i comandi che spostano la cella o aggiungono
+o tolgono righe e colonne, come anche i «+» della griglia, la lasciano chiusa.
+L'allineamento sta soltanto nel menu contestuale della griglia: aprirlo su
+un'altra cella conferma e chiude la cella aperta prima di allineare (il tasto
+destro dentro il campo resta del campo).
+
+Se la tabella cambia da un'altra parte (il file sul disco o un altro riquadro),
+la cella resta aperta e segue la sua riga e la sua colonna. Se cambia proprio
+quella cella, il campo prende il testo nuovo, Escape torna a quello e un avviso
+riporta ciò che si era scritto ogni volta che del testo appena scritto viene
+sostituito; se nel campo c'è testo non ancora entrato nella nota (per esempio
+una composizione in corso), resta nel campo e un avviso riporta l'altro, al più
+una volta per apertura. Con la cella aperta, Annulla e Ripeti dello stesso
+riquadro fanno seguire il campo senza avvisi ed Escape torna al testo
+dell'apertura.
+
+Se la cella non c'è più o non si riconosce con certezza (per esempio perché
+sono cambiate insieme righe e colonne), si chiude senza scrivere niente: se vi
+si era scritto, un avviso riporta quel testo, e nessuna battuta o comando
+scrive finché non si sceglie di nuovo una cella con le frecce o con un clic.
+
+Se la nota diventa di sola lettura mentre una cella è aperta, alla battuta
+successiva o quando la si lascia la cella si chiude senza scrivere niente, e un
+avviso riporta il testo che non è entrato. Nel campo aperto Mod+Z e
+Mod+Maiusc+Z (e Ctrl+Y fuori dal Mac) annullano e ripetono ciò che si è scritto
+nel campo, anche su Linux.
+
 Le celle mostrano la resa in riga (grassetto, codice, link, formule); Mod+clic
 segue un link o un tag. Con la griglia a fuoco la barra di formattazione agisce
 sulle celle selezionate: formattazione in riga e operazioni sulla tabella;

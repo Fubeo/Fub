@@ -275,8 +275,15 @@ function sameShape(parsed: TableData, next: TableData): boolean {
 }
 
 /// Un testo che, primo sulla riga senza una pipe davanti, aprirebbe un altro
-/// blocco (una voce, un titolo, una citazione, un recinto) o non si vedrebbe.
-const NEEDS_BORDER = /^(?:$|>|#{1,6}(?:\s|$)|[-+*](?:\s|$)|\d{1,9}[.)](?:\s|$)|`{3}|~{3})/;
+/// blocco (una voce, un titolo, una citazione, un recinto, un blocco HTML) o
+/// non si vedrebbe.
+const NEEDS_BORDER = /^(?:$|>|#{1,6}(?:\s|$)|[-+*](?:\s|$)|\d{1,9}[.)](?:\s|$)|`{3}|~{3}|<[A-Za-z/!?])/;
+/// Quattro spazi o una tabulazione in testa alla riga: in Markdown apre un
+/// blocco di codice rientrato.
+const INDENTED_CODE = /^(?: {4}| {0,3}\t)/;
+/// Su una riga di una cella sola senza nessuna pipe, un separatore o la
+/// sottolineatura di un titolo setext rompe la tabella.
+const LONE_RULE = /^(?:=+|-+|([-_*])(?:[ \t]*\1){2,})$/;
 
 /// Le modifiche che portano la sorgente da `parsed` a `next`, relative
 /// all'inizio della tabella, in ordine e senza sovrapposizioni.
@@ -308,7 +315,13 @@ export function tableChanges(parsed: ParsedTable, next: TableData): TableChange[
     const last = line.cells.length - 1;
     const bareStart = line.cells[0]!.from === line.from + line.prefix.length;
     const bareEnd = line.cells[last]!.to === line.to;
-    if ((bareStart && changed[0] && NEEDS_BORDER.test(row[0]!.trim())) || (bareEnd && changed[last] && row[last]!.trim() === "")) {
+    const first = row[0]!;
+    const firstNeedsBorder = bareStart && changed[0] && (
+      NEEDS_BORDER.test(first.trim())
+      || INDENTED_CODE.test(line.prefix + first)
+      || (bareEnd && line.cells.length === 1 && LONE_RULE.test(first.trim()))
+    );
+    if (firstNeedsBorder || (bareEnd && changed[last] && row[last]!.trim() === "")) {
       changes.push({ from: line.from, to: line.to, insert: rowLine(row.slice(0, last + 1), line.prefix) });
       return;
     }

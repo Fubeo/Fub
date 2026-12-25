@@ -115,8 +115,9 @@ piano nel suo `DECISIONS.md`.
   prima ha trovato un rischio di perdere dati, e sulle sole parti corrette:
   ripetere rende sempre meno. Dal 2026-12-22.
 - **Niente Gemini** (`agy`), nemmeno per la seconda lettura delle PR. Dal
-  2026-12-15. Unica eccezione, dal 2026-12-23: la lettura del codice file per
-  file ([scelte-temporanee.md](scelte-temporanee.md)).
+  2026-12-15. Eccezioni finché durano: la lettura del codice file per file, dal
+  2026-12-23, e la scrittura dei lavori, dal 2026-12-25
+  ([scelte-temporanee.md](scelte-temporanee.md)).
 - **Velocità senza perdere qualità:** approvata ogni modifica al flusso che
   velocizza di molto senza abbassare la qualità, con una telemetria passiva
   che misura il flusso senza rallentarlo. Negli strumenti: confronto col

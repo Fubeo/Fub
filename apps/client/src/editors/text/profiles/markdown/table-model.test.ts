@@ -147,6 +147,70 @@ describe("la scrittura", () => {
     expect(cell(1, 0, "- x").split("\n")[2]).toBe("| - x | 2 | 3 |");
   });
 
+  it("una riga senza pipe prende le sue pipe quando la prima cella sembra HTML", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    for (const text of ["<p", "<div>x", "</div>", "<!-- x", "<?x"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      expect(result.split("\n")[2], text).toBe(`| ${text} | 2 |`);
+      expect(parsed(result).rows, text).toEqual([["a", "b"], [text, "2"]]);
+    }
+  });
+
+  it("anche l'intestazione senza pipe prende le sue pipe quando la prima cella sembra HTML", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    const result = apply(source, setCell(parsed(source), 0, 0, "<p"));
+    expect(result.split("\n")[0]).toBe("| <p | b |");
+    expect(parsed(result).rows).toEqual([["<p", "b"], ["1", "2"]]);
+  });
+
+  it("una prima cella con < che non apre HTML lascia la riga senza pipe", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    for (const text of ["<3", "< 3", "<", "a <b"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      expect(result.split("\n")[2], text).toBe(`${text} | 2`);
+    }
+  });
+
+  it("una cella che sembra HTML ma non è la prima lascia la riga senza pipe", () => {
+    const source = "a | b\n- | -\n1 | 2";
+    const result = apply(source, setCell(parsed(source), 1, 1, "<p"));
+    expect(result.split("\n")[2]).toBe("1 | <p");
+  });
+
+  it("una riga senza pipe prende le sue pipe con quattro spazi o una tabulazione in testa", () => {
+    const source = "a | b\n- | -\n1 | 2\n3 | 4";
+    for (const text of ["    codice", "     codice", "\tcodice", " \tcodice"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      const lines = result.split("\n");
+      expect(lines[0]).toBe("a | b");
+      expect(lines[1]).toBe("- | -");
+      expect(lines[2], text).toBe(`| ${text} | 2 |`);
+      expect(lines[3]).toBe("3 | 4");
+      expect(parsed(result).rows, text).toEqual([["a", "b"], [text.trim(), "2"], ["3", "4"]]);
+    }
+    const indented = "a | b\n- | -\n   1 | 2\n3 | 4";
+    const result = apply(indented, setCell(parsed(indented), 1, 0, " codice"));
+    expect(result.split("\n")).toEqual(["a | b", "- | -", "   |  codice | 2 |", "3 | 4"]);
+    expect(parsed(result).rows).toEqual([["a", "b"], ["codice", "2"], ["3", "4"]]);
+  });
+
+  it("una riga di una sola cella senza pipe prende le sue pipe per separatori e sottolineature setext", () => {
+    const source = "a | b\n- | -\n1\n3 | 4";
+    for (const text of ["---", "***", "___", "- - -", "* * *", "_ _ _", "===", "==", "--"]) {
+      const result = apply(source, setCell(parsed(source), 1, 0, text));
+      const lines = result.split("\n");
+      expect(lines[0]).toBe("a | b");
+      expect(lines[1]).toBe("- | -");
+      expect(lines[2], text).toBe(`| ${text} |`);
+      expect(lines[3]).toBe("3 | 4");
+      expect(parsed(result).rows, text).toEqual([["a", "b"], [text, ""], ["3", "4"]]);
+    }
+    const two = "a | b\n- | -\n1 | 2";
+    for (const text of ["---", "***", "___", "==="]) {
+      expect(apply(two, setCell(parsed(two), 1, 0, text)).split("\n")[2], text).toBe(`${text} | 2`);
+    }
+  });
+
   it("pipe e barre rovesciate in una cella non cambiano quante celle ha la riga", () => {
     const texts = [""];
     for (let length = 0, from = 0; length < 5; length++) {
