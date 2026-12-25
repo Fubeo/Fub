@@ -805,6 +805,8 @@ export const IT_ESPLORA = {
 "base.cell.conflict_copy": "Copia il mio testo",
 "base.cell.conflict_waiting": "La scelta aspetta: niente è stato scritto.",
 "base.cell.conflict_closed": "La nota è cambiata mentre scrivevi in «{column}». Il tuo testo era: «{text}»",
+"base.cell.refused": "«{name}»: il testo «{text}», scritto in «{column}», non è stato salvato. {reason}",
+"base.cell.closed": "La Base si è chiusa mentre si salvava il testo di prima.",
 "base.cell.option_empty": "Vuoto",
 "base.cell.option_written": "Scritto in «{doc}»: {key}: {value}.",
 "base.lane.rename_failed": "La colonna «{name}» non è diventata «{next}» per tutte le note: {reason}",
