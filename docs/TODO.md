@@ -3,8 +3,6 @@
 ## In coda
 
 - Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
-- Motore del disegno: quattro casi in cui una modifica perde aspetto o tratti (gruppi, Penna e Testo tra due clic, maglia dopo Annulla)
-- Esportazione PDF: titoli e diagrammi Mermaid resi come nella nota
 - Note: un titolo rinominato non rompe più le tabelle che lo collegano, e l'id di un blocco non rompe il codice dentro un elenco
 - Fogli: il ricalcolo riscrive valori salvati che non sono suoi (nomi verso altre cartelle, tabelle di dati sotto una formula condivisa)
 
@@ -175,3 +173,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
 - Le vecchie foto di confronto pesano 2,3 GB dei 2,5 della storia del progetto (misurato il 23 dicembre). Prima le foto nuove vanno tenute fuori dalla storia del codice; poi le vecchie si tolgono una volta sola, a rami chiusi e con una copia di sicurezza: riscrive `main`, quindi l'ultimo passo lo fa il manutentore
+
+## fix/live-segni-su-due-righe
+
+- Note in Scrittura: un promemoria o un colore spezzato su due righe non deve impedire di aprire la nota
