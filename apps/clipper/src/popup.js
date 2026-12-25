@@ -7,6 +7,11 @@
 
   function $(id) { return document.getElementById(id); }
   function setError(s) { $("error").textContent = s || ""; }
+  function appendError(s) {
+    if (!s) return;
+    var cur = $("error").textContent;
+    setError(cur ? cur + "\n" + s : s);
+  }
   function setStatus(s) { $("status").textContent = s || ""; }
   function store() {
     if (bn && bn.storage && bn.storage.local) return bn.storage.local;
@@ -38,6 +43,15 @@
   var HIGHLIGHTS_KEY = "fub-highlights-v1";
   var highlightsStore = {};
   var currentUrl = "";
+  // Coda unica per lettura iniziale e azioni sulle evidenziazioni: una sola
+  // operazione per volta, senza bloccare le successive in caso di errore.
+  var highlightQueue = Promise.resolve();
+  var optInTurn = 0;
+  function inOrder(work) {
+    function run() { return work(); }
+    highlightQueue = highlightQueue.then(run, run).catch(function () {});
+    return highlightQueue;
+  }
   function pageKey(tab) {
     var url = tab && FubCapture.withoutCredentials(tab.url);
     return typeof url === "string" && /^https?:\/\//i.test(url) && url.length <= 2048 ? url : "";
@@ -46,11 +60,34 @@
     var rec = url && highlightsStore[url];
     return rec && rec.enabled === true && Array.isArray(rec.marks) ? rec.marks : [];
   }
-  function persistMarks(marks) {
-    if (!currentUrl || !$("persistHighlights").checked) return Promise.resolve();
-    var records = (marks || []).slice(0, 100).filter(function (m) {
+  function cleanMarks(marks) {
+    return (marks || []).filter(function (m) {
       return m && /^h-[a-z0-9-]{1,80}$/i.test(m.id) && typeof m.text === "string" && m.text.length > 0;
     }).map(function (m) { return { id: m.id, text: m.text.slice(0, 2000) }; });
+  }
+  function highlightError(e) {
+    if (e && e.code === "highlights-limit") {
+      return t("popup.highlights.limit", "At most 100 highlights are saved per page: new ones stay marked here, but are not saved.");
+    }
+    return t("popup.highlights.failed", "Could not save or clear highlights in extension storage.");
+  }
+  function persistMarks(marks) {
+    if (!currentUrl || !$("persistHighlights").checked) return Promise.resolve();
+    var seen = Object.create(null);
+    var records = [];
+    // Conserva le evidenziazioni già salvate per questa pagina nell'ordine
+    // originale (mantenendo il testo salvato se lo stesso id riappare nella
+    // pagina), poi accoda quelle nuove.
+    cleanMarks(savedFor(currentUrl)).concat(cleanMarks(marks)).forEach(function (m) {
+      if (seen[m.id]) return;
+      seen[m.id] = true;
+      records.push(m);
+    });
+    if (records.length > 100) {
+      var limitErr = new Error("highlights limit");
+      limitErr.code = "highlights-limit";
+      return Promise.reject(limitErr);
+    }
     // A bounded local cache. Drop the oldest page if the user exceeds 50;
     // disabling or clearing the current page never touches another page.
     var previous = Object.assign({}, highlightsStore);
@@ -64,50 +101,64 @@
     });
   }
   function saveHighlightOptIn() {
-    if (!currentUrl) { $("persistHighlights").checked = false; return; }
-    if ($("persistHighlights").checked) {
-      activeTab().then(function (tab) {
-        if (!tab || pageKey(tab) !== currentUrl) throw new Error("page changed");
-        return injectExtract(tab.id).then(function () {
-          return askContent(tab.id, { type: "fub:extract", opts: { selectors: [] } });
+    var want = $("persistHighlights").checked;
+    var turn = ++optInTurn;
+    return inOrder(function () {
+      if (turn !== optInTurn) return;
+      $("persistHighlights").checked = want;
+      if (!currentUrl) { $("persistHighlights").checked = false; return; }
+      if (want) {
+        return activeTab().then(function (tab) {
+          if (!tab || pageKey(tab) !== currentUrl) throw new Error("page changed");
+          return injectExtract(tab.id).then(function () {
+            return askContent(tab.id, { type: "fub:extract", opts: { selectors: [] } });
+          });
+        }).then(function (reply) {
+          if (!reply || !reply.ok || !reply.data) throw new Error("page unavailable");
+          takeReading(reply.data);
+          if (turn !== optInTurn) return;
+          return persistMarks(reply.data.highlights);
+        }).then(function () {
+          if (turn !== optInTurn) return;
+          setStatus(t("popup.highlights.saved", "Highlights saved locally for this page."));
+          refresh();
+        }, function (e) {
+          if (turn === optInTurn) $("persistHighlights").checked = false;
+          setError(highlightError(e));
         });
-      }).then(function (reply) {
-        if (!reply || !reply.ok || !reply.data) throw new Error("page unavailable");
-        current = reply.data;
-        return persistMarks(reply.data.highlights);
-      }).then(function () {
-        setStatus(t("popup.highlights.saved", "Highlights saved locally for this page."));
-        refresh();
-      }, function () { $("persistHighlights").checked = false; setError(t("popup.highlights.failed", "Could not save or clear highlights in extension storage.")); });
-    } else {
-      var previous = highlightsStore[currentUrl];
-      delete highlightsStore[currentUrl];
-      storeSet({ [HIGHLIGHTS_KEY]: highlightsStore }).then(function () {
-        setStatus(t("popup.highlights.removed", "Saved highlights removed for this page."));
-      }, function () {
-        if (previous) highlightsStore[currentUrl] = previous;
-        $("persistHighlights").checked = true;
-        setError(t("popup.highlights.failed", "Could not save or clear highlights in extension storage."));
-      });
-    }
+      } else {
+        var previous = highlightsStore[currentUrl];
+        delete highlightsStore[currentUrl];
+        return storeSet({ [HIGHLIGHTS_KEY]: highlightsStore }).then(function () {
+          skippedHighlights = 0;
+          refresh();
+          setStatus(t("popup.highlights.removed", "Saved highlights removed for this page."));
+        }, function () {
+          if (previous) highlightsStore[currentUrl] = previous;
+          if (turn === optInTurn) $("persistHighlights").checked = true;
+          setError(t("popup.highlights.failed", "Could not save or clear highlights in extension storage."));
+        });
+      }
+    });
   }
   function clearHighlights() {
-    if (!currentUrl) return;
+    if (!currentUrl) return Promise.resolve();
     var remove = function () {
       var previous = highlightsStore[currentUrl];
       delete highlightsStore[currentUrl];
-      storeSet({ [HIGHLIGHTS_KEY]: highlightsStore }).then(function () {
+      return storeSet({ [HIGHLIGHTS_KEY]: highlightsStore }).then(function () {
         setStatus(t("popup.highlights.cleared", "Highlights cleared for this page."));
-        load();
+        return load(false);
       }, function () {
         if (previous) highlightsStore[currentUrl] = previous;
         setError(t("popup.highlights.failed", "Could not save or clear highlights in extension storage."));
       });
     };
-    activeTab().then(function (tab) {
+    return activeTab().then(function (tab) {
       if (tab && pageKey(tab) === currentUrl) {
-        injectExtract(tab.id).then(function () { return askContent(tab.id, { type: "fub:clear-highlights" }); }).then(remove);
-      } else remove();
+        return injectExtract(tab.id).then(function () { return askContent(tab.id, { type: "fub:clear-highlights" }); }).then(remove);
+      }
+      return remove();
     });
   }
   var exportHighlightUrl = null;
@@ -128,15 +179,18 @@
   }
 
   var current = null; // { metadata, reader, articleHtml, selection, highlights }
-  var shouldSaveHighlights = false;
+  var skippedHighlights = 0;
   var converted = null; // { markdown, assets, notes }
   var lastArtifact = null;
+  var lastPayloadJson = null;
   var aiSettings = FubInterpreter.DEFAULTS;
   var aiGrants = { provider: [], images: [] };
   var downloadDisposers = new Set();
   var manualUrls = [];
   var pageGone = false;
   var downloadGeneration = 0;
+  var sending = false;
+  var sendAborter = null;
   function disposeDownloads() {
     downloadDisposers.forEach(function (fn) { try { fn(); } catch (e) { /* popup closing */ } });
     downloadDisposers.clear();
@@ -208,13 +262,18 @@
 
   function extractFromTab(tab) {
     currentUrl = pageKey(tab);
+    skippedHighlights = 0;
     $("persistHighlights").disabled = !currentUrl;
     $("persistHighlights").checked = savedFor(currentUrl).length > 0 || !!(highlightsStore[currentUrl] && highlightsStore[currentUrl].enabled === true);
     return savedSelectors().then(function (selectors) {
       return injectExtract(tab.id).then(function () {
         var marks = savedFor(currentUrl);
-        var restore = marks.length ? askContent(tab.id, { type: "fub:restore-highlights", records: marks }) : Promise.resolve();
-        return restore.then(function () { return askContent(tab.id, { type: "fub:extract", opts: { selectors: selectors } }); });
+        var restore = marks.length ? askContent(tab.id, { type: "fub:restore-highlights", records: marks }) : Promise.resolve(null);
+        return restore.then(function (reply) {
+          skippedHighlights = (reply && reply.ok && reply.data && typeof reply.data.skipped === "number" && reply.data.skipped > 0)
+            ? reply.data.skipped : 0;
+          return askContent(tab.id, { type: "fub:extract", opts: { selectors: selectors } });
+        });
       });
     }).then(function (resp) { return resp && resp.ok ? resp.data : null; });
   }
@@ -223,7 +282,7 @@
     return injectExtract(tab.id).then(function () { return askContent(tab.id, { type: "fub:highlight-selection" }); });
   }
 
-  function load() {
+  function load(saveNew) {
     setError("");
     // A context-menu action may have stored a pending kind + source tab
     // (background keeps the tab id because openPopup is not guaranteed).
@@ -242,8 +301,8 @@
         var p = st.get(["fub-pending-kind", "fub-pending-tab"]);
         if (p && p.then) return p.then(function (got) {
           try { st.remove(["fub-pending-kind", "fub-pending-tab"]); } catch (e0) { /* ignore */ }
-          return { kind: got["fub-pending-kind"] || pending, tabId: got["fub-pending-tab"] !== undefined ? got["fub-pending-tab"] : pendingTab };
-        });
+          return { kind: (got && got["fub-pending-kind"]) || pending, tabId: (got && got["fub-pending-tab"] !== undefined) ? got["fub-pending-tab"] : pendingTab };
+        }, function () { return { kind: pending, tabId: pendingTab }; });
         return new Promise(function (res) {
           st.get(["fub-pending-kind", "fub-pending-tab"], function (got) {
             try { st.remove(["fub-pending-kind", "fub-pending-tab"]); } catch (e2) { /* ignore */ }
@@ -252,7 +311,7 @@
         });
       } catch (e3) { return Promise.resolve({ kind: pending, tabId: pendingTab }); }
     };
-    takePending().then(function (saved) {
+    return takePending().then(function (saved) {
       var kind = saved.kind;
       if (kind === "highlight") {
         // Highlight ran in-page from the context menu; jump straight to the
@@ -262,34 +321,58 @@
         try { $("kind").value = kind; } catch (e5) { /* ignore */ }
       }
       var useTab = function (tab) {
-        if (!tab || tab.id === undefined || tab.id === null) { setError(errLabel("unavailable") + ": " + t("popup.tab.none", "no active tab")); return; }
-        extractFromTab(tab).then(function (data) {
-          if (data) onData(data, tab);
-          else setError(errLabel("unavailable") + ": " + t("popup.read.blocked", "could not read this page (the content script is blocked here)"));
+        if (!tab || tab.id === undefined || tab.id === null) {
+          current = null;
+          clearCapture();
+          setError(errLabel("unavailable") + ": " + t("popup.tab.none", "no active tab"));
+          return Promise.resolve();
+        }
+        return extractFromTab(tab).then(function (data) {
+          if (data) return onData(data, tab, saveNew);
+          current = null;
+          clearCapture();
+          setError(errLabel("unavailable") + ": " + t("popup.read.blocked", "could not read this page (the content script is blocked here)"));
+        }, function () {
+          current = null;
+          clearCapture();
+          setError(errLabel("unavailable") + ": " + t("popup.read.blocked", "could not read this page (the content script is blocked here)"));
         });
+      };
+      var useActive = function () {
+        return activeTab().then(useTab, function () { return useTab(null); });
       };
       if (saved.tabId !== null && saved.tabId !== undefined) {
         // Prefer the menu source tab over whatever is active now.
         try {
           var g = bn.tabs.get(saved.tabId);
-          if (g && g.then) { g.then(useTab, function () { activeTab().then(useTab); }); return; }
-          bn.tabs.get(saved.tabId, function (tab) {
-            if (tab && tab.id !== undefined) useTab(tab);
-            else activeTab().then(useTab);
+          if (g && g.then) return g.then(useTab, useActive);
+          return new Promise(function (resolve) {
+            try {
+              bn.tabs.get(saved.tabId, function (tab) {
+                resolve((tab && tab.id !== undefined) ? useTab(tab) : useActive());
+              });
+            } catch (e7) {
+              resolve(useActive());
+            }
           });
-          return;
         } catch (e6) { /* fall through to active tab */ }
       }
-      activeTab().then(useTab);
-    });
+      return useActive();
+    }).catch(function () {});
   }
 
-  function onData(data, tab) {
-    current = data;
-    var meta = data.metadata || {};
+  function takeReading(data) {
     // Credentials in the page address never reach the note, the templates
     // or the capture.
-    if (meta.url) meta.url = FubCapture.withoutCredentials(meta.url);
+    if (data && data.metadata && data.metadata.url) {
+      data.metadata.url = FubCapture.withoutCredentials(data.metadata.url);
+    }
+    current = data;
+  }
+
+  function onData(data, tab, saveNew) {
+    takeReading(data);
+    var meta = data.metadata || {};
     var reader = data.reader || {};
     var head = (meta.title || (tab && tab.title) || t("popup.untitled", "Untitled")) +
       (meta.author ? " — " + meta.author : "") +
@@ -297,38 +380,49 @@
       (reader.kind ? "\n" + t("popup.reader", "reader") + ": " + reader.kind + (reader.chars ? " (" + reader.chars + " " + t("popup.chars", "chars") + ")" : "") : "");
     $("pageMeta").textContent = head + (reader.summary ? "\n" + reader.summary : "");
     if (!$("title").value) $("title").value = (meta.title || (tab && tab.title) || t("popup.untitled", "Untitled")).slice(0, 512);
-    if (shouldSaveHighlights && $("persistHighlights").checked) {
-      persistMarks(data.highlights).catch(function () { setError(t("popup.highlights.failed", "Could not save or clear highlights in extension storage.")); });
-    }
-    shouldSaveHighlights = false;
     refresh();
+    if (saveNew && $("persistHighlights").checked) {
+      return persistMarks(data.highlights).then(function () {
+        setStatus(t("popup.highlight.persisted", "Highlight saved locally when this page reloads."));
+      }, function (e) {
+        setStatus("");
+        appendError(highlightError(e));
+      });
+    }
+    return Promise.resolve();
+  }
+
+  function chosenFromArticle() {
+    if (!current) return false;
+    var kind = $("kind").value;
+    if (kind === "selection" && current.selection && current.selection.html) return false;
+    if (kind === "highlights" && current.highlights && current.highlights.length) return false;
+    return true;
   }
 
   function chosenHtml() {
     if (!current) return "";
-    var kind = $("kind").value;
-    if (kind === "selection" && current.selection && current.selection.html) return current.selection.html;
-    if (kind === "highlights" && current.highlights && current.highlights.length) {
-      return "<ul>" + current.highlights.map(function (h) {
-        return "<li><mark>" + h.text.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</mark></li>";
-      }).join("") + "</ul>";
-    }
-    return current.articleHtml || "";
+    if (chosenFromArticle()) return current.articleHtml || "";
+    if ($("kind").value === "selection") return current.selection.html;
+    return "<ul>" + current.highlights.map(function (h) {
+      return "<li><mark>" + h.text.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</mark></li>";
+    }).join("") + "</ul>";
   }
 
   function baseContext() {
     var meta = (current && current.metadata) || {};
-    var bodyText = FubConvert.htmlToMarkdown(chosenHtml(), {}, [], []).replace(/\s+/g, " ");
+    var bodyMarkdown = FubConvert.htmlToMarkdown(chosenHtml(), {}, [], []);
+    var flatText = bodyMarkdown.replace(/\s+/g, " ");
     var ctx = {
       source_url: meta.url || "",
       title: $("title").value || meta.title || "Untitled clip",
       clipped_at: new Date().toISOString(),
-      excerpt: bodyText.slice(0, 280),
-      body: bodyText,
+      excerpt: flatText.slice(0, 280),
+      body: bodyMarkdown,
       metadata: meta,
       highlights: (current && current.highlights) || [],
       selectionText: (current && current.selection && current.selection.text) || "",
-      articleText: bodyText
+      articleText: flatText
     };
     // Custom selector captures (bounded upstream) join the template scope.
     try {
@@ -349,12 +443,19 @@
     return FubTemplates.DEFAULT_TEMPLATE;
   }
 
+  function clearCapture() {
+    converted = null;
+    $("preview").textContent = "";
+    $("assetList").innerHTML = "";
+    $("assetList").textContent = "";
+  }
+
   function refresh() {
     downloadGeneration++;
     disposeDownloads();
     clearManualUrls();
     setError("");
-    if (!current) return;
+    if (!current) { clearCapture(); return; }
     var meta = current.metadata || {};
     var html = chosenHtml();
     var selOnly = $("kind").value !== "article";
@@ -366,6 +467,7 @@
         selectionOnly: selOnly
       });
     } catch (e) {
+      clearCapture();
       setError(errLabel("bad_args") + ": " + (e && e.message ? e.message : t("popup.convert.invalid", "invalid conversion")));
       return;
     }
@@ -383,7 +485,11 @@
         properties = rendered.properties;
       }
     } catch (e) {
-      if (!(e && e.code === "filtered-out")) setError(t("popup.template.invalid", "invalid template") + ": " + (e && e.message ? e.message : ""));
+      if (e && e.code === "rendered-too-large") {
+        setError(t("popup.template.too_long", "The note is too long for this template (over 1 MiB) — showing raw capture."));
+      } else if (!(e && e.code === "filtered-out")) {
+        setError(t("popup.template.invalid", "invalid template") + ": " + (e && e.message ? e.message : ""));
+      }
     }
     converted = { markdown: body, assets: clip.assets, notes: clip.notes, properties: properties };
     var extra = (clip.notes || []).map(function (n) { return "[" + n.level + "] " + n.message; }).join("\n");
@@ -392,7 +498,17 @@
     }).join("\n");
     var structLine = (current && current.struct && current.struct.kinds && current.struct.kinds.length)
       ? t("popup.structured", "structured") + ": " + current.struct.kinds.join(", ") : "";
-    var tail = [extra, customLines, structLine].filter(function (s) { return s; }).join("\n");
+    var skippedLine = skippedHighlights > 0
+      ? t(skippedHighlights === 1 ? "popup.highlights.skipped.one" : "popup.highlights.skipped.many",
+          skippedHighlights === 1
+            ? "1 saved highlight was not found in this page (it stays saved)."
+            : "{n} saved highlights were not found in this page (they stay saved).")
+          .replace(/\{n\}/g, String(skippedHighlights))
+      : "";
+    var truncatedLine = (chosenFromArticle() && current.truncated === true)
+      ? t("popup.article.truncated", "The page is very long: only its first part was captured.")
+      : "";
+    var tail = [extra, customLines, structLine, skippedLine, truncatedLine].filter(function (s) { return s; }).join("\n");
     $("preview").textContent = body.slice(0, 20000) + (tail ? "\n\n--- " + t("popup.notes", "capture notes") + " ---\n" + tail : "");
     // Assets checklist: explicit opt-in per image, nothing auto-downloaded.
     var list = $("assetList");
@@ -435,17 +551,26 @@
   }
   function buildArtifact() {
     if (!converted) { var e = new Error(t("popup.capture.empty", "nothing captured yet")); e.code = "bad_args"; throw e; }
-    return FubCapture.buildArtifact({
+    var payload = {
       v: 1,
       title: $("title").value || t("popup.untitled", "Untitled"),
       markdown: converted.markdown,
       source_url: (current && current.metadata && current.metadata.url) || undefined,
       target: target(),
       properties: converted.properties
-    }, { extensionId: runtimeExtensionId() });
+    };
+    // Confronta il payload passato a FubCapture.buildArtifact: quello in uscita
+    // è una copia con ordine delle chiavi diverso (target prima di source_url).
+    var payloadJson = JSON.stringify(payload);
+    if (lastArtifact && payloadJson === lastPayloadJson) return lastArtifact;
+    var artifact = FubCapture.buildArtifact(payload, { extensionId: runtimeExtensionId() });
+    lastArtifact = artifact;
+    lastPayloadJson = payloadJson;
+    return artifact;
   }
 
   function send() {
+    if (sending) return;
     setError(""); setStatus("");
     var artifact;
     try {
@@ -454,7 +579,8 @@
       setError(errLabel(e.code || "bad_args") + ": " + (e && e.message ? e.message : ""));
       return;
     }
-    lastArtifact = artifact;
+    sending = true;
+    $("send").disabled = true;
     var generation = ++downloadGeneration;
     disposeDownloads();
     clearManualUrls();
@@ -464,16 +590,18 @@
     var attachRequested = $("attachImages").checked;
     var aborter = new AbortController();
     var abortDownload = function () { aborter.abort(); };
-    if (checked.length) downloadDisposers.add(abortDownload);
+    // Durante l'invio dell'acquisizione solo la chiusura del popup può annullare.
+    sendAborter = abortDownload;
     // NM-first (authenticated, paired); URI/file imports are the fallback and
     // always UNAUTHENTICATED with explicit per-capture app approval.
     FubChannel.sendArtifact(artifact, { browserNs: bn, persistent: attachRequested && checked.length > 0, signal: aborter.signal }).then(function (r) {
-      if (pageGone || generation !== downloadGeneration) {
+      sending = false;
+      $("send").disabled = false;
+      sendAborter = null;
+      if (pageGone) {
         if (r.session) r.session.close();
-        downloadDisposers.delete(abortDownload);
         return;
       }
-      if (r.session) downloadDisposers.add(r.session.close);
       if (r.transport && r.transport.kind === "native") {
         var res = r.result || { ok: false, kind: "unavailable" };
         if (res.ok) setStatus(t("popup.transport.native.ok", "Sent via paired native host. Same nonce, safe to retry."));
@@ -486,19 +614,29 @@
         ? t("popup.transport.uri", "UNAUTHENTICATED import: Fub app opened — confirm vault + destination there. Same nonce, safe to retry.")
         : t("popup.transport.file", "Saved — run `fub-cli capture --file <it>`. Same nonce, safe to retry.")) + " " + nativeSetup());
       else if (r.reason === "manual-save") setStatus(t("popup.transport.manual", "Safari has no downloads permission: use Copy file JSON, then `fub-cli capture --file <it>`."));
+      else setError(t("popup.transport.not_delivered", "Did not reach Fub: the browser did not open the app. Use Copy file JSON, then `fub-cli capture --file <it>`."));
+      if (generation !== downloadGeneration) {
+        if (checked.length || attachRequested) {
+          appendError(t("popup.images.changed", "Images were not downloaded: the capture changed while it was being sent."));
+        }
+        if (r.session) r.session.close();
+        return;
+      }
+      if (checked.length) downloadDisposers.add(abortDownload);
+      if (r.session) downloadDisposers.add(r.session.close);
       // Explicit image downloads for checked assets only (granted origins).
       // fetch is passed explicitly: the cap needs real bytes on every path,
       // including the browser downloads path (staged blob, never raw URL).
       // The popup owns running fetches and staged URLs until download
       // completion (or cancellation on pagehide). No time-based revocation.
       if (attachRequested && !(r.transport && r.transport.kind === "native" && r.result && r.result.ok === true)) {
-        setError(t("popup.images.attach.needs_native", "Images were not fetched or attached: a paired native capture must succeed first."));
+        appendError(t("popup.images.attach.needs_native", "Images were not fetched or attached: a paired native capture must succeed first."));
         downloadDisposers.delete(abortDownload);
         return;
       }
       if (checked.length) {
         var plan = FubImages.planDownloads(assets, checked);
-        if (plan.errors.length) setError(plan.errors.join("\n"));
+        if (plan.errors.length) appendError(plan.errors.join("\n"));
         // The capture and all attachments share a single persistent native
         // port. A one-shot message per image would lose host transfer state.
         var ctx = {
@@ -524,7 +662,8 @@
           var manual = done.filter(function (d) { return d.status === "manual"; }).length;
           var failed = done.filter(function (d) { return d.status === "failed"; }).length;
           var attached = done.filter(function (d) { return d.status === "attached"; }).length;
-          setStatus($("status").textContent + "\n" + attached + " " + t("popup.images.attached", "attached") +
+          var curStatus = $("status").textContent;
+          setStatus((curStatus ? curStatus + "\n" : "") + attached + " " + t("popup.images.attached", "attached") +
             ", " + completed + " " + t("popup.images.files", "file(s)") +
             " " + t("popup.images.completed", "downloaded") + ", " + manual + " " +
             t("popup.images.manual", "ready to save") + (failed ? ", " + failed + " refused" : "") + ".");
@@ -539,9 +678,9 @@
               a.textContent = t("popup.images.save", "Save") + " " + (d.suggested_name || ("image-" + mi));
               $("assetList").appendChild(a);
               $("assetList").appendChild(document.createElement("br"));
-            } catch (e3) { setError(errLabel("unavailable")); }
+            } catch (e3) { appendError(errLabel("unavailable")); }
           });
-        }, function (e) { if (!pageGone && generation === downloadGeneration) setError(errLabel((e && e.code) || "unavailable")); })
+        }, function (e) { if (!pageGone && generation === downloadGeneration) appendError(errLabel((e && e.code) || "unavailable")); })
           .finally(function () {
             downloadDisposers.delete(abortDownload);
             if (r.session) { downloadDisposers.delete(r.session.close); r.session.close(); }
@@ -552,15 +691,17 @@
         if (r.session) { downloadDisposers.delete(r.session.close); r.session.close(); }
       }
     }, function (e) {
-      if (!pageGone && generation === downloadGeneration) setError(errLabel(e && e.code ? e.code : "bad_args") + ": " + (e && e.message));
-      downloadDisposers.delete(abortDownload);
+      sending = false;
+      $("send").disabled = false;
+      sendAborter = null;
+      if (!pageGone) setError(errLabel(e && e.code ? e.code : "bad_args") + ": " + (e && e.message));
     });
   }
 
   function copyJson() {
     setError(""); setStatus("");
     try {
-      var artifact = lastArtifact || buildArtifact();
+      var artifact = buildArtifact();
       var json = FubCapture.artifactJson(artifact);
       var done = function () { setStatus(t("popup.copied", "Copied .fubcapture.json") + " (" + json.length + " " + t("popup.chars", "chars") + ")."); };
       var refused = function () { setError(errLabel("unavailable") + ": " + t("popup.clipboard.refused", "clipboard refused")); };
@@ -579,17 +720,17 @@
   }
 
   function highlight() {
+    var persist = $("persistHighlights").checked;
     setError("");
-    activeTab().then(function (tab) {
+    return activeTab().then(function (tab) {
       if (!tab || tab.id === undefined || tab.id === null) { setError(errLabel("unavailable") + ": " + t("popup.tab.none", "no active tab")); return; }
-      highlightInTab(tab).then(function (r) {
+      return highlightInTab(tab).then(function (r) {
         if (r && r.ok && r.data && r.data.created) {
-          shouldSaveHighlights = $("persistHighlights").checked;
-          setStatus(shouldSaveHighlights ? t("popup.highlight.persisted", "Highlight saved locally when this page reloads.") :
-            t("popup.highlight.marked", "Highlight marked in this page (lost on reload — capture it with Send or Copy now)."));
-          load();
+          if (persist) return load(true);
+          setStatus(t("popup.highlight.marked", "Highlight marked in this page (lost on reload — capture it with Send or Copy now)."));
+          return load(false);
         }
-        else if (r && r.ok) setStatus(t("popup.highlight.none", "No selection to highlight."));
+        if (r && r.ok) setStatus(t("popup.highlight.none", "No selection to highlight."));
         else setError(errLabel("unavailable") + ": " + t("popup.highlight.blocked", "cannot highlight on this page"));
       });
     });
@@ -643,6 +784,7 @@
 
   window.addEventListener("pagehide", function () {
     pageGone = true;
+    if (sendAborter) { try { sendAborter(); } catch (e) { /* chiusura popup */ } sendAborter = null; }
     disposeDownloads();
     clearManualUrls();
     if (exportHighlightUrl) URL.revokeObjectURL(exportHighlightUrl);
@@ -655,29 +797,31 @@
     $("template").addEventListener("change", refresh);
     $("send").addEventListener("click", send);
     $("copy").addEventListener("click", copyJson);
-    $("highlight").addEventListener("click", highlight);
+    $("highlight").addEventListener("click", function () { inOrder(highlight); });
     $("persistHighlights").addEventListener("change", saveHighlightOptIn);
-    $("clearHighlights").addEventListener("click", clearHighlights);
+    $("clearHighlights").addEventListener("click", function () { inOrder(clearHighlights); });
     $("exportHighlights").addEventListener("click", exportHighlights);
     $("aiPreview").addEventListener("click", aiPreview);
     $("aiAsk").addEventListener("click", aiAsk);
     // Templates + assistant settings + origin grants from extension storage.
-    storeGet(["fub-templates", "fub-ai", "fub-origins", HIGHLIGHTS_KEY]).then(function (got) {
-      var sel = $("template");
-      (got["fub-templates"] || []).forEach(function (t) {
-        if (!t || !t.name) return;
-        var o = document.createElement("option");
-        o.value = t.name; o.textContent = t.name;
-        sel.appendChild(o);
-        try { localStorage.setItem("fub-template-" + t.name, JSON.stringify(t)); } catch (e) { /* ignore */ }
+    inOrder(function () {
+      return storeGet(["fub-templates", "fub-ai", "fub-origins", HIGHLIGHTS_KEY]).then(function (got) {
+        var sel = $("template");
+        (got["fub-templates"] || []).forEach(function (t) {
+          if (!t || !t.name) return;
+          var o = document.createElement("option");
+          o.value = t.name; o.textContent = t.name;
+          sel.appendChild(o);
+          try { localStorage.setItem("fub-template-" + t.name, JSON.stringify(t)); } catch (e) { /* ignore */ }
+        });
+        if (got["fub-ai"]) aiSettings = FubInterpreter.sanitizeSettings(got["fub-ai"]);
+        aiGrants = FubInterpreter.sanitizeGrants(got["fub-origins"] || {});
+        var saved = got[HIGHLIGHTS_KEY];
+        highlightsStore = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+        try { if (typeof FubI18n !== "undefined" && FubI18n.applyStatic) FubI18n.applyStatic(); } catch (e2) { /* ignore */ }
+        refreshAi();
+        return load(false);
       });
-      if (got["fub-ai"]) aiSettings = FubInterpreter.sanitizeSettings(got["fub-ai"]);
-      aiGrants = FubInterpreter.sanitizeGrants(got["fub-origins"] || {});
-      var saved = got[HIGHLIGHTS_KEY];
-      highlightsStore = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-      try { if (typeof FubI18n !== "undefined" && FubI18n.applyStatic) FubI18n.applyStatic(); } catch (e2) { /* ignore */ }
-      refreshAi();
-      load();
     });
   });
 })();

@@ -117,6 +117,8 @@ decidono niente e non provano chi ha mandato il collegamento. Per questo:
   cattura già scritta non si scrive più, nemmeno confermato (`uri.apply`
   risponde con un conflitto). L'host ricorda gli ultimi 256 `nonce` scritti
   finché l'app resta aperta; una scrittura fallita non consuma il suo.
+  L'estensione tiene lo stesso `nonce` finché la cattura non cambia, e ne fa
+  uno nuovo quando cambiano titolo, testo o destinazione.
 
 Il clipper scrive i parametri con `encodeURIComponent`, perché l'host legge
 la query di `fub://` con la sola decodifica percentuale e un `+` resta `+`.
@@ -186,3 +188,17 @@ Con `javascript:`, `vbscript:` o `data:`, anche mascherati da un'entità
 link cade e la sua etichetta resta testo, senza parentesi quadre. Gli altri
 schemi e i percorsi relativi (`a&amp;b.html`) restano destinazioni, perché un
 importatore porta i suoi (`evernote://`): la resa li filtra di nuovo.
+
+Il corpo della cattura conserva il Markdown riga per riga (titoli, paragrafi,
+elenchi e blocchi di codice), mentre l'estratto resta su una riga sola. Nei
+blocchi di codice resta solo il testo, senza tag né segni di Markdown. Questa
+regola vale nell'estensione; l'importatore gemello non la applica ancora. Se la
+nota resa dal modello supera il limite di cattura di 1 MiB, il testo non viene
+tagliato di nascosto: il popup avvisa e mostra l'acquisizione grezza, che
+tronca oltre 1 MiB con un segnaposto visibile. Sulle pagine molto lunghe (oltre
+4000 elementi o 2 MiB di HTML) viene catturata solo la prima parte, mantenendo
+la formattazione, e il popup lo segnala nelle note di acquisizione.
+
+Le evidenziazioni salvate si ritrovano nella pagina cercando il testo senza
+badare a spazi e a capo; se lo stesso testo compare più di una volta non viene
+segnato ma resta salvato.

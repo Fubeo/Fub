@@ -21,6 +21,7 @@
   "use strict";
 
   var MAX_BODY = 200000;
+  var MAX_RENDERED = 1048576; // 1 MiB capture ceiling (MARKDOWN_MAX_BYTES in capture.js)
   var MAX_VARS = 32;
   var MAX_FILTERS = 16;
   var MAX_LOGIC = 16;
@@ -130,7 +131,12 @@
   }
 
   function toArray(v) { return Array.isArray(v) ? v : [v]; }
-  function bad(msg) { var e = new Error("bad_args: " + msg); e.code = "bad_args"; return e; }
+  function bad(msg, code) { var e = new Error("bad_args: " + msg); e.code = code || "bad_args"; return e; }
+  function utf8bytes(s) {
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(s).length;
+    if (typeof Buffer !== "undefined") return Buffer.byteLength(s, "utf8");
+    return s.length;
+  }
 
   function evalCondition(cond, ctx, s, depth) {
     tick(s);
@@ -327,7 +333,10 @@
         }
       }
     }
-    var body = interpolate(t.body, scope, s).slice(0, MAX_BODY);
+    var body = interpolate(t.body, scope, s);
+    if (body.length > MAX_RENDERED || utf8bytes(body) > MAX_RENDERED) {
+      throw bad("rendered note exceeds the 1 MiB capture limit", "rendered-too-large");
+    }
     var properties = {}, values = t.properties || {};
     Object.keys(values).forEach(function (key) {
       var value = values[key];
@@ -354,7 +363,7 @@
   };
 
   return {
-    MAX_BODY: MAX_BODY, MAX_VARS: MAX_VARS, MAX_FILTERS: MAX_FILTERS,
+    MAX_BODY: MAX_BODY, MAX_RENDERED: MAX_RENDERED, MAX_VARS: MAX_VARS, MAX_FILTERS: MAX_FILTERS,
     MAX_LOGIC: MAX_LOGIC, MAX_LOGIC_DEPTH: MAX_LOGIC_DEPTH,
     MAX_LOOP_ITEMS: MAX_LOOP_ITEMS, MAX_STEPS: MAX_STEPS,
     FILTER_OPS: FILTER_OPS, BUILTINS: BUILTINS, DEFAULT_TEMPLATE: DEFAULT_TEMPLATE,
