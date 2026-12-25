@@ -91,6 +91,9 @@ const activeGrids = new WeakMap<EditorView, TableGrid>();
 /// La selezione da rimettere se una scrittura fa ridisegnare la griglia da
 /// capo invece di aggiornarla.
 const pending = new WeakMap<EditorView, { from: number; selection: GridSelection; focused: boolean }>();
+/// Se l'ultimo aggiornamento che ha cambiato il documento in questa vista era
+/// un annulla o un ripeti della vista stessa (e non un cambio da fuori).
+const ownHistory = new WeakMap<EditorView, boolean>();
 
 /// Le griglie di ogni vista, registrate quando il widget nasce e tolte quando
 /// muore: la selezione le guarda a ogni battuta e freccia, e cercarle nel DOM
@@ -150,7 +153,7 @@ class TableController {
     this.#parsed = parsed;
     const moves = motionLevel() !== "reduced" && this.grid.element.isConnected;
     const before = moves ? this.grid.element.offsetHeight : 0;
-    this.grid.update(parsed);
+    this.grid.update(parsed, ownHistory.get(this.#view) === true);
     if (moves) slideBelow(this.grid.element, this.grid.element.offsetHeight - before);
     this.#propose(parsed);
   }
@@ -713,6 +716,9 @@ export function tableGrids(callbacks: TableWidgetCallbacks): Extension {
   const plugin = ViewPlugin.fromClass(class {
     update(update: ViewUpdate): void {
       const view = update.view;
+      if (update.docChanged) {
+        ownHistory.set(view, update.transactions.some((tr) => tr.isUserEvent("undo") || tr.isUserEvent("redo")));
+      }
       if (update.focusChanged && view.hasFocus && activeGrids.has(view)) {
         activeGrids.delete(view);
         callbacks.tableGrid?.active(null);

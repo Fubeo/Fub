@@ -13,7 +13,8 @@
 // e l'uscita dalla tabella: dalla prima riga la freccia su esce, dall'ultima
 // la freccia giù, Escape torna al testo dopo la tabella.
 import type { EditorActionState } from "../../../core/editor-actions";
-import { displayBinding } from "../../../../ui/commands";
+import { displayBinding, keyboardPlatform } from "../../../../ui/commands";
+import { fieldHistoryStep, runFieldHistory } from "../../../../ui/field-history";
 import { showContextMenu, type MenuItem } from "../../../../ui/menu";
 import { notify } from "../../../../ui/notify";
 import { t, type Key } from "../../../../i18n/strings";
@@ -323,6 +324,10 @@ export class TableGrid implements TableGridActions {
       draft: host.draft ? (edit) => this.#draft(edit) : undefined,
       undo: () => host.undo(),
       redo: () => host.redo(),
+      fieldHistory: (event) => {
+        const step = fieldHistoryStep(event, keyboardPlatform(navigator.platform));
+        return step !== null && runFieldHistory(step);
+      },
       leave: (where) => host.leave(where),
       activate: (event) => host.activate(event),
       format: (which) => this.runAction(FORMATS[which]),
@@ -380,9 +385,9 @@ export class TableGrid implements TableGridActions {
 
   /// La tabella è cambiata nel testo (una modifica, un annulla, un altro
   /// riquadro): si ridisegna, e la selezione resta dov'era finché c'è.
-  update(data: TableData): void {
+  update(data: TableData, own = false): void {
     this.#data = data;
-    this.#frame.update();
+    this.#frame.update(own);
     // Le celle scelte sono le stesse, ma i loro valori no (un annulla, un
     // ripeti, la nota ricaricata dal disco): chi le legge, come la somma della
     // banda, rilegge.
@@ -390,9 +395,9 @@ export class TableGrid implements TableGridActions {
   }
 
   /// Porta il fuoco nella griglia: sulla prima o sull'ultima riga (entrando
-  /// con le frecce dal testo), o su una cella.
-  focus(at: "first" | "last" | GridPosition = this.selection.focus): void {
-    this.#frame.focus(typeof at === "string" ? at : toCell(at));
+  /// con le frecce dal testo), o su una cella; senza, riporta solo il fuoco.
+  focus(at?: "first" | "last" | GridPosition): void {
+    this.#frame.focus(at === undefined ? undefined : typeof at === "string" ? at : toCell(at));
   }
 
   /// Rimette una selezione salvata, per una griglia ridisegnata da capo.
@@ -428,6 +433,7 @@ export class TableGrid implements TableGridActions {
   // ── Azioni della barra ─────────────────────────────────────────────────────
 
   actionState(id: string): EditorActionState {
+    if (!this.#frame.chosen) return UNAVAILABLE;
     const editable = !this.#host.readOnly();
     const range = toGridRange(this.#frame.range);
     const wrap = WRAPS[id];
@@ -442,7 +448,26 @@ export class TableGrid implements TableGridActions {
   }
 
   runAction(id: string): boolean {
-    if (this.#host.readOnly()) return false;
+    if (!this.#frame.chosen || this.#host.readOnly()) return false;
+    if (!this.actionState(id).enabled) return false;
+    const wasEditing = this.#frame.editing;
+    const cell = this.#frame.active;
+    // La cella aperta entra prima col solo testo scritto: l'azione vale sul
+    // testo confermato, senza accettare la proposta del completamento.
+    this.#frame.confirmTyped();
+    const active = this.#frame.active;
+    const beforeRange = this.#frame.range;
+    const rows = this.#data.rows.length;
+    const columns = tableWidth(this.#data);
+    const text = this.#data.rows[active.row]?.[active.column] ?? "";
+    const ran = this.#runConfirmedAction(id);
+    if (wasEditing && ran && this.#reopens(id, active, beforeRange, rows, columns, text)) {
+      this.#frame.beginEditing(cell);
+    }
+    return ran;
+  }
+
+  #runConfirmedAction(id: string): boolean {
     const range = toGridRange(this.#frame.range);
     const wrap = WRAPS[id];
     if (wrap) return this.#write(toggleWrap(this.#data, range, wrap[0], wrap[1]));
@@ -457,6 +482,26 @@ export class TableGrid implements TableGridActions {
       return sheet !== null;
     }
     return this.#frame.runCommand(id);
+  }
+
+  #reopens(
+    id: string,
+    active: { readonly row: number; readonly column: number },
+    range: Range,
+    rows: number,
+    columns: number,
+    text: string,
+  ): boolean {
+    if (id === "markdown.link" || id === TABLE_SHEET_ACTION) return false;
+    const now = this.#frame.active;
+    const nowRange = this.#frame.range;
+    const sameSpot = now.row === active.row && now.column === active.column
+      && nowRange.r0 === range.r0 && nowRange.c0 === range.c0
+      && nowRange.r1 === range.r1 && nowRange.c1 === range.c1;
+    if (!sameSpot) return false;
+    if (WRAPS[id] || id === "markdown.clear") return true;
+    return this.#data.rows.length === rows && tableWidth(this.#data) === columns
+      && (this.#data.rows[now.row]?.[now.column] ?? "") === text;
   }
 
   /// «Incolla» dal menu: gli appunti si leggono, poi la cornice li scrive

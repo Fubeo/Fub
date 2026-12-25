@@ -78,9 +78,17 @@ function apply(rows: string[][], edit: TableEdit, headerRows: number): void {
   }
 }
 
-function mount(initial: string[][], options: { readOnly?: boolean; caps?: TableCaps; draft?: boolean } = {}) {
+function mount(
+  initial: string[][],
+  options: {
+    readOnly?: boolean;
+    caps?: TableCaps;
+    draft?: boolean | ((edit: TableEdit, rows: string[][], update: () => void, reads: { readonly count: number }) => boolean);
+  } = {},
+) {
   const rows = initial.map((row) => [...row]);
   const caps = options.caps ?? ALL;
+  const onDraft = options.draft;
   const edits: TableEdit[] = [];
   const menus: TableMenuEntry[][] = [];
   const copied: TableClipboard[] = [];
@@ -104,9 +112,10 @@ function mount(initial: string[][], options: { readOnly?: boolean; caps?: TableC
       frame?.update();
       return true;
     },
-    ...(options.draft ? {
+    ...(onDraft ? {
       draft: (edit: TableEdit) => {
         drafts.push(edit);
+        if (typeof onDraft === "function") return onDraft(edit, rows, () => frame?.update(), reads);
         apply(rows, edit, caps.headerRows);
         frame?.update();
         return true;
@@ -489,6 +498,107 @@ describe("la cornice della Tabella", () => {
     // Escape rimette il testo di prima anche nell'ospite.
     key("Escape");
     expect(rows[1]![0]).toBe("");
+  });
+
+  it("se `draft` fa perdere una riga alla tabella, scrivere non lancia, chiude il campo, avvisa e non scrive più", async () => {
+    let readsAfter = -1;
+    const { frame, grid, rows, edits, drafts, notices, reads } = mount(ROWS, {
+      draft: (_edit, table, update, cellReads) => {
+        table.pop();
+        update();
+        readsAfter = cellReads.count;
+        return true;
+      },
+    });
+    frame.focus({ row: 2, column: 0 });
+    key("F2");
+    const input = document.activeElement as HTMLInputElement;
+    expect(() => type(input, "nuovo", "insertText")).not.toThrow();
+    expect(frame.editing).toBe(false);
+    expect(grid.querySelector(".tb-input")).toBeNull();
+    expect(frame.chosen).toBe(false);
+    expect(notices).toEqual([t("table.cell.gone", { text: "nuovo" })]);
+    expect(reads.count).toBe(readsAfter);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    await Promise.resolve();
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "w", bubbles: true, cancelable: true }));
+    expect(frame.editing).toBe(false);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    expect(rows).toEqual([["Nome", "Voto"], ["Ada", "10"]]);
+  });
+
+  it("se `draft` fa perdere una riga al primo carattere che apre la cella, chiude senza completare né scrivere più", async () => {
+    let readsAfter = -1;
+    const { frame, grid, rows, edits, drafts, notices, reads } = mount([["Città", "Voto"], ["Milano", "10"], ["Roma", "9"]], {
+      draft: (_edit, table, update, cellReads) => {
+        table.pop();
+        update();
+        readsAfter = cellReads.count;
+        return true;
+      },
+    });
+    frame.focus({ row: 2, column: 0 });
+    expect(() => key("M")).not.toThrow();
+    expect(frame.editing).toBe(false);
+    expect(grid.querySelector(".tb-input")).toBeNull();
+    expect(frame.chosen).toBe(false);
+    expect(notices).toEqual([t("table.cell.gone", { text: "M" })]);
+    expect(reads.count).toBe(readsAfter);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    await Promise.resolve();
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "w", bubbles: true, cancelable: true }));
+    expect(frame.editing).toBe(false);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    expect(rows).toEqual([["Città", "Voto"], ["Milano", "10"]]);
+  });
+
+  it("se `draft` fa aggiungere una riga alla tabella, chiude il campo, avvisa e non scrive più", async () => {
+    let readsAfter = -1;
+    const { frame, grid, rows, edits, drafts, notices, reads } = mount(ROWS, {
+      draft: (_edit, table, update, cellReads) => {
+        table.splice(1, 0, ["Nuova", "0"]);
+        update();
+        readsAfter = cellReads.count;
+        return true;
+      },
+    });
+    frame.focus({ row: 1, column: 0 });
+    key("F2");
+    const input = document.activeElement as HTMLInputElement;
+    expect(() => type(input, "nuovo", "insertText")).not.toThrow();
+    expect(frame.editing).toBe(false);
+    expect(grid.querySelector(".tb-input")).toBeNull();
+    expect(frame.chosen).toBe(false);
+    expect(notices).toEqual([t("table.cell.gone", { text: "nuovo" })]);
+    expect(reads.count).toBe(readsAfter);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    await Promise.resolve();
+    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "w", bubbles: true, cancelable: true }));
+    expect(frame.editing).toBe(false);
+    expect(drafts).toHaveLength(1);
+    expect(edits).toEqual([]);
+    expect(rows).toEqual([["Nome", "Voto"], ["Nuova", "0"], ["Ada", "10"], ["Bea", "9"]]);
+  });
+
+  it("un `draft` che ridisegna con la stessa misura tiene lo stesso campo e il suo cursore", () => {
+    const { frame, grid, rows, notices } = mount(ROWS, { draft: true });
+    frame.focus({ row: 1, column: 0 });
+    key("F2");
+    const input = document.activeElement as HTMLInputElement;
+    input.value = "Axda";
+    input.setSelectionRange(2, 2);
+    input.dispatchEvent(new InputEvent("input", { inputType: "insertText", bubbles: true }));
+    expect(frame.editing).toBe(true);
+    expect(grid.querySelector(".tb-input")).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    expect(rows[1]![0]).toBe("Axda");
+    expect(notices).toEqual([]);
   });
 
   it("Invio ed Esc che chiudono una composizione (WebKit: codice 229) restano del metodo d'immissione", () => {
