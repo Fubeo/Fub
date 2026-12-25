@@ -820,6 +820,216 @@ fn il_tracciato_con_il_passo_di_un_pixel_cade_su_interi() {
     }
 }
 
+/// Il `d` dell'unico `<path>` aggiunto dal `commit` della penna.
+fn d_del_tracciato(fine: &DrawingOutcome) -> String {
+    assert_eq!(fine.refused, None, "{fine:?}");
+    let ops = ops_di(fine);
+    let aggiunte: Vec<&Value> = ops
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|o| o["op"] == "add")
+        .collect();
+    assert_eq!(aggiunte.len(), 1, "{ops}");
+    let elem = &aggiunte[0]["elem"];
+    assert_eq!(elem["tag"], "path", "{ops}");
+    elem["attrs"]["d"].as_str().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn la_penna_tiene_il_tracciato_aperto_se_cambia_lo_zoom() {
+    let (mut d, _) = apri(DISEGNO);
+    for (x, y) in [(20.0, 20.0), (80.0, 20.0)] {
+        let esito = d
+            .gesto(richiesta("pen", "preview", clic(x, y), vec![]))
+            .expect("il gesto");
+        assert_eq!(esito.refused, None, "{esito:?}");
+    }
+    let mut terzo = richiesta("pen", "preview", clic(80.0, 70.0), vec![]);
+    terzo.zoom *= 2.0;
+    let esito = d.gesto(terzo).expect("il gesto");
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let mut chiudi = richiesta("pen", "commit", vec![], vec![tasto("Enter")]);
+    chiudi.zoom *= 2.0;
+    let fine = d.gesto(chiudi).expect("il gesto");
+    let dd = d_del_tracciato(&fine);
+    assert!(dd.starts_with("M20 20"), "{dd}");
+    assert!(dd.contains("80 20") && dd.contains("80 70"), "{dd}");
+}
+
+#[test]
+fn la_penna_tiene_il_tracciato_aperto_se_cambia_il_passo_della_griglia() {
+    let (mut d, _) = apri(DISEGNO);
+    for (x, y) in [(20.0, 20.0), (80.0, 20.0)] {
+        let esito = d
+            .gesto(richiesta("pen", "preview", clic(x, y), vec![]))
+            .expect("il gesto");
+        assert_eq!(esito.refused, None, "{esito:?}");
+    }
+    let mut terzo = richiesta("pen", "preview", clic(83.0, 68.0), vec![]);
+    terzo.snap.grid = Some(10.0);
+    let esito = d.gesto(terzo).expect("il gesto");
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let mut chiudi = richiesta("pen", "commit", vec![], vec![tasto("Enter")]);
+    chiudi.snap.grid = Some(10.0);
+    let fine = d.gesto(chiudi).expect("il gesto");
+    let dd = d_del_tracciato(&fine);
+    assert!(dd.starts_with("M20 20"), "{dd}");
+    assert!(dd.contains("80 20") && dd.contains("80 70"), "{dd}");
+}
+
+#[test]
+fn la_penna_tiene_il_tracciato_aperto_se_cambia_la_selezione() {
+    let (mut d, _) = apri(DISEGNO);
+    for (x, y) in [(20.0, 20.0), (80.0, 20.0)] {
+        let esito = d
+            .gesto(richiesta("pen", "preview", clic(x, y), vec![]))
+            .expect("il gesto");
+        assert_eq!(esito.refused, None, "{esito:?}");
+    }
+    let mut terzo = richiesta("pen", "preview", clic(80.0, 70.0), vec![]);
+    terzo.selection = vec!["oa1a1a1a1".into()];
+    let esito = d.gesto(terzo).expect("il gesto");
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let mut chiudi = richiesta("pen", "commit", vec![], vec![tasto("Enter")]);
+    chiudi.selection = vec!["oa1a1a1a1".into()];
+    let fine = d.gesto(chiudi).expect("il gesto");
+    let dd = d_del_tracciato(&fine);
+    assert!(dd.starts_with("M20 20"), "{dd}");
+    assert!(dd.contains("80 20") && dd.contains("80 70"), "{dd}");
+}
+
+#[test]
+fn la_penna_tiene_il_tracciato_aperto_con_un_passaggio_al_nuovo_zoom() {
+    let (mut d, _) = apri(DISEGNO);
+    for (x, y) in [(20.0, 20.0), (80.0, 20.0)] {
+        let esito = d
+            .gesto(richiesta("pen", "preview", clic(x, y), vec![]))
+            .expect("il gesto");
+        assert_eq!(esito.refused, None, "{esito:?}");
+    }
+    let mut passaggio = richiesta("pen", "preview", vec![evento("move", 50.0, 45.0)], vec![]);
+    passaggio.zoom *= 2.0;
+    let mosso = d.gesto(passaggio).expect("il gesto");
+    assert_eq!(mosso.refused, None, "{mosso:?}");
+    assert_eq!(
+        mosso.state.as_ref().map(|s| s.busy),
+        Some(true),
+        "{:?}",
+        mosso.state
+    );
+    let mut terzo = richiesta("pen", "preview", clic(80.0, 70.0), vec![]);
+    terzo.zoom *= 2.0;
+    let esito = d.gesto(terzo).expect("il gesto");
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let mut chiudi = richiesta("pen", "commit", vec![], vec![tasto("Enter")]);
+    chiudi.zoom *= 2.0;
+    let fine = d.gesto(chiudi).expect("il gesto");
+    let dd = d_del_tracciato(&fine);
+    assert!(dd.starts_with("M20 20"), "{dd}");
+    assert!(dd.contains("80 20") && dd.contains("80 70"), "{dd}");
+}
+
+#[test]
+fn dopo_il_commit_al_nuovo_zoom_una_nuova_pressione_ricomincia() {
+    let (mut d, _) = apri(DISEGNO);
+    for (x, y) in [(20.0, 20.0), (80.0, 20.0)] {
+        let esito = d
+            .gesto(richiesta("pen", "preview", clic(x, y), vec![]))
+            .expect("il gesto");
+        assert_eq!(esito.refused, None, "{esito:?}");
+    }
+    let mut terzo = richiesta("pen", "preview", clic(80.0, 70.0), vec![]);
+    terzo.zoom *= 2.0;
+    let esito = d.gesto(terzo).expect("il gesto");
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let mut chiudi = richiesta("pen", "commit", vec![], vec![tasto("Enter")]);
+    chiudi.zoom *= 2.0;
+    let fine = d.gesto(chiudi).expect("il gesto");
+    let dd = d_del_tracciato(&fine);
+    assert!(dd.starts_with("M20 20"), "{dd}");
+    assert!(dd.contains("80 20") && dd.contains("80 70"), "{dd}");
+    // Dopo il commit, una nuova pressione al nuovo zoom inizia un tracciato nuovo.
+    let mut nuovo = richiesta("pen", "preview", clic(200.0, 200.0), vec![]);
+    nuovo.zoom *= 2.0;
+    let dopo = d.gesto(nuovo).expect("il gesto");
+    assert_eq!(dopo.refused, None, "{dopo:?}");
+    let ha_vecchio = segni(&dopo).iter().any(|s| match s {
+        DrawingOverlay::Path { d, .. } => d.contains("80 20") || d.contains("80 70"),
+        _ => false,
+    });
+    assert!(!ha_vecchio, "{:?}", segni(&dopo));
+    let mut secondo = richiesta("pen", "preview", clic(260.0, 200.0), vec![]);
+    secondo.zoom *= 2.0;
+    let esito = d.gesto(secondo).expect("il gesto");
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let mut terzo2 = richiesta("pen", "preview", clic(260.0, 250.0), vec![]);
+    terzo2.zoom *= 2.0;
+    let esito = d.gesto(terzo2).expect("il gesto");
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let mut chiudi2 = richiesta("pen", "commit", vec![], vec![tasto("Enter")]);
+    chiudi2.zoom *= 2.0;
+    let fine2 = d.gesto(chiudi2).expect("il gesto");
+    let dd2 = d_del_tracciato(&fine2);
+    assert!(dd2.starts_with("M200 200"), "{dd2}");
+    assert!(dd2.contains("260 200") && dd2.contains("260 250"), "{dd2}");
+    assert!(!dd2.contains("80 20") && !dd2.contains("80 70"), "{dd2}");
+}
+
+#[test]
+fn la_selezione_senza_lavoro_aperto_si_riprepara_con_la_nuova_selezione() {
+    let testo = DISEGNO.replace(
+        "<rect id=\"oa1a1a1a1\" x=\"100\" y=\"100\" width=\"100\" height=\"50\" fill=\"#000000\"/>",
+        "<rect id=\"oa1a1a1a1\" x=\"100\" y=\"100\" width=\"100\" height=\"50\" fill=\"#000000\"/>\n    <rect id=\"ob2b2b2b2\" x=\"250\" y=\"100\" width=\"50\" height=\"50\" fill=\"#000000\"/>",
+    );
+    let (mut d, _) = apri(&testo);
+    // Primo gesto sulla selezione A: trascina la zona di rotazione di A.
+    let mut primo = richiesta(
+        "selection",
+        "commit",
+        vec![
+            evento("down", 210.0, 160.0),
+            evento("drag", 190.0, 160.0),
+            evento("up", 190.0, 160.0),
+        ],
+        vec![],
+    );
+    primo.selection = vec!["oa1a1a1a1".into()];
+    let esito_a = d.gesto(primo).expect("il gesto su A");
+    assert_eq!(esito_a.refused, None, "{esito_a:?}");
+    let ops_a = ops_di(&esito_a).to_string();
+    assert!(ops_a.contains("oa1a1a1a1"), "{ops_a}");
+    assert!(!ops_a.contains("ob2b2b2b2"), "{ops_a}");
+    // Un passaggio su A lascia lo strumento vivo senza lavoro aperto.
+    let mut passaggio = richiesta(
+        "selection",
+        "preview",
+        vec![evento("move", 10.0, 10.0)],
+        vec![],
+    );
+    passaggio.selection = vec!["oa1a1a1a1".into()];
+    let mosso = d.gesto(passaggio).expect("il passaggio");
+    assert_eq!(mosso.state.as_ref().map(|s| s.busy), Some(false));
+    // Secondo gesto sulla selezione B: senza lavoro aperto, si prepara su B e agisce su B.
+    let mut secondo = richiesta(
+        "selection",
+        "commit",
+        vec![
+            evento("down", 310.0, 160.0),
+            evento("drag", 290.0, 160.0),
+            evento("up", 290.0, 160.0),
+        ],
+        vec![],
+    );
+    secondo.selection = vec!["ob2b2b2b2".into()];
+    let esito_b = d.gesto(secondo).expect("il gesto su B");
+    assert_eq!(esito_b.refused, None, "{esito_b:?}");
+    let ops_b = ops_di(&esito_b).to_string();
+    assert!(ops_b.contains("ob2b2b2b2"), "{ops_b}");
+    assert!(!ops_b.contains("oa1a1a1a1"), "{ops_b}");
+    assert_eq!(esito_b.selection, vec!["ob2b2b2b2".to_string()]);
+}
+
 /// Il rettangolo del motore disegnato da (30, 10) fino a `x` = 98, a due unità dal
 /// bordo sinistro del rettangolo che c'è (x = 100), con le guide date dal gesto:
 /// la larghezza che resta scritta.

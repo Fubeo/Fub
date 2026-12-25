@@ -22,6 +22,8 @@
 
 /// Disegnare le forme.
 pub mod forme;
+/// I punti scelti dagli strumenti del motore fra un gesto e il successivo.
+pub mod scelti;
 /// Selezionare, spostare, ridimensionare e ruotare.
 pub mod selezione;
 /// Gli strumenti del motore come sono (`DrawingTool::Engine`).
@@ -198,11 +200,11 @@ pub(crate) struct Banco {
     /// I punti che lo strumento del motore aveva scelti alla fine dell'ultimo
     /// commit, col suo id (i punti di larghezza della Larghezza, i punti della
     /// Maglia): `ripristina` rimette lo strumento a capo, e il gesto dopo li
-    /// sceglie di nuovo con dei clic ([`strumento::rimetti_i_scelti`]), come
-    /// i comandi che li leggono ([`strumento::scelti_per_il_comando`]). Resta
+    /// sceglie di nuovo con dei clic ([`scelti::rimetti_i_scelti`]), come
+    /// i comandi che li leggono ([`scelti::scelti_per_il_comando`]). Resta
     /// fra una revisione e l'altra, perché è il commit stesso a cambiare la
     /// revisione.
-    pub(crate) scelti_dello_strumento: Option<strumento::Scelti>,
+    pub(crate) scelti_dello_strumento: Option<scelti::Scelti>,
 }
 
 impl Banco {

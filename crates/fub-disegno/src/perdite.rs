@@ -15,9 +15,10 @@
 //!
 //! Gli elementi estranei della scena (quelli che `fub_scene` non classifica:
 //! `<style>`, `<foreignObject>`, gli elementi di altre app) non sono nella
-//! mappa e non sono parti: nessuno strumento di Fub li modifica, e un gesto
-//! su un oggetto del motore che viene da loro non torna nella mappa ed è
-//! rifiutato `unmapped` dalla differenza.
+//! mappa e non sono parti: nessuno strumento di Fub li modifica, un gesto su
+//! un oggetto del motore che viene da loro non torna nella mappa ed è
+//! rifiutato `unmapped` dalla differenza, e un gesto che riscriverebbe intero
+//! il gruppo che li contiene è rifiutato ([`dentro`]).
 //!
 //! Una parte resta com'è nel file: nessuna operazione la cambia oltre quanto
 //! [`controlla`] lascia passare. L'elenco del corpus e dei modelli sta in
@@ -27,7 +28,7 @@
 use std::collections::{HashMap, HashSet};
 
 use fub_abi::{DrawingLoss, DrawingLossKind, MAX_DRAWING_LOSSES};
-use fub_scene::Item;
+use fub_scene::{Item, Role};
 use serde_json::Value;
 
 use crate::apertura::{attributi, valore, Attributo};
@@ -232,7 +233,7 @@ fn nessuno(v: &str) -> bool {
 
 /// Vero se lo `style` dichiara la proprietà `nome` con un valore che non è
 /// `none`. Il nome si confronta esatto, come lo scrivono gli editor.
-fn dichiara(stile: &str, nome: &str) -> bool {
+pub(crate) fn dichiara(stile: &str, nome: &str) -> bool {
     stile.split(';').any(|d| {
         d.split_once(':').is_some_and(|(p, v)| {
             p.trim() == nome && !nessuno(v.trim().trim_end_matches("!important"))
@@ -268,13 +269,7 @@ pub(crate) fn controlla(perdite: &[DrawingLoss], ops: &[Value]) -> Result<(), St
     // Un passo solo sull'elenco, che può essere lungo: i tocchi sono pochi.
     let delicate: HashMap<&str, &DrawingLoss> = perdite
         .iter()
-        .filter(|p| {
-            matches!(
-                p.kind,
-                DrawingLossKind::Unmapped | DrawingLossKind::Approximated
-            ) && nominati.contains(p.element.as_str())
-                && !crate::ricetta::e_un_avviso(&p.detail)
-        })
+        .filter(|p| e_delicata(p) && nominati.contains(p.element.as_str()))
         .map(|p| (p.element.as_str(), p))
         .collect();
     for (nome, tocco) in &tocchi {
@@ -294,6 +289,65 @@ pub(crate) fn controlla(perdite: &[DrawingLoss], ops: &[Value]) -> Result<(), St
         ));
     }
     Ok(())
+}
+
+/// Vero se la parte `p` protegge il suo elemento da modifiche del motore:
+/// `unmapped` o `approximated`, e non un avviso di ricetta.
+fn e_delicata(p: &DrawingLoss) -> bool {
+    matches!(
+        p.kind,
+        DrawingLossKind::Unmapped | DrawingLossKind::Approximated
+    ) && !crate::ricetta::e_un_avviso(&p.detail)
+}
+
+/// Controlla che un gruppo riscritto intero, assorbito in un composto o rifuso
+/// in un altro oggetto (senza che le operazioni nominino i suoi figli) non
+/// contenga una parte protetta o un elemento estraneo che il motore non
+/// riscrive senza perdite: [`controlla`] vede solo gli elementi nominati dalle
+/// operazioni e lascia passare il `remove` di un gruppo eliminato davvero,
+/// mentre una riscrittura o una fusione perderebbe ciò che il motore non
+/// conosce.
+///
+/// Restituisce la frase del rifiuto, o `None` se il gruppo si può sostituire.
+pub(crate) fn dentro(perdite: &[DrawingLoss], mappa: &Mappa, percorso: &[usize]) -> Option<String> {
+    if !perdite.is_empty() {
+        let interni: Vec<String> = mappa
+            .elementi()
+            .iter()
+            .enumerate()
+            .filter(|(i, e)| {
+                e.percorso.len() > percorso.len()
+                    && e.percorso.starts_with(percorso)
+                    && !mappa.risali(*i).any(|a| {
+                        a.tag == "defs"
+                            || matches!(a.ruolo, Role::Defs | Role::Resource | Role::Symbol)
+                    })
+            })
+            .map(|(_, e)| nome(e.id.as_deref(), e.tag, &e.percorso))
+            .collect();
+        if !interni.is_empty() {
+            let nomi: HashSet<&str> = interni.iter().map(String::as_str).collect();
+            let delicate: HashMap<&str, &DrawingLoss> = perdite
+                .iter()
+                .filter(|p| e_delicata(p) && nomi.contains(p.element.as_str()))
+                .map(|p| (p.element.as_str(), p))
+                .collect();
+            for nome in &interni {
+                if let Some(parte) = delicate.get(nome.as_str()) {
+                    return Some(format!(
+                        "il gesto riscriverebbe il gruppo di «{nome}», che il motore non sa modificare ({})",
+                        parte.detail
+                    ));
+                }
+            }
+        }
+    }
+    if mappa.estranei.iter().any(|p| p.starts_with(percorso)) {
+        return Some(
+            "il gesto riscriverebbe un gruppo con dentro qualcosa che il motore non conosce".into(),
+        );
+    }
+    None
 }
 
 /// Come un'operazione tocca un elemento.

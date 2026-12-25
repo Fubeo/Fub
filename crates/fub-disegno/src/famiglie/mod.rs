@@ -1107,10 +1107,12 @@ pub(crate) fn esegui(
     let fatto = vectorcraft_engine::guard::catch_panic(|| {
         // I punti scelti della Maglia tornano scelti per i comandi che li
         // leggono, prima che il comando sostituisca la selezione.
-        crate::gesti::strumento::scelti_per_il_comando(
+        let oggetti: Vec<NodeId> = giri.iter().flatten().copied().collect();
+        crate::gesti::scelti::scelti_per_il_comando(
             sessione,
             &riga.id,
             scelti_dello_strumento.as_ref(),
+            &oggetti,
         )?;
         // Il pennello tondo dipinge col colore che il client ha mandato: solo per questo comando, poi la
         // tavolozza della sessione torna com'era (qui sotto).

@@ -188,6 +188,9 @@ Lo chiudono:
   il tracciato si chiude com'è, aperto, prima che il cambio arrivi al
   motore, e i punti messi restano.
 
+Cambiare lo zoom, la griglia o la selezione non lo chiude e i punti già messi
+restano.
+
 In tutti i casi il tracciato è **un passo** di Annulla. Un secondo Esc,
 senza niente di aperto, torna alla Selezione. Lo stesso vale per la Penna
 intelligente e la Curvatura.

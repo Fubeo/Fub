@@ -95,56 +95,72 @@ impl Lavoro<'_> {
         false
     }
 
-    /// Se il posto `genitore` di un oggetto nuovo gli dà una `fill-opacity` e
-    /// una `stroke-opacity` che non sono 1 ([`Elemento::velati`]).
-    fn velati_dentro(&self, genitore: Option<NodeId>) -> [bool; 2] {
-        let mut corrente = genitore;
-        while let Some(id) = corrente {
-            if let Some(e) = self.elemento(id) {
-                return e.velati;
-            }
-            corrente = self.gruppi_nuovi.get(&id).copied().flatten();
-        }
-        [false; 2]
-    }
-
-    /// `fill-opacity` e `stroke-opacity` che il posto `genitore` dà a chi non ne scrive di sue.
-    fn opacita_dentro(&self, genitore: Option<NodeId>) -> [Option<String>; 2] {
+    /// Il valore dell'attributo `indice` di [`crate::mappa::PITTURE`] che il posto `genitore` dà a
+    /// chi non lo scrive da sé; per la radice o un livello del motore senza elemento nel file vale
+    /// quello scritto sulla radice `<svg>`.
+    fn pittura_dentro(&self, genitore: Option<NodeId>, indice: usize) -> Option<&str> {
         let mappa = &self.copia.mappa;
         let mut corrente = genitore;
         while let Some(id) = corrente {
             if let Some(i) = mappa.del_nodo(id) {
-                return mappa.opacita_dentro(i).map(|v| v.map(str::to_string));
+                return mappa.pittura_dentro(Some(i), indice);
             }
             corrente = self.gruppi_nuovi.get(&id).copied().flatten();
         }
-        [None, None]
+        mappa.pittura_dentro(None, indice)
     }
 
-    /// Un oggetto passato da `vecchio` a `nuovo` si vede come prima (il motore tiene l'opacità
-    /// di ogni oggetto): dove il posto nuovo ne darebbe un'altra, e né lui né il gesto ne
-    /// scrivono una, prende quella che ereditava.
-    fn opacita_di_prima(
+    /// Un oggetto passato da `vecchio` a `nuovo` si vede come prima (il motore tiene l'aspetto di
+    /// ogni oggetto): per ogni attributo di [`crate::mappa::PITTURE`] che non scrive da sé e che
+    /// nel posto nuovo cambierebbe, prende il valore che ereditava (o il valore di serie di SVG),
+    /// se il gesto non lo scrive già.
+    ///
+    /// Le istanze (`<use>`) e le immagini (`<image>`) si saltano: un `<use>` del formato non
+    /// ammette attributi di pittura (un `set` con `fill` farebbe rifiutare il gesto), e
+    /// un'`<image>` non si dipinge.
+    fn aspetto_di_prima(
         &mut self,
         n: &Node,
         vecchio: Option<NodeId>,
         nuovo: Option<NodeId>,
     ) -> Result<(), Rifiuto> {
-        let Some(sue) = self.elemento(n.id).map(|e| e.opacita.clone()) else {
+        use crate::mappa::{CanalePittura, PITTURE};
+        let Some(e) = self.elemento(n.id) else {
             return Ok(());
         };
-        let (prima, dopo) = (self.opacita_dentro(vecchio), self.opacita_dentro(nuovo));
-        let valore = |v: &Option<String>| v.as_deref().map_or(Ok(1.0), str::parse::<f64>);
+        if matches!(e.tag, "use" | "image") {
+            return Ok(());
+        }
+        let pittura = &e.pittura;
         let foglia = n.children().is_none();
-        let dipinge = [
-            n.appearance.fill().is_some_and(|f| !f.paint.is_none()),
-            n.appearance.stroke().is_some_and(|s| !s.paint.is_none()),
-        ];
+        // Il motore tiene riempimento e contorno di un testo sui suoi tratti, non su `appearance`.
+        let testo = matches!(n.kind, NodeKind::Text(_));
+        let dipinge_riempimento = testo || n.appearance.fill().is_some_and(|f| !f.paint.is_none());
+        let dipinge_contorno = testo || n.appearance.stroke().is_some_and(|s| !s.paint.is_none());
         let mut attrs = Map::new();
-        for (i, (_, opacita)) in OPACITA.into_iter().enumerate() {
-            if sue[i].is_none() && valore(&prima[i]) != valore(&dopo[i]) && (dipinge[i] || !foglia)
-            {
-                attrs.insert(opacita.into(), json!(prima[i].as_deref().unwrap_or("1")));
+        for (i, voce) in PITTURE.iter().enumerate() {
+            if pittura.ha(i) {
+                continue;
+            }
+            let salta = foglia
+                && match voce.canale {
+                    CanalePittura::Sempre => false,
+                    CanalePittura::Riempimento => !dipinge_riempimento,
+                    CanalePittura::Contorno => !dipinge_contorno,
+                };
+            if salta {
+                continue;
+            }
+            let prima = self.pittura_dentro(vecchio, i).unwrap_or(voce.predefinito);
+            let dopo = self.pittura_dentro(nuovo, i).unwrap_or(voce.predefinito);
+            let uguali = prima == dopo
+                || (voce.numerico
+                    && match (prima.parse::<f64>(), dopo.parse::<f64>()) {
+                        (Ok(a), Ok(b)) => a == b,
+                        _ => false,
+                    });
+            if !uguali {
+                attrs.insert(voce.nome.into(), json!(prima));
             }
         }
         if attrs.is_empty() {
@@ -225,8 +241,36 @@ impl Lavoro<'_> {
         }
     }
 
+    /// Controlla che `e` non contenga parti protette o elementi estranei che il motore non riscrive
+    /// senza perdite (`crate::perdite::dentro`).
+    fn senza_perdite_dentro(&self, e: &Elemento) -> Result<(), Rifiuto> {
+        if let Some(frase) =
+            crate::perdite::dentro(&self.copia.perdite, &self.copia.mappa, &e.percorso)
+        {
+            return Err(Rifiuto::NonMappato(frase));
+        }
+        Ok(())
+    }
+
     /// Gli oggetti tolti: un `remove` per il più alto di ognuno.
     pub(super) fn tolti(&mut self, prima: &Posti<'_>, poi: &Posti<'_>) -> Result<(), Rifiuto> {
+        // Se il gesto fa nascere oggetti nuovi o un contenitore sparisce lasciando discendenti
+        // vivi (separazione, fusione o appiattimento), non va perso ciò che il motore non conosce
+        // dentro; senza oggetti nuovi e senza discendenti rimasti è un'eliminazione.
+        let nasce = poi.nodi.keys().any(|id| !prima.nodi.contains_key(id));
+        let mut sciolti: HashSet<NodeId> = HashSet::new();
+        for (id, posto) in &prima.nodi {
+            if !poi.nodi.contains_key(id) {
+                continue;
+            }
+            let mut genitore = posto.genitore;
+            while let Some(g) = genitore {
+                if !poi.nodi.contains_key(&g) && !sciolti.insert(g) {
+                    break;
+                }
+                genitore = prima.nodi.get(&g).and_then(|p| p.genitore);
+            }
+        }
         for (id, posto) in &prima.nodi {
             if poi.nodi.contains_key(id) {
                 continue;
@@ -249,10 +293,14 @@ impl Lavoro<'_> {
                 )));
             };
             let e = e.clone();
+            if nasce || sciolti.contains(id) {
+                self.senza_perdite_dentro(&e)?;
+            }
             self.togli(&e);
         }
         for nodo in self.assorbiti.clone() {
             if let Some(e) = self.elemento(nodo).cloned() {
+                self.senza_perdite_dentro(&e)?;
                 self.togli(&e);
             }
         }
@@ -263,6 +311,7 @@ impl Lavoro<'_> {
                     nodo.0
                 )));
             };
+            self.senza_perdite_dentro(&e)?;
             self.togli(&e);
         }
         Ok(())
@@ -379,7 +428,7 @@ impl Lavoro<'_> {
                             "lo spostamento in un altro gruppo cambierebbe la sua transform",
                         ));
                     }
-                    self.opacita_di_prima(c, vecchio, genitore)?;
+                    self.aspetto_di_prima(c, vecchio, genitore)?;
                 }
                 let target = self.bersaglio(c.id)?;
                 let parent = match genitore {
@@ -694,7 +743,7 @@ impl Lavoro<'_> {
                 if tag == "text" {
                     self.locali.insert(nodo.id, locale);
                 }
-                pieno_negli_attributi(&mut attrs, self.velati_dentro(genitore));
+                self.pieno_negli_attributi(&tag, nodo, genitore, &mut attrs);
                 attrs.insert("id".into(), json!(id));
                 if e_guida(nodo) {
                     attrs.insert("fub:guide".into(), json!("true"));
@@ -746,7 +795,7 @@ impl Lavoro<'_> {
             })
             .map_err(no)?
             .ok_or(Rifiuto::Vuoto)?;
-        pieno_nel_corpo(&mut raw, self.velati_dentro(genitore));
+        self.pieno_nel_corpo(&mut raw, genitore);
         // Riscritto senza più niente che solo il motore sa dire (gli Oggetti
         // sul tracciato espansi: lo stesso gruppo, ora semplice): il corpo
         // basta, e la ricetta di prima cade. Un tracciato che non disegna
@@ -762,6 +811,77 @@ impl Lavoro<'_> {
         self.stato_del_corpo(nodo, self.riscritti.contains(&nodo.id), id);
         Ok(json!({ "raw": raw }))
     }
+
+    /// Un elemento nuovo non scrive gli attributi di pittura che valgono il
+    /// predefinito di SVG: dove il posto `genitore` passa un altro valore si
+    /// scrive il predefinito, o l'elemento lo erediterebbe.
+    fn pieno_negli_attributi(
+        &self,
+        tag: &str,
+        nodo: &Node,
+        genitore: Option<NodeId>,
+        attrs: &mut Map<String, Value>,
+    ) {
+        use crate::mappa::{CanalePittura, PITTURE};
+        if !matches!(
+            tag,
+            "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "text"
+        ) {
+            return;
+        }
+        let dipinge_riempimento = attrs
+            .get("fill")
+            .and_then(Value::as_str)
+            .is_some_and(|v| v != "none");
+        let dipinge_contorno = attrs
+            .get("stroke")
+            .and_then(Value::as_str)
+            .is_some_and(|v| v != "none");
+        let evenodd = regola(nodo) == Some(FillRule::EvenOdd);
+        for (i, voce) in PITTURE.iter().enumerate() {
+            if attrs.get(voce.nome).is_some_and(|v| !v.is_null()) {
+                continue;
+            }
+            if voce.nome == "fill" && tag == "line" {
+                continue;
+            }
+            if voce.nome == "fill-rule" && evenodd {
+                continue;
+            }
+            let salta = match voce.canale {
+                CanalePittura::Sempre => false,
+                CanalePittura::Riempimento => !dipinge_riempimento,
+                CanalePittura::Contorno => !dipinge_contorno,
+            };
+            if salta {
+                continue;
+            }
+            if voce.diverso_dal_predefinito(self.pittura_dentro(genitore, i)) {
+                attrs.insert(voce.nome.into(), json!(voce.predefinito));
+            }
+        }
+    }
+
+    /// Sul tag di apertura di un corpo espanso, ogni attributo di
+    /// [`crate::mappa::PITTURE`] assente che il posto `genitore` passa con un
+    /// valore diverso da quello di serie di SVG riceve il valore di serie: i
+    /// figli del corpo contano sui valori di serie di SVG.
+    fn pieno_nel_corpo(&self, raw: &mut String, genitore: Option<NodeId>) {
+        use crate::mappa::PITTURE;
+        let Some((dopo_il_nome, attr)) = crate::apertura::attributi(raw, 0) else {
+            return;
+        };
+        let mut mancanti = String::new();
+        for (i, voce) in PITTURE.iter().enumerate() {
+            if attr.iter().any(|a| a.nome == voce.nome) {
+                continue;
+            }
+            if voce.diverso_dal_predefinito(self.pittura_dentro(genitore, i)) {
+                mancanti.push_str(&format!(" {}=\"{}\"", voce.nome, voce.predefinito));
+            }
+        }
+        raw.insert_str(dopo_il_nome, &mancanti);
+    }
 }
 
 /// L'`elem` con quei figli, se ce ne sono.
@@ -771,32 +891,4 @@ fn con_figli(tag: &str, attrs: Map<String, Value>, figli: Vec<Value>) -> Value {
         elem["children"] = json!(figli);
     }
     elem
-}
-
-/// Le opacità del riempimento e del contorno, nell'ordine di [`Elemento::velati`].
-const OPACITA: [(&str, &str); 2] = [("fill", "fill-opacity"), ("stroke", "stroke-opacity")];
-
-/// Un riempimento o un contorno pieno non scrive la sua opacità: dove il
-/// posto ne dà un'altra (`velati`) serve, o l'oggetto la erediterebbe.
-fn pieno_negli_attributi(attrs: &mut Map<String, Value>, velati: [bool; 2]) {
-    for ((canale, opacita), velato) in OPACITA.into_iter().zip(velati) {
-        let dipinge = attrs.get(canale).is_some_and(|v| v != "none");
-        if velato && dipinge && !attrs.contains_key(opacita) {
-            attrs.insert(opacita.into(), json!("1"));
-        }
-    }
-}
-
-/// [`pieno_negli_attributi`] sul tag di apertura di un corpo espanso.
-fn pieno_nel_corpo(raw: &mut String, velati: [bool; 2]) {
-    let Some((dopo_il_nome, attr)) = crate::apertura::attributi(raw, 0) else {
-        return;
-    };
-    let mancanti: String = OPACITA
-        .into_iter()
-        .zip(velati)
-        .filter(|((_, opacita), velato)| *velato && !attr.iter().any(|a| a.nome == *opacita))
-        .map(|((_, opacita), _)| format!(" {opacita}=\"1\""))
-        .collect();
-    raw.insert_str(dopo_il_nome, &mancanti);
 }
