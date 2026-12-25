@@ -4,6 +4,7 @@
 
 - Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
 - Seconda finestra di una nota: dopo un ripristino o una ricarica della finestra principale, il testo scritto lì non arriva più a nessuno
+- Tabelle delle note: il testo di una cella aperta non si perde quando cambiano righe, colonne o testo sotto
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
