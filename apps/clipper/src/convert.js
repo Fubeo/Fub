@@ -34,11 +34,20 @@
   // reference has no content hash; never label a URL-derived id as sha256.
 
   function yamlScalar(s) {
-    s = String(s == null ? "" : s);
-    if (s === "" || /[:#\[\]{},&*!|>'"%@`\n\r]/.test(s.charAt(0)) || /[\n\r:]/.test(s) || /^\s|\s$/.test(s)) {
-      return JSON.stringify(s);
+    function quote(v) {
+      return JSON.stringify(v).replace(/[\u007f-\u009f\u2028\u2029]/g, function (c) {
+        return "\\u" + ("0000" + c.charCodeAt(0).toString(16)).slice(-4);
+      });
     }
-    if (/^(true|false|null|~|[0-9][0-9.\-+eE]*)$/.test(s)) return JSON.stringify(s);
+    s = String(s == null ? "" : s);
+    if (s === "" || /[:#\[\]{},&*!|>'"%@`\n\r]/.test(s.charAt(0)) || /[:\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(s) || /^\s|\s$/.test(s) || /\s#/.test(s)) {
+      return quote(s);
+    }
+    if (/^([-?]([ \t]|$)|(---|\.\.\.)([ \t]|$))/.test(s)) return quote(s);
+    if (/^(y|n|yes|no|on|off|true|false|null)$/i.test(s)) return quote(s);
+    if (s === "~" || s === "=" || s === "<<" || /^[+-]?(\.(inf|nan)|0x_*[0-9a-f][0-9a-f_]*|0o_*[0-7][0-7_]*|0b_*[01][01_]*|[0-9][0-9_.\-+e]*|\.[0-9][0-9_.\-+e]*)$/i.test(s)) {
+      return quote(s);
+    }
     return s;
   }
 
@@ -99,19 +108,31 @@
     return String(raw || "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "").replace(/[\t\n\r]/g, "");
   }
 
-  // The entities and backslash escapes that Markdown resolves in a link
-  // destination, enough to see the scheme it will carry: numeric references,
-  // and the named ones that write ASCII punctuation or a tab. Unknown names
-  // stay as they are. Mirror of `markdown_destination` in html.rs.
+  // Scioglie i riferimenti a carattere in un solo passaggio da sinistra a
+  // destra: i numerici (decimali ed esadecimali) e i nomi della tabella; i
+  // nomi sconosciuti restano com'è. Condiviso tra attrText e markdownDestination.
   var DEST_ENTITIES = { amp: "&", colon: ":", sol: "/", quest: "?", num: "#", lt: "<", gt: ">", quot: '"', apos: "'", Tab: "\t", NewLine: "\n" };
-  function markdownDestination(d) {
-    return d.replace(/\\([!-/:-@[-`{-~])/g, "$1").replace(/&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,31});/g, function (whole, body) {
+  var ATTR_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: "\u00a0" };
+  function decodeEntities(s, named) {
+    return String(s == null ? "" : s).replace(/&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,31});/g, function (whole, body) {
       if (body.charAt(0) === "#") {
         var code = body.charAt(1) === "x" || body.charAt(1) === "X" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
         return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? "�" : String.fromCodePoint(code);
       }
-      return Object.prototype.hasOwnProperty.call(DEST_ENTITIES, body) ? DEST_ENTITIES[body] : whole;
+      return Object.prototype.hasOwnProperty.call(named, body) ? named[body] : whole;
     });
+  }
+
+  function attrText(value) {
+    return decodeEntities(value, ATTR_ENTITIES);
+  }
+
+  // The entities and backslash escapes that Markdown resolves in a link
+  // destination, enough to see the scheme it will carry: numeric references,
+  // and the named ones that write ASCII punctuation or a tab. Unknown names
+  // stay as they are. Mirror of `markdown_destination` in html.rs.
+  function markdownDestination(d) {
+    return decodeEntities(d.replace(/\\([!-/:-@[-`{-~])/g, "$1"), DEST_ENTITIES);
   }
 
   // A non-http link destination the Markdown can carry as it is. The scheme
@@ -146,6 +167,8 @@
     var listStack = []; // {type:'ul'|'ol', n:number}
     var linkStack = [];
     var preDepth = 0;
+    var preText = [];
+    var PRE = Object.assign({ apos: "'" }, ATTR_ENTITIES);
     var skipDepth = 0; // inside script/style/noscript/template
     var blockquoteDepth = 0;
     var tableCell = 0;
@@ -164,8 +187,30 @@
     var needBlank = function () {
       if (out.length && out[out.length - 1] !== "\n\n") out.push("\n\n");
     };
+    var closePre = function () {
+      var body = preText.join("");
+      preText = [];
+      if (body.charAt(0) === "\n") body = body.slice(1);
+      else if (body.charAt(0) === "\r" && body.charAt(1) === "\n") body = body.slice(2);
+      var end = body.length;
+      while (end > 0 && body.charAt(end - 1) === "\n") {
+        end--;
+        if (end > 0 && body.charAt(end - 1) === "\r") end--;
+      }
+      body = body.slice(0, end);
+      if (/^\s*$/.test(body)) return;
+      var ticks = body.match(/`+/g);
+      var fenceLen = 3;
+      if (ticks) {
+        for (var i = 0; i < ticks.length; i++) {
+          if (ticks[i].length >= fenceLen) fenceLen = ticks[i].length + 1;
+        }
+      }
+      var fence = "`".repeat(fenceLen);
+      out.push(fence + "\n" + body + "\n" + fence + "\n\n");
+    };
     var text = function (s) {
-      if (preDepth > 0) { out.push(s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")); return; }
+      if (preDepth > 0) { preText.push(decodeEntities(s, PRE).replace(/\u00a0/g, " ")); return; }
       var decoded = s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
       if (/^\s*$/.test(decoded)) { out.push(" "); return; }
       out.push(escText(decoded.replace(/\s+/g, " ")));
@@ -184,6 +229,20 @@
         continue;
       }
       if (skipDepth) continue;
+      if (preDepth > 0) {
+        if (name === "pre") {
+          if (!closing) preDepth++;
+          else if (--preDepth === 0) closePre();
+        } else if (name === "br") {
+          preText.push("\n");
+        } else if (closing && (name === "div" || name === "p" || name === "li" || name === "tr")) {
+          var tail = preText.length ? preText[preText.length - 1] : "";
+          if (tail && tail.charAt(tail.length - 1) !== "\n") preText.push("\n");
+        } else if (!closing && name === "img" && attrs.alt) {
+          preText.push(attrText(attrs.alt));
+        }
+        continue;
+      }
       if (attrs && (attrs.onclick !== undefined || attrs.onload !== undefined || attrs.onerror !== undefined)) {
         notes.push({ level: "info", message: "dropped event handler attribute", entry: name });
       }
@@ -208,13 +267,9 @@
         case "strong": case "b": out.push("**"); break;
         case "em": case "i": out.push("_"); break;
         case "s": case "strike": case "del": out.push("~~"); break;
-        case "code":
-          if (!preDepth) out.push("`");
-          else out.push(tok);
-          break;
+        case "code": out.push("`"); break;
         case "pre":
-          if (!closing) { needBlank(); out.push("```\n"); preDepth++; }
-          else { if (preDepth > 0) preDepth--; out.push("\n```\n\n"); }
+          if (!closing) { needBlank(); preText = []; preDepth = 1; }
           break;
         case "blockquote":
           if (!closing) { needBlank(); blockquoteDepth++; }
@@ -242,9 +297,10 @@
           break;
         case "img": {
           var src = attrs.src || "";
-          var alt = attrs.alt || "image";
-          if (isHttpImg(src)) {
-            pushAsset(src, "img");
+          var decodedSrc = attrText(src);
+          var alt = attrText(attrs.alt || "image");
+          if (isHttpImg(decodedSrc)) {
+            pushAsset(decodedSrc, "img");
             out.push("![" + escText(alt).slice(0, 120) + "](" + mdUrl(src) + ")");
           } else if (src) {
             notes.push({ level: "info", message: "non-http image kept as alt text (data:/blob: never fetched)", entry: "img" });
@@ -284,6 +340,7 @@
       }
       void tableCell;
     }
+    if (preDepth > 0) { preDepth = 0; closePre(); }
     var md = out.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
     if (blockquoteDepth > 0) {
       md = md.split("\n").map(function (l) { return "> " + l; }).join("\n");

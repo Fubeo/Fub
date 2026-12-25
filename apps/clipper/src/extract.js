@@ -42,10 +42,18 @@
     var description =
       metaContent(doc, ['meta[name="description"]', 'meta[property="og:description"]']) || "";
     var siteName = metaContent(doc, ['meta[property="og:site_name"]']) || "";
+    var pageUrl = String((loc && loc.href) || "");
     var canonical = "";
     try {
       var link = doc.querySelector('link[rel="canonical"]');
-      canonical = (link && link.getAttribute("href")) || "";
+      var href = String((link && link.getAttribute("href")) || "").trim();
+      if (href) {
+        var base = (doc && doc.baseURI) || pageUrl;
+        var resolved = base ? new URL(href, base) : new URL(href);
+        if ((resolved.protocol === "http:" || resolved.protocol === "https:") && resolved.href.length <= 2048) {
+          canonical = resolved.href;
+        }
+      }
     } catch (e) { /* keep empty */ }
     return {
       title: String(title).slice(0, 512),
@@ -53,7 +61,7 @@
       published: String(published).slice(0, 64),
       description: String(description).slice(0, 1024),
       site_name: String(siteName).slice(0, 256),
-      url: canonical || String((loc && loc.href) || "")
+      url: canonical || pageUrl
     };
   }
 
@@ -131,6 +139,37 @@
     return out;
   }
 
+  // Trasforma ogni sequenza di spazi/a capo (\s+) in `separator` (di serie
+  // uno spazio; con "" la elimina) e conserva per ogni carattere il primo
+  // indice nel testo grezzo di origine.
+  function collapseWhitespace(raw, separator) {
+    var sep = separator === undefined ? " " : String(separator);
+    var s = String(raw || "");
+    var parts = [];
+    var map = [];
+    var re = /\s+/g;
+    var pos = 0;
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > pos) {
+        parts.push(s.slice(pos, m.index));
+        for (var i = pos; i < m.index; i++) map.push(i);
+      }
+      if (sep) {
+        parts.push(sep);
+        for (var k = 0; k < sep.length; k++) map.push(m.index);
+      }
+      pos = m.index + m[0].length;
+    }
+    if (pos < s.length) {
+      parts.push(s.slice(pos));
+      for (var j = pos; j < s.length; j++) map.push(j);
+    }
+    return { text: parts.join(""), map: map };
+  }
+
+  var FORBIDDEN_RANGE = "script,style,noscript,template,textarea,svg,mark[data-fub-highlight],iframe,object,embed,[contenteditable]";
+
   // Reapply quoted marks conservatively: only unique text in eligible nodes
   // can be anchored. Ambiguous matches are skipped rather than marking an
   // unrelated passage after a dynamic page changed. No page-world script or
@@ -148,15 +187,26 @@
       parts.push(slice);
       length += slice.length;
     }
-    var full = parts.join(""), restored = 0, skipped = 0, candidates = [];
+    var rawFull = parts.join("");
+    var full = collapseWhitespace(rawFull), compact = null, restored = 0, skipped = 0, candidates = [];
     records.forEach(function (record) {
       var text = record && record.text, id = record && record.id;
       if (typeof text !== "string" || !text || text.length > 2000 ||
-          typeof id !== "string" || !/^h-[a-z0-9-]{1,80}$/i.test(id) ||
-          doc.querySelector('mark[data-fub-highlight="' + id + '"]')) { skipped++; return; }
-      var at = full.indexOf(text);
-      if (at < 0 || full.indexOf(text, at + 1) !== -1) { skipped++; return; }
-      var last = at + text.length - 1;
+          typeof id !== "string" || !/^h-[a-z0-9-]{1,80}$/i.test(id)) { skipped++; return; }
+      if (doc.querySelector('mark[data-fub-highlight="' + id + '"]')) return;
+      var needle = collapseWhitespace(text).text.trim();
+      if (!needle) { skipped++; return; }
+      var source = full;
+      var matchAt = full.text.indexOf(needle);
+      if (matchAt < 0) {
+        if (!compact) compact = collapseWhitespace(rawFull, "");
+        needle = collapseWhitespace(text, "").text;
+        source = compact;
+        matchAt = compact.text.indexOf(needle);
+      }
+      if (matchAt < 0 || source.text.indexOf(needle, matchAt + 1) !== -1) { skipped++; return; }
+      var at = source.map[matchAt];
+      var last = source.map[matchAt + needle.length - 1];
       var start = nodes.find(function (n) { return n.start <= at && n.end > at; });
       var end = nodes.find(function (n) { return n.start <= last && n.end > last; });
       if (!start || !end || start.node.parentElement.closest("mark") || end.node.parentElement.closest("mark")) { skipped++; return; }
@@ -168,22 +218,26 @@
     var previousStart = Infinity;
     candidates.forEach(function (candidate) {
       if (candidate.last >= previousStart) { skipped++; return; }
-      previousStart = candidate.at;
       try {
         var range = doc.createRange();
         range.setStart(candidate.start.node, candidate.at - candidate.start.start);
         range.setEnd(candidate.end.node, candidate.last + 1 - candidate.end.start);
         if (candidate.start.node !== candidate.end.node) {
           var ancestor = range.commonAncestorContainer;
-          if (ancestor.nodeType !== 1) ancestor = ancestor.parentElement;
-          if (!ancestor || ancestor.querySelector("script,style,noscript,template,iframe,object,embed,[contenteditable]")) {
+          if (ancestor && ancestor.nodeType !== 1) ancestor = ancestor.parentElement;
+          if (!ancestor || (typeof ancestor.closest === "function" && ancestor.closest(FORBIDDEN_RANGE))) {
             skipped++; return;
+          }
+          var blocked = ancestor.querySelectorAll(FORBIDDEN_RANGE);
+          for (var b = 0; b < blocked.length; b++) {
+            if (range.intersectsNode(blocked[b])) { skipped++; return; }
           }
         }
         var mark = doc.createElement("mark");
         mark.setAttribute("data-fub-highlight", candidate.id);
         mark.appendChild(range.extractContents());
         range.insertNode(mark);
+        previousStart = candidate.at;
         restored++;
       } catch (e) { skipped++; }
     });
@@ -202,26 +256,172 @@
     return { cleared: marks.length };
   }
 
+  var MAX_ARTICLE_ELEMENTS = 4000;
+  var MAX_ARTICLE_HTML = 2 * 1024 * 1024;
+
+  // Dice se sotto `root` ci sono più di `limit` elementi, senza ricorsione.
+  function hasMoreThanElements(doc, root, limit) {
+    if (doc && doc.createTreeWalker) {
+      var walker = doc.createTreeWalker(root, 1 /* elements */);
+      var seen = 0;
+      while (walker.nextNode()) {
+        if (++seen > limit) return true;
+      }
+      return false;
+    }
+    var stack = [root];
+    var count = 0;
+    while (stack.length > 0) {
+      var cur = stack.pop();
+      var children = cur.childNodes;
+      if (!children) continue;
+      for (var i = children.length - 1; i >= 0; i--) {
+        if (children[i].nodeType === 1) {
+          if (++count > limit) return true;
+          stack.push(children[i]);
+        }
+      }
+    }
+    return false;
+  }
+
+  // Copia i primi `maxElements` elementi (e i nodi di testo incontrati prima)
+  // in un documento inerte, in ordine di documento e in modo iterativo, poi
+  // serializza con innerHTML: così le pagine lunghe conservano la
+  // formattazione e non ricaricano immagini o script.
+  function boundedInnerHtml(doc, root, maxElements) {
+    var inert = (doc && doc.implementation && doc.implementation.createHTMLDocument)
+      ? doc.implementation.createHTMLDocument("")
+      : null;
+    var clone = (inert && inert.importNode)
+      ? function (n) { return inert.importNode(n, false); }
+      : function (n) { return n.cloneNode(false); };
+    var copyRoot = clone(root);
+    var copied = 0;
+    var stack = [{ src: root, dst: copyRoot, i: 0 }];
+    while (stack.length > 0) {
+      var frame = stack[stack.length - 1];
+      var children = frame.src.childNodes;
+      if (!children || frame.i >= children.length) {
+        stack.pop();
+        continue;
+      }
+      var child = children[frame.i++];
+      if (child.nodeType === 1) {
+        if (copied >= maxElements) break;
+        copied++;
+        var elCopy = clone(child);
+        frame.dst.appendChild(elCopy);
+        if (child.childNodes && child.childNodes.length > 0) {
+          stack.push({ src: child, dst: elCopy, i: 0 });
+        }
+      } else if (child.nodeType === 3) {
+        frame.dst.appendChild(clone(child));
+      }
+    }
+    return copyRoot.innerHTML || "";
+  }
+
+  // Trova l'inizio dell'ultimo tag o commento lasciato aperto leggendo in
+  // avanti in tempo lineare; restituisce `html.length` se la fine è integra.
+  function brokenEnd(html) {
+    var len = html.length;
+    var pos = 0;
+    while (pos < len) {
+      var lt = html.indexOf("<", pos);
+      if (lt === -1) return len;
+      if (lt === len - 1) return lt;
+      if (html.startsWith("<!--", lt)) {
+        var end = html.indexOf("-->", lt + 4);
+        if (end === -1) return lt;
+        pos = end + 3;
+        continue;
+      }
+      var next = html.charCodeAt(lt + 1);
+      var isTagStart =
+        (next >= 65 && next <= 90) ||
+        (next >= 97 && next <= 122) ||
+        next === 47 || next === 33 || next === 63;
+      if (!isTagStart) {
+        pos = lt + 1;
+        continue;
+      }
+      var quote = 0;
+      var lastNonSpace = next;
+      var i = lt + 2;
+      for (; i < len; i++) {
+        var c = html.charCodeAt(i);
+        if (quote) {
+          if (c === quote) {
+            quote = 0;
+            lastNonSpace = c;
+          }
+        } else if ((c === 34 || c === 39) && lastNonSpace === 61) {
+          quote = c;
+        } else if (c === 62) {
+          break;
+        } else if (c !== 32 && c !== 9 && c !== 10 && c !== 13 && c !== 12) {
+          lastNonSpace = c;
+        }
+      }
+      if (i >= len) return lt;
+      pos = i + 1;
+    }
+    return len;
+  }
+
+  // Taglia l'HTML al tetto di `maxBytes` byte UTF-8 senza spezzare caratteri
+  // multi-byte, coppie surrogate, commenti, tag o entità lasciati aperti.
+  function cutHtmlToBytes(html, maxBytes) {
+    var s = String(html == null ? "" : html);
+    var cap = maxBytes > 0 ? Math.floor(maxBytes) : 0;
+    if (s.length * 3 <= cap) return { html: s, cut: false };
+    var out;
+    if (typeof TextEncoder !== "undefined" && TextEncoder.prototype && typeof TextEncoder.prototype.encodeInto === "function") {
+      var res = new TextEncoder().encodeInto(s, new Uint8Array(cap));
+      if (res.read === s.length) return { html: s, cut: false };
+      out = s.slice(0, res.read);
+    } else {
+      var limit = Math.floor(cap / 3);
+      if (s.length <= limit) return { html: s, cut: false };
+      out = s.slice(0, limit);
+    }
+    var cleanEnd = brokenEnd(out);
+    if (cleanEnd < out.length) {
+      out = out.slice(0, cleanEnd);
+    } else {
+      out = out.replace(/&#?[a-zA-Z0-9]{0,31}$/, "");
+    }
+    return { html: out, cut: true };
+  }
+
   function extractAll(win, opts) {
     opts = opts || {};
     var doc = win.document;
     var metadata = getMetadata(doc, win.location);
     var found = findArticleRoot(doc);
     var articleHtml = "";
+    var truncated = false;
     try {
       var root = found.root || null;
-      // Bound the serializer input: walk at most 4000 nodes / 4 MiB of text
-      // so a hostile page cannot stall the capture before slicing.
+      // Oltre 4000 elementi costruisce una copia limitata in un documento
+      // inerte (primi 4000 elementi e nodi di testo, in ordine di documento) e
+      // la serializza con innerHTML, senza ricaricare immagini o script.
       if (root) {
-        var walker = doc.createTreeWalker ? doc.createTreeWalker(root, 1 /* elements */) : null;
-        var seen = 0, over = false;
-        if (walker) {
-          var node = walker.currentNode;
-          while (node) { if (++seen > 4000) { over = true; break; } node = walker.nextNode(); }
+        if (hasMoreThanElements(doc, root, MAX_ARTICLE_ELEMENTS)) {
+          truncated = true;
+          articleHtml = boundedInnerHtml(doc, root, MAX_ARTICLE_ELEMENTS);
+        } else {
+          articleHtml = root.innerHTML || "";
         }
-        articleHtml = (over ? root.textContent || "" : root.innerHTML) || "";
       }
     } catch (e) { articleHtml = ""; }
+    var rawHtml = String(articleHtml);
+    var clipped = cutHtmlToBytes(rawHtml, MAX_ARTICLE_HTML);
+    if (clipped.cut) {
+      truncated = true;
+      rawHtml = clipped.html;
+    }
     var sel = selectionInfo(win);
     var highlights = collectHighlights(doc);
     var articleText = found.root ? textOf(found.root) : "";
@@ -238,7 +438,8 @@
     return {
       metadata: metadata,
       reader: { kind: found.kind, chars: articleText.length, summary: summarize(articleText, 3) },
-      articleHtml: String(articleHtml).slice(0, 2 * 1024 * 1024),
+      articleHtml: rawHtml,
+      truncated: truncated,
       selection: { text: String(sel.text).slice(0, 200000), html: String(sel.html).slice(0, 2 * 1024 * 1024) },
       highlights: highlights.slice(0, 200),
       custom: custom,
@@ -333,8 +534,10 @@
     summarize: summarize,
     selectionInfo: selectionInfo,
     collectHighlights: collectHighlights,
+    collapseWhitespace: collapseWhitespace,
     restoreHighlights: restoreHighlights,
     clearHighlights: clearHighlights,
+    cutHtmlToBytes: cutHtmlToBytes,
     extractAll: extractAll,
     highlightSelection: highlightSelection,
     mountContentScript: mountContentScript
