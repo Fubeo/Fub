@@ -116,6 +116,57 @@ describe("il file", () => {
     ]);
   });
 
+  it("legge le forme messe direttamente sotto la radice, senza livelli", () => {
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/>${vertex("a", "", [0, 0, 10, 10], "", "0")}${vertex("b", "", [20, 0, 10, 10], "", "0")}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ name, nodes }) => [name, nodes.map((node) => node.key)])).toEqual([["", ["a", "b"]]]);
+  });
+
+  it("tiene l'ordine di disegno fra livelli e forme sotto la radice", () => {
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/>${vertex("a", "", [0, 0, 10, 10], "", "0")}<mxCell id="1" value="Sfondo" parent="0"/>${vertex("b", "", [10, 0, 10, 10], "", "1")}${vertex("c", "", [20, 0, 10, 10], "", "0")}${vertex("d", "", [30, 0, 10, 10], "", "0")}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map((layer) => layer.name)).toEqual(["", "Sfondo", ""]);
+    expect(diagram.layers.map((layer) => layer.nodes.map((node) => node.key))).toEqual([["a"], ["b"], ["c", "d"]]);
+  });
+
+  it("mette una forma senza genitore noto in un suo livello, non in uno nascosto", () => {
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0" visible="0"/>${vertex("a", "", [0, 0, 10, 10])}${vertex("z", "", [20, 0, 10, 10], "", "manca")}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ hidden, nodes }) => [hidden, nodes.map((node) => node.key)])).toEqual([
+      [true, ["a"]],
+      [false, ["z"]],
+    ]);
+  });
+
+  it("tiene anche una pagina con le forme direttamente sotto la radice", () => {
+    const first = model(vertex("a", "", [0, 0, 40, 40], "Uno"));
+    const second = `<mxGraphModel><root><mxCell id="0"/>${vertex("b", "", [0, 0, 40, 40], "Due", "0")}</root></mxGraphModel>`;
+    const diagram = readDrawio(`<mxfile><diagram name="Prima" id="p1">${first}</diagram><diagram name="Seconda" id="p2">${second}</diagram></mxfile>`);
+    expect(diagram.boards.map((board) => board.name)).toEqual(["Prima", "Seconda"]);
+    expect(find(diagram, "0:a").type).toBe("shape");
+    expect(find(diagram, "1:b").type).toBe("shape");
+  });
+
+  it("non aggiunge un livello vuoto per le forme nascoste sotto la radice", () => {
+    const hidden = vertex("x", "", [20, 0, 10, 10], "", "0").replace('vertex="1"', 'vertex="1" visible="0"');
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" value="Sfondo" parent="0"/>${vertex("a", "", [0, 0, 10, 10])}${hidden}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ name, nodes }) => [name, nodes.map((node) => node.key)])).toEqual([["Sfondo", ["a"]]]);
+  });
+
+  it("legge anche un arco messo direttamente sotto la radice", () => {
+    const line = `<mxCell id="e" style="edgeStyle=none;" edge="1" parent="0" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>`;
+    const diagram = readDrawio(
+      `<mxGraphModel><root><mxCell id="0"/>${vertex("a", "", [0, 0, 40, 20], "", "0")}${vertex("b", "", [100, 0, 40, 20], "", "0")}${line}</root></mxGraphModel>`,
+    );
+    expect(diagram.layers.map(({ name, nodes }) => [name, nodes.map((node) => node.key)])).toEqual([["", ["a", "b", "e"]]]);
+    expect(find(diagram, "e")).toMatchObject({ type: "line", from: { node: "a" }, to: { node: "b" } });
+  });
+
   it("legge il file dentro un SVG di draw.io, e toglie i caratteri che XML non ammette", () => {
     const file = `<mxfile><diagram name="Pagina" id="p">${model(vertex("a", "text;html=1", [0, 0, 80, 20], "a\u0001b"))}</diagram></mxfile>`;
     const diagram = readDrawio(`<svg xmlns="http://www.w3.org/2000/svg" content="${esc(file)}"><g/></svg>`);
