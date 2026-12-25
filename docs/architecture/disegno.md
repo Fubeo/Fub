@@ -274,7 +274,7 @@ motore non riscrive mai un elemento intero, salvo la [ricetta](#la-ricetta) e
 la linea a spessore variabile (`fub:shape="width"`), che nel motore è un
 tracciato col solo contorno a profilo e torna nel file intera a ogni cambio
 che non è una `transform` ([formato](../reference/scene-format-width.md#5-lettura-e-scrittura),
-`src/profilo/motore.rs`). Fub salva da sé, quindi la perdita evitata si dice
+`src/profilo/motore.rs`). Un gruppo si riscrive intero con la ricetta solo se ogni suo discendente è noto (`src/perdite.rs`, `dentro`): se contiene una parte `Unmapped` o `Approximated` (esclusi gli avvisi di ricetta e ciò che sta in `<defs>`, nelle risorse o in `<symbol>`) o un elemento estraneo che il motore non disegna, il gesto è rifiutato `Unmapped`. Il motivo nomina l'elemento e la sua perdita, oppure dice che il gruppo contiene qualcosa che il motore non conosce. La stessa regola vale per un contenitore sciolto, cioè tolto mentre qualche suo discendente resta vivo (separare un gruppo, fondere o appiattire livelli); eliminarlo con tutto il suo contenuto passa. Fub salva da sé, quindi la perdita evitata si dice
 all'apertura e al gesto: il chip «N parti restano come sono»
 (`motore/standing.ts`) apre «Che cosa manca?», un posto per parte col suo
 «Vai»; manca col motore spento o fermo, in Lettura e in sola lettura. Gli

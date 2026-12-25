@@ -482,7 +482,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 ritaglia: false,
                 evenodd,
                 velati,
-                opacita: opacita.map(|v| v.map(str::to_string)),
+                pittura: crate::mappa::Pittura::di(e.tag, &attr),
                 scritti: crate::mappa::scritti(e.role, &attr),
             });
         }
@@ -518,7 +518,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     ritaglia: false,
                     evenodd: false,
                     velati: [false; 2],
-                    opacita: [None, None],
+                    pittura: Default::default(),
                     scritti: Vec::new(),
                 });
             }

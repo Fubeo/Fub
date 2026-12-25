@@ -39,7 +39,7 @@ use vectorcraft_engine::{EngineError, Session, ViewInfo};
 use vectorcraft_geom::{Affine, BezPath, PathEl, Point};
 
 use super::testo::{sul_tracciato, TEXT_FAMILY, TEXT_FONT, TEXT_SIZE};
-use super::{esito_vuoto, evento, forme, selezione_di_fub, Banco, Contesto, InCorso};
+use super::{esito_vuoto, evento, forme, scelti, selezione_di_fub, Banco, Contesto, InCorso};
 use crate::apertura::Copia;
 use crate::differenza::{self, numero};
 use crate::mappa::Posti;
@@ -57,7 +57,7 @@ pub(crate) struct Ponte {
     inizio: Option<Arc<Document>>,
     /// L'ultimo punto del puntatore, nel documento del motore: il cursore
     /// si chiede lì.
-    punto: Option<Point>,
+    pub(super) punto: Option<Point>,
     /// I modificatori dell'ultimo puntatore, con lo spazio tenuto.
     mods: Mods,
     /// Il corpo di un testo nuovo nel documento del motore: [`TEXT_SIZE`]
@@ -69,7 +69,10 @@ pub(crate) struct Ponte {
     ritoccati: Vec<NodeId>,
     /// Il gesto con cui la sessione si è preparata, senza eventi né fase
     /// ([`chiave`]): un passaggio del mouse o una pressione con una selezione,
-    /// dei punti, uno zoom o uno stile diversi la preparano di nuovo.
+    /// dei punti, uno zoom o uno stile diversi la preparano di nuovo, ma solo
+    /// senza un lavoro aperto né un testo in scrittura. Finché c'è lavoro
+    /// aperto la chiave vecchia resta, così alla chiusura la sessione si
+    /// prepara coi valori nuovi.
     chiave: Option<DrawingGesture>,
     /// Lo strumento a cui l'ultimo pezzo del gesto chiede di passare
     /// (`UiRequest::SwitchTool`, come il doppio clic su un testo), per lo
@@ -127,8 +130,8 @@ pub(crate) fn gesto(
     // Lo strumento resta vivo fra un passaggio del mouse e l'altro, e fra il
     // passaggio e la pressione (come in VectorCraft, dove l'hover va allo
     // strumento): si prepara di nuovo solo se il disegno è un altro, o se un
-    // passaggio o una pressione arrivano con un gesto diverso mentre lo
-    // strumento non ha niente in corso (un tracciato aperto della Penna resta).
+    // passaggio o una pressione arrivano con una chiave diversa senza un lavoro
+    // aperto (`lavoro_aperto`) né un testo in scrittura (`tool_wants_text`).
     let chiave_qui = chiave(gesto);
     let comincia = gesto.events.first().is_some_and(|e| {
         matches!(
@@ -136,11 +139,14 @@ pub(crate) fn gesto(
             fub_abi::DrawingPointerKind::Move | fub_abi::DrawingPointerKind::Down
         )
     });
-    let ricomincia = banco.in_corso.as_ref() != Some(&qui)
-        || (comincia
-            && banco.ponte.chiave.as_ref() != Some(&chiave_qui)
-            && !vectorcraft_engine::guard::catch_panic(|| banco.sessione.tool_busy())
-                .unwrap_or(false));
+    let chiave_diversa = comincia && banco.ponte.chiave.as_ref() != Some(&chiave_qui);
+    let aperto = chiave_diversa
+        && vectorcraft_engine::guard::catch_panic(|| {
+            let (sessione, ponte) = (&mut banco.sessione, &banco.ponte);
+            lavoro_aperto(sessione, ponte) || sessione.tool_wants_text()
+        })
+        .unwrap_or(false);
+    let ricomincia = banco.in_corso.as_ref() != Some(&qui) || (chiave_diversa && !aperto);
     let cx = Contesto::nuovo(gesto, copia, None, false);
     // Uno strumento che trasforma la selezione non tocca un oggetto bloccato: il rifiuto
     // è quello della finestra del comando (T13 giro 5), e vale anche per l'anteprima. Il
@@ -163,25 +169,57 @@ pub(crate) fn gesto(
         if banco.in_corso.is_some() {
             banco.ripristina(copia);
         }
-        let (sessione, prefs) = (&mut banco.sessione, &banco.prefs);
-        match vectorcraft_engine::guard::catch_panic(|| prepara(sessione, prefs, id, &cx)) {
-            Ok(Ok(())) => {}
-            Ok(Err(r)) => return rifiuta(banco, esito, r),
-            Err(_) => {
-                banco.ripristina(copia);
-                return rifiuta(banco, esito, DrawingRefusal::Unsupported);
+        let prepara_sessione = |banco: &mut Banco| -> Result<(), DrawingRefusal> {
+            let (sessione, prefs) = (&mut banco.sessione, &banco.prefs);
+            match vectorcraft_engine::guard::catch_panic(|| prepara(sessione, prefs, id, &cx)) {
+                Ok(Ok(())) => Ok(()),
+                Ok(Err(r)) => Err(r),
+                Err(_) => {
+                    banco.ripristina(copia);
+                    Err(DrawingRefusal::Unsupported)
+                }
             }
+        };
+        if let Err(r) = prepara_sessione(banco) {
+            return rifiuta(banco, esito, r);
         }
         // I punti che lo strumento aveva scelti al commit di prima tornano scelti,
         // prima che il gesto cominci (e prima di `inizio`, così non contano come
-        // un cambio).
-        let scelti = banco.scelti_dello_strumento.take();
-        if let Some(scelti) = scelti.filter(|s| s.strumento == id) {
-            let sessione = &mut banco.sessione;
-            let _ = vectorcraft_engine::guard::catch_panic(|| {
-                rimetti_i_scelti(sessione, &scelti.punti, cx.vista)
-            });
-            banco.scelti_dello_strumento = Some(scelti);
+        // un cambio). Quelli che non sono più nel disegno si dimenticano senza clic.
+        let ricordati = banco.scelti_dello_strumento.take();
+        if let Some(mut ricordati) = ricordati.filter(|s| s.strumento == id) {
+            let preferite: Vec<NodeId> = banco
+                .sessione
+                .doc()
+                .map(|d| d.selection.objects.clone())
+                .unwrap_or_default();
+            let rimasti = vectorcraft_engine::guard::catch_panic(|| {
+                scelti::ancora_li(&banco.sessione, &ricordati, &preferite, cx.vista)
+            })
+            .unwrap_or_default();
+            if !rimasti.punti.is_empty() {
+                let sessione = &mut banco.sessione;
+                let _ = vectorcraft_engine::guard::catch_panic(|| {
+                    scelti::rimetti_i_scelti(sessione, &rimasti, cx.vista)
+                });
+                // I clic possono aver cambiato la selezione sulle maglie dei punti
+                // ricordati; la Fusione tiene invece quella lasciata dai clic.
+                if id != scelti::FUSIONE {
+                    let _ = scelti::imposta_selezione(&mut banco.sessione, &preferite);
+                }
+                // Per la Fusione, un oggetto sopra la fusione può prendere il clic:
+                // se non resta scelta esattamente una fusione, si dimenticano i
+                // punti e si riprepara da capo.
+                if id == scelti::FUSIONE && !scelti::una_fusione_scelta(&banco.sessione) {
+                    banco.ripristina(copia);
+                    if let Err(r) = prepara_sessione(banco) {
+                        return rifiuta(banco, esito, r);
+                    }
+                } else {
+                    ricordati.punti = rimasti.punti;
+                    banco.scelti_dello_strumento = Some(ricordati);
+                }
+            }
         }
         let al_motore = forme::destinazione(&cx)
             .map(|d| d.al_motore)
@@ -291,11 +329,11 @@ pub(crate) fn gesto(
         s.busy = sessione.tool_busy();
         s
     });
-    let scelti =
+    let ricordati =
         vectorcraft_engine::guard::catch_panic(|| scelti_da_tenere(sessione, id, cx.vista))
             .ok()
             .flatten()
-            .or_else(|| fusione_da_continuare(sessione, ponte, id));
+            .or_else(|| scelti::fusione_da_continuare(sessione, ponte, id));
     banco.ripristina(copia);
     let differenza = match differenza {
         Ok(Ok(d)) => d,
@@ -311,7 +349,7 @@ pub(crate) fn gesto(
         Err(r) => return rifiuta(banco, esito, r.rifiuto()),
     }
     // Solo di un gesto riuscito: i punti di uno rifiutato non sono nel disegno.
-    banco.scelti_dello_strumento = scelti.map(|punti| Scelti {
+    banco.scelti_dello_strumento = ricordati.map(|punti| scelti::Scelti {
         strumento: id.to_string(),
         punti,
         vista: cx.vista,
@@ -787,8 +825,8 @@ const ROMBO_SCELTO: f32 = 2.5;
 /// disegno è cambiato, come in VectorCraft, dove lo strumento resta vivo.
 /// `None` se non ne ha.
 fn scelti_da_tenere(sessione: &mut Session, id: &str, vista: ViewInfo) -> Option<Vec<Point>> {
-    if id == MAGLIA {
-        return punti_della_maglia(sessione);
+    if id == scelti::MAGLIA {
+        return scelti::punti_della_maglia(sessione);
     }
     if id != "width" {
         return None;
@@ -805,107 +843,6 @@ fn scelti_da_tenere(sessione: &mut Session, id: &str, vista: ViewInfo) -> Option
         })
         .collect();
     (!punti.is_empty()).then_some(punti)
-}
-
-/// La Fusione di VectorCraft continua la fusione appena fatta: il clic dopo
-/// la fonde con un altro oggetto (`BlendTool::chained`). Fub prepara lo
-/// strumento di nuovo a ogni gesto, e lo stato dello strumento si perde: il
-/// punto dell'ultimo clic, che ora cade sulla fusione (l'ultimo oggetto è una
-/// sua chiave), la sceglie di nuovo come primo oggetto. Solo se il gesto ha
-/// lasciato scelta una fusione sola, e lo strumento non ha niente in corso.
-fn fusione_da_continuare(sessione: &Session, ponte: &Ponte, id: &str) -> Option<Vec<Point>> {
-    if id != "blend" || sessione.tool_busy() {
-        return None;
-    }
-    let stato = sessione.doc().ok()?;
-    let [f] = stato.selection.objects.as_slice() else {
-        return None;
-    };
-    let fusione = stato
-        .doc
-        .node(*f)
-        .is_some_and(|n| matches!(n.kind, NodeKind::Blend { .. }));
-    fusione.then_some(vec![ponte.punto?])
-}
-
-/// I punti che lo strumento del motore ha scelti, con l'id e la vista del
-/// commit in cui li ha lasciati (vedi [`Banco::scelti_dello_strumento`]).
-#[derive(Clone, Debug)]
-pub(crate) struct Scelti {
-    pub(crate) strumento: String,
-    pub(crate) punti: Vec<Point>,
-    pub(crate) vista: ViewInfo,
-}
-
-/// Lo strumento Maglia del motore (`tools/src/meshedit.rs`).
-const MAGLIA: &str = "mesh";
-
-/// I comandi che leggono i punti scelti della Maglia (l'opzione `meshPoints`
-/// dello strumento attivo, `engine/src/cmd/paint.rs` `picked_mesh_points`): un
-/// colore pieno di riempimento li colora, la Trasparenza li sfuma e li legge.
-const LEGGONO_I_PUNTI_DELLA_MAGLIA: [&str; 3] =
-    ["paint.setFill", "transparency.set", "transparency.info"];
-
-/// Le posizioni dei punti che la Maglia ha scelti, nel documento del motore:
-/// li sceglie di nuovo un clic su ciascuno. `None` se non ne ha.
-fn punti_della_maglia(sessione: &Session) -> Option<Vec<Point>> {
-    let opzioni = sessione.tool_options();
-    let scelti = opzioni.get("meshPoints").and_then(Value::as_array)?;
-    let stato = sessione.doc().ok()?;
-    let punti: Vec<Point> = scelti
-        .iter()
-        .filter_map(|p| {
-            let id = NodeId(p.get("id").and_then(Value::as_u64)?);
-            let indice = usize::try_from(p.get("index").and_then(Value::as_u64)?).ok()?;
-            let griglia = vectorcraft_tools::meshedit::grid_of(stato.doc.node(id)?)?;
-            griglia.points.get(indice).map(|q| q.p)
-        })
-        .collect();
-    (!punti.is_empty()).then_some(punti)
-}
-
-/// Prima di un comando che legge i punti scelti della Maglia, quelli che lo
-/// strumento aveva al commit di prima tornano scelti nella sessione, come in
-/// VectorCraft, dove lo strumento resta vivo fra un gesto e un comando: il
-/// colore pieno va solo a quei punti. Per gli altri comandi, o senza punti
-/// scelti, non fa niente; la selezione degli oggetti del comando resta la sua.
-pub(crate) fn scelti_per_il_comando(
-    sessione: &mut Session,
-    comando: &str,
-    scelti: Option<&Scelti>,
-) -> Result<(), EngineError> {
-    let Some(scelti) = scelti.filter(|s| s.strumento == MAGLIA) else {
-        return Ok(());
-    };
-    if !LEGGONO_I_PUNTI_DELLA_MAGLIA.contains(&comando) {
-        return Ok(());
-    }
-    sessione.select_tool(MAGLIA, scelti.vista)?;
-    rimetti_i_scelti(sessione, &scelti.punti, scelti.vista)
-}
-
-/// Sceglie di nuovo i punti `punti` nello strumento appena preparato: un clic
-/// senza spostamento sul primo, e con Maiusc sugli altri, come li sceglie chi
-/// usa lo strumento. Un clic fermo non cambia il disegno.
-fn rimetti_i_scelti(
-    sessione: &mut Session,
-    punti: &[Point],
-    vista: ViewInfo,
-) -> Result<(), EngineError> {
-    for (i, p) in punti.iter().enumerate() {
-        let mods = Mods {
-            shift: i > 0,
-            ..Mods::default()
-        };
-        for kind in [
-            vectorcraft_engine::tools::PointerKind::Down,
-            vectorcraft_engine::tools::PointerKind::Up,
-        ] {
-            let ev = vectorcraft_engine::tools::PointerEvent::new(kind, p.x, p.y).with_mods(mods);
-            sessione.pointer(&ev, vista)?;
-        }
-    }
-    Ok(())
 }
 
 /// Prima del primo evento: le preferenze del motore come all'apertura (gli
@@ -1117,6 +1054,18 @@ pub(crate) fn tasto(key: &str, code: &str) -> Option<ToolKey> {
     }
 }
 
+/// Vero se lo strumento ha un lavoro aperto: un'interazione attiva nel motore
+/// (`tool_busy`) oppure il documento della sessione cambiato rispetto a
+/// `ponte.inizio`. `tool_busy` da solo non basta: fra due clic della Penna
+/// torna falso anche se il tracciato è ancora aperto nella sessione.
+fn lavoro_aperto(sessione: &mut Session, ponte: &Ponte) -> bool {
+    let cambiato = match (&ponte.inizio, sessione.doc()) {
+        (Some(prima), Ok(d)) => !Arc::ptr_eq(prima, &d.doc),
+        _ => false,
+    };
+    sessione.tool_busy() || cambiato
+}
+
 /// Lo stato dello strumento adesso. `busy` vale anche quando il gesto ha
 /// cambiato il documento e non è ancora chiuso (la penna fra un clic e
 /// l'altro, che il motore non conta come interazione in corso): il client
@@ -1127,14 +1076,10 @@ fn stato(
     copia: &Copia,
     vista: ViewInfo,
 ) -> DrawingToolState {
-    let cambiato = match (&ponte.inizio, sessione.doc()) {
-        (Some(prima), Ok(d)) => !Arc::ptr_eq(prima, &d.doc),
-        _ => false,
-    };
     let punto = ponte.punto.unwrap_or(copia.radice * Point::ORIGIN);
     let anchors = punti_scelti(sessione, copia);
     DrawingToolState {
-        busy: sessione.tool_busy() || cambiato,
+        busy: lavoro_aperto(sessione, ponte),
         transforming: sessione.tool_transforming(),
         wants_text: sessione.tool_wants_text(),
         composing: sessione.tool_composing(),

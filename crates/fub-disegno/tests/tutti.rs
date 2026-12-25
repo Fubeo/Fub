@@ -6,6 +6,7 @@
 mod aggiungi_punti;
 mod applica_radice;
 mod argomenti_rifiutati;
+mod aspetto_ereditato;
 mod blocchi_ereditati;
 mod campioni;
 mod campioni_gruppi;
@@ -32,6 +33,7 @@ mod gesti_forme;
 mod gesti_motore;
 mod gesti_selezione;
 mod gesti_testo;
+mod gruppo_riscritto;
 mod guide_con_la_tavola;
 mod letture_colore;
 mod librerie_colore;

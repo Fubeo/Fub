@@ -24,6 +24,15 @@ fn evento(kind: &str, x: f64, y: f64) -> Value {
     json!({ "kind": kind, "x": x, "y": y, "pressure": 0.5, "shift": false, "alt": false, "cmd": false })
 }
 
+fn richiesta(id: &str, phase: &str, eventi: Vec<Value>, ingressi: Vec<Value>) -> DrawingGesture {
+    serde_json::from_value(json!({
+        "phase": phase, "tool": { "engine": { "id": id } }, "layer": null, "selection": [], "zoom": 1,
+        "snap": { "grid": null, "free": false }, "style": { "stroke": "#000000", "width": 2, "fill": null },
+        "events": eventi, "inputs": ingressi,
+    }))
+    .expect("il gesto si legge")
+}
+
 fn gesto(
     d: &mut Disegno,
     id: &str,
@@ -31,13 +40,8 @@ fn gesto(
     eventi: Vec<Value>,
     ingressi: Vec<Value>,
 ) -> DrawingOutcome {
-    let richiesta: DrawingGesture = serde_json::from_value(json!({
-        "phase": phase, "tool": { "engine": { "id": id } }, "layer": null, "selection": [], "zoom": 1,
-        "snap": { "grid": null, "free": false }, "style": { "stroke": "#000000", "width": 2, "fill": null },
-        "events": eventi, "inputs": ingressi,
-    }))
-    .expect("il gesto si legge");
-    d.gesto(richiesta).expect("il gesto")
+    d.gesto(richiesta(id, phase, eventi, ingressi))
+        .expect("il gesto")
 }
 
 /// Le operazioni di un clic in (x, y) con lo strumento `id`, poi «Ciao mondo» ed Esc.
@@ -111,4 +115,71 @@ fn un_clic_dentro_un_rettangolo_con_testo_in_area_fa_un_testo_di_punto() {
     let ops = clic_e_scrivi("areaType", 150.0, 125.0);
     assert_eq!(ops[0]["op"], "add", "{ops}");
     assert!(ops[0]["elem"]["attrs"].get("fub:wrap").is_none(), "{ops}");
+}
+
+#[test]
+fn un_passaggio_con_zoom_diverso_non_butta_il_testo_aperto() {
+    let mut d = Disegno::apri_con(&disegni_con_inter(), DISEGNO)
+        .expect("si apre")
+        .0;
+    let clic = gesto(
+        &mut d,
+        "type",
+        "preview",
+        vec![evento("down", 30.0, 220.0), evento("up", 30.0, 220.0)],
+        vec![],
+    );
+    assert_eq!(clic.refused, None, "{clic:?}");
+    assert!(
+        clic.state.as_ref().is_some_and(|s| s.wants_text),
+        "lo strumento vuole il testo"
+    );
+    let prima = gesto(
+        &mut d,
+        "type",
+        "preview",
+        vec![],
+        vec![json!({ "kind": "text", "text": "ciao" })],
+    );
+    assert_eq!(prima.refused, None, "{prima:?}");
+    let mut passaggio = richiesta("type", "preview", vec![evento("move", 40.0, 220.0)], vec![]);
+    passaggio.zoom = 2.0;
+    let mosso = d.gesto(passaggio).expect("il passaggio");
+    assert_eq!(mosso.refused, None, "{mosso:?}");
+    assert!(
+        mosso.state.as_ref().is_some_and(|s| s.wants_text),
+        "il testo resta aperto dopo lo zoom: {:?}",
+        mosso.state
+    );
+    let mut poi = richiesta(
+        "type",
+        "preview",
+        vec![],
+        vec![json!({ "kind": "text", "text": " mondo" })],
+    );
+    poi.zoom = 2.0;
+    let scritto = d.gesto(poi).expect("il testo dopo lo zoom");
+    assert_eq!(scritto.refused, None, "{scritto:?}");
+    let esc = json!({ "kind": "key", "key": "Escape", "code": "Escape", "pressed": true });
+    let mut chiudi = richiesta("type", "commit", vec![], vec![esc]);
+    chiudi.zoom = 2.0;
+    let fine = d.gesto(chiudi).expect("il commit");
+    assert_eq!(fine.refused, None, "{fine:?}");
+    let ops: Value = serde_json::from_str(&fine.ops.expect("le operazioni")).expect("json");
+    let aggiunte: Vec<&Value> = ops
+        .as_array()
+        .expect("elenco di operazioni")
+        .iter()
+        .filter(|o| o["op"] == "add")
+        .collect();
+    assert_eq!(aggiunte.len(), 1, "{ops}");
+    let testo = &aggiunte[0]["elem"];
+    assert_eq!(testo["tag"], "text", "{ops}");
+    let righe: Vec<&str> = testo["children"]
+        .as_array()
+        .expect("le righe")
+        .iter()
+        .filter_map(|r| r["text"].as_str())
+        .collect();
+    assert_eq!(righe, ["ciao mondo"], "{ops}");
 }

@@ -789,6 +789,22 @@ impl Lavoro<'_> {
         ] {
             scrivi_opacita(canale, opacita, velato, &mut attrs);
         }
+        use crate::mappa::{CanalePittura, PITTURE};
+        let contorno_nuovo = sb.is_none_or(|s| matches!(s.paint, Paint::None))
+            && sa.is_some_and(|s| !matches!(s.paint, Paint::None));
+        for (i, voce) in PITTURE.iter().enumerate() {
+            if voce.canale != CanalePittura::Contorno || voce.nome == "stroke-opacity" {
+                continue;
+            }
+            let copri = match attrs.get(voce.nome) {
+                Some(v) => v.is_null(),
+                None => contorno_nuovo && !e.pittura.ha(i),
+            };
+            if copri && voce.diverso_dal_predefinito(self.copia.mappa.pittura_dentro(e.genitore, i))
+            {
+                attrs.insert(voce.nome.into(), json!(voce.predefinito));
+            }
+        }
         Ok((attrs, nuove))
     }
 }

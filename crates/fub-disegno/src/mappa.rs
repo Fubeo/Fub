@@ -108,8 +108,9 @@ pub struct Elemento {
     /// o ereditate) non sono 1: un riempimento o un contorno che nasce
     /// pieno le deve coprire.
     pub velati: [bool; 2],
-    /// `fill-opacity` e `stroke-opacity` come sono scritte sull'elemento.
-    pub opacita: [Option<String>; 2],
+    /// Gli attributi di pittura ereditabili scritti sull'elemento (per i
+    /// contenitori anche i valori, [`Pittura`]).
+    pub pittura: Pittura,
     /// Gli attributi di una forma del formato, come sono nel file: la sua
     /// copia li porta con sé. Vuoto per ogni altro elemento.
     pub scritti: Vec<(String, String)>,
@@ -140,6 +141,161 @@ pub(crate) fn propria(attr: &[crate::apertura::Attributo]) -> Option<Affine> {
 /// genitore che ha `ereditati`.
 pub(crate) fn velati(valori: [Option<&str>; 2], ereditati: [bool; 2]) -> [bool; 2] {
     [0, 1].map(|i| valori[i].map_or(ereditati[i], |v| v.trim().parse() != Ok(1.0)))
+}
+
+/// A quale canale appartiene un attributo di pittura ereditabile: una foglia
+/// senza riempimento salta quelli del riempimento, e senza contorno quelli del
+/// contorno; `fill` e `stroke` stessi non si saltano mai.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CanalePittura {
+    Sempre,
+    Riempimento,
+    Contorno,
+}
+
+/// Un attributo di pittura ereditabile di SVG, col valore che vale quando
+/// nessuno lo scrive.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct AttributoPittura {
+    pub nome: &'static str,
+    pub predefinito: &'static str,
+    pub canale: CanalePittura,
+    /// Vero se due scritture con lo stesso valore numerico (`2` e `2.0`)
+    /// valgono uguali.
+    pub numerico: bool,
+}
+
+impl AttributoPittura {
+    /// Vero se `a` e `b` dicono lo stesso valore: uguali come testo, o come
+    /// numeri quando l'attributo è numerico (`2` e `2.0`).
+    pub(crate) fn uguali(&self, a: &str, b: &str) -> bool {
+        a == b
+            || (self.numerico
+                && match (a.parse::<f64>(), b.parse::<f64>()) {
+                    (Ok(x), Ok(y)) => x == y,
+                    _ => false,
+                })
+    }
+
+    /// Vero se `ereditato` ha un valore diverso da quello di serie di SVG.
+    pub(crate) fn diverso_dal_predefinito(&self, ereditato: Option<&str>) -> bool {
+        ereditato.is_some_and(|v| !self.uguali(v, self.predefinito))
+    }
+}
+
+/// Gli attributi di pittura ereditabili, col loro valore di serie in SVG.
+pub(crate) const PITTURE: [AttributoPittura; 11] = [
+    AttributoPittura {
+        nome: "fill",
+        predefinito: "black",
+        canale: CanalePittura::Sempre,
+        numerico: false,
+    },
+    AttributoPittura {
+        nome: "fill-opacity",
+        predefinito: "1",
+        canale: CanalePittura::Riempimento,
+        numerico: true,
+    },
+    AttributoPittura {
+        nome: "fill-rule",
+        predefinito: "nonzero",
+        canale: CanalePittura::Riempimento,
+        numerico: false,
+    },
+    AttributoPittura {
+        nome: "stroke",
+        predefinito: "none",
+        canale: CanalePittura::Sempre,
+        numerico: false,
+    },
+    AttributoPittura {
+        nome: "stroke-width",
+        predefinito: "1",
+        canale: CanalePittura::Contorno,
+        numerico: true,
+    },
+    AttributoPittura {
+        nome: "stroke-opacity",
+        predefinito: "1",
+        canale: CanalePittura::Contorno,
+        numerico: true,
+    },
+    AttributoPittura {
+        nome: "stroke-linecap",
+        predefinito: "butt",
+        canale: CanalePittura::Contorno,
+        numerico: false,
+    },
+    AttributoPittura {
+        nome: "stroke-linejoin",
+        predefinito: "miter",
+        canale: CanalePittura::Contorno,
+        numerico: false,
+    },
+    AttributoPittura {
+        nome: "stroke-miterlimit",
+        predefinito: "4",
+        canale: CanalePittura::Contorno,
+        numerico: true,
+    },
+    AttributoPittura {
+        nome: "stroke-dasharray",
+        predefinito: "none",
+        canale: CanalePittura::Contorno,
+        numerico: false,
+    },
+    AttributoPittura {
+        nome: "stroke-dashoffset",
+        predefinito: "0",
+        canale: CanalePittura::Contorno,
+        numerico: true,
+    },
+];
+
+/// Gli attributi di pittura ereditabili di un elemento: per ogni elemento quali
+/// scrive da sé, e per i contenitori (`svg`, `g`, `a`) anche i valori senza
+/// spazi ai bordi, che passano ai figli.
+#[derive(Clone, Debug, Default)]
+pub struct Pittura {
+    /// Un bit per voce di [`PITTURE`]: acceso se l'elemento scrive l'attributo.
+    scritti: u16,
+    /// I valori senza spazi ai bordi, solo per `svg`, `g` e `a`: le foglie
+    /// possono essere decine di migliaia e i loro valori non si leggono mai.
+    valori: Option<Box<[Option<String>; PITTURE.len()]>>,
+}
+
+impl Pittura {
+    /// Legge gli attributi di pittura dal tag `tag` con gli attributi `attr`.
+    pub(crate) fn di(tag: &str, attr: &[crate::apertura::Attributo]) -> Pittura {
+        let contenitore = matches!(tag, "svg" | "g" | "a");
+        let mut scritti = 0u16;
+        let mut valori: Option<Box<[Option<String>; PITTURE.len()]>> = None;
+        for (i, voce) in PITTURE.iter().enumerate() {
+            if let Some(v) = valore(attr, voce.nome) {
+                scritti |= 1u16 << i;
+                if contenitore {
+                    let lista =
+                        valori.get_or_insert_with(|| Box::new(std::array::from_fn(|_| None)));
+                    lista[i] = Some(v.trim().to_string());
+                }
+            }
+        }
+        Pittura { scritti, valori }
+    }
+
+    /// Vero se l'elemento scrive da sé l'attributo `indice` di [`PITTURE`].
+    pub(crate) fn ha(&self, indice: usize) -> bool {
+        self.scritti & (1u16 << indice) != 0
+    }
+
+    /// Il valore scritto sull'elemento per l'attributo `indice` di [`PITTURE`];
+    /// sempre `None` sulle foglie.
+    pub(crate) fn valore(&self, indice: usize) -> Option<&str> {
+        self.valori
+            .as_deref()
+            .and_then(|v| v.get(indice)?.as_deref())
+    }
 }
 
 /// L'id di un riferimento `url(#id)`.
@@ -278,6 +434,10 @@ pub struct Mappa {
     pub(crate) figli_della_radice: usize,
     /// Le ricette del file ([`crate::ricetta`]).
     pub(crate) ricette: crate::ricetta::Ricette,
+    /// Gli attributi di pittura scritti sulla radice `<svg>`.
+    pittura_radice: Pittura,
+    /// I contenitori con dentro qualcosa di estraneo che il motore non disegna.
+    pub(crate) estranei: Vec<Vec<usize>>,
 }
 
 impl Mappa {
@@ -358,20 +518,30 @@ impl Mappa {
             corpi: HashMap::new(),
             figli_della_radice: 0,
             ricette: Default::default(),
+            pittura_radice: Pittura::default(),
+            estranei: Vec::new(),
         }
     }
 
     /// Ciò che del file serve a rimettere un oggetto riscritto al suo posto e
-    /// non è un oggetto: i titoli, i figli della radice, i testi estranei
-    /// bloccati.
+    /// non è un oggetto: i titoli, i figli della radice, i contenitori con
+    /// estranei che il motore non disegna, i testi estranei bloccati.
     pub(crate) fn leggi_il_resto(&mut self, testo: &str, items: &[Item], doc: &mut Document) {
+        let mut coperti: Vec<&[usize]> = Vec::new();
         for item in items {
             let figli = match item {
+                Item::Root(r) => {
+                    if let Some((_, attr)) = attributi(testo, r.span.bytes[0]) {
+                        self.pittura_radice = Pittura::di("svg", &attr);
+                    }
+                    0
+                }
                 Item::Element(e) => {
                     let [da, a] = e.span.bytes;
                     let scritto = testo.get(da..a).unwrap_or("");
                     if let Some(id) = e.id.as_ref().filter(|id| self.ricette.applicata(id)) {
                         self.corpi.insert(id.clone(), scritto.to_string());
+                        coperti.push(e.path.as_slice());
                     }
                     if let Role::Title | Role::Desc = e.role {
                         if let Some((k, sopra)) = e.path.split_last() {
@@ -387,10 +557,21 @@ impl Mappa {
                     }
                     e.path.first().map_or(0, |k| k + 1)
                 }
-                Item::Foreign(f) if f.parent_path.as_ref().is_some_and(Vec::is_empty) => {
-                    f.elements[1]
-                }
-                _ => 0,
+                Item::Foreign(f) => match f.parent_path.as_deref() {
+                    Some([]) => f.elements[1],
+                    Some(p) => {
+                        // Un blocco dentro un elemento con ricetta applicata fa parte
+                        // del suo corpo espanso, che il motore ricostruisce dalla ricetta.
+                        if !coperti.iter().any(|c| p.starts_with(c)) {
+                            let [da, a] = f.span.bytes;
+                            if non_disegnato(testo.get(da..a).unwrap_or("")) {
+                                self.estranei.push(p.to_vec());
+                            }
+                        }
+                        0
+                    }
+                    None => 0,
+                },
             };
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
@@ -441,19 +622,18 @@ impl Mappa {
         }
     }
 
-    /// `fill-opacity` e `stroke-opacity` che il file dà a chi sta dentro l'elemento `i` e non ne
-    /// scrive di sue; `None` dove nessuno le scrive.
-    pub(crate) fn opacita_dentro(&self, i: usize) -> [Option<&str>; 2] {
-        [0, 1].map(|canale| {
-            let mut corrente = self.elementi.get(i);
-            while let Some(e) = corrente {
-                if let Some(v) = &e.opacita[canale] {
-                    return Some(v.trim());
-                }
-                corrente = e.genitore.and_then(|g| self.elementi.get(g));
+    /// Il valore dell'attributo `indice` di [`PITTURE`] che il file dà a chi sta
+    /// dentro l'elemento `dentro` (`None`: sotto la radice) e non lo scrive da sé;
+    /// alla cima vale ciò che è scritto sulla radice `<svg>`. `None` dove nessuno lo scrive.
+    pub(crate) fn pittura_dentro(&self, dentro: Option<usize>, indice: usize) -> Option<&str> {
+        let mut corrente = dentro.and_then(|i| self.elementi.get(i));
+        while let Some(e) = corrente {
+            if let Some(v) = e.pittura.valore(indice) {
+                return Some(v);
             }
-            None
-        })
+            corrente = e.genitore.and_then(|g| self.elementi.get(g));
+        }
+        self.pittura_radice.valore(indice)
     }
 
     /// Lega le facce e i bordi di ogni gruppo della Pittura dinamica agli
@@ -746,5 +926,221 @@ impl<'a> Posti<'a> {
             giu(l, None, i, &mut nodi);
         }
         Posti { nodi }
+    }
+}
+
+/// I tag SVG che il motore disegna e riscrive senza perdere niente, anche
+/// quando la scena li tiene estranei. Un `<use>` di un altro programma diventa
+/// le forme che mostra, con lo stesso aspetto.
+const DISEGNATI: [&str; 16] = [
+    "text", "tspan", "textPath", "g", "path", "rect", "circle", "ellipse", "line", "polyline",
+    "polygon", "image", "use", "svg", "title", "desc",
+];
+
+/// Il valore fra virgolette dell'attributo di nome esatto `nome` nel tag
+/// d'apertura `tag`, fuori dalle virgolette degli altri attributi (`Some("")`
+/// se dopo `=` non segue un valore fra virgolette).
+fn attributo<'a>(tag: &'a str, nome: &str) -> Option<&'a str> {
+    let b = tag.as_bytes();
+    let mut i = 0;
+    let mut virgolette = None;
+    let mut candidato: Option<(usize, usize)> = None;
+    let mut dopo_spazio = false;
+    while let Some(&c) = b.get(i) {
+        match (virgolette, c) {
+            (None, b'"' | b'\'') => {
+                virgolette = Some(c);
+                candidato = None;
+                dopo_spazio = false;
+            }
+            (Some(v), c) if c == v => virgolette = None,
+            (Some(_), _) => {}
+            (None, c) if c.is_ascii_whitespace() => {
+                dopo_spazio = true;
+            }
+            (None, b'=') => {
+                if let Some((da, a)) = candidato.take() {
+                    if tag.get(da..a) == Some(nome) {
+                        let mut j = i + 1;
+                        while b.get(j).is_some_and(u8::is_ascii_whitespace) {
+                            j += 1;
+                        }
+                        let Some(&q @ (b'"' | b'\'')) = b.get(j) else {
+                            return Some("");
+                        };
+                        let inizio = j + 1;
+                        let mut k = inizio;
+                        while let Some(&d) = b.get(k) {
+                            if d == q {
+                                return Some(tag.get(inizio..k).unwrap_or(""));
+                            }
+                            k += 1;
+                        }
+                        return Some("");
+                    }
+                }
+                dopo_spazio = false;
+            }
+            (None, b'/' | b'>') => {
+                candidato = None;
+                dopo_spazio = false;
+            }
+            (None, _) => {
+                if dopo_spazio {
+                    candidato = Some((i, i + 1));
+                    dopo_spazio = false;
+                } else if let Some((_, a)) = &mut candidato {
+                    *a = i + 1;
+                }
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Vero se `blocco` contiene un tag d'apertura che il motore non riscrive
+/// senza perdite (un tag fuori da [`DISEGNATI`], l'attributo `filter`, o
+/// `filter` dichiarato in `style`).
+fn non_disegnato(blocco: &str) -> bool {
+    let b = blocco.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        let Some(rel) = blocco.get(i..).and_then(|s| s.find('<')) else {
+            return false;
+        };
+        i += rel;
+        let resto = blocco.get(i..).unwrap_or("");
+        if let Some(dopo) = resto.strip_prefix("<!--") {
+            let Some(fine) = dopo.find("-->") else {
+                return false;
+            };
+            i += "<!--".len() + fine + "-->".len();
+            continue;
+        }
+        if let Some(dopo) = resto.strip_prefix("<![CDATA[") {
+            let Some(fine) = dopo.find("]]>") else {
+                return false;
+            };
+            i += "<![CDATA[".len() + fine + "]]>".len();
+            continue;
+        }
+        if let Some(dopo) = resto.strip_prefix("<?") {
+            let Some(fine) = dopo.find("?>") else {
+                return false;
+            };
+            i += "<?".len() + fine + "?>".len();
+            continue;
+        }
+        if resto.starts_with("</") {
+            let Some(fine) = resto.find('>') else {
+                return false;
+            };
+            i += fine + 1;
+            continue;
+        }
+        let inizio = i + 1;
+        let mut fine = inizio;
+        while let Some(&c) = b.get(fine) {
+            if c.is_ascii_whitespace() || c == b'/' || c == b'>' {
+                break;
+            }
+            fine += 1;
+        }
+        let nome = blocco.get(inizio..fine).unwrap_or("");
+        if !nome.is_empty() && !DISEGNATI.contains(&nome) {
+            return true;
+        }
+        let mut j = fine;
+        let mut virgolette = None;
+        let chiuso = loop {
+            let Some(&c) = b.get(j) else {
+                break None;
+            };
+            match (virgolette, c) {
+                (None, b'"' | b'\'') => virgolette = Some(c),
+                (Some(v), c) if c == v => virgolette = None,
+                (None, b'>') => break Some(j),
+                _ => {}
+            }
+            j += 1;
+        };
+        let Some(fine_tag) = chiuso else {
+            return false;
+        };
+        let tag = blocco.get(i..=fine_tag).unwrap_or("");
+        if attributo(tag, "filter").is_some()
+            || attributo(tag, "style").is_some_and(|s| crate::perdite::dichiara(s, "filter"))
+        {
+            return true;
+        }
+        i = fine_tag + 1;
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::non_disegnato;
+
+    #[test]
+    fn non_disegnato_salta_commenti_cdata_e_virgolette() {
+        // Un `>` dentro un attributo fra virgolette non chiude il tag.
+        assert!(!non_disegnato(
+            r#"<rect data-a="x>y<foreignObject/>" data-b='u>v'/>"#
+        ));
+        assert!(non_disegnato(r#"<rect data-a="x>y"/><foreignObject/>"#));
+        // Un tag estraneo nominato solo in un commento o in CDATA non conta.
+        assert!(!non_disegnato("<!-- <foreignObject/> -->"));
+        assert!(!non_disegnato("<![CDATA[<foreignObject/>]]>"));
+        assert!(!non_disegnato("<?app <foreignObject/> ?>"));
+        // Elementi disegnati dal motore.
+        assert!(!non_disegnato("<text><tspan>a</tspan></text>"));
+        // Tag con prefisso o maiuscole diverse.
+        assert!(non_disegnato(
+            r#"<altro:nota xmlns:altro="https://esempio.it/altro">x</altro:nota>"#
+        ));
+        assert!(non_disegnato("<RECT/>"));
+        // Costrutti non chiusi: mai un panico.
+        assert!(non_disegnato("<foreignObject"));
+        assert!(!non_disegnato("<!-- <foreignObject/>"));
+    }
+
+    #[test]
+    fn non_disegnato_vede_attributo_filter() {
+        assert!(non_disegnato(r#"<rect x="0" filter="blur(2px)"/>"#));
+        assert!(non_disegnato(r#"<rect x="0" filter = "url(#f)"/>"#));
+        assert!(!non_disegnato(r#"<rect fub:filter="x" data-filter="y"/>"#));
+    }
+
+    #[test]
+    fn non_disegnato_ignora_filter_nei_valori() {
+        assert!(!non_disegnato(
+            r#"<rect data-nota="filter=no" data-altro=' filter="no"'/>"#
+        ));
+    }
+
+    #[test]
+    fn non_disegnato_vede_filter_nello_stile() {
+        assert!(non_disegnato(
+            r#"<rect style="fill:#f00; filter:url(#f)"/>"#
+        ));
+        assert!(non_disegnato(r#"<rect style='filter: blur(2px)'/>"#));
+        assert!(non_disegnato(r#"<rect style = "filter:url(#f)"/>"#));
+        assert!(!non_disegnato(r#"<rect style="fill:#f00"/>"#));
+        assert!(!non_disegnato(r#"<rect style="filter:none"/>"#));
+        assert!(!non_disegnato(
+            r#"<rect style="backdrop-filter:blur(2px)"/>"#
+        ));
+        assert!(!non_disegnato(r#"<rect data-style="filter:url(#f)"/>"#));
+    }
+
+    #[test]
+    fn non_disegnato_non_va_in_panico_su_stile_tronco_o_accenti() {
+        let _ = non_disegnato("<rect style=");
+        let _ = non_disegnato(r#"<rect style="filter:url(#f)"#);
+        let _ = super::attributo("<rect style=", "style");
+        let _ = super::attributo(r#"<rect style="filter:url(#f)"#, "style");
+        assert!(non_disegnato(r#"<rect style="è; filter:url(#f)"/>"#));
     }
 }
