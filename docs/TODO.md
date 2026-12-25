@@ -5,6 +5,7 @@
 - Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
 - Motore del disegno: quattro casi in cui una modifica perde aspetto o tratti (gruppi, Penna e Testo tra due clic, maglia dopo Annulla)
 - Esportazione PDF: titoli e diagrammi Mermaid resi come nella nota
+- Note: un titolo rinominato non rompe più le tabelle che lo collegano, e l'id di un blocco non rompe il codice dentro un elenco
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
