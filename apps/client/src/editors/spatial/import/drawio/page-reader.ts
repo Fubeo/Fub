@@ -133,24 +133,32 @@ export class PageReader {
 
   read(): { readonly layers: Layer[] } {
     const roots = this.cells.filter((cell) => cell.parent === null || !this.byId.has(cell.parent));
+    // Una radice che non disegna ha per figli i livelli e, in certi file,
+    // forme o archi messi direttamente sotto di lei; una radice che disegna
+    // vale come loro. Si leggono nell'ordine del file, che è l'ordine di
+    // disegno: le celle fuori da un livello vanno in un livello senza nome,
+    // e ogni livello vero lo chiude, così ciò che sta sopra e ciò che sta
+    // sotto non si scambiano.
+    const top = roots.flatMap((root) => (root.vertex || root.edge ? [root] : (this.children.get(root.id) ?? [])));
     const layers: Layer[] = [];
-    for (const root of roots) {
-      // Una radice coi livelli, come la scrive draw.io; o celle senza
-      // livello, che vanno nel primo.
-      const below = this.children.get(root.id) ?? [];
-      if (!root.vertex && !root.edge && below.length > 0 && below.every((cell) => !cell.vertex && !cell.edge)) {
-        for (const layer of below) {
-          layers.push({
-            name: layer.value.trim(),
-            hidden: !layer.visible,
-            locked: on(layer.style, "locked"),
-            nodes: this.nodesIn(layer.id, null),
-          });
+    let open: Node[] | null = null;
+    for (const cell of top) {
+      if (!cell.vertex && !cell.edge) {
+        open = null;
+        layers.push({
+          name: cell.value.trim(),
+          hidden: !cell.visible,
+          locked: on(cell.style, "locked"),
+          nodes: this.nodesIn(cell.id, null),
+        });
+      } else {
+        const nodes = this.cell(cell, null);
+        if (nodes.length === 0) continue;
+        if (open === null) {
+          open = [];
+          layers.push({ name: "", hidden: false, locked: false, nodes: open });
         }
-      } else if (root.vertex || root.edge) {
-        const nodes = this.cell(root, null);
-        if (layers.length === 0) layers.push({ name: "", hidden: false, locked: false, nodes: [] });
-        (layers[0]!.nodes as Node[]).push(...nodes);
+        open.push(...nodes);
       }
     }
     return { layers };

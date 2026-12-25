@@ -128,6 +128,7 @@ il carattere a larghezza fissa.
 | --- | --- |
 | pagine | [tavole](drawing-boards.md), l'una accanto all'altra; una pagina sola resta il foglio |
 | livelli | [livelli](drawing-layers.md) |
+| forme e archi fuori da un livello | un livello senza nome, nello stesso ordine di disegno |
 | rettangolo, ellisse, rombo, forme dei diagrammi di flusso | la stessa forma, dalla raccolta quando c'è |
 | triangolo, esagono, parallelogramma e le altre forme fatte di lati | un contorno uguale |
 | testo della cella, in HTML o no | l'etichetta della forma quando sta in mezzo, altrimenti un testo dove lo mette draw.io, in un gruppo con la forma; grassetto, corsivo, sottolineato, barrato, colori, corpi, elenchi e tabelle restano |
