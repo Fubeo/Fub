@@ -281,6 +281,62 @@ fn pdf_export_un_profilo_futuro_vale_per_cio_che_si_conosce() {
     )
     .expect("la copia sì");
     assert_eq!(effetto(&esito).1["name"], "Copia");
+    let copia_id = effetto(&esito).1["id"].as_str().unwrap().to_owned();
+    // La copia nasce con la versione di oggi, così si rinomina; l'originale resta.
+    invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_RENAME,
+        json!({ "id": copia_id, "name": "Copia rinominata" }),
+    )
+    .expect("la copia di un profilo futuro si rinomina");
+    let copia = profile::leggi(&host, &IdProfilo(copia_id)).unwrap();
+    assert_eq!(copia.versione, VERSIONE_PROFILO);
+    assert_eq!(copia.nome, "Copia rinominata");
+    assert_eq!(copia.altro.get("rilegatura"), Some(&json!("a spirale")));
+    assert_eq!(
+        host.data_read("profili/futuro.json").unwrap().as_deref(),
+        Some(&br#"{"versione": 9, "nome": "Futuro", "rilegatura": "a spirale"}"#[..])
+    );
+}
+
+#[test]
+fn pdf_export_un_profilo_nuovo_da_uno_futuro_nasce_con_la_versione_di_oggi() {
+    let p = fornitore();
+    let mut host = vault_con_tipo();
+    let esito = invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_SAVE,
+        json!({
+            "profile": r#"{"versione": 9, "nome": "Nuovo", "rilegatura": "a spirale"}"#,
+        }),
+    )
+    .expect("il profilo nuovo si salva");
+    let id = effetto(&esito).1["id"].as_str().unwrap().to_owned();
+    let salvato = profile::leggi(&host, &IdProfilo(id.clone())).unwrap();
+    assert_eq!(salvato.versione, VERSIONE_PROFILO);
+    assert_eq!(salvato.altro.get("rilegatura"), Some(&json!("a spirale")));
+
+    invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_RENAME,
+        json!({ "id": id, "name": "Nuovo rinominato" }),
+    )
+    .expect("il profilo nuovo si rinomina");
+
+    let aggiornato = profile::leggi(&host, &IdProfilo(id.clone())).unwrap();
+    invoca(
+        &p,
+        &mut host,
+        PDF_PROFILE_SAVE,
+        json!({
+            "id": id,
+            "profile": serde_json::to_string(&aggiornato).unwrap(),
+        }),
+    )
+    .expect("il profilo nuovo si risalva sopra sé stesso");
 }
 
 #[test]
