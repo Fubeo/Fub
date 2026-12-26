@@ -1,6 +1,8 @@
 //! `IndexProvider` per `SearchIndex` e `SearchSettings`, l'handler che
 //! rinfresca i pesi quando cambiano le impostazioni.
 
+use std::collections::HashSet;
+
 use super::*;
 
 impl IndexProvider for SearchIndex {
@@ -55,6 +57,16 @@ impl IndexProvider for SearchIndex {
     ///   documenti, ma un provider che ci contasse leggerebbe il contratto più
     ///   stretto di com'è scritto.
     fn up_to_date(&self, entries: &[VaultEntry]) -> Vec<DocId> {
+        // Copia gli id rifiutati prima di prendere `announced`: mai due lock
+        // insieme. Le note rifiutate non vanno date per aggiornate, ma la loro
+        // revisione resta dichiarata in `announced` per la consegna seguente.
+        let refused: HashSet<DocId> = self
+            .refused
+            .lock()
+            .expect("mutex")
+            .iter()
+            .cloned()
+            .collect();
         let mut announced = self.announced.lock().expect("mutex");
         let mut current = Vec::new();
         for entry in entries {
@@ -79,7 +91,8 @@ impl IndexProvider for SearchIndex {
             else {
                 continue;
             };
-            if self.sources.get(&entry.id) == Some(revision)
+            if !refused.contains(&entry.id)
+                && self.sources.get(&entry.id) == Some(revision)
                 && self.fingerprints.contains_key(&entry.id)
             {
                 current.push(entry.id.clone());
@@ -113,6 +126,7 @@ impl IndexProvider for SearchIndex {
     /// Adesso la stessa riga produce un [`IndexLoss`] che nomina il documento,
     /// e il ripiego resta: si riprova alla riapertura **e** lo si dice adesso.
     fn on_documents_indexed(&mut self, docs: &[DocumentModel]) -> Vec<IndexLoss> {
+        self.forget_refused();
         let mut lost = Vec::new();
         for doc in docs {
             let print = fingerprint(doc);
@@ -179,20 +193,27 @@ impl IndexProvider for SearchIndex {
         // Rifiutato il lotto, sono perduti tutti i documenti che c'erano
         // dentro, anche quelli di una chiamata di prima: il kernel accetta le
         // perdite per id, e un id che non dichiarassimo qui resterebbe con
-        // un'impronta che dice «ce l'ho».
+        // un'impronta che dice «ce l'ho». Gli id vanno anche in `refused`
+        // perché il passo successivo cancelli eventuali versioni vecchie
+        // rimaste in tantivy.
         if let Some((ids, and)) = refused {
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = HashSet::new();
+            let mut retry = Vec::new();
             for id in ids {
                 if !seen.insert(id.clone()) {
                     continue;
                 }
                 self.forget(&id);
+                retry.push(id.clone());
                 lost.push(IndexLoss::new(
                     id,
                     PluginError::Internal(
                         format!("l'indice di ricerca ha rifiutato il documento: {and}").into(),
                     ),
                 ));
+            }
+            if !retry.is_empty() {
+                self.refused.lock().expect("mutex").extend(retry);
             }
         }
         lost
@@ -203,6 +224,7 @@ impl IndexProvider for SearchIndex {
     /// sparito dal vault — chi cerca lo trova e lo apre, e trova un file che
     /// non c'è.
     fn on_documents_removed(&mut self, ids: &[DocId]) -> Vec<IndexLoss> {
+        self.forget_refused();
         let mut lost = Vec::new();
         for id in ids {
             self.sources.remove(id);
@@ -233,6 +255,7 @@ impl IndexProvider for SearchIndex {
     }
 
     fn reconcile(&mut self, ids: &[DocId]) -> Vec<IndexLoss> {
+        self.forget_refused();
         // Fine del giro d'apertura: le consegne che la domanda annunciava sono
         // arrivate tutte, e ciò che resta dichiarato è di un documento che non
         // è arrivato — un parse fallito, un file sparito fra la scansione e la
@@ -287,6 +310,7 @@ impl IndexProvider for SearchIndex {
     }
 
     fn flush(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError> {
+        self.forget_refused();
         self.commit()?;
         self.persist(host)
     }
@@ -305,6 +329,7 @@ impl IndexProvider for SearchIndex {
     /// rifarli qui non costa niente (`dirty` è spento, il manifest cita
     /// l'opstamp corrente) e copre chi chiama `close` da solo.
     fn close(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError> {
+        self.forget_refused();
         self.commit()?;
         self.persist(host)?;
         let Some(writer) = self.writer.lock().expect("mutex").take() else {
