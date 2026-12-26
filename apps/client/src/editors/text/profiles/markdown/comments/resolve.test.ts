@@ -91,6 +91,31 @@ describe("Svuota i risolti", () => {
     const state = stateOf(doc);
     expect(state.update({ changes: clearArchiveChanges(state.doc)! }).state.doc.toString()).toBe("Prima.\n\n\nDopo.\n");
   });
+  it("due gruppi d'archivio separati in fondo alla nota se ne vanno senza sovrapporsi", () => {
+    const a = `%%fub:risolto ${WHEN}: primo%%\n%%> @A: uno%%`;
+    const b = `%%fub:risolto ${WHEN}: secondo%%\n%%> @B: due%%`;
+    const clear = (doc: string): string => {
+      const state = stateOf(doc);
+      return state.update({ changes: clearArchiveChanges(state.doc)! }).state.doc.toString();
+    };
+    expect(clear(`testo\n\n${a}\n\n${b}`)).toBe("testo");
+    expect(clear(`testo\n\n${a}\n\n${b}\n`)).toBe("testo\n");
+    expect(clear(`testo\n\n${a}\n\n\n\n${b}`)).toBe("testo");
+    expect(clear(`${a}\n\n${b}`)).toBe("");
+  });
+  it("un gruppo in mezzo e uno in fondo: il primo fa il taglio in mezzo, il secondo chiude la nota", () => {
+    const a = `%%fub:risolto ${WHEN}: primo%%\n%%> @A: uno%%`;
+    const b = `%%fub:risolto ${WHEN}: secondo%%\n%%> @B: due%%`;
+    const state = stateOf(`uno\n\n${a}\n\ndue\n\n${b}`);
+    expect(state.update({ changes: clearArchiveChanges(state.doc)! }).state.doc.toString()).toBe("uno\n\n\ndue");
+  });
+  it("un solo gruppo in fondo alla nota, con e senza a capo finale", () => {
+    const a = `%%fub:risolto ${WHEN}: primo%%\n%%> @A: uno%%`;
+    const without = stateOf(`testo\n\n${a}`);
+    expect(without.update({ changes: clearArchiveChanges(without.doc)! }).state.doc.toString()).toBe("testo");
+    const withNewline = stateOf(`testo\n\n${a}\n`);
+    expect(withNewline.update({ changes: clearArchiveChanges(withNewline.doc)! }).state.doc.toString()).toBe("testo\n");
+  });
   it("un archivio mostrato come esempio in un blocco di codice è codice: non si legge, non si nasconde e non si svuota", () => {
     const example = "%%fub:risolto 2026-11-16 14:02: q%%\n%%> @A: m%%";
     for (const code of [`\`\`\`\n${example}\n\`\`\``, `~~~md\n\n${example}\n~~~`, `<pre>\n${example}\n</pre>`]) {
