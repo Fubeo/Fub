@@ -180,3 +180,80 @@ fn a_heading_of_a_note_written_by_name_is_renamed() {
         "# Nota\n\n## Piano finale ##\n\nVedi [[#Piano finale]].\n\n## Altro\n"
     );
 }
+
+#[test]
+fn a_link_in_a_table_keeps_its_escaped_pipe() {
+    const NOTA_T: &str = "\
+        # Nota\n\n## Piano iniziale\n\n\
+        | a | b |\n| --- | --- |\n\
+        | [[#Piano iniziale\\|qui]] | x |\n";
+    const A_T: &str = "\
+        | a | b |\n| --- | --- |\n\
+        | [[Nota#Piano iniziale\\|piano]] | ![[Nota#Piano iniziale \\|p]] |\n\
+        | [[Nota#Piano iniziale]] | y |\n";
+
+    let vault = Vault::new();
+    vault.put("Nota.md", NOTA_T);
+    vault.put("a.md", A_T);
+    let mut ws = vault.open();
+    let args = serde_json::json!({"doc": "Nota.md", "heading": "Piano iniziale", "new_heading": "Piano finale"});
+
+    let done = ws
+        .invoke_command(HEADING_RENAME, args, InvokeMode::Apply, Actor::User)
+        .unwrap();
+    assert!(done.partial.is_none(), "{:?}", done.partial);
+    assert_eq!(
+        vault.read("Nota.md"),
+        NOTA_T.replace("Piano iniziale", "Piano finale")
+    );
+    assert_eq!(
+        vault.read("a.md"),
+        A_T.replace("Piano iniziale", "Piano finale")
+    );
+
+    for step in done.undo.unwrap().steps {
+        let UndoStep::Edit(planned) = step else {
+            panic!("un edit inverso")
+        };
+        ws.apply_edit(&planned.doc, planned.edit).unwrap();
+    }
+    assert_eq!(vault.read("Nota.md"), NOTA_T);
+    assert_eq!(vault.read("a.md"), A_T);
+}
+
+#[test]
+fn a_trailing_backslash_leaves_an_escaped_pipe_link_untouched() {
+    const NOTA_T: &str = "\
+        # Nota\n\n## Piano iniziale\n\n\
+        | a | b |\n| --- | --- |\n\
+        | [[#Piano iniziale\\|qui]] | x |\n";
+    const A_T: &str = "\
+        | a | b |\n| --- | --- |\n\
+        | [[Nota#Piano iniziale\\|piano]] | ![[Nota#Piano iniziale \\|p]] |\n\
+        | [[Nota#Piano iniziale]] | y |\n";
+
+    let vault = Vault::new();
+    vault.put("Nota.md", NOTA_T);
+    vault.put("a.md", A_T);
+    let mut ws = vault.open();
+    let args = serde_json::json!({"doc": "Nota.md", "heading": "Piano iniziale", "new_heading": "Piano\\"});
+
+    let done = ws
+        .invoke_command(HEADING_RENAME, args, InvokeMode::Apply, Actor::User)
+        .unwrap();
+    assert!(done.partial.is_none(), "{:?}", done.partial);
+    assert_eq!(
+        vault.read("Nota.md"),
+        "\
+        # Nota\n\n## Piano\\\n\n\
+        | a | b |\n| --- | --- |\n\
+        | [[#Piano iniziale\\|qui]] | x |\n"
+    );
+    assert_eq!(
+        vault.read("a.md"),
+        "\
+        | a | b |\n| --- | --- |\n\
+        | [[Nota#Piano iniziale\\|piano]] | ![[Nota#Piano\\ \\|p]] |\n\
+        | [[Nota#Piano\\]] | y |\n"
+    );
+}

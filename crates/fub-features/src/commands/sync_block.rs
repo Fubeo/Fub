@@ -19,9 +19,9 @@
 //! cambiata e non si scrive niente.
 
 use super::move_block::{
-    blocks_in, caret_range, eol_of, fresh_id, given_bytes, insertion, is_item, read, reference,
-    request_of, IdPlace, Read, E_BLOCK_CHANGED, E_BLOCK_DIRTY, E_BLOCK_NOT_FOUND, E_BLOCK_NO_CARET,
-    E_BLOCK_RANGE,
+    blocks_in, caret_range, end_of_lines, eol_of, fresh_id, given_bytes, insertion, read,
+    reference, request_of, IdPlace, Read, E_BLOCK_CHANGED, E_BLOCK_DIRTY, E_BLOCK_NOT_FOUND,
+    E_BLOCK_NO_CARET, E_BLOCK_NO_TEXT, E_BLOCK_RANGE,
 };
 use super::*;
 use crate::source_lines::{line_range, with_own_id};
@@ -200,17 +200,11 @@ fn plan_sync(
     asked_id: Option<String>,
     target: Option<&(DocId, Read)>,
 ) -> Result<Planned, PluginError> {
-    let (count, place) = blocks_in(&from.model.body, start, end);
-    if count != 1 {
+    let touched = blocks_in(&from.source, &from.model.body, start, end);
+    if touched.count != 1 {
         return Err(PluginError::BadArgs(Text::key(E_SYNC_MANY)));
     }
-    let own = from
-        .model
-        .anchors
-        .iter()
-        .find(|anchor| anchor.marker.start >= start && anchor.marker.end <= end)
-        .map(|anchor| anchor.id.clone());
-    let (id, id_edit) = match (own, asked_id) {
+    let (id, id_edit) = match (touched.own_id, asked_id) {
         (Some(own), Some(asked)) if own != canonical(&asked) => {
             // Chi chiama ha letto un altro blocco, o un'altra versione di
             // questo: il riferimento che scriverebbe non porterebbe qui.
@@ -233,16 +227,22 @@ fn plan_sync(
                     ],
                 )));
             }
-            let edit = id_insertion(&from.source, start, end, place, &asked);
+            if touched.place == Some(IdPlace::Nowhere) {
+                return Err(PluginError::BadArgs(Text::key(E_BLOCK_NO_TEXT)));
+            }
+            let edit = id_insertion(&from.source, start, end, touched.place, &asked);
             (asked, Some(edit))
         }
         (None, None) => {
+            if touched.place == Some(IdPlace::Nowhere) {
+                return Err(PluginError::BadArgs(Text::key(E_BLOCK_NO_TEXT)));
+            }
             let mut sources = vec![from.source.as_str()];
             if let Some((_, to)) = target {
                 sources.push(to.source.as_str());
             }
             let id = fresh_id(host, &sources)?;
-            let edit = id_insertion(&from.source, start, end, place, &id);
+            let edit = id_insertion(&from.source, start, end, touched.place, &id);
             (id, Some(edit))
         }
     };
@@ -285,8 +285,8 @@ fn canonical(id: &str) -> String {
 }
 
 /// La modifica che scrive `^id` dove il kernel lo legge, toccando soltanto
-/// quel punto: in coda all'ultima riga (testo, titolo), in coda alla prima
-/// frase di una voce (prima dei figli), o su una riga sua dopo una riga vuota
+/// quel punto: in coda all'ultima riga (testo, titolo), in coda alle prime
+/// `lines` righe del testo di una voce, o su una riga sua dopo una riga vuota
 /// (codice, tabella, citazione…). È la regola di `blocks/anchor.ts` nel client
 /// e di «Sposta in…».
 fn id_insertion(
@@ -299,7 +299,7 @@ fn id_insertion(
     let body = &source[start..end];
     let marker = format!("^{id}");
     match place.unwrap_or(IdPlace::OwnLine) {
-        IdPlace::OwnLine => {
+        IdPlace::OwnLine | IdPlace::Nowhere => {
             let eol = eol_of(source);
             // Attaccato alla riga dopo aprirebbe il suo paragrafo.
             let below = source[end..].split_inclusive('\n').nth(1);
@@ -314,19 +314,8 @@ fn id_insertion(
             let at = start + body.trim_end().len();
             TextEdit::insert(at, format!(" {marker}"))
         }
-        IdPlace::Item => {
-            // La prima frase della voce: le righe fino a una vuota o a una
-            // voce figlia.
-            let mut sentence_end = 0;
-            let mut offset = 0;
-            for (n, line) in body.split('\n').enumerate() {
-                if n > 0 && (line.trim().is_empty() || is_item(line)) {
-                    break;
-                }
-                sentence_end = offset + line.trim_end().len();
-                offset += line.len() + 1;
-            }
-            TextEdit::insert(start + sentence_end, format!(" {marker}"))
+        IdPlace::Item { lines } => {
+            TextEdit::insert(start + end_of_lines(body, lines), format!(" {marker}"))
         }
     }
 }

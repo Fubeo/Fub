@@ -475,3 +475,150 @@ fn the_caret_finds_an_indented_block_and_the_one_after_the_bom() {
         assert_eq!(text(&host, "Riunione.md"), source);
     }
 }
+
+/// L'id di una voce va in coda al suo testo, prima di recinti, citazioni o
+/// voci figlie, senza confondersi con l'id di una figlia e tenendo i `\r\n`.
+#[test]
+fn the_id_of_an_item_stays_on_its_own_text() {
+    for (source, block, expected) in [
+        (
+            "- Una voce\n  ```\n  codice\n  ```\n\nDopo.\n",
+            "- Una voce\n  ```\n  codice\n  ```",
+            "- Una voce ^voce\n  ```\n  codice\n  ```\n\nDopo.\n",
+        ),
+        (
+            "- Una voce\n  su due righe\n  > citazione\n",
+            "- Una voce\n  su due righe\n  > citazione",
+            "- Una voce\n  su due righe ^voce\n  > citazione\n",
+        ),
+        (
+            "- madre\n  - figlia ^abc\n",
+            "- madre\n  - figlia ^abc",
+            "- madre ^voce\n  - figlia ^abc\n",
+        ),
+        (
+            "- Una voce\r\n  ```\r\n  codice\r\n  ```\r\n",
+            "- Una voce\r\n  ```\r\n  codice\r\n  ```",
+            "- Una voce ^voce\r\n  ```\r\n  codice\r\n  ```\r\n",
+        ),
+    ] {
+        let mut host = vault(&[("Riunione.md", source)]);
+        apply(
+            &mut host,
+            json!({ "doc": "Riunione.md", "at": at(source, block), "text": block, "id": "voce" }),
+        );
+        assert_eq!(text(&host, "Riunione.md"), expected, "{source:?}");
+    }
+}
+
+/// Una voce che comincia senza testo non può portare un id: il comando si
+/// ferma e la nota resta intatta.
+#[test]
+fn an_item_without_text_takes_no_id() {
+    let source = "- ```\n  codice\n  ```\n";
+    let block = "- ```\n  codice\n  ```";
+    let mut host = vault(&[("Riunione.md", source)]);
+    let error = invoke(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, block), "text": block, "id": "voce" }),
+        InvokeMode::Apply,
+    )
+    .expect_err("la voce non ha testo");
+    let PluginError::BadArgs(Text::Message(message)) = &error else {
+        panic!("atteso BadArgs, arrivato {error:?}");
+    };
+    assert_eq!(message.key, E_BLOCK_NO_TEXT);
+    assert_eq!(text(&host, "Riunione.md"), source);
+}
+
+/// Una voce annidata usa il proprio id e il proprio posto: non prende quelli
+/// della voce madre, né lascia un id su una figlia che comincia senza testo.
+#[test]
+fn the_id_of_a_nested_item_is_its_own() {
+    let source = "- uno ^padre\n  - figlio\n";
+    let child = "  - figlio";
+    let id = the_fresh_id(&vault(&[]), &[source]);
+    let mut host = vault(&[("Riunione.md", source)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, child), "text": child }),
+    );
+    assert_eq!(
+        text(&host, "Riunione.md"),
+        format!("- uno ^padre\n  - figlio ^{id}\n")
+    );
+
+    let source = "- uno\n  - figlio ^abc\n";
+    let child = "  - figlio ^abc";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, child), "text": child, "to": "Progetto.md" }),
+    );
+    assert_eq!(text(&host, "Riunione.md"), source);
+    assert_eq!(
+        text(&host, "Progetto.md"),
+        format!("{DEST}\n![[Riunione#^abc]]\n")
+    );
+
+    let source = "- uno\n  - figlio\n    con seguito\n";
+    let child = "  - figlio\n    con seguito";
+    let id = the_fresh_id(&vault(&[]), &[source]);
+    let mut host = vault(&[("Riunione.md", source)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, child), "text": child }),
+    );
+    assert_eq!(
+        text(&host, "Riunione.md"),
+        format!("- uno\n  - figlio\n    con seguito ^{id}\n")
+    );
+
+    let source = "- ```\n  codice\n  ```\n  - figlio\n";
+    let child = "  - figlio";
+    let id = the_fresh_id(&vault(&[]), &[source]);
+    let mut host = vault(&[("Riunione.md", source)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, child), "text": child }),
+    );
+    assert_eq!(
+        text(&host, "Riunione.md"),
+        format!("- ```\n  codice\n  ```\n  - figlio ^{id}\n")
+    );
+
+    let source = "- uno\n  - ```\n    codice\n    ```\n";
+    let child = "  - ```\n    codice\n    ```";
+    let mut host = vault(&[("Riunione.md", source)]);
+    let error = invoke(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, child), "text": child }),
+        InvokeMode::Apply,
+    )
+    .expect_err("la voce figlia non ha testo");
+    let PluginError::BadArgs(Text::Message(message)) = &error else {
+        panic!("atteso BadArgs, arrivato {error:?}");
+    };
+    assert_eq!(message.key, E_BLOCK_NO_TEXT);
+    assert_eq!(text(&host, "Riunione.md"), source);
+}
+
+/// L'id su una riga sua sotto un titolo o sotto un elenco di una voce sola è
+/// già il loro: si riusa quello e nella nota non se ne scrive un secondo.
+#[test]
+fn the_id_below_a_heading_or_a_single_item_is_reused() {
+    for block in ["# Titolo", "- sola"] {
+        let source = format!("Prima.\n\n{block}\n\n^mio\n\nDopo.\n");
+        let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+        apply(
+            &mut host,
+            json!({ "doc": "Riunione.md", "at": at(&source, block), "text": block, "to": "Progetto.md" }),
+        );
+        assert_eq!(text(&host, "Riunione.md"), source, "{block}: un id solo");
+        assert_eq!(
+            text(&host, "Progetto.md"),
+            format!("{DEST}\n![[Riunione#^mio]]\n"),
+            "{block}: usa l'id che c'è già"
+        );
+    }
+}

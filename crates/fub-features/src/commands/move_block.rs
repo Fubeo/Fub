@@ -37,7 +37,7 @@ use crate::source_lines::{
 
 use fub_abi::command::{AppliedPlan, Choice, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
-use fub_abi::model::{canonical_anchor, heading_slug, Heading, LinkTarget};
+use fub_abi::model::{canonical_anchor, heading_slug, Heading, LinkTarget, ListItem};
 use fub_abi::traits::{Page, ResolvedRef};
 
 /// Il blocco non lascia niente al suo posto.
@@ -71,6 +71,7 @@ pub(super) const E_BLOCK_HEADING: &str = "err.block_move.heading";
 pub(super) const E_BLOCK_INSIDE: &str = "err.block_move.inside";
 pub(super) const E_BLOCK_THERE: &str = "err.block_move.there";
 pub(super) const E_BLOCK_EMBED_MANY: &str = "err.block_move.embed_many";
+pub(super) const E_BLOCK_NO_TEXT: &str = "err.block_move.no_text";
 pub(super) const E_BLOCK_LEAVE: &str = "err.block_move.leave";
 pub(super) const E_BLOCK_NO_ID: &str = "err.block_move.no_id";
 pub(super) const P_BLOCK_MOVE: &str = "plan.block_move";
@@ -287,16 +288,73 @@ fn item_at(source: &str, block: &Block, at: usize) -> Option<Span> {
         .rfind(|span| holds_caret(source, *span, at))
 }
 
-/// Quanti blocchi di primo livello (o voci di primo livello di un elenco)
-/// l'intervallo tocca, e di che specie è il primo: serve alla trasclusione, che
-/// porta un blocco solo, e a dove scriverne l'id. Un `^id` in più sotto un
-/// blocco non conta: è suo.
-pub(super) fn blocks_in(body: &[Block], start: usize, end: usize) -> (usize, Option<IdPlace>) {
+/// Ciò che l'intervallo tocca: quanti blocchi (o voci), dove si scrive l'id
+/// del primo e l'id che ha già, soltanto il suo.
+pub(super) struct Touched {
+    pub(super) count: usize,
+    pub(super) place: Option<IdPlace>,
+    pub(super) own_id: Option<String>,
+}
+
+/// Dove si scrive l'id di una voce di elenco, guardando il suo primo blocco
+/// nel modello: in coda al suo testo (paragrafo o titolo), sulla prima riga se
+/// la voce è vuota, oppure da nessuna parte se comincia con codice, tabella,
+/// citazione o un altro elenco.
+fn item_place(source: &str, start: usize, item: &ListItem) -> IdPlace {
+    match item.blocks.first() {
+        None => IdPlace::Item { lines: 1 },
+        Some(Block::Paragraph { span, .. } | Block::Heading { span, .. }) => {
+            let lines = source
+                .get(start..span.end)
+                .map(|head| 1 + head.trim_end().bytes().filter(|&b| b == b'\n').count())
+                .unwrap_or(1);
+            IdPlace::Item { lines }
+        }
+        Some(_) => IdPlace::Nowhere,
+    }
+}
+
+/// L'id che appartiene a questa voce di elenco: quello del suo primo blocco se
+/// è un paragrafo o un titolo (con ancora esplicita), mai un'ancora più
+/// interna.
+fn item_own_id(item: &ListItem) -> Option<String> {
+    match item.blocks.first() {
+        Some(Block::Paragraph { anchor, .. }) => anchor.clone(),
+        Some(Block::Heading {
+            explicit_anchor, ..
+        }) => explicit_anchor.as_deref().map(canonical_anchor),
+        _ => None,
+    }
+}
+
+/// L'id che appartiene a un blocco di primo livello: per un titolo solo la sua
+/// ancora esplicita (non lo slug), per gli altri la sua `anchor()`.
+fn block_own_id(block: &Block) -> Option<String> {
+    match block {
+        Block::Heading {
+            explicit_anchor, ..
+        } => explicit_anchor.as_deref().map(canonical_anchor),
+        _ => block.anchor().map(str::to_string),
+    }
+}
+
+/// Quanti blocchi (o voci di un elenco, anche annidate) l'intervallo tocca,
+/// dove si scrive l'id del primo e quale id ha già: serve alla trasclusione,
+/// che porta un blocco solo, e a dove scriverne l'id. Un `^id` in più sotto
+/// un blocco non conta: è suo.
+pub(super) fn blocks_in(source: &str, body: &[Block], start: usize, end: usize) -> Touched {
     let mut count = 0;
     let mut place = None;
+    let mut own_id = None;
     for block in body {
         let span = block.span();
-        if span.end <= start || span.start >= end || (count > 0 && is_lone_id(block)) {
+        if span.end <= start || span.start >= end {
+            continue;
+        }
+        if count > 0 && is_lone_id(block) {
+            if count == 1 && own_id.is_none() {
+                own_id = block_own_id(block);
+            }
             continue;
         }
         match block {
@@ -305,32 +363,64 @@ pub(super) fn blocks_in(body: &[Block], start: usize, end: usize) -> (usize, Opt
                     if item.span.end <= start || item.span.start >= end {
                         continue;
                     }
+                    if item.span.start < start {
+                        // La profondità della ricorsione è quella del modello,
+                        // già limitata dal parser.
+                        let inner = blocks_in(source, &item.blocks, start, end);
+                        if inner.count > 0 {
+                            if count == 0 {
+                                place = inner.place;
+                                own_id = inner.own_id;
+                            }
+                            count += inner.count;
+                            continue;
+                        }
+                    }
+                    if count == 0 {
+                        place = Some(item_place(source, start, item));
+                        own_id = if items.len() == 1 {
+                            item_own_id(item).or_else(|| block_own_id(block))
+                        } else {
+                            item_own_id(item)
+                        };
+                    }
                     count += 1;
-                    place.get_or_insert(IdPlace::Item);
                 }
             }
             Block::Paragraph { .. } | Block::Heading { .. } => {
+                if count == 0 {
+                    place = Some(IdPlace::Tail);
+                    own_id = block_own_id(block);
+                }
                 count += 1;
-                place.get_or_insert(IdPlace::Tail);
             }
             _ => {
+                if count == 0 {
+                    place = Some(IdPlace::OwnLine);
+                    own_id = block_own_id(block);
+                }
                 count += 1;
-                place.get_or_insert(IdPlace::OwnLine);
             }
         }
     }
-    (count, place)
+    Touched {
+        count,
+        place,
+        own_id,
+    }
 }
 
 /// Dove si scrive l'id di un blocco che non ce l'ha: in coda all'ultima riga
-/// (testo, titolo), in coda alla prima frase di una voce (prima dei figli), o
-/// su una riga sua dopo una riga vuota (codice, tabella, citazione…). È la
-/// stessa regola di `blocks/anchor.ts` nel client.
+/// (testo, titolo), in coda alle prime `lines` righe del testo di una voce, su
+/// una riga sua dopo una riga vuota (codice, tabella, citazione…), o da nessuna
+/// parte se la voce comincia senza testo. È la stessa regola di
+/// `blocks/anchor.ts` nel client.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum IdPlace {
     Tail,
-    Item,
+    Item { lines: usize },
     OwnLine,
+    Nowhere,
 }
 
 /// Gli a capo di una nota: CRLF se ne ha uno, altrimenti LF.
@@ -395,7 +485,7 @@ fn item_prefix(line: &str) -> Option<&str> {
     (gap > 0).then(|| &line[..indent + marker + gap])
 }
 
-pub(super) fn is_item(line: &str) -> bool {
+fn is_item(line: &str) -> bool {
     item_prefix(line).is_some()
 }
 
@@ -712,31 +802,38 @@ fn base36(mut n: u64) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// La posizione dopo l'ultimo carattere non bianco della riga numero `lines`
+/// (o dell'ultima riga, se ce ne sono meno), prima di un eventuale `\r`.
+pub(super) fn end_of_lines(body: &str, lines: usize) -> usize {
+    if lines == 0 {
+        return 0;
+    }
+    let mut offset = 0;
+    let mut at = 0;
+    for (index, line) in body.split_inclusive('\n').enumerate() {
+        at = offset + line.trim_end().len();
+        offset += line.len();
+        if index + 1 == lines {
+            break;
+        }
+    }
+    at
+}
+
 /// Il blocco con l'id scritto dove il kernel lo legge.
 fn with_id(body: &str, id: &str, place: IdPlace) -> String {
     let marker = format!("^{id}");
     match place {
-        IdPlace::OwnLine => format!("{body}\n\n{marker}"),
+        IdPlace::OwnLine | IdPlace::Nowhere => format!("{body}\n\n{marker}"),
         IdPlace::Tail => {
             let trimmed = body.trim_end();
             format!("{trimmed} {marker}")
         }
-        IdPlace::Item => {
-            // La prima frase della voce: le righe fino a una vuota o a una voce
-            // figlia. L'id va in coda all'ultima, prima dei figli.
-            let mut end = 0;
-            for (n, line) in body.split('\n').enumerate() {
-                if n > 0 && (line.trim().is_empty() || is_item(line)) {
-                    break;
-                }
-                end = if n == 0 {
-                    line.len()
-                } else {
-                    end + 1 + line.len()
-                };
-            }
-            let (head, rest) = body.split_at(end);
-            format!("{} {marker}{rest}", head.trim_end())
+        IdPlace::Item { lines } => {
+            let at = end_of_lines(body, lines);
+            let rest = body[at..]
+                .trim_start_matches(|c: char| c.is_whitespace() && c != '\r' && c != '\n');
+            format!("{} {marker}{rest}", &body[..at])
         }
     }
 }
@@ -765,7 +862,7 @@ fn plan_move(
     let (at, _) = landing(request, &to)?;
     let heading_arg = || heading_text(&to);
 
-    let (count, place) = blocks_in(&from.model.body, start, end);
+    let touched = blocks_in(&from.source, &from.model.body, start, end);
     let names = Names::of(&from.model, start, end);
     let target_reference = reference(host, &request.to)?;
     let carried = carried_links(
@@ -780,25 +877,21 @@ fn plan_move(
     let mut body = moved_body(&carried, starts_with_code(&from, start));
     // Il link e la trasclusione nominano il blocco col suo id, se ne ha uno;
     // la trasclusione glielo dà se non ce l'ha.
-    let own_id = (count == 1)
-        .then(|| {
-            from.model
-                .anchors
-                .iter()
-                .find(|anchor| anchor.marker.start >= start && anchor.marker.end <= end)
-                .map(|anchor| anchor.id.clone())
-        })
-        .flatten();
+    let own_id = (touched.count == 1).then_some(touched.own_id).flatten();
     let block_id = match request.leave {
         Leave::Embed => {
-            if count != 1 {
+            if touched.count != 1 {
                 return Err(PluginError::BadArgs(Text::key(E_BLOCK_EMBED_MANY)));
             }
             match own_id {
                 Some(id) => Some(id),
                 None => {
+                    let place = touched.place.unwrap_or(IdPlace::OwnLine);
+                    if place == IdPlace::Nowhere {
+                        return Err(PluginError::BadArgs(Text::key(E_BLOCK_NO_TEXT)));
+                    }
                     let id = fresh_id(host, &[&from.source, &to.source])?;
-                    body = with_id(&body, &id, place.unwrap_or(IdPlace::OwnLine));
+                    body = with_id(&body, &id, place);
                     Some(id)
                 }
             }

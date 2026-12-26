@@ -70,7 +70,10 @@ Lo stesso blocco in più note: nel file è l'embed del blocco col suo id,
 - **Blocco sincronizzato…** nel menu del blocco (un blocco solo, non le
   proprietà): si sceglie la nota («Sincronizza in un'altra nota»), e il comando `note.block.sync` dà al
   blocco un id se non ce l'ha (`^a1b2c3`, a fine riga; su una riga sua dopo
-  un recinto o una tabella) e scrive l'embed in fondo all'altra nota. Le due
+  un recinto o una tabella) e scrive l'embed in fondo all'altra nota. In una
+  voce d'elenco l'id va in coda al suo testo, prima di codice, tabelle,
+  citazioni e voci figlie; una voce che comincia con uno di questi non ha testo
+  che possa portarlo, e Fub lo dice. Le due
   scritture sono un piano solo: tutte e due o nessuna, con un **Annulla** che
   rimette le due note com'erano. Un id già usato nell'altra nota non si
   riusa; un id chiesto da chi chiama segue la regola delle ancore (lettere,
