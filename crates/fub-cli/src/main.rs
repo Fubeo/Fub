@@ -423,7 +423,7 @@ fn print_line<'a>(
 /// nessuna password mai chiesta qui (il login usa file/stdin).
 fn repl_loop(connection: &mut Connection, global: &GlobalArgs) -> Result<(), commands::Failure> {
     connection.start_session();
-    let history_path = repl_history_path();
+    let history_path = repl_history_path(global);
     let mut history: Vec<String> = completer::load_history(&history_path);
     if !global.quiet {
         say(&format!(
@@ -553,21 +553,9 @@ fn repl_loop(connection: &mut Connection, global: &GlobalArgs) -> Result<(), com
     Ok(())
 }
 
-fn repl_history_path() -> std::path::PathBuf {
-    if let Ok(dir) = std::env::var("FUB_CONFIG_DIR") {
-        if !dir.trim().is_empty() {
-            return std::path::PathBuf::from(dir).join("cli-history");
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        if !home.trim().is_empty() {
-            return std::path::PathBuf::from(home)
-                .join(".config")
-                .join("fub")
-                .join("cli-history");
-        }
-    }
-    std::env::temp_dir().join("fub-cli-history")
+fn repl_history_path(global: &GlobalArgs) -> std::path::PathBuf {
+    local::config_path(global, "cli-history")
+        .unwrap_or_else(|_| std::env::temp_dir().join("fub-cli-history"))
 }
 
 /// Che cosa vuol dire `\` in una riga del REPL. Fra virgolette singole è
@@ -651,7 +639,8 @@ fn shell_split(line: &str, backslash: Backslash) -> Result<Vec<String>, String> 
 
 #[cfg(test)]
 mod tests {
-    use super::{shell_split, Backslash};
+    use super::{local, repl_history_path, shell_split, Backslash, GlobalArgs};
+    use std::path::PathBuf;
 
     #[track_caller]
     fn si_divide(backslash: Backslash, casi: &[(&str, &[&str])]) {
@@ -717,5 +706,24 @@ mod tests {
         );
         let finale = shell_split("write a\\", Backslash::Escape);
         assert_eq!(finale.unwrap_err(), "escape finale senza carattere");
+    }
+
+    #[test]
+    fn la_history_del_repl_segue_config_dir() {
+        let con = |config_dir: Option<&str>| GlobalArgs {
+            config_dir: config_dir.map(str::to_owned),
+            ..Default::default()
+        };
+        let dir = "fub-config-di-prova";
+        assert_eq!(
+            repl_history_path(&con(Some(dir))),
+            PathBuf::from(dir).join("cli-history")
+        );
+        let predefinito = repl_history_path(&con(None));
+        let atteso = local::config_path(&con(None), "cli-history")
+            .unwrap_or_else(|_| std::env::temp_dir().join("fub-cli-history"));
+        assert_eq!(predefinito, atteso);
+        assert_eq!(repl_history_path(&con(Some(""))), predefinito);
+        assert_eq!(repl_history_path(&con(Some("   "))), predefinito);
     }
 }

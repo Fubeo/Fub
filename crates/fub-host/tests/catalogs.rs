@@ -202,13 +202,24 @@ fn the_settings_of_the_app_have_all_a_entry_in_all_the_languages() {
     let catalogs = catalogs_of_the_core();
     let (keys_core, all_wired) = keys(&fub_host::settings::core_settings());
     let exempted = labels_that_are_a_id();
-    let (exempted, wired): (Vec<String>, Vec<String>) = all_wired
+    let (found_exempted, wired): (Vec<String>, Vec<String>) = all_wired
         .into_iter()
         .partition(|line| exempted.contains(line.split(':').next().unwrap_or("")));
+    // Ogni chiave esentata (`keys.shell.*`) compare una sola volta in
+    // `core_settings()` con il solo id letterale come etichetta (descrizione e
+    // gruppo vuoti): l'insieme trovato coincide quindi con `exempted`, senza
+    // duplicati né assenze.
+    let mut seen = std::collections::BTreeSet::new();
+    for line in &found_exempted {
+        let key = line.split(':').next().unwrap_or("");
+        assert!(
+            seen.insert(key.to_string()),
+            "the id-label exemption matched {key} more than once: {line}"
+        );
+    }
     assert_eq!(
-        exempted.len(),
-        exempted.len(),
-        "the id-label exemption is no longer exact: {exempted:?} vs {exempted:?}"
+        seen, exempted,
+        "the id-label exemption is no longer exact: {found_exempted:?} vs {exempted:?}"
     );
     assert!(
         wired.is_empty(),

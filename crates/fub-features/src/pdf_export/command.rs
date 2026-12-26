@@ -1032,7 +1032,7 @@ fn salva_profilo(
     if let Some(oggetto) = valore.as_object_mut() {
         oggetto.entry("versione").or_insert(json!(VERSIONE_PROFILO));
     }
-    let profilo: Profilo = serde_json::from_value(valore)
+    let mut profilo: Profilo = serde_json::from_value(valore)
         .map_err(|_| PluginError::BadArgs(Text::key(E_PROFILE_JSON)))?;
     let nome = profilo.nome.trim().to_owned();
     let esistente = letti.text(P_ID).map(str::trim).filter(|id| !id.is_empty());
@@ -1045,7 +1045,12 @@ fn salva_profilo(
             profile::salva(host, &id, &profilo).map_err(errore_profilo)?;
             id
         }
-        None => profile::crea(host, &profilo).map_err(errore_profilo)?,
+        None => {
+            // Un profilo nuovo nasce con la versione di oggi, così si può
+            // salvare e rinominare anche se parte da uno futuro.
+            profilo.versione = VERSIONE_PROFILO;
+            profile::crea(host, &profilo).map_err(errore_profilo)?
+        }
     };
     Ok(salvato(&id, &nome))
 }
