@@ -122,15 +122,17 @@ describe("code-paste", () => {
   });
 });
 
-/** I campi di ogni operazione di `OPS` (spec.rs) con un tipo che può portare id: `id`, `ids`, `layer`, `node`, `edge`, `patch`. */
+/** I campi di ogni operazione di `OPS` (spec.rs) con un tipo che può portare id: `id`, `ids`, `layer`, `node`, `edge`, `patch`, `InkOn`. */
 function specIdFields(source: string): Map<string, string[]> {
   const start = source.indexOf("pub const OPS");
   const body = source.slice(start, source.indexOf("\n];", start));
   const out = new Map<string, string[]>();
   for (const block of body.split(/\n {4}OpSpec \{/).slice(1)) {
     const name = /name: "([a-z_]+)"/.exec(block)![1]!;
-    const fields = [...block.matchAll(/(?:required|optional)\(\s*"([a-zA-Z_]+)",\s*FieldKind::([A-Za-z]+)/g)]
-      .filter((match) => ["Id", "Ids", "Layer", "Node", "Edge", "Patch"].includes(match[2]!))
+    const fields = [
+      ...block.matchAll(/(?:(?:required|optional)\(|FieldSpec\s*\{\s*name:)\s*"([a-zA-Z_]+)",\s*(?:kind:\s*)?FieldKind::([A-Za-z]+)/g),
+    ]
+      .filter((match) => ["Id", "Ids", "Layer", "Node", "Edge", "Patch", "InkOn"].includes(match[2]!))
       .map((match) => match[1]!);
     out.set(name, fields);
   }
@@ -215,6 +217,113 @@ describe("i riferimenti delle copie e `OPS` del nucleo", () => {
       const after = JSON.parse(written(SOURCE, [copies[1], copies[5]])) as { "fub:ink": { strokes: Array<{ id: string }> } };
       expect(after["fub:ink"].strokes.map((stroke) => stroke.id)).toEqual(["s-free"]);
       expect(core.check(copies.slice(0, 4), 7n).ok).toBe(true);
+    });
+  });
+
+  it("un tratto disegnato sulla scheda copiata va sulla copia, non sull'originale", () => {
+    withCore(SOURCE, (core, doc) => {
+      const copies = asCopies(doc, [
+        { op: "add_card", id: "a", text: "copia", x: 0, y: 240, width: 240, height: 160 },
+        { op: "draw", on: "a", shape: { kind: "line", x1: 10, y1: 10, x2: 120, y2: 10 } },
+        { op: "erase_along", on: "a", points: [[35, 25], [50, 25]], size: 20 },
+      ], 7n) as Array<Record<string, unknown>>;
+      const fresh = copies[0]!.id as string;
+      expect(fresh).not.toBe("a");
+      expect(copies[1]!.on).toBe(fresh);
+      expect(copies[2]!.on).toBe(fresh);
+      expect(core.check(copies, 7n).ok).toBe(true);
+      const before = (doc.nodes.find((node) => node.id === "a") as unknown as { "fub:ink": { strokes: Array<{ id: string }> } })["fub:ink"].strokes;
+      const after = withCore(written(SOURCE, copies), (_, model) => model);
+      const original = (after.nodes.find((node) => node.id === "a") as unknown as { "fub:ink": { strokes: Array<{ id: string }> } })["fub:ink"].strokes;
+      expect(original.map((item) => item.id)).toEqual(["s-a"]);
+      expect(original).toEqual(before);
+    });
+  });
+
+  it("la pagina di una scheda copiata segue la copia", () => {
+    withCore(SOURCE, (_, doc) => {
+      const copies = asCopies(doc, [
+        { op: "add_card", id: "a", text: "x" },
+        { op: "draw", on: { card: "a", page: 2 }, points: [[10, 20], [30, 40]] },
+        { op: "erase_along", on: { card: "a", page: 2 }, points: [[10, 20], [30, 40]], size: 8 },
+      ], 7n) as Array<Record<string, unknown>>;
+      const fresh = copies[0]!.id as string;
+      expect(fresh).not.toBe("a");
+      expect(copies[1]!.on).toEqual({ card: fresh, page: 2 });
+      expect(copies[2]!.on).toEqual({ card: fresh, page: 2 });
+    });
+  });
+
+  it("le parole auto e board non sono id", () => {
+    const source = JSON.stringify({
+      nodes: [
+        { id: "board", type: "text", x: 0, y: 0, width: 120, height: 80, text: "b" },
+        { id: "auto", type: "text", x: 200, y: 0, width: 120, height: 80, text: "a" },
+      ],
+      edges: [],
+    });
+    withCore(source, (core, doc) => {
+      const copies = asCopies(doc, [
+        { op: "add_card", id: "board", text: "copia b", x: 0, y: 200 },
+        { op: "add_card", id: "auto", text: "copia a", x: 200, y: 200 },
+        { op: "draw", on: "board", points: [[10, 10], [50, 10]] },
+        { op: "draw", on: "auto", points: [[10, 30], [50, 30]] },
+        { op: "erase_along", on: "board", points: [[10, 10], [50, 10]], size: 8 },
+      ], 7n) as Array<Record<string, unknown>>;
+      expect(copies[0]!.id).not.toBe("board");
+      expect(copies[1]!.id).not.toBe("auto");
+      expect(copies[2]!.on).toBe("board");
+      expect(copies[3]!.on).toBe("auto");
+      expect(copies[4]!.on).toBe("board");
+      expect(core.check(copies, 7n).ok).toBe(true);
+    });
+  });
+
+  it("con place i tratti disegnati in coordinate della lavagna si spostano col blocco", () => {
+    withCore(SOURCE, (core, doc) => {
+      const input = [
+        { op: "add_card", id: "a", text: "copia", x: 10, y: 20, width: 240, height: 160 },
+        { op: "draw", points: [[10, 20, 0.7], [30, 40]] },
+        { op: "draw", on: "board", shape: { kind: "line", x1: 1, y1: 2, x2: 11, y2: 22 } },
+        { op: "draw", on: "board", shape: { kind: "arrow", x1: 3, y1: 4, x2: 33, y2: 44 } },
+        { op: "draw", on: "board", shape: { kind: "rect", x: 5, y: 6, width: 70, height: 80 } },
+        { op: "draw", on: "board", shape: { kind: "ellipse", x: 7, y: 8, width: 90, height: 100 } },
+        { op: "draw", on: "board", shape: { kind: "polygon", points: [[1, 2], [30, 2], [15, 25]] } },
+        { op: "draw", on: "board", shape: { kind: "star", cx: 50, cy: 60, r: 20, tips: 5 } },
+        { op: "erase_along", on: "auto", points: [[12, 34], [56, 78]], size: 16 },
+        { op: "draw", on: "a", points: [[5, 10, 0.4], [25, 30]] },
+      ];
+      const copies = asCopies(doc, input, 7n, placedAt({ x: 110, y: 220 })) as Array<Record<string, unknown>>;
+      const fresh = copies[0]!.id as string;
+      expect(fresh).not.toBe("a");
+      expect([copies[0]!.x, copies[0]!.y]).toEqual([110, 220]);
+      expect(copies[1]).toEqual({ op: "draw", points: [[110, 220, 0.7], [130, 240]] });
+      expect(copies[2]).toEqual({ op: "draw", on: "board", shape: { kind: "line", x1: 101, y1: 202, x2: 111, y2: 222 } });
+      expect(copies[3]).toEqual({ op: "draw", on: "board", shape: { kind: "arrow", x1: 103, y1: 204, x2: 133, y2: 244 } });
+      expect(copies[4]).toEqual({ op: "draw", on: "board", shape: { kind: "rect", x: 105, y: 206, width: 70, height: 80 } });
+      expect(copies[5]).toEqual({ op: "draw", on: "board", shape: { kind: "ellipse", x: 107, y: 208, width: 90, height: 100 } });
+      expect(copies[6]).toEqual({ op: "draw", on: "board", shape: { kind: "polygon", points: [[101, 202], [130, 202], [115, 225]] } });
+      expect(copies[7]).toEqual({ op: "draw", on: "board", shape: { kind: "star", cx: 150, cy: 260, r: 20, tips: 5 } });
+      expect(copies[8]).toEqual({ op: "erase_along", on: "auto", points: [[112, 234], [156, 278]], size: 16 });
+      expect(copies[9]).toEqual({ op: "draw", on: fresh, points: [[5, 10, 0.4], [25, 30]] });
+      expect(core.check(copies, 7n).ok).toBe(true);
+      // L'oggetto ricevuto non si modifica mai.
+      expect(input[1]).toEqual({ op: "draw", points: [[10, 20, 0.7], [30, 40]] });
+      expect(input[6]).toEqual({ op: "draw", on: "board", shape: { kind: "polygon", points: [[1, 2], [30, 2], [15, 25]] } });
+    });
+  });
+
+  it("con place una geometria malformata torna invariata senza eccezioni", () => {
+    withCore(SOURCE, (_, doc) => {
+      const copies = asCopies(doc, [
+        { op: "add_card", id: "a", text: "copia", x: 10, y: 20 },
+        { op: "draw", points: [["x", 20]] },
+        { op: "draw", on: "board", shape: { kind: "triangle", x: 1, y: 2 } },
+        { op: "draw", on: "board", shape: { kind: "line", x1: 1, y1: "no", x2: 10, y2: 20 } },
+      ], 7n, placedAt({ x: 110, y: 220 }));
+      expect(copies[1]).toEqual({ op: "draw", points: [["x", 20]] });
+      expect(copies[2]).toEqual({ op: "draw", on: "board", shape: { kind: "triangle", x: 1, y: 2 } });
+      expect(copies[3]).toEqual({ op: "draw", on: "board", shape: { kind: "line", x1: 1, y1: "no", x2: 10, y2: 20 } });
     });
   });
 });
