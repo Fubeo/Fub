@@ -218,6 +218,192 @@ describe("convert mirror (TransferOwner schema)", () => {
     const out = Templates.render(t, { source_url: "https://example.com/", title: "T", clipped_at: "2026-01-01", excerpt: "E" });
     assert.equal(out, "https://example.com/|T|2026-01-01|E");
   });
+
+  it("the twin converters keep the rest of the page", () => {
+    const cases = JSON.parse(readFileSync(new URL("./fixtures/convert-parity.json", import.meta.url), "utf8"));
+    for (const c of cases) {
+      const md = Convert.htmlToMarkdown(c.html, {}, [], []);
+      for (const expected of c.contains || []) {
+        assert.ok(md.includes(expected), `case "${c.name}": missing ${JSON.stringify(expected)} in ${JSON.stringify(md)}`);
+      }
+      for (const forbidden of c.absent || []) {
+        assert.ok(!md.includes(forbidden), `case "${c.name}": unexpected ${JSON.stringify(forbidden)} in ${JSON.stringify(md)}`);
+      }
+      if (c.markdown !== undefined) {
+        assert.equal(md.trim(), c.markdown.trim(), `case "${c.name}": unexpected markdown`);
+      }
+    }
+  });
+
+  it("broken markup stays linear", () => {
+    for (const [piece, hasQuote] of [
+      ["<iframe>", false],
+      ["<!--", false],
+      ["<a b=\"", true],
+      ["<object><p>", false]
+    ]) {
+      const html = piece.repeat(100000) + "<p>fine</p>";
+      const md = Convert.htmlToMarkdown(html, {}, [], []);
+      if (!hasQuote) {
+        assert.ok(md.includes("fine"), `case ${JSON.stringify(piece)}: missing "fine" in ${JSON.stringify(md)}`);
+      }
+    }
+    for (const [label, html] of [
+      ["long attribute name", "<p " + "a".repeat(100000) + ">fine</p>"],
+      ["spaces inside href", "<a href=\"https://a.it/" + " ".repeat(100000) + "x\">fine</a>"]
+    ]) {
+      const md = Convert.htmlToMarkdown(html, {}, [], []);
+      assert.ok(md.includes("fine"), `case ${label}: missing "fine" in ${JSON.stringify(md)}`);
+    }
+    const unmatchedEmphasis = "<b>".repeat(100000) + "</i>".repeat(100000) + "fine";
+    assert.equal(Convert.htmlToMarkdown(unmatchedEmphasis, {}, [], []), "**fine**");
+    const spaces = " ".repeat(200000);
+    assert.equal(Convert.htmlToMarkdown("<pre>" + spaces + "a</pre>", {}, [], []), "```\n" + spaces + "a\n```");
+    assert.equal(Convert.htmlToMarkdown("<p>" + spaces + "a</p>", {}, [], []), "a");
+  });
+
+  // L'enfasi non lascia segni rotti né dopo a capo forzati, né attraverso
+  // celle di tabella, né alla fine della pagina.
+  it("emphasis closes cleanly at breaks, table cells and end", () => {
+    for (const [html, expected] of [
+      ["<p><b>uno<br></b>due</p>", "**uno**\ndue"],
+      ["<p><b>uno<br><br></b>due</p>", "**uno**\n\ndue"],
+      ["<p><b>uno<br>due</b></p>", "**uno\ndue**"],
+      ["<p><b>a <i>b<br></b>c</i></p>", "**a _b_**\n_c_"],
+      ["<table><tr><td><b>a</td><td>b</b></td></tr></table>", "| **a** | **b**"],
+      ["<table><tr><td><b>a</td><td></td></tr></table>", "| **a** |"],
+      ["<b>a", "**a**"],
+      ["a <b>", "a"],
+      ["<b><i>a", "**_a_**"],
+      ["<b>a<i><p>b</p></i></b>", "**a**\n\n**_b_**"],
+      ["<b>a<i>b<s></b>c</s></i>", "**a_b_**_~~c~~_"],
+      ["<p><s><s>a</s></s> <mark><mark>b</mark></mark></p>", "~~a~~ ==b=="]
+    ]) {
+      assert.equal(Convert.htmlToMarkdown(html, {}, [], []), expected, `input: ${html}`);
+    }
+  });
+
+  // Il codice in linea tiene il testo grezzo (senza escape Markdown), sposta
+  // gli spazi ai bordi, adatta il recinto ai backtick e si chiude bene con
+  // enfasi, link, a capo, celle e blocchi.
+  it("inline code keeps raw text, fences and boundaries", () => {
+    for (const [html, expected] of [
+      ["<p><code>a &lt; b &amp; c\n\t  d&nbsp;&nbsp;e</code></p>", "`a < b & c d e`"],
+      ["<p><code>\\a_b*c[d]&lt;e</code></p>", "`\\a_b*c[d]<e`"],
+      ["<p><code><b>a</b> <i>b</i> <s>c</s> <mark>d</mark></code></p>", "`a b c d`"],
+      ["<p><code><a href=\"https://a.it\">link</a></code></p>", "`link`"],
+      ["<p><code>a<br>b</code></p>", "`a b`"],
+      ["<p><code><code>x</code></code></p>", "`x`"],
+      ["<p><a href=\"https://a.it\"><code><a href=\"https://b.it\">x</a></code></a></p>", "[`x`](https://a.it)"],
+      ["<p><a href=\"https://a.it\"><code><a href=\"javascript:alert(1)\">x</a></code></a></p>", "[`x`](https://a.it)"],
+      ["<p>a</code> b</p>", "a b"],
+      ["<p><code>a</code></code>b</p>", "`a`b"],
+      ["<p>a<code></code>b</p>", "ab"],
+      ["<p>a <code></code>b</p>", "a b"],
+      ["<p>a<code> </code>b</p>", "a b"],
+      ["<p>a<code>&nbsp;  \n</code>b</p>", "a b"],
+      ["<p><b><code> </code></b></p>", ""],
+      ["<p>a<b><code> </code>b</b></p>", "a **b**"],
+      ["<p><code>a`</code></p>", "`` a` ``"],
+      ["<p><code>`</code></p>", "`` ` ``"],
+      ["<p><code>a``b</code></p>", "```a``b```"],
+      ["<p><code>``a``</code></p>", "``` ``a`` ```"],
+      ["<p><code>a </code><code> b</code></p>", "`a b`"],
+      ["<p><code>a</code> <code>b</code></p>", "`a` `b`"],
+      ["<p><code>a</code><code>b</code><code>c</code></p>", "`abc`"],
+      ["<p>a<b><code> x </code></b>b</p>", "a **`x`** b"],
+      ["<p><code>x</code><b>y</b></p>", "`x`**y**"],
+      ["<p><code>x </code><b>y</b></p>", "`x` **y**"],
+      ["<p><b><code>x</code></b>y</p>", "**`x`**y"],
+      ["<p><b>a <i><code>x</code></b> y</i></p>", "**a _`x`_** _y_"],
+      ["<p><a href=\"https://a.it\"><code>x</code></a></p>", "[`x`](https://a.it)"],
+      ["<p><a href=\"https://a.it\"><code>x </code></a>y</p>", "[`x`](https://a.it) y"],
+      ["<p><code>x </code><a href=\"https://a.it\">y</a></p>", "`x` [y](https://a.it)"],
+      ["<p><code>a</code><br>b</p>", "`a`\nb"],
+      ["<p><b><code>a</code><br></b>b</p>", "**`a`**\nb"],
+      ["<table><tr><td><code>a</code></td><td><code>b</code></td></tr></table>", "| `a` | `b`"],
+      ["<code>unclosed", "`unclosed`"],
+      ["<p>uno <code>due</p><p>tre</p>", "uno `due`\n\n`tre`"],
+      ["<p>uno<code>x</code> due</p>", "uno`x` due"],
+      ["<p><code>a</code><pre>b_c*</pre></p>", "`a`\n\n```\nb_c*\n```"]
+    ]) {
+      assert.equal(Convert.htmlToMarkdown(html, {}, [], []), expected, `input: ${html}`);
+    }
+    const assets = [];
+    const notes = [];
+    assert.equal(Convert.htmlToMarkdown("<p><code>a<img src=\"https://a.it/x.png\" alt=\"p\">b</code></p>", {}, assets, notes), "`apb`");
+    assert.equal(assets.length, 0);
+    assert.equal(notes.length, 0);
+  });
+
+  it("title truncation at 512 keeps a whole emoji", () => {
+    const expectedTitle = "a".repeat(511) + "😀";
+    const r = Convert.clipHtml("<p>testo</p>", { title: expectedTitle + "b", clippedAt: "2026-01-01" });
+    assert.ok(r.markdown.startsWith("---\ntitle: " + expectedTitle + "\n"));
+    assert.equal(r.markdown.includes("\uFFFD"), false);
+  });
+
+  // Un link con destinazione non usabile si scarta già all'apertura: non
+  // scrive `[`, non spezza spazi, enfasi o codice, tiene lo stack allineato
+  // per la chiusura e conserva le stesse note.
+  it("unusable links never open brackets and keep stack and notes", () => {
+    for (const [html, expected] of [
+      ["<p>a <a href=\"data:text/html,x\">b</p>", "a b"],
+      ["<p>a <a>b</p>", "a b"],
+      ["<p>a <a href=\"&#106;avascript:alert(1)\">b</p>", "a b"],
+      ["<p><b><a href=\"data:text/html,x\"></a></b></p>", ""],
+      ["<p>a<b><a href=\"\"></a></b>b</p>", "ab"],
+      ["<p>a <a href=\"data:text/html,x\"> b</a> c</p>", "a b c"],
+      ["<p><code>a</code><a href=\"data:text/html,x\"><code>b</code></a></p>", "`ab`"],
+      ["<p><a href=\"https://a.it\">uno <a href=\"data:text/html,x\">due</a> tre</a></p>", "[uno due tre](https://a.it)"],
+      ["<p><a href=\"data:text/html,x\">uno <a href=\"https://a.it\">due</a> tre</a></p>", "uno [due](https://a.it) tre"]
+    ]) {
+      assert.equal(Convert.htmlToMarkdown(html, {}, [], []), expected, `input: ${html}`);
+    }
+
+    const unclosedNotes = [];
+    assert.equal(Convert.htmlToMarkdown("<p><a href=\"data:text/html,x\">b</p>", {}, [], unclosedNotes), "b");
+    assert.equal(unclosedNotes.length, 1);
+    assert.equal(unclosedNotes[0].message, "kept non-http link as text");
+    assert.equal(unclosedNotes[0].level, "info");
+    assert.equal(unclosedNotes[0].entry, "a");
+
+    const closedNotes = [];
+    assert.equal(Convert.htmlToMarkdown("<p><a href=\"data:text/html,x\">b</a></p>", {}, [], closedNotes), "b");
+    assert.equal(closedNotes.length, 1);
+    assert.equal(closedNotes[0].message, "kept non-http link as text");
+
+    const emptyHrefNotes = [];
+    assert.equal(Convert.htmlToMarkdown("<p><a>b</a></p>", {}, [], emptyHrefNotes), "b");
+    assert.equal(emptyHrefNotes.length, 0);
+
+    const jsHrefNotes = [];
+    assert.equal(Convert.htmlToMarkdown("<p><a href=\"javascript:x\">b</a></p>", {}, [], jsHrefNotes), "b");
+    assert.equal(jsHrefNotes.length, 1);
+    assert.equal(jsHrefNotes[0].message, "dropped javascript: URL");
+  });
+
+  // I blocchi di codice entrano così come sono (con solo `\r\n` e `\r`
+  // portati a `\n`), mentre i tratti fuori dai blocchi si puliscono con al
+  // più una riga vuota e tengono intatti elenchi e citazioni.
+  it("code blocks stay verbatim and stretches collapse to one blank line", () => {
+    for (const [html, expected] of [
+      ["<pre>a\n\n\n\nb</pre>", "```\na\n\n\n\nb\n```"],
+      ["<pre>a\rb</pre>", "```\na\nb\n```"],
+      ["<pre>\r\na\r\n\r\nb\r\n</pre>", "```\na\n\nb\n```"],
+      ["<pre>a  \t\nb  </pre>", "```\na  \t\nb  \n```"],
+      ["<pre>x</pre> due", "```\nx\n```\n\ndue"],
+      ["<pre>a</pre><pre>b</pre>", "```\na\n```\n\n```\nb\n```"],
+      ["<ul><li>uno<pre>a  \n\n\nb</pre></li><li>due</li></ul>", "- uno\n\n```\na  \n\n\nb\n```\n\n- due"],
+      ["<ul><li><pre>x</pre></li></ul>", "-\n\n```\nx\n```"],
+      ["<ul><li>uno<ul><li><pre>x</pre></li><li>due</li></ul></li></ul>", "- uno\n\n  -\n\n```\nx\n```\n\n  - due"],
+      ["<blockquote><pre>a  \n\n\nb</pre></blockquote>", "```\na  \n\n\nb\n```"],
+      ["<blockquote><p>uno</p><pre>a  \n\n\nb</pre>", "> uno\n> \n> ```\n> a  \n> \n> \n> b\n> ```"],
+      ["<p>```</p><p>a</p><div></div><div><br></div><p>b</p><p>```</p>", "\\`\\`\\`\n\na\n\nb\n\n\\`\\`\\`"]
+    ]) {
+      assert.equal(Convert.htmlToMarkdown(html, {}, [], []), expected, `input: ${JSON.stringify(html)}`);
+    }
+  });
 });
 
 describe("templates: import/export, triggers, filters, bounded logic", () => {

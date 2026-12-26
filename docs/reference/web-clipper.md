@@ -189,6 +189,17 @@ link cade e la sua etichetta resta testo, senza parentesi quadre. Gli altri
 schemi e i percorsi relativi (`a&amp;b.html`) restano destinazioni, perché un
 importatore porta i suoi (`evernote://`): la resa li filtra di nuovo.
 
+Gli elementi `script`, `style`, `noscript`, `template`, `iframe`, `object` ed
+`embed` vengono scartati con il loro contenuto e segnalati nelle note di
+conversione. Un elemento senza chiusura o chiuso su sé stesso (come `embed`,
+`<iframe .../>` o un blocco aperto che non si chiude più) non trascina via il
+resto della pagina, e l'interno di `script` e `style` non viene mai letto come
+tag fino alla chiusura corrispondente. Gli spazi fra le parole restano, e uno
+spazio sul bordo di grassetto, corsivo, barrato o evidenziazione esce fuori dai
+suoi segni. L'estensione del browser e l'importazione dell'app applicano le
+stesse regole e condividono i casi di prova in
+`apps/clipper/tests/fixtures/convert-parity.json`.
+
 Il corpo della cattura conserva il Markdown riga per riga (titoli, paragrafi,
 elenchi e blocchi di codice), mentre l'estratto resta su una riga sola. Nei
 blocchi di codice resta solo il testo, senza tag né segni di Markdown. Questa

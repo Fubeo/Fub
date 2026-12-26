@@ -25,6 +25,10 @@
   // voce, e senza tetto una lista annidata centomila volte diventava decine di
   // GB di Markdown.
   var MAX_LIST_INDENT = 16;
+  // Tetto di `start` su `<ol>`: il Markdown accetta al più nove cifre
+  // (`1234567890.` non è una voce di elenco). Gemella di `MAX_LIST_START` in
+  // `html.rs`.
+  var MAX_LIST_START = 999999999;
 
   function templateVars() {
     return ["source_url", "title", "clipped_at", "excerpt"];
@@ -67,34 +71,227 @@
     return String(s).replace(/\\/g, "\\\\").replace(/\*/g, "\\*").replace(/_/g, "\\_").replace(/`/g, "\\`").replace(/\[/g, "\\[").replace(/</g, "&lt;");
   }
 
-  // Very small tag tokenizer: splits into tags/text, drops hostile constructs.
-  function tokenize(html, notes) {
+  var DROPPED_TAGS = {
+    script: true, style: true, noscript: true, template: true,
+    iframe: true, object: true, embed: true
+  };
+  var RE_END_SCRIPT = /<\/script[\t\n\f\r />]/gi;
+  var RE_END_STYLE = /<\/style[\t\n\f\r />]/gi;
+
+  function isAsciiLetter(code) {
+    return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+  }
+
+  function isAsciiSpace(code) {
+    return code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
+  }
+
+  function isAttrNameChar(code) {
+    return isAsciiLetter(code) || (code >= 48 && code <= 57) || code === 58 || code === 95 || code === 45 || code === 46;
+  }
+
+  function opensTagOrComment(html, pos) {
+    if (pos + 1 >= html.length) return false;
+    var c = html.charCodeAt(pos + 1);
+    return isAsciiLetter(c) || c === 33 || c === 63 || c === 47;
+  }
+
+  // Un tag si chiude su sé stesso se finisce con `/>` preceduto da uno spazio
+  // ASCII, da una virgoletta o dal solo nome del tag senza attributi. Uno `/`
+  // in fondo a un valore senza virgolette (`<iframe src=http://a.it/>`) fa
+  // parte del valore, non chiude il tag.
+  function isSelfClosing(tag) {
+    if (tag.length < 4 || tag.charAt(0) !== "<" || tag.charAt(1) === "/" || tag.slice(-2) !== "/>") {
+      return false;
+    }
+    var before = tag.charCodeAt(tag.length - 3);
+    if (isAsciiSpace(before) || before === 34 || before === 39) return true;
+    return /^<[a-zA-Z][^\t\n\f\r "'=\/>]*\/>$/.test(tag);
+  }
+
+  // Posizione subito dopo il `>` che chiude il tag iniziato a `i`.
+  // Una virgoletta apre un valore solo quando l'ultimo carattere non bianco
+  // prima di lei è `=`; se la pagina ha virgolette rotte fino in fondo,
+  // imposta `state.quotesBroken` e ripiega sul primo `>` dopo `i`.
+  function tagEnd(html, i, state) {
+    if (state.quotesBroken) {
+      var gt = html.indexOf(">", i + 1);
+      return gt === -1 ? -1 : gt + 1;
+    }
+    var quote = 0;
+    var lastNonWs = 0;
+    var firstGt = -1;
+    for (var j = i + 1; j < html.length; j++) {
+      var c = html.charCodeAt(j);
+      if (quote !== 0) {
+        if (c === quote) {
+          quote = 0;
+          lastNonWs = c;
+        } else if (c === 62 && firstGt === -1) {
+          firstGt = j;
+        }
+      } else if (c === 62) {
+        return j + 1;
+      } else if ((c === 34 || c === 39) && lastNonWs === 61) {
+        quote = c;
+      } else if (!isAsciiSpace(c)) {
+        lastNonWs = c;
+      }
+    }
+    if (quote !== 0) {
+      state.quotesBroken = true;
+      return firstGt === -1 ? -1 : firstGt + 1;
+    }
+    return -1;
+  }
+
+  function rawTextTag(tok) {
+    if (tok.length < 7 || tok.charAt(1) === "/" || isSelfClosing(tok)) return null;
+    var name = tagName(tok);
+    return name === "script" || name === "style" ? name : null;
+  }
+
+  function findRawTextEnd(html, from, name) {
+    var re = name === "script" ? RE_END_SCRIPT : RE_END_STYLE;
+    re.lastIndex = from;
+    var m = re.exec(html);
+    return m ? m.index : -1;
+  }
+
+  // Tokenizer lineare (gemello di `tokenize` in html.rs): divide in tag e
+  // testo, scarta i commenti e salta il contenuto grezzo di script e style.
+  function tokenize(html) {
     var tokens = [];
-    var re = /<!--[\s\S]*?-->|<[^>]*>|[^<]+/g;
-    var m;
-    while ((m = re.exec(html)) !== null) {
-      var t = m[0];
-      if (t.indexOf("<!--") === 0) continue; // strip comments silently
-      tokens.push(t);
+    var len = html.length;
+    var i = 0;
+    var noCommentEnd = false;
+    var state = { quotesBroken: false };
+    while (i < len) {
+      if (html.charCodeAt(i) === 60) {
+        if (!noCommentEnd && html.slice(i, i + 4) === "<!--") {
+          var commentEnd = html.indexOf("-->", i + 4);
+          if (commentEnd !== -1) {
+            i = commentEnd + 3;
+            continue;
+          }
+          noCommentEnd = true;
+        }
+        var hasNext = i + 1 < len;
+        var next = hasNext ? html.charCodeAt(i + 1) : 0;
+        var isNamedTag = hasNext && (
+          isAsciiLetter(next) || (next === 47 && i + 2 < len && isAsciiLetter(html.charCodeAt(i + 2)))
+        );
+        if (isNamedTag) {
+          var end = tagEnd(html, i, state);
+          if (end !== -1) {
+            var tok = html.slice(i, end);
+            tokens.push({ tag: true, raw: tok });
+            i = end;
+            var raw = rawTextTag(tok);
+            if (raw) {
+              var closeAt = findRawTextEnd(html, i, raw);
+              if (closeAt === -1) break;
+              i = closeAt;
+            }
+            continue;
+          }
+          tokens.push({ tag: false, raw: html.slice(i) });
+          break;
+        }
+        if (hasNext && (next === 33 || next === 63 || next === 47)) {
+          var gt = html.indexOf(">", i + 1);
+          if (gt !== -1) {
+            tokens.push({ tag: true, raw: html.slice(i, gt + 1) });
+            i = gt + 1;
+            continue;
+          }
+          tokens.push({ tag: false, raw: html.slice(i) });
+          break;
+        }
+      }
+      var start = i;
+      var scan = html.charCodeAt(i) === 60 ? i + 1 : i;
+      while (true) {
+        var pos = html.indexOf("<", scan);
+        if (pos === -1) {
+          tokens.push({ tag: false, raw: html.slice(start) });
+          i = len;
+          break;
+        }
+        if (opensTagOrComment(html, pos)) {
+          tokens.push({ tag: false, raw: html.slice(start, pos) });
+          i = pos;
+          break;
+        }
+        scan = pos + 1;
+      }
     }
     return tokens;
   }
 
+  // Legge gli attributi di un tag in un solo passaggio (gemella di `parse_attrs`
+  // in html.rs): tiene il primo valore per ogni nome e scarta quelli senza `=`.
   function parseAttrs(tag) {
-    var attrs = {};
-    var re = /([a-zA-Z_:][a-zA-Z0-9:._-]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/g;
-    var m;
-    while ((m = re.exec(tag)) !== null) {
-      var name = m[1].toLowerCase();
-      var val = m[3] !== undefined ? m[3] : (m[4] !== undefined ? m[4] : m[5]);
-      attrs[name] = val;
+    var attrs = Object.create(null);
+    var len = tag.length;
+    var i = 0;
+    // Salta `<` o `</` e il nome del tag.
+    if (i < len && tag.charCodeAt(i) === 60) i++;
+    if (i < len && tag.charCodeAt(i) === 47) i++;
+    while (i < len) {
+      var c = tag.charCodeAt(i);
+      if (isAsciiSpace(c) || c === 62 || c === 47) break;
+      i++;
+    }
+    while (i < len) {
+      while (i < len) {
+        var sp = tag.charCodeAt(i);
+        if (!isAsciiSpace(sp) && sp !== 47) break;
+        i++;
+      }
+      if (i >= len || tag.charCodeAt(i) === 62) break;
+      var ns = i;
+      while (i < len && isAttrNameChar(tag.charCodeAt(i))) i++;
+      if (ns === i) {
+        i++;
+        continue;
+      }
+      var name = tag.slice(ns, i).toLowerCase();
+      while (i < len && isAsciiSpace(tag.charCodeAt(i))) i++;
+      if (i >= len || tag.charCodeAt(i) !== 61) continue;
+      i++;
+      while (i < len && isAsciiSpace(tag.charCodeAt(i))) i++;
+      if (i >= len) break;
+      var val;
+      var next;
+      var q = tag.charCodeAt(i);
+      if (q === 34 || q === 39) {
+        var vs = i + 1;
+        var ve = vs;
+        while (ve < len && tag.charCodeAt(ve) !== q) ve++;
+        val = tag.slice(vs, ve);
+        next = ve + 1;
+      } else {
+        var uvs = i;
+        var uve = uvs;
+        while (uve < len) {
+          var uc = tag.charCodeAt(uve);
+          if (isAsciiSpace(uc) || uc === 62) break;
+          uve++;
+        }
+        val = tag.slice(uvs, uve);
+        next = uve;
+      }
+      if (!(name in attrs)) attrs[name] = val;
+      i = next;
+      if (i > len) break;
     }
     return attrs;
   }
 
   function tagName(tag) {
-    var m = /^<\/?([a-zA-Z0-9]+)/.exec(tag);
-    return m ? m[1].toLowerCase() : "";
+    var m = /^<\/?([^\t\n\f\r \/>]+)/.exec(tag);
+    return m ? m[1].replace(/[A-Z]+/g, function (s) { return s.toLowerCase(); }) : "";
   }
 
   function isHttpImg(src) {
@@ -105,14 +302,20 @@
   // the ends, no tab or newline inside, so `java\tscript:` is `javascript:`.
   // Mirror of `browser_href` in html.rs.
   function browserHref(raw) {
-    return String(raw || "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "").replace(/[\t\n\r]/g, "");
+    var s = String(raw || "");
+    var start = 0;
+    var end = s.length;
+    while (start < end && s.charCodeAt(start) <= 32) start++;
+    while (end > start && s.charCodeAt(end - 1) <= 32) end--;
+    return s.slice(start, end).replace(/[\t\n\r]/g, "");
   }
 
   // Scioglie i riferimenti a carattere in un solo passaggio da sinistra a
   // destra: i numerici (decimali ed esadecimali) e i nomi della tabella; i
-  // nomi sconosciuti restano com'è. Condiviso tra attrText e markdownDestination.
+  // nomi sconosciuti restano com'è. Condiviso tra testo, <pre>, attrText e
+  // markdownDestination.
   var DEST_ENTITIES = { amp: "&", colon: ":", sol: "/", quest: "?", num: "#", lt: "<", gt: ">", quot: '"', apos: "'", Tab: "\t", NewLine: "\n" };
-  var ATTR_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: "\u00a0" };
+  var TEXT_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: "\u00a0", apos: "'" };
   function decodeEntities(s, named) {
     return String(s == null ? "" : s).replace(/&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,31});/g, function (whole, body) {
       if (body.charAt(0) === "#") {
@@ -124,7 +327,7 @@
   }
 
   function attrText(value) {
-    return decodeEntities(value, ATTR_ENTITIES);
+    return decodeEntities(value, TEXT_ENTITIES);
   }
 
   // The entities and backslash escapes that Markdown resolves in a link
@@ -157,19 +360,67 @@
     return s;
   }
 
-  // HTML -> Markdown. Handles the everyday subset; unknown tags degrade to
-  // their text content. Hostile constructs are dropped with a note.
+  // Pulisce un tratto di Markdown fuori dai blocchi di codice in tempo lineare:
+  // toglie spazi e tab in fondo a ogni riga camminando indietro dalla fine,
+  // lascia al più una riga vuota di seguito e scarta le righe vuote in testa e
+  // in coda al tratto, tenendo il rientro iniziale delle righe non vuote.
+  // Gemella di `clean_stretch` in `crates/fub-importers/src/html.rs`.
+  function cleanStretch(stretch) {
+    var lines = stretch.split("\n");
+    var kept = [];
+    var pendingBlank = false;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var end = line.length;
+      while (end > 0) {
+        var code = line.charCodeAt(end - 1);
+        if (code !== 32 && code !== 9) break;
+        end--;
+      }
+      if (end === 0) {
+        if (kept.length > 0) pendingBlank = true;
+        continue;
+      }
+      if (pendingBlank) {
+        kept.push("");
+        pendingBlank = false;
+      }
+      kept.push(end === line.length ? line : line.slice(0, end));
+    }
+    return kept.join("\n");
+  }
+
+  // Converte il sottoinsieme HTML comune in Markdown (gemella di
+  // `html_to_markdown` in `crates/fub-importers/src/html.rs`): i tag
+  // sconosciuti lasciano il loro testo, i costrutti ostili vengono scartati
+  // con una nota. Nei blocchi di codice (`<pre>`) porta solo `\r\n` e `\r`
+  // isolati a `\n` senza toccare altro; la pulizia finale (spazi e tab in
+  // fondo a ogni riga, al più una riga vuota di seguito, nessuna riga vuota ai
+  // bordi) passa solo sui tratti fra un blocco di codice e l'altro, che
+  // vengono poi uniti ai blocchi di codice con una riga vuota.
   function htmlToMarkdown(html, opts, assets, notes) {
     opts = opts || {};
     assets = assets || [];
     notes = notes || [];
     var out = [];
+    var codeBlocks = [];
+    var pendingSpace = false;
+    var markerDepth = [0, 0, 0, 0];
+    var pending = [];
+    var opened = [];
+    var closers = 0;
+    var closersEnd = 0;
+    var codeDepth = 0;
+    var codeText = "";
+    var lastCodeText = "";
+    var lastCodePiece = "";
+    var lastCodeEnd = 0;
     var listStack = []; // {type:'ul'|'ol', n:number}
     var linkStack = [];
     var preDepth = 0;
     var preText = [];
-    var PRE = Object.assign({ apos: "'" }, ATTR_ENTITIES);
-    var skipDepth = 0; // inside script/style/noscript/template
+    var skipName = null;
+    var skipDepth = 0;
     var blockquoteDepth = 0;
     var tableCell = 0;
     var flattened = false;
@@ -184,51 +435,237 @@
     };
 
     var tokens = tokenize(String(html));
+    var lastClose = Object.create(null);
+    for (var li = 0; li < tokens.length; li++) {
+      if (tokens[li].tag && tokens[li].raw.charAt(1) === "/") {
+        var closeName = tagName(tokens[li].raw);
+        if (Object.prototype.hasOwnProperty.call(DROPPED_TAGS, closeName)) {
+          lastClose[closeName] = li;
+        }
+      }
+    }
     var needBlank = function () {
       if (out.length && out[out.length - 1] !== "\n\n") out.push("\n\n");
     };
+    // Chiude un blocco `<pre>`: porta `\r\n` e `\r` isolati a `\n` senza
+    // toccare altro del corpo, spinge il blocco recinto in `out` e segna il
+    // suo indice in `codeBlocks` così la pulizia finale lo lascia intatto.
     var closePre = function () {
+      block();
       var body = preText.join("");
       preText = [];
-      if (body.charAt(0) === "\n") body = body.slice(1);
-      else if (body.charAt(0) === "\r" && body.charAt(1) === "\n") body = body.slice(2);
-      var end = body.length;
-      while (end > 0 && body.charAt(end - 1) === "\n") {
-        end--;
-        if (end > 0 && body.charAt(end - 1) === "\r") end--;
+      if (body.indexOf("\r") !== -1) {
+        body = body.replace(/\r\n?/g, "\n");
       }
-      body = body.slice(0, end);
-      if (/^\s*$/.test(body)) return;
-      var ticks = body.match(/`+/g);
+      if (body.charCodeAt(0) === 10) body = body.slice(1);
+      var end = body.length;
+      while (end > 0 && body.charCodeAt(end - 1) === 10) {
+        end--;
+      }
+      if (end < body.length) body = body.slice(0, end);
+      if (body.trim() === "") return;
       var fenceLen = 3;
-      if (ticks) {
-        for (var i = 0; i < ticks.length; i++) {
-          if (ticks[i].length >= fenceLen) fenceLen = ticks[i].length + 1;
+      var run = 0;
+      for (var i = 0; i < body.length; i++) {
+        if (body.charCodeAt(i) === 96) {
+          run++;
+          if (run >= fenceLen) fenceLen = run + 1;
+        } else {
+          run = 0;
         }
       }
       var fence = "`".repeat(fenceLen);
-      out.push(fence + "\n" + body + "\n" + fence + "\n\n");
+      codeBlocks.push(out.length);
+      out.push(fence + "\n" + body + "\n" + fence);
+      out.push("\n\n");
     };
-    var text = function (s) {
-      if (preDepth > 0) { preText.push(decodeEntities(s, PRE).replace(/\u00a0/g, " ")); return; }
-      var decoded = s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-      if (/^\s*$/.test(decoded)) { out.push(" "); return; }
-      out.push(escText(decoded.replace(/\s+/g, " ")));
+    // Stato degli spazi, dei segni di enfasi pendenti e del codice in linea
+    // (gemello di `InlineState` in `crates/fub-importers/src/html.rs`).
+    var markerSlot = function (marker) {
+      if (marker === "**") return 0;
+      if (marker === "_") return 1;
+      if (marker === "~~") return 2;
+      if (marker === "==") return 3;
+      throw new Error("segno di enfasi sconosciuto: " + marker);
+    };
+    // Scrive le chiusure di `markers` in ordine inverso prima di eventuali a
+    // capo forzati (`"  \n"`) in coda a `out`. Quando le accoda in fondo
+    // aggiorna `closers` e `closersEnd`; quando le inserisce prima di un a
+    // capo azzera il conteggio.
+    var writeClosers = function (markers) {
+      if (markers.length === 0) return;
+      var at = out.length;
+      while (at > 0 && out[at - 1] === "  \n") at--;
+      var marks = [];
+      for (var i = markers.length - 1; i >= 0; i--) marks.push(markers[i]);
+      if (at === out.length) {
+        if (out.length === closersEnd) closers += markers.length;
+        else closers = markers.length;
+        for (var j = 0; j < marks.length; j++) out.push(marks[j]);
+        closersEnd = out.length;
+      } else {
+        Array.prototype.splice.apply(out, [at, 0].concat(marks));
+        closers = 0;
+      }
+    };
+    // Emette il codice in linea raccolto in `codeText`, spostando fuori gli
+    // spazi ai bordi e scegliendo un recinto più lungo di ogni serie di
+    // backtick nel testo. Se il pezzo precedente in coda a `out` è l'ultimo
+    // tratto di codice scritto, li fonde in un tratto solo.
+    var emitCode = function () {
+      if (codeText === "") return;
+      var raw = codeText;
+      codeText = "";
+      var startsSpace = raw.charAt(0) === " ";
+      var endsSpace = raw.charAt(raw.length - 1) === " ";
+      var code = raw.replace(/^ +| +$/g, "");
+      if (code === "") {
+        pendingSpace = true;
+        return;
+      }
+      if (startsSpace) pendingSpace = true;
+      flush();
+      if (out.length === lastCodeEnd && out.length > 0 && out[out.length - 1] === lastCodePiece) {
+        out.pop();
+        code = lastCodeText + code;
+      }
+      var maxRun = 0;
+      var run = 0;
+      for (var i = 0; i < code.length; i++) {
+        if (code.charCodeAt(i) === 96) {
+          run++;
+          if (run > maxRun) maxRun = run;
+        } else {
+          run = 0;
+        }
+      }
+      var fence = "`".repeat(maxRun + 1);
+      var pad = (code.charCodeAt(0) === 96 || code.charCodeAt(code.length - 1) === 96) ? " " : "";
+      var piece = fence + pad + code + pad + fence;
+      out.push(piece);
+      lastCodeText = code;
+      lastCodePiece = piece;
+      lastCodeEnd = out.length;
+      pendingSpace = endsSpace;
+    };
+    // Scarica l'eventuale spazio in sospeso e i segni pendenti; se un segno
+    // riapre subito una chiusura appena scritta in coda a `out`, la rimuove
+    // invece di scrivere segni doppi.
+    var flush = function () {
+      emitCode();
+      if (pendingSpace && out.length > 0 && !/\s$/.test(out[out.length - 1])) {
+        out.push(" ");
+      }
+      pendingSpace = false;
+      for (var i = 0; i < pending.length; i++) {
+        var marker = pending[i];
+        if (closers > 0 && out.length === closersEnd && out[out.length - 1] === marker) {
+          out.pop();
+          closers--;
+          closersEnd--;
+        } else {
+          out.push(marker);
+        }
+        opened.push(marker);
+      }
+      pending.length = 0;
+    };
+    var text = function (decoded) {
+      if (codeDepth > 0) {
+        var collapsed = decoded.replace(/\s+/g, " ");
+        if (codeText.charAt(codeText.length - 1) === " " && collapsed.charAt(0) === " ") {
+          collapsed = collapsed.slice(1);
+        }
+        codeText += collapsed;
+        return;
+      }
+      emitCode();
+      if (/^\s*$/.test(decoded)) { pendingSpace = true; return; }
+      if (/^\s/.test(decoded)) pendingSpace = true;
+      flush();
+      out.push(escText(decoded.trim().replace(/\s+/g, " ")));
+      pendingSpace = /\s$/.test(decoded);
+    };
+    var open = function (marker) {
+      if (codeDepth > 0) return;
+      var slot = markerSlot(marker);
+      if (markerDepth[slot] === 0) emitCode();
+      markerDepth[slot]++;
+      if (markerDepth[slot] === 1) pending.push(marker);
+    };
+    var close = function (marker) {
+      if (codeDepth > 0) return;
+      var slot = markerSlot(marker);
+      if (markerDepth[slot] === 0) return;
+      markerDepth[slot]--;
+      if (markerDepth[slot] > 0) return;
+      emitCode();
+      var at = pending.indexOf(marker);
+      if (at !== -1) {
+        pending.splice(at, 1);
+      } else {
+        at = opened.indexOf(marker);
+        if (at !== -1) {
+          writeClosers(opened.slice(at));
+          var above = opened.splice(at + 1);
+          opened.pop();
+          pending = above.concat(pending);
+        }
+      }
+    };
+    var inline = function (piece) {
+      flush();
+      out.push(piece);
+    };
+    var block = function () {
+      emitCode();
+      if (opened.length > 0) {
+        writeClosers(opened);
+        pending = opened.concat(pending);
+        opened.length = 0;
+      }
+      pendingSpace = false;
     };
 
     for (var ti = 0; ti < tokens.length; ti++) {
-      var tok = tokens[ti];
-      if (tok.charAt(0) !== "<") { if (!skipDepth) text(tok); continue; }
-      var name = tagName(tok);
-      var closing = tok.charAt(1) === "/";
-      var attrs = (!closing && name) ? parseAttrs(tok) : {};
-
-      if (name === "script" || name === "style" || name === "noscript" || name === "template" || name === "iframe" || name === "object" || name === "embed") {
-        if (!closing) { skipDepth++; notes.push({ level: "info", message: "dropped <" + name + "> content", entry: name }); }
-        else if (skipDepth > 0) skipDepth--;
+      var token = tokens[ti];
+      if (!token.tag) {
+        if (skipName === null) {
+          var decoded = decodeEntities(token.raw, TEXT_ENTITIES);
+          if (preDepth > 0) preText.push(decoded.replace(/\u00a0/g, " "));
+          else text(decoded);
+        }
         continue;
       }
-      if (skipDepth) continue;
+      var tok = token.raw;
+      var name = tagName(tok);
+      var closing = tok.charAt(1) === "/";
+
+      if (skipName !== null) {
+        if (name === skipName) {
+          if (!closing) {
+            if (!isSelfClosing(tok)) skipDepth++;
+          } else {
+            skipDepth--;
+            if (skipDepth <= 0 || lastClose[skipName] === ti) {
+              skipName = null;
+              skipDepth = 0;
+            }
+          }
+        }
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(DROPPED_TAGS, name)) {
+        if (!closing) {
+          notes.push({ level: "info", message: "dropped <" + name + "> content", entry: name });
+          if (name !== "embed" && !isSelfClosing(tok) && lastClose[name] !== undefined && lastClose[name] > ti) {
+            skipName = name;
+            skipDepth = 1;
+          }
+        }
+        continue;
+      }
+      var attrs = (!closing && name) ? parseAttrs(tok) : {};
       if (preDepth > 0) {
         if (name === "pre") {
           if (!closing) preDepth++;
@@ -249,74 +686,112 @@
       var href = browserHref(attrs.href || attrs.src || "");
       if (/^javascript:/i.test(href)) {
         notes.push({ level: "warn", message: "dropped javascript: URL", entry: name });
-        if (name === "a") { if (!closing) linkStack.push(null); else linkStack.pop(); }
+        if (name === "a" && codeDepth === 0) { if (!closing) linkStack.push(null); else linkStack.pop(); }
         continue;
       }
 
       switch (name) {
         case "h1": case "h2": case "h3": case "h4": case "h5": case "h6": {
+          block();
           if (!closing) { needBlank(); out.push("#".repeat(Number(name.charAt(1))) + " "); }
           else out.push("\n\n");
           break;
         }
         case "p": case "div": case "section": case "article": case "header": case "footer": case "main":
+          block();
           if (!closing) needBlank(); else out.push("\n\n");
           break;
-        case "br": out.push("  \n"); break;
-        case "hr": needBlank(); out.push("---\n\n"); break;
-        case "strong": case "b": out.push("**"); break;
-        case "em": case "i": out.push("_"); break;
-        case "s": case "strike": case "del": out.push("~~"); break;
-        case "code": out.push("`"); break;
+        case "br":
+          if (codeDepth > 0) {
+            text(" ");
+          } else {
+            emitCode();
+            if (out.length > 0 && out[out.length - 1] === "  \n") block();
+            pendingSpace = false;
+            out.push("  \n");
+          }
+          break;
+        case "hr": block(); needBlank(); out.push("---\n\n"); break;
+        case "strong": case "b": if (!closing) open("**"); else close("**"); break;
+        case "em": case "i": if (!closing) open("_"); else close("_"); break;
+        case "s": case "strike": case "del": if (!closing) open("~~"); else close("~~"); break;
+        case "code":
+          if (!closing) codeDepth++;
+          else if (codeDepth > 0) codeDepth--;
+          break;
         case "pre":
+          block();
           if (!closing) { needBlank(); preText = []; preDepth = 1; }
           break;
         case "blockquote":
+          block();
           if (!closing) { needBlank(); blockquoteDepth++; }
           else { if (blockquoteDepth > 0) blockquoteDepth--; out.push("\n\n"); }
           break;
         case "a":
-          if (!closing) {
-            linkStack.push({ dest: browserHref(attrs.href || ""), at: out.length });
-            out.push("[");
-          } else {
-            // A link that drops leaves its label as plain text, without the
-            // brackets a `[label]: …` definition would turn back into a
-            // link. A dropped javascript: link wrote no "[" at all.
-            var open = linkStack.pop();
-            var dest = open ? open.dest : "";
-            if (open === null) { /* nothing to close */ }
-            else if (dest && isHttpImg(dest)) out.push("](" + mdUrl(dest) + ")");
-            else if (!open) out.push("]");
-            else {
-              if (dest && safeDestination(dest)) out.push("](" + mdUrl(dest) + ")");
-              else out[open.at] = "";
-              if (dest) notes.push({ level: "info", message: "kept non-http link as text", entry: "a" });
+          if (codeDepth === 0) {
+            if (!closing) {
+              // Un link con destinazione non usabile non apre nemmeno la `[`:
+              // il testo resta testo semplice (senza quadre che una definizione
+              // `[etichetta]: …` farebbe tornare link) e lo stack tiene un
+              // segnaposto così `</a>` chiude il link giusto.
+              var dest = browserHref(attrs.href || "");
+              if (isHttpImg(dest)) {
+                inline("[");
+                linkStack.push(dest);
+              } else if (dest) {
+                if (safeDestination(dest)) {
+                  inline("[");
+                  linkStack.push(dest);
+                } else {
+                  linkStack.push(null);
+                }
+                notes.push({ level: "info", message: "kept non-http link as text", entry: "a" });
+              } else {
+                linkStack.push(null);
+              }
+            } else {
+              var link = linkStack.pop();
+              if (link != null) {
+                emitCode();
+                out.push("](" + mdUrl(link) + ")");
+              }
             }
           }
           break;
         case "img": {
-          var src = attrs.src || "";
-          var decodedSrc = attrText(src);
-          var alt = attrText(attrs.alt || "image");
-          if (isHttpImg(decodedSrc)) {
-            pushAsset(decodedSrc, "img");
-            out.push("![" + escText(alt).slice(0, 120) + "](" + mdUrl(src) + ")");
-          } else if (src) {
-            notes.push({ level: "info", message: "non-http image kept as alt text (data:/blob: never fetched)", entry: "img" });
-            out.push(escText(alt));
+          if (codeDepth > 0) {
+            if (!closing && attrs.alt) text(attrText(attrs.alt));
+          } else {
+            var src = attrs.src || "";
+            var decodedSrc = attrText(src);
+            var alt = attrText(attrs.alt || "").replace(/[ \t\n\f\r]+/g, " ").replace(/^ | $/g, "") || "image";
+            if (isHttpImg(decodedSrc)) {
+              pushAsset(decodedSrc, "img");
+              inline("![" + escText(Array.from(alt).slice(0, 120).join("")) + "](" + mdUrl(src) + ")");
+            } else if (src) {
+              notes.push({ level: "info", message: "non-http image kept as alt text (data:/blob: never fetched)", entry: "img" });
+              inline(escText(alt));
+            }
           }
           break;
         }
         case "ul":
+          block();
           if (!closing) { needBlank(); listStack.push({ type: "ul", n: 0 }); }
           else { listStack.pop(); out.push("\n"); }
           break;
         case "ol":
-          if (!closing) { needBlank(); listStack.push({ type: "ol", n: Number(attrs.start) || 1 }); }
-          else { listStack.pop(); out.push("\n"); }
+          block();
+          if (!closing) {
+            needBlank();
+            var start = typeof attrs.start === "string" && /^[0-9]+$/.test(attrs.start) ? Number(attrs.start) : 1;
+            if (!Number.isSafeInteger(start) || start > MAX_LIST_START) start = 1;
+            listStack.push({ type: "ol", n: start });
+          } else { listStack.pop(); out.push("\n"); }
           break;
         case "li":
+          block();
           if (!closing) {
             var depth = Math.max(listStack.length - 1, 0);
             if (depth > MAX_LIST_INDENT && !flattened) {
@@ -325,23 +800,49 @@
             }
             var indent = "  ".repeat(Math.min(depth, MAX_LIST_INDENT));
             var top = listStack[listStack.length - 1];
-            out.push("\n" + indent + (top && top.type === "ol" ? (top.n++) + ". " : "- "));
+            var marker = "- ";
+            if (top && top.type === "ol") {
+              marker = top.n + ". ";
+              top.n = Math.min(top.n + 1, MAX_LIST_START);
+            }
+            out.push("\n" + indent + marker);
           }
           break;
-        case "mark": out.push("=="); break; // highlights survive as ==text==
-        case "table": if (!closing) needBlank(); else out.push("\n\n"); break;
-        case "tr": if (!closing) out.push("\n| "); tableCell = 0; break;
+        case "mark": if (!closing) open("=="); else close("=="); break; // highlights survive as ==text==
+        case "table": block(); if (!closing) needBlank(); else out.push("\n\n"); break;
+        case "tr": block(); if (!closing) out.push("\n| "); tableCell = 0; break;
         case "th": case "td":
-          if (!closing) { if (tableCell++ > 0) out.push(" | "); }
+          if (!closing) {
+            block();
+            if (tableCell > 0) out.push(" | ");
+            tableCell++;
+          }
           break;
         default:
           // unknown/presentational tags degrade to nothing; text flows through
           break;
       }
-      void tableCell;
     }
     if (preDepth > 0) { preDepth = 0; closePre(); }
-    var md = out.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    block();
+    // Pulisce solo i tratti fra i blocchi di codice; i blocchi di codice
+    // entrano così come sono, uniti ai tratti non vuoti da una riga vuota.
+    var parts = [];
+    var start = 0;
+    for (var bi = 0; bi < codeBlocks.length; bi++) {
+      var idx = codeBlocks[bi];
+      if (start < idx) {
+        var cleaned = cleanStretch(out.slice(start, idx).join(""));
+        if (cleaned !== "") parts.push(cleaned);
+      }
+      parts.push(out[idx]);
+      start = idx + 1;
+    }
+    if (start < out.length) {
+      var tail = cleanStretch((start === 0 ? out : out.slice(start)).join(""));
+      if (tail !== "") parts.push(tail);
+    }
+    var md = parts.join("\n\n");
     if (blockquoteDepth > 0) {
       md = md.split("\n").map(function (l) { return "> " + l; }).join("\n");
     }
@@ -363,7 +864,7 @@
     var notes = [];
     var body = htmlToMarkdown(html, opts, assets, notes);
     if (opts.selectionOnly) notes.push({ level: "info", message: "converted from selection only", entry: "selection" });
-    var title = String(opts.title || "Untitled clip").slice(0, 512) || "Untitled clip";
+    var title = Array.from(String(opts.title || "Untitled clip")).slice(0, 512).join("") || "Untitled clip";
     var clippedAt = opts.clippedAt || new Date().toISOString();
     var fm = ["---", "title: " + yamlScalar(title)];
     if (opts.url) fm.push("source_url: " + yamlScalar(opts.url));
