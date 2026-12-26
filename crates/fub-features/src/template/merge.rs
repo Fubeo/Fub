@@ -19,6 +19,15 @@ pub(super) fn merge(
     if sources.is_empty() {
         return Err(PluginError::BadArgs(Text::key(E_NO_SOURCES)));
     }
+    // Una sorgente ripetuta in `from` si unisce una volta sola, mantenendo la
+    // prima occorrenza e l'ordine dato.
+    let mut unique: Vec<DocId> = Vec::with_capacity(sources.len());
+    for source in sources {
+        if !unique.contains(&source) {
+            unique.push(source);
+        }
+    }
+    let sources = unique;
     let into = crate::formats::document_with(&args, INTO, &*host, fub_abi::options::source::PROSE)?
         .or_else(|| host.active_context().and_then(|c| c.doc))
         .ok_or_else(|| PluginError::BadArgs(Text::key(E_NO_DOC)))?;
@@ -225,14 +234,26 @@ pub(super) fn merge(
             ],
         )
     };
-    back_edits.reverse();
-    let mut steps: Vec<UndoStep> = back_edits.into_iter().map(UndoStep::Edit).collect();
+    // In testa restano gli edit dei documenti rimasti nel vault, così il kernel
+    // ne controlla le revisioni prima di toccare niente; poi si ripristinano le
+    // sorgenti dal cestino; in coda gli edit delle sorgenti ripristinate, che a
+    // quel punto esistono di nuovo col testo che avevano quando sono finite nel
+    // cestino.
+    let (on_trashed, kept): (Vec<PlannedEdit>, Vec<PlannedEdit>) = {
+        let trashed_sources: BTreeSet<&DocId> = trashed.iter().map(|(source, _)| source).collect();
+        back_edits
+            .into_iter()
+            .rev()
+            .partition(|edit| trashed_sources.contains(&edit.doc))
+    };
+    let mut steps: Vec<UndoStep> = kept.into_iter().map(UndoStep::Edit).collect();
     for (source, entry) in trashed.into_iter().rev() {
         steps.push(UndoStep::Command {
             command: "trash.restore".into(),
             args: serde_json::json!({ "entry": entry.as_str(), "to": source.as_str() }),
         });
     }
+    steps.extend(on_trashed.into_iter().map(UndoStep::Edit));
     let undo = Undo {
         label: Text::message(
             U_MERGE,
