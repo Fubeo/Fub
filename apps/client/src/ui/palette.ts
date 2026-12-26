@@ -34,7 +34,7 @@ import { confirmLabel, needsPlan, planApplies, planList } from "./palette-plan";
 export { confirmLabel, needsPlan, planApplies, planLines, planList } from "./palette-plan";
 import { enterSurface, exitSurface } from "./motion";
 import { placeActions } from "../kit/dialog-order";
-import { readState, setCommandSpecs, writeState } from "../state/store";
+import { readState, setCommandSpecs, vaultVisit, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
 import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
@@ -607,6 +607,7 @@ export async function openSlashPalette(
     if (busy || !current() || !spec) return;
     busy = true;
     const vault = openVaultRoot();
+    const visit = vaultVisit();
     try {
       const result = await invokeSlash(
         spec, args, host.flushPendingSave, current, host.publishContext,
@@ -645,7 +646,7 @@ export async function openSlashPalette(
         return;
       }
       closeSlashPalette(owner);
-      await deliverOutcome(result.outcome, host, entry.id, vault);
+      await deliverOutcome(result.outcome, host, entry.id, vault, visit);
     } catch (error) {
       if (current()) host.notify(errorText(error), "guasto");
     } finally {
@@ -1327,6 +1328,7 @@ async function execute(
   // Il vault del gesto (FUB-001): il piano si calcola e si applica nello stesso
   // vault, anche se fra la simulazione e il «Applica» ne viene aperto un altro.
   const vault = openVaultRoot();
+  const visit = vaultVisit();
   // **Flush-before-patch** (M3): un comando che scrive documenti riscrive
   // file — il kernel muove i wikilink entranti, la rinomina sposta la nota — e
   // un buffer rimasto sporco li ricoprirebbe col testo di prima al salvataggio
@@ -1345,7 +1347,7 @@ async function execute(
     try {
       const outcome = await api.invokeCommand(spec.id, args, "dry_run", ...vaultArg(vault));
       if (outcome.effect.kind === "plan") {
-        showLayer(spec, args, outcome.effect, box, host, vault);
+        showLayer(spec, args, outcome.effect, box, host, vault, visit);
         return;
       }
       // Un comando che avrebbe dovuto dire cosa farebbe e ha fatto altro: si
@@ -1354,7 +1356,7 @@ async function execute(
       // che l'esito apre lo prende da lì (chiudendo dopo, la palette glielo
       // riporterebbe via).
       closeCommandPalette();
-      await deliverOutcome(outcome, host, spec.id, vault);
+      await deliverOutcome(outcome, host, spec.id, vault, visit);
       return;
     } catch (e) {
       failed(e, box, host);
@@ -1365,7 +1367,7 @@ async function execute(
     const outcome = await applyCommand(spec, args, host, vault);
     if (!outcome) return;
     closeCommandPalette();
-    await deliverOutcome(outcome, host, spec.id, vault);
+    await deliverOutcome(outcome, host, spec.id, vault, visit);
   } catch (e) {
     failed(e, box, host);
   }
@@ -1378,6 +1380,7 @@ function showLayer(
   box: HTMLElement,
   host: PaletteHost,
   vault: string | undefined,
+  visit: number | null,
 ) {
   box.innerHTML = "";
   const title = document.createElement("div");
@@ -1405,7 +1408,7 @@ function showLayer(
         return;
       }
       closeCommandPalette();
-      await deliverOutcome(outcome, host, spec.id, vault);
+      await deliverOutcome(outcome, host, spec.id, vault, visit);
     } catch (e) {
       failed(e, box, host);
       // Il rifiuto lascia la palette aperta con la frase che dice cosa fare
@@ -1434,6 +1437,7 @@ export async function deliverOutcome(
   host: Pick<PaletteHost, "onEffect" | "notify" | "afterOutcome">,
   id?: string,
   vault = openVaultRoot(),
+  visit = vaultVisit(),
 ) {
   // Un'operazione a metà si **vede** a metà (§23.14). Il `notify` lo dice già a
   // parole — «Note archiviate: 11 · Non spostate: …» — ma con lo stesso colore
@@ -1456,7 +1460,7 @@ export async function deliverOutcome(
         ? {
           label: t("app.undo"),
           hint: outcome.undo.label,
-          run: () => undoLastOperation().catch((error: unknown) =>
+          run: () => undoLastOperation(visit).catch((error: unknown) =>
             host.notify(t("commands.undo_failed", { reason: errorText(error) }), "guasto")),
         }
         : undefined,

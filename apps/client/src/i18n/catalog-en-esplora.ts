@@ -285,6 +285,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "trash.confirm_delete_many": "Move {n} notes to the trash?",
 "trash.delete_title_many": "Delete notes",
 "trash.undo_failed": "The restore failed: {reason}",
+"undo.other_vault": "the vault of that operation was closed, so it can no longer be undone from here",
 "commands.undo_failed": "The undo failed: {reason}",
 "trash.delete_title": "Delete note",
 "activity.title": "Activity",

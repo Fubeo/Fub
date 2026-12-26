@@ -326,6 +326,7 @@ export const IT_ESPLORA = {
 "trash.confirm_delete_many": "Spostare {n} note nel cestino?",
 "trash.delete_title_many": "Elimina note",
 "trash.undo_failed": "Il ripristino non è riuscito: {reason}",
+"undo.other_vault": "il vault di quell'operazione è stato chiuso, e da qui non si può più annullare",
 "commands.undo_failed": "L'annullamento non è riuscito: {reason}",
 "trash.delete_title": "Elimina nota",
 // --- la cronologia e le attività ----------------------------------------

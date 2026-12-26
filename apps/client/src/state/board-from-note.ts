@@ -12,7 +12,7 @@ import { api } from "../host/ipc";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { expectDocumentWrite, flushPendingSave } from "./document-session";
-import { openVaultRoot } from "./store";
+import { openVaultRoot, vaultVisit } from "./store";
 import { refreshDocuments, undoLastOperation } from "./vault";
 import type { BoardPort, BoardRequest } from "../editors/text/profiles/markdown/blocks/to-board";
 
@@ -25,6 +25,7 @@ export function boardBlockPort(openBeside: (doc: string) => Promise<void>): Boar
 /// Porta i blocchi: `null` se è andata, altrimenti la frase che dice perché
 /// no (e i due file sono com'erano).
 export async function carryToBoard(request: BoardRequest, openBeside: (doc: string) => Promise<void>): Promise<string | null> {
+  const visit = vaultVisit();
   const pending = await flushPendingSave();
   if (pending.length > 0) return t("document.unsaved_blocks", { doc: pending.join(", ") });
   // La lavagna nuova non ha sessioni da avvisare: nasce dopo.
@@ -58,7 +59,7 @@ export async function carryToBoard(request: BoardRequest, openBeside: (doc: stri
         // Anche l'annulla riscrive i due file: le sessioni aperte ricaricano
         // senza dirlo.
         const back = written.map((doc) => expectDocumentWrite(doc));
-        void undoLastOperation().catch((error: unknown) => {
+        void undoLastOperation(visit).catch((error: unknown) => {
           for (const each of back) each();
           notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
         });

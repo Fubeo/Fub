@@ -13,7 +13,7 @@ import { t } from "../i18n/strings";
 import { pageName } from "../rules/mirrored";
 import { notify } from "../ui/notify";
 import { expectDocumentWrite, flushPendingSave } from "./document-session";
-import { openVaultRoot } from "./store";
+import { openVaultRoot, vaultVisit } from "./store";
 import { refreshDocuments, undoLastOperation } from "./vault";
 import type { MoveHeading, MoveNote, MoveRequest } from "../editors/text/profiles/markdown/blocks/move-to";
 
@@ -35,6 +35,7 @@ export async function moveHeadings(doc: string): Promise<MoveHeading[]> {
 /// Sposta il blocco: `null` se è andata, altrimenti la frase che dice perché
 /// no (e le due note sono com'erano).
 export async function moveBlock(request: MoveRequest): Promise<string | null> {
+  const visit = vaultVisit();
   const pending = await flushPendingSave();
   if (pending.length > 0) return t("document.unsaved_blocks", { doc: pending.join(", ") });
   const docs = [...new Set([request.doc, request.to])];
@@ -61,7 +62,7 @@ export async function moveBlock(request: MoveRequest): Promise<string | null> {
           // Anche l'annulla riscrive le due note: le sessioni aperte
           // ricaricano senza dirlo.
           const back = docs.map((doc) => expectDocumentWrite(doc));
-          void undoLastOperation().catch((error: unknown) => {
+          void undoLastOperation(visit).catch((error: unknown) => {
             for (const each of back) each();
             notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
           });
