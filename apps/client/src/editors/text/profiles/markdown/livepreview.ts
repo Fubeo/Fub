@@ -588,11 +588,9 @@ export function computeDecorations(
           const pair = inlineHtmlPartner((a, b) => doc.sliceString(a, b), node.node);
           if (!pair) return;
           const close = pair.close;
-          if (reveal.marks(node.from, close.to, node.from)) {
-            out.push({ from: node.from, to: node.to, kind: "near" }, { from: close.from, to: close.to, kind: "near" });
-          } else {
-            out.push({ from: node.from, to: node.to, kind: "hide" }, { from: close.from, to: close.to, kind: "hide" });
-          }
+          // Un tag su due righe non può essere nascosto da un replace del plugin: restano visibili entrambi.
+          const signs = doc.lineAt(node.from).to < node.to || doc.lineAt(close.from).to < close.to || reveal.marks(node.from, close.to, node.from) ? "near" : "hide";
+          out.push({ from: node.from, to: node.to, kind: signs }, { from: close.from, to: close.to, kind: signs });
           if (node.to < close.from) out.push({ from: node.to, to: close.from, kind: "html", data: pair.classes ? `${pair.name} ${pair.classes}` : pair.name });
           return;
         }
@@ -914,16 +912,16 @@ export function computeDecorations(
       const projection = liveProjection(tree, source, row.from, paragraphEnd, taskEnd);
       const due = projectedDue(projection);
       // Il promemoria: una pastiglia al posto del testo, fuori dal cursore,
-      // quando il suo tratto è tutto testo del compito (niente segni in
-      // mezzo che un widget nasconderebbe) e non tocca altre decorazioni;
-      // altrimenti, e col cursore dentro, il testo resta e si segna.
+      // quando sta su una sola riga, il suo tratto è tutto testo del compito
+      // (niente segni in mezzo) e non tocca altre decorazioni; altrimenti, e
+      // col cursore dentro, il testo resta e si segna.
       const reminder = projectedReminder(projection);
       if (reminder) {
         const [from, to] = reminder.source;
         const look = reminder.when === null ? "bad" : checked ? "done" : "open";
         const data = `${look} ${reminder.when ?? ""}`;
         const touched = touchesMark(from, to);
-        if (reminder.when !== null && reminder.whole && !touched && !reveal.marks(from, to, from)) {
+        if (reminder.when !== null && reminder.whole && doc.lineAt(from).to >= to && !touched && !reveal.marks(from, to, from)) {
           out.push({ from, to, kind: "task-reminder", data });
         } else if (!touched) {
           out.push({ from, to, kind: "task-reminder-source", data });
@@ -1538,6 +1536,8 @@ export function livePreview(
         const decoration = item.kind === "code-header" ? Decoration.replace({ widget: new CodeHeaderWidget(item.data ?? "", codeWraps(state, item.from)) })
           : item.kind === "code-tools" ? codeTools(item.data ?? "", codeWraps(state, state.doc.lineAt(item.from).from))
             : inDecoration(item, callbacks);
+        // Meglio un segno rimasto a vista di una nota che non si apre: un replace del plugin non attraversa mai un fine riga.
+        if (item.from < item.to && decoration.point && state.doc.lineAt(item.from).to < item.to) continue;
         // Un titolo porta anche la sua riga: lo stesso respiro verticale della
         // Lettura, così cambiare modalità non fa saltare la pagina.
         const level = HEADING_LINES[item.kind];
