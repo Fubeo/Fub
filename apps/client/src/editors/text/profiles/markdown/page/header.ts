@@ -37,7 +37,6 @@ import type { RelationLinkers } from "../../../../../state/relation-linkers";
 import { openIconPicker } from "./icon-picker";
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
-import { t } from "../../../../../i18n/strings";
 import { composingKey } from "../../../../../kit/ime";
 import { declareField, declareUnsent } from "../../../../../state/open-fields";
 import { focusableElements } from "../../../../../ui/a11y";
@@ -702,27 +701,40 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
       host.notify?.(titleWrittenNotice(name, data.page), "info");
       return null;
     }
-    const conflict = liveStrings.t("page.title.conflict");
-    if (life.closed || keep) return outcome === "conflict" ? conflict : t("document.held_refused");
-    restore();
-    if (outcome === "conflict") host.notify?.(conflict, "guasto");
-    return null;
+    const reason = liveStrings.t(outcome === "conflict" ? "page.title.conflict" : "page.title.refused");
+    if (keep) return reason;
+    // Aprire lo YAML può aver già ridisegnato la testata (`life.closed`):
+    // il campo vecchio non si tocca più, ma l'avviso va detto comunque.
+    if (!life.closed) restore();
+    if (host.notify) {
+      host.notify(reason, "guasto");
+      return null;
+    }
+    return reason;
   };
   const typed = (): string => oneLineTitle(title.value).trim();
+  /// Il campo dice davvero un titolo diverso: non è il testo con cui è nato,
+  /// e togliere o aggiungere spazi ai bordi non conta come rinomina.
+  const changed = (): boolean => {
+    if (!pageTitleTyped(title)) return false;
+    const name = typed();
+    const base = current();
+    return name !== "" && name !== base && name !== oneLineTitle(base).trim();
+  };
   const writable = (): boolean => writing === null && !title.readOnly && Boolean(fromProperty ? host.writeTitle : host.rename);
   /// Scrive il titolo. Con `keep` un rifiuto non rimette quello di prima e non
   /// avvisa: torna la ragione, e il testo resta nel campo.
   const commit = async (keep = false): Promise<string | null> => {
-    const name = typed();
     if (!writable()) {
       const run = RENAMES.get(root);
       if (run && keep) run.keep = true;
       return writing;
     }
-    if (name === "" || name === current()) {
+    if (!changed()) {
       restore();
       return null;
     }
+    const name = typed();
     if (fromProperty) return writeTitle(name, keep);
     const run: TitleRename = {
       name,
@@ -766,7 +778,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   }
   life.add(declareField({
     name: () => data.page,
-    holds: () => writing !== null || (writable() && typed() !== "" && typed() !== current()),
+    holds: () => writing !== null || (writable() && changed()),
     text: () => (writing === null ? typed() : null),
     // La rinomina, non il campo: un ridisegno della testata lo rifà.
     mark: () => RENAMES.get(root) ?? null,
