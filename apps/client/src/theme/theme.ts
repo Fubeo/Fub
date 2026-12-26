@@ -541,8 +541,10 @@ async function reread(): Promise<void> {
   if (selecting > 0) {
     // La selezione in volo decide da sé.
   } else if (storedId !== null) {
+    // Con «come il sistema» (`""`) conta la luce effettiva, non la stringa della scelta.
+    const light = effectiveTheme(themeChoice, mediaMatches(DARK_QUERY, true));
     const usable = storedId === SERIES_THEME_ID || installedThemes.some((installed) =>
-      installed.manifest.id === storedId && installed.manifest.lights.includes(themeChoice as Theme));
+      installed.manifest.id === storedId && installed.manifest.lights.includes(light));
     const next = usable ? storedId : SERIES_THEME_ID;
     if (next !== selectedThemeId) {
       selectionGeneration++;
@@ -1060,7 +1062,7 @@ export async function previewTheme(id: string, light: Theme, contrast?: Contrast
 export async function selectTheme(id: string, light: Theme | ""): Promise<void> {
   if (id !== SERIES_THEME_ID) {
     const info = installedThemes.find((theme) => theme.manifest.id === id);
-    const wanted = light || effectiveTheme("", mediaMatches(DARK_QUERY, false));
+    const wanted = effectiveTheme(light, mediaMatches(DARK_QUERY, true));
     if (!info || !info.manifest.lights.includes(wanted)) {
       throw new Error(t("errors.theme.unavailable"));
     }
@@ -1175,7 +1177,7 @@ export function mountTheme(lifetime: Lifetime, onChange: (theme: Theme) => void)
   void apply();
   for (const query of [DARK_QUERY, CONTRAST_QUERY]) {
     const media = window.matchMedia?.(query);
-    if (media) lifetime.listen(media, "change", () => void apply());
+    if (media) lifetime.listen(media, "change", () => (query === DARK_QUERY ? rereadForSetting() : void apply()));
   }
   lifetime.add(
     onEvent("setting_changed", ({ key }) => {
