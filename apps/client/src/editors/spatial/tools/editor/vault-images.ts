@@ -147,8 +147,21 @@ export function installVaultImages(ctx: EditorContext): void {
       if (placed === null || gone()) return;
       const now = ctx.engine.model;
       if (now === null) return;
-      if (ctx.arrange("draw.action.embed", embedOps(now, linked, placed.map((one) => one.href), ctx.newIds())) !== null) {
-        announce(t(linked.length === 1 ? "draw.embed.one" : "draw.embed.other", { count: linked.length }));
+      // Mentre i file si leggevano il disegno può essere cambiato: si incorporano solo le immagini ancora uguali.
+      const kept = stillLinked(now, linked, (key) => ctx.currentIndex().get(key));
+      if (kept.length === 0) {
+        announce(t("draw.embed.changed"));
+        return;
+      }
+      const arranged = embedOps(
+        now,
+        kept.map(({ image }) => image),
+        kept.map(({ at }) => placed[at]!.href),
+        ctx.newIds(),
+      );
+      if (ctx.arrange("draw.action.embed", arranged) !== null) {
+        if (kept.length < linked.length) announce(t("draw.embed.changed"));
+        else announce(t(linked.length === 1 ? "draw.embed.one" : "draw.embed.other", { count: linked.length }));
       }
     } finally {
       ctx.asking = false;
@@ -284,6 +297,16 @@ export function installVaultImages(ctx: EditorContext): void {
       const field = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
       if (!(mod && !field && (key === "z" || key === "g" || (key === "y" && !event.shiftKey)))) return;
     }
+    // Ogni altro campo in cui si scrive (le opzioni dello strumento, la ricerca,
+    // «Altro») tiene i suoi tasti: passano solo Esc, Alt+F10 e Ctrl+/ per
+    // cercare fra i comandi. La casella che scrive sul foglio si chiude da sé
+    // su una scorciatoia dell'app, e quel tasto passa.
+    if (isWritingField(event.target) && event.target instanceof Node && root.contains(event.target)) {
+      const escape = event.key === "Escape";
+      const arrange = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F10";
+      const search = (event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "/" || (event.code === "Slash" && !event.shiftKey));
+      if (!escape && !arrange && !search) return;
+    }
     const onSurface = event.target === surface;
     const inTree = event.target instanceof Node && tree.element.contains(event.target);
     const completo = ctx.completoMotore?.() ?? null;
@@ -295,17 +318,17 @@ export function installVaultImages(ctx: EditorContext): void {
     // Durante il trascinamento di uno strumento del motore vanno a lui, come in
     // VectorCraft (la Forma parametrica ne cambia i numeri).
     const freccia = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (freccia !== undefined && ctx.current?.kind === "motore" && !scriveTesto && !isWritingField(event.target)) {
+    if (freccia !== undefined && ctx.current?.kind === "motore" && !scriveTesto) {
       event.preventDefault();
       ctx.motoreFreccia?.({ kind: "key", key: event.key, code: event.code, mods: { shift: event.shiftKey, alt: event.altKey, cmd: event.ctrlKey || event.metaKey }, pressed: true });
       return;
     }
     // Le guide scelte prendono Canc e le frecce, come in VectorCraft.
-    if (comeVectorCraft && !scriveTesto && ctx.current === null && !isWritingField(event.target) && ctx.guideKey(event)) {
+    if (comeVectorCraft && !scriveTesto && ctx.current === null && ctx.guideKey(event)) {
       event.preventDefault();
       return;
     }
-    if (comeVectorCraft && !scriveTesto && freccia !== undefined && !isWritingField(event.target)) {
+    if (comeVectorCraft && !scriveTesto && freccia !== undefined) {
       event.preventDefault();
       if (ctx.current === null && ctx.selection.length > 0 && editable()) {
         completo?.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey });
@@ -621,6 +644,18 @@ export function linkedImages(model: DocumentModel, units: readonly Unit[]): Link
     const href = hrefOf(nodeOf(model, unit))?.trim() ?? "";
     return href === "" || href.startsWith("data:") ? [] : [{ unit, href }];
   });
+}
+
+/// Le immagini di `linked` che nel modello di adesso portano ancora allo stesso file, ognuna col suo posto in `linked`.
+export function stillLinked(model: DocumentModel, linked: readonly LinkedImage[], unitOf: (key: string) => Unit | null): { readonly at: number; readonly image: LinkedImage }[] {
+  const kept: { readonly at: number; readonly image: LinkedImage }[] = [];
+  linked.forEach((image, at) => {
+    const unit = unitOf(image.unit.key);
+    if (unit === null || unit.role !== "image") return;
+    if (hrefOf(nodeOf(model, unit))?.trim() !== image.href) return;
+    kept.push({ at, image: { unit, href: image.href } });
+  });
+  return kept;
 }
 
 /// Le operazioni di Incorpora: ogni immagine di `linked` riceve il suo `data:` di `hrefs`
