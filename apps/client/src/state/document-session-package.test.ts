@@ -1,100 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Origin } from "../host/contract";
-import type { PackageMeta } from "../host/contract-documents";
-import {
-  createFakeDocumentPackageState,
-  fakeDocumentPackageApi,
-} from "../host/fake-document-package";
+import { fakeDocumentPackageApi } from "../host/fake-document-package";
 import { DocumentSessionCollection, type DocumentSessionEvent } from "./document-session";
 import {
   PACKAGE_CLOSE_WAIT_MS,
-  PackageSessions,
-  type PackageEngine,
   type PackageSessionEvent,
-  type PackageSessionPort,
 } from "./document-session-package";
 import { HELD_WAIT_MS, LEAVE_WAIT_MS } from "./document-session-held";
+import { DOC, dec, deferred, enc, rig, type Rig } from "./document-session-package-test-support";
 import { fakeApi } from "./document-session-test-support";
 
-const DOC = "lettera.docx";
 const WATCHER: Origin = { actor: { kind: "watcher" }, batch: null };
 const OWN: Origin = { actor: { kind: "user" }, batch: null };
-const enc = (text: string): Uint8Array => new TextEncoder().encode(text);
-const dec = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
-
-/// Il motore finto: il documento è un testo, e serializzarlo dà i suoi byte.
-class FakeEngine implements PackageEngine {
-  text = "";
-  opened: string[] = [];
-  serializeMs = 10;
-  disposed = false;
-  crashed!: () => void;
-  /** Quando c'è, la serializzazione aspetta lui. */
-  gate: Promise<void> | null = null;
-
-  async open(bytes: Uint8Array, _meta: PackageMeta): Promise<void> {
-    this.text = dec(bytes);
-    this.opened.push(this.text);
-  }
-
-  async serialize(): Promise<{ bytes: Uint8Array; elapsedMs: number }> {
-    if (this.gate) await this.gate;
-    return { bytes: enc(this.text), elapsedMs: this.serializeMs };
-  }
-
-  dispose(): void {
-    this.disposed = true;
-  }
-}
-
-function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => (resolve = done));
-  return { promise, resolve };
-}
-
-function rig(text = "disco", revision = 1) {
-  const state = createFakeDocumentPackageState();
-  state.files.set(DOC, {
-    format: "docx",
-    bytes: enc(text),
-    revision,
-    readonly: null,
-    missing: [],
-    lang: null,
-    body_only: false,
-  });
-  const fake = fakeDocumentPackageApi(state);
-  const port = {
-    readPackage: vi.fn(fake.readPackage),
-    writePackage: vi.fn(fake.writePackage),
-    saveDraft: vi.fn(fake.saveDraft),
-    readDraftPackage: vi.fn(fake.readDraftPackage),
-    discardDraft: vi.fn(async (id: string, vault?: string | null) => {
-      state.drafts.delete(vault ? `${vault}::${id}` : id);
-    }),
-    documentClosed: vi.fn(async () => {}),
-  };
-  const engines: FakeEngine[] = [];
-  const sessions = new PackageSessions<FakeEngine>({
-    port,
-    vault: () => null,
-    openKey: () => "chiave-1",
-    engine: ({ crashed }) => {
-      const engine = new FakeEngine();
-      engine.crashed = crashed;
-      engines.push(engine);
-      return engine;
-    },
-  });
-  const events: DocumentSessionEvent[] = [];
-  sessions.connect((event) => events.push(event));
-  const checked: PackageSessionPort = port;
-  void checked;
-  return { state, port, engines, sessions, events };
-}
-
-type Rig = ReturnType<typeof rig>;
 
 const fileText = (r: Rig): string => dec(r.state.files.get(DOC)!.bytes);
 const fileRevision = (r: Rig): number => r.state.files.get(DOC)!.revision;
@@ -1183,5 +1100,36 @@ describe("la collezione delle sessioni con le sessioni del pacchetto", () => {
     expect(collection.closeAll()).toEqual(["nuovo.docx"]);
     expect(lease.engine.disposed).toBe(true);
     expect(r.port.documentClosed).toHaveBeenCalledWith("chiave-1", null);
+  });
+
+  it("un documento oltre la soglia tenuta in memoria che cade senza riaprirsi dice che il lavoro manca", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const r = rig();
+      const collection = new DocumentSessionCollection(fakeApi(), () => null);
+      collection.attachPackages(r.sessions);
+      const lease = r.sessions.acquire(DOC);
+      await lease.ready;
+      lease.engine.serialized = { bytes: new Uint8Array(16 * 1024 * 1024 + 1), copy: 1 };
+      r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+      r.port.saveDraft.mockRejectedValue(new Error("disco pieno"));
+      lease.edited("a");
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(r.port.writePackage).toHaveBeenCalledTimes(1);
+      expect(r.port.saveDraft).toHaveBeenCalled();
+      expect(r.state.drafts.has(DOC)).toBe(false);
+
+      r.state.files.delete(DOC);
+      const told: PackageSessionEvent[] = [];
+      lease.subscribe((event) => told.push(event));
+      lease.engine.crashed();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(told.map((event) => event.kind)).toContain("failed");
+      expect(collection.protectNow()).toEqual([DOC]);
+      expect(await collection.flushBeforeClose()).toEqual([DOC]);
+      expect(await collection.flushBeforeClose()).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
