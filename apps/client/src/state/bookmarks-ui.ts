@@ -14,6 +14,7 @@ import {
   removeGroup,
   renameBookmark,
   renameGroup,
+  renameInBookmarks,
   saveTabsAsBookmark,
   setBookmarkGroup,
   stepBookmark,
@@ -23,6 +24,7 @@ import {
   type BookmarkTarget,
 } from "./bookmarks";
 import { on, openVaultRoot } from "./store";
+import { onEvent } from "./kernel";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { refreshOn, registerPanel, unregisterPanel, type Panel } from "../ui/panel-host";
 import { showContextMenu } from "../ui/menu";
@@ -421,6 +423,14 @@ export function mountBookmarksPanel(parent: Lifetime): Teardown {
     void loadBookmarks().then(() => { if (!life.closed) void refresh(); });
   }));
   life.add(on("documents", () => void refresh()));
+  const followRename = (event: { from: string; to: string }): void => {
+    void renameInBookmarks(event.from, event.to).then((changed) => {
+      if (changed && !life.closed) void refresh();
+    });
+  };
+  // Riscrive i segnalibri anche a pannello nascosto: `refreshOn` salta i pannelli nascosti.
+  life.add(onEvent("document_renamed", followRename));
+  life.add(onEvent("entry_renamed", followRename));
   void loadBookmarks().then(() => { if (!life.closed) void refresh(); });
   return dispose;
 }

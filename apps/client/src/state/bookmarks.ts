@@ -272,22 +272,90 @@ async function readStore(vault: string): Promise<BookmarkLoad> {
   return store ? { kind: "ok", store } : { kind: "corrupt", raw: saved };
 }
 
+/// Le rinomine che l'elenco di un vault non ha ancora sul disco: la lettura
+/// dopo porta i percorsi di prima, e chi la fa le applica e le scrive.
+const renames = new Map<string, Array<readonly [string, string]>>();
+
 /// Mostra `load`, se il suo vault è ancora quello aperto.
 function show(vault: string, load: BookmarkLoad): void {
   if (openVaultRoot() === vault) shown = { vault, load };
 }
 
-/// Rilegge dal disco senza mai riscrivere. La riscrittura automatica di
-/// un futuro/corroto con un vuoto sarebbe la perdita che questo modulo
-/// esiste per non fare.
+/// Aggiorna i segnalibri che nominano `from` al percorso `to`, senza toccare
+/// ordine, identità, gruppi, quarantena o campi ignoti. Il titolo segue solo
+/// quando è ancora quello automatico di `from`.
+function applyRename(store: BookmarkStoreV1, from: string, to: string): boolean {
+  if (from === to) return false;
+  let changed = false;
+  const oldTitle = bookmarkTitle(from);
+  const newTitle = bookmarkTitle(to);
+  for (const bookmark of store.bookmarks) {
+    const target = bookmark.target;
+    if (target.k === "doc") {
+      if (target.doc !== from) continue;
+      changed = true;
+      bookmark.target = { ...target, doc: to };
+      if (bookmark.title === oldTitle) bookmark.title = newTitle;
+    } else if (target.k === "tabs") {
+      let touched = false;
+      const tabs = target.tabs.map((tab) => {
+        if (tab.k !== "doc" || tab.doc !== from) return tab;
+        touched = true;
+        return { ...tab, doc: to };
+      });
+      if (touched) {
+        changed = true;
+        bookmark.target = { ...target, tabs };
+      }
+    }
+  }
+  return changed;
+}
+
+/// Un turno sull'elenco di `vault`: legge dal disco, applica le rinomine in
+/// coda, poi `change`, e scrive solo se qualcosa è cambiato. Le rinomine
+/// escono dalla coda soltanto dopo che la scrittura è riuscita.
+function inTurn<T>(
+  vault: string,
+  change: (store: BookmarkStoreV1, renamed: boolean) => T | null,
+): Promise<{ load: BookmarkLoad; result: T | null }> {
+  return inStateTurn(BOOKMARKS_KEY, vault, async () => {
+    const load = await readStore(vault);
+    if (load.kind !== "ok" && load.kind !== "empty") {
+      show(vault, load);
+      return { load, result: null };
+    }
+    const store = load.kind === "ok" ? copyStore(load.store) : emptyStore();
+    const waiting = renames.get(vault) ?? [];
+    const applied = waiting.length;
+    let renamed = false;
+    for (const [from, to] of waiting) {
+      renamed = applyRename(store, from, to) || renamed;
+    }
+    const result = change(store, renamed);
+    const empty = store.bookmarks.length === 0 && store.groups.length === 0
+      && !store.quarantine?.bookmarks.length && !store.quarantine?.groups.length;
+    if (result !== null || renamed) {
+      try {
+        await writeStateStrict(BOOKMARKS_KEY, empty ? null : store, vault);
+      } catch {
+        return { load, result: null };
+      }
+    }
+    waiting.splice(0, applied);
+    const next: BookmarkLoad = empty ? { kind: "empty" } : { kind: "ok", store };
+    show(vault, next);
+    return { load: next, result };
+  });
+}
+
+/// Rilegge dal disco. Riscrive solo per le rinomine che aspettavano una lettura,
+/// mai un elenco futuro o rotto.
 export async function loadBookmarks(): Promise<BookmarkLoad> {
   const vault = openVaultRoot();
   if (vault === undefined) return { kind: "empty" };
-  return inStateTurn(BOOKMARKS_KEY, vault, async () => {
-    const load = await readStore(vault);
-    show(vault, load);
-    return copyOf(load);
-  });
+  const { load } = await inTurn(vault, () => null);
+  return copyOf(load);
 }
 
 /// L'ultimo elenco letto del vault aperto, per chi disegna senza rileggere.
@@ -321,25 +389,21 @@ function cloneTarget(t: BookmarkTarget): BookmarkTarget {
 export async function editBookmarks<T>(change: (store: BookmarkStoreV1) => T | null): Promise<T | null> {
   const vault = openVaultRoot();
   if (vault === undefined) return null;
-  return inStateTurn(BOOKMARKS_KEY, vault, async () => {
-    const load = await readStore(vault);
-    if (load.kind !== "ok" && load.kind !== "empty") {
-      show(vault, load);
-      return null;
-    }
-    const store = load.kind === "ok" ? load.store : emptyStore();
-    const result = change(store);
-    if (result === null) return null;
-    const empty = store.bookmarks.length === 0 && store.groups.length === 0
-      && !store.quarantine?.bookmarks.length && !store.quarantine?.groups.length;
-    try {
-      await writeStateStrict(BOOKMARKS_KEY, empty ? null : store, vault);
-    } catch {
-      return null;
-    }
-    show(vault, empty ? { kind: "empty" } : { kind: "ok", store });
-    return result;
-  });
+  return (await inTurn(vault, (store) => change(store))).result;
+}
+
+/// Una nota o un file rinominato segue nei segnalibri e nelle schede salvate,
+/// con una scrittura sola per tutte le rinomine arrivate insieme. Rende se
+/// qualcosa è cambiato sul disco.
+export async function renameInBookmarks(from: string, to: string): Promise<boolean> {
+  const vault = openVaultRoot();
+  if (vault === undefined) return false;
+  const waiting = renames.get(vault) ?? [];
+  renames.set(vault, waiting);
+  waiting.push([from, to]);
+  return await inStateTurn(`${BOOKMARKS_KEY}.renames`, vault, async () =>
+    // Le ha già portate chi è passato prima.
+    waiting.length === 0 ? null : (await inTurn(vault, (_store, renamed) => renamed || null)).result) === true;
 }
 
 /// Una modifica che riesce o no, senza altro da rendere.
