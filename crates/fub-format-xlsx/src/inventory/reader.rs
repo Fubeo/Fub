@@ -110,9 +110,9 @@ fn collect_rel_ids(node: &Node, out: &mut Vec<String>) {
 }
 
 fn looks_like_xml(bytes: &[u8]) -> bool {
+    // Tolto il segno d'ordine UTF-8, posizione e taglio lavorano sugli stessi byte.
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let start = bytes
-        .strip_prefix(&[0xEF, 0xBB, 0xBF])
-        .unwrap_or(bytes)
         .iter()
         .position(|b| !b.is_ascii_whitespace())
         .map(|at| &bytes[at..]);
@@ -421,4 +421,20 @@ pub(super) fn rich_text(node: &Node) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_xml_con_il_segno_d_ordine_resta_xml() {
+        assert!(looks_like_xml(b"<a/>"));
+        assert!(looks_like_xml(b"\xEF\xBB\xBF<a/>"));
+        assert!(looks_like_xml(b"\xEF\xBB\xBF\n<a/>"));
+        assert!(!looks_like_xml(b"\x89PNG\r\n\x1A\n"));
+        assert!(!looks_like_xml(b"   \t\r\n"));
+        assert!(!looks_like_xml(b""));
+        assert!(!looks_like_xml(b"\xEF\xBB\xBF"));
+    }
 }

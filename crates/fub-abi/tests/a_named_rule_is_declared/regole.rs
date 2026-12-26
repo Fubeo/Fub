@@ -922,6 +922,17 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-xlsx/src/ricalcolo.rs::accoda_nome",
+            (
+                Family::ContextualCase,
+                "ricorda quali nomi definiti di una cartella sono già stati seguiti cercando un \
+                 riferimento a un'altra cartella: Excel tiene uguali due nomi che differiscono \
+                 soltanto per le maiuscole, anche fuori dall'ASCII, come in `name_key`. Sono nomi \
+                 dentro un file, non del vault: un nome seguito due volte farebbe soltanto rifare \
+                 lo stesso giro, e la risposta non scrive niente da sola.",
+            ),
+        ),
+        (
             "crates/fub-format-xlsx/src/package.rs::normalize",
             (
                 Family::AsciiCase,

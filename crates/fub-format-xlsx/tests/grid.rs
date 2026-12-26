@@ -25,7 +25,7 @@ fn key(a1: &str) -> GridCellKey {
     }
 }
 
-fn open(bytes: &[u8], journal: &GridJournal) -> (XlsxGridProvider, GridBytesSession) {
+pub(crate) fn open(bytes: &[u8], journal: &GridJournal) -> (XlsxGridProvider, GridBytesSession) {
     let mut provider = XlsxGridProvider::new();
     let session = provider
         .open(XLSX_GRID_SURFACE, bytes, Revision::of_bytes(bytes), journal)
@@ -33,7 +33,7 @@ fn open(bytes: &[u8], journal: &GridJournal) -> (XlsxGridProvider, GridBytesSess
     (provider, session)
 }
 
-fn window(
+pub(crate) fn window(
     provider: &mut XlsxGridProvider,
     session: &GridBytesSession,
     revision: &Revision,
@@ -62,7 +62,7 @@ fn whole_window(
         .unwrap()
 }
 
-fn find<'a>(cells: &'a [GridBytesCell], a1: &str) -> &'a GridBytesCell {
+pub(crate) fn find<'a>(cells: &'a [GridBytesCell], a1: &str) -> &'a GridBytesCell {
     let key = key(a1);
     cells
         .iter()
@@ -70,7 +70,7 @@ fn find<'a>(cells: &'a [GridBytesCell], a1: &str) -> &'a GridBytesCell {
         .unwrap_or_else(|| panic!("{a1} is not in the window"))
 }
 
-fn patch(a1: &str, after: &str) -> GridCellPatch {
+pub(crate) fn patch(a1: &str, after: &str) -> GridCellPatch {
     GridCellPatch {
         cell: key(a1),
         before: None,
@@ -78,7 +78,7 @@ fn patch(a1: &str, after: &str) -> GridCellPatch {
     }
 }
 
-fn apply(
+pub(crate) fn apply(
     provider: &mut XlsxGridProvider,
     session: &GridBytesSession,
     revision: &Revision,
@@ -734,7 +734,7 @@ fn check_rows(rows: &[[&str; 4]; 5], columns: &[&str], bytes: &[u8]) {
 }
 
 /// La chiave di una cella del foglio `sheet`.
-fn key_in(sheet: &str, a1: &str) -> GridCellKey {
+pub(crate) fn key_in(sheet: &str, a1: &str) -> GridCellKey {
     GridCellKey {
         sheet: sheet.into(),
         ..key(a1)
@@ -742,7 +742,7 @@ fn key_in(sheet: &str, a1: &str) -> GridCellKey {
 }
 
 /// Le celle della finestra del foglio `sheet`.
-fn sheet_window(
+pub(crate) fn sheet_window(
     provider: &mut XlsxGridProvider,
     session: &GridBytesSession,
     revision: &Revision,
@@ -765,7 +765,7 @@ fn sheet_window(
         .cells
 }
 
-fn find_in<'a>(cells: &'a [GridBytesCell], sheet: &str, a1: &str) -> &'a GridBytesCell {
+pub(crate) fn find_in<'a>(cells: &'a [GridBytesCell], sheet: &str, a1: &str) -> &'a GridBytesCell {
     let key = key_in(sheet, a1);
     cells
         .iter()
@@ -781,7 +781,7 @@ fn number_of(value: &GridValue) -> f64 {
 }
 
 /// Il valore e la formula di una cella del foglio `index` nel file.
-fn stored(bytes: &[u8], index: usize, a1: &str) -> (Value, Option<String>) {
+pub(crate) fn stored(bytes: &[u8], index: usize, a1: &str) -> (Value, Option<String>) {
     let read = fub_format_xlsx::read(bytes).unwrap();
     let cell = read.workbook.sheets[index].cell(CellRef::parse(a1).unwrap());
     (
