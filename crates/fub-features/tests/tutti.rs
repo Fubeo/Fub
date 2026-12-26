@@ -28,6 +28,7 @@ mod lavagna;
 #[allow(clippy::module_inception)]
 mod lavagna_nota;
 mod link_texts_e2e;
+mod merge_notes_e2e;
 mod move_notes_e2e;
 mod outline_view_e2e;
 mod panel_counts_what_it_declares;
