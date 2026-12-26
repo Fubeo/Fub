@@ -158,16 +158,32 @@ export function clearArchiveChanges(doc: Text): ChangeSpec[] | null {
     else runs.push({ from: each.from, to: each.to });
   }
   const text = doc.toString();
-  return runs.map((run) => {
-    if (text.slice(run.to).trim() !== "") {
-      return { from: run.from, to: Math.min(doc.length, run.to + 1) };
+  const closes = text.slice(runs[runs.length - 1]!.to).trim() === "";
+  // Un tratto seguito solo da righe vuote e altri tratti fa parte dell'archivio
+  // che chiude la nota: è un taglio solo fino alla fine.
+  let closingStart = runs.length;
+  if (closes) {
+    closingStart = runs.length - 1;
+    while (closingStart > 0 && text.slice(runs[closingStart - 1]!.to, runs[closingStart]!.from).trim() === "") {
+      closingStart -= 1;
     }
+  }
+  const changes: ChangeSpec[] = [];
+  for (let i = 0; i < closingStart; i += 1) {
+    const run = runs[i]!;
+    changes.push({ from: run.from, to: Math.min(doc.length, run.to + 1) });
+  }
+  if (closes) {
+    const first = runs[closingStart]!;
     // L'archivio chiude la nota: via anche le righe vuote prima, e resta l'a
     // capo finale se la nota lo aveva.
-    let before = doc.lineAt(run.from).number - 1;
+    let before = doc.lineAt(first.from).number - 1;
     while (before >= 1 && doc.line(before).text.trim() === "") before -= 1;
-    if (before < 1) return { from: 0, to: doc.length };
-    const keep = doc.line(before).to;
-    return { from: text.endsWith("\n") ? keep + 1 : keep, to: doc.length };
-  });
+    if (before < 1) changes.push({ from: 0, to: doc.length });
+    else {
+      const keep = doc.line(before).to;
+      changes.push({ from: text.endsWith("\n") ? keep + 1 : keep, to: doc.length });
+    }
+  }
+  return changes;
 }
