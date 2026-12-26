@@ -66,6 +66,16 @@ describe("salvare, rinominare ed eliminare", () => {
     expect(rinominaSpazio(raws, "fantasma", "Nuovo")).toBe("non-trovato");
   });
 
+  it("rifiuta un nome vuoto o solo di spazi senza guardare altro, e salva il nome senza spazi attorno", () => {
+    const raws = [scriviVoce(mio), scriviVoce(altro)];
+    expect(rinominaSpazio(raws, "mio", "   ")).toBe("nome-vuoto");
+    expect(rinominaSpazio(raws, "fantasma", "   ")).toBe("nome-vuoto");
+    expect(salvaSpazio(raws, { ...mio, nome: " " })).toBe("nome-vuoto");
+    expect(raws).toEqual([scriviVoce(mio), scriviVoce(altro)]);
+    expect(salvaSpazio([], { ...mio, nome: " Mio " })).toEqual([scriviVoce(mio)]);
+    expect(salvaSpazio([scriviVoce(mio)], { ...mio, nome: " Mio ", righelli: false })).toEqual([scriviVoce({ ...mio, righelli: false })]);
+  });
+
   it("elimina solo lo spazio indicato, lasciando le voci che non si capiscono", () => {
     expect(eliminaSpazio([rotta, scriviVoce(mio), piuNuova, scriviVoce(altro)], "mio")).toEqual([rotta, piuNuova, scriviVoce(altro)]);
     expect(eliminaSpazio([scriviVoce(mio)], "fantasma")).toBe("non-trovato");

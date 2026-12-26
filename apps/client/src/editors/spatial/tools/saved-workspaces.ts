@@ -40,7 +40,7 @@ export type VoceSalvata =
   | { readonly kind: "rotta"; readonly raw: string };
 
 /// Il perché di un'operazione che non si fa sull'elenco.
-export type EsitoSalvataggio = "nome-occupato" | "non-trovato";
+export type EsitoSalvataggio = "nome-vuoto" | "nome-occupato" | "non-trovato";
 
 /// Il testo, se lo è e non è vuoto dopo gli spazi.
 function testo(value: unknown): string | null {
@@ -134,28 +134,33 @@ function nomeOccupato(voci: readonly VoceSalvata[], nome: string, idDaEscludere:
 
 /// Aggiunge lo spazio `spazio`, o sostituisce quello che ha il suo id, o il suo
 /// nome. Le voci rotte e le più nuove restano come sono, nello stesso posto.
-/// Un nome che è di una voce più nuova non si prende: torna `nome-occupato`.
+/// Un nome vuoto torna `nome-vuoto`; uno che è di una voce più nuova non si
+/// prende e torna `nome-occupato`.
 export function salvaSpazio(raws: readonly string[], spazio: SpazioSalvato): readonly string[] | EsitoSalvataggio {
+  const nome = spazio.nome.trim();
+  if (nome === "") return "nome-vuoto";
   const voci = leggiSpazi(raws);
-  const stesso = voci.find((voce) => voce.kind === "spazio" && (voce.spazio.id === spazio.id || stessoNome(voce.spazio.nome, spazio.nome)));
-  if (stesso === undefined && nomeOccupato(voci, spazio.nome, null)) return "nome-occupato";
+  const stesso = voci.find((voce) => voce.kind === "spazio" && (voce.spazio.id === spazio.id || stessoNome(voce.spazio.nome, nome)));
+  if (stesso === undefined && nomeOccupato(voci, nome, null)) return "nome-occupato";
   if (stesso !== undefined && stesso.kind === "spazio") {
     // Lo stesso nome: si riscrive lo spazio che c'è, col suo id, perché un
     // `draw.workspace` che lo nomina continui a trovarlo.
-    if (nomeOccupato(voci, spazio.nome, stesso.spazio.id)) return "nome-occupato";
-    return raws.map((raw) => (raw === stesso.raw ? scriviVoce({ ...spazio, id: stesso.spazio.id }) : raw));
+    if (nomeOccupato(voci, nome, stesso.spazio.id)) return "nome-occupato";
+    return raws.map((raw) => (raw === stesso.raw ? scriviVoce({ ...spazio, id: stesso.spazio.id, nome }) : raw));
   }
-  return [...raws, scriviVoce(spazio)];
+  return [...raws, scriviVoce({ ...spazio, nome })];
 }
 
-/// Rinomina lo spazio `id`. Un nome già di un altro spazio, o di una voce più
-/// nuova, non si prende.
+/// Rinomina lo spazio `id`. Un nome vuoto torna `nome-vuoto`; uno già di un
+/// altro spazio, o di una voce più nuova, non si prende.
 export function rinominaSpazio(raws: readonly string[], id: string, nome: string): readonly string[] | EsitoSalvataggio {
+  const pulito = nome.trim();
+  if (pulito === "") return "nome-vuoto";
   const voci = leggiSpazi(raws);
   const voce = voci.find((each) => each.kind === "spazio" && each.spazio.id === id);
   if (voce === undefined || voce.kind !== "spazio") return "non-trovato";
-  if (nomeOccupato(voci, nome, id)) return "nome-occupato";
-  return raws.map((raw) => (raw === voce.raw ? scriviVoce({ ...voce.spazio, nome: nome.trim() }) : raw));
+  if (nomeOccupato(voci, pulito, id)) return "nome-occupato";
+  return raws.map((raw) => (raw === voce.raw ? scriviVoce({ ...voce.spazio, nome: pulito }) : raw));
 }
 
 /// Toglie lo spazio `id`; le altre voci restano come sono.
