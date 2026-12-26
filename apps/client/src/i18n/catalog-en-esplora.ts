@@ -725,6 +725,8 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.cell.conflict_copy": "Copy my text",
 "base.cell.conflict_waiting": "The choice is waiting: nothing was written.",
 "base.cell.conflict_closed": "The note changed while you were typing in “{column}”. Your text was: “{text}”",
+"base.cell.refused": "“{name}”: the text “{text}”, typed in “{column}”, was not saved. {reason}",
+"base.cell.closed": "The Base was closed while the earlier text was being saved.",
 "base.cell.option_empty": "Empty",
 "base.cell.option_written": "Written to “{doc}”: {key}: {value}.",
 "base.lane.rename_failed": "The lane “{name}” did not become “{next}” for every note: {reason}",

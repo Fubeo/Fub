@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import { forwardNotice } from "../../state/kernel";
 import { commitFields, fieldsHold } from "../../state/open-fields";
+import { placeBoxes } from "./cell-field";
 import { mountBaseSurface } from "./surface";
 
 // Il testo che si sta scrivendo in una cella, non ancora confermato, non si
@@ -20,7 +21,9 @@ interface Note { doc: string; stato: string; voto: string }
 // Il core finto: righe e piano della vista, `note.property.set` con la CAS sul
 // valore letto, come il core. Un filtro opzionale toglie dalla vista le note
 // con uno stato.
-function mount(options: { hide?: string } = {}) {
+function mount(options: { hide?: string; views?: string[]; holdPlan?: (view: string) => Promise<void> | undefined; holdDerive?: () => Promise<void> | undefined; columns?: (view: string) => string[] } = {}) {
+  const views = options.views ?? ["Vista"];
+  const columnsOf = options.columns ?? ((view: string) => (view === "Voti" ? ["voto"] : ["stato", "voto"]));
   const notes: Note[] = [
     { doc: "Opere/Nebbia.md", stato: "Arrivata", voto: "alto" },
     { doc: "Opere/Campo.md", stato: "In prestito", voto: "basso" },
@@ -30,18 +33,33 @@ function mount(options: { hide?: string } = {}) {
   document.body.append(host);
   const queryIndex = vi.fn(async (request: IndexQuery): Promise<IndexResult> => {
     if (request.kind === "documents") return { kind: "documents", value: { offset: 0, total: notes.length, items: notes.map((note) => ({ doc: note.doc, properties: [{ key: "stato", value: { kind: "text", value: note.stato } }, { key: "voto", value: { kind: "text", value: note.voto } }] })) } };
-    const query = request.kind === "custom" ? request.query as { op: string; edits?: { doc: string; key: string; expected: unknown; value?: string | null }[] } : null;
+    const query = request.kind === "custom" ? request.query as { op: string; view?: string | null; edits?: { doc: string; key: string; expected: unknown; value?: string | null }[] } : null;
     if (!query) throw new Error("unexpected query");
-    if (query.op === "parse") return { kind: "custom", value: { views: ["Vista"], types: ["table"] } };
-    if (query.op === "plan") return { kind: "custom", value: {
-      view: "Vista", view_type: "table", columns: ["stato", "voto"], column_labels: {}, required_props: [], all_properties: true,
-      group: null, limit: null, map: null, create_defaults: {}, filters: "all", sort: [], order: [],
-    } };
-    if (query.op === "derive") return { kind: "custom", value: { summaries: {}, rows: visible().map((note) => ({ doc: note.doc, values: { stato: { kind: "text", value: note.stato }, voto: { kind: "text", value: note.voto } } })) } };
-    if (query.op === "mutate") return { kind: "custom", value: { mutations: query.edits!.map((edit) => ({
-      doc: edit.doc, key: edit.key, command: edit.value == null ? "note.property.remove" : "note.property.set",
-      args: { doc: edit.doc, key: edit.key, expected: JSON.stringify(edit.expected), ...(edit.value == null ? {} : { value: edit.value }) },
-    })) } };
+    if (query.op === "parse") return { kind: "custom", value: { views, types: views.map(() => "table") } };
+    if (query.op === "plan") {
+      const view = query.view ?? views[0]!;
+      await options.holdPlan?.(view);
+      return { kind: "custom", value: {
+        view, view_type: "table", columns: columnsOf(view), column_labels: {}, required_props: [], all_properties: true,
+        group: null, limit: null, map: null, create_defaults: {}, filters: "all", sort: [], order: [],
+      } };
+    }
+    if (query.op === "derive") {
+      await options.holdDerive?.();
+      const cols = options.columns ? columnsOf(query.view ?? views[0]!) : ["stato", "voto"];
+      return { kind: "custom", value: { summaries: {}, rows: visible().map((note) => ({
+        doc: note.doc,
+        values: Object.fromEntries(cols.map((key) => [key, { kind: "text", value: note[key as "stato" | "voto"] }])),
+      })) } };
+    }
+    if (query.op === "mutate") {
+      const columns = columnsOf(query.view ?? views[0]!);
+      if (query.edits!.some((edit) => !columns.includes(edit.key))) throw new Error("colonna non scrivibile");
+      return { kind: "custom", value: { mutations: query.edits!.map((edit) => ({
+        doc: edit.doc, key: edit.key, command: edit.value == null ? "note.property.remove" : "note.property.set",
+        args: { doc: edit.doc, key: edit.key, expected: JSON.stringify(edit.expected), ...(edit.value == null ? {} : { value: edit.value }) },
+      })) } };
+    }
     throw new Error(`unexpected Base operation ${query.op}`);
   });
   const invokeCommand = vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
@@ -57,7 +75,7 @@ function mount(options: { hide?: string } = {}) {
     queryIndex, invokeCommand, viewState: async () => null, setViewState: async () => {},
     onOpenDocument: () => {}, revision: () => "r1",
   });
-  surface.buffer.setDoc("views:\n  - {name: Vista, type: table}\n");
+  surface.buffer.setDoc(`views:\n${views.map((name) => `  - {name: ${name}, type: table}`).join("\n")}\n`);
   let closed = false;
   const close = () => { if (closed) return; closed = true; surface.destroy(); host.remove(); };
   return { host, notes, surface, invokeCommand, queryIndex, close };
@@ -76,8 +94,9 @@ const changedOutside = (doc: string) => forwardNotice({ event: { type: "document
 // Invio chiude la modifica: il fuoco passa alla griglia, e la scrittura parte
 // col `blur` (o col `change`, se il browser vede il testo cambiato).
 const confirm = (field: HTMLInputElement) => { press(field, "Enter"); field.blur(); };
+const switchView = (host: HTMLElement, name: string) => host.querySelector<HTMLButtonElement>(`.base-tab[data-view="${name}"]`)!.click();
 
-async function opened(options?: { hide?: string }) {
+async function opened(options?: Parameters<typeof mount>[0]) {
   const mounted = mount(options);
   await vi.waitFor(() => expect(mounted.host.querySelectorAll(".base-table tbody tr[data-doc]").length).toBe(2));
   return mounted;
@@ -303,5 +322,461 @@ describe("la cella in modifica e la pagina che se ne va", () => {
       expect(fieldsHold()).toBe(true);
       expect(await commitFields()).toEqual([]);
     } finally { close(); }
+  });
+});
+
+describe("il testo che non si è potuto scrivere", () => {
+  it("un errore alla conferma tiene il testo nella cella, mostra l'avviso e «Riprova» lo scrive", async () => {
+    const { host, notes, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      invokeCommand.mockImplementationOnce(async () => { throw new Error("disco pieno"); });
+      confirm(cell(host, "Opere/Nebbia.md"));
+      const banner = await vi.waitFor(() => { const found = host.querySelector<HTMLElement>(".conflict-banner"); expect(found).not.toBeNull(); return found!; });
+      expect(banner.textContent).toContain("disco pieno");
+      expect(banner.textContent).toContain("Testo digitato");
+      expect(cell(host, "Opere/Nebbia.md").value).toBe("Testo digitato");
+      expect(cell(host, "Opere/Nebbia.md").getAttribute("aria-invalid")).toBe("true");
+      expect(notes[0]!.stato).toBe("Arrivata");
+      const retry = banner.querySelector<HTMLButtonElement>('[data-choice="mine"]')!;
+      expect(retry.textContent).toBe("Riprova");
+      retry.click();
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Testo digitato"));
+      await vi.waitFor(() => expect(host.querySelector(".conflict-banner")).toBeNull());
+      expect(cell(host, "Opere/Nebbia.md").hasAttribute("aria-invalid")).toBe(false);
+    } finally { close(); }
+  });
+
+  it("Esc nella cella rifiutata toglie l'avviso e riporta il valore del disco, senza scrivere altro", async () => {
+    const { host, notes, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      invokeCommand.mockImplementationOnce(async () => { throw new Error("disco pieno"); });
+      confirm(cell(host, "Opere/Nebbia.md"));
+      await vi.waitFor(() => expect(host.querySelector(".conflict-banner")).not.toBeNull());
+      const calls = invokeCommand.mock.calls.length;
+      const field = cell(host, "Opere/Nebbia.md");
+      field.focus();
+      press(field, "Escape");
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+      expect(field.value).toBe("Arrivata");
+      expect(field.hasAttribute("aria-invalid")).toBe(false);
+      field.blur();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(invokeCommand).toHaveBeenCalledTimes(calls);
+      expect(notes[0]!.stato).toBe("Arrivata");
+    } finally { close(); }
+  });
+
+  it("scrivere altro nella cella rifiutata toglie l'avviso, e Invio scrive il testo nuovo", async () => {
+    const { host, notes, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      invokeCommand.mockImplementationOnce(async () => { throw new Error("disco pieno"); });
+      confirm(cell(host, "Opere/Nebbia.md"));
+      await vi.waitFor(() => expect(host.querySelector(".conflict-banner")).not.toBeNull());
+      const field = cell(host, "Opere/Nebbia.md");
+      type(field, "Altro testo");
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+      expect(field.hasAttribute("aria-invalid")).toBe(false);
+      confirm(field);
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Altro testo"));
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { close(); }
+  });
+
+  it("cambiare vista mentre si scrive consegna prima il testo, contro la vista di partenza", async () => {
+    const { host, notes, queryIndex, close } = await opened({ views: ["Vista", "Voti"] });
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      switchView(host, "Voti");
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Testo digitato"));
+      const mutates = queryIndex.mock.calls
+        .map(([request]) => (request.kind === "custom" ? request.query as { op: string; view?: string } : null))
+        .filter((query): query is { op: string; view?: string } => query?.op === "mutate");
+      expect(mutates).toHaveLength(1);
+      expect(mutates[0]!.view).toBe("Vista");
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { close(); }
+  });
+
+  it("una conferma mentre il piano della vista nuova si sta ancora leggendo scrive lo stesso", async () => {
+    let releasePlan = () => {};
+    let planAsked = () => {};
+    const votiAsked = new Promise<void>((resolve) => { planAsked = resolve; });
+    const votiPlan = new Promise<void>((resolve) => { releasePlan = resolve; });
+    const { host, notes, close } = await opened({
+      views: ["Vista", "Voti"],
+      holdPlan: (view) => {
+        if (view !== "Voti") return;
+        planAsked();
+        return votiPlan;
+      },
+    });
+    try {
+      const field = cell(host, "Opere/Nebbia.md");
+      switchView(host, "Voti");
+      await votiAsked;
+      type(field, "Testo digitato");
+      confirm(field);
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Testo digitato"));
+      releasePlan();
+      await vi.waitFor(() => expect(host.querySelector('th[data-column="stato"]')).toBeNull());
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { releasePlan(); close(); }
+  });
+
+  it("in sola lettura il testo in modifica diventa un avviso da copiare o lasciare, e tiene la pagina finché non si lascia", async () => {
+    const { host, notes, surface, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      surface.setReadOnly!(true);
+      expect(invokeCommand).not.toHaveBeenCalled();
+      expect(notes[0]!.stato).toBe("Arrivata");
+      const banner = host.querySelector<HTMLElement>(".conflict-banner")!;
+      expect(banner).not.toBeNull();
+      expect(banner.textContent).toContain("sola lettura");
+      expect(banner.textContent).toContain("Testo digitato");
+      expect(banner.querySelector<HTMLButtonElement>('[data-choice="mine"]')!.textContent).toBe("Copia il mio testo");
+      expect(await commitFields()).toHaveLength(1);
+      expect(invokeCommand).not.toHaveBeenCalled();
+      expect(notes[0]!.stato).toBe("Arrivata");
+      const drop = host.querySelector<HTMLButtonElement>('.conflict-banner [data-choice="theirs"]')!;
+      expect(drop.textContent).toBe("Usa la versione su disco");
+      drop.click();
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+      expect(fieldsHold()).toBe(false);
+    } finally { close(); }
+  });
+
+  it("tornando scrivibile il bottone diventa «Riprova», e premerlo scrive il testo", async () => {
+    const { host, notes, surface, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      surface.setReadOnly!(true);
+      expect(host.querySelector('.conflict-banner [data-choice="mine"]')!.textContent).toBe("Copia il mio testo");
+      surface.setReadOnly!(false);
+      const retry = host.querySelector<HTMLButtonElement>('.conflict-banner [data-choice="mine"]')!;
+      expect(retry.textContent).toBe("Riprova");
+      retry.click();
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Testo digitato"));
+      await vi.waitFor(() => expect(host.querySelector(".conflict-banner")).toBeNull());
+    } finally { close(); }
+  });
+
+  it("chiudendo la Base con una cella rifiutata e l'errore ancora lì, l'avviso riporta il testo", async () => {
+    const { host, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      invokeCommand.mockImplementation(async () => { throw new Error("disco pieno"); });
+      confirm(cell(host, "Opere/Nebbia.md"));
+      await vi.waitFor(() => expect(host.querySelector(".conflict-banner")).not.toBeNull());
+      notified.length = 0;
+      close();
+      await vi.waitFor(() => expect(notified).toHaveLength(1));
+      expect(notified[0]!.tone).toBe("guasto");
+      expect(notified[0]!.message).toContain("Testo digitato");
+    } finally { close(); }
+  });
+
+  it("un rifiuto mette il motivo in fondo nell'avviso e non lo ripete nella riga di stato", async () => {
+    const { host, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      invokeCommand.mockImplementationOnce(async () => { throw new Error("disco pieno"); });
+      confirm(cell(host, "Opere/Nebbia.md"));
+      const banner = await vi.waitFor(() => { const found = host.querySelector<HTMLElement>(".conflict-banner"); expect(found).not.toBeNull(); return found!; });
+      expect(banner.querySelector("p")?.textContent).toBe("«Nebbia»: il testo «Testo digitato», scritto in «stato», non è stato salvato. disco pieno");
+      expect(host.querySelector(".base-status")?.textContent).not.toContain("disco pieno");
+    } finally { close(); }
+  });
+});
+
+describe("il testo scritto mentre la cella si sta salvando", () => {
+  const sets = (invokeCommand: ReturnType<typeof mount>["invokeCommand"]) =>
+    invokeCommand.mock.calls.filter(([command]) => command === "note.property.set");
+
+  async function writingFirst(options?: Parameters<typeof mount>[0], fail?: () => never) {
+    const mounted = await opened(options);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    mounted.invokeCommand.mockImplementationOnce(async (_command, args = {}) => {
+      await gate;
+      fail?.();
+      mounted.notes[0]!.stato = JSON.parse(args.value as string) as string;
+      return { undo: { label: "Annulla la proprietà" } };
+    });
+    type(cell(mounted.host, "Opere/Nebbia.md"), "Primo");
+    confirm(cell(mounted.host, "Opere/Nebbia.md"));
+    await vi.waitFor(() => expect(sets(mounted.invokeCommand)).toHaveLength(1));
+    type(cell(mounted.host, "Opere/Nebbia.md"), "Secondo");
+    return { ...mounted, release };
+  }
+
+  async function rereadingFirst() {
+    let hold = false;
+    let release = () => {};
+    let reached = () => {};
+    const atDerive = new Promise<void>((resolve) => { reached = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const mounted = await opened({
+      holdDerive: () => {
+        if (!hold) return;
+        hold = false;
+        reached();
+        return gate;
+      },
+    });
+    hold = true;
+    type(cell(mounted.host, "Opere/Nebbia.md"), "Primo");
+    confirm(cell(mounted.host, "Opere/Nebbia.md"));
+    await atDerive;
+    return { ...mounted, release };
+  }
+
+  it("chiudere la Base mentre la prima scrittura è in volo avvisa del testo nuovo", async () => {
+    const { notes, release, close } = await writingFirst();
+    try {
+      notified.length = 0;
+      close();
+      release();
+      await vi.waitFor(() => expect(notified).toHaveLength(1));
+      expect(notified[0]!.tone).toBe("guasto");
+      expect(notified[0]!.message).toContain("Secondo");
+      expect(notified[0]!.message).toContain("si è chiusa");
+      expect(notes[0]!.stato).toBe("Primo");
+    } finally { release(); close(); }
+  });
+
+  it("se la prima scrittura fallisce a Base chiusa, l'avviso riporta il testo nuovo", async () => {
+    const { release, close } = await writingFirst(undefined, () => { throw new Error("disco pieno"); });
+    try {
+      notified.length = 0;
+      close();
+      release();
+      await vi.waitFor(() => expect(notified).toHaveLength(1));
+      expect(notified[0]!.tone).toBe("guasto");
+      expect(notified[0]!.message).toContain("Secondo");
+      expect(notified[0]!.message).toContain("disco pieno");
+      expect(notified[0]!.message).not.toContain("Primo");
+    } finally { release(); close(); }
+  });
+
+  it("se la prima scrittura va in conflitto a Base chiusa, l'avviso riporta il testo nuovo", async () => {
+    const { release, close } = await writingFirst(undefined, () => { throw { kind: "conflict", message: "La nota è cambiata: riprova." }; });
+    try {
+      notified.length = 0;
+      close();
+      release();
+      await vi.waitFor(() => expect(notified).toHaveLength(1));
+      expect(notified[0]!.tone).toBe("guasto");
+      expect(notified[0]!.message).toContain("Secondo");
+      expect(notified[0]!.message).not.toContain("Primo");
+    } finally { release(); close(); }
+  });
+
+  it("se la Base passa in sola lettura durante la scrittura, il testo nuovo diventa un avviso da copiare", async () => {
+    const { host, notes, surface, release, close } = await writingFirst();
+    try {
+      surface.setReadOnly!(true);
+      release();
+      const banner = await vi.waitFor(() => { const found = host.querySelector<HTMLElement>(".conflict-banner"); expect(found).not.toBeNull(); return found!; });
+      expect(banner.textContent).toContain("sola lettura");
+      expect(banner.textContent).toContain("Secondo");
+      expect(banner.querySelector<HTMLButtonElement>('[data-choice="mine"]')!.textContent).toBe("Copia il mio testo");
+      expect(notes[0]!.stato).toBe("Primo");
+    } finally { release(); close(); }
+  });
+
+  it("confermare il testo nuovo mentre la prima scrittura è in volo lo scrive subito dopo, sul valore appena scritto", async () => {
+    const { host, notes, invokeCommand, release, close } = await writingFirst();
+    try {
+      confirm(cell(host, "Opere/Nebbia.md"));
+      release();
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Secondo"));
+      await vi.waitFor(() => expect(fieldsHold()).toBe(false));
+      const second = sets(invokeCommand)[1]![1]!;
+      expect(JSON.parse(String(second.expected))).toEqual({ kind: "value", value: { kind: "text", value: "Primo" } });
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { release(); close(); }
+  });
+
+  it("senza conferma il testo nuovo resta nel campo dopo la prima scrittura, e la conferma dopo lo scrive", async () => {
+    const { host, notes, invokeCommand, queryIndex, release, close } = await writingFirst();
+    try {
+      const before = derives(queryIndex);
+      release();
+      await vi.waitFor(() => expect(derives(queryIndex)).toBeGreaterThan(before));
+      await vi.waitFor(() => expect(cell(host, "Opere/Nebbia.md").defaultValue).toBe("Primo"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(cell(host, "Opere/Nebbia.md").value).toBe("Secondo");
+      expect(sets(invokeCommand)).toHaveLength(1);
+      confirm(cell(host, "Opere/Nebbia.md"));
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Secondo"));
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { release(); close(); }
+  });
+
+  it("commitFields mentre la prima scrittura è in volo consegna anche il testo nuovo", async () => {
+    const { notes, release, close } = await writingFirst();
+    try {
+      const left = commitFields();
+      release();
+      expect(await left).toEqual([]);
+      expect(notes[0]!.stato).toBe("Secondo");
+    } finally { release(); close(); }
+  });
+
+  it("cambiare vista mentre la prima scrittura è in volo consegna anche il testo nuovo", async () => {
+    const { host, notes, release, close } = await writingFirst({ views: ["Vista", "Voti"] });
+    try {
+      switchView(host, "Voti");
+      release();
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Secondo"));
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { release(); close(); }
+  });
+
+  it("chiudere la Base con un testo riportato al valore del disco non scrive niente", async () => {
+    const { host, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Altro");
+      type(cell(host, "Opere/Nebbia.md"), "Arrivata");
+      close();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
+      expect(invokeCommand).not.toHaveBeenCalledWith("note.property.remove", expect.anything());
+    } finally { close(); }
+  });
+
+  it("svuotare una cella la cui colonna poi esce dalla vista tiene ancora la pagina", async () => {
+    let shown = ["stato", "voto"];
+    const { host, surface, close } = await opened({ columns: () => shown });
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "");
+      shown = ["voto"];
+      surface.buffer.setDoc("views:\n  - {name: Vista, type: table}\n# x\n");
+      await vi.waitFor(() => expect(host.querySelector('th[data-column="stato"]')).toBeNull());
+      expect(fieldsHold()).toBe(true);
+    } finally { close(); }
+  });
+
+  it("digitare durante la rilettura dopo una scrittura e confermare dopo scrive sul valore appena scritto", async () => {
+    const { host, notes, invokeCommand, release, close } = await rereadingFirst();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Secondo");
+      release();
+      await vi.waitFor(() => expect(cell(host, "Opere/Nebbia.md").defaultValue).toBe("Primo"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(cell(host, "Opere/Nebbia.md").value).toBe("Secondo");
+      expect(sets(invokeCommand)).toHaveLength(1);
+      confirm(cell(host, "Opere/Nebbia.md"));
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Secondo"));
+      expect(sets(invokeCommand)).toHaveLength(2);
+      const second = sets(invokeCommand)[1]![1]!;
+      expect(JSON.parse(String(second.expected))).toEqual({ kind: "value", value: { kind: "text", value: "Primo" } });
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { release(); close(); }
+  });
+
+  it("confermare il testo nuovo mentre la rilettura è ancora in corso lo scrive sul valore appena scritto", async () => {
+    const { host, notes, invokeCommand, release, close } = await rereadingFirst();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Secondo");
+      confirm(cell(host, "Opere/Nebbia.md"));
+      release();
+      await vi.waitFor(() => expect(notes[0]!.stato).toBe("Secondo"));
+      await vi.waitFor(() => expect(fieldsHold()).toBe(false));
+      expect(sets(invokeCommand)).toHaveLength(2);
+      const second = sets(invokeCommand)[1]![1]!;
+      expect(JSON.parse(String(second.expected))).toEqual({ kind: "value", value: { kind: "text", value: "Primo" } });
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+    } finally { release(); close(); }
+  });
+
+  it("riportare il testo al valore appena scritto durante la rilettura non scrive una seconda volta", async () => {
+    const { host, notes, invokeCommand, release, close } = await rereadingFirst();
+    try {
+      const field = cell(host, "Opere/Nebbia.md");
+      type(field, "Secondo");
+      type(field, "Primo");
+      confirm(field);
+      release();
+      await vi.waitFor(() => expect(fieldsHold()).toBe(false));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(sets(invokeCommand)).toHaveLength(1);
+      expect(notes[0]!.stato).toBe("Primo");
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+      expect(fieldsHold()).toBe(false);
+    } finally { release(); close(); }
+  });
+
+  it("chiudere la Base durante la rilettura senza aver scritto altro non manda avvisi", async () => {
+    const { release, close } = await rereadingFirst();
+    try {
+      notified.length = 0;
+      close();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(notified).toEqual([]);
+    } finally { release(); close(); }
+  });
+
+  it("Esc sul testo nuovo prima che la scrittura di prima fallisca non blocca la chiusura e non avvisa del testo scartato", async () => {
+    const { host, release, close } = await writingFirst(undefined, () => { throw new Error("disco pieno"); });
+    try {
+      notified.length = 0;
+      press(cell(host, "Opere/Nebbia.md"), "Escape");
+      const left = commitFields();
+      release();
+      expect(await left).toEqual([]);
+      expect(host.querySelector(".conflict-banner")).toBeNull();
+      expect(notified).toEqual([]);
+    } finally { release(); close(); }
+  });
+
+  it("diventare in sola lettura mentre la prima scrittura è in volo fa rifiutare commitFields con il motivo", async () => {
+    const { host, surface, release, close } = await writingFirst();
+    try {
+      const left = commitFields();
+      surface.setReadOnly!(true);
+      release();
+      const refused = await left;
+      expect(refused).toHaveLength(1);
+      expect(refused[0]!.reason).toBe("La Base ora è in sola lettura.");
+      const banner = host.querySelector<HTMLElement>(".conflict-banner");
+      expect(banner).not.toBeNull();
+      expect(banner!.textContent).toContain("Secondo");
+    } finally { release(); close(); }
+  });
+});
+
+describe("placeBoxes", () => {
+  it("tiene il fuoco sui nodi che restano e mette i nuovi nell'ordine dato", () => {
+    const host = document.createElement("div");
+    const box = (label: string) => {
+      const div = document.createElement("div");
+      const btn = document.createElement("button");
+      btn.textContent = label;
+      div.append(btn);
+      return { div, btn };
+    };
+    const a = box("A");
+    const b = box("B");
+    const c = box("C");
+    host.append(a.div, b.div);
+    document.body.append(host);
+    try {
+      a.btn.focus();
+      expect(document.activeElement).toBe(a.btn);
+      placeBoxes(host, [a.div]);
+      expect(document.activeElement).toBe(a.btn);
+      expect([...host.children]).toEqual([a.div]);
+      placeBoxes(host, [a.div, c.div]);
+      expect(document.activeElement).toBe(a.btn);
+      expect([...host.children]).toEqual([a.div, c.div]);
+      placeBoxes(host, [c.div, a.div]);
+      expect([...host.children]).toEqual([c.div, a.div]);
+    } finally { host.remove(); }
   });
 });

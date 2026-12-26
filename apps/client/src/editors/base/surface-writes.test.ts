@@ -165,7 +165,7 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
   });
 
 
-  it("la cella non si scrive se la Base diventa in sola lettura, e la riga di stato lo dice", async () => {
+  it("la cella non si scrive se la Base diventa in sola lettura, e l'avviso lo dice", async () => {
     notified.length = 0;
     const { host, notes, surface, invokeCommand, release, mutating, close } = mount("table");
     try {
@@ -178,7 +178,8 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
       await mutating;
       surface.setReadOnly?.(true);
       release();
-      await vi.waitFor(() => expect(host.querySelector(".base-status")?.textContent).toBe("«Nebbia»: la modifica non è stata scritta. La Base ora è in sola lettura."));
+      await vi.waitFor(() => expect(host.querySelector(".conflict-banner p")?.textContent).toBe("«Nebbia»: il testo «Confermata», scritto in «stato», non è stato salvato. La Base ora è in sola lettura."));
+      expect(host.querySelector(".base-status")?.textContent).not.toContain("sola lettura");
       expect(notes[0]!.stato).toBe("Arrivata");
       expect(invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
     } finally { close(); }

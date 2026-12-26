@@ -20,12 +20,12 @@ import {
   addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
   fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView,
   planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
-  type BaseCellValue, type BaseDocumentWrites, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
+  type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
 import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
-import { declareCells, type CellDraft } from "./cell-field";
+import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
@@ -733,10 +733,13 @@ export function mountBaseSurface(
   // la scelta non si può mostrare: si prova la scrittura, e un rifiuto è un
   // avviso.
   const confirmCell = (key: string, closing = false): Promise<void> => cells.track(writeCell(key, closing));
+  const refusedNotice = (doc: string, column: string, reason: string, text: string): string =>
+    t("base.cell.refused", { name: noteTitle(doc), column: labelOf(column), reason, text });
   /// La ragione se la scrittura non è riuscita, o `null`.
   const writeCell = async (key: string, closing: boolean): Promise<string | null> => {
     const draft = cellDrafts.get(key);
     if (!draft || draft.state !== "writing") return null;
+    delete draft.again;
     const { doc, column, text, expected } = draft;
     const value = text === "" ? null : JSON.stringify(text);
     const current = rows.find((each) => each.doc === doc);
@@ -746,49 +749,69 @@ export function mountBaseSurface(
       return null;
     }
     try {
-      if (!plan) throw new Error(t("base.not_ready"));
-      const mutations = await prepareBaseMutations(deps, source, plan.view, [{ doc, key: column, expected, value }]);
+      const view = names.includes(draft.view) ? draft.view : plan?.view;
+      if (view === undefined) throw new Error(t("base.not_ready"));
+      const mutations = await prepareBaseMutations(deps, source, view, [{ doc, key: column, expected, value }]);
       for (const mutation of mutations) await writeProperty(mutation);
-      // Scritta. Un testo cambiato intanto nel campo resta in modifica, e il
-      // suo valore letto diventa quello appena scritto, come la riga riletta
-      // lo dice.
-      const typedOn = cellDrafts.get(key) === draft && draft.text !== text;
-      if (typedOn) draft.state = "editing";
-      else if (cellDrafts.get(key) === draft) cellDrafts.delete(key);
+      // Scritta: il testo resta in attesa fino a fine rilettura, poi si decide.
       if (!destroyed) await reload(true);
-      const fresh = rows.find((each) => each.doc === doc);
-      if (typedOn && fresh && cellDrafts.get(key) === draft) draft.expected = expectedProperty(fresh, column);
-      return null;
+      const read = (): BaseExpected | undefined => { const row = rows.find((each) => each.doc === doc); return row ? expectedProperty(row, column) : undefined; };
+      let fresh = read();
+      if (!destroyed && fresh && sameExpected(fresh, expected)) { await reload(true); fresh = read(); }
+      if (cellDrafts.get(key) !== draft) return null;
+      if (draft.text === text) { cellDrafts.delete(key); if (!destroyed && !(fresh && sameExpected(fresh, expected))) draw(); return null; }
+      if (destroyed) {
+        cellDrafts.delete(key);
+        const message = refusedNotice(doc, column, t("base.cell.closed"), draft.text);
+        notify(message, "guasto"); return message;
+      }
+      if (fresh) draft.expected = fresh;
+      if (draft.again && !readOnly && fresh) return writeCell(key, closing);
+      delete draft.again;
+      if (!fresh) { draft.state = "conflict"; draw(); return null; }
+      if (readOnly) { draft.state = "refused"; draft.reason = t("base.cell.read_only"); draw(); return draft.reason; }
+      draft.state = "editing"; return null;
     } catch (failure) {
+      // Esc o «Svuota cella» l'ha lasciata: nessun avviso su testo scartato.
+      if (cellDrafts.get(key) !== draft) return null;
       const conflict = isErrorKind(failure, "conflict");
-      if (conflict && !destroyed && cellDrafts.get(key) === draft) {
-        draft.state = "conflict";
+      if (conflict && !destroyed) {
+        delete draft.again; draft.state = "conflict";
         draw();
         // La nota sul disco non è quella letta: la riga si rilegge, e la
         // scelta sa se la nota è ancora nella vista.
         void reload(false);
         return null;
       }
-      // Chi stava per chiudere resta, e dice lui la ragione: il testo è ancora nella cella.
-      if (!destroyed && cells.committing && cellDrafts.get(key) === draft) { draft.state = "editing"; draw(); return errorText(failure); }
-      if (cellDrafts.get(key) === draft) cellDrafts.delete(key);
-      // Il testo che non si è scritto per un conflitto si legge nell'avviso.
-      const reason = conflict ? t("base.cell.conflict_closed", { column: labelOf(column), text }) : errorText(failure);
-      const message = t("base.cell.unsaved", { name: noteTitle(doc), reason });
-      if (destroyed || conflict || failure instanceof BaseReadOnly) unwritten(message, () => { draw(); status.textContent = message; });
-      else presentError(failure);
+      const why = errorText(failure);
+      if (!destroyed) {
+        delete draft.again; draft.state = "refused";
+        draft.reason = why;
+        draw();
+        const message = t("base.cell.unsaved", { name: noteTitle(doc), reason: why });
+        return cells.committing ? why : message;
+      }
+      cellDrafts.delete(key);
+      // A Base chiusa il testo che non si è scritto si legge nell'avviso.
+      const message = conflict
+        ? t("base.cell.unsaved", { name: noteTitle(doc), reason: t("base.cell.conflict_closed", { column: labelOf(column), text: draft.text }) })
+        : refusedNotice(doc, column, why, draft.text);
+      if (destroyed) notify(message, "guasto");
       return message;
     }
+  };
+  // Il testo tornato al valore letto non ha niente da scrivere.
+  const unchanged = (draft: CellDraft): boolean =>
+    rows.some((row) => row.doc === draft.doc && draft.column in row.values && cellText(row.values[draft.column]) === draft.text);
+  const deliverPending = (): void => {
+    for (const [timer, write] of [...pendingWrites]) { window.clearTimeout(timer); pendingWrites.delete(timer); write(); }
   };
   const cells = declareCells({
     name: () => noteTitle(context.documentId),
     at: () => root,
     drafts: cellDrafts,
-    // Il testo tornato al valore letto non ha niente da scrivere.
-    same: (draft) => rows.some((row) => row.doc === draft.doc && cellText(row.values[draft.column]) === draft.text),
-    deliver: () => {
-      for (const [timer, write] of [...pendingWrites]) { window.clearTimeout(timer); pendingWrites.delete(timer); write(); }
-    },
+    same: unchanged,
+    deliver: deliverPending,
     confirm: (key) => confirmCell(key),
     waiting: (draft) => t("base.cell.conflict", { name: noteTitle(draft.doc), column: labelOf(draft.column), text: draft.text }),
   });
@@ -807,6 +830,15 @@ export function mountBaseSurface(
     const current = draft && rows.find((each) => each.doc === draft.doc);
     if (!draft || draft.state !== "conflict" || !current) return;
     draft.expected = expectedProperty(current, draft.column);
+    draft.state = "writing";
+    draw();
+    focusCell(draft.doc, draft.column);
+    void confirmCell(key);
+  };
+  const retryCell = (key: string): void => {
+    const draft = cellDrafts.get(key);
+    if (!draft || draft.state !== "refused") return;
+    delete draft.reason;
     draft.state = "writing";
     draw();
     focusCell(draft.doc, draft.column);
@@ -831,26 +863,30 @@ export function mountBaseSurface(
     if (control) refocus(control);
     else root.focus({ preventScroll: true });
   };
-  // Le celle in conflitto, sopra le righe: una scelta per cella, come il
-  // conflitto di una nota. Una nota uscita dalla vista non ha più la cella:
-  // il testo scritto si legge nell'avviso e si può copiare.
+  // Le celle in conflitto o rifiutate, sopra le righe: una scelta per cella,
+  // come il conflitto di una nota. Una nota uscita dalla vista o in sola
+  // lettura non ha più la cella scrivibile: il testo scritto si legge
+  // nell'avviso e si può copiare.
   const conflicts = document.createElement("div");
   conflicts.hidden = true;
   body.before(conflicts);
   // Una scelta già mostrata resta la stessa a ogni ridisegno (un evento del
   // vault, una ricarica): non si riannuncia e non perde il fuoco. Si rifà solo
-  // se cambia quello che dice.
-  const conflictBoxes = new Map<string, { said: string; box: HTMLElement }>();
+  // se cambia quello che dice o il bottone che offre.
+  const conflictBoxes = new Map<string, { said: string; copyOnly: boolean; box: HTMLElement }>();
   const drawConflicts = (): void => {
-    const waiting = [...cellDrafts.entries()].filter(([, draft]) => draft.state === "conflict");
+    const waiting = [...cellDrafts.entries()].filter(([, draft]) => draft.state === "conflict" || draft.state === "refused");
     conflicts.hidden = waiting.length === 0;
-    const kept = new Map<string, { said: string; box: HTMLElement }>();
+    const kept = new Map<string, { said: string; copyOnly: boolean; box: HTMLElement }>();
     const boxes = waiting.map(([key, draft]) => {
       const gone = !rows.some((each) => each.doc === draft.doc);
+      const copyOnly = readOnly || gone;
       const names = { name: noteTitle(draft.doc), column: labelOf(draft.column), text: draft.text };
-      const said = gone ? t("base.cell.conflict_gone", names) : t("base.cell.conflict", names);
+      const said = draft.state === "refused"
+        ? refusedNotice(draft.doc, draft.column, draft.reason ?? "", draft.text)
+        : gone ? t("base.cell.conflict_gone", names) : t("base.cell.conflict", names);
       const shown = conflictBoxes.get(key);
-      if (shown && shown.said === said) { kept.set(key, shown); return shown.box; }
+      if (shown && shown.said === said && shown.copyOnly === copyOnly) { kept.set(key, shown); return shown.box; }
       const box = document.createElement("div");
       box.className = "conflict-banner";
       box.setAttribute("role", "alert");
@@ -860,9 +896,11 @@ export function mountBaseSurface(
       line.textContent = said;
       const actions = document.createElement("div");
       actions.className = "conflict-actions";
-      const mine = gone
+      const mine = copyOnly
         ? button(t("base.cell.conflict_copy"), () => void writeClipboardText(draft.text).then(() => { status.textContent = t("editor_menu.copied"); }, presentError))
-        : button(t("document.conflict.keep_mine"), () => keepCellText(key));
+        : draft.state === "refused"
+          ? button(t("app.retry"), () => retryCell(key))
+          : button(t("document.conflict.keep_mine"), () => keepCellText(key));
       mine.classList.add("primary");
       mine.dataset.choice = "mine";
       const theirs = button(t("document.conflict.use_disk"), () => dropCellText(key));
@@ -871,16 +909,14 @@ export function mountBaseSurface(
       box.append(line, actions);
       // Il fuoco che era sulla scelta di prima della stessa cella resta lì.
       const focused = shown?.box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.choice : undefined;
-      kept.set(key, { said, box });
+      kept.set(key, { said, copyOnly, box });
       if (focused) queueMicrotask(() => box.querySelector<HTMLElement>(`[data-choice="${focused}"]`)?.focus({ preventScroll: true }));
       return box;
     });
     conflictBoxes.clear();
     for (const [key, entry] of kept) conflictBoxes.set(key, entry);
-    // Solo se l'elenco è cambiato: rimettere gli stessi nodi toglierebbe il
-    // fuoco dal bottone.
-    const same = boxes.length === conflicts.children.length && boxes.every((box, index) => conflicts.children[index] === box);
-    if (!same) conflicts.replaceChildren(...boxes);
+    // I nodi che restano non si tolgono e rimettono: perderebbero il fuoco.
+    placeBoxes(conflicts, boxes);
   };
   // ---- I gesti della barra ------------------------------------------------
   // Ogni gesto riscrive una sola chiave della vista, con la revisione del file
@@ -1284,6 +1320,14 @@ export function mountBaseSurface(
   };
   function chooseView(name: string): void {
     if (name === activeView || !names.includes(name)) return;
+    deliverPending();
+    for (const [key, draft] of [...cellDrafts]) {
+      if (draft.state === "writing") { draft.again = true; continue; }
+      if (draft.state !== "editing") continue;
+      if (unchanged(draft)) { cellDrafts.delete(key); continue; }
+      draft.state = "writing";
+      void confirmCell(key);
+    }
     closeMenus();
     activeView = name;
     plan = null;
@@ -1315,6 +1359,7 @@ export function mountBaseSurface(
     field.dataset.column = column;
     const value = row.values[column];
     const writable = !readOnly && !readOnlyColumn(column) && value?.kind !== "error";
+    const view = plan?.view ?? "";
     const pill = choiceCell({ types: propertyTypes, property: columnProperty(column), value, doc: row.doc, writable, label: `${row.doc} ${column}`, write: (name) => editCell(row, column, JSON.stringify(name)) });
     if (value?.kind === "bool") {
       const control = document.createElement("input");
@@ -1333,12 +1378,12 @@ export function mountBaseSurface(
       control.defaultValue = control.value;
       control.setAttribute("aria-label", `${row.doc} ${column}`);
       // Una cella che si stava scrivendo prima del ridisegno riprende il suo
-      // testo, non il valore del disco (IMP-137); in conflitto lo dice.
+      // testo, non il valore del disco (IMP-137); in conflitto o rifiutata lo dice.
       const key = draftKey(row.doc, column);
       const draft = cellDrafts.get(key);
       if (draft) {
         control.value = draft.text;
-        if (draft.state === "conflict") control.setAttribute("aria-invalid", "true");
+        if (draft.state === "conflict" || draft.state === "refused") control.setAttribute("aria-invalid", "true");
       } else {
         // Una cella non ancora scritta non ha niente da disfare: lì Ctrl+Z è
         // della Base (`undoKey`), finché non si scrive nel campo.
@@ -1351,8 +1396,16 @@ export function mountBaseSurface(
       control.addEventListener("input", () => {
         if (retired()) return;
         const typing = cellDrafts.get(key);
-        if (typing) typing.text = control.value;
-        else cellDrafts.set(key, { doc: row.doc, column, text: control.value, expected: expectedProperty(row, column), state: "editing" });
+        if (typing) {
+          typing.text = control.value;
+          delete typing.again;
+          if (typing.state === "refused") {
+            typing.state = "editing";
+            delete typing.reason;
+            control.removeAttribute("aria-invalid");
+            drawConflicts();
+          }
+        } else cellDrafts.set(key, { doc: row.doc, column, view, text: control.value, expected: expectedProperty(row, column), state: "editing" });
       });
       // Invio chiude la modifica: il fuoco passa alla griglia, e la scrittura
       // parte perdendo il fuoco. Il fuoco non cade così sul corpo della
@@ -1360,13 +1413,15 @@ export function mountBaseSurface(
       // scritto e torna al valore del disco.
       control.addEventListener("keydown", (event) => {
         if (composingKey(event)) return;
-        if (event.key === "Enter") control.closest<HTMLElement>(".base-table-viewport")?.focus({ preventScroll: true });
-        else if (event.key === "Escape") {
+        if (event.key === "Enter") {
+          if (cellDrafts.get(key)?.state === "refused") save(false);
+          control.closest<HTMLElement>(".base-table-viewport")?.focus({ preventScroll: true });
+        } else if (event.key === "Escape") {
           const left = cellDrafts.get(key);
           cellDrafts.delete(key);
           control.value = control.defaultValue;
           control.removeAttribute("aria-invalid");
-          if (left?.state === "conflict") drawConflicts();
+          if (left?.state === "conflict" || left?.state === "refused") drawConflicts();
         }
       });
       // La scrittura della cella. Il `change` (o il `blur`, per un testo
@@ -1379,15 +1434,22 @@ export function mountBaseSurface(
       let closing = false;
       const save = (now: boolean): void => {
         const pending = cellDrafts.get(key);
-        if (control.value === control.defaultValue && pending?.state !== "conflict" && pending?.state !== "writing") { cellDrafts.delete(key); return; }
-        const next = pending ?? { doc: row.doc, column, text: control.value, expected: expectedProperty(row, column), state: "editing" as const };
+        if (control.value === control.defaultValue && pending?.state !== "conflict" && pending?.state !== "writing") {
+          cellDrafts.delete(key);
+          if (pending?.state === "refused") { control.removeAttribute("aria-invalid"); drawConflicts(); }
+          return;
+        }
+        const next = pending ?? { doc: row.doc, column, view, text: control.value, expected: expectedProperty(row, column), state: "editing" as const };
         cellDrafts.set(key, next);
         next.text = control.value;
         // In conflitto la scelta aspetta: il testo nuovo è quello che «Mantieni»
         // scriverà.
         if (next.state === "conflict") { drawConflicts(); status.textContent = t("base.cell.conflict_waiting"); return; }
-        if (next.state === "writing") return;
+        if (next.state === "writing") { next.again = true; return; }
+        const wasRefused = next.state === "refused";
+        delete next.reason;
         next.state = "writing";
+        if (wasRefused && !now) { control.removeAttribute("aria-invalid"); drawConflicts(); }
         const write = (): void => { void confirmCell(key, now); };
         if (now) { write(); return; }
         const timer = window.setTimeout(() => { pendingWrites.delete(timer); write(); }, 0);
@@ -1399,7 +1461,7 @@ export function mountBaseSurface(
         save(true);
       });
       control.addEventListener("change", () => { if (!closing && !retired()) save(false); });
-      control.addEventListener("blur", () => { if (!closing && !retired() && cellDrafts.get(key)?.state === "editing") save(false); });
+      control.addEventListener("blur", () => { const state = cellDrafts.get(key)?.state; if (!closing && !retired() && (state === "editing" || state === "writing")) save(false); });
       // Un numero si legge coi separatori della lingua; col fuoco il campo
       // torna al valore com'è, quello che si scrive. Un testo in modifica si
       // mostra com'è.
@@ -2474,7 +2536,15 @@ export function mountBaseSurface(
     cellSelection,
     setReadOnly(next: boolean) {
       if (readOnly === next) return;
-      if (next) toolbar.closePopover();
+      if (next) {
+        toolbar.closePopover();
+        for (const [key, draft] of [...cellDrafts]) {
+          if (draft.state !== "editing") continue;
+          if (unchanged(draft)) { cellDrafts.delete(key); continue; }
+          draft.state = "refused";
+          draft.reason = t("base.cell.read_only");
+        }
+      }
       readOnly = next;
       root.dataset.readOnly = String(next);
       pushModel();
@@ -2491,11 +2561,20 @@ export function mountBaseSurface(
       for (const [timer, write] of pendingWrites) { window.clearTimeout(timer); write(); }
       pendingWrites.clear();
       // Le altre celle in modifica, senza più il campo (uno scorrimento, un
-      // ridisegno le ha tolte): partono anche loro. Una cella in conflitto non
-      // si scrive sopra la nota cambiata: l'avviso ne riporta il testo (IMP-137).
-      for (const [key, draft] of cellDrafts) {
-        if (draft.state === "editing") { draft.state = "writing"; void confirmCell(key, true); }
-        else if (draft.state === "conflict") {
+      // ridisegno le ha tolte) o rifiutate prima: partono ora. In sola lettura
+      // una cella rifiutata non riprova e l'avviso ne riporta il testo; una
+      // cella in conflitto non si scrive sopra la nota cambiata: l'avviso ne
+      // riporta il testo (IMP-137).
+      for (const [key, draft] of [...cellDrafts]) {
+        if (draft.state === "editing" && unchanged(draft)) { cellDrafts.delete(key); continue; }
+        if (draft.state === "editing" || (draft.state === "refused" && !readOnly)) {
+          delete draft.reason;
+          draft.state = "writing";
+          void confirmCell(key, true);
+        } else if (draft.state === "refused") {
+          cellDrafts.delete(key);
+          notify(refusedNotice(draft.doc, draft.column, draft.reason ?? "", draft.text), "guasto");
+        } else if (draft.state === "conflict") {
           cellDrafts.delete(key);
           notify(t("base.cell.unsaved", { name: noteTitle(draft.doc), reason: t("base.cell.conflict_closed", { column: labelOf(draft.column), text: draft.text }) }), "guasto");
         }

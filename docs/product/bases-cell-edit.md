@@ -33,6 +33,12 @@ che la proprietà aveva quando si è cominciato a scrivere, con il controllo
 del comando sul valore letto. Un cambio di un'altra proprietà della stessa
 nota non conta.
 
+Se si continua a scrivere mentre la cella si sta salvando, il testo nuovo
+resta nel campo. Confermarlo (o cambiare vista, o chiudere la pagina) lo
+scrive subito dopo la prima scrittura, contro il valore appena salvato. Se
+intanto la Base passa in sola lettura, o la nota esce dalla vista, compare
+l'avviso per copiarlo.
+
 Se intanto quella proprietà è cambiata, niente si scrive. La cella resta col
 tuo testo, bordata di rosso, e sopra le righe la Base dice «“Nota” è
 cambiata mentre scrivevi in “colonna”», con due scelte:
@@ -43,6 +49,23 @@ cambiata mentre scrivevi in “colonna”», con due scelte:
 
 Se la nota cambiata non è più nella vista (un filtro la esclude), l'avviso
 riporta il testo scritto, con «Copia il mio testo» al posto di «Mantieni».
+
+## La scrittura non riuscita
+
+Se la scrittura fallisce per un'altra ragione (disco pieno, Base passata in
+sola lettura, colonna non scrivibile), il testo non sparisce. Resta nella
+cella, bordata di rosso, e sopra le righe un avviso dice il motivo e il testo
+scritto, con due scelte:
+
+- «Riprova» ripete la scrittura;
+- «Usa la versione su disco» lascia il testo e rilegge la nota.
+
+Se la Base è in sola lettura, o la nota non è più nella vista, al posto di
+«Riprova» c'è «Copia il mio testo». Tornando scrivibile il bottone torna
+«Riprova». Anche ricominciare a scrivere nella cella toglie l'avviso.
+
+Cambiare vista fa prima partire la scrittura delle celle ancora in modifica,
+contro la vista di partenza.
 
 ## La specie del valore
 
@@ -62,7 +85,10 @@ Svuotarla resta possibile. La regola è del comando
 Esc lascia perdere il testo e mostra il valore del disco. Chiudere la Base
 scrive le celle ancora in modifica. Una cella in conflitto non si scrive
 sopra la nota cambiata: l'avviso di chiusura dice la nota, la colonna e il
-testo.
+testo. Una cella la cui scrittura era fallita riprova un'ultima volta alla
+chiusura (tranne in sola lettura), e se fallisce ancora l'avviso riporta il
+testo. Se la Base si chiude mentre una cella si sta salvando e nel campo c'è
+del testo più nuovo, l'avviso riporta quello.
 
 ## I fogli
 
