@@ -112,6 +112,59 @@ fn una_parola_nel_pacchetto_cambia_soltanto_il_testo() {
     assert!(failed.is_empty(), "{failed:#?}");
 }
 
+/// Un `.docx` con un paragrafo vuoto, `AAA`, un paragrafo che porta soltanto
+/// un oggetto incorporato (che il lettore non vede e quindi nel modello vale
+/// quanto il paragrafo vuoto) e `BBB`, chiuso da commento e nota del file di
+/// prova.
+fn file_con_oggetto() -> Vec<u8> {
+    let body = format!(
+        r#"<w:p/><w:p><w:r><w:t>AAA</w:t></w:r></w:p><w:p><w:r><w:object w:dxaOrig="1440" w:dyaOrig="1440"/></w:r></w:p><w:p><w:r><w:t>BBB</w:t></w:r></w:p>{}{}"#,
+        storie::COMMENTED,
+        storie::NOTED
+    );
+    storie::file(&body, storie::HEADER)
+}
+
+/// Un paragrafo che porta soltanto un oggetto incorporato resta al suo posto
+/// fra `AAA` e `BBB` quando cambia il testo dopo, senza saltare sul paragrafo
+/// vuoto in cima al documento.
+#[test]
+fn un_oggetto_incorporato_resta_al_suo_posto() {
+    let file = file_con_oggetto();
+    let package = storie::worker(&file, |d| {
+        let Block::Para(paragraph) = Arc::make_mut(&mut d.body[3]) else {
+            unreachable!()
+        };
+        assert_eq!(paragraph.text, "BBB");
+        paragraph
+            .insert_text(0, "Fub ", &CharProps::default())
+            .unwrap();
+    });
+    let Saved::Bytes(out) = save_package(Codec::Docx, &file, &package).unwrap() else {
+        panic!("il salvataggio non ha scritto");
+    };
+    let xml = storie::text(&out, "word/document.xml");
+    let aaa = xml.find("AAA").expect("AAA nel documento");
+    let object = xml.find("<w:object").expect("oggetto nel documento");
+    let fub = xml.find("Fub").expect("testo aggiunto nel documento");
+    assert!(aaa < object && object < fub, "{xml}");
+    assert_eq!(xml.matches("<w:object").count(), 1, "{xml}");
+}
+
+/// Se l'editor toglie il paragrafo chiuso con l'oggetto incorporato, il
+/// salvataggio si ferma invece di spostarlo su un altro paragrafo vuoto.
+#[test]
+fn un_oggetto_tolto_ferma_il_salvataggio() {
+    let file = file_con_oggetto();
+    let package = storie::worker(&file, |d| {
+        d.body.remove(2);
+    });
+    assert_eq!(
+        save_package(Codec::Docx, &file, &package),
+        Err(RichError::Locked(Some(2)))
+    );
+}
+
 #[test]
 fn la_sola_lettura_del_pacchetto_è_quella_della_superficie() {
     // Per ogni .docx del corpus che la superficie apre, il pacchetto dice la

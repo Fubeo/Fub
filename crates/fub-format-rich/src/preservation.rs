@@ -55,6 +55,9 @@ use crate::inventory::{
 };
 use crate::parallel;
 
+mod allineati;
+pub(crate) use allineati::aligned_anchors;
+
 /// Perché un controllo non passa.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Finding {

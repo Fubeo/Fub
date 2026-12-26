@@ -175,7 +175,7 @@ pub fn save(codec: Codec, current: &[u8], json: &str) -> Result<Saved, RichError
         current,
         &base,
         &wanted,
-        &marked,
+        Some(&marked),
         Cow::Owned(bytes),
         Reread::Yes,
     )
@@ -189,9 +189,8 @@ pub fn save(codec: Codec, current: &[u8], json: &str) -> Result<Saved, RichError
 /// [`RichError::Malformed`], e ciò che si legge passa le stesse riletture.
 ///
 /// I blocchi chiusi della base ([`preservation::Baseline::locked`]) restano
-/// i byte del file dove il pacchetto li ha uguali, il primo uguale per
-/// ciascuno, come le copie di [`save`]; un blocco chiuso cambiato o tolto dà
-/// [`RichError::Locked`].
+/// i byte del file dove l'allineamento con la base li ritrova uguali; un
+/// blocco chiuso cambiato o tolto dà [`RichError::Locked`].
 pub fn save_package(codec: Codec, current: &[u8], package: &[u8]) -> Result<Saved, RichError> {
     if codec == Codec::Odt {
         return Err(RichError::NoWriter("odt package"));
@@ -215,7 +214,6 @@ pub fn save_package(codec: Codec, current: &[u8], package: &[u8]) -> Result<Save
     if same(&wanted, &base) {
         return Ok(Saved::Unchanged);
     }
-    let marked: Vec<usize> = (0..wanted.body.len()).collect();
     // Il voluto è la rilettura del pacchetto: rileggerlo ancora darebbe lo
     // stesso documento.
     write_over(
@@ -223,7 +221,7 @@ pub fn save_package(codec: Codec, current: &[u8], package: &[u8]) -> Result<Save
         current,
         &base,
         &wanted,
-        &marked,
+        None,
         Cow::Borrowed(package),
         Reread::Done,
     )
@@ -330,13 +328,14 @@ enum Reread {
 /// Scrive sul documento `current`, letto in `base`, il documento `wanted`, di
 /// cui il codec ha scritto `bytes`: per innesto, o intero. `marked` sono i
 /// blocchi del voluto in cui cercare quelli chiusi della base
-/// ([`preservation::anchors`]).
+/// ([`preservation::anchors`]); con `None` li ritrova l'allineamento con la
+/// base ([`preservation::aligned_anchors`]).
 fn write_over(
     codec: Codec,
     current: &[u8],
     base: &Document,
     wanted: &Document,
-    marked: &[usize],
+    marked: Option<&[usize]>,
     bytes: Cow<'_, [u8]>,
     reread: Reread,
 ) -> Result<Saved, RichError> {
@@ -366,9 +365,12 @@ fn write_over(
     }
     let baseline = baseline?;
     // I blocchi chiusi restano i byte del file: il voluto li deve avere
-    // uguali, fra quelli segnati.
-    let anchors = preservation::anchors(&baseline.locked, marked, base, wanted)
-        .map_err(|at| RichError::Locked(Some(at)))?;
+    // uguali, fra quelli segnati dalla proiezione o ritrovati dall'allineamento.
+    let anchors = match marked {
+        Some(marked) => preservation::anchors(&baseline.locked, marked, base, wanted),
+        None => preservation::aligned_anchors(&baseline.locked, base, wanted),
+    }
+    .map_err(|at| RichError::Locked(Some(at)))?;
     let pairs = preservation::untouched_blocks(base, wanted, &anchors);
     let Ok(written) = written else {
         return Err(RichError::Fidelity);
