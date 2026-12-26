@@ -162,7 +162,7 @@ impl BaseValue {
                     }
                     out.push_str(&item.display_capped(cap.saturating_sub(out.len())));
                     if out.len() > cap {
-                        out.truncate(cap);
+                        out.truncate(out.floor_char_boundary(cap));
                         break;
                     }
                 }
@@ -1467,5 +1467,33 @@ mod tests {
         ] {
             assert!(Formula::parse(broken).is_err(), "{broken}");
         }
+    }
+
+    fn lista_testi(items: &[&str]) -> BaseValue {
+        let texts = items.iter().map(|s| BaseValue::Text(s.to_string()));
+        BaseValue::List(texts.collect())
+    }
+
+    #[test]
+    fn display_lista_taglia_prima_di_un_carattere_multibyte() {
+        let list = lista_testi(&["perché", "così"]);
+        assert_eq!(list.display_capped(6), "perch");
+    }
+
+    #[test]
+    fn display_lista_rispetta_il_tetto_e_resta_prefisso_per_ogni_taglio() {
+        let list = lista_testi(&["è", "日本", "🙂", "abc"]);
+        let full = "è, 日本, 🙂, abc";
+        for cap in 0..=40 {
+            let out = list.display_capped(cap);
+            assert!(out.len() <= cap, "cap={cap}: {out:?}");
+            assert!(full.starts_with(out.as_str()), "cap={cap}: {out:?}");
+        }
+    }
+
+    #[test]
+    fn display_lista_che_entra_nel_tetto_resta_intera() {
+        let list = lista_testi(&["perché", "così"]);
+        assert_eq!(list.display_capped(100), "perché, così");
     }
 }
