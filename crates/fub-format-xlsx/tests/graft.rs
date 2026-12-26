@@ -7,6 +7,9 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
 use common::{one_sheet, sheet, soffice, Package};
+use fub_abi::{
+    GridApplyRequest, GridBytesProvider, GridCellPatch, GridJournal, GridValue, GridWindowRequest,
+};
 use fub_format_xlsx::graft::{
     graft, graft_with_values, CellEdit, FormulaValue, GraftError, Grafted,
 };
@@ -651,4 +654,77 @@ fn un_valore_di_formula_fuori_posto_si_rifiuta() {
             ..
         })
     ));
+}
+
+/// L'origine di una formula condivisa dentro una tabella di dati tiene il
+/// valore salvato della tabella: la formula condivisa non lo nasconde.
+#[test]
+fn il_valore_di_una_tabella_di_dati_non_si_riscrive_sotto_una_formula_condivisa() {
+    let original = one_sheet(
+        r#"<sheetData><row r="1"><c r="A1"><f t="dataTable" ref="A1:B2" dt2D="0" dtr="0" r1="D1"/><v>1</v></c><c r="B1"><v>2</v></c></row><row r="2"><c r="B2"><f t="shared" ref="B2:B3" si="0">B1*2</f><v>4</v></c></row><row r="3"><c r="B3"><f t="shared" si="0"/><v>8</v></c></row></sheetData>"#,
+    );
+    let model = fub_format_xlsx::read(&original).unwrap().workbook;
+    let held = [formula_value("B2", Value::Number(9.0))];
+    assert_eq!(
+        graft_with_values(&original, &model, &[], &held, true),
+        Err(GraftError::Locked {
+            sheet: 0,
+            cell: cell("B2"),
+            lock: Lock::DataTable,
+        })
+    );
+}
+
+/// Un ritorno a capo (`\r`) nel valore ricalcolato di una formula si scrive
+/// come `_x000D_`: il salvataggio riesce e alla riapertura il valore salvato
+/// tiene `\r`.
+#[test]
+fn una_formula_con_ritorno_a_capo_si_salva_e_si_riapre() {
+    let original = one_sheet(
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c><c r="B1" t="str"><f>"a"&amp;CHAR(13)&amp;A1</f><v>a_x000D_x</v></c></row></sheetData>"#,
+    );
+    let (mut provider, session) = common::open(&original, &GridJournal::new());
+    let commit = provider
+        .apply(
+            &session.instance,
+            GridApplyRequest {
+                revision: session.revision,
+                patches: vec![GridCellPatch {
+                    cell: common::key("s1", "A1"),
+                    before: None,
+                    after: "y".into(),
+                }],
+            },
+        )
+        .unwrap();
+    let saved = provider
+        .bytes_to_write(&session.instance, commit.revision)
+        .unwrap();
+    assert_eq!(value(&saved, "A1"), Value::text("y"));
+    assert_eq!(value(&saved, "B1"), Value::text("a\ry"));
+    let xml = sheet_xml(&saved);
+    assert!(xml.contains("<v>a_x000D_y</v>"), "{xml}");
+    assert!(xml.contains(r#"<f>"a"&amp;CHAR(13)&amp;A1</f>"#), "{xml}");
+
+    let (mut reopened_provider, reopened) = common::open(&saved, &GridJournal::new());
+    let window = reopened_provider
+        .window(
+            &reopened.instance,
+            GridWindowRequest {
+                revision: reopened.revision,
+                sheet: "s1".into(),
+                row_start: 0,
+                row_count: 5,
+                column_start: 0,
+                column_count: 5,
+                known_media: Vec::new(),
+            },
+        )
+        .unwrap();
+    let b1 = window
+        .cells
+        .iter()
+        .find(|cell| cell.key == common::key("s1", "B1"))
+        .unwrap();
+    assert_eq!(b1.value, GridValue::Text("a\ry".into()));
 }

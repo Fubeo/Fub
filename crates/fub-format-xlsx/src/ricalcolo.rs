@@ -14,7 +14,8 @@
 //!
 //! - una funzione che il motore non conosce (il motore darebbe `#NAME?` dove
 //!   il file ha un altro valore);
-//! - un riferimento a un'altra cartella o a un foglio che non c'è;
+//! - un riferimento a un'altra cartella o a un foglio che non c'è (anche
+//!   attraverso un nome), o una tabella che non c'è;
 //! - una formula matrice, o una che versa i suoi valori in altre celle;
 //! - un riferimento circolare;
 //! - un risultato che una cella non salva (una matrice, un numero non finito).
@@ -27,7 +28,7 @@ use std::collections::{HashMap, HashSet};
 use gridcraft_calc::recalc::{Calc, Key};
 use gridcraft_core::{CellError, CellRef, RangeRef, Value};
 use gridcraft_engine::formula::ast::{Expr, SheetSel};
-use gridcraft_model::{CalcMode, Workbook};
+use gridcraft_model::{CalcMode, DefinedName, Workbook};
 
 use crate::{guarded, XlsxError};
 
@@ -49,7 +50,8 @@ pub(crate) struct Ricalcolo {
 pub(crate) enum Motivo {
     /// Una funzione o un nome che il motore non conosce (`#NAME?`).
     Funzione,
-    /// Un riferimento a un'altra cartella o a un foglio che non c'è.
+    /// Un riferimento a un'altra cartella o a un foglio che non c'è (anche
+    /// attraverso un nome), o una tabella che non c'è.
     Esterna,
     /// Un riferimento circolare.
     Circolare,
@@ -217,7 +219,7 @@ fn non_calcolabile(
     let Some(expr) = formula.expr() else {
         return Some(Motivo::Illeggibile);
     };
-    if fuori_dalla_cartella(prima, &expr) {
+    if fuori_dalla_cartella(prima, sheet, &expr) {
         return Some(Motivo::Esterna);
     }
     let old = before.value_ref(at).unwrap_or(&Value::Empty);
@@ -273,21 +275,89 @@ pub(crate) fn senza_valore_calcolate(workbook: &Workbook) -> Ricalcolo {
     })
 }
 
-/// Se l'espressione legge un foglio che la cartella non ha: un'altra cartella
-/// (`[1]Foglio!A1`) o un foglio che non c'è più.
-fn fuori_dalla_cartella(workbook: &Workbook, expr: &Expr) -> bool {
-    let mut fuori = false;
-    expr.walk(&mut |node| {
-        if let Expr::Ref(reference) = node {
-            let manca = |name: &str| workbook.sheet_index(name).is_none();
-            fuori |= match &reference.sheet {
-                SheetSel::Current => false,
-                SheetSel::Named(name) => manca(name),
-                SheetSel::Span(first, last) => manca(first) || manca(last),
-            };
+/// Se l'espressione legge un'altra cartella (`[1]Foglio!A1`), un foglio che
+/// non c'è o una tabella che la cartella non ha, anche attraverso un nome
+/// definito (compreso un nome `LAMBDA` chiamato come una funzione).
+///
+/// Un parametro di `LET` o `LAMBDA` con lo stesso nome di un nome definito nel
+/// motore vince sul nome definito; qui non li distinguiamo: al peggio la
+/// formula tiene il valore salvato e viene segnalata come non aggiornata.
+fn fuori_dalla_cartella(workbook: &Workbook, sheet: usize, expr: &Expr) -> bool {
+    let mut da_vedere: Vec<(usize, Expr)> = vec![(sheet, expr.clone())];
+    let mut visti: HashSet<(usize, String)> = HashSet::new();
+    while let Some((foglio, corrente)) = da_vedere.pop() {
+        let mut fuori = false;
+        corrente.walk(&mut |node| {
+            if fuori {
+                return;
+            }
+            match node {
+                Expr::Ref(reference) => {
+                    let manca = |name: &str| workbook.sheet_index(name).is_none();
+                    fuori = match &reference.sheet {
+                        SheetSel::Current => false,
+                        SheetSel::Named(name) => manca(name),
+                        SheetSel::Span(first, last) => manca(first) || manca(last),
+                    };
+                }
+                Expr::Struct(s) if !s.table.is_empty() && workbook.table(&s.table).is_none() => {
+                    fuori = true;
+                }
+                Expr::Name(name) => {
+                    let (foglio_nome, bare) = match name.split_once('!') {
+                        Some((prima, dopo)) => {
+                            let Some(indice) =
+                                workbook.sheet_index(&gridcraft_core::unquote_sheet(prima))
+                            else {
+                                fuori = true;
+                                return;
+                            };
+                            (indice, dopo)
+                        }
+                        None => (foglio, name.as_str()),
+                    };
+                    if let Some(def) = workbook.name(bare, foglio_nome) {
+                        if accoda_nome(def, foglio, &mut visti, &mut da_vedere) {
+                            fuori = true;
+                        }
+                    }
+                }
+                Expr::Call(name, _) => {
+                    if let Some(def) = workbook.name(name, foglio) {
+                        if accoda_nome(def, foglio, &mut visti, &mut da_vedere) {
+                            fuori = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        });
+        if fuori {
+            return true;
         }
-    });
-    fuori
+    }
+    false
+}
+
+/// Accoda l'espressione del nome definito `def`, se non è già stato seguito.
+/// Restituisce `true` se la definizione non si riesce a leggere.
+fn accoda_nome(
+    def: &DefinedName,
+    foglio: usize,
+    visti: &mut HashSet<(usize, String)>,
+    da_vedere: &mut Vec<(usize, Expr)>,
+) -> bool {
+    let foglio = def.scope.unwrap_or(foglio);
+    if !visti.insert((foglio, def.name.to_lowercase())) {
+        return false;
+    }
+    match gridcraft_engine::formula::parse_name(&def.formula) {
+        Ok(espr) => {
+            da_vedere.push((foglio, espr));
+            false
+        }
+        Err(_) => true,
+    }
 }
 
 /// Le formule `vecchie` e quelle fra le `toccate` che ne leggono una,

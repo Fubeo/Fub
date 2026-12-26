@@ -235,7 +235,7 @@ pub fn graft_with_values(
         for (&cell, change) in cells {
             let lock = match change {
                 Change::Input(_) => locks.at(sheet, cell),
-                Change::Cached(_) => locks.at(sheet, cell).filter(|lock| lock.holds_value()),
+                Change::Cached(_) => locks.holding(cell),
             };
             if let Some(lock) = lock {
                 return Err(GraftError::Locked {
@@ -538,9 +538,10 @@ fn cached_cell(cell: &[u8], prefix: Option<&[u8]>, value: &Value) -> Result<Vec<
     Ok(out)
 }
 
-/// Il testo come `ST_Xstring`: i caratteri che XML non ammette diventano
-/// `_xHHHH_`, e un `_xHHHH_` già nel testo protegge il suo `_`. È l'inversa
-/// della lettura del codec.
+/// Il testo come `ST_Xstring`: i caratteri che XML non ammette e il ritorno a
+/// capo (`\r`, che un lettore XML porta a `\n`) diventano `_xHHHH_` (mentre
+/// `\t` e `\n` restano così), e un `_xHHHH_` già nel testo protegge il suo
+/// `_`. È l'inversa della lettura del codec.
 fn encode_xstring(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let looks_like_escape = |at: usize| {
@@ -550,7 +551,7 @@ fn encode_xstring(text: &str) -> String {
     };
     let mut out = String::with_capacity(text.len());
     for (at, &ch) in chars.iter().enumerate() {
-        let xml_char = matches!(ch, '\t' | '\n' | '\r')
+        let xml_char = matches!(ch, '\t' | '\n')
             || (!ch.is_control() && !matches!(ch as u32, 0xD800..=0xDFFF | 0xFFFE | 0xFFFF));
         if ch == '_' && looks_like_escape(at) {
             out.push_str("_x005F_");
@@ -1300,4 +1301,17 @@ fn verify(
         )?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::encode_xstring;
+
+    #[test]
+    fn encode_xstring_codifica_il_ritorno_a_capo_e_protegge_le_sequenze() {
+        assert_eq!(encode_xstring("a\rb"), "a_x000D_b");
+        assert_eq!(encode_xstring("a\r\nb"), "a_x000D_\nb");
+        assert_eq!(encode_xstring("_x000D_"), "_x005F_x000D_");
+        assert_eq!(encode_xstring("a\tb\nc"), "a\tb\nc");
+    }
 }

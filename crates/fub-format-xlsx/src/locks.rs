@@ -93,6 +93,9 @@ pub(crate) struct SheetLocks {
     by_row: HashMap<u32, Vec<usize>>,
     tall: Vec<usize>,
     cells: HashMap<CellRef, Lock>,
+    /// Le celle con un'immagine o un valore ricco: tenute a parte perché
+    /// `cells` può già portare `SharedFormula` per la stessa cella.
+    rich: HashSet<CellRef>,
     /// Le celle bloccate per stile, quando il foglio è protetto.
     protected: bool,
     unlocked_styles: HashSet<u32>,
@@ -152,6 +155,7 @@ impl SheetLocks {
             locks.cells.entry(pos).or_insert(Lock::SharedFormula);
         }
         for &pos in sheet.cell_pictures.keys().chain(&facts.rich) {
+            locks.rich.insert(pos);
             locks.cells.entry(pos).or_insert(Lock::RichValue);
         }
         if sheet.is_protected() {
@@ -200,5 +204,176 @@ impl SheetLocks {
             return Some(Lock::Protected);
         }
         None
+    }
+
+    /// Il primo blocco che tiene il valore salvato della cella, anche quando
+    /// la cella ne ha un altro che si dice prima ([`SheetLocks::at`]).
+    pub fn holding(&self, cell: CellRef) -> Option<Lock> {
+        if let Some(lock) = self
+            .cells
+            .get(&cell)
+            .copied()
+            .filter(|lock| lock.holds_value())
+        {
+            return Some(lock);
+        }
+        if self.rich.contains(&cell) {
+            return Some(Lock::RichValue);
+        }
+        // `Merged` e `Protected` non tengono mai il valore salvato: qui basta
+        // controllare `holds_value()` sugli stessi indici usati da `at`.
+        let hit = |&index: &usize| {
+            let (range, lock) = self.areas[index];
+            (lock.holds_value() && range.contains(cell)).then_some(lock)
+        };
+        self.by_row
+            .get(&cell.row)
+            .and_then(|indices| indices.iter().find_map(hit))
+            .or_else(|| self.tall.iter().find_map(hit))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gridcraft_model::{PivotTable, SheetProtection, Table};
+
+    use super::*;
+
+    fn cell(a1: &str) -> CellRef {
+        CellRef::parse(a1).unwrap()
+    }
+
+    fn range(a1: &str) -> RangeRef {
+        RangeRef::parse(a1).unwrap()
+    }
+
+    fn table_with_header(range: RangeRef) -> Table {
+        Table {
+            id: 1,
+            name: "Tabella1".into(),
+            range,
+            header_row: true,
+            totals_row: false,
+            columns: Vec::new(),
+            style: String::new(),
+            banded_rows: false,
+            banded_cols: false,
+            first_col: false,
+            last_col: false,
+            filter_button: false,
+            filter: Vec::new(),
+            table_type: None,
+            connection_id: None,
+        }
+    }
+
+    #[test]
+    fn una_formula_condivisa_non_nasconde_il_blocco_che_tiene_il_valore() {
+        let sheet = Sheet::new("Foglio1");
+        let styles = StyleTable::default();
+        let pos = cell("A1");
+        let facts = SheetFacts {
+            shared_masters: vec![pos],
+            data_tables: vec![range("A1:B2")],
+            ..SheetFacts::default()
+        };
+        let locks = SheetLocks::new(&sheet, &facts, &styles);
+        assert_eq!(locks.at(&sheet, pos), Some(Lock::SharedFormula));
+        assert_eq!(locks.holding(pos), Some(Lock::DataTable));
+    }
+
+    #[test]
+    fn un_valore_ricco_tiene_anche_sotto_una_formula_condivisa() {
+        let sheet = Sheet::new("Foglio1");
+        let styles = StyleTable::default();
+        let pos = cell("B2");
+        let facts = SheetFacts {
+            shared_masters: vec![pos],
+            rich: vec![pos],
+            ..SheetFacts::default()
+        };
+        let locks = SheetLocks::new(&sheet, &facts, &styles);
+        assert_eq!(locks.at(&sheet, pos), Some(Lock::SharedFormula));
+        assert_eq!(locks.holding(pos), Some(Lock::RichValue));
+    }
+
+    #[test]
+    fn l_intestazione_di_una_tabella_non_nasconde_una_pivot() {
+        let mut sheet = Sheet::new("Foglio1");
+        sheet.tables.push(table_with_header(range("A1:C4")));
+        sheet.pivots.push(PivotTable {
+            last_range: Some(range("A1:B3")),
+            ..PivotTable::default()
+        });
+        let styles = StyleTable::default();
+        let pos = cell("A1");
+        let locks = SheetLocks::new(&sheet, &SheetFacts::default(), &styles);
+        assert_eq!(locks.at(&sheet, pos), Some(Lock::TableHeader));
+        assert_eq!(locks.holding(pos), Some(Lock::Pivot));
+    }
+
+    #[test]
+    fn una_formula_condivisa_non_nasconde_un_area_alta_che_tiene_il_valore() {
+        let sheet = Sheet::new("Foglio1");
+        let styles = StyleTable::default();
+        let pos = CellRef::new(0, 0);
+        // Più di `BUCKET_ROWS` righe, così l'area passa dall'elenco `tall`.
+        let tall = RangeRef::new(pos, CellRef::new(BUCKET_ROWS + 1, 1));
+        let facts = SheetFacts {
+            shared_masters: vec![pos],
+            data_tables: vec![tall],
+            ..SheetFacts::default()
+        };
+        let locks = SheetLocks::new(&sheet, &facts, &styles);
+        assert_eq!(locks.tall.len(), 1);
+        assert!(locks.by_row.is_empty());
+        assert_eq!(locks.at(&sheet, pos), Some(Lock::SharedFormula));
+        assert_eq!(locks.holding(pos), Some(Lock::DataTable));
+    }
+
+    #[test]
+    fn chi_non_tiene_il_valore_non_lo_blocca() {
+        let styles = StyleTable::default();
+        let pos = cell("A1");
+
+        // Soltanto l'origine di una formula condivisa.
+        let plain = Sheet::new("Foglio1");
+        let shared = SheetLocks::new(
+            &plain,
+            &SheetFacts {
+                shared_masters: vec![pos],
+                ..SheetFacts::default()
+            },
+            &styles,
+        );
+        assert_eq!(shared.at(&plain, pos), Some(Lock::SharedFormula));
+        assert_eq!(shared.holding(pos), None);
+
+        // Soltanto l'intestazione di una tabella.
+        let mut with_table = Sheet::new("Foglio1");
+        with_table.tables.push(table_with_header(range("A1:B3")));
+        let header = SheetLocks::new(&with_table, &SheetFacts::default(), &styles);
+        assert_eq!(header.at(&with_table, pos), Some(Lock::TableHeader));
+        assert_eq!(header.holding(pos), None);
+
+        // Soltanto una cella unita.
+        let mut with_merge = Sheet::new("Foglio1");
+        with_merge.merges.push(range("A1:B2"));
+        let merged = SheetLocks::new(&with_merge, &SheetFacts::default(), &styles);
+        assert_eq!(merged.at(&with_merge, cell("B1")), Some(Lock::Merged));
+        assert_eq!(merged.holding(cell("B1")), None);
+        assert_eq!(merged.holding(pos), None);
+
+        // Soltanto un foglio protetto.
+        let mut protected_sheet = Sheet::new("Foglio1");
+        protected_sheet.protection = Some(SheetProtection::default());
+        let protected = SheetLocks::new(&protected_sheet, &SheetFacts::default(), &styles);
+        assert_eq!(protected.at(&protected_sheet, pos), Some(Lock::Protected));
+        assert_eq!(protected.holding(pos), None);
+
+        // Nessun blocco.
+        let none = SheetLocks::new(&plain, &SheetFacts::default(), &styles);
+        assert_eq!(none.at(&plain, pos), None);
+        assert_eq!(none.holding(pos), None);
     }
 }

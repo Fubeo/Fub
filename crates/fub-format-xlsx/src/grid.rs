@@ -26,6 +26,7 @@
 //! una rilettura del file. Quando il file ha due fogli con lo stesso
 //! `sheetId`, gli id sono `x` più la posizione, e nessuna cella si modifica.
 
+mod ingresso;
 mod letture;
 mod riquadri;
 
@@ -51,7 +52,6 @@ use gridcraft_engine::cf::CfCache;
 use gridcraft_model::style::StyleId;
 use gridcraft_model::{CalcMode, Sheet, SheetViewMode, Visibility, Workbook};
 use gridcraft_numfmt::{format_value, NumberFormat};
-use serde_json::{json, Value as Json};
 
 use crate::commands::{self, Facade, Ran, Rewrite, Snapshot, REDO, UNDO};
 use crate::cronologia::{self, Archivio, Cambio, Linea, Passo, Punto, Stato, RESTORE};
@@ -63,7 +63,9 @@ use crate::motore::{Fogli, Presa};
 use crate::objects;
 use crate::package::Package;
 use crate::ricalcolo::{self, deps, stale, Deps, Ricalcolo, Stale};
-use crate::{guarded, nomi_italiani, sheet_xml, XlsxError, FORMAT_ID};
+use crate::{guarded, sheet_xml, XlsxError, FORMAT_ID};
+
+use self::ingresso::Origine;
 
 /// L'id della superficie.
 pub const XLSX_GRID_SURFACE: &str = "fub.grid.xlsx";
@@ -621,9 +623,7 @@ impl Instance {
         self.shape(sheet);
         match self.files[sheet].shape.as_ref().expect("read above") {
             Shape::Unsupported => true,
-            Shape::Locks(locks) => locks
-                .at(&self.workbook.sheets[sheet], cell)
-                .is_some_and(|lock| lock.holds_value()),
+            Shape::Locks(locks) => locks.holding(cell).is_some(),
         }
     }
 
@@ -1387,7 +1387,7 @@ impl Instance {
             .filter(|patch| seen.insert(&patch.cell))
             .map(|patch| (patch.cell.clone(), self.shown_input(&patch.cell)))
             .collect();
-        let commit = self.write(request)?;
+        let commit = self.write(request, Origine::Persona)?;
         let changes: Vec<Cambio> = before
             .into_iter()
             .filter_map(|(cell, before)| {
@@ -1421,9 +1421,13 @@ impl Instance {
     }
 
     /// Scrive le patch, senza toccare la cronologia.
-    fn write(&mut self, request: &GridApplyRequest) -> Result<GridCommit, PluginError> {
+    fn write(
+        &mut self,
+        request: &GridApplyRequest,
+        origine: Origine,
+    ) -> Result<GridCommit, PluginError> {
         if self.commanding || self.writes_formula(request) {
-            return self.apply_commands(request);
+            return self.apply_commands(request, origine);
         }
         let mut journal = self.journal.clone();
         let mut changed = Vec::new();
@@ -1448,21 +1452,34 @@ impl Instance {
                     "grid patch preimage does not match".into(),
                 ));
             }
+            if patch.after == shown {
+                continue;
+            }
             let disk = self.disk_input(sheet, cell);
-            // Tornare all'input dei byte toglie la voce, anche quando è una
-            // formula, che altrimenti non si scrive: è l'annulla di chi ha
-            // scritto sopra una formula.
-            if patch.after == disk {
+            // Tornare all'input dei byte toglie la voce quando è la cronologia
+            // a riportarlo, o quando è una formula, che altrimenti non si
+            // scrive.
+            if patch.after == disk
+                && (origine == Origine::Cronologia || patch.after.starts_with('='))
+            {
                 if journal.forget(&patch.cell) {
                     changed.push(patch.cell.clone());
                 }
                 continue;
             }
-            let value = input::parse(&patch.after).map_err(|error| match error {
-                InputError::Formula => bad("formulas cannot be written to a workbook"),
-                InputError::TooLong => bad("grid cell text is too long"),
-            })?;
+            let value =
+                self.typed(sheet, cell, &patch.after, origine)
+                    .map_err(|error| match error {
+                        InputError::Formula => bad("formulas cannot be written to a workbook"),
+                        InputError::TooLong => bad("grid cell text is too long"),
+                    })?;
             let after = input::input_of(&value);
+            if after == disk {
+                if journal.forget(&patch.cell) {
+                    changed.push(patch.cell.clone());
+                }
+                continue;
+            }
             if after == shown {
                 continue;
             }
@@ -1884,10 +1901,13 @@ impl Instance {
                     .max((cell.col + 1).min(MAX_GRID_SESSION_COLUMNS));
             }
         }
-        self.write(&GridApplyRequest {
-            revision: self.revision.clone(),
-            patches,
-        })
+        self.write(
+            &GridApplyRequest {
+                revision: self.revision.clone(),
+                patches,
+            },
+            Origine::Cronologia,
+        )
         .map(|_| ())
     }
 
@@ -1931,7 +1951,11 @@ impl Instance {
     }
 
     /// Le patch in modalità a comandi: ognuna è l'input della sua cella.
-    fn apply_commands(&mut self, request: &GridApplyRequest) -> Result<GridCommit, PluginError> {
+    fn apply_commands(
+        &mut self,
+        request: &GridApplyRequest,
+        origine: Origine,
+    ) -> Result<GridCommit, PluginError> {
         let before = self.journal.to_text();
         let counted = self.sheets.clone();
         self.transaction(|this| {
@@ -1953,7 +1977,7 @@ impl Instance {
                 if patch.after == shown {
                     continue;
                 }
-                let value = this.input_value(sheet, cell, &patch.after)?;
+                let value = this.input_value(sheet, cell, &patch.after, origine)?;
                 this.give(&commands::input_command(&patch.cell.sheet, cell, value))?;
             }
             Ok(((), true))
@@ -1969,65 +1993,6 @@ impl Instance {
                 GridInvalidation::All
             },
         })
-    }
-
-    /// Come `input` entra nella cella: costante per la regola di Fub, formula come nel file.
-    fn input_value(&self, sheet: usize, cell: CellRef, input: &str) -> Result<Json, PluginError> {
-        if input.starts_with('=') {
-            let formula = nomi_italiani::formula_del_file(input, self.shown());
-            return Ok(Json::String(formula));
-        }
-        let value = input::parse(input).map_err(|error| match error {
-            InputError::Formula => bad("formulas start with `=`"),
-            InputError::TooLong => bad("grid cell text is too long"),
-        })?;
-        Ok(self.input_json(sheet, cell, &value))
-    }
-
-    /// Un valore costante come la facciata lo legge senza indovinare: un
-    /// testo tiene l'apostrofo, tranne dove la cella è in formato testo e lo
-    /// terrebbe come carattere.
-    fn input_json(&self, sheet: usize, cell: CellRef, value: &NewValue) -> Json {
-        match value {
-            NewValue::Blank => Json::Null,
-            NewValue::Number(number) => json!(number),
-            NewValue::Bool(flag) => json!(flag),
-            NewValue::Error(error) => json!(error.as_str()),
-            NewValue::Text(text) => {
-                let shown = self.shown();
-                let style = shown.sheets[sheet].style_id(cell);
-                if shown.styles.get(style).num_fmt.as_str() == "@" {
-                    json!(text)
-                } else {
-                    json!(format!("'{text}"))
-                }
-            }
-        }
-    }
-
-    /// L'input di una cella che soltanto l'innesto può salvare, quando la
-    /// riscrittura perderebbe qualcosa: niente formule, niente celle che
-    /// l'innesto non scrive.
-    fn check_input(&mut self, sheet: &str, cell: CellRef, value: &Json) -> Result<(), PluginError> {
-        let formula = value.as_str().is_some_and(|text| text.starts_with('='));
-        let lock = match self.file_index(sheet) {
-            Some(file) => self.lock(file, cell),
-            None => None,
-        };
-        if !formula && lock.is_none() {
-            return Ok(());
-        }
-        if let Rewrite::Loses(why) = self.measured().clone() {
-            if let Some(lock) = lock {
-                return Err(PluginError::PermissionDenied(
-                    format!("grid cell is locked ({lock})").into(),
-                ));
-            }
-            return Err(bad(format!(
-                "formulas cannot be written to this workbook: {why}"
-            )));
-        }
-        Ok(())
     }
 
     /// Gli input da innestare, quando i comandi del giornale scrivono
