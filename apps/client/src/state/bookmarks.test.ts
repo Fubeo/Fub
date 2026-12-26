@@ -17,7 +17,11 @@ const disk = vi.hoisted(() => ({
   writes: [] as string[],
 }));
 vi.mock("../ui/notify", () => ({ notify: () => {} }));
+vi.mock("../platform/confirm", () => ({ confirm: async () => false }));
+vi.mock("./shell-commands", () => ({ openBookmarkTarget: async () => {} }));
+vi.mock("./workspaces-ui", () => ({ currentWorkspaceId: () => null }));
 vi.mock("../host/ipc", () => ({
+  onKernelEvent: async () => () => {},
   api: {
     viewState: async (key: string, vault?: string) => {
       const at = `${vault ?? disk.open()} ${key}`;
@@ -36,9 +40,13 @@ vi.mock("../host/ipc", () => ({
 
 import {
   addBookmark, addGroup, bookmarkDropped, bookmarkMatches, bookmarkStatus, listBookmarks, listGroups, loadBookmarks,
-  parseBookmarkTarget, removeBookmark, removeGroup, renameBookmark, saveTabsAsBookmark, setBookmarkGroup, stepBookmark, stepGroup,
+  parseBookmarkTarget, removeBookmark, removeGroup, renameBookmark, renameInBookmarks, saveTabsAsBookmark,
+  setBookmarkGroup, stepBookmark, stepGroup, type BookmarkStoreV1,
 } from "./bookmarks";
-import { state } from "./store";
+import { mountBookmarksPanel } from "./bookmarks-ui";
+import { forwardNotice } from "./kernel";
+import { settleStateWrites, state } from "./store";
+import { openLifetime } from "../ui/lifetime";
 
 const doc = (id: string) => ({ id, title: id, target: { k: "doc" as const, doc: `${id}.md` }, created: 0 });
 const list = (...ids: string[]) => ({ v: 1, bookmarks: ids.map(doc), groups: [] as unknown[] });
@@ -249,5 +257,233 @@ describe("rilascio sul pannello", () => {
       ["foto.png", { k: "doc", doc: "foto.png" }],
     ]);
     expect(disk.writes).toEqual(["/A bookmarks"]);
+  });
+});
+
+const savedStore = (vault = "/A"): BookmarkStoreV1 | null =>
+  (disk.values.get(`${vault} bookmarks`) as BookmarkStoreV1 | null) ?? null;
+
+describe("nota rinominata", () => {
+  it("aggiorna percorso e titolo automatico, tenendo heading, campi ignoti, id, data, gruppi e quarantena", async () => {
+    const groups = [{ id: "g1", title: "Note", bookmarkIds: ["b1"] }];
+    const quarantine = { bookmarks: [{ broken: true }], groups: [] };
+    put("/A", {
+      v: 1,
+      bookmarks: [
+        { id: "b1", title: "A.md", target: { k: "doc", doc: "Appunti/A.md", heading: "Titolo", extra: 1 }, created: 123 },
+        { id: "b2", title: "BA.md", target: { k: "doc", doc: "Appunti/BA.md" }, created: 124 },
+        { id: "b3", title: "A.md.md", target: { k: "doc", doc: "Appunti/A.md.md" }, created: 125 },
+      ],
+      groups,
+      quarantine,
+    });
+    expect(await renameInBookmarks("Appunti/A.md", "Appunti/B.md")).toBe(true);
+    const saved = savedStore("/A");
+    expect(saved?.bookmarks).toEqual([
+      { id: "b1", title: "B.md", target: { k: "doc", doc: "Appunti/B.md", heading: "Titolo", extra: 1 }, created: 123 },
+      { id: "b2", title: "BA.md", target: { k: "doc", doc: "Appunti/BA.md" }, created: 124 },
+      { id: "b3", title: "A.md.md", target: { k: "doc", doc: "Appunti/A.md.md" }, created: 125 },
+    ]);
+    expect(saved?.groups).toEqual(groups);
+    expect(saved?.quarantine).toEqual(quarantine);
+  });
+
+  it("lascia fermo un titolo scritto dalla persona", async () => {
+    put("/A", {
+      v: 1,
+      bookmarks: [
+        { id: "b1", title: "La mia nota", target: { k: "doc", doc: "Appunti/A.md", heading: "Titolo" }, created: 123 },
+      ],
+      groups: [],
+    });
+    expect(await renameInBookmarks("Appunti/A.md", "Appunti/B.md")).toBe(true);
+    expect(savedStore("/A")?.bookmarks[0]).toEqual({
+      id: "b1",
+      title: "La mia nota",
+      target: { k: "doc", doc: "Appunti/B.md", heading: "Titolo" },
+      created: 123,
+    });
+  });
+
+  it("nelle schede salvate cambia solo la scheda della nota e tiene il pin", async () => {
+    put("/A", {
+      v: 1,
+      bookmarks: [
+        {
+          id: "t1",
+          title: "Lavoro",
+          target: {
+            k: "tabs",
+            tabs: [
+              { k: "doc", doc: "Prima.md" },
+              { k: "doc", doc: "A.md", pinned: true },
+              { k: "view", view: "graph" },
+            ],
+          },
+          created: 50,
+        },
+      ],
+      groups: [],
+    });
+    expect(await renameInBookmarks("A.md", "B.md")).toBe(true);
+    expect(savedStore("/A")?.bookmarks[0]).toEqual({
+      id: "t1",
+      title: "Lavoro",
+      target: {
+        k: "tabs",
+        tabs: [
+          { k: "doc", doc: "Prima.md" },
+          { k: "doc", doc: "B.md", pinned: true },
+          { k: "view", view: "graph" },
+        ],
+      },
+      created: 50,
+    });
+  });
+
+  it("se nessuno nomina la nota non scrive nulla e rende false", async () => {
+    put("/A", {
+      v: 1,
+      bookmarks: [
+        { id: "b1", title: "BA.md", target: { k: "doc", doc: "BA.md" }, created: 1 },
+        { id: "b2", title: "A.md.md", target: { k: "doc", doc: "A.md.md" }, created: 2 },
+      ],
+      groups: [],
+    });
+    expect(await renameInBookmarks("A.md", "B.md")).toBe(false);
+    expect(disk.writes).toEqual([]);
+    state.vaultRoot = "";
+    expect(await renameInBookmarks("BA.md", "C.md")).toBe(false);
+    expect(disk.writes).toEqual([]);
+  });
+
+  it("due rinomine di fila senza attesa finiscono all'ultimo nome con una scrittura sola", async () => {
+    put("/A", {
+      v: 1,
+      bookmarks: [{ id: "b1", title: "A.md", target: { k: "doc", doc: "A.md" }, created: 1 }],
+      groups: [],
+    });
+    await Promise.all([
+      renameInBookmarks("A.md", "B.md"),
+      renameInBookmarks("B.md", "C.md"),
+    ]);
+    expect(savedStore("/A")?.bookmarks[0]).toEqual({
+      id: "b1",
+      title: "C.md",
+      target: { k: "doc", doc: "C.md" },
+      created: 1,
+    });
+    expect(disk.writes).toEqual(["/A bookmarks"]);
+  });
+
+  it("se la scrittura fallisce una volta la rinomina resta in coda per la modifica dopo", async () => {
+    put("/A", {
+      v: 1,
+      bookmarks: [{ id: "b1", title: "A.md", target: { k: "doc", doc: "A.md" }, created: 1 }],
+      groups: [],
+    });
+    await loadBookmarks();
+    disk.writeFails = true;
+    expect(await renameInBookmarks("A.md", "B.md")).toBe(false);
+    expect(savedStore("/A")?.bookmarks[0]?.target).toEqual({ k: "doc", doc: "A.md" });
+    disk.writeFails = false;
+    expect(await addBookmark("Altra", { k: "doc", doc: "Altra.md" })).not.toBeNull();
+    expect(savedStore("/A")?.bookmarks.map((b) => [b.title, b.target])).toEqual([
+      ["B.md", { k: "doc", doc: "B.md" }],
+      ["Altra", { k: "doc", doc: "Altra.md" }],
+    ]);
+  });
+
+  it("se il vault cambia subito dopo la chiamata, la rinomina va nel primo e mai nel secondo", async () => {
+    put("/A", {
+      v: 1,
+      bookmarks: [{ id: "b1", title: "A.md", target: { k: "doc", doc: "A.md" }, created: 1 }],
+      groups: [],
+    });
+    put("/B", {
+      v: 1,
+      bookmarks: [{ id: "b2", title: "A.md", target: { k: "doc", doc: "A.md" }, created: 2 }],
+      groups: [],
+    });
+    const release = holdReads();
+    const renaming = renameInBookmarks("A.md", "B.md");
+    state.vaultRoot = "/B";
+    release();
+    expect(await renaming).toBe(true);
+    expect(savedStore("/A")?.bookmarks[0]?.target).toEqual({ k: "doc", doc: "B.md" });
+    expect(savedStore("/B")?.bookmarks[0]?.target).toEqual({ k: "doc", doc: "A.md" });
+    expect(disk.writes).toEqual(["/A bookmarks"]);
+  });
+
+  it("un elenco futuro (v: 2) resta intatto sul disco", async () => {
+    const future = {
+      v: 2,
+      bookmarks: [{ id: "b1", title: "A.md", target: { k: "doc", doc: "A.md" }, created: 1 }],
+      groups: [],
+    };
+    put("/A", future);
+    expect(await renameInBookmarks("A.md", "B.md")).toBe(false);
+    expect(disk.writes).toEqual([]);
+    expect(disk.values.get("/A bookmarks")).toEqual(future);
+  });
+
+  it("a pannello montato e nascosto document_renamed e entry_renamed riscrivono il disco, e dopo lo smontaggio no", async () => {
+    document.body.innerHTML = '<div id="sidebar"></div>';
+    put("/A", {
+      v: 1,
+      bookmarks: [
+        { id: "b1", title: "A.md", target: { k: "doc", doc: "Appunti/A.md" }, created: 1 },
+        { id: "b2", title: "foto.png", target: { k: "doc", doc: "Allegati/foto.png" }, created: 2 },
+      ],
+      groups: [],
+    });
+    const life = openLifetime();
+    const dispose = mountBookmarksPanel(life);
+    await settleStateWrites("/A");
+    await Promise.resolve();
+    expect(document.getElementById("bookmarks-panel")?.hidden).toBe(true);
+    disk.writes = [];
+
+    const origin = { actor: { kind: "user" as const }, batch: null };
+    forwardNotice({
+      event: { type: "document_renamed", from: "Appunti/A.md", to: "Appunti/B.md" },
+      origin,
+      vault: "/A",
+    });
+    await settleStateWrites("/A");
+    expect(savedStore("/A")?.bookmarks[0]).toMatchObject({
+      title: "B.md",
+      target: { k: "doc", doc: "Appunti/B.md" },
+    });
+
+    forwardNotice({
+      event: { type: "entry_renamed", from: "Allegati/foto.png", to: "Allegati/img.png", kind: "asset" },
+      origin,
+      vault: "/A",
+    });
+    await settleStateWrites("/A");
+    expect(savedStore("/A")?.bookmarks[1]).toMatchObject({
+      title: "img.png",
+      target: { k: "doc", doc: "Allegati/img.png" },
+    });
+
+    dispose();
+    disk.writes = [];
+    forwardNotice({
+      event: { type: "document_renamed", from: "Appunti/B.md", to: "Appunti/C.md" },
+      origin,
+      vault: "/A",
+    });
+    forwardNotice({
+      event: { type: "entry_renamed", from: "Allegati/img.png", to: "Allegati/other.png", kind: "asset" },
+      origin,
+      vault: "/A",
+    });
+    await settleStateWrites("/A");
+    expect(disk.writes).toEqual([]);
+    expect(savedStore("/A")?.bookmarks.map((b) => b.target)).toEqual([
+      { k: "doc", doc: "Appunti/B.md" },
+      { k: "doc", doc: "Allegati/img.png" },
+    ]);
   });
 });

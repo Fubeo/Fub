@@ -170,6 +170,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   cominciato (`stillInVault`): se intanto se ne è aperto un altro non si scrive
   in nessuno dei due, e lo si dice. Lo stesso l'import da Obsidian, che si ferma
   dov'è arrivato (segnalibri, frammenti CSS, workspace) e lo dice una volta.
+  Una nota o un file rinominato o spostato è seguito dal suo segnalibro e dalle
+  schede salvate in un segnalibro (`renameInBookmarks`); il titolo cambia solo
+  finché è ancora quello automatico. Una rinomina la cui scrittura fallisce
+  aspetta la prossima modifica o lettura dell'elenco. Il segnalibro di una
+  cartella non segue.
 - **Workspace.** L'elenco (`state/workspaces.ts`) segue la regola dei
   segnalibri: ogni modifica rilegge il disco, in fila (`inStateTurn` in
   `state/store.ts`), e quello che ha scritto un'altra finestra resta. «Salvato»
