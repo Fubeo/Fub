@@ -341,6 +341,73 @@ describe("il catalogo del vault", () => {
     expect(vault.nameOf("Zilla Slab")).toBe("fubdraw-vault-2");
     expect(vault.nameOf("ROBOTO")).toBe("fubdraw-vault-1");
   });
+
+  it("non rilegge l'elenco a catena se files() fallisce, e riprova alla richiesta dopo", async () => {
+    let fail = true;
+    const fake = fakePort([
+      { id: "a.ttf", faces: [staticFace("Alfa")] },
+      { id: "b.ttf", faces: [staticFace("Beta")] },
+    ]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    const req = { weight: 400, style: "normal" as const, stretch: 100 };
+    const first = vault.want("Alfa", req);
+    await settle();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(1);
+    expect(first.state).toBe("absent");
+    fail = false;
+    const second = vault.want("Beta", req);
+    await second.done;
+    await first.done;
+    await settle();
+    expect(fake.listings()).toBe(2);
+    expect(first.state).toBe("ready");
+    expect(second.state).toBe("ready");
+  });
+
+  it("dopo una lettura riuscita, un cambiamento con files() che fallisce lascia intatta la faccia", async () => {
+    let fail = false;
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const { registry, live } = fakeRegistry();
+    const vault = new VaultFonts(port, registry);
+    const slot = vault.want("Roboto", { weight: 400, style: "normal", stretch: 100 });
+    await slot.done;
+    const source = slot.source;
+    expect(fake.listings()).toBe(1);
+    expect(slot.state).toBe("ready");
+    expect(live().map((face) => face.text)).toEqual(["font:r.ttf"]);
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fail = true;
+    fake.change("r.ttf");
+    vi.advanceTimersByTime(SETTLE_MS);
+    vi.useRealTimers();
+    await settle();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(2);
+    expect(slot.state).toBe("ready");
+    expect(slot.source).toBe(source);
+    expect(vault.has("Roboto")).toBe(true);
+    expect(live().map((face) => face.text)).toEqual(["font:r.ttf"]);
+  });
 });
 
 describe("le facce registrate", () => {

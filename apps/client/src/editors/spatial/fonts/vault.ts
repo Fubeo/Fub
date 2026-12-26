@@ -633,7 +633,9 @@ export class VaultFonts {
     for (const { faces } of this.files) for (const face of faces ?? []) if (!isReserved(face)) for (const name of face.names) known.add(familyKey(name));
     this.known = known;
     this.loading = null;
-    for (const slot of this.slots.values()) this.resolve(slot);
+    // Se la lettura dell'elenco è fallita il catalogo è quello di prima: non
+    // si rilancia `resolve`, che vedrebbe `stale` e rileggerebbe a catena.
+    if (listed !== null) for (const slot of this.slots.values()) this.resolve(slot);
     this.emit();
     // Un file cambiato mentre si leggeva, e l'attesa già finita: si rilegge
     // ora.
