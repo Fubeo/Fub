@@ -80,6 +80,10 @@ class DrawingCard implements CardView {
   #known: Known = "unknown";
   /// Chi aspetta di sapere se è un disegno (`edit()` prima della lettura).
   #waiting: Array<() => void> = [];
+  /// L'ultima lettura è fallita: `edit()` non aspetta finché non ne parte una nuova.
+  #readFailed = false;
+  /// Cresce a ogni lettura avviata: un esito vecchio non tocca la lettura nuova.
+  #readGen = 0;
   #destroyed = false;
   /// La scrittura: la vita dell'editor in apertura o aperto, il suo
   /// contenitore e l'editor, quando c'è.
@@ -99,9 +103,21 @@ class DrawingCard implements CardView {
     const reading: ImageCardPort = {
       ...port,
       read: async (path) => {
-        const read: ImageCardRead | null = await port.read(path);
-        this.#learn(read === null ? "other" : isFubDrawing(read.bytes) ? "drawing" : "other");
-        return read;
+        const mine = ++this.#readGen;
+        this.#readFailed = false;
+        try {
+          const read: ImageCardRead | null = await port.read(path);
+          if (mine === this.#readGen && !this.#destroyed) {
+            this.#learn(read === null ? "other" : isFubDrawing(read.bytes) ? "drawing" : "other");
+          }
+          return read;
+        } catch (error) {
+          if (mine === this.#readGen) {
+            this.#readFailed = true;
+            this.#wake();
+          }
+          throw error;
+        }
       },
     };
     this.#picture = imageCardRenderer(reading).mount(node, this.#root, mode, context);
@@ -111,8 +127,13 @@ class DrawingCard implements CardView {
   #learn(known: Known): void {
     this.#known = known;
     this.#root.dataset.cardDrawing = known === "drawing" ? "fub" : "foreign";
+    this.#wake();
+  }
+
+  #wake(): void {
     const waiting = this.#waiting;
     this.#waiting = [];
+    if (this.#destroyed) return;
     for (const wake of waiting) wake();
   }
 
@@ -153,7 +174,9 @@ class DrawingCard implements CardView {
     writer.hidden = true;
     this.#writer = writer;
     this.#root.append(writer);
-    const known = this.#known === "unknown" ? new Promise<void>((wake) => this.#waiting.push(wake)) : Promise.resolve();
+    const known = this.#known === "unknown" && !this.#readFailed
+      ? new Promise<void>((wake) => this.#waiting.push(wake))
+      : Promise.resolve();
     known
       .then(() => {
         if (life.closed || this.#editLife !== life) return null;

@@ -199,8 +199,9 @@ export function asUpdates(doc: CanvasDocument, ops: readonly unknown[]): { ops: 
 /**
  * Per ogni operazione, i campi che nominano una scheda o un arco della
  * lavagna, come li dichiara `OPS` di `crates/fub-canvas-core/src/spec.rs`:
- * i suoi campi `id`/`ids`, i `layer` (`{"node": id}`), e dentro i campi
- * `node`, `edge` e `patch` le chiavi che sono id (`a.b` è la chiave `b`
+ * i suoi campi `id`/`ids`, i `layer` (`{"node": id}`), gli `on`
+ * dell'inchiostro (`id` o `{"card": id, …}`), e dentro i campi `node`,
+ * `edge` e `patch` le chiavi che sono id (`a.b` è la chiave `b`
  * dell'oggetto `a`). Solo questi si rinominano: un campo che non è un id
  * (`align.to`, un testo) non si tocca mai. `code-paste.test.ts` confronta la
  * tabella con `OPS`, campo per campo.
@@ -228,8 +229,10 @@ export const CARD_REFERENCES: Readonly<Record<string, readonly string[]>> = {
   from_outline: ["near"],
   add_strokes: ["layer.node"],
   erase_strokes: ["layer.node"],
+  draw: ["on", "on.card"],
   move_strokes: ["layer.node", "to.node"],
   restyle_strokes: ["layer.node"],
+  erase_along: ["on", "on.card"],
 };
 
 /**
@@ -270,6 +273,9 @@ function* freshIds(seed: bigint, taken: Set<string>): Generator<string> {
 /** Le operazioni che nominano dei tratti già nati, in `ids`. */
 const STROKE_FOLLOWERS: ReadonlySet<unknown> = new Set(["erase_strokes", "move_strokes", "restyle_strokes"]);
 
+/** Le parole di `on` (`draw`, `erase_along`) che indicano la lavagna e non sono mai id di scheda. */
+const INK_BOARD_TARGETS: ReadonlySet<unknown> = new Set(["auto", "board"]);
+
 /** `op` con gli id di `renamed` sostituiti nei soli campi di `CARD_REFERENCES`. */
 function renamedOp(op: Op, renamed: ReadonlyMap<string, string>): Op {
   const paths = typeof op.op === "string" ? CARD_REFERENCES[op.op] ?? [] : [];
@@ -282,7 +288,7 @@ function renamedOp(op: Op, renamed: ReadonlyMap<string, string>): Op {
   for (const path of paths) {
     const [head, key] = path.split(".") as [string, string | undefined];
     if (key === undefined) {
-      if (head in out) out[head] = rename(out[head]);
+      if (head in out && !(head === "on" && INK_BOARD_TARGETS.has(out[head]))) out[head] = rename(out[head]);
     } else if (isRecord(out[head]) && key in (out[head] as Op)) {
       out[head] = { ...(out[head] as Op), [key]: rename((out[head] as Op)[key]) };
     }
@@ -315,16 +321,83 @@ function movedCard(op: Op, dx: number, dy: number): Op {
 }
 
 /**
+ * Sposta i punti o la forma di una `draw` o `erase_along` di `dx`, `dy`.
+ * Ciò che non è ben formato torna invariato senza eccezioni, così lo rifiuta
+ * il nucleo. Non modifica mai l'oggetto ricevuto.
+ */
+function movedInk(op: Op, dx: number, dy: number): Op {
+  const isNum = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+  const movePoints = (value: unknown): number[][] | null => {
+    if (!Array.isArray(value)) return null;
+    const out: number[][] = [];
+    for (const point of value as readonly unknown[]) {
+      if (!Array.isArray(point) || (point.length !== 2 && point.length !== 3)) return null;
+      const [x, y, pressure] = point as readonly unknown[];
+      if (!isNum(x) || !isNum(y)) return null;
+      if (point.length === 3) {
+        if (!isNum(pressure)) return null;
+        out.push([x + dx, y + dy, pressure]);
+      } else {
+        out.push([x + dx, y + dy]);
+      }
+    }
+    return out;
+  };
+  const moveShape = (value: unknown): Op | null => {
+    if (!isRecord(value) || typeof value.kind !== "string") return null;
+    switch (value.kind) {
+      case "line":
+      case "arrow": {
+        const { x1, y1, x2, y2 } = value;
+        if (!isNum(x1) || !isNum(y1) || !isNum(x2) || !isNum(y2)) return null;
+        return { ...value, x1: x1 + dx, y1: y1 + dy, x2: x2 + dx, y2: y2 + dy };
+      }
+      case "rect":
+      case "ellipse": {
+        const { x, y } = value;
+        if (!isNum(x) || !isNum(y)) return null;
+        return { ...value, x: x + dx, y: y + dy };
+      }
+      case "polygon": {
+        const points = movePoints(value.points);
+        return points ? { ...value, points } : null;
+      }
+      case "star": {
+        const { cx, cy } = value;
+        if (!isNum(cx) || !isNum(cy)) return null;
+        return { ...value, cx: cx + dx, cy: cy + dy };
+      }
+      default:
+        return null;
+    }
+  };
+  const out: Op = { ...op };
+  if ("points" in out) {
+    const points = movePoints(out.points);
+    if (points) out.points = points;
+  }
+  if (out.op === "draw" && "shape" in out) {
+    const shape = moveShape(out.shape);
+    if (shape) out.shape = shape;
+  }
+  return out;
+}
+
+/**
  * «Aggiungi come copie»: le schede e gli archi della lista che hanno un id
  * della lavagna prendono un id nuovo (dal seme, come quelli del nucleo), e
  * ogni operazione che li nomina lo segue, nei soli campi di
- * `CARD_REFERENCES`. Un tratto libero che la radice ha già prende un id
- * nuovo anche lui, e lo seguono le operazioni della lista che lo cancellano,
- * spostano o ritoccano dopo la sua nascita. Con `place` il blocco (le schede nate col loro posto e i
+ * `CARD_REFERENCES`. Per `draw` ed `erase_along` segue anche `on` (come
+ * stringa o `on.card`), lasciando invariate le parole `"auto"` e `"board"`.
+ * Un tratto libero che la radice ha già prende un id nuovo anche lui, e lo
+ * seguono le operazioni della lista che lo cancellano, spostano o ritoccano
+ * dopo la sua nascita. Con `place` il blocco (le schede nate col loro posto e i
  * tratti liberi) si sposta come un Ctrl+V: le schede di quanto dice `place`,
  * i tratti della radice con un `move_strokes` dopo la loro `add_strokes`; i
- * tratti di una scheda vanno con lei. Senza, le copie nascono dove sono gli
- * originali.
+ * tratti di una scheda vanno con lei. Sempre con `place`, `draw` ed
+ * `erase_along` in coordinate della lavagna (`on` assente, `"auto"` o
+ * `"board"`) spostano punti e forme dello stesso scarto. Senza, le copie
+ * nascono dove sono gli originali.
  */
 export function asCopies(doc: CanvasDocument, ops: readonly unknown[], seed: bigint, place?: CopiesPlace): unknown[] {
   const nodes = new Set(doc.nodes.map((node) => node.id));
@@ -383,6 +456,9 @@ export function asCopies(doc: CanvasDocument, ops: readonly unknown[], seed: big
     if (op.op === "add_strokes" && op.layer === "board" && Array.isArray(op.strokes)) {
       const ids = op.strokes.filter(isRecord).map((stroke) => stroke.id).filter((id): id is string => typeof id === "string");
       return ids.length > 0 ? [op, moveStrokesOp("board", ids, dx, dy)] : [op];
+    }
+    if ((op.op === "draw" || op.op === "erase_along") && (op.on === undefined || op.on === null || INK_BOARD_TARGETS.has(op.on))) {
+      return [movedInk(op, dx, dy)];
     }
     return [op];
   });

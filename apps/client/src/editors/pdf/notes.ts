@@ -89,6 +89,9 @@ function dropOpen(state: PdfViewState): void {
   const open = OPEN_NOTES.get(state);
   if (!open) return;
   const kept = NOTE_DRAFTS.get(state)?.get(open.id);
+  // Se la bozza di questo foglietto si sta scrivendo, `complete` toglie e
+  // rimette il segno nello stesso giro sincrono: il foglietto non è sparito.
+  if (kept && SAVING.has(kept)) return;
   NOTE_DRAFTS.get(state)?.delete(open.id);
   closeNote(state, true);
   const draft = open.textarea && changed(open) ? { text: open.textarea.value, was: open.initialText } : kept;
@@ -101,10 +104,12 @@ export function leaveNotes(state: PdfViewState): void {
   dropOrphans(state);
   for (const [id, draft] of [...(NOTE_DRAFTS.get(state) ?? [])]) {
     const locked = state.annotations?.store.isLocked() ?? false;
-    void saveDraft(state, id, draft).then((saved) => {
-      // `delete` dice se la bozza c'era ancora: un altro giro può averla già detta.
-      if (!saved && NOTE_DRAFTS.get(state)?.delete(id)) giveUp(state, draft, t(locked ? "pdf.ann.lost_locked" : "pdf.ann.lost_file"));
-    });
+    void saveDraft(state, id, draft)
+      .catch(() => false)
+      .then((saved) => {
+        // `delete` dice se la bozza c'era ancora: un altro giro può averla già detta.
+        if (!saved && NOTE_DRAFTS.get(state)?.delete(id)) giveUp(state, draft, t(locked ? "pdf.ann.lost_locked" : "pdf.ann.lost_file"));
+      });
   }
 }
 
@@ -179,11 +184,36 @@ const SAVING = new WeakMap<NoteDraft, Promise<boolean>>();
 /// Scrive una bozza; `false` se il file non l'ha presa, e la bozza resta. Una
 /// già partita non si riscrive: si aspetta quella.
 function saveDraft(state: PdfViewState, id: string, draft: NoteDraft): Promise<boolean> {
-  let saving = SAVING.get(draft);
-  if (!saving) {
-    saving = writeDraft(state, id, draft).finally(() => SAVING.delete(draft));
-    SAVING.set(draft, saving);
-  }
+  const existing = SAVING.get(draft);
+  if (existing) return existing;
+  // La bozza deve entrare in `SAVING` prima che `writeDraft` inizi: fino al
+  // primo `await`, `complete` toglie e rimette il segno nello stesso giro
+  // sincrono, e l'ascolto `ann` controlla `SAVING` subito in `dropOrphans`.
+  let resolve!: (saved: boolean) => void;
+  let reject!: (error: unknown) => void;
+  const saving = new Promise<boolean>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  // I chiamanti con `void saveDraft(...)` non ascoltano un rifiuto; chi fa `await` lo riceve comunque.
+  void saving.catch(() => {});
+  SAVING.set(draft, saving);
+  const finish = (saved: boolean): void => {
+    SAVING.delete(draft);
+    if (saved || markIsThere(state, draft.page, id)) return;
+    if (OPEN_NOTES.get(state)?.id === id) dropOpen(state);
+    else dropOrphans(state);
+  };
+  void writeDraft(state, id, draft).then(
+    (saved) => {
+      finish(saved);
+      resolve(saved);
+    },
+    (error: unknown) => {
+      finish(false);
+      reject(error);
+    },
+  );
   return saving;
 }
 
@@ -222,26 +252,32 @@ function declareNotes(state: PdfViewState, life: Lifetime): void {
     },
     commit: async () => {
       closeNote(state);
-      for (const [id, draft] of [...(NOTE_DRAFTS.get(state) ?? [])]) {
-        // Il foglietto tolto da un'altra parte non ha più dove scrivere.
-        if (!markIsThere(state, draft.page, id)) {
-          dropOrphans(state);
-          continue;
-        }
-        if (await saveDraft(state, id, draft)) continue;
-        bringNear(state, draft.page, id);
-        openNote(state, draft.page, id, draft.fresh);
-        const open = OPEN_NOTES.get(state);
-        if (open) {
-          open.refused = true;
-          // In sola lettura non c'è un campo: il fuoco va al foglietto, che
-          // risponde a Esc.
-          if (!open.textarea) {
-            open.el.tabIndex = -1;
-            open.el.focus({ preventScroll: true });
+      for (const id of [...(NOTE_DRAFTS.get(state)?.keys() ?? [])]) {
+        let tried: NoteDraft | undefined;
+        for (let draft = NOTE_DRAFTS.get(state)?.get(id); draft && draft !== tried; draft = NOTE_DRAFTS.get(state)?.get(id)) {
+          tried = draft;
+          // Il foglietto tolto da un'altra parte non ha più dove scrivere.
+          if (!markIsThere(state, draft.page, id)) {
+            dropOrphans(state);
+            break;
           }
+          if (await saveDraft(state, id, draft)) continue;
+          // Intanto la bozza non c'è più o cambia: si guarda cosa resta.
+          if (NOTE_DRAFTS.get(state)?.get(id) !== draft) continue;
+          bringNear(state, draft.page, id);
+          openNote(state, draft.page, id, draft.fresh);
+          const open = OPEN_NOTES.get(state);
+          if (open) {
+            open.refused = true;
+            // In sola lettura non c'è un campo: il fuoco va al foglietto, che
+            // risponde a Esc.
+            if (!open.textarea) {
+              open.el.tabIndex = -1;
+              open.el.focus({ preventScroll: true });
+            }
+          }
+          throw new Error(t("document.held_refused"));
         }
-        throw new Error(t("document.held_refused"));
       }
     },
   }));
@@ -255,8 +291,14 @@ export function closeNote(state: PdfViewState, skipSave = false): void {
   open.el.remove();
 
   if (skipSave || !state.annotations) return;
-  const nextText = open.textarea ? open.textarea.value : open.initialText;
+  // Senza campo vale la bozza o ciò che il file ha ora: il testo dell'apertura può essere vecchio.
+  const nextText = open.textarea
+    ? open.textarea.value
+    : (NOTE_DRAFTS.get(state)?.get(open.id)?.text
+      ?? state.annotations.store.items(open.page1Based).find((m) => m.id === open.id)?.text
+      ?? "");
   if (open.fresh && nextText.trim() === "") {
+    NOTE_DRAFTS.get(state)?.delete(open.id);
     void state.annotations.retract(open.page1Based, open.id);
     return;
   }
@@ -283,6 +325,8 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   const initialText = mark.text ?? "";
   // Un testo scritto e non ancora preso dal file riparte da dov'era.
   const draft = NOTE_DRAFTS.get(state)?.get(id);
+  // Un foglietto nuovo non ancora preso dal file resta nuovo anche se chi riapre non lo sa.
+  const isFresh = fresh || (draft?.fresh ?? false);
   const color = draft?.color ?? storedColor;
   const shownText = draft?.text ?? initialText;
 
@@ -311,7 +355,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     delBtn.addEventListener("click", () => {
       NOTE_DRAFTS.get(state)?.delete(id);
       closeNote(state, true);
-      if (fresh) void state.annotations?.retract(page1Based, id);
+      if (isFresh) void state.annotations?.retract(page1Based, id);
       else void state.annotations?.del(page1Based, new Set([id]));
       state.els.scroll.focus({ preventScroll: true });
     });
@@ -400,7 +444,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
       if (OPEN_NOTES.get(state)?.refused) {
         NOTE_DRAFTS.get(state)?.delete(id);
         closeNote(state, true);
-        if (fresh) void state.annotations?.retract(page1Based, id);
+        if (isFresh) void state.annotations?.retract(page1Based, id);
       } else {
         closeNote(state);
       }
@@ -438,7 +482,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     el,
     page1Based,
     id,
-    fresh,
+    fresh: isFresh,
     initialText,
     initialColor: storedColor,
     color,
