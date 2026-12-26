@@ -15,7 +15,7 @@ import { api } from "../host/ipc";
 import { settings, vaultEntries, vaultFolders, WITHOUT_PAGE } from "../host/query";
 import { importDropped, type Dropped, type ImportOutcome } from "../ui/vault-transfer";
 import { COMMANDS, type CommandOutcome, type Undo } from "../host/contract";
-import { emit, openVaultRoot, setCommandSpecs, state, vaultArg } from "./store";
+import { emit, openVaultRoot, setCommandSpecs, state, vaultArg, vaultVisit } from "./store";
 import { folderForNote } from "../rules/mirrored";
 import { notify } from "../ui/notify";
 import { errorText } from "../host/errors";
@@ -237,10 +237,9 @@ export async function importIntoVault(dropped: Dropped, folder: string): Promise
 ///
 /// `system` passa da `trash.os`, che prova il cestino del sistema e ripiega su
 /// quello del vault senza perdere la nota: il ripiego si dice, perché chi ha
-/// scelto il cestino di sistema la cercherebbe lì.
-export async function trashNote(id: string): Promise<Undo | null> {
-  // Il vault è quello di quando parte il gesto: `settings()` aspetta.
-  const vault = openVaultRoot();
+/// scelto il cestino di sistema la cercherebbe lì. `vault` è la radice catturata
+/// all'inizio del gesto, così un comando tardivo non tocca un altro vault.
+export async function trashNote(id: string, vault = openVaultRoot()): Promise<Undo | null> {
   const choice = (await settings()).find((entry) => entry.spec.key === "files.trash")?.value;
   if (choice !== "system") {
     const outcome = await api.invokeCommand(COMMANDS.trash, { doc: id }, undefined, vault);
@@ -266,8 +265,10 @@ export async function trashesToSystem(): Promise<boolean> {
 }
 
 /// Annulla l'ultima operazione del vault (`vault.undo`), per il gesto
-/// «Annulla» accanto a un esito.
-export async function undoLastOperation(): Promise<void> {
+/// «Annulla» accanto a un esito. `visit` è la permanenza (`vaultVisit()`) del
+/// gesto: se intanto il vault è cambiato, rifiuta prima di toccare quello nuovo.
+export async function undoLastOperation(visit: number | null): Promise<void> {
+  if (visit === null || visit !== vaultVisit()) throw new Error(t("undo.other_vault"));
   await api.invokeCommand(COMMANDS.undo, undefined, undefined, openVaultRoot());
   refreshDocuments();
 }

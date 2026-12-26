@@ -12,7 +12,7 @@ import { api } from "../host/ipc";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { expectDocumentWrite, flushPendingSave } from "./document-session";
-import { openVaultRoot } from "./store";
+import { openVaultRoot, vaultVisit } from "./store";
 import { refreshDocuments, undoLastOperation } from "./vault";
 import { liveStrings } from "../editors/text/profiles/markdown/strings";
 import type { TableSheetRequest } from "../editors/text/profiles/markdown/table-sheet";
@@ -20,6 +20,7 @@ import type { TableSheetRequest } from "../editors/text/profiles/markdown/table-
 /// Trasforma la tabella: `null` se è andata, altrimenti la frase che dice
 /// perché no (e la nota è com'era, il foglio non c'è).
 export async function tableToSheet(request: TableSheetRequest): Promise<string | null> {
+  const visit = vaultVisit();
   const pending = await flushPendingSave();
   if (pending.length > 0) return liveStrings.t("table_sheet.unsaved", { doc: pending.join(", ") });
   const withdraw = expectDocumentWrite(request.doc);
@@ -37,7 +38,7 @@ export async function tableToSheet(request: TableSheetRequest): Promise<string |
         run: () => {
           // L'annulla riscrive la nota: la sessione aperta ricarica senza dirlo.
           const back = expectDocumentWrite(request.doc);
-          void undoLastOperation().catch((error: unknown) => {
+          void undoLastOperation(visit).catch((error: unknown) => {
             back();
             // La frase del comando dice già che cosa non è stato toccato.
             notify(errorText(error), "guasto");

@@ -47,7 +47,7 @@ import { acquireMarkdownResources } from "../../../../ui/markdown-resources";
 import { settings } from "../../../../host/query";
 import { nextTaskOccurrence } from "../../../../host/tasks";
 import { onEvent } from "../../../../state/kernel";
-import { openVaultRoot } from "../../../../state/store";
+import { openVaultRoot, vaultVisit } from "../../../../state/store";
 import { featureInType, listNoteTypes, noteTypeOf, type NoteType, type NoteTypeState } from "../../../../state/note-types";
 import { undoLastOperation } from "../../../../state/vault";
 import { errorText, isErrorKind } from "../../../../host/errors";
@@ -877,11 +877,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   /// «In evidenza» in una nota con un tipo: scrive nel file del tipo, con la
   /// revisione letta; dice com'è andata, con «Annulla».
   const featureTyped = async (type: NoteType, key: string, on: boolean): Promise<void> => {
+    const visit = vaultVisit();
     try {
       await featureInType(type, key, on);
       notify(liveStrings.t(on ? "page.type.featured" : "page.type.unfeatured", { key, type: type.name }), "info", {
         label: t("app.undo"),
-        run: () => void undoLastOperation().catch((error: unknown) => notify(errorText(error), "guasto")),
+        run: () => void undoLastOperation(visit).catch((error: unknown) => notify(errorText(error), "guasto")),
       });
     } catch (error) {
       const message = isErrorKind(error, "conflict")

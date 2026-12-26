@@ -449,7 +449,7 @@ async function moveFolder(
   try {
     const outcome = await renameFolder(from, to);
     if (visit === vaultVisit()) followFolder(from, to);
-    notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }));
+    notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }), visit);
   } catch (e) {
     return t(failed, { folder: from, to, reason: errorText(e) });
   } finally {
@@ -491,20 +491,23 @@ function followFolder(from: string, to: string): void {
 /// la frase del kernel (o `fallback`, se non ne ha una) e «Annulla» quando il
 /// kernel sa disfarlo. Un percorso solo, perché lo stesso gesto risponda allo
 /// stesso modo qualunque cosa si sposti (UX-045).
-export function notifyMoved(outcome: CommandOutcome | undefined, fallback: string): void {
-  notify(outcome?.notify ?? fallback, "info", undoGesture(outcome !== undefined && outcome.undo !== null));
+export function notifyMoved(outcome: CommandOutcome | undefined, fallback: string, visit = vaultVisit()): void {
+  notify(outcome?.notify ?? fallback, "info", undoGesture(outcome !== undefined && outcome.undo !== null, visit));
 }
 
 /// Il gesto «Annulla» accanto all'esito di un'operazione sulle note, sulle
 /// cartelle o su molte note. Come ogni gesto che sposta file, mette prima in
 /// salvo il testo scritto nel frattempo: il kernel, rimettendo a posto,
 /// riscrive i link entranti, e un buffer sporco li ricoprirebbe (`ensureSaved`).
-export function undoGesture(undoable: boolean): { label: string; run: () => void } | undefined {
+export function undoGesture(undoable: boolean, visit = vaultVisit()): { label: string; run: () => void } | undefined {
   if (!undoable) return undefined;
   return {
     label: t("app.undo"),
-    run: () => void ensureSaved()
-      .then((blocked) => blocked ? undefined : undoLastOperation())
+    // `ensureSaved` tace a permanenza finita: se il vault è già cambiato si va
+    // dritti a `undoLastOperation`, così l'avviso dice il perché.
+    run: () => void (visit === null || visit !== vaultVisit()
+      ? undoLastOperation(visit)
+      : ensureSaved(visit).then((blocked) => (blocked ? undefined : undoLastOperation(visit))))
       .catch((error: unknown) => notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
   };
 }
@@ -527,7 +530,7 @@ export async function trashFolderWithConfirm(path: string): Promise<void> {
   if (await ensureSaved(visit)) return;
   try {
     const outcome = await trashFolder(path);
-    notify(outcome.notify ?? t("explorer.folder_trashed", { folder: path }), "info", undoGesture(outcome.undo !== null));
+    notify(outcome.notify ?? t("explorer.folder_trashed", { folder: path }), "info", undoGesture(outcome.undo !== null, visit));
   } catch (e) {
     notify(t("explorer.folder_trash_failed", { folder: path, reason: errorText(e) }), "guasto");
     return;
@@ -578,10 +581,11 @@ export function folderPageAction(id: string): MenuItem[] {
 }
 
 async function makeFolderPage(id: string, title: string): Promise<void> {
-  if (await ensureSaved()) return;
+  const visit = vaultVisit();
+  if (await ensureSaved(visit)) return;
   try {
     const outcome = await useAsFolderPage(id);
-    if (outcome.notify) notify(outcome.notify, "info", undoGesture(outcome.undo !== null));
+    if (outcome.notify) notify(outcome.notify, "info", undoGesture(outcome.undo !== null, visit));
   } catch (e) {
     notify(`${title}: ${errorText(e)}`, "guasto");
     return;

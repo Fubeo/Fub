@@ -8,7 +8,7 @@
 // chiudere il documento **attivo**. Cestinare dall'esploratore una nota aperta
 // nell'altro riquadro chiudeva quella su cui si stava scrivendo, col buffer
 // sporco dentro, e lasciava a schermo la nota appena cestinata.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fake = vi.hoisted(() => ({
   confirm: true,
@@ -50,7 +50,9 @@ import { documentSessions } from "../state/document-session";
 import { confirm } from "../host/dialog";
 import { declareConfirm } from "../platform/confirm";
 import { notify, type NoticeAction } from "../ui/notify";
-import { undoLastOperation } from "../state/vault";
+import { t } from "../i18n/strings";
+import { enterVaultVisit, leaveVaultVisit, vaultVisit } from "../state/store";
+import { trashNote, undoLastOperation } from "../state/vault";
 
 describe("cestinare una nota", () => {
   beforeEach(() => {
@@ -59,6 +61,11 @@ describe("cestinare una nota", () => {
     fake.confirm = true;
     fake.open = true;
     fake.system = false;
+    enterVaultVisit("/a");
+  });
+
+  afterEach(() => {
+    enterVaultVisit("");
   });
 
   it("chiude la nota cestinata, e non mette al suo posto una nota qualunque", async () => {
@@ -138,6 +145,43 @@ describe("cestinare una nota", () => {
     expect(documentSessions.delete).not.toHaveBeenCalled();
     expect(closeDocument).not.toHaveBeenCalled();
   });
+
+  it("l'azione Annulla passa la permanenza del gesto anche se il vault cambia prima del clic", async () => {
+    const visit = vaultVisit();
+    await trashWithConfirm("vittima.md");
+    leaveVaultVisit();
+    enterVaultVisit("/b");
+    const action = vi.mocked(notify).mock.calls[0]?.[2] as NoticeAction | undefined;
+    await action?.run();
+    expect(undoLastOperation).toHaveBeenCalledTimes(1);
+    expect(undoLastOperation).toHaveBeenCalledWith(visit);
+  });
+
+  it("se il vault cambia durante la conferma, non cestina e ritira la cancellazione", async () => {
+    fake.system = true;
+    vi.mocked(confirm).mockImplementationOnce(async () => {
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      return true;
+    });
+    await trashWithConfirm("vittima.md");
+    expect(trashNote).not.toHaveBeenCalled();
+    expect(documentSessions.delete).not.toHaveBeenCalled();
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledWith("vittima.md");
+    expect(closeDocument).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("passa a trashNote la radice del vault catturata all'inizio del gesto", async () => {
+    vi.mocked(documentSessions.delete).mockImplementationOnce(async (id, run) => {
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      await run(id);
+      return { kind: "deleted", dirty: false };
+    });
+    await trashWithConfirm("vittima.md");
+    expect(trashNote).toHaveBeenCalledWith("vittima.md", "/a");
+  });
 });
 
 describe("cestinare più note insieme", () => {
@@ -147,6 +191,11 @@ describe("cestinare più note insieme", () => {
     fake.confirm = true;
     fake.open = true;
     fake.system = false;
+    enterVaultVisit("/a");
+  });
+
+  afterEach(() => {
+    enterVaultVisit("");
   });
 
   it("le cestina tutte in fila e lo dice una volta sola", async () => {
@@ -179,5 +228,38 @@ describe("cestinare più note insieme", () => {
     vi.mocked(documentSessions.isDeletionPending).mockReturnValue(true);
     expect(await trashManyWithConfirm(["a.md"])).toBe(0);
     expect(documentSessions.beginDeletion).not.toHaveBeenCalled();
+  });
+
+  it("se il vault cambia durante la conferma, non cestina niente e ritira tutte le note", async () => {
+    fake.system = true;
+    vi.mocked(confirm).mockImplementationOnce(async () => {
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      return true;
+    });
+    expect(await trashManyWithConfirm(["a.md", "b.md"])).toBe(0);
+    expect(trashNote).not.toHaveBeenCalled();
+    expect(documentSessions.delete).not.toHaveBeenCalled();
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledTimes(2);
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledWith("a.md");
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledWith("b.md");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("se il vault cambia dopo la prima di tre, cestina solo quella e nomina le altre nell'avviso finale", async () => {
+    vi.mocked(trashNote).mockImplementationOnce(async () => {
+      leaveVaultVisit();
+      enterVaultVisit("/b");
+      return null;
+    });
+    expect(await trashManyWithConfirm(["a.md", "b.md", "c.md"])).toBe(1);
+    expect(trashNote).toHaveBeenCalledTimes(1);
+    expect(trashNote).toHaveBeenCalledWith("a.md", "/a");
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledTimes(2);
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledWith("b.md");
+    expect(documentSessions.cancelDeletion).toHaveBeenCalledWith("c.md");
+    const calls = vi.mocked(notify).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual([t("trash.failed_many", { n: "2", docs: "b, c" }), "guasto"]);
   });
 });

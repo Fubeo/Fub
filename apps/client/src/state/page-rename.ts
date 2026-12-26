@@ -13,6 +13,7 @@ import { FOLDER_PAGE_STEM, isFolderPage, nameFault, normalizedName, pageName, ty
 import { parentOf } from "../rules/organizer";
 import { flushPendingSave, renameKeepingBuffer } from "./document-session";
 import { notify } from "../ui/notify";
+import { vaultVisit } from "./store";
 import { createSubpage, renameFolder, undoLastOperation } from "./vault";
 
 /// Perché un nome non si può usare: le stesse frasi dell'esplora.
@@ -157,6 +158,7 @@ export async function renamePage(doc: string, name: string): Promise<string | Re
 /// nota. Torna `null` se è andata — l'esito lo dice un avviso con «Annulla» —
 /// altrimenti la frase che dice perché no.
 export async function newSubpage(doc: string, name: string): Promise<string | null> {
+  const visit = vaultVisit();
   const typed = name.trim();
   const fault = nameFault(typed, "new");
   if (typed === "" || typed.includes("/") || fault !== null) {
@@ -169,7 +171,7 @@ export async function newSubpage(doc: string, name: string): Promise<string | nu
     if (outcome.notify) {
       notify(outcome.notify, "info", outcome.undo === null ? undefined : {
         label: t("app.undo"),
-        run: () => void undoLastOperation().catch((error: unknown) =>
+        run: () => void undoLastOperation(visit).catch((error: unknown) =>
           notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
       });
     }

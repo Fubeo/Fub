@@ -14,7 +14,7 @@ import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { expectDocumentWrite, flushPendingSave } from "./document-session";
 import { moveNotes } from "./move-block";
-import { openVaultRoot } from "./store";
+import { openVaultRoot, vaultVisit } from "./store";
 import { refreshDocuments, undoLastOperation } from "./vault";
 import type { BlockIdRequest, SyncBlockPort, SyncRequest } from "../editors/text/profiles/markdown/blocks/sync-to";
 
@@ -30,6 +30,7 @@ async function settled(): Promise<string | null> {
 /// è stato lui (le note sono com'erano). `told` dice se l'esito buono si
 /// racconta, col suo «Annulla».
 async function invokeOn(args: Record<string, unknown>, docs: readonly string[], told: boolean): Promise<Refused | null> {
+  const visit = vaultVisit();
   const unsaved = await settled();
   if (unsaved !== null) return { reason: unsaved, error: null };
   const withdraw = docs.map((doc) => expectDocumentWrite(doc));
@@ -46,7 +47,7 @@ async function invokeOn(args: Record<string, unknown>, docs: readonly string[], 
           // Anche l'annulla riscrive le note: le sessioni aperte ricaricano
           // senza dirlo.
           const back = docs.map((doc) => expectDocumentWrite(doc));
-          void undoLastOperation().catch((error: unknown) => {
+          void undoLastOperation(visit).catch((error: unknown) => {
             for (const each of back) each();
             notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
           });
