@@ -38,7 +38,6 @@
 1703 apps/client/src/theme/scrittoio/skin/kit.css
 1757 apps/client/src/ui/menu.test.ts
 1551 apps/client/src/ui/menu.ts
-1577 apps/client/src/ui/mermaid.ts
 2003 apps/client/src/ui/node.test.ts
 2110 apps/client/src/ui/node.ts
 1634 crates/fub-abi/src/command.rs
