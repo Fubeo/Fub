@@ -206,7 +206,18 @@ fn link_edits(
             continue;
         };
         let inner = &raw[open + 2..close];
-        let link_part = inner.split('|').next().unwrap_or(inner);
+        // In una tabella il `|` del link è scritto `\|`: quel `\` non è del titolo.
+        let (link_part, escaped_pipe) = match inner.split_once('|') {
+            Some((before, _)) => {
+                let slashes = before.bytes().rev().take_while(|&b| b == b'\\').count();
+                if slashes.is_multiple_of(2) {
+                    (before, false)
+                } else {
+                    (&before[..before.len() - 1], true)
+                }
+            }
+            None => (inner, false),
+        };
         let Some(hash) = link_part.find('#') else {
             continue;
         };
@@ -215,6 +226,9 @@ fn link_edits(
         let at = link.span.start + open + 2 + hash + 1 + lead;
         let span = Span::new(at, at + field.trim().len());
         let mut next = inner.to_string();
+        if escaped_pipe {
+            next.remove(link_part.len());
+        }
         let local = span.start - (link.span.start + open + 2);
         next.replace_range(local..local + field.trim().len(), &renamed.text);
         let keeps = matches!(
@@ -222,7 +236,12 @@ fn link_edits(
             LinkTarget::Wiki { page: ref p, heading: Some(ref h), block: None }
                 if p.trim() == page.trim() && *h == renamed.text
         );
-        if !keeps {
+        // Un titolo che finisce con `\` attaccato a `\|` produce `\\|`:
+        // i due `\` si annullano, il `|` spezza la cella e il link si rompe.
+        let unescapes_pipe = escaped_pipe
+            && local + field.trim().len() == link_part.len()
+            && renamed.text.ends_with('\\');
+        if !keeps || unescapes_pipe {
             continue; // la grammatica lo leggerebbe in un altro modo: non si tocca
         }
         edits.push(TextEdit::replace(span, renamed.text.clone()));

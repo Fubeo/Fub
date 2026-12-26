@@ -642,6 +642,11 @@ fn catalog_it() -> StringCatalog {
              link, o niente.",
         )
         .with(
+            move_block::E_BLOCK_NO_TEXT,
+            "Questa voce comincia con un codice, una tabella o una citazione: \
+             scrivi prima una riga di testo, poi riprova.",
+        )
+        .with(
             move_block::E_BLOCK_LEAVE,
             "«{value}» non è una scelta: al posto del blocco resta «link», \
              «embed» o «none».",
@@ -1357,6 +1362,11 @@ fn catalog_en() -> StringCatalog {
             move_block::E_BLOCK_EMBED_MANY,
             "An embed carries one block: for several blocks leave a link, or \
              nothing.",
+        )
+        .with(
+            move_block::E_BLOCK_NO_TEXT,
+            "This item starts with code, a table or a quote: write a line of \
+             text first, then try again.",
         )
         .with(
             move_block::E_BLOCK_LEAVE,

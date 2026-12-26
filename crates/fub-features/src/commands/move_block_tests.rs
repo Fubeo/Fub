@@ -445,13 +445,15 @@ fn move_block_rules_on_text() {
     assert_eq!(insertion("a\n\n", 3, "x"), "x\n");
     assert_eq!(insertion("a\n\n# b\n", 3, "x"), "x\n\n");
     assert_eq!(
-        with_id("- a\n  b\n  - c", "id0001", IdPlace::Item),
+        with_id("- a\n  b\n  - c", "id0001", IdPlace::Item { lines: 2 }),
         "- a\n  b ^id0001\n  - c"
     );
     assert_eq!(
         with_id("```\nx\n```", "id0001", IdPlace::OwnLine),
         "```\nx\n```\n\n^id0001"
     );
+    assert_eq!(end_of_lines("- a  \r\n  b\r\n", 1), 3);
+    assert_eq!(end_of_lines("- a", 5), 3);
 }
 
 /// **I link interni del blocco spostato puntano ancora dove puntavano.** Si
@@ -758,5 +760,118 @@ fn move_block_the_caret_finds_an_indented_block_and_the_one_after_the_bom() {
             undo(&mut host, &outcome);
             assert_eq!(text(&host, "Riunione.md"), source);
         }
+    }
+}
+
+/// L'id di una voce figlia è suo: trascludere la voce madre non prende `^abc`,
+/// ma dà un id nuovo al testo della madre e lascia la figlia com'era.
+#[test]
+fn an_embed_of_the_parent_does_not_take_the_child_id() {
+    let source = "- madre\n  - figlia ^abc\n\nFine.\n";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    let block = "- madre\n  - figlia ^abc";
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, block), "text": block, "to": "Progetto.md", "leave": "embed" }),
+    );
+    let dest = text(&host, "Progetto.md");
+    let parent_line = dest
+        .lines()
+        .find(|line| line.starts_with("- madre ^"))
+        .unwrap_or_else(|| panic!("la madre col suo id: {dest}"));
+    let id = parent_line
+        .strip_prefix("- madre ^")
+        .expect("id della madre");
+    assert_eq!(id.len(), 6, "{parent_line}");
+    assert_ne!(id, "abc");
+    assert!(
+        dest.lines().any(|line| line == "  - figlia ^abc"),
+        "la figlia resta com'era: {dest}"
+    );
+    let left = text(&host, "Riunione.md");
+    assert!(
+        left.contains(&format!("![[Progetto#^{id}]]")),
+        "la trasclusione nomina la madre: {left}"
+    );
+    assert!(
+        !left.contains("^abc"),
+        "la trasclusione non prende l'id della figlia: {left}"
+    );
+}
+
+/// Una voce seguita da un recinto di codice riceve l'id sul proprio testo,
+/// così la chiusura del recinto resta pulita.
+#[test]
+fn an_embed_of_an_item_with_a_fence_keeps_the_fence_closed() {
+    let source = "- Una voce\n  ```\n  codice\n  ```\n\nFine.\n";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    let block = "- Una voce\n  ```\n  codice\n  ```";
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, block), "text": block, "to": "Progetto.md", "leave": "embed" }),
+    );
+    let dest = text(&host, "Progetto.md");
+    assert!(
+        dest.contains("\n  ```\n  codice\n  ```"),
+        "il recinto resta chiuso: {dest}"
+    );
+    assert!(
+        !dest.lines().any(|line| line.starts_with("  ``` ^")),
+        "l'id non finisce sulla chiusura del recinto: {dest}"
+    );
+}
+
+/// L'id di un paragrafo dentro una citazione appartiene al paragrafo, non
+/// alla citazione intera.
+#[test]
+fn a_quote_does_not_take_the_id_of_a_paragraph_inside_it() {
+    let source = "> uno ^abc\n>\n> due\n\nFine.\n";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    let block = "> uno ^abc\n>\n> due";
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, block), "text": block, "to": "Progetto.md", "leave": "embed" }),
+    );
+    let left = text(&host, "Riunione.md");
+    assert!(
+        left.contains("![[Progetto#^"),
+        "resta la trasclusione della citazione: {left}"
+    );
+    assert!(
+        !left.contains("^abc"),
+        "la trasclusione non prende l'id del paragrafo interno: {left}"
+    );
+}
+
+/// La trasclusione riusa l'id su riga propria sotto un titolo o sotto un
+/// elenco di una voce sola, senza scriverne un secondo.
+#[test]
+fn move_block_an_embed_reuses_the_id_below_a_heading_or_a_single_item() {
+    for (block, embed) in [
+        ("# Titolo", "![[Progetto#^mio]]"),
+        ("- sola", "- ![[Progetto#^mio]]"),
+    ] {
+        let source = format!("Prima.\n\n{block}\n\n^mio\n\nDopo.\n");
+        let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+        apply(
+            &mut host,
+            json!({ "doc": "Riunione.md", "at": at(&source, block), "text": block, "to": "Progetto.md", "leave": "embed" }),
+        );
+        assert_eq!(
+            text(&host, "Riunione.md"),
+            format!("Prima.\n\n{embed}\n\nDopo.\n"),
+            "{block}: la trasclusione riusa ^mio"
+        );
+        let dest = text(&host, "Progetto.md");
+        assert_eq!(
+            dest.matches("^mio").count(),
+            1,
+            "{block}: ^mio una volta sola: {dest}"
+        );
+        assert_eq!(
+            dest.matches('^').count(),
+            1,
+            "{block}: nessun altro ^: {dest}"
+        );
     }
 }
