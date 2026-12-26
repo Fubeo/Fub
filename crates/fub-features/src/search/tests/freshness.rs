@@ -420,3 +420,233 @@ fn empty_query_returns_nothing() {
     let _ = idx.on_documents_indexed(std::slice::from_ref(&doc("a.md", "qualcosa")));
     assert!(search(&idx, "   ").is_empty());
 }
+
+/// Stato lasciato da un `commit` il cui `drain` è fallito: la nota non è in
+/// tantivy, ma `fingerprints` e `sources` la credono aggiornata e il suo id è
+/// finito in `refused`.
+fn seed_refused(idx: &mut SearchIndex, id: &str, text: &str) {
+    let doc_id = DocId::new(id);
+    idx.fingerprints
+        .insert(doc_id.clone(), fingerprint(&doc(id, text)));
+    idx.sources.insert(doc_id.clone(), Revision::of(text));
+    idx.refused.lock().unwrap().push(doc_id);
+}
+
+#[test]
+fn persist_drops_a_refused_note_even_when_manifest_at_matches_opstamp() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    round(&mut idx, &[("presente.md", "il gatto")]);
+    idx.flush(&mut host).unwrap();
+    let writes_before = host.writes_on(MANIFEST).0;
+    let opstamp = idx.opstamp.load(Ordering::Relaxed);
+    assert_eq!(idx.manifest_at, Some(opstamp));
+
+    // Senza note rifiutate, un `flush` a opstamp invariato non scrive nulla.
+    idx.flush(&mut host).unwrap();
+    assert_eq!(host.writes_on(MANIFEST).0, writes_before);
+
+    seed_refused(&mut idx, "persa.md", "la volpe");
+    assert!(search(&idx, "volpe").is_empty());
+
+    // `manifest_at` coincide già con l'`opstamp` corrente, ma c'è un id in
+    // `refused`: `flush` lo dimentica e riscrive il manifest senza di lui.
+    idx.flush(&mut host).unwrap();
+    assert_eq!(host.writes_on(MANIFEST).0, writes_before + 1);
+    let manifest = manifest_of(&host);
+    assert!(!manifest.docs.contains_key("persa.md"));
+    assert!(!manifest.sources.contains_key("persa.md"));
+    assert!(manifest.docs.contains_key("presente.md"));
+    assert!(manifest.sources.contains_key("presente.md"));
+    assert!(idx.refused.lock().unwrap().is_empty());
+
+    // Con `refused` vuota un secondo `flush` di fila non scrive nulla.
+    idx.flush(&mut host).unwrap();
+    assert_eq!(host.writes_on(MANIFEST).0, writes_before + 1);
+
+    // Riconsegnata la stessa nota identica, non viene saltata e la ricerca la
+    // trova.
+    let lost = idx.on_documents_indexed(std::slice::from_ref(&doc("persa.md", "la volpe")));
+    assert!(lost.is_empty());
+    assert!(idx.dirty.load(Ordering::Acquire));
+    let hits = search(&idx, "volpe");
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].doc, DocId::new("persa.md"));
+}
+
+#[test]
+fn a_refused_note_reindexed_before_persist_keeps_its_new_fingerprint() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    round(&mut idx, &[("presente.md", "il gatto")]);
+    idx.flush(&mut host).unwrap();
+
+    seed_refused(&mut idx, "ripresa.md", "la volpe");
+    seed_refused(&mut idx, "mancante.md", "il gufo");
+
+    // Prima del `flush`, `ripresa.md` arriva di nuovo: `on_documents_indexed`
+    // svuota `refused` in testa, così non la salta e la sua impronta nuova
+    // sopravvive al `flush` successivo, mentre `mancante.md` resta fuori.
+    let resent = doc("ripresa.md", "la volpe");
+    let lost = idx.on_documents_indexed(std::slice::from_ref(&resent));
+    assert!(lost.is_empty());
+    assert!(idx.refused.lock().unwrap().is_empty());
+    assert_eq!(search(&idx, "volpe").len(), 1);
+
+    idx.flush(&mut host).unwrap();
+    let manifest = manifest_of(&host);
+    assert_eq!(manifest.docs.get("ripresa.md"), Some(&fingerprint(&resent)));
+    assert!(!manifest.docs.contains_key("mancante.md"));
+    assert!(!manifest.sources.contains_key("mancante.md"));
+    assert!(manifest.docs.contains_key("presente.md"));
+}
+
+#[test]
+fn removing_or_reconciling_also_forgets_refused_notes() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    round(&mut idx, &[("presente.md", "il gatto")]);
+    idx.flush(&mut host).unwrap();
+    let writes = host.writes_on(MANIFEST).0;
+
+    seed_refused(&mut idx, "persa.md", "la volpe");
+    let _ = idx.on_documents_removed(std::slice::from_ref(&DocId::new("inesistente.md")));
+    assert!(idx.refused.lock().unwrap().is_empty());
+    assert!(!idx.fingerprints.contains_key(&DocId::new("persa.md")));
+    idx.flush(&mut host).unwrap();
+    assert_eq!(host.writes_on(MANIFEST).0, writes + 1);
+    assert!(!manifest_of(&host).docs.contains_key("persa.md"));
+
+    seed_refused(&mut idx, "persa2.md", "il gufo");
+    let _ = idx.reconcile(&[DocId::new("presente.md"), DocId::new("persa2.md")]);
+    assert!(idx.refused.lock().unwrap().is_empty());
+    assert!(!idx.fingerprints.contains_key(&DocId::new("persa2.md")));
+    idx.flush(&mut host).unwrap();
+    assert_eq!(host.writes_on(MANIFEST).0, writes + 2);
+    assert!(!manifest_of(&host).docs.contains_key("persa2.md"));
+}
+
+#[test]
+fn a_refused_note_deleted_afterwards_leaves_no_ghost() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    round(
+        &mut idx,
+        &[("a.md", "vecchio"), ("presente.md", "il gatto")],
+    );
+    idx.flush(&mut host).unwrap();
+    assert_eq!(search(&idx, "vecchio").len(), 1);
+
+    // La riscrittura è stata rifiutata da tantivy (che tiene ancora "vecchio"),
+    // poi la nota viene cancellata: `forget_refused` mette in coda la
+    // cancellazione così il vecchio testo non resta come fantasma.
+    seed_refused(&mut idx, "a.md", "nuovo");
+    let lost = idx.on_documents_removed(std::slice::from_ref(&DocId::new("a.md")));
+    assert!(lost.is_empty());
+    assert_eq!(search(&idx, "vecchio").len(), 0);
+    assert_eq!(search(&idx, "gatto").len(), 1);
+
+    idx.flush(&mut host).unwrap();
+    let manifest = manifest_of(&host);
+    assert!(!manifest.docs.contains_key("a.md"));
+    assert!(!manifest.sources.contains_key("a.md"));
+}
+
+#[test]
+fn a_refused_note_missing_at_reconcile_leaves_no_ghost() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    round(
+        &mut idx,
+        &[("a.md", "vecchio"), ("presente.md", "il gatto")],
+    );
+    idx.flush(&mut host).unwrap();
+    assert_eq!(search(&idx, "vecchio").len(), 1);
+
+    seed_refused(&mut idx, "a.md", "nuovo");
+    let lost = idx.reconcile(std::slice::from_ref(&DocId::new("presente.md")));
+    assert!(lost.is_empty());
+    assert_eq!(search(&idx, "vecchio").len(), 0);
+    assert_eq!(search(&idx, "gatto").len(), 1);
+
+    idx.flush(&mut host).unwrap();
+    let manifest = manifest_of(&host);
+    assert!(!manifest.docs.contains_key("a.md"));
+    assert!(!manifest.sources.contains_key("a.md"));
+}
+
+#[test]
+fn a_flush_alone_removes_the_old_text_of_a_refused_note() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    round(
+        &mut idx,
+        &[("a.md", "vecchio"), ("presente.md", "il gatto")],
+    );
+    idx.flush(&mut host).unwrap();
+    assert_eq!(search(&idx, "vecchio").len(), 1);
+
+    seed_refused(&mut idx, "a.md", "nuovo");
+    idx.flush(&mut host).unwrap();
+    let writes_after = host.writes_on(MANIFEST).0;
+
+    assert_eq!(search(&idx, "vecchio").len(), 0);
+    let manifest = manifest_of(&host);
+    assert!(!manifest.docs.contains_key("a.md"));
+    assert!(!manifest.sources.contains_key("a.md"));
+
+    // Senza novità un secondo `flush` non riscrive il manifest.
+    idx.flush(&mut host).unwrap();
+    assert_eq!(host.writes_on(MANIFEST).0, writes_after);
+}
+
+#[test]
+fn up_to_date_does_not_claim_a_refused_note() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    seed_refused(&mut idx, "persa.md", "la volpe");
+
+    // Una nota rifiutata non va data per aggiornata, ma la sua dichiarazione
+    // deve restare in `announced` per la consegna subito dopo.
+    let already = idx.up_to_date(&[entry("persa.md", Some("la volpe"))]);
+    assert!(already.is_empty());
+
+    let resent = doc("persa.md", "la volpe");
+    let lost = idx.on_documents_indexed(std::slice::from_ref(&resent));
+    assert!(lost.is_empty());
+    idx.flush(&mut host).unwrap();
+
+    let manifest = manifest_of(&host);
+    assert_eq!(manifest.docs.get("persa.md"), Some(&fingerprint(&resent)));
+    assert_eq!(
+        manifest.sources.get("persa.md"),
+        Some(&Revision::of("la volpe").0)
+    );
+}
+
+#[test]
+fn a_deletion_refused_again_is_tried_again() {
+    let (_g, path) = tmp();
+    let (mut idx, mut host) = fresh(&path);
+    round(
+        &mut idx,
+        &[("a.md", "vecchio"), ("presente.md", "il gatto")],
+    );
+    idx.flush(&mut host).unwrap();
+    assert_eq!(search(&idx, "vecchio").len(), 1);
+
+    seed_refused(&mut idx, "a.md", "nuovo");
+    idx.forget_refused();
+    {
+        let _writer = idx.writer.lock().unwrap();
+        let mut pending = idx.pending.lock().unwrap();
+        assert!(pending.added.contains(&DocId::new("a.md")));
+        // Simula un secondo rifiuto del lotto: la coda si svuota e l'id
+        // rientra in `refused` per riprovare la cancellazione.
+        let _ = std::mem::take(&mut *pending);
+    }
+    idx.refused.lock().unwrap().push(DocId::new("a.md"));
+
+    idx.flush(&mut host).unwrap();
+    assert_eq!(search(&idx, "vecchio").len(), 0);
+}
