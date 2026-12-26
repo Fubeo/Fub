@@ -9,7 +9,6 @@
 // encoding, e conservano il nome originale (`C:\foto\a.png` -> `a.png`).
 // Gemello Rust: `sanitize_file_name`, `attachment_candidate`,
 // `split_file_name`, `relative_url` in `crates/fub-host/src/resources.rs`.
-import type { Lifetime } from "../../ui/lifetime";
 import type { ResourceWriteOptions } from "../../host/contract";
 import { t } from "../../i18n/strings";
 import { folderForNote } from "../../rules/mirrored";
@@ -206,47 +205,56 @@ function isAlreadyExists(error: unknown): boolean {
   return typeof error === "object" && error !== null && "kind" in error && error.kind === "already_exists";
 }
 
-/** Paste/drop files are deposited only after the user's actual gesture. */
+export interface DepositOutcome {
+  /** I file non depositati, col loro errore. */
+  readonly refused: readonly { readonly name: string; readonly error: unknown }[];
+  /** I file depositati di cui il documento non ha preso il rimando. */
+  readonly unlinked: readonly string[];
+  /** I file non provati perché il documento non c'era più. */
+  readonly skipped: readonly string[];
+}
+
+/** Deposita i file incollati o trascinati uno alla volta, nell'ordine: un file
+ *  rifiutato non ferma gli altri; se il documento non prende più il rimando,
+ *  non scrive altri file e restituisce quanto è rimasto senza collegamento. */
 export async function depositFiles(
   files: FileList | readonly File[],
   deposit: AttachmentDeposit,
-  onInsert: (links: readonly string[]) => void,
-): Promise<void> {
-  for (const file of Array.from(files)) {
-    if (file.size > 64 * 1024 * 1024) {
-      throw new Error(t("errors.attachment.too_large", { name: file.name }));
+  onInsert: (links: readonly string[]) => boolean,
+): Promise<DepositOutcome> {
+  const list = Array.from(files);
+  const refused: { readonly name: string; readonly error: unknown }[] = [];
+  const unlinked: string[] = [];
+  const skipped: string[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const file = list[i]!;
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      refused.push({ name: file.name, error: new Error(t("errors.attachment.too_large", { name: file.name })) });
+      continue;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const { link } = await depositAttachment(deposit, file.name, bytes);
-    onInsert([link]);
+    let deposited: { receipt: AttachmentReceipt; link: string };
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      deposited = await depositAttachment(deposit, file.name, bytes);
+    } catch (error) {
+      refused.push({ name: file.name, error });
+      continue;
+    }
+    let inserted = false;
+    try {
+      inserted = onInsert([deposited.link]);
+    } catch {
+      inserted = false;
+    }
+    if (!inserted) {
+      unlinked.push(deposited.receipt.id);
+      for (let rest = i + 1; rest < list.length; rest++) {
+        skipped.push(list[rest]!.name);
+      }
+      break;
+    }
   }
-}
-
-/** Scoped paste/drop gestures; the owner must close `life` with the editor. */
-export function mountAttachmentDropPaste(
-  target: HTMLElement,
-  life: Lifetime,
-  deposit: AttachmentDeposit,
-  onInsert: (links: readonly string[]) => void,
-  onError: (error: unknown) => void,
-): void {
-  const insert = (links: readonly string[]) => { if (!life.closed) onInsert(links); };
-  const fail = (error: unknown) => { if (!life.closed) onError(error); };
-  life.listen(target, "dragover", (event) => {
-    if (!event.dataTransfer?.types.includes("Files")) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-  });
-  life.listen(target, "drop", (event) => {
-    if (!event.dataTransfer?.files.length) return;
-    event.preventDefault();
-    void depositFiles(event.dataTransfer.files, deposit, insert).catch(fail);
-  });
-  life.listen(target, "paste", (event) => {
-    if (!event.clipboardData?.files.length) return;
-    event.preventDefault();
-    void depositFiles(event.clipboardData.files, deposit, insert).catch(fail);
-  });
+  return { refused, unlinked, skipped };
 }
 
 /**

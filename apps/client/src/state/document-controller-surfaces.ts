@@ -58,13 +58,15 @@ import { heldReadOnly } from "./document-controller-save";
 import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
 /// Gli allegati depositati entrano nel documento come rimandi: come si
-/// scrivono lo decide la superficie, nella sintassi del suo formato.
-export function insertAttachmentLinks(r: Pane, doc: string, links: readonly string[]): void {
-  if (r.shown?.k !== "doc" || r.shown.doc !== doc || !r.surface?.insertReferences || heldReadOnly(doc)) return;
+/// scrivono lo decide la superficie, nella sintassi del suo formato. Torna
+/// falso se la nota non è più qui o non si può modificare.
+export function insertAttachmentLinks(r: Pane, doc: string, links: readonly string[]): boolean {
+  if (r.shown?.k !== "doc" || r.shown.doc !== doc || !r.surface?.insertReferences || heldReadOnly(doc)) return false;
   const references = links.map((link): SurfaceReference => ({ kind: "attachment", link }));
   if (!r.surface.insertReferences(references)) {
     throw new Error(t("errors.document.no_editor"));
   }
+  return true;
 }
 
 /// Trascinare, rilasciare e incollare file o note: soltanto su una superficie
@@ -74,9 +76,8 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
   if (!surface?.insertReferences) return;
   const life = openLifetime();
   r.disposeAttachments = () => life.close();
-  const insert = (links: readonly string[]) => {
-    if (!life.closed) insertAttachmentLinks(r, doc, links);
-  };
+  const insert = (links: readonly string[]): boolean =>
+    (life.closed ? false : insertAttachmentLinks(r, doc, links));
   const fail = (error: unknown) => {
     if (!life.closed) notify(t("document.attachment_failed", { reason: errorText(error) }), "guasto");
   };
@@ -92,7 +93,28 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
     }
     void attachmentDeposit(doc).then((target) => {
       if (!life.closed && r.surface === surface && !heldReadOnly(doc)) {
-        return depositFiles(files, target, insert);
+        return depositFiles(files, target, insert).then((outcome) => {
+          // Gli avvisi del deposito valgono anche se la nota si è chiusa nel
+          // frattempo: i file entrati restano nel vault e chi trascina deve
+          // sapere quali sono falliti o rimasti senza collegamento.
+          if (outcome.refused.length === 1) {
+            const { name, error } = outcome.refused[0]!;
+            const reason = errorText(error);
+            const trimmed = name.trim();
+            const detail = trimmed && !reason.includes(trimmed)
+              ? (reason ? `${trimmed}: ${reason}` : trimmed)
+              : reason;
+            notify(t("document.attachment_failed", { reason: detail }), "guasto");
+          } else if (outcome.refused.length > 1) {
+            notify(t("document.attachments_refused", {
+              names: outcome.refused.map((each) => each.name).join(", "),
+            }), "guasto");
+          }
+          const unlinked = [...outcome.unlinked, ...outcome.skipped];
+          if (unlinked.length > 0) {
+            notify(t("document.attachments_unlinked", { names: unlinked.join(", ") }), "guasto");
+          }
+        });
       }
     }).catch(fail);
   };
