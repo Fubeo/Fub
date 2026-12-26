@@ -547,7 +547,7 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/html.rs::parse_attrs",
+            "crates/fub-importers/src/html/tokens.rs::parse_attrs",
             (
                 Family::AsciiCase,
                 "abbassa i nomi degli attributi durante l'analisi del tag: come i tag, sono ASCII \
@@ -556,12 +556,32 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/html.rs::tag_name",
+            "crates/fub-importers/src/html/tokens.rs::tag_name",
             (
                 Family::AsciiCase,
                 "toglie `<` e `/` iniziali e abbassa il nome del tag in ASCII: il confine tollera \
                  la punteggiatura del sorgente, la regola è il vocabolario degli elementi. Diverge \
                  da `parse_attrs` perché qui si estrae il nome, là lo si confronta.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/html/tokens.rs::raw_text_tag",
+            (
+                Family::AsciiCase,
+                "riconosce un tag di apertura `script` o `style` con `eq_ignore_ascii_case`: i \
+                 nomi degli elementi HTML sono ASCII per specifica e una piegatura larga \
+                 accetterebbe nomi che il formato non ha. Diverge da `tag_name` perché risponde \
+                 solo per `script` e `style`, sul tag così com'è scritto, senza copiarlo.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/html/tokens.rs::find_raw_text_end",
+            (
+                Family::AsciiCase,
+                "cerca nel testo grezzo il tag di chiusura dell'elemento aperto da `raw_text_tag` \
+                 (`</script` o `</style`) con `eq_ignore_ascii_case`: i nomi degli elementi HTML \
+                 sono ASCII per specifica. Diverge da `tag_name` perché cerca la chiusura di \
+                 quell'elemento nel testo grezzo, dove gli altri tag non contano.",
             ),
         ),
         (
