@@ -59,7 +59,7 @@ import {
 } from "./document-controller-surfaces";
 import { takeOpeningPage, takeGesture } from "./document-controller-open";
 import { theme, selectedMode, markMode, publishContext, writingModes, documentModes } from "./document-controller-modes";
-import { releaseTab, withdrawStateNotices, heldReadOnly } from "./document-controller-save";
+import { releaseTab, withdrawAllUnsavedQuestions, withdrawStateNotices, heldReadOnly } from "./document-controller-save";
 import { leaving, takeLeftField, type Change } from "./leave-pane";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
@@ -144,6 +144,9 @@ export function enqueueDraw<T>(job: () => Promise<T>): Promise<T> {
 /// la coda di salvataggio; ciò che resta sporco viene restituito.
 export function resetDocumentsForVault(): Promise<string[]> {
   return enqueueDraw(async () => {
+    // Le domande aperte sono del vault di prima: si ritirano prima di chiudere
+    // le sessioni, così `closeAll` vede ancora ciò che resta sporco.
+    withdrawAllUnsavedQuestions();
     clearAllRemovedNotices();
     // La sbirciata è del vault di prima: si chiude senza domande, chi chiama
     // raccoglie ciò che resta sporco.
@@ -648,13 +651,20 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
       }
       if (generation !== r.loadGeneration || r.shown !== tab) return;
     }
-    const surface = surfaceRegistry.mount(bytes, {
-      paneId: r.id,
-      documentId: tab.doc,
-      parent: r.editorEl,
-      ...(gesture ? { gesture } : {}),
-      ...(page !== null ? { page } : {}),
-    });
+    let surface: EditorSurface;
+    try {
+      surface = surfaceRegistry.mount(bytes, {
+        paneId: r.id,
+        documentId: tab.doc,
+        parent: r.editorEl,
+        ...(gesture ? { gesture } : {}),
+        ...(page !== null ? { page } : {}),
+      });
+    } catch (error) {
+      r.editorEl.replaceChildren();
+      showSurfaceError(r, tab.doc, error);
+      return;
+    }
     r.surface = surface;
     expectArrival(r.id, tab.doc, page);
     surface.setMode("view");
