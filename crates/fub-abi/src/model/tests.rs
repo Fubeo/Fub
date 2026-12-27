@@ -691,7 +691,17 @@ fn a_relation_target_is_a_type_or_a_folder() {
         RelationTarget::parse("Libri/Romanzi/"),
         Some(RelationTarget::Folder("Libri/Romanzi".into()))
     );
-    for none in ["", "  ", "/", "[[]]", "[[ ]]", "a/../b", "./a", "a//b"] {
+    for none in [
+        "",
+        "  ",
+        "/",
+        "[[]]",
+        "[[ ]]",
+        "[[a]] e [[b]]",
+        "a/../b",
+        "./a",
+        "a//b",
+    ] {
         assert_eq!(RelationTarget::parse(none), None, "{none:?}");
     }
     for target in [
@@ -1423,4 +1433,15 @@ fn people_is_a_list_of_links_like_a_relation() {
     );
     assert_eq!(get("vuota"), PropertyValue::List(Vec::new()));
     assert_eq!(get("numero"), PropertyValue::Unknown(serde_json::json!(3)));
+}
+
+/// Due link in una frase sono testo, non un link alla pagina `a]] e [[b`.
+#[test]
+fn two_links_in_one_string_are_text() {
+    let two = "[[a]] e [[b]]";
+    let text = PropertyScalar::Text(two.into());
+    let json = serde_json::json!(two);
+    let formats = DateFormats::default();
+    assert_eq!(PropertyScalar::normalize(&json, &formats), text);
+    assert_eq!(PropertyScalar::relation_item(two), text);
 }
