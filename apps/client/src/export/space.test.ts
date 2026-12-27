@@ -9,7 +9,7 @@ import { focusableElements } from "../ui/a11y";
 import type { ExportNote } from "./block-actions";
 import { blockId, printBlocks } from "./paginate/measure";
 import type { BlockSource, Scheduler } from "./paginate/slices";
-import { defaultProfile } from "./profile";
+import { defaultProfile, type ExportProfile, type ProfileShelf, type ProfileStore } from "./profile";
 import type { measureSheets } from "./probe";
 import { FOLLOW_QUIET_MS, openExportSpace, type ExportSpaceOptions } from "./space";
 import type { PdfToWrite } from "./save";
@@ -538,6 +538,204 @@ describe("lo spazio «Esporta in PDF»", () => {
     await settle();
     expect(space.element.querySelector(".export-band-info")?.textContent).toBe("Le pagine non sono pronte");
     space.close();
+  });
+
+  /// Promessa che risponde quando lo decide il test.
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  /// Tiene in coda le fette dell'impaginatore finché il test non le fa girare.
+  function queuedScheduler() {
+    const tasks: (() => void)[] = [];
+    const push = (task: () => void) => {
+      let alive = true;
+      tasks.push(() => {
+        if (alive) task();
+      });
+      return () => {
+        alive = false;
+      };
+    };
+    const scheduler: Scheduler = { now: () => 0, soon: push, idle: push };
+    const flush = () => {
+      while (tasks.length > 0) tasks.shift()!();
+    };
+    return { scheduler, flush };
+  }
+
+  function controllableProfiles(shelf: ProfileShelf) {
+    const saves: { readonly id: string | null; readonly profile: ExportProfile; readonly gate: ReturnType<typeof deferred<string>> }[] = [];
+    const renames: { readonly id: string; readonly name: string; readonly gate: ReturnType<typeof deferred<void>> }[] = [];
+    const store: ProfileStore = {
+      list: vi.fn(async () => shelf),
+      save: vi.fn((id, profile) => {
+        const gate = deferred<string>();
+        saves.push({ id, profile, gate });
+        return gate.promise;
+      }),
+      copy: vi.fn(async () => "copia"),
+      rename: vi.fn((id, name) => {
+        const gate = deferred<void>();
+        renames.push({ id, name, gate });
+        return gate.promise;
+      }),
+      setDefault: vi.fn(async () => {}),
+    };
+    return { store, saves, renames };
+  }
+
+  async function pickProfileMenu(space: ReturnType<typeof open>["space"], label: string): Promise<void> {
+    space.element.querySelector<HTMLButtonElement>(".export-profile")!.click();
+    await settle();
+    const menu = document.getElementById("context-menu");
+    const item = [...(menu?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])].find(
+      (entry) => entry.querySelector(".menu-label")?.textContent === label,
+    );
+    expect(item, `voce del menu «${label}»`).toBeDefined();
+    item!.click();
+  }
+
+  it("un salvataggio di A che finisce dopo aver scelto B non cambia B né lo sovrascrive", async () => {
+    const profileA: ExportProfile = { ...defaultProfile(), nome: "Profilo A", tema: "relazione" };
+    const profileB: ExportProfile = { ...defaultProfile(), nome: "Profilo B", tema: "classico" };
+    const shelf: ProfileShelf = {
+      profiles: [
+        { id: "a", name: "Profilo A", profile: profileA, future: false },
+        { id: "b", name: "Profilo B", profile: profileB, future: false },
+      ],
+      vaultDefault: null,
+      typeDefault: null,
+      noteType: null,
+      effective: "a",
+    };
+    const { store, saves } = controllableProfiles(shelf);
+    const { space } = open({ profile: profileA, profileId: "a", profiles: store });
+    await settle();
+
+    // Modifica A e avvia «Salva in «Profilo A»», tenendo il salvataggio in sospeso.
+    space.setProfile({ ...space.profile, pagina: { ...space.profile.pagina, orizzontale: true } });
+    await pickProfileMenu(space, "Salva in «Profilo A»");
+    expect(saves).toHaveLength(1);
+    expect(saves[0]!.id).toBe("a");
+
+    // Intanto sceglie B dal menu, poi il salvataggio di A finisce.
+    await pickProfileMenu(space, "Profilo B");
+    saves[0]!.gate.resolve("a");
+    await settle();
+
+    expect(space.profile).toEqual(profileB);
+    expect(space.element.querySelector(".export-profile-name")?.textContent).toBe("Profilo B");
+
+    // Un successivo salvataggio di B scrive con l'id e le scelte di B.
+    const modifiedB: ExportProfile = { ...space.profile, tema: "essenziale" };
+    space.setProfile(modifiedB);
+    await pickProfileMenu(space, "Salva in «Profilo B»");
+    expect(saves).toHaveLength(2);
+    expect(saves[1]!.id).toBe("b");
+    expect(saves[1]!.profile).toEqual(modifiedB);
+    saves[1]!.gate.resolve("b");
+    await settle();
+    space.close();
+  });
+
+  it("una regolazione fatta mentre un salvataggio è in corso non va persa alla sua fine", async () => {
+    const profileA: ExportProfile = { ...defaultProfile(), nome: "Profilo A", tema: "relazione" };
+    const shelf: ProfileShelf = {
+      profiles: [{ id: "a", name: "Profilo A", profile: profileA, future: false }],
+      vaultDefault: null,
+      typeDefault: null,
+      noteType: null,
+      effective: "a",
+    };
+    const { store, saves } = controllableProfiles(shelf);
+    const { space } = open({ profile: profileA, profileId: "a", profiles: store });
+    await settle();
+
+    space.setProfile({ ...space.profile, pagina: { ...space.profile.pagina, orizzontale: true } });
+    await pickProfileMenu(space, "Salva in «Profilo A»");
+    expect(saves).toHaveLength(1);
+
+    // Regolazione fatta mentre il salvataggio è ancora aperto.
+    space.setProfile({ ...space.profile, tema: "essenziale" });
+    saves[0]!.gate.resolve("a");
+    await settle();
+
+    expect(space.profile.tema).toBe("essenziale");
+    expect(space.profile.pagina.orizzontale).toBe(true);
+    expect(space.element.querySelector(".export-profile-name")?.textContent).toBe("Profilo A · modificato");
+    space.close();
+  });
+
+  it("«Stampa…» subito dopo un cambio di margini aspetta i fogli del nuovo layout", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    const { scheduler, flush } = queuedScheduler();
+    const { space } = open({ scheduler });
+    try {
+      await settle();
+      flush();
+      expect(space.paginator.result?.final).toBe(true);
+      const before = space.paginator.result!.pagination.pages.length;
+
+      space.setProfile({
+        ...space.profile,
+        pagina: { ...space.profile.pagina, margini: { sopra: 70, destra: 22, sotto: 70, sinistra: 22 } },
+      });
+      const printing = space.print();
+      await settle();
+      expect(print).not.toHaveBeenCalled();
+
+      flush();
+      await printing;
+      expect(print).toHaveBeenCalledOnce();
+      const after = space.paginator.result!.pagination.pages.length;
+      expect(after).toBeGreaterThan(before);
+      expect(document.querySelectorAll(".print-host .print-sheet")).toHaveLength(after);
+      window.dispatchEvent(new Event("afterprint"));
+    } finally {
+      space.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("chiudere lo spazio mentre «Stampa…» aspetta conclude la promessa senza stampare", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    const { scheduler } = queuedScheduler();
+    const { space } = open({ scheduler });
+    try {
+      await settle();
+      const printing = space.print();
+      await tick();
+      expect(print).not.toHaveBeenCalled();
+      space.close();
+      await printing;
+      expect(print).not.toHaveBeenCalled();
+    } finally {
+      space.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("se la resa fallisce, «Stampa…» finisce subito senza stampare", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    const { space } = open({ render: vi.fn(async () => Promise.reject(new Error("niente"))) });
+    try {
+      await settle();
+      await space.print();
+      expect(print).not.toHaveBeenCalled();
+    } finally {
+      space.close();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

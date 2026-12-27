@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RenderedDocument } from "../../host/contract";
+import { t } from "../../i18n/strings";
 import { webkitFaces } from "../../ui/font-face-test-support";
 import { printBlocks } from "../paginate/measure";
 import type { BlockSource, Scheduler } from "../paginate/slices";
@@ -71,12 +72,15 @@ let space: ExportSpace;
 let added: Set<FakeFace>;
 let reads: string[];
 
-function source(list: () => Promise<VaultFontList> = () => Promise.resolve(LIST)): VaultFontSource {
+function source(
+  list: () => Promise<VaultFontList> = () => Promise.resolve(LIST),
+  read: (file: string) => Promise<Uint8Array | null> = async () => new Uint8Array([0, 1, 0, 0]),
+): VaultFontSource {
   return {
     list,
     read: async (file) => {
       reads.push(file);
-      return new Uint8Array([0, 1, 0, 0]);
+      return read(file);
     },
   };
 }
@@ -258,6 +262,42 @@ describe("i caratteri del vault", () => {
     expect(faces.some((css) => css.includes('url("/Caratteri/Diritta%20Nuova.woff2")'))).toBe(true);
   });
 
+  it("codifica anche le parentesi nel nome del file nelle regole @font-face", async () => {
+    const withParens: VaultFont = {
+      famiglia: "MyFont",
+      file: "Caratteri/MyFont (Regular).ttf",
+      facce: [face("Caratteri/MyFont (Regular).ttf", false, [400, 400])],
+      corsivo: false,
+      incorporabile: true,
+    };
+    const probe = vi.fn((_sheets: readonly HTMLElement[], _options?: { fontFaces?: readonly string[] }) => ({ facce: [], pagine: [] }));
+    const savePdf = async (build: (faces: readonly string[]) => Promise<unknown>) => {
+      await build([]);
+      return true;
+    };
+    space = openExportSpace({
+      doc: "nota.md",
+      title: "Nota",
+      render: async () => NOTE,
+      container: app,
+      behind: [],
+      scheduler: NOW,
+      measure: fakeMeasure,
+      waitMs: 10,
+      vaultFonts: source(() => Promise.resolve({ caratteri: [withParens], illeggibili: [], tralasciati: 0 })),
+      savePdf,
+      measureSheets: probe,
+    });
+    await settle();
+    space.openSection("caratteri");
+    await settle();
+    space.element.querySelector<HTMLButtonElement>(".export-go")?.click();
+    await settle();
+    expect(probe).toHaveBeenCalledOnce();
+    const faces = probe.mock.calls[0]![1]?.fontFaces ?? [];
+    expect(faces.some((css) => css.includes("%28Regular%29"))).toBe(true);
+  });
+
   it("uno senza corsivo lo dice, e il suo tondo fa anche da corsivo: il browser non inventa un obliquo che il PDF non avrebbe", async () => {
     await open();
     $('[id^="export-font-testo-"][data-vault="Caratteri/Diritta Nuova.woff2"]').click();
@@ -293,6 +333,62 @@ describe("i caratteri del vault", () => {
     space.close();
     expect(added.size).toBe(0);
     space = openExportSpace({ doc: "nota.md", title: "Nota", render: async () => NOTE, container: app, behind: [], scheduler: NOW, measure: fakeMeasure, waitMs: 10 });
+  });
+
+  it("se lo spazio stava già caricando l'elenco, la sezione si ridisegna quando arriva", async () => {
+    let resolveList!: (list: VaultFontList) => void;
+    const list = new Promise<VaultFontList>((resolve) => {
+      resolveList = resolve;
+    });
+    await open({
+      profile: { ...defaultProfile(), testo: { sillabazione: true, carattere_testo: "Caratteri/Aperta.ttf" } },
+      vaultFonts: source(() => list),
+    });
+    expect(status()).toContain(t("pdf_export.fonts.vault_loading"));
+    resolveList(LIST);
+    await settle();
+    expect(labels("testo")).toEqual(["Newsreader", "Literata", "Hanken", "Inter", "Aperta", "Diritta", "Riservata"]);
+    expect(status()).not.toContain(t("pdf_export.fonts.vault_loading"));
+  });
+
+  it("una scelta nuova vince su un carattere del vault ancora in lettura, senza falsi avvisi", async () => {
+    let release!: (bytes: Uint8Array | null) => void;
+    const held = new Promise<Uint8Array | null>((resolve) => {
+      release = resolve;
+    });
+    await open({
+      vaultFonts: source(
+        () => Promise.resolve({ caratteri: [APERTA], illeggibili: [], tralasciati: 0 }),
+        (file) => (file === "Caratteri/Aperta.ttf" ? held : Promise.resolve(new Uint8Array([0, 1, 0, 0]))),
+      ),
+    });
+    $('[id^="export-font-testo-"][data-vault="Caratteri/Aperta.ttf"]').click();
+    $("#export-font-testo-literata").click();
+    release(new Uint8Array([0, 1, 0, 0]));
+    await settle();
+    expect(space.profile.testo.carattere_testo).toBe("literata");
+    expect(status()).toBe("");
+  });
+
+  it("se lo spazio si chiude mentre un carattere del vault è in lettura, il profilo non cambia", async () => {
+    let release!: (bytes: Uint8Array | null) => void;
+    const held = new Promise<Uint8Array | null>((resolve) => {
+      release = resolve;
+    });
+    await open({
+      vaultFonts: source(
+        () => Promise.resolve({ caratteri: [APERTA], illeggibili: [], tralasciati: 0 }),
+        (file) => (file === "Caratteri/Aperta.ttf" ? held : Promise.resolve(new Uint8Array([0, 1, 0, 0]))),
+      ),
+    });
+    const before = space.profile;
+    $('[id^="export-font-testo-"][data-vault="Caratteri/Aperta.ttf"]').click();
+    space.close();
+    release(new Uint8Array([0, 1, 0, 0]));
+    await settle();
+    expect(space.profile).toBe(before);
+    space.setProfile({ ...before, nome: "Dopo" });
+    expect(space.profile).toBe(before);
   });
 });
 
