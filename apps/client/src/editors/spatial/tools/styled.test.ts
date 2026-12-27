@@ -240,9 +240,9 @@ describe("nel dubbio non si fa, e si dice perché", () => {
     expect(refusal(opened, ops)).toEqual({ kind: "condition", text: "@media (min-width: 400px)" });
   });
 
-  it.each(["rotate:45deg", "transform-origin:5px 5px;transform:rotate(45deg)"])("una trasformazione che c'è solo in certi casi: %s", (style) => {
-    const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){#m{${style}}}</style>${GROUP}`));
-    expect(refusal(opened, ops).kind).not.toBe("lost");
+  it.each(["rotate:45deg", "transform-origin:5px 5px"])("una trasformazione che c'è solo in certi casi: %s", (style) => {
+    const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){#m{${style}}}</style>${GROUP.replace('id="m"', 'id="m" transform="rotate(90)"')}`));
+    expect(refusal(opened, ops)).toEqual({ kind: "object", property: "transform" });
   });
 
   it("un selettore che non si legge; uno che sceglie col puntatore no, perché un disegno non lo vede", () => {
