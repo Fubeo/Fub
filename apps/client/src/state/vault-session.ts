@@ -527,16 +527,45 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     const root = state.vaultRoot;
     if (!root || !alive()) return;
     if (!await emptied(turn, alive)) return;
+    const chosen = wanted;
+    let left = false;
     try {
+      // I riquadri si rileggono riaprendo: ciò che non è ancora scritto
+      // tornerebbe com'era prima.
+      if (!await flushViewState()) sayUnsaved();
+      if (!alive()) return;
       // Da qui l'host non sa più niente di quel vault, finché non si riapre.
       vaultOpens(turn);
       leaveVaultVisit();
       await closeLeftVault(root);
       if (!alive()) return;
-      await openVaultPath(turn, root, alive, true);
+      try {
+        await openVaultPath(turn, root, alive, true);
+      } catch (error) {
+        // Aperto nell'host, il guasto è di un passo dopo, e la finestra sta nel
+        // suo vault. Chiuso, ogni salvataggio andrebbe a un vault che non c'è.
+        if (turn.opened || !alive()) throw error;
+        left = true;
+        welcomeAfterFailure(root, wanted === chosen ? null : wanted, error);
+      }
     } finally {
-      if (!turn.dropped) releaseDocumentSurfaces();
+      if (!left && !turn.dropped) releaseDocumentSurfaces();
     }
+  }
+
+  /// La riapertura è fallita e l'host ha già chiuso il vault: niente è rimasto
+  /// da scrivere, quindi si torna al benvenuto e il perché si legge lì. `next` è
+  /// il vault scelto intanto: si apre a pagina nuova.
+  function welcomeAfterFailure(root: string, next: string | null, error: unknown): void {
+    try {
+      sessionStorage.setItem(CLOSED_VAULT, root);
+    } catch {
+      // Senza storage la pagina riprova ad aprirlo, e lo ridice lei.
+    }
+    leaving = true;
+    if (next) openAfterReload(next);
+    expectReload();
+    reloadWithNotice(t("settings.open_failed", { reason: errorText(error) }));
   }
 
   /// Lo svuotamento di chi chiude il vault nell'host: ciò che gli editor
@@ -697,7 +726,11 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     return choose(name, alive, async (turn, here) => {
       if (!await leaveCurrent(here)) return "stayed";
       vaultOpens(turn);
-      const root = await change.prepare();
+      const root = await change.prepare().catch((error: unknown) => {
+        // Si resta dov'era la finestra: il fuoco torna al campo che l'aveva.
+        if (here()) giveBackFocus();
+        throw error;
+      });
       if (root) turn.opened = root;
       if (!here()) return "stayed";
       if (!root) {
