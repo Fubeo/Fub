@@ -82,3 +82,21 @@ export function movePane(id: string, target: string, edge: PaneEdge, l: Layout =
   l.focus = id;
   return true;
 }
+
+/// Stacca il riquadro `id` e lo posa lungo l'intero lato esterno `edge`
+/// dell'area, mantenendo intatte tutte le linguette e il fuoco su `id`.
+export function movePaneOuter(id: string, edge: PaneEdge, l: Layout = layout): boolean {
+  if (!l.panes[id]) return false;
+  const without = detach(l.tree, id);
+  if (!without) return false;
+  const dir: "row" | "col" = edge === "left" || edge === "right" ? "row" : "col";
+  const before = edge === "left" || edge === "top";
+  const moved: LayoutNode = { k: "leaf", pane: id };
+  l.tree = flatten({
+    k: "split",
+    dir,
+    children: before ? [moved, without] : [without, moved],
+  });
+  l.focus = id;
+  return true;
+}

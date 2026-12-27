@@ -114,12 +114,14 @@ export function sourceJson(name: string, mediaType: string | null, bytes: Uint8A
 export type ConnectorId = "notion" | "airtable";
 
 /// L'id di una pagina o di un database Notion, anche da un link copiato:
-/// sono 32 cifre esadecimali, con o senza trattini, in fondo al path.
+/// 32 cifre esadecimali di fila oppure nella forma 8-4-4-4-12 con tutti i
+/// trattini, isolate da altre cifre esadecimali; vince l'ultimo nel path.
 export function notionId(raw: string): string {
   const text = raw.trim();
   const path = text.split(/[?#]/)[0] ?? text;
-  const found = path.match(/([0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})(?!.*[0-9a-f]{32})/i);
-  return found ? found[1]!.replace(/-/g, "").toLowerCase() : text;
+  const found = [...path.matchAll(/(?:^|[^0-9a-f])([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f])/gi)];
+  const last = found[found.length - 1]?.[1];
+  return last ? last.replace(/-/g, "").toLowerCase() : text;
 }
 
 /// L'id di una base Airtable, anche da un link: `app` e quattordici caratteri.
@@ -324,6 +326,9 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   const life = openLifetime();
   let closed = false;
   let busy = false;
+  /// Vero mentre `commit()` sta importando le parti: chiudere la finestra non
+  /// ferma le parti che restano.
+  let committing = false;
   let file: File | null = options.file ?? null;
   /// I job depositati e non ancora importati, uno per parte: chiudendo, si
   /// tolgono.
@@ -339,8 +344,10 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     if (closed) return;
     closed = true;
     if (current === finish) current = null;
-    const leftover = staged;
-    staged = [];
+    // Se l'import è in corso, le parti restano depositate e il commit continua
+    // fino in fondo.
+    const leftover = committing ? [] : staged;
+    if (!committing) staged = [];
     life.close();
     frame.close();
     for (const job of leftover) dropStaged(job);
@@ -667,10 +674,11 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   /// quelle già entrate.
   const commit = async (): Promise<void> => {
     if (staged.length === 0) return;
-    working(true, t("import.committing"));
+    committing = true;
     const total = staged.length + committed.length;
     const merged: ImportPlan = { documents: [], log: [], losses: [] };
     try {
+      working(true, t("import.committing"));
       while (staged.length > 0) {
         const job = staged[0]!;
         if (total > 1) status.textContent = t("import.parts.committing", { index: committed.length + 1, count: total });
@@ -694,13 +702,21 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     } catch (error) {
       const reason = errorText(error);
       const message = total > 1 && committed.length > 0 ? t("import.error.part_failed", { done: committed.length, count: total, reason }) : t("import.error.failed", { reason });
-      if (closed) host.notify(message, "guasto");
-      else {
+      if (closed) {
+        host.notify(message, "guasto");
+        // Con la finestra chiusa nessuno può riprendere: si tolgono le parti
+        // rimaste depositate, compresa quella appena fallita.
+        const leftover = staged;
+        staged = [];
+        for (const job of leftover) dropStaged(job);
+      } else {
         if (merged.documents.length > 0) showPlan(t("import.done_title"), merged);
         showError(message);
         undo.hidden = committed.length === 0;
         working(false);
       }
+    } finally {
+      committing = false;
     }
   };
 
@@ -715,7 +731,14 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         committed = committed.slice(0, -1);
       }
       if (closed) return;
+      // Le parti non ancora importate non servono più: si tolgono come fa la
+      // chiusura, e non resta più un «Importa» da premere.
+      const leftover = staged;
+      staged = [];
+      for (const job of leftover) dropStaged(job);
+      submit.hidden = true;
       undo.hidden = true;
+      cancel.textContent = t("app.close");
       plan.replaceChildren(element("p", "note-import-tally", t("import.rolled_back")));
       host.notify(t("import.rolled_back"), "info");
       working(false);

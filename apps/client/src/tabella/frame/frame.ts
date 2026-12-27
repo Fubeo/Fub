@@ -39,17 +39,19 @@
 import { resolvedLanguage, t } from "../../i18n/strings";
 import { iconButton, labelButton } from "../../kit";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import type { TableAlign, TableCaps, TableClipboard, TableEdit, TableMenuEntry, TableSize } from "../adapter";
+import type { TableClipboard, TableEdit, TableMenuEntry } from "../adapter";
 import { clipboardData, clipboardRows, cutMoves, cutTarget, pasteTargets, tellCopyOnce, tellCutOnce, type CutMark } from "../clipboard";
 import { structureEdit, TABLE_ALIGNS, TABLE_COMMANDS, tableCommand, type TableCommandContext, type TableTarget } from "../commands";
-import { editingIntent, sheetIntent, type TableFormat } from "../keys";
+import { editingIntent, namedKey, sheetIntent, typingOpens, type TableIntent } from "../keys";
 import { boundedShape, dataEdge, isMultiCell, nextInRange, type Cell, type Move, type Range, type Shape } from "../navigation";
 import { sourceOffsetAt } from "./cell-caret";
+import type { TableFrameHost } from "./host";
 import { cellNear } from "./near";
 import { closingEdit, completionAt, endComposition, fieldKey, followCell, graftCell, insertIntoField, keepTyped, listenCompletion, lostText, mutateField, nameField, NEEDS_CHOSEN, openField, outsideText, propose, takeUndo, tellReadOnly, typedText, type Editing } from "./open-cell";
 import { blank, columnName, inside, one, overlay } from "./pieces";
 
 export { columnName };
+export type { TableFrameHost } from "./host";
 import { fillCopy, fillRange, fillToEndRange, rangeBetween, wholeRange, withRange } from "../selection";
 import { fillSeries, todayText } from "../series";
 import { sumAbove } from "../sum";
@@ -57,61 +59,6 @@ import { animate } from "../../moto";
 import { motionAllowed, offsetWithin, playChange, SELECT_EASE, SELECT_MS, selectionMoves, snapshotChange, type ChangeSnapshot } from "./motion";
 import { composingKey } from "../../kit/ime";
 import { tellOnce } from "./told";
-
-/// Ciò che la cornice chiede a chi ospita la tabella.
-export interface TableFrameHost {
-  size(): TableSize;
-  caps(): TableCaps;
-  /// Il testo di una cella, com'è scritto: quello che si modifica e si copia.
-  cellText(row: number, column: number): string;
-  /// Mette in `into` la resa di una cella; senza, il testo nudo.
-  renderCell?(row: number, column: number, into: HTMLElement): void;
-  /// Monta ciò che la resa delle celle chiede; ridà lo smontaggio.
-  hydrate?(container: HTMLElement): () => void;
-  align?(column: number): TableAlign;
-  readOnly(): boolean;
-  /// Fa il cambio. `select` è dove sta la selezione dopo, anche se la
-  /// tabella si ridisegna da capo. `false` se adesso non si può.
-  apply(edit: TableEdit, select: TableTarget): boolean;
-  /// Il testo della cella aperta mentre si scrive, come un cambio `set`:
-  /// l'ospite lo porta nel suo documento a ogni battuta, senza chiudere la
-  /// cella e senza toccare la selezione. Così ciò che si vede nella cella è
-  /// già nel documento (bozza, salvataggio). Senza, la cella si scrive
-  /// soltanto alla conferma.
-  draft?(edit: TableEdit): boolean;
-  undo(): void;
-  redo(): void;
-  /// Se il tasto chiede annulla o ripeti di ciò che si è scritto nel campo aperto, lo fa sulla sua pila e risponde `true`; senza, il tasto resta al browser.
-  fieldHistory?(event: KeyboardEvent): boolean;
-  /// Esce dalla tabella, prima o dopo; `block` (Esc) la lascia scelta come
-  /// blocco dove l'ospite lo sa fare, altrimenti dopo.
-  leave(where: "before" | "after" | "block"): void;
-  /// Un clic con Ctrl su un link o un tag in una cella: `true` se l'ha seguito.
-  activate?(event: MouseEvent): boolean;
-  /// Un'enfasi sulle celle scelte; `false` se il formato non l'ha.
-  format?(which: TableFormat): boolean;
-  /// La stessa enfasi sul testo scelto nel campo della cella aperta.
-  formatInput?(which: TableFormat, input: HTMLInputElement): void;
-  /// Il menu col tasto destro, come dati: lo disegna l'ospite.
-  openMenu(entries: readonly TableMenuEntry[], at: { readonly x: number; readonly y: number }): void;
-  /// Le voci dell'ospite in fondo al menu (il link di una cella).
-  extraMenu?(): readonly TableMenuEntry[];
-  writeClipboard(data: TableClipboard): Promise<void>;
-  /// Un avviso breve per chi scrive (un gesto che con più intervalli non si
-  /// fa). Senza, il gesto rifiutato tace.
-  notice?(text: string): void;
-  /// La lingua della tabella (quella che la nota dichiara, per esempio), o
-  /// `null`: la serie e la somma la usano dove due letture sono possibili
-  /// («mar» martedì o marzo, «1.000» mille o uno). Senza, vale quella di Fub.
-  language?(): string | null;
-  focused?(): void;
-  changed?(): void;
-  /// `false` se la griglia non è una fermata del Tab: una tabella dentro un
-  /// testo si raggiunge con le frecce, come il testo attorno, e il Tab
-  /// dall'ultima cella che aggiunge una riga non trattiene chi scorre la
-  /// pagina. Senza, la griglia è una fermata.
-  readonly tabStop?: boolean;
-}
 
 /// Dove il fuoco va senza lasciare la tabella: il suo menu, la barra, un dialogo.
 const KEEPS_SELECTION = '[role="menu"], [role="dialog"], [role="toolbar"], [role="listbox"]';
@@ -806,8 +753,20 @@ export class TableFrame {
       this.#editingKey(event);
       return;
     }
+    const opens = typingOpens(event);
+    const tableIntent = sheetIntent(event);
+    if (opens === "browser" && (!tableIntent || tableIntent.kind === "type")) {
+      if (this.#host.readOnly()) return;
+      if (this.#unchosen) { event.preventDefault(); return; }
+      // Il campo prende il fuoco durante il keydown e il tasto non si ferma:
+      // carattere, accento o composizione ci arrivano dal browser.
+      this.#beginEditing(this.active, "replace", "");
+      this.#editing?.input.focus({ preventScroll: true });
+      event.stopPropagation();
+      return;
+    }
     if (composingKey(event)) return;
-    const intent = sheetIntent(event);
+    const intent: TableIntent | null = tableIntent ?? (opens === "seed" ? { kind: "type", text: event.key } : null);
     if (!intent) return;
     if (this.#unchosen && NEEDS_CHOSEN.has(intent.kind)) { event.preventDefault(); return; }
     const { rows, columns } = this.#host.size();
@@ -997,7 +956,7 @@ export class TableFrame {
       case "commit":
         this.#finishEditing(true);
         // Dentro una selezione di più celle Invio gira, e la selezione resta.
-        if (event.key !== "Enter" || !this.#cycle(intent.rows > 0 ? "down" : "up")) this.#move(intent.rows, intent.columns, false);
+        if (namedKey(event) !== "Enter" || !this.#cycle(intent.rows > 0 ? "down" : "up")) this.#move(intent.rows, intent.columns, false);
         break;
       case "commit-tab":
         this.#finishEditing(true);

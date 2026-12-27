@@ -10,7 +10,7 @@ import { iconEl } from "../ui/icons";
 import { showContextMenu, type MenuItem } from "../ui/menu";
 import { cardFigure } from "../shells/scrittoio/preferences/anteprima/figure";
 import type { LayoutItem } from "./settings-layout";
-import { optionLabel, parseSettingNumber, show, shownChoice, type NumberProblem } from "./settings-model";
+import { optionLabel, parseSettingNumber, show, shownChoice, visibleChoices, type NumberProblem } from "./settings-model";
 import { blockedRows, installRadioGroup, refuseRow, writeRow } from "./settings";
 
 /// Disegna il controllo speciale dichiarato in `item.form`, oppure `null` se
@@ -46,6 +46,7 @@ function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: st
   const kind = entry.spec.kind;
   if (kind.kind !== "choice") return document.createElement("div");
 
+  const options = visibleChoices(kind.options);
   const group = document.createElement("div");
   group.id = controlId;
   group.className = "setting-cards";
@@ -54,12 +55,12 @@ function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: st
   if (item.art) group.dataset.art = item.art;
   // Quante card per fila lo decide la pelle dal loro numero; oltre le sei, o
   // con una scelta sola, dalla larghezza minima di una card.
-  group.dataset.n = String(kind.options.length);
+  group.dataset.n = String(options.length);
   group.style.setProperty("--card-w", `${item.w ?? 148}px`);
 
   const current = shownChoice(entry);
   const disabled = blockedRows.has(entry.spec.key);
-  for (const option of kind.options) {
+  for (const option of options) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "setting-card";
@@ -102,8 +103,9 @@ function renderPickControl(entry: SettingEntry, controlId: string): HTMLElement 
   const kind = entry.spec.kind;
   if (kind.kind !== "choice") return document.createElement("div");
 
+  const options = visibleChoices(kind.options);
   const current = shownChoice(entry);
-  const currentOpt = kind.options.find((o) => o.value === current) ?? kind.options[0];
+  const currentOpt = options.find((o) => o.value === current);
   const btn = document.createElement("button");
   btn.id = controlId;
   btn.type = "button";
@@ -116,7 +118,7 @@ function renderPickControl(entry: SettingEntry, controlId: string): HTMLElement 
   const label = document.createElement("span");
   label.id = `${controlId}-value`;
   label.className = "setting-pick-label";
-  label.textContent = currentOpt?.label ?? current;
+  label.textContent = currentOpt ? optionLabel(currentOpt) : t("settings.off_choices", { value: current });
 
   const arrow = document.createElement("span");
   arrow.className = "setting-pick-arrow";
@@ -129,15 +131,18 @@ function renderPickControl(entry: SettingEntry, controlId: string): HTMLElement 
   const openMenu = (): void => {
     if (btn.disabled) return;
     btn.setAttribute("aria-expanded", "true");
-    const items: MenuItem[] = kind.options.map((opt) => ({
-      label: opt.label,
-      role: "menuitemradio",
-      checked: opt.value === current,
-      action: () => {
-        if (opt.value === current) return;
-        void writeRow(entry.spec.key, opt.label, () => api.setSetting(entry.spec.key, opt.value));
-      },
-    }));
+    const items: MenuItem[] = options.map((opt) => {
+      const text = optionLabel(opt);
+      return {
+        label: text,
+        role: "menuitemradio",
+        checked: opt.value === current,
+        action: () => {
+          if (opt.value === current) return;
+          void writeRow(entry.spec.key, text, () => api.setSetting(entry.spec.key, opt.value));
+        },
+      };
+    });
     showContextMenu(btn, items, {
       label: entry.spec.label,
       onClose: () => {
@@ -170,6 +175,8 @@ function renderStepControl(entry: SettingEntry, item: LayoutItem, controlId: str
   const minRaw = kind.min;
   const maxRaw = kind.max;
   const currentRaw = typeof entry.value === "number" ? entry.value : kind.default;
+  // Ultimo valore chiesto da questo controllo, anche mentre un salvataggio è in volo.
+  let chosen = currentRaw;
 
   const formatDisplay = (raw: number): string => {
     const scaled = Number((raw * scale).toFixed(4));
@@ -219,7 +226,11 @@ function renderStepControl(entry: SettingEntry, item: LayoutItem, controlId: str
     const next = clampRaw(raw);
     input.value = formatDisplay(next);
     input.setAttribute("aria-valuenow", input.value);
-    if (next === currentRaw) return;
+    if (next === chosen) return;
+    chosen = next;
+    // Riaccende il pulsante spento sul bordo appena ci si allontana; spegnerlo resta al ridisegno.
+    if (!disabled && minRaw !== null && next > minRaw) minus.disabled = false;
+    if (!disabled && maxRaw !== null && next < maxRaw) plus.disabled = false;
     void writeRow(entry.spec.key, show(next), () => api.setSetting(entry.spec.key, next));
   };
 
@@ -233,7 +244,7 @@ function renderStepControl(entry: SettingEntry, item: LayoutItem, controlId: str
     max: "settings.number.max",
   };
 
-  const commitText = (): void => {
+  const parseInput = (): { readonly value: number } | NumberProblem => {
     const scaledKind = {
       kind: "number" as const,
       default: Number((kind.default * scale).toFixed(6)),
@@ -241,6 +252,19 @@ function renderStepControl(entry: SettingEntry, item: LayoutItem, controlId: str
       max: maxRaw !== null ? Number((maxRaw * scale).toFixed(6)) : null,
     };
     const parsed = parseSettingNumber(input.value, scaledKind, resolvedLanguage());
+    if ("problem" in parsed) return parsed;
+    return { value: Number((parsed.value / scale).toFixed(6)) };
+  };
+
+  // Se il testo è quello scritto dal controllo stesso si parte da `chosen` senza rileggerlo.
+  const base = (): number => {
+    if (input.value === formatDisplay(chosen)) return chosen;
+    const parsed = parseInput();
+    return "problem" in parsed ? chosen : parsed.value;
+  };
+
+  const commitText = (): void => {
+    const parsed = parseInput();
     if ("problem" in parsed) {
       const msg = t(NUMBER_ERROR[parsed.problem], {
         min: minRaw !== null ? formatDisplay(minRaw) : "",
@@ -249,26 +273,25 @@ function renderStepControl(entry: SettingEntry, item: LayoutItem, controlId: str
       refuseRow(entry.spec.key, msg, input.value);
       return;
     }
-    const raw = Number((parsed.value / scale).toFixed(6));
-    commitRaw(raw);
+    commitRaw(parsed.value);
   };
 
-  minus.addEventListener("click", () => commitRaw(currentRaw - rawStep));
-  plus.addEventListener("click", () => commitRaw(currentRaw + rawStep));
+  minus.addEventListener("click", () => commitRaw(base() - rawStep));
+  plus.addEventListener("click", () => commitRaw(base() + rawStep));
   input.addEventListener("change", commitText);
   input.addEventListener("keydown", (event) => {
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      commitRaw(currentRaw + rawStep);
+      commitRaw(base() + rawStep);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      commitRaw(currentRaw - rawStep);
+      commitRaw(base() - rawStep);
     } else if (event.key === "PageUp") {
       event.preventDefault();
-      commitRaw(currentRaw + rawStep * 5);
+      commitRaw(base() + rawStep * 5);
     } else if (event.key === "PageDown") {
       event.preventDefault();
-      commitRaw(currentRaw - rawStep * 5);
+      commitRaw(base() - rawStep * 5);
     } else if (event.key === "Enter") {
       event.preventDefault();
       commitText();

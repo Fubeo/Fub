@@ -459,6 +459,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
     if (moved && secEl) fit();
     else markMore();
 
+    let tabsChanged = false;
     for (const s of spec.sections) {
       const tb = tabOf(s.id);
       if (!tb) continue;
@@ -485,8 +486,11 @@ export function createOfficeBar<S = Record<string, unknown>>(
         if (leaving) continue;
         tb.hidden = !show;
         place(false);
+        tabsChanged = true;
       }
     }
+    // Una linguetta apparsa o sparita cambia lo spazio rimasto ai comandi.
+    if (tabsChanged && !leaving && secEl) fit();
   };
 
   const setSection = (id: string, anim = true): void => {

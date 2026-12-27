@@ -555,7 +555,8 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       if (h >= BOX_MIN) cands.push({ h, say: t(say) });
     }
 
-    el.dataset.sizing = "";
+    const prevH = el.dataset.h;
+    const prevPx = el.style.getPropertyValue("--h");
     edgeDrag(e, {
       el,
       min: BOX_MIN,
@@ -567,11 +568,17 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       },
       guide: showGuide,
       done: (height, snap) => {
-        delete el.dataset.sizing;
         if (snap?.mode === "fill") setHeight(viewId, "fill");
         else if (snap?.mode === "fit") setHeight(viewId, "fit");
         else setHeight(viewId, height);
       },
+      cancel: () => {
+        if (prevH === undefined) delete el.dataset.h;
+        else el.dataset.h = prevH;
+        if (prevPx) el.style.setProperty("--h", prevPx);
+        else el.style.removeProperty("--h");
+      },
+      lifetime,
     });
   };
 
@@ -622,6 +629,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
         const grip = target.closest<HTMLElement>(".box-grip");
         if (grip) openBoxMenu(box, grip);
       },
+      lifetime,
     });
   });
 
