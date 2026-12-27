@@ -1,6 +1,6 @@
 // `.base` uses the generic query and command registries. The definition is
 // source text; notes and their indexed properties remain the authoritative data.
-import { EVERY_DOCUMENT, type DocumentMatch, type Excerpts, type IndexQuery, type IndexResult, type InvokeMode, type LinkTarget, type Paged, type PropertySelect, type QueryExpr, type UiNode } from "../../host/contract";
+import { EVERY_DOCUMENT, type DocumentMatch, type Excerpts, type IndexQuery, type IndexResult, type InvokeMode, type LinkTarget, type Paged, type PropertySelect, type QueryExpr, type UiNode, type UndoStep } from "../../host/contract";
 import { t } from "../../i18n/strings";
 import type { Theme } from "../../theme/theme";
 import type { DocumentUpdate } from "../core/text-operation";
@@ -49,7 +49,7 @@ export function allowedBaseTileUrl(template: string, kind: "raster" | "vector", 
 
 export interface BaseSurfaceDeps {
   readonly queryIndex: (query: IndexQuery) => Promise<IndexResult>;
-  readonly invokeCommand: (command: string, args?: Record<string, unknown>, mode?: InvokeMode) => Promise<{ notify?: string | null; effect?: unknown; undo?: { readonly label: string } | null }>;
+  readonly invokeCommand: (command: string, args?: Record<string, unknown>, mode?: InvokeMode, undoes?: readonly UndoStep[]) => Promise<{ notify?: string | null; effect?: unknown; undo?: { readonly label: string; readonly steps?: readonly UndoStep[] } | null }>;
   readonly viewState: <T>(key: string) => Promise<T | null>;
   readonly setViewState: (key: string, value: unknown) => Promise<void>;
 }
@@ -431,7 +431,7 @@ async function baseViewCommand(deps: Pick<BaseSurfaceDeps, "invokeCommand">, com
   return {
     revision: typeof revision === "string" ? revision : null,
     notify: typeof outcome?.notify === "string" && outcome.notify !== "" ? outcome.notify : null,
-    undo: undo && typeof undo.label === "string" ? { label: undo.label } : null,
+    undo: undo && typeof undo.label === "string" ? { label: undo.label, steps: undo.steps } : null,
   };
 }
 
@@ -441,7 +441,7 @@ async function baseViewCommand(deps: Pick<BaseSurfaceDeps, "invokeCommand">, com
 export interface BaseViewWrite {
   readonly revision: string | null;
   readonly notify: string | null;
-  readonly undo: { readonly label: string } | null;
+  readonly undo: { readonly label: string; readonly steps?: readonly UndoStep[] } | null;
 }
 
 /// Le righe che un gesto ha scritto: il pezzo del testo nuovo che non c'era,

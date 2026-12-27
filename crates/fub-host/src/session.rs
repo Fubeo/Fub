@@ -43,7 +43,7 @@ use std::sync::{Arc, Mutex};
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{
     CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    InvokeMode, ParamKind, ParamSpec,
+    InvokeMode, ParamKind, ParamSpec, UndoStep,
 };
 use fub_abi::edit::{Revision, WriteBase};
 use fub_abi::format::DocumentFormat;

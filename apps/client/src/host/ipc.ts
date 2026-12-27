@@ -66,6 +66,7 @@ import type {
   LiveStatus,
   LiveStopReport,
   UiNode,
+  UndoStep,
   VaultInfo,
   ViewContext,
   ViewSpec,
@@ -484,10 +485,13 @@ export const api = {
   //
   // `vault` nomina il vault del gesto (vedi `toVault`): il comando lo raggiunge
   // anche se, fra il gesto e la chiamata, ne è stato aperto un altro.
-  invokeCommand: (command: string, args?: Record<string, unknown>, mode?: InvokeMode, vault?: string | null) =>
+  //
+  // `undoes` va con `vault.undo` chiesto accanto a un esito: i passi di
+  // `outcome.undo`. Se intanto l'ultima operazione è un'altra, l'host rifiuta.
+  invokeCommand: (command: string, args?: Record<string, unknown>, mode?: InvokeMode, vault?: string | null, undoes?: readonly UndoStep[]) =>
     invoke<CommandOutcome>(
       "invoke_command",
-      toVault({ command, args: args ?? null, mode: mode ?? null }, vault),
+      toVault({ command, args: args ?? null, mode: mode ?? null, ...(undoes ? { undoes } : {}) }, vault),
     ),
   // Il canale dati, **generico**: il gemello di renderView/viewAction. Erano
   // quattro comandi (`search`, `list_tags`, `graph_data`, `backlinks`), e il
