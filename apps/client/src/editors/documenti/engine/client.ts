@@ -93,6 +93,8 @@ export interface DocCommandOutcome {
   readonly revision: number;
   /** L'impronta delle misure delle pagine: cambia con loro. */
   readonly geometry: string;
+  /** Da dove è partito, se un altro riquadro aveva spostato il posto di chi lo manda. */
+  readonly from?: DocSelection;
 }
 
 /** Ciò che accompagna un comando sugli oggetti. */
@@ -171,8 +173,8 @@ export interface DocWorkerClient {
   hit(docId: number, page: number, x: number, y: number, header?: boolean, story?: DocStory): Promise<DocPos | null>;
   /** La lettera del testo della pagina che si vede in quel punto; `null` se lì non ce n'è. */
   seen(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
-  /** Il cursore e i rettangoli di una selezione (quella del documento con `null`); `page` come nei comandi. */
-  caret(docId: number, selection?: DocSelection | null, page?: number): Promise<DocCaretState>;
+  /** Il cursore e i rettangoli di una selezione (quella del documento con `null`); `page` e `pane` come nei comandi. */
+  caret(docId: number, selection?: DocSelection | null, page?: number, pane?: string): Promise<DocCaretState>;
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
   state(docId: number, selection: DocSelection | null, ids: readonly string[]): Promise<DocCommandState>;
   /** Il testo di una selezione, senza toccare gli appunti; `null` se è vuota o troppo lunga. */
@@ -224,6 +226,7 @@ const outcomeOf = (r: ResultOf<"cmd">): DocCommandOutcome => ({
   also: r.also,
   revision: r.revision,
   geometry: r.geometry,
+  ...(r.from ? { from: r.from } : {}),
 });
 
 const disposedError = (): DocWorkerCallError =>
@@ -419,9 +422,9 @@ export function createDocWorkerClient(
     seen(docId, page, x, y) {
       return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y, seen: true }, "hit")).pos);
     },
-    caret(docId, selection = null, page) {
+    caret(docId, selection = null, page, pane) {
       return enqueue(docId, async (handle) => {
-        const r = await send({ type: "caret", docId: handle, selection, ...(page !== undefined ? { page } : {}) }, "caret");
+        const r = await send({ type: "caret", docId: handle, selection, ...(page !== undefined ? { page } : {}), ...(pane !== undefined ? { pane } : {}) }, "caret");
         return { caret: r.caret, rects: r.rects, selection: r.selection };
       });
     },

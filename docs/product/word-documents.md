@@ -60,9 +60,10 @@ scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
   Una riga o una colonna non si sposta se taglierebbe una cella unita: la voce
   resta spenta. Stanno anche nel menu del tasto destro, dove «Dividi» fa due
   colonne. In una tabella che va da destra a sinistra, destra e sinistra sono
-  quelle che si vedono. Con lo stesso documento in due riquadri, le celle
-  scelte in uno restano quelle mentre nell'altro si scrive, anche dentro di
-  loro, si cambia l'aspetto o si spostano le righe; se l'altro le toglie, le
+  quelle che si vedono. Con lo stesso documento in due riquadri, il cursore e
+  il testo scelto in uno restano sul loro testo mentre nell'altro si scrive, si
+  va a capo o si annulla. Le celle scelte in uno restano quelle mentre
+  nell'altro si scrive, anche dentro di loro, si cambia l'aspetto o si spostano le righe; se l'altro le toglie, le
   unisce, le divide o le separa, un avviso chiede di sceglierle di nuovo e non
   cambia niente.
 - **Trova e sostituisci** (`Ctrl+F`, `Ctrl+H`) parte dalla parola scelta e segna
