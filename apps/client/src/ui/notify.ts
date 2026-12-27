@@ -599,8 +599,6 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   return toast;
 }
 
-/// Il pulsante di un gesto del toast: chiude il toast e fa il gesto; se il
-/// gesto fallisce, lo dice con un avviso nuovo.
 /// Il testo e i gesti di un toast, prima della crocetta. Un gesto sta accanto al
 /// testo; due lo stringerebbero in una colonna di poche lettere, e stanno sotto,
 /// nella cornice della card.
@@ -617,9 +615,14 @@ function layOut(toast: HTMLElement, text: HTMLElement, actions: readonly NoticeA
     parts.splice(0, parts.length, body);
   }
   text.classList.toggle("tf-t", buttons.length > 1);
-  toast.replaceChildren(...parts, ...toast.querySelectorAll(":scope > .toast-close"));
+  // La crocetta non si muove: spostarla le toglierebbe il fuoco.
+  const close = toast.querySelector(":scope > .toast-close");
+  for (const child of [...toast.children]) if (child !== close) child.remove();
+  toast.prepend(...parts);
 }
 
+/// Il pulsante di un gesto del toast: chiude il toast e fa il gesto; se il
+/// gesto fallisce, lo dice con un avviso nuovo.
 function actionButton(toast: HTMLElement, action: NoticeAction): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";

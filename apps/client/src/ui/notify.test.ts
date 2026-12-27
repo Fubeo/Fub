@@ -186,8 +186,11 @@ describe("gli avvisi volanti e la campanella (T13)", () => {
     notify("Un documento sparito", "guasto", two, { slot: "prova" });
     expect(shape()).toEqual(["tf-b", "toast-close"]);
     expect([...document.querySelectorAll("#toasts .tf-b > .tf-a > .toast-action")].map((each) => each.textContent)).toEqual(["Ricrea", "Butta"]);
+    const close = document.querySelector<HTMLElement>("#toasts .toast-close")!;
+    close.focus();
     notify("Un gesto solo", "guasto", two.slice(0, 1), { slot: "prova" });
     expect(shape()).toEqual(["toast-text", "toast-action", "toast-close"]);
+    expect(document.activeElement, "la crocetta tiene il fuoco").toBe(close);
     notify("Ancora due", "guasto", two, { slot: "prova" });
     expect(shape()).toEqual(["tf-b", "toast-close"]);
     expect(document.querySelector("#toasts .toast-text")!.textContent).toBe("Ancora due");
