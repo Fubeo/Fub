@@ -44,10 +44,8 @@ export const intakeMethods = {
     this._intakeError = "";
     this._drawToolbar();
     event.preventDefault();
-    const before = this._source;
-    const epoch = this._epoch;
-    const stale = (): boolean => this._destroyed || this._readOnly || this._source !== before
-      || this._epoch !== epoch || !this._doc;
+    const board = this._board;
+    const stale = (): boolean => this._destroyed || this._readOnly || !this._doc || this._board !== board;
     // Il punto e la scheda sotto si prendono subito: durante il deposito il
     // puntatore si muove.
     const point = this._intakePoint(event, drop);
@@ -75,8 +73,12 @@ export const intakeMethods = {
     } else if (port?.resolvePaths && documentId) {
       paths = await port.resolvePaths(data, documentId);
     }
+    let abandoned = false;
     try {
-      if (stale()) return;
+      if (stale()) {
+        abandoned = true;
+        return;
+      }
       const unique = [...new Set(paths)].filter(isVaultPath);
       if ((!unique.length && !text) || (paths.length > 0 && !unique.length)) return;
       const ops: CanvasIntentOp[] = [];
@@ -93,7 +95,10 @@ export const intakeMethods = {
       }
       if (unique.length) {
         const items = await this._bornItems(unique);
-        if (stale()) return;
+        if (stale()) {
+          abandoned = true;
+          return;
+        }
         ops.push(...this._dropOps(items, point, bear));
       }
       // Gli appunti diventano testo solo se non c'era un file da depositare:
@@ -111,7 +116,11 @@ export const intakeMethods = {
       if (committed && card !== undefined && this._partsPickerSetting) void this._openParts(card, "drop");
     } finally {
       // Dopo le schede, e in ogni uscita: uscire presto non deve perdere l'errore.
+      // Se i file sono già nel vault ma la lavagna non li può più mettere, lo dice (salvo un guasto del deposito, che vince).
       if (failure) this._showIntakeError(failure);
+      else if (abandoned && files.length > 0 && paths.length > 0 && !this._destroyed) {
+        this._showIntakeError(t("canvas.intake_no_card"));
+      }
     }
   },
 

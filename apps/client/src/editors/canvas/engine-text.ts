@@ -32,6 +32,7 @@ export const textMethods = {
     const pending = this._pending;
     if (!pending) return true;
     if (!this._doc || this._readOnly || this._destroyed) return false;
+    const overrode = pending.overrode === true;
     // La misura del testo com'è adesso: l'ultimo tasto può non averla ancora data (T44).
     const editor = this._editor;
     if (editor && editor.id === pending.card.id && !editor.composing) this._growWriting(editor);
@@ -64,7 +65,8 @@ export const textMethods = {
       this._doc = fresh;
     }
     if (code === true) {
-      if (this._intakeError) this._showNotice("");
+      if (overrode) this._showNotice(t("canvas.card_overrode"));
+      else if (this._intakeError) this._showNotice("");
       return true;
     }
     if (code === "invalid" || code === "limit") {
@@ -126,6 +128,44 @@ export const textMethods = {
     // La scheda nuova lasciata vuota se ne va (T44).
     if (editor.born && recorded) this._dropBlankBorn(editor.id, editor.born);
     return true;
+  },
+
+  /**
+   * Riallinea il campo aperto (senza testo in sospeso) al testo cambiato da
+   * fuori: nel campo semplice aggiorna il valore tenendo la scelta entro la
+   * lunghezza nuova; con l'editor delle note lo smonta senza chiudere la
+   * modifica e restituisce ciò che serve per riaprirlo dopo il ridisegno (il
+   * cursore torna in fondo). Non fa niente se c'è testo in sospeso, una
+   * composizione IME, la sola lettura, o se la scheda non c'è più nel modello.
+   */
+  _realignField(this: CanvasEngine): { readonly node: CanvasNode; readonly born: CanvasStep | null; readonly restoreFocus: HTMLElement | null } | null {
+    const editor = this._editor;
+    if (!editor || this._pending !== null || editor.composing || this._readOnly) return null;
+    const node = this._doc?.nodes.find((candidate) => candidate.id === editor.id);
+    if (!node) return null;
+    const next = node[editor.field] ?? "";
+    const shown = editor.live ? editor.live.text() : editor.input.value;
+    if (next === shown) return null;
+    if (editor.live === null) {
+      const start = editor.input.selectionStart;
+      const end = editor.input.selectionEnd;
+      editor.input.value = next;
+      if (start !== null && end !== null) {
+        const limit = next.length;
+        editor.input.setSelectionRange(Math.min(start, limit), Math.min(end, limit));
+      }
+      return null;
+    }
+    const active = document.activeElement;
+    const restoreFocus = !editor.place.contains(active) && active instanceof HTMLElement && active !== document.body
+      ? active
+      : null;
+    const { born } = editor;
+    this._editor = null;
+    editor.lifetime.abort();
+    editor.live.destroy();
+    editor.live = null;
+    return { node, born, restoreFocus };
   },
 
   /**
@@ -332,7 +372,14 @@ export const textMethods = {
     // La scheda di testo cresce col testo (T44); durante una composizione no:
     // la misura arriva con la sua fine.
     if (!editor.composing) this._growWriting(editor, card);
-    this._setPending({ card, field: editor.field, text, ...(editor.grown ? { size: editor.grown } : {}) });
+    const overrode = this._pending?.card.id === card.id && this._pending.overrode === true;
+    this._setPending({
+      card,
+      field: editor.field,
+      text,
+      ...(editor.grown ? { size: editor.grown } : {}),
+      ...(overrode ? { overrode: true } : {}),
+    });
     if (editor.composing) return;
     if (editor.recordOnInput) {
       editor.recordOnInput = false;
