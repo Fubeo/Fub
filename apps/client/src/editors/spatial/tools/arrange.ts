@@ -39,7 +39,7 @@ import { compose, IDENTITY, invert, type Matrix } from "../scene/matrix";
 import { declarationsOf, elementChildren, pathOf, readHead, scopeOf, tagName, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
 import { ROOT, type AddOp, type Op, type Pos, type Target } from "../scene/ops";
 import { NamespaceScope, type Elem, type Run } from "../scene/serialize";
-import { href as parseHref, opacity as parseOpacity, transform as parseTransform } from "../scene/values";
+import { blendStyle, href as parseHref, opacity as parseOpacity, transform as parseTransform } from "../scene/values";
 import { FUB_NS, NS_SVG, SVG_NS, XLINK_NS, XML_URI, type ElementNode, type XmlDocument } from "../scene/xml";
 import { formatNumber } from "../number";
 import { relinkCopies } from "./connector-copies";
@@ -458,13 +458,18 @@ export function isGroup(unit: Unit): boolean {
 }
 
 /// Vero se `node` ha un ritaglio, una maschera, un filtro o degli effetti,
-/// anche nascosti: valgono per lui intero, nelle sue coordinate.
+/// anche nascosti, o se fonde o isola ciò che contiene: valgono per lui
+/// intero, nelle sue coordinate.
 export function holdsEffects(node: ElementPart): boolean {
-  return holdsEffect(plainAttributes(node)) || fubAttributes(node).has("effect");
+  const attrs = plainAttributes(node);
+  if (holdsEffect(attrs) || fubAttributes(node).has("effect")) return true;
+  const style = attrs.get("style");
+  const blending = style === undefined ? null : blendStyle(style, true);
+  return blending !== null && ((blending.blend ?? "normal") !== "normal" || blending.isolate === true);
 }
 
 /// Vero se il contenitore `unit` si toglie senza cambiare ciò che si vede:
-/// non ha un ritaglio, una maschera, un filtro o degli effetti, che valgono
+/// non ha un ritaglio, una maschera, un filtro, una fusione o degli effetti, che valgono
 /// per lui intero e che i figli, da soli, non disegnerebbero allo stesso
 /// modo.
 export function unwrappable(model: DocumentModel, unit: Unit): boolean {

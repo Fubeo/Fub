@@ -56,7 +56,8 @@ nell'esportazione il file è quello che è.
   freccia](drawing-tips.md), e quelle scritte da un altro programma restano
   in comune.
 - **Separa** (`Ctrl+Maiusc+G`) non separa un gruppo con un ritaglio, una
-  maschera, degli effetti o un filtro, che valgono per tutto il gruppo, e lo dice; con più
+  maschera, una fusione, un isolamento, degli effetti o un filtro, che valgono
+  per tutto il gruppo, e lo dice; con più
   gruppi separa gli altri e dice quanti ne restano interi. Allo stesso modo
   «Togli il collegamento» lascia un collegamento con un effetto ([Disegni,
   ritagli e maschere](drawing-masks.md)).
