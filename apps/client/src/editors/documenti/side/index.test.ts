@@ -692,4 +692,152 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     first.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(fieldsHold()).toBe(false);
   });
+
+  describe("un commento che il motore rifiuta non perde le parole", () => {
+    /** Il prossimo comando di quel nome è rifiutato, dopo aver preso il suo posto nella fila. */
+    const refuse = (context: ReturnType<typeof setup>["context"], command: string, error: Error = new Error("rifiutato")): void => {
+      const cmd = vi.mocked(context.doc.cmd);
+      const real = cmd.getMockImplementation()!;
+      let armed = true;
+      cmd.mockImplementation((name, params, extra) => {
+        if (!armed || name !== command) return real(name, params, extra);
+        armed = false;
+        return Promise.reject(error);
+      });
+    };
+    const write = (text: string): HTMLTextAreaElement => {
+      const field = officePopNow()!.querySelector("textarea")!;
+      field.value = text;
+      return field;
+    };
+    const press = (which: string): void => officePopNow()!.querySelector<HTMLButtonElement>(`[data-x="${which}"]`)!.click();
+
+    it("nuovo: lo dice, ferma chi chiude, e «Commento» lo ripresenta", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { context, settle, fake } = setup();
+      context.pane.setSelection({ anchor: at(4), focus: at(9) });
+      context.bus.emit("comment:new");
+      await settle();
+      write("Da rivedere");
+      refuse(context, "review.newComment");
+      press("ok");
+      await settle();
+      expect(host.notify).toHaveBeenCalledWith(docSideText("commentKept"), "guasto");
+      expect(fieldsHold()).toBe(true);
+
+      context.pane.setSelection({ anchor: at(4), focus: at(9) });
+      context.bus.emit("comment:new");
+      await settle();
+      const field = officePopNow()!.querySelector("textarea")!;
+      expect(field.value).toBe("Da rivedere");
+      expect(field.selectionStart).toBe("Da rivedere".length);
+      press("ok");
+      await settle();
+      expect(fake.cmds.slice(-1)[0]).toMatchObject({ command: "review.newComment", params: { text: "Da rivedere" } });
+      expect(fieldsHold()).toBe(false);
+    });
+
+    it("nuovo: un comando saltato non parla di revisioni, e chi chiude rivede le parole senza scegliere niente", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { context, settle } = setup();
+      context.pane.setSelection({ anchor: at(4), focus: at(9) });
+      context.bus.emit("comment:new");
+      await settle();
+      write("Da rivedere");
+      refuse(context, "review.newComment", new DocCommandSkipped("prima"));
+      press("ok");
+      await settle();
+      expect(host.notify.mock.calls.map(([text]) => text)).toEqual([docSideText("commentKept")]);
+      expect(await commitFields()).toEqual([{ doc: "Nuovo commento", reason: expect.stringContaining("non è ancora inviato") }]);
+      await settle();
+      const field = officePopNow()!.querySelector("textarea")!;
+      expect(field.value).toBe("Da rivedere");
+      expect(document.activeElement).toBe(field);
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(fieldsHold()).toBe(false);
+    });
+
+    it("risposta: torna nel filo aperto; col filo chiuso, quando si riapre", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { context, settle, open } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      const card = el.querySelector<HTMLElement>('[data-dx-cm="7"]')!;
+      card.click();
+      await settle();
+      const field = write("Quasi pronto");
+      refuse(context, "review.reply");
+      press("re");
+      expect(field.value).toBe("");
+      await settle();
+      expect(field.value).toBe("Quasi pronto");
+      expect(host.notify).toHaveBeenCalledWith(docSideText("replyKept"), "guasto");
+
+      refuse(context, "review.reply");
+      press("re");
+      officePopOff();
+      await settle();
+      expect(fieldsHold()).toBe(true);
+      expect(await commitFields()).toEqual([{ doc: "Commento di Bruno", reason: expect.stringContaining("non è ancora inviato") }]);
+      await settle();
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Quasi pronto");
+    });
+
+    it("risposta: non si mescola a quella che si scrive intanto, e torna quando il campo è libero", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { context, settle, open, fake, fire, tick } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      write("Prima");
+      refuse(context, "review.reply");
+      press("re");
+      write("Seconda");
+      await settle();
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Seconda");
+      press("re");
+      fake.comments = [...fake.comments, { id: 10, author: "Carla Rossi", date: null, resolved: false, parent: 7, text: "Seconda", anchor: null }];
+      fire(false);
+      await settle();
+      await tick();
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Prima");
+    });
+
+    it("risposta: se il commento non c'è più, le parole si ritrovano in un commento nuovo", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { context, settle, open, fake, fire, tick } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      write("Quasi pronto");
+      refuse(context, "review.reply");
+      press("re");
+      officePopOff();
+      fake.comments = [];
+      fire(false);
+      await settle();
+      await tick();
+      expect(await commitFields()).toHaveLength(1);
+      await settle();
+      const pop = officePopNow()!;
+      expect(pop.getAttribute("aria-label")).toBe(docSideText("newComment"));
+      expect(pop.querySelector("textarea")!.value).toBe("Quasi pronto");
+    });
+
+    it("una risposta a metà sopravvive al documento che passa in sola lettura", async () => {
+      const { context, settle, open } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      write("Quasi pronto");
+      context.state.set({ readonly: true });
+      expect(officePopNow()!.querySelector("textarea")).toBeNull();
+      expect(fieldsHold()).toBe(true);
+      context.state.set({ readonly: false });
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Quasi pronto");
+    });
+  });
 });

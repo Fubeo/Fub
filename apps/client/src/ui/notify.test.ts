@@ -179,6 +179,23 @@ describe("gli avvisi volanti e la campanella (T13)", () => {
     expect(card.isConnected).toBe(false);
   });
 
+  it("due gesti stanno sotto il testo, uno solo accanto, anche quando il posto si riscrive", () => {
+    const run = vi.fn();
+    const two = [{ label: "Ricrea", run }, { label: "Butta", run }];
+    const shape = () => [...document.querySelector("#toasts .toast")!.children].map((each) => each.className);
+    notify("Un documento sparito", "guasto", two, { slot: "prova" });
+    expect(shape()).toEqual(["tf-b", "toast-close"]);
+    expect([...document.querySelectorAll("#toasts .tf-b > .tf-a > .toast-action")].map((each) => each.textContent)).toEqual(["Ricrea", "Butta"]);
+    notify("Un gesto solo", "guasto", two.slice(0, 1), { slot: "prova" });
+    expect(shape()).toEqual(["toast-text", "toast-action", "toast-close"]);
+    notify("Ancora due", "guasto", two, { slot: "prova" });
+    expect(shape()).toEqual(["tf-b", "toast-close"]);
+    expect(document.querySelector("#toasts .toast-text")!.textContent).toBe("Ancora due");
+    document.querySelectorAll<HTMLButtonElement>("#toasts .toast-action")[1]!.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("#toasts .toast")).toBeNull();
+  });
+
   it("un fatto di casa va solo nello storico: niente toast, annuncio né numero sulla campanella", () => {
     notify("Indice aggiornato: 22 file", "info", undefined, { quiet: true });
     expect(recentNotices()[0]?.text).toBe("Indice aggiornato: 22 file");
