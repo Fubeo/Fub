@@ -32,9 +32,10 @@ pub(super) fn senza_colori_nuovi(
 /// Il testo `b` ricolorato come `a` e il colore, se `a` è `b` coi pezzi
 /// (`TextRun`) di un riempimento nuovo: il comando del riempimento del
 /// motore colora i pezzi, il client scrive il `fill` del `<text>`. Si
-/// scrive così solo se prima e dopo tutti i pezzi hanno lo stesso colore;
-/// pezzi di colori diversi (un `tspan` col suo `fill`) non si dicono con un
-/// attributo solo.
+/// scrive così se i pezzi cambiati avevano lo stesso colore e ne prendono uno
+/// solo, e sono tutti, o quelli legati al campione del `<text>`: un pezzo
+/// slegato ha un `fill` suo nel file, e resta com'è. Ogni altro cambio di
+/// pezzi di colori diversi non si dice con un attributo solo.
 pub(super) fn riempimento_dei_pezzi(
     b: &Node,
     a: &Node,
@@ -51,20 +52,34 @@ pub(super) fn riempimento_dei_pezzi(
     {
         return Ok(None);
     }
-    let unico = |pezzi: &[vectorcraft_doc::TextRun]| {
-        let primo = &pezzi.first()?.style.fill;
-        pezzi
-            .iter()
-            .all(|r| r.style.fill == *primo)
-            .then(|| primo.clone())
-    };
-    let (Some(prima), Some(colore)) = (unico(&tb.runs), unico(&ta.runs)) else {
+    let cambiati: Vec<usize> = (0..tb.runs.len())
+        .filter(|i| tb.runs[*i].style.fill != ta.runs[*i].style.fill)
+        .collect();
+    let (prima, colore) = (
+        tb.runs[cambiati[0]].style.fill.clone(),
+        ta.runs[cambiati[0]].style.fill.clone(),
+    );
+    let insieme = cambiati
+        .iter()
+        .all(|i| tb.runs[*i].style.fill == prima && ta.runs[*i].style.fill == colore);
+    let del_campione = matches!(
+        &prima,
+        Paint::Solid {
+            swatch: Some(_),
+            ..
+        }
+    ) && tb
+        .runs
+        .iter()
+        .zip(&ta.runs)
+        .all(|(x, y)| x.style.fill != prima || y.style.fill == colore);
+    if !insieme || !(cambiati.len() == tb.runs.len() || del_campione) {
         return Err(no("i pezzi del testo hanno colori diversi"));
-    };
+    }
     let mut ricolorato = b.clone();
     if let NodeKind::Text(t) = &mut ricolorato.kind {
-        for r in &mut t.runs {
-            r.style.fill = colore.clone();
+        for i in cambiati {
+            t.runs[i].style.fill = colore.clone();
         }
     }
     Ok(Some((ricolorato, prima, colore)))
@@ -368,12 +383,32 @@ fn matrice_scritta(m: Affine, decimali: usize) -> String {
     format!("matrix({})", c.join(" "))
 }
 
-pub(super) fn g2(v: f64) -> String {
-    numero(v, DECIMALI_GEOMETRIA)
+/// Quanto un punto scritto può scostarsi, nel documento del motore, da dov'è:
+/// meno di quanto si veda anche molto ingrandito, e abbastanza perché due
+/// decimali restino due finché l'unità dell'elemento vale fino a quattro del
+/// documento.
+const SCARTO_DEL_PUNTO: f64 = 0.02;
+
+/// Con quanti decimali si scrive una coordinata nello spazio in cui `locale`
+/// porta dal documento del motore: due, o quanti ne servono dove l'unità è più
+/// grande (un `viewBox` da 0 a 1, un gruppo ingrandito). Con due soli, lì una
+/// forma ne uscirebbe spezzata.
+pub(crate) fn decimali_nel(locale: Affine) -> usize {
+    let unita = locale.inverse().as_coeffs()[..4]
+        .iter()
+        .fold(0.0_f64, |m, v| m.max(v.abs()));
+    if !unita.is_finite() {
+        return DECIMALI_GEOMETRIA;
+    }
+    (DECIMALI_GEOMETRIA..DECIMALI_MASSIMI)
+        .find(|d| 0.5 * 0.1_f64.powi(*d as i32) * unita <= SCARTO_DEL_PUNTO)
+        .unwrap_or(DECIMALI_MASSIMI)
 }
 
-/// Il `d` di un tracciato del motore: `M`, `L`, `C`, `Z`, due decimali.
-pub(crate) fn scrivi_d(p: &vectorcraft_geom::PathData) -> String {
+/// Il `d` di un tracciato del motore: `M`, `L`, `C`, `Z`, coi
+/// `decimali` del suo spazio ([`decimali_nel`]).
+pub(crate) fn scrivi_d(p: &vectorcraft_geom::PathData, decimali: usize) -> String {
+    let g2 = |v: f64| numero(v, decimali);
     let mut parti: Vec<String> = Vec::new();
     for s in &p.subpaths {
         let Some(primo) = s.anchors.first() else {
@@ -492,11 +527,16 @@ pub(crate) fn elem(
     r: &Riferimenti,
     evenodd_genitore: bool,
 ) -> Result<(String, Map<String, Value>), Rifiuto> {
+    let decimali = decimali_nel(locale);
+    let g2 = |v: f64| numero(v, decimali);
     // Un tracciato composto fatto di tracciati: un solo `<path>` con tutti i
     // sottotracciati, come lo legge la scena.
     if let Some((path, regola)) = tracciato_composto(n) {
         let mut attrs = Map::new();
-        attrs.insert("d".into(), json!(scrivi_d(&trasformato(&path, locale))));
+        attrs.insert(
+            "d".into(),
+            json!(scrivi_d(&trasformato(&path, locale), decimali)),
+        );
         scrivi_aspetto(n, locale, "path", r, &mut attrs)?;
         let valore = scrivi_regola(regola, evenodd_genitore);
         if !valore.is_null() {
@@ -555,7 +595,7 @@ pub(crate) fn elem(
         _ => "path",
     };
     if tag == "path" {
-        attrs.insert("d".into(), json!(scrivi_d(&p)));
+        attrs.insert("d".into(), json!(scrivi_d(&p, decimali)));
     }
     scrivi_aspetto(n, locale, tag, r, &mut attrs)?;
     if let NodeKind::Path { rule, .. } = &n.kind {
@@ -630,6 +670,9 @@ pub(super) fn scrivi_aspetto(
             attrs.insert("stroke-opacity".into(), o);
         }
         let scala = locale.determinant().abs().sqrt();
+        if !(scala.is_finite() && scala > 0.0) {
+            return Err(no("un oggetto schiacciato su una linea o fuori misura"));
+        }
         attrs.insert(
             "stroke-width".into(),
             json!(lunghezza(s.width, 1.0 / scala)),

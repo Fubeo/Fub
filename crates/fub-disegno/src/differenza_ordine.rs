@@ -298,6 +298,28 @@ impl Lavoro<'_> {
             }
             self.togli(&e);
         }
+        // Un oggetto spostato dentro uno che si riscrive intero: è già nel corpo nuovo di quello,
+        // con la sua ricetta, e al posto di prima resterebbe doppio.
+        for (id, posto) in &prima.nodi {
+            let Some(ora) = poi.nodi.get(id) else {
+                continue;
+            };
+            if self.riscritti.contains(id)
+                || !self.dentro_un_riscritto(ora.genitore, poi)
+                || self.dentro_un_riscritto(posto.genitore, prima)
+                || posto.genitore.is_some_and(|g| self.nel_loro_d.contains(&g))
+                // Col suo contenitore, che lo porta con sé o che sparisce già qui sopra.
+                || posto.genitore.is_some_and(|g| {
+                    poi.nodi.get(&g).is_none_or(|p| {
+                        !self.riscritti.contains(&g)
+                            && self.dentro_un_riscritto(p.genitore, poi)
+                    })
+                })
+            {
+                continue;
+            }
+            self.assorbiti.insert(*id);
+        }
         for nodo in self.assorbiti.clone() {
             if let Some(e) = self.elemento(nodo).cloned() {
                 self.senza_perdite_dentro(&e)?;
@@ -700,6 +722,7 @@ impl Lavoro<'_> {
                 None if riscritto => None,
                 None => self
                     .scrittore
+                    .filter(|_| !self.copia_di_un_testo_ricco(nodo, locale))
                     .and_then(|s| s(nodo, locale))
                     .or_else(|| self.forma_copiata(nodo, locale, self.evenodd_dentro(genitore))),
             };
