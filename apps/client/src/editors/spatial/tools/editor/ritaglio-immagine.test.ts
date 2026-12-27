@@ -17,7 +17,7 @@ import { applied } from "../tip-support";
 import type { EditorContext } from "./context";
 import { comandoDiFub, voceImmagini } from "./chrome/status";
 import { eseguiVoceClient } from "./chrome/commands";
-import { embedOps, linkedImages } from "./vault-images";
+import { embedOps, linkedImages, stillLinked } from "./vault-images";
 import { handleAt, handleSpot, installCropImage, sameRect, slidWithin } from "./ritaglio-immagine";
 
 const HREF = "data:image/png;base64,AA==";
@@ -266,5 +266,62 @@ describe("Incorpora immagine", () => {
     expect(dopo).toContain('x="40" y="0" width="30" height="20"');
     expect(arranged.keys[0]).toBe("oa1a1a1a1");
     expect(opened.engine.holder(arranged.keys[1]!)).not.toBeNull();
+  });
+
+  const cerca = (opened: Opened) => {
+    const perChiave = new Map(opened.seen().map((unit) => [unit.key, unit]));
+    return (key: string) => perChiave.get(key) ?? null;
+  };
+
+  it("con un rettangolo aggiunto prima, tiene l'immagine con id col percorso nuovo e scrive solo in lei", () => {
+    const prima = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${RECT}${COLLEGATE.replace(RECT, "")}</g>`));
+    const kept = stillLinked(dopo.engine.model!, linked, cerca(dopo));
+    expect(kept).toHaveLength(1);
+    expect(kept[0]!.at).toBe(0);
+    expect(kept[0]!.image.unit.key).toBe("oa1a1a1a1");
+    expect(kept[0]!.image.unit.path).toEqual([0, 1]);
+    expect(kept[0]!.image.unit.path).not.toEqual(linked[0]!.unit.path);
+    const ids = new NewIds((id) => dopo.engine.holder(id) !== null);
+    const arranged = embedOps(
+      dopo.engine.model!,
+      kept.map(({ image }) => image),
+      [PNG],
+      ids,
+    );
+    const testo = applied(dopo, arranged.ops);
+    expect(testo).toContain(RECT);
+    expect(testo).not.toContain("foto/uno.png");
+    expect(testo).toContain('xlink:href="foto/due.png"');
+    expect(testo.split(`href="${PNG}"`)).toHaveLength(2);
+    expect(arranged.keys).toEqual(["oa1a1a1a1"]);
+  });
+
+  it("se l'immagine con id ora ha un altro href, non la tiene", () => {
+    const prima = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${COLLEGATE.replace("foto/uno.png", "foto/altra.png")}</g>`));
+    const kept = stillLinked(dopo.engine.model!, linked, cerca(dopo));
+    expect(kept.map(({ at, image }) => [at, image.href])).toEqual([[1, "foto/due.png"]]);
+  });
+
+  it("se l'immagine è stata tolta, non la tiene e non fallisce", () => {
+    const prima = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${RECT}</g>`));
+    expect(stillLinked(dopo.engine.model!, linked, cerca(dopo))).toEqual([]);
+  });
+
+  it("se il disegno non è cambiato, le tiene tutte e due col loro posto", () => {
+    const prima = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const linked = linkedImages(prima.engine.model!, prima.seen());
+    const dopo = open(doc(`${LAYER}${COLLEGATE}</g>`));
+    const lookup = cerca(dopo);
+    const kept = stillLinked(dopo.engine.model!, linked, lookup);
+    expect(kept.map(({ at }) => at)).toEqual([0, 1]);
+    expect(kept.map(({ image }) => image.href)).toEqual(["foto/uno.png", "foto/due.png"]);
+    expect(kept[0]!.image.unit).toBe(lookup(linked[0]!.unit.key));
+    expect(kept[1]!.image.unit).toBe(lookup(linked[1]!.unit.key));
   });
 });
