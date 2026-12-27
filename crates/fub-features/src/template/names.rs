@@ -13,12 +13,17 @@ pub(super) fn folder_arg(raw: Option<&str>) -> Result<Option<String>, PluginErro
 /// Il modello della giornaliera: quello scelto, o `Daily` nella cartella dei
 /// modelli. Vuoto vuol dire «quello della cartella dei modelli», così chi
 /// sposta la cartella dei modelli non deve ricordarsi di spostare anche questo.
-pub(super) fn daily_template(host: &dyn HostApi) -> String {
+///
+/// Il secondo valore dice se l'ha scelto la persona.
+pub(super) fn daily_template(host: &dyn HostApi) -> (String, bool) {
     match host.setting(DAILY_TEMPLATE_KEY) {
         Ok(fub_abi::settings::SettingValue::Text(s)) if !s.trim().is_empty() => {
-            s.trim().to_string()
+            (s.trim().to_string(), true)
         }
-        _ => format!("{}/{DAILY_TEMPLATE_NAME}", templates_folder(host)),
+        _ => (
+            format!("{}/{DAILY_TEMPLATE_NAME}", templates_folder(host)),
+            false,
+        ),
     }
 }
 
@@ -114,7 +119,14 @@ pub(super) fn unique_name(args: Args<'_>, host: &dyn HostApi) -> Result<DocId, P
     if args.flag(RANDOM, false) {
         return random_name(host);
     }
-    let wanted = args.text(NAME).map(str::trim).filter(|s| !s.is_empty());
+    // Il prefisso va davanti al nome della nota, mai a quello della cartella
+    // («Progetti/Idea»). Una barra in coda nomina la cartella e basta.
+    let wanted = args.text(NAME).map(str::trim).unwrap_or("");
+    let (folder, leaf) = match wanted.rsplit_once('/') {
+        Some((folder, leaf)) => (Some(folder), leaf.trim()),
+        None => (None, wanted),
+    };
+    let wanted = Some(leaf).filter(|leaf| !leaf.is_empty());
     let prefix = unique_prefix(host)?;
     let name = match (prefix.as_deref(), wanted) {
         (Some(prefix), Some(name)) => format!("{prefix} {name}"),
@@ -122,7 +134,11 @@ pub(super) fn unique_name(args: Args<'_>, host: &dyn HostApi) -> Result<DocId, P
         (None, Some(name)) => name.to_string(),
         (None, None) => untitled(host),
     };
-    Ok(host.free_name(&DocId::new(with_extension(host, &name)?)))
+    let path = match folder {
+        Some(folder) => format!("{folder}/{name}"),
+        None => name,
+    };
+    super::create::new_note(host, &path)
 }
 
 /// Il prefisso di adesso nel formato dichiarato, o `None` se il formato è
