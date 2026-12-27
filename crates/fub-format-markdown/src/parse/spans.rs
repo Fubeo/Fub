@@ -101,7 +101,28 @@ pub(super) struct FoundAnchor {
 /// quello del solo marcatore. Il `^` deve essere preceduto da spazio: senza
 /// quella condizione `2^10` in fondo a un paragrafo diventerebbe un'ancora.
 pub(super) fn trailing_anchor(source: &str, span: Span, acc: &mut Acc) -> Option<FoundAnchor> {
-    let slice = source.get(span.start..span.end)?;
+    anchor_before(source, span, span.end, acc)
+}
+
+/// L'ancora in coda al testo di un titolo: in uno sottolineato con `===` o
+/// `---` sta sulla riga sopra la sottolineatura, che non è testo.
+pub(super) fn heading_anchor(
+    source: &str,
+    span: Span,
+    setext: bool,
+    acc: &mut Acc,
+) -> Option<FoundAnchor> {
+    let mut end = span.end;
+    if setext {
+        let written = source.get(span.start..span.end)?.trim_end();
+        end = span.start + written.rfind('\n')?;
+    }
+    anchor_before(source, span, end, acc)
+}
+
+/// L'ancora con cui finisce il testo di `span`, che arriva a `end`.
+fn anchor_before(source: &str, span: Span, end: usize, acc: &mut Acc) -> Option<FoundAnchor> {
+    let slice = source.get(span.start..end)?;
     let trimmed = slice.trim_end();
     let at = trimmed.rfind('^')?;
     let written = &trimmed[at..];

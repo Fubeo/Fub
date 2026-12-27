@@ -296,20 +296,34 @@ pub(super) struct Touched {
     pub(super) own_id: Option<String>,
 }
 
+/// Quante righe scritte ci sono fra `start` ed `end`, almeno una.
+fn written_lines(source: &str, start: usize, end: usize) -> usize {
+    source
+        .get(start..end)
+        .map(|text| 1 + text.trim_end().bytes().filter(|&b| b == b'\n').count())
+        .unwrap_or(1)
+}
+
+/// Quante righe di testo ha il titolo fra `start` ed `end`. Uno con `#` ne ha
+/// una; uno sottolineato con `===` o `---` le ha tutte tranne l'ultima: un id
+/// scritto lì non sarebbe un id, e il titolo non sarebbe più un titolo.
+fn heading_lines(source: &str, start: usize, end: usize) -> usize {
+    written_lines(source, start, end).saturating_sub(1).max(1)
+}
+
 /// Dove si scrive l'id di una voce di elenco, guardando il suo primo blocco
 /// nel modello: in coda al suo testo (paragrafo o titolo), sulla prima riga se
 /// la voce è vuota, oppure da nessuna parte se comincia con codice, tabella,
 /// citazione o un altro elenco.
 fn item_place(source: &str, start: usize, item: &ListItem) -> IdPlace {
     match item.blocks.first() {
-        None => IdPlace::Item { lines: 1 },
-        Some(Block::Paragraph { span, .. } | Block::Heading { span, .. }) => {
-            let lines = source
-                .get(start..span.end)
-                .map(|head| 1 + head.trim_end().bytes().filter(|&b| b == b'\n').count())
-                .unwrap_or(1);
-            IdPlace::Item { lines }
-        }
+        None => IdPlace::Lines { lines: 1 },
+        Some(Block::Paragraph { span, .. }) => IdPlace::Lines {
+            lines: written_lines(source, start, span.end),
+        },
+        Some(Block::Heading { span, .. }) => IdPlace::Lines {
+            lines: heading_lines(source, start, span.end),
+        },
         Some(_) => IdPlace::Nowhere,
     }
 }
@@ -389,7 +403,12 @@ pub(super) fn blocks_in(source: &str, body: &[Block], start: usize, end: usize) 
             }
             Block::Paragraph { .. } | Block::Heading { .. } => {
                 if count == 0 {
-                    place = Some(IdPlace::Tail);
+                    place = Some(match block {
+                        Block::Heading { .. } => IdPlace::Lines {
+                            lines: heading_lines(source, start, span.end),
+                        },
+                        _ => IdPlace::Tail,
+                    });
                     own_id = block_own_id(block);
                 }
                 count += 1;
@@ -411,14 +430,14 @@ pub(super) fn blocks_in(source: &str, body: &[Block], start: usize, end: usize) 
 }
 
 /// Dove si scrive l'id di un blocco che non ce l'ha: in coda all'ultima riga
-/// (testo, titolo), in coda alle prime `lines` righe del testo di una voce, su
-/// una riga sua dopo una riga vuota (codice, tabella, citazione…), o da nessuna
+/// (testo), in coda alle prime `lines` righe (il testo di una voce, o di un
+/// titolo senza la sua sottolineatura), su una riga sua dopo una riga vuota (codice, tabella, citazione…), o da nessuna
 /// parte se la voce comincia senza testo. È la stessa regola di
 /// `blocks/anchor.ts` nel client.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum IdPlace {
     Tail,
-    Item { lines: usize },
+    Lines { lines: usize },
     OwnLine,
     Nowhere,
 }
@@ -829,7 +848,7 @@ fn with_id(body: &str, id: &str, place: IdPlace) -> String {
             let trimmed = body.trim_end();
             format!("{trimmed} {marker}")
         }
-        IdPlace::Item { lines } => {
+        IdPlace::Lines { lines } => {
             let at = end_of_lines(body, lines);
             let rest = body[at..]
                 .trim_start_matches(|c: char| c.is_whitespace() && c != '\r' && c != '\n');
