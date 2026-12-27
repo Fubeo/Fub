@@ -9,13 +9,13 @@
 //
 // Le note hanno il loro gesto (`recreate-note.ts`): lì il testo rinato si
 // confronta nella nota, qui i due documenti restano uno accanto all'altro.
-import { confirm } from "../host/dialog";
 import { DRAFT_HEADER } from "../host/contract-documents";
 import type { DraftInfo } from "../host/contract";
 import { api } from "../host/ipc";
 import { errorText } from "../host/errors";
 import { unsavedDrafts } from "../host/query";
 import { t, type Key } from "../i18n/strings";
+import { confirm } from "../platform/confirm";
 import { pageName } from "../rules/organizer";
 import { notify, type NoticeHandle } from "../ui/notify";
 import { openDocument } from "./document-controller-open";
