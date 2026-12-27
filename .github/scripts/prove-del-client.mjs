@@ -248,24 +248,78 @@ function scrivi(radice, file, argomenti) {
   if (r.status !== 0) throw new Error(`cargo ${argomenti.join(" ")}: uscita ${r.status}`);
 }
 
+/** Il file che, nella cartella dei file portati via, dice di chi sono e dove tornano. */
+const NOMI = "nomi.json";
+
+/**
+ * Rimette i file di una cartella `senza-client-*`, uno alla volta: uno che non
+ * torna non ferma gli altri. Un posto che c'è di nuovo non si sovrascrive. La
+ * cartella se ne va solo vuota; ritorna ciò che non è tornato.
+ */
+function rimettiDa(via) {
+  const { posti } = JSON.parse(fs.readFileSync(path.join(via, NOMI), "utf8"));
+  const rimasti = [];
+  for (const [da, nome] of [...posti].reverse()) {
+    const a = path.join(via, nome);
+    if (!fs.existsSync(a)) continue;
+    try {
+      if (fs.existsSync(da)) throw new Error("il posto c'è già");
+      fs.renameSync(a, da);
+    } catch (e) {
+      rimasti.push(`${a} → ${da}: ${e.message}`);
+    }
+  }
+  if (!rimasti.length) fs.rmSync(via, { recursive: true, force: true });
+  return rimasti;
+}
+
+const vivo = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+};
+
+/** Rimette i file che una corsa di questo checkout, uccisa a metà, ha lasciato fuori. */
+export function rimettiInterrotte(radice) {
+  const accanto = path.dirname(radice);
+  for (const nome of fs.readdirSync(accanto).filter((n) => n.startsWith("senza-client-"))) {
+    const via = path.join(accanto, nome);
+    let di;
+    try {
+      di = JSON.parse(fs.readFileSync(path.join(via, NOMI), "utf8"));
+    } catch {
+      continue; // di una versione vecchia, o non nostra: non si tocca
+    }
+    if (di.radice !== radice) continue;
+    if (vivo(di.pid)) throw new Error(`un'altra corsa (pid ${di.pid}) tiene i file di questo checkout in ${via}`);
+    const rimasti = rimettiDa(via);
+    if (rimasti.length) throw new Error(`una corsa interrotta ha lasciato file fuori dal repository:\n${rimasti.join("\n")}`);
+    console.log(`rimessi i file di una corsa interrotta (${via})`);
+  }
+}
+
 /** Porta via i posti e i `.md` della radice; ritorna come rimetterli. */
 export function portaVia(radice) {
   // Accanto al repository, non dentro: un test che lo percorre non li trova.
   const via = fs.mkdtempSync(path.join(path.dirname(radice), "senza-client-"));
-  const spostati = [];
+  const md = fs.readdirSync(radice).filter((n) => n.endsWith(".md"));
+  const posti = [...POSTI, ...md]
+    .map((posto) => path.join(radice, posto))
+    .filter((da) => fs.existsSync(da))
+    .map((da, i) => [da, String(i)]);
+  // I nomi prima degli spostamenti: chi viene ucciso a metà lascia scritto
+  // dove torna ogni file.
+  fs.writeFileSync(path.join(via, NOMI), JSON.stringify({ radice, pid: process.pid, posti }));
   const rimetti = () => {
-    for (const [da, a] of spostati.splice(0).reverse()) fs.renameSync(a, da);
-    fs.rmSync(via, { recursive: true, force: true });
+    if (!fs.existsSync(via)) return;
+    const rimasti = rimettiDa(via);
+    if (rimasti.length) throw new Error(`file non rimessi:\n${rimasti.join("\n")}`);
   };
   try {
-    const md = fs.readdirSync(radice).filter((n) => n.endsWith(".md"));
-    for (const [i, posto] of [...POSTI, ...md].entries()) {
-      const da = path.join(radice, posto);
-      if (!fs.existsSync(da)) continue;
-      const a = path.join(via, String(i));
-      fs.renameSync(da, a);
-      spostati.push([da, a]);
-    }
+    for (const [da, nome] of posti) fs.renameSync(da, path.join(via, nome));
   } catch (e) {
     rimetti();
     throw e;
@@ -285,12 +339,10 @@ function corri(radice, espressione, solo) {
   scrivi(radice, meta, ["metadata", "--format-version", "1"]);
   scrivi(radice, binari, ["nextest", "list", "--workspace", "--list-type", "binaries-only", "--message-format", "json"]);
   console.log("\n== tutti gli altri, senza il client, i documenti e gli script");
+  // Ctrl+C e il terminale chiuso arrivano anche a nextest, che finisce da sé:
+  // qui si resta vivi per rimettere i file.
+  for (const segnale of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(segnale, () => {});
   const rimetti = portaVia(radice);
-  // Ctrl+C arriva anche a nextest, che finisce da sé: qui si resta vivi per
-  // rimettere i file.
-  const resta = () => {};
-  process.on("SIGINT", resta);
-  process.on("SIGTERM", resta);
   let dopo;
   try {
     dopo = nextest(radice, ["--cargo-metadata", meta, "--binaries-metadata", binari, "-E", `not (${espressione})`]);
@@ -364,6 +416,30 @@ function autoprova() {
     atteso("i posti se ne vanno", !c("apps/client") && !c("docs") && !c("README.md") && c("crates/uno/Cargo.toml"));
     rimetti();
     atteso("i posti tornano", c("apps/client/x.ts") && c("docs/a.md") && c("README.md"));
+
+    // Una corsa uccisa a metà: i file restano fuori, e la corsa dopo li rimette.
+    portaVia(radice);
+    const via = fs
+      .readdirSync(path.dirname(radice))
+      .filter((n) => n.startsWith("senza-client-"))
+      .map((n) => path.join(path.dirname(radice), n, NOMI))
+      .find((f) => fs.existsSync(f) && JSON.parse(fs.readFileSync(f, "utf8")).radice === radice);
+    const errore = () => {
+      try {
+        rimettiInterrotte(radice);
+        return "";
+      } catch (e) {
+        return e.message;
+      }
+    };
+    atteso("una corsa viva non si tocca", errore().includes("un'altra corsa") && !c("docs"));
+    const morta = spawnSync(process.execPath, ["-e", ""]).pid;
+    fs.writeFileSync(via, JSON.stringify({ ...JSON.parse(fs.readFileSync(via, "utf8")), pid: morta }));
+    metti("README.md", "nuovo");
+    atteso("un posto che c'è già si dice", errore().includes("README.md"));
+    atteso("e non ferma gli altri né si sovrascrive", c("docs/a.md") && fs.readFileSync(path.join(radice, "README.md"), "utf8") === "nuovo");
+    fs.rmSync(path.join(radice, "README.md"));
+    atteso("poi torna tutto", errore() === "" && c("README.md") && !fs.existsSync(via));
   } finally {
     fs.rmSync(radice, { recursive: true, force: true });
   }
@@ -376,6 +452,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const argomenti = process.argv.slice(2);
   if (argomenti.includes("--self-test")) process.exit(autoprova());
   const radice = path.resolve(import.meta.dirname, "../..");
+  if (argomenti.includes("--corri")) rimettiInterrotte(radice);
   const { espressione, errori } = filtro(radice, cartelleDelWorkspace(radice));
   for (const [file] of SOLO_NATIVI) {
     if (!fs.existsSync(path.join(radice, file))) errori.push(`SOLO_NATIVI nomina ${file}, che non c'è più`);
