@@ -200,6 +200,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   riapertura. Anche recenti e ricerche (`state/recent.ts`) sono di un vault: una
   cronologia non letta non si copre, si dice una volta, e la cosa da ricordare dopo
   riprova; a memoria spenta si cancella anche ciò che non si è potuto leggere.
+  Una cancellazione che il disco rifiuta si dice come tale, mai «cancellate».
   Finché non si è letto l'interruttore di **quel** vault non si scrive e non si
   cancella niente.
 - **Lasciare un vault, chiudere la finestra.** `flushViewState`

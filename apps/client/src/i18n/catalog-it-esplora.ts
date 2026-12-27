@@ -112,6 +112,7 @@ export const IT_ESPLORA = {
 "commands.history_clear.desc":
   "Dimentica cosa hai cercato e quali note hai aperto. Non si può annullare.",
 "history.cleared": "Ricerche e note recenti cancellate",
+"history.not_cleared": "Ricerche e note recenti non sono state cancellate dal disco: alla riapertura possono tornare. Riprova.",
 
 // --- l'esplora ---------------------------------------------------------
 "explorer.notes": "Note",
