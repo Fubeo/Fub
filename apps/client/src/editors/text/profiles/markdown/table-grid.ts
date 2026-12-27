@@ -34,6 +34,7 @@ import {
   deleteRows,
   insertColumns,
   insertRows,
+  isWrapped,
   moveColumns,
   moveRows,
   pasteMatrix,
@@ -151,13 +152,14 @@ const STRUCK = "~~";
 /// banda): senza gli spazi attorno e senza le enfasi che lo avvolgono tutto,
 /// così «**1.200**» vale «1.200». Un testo tutto barrato («~~100~~») è un
 /// valore cancellato, che i conti non devono vedere: vale una cella vuota.
+/// Due tratti («**A** e **B**») non sono uno che va da un capo all'altro.
 export function shownCellText(text: string): string {
   let shown = text.trim();
   for (let changed = true; changed;) {
     changed = false;
-    if (shown.length > STRUCK.length * 2 && shown.startsWith(STRUCK) && shown.endsWith(STRUCK)) return "";
+    if (shown.length > STRUCK.length * 2 && isWrapped(shown, STRUCK, STRUCK)) return "";
     for (const mark of SHOWN_WRAPS) {
-      if (shown.length > mark.length * 2 && shown.startsWith(mark) && shown.endsWith(mark)) {
+      if (shown.length > mark.length * 2 && isWrapped(shown, mark, mark)) {
         shown = shown.slice(mark.length, -mark.length).trim();
         changed = true;
       }
