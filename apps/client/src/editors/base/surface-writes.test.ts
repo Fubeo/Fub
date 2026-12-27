@@ -219,7 +219,27 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
       close();
       release();
       await vi.waitFor(() => expect(failures()).toHaveLength(1));
-      expect(failures()[0]!.message).toBe("La colonna «Arrivata» non è diventata «Esposta» per tutte le note: La nota è cambiata: riprova.");
+      expect(failures()[0]!.message).toBe("La colonna «Arrivata» non è diventata «Esposta», e nessuna nota è cambiata: La nota è cambiata: riprova.");
+    } finally { close(); }
+  });
+
+  it("la colonna rinominata a metà dice in quante note, e una nota cambiata altrove non ferma le altre", async () => {
+    const { host, notes, today, release, mutating, close } = mount("kanban", ["Vuota"]);
+    try {
+      notes[1]!.stato = "Arrivata";
+      notes.push({ doc: "Opere/Fiume.md", stato: "Arrivata", inizio: today, fine: today, visto: false });
+      changed("Opere/Campo.md", "stato");
+      await vi.waitFor(() => expect(host.querySelectorAll('.base-kanban-column[data-group="Arrivata"] .base-kanban-card').length).toBe(3));
+      [...host.querySelectorAll<HTMLButtonElement>('.base-kanban-column[data-group="Arrivata"] button')].find((each) => each.textContent === "Rinomina la colonna")!.click();
+      const input = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Rinomina Arrivata"]')!;
+      input.value = "Esposta";
+      press(input, { key: "Enter" });
+      await mutating;
+      notes[1]!.stato = "Altrove";
+      release();
+      await vi.waitFor(() => expect(host.textContent).toContain("La colonna «Arrivata» è diventata «Esposta» solo in 2 note su 3: La nota è cambiata: riprova."));
+      expect(notes.map((note) => note.stato)).toEqual(["Esposta", "Altrove", "Esposta"]);
+      await vi.waitFor(() => expect(host.querySelectorAll('.base-kanban-column[data-group="Esposta"] .base-kanban-card').length).toBe(2));
     } finally { close(); }
   });
 

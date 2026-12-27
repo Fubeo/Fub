@@ -11,6 +11,7 @@
 //   proprietà.
 // - Ogni altra proprietà: i valori come compaiono nelle righe.
 import type { LinkTarget } from "../../host/contract";
+import { errorText, isErrorKind } from "../../host/errors";
 import { t } from "../../i18n/strings";
 import { declaredType, type PropertyOption, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 import { movedDateValue } from "./calendar";
@@ -139,6 +140,42 @@ export function laneRename(read: BaseExpected, next: string): string | null {
     case "unknown": return value !== null && typeof value === "object" ? null : JSON.stringify(next);
     default: return null;
   }
+}
+
+/// Le corsie aggiunte a mano con `name` in più, al posto di `instead`; nulla
+/// se sono già troppe.
+export function laneAdded(lanes: Iterable<string>, name: string, instead?: string): Set<string> | null {
+  const next = new Set(lanes);
+  if (instead !== undefined) next.delete(instead);
+  if (next.size >= MAX_ADDED_LANES && !next.has(name)) return null;
+  return next.add(name);
+}
+
+/// Scrive il nome nuovo nelle `count` note di una corsia, preparate tutte
+/// insieme: se la preparazione è rifiutata non si scrive niente. Una nota
+/// cambiata altrove (conflitto) non ferma le altre: la corsia nuova c'è già, e
+/// dare di nuovo quel nome al resto non si potrebbe. Ogni altro errore ferma.
+/// Se qualcuna manca, l'errore dice quante sono passate e perché la prima no.
+export async function writeLane<Edit>(prepare: () => Promise<readonly Edit[]>, count: number, write: (edit: Edit) => Promise<unknown>, name: string, next: string): Promise<void> {
+  if (count === 0) return;
+  let done = 0;
+  let failed: { readonly why: unknown } | null = null;
+  try {
+    for (const edit of await prepare()) {
+      try {
+        await write(edit);
+        done += 1;
+      } catch (why) {
+        failed ??= { why };
+        if (!isErrorKind(why, "conflict")) break;
+      }
+    }
+  } catch (why) {
+    failed = { why };
+  }
+  if (!failed) return;
+  const reason = errorText(failed.why);
+  throw new Error(done === 0 ? t("base.lane.rename_none", { name, next, reason }) : t("base.lane.rename_failed", { name, next, done, count, reason }));
 }
 
 /// Le corsie della Bacheca sulla colonna `key` (la proprietà `property`
