@@ -55,6 +55,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "tabmenu.stack": "Stack {stack}",
 "document.attachment_failed": "Attachment deposit failed: {reason}",
 "document.link_drop_failed": "The link to the note did not go into the document: {reason}",
+"document.attachments_refused": "These files did not enter the vault: {names}",
+"document.attachments_unlinked": "The note is no longer open, so these files were left without a link: {names}",
 "document.anchor_none": "There is no heading or paragraph to link to here.",
 "document.anchor_copied": "Link copied: {link}",
 "document.viewer_unavailable": "Isolated viewer unavailable: {reason}",
