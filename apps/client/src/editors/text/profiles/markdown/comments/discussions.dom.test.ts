@@ -344,6 +344,49 @@ describe("il primo messaggio", () => {
   });
 });
 
+describe("mentre il riquadro si sta aprendo", () => {
+  const DOC = "Un paragrafo da commentare.\n";
+
+  it("«Commenta» due volte di fila apre un solo riquadro e scrive una sola volta", async () => {
+    const { view, comments } = mount(DOC, 3, 12);
+    comments.comment();
+    comments.comment();
+    await settle();
+    expect(document.querySelectorAll(".cm-fub-comment-popover")).toHaveLength(1);
+    typeAndSend("Una volta");
+    expect(dated(view.state.doc.toString())).toBe("Un {==paragrafo==}{>>@Anna Bianchi DATA: Una volta<<} da commentare.\n");
+    expect(popover()).toBeNull();
+  });
+
+  it("la nota cambiata durante l'attesa mostra la citazione e il passo spostati", async () => {
+    const { view, comments } = mount(DOC, 3, 12);
+    comments.comment();
+    view.dispatch({ changes: { from: 0, insert: "Ecco. " } });
+    await settle();
+    expect(popover()!.querySelector(".cm-fub-comment-quote")!.textContent).toBe("paragrafo");
+    expect(view.contentDOM.querySelector(".cm-fub-comment-range-on")?.textContent).toBe("paragrafo");
+  });
+
+  it("il passo tolto durante l'attesa non apre il riquadro e avvisa", async () => {
+    const { view, comments } = mount(DOC, 3, 12);
+    comments.comment();
+    view.dispatch({ changes: { from: 3, to: 12 } });
+    await settle();
+    expect(popover()).toBeNull();
+    expect(last().message).toContain("non c'è più");
+  });
+
+  it("la nota diventata di sola lettura durante l'attesa non apre il riquadro e avvisa", async () => {
+    const { comments, setReadOnly } = mount(DOC, 3, 12);
+    comments.comment();
+    setReadOnly(true);
+    await settle();
+    expect(popover()).toBeNull();
+    expect(notices.calls).toHaveLength(1);
+    expect(last().message).toContain("sola lettura");
+  });
+});
+
 describe("la discussione", () => {
   const NOTE = "Il {==passo==}{>>@Anna Bianchi 2026-11-08 17:40: Va riscritto.<<}{>>@Luca Ferri 2026-11-09 09:12: Sì.<<} poi.\n";
   const ANCHOR = NOTE.indexOf("passo");
@@ -482,6 +525,15 @@ describe("la discussione", () => {
       }
       typeAndSend("Un pensiero lungo");
       expect(dated(each.view.state.doc.toString())).toContain("{==Il==}{>>@Anna Bianchi DATA: Un pensiero lungo<<}");
+    });
+
+    it("una discussione aperta mentre un commento nuovo si sta aprendo resta la sola", async () => {
+      const { comments } = mount(TWO, 0, 2);
+      comments.comment();
+      comments.open(ANCHOR);
+      await settle();
+      expect(document.querySelectorAll(".cm-fub-comment-popover")).toHaveLength(1);
+      expect(popover()!.textContent).toContain("Va riscritto.");
     });
 
     it("chi porta via la pagina o la scheda si ferma, e il testo torna nel suo campo", async () => {

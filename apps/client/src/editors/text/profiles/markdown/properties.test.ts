@@ -4,7 +4,7 @@ import { EditorSelection, EditorState, type Transaction } from "@codemirror/stat
 import { EditorView } from "@codemirror/view";
 import { propertiesDisplay, propertiesDisplayOf, type PropertiesDisplay } from "../../properties-display";
 import readability from "../../../../__fixtures__/frontmatter-readability.json";
-import { addProperty, clearProperties, hasAnchors, moveProperty, propertiesExtension, propertyBlock, propertyValue, setProperty } from "./properties";
+import { addProperty, clearProperties, hasAnchors, headerShowsProperties, moveProperty, propertiesExtension, propertyBlock, propertyValue, setProperty } from "./properties";
 
 // `|` è il cursore, come in `actions.test.ts`.
 function mk(spec: string, display: PropertiesDisplay = "source", readOnly = false): EditorState {
@@ -334,5 +334,62 @@ describe("più cursori col primo davanti al frontmatter", () => {
     expect(next.doc.toString()).toBe("---\ntitle: Nota\n---\nXTestoX");
     const head = next.doc.toString().indexOf("XTesto") + 1;
     expect(next.selection.ranges.map((range) => range.head)).toEqual([head, next.doc.length]);
+  });
+});
+
+describe("svuotare le proprietà", () => {
+  const doc = "---\ntitle: x\n---\nTesto lungo\n";
+
+  function stateOf(
+    text: string,
+    mode: PropertiesDisplay,
+    header: boolean,
+    cursor: number,
+    readOnly = false,
+  ): EditorState {
+    return EditorState.create({
+      doc: text,
+      selection: EditorSelection.single(cursor),
+      extensions: [
+        propertiesDisplay.of(mode),
+        headerShowsProperties.of(header),
+        propertiesExtension(),
+        EditorState.readOnly.of(readOnly),
+      ],
+    });
+  }
+
+  it("toglie il frontmatter in ogni modo, con o senza testata e dovunque stia il cursore", () => {
+    for (const mode of ["visible", "hidden", "source"] as const) {
+      for (const header of [false, true]) {
+        for (const cursor of [0, 8, 24]) {
+          let state = stateOf(doc, mode, header, cursor);
+          const ok = clearProperties({ state, dispatch: (tr) => { state = tr.state; } });
+          const label = `${mode} header=${header} cursor=${cursor}`;
+          expect(ok, label).toBe(true);
+          expect(state.doc.toString(), label).toBe("Testo lungo\n");
+        }
+      }
+    }
+  });
+
+  it("toglie un frontmatter senza a capo dopo la chiusura e lascia il documento vuoto", () => {
+    let state = stateOf("---\ntitle: x\n---", "visible", false, 0);
+    const ok = clearProperties({ state, dispatch: (tr) => { state = tr.state; } });
+    expect(ok).toBe(true);
+    expect(state.doc.toString()).toBe("");
+  });
+
+  it("senza l'annotazione del comando la protezione ferma ancora la cancellazione dell'intero blocco", () => {
+    const state = stateOf(doc, "visible", false, 24);
+    const next = state.update({ changes: { from: 0, to: 17 }, userEvent: "delete" }).state;
+    expect(next.doc.toString()).toBe(doc);
+  });
+
+  it("in sola lettura restituisce false e lascia il documento intatto", () => {
+    let state = stateOf(doc, "visible", false, 24, true);
+    const ok = clearProperties({ state, dispatch: (tr) => { state = tr.state; } });
+    expect(ok).toBe(false);
+    expect(state.doc.toString()).toBe(doc);
   });
 });
