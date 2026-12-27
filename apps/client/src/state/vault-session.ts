@@ -62,8 +62,8 @@ export interface VaultSessionPorts {
   /// `documents`; la ricerca scritta la ritrova il suo pannello sul segnale.
   enterSidebar(root: string): void;
   /// Scopre e monta le view che il vault dichiara. La sequenza l'attende
-  /// insieme all'elenco dei comandi e agli accordi; se rifiuta, l'apertura
-  /// rifiuta.
+  /// insieme all'elenco dei comandi e agli accordi; se rifiuta, il guasto si
+  /// dice e l'apertura prosegue.
   mountDeclaredViews(): Promise<void>;
   /// Riallinea la rail alle view appena montate.
   syncRail(): void;
@@ -353,7 +353,15 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // domanda «cosa resta a metà se una va storta».
     await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots(), loadReadProgress()]);
     if (!alive()) return "stayed";
-    await synchronize();
+    // Un passo dopo l'ingresso che fallisce si dice ma non lascia la finestra a metà.
+    async function tryStep(step: () => Promise<unknown>): Promise<void> {
+      try {
+        await step();
+      } catch (error) {
+        if (alive()) ports.notify(errorText(error), "guasto");
+      }
+    }
+    await tryStep(() => synchronize());
     if (!alive()) return "stayed";
     // **Ciò che era rimasto non salvato** (§15.2), e sta qui accanto a
     // `vault.partial` perché è la stessa specie di riga: due cose che l'apertura
@@ -386,11 +394,9 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // leggono a vicenda, e chi li aspetta è la riga dopo, che li vuole tutti e
     // tre. In fila erano tre andate e ritorno, adesso una.
     //
-    // L'unica differenza che resta: se `list_views` rifiuta, i due elenchi che
-    // prima non venivano nemmeno chiesti adesso arrivano lo stesso. È il verso
-    // buono — un vault che si apre male tiene comunque i comandi e gli accordi —
-    // e `Promise.all` rifiuta come rifiutava `mountDeclaredViews` da solo.
-    await Promise.all([ports.mountDeclaredViews(), loadCommandSpecs(), loadKeyOverrides()]);
+    // Se `mountDeclaredViews` rifiuta, il guasto si dice e l'apertura prosegue:
+    // il vault è già aperto e tiene comunque comandi, accordi e rail.
+    await Promise.all([tryStep(() => ports.mountDeclaredViews()), loadCommandSpecs(), loadKeyOverrides()]);
     if (!alive()) return "stayed";
     // S5-1: `mountDeclaredViews` svuota i contenitori delle view dichiarate
     // (views.ts) prima di rimontarle, e il grafo — view dichiarata anche lui —
@@ -400,7 +406,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // grafo dopo l'azzeramento di `mountDeclaredViews`.
     // Non è un doppione della prima: lo prova la scheda della view in
     // `shell-services.e2e.test.ts` (#237 R08).
-    await synchronize();
+    await tryStep(() => synchronize());
     if (!alive()) return "stayed";
     // Le view dichiarate `left_sidebar` sono state montate in `#views-left`:
     // la rail le scopre e aggiunge i bottoni dopo che `mountDeclaredViews` ha
@@ -412,10 +418,10 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // **Dopo** i conflitti, e non è indifferente: una scorciatoia sospesa non è in
     // vigore, quindi non partecipa a nessun conflitto — e dire prima «questo vault
     // ne propone tre» farebbe leggere l'avviso dei conflitti come se le riguardasse.
-    await warnIfVaultProvidesKeys();
+    await warnIfVaultProvidesKeys(alive);
     if (!alive()) return "stayed";
 
-    await warnIfUnwatched();
+    await warnIfUnwatched(alive);
     if (!alive()) return "stayed";
 
     // La prima nota, chiesta con una finestra da uno (§14.4): l'apertura del
@@ -470,9 +476,10 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// vivono e si vedono una per una. Un avviso con due bottoni chiederebbe di
   /// decidere senza guardare, che è il gesto che questa voce esiste per non
   /// insegnare.
-  async function warnIfVaultProvidesKeys(): Promise<void> {
+  async function warnIfVaultProvidesKeys(alive: () => boolean): Promise<void> {
     try {
       const suggested = await api.pendingKeybindings();
+      if (!alive()) return;
       const keys = Object.keys(suggested);
       if (keys.length === 0) return;
       const forKey = new Map(allCommands().map((c) => [keybindingKey(c.id), c.title]));
@@ -495,9 +502,10 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// §20.4 chiedeva insieme allo stato del salvataggio — quello, per il watcher,
   /// resta da fare — ma passa dalla stessa porta di tutto il resto, e non da una
   /// console.
-  async function warnIfUnwatched(): Promise<void> {
+  async function warnIfUnwatched(alive: () => boolean): Promise<void> {
     try {
       const state = await vaultStatus();
+      if (!alive()) return;
       ports.setWatcherOff(!state.watching, () => reopen());
       if (!state.watching) {
         ports.notify(t("app.external_changes"), "info", {
@@ -537,7 +545,8 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// finirebbe in una pagina che sta per sparire. Falso, con l'avviso e gli
   /// editor di nuovo scrivibili, se qualcosa non si salva.
   async function emptied(turn: Turn, alive: () => boolean): Promise<boolean> {
-    const refused = await holdDocumentSurfaces(closing = new Closing());
+    const refused = await holdDocumentSurfaces(closing = new Closing(), alive);
+    if (!alive()) return false;
     if (refused.length > 0) {
       ports.notify(heldNotice(refused), "guasto");
       showBesideField();
@@ -546,6 +555,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     let done = false;
     try {
       if (!await drainDocumentWindows()) return false;
+      if (!alive()) return false;
       const pending = await flushPendingSave(closing);
       if (!alive()) return false;
       if (pending.length > 0) {

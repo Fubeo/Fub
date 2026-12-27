@@ -85,13 +85,15 @@ export async function recordEverything(closing: Closing): Promise<readonly HeldR
 }
 
 /// Registra tutto e poi ferma le superfici. Una lista non vuota: niente è stato
-/// fermato, e chi chiama non deve proseguire.
+/// fermato, e chi chiama non deve proseguire. Con `alive` falso dopo l'attesa
+/// non porta avanti documenti né ferma le superfici.
 ///
 /// Fra l'ultima registrazione e il fermo non passa nessun tasto: quando le
 /// registrazioni rispondono si ricontrolla, e il fermo sta nello stesso passo
 /// sincrono del controllo. Un tasto arriva solo fra un compito e l'altro.
-export async function holdDocumentSurfaces(closing: Closing): Promise<readonly HeldRefusal[]> {
+export async function holdDocumentSurfaces(closing: Closing, alive?: () => boolean): Promise<readonly HeldRefusal[]> {
   const refused = await recordEverything(closing);
+  if (alive && !alive()) return refused;
   if (refused.length > 0) {
     // Un foglio da parte che tiene la formula rifiutata torna davanti: lì la si
     // corregge o la si lascia.

@@ -24,6 +24,16 @@ const world = vi.hoisted(() => ({
   drafts: Promise.resolve() as Promise<void>,
   /// Lo stato di vista, letto entrando in un vault, aspetta questa.
   viewed: Promise.resolve() as Promise<void>,
+  /// L'errore che la prossima `synchronize` lancia, una volta sola.
+  syncError: null as Error | null,
+  /// L'errore che `mountDeclaredViews` lancia.
+  viewsError: null as Error | null,
+  /// La risposta di `vaultStatus`, per radice (se manca: sorvegliato).
+  statusGates: new Map<string, Promise<{ watching: boolean }>>(),
+  /// La risposta di `recordHeld`, se bloccata (una volta sola).
+  recordHeld: null as Promise<{ doc: string; reason: string }[]> | null,
+  /// Quante volte è stato chiesto di svuotare le finestre di documento.
+  drained: 0,
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -48,12 +58,18 @@ vi.mock("../host/ipc", () => ({
     viewState: async () => null,
   },
 }));
-vi.mock("../host/query", () => ({ vaultStatus: async () => ({ watching: true }) }));
+vi.mock("../host/query", () => ({
+  vaultStatus: async () => world.statusGates.get(world.current()) ?? { watching: true },
+}));
 vi.mock("./document-controller", () => ({
   showHeldDocuments: async () => {},
   freezeDocumentSurfaces: (on: boolean) => { world.frozen = on; },
   resetDocumentsForVault: async () => [],
-  synchronize: async () => {},
+  synchronize: async () => {
+    const error = world.syncError;
+    world.syncError = null;
+    if (error) throw error;
+  },
   recoverDrafts: async () => {
     world.steps.push(`bozze ${state.vaultRoot}`);
     await world.drafts;
@@ -72,7 +88,7 @@ vi.mock("./vault", () => ({ beforeNote: async () => null, loadCommandSpecs: asyn
 vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: () => {} }));
 vi.mock("./document-windows", () => ({
   adoptDocumentWindows: async () => { world.adopted.push(vaultOpening() ? "apertura in corso" : state.vaultRoot ?? ""); },
-  drainDocumentWindows: async () => true,
+  drainDocumentWindows: async () => { world.drained++; return true; },
 }));
 vi.mock("./document-session", () => ({
   flushPendingSave: async () => {
@@ -80,7 +96,15 @@ vi.mock("./document-session", () => ({
     world.steps.push(`salva ${root}`);
     return world.pending.get(root) ?? [];
   },
-  documentSessions: { recordHeld: async () => [], holdsText: () => false, writesInFlight: () => false },
+  documentSessions: {
+    recordHeld: async () => {
+      const gate = world.recordHeld;
+      world.recordHeld = null;
+      return gate ? await gate : [];
+    },
+    holdsText: () => false,
+    writesInFlight: () => false,
+  },
 }));
 vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: async () => {}, loadSpots: async () => {} }));
 vi.mock("../ui/read-progress", () => ({ flushReadProgress: async () => {}, loadReadProgress: async () => {} }));
@@ -90,19 +114,20 @@ vi.mock("../ui/intents", () => ({ reloadWithNotice: () => { world.reloads++; } }
 import { reloadExpected } from "./hold-surfaces";
 import { state, vaultOpening } from "./store";
 import { CHOICE_PATIENCE_MS } from "./vault-queue";
-import { createVaultSession, takeClosedVault, takeNextVault, type VaultChange } from "./vault-session";
+import { createVaultSession, takeClosedVault, takeNextVault, type VaultChange, type VaultSessionPorts } from "./vault-session";
 
 const notices: string[] = [];
 
-function session() {
+function session(overrides: Partial<VaultSessionPorts> = {}) {
   return createVaultSession({
     alive: () => true,
     notify: (text) => { notices.push(text); },
     setWatcherOff: () => {},
     showVaultName: () => {},
     enterSidebar: () => {},
-    mountDeclaredViews: async () => {},
+    mountDeclaredViews: async () => { if (world.viewsError) throw world.viewsError; },
     syncRail: () => {},
+    ...overrides,
   });
 }
 
@@ -128,6 +153,11 @@ beforeEach(() => {
   world.frozen = false;
   world.drafts = Promise.resolve();
   world.viewed = Promise.resolve();
+  world.syncError = null;
+  world.viewsError = null;
+  world.statusGates.clear();
+  world.recordHeld = null;
+  world.drained = 0;
   notices.length = 0;
   sessionStorage.clear();
   state.vaultRoot = "/primo";
@@ -505,4 +535,69 @@ it("un vault scelto mentre la chiusura sta ancora salvando si apre subito, senza
   expect(world.reloads).toBe(0);
   expect(world.frozen).toBe(false);
   expect([...world.host]).toEqual(["/b"]);
+});
+
+it("se mountDeclaredViews rifiuta il vault si apre, l'errore si dice, la rail si allinea e lo stato watcher arriva", async () => {
+  const syncRail = vi.fn();
+  const setWatcherOff = vi.fn();
+  world.viewsError = new Error("view non montate");
+  const outcome = await session({ syncRail, setWatcherOff }).open("/a");
+  expect(outcome).toBe("opened");
+  expect(notices).toEqual(["view non montate"]);
+  expect(syncRail).toHaveBeenCalledTimes(1);
+  expect(setWatcherOff).toHaveBeenLastCalledWith(false, expect.any(Function));
+});
+
+it("se synchronize rifiuta la prima volta il vault si apre e la barra laterale entra", async () => {
+  const enterSidebar = vi.fn();
+  world.syncError = new Error("tab rotta");
+  const outcome = await session({ enterSidebar }).open("/a");
+  expect(outcome).toBe("opened");
+  expect(enterSidebar).toHaveBeenCalledWith("/a");
+  expect(notices).toEqual(["tab rotta"]);
+});
+
+it("una risposta tardiva di vaultStatus di un'apertura abbandonata non tocca il segnale del vault aperto dopo", async () => {
+  vi.useFakeTimers();
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  let answerA!: (status: { watching: boolean }) => void;
+  world.statusGates.set("/a", new Promise((resolve) => { answerA = resolve; }));
+  world.statusGates.set("/b", Promise.resolve({ watching: false }));
+  const setWatcherOff = vi.fn();
+  const vaults = session({ setWatcherOff });
+  const openA = vaults.open("/a");
+  await wait(1);
+  expect(state.vaultRoot).toBe("/a");
+  const openB = vaults.open("/b");
+  await wait(CHOICE_PATIENCE_MS);
+  expect(await Promise.all([openA, openB])).toEqual(["overtaken", "opened"]);
+  expect(state.vaultRoot).toBe("/b");
+  expect(setWatcherOff).toHaveBeenLastCalledWith(true, expect.any(Function));
+  const calls = setWatcherOff.mock.calls.length;
+  answerA({ watching: true });
+  await wait(1);
+  expect(setWatcherOff).toHaveBeenCalledTimes(calls);
+});
+
+it("una chiusura abbandonata durante recordHeld che risponde dopo non ferma gli editor né svuota le finestre di documento", async () => {
+  vi.useFakeTimers();
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  let answerHeld!: (refused: { doc: string; reason: string }[]) => void;
+  world.recordHeld = new Promise((resolve) => { answerHeld = resolve; });
+  const vaults = session();
+  const closing = vaults.close();
+  await wait(1);
+  expect(world.frozen).toBe(false);
+  expect(world.drained).toBe(0);
+  const chosen = vaults.open("/b");
+  await wait(CHOICE_PATIENCE_MS);
+  expect(await chosen).toBe("opened");
+  expect(state.vaultRoot).toBe("/b");
+  expect(world.frozen).toBe(false);
+  const drained = world.drained;
+  answerHeld([]);
+  await wait(1);
+  await closing;
+  expect(world.frozen).toBe(false);
+  expect(world.drained).toBe(drained);
 });

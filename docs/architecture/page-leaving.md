@@ -25,6 +25,10 @@ Ogni strada che porta via la pagina ha il suo modo di non perderlo:
 | Ricaricare la pagina | `beforeunload` in `close-guard.ts` e nella finestra di documento | se manca una copia, o un campo aperto tiene del testo, le bozze partono subito e la webview chiede; altrimenti passa. Le finestre di documento restano aperte e la pagina nuova le riprende, col testo che non era arrivato ([come](document-model.md#il-testo-non-salvato)) |
 | Processo ucciso o webview caduta | nessuno | resta la bozza: l'ultimo secondo può mancare, e manca ciò che una bozza non prende (il testo aperto su un disegno SVG, una formula, un campo aperto) |
 
+Entrati nel vault nuovo, un passo dell'apertura che fallisce (il disegno dei
+riquadri, le view dichiarate) si dice alla persona e l'apertura prosegue; un
+giro superato da un cambio di vault più nuovo si ferma alla prossima attesa.
+
 ## I segnali
 
 Allo spegnimento systemd manda SIGTERM a ogni processo dell'app, e la pagina deve

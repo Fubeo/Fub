@@ -191,6 +191,7 @@ import {
   endCloseDraining,
   keepDiscardedText,
   withdrawUnsavedQuestion,
+  withdrawAllUnsavedQuestions,
   keepOrDiscardUnsaved,
   paintedSessions,
   deniedSaves,
@@ -685,6 +686,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   paintedSessions.clear();
   deniedSaves.clear();
   withdrawAllStateNotices();
+  withdrawAllUnsavedQuestions();
   const stopSessionEvents = documentSessions.subscribe(handleSessionEvent);
   setSessionEventsStop(stopSessionEvents);
   syncBlindDraftNotice();
@@ -695,6 +697,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     paintedSessions.clear();
     deniedSaves.clear();
     withdrawAllStateNotices();
+    withdrawAllUnsavedQuestions();
     if (sessionEventsStop === stopSessionEvents) setSessionEventsStop(undefined);
     for (const r of panes.values()) {
       if (r.shown?.k === "view") unmountViewFromPane(r.shown.view, r.id);

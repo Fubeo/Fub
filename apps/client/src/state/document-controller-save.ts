@@ -179,9 +179,13 @@ const closingDocs = new Set<string>();
 ///   aperta»: la nota torna, a `doc` (il nome nuovo, per una rinomina); con
 ///   `conflict` si tenta subito il salvataggio, che trova il disco cambiato e
 ///   mette la barra del conflitto.
+/// - `vault`: il vault sta cambiando o la shell si smonta; la domanda non vale
+///   più e non chiude, apre, scarta o scrive niente (del testo ancora sporco
+///   si occupa `closeAll`).
 type UnsavedWithdrawal =
   | { kind: "replaced" }
   | { kind: "removed" }
+  | { kind: "vault" }
   | { kind: "reopen"; doc: string; conflict: boolean };
 
 /// Le domande «Modifiche non salvate» aperte, per documento.
@@ -193,6 +197,11 @@ export function withdrawUnsavedQuestion(doc: string, why: UnsavedWithdrawal): vo
   if (!question) return;
   unsavedQuestions.delete(doc);
   question.abort(why);
+}
+
+/// Ritira tutte le domande aperte prima di lasciare il vault o smontare la shell.
+export function withdrawAllUnsavedQuestions(): void {
+  for (const doc of [...unsavedQuestions.keys()]) withdrawUnsavedQuestion(doc, { kind: "vault" });
 }
 
 /// Il buffer non si è potuto salvare: la sessione è ancora viva, ed è l'unica
@@ -215,30 +224,42 @@ export function withdrawUnsavedQuestion(doc: string, why: UnsavedWithdrawal): vo
 /// finestra si chiude come «Tienila aperta» e la scelta resta sua
 /// (`UnsavedWithdrawal`).
 export async function keepOrDiscardUnsaved(doc: string, paneId: string, options: { fromTab?: boolean } = {}): Promise<void> {
+  const visit = vaultVisit();
   withdrawUnsavedQuestion(doc, { kind: "replaced" });
   const question = new AbortController();
   unsavedQuestions.set(doc, question);
+  const withdrawn = (): UnsavedWithdrawal | null =>
+    question.signal.aborted ? (question.signal.reason as UnsavedWithdrawal) : null;
+  const gone = (): boolean => {
+    if (vaultVisit() !== visit) return true;
+    const why = withdrawn();
+    return why?.kind === "replaced" || why?.kind === "removed" || why?.kind === "vault";
+  };
   // La linguetta torna prima della domanda: la sua, al suo posto, se la si
   // ritrova fra le chiuse; sennò (un riquadro chiuso tutto insieme) una nuova
   // nel riquadro di prima, o in quello col fuoco.
   let shownIn: string | null = null;
-  if (options.fromTab && panesWithDoc(doc).length === 0 && !cardEditors.holds(doc)) {
-    shownIn = behindHeld((l) => {
-      const back = restoreClosedDoc(doc, l);
-      if (back !== null) return back;
-      const pane = paneState(paneId, l) ? paneId : l.focus;
-      openIn(pane, doc, l);
-      return pane;
-    });
-    await synchronize();
-    view.drawSave();
-  }
   let discard: boolean;
   try {
+    if (options.fromTab && panesWithDoc(doc).length === 0 && !cardEditors.holds(doc)) {
+      shownIn = behindHeld((l) => {
+        const back = restoreClosedDoc(doc, l);
+        if (back !== null) return back;
+        const pane = paneState(paneId, l) ? paneId : l.focus;
+        openIn(pane, doc, l);
+        return pane;
+      });
+      await synchronize();
+      if (gone()) return;
+      view.drawSave();
+    }
     // La domanda prende il fuoco: a chi scrive in un campo che lo tiene non si
     // fa, e la nota resta aperta come con «Tienila aperta».
     const may = leavesFocused();
-    discard = (may === true || await may) && await confirm(t("document.close_unsaved", { doc: pageName(doc) }), {
+    const allowed = may === true ? true : await may;
+    // Se il vault è cambiato o la domanda è stata ritirata nell'attesa, non si apre nulla.
+    if (gone()) return;
+    discard = allowed && await confirm(t("document.close_unsaved", { doc: pageName(doc) }), {
       title: t("document.close_unsaved.title"),
       okLabel: t("document.close_unsaved.discard"),
       cancelLabel: t("document.close_unsaved.keep"),
@@ -247,8 +268,9 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
   } finally {
     if (unsavedQuestions.get(doc) === question) unsavedQuestions.delete(doc);
   }
-  const why = question.signal.aborted ? (question.signal.reason as UnsavedWithdrawal) : null;
-  if (why?.kind === "replaced" || why?.kind === "removed") return;
+  if (vaultVisit() !== visit) return;
+  const why = withdrawn();
+  if (why?.kind === "replaced" || why?.kind === "removed" || why?.kind === "vault") return;
   const target = why?.kind === "reopen" ? why.doc : doc;
   if (discard && why === null) {
     // «Scarta» chiude la linguetta tornata per la domanda, poi il buffer se ne
@@ -259,6 +281,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
     if (shownIn !== null && index >= 0) {
       closeTab(shownIn, index);
       await synchronize();
+      if (vaultVisit() !== visit) return;
       view.drawSave();
     }
     if (panesWithDoc(doc).length > 0 || cardEditors.holds(doc)) return;
@@ -270,6 +293,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
   if (panesWithDoc(target).length === 0 && !cardEditors.holds(target)) {
     behindHeld((l) => openIn(paneState(paneId, l) ? paneId : l.focus, target, l));
     await synchronize();
+    if (vaultVisit() !== visit) return;
     view.drawSave();
   } else if (shownIn === null) {
     // Qualcuno l'ha riaperta intanto, senza che la domanda la rimettesse:
@@ -284,6 +308,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
     try {
       await documentSessions.flush(target);
     } catch (error) {
+      if (vaultVisit() !== visit) return;
       // Il salvataggio non è nemmeno partito: la persona lo deve sapere, con
       // l'avviso di sempre e il suo «Riprova».
       // A schermo, con la riga del foglio già lì, lo dice lei (UX-039): il
@@ -300,6 +325,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
         run: saveNow,
       }));
     }
+    if (vaultVisit() !== visit) return;
     drawPaneConflict(target);
     view.drawSave();
   }

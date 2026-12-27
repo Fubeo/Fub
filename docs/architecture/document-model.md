@@ -242,23 +242,22 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   scritta) restituisce `unsaved` e **la sessione resta aperta**: è l'unica
   copia del lavoro, e nessun chiamante la chiude da sé.
 - **Una linguetta o un riquadro che si chiude.** Il controller passa da
-  `dismissIfUnwatched`: davanti a `unsaved` chiede con il dialogo
-  `document.close_unsaved` se scartare le modifiche o tenere la nota, e senza
-  una risposta esplicita la nota torna aperta dov'era. Mentre chiede, la
-  linguetta torna al suo posto, attiva e segnata come non salvata
-  (`restoreClosedDoc` in `state/layout.ts`): chi legge vede di che nota si
-  parla. «Tienila aperta» la lascia lì com'era, «Scarta» la chiude. Un fatto nuovo ritira
-  la domanda (il segnale di ritiro di `platform/confirm`) col suo motivo: un
-  cambio da fuori la chiude come «Tienila aperta», e il salvataggio tentato
-  subito trova il disco cambiato e mostra la barra del conflitto (se non
-  parte, lo dice l'avviso del salvataggio fallito); una lettura del disco
-  fallita, un'eco tardiva o una rilettura che non cambia il testo la lasciano
-  chiedere; una
-  rinomina da fuori riapre la nota col nome nuovo; un'eliminazione da fuori
-  non riapre niente, perché il testo è già nell'avviso con «Ricrea»; una
-  seconda domanda sulla stessa nota prende il posto della prima, che non fa
-  niente. Chiusa con Ctrl+W mentre si scriveva, la nota che torna riprende il
-  fuoco nel testo.
+  `dismissIfUnwatched`: con `unsaved` la sessione resta aperta e il dialogo
+  `document.close_unsaved` chiede se scartare o tenere la nota. Mentre chiede,
+  la nota torna dov'era, attiva e segnata non salvata (`restoreClosedDoc` in
+  `state/layout.ts`), e senza risposta esplicita resta lì; «Tienila aperta» la
+  lascia com'era, «Scarta» la chiude. Un fatto nuovo ritira la domanda (segnale
+  di `platform/confirm`) col suo motivo: un cambio da fuori la chiude come
+  «Tienila aperta», e il salvataggio tentato subito trova il disco cambiato e
+  mostra la barra del conflitto (se non parte, lo dice l'avviso del salvataggio
+  fallito); lettura del disco fallita, eco tardiva o rilettura che non cambia
+  il testo la lasciano chiedere; una rinomina da fuori riapre la nota col nome
+  nuovo; un'eliminazione da fuori non riapre niente (il testo è già nell'avviso
+  con «Ricrea»); una seconda domanda sulla stessa nota sostituisce la prima,
+  che non fa niente. Cambio di vault o smontaggio della pagina ritirano la
+  domanda, che non chiude, apre, scarta né scrive: il testo non salvato resta
+  alla chiusura delle sessioni, che tiene la bozza o nomina la nota. Chiusa con
+  Ctrl+W mentre si scriveva, la nota che torna riprende il fuoco nel testo.
 - **Uno spazio di lavoro che toglie la nota, una finestra del documento che si
   chiude, un'apertura che finisce con la linguetta già chiusa.** Questi
   rilasci (`state/shell-layout.ts`, `state/document-bridge.ts`, il `finally`
