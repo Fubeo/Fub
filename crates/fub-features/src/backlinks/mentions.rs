@@ -76,6 +76,8 @@ impl Prose {
         for block in &model.body {
             walk_block(block, &mut leaves, &mut cells, &mut excluded);
         }
+        // L'id di un blocco (`^riunione`) è il suo nome, non una parola della frase.
+        excluded.extend(model.anchors.iter().map(|anchor| anchor.marker));
         leaves.extend(&cells);
         let mut ranges = Vec::new();
         for leaf in leaves {
@@ -536,6 +538,18 @@ mod tests {
         let source = "---\naliases: [Alfa]\n---\n#Alfa e $Alfa$ e Alfa\n";
         let at = source.rfind("Alfa").unwrap();
         assert_eq!(found(source, "Alfa"), [format!("{at}:Alfa")]);
+    }
+
+    /// L'id di un blocco è il nome con cui altre note lo citano: collegarlo lo
+    /// toglierebbe, e i collegamenti al blocco non porterebbero più lì.
+    #[test]
+    fn the_id_of_a_block_is_not_a_mention() {
+        let source = "Parlato alla riunione. ^riunione\n\n- la riunione ^riunione\n";
+        let at = source.rfind("riunione ^").unwrap();
+        assert_eq!(
+            found(source, "riunione"),
+            ["13:riunione".to_owned(), format!("{at}:riunione")]
+        );
     }
 
     /// Le liste, le citazioni e le tabelle sono prosa.
