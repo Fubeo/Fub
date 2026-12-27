@@ -459,7 +459,9 @@ export function mountExplorer(lifetime: Lifetime): void {
     renderFileList();
     // Lo spazio selezionato può essere sparito tornando a una radice mai
     // caricata: si chiede una volta sola, insieme a eventuali appuntate nuove.
-    const missingRoot = !view.folders.has(state.activeSpace ?? "") && openVaultRoot() !== undefined && treeOfOpenVault();
+    // Con l'albero ancora vuoto la chiede già l'apertura del vault.
+    const missingRoot = view.folders.size > 0 && !view.folders.has(state.activeSpace ?? "")
+      && openVaultRoot() !== undefined && treeOfOpenVault();
     if (missingRoot || state.meta.pinned.some((id) => !view.existing.has(id))) void refreshFromKernel(missingRoot);
   }));
   followNoteIcons(fileListEl, lifetime, renderFileList);
