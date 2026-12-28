@@ -449,6 +449,8 @@ fn arrays_do_not_spill_in_tables() {
         filter: vec![],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     t.set("C4", "=SEQUENCE(2)");
     t.set("E1", "=SEQUENCE(4)");
@@ -1010,6 +1012,7 @@ fn subtotal_skips_filtered_rows() {
             formula: None,
             unique_name: None,
             xml: None,
+            formats: Default::default(),
         }],
         style: String::new(),
         banded_rows: false,
@@ -1020,6 +1023,8 @@ fn subtotal_skips_filtered_rows() {
         filter: crit(),
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     sh.autofilter = Some(AutoFilter { range: gridcraft_core::RangeRef::parse("C1:C7").unwrap(), criteria: crit() });
     // Rows 3 and 5 are filtered out; row 9 (outside both filters) is hidden by hand.

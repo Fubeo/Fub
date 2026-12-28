@@ -33,12 +33,12 @@ L'interfaccia (`ui-egui`) e il server MCP (`mcp`) non sono copiati.
 | `crates/formula/` | `crates/formula/` | nessuna |
 | `crates/functions/` | `crates/functions/` | nessuna |
 | `crates/numfmt/` | `crates/numfmt/` | nessuna |
-| `crates/model/` | `crates/model/` | `0005` (`src/sheet.rs`, `src/preserved.rs`); `0007` (`src/cell.rs`, `src/lib.rs`, `src/preserved.rs`, `src/sheet.rs`, `src/style.rs`) |
-| `crates/calc/` | `crates/calc/` | nessuna |
-| `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); `0015` (`src/sheet_write.rs`, `src/styles.rs`); i test di `src/tests/` di ciascuna |
+| `crates/model/` | `crates/model/` | `0005` (`src/sheet.rs`, `src/preserved.rs`); `0007` (`src/cell.rs`, `src/lib.rs`, `src/preserved.rs`, `src/sheet.rs`, `src/style.rs`); `0018` (`src/features.rs`) |
+| `crates/calc/` | `crates/calc/` | `0018` (`src/tests.rs`) |
+| `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); `0015` (`src/sheet_write.rs`, `src/styles.rs`); `0018` (`src/sheet_read.rs`, `src/sheet_write.rs`); i test di `src/tests/` di ciascuna |
 | `crates/chart/` | `crates/chart/` | nessuna |
 | `crates/pdf/` | `crates/pdf/` | nessuna |
-| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012` e `0013` |
+| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `0018` (`src/cmd/` extra, forecast, insert e sheet); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012` e `0013` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | nessuna |
 
@@ -198,6 +198,15 @@ Le patch di `patches/`, una per ragione:
   l'attributo `name` di `<tableStyleInfo>` manca quando lo stile manca. In
   `xlsx/src/tests/source_forms.rs` i test lo dicono. Gli stili delle
   sezioni (slicer), nell'`extLst` degli stili, restano fuori.
+- `0018-formati-delle-tabelle`: una cartella riscritta perdeva i formati che
+  una tabella e le sue colonne tengono per intestazione, dati e totali
+  (`headerRowDxfId`, `dataDxfId`, `dataCellStyle`…), il commento, il testo
+  alternativo, e ciò che una riga dei totali nascosta conteneva. In
+  `model/src/features.rs` la tabella e la colonna portano i formati, che
+  così seguono la colonna quando si sposta; `xlsx/src/sheet_read.rs` li
+  legge e `xlsx/src/sheet_write.rs` li riscrive, rinumerati con gli altri
+  `dxf`. Una colonna inserita non ne ha. In `xlsx/src/tests/source_forms.rs`
+  i test lo dicono.
 
 ### Le patch per tipo
 
@@ -229,12 +238,13 @@ Ogni patch ha un tipo, che dice quando può uscire dalla pila:
 | `0012-formule-come-testo` | UPSTREAM-BUGFIX | `commands.rs`: `negli_appunti_un_testo_che_sembra_una_formula_resta_testo` (`fub.copyHtml`); il salvataggio CSV non è servito da Fub | da proporre | quando l'upstream scrive come testo i campi che sembrano formule |
 | `0013-sostituire-una-sola-cella` | UPSTREAM-BUGFIX | `commands.rs`: `sostituire_una_volta_nella_cartella_tocca_solo_la_cella_attiva` | da proporre | quando `all: false` si ferma alla cella attiva |
 | `0015-stili-delle-tabelle` | UPSTREAM-BUGFIX | `corpus.rs`: `ogni_cartella_del_corpus_ha_la_sua_classe` (la cartella `stili-di-tabella-e-tavolozza`, che senza la patch diventa preservabile) | da proporre | quando lo scrittore tiene `<tableStyles>` e `<colors>` |
+| `0018-formati-delle-tabelle` | UPSTREAM-BUGFIX | `corpus.rs`: `ogni_cartella_del_corpus_ha_la_sua_classe` (la cartella `tabella-con-formati`, che senza la patch diventa preservabile) | da proporre | quando lo scrittore tiene i formati delle tabelle |
 
 Senza `0005` o `0009` `fub-format-xlsx` non compila, e senza `0008` o
 `0010` il test della tabella fallisce: lo si è provato togliendo ciascuna
 dalla pila. `0003`, `0004`, `0006` e `0007` non si tolgono da sole, perché
 le patch che le seguono ne hanno il contesto: `0006` chiede `0004` (soltanto
-nei test), `0007` chiede `0003` e `0006`, `0008` e `0015` chiedono `0007`. Le altre si
+nei test), `0007` chiede `0003` e `0006`, `0008` e `0015` chiedono `0007`, `0018` chiede `0015`. Le altre si
 applicano da sole su `v0.11.1`.
 
 Le patch da proporre non sono ancora issue né PR dell'upstream: aprirle è
