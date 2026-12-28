@@ -278,10 +278,88 @@ describe("CanvasEngine: il testo di una scheda", () => {
     expect(host.querySelector(".canvas-text-editor")).toBe(input);
     await Promise.resolve();
     expect(changes).toHaveLength(1);
+    expect(host.querySelector(".canvas-intake-error")).toBeNull();
     const after = readCanvas(engine.getDoc());
     expect(after.nodes[0]).toMatchObject({ x: 112, text: "Mentre scrivo" });
     expect(after.nodes[1].x).toBe(500);
     expect(applyOperation(JSON.stringify(remote), changes[0].operation)).toBe(engine.getDoc());
+    engine.destroy();
+  });
+
+  it("un cambio da fuori col campo aperto e fermo: il campo prende il testo nuovo", () => {
+    vi.useFakeTimers();
+    const { engine, host, changes } = mounted();
+    const input = openField(host, "t");
+    const remote = JSON.parse(canvasSource()) as { nodes: Array<Record<string, unknown>> };
+    remote.nodes[0].text = "Da fuori";
+    engine.syncDoc({ text: JSON.stringify(remote), operation: null });
+    expect(host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")).toBe(input);
+    expect(input.value).toBe("Da fuori");
+    expect(changes).toHaveLength(0);
+    type(input, "Da fuori!");
+    vi.advanceTimersByTime(CARD_PAUSE_MS);
+    expect(changes).toHaveLength(1);
+    expect(cardText(engine)).toBe("Da fuori!");
+    engine.destroy();
+  });
+
+  it("un cambio da fuori con l'editor delle note aperto e fermo: si smonta e si riapre sul testo nuovo", async () => {
+    vi.useFakeTimers();
+    const { port, opened, calls } = textPort();
+    const { engine, host, changes } = mounted(canvasSource(), withTextPort(port));
+    await openLive(host);
+    expect(opened).toHaveLength(1);
+    const remote = JSON.parse(canvasSource()) as { nodes: Array<Record<string, unknown>> };
+    remote.nodes[0].text = "Da fuori";
+    engine.syncDoc({ text: JSON.stringify(remote), operation: null });
+    await settle();
+    expect(opened[0]!.destroyed).toBe(true);
+    expect(opened).toHaveLength(2);
+    expect(opened[1]!.text).toBe("Da fuori");
+    expect(opened[1]!.destroyed).toBe(false);
+    expect(calls).toEqual(["vedi [[Altra]] e #tag", "Da fuori"]);
+    expect(changes).toHaveLength(0);
+    opened[1]!.typed("Da fuori!");
+    vi.advanceTimersByTime(CARD_PAUSE_MS);
+    expect(changes).toHaveLength(1);
+    expect(cardText(engine)).toBe("Da fuori!");
+    engine.destroy();
+  });
+
+  it("cambiata altrove mentre si scrive: resta il mio testo, l'avviso lo dice e un annulla rimette l'altro", async () => {
+    vi.useFakeTimers();
+    const { engine, host, changes } = mounted();
+    const input = openField(host, "t");
+    type(input, "Mio");
+    const remote = JSON.parse(canvasSource()) as { nodes: Array<Record<string, unknown>> };
+    remote.nodes[0].text = "Suo";
+    engine.syncDoc({ text: JSON.stringify(remote), operation: null });
+    await Promise.resolve();
+    expect(changes).toHaveLength(1);
+    expect(cardText(engine)).toBe("Mio");
+    expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.card_overrode"));
+    input.dispatchEvent(new FocusEvent("blur"));
+    expect(engine.undo()).toBe(true);
+    expect(cardText(engine)).toBe("Suo");
+    engine.destroy();
+  });
+
+  it("cambiata altrove mentre si scrive e si continua prima del commit: l'avviso compare lo stesso", async () => {
+    vi.useFakeTimers();
+    const { engine, host, changes } = mounted();
+    const input = openField(host, "t");
+    type(input, "Mio");
+    const remote = JSON.parse(canvasSource()) as { nodes: Array<Record<string, unknown>> };
+    remote.nodes[0].text = "Suo";
+    engine.syncDoc({ text: JSON.stringify(remote), operation: null });
+    type(input, "Mio 2");
+    await Promise.resolve();
+    expect(changes).toHaveLength(1);
+    expect(cardText(engine)).toBe("Mio 2");
+    expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.card_overrode"));
+    input.dispatchEvent(new FocusEvent("blur"));
+    expect(engine.undo()).toBe(true);
+    expect(cardText(engine)).toBe("Suo");
     engine.destroy();
   });
 
