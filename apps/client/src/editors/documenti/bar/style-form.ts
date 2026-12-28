@@ -30,6 +30,16 @@ export interface StyleSave {
   readonly name: string | null;
   /** Il nome come lo vede la persona, per l'avviso. */
   readonly shown: string;
+  /**
+   * L'aspetto: di uno stile che c'è solo ciò che è cambiato nel modulo, così
+   * quello che eredita, o che il modulo non sa mostrare, resta com'è.
+   */
+  readonly look: Partial<StyleLook>;
+  /** Lo stile del paragrafo dopo; quello stesso per «Lo stesso». Assente: non è cambiato. */
+  readonly next?: string | null;
+}
+
+export interface StyleLook {
   readonly font: string;
   readonly size: number;
   readonly bold: boolean;
@@ -40,9 +50,9 @@ export interface StyleSave {
   readonly spaceBefore: number;
   readonly spaceAfter: number;
   readonly lineSpacing: number;
-  /** Lo stile del paragrafo dopo; quello stesso per «Lo stesso». */
-  readonly next: string | null;
 }
+
+const LOOK_KEYS = ["font", "size", "bold", "italic", "caps", "color", "spaceBefore", "spaceAfter", "lineSpacing"] as const satisfies readonly (keyof StyleLook)[];
 
 /** Come appare il testo sotto il cursore: il vestito di «Aggiorna dal testo scelto». */
 export interface TextLook {
@@ -131,7 +141,8 @@ interface Draft {
   color: string;
   spaceBefore: number;
   spaceAfter: number;
-  lineSpacing: number;
+  /** `null`: un'interlinea in punti, che il modulo non sa scrivere. */
+  lineSpacing: number | null;
   next: string;
 }
 
@@ -184,12 +195,13 @@ export function openStyleForm(anchor: HTMLElement, style: DocStyleEntry | null, 
     color: (src.color ?? "").replace("#", "").toUpperCase(),
     spaceBefore: Math.round(src.spaceBefore ?? 0),
     spaceAfter: Math.round(src.spaceAfter ?? 0),
-    lineSpacing: src.lineSpacing ?? 1,
+    lineSpacing: src.lineSpacing === undefined ? 1 : src.lineSpacing,
     next: style?.next && style.next !== style.id ? style.next : "",
   };
   const colors: [hex: string, name: string][] = [["", t("stl.auto")], ...OF_INK.slice(0, 9).map(([n, c]): [string, string] => [c.replace("#", "").toUpperCase(), n])];
   if (v.color && !colors.some(([c]) => c === v.color)) colors.push([v.color, t("stl.ownColor")]);
-  const spacings = [...new Set([...DX_SPACINGS, v.lineSpacing])].sort((x, y) => x - y);
+  const start: Readonly<Draft> = { ...v };
+  const spacings = [...new Set([...DX_SPACINGS, ...(v.lineSpacing === null ? [] : [v.lineSpacing])])].sort((x, y) => x - y);
   const others = gallery(o.styles).filter((st) => st.id !== style?.id);
   // Lo stile successivo fuori dalla galleria resta scelto, col suo nome o col suo id.
   if (v.next && !others.some((st) => st.id === v.next)) {
@@ -260,8 +272,9 @@ export function openStyleForm(anchor: HTMLElement, style: DocStyleEntry | null, 
 
       const line = el("select", "dx-sel");
       line.dataset.v = "ls";
+      if (v.lineSpacing === null) line.append(option("", t("stl.linePoints"), true));
       for (const x of spacings) line.append(option(String(x), String(x).replace(".", ","), x === v.lineSpacing));
-      line.value = String(v.lineSpacing);
+      line.value = String(v.lineSpacing ?? "");
       const spaceRow = el("div", "dx-stf-row");
       spaceRow.append(
         labelled(t("stl.before"), numberField("sb", v.spaceBefore, 0, 200, "1"), "dx-stf-n"),
@@ -294,15 +307,18 @@ export function openStyleForm(anchor: HTMLElement, style: DocStyleEntry | null, 
         pv.style.setProperty("--sb", String(clamp(v.spaceBefore, 0, 18)));
         pv.style.setProperty("--sa", String(clamp(v.spaceAfter, 0, 18)));
       };
-      const num = (k: string, fallback: number, lo: number, hi: number): number =>
-        clamp(Number(field<HTMLInputElement>(k).value) || fallback, lo, hi);
+      // Un valore del documento fuori dai limiti del campo resta finché non lo si cambia.
+      const num = (k: string, was: number, fallback: number, lo: number, hi: number): number => {
+        const { value } = field<HTMLInputElement>(k);
+        return value === String(was) ? was : clamp(Number(value) || fallback, lo, hi);
+      };
       const read = (): void => {
         v.name = name.value.trim();
         v.font = font.value;
-        v.size = num("z", 11, 6, 96);
-        v.spaceBefore = num("sb", 0, 0, 200);
-        v.spaceAfter = num("sa", 0, 0, 200);
-        v.lineSpacing = Number(line.value) || 1;
+        v.size = num("z", v.size, 11, 6, 96);
+        v.spaceBefore = num("sb", v.spaceBefore, 0, 0, 200);
+        v.spaceAfter = num("sa", v.spaceAfter, 0, 0, 200);
+        v.lineSpacing = line.value === "" ? null : Number(line.value) || 1;
         v.next = next.value;
         paint();
       };
@@ -322,23 +338,24 @@ export function openStyleForm(anchor: HTMLElement, style: DocStyleEntry | null, 
         const wanted = v.name || t("stl.defaultName");
         const taken = (n: string): boolean =>
           o.styles.some((st) => st.id !== style?.id && (st.name.toLowerCase() === n.toLowerCase() || styleLabel(st.name).toLowerCase() === n.toLowerCase()));
+        // «Nuovo» porta tutto l'aspetto, ma non un'interlinea in punti.
+        const look: Partial<StyleLook> = Object.fromEntries(
+          LOOK_KEYS.filter((key) => v[key] !== null && (!style || v[key] !== start[key])).map((key) => [key, v[key]]),
+        );
         let final = wanted;
         for (let n = 2; taken(final); n++) final = `${wanted} ${n}`;
         officePopOff();
+        const renamed = !style || final !== shownName;
+        if (!renamed && Object.keys(look).length === 0 && v.next === start.next) {
+          o.back();
+          return;
+        }
         o.save({
           id: style?.id ?? null,
-          name: style && final === shownName ? null : final,
+          name: renamed ? final : null,
           shown: final,
-          font: v.font,
-          size: v.size,
-          bold: v.bold,
-          italic: v.italic,
-          caps: v.caps,
-          color: v.color,
-          spaceBefore: v.spaceBefore,
-          spaceAfter: v.spaceAfter,
-          lineSpacing: v.lineSpacing,
-          next: v.next || style?.id || null,
+          look,
+          ...(style && v.next === start.next ? {} : { next: v.next || style?.id || null }),
         });
       };
 
