@@ -60,6 +60,22 @@ describe("l'àncora di un tratto", () => {
     expect(slice(text, "#^c")).toBe("Corpo ^c");
   });
 
+  it("i trattini sotto il seguito di una voce o di una citazione sono un filetto", () => {
+    for (const block of [
+      "- voce\n  seguito\n---",
+      "- voce\nseguito\n---",
+      "1. voce\n\n   altro paragrafo\n---",
+      "- voce\n  - sotto\n\n  altro paragrafo\n---",
+      "> detto\nseguito\n---",
+    ]) {
+      const text = `## A\n\n${block}\n\nFine.\n`;
+      expect(slice(text, "#A"), block).toBe(text.trimEnd());
+    }
+    // Un paragrafo dopo l'elenco, fuori da lui, resta un titolo.
+    expect(slice("- voce\n\nTitolo\n---\n\nCorpo.\n", "#Titolo")).toBe("Titolo\n---\n\nCorpo.");
+    expect(slice("- voce\n\nTesto.\n\n  Titolo\n---\n\nCorpo.\n", "#Titolo")).toBe("  Titolo\n---\n\nCorpo.");
+  });
+
   it("tre apici con altri apici sulla riga sono codice nel testo, non un recinto", () => {
     const text = "```foo``` nel testo.\n\n## B\n\nCorpo. ^b\n";
     expect(slice(text, "#B")).toBe("## B\n\nCorpo. ^b");
