@@ -299,6 +299,16 @@ describe("due sfumature che si vedono uguali", () => {
     expect(sameGradient(a, gradientOfElem(linear({ x1: "0", x2: "1", spreadMethod: "repeat" }))!, BOX)).toBe(false);
   });
 
+  it("non lo sono se cambia solo ciò che sta fra i capi, che agli angoli non si vede", () => {
+    const from = (x1: string, x2: string, spreadMethod = "pad") => gradientOfElem(linear({ x1, x2, spreadMethod }))!;
+    expect(sameGradient(from("0.2", "0.8"), from("0.4", "0.6"), BOX)).toBe(false);
+    expect(sameGradient(from("0", "0.5", "repeat"), from("0", "1", "repeat"), BOX)).toBe(false);
+    expect(sameGradient(from("0.2", "0.8"), from("0.2", "0.8"), BOX)).toBe(true);
+    // Il riquadro sta tutto oltre lo stesso capo: un colore solo.
+    expect(sameGradient(from("-2", "-1"), from("-3", "-0.5"), BOX)).toBe(true);
+    expect(sameGradient(from("-2", "-1", "repeat"), from("-3", "-0.5", "repeat"), BOX)).toBe(false);
+  });
+
   it("un'altra risorsa è la stessa a meno degli id", () => {
     const pattern = (id: string, fill: string): Elem => ({ tag: "pattern", attrs: { id, width: "4", height: "4" }, children: [{ tag: "rect", attrs: { id: `${id}r`, width: "2", height: "2", fill } }] });
     expect(sameResource(pattern("ra", "#000000"), pattern("rb", "#000000"))).toBe(true);

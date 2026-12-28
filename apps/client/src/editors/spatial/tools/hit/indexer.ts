@@ -1101,7 +1101,8 @@ function equalStyle(a: Style, b: Style): boolean {
       && a.anchor === b.anchor
       && a.family === b.family
       && a.weight === b.weight
-      && a.color === b.color)
+      && a.color === b.color
+      && a.evenodd === b.evenodd)
   );
 }
 
