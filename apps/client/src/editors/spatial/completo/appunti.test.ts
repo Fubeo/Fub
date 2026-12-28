@@ -182,6 +182,21 @@ describe("incolla e l'impronta", () => {
     expect(chiamate[0]!.value).toEqual({ svg: ALTRO_SVG });
   });
 
+  it("un SVG che il motore non prende non incolla gli oggetti della copia di prima, e lo dice", async () => {
+    const { motore, ids } = motoreFinto({
+      ...RISPOSTE_COPIA,
+      "disegno.clipboard.importSvg": { refused: "unsupported" },
+      "disegno.clipboard.conflicts": { reading: { swatches: [] } },
+      "disegno.edit.paste": { ops: "[]" },
+    });
+    const { appunti, dipendenze } = creaCon(motore);
+    await appunti.copia("copy");
+    await appunti.incolla(letturaDi(ALTRO_SVG));
+    expect(ids()).toContain("disegno.clipboard.importSvg");
+    expect(ids()).not.toContain("disegno.edit.paste");
+    expect(vi.mocked(dipendenze.applica)).toHaveBeenLastCalledWith(expect.objectContaining({ refused: "unsupported" }), t("draw.paste"));
+  });
+
   it("dopo un SVG importato, lo stesso SVG non si importa di nuovo", async () => {
     const { motore, ids } = motoreFinto({
       "disegno.clipboard.importSvg": { reading: { count: 1 } },
@@ -336,6 +351,19 @@ describe("cancella cronologia", () => {
     expect(cronologiaDi(motore)).toBe(svuota);
     ritira();
     expect(cronologiaDi(motore)).toBeNull();
+  });
+
+  it("se il motore non la cancella, i passi restano e lo si dice", async () => {
+    const { motore } = motoreFinto({ "disegno.edit.clearHistory": { refused: "unsupported" } });
+    const svuota = vi.fn();
+    const ritira = registraCronologia(motore, svuota);
+    const { appunti, dipendenze } = creaCon(motore);
+    finestraConRisposta(true);
+    await appunti.cancellaCronologia();
+    expect(svuota).not.toHaveBeenCalled();
+    expect(vi.mocked(dipendenze.annuncia)).not.toHaveBeenCalledWith(t("draw.clear_history.done"));
+    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ refused: "unsupported" }), t("draw.clear_history.ok"));
+    ritira();
   });
 
   it("la conferma dice che si svuota la cronologia della superficie, non le versioni", async () => {

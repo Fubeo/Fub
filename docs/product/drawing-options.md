@@ -29,7 +29,8 @@ Nello spazio **Semplice** la fila raccoglie, da sinistra a destra:
 - **quattro colori rapidi** e il pulsante **Altri colori** (`+`), che apre la
   scheda dei [colori](drawing-colors.md);
 - il pulsante dello **spessore**, che apre la scheda con l'anteprima a grandezza
-  reale, l'unità e i propri spessori preferiti;
+  reale, l'unità e i propri spessori preferiti; vale ogni misura da 0,25 a 200
+  pixel;
 - le opzioni proprie dello strumento:
   - con **Penna** ed **Evidenziatore**, la **Levigatura** (*Poca*, *Media*,
     *Molta*);

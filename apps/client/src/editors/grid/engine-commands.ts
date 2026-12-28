@@ -442,10 +442,19 @@ export const commandsMethods = {
     const opening = adopted && !this._editing ? cellToOpen(outcome.result) : null;
     if (opening && current()) this._openAsked(opening.text);
     if (emptyEdit(outcome.commit.edit)) {
+      if (last && command.id === "object.move") this._placed = null;
+      if (command.id === "data.filterBy") this._filterRead();
       this._showView(this._sheet().id, false);
       return true;
     }
     await this._refreshBytes(state, epoch);
+    if (command.id === "data.filterBy") this._filterRead();
+    // Un oggetto già al bordo non si è mosso: il posto mostrato in anticipo
+    // non ha un cambio che lo tolga, e allo zoom resterebbe fermo.
+    if (last && command.id === "object.move" && this._placed && current()) {
+      this._placed = null;
+      this._render();
+    }
     if (last && current() && FLASHING.has(command.id)) this._flashSelection(outcome.selection);
     if (inserted && current() && settled === this._moves && this._objectByKey(inserted)) this._selectObject(inserted);
     return true;

@@ -21,7 +21,7 @@ export interface TrayEngine {
   book(): GridBook | null;
   hiddenSheets(): readonly { readonly id: string; readonly name: string }[];
   viewportSize(): { width: number; height: number };
-  selection(): { readonly focus: { readonly row: number; readonly column: number }; readonly anchor?: { readonly row: number; readonly column: number } };
+  selection(): { readonly focus: { readonly row: number; readonly column: number }; readonly anchor?: { readonly row: number; readonly column: number }; readonly active?: { readonly row: number; readonly column: number } };
   /// La cella attiva ha un commento (il menu del vassoio dice «Apri il commento»).
   activeComment?(): boolean;
   /// L'oggetto selezionato sul foglio, o `null` se la selezione è di celle.

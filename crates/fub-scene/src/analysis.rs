@@ -14,14 +14,14 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::accessibility::Legibility;
+use crate::accessibility::{Legibility, PaperColors};
 use crate::classify::{board_box, Role, Stroke};
 use crate::diagnostics::{Code, Diagnostic};
 use crate::geometry::{parse_path, rect_path, Bounds, BoundsBuilder, Matrix};
 use crate::text::{Span, Utf16Map};
 use crate::values::{
-    href, href_id, is_javascript, keyword, length, non_negative_length, opacity, paint,
-    paint_reference, points, transform, trim, url_text, wrap_width, Href, Paint, Rgb,
+    blend_style, href, href_id, is_javascript, keyword, length, non_negative_length, opacity,
+    paint, paint_reference, points, transform, trim, url_text, wrap_width, Href, Paint, Rgb,
 };
 use crate::xml::{Document, Element, Kind, NodeId, NS_FUB, NS_NONE, NS_SVG, NS_XHTML, NS_XLINK};
 use crate::Status;
@@ -266,6 +266,14 @@ impl<'s> Context<'s> {
         {
             context.effect = true;
         }
+        // Fuso con ciò che ha sotto, il suo colore non è quello che si vede.
+        if value("style")
+            .and_then(|style| blend_style(style, true))
+            .and_then(|style| style.blend)
+            .is_some_and(|mode| mode != "normal")
+        {
+            context.effect = true;
+        }
         context
     }
 
@@ -335,11 +343,13 @@ impl<'s> Context<'s> {
     /// non si sa, `Some(None)` se è `none`.
     pub fn fill_paint(&self) -> Option<Option<(Rgb, f64)>> {
         if self.effect {
-            return None;
+            return (self.opacity == 0.0).then_some(None);
         }
-        match (self.fill?, self.fill_opacity?) {
-            (Paint::Color(rgb), alpha) => Some(Some((rgb, alpha * self.opacity))),
-            (Paint::None, _) => Some(None),
+        match (self.fill, self.fill_opacity) {
+            (Some(Paint::None), _) => Some(None),
+            (Some(Paint::Color(rgb)), Some(alpha)) => Some(Some((rgb, alpha * self.opacity))),
+            // Un colore che non si sa, ma trasparente, non dipinge niente.
+            (_, alpha) => (self.opacity == 0.0 || alpha == Some(0.0)).then_some(None),
         }
     }
 }
@@ -420,8 +430,8 @@ pub(crate) struct Tally {
     counts: Counts,
     ink: InkTotals,
     bounds: BoundsBuilder,
-    /// Il colore della prima carta; dentro `None` se non si sa.
-    paper: Option<Option<Rgb>>,
+    /// Il colore di ogni carta e dove sta.
+    colors: PaperColors,
     /// I controlli su come il disegno si legge, da chiudere alla fine: la
     /// carta può venire dopo.
     legibility: Legibility,
@@ -515,14 +525,13 @@ impl Tally {
                 return;
             }
             Role::Paper => {
-                if self.paper.is_none() {
-                    self.paper = Some(paper_color(context));
-                }
                 let at = |name: &str| len(element, name).unwrap_or(0.0);
+                let rect = [at("x"), at("y"), at("width"), at("height")];
+                self.colors.add(rect, paper_color(context));
                 self.papers.push(Paper {
                     id: element.value(NS_NONE, "id").map(str::to_owned),
                     board: element.value(NS_FUB, "board").map(str::to_owned),
-                    rect: [at("x"), at("y"), at("width"), at("height")],
+                    rect,
                     span,
                 });
                 return;
@@ -674,9 +683,7 @@ impl Tally {
         } else {
             Tally::scope_boxes(self.scopes)
         };
-        // Senza carta il disegno sta sul bianco della superficie (§12).
-        self.legibility
-            .finish(self.paper.unwrap_or(Some(WHITE)), &boxes, diagnostics);
+        self.legibility.finish(&self.colors, &boxes, diagnostics);
         let mut bounds = self.bounds;
         for (symbol, m) in &self.instances {
             include_box(&mut bounds, boxes.get(symbol).copied().flatten(), m);
@@ -756,13 +763,10 @@ fn paper_color(context: &Context<'_>) -> Option<Rgb> {
     if context.hidden {
         return Some(WHITE);
     }
-    if context.effect {
-        return None;
-    }
-    match (context.fill?, context.fill_opacity?) {
-        (Paint::Color(rgb), alpha) => Some(over(rgb, alpha * context.opacity, WHITE)),
-        (Paint::None, _) => Some(WHITE),
-    }
+    Some(match context.fill_paint()? {
+        Some((rgb, alpha)) => over(rgb, alpha, WHITE),
+        None => WHITE,
+    })
 }
 
 /// `rgb` con opacità `alpha` composto su `under`, in sRGB come fanno i

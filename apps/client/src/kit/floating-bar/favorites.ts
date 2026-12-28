@@ -237,11 +237,11 @@ export function createFavoritesDock(opts: FavoritesDockOptions): FavoritesDockCo
       sync();
       return { added: false };
     }
-    const res = addFavoriteItem(store, id);
-    if (!res.ok) {
-      return { added: false, limitReached: res.reason === "limit" };
+    if (store.items.length >= MAX_FAV_ITEMS) {
+      return { added: false, limitReached: true };
     }
     opts.onMutate("add-fav");
+    addFavoriteItem(store, id);
     void hub.saveStore(store);
     sync();
     return { added: true };

@@ -17,7 +17,7 @@ sono.
 
 Sopra le righe ci sono i giorni mostrati, i due passi, il pulsante che torna
 al giorno corrente e lo zoom: **Settimane** (otto colonne di una settimana,
-dal giorno della lingua dell'interfaccia), **Mesi** (sei) e **Anni**
+dal primo giorno della settimana scelto nelle impostazioni), **Mesi** (sei) e **Anni**
 (quattro). Si apre col giorno corrente nella seconda colonna. La riga della
 scala dice le due proprietà («richiesta → consegna») e il nome di ogni
 colonna; una riga verticale dell'accento segna il giorno corrente, e la sua

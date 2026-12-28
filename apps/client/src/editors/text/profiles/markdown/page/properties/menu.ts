@@ -32,11 +32,19 @@ interface MenuItem {
 /// riga sta fra quelle in evidenza; `null` se lo sono tutte.
 export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HTMLElement, host: PropertyRowHost, life: Lifetime, featured: boolean | null = null): PopoverHandle {
   const own = openLifetime();
+  // Il valore che chi apre il menu ha davanti: «Togli» non toglie quello
+  // arrivato nel frattempo da un altro riquadro.
+  const expected = entryStamp(host.current(entry.key) ?? entry);
   const type = kind.declared ?? kind.kind;
   const close = () => popover.close();
+  // «Rinomina» prende il posto del menu: chiudendosi, il menu non dice che si è
+  // finito, o la testata si ridisegna sotto e porta via il nome a cui il
+  // riquadro si àncora.
+  let handedOver = false;
   const main = (): MenuItem[] => [
     { id: "head", label: `${entry.key} · ${typeName(type)}`, role: "heading" },
     { id: "rename", label: liveStrings.t("page.properties.rename"), icon: "pen", role: "menuitem", run: () => {
+      handedOver = true;
       close();
       openRenameDialog(entry, anchor, host, life);
     } },
@@ -50,7 +58,6 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     } }]),
     { id: "remove", label: liveStrings.t("page.properties.remove"), icon: "trash", role: "menuitem", danger: true, run: () => {
       close();
-      const expected = entryStamp(host.current(entry.key));
       if (host.remove) host.remove(entry.key, expected);
       else host.write(entry.key, null, expected);
     } },
@@ -164,7 +171,7 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     onClose: () => {
       own.close();
       anchor.setAttribute("aria-expanded", "false");
-      host.editing(false);
+      if (!handedOver) host.editing(false);
     },
   });
   anchor.setAttribute("aria-expanded", "true");

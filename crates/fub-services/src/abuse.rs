@@ -1,7 +1,7 @@
 //! # Controllo degli abusi davanti alle KDF (STR-04)
 //!
 //! Registrazione, login e gate password dei siti sono raggiungibili senza
-//! autenticazione e costano una PBKDF2 da 210 000 round. Senza un limite che
+//! autenticazione e costano una PBKDF2 intera. Senza un limite che
 //! chi chiama non sceglie, otto richieste concorrenti con nomi casuali
 //! tenevano occupati tutti i worker. Qui vivono i tre presìdi, tutti fuori dal
 //! lock dello stato:

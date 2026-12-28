@@ -456,6 +456,29 @@ describe("la chiusura della finestra", () => {
     stop();
   });
 
+  it("un campo che finisce proprio allo scadere del tempo non dice che nessuno ha risposto", async () => {
+    let text = "uno";
+    let saved = "";
+    let round = 0;
+    const stop = declareField({
+      name: () => "Nota",
+      holds: () => text !== saved,
+      text: () => text,
+      commit: async () => {
+        const mine = text;
+        await later(round++ === 0 ? 12_000 : RECORD_WAIT_MS - 12_000);
+        saved = mine;
+        if (round === 1) text = "due";
+      },
+    });
+    const closing = world.close!();
+    await vi.advanceTimersByTimeAsync(RECORD_WAIT_MS + 200);
+    expect(await closing).toBe(true);
+    expect(saved).toBe("due");
+    expect(notices).toEqual([]);
+    stop();
+  });
+
   it("un campo che dopo una scrittura riuscita tiene ancora lo stesso testo non si riscrive: si resta", async () => {
     const wrote: string[] = [];
     let text = "Archivio/Nuova";

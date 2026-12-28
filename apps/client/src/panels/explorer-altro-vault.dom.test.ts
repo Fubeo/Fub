@@ -63,10 +63,10 @@ async function quiet(): Promise<void> {
   for (let i = 0; i < 10; i += 1) await settle();
 }
 
-async function start(): Promise<FakeHost> {
+async function start(files: Record<string, string> = FILES): Promise<FakeHost> {
   vi.resetModules();
   const host: FakeHost = createFakeHost({
-    file: FILES,
+    file: files,
   });
   box.host = host;
   const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(rawHtml);
@@ -318,5 +318,76 @@ describe("un gesto del vault di prima non sposta i file di quello nuovo", () => 
     name();
     await Promise.all(going);
     expect(moved(host)).toEqual([]);
+  });
+});
+
+describe("le preferenze del vault e lo spazio tolto", () => {
+  it("al cambio di vault rilegge files.tree-show-annotations e mostra le annotazioni del PDF", async () => {
+    const host = await start({ ...FILES, "Doc.pdf": "%PDF", "Doc.pdf.fubann": "{}" });
+    expect(row("Doc.pdf")).not.toBeNull();
+    expect(row("Doc.pdf.fubann")).toBeNull();
+    const real = host.module.api.queryIndex;
+    vi.spyOn(host.module.api, "queryIndex").mockImplementation((async (query, vault) => {
+      if (query.kind === "settings") {
+        const on = vault === "/altro";
+        return {
+          kind: "settings",
+          value: [{ spec: { key: "files.tree-show-annotations", scope: "vault" }, value: on, source: on ? "vault" : "default" }],
+        } as never;
+      }
+      return real(query, vault);
+    }) as typeof real);
+    await openAnother(true);
+    (await import("../state/store")).emit("vault", "/altro");
+    await quiet();
+    expect(row("Doc.pdf.fubann")).not.toBeNull();
+  });
+
+  it("al cambio di vault rilegge files.legacy-folder-pages per X/X.md", async () => {
+    const host = await start({ ...FILES, "X/X.md": "# X\n" });
+    const folder = () => document.querySelector<HTMLElement>('#file-list li[data-path="X"]');
+    expect(folder()?.dataset.page).toBeUndefined();
+    const real = host.module.api.queryIndex;
+    vi.spyOn(host.module.api, "queryIndex").mockImplementation((async (query, vault) => {
+      if (query.kind === "settings") {
+        const on = vault === "/altro";
+        return {
+          kind: "settings",
+          value: [{ spec: { key: "files.legacy-folder-pages", scope: "vault" }, value: on, source: on ? "vault" : "default" }],
+        } as never;
+      }
+      return real(query, vault);
+    }) as typeof real);
+    await openAnother(true);
+    (await import("../state/store")).emit("vault", "/altro");
+    await quiet();
+    expect(folder()?.dataset.page).toBe("X/X.md");
+  });
+
+  it("se lo spazio selezionato sparisce su organization, ricarica la radice una sola volta", async () => {
+    const host = await start();
+    const { emit, state } = await import("../state/store");
+    state.meta.spaces = ["Progetti"];
+    state.activeSpace = "Progetti";
+    emit("documents");
+    await quiet();
+    expect(row("Progetti/Banco.md")).not.toBeNull();
+    expect(row("Benvenuto.md")).toBeNull();
+
+    const before = host.calls.length;
+    state.meta.spaces = [];
+    emit("organization");
+    await quiet();
+
+    const folderQueries = () => host.calls
+      .slice(before)
+      .filter((call) => call.gate === "queryIndex" && (call.args[0] as { kind?: string }).kind === "folders");
+    expect(row("Benvenuto.md")).not.toBeNull();
+    expect(row("Altra.md")).not.toBeNull();
+    expect(folderQueries()).toHaveLength(1);
+
+    emit("organization");
+    await quiet();
+    expect(folderQueries()).toHaveLength(1);
   });
 });

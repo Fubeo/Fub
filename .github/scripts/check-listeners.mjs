@@ -85,8 +85,8 @@ const ALLOWED_GLOBAL_FILES = new Set([
 /// che prima facevano sfuggire l'alias (revisione di GUARDIE-1).
 const GLOBAL_ALIAS = new RegExp(
   String.raw`(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*` +
-    String.raw`(?:(?:window|document|globalThis|self)(?:\s*\.\s*(?:body|documentElement|defaultView|visualViewport))?` +
-    String.raw`|[\w$.#]*\.\s*(?:ownerDocument|defaultView)(?:\s*\??\.\s*defaultView)?` +
+    String.raw`(?:(?:window|document|globalThis|self)(?:\s*\??\.\s*(?:body|documentElement|defaultView|visualViewport))?` +
+    String.raw`|[\w$.#?]*\.\s*(?:ownerDocument|defaultView)(?:\s*\??\.\s*defaultView)?` +
     String.raw`|(?:window\s*\.\s*)?matchMedia\s*\([^()]*\))` +
     String.raw`(?:\s*!(?!=))?(?:\s+as\s+[\w$.<>[\]|&\s]+?)?\s*[;,\n)]`,
   "g",
@@ -320,6 +320,8 @@ function selfTest() {
     ["un alias con l'asserzione non nulla (sfuggiva)", 'const vv = window.visualViewport!;\nvv.addEventListener("resize", f);', 1],
     ["un alias con `as` (sfuggiva)", 'const doc = el.ownerDocument as Document;\ndoc.addEventListener("x", f);', 1],
     ["un alias con `as` a un tipo generico (sfuggiva)", 'const w = el.ownerDocument.defaultView as Window | null;\nw?.addEventListener("x", f);', 1],
+    ["un alias con la catena opzionale (sfuggiva)", 'const doc = el?.ownerDocument;\ndoc?.addEventListener("x", f);', 1],
+    ["un alias della finestra con la catena opzionale (sfuggiva)", 'const vv = window?.visualViewport;\nvv?.addEventListener("resize", f);', 1],
     ["un timer che registra sulla Vita dell'oggetto", 'setTimeout(() => this.lifetime.listen(document, "x", f), 0);', 0],
     ["un timer che registra sulla Vita privata", 'setTimeout(() => this.#lifetime.listen(document, "x", f), 0);', 0],
     ["un timer che registra su una Vita con un altro nome", 'setTimeout(() => drag.listen(document, "x", f), 0);', 0],

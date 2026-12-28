@@ -433,15 +433,14 @@ fn apply(
                 .as_deref()
                 .map(str::trim)
                 .filter(|stem| !stem.is_empty());
-            let mut args = json!({});
-            if let Some(stem) = stem {
-                let folder = fub_abi::rules::folders::normalized(folder.as_deref().unwrap_or(""));
-                let name = match folder {
-                    "" => format!("{stem}.md"),
-                    folder => format!("{folder}/{stem}.md"),
-                };
-                args = json!({ "name": name });
-            }
+            let folder = fub_abi::rules::folders::normalized(folder.as_deref().unwrap_or(""));
+            // Una barra in coda è la cartella senza un nome: lo dà il comando.
+            let args = match (folder, stem) {
+                ("", None) => json!({}),
+                ("", Some(stem)) => json!({ "name": format!("{stem}.md") }),
+                (folder, None) => json!({ "name": format!("{folder}/") }),
+                (folder, Some(stem)) => json!({ "name": format!("{folder}/{stem}.md") }),
+            };
             registry("note.unique", args)
         }
         FubUri::Capture {

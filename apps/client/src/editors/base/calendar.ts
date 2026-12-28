@@ -7,7 +7,9 @@
 //
 // Il prototipo è `PLAN-ui/editor.html` (`.cal`, `.dow`, `.out`, `.d`,
 // `.today`, `.over`, `.ev`, riga 430; il passo «Bacheca e calendario»).
-import { plural, t } from "../../i18n/strings";
+import { onLanguage, plural, t } from "../../i18n/strings";
+import { firstWeekday } from "../../state/dates";
+import { on } from "../../state/store";
 import { iconEl } from "../../ui/icons";
 import type { BaseRow } from "./data";
 import { sameKey } from "./sort";
@@ -74,21 +76,31 @@ export function addDays(day: IsoDay, count: number): IsoDay {
   return isoOf(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
-/// Il primo giorno della settimana nella lingua (0 domenica … 6 sabato), dal
-/// browser (`Intl.Locale`) dove lo sa dire. Altrimenti il lunedì, tranne le
-/// lingue che cominciano di domenica in quasi tutti i loro paesi.
-export function firstWeekday(locale: string): number {
-  try {
-    const info = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay?: number };
-      weekInfo?: { firstDay?: number };
-    };
-    const firstDay = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay;
-    if (typeof firstDay === "number" && firstDay >= 1 && firstDay <= 7) return firstDay % 7;
-  } catch {
-    // Una lingua che Intl non conosce: il ripiego qui sotto.
-  }
-  return /^(en(-(us|ca|ph|in))?|ja|ko|he|pt-br|zh-tw|hi)$/i.test(locale) && !/^en-(gb|ie|au|nz)$/i.test(locale) ? 0 : 1;
+/// Il primo giorno della settimana (0 domenica … 6 sabato) di chi guarda: quello
+/// scelto nelle impostazioni o, senza scelta, quello del sistema.
+export function weekStart(): number {
+  return firstWeekday() % 7;
+}
+
+/// Chiama `run` quando cambiano la lingua o il primo giorno della settimana, le
+/// due cose da cui dipendono scritte e colonne di una Base.
+export function onBaseLocale(run: () => void): () => void {
+  let start = weekStart();
+  const offLanguage = onLanguage(() => {
+    start = weekStart();
+    run();
+  });
+  // «dates» parla anche della cartella delle note del giorno: lì non si
+  // ridisegna.
+  const offDates = on("dates", () => {
+    if (weekStart() === start) return;
+    start = weekStart();
+    run();
+  });
+  return () => {
+    offLanguage();
+    offDates();
+  };
 }
 
 /// Un giorno della griglia del mese.
@@ -190,8 +202,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
     else byDay.set(row.day, [row]);
   }
   const rowOf = new Map(input.rows.map((row) => [row.doc, row]));
-  const weekStart = firstWeekday(locale);
-  const weeks = monthWeeks(state.year, state.month, weekStart);
+  const weeks = monthWeeks(state.year, state.month, weekStart());
   const shown = weeks.flat();
   // Il fuoco su un giorno che il mese non mostra (un mese cambiato coi
   // pulsanti) torna al primo del mese, o a oggi se è di questo mese.

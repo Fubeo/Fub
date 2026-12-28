@@ -8,7 +8,7 @@ import { officePop, officePopOff } from "../../../kit/office-bar";
 import { tellRefusedComment } from "../comment-card";
 import { readResult } from "../dialogs/result";
 import { whenText } from "../riquadri/pannelli";
-import { ask, button, editing, give, node, toGrid, usable } from "./pop-comune";
+import { ask, button, editing, give, node, toGrid, usable, where } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings";
 
@@ -58,8 +58,12 @@ async function readComment(ctx: TrayContext, at?: string): Promise<Read | null> 
 /** Il riquadro del commento della cella attiva; non mentre si scrive una cella. */
 export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise<HTMLElement | null> {
   if (editing(ctx)) return null;
+  const cell = where(ctx);
   const first = await readComment(ctx);
   if (!first || ctx.life.closed || !anchor.isConnected) return null;
+  // Intanto si è andati altrove o si è cominciato a scrivere: il riquadro
+  // starebbe accanto a un'altra cella, o prenderebbe il fuoco a chi scrive.
+  if (editing(ctx) || where(ctx) !== cell) return null;
   const canNew = usable(ctx, NEW);
   if (!first.thread && !canNew) return null;
   const back = toGrid(ctx);

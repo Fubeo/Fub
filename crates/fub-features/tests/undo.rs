@@ -182,6 +182,45 @@ fn undo_a_replacement_puts_back_the_text_of_first() {
     assert_eq!(text(&ws, "b.md"), "un altro gatto\n");
 }
 
+/// Una nota che non si legge si nomina fra le saltate, e una nominata due
+/// volte si cambia una volta sola: le altre si sostituiscono lo stesso.
+#[test]
+fn a_replacement_goes_past_a_note_it_cannot_read() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    for doc in ["a.md", "b.md", "rotta.md"] {
+        ws.write_document(&DocId::new(doc), "un gatto\n", WriteBase::Dictated)
+            .expect("scrive");
+    }
+    // Un altro programma la riscrive in Latin-1.
+    std::fs::write(vault.root.join("rotta.md"), b"un gatto gi\xe0\n").expect("scrive");
+
+    for (find, replace, args) in [
+        ("gatto", "cane", serde_json::json!({})),
+        (
+            "cane",
+            "topo",
+            serde_json::json!({ "docs": ["a.md", "rotta.md", "a.md", "b.md"] }),
+        ),
+    ] {
+        let mut args = args;
+        args["find"] = find.into();
+        args["replace"] = replace.into();
+        let outcome = ws
+            .invoke_command(VAULT_REPLACE, args, InvokeMode::Apply, Actor::User)
+            .expect("le altre si sostituiscono");
+        assert_eq!(text(&ws, "a.md"), format!("un {replace}\n"));
+        assert_eq!(text(&ws, "b.md"), format!("un {replace}\n"));
+        let partial = outcome.partial.expect("dice quale non ha letto");
+        assert_eq!(partial.attempted, 3);
+        assert_eq!(partial.failures.len(), 1);
+        assert_eq!(
+            partial.failures[0].subject.as_ref().map(|d| d.as_str()),
+            Some("rotta.md")
+        );
+    }
+}
+
 #[test]
 fn a_macro_of_three_renames_and_a_entry_single() {
     // La stessa regola per cui è un `batch-ended` solo (decisione 0011): una

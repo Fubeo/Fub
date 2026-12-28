@@ -94,6 +94,7 @@ import {
   over,
   radii,
   textContent,
+  WHITE,
   type Context,
   type Role,
   type Stroke,
@@ -451,9 +452,9 @@ export class Legibility {
 
   /// Chiude i controlli: S009 per ogni oggetto che contrasta poco col suo
   /// fondo, S017 per ogni colore di codice confuso con un altro, poi S012 e
-  /// S013. `paper` è il colore della carta, `null` se non si sa; `boxes` il
+  /// S013. `papers` sono i colori delle carte; `boxes` il
   /// riquadro di ogni simbolo, nelle sue coordinate.
-  finish(paper: Rgb | null, boxes: ReadonlyMap<string, Bounds | null>, diagnostics: Diagnostic[]): void {
+  finish(papers: readonly PaperColor[], boxes: ReadonlyMap<string, Bounds | null>, diagnostics: Diagnostic[]): void {
     for (const [at, symbol, m] of this.instances) {
       const box = boxes.get(symbol) ?? null;
       if (box === null) continue;
@@ -465,7 +466,7 @@ export class Legibility {
     }
     const grid = new BoundsGrid(this.painted.map((painted) => painted.bounds));
     for (const check of this.checks) {
-      const backdrop = (p: Point): Rgb | null => this.backdrop(paper, check.under, p, grid);
+      const backdrop = (p: Point): Rgb | null => this.backdrop(paperAt(papers, p), check.under, p, grid);
       let worst: { readonly ratio: number; readonly measured: Contrast } | null = null;
       if (check.subject.kind === "pen") {
         const color = check.subject.color;
@@ -498,13 +499,13 @@ export class Legibility {
         this.contrasts.push(worst.measured);
       }
     }
-    this.confused(paper, diagnostics);
+    this.confused(papers, diagnostics);
     diagnostics.push(...this.found);
   }
 
   /// S017: i colori di codice che si distinguono da un altro soltanto per la
   /// tinta. Le aree si guardano in ordine di documento, come sono dipinte.
-  private confused(paper: Rgb | null, diagnostics: Diagnostic[]): void {
+  private confused(papers: readonly PaperColor[], diagnostics: Diagnostic[]): void {
     // I colori composti delle aree, in ordine di prima comparsa, con le loro
     // aree.
     const tints: Tint[] = [];
@@ -515,8 +516,12 @@ export class Legibility {
       // Una figura opaca ha il suo colore anche su una carta ignota.
       let color: Rgb;
       if (alpha >= 1) color = rgb;
-      else if (paper !== null) color = over(rgb, alpha, paper);
-      else continue;
+      else {
+        const { min, max } = painted.bounds;
+        const paper = paperAt(papers, [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2]);
+        if (paper === null) continue;
+        color = over(rgb, alpha, paper);
+      }
       const id = (color[0] << 16) | (color[1] << 8) | color[2];
       let tint = seen.get(id);
       if (tint === undefined) {
@@ -543,7 +548,7 @@ export class Legibility {
     }
   }
 
-  /// Il colore sotto il punto `p` della radice, con le prime `under` figure
+  /// Il colore sotto il punto `p` della radice, dove la carta è `paper`, con le prime `under` figure
   /// dipinte sopra la carta; `null` se non si sa. `grid` divide le figure
   /// per posto: si guardano soltanto quelle che possono coprire il punto,
   /// nello stesso ordine, e un disegno grande non costa il quadrato dei suoi
@@ -561,6 +566,24 @@ export class Legibility {
     }
     return color;
   }
+}
+
+/// Il colore di una carta, `null` se non si sa, e il rettangolo che copre:
+/// ogni tavola può avere la sua (formato della scena, tavole).
+export interface PaperColor {
+  readonly box: readonly [number, number, number, number];
+  readonly color: Rgb | null;
+}
+
+/// Il colore della carta sotto `p`: quella dipinta per ultima fra quelle che
+/// lo coprono, la prima del disegno se nessuna lo copre. Senza carte il
+/// disegno sta sul bianco della superficie (§12).
+function paperAt(papers: readonly PaperColor[], p: Point): Rgb | null {
+  for (let i = papers.length - 1; i >= 0; i--) {
+    const { box: [x, y, width, height], color } = papers[i]!;
+    if (p[0] >= x && p[0] <= x + width && p[1] >= y && p[1] <= y + height) return color;
+  }
+  return papers.length === 0 ? WHITE : papers[0]!.color;
 }
 
 /// Un colore come lo scrive il file: `#rrggbb`, in minuscolo.

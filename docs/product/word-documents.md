@@ -34,6 +34,8 @@ scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
 - **Gli stili.** Il campo «Stile» mostra ogni stile nel suo aspetto. In fondo
   all'elenco, «Modifica lo stile…» lo cambia in tutto il documento e «Nuovo
   stile dal testo scelto…» ne crea uno; un solo Annulla torna indietro.
+  Il modulo cambia solo ciò che si tocca: un'interlinea in punti si legge
+  «In punti» e resta com'è finché non se ne sceglie un'altra.
 - **La misura del carattere.** `Ctrl+]` ingrandisce il testo scelto e `Ctrl+[`
   lo riduce, un passo alla volta fra le misure dell'elenco. Se il testo ha
   misure diverse, ogni pezzo fa il suo passo. Sulla tastiera italiana si
@@ -60,9 +62,10 @@ scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
   Una riga o una colonna non si sposta se taglierebbe una cella unita: la voce
   resta spenta. Stanno anche nel menu del tasto destro, dove «Dividi» fa due
   colonne. In una tabella che va da destra a sinistra, destra e sinistra sono
-  quelle che si vedono. Con lo stesso documento in due riquadri, le celle
-  scelte in uno restano quelle mentre nell'altro si scrive, anche dentro di
-  loro, si cambia l'aspetto o si spostano le righe; se l'altro le toglie, le
+  quelle che si vedono. Con lo stesso documento in due riquadri, il cursore e
+  il testo scelto in uno restano sul loro testo mentre nell'altro si scrive, si
+  va a capo o si annulla. Le celle scelte in uno restano quelle mentre
+  nell'altro si scrive, anche dentro di loro, si cambia l'aspetto o si spostano le righe; se l'altro le toglie, le
   unisce, le divide o le separa, un avviso chiede di sceglierle di nuovo e non
   cambia niente.
 - **Trova e sostituisci** (`Ctrl+F`, `Ctrl+H`) parte dalla parola scelta e segna
@@ -184,7 +187,12 @@ come tali. Un `.doc` cifrato con una password non si apre.
   e chiede se tenere le proprie modifiche o quelle del disco.
 - **Il file sparisce da fuori** mentre lo si modificava: la scheda si chiude e il
   lavoro resta in una bozza; se l'ultima modifica non è arrivata in tempo,
-  l'avviso lo dice.
+  l'avviso lo dice. **Ricrea il documento**, nell'avviso, fa della bozza un
+  `.docx` nuovo dove stava l'originale; se quel nome è di nuovo occupato il file
+  prende ` (2)`, e quello che c'è non si tocca. Finché non si sceglie, Fub lo
+  offre a ogni apertura del vault; **Butta le modifiche** toglie la bozza, dopo
+  una conferma. Una bozza rovinata, o scritta da un Fub più nuovo, resta dov'è
+  e non si offre.
 - **Il motore si guasta**: il documento si riapre da solo dall'ultima bozza.
 
 ## Il formato si vede prima di aprire

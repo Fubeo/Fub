@@ -22,7 +22,7 @@ import { t } from "../i18n/strings";
 import { resolvedReference } from "../host/query";
 import { reveal } from "./document-controller";
 import { captureShellGeometry, restoreShellGeometry } from "./shell-geometry";
-import { saveActiveSpace, saveExpanded, emit } from "./store";
+import { applySurroundings } from "./workspace-surroundings";
 import { errorText } from "../host/errors";
 
 /// Apre un segnalibro eterogeneo con gli stessi verbi dell’app: doc via
@@ -405,13 +405,14 @@ export async function applyWorkspaceById(id: string): Promise<void> {
   if (!await applyShellLayout(computed.layout)) return;
   const entry = getWorkspace(id);
   if (entry) {
-    state.expanded = new Set(entry.expanded);
-    state.activeSpace = entry.activeSpace && state.meta.spaces.includes(entry.activeSpace) ? entry.activeSpace : null;
-    saveExpanded("vault");
-    saveActiveSpace("vault");
-    emit("organization");
+    applySurroundings({
+      expanded: entry.expanded,
+      activeSpace: entry.activeSpace,
+      ...(computed.geometry ? { geometry: computed.geometry } : {}),
+    });
+  } else if (computed.geometry) {
+    restoreShellGeometry(computed.geometry);
   }
-  if (computed.geometry) restoreShellGeometry(computed.geometry);
   const { setCurrentWorkspace } = await import("./workspaces-ui");
   setCurrentWorkspace(id);
   if (computed.report.missingDocs.length > 0 || computed.report.undeclaredViews.length > 0) {

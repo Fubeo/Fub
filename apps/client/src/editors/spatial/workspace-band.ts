@@ -26,7 +26,8 @@ export interface WorkspaceBandDeps {
   /// Scrive lo spazio scelto (`draw.workspace`).
   readonly choose: (space: string) => void;
   /// Scrive l'elenco degli spazi salvati, come le voci vanno lette.
-  readonly writeSaved: (raw: readonly string[]) => void;
+  /// Falso se la scrittura non riesce, e allora l'ha già detto.
+  readonly writeSaved: (raw: readonly string[]) => Promise<boolean>;
   /// La colonna, la scheda e la sezione dell'editor aperto, per salvarle.
   readonly snapshot: () => Omit<SpazioSalvato, "id" | "nome">;
   /// Riporta lo spazio in uso ai suoi dati di serie (il preset o Completo).
@@ -96,7 +97,7 @@ export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
       notify(messaggioEsito(esito), "guasto");
       return;
     }
-    deps.writeSaved(esito);
+    if (!(await deps.writeSaved(esito))) return;
     deps.choose(id);
     notify(t("draw.workspace.saved", { name: pulito }));
   };
@@ -142,7 +143,7 @@ export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
         notify(messaggioEsito(esito), "guasto");
         return;
       }
-      deps.writeSaved(esito);
+      if (!(await deps.writeSaved(esito))) return;
       notify(t("draw.workspace.manage.rename.done"));
       return;
     }
@@ -152,9 +153,9 @@ export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
       notify(messaggioEsito(esito), "guasto");
       return;
     }
-    deps.writeSaved(esito);
+    if (!(await deps.writeSaved(esito))) return;
     // Lo spazio in uso, se è questo, torna al Completo di serie.
-    if (stato.space === id) deps.choose("full");
+    if (deps.read().space === id) deps.choose("full");
     notify(t("draw.workspace.manage.delete.done"));
   };
 

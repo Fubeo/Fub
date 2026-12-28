@@ -494,7 +494,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       if (args!.value === undefined) delete keys[key];
       else keys[key] = JSON.parse(args!.value as string);
       revision++;
-      return { notify: `${key} scritto`, effect: { kind: "custom", ns: "fub.base", payload: { revision: `r${revision}` } }, undo: { label: `Rimetti ${key}` } };
+      return { notify: `${key} scritto`, effect: { kind: "custom", ns: "fub.base", payload: { revision: `r${revision}` } }, undo: { label: `Rimetti ${key}`, steps: [{ kind: "command" as const, command: "base.view.set", args: { key } }] } };
     });
     const surface = mountBaseSurface("base", { paneId: "base-gesti", documentId: "Opere.base", parent: host }, {
       queryIndex, invokeCommand, viewState: async () => null, setViewState: async () => {}, onOpenDocument: onOpenDocument ?? (() => {}),
@@ -822,7 +822,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       deliver();
       await settled(host);
       await action.run();
-      expect(invokeCommand).toHaveBeenLastCalledWith("vault.undo");
+      expect(invokeCommand).toHaveBeenLastCalledWith("vault.undo", undefined, undefined, [{ kind: "command", command: "base.view.set", args: { key: "sort" } }]);
       expect(documentWrites.expect).toHaveBeenCalledTimes(2);
     } finally { done(); }
   });

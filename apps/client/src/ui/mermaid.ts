@@ -435,7 +435,7 @@ async function pngOf(rendered: Rendered): Promise<Uint8Array> {
 }
 
 async function saveExport(name: string, type: string, bytes: Uint8Array): Promise<void> {
-  const outcome = await api.saveArtifact(name, type, Array.from(bytes));
+  const outcome = await api.saveArtifact(name, type, bytes);
   if (outcome.status === "saved") notify(t("mermaid.export.saved", { path: outcome.path }));
 }
 

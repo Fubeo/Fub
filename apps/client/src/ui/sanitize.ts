@@ -186,6 +186,13 @@ export function inContentSpace(name: string): string {
   return CONTENT_SPACE + name;
 }
 
+/// Un indirizzo com'è per il browser, che ai bordi toglie spazi e caratteri di
+/// controllo e dappertutto tab e a capo. Chi lo giudica guarda questo: su
+/// `" #id"` il `#` è il primo carattere anche se non è scritto per primo.
+function asBrowserReads(value: string): string {
+  return value.replace(/^[\x00-\x20]+|[\x00-\x20]+$|[\t\n\r]+/g, "");
+}
+
 /// Il valore con cui un attributo ammesso entra davvero nel documento.
 ///
 /// È l'identità per tutti tranne i due che **nominano un identificatore**, e le
@@ -197,8 +204,9 @@ export function inContentSpace(name: string): string {
 /// prefissarlo lo trasformerebbe in un salto verso un blocco che non esiste.
 export function attributeValue(name: string, value: string): string {
   if (name === "id") return inContentSpace(value);
-  if (name === "href" && value.startsWith("#") && value.length > 1) {
-    return `#${inContentSpace(value.slice(1))}`;
+  if (name === "href") {
+    const target = asBrowserReads(value);
+    if (target.startsWith("#") && target.length > 1) return `#${inContentSpace(target.slice(1))}`;
   }
   return value;
 }
@@ -236,7 +244,7 @@ export function isAllowedStyle(value: string): boolean {
 /// Un `href`: **navigazione**, non caricamento. Un link esterno è legittimo — è
 /// l'utente che decide se seguirlo — quindi http/https passano.
 export function isAllowedLink(value: string): boolean {
-  const v = value.trim();
+  const v = asBrowserReads(value);
   if (v === "" || v.startsWith("#")) return true;
   if (!hasScheme(v)) return staysRelative(v); // relativo sì, protocol-relative no
   try {
@@ -257,12 +265,13 @@ export const VAULT_SRC_ATTRIBUTE = "data-vault-src";
 export const REMOTE_SRC_ATTRIBUTE = "data-remote-src";
 
 export function isAllowedResource(value: string, remoteAllowed = false): boolean {
-  const v = value.trim();
+  const v = asBrowserReads(value);
   if (v === "") return false;
   if (!hasScheme(v)) return staysRelative(v);
   if (!remoteAllowed) return false;
   try {
-    return LINK_SCHEMES.has(new URL(v).protocol);
+    // Un'immagine si carica: `mailto:` è un link, non una risorsa.
+    return /^https?:$/.test(new URL(v).protocol);
   } catch {
     return false;
   }
@@ -271,9 +280,9 @@ export function isAllowedResource(value: string, remoteAllowed = false): boolean
 /// Un link che esce dall'app va aperto senza dargli in mano la finestra che lo
 /// ha aperto (`window.opener`) né il referrer.
 export function external(href: string): boolean {
-  const v = href.trim();
+  const v = asBrowserReads(href);
   if (!hasScheme(v)) return !staysRelative(v);
-  return /^https?:/i.test(v.replace(/[\t\n\r]/g, ""));
+  return /^https?:/i.test(v);
 }
 
 /// L'origine fittizia contro cui si risolve un riferimento senza schema. È

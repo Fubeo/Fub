@@ -100,6 +100,43 @@ describe("un campo che scrive da sé", () => {
     expect(writes).toEqual(["12"]);
   });
 
+  it("chi lascia il riquadro e chi lascia il campo insieme scrivono una volta sola", async () => {
+    const { input, writes } = writer(pane, "risponde");
+    input.value = "12";
+    const closing = leaveArea(pane);
+    const inside = leaveArea(input, true);
+    expect(await closing).toBe(true);
+    expect(await inside).toBe(true);
+    expect(writes).toEqual(["12"]);
+
+    input.value = "13";
+    const field = leaveArea(input);
+    const whole = leaveArea(pane, true);
+    expect(await field).toBe(true);
+    expect(await whole).toBe(true);
+    expect(writes).toEqual(["12", "13"]);
+  });
+
+  it("un altro campo che riceve lo stesso testo a chiusura iniziata si scrive anche lui", async () => {
+    const first = writer(pane, "risponde");
+    const input = fieldIn(pane);
+    const writes: string[] = [];
+    let saved = "";
+    life.add(declareField({
+      name: () => "Spese",
+      holds: () => input.value !== saved,
+      text: () => input.value,
+      at: () => input,
+      commit: () => { writes.push(input.value); saved = input.value; },
+    }));
+    first.input.value = "sì";
+    const closing = leaveArea(pane);
+    input.value = "sì";
+    expect(await closing).toBe(true);
+    expect([first.writes, writes]).toEqual([["sì"], ["sì"]]);
+    expect(said()).toEqual([]);
+  });
+
   it("un'apertura chiesta mentre si scrive aspetta il suo turno", async () => {
     const { input } = writer(pane, "risponde");
     input.value = "12";

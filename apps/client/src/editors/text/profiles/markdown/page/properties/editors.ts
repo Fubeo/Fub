@@ -14,7 +14,8 @@ import { iconEl } from "../../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../../ui/lifetime";
 import { plainText, withCode } from "../../../../../../ui/notify";
 import type { PropertyEntry, PropertyWrite } from "../../properties";
-import { parseDateInput, saidDay } from "../../dates";
+import { isoDay, parseDateInput, saidDay } from "../../dates";
+import { addDays, dayCalendar } from "../../day-calendar";
 
 // La regola del campo sta con quella di `@`, e la usa anche il promemoria
 // (T36): qui la si riesporta per chi la cercava accanto all'editor.
@@ -277,32 +278,6 @@ function button(className: string, text: string, label?: string): HTMLButtonElem
 
 // ——— le date ———
 
-/// `aaaa-mm-gg` di una data locale.
-export function isoOf(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function dateOf(iso: string): Date {
-  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(year, month - 1, day);
-}
-
-function addDays(iso: string, days: number): string {
-  const date = dateOf(iso);
-  date.setDate(date.getDate() + days);
-  return isoOf(date);
-}
-
-/// Lo stesso giorno `months` mesi dopo, o l'ultimo del mese se non c'è.
-function addMonths(iso: string, months: number): string {
-  const date = dateOf(iso);
-  const day = date.getDate();
-  const first = new Date(date.getFullYear(), date.getMonth() + months, 1);
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  return isoOf(new Date(first.getFullYear(), first.getMonth(), Math.min(day, last)));
-}
-
 /// Data, e Data e ora: il campo per scriverla, i giorni vicini, il mese da
 /// sfogliare. Nella griglia ← → cambiano giorno, ↑ ↓ settimana, Pagina su e
 /// giù mese, Inizio e Fine vanno ai capi della settimana; Invio sceglie. Il
@@ -317,10 +292,9 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   const language = resolvedLanguage();
   const raw = entry.value.trim();
   const now = new Date();
-  const today = isoOf(now);
+  const today = isoDay(now);
   const firstDay = firstWeekday();
   const original = validDate(raw.slice(0, 10)) ? raw.slice(0, 10) : null;
-  let selected = original;
   let withTime = kind === "date_time";
   // Una Data dichiarata passa a Data e ora solo se il registro si può
   // scrivere; altrimenti l'ora non si offre.
@@ -331,7 +305,6 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   const separator = stamp?.[1] ?? "T";
   let time = stamp?.[2] ?? "";
   const written = time;
-  let cursor = selected ?? today;
 
   const body = document.createElement("div");
   body.className = "cm-fub-prop-date";
@@ -358,21 +331,11 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     const choice = button("cm-fub-prop-date-choice", liveStrings.t(label));
     choice.dataset.quick = day;
     choice.title = longDate(day);
-    own.listen(choice, "click", () => choose(day));
+    own.listen(choice, "click", () => write(day));
     quick.append(choice);
   }
 
-  const head = document.createElement("div");
-  head.className = "cm-fub-prop-date-head";
-  const previous = button("cm-fub-prop-date-nav", "‹", liveStrings.t("page.properties.date.previous"));
-  const next = button("cm-fub-prop-date-nav", "›", liveStrings.t("page.properties.date.next"));
-  const title = document.createElement("span");
-  title.setAttribute("aria-live", "polite");
-  head.append(previous, title, next);
-
-  const grid = document.createElement("div");
-  grid.className = "cm-fub-prop-date-grid";
-  grid.setAttribute("role", "group");
+  const calendar = dayCalendar(own, language, today, original, (day) => write(day));
 
   const timeRow = document.createElement("label");
   timeRow.className = "cm-fub-prop-date-time";
@@ -389,44 +352,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   const clear = button("cm-fub-prop-date-action", liveStrings.t("page.properties.date.clear"));
   const timeToggle = button("cm-fub-prop-date-action", "");
   foot.append(clear, timeToggle);
-  body.append(field, quick, head, grid, timeRow, note, foot);
-
-  const weekdays = (() => {
-    const format = new Intl.DateTimeFormat(language, { weekday: "narrow" });
-    // Il 5 gennaio 2026 è un lunedì: la settimana comincia da lì.
-    return Array.from({ length: 7 }, (_, i) => format.format(new Date(2026, 0, 5 + i)));
-  })();
-
-  const drawGrid = (focus: boolean) => {
-    const first = dateOf(`${cursor.slice(0, 7)}-01`);
-    const month = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(first);
-    title.textContent = month;
-    grid.setAttribute("aria-label", month);
-    const lead = (first.getDay() + 6) % 7;
-    const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    const cells: HTMLElement[] = weekdays.map((name) => {
-      const cell = document.createElement("span");
-      cell.setAttribute("aria-hidden", "true");
-      cell.textContent = name;
-      return cell;
-    });
-    for (let i = -lead; i < days; i++) {
-      const day = isoOf(new Date(first.getFullYear(), first.getMonth(), i + 1));
-      const cell = button("cm-fub-prop-date-day", String(dateOf(day).getDate()), longDate(day));
-      cell.dataset.day = day;
-      if (i < 0) cell.dataset.outside = "";
-      if (day === today) {
-        cell.dataset.today = "";
-        cell.setAttribute("aria-current", "date");
-      }
-      cell.setAttribute("aria-pressed", String(day === selected));
-      if (day === selected) cell.dataset.selected = "";
-      cell.tabIndex = day === cursor ? 0 : -1;
-      cells.push(cell);
-    }
-    grid.replaceChildren(...cells);
-    if (focus) grid.querySelector<HTMLButtonElement>(`[data-day="${cursor}"]:not([data-outside])`)?.focus();
-  };
+  body.append(field, quick, calendar.head, calendar.grid, timeRow, note, foot);
 
   const drawTime = () => {
     timeRow.hidden = !withTime;
@@ -449,8 +375,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     conflict = outcome === "conflict";
     if (conflict) {
       say(note, conflictText(state));
-      selected = date || null;
-      drawGrid(false);
+      calendar.show(date || null);
       return;
     }
     popover.close();
@@ -473,38 +398,6 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     else host.notify?.(liveStrings.t("page.properties.type.failed", { key: entry.key, reason: problem }), "guasto");
   };
   const understood = () => parseDateInput(input.value, new Date(), firstDay, language);
-  const choose = (day: string) => write(day);
-
-  own.listen(grid, "click", (event) => {
-    const cell = (event.target as Element).closest<HTMLElement>("[data-day]");
-    if (cell?.dataset.day) choose(cell.dataset.day);
-  });
-  own.listen(grid, "keydown", (event) => {
-    const moves: Record<string, () => string> = {
-      ArrowLeft: () => addDays(cursor, -1),
-      ArrowRight: () => addDays(cursor, 1),
-      ArrowUp: () => addDays(cursor, -7),
-      ArrowDown: () => addDays(cursor, 7),
-      PageUp: () => addMonths(cursor, -1),
-      PageDown: () => addMonths(cursor, 1),
-      Home: () => addDays(cursor, -((dateOf(cursor).getDay() + 6) % 7)),
-      End: () => addDays(cursor, 6 - ((dateOf(cursor).getDay() + 6) % 7)),
-    };
-    const move = moves[event.key];
-    if (!move) return;
-    event.preventDefault();
-    event.stopPropagation();
-    cursor = move();
-    drawGrid(true);
-  });
-  own.listen(previous, "click", () => {
-    cursor = addMonths(cursor, -1);
-    drawGrid(false);
-  });
-  own.listen(next, "click", () => {
-    cursor = addMonths(cursor, 1);
-    drawGrid(false);
-  });
   // Mentre si scrive, il giorno capito si vede scelto nel suo mese; il
   // campo vuoto torna al valore di prima. La frase sotto parlava del testo
   // di prima: si toglie.
@@ -514,11 +407,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     input.toggleAttribute("aria-invalid", !empty && !parsed);
     say(note, null);
     conflict = false;
-    if (parsed || empty) {
-      selected = parsed?.date ?? original;
-      cursor = selected ?? today;
-      drawGrid(false);
-    }
+    if (parsed || empty) calendar.show(parsed?.date ?? original);
   });
   own.listen(input, "keydown", (event) => {
     if (event.key !== "Enter" || composingKey(event)) return;
@@ -528,9 +417,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     if (!parsed) {
       // Il mese torna sul valore di prima, che è quello che resta: mentre
       // si scriveva poteva mostrare il giorno di un testo capito a metà.
-      selected = original;
-      cursor = selected ?? today;
-      drawGrid(false);
+      calendar.show(original);
       say(note, liveStrings.t("page.properties.date.invalid", { text: input.value.trim() }));
       return;
     }
@@ -549,17 +436,19 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   own.listen(timeInput, "keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (selected ?? cursor) write(selected ?? cursor);
+    write(calendar.selected() ?? calendar.cursor());
   });
   own.listen(clear, "click", () => write(""));
   own.listen(timeToggle, "click", () => {
     withTime = !withTime;
     drawTime();
     if (withTime) timeInput.focus();
-    else if (selected) write(selected);
+    else {
+      const day = calendar.selected();
+      if (day) write(day);
+    }
   });
 
-  drawGrid(false);
   drawTime();
   const popover = popoverFor(anchor, body, liveStrings.t("page.properties.date.label", { key: entry.key }), host, life, own);
   // Un clic fuori lascia il valore di prima: chi porta via la pagina si ferma sul
@@ -593,6 +482,9 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
   const own = openLifetime();
   const read = (current: PropertyEntry | undefined): string[] => current?.items ? [...current.items] : current?.value.trim() ? [current.value.trim()] : [];
   let items = read(host.current(entry.key) ?? entry);
+  /// Un'etichetta scritta nel file col suo `#` è la stessa senza: si mostra e
+  /// si confronta così, e nel file resta com'è.
+  const bare = (item: string) => kind === "tags" ? item.replace(/^#+/, "").trim() : item;
   const body = document.createElement("div");
   body.className = "cm-fub-prop-list";
   const chips = document.createElement("div");
@@ -613,8 +505,8 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
       chip.className = kind === "tags" ? "cm-fub-prop-chip cm-fub-prop-tag" : "cm-fub-prop-chip";
       chip.setAttribute("role", "listitem");
       const text = document.createElement("span");
-      text.textContent = kind === "tags" ? `#${item}` : item;
-      const remove = button("cm-fub-prop-chip-remove", "×", liveStrings.t("page.properties.list.remove", { item }));
+      text.textContent = kind === "tags" ? `#${bare(item)}` : item;
+      const remove = button("cm-fub-prop-chip-remove", "×", liveStrings.t("page.properties.list.remove", { item: bare(item) }));
       own.listen(remove, "click", () => {
         apply(items.filter((_, i) => i !== index), { without: index });
         input.focus();
@@ -653,7 +545,7 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
     if (composingKey(event)) return;
     if (event.key === "Enter") {
       event.preventDefault();
-      const added = typedItems(input.value, kind === "tags").filter((item) => !items.includes(item));
+      const added = typedItems(input.value, kind === "tags").filter((item) => !items.some((there) => bare(there) === item));
       if (input.value.trim() === "") {
         // Un conflitto aperto: Invio conferma ciò che si era scelto.
         if (pending) apply(pending);

@@ -1579,13 +1579,13 @@ export function createFakeHost(options: Options = {}): FakeHost {
       closeVault: (path) => gate("closeVault", [path], Promise.resolve([])),
       readDocument: (id, vault) => {
         const doc = docs.get(id);
-        if (!doc) return gate("readDocument", named([id], vault), Promise.reject(new Error(`«${id}» non c'è`)));
+        if (!doc) return gate("readDocument", named([id], vault), Promise.reject({ kind: "not_found", message: id } satisfies PluginError));
         return gate("readDocument", named([id], vault), Promise.resolve(sourceOf(id, doc)));
       },
       openDocument: (id, open, vault) => {
         if (!OPEN_KEY.test(open)) return gate("openDocument", named([id, open], vault), Promise.reject(badKey(open)));
         const doc = docs.get(id);
-        if (!doc) return gate("openDocument", named([id, open], vault), Promise.reject(new Error(`«${id}» non c'è`)));
+        if (!doc) return gate("openDocument", named([id, open], vault), Promise.reject({ kind: "not_found", message: id } satisfies PluginError));
         holdKey(id, open, vault);
         return gate("openDocument", named([id, open], vault), Promise.resolve(sourceOf(id, doc)));
       },
@@ -1893,7 +1893,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
       },
       listCommands: (vault) =>
         gate("listCommands", named([], vault), Promise.resolve(listedCommands())),
-      invokeCommand: (commandId, args, mode, vault) => {
+      invokeCommand: (commandId, args, mode, vault, undoes) => {
         const callArgs = named([commandId, args, mode], vault);
         calls.push({ gate: "invokeCommand", args: callArgs });
         const execute = () => {
@@ -1902,7 +1902,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           // Un comando che rifiuta **rifiuta la promessa**, come attraverso l'IPC:
           // un'eccezione sincrona qui sfuggirebbe a chi aspetta con `.catch`.
           try {
-            return Promise.resolve(journaled(commandId, args ?? null, mode ?? "apply"));
+            return Promise.resolve(journaled(commandId, args ?? null, mode ?? "apply", undoes));
           } catch (error) {
             return Promise.reject(error);
           }

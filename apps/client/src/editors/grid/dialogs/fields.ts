@@ -14,7 +14,7 @@
 import { resolvedLanguage } from "../../../i18n/strings";
 import { identifier } from "../../../ui/a11y";
 import type { Lifetime } from "../../../ui/lifetime";
-import { t } from "./strings";
+import { t, type DialogKey } from "./strings";
 import { composingKey } from "../../../kit/ime";
 
 /// I valori di una finestra, per chiave.
@@ -25,6 +25,10 @@ export interface Choice {
   readonly label: string;
 }
 
+/// Le scelte di un elenco, dai valori con la chiave del loro nome.
+export const choices = (list: readonly (readonly [string, DialogKey])[]): Choice[] =>
+  list.map(([value, label]) => ({ value, label: t(label) }));
+
 interface Named {
   readonly key: string;
   readonly label: string;
@@ -34,7 +38,8 @@ interface Named {
 export type FieldSpec =
   | (Named & { readonly kind: "text" | "password"; readonly placeholder?: string })
   | (Named & { readonly kind: "area"; readonly rows?: number })
-  | (Named & { readonly kind: "number"; readonly min?: number; readonly max?: number; readonly step?: number })
+  /// `whole`: soltanto numeri interi, come li vuole il motore.
+  | (Named & { readonly kind: "number"; readonly min?: number; readonly max?: number; readonly step?: number; readonly whole?: boolean })
   | (Named & { readonly kind: "select"; readonly options: readonly Choice[]; readonly size?: number })
   | (Named & { readonly kind: "radio"; readonly options: readonly Choice[] })
   | (Named & { readonly kind: "check" })
@@ -71,6 +76,7 @@ export function checkNumbers(specs: readonly FieldSpec[], values: Values): strin
     if ((spec.min !== undefined && value < spec.min) || (spec.max !== undefined && value > spec.max)) {
       return t("grid.dialog.error.between", { label, min: spec.min ?? "", max: spec.max ?? "" });
     }
+    if (spec.whole && !Number.isInteger(value)) return t("grid.dialog.error.whole", { label });
   }
   return null;
 }

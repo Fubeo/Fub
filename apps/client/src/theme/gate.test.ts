@@ -174,6 +174,20 @@ describe("un rifiuto nomina la ragione, lascia il tema precedente e si dice come
     expect(troubles[0].reasons.join("\n")).toContain("contrasto: --muted su --bg");
   });
 
+  it("il contrasto si conta anche senza l'ultimo punto e virgola, e sotto ogni condizione", () => {
+    const why = (sheet: string) => validateThemeBundle(bundle(sheet), "light").join("\n");
+    expect(why(sheetLight)).not.toContain("contrasto:");
+    // L'ultima dichiarazione di una regola può non avere il «;».
+    expect(why(`${sheetLight}\n:root { --muted: #d4d4da }`)).toContain("contrasto: --muted su --bg");
+    // Un foglio che si legge solo dentro un `@media` non è leggibile, e viceversa.
+    const muted = /--muted: ([^;]+);/.exec(sheetLight)![1]!;
+    const faint = sheetLight.replace(/--muted: [^;]+;/, "--muted: #d4d4da;");
+    expect(why(`${faint}\n@media (max-width: 1px) { :root { --muted: ${muted}; } }`)).toContain("contrasto: --muted su --bg");
+    expect(why(`${sheetLight}\n@media (min-width: 1px) { :root { --muted: #d4d4da; } }`)).toContain("contrasto: --muted su --bg");
+    // Un canale che non è un numero non passa per leggibile.
+    expect(why(sheetLight.replace(/--muted: [^;]+;/, "--muted: rgb(1.2.3, 0, 0);"))).toContain("--muted su --bg non misurabile");
+  });
+
   it("un rifiuto lascia attivo il tema precedente, strato per strato", () => {
     // Il fascio nuovo è rifiutato: foglio e pelle restano quelli del fascio
     // precedente — la sostituzione avviene solo a cancello verde.

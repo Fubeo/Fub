@@ -6,7 +6,8 @@ import type { EditorView } from "@codemirror/view";
 import type { Block } from "./model";
 
 /// Posizione finale dell'intestazione nascosta della pagina (`-1` se assente).
-/// Fornito da `pageHeader` (frontmatter chiuso) e `titleFold` (H1 ripiegato).
+/// La dà `titleFold` (`page.ts`) quando ripiega l'H1 nel titolo: copre l'H1 e
+/// ciò che gli sta sopra, cioè il frontmatter.
 export const headerHiddenUntil = Facet.define<number, number>({
   combine: (values) => values.reduce((max, value) => Math.max(max, value), -1),
 });

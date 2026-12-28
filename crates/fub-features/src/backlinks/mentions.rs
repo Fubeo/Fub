@@ -4,7 +4,7 @@
 //! un paragrafo, un titolo, una cella, come parola intera. Non lo è il testo che
 //! sta già dentro un collegamento (`[[Progetti/Alpha|Alfa]]`), dentro il codice
 //! (`` `_index` ``, un blocco recintato), in un indirizzo scritto nudo
-//! (`https://sito.it/Alpha`), in un tag, in una formula o nel frontmatter:
+//! (`https://sito.it/Alpha`), in un tag, in una formula, in un commento o nel frontmatter:
 //! collegarlo vorrebbe dire scrivere un link dentro un link o dentro il codice,
 //! e il documento si rovina (`_[[[[index]]]]`).
 //!
@@ -76,6 +76,8 @@ impl Prose {
         for block in &model.body {
             walk_block(block, &mut leaves, &mut cells, &mut excluded);
         }
+        // L'id di un blocco (`^riunione`) è il suo nome, non una parola della frase.
+        excluded.extend(model.anchors.iter().map(|anchor| anchor.marker));
         leaves.extend(&cells);
         let mut ranges = Vec::new();
         for leaf in leaves {
@@ -87,7 +89,9 @@ impl Prose {
                 .filter(|span| span.start < leaf.end && span.end > leaf.start)
                 .map(|span| (span.start.max(leaf.start), span.end.min(leaf.end)))
                 .collect();
-            cuts.extend(code_spans(text, leaf.start));
+            let codes = code_spans(text, leaf.start);
+            cuts.extend(comments(text, leaf.start, &codes));
+            cuts.extend(codes);
             cuts.extend(bare_addresses(text, leaf.start));
             cuts.sort_unstable();
             let mut at = leaf.start;
@@ -113,7 +117,9 @@ impl Prose {
     }
 
     /// `source[start..end]` è una menzione: sta tutta nella prosa ed è una
-    /// parola intera (prima e dopo, niente lettere né cifre).
+    /// parola intera (prima e dopo, niente lettere né cifre). Dopo una `[` o una
+    /// barra rovescia non lo è: il link nuovo si leggerebbe con quel segno
+    /// (`[[[riunione]]]`, `\[[riunione]]`) e non sarebbe più un link.
     pub(super) fn is_mention(&self, source: &str, start: usize, end: usize) -> bool {
         if start >= end || source.get(start..end).is_none() {
             return false;
@@ -123,7 +129,11 @@ impl Prose {
             i => end <= self.ranges[i - 1].1,
         };
         let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
-        inside && !word(source[..start].chars().next_back()) && !word(source[end..].chars().next())
+        let before = source[..start].chars().next_back();
+        inside
+            && !word(before)
+            && !matches!(before, Some('[' | '\\'))
+            && !word(source[end..].chars().next())
     }
 
     /// Le menzioni di `name` in `source`, come span in byte.
@@ -227,6 +237,35 @@ fn code_spans(text: &str, base: usize) -> Vec<(usize, usize)> {
                 }
             }
             _ => i += 1,
+        }
+    }
+    out
+}
+
+/// I commenti `%%…%%` di `text` (che comincia al byte `base` del sorgente),
+/// segni compresi: ciò che l'autore scrive per sé non è una frase della nota. Il
+/// modello porta un commento solo quando sta tutto in un testo: un grassetto o
+/// un a capo lo spezzano, e allora lo dicono i segni. Dentro il codice (`codes`)
+/// e sotto un escape `%%` è testo; un segno senza compagno non toglie niente.
+fn comments(text: &str, base: usize, codes: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut codes = codes.iter().peekable();
+    let mut out = Vec::new();
+    let mut open = None;
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(&(_, end)) = codes.next_if(|&&(start, _)| start == base + i) {
+            i = end - base;
+        } else if bytes[i] == b'\\' {
+            i += 2;
+        } else if bytes[i..].starts_with(b"%%") {
+            i += 2;
+            match open.take() {
+                Some(start) => out.push((start, base + i)),
+                None => open = Some(base + i - 2),
+            }
+        } else {
+            i += 1;
         }
     }
     out
@@ -526,6 +565,43 @@ mod tests {
 
     /// Una parola dentro un'altra non è una menzione; frontmatter, tag e
     /// formule nemmeno.
+    /// Ciò che l'autore scrive per sé non è una frase della nota, nemmeno quando
+    /// un grassetto o un a capo spezzano il commento.
+    #[test]
+    fn the_text_inside_a_comment_is_not_a_mention() {
+        for hidden in [
+            "%%riunione%%",
+            "a %%la riunione di ieri%% b",
+            "a %%b **c** riunione%% d",
+            "a %%b\nriunione%% c",
+            "%%a `%%` riunione%% b",
+        ] {
+            assert_eq!(found(hidden, "riunione"), Vec::<String>::new(), "{hidden}");
+        }
+        for (shown, at) in [
+            ("%%a%% riunione %%b%%", 6),
+            ("sconto 100%% riunione", 13),
+            ("`%%` riunione `%%`", 5),
+            ("\\%%a riunione %%b%%", 5),
+        ] {
+            assert_eq!(
+                found(shown, "riunione"),
+                [format!("{at}:riunione")],
+                "{shown}"
+            );
+        }
+    }
+
+    /// Il link scritto dopo una `[` o una barra rovescia non sarebbe un link.
+    #[test]
+    fn a_name_after_a_bracket_or_a_backslash_is_not_a_mention() {
+        for held in ["[riunione]", "[riunione di ieri]", "a \\riunione"] {
+            assert_eq!(found(held, "riunione"), Vec::<String>::new(), "{held}");
+        }
+        assert_eq!(found("[la riunione]", "riunione"), ["4:riunione"]);
+        assert_eq!(found("- [ ] riunione", "riunione"), ["6:riunione"]);
+    }
+
     #[test]
     fn a_mention_is_a_whole_word_in_the_body() {
         assert!(found("reindexing\n", "index").is_empty());
@@ -536,6 +612,18 @@ mod tests {
         let source = "---\naliases: [Alfa]\n---\n#Alfa e $Alfa$ e Alfa\n";
         let at = source.rfind("Alfa").unwrap();
         assert_eq!(found(source, "Alfa"), [format!("{at}:Alfa")]);
+    }
+
+    /// L'id di un blocco è il nome con cui altre note lo citano: collegarlo lo
+    /// toglierebbe, e i collegamenti al blocco non porterebbero più lì.
+    #[test]
+    fn the_id_of_a_block_is_not_a_mention() {
+        let source = "Parlato alla riunione. ^riunione\n\n- la riunione ^riunione\n";
+        let at = source.rfind("riunione ^").unwrap();
+        assert_eq!(
+            found(source, "riunione"),
+            ["13:riunione".to_owned(), format!("{at}:riunione")]
+        );
     }
 
     /// Le liste, le citazioni e le tabelle sono prosa.

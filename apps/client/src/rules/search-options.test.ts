@@ -26,6 +26,30 @@ describe("la riga della ricerca con le opzioni", () => {
   it("una riga vuota resta vuota anche con l'espressione regolare", () => {
     expect(queryText("   ", on({ regex: true }))).toBe("");
   });
+  it("una barra già protetta non si raddoppia e resta un solo predicato regex", () => {
+    for (const raw of ["a/b", "a\\/b"]) {
+      const parsed = expr(queryText(raw, on({ regex: true })));
+      expect(parsed.any).toHaveLength(1);
+      expect(parsed.any[0]!.all).toHaveLength(1);
+      expect(parsed.any[0]!.all[0]!.predicate).toMatchObject({ kind: "regex", pattern: "a/b" });
+    }
+  });
+  it("una barra dopo due barre rovesce viene protetta e resta un solo predicato", () => {
+    const parsed = expr(queryText("a\\\\/b", on({ regex: true })));
+    expect(parsed.any).toHaveLength(1);
+    expect(parsed.any[0]!.all).toHaveLength(1);
+    expect(parsed.any[0]!.all[0]!.predicate).toMatchObject({ kind: "regex", pattern: "a\\\\/b" });
+  });
+  it("una sola barra produce un predicato regex con quella barra", () => {
+    const parsed = expr(queryText("/", on({ regex: true })));
+    expect(parsed.any).toHaveLength(1);
+    expect(parsed.any[0]!.all).toHaveLength(1);
+    expect(parsed.any[0]!.all[0]!.predicate).toMatchObject({ kind: "regex", pattern: "/" });
+  });
+  it("una barra rovescia solitaria in fondo segnala una regex non chiusa", () => {
+    const parsed = parseSearch(queryText("foo\\", on({ regex: true })), true);
+    expect(parsed).toEqual({ fault: { kind: "unclosed-regex", at: 0 } });
+  });
 });
 
 describe("le opzioni sui predicati di testo", () => {
@@ -78,6 +102,10 @@ describe("ignore-case: davanti all'opzione «maiuscole»", () => {
     const [plain, ignored] = both.any[0]!.all.map((l) => l.predicate);
     expect(plain).toMatchObject({ kind: "text", case_sensitive: true });
     expect(ignored).toMatchObject({ kind: "text", case_sensitive: false });
+  });
+  it("rifiuta solo le maiuscole: parola intera e tolleranza valgono anche lì", () => {
+    const word = firstText(applyOptions(expr("ignore-case:Api"), on({ caseSensitive: true, wholeWord: true, typos: true })));
+    expect(word).toMatchObject({ case_sensitive: false, partial_last_term: false, tolerance: "typos" });
   });
   it("senza l'opzione nessuno dei due distingue le maiuscole", () => {
     const predicate = firstText(expr("ignore-case:Api"));

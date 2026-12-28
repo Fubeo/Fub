@@ -45,6 +45,16 @@ const choiceEntry = (): SettingEntry => ({
   source: "default",
 });
 
+const deferred = () => {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
 describe("settings-mode", () => {
   beforeEach(() => {
     forgetSettings();
@@ -120,6 +130,104 @@ describe("settings-mode", () => {
     const outcome = await activateSetting(entry, "split", { write });
     expect(outcome).toEqual({ kind: "failed", reason: "Disco pieno" });
     expect(entry.value).toBe(false);
+  });
+
+  it("due Ctrl+Invio ravvicinati sulla stessa riga si accodano e scrivono acceso poi spento", async () => {
+    const firstStarted = deferred();
+    const first = deferred();
+    const secondStarted = deferred();
+    const second = deferred();
+    const calls: boolean[] = [];
+    let firstDone = false;
+    let secondStartedAfterFirst = false;
+    const write = vi.fn(async (_key: string, value: boolean) => {
+      calls.push(value);
+      if (calls.length === 1) {
+        firstStarted.resolve();
+        await first.promise;
+        firstDone = true;
+      } else {
+        secondStartedAfterFirst = firstDone;
+        secondStarted.resolve();
+        await second.promise;
+      }
+    });
+    const row = toggleEntry({ value: false });
+    const p1 = activateSetting(row, "split", { write });
+    const p2 = activateSetting(row, "split", { write });
+
+    await firstStarted.promise;
+    expect(calls).toEqual([true]);
+
+    first.resolve();
+    const outcome1 = await p1;
+    await secondStarted.promise;
+    expect(secondStartedAfterFirst).toBe(true);
+    expect(calls).toEqual([true, false]);
+
+    second.resolve();
+    const outcome2 = await p2;
+
+    expect(write).toHaveBeenNthCalledWith(1, "editor.spellcheck", true);
+    expect(write).toHaveBeenNthCalledWith(2, "editor.spellcheck", false);
+    expect(outcome1.kind).toBe("toggled");
+    if (outcome1.kind === "toggled") {
+      expect(outcome1.entry.value).toBe(true);
+      expect(outcome1.label).toBe("Acceso");
+    }
+    expect(outcome2.kind).toBe("toggled");
+    if (outcome2.kind === "toggled") {
+      expect(outcome2.entry.value).toBe(false);
+      expect(outcome2.label).toBe("Spento");
+    }
+  });
+
+  it("se la prima di due scritture ravvicinate fallisce, la seconda scrive ancora acceso", async () => {
+    const firstStarted = deferred();
+    const first = deferred();
+    let attempt = 0;
+    const write = vi.fn(async () => {
+      attempt += 1;
+      if (attempt === 1) {
+        firstStarted.resolve();
+        await first.promise;
+      }
+    });
+    const row = toggleEntry({ value: false });
+    const p1 = activateSetting(row, "split", { write });
+    const p2 = activateSetting(row, "split", { write });
+
+    await firstStarted.promise;
+    expect(write).toHaveBeenCalledTimes(1);
+
+    first.reject(new Error("Disco pieno"));
+    const [outcome1, outcome2] = await Promise.all([p1, p2]);
+
+    expect(outcome1).toEqual({ kind: "failed", reason: "Disco pieno" });
+    expect(write).toHaveBeenNthCalledWith(1, "editor.spellcheck", true);
+    expect(write).toHaveBeenNthCalledWith(2, "editor.spellcheck", true);
+    expect(outcome2.kind).toBe("toggled");
+    if (outcome2.kind === "toggled") {
+      expect(outcome2.entry.value).toBe(true);
+      expect(outcome2.label).toBe("Acceso");
+    }
+  });
+
+  it("due chiamate una dopo l'altra ripartono dal valore della riga se cambiato altrove", async () => {
+    const write = vi.fn(async () => {});
+    const first = await activateSetting(toggleEntry({ value: false }), "split", { write });
+    expect(first.kind).toBe("toggled");
+    expect(write).toHaveBeenNthCalledWith(1, "editor.spellcheck", true);
+
+    // Dopo la fine della prima scrittura il valore è cambiato altrove: la riga
+    // nuova porta `false` e la chiamata successiva riparte da lì.
+    const second = await activateSetting(toggleEntry({ value: false }), "split", { write });
+    expect(write).toHaveBeenNthCalledWith(2, "editor.spellcheck", true);
+    expect(second.kind).toBe("toggled");
+    if (second.kind === "toggled") {
+      expect(second.entry.value).toBe(true);
+      expect(second.label).toBe("Acceso");
+    }
   });
 
   it("costruisce il testo del valore e il quadro dell'anteprima", () => {

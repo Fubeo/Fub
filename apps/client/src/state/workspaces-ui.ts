@@ -4,8 +4,8 @@
 // Il ripristino applica il layout reale con teardown corretto
 // (`applyShellLayout`: release unwatched con flush, mai perdita dirty) e
 // mostra il report (doc mancanti, view non dichiarate, history potata).
-// Chiude in sé: `currentWorkspaceId` è l’ultimo applicato in questa
-// sessione, non una verità persistita.
+// Chiude in sé: `currentWorkspaceId` (in `workspace-current.ts`) è l’ultimo
+// applicato in questa sessione, non una verità persistita.
 import { confirm } from "../platform/confirm";
 import { promptText } from "../ui/dialogs";
 import { layout } from "./layout";
@@ -31,29 +31,17 @@ import { refreshOn, registerPanel, unregisterPanel, type Panel } from "../ui/pan
 import { primaryView } from "../ui/views";
 import { captureShellGeometry } from "./shell-geometry";
 import { showInSidePanel, toggleInSidePanel } from "../ui/side-panels";
+import {
+  clearCurrentWorkspace,
+  currentWorkspaceId,
+  forgetWorkspaces,
+  setCurrentWorkspace,
+} from "./workspace-current";
 
-let currentId: string | null = null;
-let lastLoadedId: string | null = null;
+export { clearCurrentWorkspace, currentWorkspaceId, lastLoadedWorkspaceId, setCurrentWorkspace } from "./workspace-current";
 
 /// L'id del pannello nel registro (`ui/panel-host.ts`).
 const PANEL_ID = "shell:workspaces";
-
-export function currentWorkspaceId(): string | null {
-  return currentId;
-}
-
-export function lastLoadedWorkspaceId(): string | null {
-  return lastLoadedId;
-}
-
-export function setCurrentWorkspace(id: string | null): void {
-  currentId = id;
-  if (id) lastLoadedId = id;
-}
-
-export function clearCurrentWorkspace(): void {
-  currentId = null;
-}
 
 function panel(): HTMLElement | null {
   return document.getElementById("workspaces-panel");
@@ -121,7 +109,7 @@ export async function refreshWorkspacesPanel(): Promise<void> {
     const name = document.createElement("span");
     name.className = "palette-title";
     name.textContent = w.name;
-    if (currentId === w.id) button.setAttribute("aria-current", "true");
+    if (currentWorkspaceId() === w.id) button.setAttribute("aria-current", "true");
     const meta = document.createElement("span");
     meta.className = "palette-desc";
     meta.textContent = t("workspaces.summary", { panes: w.panes, tabs: w.tabs });
@@ -146,7 +134,7 @@ export async function refreshWorkspacesPanel(): Promise<void> {
           });
           if (!ok) return;
           if (await deleteWorkspace(w.id)) {
-            if (currentId === w.id) currentId = null;
+            if (currentWorkspaceId() === w.id) clearCurrentWorkspace();
             void refreshWorkspacesPanel();
           } else notify(t("workspaces.delete_failed"), "guasto");
         } },
@@ -217,15 +205,14 @@ export function mountWorkspacesEvents(parent: Lifetime): Teardown {
   const dispose = () => {
     if (life.closed) return;
     life.close();
-    currentId = null;
-    lastLoadedId = null;
+    forgetWorkspaces();
   };
   parent.add(dispose);
   life.add(onEvent("document_renamed", (e) => {
     void renameInWorkspaces(e.from, e.to);
   }));
   life.add(on("vault", () => {
-    currentId = null;
+    clearCurrentWorkspace();
     void loadWorkspaces();
   }));
   void loadWorkspaces();
@@ -255,15 +242,14 @@ export function mountWorkspacesPanel(parent: Lifetime): Teardown {
     life.close();
     unregisterPanel(PANEL_ID);
     panel()?.remove();
-    currentId = null;
-    lastLoadedId = null;
+    forgetWorkspaces();
   };
   parent.add(dispose);
   life.add(onEvent("document_renamed", (e) => {
     void renameInWorkspaces(e.from, e.to);
   }));
   life.add(on("vault", () => {
-    currentId = null;
+    clearCurrentWorkspace();
     void loadWorkspaces().then(() => { if (!life.closed) void refreshWorkspacesPanel(); });
   }));
   void loadWorkspaces().then(() => { if (!life.closed) void refreshWorkspacesPanel(); });

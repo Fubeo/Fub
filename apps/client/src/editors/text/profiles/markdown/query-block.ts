@@ -16,7 +16,7 @@ import { embedView } from "../../../../ui/embedded-views";
 import type { Lifetime } from "../../../../ui/lifetime";
 import type { Expected } from "../../../../ui/race";
 import { liveStrings } from "./strings";
-import { dueLook, localDay, projectedDue, readingProjection } from "./task-due";
+import { dueLook, localDay, projectedDue, readingProjection, taskDueClass } from "./task-due";
 
 /// Quante note un blocco elenca. Le altre si contano e basta: chi ne vuole
 /// di più apre la ricerca.
@@ -230,7 +230,7 @@ export function markTaskDues(container: HTMLElement, today: string = localDay())
     range.setEnd(endNode, endOffset + 1);
     wholeElements(range);
     const pill = document.createElement("span");
-    pill.className = look === "plain" ? "task-due" : `task-due task-due-${look}`;
+    pill.className = taskDueClass(look);
     if (look === "bad") pill.title = liveStrings.t("tasks.due.unreadable");
     pill.append(range.extractContents());
     range.insertNode(pill);

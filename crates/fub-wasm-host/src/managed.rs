@@ -257,7 +257,7 @@ impl InstalledPluginManager {
             })
             .collect()
     }
-    /// Contatori aggregati: per-call timeout e memoria lineare non sono quote di processo.
+    /// I contatori di processo: istanze vive, chiamate, scadenze e memoria negata.
     pub fn process_budgets(&self) -> Result<BudgetSnapshot, PluginError> {
         let _operation = self.operations.enter()?;
         Ok(budgets::snapshot())
@@ -705,7 +705,7 @@ impl InstalledPluginManager {
         after.enabled = enabled;
         if changed {
             if let Err(error) = self.replace_and_invalidate_validity() {
-                return Ok(vec![error]);
+                return Ok(self.after_failed_invalidation(host, &after, state, error));
             }
         }
         Ok(self.reconcile(host, &after, state))
@@ -742,7 +742,7 @@ impl InstalledPluginManager {
         after.consent = consent;
         if changed {
             if let Err(error) = self.replace_and_invalidate_validity() {
-                return Ok(vec![error]);
+                return Ok(self.after_failed_invalidation(host, &after, &state, error));
             }
         }
         Ok(self.reconcile(host, &after, &state))
@@ -900,6 +900,23 @@ impl InstalledPluginManager {
                 )),
                 Err(error) => errors.push(error),
             }
+        }
+        errors
+    }
+
+    /// La scelta è già sul disco: se toglie il componente, si smonta anche
+    /// quando le aperture in corso non si sono potute invalidare. Un montaggio
+    /// nuovo invece aspetta il riavvio.
+    fn after_failed_invalidation(
+        &self,
+        host: &Host,
+        after: &InstalledPlugin,
+        state: &InstallationState,
+        error: PluginError,
+    ) -> Vec<PluginError> {
+        let mut errors = vec![error];
+        if !after.requested_at_startup() {
+            errors.extend(self.reconcile(host, after, state));
         }
         errors
     }
@@ -1270,6 +1287,7 @@ fn load_error(error: LoadError) -> PluginError {
         LoadError::NotAPlugin(message) => PluginError::BadArgs(message.into()),
         LoadError::Instantiation(message) => PluginError::BadArgs(message.into()),
         LoadError::MemoryBudget(budget) => crate::component::memory_budget(&budget),
+        LoadError::TooManyInstances(refused) => crate::component::too_many_instances(&refused),
     }
 }
 

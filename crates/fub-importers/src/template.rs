@@ -128,6 +128,11 @@ impl StagingManifest {
         format!("{STAGING_PREFIX}{job}/source")
     }
 
+    /// Where `import.prepare` leaves the source bytes for its background job.
+    pub(crate) fn incoming_path(job: &str) -> String {
+        format!("{STAGING_PREFIX}{job}/incoming")
+    }
+
     /// Preflight + stage: checks, copies bytes into private data space,
     /// runs provider preview, writes the manifest. No vault writes.
     pub fn stage(
@@ -135,6 +140,22 @@ impl StagingManifest {
         source: &ImportSource,
         preview: ImportReport,
         losses: Vec<String>,
+        host: &mut dyn HostApi,
+        now_ms: u64,
+    ) -> Result<StagingManifest, PluginError> {
+        Self::stage_with(job, source, preview, losses, None, host, now_ms)
+    }
+
+    /// Like [`stage`](Self::stage), with the request the commit replays. The
+    /// manifest is written once, complete: a first write without the request
+    /// would leave, if the second failed, a job nobody can commit and that
+    /// holds its name.
+    fn stage_with(
+        job: &str,
+        source: &ImportSource,
+        preview: ImportReport,
+        losses: Vec<String>,
+        request: Option<ImportRequest>,
         host: &mut dyn HostApi,
         now_ms: u64,
     ) -> Result<StagingManifest, PluginError> {
@@ -157,14 +178,14 @@ impl StagingManifest {
         let sha = content_hash_hex(&bytes);
         host.data_write(&Self::staging_path(job), &bytes)?;
         let manifest = StagingManifest {
-            schema: 1,
+            schema: if request.is_some() { 2 } else { 1 },
             job: job.to_string(),
             source_name: source.name.clone(),
             source_sha: sha,
             staged_at: now_ms,
             preview,
             losses,
-            request: None,
+            request,
             media_type: source.media_type.clone(),
         };
         let raw = serde_json::to_vec(&manifest)
@@ -216,6 +237,7 @@ impl StagingManifest {
                 name,
             )));
         }
+        host.data_remove(&Self::incoming_path(job))?;
         host.data_remove(&Self::staging_path(job))?;
         host.data_remove(&Self::manifest_path(job))?;
         Ok(())
@@ -348,19 +370,9 @@ impl StagingManifest {
                 )
             })
             .collect();
-        let mut manifest = Self::stage(job, &exact, preview, losses, host, now_ms)?;
-        manifest.schema = 2;
         let mut apply = request.clone();
         apply.mode = ImportMode::Apply;
-        manifest.request = Some(apply);
-        let raw = serde_json::to_vec(&manifest)
-            .map_err(|e| bad_args(format!("manifest unrestorable: {e}")))?;
-        if raw.len() > MAX_MANIFEST_BYTES {
-            Self::cancel(job, host)?;
-            return Err(bad_args("staging manifest exceeds 1 MiB"));
-        }
-        host.data_write(&Self::manifest_path(job), &raw)?;
-        Ok(manifest)
+        Self::stage_with(job, &exact, preview, losses, Some(apply), host, now_ms)
     }
 
     /// Display-only sample: keep full plan on disk for commit.

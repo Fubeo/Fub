@@ -150,3 +150,44 @@ describe("la barra della divisione (UX-719)", () => {
     expect(formula.tex()).toBe("\\frac{a}{b}");
   });
 });
+
+describe("i comandi scritti con ciò che li segue", () => {
+  const written = async (text: string) => {
+    const formula = await open(false);
+    await formula.type(text);
+    return formula.tex();
+  };
+
+  it("un insieme prende la lettera scritta, non quella del catalogo", async () => {
+    expect(await written("\\mathbb{Z}+1")).toBe("\\mathbb{Z}+1");
+    expect(await written("\\mathbb{R}")).toBe("\\mathbb{R}");
+  });
+
+  it("le parentesi che crescono sono quelle scritte, e `\\right` ne esce", async () => {
+    expect(await written("\\left[a\\right]+1")).toBe("\\left[a\\right]+1");
+    expect(await written("\\left(a\\right)b")).toBe("\\left(a\\right)b");
+    expect(await written("\\left|a\\right|b")).toBe("\\left|a\\right|b");
+    expect(await written("\\left\\{a\\right\\}b")).toBe("\\left\\{a\\right\\}b");
+  });
+
+  it("una radice con l'indice", async () => {
+    expect(await written("\\sqrt[3]{x}+1")).toBe("\\sqrt[3]{x}+1");
+    expect(await written("\\sqrt{x}+1")).toBe("\\sqrt{x}+1");
+  });
+
+  it("un ambiente è quello col suo nome; uno sconosciuto si ferma lì", async () => {
+    expect(await written("\\begin{cases}x")).toMatch(/^\\begin\{cases\} *x *&/);
+    expect(await written("\\begin{pmatrix}1")).toMatch(/^\\begin\{pmatrix\} *1 *&/);
+    expect(await written("\\begin{bmatrix}1")).toMatch(/^\\begin\{bmatrix\} *1 *&/);
+    expect(await written("\\begin{aligned}x")).toMatch(/^\\begin\{aligned\} *x *\\end\{aligned\}$/);
+    expect(await written("a+\\begin{boh}")).toBe("a+");
+  });
+
+  it("Ctrl Z toglie il comando intero", async () => {
+    const formula = await open(false);
+    await formula.type("a+\\left[");
+    expect(formula.tex()).toBe("a+\\left[\\right]");
+    await formula.press("z", { ctrlKey: true });
+    expect(formula.tex()).toBe("a+");
+  });
+});

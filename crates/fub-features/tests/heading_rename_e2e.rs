@@ -37,6 +37,9 @@ impl Vault {
         registry
             .register(MarkdownProvider::boxed())
             .expect("nessun conflitto di estensioni");
+        registry
+            .register(Box::new(fub_format_canvas::CanvasProvider::new()))
+            .expect("nessun conflitto di estensioni");
         let mut ws = Workspace::new(&self.root, registry).expect("l'apertura del vault riesce");
         ws.register_plugin(
             PluginManifest::core(OUTLINE_ID, OUTLINE_ID)
@@ -113,7 +116,7 @@ fn the_heading_and_the_links_to_it_are_renamed_and_undone() {
 #[test]
 fn a_rename_that_would_mislead_the_links_is_refused() {
     let vault = Vault::new();
-    let body = "## Uno\n\n## **Forte**\n\n## Uno\n\n## Due\n";
+    let body = "## Zero\n\n## Uno\n\n## **Forte**\n\n## Uno\n\n## Due\n\n## In fondo ^quattro\n";
     vault.put("Nota.md", body);
     let mut ws = vault.open();
     for (heading, new_heading) in [
@@ -121,6 +124,7 @@ fn a_rename_that_would_mislead_the_links_is_refused() {
         ("Due", "Uno"),         // un titolo precedente ha già quel nome
         ("Uno", "Primo"),       // l'omonimo passerebbe da uno-1 a uno
         ("Due", "Tre|quattro"), // non sta in un link
+        ("Zero", "Quattro"),    // i link per id andrebbero dal quarto a questo
         ("Manca", "Altro"),
     ] {
         let args =
@@ -256,4 +260,41 @@ fn a_trailing_backslash_leaves_an_escaped_pipe_link_untouched() {
         | [[Nota#Piano iniziale\\|piano]] | ![[Nota#Piano\\ \\|p]] |\n\
         | [[Nota#Piano\\]] | y |\n"
     );
+}
+
+/// In una lavagna il link sta dentro il JSON: il nome nuovo ci entra con i suoi
+/// escape, e la scheda che mostra quella parte della nota la segue.
+#[test]
+fn a_canvas_follows_the_heading_and_stays_valid_json() {
+    const TELA: &str = "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"text\",\"text\":\"caff\\u00e9 \\ud83d\\ude00\\n[[Nota#Pi\\u0061no iniziale|qui]] e [[Nota#Altro]]\",\"x\":0,\"y\":0,\"width\":100,\"height\":60},\n\t\t{\"id\":\"b\",\"type\":\"file\",\"file\":\"Nota.md\",\"subpath\":\"#Piano iniziale\",\"x\":0,\"y\":100,\"width\":100,\"height\":60},\n\t\t{\"id\":\"c\",\"type\":\"file\",\"file\":\"Altra.md\",\"subpath\":\"#Piano iniziale\",\"x\":0,\"y\":200,\"width\":100,\"height\":60},\n\t\t{\"id\":\"d\",\"type\":\"file\",\"file\":\"Nota.md\",\"subpath\":\"#piano-iniziale\",\"x\":0,\"y\":300,\"width\":100,\"height\":60}\n\t],\n\t\"edges\":[]\n}\n";
+    let vault = Vault::new();
+    vault.put("Nota.md", NOTA);
+    vault.put("Altra.md", ALTRA);
+    vault.put("tela.canvas", TELA);
+    let mut ws = vault.open();
+    let args = serde_json::json!({"doc": "Nota.md", "heading": "Piano iniziale", "new_heading": "Via C:\\nuovo \"1\""});
+    let done = ws
+        .invoke_command(HEADING_RENAME, args, InvokeMode::Apply, Actor::User)
+        .unwrap();
+    assert!(done.partial.is_none(), "{:?}", done.partial);
+    let expected = TELA
+        .replace(
+            "Nota#Pi\\u0061no iniziale",
+            "Nota#Via C:\\\\nuovo \\\"1\\\"",
+        )
+        .replacen(
+            "\"subpath\":\"#Piano iniziale\"",
+            "\"subpath\":\"#Via C:\\\\nuovo \\\"1\\\"\"",
+            1,
+        )
+        .replace("#piano-iniziale", "#via-cnuovo-1");
+    assert_eq!(vault.read("tela.canvas"), expected);
+
+    for step in done.undo.unwrap().steps {
+        let UndoStep::Edit(planned) = step else {
+            panic!("un edit inverso")
+        };
+        ws.apply_edit(&planned.doc, planned.edit).unwrap();
+    }
+    assert_eq!(vault.read("tela.canvas"), TELA);
 }

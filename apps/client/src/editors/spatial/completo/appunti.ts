@@ -123,6 +123,12 @@ function letturaDi(esito: DrawingOutcome | null): Record<string, unknown> | null
   return typeof letto === "object" && letto !== null && !Array.isArray(letto) ? (letto as Record<string, unknown>) : null;
 }
 
+/// Il motore non ha fatto il comando. `empty` non è un rifiuto: il comando è
+/// andato, e il disegno non è cambiato.
+function rifiutata(esito: DrawingOutcome): boolean {
+  return esito.refused !== null && esito.refused !== "empty";
+}
+
 /// Perché un SVG non si incolla, a parole; `null` se va bene.
 function problemaSvg(testo: string): DrawKey | null {
   const letto = readPaste(testo);
@@ -289,6 +295,16 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     }
   }
 
+  /// Mette negli appunti del motore ciò che si incolla: `false`, detto qui, se
+  /// non lo prende. Incollare lo stesso darebbe gli oggetti della copia di prima.
+  async function importa(id: string, valore: unknown): Promise<boolean> {
+    const esito = await fai(id, valore);
+    if (esito === null) return false;
+    if (!rifiutata(esito)) return true;
+    if (!vita.closed) applica(esito, t("draw.paste"));
+    return false;
+  }
+
   async function porta(lettura: LetturaAppunti): Promise<boolean> {
     let svg = lettura.svg;
     if (svg === null && lettura.testo !== null && foreignDrawing(lettura.testo) !== null) {
@@ -301,7 +317,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
         annuncia(t(problema, { limit: limite(MAX_EDIT_BYTES) }));
         return false;
       }
-      if ((await fai("disegno.clipboard.importSvg", { svg })) === null) return false;
+      if (!(await importa("disegno.clipboard.importSvg", { svg }))) return false;
       // L'impronta è dell'SVG che sta anche negli appunti di sistema: un disegno
       // estero non ci sta, e allora non ne ha.
       impronta = lettura.svg;
@@ -314,16 +330,14 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
         return false;
       }
       const dataBase64 = await base64Di(immagine.byte);
-      if ((await fai("disegno.clipboard.importImage", { dataBase64, mime: immagine.tipo })) === null) return false;
-      return true;
+      return importa("disegno.clipboard.importImage", { dataBase64, mime: immagine.tipo });
     }
     if (lettura.testo !== null) {
       if (utf8Length(lettura.testo) > MAX_EDIT_BYTES) {
         annuncia(t("draw.paste.too_large", { limit: limite(MAX_EDIT_BYTES) }));
         return false;
       }
-      if ((await fai("disegno.clipboard.importText", { text: lettura.testo })) === null) return false;
-      return true;
+      return importa("disegno.clipboard.importText", { text: lettura.testo });
     }
     annuncia(lettura.altri.length > 0 ? t("draw.paste.format_unsupported") : t("draw.paste.nothing"));
     return false;
@@ -381,9 +395,15 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
       lifetime: vita,
     }).result;
     if (!confermato || vita.closed) return;
+    // Prima il motore: se non risponde, i passi restano tutti e lo si dice.
+    const esito = await fai("disegno.edit.clearHistory", {});
+    if (vita.closed || esito === null) return;
+    if (rifiutata(esito)) {
+      applica(esito, t("draw.clear_history.ok"));
+      return;
+    }
     cronologiaDi(motore)?.();
-    await risposta("disegno.edit.clearHistory", {}, []);
-    if (!vita.closed) annuncia(t("draw.clear_history.done"));
+    annuncia(t("draw.clear_history.done"));
   }
 
   return {

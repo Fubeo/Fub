@@ -7,7 +7,7 @@
 import type { DialogBuilder, DialogContext } from "./host";
 import { formDialog } from "./form";
 import { required, type Values } from "./fields";
-import { columnLetters } from "./refs";
+import { cellName, parseArea } from "./refs";
 import { t } from "./strings";
 
 /// I pixel di una riga in punti, come `rowHeight {points}` li rilegge.
@@ -66,8 +66,14 @@ const deleteCells: DialogBuilder = (context) =>
     ],
   });
 
+/// La cella attiva: di lei parlano le finestre, anche con una selezione che
+/// finisce altrove.
+function activeCell(context: DialogContext): { readonly row: number; readonly column: number } {
+  return parseArea(context.engine.selectionRefs().active) ?? context.engine.selection().focus;
+}
+
 const rowHeight: DialogBuilder = (context) => {
-  const row = context.engine.selection().focus.row;
+  const row = activeCell(context).row;
   const pixels = context.engine.lineSize("row", row) ?? 20;
   return formDialog(context, {
     title: t("grid.dialog.row_height.title"),
@@ -78,7 +84,7 @@ const rowHeight: DialogBuilder = (context) => {
 };
 
 const columnWidth: DialogBuilder = (context) => {
-  const column = context.engine.selection().focus.column;
+  const column = activeCell(context).column;
   const pixels = context.engine.lineSize("column", column) ?? 64;
   return formDialog(context, {
     title: t("grid.dialog.column_width.title"),
@@ -223,12 +229,12 @@ const zoom: DialogBuilder = (context) => {
 };
 
 const tableResize: DialogBuilder = (context) => {
-  const { row, column } = context.engine.selection().focus;
+  const { row, column } = activeCell(context);
   const table = context.engine
     .tables()
     .find((each) => row >= each.row && row < each.row + each.rows && column >= each.column && column < each.column + each.columns);
   if (!table) return null;
-  const range = `${columnLetters(table.column)}${table.row + 1}:${columnLetters(table.column + table.columns - 1)}${table.row + table.rows}`;
+  const range = `${cellName(table.row, table.column)}:${cellName(table.row + table.rows - 1, table.column + table.columns - 1)}`;
   return formDialog(context, {
     title: t("grid.dialog.table_resize.title"),
     values: { range },
@@ -258,24 +264,16 @@ async function tableData(context: DialogContext): Promise<string> {
 /// la stessa ipotesi di GridCraft, che la finestra fa vedere e lascia
 /// cambiare.
 async function guessHeader(context: DialogContext, range: string): Promise<boolean> {
-  const match = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(range.replace(/\$/g, "").toUpperCase());
-  if (!match) return true;
-  const [, firstColumn, firstRow, lastColumn, lastRow] = match;
-  if (Number(lastRow) <= Number(firstRow)) return false;
-  const from = columnIndex(firstColumn!);
-  const to = Math.min(columnIndex(lastColumn!), from + HEADER_PROBE - 1);
+  const area = parseArea(range);
+  if (!area) return true;
+  if (area.lastRow <= area.row) return false;
+  const from = area.column;
+  const to = Math.min(area.lastColumn, from + HEADER_PROBE - 1);
   for (let column = from; column <= to; column += 1) {
-    const cell = await context.read("cell.get", { cell: `${columnLetters(column)}${firstRow}` });
+    const cell = await context.read("cell.get", { cell: cellName(area.row, column) });
     if (!cell || typeof cell !== "object" || (cell as { type?: unknown }).type !== "text") return false;
   }
   return true;
-}
-
-/// L'indice (da 0) della colonna `letters`.
-function columnIndex(letters: string): number {
-  let index = 0;
-  for (const letter of letters) index = index * 26 + (letter.charCodeAt(0) - 64);
-  return index - 1;
 }
 
 /// Inserisci › Tabella, come «Crea tabella» di Excel: dove sono i dati e se

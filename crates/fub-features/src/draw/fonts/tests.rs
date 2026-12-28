@@ -11,6 +11,7 @@ use resvg::usvg::fontdb;
 use serde_json::Value;
 use skrifa::instance::{Location, Size};
 use skrifa::outline::DrawSettings;
+use skrifa::raw::types::F2Dot14;
 use skrifa::raw::{FontData, FontRef, TableProvider};
 use skrifa::{GlyphId, MetadataProvider, Tag};
 use write_fonts::from_obj::ToOwnedTable;
@@ -18,7 +19,8 @@ use write_fonts::tables::name::Name;
 use write_fonts::FontBuilder;
 
 use super::describe::{by_name, by_panose, by_shape, Generic, Slot};
-use super::instance::{shortest, Contours};
+use super::instance::{add_u16, shortest, Contours};
+use super::settle::holds;
 use super::*;
 
 /// Un carattere variabile distribuito con l'app.
@@ -575,6 +577,67 @@ fn an_instance_has_its_own_postscript_name() {
     assert_eq!(shortest(-0.0), "0");
     assert_eq!(shortest(1.0 / 3.0), "0.33333");
     assert_eq!(shortest(650.0), "650");
+}
+
+#[test]
+fn a_condition_nobody_can_read_does_not_hold_even_negated() {
+    use write_fonts::tables::layout::Condition;
+    let range = |min: f32, max: f32| {
+        Condition::format_1_axis_range(0, F2Dot14::from_f32(min), F2Dot14::from_f32(max))
+    };
+    let unknown = || Condition::format_2_variable_value(0, 0);
+    let not = Condition::format_5_negate;
+    let at = [F2Dot14::from_f32(0.5)];
+    assert_eq!(holds(&range(0.0, 1.0), &at), Some(true));
+    assert_eq!(holds(&not(range(0.0, 1.0)), &at), Some(false));
+    assert_eq!(holds(&unknown(), &at), None);
+    assert_eq!(holds(&not(unknown()), &at), None);
+    // Ciò che si sa basta, quando decide da solo.
+    let and = |a, b| Condition::format_3_and(2, vec![a, b]);
+    let or = |a, b| Condition::format_4_or(2, vec![a, b]);
+    assert_eq!(holds(&and(unknown(), range(0.8, 1.0)), &at), Some(false));
+    assert_eq!(holds(&and(unknown(), range(0.0, 1.0)), &at), None);
+    assert_eq!(holds(&or(unknown(), range(0.0, 1.0)), &at), Some(true));
+    assert_eq!(holds(&or(unknown(), range(0.8, 1.0)), &at), None);
+}
+
+#[test]
+fn an_instance_stays_oblique_when_no_axis_says_otherwise() {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    let font = FontRef::new(&sfnt).unwrap();
+    let mut os2 = font
+        .data_for_tag(Tag::new(b"OS/2"))
+        .unwrap()
+        .as_bytes()
+        .to_vec();
+    let selection = u16::from_be_bytes([os2[62], os2[63]]) & !(1 << 6) | 1 << 9;
+    os2[62..64].copy_from_slice(&selection.to_be_bytes());
+    let mut slanted = FontBuilder::new();
+    slanted.add_raw(Tag::new(b"OS/2"), os2);
+    slanted.copy_missing_tables(font);
+    let bold = instance(
+        &slanted.build(),
+        0,
+        &[Coordinate {
+            tag: "wght".into(),
+            value: 700.0,
+        }],
+    )
+    .unwrap();
+    let read = FontRef::new(&bold).unwrap();
+    let selection = read.os2().unwrap().fs_selection().bits();
+    assert_eq!(selection & (1 << 9 | 1 << 6 | 1 << 5), 1 << 9 | 1 << 5);
+}
+
+#[test]
+fn an_unsigned_metric_grows_past_the_signed_limit() {
+    let mut bytes = 40_000u16.to_be_bytes().to_vec();
+    add_u16(&mut bytes, 0, 100);
+    assert_eq!(bytes, 40_100u16.to_be_bytes());
+    add_u16(&mut bytes, 0, -50_000);
+    assert_eq!(bytes, 0u16.to_be_bytes());
 }
 
 #[test]

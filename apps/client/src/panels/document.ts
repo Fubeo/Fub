@@ -817,7 +817,7 @@ function noticeLines(doc: string | null, pane: string): SheetLine[] {
       ...(recreate
         ? {
             actions: [{
-              label: t("document.recreate"),
+              label: t(removed.label ?? "document.recreate"),
               run: () => void recreate(),
             }],
           }

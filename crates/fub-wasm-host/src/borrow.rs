@@ -54,6 +54,8 @@ pub(crate) struct State {
     /// (`crate::limits::RANDOM_BUDGET`): li rimette [`crate::limits::renew`]
     /// all'inizio di ogni chiamata del contratto.
     random_left: u64,
+    /// Il posto fra le istanze vive: torna libero quando lo store muore.
+    _lease: Option<crate::budgets::InstanceLease>,
 }
 
 // SAFETY: i puntatori sono valorizzati solo durante una chiamata sincrona.
@@ -65,6 +67,15 @@ impl State {
             guest: None,
             limits: crate::limits::ceiling(),
             random_left: crate::limits::RANDOM_BUDGET,
+            _lease: None,
+        }
+    }
+
+    /// Lo stato di un'istanza del contratto, con il suo posto fra le vive.
+    pub(crate) fn leased(lease: crate::budgets::InstanceLease) -> Self {
+        State {
+            _lease: Some(lease),
+            ..Self::empty()
         }
     }
 

@@ -171,6 +171,18 @@ describe("sostituisci", () => {
     expect(calls[0]!.args).toMatchObject({ whole_word: true });
   });
 
+  it("dice quante note trovate restano com'erano, e perché", async () => {
+    target = { find: "foo", docs: ["a.md", "Foo.md", "FOO.md"], wholeWord: false };
+    open();
+    button("Anteprima…").click();
+    await settle();
+    expect(document.querySelector(".search-replace-plan")?.textContent).toContain("Altre 2 note trovate restano come sono");
+    target = { find: "foo", docs: ["a.md"], wholeWord: false };
+    button("Anteprima…").click();
+    await settle();
+    expect(document.querySelector(".search-replace-plan")?.textContent).not.toContain("com");
+  });
+
   it("una query che non è testo semplice lo dice e non chiede niente", async () => {
     target = { reason: "not_text" };
     open();
