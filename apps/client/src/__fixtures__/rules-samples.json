@@ -2874,6 +2874,10 @@
       "out": "note.md"
     },
     {
+      "path": "a/﻿b.md",
+      "out": "a/﻿b.md"
+    },
+    {
       "path": "folder / note.md",
       "out": "folder/note.md"
     },
@@ -2914,6 +2918,14 @@
     {
       "s": "  spaces around  ",
       "out": "spaces around"
+    },
+    {
+      "s": "﻿bom",
+      "out": "﻿bom"
+    },
+    {
+      "s": "nel",
+      "out": "nel"
     },
     {
       "s": "UPPERCASE",
