@@ -557,9 +557,11 @@ fn snake_case_keys(v: &Json) -> Json {
     }
 }
 
-/// Deep-merges `patch` into `base` (objects merge, everything else replaces).
+/// Deep-merges `patch` into `base` (objects merge, everything else replaces). An enum value such
+/// as `{"Rgb": …}` replaces too: over `{"Theme": …}` it would leave both variants, which is no colour.
 pub(crate) fn merge_json(mut base: Json, patch: &Json) -> Json {
     match (&mut base, patch) {
+        (_, Json::Object(p)) if p.len() == 1 && p.keys().all(|k| k.starts_with(|c: char| c.is_ascii_uppercase())) => patch.clone(),
         (Json::Object(b), Json::Object(p)) => {
             for (k, v) in p {
                 let cur = b.remove(k).unwrap_or(Json::Null);
@@ -1261,6 +1263,16 @@ mod tests {
         assert_eq!(adjust_decimals("0.0", &v, -1), "0");
         assert_eq!(adjust_decimals("#,##0.00;[Red]-#,##0.00", &v, 1), "#,##0.000;[Red]-#,##0.000");
         assert_eq!(adjust_decimals("0%", &v, 1), "0.0%");
+    }
+
+    #[test]
+    fn a_colour_of_another_kind_replaces_the_one_there() {
+        use super::merge_json;
+        let base = json!({"font": {"color": {"Theme": {"idx": 4, "tint": 0}}, "bold": true}});
+        let merged = merge_json(base, &json!({"font": {"color": {"Rgb": [255, 0, 0]}}}));
+        assert_eq!(merged, json!({"font": {"color": {"Rgb": [255, 0, 0]}, "bold": true}}));
+        let back = merge_json(merged, &json!({"font": {"color": "Auto"}}));
+        assert_eq!(back, json!({"font": {"color": "Auto", "bold": true}}));
     }
 
     #[test]

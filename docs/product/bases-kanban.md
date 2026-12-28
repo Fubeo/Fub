@@ -45,7 +45,11 @@ la corsia «∅» toglie la proprietà (`laneWrite`). Una corsia non si rinomina
 nome di un'altra, nemmeno se la ricerca la nasconde. Il nome nuovo tiene la
 specie dei valori: «a, b» di un elenco diventa «a, c» come due voci; dove il
 nome non basta (un link, un oggetto, un numero che diventa parola) la corsia
-non si rinomina, lo si dice e nessuna nota è scritta (`laneRename`). La bacheca tiene al più
+non si rinomina, lo si dice e nessuna nota è scritta (`laneRename`). Le
+modifiche si preparano tutte insieme: se il core le rifiuta non si scrive
+niente. Poi una nota cambiata altrove resta com'è e non ferma le altre, ogni
+altro errore ferma; il messaggio dice in quante note il nome è passato e
+perché non in tutte (`writeLane`). La bacheca tiene al più
 128 corsie aggiunte a mano (`MAX_ADDED_LANES`): oltre, lo dice e non ne
 aggiunge.
 
@@ -59,7 +63,8 @@ Sopra le corsie, «Corsie per» dice la proprietà del raggruppamento e la
 cambia: il menu offre le colonne della vista e poi le proprietà delle note,
 tranne le date. Sceglierne una scrive `group` (`{ key: … }`) con
 `base.view.set`, come lo scriverebbe la mano. Le corsie vuote aggiunte dalla
-bacheca erano della proprietà di prima e non restano.
+bacheca erano della proprietà di prima e non restano; se il file non si
+scrive, tornano.
 
 Trascinando una scheda, la corsia sotto il puntatore prende un bordo
 d'accento in 120 ms (`laneDropTarget` in `editors/base/lane-drop.ts`), e lo

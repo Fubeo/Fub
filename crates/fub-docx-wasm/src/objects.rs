@@ -186,6 +186,7 @@ impl Docs {
             }
         }
         doc.stories.before_command(&doc.session);
+        doc.places.before_command(&doc.session, None);
         doc.session.run(id, &params)?;
 
         let pos = match &old {
@@ -254,8 +255,10 @@ impl Docs {
         doc.session.sel = whole(&pos);
         doc.session.touch();
         doc.stories.after_command(&doc.session, false);
+        doc.places
+            .after_command(&doc.session, &mut doc.stories, None);
         doc.revision += 1;
-        Ok(doc.outcome(&before, json!({ "pos": pos }), None))
+        Ok(doc.outcome(&before, json!({ "pos": pos }), None, None))
     }
 }
 

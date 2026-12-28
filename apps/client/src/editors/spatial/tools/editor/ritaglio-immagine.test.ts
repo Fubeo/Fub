@@ -10,7 +10,7 @@ import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { t } from "../../strings";
 import type { Bounds } from "../../scene/geometry";
 import { doc } from "../../scene/test-support";
-import { cropState } from "../crop";
+import { cropState, uncropOps } from "../crop";
 import { NewIds } from "../edit";
 import { LAYER, open, type Opened } from "../test-support";
 import { applied } from "../tip-support";
@@ -173,6 +173,32 @@ describe("lo strumento sul foglio", () => {
     tira(f, [r.max[0], (r.min[1] + r.max[1]) / 2], [300, (r.min[1] + r.max[1]) / 2]);
     tasto("Enter");
     expect(riquadroDi(f).max[0]).toBe(300);
+  });
+
+  it("si chiude se l'immagine cambia da altri, come con Annulla, e non la riporta indietro", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    tasto("Enter");
+    f.ctx.cropImage();
+    tira(f, [200, 150], [100, 100]);
+    applied(f.opened, uncropOps(f.opened.engine.model!, f.ctx.selectedUnits(), f.ctx.newIds()).ops);
+    const intera = f.opened.engine.text;
+    f.scegli(["oi1i1i1i1"]);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.detti).toContain(t("draw.crop.cancelled"));
+    tasto("Enter");
+    expect(f.opened.engine.text).toBe(intera);
+  });
+
+  it("un altro strumento lo chiude senza scrivere", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    f.ctx.tool = "rect";
+    f.scegli(["oi1i1i1i1"]);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.scritti).toEqual([]);
   });
 
   it("Esc lascia l'immagine com'era, e un riquadro uguale non scrive niente", () => {

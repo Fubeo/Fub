@@ -183,6 +183,19 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "document.recreate.kept_note": "Unsaved text from when the note was removed, set aside on {when}",
 "document.recreate.not_opened": "“{doc}” was recreated, but it cannot be opened: {reason}.",
 "document.recreate.failed": "“{doc}” was not recreated: {reason}. Your text is still here: you can try again.",
+"document.recreate_document": "Recreate the document",
+"document.recreate_document.discard": "Throw the changes away",
+"document.recreate_document.discard_confirm": "Throw away the unsaved changes to “{doc}”? The document is gone: they cannot be recovered afterwards.",
+"document.recreate_document.left":
+  "“{doc}” is gone, but Fub still has the changes that were not saved: you can recreate the document with them in it.",
+"document.recreate_document.deleted":
+  "“{doc}” was deleted from outside while you had unsaved changes: the whole document is kept as a draft. You can recreate it now or the next time the vault opens.",
+"document.recreate_document.removed_here":
+  "“{doc}” was removed while it still had unsaved changes: the whole document is kept as a draft. You can recreate it now or the next time the vault opens.",
+"document.recreate_document.renamed": "“{doc}” was recreated as “{name}”.",
+"document.recreate_document.not_opened": "“{doc}” was recreated, but it cannot be opened: {reason}.",
+"document.recreate_document.vault_closed": "The vault of “{doc}” is no longer open. {kept} Reopen that vault, then press “Recreate the document” again.",
+"document.recreate_document.failed": "That did not work, and what you had written in “{doc}” is still here: {reason}. You can try again.",
 "help.already_exists": "Choose another destination.",
 "help.conflict": "Check concurrent changes before retrying.",
 "help.io": "Check available disk space and retry.",

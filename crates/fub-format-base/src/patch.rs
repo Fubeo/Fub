@@ -24,11 +24,13 @@ use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use thiserror::Error;
 
+use self::comments::keep_comments;
 use crate::model::{
     disk_form, BaseDefinition, BaseError, BaseViewDef, FilterDef, GroupDef, MapDef, SortDef,
     SummaryDef, ViewType, MAX_BASE_SOURCE_BYTES,
 };
 
+mod comments;
 #[cfg(test)]
 mod tests;
 
@@ -309,6 +311,7 @@ fn apply_body(source: &str, change: &BaseChange) -> Result<Vec<TextEdit>, PatchE
                 .and_then(Value::as_object_mut)
                 .ok_or(PatchError::Verify)?;
             let mut splices = Vec::new();
+            let alone = writes.len() == 1;
             for write in writes {
                 // Una chiave che già ha il suo valore non si riscrive: così
                 // una modifica a vuoto non tocca il file.
@@ -323,7 +326,7 @@ fn apply_body(source: &str, change: &BaseChange) -> Result<Vec<TextEdit>, PatchE
                         map.remove(write.name);
                     }
                 }
-                splices.extend(set_key_splices(&doc, item, &write)?);
+                splices.extend(set_key_splices(&doc, item, &write, alone)?);
             }
             splices
         }
@@ -531,7 +534,8 @@ impl<'a> Doc<'a> {
                 return Err(fail(Construct::Directive));
             }
             if body == "---" || body.starts_with("--- ") {
-                if seen_content || (body != "---" && !body["--- ".len()..].trim().starts_with('#'))
+                if seen_content
+                    || (!matches!(body["---".len()..].trim().chars().next(), None | Some('#')))
                 {
                     return Err(fail(Construct::Documents));
                 }
@@ -920,6 +924,7 @@ fn set_key_splices(
     doc: &Doc<'_>,
     item: &Item,
     write: &KeyWrite,
+    alone: bool,
 ) -> Result<Vec<Splice>, PatchError> {
     let (col, keys) = doc.keys(item)?;
     let found = keys.iter().position(|other| other.name == write.name);
@@ -942,6 +947,7 @@ fn set_key_splices(
                 });
             }
             match value {
+                None if start == item.start => Ok(vec![drop_first_key(doc, &keys, end, alone)]),
                 None => Ok(vec![Splice {
                     start,
                     end,
@@ -956,7 +962,7 @@ fn set_key_splices(
                         comment_of(on_line),
                         existing.col,
                     )?;
-                    keep_item_comments(&mut rows, doc, start + 1..end, value, existing.col);
+                    keep_comments(&mut rows, doc, start + 1..end, value, existing.col);
                     Ok(vec![Splice {
                         start,
                         end,
@@ -971,6 +977,28 @@ fn set_key_splices(
             let rows = render_key(write.name, &" ".repeat(col), value, "", col)?;
             Ok(vec![doc.insert_at(at, terminate(rows, doc.eol, doc.eol))])
         }
+    }
+}
+
+/// Toglie la chiave scritta sulla riga del trattino, che finisce prima di `end`.
+/// Il trattino è della vista e resta: con la chiave dopo sulla sua riga, o da
+/// solo se in mezzo ci sono commenti o se la toppa scrive anche altre chiavi
+/// (`alone` falso), che potrebbero essere proprio quella dopo.
+fn drop_first_key(doc: &Doc<'_>, keys: &[Key], end: usize, alone: bool) -> Splice {
+    let first = &keys[0];
+    let line = doc.lines[first.line];
+    let lead = &line[..first.col];
+    match keys.get(1) {
+        Some(next) if alone && next.line == end => Splice {
+            start: first.line,
+            end: end + 1,
+            with: vec![format!("{lead}{}", &doc.lines[end][next.col..])],
+        },
+        _ => Splice {
+            start: first.line,
+            end,
+            with: vec![format!("{}{}", lead.trim_end(), ending(line))],
+        },
     }
 }
 
@@ -1064,101 +1092,6 @@ fn render_key(
             .map(|line| format!("{}{line}", " ".repeat(col + 2))),
     );
     Ok(rows)
-}
-
-/// Una voce di una lista di scalari scritta nel file: il suo valore, le righe
-/// di commento sopra (con le righe vuote fra loro e la voce) e il commento in
-/// coda alla sua riga.
-struct ItemComments {
-    value: Value,
-    above: Vec<String>,
-    inline: String,
-}
-
-/// Le voci della lista di scalari scritta nelle righe `lines`, coi loro
-/// commenti. `None` se le righe non sono soltanto voci di una riga, commenti e
-/// righe vuote (una lista di mappe, un valore su più righe): allora non si
-/// prova a riconoscere niente.
-fn scalar_items(doc: &Doc<'_>, lines: std::ops::Range<usize>) -> Option<Vec<ItemComments>> {
-    let mut items = Vec::new();
-    let mut above = Vec::new();
-    for index in lines {
-        let text = content(doc.lines[index]);
-        if is_blank(text) {
-            // Un commento staccato da una riga vuota (il titolo di un gruppo
-            // di colonne) va con la voce sotto, riga vuota compresa: si sposta
-            // con lei invece di sparire. Una riga vuota senza commento sopra
-            // non si tiene, come prima della riscrittura.
-            if !above.is_empty() {
-                above.push(String::new());
-            }
-            continue;
-        }
-        if is_comment(text) {
-            above.push(text.trim_start().to_string());
-            continue;
-        }
-        let rest = text.trim_start().strip_prefix("- ")?;
-        let code = code_of(rest).trim();
-        let value: Value = serde_yaml_ng::from_str(code).ok()?;
-        if value.is_array() || value.is_object() {
-            return None;
-        }
-        items.push(ItemComments {
-            value,
-            above: std::mem::take(&mut above),
-            inline: comment_of(rest).to_string(),
-        });
-    }
-    Some(items)
-}
-
-/// Una lista di scalari riscritta (`order` con una colonna spostata) rimette
-/// accanto a ogni voce i commenti che aveva nel file: le righe di commento
-/// subito sopra e quello in coda. La voce si riconosce dal valore, non dal
-/// posto; una voce tolta si porta via i suoi. `rows` è la chiave seguita da
-/// una riga per voce, come la scrive [`render_key`].
-fn keep_item_comments(
-    rows: &mut Vec<String>,
-    doc: &Doc<'_>,
-    lines: std::ops::Range<usize>,
-    value: &Value,
-    col: usize,
-) {
-    let Value::Array(values) = value else {
-        return;
-    };
-    if rows.len() != values.len() + 1 || values.iter().any(|v| v.is_array() || v.is_object()) {
-        return;
-    }
-    let Some(mut old) = scalar_items(doc, lines) else {
-        return;
-    };
-    if old
-        .iter()
-        .all(|item| item.above.is_empty() && item.inline.is_empty())
-    {
-        return;
-    }
-    let indent = " ".repeat(col + 2);
-    let mut out = vec![rows[0].clone()];
-    for (row, value) in rows[1..].iter().zip(values) {
-        match old.iter().position(|item| &item.value == value) {
-            Some(found) => {
-                let item = old.remove(found);
-                out.extend(item.above.into_iter().map(|line| {
-                    if line.is_empty() {
-                        line
-                    } else {
-                        format!("{indent}{line}")
-                    }
-                }));
-                out.push(format!("{row}{}", item.inline));
-            }
-            None => out.push(row.clone()),
-        }
-    }
-    *rows = out;
 }
 
 /// Una lista o una mappa con voci va su più righe, sotto la chiave.

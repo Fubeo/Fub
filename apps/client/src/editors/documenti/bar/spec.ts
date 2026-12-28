@@ -910,23 +910,23 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     { id: "undo", name: t("undo"), key: readBinding("Mod-z"), icon: "undo", off: (s) => s.cmd?.undo !== true && t("off.undo"), run: () => deps.undo(-1) },
     { id: "redo", name: t("redo"), key: readBinding("Mod-Shift-z"), icon: "redo", off: (s) => s.cmd?.redo !== true && t("off.redo"), run: () => deps.undo(1) },
   ];
-  return { label: t("label"), state, left: guardAll(left, false), sections: sections.map((sec) => ({ ...sec, items: guardAll(sec.items, true) })), right };
+  return { label: t("label"), state, left: guardAll(left), sections: sections.map((sec) => ({ ...sec, items: guardAll(sec.items) })), right };
 }
 
 /**
  * Le due regole in fondo a `dxBarSpec`, più una: un file che non si apre
  * spegne tutto senza stati premuti, valori né colori (`DX_BROKEN_OFF`); un
- * file di sola lettura spegne le voci delle sezioni (`edits`), che lo
- * cambierebbero; finché il motore non ha dato lo stato, ogni voce aspetta.
+ * file di sola lettura spegne le voci delle sezioni e Annulla e Ripeti, che
+ * lo cambierebbero; finché il motore non ha dato lo stato, ogni voce aspetta.
  */
-function guardAll(items: readonly Item[], edits: boolean): Item[] {
+function guardAll(items: readonly Item[]): Item[] {
   return items.map((it) => {
     if (it === "|") return it;
     const { off, on, val, color } = it;
     return {
       ...it,
       off: (s: BarState) =>
-        s.broken ? t("off.broken") : edits && s.readonly ? t("off.readonly") : !s.cmd ? t("off.opening") : off ? off(s) : false,
+        s.broken ? t("off.broken") : s.readonly ? t("off.readonly") : !s.cmd ? t("off.opening") : off ? off(s) : false,
       ...(on ? { on: (s: BarState) => !s.broken && on(s) } : {}),
       ...(val ? { val: (s: BarState) => (s.broken ? "—" : val(s)) } : {}),
       ...(color ? { color: (s: BarState) => (s.broken ? "" : color(s)) } : {}),

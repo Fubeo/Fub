@@ -7,6 +7,7 @@
 
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
+use fub_abi::rules::path_policy::is_dos_device;
 use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{
@@ -96,54 +97,80 @@ pub fn is_ident(s: &str) -> bool {
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
 }
 
-/// Minimal YAML scalar quoting, mirroring the clipper's `yamlScalar`.
-///
-/// Plain when safe, JSON-quoted otherwise (covers `:`, `#`, leading
-/// specials, surrounding whitespace, and `true`/`false`/`null`/numbers that
-/// YAML would otherwise retype).
+/// Un testo come scalare YAML che si rilegge uguale: nudo quando si può, fra
+/// virgolette quando YAML lo taglierebbe (` #`, `:`), lo prenderebbe per un
+/// elenco (`- `, `? `) o un separatore (`---`), o ne cambierebbe il tipo
+/// (`true`, `no`, `~`, un numero). È la stessa regola di `yamlScalar` nel
+/// ritaglio delle pagine web (`apps/clipper/src/convert.js`).
 pub fn yaml_scalar(raw: &str) -> String {
-    if raw.is_empty() {
-        return "\"\"".to_string();
-    }
-    let first = raw.chars().next().unwrap_or(' ');
-    let risky_first = matches!(
-        first,
-        ':' | '#'
-            | '['
-            | ']'
-            | '{'
-            | '}'
-            | ','
-            | '&'
-            | '*'
-            | '!'
-            | '|'
-            | '>'
-            | '\''
-            | '"'
-            | '%'
-            | '@'
-            | '`'
-            | '\n'
-            | '\r'
-    );
-    let risky_body = raw.contains('\n')
-        || raw.contains('\r')
-        || raw.contains(':')
+    let risky_first = raw
+        .chars()
+        .next()
+        .is_none_or(|first| ":#[]{},&*!|>'\"%@`".contains(first));
+    let risky_body = raw.contains(':')
+        || raw.chars().any(breaks_plain_text)
         || raw.starts_with(char::is_whitespace)
-        || raw.ends_with(char::is_whitespace);
-    let looks_typed = matches!(raw, "true" | "false" | "null" | "~")
-        || (raw.len() <= 64
-            && !raw.is_empty()
-            && raw
-                .bytes()
-                .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-' | b'e' | b'E'))
-            && raw.bytes().any(|b| b.is_ascii_digit()));
-    if risky_first || risky_body || looks_typed {
-        serde_json::to_string(raw).unwrap_or_else(|_| format!("{raw:?}"))
+        || raw.ends_with(char::is_whitespace)
+        || raw
+            .match_indices('#')
+            .any(|(at, _)| raw[..at].ends_with(char::is_whitespace));
+    let starts_structure = ["-", "?", "---", "..."].iter().any(|mark| {
+        raw.strip_prefix(mark)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
+    });
+    if risky_first || risky_body || starts_structure || looks_typed(raw) {
+        yaml_quoted(raw)
     } else {
         raw.to_string()
     }
+}
+
+/// I caratteri che YAML non lascia in uno scalare nudo, o legge come un a capo.
+fn breaks_plain_text(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
+}
+
+/// Fra virgolette doppie. JSON lascia com'erano il DEL, i controlli da U+0080
+/// e i separatori di riga, che YAML invece rifiuta o piega: qui si scappano.
+fn yaml_quoted(raw: &str) -> String {
+    let json = serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable");
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if breaks_plain_text(c) {
+            out.push_str(&format!("\\u{:04x}", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Un testo che YAML 1.1 o 1.2 leggerebbe come booleano, nullo o numero.
+fn looks_typed(raw: &str) -> bool {
+    const WORDS: [&str; 9] = ["y", "n", "yes", "no", "on", "off", "true", "false", "null"];
+    if WORDS.iter().any(|word| raw.eq_ignore_ascii_case(word)) || matches!(raw, "~" | "=" | "<<") {
+        return true;
+    }
+    let number = raw
+        .strip_prefix(['+', '-'])
+        .unwrap_or(raw)
+        .to_ascii_lowercase();
+    if matches!(number.as_str(), ".inf" | ".nan") {
+        return true;
+    }
+    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
+        if let Some(digits) = number.strip_prefix(prefix) {
+            return digits.chars().any(|c| c.is_digit(radix))
+                && digits.chars().all(|c| c == '_' || c.is_digit(radix));
+        }
+    }
+    number
+        .strip_prefix('.')
+        .unwrap_or(&number)
+        .starts_with(|c: char| c.is_ascii_digit())
+        && number
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'_' | b'.' | b'-' | b'+' | b'e'))
 }
 
 /// Un numero scritto col punto, senza zeri in testa né separatori delle
@@ -236,14 +263,11 @@ pub fn sanitize_component(raw: &str) -> Option<String> {
     }
     // Windows-reserved bare stems travel badly through sync; keep them
     // addressable by suffixing instead of refusing the whole entry.
-    const RESERVED: &[&str] = &[
-        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-        "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
-    ];
-    let lower = t.to_ascii_lowercase();
-    let bare = lower.rsplit('.').next_back().unwrap_or(&lower);
-    if RESERVED.contains(&bare) {
-        return Some(format!("{t}_"));
+    // The suffix goes on the part Windows looks at, before the first dot:
+    // `con.old_` would still be the console.
+    if is_dos_device(t) {
+        let bare = t.find('.').unwrap_or(t.len());
+        return Some(format!("{}_{}", t[..bare].trim_end(), &t[bare..]));
     }
     Some(t.to_string())
 }
@@ -608,6 +632,27 @@ impl fub_abi::transfer::ImportProvider for TextImport {
             &mut report,
         )?;
         Ok(report)
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    /// The suffix must leave a name Windows can open: `con.old_` is still the
+    /// console, and so is `con .old`.
+    #[test]
+    fn a_reserved_name_is_changed_where_windows_looks() {
+        for (raw, safe) in [
+            ("con", "con_"),
+            ("CON.old", "CON_.old"),
+            ("con .old", "con_.old"),
+            ("COM¹", "COM¹_"),
+            ("Console", "Console"),
+        ] {
+            assert_eq!(sanitize_component(raw).as_deref(), Some(safe), "{raw}");
+            assert!(!is_dos_device(safe));
+        }
     }
 }
 

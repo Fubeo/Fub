@@ -29,7 +29,14 @@ all-features = true
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
 unmaintained = "workspace"
-ignore = []
+# Un'eccezione vale per un avviso solo, dice perché e quando si toglie.
+ignore = [
+    # `zbus` 5 su Linux porta le notifiche (`notify-rust`) e i collegamenti
+    # all'app già aperta (`tauri-plugin-single-instance`). È corretto dalla
+    # 6.9.0, che nessuno dei due usa ancora: si toglie quando lo fanno
+    # (docs/project/scelte-temporanee.md).
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 arriva da tauri-plugin-single-instance e notify-rust, che non usano ancora la 6.9.0" },
+]
 
 [licenses]
 # Il progetto è `MIT OR Apache-2.0` (Cargo.toml del workspace): la promessa di

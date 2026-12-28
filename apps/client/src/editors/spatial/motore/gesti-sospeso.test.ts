@@ -5,19 +5,21 @@
 // (`watchPending`) e li fa scrivere (`commitPending`) a chi sta per fermarlo;
 // fermarlo prima li butterebbe, perché l'esito del motore arriva dopo.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DrawingOutcome, DrawingPointer } from "../../../host/contract";
-import { createFakeHost, type DrawingFake } from "../../../host/fake";
+import type { DrawingGesture, DrawingOutcome, DrawingPointer } from "../../../host/contract";
+import { createFakeHost, type DrawingFake, type FakeHost } from "../../../host/fake";
 import { DocumentSessionCollection, type DetachSurface } from "../../../state/document-session";
 import type { RefusedText } from "../../../state/document-session-contract";
 import { commitBuffer, Leaving } from "../../../state/document-session-held";
 import { fakeApi } from "../../../state/document-session-test-support";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import rettangolo from "../../../__fixtures__/disegno-gesti/rettangolo.json";
+import { t as testo } from "../../../i18n/strings";
 import { SceneEngine } from "../scene/engine";
 import { createDrawEditor, type DrawEditor } from "../tools/editor";
 import { DEFAULT_GRID } from "../tools/grid";
 import { toScreen } from "../view";
 import { motoreDa, type MotoreAperto } from "./gesti";
+import { InViaggio } from "./in-viaggio";
 import { apriSessione } from "./sessione";
 
 const DOC = "disegni/prova.svg";
@@ -61,7 +63,7 @@ function finto(scrive: boolean, rifiuta: DrawingOutcome["refused"] = null): Draw
   } as DrawingFake;
 }
 
-async function apri(strumento: string, drawing: DrawingFake): Promise<{ editor: DrawEditor; tenuto: boolean[]; stacca: DetachSurface }> {
+async function apri(strumento: string | null, drawing: DrawingFake): Promise<{ editor: DrawEditor; fake: FakeHost; tenuto: boolean[]; stacca: DetachSurface }> {
   const fake = createFakeHost({ drawing });
   const api = fakeApi();
   api.readDocument = async () => ({ text: EMPTY, revision: "rev-1", format_id: "svg", source_kind: "text", text_kind: "source" });
@@ -85,9 +87,10 @@ async function apri(strumento: string, drawing: DrawingFake): Promise<{ editor: 
   });
   const tenuto: boolean[] = [];
   editor.watchPending((on) => tenuto.push(on));
-  editor.setEngineTool(strumento);
+  if (strumento === null) editor.setTool("rect");
+  else editor.setEngineTool(strumento);
   await settle();
-  return { editor, tenuto, stacca };
+  return { editor, fake, tenuto, stacca };
 }
 
 /// Come il riquadro che mette via il disegno (`Leaving`).
@@ -95,6 +98,20 @@ function portaVia(editor: DrawEditor, stacca: DetachSurface) {
   const detti: RefusedText[] = [];
   const finito = vi.fn();
   return { via: new Leaving(editor, () => stacca(true), (rifiuto) => detti.push(rifiuto), finito), detti, finito };
+}
+
+type Tipo = "pointerdown" | "pointermove" | "pointerup" | "pointercancel";
+
+/// Un evento solo del mouse sul foglio, nel punto `x`, `y` della scena.
+async function puntatore(editor: DrawEditor, tipo: Tipo, x: number, y: number): Promise<void> {
+  const surface = host.querySelector<HTMLElement>(".draw-surface")!;
+  const box = surface.getBoundingClientRect();
+  const [sx, sy] = toScreen(editor.stage.camera, [x, y]);
+  const giu = tipo === "pointerdown" || tipo === "pointermove";
+  surface.dispatchEvent(new PointerEvent(tipo, {
+    bubbles: true, cancelable: true, composed: true, isPrimary: true, pointerId: 1, pointerType: "mouse",
+    button: tipo === "pointermove" ? -1 : 0, buttons: giu ? 1 : 0, pressure: giu ? 0.5 : 0, clientX: box.left + sx, clientY: box.top + sy,
+  }));
 }
 
 async function clic(editor: DrawEditor, x: number, y: number): Promise<void> {
@@ -248,5 +265,61 @@ describe("ciò che il disegno tiene aperto", () => {
     expect(tenuto[tenuto.length - 1]).toBe(false);
     expect(sessions.holdsText()).toBe(false);
     expect(sessions.text(DOC)).toBe(EMPTY);
+  });
+});
+
+/// Uno strumento a trascinamento: finisce col rilascio.
+const trascinato: DrawingFake = {
+  gesto: (gesture) => ({ revision: gesture.revision, preview: null, ops: null, selection: gesture.selection, losses: [], refused: null, frame: null }),
+};
+
+describe("il gesto lasciato a metà", () => {
+  it("annullato con un'anteprima in volo: il gesto dopo arriva al motore dopo l'annullo, non prima", async () => {
+    const { editor, fake } = await apri(null, trascinato);
+    const fasi = (): string[] => fake.atGate("drawingGesture").map((call) => (call.args[1] as DrawingGesture).phase);
+    const lascia = fake.throttle("drawingGesture");
+    await puntatore(editor, "pointerdown", 40, 60);
+    await puntatore(editor, "pointermove", 80, 90);
+    await settle();
+    expect(fasi()).toEqual(["preview"]);
+    await puntatore(editor, "pointercancel", 80, 90);
+    await puntatore(editor, "pointerdown", 120, 60);
+    await puntatore(editor, "pointermove", 160, 90);
+    await settle();
+    lascia();
+    await settle();
+    expect(fasi().slice(0, 3)).toEqual(["preview", "cancel", "preview"]);
+  });
+
+  it("se il motore si ferma al rilascio, chi chiude sa che il gesto non è entrato", async () => {
+    const { editor, fake } = await apri(null, trascinato);
+    await puntatore(editor, "pointerdown", 40, 60);
+    await settle();
+    await puntatore(editor, "pointermove", 80, 90);
+    await settle();
+    fake.fault("drawingGesture", { kind: "internal", message: "il motore si è fermato" });
+    const viaggio = new InViaggio();
+    Object.defineProperty(motore, "inViaggio", { value: viaggio });
+    await puntatore(editor, "pointerup", 80, 90);
+    expect(viaggio.any()).toBe(true);
+    const chiude = expect(viaggio.landed()).rejects.toThrow(testo("document.held_lost"));
+    await settle();
+    await chiude;
+    expect(sessions.text(DOC)).toBe(EMPTY);
+  });
+
+  it("un carattere di AltGr (Ctrl+Alt su Windows) si scrive, e non chiude il testo", async () => {
+    const { editor, fake } = await apri("type", finto(true));
+    await clic(editor, 40, 60);
+    const casella = host.querySelector<HTMLTextAreaElement>("textarea.draw-scrittura")!;
+    const altGr = new KeyboardEvent("keydown", { key: "@", code: "KeyQ", ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
+    Object.defineProperty(altGr, "getModifierState", { value: (key: string) => key === "AltGraph" });
+    casella.dispatchEvent(altGr);
+    await settle();
+    expect(altGr.defaultPrevented).toBe(false);
+    expect(casella.isConnected).toBe(true);
+    await scrivi("@");
+    await settle();
+    expect(JSON.stringify(fake.atGate("drawingGesture"))).toContain('"text":"@"');
   });
 });

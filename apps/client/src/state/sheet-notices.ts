@@ -65,10 +65,12 @@ export function limitedMode(): { readonly reason?: string } | null {
 /// Una nota rimossa da fuori mentre un riquadro la mostrava. La linguetta si
 /// chiude, quindi l'avviso sta sul riquadro e non sulla nota: ci resta finché
 /// chi scrive non lo chiude. Se c'era testo non salvato, `recreate` lo rimette
-/// (`recreate-note.ts`), e toglie lui l'avviso quando il testo è al sicuro.
+/// (`recreate-note.ts`, `recreate-document.ts`), e toglie lui l'avviso quando il testo è al sicuro.
 export interface RemovedNotice {
   readonly doc: string;
   readonly recreate?: () => Promise<void>;
+  /// Il nome del gesto, se non è una nota.
+  readonly label?: Key;
 }
 
 const removedByPane = new Map<string, RemovedNotice>();

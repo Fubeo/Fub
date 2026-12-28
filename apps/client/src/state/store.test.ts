@@ -207,6 +207,23 @@ describe("il bus sincrono non perde gli errori asincroni", () => {
 });
 
 describe("durata delle iscrizioni al bus", () => {
+  it("chi si toglie durante l'annuncio non fa saltare quello dopo", () => {
+    const [next, removed] = [vi.fn(), vi.fn()];
+    const offFirst: () => void = on("dates", () => offFirst());
+    const offNext = on("dates", next);
+    const offRemover = on("dates", () => offRemoved());
+    const offRemoved = on("dates", removed);
+
+    emit("dates");
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(removed, "disdetto prima del suo turno").not.toHaveBeenCalled();
+
+    emit("dates");
+    expect(next).toHaveBeenCalledTimes(2);
+    offNext();
+    offRemover();
+  });
+
   it("il disposer impedisce le chiamate future ed è idempotente", () => {
     const listener = vi.fn();
     const dispose = on("documents", listener);

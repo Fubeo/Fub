@@ -245,6 +245,10 @@ fn le_formule_condivise_si_spostano_come_in_excel() {
     );
     assert_eq!(shift_formula("LOG10(A1)", 1, 0), "LOG10(A2)");
     assert_eq!(
+        shift_formula("Tabella1[Col'[1]+A1", 0, 1),
+        "Tabella1[Col'[1]+B1"
+    );
+    assert_eq!(
         shift_formula("Tabella1[Colonna1]+A1", 0, 1),
         "Tabella1[Colonna1]+B1"
     );
@@ -265,4 +269,41 @@ fn i_numeri_e_i_booleani_hanno_una_forma_sola() {
     assert_eq!(boolean("true"), Some(true));
     assert_eq!(cell_ref("$B$12"), Some((11, 1)));
     assert_eq!(cell_ref("XFE1"), None);
+}
+
+/// Gli stili che servono a questa prova e a nient'altro: i soliti, più un
+/// formato e uno stile di tabella che lo nomina.
+fn with_table_styles(tail: &str) -> Vec<u8> {
+    let styles = format!("{}{tail}", common::STYLES);
+    common::Package {
+        sheets: vec![common::sheet(
+            "Foglio1",
+            r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#,
+        )],
+        styles: &styles,
+        ..common::Package::default()
+    }
+    .bytes()
+}
+
+#[test]
+fn gli_stili_di_tabella_della_cartella_si_contano_con_i_loro_formati() {
+    let own = r#"<dxfs count="1"><dxf><font><b/><color rgb="FF00AA11"/></font></dxf></dxfs><tableStyles count="1" defaultTableStyle="Mio" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Mio" pivot="0" count="1"><tableStyleElement type="headerRow" dxfId="0"/></tableStyle></tableStyles>"#;
+    let file = with_table_styles(own);
+    let counted = inventory(&file).unwrap();
+    assert!(holds(&counted, "defaultTableStyle \"Mio\""));
+    assert!(holds(&counted, "headerRowx1"));
+    // La riscrittura li porta tutti (aggiunge altro, che il file non aveva).
+    let after = inventory(&rewritten(&file, |_| {})).unwrap();
+    let lost: Vec<String> = differences(&counted, &after, |_| true)
+        .iter()
+        .filter(|difference| difference.after < difference.before)
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(lost, Vec::<String>::new());
+    // Senza lo stile, o con lo stile su un altro formato, l'inventario lo dice.
+    let without = with_table_styles(r#"<dxfs count="0"/>"#);
+    assert_eq!(all_differences(&file, &without).len(), 2);
+    let other = with_table_styles(&own.replace("FF00AA11", "FFAA0011"));
+    assert!(!all_differences(&file, &other).is_empty());
 }

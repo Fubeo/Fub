@@ -557,7 +557,22 @@ describe("CanvasEngine: una lavagna che il nucleo apre ma non riscrive (R3)", ()
     engine.destroy();
   });
 
-  it("il campo aperto quando arriva da fuori un testo con la chiave doppia si chiude, come per il pannello", () => {
+  it("il campo aperto senza testo in sospeso si chiude quando arriva da fuori un testo con la chiave doppia", () => {
+    const writable = fixed[duplicateUnknownKey.before]!;
+    const { engine, host, changes } = mounted(writable);
+    nodeEl(host, "a").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")!;
+    expect(input).not.toBeNull();
+    engine.syncDoc(duplicateUnknownKey.before);
+    expect(host.querySelector(".canvas-text-editor")).toBeNull();
+    expect(engine.hasPending).toBe(false);
+    expectUnwritable(host);
+    expect(changes).toHaveLength(0);
+    expect(engine.getDoc()).toBe(duplicateUnknownKey.before);
+    engine.destroy();
+  });
+
+  it("il campo aperto con testo in sospeso resta aperto con la chiave doppia e lo registra quando torna scrivibile", async () => {
     const writable = fixed[duplicateUnknownKey.before]!;
     const { engine, host, changes } = mounted(writable);
     nodeEl(host, "a").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
@@ -566,11 +581,19 @@ describe("CanvasEngine: una lavagna che il nucleo apre ma non riscrive (R3)", ()
     input.value = "non registrato";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     engine.syncDoc(duplicateUnknownKey.before);
-    expect(host.querySelector(".canvas-text-editor")).toBeNull();
-    expect(engine.hasPending).toBe(false);
+    await Promise.resolve();
+    const open = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor");
+    expect(open).toBe(input);
+    expect(open?.value).toBe("non registrato");
+    expect(engine.hasPending).toBe(true);
     expectUnwritable(host);
     expect(changes).toHaveLength(0);
     expect(engine.getDoc()).toBe(duplicateUnknownKey.before);
+    engine.syncDoc(writable);
+    await Promise.resolve();
+    expect(changes).toHaveLength(1);
+    expect(readCanvas(engine.getDoc()).nodes.find((node) => node.id === "a")?.text).toBe("non registrato");
+    expect(engine.hasPending).toBe(false);
     engine.destroy();
   });
 

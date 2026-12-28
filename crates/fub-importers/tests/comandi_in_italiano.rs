@@ -6,9 +6,11 @@ use fub_abi::format::{FormatProvider, ParseContext};
 use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
 use fub_abi::text::{Strings, Text};
-use fub_abi::traits::{CommandProvider, DataWrite, Plugin, VaultStructure};
-use fub_abi::transfer::{ImportRequest, ImportSource};
+use fub_abi::traits::{CommandProvider, DataRead, DataWrite, HostApi, Plugin, VaultStructure};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::PluginError;
 use fub_format_markdown::MarkdownProvider;
+use fub_importers::pipeline::StagingManifest;
 use fub_importers::transfer_commands::job_choices;
 use fub_importers::{ImportCommands, ImportPlugin, JsonImport};
 use fub_sdk::testing::MemoryHost;
@@ -380,4 +382,86 @@ fn gli_errori_di_un_importazione_completata_si_leggono_in_italiano() {
         )
         .unwrap_err();
     in_italiano(again.message(), "anteprima già presente");
+}
+
+/// Un importatore che lascia un avviso solo.
+struct UnAvviso;
+
+impl ImportProvider for UnAvviso {
+    fn can_handle(&self, _: &ImportSource) -> bool {
+        true
+    }
+
+    fn import(
+        &mut self,
+        _: &ImportSource,
+        request: &ImportRequest,
+        _: &mut dyn HostApi,
+    ) -> Result<ImportReport, PluginError> {
+        let mut report = ImportReport::new(request.mode);
+        report.log.push(TransferNote::info("read"));
+        report.log.push(TransferNote::warning("a table stays text"));
+        Ok(report)
+    }
+}
+
+#[test]
+fn lo_stato_conta_ogni_avviso_una_volta() {
+    let mut host = MemoryHost::new();
+    StagingManifest::prepare(
+        "shell-1111",
+        &ImportSource::text_source("Diario.txt", "x"),
+        &ImportRequest::apply(),
+        &mut UnAvviso,
+        &mut host,
+        42,
+    )
+    .unwrap();
+    let status = ImportCommands
+        .invoke(
+            "import.status",
+            serde_json::json!({"job": "shell-1111"}),
+            InvokeMode::Apply,
+            &mut host,
+        )
+        .unwrap();
+    let said = in_italiano(status.notify.as_ref().unwrap(), "import.status");
+    assert!(said.contains("Problemi: 1"), "{said}");
+}
+
+/// Due anteprime chieste con lo stesso nome: la seconda si rifiuta finché la
+/// prima è in coda o in anteprima, e i byte della prima restano i suoi.
+#[test]
+fn un_nome_in_uso_non_prende_i_byte_di_un_altra_importazione() {
+    let mut host = MemoryHost::new().with_import_provider(Box::new(JsonImport));
+    let prepare = |name: &str, body: &str| {
+        serde_json::json!({
+            "job": "stesso",
+            "source_json": serde_json::to_string(&ImportSource::text_source(name, body)).unwrap(),
+        })
+    };
+    let ask = |args, host: &mut MemoryHost| {
+        ImportCommands.invoke("import.prepare", args, InvokeMode::Apply, host)
+    };
+    ask(prepare("bear.json", BEAR), &mut host).unwrap();
+    let refused = ask(prepare("keep.json", KEEP), &mut host).unwrap_err();
+    assert!(matches!(refused, PluginError::Conflict(_)), "{refused:?}");
+    in_italiano(refused.message(), "nome già in uso");
+    let waiting = "staging/stesso/incoming";
+    assert_eq!(
+        host.data_read(waiting).unwrap().as_deref(),
+        Some(BEAR.as_bytes())
+    );
+
+    // Un'anteprima mai partita (Fub chiuso con la coda piena) si scarta, e
+    // il nome torna libero.
+    ImportPlugin
+        .run_job(
+            "import.transfer",
+            serde_json::json!({"op": "cancel", "job": "stesso"}),
+            &mut host,
+        )
+        .unwrap();
+    assert!(host.data_read(waiting).unwrap().is_none());
+    ask(prepare("keep.json", KEEP), &mut host).unwrap();
 }

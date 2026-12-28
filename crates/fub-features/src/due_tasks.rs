@@ -179,7 +179,7 @@ pub(crate) fn toggle_task(host: &mut dyn HostApi, task: &TaskRef) -> Result<(), 
     }
     match host.run_command(CMD_TASK_TOGGLE, args) {
         Ok(_) => Ok(()),
-        Err(PluginError::Conflict(_)) => Err(Refusal::Changed),
+        Err(PluginError::Conflict(_) | PluginError::NotFound(_)) => Err(Refusal::Changed),
         Err(PluginError::PermissionDenied(_)) => Err(Refusal::ReadOnly),
         Err(_) => Err(Refusal::Failed),
     }

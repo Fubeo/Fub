@@ -445,7 +445,7 @@ fn move_block_rules_on_text() {
     assert_eq!(insertion("a\n\n", 3, "x"), "x\n");
     assert_eq!(insertion("a\n\n# b\n", 3, "x"), "x\n\n");
     assert_eq!(
-        with_id("- a\n  b\n  - c", "id0001", IdPlace::Item { lines: 2 }),
+        with_id("- a\n  b\n  - c", "id0001", IdPlace::Lines { lines: 2 }),
         "- a\n  b ^id0001\n  - c"
     );
     assert_eq!(
@@ -874,4 +874,27 @@ fn move_block_an_embed_reuses_the_id_below_a_heading_or_a_single_item() {
             "{block}: nessun altro ^: {dest}"
         );
     }
+}
+
+/// Un titolo sottolineato che si sposta lasciando la trasclusione prende l'id
+/// sul suo testo, e resta un titolo.
+#[test]
+fn move_block_an_embed_of_an_underlined_heading_keeps_it_a_heading() {
+    let source = "Prima.\n\nTitolo\n===\n\nDopo.\n";
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", DEST)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(source, "Titolo\n==="), "to": "Progetto.md", "leave": "embed" }),
+    );
+    let dest = text(&host, "Progetto.md");
+    let id = dest
+        .strip_suffix("\n===\n")
+        .and_then(|head| head.rsplit_once("\nTitolo ^"))
+        .map(|(_, id)| id.to_string())
+        .unwrap_or_else(|| panic!("l'id in coda al testo: {dest}"));
+    assert!(text(&host, "Riunione.md").contains(&format!("![[Progetto#^{id}]]")));
+    assert!(model("Progetto.md", &dest)
+        .anchors
+        .iter()
+        .any(|a| a.id == id));
 }

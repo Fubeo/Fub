@@ -218,12 +218,12 @@ dopo, non tocca niente e lo dice). Andata e ritorno danno lo stesso testo.
   in alto a sinistra a in basso a destra, e le schede lasciano la lavagna.
   - Le schede di un gruppo stanno insieme, sotto il nome del gruppo scritto
     come titolo.
-  - Una scheda di testo dà il suo testo, una di file il suo embed, una di
-    link il suo indirizzo.
+  - Una scheda di testo dà il testo, una di file l'embed, una di link l'indirizzo.
   - I fili diventano link, in una riga `→ …` sotto la scheda da cui partono:
     verso una scheda di testo un link al blocco (`[[#^id]]`, che le dà l'id
-    se non ce l'ha), verso un file un link al file, verso un gruppo un link
-    al suo titolo. L'etichetta del filo è il testo del link.
+    se non ce l'ha, o se la nota ha già il suo), verso un file un link al
+    file, verso un gruppo un link al suo titolo. L'etichetta è il testo del link
+    o, per un indirizzo, gli sta accanto. L'avviso conta i fili persi.
 - Se la nota o la lavagna è cambiata da quando si sono scelti i blocchi o le
   schede, non si muove niente e si dice di sceglierli di nuovo.
 

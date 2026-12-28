@@ -9,7 +9,6 @@ import type {
   GridSheetView,
 } from "../../host/contract";
 import { type Key } from "../../i18n/strings";
-import { composingKey } from "../../kit";
 import { type GridCoordinate, type GridPosition, type GridSheet } from "./model";
 import { type GridCellPatch } from "./operation";
 import { parseRangeA1, type GridRange } from "./merges";
@@ -378,19 +377,7 @@ export function joinNotices(...parts: readonly (string | null)[]): string {
 /// si sceglie un riferimento dentro una formula.
 export type GridEditMode = "ready" | "insert" | "edit" | "point";
 
-/// Che cosa fa una battuta su una cella scelta. Un tasto vero (`isTrusted`)
-/// stampabile, morto o di composizione (`Process`, `composingKey`) apre la
-/// cella e lascia che il browser ci scriva: così passano tasti morti e IME.
-/// Un evento sintetico non scrive niente da sé, e la cella si apre col suo
-/// carattere. Le scorciatoie (Ctrl, Cmd, Alt senza AltGr) non aprono.
-export function typingOpens(event: KeyboardEvent): "browser" | "seed" | null {
-  const altGraph = event.getModifierState?.("AltGraph") ?? false;
-  if (event.ctrlKey && !altGraph) return null;
-  if (event.metaKey || (event.altKey && !altGraph)) return null;
-  const composing = composingKey(event) || event.key === "Process" || event.key === "Dead";
-  if (event.isTrusted && (composing || event.key.length === 1)) return "browser";
-  return !composing && event.key.length === 1 ? "seed" : null;
-}
+export { typingOpens } from "../../tabella/keys";
 
 /// Com'è vestita la cella aperta (`#dressEditor`): `key` dice da che cella e
 /// con che stile, `font` è il carattere per misurare il testo, `padLeft` e

@@ -41,13 +41,14 @@ async function invokeOn(args: Record<string, unknown>, docs: readonly string[], 
     if (outcome.undo === null) for (const each of withdraw) each();
     refreshDocuments();
     if (told && outcome.notify) {
-      notify(outcome.notify, "info", outcome.undo === null ? undefined : {
+      const undo = outcome.undo;
+      notify(outcome.notify, "info", undo === null ? undefined : {
         label: t("app.undo"),
         run: () => {
           // Anche l'annulla riscrive le note: le sessioni aperte ricaricano
           // senza dirlo.
           const back = docs.map((doc) => expectDocumentWrite(doc));
-          void undoLastOperation(visit).catch((error: unknown) => {
+          void undoLastOperation(visit, undo).catch((error: unknown) => {
             for (const each of back) each();
             notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
           });

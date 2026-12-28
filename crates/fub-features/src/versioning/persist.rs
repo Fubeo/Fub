@@ -807,12 +807,21 @@ pub(super) fn rebuild_from_store(
             .iter()
             .map(|v| (v.ts, v.clone()))
             .collect();
+        let present: HashSet<&str> = names.iter().copied().collect();
         let mut versions = Vec::new();
         for name in names {
             let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
             let Ok(ts) = stem.parse::<u64>() else {
                 continue; // meta.json e tutto ciò che non è uno snapshot
             };
+            // Una rinomina che cambia l'estensione ricopia ogni contenuto col
+            // nome nuovo: finché quello di prima non si toglie, lo stesso
+            // istante sta sul disco due volte. Si legge quello del nome di
+            // adesso, e ne basta uno.
+            let expected = snapshot_name(ts, &metadata.doc_id);
+            if name != expected && present.contains(expected.as_str()) {
+                continue;
+            }
             // Un'impronta registrata dalla scrittura vale più di una
             // calcolata adesso: se il blob è stato alterato nel frattempo,
             // `read_snapshot` lo vedrà. Il blob nemmeno si apre — l'elenco

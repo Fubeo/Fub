@@ -221,8 +221,10 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
       notify(gridSideText("hiddenSheet", { name: hidden.name }));
       return;
     }
-    const name = sheetId === null ? null : engine.sheets().find((sheet) => sheet.id === sheetId)?.name ?? null;
-    const params = name === null ? { range } : { sheet: name, range };
+    const sheet = sheetId === null ? null : engine.sheets().find((each) => each.id === sheetId);
+    // Il foglio non c'è più: andarci sceglierebbe le celle di quello aperto.
+    if (sheet === undefined) return;
+    const params = sheet === null ? { range } : { sheet: sheet.name, range };
     if (engine.command("selection.set", JSON.stringify(params))) engine.focus();
   };
 

@@ -5,7 +5,8 @@ import { SourceText } from "../../scene/text";
 import { parseXml, XmlError, type ElementNode, type XmlDocument } from "../../scene/xml";
 import { InflateError, inflateRaw, inflateZlib } from "../inflate";
 
-/// Il testo più lungo che una pagina compressa può diventare.
+/// I byte più lunghi che le pagine compresse di un file possono diventare,
+/// tutte insieme; e quelli del file dentro un PNG.
 const PAGE_LIMIT = 64 * 1024 * 1024;
 
 /// Perché un file non è un diagramma di draw.io.
@@ -60,8 +61,9 @@ export function num(value: string | undefined, fallback: number): number {
 }
 
 /// Il testo di una pagina compressa: base64, deflate grezzo, e il testo
-/// passato da `encodeURIComponent`.
-function inflatePage(data: string): string {
+/// passato da `encodeURIComponent`, al più di `limit` byte. Con `size`, i
+/// byte che occupava.
+function inflatePage(data: string, limit: number): { readonly text: string; readonly size: number } {
   let binary: string;
   try {
     binary = atob(data.replace(/\s+/g, ""));
@@ -72,17 +74,18 @@ function inflatePage(data: string): string {
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   let raw: Uint8Array;
   try {
-    raw = inflateRaw(bytes, PAGE_LIMIT);
+    raw = inflateRaw(bytes, limit);
   } catch (error) {
     if (error instanceof InflateError) throw new NotDrawio(`una pagina compressa non si apre: ${error.message}`);
     throw error;
   }
   const text = new TextDecoder("utf-8").decode(raw);
-  if (text.trimStart().startsWith("<")) return text;
+  const size = raw.length;
+  if (text.trimStart().startsWith("<")) return { text, size };
   try {
-    return decodeURIComponent(text);
+    return { text: decodeURIComponent(text), size };
   } catch {
-    return text;
+    return { text, size };
   }
 }
 
@@ -91,18 +94,21 @@ function inflatePage(data: string): string {
 const GREMLINS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
 
 /// Le pagine di `text`: un `mxfile` con le sue pagine, un `mxGraphModel`
-/// solo, o un SVG di draw.io col file nell'attributo `content`.
-export function pagesOf(text: string): Page[] {
+/// solo, o un SVG di draw.io col file nell'attributo `content`. Le pagine
+/// compresse si aprono fino a `limit` byte in tutto: un file piccolo con
+/// tante pagine che si allargano non riempie la memoria.
+export function pagesOf(text: string, limit = PAGE_LIMIT): Page[] {
   const doc = xmlOf(text.replace(GREMLINS, ""));
   const root = doc.element(doc.root)!;
   if (root.local === "svg") {
     const content = attr(root, "content");
     if (content === undefined || !/<(mxfile|mxGraphModel)[\s>]/.test(content.slice(0, 4096))) throw new NotDrawio("l'SVG non porta un diagramma di draw.io");
-    return pagesOf(content);
+    return pagesOf(content, limit);
   }
   if (root.local === "mxGraphModel") return [{ name: "", doc, model: root }];
   if (root.local !== "mxfile") throw new NotDrawio("non è un file di draw.io");
   const pages: Page[] = [];
+  let left = limit;
   for (const diagram of elementsIn(doc, root)) {
     if (diagram.local !== "diagram") continue;
     const name = attr(diagram, "name") ?? "";
@@ -113,7 +119,9 @@ export function pagesOf(text: string): Page[] {
     }
     const data = textIn(doc, diagram).trim();
     if (data === "") continue;
-    const inner = xmlOf(inflatePage(data).replace(GREMLINS, ""));
+    const page = inflatePage(data, left);
+    left -= page.size;
+    const inner = xmlOf(page.text.replace(GREMLINS, ""));
     const model = inner.element(inner.root)!;
     if (model.local !== "mxGraphModel") throw new NotDrawio("una pagina non ha un modello");
     pages.push({ name, doc: inner, model });

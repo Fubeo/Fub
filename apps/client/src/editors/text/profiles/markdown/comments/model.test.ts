@@ -34,6 +34,7 @@ describe("l'intestazione di un messaggio, come il provider", () => {
     });
   });
   it("legge l'autore senza data, la data senza autore, il testo nudo", () => {
+    expect(messageHeader("@Anna: riunione 2026-11-08 17:40: ok")).toEqual({ author: "Anna", date: null, text: "riunione 2026-11-08 17:40: ok" });
     expect(messageHeader("@Luca: va bene")).toEqual({ author: "Luca", date: null, text: "va bene" });
     expect(messageHeader("2026-11-09: senza firma")).toEqual({ author: null, date: "2026-11-09", text: "senza firma" });
     expect(messageHeader("solo testo: con due punti")).toEqual({ author: null, date: null, text: "solo testo: con due punti" });

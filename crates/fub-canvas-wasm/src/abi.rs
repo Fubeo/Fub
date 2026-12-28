@@ -258,7 +258,7 @@ pub unsafe extern "C" fn canvas_describe(handle: Handle, ptr: *const u8, len: us
     .unwrap_or(FAILED)
 }
 
-/// Controlla una lista: `{"ops" | "text", "seed"?}` dà il rapporto
+/// Controlla una lista: `{"ops", "seed"?}` dà il rapporto
 /// `{"ok", "problems", "warnings", "warnings_omitted", "summary",
 /// "outline_after"}`. Una lista con problemi riesce (0): i problemi sono nel
 /// rapporto.

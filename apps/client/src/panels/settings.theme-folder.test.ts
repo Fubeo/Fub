@@ -273,6 +273,24 @@ describe("installare un tema da una cartella", () => {
     expect((await box.host!.module.api.listThemes())[0]!.manifest.version).toBe("0.3.2");
   });
 
+  it("installare e collegare non girano insieme, e un guasto dell'host libera la cartella", async () => {
+    await open({ developer: true, folders: { "/temi/carta": folderTheme("acme.carta", "Carta", "0.4.0") } });
+    box.folder = "/temi/carta";
+    let fail = (_error: Error): void => {};
+    const install = vi.spyOn(box.host!.module.api, "installThemeFromFolder").mockImplementation(
+      () => new Promise((_resolve, reject) => { fail = reject; }));
+    const link = () => document.querySelector<HTMLButtonElement>('[data-dev-action="link"]')!;
+    installButton()!.click();
+    await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
+    expect([installButton()!.disabled, link().disabled]).toEqual([true, true]);
+    expect(gates("discardThemeFolder")).toHaveLength(0);
+
+    fail(new Error("disco pieno"));
+    await vi.waitFor(() => expect(box.notify).toHaveBeenCalledTimes(1));
+    expect(gates("discardThemeFolder")).toHaveLength(1);
+    await vi.waitFor(() => expect([installButton()!.disabled, link().disabled]).toEqual([false, false]));
+  });
+
   it("un controllo che non vale più ha la sua frase, non «cartella cambiata»", async () => {
     await open({
       developer: true,

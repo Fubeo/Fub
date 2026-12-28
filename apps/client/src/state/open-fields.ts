@@ -193,13 +193,27 @@ export function focusedField(): HTMLElement | null {
   return at && (at.isContentEditable || at.matches("input, textarea, select")) ? at : null;
 }
 
+/// Un testo già scritto in una chiusura, e il campo che l'ha scritto.
+export interface WrittenText {
+  readonly field: OpenField;
+  readonly name: string;
+  readonly text: string;
+}
+
+/// Se `field` è quello che ha già scritto `text`, anche ridisegnato: lo stesso
+/// campo, uno con lo stesso nome, o uno che ha preso il posto di chi non c'è più.
+/// Un altro campo ancora aperto con lo stesso testo («sì» in due proprietà) no.
+function alreadyWrote(written: ReadonlySet<WrittenText>, field: OpenField, name: string, text: string): boolean {
+  return [...written].some((each) => each.text === text
+    && (each.field === field || each.name === name || !fields.has(each.field)));
+}
+
 /// Fa scrivere i campi che tengono del testo, e dice quali non ci sono
 /// riusciti. Un campo in cui si scrive intanto ne tiene ancora: chi chiama
 /// ricontrolla `fieldsHold`, e richiama con lo stesso `written`: i testi già
 /// scritti in questa chiusura. Un campo che dopo una scrittura riuscita tiene
 /// ancora lo stesso testo **non si riscrive**: la scrittura può essere un gesto
-/// che ripetuto fa altro (una rinomina), e non finirebbe mai. Si riconosce dal
-/// testo e non dal campo, che intanto può essere stato ridisegnato.
+/// che ripetuto fa altro (una rinomina), e non finirebbe mai (`alreadyWrote`).
 ///
 /// Un host che tace non tiene la finestra aperta per sempre, come per le
 /// superfici (`HeldText.record`): con `closing` la prima chiusura lo dice, e la
@@ -207,10 +221,11 @@ export function focusedField(): HTMLElement | null {
 /// durante l'attesa ha la sua.
 ///
 /// Con `area` riguarda soltanto i campi che stanno lì (`state/leave-pane.ts`).
-export async function commitFields(ms = HELD_WAIT_MS, written = new Set<string>(), closing?: Closing, area?: Element): Promise<HeldRefusal[]> {
+export async function commitFields(ms = HELD_WAIT_MS, written = new Set<WrittenText>(), closing?: Closing, area?: Element): Promise<HeldRefusal[]> {
   const held = holding(closing, area).map((field) => {
     const text = field.text();
-    return { field, name: field.name(), text, again: text !== null && written.has(text) };
+    const name = field.name();
+    return { field, name, text, again: text !== null && alreadyWrote(written, field, name, text) };
   });
   const refused = await Promise.all(held.map(async ({ field, name, text, again }): Promise<HeldRefusal | null> => {
     if (again) return { doc: name, reason: withExit(t("document.held_again")) };
@@ -220,7 +235,9 @@ export async function commitFields(ms = HELD_WAIT_MS, written = new Set<string>(
       const done = field.commit();
       started = markOf(field);
       if (done) await inTime(done, told ? Math.min(ms, LEAVE_WAIT_MS) : ms);
-      if (text !== null) written.add(text);
+      // Ha risposto: lo stesso testo riscritto più tardi si aspetta di nuovo per intero.
+      silent.delete(started);
+      if (text !== null) written.add({ field, name, text });
       return null;
     } catch (error) {
       const reason = heldReason(error) || t("document.held_refused");

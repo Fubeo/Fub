@@ -154,7 +154,7 @@ describe("cestinare una nota", () => {
     const action = vi.mocked(notify).mock.calls[0]?.[2] as NoticeAction | undefined;
     await action?.run();
     expect(undoLastOperation).toHaveBeenCalledTimes(1);
-    expect(undoLastOperation).toHaveBeenCalledWith(visit);
+    expect(undoLastOperation).toHaveBeenCalledWith(visit, expect.objectContaining({ steps: expect.any(Array) }));
   });
 
   it("se il vault cambia durante la conferma, non cestina e ritira la cancellazione", async () => {

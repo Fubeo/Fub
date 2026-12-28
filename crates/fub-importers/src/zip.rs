@@ -63,6 +63,49 @@ fn u32le(b: &[u8], o: usize) -> Result<u32, PluginError> {
         .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]))
 }
 
+/// The upper half of code page 850, the one Windows' «compressed folders» and
+/// DOS tools write in Western Europe. Code page 437 differs only where 850 has
+/// letters and 437 has Greek or box drawing, which file names do not use.
+const CP850: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»\
+░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀\
+ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u{ad}±‗¾¶§÷¸°¨·¹³²■\u{a0}";
+
+/// The name of an entry. In order: the Unicode Path field (`0x7075`) when its
+/// CRC says it belongs to this name, UTF-8 when the name is (bit 11, or many
+/// writers that do not set it), else code page 850. Whatever comes out is
+/// sanitized on write, so a weird name cannot escape the vault.
+fn entry_name(raw: &[u8], flags: u16, extra: &[u8]) -> String {
+    let mut fields = extra;
+    while let [a, b, c, d, rest @ ..] = fields {
+        let len = usize::from(u16::from_le_bytes([*c, *d])).min(rest.len());
+        let (body, next) = rest.split_at(len);
+        if u16::from_le_bytes([*a, *b]) == 0x7075 && body.len() > 5 && body[0] == 1 {
+            let of = u32::from_le_bytes([body[1], body[2], body[3], body[4]]);
+            if let Some(name) = std::str::from_utf8(&body[5..])
+                .ok()
+                .filter(|_| of == crc32(raw))
+            {
+                return name.to_string();
+            }
+        }
+        fields = next;
+    }
+    match std::str::from_utf8(raw) {
+        Ok(name) => name.to_string(),
+        Err(_) if flags & 0x0800 != 0 => String::from_utf8_lossy(raw).into_owned(),
+        Err(_) => raw
+            .iter()
+            .map(|&byte| match byte {
+                0..=0x7f => char::from(byte),
+                _ => CP850
+                    .chars()
+                    .nth(usize::from(byte - 0x80))
+                    .unwrap_or('\u{fffd}'),
+            })
+            .collect(),
+    }
+}
+
 /// Parse the central directory. `BadArgs` on anything structurally wrong;
 /// an empty-but-valid archive parses to zero entries.
 pub fn parse(data: &[u8]) -> Result<ZipArchive<'_>, PluginError> {
@@ -71,13 +114,16 @@ pub fn parse(data: &[u8]) -> Result<ZipArchive<'_>, PluginError> {
     }
     // EOCD: scan the last 64 KiB + 22 for `PK\x05\x06` (comment may follow).
     let scan_from = data.len().saturating_sub(65557 + 22);
-    let mut eocd = None;
-    for o in (scan_from..=data.len().saturating_sub(22)).rev() {
-        if &data[o..o + 4] == b"PK\x05\x06" {
-            eocd = Some(o);
-            break;
-        }
-    }
+    // The comment may hold the signature too: the real record is the one whose
+    // comment ends with the file. With none, junk follows the archive.
+    let mut records = (scan_from..=data.len() - 22)
+        .rev()
+        .filter(|&o| data[o..].starts_with(b"PK\x05\x06"));
+    let last = records.clone().next();
+    let ends_with_file = |&o: &usize| {
+        u16le(data, o + 20).is_ok_and(|comment| o + 22 + usize::from(comment) == data.len())
+    };
+    let eocd = records.find(ends_with_file).or(last);
     let eocd = eocd.ok_or_else(|| bad_args("not a ZIP archive (EOCD missing)"))?;
     let dir_count = u16le(data, eocd + 10)? as u64;
     let dir_size = u32le(data, eocd + 12)? as u64;
@@ -119,10 +165,8 @@ pub fn parse(data: &[u8]) -> Result<ZipArchive<'_>, PluginError> {
             return Err(bad_args("ZIP entry name extends past end of file"));
         }
         let raw_name = &data[name_start..name_end];
-        // Names are UTF-8 in practice (bit 11) or legacy encodings; lossy
-        // here is only for the table — entry bytes are keyed by index and
-        // sanitized on write, so a weird name cannot escape the vault.
-        let name = String::from_utf8_lossy(raw_name).into_owned();
+        let extra = data.get(name_end..name_end + extra_len).unwrap_or(&[]);
+        let name = entry_name(raw_name, flags, extra);
         o = name_end
             .checked_add(extra_len)
             .and_then(|v| v.checked_add(comment_len))
@@ -181,21 +225,10 @@ fn entry_body<'a>(data: &'a [u8], entry: &ZipEntry) -> Result<(u64, &'a [u8]), P
     Ok((entry.uncompressed_size, &data[body_off..end as usize]))
 }
 
-/// CRC-32 (IEEE) without a table: ~1 MiB/s per core is plenty for import
-/// sizes, and saves a dependency.
 fn crc32(data: &[u8]) -> u32 {
-    let mut crc: u32 = 0xffff_ffff;
-    for &b in data {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    !crc
+    let mut crc = flate2::Crc::new();
+    crc.update(data);
+    crc.sum()
 }
 
 /// Why one entry could not be extracted, decided where it happens: the
