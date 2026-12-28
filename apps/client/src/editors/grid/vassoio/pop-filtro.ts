@@ -4,6 +4,7 @@
 // scrivere testo del file dentro `innerHTML` o `data-v`. Lo apre
 // `core/grid-mount.ts` quando la griglia lo chiede.
 
+import { composingKey } from "../../../kit/ime";
 import { ensureOfficeIcons, officeIcon, officePop, officePopOff } from "../../../kit/office-bar";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { GridEngine } from "../engine";
@@ -344,6 +345,7 @@ export function fillFilterForm(root: HTMLElement, opts: FilterFormOptions): Filt
   });
 
   life.listen(root, "keydown", (ev) => {
+    if (composingKey(ev)) return;
     if (ev.key === "Enter" && ev.target === searchInput) {
       ev.preventDefault();
       opts.close();

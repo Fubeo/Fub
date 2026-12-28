@@ -227,6 +227,25 @@ describe("l'albero del menu «Comandi»", () => {
   });
 });
 
+describe("i menu che si leggono dal motore", () => {
+  it("comporre l'albero non legge le funzioni; aprire il loro menu sì, una volta", async () => {
+    const query = vi.fn(async () => null);
+    const items = commandMenuItems({ ...VIEW, query } as RibbonView, fake(), anchor);
+    expect(query).not.toHaveBeenCalled();
+    const walk = (list: readonly MenuItem[]): MenuItem[] => list.flatMap((item) => [item, ...walk(kids(item))]);
+    const late = walk([at(items, "Formule", "Libreria di funzioni")]).find((item) => typeof item.items === "function")!;
+    await (late.items as () => Promise<unknown>)();
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("«Usa nella formula» senza nomi è spenta col perché, con un nome no", () => {
+    const find = (view: RibbonView) => at(commandMenuItems(view, fake(), anchor), "Formule", "Nomi definiti", "Usa nella formula");
+    const bare = { ...VIEW, book: { ...VIEW.book!, names: [] } } as RibbonView;
+    expect(find(bare)).toMatchObject({ disabled: true, description: "In questa cartella non c'è ancora niente da scegliere." });
+    expect(find(VIEW).disabled).toBeUndefined();
+  });
+});
+
 describe("il menu «Comandi» aperto", () => {
   const key = (name: string): void => {
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));

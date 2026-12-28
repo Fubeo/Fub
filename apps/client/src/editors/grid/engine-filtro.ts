@@ -58,6 +58,8 @@ export interface FilterTracking {
   /// La colonna col riquadro chiuso dalla pressione in corso: premere di
   /// nuovo il suo pulsante lo chiude e basta.
   shut: string | null;
+  /// Finita la pressione in corso, `shut` si dimentica.
+  shutTimer?: ReturnType<typeof setTimeout>;
 }
 
 /// Il pulsante del filtro premuto: la sua colonna, e se la pressione ha
@@ -114,7 +116,9 @@ export const filtroMethods = {
       this._redrawFilter();
       this._options.onFilter?.();
     }));
-    return { store, sheet: null, open: null, hiding: null, shut: null };
+    const tracking: FilterTracking = { store, sheet: null, open: null, hiding: null, shut: null };
+    this._life.add(() => clearTimeout(tracking.shutTimer));
+    return tracking;
   },
 
   _redrawFilter(this: GridEngine): void {
@@ -234,10 +238,10 @@ export const filtroMethods = {
     // Chi preme fuori chiude il riquadro prima che la pressione arrivi alla
     // griglia, nello stesso evento.
     tracking.shut = column;
-    const timer = setTimeout(() => {
-      if (tracking.shut === column) tracking.shut = null;
+    clearTimeout(tracking.shutTimer);
+    tracking.shutTimer = setTimeout(() => {
+      tracking.shut = null;
     }, 0);
-    this._life.add(() => clearTimeout(timer));
     this._redrawFilter();
   },
 
@@ -260,14 +264,21 @@ export const filtroMethods = {
   },
 
   /// Filtra la colonna `column`. Se le righe nascoste portano via la cella
-  /// attiva, la selezione va sulla sua intestazione (`_filteredSelection`).
+  /// attiva, la selezione va sulla sua intestazione (`_selectFilteredHeader`).
   filterColumn(this: GridEngine, column: string, filter: ColumnFilter): void {
     const tracking = this._filter;
     if (tracking) tracking.hiding = lettersToColIndex(column);
     void this.run("data.filterBy", JSON.stringify({ column, ...filter })).then((run) => {
-      if (tracking) tracking.hiding = null;
+      // Preso, si aspettano le righe rilette (`_filterRead`): solo allora si sa
+      // se la cella attiva è fra quelle nascoste.
+      if (tracking && !run.ok) tracking.hiding = null;
       if (!run.ok && run.error && !this._destroyed) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
     });
+  },
+
+  /// Le righe di un filtro appena dato sono arrivate, o non è cambiato niente.
+  _filterRead(this: GridEngine): void {
+    if (this._filter) this._filter.hiding = null;
   },
 
   /// La cella attiva che il filtro ha appena nascosto passa sull'intestazione
@@ -276,7 +287,7 @@ export const filtroMethods = {
     const tracking = this._filter;
     const column = tracking?.hiding;
     const bounds = tracking?.store.snapshot().bounds;
-    if (tracking == null || column == null || !bounds) return;
+    if (tracking == null || column == null || !bounds || tracking.sheet !== this._sheet().id) return;
     if (this._rows.sizes[this._active().row] !== 0) return;
     const header = { row: bounds.r1, column };
     this._others = [];
