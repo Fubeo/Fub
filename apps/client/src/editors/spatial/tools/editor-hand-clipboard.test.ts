@@ -540,6 +540,21 @@ describe("gli appunti", () => {
     expect(banco.editor.engine.text).toBe(SOURCE);
   });
 
+  it("incollare con uno strumento del motore che disegna torna alla Selezione", async () => {
+    mount(SOURCE, { workspace: "full" });
+    size(1000, 500);
+    banco.editor.select([ID]);
+    const svg = copied();
+    banco.editor.setTool("select");
+    banco.editor.setEngineTool("rectangle");
+    expect(banco.editor.engineTool).toBe("rectangle");
+    clip("paste", holding(svg));
+    await settle();
+    expect(banco.editor.selection).toHaveLength(1);
+    expect(banco.editor.engineTool).not.toBe("rectangle");
+    expect(banco.editor.tool).toBe("select");
+  });
+
   it("senza il cursore va al centro della vista; Ctrl+Maiusc+V nello stesso punto", async () => {
     mount();
     size(1000, 500);
