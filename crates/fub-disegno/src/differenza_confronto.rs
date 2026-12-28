@@ -106,12 +106,23 @@ impl Lavoro<'_> {
                     self.sfumature.len(),
                     self.testi_riscritti.clone(),
                     self.tracciati_dei_testi.len(),
+                    self.nel_loro_d.clone(),
                 );
                 match self.confronta_comune(b, a, prima, radice, livello) {
                     Ok(()) => return Ok(()),
                     Err(_) => {
-                        let (ident, set, ids, dati, riscritti, sfumature, testi, tracciati) =
-                            prima_del_tentativo;
+                        let (
+                            ident,
+                            set,
+                            ids,
+                            dati,
+                            riscritti,
+                            sfumature,
+                            testi,
+                            tracciati,
+                            nel_loro_d,
+                        ) = prima_del_tentativo;
+                        self.nel_loro_d = nel_loro_d;
                         self.ident.truncate(ident);
                         self.set.truncate(set);
                         self.sfumature.truncate(sfumature);
@@ -172,9 +183,11 @@ impl Lavoro<'_> {
             || a.appearance != b.appearance
             || x.mask != b.extras().mask
             || a.blend != b.blend
+            || (a.isolate, a.knockout, a.knockout_shape)
+                != (b.isolate, b.knockout, b.knockout_shape)
         {
             return Err(no(
-                "un'istanza con un aspetto suo, una maschera, una fusione o parti cambiate non si scrive nel file",
+                "un'istanza con un aspetto suo, una maschera, una fusione, un isolamento o parti cambiate non si scrive nel file",
             ));
         }
         let mut attrs = Map::new();
@@ -198,7 +211,10 @@ impl Lavoro<'_> {
                     .all(|(x, y)| (x - y).abs() < 1e-6)
             });
             if !uguale {
-                attrs.insert("transform".into(), json!(scrivi_matrice(t)));
+                attrs.insert(
+                    "transform".into(),
+                    json!(scrivi_trasformazione(t, g, a, SCARTO)),
+                );
             }
         }
         if prima != dopo {
@@ -445,7 +461,10 @@ impl Lavoro<'_> {
             if !locale.is_finite() {
                 return Err(no("l'elemento ha una transform che non si inverte"));
             }
-            attrs.insert("d".into(), json!(scrivi_d(&trasformato(&pa, locale))));
+            attrs.insert(
+                "d".into(),
+                json!(scrivi_d(&trasformato(&pa, locale), decimali_nel(locale))),
+            );
             senza_la_forma(e, &mut attrs);
         }
         if rb != ra {
@@ -662,7 +681,10 @@ impl Lavoro<'_> {
             if !locale.is_finite() {
                 return Err(no("l'elemento ha una transform che non si inverte"));
             }
-            attrs.insert("d".into(), json!(scrivi_d(&trasformato(pa, locale))));
+            attrs.insert(
+                "d".into(),
+                json!(scrivi_d(&trasformato(pa, locale), decimali_nel(locale))),
+            );
             senza_la_forma(e, &mut attrs);
             let mut c = b.clone();
             c.kind = a.kind.clone();
@@ -686,7 +708,10 @@ impl Lavoro<'_> {
             for chiave in geometria {
                 attrs.insert((*chiave).into(), Value::Null);
             }
-            attrs.insert("d".into(), json!(scrivi_d(&trasformato(pa, locale))));
+            attrs.insert(
+                "d".into(),
+                json!(scrivi_d(&trasformato(pa, locale), decimali_nel(locale))),
+            );
             let mut c = b.clone();
             c.kind = a.kind.clone();
             c.bbox_angle = a.bbox_angle;

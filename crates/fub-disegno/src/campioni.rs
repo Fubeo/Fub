@@ -68,6 +68,8 @@ pub struct Campione {
     pub nome: String,
     /// Il colore del suo `stop`, `#rrggbb` minuscolo.
     pub colore: String,
+    /// Il posto del suo `stop` fra gli elementi figli: un `<title>` può venire prima.
+    pub stop: usize,
     /// L'id della `defs` che lo contiene, se ne ha una: l'ordine si scrive
     /// solo dentro la `defs` dove nascono i campioni nuovi.
     pub genitore: Option<String>,
@@ -87,9 +89,16 @@ pub struct CampioniDelFile {
     pub defs: Option<String>,
     /// I nomi dei motivi del documento: un campione nuovo non li prende.
     pub motivi: Vec<String>,
+    /// L'id della `defs` da creare quando nel file `fub-defs` è già di un altro elemento.
+    pub defs_libera: Option<String>,
 }
 
 impl CampioniDelFile {
+    /// L'id della `defs` che nasce quando il file non ne ha una.
+    pub(crate) fn defs_nuova(&self) -> &str {
+        self.defs_libera.as_deref().unwrap_or(DEFS_DI_FUB)
+    }
+
     /// I campioni che il motore conosce: il primo di ogni nome, senza i nomi riservati del motore.
     /// Gli altri restano nel file come sono, e chi li usa anche.
     pub(crate) fn del_motore(&self) -> Vec<&Campione> {
@@ -152,6 +161,7 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
                     id: id.clone(),
                     nome: s.name.clone(),
                     colore: s.color.clone(),
+                    stop: posto_dello_stop(&testo[e.span.bytes[0]..e.span.bytes[1]]),
                     genitore,
                     gruppo,
                 });
@@ -163,6 +173,11 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
     }
     if campioni.defs.is_none() {
         campioni.defs = prima_defs;
+    }
+    if campioni.defs.is_none() && testo.contains(DEFS_DI_FUB) {
+        campioni.defs_libera = (2..)
+            .map(|n| format!("{DEFS_DI_FUB}-{n}"))
+            .find(|id| !testo.contains(id.as_str()));
     }
     // Un `fub:group` si legge come gruppo solo quando il nome è libero: non è vuoto, né il nome di
     // un campione, di un motivo o di un campione riservato del motore.
@@ -240,12 +255,76 @@ pub(crate) fn gruppo_valido(gruppo: &str, preso: &dyn Fn(&str) -> bool) -> bool 
         && !preso(gruppo)
 }
 
-/// L'id di `url(#id)` in testa a un valore di `fill` o `stroke`.
+/// L'id di `url(#id)` in testa a un valore di `fill` o `stroke`, nelle forme che la scena accetta:
+/// `url` maiuscolo o minuscolo, l'id anche fra virgolette.
 fn riferimento(v: &str) -> Option<&str> {
-    let resto = v.trim_start().strip_prefix("url(")?.trim_start();
-    let resto = resto.strip_prefix('#')?;
-    let fine = resto.find(|c: char| c == ')' || c.is_whitespace())?;
+    let v = v.trim_start();
+    let resto = v
+        .get(..4)
+        .filter(|u| u.eq_ignore_ascii_case("url("))
+        .map(|_| v[4..].trim_start())?;
+    let virgolette = resto.chars().next().filter(|c| matches!(c, '"' | '\''));
+    let resto = virgolette
+        .map_or(resto, |_| &resto[1..])
+        .strip_prefix('#')?;
+    let fine = resto.find(|c: char| match virgolette {
+        Some(q) => c == q,
+        None => c == ')' || c.is_whitespace(),
+    })?;
     Some(&resto[..fine])
+}
+
+/// Quanti elementi figli stanno prima del primo `<stop>` di `elemento`, il testo di un campione: la
+/// scena ci lascia solo `<title>`, `<desc>` e simili, e nessun commento.
+fn posto_dello_stop(elemento: &str) -> usize {
+    let (mut posto, mut livello, mut i) = (0, 0usize, 0);
+    while let Some(da) = elemento[i..].find('<').map(|p| i + p) {
+        let resto = &elemento[da..];
+        let fine = |segno: &str| {
+            resto
+                .find(segno)
+                .map_or(elemento.len(), |p| da + p + segno.len())
+        };
+        if resto.starts_with("<![CDATA[") {
+            i = fine("]]>");
+        } else if resto.starts_with("</") {
+            livello = livello.saturating_sub(1);
+            i = fine(">");
+        } else {
+            let nome = resto[1..]
+                .split(|c: char| c.is_whitespace() || c == '>' || c == '/')
+                .next()
+                .unwrap_or("");
+            if livello == 1 {
+                if nome.rsplit(':').next() == Some("stop") {
+                    return posto;
+                }
+                posto += 1;
+            }
+            // La fine del tag, saltando i `>` dentro i valori.
+            let mut fra: Option<char> = None;
+            let chiude = resto.char_indices().find(|(_, c)| match fra {
+                Some(q) => {
+                    if *c == q {
+                        fra = None;
+                    }
+                    false
+                }
+                None => {
+                    if matches!(c, '"' | '\'') {
+                        fra = Some(*c);
+                    }
+                    *c == '>'
+                }
+            });
+            let Some((p, _)) = chiude else { return 0 };
+            if !resto[..p].ends_with('/') {
+                livello += 1;
+            }
+            i = da + p + 1;
+        }
+    }
+    0
 }
 
 /// I campioni del file nel motore, globali, e i colori di chi li usa legati
@@ -291,18 +370,20 @@ pub(crate) fn nel_motore(
     if usi.is_empty() {
         return;
     }
-    let nome_di = |id: &Option<String>| -> Option<String> {
+    let campione_di = |id: &Option<String>| -> Option<&Campione> {
         let id = id.as_deref()?;
-        del_motore
-            .iter()
-            .find(|c| c.id == id)
-            .map(|c| c.nome.clone())
+        del_motore.iter().find(|c| c.id == id).copied()
     };
     for e in mappa.elementi() {
         let (Some(nodo), Some(u)) = (e.nodo, usi.get(&e.percorso)) else {
             continue;
         };
-        let (riempimento, contorno) = (nome_di(&u.riempimento), nome_di(&u.contorno));
+        let (del_riempimento, del_contorno) =
+            (campione_di(&u.riempimento), campione_di(&u.contorno));
+        let (riempimento, contorno) = (
+            del_riempimento.map(|c| c.nome.clone()),
+            del_contorno.map(|c| c.nome.clone()),
+        );
         let Some(n) = documento.node_mut(nodo) else {
             continue;
         };
@@ -315,10 +396,23 @@ pub(crate) fn nel_motore(
         }
         if let NodeKind::Text(t) = &mut n.kind {
             for r in t.runs.iter_mut() {
-                lega(&mut r.style.fill, &riempimento);
-                lega(&mut r.style.stroke, &contorno);
+                // Un pezzo con un colore suo non è del campione.
+                if ha_il_colore(&r.style.fill, del_riempimento) {
+                    lega(&mut r.style.fill, &riempimento);
+                }
+                if ha_il_colore(&r.style.stroke, del_contorno) {
+                    lega(&mut r.style.stroke, &contorno);
+                }
             }
         }
+    }
+}
+
+/// Vero se `paint` è il colore pieno di `campione`.
+fn ha_il_colore(paint: &Paint, campione: Option<&Campione>) -> bool {
+    match (paint, campione) {
+        (Paint::Solid { color, .. }, Some(c)) => color.to_hex().eq_ignore_ascii_case(&c.colore),
+        _ => false,
     }
 }
 
@@ -588,7 +682,7 @@ pub(crate) fn operazioni(
                 }
                 if c.colore != *colore {
                     fuori.davanti.push(json!({
-                        "op": "set", "id": c.id, "part": [0],
+                        "op": "set", "id": c.id, "part": [c.stop],
                         "attrs": { "stop-color": colore },
                     }));
                 }
@@ -661,7 +755,9 @@ pub(crate) fn operazioni(
         dove.push(match compagno[j] {
             Some(i) if fermi.contains(&j) => prima[i].genitore.clone(),
             None if nel_gruppo => dove[j - 1].clone(),
-            _ => defs.clone().or_else(|| Some(DEFS_DI_FUB.to_string())),
+            _ => defs
+                .clone()
+                .or_else(|| Some(campioni.defs_nuova().to_string())),
         });
         let nuovo_senza_posto = compagno[j].is_none() && dove[j].is_none();
         if nel_gruppo && (dove[j] != dove[j - 1] || nuovo_senza_posto) {
@@ -717,7 +813,7 @@ pub(crate) fn operazioni(
     if !in_defs_nuova.is_empty() {
         fuori.davanti.push(json!({
             "op": "add", "parent": "#root", "pos": { "first": true },
-            "elem": { "tag": "defs", "attrs": { "id": DEFS_DI_FUB }, "children": in_defs_nuova },
+            "elem": { "tag": "defs", "attrs": { "id": campioni.defs_nuova() }, "children": in_defs_nuova },
         }));
     }
     Ok(fuori)
@@ -809,6 +905,7 @@ mod tests {
                 id: "r1a2b3c4d".into(),
                 nome: "Blu".into(),
                 colore: "#0072b2".into(),
+                stop: 0,
                 genitore: Some("fub-defs".into()),
                 gruppo: None,
             }],

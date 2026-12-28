@@ -363,11 +363,12 @@ pub(super) fn sul_tracciato(
     path: &vectorcraft_geom::PathData,
     start: f64,
     id: &str,
+    decimali: usize,
 ) -> (Value, Value) {
     let d = path.transformed(t.xf);
     (
         crate::differenza::figlio_sul_tracciato(t, &d, start, id),
-        json!({ "tag": "path", "attrs": { "id": id, "fub:role": "private", "d": crate::differenza::scrivi_d(&d) } }),
+        json!({ "tag": "path", "attrs": { "id": id, "fub:role": "private", "d": crate::differenza::scrivi_d(&d, decimali) } }),
     )
 }
 

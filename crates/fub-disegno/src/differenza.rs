@@ -346,7 +346,9 @@ pub(crate) fn differenza(
         && dentro.is_empty()
         && set.is_empty())
     {
-        let (via, nuovo) = scritte.operazioni(copia.mappa.ricette());
+        let (via, nuovo) = scritte
+            .operazioni(copia.mappa.ricette())
+            .map_err(|ricetta::TroppeRicette| Rifiuto::TroppoGrande)?;
         remove.extend(via);
         add.extend(nuovo);
     }
@@ -471,6 +473,11 @@ fn attributi_dell_istanza(
             "un'istanza con una fusione non si scrive ancora nel file",
         ));
     }
+    if nodo.isolate || nodo.knockout != Default::default() || nodo.knockout_shape {
+        return Err(no(
+            "un'istanza con un isolamento o un foro non si scrive ancora nel file",
+        ));
+    }
     if nodo.locked {
         return Err(no("un'istanza bloccata non si scrive ancora nel file"));
     }
@@ -545,13 +552,13 @@ fn ops_delle_sfumature(copia: &Copia, campioni: &[Value], elems: Vec<Value>) -> 
         return Vec::new();
     }
     let fatta_dai_campioni = campioni.iter().any(|op| {
-        op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == campioni::DEFS_DI_FUB
+        op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == copia.campioni.defs_nuova()
     });
     let defs = copia
         .campioni
         .defs
         .clone()
-        .or_else(|| fatta_dai_campioni.then(|| campioni::DEFS_DI_FUB.to_string()));
+        .or_else(|| fatta_dai_campioni.then(|| copia.campioni.defs_nuova().to_string()));
     match defs {
         Some(defs) => elems
             .into_iter()
@@ -559,7 +566,7 @@ fn ops_delle_sfumature(copia: &Copia, campioni: &[Value], elems: Vec<Value>) -> 
             .collect(),
         None => vec![json!({
             "op": "add", "parent": "#root", "pos": { "first": true },
-            "elem": { "tag": "defs", "attrs": { "id": campioni::DEFS_DI_FUB }, "children": elems },
+            "elem": { "tag": "defs", "attrs": { "id": copia.campioni.defs_nuova() }, "children": elems },
         })],
     }
 }
@@ -576,19 +583,19 @@ fn ops_dei_simboli(
     let mut fuori = Vec::new();
     if !simboli.nuovi.is_empty() {
         let fatta = campioni.iter().chain(sfumature).any(|op| {
-            op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == campioni::DEFS_DI_FUB
+            op["elem"]["tag"] == "defs" && op["elem"]["attrs"]["id"] == copia.campioni.defs_nuova()
         });
         if copia.campioni.defs.is_none() && !fatta {
             fuori.push(json!({
                 "op": "add", "parent": "#root", "pos": { "first": true },
-                "elem": { "tag": "defs", "attrs": { "id": campioni::DEFS_DI_FUB } },
+                "elem": { "tag": "defs", "attrs": { "id": copia.campioni.defs_nuova() } },
             }));
         }
         let defs = copia
             .campioni
             .defs
             .clone()
-            .unwrap_or_else(|| campioni::DEFS_DI_FUB.to_string());
+            .unwrap_or_else(|| copia.campioni.defs_nuova().to_string());
         for raw in &simboli.nuovi {
             fuori.push(json!({ "op": "add", "parent": defs, "pos": { "last": true }, "raw": raw }));
         }
