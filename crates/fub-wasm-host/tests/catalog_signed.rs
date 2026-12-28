@@ -162,6 +162,35 @@ fn signed_local_feed_verifies_and_rejects_tampering_staleness_and_expiry() {
     ));
 }
 
+/// Una specie scritta male non passa per un plugin: solo un feed che non la
+/// scrive affatto, cioè uno di prima dei temi, si legge così.
+#[test]
+fn a_kind_that_is_not_text_is_refused_instead_of_read_as_a_plugin() {
+    let authority = authority();
+    let signed = sign(
+        &authority,
+        &payload(vec![entry_for("demo.ping", "0.1.0", b"byte")]),
+    );
+    let written = String::from_utf8(signed.payload).expect("payload JSON");
+    let resigned = |payload: String| SignedFeed {
+        signature: B64.encode(authority.key_pair.sign(payload.as_bytes()).as_ref()),
+        payload: payload.into_bytes(),
+        key_id: authority.key_id.clone(),
+    };
+    let kind = "\"kind\":\"plugin\"";
+    assert!(written.contains(kind), "{written}");
+    for bad in ["\"kind\":7", "\"kind\":null", "\"kind\":[\"theme\"]"] {
+        let feed = resigned(written.replace(kind, bad));
+        assert!(
+            matches!(
+                verify_feed(&authority.trust, &feed, 0),
+                Err(CatalogError::Unreadable(_))
+            ),
+            "{bad}"
+        );
+    }
+}
+
 #[test]
 fn catalog_manager_requires_signed_entries_for_install_update_rollback_and_revoke() {
     let dir = tempfile::tempdir().unwrap();
