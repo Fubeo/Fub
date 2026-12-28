@@ -38,8 +38,12 @@ flowchart LR
 ```
 
 Un file del vault diventa una scheda senza copie; un file che arriva da fuori
-passa dal deposito, che non copia due volte lo stesso contenuto. Nel `.canvas`
-la scheda tiene solo il percorso: il file resta quello vero.
+passa dal deposito, che non copia due volte lo stesso contenuto. La copia
+può richiedere un momento: le schede nascono sulla lavagna com'è quando
+finisce, anche se nel frattempo è cambiata. Se intanto al suo posto c'è
+un'altra lavagna o questa è in sola lettura, non nasce nessuna scheda e un
+avviso dice che i file sono nel vault. Nel `.canvas` la scheda tiene solo il
+percorso: il file resta quello vero.
 
 ## Che cosa mostra una scheda
 
