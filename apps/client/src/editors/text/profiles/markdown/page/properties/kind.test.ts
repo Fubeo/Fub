@@ -21,6 +21,9 @@ describe("il tipo letto dal valore", () => {
     expect(kind("scadenza: 2026-03-20").kind).toBe("date");
     expect(kind("scadenza: 2026-02-30").kind).toBe("text");
     expect(kind("inizio: 2026-03-20T10:30").kind).toBe("date_time");
+    expect(kind("inizio: 2026-03-20T23:59:60+01:00").kind).toBe("date_time");
+    // Un'ora che non c'è è un testo, come per le Basi.
+    for (const wrong of ["25:00", "24:00", "10:60", "10:30:61", "10:30+25:00", "10:30+0100"]) expect(kind(`inizio: 2026-03-20T${wrong}`).kind).toBe("text");
     expect(kind("sito: https://example.org").kind).toBe("url");
     expect(kind("luoghi: [Torino, Roma]").kind).toBe("list");
     expect(kind("persone: [\"[[Anna]]\", \"[[Bruno|Bru]]\"]").kind).toBe("people");
@@ -100,6 +103,8 @@ describe("le letture degli editor", () => {
     expect(validDate("2026-02-29")).toBe(false);
     expect(linkName("[[Persone/Anna Rossi]]")).toBe("Anna Rossi");
     expect(linkName("[[Bruno Neri|Bruno]]")).toBe("Bruno");
+    // La sbarra di un alias è sua, non di una cartella.
+    expect(linkName("[[Persone/Bruno Neri|Ricerca/Sviluppo]]")).toBe("Ricerca/Sviluppo");
     expect(initials("Anna Maria Rossi")).toBe("AR");
     expect(initials("Élodie")).toBe("É");
   });

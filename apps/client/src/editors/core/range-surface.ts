@@ -154,6 +154,9 @@ export class RangeSurface {
   #view: RangeSurfaceView | null = null;
   #detach: (() => void) | null;
   readonly #listeners = new Set<StatusListener>();
+  /// La vista ha una battuta che la sessione ha rifiutato: le modifiche non
+  /// sono più sul suo testo, e la riallinea il testo del tratto intero.
+  #ahead = false;
 
   /// Apre la superficie sul tratto che l'àncora nomina adesso; `null` se
   /// l'àncora non c'è.
@@ -246,7 +249,7 @@ export class RangeSurface {
     const raw = this.#port.text();
     const nextRaw = lineFeeds(raw) === this.#full ? spliceRaw(raw, whole) : null;
     if (nextFull.kind !== "applied" || nextRaw === null || lineFeeds(nextRaw) !== nextFull.text) {
-      this.#received({ kind: "text", text: raw });
+      this.#realign(raw);
       return { kind: "realigned" };
     }
     // Lo stato si aggiorna prima di chiamare la sessione: un dato che arriva
@@ -266,8 +269,21 @@ export class RangeSurface {
       this.#stop("closed");
       return { kind: "refused" };
     }
-    this.#received({ kind: "text", text: outcome.text });
+    this.#realign(outcome.text);
     return { kind: "realigned" };
+  }
+
+  /// La sessione non ha preso la battuta: la vista torna al testo del tratto,
+  /// anche se lì non è cambiato niente. Una lettera che resta a schermo senza
+  /// essere nella nota sparirebbe più tardi, senza dirlo.
+  #realign(text: string): void {
+    this.#ahead = true;
+    try {
+      this.#received({ kind: "text", text });
+    } finally {
+      this.#ahead = false;
+    }
+    this.#push({ text: this.text(), operation: null });
   }
 
   /// Si stacca dalla sessione e dalla vista. Idempotente.
@@ -336,12 +352,15 @@ export class RangeSurface {
 
   /// Dopo una modifica della superficie: l'àncora è ancora nel tratto?
   #checkAnchor(): void {
+    // Chiusa mentre la sessione prendeva la battuta: resta chiusa.
+    if (this.readOnly) return;
     const span = resolveSectionAnchor(this.#full, this.anchor, this.#from);
     const inside = span !== null && span.from >= this.#from && span.from <= this.#to;
     this.#setStatus(inside ? "live" : "unanchored");
   }
 
   #push(update: DocumentUpdate): void {
+    if (this.#ahead) return;
     try {
       this.#view?.sync(update);
     } catch (error) {

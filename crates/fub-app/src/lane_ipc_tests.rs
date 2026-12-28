@@ -164,6 +164,7 @@ fn in_corsia_gli_errori_restano_tipizzati() {
             None,
             None,
             vault.clone(),
+            None,
         )
         .await
         .unwrap_err();

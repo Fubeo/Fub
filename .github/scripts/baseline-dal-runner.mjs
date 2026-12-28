@@ -503,8 +503,9 @@ function main(args) {
   }
   if (comando === "riuso") {
     const o = opzioni(resto);
+    const corsa = JSON.parse(fs.readFileSync(o.corsa, "utf8"));
     const esito = valutaRiuso({
-      corsa: JSON.parse(fs.readFileSync(o.corsa, "utf8")),
+      corsa,
       job: leggiElenco(fs.readFileSync(o.job, "utf8")),
       genitori: fs.readFileSync(o.genitori, "utf8"),
       diff: fs.readFileSync(o.diff, "utf8"),
@@ -513,7 +514,7 @@ function main(args) {
       ramo: o.ramo,
       predefinito: o.predefinito,
     });
-    const id = JSON.parse(fs.readFileSync(o.corsa, "utf8")).id;
+    const id = corsa.id;
     const riepilogo = esito.riuso
       ? `### Riuso della corsa ${id}\n\nIl commit cambia soltanto baseline del banco visivo: questi job contano come nella corsa ${id} sul commit padre, e qui gira soltanto il banco visivo.\n\n${esito.riusati.map((n) => `- ${n}`).join("\n")}\n`
       : `### Nessun riuso della corsa ${id}\n\nGira la CI completa, perché:\n\n${esito.motivi.map((m) => `- ${m}`).join("\n")}\n`;

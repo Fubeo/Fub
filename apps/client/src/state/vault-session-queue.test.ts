@@ -255,6 +255,44 @@ it("una riapertura chiesta per il vault di prima non riapre quello nuovo", async
   expect([...world.host]).toEqual(["/a"]);
 });
 
+describe("una riapertura che fallisce", () => {
+  it("torna al benvenuto: la finestra non resta su un vault che l'host ha chiuso", async () => {
+    state.vaultRoot = "/guasto";
+    world.host = new Set(["/guasto"]);
+    await session().reopen();
+    expect(world.steps).toEqual(["salva /guasto", "chiude /guasto", "apre /guasto"]);
+    expect(world.reloads).toBe(1);
+    expect(takeClosedVault()).toBe(true);
+    expect(takeNextVault()).toBeNull();
+    // Fermi finché la pagina non se ne va.
+    expect(world.frozen).toBe(true);
+  });
+
+  it("il vault scelto intanto si apre a pagina nuova, uno che non si era aperto prima no", async () => {
+    const vaults = session();
+    await expect(vaults.open("/guasto")).rejects.toThrow("non si apre");
+    state.vaultRoot = "/guasto";
+    const go = hold("/guasto");
+    const again = vaults.reopen();
+    await settle();
+    const next = vaults.open("/b");
+    go();
+    await again;
+    expect(await next).toBe("overtaken");
+    expect(world.host.has("/b")).toBe(false);
+    expect(takeNextVault()).toBe("/b");
+  });
+
+  it("un guasto dopo l'apertura nell'host lascia la finestra nel suo vault", async () => {
+    world.viewed = Promise.reject(new Error("vista illeggibile"));
+    world.viewed.catch(() => {});
+    await expect(session().reopen()).rejects.toThrow("vista illeggibile");
+    expect([...world.host]).toEqual(["/primo"]);
+    expect(world.reloads).toBe(0);
+    expect(world.frozen).toBe(false);
+  });
+});
+
 it("chiudere mentre un vault si apre chiude quello, non il vault di prima due volte", async () => {
   const go = hold("/a");
   const vaults = session();

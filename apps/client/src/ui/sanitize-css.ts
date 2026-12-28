@@ -1267,6 +1267,45 @@ function declaredRoles(root: Root): Set<string> {
   return declared;
 }
 
+/**
+ * I valori dei ruoli, come li vede il browser: prima il foglio da solo, poi
+ * uno per ogni condizione (`@media`, `@supports`…) che ne cambia qualcuno, col
+ * resto del foglio sotto. Dove i colori li forza il sistema il foglio non
+ * decide, e la condizione non si conta. Un foglio che non si legge non ha
+ * ruoli: lo rifiuta già `themeCssViolations`.
+ */
+export function themeRoleValues(css: string): Map<string, string>[] {
+  const groups = new Map<string, Map<string, { value: string; important: boolean }>>([["", new Map()]]);
+  try {
+    parse(css).walkDecls((decl: Declaration) => {
+      const property = decodeCssEscapes(decl.prop);
+      if (!property.startsWith("--") || property.length <= 2) return;
+      const conditions: string[] = [];
+      for (let up: ChildNode | Root | undefined = decl.parent as ChildNode | Root | undefined; up && up.type !== "root"; up = up.parent as ChildNode | Root | undefined) {
+        if (up.type !== "atrule") continue;
+        const name = decodeCssEscapes(up.name).toLowerCase();
+        if (name !== "layer") conditions.unshift(`@${name} ${up.params}`);
+      }
+      if (conditions.some((condition) => /forced-colors\s*:\s*active/i.test(condition))) return;
+      const key = conditions.join(" ");
+      const roles = groups.get(key) ?? new Map<string, { value: string; important: boolean }>();
+      groups.set(key, roles);
+      const important = decl.important === true;
+      const role = property.slice(2);
+      if (roles.get(role)?.important && !important) return;
+      roles.set(role, { value: decl.value.replace(/\/\*[\s\S]*?\*\//g, "").trim(), important });
+    });
+  } catch {
+    return [];
+  }
+  const base = groups.get("")!;
+  return [...groups.values()].map((roles) => {
+    const seen = new Map([...base].map(([role, { value }]) => [role, value]));
+    for (const [role, { value, important }] of roles) if (important || !base.get(role)?.important) seen.set(role, value);
+    return seen;
+  });
+}
+
 /** The exact source ranges used by both sanitization and theme materialization. */
 export function themeAssetReferences(css: string): ThemeAssetReference[] {
   try {

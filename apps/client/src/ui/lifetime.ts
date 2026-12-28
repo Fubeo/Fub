@@ -111,6 +111,21 @@ export class Lifetime {
     this.#teardowns.push(teardown);
   }
 
+  /// Apre una vita che finisce con questa, o prima se la si chiude: chiusa
+  /// prima, questa la dimentica. È per ciò che si apre e si chiude molte volte
+  /// dentro una vita lunga (un dialogo, un ritaglio): con `add` ognuno
+  /// lascerebbe qui il suo smontaggio, e ciò che ha catturato, fino alla fine.
+  child(): Lifetime {
+    const inner = new Lifetime();
+    const teardown = (): void => inner.close();
+    inner.add(() => {
+      const at = this.#teardowns.indexOf(teardown);
+      if (at !== -1) this.#teardowns.splice(at, 1);
+    });
+    this.add(teardown);
+    return inner;
+  }
+
   /// Disfa tutto, **in ordine inverso** e una volta sola.
   ///
   /// Inverso perché è l'ordine in cui le cose sono state costruite letto a

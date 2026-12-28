@@ -315,6 +315,35 @@ fn un_inchiostro_non_toccato_resta_com_era_nel_pacchetto() {
     assert_eq!(alternate(&text(&out, "word/document.xml")), ink);
 }
 
+/// La stessa immagine nuova nell'intestazione e nel corpo entra per innesto,
+/// ognuna con la sua parte: con una parte sola la rilettura darebbe un nome
+/// solo dove l'editor ne ha due, e il file si riscriverebbe intero.
+#[test]
+fn la_stessa_immagine_nuova_in_intestazione_e_nel_corpo_non_riscrive_il_file() {
+    let file = original();
+    let package = worker(&file, |d| {
+        let picture = |d: &mut Document| {
+            let float = Float::default();
+            wordcraft_docx::ink::new_svg_picture(d, SVG, PNG, 30.0, 30.0, "Logo", float).unwrap()
+        };
+        let object = picture(d);
+        place(d, object);
+        let object = picture(d);
+        let Block::Para(para) = Arc::make_mut(&mut story(d, PartKind::Header)[0]) else {
+            panic!("l'intestazione non comincia con un paragrafo")
+        };
+        para.insert_object(0, object, &CharProps::default())
+            .unwrap();
+    });
+    let out = grafted(&file, &package);
+    let rels = text(&out, "word/_rels/document.xml.rels");
+    assert!(rels.contains(r#"Id="rIdH1""#), "{rels}");
+    let touched = changed(&file, &out);
+    for name in ["word/footer1.xml", "word/comments.xml", "word/styles.xml"] {
+        assert!(!touched.contains(name), "{name} è cambiata: {touched:?}");
+    }
+}
+
 /// Un'immagine SVG nuova entra col suo PNG di ripiego, tutti e due com'erano
 /// nel pacchetto: il PNG lo fa chi la inserisce, il salvataggio lo porta.
 #[test]

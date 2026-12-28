@@ -14,7 +14,7 @@ use vectorcraft_doc::text::{CharStyle, Justify, ParaStyle, TextKind, TextObject,
 use vectorcraft_doc::{Node, NodeKind};
 
 use super::righe::{dividi, righe_scritte, GIUSTIFICATO_IN_AREA};
-use super::{matrici_vicine, no, numero, proprieta_uguali, vicini, Rifiuto, DECIMALI_GEOMETRIA};
+use super::{decimali_nel, matrici_vicine, no, numero, proprieta_uguali, vicini, Rifiuto};
 use crate::mappa::Elemento;
 
 /// Il perché di un'interlinea cambiata.
@@ -134,7 +134,12 @@ pub(super) fn sul_tracciato_cambiato(
         }
     }
     let figlio = figlio_sul_tracciato(ta, &d, *start, href);
-    let tracciato = (pb != pa).then(|| (href.to_string(), json!(super::scrivi_d(&d))));
+    let tracciato = (pb != pa).then(|| {
+        (
+            href.to_string(),
+            json!(super::scrivi_d(&d, super::decimali_nel(ctm.inverse()))),
+        )
+    });
     Ok(Some((
         TestoRiscritto {
             attrs,
@@ -423,6 +428,7 @@ fn scala_il_carattere(
     if !(sb.is_finite() && sb > 1e-9 && sa.is_finite() && sa > 1e-9) {
         return Err(no("il testo sta in uno spazio schiacciato"));
     }
+    let decimali = decimali_nel(dopo * ta.xf.inverse());
     // Il contorno delle lettere, come si vede: il motore lo disegna nello
     // spazio del testo, quindi Scala lo fa crescere e calare con lui, se non
     // lo compensa.
@@ -449,7 +455,7 @@ fn scala_il_carattere(
             if info.attributi.iter().any(|(nome, _)| nome == "style") {
                 return Err(no(STILE_IN_LINEA));
             }
-            cambiati.insert("stroke-width".into(), json!(numero(wa, DECIMALI_GEOMETRIA)));
+            cambiati.insert("stroke-width".into(), json!(numero(wa, decimali)));
         }
     }
     if vicini(sa / sb, 1.0) {
@@ -477,20 +483,14 @@ fn scala_il_carattere(
             "il testo ha lettere spostate dalla linea di base: il file non lo scrive",
         ));
     }
-    cambiati.insert(
-        "font-size".into(),
-        json!(numero(corpo * sa, DECIMALI_GEOMETRIA)),
-    );
+    cambiati.insert("font-size".into(), json!(numero(corpo * sa, decimali)));
     let em = unico(&ta.runs, |s| (s.tracking / 1000.0 * s.size).to_bits())
         .map(f64::from_bits)
         .ok_or_else(diversi)?;
     let spaziatura = em * sa;
     let scritta = info.attributi.iter().any(|(n, _)| n == "letter-spacing");
-    if spaziatura.abs() >= 0.005 {
-        cambiati.insert(
-            "letter-spacing".into(),
-            json!(numero(spaziatura, DECIMALI_GEOMETRIA)),
-        );
+    if spaziatura.abs() >= 0.5 * 0.1_f64.powi(decimali as i32) {
+        cambiati.insert("letter-spacing".into(), json!(numero(spaziatura, decimali)));
     } else if scritta {
         cambiati.insert("letter-spacing".into(), Value::Null);
     }
@@ -762,15 +762,14 @@ fn carattere(
     if !fattore.is_finite() || fattore <= 0.0 {
         return Err(no("il testo sta in uno spazio schiacciato"));
     }
+    let decimali = decimali_nel(ctm.inverse());
+    let minima = 0.5 * 0.1_f64.powi(decimali as i32);
     let corpo = |s: &CharStyle| s.size.to_bits().to_string();
     let spaziatura = |s: &CharStyle| (s.tracking / 1000.0 * s.size).to_bits().to_string();
     match (unico(&tb.runs, |s| s.size), unico(&ta.runs, |s| s.size)) {
         (Some(x), Some(y)) if vicini(x, y) => {}
         (_, Some(y)) if y > 0.0 && y.is_finite() => {
-            attrs.insert(
-                "font-size".into(),
-                json!(numero(y * fattore, DECIMALI_GEOMETRIA)),
-            );
+            attrs.insert("font-size".into(), json!(numero(y * fattore, decimali)));
         }
         _ if uguali_ai_pezzi(&corpo) => {}
         _ => return Err(diverso()),
@@ -782,10 +781,10 @@ fn carattere(
             let valore = y * fattore;
             attrs.insert(
                 "letter-spacing".into(),
-                if valore.abs() < 0.005 {
+                if valore.abs() < minima {
                     Value::Null
                 } else {
-                    json!(numero(valore, DECIMALI_GEOMETRIA))
+                    json!(numero(valore, decimali))
                 },
             );
         }

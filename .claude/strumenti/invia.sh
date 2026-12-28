@@ -20,6 +20,7 @@ while [ "${1:-}" = --aggiungi ]; do
   aggiungi+=("$2"); shift 2
 done
 w=$1; msg=$2; corpo=${3:-}; titolo=${4:-}
+[ -z "$corpo" ] || [ -s "$corpo" ] || { echo "il corpo della PR non c'è o è vuoto: $corpo"; exit 1; }
 [ -d "$w" ] && [ -n "$msg" ] || { echo "uso: invia.sh <worktree> \"<messaggio>\" [corpo.md \"titolo\"]"; exit 2; }
 grep -qiE 'co-authored|claude-session|generated with|claude\.ai/code' <<<"$msg" && { echo "messaggio con firma o trailer: no"; exit 1; }
 grep -qE '^[a-z]+(\([^)]+\))?!?: .+' <<<"$msg" || { echo "il messaggio va nella forma tipo(ambito): frase"; exit 1; }
@@ -58,7 +59,11 @@ else
 fi
 if git -C "$w" diff --cached --quiet; then echo "niente da salvare"; else git -C "$w" commit -q -m "$msg" || exit 1; fi
 prima=$(git -C "$w" rev-parse -q --verify '@{upstream}' 2>/dev/null)
-git -C "$w" push -q -u origin HEAD 2>&1 | grep -v '^remote:'
+# L'esito è quello del push, non del filtro: uno rifiutato (il robot delle foto
+# ha spinto sul ramo, rete giù) ferma qui, prima della prova e della PR.
+uscita=$(git -C "$w" push -q -u origin HEAD 2>&1); esito=$?
+grep -v '^remote:' <<<"$uscita" | grep .
+[ $esito = 0 ] || { echo "NON spinto $b: il commit $(git -C "$w" rev-parse --short HEAD) è solo qui"; exit 1; }
 echo "spinto $b $(git -C "$w" rev-parse --short HEAD)"
 # La telemetria ne ricava le tappe del lavoro (primo invio, correzioni).
 [ "$prima" != "$(git -C "$w" rev-parse HEAD)" ] && [ "$(git -C "$w" rev-parse -q --verify '@{upstream}' 2>/dev/null)" = "$(git -C "$w" rev-parse HEAD)" ] &&
@@ -81,7 +86,7 @@ fi
 cd "$FUB_REPO" || exit 1
 n=$(gh pr list --head "$b" --json number -q '.[0].number')
 [ -n "$n" ] && { echo "PR già aperta: #$n"; exit 0; }
-mie=$(mie_pr)
+mie=$(mie_pr) && [[ $mie =~ ^[0-9]+$ ]] || { echo "GitHub non dice quante PR sono aperte: spinto, ma la PR non è aperta; riprova lo stesso comando"; exit 1; }
 if [ "$mie" -ge "$FUB_MAX_PR" ]; then
   echo "già $mie PR aperte: la mette in coda"
   "$FUB_DIR/coda.sh" "$b" "${titolo:-$msg}" "$corpo" ${ANCHE_IN_PAUSA:+--anche-in-pausa}; exit 0

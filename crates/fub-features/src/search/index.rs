@@ -99,6 +99,15 @@ pub struct SearchIndex {
     /// Non atomico: lo scrivono solo `load_manifest` (in `activate`), `persist`
     /// e `forget_refused`, che hanno `&mut self`.
     pub(super) manifest_at: Option<u64>,
+    /// Nell'indice può esserci un documento che `fingerprints` non nomina.
+    ///
+    /// Succede quando il manifest manca o non è di questa epoca: le impronte
+    /// ripartono da zero, i documenti nell'indice restano. Chi è stato
+    /// cancellato ad app chiusa non è allora fra le impronte, e
+    /// [`IndexProvider::reconcile`] lo cerca nell'indice stesso. Vero finché un
+    /// manifest buono o quella riconciliazione non lo spengono; un manifest
+    /// scritto prima lo porta con sé.
+    pub(super) unaccounted: bool,
     /// Quanto pesa ciascun campo (§21.6). Condiviso con [`SearchSettings`], che
     /// è chi lo rinfresca: vedi [`FieldWeights`].
     pub(super) weights: Arc<RwLock<FieldWeights>>,
@@ -179,6 +188,7 @@ impl SearchIndex {
             dirty: AtomicBool::new(false),
             opstamp: AtomicU64::new(opstamp),
             manifest_at: None,
+            unaccounted: true,
             // I default finché non c'è un host da cui leggere i veri: `open`
             // non ne ha uno, `activate` sì.
             weights: Arc::new(RwLock::new(FieldWeights::default())),
@@ -244,11 +254,14 @@ impl SearchIndex {
 pub(super) struct Pending {
     /// Le operazioni, nell'ordine in cui sono state accettate.
     pub(super) ops: Vec<UserOperation<TantivyDocument>>,
-    /// Gli id delle aggiunte in coda e delle cancellazioni ritentate da
-    /// [`SearchIndex::forget_refused`]: se tantivy rifiuta il lotto, sono loro
-    /// i documenti da dimenticare e da ritentare al passo successivo, anche se
-    /// arrivati con una chiamata precedente.
-    pub(super) added: Vec<DocId>,
+    /// Gli id dei documenti toccati dalle operazioni in coda, aggiunte e
+    /// cancellazioni: se tantivy rifiuta il lotto, sono loro i documenti da
+    /// dimenticare e da ritentare al passo successivo, anche se arrivati con
+    /// una chiamata precedente.
+    pub(super) touched: Vec<DocId>,
+    /// Gli id già dati a tantivy e non ancora in un commit riuscito: un writer
+    /// rotto li perde come quelli in coda (vedi [`SearchIndex::restart_writer`]).
+    pub(super) sent: Vec<DocId>,
     /// Il testo in coda, in byte: quando passa [`PENDING_BYTES`] la coda parte
     /// senza aspettare il commit.
     pub(super) bytes: usize,

@@ -2,6 +2,8 @@
 
 use super::*;
 
+pub(super) const AND_TASK_BAD_POSITION: &str = "err.task_bad_position";
+
 // ---------------------------------------------------------------------------
 // note.task.toggle
 // ---------------------------------------------------------------------------
@@ -59,6 +61,9 @@ pub(super) fn notes_task_toggle(
     // solo la primaria, che è il gesto per cui il multi-cursore esiste
     // (FEATURES 4.2, §23.4).
     let ats: Vec<usize> = match args.numbers("at") {
+        // Una lista vuota non è «dove dice il cursore»: spuntare niente
+        // risponderebbe «da fare» con un annulla che non annulla.
+        Some(ns) if ns.is_empty() => return Err(state(Text::key(AND_TASK_BAD_POSITION))),
         Some(ns) => {
             let mut offsets: Vec<usize> =
                 ns.iter().copied().map(position).collect::<Result<_, _>>()?;
@@ -231,9 +236,7 @@ fn position(n: f64) -> Result<usize, PluginError> {
     if n.is_finite() && n >= 0.0 && n.fract() == 0.0 {
         Ok(n as usize)
     } else {
-        Err(PluginError::BadArgs(
-            format!("`at` è una posizione in byte: {n} non lo è").into(),
-        ))
+        Err(PluginError::BadArgs(Text::key(AND_TASK_BAD_POSITION)))
     }
 }
 

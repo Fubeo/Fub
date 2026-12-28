@@ -4,6 +4,7 @@
 // in coda alla riga per un testo, un titolo e una voce, su una riga sua dopo
 // una riga vuota per i blocchi che finiscono con un delimitatore (codice,
 // tabella, citazione, callout, ripiegabile, riga, formula).
+import { syntaxTree } from "@codemirror/language";
 import { type ChangeSpec, type EditorState } from "@codemirror/state";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block, type BlockKind } from "./model";
@@ -23,14 +24,25 @@ export interface BlockAnchor {
 }
 
 /// L'ultima riga scritta del contenuto proprio del blocco, figli esclusi: fra
-/// il testo di una voce e le sue sottovoci ci possono stare righe vuote.
+/// il testo di una voce e le sue sottovoci ci possono stare righe vuote. Di un
+/// titolo sottolineato è l'ultima del testo: un id sulla sottolineatura non
+/// sarebbe un id, e il titolo non sarebbe più un titolo.
 function ownLastLine(state: EditorState, blocks: readonly Block[], index: number) {
   const block = blocks[index]!;
   const end = subtreeEnd(blocks, index);
   const to = end > index + 1 ? Math.max(block.from, blocks[index + 1]!.from - 1) : block.to;
   let line = state.doc.lineAt(to);
   while (line.from > block.from && line.text.trim() === "") line = state.doc.line(line.number - 1);
+  if (line.from > block.from && isUnderline(state, line.from + line.text.trimEnd().length)) line = state.doc.line(line.number - 1);
   return line;
+}
+
+/// A `end` finisce la sottolineatura di un titolo?
+function isUnderline(state: EditorState, end: number): boolean {
+  for (let node = syntaxTree(state).resolveInner(end, -1); ; node = node.parent) {
+    if (node.name.startsWith("SetextHeading")) return state.doc.lineAt(node.from).to < end;
+    if (!node.parent) return false;
+  }
 }
 
 /// Un id nuovo, che nella nota non c'è ancora.

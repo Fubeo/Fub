@@ -401,6 +401,33 @@ describe("«+»: una vista nuova", () => {
     } finally { done(); }
   });
 
+  it("le corsie aggiunte a mano restano se il file rifiuta la proprietà nuova, e se ne vanno quando la prende", async () => {
+    const lanes = "base.kanban-lanes:Opere.base:Bacheca";
+    const { host, invokeCommand, stored, done } = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato", "cliente"] } }], {}, PRATICHE);
+    try {
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-kanban-column").length).toBe(3));
+      const add = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Crea una colonna"]')!;
+      add.value = "In attesa";
+      add.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual(["In attesa"]));
+      const choose = (key: string) => {
+        const picker = host.querySelector<HTMLSelectElement>(".base-kanban-head .base-view-key-select")!;
+        picker.value = key;
+        picker.dispatchEvent(new Event("change"));
+      };
+      invokeCommand.mockImplementationOnce(async () => { throw { kind: "conflict", message: "Il file è cambiato." }; });
+      choose("cliente");
+      await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(1));
+      await settled(host);
+      await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In attesa"]')).not.toBeNull());
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual(["In attesa"]));
+      choose("cliente");
+      await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(2));
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual([]));
+      await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In attesa"]')).toBeNull());
+    } finally { done(); }
+  });
+
   it("una bacheca senza corsie nel file lo dice e offre la scelta", async () => {
     const { host, invokeCommand, done } = mount([{ name: "Bacheca", type: "kanban", keys: {} }], {}, PRATICHE);
     try {
@@ -501,6 +528,42 @@ describe("venti viste", () => {
       await vi.waitFor(() => expect(shown()).toContain("Vista 12"));
       expect(shown()).toHaveLength(5);
       expect(host.querySelector(".base-tool-new-view")).not.toBeNull();
+    } finally {
+      done();
+      if (width) Object.defineProperty(HTMLElement.prototype, "scrollWidth", width);
+      else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+    }
+  });
+});
+
+describe("i menu della barra", () => {
+  const VISTE = [{ name: "Tabella", type: "table", keys: {} }, { name: "Schede", type: "cards", keys: {} }];
+  for (const [nome, pulsante] of [["Altro", ".base-tool-more"], ["Nuova da modello", ".base-new-template"]] as const) {
+    it(`«${nome}» si dice aperto, e si chiude quando la vista cambia`, async () => {
+      const { host, done } = mount(VISTE);
+      try {
+        await ready(host);
+        const button = host.querySelector<HTMLButtonElement>(pulsante)!;
+        button.click();
+        await vi.waitFor(() => expect(document.querySelector("#context-menu .menu-label")).not.toBeNull());
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        host.querySelector<HTMLButtonElement>('.base-tab[data-view="Schede"]')!.click();
+        await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+        expect(document.querySelector("#context-menu .menu-label")).toBeNull();
+      } finally { done(); }
+    });
+  }
+
+  it("con una sola vista larga «Altre N viste» non c'è: non avrebbe niente da elencare", async () => {
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get(this: HTMLElement) {
+      return this.classList.contains("base-tabs") ? 2000 : 0;
+    } });
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      await vi.waitFor(() => expect(host.querySelector(".base-bar")!.classList.contains("stacked")).toBe(true));
+      expect(host.querySelector<HTMLElement>(".base-tab-more")!.hidden).toBe(true);
     } finally {
       done();
       if (width) Object.defineProperty(HTMLElement.prototype, "scrollWidth", width);

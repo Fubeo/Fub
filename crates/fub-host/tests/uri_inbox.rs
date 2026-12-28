@@ -277,3 +277,29 @@ fn senza_un_vault_nel_collegamento_vale_quello_scelto_da_chi_chiama() {
     run(None, "fub://new?name=Davanti", InvokeMode::Apply);
     assert_eq!(notes(&second), ["Davanti.md", "Nominata.md"]);
 }
+
+#[test]
+fn una_nota_univoca_nasce_nella_cartella_del_collegamento() {
+    let (_dir, root, host) = vault("Primo");
+    for uri in [
+        "fub://unique?folder=Progetti&prefix=Idea",
+        "fub://unique?folder=Progetti",
+    ] {
+        host.invoke_user_command(
+            Some(root.as_str()),
+            "uri.apply",
+            json!({ "uri": uri }),
+            InvokeMode::Apply,
+        )
+        .unwrap();
+    }
+    let made: Vec<String> = std::fs::read_dir(root.join("Progetti"))
+        .expect("la cartella chiesta, col suo nome")
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(made.len(), 2, "{made:?}");
+    assert!(
+        made.iter().any(|name| name.ends_with(" Idea.md")),
+        "{made:?}"
+    );
+}

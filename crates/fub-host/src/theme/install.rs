@@ -246,9 +246,9 @@ pub(super) fn reject_catalog_state(root: &Utf8Path) -> Result<(), ThemeError> {
 
 /// Il prefisso di un tema sostituito che non si è lasciato cancellare: resta
 /// sotto [`STAGING_PREFIX`] (la scansione lo salta) e si spazza alla prossima
-/// installazione ([`sweep_dropped`]). Diverso da `.tmp-old-`, la copia che una
-/// sostituzione fallita ha lasciato da parte e che non si cancella mai da sola:
-/// è l'unica copia del tema vecchio.
+/// installazione ([`sweep_dropped`]). Diverso da [`ASIDE_PREFIX`], la copia che
+/// una sostituzione non finita ha lasciato da parte: è l'unica copia del tema
+/// vecchio, e all'avvio torna al suo posto ([`restore_set_aside`]).
 pub(super) const DROP_PREFIX: &str = ".tmp-drop-";
 
 /// Toglie i temi sostituiti rimasti da un'installazione precedente
@@ -319,7 +319,7 @@ pub(super) fn swap_theme(
     stamp: u128,
 ) -> Result<Option<(ThemeError, String)>, ThemeError> {
     let dest = themes_root.path.join(id);
-    let aside_name = format!("{STAGING_PREFIX}old-{}-{stamp}", std::process::id());
+    let aside_name = format!("{ASIDE_PREFIX}{}-{stamp}", std::process::id());
     let aside = themes_root.path.join(&aside_name);
     let dir = &themes_root.dir;
     dir.rename(id, dir, &aside_name)
@@ -625,7 +625,8 @@ pub fn set_theme_revoked_with_provenance(
     publish_theme_pointer(&root, &pointer, previous_pointer.as_ref())
 }
 
-/// Disinstalla un tema installato: toglie `<config>/themes/<id>/` e basta.
+/// Disinstalla un tema installato: toglie `<config>/themes/<id>/`, e le copie
+/// dello stesso tema rimaste da parte ([`discard_set_aside`]).
 ///
 /// Le difese sono le stesse dell'installazione, al contrario:
 ///
@@ -677,7 +678,9 @@ pub fn uninstall_theme(config_dir: &Utf8Path, id: &str) -> Result<(), ThemeError
     }
     root.dir
         .remove_dir_all(id)
-        .map_err(|error| ThemeError::Io(format!("{}: {error}", themes_dir.join(id))))
+        .map_err(|error| ThemeError::Io(format!("{}: {error}", themes_dir.join(id))))?;
+    discard_set_aside(&root, id);
+    Ok(())
 }
 
 /// Copia l'albero di `source` dentro `dest`, rifiutando un file che esce
@@ -838,7 +841,7 @@ mod folder_swap_tests {
         let aside = std::fs::read_dir(&themes)
             .unwrap()
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .find(|name| name.starts_with(&format!("{STAGING_PREFIX}old-")))
+            .find(|name| name.starts_with(ASIDE_PREFIX))
             .expect("the old theme is set aside");
         // Il nome tipizzato, relativo a `themes/`: è ciò che la shell dice.
         assert_eq!(kept, aside);
@@ -929,5 +932,86 @@ mod folder_swap_tests {
                 "acme.lino".to_string()
             ]
         );
+    }
+
+    /// Una `themes/` com'è dopo un Fub fermato fra i due spostamenti: il
+    /// vecchio sta solo nella cartella da parte.
+    fn set_aside_at(config: &Utf8Path, version: &str, skin: &str, aside: &str) {
+        let (_dir, theme) = folder(version, skin);
+        let themes = crate::config::themes_dir(config);
+        std::fs::create_dir_all(&themes).unwrap();
+        copy_dir(&theme, &themes.join(aside));
+    }
+
+    fn copy_dir(from: &Utf8Path, to: &Utf8Path) {
+        std::fs::create_dir(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            std::fs::copy(entry.path(), to.join(entry.file_name().to_str().unwrap())).unwrap();
+        }
+    }
+
+    /// Fub si ferma fra i due spostamenti: al prossimo avvio il tema torna al
+    /// suo nome, il più recente se le copie sono due, e l'altra resta.
+    #[test]
+    fn a_theme_left_aside_by_an_interrupted_swap_comes_back_at_startup() {
+        let config_dir = tempfile::tempdir().unwrap();
+        let config = Utf8PathBuf::from_path_buf(config_dir.path().to_path_buf()).unwrap();
+        set_aside_at(&config, "0.3.1", ".older {}\n", ".tmp-old-99-9");
+        set_aside_at(&config, "0.3.2", ".old {}\n", ".tmp-old-1-10");
+        assert!(list_themes(&config).is_empty());
+
+        let _host = crate::Host::new().with_config_dir(&config);
+
+        assert_eq!(installed_skin(&config), ".old {}\n");
+        assert_eq!(list_themes(&config).len(), 1);
+        assert_eq!(
+            themes_entries(&config),
+            vec![".tmp-old-99-9".to_string(), "acme.carta".to_string()]
+        );
+    }
+
+    /// Ciò che è installato vince, e ciò che non si sa di chi sia non si
+    /// tocca: una copia senza manifest, un id che uscirebbe dalla cartella,
+    /// una copia di lavoro che non è un tema messo da parte.
+    #[test]
+    fn a_copy_set_aside_never_takes_the_place_of_an_installed_theme() {
+        let config_dir = tempfile::tempdir().unwrap();
+        let config = Utf8PathBuf::from_path_buf(config_dir.path().to_path_buf()).unwrap();
+        let (_new_dir, new) = folder("0.4.0", ".new {}\n");
+        install_checked(&config, &new, false);
+        set_aside_at(&config, "0.3.2", ".old {}\n", ".tmp-old-1-1");
+        set_aside_at(&config, "0.3.2", ".staging {}\n", ".tmp-1-2");
+        let themes = crate::config::themes_dir(&config);
+        std::fs::create_dir(themes.join(".tmp-old-1-3")).unwrap();
+        std::fs::create_dir(themes.join(".tmp-old-1-4")).unwrap();
+        std::fs::write(
+            themes.join(".tmp-old-1-4/manifest.json"),
+            r#"{"id": "../fuori"}"#,
+        )
+        .unwrap();
+        let before = themes_entries(&config);
+
+        restore_set_aside(&config);
+
+        assert_eq!(installed_skin(&config), ".new {}\n");
+        assert_eq!(themes_entries(&config), before);
+        assert!(!config.join("fuori").exists());
+    }
+
+    /// Chi disinstalla un tema non lo ritrova al prossimo avvio per colpa di
+    /// una copia rimasta da parte.
+    #[test]
+    fn an_uninstalled_theme_does_not_come_back_from_a_copy_set_aside() {
+        let config_dir = tempfile::tempdir().unwrap();
+        let config = Utf8PathBuf::from_path_buf(config_dir.path().to_path_buf()).unwrap();
+        let (_new_dir, new) = folder("0.4.0", ".new {}\n");
+        install_checked(&config, &new, false);
+        set_aside_at(&config, "0.3.2", ".old {}\n", ".tmp-old-1-1");
+
+        uninstall_theme(&config, "acme.carta").unwrap();
+        restore_set_aside(&config);
+
+        assert!(themes_entries(&config).is_empty());
     }
 }

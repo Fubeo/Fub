@@ -413,9 +413,7 @@ class Sessione implements SessioneMotore {
     if (this.#stato !== "aperta") return;
     this.#stato = "chiusa";
     this.#nessunAperto();
-    // I comandi in attesa partono e trovano la sessione chiusa.
-    this.#trattenuti = 0;
-    this.#lascia();
+    this.#liberaTrattenuti();
     this.#assenti.clear();
     this.#life.close();
     const chiusura = this.#chiudiNelMotore();
@@ -517,6 +515,7 @@ class Sessione implements SessioneMotore {
     const assente: MotoreAssente = { kind: "assente", perche };
     this.#stato = assente;
     this.#nessunAperto();
+    this.#liberaTrattenuti();
     this.#life.close();
     this.#chiuse.clear();
     avvisa(this.#assenti, assente);
@@ -524,6 +523,13 @@ class Sessione implements SessioneMotore {
     // l'ha già chiusa (T29), e la chiusura gli costa solo un altro rifiuto.
     void this.#chiudiNelMotore();
     return assente;
+  }
+
+  /// La sessione è finita: i comandi che aspettavano la fine di un
+  /// trascinamento partono subito, e la trovano ferma.
+  #liberaTrattenuti(): void {
+    this.#trattenuti = 0;
+    this.#lascia();
   }
 
   /// La chiusura nell'host, in fondo alla fila e senza aspettarne l'esito:

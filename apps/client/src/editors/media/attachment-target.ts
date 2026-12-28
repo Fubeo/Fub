@@ -39,7 +39,8 @@ export function splitFileName(name: string): { stem: string; ext: string } {
   return { stem: name, ext: "" };
 }
 
-/** Collision candidate bounded to a single 255-byte filename segment. */
+/** Collision candidate bounded to a single 255-byte filename segment. An
+ *  extension so long that no letter of the name would fit is cropped with it. */
 export function attachmentCandidate(dir: string, stem: string, ext: string, n: number): string {
   const suffix = n === 0 ? "" : ` ${n}`;
   const extension = ext ? `.${ext}` : "";
@@ -48,6 +49,10 @@ export function attachmentCandidate(dir: string, stem: string, ext: string, n: n
   if (encoder.encode(stem).byteLength <= available) {
     const file = `${stem}${suffix}${extension}`;
     return dir ? `${dir}/${file}` : file;
+  }
+  const [first = ""] = stem;
+  if (ext && encoder.encode(first).byteLength > available) {
+    return attachmentCandidate(dir, `${stem}${extension}`, "", n);
   }
   let cropped = "";
   let used = 0;
@@ -120,24 +125,15 @@ export async function depositAttachment(
   bytes: Uint8Array,
 ): Promise<{ receipt: AttachmentReceipt; link: string }> {
   const name = sanitizeFileName(originalName);
-  const { stem, ext } = splitFileName(name);
-  if (bytes.byteLength > 64 * 1024 * 1024) {
+  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
     throw new Error(t("errors.attachment.too_large", { name }));
   }
-  // Una cartella con `./` segue la nota, e per una nota nella radice è la
-  // radice stessa.
-  const folder = folderForNote(deposit.folder, deposit.fromDocument);
-  const atRoot = folder === "" && deposit.folder.trim().startsWith(".");
-  for (let n = 0; n <= 10_000; n++) {
-    const file = attachmentCandidate("", stem, ext, n);
-    const candidate = atRoot ? sanitizeFileName(file) : attachmentTarget(folder, file);
+  for (const candidate of attachmentCandidates(deposit, name)) {
     try {
       const receipt = await deposit.write(candidate, bytes);
       return { receipt, link: relativeUrl(deposit.fromDocument, receipt.id) };
     } catch (error) {
-      if (!error || typeof error !== "object" || !("kind" in error) || error.kind !== "already_exists") {
-        throw error;
-      }
+      if (!isAlreadyExists(error)) throw error;
     }
   }
   throw new Error(t("errors.attachment.no_name", { name }));
@@ -190,9 +186,11 @@ export async function depositOrReuse(
 /// Il tetto di un allegato, lo stesso di `depositAttachment` e dell'host.
 const MAX_ATTACHMENT_BYTES = 64 * 1024 * 1024;
 
-/// I path da proporre per `name`, nell'ordine di `depositAttachment`.
+/// I path da proporre per `name`: «foto.png», «foto 1.png», …
 function* attachmentCandidates(deposit: AttachmentDeposit, name: string): Generator<string> {
   const { stem, ext } = splitFileName(name);
+  // Una cartella con `./` segue la nota, e per una nota nella radice è la
+  // radice stessa.
   const folder = folderForNote(deposit.folder, deposit.fromDocument);
   const atRoot = folder === "" && deposit.folder.trim().startsWith(".");
   for (let n = 0; n <= 10_000; n++) {

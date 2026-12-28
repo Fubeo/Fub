@@ -241,9 +241,14 @@ export function vaultNames(value: string): string[] {
   return out;
 }
 
-/// Una famiglia scritta per i CSS: fra virgolette, se non è una parola sola.
+/// Le parole che ogni proprietà dei CSS legge a modo suo.
+const CSS_WIDE: ReadonlySet<string> = new Set(["inherit", "initial", "unset", "revert", "revert-layer", "default"]);
+
+/// Una famiglia scritta per i CSS: fra virgolette, se non è una parola sola o
+/// se è una parola dei CSS, che i CSS leggono senza badare alle maiuscole.
 export function cssFamily(name: string): string {
-  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) ? name : `"${name.replace(/["\\]/g, "\\$&")}"`;
+  const word = name.toLowerCase();
+  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) && !GENERICS.has(word) && !CSS_WIDE.has(word) ? name : `"${name.replace(/["\\]/g, "\\$&")}"`;
 }
 
 /// La famiglia `name` scritta in un `font-family` che il browser e l'export

@@ -44,7 +44,8 @@ dell'intestazione: `TD` o `TB` (dall'alto, di serie), `BT`, `LR` o `RL`. Un
 altro diagramma (`sequenceDiagram`, `classDiagram`…) è `Invalid`: si legge solo
 flowchart. Le righe finiscono a `\n` o `\r\n`; un `;` fuori da virgolette e
 parentesi separa due istruzioni (`graph TD; A-->B;`); una riga che comincia con
-`%%` è un commento.
+`%%` è un commento. Le impostazioni YAML in testa, fra due righe `---` (il
+titolo, il tema), si saltano con la nota `line_skipped`.
 
 **I nodi.** `A` (il testo è l'id), `A[testo]`, `A(testo)`, `A([testo])`,
 `A{testo}`, `A((testo))`, `A[[testo]]`, `A>testo]`, e anche `A[(testo)]`,

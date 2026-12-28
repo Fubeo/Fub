@@ -227,6 +227,10 @@ pub enum LoadError {
     /// processo è finita (`PROCESS_MEMORY_CEILING`).
     #[error("il componente non si istanzia: {0}")]
     MemoryBudget(crate::limits::MemoryBudgetExceeded),
+    /// L'istanza non nasce perché quelle vive sono già al fermo
+    /// ([`crate::budgets::MAX_LIVE_INSTANCES`]).
+    #[error("il componente non si istanzia: {0}")]
+    TooManyInstances(crate::budgets::TooManyInstances),
 }
 
 /// L'errore di un'istanziazione: tipizzato quando la memoria del processo è
@@ -278,7 +282,7 @@ impl Component {
             .filter(|name| {
                 !FAMILIES_SERVED
                     .iter()
-                    .any(|served| name.starts_with(served))
+                    .any(|served| names_interface(name, served))
             })
             .collect();
         if !missing.is_empty() {
@@ -429,7 +433,10 @@ impl Component {
     }
 
     fn instantiate(&self) -> Result<Instance, LoadError> {
-        let mut store = Store::new(self.pre.engine(), State::empty());
+        let lease = crate::budgets::LIVE_INSTANCES
+            .acquire()
+            .map_err(LoadError::TooManyInstances)?;
+        let mut store = Store::new(self.pre.engine(), State::leased(lease));
         crate::limits::arm(&mut store);
         let instance = self
             .pre
@@ -610,7 +617,7 @@ fn cap_the_rest(
         }
         if FAMILIES_SERVED
             .iter()
-            .any(|served| name.starts_with(served))
+            .any(|served| names_interface(name, served))
         {
             continue;
         }
@@ -717,6 +724,17 @@ pub(crate) fn memory_budget(budget: &crate::limits::MemoryBudgetExceeded) -> Plu
     ))
 }
 
+/// Le istanze vive sono al fermo.
+pub(crate) fn too_many_instances(refused: &crate::budgets::TooManyInstances) -> PluginError {
+    PluginError::Internal(Text::message(
+        "host.wasm.too_many_instances",
+        vec![Arg::int(
+            "max",
+            i64::try_from(refused.max).unwrap_or(i64::MAX),
+        )],
+    ))
+}
+
 /// Un componente che non esporta l'interfaccia che la chiamata serve.
 fn missing_export(interface: &str) -> PluginError {
     PluginError::Internal(Text::message(
@@ -729,12 +747,21 @@ pub(crate) fn failure(error: wasmtime::Error) -> PluginError {
     if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
         return memory_budget(budget);
     }
-    if error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt) {
-        return PluginError::Internal(
-            "il componente non ha risposto entro il tempo concesso ed è stato fermato".into(),
-        );
+    PluginError::Internal(crash_text(&error).into())
+}
+
+/// La causa di una chiamata caduta, in parole: la memoria finita e la scadenza
+/// si dicono per ciò che sono, il resto porta il testo di wasmtime. Serve anche
+/// agli errori di formato e di montaggio, che trasportano una stringa.
+pub(crate) fn crash_text(error: &wasmtime::Error) -> String {
+    if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
+        return budget.to_string();
     }
-    PluginError::Internal(format!("il componente è caduto: {error:#}").into())
+    if error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt) {
+        crate::budgets::note_call_timed_out();
+        return "il componente non ha risposto entro il tempo concesso ed è stato fermato".into();
+    }
+    format!("il componente è caduto: {error:#}")
 }
 
 /// Proxy `Plugin` sopra una singola istanza WASM.
@@ -1039,7 +1066,7 @@ impl FormatProvider for WasmFormatProvider {
         })?;
         let model = format
             .call_parse(&mut *store, &source_wit, &ctx_wit)
-            .map_err(|error| FormatError::Parse(format!("il componente è caduto: {error:#}")))?
+            .map_err(|error| FormatError::Parse(crash_text(&error)))?
             .map_err(tr::from_format_error)?;
         crate::model::from_document(model, ctx, source)
     }
@@ -1066,7 +1093,7 @@ impl FormatProvider for WasmFormatProvider {
         })?;
         format
             .call_render_html(&mut *store, &model_wit, &opts_wit)
-            .map_err(|error| FormatError::Render(format!("il componente è caduto: {error:#}")))?
+            .map_err(|error| FormatError::Render(crash_text(&error)))?
             .map_err(tr::from_format_error)
     }
 
@@ -1087,7 +1114,7 @@ impl FormatProvider for WasmFormatProvider {
         })?;
         format
             .call_serialize(&mut *store, &model_wit)
-            .map_err(|error| FormatError::Serialize(format!("il componente è caduto: {error:#}")))?
+            .map_err(|error| FormatError::Serialize(crash_text(&error)))?
             .map_err(tr::from_format_error)
     }
 
@@ -1256,9 +1283,9 @@ impl WasmBundle {
             return Ok(Vec::new());
         };
         crate::limits::renew(&mut *store);
-        let specs = commands.call_commands(&mut *store).map_err(|error| {
-            format!("comandi non dichiarati: il componente è caduto: {error:#}")
-        })?;
+        let specs = commands
+            .call_commands(&mut *store)
+            .map_err(|error| format!("comandi non dichiarati: {}", crash_text(&error)))?;
         Ok(specs.into_iter().map(tr::from_command_spec).collect())
     }
 
@@ -1271,7 +1298,7 @@ impl WasmBundle {
         crate::limits::renew(&mut *store);
         let specs = view
             .call_views(&mut *store)
-            .map_err(|error| format!("view non dichiarate: il componente è caduto: {error:#}"))?;
+            .map_err(|error| format!("view non dichiarate: {}", crash_text(&error)))?;
         specs
             .into_iter()
             .map(tr::from_view_spec)
@@ -1285,9 +1312,9 @@ impl WasmBundle {
             return Ok(Vec::new());
         };
         crate::limits::renew(&mut *store);
-        let surfaces = grid.call_surfaces(&mut *store).map_err(|error| {
-            format!("grid a byte non dichiarate: il componente è caduto: {error:#}")
-        })?;
+        let surfaces = grid
+            .call_surfaces(&mut *store)
+            .map_err(|error| format!("grid a byte non dichiarate: {}", crash_text(&error)))?;
         let mut supported = Vec::new();
         for surface in surfaces {
             if let Some(surface) = tr::from_optional_grid_bytes_surface(surface)
@@ -1578,181 +1605,4 @@ impl Plugin for FailedPlugin {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        enter_instance, is_supported_format_export, resolve_format_indices,
-        select_supported_export, unsupported_versioned_export, wasi_random_bytes,
-        wasi_random_interface, FORMAT_EXPORT, FORMAT_INTERFACE, WASI_RANDOM_LIMIT,
-    };
-    use crate::borrow::State;
-    use crate::limits::RANDOM_BUDGET;
-    use std::sync::Mutex;
-
-    /// `wasi:random` dà la lunghezza chiesta e byte che cambiano: prima dava
-    /// sempre gli stessi otto, a qualunque lunghezza (I70).
-    #[test]
-    fn wasi_random_serves_the_requested_length_and_never_repeats() {
-        let mut state = State::empty();
-        assert_eq!(wasi_random_bytes(&mut state, 0).unwrap().len(), 0);
-        let first = wasi_random_bytes(&mut state, 32).unwrap();
-        let second = wasi_random_bytes(&mut state, 32).unwrap();
-        assert_eq!(first.len(), 32);
-        assert_ne!(first, second, "two draws of 32 bytes do not coincide");
-        assert_eq!(
-            wasi_random_bytes(&mut state, WASI_RANDOM_LIMIT)
-                .unwrap()
-                .len(),
-            64 * 1024
-        );
-        assert!(wasi_random_bytes(&mut state, WASI_RANDOM_LIMIT + 1).is_err());
-    }
-
-    /// Le richieste di una chiamata si sommano: un guest che chiede 64 KiB alla
-    /// volta in un ciclo si ferma al budget, con una trap, e il budget torna
-    /// pieno alla chiamata dopo (M8 dell'audit).
-    #[test]
-    fn wasi_random_has_a_cumulative_budget_per_call() {
-        let engine = crate::limits::engine();
-        let mut store = wasmtime::Store::new(&engine, State::empty());
-        crate::limits::arm(&mut store);
-        let rounds = RANDOM_BUDGET / WASI_RANDOM_LIMIT;
-        assert!(rounds >= 2, "the budget holds more than one request");
-        for _ in 0..rounds {
-            wasi_random_bytes(store.data_mut(), WASI_RANDOM_LIMIT).unwrap();
-        }
-        let spent = wasi_random_bytes(store.data_mut(), 1).unwrap_err();
-        assert!(
-            spent.to_string().contains("ne restano 0"),
-            "the trap says the budget is spent: {spent}"
-        );
-        // Anche i semi piccoli contano.
-        assert!(wasi_random_bytes(store.data_mut(), 8).is_err());
-
-        crate::limits::renew(&mut store);
-        assert_eq!(
-            wasi_random_bytes(store.data_mut(), 16).unwrap().len(),
-            16,
-            "a new call starts with a full budget"
-        );
-    }
-
-    /// Il budget non si supera arrivandoci a pezzi disuguali: la richiesta che
-    /// non entra intera è rifiutata senza consumare, quella esatta passa.
-    #[test]
-    fn wasi_random_budget_edges() {
-        let mut state = State::empty();
-        let partial = RANDOM_BUDGET - 10;
-        let mut asked = 0;
-        while asked + WASI_RANDOM_LIMIT <= partial {
-            wasi_random_bytes(&mut state, WASI_RANDOM_LIMIT).unwrap();
-            asked += WASI_RANDOM_LIMIT;
-        }
-        wasi_random_bytes(&mut state, partial - asked).unwrap();
-        assert!(wasi_random_bytes(&mut state, 11).is_err());
-        assert_eq!(wasi_random_bytes(&mut state, 10).unwrap().len(), 10);
-        assert!(wasi_random_bytes(&mut state, 1).is_err());
-    }
-
-    /// `random` e `insecure-seed` si servono a ogni patch della 0.2: la std
-    /// della 1.89 importa `random@0.2.3`, quella della 1.95
-    /// `insecure-seed@0.2.4` e `@0.2.6`.
-    #[test]
-    fn wasi_random_is_served_at_every_patch_of_0_2() {
-        assert_eq!(
-            wasi_random_interface("wasi:random/random@0.2.3"),
-            Some("random")
-        );
-        assert_eq!(
-            wasi_random_interface("wasi:random/random@0.2.6"),
-            Some("random")
-        );
-        assert_eq!(
-            wasi_random_interface("wasi:random/insecure-seed@0.2.4"),
-            Some("insecure-seed")
-        );
-        assert_eq!(wasi_random_interface("wasi:random/insecure@0.2.6"), None);
-        assert_eq!(wasi_random_interface("wasi:random/random@0.3.0"), None);
-        assert_eq!(wasi_random_interface("wasi:random/random@0.2."), None);
-        assert_eq!(wasi_random_interface("wasi:random/random@0.2.x"), None);
-        assert_eq!(wasi_random_interface("wasi:cli/environment@0.2.6"), None);
-    }
-    #[test]
-    fn instance_guard_rejects_reentry_and_cleans_up_nested_instances() {
-        let first = Mutex::new(());
-        let second = Mutex::new(());
-        let first_id = &first as *const Mutex<()> as *const ();
-        let second_id = &second as *const Mutex<()> as *const ();
-
-        let first_guard = enter_instance(first_id).expect("first entry should succeed");
-        assert!(enter_instance(first_id).is_err());
-        let second_guard = enter_instance(second_id).expect("nested distinct entry should succeed");
-        drop(second_guard);
-        assert!(enter_instance(first_id).is_err());
-        drop(first_guard);
-        assert!(enter_instance(first_id).is_ok());
-    }
-    #[test]
-    fn format_export_accepts_only_canonical_compatible_versions() {
-        assert!(is_supported_format_export(FORMAT_EXPORT));
-        assert!(is_supported_format_export("fub:abi/format"));
-        assert!(is_supported_format_export("fub:abi/format@0.1.0"));
-        assert!(is_supported_format_export("fub:abi/format@0.1.2"));
-        assert!(is_supported_format_export("fub:abi/format@0.2.0"));
-        assert!(!is_supported_format_export("fub:abi/format@1.1.1"));
-        assert!(!is_supported_format_export("fub:abi/format@9.9.9"));
-        assert!(!is_supported_format_export("fub:abi/format@"));
-        assert!(!is_supported_format_export("fub:abi/format@0.1"));
-        assert!(!is_supported_format_export("fub:abi/format@0.1.x"));
-        assert!(!is_supported_format_export("fub:abi/format@0.1.1.extra"));
-        assert!(!is_supported_format_export("fub:abi/formatting@0.1.1"));
-        assert!(!is_supported_format_export("fub:abi/format-extra@0.1.1"));
-        assert!(unsupported_versioned_export(
-            "fub:abi/format@9.9.9",
-            FORMAT_INTERFACE
-        ));
-        assert!(!unsupported_versioned_export(
-            "fub:abi/format@0.1.2",
-            FORMAT_INTERFACE
-        ));
-        assert!(!is_supported_format_export("foreign:fub/abi/format@0.1.1"));
-    }
-
-    #[test]
-    fn export_fallback_is_deterministic_and_prefers_canonical() {
-        let names = [
-            "fub:abi/format@0.1.0",
-            "fub:abi/format@0.1.2",
-            "fub:abi/format@9.9.9",
-            "fub:abi/format@0.2.0",
-        ];
-        assert_eq!(
-            select_supported_export(names, FORMAT_INTERFACE, FORMAT_EXPORT),
-            Some("fub:abi/format@0.2.0")
-        );
-        assert_eq!(
-            select_supported_export(
-                ["fub:abi/format@0.1.0", "fub:abi/format@0.1.1"],
-                FORMAT_INTERFACE,
-                FORMAT_EXPORT
-            ),
-            Some("fub:abi/format@0.1.1")
-        );
-        assert_eq!(
-            select_supported_export(
-                ["fub:abi/format@9.9.9", "fub:abi/format@0.3.0"],
-                FORMAT_INTERFACE,
-                FORMAT_EXPORT
-            ),
-            None
-        );
-    }
-
-    #[test]
-    fn malformed_format_indices_fail_only_when_identity_is_present() {
-        assert!(resolve_format_indices(true, || -> Result<(), &str> { Err("malformed") }).is_err());
-        assert_eq!(
-            resolve_format_indices(false, || -> Result<(), &str> { Err("not exported") }).unwrap(),
-            None
-        );
-    }
-}
+mod tests;

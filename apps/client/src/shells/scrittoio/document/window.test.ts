@@ -106,7 +106,11 @@ vi.mock("../../../state/document-bridge", () => ({
         bridge.sent.push([text, operation]);
       },
       navigate: (target: unknown) => bridge.navigated.push(target),
-      resolveConflict: (choice: string) => bridge.resolved.push(choice),
+      // Come il ponte vero: dopo una scelta non c'è più niente da scegliere.
+      resolveConflict: (choice: string) => {
+        if (bridge.resolved.length > 0) throw new Error("niente in sospeso");
+        bridge.resolved.push(choice);
+      },
       discardKeeps: () => Promise.resolve(bridge.keeps),
       // Come il ponte vero: scarta soltanto dopo la conservazione riuscita.
       discardKeeping: () => new Promise<void>((resolve, reject) => {
@@ -419,6 +423,28 @@ describe("il ponte", () => {
     bootDocumentWindow(SERIES);
     el("document-window-keep").click();
     expect(bridge().resolved).toEqual(["mine"]);
+  });
+
+  it("fatta la scelta, le due scelte vanno via prima della risposta della principale", async () => {
+    held();
+    el("document-window-keep").click();
+    expect(el("document-window-conflict").hidden).toBe(true);
+    expect(el("document-window-link").textContent).toBe("windows.waiting");
+    expect(el("document-window-state").textContent).toBe("");
+    // Una pressione già partita non rompe niente, e lo dice.
+    el("document-window-keep").click();
+    expect(bridge().resolved).toEqual(["mine"]);
+    expect(el("document-window-state").textContent).toBe('windows.local_error {"reason":"niente in sospeso"}');
+
+    window.dispatchEvent(new Event("pagehide"));
+    held();
+    el("document-window-discard").click();
+    await settled();
+    el("document-window-discard").click();
+    await settled();
+    expect(bridge().resolved).toEqual(["theirs"]);
+    expect(el("document-window-conflict").hidden).toBe(true);
+    expect(el("document-window-state").textContent).toBe("");
   });
 
   /// Una finestra in sospeso, con le due scelte in vista.

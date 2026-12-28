@@ -200,6 +200,15 @@ describe("open", () => {
     now.remove();
   });
 
+  it("una demo che non si prepara ridà il fuoco", async () => {
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    const demo = { prepare: () => Promise.reject(new Error("demo assente")), showEmpty: () => Promise.resolve() };
+    await expect(session().switchTo("Demo", demo)).rejects.toThrow("demo assente");
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it("chi lascia il vault da sé (la demo) passa dallo stesso svuotamento", async () => {
     const demo = {
       prepare: () => { world.steps.push("demo"); return Promise.resolve(null); },
@@ -226,6 +235,19 @@ describe("open", () => {
     expect(notices.map(({ text }) => text)).toEqual(['demo.unsaved {"files":"conti.csv, Nota"}']);
     // Scriverebbe nel vault nuovo.
     expect(commits).toBe(0);
+  });
+});
+
+describe("reopen", () => {
+  it("scrive come si guardava il vault prima di chiuderlo", async () => {
+    writeState("fub.test-vista", { a: 1 });
+    await session(() => world.alive).reopen();
+    const written = world.steps.findIndex((step) => step.startsWith("scrive"));
+    const closed = world.steps.findIndex((step) => step.startsWith("chiude"));
+    expect(written).toBeGreaterThanOrEqual(0);
+    expect(world.steps.includes("posti")).toBe(true);
+    expect(world.steps.indexOf("posti")).toBeLessThan(closed);
+    expect(written).toBeLessThan(closed);
   });
 });
 

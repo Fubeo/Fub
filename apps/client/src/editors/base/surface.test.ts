@@ -494,7 +494,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       if (args!.value === undefined) delete keys[key];
       else keys[key] = JSON.parse(args!.value as string);
       revision++;
-      return { notify: `${key} scritto`, effect: { kind: "custom", ns: "fub.base", payload: { revision: `r${revision}` } }, undo: { label: `Rimetti ${key}` } };
+      return { notify: `${key} scritto`, effect: { kind: "custom", ns: "fub.base", payload: { revision: `r${revision}` } }, undo: { label: `Rimetti ${key}`, steps: [{ kind: "command" as const, command: "base.view.set", args: { key } }] } };
     });
     const surface = mountBaseSurface("base", { paneId: "base-gesti", documentId: "Opere.base", parent: host }, {
       queryIndex, invokeCommand, viewState: async () => null, setViewState: async () => {}, onOpenDocument: onOpenDocument ?? (() => {}),
@@ -822,7 +822,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       deliver();
       await settled(host);
       await action.run();
-      expect(invokeCommand).toHaveBeenLastCalledWith("vault.undo");
+      expect(invokeCommand).toHaveBeenLastCalledWith("vault.undo", undefined, undefined, [{ kind: "command", command: "base.view.set", args: { key: "sort" } }]);
       expect(documentWrites.expect).toHaveBeenCalledTimes(2);
     } finally { done(); }
   });
@@ -970,6 +970,20 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       expect(pop.querySelector<HTMLSelectElement>(".base-filter-subject")!.value).toBe("artista");
       expect(pop.querySelector<HTMLInputElement>(".base-filter-value")!.value).toBe("Elena Sala");
       expect(lastSet(invokeCommand)).toBeUndefined();
+    } finally { done(); }
+  });
+
+  it("una condizione appena aggiunta conta come bozza: il file cambiato altrove non la butta", async () => {
+    const { host, changeElsewhere, done } = mount({ filters: { condition: { property: "stato", op: "contains", value: "Arrivata" } } });
+    try {
+      await ready(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-filter")!.click();
+      const pop = popover("base-filter-popover");
+      press(pop, "Aggiungi una condizione");
+      changeElsewhere((keys) => { keys.filters = { condition: { property: "artista", op: "is", value: "Elena Sala" } }; });
+      await vi.waitFor(() => expect(pop.querySelector<HTMLElement>(".base-filter-stale")!.hidden).toBe(false));
+      expect(popover("base-filter-popover")).toBe(pop);
+      expect(pop.querySelectorAll(".base-filter-row")).toHaveLength(2);
     } finally { done(); }
   });
 

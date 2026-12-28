@@ -202,3 +202,86 @@ fn filter_state_legge_conteggi_numeric_e_fa_giro_completo() {
     let state4 = read_filter(&mut reopened3, &s4.instance, &s4.revision, None);
     assert_eq!(state4["range"], Json::Null);
 }
+
+/// Una colonna filtrata con un criterio che non è un elenco di valori: la
+/// finestrella spunta solo i valori che il criterio fa passare, anche quando un
+/// altro filtro nasconde le loro righe. Prima li dava tutti per scelti, e
+/// toglierne uno rimetteva in vista quelli che il criterio nascondeva.
+#[test]
+fn filter_state_dice_i_valori_che_passano_un_criterio() {
+    let body = concat!(
+        r#"<sheetData>"#,
+        r#"<row r="1"><c r="A1" t="inlineStr"><is><t>Voce</t></is></c><c r="B1" t="inlineStr"><is><t>Importo</t></is></c></row>"#,
+        r#"<row r="2"><c r="A2" t="inlineStr"><is><t>a</t></is></c><c r="B2"><v>10</v></c></row>"#,
+        r#"<row r="3"><c r="A3" t="inlineStr"><is><t>b</t></is></c><c r="B3"><v>20</v></c></row>"#,
+        r#"<row r="4"><c r="A4" t="inlineStr"><is><t>a</t></is></c><c r="B4"><v>30</v></c></row>"#,
+        r#"<row r="5"><c r="A5" t="inlineStr"><is><t>a</t></is></c></row>"#,
+        r#"</sheetData><autoFilter ref="A1:B5"/>"#,
+    );
+    let bytes = Package {
+        sheets: vec![sheet("Dati", body)],
+        ..Default::default()
+    }
+    .bytes();
+    let shown = |state: &Json| -> Vec<(String, bool)> {
+        state["column"]["values"]
+            .as_array()
+            .expect("values")
+            .iter()
+            .map(|value| {
+                (
+                    value["text"].as_str().expect("text").to_string(),
+                    value["shown"].as_bool().expect("shown"),
+                )
+            })
+            .collect()
+    };
+    for (criterion, expected) in [
+        (
+            r#""custom":{"op":">","value":"15"}"#,
+            [("10", false), ("20", true), ("30", true)],
+        ),
+        (
+            r#""top":{"count":1}"#,
+            [("10", false), ("20", false), ("30", true)],
+        ),
+    ] {
+        let (mut provider, session) = open(&bytes, &GridJournal::default());
+        let filtered = give(
+            &mut provider,
+            &session.instance,
+            &session.revision,
+            command(
+                "data.filterBy",
+                r#"{"column":"A","values":["a"],"blanks":false}"#,
+                "A1",
+            ),
+        )
+        .expect("filtro della prima colonna");
+        let params = format!(r#"{{"column":"B",{criterion}}}"#);
+        let filtered = give(
+            &mut provider,
+            &session.instance,
+            &filtered.commit.revision,
+            command("data.filterBy", &params, "B1"),
+        )
+        .expect("criterio della seconda");
+        let revision = filtered.commit.revision;
+        let state = read_filter(&mut provider, &session.instance, &revision, Some("B"));
+        assert_eq!(
+            shown(&state),
+            expected.map(|(text, on)| (text.to_string(), on)),
+            "{criterion}"
+        );
+        assert_eq!(
+            state["column"]["blanks"],
+            json!({ "shown": false, "count": 1 }),
+            "{criterion}"
+        );
+        let other = read_filter(&mut provider, &session.instance, &revision, Some("A"));
+        assert_eq!(
+            shown(&other),
+            [("a".to_string(), true), ("b".to_string(), false)]
+        );
+    }
+}

@@ -49,6 +49,7 @@ mod catalog_keys;
 mod catalog_legato;
 mod catalog_math;
 mod catalog_publish;
+mod catalog_snapshot;
 mod catalog_tree;
 use catalog_keys::*;
 mod editor_specs;

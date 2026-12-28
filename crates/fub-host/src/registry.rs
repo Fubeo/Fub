@@ -23,6 +23,9 @@ use fub_features::SEARCH_ID;
 use crate::custody::Custody;
 use crate::JobHost;
 
+mod only_providers;
+pub use only_providers::OnlyProviders;
+
 /// Di che famiglia è un bundle nell'inventario.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -1149,9 +1152,13 @@ impl BundleRegistry {
         )
     }
 
-    /// Muove `candidate` nel registro soltanto se l'id è davvero vacante.
-    /// Lasciarlo nell'`Option` negli altri rami consente al chiamante di
-    /// distruggerne il corpo dopo avere rilasciato la custodia.
+    /// Muove `candidate` nel registro se l'id è vacante, o al posto della voce
+    /// dello stesso proprietario quando questa non è montata: un componente
+    /// spento e riacceso riparte dal bundle appena caricato, perché quello
+    /// preparato all'apertura del vault tiene una sola istanza, con la memoria
+    /// di prima dello spegnimento. Ciò che resta nell'`Option` (la voce
+    /// sostituita, o il candidato rifiutato) lo distrugge il chiamante dopo
+    /// avere rilasciato la custodia.
     pub(crate) fn remember_claimed(
         &mut self,
         candidate: &mut Option<KnownBundle>,
@@ -1160,7 +1167,8 @@ impl BundleRegistry {
             .as_ref()
             .expect("il candidato viene consumato soltanto quando è inserito");
         let id = proposed.manifest.id.as_str();
-        let Some(existing) = self.known.iter().find(|known| known.manifest.id == id) else {
+        let mounted = self.mounted.iter().any(|bundle| bundle.id == id);
+        let Some(existing) = self.known.iter_mut().find(|known| known.manifest.id == id) else {
             self.known.push(
                 candidate
                     .take()
@@ -1174,6 +1182,11 @@ impl BundleRegistry {
             .zip(proposed.claim.as_ref())
             .is_some_and(|(existing, proposed)| existing.same(proposed))
         {
+            if !mounted {
+                if let Some(proposed) = candidate.as_mut() {
+                    std::mem::swap(existing, proposed);
+                }
+            }
             return Ok(false);
         }
         Err(PluginError::AlreadyExists(
@@ -1513,28 +1526,5 @@ impl StoppedBundle {
             )),
         };
         outcome.err().into_iter().collect()
-    }
-}
-
-/// Plugin vuoto usato dai bundle che possiedono solo provider del kernel.
-pub struct OnlyProviders(PluginManifest);
-
-impl OnlyProviders {
-    pub fn boxed(manifest: PluginManifest) -> Box<dyn Plugin> {
-        Box::new(Self(manifest))
-    }
-}
-
-impl Plugin for OnlyProviders {
-    fn manifest(&self) -> PluginManifest {
-        self.0.clone()
-    }
-
-    fn activate(&mut self, _host: &mut dyn HostApi) -> Result<(), PluginError> {
-        Ok(())
-    }
-
-    fn deactivate(&mut self, _host: &mut dyn HostApi) -> Result<(), PluginError> {
-        Ok(())
     }
 }

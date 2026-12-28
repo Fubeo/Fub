@@ -246,7 +246,9 @@ export function mountCanvasSurface(
       doc: () => engine?.doc() ?? null,
       commit: (patches) => engine?.commitPatches(patches) ?? false,
       notice: (text) => engine?.notice(text),
-      readOnly: () => heldReadOnly,
+      // Anche una lavagna che il nucleo non riscrive: i campi si spengono
+      // invece di sembrare modificabili.
+      readOnly: () => engine?._readOnly ?? heldReadOnly,
       // «Sostituisci il file…» (T99): il comando del menu della scheda, che
       // vuole il selettore dei file e una scheda di file sola.
       ...(callbacks.onPickFile

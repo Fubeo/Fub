@@ -64,6 +64,10 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 - **Accenti.** Non contano, comunque siano scritti: `perche` trova «perché», `però` trova «pero»
   (`fub_abi::rules::composition::unaccented`, per l'indice, le evidenziazioni e la shell). Con le
   maiuscole esatte la parola vale com'è scritta, accenti compresi.
+- **Tag.** Una parola della domanda trova anche il tag che si chiama così, col `#` o senza e comunque
+  maiuscolo, pure se sta solo nelle proprietà; un tag vale intero: `lavoro` non trova `area/lavoro`.
+- **Sostituisci** cambia invece solo il testo scritto esattamente come nella casella: l'anteprima dice
+  quante delle note trovate restano com'erano.
 - **Errori di battitura**, con la tolleranza accesa. Una parola di 4-7 lettere ammette un errore, da 8
   in su due; le più corte, quelle con una cifra, i tag, le frasi e le parole escluse restano esatti.
   Le note con la parola giusta vengono prima. Si guardano al più 256 parole vicine per ognuna delle
@@ -150,10 +154,11 @@ file giusto con il testo canonico.
 Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei
 due versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o un alias, parola intera in prosa: non in un
 link, in un indirizzo scritto nudo (`https://…`, `www.…`, una mail), nel codice,
-in un tag, in una formula o nel frontmatter; disegni, fogli e documenti non ne
+in un tag, in una formula, nell'id di un blocco (`^riunione`) o nel frontmatter; disegni, fogli e documenti non ne
 offrono, e la sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più
 di 32 nomi fra il suo e gli alias, si salta da sola e le altre restano; della
-nota aperta si cercano i primi 32, il suo compreso. La converte
+nota aperta si cercano i primi 32, il suo compreso, e se è lei a passare i
+256 KiB la sezione delle uscenti dice che è troppo lunga. La converte
 `mention.link`: rilegge la nota alla revisione e allo span dichiarati, rifiuta
 se il testo è cambiato o non è più una menzione, e si annulla in un passo con
 «Annulla l'ultima operazione». Il riferimento scritto è il più corto che la
@@ -193,12 +198,14 @@ aggiorna i `[[nota#titolo]]` che lo nominano, nella nota stessa
 (`[[#titolo]]`) e nelle altre. Si tocca un link solo se porta a quel titolo
 e col nome nuovo smetterebbe di portarci: un link a un omonimo in
 un'altra nota, o scritto con l'id esplicito del titolo, resta com'è. Il
-comando rifiuta un titolo con formattazione nel testo, un nome che un titolo
-precedente porta già e una rinomina che sposterebbe l'indirizzo di un omonimo
+comando rifiuta un titolo con formattazione nel testo, un nome che un altro
+titolo porta già, anche solo come id esplicito, e una rinomina che sposterebbe l'indirizzo di un omonimo
 (`titolo-1`). Un link Markdown con frammento (`Nota.md#titolo` fra parentesi,
 o solo `#Titolo%20due`) cambia nel modo in cui era scritto: uno slug diventa lo
 slug nuovo, un testo il testo nuovo con gli spazi in `%20`; una destinazione
-con escape o un link per riferimento restano com'erano. Anteprima, CAS e
+con escape o un link per riferimento restano com'erano. Nelle lavagne si
+aggiornano i link delle schede di testo e le schede che mostrano quella parte
+della nota. Anteprima, CAS e
 annulla funzionano come per `tag.rename`.
 
 ```mermaid

@@ -142,7 +142,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     const units = arranging("selection");
     if (units === null) return;
     const model = ctx.engine.model!;
-    const arranged = flagOps(model, nodesOf(model, units), flag, true, newIds());
+    const arranged = flagOps(nodesOf(model, units), flag, true, newIds());
     if (arrange(flag === "locked" ? "draw.action.lock" : "draw.action.hide", arranged) !== null) {
       const count = arranged.keys.length;
       announce(flag === "locked" ? plural(count, "draw.locked.one", "draw.locked.other") : plural(count, "draw.hidden.one", "draw.hidden.other"));
@@ -163,7 +163,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
       return;
     }
     cancelGesture();
-    if (arrange(flag === "locked" ? "draw.action.unlock" : "draw.action.show", flagOps(model, nodes, flag, false, newIds())) !== null) {
+    if (arrange(flag === "locked" ? "draw.action.unlock" : "draw.action.show", flagOps(nodes, flag, false, newIds())) !== null) {
       announce(flag === "locked" ? plural(nodes.length, "draw.unlocked.one", "draw.unlocked.other") : plural(nodes.length, "draw.shown.one", "draw.shown.other"));
     }
   };
@@ -197,7 +197,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     cancelGesture();
     const label: DrawKey = flag === "locked" ? (on ? "draw.action.lock" : "draw.action.unlock") : on ? "draw.action.hide" : "draw.action.show";
     const said: DrawKey = flag === "locked" ? (on ? "draw.object.locked" : "draw.object.unlocked") : on ? "draw.object.hidden" : "draw.object.shown";
-    if (commit(label, asGesture(flagOps(model, [node], flag, on, newIds()).ops)) !== null) announce(t(said, { name }));
+    if (commit(label, asGesture(flagOps([node], flag, on, newIds()).ops)) !== null) announce(t(said, { name }));
   };
   ctx.toggleRow = toggleRow;
 

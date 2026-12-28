@@ -34,6 +34,7 @@ import { vaultNameEditor } from "../panels/vault-rename";
 import { mountCloseGuard } from "./close-guard";
 import { documentSessions } from "./document-session";
 import { HELD_WAIT_MS, LEAVE_WAIT_MS } from "./document-session-held";
+import { declareField } from "./open-fields";
 
 const notices: string[] = [];
 let life: Lifetime;
@@ -264,6 +265,28 @@ describe("un campo che scrive quando perde il fuoco", () => {
       const second = world.close!();
       await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 100);
       expect(await Promise.race([second, Promise.resolve("ferma")])).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("un campo che dopo un silenzio ha risposto si aspetta di nuovo per intero, anche con lo stesso testo", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: () => Promise<void> = () => new Promise(() => {});
+      let open = true;
+      const stop = declareField({ name: () => "Campo", holds: () => open, text: () => "x", commit: () => answer() });
+      life.add(stop);
+      const first = world.close!();
+      await vi.advanceTimersByTimeAsync(HELD_WAIT_MS);
+      expect(await first).toBe(false);
+      answer = async () => { open = false; };
+      expect(await world.close!()).toBe(true);
+      open = true;
+      answer = () => new Promise(() => {});
+      const third = world.close!();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 100);
+      expect(await Promise.race([third, Promise.resolve("aspetta")])).toBe("aspetta");
+      await vi.advanceTimersByTimeAsync(HELD_WAIT_MS);
+      expect(await third).toBe(false);
     } finally { vi.useRealTimers(); }
   });
 

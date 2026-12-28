@@ -64,7 +64,8 @@ dice `busy`, tiene il tracciato aperto e disegna i segni del motore
 (`segniComeForma`, nello strato dell'anteprima, coi token del tema). Il
 ponte tiene il tracciato nella sua copia finché il gesto continua (stesso
 strumento, stessa revisione); Invio, Esc o lo strumento cambiato mandano il
-`commit` con il tasto (o senza) e l'esito è un passo solo. Un comando
+`commit` con il tasto (o senza) e l'esito è un passo solo. Canc e Backspace, se lo
+strumento non li prende, non fanno niente finché il tracciato è aperto. Un comando
 chiesto da una persona chiude prima il tracciato (o il testo che si scrive)
 com'è, in un passo; una lettura di un pannello (`chiama` di
 `completo/esegui.ts`, `OpzioniComando.lettura` di `motore/sessione.ts`)

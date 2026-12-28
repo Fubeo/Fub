@@ -7,8 +7,8 @@ La vista Calendario di una [Base](bases.md) (`calendar`, scritta su disco come
 
 Il calendario mostra un mese, con ogni nota nel giorno della sua proprietà
 data (`date` nel blocco `fub:`): il giorno è quello scritto, e l'ora non lo
-sposta. La settimana comincia dal giorno della lingua dell'interfaccia (il
-lunedì in italiano, la domenica in inglese americano); i giorni del mese prima
+sposta. La settimana comincia dal giorno scelto nelle impostazioni o,
+senza scelta, da quello del sistema; i giorni del mese prima
 e del mese dopo che completano le settimane sono più tenui, con le loro note.
 Il giorno corrente ha il numero nel cerchio dell'accento. Sopra la griglia ci
 sono il mese, i due passi («Mese prima», «Mese dopo») e il pulsante che torna

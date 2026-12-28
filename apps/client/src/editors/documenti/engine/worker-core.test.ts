@@ -114,6 +114,20 @@ function failed(reply: DocWorkerReply): { code: string; message: string } {
 }
 
 describe("il cuore del worker", () => {
+  it("porta il nome del posto di un riquadro, e da dove un comando è partito", async () => {
+    const pos = { story: "body", path: [3], off: 1 };
+    const sel = { anchor: pos, focus: pos, place: "9007199254740993" };
+    const from = { anchor: pos, focus: pos };
+    const answer = { result: null, pages: 1, dirty: [], sel, from, caret: null, rects: [], revision: "1", geometry: "00000000000000a4" };
+    const { bridge } = fakeBridge({ fub_cmd: () => answer, fub_caret: () => ({ caret: null, rects: [], sel }) });
+    const core = createDocWorkerCore({ instantiate: async () => bridge });
+    await core(call({ type: "open", bytes: new Uint8Array([1]), options: {} }));
+    const cmd = await core(call({ type: "cmd", docId: 7, selection: null, command: "text.insert", pane: "pane:1" }));
+    expect(cmd.reply).toMatchObject({ ok: true, result: { selection: sel, from } });
+    const caret = await core(call({ type: "caret", docId: 7, selection: null, pane: "pane:1" }));
+    expect(caret.reply).toMatchObject({ ok: true, result: { selection: sel } });
+  });
+
   it("traduce le risposte del ponte nel protocollo e libera ogni ingresso", async () => {
     const { bridge, live } = fakeBridge();
     const core = createDocWorkerCore({ instantiate: async () => bridge, now: (() => { let t = 0; return () => (t += 5); })() });
@@ -135,6 +149,8 @@ describe("il cuore del worker", () => {
         geometry: "00000000000000a4",
       },
     });
+    expect(cmd.reply).not.toHaveProperty("result.from");
+    expect(cmd.reply).not.toHaveProperty("result.selection.place");
     // La pagina porta la revisione dell'ultimo comando.
     const page = await core(call({ type: "display", docId: 7, page: 0 }));
     expect(page.reply).toMatchObject({ ok: true, result: { type: "display", page: 0, revision: 1 } });

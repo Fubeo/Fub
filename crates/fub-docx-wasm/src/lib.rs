@@ -32,6 +32,7 @@ pub mod faces;
 pub mod find;
 pub mod geometry;
 pub mod objects;
+mod places;
 pub mod proof;
 pub mod running;
 pub mod state;

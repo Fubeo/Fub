@@ -78,6 +78,16 @@ describe("il menu della proprietà", () => {
     expect(key.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("Togli non toglie un valore cambiato mentre il menu era aperto", () => {
+    const { view } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    const remove = item("Togli dalla nota");
+    const from = NOTE.indexOf("Torino");
+    view.dispatch({ changes: { from, to: from + 6, insert: "Milano" } });
+    remove.click();
+    expect(text(view)).toBe(NOTE.replace("Torino", "Milano"));
+  });
+
   it("Rinomina, da tastiera: ↓ fino alla voce, Invio, il nome nuovo, Invio; un nome già preso lo dice", () => {
     const { view } = mount(NOTE);
     keyButton(view, "luogo").click();

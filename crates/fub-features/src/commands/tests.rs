@@ -534,7 +534,7 @@ fn a_dirty_buffer_stops_it_because_the_model_is_the_one_of_the_file() {
 #[test]
 fn a_position_that_is_not_a_byte_offset_is_refused_before_the_write() {
     let mut host = with_task(None);
-    for at in [json!([-1]), json!([3.5]), json!([9999])] {
+    for at in [json!([]), json!([-1]), json!([3.5]), json!([9999])] {
         let err = invoke(
             &mut host,
             NOTES_TASK_TOGGLE,
@@ -546,6 +546,13 @@ fn a_position_that_is_not_a_byte_offset_is_refused_before_the_write() {
             matches!(err, PluginError::BadArgs(_)),
             "`at` = {at}: una posizione che non nomina un task si dice, non \
                  si arrotonda a quello vicino"
+        );
+        let PluginError::BadArgs(message) = err else {
+            unreachable!()
+        };
+        assert!(
+            matches!(message, Text::Message { .. }),
+            "`at` = {at}: la ragione si traduce"
         );
     }
     assert_eq!(
@@ -855,6 +862,92 @@ fn archive_recovery_conflicts_on_external_revision_without_overwriting_tail() {
         "tail"
     );
     assert!(host.data_read(ARCHIVE_RECOVERY).unwrap().is_none());
+}
+
+#[test]
+fn a_note_rewritten_by_its_own_move_before_a_crash_is_archived() {
+    let mut host = MemoryHost::new().with_document("a.md", "[b](b.md)");
+    let items = vec![ArchiveItem {
+        from: DocId::new("a.md"),
+        to: DocId::new("Archivio/a.md"),
+        preimage: host.document_revision(&DocId::new("a.md")).unwrap(),
+        status: ArchiveStatus::Pending,
+    }];
+    let batch = ArchiveBatch {
+        schema_version: ARCHIVE_SCHEMA,
+        items,
+    };
+    archive_store(&mut host, &batch).unwrap();
+    // The move rewrote its relative link, then the process died.
+    host.forgets_document("a.md");
+    host = host.with_document("Archivio/a.md", "[b](../b.md)");
+
+    let report = recover_archive_batch(&mut host).unwrap();
+    assert_eq!(report.done, vec![DocId::new("a.md")]);
+    assert!(report.failures.is_empty(), "{:?}", report.failures);
+    // Whose text that is cannot be proved: an undo does not move it back.
+    assert!(report.moved.is_empty());
+}
+
+#[test]
+fn an_earlier_batch_names_its_own_folder_and_can_be_undone() {
+    let mut host = MemoryHost::new()
+        .with_document("a.md", "a")
+        .with_document("b.md", "external edit")
+        .with_document("c.md", "fresh request");
+    let item = |from: &str, preimage: &str| ArchiveItem {
+        from: DocId::new(from),
+        to: DocId::new(format!("Vecchie/{from}")),
+        preimage: Revision::of(preimage),
+        status: ArchiveStatus::Pending,
+    };
+    let batch = ArchiveBatch {
+        schema_version: ARCHIVE_SCHEMA,
+        items: vec![item("a.md", "a"), item("b.md", "b")],
+    };
+    archive_store(&mut host, &batch).unwrap();
+
+    let outcome = invoke(
+        &mut host,
+        VAULT_ARCHIVE,
+        json!({ "docs": ["c.md"], "folder": "Nuove" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    let said = format!("{:?}", outcome.notify);
+    assert!(said.contains(D_ARCHIVE_EARLIER), "{said}");
+    assert!(
+        said.contains("Vecchie") && !said.contains("Nuove"),
+        "{said}"
+    );
+    let undo = outcome.undo.expect("the note that moved can go back");
+    assert_eq!(undo.steps.len(), 1);
+    let step = format!("{:?}", undo.steps[0]);
+    assert!(step.contains("Vecchie/a.md"), "{step}");
+}
+
+#[test]
+fn a_dry_run_says_which_notes_cannot_be_archived() {
+    let mut host = MemoryHost::new()
+        .with_document("a.md", "a")
+        .with_document("b.md", "b")
+        .with_document("Archivio/b.md", "already there");
+    let outcome = invoke(
+        &mut host,
+        VAULT_ARCHIVE,
+        json!({ "docs": ["a.md", "b.md"] }),
+        InvokeMode::DryRun,
+    )
+    .unwrap();
+    let CommandEffect::Plan(plan) = outcome.effect else {
+        panic!("a dry run answers with a plan");
+    };
+    let summary = format!("{:?}", plan.summary);
+    assert!(summary.contains(P_ARCHIVE_PARTIAL), "{summary}");
+    assert!(summary.contains("«b.md»"), "{summary}");
+    // One note that cannot move stops them all, and the plan says so.
+    let partial = outcome.partial.expect("nothing would move");
+    assert_eq!((partial.attempted, partial.done), (2, 0));
 }
 
 #[test]

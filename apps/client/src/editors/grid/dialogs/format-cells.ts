@@ -420,12 +420,19 @@ export function stylePatch(start: Values, values: Values): Json {
 
   // Un bordo toccato prende lo stile e il colore della linea scelti adesso;
   // uno tolto diventa nessuno. Cambiare soltanto la linea ridisegna i bordi
-  // accesi, come quando in Excel la si sceglie e poi si clicca il bordo.
+  // accesi, come quando in Excel la si sceglie e poi si clicca il bordo: a un
+  // bordo che c'era già va soltanto ciò che si è scelto, così cambiare lo
+  // stile non gli toglie il colore, né il colore lo stile.
   const borders: Json = {};
-  const lineChanged = changed("line") || changed("lineColor");
+  const line: Json = {};
+  if (changed("line")) line.style = values.line;
+  if (changed("lineColor")) line.color = values.lineColor;
   for (const [key] of EDGES) {
-    if (!changed(key) && !(lineChanged && values[key] === true)) continue;
-    borders[key] = values[key] === true ? { style: values.line, color: values.lineColor } : { style: "None", color: "Auto" };
+    if (changed(key)) {
+      borders[key] = values[key] === true ? { style: values.line, color: values.lineColor } : { style: "None", color: "Auto" };
+    } else if (values[key] === true && Object.keys(line).length) {
+      borders[key] = { ...line };
+    }
   }
   if (Object.keys(borders).length) patch.borders = borders;
 
@@ -458,7 +465,9 @@ function sample(context: DialogContext, cell: string, empty: boolean): { readonl
     void context.read("formulas.evaluate", { formula: `=TEXT(${cell},"${code}")` }).then((result) => {
       // Un risultato vecchio non copre quello di un codice scritto dopo.
       if (context.life.closed || mine !== turn) return;
-      target.textContent = typeof result === "string" ? result : "";
+      // Il motore avvolge in `value` un risultato che non è un oggetto.
+      const shown = typeof result === "string" ? result : object(result).value;
+      target.textContent = typeof shown === "string" ? shown : "";
     });
   };
   const field: FieldSpec = {

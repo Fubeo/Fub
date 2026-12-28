@@ -60,8 +60,9 @@ import { emit, on, readState, state, writeState } from "./store";
 import { depositCanvasFiles, resolveCanvasPaths } from "./canvas-intake";
 import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
+import { leftDraftOf, offerRecreateDocument } from "./recreate-document";
 import { offerRecreate } from "./recreate-note";
-import { clearSheetNotices, moveSheetNotices, setRemovedNotice } from "./sheet-notices";
+import { clearSheetNotices, moveSheetNotices, removedNoticeOf, setRemovedNotice } from "./sheet-notices";
 import { noteProperties } from "../host/query";
 import { namesNoteType } from "./note-types";
 import type { Origin } from "../host/contract";
@@ -785,6 +786,25 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     // sul riquadro che la mostrava.
     for (const paneId of shownIn) {
       if (outside) setRemovedNotice(paneId, recreate ? { doc: id, recreate } : { doc: id });
+      const r = panes.get(paneId);
+      if (r) view.drawConflict(r, activeDoc(paneId));
+    }
+    if (outcome.package) void offerFromDraft(id, outside, vault, shownIn);
+  };
+  // Il lavoro di un documento è tutto nella sua bozza, che si rilegge dal disco:
+  // la scheda si è già chiusa, e l'avviso dei riquadri riceve il gesto appena c'è.
+  const offerFromDraft = async (id: string, outside: boolean, vault: string | undefined, shownIn: readonly string[]): Promise<void> => {
+    const draft = await leftDraftOf(id, vault).catch((error: unknown) => {
+      // Resta sul disco, e si offre alla prossima apertura del vault.
+      console.error(error);
+      return null;
+    });
+    if (draft === null) return;
+    const recreate = offerRecreateDocument({ doc: id, vault, draft }, outside ? "document.recreate_document.deleted" : "document.recreate_document.removed_here");
+    for (const paneId of shownIn) {
+      const notice = removedNoticeOf(paneId);
+      if (notice?.doc !== id || notice.recreate) continue;
+      setRemovedNotice(paneId, { doc: id, recreate, label: "document.recreate_document" });
       const r = panes.get(paneId);
       if (r) view.drawConflict(r, activeDoc(paneId));
     }

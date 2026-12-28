@@ -109,7 +109,9 @@ dice nominando la cartella. Chi viene da Obsidian la prende dal plugin
 «Template» con «Importa le impostazioni di Obsidian»
 ([import-and-export.md](import-and-export.md)). La giornaliera senza un
 modello scelto (`daily.template` vuoto) usa `Daily` della cartella dei
-modelli. La regola è `templates_folder` in
+modelli, e se `Daily` non c'è nasce vuota. Un modello scelto che non c'è più
+non ferma la nota del giorno, ma l'avviso lo nomina. La regola è
+`templates_folder` in
 `crates/fub-features/src/template/names.rs`; il client legge la stessa
 impostazione per le sue proposte (`settingFolder` in
 `apps/client/src/state/palette-host.ts`).

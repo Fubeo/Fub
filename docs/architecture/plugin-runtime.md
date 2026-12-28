@@ -168,6 +168,11 @@ aperti. La rimozione richiede prima la disabilitazione, ritira
 soltanto i claim posseduti, quindi elimina record e blob senza cancellare
 `.fub/plugins/<id>/`.
 
+Un componente spento resta conosciuto dal registry, smontato. Riaccenderlo
+consegna un bundle caricato di nuovo, che prende il posto di quello ricordato
+(`BundleRegistry::remember_claimed`): il componente riparte da un'istanza nuova
+e non dalla memoria di prima. Un bundle montato non viene mai sostituito.
+
 Schema, atomicità e rimozione sono descritti nel
 [layout su disco](../reference/on-disk-layout.md#componenti-wasm-installati).
 

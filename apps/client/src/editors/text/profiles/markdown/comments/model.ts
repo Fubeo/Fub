@@ -40,11 +40,12 @@ export function messageHeader(body: string): MessageHeader {
   const none = { author: null, date: null, text: body.trim() };
   if (body.startsWith("@")) {
     const after = body.slice(1);
-    for (let at = after.indexOf(" "); at >= 0; at = after.indexOf(" ", at + 1)) {
+    const colon = after.indexOf(":");
+    // Il nome non ha due punti: una data più avanti è del testo.
+    for (let at = after.indexOf(" "); at >= 0 && at < colon; at = after.indexOf(" ", at + 1)) {
       const found = dated(after.slice(at + 1));
       if (found) return { author: nonEmpty(after.slice(0, at)), date: found.date, text: found.text };
     }
-    const colon = after.indexOf(":");
     return colon >= 0 ? { author: nonEmpty(after.slice(0, colon)), date: null, text: after.slice(colon + 1).trim() } : none;
   }
   const found = dated(body);

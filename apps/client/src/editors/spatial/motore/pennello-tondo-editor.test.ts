@@ -286,6 +286,16 @@ describe("il Pennello tondo nell'editor", () => {
     expect(editor.canUndo).toBe(false);
   });
 
+  it("un colpo a vuoto lo dice con la frase del pennello, e le parti che il motore non tiene si elencano", async () => {
+    const losses = [{ element: "x1", kind: "filter", message: "un filtro" }] as unknown as DrawingOutcome["losses"];
+    const fake = createFakeHost({ drawing: motoreFinto(() => esito([], { refused: "empty", losses })) });
+    const editor = await mount(fake);
+    editor.setEngineTool("blobBrush");
+    await drag(editor, TRATTO);
+    expect(spoken()).toBe(t("draw.pennello.vuoto"));
+    expect(motore!.perdite()).toEqual(losses);
+  });
+
   it("un colpo sopra un testo o un gruppo parte come gli altri: il motore decide cosa dipingere", async () => {
     // Il client non guarda che cosa c'è sotto: manda il colpo, e il motore dà il suo esito (Rust, caso
     // «pennello» di `tracciati.json`, per il tondo; il testo e il gruppo sono del motore).

@@ -525,10 +525,10 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
       held.dataset.tone = notice.tone;
       held.dataset["text"] = notice.text;
       const text = held.querySelector<HTMLElement>(".toast-text");
-      if (text) drawText(text, notice);
-      for (const old of held.querySelectorAll(".toast-action")) old.remove();
-      const close = held.querySelector(".toast-close");
-      for (const action of actions) held.insertBefore(actionButton(held, action), close);
+      if (text) {
+        drawText(text, notice);
+        layOut(held, text, actions);
+      }
       armToast(held, notice);
       return held;
     }
@@ -569,8 +569,6 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   // (stessa regola di `SearchHit.snippet` e `UiNode` non fidato). Il codice è
   // un pezzo tipizzato, scritto anche lui come testo (`drawText`).
   drawText(text, notice);
-  toast.append(text);
-  for (const action of actions) toast.append(actionButton(toast, action));
   const close = document.createElement("button");
   close.type = "button";
   close.className = "toast-close";
@@ -579,6 +577,7 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   setTooltip(close, t("notices.dismiss"));
   close.addEventListener("click", () => dismissToast(toast));
   toast.append(close);
+  layOut(toast, text, actions);
   stack.appendChild(toast);
   enterSurface(toast);
   // Oltre il limite esce prima il più vecchio che non aspetta una scelta;
@@ -598,6 +597,28 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   armToast(toast, notice);
   drawMore(stack);
   return toast;
+}
+
+/// Il testo e i gesti di un toast, prima della crocetta. Un gesto sta accanto al
+/// testo; due lo stringerebbero in una colonna di poche lettere, e stanno sotto,
+/// nella cornice della card.
+function layOut(toast: HTMLElement, text: HTMLElement, actions: readonly NoticeAction[]): void {
+  const buttons = actions.map((action) => actionButton(toast, action));
+  const parts: HTMLElement[] = [text, ...buttons];
+  if (buttons.length > 1) {
+    const row = document.createElement("div");
+    row.className = "tf-a";
+    row.append(...buttons);
+    const body = document.createElement("div");
+    body.className = "tf-b";
+    body.append(text, row);
+    parts.splice(0, parts.length, body);
+  }
+  text.classList.toggle("tf-t", buttons.length > 1);
+  // La crocetta non si muove: spostarla le toglierebbe il fuoco.
+  const close = toast.querySelector(":scope > .toast-close");
+  for (const child of [...toast.children]) if (child !== close) child.remove();
+  toast.prepend(...parts);
 }
 
 /// Il pulsante di un gesto del toast: chiude il toast e fa il gesto; se il
