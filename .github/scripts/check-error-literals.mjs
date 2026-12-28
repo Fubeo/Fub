@@ -23,8 +23,13 @@ const root = process.argv[2] ?? process.cwd();
 /// I crate i cui errori arrivano all'utente, e quanti letterali hanno oggi.
 const THRESHOLDS = {
   "fub-app": 85,
+<<<<<<< 9eb2da206dd85b82cb394698669f4d8f676a243b
   "fub-features": 71,
   "fub-host": 372,
+=======
+  "fub-features": 70,
+  "fub-host": 373,
+>>>>>>> origin/fix/cestino-e-menzioni
   "fub-kernel": 160,
   "fub-wasm-host": 37,
 };
