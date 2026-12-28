@@ -92,6 +92,15 @@ segno_diff() {
 # storia com'è. git_vero la vede così anche da qui.
 export GIT_REPLACE_REF_BASE=refs/fub/innesti/
 git_vero() { GIT_NO_REPLACE_OBJECTS=1 git -C "$FUB_REPO" "$@"; }
+# unita_in_main <ref>: l'albero di origin/main con dentro <ref>, come lo unisce
+# GitHub: senza il driver di docs/TODO.md, che lascia cadere uno spostamento o
+# una riga di prosa e farebbe sembrare «già in main» una PR che non lo è.
+# Esito 1 con un conflitto.
+unita_in_main() {
+  local t
+  t=$(git -C "$FUB_REPO" -c merge.fub-todo.driver='git merge-file -q %A %O %B' merge-tree --write-tree origin/main "$1" 2>/dev/null) || return 1
+  echo "${t%%$'\n'*}"
+}
 # Le firme che non entrano mai in un commit di main.
 FIRME='co-authored-by|generated with|claude-session|claude\.ai/code'
 
