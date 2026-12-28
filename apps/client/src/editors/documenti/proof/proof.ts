@@ -253,10 +253,17 @@ export function createDocProof(ctx: DxPartContext, client: ProofChecker, painted
   return {
     marks: () => marks,
     ignore,
-    addWord(mark) {
+    async addWord(mark) {
       // Il segno va via subito: la configurazione nuova arriva dopo.
       ignore(mark);
-      return client.addWord(mark.text);
+      try {
+        return await client.addWord(mark.text);
+      } catch (error) {
+        // Non salvata: per il dizionario è ancora un errore, e il segno torna.
+        ignored.delete(ignoreKey(mark.issue, mark.text));
+        recheck();
+        throw error;
+      }
     },
     async replace(mark, text) {
       const at = (off: number): DocPos => ({ story: "body", path: mark.path, off });
