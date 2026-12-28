@@ -148,6 +148,10 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
   let statsShown = "";
   let lastStats: FooterSelectionStats | null = null;
   let editingId: string | null = null;
+  /// Il campo del nome aperto: `cancel` lo chiude senza dare il nome,
+  /// `forget` smette soltanto di dichiararlo.
+  let renaming: { readonly cancel: () => void; readonly forget: () => void } | null = null;
+  life.add(() => renaming?.forget());
 
   const relabel = () => {
     tabsEl.setAttribute("aria-label", piedeText("sheets"));
@@ -217,25 +221,30 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     }
   };
 
+  /// Le linguette dei fogli di adesso. Quella di un foglio che c'era resta il
+  /// suo pulsante, e se l'ordine è lo stesso non si muove: chi preme una
+  /// linguetta mentre un nome si chiude perderebbe il clic.
   const renderTabs = () => {
-    const buttons: HTMLButtonElement[] = [];
-    for (const s of sheets) {
-      const btn = doc.createElement("button");
+    const kept = new Map([...tabsEl.querySelectorAll<HTMLButtonElement>(".xl-st")].map((btn) => [btn.dataset.sheetId, btn]));
+    const buttons = sheets.map((s) => {
+      const btn = kept.get(s.id) ?? doc.createElement("button");
       btn.type = "button";
       btn.className = "xl-st";
       btn.setAttribute("role", "tab");
       btn.dataset.sheetId = s.id;
       btn.dataset.tip = s.name;
-      const dot = doc.createElement("i");
+      const dot = btn.querySelector<HTMLElement>(".xl-dot") ?? doc.createElement("i");
       dot.className = "xl-dot";
       paintDot(dot, tabColors.get(s.id) ?? null);
-      const label = doc.createElement("span");
+      const label = btn.querySelector<HTMLElement>(".xl-st-name") ?? doc.createElement("span");
       label.className = "xl-st-name";
+      label.removeAttribute("style");
       label.textContent = s.name;
-      btn.append(dot, label);
-      buttons.push(btn);
-    }
-    tabsEl.replaceChildren(thumbEl, ...buttons);
+      if (!kept.has(s.id)) btn.append(dot, label);
+      return btn;
+    });
+    const next = [thumbEl, ...buttons];
+    if (next.length !== tabsEl.children.length || next.some((el, at) => tabsEl.children[at] !== el)) tabsEl.replaceChildren(...next);
     markSelected();
     placeThumb(false);
   };
@@ -277,10 +286,10 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
         if (await asking === false) throw new Error(t("document.held_refused"));
       },
     });
-    life.add(undeclare);
     const close = () => {
       over = true;
       undeclare();
+      renaming = null;
       editingId = null;
       if (life.closed) return;
       renderTabs();
@@ -315,6 +324,8 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
         },
       );
     };
+
+    renaming = { cancel: () => end(false), forget: undeclare };
 
     input.addEventListener("keydown", (ev) => {
       ev.stopPropagation();
@@ -470,8 +481,11 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       const added = sheets.length > 0 && !before.has(nextActiveId);
       sheets = nextSheets;
       activeId = nextActiveId;
-      if (editingId && !nextSheets.some((s) => s.id === editingId)) editingId = null;
-      if (editingId) return;
+      if (editingId && nextSheets.some((s) => s.id === editingId)) return;
+      // Il foglio che si rinominava non c'è più: il suo campo se ne va.
+      renaming?.forget();
+      renaming = null;
+      editingId = null;
       renderTabs();
       // Il foglio appena inserito entra con la molla `soft`, come in `xlSheetAdd`.
       const fresh = added ? tabOf(nextActiveId) : null;
@@ -488,6 +502,9 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     setReadOnly(ro) {
       readOnly = ro;
       syncAddButton();
+      // Un nome a metà non si può più dare: il campo aperto rifiuterebbe ogni
+      // uscita e terrebbe il riquadro.
+      if (ro) renaming?.cancel();
     },
     relabel() {
       relabel();

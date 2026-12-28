@@ -302,7 +302,8 @@ lettura il riquadro mostra i valori con caselle e Ordina spenti.
 «Filtro» nel vassoio accende il filtro se manca; se c'è e la cella attiva gli
 sta dentro apre il riquadro della sua colonna, fuori lo spegne. Quando il
 filtro nasconde righe, la voce di stato dice quante se ne vedono («Modifica ·
-3 di 9 righe»).
+3 di 9 righe»), e se fra quelle c'era la cella attiva la selezione passa
+all'intestazione della colonna filtrata.
 
 La griglia legge lo stato con `fub.filterState` del provider all'apertura, al
 cambio di foglio e dopo ogni modifica confermata, mai a ogni tasto; una
@@ -333,7 +334,7 @@ dell'interfaccia) e le somme della selezione.
   posto: Invio o un clic fuori danno il comando `sheet.rename`, Esc lascia il
   nome com'era. Un nome che il foglio rifiuta fa scuotere la linguetta e il
   campo resta aperto, con l'avviso del motivo. In sola lettura non si
-  rinomina e il «+» non c'è.
+  rinomina e il «+» non c'è: un campo aperto si chiude senza dare il nome.
 - **Somme.** Con più celle scelte, dopo 200 ms di quiete (mai durante un
   trascinamento) il piede legge `fub.cellSide` e mostra Conteggio, e con
   almeno due numeri anche Media e Somma, nel formato della cella attiva se il
