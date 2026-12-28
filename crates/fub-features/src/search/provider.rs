@@ -263,6 +263,20 @@ impl IndexProvider for SearchIndex {
         self.announced.lock().expect("mutex").clear();
 
         let alive: std::collections::HashSet<&DocId> = ids.iter().collect();
+        // Le impronte non dicono tutto ciò che sta nell'indice: lo si chiede a
+        // lui. Se non risponde si riprova alla prossima apertura.
+        if self.unaccounted {
+            if let Ok(found) = self.indexed_ids() {
+                for id in found {
+                    // Zero non è l'impronta di nessun testo: un documento vivo
+                    // che non è stato riletto si riscrive alla prima consegna,
+                    // e se sparisce si sa che c'era.
+                    self.fingerprints.entry(id).or_insert(0);
+                }
+                self.unaccounted = false;
+                self.manifest_at = None;
+            }
+        }
         let dead: Vec<DocId> = self
             .fingerprints
             .keys()

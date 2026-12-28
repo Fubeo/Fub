@@ -40,6 +40,10 @@ pub(super) struct Manifest {
     /// cui sbagliare.
     #[serde(default)]
     pub(super) sources: HashMap<String, String>,
+    /// Scritto prima della riconciliazione di un indice le cui impronte erano
+    /// andate perse: vedi [`SearchIndex::unaccounted`].
+    #[serde(default)]
+    pub(super) unaccounted: bool,
 }
 
 /// I tag di un documento come li conta il kernel: quelli nel testo e quelli

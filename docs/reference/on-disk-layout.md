@@ -269,6 +269,10 @@ dalla stessa coda: gli opstamp seguono l'ordine di arrivo, e una cancellazione
 arrivata dopo un'aggiunta la colpisce. Ciò che è in coda non è durevole: se
 l'app muore prima del commit, alla riapertura quei documenti si rileggono.
 
+Il manifest accanto all'indice tiene l'impronta di ogni documento. Se manca o è
+di un altro indice, i documenti si rileggono e quelli cancellati ad app chiusa si
+cercano nell'indice stesso; finché non è fatto, lo dichiara in `unaccounted`.
+
 ### Promemoria
 
 `fub.tasks` scrive in `.fub/data/plugins/fub.tasks/reminders.json` i
