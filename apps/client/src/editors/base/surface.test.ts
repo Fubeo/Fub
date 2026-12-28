@@ -973,6 +973,20 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
+  it("una condizione appena aggiunta conta come bozza: il file cambiato altrove non la butta", async () => {
+    const { host, changeElsewhere, done } = mount({ filters: { condition: { property: "stato", op: "contains", value: "Arrivata" } } });
+    try {
+      await ready(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-filter")!.click();
+      const pop = popover("base-filter-popover");
+      press(pop, "Aggiungi una condizione");
+      changeElsewhere((keys) => { keys.filters = { condition: { property: "artista", op: "is", value: "Elena Sala" } }; });
+      await vi.waitFor(() => expect(pop.querySelector<HTMLElement>(".base-filter-stale")!.hidden).toBe(false));
+      expect(popover("base-filter-popover")).toBe(pop);
+      expect(pop.querySelectorAll(".base-filter-row")).toHaveLength(2);
+    } finally { done(); }
+  });
+
   it("in Proprietà il fuoco resta sulla casella dopo che il file è tornato; Alt+↓ sposta, Esc chiude", async () => {
     const { host, invokeCommand, deliver, done } = mount({ order: ["stato", "artista"] });
     try {

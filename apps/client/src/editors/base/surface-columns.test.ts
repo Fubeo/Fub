@@ -509,6 +509,42 @@ describe("venti viste", () => {
   });
 });
 
+describe("i menu della barra", () => {
+  const VISTE = [{ name: "Tabella", type: "table", keys: {} }, { name: "Schede", type: "cards", keys: {} }];
+  for (const [nome, pulsante] of [["Altro", ".base-tool-more"], ["Nuova da modello", ".base-new-template"]] as const) {
+    it(`«${nome}» si dice aperto, e si chiude quando la vista cambia`, async () => {
+      const { host, done } = mount(VISTE);
+      try {
+        await ready(host);
+        const button = host.querySelector<HTMLButtonElement>(pulsante)!;
+        button.click();
+        await vi.waitFor(() => expect(document.querySelector("#context-menu .menu-label")).not.toBeNull());
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        host.querySelector<HTMLButtonElement>('.base-tab[data-view="Schede"]')!.click();
+        await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+        expect(document.querySelector("#context-menu .menu-label")).toBeNull();
+      } finally { done(); }
+    });
+  }
+
+  it("con una sola vista larga «Altre N viste» non c'è: non avrebbe niente da elencare", async () => {
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get(this: HTMLElement) {
+      return this.classList.contains("base-tabs") ? 2000 : 0;
+    } });
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      await vi.waitFor(() => expect(host.querySelector(".base-bar")!.classList.contains("stacked")).toBe(true));
+      expect(host.querySelector<HTMLElement>(".base-tab-more")!.hidden).toBe(true);
+    } finally {
+      done();
+      if (width) Object.defineProperty(HTMLElement.prototype, "scrollWidth", width);
+      else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+    }
+  });
+});
+
 describe("la barra al telefono (#470)", () => {
   it("se nemmeno la vista scelta sta accanto agli strumenti, la barra va su due file e le linguette restano", async () => {
     // happy-dom non misura: in una fila le linguette non stanno mai (al
