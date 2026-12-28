@@ -35,6 +35,9 @@ export interface PathView {
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
+// Strade già disegnate (o già segnalate assenti): non riportano il grafo su «Tutto».
+const shown = new WeakSet<GraphPath>();
+
 export function createPathView(options: PathViewOptions): PathView {
   const { stage, chart, isLocalScope, switchToAllScope, seedNote, lifetime } = options;
   const race = new Race();
@@ -116,7 +119,7 @@ export function createPathView(options: PathViewOptions): PathView {
     }
     const ix = computeIx();
     if (!ix) {
-      if (isLocalScope()) switchToAllScope();
+      removePill();
       return;
     }
     const doc = stage.ownerDocument;
@@ -322,21 +325,32 @@ export function createPathView(options: PathViewOptions): PathView {
     },
   };
 
+  const hide = () => {
+    layer.frame = false;
+    removePill();
+    chart.state().labels.labDirty = true;
+    chart.kick(0);
+  };
+
   const apply = () => {
     const P = currentPath();
-    const s = chart.state();
     if (!P) {
-      layer.frame = false;
-      removePill();
-      s.labels.labDirty = true;
-      chart.kick(0);
+      hide();
       return;
     }
     const ix = computeIx();
     if (!ix) {
-      if (isLocalScope()) switchToAllScope();
+      hide();
+      if (isLocalScope()) {
+        if (!shown.has(P)) switchToAllScope();
+      } else if (!shown.has(P)) {
+        notify(t("grafo.path.not_in_graph"));
+        shown.add(P);
+      }
       return;
     }
+    shown.add(P);
+    const s = chart.state();
     layer.frame = true;
     t0 = performance.now();
     s.follow = true;
@@ -400,12 +414,11 @@ export function createPathView(options: PathViewOptions): PathView {
     return true;
   };
 
+  // Chi crea la vista chiama sempre `onRebuild()` subito dopo.
   const onRebuild = () => {
     cachedWorld = null;
     apply();
   };
-
-  if (currentPath()) apply();
 
   return { layer, pathTo, clear, onRebuild };
 }

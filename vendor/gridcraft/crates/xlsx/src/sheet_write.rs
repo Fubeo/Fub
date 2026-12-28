@@ -1303,15 +1303,12 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
         s.push_str("</tableColumn>");
     }
     s.push_str("</tableColumns>");
-    let style = if t.style.is_empty() { "TableStyleMedium2" } else { &t.style };
+    // Without a name the table has no style.
+    let style = if t.style.is_empty() { String::new() } else { format!(" name=\"{}\"", esc_attr(&t.style)) };
     let _ = write!(
         s,
-        "<tableStyleInfo name=\"{}\" showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/></table>",
-        esc_attr(style),
-        t.first_col as u8,
-        t.last_col as u8,
-        t.banded_rows as u8,
-        t.banded_cols as u8
+        "<tableStyleInfo{} showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/></table>",
+        style, t.first_col as u8, t.last_col as u8, t.banded_rows as u8, t.banded_cols as u8
     );
     s
 }

@@ -20,13 +20,13 @@
 
 use super::move_block::{
     blocks_in, caret_range, end_of_lines, eol_of, fresh_id, given_bytes, insertion, read,
-    reference, request_of, IdPlace, Read, E_BLOCK_CHANGED, E_BLOCK_DIRTY, E_BLOCK_NOT_FOUND,
-    E_BLOCK_NO_CARET, E_BLOCK_NO_TEXT, E_BLOCK_RANGE,
+    reference, request_of, undo_of, IdPlace, Read, E_BLOCK_CHANGED, E_BLOCK_DIRTY,
+    E_BLOCK_NOT_FOUND, E_BLOCK_NO_CARET, E_BLOCK_NO_TEXT, E_BLOCK_RANGE,
 };
 use super::*;
 use crate::source_lines::{line_range, with_own_id};
 
-use fub_abi::command::{AppliedPlan, Reversal, WritePlan, WriteStep};
+use fub_abi::command::{WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
 use fub_abi::model::LinkTarget;
 
@@ -285,8 +285,8 @@ fn canonical(id: &str) -> String {
 }
 
 /// La modifica che scrive `^id` dove il kernel lo legge, toccando soltanto
-/// quel punto: in coda all'ultima riga (testo, titolo), in coda alle prime
-/// `lines` righe del testo di una voce, o su una riga sua dopo una riga vuota
+/// quel punto: in coda all'ultima riga (testo), in coda alle prime `lines` righe
+/// (il testo di una voce o di un titolo), o su una riga sua dopo una riga vuota
 /// (codice, tabella, citazione…). È la regola di `blocks/anchor.ts` nel client
 /// e di «Sposta in…».
 fn id_insertion(
@@ -314,25 +314,10 @@ fn id_insertion(
             let at = start + body.trim_end().len();
             TextEdit::insert(at, format!(" {marker}"))
         }
-        IdPlace::Item { lines } => {
+        IdPlace::Lines { lines } => {
             TextEdit::insert(start + end_of_lines(body, lines), format!(" {marker}"))
         }
     }
-}
-
-/// L'annullamento del piano: per ogni nota l'inverso della sua modifica, in un
-/// passo solo.
-fn undo_of(applied: &AppliedPlan, title: Text) -> Undo {
-    applied.undo(title, |reversal| match reversal {
-        Reversal::Trash { doc } => UndoStep::Command {
-            command: NOTES_TRASH.to_string(),
-            args: serde_json::json!({ "doc": doc.as_str() }),
-        },
-        Reversal::Rename { from, to } => UndoStep::Command {
-            command: NOTES_RENAME.to_string(),
-            args: serde_json::json!({ "doc": from.as_str(), "to": to.as_str() }),
-        },
-    })
 }
 
 #[cfg(test)]

@@ -152,7 +152,7 @@ function tell(outcome: CommandOutcome | null, total: number, busy: readonly stri
       reason: errorText(each.error, "specie"),
     })),
   ];
-  const undo = undoGesture((outcome?.undo ?? null) !== null);
+  const undo = undoGesture(outcome?.undo);
   if (refused.length === 0) {
     notify(outcome?.notify ?? t("explorer.moved_many", { n: String(total), folder }), "info", undo);
     return;

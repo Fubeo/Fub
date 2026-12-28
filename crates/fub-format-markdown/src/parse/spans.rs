@@ -30,7 +30,19 @@ pub(super) fn set_anchor(block: &mut Block, id: String) {
 }
 
 pub(super) fn span_of<'a>(node: &'a AstNode<'a>, offsets: &Offsets<'_>) -> Span {
-    sourcepos_span(node.data.borrow().sourcepos, offsets)
+    let ast = node.data.borrow();
+    let span = sourcepos_span(ast.sourcepos, offsets);
+    // Il paragrafo staccato da sopra una tabella: con le righe a `\r\n` comrak
+    // gli dà per fine l'inizio della sua ultima riga. Finisce dove finisce lei.
+    let above_a_table = matches!(ast.value, NodeValue::Paragraph)
+        && node
+            .next_sibling()
+            .is_some_and(|next| matches!(next.data.borrow().value, NodeValue::Table(_)));
+    if above_a_table {
+        let end = offsets.line_end(ast.sourcepos.end.line);
+        return Span::new(span.start, end.max(span.start));
+    }
+    span
 }
 
 /// Lo span di un figlio, ritagliato su quello del padre.
@@ -101,7 +113,28 @@ pub(super) struct FoundAnchor {
 /// quello del solo marcatore. Il `^` deve essere preceduto da spazio: senza
 /// quella condizione `2^10` in fondo a un paragrafo diventerebbe un'ancora.
 pub(super) fn trailing_anchor(source: &str, span: Span, acc: &mut Acc) -> Option<FoundAnchor> {
-    let slice = source.get(span.start..span.end)?;
+    anchor_before(source, span, span.end, acc)
+}
+
+/// L'ancora in coda al testo di un titolo: in uno sottolineato con `===` o
+/// `---` sta sulla riga sopra la sottolineatura, che non è testo.
+pub(super) fn heading_anchor(
+    source: &str,
+    span: Span,
+    setext: bool,
+    acc: &mut Acc,
+) -> Option<FoundAnchor> {
+    let mut end = span.end;
+    if setext {
+        let written = source.get(span.start..span.end)?.trim_end();
+        end = span.start + written.rfind('\n')?;
+    }
+    anchor_before(source, span, end, acc)
+}
+
+/// L'ancora con cui finisce il testo di `span`, che arriva a `end`.
+fn anchor_before(source: &str, span: Span, end: usize, acc: &mut Acc) -> Option<FoundAnchor> {
+    let slice = source.get(span.start..end)?;
     let trimmed = slice.trim_end();
     let at = trimmed.rfind('^')?;
     let written = &trimmed[at..];

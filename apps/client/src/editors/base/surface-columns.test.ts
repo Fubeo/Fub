@@ -401,6 +401,33 @@ describe("«+»: una vista nuova", () => {
     } finally { done(); }
   });
 
+  it("le corsie aggiunte a mano restano se il file rifiuta la proprietà nuova, e se ne vanno quando la prende", async () => {
+    const lanes = "base.kanban-lanes:Opere.base:Bacheca";
+    const { host, invokeCommand, stored, done } = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato", "cliente"] } }], {}, PRATICHE);
+    try {
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-kanban-column").length).toBe(3));
+      const add = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Crea una colonna"]')!;
+      add.value = "In attesa";
+      add.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual(["In attesa"]));
+      const choose = (key: string) => {
+        const picker = host.querySelector<HTMLSelectElement>(".base-kanban-head .base-view-key-select")!;
+        picker.value = key;
+        picker.dispatchEvent(new Event("change"));
+      };
+      invokeCommand.mockImplementationOnce(async () => { throw { kind: "conflict", message: "Il file è cambiato." }; });
+      choose("cliente");
+      await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(1));
+      await settled(host);
+      await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In attesa"]')).not.toBeNull());
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual(["In attesa"]));
+      choose("cliente");
+      await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(2));
+      await vi.waitFor(() => expect(stored.get(lanes)).toEqual([]));
+      await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In attesa"]')).toBeNull());
+    } finally { done(); }
+  });
+
   it("una bacheca senza corsie nel file lo dice e offre la scelta", async () => {
     const { host, invokeCommand, done } = mount([{ name: "Bacheca", type: "kanban", keys: {} }], {}, PRATICHE);
     try {

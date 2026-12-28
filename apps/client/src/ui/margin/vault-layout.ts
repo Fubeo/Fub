@@ -10,6 +10,7 @@ import { heldReason, inTime, LEAVE_WAIT_MS, type Closing } from "../../state/doc
 import { declareField } from "../../state/open-fields";
 import { vaultArg } from "../../state/store";
 import type { Teardown } from "../lifetime";
+import { notify } from "../notify";
 import { defaultLayout, fromInspectorTab, MARGIN_KEY, parseLayout, type MarginLayout, type MarginView } from "./model";
 
 /// Una modifica: dalla disposizione di adesso a quella nuova. Si può rifare su
@@ -47,6 +48,10 @@ function openLayout(vault: string | undefined): Kept {
   let legacy: string | null = null;
   let views: readonly MarginView[] = [];
   let unsaved = false;
+  /// Disposizione scritta da un Fub più nuovo (`v > 1`): si lavora in memoria
+  /// con quella di serie senza mai sovrascrivere il disco.
+  let future = false;
+  let toldFuture = false;
   let reading: Promise<void> | null = null;
   let writing: Promise<void> | null = null;
   /// L'ultima modifica, e quella di cui si è già detto che non si scrive.
@@ -119,6 +124,15 @@ function openLayout(vault: string | undefined): Kept {
   };
 
   const save = (): void => {
+    if (future) {
+      unsaved = false;
+      letGo();
+      if (!toldFuture) {
+        toldFuture = true;
+        notify(t("margine.newer_version"), "guasto");
+      }
+      return;
+    }
     unsaved = true;
     hold();
     // Un rifiuto lo dice chi chiude, che riprova.
@@ -155,6 +169,12 @@ function openLayout(vault: string | undefined): Kept {
       throw error;
     }
     state = "ready";
+    future =
+      typeof saved === "object" &&
+      saved !== null &&
+      !Array.isArray(saved) &&
+      typeof (saved as Record<string, unknown>).v === "number" &&
+      ((saved as Record<string, unknown>).v as number) > 1;
     layout = saved === null || saved === undefined ? defaultLayout() : parseLayout(saved);
     legacy = typeof tab === "string" && tab.length > 0 ? tab : null;
     convert();

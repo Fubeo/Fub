@@ -369,7 +369,7 @@ describe("convert: entità negli attributi delle immagini", () => {
     assert.ok(rejected.markdown.endsWith("\n\nA & B"), rejected.markdown);
 
     const entities = Convert.htmlToMarkdown('<img src="https://e.com/a.png" alt="a &lt; b &gt; c &quot;d&quot; &#39;e&#39; f&nbsp;g &#x41; &unknown;">', {}, [], []);
-    assert.equal(entities, '![a &lt; b > c "d" \'e\' f\u00a0g A &unknown;](https://e.com/a.png)');
+    assert.equal(entities, '![a &lt; b > c "d" \'e\' f\u00a0g A \\&unknown;](https://e.com/a.png)');
   });
 });
 

@@ -9,7 +9,7 @@ import { setTooltip } from "../ui/tooltip";
 import { marcuzzoElement } from "../ui/marcuzzo";
 import { SOURCE_URL, checkMessage } from "./about";
 import { vaultNameEditor } from "./vault-rename";
-import { close, render, sectionBlock, settingsHooks, updateChecker } from "./settings";
+import { close, openedLifetime, render, sectionBlock, settingsHooks, updateChecker } from "./settings";
 
 // --- la scheda dei vault conosciuti -----------------------------------------
 
@@ -107,7 +107,7 @@ function renderVaultRow(vault: KnownVault, index: number): HTMLElement {
   // scritto vorrebbe dire mostrare il nome vecchio dopo una rinomina.
   const { label, rename } = vaultNameEditor(vault, nameFolder(vault.root), `vault-name-${index}`, (name) => {
     void writeVault(() => api.setVaultLook(vault.root, vault.icon ?? null, name));
-  });
+  }, openedLifetime);
   const path = row("muted setting-path", vault.root);
   text.append(label, path);
 

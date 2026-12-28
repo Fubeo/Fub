@@ -1,21 +1,9 @@
 // Regole pure di scambio e spostamento dei riquadri (`piano/cornice-finestra`, T6).
 // Usate dal trascinamento della testata (T15): mantengono il fuoco sul riquadro
 // mosso e non perdono nessuna linguetta.
-import { layout, type Layout, type LayoutNode } from "./layout";
+import { flatten, layout, type Layout, type LayoutNode } from "./layout";
 
 export type PaneEdge = "left" | "right" | "top" | "bottom";
-
-function flatten(node: LayoutNode): LayoutNode {
-  if (node.k === "leaf") return node;
-  const children: LayoutNode[] = [];
-  for (const raw of node.children) {
-    const child = flatten(raw);
-    if (child.k === "split" && child.dir === node.dir) children.push(...child.children);
-    else children.push(child);
-  }
-  if (children.length === 1) return children[0]!;
-  return { k: "split", dir: node.dir, children };
-}
 
 function swapInTree(node: LayoutNode, a: string, b: string): LayoutNode {
   if (node.k === "leaf") {
@@ -41,7 +29,9 @@ function detach(node: LayoutNode, id: string): LayoutNode | null {
   }
   if (kept.length === 0) return null;
   if (kept.length === 1) return kept[0]!;
-  return { k: "split", dir: node.dir, children: kept };
+  // Le frazioni valgono per quei figli: una fila che ne perde uno riparte uguale.
+  if (kept.length < node.children.length) return { k: "split", dir: node.dir, children: kept };
+  return { ...node, children: kept };
 }
 
 function insertBeside(node: LayoutNode, target: string, id: string, edge: PaneEdge): LayoutNode {
@@ -56,11 +46,7 @@ function insertBeside(node: LayoutNode, target: string, id: string, edge: PaneEd
       children: before ? [moved, node] : [node, moved],
     };
   }
-  return {
-    k: "split",
-    dir: node.dir,
-    children: node.children.map((child) => insertBeside(child, target, id, edge)),
-  };
+  return { ...node, children: node.children.map((child) => insertBeside(child, target, id, edge)) };
 }
 
 /// Scambia la posizione di due riquadri nell'albero del layout, mantenendo
@@ -79,6 +65,24 @@ export function movePane(id: string, target: string, edge: PaneEdge, l: Layout =
   const without = detach(l.tree, id);
   if (!without) return false;
   l.tree = flatten(insertBeside(without, target, id, edge));
+  l.focus = id;
+  return true;
+}
+
+/// Stacca il riquadro `id` e lo posa lungo l'intero lato esterno `edge`
+/// dell'area, mantenendo intatte tutte le linguette e il fuoco su `id`.
+export function movePaneOuter(id: string, edge: PaneEdge, l: Layout = layout): boolean {
+  if (!l.panes[id]) return false;
+  const without = detach(l.tree, id);
+  if (!without) return false;
+  const dir: "row" | "col" = edge === "left" || edge === "right" ? "row" : "col";
+  const before = edge === "left" || edge === "top";
+  const moved: LayoutNode = { k: "leaf", pane: id };
+  l.tree = flatten({
+    k: "split",
+    dir,
+    children: before ? [moved, without] : [without, moved],
+  });
   l.focus = id;
   return true;
 }

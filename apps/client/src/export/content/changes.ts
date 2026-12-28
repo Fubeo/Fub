@@ -8,12 +8,25 @@
 // ripiegabile aperto. `undo` li disfa all'indietro e la resa torna com'era,
 // pronta per la scelta dopo.
 
+/// I nodi che la sezione Contenuto ha messo nella resa e non ha ancora tolto.
+const added = new WeakSet<Node>();
+
+/// `node` l'ha messo la sezione Contenuto (il numero di una voce, una nota, le
+/// proprietà): non è della nota.
+export function addedByContent(node: Node): boolean {
+  return added.has(node);
+}
+
 export class ContentChanges {
   private readonly steps: (() => void)[] = [];
 
   /// Un nodo nuovo, che `undo` toglie.
   add(node: Node): void {
-    this.steps.push(() => node.parentNode?.removeChild(node));
+    added.add(node);
+    this.steps.push(() => {
+      added.delete(node);
+      node.parentNode?.removeChild(node);
+    });
   }
 
   /// Nasconde un elemento (fuori dalla misura e dalle pagine, `printBlocks`

@@ -10,12 +10,14 @@ const CLEAN = "https://example.com/a?b=c";
 export function element() {
   const listeners = {};
   return {
-    value: "", textContent: "", innerHTML: "", checked: false, disabled: false, hidden: false,
+    // Vuotare l'elemento toglie i figli, come nel DOM.
+    get innerHTML() { return ""; }, set innerHTML(_html) { this.children = []; },
+    value: "", textContent: "", checked: false, disabled: false, hidden: false,
     style: {}, dataset: {}, options: [], children: [],
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
     fire(type) { for (const fn of listeners[type] || []) fn({ target: this }); },
-    removeEventListener() {}, appendChild(child) { return child; }, append() {}, replaceChildren() {},
+    removeEventListener() {}, appendChild(child) { this.children.push(child); return child; }, append() {}, replaceChildren() {},
     setAttribute() {}, removeAttribute() {}, getAttribute: () => null, focus() {}, click() {},
     querySelector: () => null, querySelectorAll: () => [],
   };

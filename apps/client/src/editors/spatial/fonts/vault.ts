@@ -949,10 +949,10 @@ export class DrawingFonts {
   /// `name`, se è una famiglia del vault che si vede; se no `null`.
   private readonly seen = (name: string): string | null => (this.vault === null || this.over.has(familyKey(name)) || this.vault.liveName(name) === null ? null : name);
 
-  /// Il menu dei caratteri vuole le famiglie del vault: il catalogo si legge,
-  /// se nessuno l'ha ancora letto.
+  /// Il menu dei caratteri vuole le famiglie del vault: il catalogo si legge
+  /// se manca o se una lettura precedente è fallita (quando è buono non fa nulla).
   catalog(): void {
-    if (this.vault !== null && !this.vault.loaded) void this.vault.catalog();
+    if (this.vault !== null) void this.vault.catalog();
   }
 
   /// I testi del disegno sono quelli di `scene`: le facce che chiedono si
@@ -967,6 +967,9 @@ export class DrawingFonts {
     if (this.vault === null) return;
     if (fonts.length === this.fonts.length && fonts.every((font, i) => keyOf(font) === keyOf(this.fonts[i]!))) return;
     this.fonts = fonts;
+    // Il catalogo si chiede qui e non in `update()`: un elenco fallito chiama
+    // `emit()`, che chiama `update()`, e lì rilancerebbe `catalog()` senza fine.
+    if (fonts.some((font) => vaultNames(font.family).length > 0)) void this.vault.catalog();
     this.update();
   }
 
@@ -976,7 +979,6 @@ export class DrawingFonts {
     const vault = this.vault!;
     this.memo.clear();
     const wanted = this.fonts.map((font) => [font, vaultNames(font.family)] as const).filter(([, names]) => names.length > 0);
-    if (wanted.length > 0 && !vault.loaded) void vault.catalog();
     const missing: string[] = [];
     const failed: string[] = [];
     const over = new Set<string>();

@@ -118,6 +118,7 @@ import { createSegments, type Segments } from "./settings-segm";
 import { mountHeldFields, type HeldFields } from "./settings-held";
 import { bindWrites, blockedRows, dropWrites, forgetRowError, pendingRows, refuseRow, rowErrorNode, rowErrors, rowPending, write, writeRow } from "./settings-writes";
 import { hideEmptySubgroups } from "./settings-subgroups";
+import { applyDependency } from "./settings-controls";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import { followSystem, paintFigures } from "../shells/scrittoio/preferences/anteprima/figure";
 import { bindPreview, previewIn, replaceBody } from "../shells/scrittoio/preferences/anteprima/pannello";
@@ -323,15 +324,16 @@ export async function revealSetting(key: string): Promise<void> {
     searchMatches = null;
     syncToolbar();
   }
-  if (!release) {
+  if (!settingsOpen()) {
     if (where !== null && where !== tab) {
       tab = where;
       componentsGeneration++;
     }
     if (where !== null) pinnedRow = key;
     await open();
-  } else if (where !== null) {
-    await changeTab(where);
+  } else {
+    if (shellTabHandle) await shellTabHandle.open();
+    if (where !== null) await changeTab(where);
   }
   if (where === null || owner.closed || owner !== settingsLifetime || tab !== where) return;
   pinnedRow = key;
@@ -361,7 +363,7 @@ function tabOfSetting(key: string, entry?: SettingEntry): SettingsTab {
 async function openComponentRow(id: string): Promise<void> {
   const owner = settingsLifetime;
   if (!owner || owner.closed) return;
-  if (isOpen()) {
+  if (settingsOpen()) {
     if (tab !== "componenti") await changeTab("componenti");
     else if (shellTabHandle) await shellTabHandle.open();
   } else {
@@ -373,7 +375,7 @@ async function openComponentRow(id: string): Promise<void> {
     }
     await open();
   }
-  if (owner.closed || owner !== settingsLifetime || !isOpen() || tab !== "componenti") return;
+  if (owner.closed || owner !== settingsLifetime || !settingsOpen() || tab !== "componenti") return;
   await componentsPage.focusRow(id);
 }
 
@@ -541,7 +543,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
     pin: (key) => { pinnedRow = key; },
     row: (key) => bodyEl.querySelector<HTMLElement>(`[data-setting-key="${key}"]`),
     stale: (key) => void renderedForm?.rows.set(key, ""),
-    closed: () => shellTabHandle !== null && !isOpen(),
+    closed: () => shellTabHandle !== null && !settingsOpen(),
     refresh,
     render,
     keepFocus() {
@@ -551,7 +553,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
     own: (el) => void viewParts.add(el),
   });
   held = mountHeldFields(bodyEl, lifetime, {
-    isOpen,
+    isOpen: settingsOpen,
     page: (key) => (key !== null && settingsSearching() ? tabOfSetting(key) : tab),
     async reveal(page) {
       resetFilters();
@@ -579,7 +581,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   const stopVault = onEvent("vault_closed", (event) => {
     stopClosing();
     if (lifetime.closed) return;
-    if (!isOpen()) {
+    if (!settingsOpen()) {
       closeForVault();
       return;
     }
@@ -659,7 +661,7 @@ export let updateChecker: UpdateChecker | null = null;
 /// È `null` a pannello chiuso, ed è il modo in cui `chiudi()` resta idempotente:
 /// lo chiamano il pulsante, Escape e l'evento `vault_closed`, e senza questa
 /// guardia il secondo giro rimetterebbe il fuoco dove stava *prima del primo*.
-export let release: (() => void) | null = null;
+let release: (() => void) | null = null;
 export let openedLifetime: Lifetime | null = null;
 let shellTabHandle: SettingsShellTabHandle | null = null;
 /// Il testo non salvato quando la linguetta se ne va (`settings-held.ts`).
@@ -667,7 +669,9 @@ let held: HeldFields | null = null;
 /// La linguetta si chiude perché il vault se n'è andato: niente si scrive più.
 let vaultGone = false;
 
-function isOpen(): boolean {
+/// Vero se le Impostazioni sono aperte, come finestra modale o come linguetta:
+/// `release` da sola non basta perché vale soltanto per la modale.
+export function settingsOpen(): boolean {
   return Boolean(release) || Boolean(shellTabHandle?.isOpen());
 }
 
@@ -738,7 +742,7 @@ export async function openSettingsAt(key: string): Promise<void> {
     componentsGeneration++;
     syncToolbar();
   }
-  if (isOpen()) {
+  if (settingsOpen()) {
     if (shellTabHandle) await shellTabHandle.open();
     await render();
   } else {
@@ -1069,6 +1073,13 @@ async function refreshRows(): Promise<void> {
     await render();
     return;
   }
+  // Anche le righe che dipendono da una cambiata vanno ridisegnate.
+  const dirtyKeys = new Set(dirty.map((entry) => entry.spec.key));
+  for (const entry of entries) {
+    const dep = placeOf(entry.spec.key)?.item.dep?.[0];
+    if (dep !== undefined && dirtyKeys.has(dep) && form.rows.has(entry.spec.key) && !dirtyKeys.has(entry.spec.key)) dirty.push(entry);
+  }
+  const byKey = new Map(entries.map((entry) => [entry.spec.key, entry]));
   const touched = new Set<HTMLElement>();
   for (const entry of dirty) {
     const key = entry.spec.key;
@@ -1091,7 +1102,9 @@ async function refreshRows(): Promise<void> {
     let next: HTMLElement;
     setReplacingBody(true);
     try {
-      const fresh = renderFormRow(entry, placeOf(key)?.item);
+      const item = placeOf(key)?.item;
+      const fresh = renderFormRow(entry, item);
+      applyDependency(fresh, item, byKey);
       segments?.keep(old, [fresh]);
       next = patchRow(old, fresh);
     } finally {
@@ -1114,7 +1127,6 @@ async function refreshRows(): Promise<void> {
     searchMatches,
   });
   if (touched.size > 0) {
-    const byKey = new Map(entries.map((entry) => [entry.spec.key, entry]));
     for (const section of touched) {
       const sectionEntries = [...section.querySelectorAll<HTMLElement>(".setting-row[data-setting-key]")]
         .map((el) => byKey.get(el.dataset.settingKey ?? ""))

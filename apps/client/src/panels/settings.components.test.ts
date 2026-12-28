@@ -351,6 +351,46 @@ describe("inventario dei componenti installati", () => {
     });
   });
 
+  it("una voce del catalogo fa una cosa per volta, e una rinuncia la libera", async () => {
+    box.host = createFakeHost({ installedPlugins: [installed()] });
+    const api = box.host.module.api;
+    const found = {
+      id: installed().id, name: "Voce", version: "1.0.0", kind: "plugin", provenance: "Acme", license: "MIT",
+      compatible: true, digest: "d", size: 1, abi: "1", permissions: [], revoked: false,
+    };
+    vi.spyOn(api, "catalogSearch").mockResolvedValue([found] as never);
+    let finish = (): void => {};
+    const update = vi.spyOn(api, "catalogUpdate").mockImplementation(
+      () => new Promise((resolve) => { finish = () => resolve(undefined as never); }));
+    const rollback = vi.spyOn(api, "catalogRollback").mockResolvedValue(undefined as never);
+    await openComponents();
+    const buttons = () => [...document.querySelectorAll<HTMLButtonElement>("[data-catalog-entry] button")];
+    const search = () => document.querySelector<HTMLButtonElement>(".settings-catalog .settings-actions button")!.click();
+    search();
+    await vi.waitFor(() => expect(buttons()).toHaveLength(2));
+
+    box.confirm = false;
+    buttons()[0]!.click();
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
+    await vi.waitFor(() => expect(buttons().map((button) => button.disabled)).toEqual([false, false]));
+    expect(update).not.toHaveBeenCalled();
+
+    box.confirm = true;
+    box.file = "/voce.wasm";
+    buttons()[0]!.click();
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    // Una ricerca rifatta intanto non riapre la voce.
+    search();
+    await vi.waitFor(() => expect(buttons()).toHaveLength(2));
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
+    buttons()[1]!.dispatchEvent(new Event("click"));
+    await Promise.resolve();
+    expect(rollback).not.toHaveBeenCalled();
+    finish();
+    await vi.waitFor(() => expect(document.querySelector("[data-catalog-entry]")).toBeNull());
+    box.file = null;
+  });
+
   it("un'installazione in collisione non prende i controlli permission dell'official", async () => {
     const plugin = installed();
     const official = bundled({ id: plugin.id, permissions: plugin.permissions });

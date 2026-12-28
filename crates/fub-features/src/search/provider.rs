@@ -168,7 +168,7 @@ impl IndexProvider for SearchIndex {
                 let mut pending = self.pending.lock().expect("mutex");
                 pending.ops.push(UserOperation::Delete(term));
                 pending.ops.push(UserOperation::Add(td));
-                pending.added.push(doc.id.clone());
+                pending.touched.push(doc.id.clone());
                 pending.bytes += doc.text.len();
             }
             self.fingerprints.insert(doc.id.clone(), print);
@@ -178,20 +178,18 @@ impl IndexProvider for SearchIndex {
         // Una coda troppo piena parte senza aspettare il commit: è ciò che
         // tiene la memoria limitata e, a freddo, i worker al lavoro insieme.
         let refused = {
-            let guard = self.writer.lock().expect("mutex");
-            match guard.as_ref() {
-                Some(writer) => {
-                    let mut pending = self.pending.lock().expect("mutex");
-                    match pending.bytes >= PENDING_BYTES {
-                        true => drain(writer, &mut pending).err(),
-                        false => None,
-                    }
+            let mut guard = self.writer.lock().expect("mutex");
+            let failed = guard.as_ref().and_then(|writer| {
+                let mut pending = self.pending.lock().expect("mutex");
+                match pending.bytes >= PENDING_BYTES {
+                    true => drain(writer, &mut pending).err(),
+                    false => None,
                 }
-                None => None,
-            }
+            });
+            failed.map(|and| (self.restart_writer(&mut guard), and))
         };
-        // Rifiutato il lotto, sono perduti tutti i documenti che c'erano
-        // dentro, anche quelli di una chiamata di prima: il kernel accetta le
+        // Rifiutato il lotto, sono perduti tutti i documenti non ancora in un
+        // commit, anche quelli di una chiamata di prima: il kernel accetta le
         // perdite per id, e un id che non dichiarassimo qui resterebbe con
         // un'impronta che dice «ce l'ho». Gli id vanno anche in `refused`
         // perché il passo successivo cancelli eventuali versioni vecchie
@@ -203,8 +201,13 @@ impl IndexProvider for SearchIndex {
                 if !seen.insert(id.clone()) {
                     continue;
                 }
-                self.forget(&id);
                 retry.push(id.clone());
+                // Una cancellazione si ritenta e basta: il documento non c'è
+                // più, e non ha niente da perdere.
+                if !self.fingerprints.contains_key(&id) {
+                    continue;
+                }
+                self.forget(&id);
                 lost.push(IndexLoss::new(
                     id,
                     PluginError::Internal(
@@ -239,6 +242,7 @@ impl IndexProvider for SearchIndex {
                 Some(_) => {
                     let mut pending = self.pending.lock().expect("mutex");
                     pending.ops.push(UserOperation::Delete(term));
+                    pending.touched.push(id.clone());
                     self.dirty.store(true, Ordering::Release);
                 }
                 None => lost.push(IndexLoss::new(
@@ -263,6 +267,20 @@ impl IndexProvider for SearchIndex {
         self.announced.lock().expect("mutex").clear();
 
         let alive: std::collections::HashSet<&DocId> = ids.iter().collect();
+        // Le impronte non dicono tutto ciò che sta nell'indice: lo si chiede a
+        // lui. Se non risponde si riprova alla prossima apertura.
+        if self.unaccounted {
+            if let Ok(found) = self.indexed_ids() {
+                for id in found {
+                    // Zero non è l'impronta di nessun testo: un documento vivo
+                    // che non è stato riletto si riscrive alla prima consegna,
+                    // e se sparisce si sa che c'era.
+                    self.fingerprints.entry(id).or_insert(0);
+                }
+                self.unaccounted = false;
+                self.manifest_at = None;
+            }
+        }
         let dead: Vec<DocId> = self
             .fingerprints
             .keys()
@@ -285,6 +303,7 @@ impl IndexProvider for SearchIndex {
                 pending
                     .ops
                     .extend(terms.into_iter().map(UserOperation::Delete));
+                pending.touched.extend(dead.iter().cloned());
                 self.dirty.store(true, Ordering::Release);
             }
             None => {
