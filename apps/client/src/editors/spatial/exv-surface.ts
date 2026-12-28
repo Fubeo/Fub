@@ -29,7 +29,7 @@ import { lineFeeds, operationFromText, type EditorChange } from "../core/text-op
 import { createExvEditor, type ExvEditor } from "./exv-edit";
 import { createExvSide, type ExvSide } from "./exv-side";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
-import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
+import { col, exvAway, exvBounds, exvParts, type ExvLabels } from "./exv-render";
 import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 import type { Pt } from "./exv-render";
 import { moveTyped, textOffset, type MovedText } from "./exv-source-move";
@@ -327,7 +327,7 @@ export function mountExvSurface(
     editor?.reposition();
   };
   const fitCamera = (): void => {
-    const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted && !hidden.has(e.id))) : null;
+    const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted && !exvAway(e, hidden))) : null;
     const w = Math.max(40, cw - 2 * PAD);
     const h = Math.max(40, ch - 2 * PAD);
     if (!bounds || !cw || !ch) {
@@ -419,7 +419,7 @@ export function mountExvSurface(
     if (file?.ok && cw && ch) {
       for (const e of file.scene.elements) {
         const link = typeof e.link === "string" ? e.link.trim() : "";
-        if (e.isDeleted || !link || hidden.has(e.id)) continue;
+        if (e.isDeleted || !link || exvAway(e, hidden)) continue;
         const b = exvBounds([e]);
         if (!b) continue;
         const X = ox + b[2] * z;
@@ -944,13 +944,21 @@ export function mountExvSurface(
   life.listen(root, "keydown", (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
     const typing = target !== null && (target === pre || target.tagName === "INPUT" || target.tagName === "TEXTAREA");
-    if (editor && !typing && editor.keyDown(event)) {
+    // Invio su un pulsante lo preme: non scrive nella forma scelta.
+    const press = event.key === "Enter" && target !== null && target !== root && target.closest("button, a[href], [role=button]") !== null;
+    if (editor && !typing && !press && editor.keyDown(event)) {
       event.preventDefault();
       return;
     }
     onKeyDown(event);
   });
-  if (editor) life.listen(root, "keyup", (event: KeyboardEvent) => editor.keyDown(event));
+  // La barra spaziatrice si può rilasciare fuori dal riquadro, o in un'altra finestra.
+  if (editor) {
+    life.listen(window, "keyup", (event: KeyboardEvent) => {
+      if (event.key === " ") editor.releaseKeys();
+    }, { capture: true });
+    life.listen(window, "blur", () => editor.releaseKeys());
+  }
 
   const openStylePop = (anchor: HTMLElement): void => {
     const wasOpen = !stylePop.hidden;
