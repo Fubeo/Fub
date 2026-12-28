@@ -252,6 +252,16 @@ describe("la casella di un compito", () => {
   });
 });
 
+describe("lo spazio al bordo di un elemento scritto nel codice", () => {
+  it("va dov'è il cursore: lì i segni sono testo", () => {
+    const space = (spec: string) => both(spec, (m) => m.type(" ")).hidden;
+    expect(space("a `==foo|==` b")).toBe("a `==foo |==` b");
+    expect(space("a `==|foo==` b")).toBe("a `== |foo==` b");
+    expect(space("```\n==foo|==\n```")).toBe("```\n==foo |==\n```");
+    expect(space("a ==foo|== b"), "fuori dal codice esce").toBe("a ==foo== | b");
+  });
+});
+
 describe("la chiusura in grigio si scrive solo scrivendo", () => {
   const right = (m: ReturnType<typeof mount>) => m.press("ArrowRight", cursorCharRight);
 

@@ -524,7 +524,9 @@ export const indentListItem: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false;
   const lines = selectedLines(state)
     .map((l) => ({ line: l, item: listItem(l.text) }))
-    .filter((entry): entry is { line: Line; item: ListEntry } => entry.item !== null);
+    // Una citazione nuda non è una voce: gli spazi dopo il `>` non la
+    // rientrano, e al secondo Tab ne farebbero un blocco di codice.
+    .filter((entry): entry is { line: Line; item: ListEntry } => entry.item !== null && entry.item.kind !== "quote");
   if (lines.length === 0) return false;
   const unit = state.facet(indentUnit);
   dispatch(
