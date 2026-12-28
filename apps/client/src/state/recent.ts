@@ -99,7 +99,7 @@ let told = false;
 
 /// La cancellazione chiesta e non ancora scritta: fino ad allora sul disco c'è
 /// ancora ciò che si è cancellato, e non si rilegge.
-let erasing: Promise<void> | null = null;
+let erasing: Promise<unknown> | null = null;
 
 /// Le liste sono del vault aperto: quelle di un altro si lasciano qui.
 function ours(): void {
@@ -223,7 +223,10 @@ export function forgetRecent(): void {
 /// sta sotto `fub.shell` nemmeno volendo. Il prezzo, dichiarato nella 0086, è
 /// che non è invocabile da CLI né da un'automazione: lo si trova nella palette e
 /// nelle impostazioni, e basta.
-export function forgetAll(): void {
+///
+/// Dice se dal disco è sparita davvero: se no l'avviso è già uscito da qui, e
+/// chi l'ha chiesto non annunci una cancellazione che non c'è stata.
+export function forgetAll(): Promise<boolean> {
   ours();
   forgetRecent();
   // Senza sapere l'interruttore si cancella, che è ciò che si è chiesto, ma ciò
@@ -236,9 +239,13 @@ export function forgetAll(): void {
   // ricerche. Per un dato di privacy la differenza fra «assente» e «vuoto» è
   // quella che si vede guardando il file.
   const writing = writeStateStrict(STATE_KEY, null)
-    .catch(() => { notify(t("state.not_remembered"), "info"); })
+    .then(() => true, () => {
+      notify(t("history.not_cleared"), "guasto");
+      return false;
+    })
     .finally(() => { if (erasing === writing) erasing = null; });
   erasing = writing;
+  return writing;
 }
 
 /// Mette via le due liste, se si può.
@@ -302,7 +309,7 @@ async function rereadToggle(): Promise<void> {
     // vale è l'ultimo **letto**, non un default riapplicato a ogni errore.
     return;
   }
-  if (first === true && enabled === false) forgetAll();
+  if (first === true && enabled === false) void forgetAll();
 }
 
 /// Ciò che si è aperto o cercato non si salva: una volta per permanenza basta.
@@ -336,7 +343,7 @@ export async function loadHistory(): Promise<void> {
     // l'interruttore prometteva di non fare. Se non c'era niente non si scrive:
     // spenta vuol dire che questo modulo non tocca il disco. Se non si è potuto
     // leggere si cancella lo stesso: potrebbe esserci.
-    if (failed || saved !== null) forgetAll();
+    if (failed || saved !== null) void forgetAll();
     // Riaccesa ricomincia da qui: sul disco non c'è niente da coprire.
     known = true;
     return;

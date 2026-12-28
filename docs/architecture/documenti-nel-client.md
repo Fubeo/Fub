@@ -85,6 +85,12 @@ alla prima miniatura.
   con i loro rettangoli in punti, quanti sono in tutto e qual è il primo da
   quella posizione (dopo l'ultimo si ricomincia). Non cambia il documento, né
   la selezione.
+- Il testo scelto (o il cursore) di un riquadro ha un nome nella selezione,
+  `place`, che dà la risposta a un comando o al cursore chiesti col suo `pane`
+  (`places.rs`, gli ultimi 4 di ogni riquadro, al più 64 per documento). Un
+  comando di un altro riquadro sposta quel posto col testo (`carry.rs`): chi
+  rimanda il nome con gli stessi estremi parte da lì, e la risposta lo dice in
+  `from`. Con altri estremi, o un nome sconosciuto, valgono gli estremi.
 - Le celle scelte per intero hanno un nome nella selezione
   (`"sel": {"anchor", "focus", "cells"}`), dato dal ponte (`cells.rs`), che
   ricorda le ultime 4 scelte di ogni riquadro (il campo `pane` dei comandi) e

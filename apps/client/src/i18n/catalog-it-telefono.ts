@@ -1033,6 +1033,8 @@ export const IT_TELEFONO = {
 "organization.unreadable":
   "L'organizzazione del vault non si legge ({reason}): icone, appuntate e ordine di questa sessione non verranno salvati.",
 "organization.not_saved": "Organizzazione non salvata: {reason}",
+"margine.newer_version":
+  "La disposizione del margine viene da una versione più nuova di Fub: le modifiche valgono solo finché il vault è aperto.",
 "views.surface_missing":
   "La vista «{view}» chiede la superficie «{surface}», che questa finestra non ospita: {reason}.",
 "views.open_unavailable": "La vista «{view}» non si apre in un riquadro",

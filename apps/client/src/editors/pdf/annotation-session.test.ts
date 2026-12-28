@@ -58,6 +58,16 @@ function makeFakeHost(initial: Record<string, string> = {}) {
 }
 
 describe("editors/pdf/annotation-session", () => {
+  it("le annotazioni che ci sono ma non si leggono lo dicono; un PDF mai annotato no", async () => {
+    vi.mocked(notify).mockClear();
+    const fake = makeFakeHost();
+    const fail = (error: unknown) => ({ ...fake.host, readForSurface: async () => { throw error; } }) as PdfAnnotationHost;
+    await createAnnotationSession({ pdfId: "Libri/Bando.pdf", host: fail({ kind: "not_found", message: "Bando.pdf.fubann" }) }).open();
+    expect(notify).not.toHaveBeenCalled();
+    await createAnnotationSession({ pdfId: "Libri/Bando.pdf", host: fail({ kind: "io", message: "permesso negato" }) }).open();
+    expect(vi.mocked(notify).mock.calls).toEqual([["Le annotazioni di «Bando.pdf» ci sono ma non si leggono: permesso negato", "guasto"]]);
+  });
+
   it("due fogli sullo stesso file si sincronizzano ma l'annulla resta separato", async () => {
     const fake = makeFakeHost({ "Bando.pdf.fubann": EMPTY_FUBANN });
     const s1 = createAnnotationSession({ pdfId: "Bando.pdf", host: fake.host });

@@ -231,6 +231,14 @@ impl InlineState {
         out.push(piece);
     }
 
+    /// Da chiamare dopo aver accorciato `out`: le lunghezze ricordate non
+    /// indicano più gli stessi pezzi.
+    pub(super) fn forget_positions(&mut self) {
+        self.closers = 0;
+        self.closers_end = usize::MAX;
+        self.last_code_end = usize::MAX;
+    }
+
     pub(super) fn block(&mut self, out: &mut Vec<String>) {
         self.emit_code(out);
         if !self.opened.is_empty() {

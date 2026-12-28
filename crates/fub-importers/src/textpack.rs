@@ -50,13 +50,79 @@ fn media_base(media: Option<&str>) -> Option<&str> {
     media.map(|m| m.split(';').next().unwrap_or(m).trim())
 }
 
+/// Il nome di una voce senza il `./` che mette `zip -r x .`.
+fn entry_path(name: &str) -> &str {
+    name.trim_start_matches("./")
+}
+
+/// Dove finisce una destinazione senza `<>`: a uno spazio, o alla parentesi che
+/// chiude il collegamento. Quelle aperte e chiuse dentro il nome ne fanno parte.
+fn bare_end(rest: &str) -> Option<usize> {
+    let mut open = 0usize;
+    rest.char_indices()
+        .find(|&(_, c)| match c {
+            '(' => {
+                open += 1;
+                false
+            }
+            ')' if open > 0 => {
+                open -= 1;
+                false
+            }
+            c => c == ')' || c.is_whitespace(),
+        })
+        .map(|(at, _)| at)
+}
+
+/// Riscrive in una passata le destinazioni `](…)` e `src="…"` che `to` conosce:
+/// una alla volta, un allegato rinominato col nome vecchio di un altro
+/// porterebbe con sé anche i collegamenti dell'altro.
+fn relink(text: &str, to: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    loop {
+        let link = rest.find("](").map(|at| (at + 2, false));
+        let src = rest.find("src=\"").map(|at| (at + 5, true));
+        let Some((at, quoted)) = [link, src].into_iter().flatten().min() else {
+            out.push_str(rest);
+            return out;
+        };
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let angled = !quoted && rest.starts_with('<');
+        if angled {
+            rest = &rest[1..];
+        }
+        let end = match (quoted, angled) {
+            (true, _) => rest.find('"'),
+            (_, true) => rest.find('>'),
+            _ => bare_end(rest),
+        }
+        .unwrap_or(rest.len());
+        let (target, after) = rest.split_at(end);
+        // Con uno spazio la destinazione regge solo fra `<>`, o in un attributo.
+        let found = to(target).or_else(|| to(&crate::notion::percent_decode(target)));
+        // Una che non si conosce resta com'è, un carattere alla volta.
+        let bracket = angled || (!quoted && found.iter().any(|to| to.contains([' ', '(', ')'])));
+        let target = found.as_deref().unwrap_or(target);
+        if bracket {
+            out.push('<');
+        }
+        out.push_str(target);
+        if bracket && !angled {
+            out.push('>');
+        }
+        rest = after;
+    }
+}
+
 fn looks_like_textpack(data: &[u8]) -> bool {
     // Scan central-directory names for `info.json` at root or one level.
     let Ok(archive) = zip::parse(data) else {
         return false;
     };
     archive.entries.iter().any(|e| {
-        let n = e.name.trim_start_matches("./");
+        let n = entry_path(&e.name);
         n == "info.json" || (n.contains('/') && n.rsplit('/').next() == Some("info.json"))
     })
 }
@@ -112,7 +178,7 @@ impl ImportProvider for TextpackImport {
             .iter()
             .filter(|e| {
                 !e.is_dir && {
-                    let n = e.name.trim_start_matches("./");
+                    let n = entry_path(&e.name);
                     n == "info.json" || n.rsplit('/').next() == Some("info.json")
                 }
             })
@@ -160,8 +226,7 @@ impl ImportProvider for TextpackImport {
             .get("textContent")
             .and_then(|v| v.as_str())
             .unwrap_or("text.md");
-        let base_dir = info_entry
-            .name
+        let base_dir = entry_path(&info_entry.name)
             .rsplit_once('/')
             .map(|(d, _)| d.to_string())
             .unwrap_or_default();
@@ -173,7 +238,10 @@ impl ImportProvider for TextpackImport {
         let text_entry = archive
             .entries
             .iter()
-            .find(|e| e.name == text_path || e.name.trim_start_matches("./") == text_name)
+            .find(|e| {
+                let n = entry_path(&e.name);
+                n == text_path || n == text_name
+            })
             .ok_or_else(|| {
                 bad_args(format!(
                     "`{}`: text file `{text_name}` missing",
@@ -202,7 +270,7 @@ impl ImportProvider for TextpackImport {
             if entry.is_dir {
                 continue;
             }
-            let rel = entry.name.trim_start_matches("./");
+            let rel = entry_path(&entry.name);
             let relative = match base_dir.as_str() {
                 "" => rel.strip_prefix("assets/"),
                 base => rel.strip_prefix(&format!("{base}/assets/")),
@@ -262,13 +330,13 @@ impl ImportProvider for TextpackImport {
             fm.push_str(&format!("source_url: {}\n", crate::common::yaml_scalar(u)));
         }
         fm.push_str("---\n\n");
-        let mut body = format!("{fm}{text}");
-        for (original, actual) in &asset_links {
-            if original != actual {
-                body = body.replace(&format!("]({original})"), &format!("]({actual})"));
-                body = body.replace(&format!("src=\"{original}\""), &format!("src=\"{actual}\""));
-            }
-        }
+        let relinked = relink(text, |target| {
+            asset_links
+                .iter()
+                .find(|(original, actual)| original == target && original != actual)
+                .map(|(_, actual)| actual.clone())
+        });
+        let mut body = format!("{fm}{relinked}");
         if !asset_notes.is_empty() {
             body.push_str("\n\n<!-- assets preserved by hash:\n");
             for a in &asset_notes {

@@ -9,7 +9,7 @@ import { t } from "../i18n/strings";
 import { keepsFocus, staysOpen } from "../kit/held-outside";
 import { composingKey } from "../kit/ime";
 import { declareUnsent } from "../state/open-fields";
-import { openLifetime } from "../ui/lifetime";
+import { openLifetime, type Lifetime } from "../ui/lifetime";
 
 /// L'etichetta col nome e il pulsante «Rinomina»: il pulsante mette al posto
 /// del nome un campo, e solo Invio salva. Uscire dal campo lascia
@@ -20,12 +20,15 @@ import { openLifetime } from "../ui/lifetime";
 ///
 /// Un nome battuto e non confermato però non sparisce per un clic fuori o un
 /// Tab: il campo resta, col fuoco e l'avviso, come un riquadro
-/// (`kit/held-outside.ts`).
+/// (`kit/held-outside.ts`). Quando `owner` si chiude (la linguetta o la modale
+/// delle Impostazioni), il campo si richiude come Esc ma senza spostare il
+/// fuoco, così l'ascoltatore sulla finestra non resta appeso.
 export function vaultNameEditor(
   vault: KnownVault,
   folder: string,
   id: string,
   save: (name: string) => void,
+  owner: Lifetime | null = null,
 ): { label: HTMLElement; rename: HTMLButtonElement } {
   const label = document.createElement("div");
   label.className = "setting-label";
@@ -38,6 +41,7 @@ export function vaultNameEditor(
   rename.className = "link-button";
   rename.textContent = t("settings.vault.rename");
   rename.addEventListener("click", () => {
+    if (owner?.closed) return;
     const name = document.createElement("label");
     name.className = "sr-only";
     name.htmlFor = id;
@@ -59,7 +63,7 @@ export function vaultNameEditor(
       holds: () => input.value.trim() !== (vault.name || folder),
       gesture: "confirm",
     });
-    const finish = (keep: boolean) => {
+    const finish = (keep: boolean, refocus = true) => {
       if (done) return;
       done = true;
       undeclare();
@@ -68,7 +72,7 @@ export function vaultNameEditor(
       input.replaceWith(shown);
       rename.style.visibility = "";
       if (!keep) {
-        rename.focus();
+        if (refocus) rename.focus();
         return;
       }
       const next = input.value.trim();
@@ -99,6 +103,7 @@ export function vaultNameEditor(
     rename.style.visibility = "hidden";
     input.focus();
     input.select();
+    owner?.add(() => finish(false, false));
   });
   return { label, rename };
 }

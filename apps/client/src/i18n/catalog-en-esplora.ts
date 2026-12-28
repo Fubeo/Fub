@@ -89,6 +89,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "commands.history_clear.desc":
   "Forget what you searched for and which notes you opened. This cannot be undone.",
 "history.cleared": "Recent searches and notes cleared",
+"history.not_cleared": "Recent searches and notes were not cleared from the disk: they may come back when you reopen. Try again.",
 "explorer.notes": "Notes",
 "explorer.notes.hint": "Notes of the vault",
 "explorer.new.hint": "Create a new note",
@@ -730,7 +731,8 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.cell.closed": "The Base was closed while the earlier text was being saved.",
 "base.cell.option_empty": "Empty",
 "base.cell.option_written": "Written to “{doc}”: {key}: {value}.",
-"base.lane.rename_failed": "The lane “{name}” did not become “{next}” for every note: {reason}",
+"base.lane.rename_failed": "The lane “{name}” became “{next}” in only {done} of {count} notes: {reason}",
+"base.lane.rename_none": "The lane “{name}” did not become “{next}”, and no note was changed: {reason}",
 "base.lane.rename_kind": "The lane “{name}” cannot become “{next}”: in some note it would change the kind of the value (a link, a number, a date, a list). Nothing was written.",
 "base.card.add": "+ Card",
 "base.csv.copy": "Copy CSV",

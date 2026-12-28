@@ -1,7 +1,7 @@
 // Named `.base` views on indexed notes. The surface owns only its local view
 // choice and rendering; edits go through registered commands with CAS.
 import { currentTheme, type Theme } from "../../theme/theme";
-import { COMMANDS, EVERY_DOCUMENT } from "../../host/contract";
+import { COMMANDS, EVERY_DOCUMENT, type UndoStep } from "../../host/contract";
 import { api } from "../../host/ipc";
 import { settings } from "../../host/query";
 import { errorText, isErrorKind } from "../../host/errors";
@@ -45,7 +45,7 @@ import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
 import { relationKeys } from "../../state/relation-linkers";
-import { boardLanes, laneLabel, laneRename, MAX_ADDED_LANES } from "./kanban-lanes";
+import { boardLanes, laneAdded, laneLabel, laneRename, MAX_ADDED_LANES, writeLane } from "./kanban-lanes";
 import { laneFields } from "./lane-fields";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
@@ -938,12 +938,12 @@ export function mountBaseSurface(
   const maybeSettle = (): void => {
     if (writing && writing.answered && writing.after !== null && writing.planned) settle(true);
   };
-  // «Annulla» dopo un gesto: `vault.undo` disfa l'ultima operazione del
-  // vault, come dalla palette; anche la sua riscrittura si annuncia.
-  const undoWrite = async (): Promise<void> => {
+  // Con `undoes`, i passi dell'avviso, l'host rifiuta se l'ultima operazione è un'altra.
+  // Senza (il tasto) disfa l'ultima del vault, come la palette; anche la sua riscrittura si annuncia.
+  const undoWrite = async (undoes?: readonly UndoStep[]): Promise<void> => {
     const withdraw = deps.documentWrites?.expect(context.documentId);
     try {
-      const outcome = await deps.invokeCommand(COMMANDS.undo);
+      const outcome = await (undoes ? deps.invokeCommand(COMMANDS.undo, undefined, undefined, undoes) : deps.invokeCommand(COMMANDS.undo));
       if (outcome?.notify) notify(outcome.notify, "info");
       if (withdraw) {
         if (destroyed) withdraw();
@@ -995,8 +995,9 @@ export function mountBaseSurface(
   // la barra spenta fra un passo e l'altro: un gesto che entrasse fra due
   // passi partirebbe da un piano a metà.
   let sequencing = 0;
-  const writeView = async (key: BaseViewKey, value: unknown): Promise<void> => {
-    if (!plan || sequencing > 0) return;
+  /// Vero se il file è stato scritto.
+  const writeView = async (key: BaseViewKey, value: unknown): Promise<boolean> => {
+    if (!plan || sequencing > 0) return false;
     const view = plan.view;
     const local = groupChoices.get(view);
     // Togliere un gruppo scelto solo in questa finestra (in «Ordina») toglie
@@ -1006,7 +1007,7 @@ export function mountBaseSurface(
       fillGroupBy();
       draw();
       pushModel();
-      return;
+      return false;
     }
     // Raggruppare dal menu della colonna scrive `group` nel file: la scelta
     // di questa finestra non gli resta sopra. Si toglie prima del comando,
@@ -1017,7 +1018,7 @@ export function mountBaseSurface(
       forgetGroupChoice(view);
       await persistQueue;
       // La Base chiusa intanto: il gesto non parte più, e lo dice (#484).
-      if (destroyed) { notify(t("base.write.closed"), "guasto"); return; }
+      if (destroyed) { notify(t("base.write.closed"), "guasto"); return false; }
     }
     const written = await perform((base) => setBaseViewKey(deps, context.documentId, view, key, value, base));
     if (forgotten !== undefined && !written && !destroyed && !groupChoices.has(view)) {
@@ -1025,6 +1026,7 @@ export function mountBaseSurface(
       persistQueue = persistQueue.then(() => destroyed ? undefined : deps.setViewState(`base.group:${context.documentId}:${view}`, forgotten)).catch(presentError);
       if (plan?.view === view) { fillGroupBy(); draw(); pushModel(); }
     }
+    return written;
   };
   const run = async (attempt: WriteAttempt, invoke: (base: string | null) => Promise<BaseViewWrite>, quiet: boolean): Promise<void> => {
     const writes = deps.documentWrites;
@@ -1056,7 +1058,7 @@ export function mountBaseSurface(
       if (written.revision === null) withdraw?.();
       if (written.notify && !quiet) {
         notify(written.notify, "info", written.undo
-          ? { label: t("app.undo"), hint: written.undo.label, run: () => void undoWrite() }
+          ? { label: t("app.undo"), hint: written.undo.label, run: () => void undoWrite(written.undo?.steps) }
           : undefined);
       }
       lastWrite = written;
@@ -1841,7 +1843,13 @@ export function mountBaseSurface(
     if (!view) throw new Error("base: board senza vista");
     // La testa: la proprietà delle corsie, che si cambia da qui e si scrive
     // in `group` (IMP-3809). Le corsie aggiunte a mano erano della proprietà
-    // di prima: non restano sulla nuova.
+    // di prima: non restano sulla nuova, e tornano se il file non si scrive.
+    const lanesBy = async (next: string): Promise<void> => {
+      const before = localLanes.get(view) ?? new Set<string>();
+      localLanes.set(view, new Set()); saveLanes(view);
+      if (await writeView("group", { key: next }) || destroyed) return;
+      localLanes.set(view, before); saveLanes(view); draw();
+    };
     const head = document.createElement("div");
     head.className = "base-kanban-head";
     head.append(viewKeyPicker({
@@ -1849,7 +1857,7 @@ export function mountBaseSurface(
       choices: laneChoices(), current: key ?? null,
       labelOf: (each) => plan?.columnLabels[each] ?? each, same: sameKey,
       disabled: lock() !== null || busy || sequencing > 0,
-      choose: (next) => { localLanes.set(view, new Set()); saveLanes(view); void writeView("group", { key: next }); },
+      choose: (next) => void lanesBy(next),
     }));
     body.append(head);
     if (!key) {
@@ -1872,12 +1880,9 @@ export function mountBaseSurface(
     };
     /// Falso se le corsie aggiunte sono già troppe: niente è cambiato.
     const remember = (name: string, instead?: string): boolean => {
-      let lanes = localLanes.get(view);
-      if (!lanes) { lanes = new Set(); localLanes.set(view, lanes); }
-      if (lanes.size >= MAX_ADDED_LANES && !lanes.has(name) && (instead === undefined || !lanes.has(instead))) return false;
-      if (instead !== undefined) lanes.delete(instead);
-      lanes.add(name);
-      saveLanes(view);
+      const lanes = laneAdded(localLanes.get(view) ?? [], name, instead);
+      if (!lanes) return false;
+      localLanes.set(view, lanes); saveLanes(view);
       return true;
     };
     lanes.forEach(({ name, label, members, option, fixed }, index) => {
@@ -1917,32 +1922,27 @@ export function mountBaseSurface(
               const refuse = (message: string): string => { notice = message; draw(); return message; };
               // Le schede e il file di quando la colonna è stata rinominata:
               // ognuna si scrive col valore che si vedeva (`writeProperty`).
-              const members = rows.filter((row) => cellText(row.values[key]) === name).map((row) => {
-                const expected = expectedProperty(row, key);
-                return { doc: row.doc, key, expected, value: laneRename(expected, next) };
-              });
+              const members = rows.filter((row) => cellText(row.values[key]) === name)
+                .map((row) => ({ doc: row.doc, key, expected: expectedProperty(row, key), value: laneRename(expectedProperty(row, key), next) }));
               // O tutte o nessuna: una sola che non tiene la sua specie ferma la colonna.
               if (members.some((edit) => edit.value === null)) return refuse(t("base.lane.rename_kind", { name, next }));
-              if (!remember(next, name)) return refuse(t("base.lane.too_many", { count: MAX_ADDED_LANES }));
+              if (!laneAdded(localLanes.get(view) ?? [], next, name)) return refuse(t("base.lane.too_many", { count: MAX_ADDED_LANES }));
               const definition = source;
               try {
                 await persistQueue;
-                for (const member of members) {
-                  const mutations = await prepareBaseMutations(deps, definition, view, [member]);
-                  for (const mutation of mutations) await writeProperty(mutation);
-                }
+                await writeLane(() => prepareBaseMutations(deps, definition, view, members), members.length, writeProperty, name, next);
+                remember(next, name);
                 if (!destroyed) await reload(true);
                 return null;
               } catch (failure) {
-                const message = t("base.lane.rename_failed", { name, next, reason: errorText(failure) });
+                const message = errorText(failure);
                 unwritten(message, () => { notice = message; status.textContent = message; void reload(true); });
                 return message;
               }
             },
           });
           heading.replaceWith(input);
-          input.focus();
-          input.select();
+          input.focus(); input.select();
         }));
       }
       if (writable) lane.append(button(t("base.card.add"), () => void createNote(fresh(name))));

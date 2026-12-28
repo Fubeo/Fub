@@ -366,3 +366,122 @@ fn every_model_span_falls_within_the_source() {
         assert!(seen > 3, "{name}: il documento non è stato parsato");
     }
 }
+
+/// Una colonna di comrak è un byte anche dopo una tabulazione: ciò che la segue
+/// si legge dov'è scritto.
+#[test]
+fn what_follows_a_tab_is_read_where_it_is_written() {
+    let source = "T\ttermine #tag fine\n";
+    let doc = parse(source);
+    assert_eq!(doc.tags.len(), 1, "il tag entra nell'indice");
+    assert_eq!(slice(source, doc.tags[0].span), "#tag");
+
+    let source = "T\t![[Nota]] parola finale\n";
+    let doc = parse(source);
+    assert_eq!(slice(source, doc.links[0].span), "![[Nota]]");
+    assert_eq!(doc.text, "T\tNota parola finale");
+
+    let doc = parse("Testo\t^rif \n");
+    assert_eq!(doc.anchors[0].id, "rif");
+
+    let source = "- a\n\t- b\t[[N]] #t\n";
+    let doc = parse(source);
+    assert_eq!(slice(source, doc.links[0].span), "[[N]]");
+    assert_eq!(slice(source, doc.tags[0].span), "#t");
+}
+
+/// Il paragrafo attaccato sopra una tabella finisce dove finisce la sua riga,
+/// con ogni terminatore.
+#[test]
+fn a_paragraph_above_a_table_ends_with_its_own_line() {
+    for (name, source) in four_forms("Uno\nSopra #uno\n| a |\n| - |\n| c |\n") {
+        let (span, _) = first_paragraph(&parse(&source));
+        assert!(
+            slice(&source, span).starts_with("Uno") && slice(&source, span).ends_with("Sopra #uno"),
+            "{name}: {:?}",
+            slice(&source, span)
+        );
+    }
+}
+
+/// Una nota che nessuno richiama tiene le righe che la continuano, lette come
+/// quelle di una nota richiamata.
+#[test]
+fn an_unreferenced_footnote_keeps_the_paragraphs_that_continue_it() {
+    let source = "Testo\n\n[^n]: nota\n\n    rientrato **forte**\n\nfine\n";
+    let doc = parse(source);
+    let Some(Block::Custom { blocks, span, .. }) = doc.body.last() else {
+        panic!("manca la nota: {:?}", doc.body);
+    };
+    assert_eq!(
+        slice(source, *span),
+        "[^n]: nota\n\n    rientrato **forte**"
+    );
+    let read: Vec<(&str, String)> = blocks
+        .iter()
+        .map(|block| match block {
+            Block::Paragraph { span, inlines, .. } => (slice(source, *span), text_of(inlines)),
+            other => panic!("non è un paragrafo: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("nota", "nota".to_string()),
+            ("rientrato **forte**", "rientrato forte".to_string())
+        ]
+    );
+    let written = MarkdownProvider::new()
+        .serialize(&doc)
+        .expect("si riscrive");
+    assert!(written.contains("    rientrato **forte**"), "{written}");
+
+    // Anche le definizioni di collegamento che ci stanno dentro.
+    for (name, source) in
+        four_forms("[^n]: nota\n\n    [rif]: altra.md\n\n    dopo\n\nvedi [x][rif]\n")
+    {
+        let written = MarkdownProvider::new()
+            .serialize(&parse(&source))
+            .expect("si riscrive");
+        assert!(written.contains("    [rif]: altra.md"), "{name}: {written}");
+        assert!(written.contains("    dopo"), "{name}: {written}");
+    }
+    let doc = parse("[^n]: nota\n\n    [rif]: altra.md\n\nfine [rif]\n\n[due]: b.md\n");
+    let definitions = doc
+        .body
+        .iter()
+        .filter(|block| matches!(block, Block::ReferenceDefinition { .. }))
+        .count();
+    assert_eq!(definitions, 2, "{:?}", doc.body);
+
+    // Una recinzione mai chiusa in fondo si mangia il richiamo: resta la riga.
+    let doc = parse("[^n]: nota\n\n```\ncodice\n");
+    assert!(format!("{:?}", doc.body).contains("nota"));
+}
+
+/// Due note in linea con del grassetto nella stessa riga, e un'entità nel testo.
+#[test]
+fn every_rich_inline_note_of_a_line_is_read() {
+    let doc = parse("Testo ^[*uno*] e ^[**due** &amp; #tre] fine\n");
+    let Block::Paragraph { inlines, .. } = &doc.body[0] else {
+        panic!("{:?}", doc.body);
+    };
+    let labels: Vec<&str> = inlines
+        .iter()
+        .filter_map(|inline| match inline {
+            Inline::Custom { attrs, .. } => attrs["label"].as_str(),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(labels, ["*uno*", "**due** & #tre"]);
+    assert_eq!(inlines.last(), Some(&Inline::Text(" fine".into())));
+}
+
+/// Molti `![[` mai chiusi costano la loro lunghezza, non il suo quadrato; e
+/// quello che si chiude dopo di loro resta un embed.
+#[test]
+fn an_unclosed_embed_does_not_hide_the_next_line() {
+    let doc = parse("![[ ![[ mai\n![[Nota]] poi\n");
+    assert_eq!(doc.links.len(), 1);
+    assert!(doc.links[0].embed);
+}

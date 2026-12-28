@@ -339,6 +339,11 @@ montano (`paneOnly`).
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
   0252), e una modifica fatta in un riquadro ridipinge l'altro.
+  **Il cursore e il testo scelto** seguono il testo mentre l'altro riquadro
+  scrive o annulla: il motore dà loro un nome (`DocSelection.place`), così anche
+  un tasto partito prima di sapere della modifica finisce dove il cursore si
+  vedeva. Un clic calcolato sulla pagina di prima, e gli altri oggetti scelti
+  insieme (`also`), restano dove dicono di essere.
   **Le celle scelte** sono del riquadro: il motore dà loro un nome, che sta
   nella selezione (`DocSelection.cells`) e torna indietro com'è. Il motore le
   ritrova dopo le modifiche altrui (testo, aspetto, annulla, righe e colonne

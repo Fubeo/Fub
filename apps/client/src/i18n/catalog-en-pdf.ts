@@ -83,6 +83,8 @@ export const EN_PDF = {
   "pdf.ann.arrow": "Arrow",
   "pdf.ann.cover": "Cover",
   "pdf.ann.note": "Note",
+  "pdf.ann.both_texts": "A note on “{doc}” had also changed elsewhere: it now holds both texts, one below the other",
+  "pdf.ann.unread": "“{doc}” has annotations, but they cannot be read: {reason}",
   "pdf.ann.lost": "The last marks on “{doc}” were not saved: {reason}",
   "pdf.ann.lost_file": "the annotations file cannot be written",
   "pdf.ann.lost_gone": "the annotations file was removed in the meantime",

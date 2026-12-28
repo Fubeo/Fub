@@ -81,4 +81,11 @@ describe("l'àncora di un tratto", () => {
   it("un id dentro un blocco di codice non è un'àncora", () => {
     expect(slice("```\nx ^c\n```\n", "#^c")).toBeNull();
   });
+
+  it("l'id di un titolo sottolineato prende il titolo intero", () => {
+    expect(slice("Prima.\n\nTitolo ^c\n===\n\nDopo.\n", "#^c")).toBe("Titolo ^c\n===");
+    expect(slice("Due\nrighe ^c\n---\nDopo.\n", "#^c")).toBe("Due\nrighe ^c\n---");
+    // Un titolo con `#` sulla riga dopo non è la sua sottolineatura.
+    expect(slice("Testo ^c\n# Titolo\n", "#^c")).toBe("Testo ^c");
+  });
 });

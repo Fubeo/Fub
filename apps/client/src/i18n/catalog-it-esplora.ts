@@ -112,6 +112,7 @@ export const IT_ESPLORA = {
 "commands.history_clear.desc":
   "Dimentica cosa hai cercato e quali note hai aperto. Non si può annullare.",
 "history.cleared": "Ricerche e note recenti cancellate",
+"history.not_cleared": "Ricerche e note recenti non sono state cancellate dal disco: alla riapertura possono tornare. Riprova.",
 
 // --- l'esplora ---------------------------------------------------------
 "explorer.notes": "Note",
@@ -810,7 +811,8 @@ export const IT_ESPLORA = {
 "base.cell.closed": "La Base si è chiusa mentre si salvava il testo di prima.",
 "base.cell.option_empty": "Vuoto",
 "base.cell.option_written": "Scritto in «{doc}»: {key}: {value}.",
-"base.lane.rename_failed": "La colonna «{name}» non è diventata «{next}» per tutte le note: {reason}",
+"base.lane.rename_failed": "La colonna «{name}» è diventata «{next}» solo in {done} note su {count}: {reason}",
+"base.lane.rename_none": "La colonna «{name}» non è diventata «{next}», e nessuna nota è cambiata: {reason}",
 "base.lane.rename_kind": "La colonna «{name}» non può diventare «{next}»: in qualche nota cambierebbe la specie del valore (un link, un numero, una data, un elenco). Niente è stato scritto.",
 "base.card.add": "+ Scheda",
 "base.csv.copy": "Copia CSV",

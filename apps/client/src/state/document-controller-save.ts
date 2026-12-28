@@ -9,6 +9,7 @@ import { invalidateDocumentCaches } from "./document-caches";
 import { api } from "../host/ipc";
 import { type PaneMode } from "../host/contract";
 import { CASE_KEY, caseOf, toRecover } from "./drafts";
+import { offerLeftDocuments } from "./recreate-document";
 import { addSheetNotice, dismissSheetNotice, setLimitedMode } from "./sheet-notices";
 import { unsavedDrafts } from "../host/query";
 import type { DraftInfo } from "../host/contract";
@@ -700,13 +701,15 @@ export function freezeDocumentSurfaces(frozen: boolean): void {
 export async function recoverDrafts(): Promise<number> {
   void refreshLimitedMode();
   const [vault, visit] = [openVaultRoot(), vaultVisit()];
+  let all: DraftInfo[];
   let drafts: DraftInfo[];
   try {
     // Prima finisce chi si sta chiudendo: la sua bozza può essere ancora in viaggio.
     await documentSessions.leftSettled();
     // Una bozza con lo stesso testo del file non è da recuperare: si toglie
     // invece di diventare un conflitto (IMP-1801).
-    drafts = await documentSessions.withoutSuperseded(toRecover(await unsavedDrafts(vault)));
+    all = await unsavedDrafts(vault);
+    drafts = await documentSessions.withoutSuperseded(toRecover(all));
   } catch {
     // Un recupero che non parte non deve impedire di aprire il vault: è una
     // rete di sicurezza, e una rete che blocca la porta è peggio di nessuna
@@ -715,6 +718,7 @@ export async function recoverDrafts(): Promise<number> {
   }
   // Intanto la finestra può aver cambiato vault: queste bozze non sono del suo.
   if (vaultVisit() !== visit) return 0;
+  offerLeftDocuments(all, vault);
   const rejoined = documentSessions.rejoin(drafts);
   // Editor, pallino sulla tab e barra di stato vengono portati dal recupero
   // stesso: `restoreDraft` sostituisce il testo autorevole e la sessione lo
