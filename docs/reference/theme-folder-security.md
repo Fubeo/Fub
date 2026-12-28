@@ -120,4 +120,12 @@ spazza l'installazione successiva. Se il nuovo non entra il vecchio torna, e
 l'esito è `failed` col perché del disco (`full`, `denied`, `other`);
 `replace_failed` resta per il caso in cui il vecchio non riesce a tornare, e
 il suo campo `kept` dice sotto quale nome `.tmp-old-` è rimasto nella
-cartella dei temi: è l'unica copia del vecchio, e niente la cancella da sola.
+cartella dei temi: è l'unica copia del vecchio.
+
+Una voce `.tmp-old-` torna al suo posto da sola all'avvio di Fub, prima che
+qualcuno elenchi i temi: vale per `replace_failed` e per un Fub fermato (un
+crash, la corrente) fra i due spostamenti. Torna solo se sotto l'id non c'è
+niente; se le copie dello stesso tema sono più d'una torna la più recente, e
+le altre restano. Una copia di cui non si legge l'id nel manifest resta dov'è.
+Disinstallare un tema toglie anche le sue copie rimaste da parte, che
+altrimenti lo farebbero tornare.
