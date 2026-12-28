@@ -141,6 +141,20 @@ describe("il file", () => {
     ]);
   });
 
+  it("legge le celle che un file guasto mette dentro sé stesse", () => {
+    const own = readDrawio(`<mxGraphModel><root><mxCell id="1" parent="1"/>${vertex("a", "", [0, 0, 10, 10])}</root></mxGraphModel>`);
+    expect(top(own).map((node) => node.key)).toEqual(["a"]);
+    const ring = readDrawio(
+      model(`${vertex("a", "", [0, 0, 90, 90], "", "b")}${vertex("b", "placeholders=1;", [5, 5, 50, 50], "%manca%", "a")}${vertex("c", "", [1, 1, 10, 10], "", "b")}`),
+    );
+    for (const key of ["a", "b", "c"]) expect(find(ring, key), key).toBeDefined();
+  });
+
+  it("legge una volta sola i figli di due celle con lo stesso id", () => {
+    const diagram = readDrawio(model(`${vertex("a", "", [0, 0, 90, 90])}${vertex("a", "", [5, 5, 50, 50], "", "a")}${vertex("c", "", [1, 1, 10, 10], "", "a")}`));
+    expect(JSON.stringify(diagram.layers).split('"key":"c"')).toHaveLength(2);
+  });
+
   it("tiene anche una pagina con le forme direttamente sotto la radice", () => {
     const first = model(vertex("a", "", [0, 0, 40, 40], "Uno"));
     const second = `<mxGraphModel><root><mxCell id="0"/>${vertex("b", "", [0, 0, 40, 40], "Due", "0")}</root></mxGraphModel>`;
