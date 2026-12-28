@@ -46,7 +46,7 @@
 1598 crates/fub-app/src/resources.rs
 1599 crates/fub-app/tests/ts_mirror_app.rs
 1551 crates/fub-canvas-core/src/ink.rs
-1554 crates/fub-canvas-core/src/ops.rs
+1506 crates/fub-canvas-core/src/ops.rs
 2031 crates/fub-canvas-core/src/spec.rs
 1639 crates/fub-cli/src/mcp/tools.rs
 2192 crates/fub-cli/tests/mcp.rs
