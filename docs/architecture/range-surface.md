@@ -33,8 +33,9 @@ riquadro, e le porta le modifiche della vista locale come `TextOperation` sul
 documento intero (`acceptSurfaceChange`): buffer, revisione, coda,
 salvataggio e bozza restano della sessione, e i terminatori del file restano i
 suoi anche dove la superficie scrive. Una modifica della vista rimasta
-indietro si ribasa sul tratto (`rebaseStaleChange`); se non regge, la vista si
-riallinea.
+indietro si ribasa sul tratto (`rebaseStaleChange`); se non regge, o se la
+sessione la rifiuta (la nota si sta cancellando), la vista torna subito al
+testo del tratto: a schermo non resta ciò che nella nota non c'è.
 
 La vista locale è un `TextEngine` col solo testo del tratto, collegato con
 `connect`: cursore, selezione e annulla sono suoi. Le modifiche delle altre
