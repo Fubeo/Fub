@@ -188,7 +188,6 @@ Le patch di `patches/`, una per ragione:
   indirizzo di ogni foglio che conteneva il testo. In
   `engine/src/cmd/edit.rs` una sostituzione sola resta sul foglio attivo;
   «Sostituisci tutto» non cambia. In `engine/src/tests.rs` il test lo dice.
-<<<<<<< a0f6100eeef9a4e4f37a7feaffa657ed01e2fdb6
 - `0015-stili-delle-tabelle`: una cartella riscritta perdeva gli stili di
   tabella e di tabella pivot definiti nel file, con quello predefinito, e la
   sua tavolozza (`<colors>`): i colori `indexed` rimasti nelle forme del file
@@ -199,13 +198,11 @@ Le patch di `patches/`, una per ragione:
   l'attributo `name` di `<tableStyleInfo>` manca quando lo stile manca. In
   `xlsx/src/tests/source_forms.rs` i test lo dicono. Gli stili delle
   sezioni (slicer), nell'`extLst` degli stili, restano fuori.
-=======
 - `0016-un-colore-di-altro-tipo`: «Formato celle» rifiutava tutto il comando
   quando un colore scelto a mano prendeva il posto di uno del tema, o
   viceversa: le due forme (`{"Theme": …}` e `{"Rgb": …}`) si univano in un
   colore che non esiste. In `engine/src/cmd/format.rs` un valore così si
   sostituisce, e il test lì accanto lo dice.
->>>>>>> origin/fix/fogli-filtro-e-formato
 
 ### Le patch per tipo
 
@@ -236,11 +233,8 @@ Ogni patch ha un tipo, che dice quando può uscire dalla pila:
 | `0011-cache-liberabili` | UPSTREAM-API | la pressione di memoria di Fub: `fub-format-xlsx/src/motore.rs` chiama `release_spelling_dictionary` e `clear_number_format_cache`, e `fub-format-xlsx/tests/motore.rs` lo prova; poi i test della patch in `spelling.rs` e `display.rs` | da proporre: il testo qui sotto | quando l'upstream ha un modo di liberare le due cache |
 | `0012-formule-come-testo` | UPSTREAM-BUGFIX | `commands.rs`: `negli_appunti_un_testo_che_sembra_una_formula_resta_testo` (`fub.copyHtml`); il salvataggio CSV non è servito da Fub | da proporre | quando l'upstream scrive come testo i campi che sembrano formule |
 | `0013-sostituire-una-sola-cella` | UPSTREAM-BUGFIX | `commands.rs`: `sostituire_una_volta_nella_cartella_tocca_solo_la_cella_attiva` | da proporre | quando `all: false` si ferma alla cella attiva |
-<<<<<<< a0f6100eeef9a4e4f37a7feaffa657ed01e2fdb6
 | `0015-stili-delle-tabelle` | UPSTREAM-BUGFIX | `corpus.rs`: `ogni_cartella_del_corpus_ha_la_sua_classe` (la cartella `stili-di-tabella-e-tavolozza`, che senza la patch diventa preservabile) | da proporre | quando lo scrittore tiene `<tableStyles>` e `<colors>` |
-=======
 | `0016-un-colore-di-altro-tipo` | UPSTREAM-BUGFIX | `formato_testo.rs`: `formato_celle_tiene_cio_che_non_cambia_e_sostituisce_i_colori` | da proporre | quando «Formato celle» accetta un colore a mano al posto di uno del tema |
->>>>>>> origin/fix/fogli-filtro-e-formato
 
 Senza `0005` o `0009` `fub-format-xlsx` non compila, e senza `0008` o
 `0010` il test della tabella fallisce: lo si è provato togliendo ciascuna
