@@ -204,7 +204,30 @@ impl SearchIndex {
             .filter(|(id, _)| self.fingerprints.contains_key(id))
             .collect();
         self.manifest_at = Some(manifest.opstamp);
+        self.unaccounted = manifest.unaccounted;
         Ok(())
+    }
+
+    /// Gli id di tutti i documenti nell'indice, dal dizionario dei termini: i
+    /// documenti non si aprono. Può nominarne uno già cancellato, finché
+    /// tantivy non riscrive il suo segmento.
+    pub(super) fn indexed_ids(&self) -> Result<HashSet<DocId>, PluginError> {
+        let mut found = HashSet::new();
+        for segment in self.reader.searcher().segment_readers() {
+            let inverted = segment
+                .inverted_index(self.fields.doc_id)
+                .map_err(|and| PluginError::Internal(reason(SEARCH, and)))?;
+            let mut terms = inverted
+                .terms()
+                .stream()
+                .map_err(|and| PluginError::Internal(reason(SEARCH, and)))?;
+            while terms.advance() {
+                if let Ok(id) = std::str::from_utf8(terms.key()) {
+                    found.insert(DocId::new(id));
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Prende nota di **che revisione** è il documento appena indicizzato,
@@ -303,6 +326,7 @@ impl SearchIndex {
                 .iter()
                 .map(|(id, r)| (id.as_str().to_string(), r.0.clone()))
                 .collect(),
+            unaccounted: self.unaccounted,
         };
         let raw = serde_json::to_vec(&manifest)
             .map_err(|and| PluginError::Internal(reason(MANIFEST_WRITE, and)))?;
