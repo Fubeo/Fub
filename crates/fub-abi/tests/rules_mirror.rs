@@ -128,6 +128,8 @@ fn resolution_key_cases() -> Vec<Value> {
         "Café",              // NFC
         "Cafe\u{0301}",      // NFD — la stessa parola per un umano
         "  spaces around  ", // il trim
+        "\u{feff}bom",       // non è uno spazio, per Unicode: resta
+        "nel\u{85}",         // lo è: va via
         "UPPERCASE",
         "Projects/Alpha.md",
         "ÅNGSTRÖM",     // il caso su lettere non ASCII
@@ -358,11 +360,12 @@ fn name_fault_cases() -> Vec<Value> {
 /// considera identica a un altro.
 fn normalized_name_cases() -> Vec<Value> {
     [
-        "Café.md",          // NFC
-        "Cafe\u{0301}.md",  // NFD, come lo scrive macOS
-        "  note.md  ",      // il trim
-        "folder / note.md", // per segmento, non solo ai due estremi
-        "note. ",           // lo spazio va, il punto resta
+        "Café.md",              // NFC
+        "Cafe\u{0301}.md",      // NFD, come lo scrive macOS
+        "  note.md  ",          // il trim
+        "\u{85}a/\u{feff}b.md", // gli spazi di Unicode, non quelli di JavaScript
+        "folder / note.md",     // per segmento, non solo ai due estremi
+        "note. ",               // lo spazio va, il punto resta
         "ÅNGSTRÖM.md",
         "\u{212B}ngen.md", // il segno angstrom, che in NFC diventa Å
         "Projects/City.md",
