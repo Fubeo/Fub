@@ -220,6 +220,24 @@ describe("i riferimenti delle copie e `OPS` del nucleo", () => {
     });
   });
 
+  it("un tratto che la scheda ha già prende un id nuovo, e ciò che viene dopo lo segue", () => {
+    withCore(SOURCE, (core, doc) => {
+      const node = (JSON.parse(SOURCE) as { nodes: Array<{ id: string; "fub:ink"?: { strokes: unknown[] } }> }).nodes.find((item) => item.id === "a")!;
+      const ops = [
+        { op: "add_strokes", layer: { node: "a" }, strokes: [node["fub:ink"]!.strokes[0]!] },
+        { op: "restyle_strokes", layer: { node: "a" }, ids: ["s-a"], color: "#d55e00" },
+        { op: "move_strokes", layer: { node: "a" }, to: "board", ids: ["s-a"], dx: 0, dy: 0 },
+        { op: "erase_strokes", layer: "board", ids: ["s-a"] },
+      ];
+      expect(core.check(ops, 7n).ok).toBe(false);
+      const copies = asCopies(doc, ops, 7n) as Array<{ ids?: string[]; strokes?: Array<{ id: string }> }>;
+      const fresh = copies[0]!.strokes![0]!.id;
+      expect(fresh).not.toBe("s-a");
+      expect(copies.slice(1).map((op) => op.ids)).toEqual([[fresh], [fresh], [fresh]]);
+      expect(core.check(copies, 7n).ok).toBe(true);
+    });
+  });
+
   it("un tratto disegnato sulla scheda copiata va sulla copia, non sull'originale", () => {
     withCore(SOURCE, (core, doc) => {
       const copies = asCopies(doc, [
