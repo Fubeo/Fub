@@ -78,11 +78,7 @@ function finto(scrive: boolean, rifiuta: DrawingOutcome["refused"] = null): Draw
   } as DrawingFake;
 }
 
-<<<<<<< 0423a28e3341d57703726289b6e6214c939fa67a
-async function apri(strumento: string | null, drawing: DrawingFake): Promise<{ editor: DrawEditor; fake: FakeHost; tenuto: boolean[]; stacca: DetachSurface }> {
-=======
-async function apri(strumento: string, drawing: DrawingFake, prepara?: (id: string) => Promise<boolean>): Promise<{ editor: DrawEditor; tenuto: boolean[]; stacca: DetachSurface }> {
->>>>>>> origin/fix/disegno-gesti-persi
+async function apri(strumento: string | null, drawing: DrawingFake, prepara?: (id: string) => Promise<boolean>): Promise<{ editor: DrawEditor; fake: FakeHost; tenuto: boolean[]; stacca: DetachSurface }> {
   const fake = createFakeHost({ drawing });
   const api = fakeApi();
   api.readDocument = async () => ({ text: EMPTY, revision: "rev-1", format_id: "svg", source_kind: "text", text_kind: "source" });
@@ -289,7 +285,6 @@ describe("ciò che il disegno tiene aperto", () => {
   });
 });
 
-<<<<<<< 0423a28e3341d57703726289b6e6214c939fa67a
 /// Uno strumento a trascinamento: finisce col rilascio.
 const trascinato: DrawingFake = {
   gesto: (gesture) => ({ revision: gesture.revision, preview: null, ops: null, selection: gesture.selection, losses: [], refused: null, frame: null }),
@@ -343,7 +338,9 @@ describe("il gesto lasciato a metà", () => {
     await scrivi("@");
     await settle();
     expect(JSON.stringify(fake.atGate("drawingGesture"))).toContain('"text":"@"');
-=======
+  });
+});
+
 describe("ciò che un gesto non perde per strada", () => {
   const foglio = (): HTMLElement => host.querySelector<HTMLElement>(".draw-surface")!;
   const segni = (): number => host.querySelector(".draw-preview g g")?.childElementCount ?? 0;
@@ -468,6 +465,5 @@ describe("ciò che un gesto non perde per strada", () => {
     punta(editor, "pointerup", 140, 160);
     await settle();
     expect(visti.filter((g) => g.phase === "commit")).toHaveLength(1);
->>>>>>> origin/fix/disegno-gesti-persi
   });
 });
