@@ -441,7 +441,7 @@ fn scrivere_il_numero_del_file_in_una_cella_di_testo_da_testo_nelle_due_modalita
 #[test]
 fn formato_celle_tiene_cio_che_non_cambia_e_sostituisce_i_colori() {
     let bytes = workbook();
-    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
     let mut revision = session.revision.clone();
     for style in [
         r#"{"borders":{"top":{"style":"Thin","color":{"Rgb":255}}},"font":{"color":{"Theme":[4,0]}}}"#,
@@ -475,4 +475,44 @@ fn formato_celle_tiene_cio_che_non_cambia_e_sostituisce_i_colori() {
         info["style"]["font"]["color"],
         serde_json::json!({ "Rgb": 16_711_680 })
     );
+}
+
+/// La finestra «Testo in colonne» chiede «(nessuno)» come qualificatore con il
+/// carattere nullo, che in una cella non può esserci: le virgolette del testo
+/// restano testo. Con `"` tengono insieme ciò che racchiudono.
+#[test]
+fn testo_in_colonne_senza_qualificatore_non_guarda_le_virgolette() {
+    for (qualifier, parts) in [("\\u0000", ["a", "\"b", "c\""]), ("\\\"", ["a", "b,c", ""])] {
+        let body = r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>a,"b,c"</t></is></c></row></sheetData>"#;
+        let bytes = Package {
+            sheets: vec![sheet("Foglio1", body)],
+            styles: STYLES,
+            ..Package::default()
+        }
+        .bytes();
+        let (mut provider, session) = open(&bytes, &GridJournal::new());
+        let params = format!(r#"{{"delimiters":[","],"textQualifier":"{qualifier}"}}"#);
+        let mut revision = give(
+            &mut provider,
+            &session.instance,
+            &session.revision,
+            command("data.textToColumns", &params, "A1"),
+        )
+        .expect("data.textToColumns")
+        .commit
+        .revision;
+        for (a1, text) in ["A1", "B1", "C1"].into_iter().zip(parts) {
+            let read = give(
+                &mut provider,
+                &session.instance,
+                &revision,
+                command("cell.get", &format!(r#"{{"cell":"{a1}"}}"#), a1),
+            )
+            .expect("cell.get");
+            revision = read.commit.revision;
+            let info: serde_json::Value =
+                serde_json::from_str(read.result.as_deref().expect("result")).expect("json");
+            assert_eq!(info["text"].as_str().unwrap_or(""), text, "{a1}");
+        }
+    }
 }

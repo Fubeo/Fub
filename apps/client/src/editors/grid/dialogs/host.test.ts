@@ -456,6 +456,54 @@ describe("le finestre dei fogli", () => {
     ]);
   });
 
+  it.each([["subtotal", "groupBy"], ["sort", "column0"]])("%s: senza intestazioni le colonne non prendono il nome dalla prima riga", async (id, key) => {
+    const state = fake();
+    state.answers["cell.get"] = { text: "Vendite" };
+    const dialogs = mount(state);
+    dialogs.open({ id, params: "{}" });
+    await settle();
+    const labels = (): (string | null)[] => [...control<HTMLSelectElement>(dialogs, key).options].map((option) => option.textContent);
+    const named = ["B", "C", "D"].map((column) => t("grid.dialog.column.named", { column, name: "Vendite" }));
+    expect(labels()).toEqual(named);
+    const column = control<HTMLSelectElement>(dialogs, key);
+    column.value = "C";
+    column.dispatchEvent(new Event("change"));
+    const header = (on: boolean): void => {
+      const box = control<HTMLInputElement>(dialogs, "header");
+      box.checked = on;
+      box.dispatchEvent(new Event("change"));
+    };
+    header(false);
+    expect(labels()).toEqual(["B", "C", "D"].map((letters) => t("grid.dialog.column", { column: letters })));
+    // La colonna scelta resta quella.
+    expect(control<HTMLSelectElement>(dialogs, key).value).toBe("C");
+    header(true);
+    expect(labels()).toEqual(named);
+  });
+
+  it("Testo in colonne: un separatore solo, e «(nessuno)» non è il testo vuoto", async () => {
+    const state = fake();
+    const dialogs = mount(state);
+    dialogs.open({ id: "textToColumns", params: "{}" });
+    await settle();
+    const none = control<HTMLSelectElement>(dialogs, "textQualifier");
+    none.selectedIndex = 2;
+    none.dispatchEvent(new Event("change"));
+    const other = (text: string): void => {
+      const input = control<HTMLInputElement>(dialogs, "other");
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+      press(dialogs, "ok");
+    };
+    other("ab");
+    await settle();
+    expect(state.runs).toEqual([]);
+    expect(dialogs.current()!.textContent).toContain(t("grid.dialog.text_columns.other_one"));
+    other("|");
+    await settle();
+    expect(state.runs).toMatchObject([["data.textToColumns", { other: "|", textQualifier: "\u0000" }]]);
+  });
+
   it("Collegamento non riscrive la cella se il testo non è cambiato", async () => {
     const state = fake();
     state.answers["cell.get"] = { cell: "B2", text: "1,50 €", hyperlink: null };
