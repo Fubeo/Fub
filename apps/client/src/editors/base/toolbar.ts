@@ -277,12 +277,10 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     const plan = model.plan;
     if (!plan) return;
     const content = element("div", "base-filter");
-    const titleId = identifier("base-filter-title");
     const title = element("p", "base-pop-title", t("base.filter.title", { name: plan.view }));
-    title.id = titleId;
     const rowsBox = element("div", "base-filter-rows");
     const visualNote = element("p", "base-pop-note");
-    const addButton = textButton({ label: t("base.filter.add"), onPress: () => { mode = "visual"; draft = [...(draft ?? []), { subject: subjects(plan, [], true)[0] ?? "", op: "is", value: "" }]; drawRows(); syncSearch(); } });
+    const addButton = textButton({ label: t("base.filter.add"), onPress: () => { mode = "visual"; touched = true; draft = [...(draft ?? []), { subject: subjects(plan, [], true)[0] ?? "", op: "is", value: "" }]; drawRows(); syncSearch(); } });
     addButton.classList.add("base-filter-add");
     const searchTitle = element("label", "base-pop-title", t("base.filter.search"));
     const searchField = document.createElement("input");
@@ -326,7 +324,6 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     let stale = false;
     const opaque = isOpaque(plan.filters) || (draft === null && initialSearch === null);
     searchField.value = initialSearch ?? (draft ? nearestSearch(draft, typed) ?? "" : "");
-    const datalists: HTMLDataListElement[] = [];
 
     const conditionRow = (condition: VisualCondition, index: number): HTMLElement => {
       const row = element("div", "base-filter-row");
@@ -356,7 +353,6 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
         const list = document.createElement("datalist");
         list.id = identifier("base-filter-values");
         for (const each of suggestions) list.append(option(each));
-        datalists.push(list);
         value.setAttribute("list", list.id);
         row.append(list);
       }
@@ -394,7 +390,6 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       return row;
     };
     const drawRows = (): void => {
-      datalists.length = 0;
       rowsBox.replaceChildren(...(draft ?? []).map(conditionRow));
       addButton.hidden = opaque;
       showValueProblem();
@@ -654,7 +649,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     } catch (failure) {
       items = [{ label: t("base.new.templates_failed", { reason: errorText(failure, "specie") }), disabled: true }];
     }
-    if (!lifetime.closed && templateButton.isConnected) showContextMenu(templateButton, items, { label: t("base.new.template") });
+    if (!lifetime.closed && templateButton.isConnected) openMenu(templateButton, items, t("base.new.template"));
   };
 
   lifetime.listen(filterButton, "click", openFilter);
@@ -675,7 +670,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     search.value = "";
     actions.search();
   });
-  lifetime.listen(moreButton, "click", () => showContextMenu(moreButton, actions.more(), { label: t("base.tool.more") }));
+  lifetime.listen(moreButton, "click", () => openMenu(moreButton, actions.more(), t("base.tool.more")));
   // Il menu aperto da un pulsante della barra, se c'è: la superficie lo
   // chiude quando la vista cambia.
   let menuOpen = false;
@@ -744,6 +739,8 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       hiddenViews.unshift(tab.dataset.view!);
       labelMore();
     }
+    // Con la sola vista scelta non c'è niente da elencare.
+    moreTabs.hidden = hiddenViews.length === 0;
     return !overflowing();
   };
   // Se nemmeno la vista scelta e «Altre N viste» stanno accanto agli
