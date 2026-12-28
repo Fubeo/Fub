@@ -15,7 +15,7 @@ import type { CommandOutcome, CommandPlan } from "../host/contract";
 import { COMMANDS } from "../host/contract";
 import { api } from "../host/ipc";
 import { errorText } from "../host/errors";
-import { t } from "../i18n/strings";
+import { plural, t } from "../i18n/strings";
 import { NO_OPTIONS, type SearchOptionName, type SearchOptions } from "../rules/search-options";
 import { deliverOutcome, planLines } from "../ui/palette";
 import { paletteHost } from "../state/palette-host";
@@ -211,7 +211,17 @@ export function mountSearchTools(lifetime: Lifetime, host: SearchToolsHost): Sea
       preview.focus();
     });
     actions.append(apply, cancel);
-    plan.append(summary, list, actions);
+    plan.append(summary, list);
+    // La ricerca non guarda maiuscole e accenti, la sostituzione sì: chi vede
+    // meno note di quante ne ha trovate deve sapere perché.
+    const untouched = (args.docs as readonly string[]).filter((doc) => !found.docs.includes(doc)).length;
+    if (untouched > 0) {
+      const note = document.createElement("p");
+      note.className = "search-replace-note";
+      note.textContent = plural(untouched, "search.replace.untouched.one", "search.replace.untouched.many");
+      plan.append(note);
+    }
+    plan.append(actions);
     apply.focus();
   }
 
