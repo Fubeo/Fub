@@ -534,7 +534,7 @@ fn a_dirty_buffer_stops_it_because_the_model_is_the_one_of_the_file() {
 #[test]
 fn a_position_that_is_not_a_byte_offset_is_refused_before_the_write() {
     let mut host = with_task(None);
-    for at in [json!([-1]), json!([3.5]), json!([9999])] {
+    for at in [json!([]), json!([-1]), json!([3.5]), json!([9999])] {
         let err = invoke(
             &mut host,
             NOTES_TASK_TOGGLE,
@@ -546,6 +546,13 @@ fn a_position_that_is_not_a_byte_offset_is_refused_before_the_write() {
             matches!(err, PluginError::BadArgs(_)),
             "`at` = {at}: una posizione che non nomina un task si dice, non \
                  si arrotonda a quello vicino"
+        );
+        let PluginError::BadArgs(message) = err else {
+            unreachable!()
+        };
+        assert!(
+            matches!(message, Text::Message { .. }),
+            "`at` = {at}: la ragione si traduce"
         );
     }
     assert_eq!(

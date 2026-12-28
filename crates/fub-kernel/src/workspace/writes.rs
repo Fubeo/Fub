@@ -613,10 +613,16 @@ impl Workspace {
                 (id, Some(actual), Some(current))
             }
             None => {
+                // Il nome chiesto e quello con cui nascerebbe: uno scritto in
+                // un'altra forma Unicode è già preso prima dei ganci, non dopo.
                 if self.is_taken(&id) {
                     return Err(KernelError::AlreadyExists(id.to_string()));
                 }
-                (new_doc_id(id.as_str())?, None, None)
+                let born = new_doc_id(id.as_str())?;
+                if self.is_taken(&born) {
+                    return Err(KernelError::AlreadyExists(born.to_string()));
+                }
+                (born, None, None)
             }
         };
         let path = self.docs.vault.path_for(&id)?;

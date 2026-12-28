@@ -821,14 +821,31 @@ fn ensure_model_identity(requested: &DocId, returned: &DocId) -> Result<()> {
 
 /// L'estensione di un `DocId`, in minuscolo e senza il punto.
 pub(crate) fn extension_of(id: &DocId) -> Option<String> {
-    id.as_str()
-        .rsplit_once('.')
-        .map(|(_, ext)| ext.to_lowercase())
+    extension_in(id.as_str())
+}
+
+/// L'estensione dell'ultimo pezzo di un path, minuscola. Un nome che comincia
+/// col punto e non ne ha altri (`.md`, `.gitignore`) non ha estensione: è la
+/// stessa regola con cui l'anagrafe dà la specie a una voce, e due regole
+/// diverse facevano di `.md` una nota finché il vault non si riapriva.
+pub(crate) fn extension_in(path: &str) -> Option<String> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() => Some(ext.to_lowercase()),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_made_only_of_an_extension_has_none() {
+        assert_eq!(extension_of(&DocId::new("note/.md")), None);
+        assert_eq!(extension_of(&DocId::new("dir.d/LICENSE")), None);
+        assert_eq!(extension_of(&DocId::new("a.b/Nota.MD")), Some("md".into()));
+    }
 
     #[test]
     fn parse_rejects_a_model_for_a_different_document() {
