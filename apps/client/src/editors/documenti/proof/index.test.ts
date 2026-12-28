@@ -242,6 +242,17 @@ describe("il menu del correttore (T31)", () => {
     expect(b.notify).toHaveBeenCalledTimes(1);
     expect(b.notify.mock.calls[0]![0]).toContain("bancho");
   });
+
+  it("se il dizionario non si scrive, la parola torna segnata e si può riprovare", async () => {
+    const b = await ready([{ text: "Il bancho" }]);
+    const before = b.marks();
+    b.addWord.mockRejectedValueOnce(new Error("disco pieno"));
+    run(b.menuAt(40, 5), "proof.add_word");
+    expect(b.marks()).toEqual([]);
+    await settle();
+    expect(b.marks()).toEqual(before);
+    expect(ids(b.menuAt(40, 5))).toContain("proof.add_word");
+  });
 });
 
 describe("lo smontaggio (T31)", () => {
