@@ -713,7 +713,7 @@ fn a_deletion_refused_again_is_tried_again() {
     {
         let _writer = idx.writer.lock().unwrap();
         let mut pending = idx.pending.lock().unwrap();
-        assert!(pending.added.contains(&DocId::new("a.md")));
+        assert!(pending.touched.contains(&DocId::new("a.md")));
         // Simula un secondo rifiuto del lotto: la coda si svuota e l'id
         // rientra in `refused` per riprovare la cancellazione.
         let _ = std::mem::take(&mut *pending);
