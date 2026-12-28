@@ -179,7 +179,13 @@ const INK_OPS: ReadonlySet<unknown> = new Set([
 function touchedElsewhere(ops: readonly unknown[], own: Op): boolean {
   return ops.some((op) => op !== own && isRecord(op)
     && ((INK_OPS.has(op.op) && (op.op !== "add_strokes" || sameJson(op.layer, own.layer)))
-      || (own.layer !== "board" && JSON.stringify(op).includes(INK_KEY))));
+      || (own.layer !== "board" && namesInk(op))));
+}
+
+/** Se `value` porta da qualche parte la chiave dei tratti (il testo di una scheda può nominarla). */
+function namesInk(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(namesInk);
+  return isRecord(value) && Object.entries(value).some(([key, inner]) => key === INK_KEY || namesInk(inner));
 }
 
 /**
@@ -240,7 +246,7 @@ export function asUpdates(
       const isTaken = (stroke: unknown): stroke is Op & { id: string } =>
         isRecord(stroke) && typeof stroke.id === "string" && taken.has(stroke.id);
       const replaced = kept.filter(isTaken);
-      const above = touchedElsewhere(ops, op) ? null : inPlace(taken, replaced, drawnStrokes(layers, op.layer));
+      const above = replaced.length === 0 || touchedElsewhere(ops, op) ? null : inPlace(taken, replaced, drawnStrokes(layers, op.layer));
       if (above) {
         const changed = new Set(replaced.map((stroke) => stroke.id));
         for (const stroke of above) if (!changed.has(stroke.id)) restacked.add(strokeKey(op.layer, stroke.id));

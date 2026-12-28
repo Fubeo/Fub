@@ -110,6 +110,24 @@ describe("code-paste", () => {
     });
   });
 
+  it("aggiornando, il testo di un'altra scheda che nomina i tratti non cambia l'ordine sulla scheda", () => {
+    const own = (id: string) => stroke(id, { kind: "card", width: 240, height: 160 });
+    const source = JSON.stringify({
+      nodes: [{ id: "a", type: "text", x: 0, y: 0, width: 240, height: 160, text: "uno", "fub:ink": { v: 1, strokes: ["s1", "s2"].map(own) } }],
+      edges: [],
+    });
+    withCore(source, (core, doc) => {
+      const layer = core.inkLayers()[0]!.layer;
+      const update = asUpdates(doc, [
+        { op: "add_strokes", layer, strokes: [{ ...own("s1"), color: "#d55e00" }] },
+        { op: "add_card", node: { id: "n", type: "text", x: 400, y: 0, width: 240, height: 160, text: 'la chiave "fub:ink" del file' } },
+      ], core.inkLayers());
+      expect(core.check(update.ops as CanvasIntentOp[], 7n).ok).toBe(true);
+      const after = JSON.parse(written(source, update.ops)) as { nodes: Inked[] };
+      expect(after.nodes[0]!["fub:ink"].strokes.map((item) => `${item.id} ${item.color}`)).toEqual(["s1 #d55e00", "s2 #0072b2"]);
+    });
+  });
+
   it("aggiornando, una lista che cancella altri tratti dello stesso livello resta valida", () => {
     const source = stacked();
     withCore(source, (core, doc) => {
