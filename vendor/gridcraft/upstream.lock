@@ -55,6 +55,10 @@ sha256 = "sha256:3df2ff76b171ef432b311316f81d9e80ab3c7817c69e679f372bd6ba54bfc26
 path = "patches/0013-sostituire-una-sola-cella.patch"
 sha256 = "sha256:654e1a76626405a7224ac0650efeff75513bc1078d088e38e2f0d89273e763b8"
 
+[[patch]]
+path = "patches/0016-un-colore-di-altro-tipo.patch"
+sha256 = "sha256:e503f31e0b359c92513e5b08e5f721cb43a342001e1fb82669480912ef847d88"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -219,7 +223,7 @@ result = "sha256:f4d3cf077806f602ad7a73d000db9b0981b682254dd5e0b075db89fee605763
 [[file]]
 path = "crates/engine/src/cmd/format.rs"
 upstream = "sha256:0c0dd942091abd96fbfa761f0b77d0caa496cccc938b655f92f8db08ddb534e7"
-result = "sha256:238318e7d33aeb64c286d77ef84f42b5eec0a9d6c37d1c0ad5b45c6a74a97af8"
+result = "sha256:c025f8e92387806401035cf503da8bd187990c375259fca75d553eb45ad7d72f"
 
 [[file]]
 path = "crates/engine/src/cmd/formulas.rs"

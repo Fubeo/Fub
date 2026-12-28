@@ -259,8 +259,10 @@ describe("la patch di Formato celle", () => {
       top: { style: "None", color: "Auto" },
       left: { style: "Thick", color: "Auto" },
     });
-    // Cambiare soltanto la linea ridisegna i bordi già accesi.
-    expect(stylePatch(start, { ...start, line: "Double" }).borders).toEqual({ top: { style: "Double", color: "Auto" } });
+    // Cambiare soltanto lo stile o il colore ridisegna i bordi già accesi, e
+    // ne tiene l'altro.
+    expect(stylePatch(start, { ...start, line: "Double" }).borders).toEqual({ top: { style: "Double" } });
+    expect(stylePatch(start, { ...start, lineColor: { Rgb: 0xff0000 } }).borders).toEqual({ top: { color: { Rgb: 0xff0000 } } });
   });
 
   it("tiene apice e pedice nello stesso campo del modello", () => {
