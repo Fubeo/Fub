@@ -23,6 +23,7 @@ use fub_abi::event::{EventKind, EventMask};
 use fub_abi::model::{DocId, PropertyScalar, PropertyValue};
 
 mod mentions;
+mod strings;
 use fub_abi::options::source::PROSE;
 use fub_abi::query::{
     PropertyLinkPredicate, QueryClause, QueryExpr, QueryLiteral, QueryPredicate, TextField,
@@ -38,6 +39,7 @@ use fub_abi::traits::{
 use fub_abi::ui::{ActionRef, UiAction, UiKind, UiNode, ViewUpdate};
 use mentions::Prose;
 pub use mentions::{MentionCommands, MENTION_LINK};
+pub use strings::catalog;
 
 /// Id del provider (spazio dati/registrazione) e id della view che offre.
 pub const BACKLINKS_ID: &str = "fub.backlinks";
@@ -229,16 +231,25 @@ impl ViewProvider for BacklinksView {
         // mostrarsi vuota come se le avesse cercate o rotta come se fosse un
         // guasto.
         let outbound_unlinked = if crate::formats::understands(host, &active, PROSE) {
-            part(
-                OUTBOUND_UNLINKED,
-                OUTBOUND_UNLINKED_COUNT,
-                (|| {
-                    let (targets, _) = outgoing_result.clone()?;
-                    let linked = targets.into_iter().collect::<BTreeSet<_>>();
-                    outbound_unlinked_mentions(host, &active, &linked, &filter_result.clone()?)
-                        .map(|mentions| (mentions.len(), build_unlinked_view(&mentions)))
-                })(),
-            )
+            let found = (|| {
+                let (targets, _) = outgoing_result.clone()?;
+                let linked = targets.into_iter().collect::<BTreeSet<_>>();
+                outbound_unlinked_mentions(host, &active, &linked, &filter_result.clone()?)
+            })();
+            match found {
+                Ok(None) => section(
+                    OUTBOUND_UNLINKED,
+                    Text::key(OUTBOUND_UNLINKED),
+                    true,
+                    placeholder(MENTIONS_NOTE_TOO_LONG),
+                ),
+                Ok(Some(mentions)) => part(
+                    OUTBOUND_UNLINKED,
+                    OUTBOUND_UNLINKED_COUNT,
+                    Ok((mentions.len(), build_unlinked_view(&mentions))),
+                ),
+                Err(error) => part(OUTBOUND_UNLINKED, OUTBOUND_UNLINKED_COUNT, Err(error)),
+            }
         } else {
             section(
                 OUTBOUND_UNLINKED,
@@ -384,232 +395,6 @@ fn placeholder(key: &str) -> UiNode {
     UiNode::empty_state(Text::key(key))
 }
 
-/// Le stringhe del pannello backlink, nelle due lingue che questo repo scrive.
-///
-/// Il catalogo sta **qui e non nella shell** perché è di chi lo scrive: un
-/// plugin di terzi porterà il proprio nel proprio manifest, e la shell non deve
-/// conoscere le chiavi di nessuno. Le chiavi sono nude — la qualifica è il
-/// catalogo stesso, che appartiene a un componente solo.
-pub fn catalog() -> Vec<StringCatalog> {
-    crate::formats::speaking(vec![
-        StringCatalog::new("it")
-            .with(VIEW_TITLE, "Collegamenti")
-            .with(NO_ACTIVE_DOC, "Nessuna nota aperta.")
-            .with(INCOMING, "In entrata")
-            .with(PROPERTY_LINKS, "Dalle proprietà")
-            .with(PROPERTY_LINKS_COUNT, "Dalle proprietà · {count}")
-            .with(PROPERTY_LINK_KEYS, "Proprietà: {keys}")
-            .with(
-                EMPTY_PROPERTY_LINKS,
-                "Nessuna nota la nomina in una proprietà.",
-            )
-            .with(OUTGOING, "In uscita")
-            .with(UNLINKED, "Menzioni non collegate")
-            .with(OUTBOUND_UNLINKED, "Menzioni uscenti non collegate")
-            .with(
-                FILTER_STATE,
-                "Filtra le menzioni (come nella ricerca: tag:progetto, path:note/…)",
-            )
-            .with(FILTER_INVALID, "Il filtro non si legge dal carattere {at}.")
-            .with(
-                FILTER_INVALID_JSON,
-                "Il filtro JSON non si legge dal carattere {at}: {reason}",
-            )
-            .with(
-                MENTION_CHANGED,
-                "La menzione è cambiata: il pannello si aggiorna.",
-            )
-            .with(NOTE_CHANGED, "La nota è cambiata: il pannello si aggiorna.")
-            .with(EMPTY, "Nessun collegamento entrante.")
-            .with(EMPTY_OUTGOING, "Nessun collegamento uscente.")
-            .with(EMPTY_UNLINKED, "Nessuna menzione non collegata.")
-            .with(FAILED, "Impossibile caricare questa sezione.")
-            .with(
-                MENTIONS_NEED_SEARCH,
-                "Le menzioni si cercano nel testo delle note: serve la ricerca, che \
-                 in questo vault non è attiva.",
-            )
-            .with(
-                MENTIONS_ONLY_IN_NOTES,
-                "Le menzioni uscenti si cercano nel testo di una nota: questo \
-                 documento non è una nota, quindi non ne ha.",
-            )
-            .with(CONVERT_LABEL, "Collega")
-            .with(INCOMING_COUNT, "In entrata · {count}")
-            .with(OUTGOING_COUNT, "In uscita · {count}")
-            .with(UNLINKED_COUNT, "Menzioni non collegate · {count}")
-            .with(
-                OUTBOUND_UNLINKED_COUNT,
-                "Menzioni uscenti non collegate · {count}",
-            )
-            .with(FILTER_SECTION, "Filtro avanzato")
-            .with(STATUS_TITLE, "Collegamenti entranti")
-            .with(STATUS_COUNT, "In entrata: {count}")
-            .with(format!("{MENTION_LINK}.title"), "Collega la menzione")
-            .with(
-                format!("{MENTION_LINK}.desc"),
-                "Trasforma una menzione non collegata in un collegamento alla nota, \
-                 se il testo è ancora quello letto e non è già un collegamento o \
-                 codice.",
-            )
-            .with(format!("{MENTION_LINK}.doc.title"), "Nota")
-            .with(
-                format!("{MENTION_LINK}.doc.desc"),
-                "La nota che contiene la menzione.",
-            )
-            .with(format!("{MENTION_LINK}.target.title"), "Bersaglio")
-            .with(
-                format!("{MENTION_LINK}.target.desc"),
-                "La nota a cui porta il collegamento.",
-            )
-            .with(format!("{MENTION_LINK}.mention.title"), "Menzione")
-            .with(
-                format!("{MENTION_LINK}.mention.desc"),
-                "Le parole da collegare, come sono scritte.",
-            )
-            .with(format!("{MENTION_LINK}.start.title"), "Inizio")
-            .with(
-                format!("{MENTION_LINK}.start.desc"),
-                "Dove comincia la menzione, in byte.",
-            )
-            .with(format!("{MENTION_LINK}.end.title"), "Fine")
-            .with(
-                format!("{MENTION_LINK}.end.desc"),
-                "Dove finisce la menzione, in byte.",
-            )
-            .with(format!("{MENTION_LINK}.revision.title"), "Revisione")
-            .with(
-                format!("{MENTION_LINK}.revision.desc"),
-                "La revisione della nota che è stata letta.",
-            )
-            .with(mentions::N_LINKED, "Collegata «{mention}» in {doc}")
-            .with(mentions::P_LINK, "Collegherebbe «{mention}» in {doc}")
-            .with(mentions::U_LINK, "il collegamento di «{mention}» in {doc}")
-            .with(
-                mentions::E_CHANGED,
-                "{doc} è cambiata da quando è stata letta: non ho collegato niente. Il \
-                 pannello si aggiorna.",
-            )
-            .with(
-                mentions::E_NOT_A_MENTION,
-                "«{mention}» lì non è più una menzione da collegare (è già un \
-                 collegamento, o sta nel codice): non ho collegato niente.",
-            )
-            .with(
-                mentions::E_ARGS,
-                "Per collegare una menzione servono la nota, il bersaglio, le parole, \
-                 dove stanno e la revisione letta.",
-            ),
-        StringCatalog::new("en")
-            .with(STATUS_TITLE, "Incoming links")
-            .with(STATUS_COUNT, "Incoming: {count}")
-            .with(VIEW_TITLE, "Links")
-            .with(NO_ACTIVE_DOC, "No note open.")
-            .with(INCOMING, "Incoming")
-            .with(PROPERTY_LINKS, "From properties")
-            .with(PROPERTY_LINKS_COUNT, "From properties · {count}")
-            .with(PROPERTY_LINK_KEYS, "Properties: {keys}")
-            .with(EMPTY_PROPERTY_LINKS, "No note names it in a property.")
-            .with(OUTGOING, "Outgoing")
-            .with(UNLINKED, "Unlinked mentions")
-            .with(OUTBOUND_UNLINKED, "Outgoing unlinked mentions")
-            .with(
-                FILTER_STATE,
-                "Filter mentions (as in search: tag:project, path:notes/…)",
-            )
-            .with(
-                FILTER_INVALID,
-                "The filter cannot be read from character {at}.",
-            )
-            .with(
-                FILTER_INVALID_JSON,
-                "The JSON filter cannot be read from character {at}: {reason}",
-            )
-            .with(
-                MENTION_CHANGED,
-                "The mention changed: the panel is refreshing.",
-            )
-            .with(NOTE_CHANGED, "The note changed: the panel is refreshing.")
-            .with(EMPTY, "No backlinks.")
-            .with(EMPTY_OUTGOING, "No outgoing links.")
-            .with(EMPTY_UNLINKED, "No unlinked mentions.")
-            .with(FAILED, "Could not load this section.")
-            .with(
-                MENTIONS_NEED_SEARCH,
-                "Mentions are found in the notes' text: this needs search, which is \
-                 not active in this vault.",
-            )
-            .with(
-                MENTIONS_ONLY_IN_NOTES,
-                "Outgoing mentions are found in the text of a note: this document \
-                 is not a note, so it has none.",
-            )
-            .with(CONVERT_LABEL, "Link")
-            .with(INCOMING_COUNT, "Incoming · {count}")
-            .with(OUTGOING_COUNT, "Outgoing · {count}")
-            .with(UNLINKED_COUNT, "Unlinked mentions · {count}")
-            .with(
-                OUTBOUND_UNLINKED_COUNT,
-                "Outgoing unlinked mentions · {count}",
-            )
-            .with(FILTER_SECTION, "Advanced filter")
-            .with(format!("{MENTION_LINK}.title"), "Link the mention")
-            .with(
-                format!("{MENTION_LINK}.desc"),
-                "Turns an unlinked mention into a link to the note, if the text \
-                 is still the one that was read and is not already a link or code.",
-            )
-            .with(format!("{MENTION_LINK}.doc.title"), "Note")
-            .with(
-                format!("{MENTION_LINK}.doc.desc"),
-                "The note that holds the mention.",
-            )
-            .with(format!("{MENTION_LINK}.target.title"), "Target")
-            .with(
-                format!("{MENTION_LINK}.target.desc"),
-                "The note the link points to.",
-            )
-            .with(format!("{MENTION_LINK}.mention.title"), "Mention")
-            .with(
-                format!("{MENTION_LINK}.mention.desc"),
-                "The words to link, as written.",
-            )
-            .with(format!("{MENTION_LINK}.start.title"), "Start")
-            .with(
-                format!("{MENTION_LINK}.start.desc"),
-                "Where the mention starts, in bytes.",
-            )
-            .with(format!("{MENTION_LINK}.end.title"), "End")
-            .with(
-                format!("{MENTION_LINK}.end.desc"),
-                "Where the mention ends, in bytes.",
-            )
-            .with(format!("{MENTION_LINK}.revision.title"), "Revision")
-            .with(
-                format!("{MENTION_LINK}.revision.desc"),
-                "The revision of the note that was read.",
-            )
-            .with(mentions::N_LINKED, "Linked “{mention}” in {doc}")
-            .with(mentions::P_LINK, "Would link “{mention}” in {doc}")
-            .with(mentions::U_LINK, "linking “{mention}” in {doc}")
-            .with(
-                mentions::E_CHANGED,
-                "{doc} changed since it was read: nothing was linked. The panel is \
-                 refreshing.",
-            )
-            .with(
-                mentions::E_NOT_A_MENTION,
-                "“{mention}” is no longer an unlinked mention there (it is already \
-                 a link, or it sits in code): nothing was linked.",
-            )
-            .with(
-                mentions::E_ARGS,
-                "To link a mention, Fub needs the note, the target, the words, \
-                 where they are and the revision that was read.",
-            ),
-    ])
-}
-
 /// Il titolo del pannello: si vede sempre, anche quando il pannello è vuoto.
 const VIEW_TITLE: &str = "view_title";
 /// Nessuna nota aperta: non è un errore, è uno stato.
@@ -639,6 +424,7 @@ const MENTIONS_NEED_SEARCH: &str = "mentions_need_search";
 /// Le menzioni uscenti di un documento che non è prosa: non ce ne sono, e non
 /// è un guasto.
 const MENTIONS_ONLY_IN_NOTES: &str = "mentions_only_in_notes";
+const MENTIONS_NOTE_TOO_LONG: &str = "mentions_note_too_long";
 const CONVERT_LABEL: &str = "convert_label";
 const FILTER_INVALID: &str = "filter_invalid";
 const FILTER_INVALID_JSON: &str = "filter_invalid_json";
@@ -1190,23 +976,21 @@ fn unlinked_mentions(
 /// candidati passa dall'indice e ha un limite di 200 note. Chi la chiama ha
 /// già escluso i documenti che non sono prosa (`MENTIONS_ONLY_IN_NOTES`); il
 /// controllo qui resta perché leggere i byte di un .docx come testo è un
-/// errore, non una risposta.
+/// errore, non una risposta. `None` se la nota è troppo lunga per cercarci.
 fn outbound_unlinked_mentions(
     host: &dyn ReadApi,
     active: &DocId,
     linked: &BTreeSet<DocId>,
     filter: &QueryExpr,
-) -> Result<Vec<UnlinkedMention>, PluginError> {
+) -> Result<Option<Vec<UnlinkedMention>>, PluginError> {
     // Le menzioni sono parole in prosa: una nota che non è prosa non ne ha.
     if !crate::formats::understands(host, active, PROSE) {
-        return Ok(Vec::new());
+        return Ok(Some(Vec::new()));
     }
     let base = host.document_revision(active)?;
     let source = host.read_document(active)?;
     if source.len() > MAX_MENTION_BYTES {
-        return Err(PluginError::BadArgs(
-            "active document exceeds 256 KiB".into(),
-        ));
+        return Ok(None);
     }
     let model = host.read_model(active)?;
     if host.document_revision(active)? != base {
@@ -1269,7 +1053,7 @@ fn outbound_unlinked_mentions(
                     end,
                 });
                 if rows.len() == PAGE_SIZE as usize {
-                    return Ok(rows);
+                    return Ok(Some(rows));
                 }
             }
         }
@@ -1277,7 +1061,7 @@ fn outbound_unlinked_mentions(
             break;
         }
     }
-    Ok(rows)
+    Ok(Some(rows))
 }
 
 /// Gli alias di una candidata come li dà [`Frontmatter::aliases`], letti dalle
@@ -1777,6 +1561,31 @@ mod tests {
         );
         assert_eq!(readable("[[Nota#^blocco]]"), "Nota › blocco");
         assert_eq!(readable("aperto [[ma non chiuso"), "aperto [[ma non chiuso");
+    }
+
+    /// Una nota aperta troppo lunga dice perché non ha menzioni uscenti: la
+    /// sezione non è rotta, e le altre restano.
+    #[test]
+    fn a_note_that_is_too_long_says_why_it_has_no_outgoing_mentions() {
+        let long = format!(
+            "parla di Altra\n{}",
+            "parola ".repeat(MAX_MENTION_BYTES / 7)
+        );
+        let host = MemoryHost::new()
+            .with_document("Lunga.md", &long)
+            .with_document("Altra.md", "ciao\n");
+        host.set_active(Some("Lunga.md"));
+
+        let tree = BacklinksView.render_view(&instance(), &host).unwrap();
+        let outbound = tree
+            .children()
+            .into_iter()
+            .find(|child| child.key.as_deref() == Some(OUTBOUND_UNLINKED))
+            .expect("the outgoing mentions section is there");
+        assert!(
+            matches!(&outbound.children()[0].kind, UiKind::EmptyState { title, .. } if *title == Text::key(MENTIONS_NOTE_TOO_LONG)),
+            "{outbound:?}"
+        );
     }
 
     /// IMP-116: con un .docx aperto la sezione delle menzioni uscenti leggeva i

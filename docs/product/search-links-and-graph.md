@@ -154,7 +154,8 @@ in un tag, in una formula, in un commento (`%%…%%`), nell'id di un blocco
 (`^riunione`), nel frontmatter o subito dopo una `[` o una `\`; disegni, fogli e documenti non ne
 offrono, e la sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più
 di 32 nomi fra il suo e gli alias, si salta da sola e le altre restano; della
-nota aperta si cercano i primi 32, il suo compreso. La converte
+nota aperta si cercano i primi 32, il suo compreso, e se è lei a passare i
+256 KiB la sezione delle uscenti dice che è troppo lunga. La converte
 `mention.link`: rilegge la nota alla revisione e allo span dichiarati, rifiuta
 se il testo è cambiato o non è più una menzione, e si annulla in un passo con
 «Annulla l'ultima operazione». Il riferimento scritto è il più corto che la
