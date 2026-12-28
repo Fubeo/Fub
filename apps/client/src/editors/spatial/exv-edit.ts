@@ -24,12 +24,12 @@ import {
   deleteEls,
   EXV_BINDS,
   EXV_BOX,
+  fitFree,
   fitText,
   freeArrows,
   hitEl,
   ink,
   innerOf,
-  measure,
   newElement,
   newId,
   r2,
@@ -116,6 +116,9 @@ export interface ExvEditor {
   pointerDown(event: PointerEvent): boolean;
   /** Un tasto in Modifica (Canc, Esc, Ctrl Z, Ctrl A): `true` se l'ha usato. */
   keyDown(event: KeyboardEvent): boolean;
+  /** I tasti non arrivano più qui (rilasciati altrove, finestra lasciata): la
+   *  barra spaziatrice non è più premuta. */
+  releaseKeys(): void;
   /** La sovrapposizione in coordinate dello schermo. */
   overlayHtml(): string;
   /** Gli elementi che la gomma sta per togliere, disegnati spenti. */
@@ -999,7 +1002,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       if (e.type === "text") {
         const c = typeof e["containerId"] === "string" ? m.get(e["containerId"]) : undefined;
         if (c) fitText(c, e);
-        else [e.width, e.height] = measure(String(e["originalText"] ?? e["text"] ?? ""), num(e["fontSize"], 20), e["fontFamily"]);
+        else fitFree(e);
       }
       ch.push(e);
     }
@@ -1029,14 +1032,18 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   type Side = "left" | "right" | "hc" | "top" | "bottom" | "vc";
   const align = (side: Side): void => {
     const m = by();
-    const S = selEls(m);
+    const chosen = selEls(m);
+    // Ciò che una cornice o una forma scelta porta con sé si muove con lei: non
+    // si allinea anche per conto suo.
+    const carried = new Set(chosen.flatMap((q) => [...moveSet([q.id])].filter((id) => id !== q.id)));
+    const S = chosen.filter((q) => !carried.has(q.id));
     const units = new Map<string, ExvElement[]>();
     for (const q of S) {
       const g = (Array.isArray(q["groupIds"]) ? (q["groupIds"] as string[]) : []).slice(-1)[0] ?? q.id;
       units.set(g, [...(units.get(g) ?? []), q]);
     }
     const B = exvBounds(S);
-    if (units.size < 2 || !B || anyLocked(S)) return;
+    if (units.size < 2 || !B || anyLocked(chosen)) return;
     const ch: ExvElement[] = [];
     for (const U of units.values()) {
       const b = exvBounds(U)!;
@@ -1052,7 +1059,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     }
     if (!ch.length) return;
     const re = rebind(scene()!, m, new Set(ch.map((q) => q.id))).map((k) => m.get(k));
-    commit(t("exv.act.align", { what: whatOf(S, m) }), [...ch, ...re]);
+    commit(t("exv.act.align", { what: whatOf(chosen, m) }), [...ch, ...re]);
   };
   const nudge = (dx: number, dy: number): void => {
     const m = by();
@@ -1195,7 +1202,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
           if (c) {
             fitText(c, q);
             touched.add(c);
-          } else [q.width, q.height] = measure(String(q["originalText"] ?? q["text"] ?? ""), num(q["fontSize"], 20), q["fontFamily"]);
+          } else fitFree(q);
         }
       }
       if (!touched.size) {
@@ -1256,10 +1263,6 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       return true;
     },
     keyDown(event) {
-      if (event.type === "keyup") {
-        if (event.key === " ") space = false;
-        return false;
-      }
       if (event.key === " " && !event.repeat) space = true;
       if (io.mode() !== "draw") return false;
       const mod = event.ctrlKey || event.metaKey;
@@ -1329,6 +1332,9 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
         return true;
       }
       return false;
+    },
+    releaseKeys() {
+      space = false;
     },
     selectionBounds() {
       return exvBounds(selEls(by()));
