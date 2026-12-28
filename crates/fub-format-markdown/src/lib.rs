@@ -1090,6 +1090,29 @@ mod tests {
         );
     }
 
+    /// In un titolo sottolineato l'ancora sta in coda al testo, sopra la
+    /// sottolineatura.
+    #[test]
+    fn an_underlined_heading_reads_the_anchor_on_its_text() {
+        for (src, text, level) in [
+            ("Titolo ^mio\n===\n", "Titolo", 1),
+            ("Titolo ^mio\r\n---  \r\n", "Titolo", 2),
+            ("Due\nrighe ^mio\n===\n", "Due righe", 1),
+        ] {
+            let doc = parse(src);
+            let heading = &doc.outline[0];
+            assert_eq!((heading.text.as_str(), heading.level), (text, level));
+            assert_eq!(heading.explicit_anchor.as_deref(), Some("mio"));
+            assert_eq!(heading.slug, "mio");
+            let a = &doc.anchors[0];
+            assert_eq!(&src[a.marker.start..a.marker.end], "^mio");
+            assert_eq!(a.span, heading.span);
+        }
+        // Sulla sottolineatura non è un'ancora, e senza niente non c'è.
+        assert!(parse("Titolo\n===\n").anchors.is_empty());
+        assert!(parse("2^10\n===\n").anchors.is_empty());
+    }
+
     #[test]
     fn what_is_not_an_anchor_stays_text() {
         // Il caso che una regola ingenua avrebbe rovinato: un accento
