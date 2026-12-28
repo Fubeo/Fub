@@ -15,6 +15,7 @@
 //   come «Oggetto in tracciato»: un'unità non ha figli da aggiungere uno per
 //   uno. Una con parti o nomi che un'operazione non sa scrivere resta com'è.
 
+import { isNewId } from "../scene/ids";
 import { elementChildren, isSvgElement, pathOf, scopeOf, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
 import { elemToOut, type Elem } from "../scene/serialize";
 import { elemOf, nodeOf, Plan, type Arranged } from "./arrange";
@@ -92,6 +93,13 @@ function writable(elem: Elem, parent: ContainerNode): boolean {
   }
 }
 
+/// `elem` con un id nuovo dove ne ha uno, a ogni profondità. Nessuno rimanda
+/// a questi id: un attributo che lo facesse non è del formato.
+function withNewIds(elem: Elem, ids: NewIds): Elem {
+  const attrs = elem.attrs.id === undefined ? elem.attrs : { ...elem.attrs, id: ids.next("object") };
+  return elem.children === undefined ? { ...elem, attrs } : { ...elem, attrs, children: elem.children.map((child) => withNewIds(child, ids)) };
+}
+
 function nameContainer(model: DocumentModel, node: ContainerNode, name: string, ids: NewIds): Arranged {
   const old = elementChildren(node).find((child) => isSvgElement(child, "title"));
   const was = old === undefined ? null : elemOf(old);
@@ -102,7 +110,10 @@ function nameContainer(model: DocumentModel, node: ContainerNode, name: string, 
   // con i suoi attributi.
   if (old !== undefined) plan.ops.push({ op: "remove", target: old.facts.id ?? { path: pathOf(old), tag: "title" } });
   if (name !== "") {
-    const kept: Elem = { tag: "title", attrs: was?.attrs ?? {}, text: name };
+    let kept: Elem = { tag: "title", attrs: was?.attrs ?? {}, text: name };
+    // Un id di un altro programma che un'aggiunta non accetta si cambia.
+    const own = kept.attrs.id;
+    if (own !== undefined && !isNewId(own, "object")) kept = { ...kept, attrs: { ...kept.attrs, id: ids.next("object") } };
     plan.ops.push({ op: "add", parent: id, pos: { first: true }, elem: writable(kept, node) ? kept : { tag: "title", attrs: {}, text: name } });
   }
   return plan.finish([id]);
@@ -119,7 +130,10 @@ function nameLeaf(model: DocumentModel, node: ElementPart, name: string, ids: Ne
   else children[found.at] = { ...found.elem, text: name };
   const attrs: Record<string, string> = {};
   for (const [key, value] of Object.entries(elem.attrs)) if (key !== "id") attrs[key] = value;
-  const next: Elem = children.length === 0 ? { tag: elem.tag, attrs } : { tag: elem.tag, attrs, children };
+  // L'unità nuova si scrive prima di togliere la vecchia: gli id dentro di lei
+  // sono ancora presi, e ne ricevono di nuovi.
+  const inner = children.map((child) => withNewIds(child, ids));
+  const next: Elem = inner.length === 0 ? { tag: elem.tag, attrs } : { tag: elem.tag, attrs, children: inner };
   const plan = new Plan(model, ids);
   if (!replaceElem(plan, node, next)) return "foreign";
   return plan.finish([plan.idOf(node)]);
