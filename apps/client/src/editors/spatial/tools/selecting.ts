@@ -24,6 +24,7 @@
 
 import { parseInkBrush } from "../../../ink/brush";
 import { elementChildren, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
+import type { Op } from "../scene/ops";
 import { fubAttributes, nodeOf, Plan, type Arranged } from "./arrange";
 import type { NewIds } from "./edit";
 import type { SceneIndex, Unit } from "./hit";
@@ -149,7 +150,17 @@ export function flagOps(model: DocumentModel, nodes: readonly ElementPart[], fla
     plan.ops.push({ op: "set", id, attrs: flag === "locked" ? { "fub:locked": on ? "true" : null } : { display: on ? "none" : null } });
     keys.push(id);
   }
-  return plan.finish(keys);
+  const done = plan.finish(keys);
+  if (on) return done;
+  // Dentro un contenitore bloccato un id non si dà: ognuno riceve il suo
+  // quando tocca a lui, dopo lo sblocco di chi lo contiene.
+  const naming = new Map<string, Op>();
+  for (const op of done.ops) if (op.op === "ident" && op.id !== null) naming.set(op.id, op);
+  const ops = plan.ops.flatMap((op): Op[] => {
+    const name = op.op === "set" ? naming.get(op.id) : undefined;
+    return name === undefined ? [op] : [name, op];
+  });
+  return { ops, keys };
 }
 
 /// I nodi di `units`, per [`flagOps`].
