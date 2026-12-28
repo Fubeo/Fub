@@ -222,18 +222,18 @@ const PHRASES: &[Phrase] = &[
     ),
     (
         NORMALIZE_DESC,
-        "Sistema fine riga, spazi in coda e vecchie forme di attività ed evidenziazioni, con anteprima.",
-        "Line endings, trailing space, legacy task/highlight forms, with preview.",
+        "Rende uguali i fine riga e toglie gli spazi in coda, con anteprima.",
+        "Make line endings uniform and remove trailing spaces, with preview.",
     ),
     (
         CONVERT_TITLE,
-        "Converti la sintassi di altre app",
-        "Convert legacy syntax",
+        "Segna i collegamenti ad altre app",
+        "Mark links to other apps",
     ),
     (
         CONVERT_DESC,
-        "Porta i resti di Bear, Craft e Roam nelle forme del vault, con anteprima.",
-        "Bear/Craft/Roam remnants to vault equivalents, with preview.",
+        "Mette un segno accanto ai collegamenti di Bear e Craft, che nel vault non portano a niente. I collegamenti restano. Con anteprima.",
+        "Put a mark beside Bear and Craft links, which lead nowhere in the vault. The links stay. With preview.",
     ),
     (
         DEDUPE_TITLE,
@@ -299,19 +299,19 @@ const PHRASES: &[Phrase] = &[
     ),
     (
         CONVERT_PLAN,
-        "Note da convertire: {count} su {total}",
-        "Notes to convert: {count} of {total}",
+        "Note da segnare: {count} su {total}",
+        "Notes to mark: {count} of {total}",
     ),
-    (CONVERT_DONE, "Note convertite: {count}", "Notes converted: {count}"),
+    (CONVERT_DONE, "Note segnate: {count}", "Notes marked: {count}"),
     (
         CONVERT_DONE_PARTIAL,
-        "Note convertite: {count} · Non riuscite: {failed}",
-        "Notes converted: {count} · Failed: {failed}",
+        "Note segnate: {count} · Non riuscite: {failed}",
+        "Notes marked: {count} · Failed: {failed}",
     ),
     (
         CONVERT_UNDO,
-        "la conversione della sintassi di altre app · Note: {count}",
-        "converting other apps' syntax · Notes: {count}",
+        "i segni accanto ai collegamenti di altre app · Note: {count}",
+        "marking links to other apps · Notes: {count}",
     ),
     (
         DEDUPE_PLAN,
