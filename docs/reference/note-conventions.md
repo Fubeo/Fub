@@ -48,8 +48,8 @@ Il messaggio comincia con chi l'ha scritto e quando, poi `: ` e il testo:
 | `2026-11-08 17:40: testo` | nessuno | `2026-11-08 17:40` |
 | `testo` | nessuno | nessuna |
 
-L'autore va da `@` fino alla data o ai due punti; la data è `AAAA-MM-GG`, con
-` HH:MM` se c'è. Un messaggio che non segue nessuna di queste forme (scritto
+L'autore va da `@` fino alla data o ai primi due punti: una data più avanti è
+del testo. La data è `AAAA-MM-GG`, con ` HH:MM` se c'è. Un messaggio che non segue nessuna di queste forme (scritto
 a mano, o da un'app che non conosce la convenzione) è tutto testo, senza
 autore né data. Il file conserva i byte come sono: l'intestazione si legge,
 non si normalizza.

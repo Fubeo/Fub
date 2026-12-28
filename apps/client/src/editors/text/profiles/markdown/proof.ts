@@ -211,10 +211,13 @@ function segmentOf(
   declared: ReturnType<typeof inlineDelimiters>,
 ): ProseSegment | null {
   const doc = state.doc;
-  const brackets = bracketCuts(doc.sliceString(from, to), from);
+  const tree = treeCuts(state, from, to);
+  // Una parentesi scritta dentro il codice è codice: il segnaposto è uno.
+  const brackets = bracketCuts(doc.sliceString(from, to), from)
+    .filter((bracket) => !tree.some((cut) => cut.kind === "object" && cut.from < bracket.from && bracket.to <= cut.to));
   const base = [
     ...brackets,
-    ...treeCuts(state, from, to).filter((cut) => !brackets.some((bracket) => overlaps(cut, bracket))),
+    ...tree.filter((cut) => !brackets.some((bracket) => overlaps(cut, bracket))),
   ];
   base.sort((a, b) => a.from - b.from);
   // Il testo semplice fra un taglio dell'albero e l'altro.
@@ -429,7 +432,12 @@ export function markdownProof(options: MarkdownProofOptions): Extension {
                 (message) => {
                   if (message) options.notify?.(message);
                 },
-                (error: unknown) => options.notify?.(t("proof.add_word_failed", { word: text, reason: errorText(error, "specie") })),
+                (error: unknown) => {
+                  // Nel dizionario non c'è: il segno torna.
+                  ignored.delete(key);
+                  this.schedule(0);
+                  options.notify?.(t("proof.add_word_failed", { word: text, reason: errorText(error, "specie") }));
+                },
               );
             },
           });

@@ -111,6 +111,18 @@ describe("testo e numero, in riga", () => {
     const again = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
     expect([again.selectionStart, again.selectionEnd]).toEqual([0, 6]);
   });
+  it("un clic oltre la fine di una riga a capo mette il cursore in fondo a quella riga", () => {
+    const { view } = mount("---\nluogo: Torino\n---\nTesto");
+    // «Tor» sulla prima riga, «ino» sulla seconda.
+    const box = vi.spyOn(Range.prototype, "getBoundingClientRect").mockImplementation(function (this: Range) {
+      return new DOMRect((this.startOffset % 3) * 10, Math.floor(this.startOffset / 3) * 20, 10, 20);
+    });
+    valueOf(view, "luogo").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: 90, clientY: 10 }));
+    box.mockRestore();
+    const input = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+  });
+
   it("col puntatore: il valore diventa un campo, Invio scrive, un annullo lo rimette", () => {
     const { view } = mount("---\nluogo: Torino\n---\nTesto");
     valueOf(view, "luogo").click();
