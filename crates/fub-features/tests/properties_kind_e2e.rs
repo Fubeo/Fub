@@ -8,9 +8,11 @@
 use camino::Utf8PathBuf;
 use fub_abi::command::InvokeMode;
 use fub_abi::event::Actor;
+use fub_abi::settings::SettingValue;
 use fub_abi::traits::PluginManifest;
 use fub_features::{
-    PropertiesCommands, NOTES_PROPERTY_REMOVE, NOTES_PROPERTY_SET, PROPERTIES_ID, PROPERTY_TYPE_SET,
+    PropertiesCommands, NOTES_PROPERTY_REMOVE, NOTES_PROPERTY_SET, PROPERTIES_ID,
+    PROPERTY_KEY_RENAME, PROPERTY_TYPE_SET,
 };
 use fub_format_markdown::MarkdownProvider;
 use fub_kernel::{FormatRegistry, Workspace};
@@ -251,4 +253,83 @@ fn an_observed_object_is_never_replaced() {
     )
     .expect("tolta");
     assert!(!vault.read("n.md").contains("voce"));
+}
+
+/// I tipi delle proprietà dopo aver rinominato `tint` in `hue`, partendo da
+/// `types`; `wrote`: se una nota è cambiata.
+fn types_after_rename(vault: &Vault, types: &str, wrote: bool) -> serde_json::Value {
+    let mut ws = vault.open();
+    ws.set_setting("properties.types", SettingValue::Text(types.into()))
+        .unwrap();
+    let outcome = ws
+        .invoke_command(
+            PROPERTY_KEY_RENAME,
+            serde_json::json!({"old_key": "tint", "new_key": "hue"}),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .unwrap();
+    assert_eq!(outcome.undo.is_some(), wrote, "{outcome:?}");
+    let SettingValue::Text(raw) = ws.setting("properties.types").unwrap() else {
+        panic!("text setting")
+    };
+    serde_json::from_str(&raw).unwrap()
+}
+
+const TINT: &str =
+    r#"{"version":1,"types":{"tint":"select"},"options":{"tint":[{"name":"Rosso"}]}}"#;
+
+/// Una proprietà che nessuna nota può rinominare non lascia una chiave nuova
+/// nel registro dei tipi.
+#[test]
+fn a_rename_that_changes_no_note_leaves_the_types_alone() {
+    let vault = Vault::new();
+    let before: serde_json::Value = serde_json::from_str(TINT).unwrap();
+    assert_eq!(types_after_rename(&vault, TINT, false), before);
+    // La chiave nuova c'è già: la nota resta com'è.
+    vault.put("a.md", "---\ntint: Rosso\nhue: Blu\n---\n");
+    assert_eq!(types_after_rename(&vault, TINT, false), before);
+    assert_eq!(vault.read("a.md"), "---\ntint: Rosso\nhue: Blu\n---\n");
+}
+
+/// Lo stesso quando la nota cambia sotto, a comando già partito.
+#[test]
+fn a_rename_refused_while_writing_puts_the_types_back() {
+    let vault = Vault::new();
+    vault.put("a.md", "---\ntint: Rosso\n---\n");
+    let mut ws = vault.open();
+    ws.set_setting("properties.types", SettingValue::Text(TINT.into()))
+        .unwrap();
+    ws.set_before_write_hook(
+        PROPERTIES_ID,
+        Some(std::sync::Arc::new(|_, _| {
+            Err(fub_abi::PluginError::Conflict("altrove".into()))
+        })),
+    );
+    let outcome = ws
+        .invoke_command(
+            PROPERTY_KEY_RENAME,
+            serde_json::json!({"old_key": "tint", "new_key": "hue"}),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .unwrap();
+    assert!(outcome.partial.is_some() && outcome.undo.is_none());
+    assert_eq!(
+        ws.setting("properties.types").unwrap(),
+        SettingValue::Text(TINT.into())
+    );
+}
+
+/// Una chiave nuova che ha già lo stesso tipo, ma non le opzioni, le prende.
+#[test]
+fn a_renamed_key_brings_its_options_to_a_key_of_the_same_type() {
+    let vault = Vault::new();
+    vault.put("a.md", "---\ntint: Rosso\n---\n");
+    let types = types_after_rename(
+        &vault,
+        r#"{"version":1,"types":{"tint":"select","hue":"select"},"options":{"tint":[{"name":"Rosso"}]}}"#,
+        true,
+    );
+    assert_eq!(types["options"]["hue"], types["options"]["tint"]);
 }

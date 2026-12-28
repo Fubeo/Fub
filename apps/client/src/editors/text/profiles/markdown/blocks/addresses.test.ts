@@ -38,6 +38,15 @@ describe("«Copia il link al blocco»", () => {
     expect(link("- padre\n\n  - figlio", "- padre")).toEqual({ fragment: "^i00000", doc: "- padre ^i00000\n\n  - figlio" });
     expect(link("- padre ^p\n\n  - figlio", "- padre")).toEqual({ fragment: "^p", doc: null });
   });
+
+  it("di un titolo sottolineato scrive l'id sul testo, non sulla sottolineatura", () => {
+    for (const rule of ["===", "---", "===  "]) {
+      expect(link(`Titolo\n${rule}\n\nAltro`, "Titolo")).toEqual({ fragment: "^i00000", doc: `Titolo ^i00000\n${rule}\n\nAltro` });
+      expect(link(`Titolo ^t\n${rule}\n\nAltro`, "Titolo")).toEqual({ fragment: "^t", doc: null });
+    }
+    expect(link("Due\nrighe\n===", "Due")).toEqual({ fragment: "^i00000", doc: "Due\nrighe ^i00000\n===" });
+    expect(link("- Voce\n  ===\n  - figlia", "- Voce")).toEqual({ fragment: "^i00000", doc: "- Voce ^i00000\n  ===\n  - figlia" });
+  });
 });
 
 describe("«Trasforma in» con l'indirizzo", () => {

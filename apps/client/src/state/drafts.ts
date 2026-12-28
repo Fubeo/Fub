@@ -66,7 +66,8 @@ export function caseOf(d: DraftInfo): DraftCase {
 ///
 /// Le bozze del pacchetto (l'editor nuovo dei documenti, T21b) non sono un
 /// testo da rimettere in un buffer: le riapre la sessione del pacchetto quando
-/// il documento si apre, e qui non passano.
+/// il documento si apre, e se il documento non c'è più le offre
+/// `recreate-document.ts`. Qui non passano.
 export function toRecover(drafts: DraftInfo[]): DraftInfo[] {
   return drafts
     .filter((d) => !isPackageDraft(d) && d.text.trim() !== "" && caseOf(d) !== "superata")
@@ -76,7 +77,7 @@ export function toRecover(drafts: DraftInfo[]): DraftInfo[] {
 /// Una bozza del pacchetto: un documento, e la riga d'intestazione con la
 /// versione che l'host scrive prima del pacchetto in base64.
 const PACKAGE_DRAFT = new RegExp(`^${DRAFT_HEADER} \\d+\n`);
-function isPackageDraft(d: DraftInfo): boolean {
+export function isPackageDraft(d: DraftInfo): boolean {
   return /\.(docx|odt|rtf|doc|dot)$/i.test(d.doc) && PACKAGE_DRAFT.test(d.text);
 }
 

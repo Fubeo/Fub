@@ -150,7 +150,8 @@ file giusto con il testo canonico.
 Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei
 due versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o un alias, parola intera in prosa: non in un
 link, in un indirizzo scritto nudo (`https://…`, `www.…`, una mail), nel codice,
-in un tag, in una formula o nel frontmatter; disegni, fogli e documenti non ne
+in un tag, in una formula, in un commento (`%%…%%`), nell'id di un blocco
+(`^riunione`), nel frontmatter o subito dopo una `[` o una `\`; disegni, fogli e documenti non ne
 offrono, e la sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più
 di 32 nomi fra il suo e gli alias, si salta da sola e le altre restano; della
 nota aperta si cercano i primi 32, il suo compreso, e se è lei a passare i
@@ -194,12 +195,14 @@ aggiorna i `[[nota#titolo]]` che lo nominano, nella nota stessa
 (`[[#titolo]]`) e nelle altre. Si tocca un link solo se porta a quel titolo
 e col nome nuovo smetterebbe di portarci: un link a un omonimo in
 un'altra nota, o scritto con l'id esplicito del titolo, resta com'è. Il
-comando rifiuta un titolo con formattazione nel testo, un nome che un titolo
-precedente porta già e una rinomina che sposterebbe l'indirizzo di un omonimo
+comando rifiuta un titolo con formattazione nel testo, un nome che un altro
+titolo porta già, anche solo come id esplicito, e una rinomina che sposterebbe l'indirizzo di un omonimo
 (`titolo-1`). Un link Markdown con frammento (`Nota.md#titolo` fra parentesi,
 o solo `#Titolo%20due`) cambia nel modo in cui era scritto: uno slug diventa lo
 slug nuovo, un testo il testo nuovo con gli spazi in `%20`; una destinazione
-con escape o un link per riferimento restano com'erano. Anteprima, CAS e
+con escape o un link per riferimento restano com'erano. Nelle lavagne si
+aggiornano i link delle schede di testo e le schede che mostrano quella parte
+della nota. Anteprima, CAS e
 annulla funzionano come per `tag.rename`.
 
 ```mermaid

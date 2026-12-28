@@ -194,7 +194,8 @@ griglia scorre dentro la scheda.
 - **Aggiungi i colori usati** fa un campione per ogni colore degli oggetti
   scelti, o di tutto il disegno senza niente di scelto.
 - **Togli i non usati** elimina in un passo i campioni che nessun oggetto,
-  gruppo o altra risorsa usa; spento se sono usati tutti.
+  gruppo o altra risorsa usa; spento se sono usati tutti. Un campione che ha lo
+  stesso nome di uno usato resta.
 - **Librerie di campioni**: la finestra «Librerie di campioni» (Ctrl+/) elenca
   le librerie di base, mostra i campioni di quella scelta, col nome e il colore,
   e **Aggiungi tutti** o **Aggiungi quelli scelti** li copia nel disegno, come
@@ -249,7 +250,8 @@ finestra.
   colore» elenca i temi della libreria con i loro colori. «Salva tema dai colori
   scelti» prende il riempimento e il contorno della selezione (senza selezione il
   pulsante è spento, con la frase); un nome vuoto o già di un tema si dice sotto il
-  campo prima del motore. «Togli tema» toglie quello scelto. La libreria sta nelle
+  campo prima del motore. «Togli tema» toglie quello scelto. Se la lista non
+  arriva il pannello lo dice, con «Riprova». La libreria sta nelle
   preferenze del motore (`draw.motore`): salvare e togliere non cambiano il disegno,
   restano accesi anche su un disegno di sola lettura. «Aggiungi ai campioni» non c'è
   ancora: crea un gruppo di colori, e il formato non ne ha.

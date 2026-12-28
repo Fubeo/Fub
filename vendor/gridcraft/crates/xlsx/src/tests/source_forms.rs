@@ -434,3 +434,86 @@ fn a_drawing_and_its_charts_stay_as_the_file_had_them_while_their_objects_do() {
     assert!(!part(&out, "xl/charts/chart1.xml").contains("c:lang"));
     assert!(!part(&out, "xl/drawings/drawing1.xml").contains("fLocksWithSheet"));
 }
+
+/// A workbook with its own table style, whose formats sit among the conditional ones.
+fn with_table_style(table_style_info: &str) -> Vec<u8> {
+    let styles = r#"<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xr9="http://schemas.microsoft.com/office/spreadsheetml/2016/revision9"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="1"><xf/></cellXfs><dxfs count="3"><dxf><font><b/><color rgb="FF00AA11"/></font></dxf><dxf><font><color rgb="FF112233"/></font></dxf><dxf><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.79998168889431442"/><bgColor rgb="FFABCDEF"/></patternFill></fill><border><top style="thin"><color auto="1"/></top></border></dxf></dxfs><tableStyles count="2" defaultTableStyle="Aziendale &amp; blu" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Aziendale &amp; blu" pivot="0" count="3" xr9:uid="{0}"><tableStyleElement type="headerRow" dxfId="2"/><tableStyleElement type="firstRowStripe" size="2" dxfId="0"/><tableStyleElement type="lastColumn" dxfId="99"/></tableStyle><tableStyle name="Vuoto" table="0" count="0"/></tableStyles></styleSheet>"#;
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#;
+    let table = format!(
+        r#"<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="T" ref="A1:B2"><tableColumns count="2"><tableColumn id="1" name="a"/><tableColumn id="2" name="b"/></tableColumns>{table_style_info}</table>"#
+    );
+    super::minimal(
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>a</t></is></c><c r="B1" t="inlineStr"><is><t>b</t></is></c></row><row r="2"><c r="A2"><v>1</v></c></row></sheetData><conditionalFormatting sqref="D1"><cfRule type="expression" dxfId="1" priority="1"><formula>A2=1</formula></cfRule></conditionalFormatting><tableParts count="1"><tablePart r:id="rT"/></tableParts>"#,
+        &[("xl/styles.xml", styles), ("xl/tables/table1.xml", &table), ("xl/worksheets/_rels/sheet1.xml.rels", rels)],
+        r#"<Relationship Id="rS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+        "",
+    )
+}
+
+#[test]
+fn the_workbooks_own_table_styles_stay_with_their_formats() {
+    let (mut wb, _) = read_xlsx(&with_table_style(r#"<tableStyleInfo name="Aziendale &amp; blu" showRowStripes="1"/>"#)).unwrap();
+    // The formats are numbered again: one more rule comes before them.
+    let sheet = std::sync::Arc::make_mut(&mut wb.sheets[0]);
+    let mut rule = sheet.cond_formats[0].clone();
+    if let gridcraft_model::CfRule::Expression { style, .. } = &mut rule.rule {
+        style.font.italic = true;
+    }
+    sheet.cond_formats.push(rule);
+    for _ in 0..2 {
+        let out = write_xlsx(&wb).unwrap();
+        let styles = part(&out, "xl/styles.xml");
+        let root = crate::xml::parse(styles.as_bytes()).unwrap();
+        let list = root.child("tableStyles").unwrap();
+        assert_eq!((list.attr("count"), list.attr("defaultTableStyle")), (Some("2"), Some("Aziendale & blu")), "{styles}");
+        let own: Vec<_> = list.kids("tableStyle").collect();
+        assert_eq!((own[0].attr("name"), own[0].attr("pivot"), own[0].attr("count")), (Some("Aziendale & blu"), Some("0"), Some("2")));
+        assert_eq!((own[1].attr("name"), own[1].attr("table"), own[1].attr("count")), (Some("Vuoto"), Some("0"), Some("0")));
+        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
+        assert_eq!(root.child("dxfs").unwrap().attr_u32("count"), Some(dxfs.len() as u32));
+        let format = |i: usize| dxfs[own[0].children[i].attr_u32("dxfId").unwrap() as usize];
+        assert_eq!(own[0].children[0].attr("type"), Some("headerRow"));
+        let head = format(0);
+        assert_eq!(head.path(&["fill", "patternFill", "bgColor"]).unwrap().attr("rgb"), Some("FFABCDEF"));
+        assert_eq!(head.path(&["fill", "patternFill", "fgColor"]).unwrap().attr("tint"), Some("0.79998168889431442"));
+        assert_eq!((own[0].children[1].attr("type"), own[0].children[1].attr("size")), (Some("firstRowStripe"), Some("2")));
+        assert!(format(1).path(&["font", "b"]).is_some());
+        assert!(part(&out, "xl/tables/table1.xml").contains(r#"name="Aziendale &amp; blu""#));
+        // Saved and read again, nothing piles up.
+        let before = dxfs.len();
+        wb = read_xlsx(&out).unwrap().0;
+        let again = part(&write_xlsx(&wb).unwrap(), "xl/styles.xml");
+        assert_eq!(crate::xml::parse(again.as_bytes()).unwrap().child("dxfs").unwrap().kids("dxf").count(), before);
+    }
+}
+
+#[test]
+fn a_table_without_a_style_stays_without() {
+    let (wb, _) = read_xlsx(&with_table_style(r#"<tableStyleInfo showRowStripes="1"/>"#)).unwrap();
+    let out = write_xlsx(&wb).unwrap();
+    assert!(part(&out, "xl/tables/table1.xml").contains("<tableStyleInfo showFirstColumn"));
+    assert_eq!(read_xlsx(&out).unwrap().0.sheets[0].tables[0].style, "");
+}
+
+#[test]
+fn indexed_colours_keep_the_palette_of_the_file() {
+    let palette: String = (0..64).map(|i| format!(r#"<rgbColor rgb="00{i:02X}4080"/>"#)).collect();
+    let styles = format!(
+        r#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color indexed="12"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs><colors><indexedColors>{palette}</indexedColors><mruColors><color rgb="FF010203"/></mruColors></colors></styleSheet>"#
+    );
+    let file = super::minimal(
+        r#"<sheetData><row r="1"><c r="A1" s="1"><v>1</v></c></row></sheetData>"#,
+        &[("xl/styles.xml", &styles)],
+        r#"<Relationship Id="rS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+        "",
+    );
+    let color = |wb: &Workbook| {
+        let cell = gridcraft_core::CellRef::new(0, 0);
+        wb.styles.get(wb.sheets[0].cell(cell).unwrap().style).font.color
+    };
+    let (wb, _) = read_xlsx(&file).unwrap();
+    assert_eq!(color(&wb), gridcraft_model::Color::Rgb(0x0C4080));
+    let out = write_xlsx(&wb).unwrap();
+    assert_eq!(color(&read_xlsx(&out).unwrap().0), gridcraft_model::Color::Rgb(0x0C4080));
+    assert!(part(&out, "xl/styles.xml").contains(r#"<mruColors><color rgb="FF010203"/></mruColors>"#));
+}

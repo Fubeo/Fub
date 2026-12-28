@@ -192,12 +192,20 @@ export function configureRail(geometry: ShellGeometry): void {
 /// Nasconde o mostra icone, e lo ricorda sulla macchina come l'ordine.
 function setHiddenPanels(next: string[]): void {
   const previous = [...hiddenPanels];
+  const previousGeometry = geometryHidden;
+  const pending = [...next];
   hiddenPanels = next;
-  geometryHidden = [...next];
+  // Protegge la scelta finché la scrittura non finisce, poi lascia il passo
+  // alle impostazioni della macchina se nessun altro gesto l'ha sostituita.
+  geometryHidden = pending;
   arrangeRail();
-  void writeChrome(RAIL_HIDDEN, [...next]).catch((error: unknown) => {
+  void writeChrome(RAIL_HIDDEN, [...next]).then(() => {
+    if (geometryHidden !== pending) return;
+    chromeHidden = [...pending];
+    geometryHidden = null;
+  }, (error: unknown) => {
     hiddenPanels = previous;
-    geometryHidden = [...previous];
+    geometryHidden = previousGeometry;
     arrangeRail();
     notify(t("rail.hidden_failed", { reason: errorText(error) }), "guasto");
   });
@@ -206,21 +214,39 @@ function setHiddenPanels(next: string[]): void {
 /// Ordine e icone nascoste tornano quelli di partenza, e la macchina li
 /// dimentica: scrive liste vuote, che per `arrangeRail` vogliono dire «come nascono».
 function resetRail(): void {
-  const previous = { order: [...order], hidden: [...hiddenPanels] };
+  const previous = {
+    order: [...order],
+    hidden: [...hiddenPanels],
+    geometryOrder,
+    geometryHidden,
+  };
   order = [...defaultOrder];
   hiddenPanels = [];
-  geometryOrder = [...order];
-  geometryHidden = [];
+  const pendingOrder = [...order];
+  const pendingHidden: string[] = [];
+  geometryOrder = pendingOrder;
+  geometryHidden = pendingHidden;
   arrangeRail();
   const restore = (error: unknown): void => {
     order = previous.order;
     hiddenPanels = previous.hidden;
-    geometryOrder = [...order];
-    geometryHidden = [...hiddenPanels];
+    geometryOrder = previous.geometryOrder;
+    geometryHidden = previous.geometryHidden;
     arrangeRail();
     notify(t("rail.reset_failed", { reason: errorText(error) }), "guasto");
   };
-  void writeChrome(RAIL_ORDER, []).then(() => writeChrome(RAIL_HIDDEN, [])).catch(restore);
+  void writeChrome(RAIL_ORDER, [])
+    .then(() => writeChrome(RAIL_HIDDEN, []))
+    .then(() => {
+      if (geometryOrder === pendingOrder) {
+        chromeOrder = [];
+        geometryOrder = null;
+      }
+      if (geometryHidden === pendingHidden) {
+        chromeHidden = [];
+        geometryHidden = null;
+      }
+    }, restore);
 }
 
 /// C'è qualcosa da riportare indietro?
@@ -280,12 +306,18 @@ function movedOrder(id: string, target: string, side: "before" | "after"): strin
 /// scrittura fallisce torna quello di prima, e lo si dice.
 function commitOrder(next: string[]): void {
   const previous = [...order];
+  const previousGeometry = geometryOrder;
   order = next;
-  geometryOrder = [...order];
   arrangeRail();
-  void writeChrome(RAIL_ORDER, [...order]).catch((error: unknown) => {
+  const pending = [...order];
+  geometryOrder = pending;
+  void writeChrome(RAIL_ORDER, [...pending]).then(() => {
+    if (geometryOrder !== pending) return;
+    chromeOrder = [...pending];
+    geometryOrder = null;
+  }, (error: unknown) => {
     order = previous;
-    geometryOrder = [...previous];
+    geometryOrder = previousGeometry;
     arrangeRail();
     notify(t("rail.order_failed", { reason: errorText(error) }), "guasto");
   });

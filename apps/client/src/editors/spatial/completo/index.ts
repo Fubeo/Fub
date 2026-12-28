@@ -406,7 +406,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // sezione «Allinea» lo usa per i suoi pulsanti. Il primo clic porta la famiglia della voce
   // (chunk e preparazione), come la finestra di un comando; dopo un errore il clic la riprova.
   // Il comando parte solo da una famiglia pronta. Chiuso il Completo, non parte.
-  const eseguiPerId = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean } = {}): Promise<void> => {
+  const eseguiPerId = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean; readonly rifatto?: boolean } = {}): Promise<void> => {
     if (chiuso) return Promise.resolve();
     // Chi chiude sa del comando prima che l'indice e la famiglia arrivino.
     const partito = ctx.motore?.inViaggio?.parte();
@@ -432,7 +432,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const senza = opzioni.senzaFinestra === true ? { ...voce, finestra: false } : voce;
       // Una finestra aspetta la persona: chi chiude non aspetta lei.
       if (senza.finestra) partito?.();
-      await lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: conValori(voce, base, valori) } });
+      await lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: conValori(voce, base, valori) } }, opzioni.rifatto);
     }).finally(() => partito?.());
   };
   // L'ultima elaborazione andata (`object.pathfinder.*`, dalla sezione, dal menu o dai
@@ -496,7 +496,8 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       }),
     });
   };
-  const lancia = async (scelta: VoceIndice): Promise<void> => {
+  /// `rifatto`: «Applica ultimo effetto», che non chiede e non diventa lui l'ultimo.
+  const lancia = async (scelta: VoceIndice, rifatto = false): Promise<void> => {
     let voce = scelta;
     // «Modalità di disegno» (K6 T11): la voce senza modo apre la scelta; il comando parte col modo scelto.
     if (voce.id === "view.drawMode" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
@@ -525,7 +526,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     // già chiede prima se modificarlo (la sua finestra coi valori che ha, `effect.setParams`, su
     // ogni oggetto che lo ha nello stesso posto) o aggiungerne un altro (la finestra coi valori di
     // serie). Rifare l'ultimo effetto non chiede: rifà.
-    if (voce.fonte === "effetto" && voce.finestra && !rifacendo) {
+    if (voce.fonte === "effetto" && voce.finestra && !rifatto) {
       const esito = await chiama(dipendenze, "disegno.effect.list", {}, false).catch(() => null);
       const pile = esito === null || esito.refused !== null ? null : pileDaLettura(esito.reading);
       const prima = pile?.[0];
@@ -554,7 +555,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const coiPunti = (dipendenze.punti?.() ?? []).length > 0;
       const andata = await eseguiVoce(voce, dipendenze);
       if (andata && ripetibili.has(voce.id)) ultimaElaborazione = voce.id;
-      if (andata && voce.fonte === "effetto" && !voce.finestra && !rifacendo) ultimoEffetto = { id: voce.id, valori: {} };
+      if (andata && voce.fonte === "effetto" && !voce.finestra && !rifatto) ultimoEffetto = { id: voce.id, valori: {} };
       // Il segno del modo è quello che il motore ha accettato: un rifiuto non lo cambia (K6 T11).
       const modo = (voce.chiamata as { readonly valore?: { readonly mode?: unknown } }).valore?.mode;
       if (andata && voce.id === "view.drawMode" && (modo === "normal" || modo === "behind")) modoDiDisegno = modo;
@@ -692,17 +693,13 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (ultimaElaborazione !== null) void eseguiPerId(ultimaElaborazione, {}, { senzaFinestra: true });
     },
   });
-  let rifacendo = false;
   vociDelCompleto.set("effect.applyLast", {
     stato: () => (ultimoEffetto === null ? t("draw.disabled.no_last_effect") : null),
     esegui: () => {
       const ultimo = ultimoEffetto;
       if (ultimo === null) return;
       // Rifatto senza finestra: non è un effetto nuovo, e i suoi valori restano quelli.
-      rifacendo = true;
-      void eseguiPerId(ultimo.id, ultimo.valori, { senzaFinestra: true }).finally(() => {
-        rifacendo = false;
-      });
+      void eseguiPerId(ultimo.id, ultimo.valori, { senzaFinestra: true, rifatto: true });
     },
   });
   vociDelCompleto.set("effect.last", {
@@ -849,7 +846,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     if (partenza === undefined || ctx.motore === null) return null;
     const sessione = await ctx.motore.pronta(ATTESA_MOTORE_FILA_MS);
     if (ctx.life.closed || sessione === null) return null;
-    const esito = await sessione.comando({ id: partenza.lettura, selection: [...(opzioni.tasti?.selezione() ?? [])], value: {} }, { nonScrive: true });
+    const esito = await sessione.comando({ id: `disegno.${partenza.lettura}`, selection: [...(opzioni.tasti?.selezione() ?? [])], value: {} }, { nonScrive: true });
     if (esito === null || "kind" in esito || esito.reading === undefined || esito.reading === null) return null;
     return partenza.campi(esito.reading);
   };

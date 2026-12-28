@@ -320,12 +320,12 @@ export interface Options {
   /// ci sono i comandi `import.*` con le forme dell'host vero; senza, no.
   imports?: readonly FakeImportJob[];
   /** Explicit OS save simulation. Unconfigured fake cannot create files. */
-  saveArtifact?: (suggestedName: string, mediaType: string, bytes: readonly number[]) => Promise<SaveArtifactOutcome>;
+  saveArtifact?: (suggestedName: string, mediaType: string, bytes: Uint8Array) => Promise<SaveArtifactOutcome>;
   /// Chi serve le tessere della vista Mappa da un sito che la riga
   /// `map.tile-hosts` ammette. Il finto rifiuta da solo, come l'host, i siti
   /// che la riga non ha; senza questa porta un sito ammesso risponde `io`.
   mapTile?: (url: string, kind: "raster" | "vector") => Promise<ArrayBuffer>;
-  printArtifact?: (suggestedName: string, mediaType: string, bytes: readonly number[]) => Promise<PrintArtifactOutcome>;
+  printArtifact?: (suggestedName: string, mediaType: string, bytes: Uint8Array) => Promise<PrintArtifactOutcome>;
   /// Il sistema che riceve una voce del vault. Senza, la porta non è servita.
   revealInSystem?: (path: string, open: boolean) => Promise<RevealOutcome>;
   /// Le app Craft della macchina per «Apri con» (`doc` è `null` quando la

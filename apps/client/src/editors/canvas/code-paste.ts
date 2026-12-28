@@ -389,7 +389,7 @@ function movedInk(op: Op, dx: number, dy: number): Op {
  * ogni operazione che li nomina lo segue, nei soli campi di
  * `CARD_REFERENCES`. Per `draw` ed `erase_along` segue anche `on` (come
  * stringa o `on.card`), lasciando invariate le parole `"auto"` e `"board"`.
- * Un tratto libero che la radice ha già prende un id nuovo anche lui, e lo
+ * Un tratto che la radice o la sua scheda ha già prende un id nuovo anche lui, e lo
  * seguono le operazioni della lista che lo cancellano, spostano o ritoccano
  * dopo la sua nascita. Con `place` il blocco (le schede nate col loro posto e i
  * tratti liberi) si sposta come un Ctrl+V: le schede di quanto dice `place`,
@@ -417,22 +417,41 @@ export function asCopies(doc: CanvasDocument, ops: readonly unknown[], seed: big
   const fresh = freshIds(seed ^ 0x5eedc0de5eedc0den, taken);
   const renamed = new Map<string, string>();
   for (const id of clashing) if (!renamed.has(id)) renamed.set(id, fresh.next().value as string);
-  // I tratti liberi rinati: le operazioni dopo la loro nascita li seguono,
-  // quelle prima parlano dei tratti che la lavagna ha già.
-  const strokesReborn = new Map<string, string>();
+  // I tratti rinati, strato per strato (la lavagna o una sua scheda): le
+  // operazioni dopo la loro nascita li seguono, quelle prima parlano dei
+  // tratti che lo strato ha già. Una scheda copiata è uno strato nuovo.
+  const reborn = new Map<string, Map<string, string>>();
+  const rebornIn = (layer: unknown): Map<string, string> => {
+    const key = layer === "board" ? "board" : `node ${isRecord(layer) ? String(layer.node) : ""}`;
+    let found = reborn.get(key);
+    if (!found) reborn.set(key, found = new Map());
+    return found;
+  };
   const copies = ops.map((op) => {
     if (!isRecord(op)) return op;
     const copy = renamedOp(op, renamed);
-    if (STROKE_FOLLOWERS.has(copy.op) && copy.layer === "board" && Array.isArray(copy.ids)) {
-      return { ...copy, ids: copy.ids.map((id) => strokesReborn.get(id) ?? id) };
+    if (STROKE_FOLLOWERS.has(copy.op) && Array.isArray(copy.ids)) {
+      const followed = rebornIn(copy.layer);
+      const ids = copy.ids.map((id) => followed.get(id) ?? id);
+      // Portati in un altro strato, si seguono là.
+      if (copy.op === "move_strokes" && copy.to !== undefined && copy.to !== null) {
+        const there = rebornIn(copy.to);
+        for (const id of copy.ids) {
+          const fresh = followed.get(id);
+          if (fresh !== undefined) there.set(id, fresh);
+        }
+      }
+      return { ...copy, ids };
     }
-    if (copy.op === "add_strokes" && copy.layer === "board" && Array.isArray(copy.strokes)) {
+    if (copy.op === "add_strokes" && Array.isArray(copy.strokes)) {
+      const present = copy.layer === "board" ? board : layerStrokes(doc, copy.layer);
+      const followed = rebornIn(copy.layer);
       return {
         ...copy,
         strokes: copy.strokes.map((stroke) => {
-          if (!isRecord(stroke) || typeof stroke.id !== "string" || !board.has(stroke.id)) return stroke;
+          if (!isRecord(stroke) || typeof stroke.id !== "string" || !present.has(stroke.id)) return stroke;
           const id = fresh.next().value as string;
-          strokesReborn.set(stroke.id, id);
+          followed.set(stroke.id, id);
           return { ...stroke, id };
         }),
       };

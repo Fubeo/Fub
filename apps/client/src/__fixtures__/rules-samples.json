@@ -2430,6 +2430,36 @@
       "out": "device"
     },
     {
+      "path": "CON .md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "CON .md",
+      "naming": "new",
+      "out": "device"
+    },
+    {
+      "path": "com¹.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "com¹.md",
+      "naming": "new",
+      "out": "device"
+    },
+    {
+      "path": "conout$.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "conout$.md",
+      "naming": "new",
+      "out": "device"
+    },
+    {
       "path": "note?.md",
       "naming": "existing",
       "out": null
@@ -2676,6 +2706,26 @@
     },
     {
       "path": "NULL.md",
+      "naming": "new",
+      "out": null
+    },
+    {
+      "path": "CON a.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "CON a.md",
+      "naming": "new",
+      "out": null
+    },
+    {
+      "path": "conın$.md",
+      "naming": "existing",
+      "out": null
+    },
+    {
+      "path": "conın$.md",
       "naming": "new",
       "out": null
     },

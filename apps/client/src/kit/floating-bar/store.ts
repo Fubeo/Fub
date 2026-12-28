@@ -357,6 +357,7 @@ export function createFloatingBarStoreHub(storage: FloatingBarStoragePort): Floa
     // la revisione locale più recente vince (nessuna regressione).
     if (st.revision !== startRev) return;
     let changed = false;
+    let favApplied = false;
     if (rawBar !== null && rawBar !== undefined) {
       applyBarState(st, sanitizeSavedBar(rawBar, defTabs));
       changed = true;
@@ -368,9 +369,13 @@ export function createFloatingBarStoreHub(storage: FloatingBarStoragePort): Floa
       st.items = cleanFav.items;
       propagateFav(st);
       changed = true;
+      favApplied = true;
     }
     if (changed) {
       emit({ kind: "bar", key: st.key, favKey: st.favKey });
+    }
+    if (favApplied) {
+      emit({ kind: "fav", key: st.key, favKey: st.favKey });
     }
   };
 

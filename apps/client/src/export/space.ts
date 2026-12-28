@@ -69,6 +69,7 @@ import { displayPath, longDate } from "./sections/header-footer";
 import { SECTIONS, type ExportSection, type SectionContext } from "./sections/index";
 import { pageMarksOf } from "./sections/page";
 import { bookmarksOf as bookmarkList, pageListOf } from "./page-list";
+import { pageRangeOf } from "./page-range";
 import type { measureSheets } from "./probe";
 import type { PdfToWrite } from "./save";
 import { numberHeadings } from "./themes";
@@ -189,8 +190,10 @@ const ICONS: Readonly<Record<string, readonly string[]>> = {
   "export-goto": ["M19.5 12H5.25", "M11.25 6l-6 6 6 6"],
 };
 
-/// Il conto dei segnalibri del PDF: i titoli della nota impaginata.
-function bookmarksOf(result: SlicedResult): number {
+/// Il conto dei segnalibri del PDF: i titoli della nota impaginata, o nessuno
+/// se escono solo alcune delle `total` pagine (`exportFile`).
+function bookmarksOf(result: SlicedResult, range: ReadonlySet<number> | null, total: number | null): number {
+  if (range && total !== null) for (let page = 1; page <= total; page++) if (!range.has(page)) return 0;
   return result.boxes.filter((box) => box.kind === "heading").length;
 }
 
@@ -221,7 +224,8 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   let free = 1;
   let closed = false;
   let latest: SlicedResult | null = null;
-  const finals: ((result: SlicedResult) => void)[] = [];
+  let stalled = false;
+  const finals: ((result: SlicedResult | null) => void)[] = [];
   let readyTold = false;
   /// I blocchi lasciati fuori col clic sulla pagina (T76), per questa nota.
   const exclusions = new BlockExclusions();
@@ -486,9 +490,10 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
 
   function updateBand(result: SlicedResult, decor: PageDecor): void {
+    const pages = pageTotal(result, decor);
     band.update(profile, {
-      pages: pageTotal(result, decor),
-      bookmarks: profile.frontespizio.segnalibri ? bookmarksOf(result) : null,
+      pages,
+      bookmarks: profile.frontespizio.segnalibri ? bookmarksOf(result, pageRangeOf(profile.uscita.pagine), pages) : null,
       ms: result.workMs,
     });
   }
@@ -502,6 +507,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
 
   function onUpdate(result: SlicedResult): void {
+    stalled = false;
     latest = result;
     const decor = decorOf(result);
     pages.show(result, paginator.host, settings.layout, decor);
@@ -517,6 +523,8 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
 
   function onError(error: unknown): void {
+    stalled = true;
+    for (const resolve of finals.splice(0)) resolve(null);
     band.status(t("pdf_export.band.failed"));
     notify(t("pdf_export.failed", { reason: errorText(error) }), "guasto");
   }
@@ -598,8 +606,13 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   lifetime.add(() => fonts.dispose());
   loadFonts(profile);
 
-  function whenFinal(): Promise<SlicedResult> {
-    if (latest?.final) return Promise.resolve(latest);
+  function whenFinal(): Promise<SlicedResult | null> {
+    if (closed) return Promise.resolve(null);
+    // Guarda l'impaginatore, non `latest`: durante una nuova impaginazione
+    // `paginator.result` è nullo o non finale e chi aspetta prende i fogli nuovi.
+    const current = paginator.result;
+    if (current?.final) return Promise.resolve(current);
+    if (stalled) return Promise.resolve(null);
     return new Promise((resolve) => finals.push(resolve));
   }
 
@@ -630,6 +643,14 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     space.setProfile(next);
   }
 
+  /// Adotta `next` come base dopo un'azione asincrona senza perdere le
+  /// regolazioni fatte nel frattempo (tranne il nome).
+  function adoptKeeping(id: string, next: ExportProfile, was: ExportProfile): void {
+    base = next;
+    baseId = id;
+    space.setProfile(profile === was ? next : { ...profile, nome: next.nome });
+  }
+
   /// Un nome chiesto a chi esporta; `null` se rinuncia.
   async function askName(title: string, ok: string, value: string): Promise<string | null> {
     const name = await promptText({ title, label: t("pdf_export.profiles.name"), value, okLabel: ok });
@@ -645,69 +666,80 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
         else if (entry.profile) adopt(entry.id, entry.profile);
       },
       saveNew: () => void (async () => {
+        const id = baseId;
         const name = await askName(t("pdf_export.profiles.save_new.title"), t("pdf_export.profiles.save_ok"), t("pdf_export.profiles.new_name"));
         if (name === null || closed) return;
         try {
-          const next = { ...profile, nome: name };
-          const id = await store.save(null, next);
+          const was = profile;
+          const next = { ...was, nome: name };
+          const savedId = await store.save(null, next);
           if (closed) return;
-          adopt(id, next);
+          if (baseId === id) adoptKeeping(savedId, next, was);
           notify(t("pdf_export.profiles.saved", { name }), "info");
         } catch (error) {
           failed(error);
         }
       })(),
       saveOver: () => void (async () => {
-        if (baseId === "") return;
+        const id = baseId;
+        const from = base;
+        if (id === "") return;
+        const was = profile;
+        const next = { ...was, nome: from.nome };
         try {
-          const next = { ...profile, nome: base.nome };
-          await store.save(baseId, next);
+          await store.save(id, next);
           if (closed) return;
-          adopt(baseId, next);
+          if (baseId === id) adoptKeeping(id, next, was);
           notify(t("pdf_export.profiles.saved_over", { name: next.nome }), "info");
         } catch (error) {
           failed(error);
         }
       })(),
       copy: () => void (async () => {
-        if (baseId === "") return;
-        const name = await askName(t("pdf_export.profiles.copy.title"), t("pdf_export.profiles.copy_ok"), t("pdf_export.profiles.copy_name", { name: base.nome }));
+        const id = baseId;
+        const from = base;
+        if (id === "") return;
+        const name = await askName(t("pdf_export.profiles.copy.title"), t("pdf_export.profiles.copy_ok"), t("pdf_export.profiles.copy_name", { name: from.nome }));
         if (name === null || closed) return;
         try {
-          await store.copy(baseId, name);
+          await store.copy(id, name);
           notify(t("pdf_export.profiles.copied", { name }), "info");
         } catch (error) {
           failed(error);
         }
       })(),
       rename: () => void (async () => {
-        if (baseId === "") return;
-        const name = await askName(t("pdf_export.profiles.rename.title"), t("pdf_export.profiles.rename_ok"), base.nome);
+        const id = baseId;
+        const from = base;
+        if (id === "") return;
+        const name = await askName(t("pdf_export.profiles.rename.title"), t("pdf_export.profiles.rename_ok"), from.nome);
         if (name === null || closed) return;
         try {
-          await store.rename(baseId, name);
+          await store.rename(id, name);
           if (closed) return;
-          // Il nome cambia, le regolazioni di adesso restano come sono.
-          const renamed = { ...base, nome: name };
-          const changed = profile !== base;
-          base = renamed;
-          space.setProfile(changed ? { ...profile, nome: name } : renamed);
+          if (baseId === id) {
+            // Il nome cambia, le regolazioni di adesso restano come sono.
+            const renamed = { ...from, nome: name };
+            adoptKeeping(id, renamed, from);
+          }
           notify(t("pdf_export.profiles.renamed", { name }), "info");
         } catch (error) {
           failed(error);
         }
       })(),
       toggleDefault: (scope: "vault" | "type") => void (async () => {
+        const id = baseId;
+        const from = base;
         try {
           const shelf = await store.list(options.doc);
           const now = scope === "vault" ? (shelf.vaultDefault ?? "") : (shelf.typeDefault ?? null);
-          const on = now === baseId;
-          await store.setDefault(on ? "" : baseId, scope, options.doc);
+          const on = now === id;
+          await store.setDefault(on ? "" : id, scope, options.doc);
           if (closed) return;
           if (on && scope === "type") notify(t("pdf_export.profiles.default_off_type", { type: typeName }), "info");
-          else if (on || baseId === "") notify(t("pdf_export.profiles.default_off"), "info");
-          else if (scope === "vault") notify(t("pdf_export.profiles.default_set_vault", { name: base.nome }), "info");
-          else notify(t("pdf_export.profiles.default_set_type", { name: base.nome, type: typeName }), "info");
+          else if (on || id === "") notify(t("pdf_export.profiles.default_off"), "info");
+          else if (scope === "vault") notify(t("pdf_export.profiles.default_set_vault", { name: from.nome }), "info");
+          else notify(t("pdf_export.profiles.default_set_type", { name: from.nome, type: typeName }), "info");
         } catch (error) {
           failed(error);
         }
@@ -719,6 +751,10 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   async function printNow(): Promise<boolean> {
     const result = await whenFinal();
     if (closed) return false;
+    if (result === null) {
+      notify(t("pdf_export.band.failed"), "guasto");
+      return false;
+    }
     const printable = pages.printable();
     if (printable.length === 0 || result.pagination.pages.length === 0) {
       notify(t("errors.print.no_pages"), "guasto");
@@ -741,6 +777,10 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   async function pdfToWrite(themeFaces: readonly string[]): Promise<PdfToWrite | null> {
     const result = await whenFinal();
     if (closed) return null;
+    if (result === null) {
+      notify(t("pdf_export.band.failed"), "guasto");
+      return null;
+    }
     const { decor, headings } = sheetsDecorOf({ result, host: paginator.host, profile, layout: settings.layout, cover, measureToc });
     const sheets = pages.printable();
     if (sheets.length === 0 || result.pagination.pages.length === 0) {
@@ -838,6 +878,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     pages: pages.element,
     allPages: () => view === "tutte",
     page: () => paginator.host.querySelector<HTMLElement>(".print-page"),
+    idOf: (element, index) => content.idOf(element, index),
     exclusions,
     excludedChanged,
     openSection: (id) => space.openSection(id),
@@ -906,6 +947,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       toolbar.setZoom(pages.setView(next, free));
     },
     setProfile(next, change) {
+      if (closed) return;
       const before = profile;
       profile = next;
       previewing = null;
@@ -958,7 +1000,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     close() {
       if (closed) return;
       closed = true;
-      finals.length = 0;
+      for (const resolve of finals.splice(0)) resolve(null);
       lifetime.close();
       paginator.dispose();
       content.dispose();

@@ -93,3 +93,38 @@ fn a_new_note_is_born_in_the_chosen_folder_on_disk() {
     assert!(root.join("Note/Senza titolo 1.md").is_file());
     assert!(!root.join("Senza titolo.md").exists());
 }
+
+/// L'«Annulla» di un avviso rimasto sullo schermo vale per la sua operazione:
+/// se dopo ce n'è stata un'altra rifiuta, e quella resta com'è.
+#[test]
+fn undoing_from_a_notice_never_undoes_a_later_operation() {
+    let (_dir, root) = vault(&[("Uno/a.md", "a\n"), ("Due/b.md", "b\n")]);
+    let host = Host::new().with_watcher(Box::new(NoWatcher));
+    host.open(&root).unwrap();
+    host.wait_indexed(None).unwrap();
+    let trash = |folder: &str| {
+        host.invoke_user_command(
+            None,
+            "folder.trash",
+            serde_json::json!({ "folder": folder }),
+            InvokeMode::Apply,
+        )
+        .unwrap()
+        .undo
+        .expect("il cestino si annulla")
+        .steps
+    };
+    let first = trash("Uno");
+    let second = trash("Due");
+
+    let refused = host.check_last_operation(None, &first).unwrap_err();
+    assert!(
+        matches!(&refused, fub_abi::PluginError::Conflict(why) if !why.to_string().contains("vault.undo")),
+        "{refused:?}"
+    );
+    host.check_last_operation(None, &second).unwrap();
+    run(&host, "vault.undo", serde_json::Value::Null);
+    assert!(root.join("Due/b.md").exists());
+    // Disfatta l'altra, la prima è di nuovo l'ultima.
+    host.check_last_operation(None, &first).unwrap();
+}

@@ -319,8 +319,12 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
         // I valori che il motore non prende: la finestra dice la sua frase e resta aperta.
         if ("kind" in esito) return { anteprima: null, rifiuto: null, argomenti: esito.message };
         // OK manda il comando una volta sola: un passo della cronologia.
-        if (!anteprima) applicaEsito(esito, etichetta, dipendenze);
-        if (!anteprima && esito.refused === null && altro === undefined && voce.fonte === "effetto") dipendenze.effettoApplicato?.(voce, valori);
+        if (!anteprima) {
+          const andato = applicaEsito(esito, etichetta, dipendenze);
+          // Il disegno non l'ha preso: la finestra resta aperta coi suoi valori.
+          if (!andato && esito.refused === null) return { anteprima: null, rifiuto: "not_ready" };
+          if (andato && altro === undefined && voce.fonte === "effetto") dipendenze.effettoApplicato?.(voce, valori);
+        }
         return { anteprima: esito.preview, rifiuto: esito.refused };
       };
       // La finestra risolve quando si chiude (OK, Annulla o Esc): allora la voce è di nuovo libera.

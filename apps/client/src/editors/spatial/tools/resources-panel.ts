@@ -266,7 +266,12 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
     const giro = m.giro;
     m.fine = null;
     m.giro = null;
-    fine?.();
+    // Una sezione che non si chiude bene non ferma le altre né il suo giro.
+    try {
+      fine?.();
+    } catch (error) {
+      console.error(`sezione «${m.sezione.id}»: la chiusura non riesce`, error);
+    }
     giro?.close();
   }
 
@@ -305,9 +310,21 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       m.fine = typeof fine === "function" ? fine : null;
     } catch {
       chiudi(m);
+      m.corpo.replaceChildren();
       m.errore.textContent = t("draw.resources.failed");
       m.errore.hidden = false;
       m.riprova.hidden = false;
+    }
+  }
+
+  /// Vero se la selezione vuole la sezione. Una che non sa rispondere resta
+  /// fuori, senza fermare le altre.
+  function voluta(sezione: Sezione, sel: ReturnType<OpzioniSezioniList["selezione"]>): boolean {
+    try {
+      return sezione.quando?.(sel) ?? true;
+    } catch (error) {
+      console.error(`sezione «${sezione.id}»: non dice se serve`, error);
+      return false;
     }
   }
 
@@ -316,7 +333,7 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
   function rifai(): void {
     if (closed) return;
     const sel = opzioni.selezione();
-    const visibili = opzioni.elenco().filter((sezione) => sezione.quando?.(sel) ?? true);
+    const visibili = opzioni.elenco().filter((sezione) => voluta(sezione, sel));
     // Una sezione montata che non è più fra le visibili (la selezione non la
     // vuole più) si smonta; le altre si rifanno. Le sezioni si cercano per
     // oggetto, non per id: un id di famiglia può coincidere con quello di
@@ -375,7 +392,7 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
     aggiorna: pianifica,
     porta(id) {
       const m = [...montate.values()].find((each) => each.sezione.id === id);
-      if (m === undefined) return false;
+      if (m === undefined || m.root.hidden) return false;
       m.toggle.setAttribute("aria-expanded", "true");
       m.body.hidden = false;
       m.root.scrollIntoView?.({ block: "nearest" });

@@ -213,7 +213,9 @@ Le formule si ricalcolano come in Excel, con il motore di GridCraft
   matrice o che versa in altre celle, un riferimento circolare) tiene il
   valore del file ed è segnata come non aggiornata, con ogni formula che la
   legge; una formula salvata senza valore che il motore non sa calcolare resta
-  vuota, e l'avviso lo dice;
+  vuota, e l'avviso lo dice. Un comando che ricalcola tutta la cartella (una
+  riga inserita, un ordinamento) lascia quei valori come sono; se cambia una
+  cella che la formula legge, dopo un comando la formula dà il suo errore;
 - **con il calcolo manuale** della cartella niente si ricalcola, come in
   Excel: le formule toccate restano segnate.
 
@@ -293,8 +295,9 @@ tutto)» e una casella per valore col numero delle righe, «Cancella filtro» e
 «Fatto». Il filtro si applica mentre si spunta: più clic ravvicinati fanno un
 comando solo, e un passo solo di Annulla; ordinare manda prima le spunte in
 attesa. Se la cella attiva finisce in una riga nascosta, la selezione passa
-sull'intestazione. In sola lettura il riquadro mostra i valori con caselle e
-Ordina spenti.
+sull'intestazione. Una colonna filtrata con un criterio (maggiore di, i primi
+dieci, un colore) ha spuntati soltanto i valori che lo passano. In sola
+lettura il riquadro mostra i valori con caselle e Ordina spenti.
 
 «Filtro» nel vassoio accende il filtro se manca; se c'è e la cella attiva gli
 sta dentro apre il riquadro della sua colonna, fuori lo spegne. Quando il
