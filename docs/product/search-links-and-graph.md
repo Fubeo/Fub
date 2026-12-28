@@ -64,6 +64,10 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 - **Accenti.** Non contano, comunque siano scritti: `perche` trova «perché», `però` trova «pero»
   (`fub_abi::rules::composition::unaccented`, per l'indice, le evidenziazioni e la shell). Con le
   maiuscole esatte la parola vale com'è scritta, accenti compresi.
+- **Tag.** Una parola della domanda trova anche il tag che si chiama così, col `#` o senza e comunque
+  maiuscolo, pure se sta solo nelle proprietà; un tag vale intero: `lavoro` non trova `area/lavoro`.
+- **Sostituisci** cambia invece solo il testo scritto esattamente come nella casella: l'anteprima dice
+  quante delle note trovate restano com'erano.
 - **Errori di battitura**, con la tolleranza accesa. Una parola di 4-7 lettere ammette un errore, da 8
   in su due; le più corte, quelle con una cifra, i tag, le frasi e le parole escluse restano esatti.
   Le note con la parola giusta vengono prima. Si guardano al più 256 parole vicine per ognuna delle
