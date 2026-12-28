@@ -24,6 +24,20 @@ beforeEach(() => {
 });
 
 describe("ui/history-tree (Piano 4 T9)", () => {
+  it("dispone anche versioni che si dicono madri a vicenda", () => {
+    // La testa in un giro, la testa con un giro fra le figlie, un giro fuori
+    // dalla linea viva: ogni versione ha comunque la sua corsia.
+    const loops: [HistoryTreeRow[], number][] = [
+      [[row(1, 2), row(2, 1)], 2],
+      [[row(1, 1), row(2, 1)], 1],
+      [[row(1), row(2, 1), row(3, 4), row(4, 3)], 2],
+    ];
+    for (const [versions, head] of loops) {
+      const layout = computeHistoryLayout(versions, head);
+      for (const each of versions) expect(layout.lane.has(each.ts)).toBe(true);
+    }
+  });
+
   it("calcola corsie e binari di un albero con due rami, forma e apre la piega, gestisce Invio, Ripristina e i due avvisi", () => {
     const base = Date.UTC(2026, 11, 6, 12, 0);
     const M = 60_000;

@@ -532,6 +532,43 @@ fn an_instance_has_no_axes_and_says_its_weight() {
     assert_eq!(instance(&sfnt, 0, &coordinates).unwrap(), font);
 }
 
+/// `sfnt` con i bordi del suo primo asse scritti al contrario.
+fn with_swapped_axis(sfnt: &[u8]) -> Vec<u8> {
+    let mut bytes = sfnt.to_vec();
+    let at = |bytes: &[u8], from: usize, len: usize| {
+        bytes[from..from + len]
+            .iter()
+            .fold(0usize, |value, &byte| value << 8 | usize::from(byte))
+    };
+    let record = (0..at(&bytes, 4, 2))
+        .map(|table| 12 + table * 16)
+        .find(|&record| &bytes[record..record + 4] == b"fvar")
+        .unwrap();
+    let fvar = at(&bytes, record + 8, 4);
+    let axis = fvar + at(&bytes, fvar + 4, 2);
+    for byte in 0..4 {
+        bytes.swap(axis + 4 + byte, axis + 12 + byte);
+    }
+    bytes
+}
+
+#[test]
+fn an_axis_with_its_ends_the_wrong_way_round_still_gives_a_font() {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    let swapped = with_swapped_axis(&sfnt);
+    let faces = describe(&swapped).unwrap();
+    assert!(faces[0].weight[0] <= faces[0].weight[1]);
+    let request = Request {
+        weight: 600.0,
+        stretch: 100.0,
+        style: Style::Normal,
+    };
+    let choice = choose_reserved(&[&faces], "Inter", &request).unwrap();
+    instance(&swapped, 0, &choice.coordinates).unwrap();
+}
+
 #[test]
 fn an_instance_has_its_own_postscript_name() {
     let names = |file: &str, weights: &[f64]| -> Vec<String> {
