@@ -3,6 +3,8 @@ import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/
 import { colorsAt, setContentColor, type ColorKind, type ContentColor } from "./color";
 import { colorClasses, renderInline } from "./render-inline";
 import { MARKDOWN_ACTIONS } from "./actions";
+import { markdown } from "@codemirror/lang-markdown";
+import { markdownGrammar } from "./grammar";
 
 // I colori del contenuto (K1): classi fisse, un tag che avvolge, una classe
 // che cambia al posto di un secondo tag.
@@ -205,5 +207,36 @@ describe("una scelta che comincia o finisce dentro un tratto colorato", () => {
       expect(spaces.ran).toBe(false);
       expect(MARKDOWN_ACTIONS.get("markdown.color.brown")!.applicable!(at(doc, 1, to))).toBe(false);
     }
+  });
+});
+
+describe("il colore di una riga che non è solo testo", () => {
+  const line = (marked: string) => {
+    const head = marked.indexOf("|>");
+    const doc = marked.replace("|>", "");
+    return color(EditorState.create({ doc, selection: EditorSelection.cursor(head), extensions: [markdown({ base: markdownGrammar })] }), "text", "red");
+  };
+  const red = (text: string) => `<span class="fub-color-red">${text}</span>`;
+
+  it("di un richiamo colora il titolo, non il suo segno", () => {
+    expect(line("> [!note] Tito|>lo\n> testo").doc).toBe(`> [!note] ${red("Titolo")}\n> testo`);
+    expect(line("> [!note]- Tito|>lo").doc).toBe(`> [!note]- ${red("Titolo")}`);
+  });
+
+  it("di una tabella colora la cella del cursore, non le barre", () => {
+    expect(line("| a | b |\n|---|---|\n| uno | d|>ue |").doc).toBe(`| a | b |\n|---|---|\n| uno | ${red("due")} |`);
+    expect(line("| a | b |\n|--|>-|---|\n| uno | due |").ran).toBe(false);
+  });
+
+  it("proprietà, codice e formule restano come sono", () => {
+    for (const marked of ["---\ntito|>lo: x\n---\ntesto", "---\na: x\n|>\n---\ntesto", "```\nx|> = 1\n```", "$$\nx|>\n$$", "```\n|>\n```"]) {
+      expect(line(marked).ran, marked).toBe(false);
+    }
+  });
+
+  it("un paragrafo, una voce vuota e una riga vuota come prima", () => {
+    expect(line("- u|>no").doc).toBe(`- ${red("uno")}`);
+    expect(line("- |>").doc).toBe(`- ${red("")}`);
+    expect(line("uno\n\n|>").doc).toBe(`uno\n\n${red("")}`);
   });
 });
