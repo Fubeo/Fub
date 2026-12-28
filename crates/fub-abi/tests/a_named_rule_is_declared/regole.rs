@@ -1028,7 +1028,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-xlsx/src/nomi_italiani.rs::ha_legami",
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::nomi_legati",
             (
                 Family::AsciiCase,
                 "riconosce le funzioni `LET` e `LAMBDA` (anche col prefisso `_xlfn.`) fra i token \
