@@ -563,4 +563,64 @@ describe("kit/office-bar (Piano 7 T9)", () => {
       life.close();
     }
   });
+
+  it("quando compare o sparisce una linguetta contestuale non scelta, sync() ricalcola «Altri comandi»", () => {
+    const life = openLifetime();
+    let inTable = false;
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({ inTable }),
+      lifetime: life,
+      sections: [
+        {
+          id: "home",
+          name: "Testo",
+          icon: "file-text",
+          items: ["uno", "due", "tre", "quattro"].map((id, i) => ({ id, name: id, icon: "file-text", pri: 9 - i, run: () => {} })),
+        },
+        {
+          id: "table",
+          name: "Tabella",
+          icon: "table",
+          ctx: true,
+          when: (s) => s.inTable,
+          items: [{ id: "row", name: "Riga", icon: "table", run: () => {} }],
+        },
+      ],
+    });
+    document.body.append(bar.el);
+    const tableTab = bar.el.querySelector<HTMLButtonElement>('.of-tab[data-sec="table"]')!;
+    const more = bar.el.querySelector<HTMLElement>(".of-more")!;
+    const shown = (): HTMLElement[] => [...bar.el.querySelectorAll<HTMLElement>(".of-sec > [data-pri]")].filter((n) => !n.hidden);
+    // Senza la linguetta «Tabella» la zona misura 130 px (tutti e 4 da 30 px entrano);
+    // quando appare si stringe a 100 px (70 px con «Altri comandi»).
+    const zone = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => {
+      const base = tableTab.hidden ? 130 : 100;
+      return more.hidden ? base : base - 30;
+    });
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => shown().length * 30);
+    try {
+      bar.fit();
+      expect(tableTab.hidden).toBe(true);
+      expect(more.hidden).toBe(true);
+      expect(shown()).toHaveLength(4);
+
+      inTable = true;
+      bar.sync();
+      expect(bar.section).toBe("home");
+      expect(tableTab.hidden).toBe(false);
+      expect(more.hidden).toBe(false);
+      expect(shown().map((n) => n.dataset.c)).toEqual(["uno", "due"]);
+
+      inTable = false;
+      bar.sync();
+      expect(tableTab.hidden).toBe(true);
+      expect(more.hidden).toBe(true);
+      expect(shown()).toHaveLength(4);
+    } finally {
+      zone.mockRestore();
+      width.mockRestore();
+      life.close();
+    }
+  });
 });

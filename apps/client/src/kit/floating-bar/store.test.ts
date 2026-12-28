@@ -14,6 +14,7 @@ import {
   removeTabFromStore,
   sanitizeSavedBar,
   sanitizeSavedFav,
+  type StoreListener,
 } from "./store";
 import { FB_DATA_ATTRS, type FloatingBarStoragePort, type FloatingBarTabConfig } from "./types";
 
@@ -193,5 +194,49 @@ describe("kit/floating-bar/store (T1)", () => {
     expect(st.favOn).toBe(false);
     expect(st.favLabels).toBe(true);
     expect(st.items).toEqual(["card", "arrow"]);
+  });
+
+  it("emette l'evento fav al caricamento dei preferiti salvati e tace se lo store cambia durante la lettura", async () => {
+    const { port } = makeMemoryStorage({
+      [`${FAV_STATE_PREFIX}canvas`]: { v: 1, favOn: true, favLabels: false, items: ["card", "arrow"] },
+    });
+    const hub = createFloatingBarStoreHub(port);
+    const events: Parameters<StoreListener>[0][] = [];
+    hub.subscribe((ev) => events.push(ev));
+
+    hub.getStore("canvas", "canvas", ["card"], () => makeTabs("def"));
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(events).toEqual([
+      { kind: "bar", key: "canvas", favKey: "canvas" },
+      { kind: "fav", key: "canvas", favKey: "canvas" },
+    ]);
+
+    const deferredBar: { resolve?: (v: unknown) => void } = {};
+    const latePort: FloatingBarStoragePort = {
+      read: <T>(key: string) => {
+        if (key === `${BAR_STATE_PREFIX}docx`) {
+          return new Promise<T | null>((resolve) => {
+            deferredBar.resolve = (v) => resolve(v as T | null);
+          });
+        }
+        if (key === `${FAV_STATE_PREFIX}docx`) {
+          return Promise.resolve({ v: 1, favOn: true, favLabels: false, items: ["italic"] } as T);
+        }
+        return Promise.resolve(null);
+      },
+      write: () => Promise.resolve(),
+    };
+    const lateHub = createFloatingBarStoreHub(latePort);
+    const st = lateHub.getStore("docx", "docx", ["bold"], () => makeTabs("doc"));
+    st.pinned = false;
+    await lateHub.saveStore(st);
+
+    const lateListener = vi.fn();
+    lateHub.subscribe(lateListener);
+    deferredBar.resolve?.({ v: 1, pinned: true, tabs: makeTabs("vecchio") });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(lateListener).not.toHaveBeenCalled();
   });
 });

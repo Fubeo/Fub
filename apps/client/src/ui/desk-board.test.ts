@@ -401,4 +401,51 @@ describe("desk-board (T12)", () => {
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
     teardown();
   });
+
+  it("smontare la Scrivania durante il ridimensionamento di un riquadro non salva nulla e pulisce #app", () => {
+    const app = document.createElement("div");
+    app.id = "app";
+    document.body.append(app);
+    const { element, teardown } = renderDeskBoard(makePayload(), () => {});
+    app.append(element);
+
+    const tile = element.querySelector<HTMLElement>('.tile[data-tile="pinned"]')!;
+    const size = tile.querySelector<HTMLElement>(".box-size")!;
+    size.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientY: 200, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientY: 280, pointerId: 1 }));
+    expect(app.dataset.resizing).toBe("b");
+    expect(tile.dataset.sizing).toBe("");
+
+    teardown();
+    expect(app.dataset.resizing).toBeUndefined();
+    expect(tile.dataset.sizing).toBeUndefined();
+    expect(setViewState).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientY: 280, pointerId: 1 }));
+    expect(setViewState).not.toHaveBeenCalled();
+  });
+
+  it("smontare la Scrivania durante il trascinamento del divisore non salva nulla e pulisce #app", () => {
+    const app = document.createElement("div");
+    app.id = "app";
+    document.body.append(app);
+    const { element, teardown } = renderDeskBoard(makePayload(), () => {});
+    app.append(element);
+
+    const boardEl = element.querySelector<HTMLElement>(".d-board")!;
+    boardEl.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    const split = element.querySelector<HTMLElement>(".d-split")!;
+    split.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 400, pointerId: 1 }));
+    split.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(app.dataset.resizing).toBe("");
+    expect(split.dataset.drag).toBe("");
+
+    teardown();
+    expect(app.dataset.resizing).toBeUndefined();
+    expect(split.dataset.drag).toBeUndefined();
+    expect(setViewState).not.toHaveBeenCalled();
+
+    split.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(setViewState).not.toHaveBeenCalled();
+  });
 });
