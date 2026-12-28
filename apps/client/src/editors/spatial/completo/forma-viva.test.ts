@@ -203,7 +203,6 @@ describe("nel Completo", () => {
     c.chiudi();
   });
 
-<<<<<<< 53e63fd815f6209193df08c68bbb02e0d87a3057
   it("Angoli… con un raggio che non si legge non chiude con OK, e porta al campo", async () => {
     const scelta = chiediAngoli(formaDa({ liveShape: { shape: null, corners: { ...ANGOLI, radius: 0 } } })!.angoli!, PX);
     const finestra = document.querySelector<HTMLElement>(".draw-shape-corners-dialog")!;
@@ -215,7 +214,8 @@ describe("nel Completo", () => {
     scrivi(raggio, "6");
     bottone(finestra, t("draw.forma.finestra.ok")).click();
     expect(await scelta).toEqual({ tipo: "round", raggio: 6 });
-=======
+  });
+
   it("Angoli… si chiude col disegno, e non manda niente", async () => {
     const life = openLifetime();
     const { c, mandati } = completo({ shape: null, corners: ANGOLI }, {}, life);
@@ -226,7 +226,6 @@ describe("nel Completo", () => {
     await Promise.resolve();
     expect(document.querySelector(".draw-shape-corners-dialog")).toBeNull();
     expect(mandati()).toHaveLength(0);
->>>>>>> origin/fix/disegno-incolla-e-finestre
   });
 
   it("Angoli… senza un tracciato con angoli lo dice e non apre niente", async () => {
