@@ -307,6 +307,28 @@ describe("un trascinamento non si interrompe (`trattieni`)", () => {
     expect(await comando).toBeNull();
     expect(host.atGate("drawingCommand")).toHaveLength(0);
   });
+
+  it("il motore si guasta a metà trascinamento: il comando in attesa risponde subito, non dopo il tetto", async () => {
+    vi.useFakeTimers();
+    const host = createFakeHost({
+      drawing: {
+        gesto: () => {
+          throw new Error("rotto");
+        },
+        comando: (request) => esito(request.revision),
+      },
+    });
+    const session = await apri(host);
+    session.trattieni();
+    let risposta: unknown = "in attesa";
+    void session.comando({ id: "disegno.spessore", selection: ["r-1"], value: 3 }).then((esito) => {
+      risposta = esito;
+    });
+    await session.gesto(PREVIEW);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(risposta).toEqual({ kind: "assente", perche: "errore" });
+    expect(host.atGate("drawingCommand")).toHaveLength(0);
+  });
 });
 
 describe("il testo che si scrive non si perde per una lettura (`lettura`)", () => {
