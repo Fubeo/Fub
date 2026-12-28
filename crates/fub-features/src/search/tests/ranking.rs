@@ -569,7 +569,7 @@ fn a_full_queue_goes_to_tantivy_before_the_commit() {
     {
         let pending = idx.pending.lock().unwrap();
         assert!(pending.ops.is_empty(), "over the threshold the queue left");
-        assert!(pending.added.is_empty());
+        assert!(pending.touched.is_empty());
         assert_eq!(pending.bytes, 0);
     }
     assert!(idx.dirty.load(Ordering::Acquire), "not committed yet");
