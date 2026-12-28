@@ -449,6 +449,12 @@ pub fn attachment_candidate(stem: &str, ext: &str, n: u32) -> String {
     if stem.len() <= available {
         return format!("{stem}{suffix}{dot}{ext}");
     }
+    // Un'estensione così lunga che del nome non resterebbe nemmeno una lettera
+    // si accorcia insieme al nome.
+    let first = stem.chars().next().map_or(0, char::len_utf8);
+    if !ext.is_empty() && first > available {
+        return attachment_candidate(&format!("{stem}.{ext}"), "", n);
+    }
     let cut = stem
         .char_indices()
         .take_while(|(at, ch)| *at + ch.len_utf8() <= available)
@@ -717,6 +723,10 @@ mod tests {
         assert_eq!(attachment_candidate("LICENSE", "", 0), "LICENSE");
         assert_eq!(attachment_candidate("LICENSE", "", 1), "LICENSE 1");
         let long = "x".repeat(251);
+        let long_ext = "e".repeat(253);
+        let cropped = attachment_candidate("a", &long_ext, 1);
+        assert_eq!(cropped, format!("a.{} 1", &long_ext[..251]));
+        assert_eq!(cropped.len(), 255);
         let collided = attachment_candidate(&long, "png", 1);
         assert_eq!(collided.len(), 255);
         assert!(collided.ends_with(" 1.png"));

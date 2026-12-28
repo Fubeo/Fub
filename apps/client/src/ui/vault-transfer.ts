@@ -221,7 +221,13 @@ export async function importDropped(
     let path: string | null;
     try {
       path = target(relative);
-    } catch {
+    } catch (error) {
+      // I file che la cartella porta sono già fra i saltati, ognuno col suo
+      // perché: la riga della cartella serve quando non ne porta.
+      const inside = `${relative}/`;
+      if (!skipped.some(({ name }) => name.startsWith(inside))) {
+        skipped.push({ name: relative, reason: describe(error) });
+      }
       continue;
     }
     if (path === null || made.has(path)) continue;
@@ -295,7 +301,9 @@ export function offerOutside(data: DataTransfer, root: string | undefined, ids: 
     const id = ids[0]!;
     const name = id.slice(id.lastIndexOf("/") + 1);
     const ext = splitFileName(name).ext.toLowerCase();
-    data.setData("DownloadURL", `${MIME[ext] ?? "application/octet-stream"}:${name}:${fileUrl(root, id)}`);
+    // I due punti separano i tre campi: nel nome diventano `_`.
+    const saved = name.replace(/:/g, "_");
+    data.setData("DownloadURL", `${MIME[ext] ?? "application/octet-stream"}:${saved}:${fileUrl(root, id)}`);
   }
 }
 
