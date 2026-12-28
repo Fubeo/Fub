@@ -19,7 +19,7 @@ Ogni strada che porta via la pagina ha il suo modo di non perderlo:
 | SIGTERM, SIGINT, SIGHUP su Linux | `crates/fub-app/src/segnali.rs` | come sopra, anche se il segnale va a tutti i processi di Fub (lo spegnimento, Ctrl+C in un terminale). Se la pagina è già caduta o non risponde, l'host esce da sé e resta la bozza |
 | Chiudere o riaprire il vault | `state/vault-session.ts` | come sopra, ma serve il file scritto: una bozza non basta |
 | Cambiare vault | `state/vault-session.ts` | registrato e salvato prima; ciò che si scrive durante l'apertura si salva nel vault lasciato, e se non riesce si dice |
-| Chiudere una finestra di documento | `state/document-windows.ts` | ogni battuta va alla finestra principale; la chiusura aspetta l'ultima conferma. Se la pagina principale è nuova prima la riprende; se la finestra non risponde, si chiede prima di chiuderla |
+| Chiudere una finestra di documento | `state/document-windows.ts` | ogni battuta va alla finestra principale; la chiusura aspetta l'ultima conferma. Se la pagina principale è nuova prima la riprende; se la finestra non risponde, si chiede prima di chiuderla. Chi le chiude tutte aspetta quella che la sua X sta già chiudendo; se una si sta ancora aprendo si ferma e lo dice |
 | Copia completa o ripristino con finestre di documento aperte | `ui/palette.ts`, `state/document-windows.ts`; l'host rifiuta finché ne resta una | le finestre salvano e si chiudono prima; se una resta aperta il comando non parte e niente è cambiato |
 | Spegnere un componente dalla pagina «Componenti» | `state/before-switch-off.ts` | registrato nel documento prima di spegnere; se non entra non si spegne niente, e lo si dice |
 | Ricaricare la pagina | `beforeunload` in `close-guard.ts` e nella finestra di documento | se manca una copia, o un campo aperto tiene del testo, le bozze partono subito e la webview chiede; altrimenti passa. Le finestre di documento restano aperte e la pagina nuova le riprende, col testo che non era arrivato ([come](document-model.md#il-testo-non-salvato)) |
@@ -296,7 +296,8 @@ Chi porta via la scheda che si vede fa la stessa domanda della chiusura di Fub,
 stretta ai campi che stanno lì (`leaveArea`, `state/leave-pane.ts`). Un campo
 dichiarato con `declareField` scrive e la scheda va; uno di `declareUnsent`, o un
 rifiuto, la tiene, col fuoco nel campo e l'avviso; un host che tace la tiene una
-volta sola. Una scheda che non si vede non ha campi aperti e non chiede.
+volta sola. Una scheda che non si vede non ha campi aperti e non chiede. Due
+gesti insieme sulla stessa parte, o su una dentro l'altra, registrano una volta.
 
 A quali riquadri si chiede lo decide la disposizione, non chi preme. Un gesto può
 cambiare la scheda di un riquadro che non ha il fuoco: una vista già aperta

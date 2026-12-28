@@ -518,6 +518,51 @@ describe("document-window protocol", () => {
     }
   });
 
+  it("una modifica fatta altrove mentre la finestra si ferma non la fa passare per muta", async () => {
+    vi.useFakeTimers();
+    try {
+      const doc = `${number}-incrocio.md`;
+      const { request, handle } = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+      handles.push(handle);
+      let text = "";
+      children.push(attachChildBridge(request, (next) => { text = next; }, () => text, observeState));
+      await settle();
+      const freezing = handle.freeze();
+      const outcome = freezing.then(() => "ferma", (error: unknown) => (error instanceof DocumentWindowSilent ? "muta" : error));
+      // La conferma è partita, e prima che arrivi qui il testo cambia.
+      await Promise.resolve();
+      documentSessions.acceptSurfaceChange(doc, "altra", { text: "abcd", operation: operationFromText("abc", "abcd") });
+      await settle();
+      await vi.advanceTimersByTimeAsync(FREEZE_WAIT_MS);
+      expect(await outcome).toBe("ferma");
+      expect(text).toBe("abcd");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tante battute in attesa di conferma arrivano tutte, nell'ordine", async () => {
+    const doc = `${number}-raffica.md`;
+    const { request, handle } = await attachRemoteSurface(doc, state.vaultRoot, PLAIN);
+    handles.push(handle);
+    let text = "";
+    children.push(attachChildBridge(request, (next) => { text = next; }, () => text, observeState));
+    await settle();
+    const type = (next: string): void => {
+      const operation = operationFromText(text, next);
+      text = next;
+      children[0].sendEdit(next, operation);
+    };
+    for (const letter of "defg") type(text + letter);
+    // Una modifica di un'altra superficie, in testa, sposta quelle in attesa.
+    documentSessions.acceptSurfaceChange(doc, "altra", { text: "Zabc", operation: operationFromText("abc", "Zabc") });
+    await settle();
+    type(`${text}h`);
+    await handle.freeze();
+    expect(text).toBe("Zabcdefgh");
+    expect(documentSessions.text(doc)).toBe("Zabcdefgh");
+  });
+
   // Una finestra ancora in caricamento quando si chiude Fub: il congelamento
   // la aspetta e le arriva subito dopo la sua fotografia, invece di essere
   // rifiutato.
@@ -864,9 +909,14 @@ describe("document-window protocol", () => {
   it("porta il profilo risolto e rifiuta un documento che non è testo", async () => {
     const board = `${number}-lavagna.canvas`;
     await expect(attachRemoteSurface(board, state.vaultRoot, () => null)).rejects.toBeInstanceOf(DocumentWindowUnsupported);
-    // Nessun prestito appeso e nessun canale aperto: la sessione letta per
-    // decidere si può chiudere.
-    expect((await documentSessions.release(board)).kind).toBe("closed");
+    // Nessun prestito appeso, nessun canale aperto, e la sessione letta per
+    // decidere non resta aperta; quella che già serviva sì.
+    expect(documentSessions.get(board)).toBeUndefined();
+    const shown = `${number}-aperta.canvas`;
+    await documentSessions.read(shown);
+    await expect(attachRemoteSurface(shown, state.vaultRoot, () => null)).rejects.toBeInstanceOf(DocumentWindowUnsupported);
+    expect(documentSessions.get(shown)).toBeDefined();
+    expect((await documentSessions.release(shown)).kind).toBe("closed");
     expect(MemoryChannel.peers.size).toBe(0);
 
     const doc = `${number}-profilo.md`;
