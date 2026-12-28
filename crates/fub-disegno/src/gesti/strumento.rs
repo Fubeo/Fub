@@ -173,7 +173,11 @@ pub(crate) fn gesto(
             let (sessione, prefs) = (&mut banco.sessione, &banco.prefs);
             match vectorcraft_engine::guard::catch_panic(|| prepara(sessione, prefs, id, &cx)) {
                 Ok(Ok(())) => Ok(()),
-                Ok(Err(r)) => Err(r),
+                // Una preparazione fermata a metà lascerebbe la sessione sporca.
+                Ok(Err(r)) => {
+                    banco.ripristina(copia);
+                    Err(r)
+                }
                 Err(_) => {
                     banco.ripristina(copia);
                     Err(DrawingRefusal::Unsupported)
@@ -379,22 +383,30 @@ fn col_carattere_di_fub(
         return Ok(());
     };
     let serie = CharStyle::default();
-    let prima = Posti::di(&copia.documento);
-    let ora = Posti::di(&stato.doc);
-    let nuovi: Vec<NodeId> = stato
+    // Si guarda la scelta prima di `Posti::di`, che percorre tutto il documento: si passa di qui a
+    // ogni movimento del puntatore.
+    let testi: Vec<NodeId> = stato
         .selection
         .objects
         .iter()
         .copied()
-        .filter(|id| !prima.nodi.contains_key(id) && !ponte.ritoccati.contains(id))
+        .filter(|id| !ponte.ritoccati.contains(id))
         .filter(|id| {
-            ora.nodi.get(id).is_some_and(|p| match &p.nodo.kind {
+            stato.doc.node(*id).is_some_and(|n| match &n.kind {
                 NodeKind::Text(t) => t.runs.iter().all(|r| {
                     r.style.font_family == serie.font_family && r.style.size == serie.size
                 }),
                 _ => false,
             })
         })
+        .collect();
+    if testi.is_empty() {
+        return Ok(());
+    }
+    let prima = Posti::di(&copia.documento);
+    let nuovi: Vec<NodeId> = testi
+        .into_iter()
+        .filter(|id| !prima.nodi.contains_key(id))
         .collect();
     if nuovi.is_empty() {
         return Ok(());
@@ -432,6 +444,7 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
     let primo = t.runs.first()?;
     let m = locale * t.xf;
     let ancora = m * Point::ZERO;
+    let decimali = differenza::decimali_nel(locale);
     // Un testo in area (lo strumento trascinato): `x` e `y` della sua prima
     // riga e la larghezza del riquadro, `fub:wrap` (K6 T16).
     // Un testo verticale: `x` e `y` della cima della sua prima colonna
@@ -441,9 +454,11 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
         TextKind::Point if verticale => Some(differenza::righe_scritte(t, m, None).ok()?),
         _ => None,
     };
+    // Una sfumatura sul testo il formato non la scrive: meglio rifiutare che farla nera.
     let fill = match &primo.style.fill {
         Paint::Solid { color, .. } => color.to_hex(),
-        _ => "#000000".into(),
+        Paint::None => "none".into(),
+        _ => return None,
     };
     let mut attrs = Map::new();
     match &in_area {
@@ -458,8 +473,8 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
         // `text` lo renderebbero estraneo (formato del testo, §5).
         None if su_tracciato => {}
         None => {
-            attrs.insert("x".into(), json!(numero(ancora.x, 2)));
-            attrs.insert("y".into(), json!(numero(ancora.y, 2)));
+            attrs.insert("x".into(), json!(numero(ancora.x, decimali)));
+            attrs.insert("y".into(), json!(numero(ancora.y, decimali)));
         }
     }
     if verticale {
@@ -475,7 +490,7 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
     };
     attrs.insert("font-family".into(), json!(famiglia));
     let corpo = primo.style.size * forme::scala(m);
-    attrs.insert("font-size".into(), json!(numero(corpo, 2)));
+    attrs.insert("font-size".into(), json!(numero(corpo, decimali)));
     // Il peso, il corsivo, la spaziatura e l'allineamento, quando non sono
     // quelli di serie (K6 T16), come li scrive il pannello.
     let (peso, corsivo) = differenza::peso_e_corsivo(&primo.style.font_style);
@@ -492,8 +507,8 @@ pub(crate) fn scrivi_testo(nodo: &Node, locale: Affine) -> Option<(String, Map<S
         attrs.insert("font-style".into(), json!("italic"));
     }
     let spaziatura = primo.style.tracking / 1000.0 * corpo;
-    if spaziatura.abs() >= 0.005 {
-        attrs.insert("letter-spacing".into(), json!(numero(spaziatura, 2)));
+    if spaziatura.abs() >= 0.5 * 0.1_f64.powi(decimali as i32) {
+        attrs.insert("letter-spacing".into(), json!(numero(spaziatura, decimali)));
     }
     match t.para.justify {
         vectorcraft_doc::text::Justify::Center => {
@@ -515,7 +530,8 @@ fn righe_del_testo(t: &vectorcraft_doc::text::TextObject, x: &str, m: Affine) ->
         .first()
         .map(|r| r.style.effective_leading())
         .unwrap_or(0.0);
-    let dy = numero(interlinea * forme::scala(m), 2);
+    let decimali = differenza::decimali_nel(m * t.xf.inverse());
+    let dy = numero(interlinea * forme::scala(m), decimali);
     t.plain_text()
         .replace("\r\n", "\n")
         .split(['\n', '\r', '\u{2028}', '\u{2029}', '\u{3}'])
@@ -588,8 +604,13 @@ fn testo_in_scrittura(sessione: &Session, copia: &Copia) -> Option<Value> {
             xf: indietro * t.xf,
             ..(**t).clone()
         };
-        let (figlio, mut tracciato) =
-            sul_tracciato(&in_scena, path, *start, ID_TRACCIATO_IN_ANTEPRIMA);
+        let (figlio, mut tracciato) = sul_tracciato(
+            &in_scena,
+            path,
+            *start,
+            ID_TRACCIATO_IN_ANTEPRIMA,
+            differenza::decimali_nel(indietro),
+        );
         // Nell'anteprima l'id del tracciato è quello della sola anteprima.
         if let Some(a) = tracciato["attrs"].as_object_mut() {
             a.remove("fub:role");
@@ -684,7 +705,13 @@ pub(crate) fn con_le_righe(
                     xf: m,
                     ..(**t).clone()
                 };
-                let (figlio, tracciato) = sul_tracciato(&nel_genitore, path, *start, &id);
+                let (figlio, tracciato) = sul_tracciato(
+                    &nel_genitore,
+                    path,
+                    *start,
+                    &id,
+                    differenza::decimali_nel(locale),
+                );
                 tracciati.push(tracciato);
                 json!([figlio])
             }
