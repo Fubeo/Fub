@@ -510,11 +510,17 @@ export const api = {
   // impostazioni e i tag. Prima erano due comandi che leggevano e riscrivevano
   // il blob intero, e con due finestre sullo stesso vault quella era una lost
   // update — la seconda che salva cancella ciò che ha fatto la prima. Adesso si
-  // scrive per chiave, e il kernel tiene la verità.
-  setIcon: (path: string, icon: string | null) => invoke<void>("set_icon", { path, icon }),
-  setPinned: (id: string, pinned: boolean) => invoke<void>("set_pinned", { id, pinned }),
-  setSpace: (path: string, space: boolean) => invoke<void>("set_space", { path, space }),
-  setOrder: (folder: string, names: string[]) => invoke<void>("set_order", { folder, names }),
+  // scrive per chiave, e il kernel tiene la verità. `vault` nomina il vault del
+  // gesto (vedi `toVault`): la scrittura lo raggiunge anche se nel frattempo ne
+  // è stato aperto un altro.
+  setIcon: (path: string, icon: string | null, vault?: string | null) =>
+    invoke<void>("set_icon", toVault({ path, icon }, vault)),
+  setPinned: (id: string, pinned: boolean, vault?: string | null) =>
+    invoke<void>("set_pinned", toVault({ id, pinned }, vault)),
+  setSpace: (path: string, space: boolean, vault?: string | null) =>
+    invoke<void>("set_space", toVault({ path, space }, vault)),
+  setOrder: (folder: string, names: string[], vault?: string | null) =>
+    invoke<void>("set_order", toVault({ folder, names }, vault)),
 
   // --- impostazioni, componenti, vault conosciuti (§11.1) ------------------
   //
