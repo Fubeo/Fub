@@ -2,8 +2,10 @@
 // traduzione in aggiornamenti o in copie, provata contro il nucleo vero.
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { t } from "../../i18n/strings";
 import SPEC_RS from "../../../../../crates/fub-canvas-core/src/spec.rs?raw";
 import { asCopies, asUpdates, CARD_REFERENCES, codeClashes, NOT_CARD_REFERENCES, placedAt } from "./code-paste";
+import { summaryText } from "./code-text";
 import type { CanvasDocument } from "./model";
 import { canvasCoreReady, openCoreNow, type CanvasCore, type CanvasIntentOp } from "./wasm/core";
 
@@ -69,6 +71,54 @@ describe("code-paste", () => {
       expect(after.edges).toEqual([expect.objectContaining({ id: "e1", fromNode: "a", toNode: "b", label: "vai", toEnd: "none" })]);
       const free = (after as unknown as { "fub:ink": { strokes: Array<{ id: string; ink: string }> } })["fub:ink"].strokes;
       expect(free).toEqual([expect.objectContaining({ id: "s-free", ink: "1 s100 cxy 80000,30000 2000,0" })]);
+    });
+  });
+
+  /** La lavagna con tre tratti liberi uno sull'altro, più quelli di `more`. */
+  const stacked = (...more: unknown[]): string => JSON.stringify({
+    nodes: [], edges: [],
+    "fub:ink": { v: 1, strokes: [...["s1", "s2", "s3"].map((id) => stroke(id, { kind: "free" })), ...more] },
+  });
+  type Inked = { "fub:ink": { strokes: Array<{ id: string; color: string }> } };
+  const looks = (source: string): string[] =>
+    (JSON.parse(source) as Inked)["fub:ink"].strokes.map((item) => `${item.id} ${item.color}`);
+  const red = (id: string) => ({ ...stroke(id, { kind: "free" }), color: "#d55e00" });
+
+  it("aggiornando, un tratto cambiato resta sotto a quelli che aveva sopra, e uno nuovo va in cima", () => {
+    const source = stacked();
+    withCore(source, (core, doc) => {
+      const list = [{ op: "add_strokes", layer: "board", strokes: [red("nuovo"), red("s2")] }];
+      const update = asUpdates(doc, list, core.inkLayers());
+      const report = core.check(update.ops as CanvasIntentOp[], 7n);
+      expect(report.ok).toBe(true);
+      // Riscrivere i tratti di sopra non li conta come cambiati.
+      expect(summaryText(report.summary!, update.updated, update.restacked))
+        .toBe([t("canvas.paste_code.strokes_added.one"), t("canvas.paste_code.strokes_changed.one")].join(", "));
+      expect(looks(written(source, update.ops))).toEqual(["s1 #0072b2", "s2 #d55e00", "s3 #0072b2", "nuovo #d55e00"]);
+    });
+  });
+
+  it("aggiornando, un tratto che Fub non disegna resta com'è e non ferma la lista", () => {
+    const kept = { ...stroke("ignoto", { kind: "free" }), tool: "pennarello-di-domani" };
+    const source = stacked(kept);
+    withCore(source, (core, doc) => {
+      const update = asUpdates(doc, [{ op: "add_strokes", layer: "board", strokes: [red("s2")] }], core.inkLayers());
+      expect(core.check(update.ops as CanvasIntentOp[], 7n).ok).toBe(true);
+      const after = JSON.parse(written(source, update.ops)) as Inked;
+      expect(after["fub:ink"].strokes.filter((item) => item.id !== "ignoto").map((item) => item.id)).toEqual(["s1", "s2", "s3"]);
+      expect(after["fub:ink"].strokes.find((item) => item.id === "ignoto")).toEqual(kept);
+    });
+  });
+
+  it("aggiornando, una lista che cancella altri tratti dello stesso livello resta valida", () => {
+    const source = stacked();
+    withCore(source, (core, doc) => {
+      const update = asUpdates(doc, [
+        { op: "erase_strokes", layer: "board", ids: ["s3"] },
+        { op: "add_strokes", layer: "board", strokes: [red("s1")] },
+      ], core.inkLayers());
+      expect(core.check(update.ops as CanvasIntentOp[], 7n).ok).toBe(true);
+      expect(looks(written(source, update.ops)).sort()).toEqual(["s1 #d55e00", "s2 #0072b2"]);
     });
   });
 
