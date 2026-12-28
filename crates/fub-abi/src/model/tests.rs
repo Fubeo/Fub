@@ -1080,8 +1080,42 @@ fn only_iso_8601_is_a_date() {
         "domani",
         "1-2-3",
         "2026-07-25 e poi",
+        "2026-07-25T10:30+-1000:00",
+        "2026-07-25T10:30+02:-30",
+        "2026-07-25T10:30-02:5",
+        "2026-07-25T10:30Z02:00",
+        "2026-07-25T10:30:00.bozza",
+        "2026-07-25T10:30:00.",
     ] {
         assert!(date(not_data).is_none(), "`{not_data}` is not a date");
+    }
+    for (text, minutes) in [("+02", 120), ("+2", 120), ("-05:30", -330)] {
+        let read = date(&format!("2026-07-25T10:30{text}")).unwrap();
+        assert_eq!(read.time.unwrap().offset_minutes, Some(minutes), "{text}");
+    }
+}
+
+/// Un intero che un `f64` non tiene resta com'è scritto: due codici vicini non
+/// diventano lo stesso numero.
+#[test]
+fn a_whole_number_too_big_to_hold_stays_text() {
+    let read = |json: &str| {
+        let value: serde_json::Value = serde_json::from_str(json).unwrap();
+        PropertyValue::normalize(&value, &DateFormats::ISO)
+    };
+    for id in [
+        "9007199254740993",
+        "-9007199254740993",
+        "18446744073709551615",
+    ] {
+        assert_eq!(read(id), PropertyValue::Text(id.into()));
+    }
+    for (id, number) in [
+        ("9007199254740992", 9007199254740992.0),
+        ("-7", -7.0),
+        ("2.5", 2.5),
+    ] {
+        assert_eq!(read(id), PropertyValue::Number(number));
     }
 }
 

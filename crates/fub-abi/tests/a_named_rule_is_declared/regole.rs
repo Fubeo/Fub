@@ -1223,7 +1223,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             "crates/fub-abi/src/rules/path_policy.rs::is_dos_device",
             (
                 Family::AsciiCase,
-                "i device DOS sono undici nomi ASCII fissati da Windows: «`con`, `CON.md` e \
+                "i device DOS sono nomi fissati da Windows, con le lettere ASCII: «`con`, `CON.md` e \
                  `Con.txt.md` sono tutti la console» (path_policy.rs). Piegare in full-Unicode \
                  rifiuterebbe nomi che Windows accetta.",
             ),
