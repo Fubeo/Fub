@@ -954,6 +954,8 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "activity.artifact_saved": "Saved: {path}",
 "activity.artifact_delivered": "Already delivered ({size} bytes)",
 "activity.artifact_saving": "Opening native save dialog…",
+"activity.artifact_dropped.one": "“{file}” was not saved, and newer exports took its place: export it again to get it.",
+"activity.artifact_dropped.other": "{count} files of an export, including “{file}”, were not saved, and newer exports took their place: export them again to get them.",
 "activity.artifact_failed": "Not saved: {reason}",
 "activity.artifact_ready": "Ready to save",
 "activity.artifact_save": "Save…",

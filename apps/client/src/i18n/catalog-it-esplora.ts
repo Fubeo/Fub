@@ -1037,6 +1037,8 @@ export const IT_ESPLORA = {
 "activity.artifact_saved": "Salvato: {path}",
 "activity.artifact_delivered": "Già consegnato ({size} byte)",
 "activity.artifact_saving": "Apro il dialogo di salvataggio…",
+"activity.artifact_dropped.one": "«{file}» non è stato salvato, e le esportazioni nuove hanno preso il suo posto: per averlo, esporta di nuovo.",
+"activity.artifact_dropped.other": "{count} file di un'esportazione, fra cui «{file}», non sono stati salvati, e le esportazioni nuove hanno preso il loro posto: per averli, esporta di nuovo.",
 "activity.artifact_failed": "Non salvato: {reason}",
 "activity.artifact_ready": "Pronto da salvare",
 "activity.artifact_save": "Salva…",

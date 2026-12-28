@@ -272,7 +272,9 @@ sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
 «Esporta» (un disegno) apre quella, senza un'altra scelta prima. «Esporta in
 PDF…» della palette resta diretto. Per gli altri formati prima si salva la
 coda della nota; poi il core esegue l'export sul documento salvato e il file
-arriva al centro attività, da cui lo si salva dove si vuole.
+arriva al centro attività, da cui lo si salva dove si vuole. Il centro tiene
+le ultime due esportazioni: alla terza va via prima quella già salvata, e se
+un file non era stato salvato un avviso dice quale.
 
 - **HTML** (`importers.html`): un file per nota, che si apre da solo in un
   browser. Il corpo è la resa di stampa della nota. Le immagini del vault

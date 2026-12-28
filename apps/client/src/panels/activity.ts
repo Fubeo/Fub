@@ -599,7 +599,7 @@ export function mountActivity(lifetime: Lifetime): void {
           });
           // Keep at most two completed exports; byte-bearing reports are
           // bounded by the producer's 32 MiB cap and released on vault close.
-          if (finished.length > 2) finished.shift();
+          dropOldExports();
         } else if (artifacts === null && exportReport(eventNotice)) {
           // Un export riuscito i cui artefatti non passano la validazione:
           // tacere vorrebbe dire un file promesso che non arriva mai.
@@ -863,6 +863,26 @@ function pastRow(item: Past): HTMLLIElement {
   setTooltip(time, exactTime(item.when));
   el.append(text, time);
   return el;
+}
+
+/// Oltre due esportazioni finite se ne va una: prima chi non ha più file da
+/// salvare, poi la più vecchia, e in quel caso lo si dice. Quella che si sta
+/// salvando o stampando aspetta la fine.
+function dropOldExports(): void {
+  while (finished.length > 2) {
+    const older = finished.slice(0, -1);
+    const busy = (report: FinishedExport): boolean =>
+      report.artifacts.some((each) => each.state === "saving" || each.state === "printing");
+    const unsaved = (report: FinishedExport): FinishedArtifact[] =>
+      report.artifacts.filter((each) => each.content.kind === "bytes");
+    const gone = older.find((report) => unsaved(report).length === 0) ?? older.find((report) => !busy(report));
+    if (!gone) return;
+    finished = finished.filter((report) => report !== gone);
+    const lost = unsaved(gone);
+    if (lost.length > 0) {
+      notify(plural(lost.length, "activity.artifact_dropped.one", "activity.artifact_dropped.other", { file: lost[0]!.path }), "guasto");
+    }
+  }
 }
 
 async function persistArtifact(report: FinishedExport, artifact: FinishedArtifact): Promise<void> {
