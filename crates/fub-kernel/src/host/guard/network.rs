@@ -6,8 +6,14 @@ impl<H: HostNetwork, P: Policy> Guard<H, P> {
     /// Il cancello di ogni richiesta di rete, qualunque sia il metodo: vedi
     /// [`fetch`](HostNetwork::fetch) qui sotto per l'ordine dei controlli.
     pub(super) fn admit_request(&self, request: &HttpRequest) -> Result<(), PluginError> {
-        let (scheme, host) = split_url(&request.url)?;
-        self.check(Capability::Network, || format!("connecting to `{host}`"))?;
+        // Prima il permesso anche quando l'indirizzo non si legge: chi non ha
+        // la rete deve sapere quello.
+        let read = split_url(&request.url);
+        self.check(Capability::Network, || match &read {
+            Ok((_, host)) => format!("connecting to `{host}`"),
+            Err(_) => "connecting to an unreadable address".to_owned(),
+        })?;
+        let (scheme, host) = read?;
         if let Some(why) = self.policy.denies_host(&host) {
             return Err(PluginError::PermissionDenied(
                 format!("connecting to `{host}`: {why}").into(),
