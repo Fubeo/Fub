@@ -93,6 +93,12 @@ export interface DocImagesOptions {
 export interface DocImages {
   /** Lo stato della parte `part`; la prima volta comincia a leggerla. */
   get(part: string): ImageState;
+  /**
+   * Il documento si è riaperto: una parte con lo stesso nome può avere altri
+   * byte, e una rotta può tornare a leggersi. Ognuna si rilegge quando la si
+   * chiede, e quella di prima resta a vista finché arriva la nuova.
+   */
+  renew(): void;
   /** Quante parti conosce. */
   size(): number;
   dispose(): void;
@@ -105,7 +111,9 @@ export function createDocImages(options: DocImagesOptions): DocImages {
   const decode = options.decode ?? decodeImage;
   const rendition = options.rendition ?? renditionOf;
   const states = new Map<string, ImageState>();
-  const decoded: DecodedImage[] = [];
+  const decoded = new Map<string, DecodedImage>();
+  /** Le parti lette da quando il documento si è (ri)aperto. */
+  let fresh = new Set<string>();
   let disposed = false;
 
   const load = async (part: string): Promise<DecodedImage | null> => {
@@ -119,36 +127,49 @@ export function createDocImages(options: DocImagesOptions): DocImages {
     return format === "unknown" ? null : decode(bytes, format);
   };
 
-  const settle = (part: string, image: DecodedImage | null): void => {
-    if (disposed) {
+  const settle = (part: string, asked: Set<string>, image: DecodedImage | null): void => {
+    // Chiesta prima di una riapertura: la risposta è del documento di prima.
+    if (disposed || asked !== fresh) {
       image?.close();
       return;
     }
+    const before = decoded.get(part);
+    decoded.delete(part);
     if (image === null) states.set(part, BROKEN);
     else {
-      decoded.push(image);
+      decoded.set(part, image);
       states.set(part, { kind: "ready", image: image.image });
     }
     options.onReady();
+    before?.close();
   };
 
   return {
     get(part) {
       const known = states.get(part);
-      if (known !== undefined) return known;
       if (disposed) return BROKEN;
-      states.set(part, PENDING);
+      if (known !== undefined && fresh.has(part)) return known;
+      const asked = fresh;
+      asked.add(part);
       load(part).then(
-        (image) => settle(part, image),
-        () => settle(part, null),
+        (image) => settle(part, asked, image),
+        () => settle(part, asked, null),
       );
+      if (known !== undefined) return known;
+      states.set(part, PENDING);
       return PENDING;
+    },
+    renew() {
+      if (disposed || states.size === 0) return;
+      fresh = new Set();
+      options.onReady();
     },
     size: () => states.size,
     dispose() {
       if (disposed) return;
       disposed = true;
-      for (const image of decoded.splice(0)) image.close();
+      for (const image of decoded.values()) image.close();
+      decoded.clear();
       states.clear();
     },
   };
