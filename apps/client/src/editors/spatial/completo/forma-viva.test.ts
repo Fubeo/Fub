@@ -142,7 +142,7 @@ interface Passo {
 }
 
 /// Il Completo vero col motore finto che legge `liveShape`.
-function completo(forma: unknown, prefs: Record<string, unknown> = {}) {
+function completo(forma: unknown, prefs: Record<string, unknown> = {}, life = openLifetime()) {
   const comando = vi.fn((passo: Passo) => {
     if (passo.id === "disegno.document.inspect") return Promise.resolve({ ...ESITO, reading: { liveShape: forma } });
     if (passo.id === "disegno.prefs.get") return Promise.resolve({ ...ESITO, reading: { prefs } });
@@ -153,7 +153,7 @@ function completo(forma: unknown, prefs: Record<string, unknown> = {}) {
   const motore = { adesso: () => sessione, pronta: () => Promise.resolve(sessione), assente: () => null } as unknown as MotoreDelDisegno;
   const annuncia = vi.fn();
   const c = apri(
-    { motore, life: openLifetime() } as never,
+    { motore, life } as never,
     {
       indice: () => Promise.resolve(indiceDi(indiceGenerato as never)),
       prepara: () => Promise.resolve("pronta"),
@@ -203,6 +203,7 @@ describe("nel Completo", () => {
     c.chiudi();
   });
 
+<<<<<<< 14f606e99a93caa3735ccdc6f16b52c7b6785cfd
   it("Angoli… con un raggio che non si legge non chiude con OK, e porta al campo", async () => {
     const scelta = chiediAngoli(formaDa({ liveShape: { shape: null, corners: { ...ANGOLI, radius: 0 } } })!.angoli!, PX);
     const finestra = document.querySelector<HTMLElement>(".draw-shape-corners-dialog")!;
@@ -214,6 +215,18 @@ describe("nel Completo", () => {
     scrivi(raggio, "6");
     bottone(finestra, t("draw.forma.finestra.ok")).click();
     expect(await scelta).toEqual({ tipo: "round", raggio: 6 });
+=======
+  it("Angoli… si chiude col disegno, e non manda niente", async () => {
+    const life = openLifetime();
+    const { c, mandati } = completo({ shape: null, corners: ANGOLI }, {}, life);
+    const voci = await c.ricerca(() => ["oa1a1a1a1"], { strumento: vi.fn(), client: vi.fn(), riprova: vi.fn() });
+    voci!.find((una) => una.label === "Angoli…")!.run();
+    await vi.waitFor(() => expect(document.querySelector(".draw-shape-corners-dialog")).not.toBeNull());
+    life.close();
+    await Promise.resolve();
+    expect(document.querySelector(".draw-shape-corners-dialog")).toBeNull();
+    expect(mandati()).toHaveLength(0);
+>>>>>>> origin/fix/disegno-incolla-e-finestre
   });
 
   it("Angoli… senza un tracciato con angoli lo dice e non apre niente", async () => {
