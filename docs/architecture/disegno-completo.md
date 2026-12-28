@@ -360,8 +360,8 @@ arrivano e come Fub ci arriva (`come`):
 | `nessuno` | nessun comando di Fub ci arriva, e la nota dice perché |
 
 `node tools/disegno-disco/elenco.mjs` riscrive le prime tre colonne dal
-codice; `--check` cade, nominandolo, per un sito senza riga, un id che non è
-nella mappa o un valore non ammesso. Prima di `Azione::di`,
+codice, se ogni riga si legge; `--check` cade, nominandolo, per un sito senza
+riga, un id fuori dalla mappa o un valore non ammesso. Prima di `Azione::di`,
 `Disegno::comando` rifiuta con un argomento non valido i comandi delle righe
 `escluso` e `fub` e ogni argomento che porta un percorso, letto dallo schema
 del comando. `cargo test -p fub-disegno --test disco` apre e cambia un
