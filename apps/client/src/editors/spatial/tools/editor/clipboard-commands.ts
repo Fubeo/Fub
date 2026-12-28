@@ -567,15 +567,21 @@ export function installClipboardCommands(ctx: EditorContext): void {
   };
   ctx.carriedBy = carriedBy;
 
+  /// Quante volte Esc o «Interrompi» hanno fermato un incolla.
+  let stops = 0;
+
   /// Porta `carried` sul foglio: gli SVG in un passo, poi le immagini nel
-  /// loro. Un file più grande di un disegno modificabile non si legge.
+  /// loro. Un file più grande di un disegno modificabile non si legge. Chi
+  /// ferma un passo ferma anche quelli dopo.
   async function pasteCarried(carried: Carried, at: Point | null, inPlace: boolean): Promise<void> {
+    const before = stops;
     // Senza disegni di altri programmi l'incolla non aspetta niente in più.
     const files = carried.foreignFiles ?? [];
     if (carried.foreign || files.length > 0) {
       // Uno troppo grande vale come uno che non si legge: «non è entrato».
       const texts = await Promise.all(files.map((file) => (file.size > MAX_EDIT_BYTES ? "" : file.text().catch(() => ""))));
       await pasteForeign(carried.foreign ? [carried.foreign, ...texts] : texts, at, inPlace);
+      if (stops !== before) return;
     }
     if (carried.text !== null) {
       await pasteSvgs([{ text: carried.text, name: null }], at, inPlace);
@@ -586,6 +592,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
         carried.svgs.map(async (file) => ({ text: file.size > MAX_EDIT_BYTES ? null : await file.text().catch(() => ""), name: file.name })),
       );
       await pasteSvgs(texts, at, inPlace);
+      if (stops !== before) return;
     }
     if (carried.images.length > 0) await addImages(carried.images, at);
   }
@@ -680,6 +687,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     const gone = (): boolean => ctx.disposed || run.stopped || ctx.loads !== loaded || !editable() || ctx.engine.text !== before;
     /// Smette, e dice perché se è chi disegna a saperlo.
     const quit = (): void => {
+      if (run.stopped) stops += 1;
       if (ctx.disposed || ctx.loads !== loaded) return;
       if (run.stopped) announce(t("draw.paste.stopped"));
       else if (ctx.engine.text !== before) announce(t("draw.paste.changed"));

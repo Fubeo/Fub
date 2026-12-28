@@ -718,6 +718,20 @@ describe("gli appunti", () => {
     expect(banco.editor.engine.text).toBe(SOURCE);
   });
 
+  it("Esc ferma anche le immagini lasciate insieme agli SVG", async () => {
+    // Se le immagini entrassero lo stesso, il disegno direbbe che non si leggono.
+    mount(SOURCE, { workspace: "simple" });
+    const picture = new File([new Uint8Array([1])], "foto.png", { type: "image/png" });
+    drop([new File([heavy(256)], "Grande.svg", { type: "image/svg+xml" }), picture], 150, 120);
+    for (let i = 0; i < 50 && bar().hidden; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(bar().hidden).toBe(false);
+    key("Escape");
+    await settle();
+    expect(spoken()).toBe("Incolla interrotto: il disegno non è cambiato.");
+    expect(banco.changes).toEqual([]);
+    expect(banco.editor.engine.text).toBe(SOURCE);
+  });
+
   it("dal menu: copia col comando del browser, incolla dagli appunti che legge; dove non può lo dice", async () => {
     mount(SOURCE);
     size(1000, 500);
