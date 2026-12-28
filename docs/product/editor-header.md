@@ -152,7 +152,8 @@ cssclasses: [wide, sans]
   numero si accetta anche all'italiana (`12,5`) e ciò che non è un numero non
   si scrive. La casella si spunta col clic. La data apre un riquadro con il
   campo «a parole», le scelte rapide (il giorno stesso, l'indomani, fra una
-  settimana, il venerdì), il mese da scorrere con le frecce e Pagina su/giù,
+  settimana, il venerdì), il mese (dal primo giorno della settimana scelto nelle
+  impostazioni) da scorrere con le frecce e Pagina su/giù,
   «Togli la data» e «Aggiungi l'ora». Il campo capisce le date con la regola
   di `@` («venerdì», «prossimo venerdì», «fra due settimane», «3 giorni fa»,
   «20 marzo», «3/4», `2026-03-20`, anche in inglese), più un'ora facoltativa

@@ -204,7 +204,8 @@ export function declaredType(types: PropertyTypes, key: string): PropertyType | 
 const NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 const BOOLEAN = /^(?:true|false|True|False|TRUE|FALSE)$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+/// Un'ora che non c'è (`25:00`) è un testo, come per il core.
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d(?::(?:[0-5]\d|60)(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3])(?::[0-5]\d)?)?$/;
 const URL_VALUE = /^https?:\/\/\S+$/i;
 const LINK = /^\[\[[^[\]|#]+(?:#[^[\]|]*)?(?:\|[^[\]]*)?\]\]$/;
 
