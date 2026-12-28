@@ -46,11 +46,9 @@ pub(super) fn extract(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string)
-        .unwrap_or_else(|| slug_from_text(&selected));
-    if name.is_empty() {
-        return Err(PluginError::BadArgs(Text::key(E_EMPTY_SELECTION)));
-    }
-    let id = host.free_name(&DocId::new(with_extension(host, &name)?));
+        .or_else(|| slug_from_text(&selected))
+        .unwrap_or_else(|| names::untitled(host));
+    let id = super::create::new_note(host, &name)?;
     // The session supplied the span and text. A stale context must not replace
     // some other bytes even if the file itself has a valid current revision.
     let revision = host.document_revision(&from)?;
@@ -62,16 +60,6 @@ pub(super) fn extract(
         )));
     }
     check_relative_assets(host, &from, &id, Some(span))?;
-    // «Niente» toglie la selezione e basta: il testo vive nella nota nuova, e
-    // l'annullamento lo rimette dov'era come per gli altri due.
-    let link = match args.text(REPLACE).unwrap_or("link").trim() {
-        "none" => String::new(),
-        replace => crate::formats::link_text(
-            host,
-            &from,
-            &crate::formats::wikilink(id.page_name(), None, replace == "embed"),
-        )?,
-    };
     let summary = Text::message(
         P_EXTRACT,
         vec![
@@ -109,8 +97,16 @@ pub(super) fn extract(
     };
     host.create_document(&id, &body)?;
     // 2. La sorgente, solo a destinazione sicura: la selezione diventa link.
-    let request = EditRequest::new(revision, vec![TextEdit::replace(span, link)]);
-    let report = match host.apply_edit(&from, request) {
+    // Il link si scrive adesso che la nota c'è: solo così il vault sa dire se
+    // il suo nome porta a lei o a un'omonima di un'altra cartella.
+    let replaced = match replacement(&args, host, &from, &id) {
+        Ok(link) => {
+            let request = EditRequest::new(revision, vec![TextEdit::replace(span, link)]);
+            host.apply_edit(&from, request)
+        }
+        Err(and) => Err(and),
+    };
+    let report = match replaced {
         Ok(report) => report,
         Err(and) => return Err(compensate_extract(host, &id, and)),
     };
@@ -152,6 +148,27 @@ pub(super) fn extract(
     .undoable(undo)
     .partially(super::create::unmark_partial(failed))
     .with_effect(effect))
+}
+
+/// Ciò che prende il posto della selezione: un link o un embed a `id`, o
+/// niente. «Niente» toglie la selezione e basta: il testo vive nella nota
+/// nuova, e l'annullamento lo rimette dov'era come per gli altri due.
+fn replacement(
+    args: &Args<'_>,
+    host: &dyn HostApi,
+    from: &DocId,
+    id: &DocId,
+) -> Result<String, PluginError> {
+    let replace = args.text(REPLACE).unwrap_or("link").trim();
+    if replace == "none" {
+        return Ok(String::new());
+    }
+    let reference = crate::formats::link_reference(host, id)?;
+    crate::formats::link_text(
+        host,
+        from,
+        &crate::formats::wikilink(&reference, None, replace == "embed"),
+    )
 }
 
 /// Il corpo della nota estratta da un template: la selezione dove il template
@@ -203,8 +220,9 @@ fn compensate_extract(
 }
 
 /// Un titolo dalla selezione: prima riga non vuota, troncata a 60 caratteri,
-/// senza caratteri vietati nei path. Mai vuoto: il chiamante rifiuta dopo.
-fn slug_from_text(text: &str) -> String {
+/// senza caratteri vietati nei path né punti ai bordi: in testa nasconderebbero
+/// la nota, in coda Windows li toglie. `None` se non ne esce un nome valido.
+fn slug_from_text(text: &str) -> Option<String> {
     let first = text
         .lines()
         .map(str::trim)
@@ -213,17 +231,26 @@ fn slug_from_text(text: &str) -> String {
     let clean: String = first
         .chars()
         .take(60)
-        .map(|c| match c {
-            '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\\' | '/' => ' ',
-            c => c,
+        .map(|c| {
+            if RESERVED_CHARS.contains(&c) || c.is_control() {
+                ' '
+            } else {
+                c
+            }
         })
         .collect();
-    clean.split_whitespace().collect::<Vec<_>>().join(" ")
+    let words = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let edge = |c: char| c == '.' || c.is_whitespace();
+    let name = words.trim_matches(edge);
+    (!name.is_empty() && check_name(name, Naming::New).is_ok()).then(|| name.to_string())
 }
 
-/// Relative embedded asset paths cannot be transplanted to another directory
-/// without rewriting their link syntax. Reject before either note is mutated;
-/// absolute vault paths and external URLs retain their meaning.
+/// Relative paths cannot be transplanted to another directory without rewriting
+/// their link syntax. Reject before either note is mutated; absolute vault paths
+/// and external URLs retain their meaning. A plain link is rejected only when it
+/// reaches something now and would reach something else, or nothing, from
+/// `target`: a link that is already broken, or that `target` still follows to
+/// the same file, does not stop the gesture.
 pub(super) fn check_relative_assets(
     host: &dyn HostApi,
     source: &DocId,
@@ -239,10 +266,13 @@ pub(super) fn check_relative_assets(
     for link in model.links {
         let inside =
             selected.is_none_or(|span| link.span.start >= span.start && link.span.end <= span.end);
-        if inside
-            && link.embed
-            && matches!(&link.target, LinkTarget::Path(path) if !path.starts_with('/'))
+        if !inside
+            || !matches!(&link.target, LinkTarget::Path(path) if !path.starts_with('/'))
+            || (!link.embed && link.target.names_host())
         {
+            continue;
+        }
+        if link.embed || leads_elsewhere(host, &link.target, source, target)? {
             return Err(PluginError::Conflict(Text::message(
                 E_ASSET_MOVE,
                 vec![Arg::text(A_DOC, source.as_str())],
@@ -250,4 +280,24 @@ pub(super) fn check_relative_assets(
         }
     }
     Ok(())
+}
+
+/// Scritto in `target` invece che in `source`, il link porta altrove?
+fn leads_elsewhere(
+    host: &dyn HostApi,
+    link: &LinkTarget,
+    source: &DocId,
+    target: &DocId,
+) -> Result<bool, PluginError> {
+    let reached = |from: &DocId| match host.query_index(IndexQuery::Resolve {
+        target: link.clone(),
+        from: Some(from.clone()),
+    }) {
+        Ok(IndexResult::Resolved(found)) => Ok(found.map(|found| found.doc)),
+        // Un host che non sa risolvere non ferma il gesto.
+        Ok(_) | Err(PluginError::Unserved(_)) => Ok(None),
+        Err(error) => Err(error),
+    };
+    let now = reached(source)?;
+    Ok(now.is_some() && now != reached(target)?)
 }
