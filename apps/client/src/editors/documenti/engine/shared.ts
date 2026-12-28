@@ -15,7 +15,7 @@ import { createDocImages, type DocImages } from "../paint/images";
 import type { Rendition } from "../paint/rendition";
 import { createDocWorkerClient, type DocCommandExtra, type DocCommandOutcome, type DocWorkerClient } from "./client";
 import type { DocDrawing, DocSelection, DocWorkerPort } from "./protocol";
-import { sameEnds, TypedLog, type TypedCommand, type TypedSince } from "./typed";
+import { sameEnds, TypedLog, unplaced, type TypedCommand, type TypedSince } from "./typed";
 
 export interface DocEngineDeps {
   /** Il worker del motore (`load.ts`). */
@@ -346,7 +346,9 @@ export class DocEngine implements PackageEngine {
     const change = await this.#settle(docId, this.client.cmd(docId, selection, command, params, extra));
     if (docId === this.#docId) {
       if (command === "file.setAuthor") this.#author = params;
-      this.#typed.ran(selection, command, params, extra, change.outcome.selection, change.changed);
+      // Ridato dopo un guasto, parte da dove era partito: i nomi dei posti sono del motore di prima.
+      const from = selection && unplaced(change.outcome.from ?? selection);
+      this.#typed.ran(from, command, params, extra, change.outcome.selection, change.changed);
     }
     return change;
   }
