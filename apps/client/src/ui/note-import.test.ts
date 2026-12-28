@@ -97,6 +97,20 @@ describe("le regole della finestra d'import", () => {
     expect(planOf(null).documents).toEqual([]);
   });
 
+  it("un avviso che il manifest ripete fra le perdite si dice una volta", () => {
+    const log = [
+      { level: "warning", message: "an attachment is missing", entry: "Kant.md" },
+      { level: "warning", message: "tables stay text", entry: null },
+    ];
+    const plan = planOf({
+      source_name: "Diario.zip",
+      preview: { mode: "preview", documents: [], log },
+      losses: ["Kant.md: an attachment is missing", "Diario.zip: tables stay text", "altro"],
+    });
+    expect(plan.losses).toEqual(["altro"]);
+    expect(plan.log).toEqual(log);
+  });
+
   it("un link Notion con data, trattini canonici o due id nel path restituisce l'id giusto", () => {
     expect(notionId("https://www.notion.so/Riunione-20261224-1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c")).toBe("1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c");
     expect(notionId("https://www.notion.so/Piano-1f3c5a7b-9d0e-4f6a-8b2c-4d6e8f0a1b2c?pvs=4")).toBe("1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c");

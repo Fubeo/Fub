@@ -159,8 +159,9 @@ del vault resta l'originale.
   e dentro `defs` quelli che nessuno riferisce, tranne `style` e `script`, si
   tolgono se niente al loro interno è riferito da ciò che resta; poi un `defs`
   rimasto vuoto. Gli elementi nascosti restano tutti se un foglio di stile del
-  file parla di `display`, se un'animazione lo cambia o se c'è uno script; e
-  uno resta se il suo `style` non si legge con certezza.
+  file può cambiare un `display` (lo nomina, usa `all`, ne importa un altro) o
+  se un'animazione lo cambia; e uno resta se il suo `style` non si legge con
+  certezza. Nell'HTML l'attributo `display` non nasconde niente.
 - **Un riferimento** è `href` o `xlink:href` con `#id`, e `url(#id)` in un
   attributo, in un `style` o nel testo di un `<style>`. Si contano da ciò che
   resta, quindi una risorsa usata solo da un oggetto tolto se ne va con lui.

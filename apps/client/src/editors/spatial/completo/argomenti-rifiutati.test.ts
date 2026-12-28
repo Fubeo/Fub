@@ -81,6 +81,9 @@ describe("argomenti rifiutati dal motore, dal Completo", () => {
     expect(tasti.commit).not.toHaveBeenCalled();
     expect(await esegui({ object: true, fill: true, stroke: true }, false)).toEqual({ anteprima: null, rifiuto: null });
     expect(tasti.commit).toHaveBeenCalledTimes(1);
+    // Il motore ha risposto ma il disegno non prende il passo: la finestra non si chiude come riuscita.
+    tasti.commit.mockReturnValueOnce(false);
+    expect((await esegui({ object: true, fill: true, stroke: true }, false)).rifiuto).toBe("not_ready");
     c.chiudi();
   });
 });

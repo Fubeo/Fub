@@ -493,11 +493,61 @@ describe("export artifacts from completed transfer jobs", () => {
       .find((button) => button.textContent === "Salva…");
     saveButton()!.click();
     await vi.waitFor(() => expect(document.getElementById("activity-list")?.textContent).toContain("Salvataggio annullato"));
-    expect(save).toHaveBeenCalledWith("out.csv", "text/csv", [65, 66]);
+    expect(save).toHaveBeenCalledWith("out.csv", "text/csv", new Uint8Array([65, 66]));
     expect(document.getElementById("activity-list")?.textContent).not.toContain("Salvato:");
     saveButton()!.click();
     await vi.waitFor(() => expect(document.getElementById("activity-list")?.textContent).toContain("Salvato: /chosen/out.csv"));
     expect(saveButton()).toBeUndefined();
+    lifetime.close();
+    save.mockRestore();
+    query.mockRestore();
+  });
+
+  it("la terza esportazione toglie prima quella già salvata, poi dice quale file non è stato salvato", async () => {
+    document.body.innerHTML = `
+      <button id="activity-button"></button>
+      <section id="activity-panel" hidden><ul id="activity-list"></ul></section>
+    `;
+    const query = vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    let saved: () => void = () => {};
+    const save = vi.spyOn(api, "saveArtifact")
+      .mockResolvedValueOnce({ status: "saved", path: "/scelta/due.csv" })
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        saved = () => resolve({ status: "saved", path: "/scelta/uno.csv" });
+      }));
+    const lifetime = openLifetime();
+    mountActivity(lifetime);
+    clearHistory();
+    const finish = (id: string, name: string) => forwardNotice(notice({ type: "job_done", id, job: ARTIFACT_JOB,
+      result: { Ok: { artifacts: [{ path: name, media_type: "text/csv", content: { kind: "bytes", value: [1] } }], log: [] } } }));
+    const text = () => document.getElementById("activity-list")!.textContent!;
+    const saveButtons = () => [...document.querySelectorAll<HTMLButtonElement>("#activity-list button")]
+      .filter((button) => button.textContent === "Salva…");
+    const lost = () => recentNotices().map((each) => each.text).filter((each) => each.includes("non è stato salvato"));
+    finish("21", "uno.csv");
+    finish("22", "due.csv");
+    document.getElementById("activity-button")!.click();
+    await vi.waitFor(() => expect(saveButtons()).toHaveLength(2));
+    const second = saveButtons().find((button) => button.closest("li")!.textContent!.includes("due.csv"))!;
+    second.click();
+    await vi.waitFor(() => expect(text()).toContain("/scelta/due.csv"));
+
+    // «due» è salvata: va via lei, anche se «uno» è più vecchia.
+    finish("23", "tre.csv");
+    await vi.waitFor(() => expect(text()).toContain("tre.csv"));
+    expect(text()).toContain("uno.csv");
+    expect(text()).not.toContain("due.csv");
+    expect(lost()).toEqual([]);
+
+    // «uno» si sta salvando: resta, e di «tre» si dice che non è salvata.
+    saveButtons().find((button) => button.closest("li")!.textContent!.includes("uno.csv"))!.click();
+    finish("24", "quattro.csv");
+    await vi.waitFor(() => expect(text()).toContain("quattro.csv"));
+    expect(text()).not.toContain("tre.csv");
+    expect(lost()).toHaveLength(1);
+    expect(lost()[0]).toContain("tre.csv");
+    saved();
+    await vi.waitFor(() => expect(text()).toContain("/scelta/uno.csv"));
     lifetime.close();
     save.mockRestore();
     query.mockRestore();
@@ -530,7 +580,7 @@ describe("export artifacts from completed transfer jobs", () => {
     await vi.waitFor(() => expect(list().textContent).toContain("Apro il PDF nel lettore del sistema…"));
     expect(buttons("Stampa…")[0]!.disabled).toBe(true);
     expect(buttons("Salva…")[0]!.disabled, "niente salvataggio mentre si apre").toBe(true);
-    expect(print).toHaveBeenCalledWith("Casa.pdf", "application/pdf", [37, 80, 68, 70]);
+    expect(print).toHaveBeenCalledWith("Casa.pdf", "application/pdf", new Uint8Array([37, 80, 68, 70]));
     opened();
     await vi.waitFor(() => expect(list().textContent).toContain("Aperto nel lettore di PDF del sistema: stampalo da lì."));
     expect(buttons("Salva…")[0]!.disabled, "i byte restano").toBe(false);

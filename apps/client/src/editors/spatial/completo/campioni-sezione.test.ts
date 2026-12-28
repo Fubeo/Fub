@@ -231,6 +231,16 @@ describe("Risorse › Campioni (swatches)", () => {
     c.chiudi();
   });
 
+  it("«Togli i non usati» lascia un nome che porta anche un campione usato: il comando elimina per nome", async () => {
+    const DOPPIO: CampioneDocumento = { id: "r3c3c3c3c", name: "Blu", color: "#111111" };
+    const { c, corpo, comando, disegna } = completo(0, [BLU, ARANCIO, DOPPIO], [ARANCIO.id, DOPPIO.id]);
+    azione(corpo, "togli").click();
+    expect(await arrivati(comando, 1)).toEqual([["disegno.swatch.delete", { names: ["Arancio"] }]]);
+    disegna(0, [BLU, DOPPIO], [DOPPIO.id]);
+    expect(azione(corpo, "togli").disabled).toBe(true);
+    c.chiudi();
+  });
+
   it("Duplica manda swatch.duplicate col nome del campione scelto; Ordina per nome manda swatch.sortByName", async () => {
     const { c, corpo, comando } = completo(1);
     voci(corpo)[1]!.click();

@@ -176,6 +176,14 @@ dell'utente legge anche la chiave; in ogni caso un difetto che esegua codice
 nella pagina delle opzioni o nel popup la può leggere mentre il browser è
 aperto.
 
+## Quale pagina e quale parte
+
+Il popup ritaglia la scheda attiva. Una voce del menu della pagina lascia detto
+che cosa prendere e da quale scheda: se il popup in quel momento non si apre, la
+richiesta vale solo finché si torna su quella scheda, e aprirlo su un'altra la
+scarta. Con «selezione» o «evidenziazioni» e niente da prendere si ritaglia
+l'articolo intero, e le note di acquisizione lo dicono.
+
 ## Dalla pagina al Markdown
 
 La conversione della pagina in Markdown (`apps/clipper/src/convert.js`, gemella
@@ -224,6 +232,11 @@ tagliato di nascosto: il popup avvisa e mostra l'acquisizione grezza, che
 tronca oltre 1 MiB con un segnaposto visibile. Sulle pagine molto lunghe (oltre
 4000 elementi o 2 MiB di HTML) viene catturata solo la prima parte, mantenendo
 la formattazione, e il popup lo segnala nelle note di acquisizione.
+
+Il modello scelto nel popup porta nei campi la sua destinazione (modo, cartella
+e nota); un campo già scritto a mano resta com'è. Le immagini spuntate restano
+spuntate quando si cambia il titolo, e cambiare la destinazione non ferma quelle
+che si stanno scaricando.
 
 Le evidenziazioni salvate si ritrovano nella pagina cercando il testo senza
 badare a spazi e a capo; se lo stesso testo compare più di una volta non viene

@@ -301,6 +301,8 @@ export interface VectorSurface extends EditorSurface {
 
 export function mountVectorSurface(context: SurfaceMountContext, options: VectorSurfaceOptions): VectorSurface {
   const life = openLifetime();
+  /// Il nome del disegno adesso: rinominato, resta montato (`followRename`).
+  let documentId = context.documentId;
   /// Montata in una scheda (T46, la nota): gli strumenti in una fila sopra il
   /// foglio, lo spazio Semplice con la barra della selezione, niente «Esporta»
   /// e niente pannelli nell'ispettore, che è della nota; lo spazio e la
@@ -490,7 +492,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
           choose: async (current) => {
             try {
               const doc = await pick(current);
-              return doc === null ? null : linkHref(context.documentId, doc);
+              return doc === null ? null : linkHref(documentId, doc);
             } catch (error) {
               notify(errorText(error), "guasto");
               return null;
@@ -514,7 +516,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
               choose: async () => {
                 try {
                   const doc = await pickImage();
-                  return doc === null ? null : linkHref(context.documentId, doc);
+                  return doc === null ? null : linkHref(documentId, doc);
                 } catch (error) {
                   notify(errorText(error), "guasto");
                   return null;
@@ -526,8 +528,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// Dove sta il disegno nel vault: gli `href` che gli appunti portano da un
   /// disegno all'altro si leggono e si riscrivono da qui.
   const place: DrawPlace = {
-    locate: (href) => resolveAgainst(context.documentId, href),
-    refer: (doc) => linkHref(context.documentId, doc),
+    locate: (href) => resolveAgainst(documentId, href),
+    refer: (doc) => linkHref(documentId, doc),
   };
 
   life.listen(aboutLinksList, "click", (event) => {
@@ -570,9 +572,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const inViaggio = new InViaggio();
   const openMotore = (): MotoreAperto | null => {
     if (motore !== null) return motore;
-    const session = documentSessions.get(context.documentId);
+    const session = documentSessions.get(documentId);
     if (session === undefined) return null;
-    const vault = documentSessions.vaultFor(context.documentId) ?? null;
+    const vault = documentSessions.vaultFor(documentId) ?? null;
     const opened = motoreDa(() => apriSessione(api, session.id, session.text(), session, { vault, inViaggio }), inViaggio);
     motore = opened;
     // Le parti che restano come sono si sanno col motore aperto: il chip lo
@@ -616,7 +618,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     inBuild: (id) => {
       const known = components();
       // La mappa di un altro vault, o nessuna: non si sa, e il motore c'è.
-      const vault = documentSessions.vaultFor(context.documentId) ?? null;
+      const vault = documentSessions.vaultFor(documentId) ?? null;
       if (known === null || known.map === null || (vault !== null && known.root !== vault)) return true;
       return known.row(id) !== undefined;
     },
@@ -669,7 +671,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     if (made !== null) holdPaper(editorLifetime);
     // Il livello corrente è del disegno: gli altri riquadri sullo stesso
     // documento, e l'editor rimontato, ritrovano lo stesso.
-    const session = documentSessions.get(context.documentId);
+    const session = documentSessions.get(documentId);
     const mounted = createDrawEditor(drawHost, engine, editorLifetime, {
       ...(session === undefined ? {} : { livello: cellaLivelloDi(session) }),
       ...(made === null
@@ -763,7 +765,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       chrome = made;
       // Il foglio per la sessione live, finché l'editor c'è. Non quello di
       // una scheda: la sessione live segue il disegno aperto in un riquadro.
-      editorLifetime.add(offerStage(context.documentId, { root, stage: mounted.stage, visible: () => !drawHost.hidden }));
+      editorLifetime.add(offerStage(documentId, { root, stage: mounted.stage, visible: () => !drawHost.hidden }));
     }
     editorLife = editorLifetime;
     editor = mounted;
@@ -840,7 +842,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     return null;
   };
 
-  const drawingName = (): string => rootText("title") ?? fileName(context.documentId);
+  const drawingName = (): string => rootText("title") ?? fileName(documentId);
 
   /// La descrizione e il conteggio sotto l'immagine; l'elenco si costruisce
   /// quando lo si apre, e ogni volta che il testo cambia mentre è aperto.
@@ -1206,7 +1208,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       // Ciò che l'editor ha chiesto vale per questa apertura soltanto.
       const asked = exportAsked;
       exportAsked = null;
-      const remembered = await readExportMemory(context.documentId);
+      const remembered = await readExportMemory(documentId);
       const memory = asked === null ? remembered : asking(remembered, asked);
       if (life.closed || shownEngine() === null) return null;
       const base = text;
@@ -1232,7 +1234,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         }
         editor.select(offer.scene.selection!.ids);
       }
-      void saveExportMemory(context.documentId, choice.memory);
+      void saveExportMemory(documentId, choice.memory);
       return { target: choice.target, label: () => choice.label, detail: () => "", options: () => choice.options };
     },
   };
@@ -1367,6 +1369,11 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       readOnly = next;
       editor?.setReadOnly(next || broken !== null);
       paint();
+    },
+    // Il motore, la vista e i passi di annulla restano: la `DocumentSession`
+    // porta già il nome nuovo, qui servono i percorsi relativi al disegno.
+    followRename: (to) => {
+      documentId = to;
     },
     // In una scheda a tutta pagina c'è il resto degli strumenti (T46): lo
     // spazio Completo, sempre nella fila sopra il foglio.

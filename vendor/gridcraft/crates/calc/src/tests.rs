@@ -1773,3 +1773,36 @@ fn a_dynamic_array_of_one_value_still_anchors_a_spill() {
     t.set("E11", "=ROWS(D1#)");
     assert_eq!(t.get("E11"), Value::Error(CellError::Ref));
 }
+
+/// A full recalculation (a row inserted elsewhere) keeps the value of a formula this engine can't
+/// calculate, and the formulas that read it read that value. An edit of what it reads doesn't.
+#[test]
+fn a_full_recalculation_keeps_what_it_cannot_calculate() {
+    let mut t = T::new();
+    t.set("A1", "3");
+    for (at, formula, saved) in [
+        ("B1", "=NOSUCHFUNCTION(A1)", 42.0),
+        ("B2", "=IFERROR(NOSUCHFUNCTION(A1),0)", 43.0),
+        ("B3", "=[1]Sheet1!A1", 44.0),
+        ("B4", "=A1*2", 45.0),
+        ("B5", "=LET(f,LAMBDA(x,x+1),f(A1))", 46.0),
+        ("B6", "=UNDEFINEDNAME", 47.0),
+    ] {
+        let mut cell = Cell::formula(Formula::new(formula));
+        cell.value = Value::Number(saved);
+        t.wb.sheet_mut(0).unwrap().cells.set(c(at), cell);
+    }
+    t.set("C1", "=B1+1");
+    t.calc.recalc_all(&mut t.wb);
+    for (at, value) in [("B1", 42.0), ("B2", 43.0), ("B3", 44.0), ("B4", 6.0), ("B5", 4.0), ("C1", 43.0)] {
+        assert_eq!(t.num(at), value, "{at}");
+    }
+    assert_eq!(t.get("B6"), Value::Error(CellError::Name));
+
+    t.set("A1", "4");
+    assert_eq!(t.get("B1"), Value::Error(CellError::Name));
+    // Without a value to keep it is the error.
+    t.wb.sheet_mut(0).unwrap().cells.set(c("D1"), Cell::formula(Formula::new("=NOSUCHFUNCTION(1)")));
+    t.calc.recalc_all(&mut t.wb);
+    assert_eq!(t.get("D1"), Value::Error(CellError::Name));
+}

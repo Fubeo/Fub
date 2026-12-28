@@ -53,7 +53,7 @@ interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
 elenco mostra il campo di testo di prima.
 
 Anche risposte ed errori dei comandi sono frasi del catalogo, mai JSON:
-`import.status` riporta sorgente, stato, note e problemi (perdite più avvisi);
+`import.status` riporta sorgente, stato, note e problemi (ogni avviso una volta);
 `import.sample` indica conteggio e prime note. I dati interi viaggiano negli
 effetti `custom` (`fub.import.status` e `fub.import.sample`). I comandi che
 scrivono o scartano mostrano prima un **piano** e partono con «Applica», con
@@ -272,7 +272,9 @@ sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
 «Esporta» (un disegno) apre quella, senza un'altra scelta prima. «Esporta in
 PDF…» della palette resta diretto. Per gli altri formati prima si salva la
 coda della nota; poi il core esegue l'export sul documento salvato e il file
-arriva al centro attività, da cui lo si salva dove si vuole.
+arriva al centro attività, da cui lo si salva dove si vuole. Il centro tiene
+le ultime due esportazioni: alla terza va via prima quella già salvata, e se
+un file non era stato salvato un avviso dice quale.
 
 - **HTML** (`importers.html`): un file per nota, che si apre da solo in un
   browser. Il corpo è la resa di stampa della nota. Le immagini del vault

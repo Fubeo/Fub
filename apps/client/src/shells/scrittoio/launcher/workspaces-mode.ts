@@ -21,7 +21,6 @@ import {
 import {
   applyWorkspace,
   getWorkspace,
-  renameWorkspace,
   workspaceLoadSnapshot,
   type WorkspaceEntry,
 } from "../../../state/workspaces";
@@ -153,13 +152,6 @@ export async function loadWorkspaceWithUndo(id: string): Promise<WorkspaceLoadRe
     missingDocs: missing,
     undeclaredViews: views,
   };
-}
-
-/// Rinomina un workspace sul posto.
-export async function renameWorkspaceById(id: string, nextName: string): Promise<boolean> {
-  const clean = nextName.trim();
-  if (!clean) return false;
-  return renameWorkspace(id, clean);
 }
 
 /// Righe del modo `|` nel lanciatore: «Salva la disposizione di adesso» per prima,

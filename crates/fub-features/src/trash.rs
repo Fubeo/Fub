@@ -44,8 +44,9 @@
 //! differenza fra proporre e decidere. La convenzione dei nomi resta una sola,
 //! ed è del kernel.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
+use fub_abi::command::{CommandEffect, CommandOutcome};
 use fub_abi::error::PluginError;
 use fub_abi::event::{EventKind, EventMask};
 use fub_abi::model::DocId;
@@ -192,8 +193,9 @@ pub struct TrashView {
 
 /// La domanda in corso in un esemplare del cestino.
 enum Ask {
-    /// «Svuoto davvero?»
-    Empty,
+    /// «Svuoto davvero?», con gli id delle voci di cui parla: una nota
+    /// cestinata dopo non è fra quelle che si è chiesto di distruggere.
+    Empty { entries: BTreeSet<String> },
     /// «Il path è di nuovo occupato: con che nome?», con il nome proposto.
     Restore {
         entry: String,
@@ -268,7 +270,7 @@ impl ViewProvider for TrashView {
                     None => return Ok(ViewUpdate::None),
                 };
                 match host.run_command(TRASH_RESTORE, serde_json::json!({ ENTRY: entry })) {
-                    Ok(_) => Ok(ViewUpdate::Navigate { doc_id: original }),
+                    Ok(outcome) => Ok(open_restored(outcome, original)),
                     Err(PluginError::AlreadyExists(_)) => {
                         let proposed_name = host.free_name(&DocId::new(&original));
                         self.asking.insert(
@@ -302,22 +304,31 @@ impl ViewProvider for TrashView {
             // aver corretto. Vuoto = il nome proposto non c'è più, e non si
             // ripristina niente a caso.
             RESTORE_AS => {
-                let entry = match self.asking.remove(&instance.instance) {
-                    Some(Ask::Restore { entry, .. }) => Some(entry),
-                    _ => None,
-                };
                 let new = action
                     .text_field(NAME_FIELD)
                     .unwrap_or_default()
+                    .trim()
                     .to_string();
-                let (Some(entry), false) = (entry, new.is_empty()) else {
+                let Some(Ask::Restore { entry, name, .. }) =
+                    self.asking.get_mut(&instance.instance)
+                else {
                     return self.redraw(instance, host, None);
                 };
+                if new.is_empty() {
+                    return self.redraw(instance, host, None);
+                }
+                // La domanda resta finché la nota non è tornata: un nome
+                // occupato si corregge lì, senza ricominciare.
+                name.clone_from(&new);
+                let entry = entry.clone();
                 match host.run_command(
                     TRASH_RESTORE,
                     serde_json::json!({ ENTRY: entry, "to": new }),
                 ) {
-                    Ok(_) => Ok(ViewUpdate::Navigate { doc_id: new }),
+                    Ok(outcome) => {
+                        self.asking.remove(&instance.instance);
+                        Ok(open_restored(outcome, new))
+                    }
                     Err(and) => self.redraw(
                         instance,
                         host,
@@ -335,18 +346,28 @@ impl ViewProvider for TrashView {
             // `CommandScope` di `trash.empty`, che è `irreversible`): si chiede,
             // e la domanda porta il conto di ciò che sta per sparire.
             EMPTY => {
-                let count = host.list_trash()?.len();
-                if count == 0 {
+                let entries = ids(&host.list_trash()?);
+                if entries.is_empty() {
                     return Ok(ViewUpdate::None);
                 }
-                self.asking.insert(instance.instance.clone(), Ask::Empty);
+                self.asking
+                    .insert(instance.instance.clone(), Ask::Empty { entries });
                 self.redraw(instance, host, None)
             }
             // Il sì vale solo per la domanda in corso in questo esemplare: un
             // `empty_confirm` arrivato senza — da un albero vecchio, da un
             // altro esemplare — non svuota niente.
             EMPTY_CONFIRM => {
-                if !matches!(self.asking.remove(&instance.instance), Some(Ask::Empty)) {
+                let Some(Ask::Empty { entries: asked }) = self.asking.remove(&instance.instance)
+                else {
+                    return self.redraw(instance, host, None);
+                };
+                // Intanto è arrivata una nota di cui la domanda non parlava: si
+                // chiede di nuovo, col conto di adesso.
+                let entries = ids(&host.list_trash()?);
+                if !entries.is_subset(&asked) {
+                    self.asking
+                        .insert(instance.instance.clone(), Ask::Empty { entries });
                     return self.redraw(instance, host, None);
                 }
                 let outcome = host.run_command(TRASH_EMPTY, serde_json::Value::Null);
@@ -363,6 +384,22 @@ impl ViewProvider for TrashView {
             _ => Ok(ViewUpdate::None),
         }
     }
+}
+
+/// Gli id delle voci del cestino.
+fn ids(entries: &[TrashEntry]) -> BTreeSet<String> {
+    entries.iter().map(|entry| entry.id.0.clone()).collect()
+}
+
+/// Apre la nota ripristinata dove il comando dice che è tornata: il nome
+/// scritto può non avere l'estensione, che la aggiunge lui. `asked` è il posto
+/// chiesto, per un comando che non lo dice.
+fn open_restored(outcome: CommandOutcome, asked: String) -> ViewUpdate {
+    let doc_id = match outcome.effect {
+        CommandEffect::Navigate { doc } => doc.0,
+        _ => asked,
+    };
+    ViewUpdate::Navigate { doc_id }
 }
 
 /// I due id di un ripristino, dal payload del nodo che li portava.
@@ -422,7 +459,7 @@ fn tree(
             .map(|entry| row(entry, restoring.filter(|(asked, ..)| *asked == entry.id.0)))
             .collect::<Vec<_>>(),
     ));
-    if matches!(ask, Some(Ask::Empty)) {
+    if matches!(ask, Some(Ask::Empty { entries: asked }) if ids(&entries).is_subset(asked)) {
         // La domanda al posto del bottone, dove l'occhio già stava, e con la
         // sua chiave: chiusa la domanda, il fuoco torna al bottone.
         children.push(UiNode::confirmation(
@@ -487,7 +524,10 @@ fn row(entry: &TrashEntry, asking: Option<(&str, &str, &str)>) -> UiNode {
             // dell'argomento: la conversione sta qui e non nel
             // catalogo, perché è chi ha il dato a sapere in che
             // unità ce l'ha.
-            vec![Arg::timestamp("when", entry.deleted_at * 1000)],
+            vec![Arg::timestamp(
+                "when",
+                entry.deleted_at.saturating_mul(1000),
+            )],
         )),
         None,
     );

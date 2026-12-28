@@ -303,9 +303,9 @@ export function sameGradient(a: Gradient, b: Gradient, box: Bounds): boolean {
     return Math.abs(stop.offset - other.offset) < 1e-4 && stop.color.every((value, k) => value === other.color[k]) && Math.abs(stop.alpha - other.alpha) < 1e-3;
   });
   if (!stops) return false;
-  // Una lineare cambia lungo il piano come una funzione affine: bastano gli
-  // angoli. Una radiale no: una griglia.
-  const steps = a.kind === "linear" ? 1 : 4;
+  if (a.kind === "linear") return sameLinear(a, b, box);
+  // Una radiale non cambia come una funzione affine: una griglia.
+  const steps = 4;
   const [x0, y0] = box.min;
   const [x1, y1] = box.max;
   for (let i = 0; i <= steps; i++) {
@@ -321,6 +321,28 @@ export function sameGradient(a: Gradient, b: Gradient, box: Bounds): boolean {
     }
   }
   return true;
+}
+
+/// [`sameGradient`] di due lineari con lo stesso modo di continuare. Il posto
+/// lungo una lineare è una funzione affine del punto: due che coincidono agli
+/// angoli coincidono dappertutto, ma solo prima di fermarsi ai capi o di
+/// ripetersi (0%-50% e 0%-100% ripetute hanno gli stessi angoli). Il conto è
+/// quindi sul posto intero; resta uguale anche il riquadro tutto oltre lo
+/// stesso capo, che è di un colore solo.
+function sameLinear(a: Gradient, b: Gradient, box: Bounds): boolean {
+  const places: (readonly [number, number])[] = [];
+  for (const x of [box.min[0], box.max[0]]) {
+    for (const y of [box.min[1], box.max[1]]) {
+      const s = gradientAt(a, [x, y], box);
+      const t = gradientAt(b, [x, y], box);
+      if (s === null || t === null) {
+        if (s !== t) return false;
+      } else places.push([s, t]);
+    }
+  }
+  if (places.every(([s, t]) => s === t || Math.abs(s - t) <= 1e-3 * Math.max(1, Math.abs(s)))) return true;
+  const still = (t: number): boolean => a.spread === "pad" || !Number.isFinite(t);
+  return places.every(([s, t]) => still(s) && still(t) && s >= 1 && t >= 1) || places.every(([s, t]) => still(s) && still(t) && s <= 0 && t <= 0);
 }
 
 /// Vero se `a` e `b` sono la stessa risorsa a meno degli id, suoi e delle

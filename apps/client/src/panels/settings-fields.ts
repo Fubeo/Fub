@@ -14,7 +14,6 @@ import {
   validateKeybinding,
 } from "../ui/commands";
 import { LANGUAGE_KEY, catalogLanguages, resolvedLanguage, t, type Key } from "../i18n/strings";
-import { SERIES_THEME_ID, THEME_KEY, currentThemeId, selectTheme } from "../theme/theme";
 import { setTooltip } from "../ui/tooltip";
 import { icon } from "../ui/icons";
 import { proseNodes } from "../ui/prose";
@@ -46,7 +45,7 @@ import {
 } from "./settings";
 import { KEYBINDING_REASONS } from "./settings-shortcuts";
 import { placeOf, type LayoutItem } from "./settings-layout";
-import { renderMappedControl } from "./settings-controls";
+import { renderMappedControl, themeChoiceElsewhere, writeChoice } from "./settings-controls";
 import { choiceGlyph, moveThumb, segmentGroup } from "./settings-segm";
 
 /// Una riga di impostazione.
@@ -627,16 +626,6 @@ function selectField(entry: SettingEntry, id: string, options: UiOption[]): HTML
   return select;
 }
 
-/// Scrive una scelta. Il tema ha un gesto suo — sceglie una luce **della
-/// serie**, e con essa il tema di serie — qualunque controllo lo mostri: un
-/// valore fuori dalle scelte lo fa cadere in una tendina, e la tendina non deve
-/// diventare una strada che salta `selectTheme`.
-function writeChoice(key: string, value: string): Promise<void> {
-  return key === THEME_KEY
-    ? selectTheme(SERIES_THEME_ID, value as "" | "light" | "dark")
-    : api.setSetting(key, value);
-}
-
 /// La lingua come scelta fra quelle in cui la shell sa parlare, invece di un
 /// campo in cui indovinare un tag BCP 47. La chiave resta testo (il kernel
 /// accetta `it-CH`): un valore scritto altrove resta visibile come scelta a sé.
@@ -711,12 +700,11 @@ function timezoneSuggestions(input: HTMLInputElement): HTMLDataListElement | nul
 function segmentedField(entry: SettingEntry, id: string, options: UiOption[]): HTMLElement {
   const current = shownChoice(entry);
   const glyph = placeOf(entry.spec.key)?.item.glyph;
-  const customThemeActive = entry.spec.key === THEME_KEY && currentThemeId() !== SERIES_THEME_ID;
   // `aria-checked` dice da solo qual è l'opzione scelta, e il foglietto ci va.
   const group = segmentGroup(
     id,
     options.map((op) => ({ value: op.value, label: optionLabel(op), glyph: choiceGlyph(glyph, op.value) })),
-    customThemeActive ? null : current,
+    themeChoiceElsewhere(entry.spec.key) ? null : current,
   );
   // La scrittura è la stessa della `<select>`: `api.setSetting` con il valore
   // dell'opzione, e `writeRow` che ridisegna con l'esito vicino alla riga. Il

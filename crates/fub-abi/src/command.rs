@@ -1183,10 +1183,10 @@ pub fn document_named(
         }
         let path = doc.as_str();
         let file = path.rsplit('/').next().unwrap_or(path);
-        let without_extension = path
+        let without_extension = file
             .rsplit_once('.')
-            .filter(|(stem, _)| !stem.is_empty() && !stem.ends_with('/'))
-            .map_or(path, |(stem, _)| stem);
+            .filter(|(stem, _)| !stem.is_empty())
+            .map_or(path, |(_, ext)| &path[..path.len() - ext.len() - 1]);
         if same(doc.page_name()) || same(file) || same(path) || same(without_extension) {
             found.push(doc);
         }

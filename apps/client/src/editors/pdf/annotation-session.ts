@@ -10,6 +10,7 @@
 // - senza `annotationHost` (prove, shell senza sessioni) lo store resta in sola lettura (`writable() === false`).
 import { isDocumentDeletedDuringRead, type DocumentSessionCollection } from "../../state/document-session";
 import type { PdfFacts } from "../spatial/pdf/pages";
+import { isErrorKind } from "../../host/errors";
 import { notify } from "../../ui/notify";
 import { t } from "../../i18n/strings";
 import { heldReason } from "../../state/document-session-held";
@@ -198,9 +199,12 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
       const read = await host.readForSurface(fubannId);
       if (disposed) return;
       if (read && typeof read.text === "string") adopt(read.text);
-    } catch {
-      // Il file `.fubann` non esiste ancora: nascerà al primo gesto.
+    } catch (error) {
+      // Senza il file `.fubann` non c'è niente da dire: nascerà al primo gesto.
+      // Un file che c'è e non si legge sì, o il PDF sembra mai annotato.
       if (!detachSurface) hasFile = false;
+      if (disposed || host.vaultFor(fubannId) !== home || isErrorKind(error, "not_found") || isDocumentDeletedDuringRead(error)) return;
+      notify(t("pdf.ann.unread", { doc: options.pdfId.slice(options.pdfId.lastIndexOf("/") + 1), reason: heldReason(error) }), "guasto");
     }
   }
 

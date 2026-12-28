@@ -37,7 +37,7 @@ import { diagnose, explain, type MathFix } from "./errors";
 import { unwrapFormula } from "./paste";
 import { holesOf, mapFormula, placeAt, snap, type Span } from "./points";
 import { describePlace } from "./describe";
-import { commandName, propose, proposalsAddNothing, SYMBOLS, symbolName, type MathSymbol } from "./symbols";
+import { commandName, propose, proposalsAddNothing, symbolName, typedPiece, type MathSymbol } from "./symbols";
 import { composingKey } from "../../../../../kit/ime";
 
 /// Perché il cursore lascia la formula. `close` è la chiusura scritta a mano
@@ -1647,7 +1647,7 @@ export class MathEditor {
     this.pending = null;
     this.dismissed = false;
     // Il TeX prima della `\`: quello che si torna ad avere con Ctrl Z.
-    this.state = { tex: this.state.tex.slice(0, from) + this.state.tex.slice(this.state.caret), caret: from };
+    this.state = rules.withoutPending(this.state, from);
     this.apply(outcome);
     // Il posto si ridice: «numeratore, spazio vuoto».
     this.said = "";
@@ -1677,10 +1677,9 @@ export class MathEditor {
 
   private type(ch: string, quick = true, script = false, spaced = false): void {
     if (this.pending !== null) {
-      if (/[a-zA-Z]/.test(ch)) {
+      if (rules.growsPending(this.state, this.pending, ch)) {
         this.dismissed = false;
-        const { tex, caret } = this.state;
-        this.commit({ tex: tex.slice(0, caret) + ch + tex.slice(caret), caret: caret + 1 }, false);
+        this.commit(rules.grown(this.state, ch), false);
         return;
       }
       // Una `\` seguita da un segno: un simbolo come `\{` o `\,`.
@@ -1694,7 +1693,7 @@ export class MathEditor {
         }
         return;
       }
-      if (this.finishPending() === "kept") return;
+      if (["kept", "eaten"].includes(this.finishPending(false, ch))) return;
     }
     if (ch === "\\") {
       const outcome = rules.typeChar(this.state, ch, { inTable: this.options.inTable });
@@ -1810,16 +1809,21 @@ export class MathEditor {
   }
 
   /// Finisce il comando in sospeso: `none` se non ce n'era, `done` se è
-  /// entrato (o, con `drop`, se ne è andato), `kept` se resta in sospeso
-  /// perché il nome non lo conosco: il tasto si ferma lì.
-  private finishPending(drop = false): "none" | "done" | "kept" {
+  /// entrato (o, con `drop`, se ne è andato), `kept` se resta in sospeso perché
+  /// non lo conosco, `eaten` se `next`, il segno dopo, ne fa parte (`\left[`).
+  private finishPending(drop = false, next = ""): "none" | "done" | "kept" | "eaten" {
     const from = this.pending;
     if (from === null) return "none";
-    // Un pezzo del catalogo entra coi suoi spazi vuoti (`\sum` è
-    // `\sum_{}^{}`), anche con le proposte chiuse.
+    // Un pezzo del catalogo entra coi suoi spazi vuoti (`\sum_{}^{}`), anche con le proposte chiuse.
     const name = rules.pendingName(this.state, from);
-    const piece = name ? SYMBOLS.find((symbol) => commandName(symbol) === `\\${name}`) : undefined;
-    if (piece && this.choose(piece)) return "done";
+    const piece = name ? typedPiece(name, next) : undefined;
+    if (piece && this.choose(piece.symbol)) return piece.eats ? "eaten" : "done";
+    const out = rules.leaveFence(this.state, from, next);
+    if (out) {
+      this.pending = null;
+      this.commit(out, false);
+      return "eaten";
+    }
     const outcome = rules.finishCommand(this.state, from, (tex) => this.reads(tex));
     if (!outcome) {
       if (drop) {
@@ -1832,7 +1836,7 @@ export class MathEditor {
     }
     this.pending = null;
     // Il TeX prima della `\`: quello che si torna ad avere con Ctrl Z.
-    this.state = { tex: this.state.tex.slice(0, from) + this.state.tex.slice(this.state.caret), caret: from };
+    this.state = rules.withoutPending(this.state, from);
     this.apply(outcome);
     return "done";
   }
@@ -1841,7 +1845,6 @@ export class MathEditor {
     const from = this.pending;
     if (from === null) return;
     this.pending = null;
-    const { tex, caret } = this.state;
-    this.commit({ tex: tex.slice(0, from) + tex.slice(caret), caret: from }, false);
+    this.commit(rules.withoutPending(this.state, from), false);
   }
 }
