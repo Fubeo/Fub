@@ -50,10 +50,3 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   il lavoro fermo finché il manutentore non scrive `/clear` e poi
   `/fub-coder`; andare avanti nella stessa, che a ogni passo rilegge circa
   118 mila token. Consigliata: fermarsi e avvisare. Chiesta il 2026-12-21.
-- **Un avviso di sicurezza che ferma le unioni.** Il controllo delle librerie è
-  rosso su `main` per `zbus`, che su Linux porta le notifiche e l'apertura dei
-  collegamenti nell'app già aperta: è corretto solo dalla 6.9, che Tauri non
-  usa ancora. Le strade: un'eccezione in `deny.toml` per quel solo avviso, da
-  togliere quando Tauri si aggiorna; copie corrette delle due librerie in
-  `vendor/`; aspettare Tauri, con le unioni ferme. Consigliata: l'eccezione.
-  Chiesta il 2026-12-27.

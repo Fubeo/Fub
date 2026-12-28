@@ -539,6 +539,12 @@ export const indentListItem: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
+/// `Tab` su sole righe di citazione: il tasto si ferma qui senza scrivere. Il
+/// rientro di serie va davanti al `>`, e alla seconda battuta farebbe della
+/// citazione, o di una colonna, un blocco di codice.
+export const holdQuoteIndent: StateCommand = ({ state }) =>
+  !state.readOnly && selectedLines(state).every((line) => listItem(line.text)?.kind === "quote");
+
 /// Quanto togliere dall'inizio riga per salire di un livello: l'unità
 /// configurata se c'è, altrimenti un tab, altrimenti gli spazi che restano.
 function dedentWidth(text: string, unit: string): number {
@@ -1065,6 +1071,7 @@ const markdownKeymapPrefix: KeyBinding[] = [
   { key: "Tab", run: prose(moveToColumn(1)) },
   { key: "Shift-Tab", run: prose(moveToColumn(-1)) },
   { key: "Tab", run: prose(indentListItem) },
+  { key: "Tab", run: prose(holdQuoteIndent) },
   { key: "Shift-Tab", run: prose(dedentListItem) },
   // Prima di `Alt-↑/↓` delle righe: sulla chiave di una proprietà si sposta
   // la voce intera, altrove passa la mano.

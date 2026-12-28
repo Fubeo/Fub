@@ -7,7 +7,7 @@
 // scrive nel file, e due riquadri possono sceglierlo diversamente.
 import { syntaxTree } from "@codemirror/language";
 import {
-  EditorSelection, EditorState, type Extension, type Line, MapMode, Prec, type Range, StateEffect, StateField, type TransactionSpec,
+  type ChangeDesc, EditorSelection, EditorState, type Extension, type Line, MapMode, Prec, type Range, StateEffect, StateField, type TransactionSpec,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
@@ -103,7 +103,8 @@ export function setLanguage(fence: CodeFence, language: string): TransactionSpec
 
 const toggleWrap = StateEffect.define<number>();
 
-/// Gli inizi dei blocchi che non vanno a capo, portati attraverso le modifiche.
+/// Gli inizi dei blocchi che non vanno a capo, portati attraverso le modifiche;
+/// uno tolto si dimentica, o lo erediterebbe il blocco che prende il suo posto.
 /// Anche il sorgente di un diagramma va a capo di serie, benché `.dg-src` del
 /// prototipo scorra di lato: CodeMirror farebbe scorrere ogni riga da sola,
 /// e ogni riga sarebbe una zona che scorre senza un fuoco suo (axe:
@@ -111,7 +112,7 @@ const toggleWrap = StateEffect.define<number>();
 const unwrapped = StateField.define<readonly number[]>({
   create: () => [],
   update(value, tr) {
-    let next = tr.docChanged ? value.map((pos) => tr.changes.mapPos(pos, 1)) : value;
+    let next = tr.docChanged ? mapped(value, tr.changes) : value;
     for (const effect of tr.effects) {
       if (!effect.is(toggleWrap)) continue;
       next = next.includes(effect.value) ? next.filter((pos) => pos !== effect.value) : [...next, effect.value];
@@ -119,6 +120,10 @@ const unwrapped = StateField.define<readonly number[]>({
     return next;
   },
 });
+
+function mapped(starts: readonly number[], changes: ChangeDesc): readonly number[] {
+  return starts.map((pos) => changes.mapPos(pos, 1, MapMode.TrackAfter)).filter((pos) => pos !== null);
+}
 
 /// Il blocco che comincia a `from` va a capo.
 export function codeWraps(state: EditorState, from: number): boolean {

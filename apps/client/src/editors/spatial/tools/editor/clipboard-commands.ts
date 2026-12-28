@@ -298,8 +298,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
   /// `files` sul foglio, in un gesto solo: al cursore se si vede, o al
   /// centro della vista, scelti, con lo strumento della selezione.
   async function addImages(files: readonly File[], at: Point | null): Promise<void> {
-    if (ctx.asking || ctx.disposed || files.length === 0) return;
-    if (!editable()) return;
+    if (ctx.disposed || files.length === 0 || !editable()) return;
+    if (ctx.asking) return announce(t("draw.paste.busy"));
     if (codec === null) {
       announce(t("draw.image.unreadable"));
       return;
@@ -655,7 +655,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
   /// Un incolla lungo mostra la sua barra, e Esc lo interrompe. `how` dice
   /// come va un incolla che non viene dagli appunti.
   async function pasteSvgs(texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how: PasteHow = {}): Promise<void> {
-    if (ctx.asking || ctx.disposed || texts.length === 0 || !editable()) return;
+    if (ctx.disposed || texts.length === 0 || !editable()) return;
+    if (ctx.asking) return announce(t("draw.paste.busy"));
     cancelGesture();
     ctx.asking = true;
     const run = { stopped: false };

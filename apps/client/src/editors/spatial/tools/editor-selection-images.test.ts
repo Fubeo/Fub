@@ -575,6 +575,25 @@ describe("le immagini incollate", () => {
     expect(imageLine()).toBe("");
   });
 
+  it("incollare mentre un altro incolla sta entrando lo dice: il secondo non si perde in silenzio", async () => {
+    mount(SOURCE, { imageCodec: codec(200, 100) });
+    size(1000, 500);
+    paste([file(PNG)]);
+    paste([file(PNG, "due.png")]);
+    expect(spoken()).toBe("Il disegno sta ancora inserendo altro: incolla di nuovo quando ha finito.");
+    await settle();
+    expect(images()).toHaveLength(1);
+    // L'immagine entrata mette il fuoco nella sua descrizione, che tiene i suoi incolla.
+    (document.activeElement as HTMLElement).blur();
+    const svg = new DataTransfer();
+    svg.setData("text/plain", '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>');
+    paste([file(PNG)]);
+    surface().dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: svg }));
+    expect(spoken()).toBe("Il disegno sta ancora inserendo altro: incolla di nuovo quando ha finito.");
+    await settle();
+    expect(images()).toHaveLength(2);
+  });
+
   it("va dove è il cursore, e due immagini insieme sono un gesto, una sopra l'altra", async () => {
     mount(SOURCE, { workspace: "simple", imageCodec: codec(100, 50) });
     size(1000, 500);

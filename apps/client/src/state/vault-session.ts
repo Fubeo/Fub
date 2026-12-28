@@ -29,11 +29,11 @@ import { setPrimaryViews } from "../ui/primary-views";
 import { loadOrganization } from "./organization";
 import { preferredPaneMode } from "./pane-mode";
 import { enterVault, leaveVault } from "./kernel";
-import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, settleStateWrites, state, vaultOpened, vaultOpens } from "./store";
+import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, settleStateWrites, state, vaultOpened, vaultOpens, waitingWrites } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
 import { flushViewState } from "./flush-view";
 import { loadSpots } from "./resume";
-import { flushMarginLayouts } from "../ui/margin/vault-layout";
+import { flushMarginLayouts, waitingMarginLayouts } from "../ui/margin/vault-layout";
 import { loadReadProgress } from "../ui/read-progress";
 import { reloadWithNotice } from "../ui/intents";
 import { createTurnQueue, type Turn } from "./vault-queue";
@@ -532,7 +532,10 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     try {
       // I riquadri si rileggono riaprendo: ciò che non è ancora scritto
       // tornerebbe com'era prima.
-      if (!await flushViewState()) sayUnsaved();
+      const viewed = await flushViewState();
+      // Una disposizione del margine rimasta indietro la nomina l'apertura: qui
+      // si dice solo il resto, o la stessa scrittura darebbe due avvisi.
+      if (!viewed && (waitingWrites(root).length > 0 || waitingMarginLayouts().length === 0)) sayUnsaved();
       if (!alive()) return;
       // Da qui l'host non sa più niente di quel vault, finché non si riapre.
       vaultOpens(turn);
@@ -546,17 +549,17 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
         // suo vault. Chiuso, ogni salvataggio andrebbe a un vault che non c'è.
         if (turn.opened || !alive()) throw error;
         left = true;
-        welcomeAfterFailure(root, wanted === chosen ? null : wanted, error);
+        welcomeAfterFailure(root, wanted === chosen ? null : wanted, error, viewed);
       }
     } finally {
       if (!left && !turn.dropped) releaseDocumentSurfaces();
     }
   }
 
-  /// La riapertura è fallita e l'host ha già chiuso il vault: niente è rimasto
-  /// da scrivere, quindi si torna al benvenuto e il perché si legge lì. `next` è
+  /// La riapertura è fallita e l'host ha già chiuso il vault: qui non si può
+  /// più scrivere niente, quindi si torna al benvenuto e il perché si legge lì. `next` è
   /// il vault scelto intanto: si apre a pagina nuova.
-  function welcomeAfterFailure(root: string, next: string | null, error: unknown): void {
+  function welcomeAfterFailure(root: string, next: string | null, error: unknown, viewed: boolean): void {
     try {
       sessionStorage.setItem(CLOSED_VAULT, root);
     } catch {
@@ -565,7 +568,10 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     leaving = true;
     if (next) openAfterReload(next);
     expectReload();
-    reloadWithNotice(t("settings.open_failed", { reason: errorText(error) }));
+    // Un avviso dato prima della ricarica non lo leggerebbe nessuno.
+    const said = [t("settings.open_failed", { reason: errorText(error) })];
+    if (!viewed) said.push(t("state.leave_unsaved"));
+    reloadWithNotice(said.join("\n"));
   }
 
   /// Lo svuotamento di chi chiude il vault nell'host: ciò che gli editor

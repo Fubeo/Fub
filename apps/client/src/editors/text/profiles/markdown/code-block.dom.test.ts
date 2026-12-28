@@ -157,6 +157,29 @@ describe("in Live con `mai`", () => {
   });
 });
 
+describe("«A capo» segue il suo blocco", () => {
+  const two = "```rust\nuno\n```\n\n```js\ndue\n```\n";
+  const pressed = () => [...document.querySelectorAll(".cm-fub-code-wrap")].map((button) => button.getAttribute("aria-pressed"));
+
+  it("un blocco tolto non lascia il suo a quello che prende il posto", () => {
+    const view = mount(two, two.indexOf("uno"));
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!.click();
+    expect(pressed()).toEqual(["false", "true"]);
+    view.dispatch({ changes: { from: 0, to: two.indexOf("```js") } });
+    expect(pressed()).toEqual(["true"]);
+    expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
+  });
+
+  it("scrivere prima del blocco o nella sua lingua non lo cambia", () => {
+    const view = mount(two, two.indexOf("uno"));
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!.click();
+    view.dispatch({ changes: { from: 0, insert: "Prima\n\n" } });
+    expect(pressed()).toEqual(["false", "true"]);
+    view.dispatch(setLanguage(codeFenceAt(view.state, view.state.doc.toString().indexOf("uno"))!, "python"));
+    expect(pressed()).toEqual(["false", "true"]);
+  });
+});
+
 describe("il diagramma che si scrive (C5)", () => {
   it("col cursore dentro il sorgente sta sotto la testata, e il disegno sotto", () => {
     const doc = "Prima\n\n```mermaid\ngraph TD\nA-->B\n```\n\nDopo";
