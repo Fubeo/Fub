@@ -42,6 +42,7 @@ type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<FxHasher>>;
 
 use gridcraft_core::{Array, CellError, CellRef, RangeRef, Value};
 use gridcraft_formula::Expr;
+use gridcraft_formula::ast::SheetSel;
 use gridcraft_model::{CalcMode, Workbook};
 
 use crate::eval::{Area, Evaluator, Host, precedents};
@@ -432,6 +433,9 @@ struct PassHost<'a> {
     tainted: HashSet<Key>,
     /// Whether the formula being evaluated has read a previous value.
     taint: bool,
+    /// Recalculating every formula, not what an edit touched: a formula this engine can't
+    /// calculate keeps the value it has ([`PassHost::kept_value`]).
+    full: bool,
 }
 
 impl<'a> PassHost<'a> {
@@ -462,8 +466,56 @@ impl<'a> PassHost<'a> {
             members: HashSet::default(),
             tainted: HashSet::default(),
             taint: false,
+            full: false,
         }
     }
+
+    /// The value a formula keeps in a full recalculation because this engine can't calculate it:
+    /// it calls a function the engine doesn't have, or reads another workbook. Nothing it reads
+    /// needs to have changed (inserting a row elsewhere), so `#NAME?` or `#REF!` would replace a
+    /// good value. A formula without a value yet is calculated as usual.
+    fn kept_value(&self, k: Key, expr: &Expr) -> Option<Value> {
+        if !self.full {
+            return None;
+        }
+        let cell = self.wb.sheet(k.0)?.cell(k.1)?;
+        if matches!(cell.value, Value::Empty) || !unavailable(self.wb, k.0, expr) {
+            return None;
+        }
+        Some(cell.value.clone())
+    }
+}
+
+/// Whether `expr` calls a function this engine doesn't have, or reads another workbook. A name the
+/// workbook defines is not a missing function, nor is a LET or LAMBDA parameter.
+fn unavailable(wb: &Workbook, sheet: usize, expr: &Expr) -> bool {
+    let external = |name: &str| name.contains('[');
+    let mut found = false;
+    let mut calls: Vec<&str> = Vec::new();
+    let mut parameters: Vec<&str> = Vec::new();
+    expr.walk(&mut |e| match e {
+        Expr::Ref(r) => {
+            found |= match &r.sheet {
+                SheetSel::Current => false,
+                SheetSel::Named(name) => external(name),
+                SheetSel::Span(first, last) => external(first) || external(last),
+            };
+        }
+        Expr::Name(name) => found |= external(name),
+        Expr::Call(name, args) => {
+            if matches!(name.as_str(), "LET" | "LAMBDA") {
+                parameters.extend(args.iter().filter_map(|a| match a {
+                    Expr::Name(n) => Some(n.as_str()),
+                    _ => None,
+                }));
+            }
+            if !crate::eval::is_known_function(name) {
+                calls.push(name);
+            }
+        }
+        _ => {}
+    });
+    found || calls.iter().any(|name| wb.name(name, sheet).is_none() && !parameters.iter().any(|p| p.eq_ignore_ascii_case(name)))
 }
 
 /// Whether an array result at `k` can't spill: it is in a table, or its area runs off the sheet,
@@ -580,13 +632,18 @@ impl PassHost<'_> {
             self.suspend = Some(k);
             return Value::Error(CellError::Calc);
         }
+        let expr = std::sync::Arc::clone(expr);
+        if let Some(v) = self.kept_value(k, &expr) {
+            self.pending.remove(&k);
+            self.results.insert(k, v.clone());
+            return v;
+        }
         self.in_progress.insert(k);
         self.depth += 1;
         let outer_taint = std::mem::replace(&mut self.taint, false);
         if self.iterate {
             self.stack.push(k);
         }
-        let expr = std::sync::Arc::clone(expr);
         let v = {
             let mut ev = Evaluator::new(self, k.0, k.1);
             ev.value(&expr)
@@ -1086,6 +1143,7 @@ impl Calc {
             let (results, spills, cycles) = {
                 let mut host = PassHost::new(wb, &exprs, &mut rng, now);
                 host.iterate = wb.calc.iterative;
+                host.full = full;
                 for k in &dirty {
                     host.calculate(*k);
                 }

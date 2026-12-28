@@ -34,7 +34,7 @@ L'interfaccia (`ui-egui`) e il server MCP (`mcp`) non sono copiati.
 | `crates/functions/` | `crates/functions/` | nessuna |
 | `crates/numfmt/` | `crates/numfmt/` | nessuna |
 | `crates/model/` | `crates/model/` | `0005` (`src/sheet.rs`, `src/preserved.rs`); `0007` (`src/cell.rs`, `src/lib.rs`, `src/preserved.rs`, `src/sheet.rs`, `src/style.rs`) |
-| `crates/calc/` | `crates/calc/` | nessuna |
+| `crates/calc/` | `crates/calc/` | `0017` (`src/recalc.rs`, `src/tests.rs`) |
 | `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); i test di `src/tests/` di ciascuna |
 | `crates/chart/` | `crates/chart/` | nessuna |
 | `crates/pdf/` | `crates/pdf/` | nessuna |
@@ -188,6 +188,14 @@ Le patch di `patches/`, una per ragione:
   indirizzo di ogni foglio che conteneva il testo. In
   `engine/src/cmd/edit.rs` una sostituzione sola resta sul foglio attivo;
   «Sostituisci tutto» non cambia. In `engine/src/tests.rs` il test lo dice.
+- `0017-valori-che-il-motore-non-sa-calcolare`: un comando che ricalcola tutta
+  la cartella (una riga inserita, un ordinamento, un filtro) metteva `#NAME?` o
+  `#REF!` al posto del valore salvato di ogni formula con una funzione che il
+  motore non ha o con un riferimento a un'altra cartella, anche lontana dal
+  comando, e il salvataggio li scriveva nel file. In `calc/src/recalc.rs` il
+  ricalcolo di tutto tiene il valore che quelle formule hanno, e chi le legge
+  lo legge; quando cambia una cella che leggono danno l'errore come prima. In
+  `calc/src/tests.rs` il test lo dice.
 
 ### Le patch per tipo
 
@@ -218,6 +226,7 @@ Ogni patch ha un tipo, che dice quando può uscire dalla pila:
 | `0011-cache-liberabili` | UPSTREAM-API | la pressione di memoria di Fub: `fub-format-xlsx/src/motore.rs` chiama `release_spelling_dictionary` e `clear_number_format_cache`, e `fub-format-xlsx/tests/motore.rs` lo prova; poi i test della patch in `spelling.rs` e `display.rs` | da proporre: il testo qui sotto | quando l'upstream ha un modo di liberare le due cache |
 | `0012-formule-come-testo` | UPSTREAM-BUGFIX | `commands.rs`: `negli_appunti_un_testo_che_sembra_una_formula_resta_testo` (`fub.copyHtml`); il salvataggio CSV non è servito da Fub | da proporre | quando l'upstream scrive come testo i campi che sembrano formule |
 | `0013-sostituire-una-sola-cella` | UPSTREAM-BUGFIX | `commands.rs`: `sostituire_una_volta_nella_cartella_tocca_solo_la_cella_attiva` | da proporre | quando `all: false` si ferma alla cella attiva |
+| `0017-valori-che-il-motore-non-sa-calcolare` | UPSTREAM-BUGFIX | `formula_provata.rs`: `una_riga_inserita_altrove_non_toglie_i_valori_che_il_motore_non_sa_calcolare` | da proporre | quando il ricalcolo di tutto tiene i valori che non sa calcolare |
 
 Senza `0005` o `0009` `fub-format-xlsx` non compila, e senza `0008` o
 `0010` il test della tabella fallisce: lo si è provato togliendo ciascuna

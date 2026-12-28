@@ -55,6 +55,10 @@ sha256 = "sha256:3df2ff76b171ef432b311316f81d9e80ab3c7817c69e679f372bd6ba54bfc26
 path = "patches/0013-sostituire-una-sola-cella.patch"
 sha256 = "sha256:654e1a76626405a7224ac0650efeff75513bc1078d088e38e2f0d89273e763b8"
 
+[[patch]]
+path = "patches/0017-valori-che-il-motore-non-sa-calcolare.patch"
+sha256 = "sha256:fa0b193f1ba7fbfd730754f7ac472e4ca610f00e39695490defdd735b8395583"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -82,10 +86,12 @@ upstream = "sha256:5aff054a446cc7b0dba8801d8d440e21825e275320218a7f2411b66cdfdc3
 [[file]]
 path = "crates/calc/src/recalc.rs"
 upstream = "sha256:dac9126e87a5e28dc9af100b8672324a41c965683adb41704bef7e7db6cccc85"
+result = "sha256:b221397ccadbcf7b7be8e2d1cc93671b7a4056e1fa612929524cb4f56f4be0be"
 
 [[file]]
 path = "crates/calc/src/tests.rs"
 upstream = "sha256:afafceeada38d7b34b5b45c8f7e5002dc4e46be778813f842dcb16a9a1df5561"
+result = "sha256:87a90c46eaf055978f3aac9766f779720287e40be1edf4a3d4b831d7b50b85e6"
 
 [[file]]
 path = "crates/calc/src/trimrange.rs"
