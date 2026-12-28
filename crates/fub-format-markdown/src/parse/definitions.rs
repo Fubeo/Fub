@@ -698,7 +698,12 @@ mod tests {
             "[rif\n]: nota.md\n",
         ] {
             let (model, parses) = parse_counting(src);
-            assert_eq!(parses, 1, "{src:?}: una definizione da sola chiede l'ombra");
+            // Una nota che nessuno richiama si rilegge a parte, con la sua ombra.
+            let shadows = if src.starts_with("[^1]") { 2 } else { 1 };
+            assert_eq!(
+                parses, shadows,
+                "{src:?}: una definizione da sola chiede l'ombra"
+            );
             assert!(
                 model.contains("nota.md"),
                 "{src:?}: la definizione resta nel modello"
