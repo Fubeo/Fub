@@ -202,6 +202,19 @@ describe("contenuto Markdown reso", () => {
     expect(html).toContain('id="uno-segreto-x"');
   });
 
+  it("l'id di un titolo sottolineato vale come quello di un titolo con i cancelletti", () => {
+    for (const source of ["# Uno ^mio-id\n", "Uno ^mio-id\n===\n", "Uno ^mio-id  \n---\n", "> Uno ^mio-id\n> ===\n"]) {
+      const heading = content(`\`\`\`toc\n\`\`\`\n\n${source}`).querySelector("h1, h2")!;
+      expect(heading.id, source).toBe("mio-id");
+      expect(heading.textContent, source).toBe("Uno");
+    }
+    expect(renderMarkdown("```toc\n```\n\nUno ^mio-id\n===\n").html).not.toContain("^mio-id");
+    // Prima dei cancelletti di chiusura non è un id, come per il provider.
+    const closed = content("## Uno ^mio-id ##\n").querySelector("h2")!;
+    expect(closed.id).not.toBe("mio-id");
+    expect(closed.textContent).toBe("Uno ^mio-id");
+  });
+
   it("evidenziato, commento e nota in riga non attraversano un inline del provider", () => {
     // Il primo paragrafo, scritto in chiaro: `=(…)=` un evidenziato, `^(…)` una
     // nota in riga, `*…*` un'enfasi, `[…]` un link, `[[…]]` un wikilink e

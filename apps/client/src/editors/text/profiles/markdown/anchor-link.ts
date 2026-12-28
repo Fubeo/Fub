@@ -9,7 +9,7 @@ import type { EditorState, StateCommand } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
 import type { SurfaceAnchor } from "../../../core/registry";
-import { findTrailingAnchor } from "./render";
+import { findTrailingAnchor } from "./trailing-anchor";
 
 /// Dove il cursore ha un punto da collegare. `insert` c'è quando il blocco
 /// non ha ancora un id: è la scrittura che glielo dà.

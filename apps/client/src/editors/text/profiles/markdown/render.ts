@@ -9,6 +9,7 @@ import { FOOTNOTE_DEFINITION, markdownGrammar } from "./grammar";
 import { CALLOUT_HEAD, quoteKind } from "./callout-head";
 import { type DetailsHead, pairDetails, type TopBlock } from "./details";
 import { tocHtml, type TocEntry } from "./toc";
+import { findTrailingAnchor, headingAnchor, isAlphaNum, validAnchor } from "./trailing-anchor";
 import { decodeDestination } from "./link-syntax";
 import { onlyCellValues } from "./cell-value";
 import {
@@ -55,10 +56,6 @@ export function declaredLanguage(doc: { length: number; sliceString(from: number
   return match ? match[1]!.replace(/_/g, "-") : null;
 }
 
-function isAlphaNum(char: string): boolean {
-  return /[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}]/u.test(char);
-}
-
 function headingSlug(text: string): string {
   const composed = text.normalize("NFC");
   let slug = "";
@@ -80,15 +77,6 @@ function canonicalAnchor(id: string): string {
   return id.trim().normalize("NFC").toLowerCase();
 }
 
-function validAnchor(id: string): boolean {
-  if (id.length === 0) return false;
-  for (const char of id) {
-    if (char === "-" || char === "_") continue;
-    if (!isAlphaNum(char)) return false;
-  }
-  return true;
-}
-
 class HeadingSlugs {
   private taken = new Set<string>();
   /// Lo slug libero per `base`, che è già passato da `headingSlug`.
@@ -105,18 +93,6 @@ class HeadingSlugs {
       }
     }
   }
-}
-
-export function findTrailingAnchor(slice: string): { raw: string; start: number } | null {
-  const text = slice.replace(/[ \t\n]+$/, "");
-  const at = text.lastIndexOf("^");
-  if (at === -1) return null;
-  const written = text.slice(at);
-  if (/[\s]/.test(written.slice(1))) return null;
-  const raw = written.slice(1);
-  if (!validAnchor(raw)) return null;
-  if (at > 0 && !/\s/.test(text[at - 1]!)) return null;
-  return { raw, start: at };
 }
 
 function mdAttrs(from: number, to: number): string {
@@ -247,13 +223,13 @@ function findDefinitions(source: string, top: SyntaxNode, openers: readonly numb
         defs.push({ labelNorm: key, from: node.from - base, to: node.to - base, contentFrom: contentFrom - base });
       }
     } else if (HEADINGS.has(name)) {
-      const anchor = findTrailingAnchor(source.slice(node.from, node.to));
+      const anchor = headingAnchor(source, node);
       const level = headingLevel(name);
       const shown = visibleText(source, node);
       // L'indice dice il titolo com'è per chi legge, senza i `%%…%%`.
       const read = visibleText(source, node, commentsDeclared(forms));
       if (anchor) {
-        const text = read.replace(/[ \t]*\^[^\s^]+[ \t]*$/, "").trim();
+        const text = read.trimEnd().replace(/[ \t]*\^[^\s^]+$/, "").trim();
         headings.push({ at: node.from - base, anchor: anchor.raw, slug: "", base: headingSlug(canonicalAnchor(anchor.raw)), level, text });
       } else {
         const slug = headingSlug(shown);
@@ -556,9 +532,9 @@ function renderHeadingNode(node: SyntaxNode, aux: RenderAux): string {
     contentTo = marks[marks.length - 1]!.from;
     while (contentTo > contentFrom && /\s/.test(source[contentTo - 1]!)) contentTo--;
   }
-  const anchor = findTrailingAnchor(source.slice(contentFrom, contentTo));
-  if (anchor && anchor.start > 0) {
-    contentTo = contentFrom + anchor.start;
+  const anchor = headingAnchor(source, node);
+  if (anchor && node.from + anchor.start > contentFrom) {
+    contentTo = node.from + anchor.start;
     while (contentTo > contentFrom && (source[contentTo - 1] === " " || source[contentTo - 1] === "\t")) contentTo--;
   }
   const inner = contentFrom < contentTo ? renderInline(aux.ctx, contentFrom, contentTo, node) : "";
