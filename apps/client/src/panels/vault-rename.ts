@@ -85,13 +85,17 @@ export function vaultNameEditor(
       if (event.key === "Enter") {
         event.preventDefault();
         finish(true);
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        finish(false);
       }
     });
     const own = openLifetime();
+    // Esc lascia il campo e non chiude le Impostazioni, che lo ascoltano in
+    // cattura sul documento: qui arriva prima, dalla finestra.
+    own.listen(window, "keydown", (event) => {
+      if (event.target !== input || event.key !== "Escape" || composingKey(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(false);
+    }, { capture: true });
     own.listen(window, "pointerdown", (event) => {
       if (event.target !== input) staysOpen(input, event);
     }, { capture: true });

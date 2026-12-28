@@ -393,7 +393,11 @@ export function createPathView(options: PathViewOptions): PathView {
       return;
     }
     void race.last(async (expected) => {
-      const res = await expected(findPath(seed, m.id));
+      const res = await expected(findPath(seed, m.id).catch(() => null));
+      if (!res) {
+        notify(t("grafo.state.error"), "guasto");
+        return;
+      }
       if ("miss" in res) {
         if (res.miss === "none") {
           notify(t("grafo.path.none_between", { from: titleOf(seed), to: m.t }));
@@ -409,6 +413,8 @@ export function createPathView(options: PathViewOptions): PathView {
   };
 
   const clear = (): boolean => {
+    // Una strada ancora in cerca non si accende dopo che la si è tolta.
+    race.cancel();
     if (!currentPath()) return false;
     clearPath();
     return true;

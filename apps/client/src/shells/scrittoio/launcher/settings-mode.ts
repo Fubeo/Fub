@@ -180,7 +180,8 @@ export function settingCard(entry: SettingEntry): PreviewCard {
     }
   }
   return {
-    key: `s:${entry.spec.key}`,
+    // Col valore: la scheda si ridisegna quando l'interruttore cambia sul posto.
+    key: `s:${entry.spec.key}\u0000${value}`,
     icon: "settings",
     title: entry.spec.label,
     text: entry.spec.description,
