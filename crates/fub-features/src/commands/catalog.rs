@@ -357,6 +357,7 @@ fn catalog_it() -> StringCatalog {
              senza dire dove non basta.",
         )
         .with(AND_TASK_NO_CARET, "Nessun cursore nel pannello attivo.")
+        .with(super::tasks::AND_TASK_BAD_POSITION, "`at` non dice una posizione valida.")
         .with(
             AND_TASK_DIRTY_BUFFER,
             "Il buffer ha modifiche non salvate: salva prima di spuntare, o dì la \
@@ -1099,6 +1100,7 @@ fn catalog_en() -> StringCatalog {
              act on without saying where is not enough.",
         )
         .with(AND_TASK_NO_CARET, "No cursor in the active pane.")
+        .with(super::tasks::AND_TASK_BAD_POSITION, "`at` does not say a valid position.")
         .with(
             AND_TASK_DIRTY_BUFFER,
             "The buffer has unsaved changes: save before ticking, or say the \

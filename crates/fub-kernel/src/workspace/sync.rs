@@ -1073,6 +1073,12 @@ impl Workspace {
         let Err(and) = outcome else {
             return;
         };
+        self.queue_sync_failure(abs, and);
+        self.as_actor(Actor::Watcher, |ws| ws.dispatch_pending());
+    }
+
+    /// Il guasto di una sincronizzazione, contato e messo in coda.
+    fn queue_sync_failure(&mut self, abs: &Utf8Path, and: &KernelError) {
         self.indexes.core.notes_sync_failure(and);
         tracing::warn!(target: "fub.kernel", "sincronizzazione di {abs}: {and}");
         let subject = self.docs.vault.doc_id_for_path(abs).ok();
@@ -1083,16 +1089,17 @@ impl Workspace {
         let gate = matches!(and, KernelError::Format(_)).then_some(Gate::FormatParse);
         self.as_actor(Actor::Watcher, |ws| {
             ws.report_trouble(Severity::Warning, subject, reason, gate);
-            ws.dispatch_pending();
         });
     }
 
     /// Registra un fallimento della scansione detached di catch-up sulle stesse
     /// superfici delle sincronizzazioni per-path.
+    ///
+    /// Accoda soltanto: gli handler li chiama il drenaggio dell'host, dopo che
+    /// ha lasciato il workspace.
     pub fn note_catch_up_failure(&mut self, error: KernelError) {
         let root = self.docs.vault.root().to_owned();
-        let outcome: Result<()> = Err(error);
-        self.notes_sync(&root, &outcome);
+        self.queue_sync_failure(&root, &error);
     }
 
     pub(super) fn sync_path_here(&mut self, abs: &Utf8Path) -> Result<bool> {
