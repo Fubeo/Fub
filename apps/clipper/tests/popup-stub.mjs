@@ -23,15 +23,16 @@ export function element() {
   };
 }
 
-export async function runPopup({ local = {}, session = null, fetch = undefined, page = {}, restore = null, highlight = null, openTab = null, sendNativeMessage = null, clipboard = null, onWrite = null, waitPreview = true, lang = "en" } = {}) {
+export async function runPopup({ local = {}, session = null, fetch = undefined, page = {}, restore = null, highlight = null, openTab = null, sendNativeMessage = null, clipboard = null, onWrite = null, waitPreview = true, lang = "en", kind = "article" } = {}) {
   const elements = new Map();
   const byId = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
-  byId("kind").value = "article";
+  byId("kind").value = kind;
   byId("template").value = "default";
   byId("mode").value = "create";
   const docListeners = {};
   const winListeners = {};
   const messages = [];
+  const asked = [];
   const writes = [];
   const copied = [];
   const storage = {
@@ -53,10 +54,11 @@ export async function runPopup({ local = {}, session = null, fetch = undefined, 
     storage: session ? { local: areaOf(storage, writes, onWrite), session: areaOf(session) } : { local: areaOf(storage, writes, onWrite) },
     tabs: {
       query: async () => [tab],
-      get: async () => tab,
+      get: async (id) => ({ ...tab, id }),
       ...(openTab ? { create: openTab } : {}),
-      sendMessage: async (_id, msg) => {
+      sendMessage: async (id, msg) => {
         messages.push(msg);
+        asked.push(id);
         if (msg.type === "fub:extract") {
           const patch = typeof page === "function" ? await page(msg) : page;
           if (patch === null) return { ok: false };
@@ -126,5 +128,5 @@ export async function runPopup({ local = {}, session = null, fetch = undefined, 
   if (waitPreview) {
     for (let i = 0; i < 50 && !byId("preview").textContent; i++) await new Promise((r) => setTimeout(r, 5));
   }
-  return { byId, messages, storage, writes, copied, fireWindow: (type) => { for (const fn of winListeners[type] || []) fn(); } };
+  return { byId, messages, asked, storage, writes, copied, fireWindow: (type) => { for (const fn of winListeners[type] || []) fn(); } };
 }

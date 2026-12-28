@@ -63,7 +63,7 @@
     if (typeof s !== "string" || s.length === 0 || s.length > PATH_MAX) return false;
     if (s.indexOf("\x00") !== -1) return false;
     if (s.indexOf("\\") !== -1) return false;
-    if (/^[A-Za-z]:[/\\]/.test(s)) return false;
+    if (/^[A-Za-z]:/.test(s)) return false;
     if (/^\//.test(s)) return false;
     var parts = s.split("/");
     for (var i = 0; i < parts.length; i++) {
@@ -99,7 +99,7 @@
       if (k.length === 0 || k.length > PROP_KEY_MAX) { errs.push("properties key: 1..128 chars"); continue; }
       var v = props[k];
       if (typeof v === "string") { if (v.length > PROP_STR_MAX) errs.push("properties." + k + ": max 4096 chars"); }
-      else if (typeof v === "number" || typeof v === "boolean") { /* ok */ }
+      else if (typeof v === "boolean" || (typeof v === "number" && isFinite(v))) { /* ok */ }
       else if (Array.isArray(v)) {
         if (v.length > PROP_ARR_MAX) errs.push("properties." + k + ": max 32 items");
         for (var j = 0; j < v.length; j++) {
