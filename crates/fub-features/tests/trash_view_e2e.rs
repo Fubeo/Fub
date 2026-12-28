@@ -337,6 +337,96 @@ fn empty_asks_first_and_the_question_is_can_withdraw() {
     assert!(ws.list_trash().unwrap().is_empty());
 }
 
+/// La domanda parla delle voci che c'erano: svuotato il cestino altrove, non
+/// torna già aperta quando poi si cestina un'altra nota, e il suo sì non la
+/// distrugge.
+#[test]
+fn the_empty_question_does_not_pass_to_a_note_trashed_later() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    trash_two(&vault, &mut ws);
+    ws.view_action(&instance(), UiAction::new("empty"))
+        .expect("la domanda");
+    ws.empty_trash().expect("svuotato altrove");
+    vault.put("Tre.md", "terzo\n");
+    ws.reindex().expect("reindex");
+    ws.delete_document(&fub_abi::model::DocId::new("Tre.md"))
+        .expect("cestinata");
+
+    let tree = ws.render_view(&instance()).unwrap();
+    assert!(!said(&tree).contains("Distruggo"), "{}", said(&tree));
+
+    // Il sì di un albero vecchio chiede di nuovo, col conto di adesso.
+    let update = ws
+        .view_action(&instance(), UiAction::new("empty_confirm"))
+        .expect("si chiede di nuovo");
+    let ViewUpdate::Replace { root } = update else {
+        panic!("si ridisegna: {update:?}")
+    };
+    assert!(said(&root).contains("l'unica voce"), "{}", said(&root));
+    assert_eq!(ws.list_trash().unwrap().len(), 1, "«Tre» è ancora lì");
+}
+
+/// Cestina «Uno», ne ricrea un'altra con lo stesso nome e chiede di
+/// ripristinarla: resta aperta la domanda del nome.
+fn ask_the_name(vault: &Vault, ws: &mut Workspace) {
+    vault.put("Uno.md", "primo\n");
+    ws.reindex().expect("reindex");
+    ws.delete_document(&fub_abi::model::DocId::new("Uno.md"))
+        .expect("cestinata");
+    vault.put("Uno.md", "un'altra cosa\n");
+    ws.reindex().expect("reindex");
+    let action = restores(&ws.render_view(&instance()).unwrap());
+    ws.view_action(
+        &instance(),
+        UiAction::new(action.action.0).with_payload(action.payload),
+    )
+    .expect("la domanda");
+}
+
+fn answer(ws: &mut Workspace, name: &str) -> ViewUpdate {
+    ws.view_action(
+        &instance(),
+        UiAction::new("restore_as").with_fields(vec![fub_abi::ui::FieldValue {
+            field: "name".into(),
+            value: fub_abi::ui::UiValue::Text(name.into()),
+        }]),
+    )
+    .expect("una risposta non è un errore")
+}
+
+#[test]
+fn a_name_without_extension_opens_the_note_that_came_back() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    ask_the_name(&vault, &mut ws);
+    let update = answer(&mut ws, "Uno di prima");
+    assert!(
+        matches!(&update, ViewUpdate::Navigate { doc_id } if doc_id == "Uno di prima.md"),
+        "{update:?}"
+    );
+    assert!(vault.root.join("Uno di prima.md").exists());
+}
+
+#[test]
+fn a_taken_or_blank_name_keeps_the_question_open() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    ask_the_name(&vault, &mut ws);
+    for (name, shown) in [("Uno.md", "Uno.md"), ("   ", "Uno.md")] {
+        let update = answer(&mut ws, name);
+        let ViewUpdate::Replace { root } = update else {
+            panic!("«{name}» non ripristina: {update:?}")
+        };
+        assert_eq!(field(&root).as_deref(), Some(shown), "dopo «{name}»");
+        assert_eq!(ws.list_trash().unwrap().len(), 1, "dopo «{name}»");
+    }
+    // E col nome giusto si chiude.
+    answer(&mut ws, "Uno 1.md");
+    assert!(ws.list_trash().unwrap().is_empty());
+    assert_eq!(field(&ws.render_view(&instance()).unwrap()), None);
+}
+
 /// UX-031: con una voce sola la domanda non dice «1 voci».
 #[test]
 fn emptying_a_single_entry_asks_in_the_singular() {

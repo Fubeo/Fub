@@ -1,6 +1,6 @@
 //! Parsing: AST comrak → `DocumentModel` comune.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -407,9 +407,12 @@ fn parse_collecting(
     // Le definizioni recuperate entrano nell'albero **dopo** la conversione, nel
     // contenitore più profondo che contiene il loro span: il paragrafo che le
     // portava è stato staccato dal pre-pass, e lo span dice dove abitavano.
+    let known: HashSet<usize> = defs.iter().map(|def| def.span.start).collect();
     insert_definitions(defs, &mut body);
     if ctx.enabled(syntax::FOOTNOTES) {
-        recover_unreferenced_footnotes(source, frontmatter_end, &mut body);
+        let mut others = recover_unreferenced_footnotes(source, frontmatter_end, ctx, &mut body);
+        others.retain(|def| !known.contains(&def.span.start));
+        insert_definitions(others, &mut body);
     }
 
     Ok(DocumentModel {
@@ -435,9 +438,14 @@ fn parse_collecting(
 /// `unreferenced`, in fondo come le altre definizioni, e la resa le salta come
 /// faceva comrak. Il loro testo non entra nella proiezione piatta: non c'era
 /// prima, e la ricerca resta quella di sempre.
-fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &mut Vec<Block>) {
+fn recover_unreferenced_footnotes(
+    source: &str,
+    frontmatter_end: usize,
+    ctx: &ParseContext,
+    body: &mut Vec<Block>,
+) -> Vec<Definition> {
     if !source.contains("[^") {
-        return;
+        return Vec::new();
     }
     // Gli span in ordine d'inizio, ciascuno con la fine più lontana raggiunta
     // fin lì: una riga è coperta se un blocco comincia non dopo di lei e
@@ -456,7 +464,10 @@ fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &m
         reach = reach.max(*end);
         *end = reach;
     }
-    let mut line_start = 0;
+    let first = body.len();
+    let mut labels = String::new();
+    // Un BOM davanti alla prima riga non è testo.
+    let mut line_start = source.len() - text_policy::strip_bom(source).len();
     while line_start < source.len() {
         let line_end = source[line_start..]
             .find('\n')
@@ -465,20 +476,24 @@ fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &m
             .checked_sub(1)
             .filter(|at| *at >= line_start && source.as_bytes()[*at] == b'\r')
             .unwrap_or(line_end);
+        let line = &source[line_start..content_end];
+        let indent = line.bytes().take_while(|byte| *byte == b' ').count();
+        // Un blocco rientrato comincia dopo i suoi spazi: si guarda da lì, o una
+        // nota rientrata e citata sembrerebbe senza richiami ed entrerebbe due volte.
+        let text_start = line_start + indent;
         let free = line_start >= frontmatter_end && {
-            let before = covered.partition_point(|&(start, _)| start <= line_start);
-            before == 0 || covered[before - 1].1 <= line_start
+            let before = covered.partition_point(|&(start, _)| start <= text_start);
+            before == 0 || covered[before - 1].1 <= text_start
         };
         if free {
-            let line = &source[line_start..content_end];
-            let indent = line.bytes().take_while(|byte| *byte == b' ').count();
             let definition = (indent <= 3)
                 .then(|| line[indent..].strip_prefix("[^"))
                 .flatten()
                 .and_then(|rest| rest.find("]:").map(|end| (&rest[..end], &rest[end + 2..])));
             if let Some((label, rest)) = definition {
                 if !label.is_empty() && !label.contains(['[', ']']) {
-                    let start = line_start + indent;
+                    let start = text_start;
+                    labels.push_str(&format!("[^{label}] "));
                     let text = rest.trim();
                     let blocks = if text.is_empty() {
                         Vec::new()
@@ -504,6 +519,74 @@ fn recover_unreferenced_footnotes(source: &str, frontmatter_end: usize, body: &m
         }
         line_start = line_end + 1;
     }
+    if labels.is_empty() {
+        return Vec::new();
+    }
+    let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx);
+    for block in &mut body[first..] {
+        let Some((whole, content)) = read.remove(&block.span().start) else {
+            continue;
+        };
+        if let Block::Custom { blocks, span, .. } = block {
+            *blocks = content;
+            *span = whole;
+        }
+    }
+    others
+}
+
+/// Per ogni nota, dal byte in cui comincia: tutto il suo span e il contenuto.
+type CitedNotes = HashMap<usize, (Span, Vec<Block>)>;
+
+/// Le definizioni di nota lette come se qualcuno le richiamasse: ognuna con le
+/// righe che la continuano, dal byte in cui comincia.
+///
+/// Il richiamo si aggiunge in fondo a una copia della sorgente, così ogni
+/// posizione resta quella del file. Se in fondo non si legge come testo (una
+/// recinzione mai chiusa) la definizione manca, e resta la sua prima riga.
+/// Accanto, le definizioni di collegamento che non stanno in nessuna di queste
+/// note: una in coda alla nota comrak la stacca, e la nota finisce prima.
+fn footnotes_as_if_cited(
+    source: &str,
+    labels: &str,
+    ctx: &ParseContext,
+) -> (CitedNotes, Vec<Definition>) {
+    let cited = format!("{source}\n\n{labels}\n");
+    let offsets = Offsets::new(&cited);
+    let arena = Arena::new();
+    let options = build_options(ctx);
+    let root = comrak::parse_document(&arena, text_policy::strip_bom(&cited), &options);
+    code_beats_dollars(&arena, root, &cited, &options);
+    let mut found = HashMap::new();
+    if exceeds_max_depth(root) {
+        return (found, Vec::new());
+    }
+    escaped_pipes_in_cells(root, &cited, &offsets);
+    // Le definizioni di collegamento scritte dentro queste note: chi legge il
+    // documento non le vede, perché comrak ha tolto la nota dall'albero.
+    let mut defs = recover_definitions(root, &cited, &offsets, &options);
+    for node in root.children() {
+        if !matches!(node.data.borrow().value, NodeValue::FootnoteDefinition(_)) {
+            continue;
+        }
+        let mut acc = Acc::default();
+        let block = convert_block(node, &cited, &offsets, ctx, &mut acc, 1);
+        if let Some(Block::Custom {
+            mut blocks, span, ..
+        }) = block.filter(|_| !acc.depth_error)
+        {
+            if span.end <= source.len() {
+                let (own, rest) = defs
+                    .into_iter()
+                    .partition(|def| contains_span(span, def.span));
+                defs = rest;
+                insert_definitions(own, &mut blocks);
+                found.insert(span.start, (span, blocks));
+            }
+        }
+    }
+    defs.retain(|def| def.span.end <= source.len());
+    (found, defs)
 }
 
 /// Il titolo di un riquadro com'è scritto dopo `[!tipo]`.
@@ -543,8 +626,8 @@ pub(crate) use html_entities::decode_destination;
 use html_entities::{decode_segment, entity, under_escape};
 use inlines::{convert_inlines, is_escaped};
 use spans::{
-    clipped_after_sibling, clipped_to_child, lone_anchor, set_anchor, sourcepos_span, span_of,
-    strip_marker, trailing_anchor, FoundAnchor,
+    clipped_after_sibling, clipped_to_child, heading_anchor, lone_anchor, set_anchor,
+    sourcepos_span, span_of, strip_marker, trailing_anchor, FoundAnchor,
 };
 
 fn convert_block<'a>(
@@ -566,7 +649,7 @@ fn convert_block<'a>(
         NodeValue::Heading(h) => {
             // L'ancora si legge sul SORGENTE prima di convertire, e si toglie
             // poi da testo e inline: `^abc` è indirizzo, non contenuto.
-            let anchor = trailing_anchor(source, span, acc);
+            let anchor = heading_anchor(source, span, h.setext, acc);
             let mut text = String::new();
             let inlines = block_inlines(
                 node,

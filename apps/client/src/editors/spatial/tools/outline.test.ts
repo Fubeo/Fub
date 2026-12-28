@@ -232,3 +232,17 @@ describe("le scelte", () => {
     expect(outlined(opened, { cap: "butt" }).ops).toEqual([]);
   });
 });
+
+describe("ciò che è bloccato dentro un gruppo", () => {
+  it("resta com'è, e gli altri cambiano", () => {
+    const line = ' fill="none" stroke="#000000" stroke-width="2"';
+    const opened = open(doc(`${LAYER}<g id="og000000">${RECT("oa000000")}${RECT("ob000000", `${line} fub:locked="true"`)}<g id="oh000000" fub:locked="true">${RECT("oc000000")}</g></g></g>`));
+    const change = outlined(opened, { dash: "dashed" });
+    expect(change.changed).toBe(1);
+    const text = applied(opened, change);
+    expect(text.match(/stroke-dasharray/g)).toHaveLength(1);
+    expect(text).toMatch(/id="oa000000"[^>]*stroke-dasharray/);
+    // Il menu dice ancora che c'è qualcosa di bloccato.
+    expect(detailsOf(outlinesOf(opened.engine.model!, opened.index.units)).locked).toBe(true);
+  });
+});

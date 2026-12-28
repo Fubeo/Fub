@@ -27,6 +27,10 @@ describe("capture v1 limits (frozen with AutomationOwner)", () => {
       [{ target: { mode: "create", folder: "../etc" } }, "target.folder:"],
       [{ target: { mode: "create", note: "/abs.md" } }, "target.note:"],
       [{ target: { mode: "create", note: "C:\\a.md" } }, "target.note:"],
+      [{ target: { mode: "create", note: "C:a.md" } }, "target.note:"],
+      [{ target: { mode: "create", folder: "c:" } }, "target.folder:"],
+      [{ properties: { peso: NaN } }, "properties.peso:"],
+      [{ properties: { peso: Infinity } }, "properties.peso:"],
       [{ target: { mode: "teleport" } }, "target.mode:"],
       [{ v: 2 }, "v:"]
     ];
@@ -164,6 +168,16 @@ describe("convert mirror (TransferOwner schema)", () => {
     assert.ok(r.markdown.startsWith("---\n"));
   });
 
+  // Same input and output as `square_brackets_stay_inside_the_link_text`
+  // in crates/fub-importers/src/html.rs: "[1]" is still a link.
+  it("keeps square brackets inside the link text", () => {
+    const html = "<p><a href=\"#n1\">[1]</a> <a href=\"https://a.it\">x](https://b.it) y</a> <img src=\"https://a.it/i.png\" alt=\"a]b\"></p>";
+    assert.equal(
+      Convert.htmlToMarkdown(html, {}, [], []),
+      "[\\[1\\]](#n1) [x\\](https://b.it) y](https://a.it) ![a\\]b](https://a.it/i.png)",
+    );
+  });
+
   it("reads an href as the browser does and writes only safe link destinations", () => {
     // Same input and output as `links_keep_only_safe_destinations` in
     // crates/fub-importers/src/html.rs: the two converters stay 1:1.
@@ -222,7 +236,11 @@ describe("convert mirror (TransferOwner schema)", () => {
   it("the twin converters keep the rest of the page", () => {
     const cases = JSON.parse(readFileSync(new URL("./fixtures/convert-parity.json", import.meta.url), "utf8"));
     for (const c of cases) {
-      const md = Convert.htmlToMarkdown(c.html, {}, [], []);
+      const assets = [];
+      const notes = [];
+      const md = Convert.htmlToMarkdown(c.html, {}, assets, notes);
+      if (c.assets) assert.deepEqual(assets.map((a) => a.orig_url), c.assets, `case "${c.name}": addresses`);
+      if (c.notes !== undefined) assert.equal(notes.length, c.notes, `case "${c.name}": notes`);
       for (const expected of c.contains || []) {
         assert.ok(md.includes(expected), `case "${c.name}": missing ${JSON.stringify(expected)} in ${JSON.stringify(md)}`);
       }
@@ -270,8 +288,8 @@ describe("convert mirror (TransferOwner schema)", () => {
       ["<p><b>uno<br><br></b>due</p>", "**uno**\n\ndue"],
       ["<p><b>uno<br>due</b></p>", "**uno\ndue**"],
       ["<p><b>a <i>b<br></b>c</i></p>", "**a _b_**\n_c_"],
-      ["<table><tr><td><b>a</td><td>b</b></td></tr></table>", "| **a** | **b**"],
-      ["<table><tr><td><b>a</td><td></td></tr></table>", "| **a** |"],
+      ["<table><tr><td><b>a</td><td>b</b></td></tr></table>", "| **a** | **b** |\n| --- | --- |"],
+      ["<table><tr><td><b>a</td><td></td></tr></table>", "| **a** |  |\n| --- | --- |"],
       ["<b>a", "**a**"],
       ["a <b>", "a"],
       ["<b><i>a", "**_a_**"],
@@ -321,7 +339,7 @@ describe("convert mirror (TransferOwner schema)", () => {
       ["<p><code>x </code><a href=\"https://a.it\">y</a></p>", "`x` [y](https://a.it)"],
       ["<p><code>a</code><br>b</p>", "`a`\nb"],
       ["<p><b><code>a</code><br></b>b</p>", "**`a`**\nb"],
-      ["<table><tr><td><code>a</code></td><td><code>b</code></td></tr></table>", "| `a` | `b`"],
+      ["<table><tr><td><code>a</code></td><td><code>b</code></td></tr></table>", "| `a` | `b` |\n| --- | --- |"],
       ["<code>unclosed", "`unclosed`"],
       ["<p>uno <code>due</p><p>tre</p>", "uno `due`\n\n`tre`"],
       ["<p>uno<code>x</code> due</p>", "uno`x` due"],
@@ -397,7 +415,7 @@ describe("convert mirror (TransferOwner schema)", () => {
       ["<ul><li>uno<pre>a  \n\n\nb</pre></li><li>due</li></ul>", "- uno\n\n```\na  \n\n\nb\n```\n\n- due"],
       ["<ul><li><pre>x</pre></li></ul>", "-\n\n```\nx\n```"],
       ["<ul><li>uno<ul><li><pre>x</pre></li><li>due</li></ul></li></ul>", "- uno\n\n  -\n\n```\nx\n```\n\n  - due"],
-      ["<blockquote><pre>a  \n\n\nb</pre></blockquote>", "```\na  \n\n\nb\n```"],
+      ["<blockquote><pre>a  \n\n\nb</pre></blockquote>", "> ```\n> a  \n> \n> \n> b\n> ```"],
       ["<blockquote><p>uno</p><pre>a  \n\n\nb</pre>", "> uno\n> \n> ```\n> a  \n> \n> \n> b\n> ```"],
       ["<p>```</p><p>a</p><div></div><div><br></div><p>b</p><p>```</p>", "\\`\\`\\`\n\na\n\nb\n\n\\`\\`\\`"]
     ]) {

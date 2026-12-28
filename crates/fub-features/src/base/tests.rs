@@ -1056,3 +1056,15 @@ fn linked_from_column_matches_the_editor_row() {
         source_links(&[("Persone/Asimov", "Asimov"), ("Scaffale", "Scaffale")])
     );
 }
+
+/// Il conto è di tutta la derivazione: le righe si sommano.
+#[test]
+fn i_risultati_delle_formule_hanno_un_tetto_insieme() {
+    let value = BaseValue::Text("x".repeat(100));
+    let weight = value.weight().unwrap();
+    let mut held = Held(3 * weight);
+    held.keep([&value, &value]).unwrap();
+    held.keep([&value]).unwrap();
+    let error = held.keep([&value]).unwrap_err();
+    assert!(format!("{error:?}").contains("risultati delle formule"));
+}

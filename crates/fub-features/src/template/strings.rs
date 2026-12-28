@@ -29,7 +29,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(E_AT_NOT_OFFSET, "`at` è una posizione in byte: {value} non lo è.")
         .with(E_MULTI_SELECTION, "L'estrazione accetta una selezione sola: lascia un unico intervallo.")
         .with(E_STALE_SELECTION, "La selezione in {doc} è cambiata: ripubblica il contesto e riprova.")
-        .with(E_ASSET_MOVE, "«{doc}» contiene un allegato relativo: tieni la stessa cartella o correggi il path prima di spostarlo.")
+        .with(E_ASSET_MOVE, "«{doc}» contiene un collegamento che vale solo dalla sua cartella: scegli la stessa cartella, o riscrivi il collegamento prima di spostare il testo.")
         .with(E_REFERENCED_SOURCE, "«{doc}» ha riferimenti entranti: conserva la sorgente (`trash: false`) o aggiorna i link prima dell'unione.")
         .with(E_EXTRACT_CLEANUP, "Estrazione non riuscita ({reason}): «{doc}» è rimasta perché la compensazione non è riuscita ({cleanup}). Risolvila prima di riprovare.")
         .with(E_SOURCE_CHANGED, "«{doc}» è cambiata durante l'unione: riprova dalla versione corrente.")
@@ -273,6 +273,10 @@ pub(super) fn catalog_it() -> StringCatalog {
             E_BAD_DAILY_FORMAT,
             "Il nome della giornaliera «{value}» non è un percorso valido: controlla «Nome della giornaliera» nelle impostazioni.",
         )
+        .with(
+            E_BAD_NAME,
+            "«{value}» non può essere il nome di una nota: ha caratteri non ammessi, un punto ai bordi o un nome riservato.",
+        )
         .with(S_DATE_FORMAT, "Formato di data/ora")
         .with(
             S_DATE_FORMAT_DESC,
@@ -322,7 +326,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(E_AT_NOT_OFFSET, "`at` is a byte position: {value} is not one.")
         .with(E_MULTI_SELECTION, "Extraction accepts one selection: keep a single range selected.")
         .with(E_STALE_SELECTION, "The selection in {doc} changed: publish the editor context again and retry.")
-        .with(E_ASSET_MOVE, "«{doc}» has a relative embedded asset: keep the same folder or fix its path before moving it.")
+        .with(E_ASSET_MOVE, "“{doc}” has a link that works only from its own folder: choose the same folder, or rewrite the link before moving the text.")
         .with(E_REFERENCED_SOURCE, "«{doc}» has incoming references: keep the source (`trash: false`) or update its links before merging.")
         .with(E_EXTRACT_CLEANUP, "Extraction failed ({reason}): «{doc}» was preserved because cleanup failed ({cleanup}). Resolve it before retrying.")
         .with(E_SOURCE_CHANGED, "«{doc}» changed during merge: retry from its current version.")
@@ -562,6 +566,10 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(
             E_BAD_DAILY_FORMAT,
             "The daily note name {value} is not a valid path: check “Daily note name” in the settings.",
+        )
+        .with(
+            E_BAD_NAME,
+            "“{value}” cannot be a note name: it has characters that are not allowed, a dot at an edge, or a reserved name.",
         )
         .with(S_DATE_FORMAT, "Date/time format")
         .with(

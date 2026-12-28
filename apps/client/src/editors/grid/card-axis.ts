@@ -93,3 +93,15 @@ export function lastSlot(slots: readonly AxisSlot[], at: ReadonlyMap<number, num
   for (const slot of slots) if (slot.index <= index) found = slot;
   return found;
 }
+
+/// Mette `element` in quel riquadro, in pixel.
+export function place(element: HTMLElement, left: number, top: number, width: number, height: number): void {
+  element.style.left = `${left}px`;
+  element.style.top = `${top}px`;
+  element.style.width = `${width}px`;
+  element.style.height = `${height}px`;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}

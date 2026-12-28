@@ -28,6 +28,8 @@ Pagina figlia di [Documenti di Word](word-documents.md).
 - Un commento nuovo (`Ctrl+Alt+M`, o **Commento** nel vassoio) segna il testo
   scelto. A un commento si risponde, si **risolve** o si riapre, si elimina con
   le sue risposte: dal filo o dalla scheda. Ogni gesto è un passo di Annulla.
+- Se il commento o la risposta non entra nel documento, le parole restano nel
+  campo, e si può riprovare.
 - La firma è il nome del profilo; se manca, Fub lo chiede la prima volta, e
   senza nome firma «Anonimo».
 - In sola lettura i commenti si leggono e basta.

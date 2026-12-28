@@ -24,7 +24,7 @@ const ESITO = { revision: "1", preview: null, ops: "[]", selection: ["f1"], loss
 /// Il motore finto: `object.blend.info` legge le opzioni (o non risponde), gli altri cambiano.
 function motoreFinto(lettura: unknown) {
   const comando = vi.fn((passo: { readonly id: string }) =>
-    Promise.resolve(passo.id === "object.blend.info" ? (lettura === undefined ? null : { ...ESITO, reading: lettura }) : ESITO),
+    Promise.resolve(passo.id === "disegno.object.blend.info" ? (lettura === undefined ? null : { ...ESITO, reading: lettura }) : ESITO),
   );
   const comandi = vi.fn(() => Promise.resolve([{ id: "disegno.object.blend.options", enabled: true, disabled_reason: null }]));
   const sessione = { comandi, comando } as unknown as SessioneMotore;
@@ -94,7 +94,7 @@ describe("la finestra delle Opzioni fusione… (riga ui.blendOptions)", () => {
       dalDisegno: { spacing: "steps", steps: 7, distance: 10, orientation: "path", easingType: "easeOut", ramp: 40, colorShift: -25 },
     });
     expect(comando).toHaveBeenCalledTimes(1);
-    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "object.blend.info", selection: ["f1"] }), { nonScrive: true });
+    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "disegno.object.blend.info", selection: ["f1"] }), { nonScrive: true });
     c.chiudi();
   });
 

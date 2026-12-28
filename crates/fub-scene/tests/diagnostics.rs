@@ -281,6 +281,54 @@ fn label(attributes: &str, line: &str) -> String {
 }
 
 #[test]
+fn s009_and_s017_look_at_the_paper_of_their_own_board() {
+    // Due tavole, una con la carta bianca e una nera: il nero si legge sulla
+    // prima e sparisce sulla seconda, dovunque stiano nel file.
+    let boards = |white: &str, black: &str, body: &str| {
+        load(&titled(&format!(
+            r##"<view id="a" viewBox="0 0 100 100"/><view id="b" viewBox="200 0 100 100"/>{white}{black}<g fub:layer="A">{body}</g>"##
+        )))
+    };
+    let white =
+        r##"<rect fub:role="paper" fub:board="a" x="0" width="100" height="100" fill="#ffffff"/>"##;
+    let black = r##"<rect fub:role="paper" fub:board="b" x="200" width="100" height="100" fill="#000000"/>"##;
+    let here = |x: u32, fill: &str| {
+        format!(r#"<text x="{x}" y="50" fill="{fill}"><tspan x="{x}" dy="0">Qui</tspan></text>"#)
+    };
+    for (first, second) in [(white, black), (black, white)] {
+        let of_both = |body: &str| {
+            let scene = boards(first, second, body);
+            let found = details(&scene, Code::S009);
+            found.into_iter().map(String::from).collect::<Vec<_>>()
+        };
+        assert_eq!(of_both(&here(20, "#000000")), Vec::<String>::new());
+        assert_eq!(of_both(&here(220, "#000000")), ["1.00"]);
+        assert_eq!(of_both(&here(20, "#ffffff")), ["1.00"]);
+        assert_eq!(of_both(&here(220, "#ffffff")), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn s009_knows_what_paints_nothing_and_what_blends() {
+    let yellow = label(r##"fill="#f0e442""##, "Sole");
+    let cover = |attributes: &str| {
+        let shape = format!(r#"<rect x="0" y="0" width="100" height="100" {attributes}/>"#);
+        let scene = on_paper("#ffffff", &format!("{shape}{yellow}"));
+        let found = details(&scene, Code::S009);
+        found.into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    // Un colore che non si sa ma trasparente non copre il fondo.
+    assert_eq!(cover(r##"fill="url(#x) none" opacity="0""##), ["1.32"]);
+    assert_eq!(cover(r##"fill="url(#x) none" fill-opacity="0""##), ["1.32"]);
+    // Fuso col fondo, il colore che si vede non è quello scritto.
+    assert!(cover(r##"fill="#ffffff" style="mix-blend-mode: difference""##).is_empty());
+    assert_eq!(
+        cover(r##"fill="#ffffff" style="mix-blend-mode: normal""##),
+        ["1.32"]
+    );
+}
+
+#[test]
 fn s009_a_text_that_fades_into_what_lies_under_it() {
     // Un testo normale vuole 4,5:1: il verde della tavolozza ne ha 3,42
     // sul bianco, il nero sul blu 4,04. Il fondo è la carta con sopra le

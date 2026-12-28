@@ -32,6 +32,8 @@
 //!   presidierebbe se stesso.
 //! - **i moduli `#[cfg(test)]` dentro i `src/`.** Un banco che asserisce
 //!   `contains("&amp;")` sta verificando un'uscita, non costruendo una tabella.
+//!   Vale anche per il modulo in un file suo (`xml/tests.rs`), se chi lo
+//!   dichiara lo mette sotto `#[cfg(test)]`.
 //! - **i `tests/`.** Stessa ragione.
 //! - **il codice di terzi in `vendor/`.** Il codec DOCX di WordCraft scrive
 //!   XML con il suo escape, che non è una tabella HTML di Fub; provenienza e
@@ -87,6 +89,14 @@ fn root() -> PathBuf {
 fn production_sources() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     walk(&root(), "", &mut out);
+    // Un modulo di prova in un file suo non è produzione.
+    let tests: Vec<String> = out
+        .iter()
+        .flat_map(|(file, source)| crate::a_named_rule_is_declared::test_files(file, source))
+        .collect();
+    for file in tests {
+        out.remove(&file);
+    }
     out
 }
 
@@ -119,6 +129,24 @@ fn walk(dir: &Path, rel: &str, out: &mut BTreeMap<String, String>) {
     }
 }
 
+/// Se `path` è un modulo di prova in un file suo: `a/b/tests.rs`, dichiarato
+/// `#[cfg(test)] mod tests;` da `a/b.rs`, `a/b/mod.rs` o `a/b/lib.rs`. Conta la
+/// dichiarazione, non il nome: un `tests.rs` di produzione resta guardato.
+fn is_test_module(path: &str, sources: &BTreeMap<String, String>) -> bool {
+    let Some((dir, file)) = path.rsplit_once('/') else {
+        return false;
+    };
+    let declaration = format!("#[cfg(test)]\nmod {};", file.trim_end_matches(".rs"));
+    [
+        format!("{dir}.rs"),
+        format!("{dir}/mod.rs"),
+        format!("{dir}/lib.rs"),
+    ]
+    .iter()
+    .filter_map(|parent| sources.get(parent))
+    .any(|source| source.contains(&declaration))
+}
+
 /// Le righe **di codice** di un sorgente, numerate a partire da 1: niente
 /// commenti di riga, niente modulo di prova.
 ///
@@ -134,6 +162,14 @@ fn code_lines(source: &str) -> Vec<(usize, &str)> {
         let line = lines[n];
         if line.trim_start().starts_with("//") {
             n += 1;
+            continue;
+        }
+        if line == "#[cfg(test)]"
+            && lines
+                .get(n + 1)
+                .is_some_and(|r| r.starts_with("mod ") && r.ends_with(';'))
+        {
+            n += 2;
             continue;
         }
         if line == "#[cfg(test)]" && lines.get(n + 1).is_some_and(|r| r.starts_with("mod ")) {
@@ -157,11 +193,12 @@ fn code_lines(source: &str) -> Vec<(usize, &str)> {
 fn sites() -> Vec<String> {
     let needles = entities();
     let mut out = Vec::new();
-    for (file, source) in production_sources() {
-        if file == THE_TABLE {
+    let sources = production_sources();
+    for (file, source) in &sources {
+        if file == THE_TABLE || is_test_module(file, &sources) {
             continue;
         }
-        for (n, line) in code_lines(&source) {
+        for (n, line) in code_lines(source) {
             if needles.iter().any(|a| line.contains(a.as_str())) {
                 out.push(format!("{file}:{n}   {}", line.trim()));
             }
@@ -220,4 +257,19 @@ fn the_walk_and_the_extractor_match() {
         table.contains("#[cfg(test)]"),
         "`{THE_TABLE}` no longer has a test module: this check no longer matches anything"
     );
+}
+
+/// Un modulo di prova in un file suo si salta solo se è dichiarato tale, e la
+/// sua dichiarazione non nasconde il codice che la segue.
+#[test]
+fn a_test_module_is_skipped_only_when_declared() {
+    let declared = "fn a() {}\n\n#[cfg(test)]\nmod tests;\n\nfn b() {\n}\n";
+    let sources = BTreeMap::from([
+        ("c/src/xml.rs".to_string(), declared.to_string()),
+        ("c/src/plain.rs".to_string(), "mod tests;\n".to_string()),
+    ]);
+    assert!(is_test_module("c/src/xml/tests.rs", &sources));
+    assert!(!is_test_module("c/src/xml/other.rs", &sources));
+    assert!(!is_test_module("c/src/plain/tests.rs", &sources));
+    assert!(code_lines(declared).iter().any(|(_, r)| *r == "fn b() {"));
 }

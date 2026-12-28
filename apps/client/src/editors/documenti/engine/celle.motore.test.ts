@@ -234,4 +234,34 @@ describe("due riquadri della superficie", () => {
     one.surface.destroy();
     two.surface.destroy();
   }, 30_000);
+
+  it("l'altro scrive più su: il cursore si sposta col suo testo, e ciò che si batte subito va lì", async () => {
+    const on = sessions();
+    const one = await pane("pane:1", on);
+    const two = await pane("pane:2", on);
+    const { client, docId: open } = one.ctx.doc.shared as DocEngine;
+    const line = async (para: number): Promise<string | null> => {
+      const pos = (off: number): DocPos => ({ story: "body", path: [para], off });
+      return client.selectedText(open!, { anchor: pos(0), focus: pos(99) });
+    };
+    await one.ctx.doc.cmd("caret.docStart");
+    for (const text of ["Uno", "Due"]) {
+      await one.ctx.doc.cmd("text.insert", { text });
+      await one.ctx.doc.cmd("text.newParagraph");
+    }
+    await one.ctx.doc.cmd("caret.set", { pos: { story: "body", path: [1], off: 1 } });
+    await two.ctx.doc.cmd("caret.docStart");
+    // Senza aspettare che il primo riquadro sappia della modifica.
+    await two.ctx.doc.cmd("text.newParagraph");
+    await one.ctx.doc.cmd("text.insert", { text: "x" });
+    expect([await line(1), await line(2)]).toEqual(["Uno", "Dxue"]);
+    // Da fermo: il cursore segue da sé.
+    await two.ctx.doc.cmd("text.newParagraph");
+    await vi.waitFor(() => expect(one.ctx.pane.selection()?.focus).toEqual({ story: "body", path: [3], off: 2 }), { timeout: 5000 });
+    one.press("Delete");
+    await one.ctx.doc.state([]);
+    expect(await line(3)).toBe("Dxe");
+    one.surface.destroy();
+    two.surface.destroy();
+  }, 30_000);
 });

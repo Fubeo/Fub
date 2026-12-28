@@ -518,20 +518,30 @@ fn is_heading(text: &str) -> bool {
 }
 
 /// Quante volte costa di più `work` su un testo quattro volte più lungo: circa 4
-/// se il costo cresce con la lunghezza, 16 se cresce col suo quadrato. Il
-/// migliore di più giri, perché una macchina occupata non lo falsi.
+/// se il costo cresce con la lunghezza, 16 se cresce col suo quadrato.
+///
+/// Conta il giro migliore delle due misure, prese una accanto all'altra: una
+/// macchina occupata le rallenta insieme, e un rallentamento durato solo una
+/// delle due se ne va coi giri dopo. Per questo, finché il conto resta alto, si
+/// riprova: un costo che cresce davvero col quadrato resta alto comunque.
 #[cfg(test)]
 pub(crate) fn growth(n: usize, work: impl Fn(usize)) -> f64 {
-    let best = |n: usize| {
-        (0..5)
-            .map(|_| {
-                let start = std::time::Instant::now();
-                work(n);
-                start.elapsed().as_secs_f64()
-            })
-            .fold(f64::INFINITY, f64::min)
+    let time = |n: usize| {
+        let start = std::time::Instant::now();
+        work(n);
+        start.elapsed().as_secs_f64()
     };
-    best(n * 4) / best(n).max(1e-6)
+    let (mut small, mut large) = (f64::INFINITY, f64::INFINITY);
+    let mut grows = f64::INFINITY;
+    for round in 1..=100 {
+        small = small.min(time(n));
+        large = large.min(time(n * 4));
+        grows = large / small.max(1e-6);
+        if round >= 5 && grows < 8.0 {
+            break;
+        }
+    }
+    grows
 }
 
 #[cfg(test)]
@@ -575,6 +585,27 @@ mod tests {
         ] {
             assert_eq!(kinds(text), expected, "{text:?}");
         }
+    }
+
+    /// Un rallentamento della macchina durato tutti i primi giri del testo lungo
+    /// non fa sembrare quadrato un costo che non lo è; un costo quadrato si vede.
+    #[test]
+    fn il_conto_della_crescita_regge_una_macchina_occupata() {
+        let spin = |micros: u64| {
+            let start = std::time::Instant::now();
+            while start.elapsed() < std::time::Duration::from_micros(micros) {
+                std::hint::spin_loop();
+            }
+        };
+        let calls = std::cell::Cell::new(0);
+        let busy = growth(1, |n| {
+            calls.set(calls.get() + 1);
+            let slow = if n == 4 && calls.get() <= 12 { 5 } else { 1 };
+            spin(200 * n as u64 * slow);
+        });
+        assert!(busy < 10.0, "{busy:.1} volte");
+        let square = growth(1, |n| spin(50 * (n * n) as u64));
+        assert!(square > 12.0, "{square:.1} volte");
     }
 
     /// Quattro volte il testo costa quattro volte tanto, non sedici.

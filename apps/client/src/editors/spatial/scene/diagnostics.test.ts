@@ -277,6 +277,32 @@ describe("la diagnostica (§12)", () => {
     expect(details(load(titled(stroke("pen", 'fill="#f0e442"'))), "S009")).toEqual(["1.32"]);
   });
 
+  it("S009: ogni tavola ha la sua carta", () => {
+    const white = '<rect fub:role="paper" fub:board="a" x="0" width="100" height="100" fill="#ffffff"/>';
+    const black = '<rect fub:role="paper" fub:board="b" x="200" width="100" height="100" fill="#000000"/>';
+    const here = (x: number, fill: string): string => `<text x="${x}" y="50" fill="${fill}"><tspan x="${x}" dy="0">Qui</tspan></text>`;
+    for (const papers of [white + black, black + white]) {
+      const found = (body: string): unknown => details(
+        load(titled(`<view id="a" viewBox="0 0 100 100"/><view id="b" viewBox="200 0 100 100"/>${papers}<g fub:layer="A">${body}</g>`)),
+        "S009",
+      );
+      expect(found(here(20, "#000000"))).toEqual([]);
+      expect(found(here(220, "#000000"))).toEqual(["1.00"]);
+      expect(found(here(20, "#ffffff"))).toEqual(["1.00"]);
+      expect(found(here(220, "#ffffff"))).toEqual([]);
+    }
+  });
+
+  it("S009: ciò che non dipinge niente e ciò che si fonde", () => {
+    const yellow = label('fill="#f0e442"', "Sole");
+    const cover = (attributes: string): unknown =>
+      details(onPaper("#ffffff", `<rect x="0" y="0" width="100" height="100" ${attributes}/>${yellow}`), "S009");
+    expect(cover('fill="url(#x) none" opacity="0"')).toEqual(["1.32"]);
+    expect(cover('fill="url(#x) none" fill-opacity="0"')).toEqual(["1.32"]);
+    expect(cover('fill="#ffffff" style="mix-blend-mode: difference"')).toEqual([]);
+    expect(cover('fill="#ffffff" style="mix-blend-mode: normal"')).toEqual(["1.32"]);
+  });
+
   it("S009: un testo che sparisce in ciò che ha sotto", () => {
     // Un testo normale vuole 4,5:1: il verde della tavolozza ne ha 3,42
     // sul bianco, il nero sul blu 4,04. Il fondo è la carta con sopra le

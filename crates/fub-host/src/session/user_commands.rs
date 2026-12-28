@@ -103,6 +103,22 @@ impl Host {
         error
     }
 
+    /// L'«Annulla» accanto a un esito: rifiuta se `steps`, i passi che
+    /// quell'esito dichiarò, non sono più quelli dell'ultima operazione del
+    /// vault. Chi lo chiede invoca subito dopo `vault.undo`.
+    pub fn check_last_operation(
+        &self,
+        vault: Option<&str>,
+        steps: &[UndoStep],
+    ) -> Result<(), PluginError> {
+        let workspace = self.with_session(vault, |session| session.workspace.clone())?;
+        if workspace.read()?.last_undo_is(steps) {
+            return Ok(());
+        }
+        let refused = PluginError::Conflict(Text::key("host.vault.undo_not_last"));
+        Err(self.localized_error(vault, refused))
+    }
+
     pub fn invoke_user_command(
         &self,
         vault: Option<&str>,

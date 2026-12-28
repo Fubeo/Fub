@@ -180,8 +180,7 @@ function shape(e: ExvElement, look: ExvLook): string {
   const sw = num(e["strokeWidth"], 2) || 2;
   const ss = e["strokeStyle"];
   const dash = ss === "dashed" ? ` stroke-dasharray="${sw * 4} ${sw * 3}"` : ss === "dotted" ? ` stroke-dasharray="${sw} ${sw * 2}"` : "";
-  const opacity = num(e["opacity"], 100);
-  const op = opacity < 100 ? ` opacity="${r2(Math.max(0, opacity) / 100)}"` : "";
+  const op = faded(e);
   const st = `stroke="${col(e["strokeColor"])}" stroke-width="${sw}"${dash} stroke-linecap="round" stroke-linejoin="round"`;
   const x = num(e["x"]), y = num(e["y"]), w = num(e["width"]), h = num(e["height"]);
   if (e.type === "freedraw") return free(e, op, sw);
@@ -209,6 +208,12 @@ function shape(e: ExvElement, look: ExvLook): string {
   return "";
 }
 
+/** L'opacità di un elemento come attributo; niente se è piena. */
+function faded(e: ExvElement): string {
+  const opacity = num(e["opacity"], 100);
+  return opacity < 100 ? ` opacity="${r2(Math.max(0, opacity) / 100)}"` : "";
+}
+
 function text(e: ExvElement, look: ExvLook, by: ReadonlyMap<string, ExvElement>): string {
   const L = String(e.text ?? "").split("\n");
   const fs = num(e["fontSize"], 20) || 20;
@@ -221,7 +226,7 @@ function text(e: ExvElement, look: ExvLook, by: ReadonlyMap<string, ExvElement>)
   const box = typeof e["containerId"] === "string" ? by.get(e["containerId"]) : undefined;
   const top = r2(e["verticalAlign"] === "middle" && box ? num(box["y"]) + num(box["height"]) / 2 - total / 2 : num(e["y"]));
   const spans = L.map((l, i) => `<tspan x="${tx}" dy="${r2(i ? lh : lh * 0.8)}">${esc(l)}</tspan>`).join("");
-  return `<text x="${tx}" y="${top}" font-size="${fs}" fill="${col(e["strokeColor"])}" text-anchor="${anchor}" class="exv-f-${family(e["fontFamily"], look.hand)}">${spans}</text>`;
+  return `<text${faded(e)} x="${tx}" y="${top}" font-size="${fs}" fill="${col(e["strokeColor"])}" text-anchor="${anchor}" class="exv-f-${family(e["fontFamily"], look.hand)}">${spans}</text>`;
 }
 
 /** Un elemento coi testi che porta dentro; cornici e immagini come segnaposto; la rotazione attorno al centro. */
@@ -231,9 +236,9 @@ export function exvElement(e: ExvElement, look: ExvLook, by: ReadonlyMap<string,
   if (e.type === "text") d = text(e, look, by);
   else if (e.type === "frame" || e.type === "magicframe") {
     const name = typeof e["name"] === "string" && e["name"] ? e["name"] : labels.frame;
-    d = `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="#adb5bd" stroke-width="1.5"/><text x="${x}" y="${y - 8}" font-size="14" fill="#868e96" class="exv-f-sans">${esc(name)}</text></g>`;
+    d = `<g${faded(e)}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="#adb5bd" stroke-width="1.5"/><text x="${x}" y="${y - 8}" font-size="14" fill="#868e96" class="exv-f-sans">${esc(name)}</text></g>`;
   } else if (e.type === "image" || e.type === "embeddable" || e.type === "iframe") {
-    d = `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#f1f3f5" stroke="#ced4da"/><text x="${r2(x + w / 2)}" y="${r2(y + h / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="14" fill="#868e96" class="exv-f-sans">${esc(e.type === "image" ? labels.image : labels.embed)}</text></g>`;
+    d = `<g${faded(e)}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#f1f3f5" stroke="#ced4da"/><text x="${r2(x + w / 2)}" y="${r2(y + h / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="14" fill="#868e96" class="exv-f-sans">${esc(e.type === "image" ? labels.image : labels.embed)}</text></g>`;
   } else d = shape(e, look);
   const inner = Array.isArray(e["boundElements"])
     ? (e["boundElements"] as Array<{ type?: unknown; id?: unknown }>)
@@ -255,6 +260,10 @@ export interface ExvLabels {
   readonly embed: string;
 }
 
+/** Ciò che i Livelli nascondono alla vista, col testo che porta dentro (`exvShown`). */
+export const exvAway = (e: ExvElement, hidden: ReadonlySet<string>): boolean =>
+  hidden.has(e.id) || (e.type === "text" && typeof e["containerId"] === "string" && hidden.has(e["containerId"]));
+
 /** Gli elementi che si vedono, ciascuno col suo id; il testo dentro una forma si disegna con la forma. */
 export function exvParts(
   scene: ExvScene,
@@ -263,10 +272,8 @@ export function exvParts(
   skip: string | null = null,
   hidden: ReadonlySet<string> = new Set(),
 ): { defs: string; parts: Array<[string, string]> } {
-  // `skip`: il testo che si sta battendo, che il riquadro sopra la tela mostra al suo posto;
-  // `hidden`: ciò che i Livelli nascondono alla vista, col testo che porta dentro (`exvShown`)
-  const away = (e: ExvElement): boolean => hidden.has(e.id) || (e.type === "text" && typeof e["containerId"] === "string" && hidden.has(e["containerId"]));
-  const els = scene.elements.filter((e) => !e.isDeleted && e.id !== skip && !away(e));
+  // `skip`: il testo che si sta battendo, che il riquadro sopra la tela mostra al suo posto
+  const els = scene.elements.filter((e) => !e.isDeleted && e.id !== skip && !exvAway(e, hidden));
   const by = new Map(els.map((e) => [e.id, e]));
   const parts: Array<[string, string]> = [];
   for (const e of els) {

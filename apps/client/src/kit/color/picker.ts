@@ -114,7 +114,8 @@ export interface ColorPickerOptions {
   /// «Colore a piacere» apribile/chiudibile (Piano 8 T16).
   piacere?: { readonly label: string; readonly expanded: boolean; readonly onToggle?: (expanded: boolean) => void };
   /// Opacità 0–100 % trascinabile/scrivibile con anteprima su scacchiera (Piano 8 T16).
-  opacita?: { readonly label: string; readonly value: number; readonly onChange: (pct: number) => void };
+  /// `onChange` segue il trascinamento, `onCommit` arriva una volta a gesto finito.
+  opacita?: { readonly label: string; readonly value: number; readonly onChange: (pct: number) => void; readonly onCommit?: (pct: number) => void };
   /// Avviso contrasto basso sulla carta (< 3:1; Piano 8 T16).
   avvisoContrasto?: { readonly paperHex: string; readonly message: (ratio: string) => string; readonly active?: boolean };
   /// Nota sulla carta di notte (Piano 8 T16).
@@ -551,6 +552,13 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
       fill.style.opacity = String(opacityPct / 100);
       opOpts.onChange(opacityPct);
     };
+    // `onCommit` arriva una volta a gesto finito, solo se il valore è cambiato.
+    let committed = opacityPct;
+    const commitOpacity = () => {
+      if (opacityPct === committed) return;
+      committed = opacityPct;
+      opOpts.onCommit?.(opacityPct);
+    };
 
     lifetime.listen(box, "pointerdown", (ev) => {
       const pe = ev as PointerEvent;
@@ -565,32 +573,38 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
         if (Math.abs(dx) > 3) moved = true;
         if (moved) applyOpacity(a0 + dx / (m.shiftKey ? 0.3 : 2));
       };
-      const onUp = () => {
+      const onUp = (up: PointerEvent) => {
         box.removeEventListener("pointermove", onMove);
         box.removeEventListener("pointerup", onUp);
-        if (!moved) {
+        box.removeEventListener("pointercancel", onUp);
+        if (moved) commitOpacity();
+        else if (up.type === "pointerup") {
           opIn.focus();
           opIn.select();
         }
       };
       box.addEventListener("pointermove", onMove);
       box.addEventListener("pointerup", onUp);
+      box.addEventListener("pointercancel", onUp);
     });
     lifetime.listen(opIn, "keydown", (ev) => {
       const ke = ev as KeyboardEvent;
       if (ke.key === "Enter") {
         const parsed = parseFloat(opIn.value.replace(",", "."));
         if (Number.isFinite(parsed)) applyOpacity(parsed);
+        commitOpacity();
         opIn.blur();
       } else if (ke.key === "ArrowUp" || ke.key === "ArrowDown") {
         ke.preventDefault();
         applyOpacity(opacityPct + (ke.key === "ArrowUp" ? 1 : -1) * (ke.shiftKey ? 10 : 1));
+        commitOpacity();
       }
     });
     lifetime.listen(opIn, "blur", () => {
       const parsed = parseFloat(opIn.value.replace(",", "."));
       if (Number.isFinite(parsed)) applyOpacity(parsed);
       else opIn.value = String(opacityPct);
+      commitOpacity();
     });
 
     opRow.append(lbl, box, prev);

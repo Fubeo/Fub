@@ -7,7 +7,8 @@
 // come confronto, e la prova rilegge la data dal file.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
-import { addDays, BASE_DOC_MIME, firstWeekday, monthWeeks, movedDateValue } from "./calendar";
+import { addDays, BASE_DOC_MIME, monthWeeks, movedDateValue } from "./calendar";
+import { emit } from "../../state/store";
 import { mountBaseSurface } from "./surface";
 
 const notified = vi.hoisted(() => [] as { message: string; tone?: string; action?: { label: string; run: () => void } }[]);
@@ -16,7 +17,11 @@ vi.mock("../../ui/notify", () => ({
 }));
 vi.mock("../../i18n/strings", async (real) => ({ ...await real<typeof import("../../i18n/strings")>(), resolvedLanguage: () => "it" }));
 
-afterEach(() => { notified.length = 0; vi.useRealTimers(); });
+// Il primo giorno della settimana di chi guarda (1 lunedì … 7 domenica).
+const week = vi.hoisted(() => ({ first: 1 }));
+vi.mock("../../state/dates", async (real) => ({ ...await real<typeof import("../../state/dates")>(), firstWeekday: () => week.first }));
+
+afterEach(() => { notified.length = 0; week.first = 1; vi.useRealTimers(); });
 
 describe("le regole del calendario", () => {
   it("il mese comincia dal primo giorno della settimana e si chiude coi giorni del mese dopo", () => {
@@ -31,13 +36,6 @@ describe("le regole del calendario", () => {
     expect(sunday).toHaveLength(6);
     // Febbraio 2027 da lunedì: quattro settimane giuste.
     expect(monthWeeks(2027, 2, 1)).toHaveLength(4);
-  });
-
-  it("il primo giorno della settimana segue la lingua", () => {
-    expect(firstWeekday("it")).toBe(1);
-    expect(firstWeekday("en-US")).toBe(0);
-    expect(firstWeekday("en-GB")).toBe(1);
-    expect(firstWeekday("non-una-lingua-vera-!!")).toBe(1);
   });
 
   it("i giorni si contano in UTC, anche sopra il cambio dell'ora e dell'anno", () => {
@@ -158,6 +156,25 @@ const drag = (from: HTMLElement, to: HTMLElement) => {
 };
 
 describe("il calendario nella superficie", () => {
+  it("la settimana comincia dal giorno scelto nelle impostazioni, e un cambio la ridisegna", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 7, 5, 10, 0));
+    const base = mount(NOTES);
+    await ready(base.host);
+    const first = () => base.host.querySelector<HTMLElement>(".base-cal-day")!.dataset.day;
+    expect(first()).toBe("2026-07-27");
+    week.first = 7;
+    emit("dates");
+    await vi.waitFor(() => expect(first()).toBe("2026-07-26"));
+    // Un cambio che non è del primo giorno non ridisegna.
+    const drawn = day(base.host, "2026-08-03");
+    emit("dates");
+    expect(day(base.host, "2026-08-03")).toBe(drawn);
+    base.done();
+    week.first = 1;
+    expect(() => emit("dates")).not.toThrow();
+  });
+
   it("mostra il mese di oggi con le note nei loro giorni, anche nei giorni del mese dopo", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
     const { host, done } = mount(NOTES);

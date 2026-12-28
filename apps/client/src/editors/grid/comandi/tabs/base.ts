@@ -265,7 +265,7 @@ export async function recentEntries(view: RibbonView): Promise<readonly MenuEntr
 
 /// Un menu di funzioni di una categoria.
 export function functionMenu(label: RibbonKey, icon: string, keytip: string, category: string): MenuControl {
-  return { kind: "menu", label, icon, keytip, size: "large", requires: [FUNCTIONS], items: (view) => functionEntries(view, category) };
+  return { kind: "menu", label, icon, keytip, size: "large", requires: [FUNCTIONS], later: true, items: (view) => functionEntries(view, category) };
 }
 
 export const style = (view: RibbonView) => view.style;

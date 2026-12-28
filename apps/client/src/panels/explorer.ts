@@ -215,6 +215,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     treeLife = null;
     treeMotion = null;
     thumbnails = null;
+    legacyPages = false;
     treeShows = TREE_SHOWS_BY_DEFAULT;
     treeThumbs = false;
   });
@@ -456,7 +457,12 @@ export function mountExplorer(lifetime: Lifetime): void {
   // al ridisegno dopo (IMP-009). Si chiede, e il giro ridisegna se è cambiato.
   lifetime.add(on("organization", () => {
     renderFileList();
-    if (state.meta.pinned.some((id) => !view.existing.has(id))) void refreshFromKernel();
+    // Lo spazio selezionato può essere sparito tornando a una radice mai
+    // caricata: si chiede una volta sola, insieme a eventuali appuntate nuove.
+    // Con l'albero ancora vuoto la chiede già l'apertura del vault.
+    const missingRoot = view.folders.size > 0 && !view.folders.has(state.activeSpace ?? "")
+      && openVaultRoot() !== undefined && treeOfOpenVault();
+    if (missingRoot || state.meta.pinned.some((id) => !view.existing.has(id))) void refreshFromKernel(missingRoot);
   }));
   followNoteIcons(fileListEl, lifetime, renderFileList);
   lifetime.add(on("reveal-folder", (folder) => void revealPath(folder, true)));
@@ -493,7 +499,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     const next = entries.find((entry) => entry.spec.key === FILES_LEGACY_FOLDER_PAGES)?.value === true;
     if (next === legacyPages) return;
     legacyPages = next;
-    await expected(refreshFromKernel(true));
+    if (openVaultRoot() !== undefined) await expected(refreshFromKernel(true));
   });
   void readLegacyPages();
   // Gli XMP e le miniature nell'albero (T26): cambiano soltanto ciò che si
@@ -513,6 +519,16 @@ export function mountExplorer(lifetime: Lifetime): void {
     renderFileList();
   });
   void readCraftTree();
+  // Le due preferenze sono del vault: aprendone o cambiandone uno vanno rilette.
+  lifetime.add(on("vault", () => {
+    void readLegacyPages();
+    void readCraftTree();
+  }));
+  lifetime.add(() => {
+    autoReads.cancel();
+    legacyReads.cancel();
+    craftTreeReads.cancel();
+  });
   lifetime.add(onEvent("setting_changed", (event) => {
     if (event.key === FILES_AUTO_REVEAL) void readAutoReveal();
     if (event.key === FILES_LEGACY_FOLDER_PAGES) void readLegacyPages();

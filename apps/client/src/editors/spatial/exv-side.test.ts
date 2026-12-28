@@ -156,4 +156,36 @@ describe("exv-side-ops: i numeri dei campi", () => {
     expect(parseField(" -3° ")).toBe(-3);
     expect(parseField("1,2,3")).toBeNull();
   });
+
+  it("una forma girata non si stira dal Design, come con le maniglie", () => {
+    const { panel } = mount(file([{ ...ELEMENTS[0], angle: Math.PI / 2 }]));
+    const design = panel("design");
+    panel("layers").querySelector<HTMLElement>('[data-exl="r1"]')!.click();
+    expect(["w", "h", "x", "a"].map((k) => design.querySelector<HTMLInputElement>(`#exdf-${k}`)!.disabled)).toEqual([true, true, false, false]);
+  });
+
+  it("la dimensione di un testo a larghezza fissa lo rimanda a capo e tiene la larghezza", () => {
+    const { changes, panel } = mount(file([
+      { id: "t1", type: "text", x: 10, y: 20, width: 100, height: 25, text: "uno due", originalText: "uno due", fontSize: 20, lineHeight: 1.25, autoResize: false },
+    ]));
+    const design = panel("design");
+    panel("layers").querySelector<HTMLElement>('[data-exl="t1"]')!.click();
+    enter(design.querySelector<HTMLInputElement>("#exdf-fs")!, "40");
+    const t1 = el(last(changes), "t1");
+    expect([t1["fontSize"], t1["width"], t1["text"], t1["height"]]).toEqual([40, 100, "uno\ndue", 100]);
+  });
+
+  it("il più della dimensione «Misto» parte dal primo testo, anche se la prima forma non ne ha", () => {
+    const text = (id: string, x: number, fontSize: number) => ({ id, type: "text", x, y: 200, width: 60, height: 25, text: "a", originalText: "a", fontSize });
+    const { changes, panel } = mount(file([ELEMENTS[0], text("t1", 10, 20), text("t2", 100, 30)]));
+    const design = panel("design");
+    panel("layers").querySelector<HTMLElement>('[data-exl="r1"]')!.click();
+    document.querySelector<HTMLElement>(".exv")!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }));
+    return new Promise((done) => requestAnimationFrame(done)).then(() => {
+      design.querySelector<HTMLButtonElement>('[data-exd="fs"] [data-exd-b="1"]')!.click();
+      const size = el(last(changes), "t1")["fontSize"];
+      expect(size).toBeGreaterThan(20);
+      expect(el(last(changes), "t2")["fontSize"]).toBe(size);
+    });
+  });
 });

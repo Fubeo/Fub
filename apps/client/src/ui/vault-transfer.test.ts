@@ -55,6 +55,16 @@ describe("importare da fuori", () => {
     expect(outcome.skipped.map((s) => s.name)).toEqual(["grande.bin"]);
   });
 
+  it("una cartella vuota col nome rifiutato si dice; con dentro un file basta la riga del file", async () => {
+    const { api, folders } = ports();
+    const bad = "Viaggio/a\u0001b";
+    const empty = await importDropped({ files: [], folders: ["Viaggio", bad] }, "", api, describeError);
+    expect(folders).toEqual(["Viaggio"]);
+    expect(empty.skipped.map((s) => s.name)).toEqual([bad]);
+    const full = await importDropped({ files: [{ path: `${bad}/x.txt`, file: file("x.txt") }], folders: ["Viaggio", bad] }, "", api, describeError);
+    expect(full.skipped.map((s) => s.name)).toEqual([`${bad}/x.txt`]);
+  });
+
   it("il selettore con webkitdirectory porta le cartelle dal path relativo", () => {
     const one = file("a.md");
     Object.defineProperty(one, "webkitRelativePath", { value: "Libro/Parte/a.md" });
@@ -168,5 +178,11 @@ describe("offrire fuori", () => {
     const none = new Map<string, string>();
     offerOutside({ setData: (k: string, v: string) => none.set(k, v) } as unknown as DataTransfer, undefined, ["a.md"]);
     expect(none.size).toBe(0);
+  });
+
+  it("due punti nel nome non spezzano DownloadURL", () => {
+    const set = new Map<string, string>();
+    offerOutside({ setData: (k: string, v: string) => set.set(k, v) } as unknown as DataTransfer, "/v", ["Ore 10:30.md"]);
+    expect(set.get("DownloadURL")).toBe("text/markdown:Ore 10_30.md:file:///v/Ore%2010%3A30.md");
   });
 });

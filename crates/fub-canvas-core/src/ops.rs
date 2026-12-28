@@ -34,20 +34,21 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
-use fub_ink_codec::brush::InkBrush;
 use fub_ink_codec::ink::{round_half_up, Ink};
 
 use crate::ink::{
     DrawnStroke, InkAnchor, InkFit, InkLayer, InkStroke, LayerRef, StrokeState, INK_KEY,
     INK_MAX_BYTES,
 };
-use crate::js::js_number;
 use crate::model::{Canvas, CanvasEdge, CanvasError, CanvasNode, MAX_SAFE_INTEGER};
 use crate::patch::{self, upsert_edge_patch, upsert_node_patch, CanvasPatch, Null};
+
+use brush::{brush_size, resized_brush};
 
 mod adjust;
 mod align;
 mod anchor;
+mod brush;
 mod card;
 pub(crate) mod color;
 mod connect;
@@ -1230,36 +1231,6 @@ fn shifted(ink: &Ink, scale: f64, offset: (f64, f64)) -> Result<String, String> 
     Ok(text)
 }
 
-/// Lo spessore del pennello, in unità dell'ancora.
-fn brush_size(brush: &InkBrush) -> f64 {
-    match brush {
-        InkBrush::Pf1(brush) => brush.size,
-        InkBrush::Nib1(brush) => brush.size,
-    }
-}
-
-/// Il pennello `brush` con lo spessore `size`: la voce `size=` cambia al suo
-/// posto (o, se manca, entra dopo il nome dell'algoritmo), le altre restano
-/// come sono scritte. Il risultato si deve rileggere.
-fn resized_brush(brush: &str, size: f64) -> Result<String, String> {
-    let value = format!("size={}", js_number(size));
-    let mut tokens: Vec<String> = brush.split(' ').map(str::to_owned).collect();
-    match tokens.iter().position(|token| token.starts_with("size=")) {
-        Some(at) => tokens[at] = value,
-        None => {
-            let at = tokens
-                .iter()
-                .position(|token| !token.is_empty())
-                .map_or(tokens.len(), |at| at + 1);
-            tokens.insert(at, value);
-        }
-    }
-    let text = tokens.join(" ");
-    InkBrush::parse(&text)
-        .map_err(|error| format!("the brush does not take the new size ({error})"))?;
-    Ok(text)
-}
-
 fn hidden(index: usize, id: &str) -> OpError {
     OpError::Invalid {
         index,
@@ -1479,25 +1450,6 @@ mod tests {
         );
         let far = Ink::decode("1 s100 cxy 0,0").unwrap();
         assert!(shifted(&far, 1.0, (1e300, 0.0)).is_err());
-    }
-
-    #[test]
-    fn the_brush_size_changes_in_place() {
-        let pf1 = "pf1 size=3 thinning=0.5 pen=ballpoint";
-        assert_eq!(
-            resized_brush(pf1, 6.5).unwrap(),
-            "pf1 size=6.5 thinning=0.5 pen=ballpoint"
-        );
-        assert_eq!(
-            resized_brush("pf1 thinning=0.5", 2.0).unwrap(),
-            "pf1 size=2 thinning=0.5"
-        );
-        assert_eq!(resized_brush("pf1", 2.0).unwrap(), "pf1 size=2");
-        assert_eq!(
-            resized_brush("nib1 size=12 tip=1", 4.0).unwrap(),
-            "nib1 size=4 tip=1"
-        );
-        assert!(resized_brush(pf1, 0.0).is_err());
     }
 
     /// Un tratto con l'ancora di pagina o di cella: il nucleo non sa dove la

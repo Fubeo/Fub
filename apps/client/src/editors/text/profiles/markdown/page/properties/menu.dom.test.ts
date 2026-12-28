@@ -78,6 +78,16 @@ describe("il menu della proprietà", () => {
     expect(key.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("Togli non toglie un valore cambiato mentre il menu era aperto", () => {
+    const { view } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    const remove = item("Togli dalla nota");
+    const from = NOTE.indexOf("Torino");
+    view.dispatch({ changes: { from, to: from + 6, insert: "Milano" } });
+    remove.click();
+    expect(text(view)).toBe(NOTE.replace("Torino", "Milano"));
+  });
+
   it("Rinomina, da tastiera: ↓ fino alla voce, Invio, il nome nuovo, Invio; un nome già preso lo dice", () => {
     const { view } = mount(NOTE);
     keyButton(view, "luogo").click();
@@ -95,6 +105,23 @@ describe("il menu della proprietà", () => {
     expect(text(view)).toBe(NOTE.replace("luogo: Torino", "città: Torino"));
     undo(view);
     expect(text(view)).toBe(NOTE);
+  });
+
+  it("Rinomina resta aperta se la nota è cambiata altrove mentre il menu era aperto; chiusa, la testata si aggiorna", () => {
+    const { view } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    const from = NOTE.indexOf("aperto");
+    view.dispatch({ changes: { from, to: from + 6, insert: "chiuso" } });
+    press(item("Rinomina"), "Enter");
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-prop-rename input")!;
+    expect(field.isConnected).toBe(true);
+    expect(keyButton(view, "luogo").isConnected).toBe(true);
+    field.value = "città";
+    press(field, "Enter");
+    expect(document.querySelector(".cm-fub-prop-rename")).toBeNull();
+    expect(text(view)).toBe(NOTE.replace("aperto", "chiuso").replace("luogo: Torino", "città: Torino"));
+    expect(shown(view)).toContain("città");
+    expect(view.dom.querySelector(".cm-fub-page-prop[data-key=stato]")!.textContent).toContain("chiuso");
   });
 
   it("il nome nuovo a metà ferma chi chiude Fub; Esc lo lascia", async () => {

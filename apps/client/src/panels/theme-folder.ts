@@ -474,7 +474,14 @@ export async function installThemeFolder(host: ThemeFolderHost): Promise<void> {
     await showRefusal(host, hostRefusal(folderName(check.folder), check.refusal));
     return;
   }
-  const rejection = await vetted(check);
+  let rejection: Diagnosis | null;
+  try {
+    rejection = await vetted(check);
+  } catch (error) {
+    // La cartella scelta non resta in mano all'host.
+    discard();
+    throw error;
+  }
   if (rejection || host.lifetime.closed) {
     discard();
     if (rejection && !host.lifetime.closed) await showRefusal(host, rejection);
@@ -486,6 +493,7 @@ export async function installThemeFolder(host: ThemeFolderHost): Promise<void> {
   try {
     outcome = await api.installThemeFromFolder(false, digest);
   } catch (error) {
+    discard();
     if (!host.lifetime.closed) await failed(host, error);
     return;
   }
@@ -498,6 +506,7 @@ export async function installThemeFolder(host: ThemeFolderHost): Promise<void> {
     try {
       outcome = await api.installThemeFromFolder(true, digest);
     } catch (error) {
+      discard();
       if (!host.lifetime.closed) await failed(host, error);
       return;
     }
@@ -557,22 +566,35 @@ export async function installThemeFolder(host: ThemeFolderHost): Promise<void> {
   );
 }
 
-/// Il bottone «Installa da cartella…» del blocco «Temi installati».
-export function installFolderButton(host: ThemeFolderHost): HTMLButtonElement {
+/// Installare, collegare e scollegare aprono finestre e riscrivono gli stessi
+/// temi: ne gira uno per volta, anche se intanto la pagina si ridisegna.
+let running = false;
+
+function folderButton(label: string, action: string, run: () => Promise<void>): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "settings-btn";
-  button.dataset.devAction = "install";
-  button.textContent = t("settings.themes.install_folder");
+  button.dataset.themeFolderAction = "";
+  button.dataset.devAction = action;
+  button.textContent = label;
+  button.disabled = running;
   button.addEventListener("click", () => {
-    button.disabled = true;
-    void installThemeFolder(host)
-      .catch((error: unknown) => (host.lifetime.closed ? undefined : failed(host, error)))
-      .finally(() => {
-        if (button.isConnected) button.disabled = false;
-      });
+    if (running) return;
+    setRunning(true);
+    void run().finally(() => setRunning(false));
   });
   return button;
+}
+
+function setRunning(on: boolean): void {
+  running = on;
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-folder-action]")) button.disabled = on;
+}
+
+/// Il bottone «Installa da cartella…» del blocco «Temi installati».
+export function installFolderButton(host: ThemeFolderHost): HTMLButtonElement {
+  return folderButton(t("settings.themes.install_folder"), "install", () =>
+    installThemeFolder(host).catch((error: unknown) => (host.lifetime.closed ? undefined : failed(host, error))));
 }
 
 // --- il tema collegato (PA T37) ---------------------------------------------
@@ -673,20 +695,8 @@ export async function unlinkThemeFolder(host: ThemeFolderHost): Promise<void> {
 
 /// Un bottone di Aspetto che resta spento finché il suo giro non finisce.
 function actionButton(label: string, action: string, run: () => Promise<void>, host: ThemeFolderHost): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "settings-btn";
-  button.dataset.devAction = action;
-  button.textContent = label;
-  button.addEventListener("click", () => {
-    button.disabled = true;
-    void run()
-      .catch((error: unknown) => (host.lifetime.closed ? undefined : linkFailed(host, error, action === "unlink")))
-      .finally(() => {
-        if (button.isConnected) button.disabled = false;
-      });
-  });
-  return button;
+  return folderButton(label, action, () =>
+    run().catch((error: unknown) => (host.lifetime.closed ? undefined : linkFailed(host, error, action === "unlink"))));
 }
 
 /// Il bottone «Collega una cartella…» del blocco «Temi installati».

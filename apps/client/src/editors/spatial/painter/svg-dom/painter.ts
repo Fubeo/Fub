@@ -716,7 +716,7 @@ export function createSvgPainter(host: HTMLElement, owner: Lifetime, options: Pa
   /// scala è cambiata, o la vista ha consumato più di metà del margine.
   const stale = (record: ImageRecord): boolean => {
     const shown = record.pending ?? record.shown;
-    if (shown === null) return true;
+    if (shown === null || record.owed) return true;
     if (shown.view.scale !== view.scale || shown.view.angle !== view.angle) return true;
     const dx = view.tx - shown.view.tx;
     const dy = view.ty - shown.view.ty;
@@ -812,6 +812,7 @@ export function createSvgPainter(host: HTMLElement, owner: Lifetime, options: Pa
 
   const render = (record: ImageRecord): void => {
     const target = frameNow();
+    record.owed = target === null;
     if (target === null) return;
     const generation = ++record.generation;
     revoke(record.pending);
@@ -876,7 +877,7 @@ export function createSvgPainter(host: HTMLElement, owner: Lifetime, options: Pa
   };
 
   const createImage = (layer: ImageLayer): ImageRecord => {
-    const record: ImageRecord = { kind: "image", layer, el: emptySlot(), shown: null, pending: null, generation: 0, carried: null };
+    const record: ImageRecord = { kind: "image", layer, el: emptySlot(), shown: null, pending: null, generation: 0, carried: null, owed: false };
     render(record);
     return record;
   };

@@ -78,7 +78,7 @@ export function renderAllTitle(): void {
 }
 
 // Una riga dell'albero di prima non dice niente dell'organizzazione di questo
-// vault: `api.setPinned` e le altre scrivono in quello aperto.
+// vault: `setPinned` e le altre scrivono nel vault aperto al momento del gesto.
 export function togglePin(id: string): void {
   if (!treeOfOpenVault()) return;
   void setPinned(id, !state.meta.pinned.includes(id));

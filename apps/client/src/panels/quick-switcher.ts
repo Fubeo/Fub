@@ -186,9 +186,8 @@ export function mountQuickSwitcher(
     title: "commands.history_clear",
     description: "commands.history_clear.desc",
     layer: "global",
-    run: () => {
-      forgetAll();
-      notify(t("history.cleared"), "info");
+    run: async () => {
+      if (await forgetAll()) notify(t("history.cleared"), "info");
     },
   });
   return () => {

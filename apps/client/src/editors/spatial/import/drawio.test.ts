@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TEXT_FAMILY } from "../tools/text";
 import type { Diagram, GroupNode, ImageNode, LineNode, Node, PathNode, ShapeNode, TextNode } from "./diagram";
 import { drawioInPng, NotDrawio, readDrawio } from "./drawio";
+import { pagesOf } from "./drawio/file";
 
 // I file delle prove, scritti come li scrive draw.io: un modello con la
 // radice, il livello di partenza e le celle.
@@ -99,6 +100,14 @@ describe("il file", () => {
     expect(diagram.layers).toHaveLength(1);
   });
 
+  it("le pagine compresse hanno un tetto in tutto, non una per una", async () => {
+    const bytes = new TextEncoder().encode(model(vertex("a", "", [0, 0, 40, 40], "Una")));
+    const page = `<diagram>${base64(await compressed(bytes, "deflate-raw"))}</diagram>`;
+    const file = `<mxfile>${page.repeat(3)}</mxfile>`;
+    expect(pagesOf(file, bytes.length * 3)).toHaveLength(3);
+    expect(() => pagesOf(file, bytes.length * 3 - 1)).toThrow(NotDrawio);
+  });
+
   it("legge un modello solo, senza tavole, e la carta bianca non è un colore", () => {
     const diagram = readDrawio(model(vertex("a", "", [0, 0, 10, 10]), ' background="#FFFFFF"'));
     expect(diagram.boards).toEqual([]);
@@ -139,6 +148,20 @@ describe("il file", () => {
       [true, ["a"]],
       [false, ["z"]],
     ]);
+  });
+
+  it("legge le celle che un file guasto mette dentro sé stesse", () => {
+    const own = readDrawio(`<mxGraphModel><root><mxCell id="1" parent="1"/>${vertex("a", "", [0, 0, 10, 10])}</root></mxGraphModel>`);
+    expect(top(own).map((node) => node.key)).toEqual(["a"]);
+    const ring = readDrawio(
+      model(`${vertex("a", "", [0, 0, 90, 90], "", "b")}${vertex("b", "placeholders=1;", [5, 5, 50, 50], "%manca%", "a")}${vertex("c", "", [1, 1, 10, 10], "", "b")}`),
+    );
+    for (const key of ["a", "b", "c"]) expect(find(ring, key), key).toBeDefined();
+  });
+
+  it("legge una volta sola i figli di due celle con lo stesso id", () => {
+    const diagram = readDrawio(model(`${vertex("a", "", [0, 0, 90, 90])}${vertex("a", "", [5, 5, 50, 50], "", "a")}${vertex("c", "", [1, 1, 10, 10], "", "a")}`));
+    expect(JSON.stringify(diagram.layers).split('"key":"c"')).toHaveLength(2);
   });
 
   it("tiene anche una pagina con le forme direttamente sotto la radice", () => {

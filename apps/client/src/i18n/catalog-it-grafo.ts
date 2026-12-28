@@ -332,6 +332,7 @@ export const IT_GRAFO = {
   "grafo.path.aria": "Strada più corta: {chain}. {steps}.",
   "grafo.path.aria_sep": ", poi ",
   "grafo.path.only_notes": "La strada va da una nota a un'altra nota.",
+  "grafo.path.not_in_graph": "La strada passa da note che il grafo non mostra ancora: aggiornalo.",
   "grafo.path.same_note": "«{title}» è la nota da cui parte la strada: scegline un'altra.",
   "grafo.path.open_first": "Apri prima una nota: la strada parte da lì.",
   "grafo.path.no_route": "nessuna strada",

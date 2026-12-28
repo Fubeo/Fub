@@ -290,6 +290,8 @@ export function createToolRail(options: ToolRailOptions): ToolRail {
         openFlyoutOf(view, false);
         return;
       }
+      // Un secondo dito sullo stesso pulsante ricomincia l'attesa.
+      stopHold();
       hold = setTimeout(() => {
         hold = null;
         held = true;

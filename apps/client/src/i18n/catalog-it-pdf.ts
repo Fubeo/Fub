@@ -84,6 +84,8 @@ export const IT_PDF = {
   "pdf.ann.cover": "Copertura",
   "pdf.ann.note": "Foglietto",
   // Un segno fatto prima che il PDF avesse il suo file delle annotazioni, e che non ci è entrato.
+  "pdf.ann.both_texts": "Un foglietto di «{doc}» era cambiato anche altrove: ora ha tutti e due i testi, uno sotto l'altro",
+  "pdf.ann.unread": "Le annotazioni di «{doc}» ci sono ma non si leggono: {reason}",
   "pdf.ann.lost": "Gli ultimi segni su «{doc}» non sono stati salvati: {reason}",
   "pdf.ann.lost_file": "il file delle annotazioni non si può scrivere",
   "pdf.ann.lost_gone": "il file delle annotazioni è stato tolto nel frattempo",

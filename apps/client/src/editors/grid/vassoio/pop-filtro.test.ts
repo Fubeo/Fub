@@ -122,6 +122,18 @@ describe("editors/grid/vassoio/pop-filtro (Piano 7 T48)", () => {
     expect(onFilterBy).toHaveBeenCalledTimes(1);
   });
 
+  it("i tasti di una composizione restano al metodo d'immissione", () => {
+    const pop = form({ column: "B", detail: DETAIL, hasCriterion: false, onSort: vi.fn(), onFilterBy: vi.fn() });
+    const search = pop.element.querySelector<HTMLInputElement>("input.of-in")!;
+    for (const key of ["ArrowDown", "Enter", "Escape"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, isComposing: true });
+      search.dispatchEvent(event);
+      expect(event.defaultPrevented, key).toBe(false);
+    }
+    expect(pop.onClose).not.toHaveBeenCalled();
+    pop.dispose();
+  });
+
   it("«(Seleziona tutto)» con una ricerca senza risultati non tocca il filtro", () => {
     const onFilterBy = vi.fn();
     // Un criterio che lascia vedere tutti i valori (per esempio un colore).

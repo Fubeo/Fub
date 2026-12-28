@@ -410,3 +410,45 @@ describe("con gli altri comandi", () => {
   });
 
 });
+
+describe("la regione di ciò che un `use` disegna", () => {
+  const SYMBOL = '<defs id="fub-defs"><symbol id="ssymbol0" overflow="visible"><rect id="oinside0" x="300" y="0" width="50" height="50" fill="#000000"/></symbol></defs>';
+
+  function region(opened: Opened, key: string): { x: number; right: number } {
+    const box = regionOf(opened.engine.model!, opened.engine.holder(key)!, [SHADOW], estimate);
+    if (box === null) throw new Error("niente regione");
+    return { x: Number(box.x), right: Number(box.x) + Number(box.width) };
+  }
+
+  it("un simbolo dentro un gruppo allarga la regione del gruppo", () => {
+    const opened = sheet(`<g id="g">${RECT}<use id="ouse0000" transform="translate(100 0)" href="#ssymbol0"/></g>`, SYMBOL);
+    expect(region(opened, "g").right).toBeGreaterThanOrEqual(450);
+  });
+
+  it("anche una copia di una ripetizione, col `transform` dell'originale", () => {
+    const opened = sheet('<g id="g" fub:repeat="grid 2 1 500 0"><rect id="oa" x="0" y="0" width="50" height="50" fill="#000000"/><use id="ocopy000" transform="matrix(1 0 0 1 500 0)" href="#oa"/></g>');
+    expect(region(opened, "g").right).toBeGreaterThanOrEqual(550);
+  });
+
+  it("la regione del gruppo segue ciò che cambia dentro il simbolo", () => {
+    const opened = sheet(`<g id="g">${RECT}<use id="ouse0000" href="#ssymbol0"/></g>`, SYMBOL);
+    const out = effectsOps(opened.engine.model!, units(opened, "g"), { kind: "add", effect: SHADOW }, estimate, ids(opened));
+    if (typeof out === "string") throw new Error(out);
+    applied(opened, out.ops);
+    const before = /<filter [^>]*width="([^"]*)"/.exec(opened.engine.text)![1];
+    applied(opened, { op: "set", id: "oinside0", attrs: { width: "500" } });
+    expect(Number(/<filter [^>]*width="([^"]*)"/.exec(opened.engine.text)![1])).toBeGreaterThan(Number(before));
+  });
+
+  it("un gruppo già visto da un suo figlio non salta gli altri figli", () => {
+    const opened = sheet(`<g id="g"><rect id="s" x="200" y="0" width="10" height="10"/>${RECT}</g>`);
+    const out = effectsOps(opened.engine.model!, units(opened, "r"), { kind: "add", effect: SHADOW }, estimate, ids(opened));
+    if (typeof out === "string") throw new Error(out);
+    applied(opened, out.ops);
+    const width = (): number => Number(/<filter [^>]*width="([^"]*)"/.exec(opened.engine.text)![1]);
+    const before = width();
+    // Il figlio per primo, poi il gruppo che dà a tutti un contorno largo.
+    applied(opened, [{ op: "set", id: "s", attrs: { x: "210" } }, { op: "set", id: "g", attrs: { stroke: "#000000", "stroke-width": "40" } }]);
+    expect(width()).toBeGreaterThan(before);
+  });
+});
