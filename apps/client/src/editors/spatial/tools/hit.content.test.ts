@@ -312,6 +312,18 @@ describe("le istanze dei simboli", () => {
     expect(unit.hits([1.5, 137.5], 0)).toBe(false);
   });
 
+  it("simboli senza forme, annidati a coppie, non moltiplicano le visite", () => {
+    // Ogni simbolo usa due volte il precedente, e il primo non disegna niente:
+    // attraversarli tutti sarebbero 2^40 visite.
+    let symbols = '<symbol id="s0" overflow="visible"><title>Vuoto</title></symbol>';
+    for (let i = 1; i <= 40; i++) symbols += `<symbol id="s${i}" overflow="visible"><use href="#s${i - 1}"/><use href="#s${i - 1}"/></symbol>`;
+    const { index } = open(doc(
+      `<defs id="fub-defs">${symbols}</defs>${LAYER}<use id="i" href="#s40"/><rect id="r" x="0" y="0" width="10" height="10"/></g>`,
+    ));
+    expect(index.at([5, 5], 0)?.key).toBe("r");
+    expect(index.get("i")?.bounds ?? null).toBeNull();
+  });
+
   it("isolato un simbolo da un'istanza, il contenuto si sceglie dov'è in lei", () => {
     const opened = open(SYMBOLS);
     const i1 = leaf(opened, "i1");
