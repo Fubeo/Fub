@@ -34,6 +34,7 @@ vi.mock("../ui/tooltip", () => ({ setTooltip: fake.setTooltip }));
 vi.mock("../state/document-controller", () => ({ openDocument: fake.openDocument }));
 
 import { closeQuickSwitcher, mountQuickSwitcher, openQuickSwitcher } from "./quick-switcher";
+import { allCommands } from "../ui/commands";
 
 const hostEntries = ["notes/Alpha.md", "notes/Beta.md", "notes/Gamma.md"];
 
@@ -321,5 +322,29 @@ describe("combobox del quick switcher", () => {
     button.dispatchEvent(new Event("dragend", { bubbles: true }));
     vi.runAllTimers();
     expect(document.getElementById("quick-switcher")).toBeNull();
+  });
+});
+
+describe("«Cancella ricerche e note recenti»", () => {
+  it("dice cancellate solo quando dal disco sono sparite", async () => {
+    const stop = mountQuickSwitcher();
+    const run = () => allCommands().find((entry) => entry.id === "shell.history.clear")!.run!();
+    try {
+      let answer!: (gone: boolean) => void;
+      fake.forgetAll.mockReturnValueOnce(new Promise<boolean>((resolve) => { answer = resolve; }));
+      void run();
+      await settleSearch();
+      expect(fake.notify).not.toHaveBeenCalled();
+      answer(true);
+      await settleSearch();
+      expect(fake.notify).toHaveBeenCalledExactlyOnceWith("Ricerche e note recenti cancellate", "info");
+      fake.notify.mockClear();
+      fake.forgetAll.mockResolvedValueOnce(false);
+      void run();
+      await settleSearch();
+      expect(fake.notify).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
   });
 });
