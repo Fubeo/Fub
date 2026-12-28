@@ -221,6 +221,13 @@ fn commit_rejects_outside_allowlist_and_missing_assertion() {
     let (mut manifest, pages) = manifest_v1();
     manifest.no_private_leak = false;
     assert!(validate_manifest_for_commit(&manifest, &pages, &[]).is_err());
+    let (manifest, mut pages) = manifest_v1();
+    assert!(validate_manifest_for_commit(&manifest, &pages, &[]).is_ok());
+    pages.push(pages[0].clone());
+    assert!(
+        validate_manifest_for_commit(&manifest, &pages, &[]).is_err(),
+        "un corpo ripetuto"
+    );
     assert!(check_site_id("Blog!").is_err());
     assert!(check_publish_path("../escape.html").is_err());
     assert!(check_publish_path("/absolute.html").is_err());

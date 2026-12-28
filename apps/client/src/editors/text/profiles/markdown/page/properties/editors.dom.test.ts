@@ -26,8 +26,16 @@ beforeAll(loadLazyParts);
 // passo d'annullamento, e il file dice il valore nel modo in cui YAML lo
 // legge. Ognuno da tastiera e col puntatore.
 
+// Il primo giorno della settimana di chi guarda (1 lunedì … 7 domenica).
+const week = vi.hoisted(() => ({ first: 1 }));
+vi.mock("../../../../../../state/dates", async (real) => ({
+  ...await real<typeof import("../../../../../../state/dates")>(),
+  firstWeekday: () => week.first,
+}));
+
 const views: EditorView[] = [];
 beforeEach(() => {
+  week.first = 1;
   vi.stubGlobal("navigator", { language: "it" });
   vi.useFakeTimers({ toFake: ["Date"] });
   // Venerdì 20 marzo 2026.
@@ -111,6 +119,18 @@ describe("testo e numero, in riga", () => {
     const again = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
     expect([again.selectionStart, again.selectionEnd]).toEqual([0, 6]);
   });
+  it("un clic oltre la fine di una riga a capo mette il cursore in fondo a quella riga", () => {
+    const { view } = mount("---\nluogo: Torino\n---\nTesto");
+    // «Tor» sulla prima riga, «ino» sulla seconda.
+    const box = vi.spyOn(Range.prototype, "getBoundingClientRect").mockImplementation(function (this: Range) {
+      return new DOMRect((this.startOffset % 3) * 10, Math.floor(this.startOffset / 3) * 20, 10, 20);
+    });
+    valueOf(view, "luogo").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: 90, clientY: 10 }));
+    box.mockRestore();
+    const input = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+  });
+
   it("col puntatore: il valore diventa un campo, Invio scrive, un annullo lo rimette", () => {
     const { view } = mount("---\nluogo: Torino\n---\nTesto");
     valueOf(view, "luogo").click();
@@ -264,6 +284,24 @@ describe("la data", () => {
     expect(text(view)).toBe("---\nscadenza: 2026-04-10\n---\nTesto");
     key(input, "Enter");
     expect(text(view)).toBe("---\nscadenza: 2026-05-05\n---\nTesto");
+  });
+
+  it("il mese comincia dal primo giorno della settimana scelto, e Inizio e Fine vanno ai suoi bordi", () => {
+    const { view } = mount("---\nscadenza: 2026-03-04\n---\nTesto");
+    const edges = () => {
+      valueOf(view, "scadenza").click();
+      const names = [...popover().querySelectorAll(".cm-fub-prop-date-grid > span")].map((each) => each.textContent!.toLowerCase());
+      popover().querySelector<HTMLElement>("[data-day='2026-03-04']")!.focus();
+      key(document.activeElement!, "Home");
+      const start = (document.activeElement as HTMLElement).dataset.day;
+      key(document.activeElement!, "End");
+      const end = (document.activeElement as HTMLElement).dataset.day;
+      key(document.activeElement!, "Escape");
+      return { names: names.join(""), start, end };
+    };
+    expect(edges()).toEqual({ names: "lmmgvsd", start: "2026-03-02", end: "2026-03-08" });
+    week.first = 7;
+    expect(edges()).toEqual({ names: "dlmmgvs", start: "2026-03-01", end: "2026-03-07" });
   });
 
   it("data e ora: un giorno tiene l'ora; «Aggiungi l'ora» la porta a una data", () => {
@@ -469,6 +507,19 @@ describe("elenco ed etichette", () => {
     input.value = "#musica";
     key(input, "Enter");
     expect(text(view)).toBe("---\ntemi: [storia, musica]\n---\nTesto");
+  });
+
+  it("un'etichetta scritta nel file col suo # si mostra una volta sola col #, e non si aggiunge due volte", () => {
+    const { view } = mount("---\ntags: ['#lavoro', casa]\n---\nTesto");
+    valueOf(view, "tags").click();
+    const names = () => [...popover().querySelectorAll(".cm-fub-prop-chip")].map((chip) => chip.textContent!.replace("×", ""));
+    expect(names()).toEqual(["#lavoro", "#casa"]);
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    input.value = "lavoro";
+    key(input, "Enter");
+    expect(text(view)).toBe("---\ntags: ['#lavoro', casa]\n---\nTesto");
+    popover().querySelector<HTMLElement>("[aria-label='Togli «lavoro»']")!.click();
+    expect(text(view)).toBe("---\ntags: [casa]\n---\nTesto");
   });
 
   it("di due voci che si leggono uguali la «×» toglie la sua", () => {

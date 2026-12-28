@@ -52,6 +52,11 @@ metà, la riscrittura di un collegamento non è riuscita e non si sa più di chi
 sia il cambiamento. I file completati formano un'unica operazione annullabile
 nell'esito del comando.
 
+Se un'archiviazione interrotta finisce con note rimaste indietro proprio quando
+se ne chiede un'altra, l'esito parla di quella di prima: la sua cartella, le
+note da guardare e l'annullamento delle sue mosse. Le note appena scelte non si
+muovono, e l'avviso dice di archiviarle di nuovo. La prova a vuoto nomina le
+note che non si possono spostare: ne basta una perché non si muova nessuna.
 
 ## Cestino
 
@@ -68,6 +73,11 @@ Il cestino è piatto, quindi per una nota di una cartella il sidecar è l'unico
 posto che ricorda da dove veniva. Se non si scrive, la nota torna dov'era e la
 cancellazione fallisce con l'errore. Una nota della radice si cestina lo stesso,
 perché il nome basta a riportarla.
+
+Se il posto d'origine è occupato, il pannello chiede con che nome ripristinare,
+e la domanda resta aperta finché il nome scelto non va bene. «Svuota il cestino»
+vale per le voci che c'erano quando lo si è chiesto: se intanto ne arriva
+un'altra, la domanda si rifà.
 
 Finché una nota sta nel cestino, i suoi dati per-documento restano, ma non sotto
 il suo path: il path è l'identità di una nota viva, e una nota cestinata lo

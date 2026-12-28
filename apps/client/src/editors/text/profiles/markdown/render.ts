@@ -721,7 +721,7 @@ function renderBlockquoteNode(node: SyntaxNode, aux: RenderAux): string {
   const source = aux.ctx.source;
   const marks = directChildren(node, "QuoteMark").map((m) => ({ from: m.from, to: m.to }));
   const lines = strippedQuoteLines(source, node.from, node.to);
-  const first = (lines[0] ?? "").trim();
+  const first = node.firstChild?.nextSibling?.name === "Blockquote" ? "" : (lines[0] ?? "").trim(); // `> > [!note]`: è di dentro
   const callout = CALLOUT_HEAD.exec(first);
   if (callout) {
     const kind = calloutKind(callout[1]!, aux.ctx.forms);

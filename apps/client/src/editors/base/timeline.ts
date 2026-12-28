@@ -14,7 +14,7 @@
 // `.tl-t`, `.tl-b`, riga 439; il ramo `tempo` di `renderBase`).
 import { plural, t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
-import { addDays, firstWeekday, type IsoDay } from "./calendar";
+import { addDays, weekStart, type IsoDay } from "./calendar";
 import type { BaseRow } from "./data";
 
 /// La scala: una colonna è una settimana, un mese o un anno.
@@ -269,7 +269,6 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
     root.append(noStartKey(input));
     return root;
   }
-  const weekStart = firstWeekday(locale);
   const columns = timelineColumns(state.start, state.zoom);
   const lastDay = addDays(shiftColumns(state.start, state.zoom, columns.length), -1);
   const yearly = state.zoom === "years";
@@ -315,7 +314,7 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
     // Il giorno al centro resta al centro, per quanto la scala lo permette.
     const middle = dayAt(0.5, columns);
     state.zoom = zoom;
-    state.start = shiftColumns(unitStart(middle, zoom, weekStart), zoom, -Math.floor(TIMELINE_COLUMNS[zoom] / 2));
+    state.start = shiftColumns(unitStart(middle, zoom, weekStart()), zoom, -Math.floor(TIMELINE_COLUMNS[zoom] / 2));
     input.redraw();
   };
   const zoom = document.createElement("div");
@@ -332,7 +331,7 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
     title,
     button("base-tl-nav base-tl-next", t("base.timeline.next"), () => step(1), "chevron"),
     button("base-tl-nav base-tl-today", t("base.timeline.today"), () => {
-      state.start = openingStart(input.today, state.zoom, weekStart);
+      state.start = openingStart(input.today, state.zoom, weekStart());
       input.redraw();
     }, null),
     zoom,
@@ -432,7 +431,7 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
       off.textContent = shape.kind === "before" ? `‹ ${shortOf(shape.day)}` : `${shortOf(shape.day)} ›`;
       off.setAttribute("aria-label", t("base.timeline.show", { date: longOf(shape.day) }));
       off.addEventListener("click", () => {
-        state.start = openingStart(shape.day, state.zoom, weekStart);
+        state.start = openingStart(shape.day, state.zoom, weekStart());
         state.focus = row.doc;
         state.refocus = true;
         input.redraw();

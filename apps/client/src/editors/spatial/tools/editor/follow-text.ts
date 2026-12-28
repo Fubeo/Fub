@@ -340,8 +340,8 @@ function readShape(node: ElementPart): Shape | null {
   return { attrs, figure: JSON.stringify([node.kind, tagName(node), geometry]), geometry };
 }
 
-/// Il testo di una foglia senza il suo id.
-const withoutId = (leaf: LeafNode): string => (leaf.facts.id === null ? leaf.raw : leaf.raw.replace(` id="${leaf.facts.id}"`, ""));
+/// Il testo di una foglia senza il suo id, scritto con l'uno o l'altro apice.
+const withoutId = (leaf: LeafNode): string => (leaf.facts.id === null ? leaf.raw : leaf.raw.replace(/\sid\s*=\s*(?:"[^"]*"|'[^']*')/, ""));
 
 function leavesOf(engine: SceneEngine): LeafNode[] {
   const leaves: LeafNode[] = [];

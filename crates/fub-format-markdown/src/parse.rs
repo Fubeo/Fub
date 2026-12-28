@@ -476,20 +476,23 @@ fn recover_unreferenced_footnotes(
             .checked_sub(1)
             .filter(|at| *at >= line_start && source.as_bytes()[*at] == b'\r')
             .unwrap_or(line_end);
+        let line = &source[line_start..content_end];
+        let indent = line.bytes().take_while(|byte| *byte == b' ').count();
+        // Un blocco rientrato comincia dopo i suoi spazi: si guarda da lì, o una
+        // nota rientrata e citata sembrerebbe senza richiami ed entrerebbe due volte.
+        let text_start = line_start + indent;
         let free = line_start >= frontmatter_end && {
-            let before = covered.partition_point(|&(start, _)| start <= line_start);
-            before == 0 || covered[before - 1].1 <= line_start
+            let before = covered.partition_point(|&(start, _)| start <= text_start);
+            before == 0 || covered[before - 1].1 <= text_start
         };
         if free {
-            let line = &source[line_start..content_end];
-            let indent = line.bytes().take_while(|byte| *byte == b' ').count();
             let definition = (indent <= 3)
                 .then(|| line[indent..].strip_prefix("[^"))
                 .flatten()
                 .and_then(|rest| rest.find("]:").map(|end| (&rest[..end], &rest[end + 2..])));
             if let Some((label, rest)) = definition {
                 if !label.is_empty() && !label.contains(['[', ']']) {
-                    let start = line_start + indent;
+                    let start = text_start;
                     labels.push_str(&format!("[^{label}] "));
                     let text = rest.trim();
                     let blocks = if text.is_empty() {

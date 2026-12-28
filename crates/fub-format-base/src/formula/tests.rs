@@ -791,6 +791,53 @@ fn flat_rispetta_il_limite_degli_elementi() {
     );
 }
 
+/// Il tetto degli elementi conta un livello solo: qui la lista di fuori resta
+/// di due, e il valore raddoppia, si annida o si riempie di testo a ogni giro.
+#[test]
+fn un_valore_costruito_ha_un_peso_e_una_profondita() {
+    let row_of = |items: usize| {
+        let mut row = ctx();
+        row.props.insert(
+            "molti".into(),
+            BaseValue::List(vec![BaseValue::Number(1.0); items]),
+        );
+        row
+    };
+    let of = |items: usize, source: &str| {
+        Formula::parse(source)
+            .unwrap()
+            .evaluate(&row_of(items), &mut EvalBudget::new(MAX_FORMULA_STEPS))
+    };
+    let budget = BaseValue::Error(FormulaErrorCode::Budget);
+    for source in [
+        "prop.molti.reduce([acc, acc], ['x']).length",
+        "prop.molti.reduce([acc] + [acc], ['x']).length",
+        "prop.molti.reduce(object('a', acc, 'b', acc), ['x'])",
+    ] {
+        // Diciotto giri bastano a passare il tetto, e non riempiono la memoria
+        // di chi prova il codice senza tetto.
+        assert_eq!(of(18, source), budget, "{source}");
+    }
+    // Un livello per giro: pesa poco, ma copiarlo scende altrettanto.
+    assert_eq!(of(200, "prop.molti.reduce([acc], [])"), budget);
+    // Testi, ognuno sotto il suo tetto.
+    assert_eq!(of(100, "prop.molti.map(repeat('x', 200000))"), budget);
+    // Le liste ammesse di prima restano ammesse.
+    let n = BaseValue::Number;
+    assert_eq!(
+        of(MAX_TEXT_LIST_ITEMS, "prop.molti.map(value + 1).length"),
+        n(MAX_TEXT_LIST_ITEMS as f64)
+    );
+    assert_eq!(of(1_000, "prop.molti.reduce(acc + value, 0)"), n(1_000.0));
+    assert_eq!(
+        of(
+            1_000,
+            "prop.molti.filter(prop.molti.contains(value)).length"
+        ),
+        n(1_000.0)
+    );
+}
+
 #[test]
 fn notazione_scientifica_nel_parser() {
     assert_eq!(value_of("2 * 1e3"), BaseValue::Number(2000.0));

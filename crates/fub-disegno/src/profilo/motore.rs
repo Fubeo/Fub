@@ -162,7 +162,10 @@ pub(crate) fn nel_file(n: &Node, locale: Affine) -> Option<(Scritto, &Paint)> {
     if punti.len() > MAX_POINTS {
         return None;
     }
-    let linea = leggi_d(&crate::differenza::scrivi_d(&trasformato(path, locale)))?;
+    let linea = leggi_d(&crate::differenza::scrivi_d(
+        &trasformato(path, locale),
+        crate::differenza::decimali_nel(locale),
+    ))?;
     let scritto = attributi(cap(s.cap), join(s.join), &punti, &linea)?;
     Some((scritto, &s.paint))
 }

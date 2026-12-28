@@ -4,6 +4,7 @@
 
 use fub_abi::traits::VaultRead;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
+use fub_importers::common::yaml_scalar;
 use fub_importers::textpack::TextpackImport;
 use fub_importers::{ArchiveImport, GenericXmlImport, TomboyImport};
 use fub_sdk::testing::MemoryHost;
@@ -252,4 +253,41 @@ fn la_firma_di_fine_archivio_dentro_il_commento_non_inganna() {
     let mut host = MemoryHost::new();
     let report = run(&mut ArchiveImport, &mut host, "note.zip", &bytes);
     assert_eq!(report.documents.len(), 1);
+}
+
+/// Un titolo importato si rilegge com'era: YAML non lo taglia a un ` #`, non
+/// lo prende per un elenco e non ne fa un booleano o un numero.
+#[test]
+fn an_imported_title_reads_back_as_it_was() {
+    use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+    for title in [
+        "Riunione #3",
+        "- spesa",
+        "? dubbi",
+        "-",
+        "--- bozza",
+        "no",
+        "True",
+        "0x1F",
+        "2026-05-01",
+        "a\u{85}b",
+        "a\u{2028}b",
+        "a\u{7f}b",
+        // Questi restano nudi.
+        "C# per tutti",
+        "-5 gradi",
+        "Città, e note",
+    ] {
+        let front = format!("---\ntitle: {}\n---\n", yaml_scalar(title));
+        let model = fub_format_markdown::MarkdownProvider
+            .parse(
+                &DocumentSource::Text(front.clone()),
+                &ParseContext::obsidian("Nota.md"),
+            )
+            .unwrap();
+        let read = serde_json::to_value(&model.frontmatter).unwrap();
+        assert_eq!(read["title"], title, "{front}");
+    }
+    assert_eq!(yaml_scalar("C# per tutti"), "C# per tutti");
+    assert_eq!(yaml_scalar("-5 gradi"), "-5 gradi");
 }

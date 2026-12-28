@@ -43,7 +43,12 @@ export function channels(color: string): [number, number, number] {
     if (rendered[4] !== undefined && rendered[4] !== "1" && rendered[4] !== "100%") {
       throw new Error(`«${color}» ha un'alfa: componilo su un fondo prima di contarlo`);
     }
-    return [Number(rendered[1]), Number(rendered[2]), Number(rendered[3])] as [number, number, number];
+    const read = [Number(rendered[1]), Number(rendered[2]), Number(rendered[3])] as [number, number, number];
+    // «1.2.3» non è un numero, e un rapporto fatto con lui non sarebbe sotto
+    // nessuna soglia: passerebbe ogni confronto.
+    if (!read.every(Number.isFinite)) throw new Error(`«${color}» ha un canale che non è un numero`);
+    // Il browser ferma a 255 ciò che va oltre.
+    return read.map((v) => Math.min(255, v)) as [number, number, number];
   }
 
   throw new Error(`«${color}» non è un color che questo conto sappia leggere`);

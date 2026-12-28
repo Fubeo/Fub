@@ -300,10 +300,16 @@ export const objectsMethods = {
     const placed = { key, before: object, rect: { ...rect, left: frame.rowHeader + x, top: frame.columnHeader + y }, zone: zoneOf(frozenX, frozenY) };
     this._placed = placed;
     this._render();
+    // Al bordo del foglio l'oggetto resta dov'era: il file non cambia, e il
+    // riquadro provvisorio non lo toglierebbe nessuna rilettura.
+    const alike = (left: number, right: number) => Math.abs(left - right) < 0.01;
+    const still = row === object.row && column === object.column
+      && alike(params.dx, object.dx) && alike(params.dy, object.dy)
+      && alike(params.width, object.width) && alike(params.height, object.height);
     void this.run("object.move", JSON.stringify(params)).then((run) => {
-      if (run.ok || this._placed !== placed) return;
+      if ((run.ok && !still) || this._placed !== placed) return;
       this._placed = null;
-      if (run.error) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
+      if (!run.ok && run.error) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
       this._render();
     });
   },

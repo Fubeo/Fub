@@ -238,8 +238,10 @@ export function apriColoreDelDisegno(
       });
 
     const isNight = ctx.root.dataset.carta === "notte";
+    // Penna ed evidenziatore hanno la loro opacità, quella della fila.
+    const inchiostro = ctx.motoreTool === null && (ctx.tool === "pen" || ctx.tool === "highlighter") ? ctx.tool : null;
     const activeOpacityPct = Math.round(
-      (full && target === "fill" ? ctx.fillOpacity : ctx.strokeOpacity) * 100,
+      (inchiostro !== null ? ctx.inkOpacity[inchiostro] : full && target === "fill" ? ctx.fillOpacity : ctx.strokeOpacity) * 100,
     );
 
     const pickerText = {
@@ -376,7 +378,9 @@ export function apriColoreDelDisegno(
         value: activeOpacityPct,
         onChange: (pct) => {
           const frac = Math.round(Math.max(0, Math.min(100, pct))) / 100;
-          if (!full) {
+          if (inchiostro !== null) {
+            ctx.inkOpacity[inchiostro] = Math.max(0.01, frac);
+          } else if (!full) {
             ctx.fillOpacity = frac;
             ctx.strokeOpacity = frac;
           } else if (target === "fill") {
@@ -385,6 +389,9 @@ export function apriColoreDelDisegno(
             ctx.strokeOpacity = frac;
           }
           ctx.syncPenOptions();
+        },
+        onCommit: () => {
+          if (inchiostro !== null) ctx.repenSelection({ opacity: ctx.inkOpacity[inchiostro] });
         },
       },
       piede: full

@@ -29,7 +29,7 @@
 // passano dall'una all'altra con `viewRect` e `fromViewRect`.
 
 import { t } from "../../i18n/strings";
-import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import type { Lifetime } from "../../ui/lifetime";
 import { selectionBarPlaceBelow, type SelectionBarBox } from "./chrome/selection-bar";
 import type { CanvasParts, PartRect, PartsExtra } from "./parts";
 
@@ -259,8 +259,7 @@ function pictureSize(picture: CropPicture): { width: number; height: number } | 
 
 /// Apre il ritaglio sopra la scheda.
 export function openCropEditor(options: CropEditorOptions): CropEditor {
-  const life = openLifetime();
-  options.lifetime.add(() => life.close());
+  const life = options.lifetime.child();
   let zone = options.zone;
   let closed = false;
 
@@ -281,7 +280,7 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
     handle.className = "canvas-crop-handle";
     handle.dataset.corner = corner;
     handle.setAttribute("role", "slider");
-    handle.tabIndex = -1;
+    handle.tabIndex = 0;
     handle.setAttribute("aria-valuemin", "0");
     handle.setAttribute("aria-valuemax", "100");
     handle.setAttribute("aria-label", t("canvas.crop.handle", { corner: t(CORNER_KEYS[corner]) }));
@@ -324,7 +323,6 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
     note.textContent = t("canvas.crop.ink");
     foot.append(note);
   }
-  const parts: HTMLElement[] = [foot];
 
   options.frame.append(overlay);
   options.chrome.append(foot);
@@ -343,6 +341,7 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
   let stage = { left: 0, top: 0, width: 0, height: 0 };
   let drawn: CropPicture | null = null;
   let drawnTurn: CropTurn | null = null;
+  let drawnSize = "";
   let waiting: HTMLImageElement | null = null;
   let measured = "";
 
@@ -350,6 +349,8 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
     const source = options.picture();
     return source ? pictureSize(source) : null;
   };
+
+  const sizeKey = (size: { width: number; height: number }): string => `${size.width}x${size.height}`;
 
   const paintPicture = (source: CropPicture, size: { width: number; height: number }): void => {
     const turned = zone.turn % 180 !== 0;
@@ -367,6 +368,7 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
     drawing.restore?.();
     drawn = source;
     drawnTurn = zone.turn;
+    drawnSize = sizeKey(size);
   };
 
   const layout = (): void => {
@@ -386,11 +388,12 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
       waiting = source;
       life.listen(source, "load", () => layout());
     }
-    const sized = size ? `${size.width}x${size.height}` : "";
+    const sized = size ? sizeKey(size) : "";
     const fresh = sized !== measured;
     measured = sized;
     if (source && size) {
-      if (drawn !== source || drawnTurn !== zone.turn) paintPicture(source, size);
+      // Lo stesso `<canvas>` ridisegnato a un'altra misura è un'altra immagine.
+      if (drawn !== source || drawnTurn !== zone.turn || drawnSize !== sized) paintPicture(source, size);
       const turned = zone.turn % 180 !== 0;
       const ratio = turned ? size.height / size.width : size.width / size.height;
       const fit = width > 0 && height > 0 ? Math.min(width / ratio, height) : 0;
@@ -473,12 +476,12 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
   };
   life.listen(overlay, "pointerup", end);
   life.listen(overlay, "pointercancel", end);
-  for (const element of [overlay, ...parts]) {
+  for (const element of [overlay, foot]) {
     life.listen(element, "dblclick", stop);
     life.listen(element, "click", stop);
     life.listen(element, "contextmenu", stop);
   }
-  for (const element of parts) life.listen(element, "pointerdown", stop);
+  life.listen(foot, "pointerdown", stop);
 
   const key = (event: KeyboardEvent): boolean => {
     if (closed || event.defaultPrevented) return false;
@@ -532,7 +535,7 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
     closed = true;
     gesture = null;
     overlay.remove();
-    for (const part of parts) part.remove();
+    foot.remove();
   });
 
   layout();
@@ -541,7 +544,7 @@ export function openCropEditor(options: CropEditorOptions): CropEditor {
     zone: () => zone,
     natural,
     key,
-    contains: (target) => target instanceof Node && (overlay.contains(target) || parts.some((part) => part.contains(target))),
+    contains: (target) => target instanceof Node && (overlay.contains(target) || foot.contains(target)),
     layout,
     place,
     focus: () => box.focus({ preventScroll: true }),

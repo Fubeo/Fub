@@ -257,7 +257,7 @@ fn handle_register(
             return HttpResponse::err(409, "account exists");
         }
     }
-    // 210k round PBKDF2 senza lock: sync/publish non si fermano. Prima i
+    // PBKDF2 senza lock: sync/publish non si fermano. Prima i
     // limiti per origine e globale, poi un posto fra le KDF concorrenti.
     let pw = {
         let _permit = match caller.enter() {

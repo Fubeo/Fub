@@ -7,7 +7,7 @@
 import { createList, textButton } from "../../../kit";
 import type { DialogBuilder } from "./host";
 import { formDialog } from "./form";
-import type { Choice, FieldSpec, Values } from "./fields";
+import { choices, type FieldSpec, type Values } from "./fields";
 import { t, type DialogKey } from "./strings";
 
 const PRESETS: readonly (readonly [string, DialogKey])[] = [
@@ -42,9 +42,6 @@ const OPERATORS: readonly (readonly [string, DialogKey])[] = [
   ["greaterOrEqual", "grid.dialog.op.greater_equal"],
   ["lessOrEqual", "grid.dialog.op.less_equal"],
 ];
-
-const choices = (list: readonly (readonly [string, DialogKey])[]): Choice[] =>
-  list.map(([value, label]) => ({ value, label: t(label) }));
 
 const presetField = (): FieldSpec => ({ kind: "select", key: "preset", label: t("grid.dialog.cf.with"), options: choices(PRESETS) });
 
@@ -155,7 +152,7 @@ const cfQuick: DialogBuilder = (context) => {
     case "top10":
       title = t(bottom ? (percent ? "grid.dialog.cf.bottom_percent" : "grid.dialog.cf.bottom") : percent ? "grid.dialog.cf.top_percent" : "grid.dialog.cf.top", { n });
       fields = () => [
-        { kind: "number", key: "rank", label: t(bottom ? "grid.dialog.cf.prompt.rank_bottom" : "grid.dialog.cf.prompt.rank"), min: 1, max: 1000 },
+        { kind: "number", key: "rank", label: t(bottom ? "grid.dialog.cf.prompt.rank_bottom" : "grid.dialog.cf.prompt.rank"), min: 1, max: 1000, whole: true },
         ...(percent ? [{ kind: "note" as const, text: t("grid.dialog.cf.percent") }] : []),
       ];
       break;
@@ -230,7 +227,7 @@ function ruleFields(values: Values): readonly FieldSpec[] {
             { value: "bottom", label: t("grid.dialog.rule.bottom_side") },
           ],
         },
-        { kind: "number", key: "rank", label: t("grid.dialog.cf.rank"), min: 1, max: 1000 },
+        { kind: "number", key: "rank", label: t("grid.dialog.cf.rank"), min: 1, max: 1000, whole: true },
         { kind: "check", key: "percent", label: t("grid.dialog.cf.percent") },
       ];
     case "aboveAverage":

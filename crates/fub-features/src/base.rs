@@ -26,8 +26,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 mod filter_dates;
+mod limits;
 mod new_note;
 use filter_dates::{bare_date, compares_dates, text_date};
+use limits::{check_intermediate, Held, MAX_FORMULA_RESULTS_BYTES};
 use new_note::{create_defaults, create_folder};
 
 pub const BASE_ID: &str = "fub.base";
@@ -134,23 +136,6 @@ struct Planned<'a> {
 }
 fn bad(message: impl Into<String>) -> PluginError {
     PluginError::BadArgs(Text::from(message.into()))
-}
-fn check_intermediate(value: &BaseValue) -> Result<(), PluginError> {
-    use fub_format_base::formula::{MAX_TEXT_BYTES, MAX_TEXT_LIST_ITEMS};
-    match value {
-        BaseValue::Text(text) if text.len() > MAX_TEXT_BYTES => {
-            Err(bad("base: testo oltre il budget"))
-        }
-        BaseValue::List(items) if items.len() > MAX_TEXT_LIST_ITEMS => {
-            Err(bad("base: lista oltre il budget"))
-        }
-        BaseValue::List(items) => items.iter().try_for_each(check_intermediate),
-        BaseValue::Object(fields) if fields.len() > MAX_TEXT_LIST_ITEMS => {
-            Err(bad("base: oggetto oltre il budget"))
-        }
-        BaseValue::Object(fields) => fields.values().try_for_each(check_intermediate),
-        _ => Ok(()),
-    }
 }
 fn planned<'a>(
     definition: &'a BaseDefinition,
@@ -1032,6 +1017,7 @@ fn derive(
     // Per ogni proprietà confrontata con una data, quante note hanno un valore
     // che non è una data (IMP-511).
     let mut not_dates: BTreeMap<String, u64> = BTreeMap::new();
+    let mut held = Held(MAX_FORMULA_RESULTS_BYTES);
     for input in rows {
         // Una Base elenca note, mai sé stessa: né `.base` né `.fubann`
         // (`is_not_a_row`, UX-411), né la nota che la ospita (UX-312, mentre
@@ -1085,6 +1071,7 @@ fn derive(
                 continue;
             }
         }
+        held.keep(ctx.formulas.values())?;
         result.push(ResultRow {
             doc: input.doc,
             ctx,
@@ -1102,14 +1089,20 @@ fn derive(
             summaries.insert(summary_label(summary), BaseValue::Error(error.code()));
             continue;
         }
-        let values = result
-            .iter()
-            .map(|row| match &expression {
+        let mut held = Held(MAX_FORMULA_RESULTS_BYTES);
+        let mut values = Vec::with_capacity(result.len());
+        for row in &result {
+            let value = match &expression {
                 None => field(&summary.key, &row.ctx),
                 Some(Err(error)) => BaseValue::Error(error.code()),
-                Some(Ok(formula)) => formula.evaluate(&row.ctx, &mut summary_budget),
-            })
-            .collect::<Vec<_>>();
+                Some(Ok(formula)) => {
+                    let value = formula.evaluate(&row.ctx, &mut summary_budget);
+                    held.keep([&value])?;
+                    value
+                }
+            };
+            values.push(value);
+        }
         let error = values.iter().find(|v| matches!(v, BaseValue::Error(_)));
         summaries.insert(
             summary_label(summary),

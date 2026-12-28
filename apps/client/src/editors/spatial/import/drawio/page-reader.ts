@@ -74,6 +74,8 @@ export class PageReader {
   private readonly cells: Cell[];
   private readonly byId = new Map<string, Cell>();
   private readonly children = new Map<string, Cell[]>();
+  /// Le celle da cui si comincia a leggere.
+  private readonly rooted: ReadonlySet<Cell>;
   private readonly boxes = new Map<string, Bounds | null>();
   /// Gli archi di cui si sta stimando la linea, contro i giri.
   private readonly walking = new Set<string>();
@@ -123,23 +125,49 @@ export class PageReader {
       if (cell.edge && cell.source !== null) this.hooked.add(cell.source);
       if (cell.edge && cell.target !== null) this.hooked.add(cell.target);
     }
+    this.rooted = this.rootedCells();
     for (const cell of this.cells) {
-      if (cell.parent === null || cell.parent === cell.id) continue;
+      if (cell.parent === null || this.rooted.has(cell)) continue;
       const list = this.children.get(cell.parent);
       if (list === undefined) this.children.set(cell.parent, [cell]);
       else list.push(cell);
     }
   }
 
+  /// Le celle in cima alla pagina: senza genitore, con un genitore che non
+  /// c'è, o la prima di un giro di genitori (in un file guasto una cella può
+  /// essere genitore di sé stessa), che altrimenti non si leggerebbe con
+  /// tutto ciò che contiene.
+  private rootedCells(): Set<Cell> {
+    const rooted = new Set<Cell>();
+    const settled = new Set<Cell>();
+    for (const start of this.cells) {
+      const path = new Set<Cell>();
+      let cell = start;
+      while (!settled.has(cell)) {
+        const parent = cell.parent === null ? undefined : this.byId.get(cell.parent);
+        if (parent === undefined || path.has(cell)) {
+          rooted.add(cell);
+          break;
+        }
+        path.add(cell);
+        cell = parent;
+      }
+      for (const each of path) settled.add(each);
+      settled.add(cell);
+    }
+    return rooted;
+  }
+
   read(): { readonly layers: Layer[] } {
-    const roots = this.cells.filter((cell) => cell.parent === null || !this.byId.has(cell.parent));
+    const roots = this.cells.filter((cell) => this.rooted.has(cell));
     // Una radice che non disegna ha per figli i livelli e, in certi file,
     // forme o archi messi direttamente sotto di lei; una radice che disegna
     // vale come loro. Si leggono nell'ordine del file, che è l'ordine di
     // disegno: le celle fuori da un livello vanno in un livello senza nome,
     // e ogni livello vero lo chiude, così ciò che sta sopra e ciò che sta
     // sotto non si scambiano.
-    const top = roots.flatMap((root) => (root.vertex || root.edge ? [root] : (this.children.get(root.id) ?? [])));
+    const top = roots.flatMap((root) => (root.vertex || root.edge ? [root] : this.childrenOf(root)));
     const layers: Layer[] = [];
     let open: Node[] | null = null;
     for (const cell of top) {
@@ -149,7 +177,7 @@ export class PageReader {
           name: cell.value.trim(),
           hidden: !cell.visible,
           locked: on(cell.style, "locked"),
-          nodes: this.nodesIn(cell.id, null),
+          nodes: this.nodesIn(cell, null),
         });
       } else {
         const nodes = this.cell(cell, null);
@@ -170,9 +198,16 @@ export class PageReader {
     return this.prefix + id;
   }
 
+  /// Le celle figlie di `parent`, nell'ordine. Di più celle con lo stesso id
+  /// i figli sono della prima, come i genitori: le altre li ripeterebbero, e
+  /// una messa dentro di sé non finirebbe mai.
+  private childrenOf(parent: Cell): readonly Cell[] {
+    return this.byId.get(parent.id) === parent ? (this.children.get(parent.id) ?? []) : [];
+  }
+
   /// I nodi delle celle figlie di `parent`, nell'ordine.
-  private nodesIn(parent: string, box: Bounds | null): Node[] {
-    return (this.children.get(parent) ?? []).flatMap((cell) => this.cell(cell, box));
+  private nodesIn(parent: Cell, box: Bounds | null): Node[] {
+    return this.childrenOf(parent).flatMap((cell) => this.cell(cell, box));
   }
 
   /// Il riquadro di una forma nella tela; `null` se non ne ha uno.
@@ -216,20 +251,20 @@ export class PageReader {
       this.cellNotes(cell);
       return this.edge(cell);
     }
-    if (!cell.vertex) return this.nodesIn(cell.id, parentBox);
+    if (!cell.vertex) return this.nodesIn(cell, parentBox);
     this.cellNotes(cell);
     const box = this.boxOfCell(cell);
     if (box === null) {
       // Senza riquadro la forma non ha dove stare, ma ciò che contiene ha la
       // sua posizione: entra, e la forma si dice.
       this.notes.add("placeless");
-      return cell.collapsed ? [] : this.nodesIn(cell.id, parentBox);
+      return cell.collapsed ? [] : this.nodesIn(cell, parentBox);
     }
     let own = this.own(cell, box);
     // Una cella che non si vede, come la riga di una tabella, tiene il suo
     // riquadro per gli archi che vi si agganciano.
     if (this.hooked.has(cell.id) && !own.some((node) => node.type === "shape")) own = [hookBox(box, nameIn(own)), ...own];
-    const inner = cell.collapsed ? [] : this.nodesIn(cell.id, box).concat(this.tableLines(cell, box));
+    const inner = cell.collapsed ? [] : this.nodesIn(cell, box).concat(this.tableLines(cell, box));
     const nodes = [...own, ...inner];
     if (nodes.length === 0) return [];
     if (nodes.length === 1 && inner.length === 0) return [{ ...nodes[0]!, key: this.key(cell.id) } as Node];
@@ -323,7 +358,9 @@ export class PageReader {
   private filled(cell: Cell, raw: string, notes = this.notes): string {
     if (!on(cell.style, "placeholders") && cell.fields.get("placeholders") !== "1") return raw;
     return raw.replace(/%([A-Za-z_][\w.-]*)%/g, (whole, name: string) => {
-      for (let at: Cell | undefined = cell; at !== undefined; at = at.parent === null ? undefined : this.byId.get(at.parent)) {
+      const seen = new Set<Cell>();
+      for (let at: Cell | undefined = cell; at !== undefined && !seen.has(at); at = at.parent === null ? undefined : this.byId.get(at.parent)) {
+        seen.add(at);
         const value = at.fields.get(name);
         if (value !== undefined) return value;
       }
@@ -654,7 +691,7 @@ export class PageReader {
   /// `columnLines`), sotto la testata.
   private tableLines(cell: Cell, box: Bounds): Node[] {
     if (cell.style.get("shape") !== "table") return [];
-    const rows = (this.children.get(cell.id) ?? []).filter((row) => row.vertex && row.visible);
+    const rows = this.childrenOf(cell).filter((row) => row.vertex && row.visible);
     const look = this.look(cell.style, false);
     if (look.stroke === null || rows.length === 0) return [];
     const out: Node[] = [];
@@ -668,7 +705,7 @@ export class PageReader {
     if (cell.style.get("columnLines") !== "0") {
       const first = rows[0]!;
       const top = this.boxOfCell(first)?.min[1] ?? box.min[1];
-      for (const column of (this.children.get(first.id) ?? []).filter((each) => each.vertex && each.visible).slice(1)) {
+      for (const column of this.childrenOf(first).filter((each) => each.vertex && each.visible).slice(1)) {
         const columnBox = this.boxOfCell(column);
         if (columnBox !== null) out.push(line([columnBox.min[0], top], [columnBox.min[0], box.max[1]]));
       }
@@ -959,7 +996,7 @@ export class PageReader {
       if (content !== null && at !== null) out.push(pointText(content, at, opacity));
     };
     add(this.contentOf(cell, true), cell.geometry);
-    for (const child of this.children.get(cell.id) ?? []) {
+    for (const child of this.childrenOf(cell)) {
       if (child.visible && child.vertex) add(this.contentOf(child, true), child.geometry);
     }
     return out;
@@ -1057,7 +1094,7 @@ export class PageReader {
     const t = (g: Geometry | null): number => Math.min(1, Math.max(0, ((g?.x ?? 0) + 1) / 2));
     const own = this.contentOf(cell, true);
     if (own !== null) out.push({ content: own, t: t(cell.geometry?.relative === false ? null : cell.geometry) });
-    for (const child of this.children.get(cell.id) ?? []) {
+    for (const child of this.childrenOf(cell)) {
       if (!child.visible || !child.vertex) continue;
       const content = this.contentOf(child, true);
       if (content !== null) out.push({ content, t: child.geometry?.relative ? t(child.geometry) : 0.5 });

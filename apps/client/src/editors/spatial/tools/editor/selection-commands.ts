@@ -49,6 +49,10 @@ export interface SelectionCommandsContext {
   /// Quanti oggetti «Sblocca tutto» e «Mostra tutto» troverebbero adesso; zero
   /// se il disegno non si cambia (il «+» mostra le sue azioni solo se ce ne sono).
   flaggedCounts: () => { readonly locked: number; readonly hidden: number };
+  /// Prepara ciò che le proprietà chiedono di tutto il disegno: i conti di
+  /// `flaggedCounts` e i vicini della scelta. Vero se era già pronto, o se
+  /// adesso non serve a nessuno.
+  warmProperties: () => boolean;
   toggleRow: (key: string, flag: Flag) => void;
   selectionItems: () => MenuItem[];
   /// Le stesse voci divise per il posto dove abitano, coi nomi delle sezioni:
@@ -86,6 +90,16 @@ export function installSelectionCommands(ctx: EditorContext): void {
       flagCounts.set(index, counts);
     }
     return counts;
+  };
+  ctx.warmProperties = (): boolean => {
+    const model = ctx.engine.model;
+    if (model === null || ctx.panel.element.hidden || !has("selection") || !editable()) return true;
+    const index = currentIndex();
+    if (flagCounts.has(index)) return true;
+    countFlagged(model);
+    const first = selectedUnits()[0];
+    if (first !== undefined) index.siblings(first);
+    return false;
   };
   // --- La selezione avanzata -------------------------------------------------
 
@@ -142,7 +156,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     const units = arranging("selection");
     if (units === null) return;
     const model = ctx.engine.model!;
-    const arranged = flagOps(model, nodesOf(model, units), flag, true, newIds());
+    const arranged = flagOps(nodesOf(model, units), flag, true, newIds());
     if (arrange(flag === "locked" ? "draw.action.lock" : "draw.action.hide", arranged) !== null) {
       const count = arranged.keys.length;
       announce(flag === "locked" ? plural(count, "draw.locked.one", "draw.locked.other") : plural(count, "draw.hidden.one", "draw.hidden.other"));
@@ -163,7 +177,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
       return;
     }
     cancelGesture();
-    if (arrange(flag === "locked" ? "draw.action.unlock" : "draw.action.show", flagOps(model, nodes, flag, false, newIds())) !== null) {
+    if (arrange(flag === "locked" ? "draw.action.unlock" : "draw.action.show", flagOps(nodes, flag, false, newIds())) !== null) {
       announce(flag === "locked" ? plural(nodes.length, "draw.unlocked.one", "draw.unlocked.other") : plural(nodes.length, "draw.shown.one", "draw.shown.other"));
     }
   };
@@ -197,7 +211,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     cancelGesture();
     const label: DrawKey = flag === "locked" ? (on ? "draw.action.lock" : "draw.action.unlock") : on ? "draw.action.hide" : "draw.action.show";
     const said: DrawKey = flag === "locked" ? (on ? "draw.object.locked" : "draw.object.unlocked") : on ? "draw.object.hidden" : "draw.object.shown";
-    if (commit(label, asGesture(flagOps(model, [node], flag, on, newIds()).ops)) !== null) announce(t(said, { name }));
+    if (commit(label, asGesture(flagOps([node], flag, on, newIds()).ops)) !== null) announce(t(said, { name }));
   };
   ctx.toggleRow = toggleRow;
 

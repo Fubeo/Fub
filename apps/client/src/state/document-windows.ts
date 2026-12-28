@@ -305,7 +305,7 @@ function adopt(stray: Stray): RemoteArrival {
         initiatedClose: false, closing: null, recovering: null, destruction: null };
       windows.set(handle.surfaceId, entry);
       strays.delete(stray.label);
-      if (entry.closed) recoverClosed(entry, stray.initiatedClose);
+      if (entry.closed) recoverClosed(entry, stray.initiatedClose ? "mute" : "alone");
     } catch (error) {
       // La nota non c'è più, o non si legge: il testo resta nella finestra, che
       // continua a dire di non essere collegata. Si riprova alla prossima
@@ -465,6 +465,13 @@ async function release(entry: WindowEntry): Promise<void> {
   windows.delete(entry.handle.surfaceId);
   releaseListenersIfIdle();
 }
+/// Che cosa si dice di una finestra che non c'è più, secondo chi l'ha chiusa:
+/// salvata, o col salvataggio non confermato.
+const CLOSED_WORDS = {
+  alone: ["windows.closed_alone", "windows.closed_alone_unsaved"],
+  mute: ["windows.hung_closed", "windows.hung_closed_unsaved"],
+  asked: ["windows.closed_asked", "windows.closed_asked_unsaved"],
+} as const;
 /// La finestra è morta da sola (crash, chiusa dal sistema) senza passare dalla
 /// chiusura di Fub (audit #513, scenario B). Non si deduce che la sua coda
 /// fosse vuota: la finestra non può più dire se l'ultima battuta era partita.
@@ -472,8 +479,9 @@ async function release(entry: WindowEntry): Promise<void> {
 /// finestra aveva confermato: lo si salva da lì (o in bozza), la finestra si
 /// lascia — mai un blocco per sempre di cambio vault e chiusura — e chi usa Fub
 /// sa che le ultime battute non confermate possono mancare. Con `mute` l'ha
-/// chiusa la persona, che la sapeva muta, e l'avviso non dice «da sola».
-function recoverClosed(entry: WindowEntry, mute = false): void {
+/// chiusa la persona, che la sapeva muta, e l'avviso non dice «da sola»; con `asked` l'ha
+/// chiusa Fub, dopo che aveva confermato tutto: non le manca niente.
+function recoverClosed(entry: WindowEntry, how: "alone" | "mute" | "asked" = "alone"): void {
   if (entry.recovering) return;
   entry.recovering = (async () => {
     // Una chiusura o uno svuotamento già in corso finiscono prima: possono
@@ -484,9 +492,9 @@ function recoverClosed(entry: WindowEntry, mute = false): void {
     const outcome = windows.get(entry.handle.surfaceId) === entry ? await letGo(entry) : "saved";
     if (outcome === "gone") notify(t("windows.closed_gone", { doc: pageName(docOf(entry)) }), "info");
     else {
-      const [saved, unsaved] = mute ? ["windows.hung_closed", "windows.hung_closed_unsaved"] as const
-        : ["windows.closed_alone", "windows.closed_alone_unsaved"] as const;
-      notify(t(outcome === "saved" ? saved : unsaved, { doc: pageName(docOf(entry)) }), "guasto");
+      const [saved, unsaved] = CLOSED_WORDS[how];
+      const kind = how === "asked" && outcome === "saved" ? "info" : "guasto";
+      notify(t(outcome === "saved" ? saved : unsaved, { doc: pageName(docOf(entry)) }), kind);
     }
   })().finally(() => { entry.recovering = null; });
 }
@@ -617,8 +625,8 @@ async function nativeClose(entry: WindowEntry): Promise<void> {
     await destroyNative(entry);
   } catch (error) {
     // Distrutta anche se la chiusura ha risposto con un errore: la finestra
-    // non c'è più, e la si lascia come una finestra morta da sola.
-    if (entry.closed) recoverClosed(entry);
+    // non c'è più, e la si lascia come una finestra morta.
+    if (entry.closed) recoverClosed(entry, "asked");
     throw error;
   }
   try {
@@ -626,7 +634,7 @@ async function nativeClose(entry: WindowEntry): Promise<void> {
   } catch (error) {
     // La finestra è già distrutta: un salvataggio non confermato adesso non
     // può tenerla aperta, la si lascia dicendolo.
-    recoverClosed(entry);
+    recoverClosed(entry, "asked");
     throw error;
   }
 }
@@ -645,22 +653,27 @@ export async function drainDocumentWindows(scope: "vault" | "app" = "vault"): Pr
     if (strays.has(stray.label) && !await closeStray(stray, doubts[index])) return false;
   }
   if (rootDraining) return false;
-  // Una finestra morta da sola si sta lasciando: si aspetta il suo
-  // salvataggio, poi si guarda ciò che resta.
+  // Una finestra morta da sola si sta lasciando, o la sua X la sta chiudendo:
+  // si aspetta il suo salvataggio, poi si guarda ciò che resta.
   // Non si segna lo svuotamento mentre si aspetta: chi si sta lasciando
   // aspetta a sua volta uno svuotamento già partito.
   for (;;) {
-    const recovering = [...windows.values()].flatMap((entry) => (entry.recovering ? [entry.recovering] : []));
-    if (!recovering.length) break;
-    await Promise.allSettled(recovering);
+    const going = [...windows.values()].flatMap((entry) => [entry.recovering, entry.closing].filter((each) => each !== null));
+    if (!going.length) break;
+    await Promise.allSettled(going);
     if (rootDraining) return false;
   }
   const entries = [...windows.values()];
-  if (!entries.length) return opening === 0;
-  if (opening || entries.some((entry) => !entry.label || entry.closing || entry.closed)) return false;
+  if (opening || entries.some((entry) => !entry.label || entry.closed)) {
+    notify(t("windows.drain_opening"), "info");
+    return false;
+  }
+  if (!entries.length) return true;
   let finish: (drained: boolean) => void = () => {};
   rootDraining = new Promise<boolean>((resolve) => { finish = resolve; });
   let drained = false;
+  // La finestra di cui ci si occupa: è lei che l'avviso nomina.
+  let at = entries[0];
   try {
     const barriers = await Promise.allSettled(entries.map(freezeOrHung));
     // Una finestra muta oltre il tempo limite si lascia dopo le altre, senza
@@ -672,8 +685,8 @@ export async function drainDocumentWindows(scope: "vault" | "app" = "vault"): Pr
     const gone: WindowEntry[] = [];
     const live: WindowEntry[] = [];
     barriers.forEach((barrier, index) => {
+      const entry = at = entries[index];
       if (barrier.status === "rejected") throw barrier.reason;
-      const entry = entries[index];
       if (barrier.value === "hung") { hung.push(entry); return; }
       frozen.push(entry);
       (ownerGone(entry) ? gone : live).push(entry);
@@ -681,21 +694,23 @@ export async function drainDocumentWindows(scope: "vault" | "app" = "vault"): Pr
     const saved = new Set<DocumentSession>();
     for (const entry of live) {
       if (saved.has(entry.owner)) continue;
+      at = entry;
       if (!await saveConfirmed(entry)) throw new Error(t("windows.error.save_unconfirmed_doc", { doc: docOf(entry) }));
       saved.add(entry.owner);
     }
     // A save may complete while a different local surface edits the same document.
     for (const entry of live) if (!ownerGone(entry) && (!sameOwner(entry) || documentSessions.isDirty(docOf(entry)))) {
+      at = entry;
       throw new Error(t("windows.error.changed_draining_doc", { doc: docOf(entry) }));
     }
-    for (const entry of frozen) await nativeClose(entry);
-    for (const entry of hung) await abandonHung(entry);
+    for (const entry of frozen) await nativeClose(at = entry);
+    for (const entry of hung) await abandonHung(at = entry);
     for (const entry of gone) notify(t("windows.closed_gone", { doc: pageName(docOf(entry)) }), "info");
     drained = true;
     return true;
   } catch (error) {
     for (const entry of entries) entry.handle.thaw();
-    notify(t("windows.drain_failed", { doc: docOf(entries[0]), reason: errorText(error) }), "guasto");
+    notify(t("windows.drain_failed", { doc: docOf(at), reason: errorText(error) }), "guasto");
     return false;
   } finally {
     finish(drained);

@@ -31,7 +31,6 @@
 //!   `Range` -> `200` completo entro il tetto inline o errore esplicito;
 //! - [`open_viewer`] / [`viewer_save`] — costruzione e isolamento del viewer;
 //! - [`guard_trusted_local`] — il gate per i comandi sensibili;
-//! - [`make_pdf_loader`] — il riferimento al loader pdf.js in bundle.
 //!
 //! # Guard dei comandi sensibili: label E origin
 //!
@@ -319,7 +318,7 @@ pub fn resource_write_body<'a>(
     match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) => Ok(bytes.as_slice()),
         tauri::ipc::InvokeBody::Json(_) => Err(PluginError::BadArgs(
-            "resource_write expects raw bytes (Uint8Array), not JSON".into(),
+            "the command expects raw bytes (Uint8Array), not JSON".into(),
         )),
     }
 }
@@ -633,8 +632,22 @@ pub async fn open_viewer<R: tauri::Runtime>(
     // La politica vale per la finestra che c'è e per quella che nasce: una
     // finestra già aperta riceve la nuova lista e cambia pagina, invece di
     // chiudersi e rinascere con la stessa label (due finestre con una label
-    // sola non possono esistere, nemmeno per un istante).
-    *viewer_policy() = Some(open);
+    // sola non possono esistere, nemmeno per un istante). Si mette prima,
+    // perché la navigazione la legge; se poi la pagina non si apre torna quella
+    // di prima, che è della pagina rimasta.
+    let before = viewer_policy().replace(open);
+    let shown = show_viewer(&app, prepared);
+    if shown.is_err() {
+        *viewer_policy() = before;
+    }
+    shown
+}
+
+/// La finestra del visore su `prepared`: quella che c'è, o una nuova.
+fn show_viewer<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    prepared: ViewerWindow,
+) -> Result<String, PluginError> {
     use tauri::webview::NewWindowResponse;
     use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
     if let Some(previous) = app.get_webview_window(VIEWER_LABEL) {
@@ -646,7 +659,7 @@ pub async fn open_viewer<R: tauri::Runtime>(
         return Ok(VIEWER_LABEL.to_string());
     }
     let navigation = app.clone();
-    let viewer = WebviewWindowBuilder::new(&app, VIEWER_LABEL, WebviewUrl::External(prepared.url))
+    let viewer = WebviewWindowBuilder::new(app, VIEWER_LABEL, WebviewUrl::External(prepared.url))
         .title(prepared.title)
         .inner_size(1024.0, 760.0);
     // Centro, fuoco e cornice sono del desktop: su Android e iOS la finestra
@@ -772,7 +785,7 @@ pub(crate) fn viewer_failed(key: &str, reason: impl std::fmt::Display) -> Plugin
 /// e' gia' unico per costruzione). La pagina ostile non tocca il vault:
 /// tocca solo questo comando, con gate + allowlist.
 #[allow(clippy::too_many_arguments)]
-pub async fn viewer_save<H, N>(
+pub fn viewer_save<H, N>(
     host: &H,
     net: &N,
     window_label: &str,
@@ -835,41 +848,6 @@ where
         }
     }
     Err(PluginError::Io("no free attachment name remains".into()))
-}
-
-// ---------------------------------------------------------------------------
-// pdf.js: versione reale su registry, worker locale, loader da bundle.
-// ---------------------------------------------------------------------------
-
-/// Versione richiesta del loader pdf.js locale: `pdfjs-dist@6.3.289`.
-/// La shell rifiuta versioni diverse; l'installazione e il bundle del worker
-/// sono un prerequisito dell'integrazione, mai una fetch CDN implicita.
-pub const PDFJS_VERSION: &str = "6.3.289";
-
-/// I file del bundle pdf.js da servire locali (mai CDN, niente rete
-/// implicita): entry ESM + worker, nomi reali del pacchetto 6.3.289
-/// (verificati su jsdelivr: `/build/pdf.min.mjs`, `/build/pdf.worker.min.mjs`,
-/// default `/build/pdf.min.mjs`).
-pub const PDFJS_ENTRY: &str = "pdf.min.mjs";
-pub const PDFJS_WORKER: &str = "pdf.worker.min.mjs";
-
-/// Bundle contract for an injected pdf.js loader. These file names do not
-/// bundle the dependency by themselves: without a real local entry and worker
-/// the PDF surface displays its explicit fallback.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PdfLoaderRef {
-    pub version: &'static str,
-    pub entry: &'static str,
-    pub worker: &'static str,
-}
-
-/// Declares the expected local bundle entry and worker, not a loaded engine.
-pub fn make_pdf_loader() -> PdfLoaderRef {
-    PdfLoaderRef {
-        version: PDFJS_VERSION,
-        entry: PDFJS_ENTRY,
-        worker: PDFJS_WORKER,
-    }
 }
 
 #[cfg(test)]
@@ -1586,13 +1564,5 @@ mod tests {
             "lo scenario dei depositi del fake è stantio: l'host risponde altro \
              (`UPDATE_MIRROR=1 cargo test -p fub-app --lib resources::tests`)."
         );
-    }
-
-    #[test]
-    fn the_pdf_loader_names_the_real_bundle_files() {
-        let loader = make_pdf_loader();
-        assert_eq!(loader.version, "6.3.289");
-        assert_eq!(loader.entry, "pdf.min.mjs");
-        assert_eq!(loader.worker, "pdf.worker.min.mjs");
     }
 }

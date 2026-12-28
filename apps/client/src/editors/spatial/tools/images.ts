@@ -103,6 +103,11 @@ export function jpegOrientation(bytes: Uint8Array): number {
   let at = 2;
   while (at + 4 <= bytes.length && bytes[at] === 0xff) {
     const marker = bytes[at + 1]!;
+    // Prima di un marcatore ci possono stare altri 0xFF, di riempimento.
+    if (marker === 0xff) {
+      at += 1;
+      continue;
+    }
     const length = (bytes[at + 2]! << 8) | bytes[at + 3]!;
     // L'inizio dell'immagine vera: l'EXIF, se c'è, è già passato.
     if (marker === 0xda || length < 2) return 1;
@@ -350,7 +355,12 @@ export function browserCodec(): ImageCodec | null {
           if (opaque !== null) return opaque;
           const fit = Math.min(1, ALPHA_PROBE / Math.max(bitmap.width, bitmap.height));
           const probe = scaled(bitmap, Math.max(1, Math.round(bitmap.width * fit)), Math.max(1, Math.round(bitmap.height * fit)));
-          const data = probe?.getContext("2d")?.getImageData(0, 0, probe.width, probe.height).data;
+          let data: Uint8ClampedArray | undefined;
+          try {
+            data = probe?.getContext("2d")?.getImageData(0, 0, probe.width, probe.height).data;
+          } catch {
+            // Pixel che il browser non dà: come se avesse trasparenze, e resta PNG.
+          }
           opaque = data !== undefined;
           if (data !== undefined) {
             for (let i = 3; i < data.length; i += 4) {

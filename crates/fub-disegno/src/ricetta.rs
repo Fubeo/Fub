@@ -1066,9 +1066,6 @@ fn risorse_presenti(doc: &Document, n: &Node) -> Result<(), Rifiutata> {
     Ok(())
 }
 
-/// Toglie i nomi agli oggetti dentro `n`: vengono dal documento in cui la
-/// ricetta è nata e non devono confondersi con gli elementi di questo. Restano
-/// i nomi che per il motore sono un ruolo ([`nome_di_ruolo`]).
 /// Gli id di `n` e di ogni nodo dentro.
 fn ids_dentro(n: &Node) -> HashSet<vectorcraft_doc::NodeId> {
     let mut ids = HashSet::new();
@@ -1105,6 +1102,9 @@ fn senza_legami_esterni(n: &mut Node, dentro: &HashSet<vectorcraft_doc::NodeId>)
     }
 }
 
+/// Toglie i nomi agli oggetti dentro `n`: vengono dal documento in cui la
+/// ricetta è nata e non devono confondersi con gli elementi di questo. Restano
+/// i nomi che per il motore sono un ruolo ([`nome_di_ruolo`]).
 fn senza_nomi_dentro(n: &mut Node) {
     let shaper = n.extras().shaper.is_some();
     let grafico = n.extras().graph.is_some();
@@ -1162,6 +1162,14 @@ pub(crate) fn codifica(n: &Node, locale: Affine) -> Result<Vec<u8>, String> {
     }
 }
 
+/// Le ricette dopo il gesto passerebbero [`MAX_RICETTE`]: alla riapertura il
+/// file non ne applicherebbe nessuna e non si potrebbe più scrivere.
+#[derive(Debug)]
+pub(crate) struct TroppeRicette;
+
+/// I `remove` di un blocco, col percorso che li ordina, e il suo `add`.
+type Operazioni = (Vec<(Vec<usize>, Value)>, Option<Value>);
+
 /// Le ricette che un gesto scrive: le nuove e gli elementi che non le
 /// tengono più.
 #[derive(Debug, Default)]
@@ -1174,18 +1182,20 @@ pub(crate) struct Scritte {
 
 impl Scritte {
     /// Le operazioni che riscrivono il blocco delle ricette, se cambia:
-    /// i `remove` (col percorso, per ordinarli) e l'`add`.
-    pub(crate) fn operazioni(
-        &self,
-        ricette: &Ricette,
-    ) -> (Vec<(Vec<usize>, Value)>, Option<Value>) {
+    /// i `remove` (col percorso, per ordinarli) e l'`add`. Un gesto che ne
+    /// aggiunge oltre [`MAX_RICETTE`] si rifiuta.
+    pub(crate) fn operazioni(&self, ricette: &Ricette) -> Result<Operazioni, TroppeRicette> {
         let cade = |v: &Voce| v.stato == Stato::DaTogliere || self.via.contains(&v.per);
         // Le ricette in un `<metadata>` che non è figlio della radice non si
         // riscrivono: restano dove sono.
         let cambia =
             !self.nuove.is_empty() || ricette.voci.iter().any(|v| v.blocco.is_some() && cade(v));
         if !cambia {
-            return (Vec::new(), None);
+            return Ok((Vec::new(), None));
+        }
+        let restano = ricette.voci.iter().filter(|v| !cade(v)).count();
+        if !self.nuove.is_empty() && restano + self.nuove.len() > MAX_RICETTE {
+            return Err(TroppeRicette);
         }
         let mut remove = Vec::new();
         let mut raw = String::new();
@@ -1215,7 +1225,7 @@ impl Scritte {
         let add = (!raw.is_empty()).then(|| {
             serde_json::json!({ "op": "add", "parent": "#root", "pos": { "first": true }, "raw": raw })
         });
-        (remove, add)
+        Ok((remove, add))
     }
 }
 
@@ -1276,6 +1286,30 @@ mod prove {
         assert_eq!(ricette.quante(), MAX_RICETTE + 1);
         assert!(ricette.applicate.is_empty());
         assert!(ricette.voci.iter().all(|v| v.stato == Stato::Tenuta));
+    }
+
+    /// Il gesto che porterebbe il file oltre il limite si rifiuta: scritto, il
+    /// file non si potrebbe più cambiare. Quello che lo raggiunge passa.
+    #[test]
+    fn un_gesto_non_scrive_piu_ricette_del_limite() {
+        let voce = |k: usize| Voce {
+            per: format!("o{k}"),
+            testo: "<r/>".into(),
+            stato: Stato::Tenuta,
+            blocco: Some(0),
+        };
+        let ricette = Ricette {
+            voci: (1..MAX_RICETTE).map(voce).collect(),
+            ..Ricette::default()
+        };
+        let mut scritte = Scritte::default();
+        scritte.nuove.push("<r/>".into());
+        assert!(scritte.operazioni(&ricette).is_ok());
+        scritte.nuove.push("<r/>".into());
+        assert!(scritte.operazioni(&ricette).is_err());
+        // Una che cade lascia il posto a una nuova.
+        scritte.via.insert("o1".into());
+        assert!(scritte.operazioni(&ricette).is_ok());
     }
 
     /// Ogni costrutto compare una volta sola e i tre esiti ci sono.

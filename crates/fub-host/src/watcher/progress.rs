@@ -24,6 +24,7 @@
 //! effetto, come per un job già finito.
 
 use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use fub_abi::traits::{IndexingState, JobId, JobProgress};
@@ -62,6 +63,8 @@ struct Window {
 pub(crate) struct SyncProgress {
     workspace: Custody<Workspace>,
     shared: Arc<(Mutex<Window>, Condvar)>,
+    /// Il thread che chiude l'ultimo job aperto: chi smette lo aspetta.
+    closer: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl SyncProgress {
@@ -79,6 +82,7 @@ impl SyncProgress {
                 }),
                 Condvar::new(),
             )),
+            closer: Mutex::new(None),
         }
     }
 
@@ -124,15 +128,21 @@ impl SyncProgress {
         let spawned = std::thread::Builder::new()
             .name("fub-sorveglianza-job".into())
             .spawn(move || close_when_quiet(&workspace, &shared));
-        if let Err(error) = spawned {
-            // Senza il thread nessuno chiuderebbe il job: si chiude subito, e
-            // la fila resta senza barra come prima.
-            tracing::warn!(target: "fub.host", "il job della sorveglianza non ha il suo thread: {error}");
-            if let Ok(mut window) = place.lock() {
-                window.job = None;
+        match spawned {
+            // Quello di prima ha già tolto il suo job dalla finestra.
+            Ok(thread) => {
+                *self.closer.lock().unwrap_or_else(|e| e.into_inner()) = Some(thread);
             }
-            complete(&self.workspace, job, 0);
-            return None;
+            Err(error) => {
+                // Senza il thread nessuno chiuderebbe il job: si chiude subito,
+                // e la fila resta senza barra come prima.
+                tracing::warn!(target: "fub.host", "il job della sorveglianza non ha il suo thread: {error}");
+                if let Ok(mut window) = place.lock() {
+                    window.job = None;
+                }
+                complete(&self.workspace, job, 0);
+                return None;
+            }
         }
         Some(job)
     }
@@ -175,11 +185,21 @@ impl Drop for RunningBatch {
 }
 
 impl Drop for SyncProgress {
+    /// Chiude il job e aspetta che sia chiuso: dopo la sorveglianza nessun suo
+    /// thread tocca più il vault.
     fn drop(&mut self) {
         let (place, bell) = &*self.shared;
         if let Ok(mut window) = place.lock() {
             window.ended = true;
             bell.notify_all();
+        }
+        let closer = self
+            .closer
+            .get_mut()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(thread) = closer {
+            let _ = thread.join();
         }
     }
 }

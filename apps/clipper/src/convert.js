@@ -74,7 +74,7 @@
   // la barra davanti alla `&` il Markdown lo leggerebbe `<b>`. Gemella di
   // `esc_text` in html.rs.
   function escText(s) {
-    return String(s).replace(/\\/g, "\\\\").replace(/&(?=(?:#[xX][0-9a-fA-F]{1,30}|#[0-9]{1,31}|[a-zA-Z][a-zA-Z0-9]{0,31});)/g, "\\&").replace(/\*/g, "\\*").replace(/_/g, "\\_").replace(/`/g, "\\`").replace(/\[/g, "\\[").replace(/</g, "&lt;");
+    return String(s).replace(/\\/g, "\\\\").replace(/&(?=(?:#[xX][0-9a-fA-F]{1,30}|#[0-9]{1,31}|[a-zA-Z][a-zA-Z0-9]{0,31});)/g, "\\&").replace(/\*/g, "\\*").replace(/_/g, "\\_").replace(/`/g, "\\`").replace(/[[\]]/g, "\\$&").replace(/</g, "&lt;");
   }
 
   var DROPPED_TAGS = {

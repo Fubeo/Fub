@@ -269,6 +269,29 @@ describe("le finestre dei fogli", () => {
     expect(state.queries.find(([id]) => id === "formulas.evaluate")?.[1]).toEqual({ formula: '=TEXT(B2,"0.00")' });
   });
 
+  it("rientro e orientamento vogliono numeri interi, e la finestra lo dice", async () => {
+    const state = fake();
+    const dialogs = mount(state);
+    dialogs.open({ id: "formatCells", params: '{"tab":"alignment"}' });
+    await settle();
+    const write = (key: string, text: string): void => {
+      const input = control<HTMLInputElement>(dialogs, key);
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    };
+    for (const [key, label] of [["indent", "grid.dialog.format.indent"], ["rotation", "grid.dialog.format.rotation"]] as const) {
+      write(key, "1,5");
+      press(dialogs, "ok");
+      await settle();
+      expect(dialogs.current()?.querySelector('[role="alert"]')?.textContent).toBe(t("grid.dialog.error.whole", { label: t(label).replace(/:$/, "") }));
+      expect(state.runs).toEqual([]);
+      write(key, "2");
+    }
+    press(dialogs, "ok");
+    await settle();
+    expect(state.runs).toEqual([["home.formatCells", { style: { align: { indent: 2, rotation: 2 } } }]]);
+  });
+
   it("torna a Gestione nomi quando Definisci nome si chiude", async () => {
     const state = fake();
     state.answers["formulas.nameManager"] = { value: [{ name: "Tasso", value: 0.05, refersTo: "=Foglio1!$B$1", scope: "Workbook" }] };
@@ -431,6 +454,54 @@ describe("le finestre dei fogli", () => {
       ["data.subtotal", { groupBy: "BR" }],
       ["data.sort", { keys: [{ column: "BR", order: "asc" }] }],
     ]);
+  });
+
+  it.each([["subtotal", "groupBy"], ["sort", "column0"]])("%s: senza intestazioni le colonne non prendono il nome dalla prima riga", async (id, key) => {
+    const state = fake();
+    state.answers["cell.get"] = { text: "Vendite" };
+    const dialogs = mount(state);
+    dialogs.open({ id, params: "{}" });
+    await settle();
+    const labels = (): (string | null)[] => [...control<HTMLSelectElement>(dialogs, key).options].map((option) => option.textContent);
+    const named = ["B", "C", "D"].map((column) => t("grid.dialog.column.named", { column, name: "Vendite" }));
+    expect(labels()).toEqual(named);
+    const column = control<HTMLSelectElement>(dialogs, key);
+    column.value = "C";
+    column.dispatchEvent(new Event("change"));
+    const header = (on: boolean): void => {
+      const box = control<HTMLInputElement>(dialogs, "header");
+      box.checked = on;
+      box.dispatchEvent(new Event("change"));
+    };
+    header(false);
+    expect(labels()).toEqual(["B", "C", "D"].map((letters) => t("grid.dialog.column", { column: letters })));
+    // La colonna scelta resta quella.
+    expect(control<HTMLSelectElement>(dialogs, key).value).toBe("C");
+    header(true);
+    expect(labels()).toEqual(named);
+  });
+
+  it("Testo in colonne: un separatore solo, e «(nessuno)» non è il testo vuoto", async () => {
+    const state = fake();
+    const dialogs = mount(state);
+    dialogs.open({ id: "textToColumns", params: "{}" });
+    await settle();
+    const none = control<HTMLSelectElement>(dialogs, "textQualifier");
+    none.selectedIndex = 2;
+    none.dispatchEvent(new Event("change"));
+    const other = (text: string): void => {
+      const input = control<HTMLInputElement>(dialogs, "other");
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+      press(dialogs, "ok");
+    };
+    other("ab");
+    await settle();
+    expect(state.runs).toEqual([]);
+    expect(dialogs.current()!.textContent).toContain(t("grid.dialog.text_columns.other_one"));
+    other("|");
+    await settle();
+    expect(state.runs).toMatchObject([["data.textToColumns", { other: "|", textQualifier: "\u0000" }]]);
   });
 
   it("Collegamento non riscrive la cella se il testo non è cambiato", async () => {

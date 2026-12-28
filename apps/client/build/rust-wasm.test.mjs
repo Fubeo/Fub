@@ -8,7 +8,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { buildRustWasm, PRECOMPILED_ENV, RustWasmBuildError, savePrecompiled, sourcesDigest } from "./rust-wasm.mjs";
+import { buildRustWasm, PRECOMPILED_ENV, RustWasmBuildError, rustWasmPlugin, savePrecompiled, sourcesDigest } from "./rust-wasm.mjs";
 
 const scratch = await mkdtemp(path.join(tmpdir(), "fub-rust-wasm-"));
 
@@ -79,6 +79,34 @@ describe("il modulo già compilato", () => {
     expect(await sourcesDigest(SPEC, root)).toBe(before);
     await writeFile(path.join(root, "Cargo.lock"), "version = 4\n# altro\n");
     expect(await sourcesDigest(SPEC, root)).not.toBe(before);
+  });
+
+  it("un carattere incorporato nel modulo cambia l'impronta; un dato delle prove no", async () => {
+    const crate = path.join(root, "crates/fub-prova");
+    await mkdir(path.join(crate, "assets/fonts"), { recursive: true });
+    await mkdir(path.join(crate, "tests/data"), { recursive: true });
+    await writeFile(path.join(crate, "assets/fonts/Uno.ttf"), "uno");
+    const before = await sourcesDigest(SPEC, root);
+    await writeFile(path.join(crate, "tests/data/foto.jpg"), "foto");
+    expect(await sourcesDigest(SPEC, root)).toBe(before);
+    await writeFile(path.join(crate, "assets/fonts/Uno.ttf"), "due");
+    expect(await sourcesDigest(SPEC, root)).not.toBe(before);
+  });
+
+  it("con `vite build --watch` ogni giro emette il modulo nel suo bundle", async () => {
+    await savePrecompiled(SPEC, { bytes: BYTES, hash: HASH }, saved, root);
+    const plugin = rustWasmPlugin(SPEC, { root, cargo: ["false"], env: { ...process.env, [PRECOMPILED_ENV]: saved } });
+    plugin.configResolved({ command: "build", base: "/", logger: { info() {} } });
+    const round = async (ref) => {
+      const watched = [];
+      const context = { emitFile: () => ref, addWatchFile: (file) => watched.push(file), error: (message) => { throw new Error(message); } };
+      await plugin.buildStart.call(context);
+      return { code: await plugin.load.call(context, plugin.resolveId("virtual:fub-prova-wasm")), watched };
+    };
+    expect((await round("primo")).code).toContain("ROLLUP_FILE_URL_primo");
+    const second = await round("secondo");
+    expect(second.code).toContain("ROLLUP_FILE_URL_secondo");
+    expect(second.watched).toContain(path.join(root, "Cargo.toml"));
   });
 
   it("senza il modulo di quel nome nella cartella compila cargo, come senza la variabile", async () => {

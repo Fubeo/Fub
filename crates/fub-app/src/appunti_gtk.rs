@@ -32,8 +32,10 @@
 //! `docs/architecture/desktop-webview.md` («Gli appunti senza
 //! proprietario»).
 
-use std::ffi::{c_int, c_void, CStr};
+use std::ffi::{c_int, c_void};
 use std::sync::OnceLock;
+
+use crate::simboli::simbolo;
 
 /// `GtkClipboard`, che qui non si guarda mai dentro.
 pub type GtkClipboard = c_void;
@@ -159,18 +161,6 @@ pub fn scrivi_nel_log() {
         interposta = interposta(),
         "GTK clipboard targets guard"
     );
-}
-
-/// Un simbolo caricato nel processo.
-///
-/// # Safety
-///
-/// `T` è un puntatore a funzione con la firma C del simbolo.
-unsafe fn simbolo<T: Copy>(dove: *mut c_void, nome: &CStr) -> Option<T> {
-    // SAFETY: `dlsym` con un nome terminato da zero; un puntatore non nullo
-    // è l'indirizzo della funzione, che chi chiama tipizza.
-    let indirizzo = unsafe { libc::dlsym(dove, nome.as_ptr()) };
-    (!indirizzo.is_null()).then(|| unsafe { std::mem::transmute_copy(&indirizzo) })
 }
 
 #[cfg(test)]

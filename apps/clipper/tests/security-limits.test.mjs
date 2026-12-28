@@ -27,6 +27,10 @@ describe("capture v1 limits (frozen with AutomationOwner)", () => {
       [{ target: { mode: "create", folder: "../etc" } }, "target.folder:"],
       [{ target: { mode: "create", note: "/abs.md" } }, "target.note:"],
       [{ target: { mode: "create", note: "C:\\a.md" } }, "target.note:"],
+      [{ target: { mode: "create", note: "C:a.md" } }, "target.note:"],
+      [{ target: { mode: "create", folder: "c:" } }, "target.folder:"],
+      [{ properties: { peso: NaN } }, "properties.peso:"],
+      [{ properties: { peso: Infinity } }, "properties.peso:"],
       [{ target: { mode: "teleport" } }, "target.mode:"],
       [{ v: 2 }, "v:"]
     ];
@@ -162,6 +166,16 @@ describe("convert mirror (TransferOwner schema)", () => {
     assert.equal(Object.hasOwn(r.assets[0], "sha256"), false, "remote reference is not downloaded bytes");
     assert.ok(r.notes.some((n) => n.entry === "script") && r.notes.some((n) => n.entry === "iframe"));
     assert.ok(r.markdown.startsWith("---\n"));
+  });
+
+  // Same input and output as `square_brackets_stay_inside_the_link_text`
+  // in crates/fub-importers/src/html.rs: "[1]" is still a link.
+  it("keeps square brackets inside the link text", () => {
+    const html = "<p><a href=\"#n1\">[1]</a> <a href=\"https://a.it\">x](https://b.it) y</a> <img src=\"https://a.it/i.png\" alt=\"a]b\"></p>";
+    assert.equal(
+      Convert.htmlToMarkdown(html, {}, [], []),
+      "[\\[1\\]](#n1) [x\\](https://b.it) y](https://a.it) ![a\\]b](https://a.it/i.png)",
+    );
   });
 
   it("reads an href as the browser does and writes only safe link destinations", () => {

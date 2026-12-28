@@ -62,6 +62,8 @@
     "popup.ai.disabled": { it: "Assistente disabilitato. Attivalo nelle Opzioni; nulla viene inviato finché non vedi l'anteprima e premi Chiedi.", en: "Assistant disabled. Enable it in Options; nothing is sent anywhere until you preview and press Ask." },
     "popup.trigger.nomatch": { it: "Il trigger del modello non corrisponde a questa pagina — mostro l'acquisizione grezza.", en: "Template trigger does not match this page — showing raw capture." },
     "popup.nodes": { it: "nodo/i", en: "node(s)" },
+    "popup.selection.none": { it: "Nella pagina non c'è niente di selezionato: ritaglio l'articolo intero.", en: "Nothing is selected on the page: the whole article is captured." },
+    "popup.highlights.none": { it: "Questa pagina non ha evidenziazioni: ritaglio l'articolo intero.", en: "This page has no highlights: the whole article is captured." },
     "popup.structured": { it: "strutturati", en: "structured" },
     "popup.notes": { it: "note di acquisizione", en: "capture notes" },
     "popup.article.truncated": { it: "La pagina è molto lunga: è stata catturata solo la prima parte.", en: "The page is very long: only its first part was captured." },

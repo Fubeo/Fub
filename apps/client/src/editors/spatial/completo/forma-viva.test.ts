@@ -10,7 +10,7 @@ import { openLifetime } from "../../../ui/lifetime";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { SessioneMotore } from "../motore/sessione";
 import { t } from "../strings";
-import { formaDa, righeForma, type FormaViva, type Lunghezza } from "./forma-viva";
+import { chiediAngoli, formaDa, righeForma, type FormaViva, type Lunghezza } from "./forma-viva";
 import { apri } from "./index";
 import { indiceDi } from "./indice";
 import indiceGenerato from "./indice.generated.json";
@@ -142,7 +142,7 @@ interface Passo {
 }
 
 /// Il Completo vero col motore finto che legge `liveShape`.
-function completo(forma: unknown, prefs: Record<string, unknown> = {}) {
+function completo(forma: unknown, prefs: Record<string, unknown> = {}, life = openLifetime()) {
   const comando = vi.fn((passo: Passo) => {
     if (passo.id === "disegno.document.inspect") return Promise.resolve({ ...ESITO, reading: { liveShape: forma } });
     if (passo.id === "disegno.prefs.get") return Promise.resolve({ ...ESITO, reading: { prefs } });
@@ -153,7 +153,7 @@ function completo(forma: unknown, prefs: Record<string, unknown> = {}) {
   const motore = { adesso: () => sessione, pronta: () => Promise.resolve(sessione), assente: () => null } as unknown as MotoreDelDisegno;
   const annuncia = vi.fn();
   const c = apri(
-    { motore, life: openLifetime() } as never,
+    { motore, life } as never,
     {
       indice: () => Promise.resolve(indiceDi(indiceGenerato as never)),
       prepara: () => Promise.resolve("pronta"),
@@ -201,6 +201,31 @@ describe("nel Completo", () => {
     expect(mandati()[0]).toEqual(expect.objectContaining({ id: "disegno.object.setLiveShape", value: { kind: "chamfer", radius: 6 } }));
     expect(azioni.client).not.toHaveBeenCalled();
     c.chiudi();
+  });
+
+  it("Angoli… si chiude col disegno, e non manda niente", async () => {
+    const life = openLifetime();
+    const { c, mandati } = completo({ shape: null, corners: ANGOLI }, {}, life);
+    const voci = await c.ricerca(() => ["oa1a1a1a1"], { strumento: vi.fn(), client: vi.fn(), riprova: vi.fn() });
+    voci!.find((una) => una.label === "Angoli…")!.run();
+    await vi.waitFor(() => expect(document.querySelector(".draw-shape-corners-dialog")).not.toBeNull());
+    life.close();
+    await Promise.resolve();
+    expect(document.querySelector(".draw-shape-corners-dialog")).toBeNull();
+    expect(mandati()).toHaveLength(0);
+  });
+
+  it("Angoli… con un raggio che non si legge non chiude con OK, e porta al campo", async () => {
+    const scelta = chiediAngoli(formaDa({ liveShape: { shape: null, corners: { ...ANGOLI, radius: 0 } } })!.angoli!, PX, openLifetime());
+    const finestra = document.querySelector<HTMLElement>(".draw-shape-corners-dialog")!;
+    const raggio = finestra.querySelector<HTMLInputElement>(".kit-number-input")!;
+    scrivi(raggio, "abc");
+    bottone(finestra, t("draw.forma.finestra.ok")).click();
+    expect(document.querySelector(".draw-shape-corners-dialog")).not.toBeNull();
+    expect(document.activeElement).toBe(raggio);
+    scrivi(raggio, "6");
+    bottone(finestra, t("draw.forma.finestra.ok")).click();
+    expect(await scelta).toEqual({ tipo: "round", raggio: 6 });
   });
 
   it("Angoli… senza un tracciato con angoli lo dice e non apre niente", async () => {

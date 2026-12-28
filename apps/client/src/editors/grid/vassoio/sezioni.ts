@@ -34,7 +34,7 @@ import { t as ribbonT } from "../comandi/strings";
 import { FUNCTIONS, NUMBER_FORMATS, numberFormatOf, type RibbonView } from "../comandi/tabs/base";
 import { TAB_COLORS } from "../comandi/tabs/home";
 import { commentPop } from "./pop-commento";
-import { closeStalePop, openTrayPop, type TrayPop } from "./pop-comune";
+import { bare, closeStalePop, openTrayPop, type TrayPop } from "./pop-comune";
 import { conditionalPop } from "./pop-condizionale";
 import { functionsPop } from "./pop-funzioni";
 import { symbolsPop } from "./pop-simboli";
@@ -119,9 +119,6 @@ const BORDERS: readonly ({ readonly preset: string; readonly key: TrayKey; reado
 
 /** Una scorciatoia del simulatore nella lingua della shell: «Maiusc» è il solo nome di tasto che cambia. */
 const keyOf = (key: string): string => key.replace("Maiusc", t("key.shift"));
-
-/** Il perché senza il punto finale: la barra lo dice come «Nome: perché.». */
-const bare = (reason: string): string => reason.replace(/[.。]\s*$/, "");
 
 export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
   const { engine } = ctx;

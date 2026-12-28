@@ -57,7 +57,7 @@ pub(crate) fn index_provider_from_inner(
         let routes = index.call_routes(&mut instance.store).map_err(|error| {
             format!(
                 "indice non dichiarato: {}",
-                crate::component::failure(error)
+                crate::component::crash_text(&error)
             )
         })?;
         routes
@@ -91,7 +91,7 @@ pub(crate) fn event_handler_from_inner(
             .map_err(|error| {
                 format!(
                     "sottoscrizione non dichiarata: {}",
-                    crate::component::failure(error)
+                    crate::component::crash_text(&error)
                 )
             })?;
         ic::from_event_mask(mask)

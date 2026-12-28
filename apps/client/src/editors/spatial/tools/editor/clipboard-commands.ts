@@ -298,8 +298,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
   /// `files` sul foglio, in un gesto solo: al cursore se si vede, o al
   /// centro della vista, scelti, con lo strumento della selezione.
   async function addImages(files: readonly File[], at: Point | null): Promise<void> {
-    if (ctx.asking || ctx.disposed || files.length === 0) return;
-    if (!editable()) return;
+    if (ctx.disposed || files.length === 0 || !editable()) return;
+    if (ctx.asking) return announce(t("draw.paste.busy"));
     if (codec === null) {
       announce(t("draw.image.unreadable"));
       return;
@@ -316,6 +316,23 @@ export function installClipboardCommands(ctx: EditorContext): void {
       ctx.asking = false;
     }
   }
+
+  /// Gli strumenti del motore che scelgono: ciò che entra si muove già con loro.
+  const CHOOSING: ReadonlySet<string> = new Set(["selection", "directSelection", "groupSelection"]);
+
+  /// Ciò che è appena entrato è scelto, e si muove con la Selezione: anche uno
+  /// strumento del motore che disegna le lascia il posto. Vero se lo strumento
+  /// è cambiato.
+  const backToSelect = (): boolean => {
+    const drawing = ctx.motoreTool != null && !CHOOSING.has(ctx.motoreTool);
+    const other = ctx.tool !== "select" && ctx.tools.some((spec) => spec.id === "select");
+    if (other) {
+      ctx.tool = "select";
+      syncControls();
+    }
+    if (drawing) ctx.tornaAllaSelezione();
+    return other || drawing;
+  };
 
   /// Le immagini nel livello che riceve, una sopra l'altra con uno scarto.
   const placeImages = (pictures: readonly Placed[], at: Point | null): void => {
@@ -361,11 +378,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
       return;
     }
     if (commit("draw.action.image", asGesture(ops)) === null) return;
-    const switched = ctx.tool !== "select" && ctx.tools.some((spec) => spec.id === "select");
-    if (switched) {
-      ctx.tool = "select";
-      syncControls();
-    }
+    const switched = backToSelect();
     select(keys);
     const added = plural(keys.length, "draw.added.image.one", "draw.added.image.other");
     const now = switched ? ` ${t("draw.announce.tool", { tool: t(toolSpec("select").label) })}` : "";
@@ -560,7 +573,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
     // Senza disegni di altri programmi l'incolla non aspetta niente in più.
     const files = carried.foreignFiles ?? [];
     if (carried.foreign || files.length > 0) {
-      const texts = await Promise.all(files.map((file) => file.text().catch(() => "")));
+      // Uno troppo grande vale come uno che non si legge: «non è entrato».
+      const texts = await Promise.all(files.map((file) => (file.size > MAX_EDIT_BYTES ? "" : file.text().catch(() => ""))));
       await pasteForeign(carried.foreign ? [carried.foreign, ...texts] : texts, at, inPlace);
     }
     if (carried.text !== null) {
@@ -641,7 +655,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
   /// Un incolla lungo mostra la sua barra, e Esc lo interrompe. `how` dice
   /// come va un incolla che non viene dagli appunti.
   async function pasteSvgs(texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how: PasteHow = {}): Promise<void> {
-    if (ctx.asking || ctx.disposed || texts.length === 0 || !editable()) return;
+    if (ctx.disposed || texts.length === 0 || !editable()) return;
+    if (ctx.asking) return announce(t("draw.paste.busy"));
     cancelGesture();
     ctx.asking = true;
     const run = { stopped: false };
@@ -744,11 +759,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
       if (page !== null) ops.push({ op: "page", viewBox: page });
       if (commit(how.label ?? "draw.action.paste", asGesture(ops)) === null) return;
       series = lone === null ? null : { text: lone, at: base, count: first };
-      const switched = ctx.tool !== "select" && ctx.tools.some((spec) => spec.id === "select");
-      if (switched) {
-        ctx.tool = "select";
-        syncControls();
-      }
+      const switched = backToSelect();
       select(keys);
       const now = switched ? ` ${t("draw.announce.tool", { tool: t(toolSpec("select").label) })}` : "";
       announce(`${how.told?.() ?? plural(keys.length, "draw.pasted.one", "draw.pasted.other")}${now} ${objects()}${said === "" ? "" : ` ${said}`}`);

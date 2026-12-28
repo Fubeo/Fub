@@ -33,6 +33,7 @@ const fixture = vi.hoisted(() => ({
   arrive: vi.fn(),
   confirm: vi.fn(),
   notify: vi.fn(),
+  said: vi.fn(),
   showsBytes: vi.fn(() => false),
   onClose: vi.fn(),
   flushBeforeClose: vi.fn(async (): Promise<string[]> => []),
@@ -54,7 +55,12 @@ vi.mock("./document-controller", () => ({
 }));
 vi.mock("./layout", () => ({ activeDoc: () => null }));
 vi.mock("../ui/notify", () => ({ notify: fixture.notify }));
-vi.mock("../i18n/strings", () => ({ t: (key: string) => key }));
+vi.mock("../i18n/strings", () => ({
+  t: (key: string, params?: Record<string, unknown>) => {
+    fixture.said(key, params);
+    return key;
+  },
+}));
 
 const owner = { id: "nota.md", snapshot: () => ({ lifecycle: "open" }) };
 let serial = 0;
@@ -248,6 +254,70 @@ describe("native document-window close barrier", () => {
     completeSave(false);
     await expect(draining).resolves.toBe(true);
     expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("lo svuotamento aspetta la finestra che la sua X sta chiudendo", async () => {
+    await openCurrentInNewWindow();
+    let completeSave: (dirty: boolean) => void = () => {};
+    fixture.sessions.flush.mockImplementationOnce(() => new Promise<boolean>((resolve) => { completeSave = resolve; }));
+    const closing = closeDocumentWindowByLabel(label);
+    await nextTurn();
+    const drained = drainDocumentWindows();
+    await nextTurn();
+    completeSave(false);
+    await nextTurn();
+    events.destroyed?.({ label, surface: "document" });
+    await expect(closing).resolves.toBe(true);
+    await expect(drained).resolves.toBe(true);
+    expect(fixture.notify).not.toHaveBeenCalled();
+  });
+
+  it("con una finestra che si sta ancora aprendo lo svuotamento dice di aspettare", async () => {
+    let opened: (answer: { label: string }) => void = () => {};
+    fixture.api.openDocumentWindow.mockImplementationOnce(() => new Promise((resolve) => { opened = resolve; }));
+    const opening = openCurrentInNewWindow();
+    await nextTurn();
+    await expect(drainDocumentWindows()).resolves.toBe(false);
+    expect(fixture.notify.mock.calls).toEqual([["windows.drain_opening", "info"]]);
+    opened({ label });
+    await opening;
+    const drained = drainDocumentWindows();
+    await vi.waitFor(() => expect(fixture.api.closeDocumentWindow).toHaveBeenCalledOnce());
+    events.destroyed?.({ label, surface: "document" });
+    await expect(drained).resolves.toBe(true);
+  });
+
+  it("se la seconda finestra non si chiude, l'avviso nomina la sua nota", async () => {
+    const owners = new Map(["prima.md", "seconda.md"].map((id) => [id, { id, snapshot: () => ({ lifecycle: "open" }) }]));
+    fixture.sessions.get.mockImplementation((id: string) => owners.get(id));
+    const second = `${label}-b`;
+    await openCurrentInNewWindow("prima.md");
+    fixture.api.openDocumentWindow.mockImplementationOnce(async () => ({ label: second }));
+    await openCurrentInNewWindow("seconda.md");
+    fixture.api.closeDocumentWindow.mockImplementation(async ({ label: which }: { label: string }) => {
+      if (which === second) throw new Error("occupata");
+      events.destroyed?.({ label: which, surface: "document" });
+    });
+    fixture.said.mockClear();
+    await expect(drainDocumentWindows()).resolves.toBe(false);
+    expect(fixture.said).toHaveBeenCalledWith("windows.drain_failed", expect.objectContaining({ doc: "seconda.md" }));
+    expect(pendingDocumentWindows()).toEqual([second]);
+    fixture.api.closeDocumentWindow.mockImplementation(async ({ label: which }: { label: string }) => {
+      events.destroyed?.({ label: which, surface: "document" });
+    });
+    await expect(drainDocumentWindows()).resolves.toBe(true);
+  });
+
+  it("chiusa da Fub con un errore del sistema, non dice che si è chiusa da sola", async () => {
+    await openCurrentInNewWindow();
+    fixture.api.closeDocumentWindow.mockImplementationOnce(async () => {
+      events.destroyed?.({ label, surface: "document" });
+      throw new Error("canale chiuso");
+    });
+    await expect(closeDocumentWindowByLabel(label)).resolves.toBe(false);
+    await vi.waitFor(() => expect(pendingDocumentWindows()).not.toContain(label));
+    await vi.waitFor(() => expect(fixture.notify).toHaveBeenCalledWith("windows.closed_asked", "info"));
+    expect(fixture.notify.mock.calls.flat()).not.toContain("windows.closed_alone");
   });
 
   // Audit #513, scenario A: la nota della finestra è stata cancellata. Non

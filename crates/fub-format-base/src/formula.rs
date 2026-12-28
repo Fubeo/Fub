@@ -53,6 +53,16 @@ const MAX_PARSE_DEPTH: usize = 4 * MAX_FORMULA_DEPTH;
 /// Tetti sugli intermedi PRIMA di concat/allocazione (non solo JSON finale).
 pub const MAX_TEXT_BYTES: usize = 256 * 1024;
 pub const MAX_TEXT_LIST_ITEMS: usize = 10_000;
+/// Il peso di un valore che una formula **costruisce**, tutto compreso
+/// ([`BaseValue::weight`]): il tetto degli elementi conta un livello solo, e
+/// una lista di liste cresce lo stesso. È quanto pesa al più la risposta di
+/// una Base: un valore più grande non arriverebbe comunque a chi legge.
+pub const MAX_VALUE_BYTES: usize = 8 * 1024 * 1024;
+/// Quanti livelli di liste e oggetti ha un valore costruito: copiarlo e
+/// liberarlo scende di un frame per livello.
+pub const MAX_VALUE_DEPTH: usize = 64;
+/// Quanto può costruire in tutto una valutazione, per passo di budget.
+const BUILT_BYTES_PER_STEP: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -133,6 +143,61 @@ pub enum BaseValue {
 }
 
 impl BaseValue {
+    /// I byte che il valore tiene in memoria, coi suoi elementi; `None` oltre
+    /// [`MAX_VALUE_BYTES`] o [`MAX_VALUE_DEPTH`]. Si ferma al tetto: misurare
+    /// non costa più di quanto è ammesso.
+    pub fn weight(&self) -> Option<usize> {
+        let mut left = MAX_VALUE_BYTES;
+        self.take_from(&mut left)?;
+        Some(MAX_VALUE_BYTES - left)
+    }
+
+    /// Toglie il peso del valore da un tetto diviso fra più valori; `None` se
+    /// non ci sta.
+    pub fn take_from(&self, left: &mut usize) -> Option<()> {
+        self.weigh(left, 0)
+    }
+
+    /// Toglie da `left` il peso del valore, che sta a `depth` livelli.
+    fn weigh(&self, left: &mut usize, depth: usize) -> Option<()> {
+        if depth > MAX_VALUE_DEPTH {
+            return None;
+        }
+        let label = |label: &Option<String>| label.as_ref().map_or(0, String::len);
+        let text = match self {
+            Self::Text(text) => text.len(),
+            Self::File {
+                path: name,
+                label: l,
+            }
+            | Self::Link {
+                target: name,
+                label: l,
+            } => name.len() + label(l),
+            Self::List(items) => {
+                for item in items {
+                    item.weigh(left, depth + 1)?;
+                }
+                0
+            }
+            Self::Object(fields) => {
+                for (key, value) in fields {
+                    *left = left.checked_sub(size_of::<String>() + key.len())?;
+                    value.weigh(left, depth + 1)?;
+                }
+                0
+            }
+            Self::Empty
+            | Self::Number(_)
+            | Self::Bool(_)
+            | Self::Date(_)
+            | Self::Duration(_)
+            | Self::Error(_) => 0,
+        };
+        *left = left.checked_sub(size_of::<Self>() + text)?;
+        Some(())
+    }
+
     pub fn display(&self) -> String {
         self.display_capped(MAX_TEXT_BYTES)
     }
@@ -208,11 +273,26 @@ impl BaseValue {
 #[derive(Clone, Debug)]
 pub struct EvalBudget {
     pub steps_left: u64,
+    /// Byte che le formule possono ancora costruire, buttati via compresi.
+    built_left: u64,
 }
 
 impl EvalBudget {
     pub fn new(steps: u64) -> Self {
-        Self { steps_left: steps }
+        Self {
+            steps_left: steps,
+            built_left: steps.saturating_mul(BUILT_BYTES_PER_STEP),
+        }
+    }
+
+    /// Addebita un valore appena costruito.
+    fn built(&mut self, value: &BaseValue) -> Result<(), EvalError> {
+        let weight = value.weight().ok_or(EvalError::Budget)?;
+        self.built_left = self
+            .built_left
+            .checked_sub(weight as u64)
+            .ok_or(EvalError::Budget)?;
+        Ok(())
     }
 
     fn step(&mut self) -> Result<(), EvalError> {

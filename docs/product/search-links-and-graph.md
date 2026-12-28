@@ -64,6 +64,10 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 - **Accenti.** Non contano, comunque siano scritti: `perche` trova «perché», `però` trova «pero»
   (`fub_abi::rules::composition::unaccented`, per l'indice, le evidenziazioni e la shell). Con le
   maiuscole esatte la parola vale com'è scritta, accenti compresi.
+- **Tag.** Una parola della domanda trova anche il tag che si chiama così, col `#` o senza e comunque
+  maiuscolo, pure se sta solo nelle proprietà; un tag vale intero: `lavoro` non trova `area/lavoro`.
+- **Sostituisci** cambia invece solo il testo scritto esattamente come nella casella: l'anteprima dice
+  quante delle note trovate restano com'erano.
 - **Errori di battitura**, con la tolleranza accesa. Una parola di 4-7 lettere ammette un errore, da 8
   in su due; le più corte, quelle con una cifra, i tag, le frasi e le parole escluse restano esatti.
   Le note con la parola giusta vengono prima. Si guardano al più 256 parole vicine per ognuna delle
@@ -154,7 +158,8 @@ in un tag, in una formula, in un commento (`%%…%%`), nell'id di un blocco
 (`^riunione`), nel frontmatter o subito dopo una `[` o una `\`; disegni, fogli e documenti non ne
 offrono, e la sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più
 di 32 nomi fra il suo e gli alias, si salta da sola e le altre restano; della
-nota aperta si cercano i primi 32, il suo compreso. La converte
+nota aperta si cercano i primi 32, il suo compreso, e se è lei a passare i
+256 KiB la sezione delle uscenti dice che è troppo lunga. La converte
 `mention.link`: rilegge la nota alla revisione e allo span dichiarati, rifiuta
 se il testo è cambiato o non è più una menzione, e si annulla in un passo con
 «Annulla l'ultima operazione». Il riferimento scritto è il più corto che la

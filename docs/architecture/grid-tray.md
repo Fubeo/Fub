@@ -100,8 +100,10 @@ nella finestra aperta, e nella finestra di un commento un OK dato di nuovo
 manda soltanto ciò che non era entrato. Formato celle dà soltanto ciò che è
 cambiato, e l'esempio del formato lo calcola il provider con `TEXT`; il
 collegamento manda il testo della cella soltanto se lo si è cambiato, così una
-formula o un numero restano; un testo svuotato diventa l'indirizzo. Rimuovi duplicati e Ordina elencano le colonne
-per nome fino a 64; oltre, le colonne si scrivono a lettere. Le pagine di
+formula o un numero restano; un testo svuotato diventa l'indirizzo. Rimuovi duplicati,
+Ordina e Subtotali elencano le colonne fino a 64, con il nome della prima riga
+soltanto se è dichiarata di intestazioni; oltre, le colonne si scrivono a
+lettere. Testo in colonne prende un separatore solo in «Altro». Le pagine di
 «Adatta a» sono numeri interi. Crea tabella dà l'area di dati della cella e
 dice che senza intestazioni i dati scendono; ordinare da una cella sola
 allarga prima la selezione a quell'area.

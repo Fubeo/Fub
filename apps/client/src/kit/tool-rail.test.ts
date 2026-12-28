@@ -267,4 +267,16 @@ describe("createToolRail", () => {
     life.close();
     expect(ledger()).toBe(0);
   });
+
+  it("due pressioni sullo stesso pulsante lasciano una sola attesa", () => {
+    vi.useFakeTimers();
+    const made = rail();
+    const slot = made.element.querySelector<HTMLButtonElement>("button")!;
+    slot.dispatchEvent(pointer("pointerdown"));
+    slot.dispatchEvent(pointer("pointerdown", { pointerId: 2 }));
+    slot.dispatchEvent(pointer("pointerup"));
+    vi.advanceTimersByTime(FLYOUT_HOLD_MS * 2);
+    expect(slot.getAttribute("aria-expanded")).not.toBe("true");
+    expect(document.querySelector("[role='menu']")).toBeNull();
+  });
 });

@@ -555,4 +555,40 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(el(b.changes[0].text, "a1")).toMatchObject({ y: 80, startBinding: null, endBinding: null });
     expect(el(b.changes[0].text, "r2")["boundElements"]).toEqual([]);
   });
+
+  it("allineando una cornice e ciò che contiene con altro, il contenuto si muove una volta sola", () => {
+    const { root, changes } = mount(file([
+      { id: "f1", type: "frame", x: 100, y: 0, width: 100, height: 100 },
+      { id: "in", type: "rectangle", x: 120, y: 20, width: 20, height: 20, frameId: "f1" },
+      { id: "r1", type: "rectangle", x: 10, y: 200, width: 30, height: 30 },
+    ]));
+    key(root, "a", { ctrlKey: true });
+    key(root, "ArrowLeft", { ctrlKey: true, shiftKey: true });
+    const text = changes[changes.length - 1].text;
+    expect([el(text, "f1")["x"], el(text, "in")["x"], el(text, "r1")["x"]]).toEqual([10, 30, 10]);
+  });
+
+  it("Invio su un pulsante lo preme e non scrive nella forma scelta; Canc la elimina ancora", () => {
+    const { root, stage, changes } = mount();
+    pointer(stage, "pointerdown", 10, 45);
+    pointer(stage, "pointerup", 10, 45);
+    const button = document.createElement("button");
+    root.append(button);
+    expect(button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))).toBe(true);
+    expect(root.querySelector<HTMLTextAreaElement>("textarea.exv-type")!.hidden).toBe(true);
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+    expect(el(changes[changes.length - 1].text, "r1")["isDeleted"]).toBe(true);
+  });
+
+  it("la barra spaziatrice rilasciata fuori dal riquadro, o lasciando la finestra, non resta premuta", () => {
+    const { root, stage, changes } = mount();
+    key(root, " ");
+    document.body.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+    drag(stage, [10, 45], [40, 75]);
+    expect(changes).toHaveLength(1);
+    key(root, " ");
+    window.dispatchEvent(new Event("blur"));
+    drag(stage, [40, 75], [70, 75]);
+    expect(changes).toHaveLength(2);
+  });
 });

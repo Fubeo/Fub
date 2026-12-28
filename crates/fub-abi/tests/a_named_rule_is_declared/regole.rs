@@ -602,7 +602,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-ink/src/inkml.rs::to_inkml",
+            "crates/fub-ink/src/inkml.rs::brush_properties",
             (
                 Family::AsciiCase,
                 "scrive il colore del pennello InkML `#RRGGBB` in maiuscolo, la forma di Word: \
@@ -1028,7 +1028,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-xlsx/src/nomi_italiani.rs::ha_legami",
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::nomi_legati",
             (
                 Family::AsciiCase,
                 "riconosce le funzioni `LET` e `LAMBDA` (anche col prefisso `_xlfn.`) fra i token \
@@ -1173,6 +1173,24 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-disegno/src/campioni.rs::riferimento",
+            (
+                Family::AsciiCase,
+                "riconosce la parola `url(` in testa a un `fill` o a uno `stroke`, che in CSS si \
+                 scrive maiuscola o minuscola ed è ASCII. L'id che segue resta com'è scritto: non \
+                 si piega e non si confronta qui.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/campioni.rs::ha_il_colore",
+            (
+                Family::AsciiCase,
+                "confronta due colori `#rrggbb`, quello di un oggetto e quello del campione a cui \
+                 si lega: cifre esadecimali, ASCII per costruzione, dove `#FF0000` e `#ff0000` \
+                 sono lo stesso colore. Il nome del campione non passa di qui.",
+            ),
+        ),
+        (
             "crates/fub-disegno/src/famiglie/livelli.rs::testo_in_carattere",
             (
                 Family::AsciiCase,
@@ -1223,7 +1241,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             "crates/fub-abi/src/rules/path_policy.rs::is_dos_device",
             (
                 Family::AsciiCase,
-                "i device DOS sono undici nomi ASCII fissati da Windows: «`con`, `CON.md` e \
+                "i device DOS sono nomi fissati da Windows, con le lettere ASCII: «`con`, `CON.md` e \
                  `Con.txt.md` sono tutti la console» (path_policy.rs). Piegare in full-Unicode \
                  rifiuterebbe nomi che Windows accetta.",
             ),

@@ -346,3 +346,19 @@ describe("la sezione Contorno del Design", () => {
     expect(campo(elemento, t("draw.contorno.limite")).value).toBe("7");
   });
 });
+
+describe("la lettura del motore mentre si scrive nella sezione Contorno", () => {
+  it("uscito il fuoco la sezione si rifà una volta sola", async () => {
+    const { elemento } = corpoDi(1, { contorno: contorno() }, [nodo()]);
+    campo(elemento, t("draw.contorno.spessore")).focus();
+    const primo = elemento.firstElementChild;
+    await lettura();
+    expect(elemento.firstElementChild).toBe(primo);
+    const esci = () => elemento.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    esci();
+    const rifatto = elemento.firstElementChild;
+    expect(rifatto).not.toBe(primo);
+    esci();
+    expect(elemento.firstElementChild).toBe(rifatto);
+  });
+});

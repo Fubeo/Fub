@@ -351,9 +351,10 @@ pub(crate) fn header(body: &str) -> Header<'_> {
         text: body.trim(),
     };
     if let Some(after) = body.strip_prefix('@') {
-        // Il nome può avere spazi: finisce davanti alla prima data seguita dai
-        // due punti, o ai primi due punti.
-        for (at, _) in after.match_indices(' ') {
+        // Il nome può avere spazi ma non i due punti: finisce lì, o davanti
+        // alla data che li precede. Una data più avanti è del testo.
+        let name = after.split(':').next().unwrap_or_default();
+        for (at, _) in name.match_indices(' ') {
             if let Some((date, text)) = dated(&after[at + 1..]) {
                 return Header {
                     author: non_empty(&after[..at]),
@@ -415,6 +416,10 @@ mod tests {
         assert_eq!(h.author, Some("Anna Bianchi"));
         assert_eq!(h.date, Some("2026-11-08 17:40"));
         assert_eq!(h.text, "va bene così");
+
+        let h = header("@Anna: riunione 2026-11-08 17:40: ok");
+        assert_eq!(h.author, Some("Anna"));
+        assert_eq!((h.date, h.text), (None, "riunione 2026-11-08 17:40: ok"));
 
         let h = header("@Anna 2026-11-08: senza ora");
         assert_eq!(
