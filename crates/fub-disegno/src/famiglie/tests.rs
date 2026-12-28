@@ -204,6 +204,61 @@ fn l_esito_di_un_giro_passato_si_butta() {
     }
 }
 
+/// Spente e richieste di nuovo mentre il lavoro di prima gira: la nascita è del
+/// giro nuovo e resta, senza un secondo lavoro.
+#[test]
+fn una_richiesta_dopo_lo_spegnimento_tiene_il_lavoro_in_corso() {
+    let servizi = Servizi::nuovi(Config {
+        fili: Some(1),
+        tetto: Tetto::fisso(u64::MAX / 2),
+    });
+    let famiglie = Famiglie::nuove(Arc::clone(&servizi));
+    // L'unico filo aspetta: il lavoro della famiglia resta in fila.
+    let barriera = Arc::new(Barrier::new(2));
+    let ferma = Arc::clone(&barriera);
+    servizi.lavori().in_sottofondo(move || {
+        ferma.wait();
+    });
+    famiglie.prepara(Famiglia::Livelli).unwrap();
+    famiglie.spegni();
+    assert_eq!(
+        famiglie.prepara(Famiglia::Livelli).unwrap(),
+        Preparazione::InCorso
+    );
+    barriera.wait();
+    assert!(famiglie.aspetta_i_lavori(ATTESA));
+    assert_eq!(famiglie.nate(), [Famiglia::Livelli]);
+    assert_eq!(famiglie.lavori_avviati(), 1);
+}
+
+/// L'errore di un lavoro di prima dello spegnimento non arriva dopo.
+#[test]
+fn l_errore_di_un_giro_passato_non_si_da() {
+    let famiglie = Famiglie::nuove(servizi());
+    let fallisci = |giro| {
+        famiglie.preparazioni().fallite[Famiglia::Livelli.indice()] = Some((giro, "guasto".into()));
+    };
+    fallisci(0);
+    assert!(famiglie.prepara(Famiglia::Livelli).is_err());
+    fallisci(0);
+    famiglie.spegni();
+    assert_eq!(
+        famiglie.prepara(Famiglia::Livelli).unwrap(),
+        Preparazione::InCorso
+    );
+}
+
+/// Lo spegnimento arriva fra la nascita e l'iscrizione nel `Budget`: la
+/// famiglia torna da nascere lo stesso.
+#[test]
+fn spegnere_vuota_anche_una_famiglia_non_ancora_iscritta() {
+    let servizi = servizi();
+    let famiglie = Famiglie::nuove(Arc::clone(&servizi));
+    famiglie.casella(Famiglia::Nucleo).prendi(&servizi).unwrap();
+    famiglie.spegni();
+    assert!(famiglie.nate().is_empty(), "{:?}", famiglie.nate());
+}
+
 /// Una cache che pesa e non si libera: il budget resta sopra il tetto.
 struct Piena;
 
