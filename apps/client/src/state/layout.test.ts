@@ -49,7 +49,7 @@ import {
   type Tab,
   type SplitNode,
 } from "./layout";
-import { settleStateWrites, state } from "./store";
+import { on, settleStateWrites, state } from "./store";
 
 const viewState = vi.fn();
 const setViewState = vi.fn();
@@ -501,6 +501,19 @@ describe("una tab che non è un documento", () => {
     openViewIn(left!, "links", l, { doc: "a.md" });
     openViewIn(left!, "links", l, { doc: "b.md" });
     expect(activeTab(right!, l)).toEqual({ k: "view", view: "links", params: { doc: "b.md" } });
+  });
+
+  it("all'annuncio il riquadro collegato ha già la linguetta nuova", () => {
+    const l = newItem();
+    split("main", "row", l);
+    const [left, right] = panes(l);
+    setPaneLink(left!, "coppia", l);
+    setPaneLink(right!, "coppia", l);
+    const seen: (string | null)[] = [];
+    const off = on("layout", () => seen.push(activeDoc(right!, l)));
+    openIn(left!, "a.md", l);
+    off();
+    expect(seen).toEqual(["a.md"]);
   });
 });
 
