@@ -442,11 +442,13 @@ impl Workspace {
         };
         if let Some(from) = from.cloned() {
             let to = target.clone();
-            // Un allegato torna come si rinomina: è una voce, non un documento.
-            let kind = media::kind_of_ext(&to, |ext| self.docs.registry.has_doc_ext(ext));
-            self.emit_rename_before_data(match kind {
-                EntryKind::Document => Event::DocumentRenamed { from, to },
-                kind => Event::EntryRenamed { from, to, kind },
+            // Come si rinomina: è un documento ciò che ha un modello. Un allegato, o
+            // una nota troppo grande per aprirsi, è una voce con la sua specie.
+            self.emit_rename_before_data(if completed.model.is_some() {
+                Event::DocumentRenamed { from, to }
+            } else {
+                let kind = media::kind_of_ext(&to, |ext| self.docs.registry.has_doc_ext(ext));
+                Event::EntryRenamed { from, to, kind }
             });
         }
         let routing_generation = self.indexes.routing_generation();

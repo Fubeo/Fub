@@ -474,7 +474,10 @@ fn le_copie_si_riconoscono_da_cio_che_distingue_la_sorgente() {
         .with_document("b.md", &page("source_id: due\n"))
         .with_document("copia.md", &page("source_id: uno\n"))
         .with_document("c.md", &page(""))
-        .with_document("d.md", &page(""));
+        .with_document("d.md", &page(""))
+        // Due note di uno stesso file JSON: ne condividono l'impronta.
+        .with_document("prima.md", &page("source_sha: abc\nsource_entry: 1\n"))
+        .with_document("seconda.md", &page("source_sha: abc\nsource_entry: 2\n"));
     let mut copies = |args: Value| {
         let outcome = ImportCommands
             .invoke(IMPORT_DEDUPE, args, InvokeMode::DryRun, &mut host)
@@ -500,4 +503,24 @@ fn un_comando_che_non_c_e_lo_dice_anche_con_argomenti() {
         )
         .unwrap_err();
     assert!(matches!(error, PluginError::UnknownCommand(_)), "{error:?}");
+}
+
+#[test]
+fn una_nota_nominata_due_volte_si_sistema_una_volta() {
+    let docs = serde_json::json!({ "docs": ["a.md", "a.md"] });
+    for (command, source) in [
+        (IMPORT_NORMALIZE, "a \n"),
+        (IMPORT_CONVERT_LEGACY, "[a](bear://x)\n"),
+    ] {
+        let mut host = fub_sdk::testing::MemoryHost::new()
+            .with_document("a.md", source)
+            .with_model("a.md", parse(source));
+        let plan = ImportCommands
+            .invoke(command, docs.clone(), InvokeMode::DryRun, &mut host)
+            .unwrap();
+        let CommandEffect::Plan(plan) = plan.effect else {
+            panic!("un piano")
+        };
+        assert_eq!(plan.edits.len(), 1, "{command}");
+    }
 }

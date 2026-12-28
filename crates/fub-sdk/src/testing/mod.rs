@@ -295,10 +295,12 @@ impl VaultRead for MemoryHost {
     /// Il registro **seminato**, e sotto di esso il markdown che ogni vault di
     /// Fub serve comunque: vedi [`formato_di_serie`].
     fn format_of(&self, id: &DocId) -> Option<DocumentFormat> {
-        let ext = id
-            .as_str()
-            .rsplit_once('.')
-            .map(|(_, and)| and.to_lowercase())?;
+        // La stessa regola del kernel: `.md` da solo è un nome, non un'estensione.
+        let name = id.as_str().rsplit('/').next().unwrap_or(id.as_str());
+        let ext = match name.rsplit_once('.') {
+            Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() => ext.to_lowercase(),
+            _ => return None,
+        };
         if let Some(seeded) = self.formats.lock().unwrap().get(&ext) {
             return Some(seeded.clone());
         }

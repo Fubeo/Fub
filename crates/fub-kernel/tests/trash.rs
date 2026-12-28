@@ -27,6 +27,8 @@ use fub_kernel::storage::{DirEntry, FsStorage, Stat, VaultStorage};
 use fub_kernel::{data_root, FormatRegistry, KernelError, MachineSettings, Workspace};
 use fub_testkit::{restore_document, SampleExtractor};
 
+mod too_big;
+
 /// Un supporto che fa tutto come il disco tranne **una** mossa, che rifiuta.
 ///
 /// È il punto d'iniezione che un crash a metà non ha: non si aspetta che il
