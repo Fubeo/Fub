@@ -212,6 +212,28 @@ describe("cancellare", () => {
     // «assente» e «vuoto» è quella che si vede aprendo il file.
     expect(setViewState).toHaveBeenCalledWith("history", null);
   });
+
+  it("dice se dal disco è sparita davvero, e il rifiuto parla di ricerche e note", async () => {
+    notify.mockClear();
+    expect(await forgetAll()).toBe(true);
+    expect(notify).not.toHaveBeenCalled();
+    setViewState.mockRejectedValue(new Error("disco pieno"));
+    expect(await forgetAll()).toBe(false);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/^Ricerche e note recenti non /), "guasto");
+  });
+
+  it("anche spegnendo la memoria il rifiuto si dice così", async () => {
+    await loadHistory();
+    rememberSearch("privata");
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    notify.mockClear();
+    setViewState.mockRejectedValue(new Error("disco pieno"));
+    settings.mockResolvedValue(toggle(false));
+    await loadHistory();
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/^Ricerche e note recenti non /), "guasto");
+  });
 });
 
 describe("chi segue l'interruttore", () => {

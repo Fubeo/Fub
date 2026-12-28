@@ -789,6 +789,8 @@ export const IT_LAVAGNA = {
   "canvas.card.trashed_files": "{n} schede tolte dalla lavagna. {files} file sono nel cestino.",
   "canvas.card_too_long": "Il testo di questa scheda supera 1 MiB: accorcialo per salvarlo.",
   "canvas.card_invalid": "Questa scheda non si può salvare così: correggi il campo per salvarlo.",
+  "canvas.card_overrode": "Questa scheda è cambiata anche altrove mentre scrivevi: resta il tuo testo. Annulla rimette l'altro.",
+  "canvas.intake_no_card": "I file sono nel vault, ma non sono stati messi sulla lavagna: nel frattempo è cambiata. Trascinali dall'elenco dei file.",
   "canvas.typed_nowhere": "Le lettere non sono finite in nessuna scheda. Per scrivere, fai doppio clic in un punto vuoto della lavagna.",
   "canvas.unwritable":"Questa lavagna si può guardare ma non cambiare: il file ha lo stesso campo due volte, e riscriverlo ne perderebbe uno.",
   "canvas.core_unavailable": "Questa lavagna non si può disegnare ora: il testo è nella vista Sorgente.",

@@ -78,6 +78,21 @@ describe("il contenuto sulla resa", () => {
     expect(page.innerHTML).toBe(pristine);
   });
 
+  it("dice chi è un blocco come lo portano le pagine, e non conosce quelli aggiunti", async () => {
+    const { page, host } = mount(`<p>uno</p><p>due</p>`);
+    const content = new ExportContent({ title: "Nota", onChange() {}, properties: async () => [{ key: "stato", value: "bozza" }] });
+    const layout = layoutWith({ proprieta: "tutte" });
+    content.measure(page, host, layout, fakeBuild).dispose();
+    await Promise.resolve();
+    await Promise.resolve();
+    const source = content.measure(page, host, layout, fakeBuild);
+    const ids = boxes(source).map((box) => box.id);
+    expect(ids.some((id) => id.startsWith(ADDED_PREFIX))).toBe(true);
+    expect(printBlocks(page).map((element, index) => content.idOf(element, index))).toEqual(ids.map((id) => (id.startsWith(ADDED_PREFIX) ? null : id)));
+    source.dispose();
+    expect(printBlocks(page).map((element, index) => content.idOf(element, index))).toEqual(ids.filter((id) => !id.startsWith(ADDED_PREFIX)));
+  });
+
   it("le proprietà arrivano dopo: una misura nuova le mette sotto il titolo", async () => {
     const { page, host } = mount(`<p>uno</p>`);
     const onChange = vi.fn();

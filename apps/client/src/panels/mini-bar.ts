@@ -30,7 +30,7 @@ import { openPopover, type PopoverHandle } from "../kit/popover";
 import { ariaBinding, displayBinding } from "../ui/commands";
 import { icon, iconEl, registerIcon } from "../ui/icons";
 import { openLifetime } from "../ui/lifetime";
-import { closeContextMenu, showContextMenu, type ContextMenuOptions, type MenuItem } from "../ui/menu";
+import { closeContextMenu, menuPointFor, showContextMenu, type ContextMenuOptions, type MenuBox, type MenuItem } from "../ui/menu";
 import { attachTooltip } from "../ui/tooltip";
 import { identifier } from "../ui/a11y";
 import { canTransform, transformItems, transformOffered, type FormatBarHost, type ToolbarForm } from "./format-bar";
@@ -153,7 +153,13 @@ function setAttr(element: Element, name: string, value: string | null): void {
   else element.setAttribute(name, value);
 }
 
-export function createMiniBar(host: MiniBarHost): MiniBar {
+export interface MiniBarOptions {
+  /// La mini-barra vive nella striscia di un menu contestuale: si smonta alla
+  /// chiusura del menu, quindi le tendine usano il riquadro misurato prima.
+  readonly inContextMenu?: boolean;
+}
+
+export function createMiniBar(host: MiniBarHost, options: MiniBarOptions = {}): MiniBar {
   ensureIcons();
   const element = document.createElement("div");
   element.className = "mini-bar";
@@ -240,13 +246,20 @@ export function createMiniBar(host: MiniBarHost): MiniBar {
     return control;
   }
 
-  function openMenu(trigger: HTMLButtonElement, items: readonly MenuItem[], options: Omit<ContextMenuOptions, "onClose">): void {
+  function openMenu(
+    trigger: HTMLButtonElement,
+    items: readonly MenuItem[],
+    menuOptions: Omit<ContextMenuOptions, "onClose">,
+    box?: MenuBox,
+  ): void {
     trigger.setAttribute("aria-expanded", "true");
-    // Un menu a tendina sotto il pulsante (`popin` del prototipo); la ricerca
-    // scrivendo resta.
-    showContextMenu(trigger, [...items], {
+    // Un menu a tendina sotto il pulsante (`popin` del prototipo); dentro un
+    // menu contestuale quello si chiude prima della misura, quindi si usa il
+    // riquadro già preso (`menuPointFor`). La ricerca scrivendo resta.
+    const anchor = options.inContextMenu && box ? menuPointFor(box) : trigger;
+    showContextMenu(anchor, [...items], {
       search: true,
-      ...options,
+      ...menuOptions,
       onClose: () => trigger.setAttribute("aria-expanded", "false"),
     });
   }
@@ -277,7 +290,7 @@ export function createMiniBar(host: MiniBarHost): MiniBar {
       if (surface.blockMenu?.(below, () => control.setAttribute("aria-expanded", "false"))) return;
       control.setAttribute("aria-expanded", "false");
       const items = transformItems(surface, titles, (id) => run(id, true));
-      if (items.length > 0) openMenu(control, items, { title: t("format_bar.style.menu"), label: t("format_bar.style.menu") });
+      if (items.length > 0) openMenu(control, items, { title: t("format_bar.style.menu"), label: t("format_bar.style.menu") }, below);
     });
     refreshers.push(() => {
       const disabled = !canTransform(actions(), titles);
@@ -505,13 +518,18 @@ export function mountMiniBar(
   if (miniBarMode() === "off") return null;
   if (own) return (host) => own.mount(host);
   return (host) => {
-    const bar = createMiniBar({
-      ...barHost,
-      focusPane: () => {
-        barHost.focusPane();
-        queueMicrotask(closeContextMenu);
+    const bar = createMiniBar(
+      {
+        ...barHost,
+        focusPane: () => {
+          // Chiude subito il menu: il fuoco torna all'editor prima che il
+          // gesto apra un dialogo o un commento, senza rubarglielo dopo.
+          closeContextMenu();
+          barHost.focusPane();
+        },
       },
-    });
+      { inContextMenu: true },
+    );
     bar.update(specs);
     host.classList.add("context-strip-mini");
     host.append(bar.element);

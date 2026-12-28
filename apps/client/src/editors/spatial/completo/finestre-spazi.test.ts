@@ -24,7 +24,7 @@ const ESITO = { revision: "1", preview: null, ops: "[]", selection: ["g1"], loss
 /// Il motore finto: `livePaint.info` legge le opzioni del gruppo (o non risponde), gli altri cambiano.
 function motoreFinto(opzioni: unknown, acceso = true) {
   const comando = vi.fn((passo: { readonly id: string }) =>
-    Promise.resolve(passo.id === "livePaint.info" ? (opzioni === undefined ? null : { ...ESITO, reading: { gapOptions: opzioni, gaps: [] } }) : ESITO),
+    Promise.resolve(passo.id === "disegno.livePaint.info" ? (opzioni === undefined ? null : { ...ESITO, reading: { gapOptions: opzioni, gaps: [] } }) : ESITO),
   );
   const comandi = vi.fn(() => Promise.resolve([{ id: "disegno.livePaint.gapOptions", enabled: acceso, disabled_reason: acceso ? null : "needs_group" }]));
   const sessione = { comandi, comando } as unknown as SessioneMotore;
@@ -73,7 +73,7 @@ describe("la finestra delle Opzioni spazi vuoti… (riga ui.livePaintGapOptions)
     });
     // La lettura è andata sul gruppo scelto, e nessun comando ha cambiato niente.
     expect(comando).toHaveBeenCalledTimes(1);
-    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "livePaint.info", selection: ["g1"] }), { nonScrive: true });
+    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "disegno.livePaint.info", selection: ["g1"] }), { nonScrive: true });
     c.chiudi();
   });
 

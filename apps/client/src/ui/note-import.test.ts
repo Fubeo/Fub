@@ -110,6 +110,12 @@ describe("le regole della finestra d'import", () => {
     expect(plan.losses).toEqual(["altro"]);
     expect(plan.log).toEqual(log);
   });
+
+  it("un link Notion con data, trattini canonici o due id nel path restituisce l'id giusto", () => {
+    expect(notionId("https://www.notion.so/Riunione-20261224-1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c")).toBe("1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c");
+    expect(notionId("https://www.notion.so/Piano-1f3c5a7b-9d0e-4f6a-8b2c-4d6e8f0a1b2c?pvs=4")).toBe("1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c");
+    expect(notionId("https://www.notion.so/11111111111111111111111111111111/Riunione-1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c")).toBe("1f3c5a7b9d0e4f6a8b2c4d6e8f0a1b2c");
+  });
 });
 
 describe("la finestra «Importa note»", () => {
@@ -319,6 +325,129 @@ describe("la finestra «Importa note»", () => {
     for (let i = 0; i < 20; i++) await settle();
     const rollbacks = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.rollback").map(([, args]) => args!.job);
     expect(rollbacks).toEqual([...jobs].reverse());
+  });
+
+  /// L'archivio di 10 001 voci si costruisce una volta sola per i test sulle
+  /// tre parti.
+  let bigArchive: Promise<File> | null = null;
+  const archiveInThreeParts = (): Promise<File> => {
+    bigArchive ??= zip(
+      Array.from({ length: 10_001 }, (_, index) => ({ name: `N/${index}.md`, body: new TextEncoder().encode(`# ${index}\n`) })),
+    ).then((bytes) => new File([bytes], "Export.zip", { type: "application/zip" }));
+    return bigArchive;
+  };
+
+  /// Porta la finestra oltre l'anteprima delle tre parti e trattiene le
+  /// risposte di `import.commit` perché il test le risolva una alla volta.
+  async function stageThreeParts() {
+    const file = await archiveInThreeParts();
+    const uiHost = host();
+    let next = 30;
+    const jobs: string[] = [];
+    const pending: Array<{ job: string; finish(result: unknown): void }> = [];
+    fake.invokeCommand.mockImplementation((command, args) => {
+      const id = String(next++);
+      const job = String(args?.job ?? "");
+      if (command === "import.prepare") {
+        jobs.push(job);
+        const answer = { Ok: { preview: { mode: "preview", documents: [{ doc: `Import/${job}.md`, outcome: { kind: "created" }, entry: null }], log: [] }, losses: [] } };
+        setTimeout(() => done(id, answer), 0);
+        return Promise.resolve(queued(id));
+      }
+      if (command === "import.commit") {
+        pending.push({ job, finish: (result) => done(id, result) });
+        return Promise.resolve(queued(id));
+      }
+      if (command === "import.rollback") {
+        setTimeout(() => done(id, { Ok: { rolled_back: true } }), 0);
+        return Promise.resolve(queued(id));
+      }
+      return Promise.resolve({ notify: null, effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
+    });
+    openNoteImport({ folder: "Import" }, uiHost, { file });
+    const form = document.querySelector<HTMLFormElement>(".note-import-form")!;
+    form.requestSubmit();
+    for (let i = 0; i < 20 && jobs.length < 3; i++) await settle();
+    await settle();
+    expect(jobs).toHaveLength(3);
+    const okCommit = (job: string) => ({ Ok: { mode: "apply", documents: [{ doc: `Import/${job}.md`, outcome: { kind: "created" }, entry: null }], log: [] } });
+    return { form, uiHost, jobs, pending, okCommit };
+  }
+
+  it("chiudere durante l'import lascia finire tutte le parti senza annullarle", async () => {
+    const { form, uiHost, jobs, pending, okCommit } = await stageThreeParts();
+
+    form.requestSubmit();
+    await settle();
+    expect(pending).toHaveLength(1);
+    form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!.click();
+    await settle();
+
+    while (pending.length > 0) {
+      const current = pending.shift()!;
+      current.finish(okCommit(current.job));
+      await settle();
+    }
+
+    const commits = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.commit").map(([, args]) => args!.job);
+    const cancels = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.cancel").map(([, args]) => args!.job);
+    expect(commits).toEqual(jobs);
+    expect(cancels).toEqual([]);
+    expect(uiHost.notify).toHaveBeenCalledWith("Note importate: 3.", "info");
+  });
+
+  it("chiudere durante l'import: se la seconda parte fallisce, la terza non entra e restano tolte la seconda e la terza", async () => {
+    const { form, uiHost, jobs, pending, okCommit } = await stageThreeParts();
+
+    form.requestSubmit();
+    await settle();
+    form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!.click();
+    await settle();
+
+    const first = pending.shift()!;
+    first.finish(okCommit(first.job));
+    await settle();
+
+    const second = pending.shift();
+    expect(second).toBeDefined();
+    second!.finish({ Err: { kind: "io", message: "disco pieno" } });
+    await settle();
+
+    const commits = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.commit").map(([, args]) => args!.job);
+    const cancels = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.cancel").map(([, args]) => args!.job);
+    expect(commits).toEqual([jobs[0], jobs[1]]);
+    expect(cancels).toEqual([jobs[1], jobs[2]]);
+    expect(uiHost.notify).toHaveBeenCalledOnce();
+    expect(uiHost.notify).toHaveBeenCalledWith(expect.stringContaining("disco pieno"), "guasto");
+  });
+
+  it("a finestra aperta, dopo il fallimento della seconda parte «Annulla l'import» toglie la prima, scarta le altre e nasconde «Importa»", async () => {
+    const { form, jobs, pending, okCommit } = await stageThreeParts();
+
+    form.requestSubmit();
+    await settle();
+    const first = pending.shift()!;
+    first.finish(okCommit(first.job));
+    await settle();
+    const second = pending.shift()!;
+    second.finish({ Err: { kind: "io", message: "disco pieno" } });
+    await settle();
+
+    const undo = [...form.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Annulla l'import")!;
+    expect(undo.hidden).toBe(false);
+    undo.click();
+    await settle();
+
+    const rollbacks = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.rollback").map(([, args]) => args!.job);
+    const cancels = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.cancel").map(([, args]) => args!.job);
+    expect(rollbacks).toEqual([jobs[0]]);
+    expect(cancels).toEqual([jobs[1], jobs[2]]);
+    expect(form.querySelector<HTMLButtonElement>("button[type=submit]")!.hidden).toBe(true);
+    const close = form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!;
+    expect(close.textContent).toBe("Chiudi");
+    close.click();
+    await settle();
+    expect(fake.invokeCommand.mock.calls.filter(([command]) => command === "import.cancel")).toHaveLength(2);
   });
 });
 

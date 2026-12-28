@@ -188,6 +188,9 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         reader.colors.fix(styles, false);
     }
     let styles = styles.as_ref().map(read_styles).unwrap_or_default();
+    for style in &styles.tables {
+        out.add(Owner::Workbook, "tableStyle", None, style.clone());
+    }
     let mut strings: Vec<String> = Vec::new();
     if let Some(part) = find("sharedStrings") {
         if let Some(bytes) = reader.read(&part)? {

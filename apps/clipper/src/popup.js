@@ -443,11 +443,32 @@
     return FubTemplates.DEFAULT_TEMPLATE;
   }
 
+  // Il modello scelto porta la sua destinazione nei campi. Un campo cambiato a
+  // mano dopo resta com'è: si riscrive solo ciò che aveva messo il modello di
+  // prima, o ciò che era vuoto.
+  var fromTemplate = { mode: "create", folder: "", note: "" };
+  function useTemplateTarget() {
+    var wanted = currentTemplate().target || {};
+    ["mode", "folder", "note"].forEach(function (id) {
+      var next = typeof wanted[id] === "string" ? wanted[id] : (id === "mode" ? "create" : "");
+      var now = $(id).value;
+      if (now !== "" && now !== fromTemplate[id]) return;
+      $(id).value = next;
+      fromTemplate[id] = next;
+    });
+  }
+
   function clearCapture() {
     converted = null;
+    assetBoxes = [];
     $("preview").textContent = "";
     $("assetList").innerHTML = "";
     $("assetList").textContent = "";
+  }
+
+  var assetBoxes = [];
+  function chosenAssets() {
+    return assetBoxes.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
   }
 
   function refresh() {
@@ -511,6 +532,9 @@
     var tail = [extra, customLines, structLine, skippedLine, truncatedLine].filter(function (s) { return s; }).join("\n");
     $("preview").textContent = body.slice(0, 20000) + (tail ? "\n\n--- " + t("popup.notes", "capture notes") + " ---\n" + tail : "");
     // Assets checklist: explicit opt-in per image, nothing auto-downloaded.
+    // Una spunta già messa resta se l'immagine c'è ancora.
+    var kept = chosenAssets();
+    assetBoxes = [];
     var list = $("assetList");
     list.innerHTML = "";
     if (!clip.assets.length) {
@@ -520,6 +544,8 @@
         var label = document.createElement("label");
         var cb = document.createElement("input");
         cb.type = "checkbox"; cb.value = a.orig_url; cb.id = "asset-" + i;
+        cb.checked = kept.indexOf(a.orig_url) !== -1;
+        assetBoxes.push(cb);
         label.appendChild(cb);
         label.appendChild(document.createTextNode(" " + a.suggested_name + " (" + a.orig_url.slice(0, 60) + ")"));
         list.appendChild(label);
@@ -585,7 +611,7 @@
     disposeDownloads();
     clearManualUrls();
     Array.prototype.slice.call($("assetList").querySelectorAll("a.manual-image-download")).forEach(function (a) { a.remove(); });
-    var checked = Array.prototype.slice.call(document.querySelectorAll("#assetList input:checked")).map(function (c) { return c.value; });
+    var checked = chosenAssets();
     var assets = converted.assets;
     var attachRequested = $("attachImages").checked;
     var aborter = new AbortController();
@@ -790,11 +816,13 @@
     if (exportHighlightUrl) URL.revokeObjectURL(exportHighlightUrl);
   });
   document.addEventListener("DOMContentLoaded", function () {
-    ["kind", "title", "mode", "vault", "folder", "note"].forEach(function (id) {
+    // La destinazione si legge all'invio: cambiarla non rifà l'anteprima e
+    // non ferma le immagini che si stanno scaricando.
+    ["kind", "title"].forEach(function (id) {
       $(id).addEventListener("input", refresh);
       $(id).addEventListener("change", refresh);
     });
-    $("template").addEventListener("change", refresh);
+    $("template").addEventListener("change", function () { useTemplateTarget(); refresh(); });
     $("send").addEventListener("click", send);
     $("copy").addEventListener("click", copyJson);
     $("highlight").addEventListener("click", function () { inOrder(highlight); });

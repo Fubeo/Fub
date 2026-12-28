@@ -187,7 +187,11 @@ Con `javascript:`, `vbscript:` o `data:`, anche mascherati da un'entità
 (`javascript&colon;`, `&#106;avascript:`) o da un escape (`javascript\:`), il
 link cade e la sua etichetta resta testo, senza parentesi quadre. Gli altri
 schemi e i percorsi relativi (`a&amp;b.html`) restano destinazioni, perché un
-importatore porta i suoi (`evernote://`): la resa li filtra di nuovo.
+importatore porta i suoi (`evernote://`): la resa li filtra di nuovo. Le note di
+conversione segnalano solo i link che hanno perso l'indirizzo. Anche il `src`
+di un'immagine si legge come lo legge il browser. Un'entità che la pagina mostra
+come testo (`&lt;b&gt;`) prende una barra (`\&lt;`), così nella nota si vede
+uguale.
 
 Gli elementi `script`, `style`, `noscript`, `template`, `iframe`, `object` ed
 `embed` vengono scartati con il loro contenuto e segnalati nelle note di
@@ -200,6 +204,17 @@ suoi segni. L'estensione del browser e l'importazione dell'app applicano le
 stesse regole e condividono i casi di prova in
 `apps/clipper/tests/fixtures/convert-parity.json`.
 
+Una tabella diventa una tabella Markdown: la prima riga fa da testata, la
+larghezza è quella della riga più lunga, un a capo dentro una cella diventa
+`<br />` e una barra verticale si scrive `\|`. La didascalia va prima della
+tabella. Una tabella che impagina (una cella sola, oppure titoli, blocchi di
+codice, citazioni o altre tabelle dentro le celle) resta un seguito di
+paragrafi; le celle unite tengono il testo ma non la larghezza. Il segno di
+citazione sta solo sulle righe citate, fino a sedici livelli, e una citazione
+che non si chiude comincia comunque dove si apre. Una voce di elenco che
+contiene un paragrafo tiene il testo accanto al suo segno. Le caselle da
+spuntare di Evernote diventano `- [ ]` e `- [x]`.
+
 Il corpo della cattura conserva il Markdown riga per riga (titoli, paragrafi,
 elenchi e blocchi di codice), mentre l'estratto resta su una riga sola. Nei
 blocchi di codice resta solo il testo, senza tag né segni di Markdown. Questa
@@ -209,6 +224,11 @@ tagliato di nascosto: il popup avvisa e mostra l'acquisizione grezza, che
 tronca oltre 1 MiB con un segnaposto visibile. Sulle pagine molto lunghe (oltre
 4000 elementi o 2 MiB di HTML) viene catturata solo la prima parte, mantenendo
 la formattazione, e il popup lo segnala nelle note di acquisizione.
+
+Il modello scelto nel popup porta nei campi la sua destinazione (modo, cartella
+e nota); un campo già scritto a mano resta com'è. Le immagini spuntate restano
+spuntate quando si cambia il titolo, e cambiare la destinazione non ferma quelle
+che si stanno scaricando.
 
 Le evidenziazioni salvate si ritrovano nella pagina cercando il testo senza
 badare a spazi e a capo; se lo stesso testo compare più di una volta non viene

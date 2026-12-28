@@ -21,8 +21,9 @@ sola, e il tratto ne è una finestra.
 `#^id`, `parseSectionAnchor`) sul testo di adesso, e dà `null` se non c'è. La
 lettura (`resolveSectionAnchor`) segue le regole di `section_of` e `block_of`
 del kernel: la sezione va dal titolo fino al prossimo titolo di livello pari o
-superiore, il blocco è quello che porta l'id in coda alla sua ultima riga o su
-una riga sua dopo una vuota. Le righe vuote prima del titolo dopo restano
+superiore, il blocco è quello che porta l'id in coda alla sua ultima riga di
+testo (in un titolo sottolineato, quella sopra la sottolineatura) o su una riga
+sua dopo una vuota. Le righe vuote prima del titolo dopo restano
 fuori dalla sezione, e così il terminatore finale del file: ciò che si scrive
 in fondo al tratto non si attacca al titolo dopo.
 
@@ -33,8 +34,9 @@ riquadro, e le porta le modifiche della vista locale come `TextOperation` sul
 documento intero (`acceptSurfaceChange`): buffer, revisione, coda,
 salvataggio e bozza restano della sessione, e i terminatori del file restano i
 suoi anche dove la superficie scrive. Una modifica della vista rimasta
-indietro si ribasa sul tratto (`rebaseStaleChange`); se non regge, la vista si
-riallinea.
+indietro si ribasa sul tratto (`rebaseStaleChange`); se non regge, o se la
+sessione la rifiuta (la nota si sta cancellando), la vista torna subito al
+testo del tratto: a schermo non resta ciò che nella nota non c'è.
 
 La vista locale è un `TextEngine` col solo testo del tratto, collegato con
 `connect`: cursore, selezione e annulla sono suoi. Le modifiche delle altre
