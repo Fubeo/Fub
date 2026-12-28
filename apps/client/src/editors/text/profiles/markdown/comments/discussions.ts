@@ -163,6 +163,9 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
   const listChanged = new Set<() => void>();
   let current: OpenDiscussion | null = null;
   let composing: { handle: PopoverHandle; life: Lifetime } | null = null;
+  /// Conta le richieste di apertura di un riquadro: se ne arriva un'altra
+  /// mentre si aspetta chi firma, quella vecchia lascia il posto.
+  let asked = 0;
   let readingLife: Lifetime | null = null;
   let panelTimer: ReturnType<typeof setTimeout> | null = null;
   const undos: Tracker[] = [];
@@ -342,6 +345,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
 
   function open(anchor: number): void {
     if (life.closed || !leaveComposer()) return;
+    asked += 1;
     closeCurrent();
     host.withView((view) => {
       const found = discussionAt(view.state, anchor, forms());
@@ -492,18 +496,36 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
 
   /// Il riquadro del primo messaggio.
   async function compose(place: Extract<CommentPlace, { kind: "passage" | "after" }>): Promise<void> {
+    const turn = ++asked;
     const view0 = host.withView((view) => view);
     if (!view0) return;
     const tracker = track(view0);
     const signer = await readSigner();
-    if (life.closed) {
+    if (life.closed || turn !== asked) {
       trackers.delete(tracker);
       return;
     }
+    if (host.mode() === "reading") {
+      trackers.delete(tracker);
+      return;
+    }
+    if (!writable()) {
+      trackers.delete(tracker);
+      notify(t("comments.read_only"), "info");
+      return;
+    }
+    let opened = false;
     host.withView((view) => {
+      const range = place.kind === "passage"
+        ? { from: tracker.since.mapPos(place.from, 1), to: tracker.since.mapPos(place.to, -1), fresh: true }
+        : null;
+      if (range && range.from >= range.to) {
+        notify(t("comments.gone"), "info");
+        return;
+      }
       const own = openLifetime();
       const doc = view.state.doc;
-      const quote = place.kind === "passage" ? oneLine(doc.sliceString(place.from, place.to)) : "";
+      const quote = range ? oneLine(doc.sliceString(range.from, range.to)) : "";
       const note = place.kind === "after"
         ? t(`comments.compose.after.${place.block}`)
         : place.clipped ? t("comments.compose.clipped") : null;
@@ -520,9 +542,6 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
           handle.close("manual");
         },
       }, own);
-      const range = place.kind === "passage"
-        ? { from: tracker.since.mapPos(place.from, 1), to: tracker.since.mapPos(place.to, -1), fresh: true }
-        : null;
       const handle = openPopover({
         anchor: {
           getBoundingClientRect: () => {
@@ -558,9 +577,11 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         },
       });
       composing = { handle, life: own };
+      opened = true;
       view.dispatch({ effects: setLit.of(range) });
       content.focus();
     });
+    if (!opened) trackers.delete(tracker);
   }
 
   /// Scrive il primo messaggio. `false` se non si può: il riquadro resta aperto

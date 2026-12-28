@@ -17,6 +17,8 @@
 // Qui c'è soltanto la decisione: un tasto diventa un'intenzione, e chi la
 // esegue è la cornice o l'adattatore.
 
+import { composingKey } from "../kit/ime";
+
 /// Ciò che serve di un evento di tastiera.
 export interface KeyLike {
   readonly key: string;
@@ -27,6 +29,38 @@ export interface KeyLike {
   /// Il tasto fisico, quando l'evento lo dice: le scorciatoie dei fogli di
   /// calcolo lo leggono come Excel.
   readonly code?: string;
+}
+
+/// I tasti con nome che WebKitGTK può dare come `Unidentified`: Maiusc+Tab
+/// arriva da GTK come `ISO_Left_Tab`, e la WebView lo passa con
+/// `key === "Unidentified"` e `code === "Tab"` (IMP-029). Per questi il tasto
+/// fisico dice quale è.
+const NAMED_BY_CODE: Readonly<Record<string, string>> = {
+  Tab: "Tab",
+  Enter: "Enter",
+  NumpadEnter: "Enter",
+  Escape: "Escape",
+};
+
+/// Il nome del tasto di `event`, con `Unidentified` riletto dal tasto
+/// fisico quando è uno di quelli con nome che la tabella usa.
+export function namedKey(event: Pick<KeyLike, "key" | "code">): string {
+  if (event.key !== "Unidentified" || !event.code) return event.key;
+  return NAMED_BY_CODE[event.code] ?? event.key;
+}
+
+/// Che cosa fa una battuta su una cella scelta. Un tasto vero (`isTrusted`)
+/// stampabile, morto o di composizione (`Process`, `composingKey`) apre la
+/// cella e lascia che il browser ci scriva: così passano tasti morti e IME.
+/// Un evento sintetico non scrive niente da sé, e la cella si apre col suo
+/// carattere. Le scorciatoie (Ctrl, Cmd, Alt senza AltGr) non aprono.
+export function typingOpens(event: KeyboardEvent): "browser" | "seed" | null {
+  const altGraph = event.getModifierState?.("AltGraph") ?? false;
+  if (event.ctrlKey && !altGraph) return null;
+  if (event.metaKey || (event.altKey && !altGraph)) return null;
+  const composing = composingKey(event) || event.key === "Process" || event.key === "Dead";
+  if (event.isTrusted && (composing || event.key.length === 1)) return "browser";
+  return !composing && event.key.length === 1 ? "seed" : null;
 }
 
 export type TableIntent =
@@ -138,7 +172,8 @@ export type TableFormat = "bold" | "italic" | "strike";
 /// `null` quando il tasto non è della Tabella.
 export function sheetIntent(event: KeyLike): TableIntent | null {
   const mod = event.ctrlKey || event.metaKey;
-  const { key, shiftKey: extend } = event;
+  const key = namedKey(event);
+  const extend = event.shiftKey;
   const lower = key.toLowerCase();
   const whole = wholeKey(event);
   if (whole) return { kind: "whole", which: whole };
@@ -167,6 +202,7 @@ export function sheetIntent(event: KeyLike): TableIntent | null {
     // Ctrl+C, X e V diventano gli eventi degli appunti.
     return null;
   }
+  if (mod || event.altKey) return null;
   switch (key) {
     case "ArrowUp": return { kind: "move", rows: -1, columns: 0, extend };
     case "ArrowDown": return { kind: "move", rows: 1, columns: 0, extend };
@@ -187,7 +223,7 @@ export function sheetIntent(event: KeyLike): TableIntent | null {
     case "ContextMenu": return { kind: "menu" };
     case "F10": return extend ? { kind: "menu" } : null;
     default:
-      if (key.length === 1 && !event.altKey) return { kind: "type", text: key };
+      if (key.length === 1) return { kind: "type", text: key };
       return null;
   }
 }
@@ -208,13 +244,14 @@ export type EditingIntent =
 /// Markdown (`<br>`).
 export function editingIntent(event: KeyLike, mode: "replace" | "edit"): EditingIntent | null {
   const mod = event.ctrlKey || event.metaKey;
-  const lower = event.key.toLowerCase();
+  const key = namedKey(event);
+  const lower = key.toLowerCase();
   if (todayKey(event)) return { kind: "today" };
   if (mod && !event.shiftKey && (lower === "b" || lower === "i")) return { kind: "format", which: lower === "b" ? "bold" : "italic" };
   // Alt con una freccia resta del campo, come ogni tasto che la cella non
   // usa: non conferma, non esce e non sposta righe o colonne.
-  if (event.altKey && event.key.startsWith("Arrow")) return null;
-  switch (event.key) {
+  if (event.altKey && key.startsWith("Arrow")) return null;
+  switch (key) {
     case "Enter": return { kind: "commit", rows: event.shiftKey ? -1 : 1, columns: 0 };
     case "Tab": return { kind: "commit-tab", step: event.shiftKey ? -1 : 1 };
     case "Escape": return { kind: "cancel" };
@@ -222,7 +259,7 @@ export function editingIntent(event: KeyLike, mode: "replace" | "edit"): Editing
     case "ArrowDown": return { kind: "commit", rows: 1, columns: 0 };
     case "ArrowLeft":
     case "ArrowRight":
-      return mode === "replace" ? { kind: "commit", rows: 0, columns: event.key === "ArrowLeft" ? -1 : 1 } : null;
+      return mode === "replace" ? { kind: "commit", rows: 0, columns: key === "ArrowLeft" ? -1 : 1 } : null;
     default: return null;
   }
 }
@@ -266,17 +303,18 @@ export function documentIntent(
     if (shift) return { kind: "shift-lines", ...shift };
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
-  if (event.key === "Escape") return { kind: "leave" };
-  if (event.key === "Tab") return { kind: "tab", step: event.shiftKey ? -1 : 1 };
-  if (event.key === "Enter" && table.cells) return { kind: "enter", step: event.shiftKey ? -1 : 1 };
-  const step = ARROWS[event.key];
+  const key = namedKey(event);
+  if (key === "Escape") return { kind: "leave" };
+  if (key === "Tab") return { kind: "tab", step: event.shiftKey ? -1 : 1 };
+  if (key === "Enter" && table.cells) return { kind: "enter", step: event.shiftKey ? -1 : 1 };
+  const step = ARROWS[key];
   if (!step) return null;
   if (table.adding && !event.shiftKey) return { kind: "move", rows: step[0], columns: step[1], extend: false };
   if (!event.shiftKey) return null;
-  if ((event.key === "ArrowRight" || event.key === "ArrowDown") && atEdge.end) {
+  if ((key === "ArrowRight" || key === "ArrowDown") && atEdge.end) {
     return { kind: "move", rows: step[0], columns: step[1], extend: true };
   }
-  if ((event.key === "ArrowLeft" || event.key === "ArrowUp") && atEdge.start) {
+  if ((key === "ArrowLeft" || key === "ArrowUp") && atEdge.start) {
     return { kind: "move", rows: step[0], columns: step[1], extend: true };
   }
   return null;
