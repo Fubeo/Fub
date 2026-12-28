@@ -407,3 +407,17 @@ describe("il clic sulla pagina", () => {
     expect(target.opened).toHaveLength(2);
   });
 });
+
+it("due immagini senza testo alternativo si distinguono dal file", () => {
+  const page = document.createElement("article");
+  page.className = "print-page";
+  page.innerHTML = '<div class="print-body"><p><img alt="" src="a.png"></p><p><img alt="" src="b.png"></p></div>';
+  document.body.append(page);
+  const exclusions = new BlockExclusions();
+  const second = exclusions.describe(page, page.querySelectorAll("p")[1]!)!;
+  exclusions.add(second.ref, second.id);
+  page.querySelector("p")!.remove();
+  // Tolta la prima immagine, la seconda è ancora quella lasciata fuori.
+  expect(exclusions.resolve(page)).toEqual({ changed: true, lost: [] });
+  expect(exclusions.ids).toEqual(["blocco:0"]);
+});
