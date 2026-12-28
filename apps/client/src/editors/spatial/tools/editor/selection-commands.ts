@@ -49,6 +49,10 @@ export interface SelectionCommandsContext {
   /// Quanti oggetti «Sblocca tutto» e «Mostra tutto» troverebbero adesso; zero
   /// se il disegno non si cambia (il «+» mostra le sue azioni solo se ce ne sono).
   flaggedCounts: () => { readonly locked: number; readonly hidden: number };
+  /// Prepara ciò che le proprietà chiedono di tutto il disegno: i conti di
+  /// `flaggedCounts` e i vicini della scelta. Vero se era già pronto, o se
+  /// adesso non serve a nessuno.
+  warmProperties: () => boolean;
   toggleRow: (key: string, flag: Flag) => void;
   selectionItems: () => MenuItem[];
   /// Le stesse voci divise per il posto dove abitano, coi nomi delle sezioni:
@@ -86,6 +90,16 @@ export function installSelectionCommands(ctx: EditorContext): void {
       flagCounts.set(index, counts);
     }
     return counts;
+  };
+  ctx.warmProperties = (): boolean => {
+    const model = ctx.engine.model;
+    if (model === null || ctx.panel.element.hidden || !has("selection") || !editable()) return true;
+    const index = currentIndex();
+    if (flagCounts.has(index)) return true;
+    countFlagged(model);
+    const first = selectedUnits()[0];
+    if (first !== undefined) index.siblings(first);
+    return false;
   };
   // --- La selezione avanzata -------------------------------------------------
 
