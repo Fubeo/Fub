@@ -245,6 +245,10 @@ fn le_formule_condivise_si_spostano_come_in_excel() {
     );
     assert_eq!(shift_formula("LOG10(A1)", 1, 0), "LOG10(A2)");
     assert_eq!(
+        shift_formula("Tabella1[Col'[1]+A1", 0, 1),
+        "Tabella1[Col'[1]+B1"
+    );
+    assert_eq!(
         shift_formula("Tabella1[Colonna1]+A1", 0, 1),
         "Tabella1[Colonna1]+B1"
     );

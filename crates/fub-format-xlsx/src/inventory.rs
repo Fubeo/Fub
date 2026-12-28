@@ -391,6 +391,12 @@ pub(crate) fn shift_formula(formula: &str, rows: i64, cols: i64) -> String {
             while i < chars.len() {
                 out.push(chars[i]);
                 match chars[i] {
+                    // L'apice toglie il senso al carattere che segue: una
+                    // colonna può chiamarsi `Col[1`.
+                    '\'' if i + 1 < chars.len() => {
+                        i += 1;
+                        out.push(chars[i]);
+                    }
                     '[' => depth += 1,
                     ']' => {
                         depth -= 1;
