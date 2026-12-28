@@ -141,6 +141,34 @@ function paragraphLine(line: Line | undefined): boolean {
     && !/^ {0,3}>/.test(line.text) && !LIST_ITEM.test(line.text);
 }
 
+/// La colonna del testo di una voce d'elenco.
+function itemColumn(line: Line): number {
+  return /^\s*(?:[-+*]|\d{1,9}[.)])\s*/.exec(line.text)![0].length;
+}
+
+function indentOf(line: Line): number {
+  return line.text.length - line.text.trimStart().length;
+}
+
+/// Il paragrafo che comincia a `first` sta in una voce d'elenco o in una
+/// citazione: ne è la riga di seguito, o un paragrafo rientrato sotto la voce.
+/// I trattini sotto di lui, fuori dal contenitore, sono un filetto.
+function insideContainer(lines: readonly Line[], first: number, floor: number): boolean {
+  const above = lines[first - 1];
+  if (first - 1 <= floor || !above || above.code) return false;
+  if (!blank(above)) return /^ {0,3}>/.test(above.text) || LIST_ITEM.test(above.text);
+  const indent = indentOf(lines[first]!);
+  if (indent < 2) return false;
+  for (let n = first - 1; n > floor; n--) {
+    const line = lines[n]!;
+    if (blank(line)) continue;
+    if (LIST_ITEM.test(line.text) && indent >= itemColumn(line)) return true;
+    // Una riga meno rientrata chiude l'elenco che ci fosse sopra.
+    if (indentOf(line) < indent) return false;
+  }
+  return false;
+}
+
 function headingsOf(lines: readonly Line[]): Heading[] {
   const out: Heading[] = [];
   for (let n = 0; n < lines.length; n++) {
@@ -155,6 +183,7 @@ function headingsOf(lines: readonly Line[]): Heading[] {
     if (line.code || n - 1 <= closed || !SETEXT.test(line.text) || !paragraphLine(lines[n - 1])) continue;
     let first = n - 1;
     while (first - 1 > closed && paragraphLine(lines[first - 1])) first--;
+    if (insideContainer(lines, first, closed)) continue;
     const text = lines.slice(first, n).map((l) => l.text.trim()).join(" ");
     out.push({ line: first, last: n, level: line.text.trim().startsWith("=") ? 1 : 2, text });
   }
