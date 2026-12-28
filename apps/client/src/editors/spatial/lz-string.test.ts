@@ -34,6 +34,13 @@ describe("lz-string", () => {
     expect(lzStringCodec.decompress("AAAA")).toBeNull();
   });
 
+  it("un testo che aperto supera il tetto non si legge", () => {
+    const data = lzCompressToBase64("a".repeat(100_000));
+    expect(data.length).toBeLessThan(2_000);
+    expect(lzDecompressFromBase64(data, 100_000)).toHaveLength(100_000);
+    expect(lzDecompressFromBase64(data, 99_999)).toBeNull();
+  });
+
   it("apre e riscrive un disegno compresso, a righe di 256 caratteri", () => {
     const scene = { type: "excalidraw", version: 2, elements: Array.from({ length: 80 }, (_, i) => ({ id: `e${i}`, type: "rectangle", x: i * 3, y: i * 7 })) };
     const data = lzCompressToBase64(JSON.stringify(scene, null, "\t"));
