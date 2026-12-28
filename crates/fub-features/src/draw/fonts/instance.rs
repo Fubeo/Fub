@@ -99,7 +99,7 @@ pub(crate) fn instance(
         out.add_raw(Tag::new(b"hmtx"), outlines.hmtx);
         out.add_raw(Tag::new(b"maxp"), outlines.maxp);
     } else if !default && has(b"HVAR") {
-        let (hmtx, advance_max, long_metrics) = readvance(&font, coords)?;
+        let (hmtx, advance_max, long_metrics) = readvance(&font, &location)?;
         put_u16(&mut hhea, 10, advance_max);
         put_u16(&mut hhea, 34, long_metrics);
         out.add_raw(Tag::new(b"hmtx"), hmtx);
@@ -120,7 +120,12 @@ pub(crate) fn instance(
                 };
                 let delta = round(delta.to_f64());
                 if delta != 0 {
-                    add_i16(target, *offset, delta);
+                    // `hcla` e `hcld` (usWinAscent, usWinDescent) sono senza segno.
+                    if matches!(*tag, b"hcla" | b"hcld") {
+                        add_u16(target, *offset, delta);
+                    } else {
+                        add_i16(target, *offset, delta);
+                    }
                 }
             }
         }
@@ -141,7 +146,11 @@ pub(crate) fn instance(
         if let Some(selection) = get_u16(os2, 62) {
             let mut selection = selection;
             let italic = ital.map_or(selection & 1 != 0, |value| value >= 0.5);
-            let oblique = slnt.is_some_and(|value| value != 0.0) && !italic;
+            // Senza un asse che lo dica, resta l'obliquo che il file dichiara.
+            let oblique = match slnt {
+                Some(value) => value != 0.0 && !italic,
+                None => ital.is_none() && selection & 1 << 9 != 0,
+            };
             let bold = get_u16(os2, 4).is_some_and(|class| class >= 700);
             selection &= !(1 | 1 << 5 | 1 << 6 | 1 << 9);
             if italic {
@@ -454,6 +463,14 @@ fn add_i16(bytes: &mut [u8], at: usize, delta: i32) {
     }
 }
 
+/// Come [`add_i16`], per un campo senza segno.
+pub(super) fn add_u16(bytes: &mut [u8], at: usize, delta: i32) {
+    if let Some(value) = get_u16(bytes, at) {
+        let value = i32::from(value) + delta;
+        put_u16(bytes, at, value.clamp(0, i32::from(u16::MAX)) as u16);
+    }
+}
+
 /// Dove sta una metrica di `MVAR`.
 #[derive(Clone, Copy)]
 enum Metrics {
@@ -544,7 +561,8 @@ fn redraw_outlines(font: &FontRef, location: &Location) -> Result<Outlines, Font
             SimpleGlyph::from_bezpath(&path).map_err(|error| damaged(format_args!("{error:?}")))?;
         let b = glyph.bbox;
         bbox = Some(bbox.map_or(b, |each| each.union(b)));
-        max_points = max_points.max(glyph.contours.iter().map(|c| c.len() as u16).sum());
+        let points: usize = glyph.contours.iter().map(|c| c.len()).sum();
+        max_points = max_points.max(u16::try_from(points).unwrap_or(u16::MAX));
         max_contours = max_contours.max(glyph.contours.len() as u16);
         let lsb = b.x_min;
         let extent = i32::from(lsb) + i32::from(b.x_max) - i32::from(b.x_min);
@@ -649,19 +667,15 @@ impl<'a> Advances<'a> {
 
 /// `hmtx` con le larghezze di un punto e i margini sinistri di sempre, per un
 /// carattere i cui contorni non variano ma le larghezze sì.
-fn readvance(font: &FontRef, coords: &[F2Dot14]) -> Result<(Vec<u8>, u16, u16), FontError> {
+fn readvance(font: &FontRef, location: &Location) -> Result<(Vec<u8>, u16, u16), FontError> {
     let count = font.maxp().map_err(damaged)?.num_glyphs();
     let hmtx = font.hmtx().map_err(damaged)?;
-    let hvar = font.hvar().map_err(damaged)?;
+    font.hvar().map_err(damaged)?;
+    let advances = Advances::new(font, location);
     let metrics: Vec<(u16, i16)> = (0..count)
         .map(|gid| {
             let id = GlyphId::new(u32::from(gid));
-            let base = f64::from(hmtx.advance(id).unwrap_or(0));
-            let delta = hvar
-                .advance_width_delta(id, coords)
-                .map_or(0.0, |delta| delta.to_f64());
-            let advance = round(base + delta).clamp(0, i32::from(u16::MAX)) as u16;
-            (advance, hmtx.side_bearing(id).unwrap_or(0))
+            (advances.get(id), hmtx.side_bearing(id).unwrap_or(0))
         })
         .collect();
     write_hmtx(&metrics)
