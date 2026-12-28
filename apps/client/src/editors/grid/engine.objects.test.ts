@@ -118,10 +118,21 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
-<<<<<<< 549c3c463bf9504b7edafe92e631187644529006
   it("un oggetto che il motore ha lasciato dov'era non resta fermo dove lo si era mostrato", async () => {
     const grid = workbookHost();
-=======
+    const { engine, host, viewport } = await workbookMounted(grid);
+    await widened(viewport);
+    const key = (init: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    key({ key: "5", code: "Digit5", ctrlKey: true, altKey: true });
+    const before = objectAt(host, "image:1")!.style.left;
+    key({ key: "ArrowRight", shiftKey: true });
+    expect(objectAt(host, "image:1")!.style.left).not.toBe(before);
+    await settle();
+    expect(grid.given.map((request) => request.command.id)).toEqual(["object.move"]);
+    expect(objectAt(host, "image:1")!.style.left).toBe(before);
+    engine.destroy();
+  });
+
   it("un oggetto già al bordo, spinto ancora fuori, segue poi lo zoom del foglio", async () => {
     // L'immagine sta nell'angolo del foglio: la freccia a sinistra non la
     // sposta, e il file resta com'è.
@@ -130,19 +141,10 @@ describe("GridEngine con una cartella di Excel", () => {
         window.objects = window.objects.map((object) => (object.kind === "image" ? { ...object, row: 1, column: 0, dx: 0, dy: 0 } : object));
       },
     });
->>>>>>> origin/fix/fogli-oggetto-al-bordo
     const { engine, host, viewport } = await workbookMounted(grid);
     await widened(viewport);
     const key = (init: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
     key({ key: "5", code: "Digit5", ctrlKey: true, altKey: true });
-<<<<<<< 549c3c463bf9504b7edafe92e631187644529006
-    const before = objectAt(host, "image:1")!.style.left;
-    key({ key: "ArrowRight", shiftKey: true });
-    expect(objectAt(host, "image:1")!.style.left).not.toBe(before);
-    await settle();
-    expect(grid.given.map((request) => request.command.id)).toEqual(["object.move"]);
-    expect(objectAt(host, "image:1")!.style.left).toBe(before);
-=======
     expect(engine.selectedObject()?.kind).toBe("image");
     const width = () => parseFloat(objectAt(host, "image:1")!.style.width);
     const before = width();
@@ -151,7 +153,6 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(grid.given.map((request) => request.command.id)).toEqual(["object.move"]);
     engine.previewZoom(200);
     expect(width()).toBeCloseTo(before * 2, 1);
->>>>>>> origin/fix/fogli-oggetto-al-bordo
     engine.destroy();
   });
 
