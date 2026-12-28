@@ -1079,8 +1079,9 @@ class PackageSession<E extends PackageEngine> {
     if (dirty && !own) this.#state.result = "fallito";
     this.#tell({ kind: "gone" });
     this.#changed();
-    if (own || drafted || !dirty) return { kind: "removed", dirty };
-    return this.#lastDraft().then((whole) => ({ kind: "removed", dirty, ...(whole ? {} : { lost: true }) }));
+    if (own || !dirty) return { kind: "removed", dirty };
+    if (drafted) return { kind: "removed", dirty, package: true };
+    return this.#lastDraft().then((whole) => ({ kind: "removed", dirty, package: true, ...(whole ? {} : { lost: true }) }));
   }
 
   /// La bozza del file sparito, coi comandi già dati: `true` se ha tutto. Dopo un
@@ -1202,6 +1203,17 @@ class PackageSession<E extends PackageEngine> {
   }
 }
 
+/** Scrive un documento nuovo sotto una chiave sua, senza aprirne la sessione: un nome già preso si rifiuta. */
+export async function createPackage(
+  port: Pick<DocumentPackagePort, "writePackage">,
+  id: string,
+  bytes: Uint8Array,
+  vault: string | null | undefined,
+  openKey: () => string = newOpenKey,
+): Promise<void> {
+  await port.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open: openKey(), create: true }, bytes);
+}
+
 /// Il registro delle sessioni del pacchetto, per id del documento. È il
 /// `PackageCompanion` che la collezione delle sessioni interroga.
 export class PackageSessions<E extends PackageEngine> implements PackageCompanion {
@@ -1260,9 +1272,7 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
 
   /** Un documento nuovo del vault coi byte di un pacchetto (la copia `.docx` di un formato di prima), sotto una chiave sua. */
   async createCopy(id: string, bytes: Uint8Array): Promise<void> {
-    const vault = this.#deps.vault();
-    const open = (this.#deps.openKey ?? newOpenKey)();
-    await this.#deps.port.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open, create: true }, bytes);
+    await createPackage(this.#deps.port, id, bytes, this.#deps.vault(), this.#deps.openKey);
   }
 
   has(id: string): boolean {
