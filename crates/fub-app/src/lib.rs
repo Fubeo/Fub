@@ -70,6 +70,8 @@ mod riga_di_comando;
 /// I segnali di uscita del sistema passano dalla chiusura della finestra.
 #[cfg(target_os = "linux")]
 mod segnali;
+#[cfg(target_os = "linux")]
+mod simboli;
 mod support;
 mod tree_access;
 mod web_viewer;
