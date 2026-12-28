@@ -41,6 +41,15 @@ interface Risposta {
   readonly colore: string;
 }
 
+/// I nomi che «Togli i non usati» può eliminare. Il comando elimina per nome: un
+/// nome che porta anche un campione usato resta, o si staccherebbe quello dagli
+/// oggetti che lo usano.
+function nomiDaTogliere(elenco: readonly CampioneDocumento[], nonUsati: readonly string[]): string[] {
+  const liberi = new Set(nonUsati);
+  const usati = new Set(elenco.filter((campione) => !liberi.has(campione.id)).map((campione) => campione.name));
+  return [...new Set(elenco.map((campione) => campione.name))].filter((nome) => !usati.has(nome));
+}
+
 /// La finestra «Nuovo campione» o «Opzioni del campione»: il nome e il colore, col selettore del kit.
 /// Un nome vuoto, o già di un altro campione, tiene aperta la finestra e dice che cosa fare.
 export function finestraCampione(opzioni: {
@@ -308,8 +317,7 @@ export function sezioneCampioni(
         esegui("swatch.addUsedColors", ultimo !== null && ultimo.sel.numero > 0 ? { selection: true } : {});
       }),
       togli: bottone("draw.resources.swatches.togli", "draw.resources.swatches.togli.nota", () => {
-        const ids = new Set(ultimo?.campioni?.nonUsati() ?? []);
-        const nomi = elenco.filter((campione) => ids.has(campione.id)).map((campione) => campione.name);
+        const nomi = nomiDaTogliere(elenco, ultimo?.campioni?.nonUsati() ?? []);
         if (nomi.length > 0) esegui("swatch.delete", { names: nomi });
       }),
     };
@@ -338,7 +346,7 @@ export function sezioneCampioni(
     if (campioneScelto() === undefined) scelto = null;
     p.nota.textContent = elenco.length === 0 ? t("draw.resources.swatches.none") : t("draw.resources.count", { count: elenco.length });
     // «Togli i non usati» si spegne se ogni campione è usato: lo dice il suggerimento.
-    const nonUsati = elenco.length === 0 ? 0 : (contesto.campioni?.nonUsati().length ?? 0);
+    const nonUsati = elenco.length === 0 ? 0 : nomiDaTogliere(elenco, contesto.campioni?.nonUsati() ?? []).length;
     p.togli.disabled = nonUsati === 0;
     p.togli.title = nonUsati === 0 && elenco.length > 0 ? t("draw.resources.swatches.togli.nessuno") : t("draw.resources.swatches.togli.nota");
     segna(p);

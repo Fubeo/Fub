@@ -194,7 +194,8 @@ griglia scorre dentro la scheda.
 - **Aggiungi i colori usati** fa un campione per ogni colore degli oggetti
   scelti, o di tutto il disegno senza niente di scelto.
 - **Togli i non usati** elimina in un passo i campioni che nessun oggetto,
-  gruppo o altra risorsa usa; spento se sono usati tutti.
+  gruppo o altra risorsa usa; spento se sono usati tutti. Un campione che ha lo
+  stesso nome di uno usato resta.
 - **Librerie di campioni**: la finestra «Librerie di campioni» (Ctrl+/) elenca
   le librerie di base, mostra i campioni di quella scelta, col nome e il colore,
   e **Aggiungi tutti** o **Aggiungi quelli scelti** li copia nel disegno, come
