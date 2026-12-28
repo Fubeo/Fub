@@ -621,6 +621,9 @@ export function setReadOnlyForDocument(doc: string, readOnly: boolean): void {
 
 function lockForDocument(doc: string, readOnly: boolean): void {
   for (const paneId of panesWithDoc(doc)) {
+    // La superficie del riquadro è della scheda in vista: con `doc` in una
+    // scheda dietro, fermarla (o liberarla) toccherebbe un altro documento.
+    if (activeDoc(paneId) !== doc) continue;
     panes.get(paneId)?.surface?.setReadOnly?.(readOnly || closeDraining || lendHeld(doc));
   }
   cardEditors.refreshReadOnly();
