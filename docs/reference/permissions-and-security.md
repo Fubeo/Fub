@@ -80,7 +80,7 @@ suo posto, legge `.fub-demo.json` da quella cartella aperta e la svuota
 attraverso lo stesso handle; poi toglie per nome la radice rimasta vuota. Una
 cartella messa al posto della demo dopo il controllo non si svuota, e la
 rimozione finale la rifiuta perché non è vuota. Il marcatore si toglie per
-ultimo: un azzeramento fermato a metà lascia una demo che il prossimo finisce.
+ultimo, e una cartella vuota o col solo marcatore a metà si riprende (`own_demo_root`).
 Su Windows cap-std (cap-primitives 4.0.3) fa rename, `remove_file` e
 `remove_dir_all` ricostruendo il percorso dall'handle aperto: qui e
 nell'export in una cartella resta una finestra stretta fino all'operazione.
@@ -147,8 +147,8 @@ una cartella in sviluppo, solo in modalità sviluppatore e con la cartella scelt
 nella finestra nativa: permesso, porte, sostituzione di un id installato e tema
 collegato in [Temi da una cartella](theme-folder-security.md).
 
-Il client rivalida fogli, skin, asset, ruoli e contrasto prima del mount (non
-un bundle uguale per contenuto, mai per id, a quello montato: `MountedBundle`).
+Il client rivalida fogli, skin, asset, ruoli e contrasto, anche in ogni `@media`,
+prima del mount (non un bundle uguale per contenuto, mai per id: `MountedBundle`).
 Una preview non cambia la scelta persistente: annullarla o chiuderla rimonta il
 tema autorevole; un bundle illeggibile o rifiutato non si monta a metà.
 
@@ -294,13 +294,13 @@ label. Nega le nuove finestre e i download.
   credenziali nell'URL, e mai `javascript:`, `data:`, `file:`, `blob:` o gli
   schemi delle risorse del vault. La stessa regola vale per ogni navigazione
   della pagina.
-- **Siti approvati.** Un host si apre soltanto se sta in `viewer.hosts`, una
-  lista di macchina. La shell lo aggiunge dopo il sì dell'utente a una
-  conferma, e le impostazioni lo mostrano e lo tolgono. Un sottodominio è un
-  sito a parte.
-- **Navigazione fermata.** Una pagina che porta su un sito non approvato viene
-  fermata. La finestra principale riceve l'evento `fub://viewer` e chiede di
-  nuovo; un sito rifiutato non si richiede nella stessa sessione.
+- **Siti approvati.** Si apre solo un host in `viewer.hosts` (lista di macchina): la shell lo aggiunge
+  dopo il sì dell'utente e le impostazioni lo mostrano e tolgono. Si confronta nella forma canonica del
+  parser URL (minuscole, accenti in punycode), come la finestra nativa: `https://città.example` si salva
+  come `xn--citt-3na.example` e un sito con accenti approvato si apre. Un sottodominio è un sito a parte.
+- **Navigazione fermata.** Una pagina che porta su un sito non approvato viene fermata. La finestra
+  principale riceve l'evento `fub://viewer` e chiede; un sito rifiutato non si richiede solo finché
+  la pagina mostrata continua a rimandarci, poi si richiede se il visore cambia pagina o si chiude.
 - **Barra.** Indirizzo, indietro, avanti, ricarica, porta davanti e chiudi
   stanno nella finestra principale e arrivano al visore con `viewer_control`.
   Quel comando esegue soltanto tre script scritti nel codice nativo.

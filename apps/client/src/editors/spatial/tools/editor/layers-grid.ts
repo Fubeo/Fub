@@ -89,6 +89,11 @@ export interface LayersGridContext {
   pageItems: () => MenuItem[];
 }
 
+/// I livelli che contengono ciò che sta in `path`, dal più esterno.
+export function layersAround<T extends { readonly path: readonly number[] }>(layers: readonly T[], path: readonly number[]): T[] {
+  return layers.filter((layer) => layer.path.length < path.length && layer.path.every((step, at) => step === path[at])).sort((a, b) => a.path.length - b.path.length);
+}
+
 /// Monta i livelli, la griglia e la pagina.
 export function installLayersGrid(ctx: EditorContext): void {
   const {
@@ -230,8 +235,11 @@ export function installLayersGrid(ctx: EditorContext): void {
   function chooseLayer(layer: LayerInfo): void {
     if (!has("layers")) return;
     choose(layer);
-    const name = layerTitle(layer);
-    const refusal = layerRefusal(layer);
+    // Di un sottolivello diventa corrente il livello che lo contiene: si dice
+    // quello, perché è lì che si disegna.
+    const now = currentLayer() ?? layer;
+    const name = layerTitle(now);
+    const refusal = layerRefusal(now);
     announce(refusal === null ? t("draw.layer.chosen", { name }) : `${t("draw.layer.chosen", { name })} ${t(refusal, { name })}`);
   }
 
@@ -438,7 +446,10 @@ export function installLayersGrid(ctx: EditorContext): void {
     if (group !== null) {
       const clips = plainAttributes(group.node).has("clip-path");
       const empty = !clips && group.node.kind === "container" && elementChildren(group.node).length === 0;
-      const off = frozen ?? (empty ? "draw.livelli.ritaglioGruppo.vuoto" : null);
+      // Il gruppo può stare in un livello che non è quello corrente: conta il
+      // blocco dei livelli che lo contengono.
+      const still = layersAround(currentIndex().layers, group.path).map(layerFrozen).find((why) => why !== null) ?? null;
+      const off = still ?? (empty ? "draw.livelli.ritaglioGruppo.vuoto" : null);
       return {
         label: t(clips ? "draw.livelli.ritaglioGruppo.rilascia" : "draw.livelli.ritaglioGruppo.crea"),
         ...(off === null ? {} : { disabled: true, description: t(off) }),

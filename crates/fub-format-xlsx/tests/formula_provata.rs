@@ -4,8 +4,9 @@
 
 use crate::common;
 
-use common::{command, give, one_sheet, open};
-use fub_abi::{GridJournal, PluginError};
+use common::{command, give, one_sheet, open, value};
+use fub_abi::{GridBytesProvider, GridJournal, PluginError};
+use gridcraft_core::Value as Valore;
 use serde_json::{json, Value};
 
 const BODY: &str = r#"<dimension ref="A1:A2"/><sheetData><row r="1"><c r="A1"><v>2</v></c></row><row r="2"><c r="A2"><v>3</v></c></row></sheetData>"#;
@@ -50,4 +51,27 @@ fn una_formula_sbagliata_si_rifiuta_una_funzione_ignota_no() {
     }
     let ignota = prova("=NONESISTE(1)").unwrap().to_string();
     assert!(ignota.contains("#NAME?"), "{ignota}");
+}
+
+/// Una formula che il motore non sa calcolare tiene il valore del file quando
+/// il comando non la riguarda (una riga inserita sotto), e chi la legge legge
+/// quel valore: riscritta, la cartella non ha `#NAME?` al suo posto.
+#[test]
+fn una_riga_inserita_altrove_non_toglie_i_valori_che_il_motore_non_sa_calcolare() {
+    const IGNOTE: &str = r#"<dimension ref="A1:D9"/><sheetData><row r="1"><c r="A1"><v>2</v></c><c r="B1"><f>NONESISTE(A1)</f><v>1234</v></c><c r="C1"><f>B1+1</f><v>1235</v></c><c r="D1"><f>IFERROR(NONESISTE(A1),0)</f><v>77</v></c></row><row r="9"><c r="A9"><v>3</v></c></row></sheetData>"#;
+    let bytes = one_sheet(IGNOTE);
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let inserted = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command("home.insertRows", "{}", "A5"),
+    )
+    .unwrap();
+    let written = provider
+        .bytes_to_write(&session.instance, inserted.commit.revision)
+        .unwrap();
+    for (at, number) in [("B1", 1234.0), ("C1", 1235.0), ("D1", 77.0), ("A10", 3.0)] {
+        assert_eq!(value(&written, 0, at), Valore::Number(number), "{at}");
+    }
 }

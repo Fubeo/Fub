@@ -1,0 +1,293 @@
+//! Il testo che entra è tutto quello che il file di partenza dice: un XML con
+//! le entità, un OPML con le sue note, una nota di Tomboy, un TextBundle con
+//! gli allegati rinominati, uno ZIP coi nomi di Windows.
+
+use fub_abi::traits::VaultRead;
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
+use fub_importers::common::yaml_scalar;
+use fub_importers::textpack::TextpackImport;
+use fub_importers::{ArchiveImport, GenericXmlImport, TomboyImport};
+use fub_sdk::testing::MemoryHost;
+
+fn run(
+    importer: &mut dyn ImportProvider,
+    host: &mut MemoryHost,
+    name: &str,
+    bytes: &[u8],
+) -> ImportReport {
+    let source = ImportSource::from_bytes(name, bytes);
+    importer
+        .import(&source, &ImportRequest::apply(), host)
+        .unwrap()
+}
+
+/// L'unica nota scritta da un import, col suo rapporto.
+fn note(importer: &mut dyn ImportProvider, name: &str, bytes: &[u8]) -> (String, ImportReport) {
+    let mut host = MemoryHost::new();
+    let report = run(importer, &mut host, name, bytes);
+    let text = host.read_document(&report.documents[0].doc).unwrap();
+    (text, report)
+}
+
+fn crc(bytes: &[u8]) -> u32 {
+    let mut crc = flate2::Crc::new();
+    crc.update(bytes);
+    crc.sum()
+}
+
+/// Uno ZIP senza compressione: nome in byte, campo esteso e contenuto.
+fn zip(entries: &[(&[u8], &[u8], &[u8])], comment: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut directory = Vec::new();
+    for (name, extra, body) in entries {
+        let offset = out.len() as u32;
+        let mut fields = vec![0; 8]; // flag, metodo, ora, data
+        for value in [crc(body), body.len() as u32, body.len() as u32] {
+            fields.extend_from_slice(&value.to_le_bytes());
+        }
+        fields.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        out.extend_from_slice(b"PK\x03\x04\x14\0");
+        out.extend_from_slice(&fields);
+        out.extend_from_slice(&[0; 2]);
+        out.extend_from_slice(name);
+        out.extend_from_slice(body);
+        directory.extend_from_slice(b"PK\x01\x02\x14\0\x14\0");
+        directory.extend_from_slice(&fields);
+        directory.extend_from_slice(&(extra.len() as u16).to_le_bytes());
+        directory.extend_from_slice(&[0; 10]); // commento, disco, attributi
+        directory.extend_from_slice(&offset.to_le_bytes());
+        directory.extend_from_slice(name);
+        directory.extend_from_slice(extra);
+    }
+    let start = out.len() as u32;
+    out.extend_from_slice(&directory);
+    out.extend_from_slice(b"PK\x05\x06\0\0\0\0");
+    for _ in 0..2 {
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    }
+    out.extend_from_slice(&(directory.len() as u32).to_le_bytes());
+    out.extend_from_slice(&start.to_le_bytes());
+    out.extend_from_slice(&(comment.len() as u16).to_le_bytes());
+    out.extend_from_slice(comment);
+    out
+}
+
+#[test]
+fn un_testo_con_le_entita_resta_una_riga() {
+    let xml = "<catalogo><ditta>Rossi &amp; Bianchi &lt;srl&gt; <![CDATA[& figli]]></ditta>\
+               <v>prima<i>dentro</i>dopo</v></catalogo>";
+    let (text, _) = note(&mut GenericXmlImport, "ditte.xml", xml.as_bytes());
+    assert!(
+        text.contains("- `catalogo/ditta`: Rossi & Bianchi <srl> & figli\n"),
+        "{text}"
+    );
+    assert_eq!(text.matches("catalogo/ditta").count(), 1, "{text}");
+    for line in [
+        "`catalogo/v`: prima\n",
+        "`catalogo/v/i`: dentro\n",
+        "`catalogo/v`: dopo",
+    ] {
+        assert!(text.contains(line), "{line} in {text}");
+    }
+}
+
+#[test]
+fn un_xml_che_contiene_un_outline_non_e_un_opml() {
+    let xml =
+        "<libro><titolo>Atlante</titolo><outline text=\"Indice\"/><nota>Da tenere</nota></libro>";
+    let (text, _) = note(&mut GenericXmlImport, "libro.xml", xml.as_bytes());
+    assert!(text.contains("- `libro/titolo`: Atlante"), "{text}");
+    assert!(text.contains("- `libro/nota`: Da tenere"), "{text}");
+    assert!(text.contains("- `libro/outline@text`: Indice"), "{text}");
+}
+
+#[test]
+fn un_opml_porta_note_attributi_e_intestazione() {
+    let opml = r#"<?xml version="1.0"?><opml version="2.0"><head>
+<title>Lista &amp; progetti</title><dateCreated>Mon, 01 Jan 2024 10:00:00 GMT</dateCreated>
+<ownerName>Ada</ownerName></head><body>
+<outline text="Casa" _note="Chiamare l'idraulico&#10;entro lunedì" _status="checked">
+<outline text="Notizie [oggi]" title="Il giornale" type="rss" xmlUrl="https://esempio.it/a(b)" description="Quotidiano"/>
+</outline>
+<outline xmlUrl="https://senza.nome/feed"/>
+<outline _note="Solo una nota"/>
+</body></opml>"#;
+    for name in ["lista.opml", "lista.xml"] {
+        let (text, report) = note(&mut GenericXmlImport, name, opml.as_bytes());
+        for part in [
+            "title: Lista & progetti\n",
+            "created: ",
+            "01 Jan 2024 10:00:00 GMT",
+            "# Casa\n\nChiamare l'idraulico\nentro lunedì\n",
+            "- `_status`: checked",
+            "## [Notizie \\[oggi\\]](<https://esempio.it/a(b)>)\n",
+            "- `title`: Il giornale",
+            "- `description`: Quotidiano",
+            "# [https://senza.nome/feed](https://senza.nome/feed)",
+            "Solo una nota",
+        ] {
+            assert!(text.contains(part), "{name}: {part:?} in {text}");
+        }
+        assert!(!text.contains("`type`"), "{text}");
+        assert!(
+            format!("{:?}", report.log).contains("ownerName"),
+            "{:?}",
+            report.log
+        );
+    }
+}
+
+#[test]
+fn una_nota_di_tomboy_tiene_elenchi_collegamenti_e_date() {
+    let xml = r#"<?xml version="1.0"?>
+<note version="0.3" xmlns:link="http://beatniksoftware.com/tomboy/link" xmlns:size="http://beatniksoftware.com/tomboy/size">
+<title>Viaggio</title><text xml:space="preserve"><note-content version="0.1">Viaggio
+Da portare &amp; fare:
+<list><list-item dir="ltr">documenti
+<list><list-item dir="ltr">passaporto</list-item><list-item dir="ltr">visto</list-item></list></list-item><list-item dir="ltr">zaino</list-item></list>
+Vedi <link:url>https://esempio.it/a_b</link:url> e <link:internal>Mappa</link:internal>, <size:large>presto</size:large>.</note-content></text>
+<last-change-date>2024-02-03T04:05:06Z</last-change-date><create-date>2023-01-02T03:04:05Z</create-date>
+<tags><tag>system:notebook:Estate</tag><tag>mare</tag></tags></note>"#;
+    let (text, report) = note(&mut TomboyImport, "viaggio.note", xml.as_bytes());
+    for part in [
+        "2024-02-03T04:05:06Z",
+        "2023-01-02T03:04:05Z",
+        "Da portare & fare:\n\n- documenti\n  - passaporto\n  - visto\n- zaino\n\nVedi <https://esempio.it/a_b> e [[Mappa]], presto.",
+    ] {
+        assert!(text.contains(part), "{part:?} in {text}");
+    }
+    assert!(
+        format!("{:?}", report.log).contains("size:large"),
+        "{:?}",
+        report.log
+    );
+}
+
+#[test]
+fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
+    // `a.png` c'è già nel vault, e il pacchetto porta anche un `a-1.png`.
+    let info = br#"{"version":2,"type":"net.daringfireball.markdown"}"#;
+    let text = "![uno](assets/a.png) ![due](<assets/a-1.png> \"titolo\") \
+                ![tre](assets/con%20spazio.png) <img src=\"assets/a.png\"> \
+                ![quattro](assets/foto(1).png) [altro](altro(2).md \"t\")\n";
+    let pack = zip(
+        &[
+            (b"./Nota.textbundle/info.json", b"", info),
+            (b"./Nota.textbundle/text.md", b"", text.as_bytes()),
+            (b"./Nota.textbundle/assets/a.png", b"", b"primo"),
+            (b"./Nota.textbundle/assets/a-1.png", b"", b"secondo"),
+            (b"./Nota.textbundle/assets/con spazio.png", b"", b"terzo"),
+            (b"./Nota.textbundle/assets/foto(1).png", b"", b"quarto"),
+        ],
+        b"",
+    );
+    let mut host = MemoryHost::new();
+    run(&mut TextpackImport, &mut host, "Nota.textpack", &pack);
+    let report = run(&mut TextpackImport, &mut host, "Nota.textpack", &pack);
+    let doc = &report.documents[0].doc;
+    let out = host.read_document(doc).unwrap();
+    let folder = doc.as_str().rsplit_once('/').map_or("", |(dir, _)| dir);
+    let target = |label: &str| {
+        let from = out.find(&format!("![{label}](")).unwrap() + label.len() + 4;
+        let rest = &out[from..];
+        let path = match rest.strip_prefix('<') {
+            Some(rest) => rest.split('>').next().unwrap(),
+            None => &rest[..rest.find(".png").unwrap() + 4],
+        };
+        let path = path.replace("%20", " ");
+        let id = if folder.is_empty() {
+            path
+        } else {
+            format!("{folder}/{path}")
+        };
+        host.read_document_bytes(&fub_abi::model::DocId::new(id))
+            .unwrap_or_else(|_| panic!("{label} non trovato in {out}"))
+    };
+    assert_eq!(target("uno"), b"primo", "{out}");
+    assert_eq!(target("due"), b"secondo", "{out}");
+    assert_eq!(target("tre"), b"terzo", "{out}");
+    assert_eq!(target("quattro"), b"quarto", "{out}");
+    assert!(out.contains("\"titolo\")"), "{out}");
+    // Un collegamento che non è a un allegato non cambia di una virgola.
+    assert!(out.contains("[altro](altro(2).md \"t\")"), "{out}");
+}
+
+#[test]
+fn i_nomi_di_uno_zip_di_windows_si_leggono() {
+    let raw: &[u8] = b"Attivit\x85.md"; // «Attività» in cp850
+    let real = "Città.md".as_bytes();
+    let mut extra = vec![0x75, 0x70];
+    extra.extend_from_slice(&((5 + real.len()) as u16).to_le_bytes());
+    extra.push(1);
+    extra.extend_from_slice(&crc(b"Citt_.md").to_le_bytes());
+    extra.extend_from_slice(real);
+    // Il campo di un altro nome (la voce è stata rinominata) non vale.
+    let bytes = zip(
+        &[
+            (raw, b"", b"uno"),
+            (b"Citt_.md", &extra, b"due"),
+            (b"Altro.md", &extra, b"tre"),
+        ],
+        b"",
+    );
+    let mut host = MemoryHost::new();
+    let report = run(&mut ArchiveImport, &mut host, "note.zip", &bytes);
+    let names: Vec<String> = report
+        .documents
+        .iter()
+        .map(|document| document.doc.to_string())
+        .collect();
+    for name in ["Attività.md", "Città.md", "Altro.md"] {
+        assert!(
+            names.iter().any(|id| id.ends_with(name)),
+            "{name} in {names:?}"
+        );
+    }
+}
+
+#[test]
+fn la_firma_di_fine_archivio_dentro_il_commento_non_inganna() {
+    let mut comment = b"PK\x05\x06".to_vec();
+    comment.extend_from_slice(&[0; 30]);
+    let bytes = zip(&[(b"Nota.md", b"", b"testo")], &comment);
+    let mut host = MemoryHost::new();
+    let report = run(&mut ArchiveImport, &mut host, "note.zip", &bytes);
+    assert_eq!(report.documents.len(), 1);
+}
+
+/// Un titolo importato si rilegge com'era: YAML non lo taglia a un ` #`, non
+/// lo prende per un elenco e non ne fa un booleano o un numero.
+#[test]
+fn an_imported_title_reads_back_as_it_was() {
+    use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+    for title in [
+        "Riunione #3",
+        "- spesa",
+        "? dubbi",
+        "-",
+        "--- bozza",
+        "no",
+        "True",
+        "0x1F",
+        "2026-05-01",
+        "a\u{85}b",
+        "a\u{2028}b",
+        "a\u{7f}b",
+        // Questi restano nudi.
+        "C# per tutti",
+        "-5 gradi",
+        "Città, e note",
+    ] {
+        let front = format!("---\ntitle: {}\n---\n", yaml_scalar(title));
+        let model = fub_format_markdown::MarkdownProvider
+            .parse(
+                &DocumentSource::Text(front.clone()),
+                &ParseContext::obsidian("Nota.md"),
+            )
+            .unwrap();
+        let read = serde_json::to_value(&model.frontmatter).unwrap();
+        assert_eq!(read["title"], title, "{front}");
+    }
+    assert_eq!(yaml_scalar("C# per tutti"), "C# per tutti");
+    assert_eq!(yaml_scalar("-5 gradi"), "-5 gradi");
+}

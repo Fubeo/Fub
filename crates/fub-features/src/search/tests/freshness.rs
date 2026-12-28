@@ -372,6 +372,79 @@ fn a_missing_manifest_is_not_an_error() {
     assert!(idx.is_empty());
 }
 
+/// Un indice con due note, la seconda cancellata ad app chiusa dopo una
+/// chiusura che ha perso il manifest; `spoil` dice come.
+fn after_a_lost_manifest(spoil: impl FnOnce(&mut MemoryHost)) {
+    let (_g, path) = tmp();
+    let mut host = MemoryHost::new();
+    {
+        let mut idx = open(&path, &mut host);
+        round(&mut idx, &[("a.md", "il gatto"), ("b.md", "il cane")]);
+        idx.flush(&mut host).unwrap();
+    }
+    spoil(&mut host);
+
+    let mut idx = open(&path, &mut host);
+    round(&mut idx, &[("a.md", "il gatto")]);
+    // Una chiusura prima della riconciliazione: il manifest che scrive è di
+    // questa epoca, ma la nota cancellata è ancora nell'indice.
+    idx.flush(&mut host).unwrap();
+    drop(idx);
+
+    let mut idx = open(&path, &mut host);
+    round(&mut idx, &[("a.md", "il gatto")]);
+    assert_eq!(search(&idx, "cane").len(), 1, "it is still in the index");
+    assert!(idx.reconcile(&[DocId::new("a.md")]).is_empty());
+    assert!(
+        search(&idx, "cane").is_empty(),
+        "a note that no longer exists is not a result"
+    );
+    assert_eq!(search(&idx, "gatto").len(), 1);
+    assert_eq!(idx.len(), 1);
+    idx.flush(&mut host).unwrap();
+    assert!(!manifest_of(&host).unaccounted);
+}
+
+#[test]
+fn a_note_deleted_while_closed_leaves_the_results_without_a_manifest() {
+    after_a_lost_manifest(|host| {
+        host.data_write(MANIFEST, b"non sono json").unwrap();
+    });
+}
+
+#[test]
+fn a_note_deleted_while_closed_leaves_the_results_with_a_manifest_of_another_era() {
+    after_a_lost_manifest(|host| {
+        let mut m = manifest_of(host);
+        m.opstamp += 1;
+        put_manifest(host, &m);
+    });
+}
+
+#[test]
+fn a_note_kept_without_being_read_again_can_still_be_removed() {
+    let (_g, path) = tmp();
+    let mut host = MemoryHost::new();
+    {
+        let mut idx = open(&path, &mut host);
+        round(&mut idx, &[("a.md", "il gatto")]);
+        idx.flush(&mut host).unwrap();
+    }
+    host.data_write(MANIFEST, b"non sono json").unwrap();
+
+    // `a.md` esiste ma non si è riuscito a rileggerlo: resta com'era.
+    let mut idx = open(&path, &mut host);
+    assert!(idx.reconcile(&[DocId::new("a.md")]).is_empty());
+    assert_eq!(search(&idx, "gatto").len(), 1);
+    assert!(
+        idx.up_to_date(&[entry("a.md", Some("il gatto"))])
+            .is_empty(),
+        "it asks for the note again"
+    );
+    assert!(idx.on_documents_removed(&[DocId::new("a.md")]).is_empty());
+    assert!(search(&idx, "gatto").is_empty());
+}
+
 #[test]
 fn a_corrupt_index_is_rebuilt_not_diagnosed() {
     let (_g, path) = tmp();
@@ -640,7 +713,7 @@ fn a_deletion_refused_again_is_tried_again() {
     {
         let _writer = idx.writer.lock().unwrap();
         let mut pending = idx.pending.lock().unwrap();
-        assert!(pending.added.contains(&DocId::new("a.md")));
+        assert!(pending.touched.contains(&DocId::new("a.md")));
         // Simula un secondo rifiuto del lotto: la coda si svuota e l'id
         // rientra in `refused` per riprovare la cancellazione.
         let _ = std::mem::take(&mut *pending);
@@ -649,4 +722,27 @@ fn a_deletion_refused_again_is_tried_again() {
 
     idx.flush(&mut host).unwrap();
     assert_eq!(search(&idx, "vecchio").len(), 0);
+}
+
+/// Un file cambiato senza che cambi ciò che si indicizza non muove l'epoca
+/// dell'indice, ma la sua revisione nuova va salvata lo stesso: altrimenti si
+/// rilegge a ogni apertura.
+#[test]
+fn a_new_source_with_the_same_fingerprint_is_saved() {
+    let (_g, path) = tmp();
+    let mut host = MemoryHost::new();
+    {
+        let mut idx = open(&path, &mut host);
+        round(&mut idx, &[("a.md", "il gatto")]);
+        idx.flush(&mut host).unwrap();
+    }
+    let changed = entry("a.md", Some("colore: rosso / il gatto"));
+    {
+        let mut idx = open(&path, &mut host);
+        assert!(idx.up_to_date(std::slice::from_ref(&changed)).is_empty());
+        let _ = idx.on_documents_indexed(&[doc("a.md", "il gatto")]);
+        idx.flush(&mut host).unwrap();
+    }
+    let idx = open(&path, &mut host);
+    assert_eq!(idx.up_to_date(&[changed]), [DocId::new("a.md")]);
 }

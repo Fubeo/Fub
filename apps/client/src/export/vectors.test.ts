@@ -202,6 +202,66 @@ describe("la resa pronta per le pagine", () => {
     expect(image.style.getPropertyValue("--diagram-min-width")).toBe("0px");
     expect(ready.querySelector(".export-fit-note")?.textContent).toBe("diagramma al 67% per stare nella pagina");
   });
+
+  /// Misura la vista guardando il `--diagram-min-width` dell'immagine: 900 px
+  /// quando è 648px, 600 px quando è azzerato.
+  const diagramMeasure = (room: number): FitMeasure => ({
+    widths(view) {
+      const min = view.querySelector("img")?.style.getPropertyValue("--diagram-min-width") ?? "";
+      return { content: min === "648px" ? 900 : 600, room };
+    },
+  });
+
+  it("un diagramma largo mantiene la nota anche alla seconda impaginazione", () => {
+    const page = document.createElement("div");
+    const ready = figure("ready");
+    const image = ready.querySelector("img")!;
+    image.style.setProperty("--diagram-min-width", "648px");
+    page.append(ready);
+    const memory = new DiagramMemory();
+    const measure = diagramMeasure(600);
+    preparePrintVectors(page, memory, measure);
+    preparePrintVectors(page, memory, measure);
+    const notes = ready.querySelectorAll(".export-fit-note");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.textContent).toBe("diagramma al 67% per stare nella pagina");
+    expect(image.style.getPropertyValue("--diagram-min-width")).toBe("0px");
+  });
+
+  it("quando la colonna si allarga, il diagramma riprende il suo --diagram-min-width senza nota", () => {
+    const page = document.createElement("div");
+    const ready = figure("ready");
+    const image = ready.querySelector("img")!;
+    image.style.setProperty("--diagram-min-width", "648px");
+    page.append(ready);
+    const memory = new DiagramMemory();
+    preparePrintVectors(page, memory, diagramMeasure(600));
+    preparePrintVectors(page, memory, diagramMeasure(1000));
+    expect(image.style.getPropertyValue("--diagram-min-width")).toBe("648px");
+    expect(ready.querySelector(".export-fit-note")).toBeNull();
+  });
+
+  it("se il diagramma è stato ridisegnato da fuori, il suo nuovo --diagram-min-width resta", () => {
+    const page = document.createElement("div");
+    const ready = figure("ready");
+    const image = ready.querySelector("img")!;
+    image.style.setProperty("--diagram-min-width", "648px");
+    page.append(ready);
+    const memory = new DiagramMemory();
+    preparePrintVectors(page, memory, diagramMeasure(600));
+    image.style.setProperty("--diagram-min-width", "300px");
+    preparePrintVectors(page, memory, NO_OVERFLOW);
+    expect(image.style.getPropertyValue("--diagram-min-width")).toBe("300px");
+    expect(ready.querySelector(".export-fit-note")).toBeNull();
+  });
+
+  it("un diagramma molto largo dice nella nota la sua scala vera, anche sotto il minimo delle formule", () => {
+    const page = document.createElement("div");
+    const ready = figure("ready");
+    page.append(ready);
+    preparePrintVectors(page, new DiagramMemory(), { widths: () => ({ content: 10_000, room: 400 }) });
+    expect(ready.querySelector(".export-fit-note")?.textContent).toBe("diagramma al 4% per stare nella pagina");
+  });
 });
 
 describe("l'SVG passato al core", () => {

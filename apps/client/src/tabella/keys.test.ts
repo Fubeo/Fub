@@ -124,4 +124,18 @@ describe("i tasti della Tabella", () => {
     expect(documentIntent(press("ArrowDown", { altKey: true }), edge, cells)).toEqual({ kind: "shift-lines", axis: "rows", by: 1 });
     expect(documentIntent(press("=", { altKey: true }), edge, cells)).toBeNull();
   });
+
+  it("nel foglio gli accordi con Alt che non sono della Tabella restano nulli", () => {
+    expect(sheetIntent(press("Backspace", { altKey: true }))).toBeNull();
+    expect(sheetIntent(press("Delete", { ctrlKey: true, altKey: true }))).toBeNull();
+    expect(sheetIntent(press("Tab", { altKey: true }))).toBeNull();
+    expect(sheetIntent(press("ArrowDown", { ctrlKey: true, altKey: true }))).toBeNull();
+  });
+
+  it("Maiusc+Tab con tasto Unidentified e codice Tab torna indietro in tutti i modi", () => {
+    const back = press("Unidentified", { shiftKey: true, code: "Tab" });
+    expect(sheetIntent(back)).toEqual({ kind: "tab", step: -1 });
+    expect(editingIntent(back, "edit")).toEqual({ kind: "commit-tab", step: -1 });
+    expect(documentIntent(back, { start: false, end: false })).toEqual({ kind: "tab", step: -1 });
+  });
 });

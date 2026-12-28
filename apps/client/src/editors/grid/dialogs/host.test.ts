@@ -269,6 +269,29 @@ describe("le finestre dei fogli", () => {
     expect(state.queries.find(([id]) => id === "formulas.evaluate")?.[1]).toEqual({ formula: '=TEXT(B2,"0.00")' });
   });
 
+  it("rientro e orientamento vogliono numeri interi, e la finestra lo dice", async () => {
+    const state = fake();
+    const dialogs = mount(state);
+    dialogs.open({ id: "formatCells", params: '{"tab":"alignment"}' });
+    await settle();
+    const write = (key: string, text: string): void => {
+      const input = control<HTMLInputElement>(dialogs, key);
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    };
+    for (const [key, label] of [["indent", "grid.dialog.format.indent"], ["rotation", "grid.dialog.format.rotation"]] as const) {
+      write(key, "1,5");
+      press(dialogs, "ok");
+      await settle();
+      expect(dialogs.current()?.querySelector('[role="alert"]')?.textContent).toBe(t("grid.dialog.error.whole", { label: t(label).replace(/:$/, "") }));
+      expect(state.runs).toEqual([]);
+      write(key, "2");
+    }
+    press(dialogs, "ok");
+    await settle();
+    expect(state.runs).toEqual([["home.formatCells", { style: { align: { indent: 2, rotation: 2 } } }]]);
+  });
+
   it("torna a Gestione nomi quando Definisci nome si chiude", async () => {
     const state = fake();
     state.answers["formulas.nameManager"] = { value: [{ name: "Tasso", value: 0.05, refersTo: "=Foglio1!$B$1", scope: "Workbook" }] };

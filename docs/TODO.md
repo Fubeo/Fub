@@ -69,7 +69,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 - [#314](https://github.com/Fubeo/Fub/issues/314) Skin facili da creare: una pelle che eredita da quella di serie
 - [#283](https://github.com/Fubeo/Fub/issues/283) S7 nella WebView vera: nessun fotogramma oltre 33 ms, misura su una macchina con la GPU
 - [#865](https://github.com/Fubeo/Fub/issues/865) macOS: 6 test rossi nella corsa settimanale (temi collegati, pennello a macchia)
-- Lettore Markdown, posizioni sbagliate: tutto ciò che nella riga viene dopo una tabulazione si legge spostato (`Testo⇥^rif ` dà il nome `ri`); si spostano anche un indirizzo dopo un `[[…]]` su più righe, un blocco di codice dentro una voce di elenco, un paragrafo attaccato sopra una tabella con righe CRLF, e un paragrafo rientrato dopo una nota a piè di pagina senza richiami si legge come codice (`crates/fub-format-markdown`, `offsets.rs`)
 
 ## Difetti del collaudo del 10 novembre
 

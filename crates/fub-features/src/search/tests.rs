@@ -123,4 +123,6 @@ fn tagged(id: &str, body: &str, tags: &[&str]) -> DocumentModel {
 mod exact;
 mod freshness;
 mod ranking;
+#[cfg(unix)]
+mod rejected;
 mod window;

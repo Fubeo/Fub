@@ -2,6 +2,7 @@
 //! Stato, bersagli delle Relazioni, valori, date e ore, e i formati di data.
 
 use super::*;
+use crate::rules::properties::lone_wikilink;
 
 /// The vault's declared interpretation of a frontmatter key. The JSON source
 /// remains authoritative even when its value cannot be interpreted as this type.
@@ -208,9 +209,9 @@ impl RelationTarget {
     /// La parola del registro letta come bersaglio, o `None` (ogni nota).
     pub fn parse(raw: &str) -> Option<RelationTarget> {
         let raw = raw.trim();
-        if let Some(inner) = raw.strip_prefix("[[").and_then(|r| r.strip_suffix("]]")) {
-            return match parse_wikilink_inner(inner).target {
-                LinkTarget::Wiki { page, .. } if !page.trim().is_empty() => {
+        if raw.starts_with("[[") && raw.ends_with("]]") {
+            return match lone_wikilink(raw) {
+                Some(LinkTarget::Wiki { page, .. }) if !page.trim().is_empty() => {
                     Some(RelationTarget::Type(page.trim().to_string()))
                 }
                 _ => None,
@@ -722,10 +723,10 @@ impl PropertyScalar {
             serde_json::Value::Null => PropertyScalar::Empty,
             serde_json::Value::Bool(b) => PropertyScalar::Bool(*b),
             serde_json::Value::Number(n) => match n.as_f64() {
-                Some(f) => PropertyScalar::Number(f),
+                Some(f) if whole_survives(n, f) => PropertyScalar::Number(f),
                 // Un intero più grande di quanto un f64 rappresenti senza
                 // perdite non è un numero da fare i conti: è un'identità.
-                None => PropertyScalar::Text(n.to_string()),
+                _ => PropertyScalar::Text(n.to_string()),
             },
             serde_json::Value::String(s) => PropertyScalar::from_text(s, formats),
             serde_json::Value::Array(_) | serde_json::Value::Object(_) => {
@@ -735,10 +736,9 @@ impl PropertyScalar {
     }
 
     /// Una voce di Relazione: il wikilink, o il testo com'è.
-    fn relation_item(s: &str) -> PropertyScalar {
-        let t = s.trim();
-        match t.strip_prefix("[[").and_then(|r| r.strip_suffix("]]")) {
-            Some(inner) => PropertyScalar::Link(parse_wikilink_inner(inner).target),
+    pub(super) fn relation_item(s: &str) -> PropertyScalar {
+        match lone_wikilink(s) {
+            Some(target) => PropertyScalar::Link(target),
             None => PropertyScalar::Text(s.to_string()),
         }
     }
@@ -752,8 +752,8 @@ impl PropertyScalar {
     /// a stringhe che oggi restano [`PropertyScalar::Text`].
     fn from_text(s: &str, formats: &DateFormats) -> PropertyScalar {
         let t = s.trim();
-        if let Some(inner) = t.strip_prefix("[[").and_then(|r| r.strip_suffix("]]")) {
-            return PropertyScalar::Link(parse_wikilink_inner(inner).target);
+        if let Some(target) = lone_wikilink(t) {
+            return PropertyScalar::Link(target);
         }
         if let Some(d) = parse_iso_date(t).or_else(|| formats.read(t)) {
             return PropertyScalar::Date(d);
@@ -836,7 +836,13 @@ fn parse_iso_time(s: &str) -> Option<PropertyTime> {
     let second: u8 = match parts.next() {
         // I secondi frazionari si troncano: il modello dichiara cosa c'era
         // scritto, non pretende di essere un istante.
-        Some(sec) => fixed_width(sec.split('.').next()?, 2)?,
+        Some(sec) => match sec.split_once('.') {
+            Some((_, rest)) if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_digit()) => {
+                return None
+            }
+            Some((whole, _)) => fixed_width(whole, 2)?,
+            None => fixed_width(sec, 2)?,
+        },
         None => 0,
     };
     if parts.next().is_some() || hour > 23 || minute > 59 || second > 60 {
@@ -846,10 +852,15 @@ fn parse_iso_time(s: &str) -> Option<PropertyTime> {
         "" => None,
         "Z" | "z" => Some(0),
         z => {
-            let sign: i16 = if z.starts_with('-') { -1 } else { 1 };
-            let (h, m) = z[1..].split_once(':').unwrap_or((&z[1..], "0"));
-            let h: i16 = h.parse().ok()?;
-            let m: i16 = m.parse().ok()?;
+            // Dopo una `Z` non viene niente: `Z02:00` non è un fuso.
+            let (sign, hm) = match (z.strip_prefix('+'), z.strip_prefix('-')) {
+                (Some(hm), _) => (1, hm),
+                (_, Some(hm)) => (-1, hm),
+                _ => return None,
+            };
+            let (h, m) = hm.split_once(':').unwrap_or((hm, "00"));
+            let h = digits(h, 2)? as i16;
+            let m = i16::from(fixed_width(m, 2)?);
             if h > 23 || m > 59 {
                 return None;
             }
@@ -871,6 +882,16 @@ fn fixed_width(s: &str, width: usize) -> Option<u8> {
         return None;
     }
     s.parse().ok()
+}
+
+/// Un intero resta lo stesso dopo il passaggio per un `f64`? Oltre 2^53 due
+/// identità vicine (`…992` e `…993`) diventerebbero lo stesso numero.
+fn whole_survives(n: &serde_json::Number, f: f64) -> bool {
+    match (n.as_i64(), n.as_u64()) {
+        (Some(whole), _) => f as i128 == i128::from(whole),
+        (_, Some(whole)) => f as i128 == i128::from(whole),
+        _ => true,
+    }
 }
 
 /// Un campo numerico di una data **dichiarata**: da una a `max` cifre ASCII.

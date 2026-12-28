@@ -124,3 +124,23 @@ describe("cleanName", () => {
     expect(Array.from(cleanName("é".repeat(NAME_MAX + 10)))).toHaveLength(NAME_MAX);
   });
 });
+
+describe("i nomi con un id di un altro programma", () => {
+  it("una forma il cui `title` ha un id si rinomina", () => {
+    const opened = open(doc(`${LAYER}<rect id="o1" width="3" height="4"><title id="title7">Casa</title><desc id="desc7">Rossa</desc></rect></g>`));
+    const out = rename(opened, "o1", "Tetto")!;
+    expect(names(out.text)).toEqual(["Tetto"]);
+    expect(out.text).toMatch(/<desc id="[^"]+">Rossa<\/desc>/);
+  });
+
+  it("un testo con righe che hanno un id si rinomina", () => {
+    const opened = open(doc(`${LAYER}<text id="t1" x="0" y="10"><tspan id="tspan7" x="0" dy="0">Bar</tspan></text></g>`));
+    expect(names(rename(opened, "t1", "Insegna")!.text)).toEqual(["Insegna"]);
+  });
+
+  it("un gruppo il cui `title` ha un id che non è di Fub si rinomina", () => {
+    const opened = open(doc(`${LAYER}<g id="g1"><title id="title7">Casa</title><rect id="o1" width="1" height="1"/></g></g>`));
+    const out = rename(opened, "g1", "Tetto")!;
+    expect(out.text).toMatch(/<title id="[^"]+">Tetto<\/title>/);
+  });
+});

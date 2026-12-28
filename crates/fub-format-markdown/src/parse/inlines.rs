@@ -79,10 +79,11 @@ pub(super) fn convert_inlines<'a>(
         }
         let value = child.data.borrow().value.clone();
         match value {
-            NodeValue::Text(s) => {
-                let text_base = text_out.len();
+            NodeValue::Text(mut s) => {
+                let mut span = span;
+                let mut text_base = text_out.len();
                 text_out.push_str(&s);
-                if let Some(slice) = source.get(span.start..span.end) {
+                if let Some(mut slice) = source.get(span.start..span.end) {
                     if let Some(close) =
                         inside_note.filter(|close| span.start < *close && *close < span.end)
                     {
@@ -102,20 +103,12 @@ pub(super) fn convert_inlines<'a>(
                             &mut inside,
                         );
                         let head_len = project(text_out, text_base, head.len(), projected);
-                        let tail = &slice[cut..];
-                        let decoded = decode_segment(source, tail, close);
-                        let projected = push_text_features(
-                            source,
-                            tail,
-                            &decoded,
-                            close,
-                            text_base + head_len,
-                            ctx,
-                            acc,
-                            &mut out,
-                        );
-                        project(text_out, text_base + head_len, decoded.len(), projected);
-                        continue;
+                        // La coda si legge come un testo a sé: può aprire
+                        // un'altra nota.
+                        slice = &slice[cut..];
+                        span = Span::new(close, span.end);
+                        text_base += head_len;
+                        s = decode_segment(source, slice, close).into();
                     }
                     if ctx.enabled(syntax::FOOTNOTES) {
                         if let Some((open, close)) =
@@ -147,7 +140,7 @@ pub(super) fn convert_inlines<'a>(
                             out.push(Inline::Custom {
                                 custom_kind: custom_kind::FOOTNOTE_REFERENCE.to_string(),
                                 attrs: serde_json::json!({
-                                    "label": body,
+                                    "label": decode_segment(source, body, start + 2),
                                     "source": body,
                                     "inline": true,
                                 }),
@@ -248,11 +241,10 @@ pub(super) fn convert_inlines<'a>(
                 });
             }
             NodeValue::Link(link) => {
-                let mut label_text = String::new();
-                let label =
-                    convert_inlines(child, source, offsets, ctx, acc, &mut label_text, down);
+                // L'etichetta si scrive subito nel testo del blocco: un link che
+                // ci sta dentro (`[![foto](a.png)](b.md)`) registra lì il suo posto.
                 let start = text_out.len();
-                text_out.push_str(&label_text);
+                let label = convert_inlines(child, source, offsets, ctx, acc, text_out, down);
                 push_link(
                     acc,
                     &mut out,
@@ -316,11 +308,8 @@ pub(super) fn convert_inlines<'a>(
                 let hand_written = written_alias(source, span)
                     || synthetic.as_deref() != parsed.target.wiki_inner().as_deref();
                 let (label, in_text) = if hand_written {
-                    let mut label_text = String::new();
-                    let the =
-                        convert_inlines(child, source, offsets, ctx, acc, &mut label_text, down);
                     let start = text_out.len();
-                    text_out.push_str(&label_text);
+                    let the = convert_inlines(child, source, offsets, ctx, acc, text_out, down);
                     (Some(the), start..text_out.len())
                 } else {
                     // Il testo mostrato entra nel testo del blocco lo stesso —
@@ -334,9 +323,10 @@ pub(super) fn convert_inlines<'a>(
                 push_link(acc, &mut out, parsed.target, label, embed, span, in_text);
             }
             NodeValue::Image(img) => {
-                let mut label_text = String::new();
-                let label =
-                    convert_inlines(child, source, offsets, ctx, acc, &mut label_text, down);
+                // L'etichetta si scrive subito nel testo del blocco: un link che
+                // ci sta dentro (`[![foto](a.png)](b.md)`) registra lì il suo posto.
+                let start = text_out.len();
+                let label = convert_inlines(child, source, offsets, ctx, acc, text_out, down);
                 // Un'immagine È un riferimento incorporato, e finché non entrava
                 // in `links` nessun riferimento ad allegato veniva aggiornato al
                 // rename, né risultava fra gli orfani (13.1): non perché il path
@@ -344,8 +334,6 @@ pub(super) fn convert_inlines<'a>(
                 // L'`alt` entra nel testo del blocco come l'etichetta di un
                 // link: è testo che l'autore ha scritto, e chi cerca la
                 // didascalia la trova. La posizione del link nel testo è la sua.
-                let start = text_out.len();
-                text_out.push_str(&label_text);
                 push_link(
                     acc,
                     &mut out,
@@ -480,10 +468,8 @@ fn push_text_features(
         Vec::new()
     };
     if embeds.is_empty() {
-        // `sourcepos` di comrak può troncare la fetta: una tabulazione nel
-        // testo, per esempio, sposta le colonne che conta, e la fetta di `T`,
-        // tab, `termine` finisce due byte prima. Senza feature da localizzare,
-        // il testo del parser è l'unica proiezione completa e ha già sciolto
+        // `sourcepos` di comrak può non coprire il testo del nodo. Allora il
+        // testo del parser è l'unica proiezione completa, e ha già sciolto
         // escape ed entità correttamente.
         let full_slice = slice == decoded || decode_segment(source, slice, base) == decoded;
         if full_slice {
@@ -610,21 +596,18 @@ fn find_embeds(text: &str) -> Vec<(Span, String)> {
         }
         if text[the..].starts_with("![[") && !is_escaped(text, the) {
             let rest = &text[the + 3..];
-            if let Some(rel) = rest.find("]]") {
-                let line_end = rest
-                    .find('\n')
-                    .into_iter()
-                    .chain(rest.find('\r'))
-                    .min()
-                    .unwrap_or(rest.len());
-                if rel < line_end {
-                    let inner = rest[..rel].to_string();
-                    let end = the + 3 + rel + 2;
-                    res.push((Span::new(the + 1, end), inner));
-                    the = end;
-                    continue;
-                }
+            // Senza una `]]` più avanti nessun `![[` che segue si chiude, e se è
+            // su un'altra riga nemmeno quelli di questa: cercarla a ogni
+            // apertura costava il quadrato della riga.
+            let Some(rel) = rest.find("]]") else { break };
+            if let Some(line_end) = rest[..rel].find(['\n', '\r']) {
+                the += 3 + line_end;
+                continue;
             }
+            let end = the + 3 + rel + 2;
+            res.push((Span::new(the + 1, end), rest[..rel].to_string()));
+            the = end;
+            continue;
         }
         the += 1;
     }
@@ -635,13 +618,7 @@ fn find_embeds(text: &str) -> Vec<(Span, String)> {
 /// precedono: una sequenza dispari escapa (`\#`), una pari no (`\\#`: il primo
 /// `\` escapa il secondo, il `#` è libero).
 pub(super) fn is_escaped(text: &str, idx: usize) -> bool {
-    text[..idx]
-        .bytes()
-        .rev()
-        .take_while(|b| *b == b'\\')
-        .count()
-        % 2
-        == 1
+    !backslashes_before(text.as_bytes(), idx).is_multiple_of(2)
 }
 
 /// Il `#` a `idx` è il cuore di un riferimento a carattere numerico (`&#65;`,
@@ -896,8 +873,7 @@ fn push_decoded(source: &str, slice: &str, base: usize, out: &mut Vec<Inline>) -
     len
 }
 
-/// Un nodo di testo di cui comrak non dice bene dov'è (una tabulazione sposta le
-/// sue colonne) e che porta un `%%`: lo si cerca sulla sua riga, per leggere gli
+/// Un nodo di testo di cui comrak non dice bene dov'è e che porta un `%%`: lo si cerca sulla sua riga, per leggere gli
 /// escape. Se non si trova, o se i posti possibili sono scritti in modo diverso,
 /// ogni `%` sta da solo: nessun commento, e il sito si ferma.
 fn push_misplaced(source: &str, base: usize, decoded: &str, out: &mut Vec<Inline>) {

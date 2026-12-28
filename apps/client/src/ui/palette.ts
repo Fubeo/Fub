@@ -1452,15 +1452,16 @@ export async function deliverOutcome(
   // kernel sa disfare: nessun comando lo dichiara da sé. Senza una frase da
   // dire il gesto non ha dove stare: un'operazione annullabile e muta resta
   // annullabile da `vault.undo`, non da un toast che non c'è.
+  const undo = outcome.undo;
   if (outcome.notify) {
     host.notify(
       outcome.notify,
       outcome.partial ? "guasto" : "info",
-      outcome.undo
+      undo
         ? {
           label: t("app.undo"),
-          hint: outcome.undo.label,
-          run: () => undoLastOperation(visit).catch((error: unknown) =>
+          hint: undo.label,
+          run: () => undoLastOperation(visit, undo).catch((error: unknown) =>
             host.notify(t("commands.undo_failed", { reason: errorText(error) }), "guasto")),
         }
         : undefined,

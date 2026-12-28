@@ -779,6 +779,8 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "canvas.card.trashed_files": "{n} cards removed from the board. {files} files are in the trash.",
  "canvas.card_too_long": "This card's text is over 1 MiB: shorten it to save it.",
  "canvas.card_invalid": "This card can't be saved like this: fix the field to save it.",
+ "canvas.card_overrode": "This card was also changed elsewhere while you were writing: your text stays. Undo brings the other one back.",
+ "canvas.intake_no_card": "The files are in the vault but were not put on the canvas, because it changed meanwhile. Drag them from the file list.",
  "canvas.typed_nowhere": "Those letters did not go into any card. To write, double-click an empty spot on the canvas.",
  "canvas.unwritable":"This canvas can be viewed but not changed: the file has the same field twice, and rewriting it would lose one of them.",
  "canvas.core_unavailable": "This canvas can't be drawn right now: the text is in Source view.",
