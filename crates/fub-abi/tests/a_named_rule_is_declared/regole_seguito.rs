@@ -1086,12 +1086,12 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-scene/src/export/clean.rs::hiding_is_final",
+            "crates/fub-scene/src/export/clean.rs::may_show",
             (
                 Family::AsciiCase,
-                "cerca `display` in qualunque caso nel testo di un foglio di stile. Come \
-                 `classify.rs::has_url` non stabilisce un'identità ma una paura: un foglio che \
-                 nomina `display` potrebbe mostrare ciò che un attributo nasconde, e allora \
+                "cerca `display`, `all` e `@import` in qualunque caso nel testo di un foglio di \
+                 stile. Come `classify.rs::has_url` non stabilisce un'identità ma una paura: un \
+                 foglio che li nomina potrebbe mostrare ciò che un attributo nasconde, e allora \
                  nessun elemento nascosto lascia l'SVG pulito. Diverge da `hidden` perché sbaglia \
                  dal lato largo apposta, anche su un selettore o su un commento.",
             ),
