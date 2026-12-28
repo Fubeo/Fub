@@ -151,4 +151,38 @@ describe("layout-moves", () => {
     expect(movePaneOuter("manca", "left", l)).toBe(false);
     expect(l.tree).toEqual({ k: "leaf", pane: "main" });
   });
+
+  it("spostare un riquadro tiene le larghezze delle file che non cambiano", () => {
+    const l = defaultLayout();
+    const b = split("main", "row", l)!;
+    const c = split(b, "col", l)!;
+    const d = split(c, "col", l)!;
+    // row(main, col(b, c, d)), con le larghezze scelte a mano.
+    if (l.tree.k !== "split") throw new Error("attesa una divisione");
+    l.tree.sizes = [0.7, 0.3];
+    const column = l.tree.children[1]!;
+    if (column.k !== "split") throw new Error("attesa una colonna");
+    column.sizes = [0.5, 0.25, 0.25];
+
+    expect(movePane(d, b, "top", l)).toBe(true);
+    // La fila esterna è la stessa; la colonna, da cui d è uscito, riparte uguale.
+    expect(l.tree).toEqual({
+      k: "split",
+      dir: "row",
+      sizes: [0.7, 0.3],
+      children: [
+        { k: "leaf", pane: "main" },
+        { k: "split", dir: "col", children: [d, b, c].map((pane) => ({ k: "leaf", pane })) },
+      ],
+    });
+
+    // Sul lato esterno: la fila di prima resta com'era, dentro quella nuova.
+    expect(movePaneOuter(d, "bottom", l)).toBe(true);
+    expect(l.tree).toMatchObject({ dir: "col", children: [{ dir: "row", sizes: [0.7, 0.3] }, { pane: d }] });
+    expect(l.tree).not.toHaveProperty("sizes");
+
+    // Una fila che perde un riquadro non tiene le frazioni di prima.
+    expect(movePane("main", d, "right", l)).toBe(true);
+    expect(JSON.stringify(l.tree)).not.toContain("sizes");
+  });
 });
