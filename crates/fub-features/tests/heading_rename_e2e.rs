@@ -138,6 +138,36 @@ fn a_rename_that_would_mislead_the_links_is_refused() {
     assert_eq!(vault.read("Nota.md"), body);
 }
 
+/// Il formato legge `<b>` come un segno: il titolo sarebbe «Fine», e i link
+/// scritti col nome intero non lo troverebbero.
+#[test]
+fn a_name_the_format_reads_differently_changes_nothing() {
+    let vault = Vault::new();
+    vault.put("Nota.md", NOTA);
+    vault.put("a.md", A);
+    let mut ws = vault.open();
+    let rename = |to: &str| serde_json::json!({"doc": "Nota.md", "heading": "Piano iniziale", "new_heading": to});
+    assert!(ws
+        .invoke_command(
+            HEADING_RENAME,
+            rename("Fine <b>"),
+            InvokeMode::Apply,
+            Actor::User
+        )
+        .is_err());
+    assert_eq!(vault.read("Nota.md"), NOTA);
+    assert_eq!(vault.read("a.md"), A);
+    // Un segno che resta testo va bene.
+    ws.invoke_command(
+        HEADING_RENAME,
+        rename("Se a < b"),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .unwrap();
+    assert!(vault.read("a.md").contains("[[Nota#Se a < b|piano]]"));
+}
+
 #[test]
 fn markdown_links_keep_the_way_their_fragment_was_written() {
     let vault = Vault::new();
