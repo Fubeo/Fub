@@ -760,6 +760,44 @@ fn extract_keeps_the_selection_when_the_template_does_not_place_it() {
     }
 }
 
+/// Un titolo che contiene `{{selection}}` resta com'è scritto: il testo scelto
+/// va dove il template lo chiede, o in coda.
+#[test]
+fn extract_leaves_a_title_that_spells_the_selection_placeholder() {
+    for (template, expected) in [
+        (
+            "# {{title}}\n\n> {{selection}}\n",
+            "# Il {{selection}}\n\n> very important\n",
+        ),
+        ("# {{title}}\n", "# Il {{selection}}\n\nvery important"),
+    ] {
+        let vault = Vault::new();
+        vault.put("source.md", "very important");
+        vault.put("templates/simple.md", template);
+        let mut ws = vault.open();
+        ws.set_active_context(Some(
+            fub_abi::session::ViewContext::new("main")
+                .with_doc(Some(DocId::new("source.md")))
+                .with_selections(Some(fub_abi::session::SelectionSet::anchored(
+                    Span::new(0, 14),
+                    "very important",
+                ))),
+        ));
+        ws.invoke_command(
+            NOTES_EXTRACT,
+            serde_json::json!({"name": "Il {{selection}}", "template": "templates/simple"}),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .unwrap();
+        assert_eq!(
+            ws.read_source(&DocId::new("Il {{selection}}.md")).unwrap(),
+            expected,
+            "the new note of {template:?}"
+        );
+    }
+}
+
 /// «Niente» al posto della selezione: la sorgente perde il testo, la nota nuova
 /// lo tiene, e un solo annullamento rimette le cose com'erano.
 #[test]
