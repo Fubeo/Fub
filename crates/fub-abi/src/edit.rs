@@ -710,6 +710,7 @@ impl EditRequest {
             pos = edit.span.end;
         }
         out.push_str(&source[pos..]);
+        keep_newlines_whole(&out, &mut applied);
 
         let report = EditReport {
             revision: Revision::of(&out),
@@ -719,11 +720,39 @@ impl EditRequest {
     }
 }
 
+/// Allarga di un byte gli edit applicati che nel testo nuovo cominciano o
+/// finiscono dentro un `\r\n` che **hanno formato loro**: togliere la `X` da
+/// `a\rX\nb` accosta i due byte, e l'inverso cadrebbe in mezzo a un terminatore,
+/// cioè sarebbe rifiutato. Il byte in più entra sia nello span sia in ciò che
+/// c'era prima, quindi il rapporto dice la stessa modifica.
+///
+/// Dove l'altro byte l'ha scritto l'edit accanto non si allarga niente: i due
+/// si toccano, e [`EditReport::inverse`] ne fa uno solo.
+fn keep_newlines_whole(out: &str, applied: &mut [AppliedEdit]) {
+    for at in 0..applied.len() {
+        let Span { start, end } = applied[at].span;
+        let after_another = at > 0 && applied[at - 1].span.end == start;
+        let before_another = applied.get(at + 1).is_some_and(|a| a.span.start == end);
+        if !after_another && text_policy::splits_newline(out, start) {
+            applied[at].span.start -= 1;
+            applied[at].replaced.insert(0, '\r');
+        }
+        if !before_another && text_policy::splits_newline(out, end) {
+            applied[at].span.end += 1;
+            applied[at].replaced.push('\n');
+        }
+    }
+}
+
 /// Un edit applicato: dov'è finito nel testo **nuovo**, e cosa c'era prima.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppliedEdit {
     /// Il testo inserito, nelle coordinate del sorgente **dopo** la modifica.
     /// Vuoto (`start == end`) quando l'edit ha solo cancellato.
+    ///
+    /// Se la modifica ha accostato un `\r` e un `\n` che prima erano separati,
+    /// lo span prende il terminatore intero: un offset fra i due non lo
+    /// accetterebbe nessuno.
     pub span: Span,
     /// I byte che c'erano al suo posto. Vuoto quando l'edit ha solo inserito.
     pub replaced: String,
@@ -753,14 +782,16 @@ impl EditReport {
         let mut edits: Vec<TextEdit> = Vec::with_capacity(self.applied.len());
         for a in &self.applied {
             match edits.last_mut() {
-                // Due edit applicati possono condividere il punto di partenza, e
-                // succede appena uno di essi ha solo cancellato: nel testo nuovo
-                // ciò che ha tolto non occupa spazio. I loro inversi quel punto
-                // non possono condividerlo (sarebbero due edit nello stesso
-                // punto) e non devono: là il documento ha una cosa sola da
-                // riavere, ed è la somma delle due nell'ordine in cui stavano.
-                Some(last) if last.span.start == a.span.start => {
-                    last.span.end = last.span.end.max(a.span.end);
+                // Due edit applicati possono toccarsi, o condividere il punto
+                // di partenza appena uno di essi ha solo cancellato: nel testo
+                // nuovo ciò che ha tolto non occupa spazio. I loro inversi quel
+                // punto non possono condividerlo (sarebbero due edit nello
+                // stesso punto, o un confine in mezzo a un `\r\n` che hanno
+                // scritto in due) e non devono: là il documento ha una cosa
+                // sola da riavere, ed è la somma delle due nell'ordine in cui
+                // stavano.
+                Some(last) if last.span.end == a.span.start => {
+                    last.span.end = a.span.end;
                     last.text.push_str(&a.replaced);
                 }
                 _ => edits.push(TextEdit {
@@ -1015,6 +1046,62 @@ mod tests {
         // E l'inverso riporta ai byte esatti di prima, terminatori compresi.
         let (returned, _) = report.inverse().apply_to(&out).unwrap();
         assert_eq!(returned, source);
+    }
+
+    /// Un `\r` e un `\n` che la modifica accosta diventano un terminatore solo:
+    /// l'inverso lo prende intero, invece di chiedere uno span che nessuno
+    /// accetta.
+    #[test]
+    fn an_edit_that_joins_a_line_ending_can_be_undone() {
+        let cases: [(&str, Vec<TextEdit>, &str); 6] = [
+            ("a\rX\nb", vec![TextEdit::delete(Span::new(2, 3))], "a\r\nb"),
+            (
+                "aX\nb",
+                vec![TextEdit::replace(Span::new(1, 2), "\r")],
+                "a\r\nb",
+            ),
+            (
+                "a\rXb",
+                vec![TextEdit::replace(Span::new(2, 3), "\n")],
+                "a\r\nb",
+            ),
+            // I due byte li scrivono due edit vicini.
+            (
+                "aXYb",
+                vec![
+                    TextEdit::replace(Span::new(1, 2), "\r"),
+                    TextEdit::replace(Span::new(2, 3), "\n"),
+                ],
+                "a\r\nb",
+            ),
+            (
+                "a\rXY\nb",
+                vec![
+                    TextEdit::delete(Span::new(2, 3)),
+                    TextEdit::delete(Span::new(3, 4)),
+                ],
+                "a\r\nb",
+            ),
+            (
+                "\rX\nY",
+                vec![
+                    TextEdit::delete(Span::new(1, 2)),
+                    TextEdit::replace(Span::new(3, 4), "Z"),
+                ],
+                "\r\nZ",
+            ),
+        ];
+        for (source, edits, wanted) in cases {
+            let (out, report) = request(source, edits).apply_to(source).unwrap();
+            assert_eq!(out, wanted, "{source:?}");
+            let (returned, again) = report
+                .inverse()
+                .apply_to(&out)
+                .unwrap_or_else(|error| panic!("{source:?}: {error:?}"));
+            assert_eq!(returned, source);
+            // E il rifacimento, cioè l'inverso dell'inverso.
+            assert_eq!(again.inverse().apply_to(&returned).unwrap().0, wanted);
+        }
     }
 
     #[test]
