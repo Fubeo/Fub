@@ -7,6 +7,7 @@
 
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
+use fub_abi::rules::path_policy::is_dos_device;
 use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{
@@ -236,14 +237,11 @@ pub fn sanitize_component(raw: &str) -> Option<String> {
     }
     // Windows-reserved bare stems travel badly through sync; keep them
     // addressable by suffixing instead of refusing the whole entry.
-    const RESERVED: &[&str] = &[
-        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-        "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
-    ];
-    let lower = t.to_ascii_lowercase();
-    let bare = lower.rsplit('.').next_back().unwrap_or(&lower);
-    if RESERVED.contains(&bare) {
-        return Some(format!("{t}_"));
+    // The suffix goes on the part Windows looks at, before the first dot:
+    // `con.old_` would still be the console.
+    if is_dos_device(t) {
+        let bare = t.find('.').unwrap_or(t.len());
+        return Some(format!("{}_{}", t[..bare].trim_end(), &t[bare..]));
     }
     Some(t.to_string())
 }
@@ -608,6 +606,27 @@ impl fub_abi::transfer::ImportProvider for TextImport {
             &mut report,
         )?;
         Ok(report)
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    /// The suffix must leave a name Windows can open: `con.old_` is still the
+    /// console, and so is `con .old`.
+    #[test]
+    fn a_reserved_name_is_changed_where_windows_looks() {
+        for (raw, safe) in [
+            ("con", "con_"),
+            ("CON.old", "CON_.old"),
+            ("con .old", "con_.old"),
+            ("COM¹", "COM¹_"),
+            ("Console", "Console"),
+        ] {
+            assert_eq!(sanitize_component(raw).as_deref(), Some(safe), "{raw}");
+            assert!(!is_dos_device(safe));
+        }
     }
 }
 
