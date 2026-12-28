@@ -339,8 +339,10 @@ export function validDate(text: string): boolean {
 export function linkName(item: string): string {
   const inner = item.replace(/^\[\[/, "").replace(/\]\]$/, "");
   const bar = inner.indexOf("|");
-  const shown = bar >= 0 ? inner.slice(bar + 1) : inner.replace(/#.*$/, "");
-  return shown.split("/").pop()!.trim();
+  // La cartella si toglie dal percorso, non dall'alias: «Ricerca/Sviluppo» si
+  // legge intero.
+  if (bar >= 0) return inner.slice(bar + 1).trim();
+  return inner.replace(/#.*$/, "").split("/").pop()!.trim();
 }
 
 /// Il link a una nota per nome: `[[Nome]]`.

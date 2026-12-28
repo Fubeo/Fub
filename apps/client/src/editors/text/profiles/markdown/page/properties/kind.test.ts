@@ -100,6 +100,8 @@ describe("le letture degli editor", () => {
     expect(validDate("2026-02-29")).toBe(false);
     expect(linkName("[[Persone/Anna Rossi]]")).toBe("Anna Rossi");
     expect(linkName("[[Bruno Neri|Bruno]]")).toBe("Bruno");
+    // La sbarra di un alias è sua, non di una cartella.
+    expect(linkName("[[Persone/Bruno Neri|Ricerca/Sviluppo]]")).toBe("Ricerca/Sviluppo");
     expect(initials("Anna Maria Rossi")).toBe("AR");
     expect(initials("Élodie")).toBe("É");
   });
