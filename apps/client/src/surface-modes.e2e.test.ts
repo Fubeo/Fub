@@ -846,6 +846,31 @@ describe("la modalità si sceglie dalla testata del foglio", () => {
     }
   });
 
+  it("la finestra che si allarga chiude il cassetto: un pannello scelto chiuso non resta in vista", async () => {
+    const saved = Object.getOwnPropertyDescriptor(window, "innerWidth");
+    const width = (value: number): void => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value });
+      window.dispatchEvent(new Event("resize"));
+    };
+    try {
+      width(1400);
+      await start();
+      const layout = document.getElementById("layout")!;
+      const sidebar = document.getElementById("sidebar")!;
+      await run("shell.sidebar.toggle");
+      expect(sidebar.hidden).toBe(true);
+      width(800);
+      await run("shell.sidebar.toggle");
+      expect(layout.classList.contains("drawer-sidebar-open")).toBe(true);
+      width(1400);
+      expect(layout.classList.contains("drawer-sidebar-open")).toBe(false);
+      expect(sidebar.hidden).toBe(true);
+    } finally {
+      if (saved) Object.defineProperty(window, "innerWidth", saved);
+      else delete (window as { innerWidth?: number }).innerWidth;
+    }
+  });
+
   it("in concentrazione chi chiede un pannello esce dalla concentrazione", async () => {
     // Il binario resta in concentrazione, come nel prototipo: un pannello
     // chiesto da lui o da un comando non si apre sotto un `display: none`.

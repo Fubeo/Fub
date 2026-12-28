@@ -273,7 +273,8 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   /// sono fatte da qui: conta soltanto l'ultima.
   let opening: string | null = null;
   let flows = 0;
-  let lastDir: string | null = null;
+  /// Come si rifà l'ultima scelta: la stessa cartella, o lo stesso selettore.
+  let again: () => Promise<void> = () => onPick();
   let lastTrigger: HTMLElement | null = null;
   // Preferenze esplicite (L01): mai sovrascritte dall'adattamento. Sono
   // impostazioni della macchina, come il resto della cornice
@@ -301,6 +302,9 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   // rail e chiunque chieda un pannello (`ui/side-panels.ts`).
   const applyAdaptive = (): void => {
     const width = globalThis.window.innerWidth;
+    // Prima il cassetto, che a questa larghezza può non esserci più: aperto
+    // terrebbe in vista un pannello che la preferenza vuole chiuso.
+    if (width >= 1200 || (width >= 960 && layout.classList.contains("drawer-sidebar-open"))) closeDrawers(false);
     layout.classList.toggle("layout-inspector-overlay", width >= 960 && width < 1200);
     layout.classList.toggle("layout-compact", width < 960);
     // Una preferenza vale per il pannello affiancato; da cassetto il
@@ -311,8 +315,6 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     inspector.hidden = !inspectorOpen && !layout.classList.contains("drawer-inspector-open");
     if (divSidebar) divSidebar.hidden = !resizable || sidebar.hidden;
     if (divInspector) divInspector.hidden = !resizable || inspector.hidden;
-    if (width >= 1200) closeDrawers(false);
-    else if (width >= 960 && layout.classList.contains("drawer-sidebar-open")) closeDrawers(false);
   };
   const rememberPreference = (side: SidePanel, open: boolean): void => {
     if (side === "sidebar") sidebarPref = open;
@@ -507,15 +509,14 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     void refreshRecents();
     syncContextAvailability();
   };
-  const refreshRecents = async (): Promise<void> => {
+  // Conta l'ultima lettura: quella partita prima di «togli dai recenti»
+  // rimetterebbe il vault appena tolto.
+  const recentReads = new Race();
+  life.add(() => recentReads.cancel());
+  const refreshRecents = () => recentReads.last(async (expected) => {
     if (!recentWrap || !recentList) return;
-    let vaults: Array<{ root: string; name: string; icon?: string | null }> = [];
-    try {
-      vaults = await api.knownVaults();
-    } catch {
-      vaults = [];
-    }
-    if (life.closed) return;
+    const vaults: Array<{ root: string; name: string; icon?: string | null }> =
+      await expected(api.knownVaults().catch(() => []));
     // Solo se reali da host: mai lista finta (U02).
     recentList.replaceChildren();
     if (vaults.length === 0 || hasVault()) {
@@ -544,20 +545,22 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       forget.textContent = "×";
       forget.setAttribute("aria-label", t("onboarding.recent.forget", { name }));
       setTooltip(forget, t("onboarding.recent.forget.hint"));
-      forget.addEventListener("click", () => {
-        void api.forgetVault(vault.root).then(
-          async () => {
-            await refreshRecents();
-            // Il bottone premuto non c'è più: il fuoco va al recente che ha
-            // preso il suo posto, o all'apertura se l'elenco è finito.
-            (recentList.querySelector<HTMLElement>("button") ?? openBtn)?.focus();
-          },
-          (error: unknown) => notify(errorText(error), "guasto"),
-        );
-      });
+      forget.addEventListener("click", () => void forgetRecent(vault.root));
       item.append(open, forget, path);
       recentList.append(item);
     }
+  });
+  const forgetRecent = async (root: string): Promise<void> => {
+    try {
+      await api.forgetVault(root);
+    } catch (error) {
+      notify(errorText(error), "guasto");
+      return;
+    }
+    await refreshRecents();
+    // Il bottone premuto non c'è più: il fuoco va al recente che ha preso il suo
+    // posto, o all'apertura se l'elenco è finito.
+    (recentList?.querySelector<HTMLElement>("button") ?? openBtn)?.focus();
   };
   const syncContextAvailability = (): void => {
     // U03: senza contesto vault, Nuova nota/ricerca/grafo non devono sembrare
@@ -603,7 +606,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     const mine = ++flows;
     const here = (): boolean => !life.closed && mine === flows;
     opening = dir;
-    lastDir = dir;
+    again = () => openVaultFlow(dir, fresh);
     setError(null);
     setOpening(dir);
     holdWelcome = fresh;
@@ -639,9 +642,15 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     if (life.closed) return;
     // Picker annullato = stato invariato (U04): un selettore che torna null
     // non tocca nulla.
-    const dir = await pickVaultLocation(title);
-    if (!dir || life.closed) return;
-    await openVaultFlow(dir, fresh);
+    try {
+      const dir = await pickVaultLocation(title);
+      if (!dir || life.closed) return;
+      await openVaultFlow(dir, fresh);
+    } catch (error) {
+      if (life.closed) return;
+      again = () => onPick(title, fresh);
+      setError(errorText(error));
+    }
   };
   pageWindowLifetime.listen(globalThis.window, "resize", applyAdaptive);
   pageWindowLifetime.listen(document, "keydown", (e: KeyboardEvent) => {
@@ -668,10 +677,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   if (createBtn) pageWindowLifetime.listen(createBtn, "click", () => void onPick(t("onboarding.create.title"), true));
   if (chooseBtn) pageWindowLifetime.listen(chooseBtn, "click", () => void onPick());
   if (retryBtn)
-    pageWindowLifetime.listen(retryBtn, "click", () => {
-      if (lastDir) void openVaultFlow(lastDir);
-      else void onPick();
-    });
+    pageWindowLifetime.listen(retryBtn, "click", () => void again());
   if (settingsBtn)
     pageWindowLifetime.listen(settingsBtn, "click", () =>
       document.getElementById("open-settings")?.click(),
@@ -1365,6 +1371,7 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
     }
     return;
   }
+  if (openingsSoFar() !== decided) return;
   const id = startupCommand(choice);
   const entry = id === null ? undefined : allCommands().find((candidate) => candidate.id === id);
   if (entry) startCommand(entry, paletteHost);
@@ -1372,8 +1379,12 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
 
 async function pickVault(): Promise<void> {
   if (pageWindowLifetime.closed) return;
-  const dir = await pickVaultLocation();
-  if (dir && !pageWindowLifetime.closed) await openVaultPath(dir);
+  try {
+    const dir = await pickVaultLocation();
+    if (dir && !pageWindowLifetime.closed) await openVaultPath(dir);
+  } catch (error) {
+    if (!pageWindowLifetime.closed) notify(errorText(error), "guasto");
+  }
 }
 
 /// Apre un vault con la procedura intera della shell: ciò che resta del vault
