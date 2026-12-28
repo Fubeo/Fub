@@ -602,7 +602,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-ink/src/inkml.rs::to_inkml",
+            "crates/fub-ink/src/inkml.rs::brush_properties",
             (
                 Family::AsciiCase,
                 "scrive il colore del pennello InkML `#RRGGBB` in maiuscolo, la forma di Word: \
