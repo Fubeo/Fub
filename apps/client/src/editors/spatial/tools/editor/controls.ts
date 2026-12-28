@@ -533,6 +533,13 @@ export function installControls(ctx: EditorContext): void {
           panelsTimer = setTimeout(panelsTask, 0);
           return;
         }
+        // E ciò che le proprietà contano girando tutto il disegno, una volta
+        // per scena: alla prima scelta in un disegno grande era un terzo del
+        // loro compito, che su una macchina lenta passava i 50 ms.
+        if (!ctx.warmProperties()) {
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
         treeDue = true;
         readFirst(syncSidePanels);
         // I nodi per chiave, pronti per il prossimo clic.
