@@ -26,7 +26,6 @@ const world = vi.hoisted(() => ({
     undeclaredViews?: string[];
   }[],
   appliedLayouts: [] as Layout[],
-  renamed: [] as [string, string][],
   notified: [] as { message: string; tone: string; action?: { label: string; run: () => void }; withdrawn: number }[],
   /// Una scheda tiene del testo, e la disposizione non cambia.
   refused: false,
@@ -94,13 +93,6 @@ vi.mock("../../../state/workspaces", () => ({
       },
     };
   },
-  renameWorkspace: (id: string, next: string) => {
-    world.renamed.push([id, next]);
-    const w = world.workspaces.find((each) => each.id === id);
-    if (!w) return false;
-    w.name = next;
-    return true;
-  },
 }));
 
 vi.mock("../../../state/workspaces-ui", () => ({
@@ -126,7 +118,6 @@ vi.mock("../../../ui/views", () => ({
 
 import {
   loadWorkspaceWithUndo,
-  renameWorkspaceById,
   renderWorkspaceCard,
   resetWorkspaceUndo,
   undoLastWorkspaceLoad,
@@ -145,7 +136,6 @@ beforeEach(() => {
   openIn(layout.focus, "Prima.md");
   world.workspaces = [];
   world.appliedLayouts = [];
-  world.renamed = [];
   world.notified = [];
   world.refused = false;
 });
@@ -226,10 +216,6 @@ describe("workspaces-mode (T17)", () => {
     expect(res.missingDocs).toEqual(["Sparita.md"]);
     const last = world.notified[world.notified.length - 1];
     expect(last?.message).toContain("finestra.workspaces.loaded_missing");
-
-    expect(await renameWorkspaceById("w1", "Nuovo")).toBe(true);
-    expect(world.renamed).toEqual([["w1", "Nuovo"]]);
-    expect(await renameWorkspaceById("w1", "   ")).toBe(false);
 
     const card = renderWorkspaceCard({ id: "w1", name: "Nuovo", layout: target, expanded: [], activeSpace: null, updated: 0 });
     expect(card.querySelector(".wsv-map .wsv-p .wsv-n")?.textContent).toBe("Resta");

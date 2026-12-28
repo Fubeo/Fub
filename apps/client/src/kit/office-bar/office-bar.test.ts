@@ -98,6 +98,42 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     life.close();
   });
 
+  it("la freccina di un colore spento lo dice come il suo comando, e da tastiera non si apre", () => {
+    const life = openLifetime();
+    let locked = true;
+    const arrow = vi.fn();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        {
+          id: "home",
+          name: "Testo",
+          icon: "file-text",
+          items: [{ id: "ink", name: "Colore", glyph: "A", off: () => (locked ? "Sola lettura" : ""), run: vi.fn(), arrow }],
+        },
+      ],
+    });
+    document.body.append(bar.el);
+    const arr = bar.el.querySelector<HTMLElement>("[data-arrow]")!;
+    expect(arr.getAttribute("aria-disabled")).toBe("true");
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    arr.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    arr.click();
+    expect(arrow).not.toHaveBeenCalled();
+
+    locked = false;
+    bar.sync();
+    expect(arr.getAttribute("aria-disabled")).toBe("false");
+    arr.click();
+    expect(arrow).toHaveBeenCalledTimes(1);
+
+    bar.destroy();
+    life.close();
+  });
+
   it("smontare la barra chiude un riquadro aperto da un suo comando", () => {
     const life = openLifetime();
     const bar = createOfficeBar({
