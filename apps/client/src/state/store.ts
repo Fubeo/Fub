@@ -109,6 +109,8 @@ type Listener = (...args: never[]) => unknown;
 
 type Registration = {
   listener: Listener;
+  /// Disdetta: chi è a metà di un annuncio non la chiama più.
+  off: boolean;
 };
 
 const listeners = new Map<keyof Signals, Registration[]>();
@@ -121,23 +123,29 @@ export function on<K extends keyof Signals>(
   signal: K,
   listener: (...args: Signals[K]) => unknown,
 ): () => void {
-  const registration: Registration = { listener: listener as Listener };
+  const registration: Registration = { listener: listener as Listener, off: false };
   const list = listeners.get(signal);
   if (list) list.push(registration);
   else listeners.set(signal, [registration]);
 
-  let disposed = false;
   return () => {
-    if (disposed) return;
-    disposed = true;
-
-    const current = listeners.get(signal);
-    if (!current) return;
-    const index = current.indexOf(registration);
-    if (index === -1) return;
-    current.splice(index, 1);
-    if (current.length === 0) listeners.delete(signal);
+    if (registration.off) return;
+    registration.off = true;
+    if (emitting === 0) dropDisposed(signal);
+    else disposedMeanwhile.add(signal);
   };
+}
+
+/// Gli annunci in corso, uno dentro l'altro. Finché ce n'è uno le liste non si
+/// accorciano: togliere una riga a metà del giro farebbe saltare quella dopo.
+let emitting = 0;
+/// I segnali con registrazioni disdette durante un annuncio.
+const disposedMeanwhile = new Set<keyof Signals>();
+
+function dropDisposed(signal: keyof Signals): void {
+  const left = listeners.get(signal)?.filter((registration) => !registration.off) ?? [];
+  if (left.length > 0) listeners.set(signal, left);
+  else listeners.delete(signal);
 }
 
 /// Annuncia un segnale a chi si è iscritto.
@@ -185,9 +193,11 @@ export function emit<K extends keyof Signals>(
   signal: K,
   ...args: Signals[K]
 ): void {
-  for (const { listener } of listeners.get(signal) ?? []) {
+  emitting++;
+  for (const registration of listeners.get(signal) ?? []) {
+    if (registration.off) continue;
     try {
-      const result = (listener as (...a: Signals[K]) => unknown)(...args);
+      const result = (registration.listener as (...a: Signals[K]) => unknown)(...args);
       // Il bus resta sincrono: `emit` non aspetta nessuno. Però TypeScript
       // consente di passare una funzione async dove il ritorno è ignorato, e
       // una rejection non attraversa il `try` qui sopra. Riconoscere qualunque
@@ -199,6 +209,9 @@ export function emit<K extends keyof Signals>(
       listenerFailed(signal, e);
     }
   }
+  if (--emitting > 0) return;
+  for (const each of disposedMeanwhile) dropDisposed(each);
+  disposedMeanwhile.clear();
 }
 
 /// Scrive il nome del vault aperto e lo annuncia, solo se cambia: è la sola
