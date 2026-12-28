@@ -89,6 +89,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "commands.history_clear.desc":
   "Forget what you searched for and which notes you opened. This cannot be undone.",
 "history.cleared": "Recent searches and notes cleared",
+"history.not_cleared": "Recent searches and notes were not cleared from the disk: they may come back when you reopen. Try again.",
 "explorer.notes": "Notes",
 "explorer.notes.hint": "Notes of the vault",
 "explorer.new.hint": "Create a new note",
