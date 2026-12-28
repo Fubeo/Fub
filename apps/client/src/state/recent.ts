@@ -289,7 +289,9 @@ function readLists(v: unknown): { note: string[]; searches: string[] } {
 /// interruttore di privacy che lascia sul disco la traccia di prima è una casella
 /// che non ha fatto quello che diceva, e chi la spegne la spegne **perché** c'è
 /// qualcosa che non vuole lasciare lì.
-async function rereadToggle(): Promise<void> {
+///
+/// Risponde se l'ha letto davvero.
+async function rereadToggle(): Promise<boolean> {
   const first = enabled;
   const vault = openVaultRoot();
   try {
@@ -298,7 +300,7 @@ async function rereadToggle(): Promise<void> {
     // che nessun presidio tiene insieme. La chiave basta a trovarla.
     const entry = (await settings()).find((e) => e.spec.key === HISTORY_KEY);
     // Di un altro vault, ormai: il suo interruttore non cancella la memoria di questo.
-    if (vault !== openVaultRoot()) return;
+    if (vault !== openVaultRoot()) return true;
     // Un host che risponde e non dichiara la chiave non ha un interruttore: vale
     // il predefinito dello schema, acceso.
     enabled = entry ? entry.value !== false : enabled ?? true;
@@ -307,9 +309,21 @@ async function rereadToggle(): Promise<void> {
     // L'unico verso pericoloso sarebbe il contrario — dare per acceso un
     // interruttore che qualcuno ha spento — e non succede, perché il valore che
     // vale è l'ultimo **letto**, non un default riapplicato a ogni errore.
-    return;
+    return vault !== openVaultRoot();
   }
   if (first === true && enabled === false) void forgetAll();
+  return true;
+}
+
+/// L'interruttore è cambiato. Se era acceso e il valore nuovo non si legge,
+/// forse è stato spento: non si scrive più finché non si sa, e la nota o la
+/// ricerca dopo ci riprova.
+async function toggleChanged(): Promise<void> {
+  if (enabled === null) return loadHistory();
+  if (await rereadToggle() || enabled === false) return;
+  enabled = null;
+  known = false;
+  unread = true;
 }
 
 /// Ciò che si è aperto o cercato non si salva: una volta per permanenza basta.
@@ -391,7 +405,7 @@ export function rememberOpens(): () => void {
   // `settings.json` riscritto sotto. L'evento porta la chiave ma non il valore
   // (§11.1): si rilegge solo quando la chiave è la sua.
   const stopSetting = onEvent("setting_changed", ({ key }) => {
-    if (settingTouches(key, (changed) => changed === HISTORY_KEY)) void (enabled === null ? loadHistory() : rereadToggle());
+    if (settingTouches(key, (changed) => changed === HISTORY_KEY)) void toggleChanged();
   });
   return () => {
     stopActive();

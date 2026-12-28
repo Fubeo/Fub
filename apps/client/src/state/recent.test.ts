@@ -336,6 +336,26 @@ describe("una cronologia che non si è letta, o riaccesa", () => {
     expect(disk.get("/R")).toEqual({ note: ["nuova.md"], searches: [] });
   });
 
+  it("cambiata, ma il valore nuovo non si legge: non si scrive più finché non si sa", async () => {
+    settings.mockResolvedValue(toggle(true));
+    await loadHistory();
+    emit("active-doc", "prima.md");
+    await turn();
+    const before = structuredClone(disk.get("/R"));
+    settings.mockRejectedValue(new Error("canale"));
+    fire();
+    await turn();
+    emit("active-doc", "privata.md");
+    await turn();
+    expect(disk.get("/R")).toEqual(before);
+    // Torna a leggersi, ed è spenta: la nota dopo cancella ciò che c'era.
+    settings.mockResolvedValue(toggle(false));
+    emit("active-doc", "altra.md");
+    await turn();
+    await turn();
+    expect(disk.get("/R")).toBeNull();
+  });
+
   it("una lettura fallita non si copre, e la nota dopo riprova", async () => {
     disk.set("/R", { note: ["vecchia.md"], searches: ["ieri"] });
     fails = true;

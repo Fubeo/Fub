@@ -1229,6 +1229,15 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-abi/src/rules/path_policy.rs::is_machine_dir",
+            (
+                Family::ContextualCase,
+                "confronta in **maiuscolo**, e non con la minuscola di `resolution_key`, perché \
+                 deve unire ciò che unisce un disco che non distingue le maiuscole: macOS apre \
+                 `.tra\u{17f}h` come `.trash`, e solo la maiuscola porta `\u{17f}` su `s`.",
+            ),
+        ),
+        (
             "crates/fub-kernel/src/snapshot.rs::validate_portable_component",
             (
                 Family::AsciiCase,

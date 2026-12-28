@@ -300,6 +300,10 @@ fn name_fault_cases() -> Vec<Value> {
         ".fub/settings.json",
         ".trash/Note.2026-07-24T15-30-00.md",
         "Projects/.fub/note.md",
+        // Su un disco che non distingue le maiuscole sono le stesse cartelle.
+        ".FUB/settings.json",
+        "Projects/.Trash/note.md",
+        ".tra\u{17f}h/note.md",
         // E i quasi-spazio-macchina: cominciano come lui e non lo sono.
         ".fubbo/note.md",
         "fub/note.md",

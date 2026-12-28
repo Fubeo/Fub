@@ -1042,7 +1042,8 @@ pub(crate) fn is_script(element: &Element<'_>) -> bool {
 
 /// Vero se `attr` di `element` è contenuto attivo (S005): un gestore `on*`,
 /// un `href` su `javascript:`, o un'animazione che porta `href` su
-/// `javascript:`, che vale l'`href` stesso.
+/// `javascript:`, che vale l'`href` stesso, con qualunque prefisso: quello di
+/// XLink lo sceglie il documento.
 pub(crate) fn is_active_attr(element: &Element<'_>, attr: &crate::xml::Attr<'_>) -> bool {
     let handler = attr.ns == NS_NONE
         && attr.local.len() > 2
@@ -1055,7 +1056,7 @@ pub(crate) fn is_active_attr(element: &Element<'_>, attr: &crate::xml::Attr<'_>)
             && matches!(element.local, "set" | "animate")
             && element
                 .value(NS_NONE, "attributeName")
-                .is_some_and(|name| matches!(trim(name), "href" | "xlink:href"))
+                .is_some_and(|name| trim(name).rsplit(':').next() == Some("href"))
     };
     match (attr.ns, attr.local) {
         (NS_NONE | NS_XLINK, "href") => is_javascript(&attr.value),

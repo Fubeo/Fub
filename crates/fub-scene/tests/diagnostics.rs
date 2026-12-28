@@ -122,6 +122,7 @@ fn s005_active_content() {
         r#"<image xlink:href="java&#9;script:x"/>"#,
         r#"<a href="note.md"><set attributeName="href" to="javascript:alert(1)"/></a>"#,
         r#"<animate attributeName="xlink:href" values="a.md;javascript:x"/>"#,
+        r#"<set xmlns:l="http://www.w3.org/1999/xlink" attributeName="l:href" to="javascript:x"/>"#,
         r#"<foreignObject><p xmlns="http://www.w3.org/1999/xhtml" onmouseover="x()">"#,
         r#"<script>x()</script></p></foreignObject>"#,
     ));
@@ -137,6 +138,7 @@ fn s005_active_content() {
             "xlink:href",
             "to",
             "values",
+            "to",
             "onmouseover",
             "script"
         ]
@@ -151,6 +153,7 @@ fn s005_active_content() {
         r#"<a href="javascript.md"><rect fub:onclick="x" width="1" height="1"/></a>"#,
         r#"<x:script xmlns:x="https://example.org">x()</x:script>"#,
         r#"<set attributeName="fill" to="javascript:x"/>"#,
+        r#"<set attributeName="fub:nohref" to="javascript:x"/>"#,
         r#"<text x="0" y="0"><tspan x="0" dy="0">javascript:alert(1)</tspan></text>"#,
     )));
     assert!(of(&scene, Code::S005).is_empty());

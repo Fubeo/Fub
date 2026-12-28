@@ -136,7 +136,19 @@ pub const DOS_DEVICES: &[&str] = &[
 /// Il confronto è su **ogni** segmento, non solo sul primo, ed è il verso di
 /// `is_ignored`: un `.fub` a metà path è invisibile alla scansione esattamente
 /// quanto quello in radice, e ciò che non si vede non si scrive.
+///
+/// Le maiuscole non contano: su un disco che non le distingue (macOS, Windows)
+/// `.FUB` **è** `.fub`.
 pub const MACHINE_DIRS: &[&str] = &[".fub", ".trash"];
+
+/// Vero se il segmento nomina lo spazio macchina, comunque lo scriva. Il
+/// confronto è in maiuscolo, che unisce anche `ſ` e `s` come fa macOS.
+fn is_machine_dir(segment: &str) -> bool {
+    segment.starts_with('.') && {
+        let upper = segment.to_uppercase();
+        MACHINE_DIRS.iter().any(|dir| dir.to_uppercase() == upper)
+    }
+}
 
 /// Quale delle due domande si sta ponendo su un nome.
 ///
@@ -357,7 +369,7 @@ pub fn check(path: &str, naming: Naming) -> Result<(), NameFault> {
         // entrambe le domande, e per una che nasce arriva prima di `Hidden`:
         // `.fub/nota.md` non è «un nome che la scansione salterebbe», è la
         // cartella di Fub, e chi lo legge merita la frase giusta.
-        if MACHINE_DIRS.contains(&segment) {
+        if is_machine_dir(segment) {
             return Err(NameFault::Machine {
                 segment: segment.to_string(),
             });
