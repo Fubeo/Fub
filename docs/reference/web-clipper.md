@@ -176,6 +176,14 @@ dell'utente legge anche la chiave; in ogni caso un difetto che esegua codice
 nella pagina delle opzioni o nel popup la può leggere mentre il browser è
 aperto.
 
+## Quale pagina e quale parte
+
+Il popup ritaglia la scheda attiva. Una voce del menu della pagina lascia detto
+che cosa prendere e da quale scheda: se il popup in quel momento non si apre, la
+richiesta vale solo finché si torna su quella scheda, e aprirlo su un'altra la
+scarta. Con «selezione» o «evidenziazioni» e niente da prendere si ritaglia
+l'articolo intero, e le note di acquisizione lo dicono.
+
 ## Dalla pagina al Markdown
 
 La conversione della pagina in Markdown (`apps/clipper/src/convert.js`, gemella

@@ -27,6 +27,10 @@ describe("capture v1 limits (frozen with AutomationOwner)", () => {
       [{ target: { mode: "create", folder: "../etc" } }, "target.folder:"],
       [{ target: { mode: "create", note: "/abs.md" } }, "target.note:"],
       [{ target: { mode: "create", note: "C:\\a.md" } }, "target.note:"],
+      [{ target: { mode: "create", note: "C:a.md" } }, "target.note:"],
+      [{ target: { mode: "create", folder: "c:" } }, "target.folder:"],
+      [{ properties: { peso: NaN } }, "properties.peso:"],
+      [{ properties: { peso: Infinity } }, "properties.peso:"],
       [{ target: { mode: "teleport" } }, "target.mode:"],
       [{ v: 2 }, "v:"]
     ];

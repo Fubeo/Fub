@@ -110,8 +110,10 @@
       if (want) {
         return activeTab().then(function (tab) {
           if (!tab || pageKey(tab) !== currentUrl) throw new Error("page changed");
-          return injectExtract(tab.id).then(function () {
-            return askContent(tab.id, { type: "fub:extract", opts: { selectors: [] } });
+          return savedSelectors().then(function (selectors) {
+            return injectExtract(tab.id).then(function () {
+              return askContent(tab.id, { type: "fub:extract", opts: { selectors: selectors } });
+            });
           });
         }).then(function (reply) {
           if (!reply || !reply.ok || !reply.data) throw new Error("page unavailable");
@@ -311,8 +313,11 @@
         });
       } catch (e3) { return Promise.resolve({ kind: pending, tabId: pendingTab }); }
     };
-    return takePending().then(function (saved) {
-      var kind = saved.kind;
+    return Promise.all([takePending(), activeTab().catch(function () { return null; })]).then(function (both) {
+      var saved = both[0], tab = both[1];
+      // La richiesta del menu vale per la sua scheda. Se il popup allora non si
+      // aprì, chi lo apre poi su un'altra pagina vuole questa, non quella.
+      var kind = saved.tabId === null || saved.tabId === undefined || (tab && tab.id === saved.tabId) ? saved.kind : null;
       if (kind === "highlight") {
         // Highlight ran in-page from the context menu; jump straight to the
         // highlights capture so the user can Send/Copy immediately.
@@ -320,44 +325,22 @@
       } else if (kind === "selection" || kind === "article") {
         try { $("kind").value = kind; } catch (e5) { /* ignore */ }
       }
-      var useTab = function (tab) {
-        if (!tab || tab.id === undefined || tab.id === null) {
-          current = null;
-          clearCapture();
-          setError(errLabel("unavailable") + ": " + t("popup.tab.none", "no active tab"));
-          return Promise.resolve();
-        }
-        return extractFromTab(tab).then(function (data) {
-          if (data) return onData(data, tab, saveNew);
-          current = null;
-          clearCapture();
-          setError(errLabel("unavailable") + ": " + t("popup.read.blocked", "could not read this page (the content script is blocked here)"));
-        }, function () {
-          current = null;
-          clearCapture();
-          setError(errLabel("unavailable") + ": " + t("popup.read.blocked", "could not read this page (the content script is blocked here)"));
-        });
-      };
-      var useActive = function () {
-        return activeTab().then(useTab, function () { return useTab(null); });
-      };
-      if (saved.tabId !== null && saved.tabId !== undefined) {
-        // Prefer the menu source tab over whatever is active now.
-        try {
-          var g = bn.tabs.get(saved.tabId);
-          if (g && g.then) return g.then(useTab, useActive);
-          return new Promise(function (resolve) {
-            try {
-              bn.tabs.get(saved.tabId, function (tab) {
-                resolve((tab && tab.id !== undefined) ? useTab(tab) : useActive());
-              });
-            } catch (e7) {
-              resolve(useActive());
-            }
-          });
-        } catch (e6) { /* fall through to active tab */ }
+      if (!tab || tab.id === undefined || tab.id === null) {
+        current = null;
+        clearCapture();
+        setError(errLabel("unavailable") + ": " + t("popup.tab.none", "no active tab"));
+        return undefined;
       }
-      return useActive();
+      return extractFromTab(tab).then(function (data) {
+        if (data) return onData(data, tab, saveNew);
+        current = null;
+        clearCapture();
+        setError(errLabel("unavailable") + ": " + t("popup.read.blocked", "could not read this page (the content script is blocked here)"));
+      }, function () {
+        current = null;
+        clearCapture();
+        setError(errLabel("unavailable") + ": " + t("popup.read.blocked", "could not read this page (the content script is blocked here)"));
+      });
     }).catch(function () {});
   }
 
@@ -458,7 +441,10 @@
     if (!current) { clearCapture(); return; }
     var meta = current.metadata || {};
     var html = chosenHtml();
-    var selOnly = $("kind").value !== "article";
+    // Senza selezione o evidenziazioni si ritaglia l'articolo intero: lo si
+    // dice, e la nota non passa per un ritaglio della sola selezione.
+    var whole = chosenFromArticle();
+    var selOnly = !whole;
     var clip;
     try {
       clip = FubConvert.clipHtml(html || "<p></p>", {
@@ -508,7 +494,11 @@
     var truncatedLine = (chosenFromArticle() && current.truncated === true)
       ? t("popup.article.truncated", "The page is very long: only its first part was captured.")
       : "";
-    var tail = [extra, customLines, structLine, skippedLine, truncatedLine].filter(function (s) { return s; }).join("\n");
+    var wholeLine = !whole || $("kind").value === "article" ? ""
+      : $("kind").value === "selection"
+        ? t("popup.selection.none", "Nothing is selected on the page: the whole article is captured.")
+        : t("popup.highlights.none", "This page has no highlights: the whole article is captured.");
+    var tail = [wholeLine, extra, customLines, structLine, skippedLine, truncatedLine].filter(function (s) { return s; }).join("\n");
     $("preview").textContent = body.slice(0, 20000) + (tail ? "\n\n--- " + t("popup.notes", "capture notes") + " ---\n" + tail : "");
     // Assets checklist: explicit opt-in per image, nothing auto-downloaded.
     var list = $("assetList");
