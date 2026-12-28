@@ -136,6 +136,14 @@ se non si può, o se intanto il foglietto è stato tolto (da un altro riquadro, 
 col suo file), un avviso ridice il testo intero e la ragione, una volta sola: si
 copia da lì o dallo storico degli avvisi.
 
+Un foglietto aperto segue il file: se lo stesso foglietto cambia in un altro
+riquadro o in un altro programma, il testo e il colore nuovi compaiono, finché
+qui non si è scritto. Se si era già scritto, alla chiusura restano tutti e due i
+testi, prima quello di là e sotto il proprio, e un avviso lo dice.
+
+Se il file delle annotazioni c'è ma non si legge (permessi, disco), un avviso ne
+dice la ragione: il PDF non passa per mai annotato.
+
 ### Le annotazioni nel visore
 
 Con la feature `draw`, il visore cerca accanto al PDF le sue annotazioni,

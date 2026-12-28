@@ -309,6 +309,44 @@ describe("editors/pdf/notes", () => {
     session.dispose();
   });
 
+  it("un foglietto cambiato altrove mentre ci si scrive tiene tutti e due i testi e il colore di là, e lo dice", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    const id = session.store.items(1)[0]!.id;
+    openNote(view.state, 1, id, false);
+    const area = host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")!;
+    // Finché non si scrive, il foglietto aperto segue il file.
+    session.store.sync(elsewhere(session.store.text(), id, { text: "Da un altro riquadro" }));
+    expect(area.value).toBe("Da un altro riquadro");
+    expect(fieldsHold()).toBe(false);
+    area.value = "Scritto qui";
+    session.store.sync(elsewhere(session.store.text(), id, { text: "Riscritto di là", c: "rosa" }));
+    expect(area.value).toBe("Scritto qui");
+    expect(host.querySelector(".pdk-note")!.getAttribute("data-pn")).toBe("rosa");
+    expect(await commitFields()).toEqual([]);
+    expect(session.store.items(1)[0]).toMatchObject({ text: "Riscritto di là\n\nScritto qui", c: "rosa" });
+    expect(notices).toEqual([t("pdf.ann.both_texts", { doc: "notes.pdf" })]);
+    // Un Annulla solo torna alle parole di là.
+    await session.undo();
+    expect(session.store.items(1)[0]!.text).toBe("Riscritto di là");
+    view.destroy();
+    session.dispose();
+  });
+
+  it("un foglietto in lettura mostra il testo cambiato altrove", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    view.setMode("view");
+    const id = session.store.items(1)[0]!.id;
+    openNote(view.state, 1, id, false);
+    session.store.sync(elsewhere(session.store.text(), id, { text: "Nuovo" }));
+    expect(host.querySelector(".pdk-nt")!.textContent).toBe("Nuovo");
+    view.destroy();
+    session.dispose();
+  });
+
   it("un foglietto tolto da un'altra parte mentre ci si scrive lo dice; senza testo nuovo si chiude e basta", () => {
     const host = document.createElement("div");
     document.body.append(host);
@@ -750,6 +788,13 @@ describe("editors/pdf/notes", () => {
 });
 
 /// Un PDF in Modifica con un foglietto già scritto nel suo file.
+/// Il file come lo lascia un altro riquadro che ha cambiato il foglietto `id`.
+function elsewhere(source: string, id: string, patch: { text?: string; c?: string }): string {
+  const other = createAnnotationStore({ source, fubannId: "Libri/notes.pdf.fubann", pdfId: "Libri/notes.pdf", writable: true });
+  expect(other.set(1, [{ id, patch }])).toBe(true);
+  return other.text();
+}
+
 function written(host: HTMLElement) {
   const seed = createAnnotationStore({
     source: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="notes.pdf"></svg>`,

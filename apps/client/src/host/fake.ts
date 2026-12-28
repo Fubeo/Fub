@@ -1579,13 +1579,13 @@ export function createFakeHost(options: Options = {}): FakeHost {
       closeVault: (path) => gate("closeVault", [path], Promise.resolve([])),
       readDocument: (id, vault) => {
         const doc = docs.get(id);
-        if (!doc) return gate("readDocument", named([id], vault), Promise.reject(new Error(`«${id}» non c'è`)));
+        if (!doc) return gate("readDocument", named([id], vault), Promise.reject({ kind: "not_found", message: id } satisfies PluginError));
         return gate("readDocument", named([id], vault), Promise.resolve(sourceOf(id, doc)));
       },
       openDocument: (id, open, vault) => {
         if (!OPEN_KEY.test(open)) return gate("openDocument", named([id, open], vault), Promise.reject(badKey(open)));
         const doc = docs.get(id);
-        if (!doc) return gate("openDocument", named([id, open], vault), Promise.reject(new Error(`«${id}» non c'è`)));
+        if (!doc) return gate("openDocument", named([id, open], vault), Promise.reject({ kind: "not_found", message: id } satisfies PluginError));
         holdKey(id, open, vault);
         return gate("openDocument", named([id, open], vault), Promise.resolve(sourceOf(id, doc)));
       },

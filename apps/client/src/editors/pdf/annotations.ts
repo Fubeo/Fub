@@ -651,6 +651,8 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     const outcome = engine.undo(entry.undo);
     if (outcome.outcome !== "applied") {
       from.splice(at, 1);
+      // I pulsanti Annulla e Ripeti contano le pile.
+      emit();
       return false;
     }
     return committed(outcome.operation, before, () => {
