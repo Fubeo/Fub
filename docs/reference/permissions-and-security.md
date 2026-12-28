@@ -294,13 +294,13 @@ label. Nega le nuove finestre e i download.
   credenziali nell'URL, e mai `javascript:`, `data:`, `file:`, `blob:` o gli
   schemi delle risorse del vault. La stessa regola vale per ogni navigazione
   della pagina.
-- **Siti approvati.** Un host si apre soltanto se sta in `viewer.hosts`, una
-  lista di macchina. La shell lo aggiunge dopo il sì dell'utente a una
-  conferma, e le impostazioni lo mostrano e lo tolgono. Un sottodominio è un
-  sito a parte.
-- **Navigazione fermata.** Una pagina che porta su un sito non approvato viene
-  fermata. La finestra principale riceve l'evento `fub://viewer` e chiede di
-  nuovo; un sito rifiutato non si richiede nella stessa sessione.
+- **Siti approvati.** Si apre solo un host in `viewer.hosts` (lista di macchina): la shell lo aggiunge
+  dopo il sì dell'utente e le impostazioni lo mostrano e tolgono. Si confronta nella forma canonica del
+  parser URL (minuscole, accenti in punycode), come la finestra nativa: `https://città.example` si salva
+  come `xn--citt-3na.example` e un sito con accenti approvato si apre. Un sottodominio è un sito a parte.
+- **Navigazione fermata.** Una pagina che porta su un sito non approvato viene fermata. La finestra
+  principale riceve l'evento `fub://viewer` e chiede; un sito rifiutato non si richiede solo finché
+  la pagina mostrata continua a rimandarci, poi si richiede se il visore cambia pagina o si chiude.
 - **Barra.** Indirizzo, indietro, avanti, ricarica, porta davanti e chiudi
   stanno nella finestra principale e arrivano al visore con `viewer_control`.
   Quel comando esegue soltanto tre script scritti nel codice nativo.
