@@ -3,11 +3,13 @@
 // fra due disegni; gli appunti di sistema restano SVG, PNG e testo, come nel
 // Semplice (`tools/clipboard.ts`, `tools/editor/clipboard-commands.ts`).
 //
-// - **Copia e taglia.** `edit.copy` (o `edit.cut`, che porta il suo passo),
-//   poi `clipboard.flavours`, e l'SVG, il PNG e il testo che il motore rende
-//   (`clipboard.exportSvg`, `exportPng`, `exportText`) vanno negli appunti di
-//   sistema con `writeClipboardData`. Il testo è quello del motore, o l'SVG se
-//   non ce n'è.
+// - **Copia e taglia.** `edit.copy`, poi `clipboard.flavours`, e l'SVG, il PNG
+//   e il testo che il motore rende (`clipboard.exportSvg`, `exportPng`,
+//   `exportText`) vanno negli appunti di sistema con `writeClipboardData`. Il
+//   testo è quello del motore, o l'SVG se non ce n'è. Taglia chiede prima
+//   l'anteprima di `edit.cut`: un taglio rifiutato lascia gli appunti di
+//   sistema com'erano. `edit.cut`, col suo passo, parte per ultimo, quando la
+//   copia è già negli appunti.
 // - **Impronta.** Il Completo ricorda l'SVG che ha messo negli appunti di
 //   sistema, e l'SVG che ha portato al motore. Se negli appunti di sistema c'è
 //   lo stesso, il motore ha ancora quegli oggetti: si fa solo `edit.paste`.
@@ -146,14 +148,14 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
 
   /// Il comando al motore, come `esegui.ts`: gli argomenti rifiutati con la
   /// frase del motore; `null` se il motore non risponde.
-  async function risposta(id: string, valore: unknown, selezione: readonly string[], soloLettura = false): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
+  async function risposta(id: string, valore: unknown, selezione: readonly string[], soloLettura = false, preview = false): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
     try {
       const pronta: Promise<Sessione | null> = motore.pronta(ATTESA_MOTORE_MS);
       // Un motore che non si apre non ha fatto la modifica: chi chiude lo sa.
       if (!soloLettura) void motore.inViaggio?.segue(pronta, (sessione) => (sessione === null ? motivoDellaRisposta(null) : null));
       const sessione = await pronta;
       if (sessione === null) return null;
-      const richiesta = { id, selection: [...selezione], value: valore, preview: false };
+      const richiesta = { id, selection: [...selezione], value: valore, preview };
       const esito = await (soloLettura ? sessione.comando(richiesta, { nonScrive: true }) : sessione.comando(richiesta));
       if (esito === null || ("kind" in esito && esito.kind === "assente")) return null;
       return esito;
@@ -172,8 +174,9 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
 
   /// Un comando che fa qualcosa: senza esito lo dice da sé, con la frase del
   /// motore se ne ha rifiutato gli argomenti, se no che non è riuscito; poi `null`.
-  async function fai(id: string, valore: unknown, selezione: readonly string[] = []): Promise<DrawingOutcome | null> {
-    const esito = await risposta(id, valore, selezione);
+  /// Con `prova` il motore dice solo se lo farebbe.
+  async function fai(id: string, valore: unknown, selezione: readonly string[] = [], prova = false): Promise<DrawingOutcome | null> {
+    const esito = await risposta(id, valore, selezione, prova, prova);
     if (esito !== null && !("kind" in esito)) return esito;
     if (!vita.closed) annuncia(esito === null ? t("draw.completo.key.failed") : esito.message);
     return null;
@@ -208,6 +211,16 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     // Finché il motore non ha copiato, gli appunti di sistema non sono più la
     // sua copia: l'impronta vecchia non vale.
     impronta = null;
+    // Un taglio che il motore rifiuta (sola lettura, un oggetto bloccato) si ferma
+    // prima di toccare gli appunti di sistema.
+    if (tipo === "cut") {
+      const prova = await fai("disegno.edit.cut", {}, selezione, true);
+      if (vita.closed || prova === null) return;
+      if (rifiutata(prova)) {
+        applica(prova, t("draw.cut"));
+        return;
+      }
+    }
     const esito = await fai("disegno.edit.copy", {}, selezione);
     if (vita.closed || esito === null) return;
     if (rifiutata(esito)) {

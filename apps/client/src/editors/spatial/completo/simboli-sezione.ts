@@ -151,6 +151,10 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
         const verso = (evento as FocusEvent).relatedTarget;
         if (daRifare && !vita.closed && !(verso instanceof Node && corpo.contains(verso))) costruisci();
       });
+      // Dal campo a un pulsante della sezione: si rifà dopo il clic, che se no cadrebbe nel vuoto.
+      vita.listen(corpo, "click", () => {
+        if (daRifare && !vita.closed && !(document.activeElement instanceof HTMLInputElement)) costruisci();
+      });
       const rileggi = (): void => {
         const questa = ++lettura;
         void azioni.leggi("symbol.list", {}).then((letto) => {

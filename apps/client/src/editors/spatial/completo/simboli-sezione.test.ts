@@ -185,6 +185,24 @@ describe("la sezione", () => {
     expect(p.corpo.textContent).toContain("Luna");
   });
 
+  it("dal campo a un pulsante della sezione la lista nuova arriva dopo il clic", async () => {
+    const simboli = [{ name: "Stella", instances: 2 }];
+    const p = monta(1, simboli);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Interrompi collegamento").click();
+    simboli.push({ name: "Luna", instances: 0 });
+    (p.corpo.querySelector("input") as HTMLInputElement).focus();
+    await vi.waitFor(() => expect(p.leggi).toHaveBeenCalledTimes(2));
+    await new Promise((fatto) => setTimeout(fatto));
+    const b = bottone(p.corpo, "Interrompi collegamento");
+    b.focus();
+    expect(p.corpo.contains(b)).toBe(true);
+    expect(p.corpo.textContent).not.toContain("Luna");
+    b.click();
+    expect(p.esegui).toHaveBeenCalledTimes(2);
+    expect(p.corpo.textContent).toContain("Luna");
+  });
+
   it("Rinomina manda options con il nome nuovo; vuoto non parte", async () => {
     const p = monta();
     await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
