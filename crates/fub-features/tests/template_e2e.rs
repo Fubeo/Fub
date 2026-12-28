@@ -721,6 +721,8 @@ fn extract_keeps_the_selection_when_the_template_does_not_place_it() {
             "# Template Header\nSome boilerplate text.\n",
             "# Template Header\nSome boilerplate text.\n\nvery important",
         ),
+        ("prima\0dopo\n", "prima\0dopo\n\nvery important"),
+        ("\0{{selection}}\0\u{1}\n", "\0very important\0\u{1}\n"),
         (
             "# Header\r\nboilerplate",
             "# Header\r\nboilerplate\r\n\r\nvery important",
