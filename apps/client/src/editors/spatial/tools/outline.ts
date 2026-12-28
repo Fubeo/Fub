@@ -78,7 +78,8 @@ export function writtenDashes(value: string): string | null {
 export function dashOf(value: string, width: number, cap: Cap): Dash | null {
   const written = writtenDashes(value);
   if (written === null) return null;
-  return DASHES.find((dash) => dashValue(dash, width, cap) === written) ?? null;
+  // Un tratteggio tutto a zero SVG lo disegna continuo.
+  return DASHES.find((dash) => dashValue(dash, width, cap) === written) ?? (/[1-9]/.test(written) ? null : "solid");
 }
 
 /// Un contorno da cambiare: la forma, i suoi attributi, e i valori che vede.

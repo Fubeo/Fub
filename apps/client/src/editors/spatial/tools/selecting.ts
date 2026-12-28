@@ -29,7 +29,7 @@ import { fubAttributes, nodeOf, type Arranged } from "./arrange";
 import type { NewIds } from "./edit";
 import { lockedAbove } from "./follow";
 import type { SceneIndex, Unit } from "./hit";
-import { lookOf } from "./look";
+import { fillOf, outlineWidthOf, partsOf, strokeOf, type Parts } from "./look/read";
 
 /// Che cosa hanno in comune gli oggetti simili.
 export type Likeness = "fill" | "stroke" | "width" | "kind" | "tool" | "layer";
@@ -62,16 +62,18 @@ function tipOf(node: ElementPart): string {
   }
 }
 
-/// Ciò che di `unit` conta per `by`, come chiave; `null` se non ne ha.
-export function likenessOf(model: DocumentModel, index: SceneIndex, unit: Unit, by: Likeness): string | null {
+/// Ciò che di `unit` conta per `by`, come chiave; `null` se non ne ha. Legge
+/// solo ciò che serve: si chiede a ogni oggetto del disegno. `parts` sono le
+/// parti di `unit`, per chi chiede più di un criterio.
+export function likenessOf(model: DocumentModel, index: SceneIndex, unit: Unit, by: Likeness, parts: () => Parts = () => partsOf(model, [unit])): string | null {
   const stroke = unit.role === "stroke" ? unit.node.details?.stroke ?? null : null;
   switch (by) {
     case "fill":
-      return lookOf(model, [unit]).fill.value;
+      return fillOf(parts()).value;
     case "stroke":
-      return lookOf(model, [unit]).stroke.value;
+      return strokeOf(parts()).value;
     case "width": {
-      const width = lookOf(model, [unit]).width.value;
+      const width = outlineWidthOf(parts()).value;
       return width === null ? null : String(width);
     }
     case "kind":
@@ -96,8 +98,9 @@ export const SAME: readonly Likeness[] = ["kind", "fill", "stroke"];
 
 /// La chiave di `unit` per tutti i `by` insieme; `null` se non ne ha nessuna.
 function likenessKey(model: DocumentModel, index: SceneIndex, unit: Unit, by: readonly Likeness[]): string | null {
-  const parts = by.map((each) => likenessOf(model, index, unit, each));
-  return parts.every((part) => part === null) ? null : parts.map((part) => part ?? "").join("\u0000");
+  let read: Parts | null = null;
+  const keys = by.map((each) => likenessOf(model, index, unit, each, () => (read ??= partsOf(model, [unit]))));
+  return keys.every((key) => key === null) ? null : keys.map((key) => key ?? "").join("\u0000");
 }
 
 /// Gli oggetti simili a `chosen` per `by` (uno o più criteri insieme),
