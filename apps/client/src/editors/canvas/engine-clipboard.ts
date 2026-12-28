@@ -687,12 +687,15 @@ export const clipboardMethods = {
       }
       choices.push({ id: "paste", ops: read.ops, said, report });
     } else {
-      const update = asUpdates(doc, read.ops);
+      const update = asUpdates(doc, read.ops, this._inkLayersNow() ?? []);
       const copies = asCopies(doc, read.ops, seed, placedAt(spot.at));
-      for (const [id, ops, updated] of [["update", update.ops, update.updated], ["copies", copies, new Set<string>()]] as const) {
+      const none = new Set<string>();
+      for (const [id, ops, updated, restacked] of [
+        ["update", update.ops, update.updated, update.restacked], ["copies", copies, none, none],
+      ] as const) {
         const report = this._checkCode(ops, seed);
         if (!report) return;
-        const said = report.ok && report.summary ? summaryText(report.summary, updated) : "";
+        const said = report.ok && report.summary ? summaryText(report.summary, updated, restacked) : "";
         choices.push({ id, ops, said, report });
       }
       if (choices.every((choice) => choice.said === "")) {
