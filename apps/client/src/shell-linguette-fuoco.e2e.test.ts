@@ -361,6 +361,29 @@ describe("chiudere linguette e superfici", () => {
     expect(documentSessions.get("Benvenuto.md")).toBeUndefined();
   });
 
+  it("cancellare una nota in una scheda dietro non ferma quella in vista", async () => {
+    const host = await start(VAULT);
+    const { openDocument } = await import("./state/document-controller");
+    const { trashWithConfirm } = await import("./panels/trash");
+    await openDocument("note/Riunione.md");
+    await settle();
+    const view = editorViews()[0]!;
+    expect(view.state.doc.toString()).toBe(VAULT["note/Riunione.md"]);
+    const { layout, panesWithDoc } = await import("./state/layout");
+    expect(panesWithDoc("Benvenuto.md"), "la nota da cancellare sta in una scheda dietro").toEqual([layout.focus]);
+    const unlock = host.throttle("invokeCommand");
+
+    const deleting = trashWithConfirm("Benvenuto.md");
+    await microtasks();
+    expect(withoutTypeReads(host.atGate("invokeCommand")).some((c) => c.args[0] === "note.trash")).toBe(true);
+    expect(view.state.readOnly).toBe(false);
+
+    unlock();
+    await deleting;
+    await settle();
+    expect(view.state.readOnly).toBe(false);
+  });
+
   it("scongela lo stesso owner dopo un rifiuto e salva il primo input successivo", async () => {
     const host = await start(VAULT);
     // Dynamic imports are required because `start` resets the shell module graph
