@@ -31,6 +31,7 @@ describe("la casella cliccata in Lettura", () => {
     expect(taskToggleAt("- [ ] a", 3)).toBe("x");
     expect(taskToggleAt("- [x] a", 3)).toBe(" ");
     expect(taskToggleAt("- [X] a", 3)).toBe(" ");
+    expect(taskToggleAt("- [🔥] a", 3)).toBe("x");
     expect(taskToggleAt("- [ ] a", 2)).toBeNull();
     expect(taskToggleAt("- a", 1)).toBeNull();
     expect(taskToggleAt("[ ]", 0)).toBeNull();
@@ -60,6 +61,27 @@ describe("la casella cliccata in Lettura", () => {
     expect(ed.buffer.getDoc()).toBe("# Titolo\n\n- [x] uno\n- [x] due\n");
     expect(boxes()[1]!.checked).toBe(true);
     expect(title!.isConnected).toBe(false);
+    done();
+  });
+
+  it("la scadenza passata non è più urgente quando il compito è fatto, e torna a esserlo", () => {
+    const { parent, boxes, done } = reading("- [ ] uno 📅 2020-01-01\n");
+    const pill = parent.querySelector(".markdown-rendered .task-due")!;
+    expect(pill.className).toBe("task-due task-due-overdue");
+    boxes()[0]!.click();
+    expect(pill.isConnected).toBe(true);
+    expect(pill.className).toBe("task-due");
+    boxes()[0]!.click();
+    expect(pill.className).toBe("task-due task-due-overdue");
+    done();
+  });
+
+  it("una casella con un'emoji si spunta intera, e quella dopo risponde ancora", () => {
+    const { ed, boxes, done } = reading("- [🔥] uno\n- [ ] due\n");
+    boxes()[0]!.click();
+    expect(ed.buffer.getDoc()).toBe("- [x] uno\n- [ ] due\n");
+    boxes()[1]!.click();
+    expect(ed.buffer.getDoc()).toBe("- [x] uno\n- [x] due\n");
     done();
   });
 

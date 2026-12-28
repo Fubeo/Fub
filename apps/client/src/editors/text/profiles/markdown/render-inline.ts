@@ -704,12 +704,20 @@ export function visibleText(
   // I segni e i messaggi dei commenti non sono testo: ci stanno come un link
   // senza parole, e un wikilink dentro un messaggio non c'è.
   const cuts = visibleCommentCuts(slice, container, shown);
+  const codes: Range[] = [];
+  const collect = (node: SyntaxNode) => {
+    if (node.name === "InlineCode") codes.push({ from: node.from, to: node.to });
+    else for (let child = node.firstChild; child; child = child.nextSibling) collect(child);
+  };
+  collect(container);
   const links = wikilink(slice(container.from, container.to))
     .map((found) => {
       const label = found.alias ?? found.target;
       return { from: container.from + found.from, to: container.from + found.to, text: shown ? withoutHidden(label) : label };
     })
     .filter((found) => cuts.every((cut) => found.to <= cut.from || cut.to <= found.from))
+    // Dentro il codice un `[[…]]` è testo.
+    .filter((found) => !codes.some((code) => code.from <= found.from && found.from < code.to))
     .concat(cuts.map((cut) => ({ ...cut, text: "" })))
     .sort((a, b) => a.from - b.from);
   const pieces: { at: number; text: string }[] = links.map((found) => ({ at: found.from, text: found.text }));
