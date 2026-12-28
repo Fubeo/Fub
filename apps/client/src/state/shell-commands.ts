@@ -9,7 +9,7 @@ import { confirm } from "../platform/confirm";
 import { promptText } from "../ui/dialogs";
 import { activeDoc, layout } from "./layout";
 import { applyWorkspace, deleteWorkspace, getWorkspace, renameWorkspace, updateWorkspace } from "./workspaces";
-import { state } from "./store";
+import { emit, state } from "./store";
 import { registerShellCommand, settingRowsReachable, showComponent, showSetting } from "../ui/commands";
 import { applyShellLayout } from "./shell-layout";
 import { addBookmark, bookmarkTitle, type BookmarkTarget } from "./bookmarks";
@@ -48,10 +48,7 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
     return;
   }
   if (target.k === "folder") {
-    const store = await import("./store");
-    state.expanded.add(target.path);
-    store.saveExpanded("vault");
-    store.emit("organization");
+    emit("reveal-folder", target.path);
     return;
   }
   if (target.k === "search") {

@@ -227,19 +227,29 @@ function resetRail(): void {
   geometryOrder = pendingOrder;
   geometryHidden = pendingHidden;
   arrangeRail();
+  let orderReset = false;
   const restore = (error: unknown): void => {
-    order = previous.order;
+    // Un ordine già dimenticato dalla macchina resta quello di partenza: a
+    // schermo c'è ciò che si ritrova al prossimo avvio.
+    if (!orderReset) {
+      order = previous.order;
+      geometryOrder = previous.geometryOrder;
+    } else if (geometryOrder === pendingOrder) {
+      geometryOrder = null;
+    }
     hiddenPanels = previous.hidden;
-    geometryOrder = previous.geometryOrder;
     geometryHidden = previous.geometryHidden;
     arrangeRail();
     notify(t("rail.reset_failed", { reason: errorText(error) }), "guasto");
   };
   void writeChrome(RAIL_ORDER, [])
-    .then(() => writeChrome(RAIL_HIDDEN, []))
+    .then(() => {
+      orderReset = true;
+      chromeOrder = [];
+      return writeChrome(RAIL_HIDDEN, []);
+    })
     .then(() => {
       if (geometryOrder === pendingOrder) {
-        chromeOrder = [];
         geometryOrder = null;
       }
       if (geometryHidden === pendingHidden) {
