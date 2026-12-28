@@ -355,6 +355,19 @@ describe("separare con le risorse", () => {
     expect(unwrappable(opened.engine.model!, opened.reindex().get("ogggggggg")!)).toBe(false);
   });
 
+  it.each(["mix-blend-mode:multiply", "isolation:isolate", "mix-blend-mode:screen;isolation:isolate"])("lascia intero un gruppo con %s, che vale per lui intero", (style) => {
+    const opened = open(doc(`${LAYER}<g id="ogggggggg" style="${style}">${RECT("oaaaaaaaa", 0)}</g><g id="ohhhhhhhh">${RECT("obbbbbbbb", 20)}</g></g>`));
+    applied(opened, ungroupOps(opened.engine.model!, opened.index.units, ids(opened)));
+    expect(opened.engine.holder("ogggggggg")).not.toBeNull();
+    expect(opened.engine.holder("ohhhhhhhh")).toBeNull();
+  });
+
+  it("separa un gruppo la cui fusione non fa niente", () => {
+    const opened = open(doc(`${LAYER}<g id="ogggggggg" style="mix-blend-mode:normal;isolation:auto">${RECT("oaaaaaaaa", 0)}</g></g>`));
+    applied(opened, ungroupOps(opened.engine.model!, opened.index.units, ids(opened)));
+    expect(opened.engine.holder("ogggggggg")).toBeNull();
+  });
+
   it("non toglie un collegamento con una maschera", () => {
     const opened = open(doc(`${DEFS}${LAYER}<a id="oaaaaaaaa" href="nota.md" mask="url(#rmmmmmmmm)">${RECT("obbbbbbbb", 0)}</a></g>`));
     expect(unlinkOps(opened.engine.model!, opened.index.units, ids(opened)).ops).toEqual([]);
