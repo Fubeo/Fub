@@ -77,9 +77,10 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
       sul_cluster 'mkdir -p ~/.local/bin ~/.ssh && chmod 700 ~/.ssh' || exit 1
       al_cluster "$(readlink -f "$0")" .local/bin/.fub-servi-laptop.nuovo || exit 1
       sul_cluster "chmod +x ~/.local/bin/.fub-servi-laptop.nuovo && mv -f ~/.local/bin/.fub-servi-laptop.nuovo ~/.local/bin/fub-servi-laptop &&
-        touch ~/.ssh/authorized_keys && grep -vF '$corpo' ~/.ssh/authorized_keys > ~/.ssh/.ak.nuovo;
-        echo \"restrict,command=\\\"\$HOME/.local/bin/fub-servi-laptop --servi\\\" $pub\" >> ~/.ssh/.ak.nuovo &&
-        chmod 600 ~/.ssh/.ak.nuovo && mv -f ~/.ssh/.ak.nuovo ~/.ssh/authorized_keys" || { echo "chiave non registrata sul cluster" >&2; exit 1; }
+        touch ~/.ssh/authorized_keys && n=\$(mktemp ~/.ssh/.ak.XXXXXX) &&
+        { grep -vF '$corpo' ~/.ssh/authorized_keys > \"\$n\" || [ \$? = 1 ]; } &&
+        echo \"restrict,command=\\\"\$HOME/.local/bin/fub-servi-laptop --servi\\\" $pub\" >> \"\$n\" &&
+        chmod 600 \"\$n\" && mv -f \"\$n\" ~/.ssh/authorized_keys" || { echo "chiave non registrata sul cluster" >&2; exit 1; }
       conf=$(mktemp); trap 'rm -f "$conf"' EXIT
       printf 'FUB_SERVITORE=%q\nFUB_OGNI=%q\nFUB_DEB_DIR=%q\n' "$cl_user@$cl_host" "${FUB_LAPTOP_OGNI:-15}" "${FUB_DEB_DIR:-~/Fub-build}" > "$conf"
       scp -q "$(readlink -f "$0")" "$FUB_LAPTOP:.local/bin/.fub-aggiorna.nuovo" || exit 1
@@ -114,7 +115,8 @@ if [ "${1:-}" = "--servi" ]; then
         # Si tiene da parte, perché la prossima differenza parta da lì.
         echo "${r[1]:0:9}" > "$OPT/.tieni-laptop.nuovo" && mv -f "$OPT/.tieni-laptop.nuovo" "$OPT/tieni-laptop"
       fi
-      [ -f "$OPT/fub-$a.sha256" ] || sha256sum "$OPT/fub-$a" | cut -d' ' -f1 > "$OPT/fub-$a.sha256"
+      [ -f "$OPT/fub-$a.sha256" ] ||
+        { t=$(mktemp "$OPT/.sha.XXXXXX") && sha256sum "$OPT/fub-$a" | cut -d' ' -f1 > "$t" && [ -s "$t" ] && mv -f "$t" "$OPT/fub-$a.sha256"; }
       echo "$attuale $(command cat "$OPT/fub-$a.sha256")"
       ;;
     binario) # binario <da>|- <a>: la differenza da <da>, o l'intero con «-»
