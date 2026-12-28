@@ -346,7 +346,9 @@ pub(crate) fn differenza(
         && dentro.is_empty()
         && set.is_empty())
     {
-        let (via, nuovo) = scritte.operazioni(copia.mappa.ricette());
+        let (via, nuovo) = scritte
+            .operazioni(copia.mappa.ricette())
+            .map_err(|ricetta::TroppeRicette| Rifiuto::TroppoGrande)?;
         remove.extend(via);
         add.extend(nuovo);
     }
