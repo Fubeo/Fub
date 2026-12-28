@@ -109,7 +109,9 @@ describe("la sezione", () => {
     expect(bottone(p.corpo, "Modifica simbolo").title).toContain("istanz");
     // Due clic su un simbolo con istanze lo aprono.
     p.esegui.mockClear();
-    bottone(p.corpo, "Stella").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    // Il primo rifà la lista: il secondo cade sul pulsante nuovo.
+    for (const detail of [1, 2]) bottone(p.corpo, "Stella").dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+    expect(bottone(p.corpo, "Stella").getAttribute("aria-pressed")).toBe("true");
     await vi.waitFor(() => expect(p.esegui.mock.calls).toEqual([["symbol.selectInstances", { name: "Stella" }], ["symbol.edit", {}]]));
   });
 
@@ -165,6 +167,36 @@ describe("la sezione", () => {
     expect(p.leggi).toHaveBeenCalledWith("symbol.library", { library: "frecce" });
     bottone(p.corpo, "Freccia 1").click();
     expect(p.esegui).toHaveBeenLastCalledWith("symbol.addFromLibrary", { library: "frecce", name: "Freccia 1" });
+  });
+
+  it("una lista chiesta prima e arrivata dopo non torna indietro", async () => {
+    const p = monta();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    const risposte: ((valore: unknown) => void)[] = [];
+    p.leggi.mockImplementation(() => new Promise((risolvi) => risposte.push(risolvi)));
+    bottone(p.corpo, "Stella").click();
+    bottone(p.corpo, "Duplica").click();
+    bottone(p.corpo, "Duplica").click();
+    await vi.waitFor(() => expect(risposte).toHaveLength(2));
+    risposte[1]!({ symbols: [{ name: "Nuova", instances: 0 }] });
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Nuova"));
+    risposte[0]!({ symbols: [{ name: "Vecchia", instances: 0 }] });
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    expect(p.corpo.textContent).toContain("Nuova");
+    expect(p.corpo.textContent).not.toContain("Vecchia");
+  });
+
+  it("se il motore non risponde lo dice, e non parla di simboli tutti usati o di librerie vuote", async () => {
+    const p = monta();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    p.leggi.mockImplementation(() => Promise.resolve(null));
+    bottone(p.corpo, "Seleziona non usati").click();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Il motore non risponde"));
+    expect(p.corpo.textContent).not.toContain("Ogni simbolo è usato");
+    bottone(p.corpo, "Librerie di simboli").click();
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    expect(p.corpo.textContent).toContain("Il motore non risponde");
+    expect(p.corpo.textContent).not.toContain("Non ci sono librerie");
   });
 
   it("un disegno senza simboli lo dice", async () => {
