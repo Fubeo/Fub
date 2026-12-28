@@ -277,6 +277,8 @@ const P_TRASH: &str = "plan.trash";
 const P_RESTORE: &str = "plan.restore";
 const P_EMPTY_TRASH: &str = "plan.empty_trash";
 const P_ARCHIVE: &str = "plan.archive";
+/// Una simulazione che trova note che non si possono spostare.
+const P_ARCHIVE_PARTIAL: &str = "plan.archive_partial";
 const P_FOLDER_RENAME: &str = "plan.folder_rename";
 const P_FOLDER_TRASH: &str = "plan.folder_trash";
 const P_TASK_DONE: &str = "plan.task_done";
@@ -303,6 +305,9 @@ const D_RESTORE: &str = "done.restore";
 const D_EMPTY_TRASH: &str = "done.empty_trash";
 const D_ARCHIVE: &str = "done.archive";
 const D_ARCHIVE_PARTIAL: &str = "done.archive_partial";
+/// Il lotto di prima, interrotto, è finito adesso con note rimaste indietro:
+/// quelle chieste ora non si sono toccate.
+const D_ARCHIVE_EARLIER: &str = "done.archive_earlier";
 /// Archiviate tutte, con dei collegamenti nelle proprietà rimasti vecchi.
 const D_ARCHIVE_RELINK: &str = "done.archive_relink";
 /// Qualcuna non spostata, e dei collegamenti nelle proprietà rimasti vecchi.
@@ -442,6 +447,13 @@ pub struct ArchiveRecovery {
     /// tutti: la nota è archiviata, il link nomina ancora il posto vecchio.
     #[serde(default)]
     pub link_failures: Vec<Failure>,
+    /// La cartella in cui il lotto archiviava.
+    #[serde(default)]
+    pub folder: String,
+    /// Da dove a dove, per le note che ha spostato il lotto: solo queste
+    /// l'annullamento riporta indietro.
+    #[serde(default)]
+    pub moved: Vec<(DocId, DocId)>,
 }
 
 fn archive_store(host: &mut dyn HostApi, batch: &ArchiveBatch) -> Result<(), PluginError> {
@@ -480,6 +492,10 @@ fn archive_revision(host: &dyn HostApi, doc: &DocId) -> Result<Option<Revision>,
 
 enum ArchivePosition {
     Moved,
+    /// La sorgente non c'è più e la destinazione, libera quando il registro è
+    /// nato, c'è con un altro testo: la rinomina riscrive i link relativi della
+    /// nota stessa, e un crollo subito dopo lascia questo.
+    Rewritten,
     Ready,
     Conflict,
 }
@@ -492,6 +508,7 @@ fn archive_position(
     let destination = archive_revision(host, &item.to)?;
     Ok(match (source, destination) {
         (None, Some(revision)) if revision == item.preimage => ArchivePosition::Moved,
+        (None, Some(_)) => ArchivePosition::Rewritten,
         (Some(revision), None) if revision == item.preimage => ArchivePosition::Ready,
         _ => ArchivePosition::Conflict,
     })
@@ -597,12 +614,20 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
         ));
     }
 
-    let mut report = ArchiveRecovery::default();
+    let mut report = ArchiveRecovery {
+        folder: batch
+            .items
+            .first()
+            .and_then(|item| item.to.as_str().rsplit_once('/'))
+            .map_or_else(String::new, |(folder, _)| folder.to_string()),
+        ..Default::default()
+    };
     for index in 0..batch.items.len() {
         let item = &batch.items[index].clone();
         let status = match &item.status {
             ArchiveStatus::Done => {
                 report.done.push(item.from.clone());
+                report.moved.push((item.from.clone(), item.to.clone()));
                 continue;
             }
             ArchiveStatus::Failed(error) => {
@@ -612,7 +637,7 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                 continue;
             }
             ArchiveStatus::Pending => match archive_position(host, item)? {
-                ArchivePosition::Moved => {
+                position @ (ArchivePosition::Moved | ArchivePosition::Rewritten) => {
                     // Spostata prima del crollo, e lo stato non si era scritto:
                     // i link delle proprietà possono essere rimasti al posto
                     // vecchio. Il nome vecchio non si risolve più, quindi si
@@ -627,6 +652,9 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                         Err(error) => report
                             .link_failures
                             .push(Failure::of(item.from.clone(), error)),
+                    }
+                    if matches!(position, ArchivePosition::Moved) {
+                        report.moved.push((item.from.clone(), item.to.clone()));
                     }
                     ArchiveStatus::Done
                 }
@@ -663,7 +691,8 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                         archive_position(host, item)?
                     };
                     match position {
-                        ArchivePosition::Moved => {
+                        ArchivePosition::Moved | ArchivePosition::Rewritten => {
+                            report.moved.push((item.from.clone(), item.to.clone()));
                             let moved = [(item.from.clone(), item.to.clone())];
                             report.link_failures.extend(archive_property_links(
                                 host, &mut batch, &rewritten, &found, &moved,
@@ -703,7 +732,9 @@ fn archive_left_docs(host: &mut dyn HostApi) -> Vec<DocId> {
         if !matches!(item.status, ArchiveStatus::Pending) {
             continue;
         }
-        if let Ok(ArchivePosition::Moved) = archive_position(host, &item) {
+        if let Ok(ArchivePosition::Moved | ArchivePosition::Rewritten) =
+            archive_position(host, &item)
+        {
             let left = relink::property_links_left_behind(&*host, &item.from, &item.to);
             let left = left.unwrap_or_default().into_values().flatten();
             docs.extend(left.map(|link| link.source));
@@ -719,90 +750,19 @@ fn archive_left_docs(host: &mut dyn HostApi) -> Vec<DocId> {
     docs
 }
 
-/// Dry-run composes nested rename plans; apply first records every revision and
-/// destination, then drives the same recovery path used after a restart.
-fn vault_archive(
-    args: Args<'_>,
-    mode: InvokeMode,
-    host: &mut dyn HostApi,
-) -> Result<CommandOutcome, PluginError> {
-    let docs = args
-        .documents("docs")
-        .expect("l'host ha convalidato un parametro obbligatorio");
-    let folder = args
-        .text("folder")
-        .map(str::trim)
-        .filter(|f| !f.is_empty())
-        .unwrap_or(ARCHIVE)
-        .trim_end_matches('/')
-        .to_string();
-
-    if mode.is_dry_run() {
-        let mut plans: Vec<CommandPlan> = Vec::new();
-        for doc in &docs {
-            let name = doc.as_str().rsplit('/').next().unwrap_or(doc.as_str());
-            let to = format!("{folder}/{name}");
-            if to == doc.as_str() {
-                continue;
-            }
-            let args = serde_json::json!({ "doc": doc.as_str(), "to": to });
-            if let Ok(CommandOutcome {
-                effect: CommandEffect::Plan(plan),
-                ..
-            }) = host.run_command(NOTES_RENAME, args)
-            {
-                plans.push(plan);
-            }
-        }
-        // The host propagates dry-run to the nested renames; combine their
-        // plans, preserving the first appearance of each affected document.
-        let mut touched_docs: Vec<DocId> = Vec::new();
-        let mut seen: HashSet<DocId> = HashSet::new();
-        let mut edits: Vec<PlannedEdit> = Vec::new();
-        for plan in plans {
-            for d in plan.docs {
-                if seen.insert(d.clone()) {
-                    touched_docs.push(d);
-                }
-            }
-            edits.extend(plan.edits);
-        }
-        for d in archive_left_docs(host) {
-            if seen.insert(d.clone()) {
-                touched_docs.push(d);
-            }
-        }
-        let summary = archive(P_ARCHIVE, docs.len(), &folder, None);
-        let mut plan = CommandPlan::of_edits(summary, edits);
-        for d in touched_docs {
-            plan = plan.with_doc(d);
-        }
-        return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
-    }
-    // An earlier invocation owns the single intent slot until recovery has
-    // classified every item. Never replace that record with the new batch, and
-    // never hide a terminal conflict behind the outcome of a later request.
-    let previous = recover_archive_batch(host)?;
-    if !previous.failures.is_empty() {
-        let made = previous.done.len();
-        let total = made + previous.failures.len();
-        let notify = archive_done(made, &folder, &previous.failures, &previous.link_failures);
-        return Ok(CommandOutcome::notify(notify).partially(Partial::of(
-            total,
-            made,
-            previous.failures,
-        )));
-    }
-
-    let mut batch = ArchiveBatch {
-        schema_version: ARCHIVE_SCHEMA,
-        items: Vec::new(),
-    };
+/// The moves of a fresh batch, and why each note that cannot move does not:
+/// one of those stops the whole batch, in the dry run as in the real one.
+fn archive_items(
+    host: &dyn HostApi,
+    docs: &[DocId],
+    folder: &str,
+) -> (Vec<ArchiveItem>, Vec<Failure>) {
+    let mut items = Vec::new();
     let mut failed = Vec::new();
     let mut candidates = Vec::new();
     let mut sources = HashMap::<DocId, usize>::new();
     let mut destinations = HashMap::<DocId, usize>::new();
-    for doc in &docs {
+    for doc in docs {
         let name = doc.as_str().rsplit('/').next().unwrap_or(doc.as_str());
         let path = format!("{folder}/{name}");
         if path == doc.as_str() {
@@ -838,7 +798,7 @@ fn vault_archive(
         if let Some(error) = error {
             failed.push(Failure::of(doc.clone(), error));
         } else if let Ok(Some(preimage)) = source {
-            batch.items.push(ArchiveItem {
+            items.push(ArchiveItem {
                 from: doc.clone(),
                 to,
                 preimage,
@@ -846,6 +806,109 @@ fn vault_archive(
             });
         }
     }
+    (items, failed)
+}
+
+/// The steps that take the moved notes back, the last one first.
+fn archive_back(moved: Vec<(DocId, DocId)>) -> Vec<UndoStep> {
+    moved
+        .into_iter()
+        .rev()
+        .map(|(from, to)| UndoStep::Command {
+            command: NOTES_RENAME.into(),
+            args: serde_json::json!({ "doc": to.as_str(), "to": from.as_str() }),
+        })
+        .collect()
+}
+
+/// Dry-run composes nested rename plans; apply first records every revision and
+/// destination, then drives the same recovery path used after a restart.
+fn vault_archive(
+    args: Args<'_>,
+    mode: InvokeMode,
+    host: &mut dyn HostApi,
+) -> Result<CommandOutcome, PluginError> {
+    let docs = args
+        .documents("docs")
+        .expect("l'host ha convalidato un parametro obbligatorio");
+    let folder = args
+        .text("folder")
+        .map(str::trim)
+        .filter(|f| !f.is_empty())
+        .unwrap_or(ARCHIVE)
+        .trim_end_matches('/')
+        .to_string();
+
+    if mode.is_dry_run() {
+        let (items, mut failed) = archive_items(host, &docs, &folder);
+        let mut plans: Vec<CommandPlan> = Vec::new();
+        let ready = if failed.is_empty() { items } else { Vec::new() };
+        for ArchiveItem { from, to, .. } in ready {
+            let args = serde_json::json!({ "doc": from.as_str(), "to": to.as_str() });
+            match host.run_command(NOTES_RENAME, args) {
+                Ok(CommandOutcome {
+                    effect: CommandEffect::Plan(plan),
+                    ..
+                }) => plans.push(plan),
+                Ok(_) => {}
+                Err(error) => failed.push(Failure::of(from, error)),
+            }
+        }
+        let made = plans.len();
+        // The host propagates dry-run to the nested renames; combine their
+        // plans, preserving the first appearance of each affected document.
+        let mut touched_docs: Vec<DocId> = Vec::new();
+        let mut seen: HashSet<DocId> = HashSet::new();
+        let mut edits: Vec<PlannedEdit> = Vec::new();
+        for plan in plans {
+            for d in plan.docs {
+                if seen.insert(d.clone()) {
+                    touched_docs.push(d);
+                }
+            }
+            edits.extend(plan.edits);
+        }
+        for d in archive_left_docs(host) {
+            if seen.insert(d.clone()) {
+                touched_docs.push(d);
+            }
+        }
+        let summary = if failed.is_empty() {
+            archive(P_ARCHIVE, made, &folder, None)
+        } else {
+            archive(P_ARCHIVE_PARTIAL, made, &folder, Some(why(&failed)))
+        };
+        let mut plan = CommandPlan::of_edits(summary, edits);
+        for d in touched_docs {
+            plan = plan.with_doc(d);
+        }
+        return Ok(CommandOutcome::done()
+            .with_effect(CommandEffect::Plan(plan))
+            .partially(Partial::of(docs.len(), made, failed)));
+    }
+    // An earlier invocation owns the single intent slot until recovery has
+    // classified every item. Never replace that record with the new batch, and
+    // never hide a terminal conflict behind the outcome of a later request.
+    let previous = recover_archive_batch(host)?;
+    if !previous.failures.is_empty() {
+        let made = previous.done.len();
+        let total = made + previous.failures.len();
+        let mut look = previous.failures.clone();
+        look.extend(previous.link_failures);
+        let notify = archive(D_ARCHIVE_EARLIER, made, &previous.folder, Some(why(&look)));
+        return Ok(CommandOutcome::notify(notify)
+            .undoable(Undo {
+                label: archive(U_ARCHIVE, previous.moved.len(), &previous.folder, None),
+                steps: archive_back(previous.moved),
+            })
+            .partially(Partial::of(total, made, previous.failures)));
+    }
+
+    let (items, mut failed) = archive_items(host, &docs, &folder);
+    let batch = ArchiveBatch {
+        schema_version: ARCHIVE_SCHEMA,
+        items,
+    };
 
     // A bad member rejects the *entire* fresh batch; the failures still name
     // every invalid member, while successful members remain untouched.
@@ -860,21 +923,12 @@ fn vault_archive(
     report.link_failures.splice(0..0, previous.link_failures);
     let made = report.done.len();
     failed.extend(report.failures);
-    let mut back = Vec::with_capacity(made);
-    for doc in report.done.into_iter().rev() {
-        let name = doc.as_str().rsplit('/').next().unwrap_or(doc.as_str());
-        let to = format!("{folder}/{name}");
-        back.push(UndoStep::Command {
-            command: NOTES_RENAME.into(),
-            args: serde_json::json!({ "doc": to, "to": doc.as_str() }),
-        });
-    }
     let notify = archive_done(made, &folder, &failed, &report.link_failures);
     let count = Partial::of(docs.len(), made, failed);
     Ok(CommandOutcome::notify(notify)
         .undoable(Undo {
-            label: archive(U_ARCHIVE, made, &folder, None),
-            steps: back,
+            label: archive(U_ARCHIVE, report.moved.len(), &folder, None),
+            steps: archive_back(report.moved),
         })
         .partially(count))
 }
