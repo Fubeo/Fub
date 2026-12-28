@@ -29,23 +29,28 @@ export interface Traced extends Arranged {
   readonly refused: number;
 }
 
+/// Vero se un'operazione sa scrivere `elem` al posto di `node`. Un'operazione
+/// non dichiara namespace: un attributo di un altro programma col prefisso
+/// dichiarato sull'elemento stesso non si riscrive, e l'elemento resta com'è.
+export function replaceable(node: ElementPart, elem: Elem): boolean {
+  try {
+    elemToOut(elem, scopeOf(node.parent!));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /// Mette `elem`, senza id, al posto di `node`: prende il suo id e il suo
 /// posto fra i fratelli. `at` è il percorso di `node` quando le operazioni
 /// arrivano, se quelle prima lo cambiano. Falso, senza operazioni, se `elem`
 /// ha nomi che un'operazione non sa scrivere.
 export function replaceElem(plan: Plan, node: ElementPart, elem: Elem, at: readonly number[] = pathOf(node)): boolean {
+  if (!replaceable(node, elem)) return false;
   // Un id che nessuno ha ancora, finché il vecchio elemento c'è; poi
   // l'elemento nuovo prende il suo, al suo posto.
   const id = plan.idOf(node);
   const stand: Elem = { ...elem, attrs: { ...elem.attrs, id: plan.ids.next("object") } };
-  // Un'operazione non dichiara namespace: un attributo di un altro
-  // programma col prefisso dichiarato sull'elemento stesso non si
-  // riscrive, e l'elemento resta com'è.
-  try {
-    elemToOut(stand, scopeOf(node.parent!));
-  } catch {
-    return false;
-  }
   plan.ops.push(
     { op: "add", parent: plan.parentOf(node), pos: { after: id }, elem: stand },
     { op: "remove", target: id },

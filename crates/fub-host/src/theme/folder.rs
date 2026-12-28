@@ -264,8 +264,8 @@ pub enum ThemeFolderInstall {
     Unreadable { side: ThemeSide, error: PluginError },
     /// Il nuovo non è entrato e il vecchio non è tornato al suo nome. `kept`
     /// è il nome della cartella, dentro `themes/`, dove il vecchio è rimasto
-    /// (una `.tmp-old-…` che la scansione salta e che niente cancella da
-    /// solo): è ciò che la shell dice, con le sue parole. `error` è il guasto
+    /// (una `.tmp-old-…` che la scansione salta, e che torna al suo posto
+    /// all'avvio se l'id è ancora libero): è ciò che la shell dice, con le sue parole. `error` è il guasto
     /// del disco così com'è, per il log e per chi copia la diagnosi. La
     /// cartella sorgente resta dov'è.
     ReplaceFailed {

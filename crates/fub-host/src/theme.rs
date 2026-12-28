@@ -122,6 +122,7 @@ use crate::vault_path::plain_text;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 
+mod aside;
 mod assets;
 mod bundle;
 mod discover;
@@ -132,6 +133,8 @@ mod linked;
 mod lock;
 mod pointer;
 
+pub(crate) use aside::restore_set_aside;
+use aside::{discard_set_aside, ASIDE_PREFIX};
 use assets::{asset_inventory, asset_listing, validate_asset_limits, MAX_THEME_ASSET_BYTES};
 pub use bundle::{series_manifest, DiskCause, ThemeBundle, ThemeError, ThemeInfo, ThemePayload};
 use discover::selected_theme_dir;
@@ -145,6 +148,7 @@ pub use folder::{
     ThemeFolderCheck, ThemeFolderGrant, ThemeFolderInstall, ThemeFolderLight, ThemeFolderRefusal,
     ThemeSide,
 };
+use install::remove_entry;
 pub use install::{
     install_theme, install_theme_checked, set_theme_revoked, set_theme_revoked_with_provenance,
     theme_catalog_provenance, theme_revocation_provenance, theme_revoked, uninstall_theme,

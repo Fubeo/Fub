@@ -6,7 +6,7 @@
 // richiede che uno dei due freni del canale (decisione 0034) abbia buttato
 // qualcosa — cioè un vault sotto carico. Qui è un caso di test.
 import { describe, expect, it, vi } from "vitest";
-import type { KernelEvent, KernelNotice } from "../host/contract";
+import type { IndexResult, JobProgress, JobStatus, KernelEvent, KernelNotice } from "../host/contract";
 import { openLifetime } from "../ui/lifetime";
 import { forwardNotice, onAnyEvent } from "../state/kernel";
 import { apply, exportArtifacts, exportNotes, mountActivity, nameJob, noticeOf, labelOf, queuedJob, remember, PAST_LIMIT, type JobRow, type Past } from "./activity";
@@ -503,6 +503,56 @@ describe("export artifacts from completed transfer jobs", () => {
     query.mockRestore();
   });
 
+  it("la terza esportazione toglie prima quella già salvata, poi dice quale file non è stato salvato", async () => {
+    document.body.innerHTML = `
+      <button id="activity-button"></button>
+      <section id="activity-panel" hidden><ul id="activity-list"></ul></section>
+    `;
+    const query = vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    let saved: () => void = () => {};
+    const save = vi.spyOn(api, "saveArtifact")
+      .mockResolvedValueOnce({ status: "saved", path: "/scelta/due.csv" })
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        saved = () => resolve({ status: "saved", path: "/scelta/uno.csv" });
+      }));
+    const lifetime = openLifetime();
+    mountActivity(lifetime);
+    clearHistory();
+    const finish = (id: string, name: string) => forwardNotice(notice({ type: "job_done", id, job: ARTIFACT_JOB,
+      result: { Ok: { artifacts: [{ path: name, media_type: "text/csv", content: { kind: "bytes", value: [1] } }], log: [] } } }));
+    const text = () => document.getElementById("activity-list")!.textContent!;
+    const saveButtons = () => [...document.querySelectorAll<HTMLButtonElement>("#activity-list button")]
+      .filter((button) => button.textContent === "Salva…");
+    const lost = () => recentNotices().map((each) => each.text).filter((each) => each.includes("non è stato salvato"));
+    finish("21", "uno.csv");
+    finish("22", "due.csv");
+    document.getElementById("activity-button")!.click();
+    await vi.waitFor(() => expect(saveButtons()).toHaveLength(2));
+    const second = saveButtons().find((button) => button.closest("li")!.textContent!.includes("due.csv"))!;
+    second.click();
+    await vi.waitFor(() => expect(text()).toContain("/scelta/due.csv"));
+
+    // «due» è salvata: va via lei, anche se «uno» è più vecchia.
+    finish("23", "tre.csv");
+    await vi.waitFor(() => expect(text()).toContain("tre.csv"));
+    expect(text()).toContain("uno.csv");
+    expect(text()).not.toContain("due.csv");
+    expect(lost()).toEqual([]);
+
+    // «uno» si sta salvando: resta, e di «tre» si dice che non è salvata.
+    saveButtons().find((button) => button.closest("li")!.textContent!.includes("uno.csv"))!.click();
+    finish("24", "quattro.csv");
+    await vi.waitFor(() => expect(text()).toContain("quattro.csv"));
+    expect(text()).not.toContain("tre.csv");
+    expect(lost()).toHaveLength(1);
+    expect(lost()[0]).toContain("tre.csv");
+    saved();
+    await vi.waitFor(() => expect(text()).toContain("/scelta/uno.csv"));
+    lifetime.close();
+    save.mockRestore();
+    query.mockRestore();
+  });
+
   it("offers Print for a PDF only: the system viewer opens it, and the bytes stay to be saved", async () => {
     document.body.innerHTML = `
       <button id="activity-button"></button>
@@ -780,5 +830,251 @@ describe("il ritorno del fuoco dal centro attività", () => {
     expect(bell.querySelector(".at-ring")).toBeNull();
     lifetime.close();
     query.mockRestore();
+  });
+});
+
+describe("riconciliazione e cambio vault del centro attività", () => {
+  const PANEL = `
+    <button id="activity-button"></button>
+    <section id="activity-panel" hidden><ul id="activity-list"></ul></section>
+  `;
+  const FAILURE = { kind: "io", message: "Vault non raggiungibile" };
+  const staleText = () => t("activity.stale", { reason: FAILURE.message });
+  const listText = () => document.getElementById("activity-list")!.textContent ?? "";
+  // Solo le righe dei lavori in corso: lo storico porta `data-tone`.
+  const activeLabels = () =>
+    [...document.querySelectorAll<HTMLElement>("#activity-list > .activity-row:not([data-tone]) .activity-label")]
+      .map((el) => el.textContent);
+  const retryButton = () =>
+    [...document.querySelectorAll<HTMLButtonElement>("#activity-list button")]
+      .find((button) => button.textContent === t("activity.retry"));
+  const job = (id: string, name: string, progress: JobProgress | null = null): JobStatus => ({
+    id,
+    job: name,
+    plugin: "core",
+    since: 0,
+    progress,
+  });
+  const jobsResult = (value: JobStatus[]): IndexResult => ({ kind: "jobs", value });
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  it("vault_closed di un altro vault non svuota i lavori del vault aperto", () => {
+    document.body.innerHTML = PANEL;
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(() => deferred<IndexResult>().promise);
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "/B";
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      forwardNotice(notice({ type: "job_started", id: "1", job: "index.b" }));
+      expect(activeLabels()).toEqual(["index.b"]);
+
+      forwardNotice(notice({ type: "vault_closed", root: "/A" }));
+      expect(activeLabels()).toEqual(["index.b"]);
+
+      forwardNotice(notice({ type: "vault_closed", root: "/B" }));
+      expect(activeLabels()).toEqual([]);
+    } finally {
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("una risposta tardiva dopo vault_closed del vault aperto non riporta i suoi lavori", async () => {
+    document.body.innerHTML = PANEL;
+    const pending = deferred<IndexResult>();
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(() => pending.promise);
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "/B";
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      forwardNotice(notice({ type: "vault_closed", root: "/B" }));
+
+      pending.resolve(jobsResult([job("7", "export")]));
+      await flush();
+
+      expect(activeLabels()).toEqual([]);
+      expect(listText()).toContain(t("activity.none"));
+    } finally {
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("un rifiuto tardivo dopo vault_closed del vault aperto non mostra l'avviso non aggiornato", async () => {
+    document.body.innerHTML = PANEL;
+    const pending = deferred<IndexResult>();
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(() => pending.promise);
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "/B";
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      forwardNotice(notice({ type: "vault_closed", root: "/B" }));
+
+      pending.reject(FAILURE);
+      await flush();
+
+      expect(listText()).not.toContain(staleText());
+      expect(retryButton()).toBeUndefined();
+      expect(listText()).toContain(t("activity.none"));
+    } finally {
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("risposta o rifiuto tardivo dopo lo smontaggio non lascia lavori né avvisi", async () => {
+    document.body.innerHTML = PANEL;
+    const firstPending = deferred<IndexResult>();
+    const secondPending = deferred<IndexResult>();
+    const thirdPending = deferred<IndexResult>();
+    const query = vi.spyOn(api, "queryIndex")
+      .mockImplementationOnce(() => firstPending.promise)
+      .mockImplementationOnce(() => secondPending.promise)
+      .mockImplementationOnce(() => thirdPending.promise);
+    const first = openLifetime();
+    const second = openLifetime();
+    const third = openLifetime();
+    try {
+      mountActivity(first);
+      document.getElementById("activity-button")!.click();
+      first.close();
+
+      firstPending.resolve(jobsResult([job("7", "export")]));
+      await flush();
+      expect(document.getElementById("activity-button")!.classList.contains("in-corso")).toBe(false);
+
+      // Rimontare con la nuova query ancora in attesa non eredita la vecchia risposta.
+      mountActivity(second);
+      document.getElementById("activity-button")!.click();
+      expect(activeLabels()).toEqual([]);
+      expect(listText()).not.toContain(staleText());
+      second.close();
+
+      secondPending.reject(FAILURE);
+      await flush();
+
+      mountActivity(third);
+      document.getElementById("activity-button")!.click();
+      expect(listText()).not.toContain(staleText());
+      expect(retryButton()).toBeUndefined();
+    } finally {
+      first.close();
+      second.close();
+      third.close();
+      query.mockRestore();
+    }
+  });
+
+  it("un job_done arrivato durante la query toglie quel lavoro dalla risposta", async () => {
+    document.body.innerHTML = PANEL;
+    const pending = deferred<IndexResult>();
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(() => pending.promise);
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      forwardNotice(notice({ type: "job_done", id: "7", job: "export", result: { Ok: null } }));
+
+      pending.resolve(jobsResult([job("7", "export"), job("8", "import")]));
+      await flush();
+
+      expect(activeLabels()).toEqual(["import"]);
+    } finally {
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("un job_started arrivato durante la query resta una volta anche se manca nella risposta", async () => {
+    document.body.innerHTML = PANEL;
+    const pending = deferred<IndexResult>();
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(() => pending.promise);
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      forwardNotice(notice({ type: "job_started", id: "9", job: "nuovo" }));
+
+      pending.resolve(jobsResult([job("8", "vecchio")]));
+      await flush();
+
+      expect(activeLabels()).toEqual(["vecchio", "nuovo"]);
+    } finally {
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("un lavoro sia negli eventi in attesa sia nella risposta non si duplica e tiene l'avanzamento dell'evento", async () => {
+    document.body.innerHTML = PANEL;
+    const pending = deferred<IndexResult>();
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(() => pending.promise);
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      forwardNotice(notice({ type: "job_started", id: "9", job: "export" }));
+      forwardNotice(step("9", 3, 4, "pagina 3"));
+
+      pending.resolve(jobsResult([job("9", "export", { done: 1, total: 4, label: "pagina 1" })]));
+      await flush();
+
+      expect(activeLabels()).toEqual(["pagina 3"]);
+      const progress = document.querySelector<HTMLProgressElement>("#activity-list > .activity-row:not([data-tone]) progress");
+      expect(progress?.value).toBe(3);
+      expect(progress?.max).toBe(4);
+    } finally {
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("un evento generico non cancella l'avviso non aggiornato: sparisce solo quando Riprova riesce", async () => {
+    document.body.innerHTML = PANEL;
+    const query = vi.spyOn(api, "queryIndex").mockRejectedValueOnce(FAILURE);
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      await vi.waitFor(() => expect(listText()).toContain(staleText()));
+      expect(retryButton()).toBeDefined();
+
+      forwardNotice(notice({ type: "index_updated" }));
+      expect(listText()).toContain(staleText());
+      expect(retryButton()).toBeDefined();
+
+      const retry = deferred<IndexResult>();
+      query.mockImplementationOnce(() => retry.promise);
+      retryButton()!.click();
+      expect(listText()).toContain(staleText());
+
+      retry.resolve(jobsResult([]));
+      await vi.waitFor(() => expect(listText()).not.toContain(staleText()));
+      expect(retryButton()).toBeUndefined();
+      expect(listText()).toContain(t("activity.none"));
+    } finally {
+      lifetime.close();
+      query.mockRestore();
+    }
   });
 });

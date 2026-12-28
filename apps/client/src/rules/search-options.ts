@@ -32,13 +32,37 @@ export function anyOption(options: SearchOptions): boolean {
   return options.caseSensitive || options.wholeWord || options.regex || options.typos;
 }
 
+/// Protegge solo le barre `/` non già precedute da una barra rovescia: una `\`
+/// porta con sé il carattere seguente così com'è, evitando di raddoppiare `\/`
+/// (che diventerebbe `\\/` e chiuderebbe il modello). Una `\` solitaria in
+/// fondo resta com'è, così il parser segnala il modello non chiuso.
+function escapeRegexSlashes(raw: string): string {
+  let out = "";
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (c === "\\") {
+      if (i + 1 < raw.length) {
+        out += c + raw[i + 1]!;
+        i += 1;
+      } else {
+        out += c;
+      }
+    } else if (c === "/") {
+      out += "\\/";
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
 /// La riga da dare alla sintassi della barra. Con l'espressione regolare accesa
-/// tutta la riga è il modello: si racchiude fra barre, e le barre che contiene
-/// si proteggono con la barra rovescia, come vuole la sintassi.
+/// tutta la riga è il modello: si racchiude fra barre, e le barre non ancora
+/// protette si proteggono con la barra rovescia, come vuole la sintassi.
 export function queryText(input: string, options: SearchOptions): string {
   const raw = input.trim();
   if (!options.regex || raw === "") return raw;
-  return `/${raw.split("/").join("\\/")}/`;
+  return `/${escapeRegexSlashes(raw)}/`;
 }
 
 /// L'espressione con le opzioni applicate ai predicati di testo. Un'espressione

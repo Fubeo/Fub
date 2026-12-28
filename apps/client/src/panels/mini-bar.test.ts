@@ -352,6 +352,55 @@ describe("la mini-barra del menu", () => {
     mountMiniBar(barHost, SPECS, own)!(host);
     expect(own.mount).toHaveBeenCalledWith(host);
   });
+
+  it("Collega chiude il menu prima che l'azione apra il suo riquadro", () => {
+    const order: string[] = [];
+    const local = fake();
+    const run = local.surface.editorActions!.run;
+    local.surface.editorActions!.run = (id) => {
+      order.push(`azione:${id}:${document.getElementById("context-menu") === null ? "chiuso" : "aperto"}`);
+      return run(id);
+    };
+    (local.surface as { focus?: () => void }).focus = () => order.push("focus-surface");
+    const localHost = {
+      surface: () => local.surface,
+      writing: () => true,
+      focusPane: () => order.push("focus-pane"),
+      runCommand: () => {},
+    };
+    const strip = mountMiniBar(localHost, SPECS, null)!;
+    showContextMenu({ x: 10, y: 10 }, [{ label: "Copia", run: () => {} }], {
+      strip,
+      onClose: () => order.push("menu-chiuso"),
+    });
+    document.querySelector<HTMLButtonElement>(`.context-strip [data-command="${LINK_ACTION}"]`)!.click();
+    expect(order).toEqual([
+      "menu-chiuso",
+      "focus-pane",
+      "focus-surface",
+      `azione:${LINK_ACTION}:chiuso`,
+    ]);
+    expect(local.runs).toEqual([LINK_ACTION]);
+  });
+
+  it("Trasforma apre «Trasforma in» al riquadro misurato del pulsante, non in 0,0", () => {
+    const strip = mountMiniBar(barHost, SPECS, null)!;
+    showContextMenu({ x: 10, y: 10 }, [{ label: "Copia", run: () => {} }], { strip });
+    const trigger = document.querySelector<HTMLButtonElement>('.context-strip [data-command="mini-bar.transform"]')!;
+    const zero = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) };
+    const box = { left: 120, top: 80, right: 200, bottom: 108, width: 80, height: 28, x: 120, y: 80, toJSON: () => ({}) };
+    trigger.getBoundingClientRect = () => (trigger.isConnected ? box : zero);
+
+    trigger.click();
+
+    const menu = document.getElementById("context-menu")!;
+    expect(menu).not.toBeNull();
+    expect(menu.style.left).toBe("120px");
+    expect(menu.style.top).toBe("112px");
+    expect(menu.querySelectorAll("[role='menuitemradio']").length).toBeGreaterThan(0);
+    closeContextMenu();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
 });
 
 // UX-020: il link ha un nome solo. La barra di formato mostra il titolo del

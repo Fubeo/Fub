@@ -225,6 +225,8 @@ rigenera lo specchio con
 La gomma precisa usa `ink/tools/split.ts`: i campioni di un tratto si tagliano
 dove il cerchio della gomma tocca l'inchiostro, e ogni pezzo resta un tratto
 coi suoi campioni, il suo pennello senza rastremazione ai tagli e il suo tempo.
+Sul foglio un tratto che non si può riscrivere se ne va intero, e ogni pezzo in
+più ha la sua copia degli effetti privati (`editors/spatial/tools/erase-precise.ts`).
 Il registro della barra di FubDraw (`editors/spatial/tools/registry.ts`) dice
 **come lo offre**: icona, etichetta, tasto, livello. Usano gli stessi id e il
 test `ink-tools.test.ts` li lega: uno strumento presente da una parte sola è

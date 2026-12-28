@@ -2,6 +2,7 @@
 //! Stato, bersagli delle Relazioni, valori, date e ore, e i formati di data.
 
 use super::*;
+use crate::rules::properties::lone_wikilink;
 
 /// The vault's declared interpretation of a frontmatter key. The JSON source
 /// remains authoritative even when its value cannot be interpreted as this type.
@@ -208,9 +209,9 @@ impl RelationTarget {
     /// La parola del registro letta come bersaglio, o `None` (ogni nota).
     pub fn parse(raw: &str) -> Option<RelationTarget> {
         let raw = raw.trim();
-        if let Some(inner) = raw.strip_prefix("[[").and_then(|r| r.strip_suffix("]]")) {
-            return match parse_wikilink_inner(inner).target {
-                LinkTarget::Wiki { page, .. } if !page.trim().is_empty() => {
+        if raw.starts_with("[[") && raw.ends_with("]]") {
+            return match lone_wikilink(raw) {
+                Some(LinkTarget::Wiki { page, .. }) if !page.trim().is_empty() => {
                     Some(RelationTarget::Type(page.trim().to_string()))
                 }
                 _ => None,
@@ -735,10 +736,9 @@ impl PropertyScalar {
     }
 
     /// Una voce di Relazione: il wikilink, o il testo com'è.
-    fn relation_item(s: &str) -> PropertyScalar {
-        let t = s.trim();
-        match t.strip_prefix("[[").and_then(|r| r.strip_suffix("]]")) {
-            Some(inner) => PropertyScalar::Link(parse_wikilink_inner(inner).target),
+    pub(super) fn relation_item(s: &str) -> PropertyScalar {
+        match lone_wikilink(s) {
+            Some(target) => PropertyScalar::Link(target),
             None => PropertyScalar::Text(s.to_string()),
         }
     }
@@ -752,8 +752,8 @@ impl PropertyScalar {
     /// a stringhe che oggi restano [`PropertyScalar::Text`].
     fn from_text(s: &str, formats: &DateFormats) -> PropertyScalar {
         let t = s.trim();
-        if let Some(inner) = t.strip_prefix("[[").and_then(|r| r.strip_suffix("]]")) {
-            return PropertyScalar::Link(parse_wikilink_inner(inner).target);
+        if let Some(target) = lone_wikilink(t) {
+            return PropertyScalar::Link(target);
         }
         if let Some(d) = parse_iso_date(t).or_else(|| formats.read(t)) {
             return PropertyScalar::Date(d);

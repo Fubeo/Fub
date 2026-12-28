@@ -264,7 +264,7 @@ describe("CanvasEngine: trascinare e incollare (T15)", () => {
     engine.destroy();
   });
 
-  it("la lavagna cambiata mentre il deposito si ferma: niente schede, ma l'errore si vede", async () => {
+  it("la lavagna cambiata mentre il deposito si ferma: la scheda del file già fatto nasce su quella di adesso, e l'errore si vede", async () => {
     let fail!: (error: unknown) => void;
     const deposit = vi.fn(() => new Promise<readonly string[]>((_resolve, reject) => { fail = reject; }));
     const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
@@ -275,7 +275,7 @@ describe("CanvasEngine: trascinare e incollare (T15)", () => {
     engine.syncDoc(JSON.stringify(remote));
     fail(new CanvasDepositError({ kind: "io", message: "disco pieno" }, ["attachments/tardi.png"]));
     await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe("disco pieno"));
-    expect(readCanvas(engine.getDoc()).nodes).toHaveLength(4);
+    expect(born(engine).map((node) => node.file)).toEqual(["attachments/tardi.png"]);
     expect(readCanvas(engine.getDoc()).nodes[0]!.text).toBe("Versione remota");
     engine.destroy();
   });

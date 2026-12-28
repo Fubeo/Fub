@@ -6,6 +6,7 @@
 // In Scrittura le proprietà le mostra la testata della pagina
 // (`page/header.ts`, `headerShowsProperties`): qui resta lo YAML.
 import {
+  Annotation,
   ChangeSet,
   EditorSelection,
   EditorState,
@@ -504,11 +505,16 @@ const properties = StateField.define<PropertiesState>({
   provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
 });
 
+/// Il comando `clearProperties` toglie insieme apertura, voci e chiusura: non
+/// lascia il frontmatter a metà, quindi `guardOpening` lo lascia passare.
+const clearing = Annotation.define<true>();
+
 /// Col widget al posto del frontmatter, il cursore all'inizio del documento
 /// sta *prima* dell'apertura: ciò che si scrive lì andrebbe sopra `---` e
 /// farebbe del frontmatter testo qualunque, senza che lo si veda. Il testo
 /// scende sotto la chiusura; un `Canc` lì non mangia il `---`.
 const guardOpening = EditorState.transactionFilter.of((transaction) => {
+  if (transaction.annotation(clearing)) return transaction;
   if (!transaction.docChanged || !(transaction.isUserEvent("input") || transaction.isUserEvent("delete"))) return transaction;
   const before = transaction.startState.field(properties, false);
   const block = before?.block;
@@ -622,7 +628,13 @@ export const clearProperties: StateCommand = ({ state, dispatch }) => {
   const block = propertyBlock(state);
   if (!block) return false;
   const to = state.doc.sliceString(block.to, block.to + 1) === "\n" ? block.to + 1 : block.to;
-  dispatch(state.update({ changes: { from: block.from, to }, selection: { anchor: block.from }, scrollIntoView: true, userEvent: "delete" }));
+  dispatch(state.update({
+    changes: { from: block.from, to },
+    selection: { anchor: block.from },
+    scrollIntoView: true,
+    userEvent: "delete",
+    annotations: clearing.of(true),
+  }));
   return true;
 };
 

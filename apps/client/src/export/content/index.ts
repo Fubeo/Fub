@@ -93,6 +93,8 @@ export class ExportContent {
   private baseTimer = 0;
   private disposed = false;
   private generation = 0;
+  /// Le identità dei blocchi prima dei cambi che la resa ha adesso.
+  private before: ReadonlyMap<HTMLElement, string> | null = null;
 
   constructor(private readonly options: ExportContentOptions) {}
 
@@ -103,6 +105,15 @@ export class ExportContent {
     this.propertiesAsked = false;
     this.cardPages.clear();
     this.cardAsked.clear();
+  }
+
+  /// Chi è il blocco `element`, al posto `index` nella resa di adesso: la
+  /// stessa identità che le pagine portano (`measure`), o `null` per un blocco
+  /// che la nota non ha, aggiunto dal Contenuto.
+  idOf(element: HTMLElement, index: number): string | null {
+    const given = blockId(element, index);
+    if (!this.before || !given.startsWith("blocco:")) return given;
+    return this.before.get(element) ?? null;
   }
 
   /// Cambia la resa `page` per `layout`, la misura con `build` e torna la
@@ -118,6 +129,7 @@ export class ExportContent {
     // Le identità di prima dei cambi: un blocco aggiunto non sposta le altre.
     const before = new Map<HTMLElement, string>();
     printBlocks(page).forEach((element, index) => before.set(element, blockId(element, index)));
+    this.before = before;
     const changes = this.changes;
     // L'ordine conta: ciò che si toglie prima, così i commenti di un
     // compito tolto non hanno un numero, e il codice si numera per ultimo
@@ -197,6 +209,7 @@ export class ExportContent {
   }
 
   private undo(): void {
+    this.before = null;
     this.changes.undo();
     this.notes?.remove();
     this.notes = null;

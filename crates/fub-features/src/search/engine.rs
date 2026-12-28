@@ -110,11 +110,12 @@ impl SearchIndex {
     /// Non tocca il manifest: qui non c'è un host, e una query non ne ha uno. Il
     /// manifest lo riscrive [`SearchIndex::persist`], e finché non lo fa quello
     /// su disco risulta di un'altra epoca — cioè inaffidabile, che è il verso
-    /// giusto in cui sbagliare. Se `drain` fallisce, la coda si svuota comunque
-    /// e gli id del lotto rifiutato vanno in `refused` (ordine dei lock:
-    /// `writer` → `pending` → `refused`) con `dirty` acceso, perché
-    /// [`SearchIndex::forget_refused`] li dimentichi e ne rimetta in coda la
-    /// cancellazione al primo passo su `&mut self`.
+    /// giusto in cui sbagliare. Se tantivy rifiuta il lotto o il commit, il
+    /// writer riparte ([`SearchIndex::restart_writer`]) e gli id di ciò che
+    /// non è entrato vanno in `refused` (ordine dei lock: `writer` → `pending`
+    /// → `refused`) con `dirty` acceso, perché [`SearchIndex::forget_refused`]
+    /// li dimentichi e ne rimetta in coda la cancellazione al primo passo su
+    /// `&mut self`.
     pub(super) fn commit(&self) -> Result<(), PluginError> {
         if !self.dirty.load(Ordering::Acquire) {
             return Ok(());
@@ -130,36 +131,31 @@ impl SearchIndex {
             return Ok(());
         };
         // Prima la coda (#522): ciò che aspetta il commit entra in tantivy
-        // tutto insieme, e diventa un segmento solo. Se tantivy rifiuta il
-        // lotto, la coda è già vuota: gli id di `pending.added` vanno in
-        // `refused` (ordine dei lock: `writer` → `pending` → `refused`) perché
-        // il prossimo passo su `&mut self` li dimentichi e ne ritenti la
-        // cancellazione; `dirty` resta acceso.
+        // tutto insieme, e diventa un segmento solo.
         let drained = drain(writer, &mut self.pending.lock().expect("mutex"));
-        if let Err((ids, and)) = drained {
-            if !ids.is_empty() {
-                self.refused.lock().expect("mutex").extend(ids);
-            }
-            return Err(PluginError::Internal(reason(INDEX_COMMIT, and)));
-        }
         // Il commit di tantivy in due tempi, ognuno con il suo span (#522):
         // `prepare_commit` aspetta i worker e chiude i loro segmenti (gli
         // fsync dei file nuovi), `commit` scrive i `.del` dei segmenti vecchi
         // e il `meta.json`. Sono le due voci che una riapertura tiepida paga,
         // e la tabella di `open_30k` le tiene separate.
-        let opstamp = {
+        let committed = drained.and_then(|()| {
             let prepared = {
                 let _phase =
                     tracing::info_span!(target: "fub.apertura", "ricerca_segmenti").entered();
-                writer
-                    .prepare_commit()
-                    .map_err(|and| PluginError::Internal(reason(INDEX_COMMIT, and)))?
+                writer.prepare_commit()?
             };
             let _phase = tracing::info_span!(target: "fub.apertura", "ricerca_commit").entered();
-            prepared
-                .commit()
-                .map_err(|and| PluginError::Internal(reason(INDEX_COMMIT, and)))?
+            prepared.commit()
+        });
+        let opstamp = match committed {
+            Ok(opstamp) => opstamp,
+            Err(and) => {
+                let ids = self.restart_writer(&mut guard);
+                self.refused.lock().expect("mutex").extend(ids);
+                return Err(PluginError::Internal(reason(INDEX_COMMIT, and)));
+            }
         };
+        self.pending.lock().expect("mutex").sent.clear();
         {
             let _phase = tracing::info_span!(target: "fub.apertura", "ricerca_reload").entered();
             self.reader
@@ -169,6 +165,32 @@ impl SearchIndex {
         self.opstamp.store(opstamp, Ordering::Relaxed);
         self.dirty.store(false, Ordering::Release);
         Ok(())
+    }
+
+    /// Fa ripartire il writer dopo un errore di tantivy, dall'ultimo commit
+    /// riuscito, e dà gli id di tutto ciò che non ci era ancora entrato.
+    ///
+    /// Un worker che non riesce a scrivere (disco pieno, permessi) muore e non
+    /// torna: il writer che resta rifiuta ogni lotto, oppure lo accetta senza
+    /// che nessuno lo scriva, e i commit dopo rispondono «fatto» a vuoto. Se
+    /// neanche ripartire riesce, il writer si lascia andare, e ciò che arriva
+    /// dopo si dichiara perduto invece di sembrare indicizzato.
+    pub(super) fn restart_writer(&self, guard: &mut Option<IndexWriter>) -> Vec<DocId> {
+        let lost = {
+            let mut pending = self.pending.lock().expect("mutex");
+            let mut lost = std::mem::take(&mut pending.sent);
+            lost.append(&mut pending.touched);
+            pending.ops.clear();
+            pending.bytes = 0;
+            lost
+        };
+        if let Some(mut writer) = guard.take() {
+            match writer.rollback() {
+                Ok(_) => *guard = Some(writer),
+                Err(and) => tracing::error!("il writer della ricerca non riparte: {and}"),
+            }
+        }
+        lost
     }
 
     /// Legge le impronte dal manifest, ma solo se parla della stessa epoca
@@ -204,7 +226,30 @@ impl SearchIndex {
             .filter(|(id, _)| self.fingerprints.contains_key(id))
             .collect();
         self.manifest_at = Some(manifest.opstamp);
+        self.unaccounted = manifest.unaccounted;
         Ok(())
+    }
+
+    /// Gli id di tutti i documenti nell'indice, dal dizionario dei termini: i
+    /// documenti non si aprono. Può nominarne uno già cancellato, finché
+    /// tantivy non riscrive il suo segmento.
+    pub(super) fn indexed_ids(&self) -> Result<HashSet<DocId>, PluginError> {
+        let mut found = HashSet::new();
+        for segment in self.reader.searcher().segment_readers() {
+            let inverted = segment
+                .inverted_index(self.fields.doc_id)
+                .map_err(|and| PluginError::Internal(reason(SEARCH, and)))?;
+            let mut terms = inverted
+                .terms()
+                .stream()
+                .map_err(|and| PluginError::Internal(reason(SEARCH, and)))?;
+            while terms.advance() {
+                if let Ok(id) = std::str::from_utf8(terms.key()) {
+                    found.insert(DocId::new(id));
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Prende nota di **che revisione** è il documento appena indicizzato,
@@ -238,7 +283,7 @@ impl SearchIndex {
     /// Non chiama [`forget`](Self::forget) per non svuotare `announced`: la
     /// dichiarazione del lotto rifiutato era già stata consumata, quindi ciò
     /// che sta in `announced` adesso appartiene a una consegna successiva.
-    /// Gli id rientrano in `pending.added` perché, se anche questo lotto viene
+    /// Gli id rientrano in `pending.touched` perché, se anche questo lotto viene
     /// rifiutato, la cancellazione venga ritentata. Azzera `manifest_at` perché
     /// il prossimo [`persist`](Self::persist) riscriva il manifest senza queste
     /// note.
@@ -269,7 +314,7 @@ impl SearchIndex {
                 let mut pending = self.pending.lock().expect("mutex");
                 for (id, term) in deletes {
                     pending.ops.push(UserOperation::Delete(term));
-                    pending.added.push(id);
+                    pending.touched.push(id);
                 }
                 self.dirty.store(true, Ordering::Release);
             }
@@ -303,6 +348,7 @@ impl SearchIndex {
                 .iter()
                 .map(|(id, r)| (id.as_str().to_string(), r.0.clone()))
                 .collect(),
+            unaccounted: self.unaccounted,
         };
         let raw = serde_json::to_vec(&manifest)
             .map_err(|and| PluginError::Internal(reason(MANIFEST_WRITE, and)))?;
@@ -977,26 +1023,20 @@ pub(super) fn head_of(text: &str, max: usize) -> String {
 /// Un `run` solo perché le aggiunte di un `run` finiscono nello stesso
 /// segmento, con opstamp contigui e nell'ordine della coda: è ciò che fa
 /// chiudere un segmento a commit e che fa vincere una cancellazione arrivata
-/// dopo un'aggiunta (vedi [`Pending`]). La coda si svuota comunque: se tantivy
-/// rifiuta il lotto, gli id di `pending.added` (aggiunte e cancellazioni
-/// ritentate) tornano indietro insieme all'errore e finiscono in `refused` —
-/// in `on_documents_indexed` accanto a `forget` e `IndexLoss`, e in
-/// [`SearchIndex::commit`] — perché [`SearchIndex::forget_refused`] li
-/// dimentichi e ne rimetta in coda la cancellazione al primo passo su
-/// `&mut self`.
+/// dopo un'aggiunta (vedi [`Pending`]). La coda si svuota comunque, e gli id
+/// passano in `pending.sent`: a un errore chi chiama fa ripartire il writer
+/// ([`SearchIndex::restart_writer`]), che li ridà tutti.
 ///
 /// Si chiama tenendo il lock del writer (l'ordine è `writer` → `pending` →
 /// `refused`).
-pub(super) fn drain(
-    writer: &IndexWriter,
-    pending: &mut Pending,
-) -> Result<(), (Vec<DocId>, tantivy::TantivyError)> {
+pub(super) fn drain(writer: &IndexWriter, pending: &mut Pending) -> tantivy::Result<()> {
     pending.bytes = 0;
-    let added = std::mem::take(&mut pending.added);
+    let mut touched = std::mem::take(&mut pending.touched);
+    pending.sent.append(&mut touched);
     if pending.ops.is_empty() {
         return Ok(());
     }
     let ops = std::mem::take(&mut pending.ops);
     let _phase = tracing::info_span!(target: "fub.apertura", "ricerca_drain").entered();
-    writer.run(ops).map(|_| ()).map_err(|and| (added, and))
+    writer.run(ops).map(|_| ())
 }

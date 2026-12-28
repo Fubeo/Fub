@@ -217,8 +217,9 @@ describe("la sessione del pacchetto", () => {
     expect(r.state.drafts.has(DOC)).toBe(false);
   });
 
-  it("una bozza di un'altra revisione resta da parte e la sessione lo dice", async () => {
+  it("di un documento che non si scrive, una bozza di un'altra revisione resta da parte e la sessione lo dice", async () => {
     const r = rig("disco", 3);
+    r.state.files.get(DOC)!.readonly = "protected";
     r.state.drafts.set(DOC, { base: "1", at: "0", bytes: enc("vecchia") });
     const lease = r.sessions.acquire(DOC);
     await lease.ready;
@@ -689,7 +690,7 @@ describe("la sessione del pacchetto", () => {
     await lease.ready;
     lease.engine.text = "orfano";
     lease.edited("a");
-    expect(await r.sessions.removed(DOC)).toEqual({ kind: "removed", dirty: true });
+    expect(await r.sessions.removed(DOC)).toEqual({ kind: "removed", dirty: true, package: true });
     await vi.advanceTimersByTimeAsync(5_000);
     expect(r.port.writePackage).not.toHaveBeenCalled();
     expect(lease.saveState()).toBe("fallito");
@@ -717,7 +718,7 @@ describe("la sessione del pacchetto", () => {
       const end = await removing(r);
       expect(end.now).toBeNull();
       await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS);
-      expect(end.now).toEqual({ kind: "removed", dirty: true, lost: true });
+      expect(end.now).toEqual({ kind: "removed", dirty: true, package: true, lost: true });
     });
 
     it("i byte che non arrivano: la bozza non c'è, e si dice", async () => {
@@ -727,7 +728,7 @@ describe("la sessione del pacchetto", () => {
       lease.engine.gate = new Promise(() => {});
       const end = await removing(r);
       await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS);
-      expect(end.now).toEqual({ kind: "removed", dirty: true, lost: true });
+      expect(end.now).toEqual({ kind: "removed", dirty: true, package: true, lost: true });
       expect(r.state.drafts.has(DOC)).toBe(false);
     });
 
@@ -740,7 +741,7 @@ describe("la sessione del pacchetto", () => {
       lease.edited("a");
       done();
       await vi.advanceTimersByTimeAsync(0);
-      expect(end.now).toEqual({ kind: "removed", dirty: true });
+      expect(end.now).toEqual({ kind: "removed", dirty: true, package: true });
       expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("orfano");
     });
 
@@ -749,7 +750,7 @@ describe("la sessione del pacchetto", () => {
       r.port.saveDraft.mockRejectedValue(new Error("disco pieno"));
       lease.engine.text = "orfano";
       lease.edited("a");
-      expect((await removing(r)).now).toEqual({ kind: "removed", dirty: true, lost: true });
+      expect((await removing(r)).now).toEqual({ kind: "removed", dirty: true, package: true, lost: true });
     });
 
     it("pulito, o già tutto in bozza: la risposta è subito quella", async () => {
@@ -760,7 +761,7 @@ describe("la sessione del pacchetto", () => {
       lease.edited("a");
       await vi.advanceTimersByTimeAsync(1_000);
       lease.engine.gate = new Promise(() => {});
-      expect(r.sessions.removed(DOC)).toEqual({ kind: "removed", dirty: true });
+      expect(r.sessions.removed(DOC)).toEqual({ kind: "removed", dirty: true, package: true });
     });
   });
 });

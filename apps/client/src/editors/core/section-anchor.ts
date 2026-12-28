@@ -272,7 +272,10 @@ function blocks(lines: readonly Line[], wanted: string): TextSpan[] {
       return;
     }
     const tail = TRAILING_ID.exec(line.text);
-    if (tail && resolutionKey(tail[1]!) === key) out.push({ from: lines[blockStart(lines, headings, n, false)]!.from, to: line.to });
+    if (!tail || resolutionKey(tail[1]!) !== key) return;
+    // In un titolo sottolineato l'id sta sopra la sottolineatura, che è sua.
+    const last = (headings.get(n + 1)?.line ?? n + 1) <= n ? n + 1 : n;
+    out.push({ from: lines[blockStart(lines, headings, last, false)]!.from, to: lines[last]!.to });
   });
   return out;
 }

@@ -975,6 +975,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "organization.unreadable":
   "The vault organization cannot be read ({reason}): icons, pins and ordering of this session will not be saved.",
 "organization.not_saved": "Organization not saved: {reason}",
+"margine.newer_version":
+  "The margin layout comes from a newer version of Fub: changes last only while the vault is open.",
 "views.surface_missing":
   "The view «{view}» asks for the «{surface}» surface, which this shell does not host: {reason}.",
 "views.open_unavailable": "The view «{view}» does not open in a pane",

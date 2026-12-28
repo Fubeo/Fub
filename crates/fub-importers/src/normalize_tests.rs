@@ -63,8 +63,13 @@ fn normalizzare_tiene_a_capo_voluti_e_codice() {
         ("- a \n> b\t\n", Some("- a\n> b\n")),
         ("a \r\n---\r\nb\r\n", Some("a\n---\nb\n")),
         ("| a |\n|---|\n| b | \n", Some("| a |\n|---|\n| b |\n")),
+        // Il seguito rientrato di una nota a piè di pagina resta suo.
+        ("[^1]: n\r\n\r\n\ty\r\n", Some("[^1]: n\n\n\ty\n")),
     ] {
         assert_eq!(normalize(source).as_deref(), expected, "{source:?}");
+        if let Some(expected) = expected {
+            assert_eq!(meaning(source), meaning(expected), "{source:?}");
+        }
         let settled = expected.unwrap_or(source);
         assert_eq!(normalize(settled), None, "{settled:?}");
     }
@@ -92,8 +97,6 @@ fn normalizzare_non_tocca_cio_che_cambierebbe() {
         // Con le righe di Windows il parser cerca il `---` che chiude in fondo
         // alla nota: qui ne resterebbe uno, dentro al codice.
         "---\r\na: 1\r\n---\r\n```\r\n---\r\n```\r\n",
-        // Con le righe di Windows `y` non è della nota a piè di pagina.
-        "[^1]: n\r\n\r\n\ty\r\n",
         "[^1]: n \n  \n    x \n",
         // Un codice mai chiuso dentro una voce: il parser ne dà solo l'inizio.
         "- ```\r\n  x \r\n\r\n",

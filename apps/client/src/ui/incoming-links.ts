@@ -185,6 +185,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
     if (life.closed) return;
     if (!trusted) {
       const plan = await api.invokeCommand(URI_APPLY, { uri: link.raw }, "dry_run");
+      if (life.closed) return;
       const planned = plan.effect.kind === "plan" ? plan.effect.summary : "";
       const capture = link.action === "capture";
       const message = [
@@ -202,6 +203,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
     }
     const done = await api.invokeCommand(URI_APPLY, { uri: link.raw }, "apply");
     if (done.notify) ports.notify(done.notify, "info");
+    if (life.closed) return;
     if (done.effect.kind === "navigate") await ports.show(done.effect.doc);
   }
 
@@ -233,12 +235,22 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
       .catch((error: unknown) => ports.notify(t("incoming.failed", { reason: errorText(error) }), "guasto"))
       .finally(() => {
         running = null;
+        if (again) ring();
       });
   }
 
   void api.onPendingUris(ring).then(
-    (off) => (life.closed ? off() : life.add(off)),
-    (error: unknown) => ports.notify(t("incoming.failed", { reason: errorText(error) }), "guasto"),
+    (off) => {
+      if (life.closed) {
+        off();
+        return;
+      }
+      life.add(off);
+      ring();
+    },
+    (error: unknown) => {
+      ports.notify(t("incoming.failed", { reason: errorText(error) }), "guasto");
+      ring();
+    },
   );
-  ring();
 }

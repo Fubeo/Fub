@@ -9,13 +9,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Organization } from "../host/contract";
 
-const box = vi.hoisted(() => ({ read: null as null | (() => Promise<Organization>), write: async (): Promise<void> => {} }));
+const box = vi.hoisted((): {
+  read: null | (() => Promise<Organization>);
+  write: () => Promise<void>;
+  calls: unknown[][];
+} => ({
+  read: null,
+  write: async () => {},
+  calls: [],
+}));
 
-vi.mock("../host/ipc", () => ({ api: { setPinned: () => box.write() } }));
+vi.mock("../host/ipc", () => {
+  const record = (name: string) => (...args: unknown[]): Promise<void> => {
+    box.calls.push([name, ...args]);
+    return box.write();
+  };
+  return {
+    api: {
+      setIcon: record("setIcon"),
+      setPinned: record("setPinned"),
+      setSpace: record("setSpace"),
+      setOrder: record("setOrder"),
+    },
+  };
+});
 vi.mock("../host/query", () => ({ organizationQuery: () => box.read!() }));
 vi.mock("../ui/notify", () => ({ notify: vi.fn() }));
 
-const { loadOrganization, organizationKnown, setPinned } = await import("./organization");
+const { loadOrganization, organizationKnown, setIcon, setOrder, setPinned, setSpace } = await import("./organization");
 const { emptyMeta, on, state } = await import("./store");
 
 function organization(pinned: string[]): Organization {
@@ -24,6 +45,8 @@ function organization(pinned: string[]): Organization {
 
 beforeEach(() => {
   state.meta = emptyMeta();
+  box.calls.length = 0;
+  box.write = async () => {};
 });
 
 describe("loadOrganization", () => {
@@ -94,5 +117,26 @@ describe("una scrittura", () => {
     await setPinned("b.md", true);
     expect(state.meta.pinned).toEqual(["b.md"]);
     state.vaultRoot = "";
+  });
+
+  it("nomina il vault del gesto", async () => {
+    state.vaultRoot = "/A";
+    await setIcon("a.md", "📌");
+    await setPinned("a.md", true);
+    await setSpace("Cartella", true);
+    await setOrder("", ["b.md", "a.md"]);
+    expect(box.calls).toEqual([
+      ["setIcon", "a.md", "📌", "/A"],
+      ["setPinned", "a.md", true, "/A"],
+      ["setSpace", "Cartella", true, "/A"],
+      ["setOrder", "", ["b.md", "a.md"], "/A"],
+    ]);
+    state.vaultRoot = "";
+  });
+
+  it("senza un vault aperto la chiamata resta com'era", async () => {
+    state.vaultRoot = "";
+    await setPinned("a.md", true);
+    expect(box.calls).toEqual([["setPinned", "a.md", true]]);
   });
 });

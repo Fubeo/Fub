@@ -193,7 +193,9 @@ export class Scrittura {
       event.stopPropagation();
       return;
     }
-    const comando = event.ctrlKey || event.metaKey;
+    // Su Windows AltGr arriva come Ctrl+Alt: scrive un carattere (`@`, `€`),
+    // non è una scorciatoia.
+    const comando = (event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph");
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

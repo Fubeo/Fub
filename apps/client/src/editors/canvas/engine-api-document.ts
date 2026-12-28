@@ -33,6 +33,7 @@ export const documentApi = {
       this._root.dataset.readOnly = String(this._readOnly);
     }
     this._epoch++;
+    this._board++;
     this._cancelGestures();
     // Un documento nuovo: il menu radiale era dell'altro (T63).
     this._radial?.close();
@@ -87,15 +88,31 @@ export const documentApi = {
       void this._revive();
       return;
     }
+    const pending = this._pending;
+    const pendingBefore = pending ? this._doc?.nodes.find((node) => node.id === pending.card.id) : undefined;
     this._doc = document;
+    if (changed && (typeof update === "string" || update.operation === null) && pending) {
+      const pendingAfter = document.nodes.find((node) => node.id === pending.card.id);
+      if (pendingAfter) {
+        const beforeText = pendingBefore?.[pending.field] ?? "";
+        const afterText = pendingAfter[pending.field] ?? "";
+        if (afterText !== beforeText && afterText !== pending.text) pending.overrode = true;
+      }
+    }
     // Lo stesso testo si riscrive come prima: la domanda serve solo a un testo nuovo.
     if (changed) this._checkWritable();
     this._pruneSelection();
+    const reopen = changed ? this._realignField() : null;
     // Modello e sorgente sono già quelli nuovi; il ridisegno, con una penna
     // giù, aspetta che si alzi (A9). Il tratto in corso non si perde: la
     // scheda si sceglie sul documento del momento in cui la penna si alza.
     this._quiet.defer("render", () => {
-      if (!this._destroyed) this._render();
+      if (this._destroyed) return;
+      this._render();
+      if (reopen && !this._destroyed && this._editor === null) {
+        this._beginCardEdit(reopen.node, reopen.born);
+        if (reopen.restoreFocus?.isConnected) reopen.restoreFocus.focus();
+      }
     });
     // Fuori dalla consegna che ci ha portato il testo: la sessione la sta
     // ancora facendo agli altri riquadri.

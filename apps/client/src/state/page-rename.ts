@@ -169,9 +169,10 @@ export async function newSubpage(doc: string, name: string): Promise<string | nu
   try {
     const outcome = await createSubpage(doc, typed);
     if (outcome.notify) {
-      notify(outcome.notify, "info", outcome.undo === null ? undefined : {
+      const undo = outcome.undo;
+      notify(outcome.notify, "info", undo === null ? undefined : {
         label: t("app.undo"),
-        run: () => void undoLastOperation(visit).catch((error: unknown) =>
+        run: () => void undoLastOperation(visit, undo).catch((error: unknown) =>
           notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
       });
     }
