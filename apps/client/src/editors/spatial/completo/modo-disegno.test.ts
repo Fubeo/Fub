@@ -145,6 +145,15 @@ describe("Modalità di disegno nel menu Visualizza (K6 T11)", () => {
     expect(scelta()?.textContent).toContain("gruppo di ritaglio");
   });
 
+  it("chiuso il disegno, la scelta si chiude con lui e non manda niente", async () => {
+    const { motore, comando } = motoreFinto();
+    await apriDalMenu(completoCon(motore));
+    vite.splice(0).forEach((life) => life.close());
+    await giro();
+    expect(scelta()).toBeNull();
+    expect(comando).not.toHaveBeenCalled();
+  });
+
   it("dalla ricerca e dal menu la voce «Modalità di disegno» c'è ed è accesa", async () => {
     const { motore } = motoreFinto();
     const completo = completoCon(motore);

@@ -503,8 +503,13 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     let voce = scelta;
     // «Modalità di disegno» (K6 T11): la voce senza modo apre la scelta; il comando parte col modo scelto.
     if (voce.id === "view.drawMode" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
+<<<<<<< 53e63fd815f6209193df08c68bbb02e0d87a3057
       if (!chiuso) await apriModoDisegno(portaModoDisegno);
       return false;
+=======
+      if (!chiuso) await apriModoDisegno(portaModoDisegno, ctx.life);
+      return;
+>>>>>>> origin/fix/disegno-incolla-e-finestre
     }
     // Dati del grafico: la tabella dei dati al posto della finestra dello schema.
     if (voce.id === "graph.setData" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
@@ -773,7 +778,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
           return;
         }
         const scena = { unita: "px", decimali: 2, allaScena: (v: number) => v, dallaScena: (v: number) => v };
-        const scelta = await chiediAngoli(angoli, scena);
+        const scelta = await chiediAngoli(angoli, scena, ctx.life);
         if (scelta === null || dipendenze.vita.closed) return;
         await eseguiPerId("object.setLiveShape", { kind: scelta.tipo, radius: scelta.raggio }, { senzaFinestra: true });
       }),
