@@ -75,6 +75,12 @@ export function needsForm(command: CatalogCommand): boolean {
   return command.campi.some((field) => !field.facoltativo);
 }
 
+/// Se il comando cambia la cartella e il suo titolo promette una finestra (i
+/// puntini): dato senza parametri non farebbe niente che si veda.
+export function promisesForm(command: CatalogCommand): boolean {
+  return command.effetto === "cambia" && command.campi.length > 0 && command.etichetta.endsWith("…");
+}
+
 /// Un campo di testo con dei suggerimenti (una scelta aperta) o con un
 /// esempio (un JSON): disegnato qui, con la stessa forma dei campi di
 /// `renderFields`.
