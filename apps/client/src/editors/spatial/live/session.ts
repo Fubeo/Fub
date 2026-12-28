@@ -247,6 +247,7 @@ class LiveSession implements LiveHandle, LiveControl {
     this.#announcer.setAttribute("aria-live", "polite");
     document.body.append(this.#announcer);
     this.#life.add(() => this.#announcer.remove());
+    this.#life.add(() => this.#panel?.close());
 
     this.#life.add(doc.attachSurface({
       id: this.#surface,
@@ -316,7 +317,6 @@ class LiveSession implements LiveHandle, LiveControl {
       if (this.#panel === panel) this.#panel = null;
     });
     this.#panel = panel;
-    this.#life.add(() => panel.close());
   }
 
   setFollow(on: boolean): void {
