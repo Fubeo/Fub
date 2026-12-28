@@ -26,7 +26,8 @@ vi.mock("../../../state/document-controller", () => ({
   },
 }));
 
-vi.mock("../../../state/layout", () => ({
+vi.mock("../../../state/layout", async (importOriginal) => ({
+  flatten: (await importOriginal<typeof import("../../../state/layout")>()).flatten,
   layout: {
     get panes() {
       if (world.layout) return world.layout.panes;
