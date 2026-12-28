@@ -64,6 +64,11 @@ non nascono finestre. Per la copia e il ripristino la palette chiude prima le
 finestre salvandone il testo, così il gesto resta uno; per la lavagna si legge il
 rifiuto.
 
+Se il vault, chiuso, non si riapre, la pagina si ricarica sul benvenuto con il
+motivo (`reopenVault` di `state/vault-session.ts`): i documenti sono già salvati,
+e i riquadri restano fermi finché la pagina non se ne va. Se segnalibri, pannelli o punti
+di lettura non sono stati scritti in tempo, lo dice la stessa ricarica.
+
 ## Prima si registra, poi si ferma
 
 La sola lettura butta ciò che una superficie tiene ancora per sé (la cella aperta
