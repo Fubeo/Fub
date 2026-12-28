@@ -16,9 +16,24 @@ import rettangolo from "../../../__fixtures__/disegno-gesti/rettangolo.json";
 import { SceneEngine } from "../scene/engine";
 import { createDrawEditor, type DrawEditor } from "../tools/editor";
 import { DEFAULT_GRID } from "../tools/grid";
+import type { EditorContext } from "../tools/editor/context";
 import { toScreen } from "../view";
 import { motoreDa, type MotoreAperto } from "./gesti";
 import { apriSessione } from "./sessione";
+
+// Il contesto dell'editor, preso al rilascio di un gesto: le prove lo usano per
+// ascoltare `clicStrumento`, che di serie non fa niente.
+const preso = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("../tools/editor/sposta-copia", async (vero) => {
+  const modulo = await vero<typeof import("../tools/editor/sposta-copia")>();
+  return {
+    ...modulo,
+    rilascioDelMotore: (...args: Parameters<typeof modulo.rilascioDelMotore>) => {
+      preso.ctx = args[0];
+      return modulo.rilascioDelMotore(...args);
+    },
+  };
+});
 
 const DOC = "disegni/prova.svg";
 const EMPTY = rettangolo.input;
@@ -61,7 +76,7 @@ function finto(scrive: boolean, rifiuta: DrawingOutcome["refused"] = null): Draw
   } as DrawingFake;
 }
 
-async function apri(strumento: string, drawing: DrawingFake): Promise<{ editor: DrawEditor; tenuto: boolean[]; stacca: DetachSurface }> {
+async function apri(strumento: string, drawing: DrawingFake, prepara?: (id: string) => Promise<boolean>): Promise<{ editor: DrawEditor; tenuto: boolean[]; stacca: DetachSurface }> {
   const fake = createFakeHost({ drawing });
   const api = fakeApi();
   api.readDocument = async () => ({ text: EMPTY, revision: "rev-1", format_id: "svg", source_kind: "text", text_kind: "source" });
@@ -72,6 +87,8 @@ async function apri(strumento: string, drawing: DrawingFake): Promise<{ editor: 
   await settle(2);
   const editor = createDrawEditor(host, SceneEngine.open(EMPTY), owner, {
     motore,
+    preparaMotore: prepara,
+    ...(prepara === undefined ? {} : { workspace: "simple" as const }),
     grid: DEFAULT_GRID,
     onChange: (change) => {
       sessions.acceptSurfaceChange(DOC, "editor", { text: change.text, operation: change.operation });
@@ -248,5 +265,132 @@ describe("ciò che il disegno tiene aperto", () => {
     expect(tenuto[tenuto.length - 1]).toBe(false);
     expect(sessions.holdsText()).toBe(false);
     expect(sessions.text(DOC)).toBe(EMPTY);
+  });
+});
+
+describe("ciò che un gesto non perde per strada", () => {
+  const foglio = (): HTMLElement => host.querySelector<HTMLElement>(".draw-surface")!;
+  const segni = (): number => host.querySelector(".draw-preview g g")?.childElementCount ?? 0;
+
+  function punta(editor: DrawEditor, tipo: string, x: number, y: number, di: PointerEventInit = {}): void {
+    const box = foglio().getBoundingClientRect();
+    const [sx, sy] = toScreen(editor.stage.camera, [x, y]);
+    foglio().dispatchEvent(new PointerEvent(tipo, {
+      bubbles: true, cancelable: true, composed: true, isPrimary: true, pointerId: 1, pointerType: "mouse",
+      button: tipo === "pointermove" ? -1 : 0, buttons: 0, clientX: box.left + sx, clientY: box.top + sy, ...di,
+    }));
+  }
+
+  async function tasto(key: string): Promise<void> {
+    foglio().dispatchEvent(new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true }));
+    await settle();
+  }
+
+  /// Un motore che tiene conto dei gesti, e dà un segno a ogni anteprima; niente
+  /// segni se il mouse passa e basta.
+  function contato(scrive: boolean) {
+    const drawing = finto(scrive);
+    const gesto = drawing.gesto!;
+    const visti: Array<{ phase: string; kinds: string[] }> = [];
+    drawing.gesto = ((...args: Parameters<typeof gesto>) => {
+      const kinds = args[0].events.map((e) => e.kind);
+      visti.push({ phase: args[0].phase, kinds });
+      const esito = gesto(...args) as DrawingOutcome;
+      if (args[0].phase !== "preview" || kinds.includes("move")) return esito;
+      return { ...esito, preview: { shape: null, marquee: null, matrix: null, overlays: [{ kind: "anchor", at: [40, 60], role: "selection", filled: false, size: 7 }] } };
+    }) as typeof gesto;
+    return { drawing, visti };
+  }
+
+  it("Canc e Backspace lasciano aperto il tracciato; Invio lo chiude", async () => {
+    const { drawing, visti } = contato(false);
+    const { editor, tenuto } = await apri("pen", drawing);
+    await clic(editor, 40, 60);
+    await clic(editor, 140, 160);
+    await tasto("Delete");
+    await tasto("Backspace");
+    expect(visti.filter((g) => g.phase === "commit")).toEqual([]);
+    expect(tenuto[tenuto.length - 1]).toBe(true);
+    expect(sessions.text(DOC)).toBe(EMPTY);
+    await tasto("Enter");
+    expect(visti.filter((g) => g.phase === "commit")).toHaveLength(1);
+    expect(sessions.text(DOC)).not.toBe(EMPTY);
+  });
+
+  it("i segni del tracciato aperto tornano quando il mouse passa o esce", async () => {
+    const { drawing, visti } = contato(false);
+    const { editor } = await apri("pen", drawing);
+    await clic(editor, 40, 60);
+    expect(segni()).toBeGreaterThan(0);
+    // Un passaggio coi segni suoi, poi l'uscita.
+    const gesto = drawing.gesto!;
+    drawing.gesto = ((...args: Parameters<typeof gesto>) => ({
+      ...(gesto(...args) as DrawingOutcome),
+      preview: { shape: null, marquee: null, matrix: null, overlays: [{ kind: "anchor", at: [90, 90], role: "selection", filled: false, size: 7 }] },
+    })) as typeof gesto;
+    punta(editor, "pointermove", 90, 90);
+    await settle();
+    expect(visti.some((g) => g.kinds.includes("move"))).toBe(true);
+    foglio().dispatchEvent(new PointerEvent("pointerleave", { bubbles: false, pointerType: "mouse" }));
+    await settle();
+    expect(segni()).toBeGreaterThan(0);
+  });
+
+  it("sopra un testo che si scrive il passaggio del mouse non chiede niente al motore", async () => {
+    const { drawing, visti } = contato(true);
+    const { editor } = await apri("type", drawing);
+    await clic(editor, 40, 60);
+    punta(editor, "pointermove", 90, 90);
+    await settle();
+    expect(visti.filter((g) => g.kinds.includes("move"))).toEqual([]);
+  });
+
+  it("l'Alt+clic della Fusione vale anche se il clic dura più di un fotogramma, e non parte a editor chiuso", async () => {
+    const { editor } = await apri("blend", finto(false));
+    await clic(editor, 300, 300);
+    const chiamate: unknown[][] = [];
+    (preso.ctx as EditorContext).clicStrumento = (...args) => { chiamate.push(args); };
+    const altClic = async (x: number, y: number): Promise<void> => {
+      punta(editor, "pointerdown", x, y, { altKey: true, buttons: 1, pressure: 0.5 });
+      await settle();
+      punta(editor, "pointerup", x, y, { altKey: true });
+    };
+    await altClic(40, 60);
+    await settle();
+    expect(chiamate).toEqual([["blend", { x: expect.closeTo(40, 3), y: expect.closeTo(60, 3) }, true]]);
+    await altClic(140, 160);
+    owner.close();
+    await settle();
+    expect(chiamate).toHaveLength(1);
+  });
+
+  it("un'opzione scelta mentre il motore si apre gli arriva appena è aperto", async () => {
+    const drawing = finto(false);
+    const comando = vi.fn(drawing.comando!);
+    drawing.comando = comando;
+    const { editor } = await apri("pen", drawing);
+    motore.spento();
+    motore.riapri();
+    expect(motore.adesso()).toBe("apertura");
+    editor.setEngineOption("pen", "spessore", 3);
+    await settle();
+    expect(comando.mock.calls.map(([richiesta]) => richiesta.value)).toContainEqual({ strumento: "pen", chiave: "spessore", valore: 3 });
+  });
+
+  it("una forma del Semplice riprova dopo che la sua famiglia non è arrivata nel Completo", async () => {
+    const { drawing, visti } = contato(false);
+    // Adesso la famiglia arriva: lo dice il motore a chi la richiede.
+    const comando = drawing.comando!;
+    drawing.comando = ((...args: Parameters<typeof comando>) => ({ ...(comando(...args) as DrawingOutcome), reading: { stato: "pronta" } })) as typeof comando;
+    const { editor } = await apri("polygon", drawing, () => Promise.resolve(false));
+    editor.setTool("polygon");
+    await settle();
+    punta(editor, "pointerdown", 40, 60, { buttons: 1, pressure: 0.5 });
+    await settle();
+    punta(editor, "pointermove", 140, 160, { buttons: 1, pressure: 0.5 });
+    await settle();
+    punta(editor, "pointerup", 140, 160);
+    await settle();
+    expect(visti.filter((g) => g.phase === "commit")).toHaveLength(1);
   });
 });
