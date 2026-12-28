@@ -144,19 +144,12 @@ pub fn ensure_seeded(config_dir: Option<&Utf8Path>) -> Result<Utf8PathBuf, Plugi
         PluginError::Io(format!("non riesco a preparare la demo in {root}: {and}").into())
     };
     let dir = match std::fs::symlink_metadata(root.as_std_path()) {
-        Ok(_) => validate_demo_root(&root)?,
+        Ok(_) => own_demo_root(&root)?,
         Err(and) if and.kind() == std::io::ErrorKind::NotFound => {
             std::fs::create_dir(root.as_std_path()).map_err(unprepared)?;
             let dir =
                 crate::regular_file::open_dir_nofollow(root.as_std_path()).map_err(unprepared)?;
-            let body = serde_json::json!({ "v": DEMO_SEED_VERSION, "seed": "fub-demo" });
-            let bytes = serde_json::to_vec(&body)
-                .map_err(|and| PluginError::Internal(format!("demo: {and}").into()))?;
-            create_new_in(&dir, DEMO_MARKER)
-                .and_then(|mut file| file.write_all(&bytes))
-                .map_err(|and| {
-                    PluginError::Io(format!("non riesco a marcare la demo in {root}: {and}").into())
-                })?;
+            mark_demo(&dir, &root)?;
             dir
         }
         Err(and) => {
@@ -205,6 +198,57 @@ fn create_new_in(dir: &cap_std::fs::Dir, path: &str) -> std::io::Result<cap_std:
 
 /// Il marcatore che dice «questa cartella è la demo di Fub».
 const DEMO_MARKER: &str = ".fub-demo.json";
+
+/// I byte del marcatore.
+fn demo_marker() -> Vec<u8> {
+    serde_json::json!({ "v": DEMO_SEED_VERSION, "seed": "fub-demo" })
+        .to_string()
+        .into_bytes()
+}
+
+/// Segna come demo la cartella aperta `dir`, che non ha ancora un marcatore.
+fn mark_demo(dir: &cap_std::fs::Dir, root: &Utf8Path) -> Result<(), PluginError> {
+    create_new_in(dir, DEMO_MARKER)
+        .and_then(|mut file| file.write_all(&demo_marker()))
+        .map_err(|and| {
+            PluginError::Io(format!("non riesco a marcare la demo in {root}: {and}").into())
+        })
+}
+
+/// La cartella della demo, controllata come in [`validate_demo_root`], anche
+/// quando la sua creazione o il suo azzeramento si sono fermati prima della
+/// fine (disco pieno, arresto): il marcatore che manca si riscrive, o ogni
+/// apertura e ogni azzeramento dopo la rifiuterebbero per sempre.
+fn own_demo_root(root: &Utf8Path) -> Result<cap_std::fs::Dir, PluginError> {
+    validate_demo_root(root).or_else(|refused| {
+        let Some(dir) = unfinished_demo(root) else {
+            return Err(refused);
+        };
+        match dir.remove_file(DEMO_MARKER) {
+            Err(and) if and.kind() != std::io::ErrorKind::NotFound => return Err(refused),
+            _ => mark_demo(&dir, root)?,
+        }
+        validate_demo_root(root)
+    })
+}
+
+/// La cartella `root`, se non contiene niente o soltanto un marcatore scritto
+/// a metà. Qualunque altra cosa ci sia, la cartella può essere di qualcuno.
+fn unfinished_demo(root: &Utf8Path) -> Option<cap_std::fs::Dir> {
+    let dir = crate::regular_file::open_dir_nofollow(root.as_std_path()).ok()?;
+    for entry in dir.entries().ok()? {
+        let entry = entry.ok()?;
+        let whole = demo_marker();
+        let half = entry.file_name() == DEMO_MARKER
+            && entry.file_type().ok()?.is_file()
+            && entry.metadata().ok()?.len() < whole.len() as u64
+            && whole.starts_with(&dir.read(DEMO_MARKER).ok()?);
+        if !half {
+            return None;
+        }
+    }
+    Some(dir)
+}
 
 /// Il marcatore e la directory devono appartenere davvero alla demo, non a
 /// un vault che occupa casualmente lo stesso nome o a un collegamento.
@@ -337,7 +381,7 @@ pub fn reset_demo(host: &Host, config_dir: &Utf8Path) -> Result<Utf8PathBuf, Plu
         PluginError::Unserved("demo non disponibile senza una cartella di configurazione".into())
     })?;
     let owned = match std::fs::symlink_metadata(root.as_std_path()) {
-        Ok(_) => Some(validate_demo_root(&root)?),
+        Ok(_) => Some(own_demo_root(&root)?),
         Err(and) if and.kind() == std::io::ErrorKind::NotFound => None,
         Err(and) => {
             return Err(PluginError::Io(
@@ -979,6 +1023,47 @@ mod tests {
             let again = validate_demo_root(&root).expect("still a demo");
             remove_validated_demo(again, &root).expect("the next reset finishes it");
             assert!(!root.exists());
+        }
+    }
+
+    /// Una demo rimasta senza marcatore, o col marcatore scritto a metà, si
+    /// apre e si azzera: dentro non c'è niente di nessuno.
+    #[test]
+    fn a_demo_stopped_before_its_marker_is_finished_later() {
+        for half in [None, Some(&b""[..]), Some(&demo_marker()[..7])] {
+            for reset in [false, true] {
+                let temp = tempfile::tempdir().unwrap();
+                let config = Utf8Path::from_path(temp.path()).unwrap();
+                let root = demo_root(Some(config)).unwrap();
+                std::fs::create_dir(&root).unwrap();
+                if let Some(bytes) = half {
+                    std::fs::write(root.join(DEMO_MARKER), bytes).unwrap();
+                }
+                if reset {
+                    let host = Host::without_watcher().with_config_dir(config);
+                    reset_demo(&host, config).unwrap();
+                } else {
+                    ensure_seeded(Some(config)).unwrap();
+                }
+                assert!(validate_demo_root(&root).is_ok(), "{half:?}");
+                assert!(root.join(SEED_NOTES[0].path).is_file(), "{half:?}");
+            }
+        }
+    }
+
+    /// Accanto al marcatore a metà c'è un file: la cartella può essere di
+    /// qualcuno, e resta com'è. Così anche un marcatore con altro dentro.
+    #[test]
+    fn a_folder_with_anything_else_is_not_an_unfinished_demo() {
+        for (name, body) in [("mia.md", "x"), (DEMO_MARKER, "altro")] {
+            let temp = tempfile::tempdir().unwrap();
+            let config = Utf8Path::from_path(temp.path()).unwrap();
+            let root = demo_root(Some(config)).unwrap();
+            std::fs::create_dir(&root).unwrap();
+            std::fs::write(root.join(DEMO_MARKER), "").unwrap();
+            std::fs::write(root.join(name), body).unwrap();
+            assert!(ensure_seeded(Some(config)).is_err());
+            assert_eq!(std::fs::read_to_string(root.join(name)).unwrap(), body);
         }
     }
 
