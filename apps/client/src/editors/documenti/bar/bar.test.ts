@@ -62,6 +62,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
 /** Una parte montata sopra un documento finto: i comandi dati, lo stato che il motore risponde. */
 function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
   let now = engineState();
+  const look = { font: "Calibri Light", size: 16, bold: false, italic: false, caps: false, color: "2F5496", spaceBefore: 12, spaceAfter: 0, lineSpacing:1.08 as number | null };
   const sent: { command: string; params?: unknown; extra?: unknown }[] = [];
   const paneListeners = new Set<() => void>();
   const doc = {
@@ -78,7 +79,7 @@ function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
       const result = command === "styles.list"
         ? [
             { id: "Normal", name: "Normal", kind: "paragraph", quick: true, next: null, look: { font: "Calibri", size: 11, bold: false, italic: false, caps: false, color: null, spaceBefore: 0, spaceAfter: 8, lineSpacing: 1.08 } },
-            { id: "Heading1", name: "heading 1", kind: "paragraph", quick: true, next: "Normal", look: { font: "Calibri Light", size: 16, bold: false, italic: false, caps: false, color: "2F5496", spaceBefore: 12, spaceAfter: 0, lineSpacing: 1.08 } },
+            { id: "Heading1", name: "heading 1", kind: "paragraph", quick: true, next: "Normal", look },
             { id: "Strong", name: "Strong", kind: "character", quick: true, look: { font: "Calibri", size: 11, bold: true, italic: false, caps: false, color: null } },
           ]
         : command === "styles.create"
@@ -136,6 +137,7 @@ function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
   return {
     doc,
     sent,
+    look,
     root,
     scroller,
     ime,
@@ -235,6 +237,10 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.btn("b").getAttribute("aria-disabled")).toBe("true"));
     t.btn("b").click();
     expect(t.sent).toEqual([]);
+    // Annulla e Ripeti lo cambierebbero come le altre voci.
+    expect(t.btn("undo").getAttribute("aria-disabled")).toBe("true");
+    t.btn("undo").click();
+    expect(t.doc.undo).not.toHaveBeenCalled();
     t.ctx.state.set({ readonly: false, broken: true });
     const asked = t.doc.state.mock.calls.length;
     t.select();
@@ -303,11 +309,39 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.sent.map((s) => s.command)).toContain("styles.modify"));
     expect(t.sent.find((s) => s.command === "styles.modify")!.params).toEqual({
       style: "Heading1",
-      chr: { font: "Calibri Light", size: 18, bold: true, italic: false, caps: false, color: "auto" },
-      para: { spaceBefore: 12, spaceAfter: 0, lineSpacing: { rule: "multiple", value: 1.08 } },
-      next: "Normal",
+      chr: { size: 18, bold: true, color: "auto" },
     });
     expect(document.querySelector(".of-pop.dx-stf")).toBeNull();
+  });
+
+  it("un'interlinea in punti si vede, e resta se non la si cambia", async () => {
+    const t = setup();
+    t.look.lineSpacing = null;
+    t.setEngine({ format: { bold: false, italic: false, font: "Calibri", size: 11, style: "Heading1" } });
+    await loaded(t);
+    const open = async (): Promise<HTMLElement> => {
+      t.btn("style").click();
+      (await found(".dx-stl .dx-stl-x")).click();
+      return found(".of-pop.dx-stf");
+    };
+    const modified = () => t.sent.filter((s) => s.command === "styles.modify").map((s) => s.params);
+    // Salvato com'è, non manda niente.
+    let form = await open();
+    const line = form.querySelector<HTMLSelectElement>('[data-v="ls"]')!;
+    expect(line.selectedOptions[0]!.textContent).toBe(barText("stl.linePoints"));
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    expect(document.querySelector(".of-pop.dx-stf")).toBeNull();
+    expect(modified()).toEqual([]);
+    form = await open();
+    form.querySelector<HTMLElement>('[data-t="b"]')!.click();
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    await vi.waitFor(() => expect(modified()).toEqual([{ style: "Heading1", chr: { bold: true } }]));
+    form = await open();
+    const again = form.querySelector<HTMLSelectElement>('[data-v="ls"]')!;
+    again.value = "1.5";
+    again.dispatchEvent(new Event("change", { bubbles: true }));
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    await vi.waitFor(() => expect(modified()[1]).toEqual({ style: "Heading1", para: { lineSpacing: { rule: "multiple", value: 1.5 } } }));
   });
 
   it("«Nuovo stile» lo crea dal testo scelto in un passo solo, con un nome libero", async () => {
@@ -556,7 +590,8 @@ describe("il vassoio del documento (T27)", () => {
 
   it("il pulsante dello zoom dice il numero del riquadro e lo apre, anche in sola lettura", async () => {
     const t = setup({ readonly: true, zoomShown: 0.8 });
-    await loaded(t);
+    await vi.waitFor(() => expect(t.doc.state).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 40));
     const opened: HTMLElement[] = [];
     t.ctx.bus.on("zoom:open", ({ anchor }) => opened.push(anchor));
     expect(t.btn("zoom").textContent).toContain("80%");
