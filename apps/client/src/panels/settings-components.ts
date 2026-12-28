@@ -20,13 +20,13 @@ import {
   componentsPage,
   panelEl,
   pendingRows,
-  release,
   render,
   rowErrorNode,
   rowErrors,
   rowPending,
   sectionBlock,
   settingsHooks,
+  settingsOpen,
   tab,
   writeRow,
 } from "./settings";
@@ -262,7 +262,7 @@ function installAction(): HTMLElement {
       if (
         path === null ||
         generation !== componentsGeneration ||
-        release === null ||
+        !settingsOpen() ||
         panelEl.hidden ||
         tab !== "componenti"
       ) {
@@ -532,9 +532,9 @@ function renderInstalledComponent(plugin: InstalledPluginInfo, forKey: EntryMap)
         notify(t("settings.components.remove_failed", { reason: errorText(error) }), "guasto");
         return false;
       });
-      if (!accepted || !remove.isConnected || tab !== "componenti" || release === null) {
+      if (!accepted || !remove.isConnected || tab !== "componenti" || !settingsOpen()) {
         pendingComponents.delete(key);
-        if (remove.isConnected && release !== null && tab === "componenti") await render();
+        if (remove.isConnected && settingsOpen() && tab === "componenti") await render();
         return;
       }
       await completeComponentAction(
@@ -589,7 +589,7 @@ async function completeComponentAction(
     notify(t("settings.components.reload_failed", { reason: errorText(error) }), "guasto");
   }
   pendingComponents.delete(key);
-  if (release !== null && !panelEl.hidden && tab === "componenti") {
+  if (settingsOpen() && !panelEl.hidden && tab === "componenti") {
     await render();
   } else {
     setPending(nodes, false);

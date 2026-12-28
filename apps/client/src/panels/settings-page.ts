@@ -330,6 +330,8 @@ export function renderCrossPageSearch(
     return { nodes, matchesByPage, total: 0 };
   }
 
+  // Mappa su tutte le voci ricevute, così una riga trovata vede anche il genitore fuori ricerca.
+  const byKey = new Map(allEntries.map((entry) => [entry.spec.key, entry]));
   let sectionIndex = 0;
   for (const page of SETTINGS_PAGES) {
     const list = matchedByPage.get(page.id);
@@ -347,9 +349,9 @@ export function renderCrossPageSearch(
     for (const entry of list) {
       const place = placeOf(entry.spec.key);
       snapshot.rows.set(entry.spec.key, rowSignature(entry));
-      parts.body.append(
-        entry.spec.key === CSS_SNIPPETS_KEY ? renderCssSnippets(entry) : renderFormRow(entry, place?.item),
-      );
+      const el = entry.spec.key === CSS_SNIPPETS_KEY ? renderCssSnippets(entry) : renderFormRow(entry, place?.item);
+      applyDependency(el, place?.item, byKey);
+      parts.body.append(el);
     }
     nodes.push(parts.section);
   }
