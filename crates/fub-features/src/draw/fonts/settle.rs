@@ -1,6 +1,9 @@
 //! Il GPOS e il GSUB di un'istanza: le variazioni sommate nel punto scelto e
 //! le varianti di funzione risolte.
 
+use skrifa::raw::tables::layout::{
+    Condition as ReadCondition, FeatureVariations as ReadVariations,
+};
 use skrifa::raw::tables::variations::{DeltaSetIndex, ItemVariationStore};
 use skrifa::raw::types::F2Dot14;
 use skrifa::raw::{FontRef, TableProvider};
@@ -29,9 +32,15 @@ pub(super) fn settle_gpos(
     coords: &[F2Dot14],
 ) -> Option<Vec<u8>> {
     let read = font.gpos().ok()?;
-    let has_variations = read.feature_variations().is_some();
+    let variations = read.feature_variations();
+    let has_variations = variations.is_some();
     if store.is_none() && !has_variations {
         return None;
+    }
+    if let Some(Ok(variations)) = &variations {
+        if !readable(variations) {
+            return None;
+        }
     }
     let mut gpos: Gpos = read.to_owned_table();
     if let Some(store) = store {
@@ -58,11 +67,77 @@ pub(super) fn settle_gpos(
 /// se non ne ha.
 pub(super) fn settle_gsub(font: &FontRef, coords: &[F2Dot14]) -> Option<Vec<u8>> {
     let read = font.gsub().ok()?;
-    read.feature_variations()?.ok()?;
+    if !readable(&read.feature_variations()?.ok()?) {
+        return None;
+    }
     let mut gsub: Gsub = read.to_owned_table();
     let features = std::mem::take(&mut gsub.feature_variations).into_inner();
     settle_features(&mut gsub.feature_list, features, coords);
     dump_table(&gsub).ok()
+}
+
+/// Quante condizioni una dentro l'altra si leggono: chi le copia scende con la
+/// pila del programma, e un file ne può annidare centinaia di migliaia.
+const MAX_CONDITION_DEPTH: usize = 32;
+/// Quante parti si leggono in tutto: più parti possono puntare agli stessi
+/// byte, e un file di pochi byte ne descriverebbe miliardi.
+const MAX_VARIATION_PARTS: usize = 100_000;
+
+/// Se le `FeatureVariations` stanno nei limiti per copiarle e risolverle. Un
+/// carattere vero ne usa poche decine.
+fn readable(variations: &ReadVariations) -> bool {
+    let data = variations.offset_data();
+    let mut parts = 0usize;
+    let mut open: Vec<(ReadCondition, usize)> = Vec::new();
+    for record in variations.feature_variation_records() {
+        parts += 1;
+        if let Some(Ok(table)) = record.feature_table_substitution(data) {
+            let from = table.offset_data();
+            for each in table.substitutions() {
+                let lookups = each
+                    .alternate_feature(from)
+                    .map_or(0, |feature| feature.lookup_list_indices().len());
+                parts += 1 + lookups;
+                if parts > MAX_VARIATION_PARTS {
+                    return false;
+                }
+            }
+        }
+        if let Some(Ok(set)) = record.condition_set(data) {
+            for condition in set.conditions().iter() {
+                parts += 1;
+                if parts > MAX_VARIATION_PARTS {
+                    return false;
+                }
+                open.extend(condition.ok().map(|each| (each, 1)));
+            }
+        }
+        while let Some((condition, depth)) = open.pop() {
+            let before = open.len();
+            let inside = depth + 1;
+            match condition {
+                ReadCondition::Format1AxisRange(_) | ReadCondition::Format2VariableValue(_) => {}
+                ReadCondition::Format3And(all) => {
+                    open.extend(all.conditions().iter().flatten().map(|each| (each, inside)));
+                }
+                ReadCondition::Format4Or(any) => {
+                    open.extend(any.conditions().iter().flatten().map(|each| (each, inside)));
+                }
+                ReadCondition::Format5Negate(not) => {
+                    open.extend(not.condition().ok().map(|each| (each, inside)));
+                }
+            }
+            parts += open.len() - before;
+            if parts > MAX_VARIATION_PARTS || (open.len() > before && inside > MAX_CONDITION_DEPTH)
+            {
+                return false;
+            }
+        }
+        if parts > MAX_VARIATION_PARTS {
+            return false;
+        }
+    }
+    true
 }
 
 /// Sostituisce le funzioni del primo `FeatureVariationRecord` le cui

@@ -601,6 +601,56 @@ fn a_condition_nobody_can_read_does_not_hold_even_negated() {
     assert_eq!(holds(&or(unknown(), range(0.8, 1.0)), &at), None);
 }
 
+/// Inter con un `GSUB` che ha una sola condizione, scritta in `conditions`.
+fn with_conditions(conditions: &[u8]) -> Vec<u8> {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    // Versione 1.1, tre elenchi vuoti, poi le `FeatureVariations`.
+    let mut gsub = vec![
+        0, 1, 0, 1, 0, 14, 0, 16, 0, 18, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0,
+    ];
+    // Un record: le condizioni a 16, nessuna sostituzione.
+    gsub.extend([0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 16, 0, 0, 0, 0]);
+    // L'insieme di condizioni: una, subito dopo.
+    gsub.extend([0, 1, 0, 0, 0, 6]);
+    gsub.extend(conditions);
+    let mut font = FontBuilder::new();
+    font.add_raw(Tag::new(b"GSUB"), gsub);
+    font.copy_missing_tables(FontRef::new(&sfnt).unwrap());
+    font.build()
+}
+
+/// L'ultima condizione di una catena: vale su tutto il primo asse.
+const WHOLE_AXIS: [u8; 8] = [0, 1, 0, 0, 0xc0, 0, 0x40, 0];
+
+#[test]
+fn conditions_one_inside_the_other_do_not_stop_a_font() {
+    let at = [Coordinate {
+        tag: "wght".into(),
+        value: 600.0,
+    }];
+    // Ognuna nega la seguente.
+    let mut deep = [0, 5, 0, 0, 5].repeat(200_000);
+    deep.extend(WHOLE_AXIS);
+    instance(&with_conditions(&deep), 0, &at).unwrap();
+    // Ognuna chiede due volte la seguente: a ogni passo il lavoro raddoppia.
+    let mut wide = [0, 3, 2, 0, 0, 9, 0, 0, 9].repeat(20);
+    wide.extend(WHOLE_AXIS);
+    let font = with_conditions(&wide);
+    let made = instance(&font, 0, &at).unwrap();
+    // Troppe per leggerle: la tabella resta com'era. Poche si risolvono.
+    let gsub = |font: &[u8]| {
+        let font = FontRef::new(font).unwrap();
+        let bytes = font.data_for_tag(Tag::new(b"GSUB")).unwrap();
+        bytes.as_bytes().to_vec()
+    };
+    assert_eq!(gsub(&made), gsub(&font));
+    let few = with_conditions(&wide[wide.len() - 9 * 5 - 8..]);
+    let made = instance(&few, 0, &at).unwrap();
+    assert_ne!(gsub(&made), gsub(&few));
+}
+
 #[test]
 fn an_instance_stays_oblique_when_no_axis_says_otherwise() {
     let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))

@@ -43,7 +43,10 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   prove, legge ogni modifica e ricontrolla ogni segnalazione nel codice.
   Gemini scrive solo nella cartella del suo lavoro e non esegue comandi. Le
   debolezze di sicurezza non corrette e i dati personali non entrano nelle sue
-  istruzioni. Finché vale, sospende la riga qui sotto. Dal 2026-12-27.
+  istruzioni. La sua quota va usata tutta, in lavori utili, prima che si
+  rinnovi: oltre a scrivere rilegge le correzioni già scritte, anche più letture
+  insieme, perché non toccano i file. Finché vale, sospende la riga qui sotto.
+  Dal 2026-12-27, la quota intera dal 2026-12-28.
 - **Al più tre subagenti insieme**, riletture comprese; quali avviare, e come,
   lo sceglie l'agente. Restano fino a cinque lavori aperti (`FUB_MAX_AREE`),
   perché erano già cominciati: finiti quelli il limite torna a tre, togliendo
