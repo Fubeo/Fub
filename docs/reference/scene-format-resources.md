@@ -274,9 +274,9 @@ le esportazioni di Mermaid usano.
 ## 8. La scrittura
 
 - **Gli id:** una risorsa nuova ha `r` seguito da 8 caratteri base36
-  casuali, come gli oggetti (formato della scena, §7). I punti, le
-  primitive e il contenuto di una risorsa non ne hanno bisogno; se l'hanno,
-  è nella stessa forma. La `defs` che FubDraw crea è `fub-defs`.
+  casuali, come gli oggetti (formato della scena, §7). Punti, primitive e
+  contenuto di una risorsa possono averne uno, nella stessa forma. La `defs`
+  che FubDraw crea è `fub-defs` (`fub-defs-2`, `-3`… se l'id è già preso).
 - **L'ordine degli attributi** è quello del formato della scena, §7: dopo
   la geometria, che comprende `offset`, `refX`, `refY`, `markerWidth`,
   `markerHeight`, `orient` e `viewBox`, vengono le unità e le trasformazioni

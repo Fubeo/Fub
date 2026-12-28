@@ -58,6 +58,40 @@ impl Lavoro<'_> {
         mappa.elemento(mappa.dell_id(self.nome_di_prima(nodo)?)?)
     }
 
+    /// La copia di un testo che lo scrittore degli strumenti non sa ridire:
+    /// lui scrive un testo nuovo, dritto, con un carattere e un colore soli.
+    /// Più pezzi diversi, una rotazione, un contorno o un segno del carattere
+    /// sparirebbero dalla copia senza dirlo: il gesto si rifiuta.
+    pub(super) fn copia_di_un_testo_ricco(&self, nodo: &Node, locale: Affine) -> bool {
+        let NodeKind::Text(t) = &nodo.kind else {
+            return false;
+        };
+        if self.originale(nodo).is_none() {
+            return false;
+        }
+        let Some(primo) = t.runs.first() else {
+            return false;
+        };
+        let s = &primo.style;
+        let [a, b, c, d, _, _] = (locale * t.xf).as_coeffs();
+        let storto = 1e-6 * a.abs().max(d.abs());
+        let dritto = a > 0.0 && b.abs() <= storto && c.abs() <= storto && (a - d).abs() <= storto;
+        !dritto
+            || t.runs.iter().any(|r| r.style != *s || r.inline.is_some())
+            || !matches!(s.fill, Paint::Solid { .. })
+            || !matches!(s.stroke, Paint::None)
+            || s.baseline_shift != 0.0
+            || s.rotation != 0.0
+            || s.h_scale != 100.0
+            || s.v_scale != 100.0
+            || s.underline
+            || s.strikethrough
+            || s.all_caps
+            || s.small_caps.is_some()
+            || s.position != Default::default()
+            || !t.ruby.is_empty()
+    }
+
     /// Il nome di `nodo`, se è un id del file. Alla copia di un livello il
     /// motore aggiunge « copy».
     pub(super) fn nome_di_prima<'n>(&self, nodo: &'n Node) -> Option<&'n str> {

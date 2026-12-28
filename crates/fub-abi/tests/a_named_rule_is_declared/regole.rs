@@ -1173,6 +1173,24 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-disegno/src/campioni.rs::riferimento",
+            (
+                Family::AsciiCase,
+                "riconosce la parola `url(` in testa a un `fill` o a uno `stroke`, che in CSS si \
+                 scrive maiuscola o minuscola ed è ASCII. L'id che segue resta com'è scritto: non \
+                 si piega e non si confronta qui.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/campioni.rs::ha_il_colore",
+            (
+                Family::AsciiCase,
+                "confronta due colori `#rrggbb`, quello di un oggetto e quello del campione a cui \
+                 si lega: cifre esadecimali, ASCII per costruzione, dove `#FF0000` e `#ff0000` \
+                 sono lo stesso colore. Il nome del campione non passa di qui.",
+            ),
+        ),
+        (
             "crates/fub-disegno/src/famiglie/livelli.rs::testo_in_carattere",
             (
                 Family::AsciiCase,
