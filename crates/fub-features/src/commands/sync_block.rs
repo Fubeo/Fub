@@ -285,8 +285,8 @@ fn canonical(id: &str) -> String {
 }
 
 /// La modifica che scrive `^id` dove il kernel lo legge, toccando soltanto
-/// quel punto: in coda all'ultima riga (testo, titolo), in coda alle prime
-/// `lines` righe del testo di una voce, o su una riga sua dopo una riga vuota
+/// quel punto: in coda all'ultima riga (testo), in coda alle prime `lines` righe
+/// (il testo di una voce o di un titolo), o su una riga sua dopo una riga vuota
 /// (codice, tabella, citazione…). È la regola di `blocks/anchor.ts` nel client
 /// e di «Sposta in…».
 fn id_insertion(
@@ -314,7 +314,7 @@ fn id_insertion(
             let at = start + body.trim_end().len();
             TextEdit::insert(at, format!(" {marker}"))
         }
-        IdPlace::Item { lines } => {
+        IdPlace::Lines { lines } => {
             TextEdit::insert(start + end_of_lines(body, lines), format!(" {marker}"))
         }
     }

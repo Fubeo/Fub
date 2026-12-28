@@ -543,8 +543,8 @@ pub(crate) use html_entities::decode_destination;
 use html_entities::{decode_segment, entity, under_escape};
 use inlines::{convert_inlines, is_escaped};
 use spans::{
-    clipped_after_sibling, clipped_to_child, lone_anchor, set_anchor, sourcepos_span, span_of,
-    strip_marker, trailing_anchor, FoundAnchor,
+    clipped_after_sibling, clipped_to_child, heading_anchor, lone_anchor, set_anchor,
+    sourcepos_span, span_of, strip_marker, trailing_anchor, FoundAnchor,
 };
 
 fn convert_block<'a>(
@@ -566,7 +566,7 @@ fn convert_block<'a>(
         NodeValue::Heading(h) => {
             // L'ancora si legge sul SORGENTE prima di convertire, e si toglie
             // poi da testo e inline: `^abc` è indirizzo, non contenuto.
-            let anchor = trailing_anchor(source, span, acc);
+            let anchor = heading_anchor(source, span, h.setext, acc);
             let mut text = String::new();
             let inlines = block_inlines(
                 node,
