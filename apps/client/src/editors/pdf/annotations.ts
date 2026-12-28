@@ -529,6 +529,8 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
   let allIds = new Set<string>();
   /// Gli elementi dei segni vivi, com'erano scritti nel file.
   let parts = new Map<string, ElementPart>();
+  /// Gli altri elementi delle pagine, che stanno nello sfondo.
+  let others: unknown[] = [];
   let backdropSheet: PageBackdrop | null = null;
   let currentNotices: BackdropNotice[] = [];
   let rawSource = options.source;
@@ -563,6 +565,8 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     parts = new Map();
     totalCount = 0;
     engine = null;
+    const before = others;
+    others = [];
 
     try {
       const opened = current ?? SceneEngine.open(source);
@@ -573,12 +577,14 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
         for (const group of groups) {
           const list = byPage.get(group.number) ?? [];
           for (const child of group.node.parts) {
-            if (typeof child === "string" || (child.kind !== "leaf" && child.kind !== "container")) continue;
-            const mark = elemToMark(child);
-            if (mark) {
+            if (typeof child === "string") continue;
+            const element = child.kind === "leaf" || child.kind === "container" ? child : null;
+            const mark = element && elemToMark(element);
+            if (!element || !mark) others.push(child);
+            else {
               list.push(mark);
               liveIds.add(mark.id);
-              parts.set(mark.id, child);
+              parts.set(mark.id, element);
               totalCount++;
             }
           }
@@ -588,6 +594,10 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     } catch {
       engine = null;
     }
+
+    // Un gesto tocca solo i segni: finché il resto delle pagine è lo stesso, lo
+    // sfondo è quello di prima, e il file non si legge un'altra volta.
+    if (current && engine && backdropSheet && others.length === before.length && others.every((part, i) => part === before[i])) return;
 
     const bd = readBackdrop(source, options.fubannId, options.pdfId, liveIds, options.pdfFacts);
     if (bd.kind === "ok") {

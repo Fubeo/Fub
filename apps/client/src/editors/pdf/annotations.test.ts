@@ -8,6 +8,7 @@ import { SceneEngine } from "../spatial/scene/engine";
 import { strokeElem } from "../spatial/tools/edit";
 import { noteElem } from "../spatial/tools/note";
 import { box, createAnnotationStore, hit, moved, PDF_NOTE } from "./annotations";
+import * as backdropModule from "./backdrop";
 
 const EMPTY_FUBANN = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="Bando.pdf">
   <title>Bando</title>
@@ -110,14 +111,17 @@ describe("editors/pdf/annotations", () => {
     const step = (done: unknown): void => {
       expect(done).toBeTruthy();
       expect(open).not.toHaveBeenCalled();
+      expect(backdrop).not.toHaveBeenCalled();
       const reread = createAnnotationStore({ source: store.text(), ...names });
       open.mockClear();
+      backdrop.mockClear();
       expect(store.count()).toBe(reread.count());
       for (const page of [1, 2]) expect(store.items(page)).toEqual(reread.items(page));
       expect(store.notices()).toEqual(reread.notices());
       texts.push(store.text());
     };
     const open = vi.spyOn(SceneEngine, "open");
+    const backdrop = vi.spyOn(backdropModule, "readBackdrop");
     try {
       const pen = store.add(1, { k: "pen", c: "#111111", s: 2, pts: [10, 10, 40, 20, 80, 30] })!;
       step(pen);
@@ -137,6 +141,7 @@ describe("editors/pdf/annotations", () => {
       }
     } finally {
       open.mockRestore();
+      backdrop.mockRestore();
     }
   });
 
