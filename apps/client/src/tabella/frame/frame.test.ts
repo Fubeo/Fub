@@ -619,6 +619,61 @@ describe("la cornice della Tabella", () => {
     expect(document.activeElement).not.toBe(input);
   });
 
+  it("tasti morti e AltGr veri aprono la cella lasciando scrivere il browser; in sola lettura o con Invio 229 sintetico no", () => {
+    const trustedKey = (name: string, init: KeyboardEventInit = {}, altGraph = false): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init });
+      Object.defineProperty(event, "isTrusted", { value: true });
+      if (altGraph) {
+        Object.defineProperty(event, "getModifierState", { value: (modifier: string) => modifier === "AltGraph" });
+      }
+      (document.activeElement ?? document.body).dispatchEvent(event);
+      return event;
+    };
+
+    const dead = mount(ROWS);
+    dead.frame.focus({ row: 1, column: 0 });
+    const deadEvent = trustedKey("Dead");
+    const deadInput = dead.grid.querySelector<HTMLInputElement>(".tb-input");
+    expect(dead.frame.editing).toBe(true);
+    expect(deadInput).not.toBeNull();
+    expect(deadInput!.value).toBe("");
+    expect(document.activeElement).toBe(deadInput);
+    expect(deadEvent.defaultPrevented).toBe(false);
+
+    const altGr = mount(ROWS);
+    altGr.frame.focus({ row: 1, column: 0 });
+    const altGrEvent = trustedKey("@", { ctrlKey: true, altKey: true }, true);
+    const altGrInput = altGr.grid.querySelector<HTMLInputElement>(".tb-input");
+    expect(altGr.frame.editing).toBe(true);
+    expect(altGrInput).not.toBeNull();
+    expect(altGrInput!.value).toBe("");
+    expect(document.activeElement).toBe(altGrInput);
+    expect(altGrEvent.defaultPrevented).toBe(false);
+
+    const syntheticAltGr = mount(ROWS);
+    syntheticAltGr.frame.focus({ row: 1, column: 0 });
+    const synthEvent = new KeyboardEvent("keydown", { key: "@", ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
+    Object.defineProperty(synthEvent, "getModifierState", { value: (modifier: string) => modifier === "AltGraph" });
+    (document.activeElement ?? document.body).dispatchEvent(synthEvent);
+    const synthInput = syntheticAltGr.grid.querySelector<HTMLInputElement>(".tb-input");
+    expect(syntheticAltGr.frame.editing).toBe(true);
+    expect(synthInput?.value).toBe("@");
+    expect(synthEvent.defaultPrevented).toBe(true);
+
+    const readOnly = mount(ROWS, { readOnly: true });
+    readOnly.frame.focus({ row: 1, column: 0 });
+    const readOnlyEvent = trustedKey("Dead");
+    expect(readOnly.frame.editing).toBe(false);
+    expect(readOnly.grid.querySelector(".tb-input")).toBeNull();
+    expect(readOnlyEvent.defaultPrevented).toBe(false);
+
+    const composing = mount(ROWS);
+    composing.frame.focus({ row: 1, column: 0 });
+    key("Enter", { keyCode: 229 });
+    expect(composing.frame.editing).toBe(false);
+    expect(composing.grid.querySelector(".tb-input")).toBeNull();
+  });
+
   it("Alt+= scrive la somma come valore e lo dice una volta; senza numeri sopra lo dice", () => {
     const { frame, rows, notices, edits } = mount([["Voce", "Importo"], ["a", "2"], ["b", "3"], ["c", ""], ["d", ""]]);
     frame.focus({ row: 3, column: 1 });
