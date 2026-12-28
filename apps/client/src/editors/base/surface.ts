@@ -1,7 +1,7 @@
 // Named `.base` views on indexed notes. The surface owns only its local view
 // choice and rendering; edits go through registered commands with CAS.
 import { currentTheme, type Theme } from "../../theme/theme";
-import { COMMANDS, EVERY_DOCUMENT } from "../../host/contract";
+import { COMMANDS, EVERY_DOCUMENT, type UndoStep } from "../../host/contract";
 import { api } from "../../host/ipc";
 import { settings } from "../../host/query";
 import { errorText, isErrorKind } from "../../host/errors";
@@ -938,12 +938,12 @@ export function mountBaseSurface(
   const maybeSettle = (): void => {
     if (writing && writing.answered && writing.after !== null && writing.planned) settle(true);
   };
-  // «Annulla» dopo un gesto: `vault.undo` disfa l'ultima operazione del
-  // vault, come dalla palette; anche la sua riscrittura si annuncia.
-  const undoWrite = async (): Promise<void> => {
+  // Con `undoes`, i passi dell'avviso, l'host rifiuta se l'ultima operazione è un'altra.
+  // Senza (il tasto) disfa l'ultima del vault, come la palette; anche la sua riscrittura si annuncia.
+  const undoWrite = async (undoes?: readonly UndoStep[]): Promise<void> => {
     const withdraw = deps.documentWrites?.expect(context.documentId);
     try {
-      const outcome = await deps.invokeCommand(COMMANDS.undo);
+      const outcome = await (undoes ? deps.invokeCommand(COMMANDS.undo, undefined, undefined, undoes) : deps.invokeCommand(COMMANDS.undo));
       if (outcome?.notify) notify(outcome.notify, "info");
       if (withdraw) {
         if (destroyed) withdraw();
@@ -1058,7 +1058,7 @@ export function mountBaseSurface(
       if (written.revision === null) withdraw?.();
       if (written.notify && !quiet) {
         notify(written.notify, "info", written.undo
-          ? { label: t("app.undo"), hint: written.undo.label, run: () => void undoWrite() }
+          ? { label: t("app.undo"), hint: written.undo.label, run: () => void undoWrite(written.undo?.steps) }
           : undefined);
       }
       lastWrite = written;

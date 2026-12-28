@@ -74,6 +74,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   `slot` senza entrare nello storico né nei non letti, restando annunciato allo
   screen reader. Un vault senza watcher lo dice in testa al centro (`.at-pin`) con «Riapri il
   vault», che salva il sospeso, chiude e riapre il vault nell'host.
+- **«Annulla» accanto a un esito vale per quel gesto.** Manda `vault.undo` con
+  `undoes`, i passi di `outcome.undo`: se intanto l'ultima operazione del vault
+  è un'altra, o quella è già stata annullata, l'host rifiuta con `conflict` e
+  non tocca niente (`Host::check_last_operation`). Senza `undoes`, come dalla
+  palette e dal tasto, `vault.undo` disfa l'ultima operazione.
 - **Scrittura.** La barra di formato ha tre forme (`editor.toolbar`:
   `compatta`, `completa`, `nascosta`; `chrome.formatbar.visible` spento da
   un Fub di prima vale `nascosta` finché quella non c'è). La shell la mette
