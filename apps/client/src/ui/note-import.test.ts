@@ -96,6 +96,20 @@ describe("le regole della finestra d'import", () => {
     expect(plan.losses).toEqual(["le tabelle restano testo"]);
     expect(planOf(null).documents).toEqual([]);
   });
+
+  it("un avviso che il manifest ripete fra le perdite si dice una volta", () => {
+    const log = [
+      { level: "warning", message: "an attachment is missing", entry: "Kant.md" },
+      { level: "warning", message: "tables stay text", entry: null },
+    ];
+    const plan = planOf({
+      source_name: "Diario.zip",
+      preview: { mode: "preview", documents: [], log },
+      losses: ["Kant.md: an attachment is missing", "Diario.zip: tables stay text", "altro"],
+    });
+    expect(plan.losses).toEqual(["altro"]);
+    expect(plan.log).toEqual(log);
+  });
 });
 
 describe("la finestra «Importa note»", () => {

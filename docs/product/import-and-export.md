@@ -53,7 +53,7 @@ interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
 elenco mostra il campo di testo di prima.
 
 Anche risposte ed errori dei comandi sono frasi del catalogo, mai JSON:
-`import.status` riporta sorgente, stato, note e problemi (perdite più avvisi);
+`import.status` riporta sorgente, stato, note e problemi (ogni avviso una volta);
 `import.sample` indica conteggio e prime note. I dati interi viaggiano negli
 effetti `custom` (`fub.import.status` e `fub.import.sample`). I comandi che
 scrivono o scartano mostrano prima un **piano** e partono con «Applica», con

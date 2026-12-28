@@ -195,11 +195,15 @@ export async function runTransfer(command: string, args: Record<string, unknown>
 
 /// Il piano dal manifest che `import.prepare` restituisce.
 export function planOf(manifest: unknown): ImportPlan {
-  const value = (manifest ?? {}) as { preview?: { documents?: unknown; log?: unknown }; losses?: unknown };
+  const value = (manifest ?? {}) as { source_name?: unknown; preview?: { documents?: unknown; log?: unknown }; losses?: unknown };
+  const log = Array.isArray(value.preview?.log) ? (value.preview.log as ImportNote[]) : [];
+  // Il manifest ripete ogni avviso del rapporto fra le perdite, già scritto e
+  // in inglese: resta quello del rapporto, che parla la lingua di chi guarda.
+  const said = new Set(log.map((note) => `${note.entry ?? String(value.source_name)}: ${note.message}`));
   return {
     documents: Array.isArray(value.preview?.documents) ? (value.preview.documents as ImportedDoc[]) : [],
-    log: Array.isArray(value.preview?.log) ? (value.preview.log as ImportNote[]) : [],
-    losses: Array.isArray(value.losses) ? (value.losses as unknown[]).filter((line): line is string => typeof line === "string") : [],
+    log,
+    losses: Array.isArray(value.losses) ? (value.losses as unknown[]).filter((line): line is string => typeof line === "string" && !said.has(line)) : [],
   };
 }
 
