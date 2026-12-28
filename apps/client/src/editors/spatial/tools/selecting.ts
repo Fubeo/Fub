@@ -23,15 +23,9 @@
 //   niente, perché non si vedrebbe.
 
 import { parseInkBrush } from "../../../ink/brush";
-<<<<<<< 603fda77e32d76659cb4b1f81bb3c093967e1b3f
-import { elementChildren, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
-import type { Op } from "../scene/ops";
-import { fubAttributes, nodeOf, Plan, type Arranged } from "./arrange";
-=======
 import { elementChildren, pathOf, tagName, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
 import type { Op } from "../scene/ops";
-import { fubAttributes, nodeOf, type Arranged } from "./arrange";
->>>>>>> origin/fix/disegno-nomi-contorni-effetti
+import { fubAttributes, nodeOf, Plan, type Arranged } from "./arrange";
 import type { NewIds } from "./edit";
 import { lockedAbove } from "./follow";
 import type { SceneIndex, Unit } from "./hit";
@@ -161,7 +155,6 @@ export function flagOps(nodes: readonly ElementPart[], flag: Flag, on: boolean, 
     ops.push({ op: "set", id, attrs: flag === "locked" ? { "fub:locked": on ? "true" : null } : { display: on ? "none" : null } });
     keys.push(id);
   }
-<<<<<<< 603fda77e32d76659cb4b1f81bb3c093967e1b3f
   const done = plan.finish(keys);
   if (on) return done;
   // Dentro un contenitore bloccato un id non si dà: ognuno riceve il suo
@@ -173,9 +166,6 @@ export function flagOps(nodes: readonly ElementPart[], flag: Flag, on: boolean, 
     return name === undefined ? [op] : [name, op];
   });
   return { ops, keys };
-=======
-  return { ops: [...idents, ...ops], keys };
->>>>>>> origin/fix/disegno-nomi-contorni-effetti
 }
 
 /// I nodi di `units`, per [`flagOps`].
