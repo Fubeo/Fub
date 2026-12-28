@@ -62,3 +62,10 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
 - **macOS e iOS in pausa:** nessuna PR li aspetta; una corsa alla settimana
   in `macos-in-pausa.yml`. Il ritorno è descritto nell'[ADR
   0245](../decisions/0245-macos-e-ios-in-pausa.md). Dal 2026-11-16.
+- **Un'eccezione per l'avviso di sicurezza su `zbus`** (RUSTSEC-2026-0724) in
+  `deny.toml`: su Linux un altro programma della stessa sessione può bloccare
+  le notifiche e i collegamenti che si aprono nell'app già avviata; i dati non
+  c'entrano. La versione corretta è la 6.9.0, che `tauri-plugin-single-instance`
+  e `notify-rust` non usano ancora, e senza l'eccezione nessuna PR si unisce.
+  Si toglie, con questa riga, appena le due librerie passano a `zbus` 6.9.0 o
+  successiva. Dal 2026-12-28.
