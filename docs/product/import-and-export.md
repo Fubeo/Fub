@@ -124,6 +124,24 @@ Un XML generico diventa una nota con una riga per testo, preceduta dal suo
 percorso. L'elenco arriva a 32 MiB, contati sulle righe intere; oltre, il resto
 non entra e il rapporto lo dice.
 
+Un OPML (un `.opml`, o un `.xml` che comincia con `<opml>`) diventa una nota
+con un titolo per voce. Sotto il titolo stanno la nota della voce (`_note`) e
+gli altri suoi dati, uno per riga; un indirizzo diventa il collegamento del
+titolo. Il titolo e le date dell'intestazione vanno nelle proprietà, e il
+rapporto nomina i dati dell'intestazione che restano fuori.
+
+Una nota di Tomboy tiene gli elenchi dentro gli elenchi, i collegamenti al web
+e la data dell'ultima modifica. Gli stili che il Markdown non ha, come la
+grandezza del testo, restano testo e il rapporto li nomina.
+
+In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già nel
+vault, porta con sé i collegamenti della nota, anche scritti con gli spazi
+codificati o con un titolo.
+
+I nomi delle voci di uno ZIP si leggono come UTF-8; se non lo sono, dal campo
+Unicode della voce o con la pagina codici 850 di Windows, così «Attività» resta
+«Attività».
+
 ### Da Notion e da Airtable
 
 Lo ZIP dell'export di Notion si riconosce da solo e diventa un vault ordinato;
