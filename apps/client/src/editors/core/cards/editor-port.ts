@@ -837,9 +837,9 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         // autorevole.
         const rebased = rebaseStaleChange(outcome.text, change);
         if (rebased && sessions.acceptSurfaceChange(doc, surfaceId, rebased).kind === "accepted") {
-          editor.surface.buffer?.syncDoc({ text: rebased.text, operation: rebased.catchUp });
+          sync(editor, { kind: "operation", text: rebased.text, operation: rebased.catchUp });
         } else {
-          editor.surface.buffer?.syncDoc(outcome.text);
+          sync(editor, { kind: "text", text: outcome.text });
         }
       }
       announce(editor);
