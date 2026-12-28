@@ -97,6 +97,11 @@ describe("extractProse", () => {
     ]);
   });
 
+  it("una parentesi dentro il codice non spezza il segnaposto del codice", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Scrivi `uno [[Nota]] speling` e `x[^1] y` qui.")).toEqual([`Scrivi ${o} e ${o} qui.`]);
+  });
+
   it("non legge codice, frontmatter e definizioni di riferimento", () => {
     expect(prose([
       "---",
@@ -316,6 +321,21 @@ describe("markdownProof", () => {
     await settle();
     expect(p.invokeCommand).toHaveBeenCalledWith("proof.word.add", { word: "speling" });
     expect(diagnostics(view)).toHaveLength(0);
+    engine.destroy();
+    client.dispose();
+    vi.useRealTimers();
+  });
+
+  it("una parola che il dizionario non prende torna segnata", async () => {
+    const p = ports({ invokeCommand: vi.fn(async () => { throw new Error("disco pieno"); }) });
+    const client = new ProofClient(p);
+    const { engine, view } = mount("Uno speling.", client);
+    await settle();
+    const [found] = diagnostics(view);
+    found.actions!.find((action) => action.name === "Aggiungi al dizionario")!.apply(view, found.from, found.to);
+    await settle();
+    expect(p.invokeCommand).toHaveBeenCalled();
+    expect(diagnostics(view)).toHaveLength(1);
     engine.destroy();
     client.dispose();
     vi.useRealTimers();
