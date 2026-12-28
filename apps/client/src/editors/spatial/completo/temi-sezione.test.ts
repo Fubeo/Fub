@@ -86,7 +86,7 @@ describe("il pannello dei temi (riga color_themes)", () => {
   it("salva dai colori della selezione (riempimento e contorno), e poi rifà la lista dal motore", async () => {
     const porta = portaFinta();
     const { corpo } = monta(porta, { riempimento: { valore: "#FF0000" }, contorno: { valore: "#00ff00" } });
-    await vi.waitFor(() => expect(porta.elenco).toHaveBeenCalled());
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Salva tema"));
     scrivi(corpo, "Mare");
     bottone(corpo, "Salva tema").click();
     await vi.waitFor(() => expect(porta.salva).toHaveBeenCalledWith("Mare", ["#ff0000", "#00ff00"]));
@@ -107,7 +107,7 @@ describe("il pannello dei temi (riga color_themes)", () => {
   it("un nome vuoto dice di scriverlo sotto il campo e non va al motore", async () => {
     const porta = portaFinta();
     const { corpo } = monta(porta, { riempimento: { valore: "#00ff00" } });
-    await vi.waitFor(() => expect(porta.elenco).toHaveBeenCalled());
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Salva tema"));
     bottone(corpo, "Salva tema").click();
     expect(corpo.textContent).toContain("Scrivi un nome per il tema.");
     expect(porta.salva).not.toHaveBeenCalled();
@@ -147,6 +147,85 @@ describe("il pannello dei temi (riga color_themes)", () => {
     vita.close();
     await Promise.resolve();
     expect(corpo.textContent).not.toContain("Tramonto");
+  });
+});
+
+/// Una promessa da sciogliere a mano.
+function rinviata<T>() {
+  let risolvi!: (valore: T) => void;
+  const promessa = new Promise<T>((r) => (risolvi = r));
+  return { promessa, risolvi };
+}
+
+describe("il pannello dei temi, con risposte in ritardo", () => {
+  const TRAMONTO = { nome: "Tramonto", colori: ["#ff0000"] };
+
+  /// Un altro giro della stessa sezione sullo stesso corpo, come quando cambia la selezione.
+  function giri(porta: ReturnType<typeof portaFinta>) {
+    const corpo = document.createElement("div");
+    const vita = openLifetime();
+    const sezione = sezioneTemi(porta as unknown as PortaTemi, vita);
+    let giro = openLifetime();
+    const disegna = (colore: string): void => {
+      giro.close();
+      giro = openLifetime();
+      const colori = { riempimento: { valore: colore } };
+      sezione.disegna({ corpo, sel: {}, motore: null, misure: {}, colori, aggiorna: () => undefined, rileggi: () => undefined, vita: giro } as never);
+    };
+    return { corpo, disegna };
+  }
+
+  it("una lista chiesta da un giro passato non riporta i colori di prima", async () => {
+    const porta = portaFinta();
+    const lista = rinviata<EsitoTemi>();
+    porta.elenco.mockReturnValueOnce(lista.promessa);
+    const { corpo, disegna } = giri(porta);
+    disegna("#ff0000");
+    disegna("#0000ff");
+    expect(porta.elenco).toHaveBeenCalledTimes(1);
+    lista.risolvi({ kind: "pronti", temi: [] });
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Non ci sono temi salvati"));
+    scrivi(corpo, "Mare");
+    bottone(corpo, "Salva tema").click();
+    expect(porta.salva).toHaveBeenCalledWith("Mare", ["#0000ff"]);
+  });
+
+  it("se la prima lettura non riesce non finge una libreria vuota, e Riprova la rifà", async () => {
+    const porta = portaFinta({ kind: "pronti", temi: [TRAMONTO] });
+    porta.elenco.mockResolvedValueOnce({ kind: "assente" });
+    const { corpo } = monta(porta, { riempimento: { valore: "#00ff00" } });
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Il motore non risponde"));
+    expect(corpo.textContent).not.toContain("Salva tema");
+    bottone(corpo, "Riprova").click();
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Tramonto"));
+  });
+
+  it("due clic su Salva mandano una richiesta sola", async () => {
+    const porta = portaFinta();
+    const esito = rinviata<EsitoTema>();
+    porta.salva.mockReturnValueOnce(esito.promessa);
+    const { corpo } = monta(porta, { riempimento: { valore: "#00ff00" } });
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Non ci sono temi salvati"));
+    scrivi(corpo, "Mare");
+    const salva = bottone(corpo, "Salva tema");
+    salva.click();
+    salva.click();
+    expect(porta.salva).toHaveBeenCalledTimes(1);
+    expect(salva.disabled).toBe(true);
+    esito.risolvi({ kind: "fatto", nome: "Mare" });
+    await vi.waitFor(() => expect(bottone(corpo, "Salva tema").disabled).toBe(false));
+  });
+
+  it("Togli rifiutato dal motore lascia il tema scelto", async () => {
+    const porta = portaFinta({ kind: "pronti", temi: [TRAMONTO] });
+    porta.togli.mockResolvedValueOnce({ kind: "rifiuto" });
+    const { corpo } = monta(porta);
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Tramonto"));
+    bottone(corpo, "Tramonto").click();
+    bottone(corpo, "Togli tema").click();
+    await vi.waitFor(() => expect(corpo.querySelector("[role=status]")).not.toBeNull());
+    expect(bottone(corpo, "Tramonto").getAttribute("aria-pressed")).toBe("true");
+    expect(bottone(corpo, "Togli tema").disabled).toBe(false);
   });
 });
 
