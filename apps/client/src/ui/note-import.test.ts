@@ -421,6 +421,66 @@ describe("la finestra «Importa note»", () => {
     expect(uiHost.notify).toHaveBeenCalledWith(expect.stringContaining("disco pieno"), "guasto");
   });
 
+  it("ripreso dopo un guasto, l'esito conta anche le parti entrate prima", async () => {
+    const { form, uiHost, pending, okCommit } = await stageThreeParts();
+
+    form.requestSubmit();
+    await settle();
+    const first = pending.shift()!;
+    first.finish(okCommit(first.job));
+    await settle();
+    pending.shift()!.finish({ Err: { kind: "io", message: "disco pieno" } });
+    await settle();
+
+    form.requestSubmit();
+    await settle();
+    while (pending.length > 0) {
+      const now = pending.shift()!;
+      now.finish(okCommit(now.job));
+      await settle();
+    }
+    expect(uiHost.notify).toHaveBeenCalledWith("Note importate: 3.", "info");
+    expect(form.querySelectorAll(".note-import-doc")).toHaveLength(3);
+  });
+
+  it("chiudere durante l'annullamento non toglie il suo esito", async () => {
+    const { form, uiHost, pending, okCommit } = await stageThreeParts();
+    form.requestSubmit();
+    await settle();
+    while (pending.length > 0) {
+      const now = pending.shift()!;
+      now.finish(okCommit(now.job));
+      await settle();
+    }
+    [...form.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Annulla l'import")!.click();
+    [...form.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Chiudi")!.click();
+    for (let i = 0; i < 20; i++) await settle();
+    expect(document.querySelector(".note-import")).toBeNull();
+    expect(fake.invokeCommand.mock.calls.filter(([command]) => command === "import.rollback")).toHaveLength(3);
+    expect(uiHost.notify).toHaveBeenLastCalledWith("Import annullato: i file sono tornati com'erano.", "info");
+  });
+
+  it("cambiare la cartella mentre le parti si leggono non divide l'importazione", async () => {
+    const file = await archiveInThreeParts();
+    const folders: string[] = [];
+    let next = 60;
+    openNoteImport({ folder: "Import" }, host(), { file });
+    const field = [...document.querySelectorAll<HTMLInputElement>(".note-import-form input")].find((input) => input.value === "Import")!;
+    fake.invokeCommand.mockImplementation((_command, args) => {
+      const id = String(next++);
+      folders.push(String(JSON.parse(String(args!.request_json)).folder));
+      field.value = "Altrove";
+      setTimeout(() => done(id, { Ok: { preview: { mode: "preview", documents: [], log: [] }, losses: [] } }), 0);
+      return Promise.resolve(queued(id));
+    });
+    document.querySelector<HTMLFormElement>(".note-import-form")!.requestSubmit();
+    for (let i = 0; i < 20 && folders.length < 3; i++) await settle();
+    expect(folders).toEqual(["Import", "Import", "Import"]);
+    // Chiusa qui: le parti rimaste si tolgono in questo test, non nel prossimo.
+    [...document.querySelectorAll<HTMLButtonElement>(".note-import-form .palette-actions button")].find((button) => button.textContent === "Chiudi" || button.textContent === "Annulla")!.click();
+    await settle();
+  });
+
   it("a finestra aperta, dopo il fallimento della seconda parte «Annulla l'import» toglie la prima, scarta le altre e nasconde «Importa»", async () => {
     const { form, jobs, pending, okCommit } = await stageThreeParts();
 
@@ -514,6 +574,25 @@ describe("trascinare nella finestra «Importa note» (UX-314)", () => {
     document.querySelector<HTMLFormElement>(".note-import-form")!.requestSubmit();
     await settle();
     expect(JSON.parse(String(fake.invokeCommand.mock.calls[0]![1]!.source_json)).name).toBe("Kant.md");
+  });
+
+  it("di due rilasci di fila vale l'ultimo, anche se il primo si legge dopo", async () => {
+    openNoteImport({}, host());
+    const box = document.querySelector<HTMLElement>(".note-import")!;
+    const late = new File(["# Primo\n"], "Primo.md");
+    let give!: () => void;
+    const slow = {
+      types: ["Files"],
+      dropEffect: "none",
+      files: [late],
+      items: [{ kind: "file", webkitGetAsEntry: () => ({ name: late.name, isFile: true, isDirectory: false, file: (ok: (file: File) => void) => { give = () => ok(late); } }) }],
+    } as unknown as DataTransfer;
+    drag(box, "drop", slow);
+    drag(box, "drop", transfer([new File(["# Secondo\n"], "Secondo.md")]));
+    await settle();
+    give();
+    await settle();
+    expect(document.querySelector(".note-import-file-name")!.textContent).toContain("Secondo.md");
   });
 
   it("una cartella diventa uno ZIP col suo nome, senza i file nascosti; una vuota lo dice", async () => {

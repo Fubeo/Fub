@@ -339,6 +339,9 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   let staged: string[] = [];
   /// I job importati, finché li si può annullare.
   let committed: string[] = [];
+  /// Ciò che le parti importate hanno detto finora: riprendendo dopo un
+  /// guasto, l'esito conta anche quelle entrate prima.
+  let entered: ImportPlan = { documents: [], log: [], losses: [] };
   /// Il nome della sorgente di ogni job, per nominarne i lavori nel centro
   /// attività: «Importazione di «Diario.enex»».
   const sources = new Map<string, string>();
@@ -630,13 +633,16 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     working(true, t("import.preparing"));
     const jobs: string[] = [];
     const merged: ImportPlan = { documents: [], log: [], losses: [...losses] };
+    // Una scelta sola per tutte le parti: i campi restano aperti mentre le
+    // parti si leggono, e cambiarli a metà dividerebbe l'importazione.
+    const target = { folder: folder.value.trim().replace(/^\/+|\/+$/g, ""), on_conflict: conflict.value };
     try {
       for (const [index, piece] of pieces.entries()) {
         if (pieces.length > 1) status.textContent = t("import.parts.preparing", { index: index + 1, count: pieces.length });
         const bytes = await piece.read();
         if (closed) break;
         const job = newJobId();
-        const request = { mode: "apply", folder: folder.value.trim().replace(/^\/+|\/+$/g, ""), on_conflict: conflict.value, options: piece.extra };
+        const request = { mode: "apply", ...target, options: piece.extra };
         jobs.push(job);
         sources.set(job, piece.name);
         const result = planOf(await runTransfer(
@@ -656,6 +662,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         return;
       }
       staged = jobs;
+      entered = { documents: [], log: [], losses: [] };
       showPlan(t("import.plan", { name: label }), merged);
       const count = tally(merged.documents);
       fields.hidden = true;
@@ -680,7 +687,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     if (staged.length === 0) return;
     committing = true;
     const total = staged.length + committed.length;
-    const merged: ImportPlan = { documents: [], log: [], losses: [] };
+    const merged = entered;
     try {
       working(true, t("import.committing"));
       while (staged.length > 0) {
@@ -734,6 +741,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         await runTransfer("import.rollback", { job }, () => t("activity.job.import_undo", { name: sourceOf(job) }));
         committed = committed.slice(0, -1);
       }
+      host.notify(t("import.rolled_back"), "info");
       if (closed) return;
       // Le parti non ancora importate non servono più: si tolgono come fa la
       // chiusura, e non resta più un «Importa» da premere.
@@ -744,7 +752,6 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       undo.hidden = true;
       cancel.textContent = t("app.close");
       plan.replaceChildren(element("p", "note-import-tally", t("import.rolled_back")));
-      host.notify(t("import.rolled_back"), "info");
       working(false);
       cancel.focus();
     } catch (error) {
@@ -778,16 +785,21 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     if (on) frame.box.dataset.dropHot = "true";
     else delete frame.box.dataset.dropHot;
   };
+  // Due rilasci di fila si leggono insieme: vale l'ultimo, non il più lento.
+  let lastDrop = 0;
   const takeDropped = async (data: DataTransfer): Promise<void> => {
+    const drop = ++lastDrop;
     alert.replaceChildren();
     let source: File;
     try {
       source = await droppedSource(await readDropped(data));
     } catch (error) {
-      if (!closed) showError(error instanceof DropError ? error.message : t("import.error.drop", { reason: errorText(error) }));
+      if (!closed && drop === lastDrop) showError(error instanceof DropError ? error.message : t("import.error.drop", { reason: errorText(error) }));
       return;
     }
-    if (closed) return;
+    // Letto quando l'anteprima è già partita, il file mostrato non sarebbe
+    // quello che entra.
+    if (closed || busy || fields.hidden || drop !== lastDrop) return;
     file = source;
     kind.value = "file";
     showSource();
