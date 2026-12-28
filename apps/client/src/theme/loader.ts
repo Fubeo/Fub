@@ -59,6 +59,7 @@ import {
   themeAssetReferences,
   themeAssetUrls,
   themeCssViolations,
+  themeRoleValues,
   type ContentGate,
   type ThemeCssPolicy,
   type ThemeCssViolation,
@@ -636,23 +637,20 @@ function manifestReasons(manifest: ThemeBundleManifest, light: ThemeLight): stri
   return reasons;
 }
 
-function tokensOf(css: string): Record<string, string> {
-  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  return Object.fromEntries(
-    [...withoutComments.matchAll(/--([_a-zA-Z][_a-zA-Z0-9-]*)\s*:\s*([^;{}]+);/g)].map(
-      (match) => [match[1], match[2].trim()],
-    ),
-  );
-}
 function contrastReasons(sheet: string): string[] {
-  const tokens = tokensOf(sheet);
+  // Il foglio da solo e sotto ognuna delle sue condizioni: una coppia che si
+  // legge solo fuori da un `@media` non è leggibile. Una colpa si dice una volta.
+  return [...new Set(themeRoleValues(sheet).flatMap(contrastReasonsOf))];
+}
+
+function contrastReasonsOf(tokens: ReadonlyMap<string, string>): string[] {
   const reasons: string[] = [];
   // Una coppia con un ruolo che il foglio non dichiara non si conta: per le
   // obbligatorie lo dice già il cancello dei ruoli, le facoltative valgono
   // solo per chi le dichiara.
   for (const [ink, background, threshold, where] of [...profile.contrastPairs, ...(profile.optionalPairs ?? [])]) {
-    const foreground = tokens[ink];
-    const surface = tokens[background];
+    const foreground = tokens.get(ink);
+    const surface = tokens.get(background);
     if (foreground === undefined || surface === undefined) continue;
     try {
       const ratio = contrast(foreground, surface);

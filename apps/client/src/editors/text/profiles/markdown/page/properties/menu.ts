@@ -32,6 +32,9 @@ interface MenuItem {
 /// riga sta fra quelle in evidenza; `null` se lo sono tutte.
 export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HTMLElement, host: PropertyRowHost, life: Lifetime, featured: boolean | null = null): PopoverHandle {
   const own = openLifetime();
+  // Il valore che chi apre il menu ha davanti: «Togli» non toglie quello
+  // arrivato nel frattempo da un altro riquadro.
+  const expected = entryStamp(host.current(entry.key) ?? entry);
   const type = kind.declared ?? kind.kind;
   const close = () => popover.close();
   const main = (): MenuItem[] => [
@@ -50,7 +53,6 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     } }]),
     { id: "remove", label: liveStrings.t("page.properties.remove"), icon: "trash", role: "menuitem", danger: true, run: () => {
       close();
-      const expected = entryStamp(host.current(entry.key));
       if (host.remove) host.remove(entry.key, expected);
       else host.write(entry.key, null, expected);
     } },
