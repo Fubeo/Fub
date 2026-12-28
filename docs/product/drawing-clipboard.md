@@ -68,7 +68,8 @@ i suoi campioni e i suoi stili, resta tale fra due disegni del Completo.
 
 - **Copia e taglia** mettono negli appunti di sistema un SVG, un PNG (dove il
   sistema lo consente) e il testo, quando gli oggetti ne hanno uno: il testo
-  degli oggetti di testo, altrimenti l'SVG.
+  degli oggetti di testo, altrimenti l'SVG. Taglia toglie gli oggetti solo
+  quando la copia è negli appunti: se il sistema la rifiuta, restano, e si dice.
 - **Incolla** usa la copia del motore quando negli appunti di sistema c'è
   ancora l'SVG dell'ultima copia del Completo. Altrimenti porta al motore ciò
   che c'è negli appunti: un SVG, con i limiti di un disegno modificabile (20

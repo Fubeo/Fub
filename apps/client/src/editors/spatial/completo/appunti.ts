@@ -196,6 +196,9 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
 
   // --- Copia e taglia ---------------------------------------------------------
 
+  /// Copia la selezione; Taglia la toglie dal foglio solo quando la copia è negli
+  /// appunti di sistema: se no l'incolla dopo darebbe il contenuto di prima, e gli
+  /// oggetti tornerebbero solo con Annulla.
   async function copia(tipo: "copy" | "cut"): Promise<void> {
     const selezione = dipendenze.selezione();
     if (selezione.length === 0) {
@@ -205,18 +208,15 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     // Finché il motore non ha copiato, gli appunti di sistema non sono più la
     // sua copia: l'impronta vecchia non vale.
     impronta = null;
-    const esito = await fai(`disegno.edit.${tipo}`, {}, selezione);
+    const esito = await fai("disegno.edit.copy", {}, selezione);
     if (vita.closed || esito === null) return;
-    if (tipo === "cut") {
-      applica(esito, t("draw.cut"));
-      if (esito.ops === null) return;
-    } else if (esito.refused !== null && esito.refused !== "empty") {
-      applica(esito, t("draw.copy"));
+    if (rifiutata(esito)) {
+      applica(esito, t(tipo === "cut" ? "draw.cut" : "draw.copy"));
       return;
     }
     // Il motore dice che cosa sa dare agli appunti; `flavours` vuoto: niente.
     const elenco = stringheDi(letturaDi(await chiama("disegno.clipboard.flavours", {}))?.flavours);
-    if (elenco.length === 0 || vita.closed) return;
+    if (vita.closed) return;
     const svg = testoDi(letturaDi(await chiama("disegno.clipboard.exportSvg", {})), "svg");
     const png = elenco.includes("image/png") ? testoDi(letturaDi(await chiama("disegno.clipboard.exportPng", {})), "dataBase64") : null;
     const testo = testoDi(letturaDi(await chiama("disegno.clipboard.exportText", {})), "text") ?? svg;
@@ -225,15 +225,21 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     if (testo !== null) contenuto["text/plain"] = new Blob([testo], { type: "text/plain" });
     if (svg !== null && clipboardSupports(SVG_TYPE)) contenuto[SVG_TYPE] = new Blob([svg], { type: SVG_TYPE });
     if (png !== null && clipboardSupports("image/png")) contenuto["image/png"] = bytesDiBase64(png, "image/png");
-    if (Object.keys(contenuto).length === 0) return;
     try {
+      if (Object.keys(contenuto).length === 0) throw new Error("il motore non dà niente agli appunti");
       await writeClipboardData(contenuto);
     } catch {
-      annuncia(t("draw.copy.failed"));
+      if (!vita.closed) annuncia(t("draw.copy.failed"));
       return;
     }
     if (vita.closed) return;
     impronta = svg;
+    if (tipo === "cut") {
+      const tolti = await fai("disegno.edit.cut", {}, selezione);
+      if (vita.closed || tolti === null) return;
+      applica(tolti, t("draw.cut"));
+      if (tolti.ops === null) return;
+    }
     annuncia(
       tipo === "cut"
         ? plural(selezione.length, "draw.cut.one", "draw.cut.other")

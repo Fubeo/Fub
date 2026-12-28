@@ -124,14 +124,41 @@ describe("copia e taglia", () => {
     expect(await contenuto["text/plain"]!.text()).toBe("Ciao");
   });
 
-  it("taglia fa il passo di taglia e poi scrive gli appunti", async () => {
+  it("taglia scrive gli appunti e poi fa il passo di taglia", async () => {
     const ops = JSON.stringify([{ op: "remove", target: "oa1a1a1a1" }]);
     const { motore, ids } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { ops } });
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.copia("cut");
-    expect(ids()[0]).toBe("disegno.edit.cut");
+    expect(ids()[0]).toBe("disegno.edit.copy");
+    expect(ids().slice(-1)[0]).toBe("disegno.edit.cut");
+    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(plural(1, "draw.cut.one", "draw.cut.other"));
     expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ ops }), t("draw.cut"));
     expect(vi.mocked(writeClipboardData)).toHaveBeenCalledOnce();
+  });
+
+  it("se gli appunti di sistema non prendono la copia, taglia lascia gli oggetti e lo dice", async () => {
+    const taglio = { ...RISPOSTE_COPIA, "disegno.edit.cut": { ops: "[]" } };
+    vi.mocked(writeClipboardData).mockRejectedValueOnce(new Error("negato"));
+    const negati = motoreFinto(taglio);
+    const uno = creaCon(negati.motore);
+    await uno.appunti.copia("cut");
+    // Il motore non sa dare niente: nemmeno così si taglia, e non si tace.
+    const vuoti = motoreFinto({ ...taglio, "disegno.clipboard.flavours": { reading: { flavours: [] } }, "disegno.clipboard.exportSvg": {} });
+    const due = creaCon(vuoti.motore);
+    await due.appunti.copia("cut");
+    for (const [ids, dipendenze] of [[negati.ids(), uno.dipendenze], [vuoti.ids(), due.dipendenze]] as const) {
+      expect(ids).not.toContain("disegno.edit.cut");
+      expect(vi.mocked(dipendenze.applica)).not.toHaveBeenCalled();
+      expect(vi.mocked(dipendenze.annuncia).mock.calls).toEqual([[t("draw.copy.failed")]]);
+    }
+  });
+
+  it("un taglio che il motore rifiuta dice il rifiuto, non «tagliati»", async () => {
+    const { motore } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { refused: "locked" } });
+    const { appunti, dipendenze } = creaCon(motore);
+    await appunti.copia("cut");
+    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ refused: "locked" }), t("draw.cut"));
+    expect(vi.mocked(dipendenze.annuncia)).not.toHaveBeenCalled();
   });
 
   it("un motore che lancia lo dice, senza lasciare una promessa rifiutata", async () => {
