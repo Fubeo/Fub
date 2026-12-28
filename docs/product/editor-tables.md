@@ -109,7 +109,8 @@ celle il puntatore resta la freccia.
   a destra tante colonne se sono scelte colonne intere, e la selezione va su
   quelle nuove (come «Riga sotto» del menu); Mod+«−» toglie le righe scelte,
   l'intestazione esclusa, o le colonne intere scelte.
-- Mod+B, Mod+I e Mod+Maiusc+X mettono grassetto, corsivo e barrato.
+- Mod+B, Mod+I e Mod+Maiusc+X mettono grassetto, corsivo e barrato, anche
+  nella cella aperta.
 - Il menu contestuale (tasto destro, tasto menu, Maiusc+F10 o, al tocco, il
   tocco lungo) inserisce, sposta ed elimina righe e colonne, ordina secondo la
   colonna attiva (i numeri, letti come nella somma, prima del testo; le celle

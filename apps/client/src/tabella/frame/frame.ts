@@ -1612,12 +1612,12 @@ export class TableFrame {
     this.#copied(this.range, data.text, cut);
   }
 
-  /// Copia e taglio dal menu: gli appunti rispondono dopo, e intanto la
-  /// selezione può spostarsi o la tabella cambiare. Il taglio segna le celle
-  /// copiate soltanto se il loro testo è ancora quello copiato.
+  /// Copia e taglio dal menu: gli appunti rispondono dopo, e intanto la tabella
+  /// può cambiare. Il taglio segna le celle soltanto se è ancora quella: il testo
+  /// copiato non lo dice, perché una cella vuota è uguale a una che non c'è più.
   async #copyToClipboard(cut: boolean): Promise<void> {
     if (this.#refuseMany()) return;
-    const range = this.range;
+    const [range, table] = [this.range, cut ? this.#tableText() : ""];
     const data = this.#clipboard(range);
     try {
       await this.#host.writeClipboard(data);
@@ -1625,7 +1625,7 @@ export class TableFrame {
       return;
     }
     if (this.#life.closed) return;
-    if (cut && !this.#host.readOnly() && this.#clipboard(range).text !== data.text) return;
+    if (cut && !this.#host.readOnly() && this.#tableText() !== table) return;
     this.#copied(range, data.text, cut);
   }
 
