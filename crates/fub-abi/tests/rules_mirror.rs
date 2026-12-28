@@ -274,6 +274,9 @@ fn name_fault_cases() -> Vec<Value> {
         "NUL.txt.md",
         "Projects/COM1.md",
         "LPT9.md",
+        "CON .md",
+        "com¹.md",
+        "conout$.md",
         "note?.md",
         "a:b.md",
         "a\\b.md",
@@ -304,6 +307,9 @@ fn name_fault_cases() -> Vec<Value> {
         "Console.md",
         "COM10.md",
         "NULL.md",
+        "CON a.md",
+        // La `ı` turca maiuscola è una `I`: per Windows non è `CONIN$`.
+        "conın$.md",
         // La lunghezza, in byte e non in caratteri né in code unit.
         &"🌍".repeat(64),
         &"a".repeat(255),
