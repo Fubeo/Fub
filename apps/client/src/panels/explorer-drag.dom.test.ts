@@ -189,6 +189,19 @@ describe("i file trascinati da fuori", () => {
     expect(toasts()).toContain("Intanto si è aperto un altro vault");
   });
 
+  it("mentre si lascia il vault, o con l'albero ancora di quello di prima, non entrano", async () => {
+    const host = await start();
+    const { enterVaultVisit, leaveVaultVisit } = await import("../state/store");
+    leaveVaultVisit();
+    outside("drop", row("Guida"), [new File(["x"], "foto.png")]);
+    await quiet();
+    expect(toasts()).toContain("Intanto si è aperto un altro vault");
+    enterVaultVisit("/altro");
+    outside("drop", row("Guida"), [new File(["x"], "foto.png")]);
+    await quiet();
+    expect(host.calls.filter((call) => call.gate === "resourceWrite")).toEqual([]);
+  });
+
   it("nello stesso vault entrano", async () => {
     const host = await start();
     outside("drop", row("Guida"), [new File(["x"], "foto.png")]);

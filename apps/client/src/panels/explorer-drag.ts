@@ -1,5 +1,5 @@
 // L'esploratore: dove si rilascia, spostare in una cartella, importare da fuori.
-import { expandAfterGesture, state, vaultVisit } from "../state/store";
+import { expandAfterGesture, state, treeGestureHolds, treeOfOpenVault, vaultVisit } from "../state/store";
 import { importIntoVault, moveNotes, refreshDocuments } from "../state/vault";
 import { carriesFiles, pickedFiles, readDropped, type Dropped } from "../ui/vault-transfer";
 import { childName, parentOf } from "../rules/organizer";
@@ -248,7 +248,7 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
     clearDropMarks();
     filesTitleEl.classList.remove("drop-into");
     const folder = e.currentTarget === filesTitleEl ? state.activeSpace ?? "" : outsideTarget(e.target);
-    const visit = vaultVisit();
+    const visit = visitOfTree();
     let dropped: Dropped;
     try {
       dropped = await readDropped(e.dataTransfer!);
@@ -272,10 +272,16 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
   }
 }
 
+/// La permanenza a cui appartiene l'albero sullo schermo; `null` mentre si
+/// lascia un vault, o finché si vedono ancora le cartelle di quello di prima.
+function visitOfTree(): number | null {
+  return treeOfOpenVault() ? vaultVisit() : null;
+}
+
 /// Il selettore dei file del sistema, per chi non trascina: «Importa file…»
 /// sceglie dei file, «Importa una cartella…» una cartella intera.
 export function pickImport(folder: string, wholeFolder: boolean): void {
-  const visit = vaultVisit();
+  const visit = visitOfTree();
   const input = document.createElement("input");
   input.type = "file";
   input.multiple = true;
@@ -292,7 +298,7 @@ export function pickImport(folder: string, wholeFolder: boolean): void {
 /// prima e non entra niente.
 async function importHere(dropped: Dropped, folder: string, visit: number | null): Promise<void> {
   if (!dropped.files.length && !dropped.folders.length) return;
-  if (visit !== vaultVisit()) {
+  if (!treeGestureHolds(visit)) {
     notify(t("explorer.import_other_vault"), "guasto");
     return;
   }
