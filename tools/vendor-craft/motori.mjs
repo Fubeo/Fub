@@ -13,7 +13,7 @@
 // `gate` sono le prove di `vendor.mjs <motore> gate` dopo un aggiornamento:
 // [etichetta, comando, argomenti…], eseguite dalla radice del repository.
 //
-// `osservati` sono file dell'upstream che Fub non copia ma rispecchia a mano
+// `osservati` sono file dell'upstream che Fub, li copi o no, rispecchia a mano
 // nella shell: [percorso, che cosa li rispecchia]. `report` dice quando
 // cambiano, perché chi aggiorna li rilegga.
 
