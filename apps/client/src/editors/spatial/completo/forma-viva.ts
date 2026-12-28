@@ -295,9 +295,10 @@ export interface SceltaAngoli {
 }
 
 /// La finestra «Angoli…»: tipo e raggio, partendo da quelli comuni agli angoli (arrotondato e 0 se
-/// diversi). `null` se si annulla.
-export function chiediAngoli(angoli: AngoliForma, l: Lunghezza): Promise<SceltaAngoli | null> {
+/// diversi). `null` se si annulla, o se il disegno (`life`) si chiude prima.
+export function chiediAngoli(angoli: AngoliForma, l: Lunghezza, life: Lifetime): Promise<SceltaAngoli | null> {
   const vita = openLifetime();
+  life.add(() => vita.close());
   const corpo = document.createElement("div");
   corpo.className = "draw-shape-corners-dialog-body";
   let scelto: TipoAngolo = angoli.tipo ?? "round";
