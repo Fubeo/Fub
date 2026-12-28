@@ -5,7 +5,7 @@ import { COMMANDS, EVERY_DOCUMENT } from "../../host/contract";
 import { api } from "../../host/ipc";
 import { settings } from "../../host/query";
 import { errorText, isErrorKind } from "../../host/errors";
-import { onLanguage, resolvedLanguage, t } from "../../i18n/strings";
+import { resolvedLanguage, t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
 import type { DocumentUpdate } from "../core/text-operation";
 import { onEvent } from "../../state/kernel";
@@ -30,7 +30,7 @@ import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, c
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { BASE_DOC_MIME, calendarState, firstWeekday, goToDay, localDay, movedDateValue, renderCalendar, type CalendarState } from "./calendar";
+import { BASE_DOC_MIME, calendarState, goToDay, localDay, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
 import { dateMoves } from "./date-moves";
 import { renderTimeline, timelineState, type TimelineState } from "./timeline";
@@ -2234,7 +2234,7 @@ export function mountBaseSurface(
   let timeline: TimelineState | null = null;
   const drawTimeline = (page: BaseRow[], undated: number): void => {
     const today = localDay();
-    timeline ??= timelineState(today, firstWeekday(resolvedLanguage()));
+    timeline ??= timelineState(today, weekStart());
     const startKey = plan?.startKey ?? null, endKey = plan?.endKey ?? null;
     const writableKey = (key: string | null): key is string => key !== null && !readOnlyColumn(key);
     body.append(renderTimeline({
@@ -2421,7 +2421,7 @@ export function mountBaseSurface(
     toolbar.relabel();
     if (!error && rows.length) draw();
   };
-  const stopLanguage = onLanguage(relabel);
+  const stopLanguage = onBaseLocale(relabel);
   relabel();
   groupBy.addEventListener("change", () => {
     const view = plan?.view;
