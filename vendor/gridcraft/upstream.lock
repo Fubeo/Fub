@@ -104,13 +104,7 @@ result = "sha256:b221397ccadbcf7b7be8e2d1cc93671b7a4056e1fa612929524cb4f56f4be0b
 [[file]]
 path = "crates/calc/src/tests.rs"
 upstream = "sha256:afafceeada38d7b34b5b45c8f7e5002dc4e46be778813f842dcb16a9a1df5561"
-result = "sha256:87a90c46eaf055978f3aac9766f779720287e40be1edf4a3d4b831d7b50b85e6"
-
-
-[[file]]
-path = "crates/calc/src/tests.rs"
-upstream = "sha256:afafceeada38d7b34b5b45c8f7e5002dc4e46be778813f842dcb16a9a1df5561"
-result = "sha256:8e2d453591f137e7db60e72af8d72ded88478bbcaa05043f869c50a62b0eb526"
+result = "sha256:d7138ba72c3c99185349d1ccba09a4c298dc245e2274329213accecfa4ab08e6"
 
 [[file]]
 path = "crates/calc/src/trimrange.rs"

@@ -204,7 +204,7 @@ describe("nel Completo", () => {
   });
 
   it("Angoli… con un raggio che non si legge non chiude con OK, e porta al campo", async () => {
-    const scelta = chiediAngoli(formaDa({ liveShape: { shape: null, corners: { ...ANGOLI, radius: 0 } } })!.angoli!, PX);
+    const scelta = chiediAngoli(formaDa({ liveShape: { shape: null, corners: { ...ANGOLI, radius: 0 } } })!.angoli!, PX, openLifetime());
     const finestra = document.querySelector<HTMLElement>(".draw-shape-corners-dialog")!;
     const raggio = finestra.querySelector<HTMLInputElement>(".kit-number-input")!;
     scrivi(raggio, "abc");

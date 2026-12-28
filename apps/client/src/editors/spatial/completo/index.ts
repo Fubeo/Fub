@@ -503,12 +503,8 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     let voce = scelta;
     // «Modalità di disegno» (K6 T11): la voce senza modo apre la scelta; il comando parte col modo scelto.
     if (voce.id === "view.drawMode" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
-      if (!chiuso) await apriModoDisegno(portaModoDisegno);
-      return false;
-  });
-
       if (!chiuso) await apriModoDisegno(portaModoDisegno, ctx.life);
-      return;
+      return false;
     }
     // Dati del grafico: la tabella dei dati al posto della finestra dello schema.
     if (voce.id === "graph.setData" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
