@@ -846,21 +846,12 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/common.rs::sanitize_component",
-            (
-                Family::AsciiCase,
-                "abbassa il componente per confrontarlo coi nomi riservati durante la pulizia: i \
-                 nomi Windows riservati sono ASCII. Diverge da `is_dos_device` perché qui la regola \
-                 pulisce un nome d'importazione, là giudica un nome nuovo del vault.",
-            ),
-        ),
-        (
             "crates/fub-features/src/properties.rs::encoded_key",
             (
                 Family::AsciiCase,
                 "abbassa la chiave per riconoscere `null|true|false|~` prima di citarla in YAML: \
                  sono parole riservate del formato, ASCII per specifica. Diverge da \
-                 `sanitize_component` perché qui la regola decide la citazione, non la pulizia.",
+                 `is_dos_device` perché qui la regola decide la citazione, non la pulizia.",
             ),
         ),
         (

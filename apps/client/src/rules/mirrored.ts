@@ -220,9 +220,9 @@ const RESERVED_CHARS = new Set(["<", ">", ":", '"', "|", "?", "*", "\\", "/"]);
 
 /// I device DOS, che su Windows non sono nomi di file a nessuna estensione.
 const DOS_DEVICES = new Set([
-  "CON", "PRN", "AUX", "NUL",
-  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-  "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+  "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³",
+  "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
 ]);
 
 /// Le cartelle che sono lo **spazio macchina** del vault e non il suo
@@ -243,10 +243,11 @@ const utf8Bytes = (s: string): number => new TextEncoder().encode(s).length;
 
 /// Il nome è un device DOS? Si guarda il pezzo fino al primo punto, senza
 /// distinzione di caso. Non è uno `startsWith`: `CONtratto` e `COM10` cominciano
-/// come un device e non lo sono.
+/// come un device e non lo sono. Gli spazi in coda al pezzo Windows li toglie, e
+/// si piegano solo le lettere ASCII: una `ı` non è una `I`.
 function isDosDevice(segment: string): boolean {
-  const stem = segment.split(".")[0] ?? segment;
-  return DOS_DEVICES.has(stem.toUpperCase());
+  const stem = (segment.split(".")[0] ?? segment).replace(/ +$/, "");
+  return DOS_DEVICES.has(stem.replace(/[a-z]/g, (letter) => letter.toUpperCase()));
 }
 
 /// Perché questo path non si può usare, o `null` se si può.
