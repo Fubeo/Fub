@@ -45,6 +45,14 @@ describe("i tasti della Tabella", () => {
     expect(addRangesKey(press("F8"))).toBe(false);
   });
 
+  it("nella cella aperta Mod+Maiusc+X fa il barrato, come sulle celle scelte", () => {
+    const strike = { kind: "format", which: "strike" };
+    expect(editingIntent(press("X", { ctrlKey: true, shiftKey: true }), "edit")).toEqual(strike);
+    expect(editingIntent(press("x", { metaKey: true, shiftKey: true }), "replace")).toEqual(strike);
+    // Mod+X da solo resta il taglio del campo.
+    expect(editingIntent(press("x", { ctrlKey: true }), "edit")).toBeNull();
+  });
+
   it("nella cella aperta le frecce laterali confermano soltanto dopo un carattere", () => {
     expect(editingIntent(press("ArrowLeft"), "replace")).toEqual({ kind: "commit", rows: 0, columns: -1 });
     expect(editingIntent(press("ArrowLeft"), "edit")).toBeNull();
