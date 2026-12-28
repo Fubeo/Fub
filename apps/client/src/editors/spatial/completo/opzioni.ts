@@ -137,6 +137,15 @@ export function problemaDelNumero(problema: QuantityProblem | "mixed"): string {
   return problema === "mixed" ? "" : t(PROBLEMI[problema], { units: "" });
 }
 
+/// Il `confirm` di un dialogo con dei numeri: se in `corpo` ce n'è uno che non si
+/// legge, il fuoco va lì e il dialogo resta aperto con l'errore accanto, invece di
+/// chiudersi con una misura che nessuno ha scritto.
+export function numeriLeggibili(corpo: HTMLElement): boolean {
+  const storto = corpo.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+  storto?.focus();
+  return storto === null;
+}
+
 /// L'etichetta di una chiave nella lingua di adesso.
 function etichettaDi(etichette: Etichette, chiave: string): string {
   const e = etichette[chiave]!;
