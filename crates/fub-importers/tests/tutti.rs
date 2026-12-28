@@ -7,4 +7,5 @@ mod comandi_in_italiano;
 mod import_senza_perdite;
 mod notion_daily;
 mod notion_export;
+mod testi_interi;
 mod transfer_paths;

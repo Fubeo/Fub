@@ -1,223 +1,241 @@
-//! Tomboy/Gnote (`.note` XML) and generic XML/OPML import.
+//! Tomboy/Gnote (`.note` XML) import.
 //!
-//! Tomboy claims `.note` by extension or `application/x-tomboy-note`:
-//! title, notebook (→ destination folder + frontmatter), tags, dates and
-//! inline formatting (bold/italic/strike/highlight/lists/links) convert to
-//! Markdown; unknown styling degrades to text with a note.
-//!
-//! The generic importer claims `.xml`/`.opml` (or `text/xml` /
-//! `application/xml` without an extension): element text and attributes
-//! flatten to `- \`path\`: value` bullet lists (attributes as
-//! `path@name`), hierarchy preserved in the frontmatter `source_path`.
-//! Nothing without an equivalent disappears: unmapped constructs stay as
-//! source text or are reported.
+//! Claims `.note` by extension or `application/x-tomboy-note`: title, notebook
+//! (→ destination folder + frontmatter), tags, dates and inline formatting
+//! (bold/italic/strike/highlight/lists/links) convert to Markdown; the styling
+//! Markdown has no form for degrades to text, and the report names it.
 
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
 
 use crate::common::{bad_args, resolve_destination, write_doc};
+use crate::notes;
 use crate::xml_helper::{self, OpenTag, XmlSink};
+
+/// Gli stili di una nota di Tomboy che il Markdown non ha: resta il testo.
+const TOMBOY_STYLES: &str = "transfer.tomboy.styles";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[crate::notes::Phrase] = &[(
+    TOMBOY_STYLES,
+    "Stili di Tomboy tenuti come solo testo: {names}",
+    "Tomboy styling kept as plain text: {names}",
+)];
 
 fn media_base(media: Option<&str>) -> Option<&str> {
     media.map(|m| m.split(';').next().unwrap_or(m).trim())
 }
 
-// --- Tomboy ---------------------------------------------------------------
-
+#[derive(Default)]
 struct TomboyNote {
     title: String,
     notebook: Option<String>,
     tags: Vec<String>,
     created: Option<String>,
     updated: Option<String>,
-    body_xml: String,
+    body: String,
+    /// Gli stili senza forma in Markdown, nell'ordine in cui compaiono.
+    styles: Vec<String>,
 }
 
+/// Il campo di cui si sta raccogliendo il testo.
+#[derive(Clone, Copy, PartialEq)]
+enum Field {
+    Title,
+    Tag,
+    Created,
+    Updated,
+    Body,
+}
+
+#[derive(Default)]
 struct TomboyCollector {
-    title: String,
-    notebook: Option<String>,
-    tags: Vec<String>,
-    created: Option<String>,
-    updated: Option<String>,
-    in_title: bool,
-    in_notebook: bool,
-    in_tag: bool,
-    in_content: bool,
+    note: TomboyNote,
+    field: Option<Field>,
     buf: String,
-    body: String,
+    list_depth: usize,
+    /// Un elenco appena chiuso ha già scritto l'a capo che la nota ha dopo.
+    list_closed: bool,
+    /// Un `link:url` aperto: dove comincia il suo testo e l'indirizzo, se
+    /// l'elemento lo dice a parte.
+    link: Option<(usize, Option<String>)>,
 }
 
 impl TomboyCollector {
-    fn new() -> Self {
-        TomboyCollector {
-            title: String::new(),
-            notebook: None,
-            tags: Vec::new(),
-            created: None,
-            updated: None,
-            in_title: false,
-            in_notebook: false,
-            in_tag: false,
-            in_content: false,
-            buf: String::new(),
-            body: String::new(),
+    fn begin(&mut self, field: Field) {
+        self.field = Some(field);
+        self.buf.clear();
+    }
+
+    fn taken(&mut self) -> String {
+        self.field = None;
+        std::mem::take(&mut self.buf).trim().to_string()
+    }
+
+    /// Le righe vuote in fondo al corpo si tolgono: ne decide chi scrive dopo.
+    fn trim_lines(&mut self) {
+        let kept = self.note.body.trim_end_matches('\n').len();
+        self.note.body.truncate(kept);
+    }
+
+    /// Un `link:url`: Tomboy mette l'indirizzo nel testo dell'elemento.
+    fn close_link(&mut self) {
+        let Some((start, url)) = self.link.take() else {
+            return;
+        };
+        let text = self.note.body.split_off(start);
+        let shown = text.trim();
+        let target = url.as_deref().unwrap_or(shown);
+        let plain = !target.contains(char::is_whitespace) && !target.contains(['<', '>']);
+        if target.is_empty() || (url.is_none() && !plain) {
+            // Un percorso con spazi, o niente: resta il testo.
+            self.note.body.push_str(&text);
+        } else if target == shown && target.contains("://") {
+            self.note.body.push_str(&format!("<{target}>"));
+        } else {
+            let shown = if shown.is_empty() { target } else { shown };
+            let target = target.replace('<', "%3C").replace('>', "%3E");
+            self.note.body.push_str(&format!("[{shown}](<{target}>)"));
         }
     }
 }
 
-/// Encoding interno del `body_xml` intermedio: marca `<`/`>`/`&` con byte
-/// sentinella `0x01/0x02/0x03` (mai validi in testo XML decodificato) invece
-/// di entità HTML contabili dal presidio `one_escape_table`. `unesc` inverte
-/// la stessa coppia: le due restano simmetriche o l'output si corrompe.
-fn esc(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '&' => out.push('\u{1}'),
-            '<' => out.push('\u{2}'),
-            '>' => out.push('\u{3}'),
-            _ => out.push(c),
-        }
-    }
-    out
+/// Il segno Markdown che apre e chiude uno stile.
+fn mark(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "bold" => "**",
+        "italic" => "_",
+        "strikethrough" => "~~",
+        "highlight" => "==",
+        "monospace" => "`",
+        _ => return None,
+    })
 }
 
 impl XmlSink for TomboyCollector {
     fn start(&mut self, tag: &OpenTag) -> Result<(), PluginError> {
-        match tag.name.as_str() {
-            "title" => {
-                self.in_title = true;
-                self.buf.clear();
-            }
-            "tag" => {
-                self.in_tag = true;
-                self.buf.clear();
-                for (k, v) in &tag.attrs {
-                    if k == "notebook" {
-                        self.notebook = Some(v.clone());
+        if self.field == Some(Field::Body) {
+            match tag.name.as_str() {
+                "list" => {
+                    self.trim_lines();
+                    if self.list_depth == 0 && !self.note.body.is_empty() {
+                        self.note.body.push('\n');
                     }
+                    self.list_depth += 1;
+                }
+                "list-item" => {
+                    // La prima voce tiene la riga vuota che stacca l'elenco.
+                    if !self.note.body.ends_with('\n') || self.list_depth > 1 {
+                        self.trim_lines();
+                    }
+                    if !self.note.body.is_empty() {
+                        self.note.body.push('\n');
+                    }
+                    let indent = self.list_depth.saturating_sub(1);
+                    self.note.body.push_str(&"  ".repeat(indent));
+                    self.note.body.push_str("- ");
+                }
+                "link:internal" => self.note.body.push_str("[["),
+                "link:url" => {
+                    let url = tag.attrs.iter().find(|(k, _)| k == "url");
+                    self.link = Some((
+                        self.note.body.len(),
+                        url.map(|(_, v)| v.trim().to_string())
+                            .filter(|v| !v.is_empty()),
+                    ));
+                }
+                name => match mark(name) {
+                    Some(mark) => self.note.body.push_str(mark),
+                    None if !self.note.styles.iter().any(|seen| seen == name) => {
+                        self.note.styles.push(name.to_string());
+                    }
+                    None => {}
+                },
+            }
+            return Ok(());
+        }
+        match tag.name.as_str() {
+            "title" => self.begin(Field::Title),
+            "tag" => {
+                self.begin(Field::Tag);
+                if let Some((_, name)) = tag.attrs.iter().find(|(k, _)| k == "notebook") {
+                    self.note.notebook = Some(name.clone());
                 }
             }
-            "create-date" | "last-change-date" | "last-metadata-change-date" => {
-                self.buf.clear();
-                self.in_notebook = tag.name == "create-date";
-                // Reuse flags: store which date we are in via buf marker.
-                self.buf.push_str(match tag.name.as_str() {
-                    "create-date" => "C:",
-                    "last-change-date" => "U:",
-                    _ => "M:",
-                });
-            }
-            "note-content" => {
-                self.in_content = true;
-                self.body.clear();
-            }
-            "bold" if self.in_content => self.body.push_str("**"),
-            "italic" if self.in_content => self.body.push('_'),
-            "strikethrough" if self.in_content => self.body.push_str("~~"),
-            "highlight" if self.in_content => self.body.push_str("=="),
-            "monospace" if self.in_content => self.body.push('`'),
-            "list" if self.in_content => self.body.push('\n'),
-            "list-item" if self.in_content => self.body.push_str("\n- "),
-            "link:internal" if self.in_content => self.body.push_str("[["),
-            "link:url" if self.in_content => {
-                let dest = tag
-                    .attrs
-                    .iter()
-                    .find(|(k, _)| k == "url")
-                    .map(|(_, v)| v.clone())
-                    .unwrap_or_default();
-                self.body.push_str(&format!("[{dest}]("));
-            }
+            "create-date" => self.begin(Field::Created),
+            "last-change-date" => self.begin(Field::Updated),
+            "note-content" => self.begin(Field::Body),
             _ => {}
         }
         Ok(())
     }
 
     fn text(&mut self, text: &str) -> Result<(), PluginError> {
-        if self.in_title || self.in_tag || self.in_notebook {
-            self.buf.push_str(text);
-        } else if self.in_content {
-            self.body.push_str(&esc(text));
+        match self.field {
+            Some(Field::Body) => {
+                let closed = std::mem::take(&mut self.list_closed);
+                let text = text.strip_prefix('\n').filter(|_| closed).unwrap_or(text);
+                self.note.body.push_str(text);
+            }
+            Some(_) => self.buf.push_str(text),
+            None => {}
         }
         Ok(())
     }
 
     fn end(&mut self, name: &str) -> Result<(), PluginError> {
-        match name {
-            "title" => {
-                self.in_title = false;
-                self.title = std::mem::take(&mut self.buf).trim().to_string();
-            }
-            "tag" => {
-                self.in_tag = false;
-                let t = std::mem::take(&mut self.buf).trim().to_string();
-                if t.starts_with("system:notebook:") {
-                    self.notebook = Some(t.trim_start_matches("system:notebook:").to_string());
-                } else if !t.is_empty() {
-                    self.tags.push(t);
+        match (name, self.field) {
+            ("note-content", Some(Field::Body)) => self.field = None,
+            ("list", Some(Field::Body)) => {
+                self.list_depth = self.list_depth.saturating_sub(1);
+                if self.list_depth == 0 {
+                    // Senza una riga vuota il testo dopo entra nell'ultima voce.
+                    self.trim_lines();
+                    self.note.body.push_str("\n\n");
+                    self.list_closed = true;
                 }
             }
-            "create-date" => {
-                let v = std::mem::take(&mut self.buf);
-                self.created = Some(v.trim_start_matches("C:").trim().to_string());
-                self.in_notebook = false;
+            ("link:internal", Some(Field::Body)) => self.note.body.push_str("]]"),
+            ("link:url", Some(Field::Body)) => self.close_link(),
+            (name, Some(Field::Body)) => {
+                if let Some(mark) = mark(name) {
+                    self.note.body.push_str(mark);
+                }
             }
-            "last-change-date" => {
-                let v = std::mem::take(&mut self.buf);
-                self.updated = Some(v.trim_start_matches("U:").trim().to_string());
-                self.in_notebook = false;
+            ("title", Some(Field::Title)) => self.note.title = self.taken(),
+            ("tag", Some(Field::Tag)) => {
+                let tag = self.taken();
+                if let Some(notebook) = tag.strip_prefix("system:notebook:") {
+                    self.note.notebook = Some(notebook.to_string());
+                } else if !tag.is_empty() {
+                    self.note.tags.push(tag);
+                }
             }
-            "last-metadata-change-date" => {
-                self.buf.clear();
-                self.in_notebook = false;
+            ("create-date", Some(Field::Created)) => {
+                self.note.created = Some(self.taken()).filter(|date| !date.is_empty());
             }
-            "note-content" => self.in_content = false,
-            "bold" if self.in_content => self.body.push_str("**"),
-            "italic" if self.in_content => self.body.push('_'),
-            "strikethrough" if self.in_content => self.body.push_str("~~"),
-            "highlight" if self.in_content => self.body.push_str("=="),
-            "monospace" if self.in_content => self.body.push('`'),
-            "link:internal" if self.in_content => self.body.push_str("]]"),
-            "link:url" if self.in_content => self.body.push(')'),
+            ("last-change-date", Some(Field::Updated)) => {
+                self.note.updated = Some(self.taken()).filter(|date| !date.is_empty());
+            }
             _ => {}
         }
         Ok(())
     }
 }
 
-fn unesc(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '\u{1}' => out.push('&'),
-            '\u{2}' => out.push('<'),
-            '\u{3}' => out.push('>'),
-            _ => out.push(c),
-        }
-    }
-    out
-}
-
 fn parse_tomboy(text: &str) -> Result<TomboyNote, PluginError> {
-    let mut c = TomboyCollector::new();
-    xml_helper::parse_str(text, &mut c)?;
-    if c.title.trim().is_empty() && c.body.trim().is_empty() {
+    let mut collector = TomboyCollector::default();
+    xml_helper::parse_str(text, &mut collector)?;
+    let mut note = collector.note;
+    if note.title.is_empty() && note.body.trim().is_empty() {
         return Err(bad_args("`.note` has neither title nor content"));
     }
-    Ok(TomboyNote {
-        title: if c.title.trim().is_empty() {
-            "Untitled".to_string()
-        } else {
-            c.title.trim().to_string()
-        },
-        notebook: c.notebook,
-        tags: c.tags,
-        created: c.created,
-        updated: c.updated,
-        body_xml: c.body,
-    })
+    if note.title.is_empty() {
+        note.title = "Untitled".to_string();
+    }
+    Ok(note)
 }
 
 #[derive(Default)]
@@ -290,8 +308,16 @@ impl ImportProvider for TomboyImport {
             }
         }
         fm.push_str("---\n\n");
-        let body = unesc(&note.body_xml).trim().to_string();
-        let markdown = format!("{fm}{body}\n");
+        let markdown = format!("{fm}{}\n", note.body.trim());
+        if !note.styles.is_empty() {
+            report.log.push(
+                notes::info(
+                    TOMBOY_STYLES,
+                    vec![Arg::text("names", note.styles.join(", "))],
+                )
+                .about(source.name.clone()),
+            );
+        }
         write_doc(
             host,
             &req,
