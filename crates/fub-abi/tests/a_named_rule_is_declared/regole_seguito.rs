@@ -242,6 +242,15 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-importers/src/common.rs::looks_typed",
+            (
+                Family::AsciiCase,
+                "riconosce le parole che YAML 1.1 legge come booleani o nullo (`yes`, `Off`, \
+                 `NULL`…) per metterle fra virgolette: sono ASCII per definizione, e la domanda è \
+                 sul valore di una proprietà, non sull'identità di un nome.",
+            ),
+        ),
+        (
             "crates/fub-importers/src/html.rs::is_http_img",
             (
                 Family::AsciiCase,
