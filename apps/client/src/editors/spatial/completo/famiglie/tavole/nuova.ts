@@ -8,7 +8,7 @@
 import { openDialog } from "../../../../../kit/dialog";
 import { numberField } from "../../../../../kit/number-field";
 import { openLifetime } from "../../../../../ui/lifetime";
-import { problemaDelNumero } from "../../opzioni";
+import { numeriLeggibili, problemaDelNumero } from "../../opzioni";
 import type { TavoleDocumento } from "../../sezioni";
 
 /// I campi della tavola nuova, come `artboard.new` li prende.
@@ -96,6 +96,7 @@ export function chiediNuovaTavola(parti: NuovaTavola, parola: (chiave: string) =
     ],
     dismissValue: "annulla",
     lifetime: vita,
+    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo),
     submit: "apply",
     className: "draw-artboards-new-dialog",
   });
