@@ -219,4 +219,17 @@ describe("canale del moto ridotto", () => {
       fake.restore();
     }
   });
+
+  it("senza nessuno in ascolto rilegge la preferenza del sistema", async () => {
+    vi.resetModules();
+    const { media, restore } = installMedia(false);
+    try {
+      const { reducedMotion } = await import("./reduced-motion");
+      expect(reducedMotion()).toBe(false);
+      media.dispatch(true);
+      expect(reducedMotion()).toBe(true);
+    } finally {
+      restore();
+    }
+  });
 });

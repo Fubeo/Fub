@@ -454,6 +454,47 @@ describe("la barra del kit, il gruppo raccolto", () => {
     HTMLElement.prototype.scrollIntoView = originalScroll;
   });
 
+  it("premuto di nuovo, il pulsante del gruppo raccolto lo chiude", async () => {
+    mount(false);
+    await settle(300);
+    toggleOf("tre").click();
+    expect(toggleOf("tre").getAttribute("aria-expanded")).toBe("true");
+    toggleOf("tre").click();
+    expect(toggleOf("tre").getAttribute("aria-expanded")).toBe("false");
+    expect(group("tre").querySelector(".doc-ribbon-group-body")).not.toBeNull();
+  });
+
+  it("allargata la barra, il fuoco sul pulsante di un gruppo che si apre non si perde", async () => {
+    mount(false);
+    await settle(300);
+    toggleOf("tre").focus();
+    await settle(1000);
+    expect(collapsedNames()).toEqual([]);
+    expect(focused).toBe(1);
+  });
+
+  it("sul posto, quando ci stanno tutti il gruppo aperto non resta segnato", async () => {
+    mount(true);
+    await settle(300);
+    toggleOf("tre").click();
+    await frame();
+    expect(openNames()).toEqual(["tre"]);
+    await settle(1000);
+    expect(openNames()).toEqual([]);
+  });
+
+  it("ritirata, la scheda mostrata per un gesto si raccoglie come aperta", async () => {
+    mount(false);
+    await settle(1000);
+    expect(collapsedNames()).toEqual([]);
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "F1", ctrlKey: true, bubbles: true }));
+    room.width = 300;
+    place.querySelector<HTMLElement>(".kit-tab")!.click();
+    await frame();
+    expect(place.querySelector<HTMLElement>(".doc-ribbon")!.dataset.peek).toBe("true");
+    expect(collapsedNames()).toEqual(["tre", "quattro"]);
+  });
+
   it("senza l'opzione apre il gruppo raccolto nel riquadro di sempre", async () => {
     mount(false);
     await settle(300);
@@ -955,4 +996,118 @@ describe("la barra del kit, le due classi di ogni pezzo", () => {
       mounted.destroy();
     });
   }
+});
+
+describe("la barra del kit, le voci di menu e la mini-barra", () => {
+  let language = "it";
+  let wrote: string[];
+  let speak: () => void;
+  let mounted: Ribbon<View, Key>;
+  let place: HTMLElement;
+  const root = () => place.parentElement!;
+
+  beforeEach(() => {
+    ribbon.destroy();
+    document.body.replaceChildren();
+    const outer = document.createElement("div");
+    place = document.createElement("div");
+    outer.append(place);
+    document.body.append(outer);
+    language = "it";
+    wrote = [];
+    states = [{ id: "doc.font", enabled: true }];
+    mounted = mountRibbon<View, Key>({
+      host: place,
+      prefix: "doc-ribbon",
+      menuPrefix: "doc.menu.",
+      tabs: [
+        {
+          id: "home",
+          label: "home",
+          keytip: "H",
+          groups: [
+            {
+              id: "font",
+              label: "font",
+              icon: "bold",
+              keytip: "ZF",
+              columns: [
+                { kind: "menu", label: "stamp", keytip: "1", glyph: "T", items: () => [{ label: { raw: "Oggi" }, write: "OGGI()" }] },
+                {
+                  kind: "select",
+                  id: "doc.font",
+                  label: "rows",
+                  keytip: "2",
+                  width: 80,
+                  options: () => [{ value: "date", label: { raw: language === "it" ? "Data" : "Date" } }],
+                  value: () => "date",
+                  params: () => null,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      mini: ["doc.font"],
+      chevrons: { down: "chevron", up: "chevron" },
+      strings: {
+        label: () => "Barra",
+        collapse: () => "Comprimi",
+        expand: () => "Mostra",
+        unavailable: (label, reason) => `${label}: ${reason}`,
+        empty: () => "Nessuna voce",
+        mini: () => "Mini-barra",
+      },
+      t: (key) => WORDS[key],
+      commands: () => states,
+      commandable: () => true,
+      view: () => view,
+      contextShown: () => false,
+      command: () => {},
+      write: (text) => wrote.push(text),
+      openDialog: () => {},
+      focus: () => {},
+      languages: (listener) => {
+        speak = listener;
+        return () => {};
+      },
+    });
+  });
+
+  afterEach(() => {
+    closeContextMenu();
+    mounted.destroy();
+  });
+
+  it("il pulsante di un menu lo apre e, premuto di nuovo, lo chiude", () => {
+    const press = place.querySelector<HTMLButtonElement>('button[aria-label="Timbro"]')!;
+    press.click();
+    expect(press.getAttribute("aria-expanded")).toBe("true");
+    press.click();
+    expect(press.getAttribute("aria-expanded")).toBe("false");
+    press.click();
+    expect(press.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("una voce che scrive ritira la scheda mostrata per un gesto", async () => {
+    const bar = place.querySelector<HTMLElement>(".doc-ribbon")!;
+    root().dispatchEvent(new KeyboardEvent("keydown", { key: "F1", ctrlKey: true, bubbles: true }));
+    place.querySelector<HTMLElement>(".kit-tab")!.click();
+    expect(bar.dataset.peek).toBe("true");
+    place.querySelector<HTMLButtonElement>('button[aria-label="Timbro"]')!.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    [...document.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((item) => item.textContent?.includes("Oggi"))!.click();
+    expect(wrote).toEqual(["OGGI()"]);
+    expect(bar.dataset.peek).toBeUndefined();
+  });
+
+  it("le voci di un elenco della mini-barra seguono la lingua", () => {
+    const box = document.createElement("div");
+    mounted.mountMini(box);
+    const option = () => box.querySelector("option")!.textContent;
+    expect(option()).toBe("Data");
+    language = "en";
+    speak();
+    expect(option()).toBe("Date");
+  });
 });
