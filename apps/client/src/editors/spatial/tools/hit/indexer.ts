@@ -733,6 +733,9 @@ export class SceneIndexer {
     const symbol = this.symbolNode(leaf, leaf.details!.symbol!);
     if (symbol === null || this.depth >= MAX_SYMBOL_DEPTH) return;
     const info = this.symbolInfo(symbol, style);
+    // Un simbolo senza forme non si attraversa: annidati a coppie, quelli
+    // vuoti raddoppierebbero le visite a ogni livello senza riempire `out`.
+    if (info.parts === 0) return;
     if (out.length + info.parts > MAX_INSTANCE_PARTS) {
       const box = info.box;
       if (box === null) return;
