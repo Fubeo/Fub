@@ -18,7 +18,7 @@ use fub_abi::PluginError;
 
 use crate::command_strings as strings;
 use crate::common::bad_args;
-use crate::template::StagingManifest;
+use crate::template::{source_label, StagingManifest};
 
 pub const IMPORT_PREPARE: &str = "import.prepare";
 pub const IMPORT_SAMPLE: &str = "import.sample";
@@ -327,6 +327,20 @@ pub fn invoke(
         }
         let job = required(&args, "job")?;
         StagingManifest::validate_job(job)?;
+        // Un nome è di un'importazione sola, dal comando alla fine: i byte di
+        // una seconda finirebbero sotto la prima ancora in coda.
+        if host
+            .data_read(&StagingManifest::incoming_path(job))?
+            .is_some()
+            || host
+                .data_read(&StagingManifest::manifest_path(job))?
+                .is_some()
+        {
+            return Err(PluginError::Conflict(strings::named(
+                strings::ERR_ALREADY_STAGED,
+                source_label(job, host),
+            )));
+        }
         // I byte non viaggiano nel payload del job: un JSON di numeri costa
         // decine di volte la sorgente, e la coda lo terrebbe in memoria fino
         // alla partenza. Si depositano subito nello spazio privato, e il job li
@@ -341,7 +355,7 @@ pub fn invoke(
             "request": request,
         });
         if !mode.is_dry_run() {
-            host.data_write(&incoming_path(job), bytes)?;
+            host.data_write(&StagingManifest::incoming_path(job), bytes)?;
             payload["incoming"] = serde_json::Value::Bool(true);
         }
         payload
@@ -382,10 +396,20 @@ pub fn invoke(
         );
     }
     let notify = queued_text(phrases.queued, command, &payload, host);
-    let id = host.spawn_job(JobSpec {
+    let left = (op == "prepare").then(|| payload["job"].as_str().unwrap_or("").to_owned());
+    let id = match host.spawn_job(JobSpec {
         job: TRANSFER_JOB.to_string(),
         payload,
-    })?;
+    }) {
+        Ok(id) => id,
+        Err(refused) => {
+            // Senza il job nessuno leggerebbe i byte depositati per lui.
+            if let Some(job) = left {
+                host.data_remove(&StagingManifest::incoming_path(&job))?;
+            }
+            return Err(refused);
+        }
+    };
     // L'id del job nell'esito, tipizzato: chi aspetta il `job_done` lo
     // riconosce da questo, non dalla frase.
     Ok(
@@ -466,16 +490,17 @@ fn notes_to_import(manifest: &StagingManifest) -> usize {
         .count()
 }
 
-/// I problemi dell'anteprima come li conta il dialogo d'importazione: le
-/// perdite più le righe del giornale che non sono semplici informazioni.
+/// I problemi dell'anteprima: le righe del giornale che non sono semplici
+/// informazioni. Il manifest le ripete già scritte in `losses`: contare anche
+/// quelle le direbbe due volte.
 fn problems(manifest: &StagingManifest) -> usize {
-    manifest.losses.len()
-        + manifest
-            .preview
-            .log
-            .iter()
-            .filter(|note| note.level != NoteLevel::Info)
-            .count()
+    let logged = manifest
+        .preview
+        .log
+        .iter()
+        .filter(|note| note.level != NoteLevel::Info)
+        .count();
+    logged.max(manifest.losses.len())
 }
 
 /// La risposta leggibile di `import.status`.
@@ -521,11 +546,6 @@ fn sample_text(manifest: &StagingManifest, sample: &ImportReport) -> Text {
     )
 }
 
-/// Dove `import.prepare` deposita i byte della sorgente per il job.
-fn incoming_path(job: &str) -> String {
-    format!("{}{job}/incoming", crate::template::STAGING_PREFIX)
-}
-
 pub fn run_job(
     job: &str,
     payload: serde_json::Value,
@@ -553,7 +573,7 @@ pub fn run_job(
             let incoming = payload["incoming"].as_bool() == Some(true);
             if incoming {
                 let bytes = host
-                    .data_read(&incoming_path(name))?
+                    .data_read(&StagingManifest::incoming_path(name))?
                     .ok_or_else(|| bad_args(format!("the source of `{name}` is gone")))?;
                 source.content = SourceContent::Bytes(bytes);
             }
@@ -565,7 +585,7 @@ pub fn run_job(
             // La copia di passaggio non serve più, riuscito o no: la
             // preparazione ha la sua, verificata, accanto al manifest.
             if incoming {
-                host.data_remove(&incoming_path(name))?;
+                host.data_remove(&StagingManifest::incoming_path(name))?;
             }
             result(prepared?)?
         }
