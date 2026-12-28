@@ -928,7 +928,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     const li = document.createElement("li");
     const row = folderRow(sub);
     li.appendChild(row);
-    const open = state.expanded.has(sub.path);
+    const open = !empty(sub) && state.expanded.has(sub.path);
     const subPage = folderNoteIn(sub.path, state.handledExtensions, view.existing, legacyPages);
     // Il ruolo sta sul `<li>` e non sulla riga, perché il `<li>` è ciò che
     // contiene anche il sottoalbero: un `treeitem` che non contiene il proprio

@@ -338,6 +338,51 @@ describe("le misure e la lettura di quelle salvate", () => {
     expect(written()).toEqual({ v: 1, split: 0.4, h: { pinned: 76, recent: 240 } });
   });
 
+  it("se la lettura fallisce non scrive quelle di serie sopra le salvate", async () => {
+    viewState.mockRejectedValue(new Error("disco"));
+    show(payload(COLS));
+    await turn();
+    press(at('[data-tile="pinned"] .box-size'), "Home");
+    await later();
+    expect(setViewState).not.toHaveBeenCalled();
+    // Alla prossima misura si rilegge, e si scrive tutto.
+    viewState.mockResolvedValue({ v: 1, split: 0.4, h: { recent: 240 } });
+    press(at('[data-tile="pinned"] .box-size'), "Home");
+    await later();
+    expect(written()).toEqual({ v: 1, split: 0.4, h: { pinned: 76, recent: 240 } });
+  });
+
+  it("una misura ereditata e già scritta non copre quelle lette dopo", async () => {
+    let answer: (raw: unknown) => void = () => {};
+    viewState.mockReturnValue(new Promise((done) => { answer = done; }));
+    show(payload(COLS));
+    press(at('[data-tile="pinned"] .box-size'), "Home");
+    show(payload(COLS, TASKS));
+    answer({ v: 1, split: 0.4, h: {} });
+    await turn();
+    viewState.mockResolvedValue({ v: 1, split: 0.4, h: { pinned: 300 } });
+    show(payload(COLS));
+    await turn();
+    expect(boxHeight("pinned")).toBe("300px");
+  });
+
+  it("una scrittura rimasta indietro non copre quella di una Scrivania più nuova", async () => {
+    const answers: ((raw: unknown) => void)[] = [];
+    viewState.mockImplementation(() => new Promise((done) => { answers.push(done); }));
+    show(payload(COLS));
+    press(at('[data-tile="pinned"] .box-size'), "Home");
+    show(payload(COLS, TASKS));
+    press(at('[data-tile="recent"] .box-size'), "Home");
+    await later();
+    answers[1]!({ v: 1, split: 0.4, h: {} });
+    await turn();
+    const newer = written();
+    expect(newer).toEqual({ v: 1, split: 0.4, h: { pinned: 76, recent: 76 } });
+    answers[0]!({ v: 1, split: 0.4, h: {} });
+    await turn();
+    expect(written()).toEqual(newer);
+  });
+
   it("le legge e le scrive nel vault di questa Scrivania, e non le passa a un altro", async () => {
     const before = state.vaultRoot;
     try {

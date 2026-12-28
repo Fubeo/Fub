@@ -99,6 +99,10 @@ interface DeskMoves {
   tail: Promise<void> | null;
 }
 
+/// L'ultima scrittura chiesta per ogni vault: una rimasta ad aspettare la sua
+/// lettura non copre quella di una Scrivania più nuova.
+const writeTurns = new Map<string | undefined, number>();
+
 /// Solo ciò che è stato cambiato qui, non la pagina intera.
 type GivenSizes = Partial<DeskSizes>;
 
@@ -547,13 +551,34 @@ export function renderDeskBoard(
   let given: GivenSizes = {};
   const withGiven = (under: DeskSizes): DeskSizes =>
     ({ split: given.split ?? under.split, h: { ...under.h, ...given.h } });
-  /// La lettura delle misure salvate, riuscita o no. Si scrive solo dopo: le
-  /// misure mai toccate, ancora quelle di serie, coprirebbero le salvate.
+  /// La lettura delle misure salvate. Si scrive solo quando si conoscono
+  /// (`known`: lette, o avute dalla Scrivania di prima): quelle mai toccate,
+  /// ancora di serie, coprirebbero le salvate. Una lettura fallita si ritenta
+  /// alla prossima scrittura.
   let read: Promise<void> | null = null;
+  let known = false;
+  const readSizes = (): Promise<void> => read = api
+    .viewState(DESK_SIZES_KEY, ...vaultArg(vault))
+    .then((raw) => {
+      known = true;
+      const next = withGiven(parseSizes(raw));
+      // Ciò che ha dato la Scrivania di prima lo scrive lei: tenerlo coprirebbe
+      // per sempre le misure lette dopo.
+      if (saveTimer === null) given = {};
+      // Una pagina già smontata deve ancora scrivere ciò che le è stato dato.
+      if (lifetime.closed) sizes = next;
+      else showSizes(next);
+    })
+    .catch(() => {})
+    .finally(() => { read = null; });
   const writeSizes = async (): Promise<void> => {
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = null;
-    if (read !== null) await read;
+    const turn = (writeTurns.get(vault) ?? 0) + 1;
+    writeTurns.set(vault, turn);
+    if (read !== null || !known) await (read ?? readSizes());
+    // Intanto una Scrivania più nuova ha scritto le sue: queste sono vecchie.
+    if (!known || writeTurns.get(vault) !== turn) return;
     given = {};
     await api.setViewState(DESK_SIZES_KEY, { v: 1, split: sizes.split, h: sizes.h }, ...vaultArg(vault)).catch(() => {});
   };
@@ -1201,27 +1226,23 @@ export function renderDeskBoard(
   };
 
   // Carica misure locali salvate (split + altezze) in modo asincrono
-  read = api
-    .viewState(DESK_SIZES_KEY, ...vaultArg(vault))
-    .then((raw) => {
-      const next = withGiven(parseSizes(raw));
-      // Una pagina già smontata deve ancora scrivere ciò che le è stato dato.
-      if (lifetime.closed) sizes = next;
-      else showSizes(next);
-    })
-    .catch(() => {})
-    .finally(() => { read = null; });
+  void readSizes();
 
   return {
     element: root,
     teardown: () => lifetime.close(),
-    memory: () => ({ vault, sizes: read === null ? sizes : null, given, moves }),
+    memory: () => ({ vault, sizes: known ? sizes : null, given, moves }),
     adopt: (from) => {
       // La Scrivania di un altro vault non ha niente da dare a questa.
       if (from.vault !== vault) return;
       moves = from.moves;
       given = { ...from.given, ...given, h: { ...from.given.h, ...given.h } };
-      showSizes(withGiven(from.sizes ?? sizes));
+      // Lette già qui, sono più fresche di quelle che si vedevano prima.
+      const under = known ? sizes : from.sizes ?? sizes;
+      const settled = known;
+      known ||= from.sizes !== null;
+      showSizes(withGiven(under));
+      if (settled && saveTimer === null) given = {};
     },
   };
 }

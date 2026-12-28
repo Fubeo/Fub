@@ -292,6 +292,11 @@ describe("l'albero e ciò che gli sta attorno", () => {
     await expandAll();
     await quiet();
     expect([...state.expanded].sort()).toEqual(["Guida", "Progetti", "Progetti/Archivio"]);
+    // Segnata aperta da chi la porta in vista, resta una foglia senza elenco.
+    state.expanded.add("Vuota");
+    await host.module.api.invokeCommand("folder.create", { path: "Altra" });
+    await waitFor("un ridisegno", () => row("Altra") !== null);
+    expect(row("Vuota")!.closest("li")!.querySelector("ul")).toBeNull();
   });
 
   it("il segno di rilascio sul titolo resta passando sui suoi figli", async () => {
