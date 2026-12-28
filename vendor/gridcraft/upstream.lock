@@ -55,6 +55,10 @@ sha256 = "sha256:3df2ff76b171ef432b311316f81d9e80ab3c7817c69e679f372bd6ba54bfc26
 path = "patches/0013-sostituire-una-sola-cella.patch"
 sha256 = "sha256:654e1a76626405a7224ac0650efeff75513bc1078d088e38e2f0d89273e763b8"
 
+[[patch]]
+path = "patches/0015-stili-delle-tabelle.patch"
+sha256 = "sha256:6c6bff70d09aab676939413625b172b6d6ef4f56dcf800928b18bdbb1cc7e797"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -742,12 +746,12 @@ result = "sha256:040a086c30c0ed739fedbc585443ea4a25de069a254fe71e60dc2576b136274
 [[file]]
 path = "crates/xlsx/src/sheet_write.rs"
 upstream = "sha256:4d5cfe1cc60b2df444665f58dabb9a596e4205906be158fbe754d50242c78bee"
-result = "sha256:bb47a702e6c30e88b4f05a5fc7cba1ab080f72b1b2d4f72cd594404088bb838f"
+result = "sha256:59c86482dbb10e5cec492df331e4324dbcdaa3da090f7f4f6ef5f2355ab454a2"
 
 [[file]]
 path = "crates/xlsx/src/styles.rs"
 upstream = "sha256:db2d4df5140569f03e3135e32db7bd756d9778a02b9d51d81d9df85b4afc72aa"
-result = "sha256:42a8df334bbdae60a34e126ae54868fb8a360d3a27b259d1248ddfe17efa43ab"
+result = "sha256:9207701e38be027c02044a5a423df1ab86a8376759ec0e78bfaa6633a0d0a3b8"
 
 [[file]]
 path = "crates/xlsx/src/tables.rs"
@@ -877,7 +881,7 @@ upstream = "sha256:ec98cfda4c48151dd4b657e7d732411bf0e63836ba3bf6b2e0dc569685ca7
 [[file]]
 path = "crates/xlsx/src/tests/source_forms.rs"
 upstream = "none"
-result = "sha256:6f15e00cdf7d30a4faf253c7b64c704b0fca19c3f90130e5a3f1223aae1cde40"
+result = "sha256:58dbe58e0a278570fcd37d0e19e16e945134ecf51dbb7ea6263ed08a0f6b48fc"
 
 [[file]]
 path = "crates/xlsx/src/tests/trendline_roundtrip.rs"
