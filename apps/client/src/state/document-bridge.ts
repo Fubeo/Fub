@@ -316,6 +316,7 @@ export function awaitRemoteSurface(request: DocumentWindowRequest): RemoteArriva
 
 async function attach(doc: string, vault: string, profileFor: ProfileFor, left: Left | null): Promise<RemoteSurface> {
   if (!doc || !vault || state.vaultRoot !== vault) throw new Error(t("errors.bridge.vault_gone"));
+  const known = documentSessions.get(doc);
   let releaseLease = documentSessions.retain(doc);
   let authority: Authority;
   try {
@@ -593,6 +594,11 @@ async function attach(doc: string, vault: string, profileFor: ProfileFor, left: 
     } };
   } catch (error) {
     releaseLease();
+    // La sessione nata solo per questa finestra non resta aperta senza nessuno;
+    // `release` lascia stare quella che intanto serve ad altri.
+    if (!known && state.vaultRoot === vault && documentSessions.get(doc)) {
+      await releaseSession(doc).catch((failure: unknown) => { console.error(failure); });
+    }
     throw error;
   }
 }
@@ -708,6 +714,9 @@ export function attachChildBridge(
     outstanding = true;
     sendFirst();
   };
+  /// Il testo dopo l'ultima modifica mandata; `null` se va ricalcolato da ciò
+  /// che la principale ha confermato e da ciò che aspetta.
+  let written: string | null = null;
   let failedReason = "";
   /// La finestra può avere testo suo soltanto dopo una fotografia (`sendEdit`
   /// la richiede) o mentre tiene `recovery`, il testo scelto con «tengo il
@@ -734,6 +743,13 @@ export function attachChildBridge(
     if (!freezeToken || outstanding || pending.length || failed) return;
     port.postMessage({ ...id, kind: "drain-ready", epoch, token: freezeToken, seq: nextSeq, revision } satisfies RemoteMessage);
     freezeToken = null;
+  };
+  /// La finestra è ferma e il suo testo è cambiato sotto: la conferma già data
+  /// parlava di una revisione di prima, e la principale l'ha scartata. La si
+  /// ripete con quella di adesso; se era arrivata, la seconda non fa niente.
+  const confirmFreezeAgain = (): void => {
+    if (frozen) freezeToken ??= frozenToken;
+    finishFreeze();
   };
   /// La finestra principale ha parlato: se la si credeva persa, si torna dov'era.
   const heard = (): void => {
@@ -796,6 +812,9 @@ export function attachChildBridge(
     if ((message.kind === "snapshot" || message.kind === "ack" || message.kind === "leaving"
       || message.kind === "renamed") && message.now) now = message.now;
     voices++;
+    // Un ack conferma ciò che si era mandato; ogni altro messaggio può spostare
+    // il punto da cui si contano le modifiche.
+    if (message.kind !== "ack") written = null;
     if (message.kind === "leaving") { lose(); return; }
     if (message.kind === "announce") {
       // Ciò che si era chiesto alla pagina di prima non avrà risposta.
@@ -877,6 +896,7 @@ export function attachChildBridge(
       authoritative = normalized(message.text);
       touched = message.saved !== true;
       apply(message.text, null);
+      confirmFreezeAgain();
       return;
     }
     if (message.kind === "operation") {
@@ -900,7 +920,7 @@ export function attachChildBridge(
       pending.forEach((intent, index) => { intent.operation = rebased[index]; });
       apply(separator === "\r\n" ? next.text.replace(/\n/g, separator) : next.text, remote);
       sendNext();
-      finishFreeze();
+      confirmFreezeAgain();
       return;
     }
     if (message.kind === "ack") {
@@ -926,6 +946,7 @@ export function attachChildBridge(
     if (!alive || !failed || frozen) throw new Error(t("errors.bridge.drain_conflict"));
     recovery = choice === "mine" ? current() : null;
     pending.length = 0;
+    written = null;
     outstanding = false;
     failed = false;
     initialized = false;
@@ -936,7 +957,7 @@ export function attachChildBridge(
   return {
     sendEdit: (text, operation) => {
       if (!alive || frozen || failed || lost || !initialized) throw new Error(t("errors.bridge.not_ready"));
-      const previous = pending.reduce<string | null>((value, intent) => {
+      const previous = written ?? pending.reduce<string | null>((value, intent) => {
         if (value === null) return null;
         const next = tryApplyOperation(value, intent.operation);
         return next.kind === "applied" ? next.text : null;
@@ -947,6 +968,7 @@ export function attachChildBridge(
         throw new Error(t("errors.bridge.bad_operation"));
       }
       pending.push({ seq: ++nextSeq, operation });
+      written = changed.text;
       touched = true;
       sendNext();
     },
