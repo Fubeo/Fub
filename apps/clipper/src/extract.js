@@ -455,6 +455,10 @@
   var __mounted = false;
   function mountContentScript(ctx) {
     if (__mounted) return function () {};
+    // Il popup inietta questo file a ogni apertura e ogni iniezione è un modulo
+    // nuovo: chi c'era prima, nello stesso mondo isolato, lascia il posto.
+    var place = typeof window !== "undefined" ? window : null;
+    try { if (place && typeof place.__fubClipperUnmount === "function") place.__fubClipperUnmount(); } catch (e) { /* ignore */ }
     var bn = (ctx && ctx.browserNs) || (typeof browser !== "undefined" ? browser : null) || (typeof chrome !== "undefined" ? chrome : null);
     if (!bn || !bn.runtime || !bn.runtime.onMessage || !bn.runtime.onMessage.addListener) return function () {};
     var selfId = null;
@@ -494,10 +498,13 @@
     };
     bn.runtime.onMessage.addListener(listener);
     __mounted = true;
-    return function unmount() {
+    function unmount() {
       try { bn.runtime.onMessage.removeListener(listener); } catch (e) { /* ignore */ }
       __mounted = false;
-    };
+      if (place && place.__fubClipperUnmount === unmount) place.__fubClipperUnmount = undefined;
+    }
+    if (place) place.__fubClipperUnmount = unmount;
+    return unmount;
   }
   try {
     if (typeof window !== "undefined" && window.document && (typeof browser !== "undefined" || typeof chrome !== "undefined")) {
