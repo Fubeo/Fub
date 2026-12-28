@@ -7,6 +7,7 @@ use super::*;
 /// Le righe italiane della Diagnostica, coi nomi dei livelli del log.
 pub(super) fn diagnostica_it(it: StringCatalog) -> StringCatalog {
     let mut it = it
+        .with("host.wasm.too_many_instances", "Ci sono già {max} componenti attivi insieme, il massimo. Spegni un componente o chiudi un vault e riprova.")
         .with(C_GROUP_DIAGNOSTICS, "Diagnostica")
         .with(C_LOG_LEVEL, "Livello del log")
         .with(
@@ -49,6 +50,7 @@ pub(super) fn diagnostica_it(it: StringCatalog) -> StringCatalog {
 /// Come [`diagnostica_it`], in inglese.
 pub(super) fn diagnostica_en(en: StringCatalog) -> StringCatalog {
     let mut en = en
+        .with("host.wasm.too_many_instances", "{max} components are already active at once, the maximum. Turn off a component or close a vault and try again.")
         .with(C_GROUP_DIAGNOSTICS, "Diagnostics")
         .with(C_LOG_LEVEL, "Log level")
         .with(

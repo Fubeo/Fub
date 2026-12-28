@@ -78,5 +78,5 @@
 1508 crates/fub-services/src/publish/site.rs
 2256 crates/fub-services/tests/sync_invariants.rs
 1596 crates/fub-wasm-host/src/compat.rs
-1758 crates/fub-wasm-host/src/component.rs
+1608 crates/fub-wasm-host/src/component.rs
 1591 crates/fub-wasm-host/src/model.rs
