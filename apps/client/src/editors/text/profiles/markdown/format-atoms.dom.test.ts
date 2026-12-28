@@ -84,6 +84,32 @@ describe("un formato attorno a ciò che i segni spezzerebbero", () => {
     }
   });
 
+  it("una scelta che esce da ciò che non prende formati vale per il resto", () => {
+    expect(press("⟦[^nota]: testo⟧", toggleBold)).toBe("[^nota]: **testo**");
+    expect(press("[^no⟦ta]: te⟧sto", toggleBold)).toBe("[^nota]: **te**sto");
+    expect(press("⟦[rif]: http://a.it⟧", toggleBold)).toBe("[rif]: http://a.it");
+    expect(press("un $$x ⟦+ y$$ q⟧ui", toggleBold)).toBe("un $$x + y$$ **q**ui");
+    expect(press("u⟦n $$x⟧ + y$$ qui", toggleBold)).toBe("u**n** $$x + y$$ qui");
+    expect(press("un `uno\nd⟦ue` q⟧ui", toggleBold)).toBe("un `uno\ndue` **q**ui");
+    expect(press("un ⟦$$x$$ qui⟧", toggleBold)).toBe("un **$$x$$ qui**");
+  });
+
+  it("un tratto tagliato non divide in due il formato del paragrafo", () => {
+    expect(press("una `co⟦de`\nalt⟧ro", toggleBold)).toBe("una **`code`\nalt**ro");
+  });
+
+  it("due cursori nello stesso tratto lo formattano una volta", () => {
+    for (const [doc, heads, out] of [
+      ["vedi [[Nota#capo]] qui", [9, 14], "vedi **[[Nota#capo]]** qui"],
+      ["un `uno due` qui", [6, 10], "un **`uno due`** qui"],
+    ] as const) {
+      const view = mount(doc);
+      view.dispatch({ selection: EditorSelection.create(heads.map((head) => EditorSelection.cursor(head))) });
+      toggleBold(view);
+      expect(view.state.doc.toString()).toBe(out);
+    }
+  });
+
   it("accanto, e su più blocchi, resta come prima", () => {
     expect(press("[[Nota]] pa|rola", toggleBold)).toBe("[[Nota]] **parola**");
     expect(press("a [[No⟦ta]]\n\n#t⟧ag b", toggleBold)).toBe("a **[[Nota]]**\n\n**#tag** b");

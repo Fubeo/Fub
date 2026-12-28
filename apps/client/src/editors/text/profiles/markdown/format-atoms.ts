@@ -17,10 +17,12 @@ interface Span {
 
 /// `content` è la parte che si formatta da dentro: il testo di un link, il nome
 /// mostrato di un wikilink. `fixed`: neppure da fuori (l'id in coda a un blocco,
-/// l'etichetta di una definizione, una formula su più righe).
+/// l'etichetta di una definizione, una formula su più righe). `apart`: neppure
+/// insieme al testo che segue, perché vale solo in testa al suo blocco.
 interface Atom extends Span {
   readonly content?: Span;
   readonly fixed?: boolean;
+  readonly apart?: boolean;
 }
 
 function containersAt(state: EditorState, from: number, to: number): SyntaxNode[] {
@@ -40,7 +42,7 @@ function containersAt(state: EditorState, from: number, to: number): SyntaxNode[
 function atomsOf(state: EditorState, container: SyntaxNode): Atom[] {
   const base = container.from;
   const read = (from: number, to: number) => state.doc.sliceString(from, to);
-  if (container.name === "LinkReference") return [{ from: base, to: container.to, fixed: true }];
+  if (container.name === "LinkReference") return [{ from: base, to: container.to, fixed: true, apart: true }];
   const text = read(base, container.to);
   if (!/[[`$#^<:@/.]/.test(text)) return [];
   const { formulas } = containerMath(text, container);
@@ -74,34 +76,48 @@ function atomsOf(state: EditorState, container: SyntaxNode): Atom[] {
   }
   for (const tag of scanTags(text)) atoms.push({ from: base + tag.from, to: base + tag.to });
   const note = FOOTNOTE_DEFINITION.exec(text);
-  if (note) atoms.push({ from: base, to: base + note[0].length, fixed: true });
+  if (note) atoms.push({ from: base, to: base + note[0].length, fixed: true, apart: true });
   const last = text.slice(text.lastIndexOf("\n") + 1);
   const id = ID_AT_END.exec(last);
   if (id) atoms.push({ from: container.to - last.length + last.indexOf("^", id.index), to: container.to, fixed: true });
   return atoms;
 }
 
-/// `[from, to)` allargato ai tratti che taglia: dove vanno i segni. `null` se
-/// sta dentro uno che non prende formati. Un cursore in mezzo a un tratto lo
+/// `[from, to)` allargato ai tratti che taglia, e fuori da quelli che non
+/// prendono formati: dove vanno i segni. `null` se non ne resta. Un cursore in mezzo a un tratto lo
 /// prende tutto.
 export function wholeAtoms(state: EditorState, from: number, to: number): Span | null {
   let a = from;
   let b = to;
   const atoms = containersAt(state, from, to).flatMap((container) => atomsOf(state, container));
+  // Un formato non passa da una riga all'altra di un tratto.
+  const fixed = (atom: Atom) => atom.fixed || state.doc.lineAt(atom.from).to < atom.to;
+  const cut = (atom: Atom) => a < atom.to && atom.from < b && !(a <= atom.from && atom.to <= b && !atom.apart)
+    && !(atom.content && atom.content.from <= a && b <= atom.content.to);
   for (let grown = true; grown;) {
     grown = false;
     for (const atom of atoms) {
       if (from === to && a === b ? !(atom.from < a && a < atom.to) : b <= atom.from || atom.to <= a) continue;
       if (a <= atom.from && atom.to <= b && a < b) continue;
       if (atom.content && atom.content.from <= a && b <= atom.content.to) continue;
-      const fixed = atom.fixed || state.doc.lineAt(atom.from).to < atom.to;
-      if (fixed && atom.from <= from && to <= atom.to) return null;
-      // Un formato non passa da una riga all'altra: chi ne esce resta com'è.
-      if (fixed) continue;
+      if (fixed(atom)) {
+        if (atom.from <= from && to <= atom.to) return null;
+        continue;
+      }
       a = Math.min(a, atom.from);
       b = Math.max(b, atom.to);
       grown = true;
     }
   }
-  return { from: a, to: b };
+  if (a === b) return { from: a, to: b };
+  for (const atom of atoms) {
+    if (!fixed(atom) || !cut(atom)) continue;
+    if (atom.to < b) a = atom.to;
+    else b = Math.max(a, atom.from);
+  }
+  const text = state.doc.sliceString(a, b);
+  if (!text.trim()) return null;
+  a += text.length - text.trimStart().length;
+  b -= text.length - text.trimEnd().length;
+  return atoms.some(cut) ? null : { from: a, to: b };
 }

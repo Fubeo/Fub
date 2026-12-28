@@ -1038,7 +1038,9 @@ export function* textParts(state: EditorState, from: number, to: number, flows: 
 /// ognuna delle sue righe ha i suoi.
 function wraps(state: EditorState, element: FormatElement, from: number, to: number): boolean {
   const text = state.doc.sliceString(from, to);
-  const span = { from: from + text.length - text.trimStart().length, to: to - text.length + text.trimEnd().length };
+  // Si prova dove i segni andranno, attorno ai tratti che non si spezzano.
+  const span = wholeAtoms(state, from + text.length - text.trimStart().length, to - text.length + text.trimEnd().length);
+  if (!span) return true;
   if (elementMarksAt(state, { ...span, empty: false }, element)) return true;
   const edits = wrapSpan(state, span.from, span.to, element, () => EditorSelection.cursor(0)).changes;
   return !edits.some((edit) => edit.insert?.startsWith("<"));
@@ -1128,12 +1130,14 @@ function inTurn(state: EditorState, ranges: readonly SelectionRange[], first: Ou
   return { changes, ranges: done, pairs };
 }
 
-/// Dove arriva il gesto di una selezione: la scelta, l'elemento o la parola in
-/// cui sta il cursore.
+/// Dove arriva il gesto di una selezione: la scelta, l'elemento, il tratto che
+/// non si spezza o la parola in cui sta il cursore.
 function reach(state: EditorState, range: SelectionRange, element: FormatElement): { from: number; to: number } {
   if (!range.empty) return range;
   const own = elementMarksAt(state, range, element);
-  return own ?? state.wordAt(range.head) ?? range;
+  if (own) return own;
+  const atom = wholeAtoms(state, range.head, range.head);
+  return atom && atom.from < atom.to ? atom : state.wordAt(range.head) ?? range;
 }
 
 /// Il gesto di `element` su ogni selezione.
