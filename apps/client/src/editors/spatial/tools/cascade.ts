@@ -213,6 +213,10 @@ export const EFFECTS: readonly string[] = ["filter", "clip-path", "mask", "mix-b
 /// I contenitori che non disegnano niente da sé.
 const PURE: ReadonlySet<string> = new Set(["g", "a", "svg", "switch"]);
 
+/// Gli elementi con un riquadro loro, che `overflow` taglia o lascia uscire.
+/// Senza una dichiarazione lo taglia il browser, tranne sulla radice.
+const BOXED: ReadonlySet<string> = new Set(["svg", "image", "symbol", "marker", "pattern", "foreignObject"]);
+
 /// Gli elementi i cui figli non si disegnano dove stanno, ma dove li si usa.
 export const RESOURCES: ReadonlySet<string> = new Set([
   "defs", "symbol", "marker", "pattern", "clipPath", "mask", "linearGradient", "radialGradient", "filter", "font", "font-face",
@@ -289,9 +293,10 @@ export const inherits = (p: string): boolean => p.startsWith("--") || INHERITED.
 const isSvg = (node: StyleNode): boolean => node.uri === SVG_NS;
 
 /// Vero se la proprietà `p` si vede su `node`: un riempimento su una forma o
-/// su un testo, un carattere su un testo, un effetto dovunque. Un elemento
-/// che non si conosce, o che non è SVG, vede tutto.
-export function renders(node: StyleNode, p: string): boolean {
+/// su un testo, un carattere su un testo, un effetto dovunque, `clip-rule`
+/// sulle forme e sui testi di un ritaglio. Un elemento che non si conosce, o
+/// che non è SVG, vede tutto.
+export function renders(node: CascadeNode, p: string): boolean {
   if (!isSvg(node)) return true;
   const local = node.local;
   if (SILENT.has(local)) return false;
@@ -299,15 +304,23 @@ export function renders(node: StyleNode, p: string): boolean {
   if (local === "use" || local === "foreignObject") return true;
   const geometry = GEOMETRY.get(p);
   if (geometry !== undefined) return geometry.has(local);
+  if (p === "overflow" && BOXED.has(local)) return true;
   if (PURE.has(local) || RESOURCES.has(local)) return false;
   if (local === "stop") return p === "stop-color" || p === "stop-opacity";
   if (local.startsWith("fe")) return p === "flood-color" || p === "flood-opacity" || p === "lighting-color" || p === "color-interpolation-filters";
   if (local === "image") return p === "image-rendering" || p === "visibility";
+  if (p === "clip-rule" && (SHAPES.has(local) || TEXTS.has(local))) return clipping(node);
   const text = p.startsWith("font") || p.startsWith("text-") || p.startsWith("-webkit-text") || TEXT_EXTRA.has(p);
   if (TEXTS.has(local)) return text || PAINT.has(p) || p === "visibility";
   if (SHAPES.has(local)) return PAINT.has(p) || p === "visibility" || (MARKED.has(local) && p.startsWith("marker"));
   // Un elemento SVG che qui non si conosce.
   return true;
+}
+
+/// Vero se `node` sta in un ritaglio.
+function clipping(node: CascadeNode): boolean {
+  for (let at = node.parent; at !== null; at = at.parent) if (isSvg(at) && at.local === "clipPath") return true;
+  return false;
 }
 
 /// Vero se `p` è un attributo di presentazione di `node`.
@@ -530,7 +543,7 @@ function colorFunctions(text: string): string {
   return text.replace(/rgba?\(([\d.]+)(?:,| )([\d.]+)(?:,| )([\d.]+)(?:(?:,|\/)([\d.]+%?))?\)/g, (whole, r: string, g: string, b: string, a?: string) => {
     let alpha = 1;
     if (a !== undefined) alpha = a.endsWith("%") ? Number(a.slice(0, -1)) / 100 : Number(a);
-    if (![r, g, b].every((n) => Number.isFinite(Number(n)))) return whole;
+    if (![r, g, b, alpha].every((n) => Number.isFinite(Number(n)))) return whole;
     return hex(Number(r), Number(g), Number(b), alpha);
   });
 }
@@ -637,8 +650,9 @@ function cssStep(name: string, args: readonly string[]): Matrix | null {
     case "scale":
     case "scalex":
     case "scaley": {
-      const n = args.map((arg) => (arg.endsWith("%") ? Number(arg.slice(0, -1)) / 100 : Number(arg)));
-      if (n.some(Number.isNaN) || n.length === 0 || n.length > (name === "scale" ? 2 : 1)) return null;
+      // Una percentuale vale solo in alcuni motori: qui non si calcola.
+      const n = numbers();
+      if (n === null || n.length === 0 || n.length > (name === "scale" ? 2 : 1)) return null;
       if (name === "scalex") return [n[0]!, 0, 0, 1, 0, 0];
       if (name === "scaley") return [1, 0, 0, n[0]!, 0, 0];
       return [n[0]!, 0, 0, n[1] ?? n[0]!, 0, 0];
@@ -694,6 +708,10 @@ export class Cascade {
   private readonly alphas = new Map<CascadeNode, Alpha>();
   private readonly windows = new Map<CascadeNode, Window | null>();
   private readonly resolving = new Set<string>();
+  /// Le variabili di un cerchio (`--a` che usa `--b` che usa `--a`), che non
+  /// valgono tutte, anche se hanno un'alternativa; e la prima, fra quelle
+  /// ancora aperte, a cui ciascuna torna.
+  private readonly circles = new Map<string, string>();
   /// I valori nel dubbio da cui dipende quello che si sta calcolando: una
   /// variabile, il colore, la dimensione del carattere.
   private leaning: Value[] = [];
@@ -842,7 +860,10 @@ export class Cascade {
   /// Il valore di `p` su `node`.
   value(node: CascadeNode, p: string): Value {
     const known = this.values.get(node)?.get(p);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      if (this.circles.size > 0) this.reenter(`${this.identity(node)}\u0000${p}`);
+      return known;
+    }
     // Prima gli antenati, dall'alto: niente ricorsione lungo l'albero.
     const chain: CascadeNode[] = [];
     for (let at = node.parent; at !== null && this.values.get(at)?.get(p) === undefined; at = at.parent) chain.push(at);
@@ -850,11 +871,41 @@ export class Cascade {
     return this.compute(node, p);
   }
 
+  /// Segna come cerchio ciò che sta fra `key` e la fine di ciò che si sta
+  /// calcolando.
+  private circle(key: string): void {
+    let inside = false;
+    for (const each of this.resolving) {
+      inside ||= each === key;
+      if (!inside) continue;
+      const back = this.circles.get(each);
+      // Chi torna più indietro tiene il suo punto.
+      if (back === undefined || !this.resolving.has(back) || this.before(key, back)) this.circles.set(each, key);
+    }
+  }
+
+  /// Vero se `a` è aperta da prima di `b`.
+  private before(a: string, b: string): boolean {
+    for (const each of this.resolving) if (each === a || each === b) return each === a && a !== b;
+    return false;
+  }
+
+  /// `key` è già calcolata: se tornava a una variabile ancora aperta, chi la
+  /// usa sta nello stesso cerchio.
+  private reenter(key: string): void {
+    const back = this.circles.get(key);
+    if (back !== undefined && this.resolving.has(back)) this.circle(back);
+  }
+
   private compute(node: CascadeNode, p: string): Value {
     const known = this.values.get(node)?.get(p);
     if (known !== undefined) return known;
     const key = `${this.identity(node)}\u0000${p}`;
-    if (this.resolving.has(key)) return MISSING;
+    if (this.resolving.has(key)) {
+      this.circle(key);
+      return MISSING;
+    }
+    this.circles.delete(key);
     this.resolving.add(key);
     const outer = this.leaning;
     this.leaning = [];
@@ -862,6 +913,7 @@ export class Cascade {
     try {
       const won = this.won(node, p);
       value = this.resolve(node, p, won.text);
+      if (p.startsWith("--") && this.circles.has(key)) value = MISSING;
       // Un valore calcolato da uno nel dubbio è nel dubbio anche lui: scritto
       // com'è adesso, perderebbe l'altro.
       if (this.leaning.length > 0) value = { ...value, key: `${this.leaning.map((each) => each.key).join(",")}>${value.key}`, doubt: value.doubt ?? this.leaning[0]!.doubt };
@@ -922,9 +974,16 @@ export class Cascade {
     return { key: normal(text), text, attr: true, own: true, doubt: null, number: null };
   }
 
+  /// Il valore di `p`, che non si eredita, su `node` senza una dichiarazione:
+  /// quello che gli dà il browser, o quello iniziale.
+  private browser(node: CascadeNode, p: string): Value {
+    if (p !== "overflow" || node.parent === null || !isSvg(node) || !BOXED.has(node.local)) return this.initial(p);
+    return { key: "hidden", text: "hidden", attr: true, own: true, doubt: null, number: null };
+  }
+
   /// Il valore di `p` su `node` per il testo `text` che ha vinto.
   private resolve(node: CascadeNode, p: string, written: string | null): Value {
-    if (written === null) return inherits(p) ? this.parentValue(node, p) : this.initial(p);
+    if (written === null) return inherits(p) ? this.parentValue(node, p) : this.browser(node, p);
     let text = written;
     // Una proprietà da un `font` con variabili: si sostituiscono, poi si
     // scioglie.
@@ -952,8 +1011,9 @@ export class Cascade {
       case "initial":
         return this.initial(p);
       case "unset":
-      case "revert":
         return inherits(p) ? this.parentValue(node, p) : this.initial(p);
+      case "revert":
+        return inherits(p) ? this.parentValue(node, p) : this.browser(node, p);
       case "revert-layer":
         return { key: `revert-layer#${doubts++}`, text: null, attr: false, own: true, doubt: null, number: null };
     }

@@ -106,6 +106,18 @@ describe("separare", () => {
     expect(after).toContain('<rect class="st0" width="1" height="1"/>');
   });
 
+  it("un riquadro che il foglio lascia uscire dai bordi resta così", () => {
+    const [opened, ops] = ungrouping(doc(`<style>#m svg{overflow:visible}</style>${LAYER}<g id="m"><svg width="1" height="1"><rect width="5" height="5"/></svg><rect id="oaaaaaaaa" width="1" height="1"/></g></g>`));
+    const [after] = kept(opened, ops);
+    expect(after).toMatch(/<svg [^>]*overflow(?:="|:\s*)visible/);
+  });
+
+  it("la regola di un ritaglio che dava il foglio passando dal gruppo resta", () => {
+    const [opened, ops] = ungrouping(doc(`<style>#m path{clip-rule:evenodd}</style>${LAYER}<g id="m"><clipPath id="c"><path d="M0 0H9V9H0ZM2 2H7V7H2Z"/></clipPath><rect class="x" clip-path="url(#c)" width="9" height="9"/><rect id="oaaaaaaaa" width="1" height="1"/></g></g>`));
+    const [after] = kept(opened, ops);
+    expect(after).toMatch(/<path [^>]*clip-rule(?:="|:\s*)evenodd/);
+  });
+
   it("su una parte estranea che un'altra regola sceglierebbe lo stile va in `style`, che la batte", () => {
     const [opened, ops] = ungrouping(doc(`<style>#m .a{fill:red} rect{fill:blue}</style>${LAYER}<g id="m"><rect class="a" width="1" height="1"/><rect id="oaaaaaaaa" x="2" width="1" height="1"/></g></g>`));
     const [after] = kept(opened, ops);
