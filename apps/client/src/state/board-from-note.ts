@@ -53,13 +53,14 @@ export async function carryToBoard(request: BoardRequest, openBeside: (doc: stri
   const created = outcome.effect.kind === "navigate" ? outcome.effect.doc : null;
   if (outcome.notify) {
     const written = created === null ? docs : [...docs, created];
-    notify(outcome.notify, "info", outcome.undo === null ? undefined : {
+    const undo = outcome.undo;
+    notify(outcome.notify, "info", undo === null ? undefined : {
       label: t("app.undo"),
       run: () => {
         // Anche l'annulla riscrive i due file: le sessioni aperte ricaricano
         // senza dirlo.
         const back = written.map((doc) => expectDocumentWrite(doc));
-        void undoLastOperation(visit).catch((error: unknown) => {
+        void undoLastOperation(visit, undo).catch((error: unknown) => {
           for (const each of back) each();
           notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
         });
