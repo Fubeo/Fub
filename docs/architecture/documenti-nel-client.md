@@ -215,7 +215,9 @@ suo posto, il pittore non misura e non riordina niente.
 - **Immagini** (`images.ts`): il formato dai byte; PNG, JPEG, GIF, BMP e WebP
   con `createImageBitmap`, SVG con un `<img>`, TIFF, EMF e WMF dalla resa
   dell'host (`rendition.ts`, ancora nessuna). Una parte illeggibile lascia la
-  cornice «Immagine non mostrata».
+  cornice «Immagine non mostrata». Le decodificate stanno in 256 MiB per
+  documento: oltre si lasciano quelle non chieste da più tempo, e si rileggono
+  quando la loro pagina torna in vista.
 - **Tasselli** (`tiles.ts`): tele da 512 pixel del dispositivo dentro la
   carta, solo quelle visibili più un margine, ridipinte quando cambiano la
   versione della pagina, lo zoom o un carattere (di una fascia solo le tele
