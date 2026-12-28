@@ -60,17 +60,17 @@ path = "patches/0015-stili-delle-tabelle.patch"
 sha256 = "sha256:6c6bff70d09aab676939413625b172b6d6ef4f56dcf800928b18bdbb1cc7e797"
 
 [[patch]]
-<<<<<<< 498f9eb3d4cb96c79b820cb7d1683f050b2fdf3c
 path = "patches/0016-un-colore-di-altro-tipo.patch"
 sha256 = "sha256:e503f31e0b359c92513e5b08e5f721cb43a342001e1fb82669480912ef847d88"
 
 [[patch]]
 path = "patches/0017-valori-che-il-motore-non-sa-calcolare.patch"
 sha256 = "sha256:fa0b193f1ba7fbfd730754f7ac472e4ca610f00e39695490defdd735b8395583"
-=======
+
+
+[[patch]]
 path = "patches/0018-formati-delle-tabelle.patch"
 sha256 = "sha256:4e878b77f8a9f11ff4775331eaefdc2ec80fd66e1bf00adfea2af26934a62f08"
->>>>>>> origin/fix/fogli-tabelle-formati
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -104,11 +104,13 @@ result = "sha256:b221397ccadbcf7b7be8e2d1cc93671b7a4056e1fa612929524cb4f56f4be0b
 [[file]]
 path = "crates/calc/src/tests.rs"
 upstream = "sha256:afafceeada38d7b34b5b45c8f7e5002dc4e46be778813f842dcb16a9a1df5561"
-<<<<<<< 498f9eb3d4cb96c79b820cb7d1683f050b2fdf3c
 result = "sha256:87a90c46eaf055978f3aac9766f779720287e40be1edf4a3d4b831d7b50b85e6"
-=======
+
+
+[[file]]
+path = "crates/calc/src/tests.rs"
+upstream = "sha256:afafceeada38d7b34b5b45c8f7e5002dc4e46be778813f842dcb16a9a1df5561"
 result = "sha256:8e2d453591f137e7db60e72af8d72ded88478bbcaa05043f869c50a62b0eb526"
->>>>>>> origin/fix/fogli-tabelle-formati
 
 [[file]]
 path = "crates/calc/src/trimrange.rs"
