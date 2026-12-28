@@ -443,6 +443,41 @@ describe("la finestra «Importa note»", () => {
     expect(form.querySelectorAll(".note-import-doc")).toHaveLength(3);
   });
 
+  it("annullata solo una parte, l'elenco e l'esito contano quelle rimaste", async () => {
+    const { form, uiHost, jobs, pending, okCommit } = await stageThreeParts();
+    form.requestSubmit();
+    await settle();
+    for (let i = 0; i < 2; i++) {
+      const now = pending.shift()!;
+      now.finish(okCommit(now.job));
+      await settle();
+    }
+    pending.shift()!.finish({ Err: { kind: "io", message: "disco pieno" } });
+    await settle();
+
+    // La seconda si annulla, la prima no: la sua nota è cambiata.
+    const before = fake.invokeCommand.getMockImplementation()!;
+    let next = 90;
+    fake.invokeCommand.mockImplementation((command, args) => {
+      if (command !== "import.rollback") return before(command, args);
+      const id = String(next++);
+      const result = args?.job === jobs[1] ? { Ok: { rolled_back: true } } : { Err: { kind: "conflict", message: "modificata" } };
+      setTimeout(() => done(id, result), 0);
+      return Promise.resolve(queued(id));
+    });
+    [...form.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Annulla l'import")!.click();
+    for (let i = 0; i < 4; i++) await settle();
+    expect(form.querySelectorAll(".note-import-doc")).toHaveLength(1);
+
+    form.requestSubmit();
+    await settle();
+    const last = pending.shift()!;
+    last.finish(okCommit(last.job));
+    await settle();
+    expect(uiHost.notify).toHaveBeenCalledWith("Note importate: 2.", "info");
+    expect(form.querySelectorAll(".note-import-doc")).toHaveLength(2);
+  });
+
   it("chiudere durante l'annullamento non toglie il suo esito", async () => {
     const { form, uiHost, pending, okCommit } = await stageThreeParts();
     form.requestSubmit();
@@ -542,6 +577,15 @@ function transfer(nodes: readonly Dropping[]): DataTransfer {
     items: nodes.map((node) => ({ kind: "file", webkitGetAsEntry: () => entryOf(node) })),
   } as unknown as DataTransfer;
 }
+/// Un file rilasciato che si legge solo quando il test lo dice.
+function slowDrop(name: string): { data: DataTransfer; give(): void; fail(): void } {
+  const late = new File(["# x\n"], name);
+  let ok!: (file: File) => void;
+  let no!: (error: Error) => void;
+  const entry = { name, isFile: true, isDirectory: false, file: (yes: typeof ok, not: typeof no) => { ok = yes; no = not; } };
+  const data = { types: ["Files"], dropEffect: "none", files: [late], items: [{ kind: "file", webkitGetAsEntry: () => entry }] } as unknown as DataTransfer;
+  return { data, give: () => ok(late), fail: () => no(new Error("illeggibile")) };
+}
 function drag(target: Element, type: string, data: DataTransfer): Event {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, "dataTransfer", { value: data });
@@ -579,20 +623,43 @@ describe("trascinare nella finestra «Importa note» (UX-314)", () => {
   it("di due rilasci di fila vale l'ultimo, anche se il primo si legge dopo", async () => {
     openNoteImport({}, host());
     const box = document.querySelector<HTMLElement>(".note-import")!;
-    const late = new File(["# Primo\n"], "Primo.md");
-    let give!: () => void;
-    const slow = {
-      types: ["Files"],
-      dropEffect: "none",
-      files: [late],
-      items: [{ kind: "file", webkitGetAsEntry: () => ({ name: late.name, isFile: true, isDirectory: false, file: (ok: (file: File) => void) => { give = () => ok(late); } }) }],
-    } as unknown as DataTransfer;
+    const { data: slow, give } = slowDrop("Primo.md");
     drag(box, "drop", slow);
     drag(box, "drop", transfer([new File(["# Secondo\n"], "Secondo.md")]));
     await settle();
     give();
     await settle();
     expect(document.querySelector(".note-import-file-name")!.textContent).toContain("Secondo.md");
+  });
+
+  it("un file scelto col selettore vale più di un rilascio che si sta ancora leggendo", async () => {
+    openNoteImport({}, host(), { pick: () => Promise.resolve(new File(["# Secondo\n"], "Secondo.md")) });
+    const { data, give } = slowDrop("Primo.md");
+    drag(document.querySelector<HTMLElement>(".note-import")!, "drop", data);
+    document.querySelector<HTMLButtonElement>(".note-import-file button")!.click();
+    await settle();
+    give();
+    await settle();
+    expect(document.querySelector(".note-import-file-name")!.textContent).toContain("Secondo.md");
+  });
+
+  it("partita l'anteprima, né il selettore né un rilascio fallito toccano la finestra", async () => {
+    let choose!: (file: File) => void;
+    openNoteImport({}, host(), {
+      file: new File(["# A\n"], "A.md"),
+      pick: () => new Promise((resolve) => { choose = resolve; }),
+    });
+    const { data, fail } = slowDrop("Rotto.md");
+    drag(document.querySelector<HTMLElement>(".note-import")!, "drop", data);
+    document.querySelector<HTMLButtonElement>(".note-import-file button")!.click();
+    fake.invokeCommand.mockResolvedValue(queued("1"));
+    document.querySelector<HTMLFormElement>(".note-import-form")!.requestSubmit();
+    await settle();
+    choose(new File(["# B\n"], "B.md"));
+    fail();
+    await settle();
+    expect(document.querySelector(".note-import-file-name")!.textContent).toContain("A.md");
+    expect(document.querySelector(".note-import-alert")!.textContent).toBe("");
   });
 
   it("una cartella diventa uno ZIP col suo nome, senza i file nascosti; una vuota lo dice", async () => {

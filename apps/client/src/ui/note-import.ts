@@ -339,9 +339,14 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   let staged: string[] = [];
   /// I job importati, finché li si può annullare.
   let committed: string[] = [];
-  /// Ciò che le parti importate hanno detto finora: riprendendo dopo un
-  /// guasto, l'esito conta anche quelle entrate prima.
-  let entered: ImportPlan = { documents: [], log: [], losses: [] };
+  /// Ciò che ogni parte di `committed` ha detto: riprendendo dopo un guasto,
+  /// l'esito conta anche quelle entrate prima, e non quelle annullate.
+  let entered: ImportPlan[] = [];
+  const outcome = (): ImportPlan => ({
+    documents: entered.flatMap((part) => part.documents),
+    log: entered.flatMap((part) => part.log),
+    losses: [],
+  });
   /// Il nome della sorgente di ogni job, per nominarne i lavori nel centro
   /// attività: «Importazione di «Diario.enex»».
   const sources = new Map<string, string>();
@@ -662,7 +667,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         return;
       }
       staged = jobs;
-      entered = { documents: [], log: [], losses: [] };
+      entered = [];
       showPlan(t("import.plan", { name: label }), merged);
       const count = tally(merged.documents);
       fields.hidden = true;
@@ -687,7 +692,6 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     if (staged.length === 0) return;
     committing = true;
     const total = staged.length + committed.length;
-    const merged = entered;
     try {
       working(true, t("import.committing"));
       while (staged.length > 0) {
@@ -696,10 +700,9 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         const report = await runTransfer("import.commit", { job }, () => t("activity.job.import", { name: sourceOf(job) }));
         staged = staged.slice(1);
         committed = [...committed, job];
-        const result = planOf({ preview: report });
-        merged.documents.push(...result.documents);
-        merged.log.push(...result.log);
+        entered = [...entered, planOf({ preview: report })];
       }
+      const merged = outcome();
       const count = tally(merged.documents);
       host.notify(t("import.done", { count: count.created + count.replaced }), "info");
       if (closed) return;
@@ -721,7 +724,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         staged = [];
         for (const job of leftover) dropStaged(job);
       } else {
-        if (merged.documents.length > 0) showPlan(t("import.done_title"), merged);
+        if (committed.length > 0) showPlan(t("import.done_title"), outcome());
         showError(message);
         undo.hidden = committed.length === 0;
         working(false);
@@ -740,6 +743,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         const job = committed[committed.length - 1]!;
         await runTransfer("import.rollback", { job }, () => t("activity.job.import_undo", { name: sourceOf(job) }));
         committed = committed.slice(0, -1);
+        entered = entered.slice(0, -1);
       }
       host.notify(t("import.rolled_back"), "info");
       if (closed) return;
@@ -761,15 +765,24 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       const message = conflictNow ? t("import.error.rollback_conflict", { reason: errorText(error) }) : t("import.error.failed", { reason: errorText(error) });
       if (closed) host.notify(message, "guasto");
       else {
+        // L'elenco segue le parti rimaste: quelle già annullate non ci sono più.
+        showPlan(t("import.done_title"), outcome());
         showError(message);
         working(false);
       }
     }
   };
 
+  // Due scelte di fila, rilasciate o dal selettore, si leggono insieme: vale
+  // l'ultima, non la più lenta. Letta quando l'anteprima è già partita, la
+  // sorgente mostrata non sarebbe quella che entra.
+  let lastChoice = 0;
+  const choosing = (): boolean => !closed && !busy && !fields.hidden;
+
   life.listen(choose, "click", () => {
     void (options.pick ?? (() => browserPick(life)))().then((picked) => {
-      if (closed || picked === null) return;
+      if (picked === null || !choosing()) return;
+      lastChoice++;
       file = picked;
       alert.replaceChildren();
       showFile();
@@ -780,26 +793,22 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
   // cadrà (`data-drop-hot`). Si prende finché si sceglie la sorgente: dopo
   // l'anteprima c'è un piano da importare, e una sorgente nuova lo
   // smentirebbe.
-  const accepts = (event: DragEvent): boolean => !closed && !busy && !fields.hidden && carriesFiles(event.dataTransfer);
+  const accepts = (event: DragEvent): boolean => choosing() && carriesFiles(event.dataTransfer);
   const hot = (on: boolean): void => {
     if (on) frame.box.dataset.dropHot = "true";
     else delete frame.box.dataset.dropHot;
   };
-  // Due rilasci di fila si leggono insieme: vale l'ultimo, non il più lento.
-  let lastDrop = 0;
   const takeDropped = async (data: DataTransfer): Promise<void> => {
-    const drop = ++lastDrop;
+    const drop = ++lastChoice;
     alert.replaceChildren();
     let source: File;
     try {
       source = await droppedSource(await readDropped(data));
     } catch (error) {
-      if (!closed && drop === lastDrop) showError(error instanceof DropError ? error.message : t("import.error.drop", { reason: errorText(error) }));
+      if (choosing() && drop === lastChoice) showError(error instanceof DropError ? error.message : t("import.error.drop", { reason: errorText(error) }));
       return;
     }
-    // Letto quando l'anteprima è già partita, il file mostrato non sarebbe
-    // quello che entra.
-    if (closed || busy || fields.hidden || drop !== lastDrop) return;
+    if (!choosing() || drop !== lastChoice) return;
     file = source;
     kind.value = "file";
     showSource();
