@@ -13,6 +13,44 @@ pub(super) fn eval(
         return Err(EvalError::Parse("annidamento eccessivo".to_string()));
     }
     budget.step()?;
+    let value = eval_node(ast, ctx, budget, depth)?;
+    if matches!(
+        ast,
+        FormulaAst::Binary(..) | FormulaAst::Call(..) | FormulaAst::List(_)
+    ) {
+        budget.built(&value)?;
+    }
+    Ok(value)
+}
+
+/// I valori raccolti finché la lista (o la chiamata) non è completa: insieme
+/// stanno nel tetto di un valore solo, e si vede prima di raccoglierne altri.
+struct Gathered {
+    values: Vec<BaseValue>,
+    left: usize,
+}
+
+impl Gathered {
+    fn new() -> Self {
+        Self {
+            values: Vec::new(),
+            left: MAX_VALUE_BYTES,
+        }
+    }
+
+    fn push(&mut self, value: BaseValue) -> Result<(), EvalError> {
+        value.weigh(&mut self.left, 1).ok_or(EvalError::Budget)?;
+        self.values.push(value);
+        Ok(())
+    }
+}
+
+fn eval_node(
+    ast: &FormulaAst,
+    ctx: &RowContext,
+    budget: &mut EvalBudget,
+    depth: usize,
+) -> Result<BaseValue, EvalError> {
     match ast {
         FormulaAst::Number(n) => Ok(BaseValue::Number(*n)),
         FormulaAst::Text(s) => Ok(BaseValue::Text(s.clone())),
@@ -67,11 +105,11 @@ pub(super) fn eval(
             eval_field(&value, field)
         }
         FormulaAst::List(items) => {
-            let mut out = Vec::with_capacity(items.len());
+            let mut out = Gathered::new();
             for item in items {
-                out.push(eval(item, ctx, budget, depth + 1)?);
+                out.push(eval(item, ctx, budget, depth + 1)?)?;
             }
-            Ok(BaseValue::List(out))
+            Ok(BaseValue::List(out.values))
         }
     }
 }
@@ -404,10 +442,11 @@ fn eval_call(
         return eval_if(args, (min, max), ctx, budget, depth);
     }
     // Valuta gli argomenti una volta sola, in ordine.
-    let mut values = Vec::with_capacity(args.len());
+    let mut values = Gathered::new();
     for arg in args {
-        values.push(eval(arg, ctx, budget, depth + 1)?);
+        values.push(eval(arg, ctx, budget, depth + 1)?)?;
     }
+    let values = values.values;
     if values.len() < min || values.len() > max {
         return Err(EvalError::Value(format!(
             "`{name}` vuole {min}..{max} argomenti"
@@ -500,7 +539,7 @@ fn eval_lambda(
         BaseValue::Empty
     };
     let mut local = ctx.clone();
-    let mut out = Vec::new();
+    let mut out = Gathered::new();
     for (index, item) in items.into_iter().enumerate() {
         budget.step()?;
         local.props.insert("value".into(), item.clone());
@@ -517,15 +556,15 @@ fn eval_lambda(
         match kind {
             Lambda::Filter => {
                 if truthy(&result) {
-                    out.push(item);
+                    out.push(item)?;
                 }
             }
-            Lambda::Map => out.push(result),
+            Lambda::Map => out.push(result)?,
             Lambda::Reduce => acc = result,
         }
     }
     Ok(match kind {
         Lambda::Reduce => acc,
-        _ => BaseValue::List(out),
+        _ => BaseValue::List(out.values),
     })
 }
