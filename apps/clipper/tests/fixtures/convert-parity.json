@@ -246,7 +246,7 @@
   {
     "name": "entity written as text",
     "html": "<p>x &amp;quot; y&nbsp;z &apos; &#8364;</p>",
-    "markdown": "x &quot; y z ' €"
+    "markdown": "x \\&quot; y z ' €"
   },
   {
     "name": "apostrophe in an image",
@@ -446,5 +446,9 @@
   {"name": "table in a quote", "html": "<blockquote><table><tr><td>a</td><td>b</td></tr></table></blockquote>", "markdown": "> | a | b |\n> | --- | --- |"},
   {"name": "list items holding paragraphs", "html": "<ul><li><p>uno</p></li><li><div>due</div></li><li><p></p><p>tre</p></li></ul>", "markdown": "- uno\n\n- due\n\n- tre"},
   {"name": "evernote check boxes", "html": "<div><en-todo checked=\"true\"/>fatto</div><div><en-todo/>da <b>fare</b></div><ul><li><div><en-todo checked=\"false\"/>voce</div></li></ul><p>nota <en-todo checked=\"true\"/> fine</p>", "markdown": "- [x] fatto\n\n- [ ] da **fare**\n\n- [ ] voce\n\nnota [x] fine"},
-  {"name": "evernote check lists", "html": "<ul style=\"--en-todo:true;\"><li style=\"--en-checked:true;\"><div>uno</div></li><li style=\"--en-checked:false;\"><div>due</div></li></ul>", "markdown": "- [x] uno\n\n- [ ] due"}
+  {"name": "evernote check lists", "html": "<ul style=\"--en-todo:true;\"><li style=\"--en-checked:true;\"><div>uno</div></li><li style=\"--en-checked:false;\"><div>due</div></li></ul>", "markdown": "- [x] uno\n\n- [ ] due"},
+  {"name": "image address with spaces around", "html": "<p><img src=\" https://a.it/i.png?x=1&amp;y=2\n\" alt=\"L\"></p>", "markdown": "![L](https://a.it/i.png?x=1&amp;y=2)", "assets": ["https://a.it/i.png?x=1&y=2"], "notes": 0},
+  {"name": "link kept with its address", "html": "<p><a href=\"mailto:a@b.it\">posta</a> <a href=\"altra.html\">pagina</a></p>", "markdown": "[posta](mailto:a@b.it) [pagina](altra.html)", "assets": [], "notes": 0},
+  {"name": "link that loses its address", "html": "<p><a href=\"data:text/html,x\">solo testo</a></p>", "markdown": "solo testo", "assets": [], "notes": 1},
+  {"name": "references shown by the page", "html": "<p>&amp;lt;b&amp;gt; &amp;#60; &amp;#x3C; AT&amp;T a &amp; b; &amp;;</p>", "markdown": "\\&lt;b\\&gt; \\&#60; \\&#x3C; AT&T a & b; &;"}
 ]

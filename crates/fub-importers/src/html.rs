@@ -208,14 +208,34 @@ fn suggested_name(url: &str) -> String {
     }
 }
 
+/// Vero se ciò che segue una `&` la fa leggere come riferimento a carattere:
+/// `#` e cifre, `#x` e cifre esadecimali, o un nome, chiusi da `;`.
+fn starts_reference(rest: &str) -> bool {
+    let Some(end) = rest.bytes().take(33).position(|b| b == b';') else {
+        return false;
+    };
+    let body = &rest.as_bytes()[..end];
+    let all = |digits: &[u8], ok: fn(&u8) -> bool| !digits.is_empty() && digits.iter().all(ok);
+    match body {
+        [b'#', b'x' | b'X', hex @ ..] => all(hex, u8::is_ascii_hexdigit),
+        [b'#', digits @ ..] => all(digits, u8::is_ascii_digit),
+        [first, ..] => first.is_ascii_alphabetic() && all(body, u8::is_ascii_alphanumeric),
+        [] => false,
+    }
+}
+
+/// Una pagina che mostra `&lt;b&gt;` porta qui quel testo già sciolto: senza
+/// la barra davanti alla `&` il Markdown lo leggerebbe `<b>`. Una `&` che non
+/// comincia un riferimento a carattere resta com'è.
 fn esc_text(s: &str) -> String {
     // Escape Markdown (`\*_`[`) + `<` come sequenza `&lt;` senza scriverla
     // come literal contabile dal presidio `one_escape_table` (che cerca
     // entità nel codice di produzione): la sequenza è costruita per char.
     let lt: String = ['&', 'l', 't', ';'].iter().collect();
     let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
+    for (at, c) in s.char_indices() {
         match c {
+            '&' if starts_reference(&s[at + 1..]) => out.push_str("\\&"),
             '\\' => out.push_str("\\\\"),
             '*' => out.push_str("\\*"),
             '_' => out.push_str("\\_"),
@@ -719,8 +739,8 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                             link_stack.push(Some(dest));
                         } else {
                             link_stack.push(None);
+                            notes.push(ClipNote::said("info", "a", LINK_KEPT_AS_TEXT, Vec::new()));
                         }
-                        notes.push(ClipNote::said("info", "a", LINK_KEPT_AS_TEXT, Vec::new()));
                     } else {
                         link_stack.push(None);
                     }
@@ -737,8 +757,8 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                         }
                     }
                 } else {
-                    let src = attr(&attrs, "src").unwrap_or("");
-                    let decoded_src = attr_text(src);
+                    let src = browser_href(attr(&attrs, "src").unwrap_or(""));
+                    let decoded_src = attr_text(&src);
                     let cleaned = attr_text(attr(&attrs, "alt").unwrap_or(""))
                         .split_ascii_whitespace()
                         .collect::<Vec<_>>()
@@ -753,7 +773,7 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                         let short: String = alt.chars().take(120).collect();
                         state.inline(
                             &mut out,
-                            format!("![{}]({})", esc_text(&short), md_url(src)),
+                            format!("![{}]({})", esc_text(&short), md_url(&src)),
                         );
                     } else if !src.is_empty() {
                         notes.push(ClipNote::said("info", "img", IMAGE_KEPT_AS_ALT, Vec::new()));
@@ -1096,6 +1116,10 @@ mod tests {
             absent: Vec<String>,
             #[serde(default)]
             markdown: Option<String>,
+            #[serde(default)]
+            assets: Option<Vec<String>>,
+            #[serde(default)]
+            notes: Option<usize>,
         }
         let raw = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -1103,7 +1127,14 @@ mod tests {
         ));
         let cases: Vec<Case> = serde_json::from_str(raw).expect("fixture JSON valido");
         for case in cases {
-            let (md, _, _) = html_to_markdown(&case.html, &ClipOptions::default());
+            let (md, assets, notes) = html_to_markdown(&case.html, &ClipOptions::default());
+            if let Some(expected) = &case.assets {
+                let found: Vec<&str> = assets.iter().map(|a| a.orig_url.as_str()).collect();
+                assert_eq!(&found, expected, "caso `{}`: indirizzi", case.name);
+            }
+            if let Some(expected) = case.notes {
+                assert_eq!(notes.len(), expected, "caso `{}`: avvisi", case.name);
+            }
             for expected in &case.contains {
                 assert!(
                     md.contains(expected),
