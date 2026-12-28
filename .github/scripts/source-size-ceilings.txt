@@ -43,7 +43,7 @@
 1634 crates/fub-abi/src/command.rs
 1928 crates/fub-abi/src/grid_bytes.rs
 1677 crates/fub-abi/tests/wit_additivity.rs
-1598 crates/fub-app/src/resources.rs
+1568 crates/fub-app/src/resources.rs
 1599 crates/fub-app/tests/ts_mirror_app.rs
 1551 crates/fub-canvas-core/src/ink.rs
 1554 crates/fub-canvas-core/src/ops.rs
