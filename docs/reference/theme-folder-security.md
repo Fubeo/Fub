@@ -116,7 +116,8 @@ toglie il vecchio prima: la copia nuova si verifica accanto, il vecchio si
 sposta da parte (una voce `.tmp-old-` che la scansione salta), il nuovo prende
 il suo nome, e solo allora il vecchio si cancella. Se il vecchio non si lascia
 cancellare lo dice il log (`fub.host`), cambia nome in `.tmp-drop-` e lo
-spazza l'installazione successiva. Se il nuovo non entra il vecchio torna, e
+spazza l'installazione successiva, insieme alle copie a metà (`.tmp-<pid>-…`)
+che un arresto ha lasciato da più di un giorno. Se il nuovo non entra il vecchio torna, e
 l'esito è `failed` col perché del disco (`full`, `denied`, `other`);
 `replace_failed` resta per il caso in cui il vecchio non riesce a tornare, e
 il suo campo `kept` dice sotto quale nome `.tmp-old-` è rimasto nella

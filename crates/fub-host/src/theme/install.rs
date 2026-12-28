@@ -62,7 +62,7 @@ fn install_theme_internal(
     after_absent_check();
 
     let result = (|| {
-        copy_tree(&source_root, &staging, &source_root)?;
+        let copied = copy_tree_digest(&source_root, &staging)?;
         // Il manifest già letto è quello che la copia ha portato: la forma si
         // convalida di nuovo **dentro** la staging, così la pubblicazione
         // dichiara ciò che ha davvero copiato.
@@ -74,7 +74,7 @@ fn install_theme_internal(
             )));
         }
         if let Some((_, _, expected_digest, provenance)) = checked {
-            if theme_tree_digest(&staging)? != expected_digest {
+            if copied != expected_digest {
                 return Err(ThemeError::Malformed(
                     "staged theme digest differs from signed catalog".into(),
                 ));
@@ -251,8 +251,27 @@ pub(super) fn reject_catalog_state(root: &Utf8Path) -> Result<(), ThemeError> {
 /// vecchio, e all'avvio torna al suo posto ([`restore_set_aside`]).
 pub(super) const DROP_PREFIX: &str = ".tmp-drop-";
 
+/// Dopo quanto una copia a metà si può togliere: quella di un altro processo di
+/// Fub ancora al lavoro è più giovane.
+const LEFTOVER_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// `true` se `name`, `<pid>-<momento>`, è una copia cominciata da più di
+/// [`LEFTOVER_AGE`]. Un nome di un'altra forma non è nostro e resta.
+fn is_leftover(name: &str) -> bool {
+    let Some((pid, stamp)) = name.split_once('-') else {
+        return false;
+    };
+    let (Ok(_), Ok(stamp)) = (pid.parse::<u32>(), stamp.parse::<u128>()) else {
+        return false;
+    };
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .is_ok_and(|now| now.as_nanos().saturating_sub(stamp) > LEFTOVER_AGE.as_nanos())
+}
+
 /// Toglie i temi sostituiti rimasti da un'installazione precedente
-/// ([`DROP_PREFIX`]), cartelle o file; un link si toglie come link, senza
+/// ([`DROP_PREFIX`]) e le copie che un arresto ha lasciato a metà
+/// ([`is_leftover`]), cartelle o file; un link si toglie come link, senza
 /// seguirlo. Un guasto si scrive nel log e non ferma l'installazione.
 pub(super) fn sweep_dropped(themes_root: &files::ThemesRoot) {
     let Ok(entries) = themes_root.dir.entries() else {
@@ -260,13 +279,14 @@ pub(super) fn sweep_dropped(themes_root: &files::ThemesRoot) {
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with(DROP_PREFIX) {
+        let halfway = name.strip_prefix(STAGING_PREFIX).is_some_and(is_leftover);
+        if !halfway && !name.starts_with(DROP_PREFIX) {
             continue;
         }
         if let Err(error) = remove_entry(themes_root, &name) {
             tracing::warn!(
                 target: "fub.host",
-                "{}: a replaced theme could not be removed: {error}",
+                "{}: a leftover theme copy could not be removed: {error}",
                 themes_root.path.join(&name)
             );
         }
@@ -496,10 +516,11 @@ pub fn update_theme(
         .map_err(|e| ThemeError::Io(e.to_string()))?
         .as_nanos();
     let generation = format!("{}-{stamp}", std::process::id());
+    let previous_generation = old.generation.clone();
     let staged = versions.join(&generation);
     std::fs::create_dir(&staged).map_err(|e| ThemeError::Io(format!("{staged}: {e}")))?;
     let result = (|| {
-        copy_tree(&source_root, &staged, &source_root)?;
+        let copied = copy_tree_digest(&source_root, &staged)?;
         let staged_theme = ThemeBundle::load(&staged)?;
         if staged_theme.manifest.id != expected_id
             || staged_theme.manifest.version != expected_version
@@ -508,7 +529,7 @@ pub fn update_theme(
                 "staged theme identity changed during copy".into(),
             ));
         }
-        if theme_tree_digest(&staged)? != expected_digest {
+        if copied != expected_digest {
             return Err(ThemeError::Malformed(
                 "staged theme digest differs from signed catalog".into(),
             ));
@@ -530,10 +551,43 @@ pub fn update_theme(
             previous_pointer.as_ref(),
         )
     })();
-    if result.is_err() {
-        let _ = std::fs::remove_dir_all(&staged);
+    match result {
+        Ok(()) => {
+            prune_generations(&versions, &[&generation, &previous_generation]);
+            Ok(staged)
+        }
+        Err(error) => {
+            let _ = std::fs::remove_dir_all(&staged);
+            Err(error)
+        }
     }
-    result.map(|()| staged)
+}
+
+/// Toglie da `.generations` le versioni che il puntatore non nomina più: restano
+/// quella in uso e la precedente (`kept`). Una più giovane di [`LEFTOVER_AGE`]
+/// aspetta il prossimo aggiornamento: può essere la copia di un altro processo,
+/// o la versione che una finestra aperta sta ancora leggendo. Un guasto si
+/// scrive nel log: l'aggiornamento è già riuscito.
+fn prune_generations(versions: &Utf8Path, kept: &[&str]) {
+    let Ok(entries) = std::fs::read_dir(versions) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if !is_dir || kept.contains(&name.as_str()) || !is_leftover(&name) {
+            continue;
+        }
+        if let Err(error) = std::fs::remove_dir_all(entry.path()) {
+            tracing::warn!(
+                target: "fub.host",
+                "{}: an old theme version could not be removed: {error}",
+                versions.join(&name)
+            );
+        }
+    }
 }
 
 pub fn theme_catalog_provenance(
@@ -680,62 +734,6 @@ pub fn uninstall_theme(config_dir: &Utf8Path, id: &str) -> Result<(), ThemeError
         .remove_dir_all(id)
         .map_err(|error| ThemeError::Io(format!("{}: {error}", themes_dir.join(id))))?;
     discard_set_aside(&root, id);
-    Ok(())
-}
-
-/// Copia l'albero di `source` dentro `dest`, rifiutando un file che esce
-/// dall'albero (traversal) o un link simbolico (che è un traversal in potenza:
-/// la sua destinazione può stare ovunque, e il rifiuto è il solo presidio che
-/// non dipenda da chi l'ha creato).
-///
-/// Il confronto è sui path **canonici**: la radice è già `canonicalize()`
-/// (nessun `..` può uscire, perché il sistema le ha risolte tutte), e ogni
-/// file è ri-canonicalizzato e controllato che stia **dentro** la radice. Un
-/// link simbolico che punta dentro sarebbe fermato da questa stessa regola (il
-/// suo path canonico sta dentro), ma un link è comunque rifiutato per nome:
-/// il contenuto di un tema deve essere **files**, non riferimenti a file.
-fn copy_tree(
-    source_root: &Utf8Path,
-    dest_root: &Utf8Path,
-    root: &Utf8Path,
-) -> Result<(), ThemeError> {
-    let entries =
-        std::fs::read_dir(root).map_err(|and| ThemeError::Io(format!("{}: {and}", root)))?;
-    for entry in entries {
-        let entry = entry.map_err(|and| ThemeError::Io(format!("{}: {and}", root)))?;
-        let file_type = entry
-            .file_type()
-            .map_err(|and| ThemeError::Io(format!("{}: {and}", root)))?;
-        if file_type.is_symlink() {
-            return Err(ThemeError::Traversal {
-                id: "(install)".into(),
-                path: entry.path().to_string_lossy().into_owned(),
-            });
-        }
-        if !file_type.is_dir() && !file_type.is_file() {
-            return Err(ThemeError::Malformed(format!(
-                "theme asset `{}` is not a regular file",
-                entry.path().to_string_lossy()
-            )));
-        }
-        let from = Utf8PathBuf::from_path_buf(entry.path())
-            .map_err(|and| ThemeError::Io(format!("non-UTF-8 path: {}", and.display())))?;
-        let rel = from
-            .strip_prefix(source_root)
-            .expect("ogni voce sta dentro la radice che la enumera");
-        let to = dest_root.join(rel);
-        if file_type.is_dir() {
-            std::fs::create_dir(&to).map_err(|and| ThemeError::disk(&to, and))?;
-            copy_tree(source_root, dest_root, &from)?;
-            continue;
-        }
-        let bytes = read_theme_bytes(&from, source_root, "(install)", MAX_THEME_ASSET_BYTES, true)?
-            .ok_or_else(|| ThemeError::Malformed(format!("missing theme asset `{from}`")))?;
-        let mut destination = create_nofollow(&to).map_err(|and| ThemeError::disk(&to, and))?;
-        destination
-            .write_all(&bytes)
-            .map_err(|and| ThemeError::disk(&to, and))?;
-    }
     Ok(())
 }
 
@@ -1013,5 +1011,75 @@ mod folder_swap_tests {
         restore_set_aside(&config);
 
         assert!(themes_entries(&config).is_empty());
+    }
+
+    /// Una copia rimasta a metà per un arresto se ne va con l'installazione
+    /// dopo. Quella di un processo ancora al lavoro è giovane, e resta.
+    #[test]
+    fn a_copy_left_halfway_is_swept_once_it_is_old() {
+        let config_dir = tempfile::tempdir().unwrap();
+        let config = Utf8PathBuf::from_path_buf(config_dir.path().to_path_buf()).unwrap();
+        let themes = crate::config::themes_dir(&config);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let young = format!(".tmp-7-{now}");
+        for name in [".tmp-7-1", young.as_str(), ".tmp-altro"] {
+            std::fs::create_dir_all(themes.join(name)).unwrap();
+        }
+        let (_dir, root) = folder("0.3.2", ".surface {}\n");
+        install_checked(&config, &root, false);
+        assert_eq!(
+            themes_entries(&config),
+            vec![young, ".tmp-altro".to_string(), "acme.carta".to_string()]
+        );
+    }
+
+    /// Dopo un aggiornamento restano la versione in uso e la precedente.
+    #[test]
+    fn an_update_removes_the_versions_nobody_points_to() {
+        let config_dir = tempfile::tempdir().unwrap();
+        let config = Utf8PathBuf::from_path_buf(config_dir.path().to_path_buf()).unwrap();
+        let (_dir, first) = folder("0.3.1", ".surface {}\n");
+        install_theme(&config, &first).unwrap();
+        let versions = crate::config::themes_dir(&config).join("acme.carta/.generations");
+        let update = |version: &str, catalog: &str| {
+            let (_dir, root) = folder(version, ".surface {}\n");
+            update_theme(
+                &config,
+                &root,
+                "acme.carta",
+                version,
+                &theme_tree_digest(&root).unwrap(),
+                serde_json::json!({ "generation": catalog }),
+            )
+            .unwrap()
+        };
+        let second = update("0.3.2", "1");
+        for name in ["7-1", "7-2", "altro"] {
+            std::fs::create_dir(versions.join(name)).unwrap();
+        }
+        let third = update("0.3.3", "2");
+        let mut left: Vec<_> = std::fs::read_dir(&versions)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        let mut expected = vec![
+            second.file_name().unwrap().to_string(),
+            third.file_name().unwrap().to_string(),
+            "altro".to_string(),
+        ];
+        expected.sort();
+        assert_eq!(left, expected);
+
+        // Una versione nominata dal puntatore resta anche se è vecchia.
+        for name in ["7-1", "7-2"] {
+            std::fs::create_dir(versions.join(name)).unwrap();
+        }
+        prune_generations(&versions, &["7-2"]);
+        assert!(!versions.join("7-1").exists());
+        assert!(versions.join("7-2").exists());
     }
 }
