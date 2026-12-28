@@ -59,11 +59,9 @@ sha256 = "sha256:654e1a76626405a7224ac0650efeff75513bc1078d088e38e2f0d89273e763b
 path = "patches/0015-stili-delle-tabelle.patch"
 sha256 = "sha256:6c6bff70d09aab676939413625b172b6d6ef4f56dcf800928b18bdbb1cc7e797"
 
-
 [[patch]]
 path = "patches/0016-un-colore-di-altro-tipo.patch"
 sha256 = "sha256:e503f31e0b359c92513e5b08e5f721cb43a342001e1fb82669480912ef847d88"
-
 
 [[patch]]
 path = "patches/0017-valori-che-il-motore-non-sa-calcolare.patch"

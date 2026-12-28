@@ -169,7 +169,7 @@ describe("bloccare e nascondere", () => {
     expect(["oa", "og", "ob"].map((key) => index.get(key)?.key ?? null)).toEqual(["oa", "og", "ob"]);
     // Un oggetto bloccato senza id in un gruppo bloccato: l'id lo riceve dopo lo sblocco del gruppo.
     const nameless = open(doc(`${LAYER}<g id="og" fub:locked="true">${RECT("ob", "#000000", ' fub:locked="true"').replace(' id="ob"', "")}</g></g>`));
-    const both = flagOps(nameless.engine.model!, flagged(nameless.engine.model!, null, "locked"), "locked", false, ids(nameless));
+    const both = flagOps(flagged(nameless.engine.model!, null, "locked"), "locked", false, ids(nameless));
     applied(nameless, both.ops);
     expect(nameless.engine.text).not.toContain("fub:locked");
     // Dentro il gruppo isolato, solo lì.
