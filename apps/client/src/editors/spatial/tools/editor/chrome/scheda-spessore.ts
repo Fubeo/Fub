@@ -33,6 +33,8 @@ export interface WidthCardOptions {
   readonly onWidthChange: (nextPx: number) => void;
   readonly onUnitChange: (nextUnit: WidthUnit) => void;
   readonly onMineChange: (nextMine: readonly number[]) => void;
+  /// La scheda si è chiusa, da sé o da chi l'ha aperta.
+  readonly onClose?: () => void;
   readonly lifetime?: Lifetime;
 }
 
@@ -234,6 +236,7 @@ export function openWidthCard(opts: WidthCardOptions): WidthCardHandle {
     label: t("draw.cornice.opts.width"),
     className: "draw-spessore-foglio",
     lifetime: life,
+    onClose: () => opts.onClose?.(),
     // Entra come `svzWPop` (svg-v27.js 645): da 6 px più in basso e trasparente, in
     // 150 ms lungo la curva di `tween` del prototipo (core.js 38).
     motion: { from: { opacity: 0, y: 6 }, duration: 150, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" },

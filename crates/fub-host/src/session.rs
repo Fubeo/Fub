@@ -43,7 +43,7 @@ use std::sync::{Arc, Mutex};
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{
     CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    InvokeMode, ParamKind, ParamSpec,
+    InvokeMode, ParamKind, ParamSpec, UndoStep,
 };
 use fub_abi::edit::{Revision, WriteBase};
 use fub_abi::format::DocumentFormat;
@@ -410,6 +410,9 @@ impl Host {
         self.machine = with_the_schema(machine);
         self.vaults = vaults;
         self.view_states = view_states;
+        // Prima che qualcuno elenchi o legga un tema: uno rimasto da parte a
+        // metà di una sostituzione torna al suo posto.
+        crate::theme::restore_set_aside(dir);
         self.config_dir = Some(dir.to_owned());
         self
     }
@@ -904,3 +907,6 @@ mod command_titles_tests;
 
 #[cfg(test)]
 mod user_value_refusal_tests;
+
+#[cfg(test)]
+mod local_keys_turn_tests;

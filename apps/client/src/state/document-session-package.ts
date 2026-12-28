@@ -128,9 +128,12 @@ interface Source {
   readonly draft: boolean;
   /** C'è una bozza di un'altra revisione, che resta da parte. */
   readonly aside?: true;
-  /** La bozza è sotto un nome di prima. */
+  /** La bozza è sotto un nome di prima, o di una base di prima: si rifà. */
   readonly elsewhere?: true;
 }
+
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
+  a.byteLength === b.byteLength && a.every((byte, i) => byte === b[i]);
 
 /** Quante volte di fila un motore appena riaperto può cadere, prima di fermarsi e dirlo. */
 const MAX_FALLS = 3;
@@ -141,7 +144,7 @@ export type PackageNotice =
   | "recovered"
   /** Il motore è caduto e il documento si è riaperto dall'ultima copia. */
   | "crashed"
-  /** Una bozza di una revisione che il disco non ha più resta da parte. */
+  /** Di un documento che non si scrive, una bozza di un'altra revisione resta da parte. */
   | "draft-kept";
 
 export type PackageSessionEvent =
@@ -263,6 +266,8 @@ class PackageSession<E extends PackageEngine> {
   #draftTimer: unknown = undefined;
   #writing: Promise<void> | null = null;
   #holders = 0;
+  /** La base di prima di «Tieni la mia», finché la bozza non è rifatta o il file scritto. */
+  #chosenOver: string | null = null;
   #closing: Promise<void> | null = null;
   #closed = false;
   /**
@@ -497,6 +502,19 @@ class PackageSession<E extends PackageEngine> {
     // Di un'altra revisione vale solo quella che si stava scrivendo qui.
     if (draft && (draft.base === read.revision || (draft.base === base && this.#state.dirty))) {
       return { bytes: draft.bytes, base: draft.base, dirty: true, kept: base !== null && draft.base === base && kept?.draft ? kept : null, draft: true };
+    }
+    // «Tieni la mia» ha cambiato la base e la bozza è ancora di quella di prima:
+    // è lo stesso lavoro, e la scelta vale. Va riscritta sulla base di adesso.
+    if (draft && base !== null && this.#state.dirty && draft.base === this.#chosenOver) {
+      return { bytes: draft.bytes, base, dirty: true, kept: null, draft: true, elsewhere: true };
+    }
+    if (draft && base === null && read.meta.readonly == null) {
+      // Il file è cambiato a documento chiuso: il lavoro rimasto si riapre sulla
+      // sua base, e il primo salvataggio trova il conflitto. Se il file ha già
+      // quei byte era salvato, e la bozza si toglie.
+      if (!sameBytes(draft.bytes, read.bytes)) return { bytes: draft.bytes, base: draft.base, dirty: true, kept: null, draft: true };
+      this.#dropDraft();
+      return { bytes: read.bytes, base: read.revision, dirty: false, kept: null, draft: false };
     }
     if (base !== null && this.#state.dirty) {
       for (const name of [...this.#leftDrafts].reverse()) {
@@ -769,7 +787,7 @@ class PackageSession<E extends PackageEngine> {
 
   async #write(): Promise<void> {
     const base = this.#base;
-    if (!this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone || this.deleting || this.#error !== null) return;
+    if (this.#closed || !this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone || this.deleting || this.#error !== null) return;
     const generation = this.#generation;
     const edits = this.#edits;
     this.#state.result = "in_corso";
@@ -795,6 +813,7 @@ class PackageSession<E extends PackageEngine> {
       );
       if (generation !== this.#generation) return;
       this.#base = written.revision;
+      this.#chosenOver = null;
       this.#fileCopy = copy ?? null;
       this.#conflict = null;
       this.#state.result = "ok";
@@ -808,7 +827,7 @@ class PackageSession<E extends PackageEngine> {
         // e un'apertura la metterebbe da parte: si rifà su questa.
         this.#drafted = -1;
         this.#draftCopy = null;
-        this.#armDraft();
+        if (!this.#closed) this.#armDraft();
       }
       this.#changed();
       this.#emit({ kind: "saved", id: this.id });
@@ -852,7 +871,10 @@ class PackageSession<E extends PackageEngine> {
         // Un salvataggio arrivato intanto ha cambiato la base: questa bozza è
         // già della revisione di prima, e si rifà.
         if (generation === this.#generation && base !== this.#base) return await write();
-        if (generation === this.#generation) this.#draftCopy = out.copy ?? null;
+        if (generation === this.#generation) {
+          this.#draftCopy = out.copy ?? null;
+          this.#chosenOver = null;
+        }
         this.#draftNet("draft-restored");
       } catch (error) {
         if (!this.#lost) this.#draftNet("draft-blind", error);
@@ -924,7 +946,8 @@ class PackageSession<E extends PackageEngine> {
       }
       this.#drafted = -1;
       this.#draftCopy = null;
-      if (id === this.id || !this.#deps.taken(id)) {
+      // Chiusa questa sessione, quel nome può averlo già un'altra, con la sua bozza.
+      if ((id === this.id && !this.#closed) || !this.#deps.taken(id)) {
         try {
           await this.#deps.port.discardDraft(id, this.vault);
         } catch {
@@ -1036,7 +1059,13 @@ class PackageSession<E extends PackageEngine> {
     if (this.#closed || this.#state.result !== "conflitto") return { kind: "none" };
     if (choice === "mine") {
       // La scelta è scrivere sopra il disco che il conflitto ha visto.
-      if (this.#conflict !== null) this.#base = this.#conflict;
+      // La bozza è della revisione di prima: se non si salva si rifà su questa.
+      if (this.#conflict !== null) {
+        this.#chosenOver = this.#base;
+        this.#base = this.#conflict;
+        this.#drafted = -1;
+        this.#draftCopy = null;
+      }
       this.#state.result = "ok";
       await this.#save();
       return { kind: "kept" };
@@ -1079,8 +1108,9 @@ class PackageSession<E extends PackageEngine> {
     if (dirty && !own) this.#state.result = "fallito";
     this.#tell({ kind: "gone" });
     this.#changed();
-    if (own || drafted || !dirty) return { kind: "removed", dirty };
-    return this.#lastDraft().then((whole) => ({ kind: "removed", dirty, ...(whole ? {} : { lost: true }) }));
+    if (own || !dirty) return { kind: "removed", dirty };
+    if (drafted) return { kind: "removed", dirty, package: true };
+    return this.#lastDraft().then((whole) => ({ kind: "removed", dirty, package: true, ...(whole ? {} : { lost: true }) }));
   }
 
   /// La bozza del file sparito, coi comandi già dati: `true` se ha tutto. Dopo un
@@ -1163,9 +1193,12 @@ class PackageSession<E extends PackageEngine> {
   /// l'esito, che può ancora ridarle il lavoro da salvare.
   #leave(): void {
     if (this.#holders > 0 || this.#closing || this.#closed || this.deleting) return;
+    const edits = this.#edits;
     this.#closing = this.#settle().then(() => {
       this.#closing = null;
       if (this.#holders > 0 || this.#closed || this.deleting) return;
+      // Riaperta, scritta e lasciata mentre si chiudeva: anche quelle parole si salvano.
+      if (this.#edits !== edits && this.#state.dirty && this.#drafted !== this.#edits) return this.#leave();
       this.close();
       this.#onClosed();
     });
@@ -1199,6 +1232,23 @@ class PackageSession<E extends PackageEngine> {
     this.#listeners.clear();
     this.engine.dispose();
     void this.#deps.port.documentClosed(this.open, this.vault).catch(() => {});
+  }
+}
+
+/** Scrive un documento nuovo sotto una chiave sua, senza aprirne la sessione: un nome già preso si rifiuta. */
+export async function createPackage(
+  port: Pick<PackageSessionPort, "writePackage" | "documentClosed">,
+  id: string,
+  bytes: Uint8Array,
+  vault: string | null | undefined,
+  openKey: () => string = newOpenKey,
+): Promise<void> {
+  const open = openKey();
+  try {
+    await port.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open, create: true }, bytes);
+  } finally {
+    // Nessuna sessione la chiuderà: l'host terrebbe quel documento come aperto.
+    await port.documentClosed(open, vault).catch(() => {});
   }
 }
 
@@ -1260,9 +1310,7 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
 
   /** Un documento nuovo del vault coi byte di un pacchetto (la copia `.docx` di un formato di prima), sotto una chiave sua. */
   async createCopy(id: string, bytes: Uint8Array): Promise<void> {
-    const vault = this.#deps.vault();
-    const open = (this.#deps.openKey ?? newOpenKey)();
-    await this.#deps.port.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open, create: true }, bytes);
+    await createPackage(this.#deps.port, id, bytes, this.#deps.vault(), this.#deps.openKey);
   }
 
   has(id: string): boolean {

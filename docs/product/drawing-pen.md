@@ -111,7 +111,8 @@ nessun punto, lo dice e non scrive.
 ## Ripennare e levigare
 
 Con dei tratti scelti, cambiare penna, misura, colore o opacità nella riga
-delle opzioni li ridisegna dai loro campioni. Dal menu col tasto destro, in
+delle opzioni li ridisegna dai loro campioni; l'opacità della scheda del
+colore è la stessa della riga. Dal menu col tasto destro, in
 **Tracciato**, ci sono anche:
 
 - **«Ripenna con la Penna di adesso»**: i tratti scelti prendono penna e

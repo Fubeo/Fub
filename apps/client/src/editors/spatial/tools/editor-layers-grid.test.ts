@@ -104,6 +104,19 @@ describe("i livelli, nel Completo", () => {
     expect(banco.changes).toEqual([]);
   });
 
+  it("la riga di un sottolivello rende corrente il livello che lo contiene, e dice quello", () => {
+    const NESTED = doc(`<g id="l1" fub:layer="Sfondo"><g id="l3" fub:layer="Dettagli"><rect id="${A}" width="5" height="5"/></g></g><g id="l2" fub:layer="Note"><rect id="${B}" width="5" height="5"/></g>`);
+    mount(NESTED, { workspace: "full" });
+    banco.editor.select([A]);
+    choose("Individua oggetto");
+    banco.editor.select([B]);
+    expect(shownName()).toBe("Note");
+    const row = banco.host.querySelector<HTMLElement>('.draw-objects [data-key="l3"] .draw-object-label')!;
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(shownName()).toBe("Sfondo");
+    expect(spoken()).toBe("Si disegna in «Sfondo».");
+  });
+
   it("il livello corrente è del disegno: due editor lo condividono, e resta dopo il rimontaggio e la rilettura", () => {
     // La cella del disegno, come la dà la sessione del documento (`livello-corrente.ts`).
     const cella = cellaLivello();

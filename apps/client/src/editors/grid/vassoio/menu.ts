@@ -18,7 +18,7 @@ import { contextEntries } from "../comandi/context";
 import { t as ribbonT, type RibbonKey } from "../comandi/strings";
 import type { MenuEntry } from "../comandi/tabs/base";
 import { commentPop } from "./pop-commento";
-import { openTrayPop } from "./pop-comune";
+import { bare, openTrayPop } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { plural, t } from "./strings-menu";
 
@@ -32,8 +32,6 @@ interface Spec {
   /** Il gesto, quando non è dare il comando: aprire il commento. */
   readonly run?: () => void;
 }
-
-const bare = (reason: string): string => reason.replace(/[.。]\s*$/, "");
 
 /** Quante righe e colonne tocca la selezione del motore. */
 function spans(ctx: TrayContext): { readonly rows: number; readonly columns: number } {

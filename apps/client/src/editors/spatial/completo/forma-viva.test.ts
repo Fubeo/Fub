@@ -10,7 +10,7 @@ import { openLifetime } from "../../../ui/lifetime";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { SessioneMotore } from "../motore/sessione";
 import { t } from "../strings";
-import { formaDa, righeForma, type FormaViva, type Lunghezza } from "./forma-viva";
+import { chiediAngoli, formaDa, righeForma, type FormaViva, type Lunghezza } from "./forma-viva";
 import { apri } from "./index";
 import { indiceDi } from "./indice";
 import indiceGenerato from "./indice.generated.json";
@@ -213,6 +213,19 @@ describe("nel Completo", () => {
     await Promise.resolve();
     expect(document.querySelector(".draw-shape-corners-dialog")).toBeNull();
     expect(mandati()).toHaveLength(0);
+  });
+
+  it("Angoli… con un raggio che non si legge non chiude con OK, e porta al campo", async () => {
+    const scelta = chiediAngoli(formaDa({ liveShape: { shape: null, corners: { ...ANGOLI, radius: 0 } } })!.angoli!, PX, openLifetime());
+    const finestra = document.querySelector<HTMLElement>(".draw-shape-corners-dialog")!;
+    const raggio = finestra.querySelector<HTMLInputElement>(".kit-number-input")!;
+    scrivi(raggio, "abc");
+    bottone(finestra, t("draw.forma.finestra.ok")).click();
+    expect(document.querySelector(".draw-shape-corners-dialog")).not.toBeNull();
+    expect(document.activeElement).toBe(raggio);
+    scrivi(raggio, "6");
+    bottone(finestra, t("draw.forma.finestra.ok")).click();
+    expect(await scelta).toEqual({ tipo: "round", raggio: 6 });
   });
 
   it("Angoli… senza un tracciato con angoli lo dice e non apre niente", async () => {

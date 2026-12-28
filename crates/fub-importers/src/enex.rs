@@ -525,3 +525,25 @@ impl ImportProvider for EnexImport {
         Ok(report)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_enex;
+
+    /// Le cose da fare di una nota tengono la spunta, e la tabella resta tale.
+    #[test]
+    fn check_boxes_and_tables_reach_the_note() {
+        let enex = concat!(
+            "<en-export><note><title>Spesa</title><content><![CDATA[<en-note>",
+            "<div><en-todo checked=\"true\"/>pane</div><div><en-todo/>latte</div>",
+            "<table><tr><td><div>a</div></td><td><div>b</div></td></tr></table>",
+            "</en-note>]]></content></note></en-export>"
+        );
+        let notes = parse_enex(enex, "spesa.enex").expect("ENEX valido");
+        let body = notes[0].markdown.rsplit("---\n\n").next().unwrap_or("");
+        assert_eq!(
+            body,
+            "- [x] pane\n\n- [ ] latte\n\n| a | b |\n| --- | --- |"
+        );
+    }
+}

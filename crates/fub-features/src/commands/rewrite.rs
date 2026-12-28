@@ -175,7 +175,15 @@ pub(super) fn vault_replace(
     let explicit = args.documents("docs");
     let named = explicit.is_some();
     let targets = match explicit {
-        Some(docs) => docs,
+        // Una nota nominata due volte è una nota sola: la seconda modifica
+        // troverebbe il testo già cambiato dalla prima, e il conto
+        // raddoppierebbe.
+        Some(docs) => {
+            let mut seen = std::collections::HashSet::new();
+            docs.into_iter()
+                .filter(|doc| seen.insert(doc.clone()))
+                .collect()
+        }
         None => host.list_documents(None)?.items,
     };
 
@@ -193,19 +201,29 @@ pub(super) fn vault_replace(
             }
             continue;
         }
-        if occurrences(&host.read_document(&doc)?, find, whole_word).is_empty() {
-            continue;
-        }
         // La revisione prima del testo su cui si contano gli edit, che per
         // questo si rilegge: nell'ordine inverso una nota cambiata fra le due
         // domande passerebbe il controllo coi punti del testo vecchio. Si
         // chiede solo per le note che hanno l'ago: sono poche, e la scansione
         // del vault resta di una lettura per nota.
-        let revision = host.document_revision(&doc)?;
-        let spans = occurrences(&host.read_document(&doc)?, find, whole_word);
-        if spans.is_empty() {
-            continue;
-        }
+        let look = || -> Result<Option<(Revision, Vec<Span>)>, PluginError> {
+            if occurrences(&host.read_document(&doc)?, find, whole_word).is_empty() {
+                return Ok(None);
+            }
+            let revision = host.document_revision(&doc)?;
+            let spans = occurrences(&host.read_document(&doc)?, find, whole_word);
+            Ok((!spans.is_empty()).then_some((revision, spans)))
+        };
+        // Una nota che non si legge si nomina fra le saltate: le altre non
+        // c'entrano, e il rifiuto di una non le ferma.
+        let (revision, spans) = match look() {
+            Ok(Some(found)) => found,
+            Ok(None) => continue,
+            Err(error) => {
+                skipped.push(Failure::of(doc, error));
+                continue;
+            }
+        };
         counts.push(spans.len());
         let edits = spans
             .into_iter()

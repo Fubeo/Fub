@@ -5,6 +5,7 @@ import {
   missingThemeRoles,
   sanitizeThemeCss,
   sanitizeUserCss,
+  themeAssetReferences,
   themeCssViolations,
   unknownThemeHooks,
   type ThemeCssPolicy,
@@ -150,6 +151,26 @@ describe("image-set URL guarding", () => {
   });
 });
 
+describe("gli indirizzi si leggono come li legge il browser", () => {
+  const ns = "theme://acme.paper/";
+  const found = (value: string) =>
+    themeCssViolations(`.brand { background: ${value}; }`, { assetNamespace: ns, allowedHooks: ["brand"] }).map(({ code }) => code);
+
+  it("un commento non nasconde un indirizzo", () => {
+    expect(found(`url( /*), url(https://x.test/a.png), url( */${ns}a.png)`)).toContain("remote-url");
+    expect(found(`url( ${ns}a.png /*), url(https://x.test/a.png) */ )`)).toContain("remote-url");
+    expect(found(`url (${ns}a.png url(https://x.test/a.png))`)).toContain("remote-url");
+    expect(found(`url( ${ns}a.png /*), expression(1), url( */${ns}a.png)`)).toContain("disallowed-value");
+  });
+
+  it("un commento fra gli indirizzi si ammette, e il posto resta giusto", () => {
+    const css = `.brand { background: /* prima */ url("${ns}a.png") /* x */ no-repeat; }`;
+    expect(found(`url("${ns}a.png") /* url(https://x.test) */ no-repeat`)).toEqual([]);
+    const [url] = themeAssetReferences(css);
+    expect(css.slice(url!.start, url!.end)).toBe(`${ns}a.png`);
+  });
+});
+
 describe("allowlist CSS", () => {
   it("applica il default-deny anche a funzioni annidate", () => {
     const css = `:root { --text: #fff; --bg: #000; } .brand {
@@ -284,6 +305,50 @@ describe("il gate del contenuto", () => {
       const found = codes(css);
       expect(found, css).toHaveLength(1);
       expect(found[0]!.detail).toContain(".rich-page");
+    }
+  });
+
+  it("un attributo, un fratello o una parentesi in un commento non aprono il contenuto", () => {
+    for (const css of [
+      '[class~="rich-para"] { color: red; }',
+      "[class=rich-para] { color: red; }",
+      '[*|class ~= "RICH-PARA" i] { color: red; }',
+      '[class*="rich-pa"] { color: red; }',
+      ":is(.pane-editor/*)*/):not(.look-tema) .rich-para { color: red; }",
+      ".look-tema ~ .pane-editor .rich-para { color: red; }",
+      ".look-tema /* x */ + .rich-para { color: red; }",
+    ]) {
+      expect(codes(css), css).toHaveLength(1);
+    }
+    for (const css of [
+      '.look-tema [class~="rich-para"] { color: red; }',
+      '.pane-editor [class^="block-"] { color: red; }',
+      ".look-tema /* ~ */ .rich-para { color: red; }",
+      ".look-tema > .rich-page ~ .rich-para { color: red; }",
+    ]) {
+      expect(codes(css), css).toEqual([]);
+    }
+  });
+
+  it("una regola annidata si legge con quelle che la contengono", () => {
+    for (const css of [
+      ".rich-page { mark { color: red; } }",
+      ".rich-page { @media (min-width: 1px) { & mark { color: red; } } }",
+      ".rich-page { .rich-atom { p { color: red; } } }",
+      ".look-tema, .pane-editor { .rich-para { color: red; } }",
+      ".look-tema { &.rich-para { color: red; } }",
+      ".look-tema { ~ .rich-para { color: red; } }",
+      ".look-tema { :not(&) .rich-para { color: red; } }",
+      '.look-tema { + [title="&"] .rich-para { color: red; } }',
+    ]) {
+      expect(codes(css), css).toHaveLength(1);
+    }
+    for (const css of [
+      ".look-tema { .rich-para { color: red; } }",
+      ".look-tema { & .rich-page { mark { color: red; } } }",
+      ".rich-page { .rich-atom { color: red; } }",
+    ]) {
+      expect(codes(css), css).toEqual([]);
     }
   });
 

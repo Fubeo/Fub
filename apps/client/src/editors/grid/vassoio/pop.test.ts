@@ -50,6 +50,7 @@ interface Fake {
   asked: [string, unknown][];
   mode: "ready" | "insert" | "edit";
   writable: boolean;
+  at: { row: number; column: number };
   table: GridTable | null;
 }
 
@@ -66,6 +67,7 @@ function fake(): Fake {
     asked: [],
     mode: "ready",
     writable: true,
+    at: { row: 1, column: 1 },
     table: null,
   };
   const engine = {
@@ -74,7 +76,7 @@ function fake(): Fake {
     editMode: () => f.mode,
     activeCellBox: () => ({ left: 100, top: 40, right: 164, bottom: 60 }),
     activeSheetId: () => "s1",
-    selection: () => ({ focus: { row: 1, column: 1 } }),
+    selection: () => ({ focus: f.at }),
     query: async (id: string, params = "{}") => {
       f.asked.push([id, JSON.parse(params)]);
       return id in f.queries ? JSON.stringify(f.queries[id]) : null;
@@ -426,6 +428,19 @@ describe("commento", () => {
     f.mode = "ready";
     f.writable = false;
     expect(await commentPop(f.ctx, anchor())).toBeNull();
+  });
+});
+
+describe("il commento che arriva tardi", () => {
+  it.each([
+    ["ci si è spostati su un'altra cella", (): void => { f.at = { row: 5, column: 3 }; }],
+    ["si è cominciato a scrivere", (): void => { f.mode = "insert"; }],
+  ])("non apre il riquadro se intanto %s", async (_name, turn) => {
+    f.queries["cell.get"] = { cell: "B2", text: "12", comment: null };
+    const opening = commentPop(f.ctx, anchor());
+    turn();
+    expect(await opening).toBeNull();
+    expect(officePopNow()).toBeNull();
   });
 });
 

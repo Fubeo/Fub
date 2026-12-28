@@ -797,29 +797,31 @@ fn rename_property_key(
         ));
     }
     encoded_key(new)?;
+    let before = property_types_raw(host)?;
     let mut types = writable_property_types(host)?;
-    let copy_type = match types.resolve(old) {
+    let known = types.clone();
+    let copied = match types.resolve(old) {
         Some(kind) => {
             if types.resolve(new).is_some_and(|existing| existing != kind) {
                 return Err(PluginError::Conflict(
                     format!("tipo incompatibile per «{new}»").into(),
                 ));
             }
-            if types.types.get(new) == Some(&kind) {
+            types.types.insert(new.to_string(), kind);
+            // Le opzioni di una Selezione o di uno Stato seguono il tipo,
+            // anche se la chiave nuova l'aveva già: senza, ogni suo valore
+            // sarebbe fuori dalle opzioni. Quelle che ha già restano sue.
+            if let Some(options) = types.options.get(old).cloned() {
+                types.options.entry(new.to_string()).or_insert(options);
+            }
+            // Il bersaglio di una Relazione segue il tipo allo stesso
+            // modo: quello che la chiave nuova ha già resta suo.
+            if let Some(target) = types.targets.get(old).cloned() {
+                types.targets.entry(new.to_string()).or_insert(target);
+            }
+            if types == known {
                 None
             } else {
-                types.types.insert(new.to_string(), kind);
-                // Le opzioni di una Selezione o di uno Stato seguono il tipo:
-                // senza, ogni valore della chiave nuova sarebbe fuori dalle
-                // opzioni. Quelle che la chiave nuova ha già restano sue.
-                if let Some(options) = types.options.get(old).cloned() {
-                    types.options.entry(new.to_string()).or_insert(options);
-                }
-                // Il bersaglio di una Relazione segue il tipo allo stesso
-                // modo: quello che la chiave nuova ha già resta suo.
-                if let Some(target) = types.targets.get(old).cloned() {
-                    types.targets.entry(new.to_string()).or_insert(target);
-                }
                 Some(
                     serde_json::to_string(&types)
                         .map_err(|e| PluginError::Internal(format!("{TYPES_KEY}: {e}").into()))?,
@@ -894,7 +896,12 @@ fn rename_property_key(
             )))
             .partially(Partial::of(attempted, planned, failures)));
     }
-    if let Some(raw) = copy_type {
+    // Il registro si scrive prima delle note, perché un suo rifiuto fermi tutto
+    // quando non è ancora cambiato niente; se poi nessuna nota cambia, torna
+    // com'era: la chiave nuova non è entrata da nessuna parte.
+    let copied = copied.filter(|_| !plans.is_empty());
+    let restore = copied.is_some();
+    if let Some(raw) = copied {
         host.set_setting(TYPES_KEY, SettingValue::Text(raw))?;
     }
     let mut inverses = Vec::new();
@@ -905,6 +912,9 @@ fn rename_property_key(
         }
     }
     let changed = inverses.len();
+    if restore && changed == 0 {
+        host.set_setting(TYPES_KEY, SettingValue::Text(before))?;
+    }
     let mut outcome = CommandOutcome::notify(summary(changed))
         .partially(Partial::of(attempted, changed, failures));
     if !inverses.is_empty() {

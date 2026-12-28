@@ -213,7 +213,7 @@ del chip, `riapri()` apre un'istanza nuova col testo di quel momento, senza
 rimontare l'editor e una alla volta. Un gesto a metà quando il motore manca si
 annulla senza scrivere e lo si annuncia; il gesto dopo usa gli strumenti
 semplici. La sessione finisce col riquadro e con la `DocumentSession` (file
-cancellato, vault chiuso o cambiato); col file rinominato resta.
+cancellato, vault chiuso o cambiato); col file rinominato restano lei e l'editor.
 
 ## I comandi IPC
 

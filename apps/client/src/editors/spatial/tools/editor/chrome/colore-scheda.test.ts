@@ -3,10 +3,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { SceneEngine } from "../../../scene/engine";
 import { createDrawEditor } from "../../editor";
+import { parseBrush } from "../../../../../ink/brush";
+import { pf1 } from "../../../../../ink/pf1";
+import { decodeInk, inkToQuantized } from "../../../ink/codec";
 import { documentSwatches } from "../../swatches";
 import { salvaCampione } from "./colore-scheda";
 
 const SOURCE = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 200 200"><g id="l1" fub:layer="Livello 1"><rect id="r1" x="10" y="10" width="40" height="30" fill="#1f6fd0" stroke="#d2332b"/></g></svg>`;
+
+const INK = "1 s100 cxypt 12050,3020,128,0 2500,-300,2,8 3100,-500,0,8 2900,700,0,8 -1500,2000,0,8";
+const BRUSH = "pf1 size=4 thinning=0.5 smoothing=0.5 streamline=0.5 taperStart=0 taperEnd=0 capStart=1 capEnd=1 sim=0";
+const STROKE = `<path id="s1" fub:tool="pen" fub:brush="${BRUSH}" fill="#000000" fub:ink="${INK}" d="${pf1(inkToQuantized(decodeInk(INK)), parseBrush(BRUSH))}"/>`;
 
 let host: HTMLElement;
 let owner: Lifetime;
@@ -57,6 +64,29 @@ describe("scheda del colore della cornice (Piano 8 T16)", () => {
     opInput.value = "50";
     opInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(opInput.value).toBe("50");
+  });
+
+  it("con la Penna in mano l'opacità è quella dell'inchiostro, come nella fila", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE.replace("</g></svg>", `${STROKE}</g></svg>`)), owner, { workspace: "full" });
+    editor.setTool("pen");
+    const row = host.querySelector<HTMLInputElement>(".draw-pen-opacity input")!;
+    expect(row.value).toBe("100");
+    host.querySelector<HTMLButtonElement>(".draw-opzioni-more")!.click();
+    const sheet = document.querySelector<HTMLElement>(".draw-colore-foglio")!;
+    sheet.querySelector<HTMLButtonElement>(".kit-color-free-toggle")!.click();
+    const field = sheet.querySelector<HTMLInputElement>(".kit-color-opacity-box input")!;
+    field.value = "40";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(row.value).toBe("40");
+
+    // Coi tratti scelti li ridisegna, in un passo di annulla solo.
+    const before = editor.engine.text;
+    editor.select(["s1"]);
+    field.value = "25";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(editor.engine.text).toContain('fill-opacity="0.25"');
+    editor.undo();
+    expect(editor.engine.text).toBe(before);
   });
 
   it("nel Completo mostra le schede Riempimento/Contorno, Scambia e Pieno/Lineare/Radiale", () => {

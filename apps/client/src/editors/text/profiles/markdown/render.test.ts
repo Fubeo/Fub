@@ -202,6 +202,19 @@ describe("contenuto Markdown reso", () => {
     expect(html).toContain('id="uno-segreto-x"');
   });
 
+  it("un wikilink scritto dentro il codice resta com'è nell'indice e nell'ancora", () => {
+    const { html } = renderMarkdown("```toc\n```\n\n# Usa `[[Nota|Alias]]`");
+    expect(html.match(/\[\[Nota\|Alias\]\]/g)).toHaveLength(2);
+    expect(html).toContain('id="usa-notaalias"');
+  });
+
+  it("un riquadro dentro una citazione è uno solo, col suo titolo", () => {
+    const { html } = renderMarkdown("> > [!note] Titolo\n> > testo");
+    expect(html.match(/class="callout"/g)).toHaveLength(1);
+    expect(html).toMatch(/^<blockquote[^>]*><div class="callout"/);
+    expect(html).toMatch(/<div class="callout-title"><span[^>]*>Titolo<\/span><\/div>/);
+  });
+
   it("evidenziato, commento e nota in riga non attraversano un inline del provider", () => {
     // Il primo paragrafo, scritto in chiaro: `=(…)=` un evidenziato, `^(…)` una
     // nota in riga, `*…*` un'enfasi, `[…]` un link, `[[…]]` un wikilink e

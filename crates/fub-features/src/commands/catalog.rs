@@ -439,6 +439,7 @@ fn catalog_it() -> StringCatalog {
         .with(P_RESTORE, "«{entry}» torna come «{doc}»")
         .with(P_EMPTY_TRASH, "Voci da cancellare per sempre: {count}")
         .with(P_ARCHIVE, "Note da archiviare in «{folder}»: {count}")
+        .with(P_ARCHIVE_PARTIAL, "Note da archiviare in «{folder}»: {count} · Non si possono spostare: {failed}")
         .with(P_FOLDER_RENAME, "«{folder}» diventa «{to}» · Voci: {count}")
         .with(P_FOLDER_TRASH, "Nel cestino «{folder}» · Voci: {count}")
         .with(P_TASK_DONE, "Task spuntata in {doc}")
@@ -476,6 +477,7 @@ fn catalog_it() -> StringCatalog {
             "Cestino svuotato · Voci cancellate per sempre: {count}",
         )
         .with(D_ARCHIVE, "Note archiviate in «{folder}»: {count}")
+        .with(D_ARCHIVE_EARLIER, "Finita un'archiviazione rimasta a metà · In «{folder}»: {count} · Da guardare: {failed} · Le note scelte adesso non si sono mosse: archiviale di nuovo")
         .with(D_FOLDER_RENAME, "«{folder}» è diventata «{to}» · Voci: {count}")
         .with(
             D_FOLDER_RENAME_PARTIAL,
@@ -1173,6 +1175,7 @@ fn catalog_en() -> StringCatalog {
         .with(P_RESTORE, "«{entry}» comes back as «{doc}»")
         .with(P_EMPTY_TRASH, "Entries to delete for good: {count}")
         .with(P_ARCHIVE, "Notes to archive in «{folder}»: {count}")
+        .with(P_ARCHIVE_PARTIAL, "Notes to archive in «{folder}»: {count} · Cannot be moved: {failed}")
         .with(P_FOLDER_RENAME, "“{folder}” becomes “{to}” · Entries: {count}")
         .with(P_FOLDER_TRASH, "To the trash: “{folder}” · Entries: {count}")
         .with(P_TASK_DONE, "Task ticked in {doc}")
@@ -1209,6 +1212,7 @@ fn catalog_en() -> StringCatalog {
             "Trash emptied · Entries deleted for good: {count}",
         )
         .with(D_ARCHIVE, "Notes archived in «{folder}»: {count}")
+        .with(D_ARCHIVE_EARLIER, "Finished an archiving left halfway · In «{folder}»: {count} · To check: {failed} · The notes you just chose did not move: archive them again")
         .with(D_FOLDER_RENAME, "“{folder}” is now “{to}” · Entries: {count}")
         .with(
             D_FOLDER_RENAME_PARTIAL,

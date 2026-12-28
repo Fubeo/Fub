@@ -11,13 +11,16 @@
 // scrivere. Se quel testo è già avvolto da un tag di colore, cambia la sua classe invece di avvolgerlo di nuovo; «Predefinito»
 // toglie la classe, e con l'ultima il tag.
 import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand, type StateEffect } from "@codemirror/state";
+import { syntaxTree } from "@codemirror/language";
 import { CONTENT_COLORS } from "../../../../ui/sanitize";
 import { blockGesture } from "./block-gesture";
 import { textEnd } from "./block-id";
 import { openedPair } from "./empty-pair";
 import { textParts } from "./format-toggle";
+import { frontmatterRange } from "./frontmatter-range";
 import { isStrictlyInsideCode } from "./parser";
 import { liveStrings } from "./strings";
+import { calloutMark, fixedLine } from "./text-parts";
 import { colorClasses } from "./render-inline";
 
 export type ContentColor = (typeof CONTENT_COLORS)[number];
@@ -45,10 +48,24 @@ export function colorRange(state: EditorState): { from: number; to: number } | n
   return lineText(state, main.head, main.head);
 }
 
-/// Il testo delle righe da `from` a `to`, dopo i segni del blocco della prima.
+/// In `pos` non si scrive testo ma proprietà o codice: un tag lì si leggerebbe.
+function literalAt(state: EditorState, pos: number): boolean {
+  const yaml = frontmatterRange(state.doc);
+  return (yaml !== null && state.doc.lineAt(pos).from < yaml.to) || isStrictlyInsideCode(state, pos);
+}
+
+/// Il testo delle righe da `from` a `to`, dopo i segni del blocco della prima e
+/// quello del richiamo (`[!note]`). Di una tabella è la cella di `from`; dove
+/// un tag guasterebbe la riga (proprietà, codice, formule, HTML) è niente.
 export function lineText(state: EditorState, from: number, to: number): { from: number; to: number } | null {
   const line = state.doc.lineAt(from);
-  const start = line.from + (BLOCK_MARKS.exec(line.text)?.[0].length ?? 0);
+  if (literalAt(state, from)) return null;
+  const fixed = fixedLine(state.doc, line, syntaxTree(state));
+  if (fixed) {
+    const cell = fixed.cells.find((each) => each.from <= from && from <= each.to);
+    return cell ? inside(state, cell.from, cell.to) : null;
+  }
+  const start = line.from + Math.max(BLOCK_MARKS.exec(line.text)?.[0].length ?? 0, calloutMark(line));
   const end = textEnd(state.doc.lineAt(Math.max(from, to)));
   if (start >= end) return null;
   return inside(state, start, end);
@@ -147,6 +164,11 @@ export function colorsAt(state: EditorState): { text: ContentColor | null; fill:
   return { text: pick("text"), fill: pick("fill") };
 }
 
+/// Una riga che aspetta il suo testo: vuota, o coi soli segni del blocco.
+function waitsForText(state: EditorState, pos: number): boolean {
+  return !literalAt(state, pos) && fixedLine(state.doc, state.doc.lineAt(pos), syntaxTree(state)) === null;
+}
+
 /// Ciò che «Colore» farebbe sul tratto: niente (`null`), la coppia vuota in
 /// una riga vuota, o il tag da cambiare, togliere o aggiungere con le sue
 /// classi. È la decisione senza la transazione: la barra chiede per ogni
@@ -162,7 +184,7 @@ function colorPlan(state: EditorState, kind: ColorKind, color: ContentColor | nu
   const range = at ?? colorRange(state);
   // Una riga ancora vuota: c'è da fare solo se c'è un colore da dare. In una
   // scelta senza testo, niente.
-  if (!range) return color && state.selection.main.empty ? { k: "empty" } : null;
+  if (!range) return color && state.selection.main.empty && waitsForText(state, state.selection.main.head) ? { k: "empty" } : null;
   const wrapper = wrapperOf(state, range.from, range.to);
   const kept = (wrapper?.classes.split(" ") ?? []).filter((each) => !each.startsWith(PREFIX[kind]));
   const classes = colorClasses([...kept, ...(color ? [`${PREFIX[kind]}${color}`] : [])].join(" "));

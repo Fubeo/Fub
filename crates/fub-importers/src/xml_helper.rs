@@ -172,13 +172,29 @@ fn open_tag(e: &BytesStart<'_>) -> Result<OpenTag, PluginError> {
     Ok(OpenTag { name, attrs })
 }
 
+/// The name of the outermost element, or `None` when the text has none (or is
+/// not XML): [`parse_str`] then says why.
+pub fn root_name(xml: &str) -> Option<String> {
+    let mut reader = Reader::from_str(xml);
+    loop {
+        match reader.read_event().ok()? {
+            Event::Start(e) | Event::Empty(e) => return Some(tag_name(e.name().into_inner())),
+            Event::Eof => return None,
+            _ => {}
+        }
+    }
+}
+
 /// Convenience collector for the generic importer: one `` - `path`: value ``
-/// line per text run or attribute (`path@name`). Every line repeats its whole
+/// line per text run or attribute (`path@name`). A run goes from one tag to the
+/// next: the driver splits it at every reference (`&amp;`) and CDATA section,
+/// which are not separate texts. Every line repeats its whole
 /// path, so the lines have their own limit ([`MAX_TOTAL_TEXT`], everything
 /// written counted): past it, `truncated` is set.
 #[derive(Default)]
 pub struct TreeSink {
     stack: Vec<String>,
+    run: String,
     pub lines: String,
     pub truncated: bool,
 }
@@ -210,10 +226,19 @@ impl TreeSink {
             self.truncated = true;
         }
     }
+
+    fn end_run(&mut self) {
+        let run = std::mem::take(&mut self.run);
+        let text = run.trim();
+        if !text.is_empty() {
+            self.keep(None, text);
+        }
+    }
 }
 
 impl XmlSink for TreeSink {
     fn start(&mut self, tag: &OpenTag) -> Result<(), PluginError> {
+        self.end_run();
         self.stack.push(tag.name.clone());
         for (name, value) in &tag.attrs {
             self.keep(Some(name), value);
@@ -221,13 +246,11 @@ impl XmlSink for TreeSink {
         Ok(())
     }
     fn text(&mut self, text: &str) -> Result<(), PluginError> {
-        let t = text.trim();
-        if !t.is_empty() {
-            self.keep(None, t);
-        }
+        self.run.push_str(text);
         Ok(())
     }
     fn end(&mut self, _name: &str) -> Result<(), PluginError> {
+        self.end_run();
         self.stack.pop();
         Ok(())
     }
@@ -250,6 +273,7 @@ mod tests {
         assert_eq!(sink.lines, "- `a@b`: v");
         for _ in 0..MAX_TOTAL_TEXT / 8 {
             sink.text("v").unwrap();
+            sink.end_run();
         }
         assert!(sink.truncated);
         assert!(sink.lines.len() <= MAX_TOTAL_TEXT, "{}", sink.lines.len());

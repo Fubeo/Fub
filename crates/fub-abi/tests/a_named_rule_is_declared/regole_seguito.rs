@@ -242,6 +242,15 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-importers/src/common.rs::looks_typed",
+            (
+                Family::AsciiCase,
+                "riconosce le parole che YAML 1.1 legge come booleani o nullo (`yes`, `Off`, \
+                 `NULL`…) per metterle fra virgolette: sono ASCII per definizione, e la domanda è \
+                 sul valore di una proprietà, non sull'identità di un nome.",
+            ),
+        ),
+        (
             "crates/fub-importers/src/html.rs::is_http_img",
             (
                 Family::AsciiCase,
@@ -846,21 +855,12 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/common.rs::sanitize_component",
-            (
-                Family::AsciiCase,
-                "abbassa il componente per confrontarlo coi nomi riservati durante la pulizia: i \
-                 nomi Windows riservati sono ASCII. Diverge da `is_dos_device` perché qui la regola \
-                 pulisce un nome d'importazione, là giudica un nome nuovo del vault.",
-            ),
-        ),
-        (
             "crates/fub-features/src/properties.rs::encoded_key",
             (
                 Family::AsciiCase,
                 "abbassa la chiave per riconoscere `null|true|false|~` prima di citarla in YAML: \
                  sono parole riservate del formato, ASCII per specifica. Diverge da \
-                 `sanitize_component` perché qui la regola decide la citazione, non la pulizia.",
+                 `is_dos_device` perché qui la regola decide la citazione, non la pulizia.",
             ),
         ),
         (
@@ -1086,12 +1086,12 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-scene/src/export/clean.rs::hiding_is_final",
+            "crates/fub-scene/src/export/clean.rs::may_show",
             (
                 Family::AsciiCase,
-                "cerca `display` in qualunque caso nel testo di un foglio di stile. Come \
-                 `classify.rs::has_url` non stabilisce un'identità ma una paura: un foglio che \
-                 nomina `display` potrebbe mostrare ciò che un attributo nasconde, e allora \
+                "cerca `display`, `all` e `@import` in qualunque caso nel testo di un foglio di \
+                 stile. Come `classify.rs::has_url` non stabilisce un'identità ma una paura: un \
+                 foglio che li nomina potrebbe mostrare ciò che un attributo nasconde, e allora \
                  nessun elemento nascosto lascia l'SVG pulito. Diverge da `hidden` perché sbaglia \
                  dal lato largo apposta, anche su un selettore o su un commento.",
             ),

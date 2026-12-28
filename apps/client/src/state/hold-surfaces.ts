@@ -8,7 +8,7 @@ import { t } from "../i18n/strings";
 import { freezeDocumentSurfaces, showHeldDocuments } from "./document-controller";
 import { documentSessions } from "./document-session";
 import { Closing, HELD_WAIT_MS, type HeldRefusal } from "./document-session-held";
-import { commitFields, fieldsHold, focusedField } from "./open-fields";
+import { commitFields, fieldsHold, focusedField, type WrittenText } from "./open-fields";
 
 /// Quanto si aspetta in tutto che superfici e campi registrino. Con i 15 secondi
 /// delle finestre di documento che non rispondono sta sotto l'attesa dell'host
@@ -65,23 +65,25 @@ export function giveBackFocus(): void {
 export async function recordEverything(closing: Closing): Promise<readonly HeldRefusal[]> {
   const until = Date.now() + RECORD_WAIT_MS;
   const remaining = (): number => Math.max(0, Math.min(HELD_WAIT_MS, until - Date.now()));
-  const written = new Set<string>();
+  const written = new Set<WrittenText>();
   // Ogni chiusura parte dal fuoco di adesso, non da quello di una di prima.
   left = null;
-  do {
+  for (;;) {
     const refused = await documentSessions.recordHeld(undefined, remaining(), closing);
     if (refused.length === 0) refused.push(...await commitFields(remaining(), written, closing));
     if (refused.length > 0) {
       giveBackFocus();
       return refused;
     }
+    await leaveField();
+    // Prima si guarda se resta qualcosa: finito proprio allo scadere del tempo,
+    // è finito, e non c'è nessuno che non ha risposto.
+    if (!documentSessions.holdsText(closing) && !documentSessions.writesInFlight(closing) && !fieldsHold(closing)) return [];
     if (Date.now() >= until) {
       giveBackFocus();
       return [{ doc: "Fub", reason: t("document.held_no_answer") }];
     }
-    await leaveField();
-  } while (documentSessions.holdsText(closing) || documentSessions.writesInFlight(closing) || fieldsHold(closing));
-  return [];
+  }
 }
 
 /// Registra tutto e poi ferma le superfici. Una lista non vuota: niente è stato

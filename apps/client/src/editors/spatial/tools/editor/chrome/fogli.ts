@@ -41,6 +41,18 @@ export function placementForSide(side: LatoStrumenti): PopoverPlacement {
   return "top";
 }
 
+/// I campi di una riga sola: su e giù lì non fanno niente, e portano alle voci.
+const ONE_LINE = new Set(["text", "search"]);
+
+/// Vero se il tasto è del campo in cui si scrive: Inizio e Fine muovono il
+/// cursore nel testo, e le frecce cambiano un numero, una scelta o la riga.
+function keyOfField(event: KeyboardEvent): boolean {
+  const field = event.target instanceof Element ? event.target.closest<HTMLElement>("input, textarea, select, [contenteditable]") : null;
+  if (field === null) return false;
+  const oneLine = field.tagName === "INPUT" && ONE_LINE.has((field as HTMLInputElement).type);
+  return event.key === "Home" || event.key === "End" || !oneLine;
+}
+
 export function openFloatingSheet(opts: FloatingSheetOptions): FloatingSheetHandle {
   const life = openLifetime();
   opts.lifetime?.add(() => life.close());
@@ -60,12 +72,15 @@ export function openFloatingSheet(opts: FloatingSheetOptions): FloatingSheetHand
     ...(opts.motion ? { motion: opts.motion } : {}),
     onClose: (reason) => {
       opts.onClose?.(reason);
+      // Comunque si chiuda, gli ascolti del foglio finiscono con lui.
+      life.close();
     },
   });
 
   const surface = popover.element;
   life.listen(surface, "keydown", (ev) => {
     const ke = ev as KeyboardEvent;
+    if (keyOfField(ke)) return;
     const rows = Array.from(surface.querySelectorAll<HTMLElement>('button[role^="menuitem"]:not([aria-disabled="true"]):not(:disabled)'));
     if (rows.length === 0) return;
     const idx = rows.indexOf(surface.ownerDocument.activeElement as HTMLElement);
@@ -74,7 +89,8 @@ export function openFloatingSheet(opts: FloatingSheetOptions): FloatingSheetHand
       rows[(idx + 1 + rows.length) % rows.length]?.focus();
     } else if (ke.key === "ArrowUp") {
       ke.preventDefault();
-      rows[(idx - 1 + rows.length) % rows.length]?.focus();
+      // Fuori dalle voci (`idx` -1) si parte dall'ultima.
+      rows[idx <= 0 ? rows.length - 1 : idx - 1]?.focus();
     } else if (ke.key === "Home") {
       ke.preventDefault();
       rows[0]?.focus();

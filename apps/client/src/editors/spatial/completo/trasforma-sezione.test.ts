@@ -285,6 +285,71 @@ describe("la sezione Trasforma del Design", () => {
   });
 });
 
+describe("la lettura del motore mentre si scrive nella sezione", () => {
+  /// La sezione con la lettura arrivata mentre il fuoco sta in X.
+  async function conFuoco(ascolti?: (corpo: HTMLElement) => void) {
+    const imposta = vi.fn();
+    const corpo = document.createElement("div");
+    document.body.replaceChildren(corpo);
+    ascolti?.(corpo);
+    const leggi = () => Promise.resolve({ transformBox: RIQUADRO });
+    const preferenze = () => Promise.resolve({ prefs: { scaleCorners: true } });
+    sezioneTrasforma({ esegui: vi.fn(), leggi, preferenze, imposta }).disegna!({ corpo, sel: { numero: 1 }, motore: {}, aggiorna: () => undefined, vita: openLifetime() } as never);
+    campo(corpo, t("draw.trasforma.x")).focus();
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    return { corpo, imposta };
+  }
+  const esci = (corpo: HTMLElement): void => {
+    corpo.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+  };
+
+  it("uscito il fuoco la sezione si rifà una volta sola", async () => {
+    const { corpo } = await conFuoco();
+    esci(corpo);
+    const rifatto = campo(corpo, t("draw.trasforma.x"));
+    expect(numero(rifatto)).toBe(60);
+    esci(corpo);
+    expect(campo(corpo, t("draw.trasforma.x"))).toBe(rifatto);
+  });
+
+  it("un angolo scelto prima della lettura non la fa perdere", async () => {
+    let arriva!: (valore: unknown) => void;
+    const lenta = new Promise((r) => (arriva = r));
+    const corpo = document.createElement("div");
+    document.body.replaceChildren(corpo);
+    sezioneTrasforma({ esegui: vi.fn(), leggi: () => lenta }).disegna!({ corpo, sel: { numero: 1 }, motore: {}, aggiorna: () => undefined, vita: openLifetime() } as never);
+    corpo.querySelectorAll<HTMLElement>(".kit-reference-point-cell")[0]!.click();
+    campo(corpo, t("draw.trasforma.x")).focus();
+    arriva({ transformBox: RIQUADRO });
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    esci(corpo);
+    expect(numero(campo(corpo, t("draw.trasforma.x")))).toBe(10);
+  });
+
+  it("il lucchetto premuto intanto resta com'è stato messo", async () => {
+    const { corpo, imposta } = await conFuoco();
+    corpo.querySelector<HTMLButtonElement>(".draw-transform-link")!.click();
+    expect(imposta).toHaveBeenCalledWith("constrainProportions", true);
+    esci(corpo);
+    expect(corpo.querySelector(".draw-transform-link")!.getAttribute("aria-pressed")).toBe("true");
+    expect(corpo.querySelector<HTMLInputElement>(".kit-form-checkbox")!.checked).toBe(true);
+  });
+
+  it("cambiare il punto di riferimento non accumula ascoltatori sul corpo", async () => {
+    let vivi = 0;
+    const { corpo } = await conFuoco((elemento) => {
+      const metti = elemento.addEventListener.bind(elemento);
+      const togli = elemento.removeEventListener.bind(elemento);
+      elemento.addEventListener = (...a: Parameters<typeof metti>) => (vivi++, metti(...a));
+      elemento.removeEventListener = (...a: Parameters<typeof togli>) => (vivi--, togli(...a));
+    });
+    esci(corpo);
+    const prima = vivi;
+    for (const posto of [0, 8, 4]) corpo.querySelectorAll<HTMLElement>(".kit-reference-point-cell")[posto]!.click();
+    expect(vivi).toBe(prima);
+  });
+});
+
 describe("il riquadro letto dal motore", () => {
   it("vuole l'angolo, i lati e nove punti numerici", () => {
     expect(riquadroDa({ transformBox: RIQUADRO })?.punti[4]).toEqual([60, 45]);

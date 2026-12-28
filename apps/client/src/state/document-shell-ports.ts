@@ -34,10 +34,11 @@ async function openNote(link: NoteLink, from: string): Promise<boolean> {
   return true;
 }
 
-/// Se `name` può essere una nota da creare: non un file di un altro tipo, né
+/// Se `name` può essere una nota da creare: un nome vero, non un file di un altro tipo, né
 /// un percorso che esce dalla cartella.
-function namesNote(name: string): boolean {
-  if (mediaKindOfId(name) !== "other" || /\.(docx?|odt|xlsx?|ods|pptx?|odp|csv|canvas|zip)$/i.test(name)) return false;
+export function namesNote(name: string): boolean {
+  if (name.trim() === "" || mediaKindOfId(name) !== "other") return false;
+  if (/\.(doc[xm]?|dot[xm]?|rtf|od[tsp]|ot[tsp]|xls[xmb]?|xlt[xm]?|pp[ts][xm]?|pot[xm]?|csv|tsv|canvas|zip)$/i.test(name)) return false;
   return !name.split(/[\\/]/).some((part) => part === ".." || part === ".");
 }
 

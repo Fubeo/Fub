@@ -23,9 +23,11 @@
 //   niente, perché non si vedrebbe.
 
 import { parseInkBrush } from "../../../ink/brush";
-import { elementChildren, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
-import { fubAttributes, nodeOf, Plan, type Arranged } from "./arrange";
+import { elementChildren, pathOf, tagName, type ContainerNode, type DocumentModel, type ElementPart } from "../scene/model";
+import type { Op } from "../scene/ops";
+import { fubAttributes, nodeOf, type Arranged } from "./arrange";
 import type { NewIds } from "./edit";
+import { lockedAbove } from "./follow";
 import type { SceneIndex, Unit } from "./hit";
 import { lookOf } from "./look";
 
@@ -140,16 +142,20 @@ export function inverseOf(index: SceneIndex, chosen: readonly Unit[]): Unit[] {
 
 /// Blocca o sblocca, nasconde o mostra `nodes`, in un `batch`: tocca solo
 /// quelli che cambiano. Le chiavi sono quelle degli oggetti cambiati.
-export function flagOps(model: DocumentModel, nodes: readonly ElementPart[], flag: Flag, on: boolean, ids: NewIds): Arranged {
-  const plan = new Plan(model, ids);
+export function flagOps(nodes: readonly ElementPart[], flag: Flag, on: boolean, ids: NewIds): Arranged {
+  const idents: Op[] = [];
+  const ops: Op[] = [];
   const keys: string[] = [];
   for (const node of nodes) {
     if ((node.details?.[flag] === true) === on) continue;
-    const id = plan.idOf(node);
-    plan.ops.push({ op: "set", id, attrs: flag === "locked" ? { "fub:locked": on ? "true" : null } : { display: on ? "none" : null } });
+    const id = node.facts.id ?? ids.next("object");
+    // Dentro un gruppo bloccato l'id si scrive solo dopo che il gruppo è
+    // sbloccato; gli altri id vengono prima di tutto.
+    if (node.facts.id === null) (lockedAbove(node) ? ops : idents).push({ op: "ident", path: pathOf(node), tag: tagName(node), id });
+    ops.push({ op: "set", id, attrs: flag === "locked" ? { "fub:locked": on ? "true" : null } : { display: on ? "none" : null } });
     keys.push(id);
   }
-  return plan.finish(keys);
+  return { ops: [...idents, ...ops], keys };
 }
 
 /// I nodi di `units`, per [`flagOps`].

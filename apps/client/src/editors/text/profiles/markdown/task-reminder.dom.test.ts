@@ -162,6 +162,23 @@ describe("la pastiglia del promemoria", () => {
     }
   });
 
+  it("il giorno della scadenza resta scelto dopo una frase cancellata", () => {
+    const { view } = live("- [ ] Chiama\n", 3);
+    try {
+      openReminderPicker(view, 0, view.contentDOM, "2026-11-25");
+      const input = picker()!.querySelector<HTMLInputElement>(".cm-fub-prop-date-field input")!;
+      for (const text of ["venerdì", ""]) {
+        input.value = text;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      expect(picker()!.querySelector("[data-selected]")?.getAttribute("data-day")).toBe("2026-11-25");
+      enter(picker()!.querySelector<HTMLInputElement>('input[type="time"]')!);
+      expect(view.state.doc.toString()).toBe("- [ ] Chiama ⏰ 2026-11-25 09:00\n");
+    } finally {
+      view.destroy();
+    }
+  });
+
   it("in sola lettura non si apre", () => {
     const parent = document.createElement("div");
     document.body.append(parent);

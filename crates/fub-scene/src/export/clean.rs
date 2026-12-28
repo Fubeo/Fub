@@ -492,26 +492,27 @@ fn judge(doc: &Document<'_>, whole: bool) -> Vec<State> {
     state
 }
 
-/// Vero se un elemento nascosto resta nascosto: nessun foglio di stile parla
-/// di `display` e nessuna animazione lo cambia. Gli script e i gestori `on*`
+/// Vero se un elemento nascosto resta nascosto: nessun foglio di stile, anche
+/// quello di un `foreignObject`, può cambiarne il `display`, e nessuna
+/// animazione lo cambia. Gli script e i gestori `on*`
 /// non contano: se ne vanno tutti.
 fn hiding_is_final(doc: &Document<'_>) -> bool {
     doc.nodes.iter().all(|node| {
         let Kind::Element(element) = &node.kind else {
             return true;
         };
-        if element.ns != NS_SVG {
+        if element.ns != NS_SVG && element.ns != NS_XHTML {
             return true;
         }
         match element.local {
-            "set" | "animate" => element.value(NS_NONE, "attributeName") != Some("display"),
+            "set" | "animate" if element.ns == NS_SVG => {
+                element.value(NS_NONE, "attributeName") != Some("display")
+            }
             "style" => !element
                 .children
                 .iter()
                 .any(|&child| match &doc.nodes[child].kind {
-                    Kind::Text { value, .. } | Kind::CData(value) => {
-                        value.to_ascii_lowercase().contains("display")
-                    }
+                    Kind::Text { value, .. } | Kind::CData(value) => may_show(value),
                     _ => false,
                 }),
             _ => true,
@@ -519,13 +520,36 @@ fn hiding_is_final(doc: &Document<'_>) -> bool {
     })
 }
 
+/// Vero se il foglio di stile `css` può cambiare un `display`: lo nomina,
+/// azzera tutto con `all`, ne importa un altro o scrive una parola con una
+/// fuga (`d\69splay`), che qui non si scioglie.
+fn may_show(css: &str) -> bool {
+    let css = css.to_ascii_lowercase();
+    css.contains("display")
+        || css.contains("@import")
+        || css.contains('\\')
+        || css.match_indices("all").any(|(at, _)| {
+            let word = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | '#');
+            !css[..at].ends_with(word) && css[at + 3..].trim_start().starts_with([':', '/'])
+        })
+}
+
 /// Vero se `element` non si disegna: `display: none` nel suo `style`, o
-/// l'attributo `display="none"` se lo `style` non dice niente. Uno `style`
-/// che non si legge con certezza, con un commento o con valori diversi, lo
-/// lascia dov'è.
+/// l'attributo `display="none"` di un elemento SVG se lo `style` non dice
+/// niente: per l'HTML di un `foreignObject` quell'attributo non vuol dire
+/// niente. Uno `style` che non si legge con certezza, con un commento, una
+/// fuga, `all` o valori diversi, lo lascia dov'è.
 fn hidden(element: &Element<'_>) -> bool {
     if let Some(style) = element.value(NS_NONE, "style") {
-        if style.contains("/*") {
+        if style.contains("/*") || style.contains('\\') {
+            return false;
+        }
+        let all = |declaration: &str| {
+            declaration
+                .split_once(':')
+                .is_some_and(|(property, _)| trim(property).eq_ignore_ascii_case("all"))
+        };
+        if style.split(';').any(all) {
             return false;
         }
         let values: Vec<&str> = style
@@ -544,7 +568,7 @@ fn hidden(element: &Element<'_>) -> bool {
             });
         }
     }
-    element.value(NS_NONE, "display").map(trim) == Some("none")
+    element.ns == NS_SVG && element.value(NS_NONE, "display").map(trim) == Some("none")
 }
 
 /// Quali elementi «se ne va se» restano: quelli dove arriva un riferimento da
@@ -558,7 +582,7 @@ fn sweep(doc: &Document<'_>, state: &[State]) -> Vec<bool> {
         if let Some(id) = element.value(NS_NONE, "id") {
             ids.entry(id).or_default().push(node);
         }
-        if element.is_svg("style") {
+        if is_sheet(element) {
             pinned.push(node);
         }
     });
@@ -621,6 +645,12 @@ fn sweep(doc: &Document<'_>, state: &[State]) -> Vec<bool> {
     needed
 }
 
+/// Vero se `element` è un foglio di stile: quello dell'HTML in un
+/// `foreignObject` vale per tutto il file come quello di SVG.
+fn is_sheet(element: &Element<'_>) -> bool {
+    element.local == "style" && matches!(element.ns, NS_SVG | NS_XHTML)
+}
+
 /// Gli id a cui `element` rimanda: `href` e `xlink:href` con `#id`, `url(#id)`
 /// negli attributi e, per uno `style`, nel testo.
 fn references(doc: &Document<'_>, element: &Element<'_>) -> Vec<String> {
@@ -634,7 +664,7 @@ fn references(doc: &Document<'_>, element: &Element<'_>) -> Vec<String> {
         }
         found.extend(url_ids(&attr.value).into_iter().map(str::to_owned));
     }
-    if element.is_svg("style") {
+    if is_sheet(element) {
         for &child in &element.children {
             if let Kind::Text { value, .. } | Kind::CData(value) = &doc.nodes[child].kind {
                 found.extend(url_ids(value).into_iter().map(str::to_owned));
@@ -1136,6 +1166,58 @@ mod tests {
                 ""
             )
         );
+    }
+
+    /// Ciò che un browser mostra non se ne va: l'attributo `display` non vale
+    /// per l'HTML, e un foglio di stile o un `all` possono riaccendere un
+    /// elemento.
+    #[test]
+    fn what_a_browser_still_shows_stays() {
+        let html = "<div xmlns=\"http://www.w3.org/1999/xhtml\" display=\"none\">ciao</div>";
+        let page = |inner: &str| {
+            svg(&format!(
+                "<foreignObject width=\"9\" height=\"9\">{inner}</foreignObject>"
+            ))
+        };
+        assert!(cleaned(&page(html)).contains("ciao"));
+        assert!(!cleaned(&page(
+            &html.replace("display=\"none\"", "style=\"display:none\"")
+        ))
+        .contains("ciao"));
+
+        let hidden = "<g display=\"none\"><text>ciao</text></g>";
+        assert!(!cleaned(&svg(&format!(
+            "<style>.small:hover{{fill:red}}</style>{hidden}"
+        )))
+        .contains("ciao"));
+        for css in [
+            "g{display:inline}",
+            "g{all:initial}",
+            "g{fill:red; ALL : unset}",
+            "@import \"altro.css\";",
+            "g{d\\69splay:inline}",
+        ] {
+            assert!(
+                cleaned(&svg(&format!("<style>{css}</style>{hidden}"))).contains("ciao"),
+                "{css}"
+            );
+            let sheet = format!("<style xmlns=\"http://www.w3.org/1999/xhtml\">{css}</style>");
+            assert!(
+                cleaned(
+                    &svg(&format!("<foreignObject>{sheet}</foreignObject>{hidden}")).to_string()
+                )
+                .contains("ciao"),
+                "HTML: {css}"
+            );
+        }
+        // Una risorsa usata solo dal foglio dell'HTML resta.
+        let used = cleaned(&svg(concat!(
+            "<defs><linearGradient id=\"a\"/></defs><foreignObject>",
+            "<style xmlns=\"http://www.w3.org/1999/xhtml\">.x{fill:url(#a)}</style></foreignObject>",
+        )));
+        assert!(used.contains("id=\"a\""), "{used}");
+        let reset = "<g display=\"none\" style=\"all: initial\"><text>ciao</text></g>";
+        assert!(cleaned(&svg(reset)).contains("ciao"));
     }
 
     #[test]

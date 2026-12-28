@@ -257,7 +257,12 @@ function showMenuFor(at: MouseEvent, items: MenuItem[], target: ContextTarget, o
     showContextMenu(at, items, options);
     return;
   }
+  const visit = vaultVisit();
+  if (visit === null) return;
   void contextMenuItems(target).then((extra) => {
+    // Nel frattempo la finestra ha lasciato o cambiato vault: il menu riguarda
+    // una voce del vault di prima e non va aperto sull'altro.
+    if (vaultVisit() !== visit) return;
     const danger = items.findIndex((item) => item.danger);
     const head = danger < 0 ? items : items.slice(0, danger);
     const tail = danger < 0 ? [] : items.slice(danger);

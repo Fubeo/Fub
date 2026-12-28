@@ -1035,3 +1035,85 @@ describe("un numero si scrive com'è, o la riga dice perché no (IMP-019…022)"
     expect(rowOf().querySelector(".setting-error-message")?.textContent).not.toContain("più piccolo");
   });
 });
+
+describe("righe dipendenti (item.dep) nell'aggiornamento per riga e nella ricerca", () => {
+  const rowOf = (key: string) => document.querySelector<HTMLElement>(`#settings-body [data-setting-key="${key}"]`)!;
+  const stored = (key: string) => fake.entries.find((candidate) => candidate.spec.key === key)!;
+  const copieRows = (enabled: boolean) => [
+    entry("versioning.enabled", { kind: "toggle", default: false }, enabled, "default", "Copie"),
+    entry("versioning.interval", { kind: "number", default: 10, min: 1, max: 60 }, 10, "default", "Copie"),
+    entry("versioning.retention", { kind: "number", default: 30, min: 1, max: 365 }, 30, "default", "Copie"),
+  ];
+  const controlsOf = (row: HTMLElement) =>
+    [...row.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>("input, select, button")];
+
+  it("in Copie le righe dipendenti si accendono e spengono col solo refresh della riga genitore", async () => {
+    await openFullPanel(copieRows(false));
+    const section = document.querySelector("#settings-body > .settings-section");
+    const intervalBefore = rowOf("versioning.interval");
+    const retentionBefore = rowOf("versioning.retention");
+
+    // Con versioning.enabled spento, le due righe dipendenti sono spente con la nota.
+    for (const key of ["versioning.interval", "versioning.retention"]) {
+      const row = rowOf(key);
+      expect(row.dataset.depOff).toBe("true");
+      expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+      expect(controlsOf(row).length).toBeGreaterThan(0);
+      expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
+    }
+
+    // Accendendo versioning.enabled tramite aggiornamento di quella sola riga, si accendono.
+    stored("versioning.enabled").value = true;
+    stored("versioning.enabled").source = "machine";
+    settingChanged("versioning.enabled");
+    await vi.waitFor(() => expect((document.getElementById("setting-versioning.enabled") as HTMLInputElement).checked).toBe(true));
+    expect(document.querySelector("#settings-body > .settings-section")).toBe(section);
+    expect(rowOf("versioning.interval")).toBe(intervalBefore);
+    expect(rowOf("versioning.retention")).toBe(retentionBefore);
+    for (const key of ["versioning.interval", "versioning.retention"]) {
+      const row = rowOf(key);
+      expect(row.dataset.depOff).toBeUndefined();
+      expect(row.querySelector(".setting-dep-note")).toBeNull();
+      expect(controlsOf(row).every((ctrl) => !ctrl.disabled)).toBe(true);
+    }
+
+    // Tornando a false, le righe dipendenti tornano spente con la nota.
+    stored("versioning.enabled").value = false;
+    stored("versioning.enabled").source = "default";
+    settingChanged("versioning.enabled");
+    await vi.waitFor(() => expect((document.getElementById("setting-versioning.enabled") as HTMLInputElement).checked).toBe(false));
+    expect(document.querySelector("#settings-body > .settings-section")).toBe(section);
+    for (const key of ["versioning.interval", "versioning.retention"]) {
+      const row = rowOf(key);
+      expect(row.dataset.depOff).toBe("true");
+      expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+      expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
+    }
+  });
+
+  it("una riga dipendente che cambia valore mentre il genitore è spento resta spenta", async () => {
+    await openFullPanel(copieRows(false));
+    const intervalBefore = rowOf("versioning.interval");
+    stored("versioning.interval").value = 15;
+    stored("versioning.interval").source = "machine";
+    settingChanged("versioning.interval");
+    await vi.waitFor(() =>
+      expect(rowOf("versioning.interval").querySelector<HTMLInputElement>(".setting-step-input")!.value).toBe("15"),
+    );
+    const row = rowOf("versioning.interval");
+    expect(row).toBe(intervalBefore);
+    expect(row.dataset.depOff).toBe("true");
+    expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+    expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
+  });
+
+  it("nei risultati di ricerca la riga dipendente è spenta con la nota anche se il genitore non è nei risultati", async () => {
+    await openFullPanel(copieRows(false));
+    search("versioning.interval");
+    expect(visibleKeys()).toEqual(["versioning.interval"]);
+    const row = rowOf("versioning.interval");
+    expect(row.dataset.depOff).toBe("true");
+    expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
+    expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
+  });
+});

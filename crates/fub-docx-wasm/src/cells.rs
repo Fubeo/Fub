@@ -16,6 +16,8 @@ use serde_json::{json, Value};
 use wordcraft_doc::{Pos, StoryRef};
 use wordcraft_engine::{KeptCells, Selection, Session};
 
+use crate::places::Places;
+
 /// Quanti gruppi di celle si ricordano per riquadro, i più recenti: ne serve
 /// uno, più quelli di una risposta ancora in viaggio. Chi sceglie trascinando
 /// ne fa uno a ogni passo: scalza i suoi, non quelli di un riquadro fermo.
@@ -40,6 +42,9 @@ pub(crate) struct PaneSelection {
     /// Il nome della storia del cursore, se non è il corpo ([`crate::stories`]).
     #[serde(default, rename = "storyName")]
     story_name: Option<String>,
+    /// Il nome del suo posto nel testo ([`crate::places`]).
+    #[serde(default)]
+    place: Option<String>,
 }
 
 /// Un gruppo di celle col suo nome e il riquadro che le ha scelte.
@@ -58,6 +63,23 @@ pub(crate) struct KeptBlocks {
 }
 
 impl PaneSelection {
+    /// Gli estremi dove il testo li ha portati, se non sono più quelli.
+    pub(crate) fn moved(&self, places: &Places) -> Option<Selection> {
+        if self.cells.is_some() {
+            return None;
+        }
+        places.moved(self.place.as_deref()?, &self.anchor, &self.focus)
+    }
+
+    /// La selezione con gli estremi dove il testo li ha portati.
+    pub(crate) fn now(&self, places: &Places) -> Self {
+        let mut sel = self.clone();
+        if let Some(now) = self.moved(places) {
+            (sel.anchor, sel.focus) = (now.anchor, now.focus);
+        }
+        sel
+    }
+
     /// La storia del cursore.
     pub(crate) fn story(&self) -> StoryRef {
         self.focus.story

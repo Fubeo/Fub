@@ -1,13 +1,13 @@
 //! Budget aggregati di processo e modello di minaccia esplicito (P11.3, #58).
 //!
 //! I presidi per-store vivono in [`crate::limits`]: scadenza a epoche di circa
-//! 5 secondi per chiamata e tetto di 64 MiB **per memoria lineare** di un
-//! componente. Questo modulo dichiara che cosa quei presidi garantiscono, che
+//! 5 secondi per chiamata, tetto di 64 MiB per la somma delle memorie lineari
+//! di un'istanza, e un tetto comune a tutte le istanze. Questo modulo dichiara che cosa quei presidi garantiscono, che
 //! cosa non garantiscono, e tiene il conto aggregato di ciò che il processo
 //! spende davvero. La regola che lo governa è quella del piano: mantenere i
 //! limiti per-store, valutare worker/processi isolati per quote forti,
 //! dichiarare le garanzie effettive di ciascuna piattaforma — senza mai
-//! spacciare un tetto di heap per-store per una quota RAM di processo.
+//! spacciare un tetto di heap WASM per una quota RAM di processo.
 //!
 //! # Modello di minaccia
 //!
@@ -25,9 +25,12 @@
 //!   ogni proxy di formato/view/grid). Un ciclo infinito dentro una chiamata
 //!   viene interrotto con un trap, che il proxy traduce in errore tipizzato;
 //!   l'host resta vivo (presidio `ciclo-wasm`).
-//! - **Heap lineare per istanza**: `StoreLimits` limita ogni memoria lineare a
-//!   64 MiB. Non è una prenotazione (cresce a pagine su richiesta) e non è una
-//!   quota RAM del processo: vedi sotto.
+//! - **Heap lineare per istanza**: `limits::Limiter` ferma a 64 MiB la somma
+//!   delle memorie lineari di un'istanza, e ha un tetto agli elementi di ogni
+//!   tabella. Non è una prenotazione: cresce a pagine su richiesta.
+//! - **Heap lineare di tutte le istanze**: insieme stanno sotto
+//!   `limits::PROCESS_MEMORY_CEILING` (1 GiB). Non è una quota RAM del
+//!   processo: vedi sotto.
 //! - **Recinto delle capacità**: il componente chiama solo le famiglie
 //!   importate dal suo mondo e solo attraverso l'`HostApi` già incappucciato
 //!   dal `Guard` del kernel (decisione 0021). Questo crate non decide permessi.
@@ -43,11 +46,10 @@
 //! - **Quota assoluta CPU del processo**: la scadenza è per chiamata, non un
 //!   budget cumulato. N chiamate legittime da 4,9 secondi consumano N volte il
 //!   budget senza mai violarlo; M istanze su M thread consumano M volte.
-//! - **Quota assoluta RAM del processo**: il tetto vale per memoria lineare
-//!   WASM. Restano fuori: heap dell'host per tradurre ciò che attraversa
-//!   (alberi arena→modello, pagine di query, JSON dei job), memorie multiple
-//!   per componente (il tetto è per memoria), tabelle/istanze core del
-//!   componente, memoria del compilatore condivisa. Le traduzioni ostili sono
+//! - **Quota assoluta RAM del processo**: i tetti valgono per la memoria
+//!   lineare WASM. Restano fuori: heap dell'host per tradurre ciò che
+//!   attraversa (alberi arena→modello, pagine di query, JSON dei job), numero
+//!   di tabelle e di istanze core del componente, memoria del compilatore condivisa. Le traduzioni ostili sono
 //!   contenute dai propri tetti (`MAX_MATERIALIZATION_UNITS` in `model.rs`,
 //!   tetti analoghi in `ui.rs`), non da questo modulo.
 //! - **Scheduler starvation**: i job girano su un pool condiviso; un plugin che
@@ -76,27 +78,28 @@
 //!
 //! # Il conto aggregato
 //!
-//! [`ProcessBudgets`] tiene tre contatori di processo (istanze vive, chiamate,
-//! chiamate interrotte per scadenza o memoria) e un fermo operativo sul numero
-//! di istanze vive contemporanee. Il fermo è un backstop operativo — impedisce
-//! l'accumulo illimitato di istanze — e non una quota di sicurezza: è
-//! documentato come tale perché prometterlo come confine sarebbe la bugia che
-//! questo modulo esiste per non dire.
+//! [`snapshot`] fotografa quattro contatori di processo: istanze vive,
+//! chiamate, chiamate fermate dalla scadenza, chiamate a cui è stata negata
+//! memoria. Li muovono i punti da cui passa ogni istanza e ogni chiamata: la
+//! nascita dell'istanza ne prende il posto e il suo store lo restituisce
+//! morendo, `limits::renew` conta la chiamata, la traduzione della trap conta
+//! la scadenza e il limitatore conta la memoria negata.
+//!
+//! [`MAX_LIVE_INSTANCES`] è un fermo operativo — impedisce l'accumulo
+//! illimitato di istanze — e non una quota di sicurezza.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Fermo operativo sulle istanze vive contemporanee: **64**.
 ///
-/// Ogni istanza trattiene stato compilato più heap lineare fino a 64 MiB per
-/// memoria; 64 istanze sono due ordini di grandezza sopra l'uso legittimo
-/// (un'istanza per montaggio per plugin) e abbastanza sotto il punto in cui
-/// l'accumulo da solo mette in ginocchio un desktop. Non è una quota RAM: con
-/// 64 istanze al tetto il processo tiene comunque oltre 4 GiB di heap lineare.
-/// Chi legge questo numero come garanzia di memoria ha letto male, e il test
-/// che lo presidia verifica il rifiuto oltre il fermo, non un consumo.
+/// Un plugin acceso tiene un'istanza per vault aperto: 64 stanno ben sopra
+/// l'uso legittimo e abbastanza sotto il punto in cui l'accumulo da solo mette
+/// in ginocchio un desktop. Non è una quota di memoria: quella delle memorie
+/// lineari è il tetto comune di `limits`.
 pub const MAX_LIVE_INSTANCES: usize = 64;
 
-static LIVE_INSTANCES: AtomicU64 = AtomicU64::new(0);
+/// Le istanze vive del processo.
+pub(crate) static LIVE_INSTANCES: LiveInstances = LiveInstances::new(MAX_LIVE_INSTANCES);
 static TOTAL_CALLS: AtomicU64 = AtomicU64::new(0);
 static TIMED_OUT_CALLS: AtomicU64 = AtomicU64::new(0);
 static OOM_CALLS: AtomicU64 = AtomicU64::new(0);
@@ -104,91 +107,92 @@ static OOM_CALLS: AtomicU64 = AtomicU64::new(0);
 /// Fotografia dei contatori di processo, per diagnostica e smoke.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct BudgetSnapshot {
-    /// Istanze con almeno un proxy vivo in questo momento.
+    /// Istanze vive in questo momento.
     #[serde(with = "fub_abi::ipc::u64_string")]
     pub live_instances: u64,
-    /// Attraversamenti del confine completati (qualunque esito).
+    /// Attraversamenti del confine cominciati, qualunque sia l'esito.
     #[serde(with = "fub_abi::ipc::u64_string")]
     pub total_calls: u64,
     /// Chiamate interrotte dalla scadenza a epoche.
     #[serde(with = "fub_abi::ipc::u64_string")]
     pub timed_out_calls: u64,
-    /// Chiamate cadute per memoria lineare esaurita.
+    /// Chiamate a cui un tetto ha negato memoria lineare, che il componente
+    /// sia caduto o se la sia cavata.
     #[serde(with = "fub_abi::ipc::u64_string")]
     pub oom_calls: u64,
 }
 
 /// Il rifiuto del fermo operativo: tipizzato, non una stringa.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum BudgetError {
-    /// Troppe istanze vive: il chiamante deve smontare prima di montare.
-    #[error("troppe istanze WASM vive: {live} su un massimo operativo di {max}")]
-    TooManyInstances {
-        /// Istanze vive al momento del rifiuto.
-        live: u64,
-        /// Il fermo, cioè [`MAX_LIVE_INSTANCES`].
-        max: usize,
-    },
+#[derive(Clone, Copy, Debug, thiserror::Error, PartialEq, Eq)]
+#[error("troppi componenti attivi insieme: il massimo è {max}")]
+pub struct TooManyInstances {
+    /// Il fermo, cioè [`MAX_LIVE_INSTANCES`].
+    pub max: usize,
 }
 
-/// Permesso di esistere per un'istanza: lo trattiene il proxy, alla sua morte
-/// il conto scende da sé. Non è `Clone`: un'istanza, un permesso.
+/// Il conto delle istanze vive, con il suo fermo.
 #[derive(Debug)]
-pub struct InstanceLease {
-    _held: (),
+pub(crate) struct LiveInstances {
+    live: AtomicU64,
+    max: usize,
+}
+
+impl LiveInstances {
+    const fn new(max: usize) -> Self {
+        Self {
+            live: AtomicU64::new(0),
+            max,
+        }
+    }
+
+    /// Prende un posto o rifiuta oltre il fermo. Si chiede prima di allocare
+    /// qualunque cosa del componente: un rifiuto non lascia residui.
+    pub(crate) fn acquire(&'static self) -> Result<InstanceLease, TooManyInstances> {
+        self.live
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |live| {
+                (live < self.max as u64).then_some(live + 1)
+            })
+            .map(|_| InstanceLease { of: self })
+            .map_err(|_| TooManyInstances { max: self.max })
+    }
+
+    fn count(&self) -> u64 {
+        self.live.load(Ordering::Relaxed)
+    }
+}
+
+/// Il posto di un'istanza: lo tiene il suo store, e alla sua morte il conto
+/// scende da sé. Non è `Clone`: un'istanza, un posto.
+#[derive(Debug)]
+pub(crate) struct InstanceLease {
+    of: &'static LiveInstances,
 }
 
 impl Drop for InstanceLease {
     fn drop(&mut self) {
-        LIVE_INSTANCES.fetch_sub(1, Ordering::Relaxed);
+        self.of.live.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
-/// Prende un permesso d'istanza o rifiuta oltre il fermo.
-///
-/// Il conteggio sale prima di qualunque allocazione del componente: un
-/// fallimento qui non lascia residui da smaltire.
-pub fn try_acquire_instance() -> Result<InstanceLease, BudgetError> {
-    let live = LIVE_INSTANCES.fetch_add(1, Ordering::Relaxed) + 1;
-    if live as usize > MAX_LIVE_INSTANCES {
-        LIVE_INSTANCES.fetch_sub(1, Ordering::Relaxed);
-        return Err(BudgetError::TooManyInstances {
-            live,
-            max: MAX_LIVE_INSTANCES,
-        });
-    }
-    Ok(InstanceLease { _held: () })
-}
-
-/// Istanze vive in questo momento, senza acquisirne nessuna.
-pub fn live_instances() -> u64 {
-    LIVE_INSTANCES.load(Ordering::Relaxed)
-}
-
-/// Registra un attraversamento completato, qualunque ne sia stato l'esito.
-/// La chiama il proxy a fine chiamata, fuori dal confine.
-pub fn note_call_completed() {
+/// Conta un attraversamento che comincia.
+pub(crate) fn note_call() {
     TOTAL_CALLS.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Registra un'interruzione per scadenza a epoche. La chiama il proxy quando
-/// traduce il trap `Interrupt` in errore tipizzato.
-pub fn note_call_timed_out() {
-    TOTAL_CALLS.fetch_add(1, Ordering::Relaxed);
+/// Conta una chiamata fermata dalla scadenza a epoche.
+pub(crate) fn note_call_timed_out() {
     TIMED_OUT_CALLS.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Registra una caduta per memoria lineare esaurita. La chiama il proxy quando
-/// traduce il fallimento di crescita in errore tipizzato.
-pub fn note_call_oom() {
-    TOTAL_CALLS.fetch_add(1, Ordering::Relaxed);
+/// Conta una chiamata a cui un tetto ha negato memoria.
+pub(crate) fn note_call_refused_memory() {
     OOM_CALLS.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Fotografia dei contatori, per diagnostica e per lo smoke centrale.
 pub fn snapshot() -> BudgetSnapshot {
     BudgetSnapshot {
-        live_instances: LIVE_INSTANCES.load(Ordering::Relaxed),
+        live_instances: LIVE_INSTANCES.count(),
         total_calls: TOTAL_CALLS.load(Ordering::Relaxed),
         timed_out_calls: TIMED_OUT_CALLS.load(Ordering::Relaxed),
         oom_calls: OOM_CALLS.load(Ordering::Relaxed),
@@ -201,20 +205,19 @@ mod tests {
 
     #[test]
     fn the_operational_cap_refuses_without_hiding_the_count() {
-        let mut leases = Vec::new();
-        for _ in 0..MAX_LIVE_INSTANCES {
-            leases.push(try_acquire_instance().expect("sotto il fermo si passa"));
-        }
-        assert_eq!(live_instances(), MAX_LIVE_INSTANCES as u64);
-        let refused = try_acquire_instance().expect_err("oltre il fermo si rifiuta");
+        static LIVE: LiveInstances = LiveInstances::new(3);
+        let mut leases: Vec<_> = (0..3)
+            .map(|_| LIVE.acquire().expect("sotto il fermo si passa"))
+            .collect();
         assert_eq!(
-            refused,
-            BudgetError::TooManyInstances {
-                live: MAX_LIVE_INSTANCES as u64 + 1,
-                max: MAX_LIVE_INSTANCES,
-            }
+            LIVE.acquire().expect_err("oltre il fermo si rifiuta"),
+            TooManyInstances { max: 3 }
         );
+        assert_eq!(LIVE.count(), 3, "il rifiuto non occupa un posto");
         drop(leases.pop());
-        try_acquire_instance().expect("un posto liberato torna disponibile");
+        let again = LIVE.acquire().expect("un posto liberato torna disponibile");
+        drop(again);
+        drop(leases);
+        assert_eq!(LIVE.count(), 0);
     }
 }

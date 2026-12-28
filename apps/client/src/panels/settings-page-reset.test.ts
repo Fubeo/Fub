@@ -16,7 +16,9 @@ vi.mock("../host/ipc", () => ({
     resetSetting: vi.fn(async (key: string) => {
       if (key === fake.failOn) throw new Error("disco pieno");
     }),
-    setSetting: vi.fn(async () => {}),
+    setSetting: vi.fn(async (key: string) => {
+      if (key === fake.failOn) throw new Error("disco pieno");
+    }),
   },
 }));
 vi.mock("../host/query", () => ({
@@ -86,27 +88,28 @@ describe("«Ripristina gruppo» della pagina", () => {
     expect(action).toMatchObject({ run: expect.any(Function) });
   });
 
-  it("se una scrittura fallisce a metà, l'avviso e «Annulla» contano solo le voci andate", async () => {
+  it("se una scrittura fallisce a metà le altre vanno avanti, e l'avviso e «Annulla» contano solo le voci andate", async () => {
     fake.failOn = "b";
     await click(pageResetButton("Editor", [entry("a", 1), entry("b", 2), entry("c", 3)])!);
-    expect(vi.mocked(api.resetSetting).mock.calls.map(([key]) => key)).toEqual(["a", "b"]);
+    expect(vi.mocked(api.resetSetting).mock.calls.map(([key]) => key)).toEqual(["a", "b", "c"]);
     const calls = vi.mocked(notify).mock.calls;
     expect(calls.map(([, kind]) => kind)).toEqual(["guasto", "info"]);
     const [message, , action] = calls[1]!;
     expect(message).not.toContain("3");
-    // «Annulla» rimette solo «a», l'unica ripristinata (e ancora al predefinito).
+    expect(message).toContain("2");
+    // «Annulla» rimette «a» e «c», le due ripristinate (e ancora al predefinito).
     fake.entries = [
       { spec: { key: "a" }, value: null, source: "default" },
       { spec: { key: "b" }, value: 2, source: "user" },
-      { spec: { key: "c" }, value: 3, source: "user" },
+      { spec: { key: "c" }, value: null, source: "default" },
     ];
     await (action as { run: () => Promise<void> }).run();
-    expect(vi.mocked(api.setSetting).mock.calls).toEqual([["a", 1]]);
+    expect(vi.mocked(api.setSetting).mock.calls).toEqual([["a", 1], ["c", 3]]);
   });
 
-  it("se fallisce la prima scrittura resta solo l'errore", async () => {
+  it("se non si ripristina niente resta solo l'errore", async () => {
     fake.failOn = "a";
-    await click(pageResetButton("Editor", [entry("a", 1), entry("b", 2)])!);
+    await click(pageResetButton("Editor", [entry("a", 1)])!);
     expect(vi.mocked(notify).mock.calls.map(([, kind]) => kind)).toEqual(["guasto"]);
   });
 
@@ -138,7 +141,30 @@ describe("«Ripristina gruppo» della pagina", () => {
     expect(notify).toHaveBeenCalledWith(
       t("commands.undo_failed", { reason: "host non risponde" }),
       "guasto",
+      { label: t("app.retry"), run: expect.any(Function) },
     );
+    // I valori di prima non sono persi: «Riprova» li rimette.
+    const [, , retry] = vi.mocked(notify).mock.calls[0]!;
+    fake.settingsError = null;
+    fake.entries = [{ spec: { key: "a" }, value: null, source: "default" }];
+    await (retry as { run: () => Promise<void> }).run();
+    expect(vi.mocked(api.setSetting).mock.calls).toEqual([["a", 1]]);
+  });
+
+  it("«Annulla» che non rimette una voce rimette le altre e offre «Riprova»", async () => {
+    await click(pageResetButton("Editor", [entry("a", 1), entry("b", 2)])!);
+    const [, , action] = vi.mocked(notify).mock.calls[vi.mocked(notify).mock.calls.length - 1]!;
+    vi.mocked(notify).mockClear();
+    fake.entries = [
+      { spec: { key: "a" }, value: null, source: "default" },
+      { spec: { key: "b" }, value: null, source: "default" },
+    ];
+    fake.failOn = "a";
+    await (action as { run: () => Promise<void> }).run();
+    expect(vi.mocked(api.setSetting).mock.calls.map(([key]) => key)).toEqual(["a", "b"]);
+    expect(vi.mocked(notify).mock.calls).toEqual([
+      [t("commands.undo_failed", { reason: "disco pieno" }), "guasto", { label: t("app.retry"), run: expect.any(Function) }],
+    ]);
   });
 
   it("se il vault cambia a metà del ripristino, smette di azzerare le voci che restano", async () => {

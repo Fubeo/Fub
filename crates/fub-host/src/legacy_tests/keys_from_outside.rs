@@ -288,3 +288,23 @@ fn vault_without_keys_asks_no_questions() {
         "nothing to look at, nothing to remember"
     );
 }
+
+/// Spegnere un componente che nessuno conosce è un errore, come accenderlo: se
+/// no il file del vault tiene uno spento che non esiste.
+#[test]
+fn turning_off_an_unknown_component_writes_nothing() {
+    let (_c, config) = config();
+    let v = Vault::new();
+    let host = installed(&config);
+    host.open(&v.root).expect("opens");
+    let file = v.root.join(".fub").join("settings.json");
+    let before = std::fs::read_to_string(&file).ok();
+    let error = host
+        .set_plugin_enabled(None, "com.acme.mai-visto", false)
+        .expect_err("nobody knows it");
+    assert!(
+        matches!(error, fub_abi::PluginError::NotFound(_)),
+        "{error}"
+    );
+    assert_eq!(std::fs::read_to_string(&file).ok(), before);
+}

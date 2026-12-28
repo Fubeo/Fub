@@ -464,6 +464,38 @@ describe("la vista dei contorni", () => {
   });
 });
 
+describe("un riquadro nascosto", () => {
+  it("uno strato immagine cambiato senza misure si ridisegna quando il riquadro torna", async () => {
+    let resized = (): void => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    let [width, height] = [800, 600];
+    Object.defineProperty(host, "clientWidth", { configurable: true, get: () => width });
+    Object.defineProperty(host, "clientHeight", { configurable: true, get: () => height });
+    try {
+      const painter = createSvgPainter(host, owner);
+      const builder = new PaintBuilder();
+      painter.update(sceneOf(SceneEngine.open(HOSTILE), builder));
+      await decoded();
+      const shown = async (): Promise<string> => blobs.get(host.querySelector("img")!.getAttribute("src")!)!.text();
+      expect(await shown()).not.toContain('width="77"');
+      [width, height] = [0, 0];
+      resized();
+      painter.update(sceneOf(SceneEngine.open(HOSTILE.replaceAll('width="5"', 'width="77"')), builder));
+      await decoded();
+      [width, height] = [800, 600];
+      resized();
+      await decoded();
+      expect(await shown()).toContain('width="77"');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("lo smontaggio", () => {
   it("revoca ogni URL e toglie tutto quando si chiude la vita di chi lo monta", async () => {
     vi.useFakeTimers();

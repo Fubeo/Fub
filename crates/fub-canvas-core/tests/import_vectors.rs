@@ -464,6 +464,29 @@ fn un_titolo_con_le_parentesi_resta_intero() {
     }
 }
 
+/// Un titolo senza virgolette va a capo e scioglie le entità come gli altri.
+#[test]
+fn un_titolo_senza_virgolette_va_a_capo() {
+    for (written, title) in [
+        ("Prima fase<br>di prova", "Prima fase\ndi prova"),
+        ("Fase #35; uno", "Fase # uno"),
+        ("Fase<br/>uno", "Fase\nuno"),
+    ] {
+        let (cards, _) = cards_of(&format!("flowchart TD\n  subgraph {written}\n    A\n  end"));
+        assert_eq!(cards[0].1, title, "{written}");
+    }
+}
+
+/// Le impostazioni YAML in testa (titolo, tema) si saltano, e il diagramma si
+/// legge.
+#[test]
+fn le_impostazioni_in_testa_si_saltano() {
+    let (cards, _) = cards_of(
+        "\n---\ntitle: Il ciclo\nconfig:\n  theme: dark\n---\nflowchart TD\n  A[Uno] --> B[Due]",
+    );
+    assert_eq!(cards, [pair("A", "Uno"), pair("B", "Due")]);
+}
+
 /// L'id automatico di un blocco non prende quello di una scheda o di un altro
 /// blocco, scritti prima o dopo.
 #[test]

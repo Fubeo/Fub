@@ -33,7 +33,7 @@ pub(super) fn from_template(
         (Some(folder), false) => format!("{folder}/{title}"),
         _ => title,
     };
-    let id = host.free_name(&DocId::new(normalized(&with_extension(host, &wanted)?)));
+    let id = new_note(host, &wanted)?;
     // Il modello si legge anche per l'anteprima: un modello che manca si dice
     // lì, accanto al campo, non dopo «Applica».
     let grezzo = read_template(host, &tpl)?;
@@ -94,7 +94,7 @@ pub(super) fn from_type(
         (Some(folder), false) => format!("{folder}/{title}"),
         _ => title,
     };
-    let id = host.free_name(&DocId::new(normalized(&with_extension(host, &wanted)?)));
+    let id = new_note(host, &wanted)?;
     crate::formats::require(host, &id, syntax::FRONTMATTER)?;
     let name = found.reference.name.clone();
     let summary = Text::message(P_FROM_TYPE, vec![Arg::text(TYPE, &name)]);
@@ -167,7 +167,9 @@ pub(super) fn daily(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string)
+        .map(|asked| (asked, true))
         .unwrap_or_else(|| daily_template(host));
+    let (template, chosen) = template;
     let extension = crate::formats::new_note_extension(host)?;
     let fmt = daily_format(host);
     let lang = host.user_locale().language_base().to_string();
@@ -215,17 +217,20 @@ pub(super) fn daily(
         .with_effect(CommandEffect::Navigate { doc: id }));
     }
     let ctx = context_of(host, &date)?;
-    let (body, from_template) =
-        match host.read_document(&DocId::new(with_extension(host, &template)?)) {
-            Ok(grezzo) => (expand_full(&grezzo, &title, &ctx, host)?, true),
-            Err(PluginError::NotFound(_)) => (String::new(), false),
-            Err(and) => return Err(and),
-        };
+    let template = DocId::new(with_extension(host, &template)?);
+    let (body, missing) = match read_template(host, &template) {
+        Ok(grezzo) => (expand_full(&grezzo, &title, &ctx, host)?, None),
+        Err(and @ PluginError::NotFound(_)) => (String::new(), Some(and)),
+        Err(and) => return Err(and),
+    };
     host.create_document(&id, &body)?;
-    let failed = if from_template {
-        strip_marks(host, &id)
-    } else {
-        Vec::new()
+    // Un modello scelto che non c'è più non ferma la nota del giorno, ma si
+    // dice: nata vuota in silenzio, sembrerebbe un modello vuoto. Quello di
+    // serie può mancare, e non è un guasto.
+    let failed = match missing {
+        None => strip_marks(host, &id),
+        Some(and) if chosen => vec![Failure::of(template, and)],
+        Some(_) => Vec::new(),
     };
     link_daily_property(host, &id, &date);
     Ok(created(
@@ -273,6 +278,19 @@ pub(super) fn plan(summary: Text, id: DocId) -> CommandOutcome {
     CommandOutcome::done().with_effect(CommandEffect::Plan(
         CommandPlan::of_edits(summary, Vec::new()).with_doc(id),
     ))
+}
+
+/// La nota nuova di nome `wanted`, libera e nominabile. Si dice qui, quindi
+/// anche nell'anteprima, il nome che la creazione rifiuterebbe.
+pub(super) fn new_note(host: &dyn HostApi, wanted: &str) -> Result<DocId, PluginError> {
+    let path = with_extension(host, wanted)?;
+    if check_name(&path, Naming::New).is_err() {
+        return Err(PluginError::BadArgs(Text::message(
+            E_BAD_NAME,
+            vec![Arg::text(A_VALUE, wanted)],
+        )));
+    }
+    Ok(host.free_name(&DocId::new(normalized(&path))))
 }
 
 /// Il contesto di espansione: data e ora **civili** dell'utente, dal suo fuso.

@@ -49,6 +49,10 @@ pub(crate) async fn list_commands(
 /// di una cartella, un plugin): gira nella corsia dei comandi
 /// (`domande::CORSIA_COMANDI`), e due comandi mandati di fila si applicano in
 /// quell'ordine, come sul thread principale.
+///
+/// `undoes` accompagna `vault.undo` chiesto accanto a un esito: sono i passi
+/// di `outcome.undo`, e se non sono più quelli dell'ultima operazione del vault
+/// il comando rifiuta con `conflict` invece di disfarne un'altra.
 #[tauri::command]
 pub(crate) async fn invoke_command(
     app: AppHandle,
@@ -57,8 +61,9 @@ pub(crate) async fn invoke_command(
     args: Option<serde_json::Value>,
     mode: Option<InvokeMode>,
     vault: Option<String>,
+    undoes: Option<Vec<UndoStep>>,
 ) -> Result<CommandOutcome, PluginError> {
-    invoke_command_in_lane(app, &corsie, command, args, mode, vault).await
+    invoke_command_in_lane(app, &corsie, command, args, mode, vault, undoes).await
 }
 
 pub(crate) async fn invoke_command_in_lane(
@@ -68,6 +73,7 @@ pub(crate) async fn invoke_command_in_lane(
     args: Option<serde_json::Value>,
     mode: Option<InvokeMode>,
     vault: Option<String>,
+    undoes: Option<Vec<UndoStep>>,
 ) -> Result<CommandOutcome, PluginError> {
     host_lane(
         source,
@@ -75,6 +81,9 @@ pub(crate) async fn invoke_command_in_lane(
         "command",
         domande::CORSIA_COMANDI,
         move |host| {
+            if let Some(steps) = undoes {
+                host.check_last_operation(vault.as_deref(), &steps)?;
+            }
             host.invoke_user_command(
                 vault.as_deref(),
                 &command,

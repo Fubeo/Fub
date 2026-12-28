@@ -34,7 +34,7 @@ const renderer = vi.hoisted(() => ({ render: vi.fn(), initialize: vi.fn() }));
 vi.mock("mermaid", () => ({ default: renderer }));
 const ipc = vi.hoisted(() => ({
   setSetting: vi.fn(async (_key: string, _value: unknown) => {}),
-  saveArtifact: vi.fn(async (_name: string, _type: string, _bytes: readonly number[]) =>
+  saveArtifact: vi.fn(async (_name: string, _type: string, _bytes: Uint8Array) =>
     ({ status: "saved" as const, path: "/esportati/diagramma.svg" })),
 }));
 vi.mock("../host/ipc", () => ({ api: ipc }));
@@ -649,7 +649,7 @@ describe("il menu del tasto destro (E26)", () => {
     const [name, type, bytes] = ipc.saveArtifact.mock.calls[0]!;
     expect(name).toBe("diagramma-flowchart.svg");
     expect(type).toBe("image/svg+xml");
-    const saved = new TextDecoder().decode(new Uint8Array(bytes));
+    const saved = new TextDecoder().decode(bytes);
     expect(saved).toContain('width="100"');
     expect(saved).toContain('height="40"');
     setReducedMotionPreference(false);

@@ -400,6 +400,39 @@ fn a_rename_that_changes_the_extension_still_finds_the_old_contents() {
     );
 }
 
+/// La pulizia dopo quella rinomina può non riuscire: il contenuto resta sul
+/// disco anche col nome di prima, e chi ricostruisce non deve contarlo due volte.
+#[test]
+fn a_copy_left_with_the_old_extension_is_not_a_second_version() {
+    let mut host = MemoryHost::new();
+    let store = VersionStore::open(&mut host).unwrap();
+    store
+        .snapshot(&id("appunti.md"), b"il corpo", &mut host)
+        .unwrap();
+    store
+        .rename(&id("appunti.md"), &id("appunti.txt"), &mut host)
+        .unwrap();
+    let kept = host
+        .data_list("")
+        .unwrap()
+        .into_iter()
+        .find(|path| path.ends_with(".txt"))
+        .unwrap();
+    host.data_write(&kept.replace(".txt", ".md"), b"il corpo")
+        .unwrap();
+    host.data_remove(INDEX_FILE).unwrap();
+
+    let rebuilt = VersionStore::open(&mut host).unwrap();
+    let versions = rebuilt.list(&id("appunti.txt"));
+    assert_eq!(versions.len(), 1);
+    assert_eq!(
+        rebuilt
+            .read(&id("appunti.txt"), versions[0].ts, &host)
+            .unwrap(),
+        "il corpo"
+    );
+}
+
 /// La storia che migra su un path che ne aveva già una: è il ripristino
 /// sotto un nome nuovo, e il caso in cui le due metà dello store possono
 /// contraddirsi.

@@ -17,6 +17,7 @@ import { openDialog } from "../../../kit/dialog";
 import { numberField, type NumberField } from "../../../kit/number-field";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { t, type DrawKey } from "../strings";
+import { numeriLeggibili } from "./opzioni";
 
 /// Il tipo di un angolo, come `CornerKind` del motore.
 export type TipoAngolo = "round" | "invertedRound" | "chamfer";
@@ -330,6 +331,7 @@ export function chiediAngoli(angoli: AngoliForma, l: Lunghezza, life: Lifetime):
     ],
     dismissValue: "annulla",
     lifetime: vita,
+    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo),
     submit: "apply",
     className: "draw-shape-corners-dialog",
   });

@@ -224,4 +224,47 @@ describe("kit/floating-bar/favorites + dock-swatch (T7)", () => {
     expect(utilEl.querySelector<HTMLElement>(".svb-util-swatch")?.hidden).toBe(true);
     life.close();
   });
+
+  it("chiama onMutate prima di aggiungere il preferito e tace quando l'elenco è pieno", () => {
+    const life = openLifetime();
+    const hub = createFloatingBarStoreHub({
+      read: () => Promise.resolve(null),
+      write: () => Promise.resolve(),
+    });
+    const allItems = Array.from({ length: MAX_FAV_ITEMS + 1 }, (_, i) => makeItem(`it-${i}`));
+    const dock = document.createElement("div");
+    document.body.append(dock);
+    const adapter = makeAdapter(allItems, dock);
+    const st = hub.getStore("svg-full", "svg", ["it-0", "it-1"], () => adapter.defaultTabs());
+
+    const seenBefore: string[][] = [];
+    const onMutate = vi.fn(() => {
+      seenBefore.push(st.items.slice());
+    });
+    const fav = createFavoritesDock({
+      dockEl: dock,
+      adapter,
+      store: st,
+      hub,
+      onMutate,
+      onRunItem: vi.fn(),
+      onOpenCustomize: vi.fn(),
+      onSideChange: vi.fn(),
+      lifetime: life,
+    });
+
+    expect(fav.toggleFavorite("it-2")).toEqual({ added: true });
+    expect(onMutate).toHaveBeenCalledWith("add-fav");
+    expect(seenBefore[0]).toEqual(["it-0", "it-1"]);
+    expect(st.items).toEqual(["it-0", "it-1", "it-2"]);
+
+    for (let i = 3; i < MAX_FAV_ITEMS; i++) {
+      expect(fav.toggleFavorite(`it-${i}`)).toEqual({ added: true });
+    }
+    onMutate.mockClear();
+    expect(fav.toggleFavorite(`it-${MAX_FAV_ITEMS}`)).toEqual({ added: false, limitReached: true });
+    expect(onMutate).not.toHaveBeenCalled();
+
+    life.close();
+  });
 });
