@@ -165,7 +165,7 @@ export interface ClipboardCommandsContext {
   carriedBy: (data: DataTransfer | null) => Carried | null;
   pasteCarried: (carried: Carried, at: Point | null, inPlace: boolean) => Promise<void>;
   rebaseFrom: (locate: ((href: string) => string | null) | null) => (href: string) => string | null;
-  pasteSvgs: (texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how?: PasteHow) => Promise<void>;
+  pasteSvgs: (texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how?: PasteHow) => Promise<boolean>;
   pasteFromMenu: (inPlace: boolean) => Promise<void>;
   copyStyle: () => void;
   pasteStyle: () => void;
@@ -572,16 +572,20 @@ export function installClipboardCommands(ctx: EditorContext): void {
 
   /// Porta `carried` sul foglio: gli SVG in un passo, poi le immagini nel
   /// loro. Un file più grande di un disegno modificabile non si legge. Chi
-  /// ferma un passo ferma anche quelli dopo.
+  /// ferma un passo ferma anche quelli dopo, e così un disegno che intanto è
+  /// diventato un altro: il resto non entra in quello.
   async function pasteCarried(carried: Carried, at: Point | null, inPlace: boolean): Promise<void> {
     const before = stops;
+    const loaded = ctx.loads;
+    const gone = (): boolean => ctx.disposed || stops !== before || ctx.loads !== loaded;
     // Senza disegni di altri programmi l'incolla non aspetta niente in più.
     const files = carried.foreignFiles ?? [];
     if (carried.foreign || files.length > 0) {
       // Uno troppo grande vale come uno che non si legge: «non è entrato».
       const texts = await Promise.all(files.map((file) => (file.size > MAX_EDIT_BYTES ? "" : file.text().catch(() => ""))));
+      if (gone()) return;
       await pasteForeign(carried.foreign ? [carried.foreign, ...texts] : texts, at, inPlace);
-      if (stops !== before) return;
+      if (gone()) return;
     }
     if (carried.text !== null) {
       await pasteSvgs([{ text: carried.text, name: null }], at, inPlace);
@@ -591,8 +595,9 @@ export function installClipboardCommands(ctx: EditorContext): void {
       const texts = await Promise.all(
         carried.svgs.map(async (file) => ({ text: file.size > MAX_EDIT_BYTES ? null : await file.text().catch(() => ""), name: file.name })),
       );
+      if (gone()) return;
       await pasteSvgs(texts, at, inPlace);
-      if (stops !== before) return;
+      if (gone()) return;
     }
     if (carried.images.length > 0) await addImages(carried.images, at);
   }
@@ -600,8 +605,10 @@ export function installClipboardCommands(ctx: EditorContext): void {
 
   /// Incolla i disegni di Excalidraw o di draw.io di `texts`: il lettore
   /// dell'importazione ne fa un disegno di FubDraw, che entra come un SVG, e
-  /// poi si dice che cosa non è entrato o è entrato cambiato.
+  /// poi si dice che cosa non è entrato o è entrato cambiato. Se l'SVG non
+  /// entra, il perché l'ha già detto l'incolla.
   async function pasteForeign(texts: readonly string[], at: Point | null, inPlace: boolean): Promise<void> {
+    const loaded = ctx.loads;
     const { pastedDrawing } = await import("../../import/paste");
     const svgs: Array<{ readonly text: string; readonly name: null }> = [];
     const notes: string[] = [];
@@ -615,8 +622,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
         failed = true;
       }
     }
-    if (ctx.disposed) return;
-    if (svgs.length > 0) await pasteSvgs(svgs, at, inPlace);
+    if (ctx.disposed || ctx.loads !== loaded) return;
+    if (svgs.length > 0 && !(await pasteSvgs(svgs, at, inPlace))) return;
     if (ctx.disposed) return;
     const said = [failed ? t("draw.paste.foreign.failed") : "", ...notes].filter(Boolean);
     if (said.length > 0) announce(said.join(" "));
@@ -660,9 +667,9 @@ export function installClipboardCommands(ctx: EditorContext): void {
   /// lo strumento della selezione; con `inPlace`, dove dicono le loro
   /// coordinate. Un testo `null` è più grande di un disegno modificabile.
   /// Un incolla lungo mostra la sua barra, e Esc lo interrompe. `how` dice
-  /// come va un incolla che non viene dagli appunti.
-  async function pasteSvgs(texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how: PasteHow = {}): Promise<void> {
-    if (ctx.asking || ctx.disposed || texts.length === 0 || !editable()) return;
+  /// come va un incolla che non viene dagli appunti. `true` se sono entrati.
+  async function pasteSvgs(texts: ReadonlyArray<{ readonly text: string | null; readonly name: string | null }>, at: Point | null, inPlace: boolean, how: PasteHow = {}): Promise<boolean> {
+    if (ctx.asking || ctx.disposed || texts.length === 0 || !editable()) return false;
     cancelGesture();
     ctx.asking = true;
     const run = { stopped: false };
@@ -686,11 +693,12 @@ export function installClipboardCommands(ctx: EditorContext): void {
     };
     const gone = (): boolean => ctx.disposed || run.stopped || ctx.loads !== loaded || !editable() || ctx.engine.text !== before;
     /// Smette, e dice perché se è chi disegna a saperlo.
-    const quit = (): void => {
+    const quit = (): false => {
       if (run.stopped) stops += 1;
-      if (ctx.disposed || ctx.loads !== loaded) return;
+      if (ctx.disposed || ctx.loads !== loaded) return false;
       if (run.stopped) announce(t("draw.paste.stopped"));
       else if (ctx.engine.text !== before) announce(t("draw.paste.changed"));
+      return false;
     };
     try {
       if (texts.reduce((sum, each) => sum + (each.text?.length ?? 0), 0) >= BIG_PASTE) {
@@ -708,13 +716,13 @@ export function installClipboardCommands(ctx: EditorContext): void {
       const said = problem === null ? "" : t(PASTE_PROBLEMS[problem], { limit: sizeText(MAX_EDIT_BYTES) });
       if (sources.length === 0) {
         announce(said);
-        return;
+        return false;
       }
       const ids = newIds();
       const to = target(ids);
       const model = ctx.engine.model;
       const container = to === null || model === null ? null : containerOf(model, to);
-      if (to === null || model === null || container === null) return;
+      if (to === null || model === null || container === null) return false;
       const inView = at !== null && inSight(at);
       const base: Point = inView ? at : toScene(ctx.camera, viewCenter());
       const distance = COPY_STEP_PX / ctx.camera.scale;
@@ -764,13 +772,14 @@ export function installClipboardCommands(ctx: EditorContext): void {
       if (gone()) return quit();
       const page = grownPage(bounds);
       if (page !== null) ops.push({ op: "page", viewBox: page });
-      if (commit(how.label ?? "draw.action.paste", asGesture(ops)) === null) return;
+      if (commit(how.label ?? "draw.action.paste", asGesture(ops)) === null) return false;
       series = lone === null ? null : { text: lone, at: base, count: first };
       const switched = backToSelect();
       select(keys);
       const now = switched ? ` ${t("draw.announce.tool", { tool: t(toolSpec("select").label) })}` : "";
       announce(`${how.told?.() ?? plural(keys.length, "draw.pasted.one", "draw.pasted.other")}${now} ${objects()}${said === "" ? "" : ` ${said}`}`);
       how.done?.();
+      return true;
     } finally {
       if (ctx.pasting === run) ctx.pasting = null;
       ctx.asking = false;
