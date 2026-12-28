@@ -56,6 +56,7 @@ path = "patches/0013-sostituire-una-sola-cella.patch"
 sha256 = "sha256:654e1a76626405a7224ac0650efeff75513bc1078d088e38e2f0d89273e763b8"
 
 [[patch]]
+<<<<<<< 0086a8d7b4edfffde6a0640f21fb3fd4e418fab9
 path = "patches/0015-stili-delle-tabelle.patch"
 sha256 = "sha256:6c6bff70d09aab676939413625b172b6d6ef4f56dcf800928b18bdbb1cc7e797"
 
@@ -63,6 +64,10 @@ sha256 = "sha256:6c6bff70d09aab676939413625b172b6d6ef4f56dcf800928b18bdbb1cc7e79
 [[patch]]
 path = "patches/0016-un-colore-di-altro-tipo.patch"
 sha256 = "sha256:e503f31e0b359c92513e5b08e5f721cb43a342001e1fb82669480912ef847d88"
+=======
+path = "patches/0017-valori-che-il-motore-non-sa-calcolare.patch"
+sha256 = "sha256:fa0b193f1ba7fbfd730754f7ac472e4ca610f00e39695490defdd735b8395583"
+>>>>>>> origin/fix/fogli-funzioni-sconosciute
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -91,10 +96,12 @@ upstream = "sha256:5aff054a446cc7b0dba8801d8d440e21825e275320218a7f2411b66cdfdc3
 [[file]]
 path = "crates/calc/src/recalc.rs"
 upstream = "sha256:dac9126e87a5e28dc9af100b8672324a41c965683adb41704bef7e7db6cccc85"
+result = "sha256:b221397ccadbcf7b7be8e2d1cc93671b7a4056e1fa612929524cb4f56f4be0be"
 
 [[file]]
 path = "crates/calc/src/tests.rs"
 upstream = "sha256:afafceeada38d7b34b5b45c8f7e5002dc4e46be778813f842dcb16a9a1df5561"
+result = "sha256:87a90c46eaf055978f3aac9766f779720287e40be1edf4a3d4b831d7b50b85e6"
 
 [[file]]
 path = "crates/calc/src/trimrange.rs"
