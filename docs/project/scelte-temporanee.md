@@ -37,13 +37,13 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   I file `.odt`, il restauro grafico dell'editor delle note e il resto della
   coda aspettano il suo via; le PR già aperte o pronte si chiudono. Dal
   2026-12-23.
-- **I lavori li scrive Gemini** (`agy`, modello Neon, effort alto), uno alla
-  volta, e per ora nessun subagente Opus. Chi guida gli dà passi piccoli con
+- **Gemini scrive quando serve** (`agy`, modello Neon, effort alto), un lavoro
+  alla volta, e per ora nessun subagente Opus. Chi guida gli dà passi piccoli con
   istruzioni complete, perché tende a essere approssimativo; lancia lui le
   prove, legge ogni modifica e ricontrolla ogni segnalazione nel codice.
   Gemini scrive solo nella cartella del suo lavoro e non esegue comandi. Le
   debolezze di sicurezza non corrette e i dati personali non entrano nelle sue
-  istruzioni. Finché vale, sospende la riga qui sotto. Dal 2026-12-25.
+  istruzioni. Finché vale, sospende la riga qui sotto. Dal 2026-12-27.
 - **Al più tre subagenti insieme**, riletture comprese; quali avviare, e come,
   lo sceglie l'agente. Restano fino a cinque lavori aperti (`FUB_MAX_AREE`),
   perché erano già cominciati: finiti quelli il limite torna a tre, togliendo
