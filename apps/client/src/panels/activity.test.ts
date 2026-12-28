@@ -493,7 +493,7 @@ describe("export artifacts from completed transfer jobs", () => {
       .find((button) => button.textContent === "Salva…");
     saveButton()!.click();
     await vi.waitFor(() => expect(document.getElementById("activity-list")?.textContent).toContain("Salvataggio annullato"));
-    expect(save).toHaveBeenCalledWith("out.csv", "text/csv", [65, 66]);
+    expect(save).toHaveBeenCalledWith("out.csv", "text/csv", new Uint8Array([65, 66]));
     expect(document.getElementById("activity-list")?.textContent).not.toContain("Salvato:");
     saveButton()!.click();
     await vi.waitFor(() => expect(document.getElementById("activity-list")?.textContent).toContain("Salvato: /chosen/out.csv"));
@@ -580,7 +580,7 @@ describe("export artifacts from completed transfer jobs", () => {
     await vi.waitFor(() => expect(list().textContent).toContain("Apro il PDF nel lettore del sistema…"));
     expect(buttons("Stampa…")[0]!.disabled).toBe(true);
     expect(buttons("Salva…")[0]!.disabled, "niente salvataggio mentre si apre").toBe(true);
-    expect(print).toHaveBeenCalledWith("Casa.pdf", "application/pdf", [37, 80, 68, 70]);
+    expect(print).toHaveBeenCalledWith("Casa.pdf", "application/pdf", new Uint8Array([37, 80, 68, 70]));
     opened();
     await vi.waitFor(() => expect(list().textContent).toContain("Aperto nel lettore di PDF del sistema: stampalo da lì."));
     expect(buttons("Salva…")[0]!.disabled, "i byte restano").toBe(false);

@@ -396,7 +396,7 @@ export async function importaFile(
 async function esportaFile(valore: TastiUtente): Promise<void> {
   try {
     const completo = await caricaModulo();
-    const bytes = Array.from(new TextEncoder().encode(completo.tastiUtente.esportaInsieme(valore)));
+    const bytes = new TextEncoder().encode(completo.tastiUtente.esportaInsieme(valore));
     const fatto = await api.saveArtifact(t("settings.drawing_keys.file_name"), "application/json", bytes);
     if (fatto.status !== "saved") return;
     diciEsito(t("settings.drawing_keys.exported", { path: fatto.path }), false);

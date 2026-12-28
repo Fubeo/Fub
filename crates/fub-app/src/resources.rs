@@ -319,7 +319,7 @@ pub fn resource_write_body<'a>(
     match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) => Ok(bytes.as_slice()),
         tauri::ipc::InvokeBody::Json(_) => Err(PluginError::BadArgs(
-            "resource_write expects raw bytes (Uint8Array), not JSON".into(),
+            "the command expects raw bytes (Uint8Array), not JSON".into(),
         )),
     }
 }

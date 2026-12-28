@@ -80,6 +80,7 @@ import type {
 import { openViewer, ReuseSupport, saveViewer, writeResource } from "../editors/media/transport";
 import { readCraftPreview, type CraftPreview, type CraftPreviewSize } from "./craft";
 import type { DocumentAssetPort, DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
+import { printArtifact, saveArtifact, type PrintArtifactOutcome, type SaveArtifactOutcome } from "./artifact-transport";
 import {
   readDocumentDraftPackage,
   readDocumentFont,
@@ -133,6 +134,7 @@ export interface SupportPreview {
   log_tail: string[];
   note: string;
 }
+export type { PrintArtifactOutcome, SaveArtifactOutcome };
 export type ConfigFileKind = "machine_settings" | "vault_registry" | "view_state";
 export type ConfigStatus =
   | { kind: "healthy" }
@@ -176,9 +178,6 @@ export interface PluginBudgetSnapshot {
 }
 export interface PluginLimitedMode { enabled: boolean; reason?: string }
 export interface CatalogUpdateOutcome { plugin: InstalledPluginInfo; diagnostics: PluginError[] }
-export type SaveArtifactOutcome = { status: "saved"; path: string } | { status: "cancelled" };
-/** How «Print…» went: opened in the system PDF program, no such program, or not written. */
-export type PrintArtifactOutcome = { status: "opened" } | { status: "no_viewer" } | { status: "unwritable"; reason: string };
 /** How a vault entry went to the system: taken, no program took it, or a program that opening would run. */
 export type RevealOutcome = { status: "opened" } | { status: "no_opener" } | { status: "executable" };
 /// Un'app Craft vista da «Apri con» (`fub_host::open_with::ExternalEditor`):
@@ -320,11 +319,11 @@ export const api = {
   onViewer: (handler: (event: ViewerEvent) => void): Promise<() => void> =>
     listen<ViewerEvent>("fub://viewer", ({ payload }) => handler(payload)),
   /** Native picker owns the destination. Never accept a destination path from JS. */
-  saveArtifact: (suggestedName: string, mediaType: string, bytes: readonly number[]) =>
-    invoke<SaveArtifactOutcome>("save_artifact", { suggestedName, mediaType, bytes }),
+  saveArtifact: (suggestedName: string, mediaType: string, bytes: Uint8Array) =>
+    saveArtifact(mediaInvoke, suggestedName, mediaType, bytes),
   /** A PDF goes to the program the system opens PDFs with, and is printed from there. */
-  printArtifact: (suggestedName: string, mediaType: string, bytes: readonly number[]) =>
-    invoke<PrintArtifactOutcome>("print_artifact", { suggestedName, mediaType, bytes }),
+  printArtifact: (suggestedName: string, mediaType: string, bytes: Uint8Array) =>
+    printArtifact(mediaInvoke, suggestedName, mediaType, bytes),
   /// «Mostra nel file manager» (`open: false`) e «Apri con l'app di sistema»
   /// (`open: true`) di una voce del vault, per percorso relativo alla radice.
   revealInSystem: (path: string, open: boolean, vault?: string | null) =>
@@ -810,9 +809,8 @@ export const window = {
   setTitle: (title: string): Promise<void> => getCurrentWindow().setTitle(title),
   /// La titlebar deve ridisegnare l'icona max/restore quando lo stato cambia.
   /// Tauri 2 non espone un `onMaximize`/`onUnmaximize` separato: `onResized`
-  /// copre sia il resize manuale sia il maximize/unmaximize. Se l'ascolto non
-  /// fosse disponibile (PWA/mobile), si torna un unlisten vuoto — la titlebar
-  /// non si rompe, perde solo l'aggiornamento vivi dell'icona.
+  /// copre sia il resize manuale sia il maximize/unmaximize. Dove l'ascolto non
+  /// c'è la promessa si rifiuta: chi chiama decide che cosa perde.
   onResize: (cb: () => void): Promise<() => void> =>
     getCurrentWindow().onResized(() => cb()),
 };
