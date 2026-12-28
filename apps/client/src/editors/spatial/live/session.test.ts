@@ -310,6 +310,14 @@ describe("il pannello e l'indicatore", () => {
     expect(document.querySelector(".modale")!.textContent).toContain("Tablet di Ada");
   });
 
+  it("il pannello aperto si chiude con la sessione", async () => {
+    await begin();
+    expect(document.querySelector(".modale")).not.toBeNull();
+    await registry.liveFor(DOC)!.stop();
+    await settle();
+    expect(document.querySelector(".modale")).toBeNull();
+  });
+
   it("l'indicatore sta su ogni foglio, apre il pannello e accende «Segui il tablet»", async () => {
     await begin();
     document.querySelector<HTMLButtonElement>(".modale .palette-actions button:last-child")!.click();
