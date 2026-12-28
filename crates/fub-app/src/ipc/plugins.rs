@@ -112,7 +112,7 @@ pub(crate) fn machine_catalog(
         config.ok_or_else(|| PluginError::Unserved("catalog trust is not configured".into()))?;
     let trust_path = dir.join("catalog-trust.json");
     let bytes = match bounded_config(&trust_path, 64 * 1024) {
-        Err(PluginError::Io(_)) if !trust_path.exists() => {
+        Err(PluginError::Io(_)) if matches!(trust_path.try_exists(), Ok(false)) => {
             return Err(PluginError::Unserved(
                 "catalog trust is not configured".into(),
             ));

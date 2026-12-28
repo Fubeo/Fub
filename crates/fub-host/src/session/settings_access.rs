@@ -54,10 +54,18 @@ impl Host {
             })?;
             let _workspace_turn = workspace.write_turn();
             let _registry_turn = registry.write_turn();
-            if registry.read()?.is_claimed(id) {
-                return Err(PluginError::BadArgs(
-                    format!("`{id}` appartiene a una sorgente runtime.").into(),
-                ));
+            {
+                let registry = registry.read()?;
+                if registry.is_claimed(id) {
+                    return Err(PluginError::BadArgs(
+                        format!("`{id}` appartiene a una sorgente runtime.").into(),
+                    ));
+                }
+                // Prima di scrivere: un nome che nessuno conosce non resta
+                // nell'elenco degli spenti.
+                if !registry.knows(id) {
+                    return Err(crate::registry::BundleError::Unknown(id.to_string()).into());
+                }
             }
             let (deferred, persisted) = {
                 let mut ws = workspace.write()?;
@@ -151,7 +159,12 @@ impl Host {
     /// **Usa le sue**: l'utente ha guardato le scorciatoie del vault e le
     /// adotta. Da qui in poi valgono, e non gliele si chiede più — finché il
     /// file non ne cambia una.
+    ///
+    /// Il vault si fissa all'inizio: se intanto il corrente cambia, la risposta
+    /// resta di quello di cui si sono guardate le scorciatoie.
     pub fn adopt_keybindings(&self, vault: Option<&str>) -> Result<(), PluginError> {
+        let root = self.session_root(vault)?;
+        let vault = Some(root.as_str());
         let shown: std::collections::BTreeSet<String> =
             self.pending_keybindings(vault)?.into_keys().collect();
         with_event_drain(&self.session_workspace(vault)?, |ws| {
@@ -172,7 +185,11 @@ impl Host {
     /// scelto su questa macchina e che il vault non ha cambiato non è in
     /// discussione, e rifiutare ciò che arriva da fuori non deve buttare ciò che
     /// era già proprio.
+    ///
+    /// Il vault si fissa all'inizio, come in [`Host::adopt_keybindings`].
     pub fn discard_keybindings(&self, vault: Option<&str>) -> Result<(), PluginError> {
+        let root = self.session_root(vault)?;
+        let vault = Some(root.as_str());
         let shown: Vec<String> = self.pending_keybindings(vault)?.into_keys().collect();
         let missing = self.in_session(vault, |session| {
             // Il `reset` **risveglia** la chiave che azzera — è la riga in
@@ -250,6 +267,8 @@ impl Host {
             crate::settings::reapply_log_levels(key, &self.machine, &self.levels);
             return self.tell_observer(key);
         }
+        let root = self.session_root(vault)?;
+        let vault = Some(root.as_str());
         with_event_drain(&self.session_workspace(vault)?, |ws| {
             ws.set_setting(key, value)
         })??;
@@ -266,11 +285,17 @@ impl Host {
         key: &str,
     ) -> Result<(), PluginError> {
         if self.machine_only(vault, key) {
+            let turn = self.local_key_turn(key);
             self.machine.reset(key)?;
+            drop(turn);
             crate::settings::reapply_log_levels(key, &self.machine, &self.levels);
             return self.tell_observer(key);
         }
+        let root = self.session_root(vault)?;
+        let vault = Some(root.as_str());
+        let turn = self.local_key_turn(key);
         with_event_drain(&self.session_workspace(vault)?, |ws| ws.reset_setting(key))??;
+        drop(turn);
         crate::settings::reapply_log_levels(key, &self.machine, &self.levels);
         self.follow_theme_link_key(key);
         self.if_key_remember_it(vault, key)
@@ -365,6 +390,27 @@ impl Host {
         }
     }
 
+    /// Un cambio che può toccare ogni chiave di macchina: le chiavi locali
+    /// restano, il livello del log segue da subito e chi osserva rilegge tutto.
+    fn change_machine_profile(
+        &self,
+        change: impl FnOnce(&MachineSettings) -> Result<(), String>,
+    ) -> Result<(), PluginError> {
+        let restored = self.keeping_local_keys(|machine| {
+            change(machine).map_err(|e| PluginError::BadArgs(e.into()))
+        })?;
+        crate::settings::reapply_log_levels(
+            crate::settings::LOG_LEVEL,
+            &self.machine,
+            &self.levels,
+        );
+        // Anche quando una chiave locale non è tornata: il profilo è cambiato.
+        for entry in self.machine.entries() {
+            self.tell_observer(&entry.spec.key)?;
+        }
+        restored
+    }
+
     pub fn switch_settings_profile(
         &self,
         vault: Option<&str>,
@@ -373,26 +419,11 @@ impl Host {
     ) -> Result<(), PluginError> {
         match scope {
             fub_abi::settings::SettingScope::Machine => {
-                let restored = self.keeping_local_keys(|machine| {
-                    machine
-                        .switch_profile(name)
-                        .map_err(|e| PluginError::BadArgs(e.into()))
-                })?;
-                // Il livello del log segue il profilo da subito, come quando si
-                // scrive la sua chiave.
-                crate::settings::reapply_log_levels(
-                    crate::settings::LOG_LEVEL,
-                    &self.machine,
-                    &self.levels,
-                );
-                // A profile can alter any machine key; subscribers must reread
-                // the index, even when restoring a local key failed.
-                for entry in self.machine.entries() {
-                    self.tell_observer(&entry.spec.key)?;
-                }
-                restored
+                self.change_machine_profile(|machine| machine.switch_profile(name))
             }
             fub_abi::settings::SettingScope::Vault => {
+                let root = self.session_root(vault)?;
+                let vault = Some(root.as_str());
                 with_event_drain(&self.session_workspace(vault)?, |ws| {
                     ws.switch_settings_profile(name)
                 })??;
@@ -409,24 +440,7 @@ impl Host {
     ) -> Result<(), PluginError> {
         match scope {
             fub_abi::settings::SettingScope::Machine => {
-                let restored = self.keeping_local_keys(|machine| {
-                    machine
-                        .reset_profile(name)
-                        .map_err(|e| PluginError::BadArgs(e.into()))
-                })?;
-                // Il livello del log segue il profilo da subito, come quando si
-                // scrive la sua chiave.
-                crate::settings::reapply_log_levels(
-                    crate::settings::LOG_LEVEL,
-                    &self.machine,
-                    &self.levels,
-                );
-                // A profile can alter any machine key; subscribers must reread
-                // the index, even when restoring a local key failed.
-                for entry in self.machine.entries() {
-                    self.tell_observer(&entry.spec.key)?;
-                }
-                restored
+                self.change_machine_profile(|machine| machine.reset_profile(name))
             }
             fub_abi::settings::SettingScope::Vault => self.in_session(vault, |session| {
                 with_event_drain(&session.workspace, |ws| ws.reset_settings_profile(name))?
@@ -635,6 +649,16 @@ impl Host {
             }
         }
         Ok(restored)
+    }
+
+    /// Il turno delle chiavi locali, se `key` è una di loro: chi la azzera non
+    /// si fa rimettere il valore di prima da un cambio di profilo a metà.
+    fn local_key_turn(&self, key: &str) -> Option<std::sync::MutexGuard<'_, ()>> {
+        PROFILE_LOCAL_KEYS.contains(&key).then(|| {
+            self.local_keys_turn
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        })
     }
 
     pub(super) fn machine_only(&self, vault: Option<&str>, key: &str) -> bool {

@@ -32,9 +32,11 @@
 //! in una release verificata (PR WebKit 78603): basta un limite in
 //! [`WEBKITGTK_FINO_A`].
 
-use std::ffi::{c_int, c_long, c_uint, c_ulong, c_void, CStr, OsStr};
+use std::ffi::{c_int, c_long, c_uint, c_ulong, OsStr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
+
+use crate::simboli::simbolo;
 
 /// L'interruttore: `FUB_VBLANK_EMULATO=0` spegne l'emulazione.
 pub const INTERRUTTORE: &str = "FUB_VBLANK_EMULATO";
@@ -330,18 +332,6 @@ fn interposta() -> bool {
         (Some(primo), Some(vero)) => primo as usize != vero as usize,
         _ => false,
     }
-}
-
-/// Un simbolo caricato nel processo.
-///
-/// # Safety
-///
-/// `T` è un puntatore a funzione con la firma C del simbolo.
-unsafe fn simbolo<T: Copy>(dove: *mut c_void, nome: &CStr) -> Option<T> {
-    // SAFETY: `dlsym` con un nome terminato da zero; un puntatore non nullo
-    // è l'indirizzo della funzione, che chi chiama tipizza.
-    let indirizzo = unsafe { libc::dlsym(dove, nome.as_ptr()) };
-    (!indirizzo.is_null()).then(|| unsafe { std::mem::transmute_copy(&indirizzo) })
 }
 
 /// Lo stato di un CRTC visto da qui.
