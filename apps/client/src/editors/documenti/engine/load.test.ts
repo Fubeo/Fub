@@ -88,6 +88,24 @@ describe("la porta verso il worker vero", () => {
     two.terminate();
   });
 
+  it("se la finestra non può passare il modulo, il worker lo sa e non aspetta per sempre", async () => {
+    const fake = fakeWorker();
+    const post = fake.worker.postMessage;
+    fake.worker.postMessage = (message, transfer) => {
+      if (message.kind === "module") throw new Error("could not be cloned");
+      post(message, transfer);
+    };
+    const store = { module: null };
+    const compile = async () => ({}) as WebAssembly.Module;
+    const port = createDocWorkerPort({ makeWorker: () => fake.worker, compile, store });
+    fake.send({ kind: "needModule", reason: "refused by CSP", bytes: new ArrayBuffer(8) });
+    await settle();
+    expect(fake.sent).toEqual([{ kind: "moduleFailed", message: "refused by CSP; in the window too: could not be cloned" }]);
+    port.terminate();
+    // Il documento dopo si apre lo stesso: il suo worker il modulo se lo compila.
+    expect(() => createDocWorkerPort({ makeWorker: () => fake.worker, compile, store }).terminate()).not.toThrow();
+  });
+
   it("un errore del worker arriva a chi ascolta, col suo perché o con uno di ripiego", () => {
     const fake = fakeWorker();
     const port = createDocWorkerPort({ makeWorker: () => fake.worker });
