@@ -115,8 +115,9 @@ Per finire:
   di annulla.
 - Un riquadro uguale a ciò che si vede non cambia niente.
 - Esc lascia l'immagine com'era.
-- Cambiare la scelta, aprire un altro disegno o passare alla sola lettura
-  chiudono il riquadro senza scrivere.
+- Cambiare la scelta o lo strumento, un Annulla che cambia l'immagine, aprire
+  un altro disegno o passare alla sola lettura chiudono il riquadro senza
+  scrivere.
 
 Un'immagine ruotata o inclinata gira insieme al suo riquadro.
 
