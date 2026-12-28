@@ -146,6 +146,18 @@ describe("editors/grid/riquadri/pannelli", () => {
     expect(notify).toHaveBeenCalledWith(expect.stringContaining("«Segreto»"));
   });
 
+  it("un foglio eliminato intanto non porta sulle celle di quello aperto", async () => {
+    const { engine, mount } = setup();
+    engine.query.mockResolvedValue(cell("680", {
+      precedents: [{ sheet: "s9", label: "Tolto!A1", range: "A1", cells: 1, text: "3" }], precedentsTotal: 1,
+    }));
+    const { host, seen } = mount(GRID_SIDE_CELL);
+    seen.show(true);
+    await settle();
+    host.querySelector<HTMLElement>(".xl-go")!.click();
+    expect(engine.command).not.toHaveBeenCalled();
+  });
+
   it("dei commenti mostra quelli del foglio aperto col testo della cella, e il cestino solo se si scrive", async () => {
     for (const readOnly of [false, true]) {
       const { engine, mount } = setup(readOnly);

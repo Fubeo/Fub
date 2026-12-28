@@ -161,7 +161,7 @@ export const FORMULAS: RibbonTab = {
       columns: [
         { kind: "button", id: "formulas.insertFunction", dialog: "insertFunction", label: "ribbon.formulas.insert_function", keytip: "F", glyph: "fx", size: "large" },
         { kind: "split", id: "formulas.autoSum", label: "ribbon.autosum", menuLabel: "ribbon.autosum.menu", keytip: "U", glyph: "Σ", size: "large", menu: () => autoSumMenu() },
-        { kind: "menu", label: "ribbon.formulas.recent", keytip: "R", icon: "gr-recent", size: "large", requires: [RECENT], items: (view) => recentEntries(view) },
+        { kind: "menu", label: "ribbon.formulas.recent", keytip: "R", icon: "gr-recent", size: "large", requires: [RECENT], later: true, items: (view) => recentEntries(view) },
         functionMenu("ribbon.formulas.financial", "gr-financial", "I", FUNCTION_CATEGORIES.financial),
         functionMenu("ribbon.formulas.logical", "gr-logical", "L", FUNCTION_CATEGORIES.logical),
         functionMenu("ribbon.formulas.text", "gr-text", "T", FUNCTION_CATEGORIES.text),
