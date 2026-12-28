@@ -188,6 +188,19 @@ export const IT_CORNICE = {
 "document.recreate.kept_note": "Testo non salvato di quando la nota è stata tolta, messo da parte il {when}",
 "document.recreate.not_opened": "«{doc}» è stata ricreata, ma non si apre: {reason}.",
 "document.recreate.failed": "«{doc}» non è stata ricreata: {reason}. Il tuo testo è ancora qui: puoi riprovare.",
+"document.recreate_document": "Ricrea il documento",
+"document.recreate_document.discard": "Butta le modifiche",
+"document.recreate_document.discard_confirm": "Buttare le modifiche non salvate di «{doc}»? Il documento non c'è più: dopo non si possono recuperare.",
+"document.recreate_document.left":
+  "«{doc}» non c'è più, ma Fub ha ancora le modifiche che non erano salvate: puoi ricreare il documento con quelle dentro.",
+"document.recreate_document.deleted":
+  "«{doc}» è stato cancellato da fuori mentre avevi modifiche non salvate: il documento intero è conservato in bozza. Puoi ricrearlo adesso o alla prossima apertura del vault.",
+"document.recreate_document.removed_here":
+  "«{doc}» è stato tolto mentre aveva ancora modifiche non salvate: il documento intero è conservato in bozza. Puoi ricrearlo adesso o alla prossima apertura del vault.",
+"document.recreate_document.renamed": "«{doc}» è stato ricreato come «{name}».",
+"document.recreate_document.not_opened": "«{doc}» è stato ricreato, ma non si apre: {reason}.",
+"document.recreate_document.vault_closed": "Il vault di «{doc}» non è più aperto. {kept} Riapri quel vault, poi premi ancora «Ricrea il documento».",
+"document.recreate_document.failed": "Non è riuscito, e ciò che avevi scritto in «{doc}» è ancora qui: {reason}. Puoi riprovare.",
 "help.already_exists": "Scegli un'altra destinazione.",
 "help.conflict": "Riprova dopo aver verificato le modifiche concorrenti.",
 "help.io": "Controlla lo spazio e riprova.",
