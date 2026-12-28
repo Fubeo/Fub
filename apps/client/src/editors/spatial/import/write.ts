@@ -349,6 +349,14 @@ function drawsAny(node: Node): boolean {
       return node.points.length >= 2;
     case "ink":
       return node.samples.length > 0;
+    case "text":
+      return !emptyContent(node.content);
+    case "shape": {
+      const style = { color: DEFAULT_COLOR, width: DEFAULT_WIDTH };
+      if (node.form.kind === "library") return true;
+      if (node.form.kind === "outline") return outlineElem(node.form.segments, "", node.box, style) !== null;
+      return shapeElem(node.form.kind, "", node.box.min, node.box.max, style, 0) !== null;
+    }
     default:
       return true;
   }
@@ -486,7 +494,7 @@ class Writer {
     layers.forEach((layer, i) => {
       if (layer.locked) locks.push({ op: "set", id: layerIds[i]!, attrs: { "fub:locked": "true" } });
     });
-    this.step("blocchi", locks);
+    for (const chunk of this.chunks(locks)) this.step("blocchi", chunk);
     return this.engine.text;
   }
 
@@ -596,8 +604,8 @@ class Writer {
         for (const child of node.children) this.plan(child, depth < MAX_GROUPS ? depth + 1 : depth);
         break;
     }
-    // Un connettore si attacca a un gruppo soltanto se il gruppo si scrive.
-    const attach = node.type === "group" ? depth < MAX_GROUPS && drawsAny(node) : node.type !== "line";
+    // Un connettore si attacca soltanto a ciò che si scrive.
+    const attach = node.type !== "line" && (node.type !== "group" || depth < MAX_GROUPS) && drawsAny(node);
     const planned = { outer, centre, attach };
     this.planned.set(node, planned);
     if (node.key !== "") this.hooks.set(node.key, planned);
@@ -780,7 +788,9 @@ class Writer {
     }
     const text = this.label(label, main, box);
     if (label.shadow === true) this.shadowed.push(text.attrs.id!);
-    if (inGroup) return [opaque(main), text];
+    // Nel gruppo del file la forma e l'etichetta stanno da sole: ognuna ha la
+    // sua opacità.
+    if (inGroup) return [opaque(main), opaque(text)];
     return [opaque({ tag: "g", attrs: { id: outer }, children: [main, text] })];
   }
 
@@ -1163,7 +1173,7 @@ class Writer {
       ops.push({ op: "set", id: along.label, attrs: { "fub:along": writeLabelPlace(best.place) } });
       moved.add(along.line);
     }
-    this.step("posto delle etichette dei connettori", ops);
+    for (const chunk of this.chunks(ops)) this.step("posto delle etichette dei connettori", chunk);
     this.placeLabels(moved);
   }
 
