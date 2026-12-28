@@ -131,7 +131,8 @@ titolo. Il titolo e le date dell'intestazione vanno nelle proprietà, e il
 rapporto nomina i dati dell'intestazione che restano fuori.
 
 Una nota di Tomboy tiene gli elenchi dentro gli elenchi, i collegamenti al web
-e la data dell'ultima modifica. Gli stili che il Markdown non ha, come la
+e la data dell'ultima modifica. Un segno scritto a mano nel testo (`*`, `[x]`,
+`# `) resta un segno e non diventa formato. Gli stili che il Markdown non ha, come la
 grandezza del testo, restano testo e il rapporto li nomina.
 
 In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già nel
