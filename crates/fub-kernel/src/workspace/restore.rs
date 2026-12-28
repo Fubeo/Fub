@@ -435,18 +435,19 @@ impl Workspace {
         // L'annuncio **prima** di ciò che il ripristino fa nascere sul path
         // d'arrivo: chi tiene la storia deve averla già spostata, o la nota
         // ripristinata ne comincerebbe una sua accanto a quella vera.
-        match &state {
-            RestoredState::Parked { .. } => self.emit_rename_before_data(Event::DocumentRenamed {
-                from: entry.id.clone(),
-                to: target.clone(),
-            }),
-            RestoredState::Legacy { from } => {
-                self.emit_rename_before_data(Event::DocumentRenamed {
-                    from: from.clone(),
-                    to: target.clone(),
-                })
-            }
-            RestoredState::Nothing => {}
+        let from = match &state {
+            RestoredState::Parked { .. } => Some(&entry.id),
+            RestoredState::Legacy { from } => Some(from),
+            RestoredState::Nothing => None,
+        };
+        if let Some(from) = from.cloned() {
+            let to = target.clone();
+            // Un allegato torna come si rinomina: è una voce, non un documento.
+            let kind = media::kind_of_ext(&to, |ext| self.docs.registry.has_doc_ext(ext));
+            self.emit_rename_before_data(match kind {
+                EntryKind::Document => Event::DocumentRenamed { from, to },
+                kind => Event::EntryRenamed { from, to, kind },
+            });
         }
         let routing_generation = self.indexes.routing_generation();
         let (feed, previous_provider_call) = match completed.model {
