@@ -486,31 +486,11 @@ pub fn commit_site(
     }
 
     let dir = site_dir(data_dir, &manifest.site_id);
-    let staging_tmp = dir.join(format!("staging.{}", unique_suffix()));
-    fs::create_dir_all(&staging_tmp).map_err(SiteError::Io)?;
-    for (path, bytes) in &surfaces {
-        write_staged(&staging_tmp, path, bytes)?;
+    clear_leftovers(&dir);
+    if let Err(error) = stage_version(&dir, next_version, &surfaces, manifest) {
+        clear_leftovers(&dir);
+        return Err(error);
     }
-
-    // Prepare both the history snapshot and the public tree before swapping.
-    // The manifest is only in history, never in the served bundle.
-    let snapshot_tmp = dir.join(format!("snapshot.{}", unique_suffix()));
-    copy_tree(&staging_tmp, &snapshot_tmp)?;
-    fs::write(
-        snapshot_tmp.join("manifest.json"),
-        serde_json::to_vec_pretty(manifest)?,
-    )
-    .map_err(SiteError::Io)?;
-    sync_tree(&snapshot_tmp)?;
-    sync_tree(&staging_tmp)?;
-    let snap = dir.join(format!("versions/{next_version}"));
-    fs::create_dir_all(dir.join("versions")).map_err(SiteError::Io)?;
-    fs::rename(&snapshot_tmp, &snap).map_err(SiteError::Io)?;
-    sync_dir(&dir.join("versions"))?;
-    let bundle = dir.join(format!("bundles/{next_version}"));
-    fs::create_dir_all(dir.join("bundles")).map_err(SiteError::Io)?;
-    fs::rename(&staging_tmp, &bundle).map_err(SiteError::Io)?;
-    sync_dir(&dir.join("bundles"))?;
 
     // Record update: redirects from prior URLs, epoch bump.
     let mut record = load_record(data_dir, &manifest.site_id)?;
@@ -554,6 +534,66 @@ pub fn commit_site(
     Ok((record, next_version))
 }
 
+/// Write version `version` into history and into the public bundles. Nothing
+/// is live yet: [`replace_live`] does that.
+fn stage_version(
+    dir: &Path,
+    version: u64,
+    surfaces: &[(String, Vec<u8>)],
+    manifest: &PublishManifest,
+) -> Result<(), SiteError> {
+    let staging_tmp = dir.join(format!("staging.{}", unique_suffix()));
+    fs::create_dir_all(&staging_tmp).map_err(SiteError::Io)?;
+    for (path, bytes) in surfaces {
+        write_staged(&staging_tmp, path, bytes)?;
+    }
+
+    // Prepare both the history snapshot and the public tree before swapping.
+    // The manifest is only in history, never in the served bundle.
+    let snapshot_tmp = dir.join(format!("snapshot.{}", unique_suffix()));
+    copy_tree(&staging_tmp, &snapshot_tmp)?;
+    fs::write(
+        snapshot_tmp.join("manifest.json"),
+        serde_json::to_vec_pretty(manifest)?,
+    )
+    .map_err(SiteError::Io)?;
+    sync_tree(&snapshot_tmp)?;
+    sync_tree(&staging_tmp)?;
+    let snap = dir.join(format!("versions/{version}"));
+    fs::create_dir_all(dir.join("versions")).map_err(SiteError::Io)?;
+    fs::rename(&snapshot_tmp, &snap).map_err(SiteError::Io)?;
+    sync_dir(&dir.join("versions"))?;
+    let bundle = dir.join(format!("bundles/{version}"));
+    fs::create_dir_all(dir.join("bundles")).map_err(SiteError::Io)?;
+    fs::rename(&staging_tmp, &bundle).map_err(SiteError::Io)?;
+    sync_dir(&dir.join("bundles"))?;
+    Ok(())
+}
+
+/// Names of the trees and links still being written; the suffix is unique.
+const IN_PROGRESS: [&str; 4] = ["staging.", "snapshot.", "bundle.", ".live-link-"];
+
+/// Remove what an interrupted or failed write left behind: each one holds a
+/// whole copy of the site. The caller holds the site lock, so none is in use; one that cannot be removed is retried by the next publish.
+fn clear_leftovers(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !IN_PROGRESS.iter().any(|prefix| name.starts_with(prefix)) {
+            continue;
+        }
+        let path = entry.path();
+        let _ = match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_dir() => fs::remove_dir_all(&path),
+            Ok(meta) => remove_link(&path, &meta),
+            Err(error) => Err(error),
+        };
+    }
+}
+
 /// Manifest shas by path, built once: a lookup per body entry kept the
 /// commit quadratic in the page count, under the service lock.
 fn manifest_shas<'a>(
@@ -583,7 +623,7 @@ pub fn validate_public_asset(path: &str, bytes: &[u8]) -> Result<(), SiteError> 
             !css.contains('\\')
                 && !css
                     .chars()
-                    .any(|c| c.is_control() && c != '\n' && c != '\t')
+                    .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
                 && !lower.contains("@import")
                 && !lower.contains("url(")
                 && !lower.contains("expression(")
@@ -1464,285 +1504,5 @@ pub enum SiteError {
 }
 
 #[cfg(test)]
-mod lifecycle_tests {
-    use super::super::manifest::{AssetEntry, PageBody, PageEntry};
-    use super::*;
-    use base64::Engine as _;
-
-    fn fixture() -> PathBuf {
-        let data = std::env::temp_dir().join(format!("fub-publish-site-{}", uuid::Uuid::new_v4()));
-        create_site(&data, "blog", "alice", None).unwrap();
-        data
-    }
-
-    fn request(html: &str) -> CommitRequest {
-        CommitRequest {
-            protocol: "fub-publish/1".to_string(),
-            site_id: "blog".to_string(),
-            manifest: PublishManifest {
-                site_id: "blog".to_string(),
-                version: 1,
-                allowlist: vec!["index.html".to_string()],
-                pages: vec![PageEntry {
-                    path: "index.html".to_string(),
-                    doc_id: Some("notes/public.md".to_string()),
-                    html_sha: sha256_hex(html.as_bytes()),
-                }],
-                assets: Vec::new(),
-                no_private_leak: true,
-            },
-            pages: vec![PageBody {
-                path: "index.html".to_string(),
-                doc_id: Some("notes/public.md".to_string()),
-                html: html.to_string(),
-            }],
-            assets: Vec::new(),
-            excluded_private: Vec::new(),
-        }
-    }
-
-    fn publish(data: &Path, html: &str) -> u64 {
-        let mut request = request(html);
-        request.manifest.version = load_record(data, "blog")
-            .unwrap()
-            .versions
-            .iter()
-            .max()
-            .copied()
-            .unwrap_or(0)
-            + 1;
-        commit_site(
-            data,
-            &request,
-            &[],
-            SiteQuota {
-                max_asset_bytes: 1024,
-                max_site_bytes: 4096,
-            },
-            16,
-            1,
-            false,
-        )
-        .unwrap()
-        .1
-    }
-
-    #[test]
-    fn unpublished_pointer_survives_recovery_even_with_history_and_stale_live() {
-        let data = fixture();
-        fs::write(data.join("vault-sentinel"), b"local secret").unwrap();
-        assert_eq!(publish(&data, "<h1>public</h1>"), 1);
-        unpublish_site(&data, "blog").unwrap();
-        let dir = site_dir(&data, "blog");
-        link_bundle(&bundle_link_target(1), &dir.join("live")).unwrap();
-        assert_eq!(recover_interrupted_commit(&data, "blog").unwrap(), None);
-        assert!(matches!(
-            resolve_static(&data, "blog", "index.html"),
-            Err(SiteError::NotPublished(_))
-        ));
-        assert_eq!(status_of(&data, "blog").unwrap().versions, vec![1]);
-        assert!(!dir.join("live").exists());
-        assert_eq!(
-            fs::read(data.join("vault-sentinel")).unwrap(),
-            b"local secret"
-        );
-        fs::remove_dir_all(data).unwrap();
-    }
-
-    #[test]
-    fn interrupted_rollback_reconciles_to_durable_pointer_without_leaking_manifest() {
-        let data = fixture();
-        assert_eq!(publish(&data, "one"), 1);
-        assert_eq!(publish(&data, "two"), 2);
-        let dir = site_dir(&data, "blog");
-        let temp = dir.join(".simulated-swap");
-        link_bundle(&bundle_link_target(1), &temp).unwrap();
-        fs::rename(&temp, dir.join("live")).unwrap(); // crash before record update
-        assert_eq!(recover_interrupted_commit(&data, "blog").unwrap(), Some(2));
-        assert!(
-            String::from_utf8(resolve_static(&data, "blog", "index.html").unwrap().0)
-                .unwrap()
-                .contains("<main>two</main>")
-        );
-        let (html, content_type) = resolve_static(&data, "blog", "index.html").unwrap();
-        match crate::site_isolation::serve_headers(&data, "blog", None, &content_type, &html) {
-            crate::site_isolation::ServeDecision::Allow(headers) => {
-                let policy = headers
-                    .iter()
-                    .find(|(name, _)| *name == "content-security-policy")
-                    .unwrap();
-                assert!(
-                    !policy.1.contains("sandbox"),
-                    "safe assembled pages retain their own origin"
-                );
-            }
-            crate::site_isolation::ServeDecision::DenyOrigin => panic!("local site denied"),
-        }
-        rollback_site(&data, "blog", 1).unwrap();
-        link_bundle(&bundle_link_target(2), &temp).unwrap();
-        fs::rename(&temp, dir.join("live")).unwrap(); // stale live after committed rollback
-        assert_eq!(recover_interrupted_commit(&data, "blog").unwrap(), Some(1));
-        assert!(
-            String::from_utf8(resolve_static(&data, "blog", "index.html").unwrap().0)
-                .unwrap()
-                .contains("<main>one</main>")
-        );
-        assert!(matches!(
-            resolve_static(&data, "blog", "manifest.json"),
-            Err(SiteError::StaticNotFound(_))
-        ));
-        fs::remove_dir_all(data).unwrap();
-    }
-
-    #[test]
-    fn static_reads_never_repair_and_report_the_drift() {
-        let data = fixture();
-        assert_eq!(publish(&data, "one"), 1);
-        assert_eq!(publish(&data, "two"), 2);
-        assert!(!live_needs_repair(&data, "blog"));
-        let dir = site_dir(&data, "blog");
-        let temp = dir.join(".simulated-swap");
-        link_bundle(&bundle_link_target(1), &temp).unwrap();
-        fs::rename(&temp, dir.join("live")).unwrap(); // live disagrees with the record
-        assert!(live_needs_repair(&data, "blog"));
-        read_static(&data, "blog", "index.html").unwrap();
-        assert_eq!(
-            fs::read_link(dir.join("live")).unwrap(),
-            bundle_link_target(1),
-            "a read never repairs"
-        );
-        assert_eq!(recover_interrupted_commit(&data, "blog").unwrap(), Some(2));
-        assert!(!live_needs_repair(&data, "blog"));
-        fs::create_dir(dir.join(".live-previous")).unwrap();
-        assert!(live_needs_repair(&data, "blog"));
-        assert_eq!(recover_interrupted_commit(&data, "blog").unwrap(), None);
-        assert!(!dir.join(".live-previous").exists());
-        unpublish_site(&data, "blog").unwrap();
-        assert!(!live_needs_repair(&data, "blog"));
-        link_bundle(&bundle_link_target(2), &dir.join("live")).unwrap();
-        assert!(live_needs_repair(&data, "blog"));
-        fs::remove_dir_all(data).unwrap();
-    }
-
-    #[test]
-    fn replayed_manifest_cannot_replace_live_and_crash_orphan_does_not_block_retry() {
-        let data = fixture();
-        publish(&data, "one");
-        let stale = request("stale");
-        assert!(matches!(
-            commit_site(
-                &data,
-                &stale,
-                &[],
-                SiteQuota {
-                    max_asset_bytes: 1024,
-                    max_site_bytes: 4096,
-                },
-                16,
-                1,
-                false
-            ),
-            Err(SiteError::StaleVersion {
-                expected: 2,
-                received: 1
-            })
-        ));
-        assert!(
-            String::from_utf8(resolve_static(&data, "blog", "index.html").unwrap().0)
-                .unwrap()
-                .contains("<main>one</main>")
-        );
-        let dir = site_dir(&data, "blog");
-        fs::create_dir_all(dir.join("versions/2")).unwrap();
-        fs::create_dir_all(dir.join("bundles/2")).unwrap();
-        assert_eq!(publish(&data, "two"), 2);
-        assert!(
-            String::from_utf8(resolve_static(&data, "blog", "index.html").unwrap().0)
-                .unwrap()
-                .contains("<main>two</main>")
-        );
-        fs::remove_dir_all(data).unwrap();
-    }
-
-    #[test]
-    fn unavailable_rollback_snapshot_leaves_published_tree_intact() {
-        let data = fixture();
-        publish(&data, "one");
-        publish(&data, "two");
-        let dir = site_dir(&data, "blog");
-        fs::remove_dir_all(dir.join("versions/1")).unwrap();
-        fs::remove_dir_all(dir.join("bundles/1")).unwrap();
-        assert!(matches!(
-            rollback_site(&data, "blog", 1),
-            Err(SiteError::VersionNotFound { .. })
-        ));
-        assert!(
-            String::from_utf8(resolve_static(&data, "blog", "index.html").unwrap().0)
-                .unwrap()
-                .contains("<main>two</main>")
-        );
-        assert_eq!(load_record(&data, "blog").unwrap().live_version, Some(2));
-        fs::remove_dir_all(data).unwrap();
-    }
-
-    #[test]
-    fn private_non_utf8_asset_and_excluded_page_do_not_replace_live() {
-        let data = fixture();
-        publish(&data, "old");
-        let mut request = request("new");
-        request.manifest.version = 2;
-        let bytes = b"\x89PNG\r\n\x1a\n\xffnotes/private.md\x00";
-        request.manifest.allowlist.push("image.png".to_string());
-        request.manifest.assets.push(AssetEntry {
-            path: "image.png".to_string(),
-            sha: sha256_hex(bytes),
-        });
-        request.assets.push(AssetBody {
-            path: "image.png".to_string(),
-            sha: sha256_hex(bytes),
-            bytes_b64: base64::engine::general_purpose::STANDARD.encode(bytes),
-        });
-        let excluded = ["notes/private.md".to_string()];
-        assert!(matches!(
-            commit_site(
-                &data,
-                &request,
-                &excluded,
-                SiteQuota {
-                    max_asset_bytes: 1024,
-                    max_site_bytes: 4096,
-                },
-                16,
-                1,
-                false
-            ),
-            Err(SiteError::PrivateLeak(_))
-        ));
-        assert!(
-            String::from_utf8(resolve_static(&data, "blog", "index.html").unwrap().0)
-                .unwrap()
-                .contains("<main>old</main>")
-        );
-        request.manifest.assets.clear();
-        request.assets.clear();
-        request.pages[0].doc_id = Some("notes/private.md".to_string());
-        request.manifest.pages[0].doc_id = request.pages[0].doc_id.clone();
-        assert!(matches!(
-            commit_site(
-                &data,
-                &request,
-                &excluded,
-                SiteQuota {
-                    max_asset_bytes: 1024,
-                    max_site_bytes: 4096,
-                },
-                16,
-                1,
-                false
-            ),
-            Err(SiteError::PrivateLeak(_))
-        ));
-        assert_eq!(status_of(&data, "blog").unwrap().live_version, Some(1));
-        fs::remove_dir_all(data).unwrap();
-    }
-}
+#[path = "site_tests.rs"]
+mod lifecycle_tests;
