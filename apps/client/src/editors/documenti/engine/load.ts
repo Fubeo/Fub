@@ -60,6 +60,11 @@ export function createDocWorkerPort(options: DocWorkerPortOptions = {}): DocWork
   const failures = new Set<(error: Error) => void>();
   let closed = false;
 
+  const refuse = (reason: string, error: unknown): void => {
+    const why = error instanceof Error ? error.message : String(error);
+    worker.postMessage({ kind: "moduleFailed", message: `${reason}; in the window too: ${why}` });
+  };
+
   const onMessage = (event: MessageEvent<DocWorkerOutbound>): void => {
     if (closed) return;
     const message = event.data;
@@ -74,12 +79,17 @@ export function createDocWorkerPort(options: DocWorkerPortOptions = {}): DocWork
     compile(message.bytes).then(
       (module) => {
         store.module = module;
-        if (!closed) worker.postMessage({ kind: "module", module });
+        if (closed) return;
+        try {
+          worker.postMessage({ kind: "module", module });
+        } catch (error) {
+          // Una WebView che non passa i moduli: senza una risposta il worker
+          // aspetterebbe per sempre, e il documento resterebbe su «carica».
+          refuse(message.reason, error);
+        }
       },
       (error: unknown) => {
-        if (closed) return;
-        const why = error instanceof Error ? error.message : String(error);
-        worker.postMessage({ kind: "moduleFailed", message: `${message.reason}; in the window too: ${why}` });
+        if (!closed) refuse(message.reason, error);
       },
     );
   };
@@ -98,7 +108,13 @@ export function createDocWorkerPort(options: DocWorkerPortOptions = {}): DocWork
   });
 
   // Prima di ogni chiamata: il worker lo trova già quando apre il motore.
-  if (store.module) worker.postMessage({ kind: "module", module: store.module });
+  if (store.module) {
+    try {
+      worker.postMessage({ kind: "module", module: store.module });
+    } catch {
+      // Una WebView che non passa i moduli: il worker se lo compila da sé.
+    }
+  }
 
   return {
     post(envelope, transfer) {
