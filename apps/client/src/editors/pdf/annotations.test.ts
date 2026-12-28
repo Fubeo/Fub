@@ -1,9 +1,10 @@
 // Prove per `editors/pdf/annotations.ts` (T17): tutti gli 8 tipi di segno, aggiungi/togli/cambia/scambia/ritira,
 // annulla/ripeti, conteggio, sync esterno e compatibilità col formato della lavagna.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inkPath } from "../../ink/outline";
 import { penBrush } from "../../ink/pens";
 import { quantizeInk } from "../../ink/sample";
+import { SceneEngine } from "../spatial/scene/engine";
 import { strokeElem } from "../spatial/tools/edit";
 import { noteElem } from "../spatial/tools/note";
 import { box, createAnnotationStore, hit, moved, PDF_NOTE } from "./annotations";
@@ -100,6 +101,43 @@ describe("editors/pdf/annotations", () => {
     const beforeUndo = store.canUndo();
     store.sync(EMPTY_FUBANN);
     expect(store.canUndo()).toBe(beforeUndo);
+  });
+
+  it("dopo ogni gesto i segni sono quelli del file riletto, e il file non si riapre", () => {
+    const names = { fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf" };
+    const store = createAnnotationStore({ source: EMPTY_FUBANN, ...names });
+    const texts = [store.text()];
+    const step = (done: unknown): void => {
+      expect(done).toBeTruthy();
+      expect(open).not.toHaveBeenCalled();
+      const reread = createAnnotationStore({ source: store.text(), ...names });
+      open.mockClear();
+      expect(store.count()).toBe(reread.count());
+      for (const page of [1, 2]) expect(store.items(page)).toEqual(reread.items(page));
+      expect(store.notices()).toEqual(reread.notices());
+      texts.push(store.text());
+    };
+    const open = vi.spyOn(SceneEngine, "open");
+    try {
+      const pen = store.add(1, { k: "pen", c: "#111111", s: 2, pts: [10, 10, 40, 20, 80, 30] })!;
+      step(pen);
+      const note = store.add(2, { k: "note", c: "giallo", x: 10, y: 10, text: "uno & due" })!;
+      step(note);
+      step(store.set(2, [{ id: note.id, patch: { x: 30, text: "tre" } }]));
+      step(store.swap(1, new Set([pen.id]), [{ k: "rect", c: "#cc2222", s: 2, x: 1, y: 2, w: 30, h: 40 }]).length);
+      step(store.del(2, new Set([note.id])));
+      const written = [...texts];
+      for (let at = written.length - 2; at >= 0; at--) {
+        step(store.undo());
+        expect(store.text()).toBe(written[at]);
+      }
+      for (let at = 1; at < written.length; at++) {
+        step(store.redo());
+        expect(store.text()).toBe(written[at]);
+      }
+    } finally {
+      open.mockRestore();
+    }
   });
 
   it("bloccato dalla shell non cambia i segni, annulla compreso; sbloccato torna a scrivere", () => {
