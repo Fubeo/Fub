@@ -264,8 +264,8 @@ impl AccountStore {
 
     /// Snapshot del solo hash per il calcolo PBKDF2 fuori dal lock globale:
     /// `verify_password` resta il percorso semplice, `password_hash_of` +
-    /// `check_hash` sono il percorso che non blocca sync/publish durante i
-    /// 210k round (il lock copre solo lookup/emissione, mai la KDF).
+    /// `check_hash` sono il percorso che non blocca sync/publish durante la
+    /// derivazione (il lock copre solo lookup/emissione, mai la KDF).
     pub fn password_hash_of(&self, name: &str) -> Result<(String, PasswordHash), String> {
         let id = self
             .by_name
