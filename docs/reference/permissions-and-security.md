@@ -147,8 +147,8 @@ una cartella in sviluppo, solo in modalità sviluppatore e con la cartella scelt
 nella finestra nativa: permesso, porte, sostituzione di un id installato e tema
 collegato in [Temi da una cartella](theme-folder-security.md).
 
-Il client rivalida fogli, skin, asset, ruoli e contrasto prima del mount (non
-un bundle uguale per contenuto, mai per id, a quello montato: `MountedBundle`).
+Il client rivalida fogli, skin, asset, ruoli e contrasto, anche in ogni `@media`,
+prima del mount (non un bundle uguale per contenuto, mai per id: `MountedBundle`).
 Una preview non cambia la scelta persistente: annullarla o chiuderla rimonta il
 tema autorevole; un bundle illeggibile o rifiutato non si monta a metà.
 
