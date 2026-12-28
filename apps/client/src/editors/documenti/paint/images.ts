@@ -150,7 +150,8 @@ export function createDocImages(options: DocImagesOptions): DocImages {
 
   const settle = (part: string, asked: Set<string>, at: number, image: DecodedImage | null): void => {
     // Chiesta prima di una riapertura: la risposta è del documento di prima.
-    if (disposed || asked !== fresh) {
+    // Lasciata intanto da `trim`: nessuno la guarda, e se torna si rilegge.
+    if (disposed || asked !== fresh || !asks.has(part)) {
       image?.close();
       return;
     }
