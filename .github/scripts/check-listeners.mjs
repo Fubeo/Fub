@@ -116,11 +116,14 @@ function quoted(value) {
 /// Le righe logiche del codice: una catena spezzata da Prettier
 /// (`window` a capo `.addEventListener(…)`) torna una riga sola, col numero
 /// della riga dove comincia. Una riga che comincia con `...` (uno spread) non
-/// è una catena: resta una riga sua, come ogni altro argomento a capo.
+/// è una catena: resta una riga sua, come ogni altro argomento a capo. Le
+/// righe vuote (anche quelle lasciate da un commento tolto) non spezzano la
+/// catena.
 function logicalLines(code) {
   const lines = [];
   for (const [index, line] of code.split("\n").entries()) {
     const trimmed = line.trim();
+    if (!trimmed) continue;
     if (lines.length && /^(?:\?\.|\.(?!\.\.))/.test(trimmed)) {
       lines[lines.length - 1].code += trimmed;
     } else {
@@ -128,6 +131,32 @@ function logicalLines(code) {
     }
   }
   return lines;
+}
+
+/// Il tipo scritto fra il nome e il suo `=`: `: number`, `: () => void`.
+const ANNOTATION = String.raw`:(?:[^=;]|=>)+`;
+
+/// Il nome di chi chiude una sottoscrizione, col suo tipo se c'è.
+const NAMED_DISPOSER = new RegExp(
+  String.raw`(?<![\w$])(#?\w*(?:stop|dispose|unsubscribe)\w*)\s*(?:${ANNOTATION})?=(?![=>])\s*[\s\S]*\.\s*subscribe\s*\($`,
+  "i",
+);
+
+const TIMER_CALL = String.raw`(?:[A-Za-z_$][\w$]*\s*\.\s*)?(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\($`;
+/// Il nome a cui va un timer: assegnato, o dichiarato col suo tipo. Il tipo
+/// vale solo dopo `const`, `let` o `var`: altrove i due punti sono di un
+/// `case`, di un ternario o di una chiave.
+const ASSIGNED_TIMER = new RegExp(String.raw`([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*${TIMER_CALL}`);
+const TYPED_TIMER = new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*${ANNOTATION}=\s*${TIMER_CALL}`);
+
+/// Ogni riscontro di `pattern` in `code`, col pezzo dell'istruzione che lo
+/// precede, riscontro compreso: chi possiede il secondo primitivo di una riga
+/// si cerca nella sua istruzione, non in quella del primo.
+function occurrences(code, pattern) {
+  return [...code.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))].map((match) => {
+    const start = code.lastIndexOf(";", match.index) + 1;
+    return { before: code.slice(start, match.index + match[0].length), from: code.slice(match.index) };
+  });
 }
 
 /// `ownerText` è il testo in cui si cerca chi chiude ciò che il file apre: il
@@ -180,7 +209,6 @@ export function violations(text, relative, ownerText = text) {
     String.raw`(?<![.\w$])(?:${handlerTargets.join("|")})\s*\.\s*on[a-z]+\s*=(?![=>])(?!\s*(?:null|undefined)\b)`,
   );
   for (const { line: number, code } of logicalLines(source)) {
-    if (!code) continue;
     const index = number - 1;
     const line = original[index];
 
@@ -190,44 +218,39 @@ export function violations(text, relative, ownerText = text) {
         bareGlobal.test(code) || implicitGlobal.test(code) || handlerProperty.test(code) || aliasListener?.test(code))
     ) {
       found.push({ line: index + 1, kind: "global listener", text: line.trim() });
-      continue;
     }
 
-    if (subscription.test(code)) {
+    for (const { before } of occurrences(code, subscription)) {
       // Un disposer nominato e assegnato è la forma strutturale minima di
       // ownership: una sottoscrizione anonima non ha una porta di uscita.
       // Il nome deve servire a qualcosa: un `const stop = bus.subscribe(f)`
       // che nessuno chiama, passa o restituisce era verde (#509). Basta che
       // il nome torni altrove nel file; che la chiamata arrivi davvero lo
       // dicono i test del modulo.
-      const named = /(?<![\w$])(#?\w*(?:stop|dispose|unsubscribe)\w*)\s*=\s*[\s\S]*\.subscribe\s*\(/i.exec(code);
+      const named = NAMED_DISPOSER.exec(before);
       const used = named !== null &&
         (owners.match(new RegExp(String.raw`(?<![\w$])${quoted(named[1])}(?![\w$])`, "g"))?.length ?? 0) > 1;
       const owned = used ||
         // Il disposer consegnato a un `Lifetime` che lo chiude allo smontaggio.
-        /\b(?:this\s*\.\s*#?)?\w*life\w*\s*\.\s*add\s*\(\s*[\w$.#]+\.subscribe\s*\(/i.test(code) ||
+        /\b(?:this\s*\.\s*#?)?\w*life\w*\s*\.\s*add\s*\(\s*[\w$.#]+\.subscribe\s*\($/i.test(before) ||
         // Un metodo che inoltra la sottoscrizione ne restituisce il disposer a
         // chi chiama, che ne diventa il proprietario.
-        /\bsubscribe\s*:\s*\(?\s*\w*\s*\)?\s*=>\s*[\w$.#]+\.subscribe\s*\(/.test(code);
-      if (!owned) {
-        found.push({ line: index + 1, kind: "subscription", text: line.trim() });
-        continue;
-      }
+        /\bsubscribe\s*:\s*\(?\s*\w*\s*\)?\s*=>\s*[\w$.#]+\.subscribe\s*\($/.test(before);
+      if (!owned) found.push({ line: index + 1, kind: "subscription", text: line.trim() });
     }
 
-    if (timer.test(code)) {
-      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*(?:[A-Za-z_$][\w$]*\s*\.\s*)?(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\(/.exec(code);
+    for (const { before, from } of occurrences(code, timer)) {
+      const assignment = TYPED_TIMER.exec(before) ?? ASSIGNED_TIMER.exec(before);
       // Un timer che non fa altro che registrare su una `Lifetime`
       // (`setTimeout(() => lifetime.listen(…))`): su una vita chiusa quella
       // riga non fa niente. Prima bastava che `lifetime.listen` stesse sulla
       // stessa riga, anche col timer dentro l'ascoltatore, che scatta a vita
       // chiusa (#509). La Vita può stare su un oggetto (`this.lifetime`,
       // `this.#lifetime`) o avere un altro nome (`drag.listen`); un secondo
-      // timer sulla stessa riga non ha più quella scusa.
+      // timer sulla stessa riga risponde per sé.
       const ownedByLifetime =
-        /\b(?:setTimeout|requestAnimationFrame|requestIdleCallback)\s*\(\s*\(\s*\)\s*=>\s*\{?\s*(?:this\s*\.\s*)?#?[A-Za-z_$][\w$]*\s*\.\s*listen\s*\(/.test(code) &&
-        (code.match(/\b(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\(/g)?.length ?? 0) === 1;
-      const ownedBySchedule = /\boptions\s*\.\s*schedule\b/.test(code);
+        /^(?:window\s*\.\s*)?(?:setTimeout|requestAnimationFrame|requestIdleCallback)\s*\(\s*\(\s*\)\s*=>\s*\{?\s*(?:this\s*\.\s*)?#?[A-Za-z_$][\w$]*\s*\.\s*listen\s*\(/.test(from);
+      const ownedBySchedule = /\boptions\s*\.\s*schedule\b/.test(before);
       let owned = ownedByLifetime || ownedBySchedule || ALLOWED_TIMER_FILES.has(relative);
       if (assignment) {
         const id = quoted(assignment[1]);
@@ -240,20 +263,15 @@ export function violations(text, relative, ownerText = text) {
           /\{[^}]*\btimer\s*\}/.test(owners) &&
           /\b(?:clearTimeout|clearInterval)\s*\(\s*[\w$.]+\.timer\s*\)/.test(owners);
       }
-      if (!owned) {
-        found.push({ line: index + 1, kind: "timer", text: line.trim() });
-        continue;
-      }
+      if (!owned) found.push({ line: index + 1, kind: "timer", text: line.trim() });
     }
 
-    if (observer.test(code)) {
+    for (const { before } of occurrences(code, observer)) {
       // `PerformanceObserver` mancava qui, e il suo `disconnect` non contava.
-      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*(?::[^=;\n]+)?=\s*new\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\(/.exec(code);
+      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*(?::[^=;\n]+)?=\s*new\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\($/.exec(before);
       const owned = assignment &&
         new RegExp(String.raw`\b${quoted(assignment[1])}\s*(?:\?\s*)?\.\s*disconnect\s*\(`).test(owners);
-      if (!owned) {
-        found.push({ line: index + 1, kind: "observer", text: line.trim() });
-      }
+      if (!owned) found.push({ line: index + 1, kind: "observer", text: line.trim() });
     }
   }
   return found;
@@ -352,6 +370,20 @@ function selfTest() {
     ["un PerformanceObserver col disconnect (falso rosso)", "const o = new PerformanceObserver(f);\no.disconnect();", 0],
     ["un osservatore tipato col disconnect", "const o: ResizeObserver = new ResizeObserver(f);\no.disconnect();", 0],
     ["un timer che registra e poi fa altro", 'setTimeout(() => { lifetime.listen(document, "x", f); setTimeout(g, 9); }, 0);', 1],
+    // Le righe vuote in mezzo, i tipi scritti e la seconda violazione.
+    ["la catena spezzata da un commento (sfuggiva)", 'window\n  // nota\n  .addEventListener("x", f);', 1],
+    ["la catena spezzata da una riga vuota", "bus\n\n  .subscribe(f);", 1],
+    ["un timer tipato col suo clear (falso rosso)", "const t: number = setTimeout(f, 1);\nclearTimeout(t);", 0],
+    ["un timer tipato col tipo del timer (falso rosso)", "let t: ReturnType<typeof setTimeout> = setTimeout(f, 1);\nclearTimeout(t);", 0],
+    ["un timer tipato senza clear", "const t: number = setTimeout(f, 1);", 1],
+    ["un timer in un `case`", "case a: t = setTimeout(f, 1);\nclearTimeout(t);", 0],
+    ["un disposer tipato (falso rosso)", "const stop: () => void = bus.subscribe(f);\nstop();", 0],
+    ["un disposer tipato che nessuno usa", "const stop: () => void = bus.subscribe(f);", 1],
+    ["due timer, il secondo senza clear (sfuggiva)", "const t = setTimeout(f, 1); setTimeout(g, 2);\nclearTimeout(t);", 1],
+    ["due timer col loro clear", "const t = setTimeout(f, 1); const u = setTimeout(g, 2);\nclearTimeout(t); clearTimeout(u);", 0],
+    ["due sottoscrizioni, la seconda anonima (sfuggiva)", "const stop = a.subscribe(f); b.subscribe(g);\nstop();", 1],
+    ["due osservatori, il secondo senza disconnect (sfuggiva)", "const o = new ResizeObserver(f); new ResizeObserver(g);\no.disconnect();", 1],
+    ["un ascoltatore e un timer sulla stessa riga (sfuggiva)", 'window.addEventListener("x", f); setTimeout(g, 1);', 2],
   ];
   const failures = [];
   try {
