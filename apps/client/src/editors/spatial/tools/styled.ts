@@ -918,7 +918,10 @@ class Keeper {
     const parent = node.parent === null ? { m: IDENTITY, sym: "" } : this.work.world(node.parent);
     const inverse = invert(parent.m);
     if (parent.sym !== want.sym || inverse === null) refuse({ kind: "object", property: "transform" });
-    const own = compose(inverse, want.m);
+    // La trasformazione che si scrive gira attorno al punto fermo
+    // dell'elemento, se ne ha uno.
+    const at = this.work.origin(node) ?? [0, 0];
+    const own = compose(compose([1, 0, 0, 1, -at[0], -at[1]], compose(inverse, want.m)), [1, 0, 0, 1, at[0], at[1]]);
     const check = (): boolean => sameWorld(this.work.world(node), want);
     // Senza trasformazione, prima si prova a togliere quella che c'è.
     const identity = same(own, IDENTITY);
@@ -1021,6 +1024,12 @@ class Keeper {
       const fade1 = this.work.opacity(shown);
       if (fade0 === null || fade1 === null) {
         if (this.was.value(shown0, "opacity").key !== this.work.value(shown, "opacity").key) refuse({ kind: "copy" });
+        continue;
+      }
+      if (this.keeping.containers === "take") {
+        // Chi cambia contenitore ne prende l'opacità: conta solo la sua.
+        const own0 = this.was.value(use0, "opacity").key;
+        if (own0 !== this.work.value(use, "opacity").key || Math.abs(fade0 - fade1) > 1e-3) refuse({ kind: "copy" });
         continue;
       }
       const alpha0 = this.was.alpha(use0);
