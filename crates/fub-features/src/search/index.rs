@@ -244,11 +244,14 @@ impl SearchIndex {
 pub(super) struct Pending {
     /// Le operazioni, nell'ordine in cui sono state accettate.
     pub(super) ops: Vec<UserOperation<TantivyDocument>>,
-    /// Gli id delle aggiunte in coda e delle cancellazioni ritentate da
-    /// [`SearchIndex::forget_refused`]: se tantivy rifiuta il lotto, sono loro
-    /// i documenti da dimenticare e da ritentare al passo successivo, anche se
-    /// arrivati con una chiamata precedente.
-    pub(super) added: Vec<DocId>,
+    /// Gli id dei documenti toccati dalle operazioni in coda, aggiunte e
+    /// cancellazioni: se tantivy rifiuta il lotto, sono loro i documenti da
+    /// dimenticare e da ritentare al passo successivo, anche se arrivati con
+    /// una chiamata precedente.
+    pub(super) touched: Vec<DocId>,
+    /// Gli id già dati a tantivy e non ancora in un commit riuscito: un writer
+    /// rotto li perde come quelli in coda (vedi [`SearchIndex::restart_writer`]).
+    pub(super) sent: Vec<DocId>,
     /// Il testo in coda, in byte: quando passa [`PENDING_BYTES`] la coda parte
     /// senza aspettare il commit.
     pub(super) bytes: usize,
