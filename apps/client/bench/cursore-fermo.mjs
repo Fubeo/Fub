@@ -66,7 +66,9 @@ async function ferma(page) {
     const inizio = performance.now();
     const guarda = () => {
       const ora = [...document.querySelectorAll(".pane.focus .cm-content > *")].map((e) => { const r = e.getBoundingClientRect(); return `${r.top},${r.height}`; }).join("|");
-      uguali = ora === prima ? uguali + 1 : 0;
+      // Un'immagine che si sta caricando tiene ferma la pagina solo per ora.
+      const carica = [...document.querySelectorAll(".pane.focus .cm-content img")].some((img) => !img.complete);
+      uguali = ora === prima && !carica ? uguali + 1 : 0;
       prima = ora;
       const passati = performance.now() - inizio;
       if ((uguali >= 6 && passati > 160) || passati > 4_000) fatto();
