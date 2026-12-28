@@ -36,6 +36,9 @@ export interface TaskSymbolEdit {
   readonly insert: string;
 }
 
+/// Dove finisce il simbolo a `at`: un'emoji (`[🔥]`) occupa due unità.
+export const symbolEnd = (text: string, at: number): number => at + ((text.codePointAt(at) ?? 0) > 0xffff ? 2 : 1);
+
 /// Ciò su cui si scrive: una vista, o lo stato con il suo `dispatch` come lo
 /// passa un `StateCommand`. `state` va riletto dopo l'attesa: per la vista e
 /// per `TextEngine.runCommand` è sempre quello di adesso.
@@ -74,11 +77,12 @@ export function dispatchTaskToggles(
   const start = target.state;
   const ask = start.facet(taskRecurrence);
   const doc = start.doc;
+  const endOf = ({ symbol }: TaskSymbolEdit): number => symbol + symbolEnd(doc.sliceString(symbol, symbol + 2), 0);
   const recurring = ask === null ? [] : edits
-    .filter((edit) => taskChecked(edit.insert) && !taskChecked(doc.sliceString(edit.symbol, edit.symbol + 1)))
+    .filter((edit) => taskChecked(edit.insert) && !taskChecked(doc.sliceString(edit.symbol, endOf(edit))))
     .map((edit) => doc.lineAt(edit.symbol))
     .filter((line) => line.text.includes(RECURS));
-  const boxes = edits.map((edit): ChangeSpec => ({ from: edit.symbol, to: edit.symbol + 1, insert: edit.insert }));
+  const boxes = edits.map((edit): ChangeSpec => ({ from: edit.symbol, to: endOf(edit), insert: edit.insert }));
   if (ask === null || recurring.length === 0) {
     commit(target, start, spec, [...extra, ...boxes]);
     return;

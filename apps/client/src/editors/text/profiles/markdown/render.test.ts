@@ -202,6 +202,7 @@ describe("contenuto Markdown reso", () => {
     expect(html).toContain('id="uno-segreto-x"');
   });
 
+<<<<<<< 562239d254ef5d5cfab774f67b0ff9745d7d8097
   it("l'id di un titolo sottolineato vale come quello di un titolo con i cancelletti", () => {
     for (const source of ["# Uno ^mio-id\n", "Uno ^mio-id\n===\n", "Uno ^mio-id  \n---\n", "> Uno ^mio-id\n> ===\n"]) {
       const heading = content(`\`\`\`toc\n\`\`\`\n\n${source}`).querySelector("h1, h2")!;
@@ -213,6 +214,19 @@ describe("contenuto Markdown reso", () => {
     const closed = content("## Uno ^mio-id ##\n").querySelector("h2")!;
     expect(closed.id).not.toBe("mio-id");
     expect(closed.textContent).toBe("Uno ^mio-id");
+=======
+  it("un wikilink scritto dentro il codice resta com'è nell'indice e nell'ancora", () => {
+    const { html } = renderMarkdown("```toc\n```\n\n# Usa `[[Nota|Alias]]`");
+    expect(html.match(/\[\[Nota\|Alias\]\]/g)).toHaveLength(2);
+    expect(html).toContain('id="usa-notaalias"');
+  });
+
+  it("un riquadro dentro una citazione è uno solo, col suo titolo", () => {
+    const { html } = renderMarkdown("> > [!note] Titolo\n> > testo");
+    expect(html.match(/class="callout"/g)).toHaveLength(1);
+    expect(html).toMatch(/^<blockquote[^>]*><div class="callout"/);
+    expect(html).toMatch(/<div class="callout-title"><span[^>]*>Titolo<\/span><\/div>/);
+>>>>>>> origin/fix/note-lettura-e-promemoria
   });
 
   it("evidenziato, commento e nota in riga non attraversano un inline del provider", () => {
