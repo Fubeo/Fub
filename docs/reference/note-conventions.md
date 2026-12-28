@@ -103,7 +103,7 @@ riga, com'era scritto.
 - Le righe dell'archivio stanno in un paragrafo solo in fondo alla nota,
   staccato dal testo da una riga vuota; una discussione risolta dopo si
   aggiunge in coda.
-- Dentro una riga `%%` si scrive `%\%`, un `%` in fondo `%\`, e `{==`, `{>>`
+- Dentro una riga `%%` si scrive `%\%` (`%%%` è `%\%\%`), un `%` in fondo `%\`, e `{==`, `{>>`
   hanno la barra davanti: niente chiude il commento prima né apre un commento
   vivo. Un messaggio va su una riga sola: un a capo diventa uno spazio.
 - Una riga `%%> …%%` senza una testa prima non è archivio: resta un commento

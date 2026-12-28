@@ -70,6 +70,26 @@ describe("Risolvi", () => {
   });
 });
 
+describe("i % nell'archivio", () => {
+  it("una serie di % resta dentro il commento, e si rilegge com'era", () => {
+    for (const text of ["%", "%%", "%%%", "%%%%%", "a %%% b", "100%%%", "%\\%", "%\\\\%", "fine %\\", "%\\%%\\", "\\%%", "%{==a==}%", "\\{==a==}"]) {
+      const escaped = archiveEscape(text);
+      expect(escaped, text).not.toContain("%%");
+      expect(escaped.endsWith("%"), text).toBe(false);
+      expect(archiveUnescape(escaped), text).toBe(text);
+    }
+  });
+  it("un archivio scritto prima si rilegge uguale", () => {
+    expect(archiveUnescape("50%\\% netto e 10%\\")).toBe("50%% netto e 10%");
+    expect(archiveUnescape("a %\\%% b")).toBe("a %%% b");
+  });
+  it("Risolvi su un messaggio con %%% tiene il messaggio nell'archivio", () => {
+    const out = resolve("Il {==passo==}{>>@A: prima %%% dopo<<}.\n");
+    expect(readArchive(Text.of(out.split("\n")))[0]).toMatchObject({ messages: [{ text: "prima %%% dopo" }] });
+    expect(out).toContain("%%> @A: prima %\\%\\% dopo%%");
+  });
+});
+
 describe("Elimina", () => {
   it("toglie segni e messaggi, senza archivio", () => {
     const state = stateOf("Il {==passo==}{>>@A: x<<}{>>@B: y<<} qui.\n");
