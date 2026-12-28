@@ -1410,6 +1410,8 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
     clearDropMarks();
   });
   row.addEventListener("dragover", (e) => {
+    // Un trascinamento da fuori, sosta compresa, è di `wireOutsideDrops`.
+    if (!drag) return;
     const gesture = dropGesture(row, path, kind, e);
     if (!gesture) {
       cancelHoverOpen();

@@ -246,6 +246,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.folder_trash_failed": "Cannot move the folder {folder} to the trash: {reason}",
 "explorer.root": "the root",
 "explorer.import_failed": "The import failed: {reason}",
+"explorer.import_other_vault": "Another vault was opened in the meantime: nothing was imported.",
 "explorer.imported": "Items imported into {folder}: {count}",
 "explorer.import_skipped": "Items not imported: {count} · {list}",
 "explorer.bad_name": "“{name}” cannot be used: {reason}",
