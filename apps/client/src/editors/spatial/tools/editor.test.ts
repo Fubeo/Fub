@@ -190,6 +190,17 @@ describe("gli strumenti", () => {
     expect(banco.editor.engine.text).toMatch(/<ellipse id="o[a-z0-9]{8}" cx="30" cy="20" rx="20" ry="10" fill="#0072b2" fill-opacity="0\.14" stroke="#0072b2" stroke-width="8"\/>/);
   });
 
+  it("con uno spessore a piacere, come lo dà la scheda dello spessore", () => {
+    mount();
+    banco.editor.setTool("ellipse");
+    banco.editor.setWidth(5.5);
+    expect(banco.editor.width).toBe(5.5);
+    drag([[10, 10], [50, 30]]);
+    expect(banco.editor.engine.text).toContain('stroke-width="5.5"');
+    banco.editor.setWidth(201);
+    expect(banco.editor.width).toBe(5.5);
+  });
+
   it("rispetta il riempimento Vuoto, Tinta e Pieno sulle forme nuove (T23)", () => {
     mount();
     banco.editor.setTool("rect");

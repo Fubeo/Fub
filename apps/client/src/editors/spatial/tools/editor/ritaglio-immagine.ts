@@ -105,6 +105,8 @@ const handleCursor = (handle: CropHandle): string =>
 interface Session {
   readonly key: string;
   readonly loaded: number;
+  /// Lo strumento scelto all'apertura: un altro chiude il ritaglio.
+  readonly tool: string;
   readonly crop: Crop;
   rect: Bounds;
   drag: { readonly kind: "handle"; readonly handle: CropHandle; readonly from: Bounds; readonly offset: Point } | { readonly kind: "move"; readonly start: Point; readonly from: Bounds } | null;
@@ -124,6 +126,13 @@ export function installCropImage(ctx: EditorContext): void {
   /// Dalle coordinate dell'immagine allo schermo.
   const screenMatrix = (unit: Unit): Matrix => compose(viewMatrix(ctx.camera), unit.matrix);
 
+  /// Vero se l'immagine ha ancora la misura e il ritaglio `crop`.
+  const sameCrop = (crop: Crop, unit: Unit): boolean => {
+    const model = ctx.engine.model;
+    const now = model === null ? null : cropState(model, nodeOf(model, unit));
+    return now !== null && now.kind !== "other" && sameRect(now.crop.box, crop.box) && sameRect(now.crop.rect, crop.rect);
+  };
+
   const close = (): void => {
     if (session === null) return;
     session.life.close();
@@ -137,6 +146,12 @@ export function installCropImage(ctx: EditorContext): void {
     if (session !== null && (ctx.loads !== session.loaded || !ctx.editable())) close();
     const unit = unitNow();
     if (session !== null && (unit === null || ctx.selection.length !== 1 || ctx.selection[0] !== session.key)) close();
+    // Un altro strumento, o l'immagine ritagliata o cambiata da altri (Annulla, un altro riquadro):
+    // il riquadro è di prima, e scriverlo la riporterebbe indietro.
+    if (session !== null && unit !== null && (ctx.tool !== session.tool || !sameCrop(session.crop, unit))) {
+      close();
+      announce("draw.crop.cancelled");
+    }
     if (session === null || unit === null) {
       svg?.replaceChildren();
       return;
@@ -248,7 +263,7 @@ export function installCropImage(ctx: EditorContext): void {
     // Il riquadro è dell'immagine sola: la scelta si stringe a lei.
     if (ctx.selection.length !== 1 || ctx.selection[0] !== unit.key) ctx.select([unit.key]);
     const life = openLifetime();
-    session = { key: unit.key, loaded: ctx.loads, crop: state.crop, rect: startRect(state.crop), drag: null, life, url: null };
+    session = { key: unit.key, loaded: ctx.loads, tool: ctx.tool, crop: state.crop, rect: startRect(state.crop), drag: null, life, url: null };
     const mine = session;
     if (state.kind === "crop") {
       const href = hrefOf(nodeOf(model, unit));
