@@ -124,6 +124,13 @@ describe("scrivere e togliere `<!-- pagina -->`", () => {
     expect(withoutPageBreak(SOURCE, marker)).toBe(SOURCE.replace("<!-- pagina -->\n", ""));
     expect(withoutPageBreak(SOURCE.replace("<!-- pagina -->", "<!-- altro!! -->"), marker)).toBeNull();
   });
+
+  it("con il BOM in cima al file lo lascia al primo posto", () => {
+    const withBom = "\uFEFFPrima.\n";
+    const broken = withPageBreak(withBom, 3);
+    expect(broken).toBe("\uFEFF<!-- pagina -->\nPrima.\n");
+    expect(withoutPageBreak(broken!, { start: 3, end: 18 })).toBe(withBom);
+  });
 });
 
 describe("Comincia qui una pagina nuova", () => {
@@ -242,6 +249,23 @@ describe("Lascia fuori dal PDF", () => {
     expect(button.textContent).toBe(t("pdf_export.block.restore_all.other", { n: 2 }));
     button.click();
     expect(restore).toHaveBeenCalledOnce();
+  });
+
+  it("«Rimetti» funziona anche dopo che una resa nuova ha spostato il blocco", () => {
+    const page = render();
+    const space = host(page, fakeNote().note);
+    item(blockMenu({ element: block(page, "p"), firstOnPage: false }, space).items, SKIP()).run!();
+    document.body.replaceChildren();
+    const moved = render(`Nuovo.\n\n${SOURCE}`);
+    expect(space.exclusions.resolve(moved)).toEqual({ changed: true, lost: [] });
+    const afterMove = space.exclusions.ids;
+    expect(space.exclusions.resolve(moved)).toEqual({ changed: false, lost: [] });
+    expect(space.exclusions.ids).toBe(afterMove);
+    const before = space.changes;
+    lastAction().run();
+    expect(space.exclusions.ids).toEqual([]);
+    expect(space.exclusions.count).toBe(0);
+    expect(space.changes).toBe(before + 1);
   });
 });
 
