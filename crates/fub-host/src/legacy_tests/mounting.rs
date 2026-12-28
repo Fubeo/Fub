@@ -1080,6 +1080,54 @@ fn invalidation_waits_for_the_old_opening_lease_and_stale_publication_rolls_back
     assert!(host.close().is_empty());
 }
 
+/// Un componente spento e riacceso riparte dal bundle consegnato adesso; uno
+/// montato resta quello che è.
+#[test]
+fn a_remembered_bundle_is_replaced_only_while_unmounted() {
+    const ID: &str = "test.runtime.renewed";
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let host = fub_host::Host::new().with_watcher(Box::new(fub_host::NoWatcher));
+    host.open(&root).expect("open vault");
+    let owner = fub_host::BundleClaim::new();
+    let (first, second, third) = (Journal::default(), Journal::default(), Journal::default());
+    let remember = |journal: &Journal| {
+        host.remember_claimed_bundle(None, Arc::new(BundleSpy::new(ID, journal)), &owner)
+            .expect("the owner remembers its bundle");
+    };
+    let active = |on: bool| {
+        assert!(host
+            .set_bundle_active(None, ID, &owner, on)
+            .expect("the owner toggles its bundle")
+            .is_empty());
+    };
+
+    remember(&first);
+    active(true);
+    let lived = first.lock().unwrap().len();
+    assert!(lived > 0, "the first bundle was mounted");
+    remember(&second);
+    active(false);
+    assert!(
+        first.lock().unwrap().len() > lived,
+        "the mounted one leaves"
+    );
+    assert!(
+        second.lock().unwrap().is_empty(),
+        "a mounted bundle is not replaced"
+    );
+
+    let ended = first.lock().unwrap().len();
+    remember(&third);
+    active(true);
+    assert!(
+        !third.lock().unwrap().is_empty(),
+        "the bundle given at the new start is the one mounted"
+    );
+    assert_eq!(first.lock().unwrap().len(), ended, "the old one stays out");
+    assert!(host.close().is_empty());
+}
+
 #[test]
 fn runtime_claims_cannot_replace_or_be_mutated_through_another_identity() {
     const ID: &str = "test.runtime.claimed";
