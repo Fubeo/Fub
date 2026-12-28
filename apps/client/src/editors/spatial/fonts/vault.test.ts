@@ -440,6 +440,14 @@ describe("le facce registrate", () => {
     expect(fake.asked.filter((each) => each.kind === "font_instance")).toEqual([]);
   });
 
+  it("chiedono all'host una faccia sola che non è la prima del file", async () => {
+    const fake = fakePort([{ id: "r.ttf", faces: [{ ...staticFace("Roboto"), index: 2 }] }]);
+    const { registry, faces } = fakeRegistry();
+    const slot = new VaultFonts(fake.port, registry).want("Roboto", { weight: 400, style: "normal", stretch: 100 });
+    await slot.done;
+    expect(faces.map((face) => face.text)).toEqual(["instance:r.ttf:2:[]"]);
+  });
+
   it("chiedono all'host la faccia fissata di un carattere variabile", async () => {
     const fake = fakePort([{ id: "v.ttf", faces: [variableFace("Fraunces")] }]);
     const { registry, faces } = fakeRegistry();
@@ -537,6 +545,28 @@ describe("i caratteri di un disegno", () => {
     expect(fonts.fontNotes().over).toEqual(["Alfa"]);
     expect(fonts.live("Alfa")).toBe('Literata, Inter, "JetBrains Mono"');
     expect(fonts.live("Beta")).toBe('fubdraw-vault-1, Literata, Inter, "JetBrains Mono"');
+  });
+
+  it("una famiglia che supera il tetto rende i byte delle sue facce già contate", async () => {
+    const budget = 1000;
+    const vault = new VaultFonts(
+      fakePort([
+        { id: "a.ttf", faces: [staticFace("Alfa")], size: 600 },
+        { id: "a-bold.ttf", faces: [staticFace("Alfa", 700)], size: 600 },
+        { id: "b.ttf", faces: [staticFace("Beta")], size: 600 },
+      ]).port,
+      fakeRegistry().registry,
+    );
+    const fonts = new DrawingFonts(vault, budget);
+    fonts.useFonts([
+      { family: "Alfa", weight: 400, style: "normal" },
+      { family: "Alfa", weight: 700, style: "normal" },
+      { family: "Beta", weight: 400, style: "normal" },
+    ]);
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().over).toEqual(["Alfa"]);
+    expect(fonts.shown("Beta")).toBe("Beta");
   });
 
   it("danno alle immagini le facce pronte col nome della famiglia, e i byte dentro", async () => {

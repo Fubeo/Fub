@@ -124,7 +124,7 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
   /// Le domande sui siti nuovi non si accavallano. `refused` vale solo per i
   /// redirect della pagina mostrata nel visore: si svuota al cambio pagina,
   /// alla chiusura o quando il sito viene approvato.
-  let asking: Promise<boolean> | null = null;
+  let asking: { site: string; answer: Promise<boolean> } | null = null;
   const refused = new Set<string>();
   const readings = new Race();
   let moves = 0;
@@ -174,11 +174,23 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
     });
   }
 
-  /// Il sì per `site`, chiesto una volta sola alla volta e ricordato.
-  function consent(site: string, url: string, leaving: boolean): Promise<boolean> {
-    if (sites.includes(site)) return Promise.resolve(true);
-    if (asking) return asking.then((yes) => (yes && sites.includes(site)));
-    asking = (async () => {
+  /// Il sì per `site`, chiesto una volta sola alla volta e ricordato. Chi apre
+  /// un altro sito mentre una domanda è davanti ha la sua subito dopo; un
+  /// redirect no: una pagina potrebbe metterne in fila quante ne vuole.
+  async function consent(site: string, url: string, leaving: boolean): Promise<boolean> {
+    while (!sites.includes(site)) {
+      if (life.closed) return false;
+      if (!asking) return ask(site, url, leaving);
+      if (asking.site === site) return asking.answer;
+      if (leaving) return false;
+      // Un guasto della domanda di un altro sito lo dice chi l'ha fatta.
+      await asking.answer.catch(() => false);
+    }
+    return true;
+  }
+
+  function ask(site: string, url: string, leaving: boolean): Promise<boolean> {
+    const answer = (async () => {
       const yes = await ports.confirm(
         t(leaving ? "viewer.consent.leaving" : "viewer.consent.message", { site, url }),
         { title: t("viewer.consent.title"), okLabel: t("viewer.consent.ok") },
@@ -207,7 +219,8 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
     })().finally(() => {
       asking = null;
     });
-    return asking;
+    asking = { site, answer };
+    return answer;
   }
 
   /// Il browser di sistema riceve soltanto http(s): `openExternal` non

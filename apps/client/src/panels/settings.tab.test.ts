@@ -380,4 +380,26 @@ describe("Impostazioni aperte in una linguetta", () => {
     document.body.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
   });
+
+  it("rinominare un vault tiene l'icona cambiata altrove dopo che la riga è disegnata", async () => {
+    const known = { root: "/v/Appunti", name: "Diario", icon: "📓", favorite: false, last_opened: 0, keys_seen: {} } as KnownVault;
+    box.host = createFakeHost({ knownVaults: [known] });
+    await openTabOn("vault");
+    const rename = await vi.waitFor(() => {
+      const button = [...document.querySelectorAll<HTMLButtonElement>("#settings-body button")].find(
+        (candidate) => candidate.textContent === t("settings.vault.rename"),
+      );
+      expect(button).toBeDefined();
+      return button!;
+    });
+    const { api } = box.host.module;
+    // Un'altra finestra ha cambiato l'icona.
+    vi.spyOn(api, "knownVaults").mockResolvedValue([{ ...known, icon: "🌿" }]);
+    const look = vi.spyOn(api, "setVaultLook");
+    rename.click();
+    const input = document.querySelector<HTMLInputElement>("#settings-body input#vault-name-0")!;
+    input.value = "Altro nome";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => expect(look).toHaveBeenCalledWith(known.root, "🌿", "Altro nome"));
+  });
 });
