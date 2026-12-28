@@ -4,10 +4,14 @@
 //! aprire la facciata né portare la sessione nella modalità a comandi.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use fub_abi::{GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, PluginError};
-use gridcraft_core::{col_to_letters, letters_to_col, CellRef, Value};
-use gridcraft_engine::{cf::CfCache, cmd::data::filter_values, display::cell_text};
+use gridcraft_core::{col_to_letters, letters_to_col, CellRef, RangeRef, Value};
+use gridcraft_engine::{
+    cf::CfCache, cmd::data::filter_values, display::cell_text, DocState, Session,
+};
+use gridcraft_model::{AutoFilter, Cell, FilterCriterion, Sheet, Workbook};
 use serde_json::{json, Value as Json};
 
 use crate::commands;
@@ -15,6 +19,71 @@ use crate::commands;
 use super::{bad, text_diff, Instance};
 
 const MAX_FILTER_SCAN_ROWS: u32 = 1_000_000;
+
+/// Il gruppo delle celle vuote nell'elenco dei valori di `filter_values`.
+const BLANKS: &str = "(Blanks)";
+
+/// I valori della colonna `col` che passano `criterion`, con [`BLANKS`] per le
+/// vuote. Le righe visibili del foglio non bastano a dirlo, perché le nascondono
+/// anche i filtri delle altre colonne: il motore applica il solo criterio a una
+/// copia della sola colonna, senza formule da ricalcolare.
+fn passing_values(
+    workbook: &Workbook,
+    sheet: &Sheet,
+    range: RangeRef,
+    col: u32,
+    criterion: &FilterCriterion,
+) -> Result<BTreeSet<String>, PluginError> {
+    let column = RangeRef::new(
+        CellRef::new(range.start.row, col),
+        CellRef::new(range.end.row, col),
+    );
+    let rows = range.start.row.saturating_add(1)..=range.end.row;
+
+    let mut alone = Sheet::new("Sheet1");
+    alone.rows = sheet.rows.clone();
+    alone.cols = sheet.cols.clone();
+    alone.show_zeros = sheet.show_zeros;
+    for row in rows.clone() {
+        let at = CellRef::new(row, col);
+        let value = sheet.value(at);
+        if value.is_empty() && sheet.cell(at).is_none() {
+            continue;
+        }
+        let mut cell = Cell::value(value);
+        cell.style = sheet.style_id(at);
+        alone.set_cell(at, cell);
+    }
+    alone.autofilter = Some(AutoFilter {
+        range: column,
+        criteria: vec![(0, criterion.clone())],
+    });
+    let mut copy = Workbook::new();
+    copy.styles = workbook.styles.clone();
+    copy.theme = workbook.theme.clone();
+    copy.date_system = workbook.date_system;
+    copy.sheets = vec![Arc::new(alone)];
+
+    let mut session = Session::new();
+    session.add_document(DocState::from_saved(copy, None, String::new()));
+    let filtered = session
+        .execute("data.reapply", json!({}))
+        .and_then(|_| session.doc())
+        .map_err(|error| bad(format!("{}: {error}", commands::FILTER_STATE)))?;
+    let mut passing = BTreeSet::new();
+    if let Some(alone) = filtered.wb.sheet(0) {
+        for row in rows.filter(|&row| !alone.is_row_hidden(row)) {
+            let at = CellRef::new(row, col);
+            let value = sheet.value(at);
+            if value.is_empty() || matches!(&value, Value::Text(text) if text.is_empty()) {
+                passing.insert(BLANKS.to_string());
+            } else {
+                passing.insert(cell_text(workbook, sheet, at));
+            }
+        }
+    }
+    Ok(passing)
+}
 
 impl Instance {
     /// Smista i comandi composti di sola lettura serviti senza transazione.
@@ -169,11 +238,22 @@ impl Instance {
 
             let numeric = non_blank_total > 0 && all_numeric;
             let engine_vals = filter_values(workbook, sheet_idx, col);
+            let off = col.saturating_sub(af.range.start.col);
+            let criterion = af.criteria.iter().find(|(o, _)| *o == off).map(|(_, c)| c);
+            // Un criterio che non è un elenco di valori (maggiore di, primi
+            // dieci, un colore) il motore non lo dice valore per valore.
+            let passing = match criterion {
+                None | Some(FilterCriterion::Values { .. }) => None,
+                Some(criterion) => Some(passing_values(workbook, sheet, af.range, col, criterion)?),
+            };
             let mut values_json: Vec<Json> = Vec::with_capacity(engine_vals.len());
             let mut blanks_json: Option<Json> = None;
 
-            for (text, is_shown) in engine_vals {
-                if text == "(Blanks)" && blank_count > 0 && !counts.contains_key("(Blanks)") {
+            for (text, engine_shown) in engine_vals {
+                let is_shown = passing
+                    .as_ref()
+                    .map_or(engine_shown, |passing| passing.contains(&text));
+                if text == BLANKS && blank_count > 0 && !counts.contains_key(BLANKS) {
                     blanks_json = Some(json!({ "shown": is_shown, "count": blank_count }));
                 } else {
                     let count = counts.get(&text).copied().unwrap_or(0);
@@ -186,10 +266,9 @@ impl Instance {
             }
 
             if blank_count > 0 && blanks_json.is_none() {
-                let off = col.saturating_sub(af.range.start.col);
-                let blanks_shown = match af.criteria.iter().find(|(o, _)| *o == off).map(|(_, c)| c)
-                {
-                    Some(gridcraft_model::FilterCriterion::Values { blanks, .. }) => *blanks,
+                let blanks_shown = match (&passing, criterion) {
+                    (Some(passing), _) => passing.contains(BLANKS),
+                    (None, Some(FilterCriterion::Values { blanks, .. })) => *blanks,
                     _ => true,
                 };
                 blanks_json = Some(json!({ "shown": blanks_shown, "count": blank_count }));

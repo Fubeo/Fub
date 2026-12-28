@@ -434,3 +434,45 @@ fn scrivere_il_numero_del_file_in_una_cella_di_testo_da_testo_nelle_due_modalita
         .unwrap();
     assert_eq!(value(&saved, 0, "A1"), Value::Number(184.0));
 }
+
+/// «Formato celle» manda soltanto ciò che cambia: un bordo a cui si cambia lo
+/// stile tiene il colore, e un colore del tema si può sostituire con uno scelto
+/// a mano (nel modello sono due forme diverse, che non vanno mescolate).
+#[test]
+fn formato_celle_tiene_cio_che_non_cambia_e_sostituisce_i_colori() {
+    let bytes = workbook();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let mut revision = session.revision.clone();
+    for style in [
+        r#"{"borders":{"top":{"style":"Thin","color":{"Rgb":255}}},"font":{"color":{"Theme":[4,0]}}}"#,
+        r#"{"borders":{"top":{"style":"Double"}},"font":{"color":{"Rgb":16711680}}}"#,
+    ] {
+        let params = format!(r#"{{"range":"B1","style":{style}}}"#);
+        revision = give(
+            &mut provider,
+            &session.instance,
+            &revision,
+            command("home.formatCells", &params, "B1"),
+        )
+        .expect(style)
+        .commit
+        .revision;
+    }
+    let read = give(
+        &mut provider,
+        &session.instance,
+        &revision,
+        command("cell.get", r#"{"cell":"B1"}"#, "B1"),
+    )
+    .expect("cell.get");
+    let info: serde_json::Value =
+        serde_json::from_str(read.result.as_deref().expect("result")).expect("json");
+    assert_eq!(
+        info["style"]["borders"]["top"],
+        serde_json::json!({ "style": "Double", "color": { "Rgb": 255 } })
+    );
+    assert_eq!(
+        info["style"]["font"]["color"],
+        serde_json::json!({ "Rgb": 16_711_680 })
+    );
+}
