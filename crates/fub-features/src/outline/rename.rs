@@ -535,15 +535,21 @@ fn rename_heading(
             Ok(report) => {
                 // Un nome con segni del formato (`Fine <b>`) si legge in un altro
                 // modo, e quale lo sa solo il formato: se il titolo riletto non
-                // risponde al nome, torna quello di prima e gli altri link non
-                // si toccano.
-                let misread = position == 0
-                    && host
-                        .read_model(&planned.doc)
-                        .is_ok_and(|model| first_match(&model.outline, &wanted) != Some(index));
-                if misread {
-                    host.apply_edit(&planned.doc, report.inverse())?;
-                    return Err(PluginError::BadArgs(Text::key(E_INVALID)));
+                // è quel nome, o non si rilegge, torna quello di prima e gli
+                // altri link non si toccano. Che risponda al nome non basta:
+                // `*Fine*` risponde, ma il titolo diventa «Fine» e i link
+                // scritti `*Fine*` nominano un titolo che non c'è.
+                if position == 0 {
+                    let read = host.read_model(&planned.doc).and_then(|model| {
+                        let same = model.outline.get(index).is_some_and(|h| h.text == wanted)
+                            && first_match(&model.outline, &wanted) == Some(index);
+                        same.then_some(())
+                            .ok_or_else(|| PluginError::BadArgs(Text::key(E_INVALID)))
+                    });
+                    if let Err(error) = read {
+                        host.apply_edit(&planned.doc, report.inverse())?;
+                        return Err(error);
+                    }
                 }
                 inverses.push(PlannedEdit::new(planned.doc, report.inverse()));
             }

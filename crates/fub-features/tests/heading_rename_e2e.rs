@@ -147,16 +147,16 @@ fn a_name_the_format_reads_differently_changes_nothing() {
     vault.put("a.md", A);
     let mut ws = vault.open();
     let rename = |to: &str| serde_json::json!({"doc": "Nota.md", "heading": "Piano iniziale", "new_heading": to});
-    assert!(ws
-        .invoke_command(
-            HEADING_RENAME,
-            rename("Fine <b>"),
-            InvokeMode::Apply,
-            Actor::User
-        )
-        .is_err());
-    assert_eq!(vault.read("Nota.md"), NOTA);
-    assert_eq!(vault.read("a.md"), A);
+    // `*Fine*` risponde ancora al nome, ma il titolo sarebbe «Fine».
+    for name in ["Fine <b>", "*Fine*"] {
+        assert!(
+            ws.invoke_command(HEADING_RENAME, rename(name), InvokeMode::Apply, Actor::User)
+                .is_err(),
+            "{name}"
+        );
+        assert_eq!(vault.read("Nota.md"), NOTA);
+        assert_eq!(vault.read("a.md"), A);
+    }
     // Un segno che resta testo va bene.
     ws.invoke_command(
         HEADING_RENAME,
