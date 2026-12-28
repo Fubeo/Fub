@@ -131,6 +131,11 @@ export const documentApi = {
     return false;
   },
 
+  /** In sola lettura, per il pannello o perché il nucleo non la riscrive. */
+  isReadOnly(this: CanvasEngine): boolean {
+    return this._readOnly;
+  },
+
   /** Un avviso dell'ispettore, dove la tela mette i suoi. */
   notice(this: CanvasEngine, text: string): void {
     this._showNotice(text);
