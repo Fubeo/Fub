@@ -25,6 +25,7 @@
 import { errorText } from "../../host/errors";
 import { plural, resolvedLanguage, t, type Key } from "../../i18n/strings";
 import { readyFace } from "../../ui/font-face";
+import { Race } from "../../ui/race";
 import type { ExportProfile, ProfileText } from "../profile";
 import { fontName, FUB_HEADING_FONTS, FUB_TEXT_FONTS, isVaultFont, PRINT_FONTS, printTheme, setVaultFontFamily, textOf, vaultFontFamily } from "../themes";
 import type { SectionContext } from "./index";
@@ -112,7 +113,7 @@ export function faceRules(font: VaultFont): FaceRule[] {
 /// La regola `@font-face` di una faccia, come la legge la sonda dell'export
 /// (`probe.ts`, `FaceTable`): il file è il percorso nel vault.
 function faceCss(family: string, rule: FaceRule): string {
-  const url = `/${rule.file.split("/").map(encodeURIComponent).join("/")}`;
+  const url = `/${rule.file.split("/").map((part) => encodeURIComponent(part).replace(/['()]/gu, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/")}`;
   return `@font-face { font-family: "${family}"; src: url("${url}"); font-style: ${rule.style}; font-weight: ${rule.weight[0]} ${rule.weight[1]}; }`;
 }
 
@@ -127,6 +128,9 @@ export class PrintFonts {
   private readonly css = new Map<string, string[]>();
   private readonly added: FontFace[] = [];
   private disposed = false;
+  /// L'ultima scelta di carattere per ciascun ruolo vince: uno ancora in
+  /// caricamento non deve sostituirla.
+  readonly choices: Readonly<Record<FontRole, Race>> = { testo: new Race(), titoli: new Race() };
 
   constructor(private readonly source: VaultFontSource | null) {}
 
@@ -255,6 +259,8 @@ export class PrintFonts {
 
   dispose(): void {
     this.disposed = true;
+    this.choices.testo.cancel();
+    this.choices.titoli.cancel();
     for (const face of this.added) document.fonts?.delete(face);
     this.added.length = 0;
     for (const file of this.css.keys()) setVaultFontFamily(file, null);
@@ -424,6 +430,7 @@ export function fontsBody(context: SectionContext): HTMLElement {
     for (const id of role === "testo" ? FUB_TEXT_FONTS : FUB_HEADING_FONTS) {
       const font = PRINT_FONTS[id];
       add(id, font.name.split(" ")[0], font.name, font.stack, current === id, () => {
+        fonts?.choices[role].cancel();
         context.memory.delete(WARNING_KEY);
         if (current !== id) set({ [key]: id });
       });
@@ -458,20 +465,21 @@ export function fontsBody(context: SectionContext): HTMLElement {
     const key = role === "testo" ? "carattere_testo" : "carattere_titoli";
     const fallback = fontName(role === "testo" ? theme.carattere_testo : theme.carattere_titoli);
     if (!fonts) return;
-    if (!font.incorporabile) {
-      context.memory.set(WARNING_KEY, t("pdf_export.fonts.closed", { name: font.famiglia, fallback }));
-      context.redraw();
-      return;
-    }
-    context.memory.delete(WARNING_KEY);
-    try {
-      await fonts.use(font);
-    } catch (error) {
-      context.memory.set(WARNING_KEY, t("pdf_export.fonts.load_failed", { name: font.famiglia, reason: errorText(error), fallback }));
-      context.redraw();
-      return;
-    }
-    set({ [key]: font.file });
+    await fonts.choices[role].last(async (expected) => {
+      if (!font.incorporabile) {
+        context.memory.set(WARNING_KEY, t("pdf_export.fonts.closed", { name: font.famiglia, fallback }));
+        context.redraw();
+        return;
+      }
+      context.memory.delete(WARNING_KEY);
+      const failure = await expected(fonts.use(font).then(() => null, (error: unknown) => ({ error })));
+      if (failure) {
+        context.memory.set(WARNING_KEY, t("pdf_export.fonts.load_failed", { name: font.famiglia, reason: errorText(failure.error), fallback }));
+        context.redraw();
+        return;
+      }
+      set({ [key]: font.file });
+    });
   }
 
   /// Le frasi sotto i caratteri: l'elenco del vault, poi ciò che vale per
@@ -522,13 +530,12 @@ export function fontsBody(context: SectionContext): HTMLElement {
   // fuoco dov'era. Le famiglie che si lasciano incorporare si caricano per
   // mostrarsi nel loro carattere; ognuna cambia solo il suo pulsante.
   if (fonts && !fonts.list && !fonts.error) {
-    const pending = !fonts.loading;
     void fonts.load().then(
       () => {
-        if (pending && body.isConnected) context.redraw();
+        if (body.isConnected) context.redraw();
       },
       () => {
-        if (pending && body.isConnected) context.redraw();
+        if (body.isConnected) context.redraw();
       },
     );
   }
