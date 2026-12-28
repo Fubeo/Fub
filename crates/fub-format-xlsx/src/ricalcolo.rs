@@ -490,6 +490,10 @@ pub(crate) fn stale(
             }
         }
     }
+    // Il tetto vale anche per le formule da cui si parte.
+    if keys.len() > MAX_STALE {
+        return Stale::All;
+    }
     let mut areas = Vec::new();
     let mut out = Vec::new();
     while let Some((sheet, cell)) = queue.pop() {
