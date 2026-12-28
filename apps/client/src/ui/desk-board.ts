@@ -731,7 +731,7 @@ export function renderDeskBoard(
     toHalf.stop();
     toStep.stop();
   };
-  const applySplit = (next: number, run: SpringValue | null = null): void => {
+  const applySplit = (next: number, run: SpringValue | null = null, save = true): void => {
     stopSplit();
     sizes.split = clamp(next, SPLIT_MIN, SPLIT_MAX);
     splitEl.setAttribute("aria-valuenow", String(Math.round(sizes.split * 100)));
@@ -741,7 +741,7 @@ export function renderDeskBoard(
     } else {
       showSplit(sizes.split);
     }
-    saveSizes();
+    if (save) saveSizes();
   };
 
   const heights = openRuns(lifetime);
@@ -957,30 +957,86 @@ export function renderDeskBoard(
   }
 
   // Divisore colonne
+  let abortSplit: ((teardown: boolean) => void) | null = null;
+  lifetime.add(() => abortSplit?.(true));
   lifetime.listen(splitEl, "pointerdown", (e) => {
     if (e.button !== 0) return;
+    abortSplit?.(false);
     e.preventDefault();
-    splitEl.setPointerCapture?.(e.pointerId);
+    const pointerId = e.pointerId;
+    try {
+      splitEl.setPointerCapture?.(pointerId);
+    } catch {
+      // Puntatore non catturabile: gli ascolti sono comunque su `window`.
+    }
     // Presa a metà corsa, resta dov'è: la misura è quella che si vede.
-    if (shownSplit !== sizes.split) applySplit(shownSplit);
+    const caught = shownSplit !== sizes.split;
+    const startSplit = shownSplit;
+    if (caught) applySplit(startSplit, null, false);
     splitEl.dataset.drag = "";
     const app = document.getElementById("app");
     if (app) app.dataset.resizing = "";
     const r = board.getBoundingClientRect();
+    const x0 = e.clientX;
+    let moved = false;
+    let ended = false;
     const dragLife = openLifetime();
-    const stop = () => {
+
+    const cleanup = (): void => {
       dragLife.close();
+      abortSplit = null;
+      if (splitEl.hasPointerCapture?.(pointerId)) {
+        try {
+          splitEl.releasePointerCapture?.(pointerId);
+        } catch {
+          // Già rilasciato.
+        }
+      }
       delete splitEl.dataset.drag;
       if (app) delete app.dataset.resizing;
     };
-    dragLife.listen(splitEl, "pointermove", (ev) => {
+    const cancel = (teardown: boolean): void => {
+      if (ended) return;
+      ended = true;
+      cleanup();
+      // Nello smontaggio non si scrive nulla; un annullamento torna allo split iniziale.
+      if (!teardown && moved) applySplit(startSplit, null, false);
+    };
+    abortSplit = cancel;
+
+    dragLife.listen(window, "pointermove", (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      if (!moved && ev.clientX === x0) return;
+      moved = true;
       const denom = Math.max(1, r.width - 14);
       const v = clamp((ev.clientX - r.left - 7) / denom, SPLIT_MIN, SPLIT_MAX);
-      applySplit(Math.abs(v - 0.5) * denom < 9 ? 0.5 : v);
+      applySplit(Math.abs(v - 0.5) * denom < 9 ? 0.5 : v, null, false);
     });
-    dragLife.listen(splitEl, "pointerup", stop);
-    dragLife.listen(splitEl, "pointercancel", stop);
-    lifetime.add(() => dragLife.close());
+    dragLife.listen(window, "pointerup", (ev) => {
+      if (ev.pointerId !== pointerId || ended) return;
+      ended = true;
+      cleanup();
+      if (moved || caught) saveSizes();
+    });
+    dragLife.listen(window, "pointercancel", (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      cancel(false);
+    });
+    dragLife.listen(
+      window,
+      "keydown",
+      (ev) => {
+        if (ev.key !== "Escape") return;
+        // Esc si consuma solo se il divisore si è davvero mosso.
+        if (moved) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        cancel(false);
+      },
+      { capture: true },
+    );
+    dragLife.listen(window, "blur", () => cancel(false));
   });
   lifetime.listen(splitEl, "dblclick", () => applySplit(0.5, toHalf));
   lifetime.listen(splitEl, "keydown", (e) => {
@@ -1015,6 +1071,7 @@ export function renderDeskBoard(
         }
         cands.push({ h: Math.round(r.height), say: t("scrivania.guide.same", { name: oName }) });
       }
+      const prevH = sizes.h[id] ?? "fit";
       edgeDrag(e, {
         el: tileEl,
         min: BOX_MIN,
@@ -1028,6 +1085,11 @@ export function renderDeskBoard(
         done: (h, snap) => {
           setTileHeight(id, snap?.mode === "fit" ? "fit" : h, false);
         },
+        cancel: () => {
+          setBoxHeight(tileEl, prevH);
+          boxEdges(tileEl);
+        },
+        lifetime,
       });
       return;
     }
@@ -1049,6 +1111,7 @@ export function renderDeskBoard(
         if (col === 0 || col === 1) moveTile(id, col, to);
       },
       click: grip ? () => openTileMenu(tileEl, grip) : undefined,
+      lifetime,
     });
   });
 
