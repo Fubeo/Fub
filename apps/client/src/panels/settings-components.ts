@@ -174,6 +174,7 @@ function renderCatalogSearch(installed: InstalledPluginInfo[]): HTMLElement {
 function renderCatalogEntry(entry: CatalogEntry, installed: InstalledPluginInfo[]): HTMLElement {
   const item = document.createElement("section");
   item.className = "setting-row";
+  item.dataset.catalogEntry = entry.id;
   const details = document.createElement("div");
   details.className = "setting-text";
   details.append(
@@ -189,14 +190,19 @@ function renderCatalogEntry(entry: CatalogEntry, installed: InstalledPluginInfo[
   buttons.className = "setting-control settings-actions";
   item.append(buttons);
   const current = installed.find((plugin) => plugin.id === entry.id);
+  const key = `catalog:${entry.id}`;
   const action = (label: string, operation: (source: string) => Promise<unknown>, requiresSource = true, danger = false) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = danger ? "settings-btn settings-btn--danger" : "settings-btn";
     button.textContent = label;
+    button.disabled = pendingComponents.has(key);
     button.addEventListener("click", () => {
+      // Una voce fa una cosa per volta, anche se intanto l'elenco si ridisegna.
+      if (pendingComponents.has(key)) return;
       const generation = componentsGeneration;
-      button.disabled = true;
+      pendingComponents.add(key);
+      setPending([item], true);
       void (async () => {
         const accepted = await confirm(t(entry.revoked ? "settings.catalog.confirm_revoked" : "settings.catalog.confirm", { action: label, name: entry.name, version: entry.version, publisher: entry.provenance, license: entry.license, digest: entry.digest }), {
           title: label, okLabel: label, danger,
@@ -207,11 +213,16 @@ function renderCatalogEntry(entry: CatalogEntry, installed: InstalledPluginInfo[
           : "";
         if (requiresSource && source === null) return;
         if (generation !== componentsGeneration || !item.isConnected) return;
-        await completeComponentAction(`catalog:${entry.id}`, [item],
+        await completeComponentAction(key, [item],
           () => operation(source ?? ""), "settings.component_not_changed");
       })().catch((error: unknown) =>
         notify(t("settings.catalog.failed", { reason: errorText(error) }), "guasto"))
-        .finally(() => { if (item.isConnected) button.disabled = false; });
+        .finally(() => {
+          pendingComponents.delete(key);
+          // Una ricerca rifatta intanto ha disegnato la stessa voce in un'altra riga.
+          setPending([...document.querySelectorAll<HTMLElement>("[data-catalog-entry]")]
+            .filter((each) => each.dataset.catalogEntry === entry.id), false);
+        });
     });
     buttons.append(button);
   };

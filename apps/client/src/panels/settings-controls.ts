@@ -5,6 +5,7 @@
 import { api } from "../host/ipc";
 import type { SettingEntry, SettingValue } from "../host/contract";
 import { catalogFor, languageCurrent, resolvedLanguage, t, type Key } from "../i18n/strings";
+import { SERIES_THEME_ID, THEME_KEY, currentThemeId, selectTheme } from "../theme/theme";
 import { allCommands } from "../ui/commands";
 import { iconEl } from "../ui/icons";
 import { showContextMenu, type MenuItem } from "../ui/menu";
@@ -41,6 +42,22 @@ function cardNote(key: string, value: string): string | undefined {
   return catalogFor(languageCurrent())[`settings.card.${key}.${value}`];
 }
 
+/// Scrive una scelta. Il tema ha un gesto suo — sceglie una luce **della
+/// serie**, e con essa il tema di serie — qualunque controllo lo mostri: un
+/// valore fuori dalle scelte lo fa cadere in una tendina, e la tendina non deve
+/// diventare una strada che salta `selectTheme`.
+export function writeChoice(key: string, value: string): Promise<void> {
+  return key === THEME_KEY
+    ? selectTheme(SERIES_THEME_ID, value as "" | "light" | "dark")
+    : api.setSetting(key, value);
+}
+
+/// Con un tema installato attivo nessuna delle luci della serie è quella
+/// corrente.
+export function themeChoiceElsewhere(key: string): boolean {
+  return key === THEME_KEY && currentThemeId() !== SERIES_THEME_ID;
+}
+
 /// `cards`: radiogroup di card con figura e nota breve opzionale.
 function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: string): HTMLElement {
   const kind = entry.spec.kind;
@@ -58,7 +75,7 @@ function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: st
   group.dataset.n = String(options.length);
   group.style.setProperty("--card-w", `${item.w ?? 148}px`);
 
-  const current = shownChoice(entry);
+  const current = themeChoiceElsewhere(entry.spec.key) ? null : shownChoice(entry);
   const disabled = blockedRows.has(entry.spec.key);
   for (const option of options) {
     const btn = document.createElement("button");
@@ -93,7 +110,7 @@ function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: st
   installRadioGroup(group, (selected) => {
     const value = selected.dataset.choice ?? "";
     const label = selected.querySelector(".setting-card-label")?.textContent ?? value;
-    void writeRow(entry.spec.key, label, () => api.setSetting(entry.spec.key, value));
+    void writeRow(entry.spec.key, label, () => writeChoice(entry.spec.key, value));
   });
   return group;
 }
@@ -139,7 +156,7 @@ function renderPickControl(entry: SettingEntry, controlId: string): HTMLElement 
         checked: opt.value === current,
         action: () => {
           if (opt.value === current) return;
-          void writeRow(entry.spec.key, text, () => api.setSetting(entry.spec.key, opt.value));
+          void writeRow(entry.spec.key, text, () => writeChoice(entry.spec.key, opt.value));
         },
       };
     });
@@ -346,8 +363,8 @@ export function applyDependency(
     return;
   }
   rowEl.dataset.depOff = "true";
-  for (const ctrl of rowEl.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(
-    "input, select, button",
+  for (const ctrl of rowEl.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>(
+    "input, select, textarea, button",
   )) {
     ctrl.disabled = true;
   }

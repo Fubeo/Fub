@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   setSetting: vi.fn(async () => {}),
   writeRow: vi.fn((_key: string, _attempted: string | null, action: () => Promise<void>) => action()),
   refuseRow: vi.fn(),
+  themeId: "fub.serie",
+  selectTheme: vi.fn(async () => {}),
   showContextMenu: vi.fn(),
   commands: [] as Array<{ id: string; title: string; run: (() => void) | null }>,
 }));
@@ -15,6 +17,12 @@ vi.mock("../host/ipc", () => ({
   api: {
     setSetting: mocks.setSetting,
   },
+}));
+
+vi.mock("../theme/theme", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../theme/theme")>()),
+  currentThemeId: () => mocks.themeId,
+  selectTheme: mocks.selectTheme,
 }));
 
 vi.mock("../ui/menu", () => ({
@@ -73,6 +81,7 @@ describe("settings-controls (T7)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.commands.length = 0;
+    mocks.themeId = "fub.serie";
   });
 
   afterEach(() => {
@@ -93,7 +102,24 @@ describe("settings-controls (T7)", () => {
     cards[0]!.focus();
     cards[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
     expect(cards.map((c) => c.getAttribute("aria-checked"))).toEqual(["false", "true"]);
-    expect(mocks.setSetting).toHaveBeenCalledWith("appearance.theme", "dark");
+    // La luce si sceglie con il tema di serie, non da sola.
+    expect(mocks.selectTheme).toHaveBeenCalledWith("fub.serie", "dark");
+    expect(mocks.setSetting).not.toHaveBeenCalled();
+  });
+
+  it("cards: con un tema installato attivo nessuna luce della serie è quella corrente", () => {
+    mocks.themeId = "acme.carta";
+    const entry = choiceEntry("appearance.theme", "light", [
+      { value: "light", label: "Chiaro" },
+      { value: "dark", label: "Scuro" },
+    ]);
+    const el = renderMappedControl(entry, { key: entry.spec.key, form: "cards", art: "theme" }, "setting-appearance.theme")!;
+    document.body.append(el);
+    const cards = [...el.querySelectorAll<HTMLButtonElement>(".setting-card")];
+    expect(cards.map((c) => c.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    // Si torna alla serie anche con la luce che era già salvata.
+    cards[0]!.click();
+    expect(mocks.selectTheme).toHaveBeenCalledWith("fub.serie", "light");
   });
 
   it("cards: una voce senza figura non porta un riquadro, e una nota sta sotto il nome", () => {

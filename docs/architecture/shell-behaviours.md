@@ -408,7 +408,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   aspetta. La testata di ogni pagina ha «Ripristina gruppo» quando qualcosa è
   cambiato (`panels/settings-page-reset.ts`): riporta ai valori di serie
   senza chiedere conferma e offre «Annulla» nell'avviso, che rimette solo le
-  voci rimaste di serie. Le Scorciatoie hanno il loro filtro sotto la
+  voci rimaste di serie; una scrittura fallita non ferma le altre, e un
+  «Annulla» non riuscito offre «Riprova». Le Scorciatoie hanno il loro filtro sotto la
   testata, e lì Mod+F porta a lui. Non c'è più l'indice «In questa pagina».
   La guida `.sel-glide.settings-tab-glide` (`createGlider`, molla `soft`)
   scivola sulla pagina corrente, con la tacca che si allunga mentre corre
