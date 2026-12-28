@@ -320,6 +320,29 @@ describe("la superficie della lavagna con l'ispettore", () => {
     surface.destroy();
   });
 
+  it("su una lavagna che il nucleo non riscrive i campi di «Scheda» si spengono", () => {
+    const text = source();
+    const { surface, parent } = mountBoard(text);
+    const panels = surface.panels!;
+    const { host: list } = mountPanel(panels.list()[0]!);
+    [...list.querySelectorAll<HTMLElement>(".canvas-inspector-row")].find((each) => each.dataset.node === "domande")!.click();
+    const { host } = mountPanel(panels.list().find((panel) => panel.id === CARD_PANEL_ID)!);
+    host.querySelector<HTMLButtonElement>(".canvas-inspector-disclosure")!.click();
+    const x = (): HTMLInputElement => [...host.querySelectorAll<HTMLTableRowElement>(".canvas-inspector-raw tr")]
+      .find((row) => row.querySelector("th")?.textContent === "x")!
+      .querySelector<HTMLInputElement>("input")!;
+    expect(x().readOnly).toBe(false);
+    // Una chiave doppia in un campo sconosciuto, scritta altrove: la lavagna
+    // si guarda, ma nessun commit passa.
+    surface.buffer!.syncDoc(text.replace("{", '{"estraneo":{"k":1,"k":2},'));
+    expect(parent.querySelector("[data-read-only='true']")).not.toBeNull();
+    expect(x().readOnly).toBe(true);
+    // Il testo aggiustato li riaccende.
+    surface.buffer!.syncDoc(text);
+    expect(x().readOnly).toBe(false);
+    surface.destroy();
+  });
+
   it("nel sorgente non offre niente, e l'elenco segue il testo che arriva", () => {
     const { surface } = mountBoard(source());
     const panels = surface.panels!;
