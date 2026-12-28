@@ -13,9 +13,8 @@ import { openLifetime, type Lifetime } from "../ui/lifetime";
 
 /// L'etichetta col nome e il pulsante «Rinomina»: il pulsante mette al posto
 /// del nome un campo, e solo Invio salva. Uscire dal campo lascia
-/// com'era, ed è anche ciò che succede con Esc: nella modale delle
-/// impostazioni Esc la chiude prima che il campo lo veda, e il fuoco che se ne
-/// va non deve scrivere un nome a metà. `save` riceve il nome già ripulito,
+/// com'era, e così Esc, che chiude il campo e non le Impostazioni: il fuoco che
+/// se ne va non deve scrivere un nome a metà. `save` riceve il nome già ripulito,
 /// `""` per la cartella.
 ///
 /// Un nome battuto e non confermato però non sparisce per un clic fuori o un

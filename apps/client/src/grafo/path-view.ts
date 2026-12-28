@@ -130,7 +130,7 @@ export function createPathView(options: PathViewOptions): PathView {
       stage.append(pillEl);
       pillEl.addEventListener("click", (ev) => {
         if (ev.target instanceof Element && ev.target.closest('[data-gp="x"]')) {
-          clearPath();
+          clear();
           stage.focus({ preventScroll: true });
         }
       });
@@ -368,7 +368,11 @@ export function createPathView(options: PathViewOptions): PathView {
     chart.kick(0);
   };
 
-  lifetime.add(onPathChange(() => apply()));
+  lifetime.add(onPathChange(() => {
+    // Una strada tolta o messa da altrove vince su quella ancora in cerca.
+    race.cancel();
+    apply();
+  }));
   lifetime.add(
     onLanguage(() => {
       if (currentPath()) renderPill();

@@ -985,10 +985,7 @@ export class DrawingFonts {
     const overNames: string[] = [];
     const held: Slot[] = [];
     if (vault.loaded) {
-      let total = 0;
-      // Le facce contate e le famiglie che le usano: una famiglia che poi
-      // supera il tetto rende i byte che nessun'altra tiene.
-      const counted = new Map<string, { readonly bytes: number; readonly users: Set<string> }>();
+      const families = new Map<string, { readonly name: string; readonly faces: Map<string, number> }>();
       for (const [font, names] of wanted) {
         for (const name of names) {
           const key = familyKey(name);
@@ -999,25 +996,27 @@ export class DrawingFonts {
           const slot = vault.want(name, { weight: font.weight, style: font.style, stretch: 100 });
           if (!held.includes(slot)) held.push(slot);
           if (slot.state === "failed" && !listed(failed, name)) failed.push(name);
-          if (slot.state !== "ready" || slot.source === null || over.has(key)) continue;
-          const shared = counted.get(slot.source);
-          if (shared !== undefined) {
-            shared.users.add(key);
-            continue;
-          }
-          if (total + slot.bytes > this.budget) {
-            over.add(key);
-            overNames.push(name);
-            for (const [source, face] of counted) {
-              if (!face.users.delete(key) || face.users.size > 0) continue;
-              total -= face.bytes;
-              counted.delete(source);
-            }
-            continue;
-          }
-          total += slot.bytes;
-          counted.set(slot.source, { bytes: slot.bytes, users: new Set([key]) });
+          if (slot.state !== "ready" || slot.source === null) continue;
+          let family = families.get(key);
+          if (family === undefined) families.set(key, family = { name, faces: new Map() });
+          family.faces.set(slot.source, slot.bytes);
         }
+      }
+      // Una famiglia si conta intera, nell'ordine del documento: quella che non
+      // ci sta non toglie il posto alle altre. Una faccia di due famiglie pesa
+      // una volta sola.
+      let total = 0;
+      const counted = new Set<string>();
+      for (const [key, { name, faces }] of families) {
+        const fresh = [...faces].filter(([source]) => !counted.has(source));
+        const bytes = fresh.reduce((sum, [, size]) => sum + size, 0);
+        if (total + bytes > this.budget) {
+          over.add(key);
+          overNames.push(name);
+          continue;
+        }
+        total += bytes;
+        for (const [source] of fresh) counted.add(source);
       }
     }
     for (const slot of held) vault.hold(slot);

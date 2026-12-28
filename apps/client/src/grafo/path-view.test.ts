@@ -250,8 +250,9 @@ describe("grafo/path-view (Piano 5 T20)", () => {
   function mounted() {
     const life = new Lifetime();
     const chart = makeChart(["a.md", "b.md"], [{ from: "a.md", to: "b.md" }]);
+    const stage = document.createElement("div");
     const view = createPathView({
-      stage: document.createElement("div"),
+      stage,
       chart,
       isLocalScope: () => false,
       switchToAllScope: () => {},
@@ -259,7 +260,7 @@ describe("grafo/path-view (Piano 5 T20)", () => {
       lifetime: life,
     });
     chart.setPath(view.layer);
-    return { life, view, b: chart.state().meta.findIndex((each) => each.id === "b.md") };
+    return { life, stage, view, b: chart.state().meta.findIndex((each) => each.id === "b.md") };
   }
 
   it("una strada che non si riesce a cercare lo dice", async () => {
@@ -284,6 +285,22 @@ describe("grafo/path-view (Piano 5 T20)", () => {
     // Senza toglierla, la stessa ricerca la accende.
     view.pathTo(b);
     await vi.waitFor(() => expect(currentPath()?.ids).toEqual(["a.md", "b.md"]));
+    life.close();
+  });
+
+  it("la × ferma anche la strada nuova ancora in cerca", async () => {
+    const page = { items: [{ doc: "b.md", via: "a.md", depth: 1 }], offset: 0, total: 1 };
+    neighbors.mockResolvedValue(page);
+    const { life, stage, view, b } = mounted();
+    view.pathTo(b);
+    await vi.waitFor(() => expect(currentPath()).not.toBeNull());
+    let answer!: (page: unknown) => void;
+    neighbors.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    view.pathTo(b);
+    stage.querySelector<HTMLElement>('.gp-pill [data-gp="x"]')!.click();
+    answer(page);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(currentPath()).toBeNull();
     life.close();
   });
 });

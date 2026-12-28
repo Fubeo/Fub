@@ -569,6 +569,28 @@ describe("i caratteri di un disegno", () => {
     expect(fonts.shown("Beta")).toBe("Beta");
   });
 
+  it("una famiglia che non ci sta intera non toglie il posto a quella dopo", async () => {
+    const vault = new VaultFonts(
+      fakePort([
+        { id: "a.ttf", faces: [staticFace("Alfa")], size: 600 },
+        { id: "a-bold.ttf", faces: [staticFace("Alfa", 700)], size: 600 },
+        { id: "b.ttf", faces: [staticFace("Beta")], size: 600 },
+      ]).port,
+      fakeRegistry().registry,
+    );
+    const fonts = new DrawingFonts(vault, 1000);
+    // Il grassetto di Alfa si incontra solo dopo Beta.
+    fonts.useFonts([
+      { family: "Alfa", weight: 400, style: "normal" },
+      { family: "Beta", weight: 400, style: "normal" },
+      { family: "Alfa", weight: 700, style: "normal" },
+    ]);
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().over).toEqual(["Alfa"]);
+    expect(fonts.shown("Beta")).toBe("Beta");
+  });
+
   it("danno alle immagini le facce pronte col nome della famiglia, e i byte dentro", async () => {
     const vault = new VaultFonts(fakePort([{ id: "r.ttf", faces: [staticFace("Roboto"), staticFace("Roboto", 700)] }]).port, fakeRegistry().registry);
     const fonts = new DrawingFonts(vault);
