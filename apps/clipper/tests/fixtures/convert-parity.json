@@ -271,7 +271,7 @@
   {
     "name": "first cell empty",
     "html": "<table><tr><td></td><td>b</td></tr></table>",
-    "markdown": "|  | b"
+    "markdown": "|  | b |\n| --- | --- |"
   },
   {
     "name": "list starting beyond nine digits",
@@ -432,5 +432,19 @@
     "name": "bare https image",
     "html": "<p><img src=\"https://\" alt=\"x\"></p>",
     "markdown": "x"
-  }
+  },
+  {"name": "table with header and pipes", "html": "<table><caption>Prezzi</caption><thead><tr><th>Voce</th><th>A|B</th></tr></thead><tbody><tr><td><p>uno</p><p>due</p></td><td><code>x|y</code></td></tr></tbody></table><p>dopo</p>", "markdown": "Prezzi\n\n| Voce | A\\|B |\n| --- | --- |\n| uno<br />due | `x\\|y` |\n\ndopo"},
+  {"name": "table as wide as its longest row", "html": "<table><tr><td>a</td></tr><tr><td>b</td><td>c</td></tr></table>", "markdown": "| a |  |\n| --- | --- |\n| b | c |"},
+  {"name": "unclosed table", "html": "<table><tr><td>a<td>b<tr><td>c<td>d", "markdown": "| a | b |\n| --- | --- |\n| c | d |"},
+  {"name": "list in a table cell", "html": "<table><tr><th>k</th><th>v</th></tr><tr><td>a</td><td><ul><li>x</li><li>y</li></ul></td></tr></table>", "markdown": "| k | v |\n| --- | --- |\n| a | - x<br />- y |"},
+  {"name": "layout table stays a page", "html": "<table><tr><td><h2>Titolo</h2><p>uno</p></td><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table><p>dopo</p>", "markdown": "## Titolo\n\nuno\n\n| a | b |\n| --- | --- |\n\ndopo"},
+  {"name": "table with a single cell is text", "html": "<table><tr><td><p>uno</p><p>due</p></td></tr></table>", "markdown": "uno\n\ndue"},
+  {"name": "cells outside a table", "html": "<tr><td>a</td><td>b</td></tr>", "markdown": "a\n\nb"},
+  {"name": "closed quote", "html": "<p>prima</p><blockquote><p>uno</p><p>due</p></blockquote><p>dopo</p>", "markdown": "prima\n\n> uno\n> \n> due\n\ndopo"},
+  {"name": "unclosed quote starts where it opens", "html": "<p>prima</p><blockquote>uno", "markdown": "prima\n\n> uno"},
+  {"name": "nested and neighbouring quotes", "html": "<blockquote>a<blockquote>b</blockquote>c</blockquote><blockquote>d</blockquote>e", "markdown": "> a\n> \n> > b\n> \n> c\n\n> d\n\ne"},
+  {"name": "table in a quote", "html": "<blockquote><table><tr><td>a</td><td>b</td></tr></table></blockquote>", "markdown": "> | a | b |\n> | --- | --- |"},
+  {"name": "list items holding paragraphs", "html": "<ul><li><p>uno</p></li><li><div>due</div></li><li><p></p><p>tre</p></li></ul>", "markdown": "- uno\n\n- due\n\n- tre"},
+  {"name": "evernote check boxes", "html": "<div><en-todo checked=\"true\"/>fatto</div><div><en-todo/>da <b>fare</b></div><ul><li><div><en-todo checked=\"false\"/>voce</div></li></ul><p>nota <en-todo checked=\"true\"/> fine</p>", "markdown": "- [x] fatto\n\n- [ ] da **fare**\n\n- [ ] voce\n\nnota [x] fine"},
+  {"name": "evernote check lists", "html": "<ul style=\"--en-todo:true;\"><li style=\"--en-checked:true;\"><div>uno</div></li><li style=\"--en-checked:false;\"><div>due</div></li></ul>", "markdown": "- [x] uno\n\n- [ ] due"}
 ]

@@ -25,6 +25,9 @@
   // voce, e senza tetto una lista annidata centomila volte diventava decine di
   // GB di Markdown.
   var MAX_LIST_INDENT = 16;
+  // Livelli di citazione oltre i quali il testo non rientra più (gemella di
+  // MAX_QUOTE_DEPTH in Rust): il segno si ripete per livello su ogni riga.
+  var MAX_QUOTE_DEPTH = 16;
   // Tetto di `start` su `<ol>`: il Markdown accetta al più nove cifre
   // (`1234567890.` non è una voce di elenco). Gemella di `MAX_LIST_START` in
   // `html.rs`.
@@ -390,6 +393,17 @@
     return kept.join("\n");
   }
 
+  // Il testo di una cella su una riga sola: gli a capo diventano `<br />`, come
+  // li scrive l'editor delle tabelle, e le barre non dividono la cella.
+  // Gemella di `cell_text` in `crates/fub-importers/src/html/blocks.rs`.
+  function cellText(raw) {
+    return raw.split("\n")
+      .map(function (line) { return line.trim(); })
+      .filter(function (line) { return line !== ""; })
+      .join("<br />")
+      .replace(/\|/g, "\\|");
+  }
+
   // Converte il sottoinsieme HTML comune in Markdown (gemella di
   // `html_to_markdown` in `crates/fub-importers/src/html.rs`): i tag
   // sconosciuti lasciano il loro testo, i costrutti ostili vengono scartati
@@ -404,6 +418,10 @@
     notes = notes || [];
     var out = [];
     var codeBlocks = [];
+    var quotes = []; // {at, depth}: cambi di livello delle citazioni
+    var quoteDepth = 0;
+    var freshItem = -1; // lunghezza di `out` subito dopo il segno di una voce
+    var tables = []; // {start, rows, cell, layout}
     var pendingSpace = false;
     var markerDepth = [0, 0, 0, 0];
     var pending = [];
@@ -421,8 +439,6 @@
     var preText = [];
     var skipName = null;
     var skipDepth = 0;
-    var blockquoteDepth = 0;
-    var tableCell = 0;
     var flattened = false;
     var pushAsset = function (url, entry) {
       if (assets.length >= MAX_ASSETS) {
@@ -444,8 +460,90 @@
         }
       }
     }
-    var needBlank = function () {
+    // Struttura a blocchi: gemella di `Blocks` in
+    // `crates/fub-importers/src/html/blocks.rs`.
+    var blank = function () {
       if (out.length && out[out.length - 1] !== "\n\n") out.push("\n\n");
+    };
+    // Il primo blocco di una voce di elenco resta sulla riga del segno, e un
+    // blocco vuoto non stacca la sua voce.
+    var openBlock = function () { if (out.length !== freshItem) blank(); };
+    var closeBlock = function () { if (out.length !== freshItem) out.push("\n\n"); };
+    var item = function (marker) { out.push(marker); freshItem = out.length; };
+    // Una casella da spuntare: in testa a una voce ne prende il segno, a
+    // inizio riga apre una voce sua, in mezzo al testo resta fra quadre.
+    var checkbox = function (checked) {
+      var mark = checked ? "[x] " : "[ ] ";
+      if (out.length === freshItem) {
+        item(mark);
+      } else if (!out.length || /\n$/.test(out[out.length - 1])) {
+        block();
+        item("- " + mark);
+      } else {
+        inline(mark.trim());
+        pendingSpace = true;
+      }
+    };
+    var notACell = function () {
+      if (tables.length) tables[tables.length - 1].layout = true;
+    };
+    // Un blocco che non sta sulla riga di una voce né in una cella.
+    var standalone = function () { blank(); notACell(); };
+    // Chiude la cella aperta, se c'è. Prima va chiamata `block`, che chiude
+    // l'enfasi dentro la cella.
+    var closeCell = function () {
+      var table = tables[tables.length - 1];
+      if (table && table.cell !== -1) {
+        if (!table.rows.length) table.rows.push([]);
+        table.rows[table.rows.length - 1].push([table.cell, out.length]);
+        table.cell = -1;
+      }
+      blank();
+    };
+    // Chiude la tabella più interna: con almeno due celle e senza blocchi che
+    // una cella non porta diventa una tabella Markdown con la prima riga per
+    // testata, larga quanto la riga più lunga (le celle in più di una riga
+    // sparirebbero). Il testo fuori dalle celle, come la didascalia, va prima.
+    // Le altre restano un seguito di paragrafi.
+    var closeTable = function () {
+      closeCell();
+      var table = tables.pop();
+      if (!table || table.layout) return;
+      var count = 0;
+      for (var i = 0; i < table.rows.length; i++) count += table.rows[i].length;
+      if (count < 2) return;
+      var outside = "";
+      var rows = [];
+      var width = 0;
+      var at = table.start;
+      for (var ri = 0; ri < table.rows.length; ri++) {
+        var cells = [];
+        var filled = false;
+        for (var ci = 0; ci < table.rows[ri].length; ci++) {
+          var range = table.rows[ri][ci];
+          outside += out.slice(at, range[0]).join("");
+          var cell = cellText(out.slice(range[0], range[1]).join(""));
+          if (cell !== "") filled = true;
+          cells.push(cell);
+          at = range[1];
+        }
+        if (filled) {
+          rows.push(cells);
+          width = Math.max(width, cells.length);
+        }
+      }
+      outside = cleanStretch(outside + out.slice(at).join(""));
+      out.length = table.start;
+      closers = 0;
+      closersEnd = -1;
+      lastCodeEnd = -1;
+      freshItem = -1;
+      if (outside !== "") out.push(outside, "\n\n");
+      if (width === 0) return;
+      while (rows[0].length < width) rows[0].push("");
+      var lines = rows.map(function (row) { return "| " + row.join(" | ") + " |\n"; });
+      lines.splice(1, 0, "|" + " --- |".repeat(width) + "\n");
+      out.push(lines.join(""), "\n\n");
     };
     // Chiude un blocco `<pre>`: porta `\r\n` e `\r` isolati a `\n` senza
     // toccare altro del corpo, spinge il blocco recinto in `out` e segna il
@@ -693,13 +791,14 @@
       switch (name) {
         case "h1": case "h2": case "h3": case "h4": case "h5": case "h6": {
           block();
-          if (!closing) { needBlank(); out.push("#".repeat(Number(name.charAt(1))) + " "); }
+          notACell();
+          if (!closing) { openBlock(); out.push("#".repeat(Number(name.charAt(1))) + " "); }
           else out.push("\n\n");
           break;
         }
         case "p": case "div": case "section": case "article": case "header": case "footer": case "main":
           block();
-          if (!closing) needBlank(); else out.push("\n\n");
+          if (!closing) openBlock(); else closeBlock();
           break;
         case "br":
           if (codeDepth > 0) {
@@ -711,7 +810,7 @@
             out.push("  \n");
           }
           break;
-        case "hr": block(); needBlank(); out.push("---\n\n"); break;
+        case "hr": block(); standalone(); out.push("---\n\n"); break;
         case "strong": case "b": if (!closing) open("**"); else close("**"); break;
         case "em": case "i": if (!closing) open("_"); else close("_"); break;
         case "s": case "strike": case "del": if (!closing) open("~~"); else close("~~"); break;
@@ -721,12 +820,13 @@
           break;
         case "pre":
           block();
-          if (!closing) { needBlank(); preText = []; preDepth = 1; }
+          if (!closing) { standalone(); preText = []; preDepth = 1; }
           break;
         case "blockquote":
           block();
-          if (!closing) { needBlank(); blockquoteDepth++; }
-          else { if (blockquoteDepth > 0) blockquoteDepth--; out.push("\n\n"); }
+          standalone();
+          if (!closing) quotes.push({ at: out.length, depth: ++quoteDepth });
+          else if (quoteDepth > 0) quotes.push({ at: out.length, depth: --quoteDepth });
           break;
         case "a":
           if (codeDepth === 0) {
@@ -778,13 +878,13 @@
         }
         case "ul":
           block();
-          if (!closing) { needBlank(); listStack.push({ type: "ul", n: 0 }); }
+          if (!closing) { openBlock(); listStack.push({ type: "ul", n: 0 }); }
           else { listStack.pop(); out.push("\n"); }
           break;
         case "ol":
           block();
           if (!closing) {
-            needBlank();
+            openBlock();
             var start = typeof attrs.start === "string" && /^[0-9]+$/.test(attrs.start) ? Number(attrs.start) : 1;
             if (!Number.isSafeInteger(start) || start > MAX_LIST_START) start = 1;
             listStack.push({ type: "ol", n: start });
@@ -805,18 +905,33 @@
               marker = top.n + ". ";
               top.n = Math.min(top.n + 1, MAX_LIST_START);
             }
-            out.push("\n" + indent + marker);
+            item("\n" + indent + marker);
+            // Le liste di cose da fare di Evernote dopo la 10.
+            var checked = /--en-checked:\s*(true)?/.exec(attrs.style || "");
+            if (checked) checkbox(checked[1] !== undefined);
           }
           break;
         case "mark": if (!closing) open("=="); else close("=="); break; // highlights survive as ==text==
-        case "table": block(); if (!closing) needBlank(); else out.push("\n\n"); break;
-        case "tr": block(); if (!closing) out.push("\n| "); tableCell = 0; break;
-        case "th": case "td":
-          if (!closing) {
-            block();
-            if (tableCell > 0) out.push(" | ");
-            tableCell++;
+        case "en-todo":
+          if (!closing && codeDepth === 0) {
+            emitCode();
+            checkbox(attrs.checked === "true");
           }
+          break;
+        case "table":
+          block();
+          if (closing) closeTable();
+          else { standalone(); tables.push({ start: out.length, rows: [], cell: -1, layout: false }); }
+          break;
+        case "tr":
+          block();
+          closeCell();
+          if (!closing && tables.length) tables[tables.length - 1].rows.push([]);
+          break;
+        case "th": case "td":
+          block();
+          closeCell();
+          if (!closing && tables.length) tables[tables.length - 1].cell = out.length;
           break;
         default:
           // unknown/presentational tags degrade to nothing; text flows through
@@ -825,28 +940,36 @@
     }
     if (preDepth > 0) { preDepth = 0; closePre(); }
     block();
-    // Pulisce solo i tratti fra i blocchi di codice; i blocchi di codice
-    // entrano così come sono, uniti ai tratti non vuoti da una riga vuota.
+    while (tables.length) closeTable();
+    // Pulisce solo i tratti fra i blocchi di codice, che entrano così come
+    // sono, e mette i segni di citazione sulle righe del solo testo citato. La
+    // riga vuota fra due tratti porta il livello più basso visto in mezzo, così
+    // due citazioni vicine non diventano una sola.
     var parts = [];
-    var start = 0;
-    for (var bi = 0; bi < codeBlocks.length; bi++) {
-      var idx = codeBlocks[bi];
-      if (start < idx) {
-        var cleaned = cleanStretch(out.slice(start, idx).join(""));
-        if (cleaned !== "") parts.push(cleaned);
+    var depth = 0;
+    var gap = 0;
+    var join = function (part) {
+      if (part === "") return;
+      if (parts.length) parts.push("\n" + "> ".repeat(gap) + "\n");
+      var prefix = "> ".repeat(depth);
+      parts.push(prefix === "" ? part : prefix + part.split("\n").join("\n" + prefix));
+      gap = depth;
+    };
+    var from = 0;
+    var qi = 0;
+    for (var bi = 0; bi <= codeBlocks.length; bi++) {
+      var idx = bi < codeBlocks.length ? codeBlocks[bi] : out.length;
+      for (; qi < quotes.length && quotes[qi].at <= idx; qi++) {
+        join(cleanStretch(out.slice(from, quotes[qi].at).join("")));
+        depth = Math.min(quotes[qi].depth, MAX_QUOTE_DEPTH);
+        gap = Math.min(gap, depth);
+        from = quotes[qi].at;
       }
-      parts.push(out[idx]);
-      start = idx + 1;
+      join(cleanStretch(out.slice(from, idx).join("")));
+      if (idx < out.length) join(out[idx]);
+      from = idx + 1;
     }
-    if (start < out.length) {
-      var tail = cleanStretch((start === 0 ? out : out.slice(start)).join(""));
-      if (tail !== "") parts.push(tail);
-    }
-    var md = parts.join("\n\n");
-    if (blockquoteDepth > 0) {
-      md = md.split("\n").map(function (l) { return "> " + l; }).join("\n");
-    }
-    return md;
+    return parts.join("");
   }
 
   function clipHtml(html, opts) {
