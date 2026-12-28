@@ -98,6 +98,25 @@ describe("il filtro della colonna", () => {
     engine.destroy();
   });
 
+  it("se il filtro nasconde la cella attiva, la selezione va sull'intestazione della colonna", async () => {
+    let hidden = false;
+    const grid = workbookHost({
+      filter: () => FILTERED,
+      window: (window) => {
+        if (hidden) (window as { rows: unknown }).rows = window.rows.map((row) => (row.index === 4 ? { ...row, hidden: true } : row));
+      },
+    });
+    const { engine, go } = await workbookMounted(grid, "", undefined, { onColumnFilter: () => {} });
+    await settle();
+    go(4, 0);
+    hidden = true;
+    engine.filterColumn("B", { values: ["Roma"], blanks: false });
+    await settle();
+    await settle();
+    expect(engine.selectionRefs().active).toBe("B1");
+    engine.destroy();
+  });
+
   it("senza filtro nessun pulsante; senza il riquadro (la scheda) lo stato non si legge", async () => {
     const plain = await mounted({ range: null, active: [], rows: null });
     expect(plain.button(0)).toBeNull();

@@ -14,8 +14,9 @@ import type { TrayContext } from "./sezioni";
 export type TrayPop = (ctx: TrayContext, anchor: HTMLElement) => HTMLElement | null | Promise<HTMLElement | null>;
 
 /** Dove si lavora: il foglio e la cella attiva. */
-const where = (ctx: TrayContext): string => {
-  const { row, column } = ctx.engine.selection().focus;
+export const where = (ctx: TrayContext): string => {
+  const { focus, active } = ctx.engine.selection();
+  const { row, column } = active ?? focus;
   return `${ctx.engine.activeSheetId?.() ?? ""}!${row},${column}`;
 };
 
@@ -73,6 +74,9 @@ export async function ask(ctx: TrayContext, id: string, params: Readonly<Record<
   const run = await ctx.engine.run?.(id, JSON.stringify(params));
   return run?.ok ? null : run?.error ?? shellT("grid.comment.lost");
 }
+
+/** Il perché senza il punto finale: la barra lo dice come «Nome: perché.». */
+export const bare = (reason: string): string => reason.replace(/[.。]\s*$/, "");
 
 /** Un pulsante del riquadro, col nome per chi legge lo schermo. */
 export function button(doc: Document, cls: string, label?: string): HTMLButtonElement {

@@ -1023,6 +1023,19 @@ describe("la scheda di foglio che scrive (T42)", () => {
     expect(made.grid.opens[made.grid.opens.length - 1]!.base).toBe(`base-${sources + 1}`);
   });
 
+  it("il file cambiato mentre la griglia si apriva si rilegge se si esce prima che arrivi", async () => {
+    const made = bench({ editors: writingPort(), sheets: WRITING_SHEETS });
+    const view = made.mount("live");
+    await settle();
+    const sources = made.port.sources;
+    expect(view.edit!(cell(made.root(), 1, 1))).toBe(true);
+    for (const changed of made.port.changed) changed();
+    expect(made.port.sources).toBe(sources);
+    view.leave!();
+    await settle();
+    expect(made.port.sources).toBe(sources + 1);
+  });
+
   it("senza porta, da ferma o prima della resa non si scrive; fermata mentre scrive, la griglia si smonta", async () => {
     const plain = bench();
     expect(plain.mount("live").edit!()).toBe(false);

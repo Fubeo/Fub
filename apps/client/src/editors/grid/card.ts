@@ -87,7 +87,7 @@ import { columnLabel, type GridPosition } from "./model";
 import { drawObject, GridMediaCache, objectLabel } from "./objects";
 import { hasBorders, paintBorders, paintCell } from "./paint";
 import { cellKey, validateBytesSession, validateBytesWindow } from "./workbook";
-import { axisSize, axisSlots, axisSpan, lastSlot, type AxisMetric, type AxisSlot } from "./card-axis";
+import { axisSize, axisSlots, axisSpan, clamp, lastSlot, place, type AxisMetric, type AxisSlot } from "./card-axis";
 
 /// Ciò che la scheda di foglio chiede a chi la monta.
 export interface SheetCardPort {
@@ -231,6 +231,8 @@ class SheetCard implements CardView {
   #editor: CardEditor | null = null;
   /// L'uscita in corso: il giornale va alla sessione, poi la resa si rilegge.
   #leaving: Promise<void> | null = null;
+  /// Il file è cambiato mentre la griglia si apriva, scriveva o usciva.
+  #missed = false;
   /// Dentro una nota (T43).
   readonly #inNote: boolean;
   /// La parte mostrata (T43); `null`: il foglio intero.
@@ -476,6 +478,7 @@ class SheetCard implements CardView {
       // La griglia non era ancora arrivata: la sua apertura si ferma.
       life.close();
       writer?.remove();
+      this.#catchUp();
       return;
     }
     writer.inert = true;
@@ -490,6 +493,7 @@ class SheetCard implements CardView {
         life.close();
         writer.remove();
         if (!this.#destroyed) this.#hideRender(false);
+        this.#catchUp();
       });
     this.#leaving = leaving;
   }
@@ -509,6 +513,7 @@ class SheetCard implements CardView {
     this.#hideRender(false);
     // La resa aveva chiuso la sua sessione: da viva si riapre.
     if (wrote && !this.#destroyed && this.#mode === "live") void this.#start();
+    else this.#catchUp();
   }
 
   /// La cella della resa sotto `from`, se c'è.
@@ -633,6 +638,7 @@ class SheetCard implements CardView {
   // ── Apertura e chiusura ────────────────────────────────────────────────
 
   async #start(): Promise<void> {
+    this.#missed = false;
     this.#closeSession();
     const generation = ++this.#generation;
     if (this.#grid === null) this.#setState("loading", [this.#message(t("canvas.card.loading"), "canvas-card-loading")]);
@@ -817,13 +823,18 @@ class SheetCard implements CardView {
     if (this.#destroyed) return;
     // Mentre si scrive la griglia segue la sessione da sé; la resa si rilegge
     // uscendo.
-    if (this.#editLife !== null || this.#leaving !== null) return;
+    if ((this.#missed = this.#editLife !== null || this.#leaving !== null)) return;
     if (this.#mode === "live") {
       void this.#start();
       return;
     }
     // Da ferma si segna soltanto: l'accensione dopo riapre dal file.
     this.#root.dataset.cardStale = "true";
+  }
+
+  /// La scrittura è finita: un cambio arrivato intanto si segue adesso.
+  #catchUp(): void {
+    if (this.#missed) this.#changed();
   }
 
   // ── Le finestre ─────────────────────────────────────────────────────────
@@ -1491,17 +1502,6 @@ class SheetCard implements CardView {
 function sheetStyle(inNote: boolean): string {
   const { rowHeader: row, columnHeader: column, rowHeight: height } = NOTE_METRICS;
   return `position: relative; ${inNote ? `--grid-row-header: ${row}; --grid-column-header: ${column}; --grid-row-height: ${height}` : "width: 100%; height: 100%"}`;
-}
-
-function place(element: HTMLElement, left: number, top: number, width: number, height: number): void {
-  element.style.left = `${left}px`;
-  element.style.top = `${top}px`;
-  element.style.width = `${width}px`;
-  element.style.height = `${height}px`;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 function baseName(path: string): string {

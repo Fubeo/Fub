@@ -118,6 +118,21 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
+  it("un oggetto che il motore ha lasciato dov'era non resta fermo dove lo si era mostrato", async () => {
+    const grid = workbookHost();
+    const { engine, host, viewport } = await workbookMounted(grid);
+    await widened(viewport);
+    const key = (init: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    key({ key: "5", code: "Digit5", ctrlKey: true, altKey: true });
+    const before = objectAt(host, "image:1")!.style.left;
+    key({ key: "ArrowRight", shiftKey: true });
+    expect(objectAt(host, "image:1")!.style.left).not.toBe(before);
+    await settle();
+    expect(grid.given.map((request) => request.command.id)).toEqual(["object.move"]);
+    expect(objectAt(host, "image:1")!.style.left).toBe(before);
+    engine.destroy();
+  });
+
   it("sposta e misura un oggetto col puntatore, e un clic non lo sposta", async () => {
     const grid = workbookHost();
     const { engine, host, viewport } = await workbookMounted(grid);
