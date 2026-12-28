@@ -11,12 +11,13 @@
 // il disegno si legge (S009, S012, S013), che riguardano la scena come la
 // modifica FubDraw.
 
-import { Legibility, type Measures } from "./accessibility";
+import { Legibility, type Measures, type PaperColor } from "./accessibility";
 import { diagnostic, type Diagnostic } from "./diagnostics";
 import { BoundsBuilder, fmax, fmin, parsePath, rectPath, type Bounds } from "./geometry";
 import { apply, compose, IDENTITY, invert, type Matrix, type Point } from "./matrix";
 import type { Span } from "./text";
 import {
+  blendStyle,
   href,
   hrefId,
   isJavascript,
@@ -324,7 +325,10 @@ export class Context {
     const group = groupAlpha === undefined ? null : opacity(groupAlpha);
     const size = value("font-size");
     const weight = value("font-weight");
-    const effect = EFFECTS.some((name) => {
+    // Fuso con ciò che ha sotto, il suo colore non è quello che si vede.
+    const style = value("style");
+    const blend = style === undefined ? null : blendStyle(style, true)?.blend ?? null;
+    const effect = (blend !== null && blend !== "normal") || EFFECTS.some((name) => {
       const used = value(name);
       return used !== undefined && trim(used) !== "none";
     });
@@ -413,17 +417,19 @@ export class Context {
   /// Il riempimento in vigore, distinguendo ciò che non si sa: `null` se non
   /// si sa, `"none"` se è `none`.
   fillPaint(): [Rgb, number] | "none" | null {
-    if (this.effect || this.fillValue === null || this.fillOpacity === null) return null;
+    if (this.effect) return this.opacity === 0 ? "none" : null;
     if (this.fillValue === "none") return "none";
+    // Un colore che non si sa, ma trasparente, non dipinge niente.
+    if (this.fillValue === null || this.fillOpacity === null) return this.opacity === 0 || this.fillOpacity === 0 ? "none" : null;
     return [this.fillValue, this.fillOpacity * this.opacity];
   }
 
   /// Il colore della carta sul bianco della superficie; `null` se non si sa.
   paperColor(): Rgb | null {
     if (this.hidden) return WHITE;
-    if (this.effect || this.fillValue === null || this.fillOpacity === null) return null;
-    if (this.fillValue === "none") return WHITE;
-    return over(this.fillValue, this.fillOpacity * this.opacity, WHITE);
+    const fill = this.fillPaint();
+    if (fill === null) return null;
+    return fill === "none" ? WHITE : over(fill[0], fill[1], WHITE);
   }
 }
 
@@ -542,9 +548,8 @@ export class Tally {
   private readonly counts: Counts = { strokes: 0, shapes: 0, texts: 0, images: 0, links: 0, foreign: 0 };
   private readonly ink: InkTotals = { samples: 0, duration: 0 };
   private readonly bounds = new BoundsBuilder();
-  /// Il colore della prima carta: `undefined` senza carta, `null` se non si
-  /// sa.
-  private paper: Rgb | null | undefined = undefined;
+  /// Il colore di ogni carta e dove sta.
+  private readonly colors: PaperColor[] = [];
   /// I controlli su come il disegno si legge, da chiudere alla fine: la
   /// carta può venire dopo.
   private readonly legibility: Legibility;
@@ -620,15 +625,17 @@ export class Tally {
           span,
         });
         return;
-      case "paper":
-        if (this.paper === undefined) this.paper = context.paperColor();
+      case "paper": {
+        const box = [len(element, "x") ?? 0, len(element, "y") ?? 0, len(element, "width") ?? 0, len(element, "height") ?? 0] as const;
+        this.colors.push({ box, color: context.paperColor() });
         this.papers.push({
           id: valueOf(element, NS_NONE, "id") ?? null,
           board: valueOf(element, NS_FUB, "board") ?? null,
-          box: [len(element, "x") ?? 0, len(element, "y") ?? 0, len(element, "width") ?? 0, len(element, "height") ?? 0],
+          box,
           span,
         });
         return;
+      }
       case "stroke":
         this.counts.strokes++;
         if (stroke !== null) {
@@ -763,8 +770,7 @@ export class Tally {
     // Il riquadro di un'istanza è quello del suo simbolo, e quello di una
     // copia quello del suo originale, che si sanno adesso.
     const boxes = this.whole.instances.length > 0 ? this.scopeBoxes() : new Map<string, Bounds | null>();
-    // Senza carta il disegno sta sul bianco della superficie (§12).
-    this.legibility.finish(this.paper === undefined ? WHITE : this.paper, boxes, diagnostics);
+    this.legibility.finish(this.colors, boxes, diagnostics);
     this.checkPapers(diagnostics);
     for (const [symbol, m] of this.whole.instances) includeBox(this.bounds, boxes.get(symbol) ?? null, m);
     const b = this.bounds.finish();
