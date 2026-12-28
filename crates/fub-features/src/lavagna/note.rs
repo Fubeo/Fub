@@ -41,15 +41,20 @@
 //! diventano link, in una riga `→ …` sotto la scheda da cui partono: verso una
 //! scheda di testo un link al blocco (`[[#^id]]`, che le dà l'id se non ce
 //! l'ha), verso un file un link al file, verso un gruppo un link al suo titolo.
+//! Un indirizzo resta un indirizzo, con l'etichetta del filo fra parentesi. Un
+//! filo che non diventa un link (l'altro capo resta sulla lavagna o non ha un
+//! nome) si conta nell'esito. Un `^id` che la nota d'arrivo, o una scheda prima,
+//! ha già diventa un id nuovo, e un recinto di codice lasciato aperto si chiude,
+//! perché non prenda i blocchi che lo seguono.
 //! Due voci di elenco una dopo l'altra restano un elenco solo. Così andata e
 //! ritorno danno lo stesso testo.
 //!
 //! Senza `to` nasce una nota accanto alla lavagna, col nome della lavagna; con
 //! `to` i blocchi vanno in quella nota, all'inizio della riga `at` (di serie in
-//! fondo). Le schede lasciano la lavagna (coi fili che le toccano); con `keep`
+//! fondo; mai prima delle proprietà). Le schede lasciano la lavagna (coi fili che le toccano); con `keep`
 //! restano.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::HashSet;
 
 use fub_abi::command::{
     AppliedPlan, Args, CommandEffect, CommandOutcome, CommandPlan, InvokeMode, Reversal, Undo,
@@ -57,7 +62,6 @@ use fub_abi::command::{
 };
 use fub_abi::edit::{EditRequest, Fnv1a, Revision, TextEdit};
 use fub_abi::error::PluginError;
-use fub_abi::format::LinkInsert;
 use fub_abi::model::{DocId, DocumentModel, LinkTarget, Span};
 use fub_abi::rules::folders;
 use fub_abi::rules::path_policy::{self, NameFault, Naming};
@@ -68,10 +72,12 @@ use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 use fub_canvas_core::ops::{compile, AddCardArgs, CanvasOp};
 
 use super::*;
-use crate::source_lines::{line_range, removal, with_own_id};
+use crate::source_lines::{content_start, line_range, removal, with_own_id};
 
+mod column;
 mod ranges;
 
+use column::note_text;
 use ranges::{chosen_spans, context_ranges, groups};
 
 /// La capacità di una nota in prosa: si tagliano e si incollano righe.
@@ -99,6 +105,8 @@ const E_FROM_CHANGED: &str = "canvas.from_note.e_changed";
 
 const P_TO_NOTE: &str = "canvas.to_note.p_plan";
 const N_TO_NOTE_MOVED: &str = "canvas.to_note.n_moved";
+const N_TO_NOTE_MOVED_LOST: &str = "canvas.to_note.n_moved_lost";
+const N_TO_NOTE_MOVED_LOST_ONE: &str = "canvas.to_note.n_moved_lost.one";
 const N_TO_NOTE_COPIED: &str = "canvas.to_note.n_copied";
 const U_TO_NOTE: &str = "canvas.to_note.u_undo";
 const E_TO_EMPTY: &str = "canvas.to_note.e_empty";
@@ -285,6 +293,16 @@ pub(super) const STRINGS: &[(&str, &str, &str)] = &[
         "Brought into the note “{to}”.",
     ),
     (
+        N_TO_NOTE_MOVED_LOST,
+        "Portato nella nota «{to}». {count} fili non sono diventati link: per riaverli, annulla.",
+        "Brought into the note “{to}”. {count} wires did not become links: undo to get them back.",
+    ),
+    (
+        N_TO_NOTE_MOVED_LOST_ONE,
+        "Portato nella nota «{to}». Un filo non è diventato un link: per riaverlo, annulla.",
+        "Brought into the note “{to}”. One wire did not become a link: undo to get it back.",
+    ),
+    (
         N_TO_NOTE_COPIED,
         "Copiato nella nota «{to}».",
         "Copied into the note “{to}”.",
@@ -328,6 +346,8 @@ pub(super) const KEYS: &[&str] = &[
     E_FROM_CHANGED,
     P_TO_NOTE,
     N_TO_NOTE_MOVED,
+    N_TO_NOTE_MOVED_LOST,
+    N_TO_NOTE_MOVED_LOST_ONE,
     N_TO_NOTE_COPIED,
     U_TO_NOTE,
     E_TO_EMPTY,
@@ -684,7 +704,8 @@ fn card_of(
 /// La scheda di file di un embed wiki da solo nel suo tratto, sullo stesso
 /// file, con la parte (`#page=3`, `#Titolo`, `#^id`) e la misura
 /// (`|640x300`, `|640`) dell'embed. `None` se il tratto non è un embed solo,
-/// se nomina la nota stessa o se non si risolve: resta testo.
+/// se è una parte della nota stessa (`![[#Titolo]]`) o se non si risolve: resta
+/// testo.
 fn embedded_file(
     host: &dyn HostApi,
     doc: &DocId,
@@ -824,7 +845,7 @@ pub(super) fn canvas_to_note(
         Landing::Existing(to) => Some(read_note(&*host, to)?),
         Landing::New(_) => None,
     };
-    let body = note_text(
+    let column = note_text(
         &*host,
         &target,
         board.core.canvas(),
@@ -835,7 +856,7 @@ pub(super) fn canvas_to_note(
     let mut plan = WritePlan::new();
     match (&landing, existing) {
         (Landing::New(new), _) => {
-            plan = plan.create(new.clone(), format!("{body}\n"));
+            plan = plan.create(new.clone(), format!("{}\n", column.text));
         }
         (Landing::Existing(_), None) => unreachable!("una nota che c'è si è letta"),
         (Landing::Existing(to), Some(note)) => {
@@ -844,7 +865,15 @@ pub(super) fn canvas_to_note(
                     .ok_or_else(|| PluginError::BadArgs(named(E_TO_AT, &[("doc", to)])))?,
                 None => note.source.len(),
             };
-            let insert = inserted(&note.source, at, &body);
+            // «In testa» è dopo il segno d'ordine dei byte e le proprietà, che
+            // restano la prima cosa del file.
+            let head = note
+                .model
+                .body_start(&note.source)
+                .map_err(|_| PluginError::Conflict(named(E_TO_AT, &[("doc", to)])))?
+                .unwrap_or_else(|| content_start(&note.source));
+            let at = at.max(head);
+            let insert = inserted(&note.source, at, &column.text);
             plan = plan.edit(
                 to.clone(),
                 EditRequest::new(note.revision, vec![TextEdit::insert(at, insert)]),
@@ -884,12 +913,20 @@ pub(super) fn canvas_to_note(
     }
     let applied = plan.apply(host).map_err(PluginError::from)?;
     let undo = undo_of(&applied, named(U_TO_NOTE, &[("to", &target)]));
-    let notice = if keep {
-        N_TO_NOTE_COPIED
-    } else {
-        N_TO_NOTE_MOVED
-    };
-    let outcome = CommandOutcome::notify(named(notice, &[("to", &target)])).undoable(undo);
+    // Con «lascia» i fili sono ancora sulla lavagna: non manca niente.
+    let notice = Text::message(
+        match (keep, column.lost) {
+            (true, _) => N_TO_NOTE_COPIED,
+            (false, 0) => N_TO_NOTE_MOVED,
+            (false, 1) => N_TO_NOTE_MOVED_LOST_ONE,
+            (false, _) => N_TO_NOTE_MOVED_LOST,
+        },
+        vec![
+            Arg::text("to", target.page_name()),
+            Arg::int("count", i64::try_from(column.lost).unwrap_or(i64::MAX)),
+        ],
+    );
+    let outcome = CommandOutcome::notify(notice).undoable(undo);
     Ok(match landing {
         Landing::New(doc) => outcome.with_effect(CommandEffect::Navigate { doc }),
         Landing::Existing(_) => outcome,
@@ -959,385 +996,6 @@ fn contains(group: &CanvasNode, node: &CanvasNode) -> bool {
     x >= gx && y >= gy && r <= gr && b <= gb && (r - x) * (b - y) < (gr - gx) * (gb - gy)
 }
 
-/// Un pezzo della nota che nasce: il suo testo e la scheda da cui viene.
-struct Piece {
-    id: String,
-    text: String,
-}
-
-/// Il testo dei blocchi che le schede `chosen` danno nella nota `target`, in
-/// colonna (le regole sono in testa al modulo), senza l'a capo in fondo.
-fn note_text(
-    host: &dyn HostApi,
-    target: &DocId,
-    canvas: &Canvas,
-    chosen: &HashSet<String>,
-    existing: &str,
-) -> Result<String, PluginError> {
-    let nodes: Vec<&CanvasNode> = canvas
-        .nodes
-        .iter()
-        .filter(|node| chosen.contains(&node.id))
-        .collect();
-    // Il genitore di ogni scheda: il gruppo più piccolo che la contiene.
-    let mut parent: HashMap<&str, &str> = HashMap::new();
-    for node in &nodes {
-        let holder = nodes
-            .iter()
-            .filter(|group| {
-                group.node_type == CanvasNodeType::Group
-                    && group.id != node.id
-                    && contains(group, node)
-            })
-            .min_by_key(|group| i128::from(group.width) * i128::from(group.height));
-        if let Some(group) = holder {
-            parent.insert(node.id.as_str(), group.id.as_str());
-        }
-    }
-    let mut children: BTreeMap<Option<&str>, Vec<&CanvasNode>> = BTreeMap::new();
-    for node in &nodes {
-        children
-            .entry(parent.get(node.id.as_str()).copied())
-            .or_default()
-            .push(node);
-    }
-    for list in children.values_mut() {
-        list.sort_by_key(|node| (node.y, node.x));
-    }
-
-    // I fili che partono dalle schede scelte: chi li riceve ha bisogno di un
-    // nome (un id di blocco) prima di scrivere i testi.
-    let by_id: HashMap<&str, &CanvasNode> = canvas
-        .nodes
-        .iter()
-        .map(|node| (node.id.as_str(), node))
-        .collect();
-    let mut block_ids: HashMap<&str, String> = HashMap::new();
-    let mut taken: HashSet<String> = HashSet::new();
-    for node in &nodes {
-        if let Some(id) = node.text.as_deref().and_then(written_block_id) {
-            taken.insert(id.to_string());
-        }
-    }
-    let mut arrows: HashMap<&str, Vec<String>> = HashMap::new();
-    let mut levels: HashMap<&str, usize> = HashMap::new();
-    fill_levels(&children, None, 0, &mut levels);
-    for edge in &canvas.edges {
-        if !chosen.contains(&edge.from_node) {
-            continue;
-        }
-        let Some(&target_node) = by_id.get(edge.to_node.as_str()) else {
-            continue;
-        };
-        let link = match target_node.node_type {
-            CanvasNodeType::Text if chosen.contains(&target_node.id) => {
-                let id = match block_ids.get(target_node.id.as_str()) {
-                    Some(id) => id.clone(),
-                    None => {
-                        let id = target_node
-                            .text
-                            .as_deref()
-                            .and_then(written_block_id)
-                            .map(str::to_string)
-                            .unwrap_or_else(|| {
-                                fresh_block_id(&target_node.id, existing, &mut taken)
-                            });
-                        block_ids.insert(target_node.id.as_str(), id.clone());
-                        id
-                    }
-                };
-                Some(LinkInsert {
-                    target: LinkTarget::Wiki {
-                        page: String::new(),
-                        heading: None,
-                        block: Some(id),
-                    },
-                    label: edge.label.clone(),
-                    embed: false,
-                })
-            }
-            CanvasNodeType::File => match target_node.file.as_deref() {
-                Some(file) if !file.is_empty() => Some(file_link(
-                    host,
-                    file,
-                    target_node.subpath.as_deref(),
-                    edge.label.clone(),
-                    false,
-                )?),
-                _ => None,
-            },
-            CanvasNodeType::Group if chosen.contains(&target_node.id) => target_node
-                .label
-                .as_deref()
-                .map(str::trim)
-                .filter(|label| !label.is_empty())
-                .map(|label| LinkInsert {
-                    target: LinkTarget::Wiki {
-                        page: String::new(),
-                        heading: Some(label.to_string()),
-                        block: None,
-                    },
-                    label: edge.label.clone(),
-                    embed: false,
-                }),
-            CanvasNodeType::Link => {
-                if let Some(url) = target_node.url.as_deref().filter(|url| !url.is_empty()) {
-                    arrows
-                        .entry(edge.from_node.as_str())
-                        .or_default()
-                        .push(url.to_string());
-                }
-                None
-            }
-            _ => None,
-        };
-        if let Some(link) = link {
-            let written = crate::formats::link_text(host, target, &link)?;
-            arrows
-                .entry(edge.from_node.as_str())
-                .or_default()
-                .push(written);
-        }
-    }
-
-    let mut pieces: Vec<Piece> = Vec::new();
-    let mut ctx = Writing {
-        host,
-        target,
-        children: &children,
-        block_ids: &block_ids,
-        arrows: &arrows,
-        levels: &levels,
-    };
-    ctx.emit(None, &mut pieces)?;
-    Ok(join(&pieces))
-}
-
-/// La profondità di ogni gruppo: il titolo di un gruppo di primo livello è un
-/// `##`, uno dentro un altro un `###`, e così via fino a sei.
-fn fill_levels<'a>(
-    children: &BTreeMap<Option<&'a str>, Vec<&'a CanvasNode>>,
-    parent: Option<&'a str>,
-    depth: usize,
-    levels: &mut HashMap<&'a str, usize>,
-) {
-    let Some(list) = children.get(&parent) else {
-        return;
-    };
-    for node in list {
-        if node.node_type == CanvasNodeType::Group {
-            levels.insert(node.id.as_str(), depth);
-            fill_levels(children, Some(node.id.as_str()), depth + 1, levels);
-        }
-    }
-}
-
-/// Ciò che serve per scrivere i pezzi.
-struct Writing<'a> {
-    host: &'a dyn HostApi,
-    target: &'a DocId,
-    children: &'a BTreeMap<Option<&'a str>, Vec<&'a CanvasNode>>,
-    block_ids: &'a HashMap<&'a str, String>,
-    arrows: &'a HashMap<&'a str, Vec<String>>,
-    levels: &'a HashMap<&'a str, usize>,
-}
-
-impl Writing<'_> {
-    fn emit(&mut self, parent: Option<&str>, pieces: &mut Vec<Piece>) -> Result<(), PluginError> {
-        let Some(list) = self.children.get(&parent) else {
-            return Ok(());
-        };
-        for node in list {
-            let text = match node.node_type {
-                CanvasNodeType::Text => {
-                    let text = node.text.as_deref().unwrap_or("").trim_end().to_string();
-                    match self.block_ids.get(node.id.as_str()) {
-                        Some(id) if written_block_id(&text).is_none() => with_block_id(&text, id),
-                        _ => text,
-                    }
-                }
-                CanvasNodeType::File => match node.file.as_deref() {
-                    Some(file) if !file.is_empty() => {
-                        let link = file_link(self.host, file, node.subpath.as_deref(), None, true)?;
-                        crate::formats::link_text(self.host, self.target, &link)?
-                    }
-                    _ => String::new(),
-                },
-                CanvasNodeType::Link => node.url.clone().unwrap_or_default(),
-                CanvasNodeType::Group => {
-                    let depth = self.levels.get(node.id.as_str()).copied().unwrap_or(0);
-                    match node
-                        .label
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|l| !l.is_empty())
-                    {
-                        Some(label) => format!("{} {label}", "#".repeat((depth + 2).min(6))),
-                        None => String::new(),
-                    }
-                }
-            };
-            if !text.trim().is_empty() {
-                pieces.push(Piece {
-                    id: node.id.clone(),
-                    text,
-                });
-            }
-            if let Some(arrows) = self.arrows.get(node.id.as_str()) {
-                pieces.push(Piece {
-                    id: String::new(),
-                    text: format!("→ {}", arrows.join(" · ")),
-                });
-            }
-            if node.node_type == CanvasNodeType::Group {
-                self.emit(Some(node.id.as_str()), pieces)?;
-            }
-        }
-        Ok(())
-    }
-}
-
-/// I pezzi uno sotto l'altro, separati da una riga vuota; due voci di elenco
-/// una dopo l'altra restano un elenco solo.
-fn join(pieces: &[Piece]) -> String {
-    let mut out = String::new();
-    let mut previous: Option<&Piece> = None;
-    for piece in pieces {
-        if let Some(previous) = previous {
-            let tight = !previous.id.is_empty()
-                && !piece.id.is_empty()
-                && previous.text.lines().last().is_some_and(is_list_item)
-                && piece.text.lines().next().is_some_and(is_list_item);
-            out.push_str(if tight { "\n" } else { "\n\n" });
-        }
-        out.push_str(&piece.text);
-        previous = Some(piece);
-    }
-    out
-}
-
-/// Una riga che comincia una voce di elenco (`- `, `* `, `+ `, `1. `, `1) `),
-/// anche rientrata.
-fn is_list_item(line: &str) -> bool {
-    let line = line.trim_start();
-    if let Some(rest) = line.strip_prefix(['-', '*', '+']) {
-        return rest.is_empty() || rest.starts_with(' ');
-    }
-    let digits = line.chars().take_while(char::is_ascii_digit).count();
-    digits > 0
-        && digits <= 9
-        && line[digits..]
-            .strip_prefix(['.', ')'])
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-}
-
-/// L'id di blocco scritto in coda all'ultima riga (`… ^abc`, o `^abc` da solo
-/// su una riga), se c'è.
-fn written_block_id(text: &str) -> Option<&str> {
-    let last = text.trim_end().lines().last()?;
-    let (before, id) = last.rsplit_once('^')?;
-    let valid = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    (valid && (before.is_empty() || before.ends_with(char::is_whitespace))).then_some(id)
-}
-
-/// Un id di blocco nuovo per la scheda `card`: i primi sei caratteri del suo id
-/// che vanno bene in un `^id`, o, se non bastano o sono presi, uno che nasce
-/// dall'id. Sempre lo stesso per la stessa scheda. Preso vuol dire scritto
-/// così fra le schede o nella nota d'arrivo (`existing`), come per l'id di
-/// «Sposta in…» (`commands/move_block.rs`): il confronto è esatto.
-fn fresh_block_id(card: &str, existing: &str, taken: &mut HashSet<String>) -> String {
-    let clean: String = card
-        .chars()
-        .filter(char::is_ascii_alphanumeric)
-        .take(6)
-        .collect();
-    let mut candidate = clean;
-    let mut round: u64 = 0;
-    while candidate.len() < 4
-        || taken.contains(&candidate)
-        || existing.contains(&format!("^{candidate}"))
-    {
-        let hash = Fnv1a::hash(format!("{card}\u{0}{round}").as_bytes());
-        candidate = format!("{:06x}", hash & 0xff_ffff);
-        round += 1;
-    }
-    taken.insert(candidate.clone());
-    candidate
-}
-
-/// Il testo con l'id di blocco in coda: sull'ultima riga, o su una riga sua
-/// dopo una riga vuota quando l'ultima riga è di un recinto, di una tabella o
-/// di una formula, dove un `^id` cambierebbe il blocco.
-fn with_block_id(text: &str, id: &str) -> String {
-    let last = text.lines().last().unwrap_or("").trim_start();
-    let own_line = ["```", "~~~", "|", "$$", ">"]
-        .iter()
-        .any(|lead| last.starts_with(lead));
-    if own_line {
-        format!("{text}\n\n^{id}")
-    } else {
-        format!("{text} ^{id}")
-    }
-}
-
-/// Il riferimento a un file del vault con la sua parte: un titolo
-/// (`#Titolo`), un blocco (`#^id`) o un'altra parte (`#page=3`), che il link
-/// porta come titolo.
-fn file_link(
-    host: &dyn HostApi,
-    file: &str,
-    subpath: Option<&str>,
-    label: Option<String>,
-    embed: bool,
-) -> Result<LinkInsert, PluginError> {
-    let doc = DocId::new(file);
-    let page = file_reference(host, &doc)?;
-    let part = subpath
-        .map(|sub| sub.trim_start_matches('#'))
-        .filter(|sub| !sub.is_empty());
-    let (heading, block) = match part {
-        Some(part) => match part.strip_prefix('^') {
-            Some(block) => (None, Some(block.to_string())),
-            None => (Some(part.to_string()), None),
-        },
-        None => (None, None),
-    };
-    Ok(LinkInsert {
-        target: LinkTarget::Wiki {
-            page,
-            heading,
-            block,
-        },
-        label,
-        embed,
-    })
-}
-
-/// Il nome con cui un link wiki porta al file: per una nota il più corto che
-/// il vault risolve a lei ([`crate::formats::link_reference`]); per un altro
-/// file il nome con l'estensione, come lo scrive Obsidian, poi il percorso.
-fn file_reference(host: &dyn HostApi, doc: &DocId) -> Result<String, PluginError> {
-    if crate::formats::understands(host, doc, PROSE) {
-        return crate::formats::link_reference(host, doc);
-    }
-    let path = doc.as_str();
-    let file_name = path.rsplit('/').next().unwrap_or(path);
-    for candidate in [file_name, path] {
-        match host.query_index(IndexQuery::Resolve {
-            target: LinkTarget::wiki(candidate),
-            from: None,
-        }) {
-            Ok(IndexResult::Resolved(Some(found))) if found.doc == *doc => {
-                return Ok(candidate.to_string())
-            }
-            Ok(_) => {}
-            Err(PluginError::Unserved(_)) => break,
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(path.to_string())
-}
-
 /// `at` come byte d'arrivo: un intero all'inizio di una riga della nota (o in
 /// fondo).
 fn landing_byte(source: &str, at: f64) -> Option<usize> {
@@ -1359,7 +1017,7 @@ fn inserted(source: &str, at: usize, body: &str) -> String {
     } else {
         "\n"
     };
-    let before = &source[..at];
+    let before = &source[content_start(source).min(at)..at];
     let after = &source[at..];
     let mut out = String::new();
     if !before.is_empty() {
@@ -1392,52 +1050,12 @@ mod tests {
     }
 
     #[test]
-    fn l_id_di_blocco_scritto_si_riconosce() {
-        assert_eq!(written_block_id("Testo ^abc-1"), Some("abc-1"));
-        assert_eq!(written_block_id("- a\n- b\n\n^xyz"), Some("xyz"));
-        assert_eq!(written_block_id("2^3"), None);
-        assert_eq!(written_block_id("Testo"), None);
-    }
-
-    #[test]
-    fn un_id_nuovo_nasce_dalla_scheda_e_non_ripete() {
-        let mut taken = HashSet::new();
-        assert_eq!(fresh_block_id("6f1d2a9c0b7e", "", &mut taken), "6f1d2a");
-        let again = fresh_block_id("6f1d2a00", "", &mut taken);
-        assert_ne!(again, "6f1d2a");
-        assert_eq!(again.len(), 6);
-        assert_eq!(fresh_block_id("a", "", &mut HashSet::new()).len(), 6);
-        let taken_in_note = fresh_block_id("abcdef12", "Testo ^abcdef\n", &mut HashSet::new());
-        assert_ne!(taken_in_note, "abcdef", "un id della nota d'arrivo è preso");
-    }
-
-    #[test]
-    fn l_id_va_su_una_riga_sua_dopo_un_recinto_o_una_tabella() {
-        assert_eq!(with_block_id("Ciao", "abc"), "Ciao ^abc");
-        assert_eq!(with_block_id("```\nx\n```", "abc"), "```\nx\n```\n\n^abc");
-        assert_eq!(with_block_id("| a |\n| - |", "abc"), "| a |\n| - |\n\n^abc");
-    }
-
-    #[test]
-    fn le_voci_di_elenco_restano_un_elenco() {
-        let piece = |id: &str, text: &str| Piece {
-            id: id.to_string(),
-            text: text.to_string(),
-        };
-        let pieces = [piece("a", "- uno"), piece("b", "- due"), piece("c", "Fine")];
-        assert_eq!(join(&pieces), "- uno\n- due\n\nFine");
-        assert!(is_list_item("1. primo"));
-        assert!(is_list_item("  * dentro"));
-        assert!(!is_list_item("-nota"));
-        assert!(!is_list_item("2026 anno"));
-    }
-
-    #[test]
     fn l_inserto_tiene_una_riga_vuota_prima_e_dopo() {
         assert_eq!(inserted("A\n", 2, "X"), "\nX\n");
         assert_eq!(inserted("A\n\nB\n", 3, "X"), "X\n\n");
         assert_eq!(inserted("A", 1, "X"), "\n\nX\n");
         assert_eq!(inserted("", 0, "X"), "X\n");
+        assert_eq!(inserted("\u{feff}A\n", 3, "X"), "X\n\n");
         assert_eq!(inserted("A\r\n", 3, "X\nY"), "\r\nX\r\nY\r\n");
         // Una scheda può portare già gli a capo di Windows.
         assert_eq!(inserted("A\r\n", 3, "X\r\nY"), "\r\nX\r\nY\r\n");

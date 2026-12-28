@@ -362,6 +362,121 @@ mod lavagna_nota {
         assert_eq!(source(&ws, BOARD), BOARD_TEXT);
     }
 
+    /// Porta le schede `ids` di `board` in `Diario.md`, che era `diary`: la nota
+    /// e l'avviso.
+    fn into_diary(board: &str, diary: &str, mut args: Value) -> (String, String) {
+        let vault = Vault::new();
+        std::fs::write(vault.root.join("Mappa.canvas"), board).expect("si scrive");
+        std::fs::write(vault.root.join("Diario.md"), diary).expect("si scrive");
+        let mut ws = vault.open();
+        ws.reindex().expect("reindex");
+        args["doc"] = "Mappa.canvas".into();
+        args["to"] = "Diario.md".into();
+        let outcome = invoke(&mut ws, CANVAS_TO_NOTE, args, InvokeMode::Apply).expect("va");
+        let notice = outcome.notify.expect("si racconta").to_string();
+        (source(&ws, "Diario.md"), notice)
+    }
+
+    /// Schede di testo in colonna, coi loro fili.
+    fn column_board(cards: &[(&str, &str)], edges: Value) -> String {
+        let nodes: Vec<Value> = cards
+            .iter()
+            .enumerate()
+            .map(|(row, (id, text))| {
+                json!({ "id": id, "type": "text", "text": text,
+                        "x": 0, "y": row * 100, "width": 200, "height": 60 })
+            })
+            .collect();
+        json!({ "nodes": nodes, "edges": edges }).to_string()
+    }
+
+    /// Un filo che non diventa un link si perde con la scheda: l'esito lo dice.
+    #[test]
+    fn lavagna_i_fili_che_non_diventano_link_si_contano() {
+        let board = column_board(
+            &[("aaaa", "Uno"), ("bbbb", "Due"), ("cccc", "Tre")],
+            json!([
+                { "id": "e1", "fromNode": "aaaa", "toNode": "bbbb" },
+                { "id": "e2", "fromNode": "cccc", "toNode": "aaaa" },
+                { "id": "e3", "fromNode": "bbbb", "toNode": "cccc" }
+            ]),
+        );
+        let (note, notice) = into_diary(&board, "", json!({ "ids": "aaaa" }));
+        assert_eq!(note, "Uno\n");
+        assert_eq!(
+            notice,
+            "Portato nella nota «Diario». 2 fili non sono diventati link: per riaverli, annulla."
+        );
+        let (note, notice) = into_diary(&board, "", json!({ "ids": "aaaa,bbbb" }));
+        assert_eq!(note, "Uno\n\n→ [[#^bbbb]]\n\nDue ^bbbb\n");
+        assert!(notice.contains("2 fili"), "{notice}");
+        let (_, notice) = into_diary(&board, "", json!({ "ids": "aaaa", "keep": true }));
+        assert_eq!(notice, "Copiato nella nota «Diario».");
+        let (_, notice) = into_diary(&board, "", json!({}));
+        assert_eq!(notice, "Portato nella nota «Diario».");
+    }
+
+    /// L'etichetta di un filo resta anche verso un indirizzo, o quando dentro
+    /// un link non ci sta: prima fermava tutto il comando.
+    #[test]
+    fn lavagna_l_etichetta_di_un_filo_non_si_perde_e_non_ferma_il_comando() {
+        let board = json!({
+            "nodes": [
+                { "id": "aaaa", "type": "text", "text": "Uno", "x": 0, "y": 0, "width": 200, "height": 60 },
+                { "id": "bbbb", "type": "text", "text": "Due", "x": 0, "y": 100, "width": 200, "height": 60 },
+                { "id": "sito", "type": "link", "url": "https://fub.example", "x": 0, "y": 200, "width": 200, "height": 60 }
+            ],
+            "edges": [
+                { "id": "e1", "fromNode": "aaaa", "toNode": "bbbb", "label": "[da\nfare]" },
+                { "id": "e2", "fromNode": "aaaa", "toNode": "sito", "label": "fonte" }
+            ]
+        })
+        .to_string();
+        let (note, notice) = into_diary(&board, "", json!({}));
+        assert_eq!(
+            note,
+            "Uno\n\n→ [[#^bbbb]] ([da fare]) · https://fub.example (fonte)\n\nDue ^bbbb\n\nhttps://fub.example\n"
+        );
+        assert_eq!(notice, "Portato nella nota «Diario».");
+    }
+
+    /// Due blocchi con lo stesso id farebbero arrivare un link nel posto
+    /// sbagliato: la scheda ne prende uno nuovo, e il suo filo la segue.
+    #[test]
+    fn lavagna_un_id_che_la_nota_ha_gia_cambia_nella_scheda() {
+        let board = column_board(
+            &[("aaaa", "Uno"), ("bbbb", "Due ^mio"), ("cccc", "Tre ^suo")],
+            json!([{ "id": "e1", "fromNode": "aaaa", "toNode": "bbbb" }]),
+        );
+        let (note, _) = into_diary(&board, "Prima. ^mio\n", json!({}));
+        assert_eq!(
+            note,
+            "Prima. ^mio\n\nUno\n\n→ [[#^bbbb]]\n\nDue ^bbbb\n\nTre ^suo\n"
+        );
+    }
+
+    #[test]
+    fn lavagna_un_recinto_aperto_in_una_scheda_non_prende_i_blocchi_dopo() {
+        let board = column_board(&[("aaaa", "```\ncodice"), ("bbbb", "Due")], json!([]));
+        let (note, _) = into_diary(&board, "Dopo.\n", json!({ "at": 0 }));
+        assert_eq!(note, "```\ncodice\n```\n\nDue\n\nDopo.\n");
+    }
+
+    #[test]
+    fn lavagna_in_testa_vuol_dire_dopo_le_proprieta() {
+        let board = column_board(&[("aaaa", "Uno")], json!([]));
+        for (diary, wanted) in [
+            (
+                "---\na: 1\n---\n\nDopo.\n",
+                "---\na: 1\n---\n\nUno\n\nDopo.\n",
+            ),
+            ("\u{feff}Dopo.\n", "\u{feff}Uno\n\nDopo.\n"),
+        ] {
+            let (note, _) = into_diary(&board, diary, json!({ "at": 0 }));
+            assert_eq!(note, wanted);
+        }
+    }
+
     #[test]
     fn lavagna_l_annulla_dopo_che_un_file_e_cambiato_non_tocca_niente() {
         let (_vault, mut ws) = with_board();
