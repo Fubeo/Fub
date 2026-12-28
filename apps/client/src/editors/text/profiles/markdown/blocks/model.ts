@@ -337,7 +337,8 @@ export function updateBlocks(model: BlockModel, tr: Transaction): BlockModel {
       const end = subtreeEnd(drafts, i);
       if (top.from < restart) {
         // Soltanto le voci già in testa, uguali: altrimenti si rifà tutto.
-        if (!head.some((block) => block.depth === 0 && sameBlock(block, top))) return buildBlocks(tr.state);
+        const same = blockStartingAt(head, top.from, 0);
+        if (same < 0 || !sameBlock(head[same]!, top)) return buildBlocks(tr.state);
         skipped += end - i;
         continue;
       }
