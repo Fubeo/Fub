@@ -67,8 +67,9 @@ pub(super) fn recover_definitions<'a>(
     // Gli span dei paragrafi **prima** della correzione dei misti: è contro
     // questi che l'ombra decide se un suo paragrafo è un paragrafo vero.
     let mut real_spans = Vec::new();
+    let mut real_notes = HashSet::new();
     if shadow_needed {
-        paragraph_spans(root, offsets, &mut real_spans);
+        paragraph_spans(root, offsets, &mut real_spans, &mut real_notes);
         // L'albero non è in ordine di sorgente: comrak porta in fondo al
         // documento le note citate, e i loro paragrafi arrivano dopo quelli
         // che nel file stanno più giù. `walk_shadow` cerca per bisezione, e
@@ -92,7 +93,14 @@ pub(super) fn recover_definitions<'a>(
     let shadow = shadow_source(source, options.extension.footnotes);
     let arena = Arena::new();
     let shadow_root = comrak::parse_document(&arena, text_policy::strip_bom(&shadow), options);
-    walk_shadow(shadow_root, source, offsets, &real_spans, &mut defs);
+    walk_shadow(
+        shadow_root,
+        source,
+        offsets,
+        &real_spans,
+        &real_notes,
+        &mut defs,
+    );
     defs
 }
 
@@ -326,13 +334,25 @@ fn walk_definitions<'a>(
 /// Gli span dei paragrafi dell'albero vero, **prima** che la correzione dei
 /// misti li sposti: è contro questi che l'ombra decide se un suo paragrafo è
 /// un paragrafo vero (già letto dal giro principale) o uno staccato da comrak.
-fn paragraph_spans<'a>(node: &'a AstNode<'a>, offsets: &Offsets<'_>, spans: &mut Vec<Span>) {
-    if matches!(node.data.borrow().value, NodeValue::Paragraph) {
-        spans.push(span_of(node, offsets));
-        return;
+/// Accanto, dove comincia ogni nota a piè di pagina rimasta nell'albero.
+fn paragraph_spans<'a>(
+    node: &'a AstNode<'a>,
+    offsets: &Offsets<'_>,
+    spans: &mut Vec<Span>,
+    notes: &mut HashSet<usize>,
+) {
+    match node.data.borrow().value {
+        NodeValue::Paragraph => {
+            spans.push(span_of(node, offsets));
+            return;
+        }
+        NodeValue::FootnoteDefinition(_) => {
+            notes.insert(span_of(node, offsets).start);
+        }
+        _ => {}
     }
     for child in node.children() {
-        paragraph_spans(child, offsets, spans);
+        paragraph_spans(child, offsets, spans, notes);
     }
 }
 
@@ -366,13 +386,24 @@ fn shadow_source(source: &str, footnotes: bool) -> String {
 /// vero copre — sono quelli che comrak ha staccato perché di **sola**
 /// definizione. La fetta si legge dal vero (l'ombra ha gli stessi span), e per
 /// loro non c'è alcun sourcepos da correggere: contenuto residuo non ce n'è.
+///
+/// Una nota che nell'albero vero non c'è (`real_notes`) si salta: la richiama
+/// soltanto un `[^1]` che nel vero sta dentro una definizione, e che l'ombra
+/// legge come testo. Per il documento nessuno la richiama, e le sue definizioni
+/// le rilegge già `recover_unreferenced_footnotes`.
 fn walk_shadow<'a>(
     node: &'a AstNode<'a>,
     source: &str,
     offsets: &Offsets<'_>,
     real_spans: &[Span],
+    real_notes: &HashSet<usize>,
     defs: &mut Vec<Definition>,
 ) {
+    if matches!(node.data.borrow().value, NodeValue::FootnoteDefinition(_))
+        && !real_notes.contains(&span_of(node, offsets).start)
+    {
+        return;
+    }
     if matches!(node.data.borrow().value, NodeValue::Paragraph) {
         let span = span_of(node, offsets);
         // `real_spans` è ordinato per inizio e disgiunto (ordinato in
@@ -388,7 +419,7 @@ fn walk_shadow<'a>(
         return;
     }
     for child in node.children() {
-        walk_shadow(child, source, offsets, real_spans, defs);
+        walk_shadow(child, source, offsets, real_spans, real_notes, defs);
     }
 }
 
@@ -747,6 +778,65 @@ mod tests {
             let spans = definition_spans(src);
             assert_eq!(spans.len(), 1, "{src:?}: {spans:?}");
         }
+    }
+
+    /// Una nota richiamata solo dalla definizione che contiene: per comrak non
+    /// la richiama nessuno, ma nell'ombra quel richiamo è testo. La definizione
+    /// si leggeva dall'ombra e di nuovo con le note che nessuno richiama.
+    #[test]
+    fn a_definition_that_cites_its_own_footnote_enters_once() {
+        for src in [
+            "[^1]: [a]: u[^1]\n",
+            "testo\n\n[^1]: [a]: u[^2]\n\n[^2]: [b]: v[^1]\n",
+            "a\u{e9}\\- [^a b]: xa[i]: \t[^a b]: \u{feff}\n\\\n\n\n\n+ \r\n[^1]: [a]: u[^1]~~~\n# ",
+        ] {
+            let mut spans = definition_spans(src);
+            let all = spans.len();
+            spans.sort_unstable_by_key(|s| s.start);
+            spans.dedup();
+            assert_eq!(spans.len(), all, "{src:?}");
+            assert_eq!(
+                all,
+                src.matches("]: u").count() + src.matches("]: v").count(),
+                "{src:?}"
+            );
+        }
+    }
+
+    /// Una nota rientrata comincia dopo i suoi spazi: cercata dall'inizio della
+    /// riga sembrava senza richiami, ed entrava una seconda volta.
+    #[test]
+    fn an_indented_cited_footnote_enters_once() {
+        for src in [
+            "x[^1]\n\n  [^1]: nota\n",
+            "x[^1]\n\n  [^1]: [a]:\n  u\n",
+            "[\n  [^1]: 1. + [a]:\n  u\n\nx[^1]\n",
+        ] {
+            let model = super::super::parse_markdown(src, &ParseContext::obsidian("nota.md"))
+                .expect("il parse non fallisce");
+            let notes = model
+                .body
+                .iter()
+                .filter(|block| matches!(block, Block::Custom { .. }))
+                .count();
+            assert_eq!(notes, 1, "{src:?}: {:?}", model.body);
+        }
+    }
+
+    /// Il posto di un'immagine dentro un link si contava dall'inizio
+    /// dell'etichetta: il contesto mostrava l'inizio del paragrafo, non lei.
+    #[test]
+    fn an_image_inside_a_link_has_its_own_context() {
+        let src = format!("{}[![Foto](a.png)](b.md)\n", "parola \u{e9} ".repeat(60));
+        let model = super::super::parse_markdown(&src, &ParseContext::obsidian("nota.md"))
+            .expect("il parse non fallisce");
+        assert_eq!(model.links.len(), 2);
+        for link in &model.links {
+            let context = link.context.as_deref().unwrap_or_default();
+            assert!(context.contains("Foto"), "{:?}: {context}", link.target);
+        }
+        // Il posto cadeva dentro una lettera accentata.
+        let _ = definition_spans("\u{e9}\u{e9}[x\u{e9}![a](u)](v)\n");
     }
 
     #[test]
