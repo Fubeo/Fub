@@ -36,7 +36,6 @@ import {
 import {
   blockDependencies, blockOrigin,
   blocksAround,
-  findTrailingAnchor,
   frontmatterRange,
   linkReferences,
   movedBlock,
@@ -45,6 +44,7 @@ import {
   renderMarkdownStatePrefix,
   renderPatch,
 } from "./render";
+import { findTrailingAnchor } from "./trailing-anchor";
 import { decodeDestination, decodeEntities, normalizeLabel } from "./link-syntax";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { commentCopy } from "./comments/copy";
