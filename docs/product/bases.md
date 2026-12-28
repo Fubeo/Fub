@@ -166,7 +166,7 @@ Il modello ha dei limiti fissi. Oltre, il file non si legge come Base.
 | il filtro del file, e quello di una vista | 64 KiB |
 | una vista | 64 KiB |
 | i riepiloghi di una vista | 32 |
-| la lunghezza di una formula | 8 KiB |
+| una formula: la sua lunghezza; un valore che costruisce (oltre, la cella dice `#BUDGET!`); i risultati di tutta la vista (oltre, lo dice la vista) | 8 KiB; 8 MiB e 64 liste una dentro l'altra; 256 MiB |
 | le note del vault che una Base legge (due domande all'indice; oltre, lo dice e non ne mostra una parte) | 20000 |
 
 ## Come si scrive il file
