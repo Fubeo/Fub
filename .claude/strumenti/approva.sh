@@ -72,7 +72,10 @@ else
   sha=$(git ls-remote origin "refs/heads/$x" | cut -f1)
   [ -n "$sha" ] || { echo "$x non è su origin"; exit 1; }
   controlli "$x" "$x" || exit 1
+  # Il posto in coda è la data del file: approvare non lo cambia.
+  posto=$(stat -c %Y "$c")
   sed -i '/^LETTO=/d; /^RIGA=/d' "$c"
   printf 'LETTO=%q\nRIGA=%q\n' "$sha" "$riga" >> "$c"
+  touch -d "@$posto" "$c"
   echo "$x letto a ${sha:0:9}: il custode apre la PR quando c'è posto e la unisce quando è verde"
 fi
