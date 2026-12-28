@@ -895,7 +895,7 @@ async function persistArtifact(report: FinishedExport, artifact: FinishedArtifac
   redraw();
   try {
     const basename = artifact.path.slice(artifact.path.lastIndexOf("/") + 1);
-    const outcome = await api.saveArtifact(basename, artifact.media_type, bytes);
+    const outcome = await api.saveArtifact(basename, artifact.media_type, Uint8Array.from(bytes));
     if (epoch !== activityEpoch || !finished.includes(report)) return;
     if (outcome.status === "saved") {
       artifact.state = "saved";
@@ -926,7 +926,7 @@ async function printArtifact(report: FinishedExport, artifact: FinishedArtifact)
   redraw();
   try {
     const basename = artifact.path.slice(artifact.path.lastIndexOf("/") + 1);
-    const outcome = await api.printArtifact(basename, artifact.media_type, bytes);
+    const outcome = await api.printArtifact(basename, artifact.media_type, Uint8Array.from(bytes));
     if (epoch !== activityEpoch || !finished.includes(report)) return;
     artifact.detail = outcome.status === "opened" ? t("activity.artifact_printed") :
       outcome.status === "no_viewer" ? t("activity.artifact_print_no_viewer") :
