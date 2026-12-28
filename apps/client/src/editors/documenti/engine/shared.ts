@@ -222,6 +222,7 @@ export class DocEngine implements PackageEngine {
     }
     // `#dress` non si lamenta: chi apre deve sapere che il motore è caduto lì.
     if (this.#docId !== opened.docId) throw new Error("documenti: il motore si è fermato mentre preparava la vista");
+    this.images.renew();
   }
 
   /**
