@@ -65,4 +65,23 @@ describe("la somma come valore", () => {
     expect(writeNumber(1234, 0, ",", false)).toBe("1234");
     expect(writeNumber(-0.001, 2, ",", false)).toBe("0,00");
   });
+
+  it("uno zero davanti non è un gruppo di migliaia", () => {
+    expect(readNumber("0.123", ",")).toBeNull();
+    expect(readNumber("0,123", ".")).toBeNull();
+    // Un numero con l'altro segno ferma la somma, non vi entra come 123.
+    expect(sumAbove(["1,5", "2,5", "0.123"], "it")).toBe("4,0");
+  });
+
+  it("i numeri lunghi si sommano con tutte le loro cifre", () => {
+    expect(sumAbove(["9007199254740993", "1"], "it")).toBe("9007199254740994");
+    expect(sumAbove(["1", "1000000000000000000000"], "it")).toBe("1000000000000000000001");
+    expect(sumAbove(["9.007.199.254.740.993,25", "-0,5"], "it")).toBe("9.007.199.254.740.992,75");
+  });
+
+  it("scrive un numero enorme per esteso e regge i decimali oltre i cento", () => {
+    expect(writeNumber(-1e21, 1, ",", true)).toBe("-1.000.000.000.000.000.000.000,0");
+    expect(writeNumber(0.5, 120, ".", false)).toBe(`0.5${"0".repeat(99)}`);
+    expect(sumAbove([`0,${"0".repeat(119)}1`, "1"], "it")).toBe(`1,${"0".repeat(119)}1`);
+  });
 });
