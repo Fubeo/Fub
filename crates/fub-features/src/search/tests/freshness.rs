@@ -650,3 +650,26 @@ fn a_deletion_refused_again_is_tried_again() {
     idx.flush(&mut host).unwrap();
     assert_eq!(search(&idx, "vecchio").len(), 0);
 }
+
+/// Un file cambiato senza che cambi ciò che si indicizza non muove l'epoca
+/// dell'indice, ma la sua revisione nuova va salvata lo stesso: altrimenti si
+/// rilegge a ogni apertura.
+#[test]
+fn a_new_source_with_the_same_fingerprint_is_saved() {
+    let (_g, path) = tmp();
+    let mut host = MemoryHost::new();
+    {
+        let mut idx = open(&path, &mut host);
+        round(&mut idx, &[("a.md", "il gatto")]);
+        idx.flush(&mut host).unwrap();
+    }
+    let changed = entry("a.md", Some("colore: rosso / il gatto"));
+    {
+        let mut idx = open(&path, &mut host);
+        assert!(idx.up_to_date(std::slice::from_ref(&changed)).is_empty());
+        let _ = idx.on_documents_indexed(&[doc("a.md", "il gatto")]);
+        idx.flush(&mut host).unwrap();
+    }
+    let idx = open(&path, &mut host);
+    assert_eq!(idx.up_to_date(&[changed]), [DocId::new("a.md")]);
+}

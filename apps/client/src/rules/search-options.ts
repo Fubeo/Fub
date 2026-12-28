@@ -59,11 +59,14 @@ export function applyOptions(expression: QueryExpr, options: SearchOptions): Que
 }
 
 function textOptions(predicate: QueryPredicate, options: SearchOptions): QueryPredicate {
-  if (predicate.kind !== "text" || ignoresCase(predicate)) return predicate;
+  if (predicate.kind !== "text") return predicate;
+  // `ignore-case:` vince sull'interruttore delle maiuscole, e solo su quello:
+  // la parola intera e la tolleranza valgono anche lì.
+  const caseSensitive = options.caseSensitive && !ignoresCase(predicate);
   return {
     ...predicate,
-    case_sensitive: predicate.case_sensitive || options.caseSensitive,
-    tolerance: options.typos && !options.caseSensitive ? "typos" : predicate.tolerance,
+    case_sensitive: predicate.case_sensitive || caseSensitive,
+    tolerance: options.typos && !caseSensitive ? "typos" : predicate.tolerance,
     partial_last_term: options.wholeWord ? false : predicate.partial_last_term,
   };
 }

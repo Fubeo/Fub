@@ -79,6 +79,10 @@ describe("ignore-case: davanti all'opzione «maiuscole»", () => {
     expect(plain).toMatchObject({ kind: "text", case_sensitive: true });
     expect(ignored).toMatchObject({ kind: "text", case_sensitive: false });
   });
+  it("rifiuta solo le maiuscole: parola intera e tolleranza valgono anche lì", () => {
+    const word = firstText(applyOptions(expr("ignore-case:Api"), on({ caseSensitive: true, wholeWord: true, typos: true })));
+    expect(word).toMatchObject({ case_sensitive: false, partial_last_term: false, tolerance: "typos" });
+  });
   it("senza l'opzione nessuno dei due distingue le maiuscole", () => {
     const predicate = firstText(expr("ignore-case:Api"));
     expect(predicate.case_sensitive).toBe(false);
