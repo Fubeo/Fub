@@ -226,6 +226,7 @@ la discussione e il pannello in `theme/scrittoio/skin/document-meta.css`, compon
 - Con modifiche non ancora salvate la riga «Selezione» del pannello delle
   statistiche toglie solo i commenti che il file salvato ha già: un commento
   appena scritto si conta coi suoi segni fino al salvataggio.
-- In Lettura un commento su un punto non ha segno: si apre dal pannello.
+- In Lettura un commento su un punto non ha segno: si apre dal pannello, che
+  porta al blocco dove sta.
 - In Vim `l` e `h` attraversano un segno nascosto un carattere alla volta (una
   coda lunga chiede decine di battute), come gli indirizzi nascosti dei link.
