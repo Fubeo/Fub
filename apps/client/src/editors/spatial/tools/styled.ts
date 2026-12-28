@@ -1345,14 +1345,19 @@ class Keeper {
     for (const p of this.tracked) {
       // Un ritaglio non guarda il colore, il contorno e le punte.
       if (clip && PAINTED.has(p) && !(mode === "from-clip" && (p === "fill" || p === "stroke"))) continue;
-      if (mode === "from-clip" && p === "clip-rule") continue;
+      // In un ritaglio la regola del riempimento la scrive il comando.
+      if (clip && p === "clip-rule") continue;
       if (!this.needs(c, p, this.work)) continue;
       let want = this.was.value(o, p);
       // Un pezzo di ritaglio senza colore si rilascia senza.
       if (mode === "from-clip" && !this.declared(o, p) && (p === "fill" || p === "stroke")) want = { key: "none", text: "none", attr: true, own: true, doubt: null, number: null };
       const have = this.work.value(c, p);
       if (want.key === have.key || this.linked(o, c, p, want, have)) continue;
-      if (!fix) refuse(want.doubt !== null ? doubted(want.doubt) : have.doubt !== null ? doubted(have.doubt) : { kind: "object", property: p });
+      if (!fix) {
+        // Come sotto: lo guardano i figli, che lo ereditano.
+        if (inherits(p) && !renders(c, p)) continue;
+        refuse(want.doubt !== null ? doubted(want.doubt) : have.doubt !== null ? doubted(have.doubt) : { kind: "object", property: p });
+      }
       if (want.doubt !== null) refuse(doubted(want.doubt));
       if (want.text !== null && want.attr && this.patch(c, p, want.text, () => this.work.value(c, p).key === want.key)) continue;
       // Un contenitore che non lo prende lo lascia ai figli, che lo ereditano.
