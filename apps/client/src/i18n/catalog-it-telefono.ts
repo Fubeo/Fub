@@ -11,6 +11,10 @@ export const IT_TELEFONO = {
 "windows.held": "In sospeso",
 "windows.lost": "Non collegata",
 "windows.lost.detail": "La finestra principale non risponde, quindi qui per ora non si può scrivere. Il testo è ancora in questa finestra e lo puoi selezionare e copiare. Appena la finestra principale risponde, si torna a scrivere.",
+"windows.closed_asked": "La finestra di {doc} è chiusa e il suo testo è salvato.",
+"windows.closed_asked_unsaved":
+  "La finestra di {doc} è chiusa, ma il salvataggio non è confermato: il testo resta nella finestra principale.",
+"windows.drain_opening": "Una finestra di documento si sta ancora aprendo. Aspetta che compaia e riprova.",
 "windows.state": "Stato della finestra: {state}",
 "rail.order_failed": "Non riesco a salvare l'ordine della barra laterale: {reason}",
 "rail.hidden_failed": "Non riesco a ricordare le icone nascoste della barra laterale: {reason}",

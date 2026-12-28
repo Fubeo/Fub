@@ -13,6 +13,10 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "windows.held": "On hold",
 "windows.lost": "Not linked",
 "windows.lost.detail": "The main window does not answer, so you cannot write here for now. The text is still in this window and you can select and copy it. As soon as the main window answers, you can write again.",
+"windows.closed_asked": "The window for {doc} is closed and its text is saved.",
+"windows.closed_asked_unsaved":
+  "The window for {doc} is closed, but the save is not confirmed: the text stays in the main window.",
+"windows.drain_opening": "A document window is still opening. Wait until it appears, then try again.",
 "windows.state": "Window state: {state}",
 "rail.order_failed": "Could not save side rail order: {reason}",
 "rail.hidden_failed": "Could not remember the hidden side rail icons: {reason}",

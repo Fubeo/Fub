@@ -135,7 +135,11 @@ export function offerRecreate(removed: RemovedText, message: Key): () => Promise
       return;
     }
     // Il riquadro mostra già del testo non confermato: resta lui, e l'offerta pure.
+    // In un altro vault `doc` è il nome di un'altra nota: ai suoi campi non si
+    // chiede niente, né prima né dopo l'attesa.
+    if (!here()) return offerKept("document.recreate.reborn_elsewhere", await drafted());
     if (!await leavesFor(doc)) {
+      if (!here()) return offerKept("document.recreate.reborn_elsewhere", await drafted());
       const reason = t("document.recreate.held");
       return offer("document.recreate.reborn_not_opened", { reason }, !await drafted());
     }
