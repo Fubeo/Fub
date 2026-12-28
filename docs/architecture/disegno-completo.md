@@ -403,8 +403,8 @@ nell'impostazione di macchina `draw.motore` (`crates/fub-features/src/draw.rs`,
   Sfumatura lo dice con la frase del caso;
 - **le quattro cartelle** (`fontsFolder`, `pluginsFolder`, `recoveryFolder`,
   `templatesFolder`: `preferenze::CARTELLE`) non si leggono, non si scrivono e
-  non si mostrano: `prefs.get` e `prefs.list` le tolgono, e un `prefs.set` che
-  ne nomina una è `bad_args` da `disco::controlla`.
+  non si mostrano: `prefs.get` e `prefs.list` le tolgono, e un `prefs.set` o
+  un `prefs.get` che ne nomina una è `bad_args` da `disco::controlla`.
 
 Impostazioni › Disegni le mostra nel riquadro «Motore del disegno»
 (`apps/client/src/panels/settings-motore.ts`, il corpo pigro in
