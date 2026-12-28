@@ -632,7 +632,8 @@ fn testo_in_scrittura(sessione: &Session, copia: &Copia) -> Option<Value> {
         attrs.insert("id".into(), json!(id));
     }
     let x = attrs["x"].as_str().unwrap_or("0").to_string();
-    let figli = if t.vertical {
+    // Le righe di un testo in area sono quelle della sua cornice.
+    let figli = if t.vertical || matches!(t.kind, TextKind::Area { .. }) {
         differenza::righe_scritte(t, indietro * t.xf, None)
             .ok()?
             .righe

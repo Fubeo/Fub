@@ -213,7 +213,7 @@ impl Lavoro<'_> {
             if !uguale {
                 attrs.insert(
                     "transform".into(),
-                    json!(scrivi_trasformazione(t, g, a, SCARTO)),
+                    json!(scrivi_trasformazione_su(t, g, self.cornice(a), SCARTO)),
                 );
             }
         }
@@ -231,12 +231,17 @@ impl Lavoro<'_> {
         Ok(Some(()))
     }
 
+    /// La cornice di `n` con le istanze misurate dall'arte del loro simbolo.
+    fn cornice(&self, n: &Node) -> Option<vectorcraft_geom::Rect> {
+        n.geometric_bounds_with(&self.copia.documento.symbol_boxes())
+    }
+
     /// Il `set` della `transform` dell'elemento `e`, l'oggetto `a` dopo che `m` l'ha mosso.
     fn muovi(&mut self, e: &Elemento, a: &Node, m: Affine) -> Result<(), Rifiuto> {
         let t = nuova_trasformazione(e, m)?;
         let g = e.ctm_genitore.unwrap_or(Affine::IDENTITY);
         let id = self.bersaglio(a.id)?;
-        let transform = scrivi_trasformazione(t, g, a, SCARTO);
+        let transform = scrivi_trasformazione_su(t, g, self.cornice(a), SCARTO);
         self.set
             .push(json!({ "op": "set", "id": id, "attrs": { "transform": transform } }));
         Ok(())

@@ -545,6 +545,40 @@ fn ridefinire_un_simbolo_non_cambia_la_misura_delle_altre_istanze() {
     }
 }
 
+/// Un'istanza la cui arte sta lontana dall'origine del simbolo gira dove la mostra il motore: la
+/// matrice tiene i decimali che servono a quell'arte, da sola e dentro un gruppo.
+#[test]
+fn un_istanza_con_l_arte_lontana_gira_senza_spostarsi() {
+    const LONTANO: f64 = 9000.0;
+    let simbolo = format!(
+        r##"<symbol id="r1uno1uno" overflow="visible"><title>Uno</title><rect id="osimbolo1" x="{LONTANO}" y="{LONTANO}" width="40" height="40" fill="#ff0000"/></symbol>"##
+    );
+    let uso =
+        r##"<use id="ou1u1u1u1" transform="matrix(1 0 0 1 -8900 -8900)" href="#r1uno1uno"/>"##;
+    let gruppo = format!(r#"<g id="gc3c3c3c3">{uso}</g>"#);
+    for (corpo, scelto) in [(uso, "ou1u1u1u1"), (&gruppo, "gc3c3c3c3")] {
+        let testo = dopo(
+            &con_simboli(&simbolo, corpo),
+            "object.rotate",
+            &[scelto],
+            json!({"angle": 30}),
+        );
+        let (_, dal_scelto) = testo
+            .split_once(&format!("id=\"{scelto}\""))
+            .expect("l'oggetto");
+        let (_, m) = dal_scelto.split_once("matrix(").expect("la matrice");
+        let (m, _) = m.split_once(')').expect("la matrice intera");
+        let c: Vec<f64> = m
+            .split(' ')
+            .map(|n| n.parse().expect("un numero"))
+            .collect();
+        let (cos, sen) = (c[0], c[1].abs());
+        let giusti = (30_f64.to_radians().cos(), 30_f64.to_radians().sin());
+        let scarto = ((cos - giusti.0).abs() + (sen - giusti.1).abs()) * LONTANO;
+        assert!(scarto < 0.1, "{scelto}: {scarto} in {testo}");
+    }
+}
+
 /// Un simbolo del file si mette, si duplica e si scioglie nella sua misura, con qualunque radice.
 #[test]
 fn un_simbolo_del_file_ha_la_sua_misura_con_qualunque_radice() {
