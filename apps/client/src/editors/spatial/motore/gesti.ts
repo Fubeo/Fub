@@ -1289,11 +1289,28 @@ export function installGestiMotore(ctx: EditorContext): void {
     return true;
   };
 
+  /// Il tasto `tasto` allo strumento col tracciato aperto `a`, che continua
+  /// (la Curvatura con Canc toglie l'ultimo punto): si chiude solo se il motore
+  /// dice di aver finito.
+  const tastoNelTracciato = (a: Aperto, tasto: TastoDelloStrumento): void => {
+    const g = a.ultimo;
+    ultimo = send(g, "preview", [], [{ kind: "key", key: tasto, code: tasto, pressed: true }]).then((esito) => {
+      if (ctx.disposed || aperto !== a || a.ultimo !== g || esito === null || esito.refused !== null) return;
+      if (esito.state?.busy !== true) {
+        chiudiAperto([]);
+        return;
+      }
+      showPreview(g, esito);
+      a.segni = esito.preview?.overlays ?? [];
+    });
+  };
+
   ctx.motoreTasto = (tasto) => {
     if (aperto !== null) {
+      if (tasto === "Enter" || tasto === "Escape") return chiudiAperto([{ kind: "key", key: tasto, code: tasto, pressed: true }]);
       // Canc non chiude il tracciato aperto e non toglie gli oggetti scelti sotto.
-      const suo = tasto === "Enter" || tasto === "Escape" || (stati.stato(ctx.motoreTool ?? "")?.claims_keys ?? []).includes(tasto);
-      return suo ? chiudiAperto([{ kind: "key", key: tasto, code: tasto, pressed: true }]) : true;
+      if ((stati.stato(ctx.motoreTool ?? "")?.claims_keys ?? []).includes(tasto)) tastoNelTracciato(aperto, tasto);
+      return true;
     }
     if (tastoPreso(tasto)) return true;
     if (tasto === "Escape" && ctx.motoreTool !== null && STRUMENTI_DEI_TRACCIATI.has(ctx.motoreTool)) {

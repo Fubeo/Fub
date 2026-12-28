@@ -390,6 +390,28 @@ describe("ciò che un gesto non perde per strada", () => {
     expect(sessions.text(DOC)).not.toBe(EMPTY);
   });
 
+  it("Canc va allo strumento che lo prende e il tracciato resta aperto", async () => {
+    const { drawing, visti } = contato(false);
+    const gesto = drawing.gesto!;
+    const tasti: string[] = [];
+    drawing.gesto = ((...args: Parameters<typeof gesto>) => {
+      for (const i of args[0].inputs ?? []) if (i.kind === "key") tasti.push(`${args[0].phase}:${i.key}`);
+      const esito = gesto(...args) as DrawingOutcome;
+      return esito.state?.busy === true ? { ...esito, state: { ...esito.state, claims_keys: ["Delete", "Backspace"] } } : esito;
+    }) as typeof gesto;
+    const { editor, tenuto } = await apri("curvature", drawing);
+    await clic(editor, 40, 60);
+    await clic(editor, 140, 160);
+    await tasto("Delete");
+    expect(tasti).toEqual(["preview:Delete"]);
+    expect(visti.filter((g) => g.phase === "commit")).toEqual([]);
+    expect(tenuto[tenuto.length - 1]).toBe(true);
+    expect(segni()).toBeGreaterThan(0);
+    await tasto("Enter");
+    expect(tasti).toEqual(["preview:Delete", "commit:Enter"]);
+    expect(sessions.text(DOC)).not.toBe(EMPTY);
+  });
+
   it("i segni del tracciato aperto tornano quando il mouse passa o esce", async () => {
     const { drawing, visti } = contato(false);
     const { editor } = await apri("pen", drawing);
