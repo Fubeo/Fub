@@ -605,6 +605,39 @@ fn inside_a_batch_no_handler_sees_the_vault_halfway_through() {
     );
 }
 
+/// Come [`Spy`], per i soli guasti: `EventMask::all` non li comprende.
+struct TroubleSpy(Arc<Mutex<Vec<EventKind>>>);
+
+impl EventHandler for TroubleSpy {
+    fn subscribed(&self) -> EventMask {
+        EventMask::of([EventKind::Trouble])
+    }
+
+    fn handle(&mut self, notice: &Notice, _host: &mut dyn HostApi) -> Result<(), PluginError> {
+        self.0.lock().unwrap().push(notice.kind());
+        Ok(())
+    }
+}
+
+/// Chi segnala una riconciliazione fallita tiene il workspace in prestito
+/// esclusivo: il guasto si accoda, e gli handler lo sentono al drenaggio.
+#[test]
+fn a_failed_catch_up_is_queued_and_not_dispatched_on_the_spot() {
+    let dir = TempDir::new("riconciliazione-fallita");
+    let mut ws = workspace(&dir.0);
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    ws.register_event_handler("test.spia", Box::new(TroubleSpy(seen.clone())))
+        .expect("registrato");
+
+    ws.note_catch_up_failure(fub_kernel::KernelError::NoProvider("prova".into()));
+    assert!(seen.lock().unwrap().is_empty(), "nessun handler sul posto");
+
+    ws.write_document(&DocId::new("n.lnk"), "x", WriteBase::Dictated)
+        .unwrap();
+    let seen = seen.lock().unwrap();
+    assert!(!seen.is_empty(), "il guasto arriva col primo drenaggio");
+}
+
 #[test]
 fn a_batch_id_is_new_every_time() {
     let dir = TempDir::new("id");

@@ -462,3 +462,39 @@ fn una_nota_senza_modello_resta_com_e() {
     let partial = outcome.partial.expect("manca la nota che non si è letta");
     assert_eq!(partial.failures.len(), 1);
 }
+
+#[test]
+fn le_copie_si_riconoscono_da_cio_che_distingue_la_sorgente() {
+    let page = |fields: &str| format!("---\nsource_file: notion\n{fields}---\n\ntesto\n");
+    let mut host = fub_sdk::testing::MemoryHost::new()
+        .with_document("a.md", &page("source_id: uno\n"))
+        .with_document("b.md", &page("source_id: due\n"))
+        .with_document("copia.md", &page("source_id: uno\n"))
+        .with_document("c.md", &page(""))
+        .with_document("d.md", &page(""));
+    let mut copies = |args: Value| {
+        let outcome = ImportCommands
+            .invoke(IMPORT_DEDUPE, args, InvokeMode::DryRun, &mut host)
+            .unwrap();
+        let CommandEffect::Plan(plan) = outcome.effect else {
+            panic!("un piano")
+        };
+        plan.docs
+    };
+    assert_eq!(copies(serde_json::json!({})), vec![DocId::new("copia.md")]);
+    // La stessa nota detta due volte non è una copia di sé stessa.
+    assert!(copies(serde_json::json!({ "docs": ["a.md", "a.md"] })).is_empty());
+}
+
+#[test]
+fn un_comando_che_non_c_e_lo_dice_anche_con_argomenti() {
+    let error = ImportCommands
+        .invoke(
+            "import.inventato",
+            serde_json::json!({ "docs": ["a.md"] }),
+            InvokeMode::Apply,
+            &mut fub_sdk::testing::MemoryHost::new(),
+        )
+        .unwrap_err();
+    assert!(matches!(error, PluginError::UnknownCommand(_)), "{error:?}");
+}

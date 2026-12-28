@@ -229,20 +229,13 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-kernel/src/documents.rs::extension_of",
+            "crates/fub-kernel/src/documents.rs::extension_in",
             (
                 Family::ContextualCase,
-                "è la chiave con cui il kernel interroga `registry.rs`, e piega come lei per \
-                 costruzione. Diverge da `media.rs::kind_of`, che sulla stessa estensione è \
-                 ASCII, perché quella risponde a «che specie di file è» e questa a «chi lo sa \
-                 parsare».",
-            ),
-        ),
-        (
-            "crates/fub-kernel/src/same_content.rs::extension_of",
-            (
-                Family::ContextualCase,
-                "è il «tipo» con cui lo stesso contenuto (T101) confronta due nomi del vault fra \
+                "è la chiave con cui il kernel interroga `registry.rs` (`extension_of`), e piega \
+                 come lui per costruzione. Diverge da `media.rs::kind_of`, che sulla stessa \
+                 estensione è ASCII, perché quella risponde a «che specie di file è» e questa a \
+                 «chi lo sa parsare». È anche il «tipo» con cui lo stesso contenuto (T101) confronta due nomi del vault fra \
                  loro: l'estensione grezza, piegata in minuscolo e confrontata uguale, senza \
                  interrogare il registro. `.md` e `.markdown` sono quindi due tipi, anche se il \
                  registro li servisse con lo stesso formato: è prudente di proposito, perché \

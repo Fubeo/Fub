@@ -62,6 +62,7 @@ use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
 use fub_abi::traits::VaultEntry;
 
+use crate::documents::extension_in;
 use crate::ignore::{IgnorePolicy, Kind};
 use crate::storage::VaultStorage;
 pub(crate) use crate::transfer::FileWitness;
@@ -188,24 +189,6 @@ impl Observed {
     }
 }
 
-/// L'estensione del nome di `id`, in minuscolo e senza il punto: `None` per un
-/// file che non ne ha (`LICENSE`) e per uno che è **solo** estensione
-/// (`.gitignore`), dove il punto iniziale non separa un nome da un tipo. La
-/// stessa regola di `fub_abi::rules::media`.
-///
-/// Due nomi sono dello stesso tipo se queste estensioni sono **uguali**, e
-/// basta: il registro non si interroga, quindi `.md` e `.markdown` sono due
-/// tipi anche se un formato li servisse entrambi. È prudente di proposito:
-/// chi riusa un file scrive un collegamento a lui, e quel collegamento non
-/// deve avere un'estensione diversa da quella del nome che si voleva.
-fn extension_of(id: &str) -> Option<String> {
-    let name = id.rsplit('/').next().unwrap_or(id);
-    match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() => Some(ext.to_lowercase()),
-        _ => None,
-    }
-}
-
 /// I candidati per un contenuto di `bytes_len` byte da scrivere come `target`,
 /// presi dalle voci dell'indice vivo, oppure la risposta, se non ce ne sono o
 /// non si possono confrontare. Non legge nessun file: si chiama sotto il
@@ -247,11 +230,11 @@ fn plan_within<'a>(
         // Un contenuto vuoto non è mai «già nel vault»: si copia.
         return Plan::Settled(SameContent::NotFound);
     }
-    let extension = extension_of(target.as_str());
+    let extension = extension_in(target.as_str());
     let candidates: Vec<Candidate> = entries
         .into_iter()
         .filter(|entry| entry.size == bytes_len)
-        .filter(|entry| extension_of(entry.id.as_str()) == extension)
+        .filter(|entry| extension_in(entry.id.as_str()) == extension)
         .filter(|entry| !policy.excludes_path(Utf8Path::new(entry.id.as_str()), Kind::File))
         .map(|entry| Candidate {
             id: entry.id.clone(),
@@ -560,11 +543,11 @@ mod tests {
 
     #[test]
     fn the_extension_ignores_case_and_folders() {
-        assert_eq!(extension_of("a/FOTO.PNG"), Some("png".to_owned()));
-        assert_eq!(extension_of("cartella.d/LICENSE"), None);
-        assert_eq!(extension_of(".gitignore"), None);
-        assert_eq!(extension_of("nota."), None);
-        assert_eq!(extension_of("archivio.tar.GZ"), Some("gz".to_owned()));
+        assert_eq!(extension_in("a/FOTO.PNG"), Some("png".to_owned()));
+        assert_eq!(extension_in("cartella.d/LICENSE"), None);
+        assert_eq!(extension_in(".gitignore"), None);
+        assert_eq!(extension_in("nota."), None);
+        assert_eq!(extension_in("archivio.tar.GZ"), Some("gz".to_owned()));
     }
 
     #[test]
