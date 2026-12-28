@@ -9,8 +9,8 @@ use gridcraft_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRe
 use gridcraft_formula::Expr;
 use gridcraft_model::{
     AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, Hyperlink, LineInfo,
-    NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Table, TableColumn, TotalsFn, Validation,
-    ValidationKind, XmlColumnPr,
+    NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn, TableDescription,
+    TableFormats, TotalsFn, Validation, ValidationKind, XmlColumnPr,
 };
 
 use crate::IoError;
@@ -942,6 +942,24 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
     Some(AutoFilter { range, criteria })
 }
 
+/// The formats `e` (a table or one of its columns) names for its parts. A number no format
+/// answers to is left out.
+fn read_table_formats(dxfs: &[Style], e: &El) -> TableFormats {
+    let dxf = |attr: &str| e.attr_u32(attr).and_then(|i| dxfs.get(i as usize)).cloned().map(Box::new);
+    let style = |attr: &str| e.attr(attr).map(str::to_string);
+    TableFormats {
+        header: dxf("headerRowDxfId"),
+        data: dxf("dataDxfId"),
+        totals: dxf("totalsRowDxfId"),
+        header_border: dxf("headerRowBorderDxfId"),
+        table_border: dxf("tableBorderDxfId"),
+        totals_border: dxf("totalsRowBorderDxfId"),
+        header_style: style("headerRowCellStyle"),
+        data_style: style("dataCellStyle"),
+        totals_style: style("totalsRowCellStyle"),
+    }
+}
+
 pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
     let range = x.attr("ref").and_then(RangeRef::parse)?;
     let name = x.attr("displayName").or_else(|| x.attr("name")).unwrap_or("Table").to_string();
@@ -983,6 +1001,7 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
                                 denormalized: x.flag("denormalized", false),
                             })
                         }),
+                        formats: read_table_formats(&cx.dxfs, c),
                     }
                 })
                 .collect()
@@ -992,6 +1011,10 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
     // Only XML tables are kept as such: a query table's definition hangs off the table part, which
     // is rewritten, so it would lose it.
     let xml_table = x.attr("tableType") == Some("xml");
+    let alt = x.child("extLst").and_then(|l| l.kids("ext").find_map(|e| e.child("table")));
+    let alt = |attr: &str| alt.and_then(|t| t.attr(attr)).map(xml::decode_xstring);
+    let description =
+        TableDescription { comment: x.attr("comment").map(xml::decode_xstring), alt_text: alt("altText"), alt_summary: alt("altTextSummary") };
     Some(Table {
         id: x.attr_u32("id").unwrap_or(0),
         name,
@@ -1008,6 +1031,8 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
         filter: x.child("autoFilter").and_then(|e| read_autofilter(cx, e)).map(|af| af.criteria).unwrap_or_default(),
         table_type: xml_table.then(|| "xml".to_string()),
         connection_id: x.attr_u32("connectionId").filter(|_| xml_table),
+        formats: read_table_formats(&cx.dxfs, x),
+        description,
     })
 }
 

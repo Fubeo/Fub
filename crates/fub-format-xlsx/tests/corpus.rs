@@ -33,7 +33,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
-use common::{encrypted, one_sheet, sheet, Package};
+use common::{encrypted, formatted_table, one_sheet, sheet, Package, OWN_TABLE_STYLES};
 use fub_abi::{
     GridBytesProvider, GridCommand, GridCommandRequest, GridJournal, GridSelection, PluginError,
     Revision,
@@ -302,10 +302,6 @@ fn xml(body: &str) -> Vec<u8> {
 }
 
 /// Le cartelle scritte a mano, ciascuna con la classe che deve avere.
-/// Uno stile di tabella della cartella, che nomina un suo formato, e una
-/// tavolozza sua.
-const OWN_TABLE_STYLES: &str = r#"<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="1"><dxf><font><b/><color indexed="12"/></font></dxf></dxfs><tableStyles count="1" defaultTableStyle="Mio" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Mio" pivot="0" count="1"><tableStyleElement type="headerRow" dxfId="0"/></tableStyle></tableStyles><colors><indexedColors><rgbColor rgb="FF010203"/><rgbColor rgb="FF040506"/></indexedColors></colors>"#;
-
 fn synthetic() -> Vec<(&'static str, Vec<u8>, Class)> {
     let macros = Package {
         sheets: vec![sheet("Foglio1", PLAIN)],
@@ -412,6 +408,11 @@ fn synthetic() -> Vec<(&'static str, Vec<u8>, Class)> {
                 ..Package::default()
             }
             .bytes(),
+            Class::Modificabile,
+        ),
+        (
+            "tabella-con-formati",
+            formatted_table(),
             Class::Modificabile,
         ),
         ("cifrata", encrypted(), Class::Rifiutata),

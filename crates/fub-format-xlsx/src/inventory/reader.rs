@@ -20,6 +20,9 @@ pub(super) struct Reader<'a> {
     /// Le parti in corso di visita, contro i cicli.
     visiting: HashSet<String>,
     pub(super) colors: Colors,
+    /// I formati differenziali della cartella, che le tabelle nominano per
+    /// numero.
+    dxfs: Vec<String>,
 }
 
 impl<'a> Reader<'a> {
@@ -74,7 +77,7 @@ impl<'a> Reader<'a> {
         node: &Node,
         rels: &[Rel],
         used: &mut HashSet<String>,
-        _kind: &str,
+        kind: &str,
     ) -> Result<String, InventoryError> {
         // Le destinazioni prima, perché la forma canonica non può fallire.
         let mut targets: HashMap<String, String> = HashMap::new();
@@ -91,9 +94,20 @@ impl<'a> Reader<'a> {
             used.insert(id.clone());
             targets.insert(id, target);
         }
+        let dxfs = &self.dxfs;
         Ok(canonical(node, &mut |_, name, value| {
-            name.starts_with("r:")
-                .then(|| targets.get(value).cloned().unwrap_or_default())
+            if name.starts_with("r:") {
+                return Some(targets.get(value).cloned().unwrap_or_default());
+            }
+            // Un codec rinumera i formati: di una tabella conta quale formato
+            // nomina, non il numero.
+            (kind == "table" && (name == "dxfId" || name.ends_with("DxfId"))).then(|| {
+                value
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|index| dxfs.get(index).cloned())
+                    .unwrap_or_default()
+            })
         }))
     }
 }
@@ -142,6 +156,7 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         },
         visiting: HashSet::new(),
         colors: Colors::default(),
+        dxfs: Vec::new(),
     };
     let mut out = Inventory::default();
     let workbook = reader.package.workbook_part()?;
@@ -188,6 +203,7 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         reader.colors.fix(styles, false);
     }
     let styles = styles.as_ref().map(read_styles).unwrap_or_default();
+    reader.dxfs.clone_from(&styles.dxfs);
     for style in &styles.tables {
         out.add(Owner::Workbook, "tableStyle", None, style.clone());
     }
