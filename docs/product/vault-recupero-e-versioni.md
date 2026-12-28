@@ -52,6 +52,11 @@ metà, la riscrittura di un collegamento non è riuscita e non si sa più di chi
 sia il cambiamento. I file completati formano un'unica operazione annullabile
 nell'esito del comando.
 
+Se un'archiviazione interrotta finisce con note rimaste indietro proprio quando
+se ne chiede un'altra, l'esito parla di quella di prima: la sua cartella, le
+note da guardare e l'annullamento delle sue mosse. Le note appena scelte non si
+muovono, e l'avviso dice di archiviarle di nuovo. La prova a vuoto nomina le
+note che non si possono spostare: ne basta una perché non si muova nessuna.
 
 ## Cestino
 
