@@ -51,9 +51,9 @@ type Budget = std::cell::Cell<usize>;
 pub const FORMAT: &str = "fub-rich";
 /// La versione che questo crate scrive. Legge anche la 1, la 2 e la 3: la 3
 /// aggiunge alla 2 i segni di ciò che il codec non riscriverebbe senza
-/// perdite (`locked`, `body_only`), che il ritorno non legge; la 4 aggiunge
-/// alla 3 l'inchiostro e i disegni (`ink`, `drawing`, con `ink`, `svg` e
-/// `float` sugli oggetti).
+/// perdite (`locked`, `body_only`; il ritorno legge solo il secondo, per le
+/// tabelle nuove); la 4 aggiunge alla 3 l'inchiostro e i disegni (`ink`,
+/// `drawing`, con `ink`, `svg` e `float` sugli oggetti).
 pub const VERSION: u32 = 4;
 /// L'SVG più pesante di un disegno che la proiezione porta da modificare.
 pub const MAX_SHOWN_SVG_BYTES: usize = 4 * 1024 * 1024;

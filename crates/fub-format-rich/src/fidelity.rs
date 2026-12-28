@@ -698,6 +698,9 @@ fn canonical_revisions(document: &mut Document) {
     }
     let old = std::mem::take(&mut document.revisions);
     let mut new: Vec<Revision> = Vec::new();
+    // Il posto nuovo di ogni revisione già incontrata: i tratti che la nominano
+    // sono molti più delle revisioni.
+    let mut placed: Vec<Option<u32>> = vec![None; old.len()];
     let mut paragraph = |paragraph: &mut Paragraph| {
         let indices = [&mut paragraph.mark.ins, &mut paragraph.mark.del]
             .into_iter()
@@ -716,11 +719,15 @@ fn canonical_revisions(document: &mut Document) {
                 *index = Some(u32::MAX - at.min(u32::MAX / 2));
                 continue;
             };
-            let found = new.iter().position(|r| r == revision).unwrap_or_else(|| {
-                new.push(revision.clone());
-                new.len() - 1
-            });
-            *index = Some(found as u32);
+            let place = &mut placed[at as usize];
+            if place.is_none() {
+                let found = new.iter().position(|r| r == revision).unwrap_or_else(|| {
+                    new.push(revision.clone());
+                    new.len() - 1
+                });
+                *place = Some(found as u32);
+            }
+            *index = *place;
         }
     };
     let parts = document
