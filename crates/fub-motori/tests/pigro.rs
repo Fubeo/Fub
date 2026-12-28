@@ -176,6 +176,18 @@ fn libera_lascia_vivo_il_motore_finche_qualcuno_lo_tiene() {
     assert_eq!(CADUTI.load(Ordering::SeqCst), 2);
 }
 
+#[test]
+fn libera_se_toglie_solo_il_motore_riconosciuto() {
+    let servizi = servizi();
+    let pigro: Pigro<Motore> = Pigro::nuovo(|_| Ok(Motore(7)));
+    assert!(!pigro.libera_se(|_| true), "vuoto: niente da togliere");
+    pigro.prendi(&servizi).unwrap();
+    assert!(!pigro.libera_se(|motore| motore.0 == 8));
+    assert!(pigro.acceso());
+    assert!(pigro.libera_se(|motore| motore.0 == 7));
+    assert!(!pigro.acceso());
+}
+
 static LENTO_VIA: AtomicBool = AtomicBool::new(false);
 static LENTO_PARTITO: AtomicBool = AtomicBool::new(false);
 
