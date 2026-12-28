@@ -821,10 +821,6 @@ fn note_styles(kind: NoteKind) -> (&'static str, &'static str) {
     }
 }
 
-/// Le parti che il documento di partenza mostrava e la proiezione non mostra
-/// più: la shell ne ha tolto il riferimento, o un oggetto le ha riportate con
-/// un altro id, e una nota senza riferimento non si legge da nessuna parte.
-/// Quelle che nessuno mostrava restano com'erano.
 /// Gli stili di Word del sommario, se la proiezione ne mette uno nuovo: il
 /// suo titolo e le sue voci li nominano prima che il sommario si incontri.
 fn toc_styles(blocks: &[Block], styles: &mut Arc<StyleSheet>) {
@@ -865,6 +861,10 @@ fn drop_lost_stories(base: &Document, document: &mut Document) {
     });
 }
 
+/// Le parti che il documento di partenza mostrava e la proiezione non mostra
+/// più: la shell ne ha tolto il riferimento, o un oggetto le ha riportate con
+/// un altro id, e una nota senza riferimento non si legge da nessuna parte.
+/// Quelle che nessuno mostrava restano com'erano.
 fn prune(base: &Document, document: &mut Document) {
     let kept: BTreeSet<u32> = fidelity::referenced(document).into_iter().collect();
     for id in fidelity::referenced(base) {
@@ -1033,9 +1033,6 @@ fn known_section(section: &SectionProps, document: &Document) -> bool {
         .all(|id| document.parts.contains_key(&id))
 }
 
-/// L'oggetto, se ciò che nomina c'è. `None` per un segno di commento che non
-/// ha più il suo commento (incollato da un altro documento): senza commento il
-/// segno non segna niente.
 /// Il `Float` di Word per un oggetto messo dove dice `place`: in linea se
 /// assente, altrimenti a `x`, `y` punti dalla colonna e dal paragrafo.
 fn placed(place: Option<&projection::Place>) -> Result<Float, RichError> {
@@ -1099,6 +1096,9 @@ fn place(object: &mut InlineObject, place: Option<&projection::Place>) -> Result
     Ok(())
 }
 
+/// L'oggetto, se ciò che nomina c'è. `None` per un segno di commento che non
+/// ha più il suo commento (incollato da un altro documento): senza commento il
+/// segno non segna niente.
 fn known_object(
     object: InlineObject,
     document: &Document,
@@ -1543,13 +1543,13 @@ fn set(props: &mut CharProps, mark: Mark, on: Option<bool>) {
             })
         }
         Mark::Sup | Mark::Sub => {
-            let mine = if mark == Mark::Sup {
-                VertAlign::Superscript
+            let (mine, other) = if mark == Mark::Sup {
+                (VertAlign::Superscript, VertAlign::Subscript)
             } else {
-                VertAlign::Subscript
+                (VertAlign::Subscript, VertAlign::Superscript)
             };
             props.vert_align = match on {
-                None => None,
+                None => props.vert_align.filter(|now| *now == other), // l'altro resta
                 Some(true) => Some(mine),
                 Some(false) => Some(VertAlign::Baseline),
             };
