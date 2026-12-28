@@ -21,7 +21,7 @@ function monta(numero = 0, simboli = [{ name: "Stella", instances: 2 }, { name: 
     if (id === "symbol.library") return Promise.resolve({ id: valore.library, name: "Frecce", symbols: [{ name: "Freccia 1" }] });
     return Promise.resolve(null);
   });
-  const esegui = vi.fn((_id: string, _valori: Readonly<Record<string, unknown>>) => Promise.resolve());
+  const esegui = vi.fn((_id: string, _valori: Readonly<Record<string, unknown>>) => Promise.resolve(true));
   const corrente: SimboloCorrente = { nome: null };
   const corpo = document.createElement("div");
   document.body.append(corpo);
@@ -131,6 +131,58 @@ describe("la sezione", () => {
     scrivi(p.corpo, "Nuvola");
     bottone(p.corpo, "Nuovo simbolo").click();
     expect(p.esegui).toHaveBeenLastCalledWith("symbol.new", { name: "Nuvola" });
+  });
+
+  it("un comando rifiutato lascia il nome scritto e la scelta; uno andato li aggiorna", async () => {
+    const p = monta(2);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    const nome = (): string => (p.corpo.querySelector("input") as HTMLInputElement).value;
+    const scelto = (testo: string): string | null => bottone(p.corpo, testo).getAttribute("aria-pressed");
+    /// Preme e aspetta la lista riletta dopo il comando.
+    const premi = async (testo: string): Promise<void> => {
+      const prima = p.leggi.mock.calls.length;
+      bottone(p.corpo, testo).click();
+      await vi.waitFor(() => expect(p.leggi.mock.calls.length).toBeGreaterThan(prima));
+      await new Promise((fatto) => setTimeout(fatto));
+    };
+    bottone(p.corpo, "Stella").click();
+    scrivi(p.corpo, "Nuvola");
+    p.esegui.mockResolvedValue(false);
+    for (const comando of ["Nuovo simbolo", "Rinomina", "Elimina"]) {
+      await premi(comando);
+      expect([comando, nome(), scelto("Stella"), p.corrente.nome]).toEqual([comando, "Nuvola", "true", "Stella"]);
+    }
+    p.esegui.mockResolvedValue(true);
+    await premi("Nuovo simbolo");
+    expect(nome()).toBe("");
+    await premi("Elimina");
+    expect([scelto("Stella"), p.corrente.nome]).toEqual(["false", null]);
+  });
+
+  it("se le istanze non si scelgono, Modifica simbolo non apre quelle di prima", async () => {
+    const p = monta(1);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Stella").click();
+    p.esegui.mockResolvedValue(false);
+    bottone(p.corpo, "Modifica simbolo").click();
+    await new Promise((fatto) => setTimeout(fatto));
+    expect(p.esegui.mock.calls.map(([id]) => id)).toEqual(["symbol.selectInstances"]);
+  });
+
+  it("chi scrive il nome mentre arriva la lista non perde il campo; uscendo la lista è quella nuova", async () => {
+    const simboli = [{ name: "Stella", instances: 2 }];
+    const p = monta(1, simboli);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Interrompi collegamento").click();
+    simboli.push({ name: "Luna", instances: 0 });
+    const campo = p.corpo.querySelector("input") as HTMLInputElement;
+    campo.focus();
+    await vi.waitFor(() => expect(p.leggi).toHaveBeenCalledTimes(2));
+    await new Promise((fatto) => setTimeout(fatto));
+    expect(document.activeElement).toBe(campo);
+    expect(p.corpo.textContent).not.toContain("Luna");
+    campo.blur();
+    expect(p.corpo.textContent).toContain("Luna");
   });
 
   it("Rinomina manda options con il nome nuovo; vuoto non parte", async () => {
