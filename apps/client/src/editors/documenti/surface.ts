@@ -28,6 +28,7 @@ import { shownLook, type Look } from "../../theme/content-look";
 import { placeLost, DocCommandSkipped, DocWorkerCallError, type DocCaretState, type DocCommandOutcome, type DocPageList, type LostPlace } from "./engine/client";
 import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
+import { unplaced } from "./engine/typed";
 import { DX_GAP, DX_PX } from "./attrs";
 import { revealCaret } from "./geometry";
 import { animate } from "../../moto/animate";
@@ -551,6 +552,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       selection = { anchor: selection.anchor, focus: selection.anchor };
       caretState = null;
     }
+    // Anche il nome del posto è di quel motore.
+    else if (selection !== null) selection = unplaced(selection);
     const meta = lease.meta();
     if (meta) applyMeta(meta);
     if (!await measure()) return;
@@ -626,7 +629,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
   // Dopo una modifica, di questo riquadro o di un altro: quando ci si ferma.
   let recount: ReturnType<typeof setTimeout> | undefined;
-  /** Un altro riquadro ha scritto: le celle scelte qui possono essersi spostate o perse, e la casella o la nota del cursore non esserci più. */
+  /** Un altro riquadro ha scritto: il cursore e le celle scelte qui possono essersi spostati o persi, e la casella o la nota non esserci più. */
   let elsewhere = false;
   docListeners.add((fresh) => {
     clearTimeout(recount);
@@ -641,7 +644,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       void countWords();
       // Un altro riquadro può aver cambiato il testo scelto qui.
       countChosen();
-      if (elsewhere && (selection?.cells !== undefined || inPart(selection))) {
+      if (elsewhere && selection !== null) {
         doc.caret().catch((error: unknown) => console.warn("documenti: il posto del cursore non si ritrova", error));
       }
       elsewhere = false;
@@ -754,7 +757,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     notify(dxText(what === "cells" ? "cellsLost" : "storyLost"), "guasto");
     droppedFor = what;
     if (sent !== null && sameSelection(selection, sent)) {
-      const state = await (async () => engine.client.caret(whenOpen(), sent, pageHint().page))().catch(() => null);
+      const state = await (async () => engine.client.caret(whenOpen(), sent, pageHint().page, context.paneId))().catch(() => null);
       if (sameSelection(selection, sent)) {
         selection = state?.selection ?? { anchor: sent.anchor, focus: sent.anchor };
         caretState = state;
@@ -879,7 +882,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       // Il cursore di una scelta appena messa, che aspetta ancora il suo turno.
       if (choosing > 0) await queue;
       const asked = selection;
-      const state = await engine.client.caret(whenOpen(), asked, pageHint().page);
+      const state = await engine.client.caret(whenOpen(), asked, pageHint().page, context.paneId);
       // Una selezione cambiata nel frattempo vuole il suo cursore, non questo.
       if (!closed && selection === asked) {
         // Le celle scelte si ritrovano altrove, o non più, e la casella del cursore può non esserci: lo dice il motore.
@@ -887,8 +890,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
         if (what || (asked?.cells !== undefined && !sameSelection(state.selection, asked))) {
           selection = state.selection;
           lost = what;
-        } else if (asked && inPart(asked) && asked.storyName === undefined && sameSelection(state.selection, asked)) {
-          // Una scelta fatta qui non ha ancora il nome della sua storia.
+        } else if (asked && (state.selection.place !== asked.place || (inPart(asked) && asked.storyName === undefined && sameSelection(state.selection, asked)))) {
+          // Il testo l'ha portata altrove, o è una scelta fatta qui, che non ha ancora i nomi del motore.
           selection = state.selection;
         }
         caretState = state;

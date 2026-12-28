@@ -86,6 +86,8 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   };
   const send = (command: string, params?: Params, extra?: SendExtra): void => void run(command, params, extra);
   const undo = (step: -1 | 1): void => {
+    // Come i tasti: ciò che si legge soltanto non torna nemmeno indietro.
+    if (ctx.state.get().readonly) return;
     void ctx.doc.undo(step).then(() => source.refresh(), (error: unknown) => {
       if (alive()) console.warn("documenti: annulla non è riuscito", error);
     });
@@ -174,14 +176,21 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   // (`styles.create` lo crea e lo dà al testo scelto, `styles.modify` gli
   // mette l'aspetto unito a quel passo).
   const saveStyle = (v: StyleSave): void => {
+    const { spaceBefore, spaceAfter, lineSpacing, color, ...letters } = v.look;
+    const chr = { ...letters, ...(color !== undefined ? { color: color || "auto" } : {}) };
+    const para = {
+      ...(spaceBefore !== undefined ? { spaceBefore } : {}),
+      ...(spaceAfter !== undefined ? { spaceAfter } : {}),
+      ...(lineSpacing !== undefined ? { lineSpacing: { rule: "multiple", value: lineSpacing } } : {}),
+    };
     const look = {
-      chr: { font: v.font, size: v.size, bold: v.bold, italic: v.italic, caps: v.caps, color: v.color || "auto" },
-      para: { spaceBefore: v.spaceBefore, spaceAfter: v.spaceAfter, lineSpacing: { rule: "multiple", value: v.lineSpacing } },
+      ...(Object.keys(chr).length > 0 ? { chr } : {}),
+      ...(Object.keys(para).length > 0 ? { para } : {}),
     };
     let created = false;
     const run = async (): Promise<string> => {
       if (v.id !== null) {
-        await ctx.doc.cmd("styles.modify", { style: v.id, ...look, next: v.next ?? v.id, ...(v.name !== null ? { name: v.name } : {}) });
+        await ctx.doc.cmd("styles.modify", { style: v.id, ...look, ...(v.next !== undefined ? { next: v.next ?? v.id } : {}), ...(v.name !== null ? { name: v.name } : {}) });
         return v.name ?? "";
       }
       const name = v.name ?? barText("stl.defaultName");

@@ -225,6 +225,55 @@ describe("il giro di una sezione", () => {
     expect(rotta.querySelector<HTMLElement>(".draw-properties-error")!.hidden).toBe(true);
   });
 
+  it("ciò che una sezione ha messo prima dell'errore se ne va", () => {
+    const sezioni = creaSezioni();
+    sezioni.registra(sezione("rotta", {
+      disegna: ({ corpo }) => {
+        corpo.append("a metà");
+        throw new Error("boom");
+      },
+    }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    expect(panel.element.querySelector('[data-section="rotta"]')!.textContent).not.toContain("a metà");
+  });
+
+  it("una sezione che non si chiude, o non sa se serve, non ferma le altre", () => {
+    const zitto = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const sezioni = creaSezioni();
+    const vite: Lifetime[] = [];
+    let giri = 0;
+    sezioni.registra(sezione("muta", {
+      quando: () => {
+        throw new Error("non so");
+      },
+    }));
+    sezioni.registra(sezione("tenace", {
+      disegna: (ctx: ContestoSezione) => {
+        vite.push(ctx.vita);
+        return () => {
+          throw new Error("non mi chiudo");
+        };
+      },
+    }));
+    sezioni.registra(sezione("sana", { disegna: () => void (giri += 1) }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    expect(idMontati(panel.element)).toEqual(expect.arrayContaining(["tenace", "sana"]));
+    const prima = giri;
+    panel.aggiorna();
+    fotogramma();
+    expect(giri).toBeGreaterThan(prima);
+    expect(vite[0]!.closed).toBe(true);
+    vita.close();
+    vita = openLifetime();
+    expect(vite.every((una) => una.closed)).toBe(true);
+    expect(zitto).toHaveBeenCalled();
+    zitto.mockRestore();
+  });
+
   it("ogni giro chiude il disposer e la vita del giro precedente", () => {
     const sezioni = creaSezioni();
     const fine = vi.fn();

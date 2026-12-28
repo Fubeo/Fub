@@ -622,3 +622,31 @@ fn the_id_below_a_heading_or_a_single_item_is_reused() {
         );
     }
 }
+
+/// Un titolo sottolineato con `===` o `---` prende l'id in coda al testo: sulla
+/// sottolineatura smetterebbe d'essere un titolo, e l'id non sarebbe un id.
+#[test]
+fn the_id_of_an_underlined_heading_goes_on_its_text() {
+    for (block, written) in [
+        ("Titolo\n===", "Titolo ^mio\n==="),
+        ("Titolo\n---", "Titolo ^mio\n---"),
+        ("Due\nrighe\n===  ", "Due\nrighe ^mio\n===  "),
+        ("- Voce\n  ===", "- Voce ^mio\n  ==="),
+        ("# Titolo", "# Titolo ^mio"),
+    ] {
+        for eol in ["\n", "\r\n"] {
+            let source = format!("Prima.\n\n{block}\n\nDopo.\n").replace('\n', eol);
+            let block = block.replace('\n', eol);
+            let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", DEST)]);
+            apply(
+                &mut host,
+                json!({ "doc": "Riunione.md", "at": at(&source, &block), "id": "mio" }),
+            );
+            let after = text(&host, "Riunione.md");
+            assert_eq!(after, source.replace(&block, &written.replace('\n', eol)));
+            let read = model("Riunione.md", &after);
+            assert_eq!(read.outline.len(), 1, "resta un titolo: {after:?}");
+            assert!(read.anchors.iter().any(|a| a.id == "mio"), "{after:?}");
+        }
+    }
+}

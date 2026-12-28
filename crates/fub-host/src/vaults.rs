@@ -763,8 +763,9 @@ fn update_entry(next: &mut Vec<VaultEntry>, root: &str, f: impl FnOnce(&mut Vaul
         }
     }
     // Il tetto si applica **dopo** l'aggiornamento e ai soli non
-    // preferiti, così l'ultimo aperto non può mai essere quello che
-    // esce.
+    // preferiti. La voce di questo gesto non esce mai, qualunque data abbia:
+    // chi toglie la stella a un vault vecchio lo vedrebbe sparire
+    // dall'elenco, col suo nome e la sua icona.
     let mut recent: Vec<usize> = next
         .iter()
         .enumerate()
@@ -772,7 +773,12 @@ fn update_entry(next: &mut Vec<VaultEntry>, root: &str, f: impl FnOnce(&mut Vaul
         .map(|(the, _)| the)
         .collect();
     if recent.len() > RECENT {
-        recent.sort_by_key(|&the| std::cmp::Reverse(next[the].last_opened));
+        recent.sort_by_key(|&the| {
+            (
+                next[the].root != root,
+                std::cmp::Reverse(next[the].last_opened),
+            )
+        });
         let to_remove: std::collections::BTreeSet<usize> =
             recent.into_iter().skip(RECENT).collect();
         let mut the = 0;
@@ -870,6 +876,31 @@ mod tests {
         assert!(list
             .iter()
             .any(|and| and.root == format!("/v{}", RECENT + 4)));
+        assert!(!list.iter().any(|and| and.root == "/v0"));
+    }
+
+    /// Togliere la stella a un vault vecchio lo lascia nell'elenco, anche
+    /// quando i recenti sono già al completo.
+    #[test]
+    fn a_favorite_unstarred_stays_in_the_list() {
+        let owner = VaultRegistry::in_memory();
+        let reg = owner.handle();
+        let old = Utf8Path::new("/vecchio");
+        reg.notes_opened(old, 1).unwrap();
+        reg.set_look(old, Some("book".into()), "Il primo".into())
+            .unwrap();
+        reg.set_favorite(old, true).unwrap();
+        for the in 0..RECENT {
+            reg.notes_opened(Utf8Path::new(&format!("/v{the}")), 100 + the as u64)
+                .unwrap();
+        }
+
+        reg.set_favorite(old, false).unwrap();
+
+        let list = reg.list();
+        assert_eq!(list.len(), RECENT, "il tetto vale come prima");
+        let kept = list.iter().find(|and| and.root == "/vecchio").unwrap();
+        assert_eq!(kept.name, "Il primo");
         assert!(!list.iter().any(|and| and.root == "/v0"));
     }
 

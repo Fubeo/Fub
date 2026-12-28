@@ -383,6 +383,20 @@ export function wrap(text: string, maxW: number, fs: number, ff: unknown): strin
   return out.join("\n");
 }
 
+/**
+ * Le misure di un testo libero dopo che carattere, dimensione o parole sono
+ * cambiati: con la larghezza scelta da chi l'ha fatto (`autoResize: false`) si va
+ * a capo lì e cambia l'altezza; altrimenti il riquadro segue il testo.
+ */
+export function fitFree(t: ExvElement): void {
+  const text = String(t["originalText"] ?? t["text"] ?? "");
+  const size = num(t["fontSize"], 20) || 20;
+  if (t["autoResize"] === false) {
+    t["text"] = wrap(text, num(t["width"]), size, t["fontFamily"]);
+    t["height"] = r2(String(t["text"]).split("\n").length * size * (num(t["lineHeight"], 1.25) || 1.25));
+  } else [t["width"], t["height"]] = measure(text, size, t["fontFamily"]);
+}
+
 /** Il testo dentro una forma: a capo sulla sua larghezza, al centro; la forma cresce se non ci sta (`exvFitText`). */
 export function fitText(c: ExvElement, t: ExvElement): void {
   const pad = 5;

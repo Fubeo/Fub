@@ -20,6 +20,7 @@
 // (`note.trash`) e lo era già.
 import { confirm } from "../platform/confirm";
 import { openVaultRoot, vaultVisit } from "../state/store";
+import type { Undo } from "../host/contract";
 import { refreshDocuments, trashesToSystem, trashNote, undoLastOperation } from "../state/vault";
 import { pageName } from "../rules/organizer";
 import { closeDocument, isOpen } from "../state/document-controller-open";
@@ -70,7 +71,7 @@ export async function trashWithConfirm(id: string): Promise<void> {
     return;
   }
 
-  let undo: Awaited<ReturnType<typeof trashNote>> = null;
+  let undo: Undo | null = null;
   const outcome = await documentSessions.delete(id, async (currentId) => {
     undo = await trashNote(currentId, vault);
   });
@@ -81,13 +82,14 @@ export async function trashWithConfirm(id: string): Promise<void> {
   // quella cestinata sarebbe una scelta che nessuno ha fatto.
   if (isOpen(id)) closeDocument(id);
   refreshDocuments();
+  const undone = undo as Undo | null;
   notify(
     t("trash.moved", { doc: pageName(id) }),
     "info",
-    undo
+    undone
       ? {
         label: t("app.undo"),
-        run: () => undoLastOperation(visit).catch((error: unknown) => {
+        run: () => undoLastOperation(visit, undone).catch((error: unknown) => {
           notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto");
         }),
       }

@@ -89,6 +89,40 @@ describe("le immagini delle pagine (T19)", () => {
     expect(wrong.decode).not.toHaveBeenCalled();
   });
 
+  it("riaperto il documento, rilegge ogni parte e intanto tiene a vista quella di prima", async () => {
+    const parts: Record<string, Uint8Array | null | Error> = { "a.png": PNG, rotta: new Error("il motore è caduto") };
+    const { images, onReady, bytes, closed } = setup(parts);
+    images.get("a.png");
+    images.get("rotta");
+    await settled();
+    const old = images.get("a.png");
+    parts["a.png"] = text("GIF89a");
+    parts.rotta = PNG;
+    onReady.mockClear();
+    images.renew();
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(images.get("a.png")).toBe(old);
+    expect(images.get("a.png")).toBe(old);
+    images.get("rotta");
+    await settled();
+    expect(images.get("a.png")).toEqual({ kind: "ready", image: { format: "gif" } });
+    expect(images.get("rotta")).toMatchObject({ kind: "ready" });
+    expect(bytes).toHaveBeenCalledTimes(4);
+    expect(closed).toEqual(["png"]);
+  });
+
+  it("una lettura chiesta prima della riapertura non passa per quella nuova", async () => {
+    const parts: Record<string, Uint8Array | null | Error> = { "a.png": PNG };
+    const { images, closed } = setup(parts);
+    images.get("a.png");
+    images.renew();
+    parts["a.png"] = text("GIF89a");
+    images.get("a.png");
+    await settled();
+    expect(images.get("a.png")).toEqual({ kind: "ready", image: { format: "gif" } });
+    expect(closed).toEqual(["png"]);
+  });
+
   it("chiuso prima che arrivi, libera l'immagine e non ridipinge; chiuso dopo, libera tutto", async () => {
     const early = setup({ "a.png": PNG });
     early.images.get("a.png");

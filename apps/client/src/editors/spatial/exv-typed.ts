@@ -1,7 +1,7 @@
 // Il testo battuto nel riquadro della Modifica (`exv-edit.ts`) dentro la scena:
 // alla chiusura si scrive negli elementi veri, e prima, per la bozza di
 // recupero, in una copia che non tocca il disegno aperto.
-import { byId, deleteEls, fitText, innerOf, measure, newId, r2, touch, wrap } from "./exv-geom";
+import { byId, deleteEls, fitFree, fitText, innerOf, newId, r2, touch } from "./exv-geom";
 import { num } from "./exv-render";
 import { exvWrite, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 import { moveTyped } from "./exv-source-move";
@@ -66,13 +66,10 @@ export function writeTyped(els: ExvElement[], T: ExvTyping, s: string): ExvEleme
     fitText(c, q);
     changed.push(c);
   } else if (q["autoResize"] === false) {
-    // La larghezza l'ha scelta chi l'ha fatto: si va a capo lì, e cambia l'altezza.
-    const size = num(q["fontSize"], 20) || 20;
-    q["text"] = wrap(s, num(q["width"]), size, q["fontFamily"]);
-    q["height"] = r2(String(q["text"]).split("\n").length * size * (num(q["lineHeight"], 1.25) || 1.25));
+    fitFree(q);
   } else {
     q["text"] = s;
-    [q["width"], q["height"]] = measure(s, num(q["fontSize"], 20), q["fontFamily"]);
+    fitFree(q);
     if (q["textAlign"] === "center" && !T.isNew) q["x"] = r2(num(q["x"]) + ((T.w0 || num(q["width"])) - num(q["width"])) / 2);
   }
   if (T.isNew) {

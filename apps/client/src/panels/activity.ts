@@ -397,6 +397,15 @@ let generation = 0;
 let opener: HTMLElement | null = null;
 let finished: FinishedExport[] = [];
 let activityEpoch = 0;
+/// Eventi sui lavori arrivati mentre una `request()` aspetta risposta: la query
+/// può aver fotografato il kernel un attimo prima, e questi fatti vincono su
+/// quella foto.
+interface WaitDelta {
+  done: Set<string>;
+  started: Map<string, JobRow>;
+  progress: Map<string, JobProgress>;
+}
+let waiting: WaitDelta | null = null;
 
 /// Un lavoro finito, come lo ricorda il centro: la frase del suo esito e quando.
 export interface Past {
@@ -444,6 +453,14 @@ export function mountActivity(lifetime: Lifetime): void {
   lifetime.add(() => {
     if (epoch !== activityEpoch) return;
     activityEpoch++;
+    // Invalida ogni `request()` in volo, così una risposta tardiva non riporta
+    // lavori né avvisi di un pannello smontato.
+    generation++;
+    waiting = null;
+    jobs = [];
+    stale = false;
+    staleReason = "";
+    opener = null;
     finished = [];
     past = [];
     named.clear();
@@ -537,19 +554,27 @@ export function mountActivity(lifetime: Lifetime): void {
   // qualcuno dimentica di allineare al contratto.
   lifetime.add(
     onAnyEvent((eventNotice) => {
+      // Nel cambio da vault A a vault B, A si chiude dopo che B è già aperto:
+      // il `vault_closed` di un altro vault non deve toccare lo stato di questo.
+      if (eventNotice.event.type === "vault_closed") {
+        const current = openVaultRoot();
+        if (current !== undefined && eventNotice.event.root !== current) return;
+      }
       // Il dubbio della query fallita è del vault di prima: cambio vault non
       // eredita né lista né stale (I04/R07-R08) — la verità la ridà la query.
       if (eventNotice.event.type === "vault_opened" || eventNotice.event.type === "vault_closed") {
+        // Invalida le `request()` partite per il vault di prima.
+        generation++;
+        waiting = null;
         stale = false;
         staleReason = "";
         finished = [];
         past = [];
-      }
-      if (eventNotice.event.type === "vault_opened" || eventNotice.event.type === "vault_closed") {
         named.clear();
         tellers.clear();
         endings.clear();
       }
+      if (waiting) recordWhileWaiting(waiting, eventNotice);
       const told = toldOf(eventNotice);
       const resultNotice = noticeOf(eventNotice, jobs);
       if (resultNotice && eventNotice.event.type === "job_done") {
@@ -574,21 +599,19 @@ export function mountActivity(lifetime: Lifetime): void {
           });
           // Keep at most two completed exports; byte-bearing reports are
           // bounded by the producer's 32 MiB cap and released on vault close.
-          if (finished.length > 2) finished.shift();
+          dropOldExports();
         } else if (artifacts === null && exportReport(eventNotice)) {
           // Un export riuscito i cui artefatti non passano la validazione:
           // tacere vorrebbe dire un file promesso che non arriva mai.
           notify(t("activity.artifact_invalid"), "guasto");
         }
       }
-      // Un evento autorevole chiude la finestra di dubbio: la lista torna quella
-      // che il kernel racconta adesso, non quella dell'ultima query fallita.
+      // Gli altri eventi non sostituiscono una query fallita: `stale` torna
+      // falso solo quando una `request()` riesce o quando il vault cambia.
       if (result.reconcile) {
         redraw();
         void request();
       } else {
-        stale = false;
-        staleReason = "";
         redraw();
       }
       // L'esito di un lavoro lungo è l'unico dei tre eventi del ciclo che l'utente
@@ -627,6 +650,51 @@ function panelFirstFocusable(): HTMLElement | null {
   return focusableElements(panel)[0] ?? panel;
 }
 
+function recordWhileWaiting(delta: WaitDelta, notice: KernelNotice): void {
+  switch (notice.event.type) {
+    case "job_started": {
+      const { id, job } = notice.event;
+      if (!delta.done.has(id) && !delta.started.has(id)) {
+        delta.started.set(id, { id, job, progress: null });
+      }
+      break;
+    }
+    case "job_progress": {
+      const { id, progress } = notice.event;
+      if (!delta.done.has(id)) delta.progress.set(id, progress);
+      break;
+    }
+    case "job_done": {
+      const { id } = notice.event;
+      delta.done.add(id);
+      delta.started.delete(id);
+      delta.progress.delete(id);
+      break;
+    }
+  }
+}
+
+/// Fonde la risposta della query con gli eventi arrivati mentre aspettava:
+/// toglie i lavori finiti intanto, aggiunge quelli partiti senza doppioni e
+/// tiene l'avanzamento più recente arrivato dagli eventi.
+function mergeJobs(fresh: readonly JobRow[], delta: WaitDelta): JobRow[] {
+  const merged: JobRow[] = [];
+  const seen = new Set<string>();
+  for (const item of fresh) {
+    if (delta.done.has(item.id) || seen.has(item.id)) continue;
+    seen.add(item.id);
+    const latest = delta.progress.get(item.id);
+    merged.push(latest ? { ...item, progress: latest } : item);
+  }
+  for (const item of delta.started.values()) {
+    if (delta.done.has(item.id) || seen.has(item.id)) continue;
+    seen.add(item.id);
+    const latest = delta.progress.get(item.id);
+    merged.push(latest ? { ...item, progress: latest } : item);
+  }
+  return merged;
+}
+
 /// Richiede l'elenco al kernel. Un vault che non c'è o che non risponde lascia
 /// l'elenco com'era: un centro attività vuoto per un errore direbbe «non sta
 /// girando niente», che è la bugia peggiore che questo pannello possa dire.
@@ -634,14 +702,20 @@ function panelFirstFocusable(): HTMLElement | null {
 /// il recupero sta sull'evento/overflow che la richiama, o sul Riprova.
 async function request(): Promise<void> {
   const mine = ++generation;
+  // Ogni richiesta riparte pulita: ciò che è arrivato prima che partisse è già
+  // nello stato vivo che `activeJobs()` legge nel kernel.
+  const delta: WaitDelta = { done: new Set(), started: new Map(), progress: new Map() };
+  waiting = delta;
   try {
     const fresh = (await activeJobs()).map(fromStatus);
     if (mine !== generation) return;
-    jobs = fresh;
+    waiting = null;
+    jobs = mergeJobs(fresh, delta);
     stale = false;
     staleReason = "";
   } catch (e) {
     if (mine !== generation) return;
+    waiting = null;
     // Conserva la lista precedente e alza stale: la riconciliazione riparte al
     // prossimo evento/overflow o al Riprova — mai un retry loop nuovo.
     stale = true;
@@ -791,6 +865,26 @@ function pastRow(item: Past): HTMLLIElement {
   return el;
 }
 
+/// Oltre due esportazioni finite se ne va una: prima chi non ha più file da
+/// salvare, poi la più vecchia, e in quel caso lo si dice. Quella che si sta
+/// salvando o stampando aspetta la fine.
+function dropOldExports(): void {
+  while (finished.length > 2) {
+    const older = finished.slice(0, -1);
+    const busy = (report: FinishedExport): boolean =>
+      report.artifacts.some((each) => each.state === "saving" || each.state === "printing");
+    const unsaved = (report: FinishedExport): FinishedArtifact[] =>
+      report.artifacts.filter((each) => each.content.kind === "bytes");
+    const gone = older.find((report) => unsaved(report).length === 0) ?? older.find((report) => !busy(report));
+    if (!gone) return;
+    finished = finished.filter((report) => report !== gone);
+    const lost = unsaved(gone);
+    if (lost.length > 0) {
+      notify(plural(lost.length, "activity.artifact_dropped.one", "activity.artifact_dropped.other", { file: lost[0]!.path }), "guasto");
+    }
+  }
+}
+
 async function persistArtifact(report: FinishedExport, artifact: FinishedArtifact): Promise<void> {
   if (artifact.state === "saving" || artifact.state === "printing" || artifact.content.kind !== "bytes" ||
       !finished.includes(report)) return;
@@ -801,7 +895,7 @@ async function persistArtifact(report: FinishedExport, artifact: FinishedArtifac
   redraw();
   try {
     const basename = artifact.path.slice(artifact.path.lastIndexOf("/") + 1);
-    const outcome = await api.saveArtifact(basename, artifact.media_type, bytes);
+    const outcome = await api.saveArtifact(basename, artifact.media_type, Uint8Array.from(bytes));
     if (epoch !== activityEpoch || !finished.includes(report)) return;
     if (outcome.status === "saved") {
       artifact.state = "saved";
@@ -832,7 +926,7 @@ async function printArtifact(report: FinishedExport, artifact: FinishedArtifact)
   redraw();
   try {
     const basename = artifact.path.slice(artifact.path.lastIndexOf("/") + 1);
-    const outcome = await api.printArtifact(basename, artifact.media_type, bytes);
+    const outcome = await api.printArtifact(basename, artifact.media_type, Uint8Array.from(bytes));
     if (epoch !== activityEpoch || !finished.includes(report)) return;
     artifact.detail = outcome.status === "opened" ? t("activity.artifact_printed") :
       outcome.status === "no_viewer" ? t("activity.artifact_print_no_viewer") :

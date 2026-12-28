@@ -1132,6 +1132,9 @@ impl Workspace {
     /// vuota che fa solo da guardia. Dopo il primo comando la regola si ferma:
     /// che cosa un comando tocca lo sa lui, e la base di un passo dopo di lui
     /// può essere quella che lui stesso produrrà.
+    ///
+    /// Vedi anche [`last_undo_is`](Self::last_undo_is), per chi vuole disfare
+    /// un'operazione precisa.
     pub fn prepare_undo_replay(&mut self) -> Option<UndoReplay> {
         let entry = self.undo.pop()?;
         let failure = self.stale_undo_guards(&entry.undo.steps);
@@ -1146,6 +1149,15 @@ impl Workspace {
             // un ridisegno.
             owns_batch: self.dispatch.open_batch(),
         })
+    }
+
+    /// L'ultima operazione annullabile è quella che dichiarò `steps`?
+    ///
+    /// È la domanda dell'«Annulla» accanto a un esito, che vale per *quel*
+    /// gesto: l'avviso resta sullo schermo mentre altre operazioni finiscono, e
+    /// [`prepare_undo_replay`](Self::prepare_undo_replay) disferebbe l'ultima.
+    pub fn last_undo_is(&self, steps: &[UndoStep]) -> bool {
+        self.undo.last_is(steps)
     }
 
     /// Le guardie in testa a una voce di annullamento che non tengono più: il

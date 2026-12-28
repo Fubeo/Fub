@@ -181,6 +181,8 @@ export class CanvasEngine {
   _doc: CanvasDocument | null = null;
   _source = "";
   _epoch = 0;
+  /** Quale documento è aperto: cresce a ogni `setDoc`, non quando lo stesso documento cambia. */
+  _board = 0;
   _selection: string[] = [];
   _edgeSelection: string[] = [];
   _camera: Viewport = { x: 0, y: 0, zoom: 1 };

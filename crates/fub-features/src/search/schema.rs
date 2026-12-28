@@ -40,6 +40,10 @@ pub(super) struct Manifest {
     /// cui sbagliare.
     #[serde(default)]
     pub(super) sources: HashMap<String, String>,
+    /// Scritto prima della riconciliazione di un indice le cui impronte erano
+    /// andate perse: vedi [`SearchIndex::unaccounted`].
+    #[serde(default)]
+    pub(super) unaccounted: bool,
 }
 
 /// I tag di un documento come li conta il kernel: quelli nel testo e quelli
@@ -120,50 +124,53 @@ pub(super) fn comment_texts(doc: &DocumentModel) -> Vec<String> {
 /// due costanti: questi numeri sopravvivono su disco fra un avvio e l'altro, e
 /// una copia che diverge renderebbe illeggibile un indice già scritto senza che
 /// nessun banco se ne accorga — ogni copia resta coerente con sé stessa.
+///
+/// Ogni sezione comincia col suo nome e ogni valore porta la sua lunghezza
+/// ([`section`]): senza, un tag spostato fra gli alias, o due valori divisi in
+/// un altro punto, davano la stessa sequenza di byte, e la nota restava
+/// indicizzata com'era prima.
 pub(super) fn fingerprint(doc: &DocumentModel) -> u64 {
     let mut h = Fnv1a::new();
     // Il path intero e non il solo nome: da quando l'indice porta la cartella
     // (`folder`, v3), spostare una nota cambia ciò che è indicizzato anche a
     // contenuto identico.
-    h.update(doc.id.as_str().as_bytes());
-    h.update(&[0]);
-    h.update(doc.text.as_bytes());
-    h.update(&[0]);
-    // I tag del frontmatter entrano nell'impronta come quelli del testo: una
-    // nota indicizzata prima che contassero cambia impronta e si reindicizza
-    // da sola alla prossima apertura.
-    for tag in tag_names(doc) {
-        h.update(tag.as_bytes());
-        h.update(&[0x1f]);
-    }
+    section(&mut h, "id", [doc.id.as_str()]);
+    section(&mut h, "text", [&doc.text]);
+    // I titoli stanno già nel testo, ma pesano di più: una riga che diventa
+    // titolo (`Spesa` → `# Spesa`) cambia l'indice e non il testo piatto.
+    section(&mut h, "headings", doc.outline.iter().map(|it| &it.text));
+    // I tag del frontmatter entrano nell'impronta come quelli del testo.
+    section(&mut h, "tags", tag_names(doc));
     // Gli alias finiscono nell'indice (dentro `page_name`, vedi
     // `tantivy_doc`), quindi finiscono nell'impronta: senza, un alias
     // aggiunto a testo invariato non reindicizzerebbe niente e la ricerca
-    // per nome resterebbe sorda. Stesso separatore dei tag; nessun campo
-    // nuovo, nessuno bump di schema oltre questo commento.
-    for alias in doc.frontmatter.aliases() {
-        h.update(alias.as_bytes());
-        h.update(&[0x1f]);
-    }
+    // per nome resterebbe sorda.
+    section(&mut h, "aliases", doc.frontmatter.aliases());
     let tasks = task_states(doc);
     h.update(&[u8::from(tasks.open), u8::from(tasks.done)]);
-    for due in &tasks.due {
-        h.update(due.as_bytes());
-        h.update(&[0x1f]);
-    }
+    section(&mut h, "due", &tasks.due);
     // Le righe del corpo non stanno nel testo piatto: un a-capo morbido ci
     // diventa uno spazio, e la ricerca per riga lo vedrebbe vecchio.
-    h.update(&[0]);
-    h.update(scope::layout(doc).as_bytes());
+    section(&mut h, "layout", [scope::layout(doc)]);
     // I messaggi dei commenti non stanno nel testo: un messaggio cambiato a
     // corpo identico deve reindicizzare la nota.
-    h.update(&[0]);
-    for message in comment_texts(doc) {
-        h.update(message.as_bytes());
-        h.update(&[0x1f]);
-    }
+    section(&mut h, "comments", comment_texts(doc));
     h.value()
 }
+
+/// Una sezione dell'impronta: il nome, poi ogni valore preceduto dalla sua
+/// lunghezza, poi un byte che chiude.
+fn section<T: AsRef<str>>(h: &mut Fnv1a, name: &str, values: impl IntoIterator<Item = T>) {
+    h.update(name.as_bytes());
+    for value in values {
+        let value = value.as_ref();
+        h.update(&[1]);
+        h.update(&(value.len() as u64).to_le_bytes());
+        h.update(value.as_bytes());
+    }
+    h.update(&[0]);
+}
+
 /// Le task di un documento: se ce n'è una aperta, una fatta, e le scadenze
 /// delle aperte.
 #[derive(Default)]
@@ -292,8 +299,8 @@ pub(super) fn build_schema() -> (Schema, Fields) {
     let folder = b.add_text_field("folder", STRING);
     let folder_exact = b.add_text_field("folder_exact", STRING);
     // Prosa, come il corpo: un heading è una frase che qualcuno ha scritto, e
-    // si cerca dentro con le stesse regole. Non STORED: da qui non torna
-    // indietro niente — gli estratti li genera il corpo.
+    // si cerca dentro con le stesse regole. Memorizzato anche lui: la grafia
+    // esatta (`exact`) si confronta sul testo, non sui token.
     let headings = b.add_text_field("headings", prose::prose_field());
     let task_state = b.add_text_field("task_state", STRING);
     // Soltanto memorizzato: si rilegge per i candidati di `Scoped`, che

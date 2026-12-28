@@ -332,6 +332,7 @@ export const EN_GRAFO = {
   "grafo.path.aria": "Shortest path: {chain}. {steps}.",
   "grafo.path.aria_sep": ", then ",
   "grafo.path.only_notes": "A path goes from one note to another note.",
+  "grafo.path.not_in_graph": "The path goes through notes the graph doesn't show yet: refresh it.",
   "grafo.path.same_note": "“{title}” is where the path starts: pick another note.",
   "grafo.path.open_first": "Open a note first: the path starts there.",
   "grafo.path.no_route": "no path",

@@ -879,10 +879,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const featureTyped = async (type: NoteType, key: string, on: boolean): Promise<void> => {
     const visit = vaultVisit();
     try {
-      await featureInType(type, key, on);
-      notify(liveStrings.t(on ? "page.type.featured" : "page.type.unfeatured", { key, type: type.name }), "info", {
+      const { undo } = await featureInType(type, key, on);
+      notify(liveStrings.t(on ? "page.type.featured" : "page.type.unfeatured", { key, type: type.name }), "info", undo === null ? undefined : {
         label: t("app.undo"),
-        run: () => void undoLastOperation(visit).catch((error: unknown) => notify(errorText(error), "guasto")),
+        run: () => void undoLastOperation(visit, undo).catch((error: unknown) => notify(errorText(error), "guasto")),
       });
     } catch (error) {
       const message = isErrorKind(error, "conflict")

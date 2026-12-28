@@ -41,7 +41,15 @@ const STYLE_LINES: &[&str] = &["classDef", "class", "style", "linkStyle", "click
 /// capisce, se c'è.
 pub(crate) fn read(text: &str) -> Result<Sketch, ImportError> {
     let mut reader = Reader::default();
-    for (number, line) in lines(text) {
+    let config = front_matter(text);
+    if let Some((from, _)) = config {
+        reader.notes.push(
+            NoteCode::LineSkipped,
+            format!("line {from}: the settings between the `---` lines (a title, a theme) are not kept by a canvas"),
+        );
+    }
+    let last = config.map_or(0, |(_, to)| to);
+    for (number, line) in lines(text).filter(|(number, _)| *number > last) {
         for statement in statements(line) {
             reader.statement(number, line, statement.trim())?;
         }
@@ -52,6 +60,15 @@ pub(crate) fn read(text: &str) -> Result<Sketch, ImportError> {
         ));
     }
     reader.finish()
+}
+
+/// Le righe, da 1, che aprono e chiudono le impostazioni YAML in testa (`---`):
+/// ci stanno il titolo e il tema. Se la seconda manca non sono impostazioni.
+fn front_matter(text: &str) -> Option<(usize, usize)> {
+    let mut written = lines(text).filter(|(_, line)| !line.trim().is_empty());
+    let (from, _) = written.next().filter(|(_, line)| line.trim() == "---")?;
+    let (to, _) = written.find(|(_, line)| line.trim() == "---")?;
+    Some((from, to))
 }
 
 #[derive(Default)]
@@ -206,9 +223,9 @@ impl Reader {
         } else if rest.is_empty() {
             (None, String::new())
         } else if rest.contains(char::is_whitespace) {
-            (None, rest.to_owned())
+            (None, text_of(rest))
         } else {
-            (Some(rest), rest.to_owned())
+            (Some(rest), text_of(rest))
         };
         let parent = self.open.last().copied();
         if let Some(name) = name {

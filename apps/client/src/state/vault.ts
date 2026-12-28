@@ -264,12 +264,14 @@ export async function trashesToSystem(): Promise<boolean> {
   }
 }
 
-/// Annulla l'ultima operazione del vault (`vault.undo`), per il gesto
-/// «Annulla» accanto a un esito. `visit` è la permanenza (`vaultVisit()`) del
-/// gesto: se intanto il vault è cambiato, rifiuta prima di toccare quello nuovo.
-export async function undoLastOperation(visit: number | null): Promise<void> {
+/// Annulla l'operazione di un esito (`vault.undo`), per il gesto «Annulla»
+/// accanto alla sua frase. `visit` è la permanenza (`vaultVisit()`) del gesto:
+/// se intanto il vault è cambiato, rifiuta prima di toccare quello nuovo.
+/// `undo` è l'`outcome.undo` di quell'esito: se dopo c'è stata un'altra
+/// operazione l'host rifiuta, invece di disfare quella.
+export async function undoLastOperation(visit: number | null, undo: Undo): Promise<void> {
   if (visit === null || visit !== vaultVisit()) throw new Error(t("undo.other_vault"));
-  await api.invokeCommand(COMMANDS.undo, undefined, undefined, openVaultRoot());
+  await api.invokeCommand(COMMANDS.undo, undefined, undefined, openVaultRoot(), undo.steps);
   refreshDocuments();
 }
 

@@ -143,9 +143,12 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
         stato.messaggio = null;
       };
 
+      /// L'ultima lettura della lista chiesta: una più vecchia che arriva dopo non vale.
+      let lettura = 0;
       const rileggi = (): void => {
+        const questa = ++lettura;
         void azioni.leggi("symbol.list", {}).then((letto) => {
-          if (vita.closed) return;
+          if (vita.closed || questa !== lettura) return;
           stato.assente = letto === null;
           if (letto !== null) {
             stato.simboli = simboliDi(letto);
@@ -205,11 +208,17 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
               onPress: () => undefined,
               lifetime: vita,
             });
-            // Due clic aprono il simbolo nella modalità di modifica, come il pannello di VectorCraft.
-            voce.addEventListener("dblclick", () => {
-              if (simbolo.istanze > 0) modifica(simbolo.nome);
-            });
             voce.addEventListener("click", (evento) => {
+              // Due clic aprono il simbolo nella modalità di modifica, come il pannello di
+              // VectorCraft. Il primo ha rifatto la lista e il secondo cade su un pulsante
+              // nuovo: li conta il browser (`detail`), e il secondo non toglie la scelta.
+              if (evento.detail > 1 && !evento.ctrlKey && !evento.metaKey) {
+                if (evento.detail > 2) return;
+                scegli([simbolo.nome]);
+                costruisci();
+                if (simbolo.istanze > 0) modifica(simbolo.nome);
+                return;
+              }
               const gia = stato.scelti.includes(simbolo.nome);
               if (evento.ctrlKey || evento.metaKey) scegli(gia ? stato.scelti.filter((n) => n !== simbolo.nome) : [...stato.scelti, simbolo.nome]);
               else scegli(gia && stato.scelti.length === 1 ? [] : [simbolo.nome]);
@@ -288,6 +297,11 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
             pulsante("draw.simboli.nonUsati", simboli.length === 0 ? "draw.simboli.perche.vuoto" : null, () => {
               void azioni.leggi("symbol.unused", {}).then((letto) => {
                 if (vita.closed) return;
+                if (letto === null) {
+                  stato.messaggio = t("draw.simboli.assente");
+                  costruisci();
+                  return;
+                }
                 const nomi = nomiDi(letto, "names");
                 scegli(nomi);
                 stato.messaggio = nomi.length === 0 ? t("draw.simboli.nonUsati.nessuno") : null;
@@ -320,7 +334,8 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
             pulsante("draw.simboli.librerie", null, () => {
               void azioni.leggi("symbol.libraries", {}).then((letto) => {
                 if (vita.closed) return;
-                stato.librerie = librerieDi(letto);
+                stato.messaggio = letto === null ? t("draw.simboli.assente") : null;
+                if (letto !== null) stato.librerie = librerieDi(letto);
                 costruisci();
               });
             }),

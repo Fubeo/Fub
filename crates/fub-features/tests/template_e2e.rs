@@ -833,6 +833,124 @@ fn extract_refuses_to_move_relative_embedded_assets_across_folders() {
     assert!(!ws.documents().contains(&DocId::new("other/new.md")));
 }
 
+/// Estrae tutto `source` in `name`: l'esito e il vault dopo.
+fn extracting(
+    vault: &Vault,
+    doc: &str,
+    source: &str,
+    args: serde_json::Value,
+) -> (
+    Workspace,
+    Result<fub_abi::command::CommandOutcome, fub_abi::PluginError>,
+) {
+    vault.put(doc, source);
+    let mut ws = vault.open();
+    ws.set_active_context(Some(
+        fub_abi::session::ViewContext::new("main")
+            .with_doc(Some(DocId::new(doc)))
+            .with_selections(Some(fub_abi::session::SelectionSet::anchored(
+                Span::new(0, source.len()),
+                source,
+            ))),
+    ));
+    let outcome = ws.invoke_command(NOTES_EXTRACT, args, InvokeMode::Apply, Actor::User);
+    (ws, outcome)
+}
+
+#[test]
+fn an_extracted_note_with_a_namesake_is_linked_by_its_path() {
+    let vault = Vault::new();
+    vault.put("Idea.md", "un'altra\n");
+    let (ws, outcome) = extracting(
+        &vault,
+        "diario.md",
+        "testo scelto",
+        serde_json::json!({"name": "Progetti/Idea"}),
+    );
+    outcome.expect("estratta");
+    assert_eq!(
+        ws.read_source(&DocId::new("diario.md")).unwrap(),
+        "[[Progetti/Idea]]"
+    );
+    assert_eq!(
+        ws.read_source(&DocId::new("Progetti/Idea.md")).unwrap(),
+        "testo scelto"
+    );
+}
+
+#[test]
+fn extract_refuses_a_relative_link_that_would_break_and_no_other() {
+    let vault = Vault::new();
+    vault.put("notes/altra.md", "altra\n");
+    let broken = "vedi [altra](altra.md)";
+    let to = serde_json::json!({"name": "other/new"});
+    let (ws, outcome) = extracting(&vault, "notes/source.md", broken, to.clone());
+    assert!(matches!(
+        outcome.unwrap_err(),
+        fub_abi::PluginError::Conflict(_)
+    ));
+    assert_eq!(
+        ws.read_source(&DocId::new("notes/source.md")).unwrap(),
+        broken
+    );
+    assert!(!ws.documents().contains(&DocId::new("other/new.md")));
+    drop(ws);
+    // Dalla cartella d'arrivo porta allo stesso file; è già rotto; è un punto
+    // della nota; è un indirizzo.
+    let fine = "[a](../notes/altra.md) [b](manca.md) [c](#sezione) [d](https://a.it)";
+    let (_, outcome) = extracting(&vault, "notes/source.md", fine, to);
+    outcome.expect("niente si rompe");
+}
+
+#[test]
+fn an_extracted_note_gets_a_name_that_can_be_seen() {
+    for (source, name) in [
+        (".gitignore e altri file...", "gitignore e altri file.md"),
+        ("CON", "Senza titolo.md"),
+        ("???", "Senza titolo.md"),
+    ] {
+        let vault = Vault::new();
+        let (ws, outcome) = extracting(&vault, "diario.md", source, serde_json::json!({}));
+        outcome.expect(source);
+        assert_eq!(
+            ws.read_source(&DocId::new(name)).as_deref().ok(),
+            Some(source),
+            "{source}: {:?}",
+            ws.documents()
+        );
+    }
+}
+
+#[test]
+fn a_unique_note_in_a_folder_keeps_the_folder_name() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    for (name, tail) in [
+        ("Progetti/Idea", Some(" Idea.md")),
+        ("Progetti/", None),
+        ("Progetti/Sotto/Idea.md", Some(" Idea.md")),
+    ] {
+        let outcome = ws
+            .invoke_command(
+                fub_features::NOTES_UNIQUE,
+                serde_json::json!({ "name": name }),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .expect(name);
+        let CommandEffect::Navigate { doc } = outcome.effect else {
+            panic!("unique naviga alla nota creata")
+        };
+        let folder = name.rsplit_once('/').unwrap().0;
+        let leaf = doc
+            .as_str()
+            .strip_prefix(&format!("{folder}/"))
+            .unwrap_or_else(|| panic!("{name}: {doc}"));
+        assert!(leaf[..12].bytes().all(|b| b.is_ascii_digit()), "{doc}");
+        assert_eq!(&leaf[12..], tail.unwrap_or(".md"), "{doc}");
+    }
+}
+
 /// Le proprietà vanno nel frontmatter: per nome vale la sola nota che ne ha
 /// uno, e il testo omonimo (prosa senza frontmatter) non la rende ambigua.
 #[cfg(all(feature = "properties", feature = "commands"))]
@@ -969,6 +1087,68 @@ fn a_missing_template_is_named_by_the_preview_too() {
     assert!(
         !vault.root.join("Nota.md").exists(),
         "il rifiuto non scrive niente"
+    );
+}
+
+/// Un nome che la creazione rifiuta lo dice già l'anteprima, con una frase
+/// che nomina ciò che è stato scritto.
+#[test]
+fn a_name_that_cannot_be_used_is_refused_by_the_preview_too() {
+    let vault = Vault::new();
+    vault.put("Templates/Meeting.md", "x");
+    let mut ws = vault.open();
+    let before = ws.documents();
+    for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+        let refused = ws.invoke_command(
+            NOTES_FROM_TEMPLATE,
+            serde_json::json!({"template": "Templates/Meeting", "name": "Che ora: 9?"}),
+            mode,
+            Actor::User,
+        );
+        match refused {
+            Err(fub_abi::PluginError::BadArgs(text)) => {
+                assert!(
+                    format!("{text:?}").contains("Che ora: 9?"),
+                    "{mode:?}: {text:?}"
+                )
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    assert_eq!(ws.documents(), before);
+}
+
+/// Il modello scelto per la giornaliera che non c'è più: la nota nasce lo
+/// stesso, e lo si dice. Quello di serie può mancare in silenzio.
+#[test]
+fn a_daily_note_says_that_its_chosen_template_is_missing() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    let daily = |ws: &mut Workspace, args: serde_json::Value| {
+        ws.invoke_command(NOTES_DAILY, args, InvokeMode::Apply, Actor::User)
+            .expect("la giornaliera nasce comunque")
+            .partial
+    };
+    assert_eq!(
+        daily(&mut ws, serde_json::json!({ "date": "2026-10-19" })),
+        None
+    );
+    let missing = |partial: Option<fub_abi::command::Partial>| {
+        let failures = partial.expect("il modello che manca si dice").failures;
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0].subject, Some(DocId::new("Modelli/Giorno.md")));
+    };
+    let asked = serde_json::json!({ "date": "2026-10-20", "template": "Modelli/Giorno" });
+    missing(daily(&mut ws, asked));
+    ws.set_setting(
+        "daily.template",
+        fub_abi::settings::SettingValue::Text("Modelli/Giorno".into()),
+    )
+    .expect("modello");
+    missing(daily(&mut ws, serde_json::json!({ "date": "2026-10-21" })));
+    assert_eq!(
+        ws.read_source(&DocId::new("Daily/2026-10-21.md")).unwrap(),
+        ""
     );
 }
 

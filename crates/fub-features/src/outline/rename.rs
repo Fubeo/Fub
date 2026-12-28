@@ -10,8 +10,8 @@
 //! Il comando rifiuta invece di indovinare:
 //! - un titolo con formattazione (`## **Forte**`): il testo letto dal modello
 //!   non è quello scritto, e riscriverlo perderebbe i segni;
-//! - un nome che un titolo precedente già porta, perché i link andrebbero a
-//!   quello;
+//! - un nome che un altro titolo già porta, anche come id esplicito, perché i
+//!   link andrebbero al titolo sbagliato;
 //! - una rinomina che cambierebbe lo slug di un omonimo (`titolo-1`), perché
 //!   i link a quell'omonimo cambierebbero bersaglio senza essere riscritti.
 //!
@@ -21,6 +21,9 @@
 //! destinazione in percent-encoding. Un link che non si ritrova byte per byte
 //! nel sorgente (una destinazione con escape, un link per riferimento) resta
 //! com'era.
+//!
+//! In una lavagna i link stanno dentro il JSON, e la scheda di un file nomina
+//! il titolo nel suo `subpath`: li riscrive [`super::rename_canvas`].
 //!
 //! Come `tag.rename`, le revisioni si fissano prima di scrivere, l'anteprima
 //! mostra il piano e un documento cambiato nel frattempo fallisce il suo CAS.
@@ -38,6 +41,8 @@ use fub_abi::model::{
 use fub_abi::rules::path::{percent_decode, split_fragment};
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{CommandProvider, HostApi, IndexQuery, IndexResult};
+
+use super::rename_canvas;
 
 /// Rinomina un titolo di una nota e aggiorna i link che lo nominano.
 pub const HEADING_RENAME: &str = "heading.rename";
@@ -249,6 +254,38 @@ fn link_edits(
     Ok(edits)
 }
 
+/// Gli edit di [`link_edits`] in `from`, qualunque forma abbia il suo sorgente.
+#[allow(clippy::too_many_arguments)]
+fn source_edits(
+    host: &dyn HostApi,
+    from: &DocId,
+    doc: &DocId,
+    source: &str,
+    links: &[Link],
+    outline: &[Heading],
+    index: usize,
+    renamed: &Heading,
+) -> Result<Vec<TextEdit>, PluginError> {
+    let here = |target: &LinkTarget| resolves_to(host, target, from, doc);
+    if !rename_canvas::is_canvas(host, from) {
+        return link_edits(source, links, outline, index, renamed, here);
+    }
+    #[cfg_attr(not(feature = "lavagna"), allow(unused_mut))]
+    let mut edits = rename_canvas::edits_in_json(source, links, |text, link| {
+        let link = std::slice::from_ref(link);
+        link_edits(text, link, outline, index, renamed, here)
+    })?;
+    #[cfg(feature = "lavagna")]
+    edits.extend(rename_canvas::subpath_edits(
+        source,
+        links,
+        |written| rename_canvas::next_part(written, outline, index, renamed),
+        here,
+    )?);
+    edits.sort_by_key(|edit| edit.span.start);
+    Ok(edits)
+}
+
 /// L'edit del frammento di un link Markdown che oggi porta al titolo
 /// `index`, senza ancora chiedere a quale documento porta la sua pagina.
 fn markdown_edit(
@@ -396,7 +433,12 @@ fn rename_heading(
     }
     let mut next_outline = outline.clone();
     next_outline[index] = renamed.clone();
-    if first_match(&next_outline, &wanted) != Some(index) {
+    // Un titolo di dopo che oggi si raggiunge col nome nuovo (di solito per il
+    // suo id esplicito) perderebbe i suoi link, che andrebbero a questo.
+    let taken = outline.iter().enumerate().any(|(i, h)| {
+        i != index && (heading_matches(&wanted, h) || heading_matches(&h.slug, &renamed))
+    });
+    if taken || first_match(&next_outline, &wanted) != Some(index) {
         return Err(PluginError::Conflict(Text::message(
             E_TAKEN,
             vec![Arg::text(NEW_HEADING, &wanted)],
@@ -404,14 +446,21 @@ fn rename_heading(
     }
 
     // Il documento del titolo: il titolo e i suoi link interni in un edit solo.
-    let mut own = vec![TextEdit::replace(text_span, wanted.clone())];
-    own.extend(link_edits(
+    let title = if rename_canvas::is_canvas(host, &doc) {
+        rename_canvas::escaped(&wanted)
+    } else {
+        wanted.clone()
+    };
+    let mut own = vec![TextEdit::replace(text_span, title)];
+    own.extend(source_edits(
+        host,
+        &doc,
+        &doc,
         &source,
         &model.links,
         outline,
         index,
         &renamed,
-        |target| resolves_to(host, target, &doc, &doc),
     )?);
     own.sort_by_key(|edit| edit.span.start);
     let mut plans = vec![PlannedEdit::new(
@@ -440,9 +489,16 @@ fn rename_heading(
             let revision = host.document_revision(&from)?;
             let text = host.read_document(&from)?;
             let model = host.read_model(&from)?;
-            let edits = link_edits(&text, &model.links, outline, index, &renamed, |target| {
-                resolves_to(host, target, &from, &doc)
-            })?;
+            let edits = source_edits(
+                host,
+                &from,
+                &doc,
+                &text,
+                &model.links,
+                outline,
+                index,
+                &renamed,
+            )?;
             Ok((!edits.is_empty())
                 .then(|| PlannedEdit::new(from.clone(), EditRequest::new(revision, edits))))
         })();

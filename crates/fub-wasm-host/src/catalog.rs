@@ -417,16 +417,20 @@ fn decode_entry(value: &serde_json::Value) -> Result<CatalogEntry, CatalogError>
                 .to_string(),
         );
     }
-    let kind = match value.get("kind").and_then(serde_json::Value::as_str) {
+    let kind = match value.get("kind") {
         // Assente = plugin: i feed v1 scritti prima della discriminante temi
         // restano leggibili senza reinterpretarli.
-        None | Some("plugin") => CatalogKind::Plugin,
-        Some("theme") => CatalogKind::Theme,
-        Some(other) => {
-            return Err(CatalogError::Unreadable(format!(
-                "specie di voce sconosciuta `{other}`"
-            )));
-        }
+        None => CatalogKind::Plugin,
+        Some(kind) => match kind.as_str() {
+            Some("plugin") => CatalogKind::Plugin,
+            Some("theme") => CatalogKind::Theme,
+            Some(other) => {
+                return Err(CatalogError::Unreadable(format!(
+                    "specie di voce sconosciuta `{other}`"
+                )));
+            }
+            None => return Err(CatalogError::Unreadable("`kind` non stringa".into())),
+        },
     };
     if kind == CatalogKind::Theme && !granted.is_empty() {
         return Err(CatalogError::Unreadable(

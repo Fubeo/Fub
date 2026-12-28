@@ -647,4 +647,59 @@ describe("i caratteri di un disegno", () => {
     two.dispose();
     expect(live()).toEqual([]);
   });
+
+  it("dopo un primo elenco fallito, catalog() riprova e ritrova la famiglia nel disegno e nel menu", async () => {
+    let fail = true;
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    const fonts = new DrawingFonts(vault);
+    fonts.useFonts([{ family: "Roboto", weight: 400, style: "normal" }]);
+    await settle();
+    expect(fonts.fontNotes().missing).toEqual(["Roboto"]);
+    expect(fonts.families()).toEqual([]);
+
+    fail = false;
+    fonts.catalog();
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().missing).toEqual([]);
+    expect(fonts.live("Roboto")).toBe('fubdraw-vault-1, Literata, Inter, "JetBrains Mono"');
+    expect(fonts.families()).toEqual([{ name: "Roboto", generic: "sans-serif" }]);
+  });
+
+  it("se files() fallisce sempre, chiede una volta dopo useFonts e una volta per ogni catalog()", async () => {
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        await fake.port.files();
+        throw new Error("elenco non disponibile");
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    const fonts = new DrawingFonts(vault);
+    fonts.useFonts([{ family: "Roboto", weight: 400, style: "normal" }]);
+    await settle();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(1);
+
+    fonts.catalog();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(2);
+
+    fonts.catalog();
+    await settle();
+    await settle();
+    expect(fake.listings()).toBe(3);
+  });
 });

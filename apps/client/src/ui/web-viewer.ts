@@ -25,23 +25,39 @@ import { textButton } from "../kit/button";
 import { onEvent } from "../state/kernel";
 import type { ConfirmOptions } from "../platform/confirm";
 import type { Lifetime } from "./lifetime";
+import { Race } from "./race";
 
 export const VIEWER_HOSTS = "viewer.hosts";
 export const VIEWER_LINKS = "viewer.links";
 export const WEB_CLIP = "web.clip";
 
 /// L'host di un indirizzo che il visore può aprire: https, senza credenziali,
-/// sulla porta 443. In minuscolo. La stessa regola di
-/// `fub_host::web_clip::viewer_host`, che decide il salvataggio.
+/// sulla porta 443, nella forma canonica del parser URL (punycode, IPv4
+/// esteso), così combacia con la finestra nativa e con `viewer_host`.
 export function viewerSite(url: string): string | null {
-  const match = /^https:\/\/([^/?#]*)/i.exec(url.trim());
+  const trimmed = url.trim();
+  const match = /^https:\/\/([^/?#]*)/i.exec(trimmed);
   if (!match) return null;
   const authority = match[1];
   if (!authority || authority.includes("@") || authority.startsWith("[")) return null;
   const [host, port, ...rest] = authority.split(":");
   if (rest.length > 0 || !host || (port !== undefined && port !== "443")) return null;
   if (/[\s\p{Cc}\\%]/u.test(host)) return null;
-  return host.toLowerCase();
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      parsed.port !== "" ||
+      !parsed.hostname
+    ) {
+      return null;
+    }
+    return parsed.hostname;
+  } catch {
+    return null;
+  }
 }
 
 export interface WebViewerPorts {
@@ -105,10 +121,14 @@ const listOf = (value: SettingValue | undefined): string[] =>
 export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebViewerPorts): WebViewer {
   let sites: string[] = [];
   let linksInViewer = false;
-  /// Le domande sui siti nuovi non si accavallano, e un sito rifiutato non si
-  /// richiede a ogni redirect della stessa pagina.
+  /// Le domande sui siti nuovi non si accavallano. `refused` vale solo per i
+  /// redirect della pagina mostrata nel visore: si svuota al cambio pagina,
+  /// alla chiusura o quando il sito viene approvato.
   let asking: Promise<boolean> | null = null;
   const refused = new Set<string>();
+  const readings = new Race();
+  let moves = 0;
+  let saving = false;
   let current = "";
 
   const bar = document.createElement("div");
@@ -124,13 +144,14 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
     });
   };
   const gesture = (label: string, onPress: () => void) => textButton({ label, onPress, lifetime: life });
+  const saveButton = textButton({ label: t("viewer.save"), kind: "primary", onPress: () => void save(), lifetime: life });
   bar.append(
     address,
     gesture(t("viewer.back"), () => control("back")),
     gesture(t("viewer.forward"), () => control("forward")),
     gesture(t("viewer.reload"), () => control("reload")),
     gesture(t("viewer.focus"), () => control("focus")),
-    textButton({ label: t("viewer.save"), kind: "primary", onPress: () => void save(), lifetime: life }),
+    saveButton,
     gesture(t("viewer.close"), () => control("close")),
   );
   parent.append(bar);
@@ -143,15 +164,14 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
   };
 
   async function reread(): Promise<void> {
-    try {
-      const entries = await settings();
-      if (life.closed) return;
-      sites = listOf(entries.find((entry) => entry.spec.key === VIEWER_HOSTS)?.value);
-      linksInViewer = entries.find((entry) => entry.spec.key === VIEWER_LINKS)?.value === true;
-    } catch {
+    await readings.last(async (expected) => {
       // Senza impostazioni il visore chiede per ogni sito: la lista vuota è la
       // risposta prudente, non un guasto da dire.
-    }
+      const entries = await expected(settings().catch(() => null));
+      if (!entries || life.closed) return;
+      sites = listOf(entries.find((entry) => entry.spec.key === VIEWER_HOSTS)?.value);
+      linksInViewer = entries.find((entry) => entry.spec.key === VIEWER_LINKS)?.value === true;
+    });
   }
 
   /// Il sì per `site`, chiesto una volta sola alla volta e ricordato.
@@ -164,18 +184,25 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
         { title: t("viewer.consent.title"), okLabel: t("viewer.consent.ok") },
       );
       if (!yes || life.closed) {
-        refused.add(site);
+        if (leaving && !life.closed) refused.add(site);
         return false;
       }
+      refused.delete(site);
       const next = [...sites, site];
+      let saved = false;
       try {
         await api.setSetting(VIEWER_HOSTS, next);
+        saved = true;
       } catch (error) {
         // Senza la lista scritta la finestra si apre lo stesso: il sì è stato
         // detto. Il salvataggio come nota, che la rilegge, lo dirà.
-        ports.notify(t("viewer.remember_failed", { site, reason: errorText(error) }), "guasto");
+        if (!life.closed) {
+          ports.notify(t("viewer.remember_failed", { site, reason: errorText(error) }), "guasto");
+        }
       }
       sites = next;
+      readings.cancel();
+      if (saved && !life.closed) void reread();
       return true;
     })().finally(() => {
       asking = null;
@@ -191,17 +218,19 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
 
   /// Apre `url` di `site` nel visore, dopo il consenso.
   async function attempt(url: string, site: string, leaving: boolean): Promise<EmbedOpening> {
+    const href = new URL(url.trim()).href;
     await reread();
     if (life.closed) return "unavailable";
-    if (!(await consent(site, url, leaving))) return "refused";
+    if (!(await consent(site, href, leaving))) return "refused";
     if (life.closed) return "unavailable";
+    const move = ++moves;
     try {
-      await api.viewerOpen(url, site, { allowRemote: true, allowlist: sites });
+      await api.viewerOpen(href, site, { allowRemote: true, allowlist: sites });
     } catch (error) {
       if (!life.closed) ports.notify(t("document.viewer_unavailable", { reason: errorText(error) }), "guasto");
       return "unavailable";
     }
-    if (!life.closed) showAt(url);
+    if (!life.closed && moves === move) showAt(href);
     return "opened";
   }
 
@@ -222,7 +251,9 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
   }
 
   async function save(): Promise<void> {
-    if (!current) return;
+    if (!current || saving) return;
+    saving = true;
+    saveButton.setAttribute("aria-busy", "true");
     try {
       const done = await api.invokeCommand(WEB_CLIP, { url: current }, "apply");
       if (life.closed) return;
@@ -230,18 +261,27 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
       if (done.effect.kind === "navigate") await ports.show(done.effect.doc);
     } catch (error) {
       if (!life.closed) ports.notify(t("viewer.save_failed", { reason: errorText(error) }), "guasto");
+    } finally {
+      saving = false;
+      saveButton.removeAttribute("aria-busy");
     }
   }
 
   function heard(event: ViewerEvent): void {
     if (life.closed) return;
     if (event.kind === "closed") {
+      moves++;
+      refused.clear();
       bar.hidden = true;
       current = "";
       return;
     }
     if (event.kind === "navigated") {
-      if (event.url !== "about:blank") showAt(event.url);
+      if (event.url !== "about:blank") {
+        moves++;
+        if (event.url !== current) refused.clear();
+        showAt(event.url);
+      }
       return;
     }
     // Fermata dalla finestra: un sito nuovo si chiede, uno rifiutato tace, e
@@ -253,7 +293,7 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
     }
     // Un sito già approvato ma fermato è una finestra aperta con la lista di
     // prima: si riapre con quella di adesso, senza domande.
-    if (refused.has(site)) return;
+    if (!sites.includes(site) && refused.has(site)) return;
     void open(event.url, true);
   }
 

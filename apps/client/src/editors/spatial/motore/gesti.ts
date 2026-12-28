@@ -67,6 +67,7 @@ import { ADDED, DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX } from "../tools/e
 import type { EditorContext } from "../tools/editor/context";
 import { matrixText } from "../tools/editor/helpers";
 import type { GestureBase, MotoreGesture } from "../tools/editor/types";
+import { motivoDellaRisposta } from "./in-viaggio";
 import { motivoDelRifiuto } from "./rifiuto";
 import { rifiutaGesto } from "./rifiuto-gesto";
 import { pastigliaDelMotore } from "../tools/editor/sposta-avviso";
@@ -749,6 +750,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// gesto che non è partito).
   const send = (g: MotoreGesture, phase: GestoMotore["phase"], events: DrawingPointer[], inputs: DrawingInput[] = []): Promise<DrawingOutcome | null> => {
     const inner = interni.get(g)!;
+    let motivo: string | null = null;
     g.sent += events.length;
     const request = inner.catena.then(() => inner.avvio).then(async (started) => {
       if (started === null || inner.perso) return null;
@@ -773,14 +775,17 @@ export function installGestiMotore(ctx: EditorContext): void {
       // disegno finito). Un gesto che il motore rifiuta per i suoi argomenti
       // si annulla allo stesso modo, con la frase del motore; la sessione
       // resta aperta per il gesto dopo.
-      perso(g, outcome ?? porta!.assente());
+      const perche = outcome ?? porta!.assente();
+      if (perche !== null) motivo = motivoDellaRisposta(perche);
+      perso(g, perche);
       return null;
     }).catch((error: unknown): null => {
       console.error(error);
+      motivo = motivoDellaRisposta(null);
       return null;
     });
     inner.catena = request;
-    if (phase === "commit") porta?.inViaggio?.segue(request);
+    if (phase === "commit") porta?.inViaggio?.segue(request, () => motivo);
     return request;
   };
 
@@ -1430,7 +1435,8 @@ export function installGestiMotore(ctx: EditorContext): void {
     // Il motore lascia il gesto solo se ne ha visto qualcosa; con lui, il
     // tracciato aperto che il gesto continuava.
     if (g.sent > 0) {
-      void send(g, "cancel", []).finally(() => lasciaComandi(g));
+      // Il gesto dopo aspetta che il motore abbia lasciato questo.
+      ultimo = send(g, "cancel", []).then(() => {}).finally(() => lasciaComandi(g));
       lasciaTenuto();
       aperto = null;
       ingressi.length = 0;

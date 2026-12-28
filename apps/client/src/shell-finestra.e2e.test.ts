@@ -540,6 +540,27 @@ describe("aperture in gara: vince l'ultima chiesta", () => {
     expect(tabNames().some((name) => name.includes("Riunione"))).toBe(false);
   });
 
+  it("il comando d'avvio non scavalca il documento aperto mentre si leggeva la scelta", async () => {
+    const choice = { spec: { key: "files.startup" }, value: "new", source: "machine" } as unknown as SettingEntry;
+    let read!: ReturnType<typeof hold>;
+    const { host, startup } = await mount(VAULT, [choice], undefined, [], null, [], (fake) => {
+      // Le letture dopo la sessione: fra queste c'è quella dell'avvio.
+      read = hold(fake, "queryIndex", (q) =>
+        (q as { kind?: string }).kind === "settings" && fake.atGate("openDocument").length > 0);
+    });
+    await read.reached;
+    await settle();
+    const controller = await import("./state/document-controller");
+    await controller.openDocument("note/Spesa.md", { gesture: true });
+    read.release();
+    await startup;
+    await settle();
+    await settle();
+    expectShowing("Spesa", "pane, latte");
+    expect(tabNames().some((name) => name.includes("Senza titolo"))).toBe(false);
+    expect(host.atGate("invokeCommand").some((c) => c.args[0] === "note.create")).toBe(false);
+  });
+
   it("durante un'apertura lenta il percorso in testa è già del documento chiesto", async () => {
     const host = await start(VAULT);
     await waitFor("Benvenuto è a schermo", () => textToVideo().includes("primo documento"));

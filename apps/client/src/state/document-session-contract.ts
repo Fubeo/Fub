@@ -236,7 +236,8 @@ export type CloseResult =
 /// `text` c'è quando il buffer era sporco: il lavoro non salvato, messo in
 /// bozza e restituito a chi può offrire di ricreare la nota.
 /// `lost`: una superficie aveva ancora del testo che non è arrivato in tempo.
-export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string; lost?: boolean };
+/// `package`: il lavoro di un documento di testo, tutto nella sua bozza.
+export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string; lost?: boolean; package?: true };
 
 export type ConflictChoice = "mine" | "theirs";
 export type DocumentSessionEvent =

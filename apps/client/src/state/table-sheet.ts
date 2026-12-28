@@ -33,12 +33,13 @@ export async function tableToSheet(request: TableSheetRequest): Promise<string |
     );
     refreshDocuments();
     if (outcome.notify) {
-      notify(outcome.notify, "info", outcome.undo === null ? undefined : {
+      const undo = outcome.undo;
+      notify(outcome.notify, "info", undo === null ? undefined : {
         label: t("app.undo"),
         run: () => {
           // L'annulla riscrive la nota: la sessione aperta ricarica senza dirlo.
           const back = expectDocumentWrite(request.doc);
-          void undoLastOperation(visit).catch((error: unknown) => {
+          void undoLastOperation(visit, undo).catch((error: unknown) => {
             back();
             // La frase del comando dice già che cosa non è stato toccato.
             notify(errorText(error), "guasto");

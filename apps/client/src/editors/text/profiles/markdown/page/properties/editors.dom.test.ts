@@ -26,8 +26,16 @@ beforeAll(loadLazyParts);
 // passo d'annullamento, e il file dice il valore nel modo in cui YAML lo
 // legge. Ognuno da tastiera e col puntatore.
 
+// Il primo giorno della settimana di chi guarda (1 lunedì … 7 domenica).
+const week = vi.hoisted(() => ({ first: 1 }));
+vi.mock("../../../../../../state/dates", async (real) => ({
+  ...await real<typeof import("../../../../../../state/dates")>(),
+  firstWeekday: () => week.first,
+}));
+
 const views: EditorView[] = [];
 beforeEach(() => {
+  week.first = 1;
   vi.stubGlobal("navigator", { language: "it" });
   vi.useFakeTimers({ toFake: ["Date"] });
   // Venerdì 20 marzo 2026.
@@ -266,6 +274,24 @@ describe("la data", () => {
     expect(text(view)).toBe("---\nscadenza: 2026-05-05\n---\nTesto");
   });
 
+  it("il mese comincia dal primo giorno della settimana scelto, e Inizio e Fine vanno ai suoi bordi", () => {
+    const { view } = mount("---\nscadenza: 2026-03-04\n---\nTesto");
+    const edges = () => {
+      valueOf(view, "scadenza").click();
+      const names = [...popover().querySelectorAll(".cm-fub-prop-date-grid > span")].map((each) => each.textContent!.toLowerCase());
+      popover().querySelector<HTMLElement>("[data-day='2026-03-04']")!.focus();
+      key(document.activeElement!, "Home");
+      const start = (document.activeElement as HTMLElement).dataset.day;
+      key(document.activeElement!, "End");
+      const end = (document.activeElement as HTMLElement).dataset.day;
+      key(document.activeElement!, "Escape");
+      return { names: names.join(""), start, end };
+    };
+    expect(edges()).toEqual({ names: "lmmgvsd", start: "2026-03-02", end: "2026-03-08" });
+    week.first = 7;
+    expect(edges()).toEqual({ names: "dlmmgvs", start: "2026-03-01", end: "2026-03-07" });
+  });
+
   it("data e ora: un giorno tiene l'ora; «Aggiungi l'ora» la porta a una data", () => {
     const { view } = mount("---\ninizio: 2026-03-02T10:30\nscadenza: 2026-03-02\n---\n");
     expect(row(view, "inizio").dataset.kind).toBe("date_time");
@@ -469,6 +495,19 @@ describe("elenco ed etichette", () => {
     input.value = "#musica";
     key(input, "Enter");
     expect(text(view)).toBe("---\ntemi: [storia, musica]\n---\nTesto");
+  });
+
+  it("un'etichetta scritta nel file col suo # si mostra una volta sola col #, e non si aggiunge due volte", () => {
+    const { view } = mount("---\ntags: ['#lavoro', casa]\n---\nTesto");
+    valueOf(view, "tags").click();
+    const names = () => [...popover().querySelectorAll(".cm-fub-prop-chip")].map((chip) => chip.textContent!.replace("×", ""));
+    expect(names()).toEqual(["#lavoro", "#casa"]);
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    input.value = "lavoro";
+    key(input, "Enter");
+    expect(text(view)).toBe("---\ntags: ['#lavoro', casa]\n---\nTesto");
+    popover().querySelector<HTMLElement>("[aria-label='Togli «lavoro»']")!.click();
+    expect(text(view)).toBe("---\ntags: [casa]\n---\nTesto");
   });
 
   it("di due voci che si leggono uguali la «×» toglie la sua", () => {
