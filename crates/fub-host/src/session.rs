@@ -410,6 +410,9 @@ impl Host {
         self.machine = with_the_schema(machine);
         self.vaults = vaults;
         self.view_states = view_states;
+        // Prima che qualcuno elenchi o legga un tema: uno rimasto da parte a
+        // metà di una sostituzione torna al suo posto.
+        crate::theme::restore_set_aside(dir);
         self.config_dir = Some(dir.to_owned());
         self
     }
