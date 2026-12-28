@@ -175,7 +175,8 @@ usa &amp;lt; e &lt;b&gt;
 <bold>forte *</bold>
 <list><list-item># voce</list-item><list-item>due_tre_</list-item></list>
 <monospace>a*b*[c]</monospace> <link:internal>Nota_due_*</link:internal>
-<link:url>https://esempio.it/a_b_c</link:url> <link:url>www.esempio.it/a_b_</link:url> <link:url>/tmp/con spazio_a_</link:url></note-content></text></note>"##;
+<link:url>https://esempio.it/a_b_c</link:url> <link:url>www.esempio.it/a_b_</link:url> <link:url>/tmp/con spazio_a_</link:url>
+<link:url><bold>https://esempio.it/c</bold></link:url></note-content></text></note>"##;
     let (text, _) = note(&mut TomboyImport, "segni.note", xml.as_bytes());
     let body = text.split_once("---\n\n").unwrap().1;
     assert_eq!(
@@ -192,6 +193,7 @@ usa \&lt; e \<b>
 
 `a*b*[c]` [[Nota_due_*]]
 <https://esempio.it/a_b_c> [www.esempio.it/a\_b\_](<www.esempio.it/a_b_>) /tmp/con spazio\_a\_
+[**https://esempio.it/c**](<https://esempio.it/c>)
 "
     );
 }

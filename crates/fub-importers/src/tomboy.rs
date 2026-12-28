@@ -78,6 +78,8 @@ struct OpenLink {
     url: Option<String>,
     /// Il testo com'è nella nota, che è anche l'indirizzo quando manca.
     raw: String,
+    /// Vero se dentro c'è uno stile: `<indirizzo>` non lo terrebbe.
+    styled: bool,
 }
 
 impl TomboyCollector {
@@ -129,7 +131,13 @@ impl TomboyCollector {
 
     /// Un `link:url`: Tomboy mette l'indirizzo nel testo dell'elemento.
     fn close_link(&mut self) {
-        let Some(OpenLink { start, url, raw }) = self.link.take() else {
+        let Some(OpenLink {
+            start,
+            url,
+            raw,
+            styled,
+        }) = self.link.take()
+        else {
             return;
         };
         let text = self.note.body.split_off(start);
@@ -140,7 +148,7 @@ impl TomboyCollector {
         if target.is_empty() || (url.is_none() && !plain) {
             // Un percorso con spazi, o niente: resta il testo.
             self.note.body.push_str(&text);
-        } else if target == raw && target.contains("://") {
+        } else if !styled && target == raw && target.contains("://") {
             self.note.body.push_str(&format!("<{target}>"));
         } else {
             let shown = if shown.is_empty() {
@@ -203,11 +211,15 @@ impl XmlSink for TomboyCollector {
                             .map(|(_, v)| v.trim().to_string())
                             .filter(|v| !v.is_empty()),
                         raw: String::new(),
+                        styled: false,
                     });
                 }
                 name => match mark(name) {
                     Some(mark) => {
                         self.note.body.push_str(mark);
+                        if let Some(link) = &mut self.link {
+                            link.styled = true;
+                        }
                         self.verbatim += usize::from(name == "monospace");
                     }
                     None if !self.note.styles.iter().any(|seen| seen == name) => {
