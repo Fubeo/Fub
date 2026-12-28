@@ -734,7 +734,7 @@ fn blobs(document: &Document) -> BTreeMap<String, u64> {
 /// Le storie di un genere, come multinsieme dei loro contenuti.
 fn stories(document: &Document, kind: PartKind) -> Vec<&Part> {
     let mut out: Vec<&Part> = document.parts.values().filter(|p| p.kind == kind).collect();
-    out.sort_by_key(|part| format!("{part:?}"));
+    out.sort_by_cached_key(|part| format!("{part:?}"));
     out
 }
 
