@@ -25,6 +25,7 @@ import { byteToCharIndex } from "../rules/offsets";
 import { PAGE_BREAK_LINE, isPageBreak } from "../rules/page-break";
 import { showContextMenu, type MenuHeader, type MenuItem } from "../ui/menu";
 import { notify } from "../ui/notify";
+import { addedByContent } from "./content/changes";
 import { blockId, printBlocks, sourceSpanOf } from "./paginate/measure";
 import { exportDiagramStyleName } from "./sections/diagrams";
 import { SECTIONS } from "./sections/index";
@@ -108,12 +109,29 @@ function flat(text: string | null): string {
   return (text ?? "").replace(/\s+/gu, " ").trim();
 }
 
+/// Il testo che un blocco ha nella nota, senza ciò che la sezione Contenuto ci
+/// ha messo (il numero di una voce o di un commento, i numeri delle righe del
+/// codice): il blocco si cerca anche nella resa senza quei segni.
+function ownText(node: Node): string {
+  if (node.nodeType !== Node.ELEMENT_NODE) return node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "") : "";
+  let text = "";
+  for (const child of node.childNodes) if (!addedByContent(child)) text += ownText(child);
+  return text;
+}
+
+/// `element` sta in un pezzo aggiunto dalla sezione Contenuto (le proprietà, le
+/// pagine di un PDF in coda): non è un blocco della nota.
+function isAdded(element: HTMLElement, page: HTMLElement): boolean {
+  for (let node: Node | null = element; node && node !== page; node = node.parentNode) if (addedByContent(node)) return true;
+  return false;
+}
+
 /// Il contenuto di un blocco: la specie e il testo; per ciò che non ha testo
 /// (un'immagine, un diagramma) ciò che lo distingue.
 function contentOf(element: HTMLElement): string {
-  const text = flat(element.textContent);
+  const text = flat(ownText(element));
   const image = element.matches("img") ? element : element.querySelector("img");
-  const extra = text === "" ? (image?.getAttribute("alt") ?? image?.getAttribute("src") ?? "") : "";
+  const extra = text === "" ? (image?.getAttribute("alt") || image?.getAttribute("src") || "") : "";
   return `${element.tagName.toLowerCase()}\u0000${text}\u0000${extra}`;
 }
 
@@ -128,13 +146,14 @@ function describeAll(page: HTMLElement): Described[] {
   const out: Described[] = [];
   const headings: string[] = [];
   const seen = new Map<string, number>();
-  printBlocks(page, { hidden: true }).forEach((element, index) => {
+  const blocks = printBlocks(page, { hidden: true }).filter((element) => !isAdded(element, page));
+  blocks.forEach((element, index) => {
     const content = contentOf(element);
     const section = headings.filter(Boolean);
     const key = JSON.stringify([section, content]);
     const occurrence = seen.get(key) ?? 0;
     seen.set(key, occurrence + 1);
-    const text = flat(element.textContent);
+    const text = flat(ownText(element));
     const preview = text.length > PREVIEW ? `${text.slice(0, PREVIEW - 1)}…` : text;
     out.push({ element, id: blockId(element, index), ref: { section, content, occurrence, preview } });
     const level = headingLevel(element);
@@ -463,6 +482,9 @@ export interface BlockClickOptions extends BlockActionsHost {
   readonly pages: HTMLElement;
   /// Le pagine sono miniature (la vista «tutte»): il clic sceglie la pagina.
   allPages(): boolean;
+  /// L'identità con cui le pagine portano un blocco della resa (`null`: non è
+  /// della nota); di serie `blockId`.
+  idOf?(element: HTMLElement, index: number): string | null;
 }
 
 const SELECTED = "is-selected";
@@ -487,7 +509,7 @@ export function attachBlockActions(options: BlockClickOptions): () => void {
     const index = Number(band.dataset["blockIndex"]);
     const element = Number.isSafeInteger(index) ? printBlocks(page)[index] : undefined;
     // Le pagine e la resa sono della stessa impaginazione, o il clic non vale.
-    if (!element || blockId(element, index) !== id) return;
+    if (!element || (options.idOf ?? blockId)(element, index) !== id) return;
     event.preventDefault();
     const bands = [...options.pages.querySelectorAll<HTMLElement>(".export-fascia[data-block]")].filter((other) => other.dataset["block"] === id);
     const firstOnPage = bands.some((other) => other.dataset["pageTop"] !== undefined);

@@ -195,7 +195,11 @@ Con `javascript:`, `vbscript:` o `data:`, anche mascherati da un'entità
 (`javascript&colon;`, `&#106;avascript:`) o da un escape (`javascript\:`), il
 link cade e la sua etichetta resta testo, senza parentesi quadre. Gli altri
 schemi e i percorsi relativi (`a&amp;b.html`) restano destinazioni, perché un
-importatore porta i suoi (`evernote://`): la resa li filtra di nuovo.
+importatore porta i suoi (`evernote://`): la resa li filtra di nuovo. Le note di
+conversione segnalano solo i link che hanno perso l'indirizzo. Anche il `src`
+di un'immagine si legge come lo legge il browser. Un'entità che la pagina mostra
+come testo (`&lt;b&gt;`) prende una barra (`\&lt;`), così nella nota si vede
+uguale.
 
 Gli elementi `script`, `style`, `noscript`, `template`, `iframe`, `object` ed
 `embed` vengono scartati con il loro contenuto e segnalati nelle note di

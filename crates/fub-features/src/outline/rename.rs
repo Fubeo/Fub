@@ -12,6 +12,8 @@
 //!   non è quello scritto, e riscriverlo perderebbe i segni;
 //! - un nome che un altro titolo già porta, anche come id esplicito, perché i
 //!   link andrebbero al titolo sbagliato;
+//! - un nome che, scritto, si legge in un altro modo (`Fine <b>`): lo si vede
+//!   solo rileggendo la nota, che torna com'era;
 //! - una rinomina che cambierebbe lo slug di un omonimo (`titolo-1`), perché
 //!   i link a quell'omonimo cambierebbero bersaglio senza essere riscritti.
 //!
@@ -530,7 +532,21 @@ fn rename_heading(
     let mut inverses = Vec::new();
     for (position, planned) in plans.into_iter().enumerate() {
         match host.apply_edit(&planned.doc, planned.edit) {
-            Ok(report) => inverses.push(PlannedEdit::new(planned.doc, report.inverse())),
+            Ok(report) => {
+                // Un nome con segni del formato (`Fine <b>`) si legge in un altro
+                // modo, e quale lo sa solo il formato: se il titolo riletto non
+                // risponde al nome, torna quello di prima e gli altri link non
+                // si toccano.
+                let misread = position == 0
+                    && host
+                        .read_model(&planned.doc)
+                        .is_ok_and(|model| first_match(&model.outline, &wanted) != Some(index));
+                if misread {
+                    host.apply_edit(&planned.doc, report.inverse())?;
+                    return Err(PluginError::BadArgs(Text::key(E_INVALID)));
+                }
+                inverses.push(PlannedEdit::new(planned.doc, report.inverse()));
+            }
             // Senza il titolo i link nuovi punterebbero a niente: ci si ferma.
             Err(error) if position == 0 => return Err(error),
             Err(error) => failures.push(Failure::of(planned.doc, error)),

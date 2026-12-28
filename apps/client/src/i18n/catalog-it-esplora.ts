@@ -271,6 +271,7 @@ export const IT_ESPLORA = {
 "explorer.folder_trash_failed": "Non riesco a mettere la cartella {folder} nel cestino: {reason}",
 "explorer.root": "radice",
 "explorer.import_failed": "L'importazione non è riuscita: {reason}",
+"explorer.import_other_vault": "Intanto si è aperto un altro vault: non è stato importato niente.",
 "explorer.imported": "Voci importate in {folder}: {count}",
 "explorer.import_skipped": "Voci non importate: {count} · {list}",
 
@@ -1039,6 +1040,8 @@ export const IT_ESPLORA = {
 "activity.artifact_saved": "Salvato: {path}",
 "activity.artifact_delivered": "Già consegnato ({size} byte)",
 "activity.artifact_saving": "Apro il dialogo di salvataggio…",
+"activity.artifact_dropped.one": "«{file}» non è stato salvato, e le esportazioni nuove hanno preso il suo posto: per averlo, esporta di nuovo.",
+"activity.artifact_dropped.other": "{count} file di un'esportazione, fra cui «{file}», non sono stati salvati, e le esportazioni nuove hanno preso il loro posto: per averli, esporta di nuovo.",
 "activity.artifact_failed": "Non salvato: {reason}",
 "activity.artifact_ready": "Pronto da salvare",
 "activity.artifact_save": "Salva…",

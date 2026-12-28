@@ -230,6 +230,16 @@ describe("i caratteri del vault", () => {
     expect(variable("--font-reading")).toBe(PRINT_FONTS.newsreader.stack);
   });
 
+  it("l'avviso di quello rifiutato se ne va scegliendo di nuovo il carattere di prima", async () => {
+    await open();
+    $('[id^="export-font-testo-"][data-vault="Caratteri/Riservata.otf"]').click();
+    await settle();
+    expect(status()).toContain("«Riservata»");
+    $("#export-font-testo-newsreader").click();
+    await settle();
+    expect(status()).not.toContain("«Riservata»");
+  });
+
   it("un profilo che lo nomina già lo mostra col carattere del tema, e lo dice", async () => {
     await open({ profile: { ...defaultProfile(), testo: { sillabazione: true, carattere_testo: "Caratteri/Riservata.otf" } } });
     expect(variable("--font-reading")).toBe(PRINT_FONTS.newsreader.stack);

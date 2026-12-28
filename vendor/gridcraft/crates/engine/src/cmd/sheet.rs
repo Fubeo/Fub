@@ -1076,6 +1076,7 @@ fn shift_table_columns(t: &mut gridcraft_model::Table, at: u32, count: u32, inse
                     formula: None,
                     unique_name: None,
                     xml: None,
+                    formats: Default::default(),
                 };
                 t.columns.insert((idx + k).min(t.columns.len()), col);
             }

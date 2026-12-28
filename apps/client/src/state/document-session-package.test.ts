@@ -217,8 +217,9 @@ describe("la sessione del pacchetto", () => {
     expect(r.state.drafts.has(DOC)).toBe(false);
   });
 
-  it("una bozza di un'altra revisione resta da parte e la sessione lo dice", async () => {
+  it("di un documento che non si scrive, una bozza di un'altra revisione resta da parte e la sessione lo dice", async () => {
     const r = rig("disco", 3);
+    r.state.files.get(DOC)!.readonly = "protected";
     r.state.drafts.set(DOC, { base: "1", at: "0", bytes: enc("vecchia") });
     const lease = r.sessions.acquire(DOC);
     await lease.ready;

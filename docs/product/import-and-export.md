@@ -131,7 +131,8 @@ titolo. Il titolo e le date dell'intestazione vanno nelle proprietà, e il
 rapporto nomina i dati dell'intestazione che restano fuori.
 
 Una nota di Tomboy tiene gli elenchi dentro gli elenchi, i collegamenti al web
-e la data dell'ultima modifica. Gli stili che il Markdown non ha, come la
+e la data dell'ultima modifica. Un segno scritto a mano nel testo (`*`, `[x]`,
+`# `) resta un segno e non diventa formato. Gli stili che il Markdown non ha, come la
 grandezza del testo, restano testo e il rapporto li nomina.
 
 In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già nel
@@ -272,7 +273,9 @@ sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
 «Esporta» (un disegno) apre quella, senza un'altra scelta prima. «Esporta in
 PDF…» della palette resta diretto. Per gli altri formati prima si salva la
 coda della nota; poi il core esegue l'export sul documento salvato e il file
-arriva al centro attività, da cui lo si salva dove si vuole.
+arriva al centro attività, da cui lo si salva dove si vuole. Il centro tiene
+le ultime due esportazioni: alla terza va via prima quella già salvata, e se
+un file non era stato salvato un avviso dice quale.
 
 - **HTML** (`importers.html`): un file per nota, che si apre da solo in un
   browser. Il corpo è la resa di stampa della nota. Le immagini del vault

@@ -236,5 +236,7 @@ describe("settings-mode", () => {
     const card = settingCard(toggleEntry());
     expect(card.title).toBe("Controllo ortografico");
     expect(card.facts.length).toBeGreaterThanOrEqual(2);
+    // L'anteprima si ridisegna quando cambia la chiave: col valore, quindi.
+    expect(settingCard(toggleEntry({ value: true })).key).not.toBe(settingCard(toggleEntry({ value: false })).key);
   });
 });

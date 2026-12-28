@@ -248,6 +248,7 @@ export function editingIntent(event: KeyLike, mode: "replace" | "edit"): Editing
   const lower = key.toLowerCase();
   if (todayKey(event)) return { kind: "today" };
   if (mod && !event.shiftKey && (lower === "b" || lower === "i")) return { kind: "format", which: lower === "b" ? "bold" : "italic" };
+  if (mod && event.shiftKey && !event.altKey && lower === "x") return { kind: "format", which: "strike" };
   // Alt con una freccia resta del campo, come ogni tasto che la cella non
   // usa: non conferma, non esce e non sposta righe o colonne.
   if (event.altKey && key.startsWith("Arrow")) return null;

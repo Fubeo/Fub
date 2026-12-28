@@ -817,13 +817,13 @@ export class VaultFonts {
     })();
   }
 
-  /// I byte della faccia scelta: il file com'è, se ha una faccia statica sola;
+  /// I byte della faccia scelta: il file com'è, se ha una faccia statica sola, la prima;
   /// se no la faccia fissata dall'host nei punti scelti.
   private async instance(file: CatalogFile, face: FaceInfo, choice: FaceChoice): Promise<Uint8Array | null> {
     try {
       const bytes = await this.port.read(file.file.id, MAX_FONT_BYTES);
       if (bytes === null) return null;
-      if (file.faces!.length === 1 && face.axes.length === 0 && choice.coordinates.length === 0) return bytes;
+      if (file.faces!.length === 1 && face.index === 0 && face.axes.length === 0 && choice.coordinates.length === 0) return bytes;
       const answer = await this.port.ask({ kind: "font_instance", version: 1, data: toBase64(bytes), index: face.index, coordinates: choice.coordinates });
       const data = (answer as { data?: unknown } | null)?.data;
       return typeof data === "string" ? fromBase64(data) : null;
@@ -986,7 +986,9 @@ export class DrawingFonts {
     const held: Slot[] = [];
     if (vault.loaded) {
       let total = 0;
-      const counted = new Set<string>();
+      // Le facce contate e le famiglie che le usano: una famiglia che poi
+      // supera il tetto rende i byte che nessun'altra tiene.
+      const counted = new Map<string, { readonly bytes: number; readonly users: Set<string> }>();
       for (const [font, names] of wanted) {
         for (const name of names) {
           const key = familyKey(name);
@@ -997,14 +999,24 @@ export class DrawingFonts {
           const slot = vault.want(name, { weight: font.weight, style: font.style, stretch: 100 });
           if (!held.includes(slot)) held.push(slot);
           if (slot.state === "failed" && !listed(failed, name)) failed.push(name);
-          if (slot.state !== "ready" || slot.source === null || counted.has(slot.source) || over.has(key)) continue;
+          if (slot.state !== "ready" || slot.source === null || over.has(key)) continue;
+          const shared = counted.get(slot.source);
+          if (shared !== undefined) {
+            shared.users.add(key);
+            continue;
+          }
           if (total + slot.bytes > this.budget) {
             over.add(key);
             overNames.push(name);
+            for (const [source, face] of counted) {
+              if (!face.users.delete(key) || face.users.size > 0) continue;
+              total -= face.bytes;
+              counted.delete(source);
+            }
             continue;
           }
           total += slot.bytes;
-          counted.add(slot.source);
+          counted.set(slot.source, { bytes: slot.bytes, users: new Set([key]) });
         }
       }
     }

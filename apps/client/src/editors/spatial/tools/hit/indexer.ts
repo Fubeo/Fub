@@ -12,7 +12,6 @@ import {
   type ElementPart,
   type LeafNode,
 } from "../../scene/model";
-import type { Elem } from "../../scene/serialize";
 import { reference } from "../../scene/values";
 import type { PaintAttr, PaintBuilder, PaintNode, PaintResource, PaintShape } from "../../painter/paint";
 import { Clip, needsBox, Region, sameMatrix, scaleOf, transformedBounds, type ClipLook } from "../clips";
@@ -35,8 +34,6 @@ import { SceneIndex } from "./scene-index";
 import {
   attr,
   clipLook,
-  elemBounds,
-  elemSegments,
   hidden,
   MARKED,
   MARKER_PROPERTIES,
@@ -295,26 +292,6 @@ export class SceneIndexer {
     const parts: Part[] = [];
     this.estimate(leaf, parent, IDENTITY, style, fixed(clips), parts);
     return parts.length === 0 ? null : new ForeignBlock(path, parts, leaf);
-  }
-
-  /// Il riquadro nella scena di `elem`, la forma che uno strumento scrive al
-  /// posto di `leaf`, come [`elemBounds`], con le punte che nomina, lette
-  /// fra le risorse del documento di `leaf`: come lo avrà la forma scritta.
-  writtenBounds(elem: Elem, matrix: Matrix, leaf: LeafNode): Bounds | null {
-    const bounds = elemBounds(elem, matrix);
-    const attrs: PaintAttr[] = Object.entries(elem.attrs);
-    if (bounds === null || !MARKED.has(elem.tag) || MARKER_PROPERTIES.every(([, name]) => attr(attrs, name) === undefined)) return bounds;
-    const style = styleOf(INITIAL, attrs);
-    const host: Part = { leaf, segments: elemSegments(elem, attrs, style), matrix, frameMatrix: matrix, fill: false, radius: 0, cache: null, flat: null, host: null, regions: null, via: null };
-    const tips: Part[] = [];
-    this.tips(host, attrs, style, tips);
-    const out = new BoundsBuilder();
-    includeInflated(out, bounds, 0);
-    for (const part of tips) {
-      const local = transformedBounds(part.segments, part.matrix);
-      if (local !== null) includeInflated(out, local, part.radius * scaleOf(part.matrix));
-    }
-    return out.finish();
   }
 
   /// Vero se dentro `container`, un gruppo, un collegamento o un simbolo di
@@ -1006,9 +983,8 @@ export class SceneIndexer {
   private textTrack(leaf: LeafNode): Track | null {
     const id = leaf.details?.textPath;
     if (id === undefined) return null;
-    const child = this.resourceNode(leaf, id);
-    if (child === null) return null;
-    const resource = this.builder.resource(child);
+    const resource = this.liveResource(leaf, id);
+    if (resource === null) return null;
     let track = this.tracks.get(resource);
     if (track === undefined) {
       const d = resource.attrs.find(([name]) => name === "d")?.[1];

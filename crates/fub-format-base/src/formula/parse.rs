@@ -378,34 +378,11 @@ impl<'a> Parser<'a> {
         true
     }
 
-    fn eat(&mut self, pat: impl EatPattern) -> bool {
-        pat.eat(self)
-    }
-}
-
-trait EatPattern {
-    fn eat(self, parser: &mut Parser<'_>) -> bool;
-}
-
-impl EatPattern for char {
-    fn eat(self, parser: &mut Parser<'_>) -> bool {
-        if parser.bytes.get(parser.pos) == Some(&(self as u8)) {
-            parser.pos += 1;
-            true
-        } else {
-            false
-        }
-    }
-}
-
-impl EatPattern for &str {
-    fn eat(self, parser: &mut Parser<'_>) -> bool {
-        if parser.source.get(parser.pos..parser.pos + self.len()) == Some(self) {
-            parser.pos += self.len();
-            true
-        } else {
-            false
-        }
+    /// Un simbolo ASCII, senza saltare spazi.
+    fn eat(&mut self, symbol: char) -> bool {
+        let found = self.bytes.get(self.pos) == Some(&(symbol as u8));
+        self.pos += usize::from(found);
+        found
     }
 }
 

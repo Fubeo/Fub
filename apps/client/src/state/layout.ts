@@ -1056,7 +1056,7 @@ function removeNode(n: LayoutNode, pane: string): LayoutNode | null {
 /// volta, quindi si pota subito invece di insegnare a tutti i lettori a
 /// ignorarla. Stessa cosa per una divisione dentro una divisione dello stesso
 /// verso: sono la stessa fila.
-function flatten(n: LayoutNode): LayoutNode {
+export function flatten(n: LayoutNode): LayoutNode {
   if (n.k === "leaf") return n;
   let merged = false;
   const children = n.children.flatMap((c) => {

@@ -869,6 +869,7 @@ fn table_resize(s: &mut Session, p: &Json) -> Result<Json> {
                 formula: None,
                 unique_name: None,
                 xml: None,
+                formats: Default::default(),
             }));
         }
         t.columns = cols;

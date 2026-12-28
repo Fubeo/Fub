@@ -19,8 +19,10 @@
 
 import { CANVAS_CLIPBOARD_VERSION, placedSelection, type CanvasClipboard } from "./clipboard";
 import { INK_KEY } from "./ink-record";
+import { strokeKey } from "./code-text";
 import type { CanvasDocument, CanvasNode } from "./model";
 import { moveStrokesOp, type StoredInkStroke } from "./operation";
+import type { CanvasInkLayer } from "./wasm/core";
 
 type Op = Record<string, unknown>;
 
@@ -158,14 +160,63 @@ function sameJson(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/** I tratti del livello che il nucleo disegna: gli altri si conservano, e cancellarli è un errore. */
+function drawnStrokes(layers: readonly CanvasInkLayer[], layer: unknown): Set<string> {
+  const read = layers.find((item) => sameJson(item.layer, layer));
+  return new Set((read?.strokes ?? []).filter((stroke) => stroke.drawn).map((stroke) => stroke.id));
+}
+
+/** Le operazioni che cambiano i tratti di un livello che c'è già. */
+const INK_OPS: ReadonlySet<unknown> = new Set([
+  "add_strokes", "erase_strokes", "draw", "move_strokes", "restyle_strokes", "erase_along",
+]);
+
+/**
+ * Se un'altra operazione della lista può cambiare dei tratti: allora quelli
+ * che la lista non nomina non sono per forza com'erano nel file, e non si
+ * riscrivono.
+ */
+function touchedElsewhere(ops: readonly unknown[], own: Op): boolean {
+  return ops.some((op) => op !== own && isRecord(op)
+    && ((INK_OPS.has(op.op) && (op.op !== "add_strokes" || sameJson(op.layer, own.layer)))
+      || (own.layer !== "board" && JSON.stringify(op).includes(INK_KEY))));
+}
+
+/**
+ * I tratti del livello dal primo cambiato in su, nel loro ordine, con quelli
+ * cambiati al loro posto. Un tratto che non si disegna resta dov'è. `null`
+ * se niente è cambiato, o se di un tratto cambiato non si sa che si disegna.
+ */
+function inPlace(
+  taken: ReadonlyMap<string, unknown>,
+  replaced: ReadonlyArray<Op & { id: string }>,
+  drawn: ReadonlySet<string>,
+): Array<Op & { id: string }> | null {
+  const changed = new Map(replaced.map((stroke) => [stroke.id, stroke]));
+  if (changed.size === 0 || changed.size !== replaced.length || replaced.some((stroke) => !drawn.has(stroke.id))) return null;
+  const order = [...taken.keys()];
+  return order.slice(order.findIndex((id) => changed.has(id))).filter((id) => drawn.has(id))
+    .map((id) => changed.get(id) ?? (taken.get(id) as Op & { id: string }));
+}
+
 /**
  * «Aggiorna le schede»: la lista con ogni `add_card` e `connect` che nomina
  * una scheda o un arco della lavagna scritti come `set` al loro posto, e i
  * tratti che il livello ha già sostituiti se sono cambiati (`erase_strokes`
  * e `add_strokes` con lo stesso id), lasciati se sono uguali. Le altre
  * operazioni restano com'erano. `updated` sono le schede riscritte.
+ *
+ * `add_strokes` aggiunge in cima: con `layers` (i livelli letti dal nucleo,
+ * `inkLayers()`) si riscrivono, nel loro ordine, anche i tratti sopra il
+ * primo cambiato, così quello cambiato resta sotto a ciò che lo copriva. `restacked` sono le
+ * chiavi (`strokeKey`) di quelli riscritti uguali: non contano come cambiati.
  */
-export function asUpdates(doc: CanvasDocument, ops: readonly unknown[]): { ops: unknown[]; updated: Set<string> } {
+export function asUpdates(
+  doc: CanvasDocument,
+  ops: readonly unknown[],
+  layers: readonly CanvasInkLayer[] = [],
+): { ops: unknown[]; updated: Set<string>; restacked: Set<string> } {
+  const restacked = new Set<string>();
   const nodes = new Set(doc.nodes.map((node) => node.id));
   const edges = new Set(doc.edges.map((edge) => edge.id));
   const updated = new Set<string>();
@@ -186,15 +237,24 @@ export function asUpdates(doc: CanvasDocument, ops: readonly unknown[]): { ops: 
       const taken = layerStrokes(doc, op.layer);
       const kept = op.strokes.filter((stroke) =>
         !(isRecord(stroke) && typeof stroke.id === "string" && taken.has(stroke.id) && sameJson(taken.get(stroke.id), stroke)));
-      const replaced = kept.filter((stroke) => isRecord(stroke) && typeof stroke.id === "string" && taken.has(stroke.id))
-        .map((stroke) => (stroke as Op).id as string);
-      if (replaced.length > 0) out.push({ op: "erase_strokes", layer: op.layer, ids: replaced });
+      const isTaken = (stroke: unknown): stroke is Op & { id: string } =>
+        isRecord(stroke) && typeof stroke.id === "string" && taken.has(stroke.id);
+      const replaced = kept.filter(isTaken);
+      const above = touchedElsewhere(ops, op) ? null : inPlace(taken, replaced, drawnStrokes(layers, op.layer));
+      if (above) {
+        const changed = new Set(replaced.map((stroke) => stroke.id));
+        for (const stroke of above) if (!changed.has(stroke.id)) restacked.add(strokeKey(op.layer, stroke.id));
+        out.push({ op: "erase_strokes", layer: op.layer, ids: above.map((stroke) => stroke.id) });
+        out.push({ ...op, strokes: [...above, ...kept.filter((stroke) => !isTaken(stroke))] });
+        continue;
+      }
+      if (replaced.length > 0) out.push({ op: "erase_strokes", layer: op.layer, ids: replaced.map((stroke) => stroke.id) });
       if (kept.length > 0) out.push({ ...op, strokes: kept });
     } else {
       out.push(op);
     }
   }
-  return { ops: out, updated };
+  return { ops: out, updated, restacked };
 }
 /**
  * Per ogni operazione, i campi che nominano una scheda o un arco della

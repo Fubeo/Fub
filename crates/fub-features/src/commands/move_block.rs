@@ -198,27 +198,24 @@ pub(super) fn notes_block_move(
     }
 
     let applied = planned.plan.apply(host).map_err(PluginError::from)?;
-    let undo = undo_of(&applied, &request.to);
+    let undo = undo_of(&applied, one(U_BLOCK_MOVE, A_TO, request.to.page_name()));
     Ok(CommandOutcome::notify(planned.done).undoable(undo))
 }
 
 /// L'annullamento del piano: per ogni nota l'inverso della sua modifica, in un
 /// passo solo. Un piano di sole modifiche non ha passi strutturali; se un
 /// giorno ne avesse, sarebbero il cestino e la rinomina di questo registro.
-fn undo_of(applied: &AppliedPlan, to: &DocId) -> Undo {
-    applied.undo(
-        one(U_BLOCK_MOVE, A_TO, to.page_name()),
-        |reversal| match reversal {
-            Reversal::Trash { doc } => UndoStep::Command {
-                command: NOTES_TRASH.to_string(),
-                args: serde_json::json!({ "doc": doc.as_str() }),
-            },
-            Reversal::Rename { from, to } => UndoStep::Command {
-                command: NOTES_RENAME.to_string(),
-                args: serde_json::json!({ "doc": from.as_str(), "to": to.as_str() }),
-            },
+pub(super) fn undo_of(applied: &AppliedPlan, title: Text) -> Undo {
+    applied.undo(title, |reversal| match reversal {
+        Reversal::Trash { doc } => UndoStep::Command {
+            command: NOTES_TRASH.to_string(),
+            args: serde_json::json!({ "doc": doc.as_str() }),
         },
-    )
+        Reversal::Rename { from, to } => UndoStep::Command {
+            command: NOTES_RENAME.to_string(),
+            args: serde_json::json!({ "doc": from.as_str(), "to": to.as_str() }),
+        },
+    })
 }
 
 /// Un piano pronto, e la frase di quando sarà fatto.

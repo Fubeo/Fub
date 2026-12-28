@@ -7,6 +7,10 @@
 //
 // Una parte si chiede una volta sola: mentre arriva è «in attesa» e la pagina
 // non dipinge niente; quando è pronta, o rotta, `onReady` fa ridipingere.
+//
+// Le decodificate stanno entro un tetto di memoria: oltre, si lasciano quelle
+// che nessuna pagina chiede da più tempo, e si rileggono quando la loro pagina
+// torna in vista.
 
 import { renditionOf, type Rendition } from "./rendition";
 
@@ -21,6 +25,16 @@ export type ImageFormat = "png" | "jpeg" | "gif" | "bmp" | "webp" | "svg" | "tif
 
 /** La parte più grande che si prova a decodificare. */
 export const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
+
+/** La memoria delle immagini decodificate di un documento (una foto da 12 milioni di pixel ne prende 48 MB). */
+export const MAX_DECODED_BYTES = 256 * 1024 * 1024;
+
+/**
+ * Quando ne arriva una, quelle chieste insieme a lei, o al più così tanto
+ * prima, non si lasciano neanche oltre il tetto: sono delle pagine che si
+ * stanno dipingendo, e si rileggerebbero subito, in cerchio.
+ */
+export const KEEP_MS = 5000;
 
 const MIME: Readonly<Partial<Record<ImageFormat, string>>> = {
   png: "image/png",
@@ -57,6 +71,8 @@ export function sniffImage(bytes: Uint8Array): ImageFormat {
 /** Un'immagine decodificata, con ciò che la libera. */
 export interface DecodedImage {
   readonly image: CanvasImageSource;
+  /** La memoria che prende; senza, non conta per il tetto. */
+  readonly bytes?: number;
   close(): void;
 }
 
@@ -73,12 +89,12 @@ export async function decodeImage(bytes: Uint8Array, format: ImageFormat): Promi
       URL.revokeObjectURL(url);
       return null;
     }
-    return { image: img, close: () => URL.revokeObjectURL(url) };
+    return { image: img, bytes: bytes.length, close: () => URL.revokeObjectURL(url) };
   }
   const mime = MIME[format];
   if (mime === undefined) return null;
   const bitmap = await createImageBitmap(new Blob([copy], { type: mime }));
-  return { image: bitmap, close: () => bitmap.close() };
+  return { image: bitmap, bytes: bitmap.width * bitmap.height * 4, close: () => bitmap.close() };
 }
 
 export interface DocImagesOptions {
@@ -88,6 +104,8 @@ export interface DocImagesOptions {
   readonly onReady: () => void;
   readonly decode?: (bytes: Uint8Array, format: ImageFormat) => Promise<DecodedImage | null>;
   readonly rendition?: Rendition;
+  /** L'ora in millisecondi, per le prove. */
+  readonly now?: () => number;
 }
 
 export interface DocImages {
@@ -110,7 +128,10 @@ const BROKEN: ImageState = { kind: "broken" };
 export function createDocImages(options: DocImagesOptions): DocImages {
   const decode = options.decode ?? decodeImage;
   const rendition = options.rendition ?? renditionOf;
+  const now = options.now ?? (() => performance.now());
   const states = new Map<string, ImageState>();
+  /** Quando ogni parte si è chiesta l'ultima volta, dalla più vecchia. */
+  const asks = new Map<string, number>();
   const decoded = new Map<string, DecodedImage>();
   /** Le parti lette da quando il documento si è (ri)aperto. */
   let fresh = new Set<string>();
@@ -127,7 +148,7 @@ export function createDocImages(options: DocImagesOptions): DocImages {
     return format === "unknown" ? null : decode(bytes, format);
   };
 
-  const settle = (part: string, asked: Set<string>, image: DecodedImage | null): void => {
+  const settle = (part: string, asked: Set<string>, at: number, image: DecodedImage | null): void => {
     // Chiesta prima di una riapertura: la risposta è del documento di prima.
     if (disposed || asked !== fresh) {
       image?.close();
@@ -142,18 +163,40 @@ export function createDocImages(options: DocImagesOptions): DocImages {
     }
     options.onReady();
     before?.close();
+    trim(at - KEEP_MS);
+  };
+
+  /**
+   * Lascia le immagini che nessuno chiede da prima di `before`, dalla più
+   * vecchia, finché si torna sotto il tetto.
+   */
+  const trim = (before: number): void => {
+    let held = 0;
+    for (const image of decoded.values()) held += image.bytes ?? 0;
+    for (const [part, at] of [...asks]) {
+      if (held <= MAX_DECODED_BYTES || at > before) return;
+      const image = decoded.get(part);
+      if (image === undefined) continue;
+      held -= image.bytes ?? 0;
+      image.close();
+      for (const map of [decoded, states, asks]) map.delete(part);
+      fresh.delete(part);
+    }
   };
 
   return {
     get(part) {
       const known = states.get(part);
       if (disposed) return BROKEN;
+      asks.delete(part);
+      const at = now();
+      asks.set(part, at);
       if (known !== undefined && fresh.has(part)) return known;
       const asked = fresh;
       asked.add(part);
       load(part).then(
-        (image) => settle(part, asked, image),
-        () => settle(part, asked, null),
+        (image) => settle(part, asked, at, image),
+        () => settle(part, asked, at, null),
       );
       if (known !== undefined) return known;
       states.set(part, PENDING);
@@ -171,6 +214,7 @@ export function createDocImages(options: DocImagesOptions): DocImages {
       for (const image of decoded.values()) image.close();
       decoded.clear();
       states.clear();
+      asks.clear();
     },
   };
 }

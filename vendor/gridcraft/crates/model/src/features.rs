@@ -55,6 +55,36 @@ pub struct TableColumn {
     /// deleted; inserted columns are unmapped.
     #[serde(default)]
     pub xml: Option<XmlColumnPr>,
+    /// The formats Excel gives the column's cells when it adds rows. They move with the column;
+    /// inserted columns have none. The border slots belong to the table, and stay empty here.
+    #[serde(default)]
+    pub formats: TableFormats,
+}
+
+/// The formats a table, or one of its columns, keeps for its parts: Excel applies them to the
+/// cells it adds, they don't change how the present ones look.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TableFormats {
+    pub header: Option<Box<Style>>,
+    pub data: Option<Box<Style>>,
+    pub totals: Option<Box<Style>>,
+    pub header_border: Option<Box<Style>>,
+    pub table_border: Option<Box<Style>>,
+    pub totals_border: Option<Box<Style>>,
+    /// Names of cell styles for the same parts.
+    pub header_style: Option<String>,
+    pub data_style: Option<String>,
+    pub totals_style: Option<String>,
+}
+
+/// What a table says of itself: the comment of the name manager and the alternative text.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TableDescription {
+    pub comment: Option<String>,
+    pub alt_text: Option<String>,
+    pub alt_summary: Option<String>,
 }
 
 /// A table column's binding to an XML map (`<xmlColumnPr>`).
@@ -93,6 +123,10 @@ pub struct Table {
     /// The connection (`xl/connections.xml`) an XML table is bound through.
     #[serde(default)]
     pub connection_id: Option<u32>,
+    #[serde(default)]
+    pub formats: TableFormats,
+    #[serde(default)]
+    pub description: TableDescription,
 }
 
 impl Table {

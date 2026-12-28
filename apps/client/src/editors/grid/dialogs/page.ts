@@ -171,11 +171,6 @@ export function setupParams(values: Values): Record<string, unknown> | string {
     headings: values.headings === true,
   };
   if (values.fit === "fit") {
-    // Il motore conta le pagine intere, e legge una frazione come zero, cioè
-    // «automatico».
-    for (const [key, label] of [["fitWidth", "grid.dialog.page.fit_width"], ["fitHeight", "grid.dialog.page.fit_height"]] as const) {
-      if (!Number.isInteger(values[key])) return t("grid.dialog.error.whole", { label: t(label).replace(/:$/, "") });
-    }
     params.fitWidth = values.fitWidth;
     params.fitHeight = values.fitHeight;
   } else {
@@ -236,8 +231,10 @@ const pageSetup: DialogBuilder = async (context) => {
             ],
           },
           { kind: "number", key: "scale", label: t("grid.dialog.page.scale"), min: 10, max: 400, disabled: v.fit !== "scale" },
-          { kind: "number", key: "fitWidth", label: t("grid.dialog.page.fit_width"), min: 0, max: 32767, disabled: v.fit !== "fit" },
-          { kind: "number", key: "fitHeight", label: t("grid.dialog.page.fit_height"), min: 0, max: 32767, disabled: v.fit !== "fit" },
+          // Il motore conta le pagine intere, e legge una frazione come zero,
+          // cioè «automatico».
+          { kind: "number", key: "fitWidth", label: t("grid.dialog.page.fit_width"), min: 0, max: 32767, whole: true, disabled: v.fit !== "fit" },
+          { kind: "number", key: "fitHeight", label: t("grid.dialog.page.fit_height"), min: 0, max: 32767, whole: true, disabled: v.fit !== "fit" },
           { kind: "note", text: t("grid.dialog.page.fit_note") },
           {
             kind: "select",

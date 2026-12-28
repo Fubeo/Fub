@@ -389,6 +389,22 @@ describe("la cornice della Tabella", () => {
     expect(edits.every((edit) => edit.kind !== "set" || edit.blocks.length === 1)).toBe(true);
   });
 
+  it("«Taglia» dal menu su celle vuote che nel frattempo spariscono non segna niente", async () => {
+    const { frame, rows } = mount([["Nome", "Voto"], ["Ada", "10"], ["", ""]]);
+    frame.focus({ row: 2, column: 0 });
+    frame.menu().find((entry) => entry.id === "table.cut")!.run();
+    // Gli appunti devono ancora rispondere, e la riga sparisce.
+    rows.splice(2, 1);
+    frame.update();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(frame.cutRange).toBeNull();
+    // Senza cambi nel mezzo il segno c'è.
+    frame.focus({ row: 1, column: 0 });
+    frame.menu().find((entry) => entry.id === "table.cut")!.run();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(frame.cutRange).toEqual({ r0: 1, c0: 0, r1: 1, c1: 0 });
+  });
+
   it("un taglio che incollato uscirebbe dalla tabella non sposta: è un incolla qualunque", () => {
     const { frame, rows } = mount(ROWS);
     const store = { text: "", html: "" };

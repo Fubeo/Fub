@@ -264,7 +264,7 @@ describe("desk-board (T12)", () => {
     all.mockRestore();
   });
 
-  it("il divisore corre fino a metà, ma la misura salvata è già quella d'arrivo; chiudere non la perde", () => {
+  it("il divisore corre fino a metà, ma la misura salvata è già quella d'arrivo; chiudere non la perde", async () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     const { element, teardown } = board();
@@ -286,7 +286,9 @@ describe("desk-board (T12)", () => {
     expect(shown()).toBeGreaterThan(0.5);
     expect(shown()).toBeLessThan(0.58);
     teardown();
-    expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.5, h: {} });
+    // Si scrive dopo aver letto le misure salvate, anche a Scrivania chiusa.
+    await vi.waitFor(() =>
+      expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.5, h: {} }));
     setMotionDriver(null);
   });
 

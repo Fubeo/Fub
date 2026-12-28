@@ -226,7 +226,11 @@ describe("convert mirror (TransferOwner schema)", () => {
   it("the twin converters keep the rest of the page", () => {
     const cases = JSON.parse(readFileSync(new URL("./fixtures/convert-parity.json", import.meta.url), "utf8"));
     for (const c of cases) {
-      const md = Convert.htmlToMarkdown(c.html, {}, [], []);
+      const assets = [];
+      const notes = [];
+      const md = Convert.htmlToMarkdown(c.html, {}, assets, notes);
+      if (c.assets) assert.deepEqual(assets.map((a) => a.orig_url), c.assets, `case "${c.name}": addresses`);
+      if (c.notes !== undefined) assert.equal(notes.length, c.notes, `case "${c.name}": notes`);
       for (const expected of c.contains || []) {
         assert.ok(md.includes(expected), `case "${c.name}": missing ${JSON.stringify(expected)} in ${JSON.stringify(md)}`);
       }

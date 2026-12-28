@@ -30,7 +30,19 @@ pub(super) fn set_anchor(block: &mut Block, id: String) {
 }
 
 pub(super) fn span_of<'a>(node: &'a AstNode<'a>, offsets: &Offsets<'_>) -> Span {
-    sourcepos_span(node.data.borrow().sourcepos, offsets)
+    let ast = node.data.borrow();
+    let span = sourcepos_span(ast.sourcepos, offsets);
+    // Il paragrafo staccato da sopra una tabella: con le righe a `\r\n` comrak
+    // gli dà per fine l'inizio della sua ultima riga. Finisce dove finisce lei.
+    let above_a_table = matches!(ast.value, NodeValue::Paragraph)
+        && node
+            .next_sibling()
+            .is_some_and(|next| matches!(next.data.borrow().value, NodeValue::Table(_)));
+    if above_a_table {
+        let end = offsets.line_end(ast.sourcepos.end.line);
+        return Span::new(span.start, end.max(span.start));
+    }
+    span
 }
 
 /// Lo span di un figlio, ritagliato su quello del padre.

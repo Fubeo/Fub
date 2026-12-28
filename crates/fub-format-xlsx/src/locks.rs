@@ -264,6 +264,8 @@ mod tests {
             filter: Vec::new(),
             table_type: None,
             connection_id: None,
+            formats: Default::default(),
+            description: Default::default(),
         }
     }
 

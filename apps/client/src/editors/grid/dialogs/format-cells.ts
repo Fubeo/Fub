@@ -12,14 +12,13 @@ import { FONT_SIZES, FONTS, numberFormatOf } from "../comandi/tabs";
 import { themeColors } from "../comandi/palette";
 import type { DialogBuilder, DialogContext } from "./host";
 import { formDialog } from "./form";
-import type { Choice, FieldSpec, Values } from "./fields";
+import { choices, type FieldSpec, type Values } from "./fields";
 import { colorField, colorHex, modelColor } from "./colors";
 import { t, type DialogKey } from "./strings";
 
 type Json = Record<string, unknown>;
 
 const object = (value: unknown): Json => (value && typeof value === "object" && !Array.isArray(value) ? (value as Json) : {});
-const choices = (list: readonly (readonly [string, DialogKey])[]): Choice[] => list.map(([value, label]) => ({ value, label: t(label) }));
 
 // ── Numero ──────────────────────────────────────────────────────────────
 
@@ -611,9 +610,9 @@ const formatCells: DialogBuilder = async (context) => {
         label: t("grid.dialog.format.tab.alignment"),
         fields: (current) => [
           { kind: "select", key: "h", label: t("grid.dialog.format.horizontal"), options: choices(H_ALIGN) },
-          { kind: "number", key: "indent", label: t("grid.dialog.format.indent"), min: 0, max: 250 },
+          { kind: "number", key: "indent", label: t("grid.dialog.format.indent"), min: 0, max: 250, whole: true },
           { kind: "select", key: "v", label: t("grid.dialog.format.vertical"), options: choices(V_ALIGN) },
-          { kind: "number", key: "rotation", label: t("grid.dialog.format.rotation"), min: -90, max: 90, disabled: current.stacked === true },
+          { kind: "number", key: "rotation", label: t("grid.dialog.format.rotation"), min: -90, max: 90, whole: true, disabled: current.stacked === true },
           { kind: "check", key: "stacked", label: t("grid.dialog.format.stacked") },
           {
             kind: "section",
@@ -702,10 +701,7 @@ const formatCells: DialogBuilder = async (context) => {
       }
       return true;
     },
-    params: (current) => {
-      const patch = stylePatch(start, current);
-      return Object.keys(patch).length ? { style: patch } : { style: {} };
-    },
+    params: (current) => ({ style: stylePatch(start, current) }),
   });
 };
 

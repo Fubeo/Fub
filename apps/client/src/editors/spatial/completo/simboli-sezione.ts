@@ -56,8 +56,8 @@ export function poniSimbolo(corrente: SimboloCorrente, nome: string | null): voi
 export interface AzioniSimboli {
   /// Una lettura del motore (`disegno.<id>`): ciò che rende, o `null` se non risponde o rifiuta.
   leggi(id: string, valore: Readonly<Record<string, unknown>>): Promise<unknown>;
-  /// Un comando dell'indice, senza la sua finestra, dal percorso unico.
-  esegui(id: string, valori: Readonly<Record<string, unknown>>): Promise<void>;
+  /// Un comando dell'indice, senza la sua finestra, dal percorso unico: `true` se è andato.
+  esegui(id: string, valori: Readonly<Record<string, unknown>>): Promise<boolean>;
 }
 
 /// I simboli di una lettura di `symbol.list`; quelli che non si leggono si saltano.
@@ -145,6 +145,12 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
 
       /// L'ultima lettura della lista chiesta: una più vecchia che arriva dopo non vale.
       let lettura = 0;
+      /// Una lista nuova arrivata mentre si scriveva il nome.
+      let daRifare = false;
+      vita.listen(corpo, "focusout", (evento) => {
+        const verso = (evento as FocusEvent).relatedTarget;
+        if (daRifare && !vita.closed && !(verso instanceof Node && corpo.contains(verso))) costruisci();
+      });
       const rileggi = (): void => {
         const questa = ++lettura;
         void azioni.leggi("symbol.list", {}).then((letto) => {
@@ -157,7 +163,9 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
             if (rimasti.length !== stato.scelti.length) scegli(rimasti);
             if (corrente.nome !== null && !nomi.has(corrente.nome)) poniSimbolo(corrente, null);
           } else stato.simboli ??= [];
-          costruisci();
+          // Chi sta scrivendo il nome non perde il campo: la sezione si rifà quando ne esce.
+          if (corpo.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) daRifare = true;
+          else costruisci();
         });
       };
 
@@ -169,10 +177,18 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
         return b;
       };
 
-      const manda = (id: string, valori: Readonly<Record<string, unknown>>): void => {
-        void azioni.esegui(id, valori).then(() => {
+      /// `fatto` cambia il nome scritto e la scelta solo se il comando è andato: un rifiuto li
+      /// lascia, per riprovare. Vale anche se intanto la sezione si è ridisegnata.
+      const manda = (id: string, valori: Readonly<Record<string, unknown>>, fatto?: () => void): void => {
+        void azioni.esegui(id, valori).then((andato) => {
+          if (andato) fatto?.();
           if (!vita.closed) rileggi();
         });
+      };
+
+      /// Svuota il campo del nome, se intanto non se ne è scritto un altro.
+      const nomeUsato = (nome: string): void => {
+        if (stato.nome.trim() === nome) stato.nome = "";
       };
 
       /// Modifica simbolo: le istanze scelte, o con `nome` le istanze di quel simbolo, nella modalità
@@ -182,12 +198,13 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
           void azioni.esegui("symbol.edit", {});
           return;
         }
-        void azioni.esegui("symbol.selectInstances", { name: nome }).then(() => {
-          if (!vita.closed) void azioni.esegui("symbol.edit", {});
+        void azioni.esegui("symbol.selectInstances", { name: nome }).then((andato) => {
+          if (andato && !vita.closed) void azioni.esegui("symbol.edit", {});
         });
       };
 
       const costruisci = (): void => {
+        daRifare = false;
         corpo.replaceChildren();
         corpo.setAttribute("aria-label", t("draw.simboli.titolo"));
         const simboli = stato.simboli;
@@ -264,8 +281,7 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
                 campo.setError(t("draw.simboli.nome.preso"));
                 return;
               }
-              stato.nome = "";
-              manda("symbol.new", nome === "" ? {} : { name: nome });
+              manda("symbol.new", nome === "" ? {} : { name: nome }, () => nomeUsato(nome));
             }),
             pulsante("draw.simboli.inserisci", senzaUno, () => manda("symbol.place", { name: uno })),
             pulsante("draw.simboli.rinomina", senzaUno, () => {
@@ -275,9 +291,10 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
                 return;
               }
               const nuovo = stato.nome.trim();
-              stato.nome = "";
-              scegli([nuovo]);
-              manda("symbol.options", { name: uno, newName: nuovo });
+              manda("symbol.options", { name: uno, newName: nuovo }, () => {
+                nomeUsato(nuovo);
+                if (stato.scelti.length === 1 && stato.scelti[0] === uno) scegli([nuovo]);
+              });
             }),
             pulsante("draw.simboli.duplica", senzaUno, () => manda("symbol.duplicate", { name: uno })),
           ),
@@ -310,8 +327,9 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
             }),
             pulsante("draw.simboli.elimina", stato.scelti.length === 0 ? "draw.simboli.perche.scelti" : null, () => {
               const nomi = stato.scelti;
-              scegli([]);
-              manda("symbol.delete", nomi.length === 1 ? { name: nomi[0] } : { names: [...nomi] });
+              manda("symbol.delete", nomi.length === 1 ? { name: nomi[0] } : { names: [...nomi] }, () =>
+                scegli(stato.scelti.filter((n) => !nomi.includes(n))),
+              );
             }),
           ),
         );

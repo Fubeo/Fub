@@ -437,10 +437,15 @@ fn a_drawing_and_its_charts_stay_as_the_file_had_them_while_their_objects_do() {
 
 /// A workbook with its own table style, whose formats sit among the conditional ones.
 fn with_table_style(table_style_info: &str) -> Vec<u8> {
+    with_table("", r#"<tableColumn id="1" name="a"/><tableColumn id="2" name="b"/>"#, table_style_info)
+}
+
+/// A workbook with a table: its own attributes, its columns, and what follows them.
+fn with_table(attrs: &str, columns: &str, tail: &str) -> Vec<u8> {
     let styles = r#"<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xr9="http://schemas.microsoft.com/office/spreadsheetml/2016/revision9"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="1"><xf/></cellXfs><dxfs count="3"><dxf><font><b/><color rgb="FF00AA11"/></font></dxf><dxf><font><color rgb="FF112233"/></font></dxf><dxf><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.79998168889431442"/><bgColor rgb="FFABCDEF"/></patternFill></fill><border><top style="thin"><color auto="1"/></top></border></dxf></dxfs><tableStyles count="2" defaultTableStyle="Aziendale &amp; blu" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Aziendale &amp; blu" pivot="0" count="3" xr9:uid="{0}"><tableStyleElement type="headerRow" dxfId="2"/><tableStyleElement type="firstRowStripe" size="2" dxfId="0"/><tableStyleElement type="lastColumn" dxfId="99"/></tableStyle><tableStyle name="Vuoto" table="0" count="0"/></tableStyles></styleSheet>"#;
     let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#;
     let table = format!(
-        r#"<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="T" ref="A1:B2"><tableColumns count="2"><tableColumn id="1" name="a"/><tableColumn id="2" name="b"/></tableColumns>{table_style_info}</table>"#
+        r#"<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="T" ref="A1:B2"{attrs}><tableColumns count="2">{columns}</tableColumns>{tail}</table>"#
     );
     super::minimal(
         r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>a</t></is></c><c r="B1" t="inlineStr"><is><t>b</t></is></c></row><row r="2"><c r="A2"><v>1</v></c></row></sheetData><conditionalFormatting sqref="D1"><cfRule type="expression" dxfId="1" priority="1"><formula>A2=1</formula></cfRule></conditionalFormatting><tableParts count="1"><tablePart r:id="rT"/></tableParts>"#,
@@ -485,6 +490,60 @@ fn the_workbooks_own_table_styles_stay_with_their_formats() {
         let again = part(&write_xlsx(&wb).unwrap(), "xl/styles.xml");
         assert_eq!(crate::xml::parse(again.as_bytes()).unwrap().child("dxfs").unwrap().kids("dxf").count(), before);
     }
+}
+
+#[test]
+fn a_table_keeps_its_formats_and_its_alternative_text() {
+    let file = with_table(
+        r#" comment="Vendite &amp; resi" headerRowDxfId="2" dataDxfId="0" tableBorderDxfId="2" headerRowCellStyle="Titolo &amp; 1""#,
+        r#"<tableColumn id="1" name="a" dataDxfId="0" totalsRowDxfId="2" dataCellStyle="Virgola"/><tableColumn id="2" name="b" headerRowDxfId="99"/>"#,
+        r#"<tableStyleInfo name="TableStyleMedium2" showRowStripes="1"/><extLst><ext uri="{504A1905-F514-4f6f-8877-14C23A59335A}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:table altText="Vendite" altTextSummary="Le vendite &quot;nette&quot;"/></ext></extLst>"#,
+    );
+    let (mut wb, _) = read_xlsx(&file).unwrap();
+    let read = wb.sheets[0].tables[0].clone();
+    assert!(read.formats.data.as_ref().is_some_and(|s| s.font.bold));
+    // A number no format answers to is left out.
+    assert_eq!(read.columns[1].formats, Default::default());
+    assert_eq!(read.description.alt_summary.as_deref(), Some("Le vendite \"nette\""));
+    // The formats are numbered again: one more rule comes before them.
+    let sheet = std::sync::Arc::make_mut(&mut wb.sheets[0]);
+    let mut rule = sheet.cond_formats[0].clone();
+    if let gridcraft_model::CfRule::Expression { style, .. } = &mut rule.rule {
+        style.font.italic = true;
+    }
+    sheet.cond_formats.push(rule);
+    let mut counts = Vec::new();
+    for _ in 0..2 {
+        let out = write_xlsx(&wb).unwrap();
+        let root = crate::xml::parse(part(&out, "xl/styles.xml").as_bytes()).unwrap();
+        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
+        counts.push(dxfs.len());
+        let text = part(&out, "xl/tables/table1.xml");
+        let table = crate::xml::parse(text.as_bytes()).unwrap();
+        let named = |attr: &str| dxfs[table.attr_u32(attr).unwrap() as usize];
+        assert_ne!(table.attr("dataDxfId"), Some("0"), "{text}");
+        assert!(named("dataDxfId").path(&["font", "b"]).is_some());
+        let fill = named("headerRowDxfId").path(&["fill", "patternFill", "fgColor"]).unwrap();
+        assert_eq!(fill.attr("tint"), Some("0.79998168889431442"));
+        assert_eq!(table.attr("comment"), Some("Vendite & resi"));
+        wb = read_xlsx(&out).unwrap().0;
+        let again = &wb.sheets[0].tables[0];
+        assert_eq!((&again.formats, &again.columns, &again.description), (&read.formats, &read.columns, &read.description));
+    }
+    // Saved and read again, nothing piles up.
+    assert_eq!(counts[0], counts[1]);
+}
+
+#[test]
+fn a_hidden_totals_row_keeps_what_it_held() {
+    let columns = r#"<tableColumn id="1" name="a" totalsRowLabel="Totale"/><tableColumn id="2" name="b" totalsRowFunction="custom"><totalsRowFormula>SUM(A2:A2)</totalsRowFormula></tableColumn>"#;
+    let (wb, _) = read_xlsx(&with_table("", columns, "")).unwrap();
+    let out = write_xlsx(&wb).unwrap();
+    let text = part(&out, "xl/tables/table1.xml");
+    assert!(!text.contains("totalsRowShown") && !text.contains("totalsRowCount"), "{text}");
+    let again = read_xlsx(&out).unwrap().0;
+    assert_eq!(again.sheets[0].tables[0].columns, wb.sheets[0].tables[0].columns);
+    assert_eq!(again.sheets[0].tables[0].columns[1].totals_label.as_deref(), Some("SUM(A2:A2)"));
 }
 
 #[test]

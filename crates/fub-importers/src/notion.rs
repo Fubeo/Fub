@@ -946,7 +946,7 @@ pub fn escape(text: &str) -> String {
 
 /// L'inizio di ogni riga che Markdown leggerebbe come un blocco: un titolo,
 /// una citazione, una voce, un righello, un rientro di codice.
-fn guard_lines(text: &str) -> String {
+pub(crate) fn guard_lines(text: &str) -> String {
     text.split('\n')
         .map(guard_start)
         .collect::<Vec<_>>()

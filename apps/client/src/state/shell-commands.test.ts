@@ -35,6 +35,17 @@ describe("il bersaglio web di un segnalibro", () => {
   });
 });
 
+describe("una cartella in un segnalibro", () => {
+  it("si fa mostrare dall'albero, che ne chiede il contenuto e apre le cartelle sopra", async () => {
+    const { on } = await import("./store");
+    const shown: string[] = [];
+    const off = on("reveal-folder", (folder) => shown.push(folder));
+    await openBookmarkTarget({ k: "folder", path: "Progetti/Archivio" });
+    off();
+    expect(shown).toEqual(["Progetti/Archivio"]);
+  });
+});
+
 describe("una vista con argomenti in un segnalibro", () => {
   it("si riapre con i suoi argomenti, da sola e fra le schede", async () => {
     const { activeTab } = await import("./layout");

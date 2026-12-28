@@ -88,8 +88,11 @@ pub(super) fn extract(
     let body = match grezzo {
         Some(grezzo) => {
             let ctx = context(host)?;
+            // Il segno si cerca nel modello, non in ciò che ne esce: il titolo
+            // può contenere `{{selection}}` come testo.
+            let marked = grezzo.replace(SELECTION, MARK);
             wrap_selection(
-                expand_full(&grezzo, &file_name(&id), &ctx, host)?,
+                expand_full(&marked, &file_name(&id), &ctx, host)?,
                 &selected,
             )
         }
@@ -171,17 +174,22 @@ fn replacement(
     )
 }
 
+/// Dove un template vuole la selezione.
+const SELECTION: &str = "{{selection}}";
+/// Ciò che sta al posto di [`SELECTION`] mentre gli altri segnaposto si
+/// espandono: un carattere che il nome di una nota non può avere.
+const MARK: &str = "\0";
+
 /// Il corpo della nota estratta da un template: la selezione dove il template
-/// dice `{{selection}}`, altrimenti in coda al suo testo dopo una riga vuota,
+/// ha il suo segno ([`MARK`]), altrimenti in coda al suo testo dopo una riga vuota,
 /// con i terminatori di riga del template.
 ///
 /// La sorgente toglie la selezione in ogni caso (al suo posto un link, un
 /// embed o niente), quindi un template che non la colloca non può lasciarla
 /// fuori: il testo non starebbe più da nessuna parte (difetto I21).
 fn wrap_selection(expanded: String, selected: &str) -> String {
-    const SELECTION: &str = "{{selection}}";
-    if expanded.contains(SELECTION) {
-        return expanded.replace(SELECTION, selected);
+    if expanded.contains(MARK) {
+        return expanded.replace(MARK, selected);
     }
     if expanded.is_empty() {
         return selected.to_string();

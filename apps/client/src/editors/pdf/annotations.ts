@@ -553,7 +553,9 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     }
   }
 
-  function rebuildFromSource(source: string): void {
+  /// I segni come li dice `source`. `current` è il motore che ha già quel
+  /// testo, dopo un suo cambio: il file non si rilegge da capo a ogni gesto.
+  function rebuildFromSource(source: string, current?: SceneEngine): void {
     rawSource = source;
     byPage = new Map();
     liveIds = new Set();
@@ -563,7 +565,7 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     engine = null;
 
     try {
-      const opened = SceneEngine.open(source);
+      const opened = current ?? SceneEngine.open(source);
       engine = opened;
       if (opened.model) {
         collectIds(opened.model.root, allIds);
@@ -606,7 +608,7 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
   /// se chi tiene il file ha preso il cambio; falso se l'ha rifiutato.
   function committed(operation: TextOperation, before: string, record: () => void): boolean {
     const nextText = engine!.text;
-    rebuildFromSource(nextText);
+    rebuildFromSource(nextText, engine!);
     const refusal = options.onCommit?.({ text: nextText, operation }) ?? null;
     if (refusal) rebuildFromSource(refusal.text ?? before);
     else record();

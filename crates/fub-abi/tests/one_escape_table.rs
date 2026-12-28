@@ -89,6 +89,14 @@ fn root() -> PathBuf {
 fn production_sources() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     walk(&root(), "", &mut out);
+    // Un modulo di prova in un file suo non è produzione.
+    let tests: Vec<String> = out
+        .iter()
+        .flat_map(|(file, source)| crate::a_named_rule_is_declared::test_files(file, source))
+        .collect();
+    for file in tests {
+        out.remove(&file);
+    }
     out
 }
 

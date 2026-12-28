@@ -307,3 +307,43 @@ fn gli_stili_di_tabella_della_cartella_si_contano_con_i_loro_formati() {
     let other = with_table_styles(&own.replace("FF00AA11", "FFAA0011"));
     assert!(!all_differences(&file, &other).is_empty());
 }
+
+#[test]
+fn una_tabella_conta_i_formati_che_nomina_e_non_il_loro_numero() {
+    let lost = |file: &[u8], edit: &dyn Fn(&mut gridcraft_model::Workbook)| -> Vec<String> {
+        differences(
+            &inventory(file).unwrap(),
+            &inventory(&rewritten(file, |wb| edit(wb))).unwrap(),
+            |_| true,
+        )
+        .iter()
+        .filter(|difference| difference.after < difference.before)
+        .map(ToString::to_string)
+        .collect()
+    };
+    let file = common::formatted_table();
+    // Una regola in più passa davanti nella tabella dei formati: i numeri
+    // cambiano, i formati no.
+    let renumbered = |wb: &mut gridcraft_model::Workbook| {
+        let mut style = gridcraft_model::Style::default();
+        style.font.italic = true;
+        std::sync::Arc::make_mut(&mut wb.sheets[0])
+            .cond_formats
+            .push(gridcraft_model::CondFormat {
+                ranges: vec![gridcraft_core::RangeRef::parse("D1").unwrap()],
+                rule: gridcraft_model::CfRule::Expression {
+                    formula: "A2=1".into(),
+                    style: Box::new(style),
+                },
+                priority: 0,
+                stop_if_true: false,
+            });
+    };
+    assert_eq!(lost(&file, &renumbered), Vec::<String>::new());
+    // Un formato tolto da una colonna si vede.
+    let dropped = |wb: &mut gridcraft_model::Workbook| {
+        let sheet = std::sync::Arc::make_mut(&mut wb.sheets[0]);
+        sheet.tables[0].columns[0].formats = Default::default();
+    };
+    assert_eq!(lost(&file, &dropped).len(), 1);
+}
