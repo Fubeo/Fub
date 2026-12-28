@@ -34,6 +34,8 @@ scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
 - **Gli stili.** Il campo «Stile» mostra ogni stile nel suo aspetto. In fondo
   all'elenco, «Modifica lo stile…» lo cambia in tutto il documento e «Nuovo
   stile dal testo scelto…» ne crea uno; un solo Annulla torna indietro.
+  Il modulo cambia solo ciò che si tocca: un'interlinea in punti si legge
+  «In punti» e resta com'è finché non se ne sceglie un'altra.
 - **La misura del carattere.** `Ctrl+]` ingrandisce il testo scelto e `Ctrl+[`
   lo riduce, un passo alla volta fra le misure dell'elenco. Se il testo ha
   misure diverse, ogni pezzo fa il suo passo. Sulla tastiera italiana si
