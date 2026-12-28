@@ -74,7 +74,7 @@ le mostra una sotto l'altra con l'etichetta «Colonna 1», «Colonna 2»…, e i
 testo si scrive lì. Tab porta il cursore in fondo al testo della colonna dopo
 e Maiusc+Tab a quella prima; su una voce d'elenco Tab resta il rientro della
 voce, e nell'ultima colonna (o nella prima, con Maiusc+Tab) il tasto fa quello
-che fa fuori dalle colonne. Una colonna senza righe ne riceve una. Le crea «Colonne» (`markdown.columns`) dalla barra o dal
+che fa in una citazione: Tab non sposta la riga. Una colonna senza righe ne riceve una. Le crea «Colonne» (`markdown.columns`) dalla barra o dal
 «/», con un blocco per colonna delle righe selezionate (un blocco di codice o una
 formula resta uno anche con delle righe vuote dentro, e le righe vuote ripetute restano); coi blocchi accesi anche
 «Colonne» nel menu del blocco, che mette il blocco accanto al fratello che lo

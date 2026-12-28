@@ -357,6 +357,7 @@ describe("smartListEnter", () => {
 describe("indent/dedent delle voci", () => {
   it("Tab indenta la voce", () => {
     expect(run(indentListItem, "- a|").out).toBe("  - a|");
+    expect(run(indentListItem, "> - a|").out).toBe(">   - a|");
   });
 
   it("Shift-Tab de-indenta", () => {
@@ -371,6 +372,7 @@ describe("indent/dedent delle voci", () => {
 
   it("fuori dalle liste lasciano il default", () => {
     expect(run(indentListItem, "testo|").handled).toBe(false);
+    expect(run(indentListItem, "> testo|").handled).toBe(false);
     expect(run(dedentListItem, "testo|").handled).toBe(false);
   });
 
