@@ -773,4 +773,68 @@ describe("il clic sulla pagina (T76)", () => {
     expect(space.element.querySelector(".export-page")?.textContent).toContain("Paragrafo 2");
     space.close();
   });
+
+  const at = (from: number) => `data-fub-source-start="${from}" data-fub-source-end="${from + 12}"`;
+
+  // Il numero della voce, quello del commento e quelli delle righe li mette lo
+  // spazio: il blocco lasciato fuori si ritrova anche nella resa senza di loro.
+  it.each([
+    ["una voce numerata", `<ol><li><p ${at(0)}>Prima voce</p></li><li><p ${at(20)}>Seconda voce</p></li></ol>`, "Seconda voce", {}],
+    ["un paragrafo commentato", `<p ${at(0)}>Intro</p><p ${at(20)}>Testo<template class="comment-note" data-author="Anna">Vero?</template> commentato</p>`, "commentato", { commenti: "margine" }],
+    ["un codice numerato", `<p ${at(0)}>Intro</p><pre ${at(20)}><code>let a\nlet b</code></pre>`, "let b", { codice_numerato: true }],
+  ] as const)("lascia fuori %s", async (_name, html, text, contenuto) => {
+    const note: ExportNote = { shown: () => "", current: () => "", readOnly: () => null, write: () => true, reveal: () => {} };
+    const base = defaultProfile();
+    const { space } = open({ render: vi.fn(async () => ({ html, parts: [] }) as unknown as RenderedDocument), measure, note, profile: { ...base, contenuto: { ...base.contenuto, ...contenuto } } });
+    await settle();
+    const shown = () => [...space.element.querySelectorAll<HTMLElement>(".export-fascia")].find((entry) => entry.textContent?.includes(text));
+    expect(shown()).toBeDefined();
+    shown()!.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 10, detail: 1 }));
+    menuItem("Lascia fuori dal PDF")!.click();
+    await settle();
+    expect(shown()).toBeUndefined();
+    expect(space.element.querySelector('[data-section="contenuto"] .export-section-summary')?.textContent).toBe("1 blocco lasciato fuori");
+    space.close();
+  });
+
+  it("il menu si apre anche dopo un blocco aggiunto dal Contenuto", async () => {
+    const note: ExportNote = { shown: () => "", current: () => "", readOnly: () => null, write: () => true, reveal: () => {} };
+    const base = defaultProfile();
+    const { space } = open({
+      render: vi.fn(async () => ({ html: "<p>Uno</p><p>Due</p>", parts: [] }) as unknown as RenderedDocument),
+      measure,
+      note,
+      properties: async () => [{ key: "stato", value: "bozza" }],
+      profile: { ...base, contenuto: { ...base.contenuto, proprieta: "tutte" } },
+    });
+    await settle();
+    const band = [...space.element.querySelectorAll<HTMLElement>(".export-fascia")].find((entry) => entry.textContent?.includes("Due"))!;
+    expect(space.element.querySelector(".export-page")?.textContent).toContain("bozza");
+    band.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 10, detail: 1 }));
+    expect(menuItem("Regola: ")).toBeDefined();
+    space.close();
+  });
+});
+
+it("la banda non conta i segnalibri che un intervallo di pagine lascia fuori dal PDF", async () => {
+  const heading = (page: HTMLElement): BlockSource => {
+    const blocks = printBlocks(page);
+    return {
+      count: blocks.length,
+      measure: (index) => ({ box: { kind: "heading", id: blockId(blocks[index]!, index), level: 1, height: 600 }, top: index * 600, bottom: index * 600 + 600, exact: true }),
+    };
+  };
+  const base = defaultProfile();
+  const profile = { ...base, frontespizio: { ...base.frontespizio, segnalibri: true } };
+  const { space } = open({ render: vi.fn(async () => ({ html: "<h1>Uno</h1><h1>Due</h1>", parts: [] }) as unknown as RenderedDocument), measure: heading, profile });
+  await settle();
+  const facts = () => space.element.querySelector(".export-band")!.textContent!;
+  expect(facts()).toContain("3 segnalibri");
+  space.setProfile({ ...profile, uscita: { ...profile.uscita, pagine: "1" } });
+  await settle();
+  expect(facts()).toContain("0 segnalibri");
+  space.setProfile({ ...profile, uscita: { ...profile.uscita, pagine: "1-99" } });
+  await settle();
+  expect(facts()).toContain("3 segnalibri");
+  space.close();
 });

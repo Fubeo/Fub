@@ -431,8 +431,9 @@ export function fontsBody(context: SectionContext): HTMLElement {
       const font = PRINT_FONTS[id];
       add(id, font.name.split(" ")[0], font.name, font.stack, current === id, () => {
         fonts?.choices[role].cancel();
-        context.memory.delete(WARNING_KEY);
+        const warned = context.memory.delete(WARNING_KEY);
         if (current !== id) set({ [key]: id });
+        else if (warned) context.redraw();
       });
     }
     for (const font of fonts?.list?.caratteri ?? []) {

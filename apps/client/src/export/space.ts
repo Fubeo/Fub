@@ -69,6 +69,7 @@ import { displayPath, longDate } from "./sections/header-footer";
 import { SECTIONS, type ExportSection, type SectionContext } from "./sections/index";
 import { pageMarksOf } from "./sections/page";
 import { bookmarksOf as bookmarkList, pageListOf } from "./page-list";
+import { pageRangeOf } from "./page-range";
 import type { measureSheets } from "./probe";
 import type { PdfToWrite } from "./save";
 import { numberHeadings } from "./themes";
@@ -189,8 +190,10 @@ const ICONS: Readonly<Record<string, readonly string[]>> = {
   "export-goto": ["M19.5 12H5.25", "M11.25 6l-6 6 6 6"],
 };
 
-/// Il conto dei segnalibri del PDF: i titoli della nota impaginata.
-function bookmarksOf(result: SlicedResult): number {
+/// Il conto dei segnalibri del PDF: i titoli della nota impaginata, o nessuno
+/// se escono solo alcune delle `total` pagine (`exportFile`).
+function bookmarksOf(result: SlicedResult, range: ReadonlySet<number> | null, total: number | null): number {
+  if (range && total !== null) for (let page = 1; page <= total; page++) if (!range.has(page)) return 0;
   return result.boxes.filter((box) => box.kind === "heading").length;
 }
 
@@ -487,9 +490,10 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
 
   function updateBand(result: SlicedResult, decor: PageDecor): void {
+    const pages = pageTotal(result, decor);
     band.update(profile, {
-      pages: pageTotal(result, decor),
-      bookmarks: profile.frontespizio.segnalibri ? bookmarksOf(result) : null,
+      pages,
+      bookmarks: profile.frontespizio.segnalibri ? bookmarksOf(result, pageRangeOf(profile.uscita.pagine), pages) : null,
       ms: result.workMs,
     });
   }
@@ -874,6 +878,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     pages: pages.element,
     allPages: () => view === "tutte",
     page: () => paginator.host.querySelector<HTMLElement>(".print-page"),
+    idOf: (element, index) => content.idOf(element, index),
     exclusions,
     excludedChanged,
     openSection: (id) => space.openSection(id),
