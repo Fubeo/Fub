@@ -304,6 +304,12 @@ impl Lavoro<'_> {
                 self.togli(&e);
             }
         }
+        for nodo in self.entrati(prima, poi) {
+            if let Some(e) = self.elemento(nodo).cloned() {
+                self.senza_perdite_dentro(&e)?;
+                self.togli(&e);
+            }
+        }
         for nodo in self.riscritti.clone() {
             let Some(e) = self.elemento(nodo).cloned() else {
                 return Err(Rifiuto::NonMappato(format!(
@@ -315,6 +321,29 @@ impl Lavoro<'_> {
             self.togli(&e);
         }
         Ok(())
+    }
+
+    /// Gli elementi del file, il più alto di ognuno, che il gesto porta da
+    /// fuori dentro un oggetto riscritto intero: il corpo nuovo li scrive già,
+    /// e al posto di prima resterebbero doppi.
+    pub(super) fn entrati(&self, prima: &Posti<'_>, poi: &Posti<'_>) -> Vec<NodeId> {
+        let entra = |id: NodeId| {
+            poi.nodi
+                .get(&id)
+                .is_some_and(|p| self.dentro_un_riscritto(p.genitore, poi))
+                && !self.dentro_un_riscritto(Some(id), prima)
+        };
+        prima
+            .nodi
+            .iter()
+            .filter(|(id, posto)| {
+                self.elemento(**id).is_some_and(|e| !e.ritaglia)
+                    && !self.assorbiti.contains(id)
+                    && entra(**id)
+                    && !posto.genitore.is_some_and(entra)
+            })
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// Il `remove` dell'elemento `e`; le ricette sue e dei suoi discendenti

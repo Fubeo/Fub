@@ -33,7 +33,23 @@ impl Lavoro<'_> {
         if let Some(prima) = self.copia.documento.node(nodo.id) {
             self.pezzo(prima, e, &mut fuori);
         }
+        self.pezzi_entrati(nodo, &mut fuori);
         fuori
+    }
+
+    /// I pezzi di `n` che prima del gesto stavano fuori: anche loro restano gli
+    /// stessi oggetti (`entrati` toglie i loro elementi di prima).
+    fn pezzi_entrati(&self, n: &Node, fuori: &mut Riscritti) {
+        let mappa = &self.copia.mappa;
+        for c in n.children().into_iter().flatten() {
+            let suo = mappa.del_nodo(c.id).filter(|i| {
+                !fuori.contains_key(&c.id) && mappa.elemento(*i).is_some_and(|e| !e.ritaglia)
+            });
+            if let (Some(i), Some(prima)) = (suo, self.copia.documento.node(c.id)) {
+                self.pezzo(prima, i, fuori);
+            }
+            self.pezzi_entrati(c, fuori);
+        }
     }
 
     /// Il pezzo `n`, che nel file è l'elemento `i`, e quelli dentro.

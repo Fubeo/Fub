@@ -7,6 +7,7 @@ use std::sync::Arc;
 use crate::common;
 
 use common::applica::applica;
+use common::nodo;
 use fub_abi::{DrawingCommandRequest, DrawingOutcome, DrawingRefusal};
 use fub_disegno::famiglie::Filtro;
 use fub_disegno::motore::{Disegni, Disegno};
@@ -371,4 +372,43 @@ fn appiattire_i_livelli_con_foreign_object_e_rifiutato() {
     let esito = comando(&mut d, "layer.flatten", &[], json!({ "id": riga }));
     assert_eq!(esito.refused, Some(DrawingRefusal::Unmapped), "{esito:?}");
     assert_eq!(esito.ops, None, "{esito:?}");
+}
+
+/// Un gruppo che ha già la ricetta (fusione e foratura) e un rettangolo fuori.
+fn gruppo_con_la_ricetta() -> String {
+    let svg = gruppo_e_altro("");
+    let mut d = apri(&svg);
+    let esito = comando(
+        &mut d,
+        "transparency.set",
+        &["g1a2b3c4d"],
+        json!({ "opacity": 50, "blend": "multiply", "knockout": true }),
+    );
+    let file = dopo(&svg, &esito);
+    assert!(file.contains("<metadata>"), "{file}");
+    file
+}
+
+#[test]
+fn un_oggetto_che_entra_in_un_gruppo_con_la_ricetta_non_resta_doppio() {
+    let svg = gruppo_con_la_ricetta();
+    let mut d = apri(&svg);
+    let (chi, dove) = (nodo(&mut d, "ob1b1b1b1"), nodo(&mut d, "g1a2b3c4d"));
+    let dentro = json!({ "id": chi, "parent": dove, "index": 0 });
+    let esito = comando(&mut d, "node.move", &[], dentro);
+    let file = dopo(&svg, &esito);
+    assert_eq!(file.matches("#0000cc").count(), 1, "{file}");
+    assert_eq!(file.matches("#cc0000").count(), 1, "{file}");
+    // Resta lo stesso oggetto: chi lo nomina lo trova ancora.
+    assert_eq!(file.matches(r#"id="ob1b1b1b1""#).count(), 1, "{file}");
+    // Riaperto, il gruppo ha tutti e due i pezzi.
+    let mut d = apri(&file);
+    let letto = common::esegui(&mut d, "document.inspect", &[], json!({}))
+        .expect("document.inspect risponde")
+        .reading
+        .expect("document.inspect legge")
+        .to_string();
+    for colore in ["#0000cc", "#cc0000"] {
+        assert_eq!(letto.matches(colore).count(), 1, "{letto}");
+    }
 }
