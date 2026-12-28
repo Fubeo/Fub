@@ -146,9 +146,9 @@ export function installTooling(ctx: EditorContext): void {
   ctx.setColor = setColor;
 
   function setWidth(value: number): void {
-    // La Penna e l'Evidenziatore prendono ogni misura da 0,25 a 200; gli
-    // altri soltanto quelle della barra.
-    const free = (ctx.tool === "pen" || ctx.tool === "highlighter") && value >= MIN_PEN_SIZE && value <= MAX_PEN_SIZE;
+    // Ogni misura da 0,25 a 200, come la dà la scheda dello spessore. La nota
+    // e la copertura non hanno uno spessore: tengono quelle della barra.
+    const free = ctx.tool !== "note" && ctx.tool !== "cover" && value >= MIN_PEN_SIZE && value <= MAX_PEN_SIZE;
     if (!free && !widthsNow().some((option) => option.value === value)) return;
     style().width = value;
     syncControls();
