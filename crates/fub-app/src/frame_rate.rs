@@ -77,6 +77,8 @@ mod linux {
     use webkit2gtk::glib::object::ObjectType;
     use webkit2gtk::WebViewExt;
 
+    use crate::simboli::simbolo;
+
     /// L'identificatore in WebKitGTK: la chiave delle preferenze
     /// (`PreferPageRenderingUpdatesNear60FPSEnabled`, come su macOS) senza il
     /// suffisso `Enabled`, che l'API delle feature toglie. Verificato su
@@ -102,29 +104,12 @@ mod linux {
         SenzaImpostazioni,
     }
 
-    extern "C" {
-        /// Da libc (in libdl prima di glibc 2.34, che GTK porta comunque).
-        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-    }
-
     type GetAll = unsafe extern "C" fn() -> *mut c_void;
     type Length = unsafe extern "C" fn(*mut c_void) -> usize;
     type Get = unsafe extern "C" fn(*mut c_void, usize) -> *mut c_void;
     type Identifier = unsafe extern "C" fn(*mut c_void) -> *const c_char;
     type SetEnabled = unsafe extern "C" fn(*mut c_void, *mut c_void, c_int);
     type Unref = unsafe extern "C" fn(*mut c_void);
-
-    /// Un simbolo già caricato nel processo (`RTLD_DEFAULT`, che è `NULL`).
-    ///
-    /// # Safety
-    ///
-    /// `T` è un puntatore a funzione con la firma C del simbolo.
-    unsafe fn simbolo<T: Copy>(nome: &CStr) -> Option<T> {
-        // SAFETY: `dlsym` con un nome terminato da zero; un puntatore non
-        // nullo è l'indirizzo della funzione, che chi chiama tipizza.
-        let indirizzo = unsafe { dlsym(std::ptr::null_mut(), nome.as_ptr()) };
-        (!indirizzo.is_null()).then(|| unsafe { std::mem::transmute_copy(&indirizzo) })
-    }
 
     /// Accende o spegne il limite a 60 Hz delle `WebKitSettings` della
     /// webview. Va chiamata sul thread principale (`with_webview`).
@@ -146,12 +131,12 @@ mod linux {
                 Some(set_enabled),
                 Some(unref),
             ) = (
-                simbolo::<GetAll>(c"webkit_settings_get_all_features"),
-                simbolo::<Length>(c"webkit_feature_list_get_length"),
-                simbolo::<Get>(c"webkit_feature_list_get"),
-                simbolo::<Identifier>(c"webkit_feature_get_identifier"),
-                simbolo::<SetEnabled>(c"webkit_settings_set_feature_enabled"),
-                simbolo::<Unref>(c"webkit_feature_list_unref"),
+                simbolo::<GetAll>(libc::RTLD_DEFAULT, c"webkit_settings_get_all_features"),
+                simbolo::<Length>(libc::RTLD_DEFAULT, c"webkit_feature_list_get_length"),
+                simbolo::<Get>(libc::RTLD_DEFAULT, c"webkit_feature_list_get"),
+                simbolo::<Identifier>(libc::RTLD_DEFAULT, c"webkit_feature_get_identifier"),
+                simbolo::<SetEnabled>(libc::RTLD_DEFAULT, c"webkit_settings_set_feature_enabled"),
+                simbolo::<Unref>(libc::RTLD_DEFAULT, c"webkit_feature_list_unref"),
             )
             else {
                 return Esito::SenzaApi;
