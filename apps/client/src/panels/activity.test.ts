@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IndexResult, JobProgress, JobStatus, KernelEvent, KernelNotice } from "../host/contract";
 import { openLifetime } from "../ui/lifetime";
 import { forwardNotice, onAnyEvent } from "../state/kernel";
-import { apply, exportArtifacts, exportNotes, mountActivity, nameJob, noticeOf, labelOf, queuedJob, remember, PAST_LIMIT, type JobRow, type Past } from "./activity";
+import { apply, exportArtifacts, exportNotes, mountActivity, nameJob, noticeOf, labelOf, queuedJob, remember, showActivity, PAST_LIMIT, type JobRow, type Past } from "./activity";
 import { api } from "../host/ipc";
 import { state } from "../state/store";
 import samples from "../__fixtures__/mirror-samples.json";
@@ -758,6 +758,22 @@ describe("il ritorno del fuoco dal centro attività", () => {
     const { text, done } = open("puntatore");
     expect(document.activeElement).toBe(text);
     done();
+  });
+
+  it("un totale di zero è una misura che manca: la barra della riga gira, senza «0 / 0»", async () => {
+    document.body.innerHTML = `<button id="activity-button"></button><section id="activity-panel" hidden><ul id="activity-list"></ul></section>`;
+    const query = vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    const lifetime = openLifetime();
+    mountActivity(lifetime);
+    showActivity();
+    await new Promise((done) => setTimeout(done, 0));
+    forwardNotice(notice({ type: "job_started", id: "j0", job: "index.rebuild" }));
+    forwardNotice(notice({ type: "job_progress", id: "j0", progress: { done: 0, total: 0, label: null } }));
+    const row = document.querySelector("#activity-list .activity-row")!;
+    expect(row.querySelector("progress")!.hasAttribute("value")).toBe(false);
+    expect(row.textContent).not.toContain("0 / 0");
+    lifetime.close();
+    query.mockRestore();
   });
 
   it("l'anello della campanella segue i lavori con misura e gira per quelli senza misura (T13)", () => {

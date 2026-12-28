@@ -954,7 +954,7 @@ function row(job: JobRow): HTMLLIElement {
   // una percentuale composta da testo (l'età del job non è un dato mostrato).
   // Indeterminato = `progress` nativo senza valore: il browser disegna l'attesa.
   const bar = document.createElement("progress");
-  if (job.progress && job.progress.total !== null) {
+  if (job.progress && job.progress.total !== null && job.progress.total > 0) {
     bar.max = job.progress.total;
     bar.value = job.progress.done;
     const state = document.createElement("span");

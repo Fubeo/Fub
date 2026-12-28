@@ -26,7 +26,7 @@ import {
   types,
   view,
 } from "./explorer";
-import { namedFolder, noteRow, rowIcon } from "./explorer-rows";
+import { empty, namedFolder, noteRow, rowIcon } from "./explorer-rows";
 
 // --- appuntate, icone, spazi ------------------------------------------------
 
@@ -351,7 +351,7 @@ export async function expandAll(): Promise<void> {
     let added = false;
     for (const content of view.folders.values()) {
       for (const sub of content.folders) {
-        if (!state.expanded.has(sub.path)) {
+        if (!empty(sub) && !state.expanded.has(sub.path)) {
           state.expanded.add(sub.path);
           added = true;
         }
