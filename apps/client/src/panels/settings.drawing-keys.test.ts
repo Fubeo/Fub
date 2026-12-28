@@ -256,6 +256,6 @@ describe("la sezione Disegno completo delle scorciatoie", () => {
     const [nome, tipo, bytes] = vi.mocked(api.saveArtifact).mock.calls[0]!;
     expect(nome).toBe("tasti-disegno-completo.json");
     expect(tipo).toBe("application/json");
-    expect(JSON.parse(new TextDecoder().decode(new Uint8Array(bytes as number[]))).overrides).toEqual({ a: "Cmd+Alt+U" });
+    expect(JSON.parse(new TextDecoder().decode(bytes)).overrides).toEqual({ a: "Cmd+Alt+U" });
   });
 });
