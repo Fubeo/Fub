@@ -200,6 +200,17 @@ suoi segni. L'estensione del browser e l'importazione dell'app applicano le
 stesse regole e condividono i casi di prova in
 `apps/clipper/tests/fixtures/convert-parity.json`.
 
+Una tabella diventa una tabella Markdown: la prima riga fa da testata, la
+larghezza è quella della riga più lunga, un a capo dentro una cella diventa
+`<br />` e una barra verticale si scrive `\|`. La didascalia va prima della
+tabella. Una tabella che impagina (una cella sola, oppure titoli, blocchi di
+codice, citazioni o altre tabelle dentro le celle) resta un seguito di
+paragrafi; le celle unite tengono il testo ma non la larghezza. Il segno di
+citazione sta solo sulle righe citate, fino a sedici livelli, e una citazione
+che non si chiude comincia comunque dove si apre. Una voce di elenco che
+contiene un paragrafo tiene il testo accanto al suo segno. Le caselle da
+spuntare di Evernote diventano `- [ ]` e `- [x]`.
+
 Il corpo della cattura conserva il Markdown riga per riga (titoli, paragrafi,
 elenchi e blocchi di codice), mentre l'estratto resta su una riga sola. Nei
 blocchi di codice resta solo il testo, senza tag né segni di Markdown. Questa
