@@ -53,6 +53,7 @@ import {
   type Text,
 } from "./types";
 import { composingKey } from "../ime";
+import { hiddenWithin, markAlone } from "./groups";
 import type { RibbonCommandState, RibbonItem, RibbonMenuItem, RibbonParts, RibbonStrings } from "./parts";
 
 export type { RibbonCommandState, RibbonItem, RibbonMenuItem, RibbonParts, RibbonStrings } from "./parts";
@@ -229,6 +230,8 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
   let collapsed = false;
   let popover: PopoverHandle | null = null;
   let menuOpen = false;
+  /// Il pulsante del menu aperto.
+  let menuAnchor: HTMLElement | null = null;
   let menuTicket = 0;
   const relabels: (() => void)[] = [];
 
@@ -287,6 +290,8 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
       return;
     }
     if (entry.write !== undefined) {
+      closePopover();
+      endPeek();
       options.write?.(entry.write);
       return;
     }
@@ -308,19 +313,31 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
     const show = (entries: readonly MenuEntry<K>[]) => {
       if (life.closed || ticket !== menuTicket || !anchor.isConnected) return;
       closePopover();
+      // Il menu di prima, se è dello stesso pulsante, chiudendosi lo dice
+      // chiuso: va via prima che questo lo dica aperto.
+      closeContextMenu();
       const items = menuItems(entries, anchor, chosen);
       anchor.setAttribute("aria-expanded", "true");
       menuOpen = true;
+      menuAnchor = anchor;
       showContextMenu(anchor, items.length ? items : [{ label: strings.empty(), disabled: true, run: () => {} }], {
         labelledBy: anchor.id,
         onClose: () => {
           menuOpen = false;
+          menuAnchor = null;
           anchor.setAttribute("aria-expanded", "false");
         },
       });
     };
     if (source instanceof Promise) source.then(show, () => show([]));
     else show(source);
+  }
+
+  /// Il pulsante di un menu, premuto di nuovo, lo chiude.
+  function closedAgain(anchor: HTMLElement): boolean {
+    if (menuAnchor !== anchor) return false;
+    closeContextMenu();
+    return true;
   }
 
   // ── Il menu del tasto destro ──────────────────────────────────────────
@@ -601,7 +618,9 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
       if (shape && old) old.replaceWith(shape);
     };
     const open = () => openMenu(arrow, control.menu(view ?? options.view()), remember);
-    life.listen(arrow, "click", open);
+    life.listen(arrow, "click", () => {
+      if (!closedAgain(arrow)) open();
+    });
     el.append(main, arrow);
     if (control.size === "large") mark(el, "split-large");
     return {
@@ -660,7 +679,7 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
       () => t(control.label),
       (anchor) => {
         if (control.open) openOwn(anchor, control.open);
-        else openMenu(anchor, control.items(view ?? options.view()));
+        else if (!closedAgain(anchor)) openMenu(anchor, control.items(view ?? options.view()));
       },
     );
     if (control.open) {
@@ -841,6 +860,7 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
         view = next;
         shown = control.value(next);
         if (document.activeElement !== input) input.value = shown;
+        availability(input, stateOf(control.id), t(control.label));
         input.disabled = stateOf(control.id)?.enabled === false;
       },
       activate: () => {
@@ -1028,8 +1048,11 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
       unfold(group, true);
       return;
     }
+    const again = group.toggle.getAttribute("aria-expanded") === "true";
     closePopover();
     closeContextMenu();
+    // Premuto di nuovo, si chiude.
+    if (again) return;
     const local = openLifetime();
     const box = document.createElement("div");
     box.className = cls("popup-group");
@@ -1098,32 +1121,6 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
     return (tab?.groups ?? [group]).filter((each) => !each.element.hidden).map((each) => each.element);
   }
 
-  /// L'ultimo raccolto di una fila dispari di raccolti, nell'ordine della
-  /// scheda, prende `data-alone`: resta solo nella sua colonna. Un gruppo
-  /// aperto spezza la fila; i nascosti non contano.
-  function markAlone(groups: readonly Group[]): void {
-    let run: Group[] = [];
-    const close = () => {
-      run.forEach((group, at) => {
-        if (run.length % 2 === 1 && at === run.length - 1) group.element.dataset.alone = "true";
-        else delete group.element.dataset.alone;
-      });
-      run = [];
-    };
-    for (const group of groups) {
-      if (group.element.hidden) {
-        delete group.element.dataset.alone;
-        continue;
-      }
-      if (group.collapsed) run.push(group);
-      else {
-        delete group.element.dataset.alone;
-        close();
-      }
-    }
-    close();
-  }
-
   // ── La riga del perché ────────────────────────────────────────────────
   // In cima al pannello, sopra i foglietti: con la barra ritirata i comandi
   // spenti non si vedono, e la riga se ne va con loro.
@@ -1164,13 +1161,6 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
   });
 
   // ── La barra degli strumenti di una scheda ────────────────────────────
-  /// Nascosto da qualcosa dentro `container`: il pannello di una scheda non
-  /// scelta è nascosto, ma i suoi controlli restano in ordine.
-  function hiddenWithin(control: HTMLElement, container: HTMLElement): boolean {
-    for (let at: HTMLElement | null = control; at && at !== container; at = at.parentElement) if (at.hidden) return true;
-    return false;
-  }
-
   function focusables(container: HTMLElement): HTMLElement[] {
     return [...container.querySelectorAll<HTMLElement>("button, select, input")].filter(
       (control) =>
@@ -1459,7 +1449,8 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
   /// `keepFocus`: chi chiama mette il fuoco da sé, subito dopo.
   function fit(keepFocus = false): void {
     const tab = tabs.find((each) => each.spec.id === selected);
-    if (!tab || collapsed || element.hidden) return;
+    // Ritirata non si vede, tranne quando mostra una scheda per un gesto.
+    if (!tab || (collapsed && !peeking) || element.hidden) return;
     if (!inPlace && popover && tab.groups.some((group) => group.toggle.getAttribute("aria-expanded") === "true")) return;
     const toolbar = tab.toolbar;
     if (pinned && (!tab.groups.includes(pinned) || pinned.element.hidden)) pin(null);
@@ -1539,13 +1530,10 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
       while (step < last && measure()) show((step += 1));
     }
     fitted = widthKey();
-    if (step === 0) {
-      // C'è posto per tutti: niente resta da aprire.
-      if (pinned) {
-        pin(null);
-        fitted = null;
-      }
-      return;
+    if (step <= 1 && pinned) {
+      // C'è posto per tutti i gruppi: niente resta da aprire.
+      pin(null);
+      fitted = null;
     }
     // Dentro i gruppi raccolti il fuoco non ha più dove stare.
     const focus = document.activeElement as HTMLElement | null;
@@ -1815,6 +1803,7 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
   function relabel(): void {
     for (const name of relabels) name();
     for (const tab of tabs) for (const group of tab.groups) for (const one of group.items) one.relabel();
+    for (const one of mini?.items ?? []) one.relabel();
     labelButton(toggle, collapsed ? strings.expand() : strings.collapse());
   }
 
