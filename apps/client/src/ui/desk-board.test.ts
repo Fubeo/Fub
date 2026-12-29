@@ -467,6 +467,41 @@ describe("desk-board (T12)", () => {
       expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.54, h: {} }));
   });
 
+  it("la Base scelta e sparita si nomina, anche se era l'unica del vault", () => {
+    const said = (noFiles: boolean): string => {
+      const payload = makePayload();
+      const tile = payload.cols[1]![0]!;
+      Object.assign(tile.data as object, { chosen: null, missing: { doc: "Liste/Vecchia.base", title: "Vecchia" }, no_files: noFiles, choices: [], open: null });
+      const { element, teardown } = renderDeskBoard(payload, () => {});
+      const text = element.querySelector<HTMLElement>('[data-tile="base"]')!.textContent!;
+      teardown();
+      return text;
+    };
+    expect(said(false)).toContain("«Vecchia»");
+    expect(said(true)).toContain("«Vecchia»");
+  });
+
+  it("un giorno del mese senza nota apre la sua, che la Scrivania crea", () => {
+    const day = (date: string, out: boolean) => ({
+      date, day: Number(date.slice(-2)), out, note: null, lines: 0, tasks: 0, open: 0, late: false,
+      open_action: { action: "desk.day", payload: { date } },
+    });
+    const month = {
+      v: 1, year: 2026, month: 11, first_dow: 1, today: "2026-11-12",
+      weeks: [{ week: 49, days: [day("2026-11-30", false), ...[1, 2, 3, 4, 5, 6].map((n) => day(`2026-12-0${n}`, true))] }],
+      tasks: [], upcoming: [],
+    };
+    const base = makePayload();
+    const payload = makePayload({ cols: [base.cols[0]!, [{ ...base.cols[1]![0]!, tile: "month", data: month }]] });
+    const onAction = vi.fn();
+    const { element, teardown } = renderDeskBoard(payload, onAction);
+    document.body.append(element);
+    element.querySelector<HTMLElement>('[data-day="2026-11-30"]')!.click();
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction.mock.calls[0]![0]).toMatchObject({ action: "desk.day", payload: { date: "2026-11-30" } });
+    teardown();
+  });
+
   it("Esc rimette il divisore dov'era, il rilascio lo salva dov'è", async () => {
     const { element, memory, teardown } = renderDeskBoard(makePayload(), () => {});
     document.body.append(element);

@@ -20,6 +20,7 @@ import { noteFactsActions, noteFactsChanged, noteFactsExtensions, noteFactsLabel
 import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
+import { dayPageSource, followDayPage } from "./day-page-watch";
 import { TYPES_FOLDER_SETTING } from "../../../../state/note-type-commands";
 import { NO_TYPES, parsePropertyTypes, sameTypes, type PropertyTypes } from "./page/properties/kind";
 import { api } from "../../../../host/ipc";
@@ -656,13 +657,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       // La pagina del giorno (E17): in fondo alla giornaliera, se questa nota
       // lo è con la cartella e il formato di adesso.
       ...(opts.completions.dates?.dailyDate ? {
-        dayPage: {
-          current: () => {
-            const doc = docId();
-            const date = opts.completions.dates?.dailyDate?.(doc) ?? null;
-            return date === null ? null : { doc, date };
-          },
-        },
+        dayPage: dayPageSource(docId, (doc) => opts.completions.dates?.dailyDate?.(doc) ?? null),
       } : {}),
       // La pagina del tipo (E5): in fondo alla nota di un tipo, quando il
       // core dice che lo è (`checkTypePage`).
@@ -1184,6 +1179,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   life.add(onEvent("document_renamed", (event) => {
     if (event.to === (docId())) checkTypePage();
   }));
+  followDayPage((command) => engine.runViewCommand(command), docId, life);
   life.add(onEvent("setting_changed", (event) => {
     if (event.key === TYPES_FOLDER_SETTING) checkTypePage();
   }));

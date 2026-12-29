@@ -395,8 +395,8 @@ di riquadri:
   Base scelta viene spostata o cancellata, il riquadro dice quale era e ne fa
   scegliere un'altra;
 - **Il mese**: il mese navigabile (memorizzato nello stato di vista
-  `desk.month`), con le settimane che cominciano dal primo giorno della lingua
-  scelta e i dati di `fub:calendar`. Un giorno apre la sua nota del giorno, e la
+  `desk.month`), con le settimane che cominciano dal giorno scelto nelle
+  impostazioni e i dati di `fub:calendar`. Un giorno apre la sua nota del giorno, e la
   crea se non c'è, come il calendario.
 
 Davanti al nome di ogni nota, in Appuntate, Recenti e Base e nelle righe del

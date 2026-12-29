@@ -446,6 +446,24 @@ mod desk {
         ));
     }
 
+    #[cfg(feature = "base")]
+    #[test]
+    fn la_base_scelta_e_sparita_si_nomina_anche_se_era_l_unica() {
+        let vault = Vault::new();
+        vault.put("a.md", "ciao\n");
+        let mut ws = vault.open();
+        let blob = words(&ws.render_view(&instance()).unwrap());
+        assert!(!blob.contains("non c'è più"), "{blob}");
+        ws.set_setting(
+            DESK_BASE_KEY,
+            SettingValue::Text("Liste/Vecchia.base".into()),
+        )
+        .unwrap();
+        let blob = words(&ws.render_view(&instance()).unwrap());
+        assert!(blob.contains("La Base scelta non c'è più"), "{blob}");
+        assert!(blob.contains("«Vecchia»"), "{blob}");
+    }
+
     #[test]
     fn senza_ricerca_i_compiti_lo_dicono_e_il_resto_si_vede() {
         let vault = Vault::new();

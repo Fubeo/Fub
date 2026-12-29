@@ -13,7 +13,7 @@
 // dal DOM un widget che esce dalla vista, e rimontare la vista a ogni
 // scorrimento vorrebbe dire rileggere l'indice per niente. Spento il
 // componente dei template, la vista non è dichiarata e la pagina non c'è.
-import { type EditorState, type Extension, Facet, StateField } from "@codemirror/state";
+import { type EditorState, type Extension, Facet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { embedView } from "../../../../ui/embedded-views";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
@@ -30,8 +30,8 @@ export interface DayPageTarget {
 }
 
 /// Chi sa se la nota aperta è una giornaliera: letto quando lo stato nasce
-/// (un cambio di modalità ricrea il campo). `null`: non lo è, e la pagina non
-/// c'è.
+/// (un cambio di modalità ricrea il campo) e a ogni `refreshDayPage`. `null`:
+/// non lo è, e la pagina non c'è.
 export interface DayPageSource {
   current(): DayPageTarget | null;
 }
@@ -120,9 +120,15 @@ function decorate(state: EditorState, target: DayPageTarget | null): DayValue {
   return { target, decorations: Decoration.set([widget.range(state.doc.length)]) };
 }
 
+/// La nota si rilegge: può essere diventata una giornaliera, o non esserlo più.
+const reread = StateEffect.define<null>();
+
 const dayField = StateField.define<DayValue>({
   create: (state) => decorate(state, state.facet(daySource)?.current() ?? null),
   update(value, transaction) {
+    if (transaction.effects.some((effect) => effect.is(reread))) {
+      return decorate(transaction.state, transaction.state.facet(daySource)?.current() ?? null);
+    }
     // Il widget resta dopo l'ultima riga: una modifica lo rimette in fondo,
     // con lo stesso widget (e quindi lo stesso DOM).
     return transaction.docChanged ? decorate(transaction.state, value.target) : value;
@@ -134,6 +140,16 @@ const dayField = StateField.define<DayValue>({
 /// nota aperta lo è.
 export function dayPage(source: DayPageSource): Extension {
   return [daySource.of(source), hostPlugin, dayField];
+}
+
+/// Rilegge se la nota aperta è una giornaliera: la cartella e il formato
+/// arrivano dalle impostazioni dopo l'editor, e la nota può cambiare nome.
+export function refreshDayPage(view: EditorView): void {
+  const value = view.state.field(dayField, false);
+  if (!value) return;
+  const next = view.state.facet(daySource)?.current() ?? null;
+  if (next?.doc === value.target?.doc && next?.date === value.target?.date) return;
+  view.dispatch({ effects: reread.of(null) });
 }
 
 /// La giornaliera che lo stato mostra, o `null` (i test).

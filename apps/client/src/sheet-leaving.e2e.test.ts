@@ -326,6 +326,22 @@ describe("una formula rifiutata che non può tornare davanti", () => {
   });
 });
 
+it("un componente acceso o spento: la nota aperta rilegge le forme sintattiche, con la stessa superficie", async () => {
+  const { controller } = await shell();
+  const { componentsChanged } = await import("./state/document-controller-surfaces");
+  const { panes } = await import("./state/document-controller-state");
+  const { openVaultRoot } = await import("./state/vault");
+  const { components } = await import("./state/components");
+  await controller.openDocument(NOTE);
+  await turns();
+  const pane = [...panes.values()].find((each) => each.shown?.k === "doc" && each.shown.doc === NOTE)!;
+  const { surface } = pane;
+  const read = vi.spyOn(surface!, "setSyntaxForms" as never);
+  await componentsChanged(Object.assign(Object.create(components()) as object, { root: openVaultRoot() }) as never);
+  expect(pane.surface).toBe(surface);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
 it("una formula che entra fra la rinomina della sessione e quella dei riquadri va nel file col nome nuovo", async () => {
   const { book, enter, answer, sessions, written, writtenTo } = await shell();
   book.hold(true);

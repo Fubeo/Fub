@@ -432,6 +432,8 @@ function renderTileBody(
       onAction,
       lifetime: life,
       keyPrefix: "desk-month",
+      // `desk.day` crea la giornaliera che non c'è, col suo modello.
+      openMissing: true,
     });
     wrap.append(grid);
     return wrap;
@@ -519,10 +521,15 @@ function renderTileBody(
         const dispose = renderer(host, basePayload, onAction, { container: null, figure: noteFigure });
         if (dispose) life.add(dispose);
       }
+    } else if (missing) {
+      // Prima di «nessuna Base nel vault»: la Base scelta può essere stata
+      // l'unica, e chi la cerca deve sapere quale manca.
+      wrap.append(buildEmptyBlock(
+        t("scrivania.base.missing_title", { name: missing.title }),
+        noFiles ? t("scrivania.base.no_files_detail") : t("scrivania.base.missing_detail"),
+      ));
     } else if (noFiles) {
       wrap.append(buildEmptyBlock(t("scrivania.base.no_files_title"), t("scrivania.base.no_files_detail")));
-    } else if (missing) {
-      wrap.append(buildEmptyBlock(t("scrivania.base.missing_title"), t("scrivania.base.missing_detail")));
     } else {
       wrap.append(buildEmptyBlock(t("scrivania.base.unchosen_title"), t("scrivania.base.unchosen_detail")));
     }

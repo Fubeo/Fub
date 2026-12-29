@@ -2,7 +2,7 @@
 // riprenderle, seguirne la rinomina, i componenti spenti, i file senza editor).
 
 import { commitBuffer, commitLeaving, Leaving } from "./document-session-held";
-import { setComponentEditors } from "../editors/core/bootstrap";
+import { readsSyntaxForms, setComponentEditors } from "../editors/core/bootstrap";
 import { uisForFile } from "../editors/core/component-surfaces";
 import { refreshComponents, type Components } from "./components";
 import { type EditorSurface, type SurfaceReference } from "../editors/core/registry";
@@ -13,8 +13,8 @@ import { formatBytes, mediaKindOfId } from "../editors/media/media-types";
 import { depositFiles, relativeUrl } from "../editors/media/attachment-target";
 import { applyNoteCssClasses } from "../theme/snippets";
 import { api } from "../host/ipc";
-import { resolvedReference } from "../host/query";
-import { theseDocuments } from "../host/contract";
+import { resolvedReference, syntaxForms } from "../host/query";
+import { theseDocuments, type SyntaxForm } from "../host/contract";
 import { linkPreference } from "./note-links";
 import { state } from "./store";
 import type { ComponentRefusal, ComponentRow } from "../host/contract";
@@ -299,6 +299,30 @@ function editorDoc(r: Pane): string | null {
   return r.shown?.k === "doc" && r.surface && r.surface.family !== FILE_ONLY_FAMILY ? r.shown.doc : null;
 }
 
+/// Le forme sintattiche di una nota vengono dai componenti accesi: le
+/// superfici rimaste montate le rileggono, con lo stesso testo, cursore e
+/// annullo. Una lettura fallita lascia quelle di prima.
+async function rereadForms(): Promise<void> {
+  const vault = openVaultRoot();
+  const asked = new Map<string, Promise<SyntaxForm[] | null>>();
+  await Promise.all([...panes.values()].map(async (r) => {
+    const { shown, surface } = r;
+    if (shown?.k !== "doc" || !surface?.setSyntaxForms || !(shown.override || readsSyntaxForms(shown.doc))) return;
+    const doc = shown.doc;
+    let reading = asked.get(doc);
+    if (!reading) {
+      reading = syntaxForms(doc).catch((error: unknown) => {
+        console.error(error);
+        return null;
+      });
+      asked.set(doc, reading);
+    }
+    const forms = await reading;
+    if (!forms || r.surface !== surface || r.shown !== shown || shown.doc !== doc || openVaultRoot() !== vault) return;
+    surface.setSyntaxForms(forms);
+  }));
+}
+
 /// Ciò che è acceso è cambiato. Un riquadro «solo come file» il cui
 /// componente è tornato si rimonta nel suo editor; un editor il cui
 /// componente si è spento prima salva ciò che la sessione ha in sospeso, poi
@@ -348,6 +372,7 @@ export async function componentsChanged(next: Components): Promise<void> {
   }
   // Tenuti restano soltanto i pezzi degli editor che non hanno salvato.
   heldEditors.clear();
+  await rereadForms();
   for (const r of panes.values()) {
     const doc = editorDoc(r);
     if (doc !== null) for (const ui of offFor(doc, next)) heldEditors.add(ui);

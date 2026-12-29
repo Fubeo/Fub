@@ -74,7 +74,7 @@ const frontmatter = (text: string): Record<string, string> => Object.fromEntries
   (text.split("---")[1] ?? "").split("\n").filter((line) => line.includes(":")).map((line) => [line.slice(0, line.indexOf(":")).trim(), line.slice(line.indexOf(":") + 1).trim()]),
 );
 
-const mount = (notes: Record<string, string>, view: { date?: string } = { date: "quando" }) => {
+const mount = (notes: Record<string, string>, view: { date?: string } = { date: "quando" }, figure?: (doc: string) => Element) => {
   const files = new Map<string, Stored>(Object.entries(notes).map(([doc, text]) => [doc, { text }]));
   const host = document.createElement("div");
   document.body.append(host);
@@ -117,7 +117,7 @@ const mount = (notes: Record<string, string>, view: { date?: string } = { date: 
     queryIndex, invokeCommand,
     viewState: async () => null as never, setViewState: async () => {},
     onOpenDocument: onOpen, revision: () => "r1",
-  });
+  }, figure ? { figure } : {});
   surface.buffer.setDoc("views:\n  - name: Agenda\n    type: table\n    fub: {view: calendar, date: quando}\n");
   return { host, files, surface, invokeCommand, onOpen, done: () => { surface.destroy(); host.remove(); } };
 };
@@ -156,6 +156,19 @@ const drag = (from: HTMLElement, to: HTMLElement) => {
 };
 
 describe("il calendario nella superficie", () => {
+  it("la figura davanti al titolo c'è solo se chi monta la chiede", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    for (const figure of [undefined, (doc: string): Element => Object.assign(document.createElement("i"), { title: doc })]) {
+      const { host, done } = mount(NOTES, undefined, figure);
+      try {
+        await ready(host);
+        const note = day(host, "2026-08-03").querySelector<HTMLElement>('[data-doc="Mostra.md"]')!;
+        expect(note.querySelector("i")?.title).toBe(figure ? "Mostra.md" : undefined);
+        expect(note.textContent).toBe("Mostra");
+      } finally { done(); }
+    }
+  });
+
   it("la settimana comincia dal giorno scelto nelle impostazioni, e un cambio la ridisegna", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 7, 5, 10, 0));
