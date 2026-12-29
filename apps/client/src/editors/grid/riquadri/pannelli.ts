@@ -298,6 +298,16 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
     panel.timer = null;
   };
 
+  /// Legge dopo la quiete, mai durante un trascinamento.
+  const wait = (panel: Mounted): void => {
+    rest(panel);
+    panel.timer = setTimeout(() => {
+      panel.timer = null;
+      if (engine.dragging()) wait(panel);
+      else void read(panel);
+    }, panel.id === GRID_SIDE_PROPERTIES ? FACTS_QUIET_MS : QUIET_MS);
+  };
+
   const refresh = (): void => {
     if (destroyed) return;
     for (const panel of mounted) {
@@ -306,11 +316,7 @@ export function createGridSidePanels(engine: GridEngine, documentId: string | ((
         panel.stale = true;
         continue;
       }
-      rest(panel);
-      panel.timer = setTimeout(() => {
-        panel.timer = null;
-        void read(panel);
-      }, panel.id === GRID_SIDE_PROPERTIES ? FACTS_QUIET_MS : QUIET_MS);
+      wait(panel);
     }
   };
 

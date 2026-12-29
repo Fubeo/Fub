@@ -181,8 +181,9 @@ una frase inglese sola («Reference isn't valid.») e il vendor non si cambia:
 il provider rilegge il riferimento sulla cartella con le regole della facciata
 e porta il perché come codice chiuso in un `bad_args`
 (`grid.reference.*`, `crates/fub-format-xlsx/src/rifiuti.rs`). Allo stesso
-modo Trova senza risultati (`grid.find.nothing_found`) e «Vai a formato
-speciale» senza celle (`grid.special.no_cells`). La shell confronta il codice
+modo Trova senza risultati (`grid.find.nothing_found`), «Vai a formato
+speciale» senza celle (`grid.special.no_cells`) e il nome dato a un foglio:
+vuoto, troppo lungo, con un carattere vietato, già preso (`grid.sheet.name_*`). La shell confronta il codice
 intero con il suo elenco e lo dice nella lingua di chi guarda
 (`apps/client/src/editors/grid/refusals.ts`, chiavi `grid.refusal.*`); un
 messaggio che non è nell'elenco resta quello che era, e la finestra di «Vai a»

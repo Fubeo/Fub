@@ -1,5 +1,6 @@
-//! Perché «Vai a», Trova e «Vai a formato speciale» non sono andati: un
-//! codice chiuso del provider al posto della prosa inglese di GridCraft.
+//! Perché «Vai a», Trova, «Vai a formato speciale» e il nome di un foglio non
+//! sono andati: un codice chiuso del provider al posto della prosa inglese di
+//! GridCraft.
 //!
 //! La facciata dice i suoi rifiuti con frasi per chi usa GridCraft
 //! («Reference isn't valid.», «We couldn't find what you were looking
@@ -51,6 +52,18 @@ pub(crate) enum Refusal {
     NoCells,
     /// Il testo della casella nel file è più lungo di quanto se ne legge.
     LongShape,
+    /// Il nome dato al foglio è vuoto.
+    BlankName,
+    /// Il nome dato al foglio supera i 31 caratteri.
+    LongName,
+    /// Il nome dato al foglio ha un carattere che il formato vieta.
+    NameCharacters,
+    /// Il nome dato al foglio comincia o finisce con un apostrofo.
+    NameApostrophe,
+    /// Il nome dato al foglio è riservato (`History`).
+    ReservedName,
+    /// Un altro foglio si chiama già così.
+    TakenName,
 }
 
 impl Refusal {
@@ -66,6 +79,12 @@ impl Refusal {
             Refusal::NothingFound => "grid.find.nothing_found",
             Refusal::NoCells => "grid.special.no_cells",
             Refusal::LongShape => "grid.shape.too_long",
+            Refusal::BlankName => "grid.sheet.name_blank",
+            Refusal::LongName => "grid.sheet.name_too_long",
+            Refusal::NameCharacters => "grid.sheet.name_characters",
+            Refusal::NameApostrophe => "grid.sheet.name_apostrophe",
+            Refusal::ReservedName => "grid.sheet.name_reserved",
+            Refusal::TakenName => "grid.sheet.name_taken",
         }
     }
 
@@ -106,7 +125,27 @@ pub(crate) fn refusal(
         {
             Some(Refusal::NoCells)
         }
+        "sheet.rename" => sheet_name(workbook, text("name")?),
         _ => None,
+    }
+}
+
+/// Che cosa non va nel nome dato a un foglio, con le regole della facciata
+/// (`Workbook::check_sheet_name`) e nel loro ordine. `None` se il nome va
+/// bene: il rifiuto ha un altro perché.
+fn sheet_name(workbook: &Workbook, name: &str) -> Option<Refusal> {
+    if name.is_empty() {
+        Some(Refusal::BlankName)
+    } else if name.chars().count() > 31 {
+        Some(Refusal::LongName)
+    } else if name.contains([':', '\\', '/', '?', '*', '[', ']']) {
+        Some(Refusal::NameCharacters)
+    } else if name.starts_with('\'') || name.ends_with('\'') {
+        Some(Refusal::NameApostrophe)
+    } else if name.eq_ignore_ascii_case("History") {
+        Some(Refusal::ReservedName)
+    } else {
+        workbook.sheet_index(name).map(|_| Refusal::TakenName)
     }
 }
 

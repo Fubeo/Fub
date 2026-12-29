@@ -93,7 +93,7 @@ impl Instance {
     }
 
     /// Il foglio del comando, nella cartella mostrata.
-    fn command_sheet(&self, command: &GridCommand) -> Result<usize, PluginError> {
+    pub(super) fn command_sheet(&self, command: &GridCommand) -> Result<usize, PluginError> {
         self.ids
             .get(&command.sheet)
             .copied()
@@ -344,11 +344,18 @@ impl Instance {
         }
         let label = match ranges {
             [one] => {
-                let whole = if one.is_full_rows() && one.is_full_cols() {
+                // Una colonna presa dalla sua intestazione arriva con le
+                // righe che la griglia mostra, non con tutte quelle di Excel.
+                let info = &self.sheets[sheet];
+                let columns =
+                    one.is_full_cols() || (one.start.row == 0 && one.end.row + 1 >= info.rows);
+                let rows =
+                    one.is_full_rows() || (one.start.col == 0 && one.end.col + 1 >= info.columns);
+                let whole = if rows && columns {
                     "all"
-                } else if one.is_full_cols() {
+                } else if columns {
                     "columns"
-                } else if one.is_full_rows() {
+                } else if rows {
                     "rows"
                 } else {
                     "range"

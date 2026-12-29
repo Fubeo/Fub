@@ -181,3 +181,35 @@ fn gli_altri_rifiuti_restano_quelli_di_prima() {
     ));
     assert!(!empty.starts_with("grid."), "{empty}");
 }
+
+#[test]
+fn il_nome_di_un_foglio_dice_che_cosa_non_va() {
+    // Senza il foglio protetto, che il salvataggio non saprebbe riscrivere.
+    let bytes = Package {
+        sheets: vec![sheet("Note", NOTE), sheet("Budget", BUDGET)],
+        ..Package::default()
+    }
+    .bytes();
+    let (mut provider, session) = open(&bytes);
+    for (name, expected) in [
+        ("", "grid.sheet.name_blank"),
+        (
+            "Un nome di foglio troppo lungo per Excel",
+            "grid.sheet.name_too_long",
+        ),
+        ("Entrate/Uscite", "grid.sheet.name_characters"),
+        ("'Note", "grid.sheet.name_apostrophe"),
+        ("history", "grid.sheet.name_reserved"),
+        ("budget", "grid.sheet.name_taken"),
+    ] {
+        let params = json!({ "sheet": "Note", "name": name });
+        assert_eq!(
+            code(give(&mut provider, &session, "sheet.rename", params)),
+            expected,
+            "{name}"
+        );
+    }
+    // Cambiare solo le maiuscole non è un nome già preso.
+    let params = json!({ "sheet": "Note", "name": "NOTE" });
+    assert!(give(&mut provider, &session, "sheet.rename", params).is_ok());
+}

@@ -3,8 +3,8 @@
 
 use crate::common;
 
-use common::{command, give, open, part, sheet, Package};
-use fub_abi::{GridBytesProvider, GridJournal, Revision};
+use common::{command, give, key, open, part, sheet, Package};
+use fub_abi::{GridApplyRequest, GridBytesProvider, GridCellPatch, GridJournal, Revision};
 use fub_format_xlsx::grid::XlsxGridProvider;
 use serde_json::{json, Value as Json};
 
@@ -355,4 +355,72 @@ fn filter_state_non_confonde_le_vuote_con_un_testo() {
         ])
     );
     assert_eq!(column["blanks"], json!({ "shown": false, "count": 1 }));
+}
+
+/// Due fogli col filtro: il file è salvato sul primo.
+fn due_filtri() -> Vec<u8> {
+    let conti = concat!(
+        r#"<sheetData>"#,
+        r#"<row r="1"><c r="A1" t="inlineStr"><is><t>Voce</t></is></c><c r="B1" t="inlineStr"><is><t>Doppio</t></is></c></row>"#,
+        r#"<row r="2"><c r="A2"><v>1</v></c><c r="B2"><f>A2*2</f><v>2</v></c></row>"#,
+        r#"<row r="3"><c r="A3"><v>5</v></c><c r="B3"><f>A3*2</f><v>10</v></c></row>"#,
+        r#"</sheetData><autoFilter ref="A1:B3"/>"#,
+    );
+    let spese = concat!(
+        r#"<sheetData>"#,
+        r#"<row r="2"><c r="C2" t="inlineStr"><is><t>Città</t></is></c></row>"#,
+        r#"<row r="3"><c r="C3" t="inlineStr"><is><t>Roma</t></is></c></row>"#,
+        r#"</sheetData><autoFilter ref="C2:C3"/>"#,
+    );
+    Package {
+        sheets: vec![sheet("Conti", conti), sheet("Spese", spese)],
+        ..Default::default()
+    }
+    .bytes()
+}
+
+#[test]
+fn filter_state_legge_il_foglio_del_comando_non_quello_salvato() {
+    let bytes = due_filtri();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let mut asked = command("fub.filterState", r#"{"column":"C"}"#, "C2");
+    asked.sheet = session.sheets[1].id.clone();
+    let out = give(&mut provider, &session.instance, &session.revision, asked).expect("s2");
+    let state: Json = serde_json::from_str(out.result.as_deref().unwrap()).unwrap();
+    assert_eq!(state["range"], "C2:C3");
+    assert_eq!(state["column"]["header"], "Città");
+    assert_eq!(state["column"]["values"][0]["text"], "Roma");
+}
+
+#[test]
+fn filter_state_conta_cio_che_si_e_appena_scritto() {
+    let bytes = due_filtri();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let revision = provider
+        .apply(
+            &session.instance,
+            GridApplyRequest {
+                revision: session.revision.clone(),
+                patches: vec![GridCellPatch {
+                    cell: key("s1", "A2"),
+                    before: None,
+                    after: "7".into(),
+                }],
+            },
+        )
+        .expect("A2")
+        .revision;
+    let texts = |state: &Json| -> Vec<String> {
+        state["column"]["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value["text"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let written = read_filter(&mut provider, &session.instance, &revision, Some("A"));
+    assert_eq!(texts(&written), ["5", "7"]);
+    // La formula che la legge è ricalcolata anche qui.
+    let computed = read_filter(&mut provider, &session.instance, &revision, Some("B"));
+    assert_eq!(texts(&computed), ["10", "14"]);
 }
