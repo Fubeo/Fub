@@ -92,8 +92,10 @@ fn written_at(raw: &str, at: usize) -> Option<usize> {
     (read == at).then_some(written)
 }
 
-/// Gli edit dei `subpath` che nominano il titolo rinominato: quelli delle
-/// schede di file la cui nota è il documento del titolo.
+/// Gli edit delle schede di file che mostrano il titolo rinominato, quelle la
+/// cui nota è il documento del titolo: il `subpath` e, in un estratto di più
+/// sezioni, ogni voce che lo nomina. I due campi si scrivono insieme: un
+/// `subpath` che non è la prima sezione farebbe cadere l'estratto.
 #[cfg(feature = "lavagna")]
 pub(super) fn subpath_edits(
     source: &str,
@@ -102,6 +104,7 @@ pub(super) fn subpath_edits(
     mut points_here: impl FnMut(&LinkTarget) -> Result<bool, PluginError>,
 ) -> Result<Vec<TextEdit>, PluginError> {
     use fub_canvas_core::commit::{Core, Edit};
+    use fub_canvas_core::parts::{node_parts, write_parts, PartsKind, PartsState, PARTS_KEY};
     use fub_canvas_core::patch::upsert_node_patch;
 
     let unreadable = |error: String| PluginError::Internal(error.into());
@@ -111,24 +114,61 @@ pub(super) fn subpath_edits(
         let (Some(file), Some(subpath)) = (node.file.as_deref(), node.subpath.as_deref()) else {
             continue;
         };
-        let Some(next) = subpath.strip_prefix('#').and_then(&next_of) else {
-            continue;
-        };
-        // Il bersaglio della scheda come l'ha letto il formato.
+        let mut after = node.clone();
+        match node_parts(node) {
+            Some(PartsState::Ok(mut parts)) => {
+                let PartsKind::Sections { sections } = &mut parts.kind else {
+                    continue;
+                };
+                let mut next: Vec<String> = Vec::with_capacity(sections.len());
+                for section in sections.iter() {
+                    let named = next_of(section).unwrap_or_else(|| section.clone());
+                    // Il titolo e il suo slug possono diventare la stessa voce.
+                    if !next.contains(&named) {
+                        next.push(named);
+                    }
+                }
+                if next == *sections {
+                    continue;
+                }
+                *sections = next;
+                let Ok(write) = write_parts(file, &parts) else {
+                    continue; // meglio la parte di prima che un estratto rotto
+                };
+                after.subpath = write.subpath;
+                match write.parts {
+                    Some(value) => after.extra.insert(PARTS_KEY.to_owned(), value),
+                    None => after.extra.shift_remove(PARTS_KEY),
+                };
+            }
+            _ => {
+                let Some(next) = subpath.strip_prefix('#').and_then(&next_of) else {
+                    continue;
+                };
+                after.subpath = Some(format!("#{next}"));
+            }
+        }
+        // Il bersaglio della scheda come l'ha letto il formato: il link che sta
+        // proprio sul suo `file`. Un link in una scheda di testo può avere lo
+        // stesso contesto (`[Altra.md](Nota.md)`) e portare altrove.
         let target = links.iter().find_map(|link| {
-            (matches!(link.target, LinkTarget::Path(_)) && link.context.as_deref() == Some(file))
-                .then_some(&link.target)
+            let on_the_file = matches!(link.target, LinkTarget::Path(_))
+                && link.context.as_deref() == Some(file)
+                && source
+                    .get(link.span.start..link.span.end)
+                    .and_then(|raw| serde_json::from_str::<String>(&format!("\"{raw}\"")).ok())
+                    .as_deref()
+                    == Some(file);
+            on_the_file.then_some(&link.target)
         });
         let Some(target) = target else { continue };
         if !points_here(target)? {
             continue;
         }
-        let mut after = node.clone();
-        after.subpath = Some(format!("#{next}"));
         let Some(patch) = upsert_node_patch(core.canvas(), &after) else {
             continue;
         };
-        // Una scheda per volta, così ogni edit tocca il suo `subpath` soltanto.
+        // Una scheda per volta, così ogni edit tocca i suoi campi soltanto.
         let written = core
             .preview(&[patch])
             .map_err(|error| unreadable(error.to_string()))?;
