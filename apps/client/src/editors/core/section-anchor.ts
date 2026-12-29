@@ -36,6 +36,8 @@ const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
 /// Un recinto di apici non ha altri apici sulla riga: con quelli è codice nel testo.
 const FENCE = /^ {0,3}(`{3,}(?![^\n]*`)|~{3,})/;
+/// Un filetto, che coi segni staccati (`* * *`) somiglia a una voce d'elenco.
+const RULE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const LIST_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
 const TRAILING_ID = new RegExp(`[ \\t]\\^(${ANCHOR_CHAR}+)[ \\t]*$`, "u");
 const LONE_ID = new RegExp(`^[ \\t]*\\^(${ANCHOR_CHAR}+)[ \\t]*$`, "u");
@@ -138,7 +140,56 @@ function atx(line: Line): { level: number; text: string } | null {
 /// setext: non vuota, non un titolo, non codice, non una citazione o una voce.
 function paragraphLine(line: Line | undefined): boolean {
   return line !== undefined && !line.code && !blank(line) && atx(line) === null
-    && !/^ {0,3}>/.test(line.text) && !LIST_ITEM.test(line.text);
+    && !/^ {0,3}>/.test(line.text) && !listItem(line) && !RULE.test(line.text);
+}
+
+function listItem(line: Line): boolean {
+  return LIST_ITEM.test(line.text) && !RULE.test(line.text);
+}
+
+/// Quante colonne occupa `text` a inizio riga: una tabulazione arriva alla
+/// prossima colonna multipla di quattro.
+function columns(text: string): number {
+  let at = 0;
+  for (const c of text) at += c === "\t" ? 4 - (at % 4) : 1;
+  return at;
+}
+
+/// La colonna del testo di una voce d'elenco.
+function itemColumn(line: Line): number {
+  return columns(/^\s*(?:[-+*]|\d{1,9}[.)])\s*/.exec(line.text)![0]);
+}
+
+function indentOf(line: Line): number {
+  return columns(line.text.slice(0, line.text.length - line.text.trimStart().length));
+}
+
+/// Il paragrafo che comincia a `first` sta in una voce d'elenco o in una
+/// citazione: ne è la riga di seguito, o un paragrafo rientrato sotto la voce.
+/// I trattini sotto di lui, fuori dal contenitore, sono un filetto.
+function insideContainer(lines: readonly Line[], first: number, floor: number): boolean {
+  const above = lines[first - 1];
+  if (first - 1 <= floor || !above) return false;
+  if (!above.code && (/^ {0,3}>/.test(above.text) || listItem(above))) return true;
+  const indent = indentOf(lines[first]!);
+  if (indent < 2) return false;
+  for (let n = first - 1; n > floor; n--) {
+    const line = lines[n]!;
+    if (blank(line)) continue;
+    if (line.code) {
+      // Il codice si salta intero: una riga sua non è una voce.
+      if (line.fence === undefined || indentOf(lines[line.fence]!) < indent) return false;
+      n = line.fence;
+      continue;
+    }
+    if (listItem(line) && indent >= itemColumn(line)) return true;
+    if (indentOf(line) >= indent) continue;
+    // Una riga meno rientrata chiude l'elenco che ci fosse sopra, se non è il
+    // seguito della riga prima.
+    const before = n - 1 > floor ? lines[n - 1]! : undefined;
+    if (!paragraphLine(line) || before === undefined || !(paragraphLine(before) || !before.code && listItem(before))) return false;
+  }
+  return false;
 }
 
 function headingsOf(lines: readonly Line[]): Heading[] {
@@ -155,6 +206,7 @@ function headingsOf(lines: readonly Line[]): Heading[] {
     if (line.code || n - 1 <= closed || !SETEXT.test(line.text) || !paragraphLine(lines[n - 1])) continue;
     let first = n - 1;
     while (first - 1 > closed && paragraphLine(lines[first - 1])) first--;
+    if (insideContainer(lines, first, closed)) continue;
     const text = lines.slice(first, n).map((l) => l.text.trim()).join(" ");
     out.push({ line: first, last: n, level: line.text.trim().startsWith("=") ? 1 : 2, text });
   }
