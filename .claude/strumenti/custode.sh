@@ -243,7 +243,7 @@ giro() {
         fi
         if [ $prova = 1 ]; then echo "farebbe: unisci.sh $n"; continue; fi
         tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
-        out=$(FUB_CUSTODE=1 FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
+        out=$(FUB_CUSTODE=1 SHA_LETTO=$sha FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
         if grep -q '^unita' <<<"$out"; then fatto "unita #$n ($breve)$(grep -m1 spuntata <<<"$out" | sed 's/^/, /')"; rm -f "$S/approvate/$n" "$S/manutentore/$n"
           grep -q '^ATTENZIONE' <<<"$out" && avviso "unita-$n" "#$n ($breve) unita, ma: $(sed -n 's/^ATTENZIONE: //p' <<<"$out" | paste -sd';')"
           # Gli strumenti cambiati in main si reinstallano subito (installa.sh

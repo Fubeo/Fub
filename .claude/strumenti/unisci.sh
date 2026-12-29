@@ -3,7 +3,8 @@
 # è pronta (non bozza, senza conflitti, nessun controllo rosso o in corso, la
 # corsa intera di ci.yml finita verde su quel commit: ci_intera) e
 # solo sul commit controllato: un push arrivato nel frattempo ferma l'unione
-# (--match-head-commit). Se la PR ha foto committate dal robot delle baseline
+# (--match-head-commit); SHA_LETTO=<commit>, dato dal custode, ferma anche un
+# push arrivato fra la lettura e l'unione. Se la PR ha foto committate dal robot delle baseline
 # serve FOTO_VISTE=1, dopo averle guardate con foto.sh; anche se il banco
 # visivo segnala foto sotto la soglia. Poi controlla che le righe di
 # docs/TODO.md che la PR chiude (quelle segnate col ramo da area.sh, e quella
@@ -24,6 +25,7 @@ cd "$FUB_REPO" || exit 1
 read -r stato bozza unibile sha ramo < <(gh pr view "$n" --json state,isDraft,mergeable,headRefOid,headRefName \
   -q '"\(.state) \(.isDraft) \(.mergeable) \(.headRefOid) \(.headRefName)"')
 [ "$stato" = OPEN ] || { echo "#$n non è aperta ($stato)"; exit 1; }
+[ "$sha" = "${SHA_LETTO:-$sha}" ] || { echo "un push è arrivato dopo la lettura: letto ${SHA_LETTO:0:9}, adesso ${sha:0:9}"; exit 1; }
 [ "$bozza" = true ] && { echo "bozza: non unisco"; exit 1; }
 [ "$unibile" = CONFLICTING ] && { echo "conflitto con main: prima allinea.sh $ramo"; exit 1; }
 # gh esce diverso da zero anche con un controllo rosso: che non abbia risposto
