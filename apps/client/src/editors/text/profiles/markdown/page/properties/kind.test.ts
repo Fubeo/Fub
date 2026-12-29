@@ -142,6 +142,9 @@ describe("la Relazione (T35)", () => {
     expect(targetOf(types, "libri")).toEqual({ kind: "type", page: "Tipi/Libro" });
     expect(targetOf(types, "autore")).toEqual({ kind: "folder", path: "Persone" });
     expect(targetOf(types, "x")).toBeNull();
+    // Due link non sono un tipo né una cartella, come in `RelationTarget::parse`.
+    const due = parsePropertyTypes(JSON.stringify({ version: 1, types: { libri: "relation" }, targets: { libri: "[[A]], [[B]]" } }));
+    expect(targetOf(due, "libri")).toBeNull();
     const other = parsePropertyTypes(JSON.stringify({ version: 1, types: { libri: "relation", autore: "relation", x: "relation" }, targets: { libri: "[[Tipi/Libro]]", autore: "Altro" } }));
     expect(sameTypes(types, other)).toBe(false);
   });

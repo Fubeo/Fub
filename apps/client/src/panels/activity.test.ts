@@ -548,6 +548,25 @@ describe("export artifacts from completed transfer jobs", () => {
     expect(lost()[0]).toContain("tre.csv");
     saved();
     await vi.waitFor(() => expect(text()).toContain("/scelta/uno.csv"));
+
+    // Con due esportazioni che si salvano insieme se ne tengono tre; alla fine
+    // del salvataggio si torna a due, via quella appena salvata.
+    let quattro: () => void = () => {};
+    save.mockImplementationOnce(() => new Promise((resolve) => {
+      quattro = () => resolve({ status: "saved", path: "/scelta/quattro.csv" });
+    })).mockImplementationOnce(() => new Promise(() => {}));
+    const pulsante = (file: string) => saveButtons().find((button) => button.closest("li")!.textContent!.includes(file))!;
+    finish("25", "cinque.csv");
+    await vi.waitFor(() => expect(text()).toContain("cinque.csv"));
+    pulsante("quattro.csv").click();
+    pulsante("cinque.csv").click();
+    finish("26", "sei.csv");
+    await vi.waitFor(() => expect(text()).toContain("sei.csv"));
+    expect(text()).toContain("quattro.csv");
+    quattro();
+    await vi.waitFor(() => expect(text()).not.toContain("quattro.csv"));
+    expect(text()).toContain("cinque.csv");
+    expect(lost()).toHaveLength(1);
     lifetime.close();
     save.mockRestore();
     query.mockRestore();

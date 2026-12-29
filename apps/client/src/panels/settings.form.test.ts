@@ -219,6 +219,24 @@ describe("il form generico", () => {
     await vi.waitFor(() => expect(document.querySelector("#settings-body .settings-section-head button")).toBeNull());
   });
 
+  it("«Ripristina gruppo»: una voce che non si azzera non ferma le altre", async () => {
+    await openPanel([
+      toggle("editor.line-wrap", true, "machine"),
+      toggle("editor.typewriter", true, "machine"),
+    ]);
+    const chiave = (key: string) => fake.resetSetting.mock.calls.filter(([each]) => each === key).length;
+    const buono = fake.resetSetting.getMockImplementation()!;
+    let prima = "";
+    fake.resetSetting.mockImplementation(async (key: string) => {
+      prima ||= key;
+      if (key === prima) throw new Error("disco pieno");
+      return buono(key);
+    });
+    document.querySelector<HTMLButtonElement>("#settings-body .settings-section-head button")!.click();
+    await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(2));
+    expect([chiave("editor.line-wrap"), chiave("editor.typewriter")]).toEqual([1, 1]);
+  });
+
   it("in una sezione senza titolo «Ripristina gruppo» resta raggiungibile, e la testata sparisce quando non serve", async () => {
     const contrast = (value: string, source: SettingEntry["source"]) => entry(
       "appearance.contrast",
