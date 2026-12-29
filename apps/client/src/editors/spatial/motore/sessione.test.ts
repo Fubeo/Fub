@@ -328,6 +328,8 @@ describe("un trascinamento non si interrompe (`trattieni`)", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(risposta).toEqual({ kind: "assente", perche: "errore" });
     expect(host.atGate("drawingCommand")).toHaveLength(0);
+    // Il tetto del trascinamento finisce con la sessione.
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

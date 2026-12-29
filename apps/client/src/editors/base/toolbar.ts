@@ -640,6 +640,8 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
 
   // ---- Nuova --------------------------------------------------------------
   const openTemplates = async (): Promise<void> => {
+    if (closeOpened(templateButton)) return;
+    const turn = ++menuTurn;
     let items: MenuItem[];
     try {
       const templates = await actions.templates();
@@ -649,7 +651,10 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     } catch (failure) {
       items = [{ label: t("base.new.templates_failed", { reason: errorText(failure, "specie") }), disabled: true }];
     }
-    if (!lifetime.closed && templateButton.isConnected) openMenu(templateButton, items, t("base.new.template"));
+    // Mentre l'elenco arrivava la vista può essere cambiata, un altro menu
+    // essersi aperto, la Base essere passata in sola lettura: non si apre più.
+    if (turn !== menuTurn || lifetime.closed || !templateButton.isConnected || templateButton.disabled || !writable()) return;
+    openMenu(templateButton, items, t("base.new.template"));
   };
 
   lifetime.listen(filterButton, "click", openFilter);
@@ -674,13 +679,28 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
   // Il menu aperto da un pulsante della barra, se c'è: la superficie lo
   // chiude quando la vista cambia.
   let menuOpen = false;
+  // Cresce a ogni menu aperto o chiuso: chi aspettava per aprirne uno vede
+  // che il suo momento è passato.
+  let menuTurn = 0;
   const closeMenu = (): void => {
+    menuTurn++;
     if (!menuOpen) return;
     menuOpen = false;
     closeContextMenu();
   };
   lifetime.add(closeMenu);
+  // Il secondo clic sul pulsante di un menu aperto lo chiude.
+  const closeOpened = (anchor: HTMLButtonElement): boolean => {
+    if (!menuOpen || anchor.getAttribute("aria-expanded") !== "true") return false;
+    closeMenu();
+    return true;
+  };
   const openMenu = (anchor: HTMLButtonElement, items: MenuItem[], label: string, header?: { icon: string; kind: string }, title?: string): void => {
+    if (closeOpened(anchor)) return;
+    // Quello di prima si chiude adesso: il suo `onClose`, arrivando dopo,
+    // direbbe chiuso il menu nuovo, che resterebbe aperto a Base chiusa.
+    closeContextMenu();
+    menuTurn++;
     anchor.setAttribute("aria-expanded", "true");
     menuOpen = true;
     showContextMenu(anchor, items, {

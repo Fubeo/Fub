@@ -554,6 +554,48 @@ describe("i menu della barra", () => {
     });
   }
 
+  it("il secondo clic chiude il menu, e un altro pulsante apre il suo, che poi si chiude con la vista", async () => {
+    const { host, done } = mount(VISTE);
+    try {
+      await ready(host);
+      const altro = host.querySelector<HTMLButtonElement>(".base-tool-more")!;
+      const colonna = host.querySelector<HTMLButtonElement>("th .base-head")!;
+      const voce = () => document.querySelector("#context-menu .menu-label");
+      for (const pulsante of [altro, colonna]) {
+        pulsante.click();
+        expect(voce()).not.toBeNull();
+        pulsante.click();
+        expect(voce()).toBeNull();
+        expect(pulsante.getAttribute("aria-expanded")).toBe("false");
+      }
+      const nuova = host.querySelector<HTMLButtonElement>(".base-tool-new-view")!;
+      altro.click();
+      nuova.click();
+      expect(nuova.getAttribute("aria-expanded")).toBe("true");
+      expect(altro.getAttribute("aria-expanded")).toBe("false");
+      host.querySelector<HTMLButtonElement>('.base-tab[data-view="Schede"]')!.click();
+      expect(voce()).toBeNull();
+    } finally { done(); }
+  });
+
+  for (const [quando, cambia] of [
+    ["la vista è cambiata", ({ host }: ReturnType<typeof mount>) => host.querySelector<HTMLButtonElement>('.base-tab[data-view="Schede"]')!.click()],
+    ["la Base è in sola lettura", ({ surface }: ReturnType<typeof mount>) => surface.setReadOnly!(true)],
+    ["un altro menu è aperto", ({ host }: ReturnType<typeof mount>) => host.querySelector<HTMLButtonElement>(".base-tool-more")!.click()],
+  ] as const) {
+    it(`i modelli arrivati quando ${quando} non aprono il loro menu`, async () => {
+      const base = mount(VISTE);
+      try {
+        await ready(base.host);
+        const modelli = base.host.querySelector<HTMLButtonElement>(".base-new-template")!;
+        modelli.click();
+        cambia(base);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(modelli.getAttribute("aria-expanded")).not.toBe("true");
+      } finally { base.done(); }
+    });
+  }
+
   it("con una sola vista larga «Altre N viste» non c'è: non avrebbe niente da elencare", async () => {
     const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
     Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get(this: HTMLElement) {

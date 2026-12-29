@@ -1237,6 +1237,11 @@ export function mountBaseSurface(
   const openColumnMenu = (anchor: HTMLElement, column: string): void => {
     const entries = columnEntries(column);
     if (!entries) return;
+    // Il secondo clic sull'intestazione chiude il suo menu; quello di un'altra
+    // si chiude prima di aprire questo, o il suo `onClose` lo direbbe chiuso.
+    const again = menuOpen && anchor.getAttribute("aria-expanded") === "true";
+    closeContextMenu();
+    if (again) return;
     anchor.setAttribute("aria-expanded", "true");
     menuOpen = true;
     showContextMenu(anchor, columnMenuItems(entries), {

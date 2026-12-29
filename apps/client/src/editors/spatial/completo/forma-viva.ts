@@ -331,7 +331,7 @@ export function chiediAngoli(angoli: AngoliForma, l: Lunghezza, life: Lifetime):
     ],
     dismissValue: "annulla",
     lifetime: vita,
-    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo),
+    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo, [raggio]),
     submit: "apply",
     className: "draw-shape-corners-dialog",
   });
