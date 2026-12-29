@@ -544,7 +544,12 @@ impl SearchIndex {
         let mut parts: Vec<(Occur, Box<dyn Query>)> = Vec::new();
         let mut only_negated = true;
         for literal in &clause.all {
+            let cercate = text_parts.len();
             let translated = self.translate_predicate(&literal.predicate, text_parts)?;
+            if literal.negated {
+                // Una parola esclusa non c'è in nessuna riga: non ordina e non si evidenzia.
+                text_parts.truncate(cercate);
+            }
             match (literal.negated, translated) {
                 // Un letterale positivo che non seleziona niente svuota l'AND.
                 (false, None) => return Ok(None),

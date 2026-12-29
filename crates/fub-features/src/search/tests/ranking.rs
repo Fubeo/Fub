@@ -723,3 +723,31 @@ fn a_phrase_being_typed_reaches_every_ending() {
     let found = page_of(&idx, clause(vec![lit(QueryPredicate::Text(query))]), None);
     assert_eq!(found.total, 120);
 }
+
+/// Una parola esclusa sceglie i documenti ma non li ordina: chi resta non la
+/// contiene, quindi non ha un punteggio né un estratto che la riguardi.
+#[test]
+fn an_excluded_word_gives_no_score() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[
+        doc("a.md", "il gatto dorme sul tappeto"),
+        doc("b.md", "il cane abbaia forte"),
+    ]);
+    let escluso = || QueryLiteral {
+        negated: true,
+        ..lit(QueryPredicate::Text(TextQuery::terms("gatto")))
+    };
+
+    let solo_escluso = page_of(&idx, clause(vec![escluso()]), Some(Page::first(10))).items;
+    assert_eq!(solo_escluso.len(), 1);
+    assert_eq!(solo_escluso[0].doc, DocId::new("b.md"));
+    assert_eq!(solo_escluso[0].score, None);
+
+    // Con una parola cercata il punteggio c'è, ed è il suo.
+    let cane = lit(QueryPredicate::Text(TextQuery::terms("cane")));
+    let insieme = page_of(&idx, clause(vec![cane, escluso()]), Some(Page::first(10))).items;
+    assert_eq!(insieme.len(), 1);
+    assert_eq!(insieme[0].score, search(&idx, "cane")[0].score);
+    assert!(insieme[0].score.is_some());
+}
