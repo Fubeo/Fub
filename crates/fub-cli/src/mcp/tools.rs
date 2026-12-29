@@ -47,9 +47,6 @@ use crate::local::{link_target, match_json, outcome_json, search_expr};
 
 const LIMIT_DEFAULT: u32 = 50;
 
-/// I comandi dichiarati in sola lettura che scrivono file fuori dal vault.
-const WRITES_OUTSIDE: [&str; 1] = ["vault.export"];
-
 /// I comandi del componente «Lavagna» (`fub.lavagna`): ids del contratto,
 /// come `note.create`, perché la CLI non dipende da `fub-features`. Leggono,
 /// controllano, guardano e scrivono; `canvas.check` e `canvas.preview` non
@@ -1296,6 +1293,7 @@ fn invoke(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
             "fub_invoke vuole tutto il vault fra le radici di lettura",
         ));
     }
+    access.check_outside(command)?;
     let command_args = own_vault::arguments(c, command, args.get("args"))?;
     let run = |mode| {
         c.host
@@ -1313,9 +1311,6 @@ fn invoke(c: &Connection, access: &Access, args: &Value) -> Result<Value, Failur
         .iter()
         .find(|spec| spec.id == command)
         .is_some_and(|spec| spec.scope.writes);
-    if WRITES_OUTSIDE.contains(&command) {
-        access.check_outside(command)?;
-    }
     if writes {
         access.check_writer()?;
         access.check_plan(&run(InvokeMode::DryRun)?.effect, command)?;

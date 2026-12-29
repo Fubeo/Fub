@@ -451,6 +451,37 @@ fn esportare_su_disco_vuole_tutto_il_vault() {
     assert!(target.exists());
 }
 
+/// Anche la prova guarda il disco fuori dal vault: dice se una cartella c'è,
+/// se un percorso è libero, quante voci ha uno snapshot.
+#[test]
+fn anche_la_prova_fuori_dal_vault_vuole_tutto_il_vault() {
+    let f = fixture();
+    let outside = f.vault.parent().unwrap();
+    let there = outside.join("esterna");
+    std::fs::create_dir(&there).unwrap();
+    let missing = outside.join("manca");
+    let calls = |target: &std::path::Path| {
+        [
+            json!({ "command": "mount.add", "args": { "name": "m", "target": target, "namespace": "ext" } }),
+            json!({ "command": "vault.snapshot.create", "args": { "target": target } }),
+            json!({ "command": "vault.snapshot.apply", "args": { "source": target } }),
+            json!({ "command": "vault.export", "args": { "format": "markdown.files", "target": target } }),
+        ]
+    };
+    let mut server = writer(&f);
+    // Il rifiuto è lo stesso che il percorso ci sia o no.
+    for (present, absent) in calls(&there).into_iter().zip(calls(&missing)) {
+        let denied = server.refused("fub_invoke", present);
+        assert!(denied.starts_with("denied:"), "{denied}");
+        assert_eq!(denied, server.refused("fub_invoke", absent));
+    }
+    drop(server);
+    let mut server = vault_writer(&f);
+    let [_, create, _, _] = calls(&missing);
+    assert_eq!(server.ok("fub_invoke", create)["dry_run"], true);
+    assert!(!missing.exists());
+}
+
 #[cfg(unix)]
 #[test]
 fn un_collegamento_si_giudica_dal_posto_vero() {
