@@ -455,6 +455,65 @@ mod lavagna_nota {
         );
     }
 
+    /// Un link trova `^Mio` anche scritto `#^mio`: sono lo stesso id. Con un
+    /// trattino basso o un accento è un id come gli altri.
+    #[test]
+    fn lavagna_un_id_si_riconosce_come_lo_trova_un_link() {
+        for (diary, card, wanted) in [
+            ("Prima. ^Mio\n", "Due ^mio", "Due ^bbbb"),
+            ("Prima. ^mio_1\n", "Due ^mio_1", "Due ^bbbb"),
+            ("Prima.\n", "Due ^città_1", "Due ^città_1"),
+            ("Prima. ^BBBB\n", "Due", "Due ^"),
+        ] {
+            let board = column_board(
+                &[("aaaa", "Uno"), ("bbbb", card)],
+                json!([{ "id": "e1", "fromNode": "aaaa", "toNode": "bbbb" }]),
+            );
+            let (note, _) = into_diary(&board, diary, json!({}));
+            assert!(note.contains(wanted), "{note}");
+            let id = note.trim_end().rsplit_once('^').expect("un id").1;
+            assert!(note.contains(&format!("[[#^{id}]]")), "{note}");
+            // Preso con altre maiuscole è preso: ne serve uno nuovo.
+            assert!(card != "Due" || !id.eq_ignore_ascii_case("bbbb"), "{note}");
+        }
+    }
+
+    /// Il `^` in fondo a un recinto è codice, chiuso o no: il filo arriva a un
+    /// id scritto sotto.
+    #[test]
+    fn lavagna_un_id_dentro_il_codice_non_e_un_id() {
+        let board = column_board(
+            &[
+                ("aaaa", "Uno"),
+                ("bbbb", "```\ncodice ^mio"),
+                ("cccc", "Tre ^mio"),
+            ],
+            json!([{ "id": "e1", "fromNode": "aaaa", "toNode": "bbbb" }]),
+        );
+        let (note, _) = into_diary(&board, "", json!({}));
+        assert_eq!(
+            note,
+            "Uno\n\n→ [[#^bbbb]]\n\n```\ncodice ^mio\n```\n\n^bbbb\n\nTre ^mio\n"
+        );
+    }
+
+    /// Un id in mezzo a una scheda è preso come quello in fondo.
+    #[test]
+    fn lavagna_un_id_in_mezzo_a_una_scheda_non_si_ripete() {
+        let board = column_board(
+            &[
+                ("aaaa", "Primo ^bbbb\n\nUno"),
+                ("bbbb", "Due"),
+                ("cccc", "- a ^mio\n- b"),
+            ],
+            json!([{ "id": "e1", "fromNode": "aaaa", "toNode": "bbbb" }]),
+        );
+        let (note, _) = into_diary(&board, "Prima. ^mio\n", json!({}));
+        assert_eq!(note.matches("^bbbb").count(), 1, "{note}");
+        assert_eq!(note.matches("^mio").count(), 1, "{note}");
+        assert!(note.contains("- a ^cccc\n- b"), "{note}");
+    }
+
     #[test]
     fn lavagna_un_recinto_aperto_in_una_scheda_non_prende_i_blocchi_dopo() {
         let board = column_board(&[("aaaa", "```\ncodice"), ("bbbb", "Due")], json!([]));
