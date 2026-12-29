@@ -34,6 +34,8 @@ export interface ViewContext {
   /// Annuncia `say()` dopo il fotogramma, se nel frattempo non si è detto
   /// altro: per le frasi che contano gli oggetti, che chiedono l'indice.
   announceAfterPaint: (say: () => string) => void;
+  /// Dice `text` dopo ciò che il gesto in corso sta per dire, senza coprirlo.
+  announceToo: (text: string) => void;
   /// Quante frasi si sono dette o messe in attesa: chi parla solo se un
   /// gesto non ha detto niente lo guarda prima e dopo.
   announcements: () => number;
@@ -128,6 +130,15 @@ export function installView(ctx: EditorContext): void {
     write(text);
   };
   ctx.announce = announce;
+
+  ctx.announceToo = (text: string): void => {
+    const before = said;
+    queueMicrotask(() => {
+      if (life.closed) return;
+      const gesture = said === before ? "" : (live.textContent ?? "").trim();
+      announce(gesture === "" ? text : `${gesture} ${text}`);
+    });
+  };
 
   /// La frase che aspetta il fotogramma. Dopo un tratto il numero degli
   /// oggetti chiede l'indice, che nel disegno grande costava decine di
