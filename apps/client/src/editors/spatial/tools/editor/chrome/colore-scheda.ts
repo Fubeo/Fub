@@ -150,6 +150,7 @@ export function salvaCampione(
 export function apriColoreDelDisegno(
   ctx: EditorContext,
   anchor?: HTMLElement | null,
+  onClose?: () => void,
 ): FloatingSheetHandle {
   const life = openLifetime();
   ctx.life.add(() => life.close());
@@ -488,6 +489,7 @@ export function apriColoreDelDisegno(
     content: hostWrap,
     label: t("draw.cornice.color.sheet_label"),
     className: "draw-colore-foglio",
+    onClose,
     lifetime: life,
   });
 

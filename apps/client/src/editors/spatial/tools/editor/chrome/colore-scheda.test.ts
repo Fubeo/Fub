@@ -30,6 +30,23 @@ afterEach(() => {
 });
 
 describe("scheda del colore della cornice (Piano 8 T16)", () => {
+  it("il secondo clic sul «+» chiude la scheda, e un colore scelto la lascia aperta", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
+    editor.setTool("rect");
+    const piu = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>(".draw-opzioni-more")!;
+    const aperti = (): number => document.querySelectorAll(".draw-colore-foglio:not(.draw-foglio-esce)").length;
+    const primo = piu();
+    primo.click();
+    expect(aperti()).toBe(1);
+    editor.setColor("#0072b2");
+    expect(piu()).toBe(primo);
+    expect(aperti()).toBe(1);
+    piu().click();
+    expect(aperti()).toBe(0);
+    piu().click();
+    expect(aperti()).toBe(1);
+  });
+
   it("nel Semplice apre dalla fila opzioni, salva un campione in un passo di annulla e aggiorna l'opacità", () => {
     const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
     editor.setTool("rect");

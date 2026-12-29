@@ -341,7 +341,13 @@ function readShape(node: ElementPart): Shape | null {
 }
 
 /// Il testo di una foglia senza il suo id, scritto con l'uno o l'altro apice.
-const withoutId = (leaf: LeafNode): string => (leaf.facts.id === null ? leaf.raw : leaf.raw.replace(/\sid\s*=\s*(?:"[^"]*"|'[^']*')/, ""));
+/// Si scorrono gli attributi interi: un `id=` dentro il valore di un altro resta.
+const withoutId = (leaf: LeafNode): string => {
+  if (leaf.facts.id === null) return leaf.raw;
+  const head = leaf.raw.slice(0, leaf.openLength);
+  const bare = head.replace(/\s+([^\s=/>"']+)\s*=\s*(?:"[^"]*"|'[^']*')/g, (whole, name: string) => (name === "id" ? "" : whole));
+  return bare + leaf.raw.slice(leaf.openLength);
+};
 
 function leavesOf(engine: SceneEngine): LeafNode[] {
   const leaves: LeafNode[] = [];

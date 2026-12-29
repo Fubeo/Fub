@@ -175,6 +175,35 @@ describe("exv-side-ops: i numeri dei campi", () => {
     expect([t1["fontSize"], t1["width"], t1["text"], t1["height"]]).toEqual([40, 100, "uno\ndue", 100]);
   });
 
+  it("il testo di una forma nascosta non si cancella con la gomma", () => {
+    const { surface, stage, changes, panel } = mount(file([
+      { ...ELEMENTS[0], boundElements: [{ id: "t1", type: "text" }] },
+      { id: "t1", type: "text", x: 30, y: 35, width: 60, height: 20, text: "Ciao", fontSize: 16, containerId: "r1" },
+    ]));
+    panel("layers").querySelector<HTMLElement>("#exl-eye-r1")!.click();
+    surface.setMode("draw");
+    const punta = (type: string, x: number, y: number): void => {
+      stage.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 1, isPrimary: true, clientX: 28 + x, clientY: 28 + y }));
+    };
+    stage.closest(".exv")!.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true, cancelable: true }));
+    punta("pointerdown", 40, 45);
+    punta("pointermove", 60, 45);
+    punta("pointermove", 80, 45);
+    punta("pointerup", 80, 45);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("il più dello spessore «Misto» parte dalla prima forma che ha un tratto", () => {
+    const { stage, changes, panel } = mount(file([
+      { id: "t1", type: "text", x: 10, y: 200, width: 60, height: 20, text: "Ciao", fontSize: 16, strokeWidth: 9 },
+      { ...ELEMENTS[0], strokeWidth: 2 },
+      { id: "r3", type: "rectangle", x: 200, y: 20, width: 60, height: 60, strokeWidth: 4 },
+    ]));
+    stage.closest(".exv")!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }));
+    panel("design").querySelector<HTMLButtonElement>('[data-exd="sw"] [data-exd-b="1"]')!.click();
+    expect([el(last(changes), "r1")["strokeWidth"], el(last(changes), "r3")["strokeWidth"]]).toEqual([3, 3]);
+  });
+
   it("il più della dimensione «Misto» parte dal primo testo, anche se la prima forma non ne ha", () => {
     const text = (id: string, x: number, fontSize: number) => ({ id, type: "text", x, y: 200, width: 60, height: 25, text: "a", originalText: "a", fontSize });
     const { changes, panel } = mount(file([ELEMENTS[0], text("t1", 10, 20), text("t2", 100, 30)]));

@@ -312,8 +312,18 @@ export function installStage(ctx: EditorContext): void {
     }
     // La scheda di una nota tiene la riga di oggi (`options.compact`: `ctx.compact` non è impostato).
     if (ctx.options.compact !== true) {
+      let foglioColore: { readonly anchor: HTMLElement | null; close(): void } | null = null;
       ctx.openDrawColorSheet = (anchor) => {
-        apriColoreDelDisegno(ctx, anchor);
+        const aperto = foglioColore;
+        foglioColore = null;
+        aperto?.close();
+        // Il secondo clic sullo stesso pulsante chiude e basta.
+        if (aperto !== null && aperto.anchor === (anchor ?? null)) return;
+        const foglio = apriColoreDelDisegno(ctx, anchor, () => {
+          if (foglioColore === mio) foglioColore = null;
+        });
+        const mio = { anchor: anchor ?? null, close: () => foglio.close() };
+        foglioColore = mio;
       };
       ctx.toolOptionsRow = createToolOptionsRow({
         host: stage,

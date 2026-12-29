@@ -201,6 +201,31 @@ describe("lo strumento sul foglio", () => {
     expect(f.scritti).toEqual([]);
   });
 
+  it("uno strumento del motore lo chiude senza scrivere", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    f.ctx.motoreTool = "matita";
+    f.scegli(["oi1i1i1i1"]);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.scritti).toEqual([]);
+  });
+
+  it("Invio prima dell'avviso di un cambio non scrive il riquadro di prima", () => {
+    const f = fingi(IMG(), ["oi1i1i1i1"]);
+    f.ctx.cropImage();
+    tira(f, [300, 200], [200, 150]);
+    tasto("Enter");
+    f.ctx.cropImage();
+    tira(f, [200, 150], [100, 100]);
+    applied(f.opened, uncropOps(f.opened.engine.model!, f.ctx.selectedUnits(), f.ctx.newIds()).ops);
+    const intera = f.opened.engine.text;
+    tasto("Enter");
+    expect(f.opened.engine.text).toBe(intera);
+    expect(f.ctx.croppingImage()).toBe(false);
+    expect(f.detti).toContain(t("draw.crop.cancelled"));
+  });
+
   it("Esc lascia l'immagine com'era, e un riquadro uguale non scrive niente", () => {
     const f = fingi(IMG(), ["oi1i1i1i1"]);
     const prima = f.opened.engine.text;
