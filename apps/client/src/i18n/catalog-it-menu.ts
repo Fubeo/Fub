@@ -46,6 +46,7 @@ export const IT_MENU = {
   "pdf_export.profiles.list_failed": "Non riesco a leggere i profili del vault: {reason}. Riprova fra poco",
   "pdf_export.headless.started": "Fub prepara il PDF di «{doc}», chiesto da fuori: lo segui nel centro attività",
   "pdf_export.headless.failed": "Il PDF di «{doc}» chiesto da fuori non è uscito: {reason}",
+  "pdf_export.headless.vault_changed": "intanto si è aperto un altro vault",
   "pdf_export.headless.busy": "Troppi PDF chiesti insieme: quello di «{doc}» non si fa. Richiedilo fra poco",
   "pdf_export.headless.job": "PDF di «{doc}»",
   "pdf_export.print": "Stampa…",
