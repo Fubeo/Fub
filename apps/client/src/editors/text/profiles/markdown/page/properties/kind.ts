@@ -60,6 +60,8 @@ export function parseRelationTarget(raw: unknown): RelationTarget | null {
     const page = link[1]!.split("|")[0]!.split("#")[0]!.trim();
     return page === "" ? null : { kind: "type", page };
   }
+  // Fra doppie quadre c'è un link solo, o niente: mai una cartella con quel nome.
+  if (written.startsWith("[[") && written.endsWith("]]")) return null;
   const path = written.replace(/^\/+|\/+$/g, "");
   if (path === "" || path.split("/").some((part) => part === ".." || part === ".")) return null;
   return { kind: "folder", path };

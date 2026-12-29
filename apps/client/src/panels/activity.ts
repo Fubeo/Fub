@@ -910,6 +910,8 @@ async function persistArtifact(report: FinishedExport, artifact: FinishedArtifac
     artifact.state = "failed";
     artifact.detail = errorText(error);
   }
+  // Mentre si salvava non poteva andarsene.
+  dropOldExports();
   redraw();
 }
 
@@ -936,6 +938,7 @@ async function printArtifact(report: FinishedExport, artifact: FinishedArtifact)
     artifact.detail = t("activity.artifact_print_failed", { reason: errorText(error) });
   }
   artifact.state = "ready";
+  dropOldExports();
   redraw();
 }
 
