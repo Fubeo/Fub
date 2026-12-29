@@ -212,9 +212,10 @@ function segmentOf(
 ): ProseSegment | null {
   const doc = state.doc;
   const tree = treeCuts(state, from, to);
-  // Una parentesi scritta dentro il codice è codice: il segnaposto è uno.
+  // Una parentesi scritta dentro il codice è codice, e una che ne prende solo
+  // un pezzo non è un collegamento: restano gli oggetti che ha dentro interi.
   const brackets = bracketCuts(doc.sliceString(from, to), from)
-    .filter((bracket) => !tree.some((cut) => cut.kind === "object" && cut.from < bracket.from && bracket.to <= cut.to));
+    .filter((bracket) => !tree.some((cut) => cut.kind === "object" && overlaps(cut, bracket) && !(bracket.from < cut.from && cut.to < bracket.to)));
   const base = [
     ...brackets,
     ...tree.filter((cut) => !brackets.some((bracket) => overlaps(cut, bracket))),

@@ -880,3 +880,12 @@ describe("la politica di rivelazione", () => {
     expect(hides.map((d) => d.from)).toEqual([10, 12]);
   });
 });
+
+describe("un riquadro dentro una citazione", () => {
+  it("non veste da riquadro le righe della citazione di fuori", () => {
+    const decos = decorate("> > [!note] Titolo\n> > testo\n>\n> fuori", [1]);
+    expect(ofKind(decos, "callout-line")).toEqual([]);
+    expect(ofKind(decos, "callout-type")).toEqual([]);
+    expect(ofKind(decos, "quote-line").length).toBeGreaterThanOrEqual(4);
+  });
+});

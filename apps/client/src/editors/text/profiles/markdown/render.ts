@@ -6,7 +6,7 @@ import { declaredFences } from "../../../../rules/syntax";
 import { normalizeLineBreaks } from "../../../../rules/offsets";
 import { taskChecked } from "../../../../rules/mirrored";
 import { FOOTNOTE_DEFINITION, markdownGrammar } from "./grammar";
-import { CALLOUT_HEAD, quoteKind } from "./callout-head";
+import { CALLOUT_HEAD, opensQuoted, quoteKind } from "./callout-head";
 import { type DetailsHead, pairDetails, type TopBlock } from "./details";
 import { tocHtml, type TocEntry } from "./toc";
 import { findTrailingAnchor, headingAnchor, isAlphaNum, validAnchor } from "./trailing-anchor";
@@ -697,7 +697,7 @@ function renderBlockquoteNode(node: SyntaxNode, aux: RenderAux): string {
   const source = aux.ctx.source;
   const marks = directChildren(node, "QuoteMark").map((m) => ({ from: m.from, to: m.to }));
   const lines = strippedQuoteLines(source, node.from, node.to);
-  const first = node.firstChild?.nextSibling?.name === "Blockquote" ? "" : (lines[0] ?? "").trim(); // `> > [!note]`: è di dentro
+  const first = opensQuoted(node) ? "" : (lines[0] ?? "").trim();
   const callout = CALLOUT_HEAD.exec(first);
   if (callout) {
     const kind = calloutKind(callout[1]!, aux.ctx.forms);

@@ -221,6 +221,12 @@ describe("contenuto Markdown reso", () => {
     expect(html).toContain('id="usa-notaalias"');
   });
 
+  it("un wikilink che tocca un codice è testo anche nell'indice e nell'ancora", () => {
+    const { html } = renderMarkdown("```toc\n```\n\n# Usa [[Nota|`Alias]]`");
+    expect(html).toContain('id="usa-notaalias"');
+    expect(html.match(/\[\[Nota\|/g)).toHaveLength(2);
+  });
+
   it("un riquadro dentro una citazione è uno solo, col suo titolo", () => {
     const { html } = renderMarkdown("> > [!note] Titolo\n> > testo");
     expect(html.match(/class="callout"/g)).toHaveLength(1);

@@ -102,6 +102,13 @@ describe("extractProse", () => {
     expect(prose("Scrivi `uno [[Nota]] speling` e `x[^1] y` qui.")).toEqual([`Scrivi ${o} e ${o} qui.`]);
   });
 
+  it("una parentesi a cavallo di un codice o di un'immagine non porta via la prosa", () => {
+    const o = PLACEHOLDER;
+    expect(prose("Scrivi `[[a` speling `]]` qui.")).toEqual([`Scrivi ${o} speling ${o} qui.`]);
+    expect(prose("Vedi ![[Nota]](speling.png) qui.")).toEqual([`Vedi ${o} qui.`]);
+    expect(prose("Vedi [[A &amp; B]] qui.")).toEqual([`Vedi ${o} qui.`]);
+  });
+
   it("non legge codice, frontmatter e definizioni di riferimento", () => {
     expect(prose([
       "---",
