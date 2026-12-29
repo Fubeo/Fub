@@ -38,6 +38,27 @@ fn tipi_operatori_e_funzioni() {
         BaseValue::Error(FormulaErrorCode::DivZero)
     );
 }
+/// Una proprietà che manca non ferma il conto, scritta da sola o in un elenco.
+#[test]
+fn i_conti_saltano_i_vuoti_anche_dentro_un_elenco() {
+    let cases = [
+        ("sum(1, prop.manca)", BaseValue::Number(1.0)),
+        ("sum([1, prop.manca])", BaseValue::Number(1.0)),
+        ("sum([1, prop.manca], 2)", BaseValue::Number(3.0)),
+        ("average([2, prop.manca, 4])", BaseValue::Number(3.0)),
+        ("min([3, prop.manca])", BaseValue::Number(3.0)),
+        ("max([-3, prop.manca])", BaseValue::Number(-3.0)),
+        ("sum([prop.manca])", BaseValue::Empty),
+        (
+            "sum([1, status])",
+            BaseValue::Error(FormulaErrorCode::Value),
+        ),
+    ];
+    for (source, expected) in cases {
+        assert_eq!(value_of(source), expected, "{source}");
+    }
+}
+
 #[test]
 fn funzioni_di_testo_numeri_date_e_file_alla_maniera_di_obsidian() {
     let day = "date('2026-10-19')";
