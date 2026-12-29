@@ -36,7 +36,6 @@ import {
 import {
   blockDependencies, blockOrigin,
   blocksAround,
-  findTrailingAnchor,
   frontmatterRange,
   linkReferences,
   movedBlock,
@@ -45,6 +44,7 @@ import {
   renderMarkdownStatePrefix,
   renderPatch,
 } from "./render";
+import { findTrailingAnchor } from "./trailing-anchor";
 import { decodeDestination, decodeEntities, normalizeLabel } from "./link-syntax";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { commentCopy } from "./comments/copy";
@@ -231,6 +231,9 @@ export function computeDecorations(
   // Il giro sull'albero le raccoglie in fila; il secondo strato le legge da un
   // indice ordinato (`SpanIndex`), a cui aggiunge i wikilink che trova.
   const exclusions: { from: number; to: number }[] = [];
+  /// Le ultime righe del testo dei titoli sottolineati: lì sotto non c'è una
+  /// riga vuota, ma il blocco finisce.
+  const setextEnds = new Set<number>();
   // Le entità HTML risolte (UX-102): si posano alla fine, fuori dai wikilink,
   // che le leggono come lettere, e da ciò che il secondo strato esclude.
   const entities: LiveDeco[] = [];
@@ -446,13 +449,10 @@ export function computeDecorations(
           // nascondere il nodo intero cancellerebbe proprio il titolo.
           const underline = marks[marks.length - 1];
           const title = doc.lineAt(node.from);
+          setextEnds.add(doc.lineAt(underline.from).number - 1);
           out.push({ from: underline.from, to: underline.to, kind: reveal.lead(underline.from) || reveal.lead(node.from) ? "near" : "hide" });
           if (node.from < title.to) {
-            out.push({
-              from: node.from,
-              to: title.to,
-              kind: ("h" + heading[2]) as LiveDecoKind,
-            });
+            out.push({ from: node.from, to: title.to, kind: ("h" + heading[2]) as LiveDecoKind });
           }
           return;
         }
@@ -859,7 +859,7 @@ export function computeDecorations(
     // L'ID di blocco `^id` chiude l'**ultima** riga di un blocco: fuori dalla
     // riga attiva non si vede, come in Lettura. La regola è quella del
     // renderer (`findTrailingAnchor`), applicata solo dove un blocco finisce.
-    if (n === doc.lines || doc.line(n + 1).text.trim() === "") {
+    if (n === doc.lines || setextEnds.has(n) || doc.line(n + 1).text.trim() === "") {
       // Con `mai` lo dice `block-id.ts`, e quello che si sta scrivendo resta a vista.
       const anchor = reveal.policy === "mai" ? null : findTrailingAnchor(text);
       const anchorFrom = anchor ? row.from + anchor.start : -1;
