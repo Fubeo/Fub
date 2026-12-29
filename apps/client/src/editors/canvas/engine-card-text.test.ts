@@ -7,7 +7,7 @@ import { t } from "../../i18n/strings";
 import agentBoard from "../../__fixtures__/canvas-ops/agent-board.json";
 import { CanvasCoreError, canvasCoreReady, openCore, openCoreNow, type CanvasCore, type CanvasIntentOp } from "./wasm/core";
 import { type CanvasPreferences } from "./preferences";
-import { canvasSource, cardText, mounted, openField, openLive, press, readCanvas, settle, textPort, type, withTextPort } from "./engine-test-support";
+import { canvasSource, cardText, mounted, openField, openLive, press, readCanvas, settle, textPort, type, withPenDown, withTextPort } from "./engine-test-support";
 
 // Le impostazioni della lavagna (T35): il motore monta `watchPreferences`, e la
 // prova tiene le sue funzioni per cambiare «La rotella del mouse» a lavagna
@@ -390,10 +390,10 @@ describe("CanvasEngine: il testo di una scheda", () => {
     const { port, opened } = textPort();
     const { engine, host } = mounted(canvasSource(), withTextPort(port));
     await openLive(host);
-    engine._quiet.enter();
-    engine.syncDoc(remoteCard({ text: "Uno" }));
-    engine.syncDoc(remoteCard({ text: "Due" }));
-    engine._quiet.leave();
+    withPenDown(engine, () => {
+      engine.syncDoc(remoteCard({ text: "Uno" }));
+      engine.syncDoc(remoteCard({ text: "Due" }));
+    });
     await vi.runAllTimersAsync();
     await settle();
     expect(opened.filter((live) => !live.destroyed).map((live) => live.text)).toEqual(["Due"]);

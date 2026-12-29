@@ -8,7 +8,7 @@ import { t } from "../../i18n/strings";
 import { CanvasDepositError } from "../../state/canvas-intake";
 import { canvasCoreReady, openCoreNow } from "./wasm/core";
 import { DEFAULT_PREFERENCES, type CanvasPreferences, type WheelAction } from "./preferences";
-import { canvasSource, mounted, readCanvas } from "./engine-test-support";
+import { canvasSource, depositCards, mounted, readCanvas } from "./engine-test-support";
 
 // Le impostazioni della lavagna (T35): il motore monta `watchPreferences`, e la
 // prova tiene le sue funzioni per cambiare «La rotella del mouse» a lavagna
@@ -185,7 +185,7 @@ describe("CanvasEngine: trascinare e incollare (T15)", () => {
 
   it("aperta un'altra lavagna, «Fanne una copia» di prima non copia più niente", async () => {
     const { engine } = mounted();
-    const cards = engine._depositCards(new Map([["Foto/a.png", ["f"]]]));
+    const cards = depositCards(engine, new Map([["Foto/a.png", ["f"]]]));
     expect(cards.live()).toBe(true);
     engine.setDoc(canvasSource());
     expect(cards.live()).toBe(false);

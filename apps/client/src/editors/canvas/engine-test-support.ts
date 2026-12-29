@@ -2,7 +2,7 @@
 // montare la tela, leggere la lavagna, scrivere nei campi delle schede.
 import { renderMarkdown } from "../text/profiles/markdown/render";
 import { mountMarkdown } from "../text/profiles/markdown/mount";
-import { CanvasEngine, type CanvasChange, type CanvasEngineOptions } from "./engine";
+import { CanvasEngine, type CanvasChange, type CanvasDepositCards, type CanvasEngineOptions } from "./engine";
 import type { CanvasDocument } from "./model";
 import { openCoreNow } from "./wasm/core";
 import { createCardRegistry, type CardEditorPort, type CardTextEditor, type CardTextOptions } from "../core/cards/contract";
@@ -176,4 +176,16 @@ export async function openLive(host: HTMLElement, id = "t"): Promise<void> {
   host.querySelector<HTMLElement>(`.canvas-node[data-node="${id}"]`)!
     .dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   await settle();
+}
+
+/** Esegue `during` con la penna giù: ciò che la lavagna rimanda parte dopo. */
+export function withPenDown(engine: CanvasEngine, during: () => void): void {
+  engine._quiet.enter();
+  during();
+  engine._quiet.leave();
+}
+
+/** Le schede nate da file depositati, come le riceve chi li deposita. */
+export function depositCards(engine: CanvasEngine, born: ReadonlyMap<string, readonly string[]>): CanvasDepositCards {
+  return engine._depositCards(born);
 }
