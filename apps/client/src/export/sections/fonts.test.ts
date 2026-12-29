@@ -380,6 +380,35 @@ describe("i caratteri del vault", () => {
     expect(status()).toBe("");
   });
 
+  for (const [way, act] of [
+    ["il profilo rimesso com'era", async () => {
+      $(".export-profile").click();
+      await settle();
+      document.querySelector<HTMLElement>("#context-menu [role^=menuitem]")!.click();
+    }],
+    ["tolte le scelte proprie", async () => {
+      space.openSection("tema");
+      $("#export-theme-reset").click();
+    }],
+  ] as const) {
+    it(`${way}, un carattere ancora in lettura non ci cade sopra`, async () => {
+      const gates: ((bytes: Uint8Array | null) => void)[] = [];
+      await open({
+        profile: { ...defaultProfile(), testo: { sillabazione: true, carattere_titoli: "inter" } },
+        vaultFonts: source(() => Promise.resolve({ caratteri: [APERTA], illeggibili: [], tralasciati: 0 }), () => new Promise((resolve) => gates.push(resolve))),
+      });
+      $('[id^="export-font-testo-"][data-vault="Caratteri/Aperta.ttf"]').click();
+      await settle();
+      expect(gates).not.toEqual([]);
+      await act();
+      while (gates.length > 0) {
+        gates.shift()!(new Uint8Array([0, 1, 0, 0]));
+        await settle();
+      }
+      expect(space.profile.testo.carattere_testo ?? null).toBeNull();
+    });
+  }
+
   it("l'avviso di quello rifiutato se ne va appena se ne sceglie un altro, anche se poi si torna a quello di prima", async () => {
     let release!: (bytes: Uint8Array | null) => void;
     const held = new Promise<Uint8Array | null>((resolve) => {
