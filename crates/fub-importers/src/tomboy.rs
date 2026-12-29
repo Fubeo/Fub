@@ -12,6 +12,7 @@ use fub_abi::PluginError;
 
 use crate::common::{bad_args, resolve_destination, write_doc};
 use crate::notes;
+use crate::notion::{escape, guard_lines};
 use crate::xml_helper::{self, OpenTag, XmlSink};
 
 /// Gli stili di una nota di Tomboy che il Markdown non ha: resta il testo.
@@ -58,9 +59,27 @@ struct TomboyCollector {
     list_depth: usize,
     /// Un elenco appena chiuso ha già scritto l'a capo che la nota ha dopo.
     list_closed: bool,
-    /// Un `link:url` aperto: dove comincia il suo testo e l'indirizzo, se
-    /// l'elemento lo dice a parte.
-    link: Option<(usize, Option<String>)>,
+    /// Il testo del corpo non ancora scritto: un'entità (`&amp;`) arriva a
+    /// parte, e per sapere che cosa è sintassi serve la corsa intera.
+    run: String,
+    /// Una voce appena aperta: il suo testo comincia una riga.
+    item_open: bool,
+    /// Quanti elementi aperti vogliono il testo com'è: `monospace` e
+    /// `link:internal`.
+    verbatim: usize,
+    link: Option<OpenLink>,
+}
+
+/// Un `link:url` aperto.
+struct OpenLink {
+    /// Dove comincia nel corpo.
+    start: usize,
+    /// L'indirizzo, se l'elemento lo dice a parte.
+    url: Option<String>,
+    /// Il testo com'è nella nota, che è anche l'indirizzo quando manca.
+    raw: String,
+    /// Vero se dentro c'è uno stile: `<indirizzo>` non lo terrebbe.
+    styled: bool,
 }
 
 impl TomboyCollector {
@@ -74,6 +93,36 @@ impl TomboyCollector {
         std::mem::take(&mut self.buf).trim().to_string()
     }
 
+    /// Scrive il testo raccolto. In una nota di Tomboy `*`, `[` o `# ` sono
+    /// lettere: si proteggono, o Markdown ne farebbe formato.
+    fn flush_run(&mut self) {
+        if self.run.is_empty() {
+            return;
+        }
+        let run = std::mem::take(&mut self.run);
+        let closed = std::mem::take(&mut self.list_closed);
+        let text = run.strip_prefix('\n').filter(|_| closed).unwrap_or(&run);
+        if let Some(link) = &mut self.link {
+            link.raw.push_str(text);
+        }
+        let item_open = std::mem::take(&mut self.item_open);
+        if self.verbatim > 0 {
+            self.note.body.push_str(text);
+            return;
+        }
+        let body = &mut self.note.body;
+        let text = escape(text);
+        if item_open || body.is_empty() || body.ends_with('\n') {
+            body.push_str(&guard_lines(&text));
+        } else if let Some((first, rest)) = text.split_once('\n') {
+            body.push_str(first);
+            body.push('\n');
+            body.push_str(&guard_lines(rest));
+        } else {
+            body.push_str(&text);
+        }
+    }
+
     /// Le righe vuote in fondo al corpo si tolgono: ne decide chi scrive dopo.
     fn trim_lines(&mut self) {
         let kept = self.note.body.trim_end_matches('\n').len();
@@ -82,20 +131,31 @@ impl TomboyCollector {
 
     /// Un `link:url`: Tomboy mette l'indirizzo nel testo dell'elemento.
     fn close_link(&mut self) {
-        let Some((start, url)) = self.link.take() else {
+        let Some(OpenLink {
+            start,
+            url,
+            raw,
+            styled,
+        }) = self.link.take()
+        else {
             return;
         };
         let text = self.note.body.split_off(start);
         let shown = text.trim();
-        let target = url.as_deref().unwrap_or(shown);
+        let raw = raw.trim();
+        let target = url.as_deref().unwrap_or(raw);
         let plain = !target.contains(char::is_whitespace) && !target.contains(['<', '>']);
         if target.is_empty() || (url.is_none() && !plain) {
             // Un percorso con spazi, o niente: resta il testo.
             self.note.body.push_str(&text);
-        } else if target == shown && target.contains("://") {
+        } else if !styled && target == raw && target.contains("://") {
             self.note.body.push_str(&format!("<{target}>"));
         } else {
-            let shown = if shown.is_empty() { target } else { shown };
+            let shown = if shown.is_empty() {
+                escape(target)
+            } else {
+                shown.to_string()
+            };
             let target = target.replace('<', "%3C").replace('>', "%3E");
             self.note.body.push_str(&format!("[{shown}](<{target}>)"));
         }
@@ -117,6 +177,7 @@ fn mark(name: &str) -> Option<&'static str> {
 impl XmlSink for TomboyCollector {
     fn start(&mut self, tag: &OpenTag) -> Result<(), PluginError> {
         if self.field == Some(Field::Body) {
+            self.flush_run();
             match tag.name.as_str() {
                 "list" => {
                     self.trim_lines();
@@ -136,18 +197,31 @@ impl XmlSink for TomboyCollector {
                     let indent = self.list_depth.saturating_sub(1);
                     self.note.body.push_str(&"  ".repeat(indent));
                     self.note.body.push_str("- ");
+                    self.item_open = true;
                 }
-                "link:internal" => self.note.body.push_str("[["),
+                "link:internal" => {
+                    self.note.body.push_str("[[");
+                    self.verbatim += 1;
+                }
                 "link:url" => {
                     let url = tag.attrs.iter().find(|(k, _)| k == "url");
-                    self.link = Some((
-                        self.note.body.len(),
-                        url.map(|(_, v)| v.trim().to_string())
+                    self.link = Some(OpenLink {
+                        start: self.note.body.len(),
+                        url: url
+                            .map(|(_, v)| v.trim().to_string())
                             .filter(|v| !v.is_empty()),
-                    ));
+                        raw: String::new(),
+                        styled: false,
+                    });
                 }
                 name => match mark(name) {
-                    Some(mark) => self.note.body.push_str(mark),
+                    Some(mark) => {
+                        self.note.body.push_str(mark);
+                        if let Some(link) = &mut self.link {
+                            link.styled = true;
+                        }
+                        self.verbatim += usize::from(name == "monospace");
+                    }
                     None if !self.note.styles.iter().any(|seen| seen == name) => {
                         self.note.styles.push(name.to_string());
                     }
@@ -174,11 +248,7 @@ impl XmlSink for TomboyCollector {
 
     fn text(&mut self, text: &str) -> Result<(), PluginError> {
         match self.field {
-            Some(Field::Body) => {
-                let closed = std::mem::take(&mut self.list_closed);
-                let text = text.strip_prefix('\n').filter(|_| closed).unwrap_or(text);
-                self.note.body.push_str(text);
-            }
+            Some(Field::Body) => self.run.push_str(text),
             Some(_) => self.buf.push_str(text),
             None => {}
         }
@@ -186,6 +256,12 @@ impl XmlSink for TomboyCollector {
     }
 
     fn end(&mut self, name: &str) -> Result<(), PluginError> {
+        if self.field == Some(Field::Body) {
+            self.flush_run();
+            if matches!(name, "monospace" | "link:internal") {
+                self.verbatim = self.verbatim.saturating_sub(1);
+            }
+        }
         match (name, self.field) {
             ("note-content", Some(Field::Body)) => self.field = None,
             ("list", Some(Field::Body)) => {

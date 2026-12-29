@@ -163,6 +163,42 @@ Vedi <link:url>https://esempio.it/a_b</link:url> e <link:internal>Mappa</link:in
     );
 }
 
+/// In Tomboy `*`, `[` o `# ` scritti a mano sono lettere: nella nota importata
+/// restano lettere, mentre il formato vero resta formato.
+#[test]
+fn il_testo_di_tomboy_non_diventa_formato() {
+    let xml = r##"<note version="0.3" xmlns:link="http://beatniksoftware.com/tomboy/link">
+<title>Segni</title><text><note-content version="0.1"># non un titolo
+2 * 3 * 4, a_b_c e [x] #tag
+- non una voce
+1. nemmeno
+usa &amp;lt; e &lt;b&gt;
+<bold>forte *</bold>
+<list><list-item># voce</list-item><list-item>due_tre_</list-item></list>
+<monospace>a*b*[c]</monospace> <link:internal>Nota_due_*</link:internal>
+<link:url>https://esempio.it/a_b_c</link:url> <link:url>www.esempio.it/a_b_</link:url> <link:url>/tmp/con spazio_a_</link:url>
+<link:url><bold>https://esempio.it/c</bold></link:url></note-content></text></note>"##;
+    let (text, _) = note(&mut TomboyImport, "segni.note", xml.as_bytes());
+    let body = text.split_once("---\n\n").unwrap().1;
+    assert_eq!(
+        body,
+        r"\# non un titolo
+2 \* 3 \* 4, a\_b\_c e \[x\] \#tag
+\- non una voce
+1\. nemmeno
+usa \&lt; e \<b>
+**forte \***
+
+- \# voce
+- due\_tre\_
+
+`a*b*[c]` [[Nota_due_*]]
+<https://esempio.it/a_b_c> [www.esempio.it/a\_b\_](<www.esempio.it/a_b_>) /tmp/con spazio\_a\_
+[**https://esempio.it/c**](<https://esempio.it/c>)
+"
+    );
+}
+
 #[test]
 fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
     // `a.png` c'è già nel vault, e il pacchetto porta anche un `a-1.png`.
