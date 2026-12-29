@@ -69,7 +69,7 @@ sha256 = "sha256:fa0b193f1ba7fbfd730754f7ac472e4ca610f00e39695490defdd735b839558
 
 [[patch]]
 path = "patches/0018-formati-delle-tabelle.patch"
-sha256 = "sha256:4e878b77f8a9f11ff4775331eaefdc2ec80fd66e1bf00adfea2af26934a62f08"
+sha256 = "sha256:be4aa521c5d70a09b03fa99dc248f8d62f28337c4e41d7f7a2a51ae8b5238105"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -271,7 +271,7 @@ upstream = "sha256:1b91902050601663e797638ed85271dada2dde0c4bab4817a199faf6ef1d1
 [[file]]
 path = "crates/engine/src/cmd/sheet.rs"
 upstream = "sha256:ab4665c8d591a5b93b84ceac16c8e4fb461b886c758c74e98235e25f3ea73ba0"
-result = "sha256:ae90f00e9db43a29ab61b94b563b0dc9fee6bebf2e2b73a420e44f45483f6d9a"
+result = "sha256:ce99c5beaac7b5f7ee08732ee011b23e91e32cdfcb57889edf15043ed10bba0d"
 
 [[file]]
 path = "crates/engine/src/cmd/slicer.rs"
@@ -352,7 +352,7 @@ upstream = "sha256:cef99c655829725036d15191d6a1d7099ee7a2e5905311e6a6820e3269d17
 [[file]]
 path = "crates/engine/src/tests.rs"
 upstream = "sha256:27dc31170fa41f0280740741bf62f3d6c0d0284bc398b897fef895c1c69e0757"
-result = "sha256:671040f2aa74ad32208a9177f642867ecfa2fd57c3827e41425193d16cb08a63"
+result = "sha256:0df7b06b20f406896db7f92d171bab0811caa1e2003b952620697870ed5667f5"
 
 [[file]]
 path = "crates/engine/tests/autofit_filter_buttons.rs"
@@ -757,7 +757,7 @@ upstream = "sha256:e0bebe5d47528b39e000276099c4992d4d264fe336dc842a9c3412fd57adf
 [[file]]
 path = "crates/xlsx/src/sheet_read.rs"
 upstream = "sha256:dc8b3e39f127d65e6c471a26c8aaec59dacc64fd25d5e3b5b0c8f80d9949f012"
-result = "sha256:23b98ef7ee9594b0f475acd07f3cf9504d8c211c16571bf81b87f1ed61f867b7"
+result = "sha256:82eaadbb7f51bec872c2517cd1ec677ce105a2ab01f31f769ef770173ba240d5"
 
 [[file]]
 path = "crates/xlsx/src/sheet_write.rs"
@@ -897,7 +897,7 @@ upstream = "sha256:ec98cfda4c48151dd4b657e7d732411bf0e63836ba3bf6b2e0dc569685ca7
 [[file]]
 path = "crates/xlsx/src/tests/source_forms.rs"
 upstream = "none"
-result = "sha256:c1758d65c7699f60f2160e32631ad952441ab40ee9394c7c7da37f5368141700"
+result = "sha256:ead8d1a6c8cc8ba52aeba850d4f46b22b30831ee7b53a22973bbc9b12885bf8d"
 
 [[file]]
 path = "crates/xlsx/src/tests/trendline_roundtrip.rs"

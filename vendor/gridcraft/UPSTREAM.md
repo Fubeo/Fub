@@ -38,7 +38,7 @@ L'interfaccia (`ui-egui`) e il server MCP (`mcp`) non sono copiati.
 | `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); `0015` (`src/sheet_write.rs`, `src/styles.rs`); `0018` (`src/sheet_read.rs`, `src/sheet_write.rs`); i test di `src/tests/` di ciascuna |
 | `crates/chart/` | `crates/chart/` | nessuna |
 | `crates/pdf/` | `crates/pdf/` | nessuna |
-| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `0016` (`src/cmd/format.rs`); `0018` (`src/cmd/` extra, forecast, insert e sheet); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012` e `0013` |
+| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `0016` (`src/cmd/format.rs`); `0018` (`src/cmd/` extra, forecast, insert e sheet); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012`, `0013` e `0018` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | nessuna |
 
@@ -216,8 +216,11 @@ Le patch di `patches/`, una per ragione:
   (`headerRowDxfId`, `dataDxfId`, `dataCellStyle`…), il commento, il testo
   alternativo, e ciò che una riga dei totali nascosta conteneva. In
   `model/src/features.rs` la tabella e la colonna portano i formati, che
-  così seguono la colonna quando si sposta; `xlsx/src/sheet_read.rs` li
-  legge e `xlsx/src/sheet_write.rs` li riscrive, rinumerati con gli altri
+  così seguono la colonna quando si sposta: `sheet.moveColumns`
+  (`engine/src/cmd/sheet.rs`) porta con sé ciò che la tabella sa della
+  colonna, anche totali, formula e legame XML, che prima si perdevano.
+  `xlsx/src/sheet_read.rs` li legge (i bordi soltanto per la tabella: una
+  colonna non ne ha) e `xlsx/src/sheet_write.rs` li riscrive, rinumerati con gli altri
   `dxf`. Una colonna inserita non ne ha. In `xlsx/src/tests/source_forms.rs`
   i test lo dicono.
 

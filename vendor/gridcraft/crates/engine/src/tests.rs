@@ -811,6 +811,33 @@ fn move_columns_can_reorder_left_and_ignores_drops_inside_the_selection() {
 }
 
 #[test]
+fn moved_table_columns_keep_what_the_table_knows_of_them() {
+    let mut s = s();
+    s.execute("range.setValues", json!({"range": "B1", "values": [["a", "b", "c"], [1, 2, 3]]})).unwrap();
+    s.execute("insert.table", json!({"range": "B1:D2", "hasHeaders": true})).unwrap();
+    let wb = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb);
+    let at = wb.sheets.iter().position(|sh| !sh.tables.is_empty()).unwrap();
+    for (i, col) in std::sync::Arc::make_mut(&mut wb.sheets[at]).tables[0].columns.iter_mut().enumerate() {
+        col.unique_name = Some(format!("u{i}"));
+        col.formats.data_style = Some(format!("f{i}"));
+    }
+    let columns = |s: &Session| {
+        let t = &s.doc().unwrap().wb.active().unwrap().tables[0];
+        t.columns.iter().map(|c| (c.unique_name.clone().unwrap_or_default(), c.formats.data_style.clone().unwrap_or_default())).collect::<Vec<_>>()
+    };
+    let named = |ids: &[u32]| ids.iter().map(|i| (format!("u{i}"), format!("f{i}"))).collect::<Vec<_>>();
+    // To the right, back to the left, then two at once.
+    s.execute("sheet.moveColumns", json!({"cols": "B:B", "before": 3})).unwrap();
+    assert_eq!(columns(&s)[1], named(&[0])[0]);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(columns(&s), named(&[0, 1, 2]));
+    s.execute("sheet.moveColumns", json!({"cols": "D:D", "before": 2})).unwrap();
+    assert_eq!(columns(&s), named(&[0, 2, 1]));
+    s.execute("sheet.moveColumns", json!({"cols": "C:D", "before": 1})).unwrap();
+    assert_eq!(columns(&s).len(), s.doc().unwrap().wb.active().unwrap().tables[0].range.width() as usize);
+}
+
+#[test]
 fn insert_copied_cells_inserts_rows_columns_and_blocks() {
     // Issue #21: Insert Copied Cells.
     let mut s = s();

@@ -456,6 +456,15 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
             for (offset, info) in moved_lines {
                 sh.cols.insert(destination + offset, info);
             }
+            // A table column keeps its totals, formula, mapping and formats where it goes.
+            for t in sh.tables.iter_mut() {
+                for offset in 0..count {
+                    let index = |col: u32| col.checked_sub(t.range.start.col).map(|i| i as usize).filter(|i| *i < t.columns.len());
+                    if let (Some(from), Some(to)) = (index(moved_from + offset), index(destination + offset)) {
+                        t.columns.swap(from, to);
+                    }
+                }
+            }
         }
         for cell in touched {
             cx.touch(sheet, cell);

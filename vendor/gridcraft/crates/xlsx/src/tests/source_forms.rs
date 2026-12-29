@@ -496,13 +496,13 @@ fn the_workbooks_own_table_styles_stay_with_their_formats() {
 fn a_table_keeps_its_formats_and_its_alternative_text() {
     let file = with_table(
         r#" comment="Vendite &amp; resi" headerRowDxfId="2" dataDxfId="0" tableBorderDxfId="2" headerRowCellStyle="Titolo &amp; 1""#,
-        r#"<tableColumn id="1" name="a" dataDxfId="0" totalsRowDxfId="2" dataCellStyle="Virgola"/><tableColumn id="2" name="b" headerRowDxfId="99"/>"#,
+        r#"<tableColumn id="1" name="a" dataDxfId="0" totalsRowDxfId="2" dataCellStyle="Virgola"/><tableColumn id="2" name="b" headerRowDxfId="99" tableBorderDxfId="0"/>"#,
         r#"<tableStyleInfo name="TableStyleMedium2" showRowStripes="1"/><extLst><ext uri="{504A1905-F514-4f6f-8877-14C23A59335A}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:table altText="Vendite" altTextSummary="Le vendite &quot;nette&quot;"/></ext></extLst>"#,
     );
     let (mut wb, _) = read_xlsx(&file).unwrap();
     let read = wb.sheets[0].tables[0].clone();
     assert!(read.formats.data.as_ref().is_some_and(|s| s.font.bold));
-    // A number no format answers to is left out.
+    // A number no format answers to is left out, and so is a border slot, which only a table has.
     assert_eq!(read.columns[1].formats, Default::default());
     assert_eq!(read.description.alt_summary.as_deref(), Some("Le vendite \"nette\""));
     // The formats are numbered again: one more rule comes before them.

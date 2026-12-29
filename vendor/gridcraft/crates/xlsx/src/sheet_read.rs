@@ -943,17 +943,18 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
 }
 
 /// The formats `e` (a table or one of its columns) names for its parts. A number no format
-/// answers to is left out.
-fn read_table_formats(dxfs: &[Style], e: &El) -> TableFormats {
+/// answers to is left out. Only a table has the border slots.
+fn read_table_formats(dxfs: &[Style], e: &El, table: bool) -> TableFormats {
     let dxf = |attr: &str| e.attr_u32(attr).and_then(|i| dxfs.get(i as usize)).cloned().map(Box::new);
+    let border = |attr: &str| if table { dxf(attr) } else { None };
     let style = |attr: &str| e.attr(attr).map(str::to_string);
     TableFormats {
         header: dxf("headerRowDxfId"),
         data: dxf("dataDxfId"),
         totals: dxf("totalsRowDxfId"),
-        header_border: dxf("headerRowBorderDxfId"),
-        table_border: dxf("tableBorderDxfId"),
-        totals_border: dxf("totalsRowBorderDxfId"),
+        header_border: border("headerRowBorderDxfId"),
+        table_border: border("tableBorderDxfId"),
+        totals_border: border("totalsRowBorderDxfId"),
         header_style: style("headerRowCellStyle"),
         data_style: style("dataCellStyle"),
         totals_style: style("totalsRowCellStyle"),
@@ -1001,7 +1002,7 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
                                 denormalized: x.flag("denormalized", false),
                             })
                         }),
-                        formats: read_table_formats(&cx.dxfs, c),
+                        formats: read_table_formats(&cx.dxfs, c, false),
                     }
                 })
                 .collect()
@@ -1031,7 +1032,7 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
         filter: x.child("autoFilter").and_then(|e| read_autofilter(cx, e)).map(|af| af.criteria).unwrap_or_default(),
         table_type: xml_table.then(|| "xml".to_string()),
         connection_id: x.attr_u32("connectionId").filter(|_| xml_table),
-        formats: read_table_formats(&cx.dxfs, x),
+        formats: read_table_formats(&cx.dxfs, x, true),
         description,
     })
 }

@@ -1,5 +1,5 @@
 diff --git a/crates/calc/src/tests.rs b/crates/calc/src/tests.rs
-index e5e287d38..25340ae57 100644
+index 7fb2a3458..d3653d23b 100644
 --- a/crates/calc/src/tests.rs
 +++ b/crates/calc/src/tests.rs
 @@ -449,6 +449,8 @@ fn arrays_do_not_spill_in_tables() {
@@ -101,10 +101,26 @@ index c582d404b..dd17a56ba 100644
          cx.structural = true;
          Ok(json!({"table": name, "range": r.a1()}))
 diff --git a/crates/engine/src/cmd/sheet.rs b/crates/engine/src/cmd/sheet.rs
-index 555c2fb79..c8a524774 100644
+index 555c2fb79..7d048e6d2 100644
 --- a/crates/engine/src/cmd/sheet.rs
 +++ b/crates/engine/src/cmd/sheet.rs
-@@ -1076,6 +1076,7 @@ fn shift_table_columns(t: &mut gridcraft_model::Table, at: u32, count: u32, inse
+@@ -456,6 +456,15 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
+             for (offset, info) in moved_lines {
+                 sh.cols.insert(destination + offset, info);
+             }
++            // A table column keeps its totals, formula, mapping and formats where it goes.
++            for t in sh.tables.iter_mut() {
++                for offset in 0..count {
++                    let index = |col: u32| col.checked_sub(t.range.start.col).map(|i| i as usize).filter(|i| *i < t.columns.len());
++                    if let (Some(from), Some(to)) = (index(moved_from + offset), index(destination + offset)) {
++                        t.columns.swap(from, to);
++                    }
++                }
++            }
+         }
+         for cell in touched {
+             cx.touch(sheet, cell);
+@@ -1076,6 +1085,7 @@ fn shift_table_columns(t: &mut gridcraft_model::Table, at: u32, count: u32, inse
                      formula: None,
                      unique_name: None,
                      xml: None,
@@ -112,6 +128,44 @@ index 555c2fb79..c8a524774 100644
                  };
                  t.columns.insert((idx + k).min(t.columns.len()), col);
              }
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index 529ef0308..1b6a14e30 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -810,6 +810,33 @@ fn move_columns_can_reorder_left_and_ignores_drops_inside_the_selection() {
+     assert_eq!(s.doc().unwrap().undo.len(), undo);
+ }
+ 
++#[test]
++fn moved_table_columns_keep_what_the_table_knows_of_them() {
++    let mut s = s();
++    s.execute("range.setValues", json!({"range": "B1", "values": [["a", "b", "c"], [1, 2, 3]]})).unwrap();
++    s.execute("insert.table", json!({"range": "B1:D2", "hasHeaders": true})).unwrap();
++    let wb = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb);
++    let at = wb.sheets.iter().position(|sh| !sh.tables.is_empty()).unwrap();
++    for (i, col) in std::sync::Arc::make_mut(&mut wb.sheets[at]).tables[0].columns.iter_mut().enumerate() {
++        col.unique_name = Some(format!("u{i}"));
++        col.formats.data_style = Some(format!("f{i}"));
++    }
++    let columns = |s: &Session| {
++        let t = &s.doc().unwrap().wb.active().unwrap().tables[0];
++        t.columns.iter().map(|c| (c.unique_name.clone().unwrap_or_default(), c.formats.data_style.clone().unwrap_or_default())).collect::<Vec<_>>()
++    };
++    let named = |ids: &[u32]| ids.iter().map(|i| (format!("u{i}"), format!("f{i}"))).collect::<Vec<_>>();
++    // To the right, back to the left, then two at once.
++    s.execute("sheet.moveColumns", json!({"cols": "B:B", "before": 3})).unwrap();
++    assert_eq!(columns(&s)[1], named(&[0])[0]);
++    s.execute("edit.undo", json!({})).unwrap();
++    assert_eq!(columns(&s), named(&[0, 1, 2]));
++    s.execute("sheet.moveColumns", json!({"cols": "D:D", "before": 2})).unwrap();
++    assert_eq!(columns(&s), named(&[0, 2, 1]));
++    s.execute("sheet.moveColumns", json!({"cols": "C:D", "before": 1})).unwrap();
++    assert_eq!(columns(&s).len(), s.doc().unwrap().wb.active().unwrap().tables[0].range.width() as usize);
++}
++
+ #[test]
+ fn insert_copied_cells_inserts_rows_columns_and_blocks() {
+     // Issue #21: Insert Copied Cells.
 diff --git a/crates/model/src/features.rs b/crates/model/src/features.rs
 index aa250b9b0..535656e7c 100644
 --- a/crates/model/src/features.rs
@@ -165,7 +219,7 @@ index aa250b9b0..535656e7c 100644
  
  impl Table {
 diff --git a/crates/xlsx/src/sheet_read.rs b/crates/xlsx/src/sheet_read.rs
-index 9155beef0..68f9c8533 100644
+index 9155beef0..1abc3541e 100644
 --- a/crates/xlsx/src/sheet_read.rs
 +++ b/crates/xlsx/src/sheet_read.rs
 @@ -9,8 +9,8 @@ use gridcraft_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRe
@@ -179,22 +233,23 @@ index 9155beef0..68f9c8533 100644
  };
  
  use crate::IoError;
-@@ -942,6 +942,24 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
+@@ -942,6 +942,25 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
      Some(AutoFilter { range, criteria })
  }
  
 +/// The formats `e` (a table or one of its columns) names for its parts. A number no format
-+/// answers to is left out.
-+fn read_table_formats(dxfs: &[Style], e: &El) -> TableFormats {
++/// answers to is left out. Only a table has the border slots.
++fn read_table_formats(dxfs: &[Style], e: &El, table: bool) -> TableFormats {
 +    let dxf = |attr: &str| e.attr_u32(attr).and_then(|i| dxfs.get(i as usize)).cloned().map(Box::new);
++    let border = |attr: &str| if table { dxf(attr) } else { None };
 +    let style = |attr: &str| e.attr(attr).map(str::to_string);
 +    TableFormats {
 +        header: dxf("headerRowDxfId"),
 +        data: dxf("dataDxfId"),
 +        totals: dxf("totalsRowDxfId"),
-+        header_border: dxf("headerRowBorderDxfId"),
-+        table_border: dxf("tableBorderDxfId"),
-+        totals_border: dxf("totalsRowBorderDxfId"),
++        header_border: border("headerRowBorderDxfId"),
++        table_border: border("tableBorderDxfId"),
++        totals_border: border("totalsRowBorderDxfId"),
 +        header_style: style("headerRowCellStyle"),
 +        data_style: style("dataCellStyle"),
 +        totals_style: style("totalsRowCellStyle"),
@@ -204,15 +259,15 @@ index 9155beef0..68f9c8533 100644
  pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
      let range = x.attr("ref").and_then(RangeRef::parse)?;
      let name = x.attr("displayName").or_else(|| x.attr("name")).unwrap_or("Table").to_string();
-@@ -983,6 +1001,7 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
+@@ -983,6 +1002,7 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
                                  denormalized: x.flag("denormalized", false),
                              })
                          }),
-+                        formats: read_table_formats(&cx.dxfs, c),
++                        formats: read_table_formats(&cx.dxfs, c, false),
                      }
                  })
                  .collect()
-@@ -992,6 +1011,10 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
+@@ -992,6 +1012,10 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
      // Only XML tables are kept as such: a query table's definition hangs off the table part, which
      // is rewritten, so it would lose it.
      let xml_table = x.attr("tableType") == Some("xml");
@@ -223,11 +278,11 @@ index 9155beef0..68f9c8533 100644
      Some(Table {
          id: x.attr_u32("id").unwrap_or(0),
          name,
-@@ -1008,6 +1031,8 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
+@@ -1008,6 +1032,8 @@ pub fn read_table(cx: &mut Ctx<'_>, x: &El) -> Option<Table> {
          filter: x.child("autoFilter").and_then(|e| read_autofilter(cx, e)).map(|af| af.criteria).unwrap_or_default(),
          table_type: xml_table.then(|| "xml".to_string()),
          connection_id: x.attr_u32("connectionId").filter(|_| xml_table),
-+        formats: read_table_formats(&cx.dxfs, x),
++        formats: read_table_formats(&cx.dxfs, x, true),
 +        description,
      })
  }
@@ -686,7 +741,7 @@ index d324016c8..a1765bda2 100644
      s.autofilter =
          Some(AutoFilter { range: rr("B1:B3"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
 diff --git a/crates/xlsx/src/tests/source_forms.rs b/crates/xlsx/src/tests/source_forms.rs
-index 3edc9a594..4afe1d1e5 100644
+index 3edc9a594..72f5a0f31 100644
 --- a/crates/xlsx/src/tests/source_forms.rs
 +++ b/crates/xlsx/src/tests/source_forms.rs
 @@ -437,10 +437,15 @@ fn a_drawing_and_its_charts_stay_as_the_file_had_them_while_their_objects_do() {
@@ -714,13 +769,13 @@ index 3edc9a594..4afe1d1e5 100644
 +fn a_table_keeps_its_formats_and_its_alternative_text() {
 +    let file = with_table(
 +        r#" comment="Vendite &amp; resi" headerRowDxfId="2" dataDxfId="0" tableBorderDxfId="2" headerRowCellStyle="Titolo &amp; 1""#,
-+        r#"<tableColumn id="1" name="a" dataDxfId="0" totalsRowDxfId="2" dataCellStyle="Virgola"/><tableColumn id="2" name="b" headerRowDxfId="99"/>"#,
++        r#"<tableColumn id="1" name="a" dataDxfId="0" totalsRowDxfId="2" dataCellStyle="Virgola"/><tableColumn id="2" name="b" headerRowDxfId="99" tableBorderDxfId="0"/>"#,
 +        r#"<tableStyleInfo name="TableStyleMedium2" showRowStripes="1"/><extLst><ext uri="{504A1905-F514-4f6f-8877-14C23A59335A}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:table altText="Vendite" altTextSummary="Le vendite &quot;nette&quot;"/></ext></extLst>"#,
 +    );
 +    let (mut wb, _) = read_xlsx(&file).unwrap();
 +    let read = wb.sheets[0].tables[0].clone();
 +    assert!(read.formats.data.as_ref().is_some_and(|s| s.font.bold));
-+    // A number no format answers to is left out.
++    // A number no format answers to is left out, and so is a border slot, which only a table has.
 +    assert_eq!(read.columns[1].formats, Default::default());
 +    assert_eq!(read.description.alt_summary.as_deref(), Some("Le vendite \"nette\""));
 +    // The formats are numbered again: one more rule comes before them.
