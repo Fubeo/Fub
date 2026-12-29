@@ -433,7 +433,13 @@ fn apply(
                 .as_deref()
                 .map(str::trim)
                 .filter(|stem| !stem.is_empty());
-            let folder = fub_abi::rules::folders::normalized(folder.as_deref().unwrap_or(""));
+            // La cartella arriva da fuori come quella di `fub://new`: spazi ai
+            // bordi e barre rovesciate le accetta già la lettura del link.
+            let folder = folder
+                .as_deref()
+                .map(fub_abi::rules::path_policy::from_outside)
+                .unwrap_or_default();
+            let folder = fub_abi::rules::folders::normalized(&folder);
             // Una barra in coda è la cartella senza un nome: lo dà il comando.
             let args = match (folder, stem) {
                 ("", None) => json!({}),
