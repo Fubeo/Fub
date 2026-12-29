@@ -27,7 +27,7 @@ function motoreFinto(risposte: Record<string, Partial<DrawingOutcome>> = {}) {
       return esito(risposte[richiesta.id] ?? { refused: "unsupported" });
     }),
   };
-  const motore = { pronta: vi.fn(async () => sessione) } as unknown as MotoreDelDisegno;
+  const motore = { pronta: vi.fn(async () => sessione), assente: () => ({ perche: "spento" }) } as unknown as MotoreDelDisegno;
   return { motore, sessione, chiamate, ids: () => chiamate.map((c) => c.id) };
 }
 
