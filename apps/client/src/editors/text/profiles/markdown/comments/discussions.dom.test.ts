@@ -10,6 +10,7 @@ import { liveReveal, type RevealPolicy } from "../../../live-reveal";
 import { renderMarkdown } from "../render";
 import { forgetSigner } from "./author";
 import { markdownComments, type MarkdownComments } from "./discussions";
+import { readingSpot } from "./margin";
 import { parsedView } from "../test-support";
 import type { NoticeMessage } from "../../../../../ui/notify";
 import { leaveArea } from "../../../../../state/leave-pane";
@@ -989,6 +990,33 @@ describe("la Lettura", () => {
     expect(popover()!.querySelector(".cm-fub-comment-quote")!.textContent).toBe("passo");
     unmount();
     expect(harness.reading.querySelector(".cm-fub-comment-sign")).toBeNull();
+  });
+
+  it("un commento dopo un codice si trova dal pannello: si scorre al suo blocco", async () => {
+    const doc = "Prima.\n\n```js\nlet a = 1;\n```\n{>>@Anna Bianchi 2026-11-08 17:40: Perché?<<}\n\nUltima.\n";
+    const harness = mount(doc, 0);
+    harness.setMode("reading");
+    harness.reading.innerHTML = renderMarkdown(doc).html;
+    const unmount = harness.comments.readingRendered();
+    const spot = readingSpot(harness.reading, doc.indexOf("{>>"))!;
+    const from = Number(spot.dataset.mdFrom);
+    expect(from).toBeGreaterThanOrEqual(doc.indexOf("```js"));
+    expect(from).toBeLessThanOrEqual(doc.indexOf("{>>"));
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+    try {
+      const host = document.createElement("div");
+      document.body.append(host);
+      harness.comments.panels.list()[0]!.mount(host);
+      host.querySelector<HTMLElement>("[data-anchor]")!.click();
+      await settle();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+    expect(scrolled[0]).toBe(spot);
+    expect(popover()!.textContent).toContain("Perché?");
+    unmount();
   });
 });
 

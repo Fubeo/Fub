@@ -23,6 +23,7 @@ import {
   type AnchorSpan,
   type ReadingAnchor,
 } from "./reading-anchor";
+import { readingBlocks } from "./reading-blocks";
 
 /// La riga tenuta: la regola la dice per posizione fra i blocchi, la Lettura
 /// la ritrova per elemento.
@@ -36,14 +37,6 @@ export interface ReadingEmbedAnchor {
   /// Smette subito: la superficie sta per scorrere da sé.
   release(): void;
   dispose(): void;
-}
-
-/// I blocchi della resa nello spazio del documento, in ordine.
-export function readingBlocks(reading: HTMLElement): HTMLElement[] {
-  return [...reading.querySelectorAll<HTMLElement>("[data-md-from]")].filter((element) =>
-    /^\d+$/.test(element.dataset.mdFrom ?? "")
-    && !element.parentElement?.closest(".embed, .embed-loaded")
-    && !element.closest("[data-ui-slot]"));
 }
 
 /// I blocchi di adesso, misurati, col blocco del posto che arriva e quello

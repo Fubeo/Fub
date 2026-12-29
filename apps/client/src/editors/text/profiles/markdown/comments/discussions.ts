@@ -22,7 +22,7 @@ import type { SurfacePanels } from "../../../../core/registry";
 import { commentsDeclared } from "../render-inline";
 import { liveStrings } from "../strings";
 import { asksName, lastSigner, readSigner, saveName } from "./author";
-import { commentMargin, hiddenArchive, hideReadingArchive, mountReadingMargin } from "./margin";
+import { commentMargin, hiddenArchive, hideReadingArchive, mountReadingMargin, readingSpot } from "./margin";
 import {
   allDiscussions,
   cleanName,
@@ -311,9 +311,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     const at = discussionAnchor(discussion.thread);
     if (host.mode() === "reading") {
       if (gone) return host.reading();
-      const mark = host.reading().querySelector(`mark.comment-range[data-md-from="${at}"]`);
-      const bubble = host.reading().querySelector(`[data-anchor="${at}"]`);
-      return mark ?? bubble ?? host.reading();
+      return readingSpot(host.reading(), at) ?? host.reading();
     }
     return {
       getBoundingClientRect: () => {
@@ -648,7 +646,10 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
   /// Porta il commento in vista e apre la discussione.
   const reveal = (anchor: number) => {
     if (host.mode() === "reading") {
-      host.reading().querySelector(`mark.comment-range[data-md-from="${anchor}"]`)?.scrollIntoView({ block: "center" });
+      const reading = host.reading();
+      const spot = readingSpot(reading, anchor);
+      // Di un blocco più alto della vista conta la fine, dove sta il commento.
+      spot?.scrollIntoView({ block: spot.offsetHeight > reading.clientHeight ? "end" : "center" });
       open(anchor);
       return;
     }
