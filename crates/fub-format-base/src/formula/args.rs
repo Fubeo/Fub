@@ -137,7 +137,8 @@ pub(super) fn format_date(ms: i64, pattern: &str) -> String {
 
 /// «3 days ago» / «in 2 hours», con la scala che userebbe Obsidian.
 pub(super) fn relative_time(ms: i64, now_ms: i64) -> String {
-    let delta = ms - now_ms;
+    // Due date lontane distano più di quanto stia in un i64.
+    let delta = i128::from(ms) - i128::from(now_ms);
     let secs = delta.abs() / 1000;
     let (count, unit) = match secs {
         0..=44 => return "just now".to_string(),

@@ -137,9 +137,10 @@ export function relationColumn(types: PropertyTypes, column: string): RelationCo
   return { numbers: of(["number"]), dates: of(["date", "date_time"]) };
 }
 
-/// Una chiave che una formula legge come `prop.<chiave>`: lettere e cifre
-/// ASCII e `_` (`parse_ident` del valutatore).
-const FORMULA_KEY = /^[A-Za-z0-9_]+$/;
+/// Una chiave che una formula legge come `prop.<chiave>`: lettere e cifre di
+/// ogni lingua, `_` e gli accenti combinanti (`is_ident_char` del valutatore).
+const IDENT = String.raw`[\p{Alphabetic}\p{N}_\u0300-\u036f]+`;
+const FORMULA_KEY = new RegExp(`^${IDENT}$`, "u");
 
 /// L'espressione per riga di un riepilogo di Relazione:
 /// `rollup(prop.libri, "sum", "pagine")`. `null` se la chiave della Relazione
@@ -151,7 +152,7 @@ export function rollupExpression(relation: string, choice: RollupChoice): string
   return `rollup(prop.${relation}, "${choice.aggregate}", "${choice.property}")`;
 }
 
-const ROLLUP_SOURCE = /^\s*rollup\(\s*(?:prop\.)?([A-Za-z0-9_]+)\s*,\s*"(count|sum|average|min|max)"\s*(?:,\s*"([^"\\]+)"\s*)?\)\s*$/;
+const ROLLUP_SOURCE = new RegExp(String.raw`^\s*rollup\(\s*(?:prop\.)?(${IDENT})\s*,\s*"(count|sum|average|min|max)"\s*(?:,\s*"([^"\\]+)"\s*)?\)\s*$`, "u");
 
 /// Il riepilogo di Relazione che l'espressione `source` dice, se è uno di
 /// quelli che il menu scrive su `relation`.

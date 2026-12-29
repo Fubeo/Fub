@@ -14,6 +14,12 @@ pub(super) fn eval(
     }
     budget.step()?;
     let value = eval_node(ast, ctx, budget, depth)?;
+    // Un numero che non sta in un f64 (`1e309`, `1e308 * 10`, `number("inf")`)
+    // non si scrive in JSON: la cella dice l'errore, invece di far rifiutare a
+    // chi la mostra tutta la vista. Ogni valore di una formula passa di qui.
+    if matches!(value, BaseValue::Number(n) if !n.is_finite()) {
+        return Err(EvalError::Value("numero fuori misura".to_string()));
+    }
     if matches!(
         ast,
         FormulaAst::Binary(..) | FormulaAst::Call(..) | FormulaAst::Field(..) | FormulaAst::List(_)

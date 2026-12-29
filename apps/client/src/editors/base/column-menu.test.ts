@@ -296,4 +296,13 @@ describe("i riepiloghi di una Relazione (T35)", () => {
     expect(rollupOf('rollup(prop.libri, "average", "pagine")', "libri")).toEqual({ aggregate: "average", property: "pagine" });
     expect(rollupOf('rollup(prop.libri, "sum")', "libri")).toBeNull();
   });
+
+  it("una Relazione dal nome accentato ha i suoi riepiloghi, come la legge la formula", () => {
+    for (const key of ["città", "citta\u0300", "作者", "libri_2"]) {
+      const source = rollupExpression(key, { aggregate: "sum", property: "pagine" });
+      expect(source).toBe(`rollup(prop.${key}, "sum", "pagine")`);
+      expect(rollupOf(source, key)).toEqual({ aggregate: "sum", property: "pagine" });
+    }
+    for (const key of ["i libri", "a-b", "a.b", ""]) expect(rollupExpression(key, { aggregate: "count", property: null })).toBeNull();
+  });
 });
