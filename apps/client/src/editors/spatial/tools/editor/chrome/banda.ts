@@ -36,7 +36,6 @@ import { setTooltip } from "../../../../../ui/tooltip";
 import { kindOf, type OutlineNode } from "../../../describe";
 import { ensureDrawIcons } from "../../../icons";
 import { t } from "../../../strings";
-import { turnTo } from "../../../view";
 import type { EditorContext } from "../context";
 import { apriPiuDelDisegno } from "./piu-disegno";
 
@@ -166,13 +165,14 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   /// L'angolo della vista: segue la camera come lo zoom (4, 6, 5 la girano).
   /// Nel Semplice si vede solo con la vista girata.
   const paintAngle = () => {
-    const degrees = Math.round(((ctx.camera.angle % 360) + 360) % 360);
-    const hidden = ctx.workspace !== "full" && degrees % 360 === 0;
+    // Da -180 a 180, come lo dice l'annuncio di ogni passo.
+    const degrees = Math.round(ctx.camera.angle) || 0;
+    const hidden = ctx.workspace !== "full" && degrees === 0;
     if (angleBtn.hidden !== hidden) {
       angleBtn.hidden = hidden;
       keys.refresh();
     }
-    const text = `${degrees % 360}°`;
+    const text = `${degrees}°`;
     if (angleBtn.textContent !== text) angleBtn.textContent = text;
   };
 
@@ -359,7 +359,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   });
 
   life.listen(angleBtn, "click", () => {
-    ctx.setCamera(turnTo(ctx.camera, 0, ctx.viewCenter()));
+    ctx.turnView(0);
     sync();
   });
 
@@ -397,18 +397,19 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
           sync();
         },
       },
-      {
-        label: t("draw.cornice.band.guides"),
-        choice: "checkbox",
-        checked: ctx.grid.shapes,
-        keep: true,
-        run: () => {
-          ctx.changeGrid({ ...ctx.grid, shapes: !ctx.grid.shapes });
-          sync();
-        },
-      },
+      // Le guide sensibili sono degli strumenti del motore, come i contorni: solo nel Completo.
       ...(ctx.workspace === "full"
         ? [
+            {
+              label: t("draw.cornice.band.guides"),
+              choice: "checkbox" as const,
+              checked: ctx.grid.smartGuidesOff !== true,
+              keep: true,
+              run: () => {
+                ctx.changeGrid({ ...ctx.grid, smartGuidesOff: ctx.grid.smartGuidesOff !== true });
+                sync();
+              },
+            },
             {
               label: t("draw.cornice.band.outline"),
               hint: displayBinding("Mod-y"),
