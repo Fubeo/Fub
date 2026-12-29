@@ -2,6 +2,10 @@
 
 use std::collections::BTreeSet;
 
+use fub_abi::text::Arg;
+use fub_abi::transfer::{NoteLevel, TransferNote};
+
+use super::super::phrases::counted;
 use super::Target;
 
 /// Ciò che cambia passando all'altro programma, contato per il rapporto.
@@ -22,87 +26,31 @@ pub(super) struct Losses {
 }
 
 impl Losses {
-    pub(super) fn notes(&self, target: Target) -> Vec<String> {
-        let name = target.name();
-        let count = |n: usize, one: &str, many: &str| {
-            (n > 0).then(|| match n {
-                1 => one.to_string(),
-                n => many.replace("{n}", &n.to_string()),
-            })
-        };
+    /// Gli avvisi del rapporto; `about` è il nome della tavola, se serve.
+    pub(super) fn notes(&self, target: Target, about: &str) -> Vec<TransferNote> {
         [
-            count(
-                self.pictures,
-                "1 object (a freehand stroke, a curved path, an effect or a symbol) became a \
-                 picture: it looks the same, but is no longer an editable shape",
-                "{n} objects (freehand strokes, curved paths, effects or symbols) became \
-                 pictures: they look the same, but are no longer editable shapes",
-            ),
-            count(
-                self.hidden,
-                "1 hidden object or layer was left out",
-                "{n} hidden objects or layers were left out",
-            ),
-            count(
-                self.no_id,
-                "1 object without an id was left out",
-                "{n} objects without an id were left out",
-            ),
-            count(
-                self.empty,
-                "1 object draws nothing and was left out",
-                "{n} objects draw nothing and were left out",
-            ),
-            count(
-                self.foreign,
-                "1 piece of SVG that Fub does not edit was left out",
-                "{n} pieces of SVG that Fub does not edit were left out",
-            ),
-            count(
-                self.text_styles,
-                &format!(
-                    "1 text with mixed sizes, colours or weights took the style of its first \
-                     part, as {name} has one style per text"
-                ),
-                &format!(
-                    "{{n}} texts with mixed sizes, colours or weights took the style of their \
-                     first part, as {name} has one style per text"
-                ),
-            ),
-            count(
-                self.fonts,
-                "1 text uses Excalidraw's Helvetica or Cascadia instead of its own font",
-                "{n} texts use Excalidraw's Helvetica or Cascadia instead of their own fonts",
-            ),
-            count(
-                self.dashes,
-                "1 dash pattern became Excalidraw's dashed or dotted line",
-                "{n} dash patterns became Excalidraw's dashed or dotted line",
-            ),
-            count(
-                self.tips,
-                &format!("1 line tip became the nearest one {name} has"),
-                &format!("{{n}} line tips became the nearest one {name} has"),
-            ),
-            count(
-                self.layers,
-                "",
-                "the {n} layers were merged into one, as Excalidraw has no layers",
-            ),
-            count(
-                self.groups.len(),
-                "1 group was dissolved: its objects are exported one by one",
-                "{n} groups were dissolved: their objects are exported one by one",
-            ),
-            count(
-                self.boards,
-                "the board is not a page of its own: export the boards to get one page each",
-                "the {n} boards are on one page: export the boards to get one page each",
-            ),
+            ("pictures", self.pictures),
+            ("hidden", self.hidden),
+            ("no_id", self.no_id),
+            ("empty", self.empty),
+            ("foreign", self.foreign),
+            ("text_styles", self.text_styles),
+            ("fonts", self.fonts),
+            ("dashes", self.dashes),
+            ("tips", self.tips),
+            // Un livello solo resta uno: non c'è niente da dire.
+            ("layers", if self.layers > 1 { self.layers } else { 0 }),
+            ("groups", self.groups.len()),
+            ("boards", self.boards),
         ]
         .into_iter()
-        .flatten()
-        .filter(|note| !note.is_empty())
+        .filter_map(|(name, n)| {
+            let args = vec![
+                Arg::text("about", about),
+                Arg::text("target", target.name()),
+            ];
+            counted(NoteLevel::Warning, &format!("loss.{name}"), n, args)
+        })
         .collect()
     }
 }

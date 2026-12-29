@@ -107,7 +107,7 @@ use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{FolderScope, IndexQuery, IndexResult, ReadApi};
 use fub_abi::transfer::{
     ArtifactHandle, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget,
-    TransferNote, PLUGIN_EXPORT_LIMIT,
+    NoteLevel, TransferNote, PLUGIN_EXPORT_LIMIT,
 };
 use fub_abi::ui::UiOption;
 use fub_format_svg::FORMAT_ID;
@@ -115,7 +115,6 @@ use fub_scene::export::print::{self, Setup};
 use fub_scene::export::{
     clean, embed_images, measure, Board, DeriveError, Scope, Size, Source, AREA_MAX, SIDE_MAX,
 };
-use fub_scene::ReadError;
 use image::codecs::jpeg::{JpegEncoder, PixelDensity};
 use image::{GenericImageView, Rgb};
 use resvg::tiny_skia::{Pixmap, Transform};
@@ -128,6 +127,7 @@ mod create;
 mod fonts;
 mod index;
 mod interop;
+mod phrases;
 mod templates;
 mod typefaces;
 
@@ -140,7 +140,15 @@ use choice::{
     board_label, print_setup, raster_size, Choice, Names, Part, EXPORTED_SUFFIX, E_BOARD, E_OBJECT,
     E_ONE_DRAWING,
 };
+use phrases::{counted, not_utf8, unreadable, Reason};
 use typefaces::{Typefaces, VaultFonts};
+
+/// Le frasi che un rapporto d'export di un disegno può portare come chiave
+/// (chiave, italiano, inglese): da qui esce il catalogo del client.
+pub fn transfer_phrases(
+) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> {
+    phrases::PHRASES.iter().chain(annotated::ERRORS)
+}
 
 /// Id del componente.
 pub const DRAW_ID: &str = "fub.draw";
@@ -576,11 +584,10 @@ mod pdf;
 mod write;
 
 use embed::{
-    closed_options, data_uri, external_note, fub_fonts, glyphs_note, heading, listed, lock,
-    missing_glyphs, options, title, vault_note, vault_path, LeftOut, Refused, VaultImages,
-    HREF_SHOWN, MONO, SANS, SERIF, UNBLED_NOTE,
+    closed_options, data_uri, fub_fonts, glyphs_note, heading, lock, missing_glyphs, options,
+    title, vault_note, vault_path, LeftOut, Refused, VaultImages, HREF_SHOWN, MONO, SANS, SERIF,
 };
-use export::{check_target, not_utf8, unreadable, Drawing, File, Format, Outcome, Page};
+use export::{check_target, Drawing, File, Format, Outcome, Page};
 pub use export::{DrawioExport, ExcalidrawExport, JpegExport, PdfExport, PngExport, SvgExport};
 /// Il PNG di un SVG che un altro comando ha scritto: l'anteprima della lavagna.
 pub(crate) use write::svg_png;

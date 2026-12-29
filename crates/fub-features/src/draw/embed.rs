@@ -3,88 +3,27 @@
 
 use super::*;
 
-/// Una nota su ciò che sta in `set`: quanti sono, detti con `one` o con
-/// `many`, e i primi per nome.
-pub(super) fn listed(set: &BTreeSet<String>, one: &str, many: &str) -> Option<String> {
-    if set.is_empty() {
-        return None;
-    }
-    let count = set.len();
-    let listed: Vec<&str> = set.iter().take(LISTED).map(String::as_str).collect();
-    let rest = count.saturating_sub(LISTED);
-    Some(format!(
-        "{count} {}: {}{}",
-        if count == 1 { one } else { many },
-        listed.join(", "),
-        if rest > 0 {
-            format!(" and {rest} more")
-        } else {
-            String::new()
-        },
-    ))
-}
-
-/// La nota dei riferimenti esterni rimasti fuori, i primi per nome; `within`
-/// è ciò da cui puntano fuori (`the vault`, `the annotations`).
-pub(super) fn external_note(external: &BTreeSet<String>, within: &str) -> Option<String> {
-    listed(
-        external,
-        &format!("image reference points outside {within} and was not exported"),
-        &format!("image references point outside {within} and were not exported"),
-    )
-}
-
 /// La nota delle immagini del vault rimaste fuori per `why`, le prime per
 /// nome.
-pub(super) fn vault_note(why: LeftOut, images: &BTreeSet<String>) -> Option<String> {
-    let (one, many) = match why {
-        LeftOut::Missing => (
-            "image is not in the vault and was not exported".to_string(),
-            "images are not in the vault and were not exported".to_string(),
+pub(super) fn vault_note(why: LeftOut, images: &BTreeSet<String>) -> Option<TransferNote> {
+    let limit = |mib: usize| vec![TransferNote::count("limit", mib)];
+    let (name, args) = match why {
+        LeftOut::Missing => ("image_missing", Vec::new()),
+        LeftOut::NotRaster => ("image_not_raster", Vec::new()),
+        LeftOut::Unreadable => ("image_unreadable", Vec::new()),
+        LeftOut::OverBudget => ("image_over_budget", limit(VAULT_IMAGES_MIB)),
+        LeftOut::OverExport => (
+            "image_over_export",
+            limit(PLUGIN_EXPORT_LIMIT / (1024 * 1024)),
         ),
-        LeftOut::NotRaster => (
-            "vault image is not a readable PNG, JPEG, GIF or WebP image and was not exported"
-                .to_string(),
-            "vault images are not readable PNG, JPEG, GIF or WebP images and were not exported"
-                .to_string(),
-        ),
-        LeftOut::Unreadable => (
-            "vault image could not be read and was not exported".to_string(),
-            "vault images could not be read and were not exported".to_string(),
-        ),
-        LeftOut::OverBudget => (
-            format!(
-                "vault image did not fit in the {VAULT_IMAGES_MIB} MiB of images of a drawing and was not exported"
-            ),
-            format!(
-                "vault images did not fit in the {VAULT_IMAGES_MIB} MiB of images of a drawing and were not exported"
-            ),
-        ),
-        LeftOut::OverExport => {
-            let limit = PLUGIN_EXPORT_LIMIT / (1024 * 1024);
-            (
-                format!("vault image would take the export past {limit} MiB and keeps its path"),
-                format!("vault images would take the export past {limit} MiB and keep their path"),
-            )
-        }
     };
-    listed(images, &one, &many)
+    phrases::listed(name, images, args)
 }
 
-/// La nota di un PDF senza l'abbondanza chiesta: senza `viewBox` e senza
-/// `width` e `height`, il disegno non dice dove finisce.
-pub(super) const UNBLED_NOTE: &str =
-    "the drawing has neither a viewBox nor a width and height, so its PDF has no bleed";
-
 /// La nota dei caratteri che nessuno dei caratteri del disegno ha.
-pub(super) fn glyphs_note(missing: &BTreeSet<char>) -> Option<String> {
-    if missing.is_empty() {
-        return None;
-    }
+pub(super) fn glyphs_note(missing: &BTreeSet<char>) -> Option<TransferNote> {
     let chars: String = missing.iter().collect();
-    Some(format!(
-        "characters outside the drawing's fonts are drawn as a placeholder box: {chars}"
-    ))
+    (!chars.is_empty()).then(|| phrases::warning("glyphs", vec![Arg::text("chars", chars)]))
 }
 
 /// Il titolo del disegno, per i metadati del file: il titolo che il formato
