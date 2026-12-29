@@ -493,8 +493,13 @@ fn a_theme_with_undeclarable_settings_is_rejected() {
         write_theme(&root, id, engine, &extra);
         let error = fub_host::theme::install_theme(&config, &root)
             .expect_err(&format!("`{id}` must not install"));
+        // Su Windows un id con i due punti è rifiutato già come nome di cartella.
+        let refused_before = cfg!(windows)
+            && id.contains(':')
+            && matches!(&error, fub_host::theme::ThemeError::InvalidId(refused) if refused == id);
         assert!(
-            matches!(&error, fub_host::theme::ThemeError::Malformed(message) if message.contains(expected)),
+            refused_before
+                || matches!(&error, fub_host::theme::ThemeError::Malformed(message) if message.contains(expected)),
             "`{id}` is refused for its settings ({expected}): {error}"
         );
         assert!(
