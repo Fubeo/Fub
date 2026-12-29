@@ -357,7 +357,7 @@ export const IT_ESPLORA = {
 "activity.job.import_preview": "Lettura di «{name}» per l'importazione",
 "activity.job.import": "Importazione di «{name}»",
 "activity.job.import_undo": "Annullamento dell'importazione di «{name}»",
-"activity.job.import_drop": "Pulizia dell'importazione lasciata a metà",
+"activity.job.import_drop": "Pulizia dell'importazione lasciata a metà di «{name}»",
 "notices.title": "Avvisi",
 "notices.none.label": "Avvisi: niente da leggere",
 "notices.hint": "Avvisi e lavori",

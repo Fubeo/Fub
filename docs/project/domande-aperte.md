@@ -50,3 +50,16 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   il lavoro fermo finché il manutentore non scrive `/clear` e poi
   `/fub-coder`; andare avanti nella stessa, che a ogni passo rilegge circa
   118 mila token. Consigliata: fermarsi e avvisare. Chiesta il 2026-12-21.
+- **L'anteprima di uno spazio di lavoro nel lanciatore:** il prototipo
+  approvato disegna i riquadri dello spazio scelto accanto all'elenco; il
+  componente c'è (`renderWorkspaceCard`), ma niente lo mostra. Le strade:
+  montarlo; toglierlo. Consigliata: montarlo. Chiesta il 2026-12-29.
+- **Le versioni vecchie di un sito pubblicato** crescono senza un tetto: la
+  pulizia è scritta (`prune_versions` in `publish/site.rs`) ma nessuno la
+  chiama. Le strade: tenere le ultime N, con un'impostazione; tenerle tutte.
+  Consigliata: le ultime 20, scelta da impostazione. Chiesta il 2026-12-29.
+- **L'accento rosso e i colori d'errore:** con un accento rosso le aggiunte e
+  le cancellazioni delle revisioni, e i link buoni e rotti, hanno quasi lo
+  stesso colore. Le strade: allontanare la tinta dei segni d'errore, come già
+  fa lo stato; lasciare così. Consigliata: allontanarla, con le foto di prima e
+  dopo. Chiesta il 2026-12-29.

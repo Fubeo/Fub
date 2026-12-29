@@ -63,14 +63,15 @@ compreso il blocco del rollback automatico su una nota modificata; restano
 tecnici solo i guasti d'integrità (registro illeggibile o tetto superato). Il
 banco usa le stesse frasi (`?importazioni=1`, `apps/client/src/host/fake-import.ts`
 con `import-commands.generated.json`); lo stesso vale per `import.normalize`,
-`import.convert_legacy` e `import.dedupe` (piano, esito, falliti e «Annulla»).
+`import.convert_legacy` e `import.dedupe` (piano, esito e falliti; le prime due
+anche «Annulla», mentre `import.dedupe` elenca le ripetizioni e non cambia niente).
 
 `import.normalize` toglie gli spazi in coda e uniforma la fine delle righe
 dove il parser del formato legge testo: ciò che la nota dice resta uguale.
 Restano byte per byte gli a capo voluti (due o più spazi in fondo alla riga),
 codice, HTML, formule, commenti e definizioni di riferimento, il testo del
 frontmatter (tranne la fine delle righe) e un paragrafo in cui un codice o un
-tag va a capo, e una riga con un'ancora (`^id`) dopo una tabulazione. Nel dubbio si lascia tutto com'è: le righe vuote dentro elenchi e
+tag va a capo. Nel dubbio si lascia tutto com'è: le righe vuote dentro elenchi e
 citazioni tengono i loro spazi, le righe subito dopo un blocco di codice la loro
 fine, e non si toccano le note con dei ritorni a capo `\r` da soli o con un
 paragrafo rientrato sotto una nota a piè di pagina.
@@ -78,7 +79,7 @@ paragrafo rientrato sotto una nota a piè di pagina.
 `import.convert_legacy` mette un segno (`[bear-link]`, `[craft-link]`) accanto ai
 link `bear://` e `craftdocs://`, che nel vault non portano a niente: l'indirizzo
 resta nel link, il link resta valido, e un secondo giro non aggiunge un altro
-segno. Non tocca codice, HTML, frontmatter e definizioni di riferimento, e
+segno. Non tocca codice, blocchi e commenti HTML (un link `<a href>` nel testo sì), frontmatter e definizioni di riferimento, e
 nemmeno i titoli, perché altre note li citano col loro testo. Dove il link non si
 riconosce per intero, per esempio dopo una tabulazione in una cella di tabella, o
 dove una quadra è rimasta aperta, il segno manca e la nota resta com'è.
@@ -86,7 +87,8 @@ dove una quadra è rimasta aperta, il segno manca e la nota resta com'è.
 I due comandi chiedono al parser che cosa c'è nella nota: se la nota non si può
 leggere, o cambia nel frattempo, resta com'era e compare fra i falliti.
 
-Ogni tappa è un lavoro del centro attività col nome della sorgente; gli errori
+Ogni tappa della finestra è un lavoro del centro attività col nome della
+sorgente; dalla palette il lavoro si chiama «Importazione o esportazione». Gli errori
 degli importer e gli avvisi del rapporto arrivano nella lingua dell'interfaccia
 come chiavi con argomenti e ripiego inglese (`TransferNote::text` e `message`).
 Le frasi stanno in `crates/fub-importers/src/notes.rs`, nei singoli importer e

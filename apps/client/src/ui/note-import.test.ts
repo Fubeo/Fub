@@ -223,11 +223,12 @@ describe("la finestra «Importa note»", () => {
     await settle();
     done("5", { Ok: manifest });
     await settle();
-    fake.invokeCommand.mockResolvedValue({ notify: null, effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
+    fake.invokeCommand.mockResolvedValue(queued("6"));
     form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!.click();
     await settle();
     const job = fake.invokeCommand.mock.calls[0]![1]!.job;
     expect(fake.invokeCommand.mock.calls[fake.invokeCommand.mock.calls.length - 1]).toEqual(["import.cancel", { job }, "apply"]);
+    expect(nameOf("6")).toBe("Pulizia dell'importazione lasciata a metà di «x.md»");
   });
 
   it("un job che fallisce lascia l'errore nella finestra, e un file troppo grande non parte", async () => {
