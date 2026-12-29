@@ -23,6 +23,7 @@ const world = vi.hoisted(() => ({
     docs: string[];
     synced: unknown[];
     themes: string[];
+    revealed: number[];
     destroyed: number;
     text: string;
   }[],
@@ -33,6 +34,7 @@ const world = vi.hoisted(() => ({
     current: () => string;
     onState: (status: Status) => void;
     onTheme: (theme: unknown) => void;
+    onReveal: (at: number) => void;
     sent: unknown[];
     navigated: unknown[];
     resolved: string[];
@@ -54,7 +56,7 @@ vi.mock("../../../editors/text/engine", () => ({
   TextEngine: class {
     private readonly record: (typeof world.engines)[number];
     constructor(host: HTMLElement, options: (typeof world.engines)[number]["options"]) {
-      this.record = { host, options, readOnly: [], docs: [], synced: [], themes: [], destroyed: 0, text: "" };
+      this.record = { host, options, readOnly: [], docs: [], synced: [], themes: [], revealed: [], destroyed: 0, text: "" };
       world.engines.push(this.record);
     }
     setReadOnly(value: boolean): void {
@@ -74,6 +76,9 @@ vi.mock("../../../editors/text/engine", () => ({
     setTheme(theme: string): void {
       this.record.themes.push(theme);
     }
+    revealByteOffset(at: number): void {
+      this.record.revealed.push(at);
+    }
     destroy(): void {
       this.record.destroyed += 1;
     }
@@ -92,9 +97,10 @@ vi.mock("../../../state/document-bridge", () => ({
     current: () => string,
     onState: (status: Status) => void,
     onTheme: (theme: unknown) => void,
+    onReveal: (at: number) => void,
   ) => {
     const bridge = {
-      request, apply, current, onState, onTheme,
+      request, apply, current, onState, onTheme, onReveal,
       sent: [] as unknown[], navigated: [] as unknown[], resolved: [] as string[],
       disposed: 0, checks: 0, drained: true, sendFails: null as string | null,
       keeps: false, keepFails: null as string | null, keeping: [] as { settle: () => void }[],
@@ -545,6 +551,13 @@ describe("il ponte", () => {
       { kind: "tag", tag: "tema" },
       { kind: "figure", doc: "Foto/scatto.photocraft" },
     ]);
+  });
+
+  it("aperta su un titolo o un blocco, l'editor ci arriva", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    bridge().onReveal(42);
+    expect(engine().revealed).toEqual([42]);
   });
 
   it("il tema della finestra principale sostituisce il ripiego, e l'editor lo segue", () => {
