@@ -351,7 +351,19 @@ pub(crate) fn lunghezza(v: f64, scala: f64) -> String {
 /// quattro decimali, e di più quando i punti dell'oggetto, lontani dall'origine, si sposterebbero di
 /// oltre `scarto` unità del documento.
 pub(crate) fn scrivi_trasformazione(t: Affine, g: Affine, n: &Node, scarto: f64) -> String {
-    let Some(r) = n.geometric_bounds() else {
+    scrivi_trasformazione_su(t, g, n.geometric_bounds(), scarto)
+}
+
+/// Come [`scrivi_trasformazione`], con la cornice di ciò che si muove: quella
+/// dell'arte, per un oggetto che ha istanze di simboli (senza il documento il
+/// motore le misura come un quadratino attorno all'origine).
+pub(super) fn scrivi_trasformazione_su(
+    t: Affine,
+    g: Affine,
+    cornice: Option<vectorcraft_geom::Rect>,
+    scarto: f64,
+) -> String {
+    let Some(r) = cornice else {
         return scrivi_matrice(t);
     };
     let al_locale = (g * t).inverse();

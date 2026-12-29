@@ -110,6 +110,60 @@ fn testo_in_area_sul_bordo_di_un_rettangolo() {
 }
 
 #[test]
+fn mentre_si_scrive_un_testo_in_area_va_a_capo_nella_sua_cornice() {
+    let mut d = Disegno::apri_con(&disegni_con_inter(), DISEGNO)
+        .expect("si apre")
+        .0;
+    let clic = vec![evento("down", 100.0, 125.0), evento("up", 100.0, 125.0)];
+    let aperto = gesto(&mut d, "areaType", "preview", clic, vec![]);
+    assert_eq!(aperto.refused, None, "{aperto:?}");
+    let scritto = gesto(
+        &mut d,
+        "areaType",
+        "preview",
+        vec![],
+        vec![json!({"kind":"text","text":"Ciao mondo"})],
+    );
+    assert_eq!(scritto.refused, None, "{scritto:?}");
+    let anteprima = serde_json::to_value(scritto.preview.expect("l'anteprima")).expect("json");
+    // Le righe di prima del rilascio sono quelle che scriverà il file.
+    let testo = trova_testo(&anteprima).expect("il testo in scrittura");
+    assert_eq!(testo["attrs"]["fub:wrap"], "100", "{testo}");
+    let esc = json!({ "kind": "key", "key": "Escape", "code": "Escape", "pressed": true });
+    let fine = gesto(&mut d, "areaType", "commit", vec![], vec![esc]);
+    assert_eq!(fine.refused, None, "{fine:?}");
+    let ops: Value = serde_json::from_str(&fine.ops.expect("le operazioni")).expect("json");
+    let finito = trova_testo(&ops).expect("il testo scritto");
+    assert!(righe_di(&testo).len() > 1, "{testo}");
+    assert_eq!(righe_di(&testo), righe_di(&finito), "{testo}");
+}
+
+fn righe_di(testo: &Value) -> Vec<&str> {
+    testo["children"]
+        .as_array()
+        .expect("le righe")
+        .iter()
+        .filter_map(|r| r["text"].as_str())
+        .collect()
+}
+
+/// Il primo `<text>` dentro `v`.
+fn trova_testo(v: &Value) -> Option<Value> {
+    if v["tag"] == json!("text") {
+        return Some(v.clone());
+    }
+    match v {
+        Value::Array(a) => a.iter().find_map(trova_testo),
+        Value::Object(o) => o.values().find_map(trova_testo),
+        // La forma viaggia come testo JSON.
+        Value::String(s) if s.starts_with(['{', '[']) => {
+            trova_testo(&serde_json::from_str(s).ok()?)
+        }
+        _ => None,
+    }
+}
+
+#[test]
 fn un_clic_dentro_un_rettangolo_con_testo_in_area_fa_un_testo_di_punto() {
     // Come VectorCraft: la cornice si prende sul bordo; dentro, il clic fa un testo di punto.
     let ops = clic_e_scrivi("areaType", 150.0, 125.0);
