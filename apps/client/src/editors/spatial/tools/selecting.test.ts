@@ -45,6 +45,16 @@ describe("i simili", () => {
     expect(similar("fill", "op")).toBeNull();
   });
 
+  it("cento oggetti di un livello non lo scorrono cento volte", () => {
+    const { engine, index } = open(doc(`${LAYER}${Array.from({ length: 100 }, (_, i) => RECT(`o${i}`, "#d55e00")).join("")}</g>`));
+    const layer = nodesOf(engine.model!, [index.get("o0")!])[0]!.parent as ContainerNode;
+    const parts = layer.parts;
+    let reads = 0;
+    Object.defineProperty(layer, "parts", { get: () => { reads++; return parts; } });
+    expect(similarTo(engine.model!, index, [index.get("o0")!], SAME)).toHaveLength(100);
+    expect(reads).toBeLessThan(10);
+  });
+
   it("stesso contorno e stesso spessore, come li legge il pannello", () => {
     expect(similar("stroke", "op")).toEqual(["oa", "ob", "op", "oq"]);
     expect(similar("width", "oa")).toEqual(["oa"]);

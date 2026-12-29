@@ -205,6 +205,28 @@ describe("le copie delle private", () => {
     expect(elementChildren(node(opened, "fub-defs") as ContainerNode)).toHaveLength(3);
   });
 
+  it("una che non si sa scrivere non si copia a metà: chi la chiede ancora ha lo stesso rifiuto", () => {
+    const opened = open(
+      doc(
+        '<defs id="fub-defs">' +
+          `<linearGradient id="rgggggggg" fub:role="private">${STOP}</linearGradient>` +
+          `<linearGradient id="rhhhhhhhh" fub:role="private">${STOP}</linearGradient>` +
+          '<pattern id="rpppppppp" fub:role="private" width="0.5" height="0.5"><rect x="0" y="0" width="0.25" height="0.25" fill="url(#rgggggggg)" stroke="url(#rhhhhhhhh)"/></pattern>' +
+          `</defs>${LAYER}<rect id="oaaaaaaaa" x="0" y="0" width="5" height="5" fill="url(#rpppppppp)"/><rect id="obbbbbbbb" x="0" y="0" width="5" height="5" fill="url(#rgggggggg)"/></g>`,
+      ),
+    );
+    // Il motivo usa due sfumature, e la seconda non si sa scrivere.
+    const copies = new ResourceCopies(opened.engine.model!, new NewIds((id) => opened.engine.holder(id) !== null), (each) => (each === node(opened, "rhhhhhhhh") ? null : elemOf(each)));
+    const wanted = elemOf(node(opened, "oaaaaaaaa"))!;
+    expect(copies.adopt(wanted)).toBeNull();
+    expect(copies.adopt(wanted)).toBeNull();
+    expect(copies.ops()).toEqual([]);
+    // La sfumatura buona, chiesta da sola, si copia ancora.
+    const copy = copies.adopt(elemOf(node(opened, "obbbbbbbb"))!)!;
+    const adds = copies.ops() as unknown as ReadonlyArray<{ readonly elem: Elem }>;
+    expect(adds.map((op) => `url(#${op.elem.attrs.id})`)).toEqual([copy.attrs.fill]);
+  });
+
   describe("per un colore preso da un altro oggetto", () => {
     const DEFS =
       '<defs id="fub-defs">' +

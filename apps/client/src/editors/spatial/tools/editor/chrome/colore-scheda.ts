@@ -87,7 +87,9 @@ export function pulsaRiempimentoContorno(root: HTMLElement, how: "swap" | "fill"
   vita.add(() => view.cancelAnimationFrame(fotogramma));
 }
 
-function formatUses(fills: number, strokes: number): string {
+/// «2 riemp. · 3 contorni»: quante volte un colore è usato. La scrive anche
+/// la testa del Design.
+export function formatUses(fills: number, strokes: number): string {
   const parts: string[] = [];
   if (fills > 0) {
     parts.push(
