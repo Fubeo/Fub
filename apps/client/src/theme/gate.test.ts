@@ -188,6 +188,45 @@ describe("un rifiuto nomina la ragione, lascia il tema precedente e si dice come
     expect(why(sheetLight.replace(/--muted: [^;]+;/, "--muted: rgb(1.2.3, 0, 0);"))).toContain("--muted su --bg non misurabile");
   });
 
+  it("il contrasto segue le condizioni e i selettori come il browser", () => {
+    const why = (sheet: string) => validateThemeBundle(bundle(sheet), "light").join("\n");
+    const low = "contrasto: --muted su --bg";
+    const faint = ":root { --muted: #d4d4da; }";
+    // Coi colori forzati dal sistema il foglio non decide; ma solo se la
+    // condizione li chiede in ogni alternativa.
+    expect(why(`${sheetLight}\n@media (forced-colors: active) { ${faint} }`)).not.toContain(low);
+    expect(why(`${sheetLight}\n@media screen and (forced-colors: active) { ${faint} }`)).not.toContain(low);
+    expect(why(`${sheetLight}\n@media (forced-colors: active), (min-width: 1px) { ${faint} }`)).toContain(low);
+    expect(why(`${sheetLight}\n@media (forced-colors: active) or (min-width: 1px) { ${faint} }`)).toContain(low);
+    expect(why(`${sheetLight}\n@media not (forced-colors: active) { ${faint} }`)).toContain(low);
+    // Una condizione dentro un'altra ha sotto anche i valori di quella.
+    const muted = /--muted: ([^;]+);/.exec(sheetLight)![1]!;
+    const nested = `${sheetLight}\n@media (min-width: 1px) { :root { --bg: #101418; --muted: #d4d4da; } @media (min-width: 2px) { :root { --muted: ${muted}; } } }`;
+    expect(why(nested)).toContain(low);
+    // Vince il selettore più specifico, non l'ultimo; poi `!important`.
+    expect(why(`:root:root { --muted: #d4d4da; }\n${sheetLight}`)).toContain(low);
+    expect(why(`:root:root { --muted: #d4d4da; }\n${sheetLight}\n:root { --muted: ${muted} !important; }`)).not.toContain(low);
+    // Un valore buono solo per una parte dell'app non salva il resto.
+    expect(why(`${sheetLight}\n${faint}\n:root[data-prova] { --muted: ${muted}; }`)).toContain(low);
+    expect(why(`${sheetLight}\n:root[data-prova] { --muted: #d4d4da; }`)).toContain(low);
+  });
+
+  it("un ruolo dichiarato solo sotto una condizione manca", () => {
+    const sheet = sheetLight.replace(/--muted: [^;]+;/, "");
+    const why = validateThemeBundle(bundle(`${sheet}\n@media (max-width: 1px) { :root { --muted: #57625b; } }`), "light").join("\n");
+    expect(why).toContain("ruolo --muted mancante");
+  });
+
+  it("un colore che il browser butta non si dà per leggibile", () => {
+    const why = (value: string) => validateThemeBundle(bundle(sheetLight.replace(/--muted: [^;]+;/, `--muted: ${value};`)), "light").join("\n");
+    for (const value of ["rgb(0., 0., 0.)", "rgb(0,,0,0)", "rgb(0 0, 0)", "rgb(0, 0, 0 / 1)"]) {
+      expect(why(value), value).toContain("--muted su --bg non misurabile");
+    }
+    for (const value of ["rgb(0, 0, 0)", "rgb(0 0 0)", "rgba(0, 0, 0, 1)", "rgb(0 0 0 / 100%)", "rgb(.5 1.5 0)"]) {
+      expect(why(value), value).not.toContain("--muted su --bg");
+    }
+  });
+
   it("un rifiuto lascia attivo il tema precedente, strato per strato", () => {
     // Il fascio nuovo è rifiutato: foglio e pelle restano quelli del fascio
     // precedente — la sostituzione avviene solo a cancello verde.
