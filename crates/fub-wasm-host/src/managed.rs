@@ -453,9 +453,6 @@ impl InstalledPluginManager {
             provenance(feed, &payload, revoked_entry),
         )?;
         *generation = payload.generation;
-        let mut after = before.clone();
-        after.enabled = false;
-        after.revoked = true;
         let mut diagnostics = Vec::new();
         if before.enabled {
             if let Err(error) = self.replace_and_invalidate_validity() {
@@ -1165,27 +1162,15 @@ impl StartupSource for InstalledPluginManager {
                             formats = formats.with_provider(provider);
                         }
                         Ok(None) => {}
-                        Err(mut error) => {
-                            let message = error.message().to_string();
-                            *error.message_mut() = format!(
-                                "plugin `{}` (installazione {}), provider di formato: {message}",
-                                installed.manifest.id, installed.installation,
-                            )
-                            .into();
-                            diagnostics.push(error);
-                        }
+                        Err(error) => diagnostics.push(startup_diagnostic(
+                            installed,
+                            ", provider di formato",
+                            error,
+                        )),
                     }
                     bundles.push(StartupBundle::new(opening, true, state.claim.clone()));
                 }
-                Err(mut error) => {
-                    let message = error.message().to_string();
-                    *error.message_mut() = format!(
-                        "plugin `{}` (installazione {}): {message}",
-                        installed.manifest.id, installed.installation,
-                    )
-                    .into();
-                    diagnostics.push(error);
-                }
+                Err(error) => diagnostics.push(startup_diagnostic(installed, "", error)),
             }
         }
         Ok(StartupSnapshot {
@@ -1196,6 +1181,32 @@ impl StartupSource for InstalledPluginManager {
             lease: Some(lease),
         })
     }
+}
+
+/// Un errore di avvio con davanti il componente a cui appartiene.
+///
+/// La frase intera è un testo di diagnostica in italiano: un errore dell'host
+/// che è ancora una chiave del catalogo si scrive qui, perché dentro una frase
+/// composta nessuno la risolverebbe più.
+fn startup_diagnostic(
+    installed: &InstalledPlugin,
+    part: &str,
+    mut error: PluginError,
+) -> PluginError {
+    use fub_host::settings::{core_catalog_assembled, CORE_DEFAULT_LOCALE};
+    let locale = fub_abi::Locale {
+        language: CORE_DEFAULT_LOCALE.into(),
+        ..Default::default()
+    };
+    let catalogs = core_catalog_assembled();
+    let cause = fub_abi::text::Strings::new(&catalogs, CORE_DEFAULT_LOCALE, &locale)
+        .render(error.message());
+    *error.message_mut() = format!(
+        "plugin `{}` (installazione {}){part}: {cause}",
+        installed.manifest.id, installed.installation,
+    )
+    .into();
+    error
 }
 
 fn installed_from(
@@ -1275,7 +1286,7 @@ fn plugin_error(error: InstallError) -> PluginError {
     }
 }
 
-fn load_error(error: LoadError) -> PluginError {
+pub(crate) fn load_error(error: LoadError) -> PluginError {
     match error {
         LoadError::Read(error) => io_error(error),
         LoadError::Compilation(message) | LoadError::UnsupportedExport(message) => {

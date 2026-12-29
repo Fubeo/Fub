@@ -183,7 +183,7 @@ pub enum CatalogError {
     Integrity(String),
     /// Errore dello store sottostante.
     #[error(transparent)]
-    Store(#[from] InstallError),
+    Store(InstallError),
     /// Errore I/O grezzo (lettura feed o artefatto dalla capability).
     #[error("accesso al catalogo fallito: {0}")]
     Io(#[from] std::io::Error),
@@ -193,6 +193,20 @@ pub enum CatalogError {
     /// Errore tipizzato dell'installer dei temi; non disfa una pubblicazione già avvenuta.
     #[error(transparent)]
     Theme(#[from] fub_host::theme::ThemeError),
+}
+
+/// I tetti di questa macchina non dicono niente dell'artefatto: restano
+/// l'errore dell'host, con le sue parole, e non un artefatto sospetto o un
+/// guasto del disco.
+impl From<InstallError> for CatalogError {
+    fn from(error: InstallError) -> Self {
+        match error {
+            InstallError::Component(limit) if limit.is_host_limit() => {
+                CatalogError::Manager(crate::managed::load_error(limit))
+            }
+            other => CatalogError::Store(other),
+        }
+    }
 }
 
 fn decode_b64(s: &str) -> Result<Vec<u8>, CatalogError> {
@@ -486,9 +500,18 @@ fn verify_ed25519(public_key: &[u8], message: &[u8], signature: &[u8]) -> Result
         .map_err(|_| "verifica Ed25519 fallita".to_string())
 }
 
+/// Perché il componente scaricato non si carica: un tetto della macchina, o i
+/// suoi byte.
+fn refused_candidate(error: crate::LoadError) -> CatalogError {
+    if error.is_host_limit() {
+        return InstallError::Component(error).into();
+    }
+    CatalogError::Integrity(format!("componente non valido: {error}"))
+}
+
 fn verify_candidate(entry: &CatalogEntry, bytes: &[u8]) -> Result<(), CatalogError> {
-    let bundle = crate::WasmBundle::from_bytes(bytes, Trust::Community)
-        .map_err(|error| CatalogError::Integrity(format!("componente non valido: {error}")))?;
+    let bundle =
+        crate::WasmBundle::from_bytes(bytes, Trust::Community).map_err(refused_candidate)?;
     let manifest = bundle.manifest();
     let permissions: BTreeSet<String> = manifest
         .permissions
@@ -695,4 +718,34 @@ fn verify_theme_entry(
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::budgets::TooManyInstances;
+    use crate::LoadError;
+
+    /// Un tetto della macchina non accusa l'artefatto né il disco: resta
+    /// l'errore dell'host con la chiave del suo testo.
+    #[test]
+    fn a_full_machine_is_not_a_bad_artifact() {
+        let full = || LoadError::TooManyInstances(TooManyInstances { max: 64 });
+        for error in [
+            refused_candidate(full()),
+            CatalogError::from(InstallError::Component(full())),
+        ] {
+            let CatalogError::Manager(error) = error else {
+                panic!("atteso l'errore dell'host: {error}");
+            };
+            assert_eq!(
+                error,
+                crate::component::too_many_instances(&TooManyInstances { max: 64 })
+            );
+        }
+        assert!(matches!(
+            refused_candidate(LoadError::Instantiation("byte sbagliati".into())),
+            CatalogError::Integrity(_)
+        ));
+    }
 }
