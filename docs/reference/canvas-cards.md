@@ -357,7 +357,7 @@ Le regole:
   colore di un'altra scheda non lo tocca.
 - In sola lettura il segnaposto c'è, senza gesti. Senza un selettore
   (`onPickFile` assente) manca «Ritrova…», e «Togli» resta.
-- Una scheda di link non manca mai: il suo `missing()` non fa niente.
+- Una scheda di link non manca mai: il suo `missing()` non fa niente. Un file senza renderer (un audio, un archivio) lo chiede la tela: `CanvasCards.exists`, al montaggio e a ogni cambio. Se la domanda fallisce, la scheda resta com'è.
 
 ## Quando la tela cambia il modo
 

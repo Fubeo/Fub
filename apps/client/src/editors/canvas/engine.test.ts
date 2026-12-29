@@ -221,9 +221,14 @@ describe("CanvasEngine", () => {
       }),
     );
     expect(host.querySelectorAll(".canvas-markdown .wikilink").length).toBe(1);
-    host.querySelector<HTMLElement>(".canvas-markdown .wikilink")!.dispatchEvent(
-      new MouseEvent("click", { bubbles: true }),
-    );
+    // Come in ogni scheda non attiva, il clic da solo non segue il link: lo fa Ctrl+clic.
+    const wikilink = host.querySelector<HTMLElement>(".canvas-markdown .wikilink")!;
+    const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
+    wikilink.dispatchEvent(plain);
+    await Promise.resolve();
+    expect(plain.defaultPrevented).toBe(true);
+    expect(opened).toEqual([]);
+    wikilink.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
     await vi.waitFor(() => expect(opened.some((o) => o.page === "Altra")).toBe(true));
     host.querySelector<HTMLElement>(".canvas-file-link")!.dispatchEvent(
       new MouseEvent("click", { bubbles: true }),
@@ -690,6 +695,28 @@ describe("CanvasEngine", () => {
     expect(nodes).toHaveLength(1);
     expect(nodes[0].id).toBe("altra");
     engine.destroy();
+  });
+
+  it("una lavagna chiusa mentre i file entrano nel vault lo dice con una notifica, riusciti o no", async () => {
+    for (const fails of [false, true]) {
+      notices.notify.mockClear();
+      let release!: (paths: readonly string[]) => void;
+      let refuse!: (error: Error) => void;
+      const deposit = vi.fn(() => new Promise<readonly string[]>((resolve, reject) => { release = resolve; refuse = reject; }));
+      const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
+      const clipboard = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(clipboard, "clipboardData", { value: {
+        files: [new File(["bytes"], "late.png")], getData: () => "",
+      } });
+      host.querySelector(".canvas-viewport")!.dispatchEvent(clipboard);
+      expect(deposit).toHaveBeenCalledTimes(1);
+      engine.destroy();
+      if (fails) refuse(new Error("disco pieno"));
+      else release(["attachments/late.png"]);
+      await vi.waitFor(() => expect(notices.notify).toHaveBeenCalledTimes(1));
+      if (fails) expect(notices.notify).toHaveBeenCalledWith(expect.stringContaining("disco pieno"), "guasto");
+      else expect(notices.notify).toHaveBeenCalledWith(t("canvas.intake_no_card"), "info");
+    }
   });
 
   it("una ricevuta di deposito tardiva in sola lettura non mette schede e avvisa", async () => {

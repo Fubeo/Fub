@@ -62,8 +62,8 @@ volta. Lo decide la tela (`engine.ts`); il renderer risponde con `enter`,
 - **Dentro.** I clic arrivano al contenuto (i link si seguono con un clic),
   la rotella sopra il corpo lo scorre (Ctrl+rotella e il pizzico ingrandiscono
   sempre la lavagna, A-11), i tasti sono del contenuto e la tela non li usa,
-  salvo Esc. La scheda attiva resta viva anche se la regola delle schede vive
-  la spegnerebbe (lo zoom sotto 0,35, il limite).
+  salvo Esc: quelli che non prende, se non si scrive, vanno a `key()` (pagine,
+  copia delle celle). La scheda attiva resta viva anche se la regola delle schede vive la spegnerebbe (lo zoom sotto 0,35, il limite).
 - **Seguire un link.** Un link a un file del vault (wikilink `[[…]]` o percorso
   Markdown) si segue con Ctrl+clic, o con un clic nella scheda attiva: lo
   prende la tela (N6 T57). Se il file ha una scheda su questa lavagna, la vista
@@ -72,13 +72,13 @@ volta. Lo decide la tela (`engine.ts`); il renderer risponde con `enter`,
   ridotto). Con più schede dello stesso file vince quella con la sezione del
   link, poi la più vicina alla vista. Senza scheda qui il file si apre accanto,
   come una nota; un link rotto va dove va quello delle note. Un indirizzo web
-  resta alla montatura.
+  resta alla montatura. Lo stesso in una scheda di testo.
 - **Uscire.** Esc (se il contenuto non lo usa da sé, per esempio per
   annullare un rettangolo di celle che si sta scegliendo: allora chiama
   `preventDefault`), un clic fuori dalla scheda, la scheda che esce dalla
   vista a fine gesto, la scheda tolta (un annulla, una modifica da fuori) o
   un documento nuovo chiamano `leave()`. Con Esc il fuoco torna sulla
-  scheda. Uscita, la scheda torna alla regola: può diventare ferma.
+  scheda; se è lei a uscire dalla vista, alla lavagna. Uscita, la scheda torna alla regola: può diventare ferma.
 - **Scelta e non attiva.** PgSu, PgGiù, Home e Fine vanno a `key()`; se
   dice `true` la tela non li usa (il PDF volta pagina). Gli altri tasti
   restano della tela.

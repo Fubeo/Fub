@@ -4,6 +4,7 @@
 
 import { errorText } from "../../host/errors";
 import { t } from "../../i18n/strings";
+import { notify } from "../../ui/notify";
 import { parseTsv } from "../core/tsv";
 import { DROP_GROUP_THRESHOLD, markdownTable, sortedDrop, type DropFile } from "./drop-layout";
 import { ENTRIES_DRAG_TYPE, NOTE_DRAG_TYPE } from "../../ui/drag-types";
@@ -67,7 +68,11 @@ export const intakeMethods = {
       try {
         paths = await port!.deposit(files, documentId!, this._depositCards(born));
       } catch (error) {
-        if (!(error instanceof CanvasDepositError)) throw error;
+        if (!(error instanceof CanvasDepositError)) {
+          if (!this._destroyed) throw error;
+          notify(errorText(error), "guasto");
+          return;
+        }
         paths = error.paths;
         failure = error;
       }
@@ -119,9 +124,13 @@ export const intakeMethods = {
     } finally {
       // Dopo le schede, e in ogni uscita: uscire presto non deve perdere l'errore.
       // Se i file sono già nel vault ma la lavagna non li può più mettere, lo dice (salvo un guasto del deposito, che vince).
-      if (failure) this._showIntakeError(failure);
-      else if (abandoned && files.length > 0 && paths.length > 0 && !this._destroyed) {
-        this._showIntakeError(t("canvas.intake_no_card"));
+      // Una lavagna chiusa nel frattempo non ha più dove scriverlo: lo dice una notifica.
+      if (failure) {
+        if (this._destroyed) notify(errorText(failure), "guasto");
+        else this._showIntakeError(failure);
+      } else if (abandoned && files.length > 0 && paths.length > 0) {
+        if (this._destroyed) notify(t("canvas.intake_no_card"), "info");
+        else this._showIntakeError(t("canvas.intake_no_card"));
       }
     }
   },

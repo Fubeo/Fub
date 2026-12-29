@@ -27,6 +27,8 @@ import { fieldsHold } from "./open-fields";
 import { ensurePaneRecency, recentOther } from "./pane-recency";
 import { createNote, openVaultRoot } from "./vault";
 import { lentDocuments, mountLends, onLendChanged, provideLendGate, unlend } from "./lend";
+import { childName } from "../rules/mirrored";
+import { canImportFile, importDrawing } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { visibleRect } from "../ui/views";
 import { renderOnOpen } from "./craft-previews";
@@ -35,7 +37,7 @@ import { type Lifetime } from "../ui/lifetime";
 import { panes, surfaceRegistry } from "./document-controller-state";
 import { cardEditors } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
-import { handledByVault } from "./document-controller-surfaces";
+import { canShowFile, handledByVault } from "./document-controller-surfaces";
 import { selectedMode, publishContext, reveal, focusEditor } from "./document-controller-modes";
 import { drawPaneConflict, setReadOnlyForDocument } from "./document-controller-save";
 
@@ -426,11 +428,24 @@ function pageOf(doc: string, path: string): { page: number } | undefined {
   return page === null ? undefined : { page };
 }
 
+/// Un file che Fub non mostra, chiesto da un link o da una scheda: come dalla
+/// sua riga nell'esploratore si importa, se è un disegno di un altro programma,
+/// o si dice che non c'è un visualizzatore. Vero se il file era così: un
+/// riquadro d'errore al posto di ciò che si leggeva non serve a nessuno.
+function withoutViewer(doc: string): boolean {
+  if (handledByVault(doc) || canShowFile(doc)) return false;
+  if (!(canImportFile(doc) && importDrawing({ kind: "vault", path: doc }))) {
+    notify(t("explorer.no_viewer", { name: childName(doc) }), "info");
+  }
+  return true;
+}
+
 /// Apre un percorso del vault scritto in un link (una scheda della lavagna, un
 /// disegno, un `[testo](file.pdf#page=3)`) al punto che indica.
 export async function openPath(path: string, from?: string): Promise<void> {
   const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
   if (!target) throw new Error(t("preview.target_missing"));
+  if (withoutViewer(target.doc)) return;
   if (!await openDocument(target.doc, { gesture: true, ...pageOf(target.doc, path) })) return;
   if (target.at) await reveal(target.doc, { span: target.at.span });
 }
@@ -444,6 +459,7 @@ export async function openPath(path: string, from?: string): Promise<void> {
 export async function openPathBeside(path: string, from?: string): Promise<void> {
   const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
   if (!target) throw new Error(t("preview.target_missing"));
+  if (withoutViewer(target.doc)) return;
   const fragment = pathFragment(path);
   const page = pageOf(target.doc, path);
   if (!await openDocumentBeside(target.doc, "row", { reuse: true, ...page })) return;

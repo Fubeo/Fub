@@ -479,6 +479,14 @@ async function loadCanvasCards(options: SurfaceBootstrapOptions, ports: CanvasCa
       registry: cards.createCardRegistry(renderers),
       snapshots,
       watch,
+      ...(media ? {
+        // Aprire il file legge solo i suoi dati, non i byte: basta a sapere se c'è.
+        exists: async (path: string): Promise<boolean> => {
+          const port = await openCardResource(media.transport, path);
+          await port?.close();
+          return port !== null;
+        },
+      } : {}),
       citations: CANVAS_CITATIONS,
       ...(pdfPort ? { pdfPages: pdf.pdfPagesReader(pdfPort) } : {}),
     };
