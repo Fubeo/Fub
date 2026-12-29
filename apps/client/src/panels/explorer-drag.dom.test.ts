@@ -134,6 +134,21 @@ describe("più note spostate insieme", () => {
     expect(sent(host, "note.move")).toEqual([]);
     expect(toasts()).toBe("");
   });
+
+  it("con qualche nota rimasta, l'avviso dice anche i collegamenti da guardare", async () => {
+    const host = await start();
+    const sessions = await import("../state/document-session");
+    await sessions.documentSessions.read("Progetti/Altra.md");
+    const real = host.module.api.invokeCommand;
+    vi.spyOn(host.module.api, "invokeCommand").mockImplementation((async (id: string, ...rest: [never]) => {
+      const outcome = await real(id, ...rest);
+      return id === "note.move" ? { ...outcome, effect: { kind: "custom", ns: "fub.notes.moved", payload: { links: ["Indice.md"] } } } : outcome;
+    }) as typeof real);
+    await (await import("./explorer-drag")).moveNotesInto(["Benvenuto.md", "Altra.md"], "Progetti");
+    await quiet();
+    expect(toasts()).toContain("1 note su 2 spostate in Progetti");
+    expect(toasts()).toContain("Collegamenti da guardare: Indice.md");
+  });
 });
 
 /// Un trascinamento di file del sistema: `items` si possono far attendere.
@@ -222,5 +237,13 @@ describe("i file trascinati da fuori", () => {
     await quiet();
     expect(host.calls.filter((call) => call.gate === "resourceWrite")).toEqual([]);
     expect(toasts()).toContain("Intanto si è aperto un altro vault");
+  });
+
+  it("se nessuno si può leggere, si dice", async () => {
+    await start();
+    const broken = { name: "foto.png", isFile: true, file: (_done: unknown, failed: (error: Error) => void) => failed(new Error("no")) };
+    outside("drop", row("Guida"), [], [broken]);
+    await quiet();
+    expect(toasts()).toContain("foto.png");
   });
 });

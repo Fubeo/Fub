@@ -575,8 +575,9 @@
 /* La scelta multipla (`data-picked`): tacca verticale dritta a sinistra.
    Una cartella senza pagina propria (`data-chosen`) non dipinge la tacca:
    solo la nota aperta o la cartella con pagina aperta porta `.sel-glide`
-   (`PLAN-ui/src/tree.css`). */
-[role="treeitem"][data-picked] > .tree-row::after {
+   (`PLAN-ui/src/tree.css`). La dipinge il nome, non la riga: `::after` della
+   riga è già il segno delle righe senza icona. */
+[role="treeitem"][data-picked] > .tree-row > .row-name::before {
   content: "";
   position: absolute;
   left: 3px;
