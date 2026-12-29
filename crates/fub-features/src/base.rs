@@ -25,9 +25,11 @@ use fub_format_base::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+mod evaluate;
 mod filter_dates;
 mod limits;
 mod new_note;
+use evaluate::evaluate_formula;
 use filter_dates::{bare_date, compares_dates, text_date};
 use limits::{check_intermediate, Held, MAX_FORMULA_RESULTS_BYTES};
 use new_note::{create_defaults, create_folder};
@@ -477,43 +479,6 @@ fn json_value(value: &Value) -> BaseValue {
                 .collect(),
         ),
     }
-}
-fn evaluate_formula(
-    name: &str,
-    plan: &Planned<'_>,
-    ctx: &mut RowContext,
-    visiting: &mut BTreeSet<String>,
-    budget: &mut EvalBudget,
-) -> BaseValue {
-    if let Some(value) = ctx.formulas.get(name) {
-        return value.clone();
-    }
-    if !visiting.insert(name.to_string()) {
-        return BaseValue::Error(FormulaErrorCode::Cycle);
-    }
-    let result = match plan.formulas.get(name) {
-        Some(Ok(formula)) => {
-            for dependency in &formula.dependencies {
-                let value = evaluate_formula(dependency, plan, ctx, visiting, budget);
-                ctx.formulas.insert(dependency.clone(), value);
-            }
-            if formula.dependencies.iter().any(|dep| {
-                matches!(
-                    ctx.formulas.get(dep),
-                    Some(BaseValue::Error(FormulaErrorCode::Cycle))
-                )
-            }) {
-                BaseValue::Error(FormulaErrorCode::Cycle)
-            } else {
-                formula.evaluate(ctx, budget)
-            }
-        }
-        Some(Err(error)) => BaseValue::Error(*error),
-        None => BaseValue::Error(FormulaErrorCode::Name),
-    };
-    visiting.remove(name);
-    ctx.formulas.insert(name.to_string(), result.clone());
-    result
 }
 fn field(key: &str, ctx: &RowContext) -> BaseValue {
     if let Some(key) = key.strip_prefix("prop.") {
@@ -1045,8 +1010,17 @@ fn derive(
         }
         let mut visiting = BTreeSet::new();
         let mut budget = EvalBudget::new(fub_format_base::formula::MAX_FORMULA_STEPS.min(5_000));
+        // Una riga scartata ridà il posto dei suoi risultati.
+        let mut held_by_row = Held(held.0);
         for name in plan.formulas.keys() {
-            evaluate_formula(name, plan, &mut ctx, &mut visiting, &mut budget);
+            evaluate_formula(
+                name,
+                plan,
+                &mut ctx,
+                &mut visiting,
+                &mut budget,
+                &mut held_by_row,
+            )?;
         }
         for value in ctx.formulas.values() {
             check_intermediate(value)?;
@@ -1071,7 +1045,7 @@ fn derive(
                 continue;
             }
         }
-        held.keep(ctx.formulas.values())?;
+        held = held_by_row;
         result.push(ResultRow {
             doc: input.doc,
             ctx,

@@ -16,30 +16,47 @@ pub(super) fn eval(
     let value = eval_node(ast, ctx, budget, depth)?;
     if matches!(
         ast,
-        FormulaAst::Binary(..) | FormulaAst::Call(..) | FormulaAst::List(_)
+        FormulaAst::Binary(..) | FormulaAst::Call(..) | FormulaAst::Field(..) | FormulaAst::List(_)
     ) {
         budget.built(&value)?;
     }
     Ok(value)
 }
 
-/// I valori raccolti finché la lista (o la chiamata) non è completa: insieme
-/// stanno nel tetto di un valore solo, e si vede prima di raccoglierne altri.
+/// I valori raccolti finché la lista (o la chiamata) non è completa: hanno un
+/// tetto insieme, e si vede prima di raccoglierne altri.
 struct Gathered {
     values: Vec<BaseValue>,
     left: usize,
+    /// A che livello stanno i valori nel risultato.
+    depth: usize,
 }
 
 impl Gathered {
-    fn new() -> Self {
+    /// Gli elementi di una lista: insieme sono un valore solo.
+    fn list() -> Self {
         Self {
             values: Vec::new(),
             left: MAX_VALUE_BYTES,
+            depth: 1,
+        }
+    }
+
+    /// Gli argomenti di una funzione che ne prende al massimo `max`: ognuno può
+    /// essere grande quanto un valore, e il risultato si misura da sé. Una
+    /// funzione senza un massimo vero ha il posto di tre.
+    fn arguments(max: usize) -> Self {
+        Self {
+            values: Vec::new(),
+            left: MAX_VALUE_BYTES * max.clamp(1, 3),
+            depth: 0,
         }
     }
 
     fn push(&mut self, value: BaseValue) -> Result<(), EvalError> {
-        value.weigh(&mut self.left, 1).ok_or(EvalError::Budget)?;
+        value
+            .weigh(&mut self.left, self.depth)
+            .ok_or(EvalError::Budget)?;
         self.values.push(value);
         Ok(())
     }
@@ -105,7 +122,7 @@ fn eval_node(
             eval_field(&value, field)
         }
         FormulaAst::List(items) => {
-            let mut out = Gathered::new();
+            let mut out = Gathered::list();
             for item in items {
                 out.push(eval(item, ctx, budget, depth + 1)?)?;
             }
@@ -442,7 +459,7 @@ fn eval_call(
         return eval_if(args, (min, max), ctx, budget, depth);
     }
     // Valuta gli argomenti una volta sola, in ordine.
-    let mut values = Gathered::new();
+    let mut values = Gathered::arguments(max);
     for arg in args {
         values.push(eval(arg, ctx, budget, depth + 1)?)?;
     }
@@ -539,7 +556,7 @@ fn eval_lambda(
         BaseValue::Empty
     };
     let mut local = ctx.clone();
-    let mut out = Gathered::new();
+    let mut out = Gathered::list();
     for (index, item) in items.into_iter().enumerate() {
         budget.step()?;
         local.props.insert("value".into(), item.clone());

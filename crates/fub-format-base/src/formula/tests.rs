@@ -859,6 +859,54 @@ fn un_valore_costruito_ha_un_peso_e_una_profondita() {
     );
 }
 
+/// Un argomento arriva intero alla funzione: è già un valore ammesso, e chi
+/// sta al limite si legge come con la forma senza parentesi.
+#[test]
+fn un_argomento_al_limite_arriva_alla_funzione() {
+    let mut row = ctx();
+    let number = BaseValue::Number(1.0);
+    row.props
+        .insert("giri".into(), BaseValue::List(vec![number.clone(); 63]));
+    row.props
+        .insert("k".into(), BaseValue::List(vec![number.clone(); 25]));
+    let of = |source: &str| {
+        Formula::parse(source)
+            .unwrap()
+            .evaluate(&row, &mut EvalBudget::new(MAX_FORMULA_STEPS))
+    };
+    let deep = "prop.giri.reduce([acc], ['x'])";
+    assert_eq!(of(&format!("{deep}.length")), number);
+    assert_eq!(of(&format!("{deep}.length()")), number);
+    // Due liste da 5 MB l'una: insieme passano il tetto di un valore solo.
+    let big = "prop.k.map(repeat('x', 200000))";
+    assert_eq!(
+        of(&format!("contains({big}, {big})")),
+        BaseValue::Bool(false)
+    );
+}
+
+/// Un metodo senza parentesi costruisce una lista come quello con le parentesi.
+#[test]
+fn un_metodo_senza_parentesi_consuma_lo_stesso_budget() {
+    let mut row = ctx();
+    let number = BaseValue::Number(1.0);
+    row.props
+        .insert("molti".into(), BaseValue::List(vec![number.clone(); 40]));
+    row.props
+        .insert("k".into(), BaseValue::List(vec![number; 40]));
+    for method in ["reverse()", "reverse"] {
+        let source =
+            format!("prop.molti.reduce(acc.{method}, prop.k.map(repeat('x', 200000))).length");
+        assert_eq!(
+            Formula::parse(&source)
+                .unwrap()
+                .evaluate(&row, &mut EvalBudget::new(5_000)),
+            BaseValue::Error(FormulaErrorCode::Budget),
+            "{method}"
+        );
+    }
+}
+
 #[test]
 fn notazione_scientifica_nel_parser() {
     assert_eq!(value_of("2 * 1e3"), BaseValue::Number(2000.0));

@@ -1068,3 +1068,31 @@ fn i_risultati_delle_formule_hanno_un_tetto_insieme() {
     let error = held.keep([&value]).unwrap_err();
     assert!(format!("{error:?}").contains("risultati delle formule"));
 }
+
+/// Il conto si fa formula per formula, prima che la riga le tenga tutte, e una
+/// riga che il filtro scarta non lascia il suo peso alle altre.
+#[test]
+fn i_risultati_di_una_riga_si_contano_mentre_nascono() {
+    let numbers = json!({"kind":"list","value":vec![json!({"kind":"number","value":1}); 40]});
+    let derive = |copies: usize, rows: usize| {
+        let mut source = String::from(
+            "formulas:\n  - {name: f0, expression: \"prop.k.map(repeat('x', 200000))\"}\n",
+        );
+        for at in 1..=copies {
+            source.push_str(&format!("  - {{name: f{at}, expression: formula.f0}}\n"));
+        }
+        source.push_str("views:\n  - name: T\n    type: table\n    filters:\n      condition: {property: vedi, op: is, value: '1'}\n");
+        let rows: Vec<Value> = (0..rows)
+            .map(|at| json!({"doc":format!("{at}.md"),"props":{"k":numbers}}))
+            .collect();
+        respond(
+            json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":rows}),
+        )
+    };
+    let error = derive(40, 1).expect_err("quaranta copie passano il tetto");
+    assert!(
+        format!("{error:?}").contains("risultati delle formule"),
+        "{error:?}"
+    );
+    derive(3, 12).expect("le righe scartate non si sommano");
+}
