@@ -123,6 +123,17 @@ describe("la serie dà i colori del logo a un tema che non li dichiara", () => {
     expect(completeLogoSheet(altra, "light", "normal")).toBe(altra);
   });
 
+  it("un attributo scritto prima di `:root` e il contrasto normale contano come nel CSS", () => {
+    const base = "--accent: #1d4f91; --bg: #e6ebf1; --bg-elev: #ffffff;";
+    const altra = `[data-theme="dark"]:root, [data-contrast="high"]:root { --logo-cartella: #ffffff; ${base} }\n`;
+    expect(completeLogoSheet(altra, "light", "normal")).toBe(altra);
+    const foglio = `${altra}[data-theme="light"]:root[data-contrast="normal"] { ${base} }\n`;
+    expect(addedLogo(completeLogoSheet(foglio, "light", "normal"), foglio).cartella).toBe("#5787ca");
+    const suoi = `:root { ${base} }\n:root[data-contrast="normal"] { --logo-cartella: #ffcc00; }\n`;
+    expect(completeLogoSheet(suoi, "light", "normal")).toBe(suoi);
+    expect(completeLogoSheet(suoi, "light", "high")).not.toBe(suoi);
+  });
+
   it("senza un accento leggibile il foglio resta com'è: la pelle ripiega sull'accento", () => {
     for (const foglio of [
       ":root { --bg: #ffffff; }",

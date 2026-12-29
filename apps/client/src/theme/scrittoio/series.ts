@@ -117,13 +117,13 @@ export const SCRITTOIO_SERIES: ThemeSeries = {
 const LOGO_FULL_CHROMA = 0.08;
 
 /// Se `selector` è `:root`, da solo o cogli attributi di questa luce e di questo
-/// contrasto. Per il CSS il valore vale uguale fra virgolette doppie, singole o
-/// senza.
+/// contrasto, scritti prima o dopo. Per il CSS il valore vale uguale fra
+/// virgolette doppie, singole o senza.
 function rootApplies(selector: string, light: Light, contrast: ContrastLevel): boolean {
-  if (!/^:root(\[[^\]]+\])*$/.test(selector)) return false;
+  if (!/^(\[[^\]]+\])*:root(\[[^\]]+\])*$/.test(selector)) return false;
   return [...selector.matchAll(/\[([^\]]+)\]/g)].every((match) => {
     const attribute = match[1]!.replace(/[\s"']+/g, "");
-    return attribute === `data-theme=${light}` || (attribute === "data-contrast=high" && contrast === "high");
+    return attribute === `data-theme=${light}` || attribute === `data-contrast=${contrast}`;
   });
 }
 
@@ -134,7 +134,7 @@ function rootApplies(selector: string, light: Light, contrast: ContrastLevel): b
 function rootDeclarations(sheet: string, light: Light, contrast: ContrastLevel): Record<string, string> {
   const text = sheet.replace(/\/\*[\s\S]*?\*\//g, "");
   const out: Record<string, string> = {};
-  for (const rule of text.matchAll(/(:root[^{};]*)\{([^{}]*)\}/g)) {
+  for (const rule of text.matchAll(/(?<![^{};])([^{};]+)\{([^{}]*)\}/g)) {
     if (!rule[1]!.split(",").some((selector) => rootApplies(selector.trim(), light, contrast))) continue;
     for (const declaration of rule[2]!.matchAll(/--([_a-zA-Z][_a-zA-Z0-9-]*)\s*:\s*([^;{}]+)/g)) {
       out[declaration[1]!] = declaration[2]!.trim();

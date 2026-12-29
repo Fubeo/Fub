@@ -283,6 +283,25 @@ describe("una riapertura che fallisce", () => {
     expect(takeNextVault()).toBe("/b");
   });
 
+  it("scelto di nuovo lo stesso vault durante la riapertura, si apre a pagina nuova", async () => {
+    const vaults = session();
+    const stop = hold("/b");
+    world.pending.set("/primo", ["nota.md"]);
+    // La prima scelta non parte: qui resta una nota da salvare.
+    expect(await vaults.open("/b")).toBe("stayed");
+    stop();
+    world.pending.clear();
+    state.vaultRoot = "/guasto";
+    const go = hold("/guasto");
+    const again = vaults.reopen();
+    await settle();
+    const next = vaults.open("/b");
+    go();
+    await again;
+    expect(await next).toBe("overtaken");
+    expect(takeNextVault()).toBe("/b");
+  });
+
   it("un guasto dopo l'apertura nell'host lascia la finestra nel suo vault", async () => {
     world.viewed = Promise.reject(new Error("vista illeggibile"));
     world.viewed.catch(() => {});
