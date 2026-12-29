@@ -4,6 +4,7 @@ La vista Bacheca di una [Base](bases.md) (`kanban`): una corsia per ogni
 valore della proprietà del raggruppamento (`group`), con le note come schede.
 Il codice è `apps/client/src/editors/base/surface.ts` (`drawKanban`); le
 corsie e i loro nomi stanno in `apps/client/src/editors/base/kanban-lanes.ts`,
+quelle aggiunte a mano, che ricorda lo stato della vista, in `added-lanes.ts`,
 la scelta della proprietà in `apps/client/src/editors/base/view-keys.ts`. Le
 corsie di una Selezione o di uno Stato: [Nella Bacheca di una
 Base](../reference/property-types.md#nella-bacheca-di-una-base).
@@ -63,8 +64,8 @@ Sopra le corsie, «Corsie per» dice la proprietà del raggruppamento e la
 cambia: il menu offre le colonne della vista e poi le proprietà delle note,
 tranne le date. Sceglierne una scrive `group` (`{ key: … }`) con
 `base.view.set`, come lo scriverebbe la mano. Le corsie vuote aggiunte dalla
-bacheca erano della proprietà di prima e non restano; se il file non si
-scrive, tornano.
+bacheca erano della proprietà di prima: se ne vanno quando il file prende la
+nuova, e restano se la rifiuta, anche se intanto la Base si chiude.
 
 Trascinando una scheda, la corsia sotto il puntatore prende un bordo
 d'accento in 120 ms (`laneDropTarget` in `editors/base/lane-drop.ts`), e lo

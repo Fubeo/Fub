@@ -45,6 +45,7 @@ import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
 import { relationKeys } from "../../state/relation-linkers";
+import { createAddedLanes } from "./added-lanes";
 import { boardLanes, laneAdded, laneLabel, laneRename, MAX_ADDED_LANES, writeLane } from "./kanban-lanes";
 import { laneFields } from "./lane-fields";
 
@@ -354,7 +355,7 @@ export function mountBaseSurface(
   let pending: AbortController | null = null;
   let tileCleanup: (() => void) | null = null;
   let persistQueue = Promise.resolve();
-  const localLanes = new Map<string, Set<string>>();
+  const addedLanes = createAddedLanes(deps, context.documentId, (failure) => { if (!destroyed) presentError(failure); });
   // I gruppi chiusi di tabella, schede ed elenco, per vista: stato della
   // superficie, come lo scroll, che il file `.base` non conosce.
   const collapsedGroups = new Map<string, Set<string>>();
@@ -520,10 +521,6 @@ export function mountBaseSurface(
     );
   };
   const downloads = new Map<string, number>();
-  const saveLanes = (view: string) => {
-    const laneNames = [...(localLanes.get(view) ?? [])];
-    persistQueue = persistQueue.then(() => destroyed ? undefined : deps.setViewState(`base.kanban-lanes:${context.documentId}:${view}`, laneNames)).catch(presentError);
-  };
   const container = options.container === undefined ? context.documentId || null : options.container;
   const valid = (ticket: number) => !destroyed && generation === ticket;
   const filteredRows = (): BaseRow[] => {
@@ -624,11 +621,8 @@ export function mountBaseSurface(
         if (savedOrder === "asc" || savedOrder === "desc" || savedOrder === "rows") groupOrders.set(nextPlan.view, savedOrder);
         else groupOrders.delete(nextPlan.view);
         if (nextPlan.viewType === "kanban") {
-          const saved = await deps.viewState<unknown>(`base.kanban-lanes:${context.documentId}:${nextPlan.view}`);
+          await addedLanes.load(nextPlan.view, nextPlan.group, () => valid(ticket));
           if (!valid(ticket)) return;
-          if (saved === null) localLanes.set(nextPlan.view, new Set());
-          else if (Array.isArray(saved) && saved.length <= MAX_ADDED_LANES && saved.every((lane) => typeof lane === "string" && lane.length <= 256)) localLanes.set(nextPlan.view, new Set(saved));
-          else throw new Error("base: corsie salvate malformate");
         }
         pushModel();
         fillGroupBy();
@@ -1832,12 +1826,10 @@ export function mountBaseSurface(
     if (!view) throw new Error("base: board senza vista");
     // La testa: la proprietà delle corsie, che si cambia da qui e si scrive
     // in `group` (IMP-3809). Le corsie aggiunte a mano erano della proprietà
-    // di prima: non restano sulla nuova, e tornano se il file non si scrive.
+    // di prima: se ne vanno quando il file prende la nuova, e solo allora.
     const lanesBy = async (next: string): Promise<void> => {
-      const before = localLanes.get(view) ?? new Set<string>();
-      localLanes.set(view, new Set()); saveLanes(view);
-      if (await writeView("group", { key: next }) || destroyed) return;
-      localLanes.set(view, before); saveLanes(view); draw();
+      if (await addedLanes.follow(view, next, () => writeView("group", { key: next }))) return;
+      if (!destroyed && plan?.view === view) draw();
     };
     const head = document.createElement("div");
     head.className = "base-kanban-head";
@@ -1859,7 +1851,7 @@ export function mountBaseSurface(
     // Le corsie: le opzioni di una Selezione o di uno Stato (T9), «Sì», «No»,
     // «Vuoto» di una casella, o i valori come compaiono (`kanban-lanes.ts`).
     const property = columnProperty(key);
-    const { choice, checkbox, groups, lanes, written, fresh } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: localLanes.get(view) ?? [] });
+    const { choice, checkbox, groups, lanes, written, fresh } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: addedLanes.of(view) });
     const board = document.createElement("div");
     board.className = "base-kanban";
     const writable = !readOnly && !readOnlyColumn(key);
@@ -1869,9 +1861,9 @@ export function mountBaseSurface(
     };
     /// Falso se le corsie aggiunte sono già troppe: niente è cambiato.
     const remember = (name: string, instead?: string): boolean => {
-      const lanes = laneAdded(localLanes.get(view) ?? [], name, instead);
+      const lanes = laneAdded(addedLanes.of(view), name, instead);
       if (!lanes) return false;
-      localLanes.set(view, lanes); saveLanes(view);
+      addedLanes.set(view, lanes);
       return true;
     };
     lanes.forEach(({ name, label, members, option, fixed }, index) => {
@@ -1915,12 +1907,13 @@ export function mountBaseSurface(
                 .map((row) => ({ doc: row.doc, key, expected: expectedProperty(row, key), value: laneRename(expectedProperty(row, key), next) }));
               // O tutte o nessuna: una sola che non tiene la sua specie ferma la colonna.
               if (members.some((edit) => edit.value === null)) return refuse(t("base.lane.rename_kind", { name, next }));
-              if (!laneAdded(localLanes.get(view) ?? [], next, name)) return refuse(t("base.lane.too_many", { count: MAX_ADDED_LANES }));
+              if (!laneAdded(addedLanes.of(view), next, name)) return refuse(t("base.lane.too_many", { count: MAX_ADDED_LANES }));
               const definition = source;
               try {
-                await persistQueue;
+                await addedLanes.saved();
                 await writeLane(() => prepareBaseMutations(deps, definition, view, members), members.length, writeProperty, name, next);
-                remember(next, name);
+                // «Corsie per» cambiato intanto: il nome era dell'altra proprietà.
+                if (addedLanes.follows(view, key)) remember(next, name);
                 if (!destroyed) await reload(true);
                 return null;
               } catch (failure) {

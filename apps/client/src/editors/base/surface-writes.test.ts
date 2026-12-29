@@ -39,6 +39,8 @@ function mount(kind: Kind, lanes: string[] | null = null) {
     { key: "visto", value: { kind: "bool", value: note.visto } },
   ];
   let release: () => void = () => {};
+  const saved: [string, unknown][] = [];
+  let group = "stato";
   const held = new Promise<void>((resolve) => { release = () => resolve(); });
   let announce: () => void = () => {};
   const mutating = new Promise<void>((resolve) => { announce = () => resolve(); });
@@ -51,7 +53,7 @@ function mount(kind: Kind, lanes: string[] | null = null) {
     if (query.op === "parse") return { kind: "custom", value: { views: ["Vista"], types: [kind] } };
     if (query.op === "plan") return { kind: "custom", value: {
       view: "Vista", view_type: kind, columns: kind === "table" ? ["stato", "visto"] : ["stato"], column_labels: {}, required_props: [], all_properties: true,
-      group: kind === "kanban" ? "stato" : null, limit: null, map: null, create_defaults: {}, filters: "all", sort: [], order: [],
+      group: kind === "kanban" ? group : null, limit: null, map: null, create_defaults: {}, filters: "all", sort: [], order: [],
       ...(kind === "calendar" ? { date_key: "inizio" } : {}),
       ...(kind === "timeline" ? { start_key: "inizio", end_key: "fine" } : {}),
     } };
@@ -82,13 +84,15 @@ function mount(kind: Kind, lanes: string[] | null = null) {
     return { undo: { label: "Annulla la proprietà" } };
   });
   const surface = mountBaseSurface("base", { paneId: "base-scritture", documentId: "Opere.base", parent: host }, {
-    queryIndex, invokeCommand, viewState: async <T,>(key: string) => (key.includes("lane") ? lanes : null) as T | null, setViewState: async () => {},
+    queryIndex, invokeCommand, viewState: async <T,>(key: string) => (key.includes("lane") ? lanes : null) as T | null, setViewState: async (key: string, value: unknown) => { saved.push([key, value]); },
     onOpenDocument: () => {}, revision: () => "r1",
   });
   surface.buffer.setDoc(`views:\n  - {name: Vista, type: ${kind}}\n`);
   let closed = false;
   const close = () => { if (closed) return; closed = true; surface.destroy(); host.remove(); };
-  return { host, notes, today, surface, invokeCommand, release, mutating, close };
+  /// La proprietà delle corsie cambiata nel file.
+  const regroup = (key: string) => { group = key; surface.buffer.syncDoc(`views:\n  - {name: Vista, type: ${kind}, group: ${key}}\n`); };
+  return { host, notes, today, surface, invokeCommand, release, mutating, close, saved, regroup };
 }
 
 const press = (target: Element, init: KeyboardEventInit) => target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
@@ -202,6 +206,28 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
       expect(notes[1]!.stato).toBe("In prestito");
       expect(failures()).toEqual([]);
     } finally { close(); }
+  });
+
+  it("una colonna aggiunta a mano e rinominata tiene il nome nuovo a Base chiusa, e non passa a un'altra proprietà", async () => {
+    for (const elsewhere of [false, true]) {
+      const { host, notes, release, mutating, close, saved, regroup } = mount("kanban", ["Arrivata"]);
+      try {
+        await vi.waitFor(() => expect(host.querySelectorAll(".base-kanban .base-kanban-card[data-doc]").length).toBe(2));
+        [...host.querySelectorAll<HTMLButtonElement>(".base-kanban button")].find((each) => each.textContent === "Rinomina la colonna")!.click();
+        const input = host.querySelector<HTMLInputElement>('.base-kanban input[aria-label="Rinomina Arrivata"]')!;
+        input.value = "Esposta";
+        press(input, { key: "Enter" });
+        await mutating;
+        if (elsewhere) {
+          regroup("visto");
+          await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In prestito"]')).toBeNull());
+        } else close();
+        release();
+        await vi.waitFor(() => expect(notes[0]!.stato).toBe("Esposta"));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(saved).toEqual(elsewhere ? [] : [["base.kanban-lanes:Opere.base:Vista", ["Esposta"]]]);
+      } finally { close(); }
+    }
   });
 
   it("la colonna che non si rinomina a Base chiusa lo dice con un avviso", async () => {
