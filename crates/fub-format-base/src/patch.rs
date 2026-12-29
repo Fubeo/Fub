@@ -1190,33 +1190,60 @@ fn is_dash(text: &str, col: usize) -> bool {
 }
 
 /// La prima posizione di un `#` che apre un commento, cioè preceduto da uno
-/// spazio, fuori dalle virgolette del valore.
+/// spazio, fuori dalle virgolette. `value` è un valore, o una riga intera:
+/// `value: 'Ticket #1'` non ha commenti. Le virgolette contano dove comincia
+/// un valore o una chiave; in mezzo a un testo (`l'ora`) sono testo.
 fn comment_start(value: &str) -> Option<usize> {
-    let lead = value.len() - value.trim_start().len();
-    let body = &value[lead..];
-    let from = if body.starts_with('"') || body.starts_with('\'') {
-        let quote = body.as_bytes()[0];
-        let bytes = body.as_bytes();
-        let mut index = 1;
-        while index < bytes.len() {
-            if quote == b'"' && bytes[index] == b'\\' {
-                index += 2;
-                continue;
+    let bytes = value.as_bytes();
+    let spaced = |index: usize| matches!(bytes.get(index), None | Some(b' ' | b'\t'));
+    // Quante liste e mappe fra parentesi sono aperte: la virgola separa solo lì.
+    let mut flow = 0usize;
+    let mut fresh = true;
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b' ' | b'\t' => {}
+            b'#' if index > 0 && spaced(index - 1) => return Some(index),
+            quote @ (b'"' | b'\'') if fresh => {
+                index = quoted_end(bytes, index, quote)?;
+                fresh = false;
             }
-            if bytes[index] == quote {
-                if quote == b'\'' && bytes.get(index + 1) == Some(&b'\'') {
-                    index += 2;
-                    continue;
+            b'[' | b'{' if fresh => flow += 1,
+            b'-' if fresh && flow == 0 && spaced(index + 1) => {}
+            // Un'etichetta o un'ancora: il valore viene dopo.
+            b'!' | b'&' if fresh => {
+                while !spaced(index + 1) {
+                    index += 1;
                 }
-                break;
             }
-            index += 1;
+            b']' | b'}' if flow > 0 => {
+                flow -= 1;
+                fresh = false;
+            }
+            b',' if flow > 0 => fresh = true,
+            b':' => fresh = spaced(index + 1),
+            _ => fresh = false,
         }
-        lead + index + 1
-    } else {
-        0
-    };
-    find_hash(value, from)
+        index += 1;
+    }
+    None
+}
+
+/// Dove si chiudono le virgolette aperte in `open`.
+fn quoted_end(bytes: &[u8], open: usize, quote: u8) -> Option<usize> {
+    let mut index = open + 1;
+    while index < bytes.len() {
+        if quote == b'"' && bytes[index] == b'\\' {
+            index += 2;
+        } else if bytes[index] != quote {
+            index += 1;
+        } else if quote == b'\'' && bytes.get(index + 1) == Some(&b'\'') {
+            index += 2;
+        } else {
+            return Some(index);
+        }
+    }
+    None
 }
 
 fn find_hash(value: &str, from: usize) -> Option<usize> {
