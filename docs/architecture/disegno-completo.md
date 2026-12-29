@@ -174,8 +174,8 @@ l'attributo `fub:group` dei suoi campioni, uno dopo l'altro nella stessa
 `defs`: nessun elemento nuovo, nessuna versione e nessuna migrazione, e un Fub
 più vecchio vede i campioni senza gruppo. Un `fub:group` che non si legge come
 gruppo (vuoto, col nome di un campione o di un motivo, sparso) lascia i campioni
-senza gruppo e resta com'è nel file. Un campione che il motore non tiene (nome
-già letto o riservato) resta anche lui, e nessun comando lo tocca.
+senza gruppo e resta com'è nel file, come un campione che il motore non tiene
+(nome già letto o riservato). Tolto un campione, chi lo nomina tiene il colore.
 
 Nuovo gruppo colori, Modifica gruppo colori, Separa gruppo colori e Aggiungi ai
 campioni di un tema scrivono o tolgono l'attributo; una libreria aggiunta porta

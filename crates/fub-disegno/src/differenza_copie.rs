@@ -16,6 +16,7 @@
 
 use super::*;
 use crate::espansa::Riscritti;
+use crate::ricetta::Costrutto;
 use vectorcraft_doc::ForeignAttribute;
 
 /// Gli attributi dell'originale che una copia non porta: chi scrive l'oggetto
@@ -61,7 +62,9 @@ impl Lavoro<'_> {
     /// La copia di un testo che lo scrittore degli strumenti non sa ridire:
     /// lui scrive un testo nuovo, dritto, con un carattere e un colore soli.
     /// Più pezzi diversi, una rotazione, un contorno o un segno del carattere
-    /// sparirebbero dalla copia senza dirlo: il gesto si rifiuta.
+    /// sparirebbero dalla copia senza dirlo: il gesto si rifiuta. Ciò che lo
+    /// scrittore non dice e la ricetta sì (una fusione, una maschera) va con
+    /// lei; l'opacità è un attributo.
     pub(super) fn copia_di_un_testo_ricco(&self, nodo: &Node, locale: Affine) -> bool {
         let NodeKind::Text(t) = &nodo.kind else {
             return false;
@@ -90,6 +93,9 @@ impl Lavoro<'_> {
             || s.small_caps.is_some()
             || s.position != Default::default()
             || !t.ruby.is_empty()
+            || ricetta::costrutti(nodo)
+                .into_iter()
+                .any(|c| c != Costrutto::Opacita && c.esito() > Esito::Corpo)
     }
 
     /// Il nome di `nodo`, se è un id del file. Alla copia di un livello il

@@ -18,7 +18,7 @@
 
 import { formatNumber } from "../number";
 import type { Bounds } from "../scene/geometry";
-import { DEFS_ID } from "../scene/ids";
+import { DEFS_ID, newDefsId } from "../scene/ids";
 import { apply, compose, invert, IDENTITY, type Matrix, type Point } from "../scene/matrix";
 import { elementChildren, parseFragment, scopeOf, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../scene/model";
 import { ROOT, type Op } from "../scene/ops";
@@ -62,12 +62,29 @@ export interface Home {
 }
 
 /// La [`Home`] delle risorse nuove di `model`: senza una `defs` con un id,
-/// `fub-defs` nasce per prima fra i figli della radice, dopo titolo e
+/// `fub-defs`, o `fub-defs-2`, `-3`… se un altro elemento ha già quell'id,
+/// nasce per prima fra i figli della radice, dopo titolo e
 /// descrizione e prima della carta.
 export function homeOf(model: DocumentModel): Home {
   const home = resourceHome(model);
   if (home !== null) return { parent: home.facts.id!, prelude: [] };
-  return { parent: DEFS_ID, prelude: [{ op: "add", parent: ROOT, pos: { first: true }, elem: { tag: "defs", attrs: { id: DEFS_ID } } }] };
+  const taken = idsOf(model);
+  const id = newDefsId((each) => taken.has(each));
+  return { parent: id, prelude: [{ op: "add", parent: ROOT, pos: { first: true }, elem: { tag: "defs", attrs: { id } } }] };
+}
+
+/// Gli id di tutti gli elementi di `model`, anche dentro quelli estranei.
+function idsOf(model: DocumentModel): Set<string> {
+  const out = new Set<string>();
+  const stack: ElementPart[] = [model.root];
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (node.kind === "leaf") for (const id of node.ids) out.add(id);
+    else {
+      if (node.facts.id !== null) out.add(node.facts.id);
+      for (const child of elementChildren(node)) stack.push(child);
+    }
+  }
+  return out;
 }
 
 /// Gli attributi che usano una risorsa nelle coordinate di chi li porta, e

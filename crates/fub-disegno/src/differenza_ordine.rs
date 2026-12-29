@@ -684,8 +684,9 @@ impl Lavoro<'_> {
                         Some(id) => id,
                         None => self.id_nuovo(Specie::Oggetto)?,
                     };
+                    let transform = locale * *xf * scala.inverse();
                     let attrs =
-                        attributi_dell_istanza(nodo, &id, locale * *xf * scala.inverse(), &rid)?;
+                        attributi_dell_istanza(nodo, &id, transform, locale.inverse(), &rid)?;
                     self.ids.insert(nodo.id, id.clone());
                     let figli = self.titoli_del_nuovo(nodo, dopo);
                     let pos = self.posto(genitore, &fratelli, i)?;
@@ -724,6 +725,21 @@ impl Lavoro<'_> {
                     .scrittore
                     .filter(|_| !self.copia_di_un_testo_ricco(nodo, locale))
                     .and_then(|s| s(nodo, locale))
+                    .map(|(tag, mut attrs)| {
+                        // Il colore di un campione resta legato a lui, e un
+                        // testo copiato tiene la sua opacità.
+                        if let (NodeKind::Text(t), "text") = (&nodo.kind, tag.as_str()) {
+                            let pieno = t.runs.first().map(|r| &r.style.fill);
+                            if let Some(c) = pieno.and_then(|p| self.riferimenti.scrivi(Some(p))) {
+                                attrs.insert("fill".into(), json!(c));
+                            }
+                            if nodo.opacity < 1.0 {
+                                let opacita = numero(f64::from(nodo.opacity), 3);
+                                attrs.insert("opacity".into(), json!(opacita));
+                            }
+                        }
+                        (tag, attrs)
+                    })
                     .or_else(|| self.forma_copiata(nodo, locale, self.evenodd_dentro(genitore))),
             };
             // Un oggetto ricco, o uno riscritto, va con il corpo espanso (la

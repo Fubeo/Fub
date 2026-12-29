@@ -323,6 +323,21 @@ pub(crate) fn differenza(
             crate::tavole::NonSiScrive::Matrice => no("la radice del file non si inverte"),
         })?
     };
+    // I campioni tolti che restano scritti dove nessun colore del motore li
+    // porta: l'attributo prende il colore. Prima di tutto il resto, così ciò
+    // che il gesto scrive su quell'elemento vince.
+    let tolti: HashSet<&str> = dei_campioni
+        .in_fondo
+        .iter()
+        .filter_map(|op| op["target"].as_str())
+        .collect();
+    let mut scoperti = Vec::new();
+    for c in &copia.campioni.coperti {
+        if tolti.contains(c.campione.as_str()) && poi.nodi.contains_key(&c.nodo) {
+            let id = lavoro.bersaglio(c.nodo)?;
+            scoperti.push(json!({ "op": "set", "id": id, "attrs": { c.attributo: c.colore } }));
+        }
+    }
     let Lavoro {
         ident,
         mut remove,
@@ -359,6 +374,7 @@ pub(crate) fn differenza(
     // prima che il suo genitore se ne vada: dopo, la scena non lo troverebbe.
     let (salvati, moves) = salvati_prima(copia, &ident, &remove, moves)?;
     let mut ops = ident;
+    ops.extend(scoperti);
     ops.extend(salvati);
     ops.extend(remove.into_iter().map(|(_, op)| op));
     ops.extend(moves);
@@ -453,6 +469,7 @@ fn attributi_dell_istanza(
     nodo: &Node,
     id: &str,
     transform: Affine,
+    genitore: Affine,
     rid: &str,
 ) -> Result<Map<String, Value>, Rifiuto> {
     if !transform.is_finite() {
@@ -484,7 +501,15 @@ fn attributi_dell_istanza(
     let mut attrs = Map::new();
     attrs.insert("id".into(), json!(id));
     if !vicina_all_identita(transform) {
-        attrs.insert("transform".into(), json!(scrivi_matrice(transform)));
+        attrs.insert(
+            "transform".into(),
+            json!(scrivi_trasformazione(
+                transform,
+                genitore,
+                nodo,
+                confronto::SCARTO
+            )),
+        );
     }
     attrs.insert("href".into(), json!(format!("#{rid}")));
     if nodo.opacity < 1.0 {

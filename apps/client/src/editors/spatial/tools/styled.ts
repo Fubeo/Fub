@@ -55,7 +55,7 @@ import { buildFragment, elementChildren, indentOf, materialize, parseFragment, s
 import { ROOT, type Op, type Pos, type Target } from "../scene/ops";
 import { escapeAttribute, formatTransform, type Elem, type Run } from "../scene/serialize";
 import { SourceText } from "../scene/text";
-import { length as svgLength, NAMED_COLORS, paint } from "../scene/values";
+import { length as svgLength, NAMED_COLORS, paint, transform as parseTransform } from "../scene/values";
 import { FUB_NS, isSpace, parseXml, SVG_NS, XLINK_NS, XML_URI, type Attr, type ElementNode, type XmlDocument } from "../scene/xml";
 import { formatNumber } from "../number";
 import {
@@ -1004,7 +1004,7 @@ class Keeper {
       const own0 = this.was.own(shown0);
       const own1 = this.work.own(shown);
       if (own0.m === null || own1.m === null) {
-        if (own0.m !== own1.m || own0.text !== own1.text) refuse({ kind: "copy" });
+        if (own0.m !== own1.m || own0.key !== own1.key) refuse({ kind: "copy" });
       } else {
         const world0 = this.was.world(use0);
         const before = compose(world0.m, compose(offset(use0), own0.m));
@@ -1142,13 +1142,14 @@ class Keeper {
     return buildFragment(fragment, part.parent!).details !== null;
   }
 
-  /// Gli attributi scritti sulla cima di `unit` passano in `style`.
+  /// Gli attributi scritti sulla cima di `unit` passano in `style`; la
+  /// trasformazione com'è scritta, senza il punto fermo, che resta suo.
   private restyle(unit: Node): void {
     const before = this.writes.get(unit) ?? [];
     const moved: string[] = [];
     for (const [name, value] of this.changed(unit)) {
       if (name === "style" || value === null) continue;
-      moved.push(`${name}:${name === "transform" ? cssMatrix(this.work.own(unit).m ?? IDENTITY) : value}`);
+      moved.push(`${name}:${name === "transform" ? cssMatrix(parseTransform(value) ?? IDENTITY) : value}`);
       unit.setAttr(name, before.find((attr) => attr.uri === "" && attr.local === name)?.value ?? null);
     }
     if (moved.length === 0) return;

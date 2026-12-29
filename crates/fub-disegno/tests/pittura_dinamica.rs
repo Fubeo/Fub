@@ -95,6 +95,28 @@ fn crea_toglie_i_tracciati_e_il_file_tiene_il_gruppo_vivo() {
     assert_eq!(info["faces"].as_array().map(Vec::len), Some(3), "{info}");
 }
 
+/// Un `group` nullo accanto a un `id` è un `group` che non c'è: risponde il
+/// gruppo dell'`id`, non quello scelto.
+#[test]
+fn info_con_un_gruppo_nullo_ascolta_l_id() {
+    let vivi = |testo: &str, tracciato: &str| {
+        let (mut d, _) = apri(testo);
+        let esito = comando(&mut d, "livePaint.make", &[tracciato], json!({}));
+        (scritto(testo, &esito), esito.selection[0].clone())
+    };
+    let (t, uno) = vivi(BASE, "oa1a1a1a1");
+    let (t, due) = vivi(&t, "ob2b2b2b2");
+    let (mut d, _) = apri(&t);
+    let mut letto = |scelto: &str, valore| {
+        let esito = comando(&mut d, "livePaint.info", &[scelto], valore);
+        assert_eq!(esito.refused, None);
+        esito.reading.expect("la lettura")["faces"].clone()
+    };
+    let (di_uno, di_due) = (letto(&uno, json!({})), letto(&due, json!({})));
+    assert_ne!(di_uno, di_due);
+    assert_eq!(letto(&due, json!({ "id": uno, "group": null })), di_uno);
+}
+
 #[test]
 fn riempi_colora_la_faccia_sotto_il_punto_e_il_gruppo_tiene_il_suo_id() {
     let (t, g) = vivo();

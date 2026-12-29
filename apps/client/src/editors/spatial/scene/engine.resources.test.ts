@@ -215,7 +215,8 @@ describe("le risorse", () => {
     const add = (elem: Elem): Op => ({ op: "add", parent: "#root", pos: { first: true }, elem });
     const defs = (...children: Elem[]): Elem => ({ tag: "defs", attrs: { id: "fub-defs" }, children });
     const stop: Elem = { tag: "stop", attrs: { offset: "0", "stop-color": "#0072b2" } };
-    rejects(PLAIN, add({ tag: "defs", attrs: { id: "defs2" } }), "invalid-elem");
+    for (const id of ["defs2", "fub-defs-1", "fub-defs-02", "fub-defs-"]) rejects(PLAIN, add({ tag: "defs", attrs: { id } }), "invalid-elem");
+    expect(apply(SceneEngine.open(PLAIN), add({ tag: "defs", attrs: { id: "fub-defs-2" } })).text).toContain('<defs id="fub-defs-2"');
     rejects(PLAIN, add(defs({ tag: "linearGradient", attrs: { x2: "1" }, children: [stop] })), "invalid-elem");
     rejects(PLAIN, add(defs({ tag: "linearGradient", attrs: { id: "o1a2b3c4d" }, children: [stop] })), "invalid-elem");
     rejects(PLAIN, add(defs({ tag: "linearGradient", attrs: { id: G }, children: [{ ...stop, attrs: { ...stop.attrs, id: "o1a2b3c4d" } }] })), "invalid-elem");

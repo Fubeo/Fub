@@ -44,19 +44,21 @@ pub(crate) const FINE_SUL_TRACCIATO: &str =
 
 /// Il `textPath` di un testo su tracciato che segue il tracciato privato `href` (formato del
 /// testo, §5): `d` è il tracciato nello spazio del `<text>`, e lo `startOffset` la distanza
-/// `start` (una frazione della lunghezza), che all'inizio del tracciato non si scrive. Le righe
+/// `start` (una frazione della lunghezza) con le cifre dei suoi punti, `decimali`, che all'inizio
+/// del tracciato non si scrive. Le righe
 /// del testo diventano una sola: un tracciato ha una riga.
 pub(crate) fn figlio_sul_tracciato(
     t: &TextObject,
     d: &vectorcraft_geom::PathData,
     start: f64,
     href: &str,
+    decimali: usize,
 ) -> Value {
     let lunghezza = vectorcraft_geom::Shape::perimeter(&d.to_bezpath(), 1e-3);
     let mut attrs = Map::new();
     let da = start * lunghezza;
-    if da.abs() >= 0.005 {
-        attrs.insert("startOffset".into(), json!(numero(da, 2)));
+    if da.abs() >= 0.5 * 0.1_f64.powi(decimali as i32) {
+        attrs.insert("startOffset".into(), json!(numero(da, decimali)));
     }
     attrs.insert("href".into(), json!(format!("#{href}")));
     let testo = t
@@ -133,13 +135,9 @@ pub(super) fn sul_tracciato_cambiato(
             attrs.insert(nome.clone(), json!(valore));
         }
     }
-    let figlio = figlio_sul_tracciato(ta, &d, *start, href);
-    let tracciato = (pb != pa).then(|| {
-        (
-            href.to_string(),
-            json!(super::scrivi_d(&d, super::decimali_nel(ctm.inverse()))),
-        )
-    });
+    let decimali = super::decimali_nel(ctm.inverse());
+    let figlio = figlio_sul_tracciato(ta, &d, *start, href, decimali);
+    let tracciato = (pb != pa).then(|| (href.to_string(), json!(super::scrivi_d(&d, decimali))));
     Ok(Some((
         TestoRiscritto {
             attrs,

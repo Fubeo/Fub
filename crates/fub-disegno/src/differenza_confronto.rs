@@ -4,7 +4,7 @@ use super::*;
 
 /// Di quanto una `transform` arrotondata può spostare un oggetto, in unità del documento: in un
 /// foglio di mille unità per mille i quattro decimali di sempre bastano.
-const SCARTO: f64 = 0.1;
+pub(super) const SCARTO: f64 = 0.1;
 
 impl Lavoro<'_> {
     /// Gli oggetti che ci sono prima e dopo, dall'alto: i `set`.

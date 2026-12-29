@@ -160,7 +160,9 @@ impl StatoFamiglia for Stato {
             valore["id"] = Value::from(nodo);
         }
         // Chi dice il gruppo con `id` vuole quello, non quello scelto.
-        if valore.get("id").is_some_and(|v| !v.is_null()) && valore.get("group").is_none() {
+        if valore.get("id").is_some_and(|v| !v.is_null())
+            && valore.get("group").is_none_or(Value::is_null)
+        {
             return Ok(valore);
         }
         let gruppo = match valore.get("group") {

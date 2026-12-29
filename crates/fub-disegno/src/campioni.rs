@@ -17,9 +17,12 @@
 //!   di prima e di dopo per nome: un campione nuovo è un `add` nella `defs`
 //!   di Fub (che nasce se manca), uno tolto un `remove` in fondo al passo,
 //!   dopo che chi lo usava ha preso il suo colore; un colore cambiato è un
-//!   `set` del suo `stop` (`part: [0]`), un nome cambiato un `set` di
-//!   `fub:name`. Chi usa un campione lo scrive col riferimento
+//!   `set` del suo `stop` (`part`, il posto dello `stop`), un nome cambiato un
+//!   `set` di `fub:name`. Chi usa un campione lo scrive col riferimento
 //!   ([`Riferimenti`]).
+//! - **Un uso coperto** ([`Coperto`]) è un riferimento che nessun colore del
+//!   motore porta, come quello di un testo i cui pezzi hanno tutti un colore
+//!   loro: togliendo il campione l'attributo prende il suo colore.
 //! - **I gruppi di colori** stanno in un attributo di ogni campione del
 //!   gruppo, `fub:group` col nome del gruppo (§2): niente elemento nuovo, così
 //!   un'altra versione di Fub, o un altro programma, legge i campioni e
@@ -41,7 +44,7 @@ use std::collections::{HashMap, HashSet};
 use fub_scene::{Item, Role};
 use serde_json::{json, Value};
 use vectorcraft_doc::color::{Color, Paint, Swatch, SwatchGroup};
-use vectorcraft_doc::{Document, NodeKind};
+use vectorcraft_doc::{Document, NodeId, NodeKind};
 
 use crate::apertura::{attributi, valore};
 use crate::mappa::Mappa;
@@ -91,6 +94,28 @@ pub struct CampioniDelFile {
     pub motivi: Vec<String>,
     /// L'id della `defs` da creare quando nel file `fub-defs` è già di un altro elemento.
     pub defs_libera: Option<String>,
+    /// Gli usi che nessun colore del motore porta.
+    pub coperti: Vec<Coperto>,
+}
+
+/// Un campione scritto su un elemento di cui il motore non tiene il
+/// riferimento: un testo i cui pezzi hanno tutti un colore loro, o un gruppo.
+/// Tolto il campione, l'attributo prende il suo colore: la scena non toglie
+/// una risorsa che qualcuno usa ancora.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Coperto {
+    /// Il posto dell'elemento nella mappa.
+    pub indice: usize,
+    /// Il suo oggetto nel motore.
+    pub nodo: NodeId,
+    /// `fill` o `stroke`.
+    pub attributo: &'static str,
+    /// L'id del campione.
+    pub campione: String,
+    /// Il nome del campione.
+    pub nome: String,
+    /// Il colore del campione, `#rrggbb`.
+    pub colore: String,
 }
 
 impl CampioniDelFile {
@@ -174,41 +199,39 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
     if campioni.defs.is_none() {
         campioni.defs = prima_defs;
     }
-    if campioni.defs.is_none() && testo.contains(DEFS_DI_FUB) {
+    if campioni.defs.is_none() && id_nel_file(testo, items, DEFS_DI_FUB) {
         campioni.defs_libera = (2..)
             .map(|n| format!("{DEFS_DI_FUB}-{n}"))
-            .find(|id| !testo.contains(id.as_str()));
+            .find(|id| !id_nel_file(testo, items, id));
     }
     // Un `fub:group` si legge come gruppo solo quando il nome è libero: non è vuoto, né il nome di
     // un campione, di un motivo o di un campione riservato del motore.
     let nomi: HashSet<String> = campioni.elenco.iter().map(|c| c.nome.clone()).collect();
-    let motivi = campioni.motivi.clone();
+    let motivi: HashSet<&str> = campioni.motivi.iter().map(String::as_str).collect();
     for c in &mut campioni.elenco {
-        if !c.gruppo.as_deref().is_some_and(|g| {
-            gruppo_valido(g, &|n| nomi.contains(n) || motivi.iter().any(|m| m == n))
-        }) {
+        if !c
+            .gruppo
+            .as_deref()
+            .is_some_and(|g| gruppo_valido(g, &|n| nomi.contains(n) || motivi.contains(n)))
+        {
             c.gruppo = None;
         }
     }
     // I membri di un gruppo stanno uno dopo l'altro nella stessa `defs`, come Fub li scrive: un
     // gruppo sparso (un altro programma, un file scritto a mano) si ignora tutto, così un comando non
     // sposta i campioni di chi l'ha scritto.
-    let sparsi: HashSet<String> = campioni
-        .elenco
-        .iter()
-        .filter_map(|c| c.gruppo.clone())
-        .filter(|g| {
-            let posti: Vec<usize> = campioni
-                .elenco
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| c.gruppo.as_deref() == Some(g.as_str()))
-                .map(|(i, _)| i)
-                .collect();
-            posti.windows(2).any(|w| w[1] != w[0] + 1)
-                || posti.iter().any(|i| padri[*i] != padri[posti[0]])
-        })
-        .collect();
+    let mut ultimo: HashMap<&str, usize> = HashMap::new();
+    let mut sparsi: HashSet<String> = HashSet::new();
+    for (i, c) in campioni.elenco.iter().enumerate() {
+        let Some(g) = c.gruppo.as_deref() else {
+            continue;
+        };
+        if let Some(prima) = ultimo.insert(g, i) {
+            if prima + 1 != i || padri[prima] != padri[i] {
+                sparsi.insert(g.to_string());
+            }
+        }
+    }
     for c in &mut campioni.elenco {
         if c.gruppo.as_ref().is_some_and(|g| sparsi.contains(g)) {
             c.gruppo = None;
@@ -218,13 +241,10 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
     if campioni.elenco.is_empty() {
         return (campioni, usi);
     }
+    let del_file: HashSet<&str> = campioni.elenco.iter().map(|c| c.id.as_str()).collect();
     let del_campione = |v: Option<&str>| -> Option<String> {
         let id = riferimento(v?)?;
-        campioni
-            .elenco
-            .iter()
-            .any(|c| c.id == id)
-            .then(|| id.to_string())
+        del_file.contains(id).then(|| id.to_string())
     };
     for item in items {
         let Item::Element(e) = item else { continue };
@@ -243,6 +263,26 @@ pub(crate) fn leggi(testo: &str, items: &[Item]) -> (CampioniDelFile, HashMap<Ve
         }
     }
     (campioni, usi)
+}
+
+/// Vero se un elemento del file ha già l'id `id`, anche dentro ciò che la scena
+/// non legge. Un testo o un nome che lo cita soltanto non conta.
+fn id_nel_file(testo: &str, items: &[Item], id: &str) -> bool {
+    items
+        .iter()
+        .any(|item| matches!(item, Item::Element(e) if e.id.as_deref() == Some(id)))
+        || testo.match_indices(id).any(|(da, _)| {
+            let Some(q) = testo[..da].chars().next_back() else {
+                return false;
+            };
+            matches!(q, '"' | '\'')
+                && testo[da + id.len()..].starts_with(q)
+                && testo[..da - 1]
+                    .trim_end()
+                    .strip_suffix('=')
+                    .and_then(|t| t.trim_end().strip_suffix("id"))
+                    .is_some_and(|t| t.ends_with(char::is_whitespace))
+        })
 }
 
 /// Vero se `gruppo` è il nome di un gruppo di colori che il file può avere: non vuoto, né un nome
@@ -328,13 +368,14 @@ fn posto_dello_stop(elemento: &str) -> usize {
 }
 
 /// I campioni del file nel motore, globali, e i colori di chi li usa legati
-/// a loro. I campioni di serie del motore se ne vanno: resta «Nessuno».
+/// a loro. I campioni di serie del motore se ne vanno: resta «Nessuno». Dà gli
+/// usi che nessun colore del motore porta.
 pub(crate) fn nel_motore(
     campioni: &CampioniDelFile,
     usi: &HashMap<Vec<usize>, Usi>,
     mappa: &Mappa,
     documento: &mut Document,
-) {
+) -> Vec<Coperto> {
     let nessuno = documento
         .swatches
         .iter()
@@ -367,14 +408,17 @@ pub(crate) fn nel_motore(
     }
     *documento.swatches = elenco;
     *documento.swatch_groups = gruppi;
+    let mut coperti = Vec::new();
     if usi.is_empty() {
-        return;
+        return coperti;
     }
-    let campione_di = |id: &Option<String>| -> Option<&Campione> {
-        let id = id.as_deref()?;
-        del_motore.iter().find(|c| c.id == id).copied()
-    };
-    for e in mappa.elementi() {
+    let mut per_id: HashMap<&str, &Campione> = HashMap::new();
+    for c in &del_motore {
+        per_id.entry(c.id.as_str()).or_insert(c);
+    }
+    let campione_di =
+        |id: &Option<String>| -> Option<&Campione> { per_id.get(id.as_deref()?).copied() };
+    for (indice, e) in mappa.elementi().iter().enumerate() {
         let (Some(nodo), Some(u)) = (e.nodo, usi.get(&e.percorso)) else {
             continue;
         };
@@ -387,25 +431,46 @@ pub(crate) fn nel_motore(
         let Some(n) = documento.node_mut(nodo) else {
             continue;
         };
+        // Se almeno un colore del riempimento, e del contorno, porta il campione.
+        let (mut riempie, mut contorna) = (false, false);
         for it in n.appearance.items.iter_mut() {
-            let (paint, nome) = match it {
-                vectorcraft_doc::AppearanceItem::Fill(l) => (&mut l.paint, &riempimento),
-                vectorcraft_doc::AppearanceItem::Stroke(l) => (&mut l.paint, &contorno),
-            };
-            lega(paint, nome);
+            match it {
+                vectorcraft_doc::AppearanceItem::Fill(l) => {
+                    riempie |= lega(&mut l.paint, &riempimento)
+                }
+                vectorcraft_doc::AppearanceItem::Stroke(l) => {
+                    contorna |= lega(&mut l.paint, &contorno)
+                }
+            }
         }
         if let NodeKind::Text(t) = &mut n.kind {
             for r in t.runs.iter_mut() {
                 // Un pezzo con un colore suo non è del campione.
                 if ha_il_colore(&r.style.fill, del_riempimento) {
-                    lega(&mut r.style.fill, &riempimento);
+                    riempie |= lega(&mut r.style.fill, &riempimento);
                 }
                 if ha_il_colore(&r.style.stroke, del_contorno) {
-                    lega(&mut r.style.stroke, &contorno);
+                    contorna |= lega(&mut r.style.stroke, &contorno);
                 }
             }
         }
+        for (attributo, campione, portato) in [
+            ("fill", del_riempimento, riempie),
+            ("stroke", del_contorno, contorna),
+        ] {
+            if let Some(c) = campione.filter(|_| !portato) {
+                coperti.push(Coperto {
+                    indice,
+                    nodo,
+                    attributo,
+                    campione: c.id.clone(),
+                    nome: c.nome.clone(),
+                    colore: c.colore.clone(),
+                });
+            }
+        }
     }
+    coperti
 }
 
 /// Vero se `paint` è il colore pieno di `campione`.
@@ -416,12 +481,14 @@ fn ha_il_colore(paint: &Paint, campione: Option<&Campione>) -> bool {
     }
 }
 
-/// Lega un colore pieno al campione `nome`.
-fn lega(paint: &mut Paint, nome: &Option<String>) {
-    if let (Paint::Solid { swatch, tint, .. }, Some(nome)) = (paint, nome) {
-        *swatch = Some(nome.clone());
-        *tint = 1.0;
-    }
+/// Lega un colore pieno al campione `nome`: vero se l'ha fatto.
+fn lega(paint: &mut Paint, nome: &Option<String>) -> bool {
+    let (Paint::Solid { swatch, tint, .. }, Some(nome)) = (paint, nome) else {
+        return false;
+    };
+    *swatch = Some(nome.clone());
+    *tint = 1.0;
+    true
 }
 
 /// Come si scrive chi usa un campione: l'id del campione per nome, prima e
@@ -648,8 +715,15 @@ pub(crate) fn operazioni(
     // sono tanti quanti: un nome cambiato.
     let mut compagno: Vec<Option<usize>> = vec![None; poi.len()];
     let mut preso = vec![false; prima.len()];
+    // I nomi di `del_motore` sono uno per campione.
+    let posto: HashMap<&str, usize> = prima
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (c.nome.as_str(), i))
+        .collect();
+    let motivi: HashSet<&str> = campioni.motivi.iter().map(String::as_str).collect();
     for (j, d) in poi.iter().enumerate() {
-        if let Some(i) = prima.iter().position(|c| c.nome == d.nome) {
+        if let Some(i) = posto.get(d.nome).copied() {
             if !preso[i] {
                 preso[i] = true;
                 compagno[j] = Some(i);
@@ -673,7 +747,7 @@ pub(crate) fn operazioni(
             Some(i) => {
                 let c = prima[i];
                 if c.nome != *nome {
-                    if campioni.motivi.iter().any(|m| m == nome) {
+                    if motivi.contains(nome) {
                         return Err(NonSiScrive::NomeDiUnMotivo((*nome).to_string()));
                     }
                     fuori.davanti.push(json!({
@@ -702,7 +776,7 @@ pub(crate) fn operazioni(
                 elementi.push(Value::Null);
             }
             None => {
-                if campioni.motivi.iter().any(|m| m == nome) {
+                if motivi.contains(nome) {
                     return Err(NonSiScrive::NomeDiUnMotivo((*nome).to_string()));
                 }
                 let Some(id) = id_nuovo() else {
@@ -851,6 +925,14 @@ pub(crate) fn usato_da_un_bloccato(
                 _ => None,
             })
         })
+        .or_else(|| {
+            copia
+                .campioni
+                .coperti
+                .iter()
+                .find(|c| nomi.contains(&c.nome.as_str()) && copia.mappa.bloccato(c.indice))
+                .map(|c| c.nome.clone())
+        })
 }
 
 /// Vero se il comando ha sciolto da un campione, o ha legato a un altro, un
@@ -874,6 +956,19 @@ pub(crate) fn tolto_a_un_bloccato(copia: &crate::apertura::Copia, dopo: &Documen
         matches!((campione(x), campione(y)), (Some(x), Some(y))
             if dopo.swatch(&x).is_none() && copia.documento.swatch(&y).is_none())
     };
+    // Un uso coperto prende il colore quando il suo campione se ne va, non quando cambia nome.
+    let nome_nuovo = || {
+        dopo.swatches_iter()
+            .any(|s| !s.is_reserved() && copia.documento.swatch(&s.name).is_none())
+    };
+    if copia
+        .campioni
+        .coperti
+        .iter()
+        .any(|c| bloccato(c.indice) && dopo.swatch(&c.nome).is_none() && !nome_nuovo())
+    {
+        return true;
+    }
     mappa.elementi().iter().enumerate().any(|(i, e)| {
         let Some(nodo) = e.nodo else { return false };
         let (Some(b), Some(a)) = (copia.documento.node(nodo), dopo.node(nodo)) else {

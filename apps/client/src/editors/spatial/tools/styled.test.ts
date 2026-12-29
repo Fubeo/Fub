@@ -235,6 +235,16 @@ describe("il punto fermo scritto come attributo", () => {
   });
 });
 
+describe("la trasformazione di un pezzo estraneo", () => {
+  it("che torna modificabile passa nel suo style senza contare due volte il punto fermo", () => {
+    const [opened, ops] = ungrouping(
+      doc(`<style>rect{transform-origin:10px 20px}</style>${LAYER}<g id="m" transform="rotate(90)"><rect transform="bogus()" x="0" y="0" width="10" height="10"/></g></g>`),
+    );
+    const result = keepLook(opened.engine.text, opened.engine.model!, ops, keeping(opened));
+    expect(refused(result)).toBe(false);
+  });
+});
+
 describe("nel dubbio non si fa, e si dice perché", () => {
   const GROUP = `${LAYER}<g id="m"><rect class="a" width="1" height="1"/><rect id="oaaaaaaaa" x="2" width="1" height="1"/></g></g>`;
 
@@ -255,6 +265,25 @@ describe("nel dubbio non si fa, e si dice perché", () => {
   it.each(["rotate:45deg", "transform-origin:5px 5px"])("una trasformazione che c'è solo in certi casi: %s", (style) => {
     const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){#m{${style}}}</style>${GROUP.replace('id="m"', 'id="m" transform="rotate(90)"')}`));
     expect(refusal(opened, ops)).toEqual({ kind: "object", property: "transform" });
+  });
+
+  it.each([
+    ["una variabile", "svg{--t:translate(10px,0px)}@media (min-width: 400px){svg{--t:translate(99px,0px)}#m{--t:translate(20px,0px)}}rect{transform:var(--t)}"],
+    ["la rotazione", "@media (min-width: 400px){#m rect{rotate:45deg}rect{rotate:90deg}}"],
+    ["il punto fermo", "rect{transform:rotate(90deg)}@media (min-width: 400px){#m rect{transform-origin:5px 5px}rect{transform-origin:20px 20px}}"],
+  ])("una trasformazione che cambierebbe solo in certi casi, per %s", (_, css) => {
+    const [opened, ops] = ungrouping(doc(`<style>${css}</style>${GROUP}`));
+    expect(refusal(opened, ops)).toEqual({ kind: "object", property: "transform" });
+  });
+
+  it("una trasformazione nel dubbio che non cambia non ferma il comando", () => {
+    const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){rect{rotate:90deg}}</style>${GROUP}`));
+    kept(opened, ops);
+  });
+
+  it("una misura in rem non guarda il carattere dell'elemento", () => {
+    const [opened, ops] = ungrouping(doc(`<style>@media (min-width: 400px){#m{font-size:20px}}#m rect{stroke-width:2rem}</style>${GROUP}`));
+    expect(kept(opened, ops)[0]).toContain('stroke-width="32px"');
   });
 
   it("un selettore che non si legge; uno che sceglie col puntatore no, perché un disegno non lo vede", () => {
