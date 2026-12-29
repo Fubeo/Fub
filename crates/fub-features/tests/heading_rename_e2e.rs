@@ -328,3 +328,50 @@ fn a_canvas_follows_the_heading_and_stays_valid_json() {
     }
     assert_eq!(vault.read("tela.canvas"), TELA);
 }
+
+/// Rinomina «Piano iniziale» di `Nota.md` nel vault con `tela.canvas` e
+/// restituisce la lavagna di dopo, avendo provato che annullare la rimette.
+fn canvas_after_rename(canvas: &str) -> String {
+    let vault = Vault::new();
+    vault.put("Nota.md", NOTA);
+    vault.put("Altra.md", ALTRA);
+    vault.put("tela.canvas", canvas);
+    let mut ws = vault.open();
+    let args = serde_json::json!({"doc": "Nota.md", "heading": "Piano iniziale", "new_heading": "Piano finale"});
+    let done = ws
+        .invoke_command(HEADING_RENAME, args, InvokeMode::Apply, Actor::User)
+        .unwrap();
+    assert!(done.partial.is_none(), "{:?}", done.partial);
+    let after = vault.read("tela.canvas");
+    for step in done.undo.unwrap().steps {
+        let UndoStep::Edit(planned) = step else {
+            panic!("un edit inverso")
+        };
+        ws.apply_edit(&planned.doc, planned.edit).unwrap();
+    }
+    assert_eq!(vault.read("tela.canvas"), canvas);
+    after
+}
+
+/// Una scheda che mostra più sezioni le tiene tutte, che il titolo cambiato sia
+/// la prima o un'altra.
+#[test]
+fn an_excerpt_of_many_sections_follows_the_heading() {
+    const TELA: &str = "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"file\",\"file\":\"Nota.md\",\"subpath\":\"#Piano iniziale\",\"fub:parts\":{\"kind\":\"sections\",\"sections\":[\"Piano iniziale\",\"Altro\"]},\"x\":0,\"y\":0,\"width\":100,\"height\":60},\n\t\t{\"id\":\"b\",\"type\":\"file\",\"file\":\"Nota.md\",\"subpath\":\"#Altro\",\"fub:parts\":{\"kind\":\"sections\",\"sections\":[\"Altro\",\"piano-iniziale\"]},\"x\":0,\"y\":100,\"width\":100,\"height\":60},\n\t\t{\"id\":\"c\",\"type\":\"file\",\"file\":\"Altra.md\",\"subpath\":\"#Piano iniziale\",\"fub:parts\":{\"kind\":\"sections\",\"sections\":[\"Piano iniziale\",\"Altro\"]},\"x\":0,\"y\":200,\"width\":100,\"height\":60}\n\t],\n\t\"edges\":[]\n}\n";
+    let expected = TELA
+        .replacen("#Piano iniziale", "#Piano finale", 1)
+        .replacen("[\"Piano iniziale\"", "[\"Piano finale\"", 1)
+        .replace("piano-iniziale", "piano-finale");
+    assert_eq!(canvas_after_rename(TELA), expected);
+}
+
+/// Un link di una scheda di testo che si legge come il file di un'altra scheda
+/// non dice dove porta quella scheda.
+#[test]
+fn a_link_named_as_another_card_does_not_move_that_card() {
+    const TELA: &str = "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"text\",\"text\":\"[Altra.md](Nota.md)\",\"x\":0,\"y\":0,\"width\":100,\"height\":60},\n\t\t{\"id\":\"b\",\"type\":\"file\",\"file\":\"Altra.md\",\"subpath\":\"#Piano iniziale\",\"x\":0,\"y\":100,\"width\":100,\"height\":60},\n\t\t{\"id\":\"c\",\"type\":\"file\",\"file\":\"Nota.md\",\"subpath\":\"#Piano iniziale\",\"x\":0,\"y\":200,\"width\":100,\"height\":60}\n\t],\n\t\"edges\":[]\n}\n";
+    let at = TELA.rfind("#Piano iniziale").unwrap();
+    let mut expected = TELA.to_string();
+    expected.replace_range(at..at + "#Piano iniziale".len(), "#Piano finale");
+    assert_eq!(canvas_after_rename(TELA), expected);
+}
