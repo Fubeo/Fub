@@ -34,7 +34,8 @@ export function severeAdvisories(report) {
     for (const via of entry.via ?? []) {
       if (typeof via !== "object" || !SEVERE.has(via.severity)) continue;
       const id = advisoryId(via) ?? `${via.name}:${via.source}`;
-      found.set(id, { id, pacchetto: via.name, titolo: via.title ?? "", gravità: via.severity });
+      // Lo stesso avviso può riguardare più pacchetti: ognuno conta per sé.
+      found.set(`${id} ${via.name}`, { id, pacchetto: via.name, titolo: via.title ?? "", gravità: via.severity });
     }
   }
   return [...found.values()];
@@ -45,22 +46,24 @@ export function severeAdvisories(report) {
 /// pacchetto compare nell'albero senza le dipendenze di sviluppo.
 export function check(advisories, exceptions, today, inProduction) {
   const errors = [];
-  const byId = new Map();
+  const valid = [];
   for (const exception of exceptions) {
     const { avviso, pacchetto, scade, perché } = exception;
     if (!/^GHSA-/.test(avviso ?? "") || !pacchetto || !perché || !/^\d{4}-\d{2}-\d{2}$/.test(scade ?? "")) {
       errors.push(`eccezione malformata (servono avviso GHSA, pacchetto, scade AAAA-MM-GG, perché): ${JSON.stringify(exception)}`);
       continue;
     }
-    byId.set(avviso, exception);
+    valid.push(exception);
   }
-  const seen = new Set(advisories.map((advisory) => advisory.id));
+  const used = new Set();
   for (const advisory of advisories) {
-    const exception = byId.get(advisory.id);
+    const same = valid.filter((exception) => exception.avviso === advisory.id);
+    const exception = same.find((one) => one.pacchetto === advisory.pacchetto) ?? same[0];
     if (!exception) {
       errors.push(`${advisory.gravità}: ${advisory.id} su ${advisory.pacchetto} (${advisory.titolo}) senza eccezione`);
       continue;
     }
+    used.add(exception);
     if (exception.pacchetto !== advisory.pacchetto) {
       errors.push(`l'eccezione per ${advisory.id} nomina ${exception.pacchetto}, ma l'avviso è su ${advisory.pacchetto}`);
     }
@@ -71,10 +74,26 @@ export function check(advisories, exceptions, today, inProduction) {
       errors.push(`${advisory.pacchetto} entra nell'app (npm ls --omit=dev): per ${advisory.id} un'eccezione non basta`);
     }
   }
-  for (const id of byId.keys()) {
-    if (!seen.has(id)) errors.push(`l'eccezione per ${id} non serve più: toglila da .github/npm-audit-eccezioni.json`);
+  for (const exception of valid) {
+    if (!used.has(exception)) errors.push(`l'eccezione per ${exception.avviso} su ${exception.pacchetto} non serve più: toglila da .github/npm-audit-eccezioni.json`);
   }
   return errors;
+}
+
+/// Se `npm ls` trova un pacchetto nell'albero dell'app. Un errore di npm non è
+/// un «no»: solo un albero con problemi si legge lo stesso.
+export function listed(tree) {
+  if (tree.error && tree.error.code !== "ELSPROBLEMS") throw new Error(`npm ls non ha risposto: ${JSON.stringify(tree.error)}`);
+  return Object.keys(tree.dependencies ?? {}).length > 0;
+}
+
+function refuses(tree) {
+  try {
+    listed(tree);
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 function selfTest() {
@@ -88,6 +107,9 @@ function selfTest() {
   const advisories = severeAdvisories(report);
   const ok = { avviso: "GHSA-fc5q-39xc-vjpf", pacchetto: "picomatch", scade: "2026-12-31", perché: "solo sviluppo" };
   const dev = () => false;
+  const twice = severeAdvisories({
+    vulnerabilities: Object.fromEntries(["picomatch", "altro"].map((name) => [name, { via: [{ ...report.vulnerabilities.picomatch.via[0], name }] }])),
+  });
   const cases = [
     ["un avviso moderato e una catena non contano", advisories.length === 1],
     ["senza eccezione è rosso", check(advisories, [], "2026-11-17", dev).length === 1],
@@ -96,6 +118,10 @@ function selfTest() {
     ["in produzione è rossa", check(advisories, [ok], "2026-11-17", () => true).some((e) => e.includes("entra nell'app"))],
     ["un'eccezione inutile è rossa", check([], [ok], "2026-11-17", dev).some((e) => e.includes("non serve più"))],
     ["malformata è rossa", check(advisories, [{ avviso: "GHSA-fc5q-39xc-vjpf" }], "2026-11-17", dev).some((e) => e.includes("malformata"))],
+    ["lo stesso avviso su due pacchetti conta due volte", twice.length === 2 && check(twice, [ok], "2026-11-17", dev).some((e) => e.includes("nomina picomatch"))],
+    ["due eccezioni per lo stesso avviso valgono ognuna per il suo", check(twice, [ok, { ...ok, pacchetto: "altro" }], "2026-11-17", dev).length === 0],
+    ["npm ls trova, non trova, o non ha risposto", listed({ dependencies: { a: {} } }) && !listed({}) && refuses({ error: { code: "ENOLOCK" } })],
+    ["un albero con problemi si legge", listed({ error: { code: "ELSPROBLEMS" }, dependencies: { a: {} } })],
     ["il pacchetto sbagliato è rosso", check(advisories, [{ ...ok, pacchetto: "altro" }], "2026-11-17", dev).some((e) => e.includes("nomina"))],
   ];
   const failed = cases.filter(([, passed]) => !passed);
@@ -118,12 +144,12 @@ function main() {
   const { eccezioni = [] } = JSON.parse(readFileSync(FILE, "utf8"));
   const report = npmJson(["audit", "--json"]);
   if (report.error) throw new Error(`npm audit non ha risposto: ${JSON.stringify(report.error)}`);
-  const inProduction = (pkg) => Object.keys(npmJson(["ls", "--omit=dev", "--all", "--json", pkg]).dependencies ?? {}).length > 0;
+  const inProduction = (pkg) => listed(npmJson(["ls", "--omit=dev", "--all", "--json", pkg]));
   const today = new Date().toISOString().slice(0, 10);
   const advisories = severeAdvisories(report);
   const errors = check(advisories, eccezioni, today, inProduction);
   for (const advisory of advisories) {
-    if (!errors.some((error) => error.includes(advisory.id))) console.log(`eccezione: ${advisory.id} su ${advisory.pacchetto}, fino al ${eccezioni.find((e) => e.avviso === advisory.id)?.scade}`);
+    if (!errors.some((error) => error.includes(advisory.id))) console.log(`eccezione: ${advisory.id} su ${advisory.pacchetto}, fino al ${eccezioni.find((e) => e.avviso === advisory.id && e.pacchetto === advisory.pacchetto)?.scade}`);
   }
   if (errors.length) {
     for (const error of errors) console.error(`✗ ${error}`);
