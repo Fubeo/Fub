@@ -277,10 +277,11 @@ fn una_cartella_si_rifiuta_prima_del_motore_e_non_si_salva_mai() {
             &istanza,
             "disegno.prefs.get",
             json!({"key": cartella}),
-        )
-        .expect("risponde")
-        .reading;
-        assert_eq!(leggi, Some(json!("")), "{cartella}: il motore non la ha");
+        );
+        assert!(
+            matches!(leggi, Err(PluginError::BadArgs(_))),
+            "{cartella}: {leggi:?}"
+        );
     }
     // Il prossimo salvataggio toglie la cartella scritta a mano.
     comando(
