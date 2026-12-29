@@ -4,7 +4,7 @@ import { pickFromList, promptText } from "../ui/dialogs";
 import { vaultFolders, folderContent, WITHOUT_PAGE } from "../host/query";
 import { chosenIcon, pageIcon } from "../state/page-icons";
 import { type VaultFolder } from "../host/contract";
-import { expandAfterGesture, state, treeGestureHolds, vaultVisit } from "../state/store";
+import { expandAfterGesture, state, treeGestureHolds, treeOfOpenVault, vaultVisit } from "../state/store";
 import { createFolder, handToSystem, openVaultRoot } from "../state/vault";
 import {
   childName,
@@ -240,6 +240,7 @@ export function fileRow(id: string): HTMLElement {
 function selectionMenu(at: MouseEvent, id: string): boolean {
   const menu = selection?.menuFor(id);
   if (!menu) return false;
+  if (!treeOfOpenVault()) return true;
   const count = selection?.paths().length ?? 0;
   showContextMenu(at, menu.items, {
     header: { icon: "collection", kind: t("explorer.menu.many", { count: String(count) }) },
@@ -252,7 +253,11 @@ function selectionMenu(at: MouseEvent, id: string): boolean {
 /// superficie `context_menu`, in coda le loro. Senza view non c'è niente da
 /// aspettare e il menu compare subito, com'era. Ciò che cancella resta in
 /// fondo anche dopo le voci dei plugin.
+///
+/// Una riga del vault di prima, che resta a schermo finché l'albero nuovo non
+/// è disegnato, non ha menu: qui nominerebbe il file con lo stesso nome.
 function showMenuFor(at: MouseEvent, items: MenuItem[], target: ContextTarget, options: ContextMenuOptions = {}): void {
+  if (!treeOfOpenVault()) return;
   if (!hasContextMenuViews()) {
     showContextMenu(at, items, options);
     return;
@@ -262,7 +267,7 @@ function showMenuFor(at: MouseEvent, items: MenuItem[], target: ContextTarget, o
   void contextMenuItems(target).then((extra) => {
     // Nel frattempo la finestra ha lasciato o cambiato vault: il menu riguarda
     // una voce del vault di prima e non va aperto sull'altro.
-    if (vaultVisit() !== visit) return;
+    if (!treeGestureHolds(visit)) return;
     const danger = items.findIndex((item) => item.danger);
     const head = danger < 0 ? items : items.slice(0, danger);
     const tail = danger < 0 ? [] : items.slice(danger);

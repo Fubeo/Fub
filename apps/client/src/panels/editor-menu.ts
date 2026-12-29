@@ -32,6 +32,7 @@ import { displayBinding, type CommandEntry } from "../ui/commands";
 import { contextMenuItems, hasContextMenuViews } from "../ui/context-views";
 import { canMenuFind, menuFind, menuPointFor, showContextMenu, type MenuHeader, type MenuItem, type MenuPoint } from "../ui/menu";
 import { slashCandidates } from "../state/slash";
+import { vaultVisit } from "../state/store";
 import { ACTION_LOOKS } from "./format-bar";
 
 /// I comandi della shell che ogni superficie che li sa servire lascia
@@ -175,7 +176,12 @@ export function composeEditorMenu(menu: SurfaceMenu, host: EditorMenuHost): Comp
   // I plugin, dopo le voci di Fub.
   const note = menu.note;
   if (note && hasContextMenuViews()) {
-    groups.push([{ label: t("editor_menu.plugins"), items: () => contextMenuItems({ kind: note.kind, id: note.id }) }]);
+    // Il sottomenu chiede quando si apre: la nota è del vault di adesso.
+    const visit = vaultVisit();
+    groups.push([{
+      label: t("editor_menu.plugins"),
+      items: async () => (vaultVisit() === visit ? contextMenuItems({ kind: note.kind, id: note.id }) : []),
+    }]);
   }
 
   // Ciò che cancella, sempre in fondo e da solo.
