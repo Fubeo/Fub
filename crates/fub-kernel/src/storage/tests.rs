@@ -581,3 +581,30 @@ fn a_lock_held_for_a_momento_is_waits() {
              davvero salvando scrive senza, e il lock non protegge più niente"
     );
 }
+
+/// **Il temporaneo di un file riservato è riservato da quando nasce**: i
+/// permessi si rimettevano dopo aver scritto i byte, e nel frattempo il file
+/// nascosto aveva quelli della umask, leggibili da altri. Vale per chi scrive
+/// per path e per chi scrive dentro la radice del vault.
+#[cfg(unix)]
+#[test]
+fn the_temporary_of_a_private_file_is_born_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let root = Utf8Path::from_path(folder.path()).unwrap();
+    let mode = |name: &str| {
+        let metadata = std::fs::metadata(root.join(name)).unwrap();
+        metadata.permissions().mode() & 0o777
+    };
+    std::fs::write(root.join("Nota.md"), b"riservata").unwrap();
+    std::fs::set_permissions(root.join("Nota.md"), std::fs::Permissions::from_mode(0o600)).unwrap();
+
+    let existing = std::fs::metadata(root.join("Nota.md")).unwrap();
+    create_temporary_at(&root.join("per-path"), Some(&existing)).unwrap();
+    assert_eq!(mode("per-path"), 0o600);
+
+    let dir = cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority()).unwrap();
+    let existing = dir.metadata("Nota.md").unwrap().permissions();
+    create_temporary(&dir, "nella-radice".as_ref(), Some(&existing)).unwrap();
+    assert_eq!(mode("nella-radice"), 0o600);
+}
