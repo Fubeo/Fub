@@ -136,11 +136,13 @@ function logicalLines(code) {
 /// Il tipo scritto fra il nome e il suo `=`: `: number`, `: () => void`.
 const ANNOTATION = String.raw`:(?:[^=;]|=>)+`;
 
-/// Il nome di chi chiude una sottoscrizione, col suo tipo se c'è.
-const NAMED_DISPOSER = new RegExp(
-  String.raw`(?<![\w$])(#?\w*(?:stop|dispose|unsubscribe)\w*)\s*(?:${ANNOTATION})?=(?![=>])\s*[\s\S]*\.\s*subscribe\s*\($`,
-  "i",
-);
+/// Il nome di chi chiude una sottoscrizione: assegnato, o dichiarato col suo
+/// tipo. Come per i timer, i due punti sono di un tipo solo dopo `const`,
+/// `let` o `var`.
+const DISPOSER = String.raw`(#?\w*(?:stop|dispose|unsubscribe)\w*)\s*`;
+const SUBSCRIBED = String.raw`=(?![=>])\s*[\s\S]*\.\s*subscribe\s*\($`;
+const ASSIGNED_DISPOSER = new RegExp(String.raw`(?<![\w$])${DISPOSER}${SUBSCRIBED}`, "i");
+const TYPED_DISPOSER = new RegExp(String.raw`\b(?:const|let|var)\s+${DISPOSER}${ANNOTATION}${SUBSCRIBED}`, "i");
 
 const TIMER_CALL = String.raw`(?:[A-Za-z_$][\w$]*\s*\.\s*)?(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\($`;
 /// Il nome a cui va un timer: assegnato, o dichiarato col suo tipo. Il tipo
@@ -148,6 +150,11 @@ const TIMER_CALL = String.raw`(?:[A-Za-z_$][\w$]*\s*\.\s*)?(?:setTimeout|setInte
 /// `case`, di un ternario o di una chiave.
 const ASSIGNED_TIMER = new RegExp(String.raw`([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*${TIMER_CALL}`);
 const TYPED_TIMER = new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*${ANNOTATION}=\s*${TIMER_CALL}`);
+
+const OBSERVER_NEW = String.raw`new\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\($`;
+/// Il nome a cui va un osservatore, con la stessa regola dei timer.
+const ASSIGNED_OBSERVER = new RegExp(String.raw`([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*${OBSERVER_NEW}`);
+const TYPED_OBSERVER = new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*${ANNOTATION}=\s*${OBSERVER_NEW}`);
 
 /// Ogni riscontro di `pattern` in `code`, col pezzo dell'istruzione che lo
 /// precede, riscontro compreso: chi possiede il secondo primitivo di una riga
@@ -227,7 +234,7 @@ export function violations(text, relative, ownerText = text) {
       // che nessuno chiama, passa o restituisce era verde (#509). Basta che
       // il nome torni altrove nel file; che la chiamata arrivi davvero lo
       // dicono i test del modulo.
-      const named = NAMED_DISPOSER.exec(before);
+      const named = TYPED_DISPOSER.exec(before) ?? ASSIGNED_DISPOSER.exec(before);
       const used = named !== null &&
         (owners.match(new RegExp(String.raw`(?<![\w$])${quoted(named[1])}(?![\w$])`, "g"))?.length ?? 0) > 1;
       const owned = used ||
@@ -268,7 +275,7 @@ export function violations(text, relative, ownerText = text) {
 
     for (const { before } of occurrences(code, observer)) {
       // `PerformanceObserver` mancava qui, e il suo `disconnect` non contava.
-      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*(?::[^=;\n]+)?=\s*new\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\($/.exec(before);
+      const assignment = TYPED_OBSERVER.exec(before) ?? ASSIGNED_OBSERVER.exec(before);
       const owned = assignment &&
         new RegExp(String.raw`\b${quoted(assignment[1])}\s*(?:\?\s*)?\.\s*disconnect\s*\(`).test(owners);
       if (!owned) found.push({ line: index + 1, kind: "observer", text: line.trim() });
@@ -377,6 +384,10 @@ function selfTest() {
     ["un timer tipato col tipo del timer (falso rosso)", "let t: ReturnType<typeof setTimeout> = setTimeout(f, 1);\nclearTimeout(t);", 0],
     ["un timer tipato senza clear", "const t: number = setTimeout(f, 1);", 1],
     ["un timer in un `case`", "case a: t = setTimeout(f, 1);\nclearTimeout(t);", 0],
+    ["un osservatore in un `case`", "case a: o = new ResizeObserver(f);\no.disconnect();", 0],
+    ["un osservatore lasciato in un `case` col nome di uno chiuso (sfuggiva)", "const a = new ResizeObserver(f);\na.disconnect();\ncase a: o = new ResizeObserver(g);", 1],
+    ["un disposer in un `case`", "case Mode.stop: dispose = bus.subscribe(f);\ndispose();", 0],
+    ["una sottoscrizione lasciata in un `case stop` (sfuggiva)", "const stop = 1;\ncase stop: x = bus.subscribe(f);", 1],
     ["un disposer tipato (falso rosso)", "const stop: () => void = bus.subscribe(f);\nstop();", 0],
     ["un disposer tipato che nessuno usa", "const stop: () => void = bus.subscribe(f);", 1],
     ["due timer, il secondo senza clear (sfuggiva)", "const t = setTimeout(f, 1); setTimeout(g, 2);\nclearTimeout(t);", 1],
