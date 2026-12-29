@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CardEditorHub } from "../editors/core/cards/editor-port";
 import { cardStopped, cardWrites, cardWriting, lazyCardEditorHub, releaseSession } from "./card-writes";
+import { closeTab, layout, openIn } from "./layout";
 
 /// Una porta finta: ricorda le chiamate, e `open` dà un editor finto.
 function fakeHub(): CardEditorHub & { readonly calls: string[] } {
@@ -94,6 +95,19 @@ describe("releaseSession", () => {
     expect(cardWrites("a.md")).toBe(false);
     expect(await releaseSession("a.md", { release })).toEqual({ kind: "closed" });
     expect(release).toHaveBeenCalledWith("a.md");
+  });
+
+  it("né quella che un riquadro mostra: una finestra che si chiude non la toglie sotto chi scrive", async () => {
+    const release = vi.fn(async () => ({ kind: "closed" }) as never);
+    const pane = layout.focus;
+    openIn(pane, "b.md");
+    try {
+      expect(await releaseSession("b.md", { release })).toEqual({ kind: "active" });
+      expect(release).not.toHaveBeenCalled();
+    } finally {
+      closeTab(pane, 0);
+    }
+    expect(await releaseSession("b.md", { release })).toEqual({ kind: "closed" });
   });
 });
 
