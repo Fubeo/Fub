@@ -403,17 +403,19 @@ export function insertSymbol(
 
 /// `\right` in sospeso da `from`, finito da `next` (`\right]`): il comando se
 /// ne va, e il cursore esce dalle parentesi che crescono in cui sta, chiuse da
-/// quel segno. `null` se non ci sta, o se le chiude un altro segno.
+/// quel segno (`|` chiude anche quelle che una riga di tabella scrive
+/// `\vert`). `null` se non ci sta, o se le chiude un altro segno.
 export function leaveFence(state: MathState, from: number, next: string): MathState | null {
   const name = pendingName(state, from);
   if (!next || !name || !/^right\\?$/.test(name)) return null;
   const closer = name.slice("right".length) + next;
+  const closers = closer === "|" ? ["|", "\\vert"] : [closer];
   const { tex } = withoutPending(state, from);
   const map = mapFormula(tex);
   const atom = enclosing(map, from)?.atom;
   if (!atom) return null;
   const text = tex.slice(atom.from, atom.to);
-  if (!/^\\left(?![a-zA-Z])/.test(text) || !text.endsWith(`\\right${closer}`)) return null;
+  if (!/^\\left(?![a-zA-Z])/.test(text) || !closers.some((each) => text.endsWith(`\\right${each}`))) return null;
   return { tex, caret: snap(map, atom.to) };
 }
 
