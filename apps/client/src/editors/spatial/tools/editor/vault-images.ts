@@ -131,6 +131,7 @@ export function installVaultImages(ctx: EditorContext): void {
     ctx.asking = true;
     cancelGesture();
     const loaded = ctx.loads;
+    const before = ctx.engine.text;
     try {
       const gone = (): boolean => ctx.disposed || ctx.loads !== loaded || !editable();
       const blobs: Blob[] = [];
@@ -148,19 +149,28 @@ export function installVaultImages(ctx: EditorContext): void {
       const now = ctx.engine.model;
       if (now === null) return;
       // Mentre i file si leggevano il disegno può essere cambiato: si incorporano solo le immagini ancora uguali.
-      const kept = stillLinked(now, linked, (key) => ctx.currentIndex().get(key));
+      const same = stillLinked(now, linked, (key) => ctx.currentIndex().get(key), ctx.engine.text !== before);
+      // Un file che non è un'immagine non ha byte da dare: la sua resta collegata.
+      const hrefs = new Map(placed.map(({ of, href }) => [of, href]));
+      const kept = same.filter(({ at }) => hrefs.has(at));
+      const left = [
+        ...(same.length < linked.length ? [t("draw.embed.changed")] : []),
+        ...(kept.length < same.length
+          ? [t("draw.embed.unreadable", { files: [...new Set(same.filter(({ at }) => !hrefs.has(at)).map(({ image }) => image.href))].join(", ") })]
+          : []),
+      ];
       if (kept.length === 0) {
-        announce(t("draw.embed.changed"));
+        announce(left.join(" "));
         return;
       }
       const arranged = embedOps(
         now,
         kept.map(({ image }) => image),
-        kept.map(({ at }) => placed[at]!.href),
+        kept.map(({ at }) => hrefs.get(at)!),
         ctx.newIds(),
       );
       if (ctx.arrange("draw.action.embed", arranged) !== null) {
-        if (kept.length < linked.length) announce(t("draw.embed.changed"));
+        if (left.length > 0) announce(left.join(" "));
         else announce(t(linked.length === 1 ? "draw.embed.one" : "draw.embed.other", { count: linked.length }));
       }
     } finally {
@@ -298,14 +308,13 @@ export function installVaultImages(ctx: EditorContext): void {
       if (!(mod && !field && (key === "z" || key === "g" || (key === "y" && !event.shiftKey)))) return;
     }
     // Ogni altro campo in cui si scrive (le opzioni dello strumento, la ricerca,
-    // «Altro») tiene i suoi tasti: passano solo Esc, Alt+F10 e Ctrl+/ per
-    // cercare fra i comandi. La casella che scrive sul foglio si chiude da sé
+    // «Altro») tiene i suoi tasti: passano solo Esc, Alt+F10 e i tasti che
+    // cercano fra i comandi (`searchKeys`). La casella che scrive sul foglio si chiude da sé
     // su una scorciatoia dell'app, e quel tasto passa.
     if (isWritingField(event.target) && event.target instanceof Node && root.contains(event.target)) {
       const escape = event.key === "Escape";
       const arrange = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F10";
-      const search = (event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "/" || (event.code === "Slash" && !event.shiftKey));
-      if (!escape && !arrange && !search) return;
+      if (!escape && !arrange && !searchKeys(event, ctx.completoMotore?.()?.conMotore?.() === true)) return;
     }
     const onSurface = event.target === surface;
     const inTree = event.target instanceof Node && tree.element.contains(event.target);
@@ -646,10 +655,22 @@ export function linkedImages(model: DocumentModel, units: readonly Unit[]): Link
   });
 }
 
+/// I tasti che cercano fra i comandi, validi anche da un campo in cui si scrive:
+/// Ctrl+/, e col motore del Disegno completo Ctrl+Maiusc+/ per posizione, come in
+/// VectorCraft.
+export function searchKeys(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">, conMotore: boolean): boolean {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
+  if (conMotore) return event.code === "Slash" && event.shiftKey;
+  return event.key === "/" || (event.code === "Slash" && !event.shiftKey);
+}
+
 /// Le immagini di `linked` che nel modello di adesso portano ancora allo stesso file, ognuna col suo posto in `linked`.
-export function stillLinked(model: DocumentModel, linked: readonly LinkedImage[], unitOf: (key: string) => Unit | null): { readonly at: number; readonly image: LinkedImage }[] {
+/// Un'immagine senza id si riconosce dal suo posto nel disegno: se il disegno è cambiato
+/// (`moved`) lì può esserci una sua gemella, quindi non si tiene.
+export function stillLinked(model: DocumentModel, linked: readonly LinkedImage[], unitOf: (key: string) => Unit | null, moved: boolean): { readonly at: number; readonly image: LinkedImage }[] {
   const kept: { readonly at: number; readonly image: LinkedImage }[] = [];
   linked.forEach((image, at) => {
+    if (moved && image.unit.key.startsWith("@")) return;
     const unit = unitOf(image.unit.key);
     if (unit === null || unit.role !== "image") return;
     if (hrefOf(nodeOf(model, unit))?.trim() !== image.href) return;

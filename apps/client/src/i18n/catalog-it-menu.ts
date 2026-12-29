@@ -427,6 +427,7 @@ export const IT_MENU = {
   "errors.transfer.too_large": "supera i 64 MiB che si importano in una volta: copialo nella cartella del vault dal computer",
   "errors.document.no_external": "L'apertura esterna non è disponibile qui",
   "errors.document.no_editor": "L'editor del documento non è disponibile per inserire l'allegato",
+  "errors.document.not_writable": "La nota ora non si può modificare",
   "errors.document.editor_closed": "L'editor del documento si è chiuso",
   "errors.css.too_large": "Il CSS supera il limite di 64 KiB",
   "css.violation.syntax": "riga {line}, colonna {column}: il CSS non si legge",

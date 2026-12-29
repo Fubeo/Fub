@@ -174,4 +174,90 @@ describe("toggleRecorder", () => {
       vi.restoreAllMocks();
     }
   });
+
+  it("una nota che non prende il rimando lo fa dire al registratore", async () => {
+    const { toggleRecorder } = await import("./document-controller-modes");
+    const { bindController, deps, view } = await import("./document-controller-state");
+    const recorder = await import("../editors/media/recorder-part");
+    const mounted = vi.spyOn(recorder, "mountRecorderSurface").mockReturnValue(() => {});
+    const before = view;
+    bindController(deps, { ...view, recorderHost: () => document.body });
+    try {
+      // Una superficie che non sa scrivere rimandi: il link non entra.
+      await toggleRecorder({ surface: {}, shown: { k: "doc", doc: "Home.md" }, disposeRecorder: null } as never, "Home.md");
+      expect(() => mounted.mock.calls[0]![1].onEmbed("audio/a.webm")).toThrow();
+    } finally {
+      bindController(deps, before);
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("i file trascinati in una nota", () => {
+  /// Un riquadro finto con `Home.md`, e gli avvisi detti.
+  async function pane() {
+    const { api } = await import("../host/ipc");
+    const { mountDocumentAttachments } = await import("./document-controller-surfaces");
+    const notices = await import("../ui/notify");
+    const said: string[] = [];
+    vi.spyOn(notices, "notify").mockImplementation(((message: string) => void said.push(message)) as never);
+    const written: string[] = [];
+    vi.spyOn(api, "resourceWrite").mockImplementation((async (id: string) => {
+      written.push(id);
+      return { id, revision: "1" };
+    }) as never);
+    const editorEl = document.body.appendChild(document.createElement("div"));
+    const inserted: unknown[] = [];
+    const r = {
+      surface: { insertReferences: (references: unknown[]) => { inserted.push(...references); return true; } },
+      shown: { k: "doc", doc: "Home.md" },
+      editorEl,
+      disposeAttachments: null as (() => void) | null,
+    };
+    mountDocumentAttachments(r as never, "Home.md");
+    const drop = (files: File[]): void => {
+      const event = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: { files, types: ["Files"], getData: () => "" } });
+      editorEl.dispatchEvent(event);
+    };
+    const settle = async (): Promise<void> => { for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
+    return { r, inserted, said, written, drop, settle };
+  }
+
+  it("un collegamento web che non si legge non ferma gli altri file", async () => {
+    const { r, written, inserted, drop, settle } = await pane();
+    try {
+      const broken = new File(["x"], "sito.url");
+      Object.defineProperty(broken, "text", { value: () => Promise.reject(new Error("illeggibile")) });
+      drop([broken, new File(["1"], "uno.png")]);
+      await settle();
+      expect(written.map((id) => id.split("/").pop())).toContain("uno.png");
+      expect(inserted.length).toBeGreaterThan(0);
+    } finally {
+      r.disposeAttachments?.();
+      r.editorEl.remove();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("chiusa la nota a metà, chi resta fuori dal vault non è detto «senza collegamento»", async () => {
+    const { t } = await import("../i18n/strings");
+    const { r, said, written, drop, settle } = await pane();
+    try {
+      const first = new File(["1"], "uno.png");
+      const bytes = first.arrayBuffer.bind(first);
+      Object.defineProperty(first, "arrayBuffer", { value: () => { r.disposeAttachments?.(); return bytes(); } });
+      drop([first, new File(["2"], "due.png")]);
+      await settle();
+      expect(written).toHaveLength(1);
+      expect(said).toEqual([
+        t("document.attachments_unlinked", { names: written[0]! }),
+        t("document.attachments_skipped", { names: "due.png" }),
+      ]);
+    } finally {
+      r.disposeAttachments?.();
+      r.editorEl.remove();
+      vi.restoreAllMocks();
+    }
+  });
 });

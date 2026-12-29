@@ -146,3 +146,8 @@ manca. Il disegno non cambia neanche se, mentre si legge, viene aperto un altro
 disegno o passa alla sola lettura. Tutte le immagini incorporate insieme si
 annullano con un solo passo.
 
+Un file che si legge ma non è un'immagine lascia la sua immagine collegata:
+le altre si incorporano, e l'editor dice quale file è rimasto fuori. Se il
+disegno cambia mentre i file si leggono, si incorporano solo le immagini
+con un id che portano ancora allo stesso file.
+
