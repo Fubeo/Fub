@@ -273,6 +273,8 @@ export class RangeSurface {
     this.#to = before.to;
     if (outcome.kind === "untracked") {
       this.#stop("closed");
+      // Come sopra: ciò che non è entrato nella nota non resta a schermo.
+      this.#push({ text: this.text(), operation: null });
       return { kind: "refused" };
     }
     this.#realign(outcome.text);

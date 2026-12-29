@@ -1097,6 +1097,7 @@ mod tests {
         for (src, text, level) in [
             ("Titolo ^mio\n===\n", "Titolo", 1),
             ("Titolo ^mio\r\n---  \r\n", "Titolo", 2),
+            ("Titolo ^mio\r===\r", "Titolo", 1),
             ("Due\nrighe ^mio\n===\n", "Due righe", 1),
         ] {
             let doc = parse(src);
