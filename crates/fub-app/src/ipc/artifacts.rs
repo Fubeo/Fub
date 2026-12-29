@@ -113,24 +113,40 @@ fn artifact_header(headers: &tauri::http::HeaderMap) -> Result<ArtifactHeader, P
 
 /// Il nome proposto e i byte di un artefatto, controllati.
 fn artifact_of(
+    host: &Host,
     request: &tauri::ipc::Request<'_>,
     only: Option<(&str, &[u8])>,
 ) -> Result<(String, Vec<u8>), PluginError> {
-    let header = artifact_header(request.headers())?;
-    let bytes = resources::resource_write_body(request)?;
-    check_artifact(&header.suggested_name, &header.media_type, bytes, only)?;
-    Ok((header.suggested_name, bytes.to_vec()))
+    let body = resources::resource_write_body(request);
+    checked(host, request.headers(), body, only)
+}
+
+/// [`artifact_of`] sulle parti della richiesta. Un rifiuto esce nella lingua
+/// della shell ([`for_the_shell`]).
+fn checked(
+    host: &Host,
+    headers: &tauri::http::HeaderMap,
+    body: Result<&[u8], PluginError>,
+    only: Option<(&str, &[u8])>,
+) -> Result<(String, Vec<u8>), PluginError> {
+    let artifact = artifact_header(headers).and_then(|header| {
+        let bytes = body?;
+        check_artifact(&header.suggested_name, &header.media_type, bytes, only)?;
+        Ok((header.suggested_name, bytes.to_vec()))
+    });
+    for_the_shell(host, None, artifact)
 }
 
 #[tauri::command]
 pub(crate) async fn save_artifact(
     app: AppHandle,
     window: tauri::WebviewWindow,
+    host: State<'_, Host>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<SaveArtifactOutcome, PluginError> {
     use tauri_plugin_dialog::DialogExt;
     guard_main_shell(&window, "save artifacts")?;
-    let (suggested_name, bytes) = artifact_of(&request, None)?;
+    let (suggested_name, bytes) = artifact_of(&host, &request, None)?;
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     let dialog = app.dialog().file();
     // Il genitore della finestra di dialogo esiste solo sul desktop.
@@ -180,10 +196,11 @@ pub(crate) fn unfinished(what: &str, error: impl std::fmt::Display) -> PluginErr
 #[tauri::command]
 pub(crate) async fn print_artifact(
     window: tauri::WebviewWindow,
+    host: State<'_, Host>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<print::PrintOutcome, PluginError> {
     guard_main_shell(&window, "print artifacts")?;
-    let (suggested_name, bytes) = artifact_of(&request, Some(PDF))?;
+    let (suggested_name, bytes) = artifact_of(&host, &request, Some(PDF))?;
     tauri::async_runtime::spawn_blocking(move || print::open_for_print(&suggested_name, &bytes))
         .await
         .map_err(|error| unfinished("print", error))
@@ -254,5 +271,22 @@ mod tests {
                 "{wrong:.40}"
             );
         }
+    }
+
+    /// Sul filo un rifiuto è una frase: una chiave del catalogo non risolta
+    /// sarebbe un oggetto, e la shell mostrerebbe un errore generico.
+    #[test]
+    fn a_refused_artifact_reaches_the_shell_with_a_sentence() {
+        let config = tempfile::tempdir().unwrap();
+        let host = Host::without_watcher()
+            .with_config_dir(&Utf8PathBuf::from_path_buf(config.path().to_path_buf()).unwrap());
+        let refused = checked(&host, &headers("not json"), Ok(b""), None).unwrap_err();
+        let wire = serde_json::to_value(&refused).unwrap();
+        assert!(
+            wire["message"]
+                .as_str()
+                .is_some_and(|text| text.contains(ARTIFACT_HEADER)),
+            "{wire}"
+        );
     }
 }
