@@ -153,10 +153,13 @@ export const zoomMethods = {
 
   /// Ctrl (o Cmd) e la rotella sopra la griglia: un passo alla volta
   /// sull'anteprima, e un comando solo quando la rotella si ferma. Senza
-  /// Ctrl, o dove lo zoom non si può scrivere (la sola lettura, la scheda
-  /// della lavagna), la rotella resta di chi l'aveva.
+  /// Ctrl, o dove lo zoom non c'è (la scheda della lavagna), la rotella resta
+  /// di chi l'aveva. In sola lettura lo zoom si guarda e basta: niente
+  /// comando, e se ne va tornando in Modifica (`setReadOnly`).
   _wheelZoom(this: GridEngine, event: WheelEvent): void {
-    if (!(event.ctrlKey || event.metaKey) || !this._workbook || !this.offers("view.zoom")) return;
+    if (!(event.ctrlKey || event.metaKey) || !this._workbook) return;
+    const looking = this._readOnly && this._serves("view.zoom");
+    if (!looking && !this.offers("view.zoom")) return;
     event.preventDefault();
     const zoom = this._zoom;
     const coarse = event.deltaMode !== 0 || Math.abs(event.deltaY) >= WHEEL_STEP;
@@ -170,7 +173,7 @@ export const zoomMethods = {
     if (coarse && event.deltaY === 0) return;
     this._stopZoomGesture();
     this._drawZoom(clampZoom(Math.round(from) + (down ? -ZOOM_STEP : ZOOM_STEP)));
-    zoom.wheel = setTimeout(() => this.commitZoom(), ZOOM_QUIET_MS);
+    if (!looking) zoom.wheel = setTimeout(() => this.commitZoom(), ZOOM_QUIET_MS);
   },
 
   /// Dà un comando di zoom e tiene l'anteprima finché la griglia non ha

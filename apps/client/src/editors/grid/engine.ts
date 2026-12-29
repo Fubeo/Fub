@@ -879,6 +879,10 @@ export class GridEngine {
     return () => this._pendingWatchers.delete(listener);
   }
 
+  /// Se c'è del testo battuto e non ancora scritto, in una cella o in una
+  /// casella: Annulla lo toglie anche quando la cartella non ha passi.
+  hasPending(): boolean { return !this._destroyed && this._pendingNow(); }
+
   _pendingNow(): boolean {
     const editing = this._editing;
     return this.holding() || (editing !== null && editing.draft !== editing.original) || this._objectDraft() !== null;
@@ -963,6 +967,8 @@ export class GridEngine {
     const changed = readOnly !== this._readOnly;
     this._readOnly = readOnly;
     this._readOnlyNotice = readOnly ? notice : null;
+    // Lo zoom della Visualizzazione era solo da guardare: si torna a quello del file.
+    if (changed && !readOnly) this.previewZoom(null);
     // Una cella bloccata resta bloccata anche tornando in Modifica.
     const locked = !readOnly && this._workbook ? Boolean(this._workbookCell(this._active())?.bytes?.lock) : false;
     this._formulaEditor.setReadOnly(readOnly || locked);

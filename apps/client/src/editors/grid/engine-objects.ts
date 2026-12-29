@@ -182,6 +182,7 @@ export const objectsMethods = {
         return true;
       case "Delete":
       case "Backspace":
+        if (this._readOnly) this._noticeReadOnly();
         if (kind && this.commandable()) {
           this._selectObject(null);
           this.command("object.delete", JSON.stringify({ kind, id: object.id }));
@@ -196,6 +197,7 @@ export const objectsMethods = {
       case "ArrowLeft":
       case "ArrowRight": {
         const rect = this._objectRect(object);
+        if (this._readOnly) this._noticeReadOnly();
         if (!kind || !rect || !this.commandable()) return true;
         const step = (event.shiftKey ? 10 : 1) * WORKBOOK_SCALE * this._frame.zoom;
         const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;

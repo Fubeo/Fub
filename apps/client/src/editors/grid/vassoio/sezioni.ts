@@ -684,7 +684,12 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       return ctx.view();
     },
     left: [
-      command({ id: "undo", name: t("undo"), key: "Ctrl Z", icon: "undo" }, "edit.undo"),
+      {
+        ...command({ id: "undo", name: t("undo"), key: "Ctrl Z", icon: "undo" }, "edit.undo"),
+        // Annulla toglie anche ciò che si è battuto nella cella aperta
+        // (`_closesFirst`): si può pure quando la cartella non ha passi.
+        off: () => ((engine.writable?.() ?? true) && engine.hasPending?.() ? false : off("edit.undo")()),
+      },
       command({ id: "redo", name: t("redo"), key: "Ctrl Y", icon: "redo" }, "edit.redo"),
     ],
     sections: [

@@ -79,6 +79,10 @@ sha256 = "sha256:085e72fb474354497d61349483ca86523306c410628ee82c340642ebf2b8653
 path = "patches/0020-formati-numerici-negli-stili-di-tabella.patch"
 sha256 = "sha256:b0e4410dabe4132b499d7ce4d8798375c083643bd20d79cb6200dce14f3c6abd"
 
+[[patch]]
+path = "patches/0021-calcolo-manuale-e-struttura.patch"
+sha256 = "sha256:b31fdc9612ca5ffe91ad093143b264a94f3fec3040bd377db3aff98af20f2d45"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -106,7 +110,7 @@ upstream = "sha256:5aff054a446cc7b0dba8801d8d440e21825e275320218a7f2411b66cdfdc3
 [[file]]
 path = "crates/calc/src/recalc.rs"
 upstream = "sha256:dac9126e87a5e28dc9af100b8672324a41c965683adb41704bef7e7db6cccc85"
-result = "sha256:06cf6596f8e5dcee1039fde1c87336ba20185491da068744e886d1c3914738a6"
+result = "sha256:c02641f5d84f5d2d807ca3886e26d762d8174a2609b0098efb98579dde3da5c7"
 
 [[file]]
 path = "crates/calc/src/tests.rs"
@@ -264,6 +268,7 @@ upstream = "sha256:d2dd3f0e7ab4a61db110ef07b7c40c8242916606f3739a3eab241d22a7880
 [[file]]
 path = "crates/engine/src/cmd/mod.rs"
 upstream = "sha256:8041953c95a29f05e9166364c2fb5f143518fe4852adc5ac2b5b88bbe3889bf4"
+result = "sha256:68d6d50c77fec55f9caec2648fd41c032a9654311a4794ca423cf3bfd0ab037c"
 
 [[file]]
 path = "crates/engine/src/cmd/pivot.rs"
@@ -361,7 +366,7 @@ upstream = "sha256:cef99c655829725036d15191d6a1d7099ee7a2e5905311e6a6820e3269d17
 [[file]]
 path = "crates/engine/src/tests.rs"
 upstream = "sha256:27dc31170fa41f0280740741bf62f3d6c0d0284bc398b897fef895c1c69e0757"
-result = "sha256:0df7b06b20f406896db7f92d171bab0811caa1e2003b952620697870ed5667f5"
+result = "sha256:2d617746a024e1962864f41f742b8acd46f464eacd85cd38053f9d3275ec8a73"
 
 [[file]]
 path = "crates/engine/tests/autofit_filter_buttons.rs"

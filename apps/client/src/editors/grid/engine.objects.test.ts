@@ -13,6 +13,13 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+/// Gli avvisi che passano.
+const said: string[] = [];
+vi.mock("../../ui/notify", async (original) => ({
+  ...(await original<typeof import("../../ui/notify")>()),
+  notify: (message: string) => { said.push(message); },
+}));
+
 describe("GridEngine con una cartella di Excel", () => {
   // Quanto basta perché i tre oggetti (colonna J, righe 2-10) si vedano. Ogni
   // disegno rifà tutte le celle visibili, e in happy-dom una cella costa: con
@@ -78,6 +85,24 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
     expect(host.querySelector(".grid-object")).toBeNull();
   });
+
+  it.each([["Delete", {}], ["ArrowRight", { shiftKey: true }], ["Enter", {}], ["F2", {}]])(
+    "in sola lettura %s su un oggetto non cambia niente e dice perché", async (name, init) => {
+      const grid = workbookHost();
+      const { engine, viewport } = await workbookMounted(grid);
+      await widened(viewport);
+      const key = (given: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...given }));
+      engine.setReadOnly(true, "Il foglio è in Visualizzazione");
+      key({ key: "5", code: "Digit5", ctrlKey: true, altKey: true });
+      key({ key: "Tab" });
+      expect(engine.selectedObject()?.kind).toBe("shape");
+      said.length = 0;
+      key({ key: name, ...init });
+      await settle();
+      expect(said).toEqual(["Il foglio è in Visualizzazione"]);
+      expect(grid.given).toEqual([]);
+      engine.destroy();
+    });
 
   it("seleziona gli oggetti dalla tastiera, li sposta e li cancella con i comandi", async () => {
     const grid = workbookHost();

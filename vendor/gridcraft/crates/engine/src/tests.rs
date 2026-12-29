@@ -2663,6 +2663,41 @@ fn structural_edits_move_spills_with_their_formula() {
 }
 
 #[test]
+fn structural_edits_in_manual_mode_keep_the_values_shown() {
+    let mut s = s();
+    s.execute("cell.set", json!({"cell": "A1", "input": "10"})).unwrap();
+    s.execute("cell.set", json!({"cell": "B1", "input": "=A1*2"})).unwrap();
+    s.execute("cell.set", json!({"cell": "D1", "input": "=SEQUENCE(A1/5)"})).unwrap();
+    s.execute("formulas.calculationOptions", json!({"mode": "manual"})).unwrap();
+    s.execute("cell.set", json!({"cell": "A1", "input": "15"})).unwrap();
+    s.execute("home.insertRows", json!({"rows": "1:1"})).unwrap();
+    assert_eq!(v(&s, "B2"), Value::Number(20.0), "nothing recalculates by itself");
+    assert_eq!((v(&s, "D2"), v(&s, "D3"), v(&s, "D4")), (Value::Number(1.0), Value::Number(2.0), Value::Empty), "a spill moves with its formula");
+    // A formula typed afterwards is still evaluated, and Calculate Now brings the rest up to date.
+    s.execute("cell.set", json!({"cell": "C2", "input": "=A2"})).unwrap();
+    assert_eq!((v(&s, "C2"), v(&s, "B2")), (Value::Number(15.0), Value::Number(20.0)));
+    s.execute("formulas.calculateNow", json!({})).unwrap();
+    assert_eq!((v(&s, "B2"), v(&s, "D4")), (Value::Number(30.0), Value::Number(3.0)));
+    // Deleting the formula's row takes the values it spilled with it.
+    s.execute("home.deleteRows", json!({"rows": "2:2"})).unwrap();
+    assert_eq!((v(&s, "D2"), v(&s, "D3")), (Value::Empty, Value::Empty));
+}
+
+#[test]
+fn a_structural_edit_in_manual_mode_evaluates_the_formulas_it_writes() {
+    let mut s = s();
+    for (cell, input) in [("A1", "Costo"), ("A2", "1"), ("A3", "2"), ("C1", "=A2")] {
+        s.execute("cell.set", json!({"cell": cell, "input": input})).unwrap();
+    }
+    s.execute("insert.table", json!({"range": "A1:A3", "headers": true})).unwrap();
+    s.execute("formulas.calculationOptions", json!({"mode": "manual"})).unwrap();
+    s.execute("cell.set", json!({"cell": "A2", "input": "5"})).unwrap();
+    s.execute("table.totalRow", json!({"table": "Table1", "on": true})).unwrap();
+    s.execute("table.totalFunction", json!({"table": "Table1", "column": "Costo", "function": "sum"})).unwrap();
+    assert_eq!((v(&s, "A4"), v(&s, "C1")), (Value::Number(7.0), Value::Number(1.0)));
+}
+
+#[test]
 fn clearing_a_distant_blocker_unblocks_the_spill() {
     let mut s = s();
     s.execute("cell.set", json!({"cell": "A1", "input": "=SEQUENCE(100)"})).unwrap();

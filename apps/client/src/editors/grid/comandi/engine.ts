@@ -64,6 +64,9 @@ export interface TrayEngine {
   /// Ciò che i riquadri del vassoio chiedono in più (`vassoio/pop-*.ts`): se
   /// si sta scrivendo una cella, dov'è la cella attiva, quale foglio si vede.
   editMode?(): GridEditMode;
+  /// Se c'è del testo battuto e non ancora scritto: Annulla lo toglie anche
+  /// quando la cartella non ha passi.
+  hasPending?(): boolean;
   activeCellBox?(): { left: number; top: number; right: number; bottom: number } | null;
   activeSheetId?(): string | null;
 }
