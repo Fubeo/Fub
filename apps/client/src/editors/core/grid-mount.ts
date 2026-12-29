@@ -226,6 +226,14 @@ export function mountGrid(
     },
     () => {},
   );
+  // «Annulla» del vassoio si accende col testo battuto, e si rispegne: basta
+  // rileggerlo quando cambia l'uno o l'altro, non a ogni tasto.
+  let typed = false;
+  const unwatchTyped = engine.watchPending((pending) => {
+    if (pending === typed) return;
+    typed = pending;
+    tray?.schedule();
+  });
   // Sopra la barra della formula il vassoio della cornice (`grid/vassoio/`),
   // con le finestre del foglio. Tace da sé, con la riga `.of-say` della sua
   // barra: la riga del gufo qui sotto non serve.
@@ -448,6 +456,7 @@ export function mountGrid(
       statusListeners.clear();
       looks.disconnect();
       reading.disconnect();
+      unwatchTyped();
       tray?.destroy();
       tray = null;
       palette?.destroy();

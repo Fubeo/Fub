@@ -475,6 +475,21 @@ describe("il vassoio montato", () => {
     ]);
   });
 
+  it("Annulla si accende col testo battuto in una cella, anche su una cartella senza passi", () => {
+    f.commands = f.commands.map((command) => (command.id === "edit.undo" ? { ...command, enabled: false } : command));
+    let typed = false;
+    (f.engine as { hasPending?: () => boolean }).hasPending = () => typed;
+    tray = mountTray(f.engine);
+    const off = () => button("undo").matches(":disabled, [aria-disabled='true']");
+    expect(off()).toBe(true);
+    typed = true;
+    tray.refresh();
+    expect(off()).toBe(false);
+    f.writable = false;
+    tray.refresh();
+    expect(off()).toBe(true);
+  });
+
   it("smontato non lascia niente: né l'elemento né gli ascolti", () => {
     tray = mountTray(f.engine);
     const el = tray.element;

@@ -34,7 +34,8 @@ La banda di stato dice il modo della cella: «Pronto», «Inserisci», «Modific
 e «Punta» mentre si sceglie un riferimento dentro una formula, con le frecce o
 col puntatore. La riga dei suggerimenti, col fuoco nel foglio, dice i tasti
 che il foglio esegue in quel momento, come `xlsxHints` del simulatore: in
-Visualizzazione Ctrl+F e Ctrl+rotella; a cella chiusa F2, «=», Alt+= e
+Visualizzazione Ctrl+F e Ctrl+rotella, che lì ingrandisce soltanto ciò che si
+vede, fino al ritorno in Modifica; a cella chiusa F2, «=», Alt+= e
 Ctrl+F; nella cella aperta Invio, Tab ed Esc; in una formula F4, Invio ed Esc
 (`apps/client/src/editors/grid/suggerimenti.ts`). Si aggiornano al cambio di
 modo, all'apertura e chiusura della cella e quando il testo comincia o smette
@@ -169,7 +170,7 @@ griglia sulla selezione nuova. Un riferimento che la cartella non conosce si
 dice sotto la casella, e il fuoco resta lì per correggerlo; Esc rimette il nome
 della cella attiva e torna alla griglia senza cambiare niente
 (`apps/client/src/editors/grid/name-box.ts`). La larghezza della casella resta
-quella del nome della cella (4.25rem): il testo lungo scorre dentro mentre si
+quella del nome della cella (62 pixel): il testo lungo scorre dentro mentre si
 scrive, e la formula accanto non perde spazio nelle finestre strette.
 
 Casella e finestra dicono anche **perché** un riferimento non porta a una
@@ -218,7 +219,9 @@ Le formule si ricalcolano come in Excel, con il motore di GridCraft
   versati nelle altre celle, che seguono la loro formula; se cambia una
   cella che la formula legge, dopo un comando la formula dà il suo errore;
 - **con il calcolo manuale** della cartella niente si ricalcola, come in
-  Excel: le formule toccate restano segnate.
+  Excel: le formule toccate restano segnate. Vale anche per una riga
+  inserita, un ordinamento o un foglio nuovo: si calcolano soltanto le formule
+  che quel comando scrive, e «Calcola ora» aggiorna il resto.
 
 Il ricalcolo si fa alla conferma della cella, mai a ogni tasto: su un foglio
 di 10.000 celle con 1.000 formule in catena costa circa 3–8 ms, e il
@@ -231,9 +234,10 @@ Limiti, coordinate e invalidazione sono normati in [ABI e
 WIT](../reference/abi-and-wit.md).
 
 Il salvataggio automatico scrive le celle confermate e lascia aperta, col
-fuoco, la cella in cui si sta scrivendo: la sua bozza entra soltanto nella
-copia di recupero, e si scrive quando la si conferma (o quando si chiude il
-foglio). Una formula entra anche in una cartella che l'innesto ha segnato da
+fuoco, la cella in cui si sta scrivendo: si scrive quando la si conferma (o
+quando si chiude il foglio). Fino ad allora un valore entra nella copia di
+recupero; una formula, o una cella battuta dopo un comando, no: la copia tiene
+ciò che era già confermato. Una formula entra anche in una cartella che l'innesto ha segnato da
 ricalcolare all'apertura (`fullCalcOnLoad`): la riscrittura tiene il segno.
 
 Scrivendo una formula, nella cella o nella barra, compare un elenco delle
@@ -280,7 +284,7 @@ aperte, senza riaprire il foglio. **Segno della copia nei fogli di calcolo**
 tratteggio» o «Solo il battito»; il taglio resta un tratteggio fitto.
 **Velocità della selezione nei fogli di calcolo**
 (`editor.grid.selection-speed`): «Svelta», «Come di norma» (di norma),
-«Morbida» o «A scatti», coi tasti, coi comandi e col puntatore. Col moto
+«Morbida» o «A scatti», coi tasti, col puntatore e coi riempimenti. Col moto
 ridotto la selezione si ferma subito con ogni scelta.
 
 ## Il filtro della colonna

@@ -961,6 +961,18 @@ describe("la cella lasciata aperta dietro la formula si chiude come se la rispos
     expect(cells()).toEqual(["s1!B4==1+1", "s1!B5=5", "s1!A2=7"]);
   });
 
+  it("un tocco dietro due formule: anche la seconda si prova prima di entrare", async () => {
+    const { engine, formula, write, click, ok, no, cells } = await waiting();
+    formula();
+    write("=(1");
+    click(1, 0, touch);
+    await ok();
+    expect(cells()).toEqual(["s1!B4==1+1"]);
+    await no();
+    expect(cells()).toEqual(["s1!B4==1+1"]);
+    expect(engine.editingDraft()).toBe("=(1");
+  });
+
   it("un tocco lungo", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const { cell, viewport, formula, write, press, ok, cells, engine } = await waiting();

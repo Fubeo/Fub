@@ -41,7 +41,7 @@ const CANCELS: Readonly<Record<string, (engine: Engine) => unknown>> = {
 /// Non toccano la cella attiva, o dicono soltanto ciò che si vede adesso.
 const INDIFFERENT = [
   // Chi salva: aspettano o tengono il testo premuto, non lo scrivono altrove.
-  "commitPending", "refusal", "inFlight", "writesLanded", "writesMark", "holding", "watchPending", "pendingText", "getDoc", "syncDoc",
+  "commitPending", "refusal", "inFlight", "writesLanded", "writesMark", "holding", "watchPending", "hasPending", "pendingText", "getDoc", "syncDoc",
   // Chi porta via il foglio: leggono il testo rimasto fuori e ascoltano i
   // rifiuti. Ciò che un salto tiene lo dà `commitPending`, che lo aspetta.
   "openText", "watchRefused",

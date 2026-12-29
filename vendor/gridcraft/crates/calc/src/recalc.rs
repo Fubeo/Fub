@@ -1128,6 +1128,35 @@ impl Calc {
         self.run(wb, all, Some(kept));
     }
 
+    /// Updates the graph after a structural edit of a workbook in manual calculation mode: the
+    /// formulas keep the values they show, as in Excel, and only those written by the edit
+    /// (`changed`, or without a value yet) are evaluated.
+    pub fn structure_changed(&mut self, wb: &mut Workbook, changed: &[Key]) {
+        self.rebuild(wb);
+        for i in 0..wb.sheets.len() {
+            // Spills go with their formula: one that is gone takes its values away.
+            let orphans: Vec<CellRef> = wb.sheet(i).map_or_else(Vec::new, |sh| {
+                sh.spill_ranges.keys().copied().filter(|&a| !self.graph.nodes.contains_key(&(i, a))).collect()
+            });
+            if orphans.is_empty() {
+                continue;
+            }
+            if let Some(sh) = wb.sheet_mut(i) {
+                for anchor in orphans {
+                    if let Some(r) = sh.spill_ranges.remove(&anchor) {
+                        sh.spill.retain(|c, _| !r.contains(*c));
+                    }
+                }
+            }
+        }
+        let fresh = |k: &Key| wb.sheet(k.0).and_then(|s| s.cell(k.1)).is_some_and(|c| c.value == Value::Empty);
+        let mut own: Vec<Key> = self.graph.nodes.keys().copied().filter(fresh).collect();
+        own.extend(changed.iter().copied().filter(|k| self.graph.nodes.contains_key(k)));
+        own.sort_unstable();
+        own.dedup();
+        self.run(wb, own, None);
+    }
+
     /// Updates the graph for cells whose content changed and recalculates what depends on them.
     pub fn cells_changed(&mut self, wb: &mut Workbook, changed: &[Key]) {
         let mut cleared: Vec<(usize, RangeRef)> = Vec::new();
