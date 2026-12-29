@@ -1193,7 +1193,12 @@ impl Scritte {
         if !cambia {
             return Ok((Vec::new(), None));
         }
-        let restano = ricette.voci.iter().filter(|v| !cade(v)).count();
+        // Una fuori dai blocchi resta nel file anche se il suo oggetto se ne va.
+        let restano = ricette
+            .voci
+            .iter()
+            .filter(|v| v.blocco.is_none() || !cade(v))
+            .count();
         if !self.nuove.is_empty() && restano + self.nuove.len() > MAX_RICETTE {
             return Err(TroppeRicette);
         }
@@ -1310,6 +1315,10 @@ mod prove {
         // Una che cade lascia il posto a una nuova.
         scritte.via.insert("o1".into());
         assert!(scritte.operazioni(&ricette).is_ok());
+        // Non se sta fuori dai blocchi: il gesto non la toglie dal file.
+        let mut fuori = ricette;
+        fuori.voci[0].blocco = None;
+        assert!(scritte.operazioni(&fuori).is_err());
     }
 
     /// Ogni costrutto compare una volta sola e i tre esiti ci sono.

@@ -7,7 +7,7 @@ import type { Role } from "../../scene/analysis";
 import type { SwatchFacts } from "../../scene/classify";
 import type { Bounds } from "../../scene/geometry";
 import type { Matrix } from "../../scene/matrix";
-import { DEFS_ID } from "../../scene/ids";
+import { isDefsId } from "../../scene/ids";
 import { pathOf, type DocumentModel, type ElementPart, type LeafNode } from "../../scene/model";
 import { ROOT, type Op } from "../../scene/ops";
 import type { Elem } from "../../scene/serialize";
@@ -634,4 +634,4 @@ export function textRich(node: ElementPart): Rich | null {
 }
 
 /// Vero se `op` crea la `defs` della radice, quella di FubDraw, in testa.
-export const isDefsAdd = (op: Op): boolean => op.op === "add" && "elem" in op && op.parent === ROOT && op.elem.tag === "defs" && op.elem.attrs.id === DEFS_ID;
+export const isDefsAdd = (op: Op): boolean => op.op === "add" && "elem" in op && op.parent === ROOT && op.elem.tag === "defs" && isDefsId(String(op.elem.attrs.id));

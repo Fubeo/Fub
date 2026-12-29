@@ -681,6 +681,9 @@ function cssStep(name: string, args: readonly string[]): Matrix | null {
 // La cascata.
 // ---------------------------------------------------------------------------
 
+/// Le proprietà che spostano un elemento.
+const MOVES: readonly string[] = ["transform", "transform-origin", "transform-box", "translate", "rotate", "scale"];
+
 /// Ciò che vince fra le dichiarazioni di una proprietà su un elemento: il
 /// valore scritto, `null` se nessuno lo scrive, `"unset"` per una variabile
 /// che non c'è; da dove viene; e i dubbi che lo precedono.
@@ -935,13 +938,13 @@ export class Cascade {
   }
 
   /// `text` coi `var()` sostituiti, fuori dal calcolo di un valore: `null` se
-  /// una variabile manca; e se una è nel dubbio.
-  private settled(node: CascadeNode, text: string): { readonly text: string | null; readonly unsure: boolean } {
+  /// una variabile manca; e le chiavi di quelle nel dubbio.
+  private settled(node: CascadeNode, text: string): { readonly text: string | null; readonly unsure: readonly string[] } {
     const outer = this.leaning;
     this.leaning = [];
     try {
       const out = this.substitute(node, text);
-      return { text: out, unsure: this.leaning.length > 0 };
+      return { text: out, unsure: this.leaning.map((each) => each.key) };
     } finally {
       this.leaning = outer;
     }
@@ -1038,11 +1041,13 @@ export class Cascade {
       }
     }
     if (written !== null && /\d(?:r?em|ex|ch|cap|ic|r?lh)\b/i.test(written)) {
-      const size = this.lean(this.value(node, "font-size"));
-      const root = /rem\b/i.test(written) ? this.lean(this.value(this.root, "font-size")) : MISSING;
+      // Si guarda solo la dimensione che serve: `rem` e `rlh` partono dalla
+      // radice, le altre unità dall'elemento.
+      const size = /\d(?:em|ex|ch|cap|ic|lh)\b/i.test(written) ? this.lean(this.value(node, "font-size")) : null;
+      const root = /\dr(?:em|lh)\b/i.test(written) ? this.lean(this.value(this.root, "font-size")) : null;
       let unknown = false;
       written = written.replace(/([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(r?em|ex|ch|cap|ic|r?lh)\b/gi, (whole, n: string, unit: string) => {
-        const base = unit.toLowerCase() === "em" ? size.number : unit.toLowerCase() === "rem" ? root.number : null;
+        const base = unit.toLowerCase() === "em" ? size!.number : unit.toLowerCase() === "rem" ? root!.number : null;
         if (base === null) {
           unknown = true;
           return whole;
@@ -1050,7 +1055,8 @@ export class Cascade {
         return `${formatNumber(Number(n) * base, PLACES)}px`;
       });
       if (unknown) {
-        suffix += `|fs=${size.key}`;
+        if (size !== null) suffix += `|fs=${size.key}`;
+        if (root !== null) suffix += `|rs=${root.key}`;
         written = null;
       }
     }
@@ -1142,9 +1148,10 @@ export class Cascade {
   // -------------------------------------------------------------------------
 
   /// La trasformazione di `node`, da sola: la matrice, o `null` se non si sa
-  /// calcolare, e come è scritta.
-  own(node: CascadeNode): { readonly m: Matrix | null; readonly text: string; readonly css: boolean } {
-    if (!isSvg(node)) return { m: IDENTITY, text: "", css: false };
+  /// calcolare; se la dà il CSS; e una chiave che dice da che cosa dipende,
+  /// per confrontare due trasformazioni che non si sanno calcolare.
+  own(node: CascadeNode): { readonly m: Matrix | null; readonly key: string; readonly css: boolean } {
+    if (!isSvg(node)) return { m: IDENTITY, key: "", css: false };
     const won = this.won(node, "transform");
     let m: Matrix | null = IDENTITY;
     let text = won.text ?? "";
@@ -1152,10 +1159,10 @@ export class Cascade {
     if (won.marks.length > 0) m = null;
     else if (won.from === "attr") m = svgTransform(text) ?? IDENTITY;
     else if (css) {
-      const settled = hasVar(text) ? this.settled(node, text) : { text, unsure: false };
+      const settled = hasVar(text) ? this.settled(node, text) : { text, unsure: [] };
       text = settled.text ?? "none";
       const keyword = text.trim().toLowerCase();
-      m = settled.unsure ? null : keyword === "initial" || keyword === "unset" || keyword === "revert" ? IDENTITY : keyword === "inherit" || keyword === "revert-layer" ? null : cssTransform(text);
+      m = settled.unsure.length > 0 ? null : keyword === "initial" || keyword === "unset" || keyword === "revert" ? IDENTITY : keyword === "inherit" || keyword === "revert-layer" ? null : cssTransform(text);
     }
     // Un'origine in misure assolute sposta il punto fermo della
     // trasformazione; una che dipende dal riquadro, o un riquadro che non è
@@ -1175,7 +1182,21 @@ export class Cascade {
       const window = this.window(node);
       m = window === null ? null : compose(m, window.m);
     }
-    return { m, text, css };
+    return { m, key: m === null ? this.moves(node) : "", css };
+  }
+
+  /// Tutto ciò che decide la trasformazione di `node`, com'è scritto, coi
+  /// dubbi che lo precedono: due elementi con la stessa chiave si muovono
+  /// allo stesso modo anche dove il disegno si guarda in un altro modo.
+  private moves(node: CascadeNode): string {
+    let key = "";
+    for (const name of MOVES) {
+      const won = this.won(node, name);
+      if (won.text === null && won.marks.length === 0) continue;
+      const settled = won.text !== null && hasVar(won.text) ? this.settled(node, won.text) : { text: won.text, unsure: [] };
+      key += `|${name}=${won.marks.join(",")};${settled.unsure.join(",")}>${settled.text === null ? "" : normal(settled.text)}`;
+    }
+    return key;
   }
 
   /// Il punto fermo della trasformazione di `node`, da un foglio, da `style`
@@ -1301,7 +1322,7 @@ export class Cascade {
       const at = chain[k]!;
       const parent = at.parent === null ? { m: IDENTITY, sym: "" } : this.worlds.get(at.parent)!;
       const own = this.own(at);
-      out = own.m !== null ? { m: compose(parent.m, own.m), sym: parent.sym } : { m: IDENTITY, sym: `${parent.sym}|${parent.m.map(canonical).join(" ")}*${this.identity(at)}:${normal(own.text)}` };
+      out = own.m !== null ? { m: compose(parent.m, own.m), sym: parent.sym } : { m: IDENTITY, sym: `${parent.sym}|${parent.m.map(canonical).join(" ")}*${this.identity(at)}:${own.key}` };
       this.worlds.set(at, out);
     }
     return out;

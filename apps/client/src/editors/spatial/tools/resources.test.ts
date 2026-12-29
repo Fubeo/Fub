@@ -47,6 +47,15 @@ describe("dove stanno le risorse", () => {
       prelude: [{ op: "add", parent: "#root", pos: { first: true }, elem: { tag: "defs", attrs: { id: "fub-defs" } } }],
     });
   });
+
+  it("se l'id è già di un altro elemento, la defs nuova ha il primo libero e il motore la prende", () => {
+    const opened = open(doc(`${LAYER}<rect id="fub-defs" width="1" height="1"/><g><custom><rect id="fub-defs-2"/></custom></g></g>`));
+    const { parent, prelude } = homeOf(opened.engine.model!);
+    expect(parent).toBe("fub-defs-3");
+    const resource = { op: "add", parent, pos: { last: true }, elem: { tag: "linearGradient", attrs: { id: "raaaaaaaa" } } } as const;
+    expect(opened.engine.apply({ op: "batch", ops: [...prelude, resource] }).outcome).toBe("applied");
+    expect(homeOf(opened.engine.model!)).toEqual({ parent, prelude: [] });
+  });
 });
 
 describe("chi usa le risorse", () => {

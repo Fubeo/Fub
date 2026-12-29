@@ -134,7 +134,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         .and_then(|at| attributi(testo, at))
         .map_or(Affine::IDENTITY, |(_, a)| matrice_della_radice(&a));
     let mut elementi = elementi(testo, &scena.items, base);
-    let (campioni_del_file, usi) = campioni::leggi(testo, &scena.items);
+    let (mut campioni_del_file, usi) = campioni::leggi(testo, &scena.items);
     let (copia_testo, _, profili) = copia_per_l_import(testo, &mut elementi, &scena.items);
     let senza_carta = elementi.iter().any(|e| e.motivo == Some(CARTA_FUORI));
 
@@ -203,7 +203,8 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
     mappa.leggi_il_resto(testo, &scena.items, &mut documento);
     mappa.lega_le_facce(&documento);
     mappa.lega_i_ritagli(&documento);
-    campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
+    campioni_del_file.coperti =
+        campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
     let guide = crate::guide::leggi(testo, &scena.items, base, &mappa, &tavole, &mut documento);
     perdite::classifica(&mut perdite, testo, &scena.items, &mappa);
     Ok(Copia {

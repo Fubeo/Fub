@@ -562,6 +562,47 @@ fn il_testo_su_tracciato_si_modifica() {
     si_riapre(&disegni, &dopo);
 }
 
+/// In un gruppo molto ingrandito il punto d'inizio di un testo su tracciato tiene le cifre che gli
+/// servono.
+#[test]
+fn il_punto_d_inizio_in_un_gruppo_ingrandito_non_si_arrotonda() {
+    let disegni = common::disegni_con_inter();
+    let curva = include_str!("famiglie/testo/typeOnPath-curva.svg")
+        .replace(
+            "d=\"M50 200 C150 100 250 100 350 200\"",
+            "d=\"M0.05 0.2 C0.15 0.1 0.25 0.1 0.35 0.2\"",
+        )
+        .replace("font-size=\"32\"", "font-size=\"0.032\"")
+        .replace("startOffset=\"172.17\"", "startOffset=\"0.17217\"")
+        .replace(
+            "<text id",
+            "<g id=\"ga1a1a1a1\" transform=\"scale(1000)\"><text id",
+        )
+        .replace("</text>", "</text></g>");
+    let (dopo, _) = con_inter(
+        &disegni,
+        &curva,
+        "type.pathOptions",
+        &["ok7thtlvb"],
+        json!({"start": 0.1}),
+    );
+    si_riapre(&disegni, &dopo);
+    let (mut d, _) = fub_disegno::motore::Disegno::apri_con(&disegni, &dopo).expect("si apre");
+    let letto = d
+        .comando(fub_abi::DrawingCommandRequest {
+            revision: d.revisione(),
+            id: "disegno.type.pathOptions".into(),
+            selection: vec!["ok7thtlvb".into()],
+            value: json!({}),
+            preview: false,
+        })
+        .expect("senza errore")
+        .reading
+        .expect("la lettura");
+    let start = letto["start"].as_f64().expect("start");
+    assert!((start - 0.1).abs() < 1e-3, "{start}: {dopo}");
+}
+
 /// Un testo su tracciato che un altro editor scrive con più del suo `textPath` (un pezzo con un
 /// aspetto suo, uno `startOffset` in percento) resta da spostare e basta: il motore lo approssima.
 /// (Uno con attributi che la scena non conosce, come `side`, non è nemmeno un oggetto: resta com'è.)

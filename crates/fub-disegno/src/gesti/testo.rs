@@ -367,7 +367,7 @@ pub(super) fn sul_tracciato(
 ) -> (Value, Value) {
     let d = path.transformed(t.xf);
     (
-        crate::differenza::figlio_sul_tracciato(t, &d, start, id),
+        crate::differenza::figlio_sul_tracciato(t, &d, start, id, decimali),
         json!({ "tag": "path", "attrs": { "id": id, "fub:role": "private", "d": crate::differenza::scrivi_d(&d, decimali) } }),
     )
 }

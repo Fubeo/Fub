@@ -151,7 +151,7 @@ fn un_oggetto_messo_in_un_gruppo_con_la_ricetta_non_si_sdoppia() {
         json!({"id": gruppo, "knockout": "on", "blend": "Multiply"}),
     );
     let con_ricetta = applica(&svg, &un_passo(&esito)).expect("si applica");
-    assert!(con_ricetta.contains("fub:"), "{con_ricetta}");
+    assert!(con_ricetta.contains("vectorcraft:recipe"), "{con_ricetta}");
     let mut d = apri(&ds, &con_ricetta);
     let (chi, dove) = (nodo(&mut d, "oc3c3c3c3"), nodo(&mut d, "g7g7g7g7g"));
     let esito = comando(
@@ -210,6 +210,64 @@ fn un_campione_col_titolo_cambia_colore_e_chi_lo_usa_lo_segue() {
     assert_eq!(dopo.matches("url(#r1a1a1a1a) #d55e00").count(), 2, "{dopo}");
 }
 
+/// La copia di un testo tiene l'opacità e il campione del suo colore.
+#[test]
+fn la_copia_di_un_testo_tiene_opacita_e_campione() {
+    let testo = |attributi: &str| {
+        foglio(
+            DIRITTO,
+            &format!(
+                r##"<defs id="fub-defs"><linearGradient id="r1a1a1a1a" fub:role="swatch" fub:name="Blu" gradientUnits="userSpaceOnUse"><stop stop-color="#0072b2"/></linearGradient></defs>
+<text id="oa1a1a1a1" x="50" y="100" font-family="Inter" font-size="60" {attributi}><tspan x="50" dy="0">Ciao</tspan></text>{RETTANGOLO}"##
+            ),
+        )
+    };
+    for (attributi, tenuto) in [
+        (
+            r##"fill="url(#r1a1a1a1a) #0072b2""##,
+            "url(#r1a1a1a1a) #0072b2",
+        ),
+        (r##"fill="#ff0000" opacity="0.4""##, r#"opacity="0.4""#),
+    ] {
+        let svg = testo(attributi);
+        assert!(svg.contains(tenuto));
+        let esito = trascina_una_copia(&svg, "oa1a1a1a1");
+        assert_eq!(esito.refused, None, "{attributi}");
+        let dopo = applica(&svg, &un_passo(&esito)).expect("si applica");
+        assert_eq!(dopo.matches("Ciao").count(), 2, "{dopo}");
+        assert!(dopo.matches(tenuto).count() >= 2, "{tenuto}: {dopo}");
+        apri(&motore(), &dopo);
+    }
+    // Una fusione lo scrittore non la dice: la copia non la perde in silenzio.
+    let svg = testo(r##"fill="#ff0000" style="mix-blend-mode:multiply""##);
+    assert!(trascina_una_copia(&svg, "oa1a1a1a1").refused.is_some());
+}
+
+/// Dentro un gruppo molto ingrandito la copia di un'istanza tiene le cifre che
+/// le servono, come i punti di un tracciato.
+#[test]
+fn la_copia_di_un_istanza_in_un_gruppo_ingrandito_tiene_la_misura() {
+    let svg = foglio(
+        DIRITTO,
+        r##"<defs id="fub-defs"><symbol id="r1uno1uno" overflow="visible"><title>Uno</title><rect id="osimbolo1" x="-20" y="-20" width="40" height="40" fill="#ff0000"/></symbol></defs>
+<g id="ga1a1a1a1" transform="scale(10000)"><use id="ou1u1u1u1" transform="matrix(0.00012345 0 0 0.00012345 0.0112345 0.0112345)" href="#r1uno1uno"/></g>"##,
+    );
+    let dopo = fatto(
+        &svg,
+        "edit.duplicate",
+        &["ou1u1u1u1"],
+        json!({"dx": 10, "dy": 10}),
+    );
+    let copia = dopo.split("<use").nth(2).expect("la copia");
+    let m = numeri(copia, "matrix(");
+    for (v, atteso) in m
+        .iter()
+        .zip([0.00012345, 0.0, 0.0, 0.00012345, 0.0122345, 0.0122345])
+    {
+        assert!((v - atteso).abs() * 10000.0 * 20.0 < 0.2, "{v}: {copia}");
+    }
+}
+
 /// Un pezzo di testo con un colore suo non è del campione del testo: il
 /// campione cambia, il pezzo no.
 #[test]
@@ -256,4 +314,61 @@ fn un_campione_nuovo_nasce_anche_se_fub_defs_e_preso() {
         json!({"name": "Rosa", "color": "#ff00aa"}),
     );
     assert_eq!(dopo.matches("<defs").count(), 1, "{dopo}");
+}
+
+/// Il disegno dice «fub-defs» solo in un testo: l'id è libero.
+#[test]
+fn un_testo_che_cita_fub_defs_non_prende_l_id() {
+    let svg = foglio(
+        DIRITTO,
+        r##"<text id="oa1a1a1a1" x="10" y="40" font-size="20">fub-defs</text>"##,
+    );
+    let dopo = fatto(
+        &svg,
+        "swatch.new",
+        &[],
+        json!({"name": "Blu", "color": "#0072b2"}),
+    );
+    assert!(dopo.contains(r#"<defs id="fub-defs">"#), "{dopo}");
+}
+
+const COPERTI: &str = r##"<defs id="fub-defs"><linearGradient id="r1a1a1a1a" fub:role="swatch" fub:name="Blu" gradientUnits="userSpaceOnUse"><stop stop-color="#0072b2"/></linearGradient><linearGradient id="r2b2b2b2b" fub:role="swatch" fub:name="Rosso" gradientUnits="userSpaceOnUse"><stop stop-color="#d55e00"/></linearGradient></defs><text id="oa1a1a1a1" x="10" y="40" font-size="20" fill="url(#r1a1a1a1a) #0072b2"><tspan fill="#00ff00">Verde</tspan></text><g id="gb1b1b1b1" fill="url(#r1a1a1a1a) #0072b2"><rect id="oc1c1c1c1" x="10" y="60" width="20" height="20" fill="#00ff00"/><rect id="od1d1d1d1" x="40" y="60" width="20" height="20"/></g>"##;
+
+/// Un campione scritto su un testo i cui pezzi hanno un colore loro, o su un
+/// gruppo, si toglie e si unisce: l'attributo prende il colore.
+#[test]
+fn un_campione_coperto_si_elimina_e_si_unisce() {
+    let svg = foglio(DIRITTO, COPERTI);
+    for (id, valore) in [
+        ("swatch.delete", json!({"name": "Blu"})),
+        ("swatch.merge", json!({"names": ["Rosso", "Blu"]})),
+    ] {
+        let dopo = fatto(&svg, id, &[], valore);
+        assert!(!dopo.contains("r1a1a1a1a"), "{id}: {dopo}");
+        assert_eq!(dopo.matches("#0072b2").count(), 2, "{id}: {dopo}");
+        assert_eq!(dopo.matches("#00ff00").count(), 2, "{id}: {dopo}");
+    }
+}
+
+/// Un nome nuovo cambia solo il campione; un testo bloccato non si riscrive.
+#[test]
+fn un_campione_coperto_da_un_bloccato_non_se_ne_va() {
+    let svg = foglio(DIRITTO, COPERTI);
+    let bloccato = svg.replace(
+        r#"<text id="oa1a1a1a1""#,
+        r#"<text id="oa1a1a1a1" fub:locked="true""#,
+    );
+    let ds = motore();
+    let mut d = apri(&ds, &bloccato);
+    let esito = comando(&mut d, "swatch.delete", &[], json!({"name": "Blu"}));
+    assert_eq!(esito.refused, Some(DrawingRefusal::Locked), "{esito:?}");
+    assert!(esito.ops.is_none(), "{esito:?}");
+    let dopo = fatto(
+        &bloccato,
+        "swatch.edit",
+        &[],
+        json!({"name": "Blu", "newName": "Mare"}),
+    );
+    assert!(dopo.contains(r#"fub:name="Mare""#), "{dopo}");
+    assert_eq!(dopo.matches("url(#r1a1a1a1a)").count(), 2, "{dopo}");
 }

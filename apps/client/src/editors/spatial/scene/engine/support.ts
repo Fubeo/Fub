@@ -18,7 +18,7 @@ import {
   placeWithin,
   type Resolve,
 } from "../classify";
-import { DEFS_ID, isNewId, pageId, type IdKind } from "../ids";
+import { DEFS_ID, isDefsId, isNewId, pageId, type IdKind } from "../ids";
 import { declarationsOf, parseFragment, type ContainerNode, type ElementPart, type Fragment } from "../model";
 import type { BatchOp, Op, PathTarget, Reason } from "../ops";
 import { ElemError, escapeAttribute, NamespaceScope, type OutAttr, type OutElement } from "../serialize";
@@ -226,7 +226,7 @@ export function checkNewId(
     return;
   }
   if (tag === "defs" && !inResource) {
-    if (id !== DEFS_ID) reject("invalid-elem", `una defs nuova ha l'id ${DEFS_ID}: ${JSON.stringify(id)}`);
+    if (!isDefsId(id)) reject("invalid-elem", `una defs nuova ha l'id ${DEFS_ID}, o ${DEFS_ID}-2 e seguenti: ${JSON.stringify(id)}`);
     return;
   }
   const kind: IdKind = inResource || isResource(tag, inDefs, role) ? "resource" : layer ? "layer" : (sheet ?? "object");
