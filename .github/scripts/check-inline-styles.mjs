@@ -77,18 +77,26 @@ function loadTypeScript(repoRoot) {
   }
 }
 
-/// Un attributo `style` dentro un tag, con le virgolette o senza. I valori fra
-/// virgolette degli attributi prima si saltano interi: un `>` lì dentro non
-/// chiude il tag, e uno `style=` lì dentro non è un attributo.
-const STYLED_TAG = /<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*?\sstyle\s*=/i;
+/// Un tag intero, o quello che ne resta alla fine del testo. I valori fra
+/// virgolette sono parte del tag: un `<` o un `>` lì dentro non lo apre né lo
+/// chiude.
+const TAG = /<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*/gi;
+
+/// Le posizioni dei tag con un attributo `style`, con le virgolette o senza.
+/// Uno `style=` dentro il valore di un altro attributo non lo è.
+function styledTags(text) {
+  return [...text.matchAll(TAG)]
+    .filter(([tag]) => /[\s"'/]style\s*=/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""')))
+    .map((match) => match.index);
+}
 
 /// Il markup di stile dentro una stringa: un tag `<style`, un attributo di un
-/// tag intero (`STYLED_TAG`) o un pezzo di tag con `style=` e le virgolette
+/// tag intero (`styledTags`) o un pezzo di tag con `style=` e le virgolette
 /// (`[style=…]` di un selettore non ha virgolette subito dopo, perché il valore
 /// arriva da una sostituzione o da `cssString`).
 const MARKUP = /<style[\s>/]|(?:^|[\s"'])style\s*=\s*["']/i;
 
-const hasMarkup = (text) => MARKUP.test(text) || STYLED_TAG.test(text);
+const hasMarkup = (text) => MARKUP.test(text) || styledTags(text).length > 0;
 
 function literalText(typescript, node) {
   if (typescript.isStringLiteral(node) || typescript.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -120,7 +128,8 @@ function findings(typescript, fileName, text) {
       if (hasMarkup(node.text)) add(node, "markup di stile in una stringa");
     } else if (typescript.isTemplateExpression(node)) {
       const parts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
-      if (parts.some(hasMarkup)) add(node, "markup di stile in un modello");
+      // Un tag può essere spezzato dalle sostituzioni: si guarda anche intero.
+      if (parts.some(hasMarkup) || styledTags(parts.join("x")).length > 0) add(node, "markup di stile in un modello");
     } else if (typescript.isArrayLiteralExpression(node)) {
       const [tag, attrs] = node.elements;
       if (tag && attrs && literalText(typescript, tag) !== null && typescript.isObjectLiteralExpression(attrs)) {
@@ -145,8 +154,8 @@ function pageFindings(text) {
   for (const match of withoutComments.matchAll(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi)) {
     if (!NONCE_CARRIER.test(match[0])) found.push({ line: lineOf(match.index), what: "<style> che non è il portatore del nonce" });
   }
-  for (const match of withoutComments.matchAll(new RegExp(STYLED_TAG, "gi"))) {
-    found.push({ line: lineOf(match.index), what: "attributo style" });
+  for (const index of styledTags(withoutComments)) {
+    found.push({ line: lineOf(index), what: "attributo style" });
   }
   return found;
 }
@@ -198,6 +207,9 @@ function selfTest(typescript) {
     "stringa": `el.innerHTML = '<td style="text-align:left">';`,
     "stringa senza virgolette": `el.innerHTML = "<td style=color:red>";`,
     "stringa dopo un attributo con >": `el.innerHTML = '<td title="a > b" style=color:red>';`,
+    "stringa attaccato alle virgolette di prima": `el.innerHTML = '<td class="a"style=color:red>';`,
+    "modello spezzato dopo il tag": "el.innerHTML = `<td class=\"${cls}\" style=${css}>`;",
+    "modello col tag sostituito": "el.innerHTML = `<b ${attrs} style=color:red>`;",
     "modello": "el.innerHTML = `<b style='x'>${y}</b>`;",
     "tag style": "host.insertAdjacentHTML('beforeend', `<style>${css}</style>`);",
     "toDOM": "const toDOM = () => [\"span\", { \"data-x\": 1, style: `--file-font: ${f}` }, 0];",
@@ -207,6 +219,7 @@ function selfTest(typescript) {
   const pageAttr = `<html><body><div style="color:red"></div></body></html>`;
   const pageAfter = `<html><body><div title="a > b" style=color:red></div></body></html>`;
   const pageQuoted = `<html><body><div title="lo style = questo"></div></body></html>`;
+  const pageOpened = `<html><body><div title="a <b" data-note="lo style = questo"></div></body></html>`;
   const cases = [
     ["CSSOM, fogli costruiti, selettori e parseDOM passano", judge(typescript, { [file]: clean }, {}, new Map()), 0],
     ...Object.entries(dirty).map(([name, text]) => [`${name} fa fallire`, judge(typescript, { [file]: text }, {}, new Map()), 1]),
@@ -217,6 +230,7 @@ function selfTest(typescript) {
     ["una pagina con un attributo style fallisce", judge(typescript, {}, { "a.html": pageAttr }, new Map()), 1],
     ["uno style dopo un attributo che contiene > fallisce", judge(typescript, {}, { "a.html": pageAfter }, new Map()), 1],
     ["uno style= dentro un valore non è un attributo", judge(typescript, {}, { "a.html": pageQuoted }, new Map()), 0],
+    ["un < dentro un valore non apre un tag", judge(typescript, {}, { "a.html": pageOpened }, new Map()), 0],
   ];
   const wrong = cases.filter(([, errors, expected]) => errors.length !== expected).map(([name, errors]) => `${name} (${errors.length})`);
   if (wrong.length > 0) throw new Error(wrong.join("; "));

@@ -69,9 +69,9 @@ if (process.argv.includes("--self-test")) {
 }
 
 const root = path.resolve(process.argv.slice(2).find((argument) => !argument.startsWith("--")) ?? process.cwd());
-const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", `${CLIENT}*.ts`], { cwd: root, encoding: "utf8" })
+const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...["ts", "tsx", "mts"].map((ending) => `${CLIENT}*.${ending}`)], { cwd: root, encoding: "utf8" })
   .split("\n")
-  .filter((file) => file && !/\.test\.ts$/.test(file) && !OWNERS.has(file) && fs.existsSync(path.join(root, file)));
+  .filter((file) => file && !/\.test\.(?:mts|tsx?)$/.test(file) && !OWNERS.has(file) && fs.existsSync(path.join(root, file)));
 if (files.length === 0) {
   console.error(`check-line-breaks: nessun sorgente sotto ${CLIENT}: la guardia non guarda più niente.`);
   process.exit(1);
