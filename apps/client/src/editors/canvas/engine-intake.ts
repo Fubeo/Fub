@@ -15,6 +15,7 @@ import { MEASURE_IMAGE_PARALLEL, MAX_DROP_GHOSTS, CanvasDepositCards } from "./e
 import { DropGhost } from "./engine-parts";
 import { snap, measuredImage, isVaultPath, externalUrl } from "./engine-geometry";
 import { lostCore } from "./engine-names";
+import type { CanvasNode } from "./model";
 import type { CanvasEngine } from "./engine";
 
 export const intakeMethods = {
@@ -45,7 +46,7 @@ export const intakeMethods = {
     this._drawToolbar();
     event.preventDefault();
     const board = this._board;
-    const stale = (): boolean => this._destroyed || this._readOnly || !this._doc || this._board !== board;
+    const stale = (): boolean => this._destroyed || this._readOnly || !this._doc || this._board !== board || this._isSceneOversized();
     // Il punto e la scheda sotto si prendono subito: durante il deposito il
     // puntatore si muove.
     const point = this._intakePoint(event, drop);
@@ -86,21 +87,22 @@ export const intakeMethods = {
       // il selettore delle sezioni (T74). Un file depositato dal computer non
       // è ancora nell'indice: lo si sceglie dopo, con «Parti…».
       const single = drop && !files.length && unique.length === 1 && !(event as DragEvent).altKey ? unique[0]! : null;
-      const file = this._doc!.nodes.find((node) => node.id === existing && node.type === "file");
+      const target = (): CanvasNode | undefined => this._doc!.nodes.find((node) => node.id === existing && node.type === "file");
+      // Le misure prima, e la scheda sotto dopo: mentre si misura può sparire
+      // o cambiare specie, e una `set` su di lei farebbe rifiutare tutto.
+      const items = unique.length === 1 && target() ? [{ path: unique[0]! }] : await this._bornItems(unique);
+      if (stale()) {
+        abandoned = true;
+        return;
+      }
+      const file = target();
       // Su una scheda di file il primo file ne prende il posto (A-8): una `set`.
-      if (file && unique.length) {
-        const path = unique.shift()!;
+      if (file && items.length) {
+        const { path } = items.shift()!;
         ops.push(...(this._replaceFileOps(file, path) ?? []));
         bear(path, file.id);
       }
-      if (unique.length) {
-        const items = await this._bornItems(unique);
-        if (stale()) {
-          abandoned = true;
-          return;
-        }
-        ops.push(...this._dropOps(items, point, bear));
-      }
+      if (items.length) ops.push(...this._dropOps(items, point, bear));
       // Gli appunti diventano testo solo se non c'era un file da depositare:
       // un file rifiutato non si trasforma in una scheda di testo (T15b).
       if (!paths.length && text && !failure) {
@@ -131,7 +133,8 @@ export const intakeMethods = {
    * prima: tolta, o già puntata altrove, resta com'è. Tutte in un commit solo.
    */
   _depositCards(this: CanvasEngine, born: ReadonlyMap<string, readonly string[]>): CanvasDepositCards {
-    const live = (): boolean => !this._destroyed && !this._readOnly && this._doc !== null;
+    const board = this._board;
+    const live = (): boolean => !this._destroyed && !this._readOnly && this._doc !== null && this._board === board;
     return {
       live,
       repoint: (changes) => {

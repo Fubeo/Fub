@@ -8,7 +8,7 @@ import { t } from "../../i18n/strings";
 import { CanvasDepositError } from "../../state/canvas-intake";
 import { canvasCoreReady, openCoreNow } from "./wasm/core";
 import { DEFAULT_PREFERENCES, type CanvasPreferences, type WheelAction } from "./preferences";
-import { canvasSource, mounted, readCanvas } from "./engine-test-support";
+import { canvasSource, depositCards, mounted, readCanvas } from "./engine-test-support";
 
 // Le impostazioni della lavagna (T35): il motore monta `watchPreferences`, e la
 // prova tiene le sue funzioni per cambiare «La rotella del mouse» a lavagna
@@ -133,6 +133,63 @@ describe("CanvasEngine: trascinare e incollare (T15)", () => {
     expect(measureImage).toHaveBeenCalledTimes(2);
     expect(engine.undo()).toBe(true);
     expect(born(engine)).toEqual([]);
+    engine.destroy();
+  });
+
+  it("la scheda di file sotto il rilascio sparisce mentre si misurano le immagini: i file nascono tutti", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const measureImage = vi.fn(async () => { await gate; return { width: 400, height: 200 }; });
+    const { engine, host, changes } = mounted(canvasSource(), {
+      attachments: { deposit: vi.fn(), resolvePaths: async () => ["a.png", "b.png"] }, measureImage,
+    });
+    vi.spyOn(engine, "_nodeAt").mockReturnValue("f");
+    drop(host, transfer());
+    await vi.waitFor(() => expect(measureImage).toHaveBeenCalled());
+    const remote = JSON.parse(canvasSource()) as { nodes: Array<{ id: string }>; edges: unknown[] };
+    remote.nodes = remote.nodes.filter((node) => node.id !== "f");
+    remote.edges = [];
+    engine.syncDoc(JSON.stringify(remote));
+    release();
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(born(engine).map((node) => node.file)).toEqual(["a.png", "b.png"]);
+    engine.destroy();
+  });
+
+  it("due file su una scheda di file: il primo ne prende il posto, l'altro nasce", async () => {
+    const { engine, host, changes } = mounted(canvasSource(), {
+      attachments: { deposit: vi.fn(), resolvePaths: async () => ["a.png", "b.png"] },
+      measureImage: async () => ({ width: 400, height: 200 }),
+    });
+    vi.spyOn(engine, "_nodeAt").mockReturnValue("f");
+    drop(host, transfer());
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(readCanvas(engine.getDoc()).nodes.find((node) => node.id === "f")?.file).toBe("a.png");
+    expect(born(engine).map((node) => node.file)).toEqual(["b.png"]);
+    engine.destroy();
+  });
+
+  it("la lavagna diventa troppo grande durante il deposito: l'avviso dice che i file sono nel vault", async () => {
+    let release!: (paths: readonly string[]) => void;
+    const deposit = vi.fn(() => new Promise<readonly string[]>((resolve) => { release = resolve; }));
+    const { engine, host } = mounted(canvasSource(), { attachments: { deposit } });
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { files: [new File(["x"], "late.png")], getData: () => "" } });
+    host.querySelector(".canvas-viewport")!.dispatchEvent(event);
+    await vi.waitFor(() => expect(deposit).toHaveBeenCalled());
+    vi.spyOn(engine, "_isSceneOversized").mockReturnValue(true);
+    release(["attachments/late.png"]);
+    await vi.waitFor(() => expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.intake_no_card")));
+    engine.destroy();
+  });
+
+  it("aperta un'altra lavagna, «Fanne una copia» di prima non copia più niente", async () => {
+    const { engine } = mounted();
+    const cards = depositCards(engine, new Map([["Foto/a.png", ["f"]]]));
+    expect(cards.live()).toBe(true);
+    engine.setDoc(canvasSource());
+    expect(cards.live()).toBe(false);
+    expect(cards.repoint([{ from: "Foto/a.png", to: "attachments/a.png" }])).toBe(0);
     engine.destroy();
   });
 

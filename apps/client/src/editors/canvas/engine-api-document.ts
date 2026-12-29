@@ -91,7 +91,7 @@ export const documentApi = {
     const pending = this._pending;
     const pendingBefore = pending ? this._doc?.nodes.find((node) => node.id === pending.card.id) : undefined;
     this._doc = document;
-    if (changed && (typeof update === "string" || update.operation === null) && pending) {
+    if (changed && pending) {
       const pendingAfter = document.nodes.find((node) => node.id === pending.card.id);
       if (pendingAfter) {
         const beforeText = pendingBefore?.[pending.field] ?? "";
@@ -102,17 +102,18 @@ export const documentApi = {
     // Lo stesso testo si riscrive come prima: la domanda serve solo a un testo nuovo.
     if (changed) this._checkWritable();
     this._pruneSelection();
-    const reopen = changed ? this._realignField() : null;
+    if (changed) this._fieldBehind = true;
     // Modello e sorgente sono già quelli nuovi; il ridisegno, con una penna
     // giù, aspetta che si alzi (A9). Il tratto in corso non si perde: la
     // scheda si sceglie sul documento del momento in cui la penna si alza.
     this._quiet.defer("render", () => {
       if (this._destroyed) return;
+      // Adesso, e non alla consegna: con una penna giù possono arrivarne più
+      // d'una, e il campo si riapre una volta sola, sull'ultimo testo.
+      const reopen = this._fieldBehind ? this._realignField() : null;
+      this._fieldBehind = false;
       this._render();
-      if (reopen && !this._destroyed && this._editor === null) {
-        this._beginCardEdit(reopen.node, reopen.born);
-        if (reopen.restoreFocus?.isConnected) reopen.restoreFocus.focus();
-      }
+      if (reopen && !this._destroyed && this._editor === null) this._beginCardEdit(reopen.node, reopen.born, null, reopen.focus);
     });
     // Fuori dalla consegna che ci ha portato il testo: la sessione la sta
     // ancora facendo agli altri riquadri.
