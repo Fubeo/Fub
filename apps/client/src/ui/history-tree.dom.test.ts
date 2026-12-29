@@ -38,6 +38,28 @@ describe("ui/history-tree (Piano 4 T9)", () => {
     }
   });
 
+  it("senza testa una copia tenuta da un conflitto non è quella di adesso: si apre e si ripristina", () => {
+    const kept = row(1000, undefined, { note: "Conflitto" });
+    const older = row(500, undefined, { note: "Conflitto" });
+    const layout = computeHistoryLayout([kept, older]);
+    expect(layout.headRow).toBe(-1);
+    expect(layout.live.size).toBe(0);
+    for (const each of [kept, older]) expect(layout.lane.has(each.ts)).toBe(true);
+
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onAction = vi.fn();
+    const dispose = renderHistoryTree(host, { doc: "a.md", versions: [kept, older] }, onAction, {
+      notifyFn: vi.fn(),
+    });
+    expect(host.querySelector("[data-head]")).toBeNull();
+    expect(host.querySelector(".history-rails .live")).toBeNull();
+    expect(host.querySelectorAll("[data-hrestore]")).toHaveLength(2);
+    host.querySelector<HTMLElement>('[data-hv="1000"]')!.click();
+    expect(onAction).toHaveBeenCalledWith(kept.open, []);
+    dispose();
+  });
+
   it("calcola corsie e binari di un albero con due rami, forma e apre la piega, gestisce Invio, Ripristina e i due avvisi", () => {
     const base = Date.UTC(2026, 11, 6, 12, 0);
     const M = 60_000;
