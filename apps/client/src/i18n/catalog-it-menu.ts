@@ -708,6 +708,7 @@ export const IT_MENU = {
   "reminders.startup.close": "Chiudi",
   "reminders.startup.untitled": "Compito senza testo",
   "reminders.startup.failed": "Non sono riuscito a segnarlo come fatto: {reason}",
+  "reminders.startup.crowded": "a quell'ora ci sono troppi promemoria per ritrovarlo. Aprilo e spuntalo nella nota.",
   "reminders.startup.unreadable": "L'indice dei promemoria ha risposto in un modo che questa versione di Fub non sa leggere.",
   "slash.callout.note": "Nota",
   "slash.callout.tip": "Consiglio",

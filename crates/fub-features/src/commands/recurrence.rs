@@ -8,7 +8,9 @@
 //! Le date che si spostano sono le tre che Tasks sposta: scadenza (`📅`),
 //! programmata (`⏳`) e inizio (`🛫`). La data di riferimento è la scadenza, poi
 //! la programmata, poi l'inizio; le altre si spostano dello stesso numero di
-//! giorni, così la distanza fra loro resta quella scritta. Con `when done` il
+//! giorni, così la distanza fra loro resta quella scritta. Il promemoria (`⏰`)
+//! va con loro e tiene la sua ora: il compito successivo nasce con il suo, non
+//! con uno già suonato. Da solo fa anche da riferimento. Con `when done` il
 //! riferimento nuovo si conta da oggi invece che dalla data scritta.
 //!
 //! Una regola che non si capisce non ricorre: il compito si spunta e basta,
@@ -19,12 +21,12 @@ use fub_abi::locale::{civil_from_days, days_from_civil, days_in_month};
 /// Il simbolo della ricorrenza.
 const RECURS: char = '🔁';
 /// Le date che la ricorrenza sposta, nell'ordine in cui fanno da riferimento.
-const DATES: [char; 3] = ['📅', '⏳', '🛫'];
+const DATES: [char; 4] = ['📅', '⏳', '🛫', '⏰'];
 /// La data di completamento: il compito nuovo non è fatto, e non la porta.
 const DONE: char = '✅';
 /// I simboli con cui Tasks chiude un campo: la regola finisce al primo.
-const FIELDS: [char; 13] = [
-    '📅', '⏳', '🛫', '✅', '➕', '❌', '⏫', '🔼', '🔽', '⏬', '🔺', '🆔', '⛔',
+const FIELDS: [char; 14] = [
+    '📅', '⏳', '🛫', '⏰', '✅', '➕', '❌', '⏫', '🔼', '🔽', '⏬', '🔺', '🆔', '⛔',
 ];
 
 /// Di quanto si va avanti.
@@ -109,14 +111,51 @@ fn dates_of(line: &str) -> Vec<((usize, usize), (char, i64))> {
         if !DATES.contains(&sign) {
             continue;
         }
-        let after = at + sign.len_utf8();
-        let skip = line[after..].len() - line[after..].trim_start().len();
-        let start = after + skip;
-        if let Some(day) = line.get(start..start + 10).and_then(day_of) {
-            found.push(((start, start + 10), (sign, day)));
+        if let Some(date) = date_after(line, at + sign.len_utf8()) {
+            found.push(((date.start, date.start + 10), (sign, date.day)));
         }
     }
     found
+}
+
+/// Una data scritta dopo un simbolo.
+struct Written {
+    /// Il primo byte di `AAAA-MM-GG`.
+    start: usize,
+    /// La fine di ciò che la contiene: la data, o la sintassi che la chiude.
+    end: usize,
+    day: i64,
+}
+
+/// La data dopo il simbolo che finisce al byte `from`, nuda o dentro la
+/// sintassi che chi legge non vede: `[[2026-10-19]]`, `` `2026-10-19` ``, un
+/// grassetto, un evidenziato. È la stessa data che legge `task_due` nel testo
+/// del compito. Un link con un'altra etichetta o un altro indirizzo no: a
+/// spostarne la data direbbe due giorni diversi.
+fn date_after(line: &str, from: usize) -> Option<Written> {
+    const AROUND: [(&str, &str); 6] = [
+        ("[[", "]]"),
+        ("`", "`"),
+        ("**", "**"),
+        ("__", "__"),
+        ("==", "=="),
+        ("*", "*"),
+    ];
+    let mut start = line.len() - line[from..].trim_start().len();
+    let mut closes = Vec::new();
+    while let Some((open, close)) = AROUND.iter().find(|(o, _)| line[start..].starts_with(o)) {
+        start += open.len();
+        closes.push(*close);
+    }
+    let day = line.get(start..start + 10).and_then(day_of)?;
+    let mut end = start + 10;
+    for close in closes.into_iter().rev() {
+        if !line[end..].starts_with(close) {
+            return None;
+        }
+        end += close.len();
+    }
+    Some(Written { start, end, day })
 }
 
 /// `AAAA-MM-GG` in giorni dall'epoca, se è un giorno che esiste.
@@ -168,13 +207,7 @@ fn without_done(line: &str) -> String {
         return line.to_string();
     };
     let after = at + DONE.len_utf8();
-    let skip = line[after..].len() - line[after..].trim_start().len();
-    let end = (after + skip + 10).min(line.len());
-    let end = if line.get(after + skip..end).and_then(day_of).is_some() {
-        end
-    } else {
-        after
-    };
+    let end = date_after(line, after).map_or(after, |date| date.end);
     let head = line[..at].trim_end();
     format!("{head}{}", &line[end..])
 }
@@ -249,6 +282,48 @@ mod tests {
             )
             .as_deref(),
             Some("- [ ] Report 🔁 every day 📅 2026-10-20 #lavoro")
+        );
+    }
+
+    #[test]
+    fn the_reminder_moves_with_the_dates_and_keeps_its_hour() {
+        assert_eq!(
+            next_line(
+                "- [ ] Annaffia 🔁 every week ⏰ 2026-10-18 09:30 📅 2026-10-19",
+                today()
+            )
+            .as_deref(),
+            Some("- [ ] Annaffia 🔁 every week ⏰ 2026-10-25 09:30 📅 2026-10-26")
+        );
+        assert_eq!(
+            next_line("- [ ] Medicina 🔁 every day ⏰ 2026-10-19 08:00", today()).as_deref(),
+            Some("- [ ] Medicina 🔁 every day ⏰ 2026-10-20 08:00"),
+            "alone, it is the reference"
+        );
+    }
+
+    #[test]
+    fn a_date_inside_a_link_or_other_syntax_moves_too() {
+        for (line, next) in [
+            (
+                "- [ ] A 🔁 every day 📅 [[2026-10-19]]",
+                "- [ ] A 🔁 every day 📅 [[2026-10-20]]",
+            ),
+            (
+                "- [ ] B 🔁 every day 📅 `2026-10-19` 🛫 **2026-10-18**",
+                "- [ ] B 🔁 every day 📅 `2026-10-20` 🛫 **2026-10-19**",
+            ),
+            (
+                "- [ ] C 🔁 every day 📅 2026-10-19 ✅ [[2026-10-18]] fine",
+                "- [ ] C 🔁 every day 📅 2026-10-20 fine",
+            ),
+        ] {
+            assert_eq!(next_line(line, today()).as_deref(), Some(next), "{line}");
+        }
+        // L'etichetta dice altro: spostare solo il bersaglio mentirebbe.
+        assert_eq!(
+            next_line("- [ ] D 🔁 every day 📅 [[2026-10-19|lunedì]]", today()),
+            None
         );
     }
 

@@ -710,6 +710,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "reminders.startup.close": "Close",
  "reminders.startup.untitled": "Task without text",
  "reminders.startup.failed": "I couldn't mark it as done: {reason}",
+ "reminders.startup.crowded": "there are too many reminders at that time to find it. Open it and tick it in the note.",
  "reminders.startup.unreadable": "The reminders index answered in a way this version of Fub can't read.",
  "slash.callout.note": "Note",
  "slash.callout.tip": "Tip",

@@ -53,7 +53,9 @@ qualunque altro. Un compito già fatto (`- [x]`) non compare.
 
 Un compito ricorrente (`🔁 every week`, e le altre forme del plugin Tasks)
 mostra la sua scadenza, come è scritta nella nota. Quando lo si spunta, la riga fatta resta nella
-nota e la successiva nasce sopra di lei, come fa il plugin Tasks. Vale da
+nota e la successiva nasce sopra di lei, come fa il plugin Tasks, con tutte le
+sue date spostate degli stessi giorni: anche il promemoria (`⏰`), che tiene la
+sua ora. Vale da
 qualunque punto lo si spunti: la vista dei compiti, un recinto ```` ```tasks ````,
 il dialogo dei promemoria, e nella nota la casella (in Scrittura e in Lettura),
 la voce «Fatto» del menu del compito e `Ctrl+Invio`.
@@ -146,7 +148,9 @@ La data è `AAAA-MM-GG`, l'ora `HH:MM` dalle `00:00` alle `23:59`; senza ora il
 promemoria suona alle **9:00**. Conta l'ultimo `⏰` del compito. L'ora è quella
 **del muro**, cioè dell'orologio di chi guarda: un promemoria delle 9:30 suona
 alle 9:30 anche dopo un volo in un altro fuso o dopo il cambio dell'ora legale.
-Fub non cambia il `⏰` da solo: lo scrive soltanto chi lo sceglie (vedi sotto).
+L'ora è quella del computer anche se il vault ha un altro fuso nelle
+impostazioni. Fub non cambia il `⏰` di un compito da solo: lo scrive soltanto
+chi lo sceglie (vedi sotto); il compito che nasce da uno ricorrente ha il suo.
 
 ### Nella nota
 
@@ -253,11 +257,12 @@ finestra (`apps/client/src/panels/reminders.ts`).
 azioni per voce, e gli avvisi sono al più tre e le loro azioni spariscono con
 loro.
 
-L'indice dei promemoria sta in memoria e si ricostruisce dalle note a ogni
-apertura del vault (`crates/fub-features/src/tasks/reminders.rs`). Li tiene
-anche in ordine d'ora, così la domanda di ogni minuto costa i promemoria di
+L'indice dei promemoria si ricava dalle note e si conserva fra un'apertura e
+l'altra (`crates/fub-features/src/tasks/reminders.rs`): si rileggono solo le
+note cambiate, e un file perso o rotto si rifà. Li tiene anche in ordine d'ora, così la domanda di ogni minuto costa i promemoria di
 quel minuto e non quelli del vault; la notifica
-la mostra l'app (`crates/fub-app/src/promemoria.rs`), con `notify-rust`.
+la mostra l'app (`crates/fub-app/src/promemoria.rs`), con `notify-rust`. Guarda a ogni minuto,
+e subito quando un vault si apre.
 Provato su Linux; macOS e Windows usano la stessa libreria, senza una prova a
 mano.
 
