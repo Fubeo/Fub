@@ -655,3 +655,103 @@ fn the_two_commands_that_the_panel_presses_are_in_the_record() {
         );
     }
 }
+
+/// Una nota nuova, cestinata, che prende nel cestino il posto di `Uno.md`.
+fn trash_a_namesake(vault: &Vault, ws: &mut Workspace) {
+    std::fs::create_dir_all(vault.root.join("Progetti")).unwrap();
+    vault.put("Progetti/Uno.md", "un'altra nota, importante\n");
+    ws.reindex().expect("reindex");
+    ws.delete_document(&fub_abi::model::DocId::new("Progetti/Uno.md"))
+        .expect("cestina");
+    let trash = ws.list_trash().unwrap();
+    assert_eq!(trash.len(), 1);
+    assert_eq!(trash[0].id.0, ".trash/Uno.md", "lo stesso posto di prima");
+}
+
+/// Una conferma aperta per una nota non vale per quella che ne prende il posto:
+/// distruggerebbe una nota di cui nessuno ha chiesto niente.
+#[test]
+fn the_empty_question_does_not_pass_to_a_namesake() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    trash_two(&vault, &mut ws);
+    ws.view_action(&instance(), UiAction::new("empty")).unwrap();
+    ws.empty_trash().unwrap();
+    trash_a_namesake(&vault, &mut ws);
+
+    // Il sì di un albero vecchio, prima ancora di ridisegnare: richiede.
+    let ViewUpdate::Replace { root } = ws
+        .view_action(&instance(), UiAction::new("empty_confirm"))
+        .unwrap()
+    else {
+        panic!("si ridisegna");
+    };
+    assert_eq!(
+        ws.list_trash().unwrap().len(),
+        1,
+        "non si è distrutto niente"
+    );
+    assert!(said(&root).contains("l'unica voce"), "{}", said(&root));
+}
+
+#[test]
+fn the_empty_question_is_not_drawn_for_a_namesake() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    trash_two(&vault, &mut ws);
+    ws.view_action(&instance(), UiAction::new("empty")).unwrap();
+    ws.empty_trash().unwrap();
+    trash_a_namesake(&vault, &mut ws);
+    let tree = ws.render_view(&instance()).unwrap();
+    assert!(!said(&tree).contains("Distruggo"), "{}", said(&tree));
+}
+
+/// Il nome scritto per una nota non ne riporta indietro un'altra.
+#[test]
+fn the_name_question_does_not_pass_to_a_namesake() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    ask_the_name(&vault, &mut ws);
+    ws.empty_trash().unwrap();
+    trash_a_namesake(&vault, &mut ws);
+
+    let ViewUpdate::Replace { root } = answer(&mut ws, "Uno 2.md") else {
+        panic!("non si apre niente");
+    };
+    assert_eq!(ws.list_trash().unwrap().len(), 1, "resta nel cestino");
+    assert!(
+        said(&root).contains("non è più nel cestino"),
+        "{}",
+        said(&root)
+    );
+    assert!(field(&root).is_none());
+    assert!(button(&root, "Ripristina").is_some());
+}
+
+/// Una domanda sparita non si riapre da sola quando il cestino torna com'era.
+#[test]
+fn an_empty_question_that_went_away_does_not_come_back() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    trash_two(&vault, &mut ws);
+    ws.view_action(&instance(), UiAction::new("empty")).unwrap();
+    assert!(said(&ws.render_view(&instance()).unwrap()).contains("Distruggo"));
+
+    vault.put("Tre.md", "tre\n");
+    ws.reindex().expect("reindex");
+    ws.delete_document(&fub_abi::model::DocId::new("Tre.md"))
+        .unwrap();
+    assert!(!said(&ws.render_view(&instance()).unwrap()).contains("Distruggo"));
+
+    let three = ws
+        .list_trash()
+        .unwrap()
+        .into_iter()
+        .find(|entry| entry.original.0 == "Tre.md")
+        .unwrap();
+    let back = serde_json::json!({ "entry": three.id, "original": three.original });
+    ws.view_action(&instance(), UiAction::new("restore").with_payload(back))
+        .expect("ripristina");
+    let tree = ws.render_view(&instance()).unwrap();
+    assert!(!said(&tree).contains("Distruggo"), "{}", said(&tree));
+}
