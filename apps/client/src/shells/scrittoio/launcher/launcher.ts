@@ -19,6 +19,7 @@ import { mediaKindOfId, type MediaKind } from "../../../editors/media/media-type
 import { errorText } from "../../../host/errors";
 import { onLanguage, plural, t } from "../../../i18n/strings";
 import { createList, createTabs, type ListHandle, type TabsHandle } from "../../../kit";
+import { offerRows, startsDrag } from "./drag";
 import { DURATION, animate, motionLevel, prepareExit } from "../../../moto";
 import { pageName } from "../../../rules/mirrored";
 import { focusEditor } from "../../../state/document-controller";
@@ -534,10 +535,23 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       }
     };
 
+    // Dopo il rilascio il fuoco è di ciò che l'ha ricevuto; se non l'ha preso
+    // nessuno, torna a chi l'aveva prima di aprire.
+    const offerRow = offerRows({ layer, input, lifetime: life, done: () => {
+      if (life.closed) return;
+      leave(false);
+      if (document.activeElement && document.activeElement !== document.body) return;
+      if (origin?.isConnected) origin.focus();
+      else focusEditor();
+    } });
+
     const drawRow = (row: Row, cell: HTMLElement): void => {
       // Che riga è: chi prova il lanciatore (il banco WebView) distingue una
       // nota trovata dalla riga che la crea, che ne contiene lo stesso nome.
       cell.dataset.kind = row.kind;
+      cell.removeAttribute("draggable");
+      cell.ondragstart = null;
+      if (actionable(row)) offerRow(cell, row.doc);
       if (row.kind === "group") {
         // L'intestazione di un gruppo: non si sceglie, le frecce la saltano, e
         // non è un'opzione. Il ruolo `presentation` la lascia fuori dall'elenco
@@ -1250,7 +1264,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     });
     // Premere dentro la superficie non toglie il fuoco al campo.
     life.listen(surface, "mousedown", (event) => {
-      if (event.target !== input) event.preventDefault();
+      if (event.target !== input && !startsDrag(event.target)) event.preventDefault();
     });
     life.listen(veil, "click", () => close());
     life.listen(dismiss, "click", () => close());

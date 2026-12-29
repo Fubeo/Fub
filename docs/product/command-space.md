@@ -126,6 +126,7 @@ metà o con un guasto la frase dice quello, e non si crea niente.
 |---|---|
 | Invio | apre la riga attiva qui, o esegue il comando, o inserisce il blocco |
 | Ctrl-Invio (Cmd-Invio su Mac) | apre a lato, in un riquadro accanto a quello col fuoco |
+| Trascinare la riga di una nota | la porta in una nota (un collegamento), sulle schede, nei segnalibri o fuori da Fub |
 | Alt-Invio | apre una nota nella [sbirciata](editor-links.md#la-sbirciata); un altro file a lato |
 | Maiusc-Invio | apre come Invio; quando la risposta offre di creare, crea la nota col nome scritto |
 | Tab | mostra le azioni della riga attiva, se è una nota o una persona |
