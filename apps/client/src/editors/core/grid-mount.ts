@@ -276,6 +276,8 @@ export function mountGrid(
   let modeKept: ((mode: string) => void) | null = null;
   const applyReadOnly = (): void => {
     engine.setReadOnly(shellReadOnly || viewLocked, viewLocked && !shellReadOnly ? t("grid.view.refused") : null);
+    // I riquadri mostrano o tolgono i comandi che scrivono.
+    sideChanged();
   };
   // In Visualizzazione la barra tace: al posto delle sezioni e dei comandi,
   // il gufo e che cosa si può fare, come il vassoio «quieto» del simulatore

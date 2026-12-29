@@ -6,7 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use fub_abi::{GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, PluginError};
+use fub_abi::{
+    GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, GridJournalMatch, PluginError,
+};
 use gridcraft_core::{col_to_letters, letters_to_col, CellRef, RangeRef, Value};
 use gridcraft_engine::{
     cf::CfCache, cmd::data::filter_values, display::cell_text, DocState, Session,
@@ -148,7 +150,7 @@ impl Instance {
         Ok(self.readonly_outcome(json!({ "sheets": tabs })))
     }
 
-    /// [`commands::FILTER_STATE`]: stato del filtro automatico del foglio attivo
+    /// [`commands::FILTER_STATE`]: stato del filtro automatico del foglio del comando
     /// (`{ range, active, rows, column? }`). Legge soltanto, senza aprire la facciata.
     fn filter_state(&mut self, command: &GridCommand) -> Result<GridCommandOutcome, PluginError> {
         let params: Json = serde_json::from_str(&command.params)
@@ -164,8 +166,8 @@ impl Instance {
             }
         };
 
+        let sheet_idx = self.command_sheet(command)?;
         let workbook = self.shown();
-        let sheet_idx = workbook.active_sheet;
         let Some(sheet) = workbook.sheet(sheet_idx) else {
             return Ok(self.readonly_outcome(json!({
                 "range": Json::Null,
@@ -223,6 +225,9 @@ impl Instance {
                     af.range
                 )));
             }
+            let written = self.written_column(sheet_idx, af.range, col);
+            let workbook = written.as_ref().unwrap_or(workbook);
+            let sheet = workbook.sheet(sheet_idx).unwrap_or(sheet);
             let header = cell_text(workbook, sheet, CellRef::new(af.range.start.row, col));
             let mut counts: BTreeMap<String, u32> = BTreeMap::new();
             let mut blank_count: u32 = 0;
@@ -293,6 +298,40 @@ impl Instance {
         }
 
         Ok(self.readonly_outcome(payload))
+    }
+
+    /// La cartella mostrata con ciò che la modalità a celle ha scritto o
+    /// ricalcolato nella colonna `col` del filtro `range`: lì la cartella tiene
+    /// ancora i valori del file. `None` se in quella colonna non è cambiato
+    /// niente.
+    fn written_column(&self, sheet: usize, range: RangeRef, col: u32) -> Option<Workbook> {
+        if self.commanding {
+            return None;
+        }
+        let written = self
+            .entries
+            .iter()
+            .filter(|(_, entry)| entry.state != GridJournalMatch::Applied)
+            .filter_map(|(key, _)| self.place(key));
+        let cells: BTreeSet<CellRef> = written
+            .chain(self.fresh.keys().copied())
+            .filter(|(index, at)| *index == sheet && at.col == col && range.contains(*at))
+            .map(|(_, at)| at)
+            .collect();
+        if cells.is_empty() {
+            return None;
+        }
+        let mut workbook = self.shown().clone();
+        let model = workbook.sheet_mut(sheet)?;
+        for at in cells {
+            let mut cell = model.cell(at).cloned().unwrap_or_else(|| Cell {
+                style: model.style_id(at),
+                ..Cell::value(Value::Empty)
+            });
+            cell.value = self.shown_value(sheet, at);
+            model.set_cell(at, cell);
+        }
+        Some(workbook)
     }
 
     /// [`commands::COMMENTS`]: tutti i commenti della cartella ordinati per

@@ -611,15 +611,14 @@
 /* I riquadri del foglio nella barra destra (`editors/grid/riquadri/`), come
    `xlsx-side` del simulatore. Le righe sono quelle dell'albero; le schede dei
    commenti riprendono le `dx-*` dei documenti, che qui valgono dentro
-   `.xl-side`. I colori dei riferimenti sono quelli del campo della cella
-   (`--doc-author-N`), non i `--g2…` del simulatore: la formula nel riquadro
-   ha gli stessi colori dei contorni sulla griglia. */
-.xl-side .xl-r0 { color: var(--doc-author-1); }
-.xl-side .xl-r1 { color: var(--doc-author-2); }
-.xl-side .xl-r2 { color: var(--doc-author-3); }
-.xl-side .xl-r3 { color: var(--doc-author-4); }
-.xl-side .xl-r4 { color: var(--doc-author-5); }
-.xl-side .xl-r5 { color: var(--doc-author-6); }
+   `.xl-side`. I colori dei riferimenti sono quelli dei contorni sulla griglia
+   (`--grid-ref-N`), nell'ordine del simulatore (`XL_REF`). */
+.xl-side .xl-r0 { color: var(--g2, var(--accent)); }
+.xl-side .xl-r1 { color: var(--g3, var(--accent)); }
+.xl-side .xl-r2 { color: var(--g4, var(--accent)); }
+.xl-side .xl-r3 { color: var(--g5, var(--accent)); }
+.xl-side .xl-r4 { color: var(--g8, var(--accent)); }
+.xl-side .xl-r5 { color: var(--g6, var(--accent)); }
 
 /* Le misure di `.insp-stack .tree-row`: più basse e più grigie dell'albero. */
 .xl-side .tree-row {

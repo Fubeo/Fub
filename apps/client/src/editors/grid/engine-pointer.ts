@@ -428,6 +428,11 @@ export const pointerMethods = {
     this._dragScrollIfOutside(drag);
   },
 
+  /// Vero mentre si trascina nella griglia: la selezione non è ancora quella.
+  dragging(this: GridEngine): boolean {
+    return this._drag !== null;
+  },
+
   /// Porta il gesto al punto `drag.x`, `drag.y`: fuori dalla griglia vale il
   /// bordo, perché il gesto continua mentre la griglia scorre.
   _dragTo(this: GridEngine, drag: CellDrag): void {
