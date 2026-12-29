@@ -76,7 +76,8 @@ colore ignoto.
 Il colore con cui si disegna si sceglie in una scheda sola, che galleggia
 sopra il pulsante che l'ha aperta: «+» («Altri colori») della fila delle
 opzioni, il campione «Riempimento e contorno» della barra, «Altri colori…»
-del menu radiale. Esc la chiude e rende il fuoco a quel pulsante. Il codice è
+del menu radiale. Esc, o un secondo clic su «+», la chiude; con Esc il fuoco torna
+a quel pulsante. Il codice è
 in `apps/client/src/editors/spatial/tools/editor/chrome/colore-scheda.ts`,
 sopra il selettore del kit (`apps/client/src/kit/color/picker.ts`).
 

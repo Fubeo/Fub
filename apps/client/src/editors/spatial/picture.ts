@@ -31,7 +31,7 @@ import { boardBox } from "./scene/classify";
 import { openSource, ReadError, readScene, type Scene } from "./scene/read";
 import { SourceText } from "./scene/text";
 import { attrOf, isSvg, NS_NONE, parseXml, type ElementNode } from "./scene/xml";
-import { cssString, familyName, fubFamily, fubLiveFamily, parseFamilies, shownFamily } from "./fonts/faces";
+import { cssString, familyName, fubFamily, fubLiveFamily, notAFace, parseFamilies, shownFamily } from "./fonts/faces";
 import { markupFonts, type TextFont } from "./fonts/vault";
 import { FONT_FILES } from "./tools/text";
 import { fetchLocal } from "../core/local-fetch";
@@ -97,17 +97,13 @@ function fubFiles(fonts: readonly TextFont[]): FontFile[] {
 const fontRule = ([family, url, weight, style]: FontFile, name = `"${family}"`): string =>
   `@font-face{font-family:${name};src:url(${fontData.get(url)}) format("woff2");font-weight:${weight};${style === "normal" ? "" : `font-style:${style};`}}`;
 
-/// I nomi che non sono famiglie da dare a una faccia: le generiche dei CSS che
-/// l'export non conosce, e le parole che valgono per ogni proprietà.
-const NOT_FACES: ReadonlySet<string> = new Set(["system-ui", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded", "math", "emoji", "fangsong", "inherit", "initial", "unset", "revert", "revert-layer", "default"]);
-
 /// Il primo nome di `value` se il browser lo cercherebbe fra i caratteri del
 /// sistema: non una generica, non una famiglia di Fub.
 function systemName(value: string): string | null {
   const first = parseFamilies(value)?.[0];
   if (first === undefined || "generic" in first) return null;
   const name = familyName(first);
-  return name === "" || fubFamily(name) !== null || NOT_FACES.has(name.toLowerCase()) ? null : name;
+  return name === "" || fubFamily(name) !== null || notAFace(name) ? null : name;
 }
 
 /// Le facce dei nomi che i fogli di stile del documento danno ai testi

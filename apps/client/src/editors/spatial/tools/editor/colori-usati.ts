@@ -268,6 +268,9 @@ export function ricoloraColoreOps(
       if (normalizzaColoreHex(attrs.get(channel)) !== fromHex) continue;
       if (node.kind === "container") {
         inherited(node, channel, isLocked, true);
+      } else if (!drawsWith(node, channel)) {
+        // Un colore che non si vede, come il riempimento di una linea, non è fra gli usati.
+        continue;
       } else if (isLocked) {
         skipped.add(node);
       } else {

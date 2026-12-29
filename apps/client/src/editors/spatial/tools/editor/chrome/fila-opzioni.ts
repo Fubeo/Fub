@@ -228,6 +228,17 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     place();
   };
 
+  // Uno solo, come il pulsante dello spessore: è l'ancora della scheda dei
+  // colori, che resta aperta mentre il colore cambia e la fila si rifà.
+  const moreBtn = doc.createElement("button");
+  moreBtn.type = "button";
+  moreBtn.className = "draw-opzioni-more";
+  moreBtn.textContent = "+";
+  lifetime.listen(moreBtn, "click", () => {
+    if (deps.onOpenColor) deps.onOpenColor(moreBtn);
+    else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
+  });
+
   // Uno solo per tutta la vita della fila: è l'ancora della scheda, che resta
   // aperta mentre la misura cambia e la fila si rifà.
   const widthBtn = doc.createElement("button");
@@ -379,15 +390,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       frag.append(btn);
     }
 
-    const moreBtn = doc.createElement("button");
-    moreBtn.type = "button";
-    moreBtn.className = "draw-opzioni-more";
-    moreBtn.textContent = "+";
     moreBtn.setAttribute("aria-label", t("draw.cornice.opts.more_colors"));
-    rowLife.listen(moreBtn, "click", () => {
-      if (deps.onOpenColor) deps.onOpenColor(moreBtn);
-      else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
-    });
     frag.append(moreBtn, makeSep());
 
     // Pulsante spessore → apre la scheda versione A
