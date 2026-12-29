@@ -430,6 +430,7 @@ fn catalog_it() -> StringCatalog {
             "{count} selezioni diventano riferimenti in {doc}",
         )
         .with(P_REPLACE, "Sostituzioni: {occurrences} · Note: {notes}")
+        .with(P_REPLACE_PARTIAL, "Sostituzioni: {occurrences} · Note: {notes} · Saltate: {failed}")
         .with(P_CREATE, "Crea «{doc}»")
         .with(P_RENAME, "«{doc}» diventa «{to}»")
         .with(
@@ -1167,6 +1168,7 @@ fn catalog_en() -> StringCatalog {
             "{count} selections become references in {doc}",
         )
         .with(P_REPLACE, "Replacements: {occurrences} · Notes: {notes}")
+        .with(P_REPLACE_PARTIAL, "Replacements: {occurrences} · Notes: {notes} · Skipped: {failed}")
         .with(P_CREATE, "Create «{doc}»")
         .with(P_RENAME, "«{doc}» becomes «{to}»")
         .with(

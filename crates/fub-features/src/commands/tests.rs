@@ -1207,3 +1207,58 @@ fn a_task_of_a_note_rewritten_while_it_is_read_is_not_toggled() {
         }
     }
 }
+
+/// Un lavoro fermato durante la lettura si ferma: non diventa un guasto per
+/// ogni nota rimasta, con le altre cambiate lo stesso.
+#[test]
+fn a_cancelled_replacement_stops_without_writing() {
+    for mode in [InvokeMode::Apply, InvokeMode::DryRun] {
+        let mut host = MemoryHost::new()
+            .with_document("a.md", "un gatto")
+            .with_document("b.md", "un gatto");
+        host.cancelled_on_reading("b.md");
+        let answer = invoke(
+            &mut host,
+            VAULT_REPLACE,
+            json!({ "find": "gatto", "replace": "cane" }),
+            mode,
+        );
+        assert!(
+            matches!(answer, Err(PluginError::Cancelled(_))),
+            "{answer:?}"
+        );
+        assert_eq!(host.read_document(&DocId::new("a.md")).unwrap(), "un gatto");
+    }
+}
+
+/// Fermata prima di scrivere, una sostituzione dice di essere stata fermata;
+/// fermata dopo, dice quali note ha cambiato e si può annullare.
+#[test]
+fn a_replacement_stopped_while_writing_keeps_what_it_did() {
+    for (stop, changed) in [("a.md", 0), ("b.md", 1)] {
+        let mut host = MemoryHost::new()
+            .with_document("a.md", "un gatto")
+            .with_document("b.md", "un gatto");
+        host.cancelled_on_writing(stop);
+        let answer = invoke(
+            &mut host,
+            VAULT_REPLACE,
+            json!({ "find": "gatto", "replace": "cane" }),
+            InvokeMode::Apply,
+        );
+        let first = host.read_document(&DocId::new("a.md")).unwrap();
+        if changed == 0 {
+            assert!(
+                matches!(answer, Err(PluginError::Cancelled(_))),
+                "{answer:?}"
+            );
+            assert_eq!(first, "un gatto");
+        } else {
+            let outcome = answer.expect("la prima nota è cambiata");
+            assert_eq!(outcome.partial.expect("in parte").done, changed);
+            assert!(outcome.undo.is_some());
+            assert_eq!(first, "un cane");
+        }
+        assert_eq!(host.read_document(&DocId::new("b.md")).unwrap(), "un gatto");
+    }
+}

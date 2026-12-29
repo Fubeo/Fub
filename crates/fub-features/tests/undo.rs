@@ -717,3 +717,29 @@ fn a_note_changed_by_someone_else_while_archiving_is_a_conflict() {
 fn a_failed_link_rewrite_does_not_hide_a_change_made_by_someone_else() {
     archive_while_someone_writes_b(true);
 }
+
+/// Il piano nomina le note che non si leggono: chi lo guarda vede la frase, e
+/// «Sostituzioni: 0» con una nota rotta non direbbe perché.
+#[test]
+fn a_replacement_plan_names_the_note_it_cannot_read() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+    for doc in ["a.md", "rotta.md"] {
+        ws.write_document(&DocId::new(doc), "un cane\n", WriteBase::Dictated)
+            .expect("scrive");
+    }
+    std::fs::write(vault.root.join("rotta.md"), b"un gatto gi\xe0\n").expect("scrive");
+    let outcome = ws
+        .invoke_command(
+            VAULT_REPLACE,
+            serde_json::json!({ "find": "gatto", "replace": "topo" }),
+            InvokeMode::DryRun,
+            Actor::User,
+        )
+        .expect("il piano c'è lo stesso");
+    let fub_abi::command::CommandEffect::Plan(plan) = outcome.effect else {
+        panic!("una prova a vuoto risponde con un piano");
+    };
+    let said = plan.summary.to_string();
+    assert!(said.contains("rotta.md"), "{said}");
+}
