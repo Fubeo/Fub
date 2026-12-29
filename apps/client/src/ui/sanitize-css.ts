@@ -592,6 +592,18 @@ function gatedAttribute(attributes: readonly NameAttribute[], hooks: ReadonlySet
   return null;
 }
 
+/// Un composto che sceglie elementi senza nominarne uno: un tipo, `*`,
+/// `[class]` (o `[class*=" "]`), una pseudo-classe da sola, `:not(…)`. Dentro
+/// una cornice del contenuto prende anche le celle.
+function nameless(compound: string, tokens: ReturnType<typeof selectorTokens>): boolean {
+  if (tokens.types.length > 0 || universal(compound)) return true;
+  if (ownClasses(compound).length > 0) return false;
+  if (tokens.attributes.some(({ name, exact, names }) => name === "class" && !exact && names.length === 0)) return true;
+  const start = compound.slice(skipTrivia(compound, 0, compound.length));
+  if (/^:not\(/i.test(start)) return true;
+  return /^:(?!:)/.test(start) && tokens.hooks.length === 0 && !start.includes("[");
+}
+
 /// Dove sta ciò che un selettore sceglie, per le regole annidate dentro.
 interface ContentPlace {
   /// Un antenato è `.look-tema`.
@@ -649,14 +661,14 @@ function contentLookViolations(source: string, root: Root, gate: ContentGate): I
           own = false;
           break;
         }
-        if (!above && scope && (tokens.types.length > 0 || universal(compound.text))) {
+        if (!above && scope && nameless(compound.text, tokens)) {
           out.push(violation(source, at, "content-look",
             `${compound.text.trim()} dentro .${scope} è contenuto con l'aspetto del file: vale soltanto sotto .look-tema`));
           own = false;
           break;
         }
         own ||= ownClasses(compound.text).includes(LOOK_TEMA);
-        scope ??= tokens.hooks.find((hook) => scopes.has(hook.text))?.text ?? null;
+        scope ??= tokens.hooks.find((hook) => scopes.has(hook.text))?.text ?? gatedAttribute(tokens.attributes, scopes)?.hook ?? null;
       }
       reached.push({ above, under: above || own, scope });
     }
@@ -896,9 +908,7 @@ function valueViolation(value: string, vocabulary: Vocabulary = CORE_VOCABULARY)
     ) {
       return `funzione ${name} non ammessa`;
     } else if (name === "var") {
-      let cursor = open + 1;
-      while (cursor < value.length && /\s/.test(value[cursor]!)) cursor += 1;
-      const argument = identifier(value, cursor);
+      const argument = identifier(value, skipTrivia(value, open + 1, value.length));
       if (!argument || !customPropertyName(decodeCssEscapes(argument.value))) {
         return "custom property non canonica in var()";
       }
