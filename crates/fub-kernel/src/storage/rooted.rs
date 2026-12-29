@@ -493,14 +493,12 @@ impl RootedFsStorage {
         }
         let permissions = existing.map(|m| m.permissions());
 
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
         let (tmp, mut file) = {
             let mut opened = None;
             for _ in 0..64 {
                 let tmp_abs = parent.join(temp_name(name));
                 let tmp = self.rel_buf(&tmp_abs)?;
-                match self.dir.open_with(&tmp, &options) {
+                match super::create_temporary(&self.dir, tmp.as_ref(), permissions.as_ref()) {
                     Ok(file) => {
                         opened = Some((tmp, file));
                         break;

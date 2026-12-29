@@ -92,6 +92,47 @@ pub(crate) fn temp_name(name: &str) -> String {
     )
 }
 
+/// Crea il temporaneo `name` dentro la cartella aperta `parent`, in modo
+/// esclusivo, con i permessi che la destinazione ha già (dove il sistema li ha:
+/// su Windows non c'è una modalità da portare).
+///
+/// Nasce così e non li prende dopo: i byte di un file riservato non passano per
+/// un file leggibile da altri nemmeno per il tempo della scrittura. La umask
+/// può solo togliere bit, quindi chi scrive li rimette com'erano alla fine.
+pub(crate) fn create_temporary(
+    parent: &cap_std::fs::Dir,
+    name: &std::path::Path,
+    existing: Option<&cap_std::fs::Permissions>,
+) -> io::Result<cap_std::fs::File> {
+    let mut options = cap_std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    if let Some(existing) = existing {
+        use cap_std::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(existing.mode() & 0o7777);
+    }
+    #[cfg(not(unix))]
+    let _ = existing;
+    parent.open_with(name, &options)
+}
+
+/// La stessa regola di [`create_temporary`] per chi scrive per path.
+pub(super) fn create_temporary_at(
+    tmp: &Utf8Path,
+    existing: Option<&std::fs::Metadata>,
+) -> io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    if let Some(existing) = existing {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(existing.permissions().mode() & 0o7777);
+    }
+    #[cfg(not(unix))]
+    let _ = existing;
+    options.open(tmp)
+}
+
 /// Ciò che serve sapere di un file che c'è già per dire se Fub lo può
 /// **sovrascrivere** (PA T59).
 ///
