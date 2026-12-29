@@ -565,6 +565,8 @@ export class VaultFonts {
   /// Le chiavi delle famiglie del catalogo che si possono usare.
   private known: ReadonlySet<string> = new Set();
   private loading: Promise<void> | null = null;
+  /// Vero dal primo elenco arrivato.
+  private answered = false;
   private stale = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly described = new Map<string, Promise<FaceInfo[] | null>>();
@@ -584,9 +586,11 @@ export class VaultFonts {
     });
   }
 
-  /// Vero se il catalogo è già stato letto.
+  /// Vero se il catalogo è già stato letto. Un primo elenco fallito vale come
+  /// letto solo finché non si riprova: mentre si riprova non si sa ancora
+  /// quali famiglie ci sono.
   get loaded(): boolean {
-    return this.files !== null;
+    return this.files !== null && (this.answered || this.loading === null);
   }
 
   /// Cresce ogni volta che una faccia entra o esce: una misura fatta prima
@@ -626,6 +630,7 @@ export class VaultFonts {
       };
       await Promise.all(Array.from({ length: Math.min(READS, listed.length) }, worker));
       this.files = files;
+      this.answered = true;
     } else if (this.files === null) {
       this.files = [];
     }

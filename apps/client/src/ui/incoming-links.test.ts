@@ -349,5 +349,6 @@ describe("collegamenti fub:// in arrivo", () => {
     finishApply(outcome({ kind: "navigate", doc: "Ciao.md" }, "Creata Ciao.md"));
     await settle();
     expect(p.show).not.toHaveBeenCalled();
+    expect(p.notify).not.toHaveBeenCalled();
   });
 });

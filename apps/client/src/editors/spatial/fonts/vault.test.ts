@@ -727,6 +727,34 @@ describe("i caratteri di un disegno", () => {
     expect(fonts.families()).toEqual([{ name: "Roboto", generic: "sans-serif" }]);
   });
 
+  it("mentre si riprova un primo elenco fallito non dicono che la famiglia manca", async () => {
+    let fail = true;
+    const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
+    const port: VaultFontPort = {
+      ...fake.port,
+      files: async () => {
+        const list = await fake.port.files();
+        if (fail) throw new Error("elenco non disponibile");
+        return list;
+      },
+    };
+    const vault = new VaultFonts(port, fakeRegistry().registry);
+    await vault.catalog();
+    expect(vault.loaded).toBe(true);
+
+    fail = false;
+    const fonts = new DrawingFonts(vault);
+    const roboto = { family: "Roboto", weight: 400, style: "normal" as const };
+    fonts.useFonts([roboto]);
+    expect(fonts.fontNotes().missing).toEqual([]);
+    expect(fonts.settled({ family: "Roboto", weight: "400", style: "normal" })).toBe(false);
+    expect(fonts.faces([roboto], true)).toBeNull();
+    await settle();
+    await settle();
+    expect(fonts.fontNotes().missing).toEqual([]);
+    expect(fonts.live("Roboto")).toContain("fubdraw-vault-1");
+  });
+
   it("se files() fallisce sempre, chiede una volta dopo useFonts e una volta per ogni catalog()", async () => {
     const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]);
     const port: VaultFontPort = {
