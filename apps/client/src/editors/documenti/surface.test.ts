@@ -978,6 +978,23 @@ describe("scrivere nel documento (T24)", () => {
     surface.destroy();
   });
 
+  it("riletto da fuori, il cursore fermo si chiede al motore nuovo, che gli dà il suo posto", async () => {
+    let ctx!: DxPartContext;
+    const { root, surface, sessions, file, worker } = mount({
+      parts: [...input.parts!, { name: "prova", mount: (context) => ((ctx = context), () => {}) }],
+    });
+    await opened(root);
+    await ctx.doc.cmd("caret.set", { pos: { story: "body", path: [0], off: 2 } });
+    expect(ctx.pane.caret()).not.toBeNull();
+    const posted = vi.spyOn(worker(), "post");
+    file.revision += 1;
+    await sessions.handleExternalChange("Lettere/Lettera.docx", { actor: { kind: "watcher" }, batch: null });
+    await vi.waitFor(() => expect(commands(posted, "caret")).toBeGreaterThan(0), { timeout: 2000 });
+    await vi.waitFor(() => expect(ctx.pane.caret()).not.toBeNull());
+    expect(ctx.pane.selection()?.focus).toEqual({ story: "body", path: [0], off: 2 });
+    surface.destroy();
+  });
+
   it("in Lettura non si scrive; smontata non ascolta più", async () => {
     const { root, surface, worker } = mount(input);
     await opened(root);
