@@ -234,6 +234,8 @@ export interface TimelineInput {
   readonly endKey: string | null;
   /// Il nome di una nota come la Base lo mostra.
   readonly title: (doc: string) => string;
+  /// La figura davanti al nome della nota, dove chi ospita la Base la mostra.
+  readonly figure?: ((doc: string) => Element | "") | undefined;
   /// Le date che si possono scrivere in questa nota (`start`, `end`): la
   /// Base non è in sola lettura, la nota è Markdown, la proprietà è della
   /// nota e il suo valore è una data.
@@ -476,6 +478,7 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
     name.className = "base-tl-name";
     name.setAttribute("role", "rowheader");
     name.textContent = input.title(row.doc);
+    if (input.figure) name.prepend(input.figure(row.doc));
     name.title = row.doc;
     name.addEventListener("click", () => input.open(row.doc));
     const track = document.createElement("div");

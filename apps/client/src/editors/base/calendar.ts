@@ -181,6 +181,8 @@ export interface CalendarInput {
   readonly dateKey: string | null;
   /// Il nome di una nota come la Base lo mostra.
   readonly title: (doc: string) => string;
+  /// La figura davanti al nome della nota, dove chi ospita la Base la mostra.
+  readonly figure?: ((doc: string) => Element | "") | undefined;
   /// La nota si può spostare: la Base non è in sola lettura, la data è una
   /// proprietà della nota e il suo valore è una data.
   readonly movable: (row: BaseRow) => boolean;
@@ -317,6 +319,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
     each.className = "base-cal-event";
     each.dataset.doc = row.doc;
     each.textContent = input.title(row.doc);
+    if (input.figure) each.prepend(input.figure(row.doc));
     each.title = row.doc;
     each.tabIndex = -1;
     const movable = !input.busy && input.movable(row);

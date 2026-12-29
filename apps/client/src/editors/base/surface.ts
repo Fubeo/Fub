@@ -2184,7 +2184,7 @@ export function mountBaseSurface(
     const writableKey = key !== null && !readOnlyColumn(key);
     body.append(renderCalendar({
       rows: page, state: calendar, locale: resolvedLanguage(), today, dateKey: key,
-      title: noteTitle,
+      title: noteTitle, figure: options.figure,
       movable: (row) => writableKey && !readOnly && MARKDOWN_NOTE.test(row.doc) && movedDateValue(row.properties[key!], row.day ?? today) !== null,
       busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
@@ -2209,7 +2209,7 @@ export function mountBaseSurface(
     const writableKey = (key: string | null): key is string => key !== null && !readOnlyColumn(key);
     body.append(renderTimeline({
       rows: page, undated, state: timeline, locale: resolvedLanguage(), today, startKey, endKey,
-      title: noteTitle,
+      title: noteTitle, figure: options.figure,
       writable: (row, edge) => {
         const key = edge === "start" ? startKey : endKey;
         return writableKey(key) && !readOnly && MARKDOWN_NOTE.test(row.doc) && movedDateValue(row.properties[key], today) !== null;

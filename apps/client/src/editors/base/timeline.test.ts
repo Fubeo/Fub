@@ -101,7 +101,7 @@ const civil = (value: unknown): string | null => {
   return date?.kind === "date" ? `${date.value.year}-${String(date.value.month).padStart(2, "0")}-${String(date.value.day).padStart(2, "0")}` : null;
 };
 
-const mount = (notes: Record<string, string>, view: { start?: string; end?: string } = { start: "inizio", end: "fine" }, options: { conflictOn?: string } = {}) => {
+const mount = (notes: Record<string, string>, view: { start?: string; end?: string } = { start: "inizio", end: "fine" }, options: { conflictOn?: string; figure?: (doc: string) => Element } = {}) => {
   const files = new Map<string, Stored>(Object.entries(notes).map(([doc, text]) => [doc, { text }]));
   const host = document.createElement("div");
   document.body.append(host);
@@ -153,7 +153,7 @@ const mount = (notes: Record<string, string>, view: { start?: string; end?: stri
     queryIndex, invokeCommand,
     viewState: async () => null as never, setViewState: async () => {},
     onOpenDocument: onOpen, revision: () => "r1",
-  });
+  }, options.figure ? { figure: options.figure } : {});
   surface.buffer.setDoc("views:\n  - name: Tempi\n    type: table\n    fub: {view: timeline, start: inizio, end: fine}\n");
   return { host, files, surface, invokeCommand, onOpen, done: () => { surface.destroy(); host.remove(); } };
 };
@@ -193,6 +193,19 @@ const key = (target: HTMLElement, name: string, modifiers: { shiftKey?: boolean;
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...modifiers }));
 
 describe("la linea del tempo nella superficie", () => {
+  it("la figura davanti al nome c'è solo se chi monta la chiede", async () => {
+    for (const figure of [undefined, (doc: string): Element => Object.assign(document.createElement("i"), { title: doc })]) {
+      const { host, done } = mount(NOTES, undefined, figure ? { figure } : {});
+      try {
+        await vi.waitFor(() => expect(host.querySelector(".base-tl-row .base-tl-name")).not.toBeNull());
+        const row = host.querySelector<HTMLElement>(".base-tl-row[data-doc]")!;
+        const name = row.querySelector<HTMLElement>(".base-tl-name")!;
+        expect(name.querySelector("i")?.title).toBe(figure ? row.dataset.doc : undefined);
+        expect(name.textContent).not.toBe("");
+      } finally { done(); }
+    }
+  });
+
   it("cambiato il primo giorno della settimana, le colonne si riallineano senza scorrere", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     const { host, done } = mount(NOTES);

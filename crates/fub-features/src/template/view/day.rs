@@ -26,7 +26,7 @@
 
 use super::super::*;
 use crate::counted::counted;
-use crate::due_tasks::due_on;
+use crate::due_tasks::{due_on, DueTask};
 use fub_abi::model::{PropertyScalar, PropertyValue};
 use fub_abi::query::{DueBound, QueryExpr, QueryPredicate};
 use fub_abi::rules::tasks::civil_day;
@@ -229,9 +229,27 @@ fn tasks_group(host: &dyn ReadApi, date: &str, is_today: bool) -> Result<UiNode,
         }
     }
     tasks.sort_by(|a, b| a.doc.cmp(&b.doc).then(a.at.cmp(&b.at)));
+    let unread = (notes.total as usize).saturating_sub(notes.items.len());
+    let total = tasks.len();
+    let children = task_rows(&tasks, unread);
+    Ok(group(
+        KEY_TASKS,
+        Text::message(title_key, vec![count(total)]),
+        children,
+    ))
+}
+
+/// Le righe dei compiti del giorno; `unread` sono le note oltre il tetto, che
+/// ne hanno ma non sono state lette.
+fn task_rows(tasks: &[DueTask], unread: usize) -> Vec<UiNode> {
     let total = tasks.len();
     let mut children = if total == 0 {
-        vec![UiNode::empty_state(Text::key(DAY_TASKS_NONE))]
+        // «Nessun compito» vale solo se le note sono state lette tutte.
+        if unread > 0 {
+            Vec::new()
+        } else {
+            vec![UiNode::empty_state(Text::key(DAY_TASKS_NONE))]
+        }
     } else {
         rows(
             tasks
@@ -253,19 +271,14 @@ fn tasks_group(host: &dyn ReadApi, date: &str, is_today: bool) -> Result<UiNode,
     };
     // Oltre il tetto delle note lette i compiti non si contano: si dice
     // quante note restano, che è ciò che si sa senza leggerle.
-    let unread = (notes.total as usize).saturating_sub(notes.items.len());
-    if unread > 0 && total > 0 {
+    if unread > 0 {
         children.push(UiNode::text(counted(
             DAY_TASKS_UNREAD_ONE,
             DAY_TASKS_UNREAD,
             unread,
         )));
     }
-    Ok(group(
-        KEY_TASKS,
-        Text::message(title_key, vec![count(total)]),
-        children,
-    ))
+    children
 }
 
 // ---------------------------------------------------------------------------
@@ -756,6 +769,18 @@ mod tests {
             assert_eq!(lines.len(), DAY_ROWS + 1);
             assert_eq!(lines[DAY_ROWS], format!("<{DAY_MORE} 950>"));
         }
+    }
+
+    #[test]
+    fn notes_left_unread_are_said_even_without_a_task_to_show() {
+        let lines = |unread| {
+            let section = group(KEY_TASKS, Text::from("compiti"), task_rows(&[], unread));
+            groups(&UiNode::column(0, vec![section])).remove(0).2
+        };
+        assert_eq!(lines(0), [format!("<{DAY_TASKS_NONE}>")]);
+        // Le note lette non hanno più compiti, ma altre non si sono lette:
+        // «Nessun compito» sarebbe falso.
+        assert_eq!(lines(3), [format!("<{DAY_TASKS_UNREAD} 3>")]);
     }
 
     #[test]

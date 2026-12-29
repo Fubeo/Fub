@@ -71,8 +71,8 @@
 /* La figura davanti al titolo nella Base vera: 8 px dal nome e il colore del
    testo, come nella tabella finta del simulatore (`.d-base-r`); in riga, perché
    un nome lungo si tronchi ancora coi puntini. */
-.tile button:not(.d-row) > [data-figure] { margin-right: 8px; font-size: 13px; }
-.tile button:not(.d-row) > svg[data-figure] { vertical-align: -3px; }
+.tile :is(button:not(.d-row), [role="rowheader"]) > [data-figure] { margin-right: 8px; font-size: 13px; }
+.tile :is(button:not(.d-row), [role="rowheader"]) > svg[data-figure] { vertical-align: -3px; }
 .tile .cal { padding: 0 4px 4px; max-width: 420px; }
 .d-page .vuoto { position: relative; z-index: 1; padding: 6px 10px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; white-space: normal; }
 .d-page .vuoto b { display: block; margin-bottom: 2px; color: var(--text); font-weight: 600; }
