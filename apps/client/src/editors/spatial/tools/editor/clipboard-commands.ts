@@ -885,7 +885,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
   if (options.motore) {
     life.add(
       registraCronologia(options.motore, () => {
-        ctx.history.clear();
+        ctx.history.clear(true);
         syncControls();
       }),
     );

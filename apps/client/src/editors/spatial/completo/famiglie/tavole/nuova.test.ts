@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import type { TavoleDocumento } from "../../sezioni";
-import { chiediNuovaTavola, nuovaTavolaDiSerie, valoriNuovaTavola } from "./nuova";
+import { chiediNuovaTavola, nuovaTavolaDiSerie, postoDellaNuova, valoriNuovaTavola } from "./nuova";
 import { sezioneTavole } from "./sezione";
 import { TESTI } from "./testi";
 
@@ -36,9 +36,12 @@ describe("ui.newArtboard: i campi di serie", () => {
     expect(nuovaTavolaDiSerie(tavole(["Tavola 1", "Tavola 2", "Tavola 4"]))).toEqual({ name: "Tavola 5", x: 960, y: 10, width: 300, height: 200 });
   });
 
-  it("senza tavole: 612 × 792 nell'origine", () => {
-    expect(nuovaTavolaDiSerie(tavole([]))).toEqual({ name: "Tavola 1", x: 0, y: 0, width: 612, height: 792 });
-    expect(nuovaTavolaDiSerie(undefined)).toEqual({ name: "Tavola 1", x: 0, y: 0, width: 612, height: 792 });
+  it("senza tavole la prima è la pagina: la nuova è la seconda, alla sua destra", () => {
+    const conPagina: TavoleDocumento = { ...tavole([]), pagina: [10, 5, 400, 300] };
+    expect(nuovaTavolaDiSerie(conPagina)).toEqual({ name: "Tavola 2", x: 430, y: 5, width: 400, height: 300 });
+    expect(postoDellaNuova(conPagina)).toBe(1);
+    expect(postoDellaNuova(tavole(["Tavola 1", "Retro"]))).toBe(2);
+    expect(nuovaTavolaDiSerie(undefined)).toEqual({ name: "Tavola 2", x: 632, y: 0, width: 612, height: 792 });
   });
 
   it("il nome va al motore solo se non è quello di serie", () => {

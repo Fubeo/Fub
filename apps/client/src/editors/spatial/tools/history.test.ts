@@ -303,7 +303,7 @@ describe("i salti nella cronologia", () => {
 
   it("dopo i passi dimenticati parte dal più vecchio che ricorda", () => {
     const { engine, history, texts } = strokes(5, 3);
-    expect(history.trimmed).toBe(true);
+    expect([history.trimmed, history.fromOpening]).toEqual([true, false]);
     expect(history.start).toBe(2);
     expect(history.steps().map((step) => step.serial)).toEqual([3, 4, 5]);
     history.goTo(engine, history.start);
@@ -414,6 +414,20 @@ describe("i segni", () => {
     history.clear();
     expect([history.marks.length, history.marked, history.canUndo, history.trimmed]).toEqual([0, 0, false, false]);
     expect(history.position).toBe(history.start);
+  });
+
+  it("cancellata sullo stesso disegno, il punto di partenza non è più la sua apertura", () => {
+    const { engine } = open(SOURCE);
+    const history = new History(HISTORY_LIMIT, clock().now);
+    history.clear(true);
+    expect(history.fromOpening).toBe(true);
+    steps(history, engine, ["o5e6f7g8h"]);
+    history.clear(true);
+    expect([history.fromOpening, history.trimmed]).toEqual([false, false]);
+    history.clear(true);
+    expect(history.fromOpening).toBe(false);
+    history.clear();
+    expect(history.fromOpening).toBe(true);
   });
 });
 

@@ -38,6 +38,8 @@ export interface TavolaDocumento {
 /// Le tavole del disegno aperto, quella attuale (dove sta la vista) e come andarci.
 export interface TavoleDocumento {
   readonly elenco: readonly TavolaDocumento[];
+  /// La pagina: in un disegno senza tavole il motore la conta come la prima.
+  readonly pagina?: TavolaDocumento["rect"];
   readonly attuale: string | null;
   /// Porta la vista sulla tavola di posto `indice`.
   readonly visita: (indice: number) => void;

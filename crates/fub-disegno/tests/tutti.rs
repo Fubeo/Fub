@@ -44,6 +44,7 @@ mod lunghezze_della_scena;
 mod maglia;
 mod marionetta_riapre;
 mod modo_di_disegno;
+mod nome_delle_tavole_nuove;
 mod oggetti_sul_tracciato;
 mod pathfinder_tocco;
 mod pittura_dinamica;
