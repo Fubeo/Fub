@@ -118,7 +118,7 @@ function manifesto(cartella) {
 const parole = (testo) => new Set(testo.match(/\w+/g));
 const nomina = (testo, nomi) => nomi.size > 0 && !nomi.isDisjointFrom(parole(testo));
 
-const VOCE = /^(pub(?:\([^)]*\))?\s+)?(?:(?:const\s+(?=fn))?(fn|const|static|struct|enum|type|impl|macro_rules!))(?![A-Za-z0-9_])\s*([A-Za-z0-9_]*)/;
+const VOCE = /^(pub(?:\([^)]*\))?\s+)?(?:(?:(?:const|async|unsafe|extern(?:\s+"[^"]*")?)\s+(?=(?:(?:async|unsafe|extern(?:\s+"[^"]*")?)\s+)*fn\b))*(fn|const|static|struct|enum|type|impl|macro_rules!))(?![A-Za-z0-9_])\s*([A-Za-z0-9_]*)/;
 
 /** Il tipo di un `impl`: quello dopo `for`, se c'è, senza il suo percorso. */
 const TIPO = /^impl\b(?:\s*<.*?>(?=\s))?\s+(?:.*\sfor\s+)?[&\s]*(?:\w+::)*(\w+)/;
@@ -382,13 +382,14 @@ function autoprova() {
     metti("crates/uno/src/omonimo.rs", "fn file() {}\nfn b() { file() }\n");
     metti("crates/uno/src/usa/sotto.rs", "pub fn vicina() {\n    1\n}\nmod tests {\n    use crate::aiuto::tests::carattere;\n}\n");
     metti("crates/uno/src/chiama.rs", "fn c() { vicina() }\n");
-    metti("crates/uno/tests/tutti.rs", "mod common;\nmod legge;\nmod usa;\nmod chiama;\nmod niente;\n");
+    metti("crates/uno/tests/tutti.rs", "mod common;\nmod legge;\nmod usa;\nmod chiama;\nmod attende;\nmod niente;\n");
     metti("crates/uno/tests/mirror.rs", '#[test]\nfn a() { b("/../../apps/client/src/x.ts") }\n');
     metti("crates/uno/tests/legge.rs", '#[test]\nfn a() { b("../../../docs/a.md") }\n');
-    metti("crates/uno/tests/common/mod.rs", 'pub fn radice() -> P {\n  q("../..")\n}\npub fn vettori() -> V {\n  radice()\n}\npub fn altro() {}\n');
+    metti("crates/uno/tests/common/mod.rs", 'pub fn radice() -> P {\n  q("../..")\n}\npub fn vettori() -> V {\n  radice()\n}\npub fn altro() {}\npub(crate) async unsafe fn lenta() {\n  radice()\n}\n');
     metti("crates/uno/tests/common/altri.rs", "pub fn indiretto() {\n  super::vettori()\n}\n");
     metti("crates/uno/tests/usa.rs", "#[test]\nfn a() { common::radice(); }\n");
     metti("crates/uno/tests/chiama.rs", "#[test]\nfn a() { common::altri::indiretto(); }\n");
+    metti("crates/uno/tests/attende.rs", "#[test]\nfn a() { common::lenta(); }\n");
     metti("crates/uno/tests/niente.rs", '#[test]\nfn a() { common::altro(); c("../../tests/fixtures/x.md"); }\n');
     metti("crates/due/Cargo.toml", '[package]\nname = "due"\n');
     metti("crates/due/tests/libero.rs", '#[test]\nfn a() { b("../../README.md") }\n');
@@ -398,7 +399,7 @@ function autoprova() {
     const voluto = [
       "(binary_id(=due::libero))",
       "(binary_id(=uno::mirror))",
-      "(binary_id(=uno::tutti) & test(/^(chiama|legge|usa)::/))",
+      "(binary_id(=uno::tutti) & test(/^(attende|chiama|legge|usa)::/))",
       "(package(=uno) & not kind(=test) & test(/^(aiuto|entra::dentro|esce|esce::tests|usa|usa::sotto)::/))",
     ].join(" + ");
     atteso(`il filtro è ${espressione}, atteso ${voluto}`, espressione === voluto);
