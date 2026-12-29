@@ -355,7 +355,7 @@ describe("Impostazioni aperte in una linguetta", () => {
       icon: "📓",
       favorite: false,
       last_opened: 0,
-      keys_seen: {},
+      keys_seen: {}, keys_seen_profiles: {},
     } as KnownVault;
     box.host = createFakeHost({ knownVaults: [known] });
     const shellTab = await openTabOn("vault");
@@ -382,7 +382,7 @@ describe("Impostazioni aperte in una linguetta", () => {
   });
 
   it("rinominare un vault tiene l'icona cambiata altrove dopo che la riga è disegnata", async () => {
-    const known = { root: "/v/Appunti", name: "Diario", icon: "📓", favorite: false, last_opened: 0, keys_seen: {} } as KnownVault;
+    const known = { root: "/v/Appunti", name: "Diario", icon: "📓", favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} } as KnownVault;
     box.host = createFakeHost({ knownVaults: [known] });
     await openTabOn("vault");
     const rename = await vi.waitFor(() => {

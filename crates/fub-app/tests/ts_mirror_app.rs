@@ -533,9 +533,8 @@ fn expected() -> Value {
         })],
         // Il registro dei vault (§11.1): quello appuntato con la sua icona e un
         // recente nudo, perché i campi opzionali hanno due forme e il mirror
-        // deve reggerle entrambe. Il primo porta anche una scorciatoia già
-        // guardata (§23.13), che è l'unico campo del registro a non descrivere
-        // il vault ma cosa questa macchina ha visto di lui.
+        // deve reggerle entrambe. Il primo porta anche le scorciatoie già
+        // guardate (§23.13): cosa questa macchina ha visto di lui.
         "VaultEntry": [
             to_value(VaultEntry {
                 root: "/vault".into(),
@@ -543,9 +542,8 @@ fn expected() -> Value {
                 icon: Some("📓".into()),
                 favorite: true,
                 last_opened: 1_700_000_000_000,
-                keys_seen: [("keys.note.create".to_string(), "Mod-Alt-k".to_string())]
-                    .into_iter()
-                    .collect(),
+                keys_seen: support::accordo("Mod-Alt-k"),
+                keys_seen_profiles: [("Scrittura".to_string(), support::accordo("Mod-Alt-j"))].into(),
             }),
             to_value(VaultEntry {
                 root: "/altro".into(),
@@ -554,6 +552,7 @@ fn expected() -> Value {
                 favorite: false,
                 last_opened: 1_699_000_000_000,
                 keys_seen: Default::default(),
+                keys_seen_profiles: Default::default(),
             }),
         ],
         // Il notice come l'app lo manda su `fub://event` (#216): un fatto di un
