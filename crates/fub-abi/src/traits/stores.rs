@@ -322,6 +322,11 @@ pub trait VaultWrite: VaultRead {
     /// non coincide. Il controllo e la scrittura sono atomici. Non esiste
     /// una sovrascrittura cieca implicita.
     ///
+    /// Un file **nuovo** che il suo formato non sa leggere (una nota non UTF-8,
+    /// per esempio) nasce lo stesso, senza modello, come all'apertura del vault.
+    /// Riscrivere un documento con byte illeggibili invece fallisce, e il file
+    /// resta com'era.
+    ///
     /// La revisione restituita identifica i byte depositati. La precondizione
     /// si ottiene da `document_revision` o da una scrittura precedente, non
     /// ricodificando una rappresentazione che potrebbe aver cambiato i byte.

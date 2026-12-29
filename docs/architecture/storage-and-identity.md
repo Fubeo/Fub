@@ -104,7 +104,7 @@ sequenceDiagram
 
 Nei percorsi staccati dell'host il chiamante non tiene il lock del workspace
 durante codice esterno. Gli eventi vengono pubblicati dopo l'operazione
-autorevole.
+autorevole. Un file nuovo che il suo formato non sa leggere nasce opaco, come all'apertura, e così torna dal cestino; riscriverlo illeggibile si rifiuta.
 
 ## Cancellazione
 

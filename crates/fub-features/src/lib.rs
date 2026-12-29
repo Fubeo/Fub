@@ -170,8 +170,8 @@ pub use backlinks::{
 };
 #[cfg(feature = "backup")]
 pub use backup::{
-    BackupCommands, BackupView, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW, VAULT_BACKUP,
-    VAULT_BACKUP_RESTORE,
+    BackupCommands, BackupView, BACKUP_ATTACHMENTS_KEY, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW,
+    VAULT_BACKUP, VAULT_BACKUP_RESTORE,
 };
 #[cfg(feature = "base")]
 pub use base::{BaseIndex, BASE_ID};

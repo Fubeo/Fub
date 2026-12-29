@@ -3,8 +3,14 @@
 //! Non è un backup fuori dal vault: `HostApi` non scrive oltre il recinto, e
 //! `permission::EXTERNAL_FS` oggi non ha un consumatore. I byte stanno in
 //! `.fub/plugins/fub.backup/<data>/…` (o `<data>.1/…`, vedi sotto), che il vault
-//! non indicizza. Ripristino = i byte copiati dei documenti che nel vault non ci
+//! non indicizza. Ripristino = i byte copiati dei file che nel vault non ci
 //! sono più, scritti soltanto dove il nome è ancora libero.
+//!
+//! I file si prendono dall'**anagrafe** del vault, non dall'elenco dei
+//! documenti: lì mancano gli allegati, i tipi che nessuno riconosce e le note
+//! che non si leggono come testo, e un backup che li salta li perde in
+//! silenzio. Gli allegati si possono lasciare fuori
+//! ([`BACKUP_ATTACHMENTS_KEY`]), le note mai.
 //!
 //! Si copiano **byte**, mai testo: un `.docx`, un PDF o una nota con un encoding
 //! suo entrano nello snapshot come stanno sul disco. Un file che non si legge
@@ -14,7 +20,7 @@
 //! dello stesso giorno aveva di un file saltato passa nel nuovo, e se non si
 //! rilegge lo snapshot del giorno resta com'era ([`carry_over`]).
 //!
-//! Il manifest `snapshots.json` è il punto di commit. Un backup copia le note
+//! Il manifest `snapshots.json` è il punto di commit. Un backup copia i file
 //! nella cartella del giorno che il manifest **non** nomina, poi riscrive il
 //! manifest perché la nomini, e solo dopo cancella la cartella vecchia: un
 //! guasto a metà copia lascia lo snapshot precedente intero, e la copia
@@ -40,7 +46,7 @@
 //!
 //! Gli snapshot ruotano: dopo ogni backup riuscito restano i più recenti
 //! [`BACKUP_KEEP_KEY`] (10 di serie, `0` li tiene tutti). Senza, crescevano
-//! dentro il vault per sempre, e ognuno è una copia di tutte le note.
+//! dentro il vault per sempre, e ognuno è una copia di tutti i file.
 
 use crate::counted::counted;
 use fub_abi::command::{
@@ -56,8 +62,8 @@ use fub_abi::session::ContextMask;
 use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
-    CommandProvider, HostApi, ReadApi, ViewInstance, ViewInterests, ViewProvider, ViewSpec,
-    ViewSurface,
+    CommandProvider, EntryKind, HostApi, IndexQuery, IndexResult, ReadApi, VaultEntry,
+    ViewInstance, ViewInterests, ViewProvider, ViewSpec, ViewSurface,
 };
 use fub_abi::ui::{ActionRef, Intent, UiAction, UiNode, ViewUpdate};
 use serde::{Deserialize, Serialize};
@@ -66,14 +72,16 @@ use serde::{Deserialize, Serialize};
 pub const BACKUP_ID: &str = "fub.backup";
 /// Id della `ViewSpec`.
 pub const BACKUP_VIEW: &str = "backup";
-/// Crea uno snapshot delle note.
+/// Crea uno snapshot dei file del vault.
 pub const VAULT_BACKUP: &str = "vault.backup";
-/// Ripristina le note mancanti da uno snapshot.
+/// Ripristina i file mancanti da uno snapshot.
 pub const VAULT_BACKUP_RESTORE: &str = "vault.backup.restore";
 
 /// Quanti snapshot restano dopo un backup; `0` li tiene tutti.
 pub const BACKUP_KEEP_KEY: &str = "backup.keep";
 const KEEP_DEFAULT: f64 = 10.0;
+/// Se lo snapshot prende anche ciò che non è un documento.
+pub const BACKUP_ATTACHMENTS_KEY: &str = "backup.attachments";
 
 const MANIFEST: &str = "snapshots.json";
 /// Lo schema del manifest. La 2 dà a ogni snapshot la cartella dei suoi file
@@ -113,24 +121,36 @@ const SHOWN_SKIPPED: usize = 5;
 const S_GROUP: &str = "s_group";
 const S_KEEP: &str = "s_keep";
 const S_KEEP_DESC: &str = "s_keep_desc";
+const S_ATTACHMENTS: &str = "s_attachments";
+const S_ATTACHMENTS_DESC: &str = "s_attachments_desc";
 
-/// Lo schema delle impostazioni del backup: quanti snapshot tenere.
+/// Lo schema delle impostazioni del backup: quanti snapshot tenere e se
+/// copiare anche gli allegati.
 ///
-/// **Non** `program_writable`: abbassarla cancella snapshot al backup dopo, e
-/// un componente che potesse farlo da sé potrebbe togliere di mezzo le copie
-/// che l'utente conta di avere.
+/// **Non** `program_writable`: abbassare la prima cancella snapshot al backup
+/// dopo, spegnere la seconda lascia fuori dei file, e un componente che potesse
+/// farlo da sé potrebbe togliere di mezzo le copie che l'utente conta di avere.
 pub fn settings() -> Vec<SettingSpec> {
-    vec![SettingSpec::new(
-        BACKUP_KEEP_KEY,
-        Text::key(S_KEEP),
-        SettingKind::Number {
-            default: KEEP_DEFAULT,
-            min: Some(0.0),
-            max: None,
-        },
-    )
-    .describing(Text::key(S_KEEP_DESC))
-    .grouped(Text::key(S_GROUP))]
+    vec![
+        SettingSpec::new(
+            BACKUP_KEEP_KEY,
+            Text::key(S_KEEP),
+            SettingKind::Number {
+                default: KEEP_DEFAULT,
+                min: Some(0.0),
+                max: None,
+            },
+        )
+        .describing(Text::key(S_KEEP_DESC))
+        .grouped(Text::key(S_GROUP)),
+        SettingSpec::new(
+            BACKUP_ATTACHMENTS_KEY,
+            Text::key(S_ATTACHMENTS),
+            SettingKind::Toggle { default: true },
+        )
+        .describing(Text::key(S_ATTACHMENTS_DESC))
+        .grouped(Text::key(S_GROUP)),
+    ]
 }
 
 /// Le stringhe del pannello e dei comandi.
@@ -141,10 +161,10 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(EMPTY, "Nessuno snapshot.")
             .with(RUN_LABEL, "Backup ora")
             .with(RESTORE_LABEL, "Ripristina")
-            .with(SNAPSHOT, "{id} ({n} note)")
+            .with(SNAPSHOT, "{id} ({n} file)")
             .with(E_MISSING, "Nessuno snapshot «{id}».")
-            .with(P_BACKUP, "Salvate {n} note in «{id}»")
-            .with(P_RESTORE, "Ripristinate {n} note da «{id}»")
+            .with(P_BACKUP, "Salvati {n} file in «{id}»")
+            .with(P_RESTORE, "Ripristinati {n} file da «{id}»")
             .with(FAILED, "Backup: {reason}")
             .with(
                 E_SCHEMA,
@@ -167,8 +187,8 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 E_PARTIAL,
-                "Ripristino interrotto da «{id}»: create {done} note su {total}, \
-                 le altre no. {reason}",
+                "Ripristino interrotto da «{id}»: creati {done} file su {total}, \
+                 gli altri no. {reason}",
             )
             .with(
                 P_BACKUP_PARTIAL,
@@ -218,15 +238,22 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Dopo ogni backup riuscito si cancellano le copie più vecchie \
                  oltre questo numero. 0 le tiene tutte.",
             )
+            .with(S_ATTACHMENTS, "Copia anche gli allegati")
+            .with(
+                S_ATTACHMENTS_DESC,
+                "Immagini, PDF, audio e ogni altro file del vault. Ogni copia li \
+                 contiene per intero: con molti file grandi occupa molto spazio. \
+                 Le note si copiano sempre.",
+            )
             .with("vault.backup.title", "Backup del vault")
             .with(
                 "vault.backup.desc",
-                "Copia le note nello spazio dati del componente, per data.",
+                "Copia i file del vault nello spazio dati del componente, per data.",
             )
             .with("vault.backup.restore.title", "Ripristina backup")
             .with(
                 "vault.backup.restore.desc",
-                "Ricrea le note dello snapshot che nel vault non ci sono più.",
+                "Ricrea i file dello snapshot che nel vault non ci sono più.",
             )
             .with("vault.backup.restore.id.title", "Id")
             .with(
@@ -238,10 +265,10 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(EMPTY, "No snapshots.")
             .with(RUN_LABEL, "Back up now")
             .with(RESTORE_LABEL, "Restore")
-            .with(SNAPSHOT, "{id} ({n} notes)")
+            .with(SNAPSHOT, "{id} ({n} files)")
             .with(E_MISSING, "No snapshot «{id}».")
-            .with(P_BACKUP, "Saved {n} notes in «{id}»")
-            .with(P_RESTORE, "Restored {n} notes from «{id}»")
+            .with(P_BACKUP, "Saved {n} files in «{id}»")
+            .with(P_RESTORE, "Restored {n} files from «{id}»")
             .with(FAILED, "Backup: {reason}")
             .with(
                 E_SCHEMA,
@@ -264,7 +291,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 E_PARTIAL,
-                "Restore from «{id}» stopped: {done} of {total} notes created, the \
+                "Restore from «{id}» stopped: {done} of {total} files created, the \
                  rest were not. {reason}",
             )
             .with(
@@ -311,15 +338,22 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "After each successful backup, the oldest snapshots beyond this \
                  number are deleted. 0 keeps them all.",
             )
+            .with(S_ATTACHMENTS, "Copy attachments too")
+            .with(
+                S_ATTACHMENTS_DESC,
+                "Images, PDFs, audio and every other file in the vault. Each copy \
+                 holds them in full: with many large files it takes a lot of \
+                 space. Notes are always copied.",
+            )
             .with("vault.backup.title", "Back up vault")
             .with(
                 "vault.backup.desc",
-                "Copies notes into the component data space, keyed by date.",
+                "Copies the vault files into the component data space, keyed by date.",
             )
             .with("vault.backup.restore.title", "Restore backup")
             .with(
                 "vault.backup.restore.desc",
-                "Recreates snapshot notes that are no longer in the vault.",
+                "Recreates snapshot files that are no longer in the vault.",
             )
             .with("vault.backup.restore.id.title", "Id")
             .with(
@@ -511,7 +545,12 @@ fn backup(mode: InvokeMode, host: &mut dyn HostApi) -> Result<CommandOutcome, Pl
     // Prima di tutto, anche in prova: un manifest che non si può riscrivere
     // ferma il backup prima che scriva qualcosa.
     let mut store = load(host)?;
-    let docs = host.list_documents(None)?.items;
+    let attachments = attachments(host);
+    let docs: Vec<DocId> = entries(host)?
+        .into_iter()
+        .filter(|entry| attachments || entry.kind == EntryKind::Document)
+        .map(|entry| entry.id)
+        .collect();
     let n = docs.len() as i64;
     if mode.is_dry_run() {
         return Ok(CommandOutcome::notify(Text::message(
@@ -759,12 +798,8 @@ fn restore(
     };
     let dir = snapshot.dir();
     let prefix = format!("{dir}/");
-    let existing: std::collections::BTreeSet<String> = host
-        .list_documents(None)?
-        .items
-        .into_iter()
-        .map(|d| d.0)
-        .collect();
+    let existing: std::collections::BTreeSet<String> =
+        entries(host)?.into_iter().map(|entry| entry.id.0).collect();
     // Che cosa lo snapshot dice di contenere, e che cosa se ne può rileggere
     // adesso. Tutto si decide **prima** di creare una nota: un ripristino
     // fermato non lascia niente a metà.
@@ -870,6 +905,34 @@ fn restore(
         P_RESTORE,
         vec![Arg::int("n", n), Arg::text(ID, id)],
     )))
+}
+
+/// Ogni file del vault, documento o no.
+fn entries(host: &dyn HostApi) -> Result<Vec<VaultEntry>, PluginError> {
+    match host.query_index(IndexQuery::Entries {
+        of_kind: None,
+        within: None,
+        page: None,
+    })? {
+        IndexResult::Entries(paged) => Ok(paged.items),
+        // La risposta può nominare i file del vault: va nel log solo il fatto.
+        _ => {
+            tracing::error!("backup: l'anagrafe ha risposto con un'altra forma");
+            Err(PluginError::Internal(Text::message(
+                FAILED,
+                vec![Arg::text("reason", "index")],
+            )))
+        }
+    }
+}
+
+/// Se copiare anche ciò che non è un documento; un'impostazione che non si
+/// legge vale il suo valore di serie, che non lascia fuori niente.
+fn attachments(host: &dyn HostApi) -> bool {
+    host.setting(BACKUP_ATTACHMENTS_KEY)
+        .ok()
+        .and_then(|value| value.as_toggle())
+        .unwrap_or(true)
 }
 
 /// Quanti snapshot tenere, dall'impostazione; `0` = tutti.

@@ -13,8 +13,8 @@ use fub_abi::settings::SettingValue;
 use fub_abi::traits::{PluginManifest, ViewInstance};
 use fub_abi::ui::{ActionId, UiAction, UiKind, UiNode, ViewUpdate};
 use fub_features::{
-    BackupCommands, BackupView, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW, VAULT_BACKUP,
-    VAULT_BACKUP_RESTORE,
+    BackupCommands, BackupView, BACKUP_ATTACHMENTS_KEY, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW,
+    VAULT_BACKUP, VAULT_BACKUP_RESTORE,
 };
 use fub_format_markdown::MarkdownProvider;
 use fub_kernel::{FormatRegistry, Workspace};
@@ -104,7 +104,7 @@ fn backup_and_restore_deleted_notes() {
 
     let tree = ws.render_view(&ViewInstance::only(BACKUP_VIEW)).unwrap();
     let titles = titles(&tree);
-    assert!(titles.iter().any(|t| t.contains("2 note")), "{titles:?}");
+    assert!(titles.iter().any(|t| t.contains("2 file")), "{titles:?}");
 
     ws.delete_document(&DocId::new("Inbox/a.md"))
         .expect("cestina");
@@ -288,7 +288,7 @@ fn an_unreadable_file_is_skipped_and_named_not_the_whole_backup() {
         "niente messaggio da log: {json}"
     );
     assert!(
-        titles(&tree).iter().any(|t| t.contains("2 note")),
+        titles(&tree).iter().any(|t| t.contains("2 file")),
         "lo snapshot c'è, con ciò che si è copiato: {:?}",
         titles(&tree)
     );
@@ -372,7 +372,7 @@ fn a_partial_backup_keeps_the_morning_copy_of_the_skipped_file() {
         "lo snapshot del mattino non resta com'era, e l'avviso non lo dice: {json}"
     );
     assert!(
-        titles(&tree).iter().any(|t| t.contains("3 note")),
+        titles(&tree).iter().any(|t| t.contains("3 file")),
         "lo snapshot ha ancora tutte le note: {:?}",
         titles(&tree)
     );
@@ -407,7 +407,7 @@ fn a_backup_that_reads_nothing_keeps_todays_full_snapshot() {
     lock(&vault, &["a.md", "b.md"], false);
 
     assert!(
-        titles(&tree).iter().any(|t| t.contains("2 note")),
+        titles(&tree).iter().any(|t| t.contains("2 file")),
         "lo snapshot non si svuota: {:?}",
         titles(&tree)
     );
@@ -509,6 +509,111 @@ fn the_commands_are_in_the_record() {
     let ids: Vec<String> = ws.commands().into_iter().map(|c| c.id).collect();
     assert!(ids.contains(&VAULT_BACKUP.to_string()), "{ids:?}");
     assert!(ids.contains(&VAULT_BACKUP_RESTORE.to_string()), "{ids:?}");
+}
+
+/// Lancia `vault.backup` e torna l'id dell'unico snapshot.
+fn backed_up(ws: &mut Workspace) -> String {
+    ws.invoke_command(
+        VAULT_BACKUP,
+        serde_json::json!({}),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("backup");
+    titles(&ws.render_view(&ViewInstance::only(BACKUP_VIEW)).unwrap())
+        .iter()
+        .find_map(|t| t.split_whitespace().next().map(str::to_string))
+        .expect("id snapshot")
+}
+
+fn restore_from(ws: &mut Workspace, id: &str) {
+    ws.invoke_command(
+        VAULT_BACKUP_RESTORE,
+        serde_json::json!({ "id": id }),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("restore");
+}
+
+/// **Nello snapshot c'è ogni file del vault, non solo ciò che si legge come
+/// nota.** Un PDF, un file che nessuno riconosce e una nota in Latin-1 non
+/// stanno nell'indice dei documenti: il backup li lasciava fuori senza dirlo, e
+/// cancellati non tornavano più.
+#[test]
+fn attachments_and_notes_that_are_not_utf8_come_back_too() {
+    let files: [(&str, &[u8]); 3] = [
+        ("Allegati/doc.pdf", b"%PDF-1.7\n\xe2\xe3\xcf\xd3"),
+        ("Allegati/dati.sconosciuto", b"\x00\x01\xff"),
+        ("latin1.md", b"# Caff\xe8\n"),
+    ];
+    let vault = Vault::new();
+    vault.put("a.md", "# A\n");
+    std::fs::create_dir_all(vault.root.join("Allegati")).unwrap();
+    for (path, bytes) in files {
+        std::fs::write(vault.root.join(path), bytes).unwrap();
+    }
+    let mut ws = vault.open();
+    let id = backed_up(&mut ws);
+
+    for (path, _) in files {
+        std::fs::remove_file(vault.root.join(path)).unwrap();
+    }
+    ws.reindex().expect("reindex");
+    restore_from(&mut ws, &id);
+
+    for (path, bytes) in files {
+        assert_eq!(
+            std::fs::read(vault.root.join(path)).ok().as_deref(),
+            Some(bytes),
+            "{path}"
+        );
+    }
+}
+
+/// Una nota copiata quando era UTF-8 e che adesso non lo è più **c'è**: il suo
+/// nome non è libero. Creduto libero, il ripristino creava le note prima di lei
+/// e si fermava a metà.
+#[test]
+fn a_note_that_stopped_being_utf8_does_not_stop_the_restore() {
+    let vault = Vault::new();
+    vault.put("a.md", "# A\n");
+    vault.put("b.md", "# B\n");
+    vault.put("c.md", "# C\n");
+    let mut ws = vault.open();
+    let id = backed_up(&mut ws);
+
+    std::fs::write(vault.root.join("b.md"), b"# Caff\xe8\n").unwrap();
+    std::fs::remove_file(vault.root.join("a.md")).unwrap();
+    std::fs::remove_file(vault.root.join("c.md")).unwrap();
+    ws.reindex().expect("reindex");
+    restore_from(&mut ws, &id);
+
+    assert_eq!(std::fs::read(vault.root.join("a.md")).unwrap(), b"# A\n");
+    assert_eq!(
+        std::fs::read(vault.root.join("b.md")).unwrap(),
+        b"# Caff\xe8\n"
+    );
+    assert_eq!(std::fs::read(vault.root.join("c.md")).unwrap(), b"# C\n");
+}
+
+/// Chi ha un vault pieno di video può lasciarli fuori: le note restano dentro
+/// tutte, anche quella che non si legge come testo.
+#[test]
+fn attachments_can_be_left_out_and_the_notes_cannot() {
+    let vault = Vault::new();
+    vault.put("a.md", "# A\n");
+    std::fs::write(vault.root.join("latin1.md"), b"# Caff\xe8\n").unwrap();
+    std::fs::write(vault.root.join("video.mp4"), b"\x00\x00").unwrap();
+    let mut ws = vault.open();
+    ws.set_setting(BACKUP_ATTACHMENTS_KEY, SettingValue::Toggle(false))
+        .expect("impostata");
+    let id = backed_up(&mut ws);
+
+    let copy = vault.root.join(".fub/plugins/fub.backup").join(id);
+    assert!(copy.join("a.md").is_file());
+    assert!(copy.join("latin1.md").is_file());
+    assert!(!copy.join("video.mp4").exists());
 }
 
 /// Un orologio che avanza a mano, un giorno alla volta.

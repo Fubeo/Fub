@@ -148,14 +148,24 @@ impl PreparedDocumentRestore {
             } => {
                 let source = match source_kind {
                     fub_abi::format::SourceKind::Text => {
-                        DocumentSource::Text(documents.read(&entry.id)?)
+                        documents.read(&entry.id).map(DocumentSource::Text)
                     }
                     fub_abi::format::SourceKind::Bytes => {
-                        DocumentSource::Bytes(documents.read_bytes(&entry.id)?)
+                        documents.read_bytes(&entry.id).map(DocumentSource::Bytes)
                     }
                 };
-                let revision = Revision::of_bytes(source.bytes());
-                (revision, Some((*parser).invoke(source)?))
+                let read = source.and_then(|source| {
+                    let revision = Revision::of_bytes(source.bytes());
+                    Ok((revision, (*parser).invoke(source)?))
+                });
+                match read {
+                    Ok((revision, model)) => (revision, Some(model)),
+                    // Un documento che il suo formato non sa leggere (non
+                    // UTF-8, rifiutato dal parser) torna com'era andato: un file
+                    // senza modello, come all'apertura. Se nemmeno i byte si
+                    // leggono, l'impronta fallisce e il file resta nel cestino.
+                    Err(_) => (documents.fingerprint(&entry.id)?, None),
+                }
             }
             RestoreContent::Attachment => (documents.fingerprint(&entry.id)?, None),
         };
