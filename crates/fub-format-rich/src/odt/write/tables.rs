@@ -38,7 +38,7 @@ pub(super) fn width(table: &Table) -> Result<usize, RichError> {
         };
         for cell in &row.cells {
             let span = cell.span.unwrap_or(1) as usize;
-            n += match &cell.k {
+            n = n.saturating_add(match &cell.k {
                 // Le celle coperte che seguono, tolte quelle di uno span che
                 // la shell ha cambiato.
                 Some(k) => {
@@ -48,7 +48,7 @@ pub(super) fn width(table: &Table) -> Result<usize, RichError> {
                         .saturating_sub(spanned(&key.open))
                 }
                 None => span,
-            };
+            });
         }
         width = width.max(n);
     }
@@ -175,7 +175,8 @@ impl<'a> Writer<'a> {
         // tabella di partenza, non se il file le dichiarava male.
         let had = self.tables.iter().find(|(k, ..)| *k == table.k);
         let delta = match had {
-            Some((.., had)) if !fresh => width(table)? as isize - *had as isize,
+            Some((.., had)) if !fresh => isize::try_from(width(table)? as i128 - *had as i128)
+                .map_err(|_| RichError::Codec("odt: too many covered cells in a table".into()))?,
             _ => 0,
         };
         match delta {

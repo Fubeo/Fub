@@ -692,6 +692,41 @@ fn da_pedice_ad_apice_e_ritorno() {
     }
 }
 
+/// Un pedice scritto sopra uno stile in apice, tolto, torna testo normale: non
+/// ricade nell'apice dello stile. E il contrario.
+#[test]
+fn togliere_il_pedice_non_fa_tornare_l_apice_dello_stile() {
+    for (style, direct) in [("superscript", "subscript"), ("subscript", "superscript")] {
+        let styles = Part {
+            name: "styles.xml",
+            rel: "styles",
+            content_type:
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+            xml: format!(
+                r#"<w:styles xmlns:w="{W}"><w:style w:type="character" w:styleId="Nota"><w:name w:val="Nota"/><w:rPr><w:vertAlign w:val="{style}"/></w:rPr></w:style></w:styles>"#
+            ),
+        };
+        let run = format!(
+            r#"<w:p><w:r><w:rPr><w:rStyle w:val="Nota"/><w:vertAlign w:val="{direct}"/></w:rPr><w:t>2</w:t></w:r></w:p>"#
+        );
+        let file = package("", &run, &[styles]);
+        let mut p = projection(&file);
+        let Some(Inline::Text { m, .. }) = para_mut(&mut p, 0).c.first_mut() else {
+            panic!("il paragrafo non ha un testo")
+        };
+        assert_eq!(m.len(), 1, "{m:?}");
+        m.clear();
+        let out = saved(&file, &p);
+        let xml = main_part(&out);
+        assert_eq!(values(&xml, "w:vertAlign", "w:val"), ["baseline"], "{xml}");
+        let mut again = projection(&out);
+        let Some(Inline::Text { m, .. }) = para_mut(&mut again, 0).c.first_mut() else {
+            panic!("il paragrafo non ha un testo")
+        };
+        assert!(m.is_empty(), "{m:?}");
+    }
+}
+
 /// Un'immagine nuova entra con la sua relazione e il suo tipo di contenuto; un
 /// PNG che il file ha già riusa la sua.
 #[test]

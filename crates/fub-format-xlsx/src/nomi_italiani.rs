@@ -182,31 +182,13 @@ pub fn formula_canonica<'a>(input: &'a str, nome_proprio: impl Fn(&str) -> bool)
     let Ok(tokens) = tokenize(corpo) else {
         return Cow::Borrowed(input);
     };
-    // I nomi che la formula usa come nomi propri: quelli di `LET` e di
-    // `LAMBDA` compaiono anche come parole. Le colonne di un intervallo
-    // (`E:E`) no: sono riferimenti.
-    let due_punti = |indice: Option<usize>| {
-        matches!(
-            indice.and_then(|i| tokens.get(i)).map(|t| &t.tok),
-            Some(Tok::Colon)
-        )
-    };
-    let parole: Vec<String> = tokens
-        .iter()
-        .enumerate()
-        .filter_map(|(indice, token)| match &token.tok {
-            Tok::Word(word)
-                if !due_punti(indice.checked_sub(1)) && !due_punti(Some(indice + 1)) =>
-            {
-                Some(word.to_uppercase())
-            }
-            _ => None,
-        })
-        .collect();
+    // I nomi propri della formula sono quelli che lega lei, con `LET` e
+    // `LAMBDA`. Una parola che si chiama come una funzione può essere altro: la
+    // colonna di un intervallo (`E:E`), una tabella, un valore (`VERO`).
     let legati = nomi_legati(&tokens);
     let proprio = |nome: &str| {
         let alto = nome.to_uppercase();
-        parole.contains(&alto) || nome_proprio(nome)
+        legati.contains(&alto) || nome_proprio(nome)
     };
     let traduci = |nome: &str| -> Option<&'static str> {
         let canonico = canonico(nome)?;
@@ -442,6 +424,17 @@ mod tests {
     fn una_colonna_di_un_intervallo_non_e_un_nome_proprio() {
         assert_eq!(canonica("=E(A1;SOMMA(E:E)>0)"), "=AND(A1,SUM(E:E)>0)");
         assert_eq!(canonica("=O(O:O)"), "=OR(O:O)");
+        assert_eq!(canonica("=E(A1;SOMMA(E : E)>0)"), "=AND(A1,SUM(E : E)>0)");
+        assert_eq!(canonica("=E(A1;SOMMA(E:.E)>0)"), "=AND(A1,SUM(E:.E)>0)");
+    }
+
+    #[test]
+    fn un_valore_o_una_tabella_non_fermano_la_funzione_che_si_chiama_cosi() {
+        assert_eq!(canonica("=E(VERO;VERO())"), "=AND(TRUE,TRUE())");
+        assert_eq!(
+            canonica("=MEDIA(Media[Importo])"),
+            "=AVERAGE(Media[Importo])"
+        );
     }
 
     #[test]

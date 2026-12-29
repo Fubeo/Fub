@@ -944,8 +944,8 @@ impl Projection {
     /// Segna ciò che il codec non riscriverebbe senza perdite: i blocchi
     /// `locked` del corpo e, se il pacchetto non si riscrive intero
     /// (`whole`), tutto ciò che sta fuori dal corpo ([`Projection::body_only`]).
-    /// Il ritorno non legge i segni: il salvataggio li ricava di nuovo dai
-    /// byte del file.
+    /// Il ritorno guarda il secondo per le tabelle nuove; i blocchi bloccati il
+    /// salvataggio li ricava di nuovo dai byte del file.
     pub(crate) fn close(&mut self, locked: &BTreeSet<usize>, whole: bool) {
         for &at in locked {
             match self.blocks.get_mut(at) {

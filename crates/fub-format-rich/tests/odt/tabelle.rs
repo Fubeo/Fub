@@ -230,3 +230,32 @@ fn le_righe_unite_non_si_spostano() {
     }
     assert!(body(&saved(&bytes, &projection)).contains("bbis"));
 }
+
+#[test]
+fn una_cella_coperta_ripetuta_un_numero_assurdo_di_volte_non_cambia_le_colonne() {
+    // Nella prima riga, prima di una cella: il file si apre lo stesso.
+    let bytes = odt(concat!(
+        "<table:table table:name=\"T\"><table:table-column table:number-columns-repeated=\"2\"/>",
+        "<table:table-row><table:covered-table-cell table:number-columns-repeated=\"18446744073709551615\"/>",
+        "<table:table-cell><text:p>a</text:p></table:table-cell></table:table-row></table:table>",
+    ));
+    projection(&bytes);
+    // Dietro una cella unita: tolta la sua riga, la differenza non si conta e
+    // il salvataggio si ferma, invece di scrivere colonne inventate.
+    let bytes = odt(concat!(
+        "<table:table table:name=\"T\"><table:table-column table:number-columns-repeated=\"2\"/>",
+        "<table:table-row><table:table-cell table:number-columns-spanned=\"2\"><text:p>a</text:p>",
+        "</table:table-cell><table:covered-table-cell table:number-columns-repeated=\"18446744073709551614\"/>",
+        "</table:table-row><table:table-row><table:table-cell><text:p>1</text:p></table:table-cell>",
+        "<table:table-cell><text:p>2</text:p></table:table-cell></table:table-row></table:table>",
+    ));
+    let mut without = projection(&bytes);
+    let Block::Table(table) = &mut without.blocks[0] else {
+        panic!("not a table");
+    };
+    table.rows.remove(0);
+    assert!(matches!(
+        save(Codec::Odt, &bytes, &without.to_json().unwrap()),
+        Err(RichError::Codec(reason)) if reason.contains("too many covered cells")
+    ));
+}
