@@ -976,8 +976,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     };
     const at = spot.list.findIndex((other) => other.key === entry.key);
     if (entry.layer) {
-      const other = next(spot.list, at, (each) => each.layer);
-      return other === null ? null : { key: other.key, place: near };
+      const key = next(spot.list, at, (each) => each.layer)?.key ?? spot.parent?.key;
+      return key === undefined ? null : { key, place: near };
     }
     const other = next(spot.list, at, () => true);
     if (other !== null) {
@@ -989,9 +989,10 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     }
     const { parent } = spot;
     if (parent === null) return null;
-    if (!parent.layer) return { key: parent.key, place: near };
-    // Al bordo di un livello, nel livello accanto: dal suo bordo vicino.
+    // Da un gruppo e da un sottolivello si esce; al bordo di un livello si va
+    // nel livello accanto, dal suo bordo vicino.
     const around = locate(parent.key);
+    if (!parent.layer || (around !== null && around.parent !== null)) return { key: parent.key, place: near };
     const beside = around === null ? null : next(around.list, around.list.findIndex((each) => each.key === parent.key), (each) => each.layer);
     return beside === null ? null : { key: beside.key, place: up ? "bottom" : "top" };
   };
@@ -1041,7 +1042,6 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     return end;
   };
 
-  /// La riga in cima che contiene la riga `index`, o lei.
   /// La riga del livello più vicino che contiene la riga `index`; la riga in
   /// cima se nessuno la contiene.
   const layerOf = (index: number): number => {
@@ -1050,6 +1050,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     return at >= 0 ? at : topOf(index);
   };
 
+  /// La riga in cima che contiene la riga `index`, o lei.
   const topOf = (index: number): number => {
     let at = index;
     while (rows[at]!.parent >= 0) at = rows[at]!.parent;
@@ -1066,11 +1067,11 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   };
 
   /// Le righe dietro cui va ciò che cade sotto la riga `index`: lei, e ogni
-  /// contenitore di cui è l'ultima riga, fino al livello escluso.
+  /// contenitore di cui è l'ultima riga, fino al livello in cima escluso.
   const afterChain = (index: number): number[] => {
     const chain = [index];
     const below = rows[index + 1]?.level ?? 0;
-    for (let at = rows[index]!.parent; at >= 0 && !rows[at]!.entry.layer && below <= rows[at]!.level; at = rows[at]!.parent) chain.push(at);
+    for (let at = rows[index]!.parent; at >= 0 && (!rows[at]!.entry.layer || rows[at]!.parent >= 0) && below <= rows[at]!.level; at = rows[at]!.parent) chain.push(at);
     return chain;
   };
 
@@ -1124,7 +1125,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
         ? offer({ key, place: "before" }, { index: top, place: "before", depth })
         : offer({ key, place: "after" }, { index: end, place: "after", depth });
     }
-    if (row.entry.layer) {
+    if (row.entry.layer && row.parent < 0) {
       // Sul bordo alto di un livello, in fondo a ciò che sta sopra.
       if (part < 0.25 && index > 0) {
         const above = topOf(index - 1);
@@ -1134,7 +1135,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       }
       return into(index, "top");
     }
-    if (row.branch) {
+    if (row.branch || row.entry.layer) {
       if (part < 0.25) return before(index);
       if (part <= 0.75 || lastOf(index) > index) return into(index, "top");
     } else if (part < 0.5) {
