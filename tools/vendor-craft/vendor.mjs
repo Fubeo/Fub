@@ -247,9 +247,9 @@ function writeOr(dir, rel, file) {
 /// esecuzione è quello della patch se la patch lo cambia, se no quello nuovo.
 function merge3(ours, base, theirs) {
   const exec = theirs.exec === base.exec ? ours.exec : theirs.exec;
-  // Cambiato da una parte sola: non c'è niente da fondere, neanche in un
-  // binario, che `git merge-file` rifiuta.
-  if (theirs.data.equals(base.data)) return { ok: true, file: { data: ours.data, exec } };
+  // Cambiato da una parte sola, o uguale da tutte e due: non c'è niente da
+  // fondere, neanche in un binario, che `git merge-file` rifiuta.
+  if (theirs.data.equals(base.data) || ours.data.equals(theirs.data)) return { ok: true, file: { data: ours.data, exec } };
   if (ours.data.equals(base.data)) return { ok: true, file: { data: theirs.data, exec } };
   const dir = tempdir("fusione");
   const names = ["nuovo", "base", "patch"];
@@ -735,16 +735,16 @@ function dependencyChanges(beforeDir, afterDir) {
 }
 
 /// I file che una patch tocca. Li dice `git apply`, che legge anche i nomi con
-/// uno spazio o fra virgolette; di un file rinominato nomina solo l'arrivo, e
-/// la partenza si legge dalla patch.
+/// uno spazio, un accento o fra virgolette; di un file rinominato nomina solo
+/// l'arrivo, e la partenza è l'arrivo della patch al contrario.
 function touchedBy(patch) {
   const file = path.resolve(VENDOR, patch);
   // Dalla radice di un repository: in una sua sottocartella `git apply` salta
   // i percorsi che non le stanno sotto.
-  const listed = git(["apply", "--numstat", "-z", file], { cwd: ROOT }).toString().split("\0").filter(Boolean);
-  const out = new Set(listed.map((line) => line.split("\t").slice(2).join("\t")));
-  for (const m of fs.readFileSync(file, "utf8").matchAll(/^rename from (.+)$/gm)) out.add(m[1]);
-  return [...out].sort();
+  const listed = (extra) =>
+    git(["apply", "--numstat", "-z", ...extra, file], { cwd: ROOT }).toString().split("\0").filter(Boolean)
+      .map((line) => line.split("\t").slice(2).join("\t"));
+  return [...new Set([...listed([]), ...listed(["-R"])])].sort();
 }
 
 /// `git apply --check` di `patch` in `dir`, al contrario con `reverse`.
@@ -973,7 +973,7 @@ function selfTest() {
   fs.writeFileSync(path.join(patches, "riscritta"), rows[1].text ?? "");
   if (!applies(fresh, path.join(patches, "riscritta")).ok) problems.push("2-tre-vie: la patch riscritta non si applica sui file nuovi");
   for (const d of [v1, v2, patches, dir, fresh]) fs.rmSync(d, { recursive: true, force: true });
-  problems.push(...unusualFilesCase(), ...removedCrateCase(), ...removedPathCase());
+  problems.push(...unusualFilesCase(), ...sameChangeCase(), ...removedCrateCase(), ...removedPathCase());
   for (const [rel, wanted] of [["crates/doc/a.rs", true], ["crates/doc", true], ["crates/docx/a.rs", false], ["crates/proof/a.rs", false]]) {
     if (underManaged(rel, ["crates/doc"]) !== wanted) problems.push(`percorso tolto da gestiti: ${rel} ${wanted ? "è" : "non è"} gestito`);
   }
@@ -1015,6 +1015,26 @@ function unusualFilesCase() {
     if (!binary.data.equals(Buffer.from([0, 9, 255]))) problems.push(`file insoliti, ${label}: il binario non è quello della patch`);
     if (!script.exec || script.data.toString() !== lines({ 4: "vicina" })) problems.push(`file insoliti, ${label}: lo script perde il permesso o la modifica dell'upstream`);
   }
+  return problems;
+}
+
+/// Un file rinominato si conta anche alla partenza, col suo nome vero se git lo
+/// scrive fra virgolette; la stessa modifica nella patch e nell'upstream si
+/// tiene, anche in un binario; un comando col nome di una proprietà di
+/// `Object` non è un comando.
+function sameChangeCase() {
+  const problems = [];
+  const patches = tempdir("patch");
+  const patch = path.join(patches, "1-rinomina");
+  fs.writeFileSync(patch, 'diff --git "a/src/citt\\303\\240.txt" b/src/paese.txt\nsimilarity index 100%\nrename from "src/citt\\303\\240.txt"\nrename to src/paese.txt\n');
+  const touched = touchedBy(patch).join(", ");
+  if (touched !== "src/città.txt, src/paese.txt") problems.push(`file rinominato: la patch tocca ${touched}`);
+  fs.rmSync(patches, { recursive: true, force: true });
+  const file = (...bytes) => ({ data: Buffer.from(bytes), exec: false });
+  const fused = merge3(file(0, 9, 255), file(0, 1, 2), file(0, 9, 255));
+  if (!fused.ok || !fused.file.data.equals(Buffer.from([0, 9, 255]))) problems.push("stessa modifica a un binario: non si fonde");
+  const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), Object.keys(MOTORI)[0], "constructor"]);
+  if (run.status !== 1 || !run.stderr.toString().startsWith("uso: ")) problems.push("comando «constructor»: accettato");
   return problems;
 }
 
@@ -1211,7 +1231,7 @@ try {
   const [id, command, ...args] = argv;
   if (!id) fail(USO);
   scegli(id);
-  const given = options(args, OPZIONI[command] ?? fail(USO));
+  const given = options(args, Object.hasOwn(OPZIONI, command) ? OPZIONI[command] : fail(USO));
   if (command === "check") {
     fs.rmSync(check().upstream, { recursive: true, force: true });
   } else if (command === "update") {
