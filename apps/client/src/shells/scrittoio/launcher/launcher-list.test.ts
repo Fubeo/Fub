@@ -32,6 +32,7 @@ vi.mock("../../../state/recent", async () => (await import("./launcher.test-data
 vi.mock("../../../state/vault", async () => (await import("./launcher.test-data")).factories["../../../state/vault"]!());
 vi.mock("../../../ui/palette", async () => (await import("./launcher.test-data")).factories["../../../ui/palette"]!());
 
+import { forwardNotice } from "../../../state/kernel";
 import { mountLauncher, type Launcher } from "./launcher";
 
 const note = (doc: string): Row => ({ kind: "note", key: `n:${doc}`, doc, hit: "name", at: null, snippet: null });
@@ -112,5 +113,35 @@ describe("un elenco nato prima di un cambio dei documenti", () => {
     await settle();
     expect(titles()).toEqual(["Uno"]);
     expect(world.asked).toHaveLength(1);
+  });
+});
+
+describe("una risposta data mentre il vault indicizza", () => {
+  const counted = (): string => document.querySelector(".launcher-status")?.textContent ?? "";
+  const indexed = async (): Promise<void> => {
+    forwardNotice({ origin: { actor: { kind: "kernel" }, batch: null }, event: { type: "index_updated" } } as never);
+    await settle();
+  };
+
+  it("lo dice accanto al conto, e finita l'indicizzazione si rifà una volta", async () => {
+    world.answer = () => ({ ...listed("Uno.md"), partial: true });
+    launcher.open("all");
+    await settle();
+    expect(counted()).toBe("launcher.status.one · launcher.status.indexing");
+    world.answer = () => listed("Uno.md", "Zio.md");
+    await indexed();
+    expect(titles()).toEqual(["Uno", "Zio"]);
+    expect(counted()).toBe('launcher.status.count {"count":2}');
+    await indexed();
+    expect(world.asked).toHaveLength(2);
+  });
+
+  it("si rifà anche se non aveva ancora trovato niente", async () => {
+    world.answer = () => ({ rows: [], note: "launcher.note.all.indexing", total: null, partial: true });
+    launcher.open("all");
+    await settle();
+    world.answer = () => listed("Zio.md");
+    await indexed();
+    expect(titles()).toEqual(["Zio"]);
   });
 });

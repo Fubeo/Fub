@@ -18,7 +18,7 @@ const { asked, opened, answers } = vi.hoisted(() => {
     asked: [] as { expression: string; limit: number }[],
     opened: [] as string[],
     /// Quanto tarda la risposta, in millisecondi.
-    answers: { after: 0, total: 1 },
+    answers: { after: 0, total: 1, indexing: "ready" },
   };
 });
 
@@ -39,7 +39,7 @@ vi.mock("../host/query", async (original) => ({
     const doc = `${/prima|seconda|tag|foto/.exec(text)?.[0] ?? "nota"}.md`;
     return { items: [{ doc, occurrences: [] }], offset: 0, total: answers.total };
   },
-  vaultStatus: async () => ({ indexing: false }),
+  vaultStatus: async () => ({ indexing: answers.indexing }),
   entryTimes: async () => ({}),
 }));
 
@@ -69,6 +69,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   answers.after = 0;
   answers.total = 1;
+  answers.indexing = "ready";
   lifetime = openLifetime();
   mountSearch(lifetime);
   emit("vault", "/risposte");
@@ -130,6 +131,20 @@ it("«Mostra altri» continua la stessa domanda, con le opzioni accese", async (
   expect(asked).toHaveLength(2);
   expect(last().limit).toBeGreaterThan(first.limit);
   expect(last().expression).toBe(first.expression);
+});
+
+it("mentre il vault indicizza i risultati trovati dicono di essere quelli di finora", async () => {
+  const summary = () => document.getElementById("search-summary")!.textContent;
+  expect(summary()).toBe("Risultati: 1");
+  answers.indexing = "running";
+  answers.total = 120;
+  write("seconda");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(summary()).toBe("Risultati: 1 di 120 · Indicizzazione in corso…");
+  const rows = [...document.querySelectorAll<HTMLButtonElement>("#search-results > li > button.search-result")];
+  rows[rows.length - 1]!.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(summary()).toContain("Indicizzazione in corso…");
 });
 
 it("un tag premuto con l'espressione regolare accesa si cerca come tag", async () => {

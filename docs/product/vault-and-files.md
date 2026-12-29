@@ -30,17 +30,20 @@ L'apertura procede a fasi:
 3. legge e indicizza i documenti;
 4. segnala i file non leggibili senza rendere inutilizzabile l'intero vault.
 
-Durante l'indicizzazione la ricerca espone lo stato del lavoro invece di
-restituire silenziosamente un risultato incompleto.
+Durante l'indicizzazione il pannello di ricerca e il lanciatore dicono, accanto
+al numero dei risultati, che l'indicizzazione è in corso: sono quelli trovati
+finora, e alla fine la domanda si rifà da sola.
 
-La barra di stato lo dice a voce bassa: «Indicizzazione: 12.345 di 170.001»
-con una barra sottile che avanza, finché il lavoro d'apertura (`vault.index`)
-non finisce; se il lavoro non sa ancora quanti file ha davanti resta la sola
-frase «Indicizzazione in corso». Il conto viene dal `job_progress` del lavoro,
-non dallo stato del vault, che dice solo *se* sta indicizzando. I file creati
+Il lavoro (`vault.index`) sta nel centro attività: l'anello attorno alla
+campanella avanza, e la riga dice il conto («12345 / 170001») con la barra;
+finché il lavoro non sa quanti file ha davanti dice solo che è in corso. Alla
+fine una riga nello storico conta i file letti, senza avviso. Sul tablet lo
+dice anche la barra di stato, che sul telefono non c'è: «Indicizzazione: 12.345
+di 170.001». Il conto viene dal `job_progress` del lavoro, non dallo stato del
+vault, che dice solo *se* sta indicizzando. I file creati
 fuori da Fub mentre il vault è aperto entrano dalla sorveglianza del disco: un
-lotto di almeno 200 cambiamenti apre lo stesso lavoro `vault.index`, e la
-barra di stato lo mostra come quello dell'apertura. I lotti che seguono a
+lotto di almeno 200 cambiamenti apre lo stesso lavoro `vault.index`, e il
+centro attività lo mostra come quello dell'apertura. I lotti che seguono a
 breve ne allungano il totale, così uno script che crea 170.000 file è un
 lavoro solo; il lavoro finisce un secondo e mezzo dopo la fine dell'ultimo
 lotto, e un lotto lento a leggersi o a scriversi non conta come silenzio. Il

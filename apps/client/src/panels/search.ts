@@ -306,6 +306,7 @@ async function drawSearch(): Promise<boolean> {
       type SearchPage = { items: DocumentMatch[]; total: number };
       type SearchFailure = { error: string };
       const isFailure = (v: SearchPage | SearchFailure): v is SearchFailure => "error" in v;
+      const indexing = stillIndexing();
       const page = await expected(
         Promise.resolve()
           .then(() => loadHits(expression, 0))
@@ -318,33 +319,24 @@ async function drawSearch(): Promise<boolean> {
       const hits: DocumentMatch[] = page.items;
       const total = page.total;
 
-      // **Zero risultati mentre il vault indicizza non è «niente trovato»** (§15.7).
-      // Un vault si apre in due tempi: appena scansionato è utilizzabile, e la
-      // ricerca si popola dopo. Nei primi secondi di un vault grande la risposta
-      // vera è *non lo so ancora*, e disegnarla come una risposta negativa
-      // manderebbe a cercare altrove chi aveva cercato bene.
-      //
-      // Lo si chiede **solo quando la risposta è vuota**: è l'unico caso in cui la
-      // distinzione cambia cosa si scrive, e a ogni tasto premuto su una ricerca
-      // che trova non si paga niente.
-      let partial = false;
-      if (hits.length === 0) {
-        // Lo stato del vault è una **rifinitura del messaggio**: se non si riesce
-        // a chiederlo, si dice «nessun risultato» come si è sempre fatto. Un
-        // errore qui non deve togliere all'utente i risultati che ha.
-        partial = await expected(
-          vaultStatus()
-            .then((s) => s.indexing === "running")
-            .catch(() => false),
-        );
-      }
-      showSearchResults(hits, null, partial, total);
+      showSearchResults(hits, null, await expected(indexing), total);
       return true;
     } finally {
       window.clearTimeout(slow);
     }
   });
   return drawn ?? false;
+}
+
+/// **Una risposta data mentre il vault indicizza non è intera** (§15.7). Un
+/// vault si apre in due tempi: appena scansionato è utilizzabile, e la ricerca
+/// si popola dopo. Nei primi secondi di un vault grande zero risultati vuol
+/// dire *non lo so ancora*, e pochi risultati *finora*: il riassunto lo dice.
+///
+/// È una rifinitura del messaggio: se lo stato non si riesce a chiedere, non
+/// toglie a nessuno i risultati che ha.
+function stillIndexing(): Promise<boolean> {
+  return vaultStatus().then((s) => s.indexing === "running").catch(() => false);
 }
 
 /// Carica i risultati nell'ordine scelto. Per rilevanza è la finestra del
@@ -399,14 +391,15 @@ function showSearchResults(
     setTooltip(searchSummaryEl, error);
     return;
   }
+  const counted = total > hits.length
+    ? testoP8("search.count_limited", hits.length, total)
+    : t("search.count", { count: hits.length });
   searchSummaryEl.textContent =
     hits.length === 0
-      ? indexing
-        ? t("search.indexing")
-        : t("search.empty")
-      : total > hits.length
-        ? testoP8("search.count_limited", hits.length, total)
-        : t("search.count", { count: hits.length });
+      ? t(indexing ? "search.indexing" : "search.empty")
+      : indexing
+        ? `${counted} · ${t("search.indexing")}`
+        : counted;
 
   searchResultsEl.innerHTML = "";
   shownHits = hits;
@@ -770,6 +763,7 @@ async function runSearchMore(knownTotal: number): Promise<void> {
   const shown = shownHits.length;
   await race.last(async (expected) => {
     type SearchPage = { items: DocumentMatch[]; total: number };
+    const indexing = stillIndexing();
     const page: SearchPage | { error: string } = await expected(
       Promise.resolve()
         .then(() => loadHits(currentExpression(query), shown))
@@ -780,7 +774,7 @@ async function runSearchMore(knownTotal: number): Promise<void> {
       showSearchResults([], page.error);
       return;
     }
-    showSearchResults(page.items, null, false, Math.max(knownTotal, page.total));
+    showSearchResults(page.items, null, await expected(indexing), Math.max(knownTotal, page.total));
   });
 }
 
