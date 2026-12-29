@@ -52,6 +52,8 @@ pub(crate) const PARAM_DOCS: &str = "importers.param.docs";
 
 /// Un'importazione in anteprima, da scegliere: `{name}` è la sorgente, `{when}` quando è stata preparata.
 pub(crate) const JOB_STAGED: &str = "importers.job.staged";
+/// Un'importazione chiesta e mai arrivata all'anteprima.
+pub(crate) const JOB_WAITING: &str = "importers.job.waiting";
 /// Un'importazione completata.
 pub(crate) const JOB_COMMITTED: &str = "importers.job.committed";
 /// Un'importazione interrotta, da recuperare.
@@ -260,6 +262,11 @@ const PHRASES: &[Phrase] = &[
         JOB_STAGED,
         "{name} — in anteprima, {when}",
         "{name} — staged, {when}",
+    ),
+    (
+        JOB_WAITING,
+        "{name} — senza anteprima",
+        "{name} — no preview yet",
     ),
     (
         JOB_COMMITTED,

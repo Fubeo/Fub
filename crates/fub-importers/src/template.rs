@@ -119,6 +119,13 @@ pub struct StagingManifest {
     pub media_type: Option<String>,
 }
 
+/// Una riga del giornale com'è scritta fra le perdite del manifest: la voce, o
+/// il nome della sorgente, e il messaggio.
+pub(crate) fn loss_line(note: &fub_abi::transfer::TransferNote, source: &str) -> String {
+    let entry = note.entry.as_deref().unwrap_or(source);
+    format!("{entry}: {}", note.message)
+}
+
 impl StagingManifest {
     pub fn manifest_path(job: &str) -> String {
         format!("{MANIFEST_PREFIX}{job}.json")
@@ -362,13 +369,7 @@ impl StagingManifest {
             .log
             .iter()
             .filter(|n| n.level != fub_abi::transfer::NoteLevel::Info)
-            .map(|n| {
-                format!(
-                    "{}: {}",
-                    n.entry.as_deref().unwrap_or(&exact.name),
-                    n.message
-                )
-            })
+            .map(|n| loss_line(n, &exact.name))
             .collect();
         let mut apply = request.clone();
         apply.mode = ImportMode::Apply;

@@ -7,7 +7,9 @@ use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
 use fub_abi::text::{Strings, Text};
 use fub_abi::traits::{CommandProvider, DataRead, DataWrite, HostApi, Plugin, VaultStructure};
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::transfer::{
+    ImportMode, ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote,
+};
 use fub_abi::PluginError;
 use fub_format_markdown::MarkdownProvider;
 use fub_importers::pipeline::StagingManifest;
@@ -427,6 +429,32 @@ fn lo_stato_conta_ogni_avviso_una_volta() {
         .unwrap();
     let said = in_italiano(status.notify.as_ref().unwrap(), "import.status");
     assert!(said.contains("Problemi: 1"), "{said}");
+
+    // Una perdita che il giornale non dice si aggiunge a quelle che dice.
+    let mut report = ImportReport::new(ImportMode::Preview);
+    report.log.push(TransferNote::warning("a table stays text"));
+    StagingManifest::stage(
+        "shell-2222",
+        &ImportSource::text_source("Altro.txt", "x"),
+        report,
+        vec![
+            "Altro.txt: a table stays text".into(),
+            "Altro.txt: a photo is missing".into(),
+        ],
+        &mut host,
+        42,
+    )
+    .unwrap();
+    let status = ImportCommands
+        .invoke(
+            "import.status",
+            serde_json::json!({"job": "shell-2222"}),
+            InvokeMode::Apply,
+            &mut host,
+        )
+        .unwrap();
+    let said = in_italiano(status.notify.as_ref().unwrap(), "import.status");
+    assert!(said.contains("Problemi: 2"), "{said}");
 }
 
 /// Due anteprime chieste con lo stesso nome: la seconda si rifiuta finché la
@@ -453,8 +481,20 @@ fn un_nome_in_uso_non_prende_i_byte_di_un_altra_importazione() {
         Some(BEAR.as_bytes())
     );
 
-    // Un'anteprima mai partita (Fub chiuso con la coda piena) si scarta, e
-    // il nome torna libero.
+    // Un'anteprima mai partita (Fub chiuso con la coda piena) si offre solo a
+    // chi la scarta, e il nome torna libero.
+    assert_eq!(
+        offered("import.cancel", &host),
+        vec![("stesso".to_string(), "stesso — senza anteprima".to_string())]
+    );
+    for command in [
+        "import.commit",
+        "import.rollback",
+        "import.abandon",
+        "import.status",
+    ] {
+        assert!(offered(command, &host).is_empty(), "{command}");
+    }
     ImportPlugin
         .run_job(
             "import.transfer",

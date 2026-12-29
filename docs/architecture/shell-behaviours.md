@@ -163,8 +163,9 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
   regex, tolleranza, parola intera) e «Sostituisci nel vault»: prima il piano
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e
-  sensibile alle maiuscole, solo sulle note dei risultati. Una ricerca si
-  salva come segnalibro.
+  sensibile alle maiuscole, solo sulle note dei risultati; il piano nomina
+  quelle che non si leggono. Fermata a metà, dice quali ha già cambiato e si
+  annulla. Una ricerca si salva come segnalibro.
 - **Segnalibri.** Ogni modifica (`editBookmarks` in `state/bookmarks.ts`)
   rilegge l'elenco dal disco, lo ritocca e lo riscrive, una alla volta e per il
   vault in cui è stata chiesta. Un elenco non letto, rotto o di una versione

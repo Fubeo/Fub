@@ -169,6 +169,10 @@
       "it": "{name} — in anteprima, {when}",
       "en": "{name} — staged, {when}"
     },
+    "importers.job.waiting": {
+      "it": "{name} — senza anteprima",
+      "en": "{name} — no preview yet"
+    },
     "importers.normalize.desc": {
       "it": "Rende uguali i fine riga e toglie gli spazi in coda, con anteprima.",
       "en": "Make line endings uniform and remove trailing spaces, with preview."

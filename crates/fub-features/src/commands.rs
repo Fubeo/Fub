@@ -269,6 +269,7 @@ const E_NOT_AN_OBJECT: &str = "err.not_an_object";
 const P_WIKILINK: &str = "plan.wikilink";
 const P_WIKILINK_MANY: &str = "plan.wikilink.many";
 const P_REPLACE: &str = "plan.replace";
+const P_REPLACE_PARTIAL: &str = "plan.replace_partial";
 const P_CREATE: &str = "plan.create";
 const P_RENAME: &str = "plan.rename";
 /// «Nuova sottopagina» che sposta la nota: da dove a dove, e la nota che nasce.

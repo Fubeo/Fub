@@ -145,6 +145,18 @@ impl MemoryHost {
         self
     }
 
+    /// Il job è stato fermato mentre leggeva `doc`: la lettura risponde
+    /// `Cancelled`, come quella dell'host vero dopo un annullamento.
+    pub fn cancelled_on_reading(&self, doc: &str) {
+        *self.cancelled_on.lock().unwrap() = Some(doc.to_string());
+    }
+
+    /// Il job è stato fermato mentre scriveva `doc`: la scrittura risponde
+    /// `Cancelled` e il documento resta com'era.
+    pub fn cancelled_on_writing(&self, doc: &str) {
+        *self.cancelled_writing.lock().unwrap() = Some(doc.to_string());
+    }
+
     /// D'ora in poi `data_write` su questo path **fallisce**.
     ///
     /// Non è una crudeltà del doppio: è il disco pieno, la quota finita, il

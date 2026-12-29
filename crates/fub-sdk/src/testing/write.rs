@@ -20,6 +20,9 @@ impl VaultWrite for MemoryHost {
         base: WriteBase,
     ) -> Result<Revision, PluginError> {
         let id = fenced_doc_id(id)?;
+        if self.cancelled_writing.lock().unwrap().as_deref() == Some(id.as_str()) {
+            return Err(PluginError::Cancelled("job annullato".into()));
+        }
         let mut docs = self.docs.lock().unwrap();
         let id = if matches!(&base, WriteBase::Dictated) && !docs.contains_key(id.as_str()) {
             // `Dictated` creates when the document is absent, so it must obey
