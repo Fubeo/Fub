@@ -98,8 +98,8 @@ Passando alla modalità **Modifica** (o scegliendo **Annota** dal menu contestua
 compare l'astuccio flottante condiviso (`apps/client/src/kit/pen-case/`), posizionabile
 a sinistra, a destra o in basso. Gli strumenti disponibili sono Selezione (`V`),
 Mano (`H`), Zoom (`Z`), Penna (`P` con le sei punte del motore d'inchiostro),
-Evidenziatore (`M`, con linea dritta a punta ferma), Gomma (`E`), Lazo (`L`),
-Forme (`R`, `O`, `A`), Foglietto nota (`N`) e Copertura (`C`), con annulla/ripeti
+Evidenziatore (`Maiusc+P`, con linea dritta a punta ferma), Gomma (`E`), Lazo (`Maiusc+V`),
+Rettangolo (`R`), Ellisse (`O`), Linea (`L`), Freccia (`Maiusc+L`), Foglietto nota (`N`) e Copertura (`C`), con annulla/ripeti
 per singolo foglio. Sotto la punta della Penna e dell'Evidenziatore un piccolo
 segno mostra il colore che hanno in quel momento, come starà sulla carta (di
 notte il nero di serie schiarisce).
@@ -149,50 +149,47 @@ dice la ragione: il PDF non passa per mai annotato.
 ### Le annotazioni nel visore
 
 Con la feature `draw`, il visore cerca accanto al PDF le sue annotazioni,
-`X.pdf.fubann`, e le disegna sopra le pagine, in sola lettura: dove le mette
-«Annota», alla misura della pagina, con una pagina sola o due affiancate e
-con «Adatta alla larghezza». Non hanno maniglie né selezione, e i clic vanno
-al visore. Non prendono i «Colori scuri»: restano dei loro colori, come in
-«Annota». Per modificarle si apre «Annota».
+`X.pdf.fubann`, e le disegna sopra le pagine. In **Visualizzazione** si
+guardano; in **Modifica** si prendono, si spostano e si tolgono. Di notte
+l'inchiostro nero di serie schiarisce e la copertura prende il colore della
+carta; gli altri colori restano i loro.
 
-L'interruttore «Mostra le annotazioni» sta prima di «Annota», nel suo
-foglietto, e c'è soltanto quando il PDF ha delle annotazioni che si leggono.
-È acceso a ogni apertura e non si ricorda, come i «Colori scuri»; spento, le
-pagine sono il PDF e basta. Il lettore di schermo ne dice il nome e lo stato.
+Una forma fatta nella lavagna tiene nel visore riempimento, opacità e
+tratteggio, anche quando qui la si sposta. Ciò che il visore non sa mostrare
+uguale (un elemento ruotato, uno stile scritto a mano) resta nello sfondo: si
+vede com'è e si modifica nella lavagna.
 
-Le annotazioni si rileggono quando il file si salva, da un altro riquadro con
-«Annota» aperto o da fuori, e vale l'ultimo salvataggio. Un file che nasce
-dopo l'apertura, col primo «Annota», fa comparire l'interruttore; uno che
-sparisce lo toglie. Un PDF senza annotazioni non scarica niente di più: il
-codice che le disegna arriva solo quando il file c'è.
+«Mostra le annotazioni», nel menu del tasto destro, le nasconde e le rimostra.
+È acceso a ogni apertura e non si ricorda; spento, le pagine sono il PDF e
+basta. Passare a Modifica le rimostra.
 
-Ogni pagina è un'immagine fatta col testo del file: script, collegamenti e
-risorse esterne che il file contenesse non partono. Ciò che sta fuori dalle
-pagine del file, o oltre l'ultima pagina del PDF, non si vede.
+Le annotazioni si rileggono quando il file si salva, da un altro riquadro o da
+fuori, e vale l'ultimo salvataggio. Ogni sfondo è un'immagine fatta col testo
+del file: script, collegamenti e risorse esterne che il file contenesse non
+partono. Ciò che sta oltre l'ultima pagina del PDF non si vede.
 
-La riga sotto la barra dice quando il PDF è cambiato dopo le annotazioni,
-con le parole dell'avviso di «Annota» (vedi
-[Quando il PDF cambia o manca](#quando-il-pdf-cambia-o-manca)): le
-annotazioni si vedono lo stesso. Un file che non si legge, o che non è stato
-fatto con Fub, non si disegna, non ha l'interruttore e la riga lo dice.
+Un avviso dice, una volta sola, quando il PDF è cambiato dopo le annotazioni
+(vedi [Quando il PDF cambia o manca](#quando-il-pdf-cambia-o-manca)), quando il
+file non si legge o quando non è stato fatto con Fub; il suo pulsante «Apri
+nella lavagna» porta dove si controlla. Con un PDF cambiato le annotazioni si
+vedono lo stesso.
 
 La stampa del PDF resta il PDF, senza le annotazioni.
 
 ## Annotare un PDF
 
-Con la feature `draw` dell'host il visore dei PDF ha il pulsante «Annota»,
-in fondo alla sua barra; la palette offre lo stesso comando, «Annota il PDF»
-(`pdf.annotate`). La prima volta il comando crea `X.pdf.fubann` accanto a
-`X.pdf` e lo apre; dopo lo apre soltanto. Il PDF non si scrive mai: le
+Con la feature `draw` dell'host un PDF si annota in due posti: nel visore,
+passando a **Modifica** o con «Annota» del menu del tasto destro, e nella
+lavagna, col comando «Annota il PDF» (`pdf.annotate`) della palette o con «Apri
+nella lavagna» dello stesso menu, che c'è quando le annotazioni esistono. Il
+comando la prima volta crea `X.pdf.fubann` accanto a `X.pdf` e lo apre; dopo lo
+apre soltanto. Il PDF non si scrive mai: le
 annotazioni stanno nel loro file. Rinominare o spostare il PDF dall'app
 riscrive il `fub:annotates` del file, che continua a nominarlo; il file non
 cambia nome, e il visore del PDF col nome nuovo cerca `Nuovo.pdf.fubann`.
 Cestinare il PDF lascia il file com'è. Nell'albero il file sta dietro il suo
 PDF ([Explorer e cartelle](explorer-and-folders.md#albero-dei-file)). Senza
-la feature il pulsante non c'è. Il pulsante segue l'elenco dei comandi anche
-dopo che il visore si è aperto: una scheda ripristinata all'avvio, montata
-prima che l'elenco arrivi, lo prende appena arriva, con l'interruttore delle
-annotazioni. Il comando è descritto in
+la feature «Annota» non c'è. Il comando è descritto in
 [Vault e file](vault-and-files.md).
 
 Il file `.fubann` si apre come le annotazioni del suo PDF: il profilo `pdf`
@@ -289,12 +286,12 @@ quinti, e la pagina tiene tutta la larghezza.
 ## Quando il PDF cambia o manca
 
 Il file ricorda la versione del PDF che annota, con un'impronta dei byte e il
-numero di pagine; la scrive il primo gesto, nello stesso passo di annulla.
-All'apertura l'editor confronta e non scrive niente.
+numero di pagine; la scrive il primo gesto, nel visore o nella lavagna, nello
+stesso passo di annulla. All'apertura l'editor confronta e non scrive niente.
 
 - **Il PDF è cambiato.** Un avviso lo dice, con il numero di pagine di prima
   e di adesso se è diverso. Le annotazioni restano dove sono: controllarle
-  tocca a chi annota. «Conferma questa versione» lega le annotazioni al PDF
+  tocca a chi annota. «Conferma questa versione», nella lavagna, lega le annotazioni al PDF
   nuovo, in un passo di annulla suo.
 - **Il PDF non c'è**, o non si legge: un avviso lo dice, le pagine sono
   bianche della misura scritta nel file, e le annotazioni si modificano lo
