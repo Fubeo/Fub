@@ -60,6 +60,18 @@ describe("i tasti della Tabella", () => {
     expect(editingIntent(press("Escape"), "edit")).toEqual({ kind: "cancel" });
   });
 
+  it("nella cella aperta un tasto con Ctrl, Cmd o Alt resta del campo o del sistema, tranne Invio", () => {
+    for (const mods of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab", "Escape"]) {
+        expect(editingIntent(press(key, mods), "replace"), `${key} ${JSON.stringify(mods)}`).toBeNull();
+      }
+      expect(editingIntent(press("Enter", mods), "replace")).toEqual({ kind: "commit", rows: 1, columns: 0 });
+    }
+    expect(editingIntent(press("b", { ctrlKey: true, altKey: true }), "edit")).toBeNull();
+    expect(editingIntent(press("i", { ctrlKey: true, altKey: true }), "edit")).toBeNull();
+    expect(editingIntent(press("i", { ctrlKey: true }), "edit")).toEqual({ kind: "format", which: "italic" });
+  });
+
   it("nel documento: Tab fra le celle, Maiusc+freccia oltre il testo sceglie celle", () => {
     const inside = { start: false, end: false };
     expect(documentIntent(press("Tab"), inside)).toEqual({ kind: "tab", step: 1 });

@@ -753,6 +753,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       staged = [];
       for (const job of leftover) dropStaged(job);
       submit.hidden = true;
+      frame.taken();
       undo.hidden = true;
       cancel.textContent = t("app.close");
       plan.replaceChildren(element("p", "note-import-tally", t("import.rolled_back")));

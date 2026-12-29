@@ -356,6 +356,8 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
   /// Il riquadro di `found`, con la sua risposta non inviata. Con `gone` il
   /// commento non è più nel testo: resta da mostrare la risposta.
   function show(view: EditorView, found: Discussion, draft: Draft | null, gone: boolean): void {
+    // Un commento nuovo che aspettava ancora la firma non si apre qui sopra.
+    asked += 1;
     closeCurrent();
     const own = openLifetime();
     const me = lastSigner();

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandOutcome } from "../host/contract";
+import { fieldsHold } from "../state/open-fields";
 
 const fake = vi.hoisted(() => ({
   invokeCommand: vi.fn<(command: string, args?: Record<string, unknown>, mode?: string) => Promise<CommandOutcome>>(),
@@ -476,6 +477,25 @@ describe("la finestra «Importa note»", () => {
     await settle();
     expect(uiHost.notify).toHaveBeenCalledWith("Note importate: 2.", "info");
     expect(form.querySelectorAll(".note-import-doc")).toHaveLength(2);
+  });
+
+  it("annullato l'import, un campo compilato prima non tiene aperta la finestra", async () => {
+    const { form, pending, okCommit } = await stageThreeParts();
+    const folder = form.querySelector<HTMLInputElement>("input[type=text], input:not([type])")!;
+    folder.value = "Archivio";
+    folder.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    expect(fieldsHold()).toBe(true);
+    form.requestSubmit();
+    await settle();
+    const first = pending.shift()!;
+    first.finish(okCommit(first.job));
+    await settle();
+    pending.shift()!.finish({ Err: { kind: "io", message: "disco pieno" } });
+    await settle();
+    [...form.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Annulla l'import")!.click();
+    for (let i = 0; i < 10; i++) await settle();
+    expect(form.querySelector(".note-import-tally")).not.toBeNull();
+    expect(fieldsHold()).toBe(false);
   });
 
   it("chiudere durante l'annullamento non toglie il suo esito", async () => {

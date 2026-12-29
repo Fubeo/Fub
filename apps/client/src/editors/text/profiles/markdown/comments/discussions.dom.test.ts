@@ -708,6 +708,17 @@ describe("la discussione", () => {
       expect(popover()).toBeNull();
     });
 
+    it("un commento nuovo in attesa della firma non si apre sopra la risposta che si riapre", async () => {
+      const each = mount(TWO, 0, 2);
+      await open(each, ANCHOR);
+      write("Una risposta lunga");
+      each.comments.comment();
+      expect(await commitFields()).toHaveLength(1);
+      await settle();
+      expect(document.querySelectorAll(".cm-fub-comment-popover")).toHaveLength(1);
+      expect(typed()).toBe("Una risposta lunga");
+    });
+
     it("due note con una risposta a metà: si riapre un riquadro alla volta", async () => {
       const notes = [mount(TWO), mount(TWO)];
       for (const each of notes) {

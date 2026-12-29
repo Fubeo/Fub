@@ -685,7 +685,7 @@ describe("la cornice della Tabella", () => {
 
     const composing = mount(ROWS);
     composing.frame.focus({ row: 1, column: 0 });
-    key("Enter", { keyCode: 229 });
+    trustedKey("Enter", { keyCode: 229 });
     expect(composing.frame.editing).toBe(false);
     expect(composing.grid.querySelector(".tb-input")).toBeNull();
   });
