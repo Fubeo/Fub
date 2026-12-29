@@ -452,9 +452,9 @@ export class Legibility {
 
   /// Chiude i controlli: S009 per ogni oggetto che contrasta poco col suo
   /// fondo, S017 per ogni colore di codice confuso con un altro, poi S012 e
-  /// S013. `papers` sono i colori delle carte; `boxes` il
+  /// S013. `colors` sono i colori delle carte; `boxes` il
   /// riquadro di ogni simbolo, nelle sue coordinate.
-  finish(papers: readonly PaperColor[], boxes: ReadonlyMap<string, Bounds | null>, diagnostics: Diagnostic[]): void {
+  finish(colors: readonly PaperColor[], boxes: ReadonlyMap<string, Bounds | null>, diagnostics: Diagnostic[]): void {
     for (const [at, symbol, m] of this.instances) {
       const box = boxes.get(symbol) ?? null;
       if (box === null) continue;
@@ -464,9 +464,10 @@ export class Legibility {
       const covered = bounds.finish();
       if (covered !== null) this.painted[at] = new Painted(shape, m, covered, null, this.painted[at]!.span);
     }
+    const papers = new Papers(colors);
     const grid = new BoundsGrid(this.painted.map((painted) => painted.bounds));
     for (const check of this.checks) {
-      const backdrop = (p: Point): Rgb | null => this.backdrop(paperAt(papers, p), check.under, p, grid);
+      const backdrop = (p: Point): Rgb | null => this.backdrop(papers.at(p), check.under, p, grid);
       let worst: { readonly ratio: number; readonly measured: Contrast } | null = null;
       if (check.subject.kind === "pen") {
         const color = check.subject.color;
@@ -505,7 +506,7 @@ export class Legibility {
 
   /// S017: i colori di codice che si distinguono da un altro soltanto per la
   /// tinta. Le aree si guardano in ordine di documento, come sono dipinte.
-  private confused(papers: readonly PaperColor[], diagnostics: Diagnostic[]): void {
+  private confused(papers: Papers, diagnostics: Diagnostic[]): void {
     // I colori composti delle aree, in ordine di prima comparsa, con le loro
     // aree.
     const tints: Tint[] = [];
@@ -518,7 +519,7 @@ export class Legibility {
       if (alpha >= 1) color = rgb;
       else {
         const { min, max } = painted.bounds;
-        const paper = paperAt(papers, [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2]);
+        const paper = papers.at([(min[0] + max[0]) / 2, (min[1] + max[1]) / 2]);
         if (paper === null) continue;
         color = over(rgb, alpha, paper);
       }
@@ -575,15 +576,26 @@ export interface PaperColor {
   readonly color: Rgb | null;
 }
 
-/// Il colore della carta sotto `p`: quella dipinta per ultima fra quelle che
-/// lo coprono, la prima del disegno se nessuna lo copre. Senza carte il
-/// disegno sta sul bianco della superficie (§12).
-function paperAt(papers: readonly PaperColor[], p: Point): Rgb | null {
-  for (let i = papers.length - 1; i >= 0; i--) {
-    const { box: [x, y, width, height], color } = papers[i]!;
-    if (p[0] >= x && p[0] <= x + width && p[1] >= y && p[1] <= y + height) return color;
+/// Le carte di un disegno, divise per posto: con mille tavole ogni punto
+/// guarda solo quelle che possono coprirlo.
+export class Papers {
+  private readonly grid: BoundsGrid;
+
+  constructor(private readonly colors: readonly PaperColor[]) {
+    this.grid = new BoundsGrid(colors.map(({ box: [x, y, width, height] }) => ({ min: [x, y], max: [x + width, y + height] })));
   }
-  return papers.length === 0 ? WHITE : papers[0]!.color;
+
+  /// Il colore della carta sotto `p`: quella dipinta per ultima fra quelle
+  /// che lo coprono, la prima del disegno se nessuna lo copre. Senza carte il
+  /// disegno sta sul bianco della superficie (§12).
+  at(p: Point): Rgb | null {
+    const near = this.grid.near(p, this.colors.length);
+    for (let i = near.length - 1; i >= 0; i--) {
+      const { box: [x, y, width, height], color } = this.colors[near[i]!]!;
+      if (p[0] >= x && p[0] <= x + width && p[1] >= y && p[1] <= y + height) return color;
+    }
+    return this.colors.length === 0 ? WHITE : this.colors[0]!.color;
+  }
 }
 
 /// Un colore come lo scrive il file: `#rrggbb`, in minuscolo.

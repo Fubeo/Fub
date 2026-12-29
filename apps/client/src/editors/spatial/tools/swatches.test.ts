@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { doc } from "../scene/test-support";
 import { gesture } from "./edit";
 import { NAME_MAX } from "./naming";
-import { documentColors, freshSwatchName, swatchNameProblem, USED_MAX, type DocumentSwatch } from "./swatches";
+import { documentColors, freshSwatchName, paperColor, swatchNameProblem, USED_MAX, type DocumentSwatch } from "./swatches";
 import { LAYER, open, type Opened } from "./test-support";
 
 const SWATCH = (id: string, name: string, color: string): string =>
@@ -142,5 +142,19 @@ describe("i nomi dei campioni", () => {
     const long = "a".repeat(NAME_MAX);
     const fresh = freshSwatchName([swatch("ra", long)], long);
     expect(fresh).toBe(`${"a".repeat(NAME_MAX - 2)} 2`);
+  });
+});
+
+describe("la carta sotto un punto", () => {
+  it("è quella della sua tavola; fuori da tutte, la prima", () => {
+    const white = '<rect fub:role="paper" fub:board="a" x="0" y="0" width="100" height="100" fill="#ffffff"/>';
+    const black = '<rect fub:role="paper" fub:board="b" x="200" y="0" width="100" height="100" fill="#000000"/>';
+    const views = '<view id="a" viewBox="0 0 100 100"/><view id="b" viewBox="200 0 100 100"/>';
+    const model = open(doc(`${views}${white}${black}`)).engine.model!;
+    expect(paperColor(model, [220, 50])).toBe("#000000");
+    expect(paperColor(model, [20, 50])).toBe("#ffffff");
+    expect(paperColor(model, [150, 50])).toBe("#ffffff");
+    expect(paperColor(model)).toBe("#ffffff");
+    expect(paperColor(open(doc("")).engine.model!, [1, 1])).toBe("#ffffff");
   });
 });

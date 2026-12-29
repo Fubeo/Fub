@@ -34,12 +34,14 @@
 // - **Mille oggetti** si leggono una volta sola: ciò che un nodo scrive si
 //   rilegge soltanto quando cambia.
 
+import { Papers, type PaperColor } from "../scene/accessibility";
 import { Context, WHITE, type Role } from "../scene/analysis";
+import type { Point } from "../scene/matrix";
 import { elementChildren, readHead, writtenOf, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../scene/model";
 import type { Op } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
 import { homeOf } from "./resources";
-import { paint, type Paint, type Rgb } from "../scene/values";
+import { length, paint, type Paint, type Rgb } from "../scene/values";
 import { NS_SVG, SVG_NS } from "../scene/xml";
 import { t } from "../strings";
 import { elemOf, plainAttributes, type Arranged } from "./arrange";
@@ -429,11 +431,12 @@ export function documentSwatches(model: DocumentModel): Array<Omit<DocumentSwatc
   return out;
 }
 
-/// Il colore della prima carta del disegno sul bianco della superficie,
-/// `#rrggbb`, come lo legge la verifica del contrasto: col riempimento che
-/// eredita dalla radice e la sua opacità, il bianco se non c'è o non si
-/// vede; `null` se non si sa, come sotto un filtro.
-export function paperColor(model: DocumentModel): string | null {
+/// Il colore della carta sotto il punto `at` sul bianco della superficie,
+/// `#rrggbb`, come lo legge la verifica del contrasto: la carta della tavola
+/// che lo contiene, la prima del disegno fuori da tutte o senza un punto; col
+/// riempimento che eredita dalla radice e la sua opacità, il bianco se non
+/// c'è o non si vede; `null` se non si sa, come sotto un filtro.
+export function paperColor(model: DocumentModel, at: Point | null = null): string | null {
   // Il colore dei campioni, come lo legge la verifica: il primo id vale.
   const swatches = new Map<string, Rgb>();
   for (const defs of rootDefs(model)) {
@@ -446,12 +449,19 @@ export function paperColor(model: DocumentModel): string | null {
   }
   const root = model.root;
   const context = Context.rootOf((name) => attrsOf(root).get(name), swatches);
+  const papers: PaperColor[] = [];
   for (const child of elementChildren(root)) {
     if (child.details?.role !== "paper") continue;
-    const color = context.childOf((name) => attrsOf(child).get(name)).paperColor();
-    return color === null ? null : hexOf(color);
+    const attrs = attrsOf(child);
+    const len = (name: string): number => length(attrs.get(name) ?? "0") ?? 0;
+    papers.push({
+      box: [len("x"), len("y"), len("width"), len("height")],
+      color: context.childOf((name) => attrs.get(name)).paperColor(),
+    });
+    if (at === null) break;
   }
-  return hexOf(WHITE);
+  const color = at === null ? (papers.length === 0 ? WHITE : papers[0]!.color) : new Papers(papers).at(at);
+  return color === null ? null : hexOf(color);
 }
 
 // ---------------------------------------------------------------------------
