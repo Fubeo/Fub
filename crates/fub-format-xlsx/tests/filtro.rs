@@ -285,3 +285,74 @@ fn filter_state_dice_i_valori_che_passano_un_criterio() {
         );
     }
 }
+
+/// Un solo filtro sulla colonna B, letto con il suo stato.
+fn colonna_filtrata(body: &str, criterion: &str) -> Json {
+    let bytes = Package {
+        sheets: vec![sheet("Dati", body)],
+        ..Default::default()
+    }
+    .bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    let filtered = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command(
+            "data.filterBy",
+            &format!(r#"{{"column":"B",{criterion}}}"#),
+            "B1",
+        ),
+    )
+    .expect("criterio");
+    let revision = filtered.commit.revision;
+    read_filter(&mut provider, &session.instance, &revision, Some("B"))["column"].clone()
+}
+
+/// Con le formule in vista il criterio guarda il loro testo, e l'elenco dei
+/// valori deve dire lo stesso.
+#[test]
+fn filter_state_con_le_formule_in_vista_guarda_il_loro_testo() {
+    let column = colonna_filtrata(
+        concat!(
+            r#"<sheetViews><sheetView showFormulas="1" workbookViewId="0"/></sheetViews>"#,
+            r#"<sheetData>"#,
+            r#"<row r="1"><c r="B1" t="inlineStr"><is><t>Importo</t></is></c></row>"#,
+            r#"<row r="2"><c r="B2"><f>10+5</f><v>15</v></c></row>"#,
+            r#"<row r="3"><c r="B3"><f>20+5</f><v>25</v></c></row>"#,
+            r#"</sheetData><autoFilter ref="B1:B3"/>"#,
+        ),
+        r#""custom":{"op":"contains","value":"10"}"#,
+    );
+    assert_eq!(
+        column["values"],
+        json!([
+            { "text": "=10+5", "shown": true, "count": 1 },
+            { "text": "=20+5", "shown": false, "count": 1 },
+        ])
+    );
+}
+
+/// Un testo «(Blanks)» è un valore come gli altri, anche accanto a una vuota.
+#[test]
+fn filter_state_non_confonde_le_vuote_con_un_testo() {
+    let column = colonna_filtrata(
+        concat!(
+            r#"<sheetData>"#,
+            r#"<row r="1"><c r="B1" t="inlineStr"><is><t>Voce</t></is></c></row>"#,
+            r#"<row r="2"><c r="B2" t="inlineStr"><is><t>(Blanks)</t></is></c></row>"#,
+            r#"<row r="3"><c r="B3" t="inlineStr"><is><t>altro</t></is></c></row>"#,
+            r#"<row r="4"/>"#,
+            r#"</sheetData><autoFilter ref="B1:B4"/>"#,
+        ),
+        r#""custom":{"op":"beginsWith","value":"("}"#,
+    );
+    assert_eq!(
+        column["values"],
+        json!([
+            { "text": "(Blanks)", "shown": true, "count": 1 },
+            { "text": "altro", "shown": false, "count": 1 },
+        ])
+    );
+    assert_eq!(column["blanks"], json!({ "shown": false, "count": 1 }));
+}

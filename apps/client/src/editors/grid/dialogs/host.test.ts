@@ -240,7 +240,7 @@ describe("le finestre dei fogli", () => {
         protection: { locked: true, hidden: false },
       },
     };
-    state.answers["formulas.evaluate"] = "3,50";
+    state.answers["formulas.evaluate"] = { value: "3,50" };
     const dialogs = mount(state);
     dialogs.open({ id: "formatCells", params: '{"tab":"font"}' });
     await settle();
@@ -261,7 +261,7 @@ describe("le finestre dei fogli", () => {
   it("Formato celle mostra l'esempio calcolato dal provider", async () => {
     const state = fake();
     state.answers["cell.get"] = { value: 3.5, style: { num_fmt: "0.00" } };
-    state.answers["formulas.evaluate"] = "3,50";
+    state.answers["formulas.evaluate"] = { value: "3,50" };
     const dialogs = mount(state);
     dialogs.open({ id: "formatCells", params: "{}" });
     await settle();
