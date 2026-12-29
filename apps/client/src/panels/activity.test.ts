@@ -961,6 +961,28 @@ describe("riconciliazione e cambio vault del centro attività", () => {
     }
   });
 
+  it("entrando in un vault di cui non si è ancora saputa l'apertura, l'elenco lo chiede solo l'annuncio", async () => {
+    document.body.innerHTML = PANEL;
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "";
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(async () => jobsResult([job("1", "index.b")]));
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      enterVaultVisit("/B");
+      emit("vault", "/B");
+      await flush();
+      expect(query).not.toHaveBeenCalled();
+      forwardNotice(notice({ type: "vault_opened", root: "/B" }));
+      await flush();
+      expect(query).toHaveBeenCalledTimes(1);
+    } finally {
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
   it("una risposta tardiva dopo vault_closed del vault aperto non riporta i suoi lavori", async () => {
     document.body.innerHTML = PANEL;
     const pending = deferred<IndexResult>();

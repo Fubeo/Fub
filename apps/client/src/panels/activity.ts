@@ -393,8 +393,9 @@ let staleReason = "";
 /// toccano né lista né stale — una risposta vecchia non può riaprire né
 /// svuotare ciò che una nuova ha già detto (I04).
 let generation = 0;
-/// Il vault a cui si è chiesto l'elenco per ultimo.
-let askedOf: string | undefined;
+/// Il vault a cui si è chiesto l'elenco per ultimo; `null` se non si è ancora
+/// chiesto niente.
+let askedOf: string | undefined | null = null;
 /// Chi ha aperto per ultimo il pannello, per riportargli il fuoco (C04).
 let opener: HTMLElement | null = null;
 let finished: FinishedExport[] = [];
@@ -458,6 +459,7 @@ export function mountActivity(lifetime: Lifetime): void {
     // Invalida ogni `request()` in volo, così una risposta tardiva non riporta
     // lavori né avvisi di un pannello smontato.
     generation++;
+    askedOf = null;
     waiting = null;
     jobs = [];
     stale = false;
@@ -626,9 +628,10 @@ export function mountActivity(lifetime: Lifetime): void {
     }),
   );
   // L'apertura di un vault si annuncia prima che la finestra ci entri: l'elenco
-  // chiesto allora era ancora del vault di prima.
+  // chiesto allora era ancora del vault di prima. Se non si è chiesto niente
+  // l'annuncio deve ancora arrivare, e chiederà lui.
   lifetime.add(on("vault", () => {
-    if (openVaultRoot() !== askedOf) void request();
+    if (askedOf !== null && openVaultRoot() !== askedOf) void request();
   }));
   // La lingua che cambia rifà il pulsante e le righe: il pulsante porta un
   // conteggio, quindi il testo fermo di `index.html` non lo può possedere.
