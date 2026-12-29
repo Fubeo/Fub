@@ -520,6 +520,8 @@ fn un_documento_oltre_il_limite_non_si_apre() {
         "Libro.odt",
         "Libro.rtf",
         "Libro.doc",
+        // Senza la feature, `.xlsx` non ha un formato: resta una lettura.
+        #[cfg(feature = "xlsx")]
         "Conti.xlsx",
     ];
     let vault = Vault::with(&names.map(|name| (name, Vec::new())));
