@@ -196,12 +196,12 @@ describe("eseguiVoce, senza finestra", () => {
     expect(azioni.annuncia).toHaveBeenLastCalledWith(t("draw.window.unanswered"));
   });
 
-  it("un rifiuto del motore non cambia il disegno: la selezione e il perché", async () => {
-    const { d, azioni } = dipendenze({ risposta: esito({ refused: "locked", selection: ["n9"] }) });
+  it("un rifiuto del motore non cambia il disegno né la selezione, e dice il perché", async () => {
+    const { d, azioni } = dipendenze({ risposta: esito({ refused: "locked", selection: [] }) });
     eseguiVoce(voce(), d);
     await tick();
     expect(azioni.commit).not.toHaveBeenCalled();
-    expect(azioni.seleziona).toHaveBeenCalledWith(["n9"]);
+    expect(azioni.seleziona).not.toHaveBeenCalled();
     expect(azioni.annuncia).toHaveBeenLastCalledWith(t("draw.reason.lockedSelection"));
     expect(azioni.annuncia).not.toHaveBeenCalledWith(t("draw.window.refused"));
   });
