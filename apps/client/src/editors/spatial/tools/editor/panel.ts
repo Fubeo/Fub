@@ -492,7 +492,7 @@ export function installPanel(ctx: EditorContext): void {
         exportSelection: ctx.options.onExport !== undefined && has("export"),
         swatches,
         recent: ctx.recentColors,
-        paper: model === null ? null : paperColor(model),
+        paper: model === null ? null : paperColor(model, facts?.frame ? frameCenter(facts.frame) : null),
         fonts: { families: [], notes: drawingFonts.fontNotes(), shown: drawingFonts.shown },
       })),
     );

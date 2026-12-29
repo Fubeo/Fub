@@ -429,6 +429,7 @@ impl Legibility {
                 };
             }
         }
+        let papers = &papers.placed();
         let grid = BoundsGrid::new(self.painted.iter().map(|painted| painted.bounds));
         for check in &self.checks {
             let backdrop = |p: [f64; 2]| self.backdrop(papers.at(p), check.under, p, &grid);
@@ -474,7 +475,7 @@ impl Legibility {
     /// S017: i colori di codice che si distinguono da un altro soltanto per
     /// la tinta. Le aree si guardano in ordine di documento, come sono
     /// dipinte.
-    fn confused(&self, papers: &PaperColors, diagnostics: &mut Vec<Diagnostic>) {
+    fn confused(&self, papers: &PlacedPapers<'_>, diagnostics: &mut Vec<Diagnostic>) {
         // I colori composti delle aree, in ordine di prima comparsa, con
         // la prima area e quante sono.
         let mut tints: Vec<Tint> = Vec::new();
@@ -577,6 +578,27 @@ impl PaperColors {
         self.0.push((rect, color));
     }
 
+    /// Le carte divise per posto, quando ci sono tutte.
+    fn placed(&self) -> PlacedPapers<'_> {
+        let boxes = self.0.iter().map(|&([x, y, width, height], _)| Bounds {
+            min: [x, y],
+            max: [x + width, y + height],
+        });
+        PlacedPapers {
+            papers: &self.0,
+            grid: BoundsGrid::new(boxes),
+        }
+    }
+}
+
+/// Le carte di un disegno, divise per posto: con mille tavole ogni punto
+/// guarda solo quelle che possono coprirlo.
+struct PlacedPapers<'a> {
+    papers: &'a [([f64; 4], Option<Rgb>)],
+    grid: BoundsGrid,
+}
+
+impl PlacedPapers<'_> {
     /// Il colore della carta sotto `p`: quella dipinta per ultima fra quelle
     /// che lo coprono, la prima del disegno se nessuna lo copre. Senza carte
     /// il disegno sta sul bianco della superficie (§12).
@@ -584,7 +606,9 @@ impl PaperColors {
         let covers = |&&([x, y, width, height], _): &&([f64; 4], Option<Rgb>)| {
             p[0] >= x && p[0] <= x + width && p[1] >= y && p[1] <= y + height
         };
-        match self.0.iter().rev().find(covers).or(self.0.first()) {
+        let near = self.grid.near(p, self.papers.len());
+        let mut near = near.into_iter().rev().map(|at| &self.papers[at]);
+        match near.find(covers).or(self.papers.first()) {
             Some(&(_, color)) => color,
             None => Some(WHITE),
         }
@@ -689,4 +713,36 @@ fn described(doc: &Document<'_>, element: &Element<'_>) -> bool {
                 !collapse(&text).is_empty()
             }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Carte che si coprono, si toccano e restano lontane: rispondono come
+    /// guardandole tutte, dall'ultima alla prima.
+    #[test]
+    fn placed_papers_answer_like_a_plain_scan() {
+        let mut papers = PaperColors::default();
+        for i in 0..60_u32 {
+            let rect = [
+                (i * 37) % 400,
+                (i * 53) % 300,
+                20 + (i * 29) % 160,
+                (i * 17) % 90,
+            ];
+            let color = (i % 7 != 0).then_some([i as u8, 0, 0].map(Into::into));
+            papers.add(rect.map(f64::from), color);
+        }
+        let placed = papers.placed();
+        for x in (-20..=600).step_by(10).map(f64::from) {
+            for y in (-20..=420).step_by(10).map(f64::from) {
+                let covers = |&&([left, top, width, height], _): &&([f64; 4], Option<Rgb>)| {
+                    x >= left && x <= left + width && y >= top && y <= top + height
+                };
+                let plain = papers.0.iter().rev().find(covers).unwrap_or(&papers.0[0]);
+                assert_eq!(placed.at([x, y]), plain.1, "{x} {y}");
+            }
+        }
+    }
 }

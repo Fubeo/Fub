@@ -2,6 +2,7 @@
 // la produce, con la gravità della tabella. Sono i casi di
 // `crates/fub-scene/tests/diagnostics.rs`, uno per uno.
 
+import { Papers, type PaperColor } from "./accessibility";
 import { describe, expect, it } from "vitest";
 import { MAX_IMAGE_BYTES } from "./analysis";
 import { CODE_MESSAGES, severityOf, type Code, type Diagnostic, type Severity } from "./diagnostics";
@@ -299,7 +300,21 @@ describe("la diagnostica (§12)", () => {
   it("S009: ciò che non dipinge niente e ciò che si fonde", () => {
     const yellow = label('fill="#f0e442"', "Sole");
     const cover = (attributes: string): unknown =>
-      details(onPaper("#ffffff", `<rect x="0" y="0" width="100" height="100" ${attributes}/>${yellow}`), "S009");
+      details(
+        // La sfumatura c'è davvero: senza, la forma sarebbe un elemento
+        // estraneo e il suo riempimento non si guarderebbe.
+        load(
+          titled(
+            '<defs><linearGradient id="x"><stop offset="0" stop-color="#000000"/></linearGradient></defs>' +
+              '<rect id="fub-paper" fub:role="paper" width="100" height="100" fill="#ffffff"/>' +
+              `<g fub:layer="A"><rect x="0" y="0" width="100" height="100" ${attributes}/>${yellow}</g>`,
+          ),
+        ),
+        "S009",
+      );
+    // Un colore che non si sa rende ignoto il fondo, ma se è trasparente non
+    // lo copre.
+    expect(cover('fill="url(#x) none"')).toEqual([]);
     expect(cover('fill="url(#x) none" opacity="0"')).toEqual(["1.32"]);
     expect(cover('fill="url(#x) none" fill-opacity="0"')).toEqual(["1.32"]);
     expect(cover('fill="#ffffff" style="mix-blend-mode: difference"')).toEqual([]);
@@ -736,5 +751,19 @@ describe("la diagnostica (§12)", () => {
     }
     // Un documento malformato non ha diagnostica: è un errore.
     expect(() => readScene("<svg")).toThrow(ReadError);
+  });
+});
+
+describe("le carte divise per posto", () => {
+  it("rispondono come guardandole tutte, dall'ultima alla prima", () => {
+    // Carte di misure diverse che si coprono, si toccano e restano lontane.
+    const papers: PaperColor[] = Array.from({ length: 60 }, (_, i) => ({
+      box: [(i * 37) % 400, (i * 53) % 300, 20 + ((i * 29) % 160), (i * 17) % 90],
+      color: i % 7 === 0 ? null : [i, 0, 0],
+    }));
+    const placed = new Papers(papers);
+    const plain = (x: number, y: number): PaperColor["color"] =>
+      ([...papers].reverse().find(({ box: [left, top, width, height] }) => x >= left && x <= left + width && y >= top && y <= top + height) ?? papers[0]!).color;
+    for (let x = -20; x <= 600; x += 10) for (let y = -20; y <= 420; y += 10) expect(placed.at([x, y])).toEqual(plain(x, y));
   });
 });
