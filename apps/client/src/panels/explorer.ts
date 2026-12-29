@@ -1156,7 +1156,7 @@ function openFiltered(entry: FilterEntry): void {
     filter?.hide();
     void revealPath(entry.path, true);
   } else if (entry.kind === "document" || canShowFile(entry.path)) {
-    void openDocument(entry.path);
+    void openDocument(entry.path, { gesture: true });
   } else if (!(canImportFile(entry.path) && importDrawing({ kind: "vault", path: entry.path }))) {
     notify(t("explorer.no_viewer", { name: childName(entry.path) }), "info");
   }

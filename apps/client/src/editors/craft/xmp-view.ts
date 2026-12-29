@@ -2,13 +2,15 @@
 // chiave, la foto a cui appartiene e le sue copie `-Edit.psd`, in sola lettura.
 //
 // Le parole chiave sono tag del vault (D-5: «New York» è `#New-York`) e un
-// clic le cerca, come un tag della nota; la foto e le copie si aprono con un
+// clic le cerca, come un tag della nota; una che non può essere un tag resta
+// testo; la foto e le copie si aprono con un
 // clic. Un campo che l'XMP non dice ha la sua frase («Nessun voto»), mai un
 // buco. In fondo resta fissa la riga su come LightCraft scrive questi dati:
 // Fub non li scrive mai.
 
 import type { CraftPreview } from "../../host/craft";
 import { plural, t, type Key } from "../../i18n/strings";
+import { TAG_CHARACTER } from "../../rules/mirrored";
 import type { Lifetime } from "../../ui/lifetime";
 import { craftInfoText, fileName, type CraftSurfaceDeps } from "./index";
 
@@ -36,14 +38,53 @@ export function keywordTag(keyword: string): string {
   return keyword.replace(/^#+/, "").trim().replace(/\s+/g, "-");
 }
 
-/// Le parole chiave come tag, nell'ordine, senza doppioni né vuoti.
-export function keywordTags(keywords: readonly string[]): string[] {
-  const tags: string[] = [];
+/// Una parola chiave da mostrare: un tag del vault, da cercare con un clic, o
+/// una parola che non può esserlo (`R&D`, `1990`), che resta testo.
+export interface KeywordChip {
+  readonly text: string;
+  readonly tag: boolean;
+}
+
+/// Le parole chiave nell'ordine, senza doppioni né vuoti. Quali sono tag lo
+/// dice la regola di `frontmatter_tags`, con cui `xmp.rs` le mette nell'indice:
+/// la virgola separa, solo caratteri di tag, non tutto cifre.
+export function keywordChips(keywords: readonly string[]): KeywordChip[] {
+  const chips: KeywordChip[] = [];
+  const add = (text: string, tag: boolean): void => {
+    if (!chips.some((chip) => chip.text === text && chip.tag === tag)) chips.push({ text, tag });
+  };
   for (const keyword of keywords) {
-    const tag = keywordTag(keyword);
-    if (tag && !tags.includes(tag)) tags.push(tag);
+    const tags = keywordTag(keyword).split(",").map((piece) => piece.replace(/^#+/, "")).filter(isTagName);
+    for (const tag of tags) add(tag, true);
+    if (tags.length === 0 && keyword.trim()) add(keyword.trim(), false);
   }
-  return tags;
+  return chips;
+}
+
+function isTagName(name: string): boolean {
+  return name !== "" && !/^[0-9]+$/.test(name) && [...name].every((char) => TAG_CHARACTER.test(char));
+}
+
+/// L'elenco delle parole chiave, per la scheda di un XMP e per i dati di una foto.
+export function keywordList(chips: readonly KeywordChip[], life: Lifetime, onSearchTag: (tag: string) => void): HTMLUListElement {
+  const list = document.createElement("ul");
+  list.className = "craft-xmp-tags";
+  for (const chip of chips) {
+    const item = document.createElement("li");
+    if (chip.tag) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "craft-xmp-tag";
+      button.textContent = `#${chip.text}`;
+      button.title = t("craft.xmp.search_tag", { tag: `#${chip.text}` });
+      life.listen(button, "click", () => onSearchTag(chip.text));
+      item.append(button);
+    } else {
+      item.textContent = chip.text;
+    }
+    list.append(item);
+  }
+  return list;
 }
 
 /// La lettura del voto per lo schermo e per chi guarda: «3 stelle su 5»,
@@ -144,25 +185,11 @@ export function mountXmpView(preview: CraftPreview, deps: CraftSurfaceDeps, life
   ));
 
   // Le parole chiave, come i tag della nota.
-  const tags = keywordTags(xmp?.keywords ?? []);
-  if (tags.length === 0) {
-    fields.append(field("craft.xmp.keywords", absent("craft.xmp.no_keywords")));
-  } else {
-    const list = document.createElement("ul");
-    list.className = "craft-xmp-tags";
-    for (const tag of tags) {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "craft-xmp-tag";
-      button.textContent = `#${tag}`;
-      button.title = t("craft.xmp.search_tag", { tag: `#${tag}` });
-      life.listen(button, "click", () => deps.onSearchTag(tag));
-      item.append(button);
-      list.append(item);
-    }
-    fields.append(field("craft.xmp.keywords", list));
-  }
+  const words = keywordChips(xmp?.keywords ?? []);
+  fields.append(field(
+    "craft.xmp.keywords",
+    words.length === 0 ? absent("craft.xmp.no_keywords") : keywordList(words, life, (tag) => deps.onSearchTag(tag)),
+  ));
 
   // La foto e le copie.
   const link = (doc: string): HTMLButtonElement => {

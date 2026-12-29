@@ -59,7 +59,7 @@ export async function openNote(doc: string, way: OpenWay): Promise<boolean> {
     }
     way = "split";
   }
-  return way === "split" ? openDocumentAside(doc, { gesture: true }) : openDocument(doc);
+  return way === "split" ? openDocumentAside(doc, { gesture: true }) : openDocument(doc, { gesture: true });
 }
 
 const point = (at: number) => ({ span: { start: at, end: at } });

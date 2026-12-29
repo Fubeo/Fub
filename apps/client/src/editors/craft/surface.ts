@@ -193,7 +193,7 @@ export function mountCraftContent(
     shown = answer;
     said = null;
     const preview = answer.preview;
-    if (profile === XMP_PROFILE) {
+    if (profile === XMP_PROFILE && preview.missing !== "over_limit") {
       const view = mountXmpView(preview, deps, openLifetime());
       replace(view.element).add(() => view.destroy());
       return;
