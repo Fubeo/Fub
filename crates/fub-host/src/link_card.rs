@@ -11,7 +11,8 @@
 //! bundle, e consegna la scheda col suo `job_done`.
 //! Spento l'interruttore del permesso, il job riceve il rifiuto e la nota
 //! resta col suo link. Della pagina si leggono soltanto i metadati della testa
-//! (`<title>`, `og:*`, `description`, l'icona): niente si esegue, e una pagina
+//! (`<title>`, `og:*`, `description`, l'icona): niente si esegue, un'icona che
+//! sta su una macchina della rete di casa non si chiede, e una pagina
 //! più grande di [`MAX_PAGE`] non diventa una scheda. I due tetti (pagina e
 //! [`MAX_ICON`]) vanno alla rete, che smette di leggere appena li supera. Il
 //! tempo è il tetto dell'host (`net.rs`).
@@ -29,6 +30,7 @@ use fub_abi::traits::{HostApi, JobSpec, Plugin};
 use fub_abi::{CommandProvider, PluginError, PluginManifest};
 
 use base64::Engine as _;
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 /// Id del bundle.
 pub const LINK_CARD_ID: &str = "fub.linkcard";
@@ -318,7 +320,10 @@ fn card(url: &str, fetch: bool, host: &mut dyn HostApi) -> Result<serde_json::Va
             page.site.as_deref().unwrap_or_else(|| host_of(url)),
             MAX_SITE,
         ),
-        icon: icon_data(&icon, host).unwrap_or_default(),
+        icon: may_ask_icon(url, &icon)
+            .then(|| icon_data(&icon, host))
+            .flatten()
+            .unwrap_or_default(),
     };
     // Una cache che non si scrive non toglie la scheda: la prossima volta si
     // scaricherà di nuovo.
@@ -397,6 +402,66 @@ fn host_of(url: &str) -> &str {
     let host = &origin[origin.find("://").map_or(0, |at| at + 3)..];
     let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
     host.split(':').next().unwrap_or(host)
+}
+
+/// Vero se per la pagina `page` si può chiedere `icon`. L'indirizzo
+/// dell'icona lo sceglie chi ha scritto la pagina, non chi l'ha aperta: non
+/// porta a una macchina della rete di casa, salvo quella della pagina stessa.
+/// Un nome pubblico che il DNS manda in casa qui non si vede.
+fn may_ask_icon(page: &str, icon: &str) -> bool {
+    let icon = bare_host(icon);
+    icon == bare_host(page) || !is_local(&icon)
+}
+
+/// L'host di un URL valido, minuscolo, senza parentesi quadre né punto finale.
+fn bare_host(url: &str) -> String {
+    let origin = origin(url);
+    let host = &origin[origin.find("://").map_or(0, |at| at + 3)..];
+    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+    let host = match host.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(v6),
+        None => host.split(':').next().unwrap_or(host),
+    };
+    host.trim_end_matches('.').to_ascii_lowercase()
+}
+
+/// Un host che sta su questa macchina o sulla sua rete: un indirizzo non
+/// pubblico, un nome senza punti, un nome riservato alle reti di casa. Un
+/// numero scritto in un'altra forma (`127.1`, `0x7f.1`) è un indirizzo che il
+/// sistema capisce lo stesso, e vale come locale.
+fn is_local(host: &str) -> bool {
+    if let Ok(ip) = host.parse::<Ipv4Addr>() {
+        return local_v4(ip);
+    }
+    if let Ok(ip) = host.parse::<Ipv6Addr>() {
+        let first = ip.segments()[0];
+        return match ip.to_ipv4() {
+            Some(v4) => local_v4(v4) || ip.is_loopback(),
+            // fc00::/7, le reti private, e fe80::/10, il solo collegamento.
+            None => first & 0xfe00 == 0xfc00 || first & 0xffc0 == 0xfe80 || ip.is_multicast(),
+        };
+    }
+    let Some((_, last)) = host.rsplit_once('.') else {
+        return true;
+    };
+    last.starts_with(|c: char| c.is_ascii_digit())
+        || matches!(
+            last,
+            "local" | "localhost" | "lan" | "home" | "internal" | "intranet"
+        )
+        || host.ends_with(".home.arpa")
+}
+
+fn local_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_multicast()
+        || ip.is_broadcast()
+        || a == 0
+        // 100.64.0.0/10: le reti condivise, usate anche dalle reti private.
+        || (a == 100 && b & 0xc0 == 64)
 }
 
 /// `href` letto rispetto alla pagina `base`.
@@ -791,6 +856,51 @@ mod tests {
             host.network_requests()[1].url,
             "https://esempio.it:8080/favicon.ico"
         );
+    }
+
+    /// Chi scrive una pagina sceglie l'indirizzo della sua icona: non può
+    /// scegliere una macchina di casa di chi la apre.
+    #[test]
+    fn a_page_cannot_point_its_icon_at_the_local_network() {
+        for href in [
+            "http://192.168.1.1/reboot",
+            "http://10.0.0.8:8080/a.png",
+            "//127.0.0.1/a.png",
+            "http://169.254.169.254/latest",
+            "http://100.100.1.2/a.png",
+            "http://[::1]:80/a.png",
+            "http://[fd00::1]/a.png",
+            "http://[::ffff:192.168.1.1]/a.png",
+            "http://2130706433/a.png",
+            "http://0x7f.1/a.png",
+            "http://127.1/a.png",
+            "http://u:p@localhost/a.png",
+            "http://router/a.png",
+            "http://nas.LOCAL./a.png",
+        ] {
+            let page = format!("<link rel=icon href=\"{href}\"><title>T</title>");
+            let mut host = MemoryHost::new()
+                .with_response(answer(200, "text/html", page.as_bytes()))
+                .with_response(answer(200, "image/png", PNG));
+            let out = card("https://esempio.it/x", true, &mut host).unwrap();
+            assert_eq!(out["card"]["title"], "T", "{href}");
+            assert_eq!(out["card"]["icon"], "", "{href}");
+            assert_eq!(host.network_requests().len(), 1, "{href}");
+        }
+        // Un altro sito va bene, e una pagina di casa mostra la sua icona.
+        for (page, href) in [
+            ("https://esempio.it/x", "https://cdn.esempio.com/a.png"),
+            ("https://esempio.it/x", "https://8.8.8.8/a.png"),
+            ("http://192.168.1.1/", "/a.png"),
+            ("http://nas:5000/", "http://NAS:5001/a.png"),
+        ] {
+            let html = format!("<link rel=icon href=\"{href}\"><title>T</title>");
+            let mut host = MemoryHost::new()
+                .with_response(answer(200, "text/html", html.as_bytes()))
+                .with_response(answer(200, "image/png", PNG));
+            let out = card(page, true, &mut host).unwrap();
+            assert_ne!(out["card"]["icon"], "", "{page} {href}");
+        }
     }
 
     #[test]
