@@ -48,6 +48,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "pdf_export.profiles.list_failed": "Could not read the vault's profiles: {reason}. Try again shortly",
  "pdf_export.headless.started": "Fub is preparing the PDF of “{doc}”, requested from outside: follow it in the activity center",
  "pdf_export.headless.failed": "The PDF of “{doc}” requested from outside did not come out: {reason}",
+ "pdf_export.headless.vault_changed": "another vault was opened in the meantime",
  "pdf_export.headless.busy": "Too many PDFs requested at once: the one of “{doc}” is not made. Request it again shortly",
  "pdf_export.headless.job": "PDF of “{doc}”",
  "pdf_export.print": "Print…",

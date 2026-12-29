@@ -247,6 +247,35 @@ describe("l'esportazione fuori dallo schermo", () => {
     stop();
   });
 
+  it("il PDF si scrive nel vault da cui arriva la richiesta", async () => {
+    const h = harness({ stay: () => ({ vault: "/primo", holds: () => true }) });
+    const stop = startHeadlessExport(h.deps);
+    h.emit(REQUEST_TOPIC, payload());
+    await vi.waitFor(() => expect(h.order).toContain("write"), { timeout: 4_000 });
+    expect(h.deps.invoke).toHaveBeenCalledWith(WRITE_COMMAND, expect.anything(), "apply", "/primo");
+    stop();
+  });
+
+  it("cambiato vault mentre si impagina, o mentre aspetta, non scrive niente e lo dice", async () => {
+    let here = true;
+    const h = harness({
+      stay: () => ({ vault: "/primo", holds: () => here }),
+      render: vi.fn(async () => {
+        here = false;
+        return note(8);
+      }),
+    });
+    const stop = startHeadlessExport(h.deps);
+    h.emit(REQUEST_TOPIC, payload());
+    h.emit(REQUEST_TOPIC, payload({ request: "1-2", note: "Altra.md" }));
+    await vi.waitFor(() => expect(h.notices.filter((n) => n.kind === "guasto")).toHaveLength(2), { timeout: 4_000 });
+    expect(h.calls.some((c) => c.command === WRITE_COMMAND)).toBe(false);
+    // La seconda non si salva nemmeno: sarebbe l'omonima dell'altro vault.
+    expect(h.deps.save).toHaveBeenCalledTimes(1);
+    expect(h.notices[h.notices.length - 1]?.message).toContain("Altra");
+    stop();
+  });
+
   it("un evento d'altro o una richiesta storta non fanno niente", async () => {
     const h = harness();
     const stop = startHeadlessExport(h.deps);

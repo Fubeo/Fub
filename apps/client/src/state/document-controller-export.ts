@@ -14,7 +14,7 @@ import { api } from "../host/ipc";
 import { renderPrint, resolvedReference } from "../host/query";
 import { drawingFonts } from "./drawing-fonts";
 import type { VaultFontList, VaultFontSource } from "../export/sections/fonts";
-import { openVaultRoot, state, vaultArg } from "./store";
+import { openVaultRoot, state, vaultArg, vaultVisit } from "./store";
 import { noteProperties, settings, syntaxForms } from "../host/query";
 import { namesNoteType } from "./note-types";
 import type { RenderedDocument } from "../host/contract";
@@ -73,7 +73,7 @@ async function savePdfOf(doc: string, build: (fontFaces: readonly string[]) => P
     invoke: (command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
     notify: (message, tone, actions) => notify(message, tone, actions),
     follow: (id, name, tell) => nameJob(id, name, tell),
-    reveal: (path, open) => void handToSystem(path, open),
+    reveal: (path, open) => void handToSystem(path, open, vault),
     lastFolder: {
       get: () => lastPdfFolder.get(vault ?? "") ?? null,
       set: (folder) => lastPdfFolder.set(vault ?? "", folder),
@@ -150,7 +150,15 @@ export const printVaultFonts: VaultFontSource = {
   read: (file, limit) => drawingFonts.read(file, limit),
 };
 
+/// Chiude lo spazio «Esporta in PDF»: le sue note sono del vault che la
+/// finestra ha lasciato, e in quello nuovo le stesse vie nominano altri file.
+export function closeExportSpaces(): void {
+  openBook?.();
+  openExport?.close();
+}
+
 export async function presentExport(r: Pane, doc: string): Promise<void> {
+  const [vault, visit] = [openVaultRoot(), vaultVisit()];
   try {
     await documentSessions.flush(doc);
     const mount = await exportMountOf(doc);
@@ -158,7 +166,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
     // Il profilo da cui si parte è quello che vale per la nota: il suo tipo,
     // il vault, «Di serie». Senza i profili (un core che non li ha) si parte
     // da «Di serie».
-    const profiles = commandProfileStore((command, args, mode) => api.invokeCommand(command, args, mode));
+    const profiles = commandProfileStore((command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)));
     const start = await profiles.list(doc).then(
       (shelf) => {
         const chosen = shelf.profiles.find((entry) => entry.id === shelf.effective && entry.profile !== null);
@@ -167,9 +175,8 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
       () => ({}),
     );
     const keepLineBreaks = await printKeepsLineBreaks();
-    if (r.shown?.k !== "doc" || r.shown.doc !== doc) return;
-    openBook?.();
-    openExport?.close();
+    if (vaultVisit() !== visit || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
+    closeExportSpaces();
     // Il testo di cui la resa montata è la resa: il core la legge dal disco,
     // e chi la chiede ha appena salvato; con modifiche ancora da salvare non
     // si sa, e il clic sulla pagina non ci scrive (T76). Vale da quando la
@@ -241,6 +248,7 @@ let openBook: (() => void) | null = null;
 /// salva prima, come per una nota sola, e le segue mentre cambiano. `name` è
 /// quello della cartella o della scelta, nella barra dello spazio.
 export async function presentBookExport(paths: readonly string[], name: string): Promise<void> {
+  const visit = vaultVisit();
   try {
     const [{ openExportSpace }, { BOOK_LIMIT, bookNotes, createBook }] = await Promise.all([exportSpacePart.load(), bookPart.load()]);
     const { notes, others } = bookNotes(paths);
@@ -269,8 +277,8 @@ export async function presentBookExport(paths: readonly string[], name: string):
       title: pageName,
       mount: (container, rendered, doc, diagramLook) => mountRenderedDocument(container, rendered, { documentId: doc, declaredFences: declared, diagramAppearance: "light", diagramLook: () => diagramLook() }),
     });
-    openBook?.();
-    openExport?.close();
+    if (vaultVisit() !== visit) return;
+    closeExportSpaces();
     const members = new Set(notes);
     let told = false;
     const space = openExportSpace({
