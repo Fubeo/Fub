@@ -66,6 +66,16 @@ describe("Tab nelle colonne", () => {
     expect(list.view.state.doc.toString()).toBe(">   - Tre");
   });
 
+  it("una selezione con una citazione e una riga vuota o di testo non si sposta", () => {
+    for (const doc of ["> Uno\n\n> Due", "> Uno\n\n", NOTE]) {
+      const { view, press } = mount(doc, 0);
+      view.dispatch({ selection: { anchor: 0, head: doc.length } });
+      expect(press("Tab")).toBe(true);
+      expect(press("Tab")).toBe(true);
+      expect(view.state.doc.toString().split("\n").filter((line) => /^\s+>/.test(line))).toEqual([]);
+    }
+  });
+
   it("nell'ultima colonna Tab fa quello che fa fuori dalle colonne", () => {
     const outside = mount("> Tre", 5);
     outside.press("Tab");

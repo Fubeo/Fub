@@ -249,6 +249,29 @@ describe("reopen", () => {
     expect(world.steps.indexOf("posti")).toBeLessThan(closed);
     expect(written).toBeLessThan(closed);
   });
+
+  it("se non si riapre, dopo la ricarica dice anche ciò che la chiusura non ha salvato", async () => {
+    vi.useFakeTimers();
+    let answer!: () => void;
+    try {
+      world.writing = new Promise((done) => { answer = done; });
+      writeState("bookmarks", { v: 4 });
+      world.closeVault = () => Promise.resolve(["indice"]);
+      world.openVault = () => Promise.reject(new Error("non si apre"));
+      const again = session().reopen();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 4);
+      await again;
+      expect(world.reloads).toHaveLength(1);
+      const said = world.reloads[0]!.split("\n");
+      expect(said[0]).toContain("settings.open_failed");
+      expect(said.slice(1)).toEqual(["state.leave_unsaved", expect.stringContaining("vault.close.trouble")]);
+    } finally {
+      answer();
+      await vi.advanceTimersByTimeAsync(0);
+      world.writing = Promise.resolve();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("close", () => {

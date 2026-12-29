@@ -217,6 +217,7 @@ export async function importDropped(
   for (const path of dropped.unreadable ?? []) skipped.push({ name: path, reason: t("errors.transfer.unreadable") });
   // Le cartelle che nessun file ha fatto nascere: vuote nel sistema, vuote qui.
   const made = new Set(imported.flatMap((id) => ancestors(id)));
+  const explained = new Set(skipped.flatMap(({ name }) => ancestors(name)));
   for (const relative of dropped.folders) {
     let path: string | null;
     try {
@@ -224,9 +225,9 @@ export async function importDropped(
     } catch (error) {
       // I file che la cartella porta sono già fra i saltati, ognuno col suo
       // perché: la riga della cartella serve quando non ne porta.
-      const inside = `${relative}/`;
-      if (!skipped.some(({ name }) => name.startsWith(inside))) {
+      if (!explained.has(relative)) {
         skipped.push({ name: relative, reason: describe(error) });
+        for (const above of ancestors(relative)) explained.add(above);
       }
       continue;
     }
@@ -236,6 +237,7 @@ export async function importDropped(
       made.add(path);
     } catch (error) {
       skipped.push({ name: relative, reason: describe(error) });
+      for (const above of ancestors(relative)) explained.add(above);
     }
   }
   return { imported, skipped };
