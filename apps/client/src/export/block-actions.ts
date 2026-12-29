@@ -25,7 +25,7 @@ import { byteToCharIndex } from "../rules/offsets";
 import { PAGE_BREAK_LINE, isPageBreak } from "../rules/page-break";
 import { showContextMenu, type MenuHeader, type MenuItem } from "../ui/menu";
 import { notify } from "../ui/notify";
-import { addedByContent } from "./content/changes";
+import { addedByContent, ownText } from "./content/changes";
 import { blockId, printBlocks, sourceSpanOf } from "./paginate/measure";
 import { exportDiagramStyleName } from "./sections/diagrams";
 import { SECTIONS } from "./sections/index";
@@ -107,16 +107,6 @@ const PREVIEW = 48;
 
 function flat(text: string | null): string {
   return (text ?? "").replace(/\s+/gu, " ").trim();
-}
-
-/// Il testo che un blocco ha nella nota, senza ciò che la sezione Contenuto ci
-/// ha messo (il numero di una voce o di un commento, i numeri delle righe del
-/// codice): il blocco si cerca anche nella resa senza quei segni.
-function ownText(node: Node): string {
-  if (node.nodeType !== Node.ELEMENT_NODE) return node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "") : "";
-  let text = "";
-  for (const child of node.childNodes) if (!addedByContent(child)) text += ownText(child);
-  return text;
 }
 
 /// `element` sta in un pezzo aggiunto dalla sezione Contenuto (le proprietà, le
@@ -292,7 +282,7 @@ function kindOf(element: HTMLElement): Kind {
   if (tag === "HR") return "separator";
   if (tag === "TABLE" || element.querySelector(":scope > table")) return "table";
   if (tag === "PRE") return "code";
-  if (tag === "FIGURE" || tag === "IMG" || (tag === "P" && flat(element.textContent) === "" && element.querySelector("img"))) return "image";
+  if (tag === "FIGURE" || tag === "IMG" || (tag === "P" && flat(ownText(element)) === "" && element.querySelector("img"))) return "image";
   if (tag === "P") return "paragraph";
   return "block";
 }

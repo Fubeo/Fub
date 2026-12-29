@@ -4,6 +4,7 @@
 // sola, così il PDF chiesto da un agente ha gli stessi fogli di quello dello
 // spazio.
 
+import { ownText } from "./content/changes";
 import type { ExportPages, PageDecor } from "./pages";
 import { printBlocks } from "./paginate/measure";
 import type { PrintLayout, SlicedResult } from "./paginate/slices";
@@ -71,7 +72,7 @@ export function decorOf(input: DecorInput): { readonly decor: PageDecor; readonl
   const blocks = page ? printBlocks(page) : [];
   const headings = headingsOf(result.boxes, (box) => {
     const block = blocks[result.blocks[box] ?? -1];
-    return { text: block?.textContent ?? "", number: block?.dataset["printNumber"] ?? "" };
+    return { text: block ? ownText(block) : "", number: block?.dataset["printNumber"] ?? "" };
   });
   const front = frontMatter({
     settings: frontSettingsOf(profile),

@@ -472,7 +472,8 @@ export function fontsBody(context: SectionContext): HTMLElement {
         context.redraw();
         return;
       }
-      context.memory.delete(WARNING_KEY);
+      // L'avviso della scelta di prima se ne va subito, non quando questa è letta.
+      if (context.memory.delete(WARNING_KEY)) context.redraw();
       const failure = await expected(fonts.use(font).then(() => null, (error: unknown) => ({ error })));
       if (failure) {
         context.memory.set(WARNING_KEY, t("pdf_export.fonts.load_failed", { name: font.famiglia, reason: errorText(failure.error), fallback }));
