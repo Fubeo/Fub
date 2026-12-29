@@ -332,3 +332,38 @@ fn una_nota_univoca_accetta_la_cartella_come_la_accetta_il_link() {
         }
     }
 }
+
+/// Il nome di un `fub://unique` arriva al comando com'è: prende l'estensione
+/// scelta per le note nuove, e se ne porta già una la tiene.
+#[test]
+fn una_nota_univoca_ha_l_estensione_delle_note_nuove_o_la_sua() {
+    let (_dir, root, host) = vault("Primo");
+    let make = |uri: &str| {
+        let outcome = host
+            .invoke_user_command(
+                Some(root.as_str()),
+                "uri.apply",
+                json!({ "uri": uri }),
+                InvokeMode::Apply,
+            )
+            .unwrap();
+        match outcome.effect {
+            CommandEffect::Navigate { doc } => doc.as_str().to_string(),
+            other => panic!("{uri}: {other:?}"),
+        }
+    };
+    let own = make("fub://unique?prefix=Appunti.markdown");
+    assert!(own.ends_with(" Appunti.markdown"), "{own}");
+
+    host.set_setting_for_user(
+        Some(root.as_str()),
+        "files.new-note-extension",
+        fub_abi::settings::SettingValue::Text("markdown".into()),
+    )
+    .unwrap();
+    let chosen = make("fub://unique?folder=Progetti&prefix=Idea");
+    assert!(
+        chosen.starts_with("Progetti/") && chosen.ends_with(" Idea.markdown"),
+        "{chosen}"
+    );
+}
