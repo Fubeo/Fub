@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMMANDS, type IndexQuery, type IndexResult } from "../../host/contract";
 import { dayAt, dayPosition, movedSpan, openingStart, spanShape, timelineColumns } from "./timeline";
 import { mountBaseSurface } from "./surface";
+import { emit } from "../../state/store";
 
 const notified = vi.hoisted(() => [] as { message: string; tone?: string; action?: { label: string; run: () => void } }[]);
 vi.mock("../../ui/notify", () => ({
@@ -16,7 +17,10 @@ vi.mock("../../ui/notify", () => ({
 }));
 vi.mock("../../i18n/strings", async (real) => ({ ...await real<typeof import("../../i18n/strings")>(), resolvedLanguage: () => "it" }));
 
-afterEach(() => { notified.length = 0; vi.useRealTimers(); });
+const week = vi.hoisted(() => ({ first: 1 }));
+vi.mock("../../state/dates", async (real) => ({ ...await real<typeof import("../../state/dates")>(), firstWeekday: () => week.first }));
+
+afterEach(() => { notified.length = 0; week.first = 1; vi.useRealTimers(); });
 
 describe("le regole della linea del tempo", () => {
   it("le colonne partono dal primo giorno della scala, con oggi nella seconda", () => {
@@ -189,6 +193,20 @@ const key = (target: HTMLElement, name: string, modifiers: { shiftKey?: boolean;
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...modifiers }));
 
 describe("la linea del tempo nella superficie", () => {
+  it("cambiato il primo giorno della settimana, le colonne si riallineano senza scorrere", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const title = () => host.querySelector(".base-tl-title")!.textContent;
+      for (const [first, shown] of [[7, "9 ago – 3 ott 2026"], [6, "8 ago – 2 ott 2026"], [1, "10 ago – 4 ott 2026"]] as const) {
+        week.first = first;
+        emit("dates");
+        expect(title()).toBe(shown);
+      }
+    } finally { done(); }
+  });
+
   it("mostra le note come barre fra inizio e fine, un punto senza fine, e segna la fine prima dell'inizio", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     const { host, done } = mount(NOTES);

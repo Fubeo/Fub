@@ -30,10 +30,10 @@ import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, c
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { BASE_DOC_MIME, calendarState, goToDay, localDay, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
+import { addDays, BASE_DOC_MIME, calendarState, goToDay, localDay, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
 import { dateMoves } from "./date-moves";
-import { renderTimeline, timelineState, type TimelineState } from "./timeline";
+import { renderTimeline, timelineState, unitStart, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
 import { declaredType, freeColor, NO_TYPES, optionsOf, parsePropertyTypes, sameTypes, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 import type { MenuItem } from "../../ui/menu";
@@ -2230,6 +2230,9 @@ export function mountBaseSurface(
   const drawTimeline = (page: BaseRow[], undated: number): void => {
     const today = localDay();
     timeline ??= timelineState(today, weekStart());
+    // Il primo giorno della settimana può essere cambiato dopo il primo disegno:
+    // dal giorno di mezzo si torna sempre alla stessa settimana.
+    if (timeline.zoom === "weeks") timeline.start = unitStart(addDays(timeline.start, 3), "weeks", weekStart());
     const startKey = plan?.startKey ?? null, endKey = plan?.endKey ?? null;
     const writableKey = (key: string | null): key is string => key !== null && !readOnlyColumn(key);
     body.append(renderTimeline({
@@ -2414,7 +2417,8 @@ export function mountBaseSurface(
     groupOrder.setAttribute("aria-label", t("base.group.order"));
     if (plan) fillGroupBy();
     toolbar.relabel();
-    if (!error && rows.length) draw();
+    // Anche senza note: il calendario vuoto ha i suoi giorni.
+    if (!error && plan) draw();
   };
   const stopLanguage = onBaseLocale(relabel);
   relabel();
