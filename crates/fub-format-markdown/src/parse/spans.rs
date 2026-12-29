@@ -127,7 +127,7 @@ pub(super) fn heading_anchor(
     let mut end = span.end;
     if setext {
         let written = source.get(span.start..span.end)?.trim_end();
-        end = span.start + written.rfind('\n')?;
+        end = span.start + written.rfind(['\n', '\r'])?;
     }
     anchor_before(source, span, end, acc)
 }

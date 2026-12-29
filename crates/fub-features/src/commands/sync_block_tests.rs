@@ -633,6 +633,11 @@ fn the_id_of_an_underlined_heading_goes_on_its_text() {
         ("Due\nrighe\n===  ", "Due\nrighe ^mio\n===  "),
         ("- Voce\n  ===", "- Voce ^mio\n  ==="),
         ("# Titolo", "# Titolo ^mio"),
+        // Il titolo comincia sotto il segno della voce, o sotto righe vuote
+        // prese nella selezione.
+        ("-\n  # Titolo", "-\n  # Titolo ^mio"),
+        ("-\n  Voce\n  ===", "-\n  Voce ^mio\n  ==="),
+        ("\n# Titolo", "\n# Titolo ^mio"),
     ] {
         for eol in ["\n", "\r\n"] {
             let source = format!("Prima.\n\n{block}\n\nDopo.\n").replace('\n', eol);
