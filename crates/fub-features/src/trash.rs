@@ -121,6 +121,9 @@ const CONFIRM_EMPTY: &str = "confirm_empty";
 /// La stessa domanda con una voce sola: il plurale si sceglie con una chiave
 /// per forma, come nel resto dei cataloghi del kernel (UX-031).
 const CONFIRM_EMPTY_ONE: &str = "confirm_empty.one";
+/// Le voci che svuotare non tocca, sotto la domanda o al posto del bottone.
+const KEPT: &str = "kept";
+const KEPT_ONE: &str = "kept.one";
 const EXISTS_AGAIN: &str = "exists_again";
 const RESTORE_FAILED: &str = "restore_failed";
 const EMPTY_FAILED: &str = "empty_failed";
@@ -142,8 +145,18 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Distruggo definitivamente {count} voci del cestino? Non si torna indietro.",
             )
             .with(
+                KEPT,
+                "Svuotare non tocca {count} voci: non le ha cestinate Fub, o stanno ancora \
+                 arrivando. Le ripristini da qui o le togli dalla cartella «.trash».",
+            )
+            .with(
+                KEPT_ONE,
+                "Svuotare non tocca una voce: non l'ha cestinata Fub, o sta ancora arrivando. \
+                 La ripristini da qui o la togli dalla cartella «.trash».",
+            )
+            .with(
                 CONFIRM_EMPTY_ONE,
-                "Distruggo definitivamente l'unica voce del cestino? Non si torna indietro.",
+                "Distruggo definitivamente una voce del cestino? Non si torna indietro.",
             )
             .with(
                 EXISTS_AGAIN,
@@ -164,8 +177,18 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Permanently destroy {count} trash entries? There is no way back.",
             )
             .with(
+                KEPT,
+                "Emptying leaves {count} entries alone: Fub did not trash them, or they are \
+                 still arriving. Restore them here or remove them from the «.trash» folder.",
+            )
+            .with(
+                KEPT_ONE,
+                "Emptying leaves one entry alone: Fub did not trash it, or it is still \
+                 arriving. Restore it here or remove it from the «.trash» folder.",
+            )
+            .with(
                 CONFIRM_EMPTY_ONE,
-                "Permanently destroy the only trash entry? There is no way back.",
+                "Permanently destroy one trash entry? There is no way back.",
             )
             .with(
                 EXISTS_AGAIN,
@@ -237,12 +260,14 @@ impl Question {
     }
 
     /// La domanda, se parla ancora di queste voci; se no è finita per sempre.
-    fn still_about(&self, entries: &[TrashEntry]) -> Option<&Ask> {
-        let holds = !entries.is_empty()
-            && match &self.ask {
-                Ask::Empty { entries: asked } => prints(entries).is_subset(asked),
-                Ask::Restore { entry, .. } => entries.iter().any(|e| print_of(e) == *entry),
-            };
+    /// `emptiable` sono, fra le `entries`, quelle che svuotare distruggerebbe.
+    fn still_about(&self, entries: &[TrashEntry], emptiable: &[TrashEntry]) -> Option<&Ask> {
+        let holds = match &self.ask {
+            Ask::Empty { entries: asked } => {
+                !emptiable.is_empty() && prints(emptiable).is_subset(asked)
+            }
+            Ask::Restore { entry, .. } => entries.iter().any(|e| print_of(e) == *entry),
+        };
         if !holds {
             self.over.store(true, Ordering::Relaxed);
         }
@@ -418,9 +443,11 @@ impl ViewProvider for TrashView {
             // `CommandScope` di `trash.empty`, che è `irreversible`): si chiede,
             // e la domanda porta il conto di ciò che sta per sparire.
             EMPTY => {
-                let entries = prints(&host.list_trash()?);
+                let entries = prints(&host.list_emptiable_trash()?);
                 if entries.is_empty() {
-                    return Ok(ViewUpdate::None);
+                    // Le voci che c'erano se ne sono andate intanto: il
+                    // disegno vecchio non resta con un bottone a vuoto.
+                    return self.redraw(instance, host, None);
                 }
                 self.ask(instance, Ask::Empty { entries });
                 self.redraw(instance, host, None)
@@ -435,8 +462,8 @@ impl ViewProvider for TrashView {
                 };
                 // Intanto è arrivata una nota di cui la domanda non parlava: si
                 // chiede di nuovo, col conto di adesso.
-                let now = host.list_trash()?;
-                if question.still_about(&now).is_none() {
+                let now = host.list_emptiable_trash()?;
+                if question.still_about(&now, &now).is_none() {
                     if !now.is_empty() {
                         let entries = prints(&now);
                         self.ask(instance, Ask::Empty { entries });
@@ -504,7 +531,8 @@ fn tree(
     question: Option<&Question>,
 ) -> Result<UiNode, PluginError> {
     let entries = host.list_trash()?;
-    let ask = question.and_then(|question| question.still_about(&entries));
+    let emptiable = host.list_emptiable_trash()?;
+    let ask = question.and_then(|question| question.still_about(&entries, &emptiable));
     let mut children = Vec::new();
 
     if let Some(warning) = warning {
@@ -530,7 +558,17 @@ fn tree(
             .map(|entry| row(entry, restoring.filter(|(asked, ..)| *asked == entry.id.0)))
             .collect::<Vec<_>>(),
     ));
-    if matches!(ask, Some(Ask::Empty { .. })) {
+    // Le voci che svuotare lascerebbe dove sono: cestinate da un altro
+    // programma, o ancora a metà strada in un'altra finestra.
+    let kept = entries.len().saturating_sub(emptiable.len());
+    let asking = matches!(ask, Some(Ask::Empty { .. }));
+    if kept > 0 && (asking || emptiable.is_empty()) {
+        children.push(UiNode::text(Text::message(
+            if kept == 1 { KEPT_ONE } else { KEPT },
+            vec![Arg::int("count", kept as i64)],
+        )));
+    }
+    if asking {
         // La domanda al posto del bottone, dove l'occhio già stava, e con la
         // sua chiave: chiusa la domanda, il fuoco torna al bottone.
         children.push(UiNode::confirmation(
@@ -538,12 +576,12 @@ fn tree(
             ActionRef::new(CANCEL),
             vec![
                 UiNode::text(Text::message(
-                    if entries.len() == 1 {
+                    if emptiable.len() == 1 {
                         CONFIRM_EMPTY_ONE
                     } else {
                         CONFIRM_EMPTY
                     },
-                    vec![Arg::int("count", entries.len() as i64)],
+                    vec![Arg::int("count", emptiable.len() as i64)],
                 )),
                 UiNode::button(
                     Text::key(EMPTY_LABEL),
@@ -557,7 +595,7 @@ fn tree(
                 ),
             ],
         ));
-    } else {
+    } else if !emptiable.is_empty() {
         children.push(
             UiNode::button(
                 Text::key(EMPTY_LABEL),

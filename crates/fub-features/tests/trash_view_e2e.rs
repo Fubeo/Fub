@@ -17,6 +17,8 @@
 //!    registro. È il presidio che sostituisce l'import fra moduli di feature.
 
 use camino::Utf8PathBuf;
+use fub_abi::command::{CommandEffect, InvokeMode};
+use fub_abi::event::Actor;
 use fub_abi::traits::{CommandProvider, ViewInstance};
 use fub_abi::ui::{ActionRef, UiAction, UiKind, UiNode, ViewUpdate, CONFIRM_NS};
 use fub_features::{CoreCommands, COMMANDS_ID, TRASH_ID, TRASH_VIEW};
@@ -37,7 +39,9 @@ impl Vault {
     }
 
     fn put(&self, rel: &str, body: &str) {
-        std::fs::write(self.root.join(rel), body).unwrap();
+        let path = self.root.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
     }
 
     fn open(&self) -> Workspace {
@@ -363,7 +367,11 @@ fn the_empty_question_does_not_pass_to_a_note_trashed_later() {
     let ViewUpdate::Replace { root } = update else {
         panic!("si ridisegna: {update:?}")
     };
-    assert!(said(&root).contains("l'unica voce"), "{}", said(&root));
+    assert!(
+        said(&root).contains("definitivamente una voce"),
+        "{}",
+        said(&root)
+    );
     assert_eq!(ws.list_trash().unwrap().len(), 1, "«Tre» è ancora lì");
 }
 
@@ -445,8 +453,67 @@ fn emptying_a_single_entry_asks_in_the_singular() {
         panic!("svuotare chiede")
     };
     let text = said(&root);
-    assert!(text.contains("l'unica voce del cestino"), "{text}");
+    assert!(text.contains("una voce del cestino"), "{text}");
     assert!(!text.contains("1 voci"), "{text}");
+}
+
+/// Una voce che Fub non ha cestinato (di Obsidian, senza sidecar) sta
+/// nell'elenco ma svuotare non la tocca: la domanda non la conta e dice che
+/// resta.
+#[test]
+fn the_empty_question_counts_only_what_it_destroys() {
+    let vault = Vault::new();
+    vault.put(".trash/Vecchia.md", "di obsidian\n");
+    let mut ws = vault.open();
+    trash_two(&vault, &mut ws);
+
+    let ViewUpdate::Replace { root } = ws
+        .view_action(&instance(), UiAction::new("empty"))
+        .expect("la domanda")
+    else {
+        panic!("svuotare chiede")
+    };
+    let text = said(&root);
+    assert!(text.contains("definitivamente 2 voci"), "{text}");
+    assert!(text.contains("Svuotare non tocca una voce"), "{text}");
+
+    let ViewUpdate::Replace { root } = ws
+        .view_action(&instance(), UiAction::new("empty_confirm"))
+        .expect("svuotato")
+    else {
+        panic!("svuotare ridisegna")
+    };
+    assert_eq!(entries(&root), ["Vecchia"]);
+    assert!(
+        button(&root, "Svuota il cestino").is_none(),
+        "un bottone che non farebbe niente non si offre"
+    );
+    assert!(said(&root).contains("Svuotare non tocca una voce"));
+}
+
+/// Il comando fa lo stesso conto del pannello, prima e dopo.
+#[test]
+fn the_empty_command_says_what_stays() {
+    let vault = Vault::new();
+    vault.put(".trash/Vecchia.md", "di obsidian\n");
+    let mut ws = vault.open();
+    trash_two(&vault, &mut ws);
+    let nothing = || serde_json::Value::Null;
+
+    let planned = ws
+        .invoke_command("trash.empty", nothing(), InvokeMode::DryRun, Actor::User)
+        .expect("il piano");
+    let CommandEffect::Plan(plan) = planned.effect else {
+        panic!("una prova a vuoto risponde con un piano")
+    };
+    assert_eq!(plan.docs.len(), 2);
+
+    let done = ws
+        .invoke_command("trash.empty", nothing(), InvokeMode::Apply, Actor::User)
+        .expect("svuotato");
+    let said = done.notify.expect("lo dice").to_string();
+    assert!(said.contains("per sempre: 2"), "{said}");
+    assert!(said.contains("Restano: 1"), "{said}");
 }
 
 /// Il nodo [`CONFIRM_NS`] della domanda, se l'albero ne ha uno.
@@ -691,7 +758,11 @@ fn the_empty_question_does_not_pass_to_a_namesake() {
         1,
         "non si è distrutto niente"
     );
-    assert!(said(&root).contains("l'unica voce"), "{}", said(&root));
+    assert!(
+        said(&root).contains("definitivamente una voce"),
+        "{}",
+        said(&root)
+    );
 }
 
 #[test]

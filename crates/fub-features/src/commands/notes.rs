@@ -702,7 +702,7 @@ pub(super) fn trash_empty(
     host: &mut dyn HostApi,
 ) -> Result<CommandOutcome, PluginError> {
     if mode.is_dry_run() {
-        let entries = host.list_trash()?;
+        let entries = host.list_emptiable_trash()?;
         return Ok(plan(
             count_text(P_EMPTY_TRASH, entries.len()),
             entries.into_iter().map(|and| and.id).collect(),
@@ -710,8 +710,38 @@ pub(super) fn trash_empty(
     }
 
     let count = host.empty_trash()?;
-    Ok(CommandOutcome::notify(count_text(
-        D_EMPTY_TRASH,
-        count as usize,
+    // Ciò che resta è di chi Fub non ha visto cestinare: lo si dice, invece di
+    // chiamare «svuotato» un cestino che non lo è. Se non si sa contare, la
+    // distruzione è comunque avvenuta e il conto si tace.
+    let kept = host.list_trash().map_or(0, |entries| entries.len());
+    if kept == 0 {
+        return Ok(CommandOutcome::notify(count_text(
+            D_EMPTY_TRASH,
+            count as usize,
+        )));
+    }
+    Ok(CommandOutcome::notify(Text::message(
+        D_EMPTY_TRASH_KEPT,
+        vec![
+            Arg::int(A_COUNT, count as i64),
+            Arg::int(A_KEPT, kept as i64),
+        ],
     )))
+}
+
+/// Le stringhe di ciò che svuotare il cestino lascia dov'è.
+pub(super) fn catalog_it(catalog: StringCatalog) -> StringCatalog {
+    catalog.with(
+        D_EMPTY_TRASH_KEPT,
+        "Voci cancellate per sempre: {count} · Restano: {kept}, che Fub non ha cestinato \
+             o che stanno ancora arrivando",
+    )
+}
+
+pub(super) fn catalog_en(catalog: StringCatalog) -> StringCatalog {
+    catalog.with(
+        D_EMPTY_TRASH_KEPT,
+        "Entries deleted for good: {count} · Left: {kept}, which Fub did not trash or \
+             which are still arriving",
+    )
 }

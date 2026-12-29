@@ -362,6 +362,12 @@ impl Workspace {
         self.docs.vault.list_trash()
     }
 
+    /// Le voci del cestino che [`empty_trash`](Self::empty_trash)
+    /// distruggerebbe adesso.
+    pub fn list_emptiable_trash(&self) -> Result<Vec<TrashEntry>> {
+        self.docs.vault.list_emptiable_trash()
+    }
+
     /// Prepara lo sweep del cestino senza accedere allo storage.
     pub fn prepare_empty_trash(&self) -> PreparedTrashSweep {
         self.docs.vault.prepare_empty_trash()

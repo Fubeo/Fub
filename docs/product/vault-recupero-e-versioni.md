@@ -100,8 +100,11 @@ non ha parcheggiato niente e non dice la sua cartella: la raccolta conserva i
 dati di ogni nota con quel nome, in qualunque cartella. Al ripristino di una voce
 così i dati seguono la nota solo se il path d'origine è libero; se lo occupa una
 nota viva Fub non indovina di chi siano, li lascia dove stanno e lo dice con un
-avviso. Lo stesso vale per la cancellazione fatta con `trash.os`: lo stato resta
-sotto il path d'origine. Se il disco non sa dire se il cestino c'è, se il cestino
+avviso. Una nota che `trash.os` ha messo nel cestino del sistema non lascia
+niente sotto il suo path: i dati dei plugin passano sotto un'identità che nessuna
+voce del cestino tiene, e la prossima raccolta li toglie; icona, puntina e posto
+nell'elenco si dimenticano; resta la storia delle versioni. Se la nota ripiega
+sul cestino interno, lo stato si parcheggia come sempre. Se il disco non sa dire se il cestino c'è, se il cestino
 non si elenca, o se un sidecar presente non si legge o viene da una versione più
 nuova di Fub, la raccolta si ferma invece di indovinare da quale cartella
 venisse la nota. Anche l'elenco del cestino risponde con l'errore invece di
@@ -116,9 +119,16 @@ del vault la cancellazione non chiede conferma e offre «Annulla» nell'avviso;
 col cestino di sistema, da cui Fub non può ripristinare, chiede conferma.
 Svuotare il cestino interno resta un comando irreversibile separato.
 
+Svuotare cancella soltanto le voci di cui Fub ha registrato l'arrivo. Una voce
+senza sidecar resta nel cestino: l'ha messa lì un altro programma, come Obsidian,
+oppure sta ancora arrivando da un'altra finestra. Si ripristina dal pannello o si
+toglie a mano dalla cartella `.trash`.
+
 Il pannello Cestino chiede prima di svuotare: la domanda, col numero di voci
 che spariranno, prende il posto di «Svuota il cestino» con il sì e
-«Annulla». Se il nome d'origine di una voce è di nuovo occupato,
+«Annulla», e dice quante voci restano. Se svuotare non cancellerebbe niente, al
+posto del bottone c'è soltanto quella frase; anche l'esito del comando conta le
+voci rimaste. Se il nome d'origine di una voce è di nuovo occupato,
 «Ripristina» chiede con che nome rimetterla, sotto la voce stessa, con un
 nome libero già proposto nel campo. In entrambe Esc vale come «Annulla» e
 riporta il fuoco sul bottone che ha aperto la domanda. Le domande non si
@@ -147,11 +157,11 @@ condizionata usa quella revisione come confronto e scambio (CAS). Per gli writer
 cooperativi, una modifica intervenuta durante la lettura viene rifiutata come
 conflitto. Per gli writer esterni il controllo è best-effort: una modifica già
 osservabile al confronto produce lo stesso conflitto. Un riferimento o un blob
-non valido e gli errori di lettura o confronto non modificano né il documento né
-l'indice delle versioni. Le garanzie di un errore di scrittura dipendono dal
-supporto: per i file regolari sostituibili il valore precedente resta intatto;
-symlink, hardlink e filesystem senza conteggio dei nomi richiedono invece la
-scrittura in-place descritta nel riferimento tecnico.
+non valido e gli errori di lettura o confronto non modificano il documento. Un
+conflitto può però aver già fotografato il contenuto di adesso: quella versione
+resta nell'indice. Anche un errore di scrittura lascia intatto il valore
+precedente, perché il file si sostituisce intero; symlink, hardlink e file non
+regolari non si scrivono, e il ripristino risponde con l'errore.
 
 Il pannello cronologia elenca le versioni, la più recente in cima, con la data
 nella lingua dell'interfaccia (in italiano `18/11/2026 14:27`). Ogni riga porta

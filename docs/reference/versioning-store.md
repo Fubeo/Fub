@@ -140,9 +140,9 @@ intervenuta durante la lettura. Per gli writer esterni è best-effort: una
 modifica già osservabile al confronto produce un conflitto. Il conflitto e gli
 errori di lettura o confronto non sovrascrivono il documento corrente; una
 preimmagine già fotografata resta conservata anche se il commit fallisce.
-Sui file regolari sostituibili anche un errore di scrittura preserva i byte precedenti;
-per symlink, hardlink o conteggio dei nomi non disponibile, la scrittura
-in-place preserva l'identità ma un errore può lasciare i byte modificati.
+Anche un errore di scrittura preserva i byte precedenti: il file si sostituisce
+intero, e la scrittura su symlink, hardlink o file non regolari è rifiutata prima
+di toccarli.
 Quando riesce, il ripristino è una scrittura normale: fotografa prima il
 contenuto sostituito e, se il contenuto cambia, crea una nuova versione; quando
 esiste una versione precedente, il comando dichiara anche il ripristino inverso.
