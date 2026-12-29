@@ -1,7 +1,7 @@
 // Il gestore del documento: le aperture (la coda, le letture, le sessioni).
 
 import { type SurfaceDropDocument, type SurfaceDropOffer } from "../editors/core/registry";
-import { pdfIdWithoutFragment, pdfPageFromFragment } from "../editors/media/pdf-ids";
+import { pdfIdWithoutFragment, pdfPageFromLink } from "../editors/media/pdf-ids";
 import { mediaKindOfId } from "../editors/media/media-types";
 import { Queue } from "../ui/race";
 import { resolvedReference } from "../host/query";
@@ -573,7 +573,7 @@ export async function openWikilink(
 /// PDF si apre alla prima pagina; un altro documento non ha pagine.
 export function linkedPdfPage(doc: string, heading: string | null | undefined): number | null {
   if (!heading || mediaKindOfId(pdfIdWithoutFragment(doc)) !== "pdf") return null;
-  return pdfPageFromFragment(`#${heading.trim()}`);
+  return pdfPageFromLink(heading.trim());
 }
 
 /// Il clic su una figura di una nota (un file Craft, un PDF): apre il suo

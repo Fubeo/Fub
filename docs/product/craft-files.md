@@ -36,8 +36,7 @@ lettura.
   il link «Apri le impostazioni» porta alla voce del peso. Non offre il
   pulsante.
 
-Quando il file cambia sul disco la scheda lo rilegge da sola. Il nome di
-un'app che Fub non conosce si mostra come il file lo scrive. Con il
+Quando il file cambia sul disco la scheda lo rilegge da sola. Con il
 componente `fub.craft` spento il file si apre «solo come file», come quello
 di ogni componente spento: nome, dimensione, «Accendi …» e «Apri con
 un'altra app».
@@ -45,7 +44,8 @@ un'altra app».
 Un XMP di LightCraft mostra invece i dati della foto: il voto in stelle
 («Scartata» per una foto scartata), l'etichetta col suo colore, la scelta, le
 parole chiave come tag del vault (`New York` diventa `#New-York`, e un clic lo
-cerca), la foto a cui appartiene e le sue copie modificate, che si aprono con
+cerca; una parola che non può essere un tag, come `1990` o `R&D`, resta
+testo), la foto a cui appartiene e le sue copie modificate, che si aprono con
 un clic. Un dato che l'XMP non dice ha la sua frase, come «Nessun voto». In
 fondo una riga ricorda che questi dati li scrive LightCraft, quando si salva
 con ⌘S o sempre se nelle sue preferenze è accesa la scrittura automatica
@@ -53,7 +53,8 @@ degli XMP: Fub non li cambia.
 
 Nell'albero dei file un disegno o un progetto ha l'icona dei disegni, un
 `.pcraft`, un XMP o un RAW quella delle foto. Con «Miniature nell'albero»
-acceso (è spento all'inizio, nel gruppo «App esterne» delle impostazioni), un
+acceso (è spento all'inizio, in **Impostazioni → File e link → Esplora e
+cestino**), un
 file Craft, un RAW, un PDF o un documento di Word mostra al posto dell'icona
 la piccola anteprima che il file ha già, ritagliata alla misura dell'icona; un
 RAW la mostra dritta, secondo l'orientamento della foto. L'albero la chiede
@@ -100,16 +101,20 @@ richiesta perché il consenso non c'è più, torna la domanda o la riga
 
 ## Nelle note
 
-`![[logo.vectorcraft]]` in una nota mostra l'anteprima che il file porta, in
-Lettura e in Live, come la figura di un disegno: l'immagine con il nome del
+In Live un file Craft, un PDF o un documento incorporato da solo nel suo
+paragrafo è una [scheda viva](live-cards.md); ciò che segue vale in Lettura.
+
+`![[logo.vectorcraft]]` in una nota mostra l'anteprima che il file porta,
+come la figura di un disegno: l'immagine con il nome del
 file sotto (o il testo del link, `![[logo.vectorcraft|Il logo]]`), e un clic
 apre il file nella sua scheda. Senza anteprima resta un riquadro col nome,
 l'app e i dati del file e la frase «Nessuna anteprima»; un XMP incorporato è
 sempre un riquadro, con il voto, l'etichetta e la scelta che dice. Lo stesso
 si vede passando col puntatore su `[[logo.vectorcraft]]`.
 
-Una nota non avvia mai l'app che sa fare l'anteprima, nemmeno con le
-anteprime accese: la chiede soltanto la scheda, dopo un gesto. La stessa figura dieci volte nella stessa nota fa una domanda sola. Un
+Una nota non avvia mai da sola l'app che sa fare l'anteprima, nemmeno con le
+anteprime accese: la chiede la scheda del file, dopo un gesto, o il pulsante
+«Crea l'anteprima con …» di una scheda viva. La stessa figura dieci volte nella stessa nota fa una domanda sola. Un
 file che non c'è più resta un embed non risolto; con il componente `fub.craft`
 spento resta il riquadro col nome e l'app.
 
@@ -120,7 +125,7 @@ PdfCraft e WordCraft servono solo a farne l'anteprima, la prima pagina
 come immagine. L'anteprima serve all'albero, alle note e al passaggio del
 puntatore.
 
-- **Nella nota.** `![[contratto.pdf]]` senza `#page=` mostra la prima pagina
+- **Nella nota, in Lettura.** `![[contratto.pdf]]` senza `#page=` mostra la prima pagina
   come figura, con il filo e l'ombra di un foglio e il nome del file sotto,
   quando l'anteprima c'è; un clic apre il PDF nella sua scheda. Senza
   anteprima, con `#page=N` o con un PDF che l'app non ha saputo leggere
@@ -138,8 +143,8 @@ puntatore.
 - **Aprendo.** Un PDF o un documento aperto con un gesto, con le anteprime
   **Accese**, fa fare a PdfCraft o a WordCraft l'anteprima che manca, una
   volta e in sottofondo: la scheda non aspetta e non mostra niente. Una
-  scheda riaperta o rimontata non chiede niente. Una nota non avvia mai
-  l'app, nemmeno qui: lo stesso PDF dieci volte nella stessa nota fa una
+  scheda riaperta o rimontata non chiede niente. Una nota non avvia
+  l'app da sola, nemmeno qui: lo stesso PDF dieci volte nella stessa nota fa una
   domanda sola al vault, e nessuna all'app.
 - **La domanda.** Con **Chiedi la prima volta**, l'app installata e
   l'anteprima che manca, la scheda porta nella riga d'avviso «Fub può far
