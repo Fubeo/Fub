@@ -34,7 +34,7 @@ export interface AnnotationSessionOptions {
   readonly fubannId?: string;
   readonly host?: PdfAnnotationHost;
   readonly pageSize?: (page: number) => readonly [number, number];
-  readonly pdfFacts?: PdfFacts;
+  readonly pdfFacts?: () => PdfFacts | null;
   /// Crea il file `.fubann` nel vault del gesto (`api.invokeCommand("pdf.annotate", { pdf }, "apply", vault)` senza `applyIntent`).
   readonly createFile?: (pdfId: string, vault?: string) => Promise<void>;
   /// Testo iniziale già letto (se presente, evita una lettura prima di `open`).

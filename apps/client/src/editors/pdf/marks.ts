@@ -2,13 +2,12 @@
 // Portato da `pdkLayer`, `pdkNode`, `pdkPage` di `PLAN-ui/src/pdf-tools.js` (righe 236-288),
 // con sfondo `<img>` sicuro per gli elementi `.fubann` sconosciuti (`store.backdrop(page)`).
 import { t } from "../../i18n/strings";
-import { notify } from "../../ui/notify";
+import { notify, type NoticeAction } from "../../ui/notify";
 import { inkGrainFill } from "../../ink/dom/grain";
 import { inkPath } from "../../ink/outline";
 import type { PenId } from "../../ink/pens";
 import { quantizeInk, type InkSample } from "../../ink/sample";
-import { isClosedShape, isLinePen, PDF_NOTE_COLOR_ATTR, strokeBrush, strokeSamples, type PdfMark, type PdfMarkDraft } from "./annotations";
-import type { BackdropNotice } from "./backdrop";
+import { isClosedShape, isLinePen, PDF_NOTE_COLOR_ATTR, strokeBrush, strokeSamples, type AnnotationStore, type PdfMark, type PdfMarkDraft } from "./annotations";
 import type { PdfPageRec, PdfViewState } from "./state";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -75,7 +74,16 @@ function strokeNode(it: PdfMark, pts: readonly number[], color: string, line: Re
   return svgEl("path", { d, fill: pen === "pencil" ? inkGrainFill(color) : color, ...opacity, "data-id": it.id });
 }
 
+/// Il nodo di un segno, con l'aspetto che la lavagna gli ha dato.
 function buildMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
+  const node = plainMarkNode(state, it);
+  for (const [name, value] of Object.entries(it.look ?? {})) {
+    node.setAttribute(name, name === "fill" ? tintColor(state, value) : value);
+  }
+  return node;
+}
+
+function plainMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
   const stroke = it.k === "hi" ? it.c : tintColor(state, it.c || "#1c1f1e");
   const lineAttrs: Record<string, string | number> = {
     fill: "none",
@@ -298,13 +306,22 @@ export function renderPageMarks(state: PdfViewState, rec: PdfPageRec): void {
   state.emit("marks", rec);
 }
 
-/// Mostra una volta sola all'apertura eventuali avvisi dello store `.fubann`.
-export function announceStoreNotices(notices: readonly BackdropNotice[]): void {
-  for (const notice of notices) {
-    if (notice === "pdf.changed.pages") {
-      notify(t("pdf.changed"), "info");
-    } else {
-      notify(t(notice), "info");
-    }
+/// Ciò che va detto delle annotazioni aperte: non si leggono, non sono di Fub,
+/// o il PDF non è più quello annotato.
+export function storeNotices(store: Pick<AnnotationStore, "notices" | "pdfChange">): string[] {
+  const said: string[] = store.notices().map((notice) => t(notice));
+  const change = store.pdfChange();
+  if (change) {
+    const { before, after } = change;
+    said.push(before === null || before === after ? t("pdf.changed") : `${t("pdf.changed")} ${t("pdf.changed.pages", { before, after })}`);
   }
+  return said;
+}
+
+/// Dice gli avvisi di `store` che non sono in `said`, una volta ciascuno, e
+/// rende quelli che valgono adesso: uno che passa e torna si ridice.
+export function announceStoreNotices(store: Pick<AnnotationStore, "notices" | "pdfChange">, said: ReadonlySet<string>, action?: NoticeAction): Set<string> {
+  const now = new Set(storeNotices(store));
+  for (const message of now) if (!said.has(message)) notify(message, "info", action);
+  return now;
 }

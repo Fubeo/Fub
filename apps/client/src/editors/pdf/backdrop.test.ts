@@ -38,7 +38,7 @@ describe("editors/pdf/backdrop", () => {
     revoke();
   });
 
-  it("segnala foreign, unreadable, elsewhere e PDF cambiato (pdf.changed / pdf.changed.pages)", () => {
+  it("segnala foreign, unreadable ed elsewhere", () => {
     const foreign = readBackdrop(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`, "A.pdf.fubann", "A.pdf");
     expect(foreign).toEqual({ kind: "foreign", notice: "media.pdf.annotations_foreign" });
 
@@ -47,14 +47,5 @@ describe("editors/pdf/backdrop", () => {
 
     const elsewhere = readBackdrop(SAMPLE, "Altro.pdf.fubann", "Altro.pdf");
     expect(elsewhere).toEqual({ kind: "elsewhere", notice: null });
-
-    const changedPages = readBackdrop(SAMPLE, "Bando.pdf.fubann", "Bando.pdf", new Set(), {
-      digest: "sha256:" + "a".repeat(64),
-      pages: 5,
-    });
-    expect(changedPages.kind).toBe("ok");
-    if (changedPages.kind === "ok") {
-      expect(changedPages.notice).toBe("pdf.changed.pages");
-    }
   });
 });
