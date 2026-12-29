@@ -173,6 +173,21 @@ pub(super) fn notes_move(
             steps,
         });
     }
+    if !links.is_empty() {
+        // Chi racconta l'esito con parole sue (l'albero raggruppa le note
+        // rimaste per motivo) deve poter dire anche questi: la frase li ha
+        // dentro il testo, `partial` parla solo delle note.
+        let mut sources: Vec<&str> = Vec::new();
+        for doc in links.iter().filter_map(|each| each.subject.as_ref()) {
+            if !sources.contains(&doc.as_str()) {
+                sources.push(doc.as_str());
+            }
+        }
+        outcome = outcome.with_effect(CommandEffect::Custom {
+            ns: "fub.notes.moved".into(),
+            payload: serde_json::json!({ "links": sources }),
+        });
+    }
     Ok(outcome.partially(Partial::of(docs.len(), made, failed)))
 }
 

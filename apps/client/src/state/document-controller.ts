@@ -97,6 +97,7 @@ import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { writeChrome } from "./machine-chrome";
+import { ensurePaneRecency } from "./pane-recency";
 import { onLanguage, t } from "../i18n/strings";
 import { type Lifetime } from "../ui/lifetime";
 
@@ -313,6 +314,9 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   bindController(d, paneView);
   allowDrawing(true);
   slashPanelReady();
+  // Da subito: «Apri accanto» sceglie il riquadro usato per ultimo, anche la
+  // prima volta.
+  ensurePaneRecency();
   // Una finestra documento a parte non apre niente da sé: i link e i tag che
   // vi si cliccano tornano qui, dove ci sono i riquadri e la ricerca.
   setDocumentWindowNavigation({ navigate: followRemote });

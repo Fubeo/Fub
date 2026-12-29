@@ -56,6 +56,11 @@ export function clearDropMarks(): void {
 /// riga (U11) con no-op sul secondo invio.
 export const moving = new Set<string>();
 
+/// Se `folder` si sta spostando, da sola o dentro una cartella che la contiene.
+export function folderMoving(folder: string): boolean {
+  return [...moving].some((path) => folder === path || folder.startsWith(`${path}/`));
+}
+
 async function moveIntoFolder(id: string, folderPath: string, visit: number | null): Promise<void> {
   const to = folderPath ? `${folderPath}/${childName(id)}` : childName(id);
   if (to === id || moving.has(id)) return;
@@ -157,6 +162,14 @@ interface Staying {
   readonly reason: string;
 }
 
+/// Le note coi collegamenti da guardare, dall'effetto di `note.move`.
+function unrewrittenLinks(outcome: CommandOutcome | null): string[] {
+  const effect = outcome?.effect;
+  if (effect?.kind !== "custom" || effect.ns !== "fub.notes.moved") return [];
+  const links = (effect.payload as { links?: unknown } | null)?.links;
+  return Array.isArray(links) ? links.filter((id): id is string => typeof id === "string") : [];
+}
+
 /// L'avviso di uno spostamento di molte note: quante sono arrivate e, se
 /// qualcuna è rimasta, quali e perché, raggruppate per motivo. L'annullamento
 /// riporta indietro quelle arrivate.
@@ -176,7 +189,11 @@ function tell(outcome: CommandOutcome | null, total: number, staying: readonly S
   const byReason = new Map<string, string[]>();
   for (const { id, reason } of refused) byReason.set(reason, [...(byReason.get(reason) ?? []), id]);
   const list = [...byReason].map(([reason, names]) => `${names.join(", ")}: ${reason}`).join("; ");
-  notify(t("explorer.moved_some", { done: String(total - refused.length), n: String(total), folder, list }), "guasto", undo);
+  const said = t("explorer.moved_some", { done: String(total - refused.length), n: String(total), folder, list });
+  // La frase del kernel, che qui non si mostra, nominava anche i collegamenti
+  // non riscritti: si dicono in coda.
+  const links = unrewrittenLinks(outcome);
+  notify(links.length ? `${said}. ${t("explorer.moved_links", { notes: links.join(", ") })}` : said, "guasto", undo);
 }
 
 /// Progresso dello spostamento sulla riga (U11): `aria-busy` finché il rename
@@ -297,7 +314,7 @@ export function pickImport(folder: string, wholeFolder: boolean): void {
 /// intanto si è aperto un altro vault, `folder` era una cartella di quello di
 /// prima e non entra niente.
 async function importHere(dropped: Dropped, folder: string, visit: number | null): Promise<void> {
-  if (!dropped.files.length && !dropped.folders.length) return;
+  if (!dropped.files.length && !dropped.folders.length && !dropped.unreadable?.length) return;
   if (!treeGestureHolds(visit)) {
     notify(t("explorer.import_other_vault"), "guasto");
     return;

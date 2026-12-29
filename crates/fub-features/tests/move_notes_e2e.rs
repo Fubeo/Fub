@@ -284,3 +284,39 @@ fn a_note_gone_before_the_move_is_not_counted_and_undo_leaves_the_other_note_alo
     );
     assert_eq!(vault.read(&name(5)), None);
 }
+
+/// Con una nota rimasta e un collegamento non riscritto, chi racconta l'esito
+/// con parole sue trova la nota da guardare nell'effetto: `partial` parla solo
+/// di chi non si è spostato.
+#[test]
+fn links_left_behind_are_named_in_the_effect() {
+    let file = |path: &str, body: &str| (path.to_string(), body.to_string());
+    let vault = Vault::with(&[
+        file("Da/Nota lunga.md", "# Nota\n"),
+        file("Presa.md", "da fuori\n"),
+        file("Lavori/Presa.md", "già qui\n"),
+        file(
+            "Indice.md",
+            "---\nspezzato: \"[[Da/Nota\n  lunga]]\"\n---\n",
+        ),
+    ]);
+    let mut ws = vault.open();
+    let done = run(
+        &mut ws,
+        NOTES_MOVE,
+        serde_json::json!({ "docs": ["Da/Nota lunga.md", "Presa.md"], "folder": "Lavori" }),
+        InvokeMode::Apply,
+    )
+    .expect("una si sposta");
+    assert_eq!(done.partial.as_ref().map(|p| p.failures.len()), Some(1));
+    let said = done.notify.as_ref().expect("si racconta").to_string();
+    assert!(
+        said.contains("Collegamenti da guardare: «Indice.md»"),
+        "{said}"
+    );
+    let CommandEffect::Custom { ns, payload } = done.effect else {
+        panic!("l'effetto nomina le note: {:?}", done.effect);
+    };
+    assert_eq!(ns, "fub.notes.moved");
+    assert_eq!(payload, serde_json::json!({ "links": ["Indice.md"] }));
+}

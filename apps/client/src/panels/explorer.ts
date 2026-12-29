@@ -120,9 +120,10 @@ import {
   renderPinned,
   renderSpaceStrip,
   renderSpaceTitle,
+  selectSpace,
   setSort,
 } from "./explorer-spaces";
-import { clearDropMarks, dropGesture, moveGroupInto, wireOutsideDrops } from "./explorer-drag";
+import { clearDropMarks, dropGesture, folderMoving, moveGroupInto, wireOutsideDrops } from "./explorer-drag";
 import { treeArrows } from "./explorer-keys";
 import { newEntryPlace } from "../state/new-place";
 import { markChosen, mountChosenFolder } from "./explorer-chosen";
@@ -547,10 +548,12 @@ export function mountExplorer(lifetime: Lifetime): void {
   // Sessanta note spostate insieme sono sessanta eventi e una rilettura in
   // corso più una in attesa, non sessanta (IMP-3804).
   const afterRenames = new CoalescingQueue();
-  lifetime.add(onEvent("document_renamed", () => void afterRenames.enqueueByKey("rinomina", async () => {
+  const renamed = (): void => void afterRenames.enqueueByKey("rinomina", async () => {
     await loadOrganization();
     await refreshFromKernel();
-  })));
+  });
+  lifetime.add(onEvent("document_renamed", renamed));
+  lifetime.add(onEvent("entry_renamed", renamed));
 
   // Dentro un lotto (decisione 0011) `index_updated` NON arriva: arriva
   // `batch_ended`, una volta sola. È tutta la differenza fra una rinomina con
@@ -689,10 +692,12 @@ let renameFocus: { from: string; to: string } | null = null;
 /// il suo sottoalbero, e le altre righe restano gli stessi nodi.
 function renderFileList(only: string | null = null): void {
   // Uno spazio rimosso (o la cui cartella non esiste più) non può restare
-  // selezionato: si torna a casa senza dire niente.
-  if (state.activeSpace !== null && organizationKnown() && !state.meta.spaces.includes(state.activeSpace)) {
+  // selezionato: si torna a casa senza dire niente. Una cartella che si sta
+  // spostando no: lo spazio la segue appena il kernel risponde.
+  if (state.activeSpace !== null && organizationKnown() && !state.meta.spaces.includes(state.activeSpace) && !folderMoving(state.activeSpace)) {
     state.activeSpace = null;
     saveActiveSpace("vault");
+    filter?.stale();
   }
   renderSpaceStrip();
   renderSpaceTitle();
@@ -1198,7 +1203,12 @@ async function revealPath(path: string, open: boolean): Promise<boolean> {
 async function revealAttachments(): Promise<void> {
   const configured = (await settings()).find((item) => item.spec.key === "files.attachment-folder")?.value;
   const folder = folderForNote(typeof configured === "string" ? configured : DEFAULT_ATTACHMENT_FOLDER, state.currentDoc ?? "");
-  if (!folder || !(await revealPath(folder, true))) {
+  if (folder === "") {
+    // Allegati accanto a una nota della radice: la cartella è il vault intero.
+    revealSidePanel("sidebar");
+    showPanel("files");
+    if (state.activeSpace !== null) selectSpace(null);
+  } else if (!(await revealPath(folder, true))) {
     notify(t("explorer.attachments_missing", { folder }));
   }
 }
