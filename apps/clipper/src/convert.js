@@ -319,7 +319,9 @@
   // Scioglie i riferimenti a carattere in un solo passaggio da sinistra a
   // destra: i numerici (decimali ed esadecimali) e i nomi della tabella; i
   // nomi sconosciuti restano com'è. Condiviso tra testo, <pre>, attrText e
-  // markdownDestination.
+  // markdownDestination. La tabella è corta perché la pagina arriva già letta
+  // dal browser, che scrive come nomi solo questi; un file importato li ha
+  // tutti, e li scioglie `html/entities.rs`.
   var DEST_ENTITIES = { amp: "&", colon: ":", sol: "/", quest: "?", num: "#", lt: "<", gt: ">", quot: '"', apos: "'", Tab: "\t", NewLine: "\n" };
   var TEXT_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: "\u00a0", apos: "'" };
   function decodeEntities(s, named) {
