@@ -87,7 +87,7 @@ const GLOBAL_ALIAS = new RegExp(
   String.raw`(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*` +
     String.raw`(?:(?:window|document|globalThis|self)(?:\s*\??\.\s*(?:body|documentElement|defaultView|visualViewport))?` +
     String.raw`|[\w$.#?]*\.\s*(?:ownerDocument|defaultView)(?:\s*\??\.\s*defaultView)?` +
-    String.raw`|(?:window\s*\.\s*)?matchMedia\s*\([^()]*\))` +
+    String.raw`|(?:(?:window|globalThis|self)\s*\??\.\s*)?matchMedia\s*(?:\?\.\s*)?\([^()]*\)(?:\s*\?\?\s*(?:null|undefined))?)` +
     String.raw`(?:\s*!(?!=))?(?:\s+as\s+[\w$.<>[\]|&\s]+?)?\s*[;,\n)]`,
   "g",
 );
@@ -330,6 +330,10 @@ function selfTest() {
     ["la finestra in un nome locale (sfuggiva)", 'const w = window;\nw.addEventListener("x", f);', 1],
     ["il documento di un nodo in un nome locale (sfuggiva)", 'const doc = el.ownerDocument;\ndoc.addEventListener("x", f);', 1],
     ["una matchMedia in un nome locale (sfuggiva)", 'const mq = window.matchMedia(q);\nmq.addEventListener("change", f);', 1],
+    ["una matchMedia chiamata con ?. (sfuggiva)", 'const mq = window.matchMedia?.(q);\nmq?.addEventListener("change", f);', 1],
+    ["una matchMedia di una finestra con ?. (sfuggiva)", 'const mq = window?.matchMedia(q);\nmq?.addEventListener("change", f);', 1],
+    ["una matchMedia di globalThis, o null (sfuggiva)", 'const mq = globalThis.matchMedia?.(q) ?? null;\nmq?.addEventListener("change", f);', 1],
+    ["solo il valore di una matchMedia", 'const dark = window.matchMedia?.(q).matches;\ndark.addEventListener("x", f);', 0],
     ["il vecchio addListener (sfuggiva)", "matchMedia(q).addListener(f);", 1],
     ["il nome locale passato a una Vita", 'const mq = matchMedia(q);\nlifetime.listen(mq, "change", f);', 0],
     ["un nome locale per altro", 'const doc = document;\nconst p = doc.createElement("p");', 0],

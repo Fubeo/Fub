@@ -178,11 +178,7 @@ function mountCompactMenu(lifetime: Lifetime): void {
   lifetime.listen(toggle, "click", onToggle);
   lifetime.listen(menu, "keydown", onKey);
   lifetime.listen(globalThis.window, "resize", onResize);
-  if (typeof query.addEventListener === "function") {
-    const onChange = (): void => apply();
-    query.addEventListener("change", onChange);
-    lifetime.add(() => query.removeEventListener("change", onChange));
-  }
+  lifetime.listen(query, "change", apply);
 }
 
 /// Disegna l'icona del bottone max in base allo stato della finestra.

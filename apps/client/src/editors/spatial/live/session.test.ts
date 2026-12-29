@@ -19,6 +19,8 @@ const box = vi.hoisted(() => ({
   host: null as FakeHost | null,
   confirm: null as unknown as Mock,
   notify: null as unknown as Mock,
+  /// Quante volte la sessione ha chiuso ogni pannello, nell'ordine di apertura.
+  closes: [] as number[],
 }));
 
 vi.mock("../../../host/ipc", () => ({
@@ -31,6 +33,17 @@ vi.mock("../../../host/ipc", () => ({
   ),
 }));
 vi.mock("../../../platform/confirm", () => ({ confirm: (...args: unknown[]) => box.confirm(...args) }));
+vi.mock("./panel", async (original) => {
+  const real = await original<typeof import("./panel")>();
+  return {
+    ...real,
+    openLivePanel: (...args: Parameters<typeof real.openLivePanel>) => {
+      const panel = real.openLivePanel(...args);
+      const nth = box.closes.push(0) - 1;
+      return { ...panel, close: () => { box.closes[nth]! += 1; panel.close(); } };
+    },
+  };
+});
 vi.mock("../../../ui/notify", () => ({ notify: (...args: unknown[]) => box.notify(...args) }));
 
 const { createFakeHost } = await import("../../../host/fake");
@@ -316,6 +329,20 @@ describe("il pannello e l'indicatore", () => {
     await registry.liveFor(DOC)!.stop();
     await settle();
     expect(document.querySelector(".modale")).toBeNull();
+  });
+
+  it("un pannello già chiuso non resta alla sessione: alla fine chiude solo quello aperto", async () => {
+    box.closes = [];
+    await begin();
+    const close = (): void => document.querySelector<HTMLButtonElement>(".modale .palette-actions button:last-child")!.click();
+    close();
+    registry.liveFor(DOC)!.show();
+    close();
+    registry.liveFor(DOC)!.show();
+    await registry.liveFor(DOC)!.stop();
+    await settle();
+    expect(document.querySelector(".modale")).toBeNull();
+    expect(box.closes).toEqual([0, 0, 1]);
   });
 
   it("l'indicatore sta su ogni foglio, apre il pannello e accende «Segui il tablet»", async () => {
