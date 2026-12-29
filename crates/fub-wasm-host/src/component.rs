@@ -81,10 +81,14 @@ use crate::contract::exports::fub::abi::view as w_view;
 use crate::guest::add_to_linker;
 use crate::inbound::{event_handler_from_inner, index_provider_from_inner};
 use crate::instance_lock::LockInstance;
+use crate::managed::load_error;
 use crate::translate as tr;
 
 mod imports;
+mod opening;
 use imports::cap_the_rest;
+pub(crate) use opening::FormatSwitch;
+use opening::{FailedPlugin, SharedInstance};
 
 /// Famiglie del contratto effettivamente collegate da questo host.
 const FAMILIES_SERVED: &[&str] = &[
@@ -236,13 +240,28 @@ pub enum LoadError {
     TooManyInstances(crate::budgets::TooManyInstances),
 }
 
-/// L'errore di un'istanziazione: tipizzato quando la memoria del processo è
-/// finita, il testo di wasmtime altrimenti.
-fn instantiation_error(error: wasmtime::Error) -> LoadError {
-    match error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
-        Some(budget) => LoadError::MemoryBudget(*budget),
-        None => LoadError::Instantiation(format!("{error:#}")),
+impl LoadError {
+    /// L'istanza non è nata per un tetto di questa macchina, non per com'è
+    /// fatto il componente.
+    pub(crate) fn is_host_limit(&self) -> bool {
+        matches!(
+            self,
+            LoadError::MemoryBudget(_) | LoadError::TooManyInstances(_)
+        )
     }
+}
+
+/// L'errore di un'istanziazione: tipizzato quando la memoria del processo è
+/// finita, in parole quando il componente non ha risposto in tempo, il testo
+/// di wasmtime altrimenti.
+fn instantiation_error(error: wasmtime::Error) -> LoadError {
+    if let Some(budget) = error.downcast_ref::<crate::limits::MemoryBudgetExceeded>() {
+        return LoadError::MemoryBudget(*budget);
+    }
+    if error.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt) {
+        return LoadError::Instantiation(crash_text(&error));
+    }
+    LoadError::Instantiation(format!("{error:#}"))
 }
 
 /// I byte di un `.wasm`, al massimo [`SOURCE_LIMIT`](crate::installed::SOURCE_LIMIT):
@@ -890,50 +909,21 @@ impl GridBytesProvider for WasmGridBytesProvider {
     }
 }
 
-/// L'interruttore di un provider di formato WASM: acceso finché il plugin è
-/// scelto, **spento per sempre** quando viene disabilitato, revocato, rimosso o
-/// aggiornato.
-///
-/// Il `FormatRegistry` di un vault aperto è fisso per la vita del workspace:
-/// il provider resta lì, e senza interruttore il parser di un plugin ritirato
-/// continuerebbe a girare fino alla riapertura. Spento, ogni chiamata fallisce
-/// con un errore di formato: il codice del plugin non gira più. Un plugin
-/// riacceso torna a servire il formato alla prossima apertura, con un'istanza
-/// nuova; questa ha visto il suo `deactivate`.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct FormatSwitch(Arc<std::sync::atomic::AtomicBool>);
-
-impl FormatSwitch {
-    /// Spegne il provider. Non si riaccende.
-    pub(crate) fn retire(&self) {
-        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    /// Qualcuno oltre a chi lo tiene nel registro lo vede ancora? Un provider
-    /// lasciato cadere con la sua sessione non ha più niente da spegnere.
-    pub(crate) fn is_held(&self) -> bool {
-        Arc::strong_count(&self.0) > 1
-    }
-
-    fn served(&self) -> Result<(), String> {
-        if self.0.load(std::sync::atomic::Ordering::SeqCst) {
-            Err(
-                "provider di formato ritirato: il plugin è stato disabilitato, revocato, \
-                 rimosso o aggiornato; torna a servire alla prossima apertura del vault"
-                    .into(),
-            )
-        } else {
-            Ok(())
-        }
-    }
-}
-
 /// Proxy `FormatProvider` sopra una singola istanza WASM.
+///
+/// L'istanza sta dietro l'interruttore: chi spegne il provider la libera.
 pub struct WasmFormatProvider {
-    inner: Arc<Mutex<Instance>>,
     descriptor: FormatDescriptor,
     capabilities: FormatCapabilities,
     switch: FormatSwitch,
+}
+
+/// Un provider caduto con la sua sessione non trattiene l'istanza, anche se
+/// chi tiene l'interruttore lo scorda soltanto alla prossima apertura.
+impl Drop for WasmFormatProvider {
+    fn drop(&mut self) {
+        self.switch.retire();
+    }
 }
 
 impl FormatProvider for WasmFormatProvider {
@@ -950,13 +940,12 @@ impl FormatProvider for WasmFormatProvider {
         source: &DocumentSource,
         ctx: &ParseContext,
     ) -> Result<DocumentModel, FormatError> {
-        self.switch.served().map_err(FormatError::Parse)?;
+        let inner = self.switch.served().map_err(FormatError::Parse)?;
         let source_wit = tr::to_document_source(source);
         let ctx_wit = tr::to_parse_context(ctx);
-        let _guard = enter_instance(instance_identity(self.inner.as_ref()))
+        let _guard = enter_instance(instance_identity(&inner))
             .map_err(|_| FormatError::Parse("re-entrant component call".into()))?;
-        let mut instance = self
-            .inner
+        let mut instance = inner
             .lock_instance()
             .map_err(|why| FormatError::Parse(why.to_string()))?;
         let Instance { store, interfaces } = &mut *instance;
@@ -976,14 +965,13 @@ impl FormatProvider for WasmFormatProvider {
         model: &DocumentModel,
         opts: &RenderOptions,
     ) -> Result<String, FormatError> {
-        self.switch.served().map_err(FormatError::Render)?;
+        let inner = self.switch.served().map_err(FormatError::Render)?;
         let model_wit = crate::model::to_document(model.clone())
             .map_err(|error| FormatError::Render(error.to_string()))?;
         let opts_wit = tr::to_render_options(opts);
-        let _guard = enter_instance(instance_identity(self.inner.as_ref()))
+        let _guard = enter_instance(instance_identity(&inner))
             .map_err(|_| FormatError::Render("re-entrant component call".into()))?;
-        let mut instance = self
-            .inner
+        let mut instance = inner
             .lock_instance()
             .map_err(|why| FormatError::Render(why.to_string()))?;
         let Instance { store, interfaces } = &mut *instance;
@@ -998,13 +986,12 @@ impl FormatProvider for WasmFormatProvider {
     }
 
     fn serialize(&self, model: &DocumentModel) -> Result<String, FormatError> {
-        self.switch.served().map_err(FormatError::Serialize)?;
+        let inner = self.switch.served().map_err(FormatError::Serialize)?;
         let model_wit = crate::model::to_document(model.clone())
             .map_err(|error| FormatError::Serialize(error.to_string()))?;
-        let _guard = enter_instance(instance_identity(self.inner.as_ref()))
+        let _guard = enter_instance(instance_identity(&inner))
             .map_err(|_| FormatError::Serialize("re-entrant component call".into()))?;
-        let mut instance = self
-            .inner
+        let mut instance = inner
             .lock_instance()
             .map_err(|why| FormatError::Serialize(why.to_string()))?;
         let Instance { store, interfaces } = &mut *instance;
@@ -1024,8 +1011,8 @@ impl FormatProvider for WasmFormatProvider {
         ctx: &ParseContext,
         rewrites: &[LinkRewrite],
     ) -> Result<Option<Vec<TextEdit>>, FormatError> {
-        self.switch.served().map_err(FormatError::Parse)?;
-        crate::format_links::call_rewrite_links(&self.inner, source, ctx, rewrites)
+        let inner = self.switch.served().map_err(FormatError::Parse)?;
+        crate::format_links::call_rewrite_links(&inner, source, ctx, rewrites)
     }
 
     fn format_link(
@@ -1033,8 +1020,8 @@ impl FormatProvider for WasmFormatProvider {
         ctx: &ParseContext,
         link: &LinkInsert,
     ) -> Result<Option<String>, FormatError> {
-        self.switch.served().map_err(FormatError::Parse)?;
-        crate::format_links::call_format_link(&self.inner, ctx, link)
+        let inner = self.switch.served().map_err(FormatError::Parse)?;
+        crate::format_links::call_format_link(&inner, ctx, link)
     }
 
     fn set_task_state(
@@ -1043,8 +1030,8 @@ impl FormatProvider for WasmFormatProvider {
         marker: &TaskMarker,
         done: bool,
     ) -> Result<Option<Vec<TextEdit>>, FormatError> {
-        self.switch.served().map_err(FormatError::Parse)?;
-        crate::format_links::call_set_task_state(&self.inner, source, marker, done)
+        let inner = self.switch.served().map_err(FormatError::Parse)?;
+        crate::format_links::call_set_task_state(&inner, source, marker, done)
     }
 }
 /// Proxy `ViewProvider` sopra la stessa istanza WASM.
@@ -1165,7 +1152,7 @@ impl WasmBundle {
                 .interfaces
                 .plugin
                 .call_manifest(&mut instance.store)
-                .map_err(|error| LoadError::Instantiation(format!("{error:#}")))?;
+                .map_err(instantiation_error)?;
             tr::from_manifest(manifest)
                 .map_err(|error| LoadError::Instantiation(format!("manifest: {error}")))?
         };
@@ -1233,7 +1220,7 @@ impl WasmBundle {
             }),
             Err(error) => Box::new(FailedPlugin {
                 manifest: self.manifest.clone(),
-                error: error.to_string(),
+                error: load_error(error),
             }),
         }
     }
@@ -1258,8 +1245,8 @@ impl WasmBundle {
             .map_err(failure)
             .and_then(tr::from_format_capabilities)?;
         drop(locked);
+        switch.serve(inner);
         Ok(Some(Box::new(WasmFormatProvider {
-            inner,
             descriptor,
             capabilities,
             switch,
@@ -1268,19 +1255,13 @@ impl WasmBundle {
 
     /// Prepara il provider di formato opzionale e ne congela i metadati.
     pub fn format_provider(&self) -> Result<Option<Box<dyn FormatProvider>>, PluginError> {
-        let instance = self
-            .component
-            .instantiate()
-            .map_err(|error| PluginError::Internal(error.to_string().into()))?;
+        let instance = self.component.instantiate().map_err(load_error)?;
         Self::format_provider_from_inner(Arc::new(Mutex::new(instance)), FormatSwitch::default())
     }
 
     /// Prepara il provider grid, se il componente lo esporta.
     pub fn grid_bytes_provider(&self) -> Result<Option<Box<dyn GridBytesProvider>>, PluginError> {
-        let instance = self
-            .component
-            .instantiate()
-            .map_err(|error| PluginError::Internal(error.to_string().into()))?;
+        let instance = self.component.instantiate().map_err(load_error)?;
         let inner = Arc::new(Mutex::new(instance));
         let specs = Self::declared_grid_bytes(&inner)
             .map_err(|error| PluginError::Internal(error.into()))?;
@@ -1290,24 +1271,16 @@ impl WasmBundle {
         Ok(Some(Box::new(WasmGridBytesProvider { inner, specs })))
     }
 
-    pub(crate) fn prepare_opening(self) -> WasmOpeningBundle {
-        let instance = self
-            .component
+    /// L'istanza di un montaggio, con la causa già pronta per chi la legge.
+    fn instance(component: &Component) -> SharedInstance {
+        component
             .instantiate()
             .map(|instance| Arc::new(Mutex::new(instance)))
-            .map_err(|error| error.to_string());
-        WasmOpeningBundle {
-            instance,
-            manifest: self.manifest,
-            trust: self.trust,
-        }
+            .map_err(load_error)
     }
 }
 
-fn bundle_mount(
-    instance: Result<Arc<Mutex<Instance>>, String>,
-    manifest: PluginManifest,
-) -> BundleMount<'static> {
+fn bundle_mount(instance: SharedInstance, manifest: PluginManifest) -> BundleMount<'static> {
     let inner = match instance {
         Ok(inner) => inner,
         Err(error) => {
@@ -1387,30 +1360,6 @@ fn bundle_mount(
     })
 }
 
-/// Stato preparato per una singola apertura: plugin e provider condividono
-/// esattamente l'istanza conservata qui.
-pub(crate) struct WasmOpeningBundle {
-    instance: Result<Arc<Mutex<Instance>>, String>,
-    manifest: PluginManifest,
-    trust: Trust,
-}
-
-impl WasmOpeningBundle {
-    /// Il provider di formato di questa apertura, dietro `switch`: chi lo
-    /// prepara tiene l'interruttore per spegnerlo quando il plugin si ritira.
-    pub(crate) fn format_provider(
-        &self,
-        switch: FormatSwitch,
-    ) -> Result<Option<Box<dyn FormatProvider>>, PluginError> {
-        let inner = self
-            .instance
-            .as_ref()
-            .map(Arc::clone)
-            .map_err(|error| PluginError::Internal(error.clone().into()))?;
-        WasmBundle::format_provider_from_inner(inner, switch)
-    }
-}
-
 impl Bundle for WasmBundle {
     fn manifest(&self) -> PluginManifest {
         self.manifest.clone()
@@ -1436,71 +1385,7 @@ impl Bundle for WasmBundle {
     /// Crea **una** istanza e consegna due proprietari espliciti dello stesso
     /// `Arc`: il plugin e la closure che registra i provider.
     fn prepare(&self) -> BundleMount<'_> {
-        let instance = self
-            .component
-            .instantiate()
-            .map(|instance| Arc::new(Mutex::new(instance)))
-            .map_err(|error| error.to_string());
-        bundle_mount(instance, self.manifest.clone())
-    }
-}
-
-impl Bundle for WasmOpeningBundle {
-    fn manifest(&self) -> PluginManifest {
-        self.manifest.clone()
-    }
-
-    fn trust(&self) -> Trust {
-        self.trust
-    }
-
-    fn plugin(&self) -> Box<dyn Plugin> {
-        match &self.instance {
-            Ok(inner) => Box::new(WasmPlugin {
-                inner: Arc::clone(inner),
-            }),
-            Err(error) => Box::new(FailedPlugin {
-                manifest: self.manifest.clone(),
-                error: error.clone(),
-            }),
-        }
-    }
-
-    fn register(&self, _registrar: &mut Registrar<'_>) -> Vec<String> {
-        vec!["WASM providers require a prepared bundle mount".to_string()]
-    }
-
-    fn prepare(&self) -> BundleMount<'_> {
-        bundle_mount(self.instance.clone(), self.manifest.clone())
-    }
-}
-/// Plugin che rappresenta un'istanza che non è mai nata: fallisce in activate
-/// così il montaggio resta atomico e restituisce la causa originale.
-struct FailedPlugin {
-    manifest: PluginManifest,
-    error: String,
-}
-
-impl Plugin for FailedPlugin {
-    fn manifest(&self) -> PluginManifest {
-        self.manifest.clone()
-    }
-
-    fn activate(&mut self, _host: &mut dyn HostApi) -> Result<(), PluginError> {
-        Err(PluginError::Internal(self.error.clone().into()))
-    }
-
-    fn deactivate(&mut self, _host: &mut dyn HostApi) -> Result<(), PluginError> {
-        Ok(())
-    }
-
-    fn run_job(
-        &self,
-        _job: &str,
-        _payload: serde_json::Value,
-        _host: &mut dyn HostApi,
-    ) -> Result<serde_json::Value, PluginError> {
-        Err(PluginError::Internal(self.error.clone().into()))
+        bundle_mount(Self::instance(&self.component), self.manifest.clone())
     }
 }
 

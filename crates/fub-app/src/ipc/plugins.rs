@@ -54,7 +54,7 @@ where
 
     tauri::async_runtime::spawn_blocking(move || {
         let host = app.state::<Host>();
-        action(&operation, &host)
+        for_the_shell(&host, None, action(&operation, &host))
     })
     .await
     .map_err(|error| {
@@ -85,6 +85,18 @@ pub(crate) fn for_the_shell<T>(
     result: Result<T, PluginError>,
 ) -> Result<T, PluginError> {
     result.map_err(|error| host.localized_error(vault, error))
+}
+
+/// Le diagnosi di un'operazione riuscita, nella lingua di chi le legge.
+pub(crate) fn spoken(
+    host: &Host,
+    vault: Option<&str>,
+    diagnostics: Vec<PluginError>,
+) -> Vec<PluginError> {
+    diagnostics
+        .into_iter()
+        .map(|error| host.localized_error(vault, error))
+        .collect()
 }
 
 pub(crate) fn bounded_config(path: &Utf8Path, limit: u64) -> Result<Vec<u8>, PluginError> {
@@ -189,7 +201,9 @@ where
             .map_err(|_| {
                 PluginError::Internal("system clock exceeds catalog timestamp range".into())
             })?;
-        action(&manager, &app.state::<Host>(), &trust, &feed, now).map_err(catalog_error)
+        let host = app.state::<Host>();
+        let result = action(&manager, &host, &trust, &feed, now).map_err(catalog_error);
+        for_the_shell(&host, None, result)
     })
     .await
     .map_err(|error| {
@@ -238,7 +252,8 @@ pub(crate) async fn set_installed_plugin_enabled(
 ) -> Result<Vec<PluginError>, PluginError> {
     let installation = parse_installation(&installation)?;
     run_installed(app, move |manager, host| {
-        manager.set_enabled(host, installation, enabled)
+        let diagnostics = manager.set_enabled(host, installation, enabled)?;
+        Ok(spoken(host, None, diagnostics))
     })
     .await
 }
@@ -251,7 +266,8 @@ pub(crate) async fn set_installed_plugin_consent(
 ) -> Result<Vec<PluginError>, PluginError> {
     let installation = parse_installation(&installation)?;
     run_installed(app, move |manager, host| {
-        manager.set_consent(host, installation, consent)
+        let diagnostics = manager.set_consent(host, installation, consent)?;
+        Ok(spoken(host, None, diagnostics))
     })
     .await
 }
@@ -262,7 +278,11 @@ pub(crate) async fn remove_installed_plugin(
     installation: String,
 ) -> Result<Vec<PluginError>, PluginError> {
     let installation = parse_installation(&installation)?;
-    run_installed(app, move |manager, host| manager.remove(host, installation)).await
+    run_installed(app, move |manager, host| {
+        let diagnostics = manager.remove(host, installation)?;
+        Ok(spoken(host, None, diagnostics))
+    })
+    .await
 }
 
 #[derive(serde::Serialize)]
@@ -318,7 +338,7 @@ pub(crate) async fn catalog_update(
             manager.catalog_update(host, trust, feed, now, installation, &version, &bytes)?;
         Ok(CatalogChange {
             plugin,
-            diagnostics,
+            diagnostics: spoken(host, None, diagnostics),
         })
     })
     .await
@@ -345,7 +365,7 @@ pub(crate) async fn catalog_rollback(
         )?;
         Ok(CatalogChange {
             plugin,
-            diagnostics,
+            diagnostics: spoken(host, None, diagnostics),
         })
     })
     .await
@@ -358,7 +378,8 @@ pub(crate) async fn catalog_revoke(
 ) -> Result<Vec<PluginError>, PluginError> {
     let installation = parse_installation(&installation)?;
     run_catalog(app, move |manager, host, trust, feed, now| {
-        manager.catalog_revoke(host, trust, feed, now, installation)
+        let diagnostics = manager.catalog_revoke(host, trust, feed, now, installation)?;
+        Ok(spoken(host, None, diagnostics))
     })
     .await
 }
@@ -517,14 +538,17 @@ pub(crate) async fn set_plugin_enabled(
 
     tauri::async_runtime::spawn_blocking(move || {
         let host = app.state::<Host>();
-        if let Some(operation) = operation {
-            if let Some(errors) =
-                operation.set_enabled_by_id(&host, vault.as_deref(), &id, enabled)?
-            {
-                return Ok(errors);
+        let vault = vault.as_deref();
+        let toggled = || {
+            if let Some(operation) = operation {
+                if let Some(errors) = operation.set_enabled_by_id(&host, vault, &id, enabled)? {
+                    return Ok(errors);
+                }
             }
-        }
-        host.set_plugin_enabled(vault.as_deref(), &id, enabled)
+            host.set_plugin_enabled(vault, &id, enabled)
+        };
+        let errors = for_the_shell(&host, vault, toggled())?;
+        Ok(spoken(&host, vault, errors))
     })
     .await
     .map_err(|error| {

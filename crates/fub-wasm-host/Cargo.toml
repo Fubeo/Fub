@@ -54,3 +54,8 @@ tempfile.workspace = true
 [[test]]
 name = "tutti"
 path = "tests/tutti.rs"
+
+# Conta le istanze vive del processo: da solo, senza altri test accanto.
+[[test]]
+name = "posti_dei_componenti"
+path = "tests/posti_dei_componenti.rs"

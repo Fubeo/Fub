@@ -53,7 +53,9 @@ manager tiene un interruttore per ogni provider preparato: disabilitazione,
 revoca del consenso o del publisher, aggiornamento e rimozione lo spengono in
 tutti i vault aperti, e da lì ogni chiamata (parse, render, serialize,
 riscrittura dei link, modifiche di formato) fallisce con un errore di formato
-senza eseguire il componente. Gli indici derivati restano quelli dell'ultima
+senza eseguire il componente. Spento, il provider lascia anche la sua istanza:
+il posto fra le istanze vive del processo torna libero subito, e così alla
+chiusura del vault. Gli indici derivati restano quelli dell'ultima
 analisi finché il documento cambia o il vault si riapre. Un provider abilitato
 o riacceso a vault aperto serve il formato dalla prossima apertura, con
 un'istanza nuova.
