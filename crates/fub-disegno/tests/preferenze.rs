@@ -138,6 +138,15 @@ fn le_cartelle_non_si_leggono_ne_si_scrivono() {
     for cartella in CARTELLE {
         assert!(!chiavi.contains(&cartella), "{cartella} nell'elenco");
         assert!(tutte["prefs"].get(cartella).is_none(), "{cartella} in get");
+        let da_sola = d.comando(richiesta(
+            "disegno.prefs.get",
+            &[],
+            json!({"key": cartella}),
+        ));
+        assert!(
+            matches!(da_sola, Err(PluginError::BadArgs(_))),
+            "{cartella}: {da_sola:?}"
+        );
         let scrivi = d.comando(richiesta(
             "disegno.prefs.set",
             &[],

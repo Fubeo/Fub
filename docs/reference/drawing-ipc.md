@@ -121,7 +121,7 @@ I loro rifiuti:
   errore (fermerebbe la sessione) ma un esito con `refused: "unsupported"`,
   nessuna operazione e il perché in `reading` (`{"prefs": "newer"}` o
   `{"prefs": "broken"}`); motore e `draw.motore` non si toccano;
-- `bad_args`: un `prefs.set` che nomina una cartella del motore
+- `bad_args`: un `prefs.set` o un `prefs.get` che nomina una cartella del motore
   (`fontsFolder`, `pluginsFolder`, `recoveryFolder`, `templatesFolder`), o un
   valore che il motore non accetta;
 - l'errore della scrittura delle impostazioni, se `draw.motore` non si

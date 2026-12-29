@@ -99,7 +99,7 @@ pub enum RifiutoDisco {
     /// Il comando lo serve Fub, non il motore (una riga `fub` dell'elenco):
     /// arrivato al motore toccherebbe il disco.
     Fub { comando: String },
-    /// `prefs.set` nomina una delle preferenze che sono cartelle
+    /// `prefs.set` o `prefs.get` nomina una delle preferenze che sono cartelle
     /// ([`crate::preferenze::CARTELLE`]): le cartelle sono del kernel.
     Cartella { chiave: String },
     /// L'elenco nel crate non si legge: ogni comando con un percorso o
@@ -123,7 +123,7 @@ impl fmt::Display for RifiutoDisco {
             ),
             RifiutoDisco::Cartella { chiave } => write!(
                 f,
-                "`prefs.set` non cambia `{chiave}`: le cartelle del disegno sono di Fub, il motore non tocca il disco"
+                "le preferenze non danno `{chiave}` e non la cambiano: le cartelle del disegno sono di Fub, il motore non tocca il disco"
             ),
             RifiutoDisco::Elenco(errore) => {
                 write!(f, "l'elenco dei file del motore non si legge: {errore}")
@@ -342,7 +342,7 @@ pub fn percorsi() -> Option<&'static HashMap<&'static str, Vec<String>>> {
 /// porta un percorso in `valore` (un argomento dello schema non nullo), salvo
 /// le forme che l'elenco dice `byte` o `kernel`.
 pub fn controlla(id: &str, valore: &Value) -> Result<(), RifiutoDisco> {
-    if id == "prefs.set" {
+    if matches!(id, "prefs.set" | "prefs.get") {
         cartella_in(valore)?;
     }
     let elenco = elenco().map_err(|e| RifiutoDisco::Elenco(e.to_string()))?;
@@ -375,7 +375,8 @@ pub fn controlla(id: &str, valore: &Value) -> Result<(), RifiutoDisco> {
     Ok(())
 }
 
-/// Una cartella in `prefs.set`, come `{key, value}` o fra i `values`.
+/// Una cartella in `prefs.set`, come `{key, value}` o fra i `values`, o nella
+/// `key` di `prefs.get`.
 fn cartella_in(valore: &Value) -> Result<(), RifiutoDisco> {
     let nominate = valore.get("key").and_then(Value::as_str).into_iter().chain(
         valore
@@ -413,6 +414,12 @@ mod tests {
                 "{valore}"
             );
         }
+        assert!(matches!(
+            controlla("prefs.get", &json!({"key": "fontsFolder"})),
+            Err(RifiutoDisco::Cartella { .. })
+        ));
+        assert!(controlla("prefs.get", &json!({"key": "keyboardIncrement"})).is_ok());
+        assert!(controlla("prefs.get", &json!({})).is_ok());
         let ok = json!({"key": "keyboardIncrement", "value": 2});
         assert!(controlla("prefs.set", &ok).is_ok());
         assert!(controlla("prefs.list", &json!({})).is_ok());
