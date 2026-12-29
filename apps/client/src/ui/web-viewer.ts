@@ -25,7 +25,6 @@ import { textButton } from "../kit/button";
 import { onEvent } from "../state/kernel";
 import type { ConfirmOptions } from "../platform/confirm";
 import type { Lifetime } from "./lifetime";
-import { Race } from "./race";
 
 export const VIEWER_HOSTS = "viewer.hosts";
 export const VIEWER_LINKS = "viewer.links";
@@ -123,10 +122,15 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
   let linksInViewer = false;
   /// Le domande sui siti nuovi non si accavallano. `refused` vale solo per i
   /// redirect della pagina mostrata nel visore: si svuota al cambio pagina,
-  /// alla chiusura o quando il sito viene approvato.
+  /// alla chiusura o quando il sito viene approvato. Ogni pagina ha il suo
+  /// insieme, così un no arrivato dopo il cambio resta a quella di prima.
   let asking: { site: string; answer: Promise<boolean> } | null = null;
-  const refused = new Set<string>();
-  const readings = new Race();
+  let refused = new Set<string>();
+  /// L'ultima lettura delle impostazioni cominciata e l'ultima accolta: due
+  /// che si accavallano valgono entrambe, purché la più vecchia non torni
+  /// sopra la più nuova.
+  let readTurn = 0;
+  let appliedTurn = 0;
   let moves = 0;
   let saving = false;
   let current = "";
@@ -158,20 +162,21 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
   life.add(() => bar.remove());
 
   const showAt = (url: string) => {
+    if (url !== current) refused = new Set();
     current = url;
     address.textContent = url;
     bar.hidden = false;
   };
 
   async function reread(): Promise<void> {
-    await readings.last(async (expected) => {
-      // Senza impostazioni il visore chiede per ogni sito: la lista vuota è la
-      // risposta prudente, non un guasto da dire.
-      const entries = await expected(settings().catch(() => null));
-      if (!entries || life.closed) return;
-      sites = listOf(entries.find((entry) => entry.spec.key === VIEWER_HOSTS)?.value);
-      linksInViewer = entries.find((entry) => entry.spec.key === VIEWER_LINKS)?.value === true;
-    });
+    const turn = ++readTurn;
+    // Senza impostazioni il visore chiede per ogni sito: la lista vuota è la
+    // risposta prudente, non un guasto da dire.
+    const entries = await settings().catch(() => null);
+    if (!entries || life.closed || turn < appliedTurn) return;
+    appliedTurn = turn;
+    sites = listOf(entries.find((entry) => entry.spec.key === VIEWER_HOSTS)?.value);
+    linksInViewer = entries.find((entry) => entry.spec.key === VIEWER_LINKS)?.value === true;
   }
 
   /// Il sì per `site`, chiesto una volta sola alla volta e ricordato. Chi apre
@@ -190,17 +195,22 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
   }
 
   function ask(site: string, url: string, leaving: boolean): Promise<boolean> {
+    const page = refused;
     const answer = (async () => {
       const yes = await ports.confirm(
         t(leaving ? "viewer.consent.leaving" : "viewer.consent.message", { site, url }),
         { title: t("viewer.consent.title"), okLabel: t("viewer.consent.ok") },
       );
       if (!yes || life.closed) {
-        if (leaving && !life.closed) refused.add(site);
+        if (leaving && !life.closed) page.add(site);
         return false;
       }
       refused.delete(site);
-      const next = [...sites, site];
+      // La domanda può restare davanti a lungo: la lista si riscrive da quella
+      // di adesso, o un sito tolto intanto tornerebbe dentro.
+      await reread();
+      if (life.closed) return false;
+      const next = sites.includes(site) ? sites : [...sites, site];
       let saved = false;
       try {
         await api.setSetting(VIEWER_HOSTS, next);
@@ -213,7 +223,7 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
         }
       }
       sites = next;
-      readings.cancel();
+      appliedTurn = ++readTurn;
       if (saved && !life.closed) void reread();
       return true;
     })().finally(() => {
@@ -284,7 +294,7 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
     if (life.closed) return;
     if (event.kind === "closed") {
       moves++;
-      refused.clear();
+      refused = new Set();
       bar.hidden = true;
       current = "";
       return;
@@ -292,7 +302,6 @@ export function mountWebViewer(life: Lifetime, parent: HTMLElement, ports: WebVi
     if (event.kind === "navigated") {
       if (event.url !== "about:blank") {
         moves++;
-        if (event.url !== current) refused.clear();
         showAt(event.url);
       }
       return;
