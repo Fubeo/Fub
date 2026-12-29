@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { defaultLayout, openIn, panes, split } from "./layout";
+import { defaultLayout, foresee, layout, openIn, panes, setLayout, split } from "./layout";
 import { movePane, movePaneOuter, swapPanes } from "./layout-moves";
+import { on } from "./store";
 
 describe("layout-moves", () => {
   it("swapPanes scambia due riquadri senza perdere linguette e tiene il fuoco sul primo", () => {
@@ -184,5 +185,26 @@ describe("layout-moves", () => {
     // Una fila che perde un riquadro non tiene le frazioni di prima.
     expect(movePane("main", d, "right", l)).toBe(true);
     expect(JSON.stringify(l.tree)).not.toContain("sizes");
+  });
+
+  it("nella finestra ogni mossa riuscita si annuncia, come gli altri cambi; su una copia no", () => {
+    setLayout(defaultLayout());
+    const right = split("main", "row")!;
+    const third = split(right, "row")!;
+    let heard = 0;
+    const off = on("layout", () => heard++);
+    expect(swapPanes("main", right)).toBe(true);
+    expect(heard).toBe(1);
+    expect(movePane("main", right, "top")).toBe(true);
+    expect(heard).toBe(2);
+    expect(movePaneOuter(third, "bottom")).toBe(true);
+    expect(heard).toBe(3);
+    expect(layout.focus).toBe(third);
+
+    expect(swapPanes("main", "main")).toBe(false);
+    foresee((l) => swapPanes("main", right, l));
+    expect(heard).toBe(3);
+    off();
+    setLayout(defaultLayout());
   });
 });

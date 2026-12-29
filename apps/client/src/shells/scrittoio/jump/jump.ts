@@ -52,9 +52,9 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 function letterFromEvent(e: KeyboardEvent): string {
-  if (e.ctrlKey) return "";
+  if (e.ctrlKey || e.metaKey) return "";
   let c = [...e.key].length === 1 ? e.key.toLowerCase() : "";
-  if (!/^[a-z]$/.test(c) && (e.altKey || e.metaKey) && /^Key[A-Z]$/.test(e.code)) {
+  if (!/^[a-z]$/.test(c) && e.altKey && /^Key[A-Z]$/.test(e.code)) {
     c = e.code.slice(3).toLowerCase();
   }
   return /^[a-z]$/.test(c) ? c : "";
@@ -279,7 +279,7 @@ export function openJump(options: JumpOpenOptions = {}): boolean {
         return;
       }
       // Le cifre e altri caratteri singoli non arrivano al foglio: scuotono lo strato.
-      if (!e.ctrlKey && [...e.key].length === 1) {
+      if (!e.ctrlKey && !e.metaKey && [...e.key].length === 1) {
         e.preventDefault();
         e.stopPropagation();
         shakeNo(session);
