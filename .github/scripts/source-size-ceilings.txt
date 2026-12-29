@@ -24,8 +24,8 @@
 1894 apps/client/src/editors/text/profiles/markdown/livepreview.ts
 1850 apps/client/src/editors/text/profiles/markdown/math/editor.ts
 1900 apps/client/src/editors/text/profiles/markdown/render.ts
-1695 apps/client/src/editors/text/profiles/markdown/surface.test.ts
-2567 apps/client/src/editors/text/profiles/markdown/surface.ts
+1605 apps/client/src/editors/text/profiles/markdown/surface.test.ts
+2563 apps/client/src/editors/text/profiles/markdown/surface.ts
 2439 apps/client/src/host/fake.ts
 2458 apps/client/src/host/mirror.test.ts
 1842 apps/client/src/kit/ribbon/ribbon.ts
