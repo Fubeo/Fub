@@ -27,7 +27,9 @@ interface OpenNoteState {
   readonly el: HTMLDivElement;
   readonly page1Based: number;
   readonly id: string;
-  readonly fresh: boolean;
+  /// Appena posato, e ancora soltanto nostro: chiuso vuoto se ne va. Con
+  /// parole arrivate da un'altra parte è un foglietto come gli altri (`follow`).
+  fresh: boolean;
   /// Il testo e il colore che il file aveva l'ultima volta che il foglietto li
   /// ha presi: un cambio arrivato da fuori li porta avanti se qui non si è
   /// scritto (`follow`).
@@ -322,12 +324,9 @@ export function closeNote(state: PdfViewState, skipSave = false): void {
 
   if (skipSave || !state.annotations) return;
   // Senza campo vale la bozza o ciò che il file ha ora: il testo dell'apertura può essere vecchio.
-  const nextText = open.textarea
-    ? open.textarea.value
-    : (NOTE_DRAFTS.get(state)?.get(open.id)?.text
-      ?? state.annotations.store.items(open.page1Based).find((m) => m.id === open.id)?.text
-      ?? "");
-  if (open.fresh && nextText.trim() === "") {
+  const stored = state.annotations.store.items(open.page1Based).find((m) => m.id === open.id)?.text ?? "";
+  const nextText = open.textarea ? open.textarea.value : (NOTE_DRAFTS.get(state)?.get(open.id)?.text ?? stored);
+  if (open.fresh && nextText.trim() === "" && stored.trim() === "") {
     NOTE_DRAFTS.get(state)?.delete(open.id);
     void state.annotations.retract(open.page1Based, open.id);
     return;
@@ -390,7 +389,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     delBtn.addEventListener("click", () => {
       NOTE_DRAFTS.get(state)?.delete(id);
       closeNote(state, true);
-      if (isFresh) void state.annotations?.retract(page1Based, id);
+      if (open.fresh) void state.annotations?.retract(page1Based, id);
       else void state.annotations?.del(page1Based, new Set([id]));
       state.els.scroll.focus({ preventScroll: true });
     });
@@ -482,7 +481,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
       if (OPEN_NOTES.get(state)?.refused) {
         NOTE_DRAFTS.get(state)?.delete(id);
         closeNote(state, true);
-        if (isFresh) void state.annotations?.retract(page1Based, id);
+        if (open.fresh) void state.annotations?.retract(page1Based, id);
       } else {
         closeNote(state);
       }
@@ -517,6 +516,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     const now = state.annotations?.store.items(page1Based).find((each) => each.id === id);
     if (!now || OPEN_NOTES.get(state) !== open || NOTE_DRAFTS.get(state)?.has(id)) return;
     const text = now.text ?? "";
+    if (text.trim() !== "") open.fresh = false;
     if (!textarea || textarea.value === open.initialText || textarea.value === text) {
       if (textarea && textarea.value !== text) {
         const at = textarea.selectionStart;

@@ -334,6 +334,41 @@ describe("editors/pdf/notes", () => {
     session.dispose();
   });
 
+  it("un foglietto appena posato in cui un altro riquadro ha scritto non si ritira più con le sue parole", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    const first = new Set(session.store.items(1).map((mark) => mark.id));
+    const fresh = async () => {
+      await session.add(1, { k: "note", c: "giallo", x: 80, y: 90, text: "" });
+      const id = session.store.items(1).find((mark) => !first.has(mark.id))!.id;
+      first.add(id);
+      openNote(view.state, 1, id, true);
+      return { id, area: host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")! };
+    };
+    const textOf = (id: string) => session.store.items(1).find((mark) => mark.id === id)?.text;
+
+    // Scritto e cancellato qui, mentre di là è arrivato un testo.
+    const cleared = await fresh();
+    cleared.area.value = "Provo";
+    session.store.sync(elsewhere(session.store.text(), cleared.id, { text: "Parole di là" }));
+    cleared.area.value = "";
+    expect(await commitFields()).toEqual([]);
+    expect(textOf(cleared.id)).toBe("Parole di là");
+
+    // Il testo di là continuato qui: un Annulla solo toglie ciò che si è scritto qui.
+    const grown = await fresh();
+    session.store.sync(elsewhere(session.store.text(), grown.id, { text: "Parole di là" }));
+    expect(grown.area.value).toBe("Parole di là");
+    grown.area.value = "Parole di là e qui";
+    expect(await commitFields()).toEqual([]);
+    expect(textOf(grown.id)).toBe("Parole di là e qui");
+    await session.undo();
+    expect(textOf(grown.id)).toBe("Parole di là");
+    view.destroy();
+    session.dispose();
+  });
+
   it("un foglietto in lettura mostra il testo cambiato altrove", () => {
     const host = document.createElement("div");
     document.body.append(host);

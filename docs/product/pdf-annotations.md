@@ -140,6 +140,8 @@ Un foglietto aperto segue il file: se lo stesso foglietto cambia in un altro
 riquadro o in un altro programma, il testo e il colore nuovi compaiono, finché
 qui non si è scritto. Se si era già scritto, alla chiusura restano tutti e due i
 testi, prima quello di là e sotto il proprio, e un avviso lo dice.
+Un foglietto appena posato e chiuso vuoto se ne va; se intanto un altro riquadro
+ci ha scritto, resta con quelle parole.
 
 Se il file delle annotazioni c'è ma non si legge (permessi, disco), un avviso ne
 dice la ragione: il PDF non passa per mai annotato.
