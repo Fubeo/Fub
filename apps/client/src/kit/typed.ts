@@ -126,6 +126,9 @@ export function watchTyped(root: HTMLElement, name: () => string, rule?: TypedRu
       before.set(now, before.get(old) ?? "");
       places.set(now, place);
     }
+    // Da qui anche i campi rifatti si conoscono: tolta poi la riga di uno, quello
+    // che sale al suo posto non è il suo rifacimento.
+    meet();
   };
   const onFocus = (event: Event): void => {
     const control = textControl(event.target);

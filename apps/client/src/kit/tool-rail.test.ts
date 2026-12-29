@@ -279,4 +279,17 @@ describe("createToolRail", () => {
     expect(slot.getAttribute("aria-expanded")).not.toBe("true");
     expect(document.querySelector("[role='menu']")).toBeNull();
   });
+
+  it("una pressione sul triangolino toglie l'attesa di quella sul pulsante", () => {
+    vi.useFakeTimers();
+    const made = rail();
+    const slot = made.element.querySelector<HTMLButtonElement>("button")!;
+    slot.dispatchEvent(pointer("pointerdown"));
+    slot.querySelector(".kit-rail-corner")!.dispatchEvent(pointer("pointerdown", { pointerId: 2 }));
+    expect(document.querySelector("[role='menu']")).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(document.querySelector("[role='menu']")).toBeNull();
+    vi.advanceTimersByTime(FLYOUT_HOLD_MS * 2);
+    expect(document.querySelector("[role='menu']")).toBeNull();
+  });
 });

@@ -284,14 +284,14 @@ export function createToolRail(options: ToolRailOptions): ToolRail {
     slots.listen(button, "pointerdown", (event) => {
       if (event.button > 0 || view.slot.tools.length < 2) return;
       held = false;
+      // Un secondo dito sullo stesso pulsante ricomincia l'attesa.
+      stopHold();
       // Il triangolino apre subito.
       if (event.target instanceof Element && event.target.closest(".kit-rail-corner")) {
         held = true;
         openFlyoutOf(view, false);
         return;
       }
-      // Un secondo dito sullo stesso pulsante ricomincia l'attesa.
-      stopHold();
       hold = setTimeout(() => {
         hold = null;
         held = true;
