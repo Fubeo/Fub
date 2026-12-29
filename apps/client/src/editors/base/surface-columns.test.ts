@@ -428,6 +428,29 @@ describe("«+»: una vista nuova", () => {
     } finally { done(); }
   });
 
+  it("le corsie aggiunte a mano seguono il file anche se la Base si chiude prima della risposta", async () => {
+    const lanes = "base.kanban-lanes:Opere.base:Bacheca";
+    for (const refused of [true, false]) {
+      const { host, invokeCommand, stored, done } = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato", "cliente"] } }], {}, PRATICHE);
+      try {
+        stored.set(lanes, ["In attesa"]);
+        await vi.waitFor(() => expect(host.querySelector(".base-kanban-head .base-view-key-select")).not.toBeNull());
+        let answer: () => void = () => {};
+        invokeCommand.mockImplementationOnce(() => new Promise((resolve, reject) => {
+          answer = () => refused ? reject({ kind: "conflict", message: "Il file è cambiato." }) : resolve({ effect: { kind: "custom", ns: "fub.base", payload: { revision: "r2" } }, undo: { label: "Rimetti" } } as never);
+        }));
+        const picker = host.querySelector<HTMLSelectElement>(".base-kanban-head .base-view-key-select")!;
+        picker.value = "cliente";
+        picker.dispatchEvent(new Event("change"));
+        await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(1));
+        done();
+        answer();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(stored.get(lanes)).toEqual(refused ? ["In attesa"] : []);
+      } finally { done(); }
+    }
+  });
+
   it("una bacheca senza corsie nel file lo dice e offre la scelta", async () => {
     const { host, invokeCommand, done } = mount([{ name: "Bacheca", type: "kanban", keys: {} }], {}, PRATICHE);
     try {

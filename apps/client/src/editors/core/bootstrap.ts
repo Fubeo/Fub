@@ -886,8 +886,8 @@ export function createDocumentSurfaceRegistry(
             const inner = (context: SurfaceMountContext) => mountBaseSurface(profile, context, {
               queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
               invokeCommand: (command, args, mode, undoes) => api.invokeCommand(command, args, mode, vault, undoes),
-              viewState: api.viewState,
-              setViewState: api.setViewState,
+              viewState: (key) => api.viewState(key, ...vaultArg(vault)),
+              setViewState: (key, value) => api.setViewState(key, value, ...vaultArg(vault)),
               onOpenDocument: options.onOpenDocument,
               // «Sbircia» su una riga: la nota col suo percorso nel vault.
               ...(options.onPeekLink ? { onPeekDocument: (doc: string) => options.onPeekLink!({ kind: "path", path: `/${doc}` }, context.documentId) } : {}),

@@ -29,8 +29,8 @@ export function mountBaseEmbed(host: HTMLElement, payload: unknown, context: Cus
   }, {
     queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
     invokeCommand: (command, args, mode, undoes) => api.invokeCommand(command, args, mode, vault, undoes),
-    viewState: api.viewState,
-    setViewState: api.setViewState,
+    viewState: (key) => api.viewState(key, ...vaultArg(vault)),
+    setViewState: (key, value) => api.setViewState(key, value, ...vaultArg(vault)),
     onOpenDocument,
     revision: () => revision,
     documentWrites,
