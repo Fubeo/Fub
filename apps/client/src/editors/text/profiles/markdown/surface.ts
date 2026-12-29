@@ -2251,7 +2251,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
           // Come nel prototipo (C13): Scadenza… (il calendario), rientri, tipo.
           ...(writable ? [actionItem(DUE_ACTION, t("editor_menu.task.due"), { icon: "fmt-date" })] : []),
           ...indents,
-          ...listKind,
+          ...(item ? listKind : []), // Non dentro una citazione.
           MENU_RULE,
           ...paste,
           ...footnoteItem,

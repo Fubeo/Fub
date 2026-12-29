@@ -70,6 +70,31 @@ describe("la scrittura della scadenza", () => {
     expect(written("- [ ] Pane\n", null)).toBe("- [ ] Pane\n");
   });
 
+  it("dentro un link, un codice o un evidenziato cambia lì, e non ne nasce una seconda", () => {
+    const next = (doc: string) => written(doc, "2026-11-20");
+    expect(next("- [ ] Pane 📅 [[2026-11-01]] poi\n")).toBe("- [ ] Pane 📅 [[2026-11-20]] poi\n");
+    expect(next("- [ ] Pane 📅 `2026-11-01`\n")).toBe("- [ ] Pane 📅 `2026-11-20`\n");
+    expect(next("- [ ] Pane 📅 ==2026-11-01==\n")).toBe("- [ ] Pane 📅 ==2026-11-20==\n");
+    expect(next("- [ ] ==Pane 📅 2026-11-01==\n")).toBe("- [ ] ==Pane 📅 2026-11-20==\n");
+    expect(next("- [ ] Pane 📅 2026-**11**-01 poi\n")).toBe("- [ ] Pane 📅 2026-11-20 poi\n");
+    // Una data che non si può riscrivere al suo posto lascia il segno, che
+    // passa in fondo.
+    expect(next("- [ ] Pane 📅 **2026-11**-01 poi\n")).toBe("- [ ] Pane 📅 2026-11-20 poi\n");
+    expect(next("- [ ] Pane 📅 2026-**11-01 poi**\n")).toBe("- [ ] Pane 2026-**11-01 poi** 📅 2026-11-20\n");
+  });
+
+  it("«Togli la data» toglie l'elemento che porta solo la data, e lascia gli altri", () => {
+    const off = (doc: string) => written(doc, null);
+    expect(off("- [ ] Pane 📅 [[2026-11-01]] poi\n")).toBe("- [ ] Pane poi\n");
+    expect(off("- [ ] Pane 📅 `2026-11-01`\n")).toBe("- [ ] Pane\n");
+    expect(off("- [ ] Pane ==📅 2026-11-01==\n")).toBe("- [ ] Pane\n");
+    expect(off("- [ ] Pane **==📅 2026-11-01==**\n")).toBe("- [ ] Pane\n");
+    expect(off("- [ ] ==Pane 📅 2026-11-01==\n")).toBe("- [ ] ==Pane==\n");
+    // Un link che porta altrove, o parole attorno alla data, restano.
+    expect(off("- [ ] Pane 📅 [2026-11-01](https://esempio.it)\n")).toBe("- [ ] Pane [2026-11-01](https://esempio.it)\n");
+    expect(off("- [ ] Pane 📅 **2026-11-01 presto**\n")).toBe("- [ ] Pane **2026-11-01 presto**\n");
+  });
+
   it("una riga che non è un compito non ha scadenza da scrivere", () => {
     expect(dueTaskAt(stateOf("- pane\n"), 0)).toBeNull();
     expect(dueTaskAt(stateOf("pane\n"), 0)).toBeNull();

@@ -206,6 +206,7 @@ const FILE_ICONS: Record<ResourceKind, string> = {
 /// il registro delle superfici, che sa quale vista mostra quei byte. Per il
 /// resto la shell lo dice, invece di tentarne la lettura come testo.
 export function fileRow(id: string): HTMLElement {
+  if (fileListEl) ensureExplorerVeil(fileListEl);
   const row = document.createElement("div");
   row.className = "tree-row file leaf";
   row.dataset.path = id;

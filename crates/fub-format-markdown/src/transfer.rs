@@ -468,7 +468,10 @@ impl ExportProvider for MarkdownExport {
             }
         }
 
-        if request.target == TARGET_SINGLE {
+        // Ogni nota entrata comincia col suo `# Nome`: vuoto vuol dire nessuna
+        // nota, e un `export.md` di zero byte direbbe riuscito un export che
+        // non ha scritto niente.
+        if request.target == TARGET_SINGLE && !single.is_empty() {
             // Qui il buffer c'è comunque — un documento unico è una
             // concatenazione, e concatenare vuol dire tenere — quindi il sink
             // non fa risparmiare memoria: fa arrivare i byte dove vanno senza

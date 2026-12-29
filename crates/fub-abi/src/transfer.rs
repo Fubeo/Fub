@@ -892,6 +892,14 @@ pub trait ArtifactSink: Send {
     /// il conto di [`ArtifactContent::Delivered`] non falsificabile per
     /// distrazione: chi lo emette è chi ha contato i byte mentre passavano.
     fn close_artifact(&mut self, handle: ArtifactHandle) -> Result<ExportArtifact, PluginError>;
+
+    /// Quanti byte il sink accetta ancora, se ha un tetto: chi può lasciare
+    /// fuori un pezzo dicendolo (un'immagine dentro una pagina) lo chiede
+    /// prima, invece di far rifiutare l'export intero. `None` è nessun tetto
+    /// noto.
+    fn room(&self) -> Option<usize> {
+        None
+    }
 }
 
 /// Il path di un artefatto è **dentro l'esito**, e ci resta.
@@ -1052,6 +1060,10 @@ impl ArtifactSink for MemorySink {
             media_type,
             content: ArtifactContent::Bytes(buf),
         })
+    }
+
+    fn room(&self) -> Option<usize> {
+        self.limit.map(|limit| limit.saturating_sub(self.poured))
     }
 }
 

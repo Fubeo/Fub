@@ -510,3 +510,50 @@ fn un_immagine_tiff_ha_la_sua_resa_in_png() {
         assert_eq!(vault.host.read_document_rendition(bytes), None);
     }
 }
+
+/// Un documento oltre il sorgente più grande che un salvataggio accetta non si
+/// apre affatto: aprirlo lascerebbe scrivere parole che nessuno può salvare.
+#[test]
+fn un_documento_oltre_il_limite_non_si_apre() {
+    let names = [
+        "Libro.docx",
+        "Libro.odt",
+        "Libro.rtf",
+        "Libro.doc",
+        // Senza la feature, `.xlsx` non ha un formato: resta una lettura.
+        #[cfg(feature = "xlsx")]
+        "Conti.xlsx",
+    ];
+    let vault = Vault::with(&names.map(|name| (name, Vec::new())));
+    for name in names {
+        // Un file sparso: pesa oltre il limite senza occupare il disco.
+        std::fs::File::options()
+            .write(true)
+            .open(vault.root.join(name))
+            .and_then(|file| file.set_len(fub_kernel::documents::MAX_DOCUMENT_SOURCE_BYTES + 1))
+            .unwrap();
+        let id = DocId::new(name);
+        let refused = |what: &str, error: PluginError| {
+            assert!(
+                matches!(&error, PluginError::Unserved(_)) && error.to_string().contains("64 MiB"),
+                "{name}, {what}: {error}"
+            );
+        };
+        refused(
+            "testo",
+            vault.host.read_document(None, &id).map(|_| ()).unwrap_err(),
+        );
+        refused(
+            "pacchetto",
+            vault
+                .host
+                .read_document_preferring_package(None, &id, None)
+                .map(|_| ())
+                .unwrap_err(),
+        );
+        assert_eq!(
+            std::fs::metadata(vault.root.join(name)).unwrap().len(),
+            fub_kernel::documents::MAX_DOCUMENT_SOURCE_BYTES + 1
+        );
+    }
+}

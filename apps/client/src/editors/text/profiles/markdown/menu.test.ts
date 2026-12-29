@@ -30,6 +30,7 @@ describe("il punto sotto il tasto destro", () => {
     expect(taskAt(stateOf("- [ ] fare"), 0)).toEqual({ symbol: 3, checked: false });
     expect(taskAt(stateOf("  2) [x]"), 0)).toEqual({ symbol: 6, checked: true });
     expect(taskAt(stateOf("- [/]\tin corso"), 0)).toEqual({ symbol: 3, checked: true });
+    expect(taskAt(stateOf("> - [x] citato"), 4)).toEqual({ symbol: 5, checked: true });
   });
 
   it("la sezione di un titolo arriva al titolo seguente dello stesso livello, fuori dal codice", () => {

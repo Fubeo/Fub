@@ -334,7 +334,7 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
     bar.parentElement ?? list,
     "keydown",
     (event) => {
-      if (event.key !== "Escape" || picked.size === 0) return;
+      if (event.key !== "Escape" || (picked.size === 0 && !begun)) return;
       const target = event.target;
       if (!(target instanceof Node) || !(list.contains(target) || bar.contains(target))) return;
       event.preventDefault();
@@ -344,18 +344,24 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
   lifetime.add(() => picked.clear());
   repaint();
 
+  /// Le scelte nell'ordine dell'albero; in coda quelle che non si vedono.
+  const inTreeOrder = (): string[] => {
+    const seen = notes().map((li) => li.dataset.path!).filter((path) => picked.has(path));
+    return [...new Set([...seen, ...picked])];
+  };
+
   const menuFor = (path: string): { items: MenuItem[]; searchable: MenuItem[] } | null => {
     if (!picked.has(path) || picked.size < 2) return null;
     return {
       items: [
         { label: t("explorer.selection.move"), run: () => void act(host.move) },
         { label: t("explorer.selection.group_menu"), run: () => void act(host.group) },
-        { separator: true, label: t("explorer.selection.copy_links"), run: () => void host.copyLinks([...picked]) },
+        { separator: true, label: t("explorer.selection.copy_links"), run: () => void host.copyLinks(inTreeOrder()) },
         ...(host.exportPdf ? [{ label: t("pane.export_pdf"), run: () => void host.exportPdf?.([...picked]) }] : []),
         { separator: true, label: t("explorer.selection.trash"), danger: true, run: () => void act(host.trash) },
       ],
       searchable: [
-        { label: t("explorer.selection.copy_files"), run: () => host.copy([...picked]) },
+        { label: t("explorer.selection.copy_files"), run: () => host.copy(inTreeOrder()) },
         { label: t("explorer.selection.clear"), run: () => clear() },
       ],
     };

@@ -257,9 +257,11 @@ export function renderSpaceTitle(): void {
 
 /// Cambiare spazio cambia la **radice** dell'albero, quindi cambia quali
 /// cartelle sono visibili: si richiede, non si ridisegna soltanto.
-function selectSpace(path: string | null): void {
+export function selectSpace(path: string | null): void {
   state.activeSpace = path;
   saveActiveSpace();
+  // Il filtro cerca dentro lo spazio: ciò che mostra era dell'altro.
+  filter?.stale();
   void refreshFromKernel(true);
 }
 
@@ -274,7 +276,10 @@ export function addSpace(path: string): void {
 /// uno spazio è solo un punto di vista, non un contenitore.
 function removeSpace(path: string): void {
   if (!state.meta.spaces.includes(path)) return;
-  if (state.activeSpace === path) state.activeSpace = null;
+  if (state.activeSpace === path) {
+    state.activeSpace = null;
+    filter?.stale();
+  }
   if (saveActiveSpace()) void setSpace(path, false);
   else void refreshFromKernel(true);
 }

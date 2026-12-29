@@ -16,8 +16,8 @@ compiti aperti di **tutte** le note del vault, non solo di quella aperta.
 Ogni compito cade in uno di cinque gruppi, nell'ordine in cui compaiono:
 
 - **Scaduti**: la scadenza è prima del giorno corrente.
-- il gruppo del **giorno corrente** (titolo `scrivania.tasks.today` del
-  catalogo): la scadenza è il giorno corrente.
+- il gruppo del **giorno corrente** (titolo `today_group` del catalogo): la
+  scadenza è il giorno corrente.
 - **Questa settimana**: la scadenza va dal giorno dopo all'ultimo giorno della
   settimana.
 - **Più avanti**: la scadenza è dopo la fine di questa settimana.
@@ -33,11 +33,11 @@ formato `AAAA-MM-GG`. Il testo del compito è il primo paragrafo della sua voce,
 righe che lo continuano comprese, senza la sintassi: conta ciò che si legge. Il
 testo dentro un codice o un evidenziato, l'etichetta di un link e un wikilink
 con ciò che mostra (`[[Mario]]` è «Mario», un alias conta per l'alias) contano;
-l'indirizzo di un link, un'immagine, un embed, una formula, le sottovoci e i
-blocchi sotto il primo paragrafo no. Così `📅 [[2026-10-19]]`, la data collegata
-alla nota del giorno, è una scadenza. Una data che non esiste,
-come `2026-02-30`, non sparisce: il compito va in «Senza data» con l'etichetta
-«Data non leggibile». La regola è una sola, in `fub_abi::rules::tasks`, con la
+l'indirizzo di un link, un'immagine, un embed, una formula, un commento, una
+nota, le sottovoci e i blocchi sotto il primo paragrafo no. Così
+`📅 [[2026-10-19]]`, la data collegata alla nota del giorno, è una scadenza. Una
+data che non esiste, come `2026-02-30`, non sparisce: il compito va in «Senza
+data» con l'etichetta «Data non leggibile». La regola è una sola, in `fub_abi::rules::tasks`, con la
 gemella TypeScript `taskDue` in `apps/client/src/rules/mirrored.ts` legata alla
 stessa fixture: la usano la ricerca (`due:`), la vista, il recinto e la
 pastiglia nel testo. Il corpus del formato Markdown tiene d'accordo le tre
@@ -124,15 +124,17 @@ la pastiglia resta anche sulla riga del cursore: la data si scrive dentro. Una
 pastiglia non si spezza mai: se la data sta a metà di un codice, di un link o di
 un evidenziato, la pastiglia prende l'elemento intero.
 
-«Scadenza», nel gruppo **Compito** della barra di formato, apre il
+«Scadenza», nel gruppo **Compito** della barra di formato (anche per un compito
+in una citazione o in un riquadro), apre il
 **calendario della scadenza**: un campo che capisce le parole delle date
 («venerdì», «fra due settimane», «20 marzo»), le scelte rapide per il giorno stesso, domani,
 fra una settimana e venerdì, il mese, che comincia dal primo giorno della
 settimana scelto nelle impostazioni. Il giorno scelto
 scrive `📅 AAAA-MM-GG`: al posto della scadenza che c'era, o in fondo al testo
 del compito; si annulla in un passo. Ciò che non si capisce resta scritto e lo
-dice, senza toccare la scadenza. «Togli la data» la cancella con lo spazio
-prima. La scadenza non ha ora: «Aggiungi l'ora» passa alla scelta del
+dice, senza toccare la scadenza. Una data dentro un codice, un link o un
+evidenziato cambia lì dentro. «Togli la data» la cancella con lo spazio prima, e
+con lei l'elemento che non mostra altro; un link che porta altrove resta. La scadenza non ha ora: «Aggiungi l'ora» passa alla scelta del
 promemoria, sullo stesso giorno.
 
 ## I promemoria

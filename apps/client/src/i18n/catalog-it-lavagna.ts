@@ -888,6 +888,8 @@ export const IT_LAVAGNA = {
   "pdf.export.redacted.suffix": "redatto",
   "markdown.export.html": "HTML",
   "markdown.export.html.desc": "Un file che si apre in ogni browser, con le immagini e le note incorporate dentro; diagrammi e viste restano un riquadro col loro nome.",
+  "markdown.export.html_comments": "HTML con i commenti",
+  "markdown.export.html_comments.desc": "Lo stesso file, con le discussioni come note numerate in fondo alla pagina",
   "markdown.export.pdf": "PDF",
   "vector.foreign": "Questo SVG non è stato fatto con Fub: si guarda, e si disegna dopo «Modifica». Il file riceve due attributi sulla radice; il resto resta com’è.",
   "vector.foreign.edit": "Modifica",

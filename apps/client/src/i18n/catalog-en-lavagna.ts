@@ -876,6 +876,8 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "pdf.export.redacted.suffix": "redacted",
  "markdown.export.html": "HTML",
  "markdown.export.html.desc": "A file that opens in any browser, with the images and embedded notes inside; diagrams and views stay a box with their name.",
+ "markdown.export.html_comments": "HTML with comments",
+ "markdown.export.html_comments.desc": "The same file, with the discussions as numbered notes at the bottom of the page",
  "markdown.export.pdf": "PDF",
  "vector.foreign": "This SVG was not made with Fub: you can look at it, and draw on it after “Edit”. The file gets two attributes on its root; everything else stays as it is.",
  "vector.foreign.edit": "Edit",
