@@ -113,6 +113,10 @@ mod counted;
 mod formats;
 #[cfg(feature = "formatting")]
 pub mod formatting;
+// Dove stanno i link delle proprietà: li riscrivono la rinomina di una nota e
+// quella di un titolo.
+#[cfg(any(feature = "commands", feature = "outline"))]
+mod frontmatter_links;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod inventory;

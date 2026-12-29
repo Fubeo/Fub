@@ -115,8 +115,8 @@ referto insieme alla configurazione, al digest e all'ambiente.
 Il contratto operativo per cardinalità è:
 
 - tier 1, `≤ 400`: repulsione esatta `O(n²)`;
-- tier 2, `401..2000`: Barnes–Hut con costo atteso `O(n log n)` e collisioni;
-- tier 3, `> 2000`: Barnes–Hut atteso, collisioni saltate.
+- tier 2, `401..2500`: Barnes–Hut con costo atteso `O(n log n)`;
+- tier 3, `> 2500`: come il 2, senza spazio personale; le collisioni valgono sempre.
 
 Il tier della fisica dipende solo dalla cardinalità, a ogni refresh. Il tier
 della resa parte da lì e scende di un gradino quando il frame time medio supera

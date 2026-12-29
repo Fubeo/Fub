@@ -3,7 +3,7 @@
 // unpinAll, cambio data-theme, setMode("esplora") e cadenza di meter (>= 250 ms).
 import { afterEach, describe, expect, it } from "vitest";
 import { fitOf, graphBounds, scaleCameraForWidth } from "./camera";
-import { createGrafoChart, type ChartMeter, type GrafoChartEvents } from "./chart";
+import { createGrafoChart, type ChartMeter, type GrafoChartEvents, type GraphLayout } from "./chart";
 import { loadConf } from "./config";
 import type { GraphPayload } from "./payload";
 
@@ -302,5 +302,35 @@ describe("grafo/chart", () => {
     chart.resize();
     expect(chart.state().cam).toEqual(scaleCameraForWidth(before, 800, 640));
     chart.unmount();
+  });
+
+  it("un grafo rimontato col layout di prima tiene i nodi al loro posto e quelli fissati fissi", () => {
+    const make = (layout?: GraphLayout) => {
+      const { events } = makeEvents();
+      const chart = createGrafoChart({
+        conf: loadConf({ getItem: () => null, setItem: () => {} }),
+        events,
+        schedule: () => 1,
+        cancel: () => {},
+        layout,
+      });
+      chart.mount(makeStage());
+      chart.setData(makePayload());
+      return chart;
+    };
+    const first = make();
+    first.pin("b.md", true);
+    const left = first.snapshot();
+    first.unmount();
+
+    const again = make(left);
+    const s = again.state();
+    expect([...s.pins]).toEqual(["b.md"]);
+    expect(s.w.fixed[s.idx.get("b.md")!]).toBe(1);
+    expect(s.w.fixed[s.idx.get("a.md")!]).toBe(0);
+    expect(again.snapshot().at.get("b.md")).toEqual(left.at.get("b.md"));
+    expect(again.unpinAll()).toEqual(["b.md"]);
+    expect([...left.pins]).toEqual(["b.md"]);
+    again.unmount();
   });
 });

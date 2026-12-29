@@ -113,6 +113,47 @@ fn the_heading_and_the_links_to_it_are_renamed_and_undone() {
     assert_eq!(vault.read("a.md"), A);
 }
 
+/// Un link in una proprietà segue il titolo come quelli del testo: nella nota
+/// stessa, in una nota che la nomina solo lì, dentro un elenco, fra virgolette
+/// di ogni tipo; un omonimo, un altro titolo e un commento restano com'erano.
+#[test]
+fn links_in_the_properties_follow_the_heading() {
+    let nota = "---\nvai: \"[[#Piano iniziale]]\"\n---\n\n## Piano iniziale\n\n## Altro\n";
+    let a = "---\nprogetto: \"[[Nota#Piano iniziale|il piano]]\"\n\
+             elenco: ['[[Nota#piano-iniziale]]', \"[[Nota#Altro]]\"]\n\
+             # \"[[Nota#Piano iniziale]]\"\n\
+             altra: \"[[Altra#Piano iniziale]]\"\nintera: \"[[Nota]]\"\n---\n\nTesto.\n";
+    let vault = Vault::new();
+    vault.put("Nota.md", nota);
+    vault.put("a.md", a);
+    vault.put("Altra.md", ALTRA);
+    let mut ws = vault.open();
+    let args = serde_json::json!({
+        "doc": "Nota.md", "heading": "Piano iniziale", "new_heading": "L'ultimo \"piano\""
+    });
+    let done = ws
+        .invoke_command(HEADING_RENAME, args, InvokeMode::Apply, Actor::User)
+        .unwrap();
+    assert!(done.partial.is_none(), "{:?}", done.partial);
+    assert_eq!(
+        vault.read("Nota.md"),
+        "---\nvai: \"[[#L'ultimo \\\"piano\\\"]]\"\n---\n\n## L'ultimo \"piano\"\n\n## Altro\n"
+    );
+    assert_eq!(
+        vault.read("a.md"),
+        a.replacen("Nota#Piano iniziale|", "Nota#L'ultimo \\\"piano\\\"|", 1)
+            .replace("Nota#piano-iniziale", "Nota#L''ultimo \"piano\"")
+    );
+    for step in done.undo.unwrap().steps {
+        let UndoStep::Edit(planned) = step else {
+            panic!("un edit inverso")
+        };
+        ws.apply_edit(&planned.doc, planned.edit).unwrap();
+    }
+    assert_eq!(vault.read("Nota.md"), nota);
+    assert_eq!(vault.read("a.md"), a);
+}
+
 #[test]
 fn a_rename_that_would_mislead_the_links_is_refused() {
     let vault = Vault::new();
