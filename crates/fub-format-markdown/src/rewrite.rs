@@ -629,6 +629,25 @@ mod tests {
 
     /// `](` nel codice, in un attributo o nel titolo non apre la destinazione, e
     /// una destinazione che non si sa indicare con certezza si rifiuta.
+    /// Una nota a piè di pagina che nessuno richiama esce dall'albero di comrak,
+    /// ma le definizioni scritte dentro o subito dopo valgono lo stesso.
+    #[test]
+    fn a_definition_in_an_uncited_footnote_is_rewritten_too() {
+        for source in [
+            "[a][rif]\n\n[^n]: testo\n\n    [rif]: vecchia.md\n",
+            "[a][rif]\n\n[^n]: testo\n\n[rif]: vecchia.md\n",
+            "[a][rif]\n\n[^n]: [rif]: vecchia.md\n",
+            "\u{feff}[a][rif]\n\n[^n]: testo\n\n    [rif]: vecchia.md\n",
+            "[a][rif] e [^n]\n\n[^n]: testo\n\n    [rif]: vecchia.md\n",
+        ] {
+            assert_eq!(
+                all_paths(source, |_| "nuova.md").ok(),
+                Some(source.replace("vecchia.md", "nuova.md")),
+                "{source:?}"
+            );
+        }
+    }
+
     #[test]
     fn only_the_destination_of_the_link_itself_is_rewritten() {
         for (source, expected) in [
