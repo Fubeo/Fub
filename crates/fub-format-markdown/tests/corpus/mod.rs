@@ -121,6 +121,17 @@ pub fn corpus() -> Vec<Case> {
              - [ ] Padre\n  - [ ] Figlio 📅 2026-10-25\n\
              - [ ] Codice sotto\n  ```\n  📅 2026-10-26\n  ```\n",
         ),
+        // Ciò che non è testo del compito: formule, embed, commenti e note.
+        // (`==…==` e `%%…%%` li legge il kernel, non il provider: li prova
+        // `corpus-due.dom.test.ts` da sé.)
+        case(
+            "task con scadenze e ciò che non si legge",
+            "- [ ] Formula 📅 2026-10-28 $x 📅 2020-01-01$\n\
+             - [ ] Incorpora 📅 2026-10-29 ![[Foto|📅 2020-01-02]]\n\
+             - [ ] Commento 📅 2026-10-30 {>>📅 2020-01-03<<}\n\
+             - [ ] Nota 📅 2026-11-01^[📅 2020-01-05]\n\
+             > - [ ] Citato 📅 **2026-11-02**\n",
+        ),
         // --- Inline ---
         case("enfasi", "*enfasi*\n"),
         case("forte", "**forte**\n"),

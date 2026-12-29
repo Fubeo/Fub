@@ -599,13 +599,16 @@ export function containerHidden(
 /// coi suoi inline nativi. Per chi cerca gli elementi in riga fuori dalla resa
 /// (`format-toggle.ts`): `{==passo==}` non è un evidenziato, e un messaggio non
 /// porta elementi della nota.
-export function commentCutsOf(text: string, tree: Tree, natives: readonly NativeInline[]): Range[] {
+/// `offset` è la posizione di `text` nel testo dell'albero.
+export function commentCutsOf(text: string, tree: Tree, natives: readonly NativeInline[], offset = 0): Range[] {
   if (!mayHaveComments(text) && !mayHide(text)) return [];
   const cuts: Range[] = [];
   tree.iterate({
+    from: offset,
+    to: offset + text.length,
     enter(node) {
-      if (!isMathContainer(node.name)) return;
-      const own = text.slice(node.from, node.to);
+      if (!isMathContainer(node.name) || node.from < offset) return;
+      const own = text.slice(node.from - offset, node.to - offset);
       if (mayHaveComments(own) || mayHide(own)) {
         const inside = natives.filter((native) => node.from <= native.from && native.to <= node.to);
         const formulas = containerMath(own, node.node).formulas;

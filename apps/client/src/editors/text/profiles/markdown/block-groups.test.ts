@@ -44,6 +44,13 @@ const ids = (group: SurfaceBlockGroup | null): string[] =>
   (group?.items ?? []).map((entry: SurfaceMenuEntry) => (typeof entry === "string" ? entry : entry.id));
 
 describe("il blocco sotto il cursore", () => {
+  it("un compito in una citazione o in un riquadro ha il gruppo «Compito»", () => {
+    const doc = "> [!tip] Titolo\n> testo\n> - [ ] uno\n\n> - [ ] due\n";
+    expect(blockAt(stateOf(doc), doc.indexOf("uno"))?.kind).toBe("task");
+    expect(blockAt(stateOf(doc), doc.indexOf("due"))?.kind).toBe("task");
+    expect(blockAt(stateOf(doc), doc.indexOf("testo"))?.kind).toBe("callout");
+  });
+
   it("fra due blocchi, su un titolo o in un paragrafo non c'è un gruppo", () => {
     const doc = "- [ ] uno\n\n```js\nx\n```\n## Titolo\ntesto\n";
     expect(blockAt(stateOf(doc), doc.indexOf("\n\n") + 1)).toBeNull();
