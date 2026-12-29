@@ -53,9 +53,10 @@ testo=$c
 # scritta nello stesso comando. Uno che non si risolve non si può leggere.
 while read -r f; do
   f=${f//[\"\']/}
-  campo=
+  campo= giri=0
   if [[ $f == *=@* ]]; then campo=1 f=${f#*=@}; fi
-  while [[ $f =~ \$\{?([A-Za-z_][A-Za-z0-9_]*)\}? ]]; do
+  # Due variabili che si nominano a vicenda non finirebbero mai.
+  while ((giri++ < 20)) && [[ $f =~ \$\{?([A-Za-z_][A-Za-z0-9_]*)\}? ]]; do
     v=${BASH_REMATCH[1]} intero=${BASH_REMATCH[0]}
     if [ "$v" = HOME ]; then valore=$HOME
     else valore=$(grep -oE "(^|[[:space:];&|(])$v=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)" <<<"$c" | tail -1 | sed -E "s/^[^=]*=//; s/[\"']//g"); fi
