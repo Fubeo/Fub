@@ -242,7 +242,10 @@ impl IndexProvider for SearchIndex {
         let mut lost = Vec::new();
         for id in ids {
             self.sources.remove(id);
-            if self.fingerprints.remove(id).is_none() && !waiting.contains(id) {
+            // Finché il conto non è fatto (`unaccounted`), un documento senza
+            // impronta può essere comunque nell'indice.
+            let known = self.fingerprints.remove(id).is_some();
+            if !known && !self.unaccounted && !waiting.contains(id) {
                 continue;
             }
             let term = self.term_for(id);

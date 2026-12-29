@@ -422,6 +422,27 @@ fn a_note_deleted_while_closed_leaves_the_results_with_a_manifest_of_another_era
 }
 
 #[test]
+fn a_note_removed_before_the_count_leaves_the_results_without_a_manifest() {
+    let (_g, path) = tmp();
+    let mut host = MemoryHost::new();
+    {
+        let mut idx = open(&path, &mut host);
+        round(&mut idx, &[("a.md", "il gatto"), ("b.md", "il cane")]);
+        idx.flush(&mut host).unwrap();
+    }
+    host.data_write(MANIFEST, b"non sono json").unwrap();
+
+    // Cestinata mentre il vault si apre, prima che la riconciliazione conti.
+    let mut idx = open(&path, &mut host);
+    assert!(idx.on_documents_removed(&[DocId::new("b.md")]).is_empty());
+    assert!(
+        search(&idx, "cane").is_empty(),
+        "cestinata: non si trova più"
+    );
+    assert_eq!(search(&idx, "gatto").len(), 1);
+}
+
+#[test]
 fn a_note_kept_without_being_read_again_can_still_be_removed() {
     let (_g, path) = tmp();
     let mut host = MemoryHost::new();
