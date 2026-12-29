@@ -363,6 +363,97 @@ describe("CanvasEngine: il testo di una scheda", () => {
     engine.destroy();
   });
 
+  it("cambiata in un altro riquadro mentre si scrive: l'avviso lo dice come per un altro programma", async () => {
+    vi.useFakeTimers();
+    const a = mounted();
+    const b = mounted();
+    type(openField(a.host, "t"), "Suo");
+    vi.advanceTimersByTime(CARD_PAUSE_MS);
+    type(openField(b.host, "t"), "Mio");
+    b.engine.syncDoc({ text: a.changes[0].text, operation: a.changes[0].operation });
+    await Promise.resolve();
+    expect(cardText(b.engine)).toBe("Mio");
+    expect(b.host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.card_overrode"));
+    a.engine.destroy();
+    b.engine.destroy();
+  });
+
+  /** La lavagna di prova con la scheda «t» cambiata da `edit`, come la scrive un altro programma. */
+  function remoteCard(edit: Record<string, unknown>): { text: string; operation: null } {
+    const board = JSON.parse(canvasSource()) as { nodes: Array<Record<string, unknown>> };
+    board.nodes[0] = { ...board.nodes[0], ...edit };
+    return { text: JSON.stringify(board), operation: null };
+  }
+
+  it("due cambi da fuori con la penna giù: alzata, l'editor delle note si riapre sull'ultimo", async () => {
+    vi.useFakeTimers();
+    const { port, opened } = textPort();
+    const { engine, host } = mounted(canvasSource(), withTextPort(port));
+    await openLive(host);
+    engine._quiet.enter();
+    engine.syncDoc(remoteCard({ text: "Uno" }));
+    engine.syncDoc(remoteCard({ text: "Due" }));
+    engine._quiet.leave();
+    await vi.runAllTimersAsync();
+    await settle();
+    expect(opened.filter((live) => !live.destroyed).map((live) => live.text)).toEqual(["Due"]);
+    engine.destroy();
+  });
+
+  it("un cambio da fuori con la ricerca dei comandi aperta: la ricerca resta, ed Esc torna nella scheda", async () => {
+    const { port, opened } = textPort();
+    const { engine, host } = mounted(canvasSource(), withTextPort(port));
+    await openLive(host);
+    opened[0]!.area.focus();
+    press(opened[0]!.area, "/", { ctrlKey: true });
+    const search = document.querySelector<HTMLInputElement>(".draw-commands input")!;
+    expect(document.activeElement).toBe(search);
+    engine.syncDoc(remoteCard({ text: "Da fuori" }));
+    await settle();
+    expect(opened[opened.length - 1]!.text).toBe("Da fuori");
+    expect(document.activeElement).toBe(search);
+    press(search, "Escape");
+    expect(document.querySelector(".draw-commands")).toBeNull();
+    expect(document.activeElement).toBe(opened[opened.length - 1]!.area);
+    engine.destroy();
+  });
+
+  it("una scheda di testo diventata altrove una nota chiude il suo campo", async () => {
+    const turned = { type: "file", file: "Appunto.md", text: undefined };
+    const simple = mounted();
+    openField(simple.host, "t");
+    simple.engine.syncDoc(remoteCard(turned));
+    expect(simple.host.querySelector(".canvas-text-editor, .canvas-field-editor")).toBeNull();
+    simple.engine.destroy();
+    const { port, opened } = textPort();
+    const live = mounted(canvasSource(), withTextPort(port));
+    await openLive(live.host);
+    live.engine.syncDoc(remoteCard(turned));
+    await settle();
+    expect(opened.map((one) => one.destroyed)).toEqual([true]);
+    expect(live.host.querySelector(".canvas-text-editor, .canvas-field-editor")).toBeNull();
+    live.engine.destroy();
+  });
+
+  it("se diventa una nota mentre si scrive, il testo scritto va in una scheda sua", async () => {
+    vi.useFakeTimers();
+    const { engine, host, changes } = mounted();
+    type(openField(host, "t"), "Non lo perdo");
+    engine.syncDoc(remoteCard({ type: "file", file: "Appunto.md", text: undefined }));
+    await Promise.resolve();
+    expect(changes).toHaveLength(1);
+    const { nodes } = readCanvas(engine.getDoc());
+    expect(nodes).toHaveLength(5);
+    const card = nodes.find((node) => node.id === "t")!;
+    expect(card).toMatchObject({ type: "file", file: "Appunto.md" });
+    expect(card.text).toBeUndefined();
+    const written = nodes.find((node) => node.text === "Non lo perdo")!;
+    expect(written).toMatchObject({ type: "text", x: card.x });
+    expect(written.y).toBeGreaterThanOrEqual(card.y + card.height);
+    expect(host.querySelector(".canvas-text-editor, .canvas-field-editor")).toBeNull();
+    engine.destroy();
+  });
+
   it("se la scheda sparisce mentre si scrive torna col testo del campo, e un annulla la toglie", async () => {
     vi.useFakeTimers();
     const { engine, host, changes } = mounted();

@@ -15,7 +15,7 @@ import { type CanvasNode } from "./model";
 import { CanvasCoreError, type CanvasIntentOp, type CanvasSourceEdit } from "./wasm/core";
 import { composingKey } from "../../kit/ime";
 import { CardLinkRef } from "./engine-options";
-import { CanvasStep, PendingText } from "./engine-parts";
+import { type CardField, CanvasStep, PendingText } from "./engine-parts";
 import { externalUrl } from "./engine-geometry";
 
 /**
@@ -35,6 +35,11 @@ export function setOp<T extends { readonly id: string }>(before: T, after: T): C
     if (!(key in now) && key !== "id") fields[key] = null;
   }
   return Object.keys(fields).length > 0 ? { op: "set", id: before.id, fields } : null;
+}
+
+/** Il campo che si scrive in una scheda della specie di `node`. */
+export function fieldOf(node: CanvasNode): CardField {
+  return node.type === "text" ? "text" : node.type === "group" ? "label" : node.type === "link" ? "url" : "file";
 }
 
 /**

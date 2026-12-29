@@ -13,9 +13,9 @@ import { CanvasCoreError, type CanvasCompiled, type CanvasCoreErrorCode, type Ca
 import { composingKey } from "../../kit/ime";
 import { letterAt } from "../../ui/letter-at";
 import { CARD_PAUSE_MS, MAX_CARD_TEXT_BYTES, utf8 } from "./engine-options";
-import { CardField, CardEditor, CanvasStep, PendingText } from "./engine-parts";
+import { CardEditor, CanvasStep, PendingText } from "./engine-parts";
 import { TEXT_CARD_HEIGHT, NEXT_CARD_GAP, measureWriting, measuredNear, wrapsAtRest, freeSpot } from "./engine-geometry";
-import { setOp, withPending, passesToShell, lostCore } from "./engine-names";
+import { fieldOf, setOp, withPending, passesToShell, lostCore } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
 export const textMethods = {
@@ -37,15 +37,21 @@ export const textMethods = {
     const editor = this._editor;
     if (editor && editor.id === pending.card.id && !editor.composing) this._growWriting(editor);
     let code = "rejected" as true | CanvasCoreErrorCode;
+    let turned = false;
     for (let attempt = 0; attempt < 2 && code !== true; attempt++) {
       const doc: CanvasDocument = this._doc;
       // La scheda com'è adesso; se non c'è più, com'era, col testo del campo.
       const current = doc.nodes.find((node) => node.id === pending.card.id);
-      if (current) pending.card = current;
+      // Diventata altrove di un'altra specie (un testo fatto nota) non ha più
+      // questo campo: il testo scritto va in una scheda sua, subito sotto.
+      turned = current !== undefined && fieldOf(current) !== pending.field;
+      if (current && !turned) pending.card = current;
       const next = withPending(pending.card, pending);
       // Il campo scrive con le operazioni (T23): `set` dei campi cambiati, o
       // la scheda intera se intanto è sparita.
-      const op = current ? setOp(current, next) : { op: "add_card", node: next };
+      const op = turned
+        ? { op: "add_card", node: { ...next, id: this._newId(), y: current!.y + current!.height + NEXT_CARD_GAP } }
+        : current ? setOp(current, next) : { op: "add_card", node: next };
       const compiled = op ? this._compileField(op) : { patches: [] };
       if (typeof compiled === "string") {
         code = compiled;
@@ -67,6 +73,10 @@ export const textMethods = {
     if (code === true) {
       if (overrode) this._showNotice(t("canvas.card_overrode"));
       else if (this._intakeError) this._showNotice("");
+      if (turned && this._editor?.id === pending.card.id) {
+        this._closeField(true);
+        this._render();
+      }
       return true;
     }
     if (code === "invalid" || code === "limit") {
@@ -137,12 +147,18 @@ export const textMethods = {
    * modifica e restituisce ciò che serve per riaprirlo dopo il ridisegno (il
    * cursore torna in fondo). Non fa niente se c'è testo in sospeso, una
    * composizione IME, la sola lettura, o se la scheda non c'è più nel modello.
+   * Se la scheda è diventata di un'altra specie il campo si chiude. `focus`
+   * dice se il fuoco torna nel campo: no, se era altrove (la ricerca dei comandi).
    */
-  _realignField(this: CanvasEngine): { readonly node: CanvasNode; readonly born: CanvasStep | null; readonly restoreFocus: HTMLElement | null } | null {
+  _realignField(this: CanvasEngine): { readonly node: CanvasNode; readonly born: CanvasStep | null; readonly focus: boolean } | null {
     const editor = this._editor;
     if (!editor || this._pending !== null || editor.composing || this._readOnly) return null;
     const node = this._doc?.nodes.find((candidate) => candidate.id === editor.id);
     if (!node) return null;
+    if (fieldOf(node) !== editor.field) {
+      this._closeField(true);
+      return null;
+    }
     const next = node[editor.field] ?? "";
     const shown = editor.live ? editor.live.text() : editor.input.value;
     if (next === shown) return null;
@@ -157,15 +173,13 @@ export const textMethods = {
       return null;
     }
     const active = document.activeElement;
-    const restoreFocus = !editor.place.contains(active) && active instanceof HTMLElement && active !== document.body
-      ? active
-      : null;
+    const focus = editor.place.contains(active) || !(active instanceof HTMLElement) || active === document.body;
     const { born } = editor;
     this._editor = null;
     editor.lifetime.abort();
     editor.live.destroy();
     editor.live = null;
-    return { node, born, restoreFocus };
+    return { node, born, focus };
   },
 
   /**
@@ -264,9 +278,9 @@ export const textMethods = {
   /**
    * Apre il campo della scheda `target`. `born` è il passo che l'ha appena
    * messa per scriverci (lo strumento Testo, Ctrl+Invio): lasciata vuota, se
-   * ne va con lui (T44).
+   * ne va con lui (T44). Senza `focus` il campo si apre lasciando il fuoco dov'è.
    */
-  _beginCardEdit(this: CanvasEngine, target: CanvasNode, born: CanvasStep | null = null, point: { x: number; y: number } | null = null): void {
+  _beginCardEdit(this: CanvasEngine, target: CanvasNode, born: CanvasStep | null = null, point: { x: number; y: number } | null = null, focus = true): void {
     if (this._readOnly || !this._doc) return;
     const node = this._doc.nodes.find((candidate) => candidate.id === target.id);
     if (!node) return;
@@ -286,7 +300,7 @@ export const textMethods = {
     // «file mancante» e il suo ascolto se ne vanno: alla chiusura il file si chiede di nuovo.
     this._releaseBody(entry);
     entry.missingFor = null;
-    const field: CardField = node.type === "text" ? "text" : node.type === "group" ? "label" : node.type === "link" ? "url" : "file";
+    const field = fieldOf(node);
     const input = node.type === "text" ? document.createElement("textarea") : document.createElement("input");
     input.className = node.type === "text" ? "canvas-text-editor" : "canvas-field-editor";
     input.value = node[field] ?? "";
@@ -353,7 +367,7 @@ export const textMethods = {
       if (!this._searching) this._leaveField(false);
     }, { signal });
     body.replaceChildren(input);
-    input.focus();
+    if (focus) input.focus();
     if (node.type === "text") input.setSelectionRange(input.value.length, input.value.length);
     else if (label !== null) input.setSelectionRange(label, label);
     else input.select();

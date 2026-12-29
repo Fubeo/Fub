@@ -1110,9 +1110,13 @@ export const commandsMethods = {
           this._statusSettle();
           return;
         }
-        // Esc riporta il fuoco nel campo; un gesto fuori lo lascia, come
-        // l'avrebbe lasciato senza la ricerca.
-        if (editor && reason !== "escape" && !editor.place.contains(document.activeElement)) this._leaveField(false);
+        // Esc riporta il fuoco nel campo, anche se intanto si è riaperto su un
+        // testo arrivato da fuori; un gesto fuori lo lascia, come l'avrebbe
+        // lasciato senza la ricerca.
+        if (!editor || editor.place.contains(document.activeElement)) return;
+        if (reason !== "escape") this._leaveField(false);
+        else if (editor.live) editor.live.focus();
+        else editor.input.focus();
       },
     });
     this._commandSearch = search;
