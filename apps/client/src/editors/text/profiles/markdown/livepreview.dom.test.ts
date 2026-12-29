@@ -27,7 +27,7 @@ vi.mock("mermaid", () => ({
 
 const source = "Titolo\n\n- [ ] Fare";
 
-function editor(readOnly = false) {
+function editor(readOnly = false, text = source) {
   const parent = document.createElement("div");
   document.body.append(parent);
   const engine = createTextEngine(parent, {
@@ -39,7 +39,7 @@ function editor(readOnly = false) {
       EditorState.readOnly.of(readOnly),
     ],
   });
-  engine.setDoc(source);
+  engine.setDoc(text);
   return {
     engine,
     checkbox: () => parent.querySelector<HTMLInputElement>('input[type="checkbox"]')!,
@@ -58,6 +58,16 @@ describe("checkbox Live Preview", () => {
       click(mounted.checkbox());
       expect(mounted.engine.getDoc()).toBe(source);
       expect(mounted.checkbox().checked).toBe(false);
+    } finally {
+      mounted.destroy();
+    }
+  });
+
+  it("una casella con un'emoji per segno si spunta", () => {
+    const mounted = editor(false, "Titolo\n\n- [🔥] Fare");
+    try {
+      click(mounted.checkbox());
+      expect(mounted.engine.getDoc()).toBe("Titolo\n\n- [x] Fare");
     } finally {
       mounted.destroy();
     }

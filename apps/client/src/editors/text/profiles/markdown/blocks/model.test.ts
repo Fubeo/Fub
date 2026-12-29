@@ -53,6 +53,11 @@ describe("la regola", () => {
     }
   });
 
+  it("una citazione che comincia con un riquadro resta una citazione", () => {
+    const blocks = stateOf("> > [!note] Titolo\n> > testo\n>\n> fuori").field(blockModel).blocks;
+    expect(blocks[0]!.kind).toBe("quote");
+  });
+
   it("legge specie, livelli, voci con sottovoci, callout e `<details>`", () => {
     const doc = [
       "---", "titolo: x", "---", "",

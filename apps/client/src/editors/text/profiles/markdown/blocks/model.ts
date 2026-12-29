@@ -12,7 +12,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorState, StateField, type Text, type Transaction } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { calloutHead } from "../callout-head";
+import { calloutHead, opensQuoted } from "../callout-head";
 import { detailsHead, isDetailsClose as isDetailsCloseText } from "../details";
 import { frontmatterRange } from "../render";
 import { liveStrings } from "../strings";
@@ -85,7 +85,7 @@ function kindOf(node: SyntaxNode, doc: Text): { kind: BlockKind; level: number }
       return { kind: text === "$$" ? "math" : "paragraph", level: 0 };
     }
     case "Blockquote": {
-      return { kind: calloutHead(doc.lineAt(node.from).text) ? "callout" : "quote", level: 0 };
+      return { kind: !opensQuoted(node) && calloutHead(doc.lineAt(node.from).text) ? "callout" : "quote", level: 0 };
     }
     case "FencedCode":
     case "CodeBlock": return { kind: "code", level: 0 };

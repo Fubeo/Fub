@@ -54,12 +54,17 @@ function textual(node: SyntaxNode, source: string, declared: ReadonlySet<string>
   return true;
 }
 
+/// `> > [!note]`: la citazione comincia con un'altra, e la testata è di quella
+/// di dentro.
+export const opensQuoted = (node: SyntaxNode): boolean => node.firstChild?.nextSibling?.name === "Blockquote";
+
 /// Che blocco è una citazione: `callout-text` è il riquadro fatto di sole righe
 /// di testo. La Scrittura lo lascia testo anche a riposo, come una citazione o
 /// un elenco: è lo stesso riquadro col cursore dentro e fuori, e il clic cade
 /// sulla lettera. Uno ripiegabile, le colonne e chi ha dentro altro restano
 /// resi (`callout`).
 export function quoteKind(node: SyntaxNode, source: string, declared: ReadonlySet<string>): "blockquote" | "callout" | "callout-text" {
+  if (opensQuoted(node)) return "blockquote";
   const end = source.indexOf("\n", node.from);
   const head = calloutHead(source.slice(node.from, end === -1 || end > node.to ? node.to : end));
   if (!head) return "blockquote";

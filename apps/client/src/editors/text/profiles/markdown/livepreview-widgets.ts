@@ -3,7 +3,7 @@ import { type EditorState, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { taskChecked } from "../../../../rules/mirrored";
-import { dispatchTaskToggles } from "./task-toggle";
+import { dispatchTaskToggles, symbolEnd } from "./task-toggle";
 import { resolvedLanguage, t } from "../../../../i18n/strings";
 import {
   alarmFigure,
@@ -594,9 +594,10 @@ export function handleClick(e: MouseEvent, view: EditorView, cb: LivePreviewCall
       return true;
     }
     const pos = view.posAtDOM(target);
-    const threeChars = view.state.doc.sliceString(pos, pos + 3);
-    if (/^\[[^\]\n]\]$/.test(threeChars)) {
-      const checked = !taskChecked(threeChars[1]);
+    // Il segno può essere un'emoji, che vale due.
+    const end = pos + 1 + symbolEnd(view.state.doc.sliceString(pos + 1, pos + 3), 0);
+    if (/^\[[^\]\r\n]\]$/u.test(view.state.doc.sliceString(pos, end + 1))) {
+      const checked = !taskChecked(view.state.doc.sliceString(pos + 1, end));
       const line = view.state.doc.lineAt(pos);
       // La spunta passa dalla ricorrenza (`task-toggle.ts`): un compito `🔁`
       // spuntato fa nascere il successivo nella stessa transazione.

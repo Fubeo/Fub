@@ -716,8 +716,8 @@ export function visibleText(
       return { from: container.from + found.from, to: container.from + found.to, text: shown ? withoutHidden(label) : label };
     })
     .filter((found) => cuts.every((cut) => found.to <= cut.from || cut.to <= found.from))
-    // Dentro il codice un `[[…]]` è testo.
-    .filter((found) => !codes.some((code) => code.from <= found.from && found.from < code.to))
+    // Un `[[…]]` che tocca il codice è testo, come quando si disegna.
+    .filter((found) => codes.every((code) => found.to <= code.from || code.to <= found.from))
     .concat(cuts.map((cut) => ({ ...cut, text: "" })))
     .sort((a, b) => a.from - b.from);
   const pieces: { at: number; text: string }[] = links.map((found) => ({ at: found.from, text: found.text }));
