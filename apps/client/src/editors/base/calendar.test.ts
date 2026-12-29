@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 //
 // Il calendario della Base (T17): le regole pure (le settimane del mese, il
-// primo giorno della lingua, la data spostata che tiene la sua forma) e la
+// primo giorno scelto, la data spostata che tiene la sua forma) e la
 // superficie vera con un core finto che tiene le note come testo. Il
 // trascinamento passa da `mutate` e `note.property.set` con il valore letto
 // come confronto, e la prova rilegge la data dal file.
@@ -18,8 +18,8 @@ vi.mock("../../ui/notify", () => ({
 vi.mock("../../i18n/strings", async (real) => ({ ...await real<typeof import("../../i18n/strings")>(), resolvedLanguage: () => "it" }));
 
 // Il primo giorno della settimana di chi guarda (1 lunedì … 7 domenica).
-const week = vi.hoisted(() => ({ first: 1 }));
-vi.mock("../../state/dates", async (real) => ({ ...await real<typeof import("../../state/dates")>(), firstWeekday: () => week.first }));
+const week = vi.hoisted(() => ({ first: 1, reads: 0 }));
+vi.mock("../../state/dates", async (real) => ({ ...await real<typeof import("../../state/dates")>(), firstWeekday: () => { week.reads += 1; return week.first; } }));
 
 afterEach(() => { notified.length = 0; week.first = 1; vi.useRealTimers(); });
 
@@ -172,7 +172,22 @@ describe("il calendario nella superficie", () => {
     expect(day(base.host, "2026-08-03")).toBe(drawn);
     base.done();
     week.first = 1;
-    expect(() => emit("dates")).not.toThrow();
+    const { reads } = week;
+    emit("dates");
+    // Chiusa, non ascolta più: nessuno chiede il primo giorno.
+    expect(week.reads).toBe(reads);
+  });
+
+  it("anche il calendario senza note ricomincia dal giorno scelto", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 7, 5, 10, 0));
+    const { host, done } = mount({});
+    const first = () => host.querySelector<HTMLElement>(".base-cal-day")?.dataset.day;
+    await vi.waitFor(() => expect(first()).toBe("2026-07-27"));
+    week.first = 7;
+    emit("dates");
+    expect(first()).toBe("2026-07-26");
+    done();
   });
 
   it("mostra il mese di oggi con le note nei loro giorni, anche nei giorni del mese dopo", async () => {
