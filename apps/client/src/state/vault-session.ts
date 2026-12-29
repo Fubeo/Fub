@@ -200,7 +200,9 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     if (!state.vaultRoot) return true;
     // Il testo in coda va scritto nel vault a cui appartiene, prima di
     // lasciarlo: dopo, lo stesso path indicherebbe un file dell'altro vault.
-    const refused = await recordEverything(closing = new Closing());
+    const refused = await recordEverything(closing = new Closing(), alive);
+    // Abbandonato mentre si registrava: la finestra è di chi viene dopo.
+    if (!alive()) return false;
     if (refused.length > 0) {
       ports.notify(heldNotice(refused), "guasto");
       showBesideField();
@@ -209,17 +211,20 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     let done = false;
     try {
       if (!await drainDocumentWindows()) return false;
+      if (!alive()) return false;
       const pending = await flushPendingSave(closing);
       if (!alive()) return false;
       if (pending.length > 0) {
         ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
         return false;
       }
-      if (!await flushViewState()) sayUnsaved();
-      done = alive();
-      return done;
+      const viewed = await flushViewState();
+      if (!alive()) return false;
+      if (!viewed) sayUnsaved();
+      done = true;
+      return true;
     } finally {
-      if (!done) giveBackFocus();
+      if (!done && alive()) giveBackFocus();
     }
   }
 
@@ -290,13 +295,22 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // La disposizione del margine ha il nome del suo vault, e si aspetta qui: se
     // non risponde la nomina `heldFields`.
     await flushMarginLayouts();
+    if (!alive()) return "stayed";
     const lost = [...(await documentSessions.recordHeld(undefined, undefined, closing)).map(({ doc }) => doc), ...heldFields()];
+    if (!alive()) return "stayed";
     await flushPendingSave(closing);
     if (!alive()) return "stayed";
     // Ciò che lo svuotamento ha messo in bozza non è perso: lo si dice com'è.
     const drafted = closing.draftedDocs();
     const dirty = (await resetDocumentsForVault()).filter((doc) => !drafted.includes(doc));
     const unsaved = [...new Set([...lost, ...dirty])];
+    // Ciò che non è salvo si dice anche se intanto si è scelto un altro vault:
+    // le sessioni sono chiuse, e chi viene dopo non lo sa più.
+    if (unsaved.length > 0) ports.notify(t("demo.unsaved", { files: unsaved.join(", ") }), "guasto");
+    if (drafted.length > 0) ports.notify(t("vault.left_in_draft", { files: drafted.join(", ") }));
+    // Abbandonata: il vault di prima può essere di nuovo quello della finestra,
+    // e i suoi fatti devono continuare ad arrivare.
+    if (!alive()) return "stayed";
     // Le sessioni del vault lasciato non ci sono più: da qui i suoi fatti —
     // l'eco dei salvataggi appena scritti, il suo watcher se resta aperto (la
     // demo), un `document_changed` di una nota con lo stesso id — non arrivano
@@ -309,9 +323,6 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // vuota finché `mountDeclaredViews` non dà quello di questo vault, e la
     // seconda `synchronize()` la monta (#237 R08).
     setPrimaryViews([]);
-    if (unsaved.length > 0) ports.notify(t("demo.unsaved", { files: unsaved.join(", ") }), "guasto");
-    if (drafted.length > 0) ports.notify(t("vault.left_in_draft", { files: drafted.join(", ") }));
-    if (!alive()) return "stayed";
     // **Il vault lasciato si chiude** (#216), dopo il flush e dopo le sue
     // sessioni: altrimenti resterebbero vivi il suo watcher, i suoi job e il
     // lock di scrittura, e i suoi eventi — che non nominano il vault —
@@ -442,12 +453,11 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // aperto qualcosa, la prima nota non scavalca ciò che è stato chiesto dopo.
     if (!activeTab()) {
       const decided = openingsSoFar();
-      const before = await beforeNote();
+      await tryStep(async () => {
+        const before = await beforeNote();
+        if (alive() && before && !activeTab()) await openDocument(before, { unlessOpenedSince: decided });
+      });
       if (!alive()) return "stayed";
-      if (before && !activeTab()) {
-        await openDocument(before, { unlessOpenedSince: decided });
-        if (!alive()) return "stayed";
-      }
     }
     return "opened";
   }

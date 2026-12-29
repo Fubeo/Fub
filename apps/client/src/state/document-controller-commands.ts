@@ -49,7 +49,7 @@ import { onEvent } from "./kernel";
 import { settingTouches } from "./setting-change";
 import { panes, view, type Pane } from "./document-controller-state";
 import { exportableNote, presentExport, offeredExports, chooseExport } from "./document-controller-export";
-import { synchronize, focusShownAfter, closingTab, closeOthersAndRelease, closeUnpinnedAndRelease } from "./document-controller-draw";
+import { synchronize, stillHere, focusShownAfter, closingTab, closeOthersAndRelease, closeUnpinnedAndRelease } from "./document-controller-draw";
 import {
   focusedAnchorSurface,
   copyAnchorLink,
@@ -449,6 +449,7 @@ function splitPane(dir: "row" | "col"): void {
 async function closeCurrentPane(): Promise<void> {
   const origin = document.activeElement;
   const id = layout.focus;
+  const here = stillHere();
   const closed = leaving((l) => {
     const held = [...(paneState(id, l)?.tabs ?? [])];
     return closePane(id, l) ? held : null;
@@ -458,11 +459,12 @@ async function closeCurrentPane(): Promise<void> {
   // Il riquadro non c'è più: le sue linguette possono essere rimaste senza
   // nessuno che le guardi, e allora si smonta una view o si mette in salvo un buffer.
   for (const tab of tabs) {
+    if (!here()) return;
     if (tab.k === "view") unmountViewFromPane(tab.view, id);
     else if (tab.k === "shell") unmountShellTabFromPane(id);
     else await dismissIfUnwatched(tab.doc);
   }
-  await focusShownAfter(synchronize(), origin);
+  if (here()) await focusShownAfter(synchronize(), origin);
 }
 
 export async function closeCurrentTab(): Promise<void> {
