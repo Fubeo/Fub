@@ -535,6 +535,51 @@ fn a_stalled_publish_does_not_stop_other_tenants() {
     committing.join().unwrap();
 }
 
+/// Reading the status may repair the live tree, so it waits for whoever is
+/// writing the same site.
+#[test]
+fn a_status_request_waits_for_the_site_being_written() {
+    let dir = TempDir::new();
+    let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+    let token = {
+        let mut state = state.lock();
+        let a = state
+            .accounts
+            .create_account("editore", "correct-horse-99")
+            .unwrap();
+        format!("Bearer {}", state.accounts.issue_session_token(&a).unwrap())
+    };
+    let blog = Arc::clone(&state.lock().site_locks).of("blog");
+    let held = blog.lock();
+    let asking = {
+        let state = Arc::clone(&state);
+        let dir = dir.0.clone();
+        std::thread::spawn(move || {
+            request(
+                &state,
+                &dir,
+                "GET",
+                "/v1/publish/status?site_id=blog",
+                Some(&token),
+                json!(null),
+            )
+        })
+    };
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!asking.is_finished(), "the status did not wait");
+    let (status, _) = request(
+        &state,
+        &dir.0,
+        "GET",
+        "/v1/publish/status?site_id=blog",
+        None,
+        json!(null),
+    );
+    assert_eq!(status, 401, "without a session nobody waits");
+    drop(held);
+    assert_eq!(asking.join().unwrap().0, 404);
+}
+
 #[test]
 fn every_sync_handler_is_reachable_through_loopback_http() {
     let dir = TempDir::new();
