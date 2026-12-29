@@ -107,6 +107,12 @@ pub struct VaultEntry {
     /// costerebbe meno e saprebbe rispondere solo tutto o niente.
     #[serde(default)]
     pub keys_seen: BTreeMap<String, String>,
+    /// Le stesse, per i profili del vault che adesso **non** sono in uso: nome
+    /// del profilo → chiave → accordo. [`Self::keys_seen`] parla del profilo in
+    /// uso; senza questo elenco, andare e tornare fra due profili propri
+    /// chiederebbe ogni volta di accordi già guardati.
+    #[serde(default)]
+    pub keys_seen_profiles: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -380,6 +386,21 @@ impl RegistryInner {
         keys: BTreeMap<String, String>,
     ) -> Result<(), PluginError> {
         self.update(root, move |entry| entry.keys_seen = keys)
+    }
+
+    /// Le scorciatoie già guardate dei profili non in uso di questo vault.
+    fn seen_profile_keys(&self, root: &Utf8Path) -> BTreeMap<String, BTreeMap<String, String>> {
+        if self.closed.load(Ordering::Acquire) {
+            return BTreeMap::new();
+        }
+        let Ok(entries) = self.entries.read() else {
+            return BTreeMap::new();
+        };
+        entries
+            .iter()
+            .find(|and| and.root == root.as_str())
+            .map(|and| and.keys_seen_profiles.clone())
+            .unwrap_or_default()
     }
 
     /// **L'aspetto intero**: l'icona (`None` = nessuna) e il nome (vuoto =
@@ -718,6 +739,28 @@ impl VaultRegistryHandle {
         self.inner.notes_keys_seen(root, keys)
     }
 
+    /// Restituisce le scorciatoie già viste dei profili non in uso.
+    pub(crate) fn seen_profile_keys(
+        &self,
+        root: &Utf8Path,
+    ) -> BTreeMap<String, BTreeMap<String, String>> {
+        self.inner.seen_profile_keys(root)
+    }
+
+    /// Sostituisce insieme le scorciatoie già viste del profilo in uso e
+    /// quelle degli altri: una scrittura sola, così non si contraddicono.
+    pub(crate) fn notes_profile_keys_seen(
+        &self,
+        root: &Utf8Path,
+        keys: BTreeMap<String, String>,
+        profiles: BTreeMap<String, BTreeMap<String, String>>,
+    ) -> Result<(), PluginError> {
+        self.inner.update(root, move |entry| {
+            entry.keys_seen = keys;
+            entry.keys_seen_profiles = profiles;
+        })
+    }
+
     /// Sostituisce icona e nome visualizzati per una radice.
     pub fn set_look(
         &self,
@@ -762,6 +805,7 @@ fn update_entry(next: &mut Vec<VaultEntry>, root: &str, f: impl FnOnce(&mut Vaul
                 // subito sotto con la sua (`note_opened`).
                 last_opened: fub_kernel::time::now_unix_millis(),
                 keys_seen: BTreeMap::new(),
+                keys_seen_profiles: BTreeMap::new(),
             };
             f(&mut entry);
             next.push(entry);

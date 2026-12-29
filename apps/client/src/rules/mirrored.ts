@@ -64,7 +64,7 @@ function stemOf(base: string): string {
 /// Il testo senza spazi ai bordi, con gli spazi di Unicode come `str::trim` di
 /// Rust. Il `trim()` di JavaScript toglie anche U+FEFF e lascia U+0085: lo
 /// stesso nome avrebbe due chiavi, una per parte.
-function trimmed(s: string): string {
+export function trimmed(s: string): string {
   let from = 0;
   let to = s.length;
   while (from < to && SPACE.test(s[from]!)) from += 1;

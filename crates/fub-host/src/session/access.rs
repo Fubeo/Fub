@@ -149,10 +149,7 @@ impl Host {
     pub(super) fn remember_seen_keys(&self, vault: Option<&str>) -> Result<(), PluginError> {
         let (root, seen) = self.in_session(vault, |session| {
             let ws = session.workspace.read()?;
-            let suspended = ws.suspended_settings();
-            let mut seen = ws.vault_keybindings();
-            seen.retain(|key, _| !suspended.contains(key));
-            Ok((session.root.clone(), seen))
+            Ok((session.root.clone(), seen_keys_of(&ws)))
         })?;
         self.vaults.handle().notes_keys_seen(&root, seen)
     }
@@ -517,4 +514,15 @@ impl Host {
     ) -> Result<Custody<Workspace>, PluginError> {
         self.with_session(vault, |session| session.workspace.clone())
     }
+}
+
+/// Le scorciatoie del profilo in uso che qualcuno ha guardato: ciò che il file
+/// porta meno ciò che resta sospeso.
+pub(super) fn seen_keys_of(
+    ws: &fub_kernel::Workspace,
+) -> std::collections::BTreeMap<String, String> {
+    let suspended = ws.suspended_settings();
+    let mut seen = ws.vault_keybindings();
+    seen.retain(|key, _| !suspended.contains(key));
+    seen
 }

@@ -131,21 +131,10 @@ export function on<K extends keyof Signals>(
   return () => {
     if (registration.off) return;
     registration.off = true;
-    if (emitting === 0) dropDisposed(signal);
-    else disposedMeanwhile.add(signal);
+    const left = listeners.get(signal)?.filter((each) => each !== registration) ?? [];
+    if (left.length > 0) listeners.set(signal, left);
+    else listeners.delete(signal);
   };
-}
-
-/// Gli annunci in corso, uno dentro l'altro. Finché ce n'è uno le liste non si
-/// accorciano: togliere una riga a metà del giro farebbe saltare quella dopo.
-let emitting = 0;
-/// I segnali con registrazioni disdette durante un annuncio.
-const disposedMeanwhile = new Set<keyof Signals>();
-
-function dropDisposed(signal: keyof Signals): void {
-  const left = listeners.get(signal)?.filter((registration) => !registration.off) ?? [];
-  if (left.length > 0) listeners.set(signal, left);
-  else listeners.delete(signal);
 }
 
 /// Annuncia un segnale a chi si è iscritto.
@@ -193,8 +182,9 @@ export function emit<K extends keyof Signals>(
   signal: K,
   ...args: Signals[K]
 ): void {
-  emitting++;
-  for (const registration of listeners.get(signal) ?? []) {
+  // Chi c'è adesso: chi si iscrive durante l'annuncio aspetta il prossimo, e chi
+  // si disdice non viene più chiamato.
+  for (const registration of [...(listeners.get(signal) ?? [])]) {
     if (registration.off) continue;
     try {
       const result = (registration.listener as (...a: Signals[K]) => unknown)(...args);
@@ -209,9 +199,6 @@ export function emit<K extends keyof Signals>(
       listenerFailed(signal, e);
     }
   }
-  if (--emitting > 0) return;
-  for (const each of disposedMeanwhile) dropDisposed(each);
-  disposedMeanwhile.clear();
 }
 
 /// Scrive il nome del vault aperto e lo annuncia, solo se cambia: è la sola

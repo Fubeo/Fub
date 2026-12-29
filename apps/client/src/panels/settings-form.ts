@@ -3,7 +3,7 @@ import { api } from "../host/ipc";
 import { confirm } from "../platform/confirm";
 import { settings } from "../host/query";
 import type { SettingEntry, SettingScope } from "../host/contract";
-import { state } from "../state/store";
+import { state, vaultVisit } from "../state/store";
 import { SETTINGS_WITH_THEIR_OWN_GESTURE } from "../ui/shell-ids.generated";
 import { errorText } from "../host/errors";
 import { LANGUAGE_KEY, t } from "../i18n/strings";
@@ -53,7 +53,7 @@ import { row } from "./settings-vault";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import { openableDetails } from "./settings-components";
 import { confirmText } from "./settings-held";
-import { settleRows } from "./settings-writes";
+import { settleRows, writeEach } from "./settings-writes";
 import { openSubgroup, subgroupEnd, subgroupOrder } from "./settings-subgroups";
 import { renderThemeCatalog } from "./settings-temi-galleria";
 
@@ -255,17 +255,23 @@ export function groupReset(group: Group, changed: SettingEntry[]): HTMLButtonEle
   reset.textContent = t("settings.group.reset");
   setTooltip(reset, t("settings.group.reset.hint", { group: group.title }));
   reset.addEventListener("click", () => {
+    const owner = settingsLifetime;
+    const visit = vaultVisit();
+    // Se il pannello si chiude o il vault cambia a metà, le voci rimaste non si azzerano.
+    const over = (): boolean => (owner?.closed ?? false) || visit !== vaultVisit();
     void (async () => {
       const accepted = await confirm(
         t("settings.group.reset.confirm", { group: group.title, count: changed.length }),
         { title: t("settings.group.reset"), okLabel: t("settings.group.reset.ok"), danger: true },
       );
-      if (!accepted || settingsLifetime?.closed) return;
+      if (!accepted || over()) return;
       await write(async () => {
-        for (const entry of changed) {
+        await writeEach(changed, async (entry) => {
+          if (over()) return false;
           await api.resetSetting(entry.spec.key);
           settleRows([entry.spec.key]);
-        }
+          return true;
+        });
         // Le altre erano già di serie: un loro testo rifiutato finisce lo stesso.
         settleRows(group.rows.map((entry) => entry.spec.key));
       });

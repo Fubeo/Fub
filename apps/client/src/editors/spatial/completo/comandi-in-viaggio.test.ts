@@ -133,7 +133,7 @@ describe("gli appunti del Completo", () => {
       return id.endsWith("conflicts") ? CONFLITTI : ESITO;
     } };
     const motore = { pronta: async () => sessione, inViaggio: viaggio } as unknown as MotoreDelDisegno;
-    const appunti = creaAppuntiCompleto({ motore, vita: vita(), selezione: () => [], applica: () => true, annuncia: () => {} } as never);
+    const appunti = creaAppuntiCompleto({ motore, vita: vita(), selezione: () => [], applica: () => true, applicaEntrato: () => true, annuncia: () => {} } as never);
     const lettura = { testo: "ciao", svg: null, immagini: [], altri: [] };
     const fatto = appunti.incolla(lettura);
     expect(viaggio.any()).toBe(true);

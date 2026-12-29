@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use fub_abi::edit::Fnv1a;
 use fub_abi::error::PluginError;
 use fub_abi::format::LinkInsert;
-use fub_abi::model::{DocId, LinkTarget};
+use fub_abi::model::{canonical_anchor, valid_anchor, DocId, LinkTarget};
 use fub_abi::traits::{HostApi, IndexQuery, IndexResult};
 use fub_canvas_core::model::{Canvas, CanvasNode, CanvasNodeType};
 
@@ -73,7 +73,7 @@ pub(super) fn note_text(
         .iter()
         .map(|node| (node.id.as_str(), node))
         .collect();
-    let (mut block_ids, mut taken) = own_ids(&nodes, existing);
+    let (mut cards, mut taken) = own_ids(&nodes, existing);
     let mut arrows: HashMap<&str, Vec<String>> = HashMap::new();
     let mut lost = 0;
     for edge in &canvas.edges {
@@ -88,7 +88,7 @@ pub(super) fn note_text(
                     .as_deref()
                     .map(|label| label.split_whitespace().collect::<Vec<_>>().join(" "))
                     .filter(|label| !label.is_empty());
-                match wire_target(host, to, chosen, existing, &mut block_ids, &mut taken)? {
+                match wire_target(host, to, chosen, &mut cards, &mut taken)? {
                     Some(WireTarget::Url(url)) => Some(beside(url, label)),
                     Some(WireTarget::Wiki(link)) => wire_link(host, target, link, label)?,
                     None => None,
@@ -117,7 +117,10 @@ pub(super) fn note_text(
     push(&mut left, None, 0);
     while let Some((node, depth)) = left.pop() {
         let text = match node.node_type {
-            CanvasNodeType::Text => card_text(node, &block_ids),
+            CanvasNodeType::Text => cards
+                .get(node.id.as_str())
+                .map(card_text)
+                .unwrap_or_default(),
             CanvasNodeType::File => match node.file.as_deref() {
                 Some(file) if !file.is_empty() => {
                     let link = file_link(host, file, node.subpath.as_deref(), true)?;
@@ -162,31 +165,84 @@ fn group_title(group: &CanvasNode) -> Option<&str> {
         .filter(|label| !label.is_empty())
 }
 
-/// Gli id di blocco che le schede portano già, e tutti quelli presi. Un id che
-/// la nota d'arrivo ha, o che una scheda prima ha, ne prende uno nuovo: due
-/// blocchi con lo stesso id farebbero arrivare un link nel posto sbagliato.
+/// Una scheda di testo come entra nella nota.
+struct Card {
+    /// Il suo testo, coi recinti chiusi e gli id ripetuti cambiati.
+    text: String,
+    /// L'id di blocco a cui arriva un filo.
+    id: Option<String>,
+    /// L'id è già in fondo al testo.
+    written: bool,
+}
+
+/// Le schede di testo con gli id di blocco che portano già, e tutti gli id
+/// presi, nella forma con cui si confrontano ([`canonical_anchor`]). Un id che
+/// la nota d'arrivo ha, o che un blocco prima ha, ne prende uno nuovo, anche in
+/// mezzo a una scheda: due blocchi con lo stesso id farebbero arrivare un link
+/// nel posto sbagliato. Un `^` dentro un recinto è codice.
 fn own_ids<'a>(
     nodes: &[&'a CanvasNode],
     existing: &str,
-) -> (HashMap<&'a str, String>, HashSet<String>) {
-    let written: Vec<(&CanvasNode, &str)> = nodes
+) -> (HashMap<&'a str, Card>, HashSet<String>) {
+    let cards: Vec<(&CanvasNode, &str)> = nodes
         .iter()
         .filter(|node| node.node_type == CanvasNodeType::Text)
-        .filter_map(|&node| Some((node, written_block_id(node.text.as_deref()?)?)))
+        .map(|&node| (node, node.text.as_deref().unwrap_or("").trim_end()))
         .collect();
-    let in_note: HashSet<&str> = existing.lines().filter_map(written_block_id).collect();
-    let mut taken: HashSet<String> = written.iter().map(|(_, id)| id.to_string()).collect();
-    let mut ids = HashMap::new();
-    let mut seen = in_note;
-    for (node, id) in written {
-        let id = if seen.insert(id) {
-            id.to_string()
-        } else {
-            fresh_block_id(&node.id, existing, &mut taken)
-        };
-        ids.insert(node.id.as_str(), id);
+    let written = |text: &str| -> HashSet<String> {
+        let (lines, _) = fenced_lines(text);
+        let prose = lines.into_iter().filter(|(_, code)| !code);
+        prose
+            .filter_map(|(line, _)| written_block_id(line).map(canonical_anchor))
+            .collect()
+    };
+    let mut seen = written(existing);
+    let mut taken = seen.clone();
+    for (_, text) in &cards {
+        taken.extend(written(text));
     }
-    (ids, taken)
+    let mut out = HashMap::new();
+    for (node, text) in cards {
+        let (lines, _) = fenced_lines(text);
+        let mut named = String::with_capacity(text.len());
+        let mut last = None;
+        for (at, &(line, code)) in lines.iter().enumerate() {
+            let next = lines.get(at + 1).map(|(next, _)| *next);
+            last = None;
+            let own = (!code && ends_block(line, next))
+                .then(|| written_block_id(line))
+                .flatten();
+            let Some(own) = own else {
+                named.push_str(line);
+                continue;
+            };
+            if seen.insert(canonical_anchor(own)) {
+                named.push_str(line);
+                last = Some(own.to_string());
+            } else {
+                let id = fresh_block_id(&node.id, &mut taken);
+                seen.insert(canonical_anchor(&id));
+                let body = line.trim_end();
+                named.push_str(&body[..body.len() - own.len()]);
+                named.push_str(&id);
+                named.push_str(&line[body.len()..]);
+                last = Some(id);
+            }
+        }
+        let card = Card {
+            text: closed(&named),
+            written: last.is_some(),
+            id: last,
+        };
+        out.insert(node.id.as_str(), card);
+    }
+    (out, taken)
+}
+
+/// Se `line` chiude il suo blocco: solo lì un `^id` in coda è un id.
+fn ends_block(line: &str, next: Option<&str>) -> bool {
+    line.trim_start().starts_with('#')
+        || next.is_none_or(|next| next.trim().is_empty() || is_list_item(next))
 }
 
 /// Dove porta un filo.
@@ -201,8 +257,7 @@ fn wire_target<'a>(
     host: &dyn HostApi,
     to: &'a CanvasNode,
     chosen: &HashSet<String>,
-    existing: &str,
-    block_ids: &mut HashMap<&'a str, String>,
+    cards: &mut HashMap<&'a str, Card>,
     taken: &mut HashSet<String>,
 ) -> Result<Option<WireTarget>, PluginError> {
     let here = |heading, block| {
@@ -218,10 +273,15 @@ fn wire_target<'a>(
             if to.text.as_deref().unwrap_or("").trim().is_empty() {
                 return Ok(None);
             }
-            let id = block_ids
-                .entry(to.id.as_str())
-                .or_insert_with(|| fresh_block_id(&to.id, existing, taken));
-            Some(here(None, Some(id.clone())))
+            let Some(card) = cards.get_mut(to.id.as_str()) else {
+                return Ok(None);
+            };
+            let id = match &card.id {
+                Some(id) => id.clone(),
+                None => fresh_block_id(&to.id, taken),
+            };
+            card.id = Some(id.clone());
+            Some(here(None, Some(id)))
         }
         CanvasNodeType::File => match to.file.as_deref() {
             Some(file) if !file.is_empty() => {
@@ -256,12 +316,7 @@ fn wire_link(
         label,
         embed: false,
     };
-    // Un errore qui è di questo link; un formato senza link è di tutta la nota.
-    let write = |link: &LinkInsert| match host.format_link(doc, link) {
-        Ok(None) => Err(crate::formats::unsupported(doc)),
-        Ok(written) => Ok(written),
-        Err(_) => Ok(None),
-    };
+    let write = |link: &LinkInsert| written_link(doc, host.format_link(doc, link));
     if let Some(written) = write(&link)? {
         return Ok(Some(written));
     }
@@ -272,6 +327,20 @@ fn wire_link(
     })
 }
 
+/// La risposta del formato a un link. Un link che non sa scrivere è solo suo;
+/// un formato senza link, un permesso che manca o un'operazione fermata sono di
+/// tutta la nota.
+fn written_link(
+    doc: &DocId,
+    answer: Result<Option<String>, PluginError>,
+) -> Result<Option<String>, PluginError> {
+    match answer {
+        Ok(None) => Err(crate::formats::unsupported(doc)),
+        Err(PluginError::Internal(_)) => Ok(None),
+        answer => answer,
+    }
+}
+
 /// Un riferimento con l'etichetta del filo accanto, fra parentesi.
 fn beside(written: String, label: Option<String>) -> String {
     match label {
@@ -280,23 +349,20 @@ fn beside(written: String, label: Option<String>) -> String {
     }
 }
 
-/// Il testo di una scheda come blocco della nota: col suo id, se ne ha uno, e
-/// coi recinti chiusi.
-fn card_text(node: &CanvasNode, block_ids: &HashMap<&str, String>) -> String {
-    let text = closed(node.text.as_deref().unwrap_or("").trim_end());
-    let Some(id) = block_ids.get(node.id.as_str()) else {
-        return text;
-    };
-    match written_block_id(&text) {
-        Some(own) if own == id => text,
-        Some(own) => format!("{}{id}", &text[..text.len() - own.len()]),
-        None => with_block_id(&text, id),
+/// Il testo di una scheda come blocco della nota: col suo id, se ne ha uno.
+fn card_text(card: &Card) -> String {
+    match &card.id {
+        Some(id) if !card.written => with_block_id(&card.text, id),
+        _ => card.text.clone(),
     }
 }
 
-/// Il testo col recinto di codice in fondo chiuso, se la scheda lo lasciava
-/// aperto: in una nota prenderebbe tutti i blocchi dopo.
-fn closed(text: &str) -> String {
+/// Il segno di un recinto di codice e la sua lunghezza.
+type Fence = (char, usize);
+
+/// Le righe del testo, a capo compreso, ciascuna con «è di un recinto di
+/// codice», e il recinto che in fondo resta aperto.
+fn fenced_lines(text: &str) -> (Vec<(&str, bool)>, Option<Fence>) {
     // Il segno e la lunghezza di un recinto a inizio riga, e ciò che lo segue.
     fn fence(line: &str) -> Option<(char, usize, &str)> {
         let body = line.trim_start_matches(' ');
@@ -305,11 +371,14 @@ fn closed(text: &str) -> String {
         let run = body.len() - rest.len();
         (line.len() - body.len() <= 3 && run >= 3).then_some((mark, run, rest))
     }
-    let mut open: Option<(char, usize)> = None;
-    for line in text.lines() {
+    let mut open: Option<Fence> = None;
+    let mut lines = Vec::new();
+    for line in text.split_inclusive('\n') {
+        let mut code = open.is_some();
         match (open, fence(line)) {
             (None, Some((mark, run, rest))) if mark == '~' || !rest.contains('`') => {
                 open = Some((mark, run));
+                code = true;
             }
             (Some((mark, run)), Some((other, length, rest)))
                 if other == mark && length >= run && rest.trim().is_empty() =>
@@ -318,8 +387,15 @@ fn closed(text: &str) -> String {
             }
             _ => {}
         }
+        lines.push((line, code));
     }
-    match open {
+    (lines, open)
+}
+
+/// Il testo col recinto di codice in fondo chiuso, se la scheda lo lasciava
+/// aperto: in una nota prenderebbe tutti i blocchi dopo.
+fn closed(text: &str) -> String {
+    match fenced_lines(text).1 {
         Some((mark, run)) => format!("{text}\n{}", mark.to_string().repeat(run)),
         None => text.to_string(),
     }
@@ -364,16 +440,14 @@ fn is_list_item(line: &str) -> bool {
 fn written_block_id(text: &str) -> Option<&str> {
     let last = text.trim_end().lines().last()?;
     let (before, id) = last.rsplit_once('^')?;
-    let valid = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    (valid && (before.is_empty() || before.ends_with(char::is_whitespace))).then_some(id)
+    (valid_anchor(id) && (before.is_empty() || before.ends_with(char::is_whitespace))).then_some(id)
 }
 
 /// Un id di blocco nuovo per la scheda `card`: i primi sei caratteri del suo id
 /// che vanno bene in un `^id`, o, se non bastano o sono presi, uno che nasce
-/// dall'id. Sempre lo stesso per la stessa scheda. Preso vuol dire scritto
-/// così fra le schede o nella nota d'arrivo (`existing`), come per l'id di
-/// «Sposta in…» (`commands/move_block.rs`): il confronto è esatto.
-fn fresh_block_id(card: &str, existing: &str, taken: &mut HashSet<String>) -> String {
+/// dall'id. Sempre lo stesso per la stessa scheda. Preso vuol dire uguale,
+/// maiuscole a parte, a un id delle schede o della nota d'arrivo.
+fn fresh_block_id(card: &str, taken: &mut HashSet<String>) -> String {
     let clean: String = card
         .chars()
         .filter(char::is_ascii_alphanumeric)
@@ -381,15 +455,12 @@ fn fresh_block_id(card: &str, existing: &str, taken: &mut HashSet<String>) -> St
         .collect();
     let mut candidate = clean;
     let mut round: u64 = 0;
-    while candidate.len() < 4
-        || taken.contains(&candidate)
-        || existing.contains(&format!("^{candidate}"))
-    {
+    while candidate.len() < 4 || taken.contains(&canonical_anchor(&candidate)) {
         let hash = Fnv1a::hash(format!("{card}\u{0}{round}").as_bytes());
         candidate = format!("{:06x}", hash & 0xff_ffff);
         round += 1;
     }
-    taken.insert(candidate.clone());
+    taken.insert(canonical_anchor(&candidate));
     candidate
 }
 
@@ -470,9 +541,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn solo_un_link_che_non_si_scrive_si_perde_da_solo() {
+        let doc = DocId::new("Diario.md");
+        let answer = |error: PluginError| written_link(&doc, Err(error));
+        assert_eq!(answer(PluginError::Internal("no".into())), Ok(None));
+        for whole in [
+            PluginError::Cancelled("fermata".into()),
+            PluginError::PermissionDenied("no".into()),
+        ] {
+            assert_eq!(answer(whole.clone()), Err(whole));
+        }
+        assert!(written_link(&doc, Ok(None)).is_err());
+    }
+
+    #[test]
     fn l_id_di_blocco_scritto_si_riconosce() {
         assert_eq!(written_block_id("Testo ^abc-1"), Some("abc-1"));
         assert_eq!(written_block_id("- a\n- b\n\n^xyz"), Some("xyz"));
+        assert_eq!(written_block_id("Testo ^mio_1"), Some("mio_1"));
+        assert_eq!(written_block_id("Testo ^città"), Some("città"));
         assert_eq!(written_block_id("2^3"), None);
         assert_eq!(written_block_id("Testo"), None);
     }
@@ -480,12 +567,13 @@ mod tests {
     #[test]
     fn un_id_nuovo_nasce_dalla_scheda_e_non_ripete() {
         let mut taken = HashSet::new();
-        assert_eq!(fresh_block_id("6f1d2a9c0b7e", "", &mut taken), "6f1d2a");
-        let again = fresh_block_id("6f1d2a00", "", &mut taken);
+        assert_eq!(fresh_block_id("6f1d2a9c0b7e", &mut taken), "6f1d2a");
+        let again = fresh_block_id("6f1d2a00", &mut taken);
         assert_ne!(again, "6f1d2a");
         assert_eq!(again.len(), 6);
-        assert_eq!(fresh_block_id("a", "", &mut HashSet::new()).len(), 6);
-        let taken_in_note = fresh_block_id("abcdef12", "Testo ^abcdef\n", &mut HashSet::new());
+        assert_eq!(fresh_block_id("a", &mut HashSet::new()).len(), 6);
+        let (_, mut taken) = own_ids(&[], "Testo ^ABCdef\n");
+        let taken_in_note = fresh_block_id("abcdef12", &mut taken);
         assert_ne!(taken_in_note, "abcdef", "un id della nota d'arrivo è preso");
     }
 

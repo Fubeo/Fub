@@ -255,9 +255,10 @@ nuova fuori dalle radici è rifiutata senza dire se il suo nome è già preso.
 
 `fub_invoke` giudica un comando dal suo piano, che nomina ogni documento che
 il comando tocca: anche le sorgenti che `note.merge` mette nel cestino e le
-note di cui uno spostamento riscrive i link. `vault.export` non cambia il
-vault ma scrive una cartella nuova altrove sul disco: si esegue soltanto con
-tutto il vault fra le radici di scrittura.
+note di cui uno spostamento riscrive i link. `mount.add`, `vault.export`,
+`vault.snapshot.create` e `vault.snapshot.apply` lavorano su cartelle altrove
+sul disco: si chiamano soltanto con tutto il vault fra le radici di scrittura,
+anche in prova, perché già la prova direbbe che cosa c'è in quel percorso.
 
 Una connessione lavora soltanto nel suo vault, anche quando l'app ne tiene
 aperti altri. `uri.apply` e `capture.apply` possono nominarne uno (il `vault`

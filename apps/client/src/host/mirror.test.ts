@@ -1018,10 +1018,9 @@ const APP_RECORD_KEYS: Record<string, string[]> = {
     skin: true,
     assets: true,
   }),
-  // La chiave resta il nome del tipo RUST (`fub_host::VaultEntry`), che è
-  // ciò che la fixture gemella scrive; di qua si chiama `KnownVault` perché
-  // l'anagrafe del §14.1 porta lo stesso nome dal contratto (vedi
-  // `contract.ts`).
+  // La chiave è il nome del tipo RUST (`fub_host::VaultEntry`), come nella
+  // fixture gemella; di qua si chiama `KnownVault` perché l'anagrafe del §14.1
+  // porta lo stesso nome dal contratto (vedi `contract.ts`).
   VaultEntry: keysOf<KnownVault>({
     root: true,
     name: true,
@@ -1029,6 +1028,7 @@ const APP_RECORD_KEYS: Record<string, string[]> = {
     favorite: true,
     last_opened: true,
     keys_seen: true,
+    keys_seen_profiles: true,
   }),
   DemoOpened: keysOf<DemoOpened>({ root: true, previous: true }),
   DemoClosed: keysOf<DemoClosed>({ errors: true, current: true }),

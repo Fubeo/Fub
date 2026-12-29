@@ -115,7 +115,8 @@ export interface ColorPickerOptions {
   piacere?: { readonly label: string; readonly expanded: boolean; readonly onToggle?: (expanded: boolean) => void };
   /// Opacità 0–100 % trascinabile/scrivibile con anteprima su scacchiera (Piano 8 T16).
   /// `onChange` segue il trascinamento, `onCommit` arriva una volta a gesto finito.
-  opacita?: { readonly label: string; readonly value: number; readonly onChange: (pct: number) => void; readonly onCommit?: (pct: number) => void };
+  /// `min` è il minimo che il valore può avere, 0 se manca.
+  opacita?: { readonly label: string; readonly value: number; readonly min?: number; readonly onChange: (pct: number) => void; readonly onCommit?: (pct: number) => void };
   /// Avviso contrasto basso sulla carta (< 3:1; Piano 8 T16).
   avvisoContrasto?: { readonly paperHex: string; readonly message: (ratio: string) => string; readonly active?: boolean };
   /// Nota sulla carta di notte (Piano 8 T16).
@@ -521,7 +522,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
 
   let opacityInput: HTMLInputElement | null = null;
   let opacityFill: HTMLElement | null = null;
-  let opacityPct = options.opacita ? Math.round(Math.max(0, Math.min(100, options.opacita.value))) : 100;
+  let opacityPct = options.opacita ? Math.round(Math.max(options.opacita.min ?? 0, Math.min(100, options.opacita.value))) : 100;
   if (free && options.opacita) {
     const opOpts = options.opacita;
     const opRow = document.createElement("div");
@@ -547,7 +548,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     prev.append(fill);
 
     const applyOpacity = (nextRaw: number) => {
-      opacityPct = Math.round(Math.max(0, Math.min(100, nextRaw)));
+      opacityPct = Math.round(Math.max(opOpts.min ?? 0, Math.min(100, nextRaw)));
       opIn.value = String(opacityPct);
       fill.style.opacity = String(opacityPct / 100);
       opOpts.onChange(opacityPct);

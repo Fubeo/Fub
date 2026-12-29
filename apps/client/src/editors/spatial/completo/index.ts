@@ -250,6 +250,9 @@ export interface OpzioniTastiCompleto extends AzioniEsito {
   readonly attivo?: () => boolean;
   /// Sceglie lo strumento del motore `id`, come la colonna (`sceltaMotore`): un tasto di strumento lo usa.
   readonly strumento?: (id: string) => void;
+  /// Lascia lo strumento che disegna per la Selezione, quando qualcosa è entrato
+  /// nel disegno (`backToSelect` degli appunti di Fub).
+  readonly tornaAScegliere?: () => void;
   readonly selezione: () => readonly string[];
   readonly anteprima: (anteprima: DrawingPreview | null) => void;
   readonly stato: () => { readonly vuoleTesto: boolean; readonly componendo: boolean };
@@ -971,6 +974,14 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       vita: ctx.life,
       selezione: dipendenze.selezione,
       applica: (esito, etichetta) => applicaEsito(esito, etichetta, dipendenze),
+      applicaEntrato: (esito, etichetta) =>
+        applicaEsito(esito, etichetta, {
+          ...dipendenze,
+          seleziona: (ids) => {
+            if (esito.refused === null) opzioni.tasti?.tornaAScegliere?.();
+            dipendenze.seleziona(ids);
+          },
+        }),
       annuncia: dipendenze.annuncia,
     });
     dipendenze.appunti = appunti;

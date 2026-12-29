@@ -16,7 +16,7 @@ import { settings, vaultEntries, vaultFolders, WITHOUT_PAGE } from "../host/quer
 import { importDropped, type Dropped, type ImportOutcome } from "../ui/vault-transfer";
 import { COMMANDS, type CommandOutcome, type Undo } from "../host/contract";
 import { emit, openVaultRoot, setCommandSpecs, state, vaultArg, vaultVisit } from "./store";
-import { folderForNote } from "../rules/mirrored";
+import { folderForNote, trimmed } from "../rules/mirrored";
 import { notify } from "../ui/notify";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
@@ -87,9 +87,9 @@ export async function folderOfNote(doc: string): Promise<string | undefined> {
   const declared = (await settings().catch(() => []))
     .find((item) => item.spec.key === "files.new-note-folder")?.value;
   if (typeof declared !== "string") return undefined;
-  const trimmed = declared.trim();
-  if (trimmed !== "." && !trimmed.startsWith("./")) return undefined;
-  return folderForNote(trimmed, doc);
+  const written = trimmed(declared);
+  if (written !== "." && !written.startsWith("./")) return undefined;
+  return folderForNote(written, doc);
 }
 
 /// Un id relativo alla radice del vault: niente barra iniziale, niente

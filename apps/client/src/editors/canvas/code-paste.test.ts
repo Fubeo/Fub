@@ -163,6 +163,15 @@ describe("code-paste", () => {
     });
   });
 
+  it("incollare due volte un tratto di una scheda con lo stesso seme gli dà due id diversi", () => {
+    const ops = [{ op: "add_strokes", layer: { node: "a" }, strokes: [stroke("s-a", { kind: "card", width: 240, height: 160 })] }];
+    const once = withCore(SOURCE, (_, doc) => written(SOURCE, asCopies(doc, ops, 7n)));
+    withCore(once, (core, doc) => {
+      const again = asCopies(doc, ops, 7n);
+      expect(core.check(again as never, 7n)).toMatchObject({ ok: true });
+    });
+  });
+
   it("i riferimenti di un'operazione seguono la copia, i lati di `sides` no", () => {
     withCore(SOURCE, (_, doc) => {
       const copies = asCopies(doc, [

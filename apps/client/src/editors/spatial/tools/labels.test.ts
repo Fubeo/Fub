@@ -41,6 +41,15 @@ function matrixOf(opened: Opened, id: string): readonly number[] {
 /// Le righe del testo `id`.
 const linesOf = (opened: Opened, id: string): string[] => textRich(node(opened, id))!.lines.map((line) => line.spans.map((span) => span.text).join(""));
 
+describe("un'etichetta con parti che hanno un id", () => {
+  it("va a capo di nuovo quando la forma si stringe", () => {
+    const label = LABEL("parole che stanno su una riga sola").replace('<tspan x="0"', '<title id="ttitle00">Nota</title><tspan id="tline000" x="0"');
+    const opened = sheet(`<g id="g">${RECT}${label}</g>`);
+    applied(opened, { op: "set", id: "r", attrs: { width: "80" } });
+    expect(linesOf(opened, "t").length).toBeGreaterThan(1);
+  });
+});
+
 describe("dove sta l'etichetta", () => {
   it("il riquadro gira con la forma e non si specchia", () => {
     const opened = open(doc(`${LAYER}${RECT}</g>`));

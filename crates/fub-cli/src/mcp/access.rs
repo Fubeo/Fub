@@ -21,6 +21,17 @@ use fub_abi::{CommandEffect, DocId};
 
 use crate::commands::Failure;
 
+/// I comandi che guardano o scrivono cartelle fuori dal vault, scelte da chi
+/// chiama. Anche la loro prova risponde secondo ciò che c'è sul disco (la
+/// cartella esiste, il percorso è libero, quante voci ha uno snapshot): si
+/// giudicano prima di partire, in prova e con `apply`.
+const REACHES_OUTSIDE: [&str; 4] = [
+    "mount.add",
+    "vault.export",
+    "vault.snapshot.apply",
+    "vault.snapshot.create",
+];
+
 /// Quale parte del vault: tutto, o le cartelle elencate (vuoto = niente).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -206,9 +217,13 @@ impl Access {
         })
     }
 
-    /// Un comando che scrive sul disco fuori dal vault, dove nessuna radice lo
-    /// giudica: si esegue soltanto se si scrive dappertutto.
+    /// Un comando di [`REACHES_OUTSIDE`] lavora sul disco fuori dal vault, dove
+    /// nessuna radice lo giudica: si chiama, anche in prova, soltanto se si
+    /// scrive dappertutto. Gli altri passano.
     pub fn check_outside(&self, what: &str) -> Result<(), Failure> {
+        if !REACHES_OUTSIDE.contains(&what) {
+            return Ok(());
+        }
         self.check_writer()?;
         if self.write.is_all() {
             return Ok(());
@@ -216,7 +231,7 @@ impl Access {
         Err(Failure::new(
             4,
             "denied",
-            format!("`{what}` scrive fuori dal vault: si esegue soltanto con tutto il vault fra le radici di scrittura"),
+            format!("`{what}` lavora su cartelle fuori dal vault: si chiama, anche in prova, soltanto con tutto il vault fra le radici di scrittura"),
         ))
     }
 

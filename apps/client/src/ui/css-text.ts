@@ -307,7 +307,7 @@ export function outsideParentheses(compound: string): string {
 /// parentesi (`own`). Quello di un commento, di una stringa, di un attributo o
 /// di un escape è un carattere qualsiasi.
 export function nestingSelector(text: string): "own" | "inside" | null {
-  const plain = text.replace(/\/\*[\s\S]*?\*\/|\\[\s\S]|\[(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\]"'])*\]/g, " ");
+  const plain = text.replace(/\/\*[\s\S]*?\*\/|\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\[(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\]"'])*\]/g, " ");
   if (!plain.includes("&")) return null;
   return outsideParentheses(plain).includes("&") ? "own" : "inside";
 }

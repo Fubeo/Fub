@@ -182,6 +182,8 @@ export interface WorkspaceChoice {
   readonly toolbar: readonly ToolId[];
 }
 
+/// Chi segue lo spazio di lavoro (`watchWorkspace`).
+const workspaceWatchers = new Set<(choice: WorkspaceChoice) => void>();
 let lastWorkspace: WorkspaceChoice = { space: "full", workspace: "full", saved: [], savedRaw: [], toolbar: [] };
 /// Lo spazio e la colonna che il disco ha di sicuro: ci si torna quando una
 /// scrittura non riesce.
@@ -256,14 +258,23 @@ export function watchWorkspace(apply: (choice: WorkspaceChoice) => void): () => 
         if (!stopped && ticket === generation) apply(choice);
       });
   };
+  workspaceWatchers.add(apply);
   const stop = onEvent("setting_changed", (event) => {
     if (event.key === WORKSPACE_KEY || event.key === TOOLBAR_KEY || event.key === SAVED_WORKSPACES_KEY) read();
   });
   read();
   return () => {
     stopped = true;
+    workspaceWatchers.delete(apply);
     stop();
   };
+}
+
+/// Rimette ciò che era scritto, dopo una scrittura che non è riuscita: nessun cambio
+/// lo direbbe alle superfici aperte, che mostrano già la scelta nuova.
+function workspaceBack(written: Partial<WorkspaceChoice>): void {
+  lastWorkspace = { ...lastWorkspace, ...written };
+  for (const watcher of [...workspaceWatchers]) watcher(lastWorkspace);
 }
 
 /// Scrive lo spazio `space` (un id: `full`, `simple`, un preset o uno salvato),
@@ -279,7 +290,7 @@ export function saveWorkspace(space: string): void {
       writtenWorkspace = { ...writtenWorkspace, space, workspace };
     })
     .catch((error: unknown) => {
-      if (ticket === workspaceSaves) lastWorkspace = { ...lastWorkspace, space: writtenWorkspace.space, workspace: writtenWorkspace.workspace };
+      if (ticket === workspaceSaves) workspaceBack({ space: writtenWorkspace.space, workspace: writtenWorkspace.workspace });
       notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto");
     });
 }
@@ -312,7 +323,7 @@ export function saveToolbar(toolbar: readonly ToolId[]): void {
       writtenWorkspace = { ...writtenWorkspace, toolbar };
     })
     .catch((error: unknown) => {
-      if (ticket === toolbarSaves) lastWorkspace = { ...lastWorkspace, toolbar: writtenWorkspace.toolbar };
+      if (ticket === toolbarSaves) workspaceBack({ toolbar: writtenWorkspace.toolbar });
       notify(t("vector.workspace.save_failed", { reason: errorText(error) }), "guasto");
     });
 }

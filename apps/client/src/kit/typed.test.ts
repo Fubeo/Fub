@@ -66,4 +66,20 @@ describe("un campo in cui si è scritto", () => {
     field.remove();
     expect(holds()).toBe(false);
   });
+
+  it("anche dopo un ridisegno, la riga tolta non passa niente alla riga dopo", () => {
+    const row = (value: string): HTMLInputElement => {
+      const input = document.createElement("input");
+      input.name = "nome";
+      input.value = value;
+      return input;
+    };
+    root.append(row("riga dopo"));
+    type("bozza");
+    const again = row("bozza");
+    root.replaceChildren(again, row("riga dopo"));
+    expect(holds()).toBe(true);
+    again.remove();
+    expect(holds()).toBe(false);
+  });
 });

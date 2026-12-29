@@ -124,9 +124,10 @@ impl SearchIndex {
         if !self.dirty.load(Ordering::Acquire) {
             return Ok(());
         }
-        // Chiuso: non c'è più niente da committare, e ciò che era in sospeso lo
-        // ha già committato `close`. Dirlo come errore sarebbe dire che
-        // qualcosa è andato storto, e non è andato storto niente.
+        // Senza writer non c'è niente in coda da committare: chiuso, l'ha già
+        // committato `close`; rotto, ciò che c'era sta in `refused`, e l'errore
+        // lo danno `flush` e `close` (vedi [`SearchIndex::reopen_writer`]). Chi
+        // cerca trova intanto ciò che è entrato con l'ultimo commit riuscito.
         let Some(writer) = guard.as_mut() else {
             return Ok(());
         };
@@ -173,8 +174,9 @@ impl SearchIndex {
     /// Un worker che non riesce a scrivere (disco pieno, permessi) muore e non
     /// torna: il writer che resta rifiuta ogni lotto, oppure lo accetta senza
     /// che nessuno lo scriva, e i commit dopo rispondono «fatto» a vuoto. Se
-    /// neanche ripartire riesce, il writer si lascia andare, e ciò che arriva
-    /// dopo si dichiara perduto invece di sembrare indicizzato.
+    /// neanche ripartire riesce, il writer si lascia andare: ciò che arriva
+    /// dopo si dichiara perduto invece di sembrare indicizzato, finché
+    /// [`SearchIndex::reopen_writer`] non ne riapre uno.
     pub(super) fn restart_writer(&self, guard: &mut Option<IndexWriter>) -> Vec<DocId> {
         let lost = {
             let mut pending = self.pending.lock().expect("mutex");
@@ -191,6 +193,24 @@ impl SearchIndex {
             }
         }
         lost
+    }
+
+    /// Riapre il writer lasciato andare da [`SearchIndex::restart_writer`], se
+    /// la cartella è tornata a prendere scritture. Chiuso l'indice, o con il
+    /// writer al suo posto, non fa niente.
+    pub(super) fn reopen_writer(&mut self) -> Result<(), PluginError> {
+        if self.closed {
+            return Ok(());
+        }
+        let mut guard = self.writer.lock().expect("mutex");
+        if guard.is_none() {
+            let writer = self
+                .index
+                .writer(WRITER_HEAP)
+                .map_err(|and| PluginError::Internal(reason(INDEX_COMMIT, and)))?;
+            *guard = Some(writer);
+        }
+        Ok(())
     }
 
     /// Legge le impronte dal manifest, ma solo se parla della stessa epoca
@@ -295,7 +315,14 @@ impl SearchIndex {
     /// rifiutato, la cancellazione venga ritentata. Azzera `manifest_at` perché
     /// il prossimo [`persist`](Self::persist) riscriva il manifest senza queste
     /// note.
+    ///
+    /// Un writer rotto si riapre prima, qui. Se non si riapre le note si
+    /// dimenticano lo stesso, ma i loro id restano in `refused`: la
+    /// cancellazione aspetta il passo in cui un writer c'è.
     pub(super) fn forget_refused(&mut self) {
+        if let Err(and) = self.reopen_writer() {
+            tracing::warn!("il writer della ricerca non si riapre: {and:?}");
+        }
         let raw_ids = std::mem::take(&mut *self.refused.lock().expect("mutex"));
         if raw_ids.is_empty() {
             return;
@@ -325,6 +352,9 @@ impl SearchIndex {
                     pending.touched.push(id);
                 }
                 self.dirty.store(true, Ordering::Release);
+            } else if !self.closed {
+                let waiting = deletes.into_iter().map(|(id, _)| id);
+                self.refused.lock().expect("mutex").extend(waiting);
             }
         }
         self.manifest_at = None;
@@ -785,21 +815,19 @@ impl SearchIndex {
             } else {
                 words
                     .iter()
-                    .map(|p| Term::from_field_text(field, p))
+                    .enumerate()
+                    .map(|(at, p)| (Term::from_field_text(field, p), at + 1 == words.len()))
                     .collect()
             };
             if terms.is_empty() {
                 continue;
             }
-            // L'ultimo termine è quello che si sta ancora scrivendo, e solo
-            // lui: `arch async` cerca `async` per intero e `arch` come
-            // prefisso, cioè quello che ha sotto le dita chi digita.
-            let last = terms.len() - 1;
             match text.mode {
                 // La frase: la sequenza esatta, in un campo alla volta. Con un
                 // termine solo non c'è nessuna sequenza da rispettare, e
                 // `PhraseQuery` va in panico: è un termine.
                 TextMode::Phrase => {
+                    let terms: Vec<Term> = terms.into_iter().map(|(term, _)| term).collect();
                     let q: Box<dyn Query> = match (terms.len(), text.partial_last_term) {
                         (1, false) => Box::new(TermQuery::new(
                             terms[0].clone(),
@@ -821,18 +849,21 @@ impl SearchIndex {
                 // I termini: ognuno deve comparire (in qualche campo), che è
                 // ciò che si aspetta chi digita due parole.
                 TextMode::Terms => {
-                    for (at, term) in terms.into_iter().enumerate() {
+                    for (at, (term, last)) in terms.into_iter().enumerate() {
+                        // Si sta ancora scrivendo solo l'ultimo pezzo: `async
+                        // arch` cerca `async` per intero e `arch` come
+                        // prefisso, cioè quello che ha sotto le dita chi digita.
+                        let partial = last && text.partial_last_term;
                         // I tag sono chiavi, non parole: restano esatti.
                         let similar = match &near {
                             Some(searcher)
                                 if field != self.fields.tags && at < prose::MAX_FUZZY_WORDS =>
                             {
-                                let partial = at == last && text.partial_last_term;
                                 prose::near(searcher, field, &words[at], partial)?
                             }
                             _ => None,
                         };
-                        let q: Box<dyn Query> = if at == last && text.partial_last_term {
+                        let q: Box<dyn Query> = if partial {
                             prefix_query(&term)
                         } else {
                             Box::new(TermQuery::new(term, IndexRecordOption::WithFreqs))
@@ -954,28 +985,32 @@ impl SearchIndex {
     /// della stessa query, se se ne cercano: il termine alla posizione `n` è
     /// un'alternativa alla parola `n`, e un pezzo che la prosa spezza
     /// (`area/lavoro`) si ripete per ognuna delle sue parole.
+    ///
+    /// Ogni termine dice se viene dall'ultimo pezzo: mentre si scrive è a metà
+    /// in ogni sua copia, non solo nell'ultima. Un pezzo di soli `#` non è un
+    /// tag.
     fn tag_alternatives(
         &self,
         text: &TextQuery,
         words: Option<&Vec<String>>,
-    ) -> Result<Vec<Term>, PluginError> {
+    ) -> Result<Vec<(Term, bool)>, PluginError> {
         let term = |piece: &str| {
-            Term::from_field_text(
-                self.fields.tags,
-                &canonical_tag(piece.trim().trim_start_matches('#')),
-            )
+            let name = canonical_tag(piece.trim().trim_start_matches('#'));
+            Term::from_field_text(self.fields.tags, if name.is_empty() { "#" } else { &name })
         };
         // Una query di soli segni non ha parole di prosa: resta un tag solo.
         if text.mode == TextMode::Phrase || words.is_some_and(Vec::is_empty) {
-            return Ok(vec![term(&text.text)]);
+            return Ok(vec![(term(&text.text), true)]);
         }
         let mut terms = Vec::new();
-        for piece in text.text.split_whitespace() {
+        let mut pieces = text.text.split_whitespace().peekable();
+        while let Some(piece) = pieces.next() {
             let times = match words {
                 Some(_) => self.token_texts(piece)?.len(),
                 None => 1,
             };
-            terms.extend(std::iter::repeat_n(term(piece), times));
+            let last = pieces.peek().is_none();
+            terms.extend(std::iter::repeat_n((term(piece), last), times));
         }
         // La prosa che spezzasse il testo intero diversamente dai suoi pezzi
         // non deve allungare la query di parole che non ha.
