@@ -1202,7 +1202,7 @@ fn verified_asset(path: &str, bytes: &[u8]) -> bool {
             !css.contains('\\')
                 && !css
                     .chars()
-                    .any(|c| c.is_control() && c != '\n' && c != '\t')
+                    .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
                 && !lower.contains("@import")
                 && !lower.contains("url(")
                 && !lower.contains("expression(")
@@ -1372,6 +1372,10 @@ mod tests {
     #[test]
     fn asset_preflight_rejects_remote_css_and_scans_binary_private_bytes() {
         assert!(verified_asset("theme.css", b"body{color:#333}"));
+        assert!(verified_asset(
+            "theme.css",
+            b"p {\r\n\tcolor: red;\r\n}\r\n"
+        ));
         assert!(!verified_asset(
             "theme.css",
             b"body{background:url(https://tracker.test/x)}"

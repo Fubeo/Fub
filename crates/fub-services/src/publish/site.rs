@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::guard::{assert_no_leakage_bytes, sha256_hex};
+use super::leftovers::{clear_leftovers, discard, discard_uncommitted};
 use super::manifest::{
     check_publish_path, check_site_id, validate_manifest_for_commit, AssetBody, CommitRequest,
     ManifestError, PublishManifest, StatusResponse,
@@ -487,13 +488,14 @@ pub fn commit_site(
 
     let dir = site_dir(data_dir, &manifest.site_id);
     clear_leftovers(&dir);
-    if let Err(error) = stage_version(&dir, next_version, &surfaces, manifest) {
-        clear_leftovers(&dir);
-        return Err(error);
-    }
+    let give_up = |error| {
+        discard_uncommitted(data_dir, &manifest.site_id, next_version);
+        error
+    };
+    stage_version(&dir, next_version, &surfaces, manifest).map_err(give_up)?;
 
     // Record update: redirects from prior URLs, epoch bump.
-    let mut record = load_record(data_dir, &manifest.site_id)?;
+    let mut record = load_record(data_dir, &manifest.site_id).map_err(give_up)?;
 
     if !record.versions.contains(&next_version) {
         record.versions.push(next_version);
@@ -522,13 +524,13 @@ pub fn commit_site(
     let previous = record.live_version;
     if let Err(error) = replace_live(&dir, next_version) {
         restore_live(&dir, previous)?;
-        return Err(error);
+        return Err(give_up(error));
     }
     record.live_version = Some(next_version);
     record.cache_epoch = record.cache_epoch.saturating_add(1);
     if let Err(error) = save_record(data_dir, &record) {
         restore_live(&dir, previous)?;
-        return Err(error);
+        return Err(give_up(error));
     }
     let _ = discard_legacy_backup(&dir); // Reconciliation can retry cleanup.
     Ok((record, next_version))
@@ -568,30 +570,6 @@ fn stage_version(
     fs::rename(&staging_tmp, &bundle).map_err(SiteError::Io)?;
     sync_dir(&dir.join("bundles"))?;
     Ok(())
-}
-
-/// Names of the trees and links still being written; the suffix is unique.
-const IN_PROGRESS: [&str; 4] = ["staging.", "snapshot.", "bundle.", ".live-link-"];
-
-/// Remove what an interrupted or failed write left behind: each one holds a
-/// whole copy of the site. The caller holds the site lock, so none is in use; one that cannot be removed is retried by the next publish.
-fn clear_leftovers(dir: &Path) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if !IN_PROGRESS.iter().any(|prefix| name.starts_with(prefix)) {
-            continue;
-        }
-        let path = entry.path();
-        let _ = match fs::symlink_metadata(&path) {
-            Ok(meta) if meta.is_dir() => fs::remove_dir_all(&path),
-            Ok(meta) => remove_link(&path, &meta),
-            Err(error) => Err(error),
-        };
-    }
 }
 
 /// Manifest shas by path, built once: a lookup per body entry kept the
@@ -771,13 +749,19 @@ fn ensure_bundle(dir: &Path, version: u64) -> Result<(), SiteError> {
     }
     fs::create_dir_all(dir.join("bundles")).map_err(SiteError::Io)?;
     let temp = dir.join(format!("bundle.{}", unique_suffix()));
-    copy_tree(&snap, &temp)?;
-    let metadata = temp.join("manifest.json");
-    if metadata.exists() {
-        fs::remove_file(metadata).map_err(SiteError::Io)?;
+    let prepared = (|| {
+        copy_tree(&snap, &temp)?;
+        let metadata = temp.join("manifest.json");
+        if metadata.exists() {
+            fs::remove_file(metadata).map_err(SiteError::Io)?;
+        }
+        sync_tree(&temp)?;
+        fs::rename(&temp, bundle).map_err(SiteError::Io)
+    })();
+    if prepared.is_err() {
+        discard(&temp);
     }
-    sync_tree(&temp)?;
-    fs::rename(temp, bundle).map_err(SiteError::Io)?;
+    prepared?;
     sync_dir(&dir.join("bundles"))
 }
 
@@ -820,7 +804,7 @@ fn sync_tree(dir: &Path) -> Result<(), SiteError> {
 
 /// Toglie un collegamento senza seguirlo. Per Windows un link a una cartella
 /// è una cartella: `remove_file` lo rifiuta, si toglie con `remove_dir`.
-fn remove_link(link: &Path, meta: &fs::Metadata) -> std::io::Result<()> {
+pub(super) fn remove_link(link: &Path, meta: &fs::Metadata) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::fs::FileTypeExt;
@@ -866,11 +850,18 @@ fn replace_live(dir: &Path, version: u64) -> Result<(), SiteError> {
     let live = dir.join("live");
     let temp = dir.join(format!(".live-link-{}", unique_suffix()));
     link_bundle(&bundle_link_target(version), &temp).map_err(SiteError::Io)?;
-    if fs::symlink_metadata(&live).is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
-    {
-        fs::rename(&live, dir.join(".live-previous")).map_err(SiteError::Io)?;
+    let swapped = (|| {
+        if fs::symlink_metadata(&live)
+            .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
+        {
+            fs::rename(&live, dir.join(".live-previous"))?;
+        }
+        fs::rename(&temp, &live)
+    })();
+    if swapped.is_err() {
+        discard(&temp);
     }
-    fs::rename(&temp, &live).map_err(SiteError::Io)?;
+    swapped.map_err(SiteError::Io)?;
     sync_dir(dir)
 }
 
