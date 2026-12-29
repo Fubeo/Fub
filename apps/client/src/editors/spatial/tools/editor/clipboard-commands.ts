@@ -148,6 +148,8 @@ export interface Carried {
 export interface ClipboardCommandsContext {
   codec: ImageCodec | null;
   sizeText: (bytes: number) => string;
+  /// Lascia lo strumento che disegna per la Selezione. Vero se è cambiato.
+  backToSelect: () => boolean;
   viewBounds: () => Bounds;
   inSight: (p: Point) => boolean;
   placeImages: (pictures: readonly Placed[], at: Point | null) => void;
@@ -333,6 +335,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (drawing) ctx.tornaAllaSelezione();
     return other || drawing;
   };
+  ctx.backToSelect = backToSelect;
 
   /// Le immagini nel livello che riceve, una sopra l'altra con uno scarto.
   const placeImages = (pictures: readonly Placed[], at: Point | null): void => {

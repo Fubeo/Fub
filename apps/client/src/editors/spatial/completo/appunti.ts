@@ -62,6 +62,9 @@ export interface DipendenzeAppunti {
   readonly selezione: () => readonly string[];
   /// Mostra un esito del motore: la selezione, le operazioni in un passo, il messaggio.
   readonly applica: (esito: DrawingOutcome, etichetta: string) => void;
+  /// Come `applica`, per ciò che è appena entrato: si sceglie e si muove con la
+  /// Selezione, anche se era preso uno strumento che disegna.
+  readonly applicaEntrato: (esito: DrawingOutcome, etichetta: string) => void;
   readonly annuncia: (testo: string) => void;
 }
 
@@ -141,7 +144,7 @@ function problemaSvg(testo: string): DrawKey | null {
 /// chiama dove fa copia, taglia e incolla, mentre il Completo è aperto
 /// (`tools/clipboard.ts`); `esegui.ts` li chiama per il menu e la tavolozza.
 export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompleto {
-  const { motore, vita, applica, annuncia } = dipendenze;
+  const { motore, vita, applica, applicaEntrato, annuncia } = dipendenze;
   /// L'SVG che gli appunti del motore e quelli di sistema hanno in comune; `null`
   /// se non c'è niente di sicuro.
   let impronta: string | null = null;
@@ -278,7 +281,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     const esito = await fai(`disegno.${comando}`, { swatchConflict: scelta });
     if (vita.closed || esito === null) return true;
     if (esito.refused === "empty") return false;
-    applica(esito, etichetta);
+    applicaEntrato(esito, etichetta);
     return true;
   }
 

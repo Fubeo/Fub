@@ -60,12 +60,15 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
   /// La lettura in corso, che un altro giro non ripete.
   let legge = false;
 
-  /// Rilegge la lista dal motore, la porta nello stato e rifà il corpo.
-  const rileggi = async (): Promise<void> => {
+  /// Rilegge la lista dal motore, la porta nello stato e rifà il corpo; `letta` parte
+  /// a lettura finita, prima che il corpo si rifaccia.
+  const rileggi = async (letta?: () => void): Promise<void> => {
     const mia = ++letture;
     legge = true;
     const esito = await porta.elenco().catch((): EsitoTemi => ({ kind: "assente" }));
-    if (vita.closed || mia !== letture) return;
+    if (vita.closed) return;
+    letta?.();
+    if (mia !== letture) return;
     legge = false;
     stato.assente = esito.kind === "assente";
     if (esito.kind === "pronti") {
@@ -82,8 +85,10 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
     const esito = await richiesta().catch((): EsitoTema => ({ kind: "assente" }));
     if (vita.closed) return;
     stato.messaggio = esito.kind === "fatto" ? fatto(esito.nome) : frase(esito);
-    stato.occupato = false;
-    await rileggi();
+    // Occupato fino alla lista nuova: quella di adesso non ha ancora ciò che è cambiato.
+    await rileggi(() => {
+      stato.occupato = false;
+    });
   };
 
   /// Perché un salvataggio o una rimozione non è riuscito.
@@ -107,13 +112,16 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
         giro = openLifetime();
         corpo.replaceChildren();
         corpo.setAttribute("aria-label", t("draw.temi.aria"));
-        if (stato.temi === null) {
-          corpo.append(testo(t(stato.assente ? "draw.temi.assente" : "draw.temi.caricamento")));
-          if (stato.assente) corpo.append(textButton({ label: t("draw.resources.retry"), onPress: riprova, lifetime: giro }));
-          return;
+        if (stato.assente) {
+          corpo.append(testo(t("draw.temi.assente")));
+          corpo.append(textButton({ label: t("draw.resources.retry"), onPress: riprova, lifetime: giro }));
+        } else if (stato.temi === null) {
+          corpo.append(testo(t("draw.temi.caricamento")));
         }
+        if (stato.temi === null) return;
         if (stato.temi.length === 0) {
-          corpo.append(testo(t("draw.temi.vuoto")));
+          // Senza risposta non si sa se è vuota.
+          if (!stato.assente) corpo.append(testo(t("draw.temi.vuoto")));
         } else {
           const lista = document.createElement("div");
           lista.setAttribute("role", "list");
@@ -211,7 +219,7 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
           },
           lifetime: giro,
         });
-        togli.disabled = stato.occupato || stato.scelto === null || stato.temi.length === 0;
+        togli.disabled = stato.occupato || !stato.temi.some((tema) => tema.nome === stato.scelto);
         corpo.append(togli);
 
         if (stato.messaggio !== null) {
@@ -228,7 +236,8 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
       };
       mostra = costruisci;
       costruisci();
-      if (stato.temi === null && !legge) void rileggi();
+      // Una lettura non riuscita la rifà Riprova, non ogni cambio di selezione.
+      if (stato.temi === null && !stato.assente && !legge) void rileggi();
       return undefined;
     },
   };

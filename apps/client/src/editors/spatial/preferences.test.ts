@@ -777,6 +777,27 @@ describe("una scelta che non si salva, o fatta prima di leggere, non cancella ci
     expect(currentWorkspace()).toMatchObject({ space: "full", workspace: "full", toolbar: ["pen"] });
   });
 
+  it("lo spazio e la colonna non scritti tornano anche nei disegni aperti", async () => {
+    const host = createFakeHost({ settings: [drawEntry("draw.workspace", "full"), drawEntry("draw.toolbar", ["pen"])] });
+    const { saveToolbar, saveWorkspace, watchWorkspace } = await boot(host);
+    const seen = vi.fn();
+    const stop = watchWorkspace(seen);
+    const gone = vi.fn();
+    watchWorkspace(gone)();
+    await settle();
+    seen.mockClear();
+    host.module.api.setSetting = () => Promise.reject(new Error("disco pieno"));
+    saveWorkspace("simple");
+    await settle();
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ space: "full", workspace: "full" }));
+    seen.mockClear();
+    saveToolbar(["select"]);
+    await settle();
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ toolbar: ["pen"] }));
+    expect(gone).not.toHaveBeenCalled();
+    stop();
+  });
+
   it("gli spazi salvati dicono se la scrittura è riuscita", async () => {
     const host = createFakeHost({ settings: [drawEntry("draw.workspaces", [], false)] });
     const { currentWorkspace, saveSavedWorkspaces } = await boot(host);
@@ -832,5 +853,7 @@ describe("una scelta che non si salva, o fatta prima di leggere, non cancella ci
     expect(host.atGate("setViewState")).toHaveLength(writes);
     repair();
     expect(await readShapes()).toEqual({ radius: 7, sides: 5, points: 8 });
+    // La scelta rimasta indietro va anche nel file.
+    expect(await host.module.api.viewState(VIEWS.shapes)).toEqual({ radius: 7, sides: 5, points: 8 });
   });
 });
