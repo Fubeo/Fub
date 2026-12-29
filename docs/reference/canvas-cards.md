@@ -117,7 +117,7 @@ della tela, di serie `newNodeId()`) e `content_size` se si sa; con più file
   `editors/core/bootstrap.ts`: i byte dalla `ResourceTransport`, la misura
   da `decodeImage` o dall'immagine decodificata). Se la porta manca,
   fallisce o non risponde entro 3 s (`MEASURE_IMAGE_TIMEOUT_MS`), l'immagine
-  nasce 480×360. Si misurano quattro immagini alla volta;
+  nasce 480×360. Di un PDF la dà `pdfPages.sizes`. Quattro file alla volta;
 - oltre 12 file nasce anche il gruppo, con l'etichetta «{count} file»
   (`canvas.intake.group`). Il gruppo sta prima delle schede nel documento,
   cioè sotto di loro;

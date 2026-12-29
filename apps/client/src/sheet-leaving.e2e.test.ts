@@ -67,6 +67,24 @@ useShellHarness(box);
 
 beforeEach(() => { box.asked = 0; });
 
+describe("un percorso che nomina una cella", () => {
+  it("«Apri» e «Apri a lato» portano il foglio lì, senza avviso; una cella senza foglio lo dice", async () => {
+    const { book, controller, layout } = await shell();
+    const went = (): string[] => book.given.filter((asked) => asked.command.id === "selection.set").map((asked) => asked.command.params);
+    await controller.openPath(`/${DOC}#'Note'!B3`, NOTE);
+    await wait("il foglio va a B3", () => went().some((call) => call.includes("B3")));
+    layout.openIn(layout.layout.focus, NOTE);
+    await controller.synchronize();
+    await controller.openPathBeside(`/${DOC}#'Conti'!C4`, NOTE);
+    await wait("il foglio accanto va a C4", () => went().some((call) => call.includes("C4")));
+    const refused = t("document.reveal_unavailable", { doc: "conti" });
+    expect(notices()).not.toContain(refused);
+    await controller.openPathBeside(`/${DOC}#C5`, NOTE);
+    await turns();
+    expect(notices()).toContain(refused);
+  });
+});
+
 describe("chiudere la scheda di un foglio che sta ancora scrivendo", () => {
   it.each(["=1+2", "8"])("«%s» appena confermato: il file lo ha, e la scheda è già sparita", async (text) => {
     const { book, enter, closeTab, answer, written, sheet, viewports, sessions } = await shell();

@@ -472,7 +472,10 @@ export const cardsMethods = {
         return;
       }
       // Il doppio clic su «Apri» (UX-718) è già due clic suoi: la scheda non entra.
-      if (e.target instanceof Element && e.target.closest("[data-card-open]")) return;
+      if (e.target instanceof Element && e.target.closest("[data-card-open]")) {
+        this._armLostTyping(e.timeStamp);
+        return;
+      }
       // Dentro la scheda attiva il doppio clic è del contenuto (una parola);
       // in una nota che si legge comincia a scriverci (T41).
       // L'elemento sotto il gesto, per una scheda che scrive da lì (la cella
@@ -492,6 +495,9 @@ export const cardsMethods = {
       const takesGesture = entry.node.type === "file" || (kind !== null && DOUBLE_CLICK_ENTERS.has(kind));
       if (takesGesture) this._enterOrEdit(entry.node, from, { x: e.clientX, y: e.clientY });
       else this._beginCardEdit(entry.node, null, { x: e.clientX, y: e.clientY });
+      // Niente di aperto (la sola lettura, un file che manca): le lettere che
+      // seguono non diventano strumenti, come dopo un doppio clic su un filo.
+      if (this._editor === null && this._activeId === null && this._cardWait === null) this._armLostTyping(e.timeStamp);
     });
     return entry;
   },

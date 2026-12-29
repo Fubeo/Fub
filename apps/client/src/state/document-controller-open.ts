@@ -35,7 +35,7 @@ import { renderOnOpen } from "./craft-previews";
 import { t } from "../i18n/strings";
 import { type Lifetime } from "../ui/lifetime";
 import { panes, surfaceRegistry } from "./document-controller-state";
-import { cardEditors } from "./document-controller-ports";
+import { cardEditors, landOnSheetCell } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
 import { canShowFile, handledByVault } from "./document-controller-surfaces";
 import { selectedMode, publishContext, reveal, focusEditor } from "./document-controller-modes";
@@ -448,14 +448,15 @@ export async function openPath(path: string, from?: string): Promise<void> {
   if (withoutViewer(target.doc)) return;
   if (!await openDocument(target.doc, { gesture: true, ...pageOf(target.doc, path) })) return;
   if (target.at) await reveal(target.doc, { span: target.at.span });
+  else landOnSheetCell(target.doc, pathFragment(path));
 }
 
 /// «Apri a lato» di un percorso del vault (il menu di una scheda della
 /// lavagna, T17; «Apri a lato per questo», T45): accanto, o nel riquadro
 /// vicino che lo mostra già, allo stesso punto. `#page=N` di un PDF arriva
-/// alla pagina; un punto che la risoluzione porta (`at`) si rivela; un altro
-/// frammento che non arriva da nessuna parte (una cella, `#B3`: la griglia
-/// non sa ancora riceverla) apre il file in cima, e lo dice.
+/// alla pagina, `#'Conti'!B3` di un foglio alla cella; un punto che la
+/// risoluzione porta (`at`) si rivela; un altro frammento che non arriva da
+/// nessuna parte apre il file in cima, e lo dice.
 export async function openPathBeside(path: string, from?: string): Promise<void> {
   const target = await resolvedReference({ kind: "path", value: path }, from ?? activeDoc() ?? undefined);
   if (!target) throw new Error(t("preview.target_missing"));
@@ -464,7 +465,7 @@ export async function openPathBeside(path: string, from?: string): Promise<void>
   const page = pageOf(target.doc, path);
   if (!await openDocumentBeside(target.doc, "row", { reuse: true, ...page })) return;
   if (target.at) await reveal(target.doc, { span: target.at.span });
-  else if (fragment !== null && !page && activeDoc() === target.doc) {
+  else if (fragment !== null && !page && activeDoc() === target.doc && !landOnSheetCell(target.doc, fragment)) {
     notify(t("document.reveal_unavailable", { doc: docTitle(target.doc) }), "info");
   }
 }

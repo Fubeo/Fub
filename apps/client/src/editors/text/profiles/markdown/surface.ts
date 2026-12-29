@@ -1536,12 +1536,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const linkDialogHere = (): boolean => engine.readState((state) => state.facet(linkDialogOpener) !== null);
   const editorActions: SurfaceEditorActions = {
     has: (id) =>
-      MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id) || id === COMMENT_ACTION || id === BASE_ACTION || id === LINK_EDIT_ACTION ||
+      MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id) || id === COMMENT_ACTION || id === LINK_EDIT_ACTION ||
       id === REMINDER_ACTION || id === DUE_ACTION || id === TABLE_SHEET_ACTION ||
-      (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) ||
-      // La lavagna dal «/» (T47) dove la nota ha le schede vive, che la
-      // mostrano.
-      (id === CANVAS_ACTION && liveCards !== null),
+      // Queste tre creano o cercano file del vault: in una scheda della
+      // lavagna (`hosted`) non ci sono. La lavagna dal «/» (T47) dove la nota
+      // ha le schede vive, che la mostrano.
+      (!hosted && (id === BASE_ACTION || (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) || (id === CANVAS_ACTION && liveCards !== null))),
     editable,
     state(id): EditorActionState {
       if (!editable()) return ACTION_UNAVAILABLE;

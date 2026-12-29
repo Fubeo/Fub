@@ -15,6 +15,17 @@ import { overlaps } from "./engine-geometry";
 import { cardLinkOf, linkedCardOf } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
+/**
+ * La parte di un percorso che nomina una cella, col suo foglio quando si sa
+ * (`#'Conti 2025'!B3`). Un nome può avere un `%` o un `#`, che in un percorso
+ * vogliono dire altro: si scrivono come in un URL.
+ */
+function cellFragment(sheet: string | undefined, cell: string): string {
+  if (!sheet) return `#${cell}`;
+  const name = sheet.replaceAll("'", "''").replaceAll("%", "%25").replaceAll("#", "%23");
+  return `#'${name}'!${cell}`;
+}
+
 export const cardOpenMethods = {
   // --- entrare e uscire (T14) ---------------------------------------------------
 
@@ -282,7 +293,7 @@ export const cardOpenMethods = {
   /**
    * Dove porta «Apri a lato per questo» (T45): il file della scheda attiva col
    * punto in cui si è dentro, e il nome della voce che lo dice. Il punto è la
-   * cella che si scrive (`#B3`, dal contesto della scheda, T42), la pagina
+   * cella che si scrive (`#'Conti'!B3`, dal contesto della scheda, T42), la pagina
    * mostrata da un PDF (`#page=3`), la sezione che la scheda di nota mostra
    * (`#Titolo`, il suo `subpath`); senza, il `subpath` della scheda, com'è.
    * `null` senza una scheda di file attiva. La sola lettura non conta: aprire
@@ -302,7 +313,7 @@ export const cardOpenMethods = {
     const name = (point: "cell" | "section" | "page" | null, args: Record<string, string> = {}): string =>
       t((here ? BESIDE_HERE_NAMES.here : BESIDE_HERE_NAMES.beside)[point ?? "none"], args);
     const cell = this._writingId === id ? this._writingContext?.cell ?? "" : "";
-    if (cell !== "") return at(`#${cell}`, name("cell", { cell }));
+    if (cell !== "") return at(cellFragment(this._writingContext?.sheet, cell), name("cell", { cell }));
     const kind = cardKindOf(node);
     if (kind === "pdf") {
       let page: number | undefined;

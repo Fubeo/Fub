@@ -179,26 +179,33 @@ export const intakeMethods = {
 
   /**
    * I file lasciati cadere, ognuno con le dimensioni del suo contenuto quando
-   * si sanno: le immagini chiedono i loro pixel alla porta, poche alla volta;
-   * una misura che non c'è, fallisce o non arriva in tempo non si dà, e il
-   * nucleo prende la misura di serie della specie.
+   * si sanno: le immagini chiedono i loro pixel alla porta, i PDF la prima
+   * pagina a chi li legge, pochi alla volta; una misura che non c'è, fallisce
+   * o non arriva in tempo non si dà, e il nucleo prende quella di serie della
+   * specie.
    */
   async _bornItems(this: CanvasEngine, paths: readonly string[]): Promise<DropFile[]> {
     const items: DropFile[] = paths.map((path) => ({ path }));
-    const measure = this._options.measureImage;
-    if (!measure) return items;
-    const images = items
-      .map((item, index) => ({ item, index }))
-      .filter(({ item }) => cardKindOf({ id: "", type: "file", file: item.path, x: 0, y: 0, width: 0, height: 0 }) === "image");
+    const pages = this._options.cards?.pdfPages;
+    const measures = {
+      image: this._options.measureImage,
+      pdf: pages && (async (path: string) => (await pages.sizes(path, [1]))[0] ?? null),
+    };
+    const sized = items.flatMap((item, index) => {
+      const kind = cardKindOf({ id: "", type: "file", file: item.path, x: 0, y: 0, width: 0, height: 0 });
+      const measure = kind === "image" || kind === "pdf" ? measures[kind] : undefined;
+      return measure ? [{ item, index, measure }] : [];
+    });
+    if (sized.length === 0) return items;
     let next = 0;
     const worker = async (): Promise<void> => {
-      while (next < images.length && !this._destroyed) {
-        const { item, index } = images[next++]!;
+      while (next < sized.length && !this._destroyed) {
+        const { item, index, measure } = sized[next++]!;
         const size = await measuredImage(measure, item.path);
         if (size) items[index] = { ...item, contentSize: [size.width, size.height] };
       }
     };
-    await Promise.all(Array.from({ length: Math.min(MEASURE_IMAGE_PARALLEL, images.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(MEASURE_IMAGE_PARALLEL, sized.length) }, worker));
     return items;
   },
 

@@ -142,6 +142,22 @@ describe("«Apri a lato per questo» (T45)", () => {
     engine.destroy();
   });
 
+  it("il percorso della cella dice anche il foglio, quando la scheda lo sa", () => {
+    const { engine, host, contexts, beside } = board();
+    enter(host, "s");
+    for (const sheet of ["Conti 2025", "L'anno", "50% #1"]) {
+      contexts.get("s")!.writing?.({ toolbar: null, context: { cell: "B3", formula: "", sheet } });
+      expect(command(engine).label).toBe("Apri a lato su B3");
+      command(engine).run();
+    }
+    expect(beside).toEqual([
+      "/Conti/voti.xlsx#'Conti 2025'!B3",
+      "/Conti/voti.xlsx#'L''anno'!B3",
+      "/Conti/voti.xlsx#'50%25 %231'!B3",
+    ]);
+    engine.destroy();
+  });
+
   it("col riquadro accanto già aperto porta lì il punto nuovo, ogni volta", () => {
     const { engine, host, contexts, beside } = board();
     enter(host, "s");

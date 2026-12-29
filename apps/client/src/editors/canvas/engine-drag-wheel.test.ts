@@ -8,6 +8,8 @@ import { t } from "../../i18n/strings";
 import { CanvasDepositError } from "../../state/canvas-intake";
 import { canvasCoreReady, openCoreNow } from "./wasm/core";
 import { DEFAULT_PREFERENCES, type CanvasPreferences, type WheelAction } from "./preferences";
+import { createCardRegistry } from "../core/cards/contract";
+import { CardCache } from "./card-cache";
 import { canvasSource, depositCards, mounted, readCanvas } from "./engine-test-support";
 
 // Le impostazioni della lavagna (T35): il motore monta `watchPreferences`, e la
@@ -99,6 +101,19 @@ describe("CanvasEngine: trascinare e incollare (T15)", () => {
   function born(engine: CanvasEngine): CanvasDocument["nodes"] {
     return readCanvas(engine.getDoc()).nodes.filter((node) => !BASE_IDS.includes(node.id));
   }
+
+  it("un PDF nasce con le proporzioni della prima pagina; se non si sa, 360×480", async () => {
+    const sizes = vi.fn(async (path: string) => [path === "a.pdf" ? { width: 800, height: 400 } : null]);
+    const { engine, host, changes } = mounted(canvasSource(), {
+      attachments: { deposit: vi.fn(), resolvePaths: async () => ["a.pdf", "b.pdf"] },
+      cards: { registry: createCardRegistry([]), snapshots: new CardCache(), watch: () => () => {}, pdfPages: { sizes } as never },
+    });
+    drop(host, transfer());
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    expect(born(engine).map((node) => [node.file, node.width, node.height])).toEqual([["a.pdf", 360, 180], ["b.pdf", 360, 480]]);
+    expect(sizes.mock.calls).toEqual([["a.pdf", [1]], ["b.pdf", [1]]]);
+    engine.destroy();
+  });
 
   it("più file nascono in griglia, in ordine di nome, con la misura della specie, e un annulla li toglie", async () => {
     const resolvePaths = vi.fn(async () => ["b/z.md", "a/foto 10.png", "x/libro.xlsx", "a/foto 2.png"]);
