@@ -153,9 +153,11 @@ supporto: per i file regolari sostituibili il valore precedente resta intatto;
 symlink, hardlink e filesystem senza conteggio dei nomi richiedono invece la
 scrittura in-place descritta nel riferimento tecnico.
 
-Il pannello cronologia elenca le versioni, la più recente in cima, con la data
-nella lingua dell'interfaccia (in italiano `18/11/2026 14:27`). Ogni riga porta
-il triangolo delle sezioni: scelta, si apre (il triangolo gira) e mostra la
+Il pannello Cronologia mostra le versioni, la più recente in cima, con la data
+nella lingua dell'interfaccia (in italiano `18/11/2026 14:27`), come l'albero
+descritto [più sotto](#lalbero-lanteprima-nella-pagina-e-i-rami). Una shell che
+non sa disegnare l'albero mostra invece un elenco: ogni riga porta
+il triangolo delle sezioni; scelta, si apre (il triangolo gira) e mostra la
 versione; scelta di nuovo, si richiude. Da tastiera si apre con Invio o Spazio.
 Una nota senza versioni dice perché: quando nasce la prima (al primo
 salvataggio di una modifica, poi una a ogni salvataggio o, con
@@ -166,7 +168,7 @@ quest'ultimo caso sotto il testo c'è il bottone «Apri le Impostazioni», che l
 apre su quella sezione: la vista risponde all'azione con l'intento
 `fub.settings.open` (vedi [ipc-contract.md](../reference/ipc-contract.md)).
 
-Il pannello mostra il testo di una versione oppure il suo confronto
+Nell'elenco il pannello mostra il testo di una versione oppure il suo confronto
 riga per riga con la nota attuale. Il testo di una versione si può anche
 copiare negli appunti, senza scrivere nel vault. Il confronto riassume le righe uguali
 lontane dai cambiamenti e dichiara quante righe non mostra oltre il limite del
@@ -227,11 +229,14 @@ cresciuta oltre quel limite, e il pannello non la legge per confrontarla.
 Il pannello della Cronologia (`fub:history-tree`) mostra le versioni come un
 albero a corsie: la linea viva a sinistra con l'indicatore «sei qui» sulla
 testa corrente e i rami laterali accanto quando si riparte da una versione
-precedente. Tre o più versioni consecutive sulla linea viva senza note né rami
+precedente. Se di una nota ci sono solo testi conservati a mano, nessuno è la
+versione del disco: «sei qui» non compare e ognuno si può ripristinare. Tre o più versioni consecutive sulla linea viva senza note né rami
 si piegano in una sola riga apribile con un clic. Selezionando una versione
 passata, l'anteprima si apre direttamente al posto della nota con una banda
-superiore (confronto a blocchi con la versione attuale, ripristino, copia del
-testo e chiusura con `Esc`); dopo un ripristino un avviso offre «Annulla» per
+superiore (confronto con la versione attuale, ripristino, copia del testo e
+chiusura con `Esc`). Una nota si confronta a blocchi; un altro file di testo
+riga per riga, con le righe aggiunte segnate e quelle sparite barrate al loro
+posto. Dopo un ripristino un avviso offre «Annulla» per
 tornare subito alla testa precedente, mentre alla prima biforcazione della
 sessione un avviso spiega che la versione successiva resta nel proprio ramo.
 
