@@ -40,9 +40,12 @@ pub struct SearchIndex {
     /// `Option` perché una chiusura lo **restituisce**: `IndexProvider::close`
     /// (decisione 0028) lo estrae e aspetta i thread di merge, che è il solo
     /// modo di lasciare andare il lock file della cartella prima che il processo
-    /// muoia. Vuoto = questo indice è chiuso, e ciò che arriva dopo non ha più
-    /// dove andare.
+    /// muoia. Vuoto = questo indice è chiuso (`closed`), e ciò che arriva dopo
+    /// non ha più dove andare; oppure il writer si è rotto senza ripartire, e
+    /// [`SearchIndex::reopen_writer`] ne riapre uno appena la cartella torna.
     pub(super) writer: Mutex<Option<IndexWriter>>,
+    /// L'ha chiuso [`IndexProvider::close`]: il writer che manca non torna.
+    pub(super) closed: bool,
     /// Le scritture accettate e non ancora date a tantivy (#522).
     ///
     /// **Ordine dei lock: `writer` → `pending` → `refused`, sempre.** Chi
@@ -178,6 +181,7 @@ impl SearchIndex {
         Ok(SearchIndex {
             index,
             writer: Mutex::new(Some(writer)),
+            closed: false,
             pending: Mutex::new(Pending::default()),
             refused: Mutex::new(Vec::new()),
             reader,

@@ -124,9 +124,10 @@ impl SearchIndex {
         if !self.dirty.load(Ordering::Acquire) {
             return Ok(());
         }
-        // Chiuso: non c'è più niente da committare, e ciò che era in sospeso lo
-        // ha già committato `close`. Dirlo come errore sarebbe dire che
-        // qualcosa è andato storto, e non è andato storto niente.
+        // Senza writer non c'è niente in coda da committare: chiuso, l'ha già
+        // committato `close`; rotto, ciò che c'era sta in `refused`, e l'errore
+        // lo danno `flush` e `close` (vedi [`SearchIndex::reopen_writer`]). Chi
+        // cerca trova intanto ciò che è entrato con l'ultimo commit riuscito.
         let Some(writer) = guard.as_mut() else {
             return Ok(());
         };
@@ -173,8 +174,9 @@ impl SearchIndex {
     /// Un worker che non riesce a scrivere (disco pieno, permessi) muore e non
     /// torna: il writer che resta rifiuta ogni lotto, oppure lo accetta senza
     /// che nessuno lo scriva, e i commit dopo rispondono «fatto» a vuoto. Se
-    /// neanche ripartire riesce, il writer si lascia andare, e ciò che arriva
-    /// dopo si dichiara perduto invece di sembrare indicizzato.
+    /// neanche ripartire riesce, il writer si lascia andare: ciò che arriva
+    /// dopo si dichiara perduto invece di sembrare indicizzato, finché
+    /// [`SearchIndex::reopen_writer`] non ne riapre uno.
     pub(super) fn restart_writer(&self, guard: &mut Option<IndexWriter>) -> Vec<DocId> {
         let lost = {
             let mut pending = self.pending.lock().expect("mutex");
@@ -191,6 +193,24 @@ impl SearchIndex {
             }
         }
         lost
+    }
+
+    /// Riapre il writer lasciato andare da [`SearchIndex::restart_writer`], se
+    /// la cartella è tornata a prendere scritture. Chiuso l'indice, o con il
+    /// writer al suo posto, non fa niente.
+    pub(super) fn reopen_writer(&mut self) -> Result<(), PluginError> {
+        if self.closed {
+            return Ok(());
+        }
+        let mut guard = self.writer.lock().expect("mutex");
+        if guard.is_none() {
+            let writer = self
+                .index
+                .writer(WRITER_HEAP)
+                .map_err(|and| PluginError::Internal(reason(INDEX_COMMIT, and)))?;
+            *guard = Some(writer);
+        }
+        Ok(())
     }
 
     /// Legge le impronte dal manifest, ma solo se parla della stessa epoca
@@ -295,7 +315,14 @@ impl SearchIndex {
     /// rifiutato, la cancellazione venga ritentata. Azzera `manifest_at` perché
     /// il prossimo [`persist`](Self::persist) riscriva il manifest senza queste
     /// note.
+    ///
+    /// Un writer rotto si riapre prima, qui. Se non si riapre le note si
+    /// dimenticano lo stesso, ma i loro id restano in `refused`: la
+    /// cancellazione aspetta il passo in cui un writer c'è.
     pub(super) fn forget_refused(&mut self) {
+        if let Err(and) = self.reopen_writer() {
+            tracing::warn!("il writer della ricerca non si riapre: {and:?}");
+        }
         let raw_ids = std::mem::take(&mut *self.refused.lock().expect("mutex"));
         if raw_ids.is_empty() {
             return;
@@ -325,6 +352,9 @@ impl SearchIndex {
                     pending.touched.push(id);
                 }
                 self.dirty.store(true, Ordering::Release);
+            } else if !self.closed {
+                let waiting = deletes.into_iter().map(|(id, _)| id);
+                self.refused.lock().expect("mutex").extend(waiting);
             }
         }
         self.manifest_at = None;
