@@ -80,11 +80,12 @@ const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
 
 /// La casella della voce di lista sulla riga di `pos`: dove sta il suo
 /// simbolo e se è segnata. La regola è quella della sintassi (`listItem`): in
-/// `- [A](https://…)` non c'è una casella, e la `A` è del collegamento.
+/// `- [A](https://…)` non c'è una casella, e la `A` è del collegamento. Un
+/// compito in una citazione o in un riquadro è un compito come gli altri.
 export function taskAt(state: EditorState, pos: number): { readonly symbol: number; readonly checked: boolean } | null {
   const line = state.doc.lineAt(pos);
   const item = listItem(line.text);
-  if (!item || item.symbol === null || item.quote !== "") return null;
+  if (!item || item.symbol === null) return null;
   return { symbol: line.from + item.boxFrom + 1, checked: item.symbol !== " " };
 }
 
