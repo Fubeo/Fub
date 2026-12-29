@@ -191,3 +191,44 @@ fn the_head_stops_at_the_first_drawing() {
     assert_eq!(doc.children(doc.root).len(), 1);
     assert_eq!(doc.elements, 2);
 }
+
+/// Un prefisso dichiarato di nuovo vale fino alla chiusura del suo elemento, poi
+/// torna quello di fuori.
+#[test]
+fn a_prefix_goes_back_to_the_outer_namespace() {
+    let source = "<a:r xmlns:a=\"u1\" xmlns=\"d1\"><a:x xmlns:a=\"u2\" xmlns:b=\"u1\"><b:y/>\
+                  <a:z xmlns:a=\"u3\" xmlns=\"\"/><a:v/></a:x><a:w/><q/></a:r>";
+    let doc = parse(source, false).unwrap();
+    let read: Vec<_> = (0..doc.nodes.len())
+        .filter_map(|id| doc.element(id))
+        .map(|e| (e.name, e.ns))
+        .collect();
+    // I nuovi si numerano nell'ordine in cui compaiono.
+    let (u1, d1, u2, u3) = (NS_XHTML + 1, NS_XHTML + 2, NS_XHTML + 3, NS_XHTML + 4);
+    let expected = [
+        ("a:r", u1),
+        ("a:x", u2),
+        ("b:y", u1),
+        ("a:z", u3),
+        ("a:v", u2),
+        ("a:w", u1),
+        ("q", d1),
+    ];
+    assert_eq!(read, expected);
+    // Chiuso l'elemento, il suo prefisso non c'è più.
+    let gone = "<r><x xmlns:b=\"u\"/><b:y/></r>";
+    assert_eq!(error(gone), XmlErrorKind::UndeclaredPrefix);
+}
+
+/// Migliaia di namespace non fanno crescere il tempo col quadrato.
+#[test]
+fn many_namespaces_are_read_in_linear_time() {
+    let declared: String = (0..60_000)
+        .map(|i| format!(" xmlns:a{i}=\"u{i}\""))
+        .collect();
+    let source = format!("<r xmlns=\"d\"{declared}>{}</r>", "<g/>".repeat(60_000));
+    let start = std::time::Instant::now();
+    assert!(parse(&source, false).is_ok());
+    let took = start.elapsed();
+    assert!(took.as_secs() < 10, "{took:?}");
+}
