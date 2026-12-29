@@ -171,15 +171,16 @@ pub(super) fn read_styles(node: &Node) -> Styles {
         for kid in &dxf.kids {
             out.push_str(&match kid.name.as_str() {
                 "font" => format!("<font {}>", font_canonical(kid)),
-                "numFmt" => format(
-                    kid.attr("numFmtId")
-                        .and_then(|id| id.parse().ok())
-                        .unwrap_or(0),
-                )
-                .replace(
-                    "fmt #",
-                    &format!("fmt {:?} #", kid.attr("formatCode").unwrap_or("")),
-                ),
+                // Il codice è scritto qui: l'id è solo un numero, che spesso
+                // l'elenco della cartella non ha.
+                "numFmt" => match kid.attr("formatCode") {
+                    Some(code) => format!("fmt {code:?}"),
+                    None => format(
+                        kid.attr("numFmtId")
+                            .and_then(|id| id.parse().ok())
+                            .unwrap_or(0),
+                    ),
+                },
                 _ => canonical(kid, &mut |_, _, _| None),
             });
         }

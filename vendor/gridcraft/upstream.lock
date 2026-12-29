@@ -75,6 +75,10 @@ sha256 = "sha256:be4aa521c5d70a09b03fa99dc248f8d62f28337c4e41d7f7a2a51ae8b523810
 path = "patches/0019-valori-che-restano-con-la-loro-formula.patch"
 sha256 = "sha256:085e72fb474354497d61349483ca86523306c410628ee82c340642ebf2b86535"
 
+[[patch]]
+path = "patches/0020-formati-numerici-negli-stili-di-tabella.patch"
+sha256 = "sha256:b0e4410dabe4132b499d7ce4d8798375c083643bd20d79cb6200dce14f3c6abd"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -772,7 +776,7 @@ result = "sha256:e035856f4813f1bf6e9df743e6fe7d5d2baab853ab85a4a3dfe94682cf38a6b
 [[file]]
 path = "crates/xlsx/src/styles.rs"
 upstream = "sha256:db2d4df5140569f03e3135e32db7bd756d9778a02b9d51d81d9df85b4afc72aa"
-result = "sha256:9207701e38be027c02044a5a423df1ab86a8376759ec0e78bfaa6633a0d0a3b8"
+result = "sha256:3d2989633641c37bda0f982ef7da83c1b220ab4925a117b8317f7af5394d3015"
 
 [[file]]
 path = "crates/xlsx/src/tables.rs"
@@ -902,7 +906,7 @@ upstream = "sha256:ec98cfda4c48151dd4b657e7d732411bf0e63836ba3bf6b2e0dc569685ca7
 [[file]]
 path = "crates/xlsx/src/tests/source_forms.rs"
 upstream = "none"
-result = "sha256:ead8d1a6c8cc8ba52aeba850d4f46b22b30831ee7b53a22973bbc9b12885bf8d"
+result = "sha256:32376e51432d38ec51c980009377dfba0c9d8d4dab145b573bca0214109ada35"
 
 [[file]]
 path = "crates/xlsx/src/tests/trendline_roundtrip.rs"
