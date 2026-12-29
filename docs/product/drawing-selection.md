@@ -112,20 +112,6 @@ dall'isolamento prima di svuotare la selezione, e riaprendo il disegno non si
 «Selezione avanzata», nella barra dopo «Elimina», apre il menu della
 selezione, con tutte le voci che seguono.
 
-Oggetto › «Oggetti testo per punti» e «Oggetti testo in area» scelgono tutti i testi del
-tipo sul disegno, anche dentro un gruppo: sono solo una scelta, senza passo
-nella cronologia. Un testo nascosto, bloccato, o su un livello nascosto o
-bloccato, resta fuori. Senza testi di quel tipo la voce è spenta e dice perché
-(K6 T15 seleziona tipo). Le maniglie di direzione e i pennelli non ci sono
-ancora: il file non porta i punti scelti, né i pennelli del motore.
-
-**Riseleziona** ripete l'ultimo comando di selezione (per esempio Uguale ›
-Colore riempimento): dopo Deseleziona riparte dalla selezione di prima. Il
-ricordo sta nella sessione del disegno aperto: si perde chiudendo il disegno
-o cambiando il testo dall'esterno. Senza un comando di selezione prima, la
-voce è spenta e dice che cosa fare. Le selezioni salvate e la bacchetta magica
-non ci sono ancora: il formato del disegno non ha ancora un posto per loro.
-
 Il tasto destro del mouse sul foglio, con ogni strumento, il tocco lungo con
 la freccia in mano e, dalla tastiera, `Maiusc+F10` o il tasto del menu, sotto
 la selezione, aprono invece un menu più corto. Con la freccia il tasto
@@ -196,6 +182,13 @@ gli oggetti. Scegliere non cambia il file e non passa da Annulla.
   livelli dell'oggetto scelto, e **Tutti gli oggetti di testo**, che sceglie
   tutti gli oggetti di testo del disegno. **Punti isolati** sceglie i tracciati
   di un solo punto, e **Tracciati aperti** quelli che non sono chiusi.
+  **Maschere di ritaglio** sceglie le maschere di ritaglio del disegno.
+  **Oggetti testo per punti** e **Oggetti testo in area** scelgono tutti i
+  testi di quel tipo, anche dentro un gruppo; un testo nascosto, bloccato, o su
+  un livello nascosto o bloccato, resta fuori.
+- **Riseleziona** (`Ctrl+6`) ripete l'ultimo comando di selezione, per esempio
+  Uguale › Colore riempimento: dopo Deseleziona riparte dalla selezione di
+  prima. Il ricordo si perde chiudendo il disegno o se il file cambia da fuori.
 - **Tutto**, **Inversa**, **Oggetto successivo sopra** e **sotto**, e
   **Deseleziona** scelgono o tolgono la selezione, senza cambiare il file.
 
@@ -205,14 +198,11 @@ voci del testo quando la scelta non ha testo, sulla voce Istanza di simbolo
 «Non è un'istanza.» quando la scelta non è un'istanza, e «Nel disegno non ci
 sono punti isolati.» (o tracciati aperti) quando il disegno non ne ha.
 
-Non sono ancora nel menu: **Riseleziona**, le selezioni salvate (**Salva
-selezione…**, **Aggiorna selezione**, **Richiama** e **Modifica selezione…**),
-**Seleziona testo per font**, **Avvia modifica globale** e la bacchetta
-magica. Dentro **Oggetto** mancano **Maschere di ritaglio**, **Maniglie di
-direzione**, **Pennellate**, **Sezioni**, **Oggetti testo per punti** e
-**Oggetti testo in area**: il motore non distingue il testo con la larghezza di
-Fub da quello di punto, perché il suo importatore legge il testo in area solo
-dai `flowRoot`. **Punti**, **segmenti** e **colore** non sono voci del menu: il
+Non sono ancora nel menu le selezioni salvate (**Salva selezione…**,
+**Aggiorna selezione**, **Richiama** e **Modifica selezione…**) e **Avvia
+modifica globale**; dentro **Oggetto** mancano **Maniglie di direzione**,
+**Pennellate** e **Sezioni**. La bacchetta magica è uno strumento della
+colonna (sopra). **Punti**, **segmenti** e **colore** non sono voci del menu: il
 motore le vuole con un punto o un colore già scelti, e restano nell'ispettore.
 
 ## Bloccare e nascondere
@@ -277,6 +267,10 @@ usa il menu, ma le voci che cambiano il file sono spente.
 
 `?` elenca i tasti in «Selezione avanzata»: `Ctrl` col clic, `Ctrl+Invio`,
 `Esc`, `Ctrl+Maiusc+L`, `Ctrl+Maiusc+H` e `Maiusc+F10`. Su macOS `⌘` vale per `Ctrl`.
+Nel Disegno completo col motore valgono i [tasti del motore](drawing-keys.md):
+`Tab` fra gli oggetti, `Ctrl+Invio`, `Ctrl+Maiusc+L` e `Ctrl+Maiusc+H` non
+fanno ciò che dice questa pagina, e le stesse azioni stanno nei menu; `Esc` e
+`Maiusc+F10` restano.
 
 La barra «Gruppo isolato» è una navigazione: dopo il foglio la si raggiunge
 con `Tab`, ed `Esc` riporta al foglio senza uscire dal gruppo. Il gruppo dove

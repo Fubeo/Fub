@@ -517,6 +517,9 @@ export function installVaultImages(ctx: EditorContext): void {
           // Il tracciato aperto si chiude; senza, lo strumento torna alla Selezione.
         } else if (scriveTesto) {
           return;
+        } else if (leaveIsolation(false)) {
+          // Fuori di un gruppo o di un simbolo, scelto quello da cui si è usciti:
+          // l'isolamento è di Fub anche col motore.
         } else if (ctx.selection.length > 0) {
           select([]);
           announceSelection();
