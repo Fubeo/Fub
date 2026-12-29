@@ -63,8 +63,9 @@ struct Window {
 pub(crate) struct SyncProgress {
     workspace: Custody<Workspace>,
     shared: Arc<(Mutex<Window>, Condvar)>,
-    /// Il thread che chiude l'ultimo job aperto: chi smette lo aspetta.
-    closer: Mutex<Option<JoinHandle<()>>>,
+    /// I thread che chiudono i job aperti: chi smette li aspetta tutti. Uno che
+    /// aspetta il workspace può essere ancora lì quando nasce il job seguente.
+    closers: Mutex<Vec<JoinHandle<()>>>,
 }
 
 impl SyncProgress {
@@ -82,7 +83,7 @@ impl SyncProgress {
                 }),
                 Condvar::new(),
             )),
-            closer: Mutex::new(None),
+            closers: Mutex::new(Vec::new()),
         }
     }
 
@@ -129,9 +130,8 @@ impl SyncProgress {
             .name("fub-sorveglianza-job".into())
             .spawn(move || close_when_quiet(&workspace, &shared));
         match spawned {
-            // Quello di prima ha già tolto il suo job dalla finestra.
             Ok(thread) => {
-                *self.closer.lock().unwrap_or_else(|e| e.into_inner()) = Some(thread);
+                self.keep(thread);
             }
             Err(error) => {
                 // Senza il thread nessuno chiuderebbe il job: si chiude subito,
@@ -145,6 +145,14 @@ impl SyncProgress {
             }
         }
         Some(job)
+    }
+
+    /// Tiene il thread di un job per aspettarlo alla fine; quelli già finiti
+    /// se ne vanno.
+    fn keep(&self, thread: JoinHandle<()>) {
+        let mut closers = self.closers.lock().unwrap_or_else(|e| e.into_inner());
+        closers.retain(|closer| !closer.is_finished());
+        closers.push(thread);
     }
 
     /// `applied` cambiamenti in più sono nel workspace: il job lo dice. Si
@@ -193,12 +201,8 @@ impl Drop for SyncProgress {
             window.ended = true;
             bell.notify_all();
         }
-        let closer = self
-            .closer
-            .get_mut()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
-        if let Some(thread) = closer {
+        let closers = self.closers.get_mut().unwrap_or_else(|e| e.into_inner());
+        for thread in closers.drain(..) {
             let _ = thread.join();
         }
     }
