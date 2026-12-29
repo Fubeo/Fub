@@ -226,7 +226,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
     const from = mine.doc;
     const name = mine.input.value.trim();
     // Vuoto o uguale: non c'è niente da chiedere a nessuno.
-    if (name === "" || name === pageName(from)) {
+    if (name === "" || name === pageName(from).trim()) {
       close(true);
       return;
     }
@@ -323,7 +323,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
     life.add(declareUnsent({
       name: () => t("sheet.title.field", { name }),
       field: () => mine.input,
-      holds: () => !mine.busy && mine.input.value.trim() !== "" && mine.input.value.trim() !== name,
+      holds: () => !mine.busy && mine.input.value.trim() !== "" && mine.input.value.trim() !== name.trim(),
       gesture: "confirm",
     }));
 

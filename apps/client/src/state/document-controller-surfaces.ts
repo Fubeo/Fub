@@ -86,14 +86,15 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
   const linkFailed = (error: unknown) => {
     if (!life.closed) notify(t("document.link_drop_failed", { reason: errorText(error) }), "guasto");
   };
+  const takes = (): boolean => !life.closed && r.surface === surface && !heldReadOnly(doc);
   const accept = (files: readonly File[]) => {
-    if (life.closed || r.surface !== surface || heldReadOnly(doc)) {
+    if (!takes()) {
       fail(new Error("The document is read-only or no longer open"));
       return;
     }
     void attachmentDeposit(doc).then((target) => {
-      if (!life.closed && r.surface === surface && !heldReadOnly(doc)) {
-        return depositFiles(files, target, insert).then((outcome) => {
+      if (takes()) {
+        return depositFiles(files, target, insert, takes).then((outcome) => {
           // Gli avvisi del deposito valgono anche se la nota si è chiusa nel
           // frattempo: i file entrati restano nel vault e chi trascina deve
           // sapere quali sono falliti o rimasti senza collegamento.
@@ -110,9 +111,11 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
               names: outcome.refused.map((each) => each.name).join(", "),
             }), "guasto");
           }
-          const unlinked = [...outcome.unlinked, ...outcome.skipped];
-          if (unlinked.length > 0) {
-            notify(t("document.attachments_unlinked", { names: unlinked.join(", ") }), "guasto");
+          if (outcome.unlinked.length > 0) {
+            notify(t("document.attachments_unlinked", { names: outcome.unlinked.join(", ") }), "guasto");
+          }
+          if (outcome.skipped.length > 0) {
+            notify(t("document.attachments_skipped", { names: outcome.skipped.join(", ") }), "guasto");
           }
         });
       }
@@ -169,7 +172,7 @@ export function mountDocumentAttachments(r: Pane, doc: string): void {
     // non si legge entra come gli altri file, allegato.
     const { clientX: x, clientY: y } = event;
     const at = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
-    void Promise.all(shortcuts.map(async (file) => ({ file, link: webShortcut(file.name, await file.text()) }))).then((read) => {
+    void Promise.all(shortcuts.map(async (file) => ({ file, link: webShortcut(file.name, await file.text().catch(() => "")) }))).then((read) => {
       if (life.closed || r.surface !== surface) return;
       const links = read.flatMap(({ link }): SurfaceReference[] => (link ? [{ kind: "web", ...link }] : []));
       if (links.length) surface.insertReferences?.(links, at);

@@ -179,6 +179,9 @@ describe("la rinomina dal titolo", () => {
     expect(await renamePage("Roma.md", "Roma")).toBeNull();
     expect(await renamePage("Roma/_index.md", "Roma")).toBeNull();
     expect(await renamePage("Roma.md", "  ")).toBeNull();
+    // Gli spazi agli estremi del nome del file non sono una rinomina.
+    expect(await renamePage(" Roma .md", " Roma ")).toBeNull();
+    expect(await renamePage(" Roma .md", "Roma")).toBeNull();
     expect(world.files).toEqual([]);
     expect(world.folders).toEqual([]);
   });

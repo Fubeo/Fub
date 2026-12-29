@@ -364,4 +364,23 @@ describe("depositFiles (più file trascinati o incollati)", () => {
     await depositAttachment(named.deposit, "foto.png", new Uint8Array([1]));
     expect(named.attempts).toEqual(["\ufeffallegati/foto.png"]);
   });
+
+  it("se il documento smette di prendere rimandi mentre un file si scrive, i file dopo non entrano nel vault", async () => {
+    const vault = fakeVault({}, "attachments", "note/pagina.md");
+    let open = true;
+    const inserted: string[][] = [];
+    const outcome = await depositFiles(
+      [file("uno.png", 1), file("due.png", 2), file("tre.png", 3)],
+      vault.deposit,
+      (links) => {
+        inserted.push([...links]);
+        open = false;
+        return true;
+      },
+      () => open,
+    );
+    expect(inserted).toEqual([["../attachments/uno.png"]]);
+    expect(vault.attempts).toEqual(["attachments/uno.png"]);
+    expect(outcome).toEqual({ refused: [], unlinked: [], skipped: ["due.png", "tre.png"] });
+  });
 });

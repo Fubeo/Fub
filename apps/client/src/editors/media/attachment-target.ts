@@ -214,11 +214,14 @@ export interface DepositOutcome {
 
 /** Deposita i file incollati o trascinati uno alla volta, nell'ordine: un file
  *  rifiutato non ferma gli altri; se il documento non prende più il rimando,
- *  non scrive altri file e restituisce quanto è rimasto senza collegamento. */
+ *  non scrive altri file e restituisce quanto è rimasto senza collegamento.
+ *  `accepts` dice prima di ogni file se il documento prende ancora rimandi:
+ *  da quando non li prende, i file rimasti non si scrivono. */
 export async function depositFiles(
   files: FileList | readonly File[],
   deposit: AttachmentDeposit,
   onInsert: (links: readonly string[]) => boolean,
+  accepts: () => boolean = () => true,
 ): Promise<DepositOutcome> {
   const list = Array.from(files);
   const refused: { readonly name: string; readonly error: unknown }[] = [];
@@ -226,6 +229,10 @@ export async function depositFiles(
   const skipped: string[] = [];
   for (let i = 0; i < list.length; i++) {
     const file = list[i]!;
+    if (!accepts()) {
+      skipped.push(...list.slice(i).map((each) => each.name));
+      break;
+    }
     if (file.size > MAX_ATTACHMENT_BYTES) {
       refused.push({ name: file.name, error: new Error(t("errors.attachment.too_large", { name: file.name })) });
       continue;
