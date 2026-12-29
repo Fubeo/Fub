@@ -96,9 +96,18 @@ portano l'icona della nota e si trascinano come lei, ma fuori dall'app non
 portano il file. Così anche un wikilink in Lettura, quando la nota esiste; in
 Live il collegamento è testo e trascinarlo sposta il testo.
 
+`Invio` nella casella apre il primo risultato del testo scritto: se la risposta
+non è ancora arrivata la aspetta, e con una domanda a metà non apre niente.
+«Mostra altri» fa la stessa domanda, con le stesse opzioni. Una ricerca salvata
+con l'espressione regolare accesa si salva fra barre (`/modello/`); un tag
+premuto o una ricerca salvata spengono l'opzione, perché sono già scritti nella
+sintassi della barra. «Applica» di «Sostituisci» vale per il vault in cui si è
+letta l'anteprima.
+
 Un nome seguito da `:` che non è un operatore resta testo, così un orario o un
 URL non producono un errore. Un errore di sintassi porta la specie e la
-colonna, e la barra lo mostra al posto dei risultati. Un gruppo negato non è
+colonna, e la barra lo dice sopra i risultati di prima, che restano finché la
+domanda non è completa. Un gruppo negato non è
 ammesso, e un'espressione che dopo la distribuzione supera 32 alternative viene
 rifiutata, come una che annida più di 32 gruppi uno dentro l'altro.
 
