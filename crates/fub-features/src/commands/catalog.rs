@@ -13,8 +13,8 @@ use super::*;
 /// impostazioni e vedeva già il resto in inglese.
 pub fn catalog() -> Vec<StringCatalog> {
     let (it, en) = (
-        super::move_notes::catalog_it(catalog_it()),
-        super::move_notes::catalog_en(catalog_en()),
+        super::notes::catalog_it(super::move_notes::catalog_it(catalog_it())),
+        super::notes::catalog_en(super::move_notes::catalog_en(catalog_en())),
     );
     #[cfg(feature = "xlsx")]
     let (it, en) = (

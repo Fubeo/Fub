@@ -304,6 +304,7 @@ const D_MOVE: &str = "done.move";
 const D_TRASH: &str = "done.trash";
 const D_RESTORE: &str = "done.restore";
 const D_EMPTY_TRASH: &str = "done.empty_trash";
+const D_EMPTY_TRASH_KEPT: &str = "done.empty_trash.kept";
 const D_ARCHIVE: &str = "done.archive";
 const D_ARCHIVE_PARTIAL: &str = "done.archive_partial";
 /// Il lotto di prima, interrotto, è finito adesso con note rimaste indietro:
@@ -358,6 +359,7 @@ const A_FROM: &str = "from";
 const A_REASON: &str = "reason";
 const A_REASONS: &str = "reasons";
 const A_COUNT: &str = "count";
+const A_KEPT: &str = "kept";
 const A_SKIPPED: &str = "skipped";
 const A_OCCURRENCES: &str = "occurrences";
 const A_NOTES: &str = "notes";

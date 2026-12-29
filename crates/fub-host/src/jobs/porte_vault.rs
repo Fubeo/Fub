@@ -95,6 +95,10 @@ impl VaultRead for JobHost {
     fn list_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
         self.read_result(|h| h.list_trash())
     }
+
+    fn list_emptiable_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
+        self.read_result(|h| h.list_emptiable_trash())
+    }
 }
 
 impl VaultWrite for JobHost {
