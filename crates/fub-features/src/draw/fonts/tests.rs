@@ -21,6 +21,7 @@ use write_fonts::FontBuilder;
 use super::describe::{by_name, by_panose, by_shape, Generic, Slot};
 use super::instance::{add_u16, shortest, Contours};
 use super::settle::holds;
+use super::weight::{copies_small, names_copy_small};
 use super::*;
 
 /// Un carattere variabile distribuito con l'app.
@@ -686,6 +687,102 @@ fn conditions_one_inside_the_other_do_not_stop_a_font() {
     let few = with_conditions(&wide[wide.len() - 9 * 5 - 8..]);
     let made = instance(&few, 0, &at).unwrap();
     assert_ne!(gsub(&made), gsub(&few));
+}
+
+/// Inter con un `GSUB` di `lookups` regole che sono sempre la stessa, fatta di
+/// `subtables` parti che sono sempre la stessa.
+fn with_shared_lookups(lookups: u16, subtables: u16) -> Vec<u8> {
+    let sfnt = decode(&app_font("inter-latin-wght-normal.woff2"))
+        .unwrap()
+        .into_owned();
+    // Versione 1.1, due elenchi vuoti, le regole a 34 e le `FeatureVariations`
+    // a 18, con un record che vale sempre e non sostituisce niente.
+    let mut gsub = vec![0, 1, 0, 1, 0, 14, 0, 16, 0, 34, 0, 0, 0, 18];
+    gsub.extend([0, 0, 0, 0]);
+    gsub.extend([0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let list = |out: &mut Vec<u8>, count: u16, offset: u16| {
+        out.extend(count.to_be_bytes());
+        for _ in 0..count {
+            out.extend(offset.to_be_bytes());
+        }
+    };
+    list(&mut gsub, lookups, 2 + 2 * lookups);
+    gsub.extend([0, 1, 0, 0]);
+    list(&mut gsub, subtables, 6 + 2 * subtables);
+    // Una sostituzione singola: la copertura subito dopo, un glifo.
+    gsub.extend([0, 1, 0, 6, 0, 1, 0, 1, 0, 1, 0, 5]);
+    let mut font = FontBuilder::new();
+    font.add_raw(Tag::new(b"GSUB"), gsub);
+    font.copy_missing_tables(FontRef::new(&sfnt).unwrap());
+    font.build()
+}
+
+#[test]
+fn a_table_that_repeats_itself_is_not_copied() {
+    let at = [Coordinate {
+        tag: "wght".into(),
+        value: 600.0,
+    }];
+    let gsub = |font: &[u8]| {
+        let font = FontRef::new(font).unwrap();
+        let bytes = font.data_for_tag(Tag::new(b"GSUB")).unwrap();
+        bytes.as_bytes().to_vec()
+    };
+    // Pochi byte che copiati sarebbero 600.000 parti: resta com'era.
+    let many = with_shared_lookups(2_000, 300);
+    assert_eq!(gsub(&instance(&many, 0, &at).unwrap()), gsub(&many));
+    // Poche si copiano, anche se condivise.
+    let few = with_shared_lookups(20, 3);
+    assert_ne!(gsub(&instance(&few, 0, &at).unwrap()), gsub(&few));
+}
+
+#[test]
+fn names_that_repeat_the_same_text_are_not_copied() {
+    // `count` nomi che indicano tutti lo stesso testo di 60.000 byte.
+    let names = |count: u16| {
+        let start = 6 + 12 * count;
+        let mut table = vec![0, 0];
+        table.extend(count.to_be_bytes());
+        table.extend(start.to_be_bytes());
+        for id in 0..count {
+            table.extend([0, 3, 0, 1, 4, 9]);
+            table.extend((256 + id).to_be_bytes());
+            table.extend(60_000u16.to_be_bytes());
+            table.extend([0, 0]);
+        }
+        table.extend([0, 65].repeat(30_000));
+        let mut font = FontBuilder::new();
+        font.add_raw(Tag::new(b"name"), table);
+        font.build()
+    };
+    let small = |font: &[u8]| names_copy_small(&FontRef::new(font).unwrap().name().unwrap());
+    assert!(small(&names(3)));
+    assert!(!small(&names(2_000)));
+}
+
+#[test]
+fn the_tables_of_our_fonts_are_copied() {
+    let fonts = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/client/public/fonts");
+    let mut seen = 0;
+    for file in std::fs::read_dir(fonts).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension().is_none_or(|kind| kind != "woff2") {
+            continue;
+        }
+        let sfnt = decode(&std::fs::read(&path).unwrap()).unwrap().into_owned();
+        let font = FontRef::new(&sfnt).unwrap();
+        assert!(names_copy_small(&font.name().unwrap()), "{path:?}");
+        if let Ok(gpos) = font.gpos() {
+            let bytes = gpos.offset_data().len();
+            assert!(copies_small(gpos, bytes), "{path:?}");
+            seen += 1;
+        }
+        if let Ok(gsub) = font.gsub() {
+            let bytes = gsub.offset_data().len();
+            assert!(copies_small(gsub, bytes), "{path:?}");
+        }
+    }
+    assert!(seen > 0);
 }
 
 #[test]

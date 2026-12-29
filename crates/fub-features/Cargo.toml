@@ -277,7 +277,8 @@ sha2 = { workspace = true, optional = true }
 # `kurbo` porta i contorni dall'uno all'altro. Sono le stesse versioni che
 # `subsetter`, sotto `svg2pdf`, usa già per istanziare i caratteri nel PDF:
 # nessun crate nuovo.
-skrifa = { version = "0.42.1", optional = true }
+# `traversal` conta le parti di una tabella prima di copiarla.
+skrifa = { version = "0.42.1", optional = true, features = ["traversal"] }
 write-fonts = { version = "0.48.1", optional = true }
 kurbo = { workspace = true, optional = true }
 # Il WOFF e il WOFF2, scritti in Rust senza `unsafe`. È il solo crate nuovo dei
