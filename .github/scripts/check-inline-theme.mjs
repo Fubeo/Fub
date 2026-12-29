@@ -51,7 +51,7 @@ function sourceFiles(directory, found = []) {
     const candidate = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       if (entry.name !== "node_modules") sourceFiles(candidate, found);
-    } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+    } else if (/\.(?:mts|tsx?)$/.test(entry.name) && !/\.test\.(?:mts|tsx?)$/.test(entry.name)) {
       found.push(candidate);
     }
   }
