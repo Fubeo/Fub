@@ -299,6 +299,16 @@ pub(crate) struct DefinitionSite {
     pub(crate) dest: Span,
 }
 
+impl DefinitionSite {
+    fn of(def: &Definition) -> Self {
+        DefinitionSite {
+            label: def.label.clone(),
+            url: def.url.clone(),
+            dest: def.dest,
+        }
+    }
+}
+
 /// Il parse, con le definizioni nell'ordine in cui stanno nella sorgente.
 pub(crate) fn parse_with_definitions(
     source: &str,
@@ -313,7 +323,7 @@ pub(crate) fn parse_with_definitions(
 fn parse_collecting(
     source: &str,
     ctx: &ParseContext,
-    sites: Option<&mut Vec<DefinitionSite>>,
+    mut sites: Option<&mut Vec<DefinitionSite>>,
 ) -> Result<DocumentModel, FormatError> {
     // `offsets` sulla sorgente **intera** — è lì che vivono gli `Span` — e a
     // comrak la vista senza BOM, perché per lui un `U+FEFF` in testa sarebbe
@@ -342,12 +352,8 @@ fn parse_collecting(
     // sourcepos dei paragrafi che restano: il contenuto residuo non comincia
     // più alla riga del primo `[`.
     let defs = recover_definitions(root, source, &offsets, &options);
-    if let Some(sites) = sites {
-        sites.extend(defs.iter().map(|def| DefinitionSite {
-            label: def.label.clone(),
-            url: def.url.clone(),
-            dest: def.dest,
-        }));
+    if let Some(sites) = sites.as_deref_mut() {
+        sites.extend(defs.iter().map(DefinitionSite::of));
     }
 
     let mut acc = Acc::default();
@@ -410,7 +416,8 @@ fn parse_collecting(
     let known: HashSet<usize> = defs.iter().map(|def| def.span.start).collect();
     insert_definitions(defs, &mut body);
     if ctx.enabled(syntax::FOOTNOTES) {
-        let mut others = recover_unreferenced_footnotes(source, frontmatter_end, ctx, &mut body);
+        let mut others =
+            recover_unreferenced_footnotes(source, frontmatter_end, ctx, &mut body, sites);
         others.retain(|def| !known.contains(&def.span.start));
         insert_definitions(others, &mut body);
     }
@@ -443,6 +450,7 @@ fn recover_unreferenced_footnotes(
     frontmatter_end: usize,
     ctx: &ParseContext,
     body: &mut Vec<Block>,
+    sites: Option<&mut Vec<DefinitionSite>>,
 ) -> Vec<Definition> {
     if !source.contains("[^") {
         return Vec::new();
@@ -522,7 +530,7 @@ fn recover_unreferenced_footnotes(
     if labels.is_empty() {
         return Vec::new();
     }
-    let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx);
+    let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx, sites);
     for block in &mut body[first..] {
         let Some((whole, content)) = read.remove(&block.span().start) else {
             continue;
@@ -550,6 +558,7 @@ fn footnotes_as_if_cited(
     source: &str,
     labels: &str,
     ctx: &ParseContext,
+    sites: Option<&mut Vec<DefinitionSite>>,
 ) -> (CitedNotes, Vec<Definition>) {
     let cited = format!("{source}\n\n{labels}\n");
     let offsets = Offsets::new(&cited);
@@ -565,6 +574,15 @@ fn footnotes_as_if_cited(
     // Le definizioni di collegamento scritte dentro queste note: chi legge il
     // documento non le vede, perché comrak ha tolto la nota dall'albero.
     let mut defs = recover_definitions(root, &cited, &offsets, &options);
+    // Valgono però per tutto il documento: chi riscrive un link le deve trovare.
+    if let Some(sites) = sites {
+        let known: HashSet<usize> = sites.iter().map(|site| site.dest.start).collect();
+        sites.extend(
+            defs.iter()
+                .filter(|def| def.span.end <= source.len() && !known.contains(&def.dest.start))
+                .map(DefinitionSite::of),
+        );
+    }
     for node in root.children() {
         if !matches!(node.data.borrow().value, NodeValue::FootnoteDefinition(_)) {
             continue;
