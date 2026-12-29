@@ -249,6 +249,53 @@ describe("la sessione che si chiude", () => {
   });
 });
 
+describe("un documento rinato mentre la sessione di quello sparito si chiude", () => {
+  /// La sessione vecchia ha «vecchio» non salvato, il file sparisce e il riquadro se ne va col motore che tace.
+  const reborn = async (r: Rig) => {
+    const old = r.sessions.acquire(DOC);
+    await old.ready;
+    old.engine.text = "vecchio";
+    old.edited("a");
+    const gate = deferred();
+    old.engine.gate = gate.promise;
+    void r.sessions.removed(DOC);
+    old.release();
+    await vi.advanceTimersByTimeAsync(0);
+    r.state.drafts.delete(DOC);
+    outside(r, "rinato", 7);
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    return { lease, answer: gate.resolve };
+  };
+
+  it("ha la sua sessione, e ciò che ci si scrive va nel file", async () => {
+    const r = rig();
+    const { lease, answer } = await reborn(r);
+    expect(lease.gone()).toBe(false);
+    lease.engine.text = "rinato e altro";
+    lease.edited("b");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(fileText(r)).toBe("rinato e altro");
+    answer();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(fileText(r)).toBe("rinato e altro");
+    expect(r.sessions.has(DOC)).toBe(true);
+  });
+
+  it("la bozza tardiva di quello sparito non copre la sua", async () => {
+    const r = rig();
+    const { lease, answer } = await reborn(r);
+    r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+    lease.engine.text = "nuovo";
+    lease.edited("b");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(draftText(r)).toBe("nuovo");
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draftText(r)).toBe("nuovo");
+  });
+});
+
 describe("una scrittura lenta che finisce dopo la chiusura", () => {
   /// La sessione vecchia scrive «uno» e si chiude; il documento riaperto ha
   /// «nuovo» soltanto in bozza. `land` fa finire la scrittura di prima.
