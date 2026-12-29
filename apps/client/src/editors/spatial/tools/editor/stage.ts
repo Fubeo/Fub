@@ -156,6 +156,7 @@ export function installStage(ctx: EditorContext): void {
   /// Le tavole per la sezione «Tavole» del Design: quelle del disegno, la tavola dove sta la vista.
   const tavoleSezioni = (): TavoleDocumento => ({
     elenco: ctx.boardsNow().map((b) => ({ id: b.id, nome: b.name, rect: b.rect })),
+    ...(ctx.scene.root.page === null ? {} : { pagina: pageRect(ctx.scene.root.page) }),
     attuale: ctx.currentBoard()?.id ?? null,
     // Come Vai alla tavola di VectorCraft: la sceglie e la inquadra nella finestra.
     visita: (indice) => void ctx.visitBoard(indice, true),

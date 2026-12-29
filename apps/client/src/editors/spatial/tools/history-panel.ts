@@ -2,7 +2,7 @@
 // riga dove si è adesso. Un clic o Invio su un passo porta lì in un colpo,
 // annullando o ripetendo i passi in mezzo. In cima c'è il disegno com'era:
 // «Disegno aperto», o «Inizio della cronologia» quando la pila ha dimenticato
-// i passi più vecchi. Un segno sta sotto il passo dopo cui è stato messo, col
+// i passi più vecchi o la cronologia è stata cancellata. Un segno sta sotto il passo dopo cui è stato messo, col
 // suo nome.
 //
 // - **Un elenco ARIA.** `role="listbox"`, il fuoco sull'elenco e la riga
@@ -48,9 +48,10 @@ export interface HistoryView {
   /// ripetere.
   readonly steps: readonly Step[];
   readonly done: number;
-  /// Il punto prima del passo più vecchio, e se la pila ha dimenticato i
-  /// passi prima di lui.
+  /// Il punto prima del passo più vecchio, se è il disegno com'era quando si
+  /// è aperto, e se la pila ha dimenticato i passi prima di lui.
   readonly start: number;
+  readonly fromOpening: boolean;
   readonly trimmed: boolean;
   /// Quanti passi la pila ricorda, per dirlo quando ne dimentica.
   readonly limit: number;
@@ -174,7 +175,7 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
   const indexOf = (key: string | null): number => (key === null ? -1 : rows.findIndex((row) => row.key === key));
   const editable = (): boolean => view?.editable ?? false;
 
-  const startLabel = (): string => t(view?.trimmed ? "draw.history.start" : "draw.history.opened");
+  const startLabel = (): string => t(view?.fromOpening === false ? "draw.history.start" : "draw.history.opened");
   const labelOf = (row: Row): string => (row.kind === "start" ? startLabel() : row.kind === "step" ? stepName(row.step.label) : row.mark.name);
 
   /// Le righe della cronologia `next`: la partenza, poi ogni passo coi segni

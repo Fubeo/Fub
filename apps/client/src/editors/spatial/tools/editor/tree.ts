@@ -706,6 +706,7 @@ export function installTree(ctx: EditorContext): void {
       steps: history.steps(),
       done: history.done,
       start: history.start,
+      fromOpening: history.fromOpening,
       trimmed: history.trimmed,
       limit: HISTORY_LIMIT,
       marks: history.marks,

@@ -218,7 +218,7 @@ export function installOperations(ctx: EditorContext): void {
   const whereNow = (mark: Mark | null): string => {
     const at = history.position;
     if (mark !== null && mark.at === at) return t("draw.history.where.mark", { name: mark.name });
-    if (at === history.start) return t(history.trimmed ? "draw.history.where.start" : "draw.history.where.opened");
+    if (at === history.start) return t(history.fromOpening ? "draw.history.where.opened" : "draw.history.where.start");
     const step = history.steps()[history.done - 1]!;
     return t("draw.history.where.step", { action: stepName(step.label) });
   };
