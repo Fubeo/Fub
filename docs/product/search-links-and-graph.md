@@ -206,9 +206,9 @@ trova. Sotto, «In entrata · N» elenca chi la cita, cinque righe e «e altri N
 
 `heading.rename`, dalla palette, rinomina un titolo della nota aperta e
 aggiorna i `[[nota#titolo]]` che lo nominano, nella nota stessa
-(`[[#titolo]]`) e nelle altre. Si tocca un link solo se porta a quel titolo
-e col nome nuovo smetterebbe di portarci: un link a un omonimo in
-un'altra nota, o scritto con l'id esplicito del titolo, resta com'è. Il
+(`[[#titolo]]`) e nelle altre, anche in una proprietà. Si tocca un link solo se
+porta a quel titolo e col nome nuovo smetterebbe di portarci: un link a un
+omonimo in un'altra nota, o scritto con l'id esplicito del titolo, resta com'è. Il
 comando rifiuta un titolo con formattazione nel testo, un nome che un altro
 titolo porta già, anche solo come id esplicito, un nome che il formato
 leggerebbe in un altro modo (`Fine <b>`) e una rinomina che sposterebbe
@@ -366,12 +366,11 @@ cambia misura (la legenda che compare, un pannello che si apre o si chiude),
 così la vista dipende solo dalla misura finale; dopo un gesto, un cambio di
 larghezza la scala in proporzione e uno di altezza la lascia com'è.
 
-Tornando alla linguetta del grafo, o rifacendo la vista dalla barra, la shell
-riprende posizioni, pin, temperatura e inquadratura del montaggio precedente se
-i due insiemi di nodi coincidono almeno al 60% in entrambi i versi; i nodi
-nuovi nascono accanto ai vicini già piazzati. Sotto la soglia, per esempio
-passando dal grafo globale a quello locale, il layout riparte dalla semina.
-Ridimensionare il riquadro tiene fermo il centro della vista.
+Tornando alla linguetta del grafo nello stesso vault, o rifacendo la vista dalla
+barra, ogni nota riparte da dov'era e quelle fissate restano fissate; un nodo
+nuovo nasce accanto a un vicino già piazzato, se ne ha uno. Riaprendo la
+linguetta l'inquadratura si rifà su tutto il grafo. Chiudendo Fub il layout si
+perde. Ridimensionare il riquadro tiene fermo il centro della vista.
 
 La simulazione usa un motore fisico deterministico a passo fisso (1/60 s) con sei preset che accoppiano forze e aspetto (**Lettura pulita**, **Organico**, **Compatto**, **Esplorazione densa**, **Arioso**, **Elastico**) e tre stili di nodo (**Cerchi**, **Sfumato**, **Anelli**). Le note isolate sentono un richiamo morbido verso il centro e sotto la soglia di raffreddamento il grafo si assesta fino a fermarsi senza moto perpetuo.
 
@@ -431,9 +430,9 @@ non è Markdown.
 - il layout visuale non è dato persistente del documento;
 - il comando esplicito **Riscalda** riattiva il loop; il runner lo verifica con
   un campione di 120 frame, senza tenere il lavoro acceso indefinitamente;
-- per cardinalità fino a 400 nodi la repulsione è esatta O(n²); da 401 a 2000
-  nodi usa Barnes–Hut con costo atteso O(n log n) e collisioni; oltre 2000 usa
-  Barnes–Hut atteso e omette le collisioni;
+- per cardinalità fino a 400 nodi la repulsione è esatta O(n²); da 401
+  nodi in su usa Barnes–Hut con costo atteso O(n log n). Le collisioni valgono a
+  ogni misura, se accese; oltre 2500 nodi si omette lo spazio personale;
 - lo sleep del loop è preservato quando alpha, camera e trascinamento non
   richiedono lavoro;
 - i valori osservati e i criteri provvisori sono raccolti nel

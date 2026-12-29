@@ -2,7 +2,7 @@
 // tela, gesti, plancia «Modifica», elenco accessibile e stati caricamento/vuoto/errore.
 
 import { openHintSource } from "../editors/core/hints";
-import type { GrafoChart } from "../grafo/chart";
+import type { GrafoChart, GraphLayout } from "../grafo/chart";
 import { loadConf } from "../grafo/config";
 import { attachGraphGestures } from "../grafo/gestures";
 import type { NodeMeta } from "../grafo/paint/types";
@@ -15,7 +15,7 @@ import { openWikilink } from "../state/document-controller";
 import { openDocumentBeside } from "../state/document-controller-open";
 import { onEvent } from "../state/kernel";
 import { pane, panes } from "../state/layout";
-import { on } from "../state/store";
+import { on, openVaultRoot } from "../state/store";
 import { registerCustomRenderer, type OnAction } from "../ui/custom";
 import { Lifetime } from "../ui/lifetime";
 import { notify } from "../ui/notify";
@@ -38,7 +38,9 @@ const TAG = "tag";
 const PAGE_SIZE = 50;
 
 let lastDocument: string | null = null;
-let rememberedLayout: Map<string, [number, number]> | undefined;
+/// Il grafo com'era quando la sua linguetta si è chiusa, col vault a cui
+/// appartiene: in un altro vault una nota con lo stesso percorso è un'altra.
+let remembered: { vault: string | undefined; layout: GraphLayout } | undefined;
 const chartsByPane = new WeakMap<GraphPaneEntry, GrafoChart>();
 
 export function activeGraphChart(): GrafoChart | null {
@@ -145,6 +147,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
   let currentSay = "";
   let lastGroupNames: readonly string[] = [];
   let listPage = 0;
+  const vault = openVaultRoot();
   let disposed = false;
 
   const act = (action: string, p: Record<string, unknown>): void => {
@@ -372,7 +375,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
         engine.noteGraphOpened();
         const created = engine.createGrafoChart({
           conf,
-          layout: rememberedLayout,
+          layout: remembered?.vault === vault ? remembered?.layout : undefined,
           events: {
             say: (text) => {
               currentSay = text;
@@ -488,7 +491,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
     if (disposed) return;
     disposed = true;
     if (chart) {
-      rememberedLayout = chart.snapshot();
+      remembered = { vault, layout: chart.snapshot() };
       chartsByPane.delete(paneEntry);
       chart.unmount();
       chart = null;

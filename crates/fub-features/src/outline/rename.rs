@@ -24,6 +24,10 @@
 //! nel sorgente (una destinazione con escape, un link per riferimento) resta
 //! com'era.
 //!
+//! Un link in una proprietà (`progetto: "[[Nota#Titolo]]"`) segue il titolo
+//! come uno nel testo: nel modello non ha uno span, e lo ritrova
+//! [`crate::frontmatter_links`].
+//!
 //! In una lavagna i link stanno dentro il JSON, e la scheda di un file nomina
 //! il titolo nel suo `subpath`: li riscrive [`super::rename_canvas`].
 //!
@@ -40,11 +44,15 @@ use fub_abi::model::{
     canonical_anchor, heading_matches, parse_wikilink_inner, DocId, Heading, HeadingSlugs, Link,
     LinkTarget, Span,
 };
+use fub_abi::query::{PropertyLinkPredicate, QueryExpr};
 use fub_abi::rules::path::{percent_decode, split_fragment};
 use fub_abi::text::{Arg, Text};
-use fub_abi::traits::{CommandProvider, HostApi, IndexQuery, IndexResult};
+use fub_abi::traits::{
+    CommandProvider, Excerpts, HostApi, IndexQuery, IndexResult, PropertySelect,
+};
 
 use super::rename_canvas;
+use crate::frontmatter_links::lone_links;
 
 /// Rinomina un titolo di una nota e aggiorna i link che lo nominano.
 pub const HEADING_RENAME: &str = "heading.rename";
@@ -256,6 +264,75 @@ fn link_edits(
     Ok(edits)
 }
 
+/// Gli edit di [`link_edits`] per i link scritti nelle proprietà di `source`.
+fn property_edits(
+    source: &str,
+    outline: &[Heading],
+    index: usize,
+    renamed: &Heading,
+    mut points_here: impl FnMut(&LinkTarget) -> Result<bool, PluginError>,
+) -> Result<Vec<TextEdit>, PluginError> {
+    let mut edits = Vec::new();
+    for link in lone_links(source) {
+        let inner = link.inner();
+        let target = parse_wikilink_inner(inner).target;
+        let LinkTarget::Wiki {
+            page,
+            heading: Some(written),
+            block: None,
+        } = &target
+        else {
+            continue;
+        };
+        if first_match(outline, written) != Some(index)
+            || heading_matches(written, renamed)
+            || !points_here(&target)?
+        {
+            continue;
+        }
+        let end = inner.find('|').unwrap_or(inner.len());
+        let Some(hash) = inner[..end].find('#') else {
+            continue;
+        };
+        let field = &inner[hash + 1..end];
+        let first = hash + 1 + field.len() - field.trim_start().len();
+        let range = first..first + field.trim().len();
+        let mut next = inner.to_string();
+        next.replace_range(range.clone(), &renamed.text);
+        let keeps = matches!(
+            parse_wikilink_inner(&next).target,
+            LinkTarget::Wiki { page: ref p, heading: Some(ref h), block: None }
+                if p == page && *h == renamed.text
+        );
+        if keeps {
+            edits.push(link.replace(range, &renamed.text));
+        }
+    }
+    Ok(edits)
+}
+
+/// Le note che nominano `doc` in una proprietà: l'indice dei collegamenti in
+/// entrata conta solo i link del testo.
+fn property_sources(host: &dyn HostApi, doc: &DocId) -> Result<Vec<DocId>, PluginError> {
+    let leaf = PropertyLinkPredicate {
+        targets: vec![doc.clone()],
+        key: None,
+    };
+    let answer = match host.query_index(IndexQuery::Documents {
+        matching: QueryExpr::of(leaf.into_predicate()),
+        sort: None,
+        select: PropertySelect::None,
+        page: None,
+        excerpts: Excerpts::Omit,
+    }) {
+        // Un host senza quell'indice non ha link di proprietà da seguire.
+        Err(PluginError::Unserved(_)) => return Ok(Vec::new()),
+        answer => answer?,
+    };
+    let rows = answer.documents()?.items;
+    Ok(rows.into_iter().map(|row| row.doc).collect())
+}
+
 /// Gli edit di [`link_edits`] in `from`, qualunque forma abbia il suo sorgente.
 #[allow(clippy::too_many_arguments)]
 fn source_edits(
@@ -270,7 +347,9 @@ fn source_edits(
 ) -> Result<Vec<TextEdit>, PluginError> {
     let here = |target: &LinkTarget| resolves_to(host, target, from, doc);
     if !rename_canvas::is_canvas(host, from) {
-        return link_edits(source, links, outline, index, renamed, here);
+        let mut edits = property_edits(source, outline, index, renamed, here)?;
+        edits.extend(link_edits(source, links, outline, index, renamed, here)?);
+        return Ok(edits);
     }
     #[cfg_attr(not(feature = "lavagna"), allow(unused_mut))]
     let mut edits = rename_canvas::edits_in_json(source, links, |text, link| {
@@ -476,12 +555,14 @@ fn rename_heading(
             page: None,
         })?
         .backlinks()?
-        .items;
+        .items
+        .into_iter()
+        .map(|backlink| backlink.source)
+        .chain(property_sources(host, &doc)?);
     let mut seen = std::collections::BTreeSet::new();
     let mut attempted = 1;
     let mut failures = Vec::new();
-    for backlink in sources {
-        let from = backlink.source;
+    for from in sources {
         if from == doc || !seen.insert(from.clone()) {
             continue;
         }
