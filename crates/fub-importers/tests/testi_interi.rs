@@ -4,9 +4,9 @@
 
 use fub_abi::traits::VaultRead;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
-use fub_importers::common::yaml_scalar;
+use fub_importers::common::{yaml_key, yaml_scalar};
 use fub_importers::textpack::TextpackImport;
-use fub_importers::{ArchiveImport, GenericXmlImport, TomboyImport};
+use fub_importers::{ArchiveImport, CsvImport, GenericXmlImport, TomboyImport};
 use fub_sdk::testing::MemoryHost;
 
 fn run(
@@ -326,4 +326,41 @@ fn an_imported_title_reads_back_as_it_was() {
     }
     assert_eq!(yaml_scalar("C# per tutti"), "C# per tutti");
     assert_eq!(yaml_scalar("-5 gradi"), "-5 gradi");
+}
+
+/// Un carattere di controllo o un separatore di riga in una cella, o nel nome
+/// di una colonna, non fa perdere le proprietà della nota e non cambia il testo.
+#[test]
+fn a_control_character_does_not_lose_the_imported_properties() {
+    use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+    let read = |text: String| {
+        let model = fub_format_markdown::MarkdownProvider
+            .parse(
+                &DocumentSource::Text(text),
+                &ParseContext::obsidian("Nota.md"),
+            )
+            .unwrap();
+        serde_json::to_value(&model.frontmatter).unwrap()
+    };
+    for odd in [
+        "a\u{7f}b",
+        "a\u{85}b",
+        "a\u{90}b",
+        "C#\u{2028}b",
+        "C#\u{2029}b",
+    ] {
+        let front = read(format!("---\n{}: ok\n---\n", yaml_key(odd)));
+        assert_eq!(front[odd], "ok", "{odd:?}");
+
+        let csv = format!("Nome,Testo\nUno,{odd}\n");
+        let mut host = MemoryHost::new();
+        let report = run(&mut CsvImport, &mut host, "righe.csv", csv.as_bytes());
+        let row = report
+            .documents
+            .iter()
+            .map(|written| read(host.read_document(&written.doc).unwrap()))
+            .find(|front| front.get("Testo").is_some())
+            .unwrap_or_else(|| panic!("nessuna riga con le sue proprietà: {odd:?}"));
+        assert_eq!(row["Testo"], odd, "{odd:?}");
+    }
 }
