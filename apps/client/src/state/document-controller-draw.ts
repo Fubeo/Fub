@@ -8,7 +8,7 @@ import { componentsReady } from "./components";
 import { type EditorSurface, type SourceView, type SurfaceOverride, type SurfaceRequest } from "../editors/core/registry";
 import { Queue } from "../ui/race";
 import { type SyntaxForm } from "../host/contract";
-import { emit, leaveVaultVisit, state } from "./store";
+import { emit, leaveVaultVisit, state, vaultVisit } from "./store";
 import { clearAllRemovedNotices } from "./sheet-notices";
 import { syntaxForms } from "../host/query";
 import { documentSessions, isDocumentDeletedDuringRead, type DocumentSurfaceSource } from "./document-session";
@@ -390,15 +390,29 @@ export function closingTab(paneId: string, asked: number): Change<Tab | null> {
   };
 }
 
+/// Se la finestra è ancora nel vault di adesso, coi suoi riquadri montati. Chi
+/// rilascia più schede in fila lo richiede dopo ogni attesa (una domanda
+/// «Modifiche non salvate» dura quanto vuole): cambiato il vault, le schede
+/// rimaste le ha già chiuse `resetDocumentsForVault`, e quelle col loro stesso
+/// nome sono di un altro.
+export function stillHere(): () => boolean {
+  const visit = vaultVisit();
+  return () => !drawingStopped && visit !== null && vaultVisit() === visit;
+}
+
 /// Chiude delle schede di un riquadro e rilascia ciò che tenevano. `change` le
 /// chiude e le rende; se una tiene del testo non confermato non se ne chiude
 /// nessuna, e la scheda lo dice (`leave-pane.ts`).
 async function closeAndRelease(paneId: string, change: Change<readonly Tab[]>): Promise<void> {
+  const here = stillHere();
   const closed = leaving(change);
   const gone = closed instanceof Promise ? await closed : closed;
   if (!gone) return;
-  for (const tab of gone) await releaseTab(paneId, tab);
-  await synchronize();
+  for (const tab of gone) {
+    if (!here()) return;
+    await releaseTab(paneId, tab);
+  }
+  if (here()) await synchronize();
 }
 
 /// Chiude una tab per indice, come la ×: rilascia ciò che teneva.
