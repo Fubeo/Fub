@@ -60,7 +60,7 @@ describe("lo strumento dopo un incolla del motore", () => {
   });
 
   it("un incolla rifiutato o non scritto lascia lo strumento", async () => {
-    expect(await incollaNelCompleto({ refused: "locked" })).toEqual(["scelti"]);
+    expect(await incollaNelCompleto({ refused: "locked" })).toEqual([]);
     expect(await incollaNelCompleto({ ops: "[1]" }, false)).toEqual([]);
   });
 });

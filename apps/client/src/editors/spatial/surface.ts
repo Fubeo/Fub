@@ -1373,7 +1373,16 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     // Il motore, la vista e i passi di annulla restano: la `DocumentSession`
     // porta già il nome nuovo, qui servono i percorsi relativi al disegno.
     followRename: (to) => {
+      const folder = (path: string): string => path.slice(0, path.lastIndexOf("/") + 1);
+      const moved = folder(to) !== folder(documentId);
       documentId = to;
+      if (!moved) return;
+      // Da un'altra cartella lo stesso `href` nomina un altro file: le immagini
+      // della Lettura si rileggono, e una lettura partita prima non conta.
+      readImages.clear();
+      imagesRound++;
+      shownText = null;
+      if (!readHost.hidden) showImage();
     },
     // In una scheda a tutta pagina c'è il resto degli strumenti (T46): lo
     // spazio Completo, sempre nella fila sopra il foglio.

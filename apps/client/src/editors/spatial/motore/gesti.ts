@@ -753,7 +753,11 @@ export function installGestiMotore(ctx: EditorContext): void {
     let motivo: string | null = null;
     g.sent += events.length;
     const request = inner.catena.then(() => inner.avvio).then(async (started) => {
-      if (started === null || inner.perso) return null;
+      if (started === null || inner.perso) {
+        // Chi chiude aspetta questo gesto: non è entrato, e lo deve sapere.
+        if (!ctx.disposed) motivo = motivoDellaRisposta(porta?.assente() ?? null);
+        return null;
+      }
       const outcome = await started.sessione.gesto({ ...started.base, phase, events, ...(inputs.length > 0 ? { inputs } : {}) });
       if (outcome !== null && !("kind" in outcome)) {
         // Le parti che il gesto ha trovato vanno nel chip «N parti restano
@@ -768,6 +772,7 @@ export function installGestiMotore(ctx: EditorContext): void {
           stati.registra(g.tool.engine.id, outcome.state, phase !== "preview" || g.ended);
           if (ctx.motoreTool === g.tool.engine.id) applyToolCursor();
         }
+        motivo = motivoDellaRisposta(outcome);
         return outcome;
       }
       // Il motore è mancato a metà: fermo (`outcome` dice perché), o la

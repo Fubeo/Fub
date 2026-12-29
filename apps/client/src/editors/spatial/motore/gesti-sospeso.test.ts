@@ -325,6 +325,40 @@ describe("il gesto lasciato a metà", () => {
     expect(sessions.text(DOC)).toBe(EMPTY);
   });
 
+  it("il motore che si ferma a metà del trascinamento: chi chiude al rilascio lo sa lo stesso", async () => {
+    const { editor, fake } = await apri(null, trascinato);
+    await puntatore(editor, "pointerdown", 40, 60);
+    await settle();
+    fake.fault("drawingGesture", { kind: "internal", message: "il motore si è fermato" });
+    await puntatore(editor, "pointermove", 80, 90);
+    await settle();
+    const viaggio = new InViaggio();
+    Object.defineProperty(motore, "inViaggio", { value: viaggio });
+    await puntatore(editor, "pointerup", 80, 90);
+    if (viaggio.any()) {
+      const chiude = expect(viaggio.landed()).rejects.toThrow(testo("document.held_lost"));
+      await settle();
+      await chiude;
+    } else expect.unreachable("il rilascio non è in viaggio");
+  });
+
+  it("un trascinamento che il motore rifiuta al rilascio: chi chiude sa il perché", async () => {
+    const { editor } = await apri(null, { ...trascinato, gesto: (gesture) => {
+      const esito = (trascinato.gesto as unknown as (g: DrawingGesture) => DrawingOutcome)(gesture);
+      return gesture.phase === "commit" ? { ...esito, ops: null, refused: "locked" } : esito;
+    } } as DrawingFake);
+    await puntatore(editor, "pointerdown", 40, 60);
+    await puntatore(editor, "pointermove", 80, 90);
+    await settle();
+    const viaggio = new InViaggio();
+    Object.defineProperty(motore, "inViaggio", { value: viaggio });
+    await puntatore(editor, "pointerup", 80, 90);
+    const chiude = expect(viaggio.landed()).rejects.toThrow();
+    await settle();
+    await chiude;
+    expect(sessions.text(DOC)).toBe(EMPTY);
+  });
+
   it("un carattere di AltGr (Ctrl+Alt su Windows) si scrive, e non chiude il testo", async () => {
     const { editor, fake } = await apri("type", finto(true));
     await clic(editor, 40, 60);

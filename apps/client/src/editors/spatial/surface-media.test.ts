@@ -206,6 +206,26 @@ describe("le immagini del vault", () => {
     expect(images.reads.filter((path) => path === "foto.png")).toHaveLength(2);
   });
 
+  it("spostato in un'altra cartella, il disegno rilegge le immagini da lì", async () => {
+    const created = vi.spyOn(URL, "createObjectURL");
+    const files: Record<string, Blob> = { "foto.png": new Blob([PNG], { type: "image/png" }) };
+    const images = shell(files);
+    const { surface } = mount(PICTURES, parent, { images });
+    surface.setMode!("read");
+    await settle();
+    expect(await lastShown(created)).toContain(`href="${PNG_URI}"`);
+    const letture = images.reads.length;
+    delete files["foto.png"];
+    surface.followRename!("altrove/casa.svg");
+    await settle();
+    expect(images.reads.slice(letture)).toEqual(["foto.png", "manca.png"]);
+    expect(await lastShown(created)).not.toContain(PNG_URI);
+    // Un nome nuovo nella stessa cartella non rilegge niente.
+    surface.followRename!("altrove/villa.svg");
+    await settle();
+    expect(images.reads).toHaveLength(letture + 2);
+  });
+
   it("una lettura che finisce dopo un testo nuovo non mostra il testo di prima", async () => {
     const created = vi.spyOn(URL, "createObjectURL");
     let release: () => void = () => {};

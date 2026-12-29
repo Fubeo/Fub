@@ -199,13 +199,13 @@ export async function chiama(
   return esito === null || "kind" in esito ? null : esito;
 }
 
-/// Un esito che non è un'anteprima: la selezione, le operazioni in un passo, e
+/// Un esito che non è un'anteprima: le operazioni in un passo, la selezione, e
 /// lo si dice, con le perdite dell'esito se ce ne sono. Un rifiuto del motore si dice col suo motivo (`motivoDelRifiuto`,
 /// come per i colori) e non cambia niente. `true` se il comando è andato: le
 /// operazioni sono entrate (o non ce n'erano), senza un rifiuto.
 export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: AzioniEsito): boolean {
   if (esito.refused !== null) {
-    azioni.seleziona(esito.selection);
+    // La selezione resta quella che c'è: un rifiuto del motore la porta vuota.
     const motivo = motivoDelRifiuto(esito.refused);
     // Un oggetto bloccato nella selezione dice da sé di sbloccarlo o toglierlo (T13).
     if (motivo === "draw.reason.lockedSelection") {
