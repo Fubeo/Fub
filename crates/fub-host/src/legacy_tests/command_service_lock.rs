@@ -1060,3 +1060,48 @@ fn a_granted_plugin_cannot_invoke_a_host_command_through_run_command() {
     .expect("the shell reaches the host command");
     assert!(vault.root.join("cartella").is_dir());
 }
+
+/// L'«Annulla» di un avviso, premuto mentre un'altra operazione sta finendo:
+/// aspetta il suo turno e poi rifiuta, invece di disfare quella.
+#[test]
+fn undoing_from_a_notice_waits_for_the_operation_still_running() {
+    let vault = vault();
+    let (host, workspace) = open(&vault);
+    let create = |path: &str| {
+        host.invoke_user_command(
+            None,
+            "note.create",
+            serde_json::json!({ "name": path }),
+            InvokeMode::Apply,
+        )
+        .expect("the note is created")
+    };
+    let first = create("Prima").undo.expect("creating undoes").steps;
+
+    std::thread::scope(|scope| {
+        let turn = workspace.write_turn();
+        let undoing = scope.spawn(|| {
+            host.invoke_undo_of(
+                None,
+                &first,
+                fub_features::VAULT_UNDO,
+                serde_json::Value::Null,
+                InvokeMode::Apply,
+            )
+        });
+        let since = Instant::now();
+        while workspace.queued() == 0 {
+            assert!(since.elapsed() < TIMEOUT, "the undo never asked for a turn");
+            std::thread::yield_now();
+        }
+        create("Seconda");
+        drop(turn);
+        let refused = undoing.join().expect("the undo returns");
+        assert!(
+            matches!(refused, Err(PluginError::Conflict(_))),
+            "{refused:?}"
+        );
+    });
+    assert!(vault.root.join("Prima.md").exists());
+    assert!(vault.root.join("Seconda.md").exists());
+}

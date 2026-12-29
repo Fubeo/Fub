@@ -81,15 +81,13 @@ pub(crate) async fn invoke_command_in_lane(
         "command",
         domande::CORSIA_COMANDI,
         move |host| {
-            if let Some(steps) = undoes {
-                host.check_last_operation(vault.as_deref(), &steps)?;
+            let vault = vault.as_deref();
+            let args = args.unwrap_or(serde_json::Value::Null);
+            let mode = mode.unwrap_or(InvokeMode::Apply);
+            match undoes {
+                Some(steps) => host.invoke_undo_of(vault, &steps, &command, args, mode),
+                None => host.invoke_user_command(vault, &command, args, mode),
             }
-            host.invoke_user_command(
-                vault.as_deref(),
-                &command,
-                args.unwrap_or(serde_json::Value::Null),
-                mode.unwrap_or(InvokeMode::Apply),
-            )
         },
     )
     .await

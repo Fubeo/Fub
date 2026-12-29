@@ -76,8 +76,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   vault», che salva il sospeso, chiude e riapre il vault nell'host.
 - **«Annulla» accanto a un esito vale per quel gesto.** Manda `vault.undo` con
   `undoes`, i passi di `outcome.undo`: se intanto l'ultima operazione del vault
-  è un'altra, o quella è già stata annullata, l'host rifiuta con `conflict` e
-  non tocca niente (`Host::check_last_operation`). Senza `undoes`, come dalla
+  è un'altra, anche una che stava finendo, o quella è già stata annullata,
+  l'host rifiuta con `conflict` (`Host::invoke_undo_of`). Senza `undoes`, come dalla
   palette e dal tasto, `vault.undo` disfa l'ultima operazione.
 - **Scrittura.** La barra di formato ha tre forme (`editor.toolbar`:
   `compatta`, `completa`, `nascosta`; `chrome.formatbar.visible` spento da
