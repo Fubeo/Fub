@@ -449,7 +449,9 @@ export function exportDialog(options: ExportDialogOptions): Promise<ExportChoice
         off,
         format: (chosen(format) as ExportFormat | undefined) ?? state.format,
         size: byWidth.checked ? { pixels: Number(width.value) } : { scale: scale ?? 2 },
-        background: none.checked ? "none" : "paper",
+        // Col JPEG il campo mostra la carta: la scelta di prima resta, e vale
+        // di nuovo col formato dopo.
+        background: none.disabled ? state.background : none.checked ? "none" : "paper",
         print: {
           paper: paperSelect.value as ExportPaper,
           custom: [millimetresOf(customWidth), millimetresOf(customHeight)],
@@ -498,7 +500,7 @@ export function exportDialog(options: ExportDialogOptions): Promise<ExportChoice
       const jpeg = state.format === "jpeg";
       none.disabled = jpeg;
       backgroundHint.hidden = !jpeg;
-      if (jpeg) paper.checked = true;
+      (state.background === "none" && !jpeg ? none : paper).checked = true;
       formatHint.textContent = t(`draw.export.format.${state.format}.hint`);
       // La pagina del PDF: margini, orientamento e adattamento soltanto con
       // una carta col suo formato; l'orientamento di una carta su misura è
