@@ -49,7 +49,7 @@ export const SETTINGS_OPEN_NS = "fub.settings.open";
 /// risposta che non ne salva un pezzo per sbaglio è ricaricare la finestra.
 export const VAULT_RESTORED_NS = "fub.vault.restored";
 
-/// L'esito di `settings.import_obsidian`: le impostazioni le ha già scritte
+/// L'esito di `settings.import_obsidian` (`fub_abi::ui::OBSIDIAN_IMPORTED_NS`): le impostazioni le ha già scritte
 /// l'host; segnalibri (`bookmarks`), frammenti CSS (`snippets`) e spazi di
 /// lavoro (`workspaces`) sono della shell e si portano qui
 /// (`state/obsidian-bookmarks.ts`, `theme/snippets.ts`,

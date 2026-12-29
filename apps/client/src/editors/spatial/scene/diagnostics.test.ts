@@ -170,6 +170,7 @@ describe("la diagnostica (§12)", () => {
         '<image xlink:href="java&#9;script:x"/>' +
         '<a href="note.md"><set attributeName="href" to="javascript:alert(1)"/></a>' +
         '<animate attributeName="xlink:href" values="a.md;javascript:x"/>' +
+        '<set xmlns:l="http://www.w3.org/1999/xlink" attributeName="l:href" to="javascript:x"/>' +
         '<foreignObject><p xmlns="http://www.w3.org/1999/xhtml" onmouseover="x()">' +
         "<script>x()</script></p></foreignObject>",
     ).replace("<svg ", '<svg onload="init()" ');
@@ -182,6 +183,7 @@ describe("la diagnostica (§12)", () => {
       "xlink:href",
       "to",
       "values",
+      "to",
       "onmouseover",
       "script",
     ]);
@@ -196,6 +198,7 @@ describe("la diagnostica (§12)", () => {
         '<a href="javascript.md"><rect fub:onclick="x" width="1" height="1"/></a>' +
           '<x:script xmlns:x="https://example.org">x()</x:script>' +
           '<set attributeName="fill" to="javascript:x"/>' +
+          '<set attributeName="fub:nohref" to="javascript:x"/>' +
           '<text x="0" y="0"><tspan x="0" dy="0">javascript:alert(1)</tspan></text>',
       ),
     );

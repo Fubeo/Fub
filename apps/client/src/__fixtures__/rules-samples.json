@@ -2640,6 +2640,36 @@
       "out": "machine"
     },
     {
+      "path": ".FUB/settings.json",
+      "naming": "existing",
+      "out": "machine"
+    },
+    {
+      "path": ".FUB/settings.json",
+      "naming": "new",
+      "out": "machine"
+    },
+    {
+      "path": "Projects/.Trash/note.md",
+      "naming": "existing",
+      "out": "machine"
+    },
+    {
+      "path": "Projects/.Trash/note.md",
+      "naming": "new",
+      "out": "machine"
+    },
+    {
+      "path": ".traſh/note.md",
+      "naming": "existing",
+      "out": "machine"
+    },
+    {
+      "path": ".traſh/note.md",
+      "naming": "new",
+      "out": "machine"
+    },
+    {
       "path": ".fubbo/note.md",
       "naming": "existing",
       "out": null

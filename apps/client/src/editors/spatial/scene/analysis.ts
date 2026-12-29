@@ -1017,12 +1017,13 @@ function hrefAttr(element: ElementNode): Attr | undefined {
 function activeContent(element: ElementNode): string[] {
   const found: string[] = [];
   if (element.local === "script" && (element.ns === NS_SVG || element.ns === NS_XHTML)) found.push("script");
-  // Un'animazione che porta `href` su `javascript:` vale l'`href` stesso.
+  // Un'animazione che porta `href` su `javascript:` vale l'`href` stesso,
+  // con qualunque prefisso: quello di XLink lo sceglie il documento.
   const attributeName = valueOf(element, NS_NONE, "attributeName");
   const animatesHref = element.ns === NS_SVG
     && (element.local === "set" || element.local === "animate")
     && attributeName !== undefined
-    && (trim(attributeName) === "href" || trim(attributeName) === "xlink:href");
+    && /(?:^|:)href$/.test(trim(attributeName));
   for (const attr of element.attrs) {
     const handler = attr.ns === NS_NONE
       && attr.local.length > 2
