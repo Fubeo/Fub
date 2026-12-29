@@ -240,15 +240,15 @@ function docLine(doc: ImportedDoc): string {
   return `${doc.doc} — ${what}`;
 }
 
-/// Toglie una sorgente depositata e mai importata. Un errore qui non ha
+/// Toglie la sorgente `name`, depositata e mai importata. Un errore qui non ha
 /// nessuno a cui dirlo: la finestra è già andata via, e ciò che resta lo
 /// ritrova `import.status`.
-function dropStaged(job: string): void {
+function dropStaged(job: string, name: string): void {
   void Promise.resolve()
     .then(() => api.invokeCommand("import.cancel", { job }, "apply"))
     .then((outcome) => {
       const id = queuedJob(outcome);
-      if (id !== null) nameJob(id, () => t("activity.job.import_drop"));
+      if (id !== null) nameJob(id, () => t("activity.job.import_drop", { name }));
     })
     .catch(() => {});
 }
@@ -362,7 +362,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     if (!committing) staged = [];
     life.close();
     frame.close();
-    for (const job of leftover) dropStaged(job);
+    for (const job of leftover) dropStaged(job, sourceOf(job));
   };
   current = finish;
   const frame = openFrame(t("import.title"), finish);
@@ -667,7 +667,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       if (closed) {
         // La finestra è andata via durante l'anteprima: le sorgenti
         // depositate non servono a nessuno.
-        for (const job of jobs) dropStaged(job);
+        for (const job of jobs) dropStaged(job, sourceOf(job));
         return;
       }
       staged = jobs;
@@ -683,7 +683,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       if (!submit.disabled) submit.focus();
       return;
     } catch (error) {
-      for (const job of jobs) dropStaged(job);
+      for (const job of jobs) dropStaged(job, sourceOf(job));
       if (!closed) showError(t("import.error.failed", { reason: errorText(error) }));
     }
     if (!closed) working(false);
@@ -726,7 +726,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
         // rimaste depositate, compresa quella appena fallita.
         const leftover = staged;
         staged = [];
-        for (const job of leftover) dropStaged(job);
+        for (const job of leftover) dropStaged(job, sourceOf(job));
       } else {
         if (committed.length > 0) showPlan(t("import.done_title"), outcome());
         showError(message);
@@ -755,7 +755,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       // chiusura, e non resta più un «Importa» da premere.
       const leftover = staged;
       staged = [];
-      for (const job of leftover) dropStaged(job);
+      for (const job of leftover) dropStaged(job, sourceOf(job));
       submit.hidden = true;
       frame.taken();
       undo.hidden = true;

@@ -315,7 +315,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "activity.job.import_preview": "Reading “{name}” for the import",
 "activity.job.import": "Import of “{name}”",
 "activity.job.import_undo": "Undoing the import of “{name}”",
-"activity.job.import_drop": "Cleaning up an unfinished import",
+"activity.job.import_drop": "Cleaning up the unfinished import of “{name}”",
 "notices.title": "Notices",
 "notices.none.label": "Notices: nothing to read",
 "notices.hint": "Notices and jobs",
