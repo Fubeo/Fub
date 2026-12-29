@@ -246,7 +246,7 @@ pub(crate) const NORMALIZATIONS: &[(&str, &str)] = &[
     ),
     (
         "stringhe condivise, stili e metadati",
-        "sharedStrings, styles e metadata non contano da sé: si risolvono nelle celle, nelle righe, nelle colonne e nelle regole che li nominano; una cartella senza styles ha gli stili di una cartella nuova di Excel, con cui Excel la apre",
+        "sharedStrings, styles e metadata non contano da sé: si risolvono nelle celle, nelle righe, nelle colonne, nelle tabelle e nelle regole che li nominano (gli stili di tabella propri e quelli predefiniti diversi dai soliti si contano sulla cartella); una cartella senza styles ha gli stili di una cartella nuova di Excel, con cui Excel la apre",
     ),
     (
         "formule condivise",
