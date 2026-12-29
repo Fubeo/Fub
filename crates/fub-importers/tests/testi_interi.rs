@@ -3,7 +3,7 @@
 //! gli allegati rinominati, uno ZIP coi nomi di Windows.
 
 use fub_abi::traits::{VaultRead, VaultWrite};
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_importers::common::{yaml_key, yaml_scalar};
 use fub_importers::textpack::TextpackImport;
 use fub_importers::{ArchiveImport, CsvImport, GenericXmlImport, TomboyImport};
@@ -398,4 +398,66 @@ fn a_control_character_does_not_lose_the_imported_properties() {
             .unwrap_or_else(|| panic!("nessuna riga con le sue proprietà: {odd:?}"));
         assert_eq!(row["Testo"], odd, "{odd:?}");
     }
+}
+
+/// Dentro un archivio una nota di Tomboy e un OPML si leggono come da soli: il
+/// titolo, le proprietà e il taccuino, non un elenco di etichette XML.
+#[test]
+fn in_un_archivio_tomboy_e_opml_si_leggono_come_da_soli() {
+    let tomboy = br#"<?xml version="1.0"?><note version="0.3" xmlns:size="s"><title>Lista della spesa</title><text><note-content>Lista della spesa
+Latte e <size:huge>pane</size:huge></note-content></text><create-date>2020-01-02T03:04:05</create-date><tags><tag>system:notebook:Casa</tag></tags></note>"#;
+    let opml = br#"<opml version="2.0"><head><title>Letture</title><ownerName>Ada</ownerName></head><body><outline text="Romanzi"><outline text="Il nome della rosa"/></outline></body></opml>"#;
+    let xml = br#"<ricetta><nome>Torta</nome></ricetta>"#;
+    let archive = zip(
+        &[
+            (b"note/8f3c.note", b"", tomboy),
+            (b"libri.opml", b"", opml),
+            (b"torta.xml", b"", xml),
+        ],
+        b"",
+    );
+    let mut host = MemoryHost::new();
+    let report = run(&mut ArchiveImport, &mut host, "a.zip", &archive);
+    let read = |ends: &str| {
+        let found = report
+            .documents
+            .iter()
+            .find(|d| d.doc.as_str().ends_with(ends))
+            .unwrap_or_else(|| panic!("{ends}: {:?}", report.documents));
+        host.read_document(&found.doc).unwrap()
+    };
+    let note = read("Casa/Lista della spesa.md");
+    assert!(note.contains("title: Lista della spesa\n"), "{note}");
+    assert!(note.contains("8f3c.note"), "{note}");
+    assert!(note.contains("notebook: Casa\n"), "{note}");
+    assert!(note.contains("2020-01-02T03:04:05"), "{note}");
+    assert!(note.contains("Latte e pane"), "{note}");
+    let outline = read("libri.md");
+    assert!(outline.contains("title: Letture\n"), "{outline}");
+    assert!(outline.contains("Il nome della rosa"), "{outline}");
+    assert!(!outline.contains("outline"), "{outline}");
+    assert!(read("torta.md").contains("Torta"));
+    // Ciò che non ha un posto in Markdown è un avviso, e dice di quale voce.
+    for (entry, lost) in [("8f3c.note", "size:huge"), ("libri.opml", "ownerName")] {
+        assert!(
+            report.log.iter().any(|n| n.level == NoteLevel::Warning
+                && n.message.contains(lost)
+                && n.entry.as_deref().is_some_and(|e| e.contains(entry))),
+            "{entry}: {:?}",
+            report.log
+        );
+    }
+}
+
+/// Un XML con più testo di quanto se ne tiene entra fin dove si può, e il
+/// rapporto dice che è tagliato.
+#[test]
+fn un_xml_con_troppo_testo_entra_tagliato_e_lo_dice() {
+    let line = "parole ".repeat(1024);
+    let count = 33 * 1024 * 1024 / line.len();
+    let xml = format!("<r>{}</r>", format!("<p>{line}</p>").repeat(count));
+    let (text, report) = note(&mut GenericXmlImport, "grande.xml", xml.as_bytes());
+    assert!(text.contains("parole"));
+    assert_eq!(report.log.len(), 1, "{:?}", report.log);
+    assert_eq!(report.log[0].level, NoteLevel::Warning);
 }

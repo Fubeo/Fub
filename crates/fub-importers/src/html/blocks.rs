@@ -31,6 +31,8 @@ pub(super) struct Blocks {
     /// Lunghezza di `out` subito dopo il segno di una voce di elenco: finché
     /// non cresce, il primo blocco della voce resta sulla riga del segno.
     fresh_item: Option<usize>,
+    /// La voce fresca è una casella sola, che finisce col suo blocco.
+    lone_box: bool,
     tables: Vec<Table>,
 }
 
@@ -53,15 +55,23 @@ impl Blocks {
     }
 
     /// Riga vuota dopo un blocco; un blocco vuoto non stacca la sua voce.
-    pub(super) fn close(&self, out: &mut Vec<String>) {
-        if !self.in_fresh_item(out) {
+    pub(super) fn close(&mut self, out: &mut Vec<String>) {
+        if !self.in_fresh_item(out) || self.lone_box {
+            self.item_close();
             out.push("\n\n".to_string());
         }
+    }
+
+    /// Dopo una voce rimasta vuota il blocco seguente non è suo.
+    pub(super) fn item_close(&mut self) {
+        self.fresh_item = None;
+        self.lone_box = false;
     }
 
     pub(super) fn item(&mut self, out: &mut Vec<String>, marker: String) {
         out.push(marker);
         self.fresh_item = Some(out.len());
+        self.lone_box = false;
     }
 
     /// Una casella da spuntare: in testa a una voce ne prende il segno, a
@@ -78,6 +88,7 @@ impl Blocks {
         } else if out.last().is_none_or(|s| s.ends_with('\n')) {
             state.block(out);
             self.item(out, format!("- {mark}"));
+            self.lone_box = true;
         } else {
             state.inline(out, mark.trim_end().to_string());
             state.pending_space = true;

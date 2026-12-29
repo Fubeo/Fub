@@ -586,12 +586,7 @@ fn place_pages(
     out: &mut Vec<Placed>,
 ) {
     let base = sanitize_component(&page.title).unwrap_or_else(|| "Untitled".to_string());
-    let mut stem = base.clone();
-    let mut n = 1;
-    while stem == FOLDER_PAGE || !siblings.insert(resolution_key(&stem)) {
-        n += 1;
-        stem = format!("{base}-{n}");
-    }
+    let stem = own_name(base, siblings);
     let join = |name: &str| {
         if folder.is_empty() {
             name.to_string()
@@ -614,6 +609,28 @@ fn place_pages(
     for child in children {
         place_pages(child, &own, &mut names, host, request, entry, log, out);
     }
+}
+
+/// Il nome di una nota fra quelle dello stesso import: chi ha già un omonimo
+/// prende un numero. Si decide prima di guardare il vault, così l'anteprima e
+/// l'import dicono lo stesso nome.
+fn own_name(base: String, taken: &mut std::collections::HashSet<String>) -> String {
+    let mut name = base.clone();
+    let mut n = 1;
+    while !taken.insert(resolution_key(&name)) {
+        n += 1;
+        name = format!("{base}-{n}");
+    }
+    name
+}
+
+/// L'import si è fermato al tetto delle note: le righe che restano non entrano.
+fn rows_left_out(source: &ImportSource) -> TransferNote {
+    notes::warning(
+        notes::LIMIT_ROWS,
+        vec![notes::count("limit", crate::common::MAX_DOCS_PER_IMPORT)],
+    )
+    .about(source.name.clone())
 }
 
 /// Il nome fisso della pagina di una cartella.
@@ -675,7 +692,7 @@ fn write_pages(
     place_pages(
         root,
         "",
-        &mut std::collections::HashSet::new(),
+        &mut std::collections::HashSet::from([resolution_key(FOLDER_PAGE)]),
         host,
         request,
         &source.name,
@@ -948,18 +965,18 @@ impl NotionApiImport {
     ) -> Result<ImportReport, PluginError> {
         let db_title = db_val
             .get("title")
-            .and_then(|t| t.as_array())
-            .and_then(|a| a.first())
-            .and_then(|t| t.get("plain_text"))
-            .and_then(|t| t.as_str());
+            .map(notion_plain)
+            .filter(|title| !title.is_empty());
+        let db_title = db_title.as_deref();
         let db_note = match db_title {
             Some(title) => notes::info(DATABASE_FORMULAS, vec![Arg::text("title", title)]),
             None => notes::info(DATABASE_FORMULAS_UNTITLED, Vec::new()),
         };
         report.log.push(db_note.about(source.name.clone()));
         let mut properties = PropertyReport::default();
+        let mut names = std::collections::HashSet::new();
         let mut cursor: Option<String> = None;
-        loop {
+        'pages: loop {
             let url = format!("https://{NOTION_HOST}/v1/databases/{db_id}/query");
             let mut payload = serde_json::json!({"page_size": 100});
             if let Some(c) = &cursor {
@@ -979,23 +996,23 @@ impl NotionApiImport {
                 .unwrap_or_default();
             for row in &results {
                 if report.documents.len() >= crate::common::MAX_DOCS_PER_IMPORT {
-                    break;
+                    report.log.push(rows_left_out(source));
+                    break 'pages;
                 }
                 let row_id = row.get("id").and_then(|v| v.as_str()).unwrap_or("?");
                 let title = row
                     .get("properties")
                     .and_then(|p| {
-                        p.as_object()?.values().find_map(|prop| {
-                            prop.get("title")?
-                                .as_array()?
-                                .first()?
-                                .get("plain_text")?
-                                .as_str()
-                                .map(str::to_string)
-                        })
+                        p.as_object()?
+                            .values()
+                            .find_map(|prop| prop.get("title").map(notion_plain))
                     })
+                    .filter(|title| !title.is_empty())
                     .unwrap_or_else(|| row_id.chars().take(8).collect());
-                let stem = sanitize_component(&title).unwrap_or_else(|| "row".to_string());
+                let stem = own_name(
+                    sanitize_component(&title).unwrap_or_else(|| "row".to_string()),
+                    &mut names,
+                );
                 let wanted = request.destination(&format!("{stem}.md"));
                 let (doc, outcome) =
                     resolve_destination(host, request, wanted, &source.name, &mut report.log);
@@ -1117,7 +1134,10 @@ impl ImportProvider for AirtableApiImport {
         let mut report = ImportReport::new(request.mode);
         // Table list (when `tables` is empty, enumerate — schema call).
         let wanted_tables: Vec<String> = if tables.is_empty() {
-            let url = format!("https://{AIRTABLE_HOST}/v0/meta/bases/{base}/tables");
+            let url = format!(
+                "https://{AIRTABLE_HOST}/v0/meta/bases/{}/tables",
+                percent_encode_segment(&base)
+            );
             let req = HttpRequest {
                 url: url.clone(),
                 method: HttpMethod::Get,
@@ -1145,12 +1165,17 @@ impl ImportProvider for AirtableApiImport {
         report
             .log
             .push(notes::info(AIRTABLE_FORMULAS_KEPT, Vec::new()).about(source.name.clone()));
-        for table in &wanted_tables {
+        let mut names = std::collections::HashSet::new();
+        'tables: for table in &wanted_tables {
             let mut offset: Option<String> = None;
             loop {
-                let mut url = format!("https://{AIRTABLE_HOST}/v0/{base}/{table}?pageSize=100");
+                let mut url = format!(
+                    "https://{AIRTABLE_HOST}/v0/{}/{}?pageSize=100",
+                    percent_encode_segment(&base),
+                    percent_encode_segment(table),
+                );
                 if let Some(o) = &offset {
-                    url.push_str(&format!("&offset={o}"));
+                    url.push_str(&format!("&offset={}", percent_encode_segment(o)));
                 }
                 let req = HttpRequest {
                     url: url.clone(),
@@ -1182,7 +1207,8 @@ impl ImportProvider for AirtableApiImport {
                     .unwrap_or_default();
                 for rec in &records {
                     if report.documents.len() >= crate::common::MAX_DOCS_PER_IMPORT {
-                        break;
+                        report.log.push(rows_left_out(source));
+                        break 'tables;
                     }
                     let rec_id = rec.get("id").and_then(|v| v.as_str()).unwrap_or("?");
                     let fields = rec.get("fields");
@@ -1197,7 +1223,8 @@ impl ImportProvider for AirtableApiImport {
                         .unwrap_or_else(|| rec_id.chars().take(8).collect());
                     let stem = sanitize_component(&title).unwrap_or_else(|| "record".to_string());
                     let tstem = sanitize_component(table).unwrap_or_else(|| "table".to_string());
-                    let wanted = request.destination(&format!("{tstem}-{stem}.md"));
+                    let name = own_name(format!("{tstem}-{stem}"), &mut names);
+                    let wanted = request.destination(&format!("{name}.md"));
                     let (doc, outcome) =
                         resolve_destination(host, request, wanted, &source.name, &mut report.log);
                     let mut fm = format!(

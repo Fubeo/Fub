@@ -6,8 +6,8 @@
 
 ## Importare note
 
-«Importa note…» sta nel menu File, nel menu di una cartella dell'explorer
-(«Importa note qui…») e nella palette, dove il comando `import.prepare` apre la
+«Importa note…» sta nel menu del vault, nel menu di una cartella
+dell'explorer (**Importa ▸ Note da un'altra app…**) e nella palette, dove il comando `import.prepare` apre la
 stessa finestra. L'import ha tre tappe, e solo la seconda scrive nel vault.
 
 1. **Anteprima.** Si sceglie un file, la cartella del vault dove atterra e che
@@ -47,8 +47,8 @@ titolo, descrizione e campi nella lingua dell'interfaccia (catalogo
 `crates/fub-importers/src/command_strings.rs`). L'importazione su cui agire si
 **sceglie da un elenco**, non si scrive l'id: l'host riempie il campo `job` con
 le importazioni che quel comando accetta, ognuna col nome della sorgente, lo
-stato e la data («Diario.enex — in anteprima, 2026-11-29 10:14»). Completare o
-scartare offre solo quelle in anteprima, annullare solo quelle importate o
+stato e la data («Diario.enex — in anteprima, 2026-11-29 10:14»). Completare
+offre solo quelle in anteprima, scartare anche quelle che non ci sono arrivate, annullare solo quelle importate o
 interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
 elenco mostra il campo di testo di prima.
 
@@ -123,6 +123,8 @@ decompresso, voci rovinate comprese.
 Un XML generico diventa una nota con una riga per testo, preceduta dal suo
 percorso. L'elenco arriva a 32 MiB, contati sulle righe intere; oltre, il resto
 non entra e il rapporto lo dice.
+
+Ciò che segue vale anche per un file dentro un archivio.
 
 Un OPML (un `.opml`, o un `.xml` che comincia con `<opml>`) diventa una nota
 con un titolo per voce. Sotto il titolo stanno la nota della voce (`_note`) e

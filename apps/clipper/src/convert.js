@@ -426,6 +426,7 @@
     var quotes = []; // {at, depth}: cambi di livello delle citazioni
     var quoteDepth = 0;
     var freshItem = -1; // lunghezza di `out` subito dopo il segno di una voce
+    var loneBox = false; // la voce fresca è una casella sola: finisce col suo blocco
     var tables = []; // {start, rows, cell, layout}
     var pendingSpace = false;
     var markerDepth = [0, 0, 0, 0];
@@ -473,8 +474,14 @@
     // Il primo blocco di una voce di elenco resta sulla riga del segno, e un
     // blocco vuoto non stacca la sua voce.
     var openBlock = function () { if (out.length !== freshItem) blank(); };
-    var closeBlock = function () { if (out.length !== freshItem) out.push("\n\n"); };
-    var item = function (marker) { out.push(marker); freshItem = out.length; };
+    var closeBlock = function () {
+      if (out.length === freshItem && !loneBox) return;
+      closeItem();
+      out.push("\n\n");
+    };
+    var item = function (marker) { out.push(marker); freshItem = out.length; loneBox = false; };
+    // Dopo una voce rimasta vuota il blocco seguente non è suo.
+    var closeItem = function () { freshItem = -1; loneBox = false; };
     // Una casella da spuntare: in testa a una voce ne prende il segno, a
     // inizio riga apre una voce sua, in mezzo al testo resta fra quadre.
     var checkbox = function (checked) {
@@ -484,6 +491,7 @@
       } else if (!out.length || /\n$/.test(out[out.length - 1])) {
         block();
         item("- " + mark);
+        loneBox = true;
       } else {
         inline(mark.trim());
         pendingSpace = true;
@@ -914,7 +922,7 @@
             // Le liste di cose da fare di Evernote dopo la 10.
             var checked = /--en-checked:\s*(true)?/.exec(attrs.style || "");
             if (checked) checkbox(checked[1] !== undefined);
-          }
+          } else closeItem();
           break;
         case "mark": if (!closing) open("=="); else close("=="); break; // highlights survive as ==text==
         case "en-todo":

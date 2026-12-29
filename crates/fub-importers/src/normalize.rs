@@ -887,9 +887,14 @@ impl CommandProvider for ImportCommands {
                 let mut dups: Vec<DocId> = Vec::new();
                 // Quante si sono guardate davvero: una nota illeggibile no.
                 let mut read = 0;
+                let mut failures: Vec<Failure> = Vec::new();
                 for doc in &docs {
-                    let Ok(source) = host.read_document(doc) else {
-                        continue;
+                    let source = match host.read_document(doc) {
+                        Ok(source) => source,
+                        Err(e) => {
+                            failures.push(Failure::of(doc.clone(), e));
+                            continue;
+                        }
                     };
                     read += 1;
                     let key = source_key(&source).unwrap_or_else(|| doc.to_string());
@@ -900,6 +905,7 @@ impl CommandProvider for ImportCommands {
                     }
                 }
                 let counts = [("count", dups.len()), ("total", read)];
+                let partial = Partial::of(docs.len(), read, failures);
                 if mode.is_dry_run() {
                     let mut plan = CommandPlan {
                         summary: counted(strings::DEDUPE_PLAN, &counts),
@@ -908,12 +914,14 @@ impl CommandProvider for ImportCommands {
                     };
                     plan.docs.sort();
                     plan.docs.dedup();
-                    return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
+                    return Ok(CommandOutcome::done()
+                        .with_effect(CommandEffect::Plan(plan))
+                        .partially(partial));
                 }
-                Ok(CommandOutcome::notify(counted(
-                    strings::DEDUPE_DONE,
-                    &counts,
-                )))
+                Ok(
+                    CommandOutcome::notify(counted(strings::DEDUPE_DONE, &counts))
+                        .partially(partial),
+                )
             }
             other => Err(PluginError::UnknownCommand(other.to_string().into())),
         }
