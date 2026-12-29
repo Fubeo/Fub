@@ -1,13 +1,16 @@
 //! Le prove di `component.rs`.
 
+use super::imports::{cap_the_rest, wasi_random_bytes, wasi_random_interface, WASI_RANDOM_LIMIT};
 use super::{
     enter_instance, is_supported_format_export, resolve_format_indices, select_supported_export,
-    unsupported_versioned_export, wasi_random_bytes, wasi_random_interface, FORMAT_EXPORT,
-    FORMAT_INTERFACE, WASI_RANDOM_LIMIT,
+    unsupported_versioned_export, Component, LoadError, FORMAT_EXPORT, FORMAT_INTERFACE,
 };
 use crate::borrow::State;
 use crate::limits::RANDOM_BUDGET;
+use camino::Utf8Path;
 use std::sync::Mutex;
+use wasmtime::component::{Component as WasmtimeComponent, Linker};
+use wasmtime::Store;
 
 /// Una famiglia che comincia come una servita non è servita: prima il
 /// confronto era sul prefisso, e il componente si montava per cadere alla
@@ -225,4 +228,91 @@ fn malformed_format_indices_fail_only_when_identity_is_present() {
         resolve_format_indices(false, || -> Result<(), &str> { Err("not exported") }).unwrap(),
         None
     );
+}
+
+/// Una sezione di un binario wasm: identificatore, lunghezza, contenuto.
+fn section(id: u8, body: &[u8]) -> Vec<u8> {
+    let mut out = vec![id, u8::try_from(body.len()).expect("una sezione corta")];
+    out.extend_from_slice(body);
+    out
+}
+
+/// Un nome preceduto dalla sua lunghezza.
+fn named(name: &str) -> Vec<u8> {
+    let mut out = vec![u8::try_from(name.len()).expect("un nome corto")];
+    out.extend_from_slice(name.as_bytes());
+    out
+}
+
+/// Un componente che importa `function` da `interface` dichiarandola
+/// `func()`, senza parametri né esito, e la chiama appena nasce. In binario
+/// perché il crate non accende `wat`.
+fn calls_at_birth(interface: &str, function: &str) -> Vec<u8> {
+    let mut core = b"\0asm\x01\0\0\0".to_vec();
+    core.extend(section(1, &[1, 0x60, 0, 0])); // tipo () -> ()
+    core.extend(section(2, &[1, 0, 1, b'f', 0, 0])); // import "" "f"
+    core.extend(section(8, &[0])); // la funzione di avvio è l'import
+
+    let mut out = b"\0asm\x0d\0\x01\0".to_vec();
+    // Il tipo dell'istanza importata: un tipo func() e un export che lo usa.
+    let ty = [
+        &[1, 0x42, 2, 1, 0x40, 0, 1, 0, 4, 0][..],
+        &named(function),
+        &[1, 0],
+    ]
+    .concat();
+    out.extend(section(7, &ty));
+    out.extend(section(
+        10,
+        &[&[1, 0][..], &named(interface), &[5, 0]].concat(),
+    ));
+    out.extend(section(6, &[&[1, 1, 0, 0][..], &named(function)].concat()));
+    out.extend(section(8, &[1, 1, 0, 0, 0])); // canon lower
+    out.extend(section(1, &core));
+    // L'istanza che porta "f" e quella del modulo, che la riceve come "".
+    out.extend(section(2, &[2, 1, 1, 1, b'f', 0, 0, 0, 0, 1, 0, 0x12, 0]));
+    out
+}
+
+/// **La forma di un import la sceglie il componente.** Uno che dichiara
+/// `wasi:random` senza esito faceva scrivere l'host in un posto che non c'era:
+/// un panico, già alla lettura del manifest.
+#[test]
+fn a_random_import_with_another_shape_is_an_error_and_not_a_panic() {
+    let engine = crate::limits::engine();
+    for (interface, function) in [
+        ("wasi:random/random@0.2.6", "get-random-bytes"),
+        ("wasi:random/random@0.2.6", "get-random-u64"),
+        ("wasi:random/insecure-seed@0.2.6", "insecure-seed"),
+    ] {
+        let component = WasmtimeComponent::new(&engine, calls_at_birth(interface, function))
+            .expect("il componente è valido");
+        let mut linker: Linker<State> = Linker::new(&engine);
+        cap_the_rest(&mut linker, &engine, &component).unwrap();
+        let mut store = Store::new(&engine, State::empty());
+        crate::limits::arm(&mut store);
+        let refused = linker.instantiate(&mut store, &component).unwrap_err();
+        assert!(
+            format!("{refused:#}").contains("get-random-bytes: argomento")
+                || format!("{refused:#}").contains("wasi:random: l'import dichiara"),
+            "{function}: {refused:#}"
+        );
+    }
+}
+
+/// Un file messo a mano nella cartella dei componenti ha lo stesso tetto di
+/// uno installato.
+#[test]
+fn a_component_file_beyond_the_limit_is_refused_while_reading() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = Utf8Path::from_path(dir.path()).unwrap().join("enorme.wasm");
+    // Un file sparso: la lunghezza c'è, il disco no.
+    std::fs::File::create(&path)
+        .unwrap()
+        .set_len(crate::installed::SOURCE_LIMIT + 1)
+        .unwrap();
+    let Err(LoadError::Read(refused)) = Component::from_file(&path) else {
+        panic!("un file oltre il limite si rifiuta alla lettura");
+    };
+    assert_eq!(refused.kind(), std::io::ErrorKind::InvalidData);
 }
