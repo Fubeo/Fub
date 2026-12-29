@@ -13,6 +13,7 @@ L'host resta padrone del file sul disco e scambia con il worker i byte del pacch
 
 ## Limiti
 
+- Documento sul disco: `64 MiB` (`MAX_DOCUMENT_SOURCE_BYTES`), come ogni documento; oltre, l'apertura è un `Unserved` e il file non si legge.
 - Pacchetto massimo in memoria: `256 MiB` (`PACKAGE_MAX_BYTES`).
 - Bozza di recupero massima: `64 MiB` (`DRAFT_PACKAGE_MAX_BYTES`), con testata `fub-docx-pacchetto` e versione `1`.
 
