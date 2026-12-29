@@ -1,7 +1,7 @@
 // L'editor del disegno: la selezione avanzata. Un pezzo di createDrawEditor
 // (`../editor.ts`): lavora sul contesto che i pezzi condividono.
 
-import { displayBinding } from "../../../../ui/commands";
+import { suggerimento, tastoCheVale } from "./tasto-che-vale";
 import type { MenuItem } from "../../../../ui/menu";
 import { keyOf } from "../../describe";
 import { plural, t, type DrawKey } from "../../strings";
@@ -228,21 +228,22 @@ export function installSelectionCommands(ctx: EditorContext): void {
     const empty = index.units.length === 0;
     const unselected = none ? { description: t("draw.selection.empty") } : {};
     const clipboard: MenuItem[] = [
-      { label: t("draw.cut"), hint: displayBinding("Mod-x"), disabled: !canEdit || none, ...(canEdit ? unselected : {}), run: () => ctx.clipboardCommand("cut") },
-      { label: t("draw.copy"), hint: displayBinding("Mod-c"), disabled: none, ...unselected, run: () => ctx.clipboardCommand("copy") },
-      { label: t("draw.paste"), hint: displayBinding("Mod-v"), disabled: !canEdit, run: () => void ctx.pasteFromMenu(false) },
-      { label: t("draw.paste.in_place"), hint: displayBinding("Mod-Shift-v"), disabled: !canEdit, run: () => void ctx.pasteFromMenu(true) },
+      { label: t("draw.cut"), ...suggerimento(ctx, "Mod-x"), disabled: !canEdit || none, ...(canEdit ? unselected : {}), run: () => ctx.clipboardCommand("cut") },
+      { label: t("draw.copy"), ...suggerimento(ctx, "Mod-c"), disabled: none, ...unselected, run: () => ctx.clipboardCommand("copy") },
+      { label: t("draw.paste"), ...suggerimento(ctx, "Mod-v"), disabled: !canEdit, run: () => void ctx.pasteFromMenu(false) },
+      { label: t("draw.paste.in_place"), ...suggerimento(ctx, "Mod-Shift-v"), disabled: !canEdit, run: () => void ctx.pasteFromMenu(true) },
     ];
     const styles: MenuItem[] = [];
     if (has("style")) {
       const pastable = canEdit && !none && copiedStyle !== null;
-      const why = copiedStyle === null ? t("draw.style.empty", { key: displayBinding(COPY_STYLE_BINDING) }) : t("draw.selection.empty");
+      const copyKey = tastoCheVale(ctx, COPY_STYLE_BINDING);
+      const why = copiedStyle === null ? (copyKey === null ? t("draw.style.empty.menu") : t("draw.style.empty", { key: copyKey.scritta })) : t("draw.selection.empty");
       styles.push(
-        { label: t("draw.style.copy"), separator: true, hint: displayBinding(COPY_STYLE_BINDING), disabled: none, ...unselected, run: () => ctx.copyStyle() },
-        { label: t("draw.style.paste"), hint: displayBinding(PASTE_STYLE_BINDING), disabled: !pastable, ...(canEdit && !pastable ? { description: why } : {}), run: () => ctx.pasteStyle() },
+        { label: t("draw.style.copy"), separator: true, ...suggerimento(ctx, COPY_STYLE_BINDING), disabled: none, ...unselected, run: () => ctx.copyStyle() },
+        { label: t("draw.style.paste"), ...suggerimento(ctx, PASTE_STYLE_BINDING), disabled: !pastable, ...(canEdit && !pastable ? { description: why } : {}), run: () => ctx.pasteStyle() },
       );
     }
-    const selectAllItem: MenuItem = { label: t("draw.select.all"), separator: true, hint: displayBinding("Mod-a"), disabled: empty, run: () => selectAll() };
+    const selectAllItem: MenuItem = { label: t("draw.select.all"), separator: true, ...suggerimento(ctx, "Mod-a", "select.all"), disabled: empty, run: () => selectAll() };
     const invert: MenuItem = { label: t("draw.select.invert"), disabled: empty, run: () => invertSelection() };
     const likenesses = LIKENESSES.filter(({ by }) => by !== "layer" || has("layers"));
     const similar = likenesses.map(({ by, label }, at): MenuItem => {
@@ -258,7 +259,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
       rename.push({
         label: t("draw.rename"),
         separator: true,
-        ...(lone ? { hint: displayBinding("F2") } : {}),
+        ...(lone ? suggerimento(ctx, "F2") : {}),
         disabled: !canEdit || !lone,
         ...(canEdit && !lone ? { description: t("draw.rename.none") } : {}),
         run: () => renameSelection(),
@@ -273,14 +274,14 @@ export function installSelectionCommands(ctx: EditorContext): void {
       {
         label: t("draw.lock"),
         separator: true,
-        hint: displayBinding("Mod-Shift-l"),
+        ...suggerimento(ctx, "Mod-Shift-l", "object.lock"),
         disabled: !canEdit || none,
         ...(canEdit && none ? { description: t("draw.selection.empty") } : {}),
         run: () => flagSelection("locked"),
       },
       {
         label: t("draw.hide"),
-        hint: displayBinding("Mod-Shift-h"),
+        ...suggerimento(ctx, "Mod-Shift-h", "object.hide"),
         disabled: !canEdit || none,
         ...(canEdit && none ? { description: t("draw.selection.empty") } : {}),
         run: () => flagSelection("hidden"),
@@ -296,7 +297,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     const isolate: MenuItem[] = [{
       label: t(lone?.role === "instance" ? "draw.symbol.edit" : "draw.isolate"),
       separator: true,
-      hint: displayBinding("Mod-Enter"),
+      ...suggerimento(ctx, "Mod-Enter"),
       disabled: !single,
       ...(single ? {} : { description: t("draw.isolate.none") }),
       run: () => isolateSelection(),
@@ -344,17 +345,17 @@ export function installSelectionCommands(ctx: EditorContext): void {
     const units = selectedUnits();
     const lone = units.length === 1 ? units[0]! : null;
     const regroup: MenuItem = lone !== null && isGroup(lone)
-      ? { label: t("draw.ungroup"), hint: displayBinding("Mod-Shift-g"), run: () => ctx.ungroupSelection() }
+      ? { label: t("draw.ungroup"), ...suggerimento(ctx, "Mod-Shift-g", "object.ungroup"), run: () => ctx.ungroupSelection() }
       : {
           label: t("draw.group"),
-          hint: displayBinding("Mod-g"),
+          ...suggerimento(ctx, "Mod-g", "object.group"),
           disabled: units.length < 2,
           ...(units.length < 2 ? { description: t("draw.group.few") } : {}),
           run: () => ctx.groupSelection(),
         };
     return [
-      { label: t("draw.duplicate"), hint: displayBinding("Mod-d"), run: () => ctx.duplicateSelection() },
-      { label: t("draw.delete.short"), hint: displayBinding("Delete"), danger: true, run: () => ctx.deleteSelection() },
+      { label: t("draw.duplicate"), ...suggerimento(ctx, "Mod-d", "edit.duplicate"), run: () => ctx.duplicateSelection() },
+      { label: t("draw.delete.short"), ...suggerimento(ctx, "Delete"), danger: true, run: () => ctx.deleteSelection() },
       { label: t("draw.order"), separator: true, submenu: true, items: ctx.orderItems() },
       { label: t("draw.align"), submenu: true, items: ctx.alignItems() },
       regroup,
@@ -379,11 +380,11 @@ export function installSelectionCommands(ctx: EditorContext): void {
       const leave: MenuItem[] = isolated === null ? [] : [parts.isolate[parts.isolate.length - 1]!].map((item) => ({ ...item, separator: false }));
       const [unlockAll, showAll] = parts.unflags;
       const counted: MenuItem[] = [
-        ...(parts.locked > 0 ? [{ ...unlockAll!, label: t("draw.unlock_all.count", { count: parts.locked }), hint: displayBinding("Mod-Shift-l") }] : []),
-        ...(parts.hidden > 0 ? [{ ...showAll!, label: t("draw.show_all.count", { count: parts.hidden }), hint: displayBinding("Mod-Shift-h") }] : []),
+        ...(parts.locked > 0 ? [{ ...unlockAll!, label: t("draw.unlock_all.count", { count: parts.locked }), ...suggerimento(ctx, "Mod-Shift-l", "object.unlockAll") }] : []),
+        ...(parts.hidden > 0 ? [{ ...showAll!, label: t("draw.show_all.count", { count: parts.hidden }), ...suggerimento(ctx, "Mod-Shift-h", "object.showAll") }] : []),
       ];
       const grid: MenuItem[] = has("grid")
-        ? [{ label: t("draw.grid.show"), separator: true, choice: "checkbox", checked: ctx.grid.shown, hint: "#", run: () => ctx.changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) }]
+        ? [{ label: t("draw.grid.show"), separator: true, choice: "checkbox", checked: ctx.grid.shown, ...suggerimento(ctx, "#"), run: () => ctx.changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) }]
         : [];
       const items = [
         ...leave,
@@ -393,7 +394,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
         { ...parts.invert, separator: false },
         ...counted,
         ...grid,
-        { label: t("draw.fit"), separator: true, hint: displayBinding("Shift-1"), run: () => ctx.fit() },
+        { label: t("draw.fit"), separator: true, ...suggerimento(ctx, "Shift-1"), run: () => ctx.fit() },
       ].filter((item) => !item.disabled);
       return {
         items: items.map((item, at) => (at === 0 ? { ...item, separator: false } : item)),
@@ -411,7 +412,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
         submenu: true,
         items: parts.similar.map((item) => ({ ...item, separator: false })),
       },
-      { label: t("draw.fit.selection"), separator: true, hint: displayBinding("Shift-2"), run: () => ctx.fitSelection() },
+      { label: t("draw.fit.selection"), separator: true, ...suggerimento(ctx, "Shift-2"), run: () => ctx.fitSelection() },
       ...parts.flags,
       ...parts.isolate,
     ];

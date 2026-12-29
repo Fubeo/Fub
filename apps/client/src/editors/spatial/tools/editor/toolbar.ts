@@ -7,7 +7,7 @@ import { createOptionsBar, type OptionItem, type OptionsBar } from "../../../../
 import { identifier } from "../../../../ui/a11y";
 import type { MenuItem } from "../../../../ui/menu";
 import { REPLAY_SPEEDS } from "./replay";
-import { ariaBinding, displayBinding } from "../../../../ui/commands";
+import { ariaTasto, suggerimento, tastoCheVale } from "./tasto-che-vale";
 import { iconEl } from "../../../../ui/icons";
 import type { Item } from "../../scene/classify";
 import type { LengthUnit } from "../../scene/rulers";
@@ -53,6 +53,8 @@ export interface ToolbarContext {
   surfaceHint: HTMLSpanElement;
   showSurfaceHint: () => void;
   labelSurface: () => void;
+  /// Riscrive i tasti che i pulsanti mostrano: col motore sono altri.
+  syncKeyNames: () => void;
   button: (parent: HTMLElement, className: string, label: () => string, iconName: string | null, run: () => void) => HTMLButtonElement;
   /// I pulsanti della barra e della colonna, per il catalogo dei comandi.
   toolbarCommands: ToolbarCommand[];
@@ -274,10 +276,6 @@ export function installToolbar(ctx: EditorContext): void {
   const imageButton = button(insertGroup, "draw-button", () => t("draw.image.vault"), "draw-image", () => void ctx.vaultImage());
   ctx.imageButton = imageButton;
   imageButton.setAttribute("aria-haspopup", "dialog");
-  imageButton.setAttribute("aria-keyshortcuts", ariaBinding(IMAGE_BINDING));
-  relabels.push(() => {
-    imageButton.title = `${t("draw.image.vault")} (${displayBinding(IMAGE_BINDING)})`;
-  });
 
   // Il colore (§17): un pozzo col colore e il suo nome, che apre il
   // selettore del kit. Gli otto colori di Okabe–Ito sono i «Consigliati», in
@@ -573,13 +571,11 @@ export function installToolbar(ctx: EditorContext): void {
   ctx.zoomLevel = zoomLevel;
   button(viewGroup, "draw-button", () => t("draw.zoom_in"), "draw-zoom-in", () => ctx.zoomBy(ZOOM_STEP));
   const fitButton = button(viewGroup, "draw-button", () => t("draw.fit"), "draw-fit", () => ctx.fit());
-  fitButton.setAttribute("aria-keyshortcuts", "Shift+1");
   // Sul foglio girato, il suo angolo: un clic lo raddrizza. Il nome contiene
   // l'angolo che si vede, come quello dello zoom.
   const turnButton = button(viewGroup, "draw-button draw-zoom-level", () => t("draw.turn.button", { angle: turnText(ctx.camera.angle) }), null, () => ctx.turnView(0));
   ctx.turnButton = turnButton;
   turnButton.dataset.turn = "";
-  turnButton.setAttribute("aria-keyshortcuts", "5");
   turnButton.hidden = true;
   // La griglia e la pagina, dal livello Standard: un menu.
   const pageButton = button(viewGroup, "draw-button", () => t("draw.page_grid"), "draw-page-grid", () => ctx.openMenu(pageButton, ctx.pageItems()));
@@ -599,8 +595,17 @@ export function installToolbar(ctx: EditorContext): void {
   accessButton.setAttribute("aria-expanded", "false");
   accessButton.setAttribute("aria-controls", accessPanel.element.id);
   const keysButton = button(viewGroup, "draw-button", () => t("draw.keys"), "keyboard", () => void ctx.keys());
-  keysButton.setAttribute("aria-keyshortcuts", "?");
   keysButton.setAttribute("aria-haspopup", "dialog");
+  /// I tasti dei pulsanti: quelli che valgono adesso, col motore o senza.
+  ctx.syncKeyNames = () => {
+    const image = tastoCheVale(ctx, IMAGE_BINDING);
+    imageButton.title = image === null ? t("draw.image.vault") : `${t("draw.image.vault")} (${image.scritta})`;
+    ariaTasto(ctx, imageButton, IMAGE_BINDING);
+    ariaTasto(ctx, fitButton, "Shift-1");
+    ariaTasto(ctx, turnButton, "5");
+    ariaTasto(ctx, keysButton, "?");
+  };
+  relabels.push(() => ctx.syncKeyNames());
 
   const titleField = document.createElement("label");
   ctx.titleField = titleField;
@@ -628,12 +633,12 @@ export function installToolbar(ctx: EditorContext): void {
   const viewItems = (): MenuItem[] => {
     const none = ctx.selection.length === 0;
     return [
-      { label: t("draw.fit"), hint: displayBinding("Shift-1"), run: () => ctx.fit() },
-      { label: t("draw.fit.selection"), hint: displayBinding("Shift-2"), disabled: none, ...(none ? { description: t("draw.selection.empty") } : {}), run: () => ctx.fitSelection() },
-      { label: t("draw.keys.actual"), hint: displayBinding("Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
-      { label: t("draw.outlines"), separator: true, choice: "checkbox", checked: ctx.outline, hint: displayBinding("Mod-y"), run: () => ctx.setOutline(!ctx.outline) },
+      { label: t("draw.fit"), ...suggerimento(ctx, "Shift-1"), run: () => ctx.fit() },
+      { label: t("draw.fit.selection"), ...suggerimento(ctx, "Shift-2"), disabled: none, ...(none ? { description: t("draw.selection.empty") } : {}), run: () => ctx.fitSelection() },
+      { label: t("draw.keys.actual"), ...suggerimento(ctx, "Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
+      { label: t("draw.outlines"), separator: true, choice: "checkbox", checked: ctx.outline, ...suggerimento(ctx, "Mod-y"), run: () => ctx.setOutline(!ctx.outline) },
       { label: t("draw.navigator"), choice: "checkbox", checked: ctx.navigator, run: () => ctx.setNavigator(!ctx.navigator) },
-      { label: t("draw.bare"), choice: "checkbox", checked: ctx.bare, hint: displayBinding("Mod-."), run: () => ctx.setBare(!ctx.bare) },
+      { label: t("draw.bare"), choice: "checkbox", checked: ctx.bare, ...suggerimento(ctx, "Mod-."), run: () => ctx.setBare(!ctx.bare) },
       { label: t("draw.ruler"), separator: true, choice: "checkbox", checked: ctx.ruler !== null, run: () => ctx.setRuler(ctx.ruler === null) },
       ...(ctx.ruler === null
         ? []
@@ -647,7 +652,7 @@ export function installToolbar(ctx: EditorContext): void {
   ctx.drawMenuItems = (): MenuItem[] => {
     const editable = ctx.editable();
     const items: MenuItem[] = [];
-    if (ctx.insertsImages(ctx.features)) items.push({ label: t("draw.image.vault"), icon: "draw-image", hint: "Ctrl+I", disabled: !editable, run: () => void ctx.vaultImage() });
+    if (ctx.insertsImages(ctx.features)) items.push({ label: t("draw.image.vault"), icon: "draw-image", ...suggerimento(ctx, IMAGE_BINDING), disabled: !editable, run: () => void ctx.vaultImage() });
     if (onExport !== undefined) items.push({ label: t("draw.chrome.export.dialog"), icon: "draw-export", run: () => onExport() });
     if (has("selection")) items.push({ label: t("draw.selection.menu"), icon: "draw-selection", separator: true, submenu: true, items: ctx.selectionItems() });
     if (!pageButton.hidden) items.push({ label: t("draw.page_grid"), icon: "draw-page-grid", submenu: true, items: ctx.pageItems() });
@@ -658,11 +663,8 @@ export function installToolbar(ctx: EditorContext): void {
       titleInput.focus();
       titleInput.select();
     } });
-    // Col motore Ctrl+/ è «Aggiungi nuovo riempimento», come in VectorCraft: la ricerca
-    // si apre solo da qui.
-    const conMotore = ctx.completoMotore?.()?.conMotore?.() === true;
-    items.push({ label: t("draw.commands.open"), ...(conMotore ? {} : { hint: displayBinding("Mod-/") }), run: () => ctx.searchCommands() });
-    items.push({ label: t("draw.keys"), icon: "keyboard", hint: "?", run: () => void ctx.keys() });
+    items.push({ label: t("draw.commands.open"), ...suggerimento(ctx, "Mod-/"), run: () => ctx.searchCommands() });
+    items.push({ label: t("draw.keys"), icon: "keyboard", ...suggerimento(ctx, "?"), run: () => void ctx.keys() });
     return items;
   };
   relabels.push(() => {

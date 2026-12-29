@@ -15,7 +15,7 @@ import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, percorsoPosto, statoComandi, tastoMostrato, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
+import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, percorsoPosto, scrittaStrumento, scrittaTasto, statoComandi, tastoMostrato, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
 import type { CampoFinestra, ModuloFinestra, ValoreCampo } from "../motore/finestre";
 import type { DrawingAnchor, DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -77,7 +77,7 @@ import { registraAppuntiCompleto } from "../tools/clipboard";
 import { PARTENZE_LETTE } from "./partenze";
 import { montaTasti } from "./montaggio-tasti";
 import { seguiTastiUtente } from "./segui-tasti";
-import { strumentoDelTasto, tastiPremuti, type ModificheTasti, type Piattaforma } from "./tasti";
+import { strumentoDelTasto, tastiPremuti, tastoDelComando, tastoStrumento, type ModificheTasti, type Piattaforma, type StrumentoConTasto } from "./tasti";
 export type { GruppoLayout } from "./colonna";
 
 export type { Caricatore, ContestoCompleto, StatoFamiglia, PercheErrore, ModuloFamiglia } from "./carica";
@@ -161,6 +161,11 @@ export interface Completo {
   strumentoDelTasto(evento: KeyChord): string | null;
   /// Il motore c'è e l'indice è arrivato: la colonna e i tasti sono solo quelli di VectorCraft.
   conMotore(): boolean;
+  /// Il tasto del comando `id`, un tasto come si legge, e gli strumenti con un tasto: ciò che
+  /// l'editor mostra col motore (`tasto-che-vale.ts`).
+  tasto(id: string): { readonly tasto: string; readonly scritta: string } | null;
+  scritta(tasto: string): string;
+  tastiStrumenti(): readonly (readonly [tasto: string, nome: string])[];
   /// Fa partire il comando `id` del motore coi suoi valori, senza la sua finestra.
   eseguiComando(id: string, valori?: Readonly<Record<string, unknown>>): void;
   /// Fa partire il comando `id` del motore con la sua finestra, se ne ha una
@@ -1158,11 +1163,22 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// che la colonna sa mostrare (`strumentoMotore`), nell'ordine dell'indice, con
   /// la famiglia (il gruppo della colonna), il tasto della regola e i nomi
   /// dell'indice nelle due lingue per il filtro. Niente, se il motore non c'è.
+  /// Gli strumenti dell'indice col loro tasto, per `strumentoDelTasto`.
+  const strumentiConTasto = (arrivato: Indice): StrumentoConTasto[] =>
+    arrivato.voci.flatMap((voce) => ("strumento" in voce.chiamata ? [{ strumento: voce.chiamata.strumento, tasto: voce.tasto }] : []));
+  /// La lettera di uno strumento, se premendola è lui che si sceglie; se no niente.
+  const letteraDi = (voce: VoceIndice, strumenti: readonly StrumentoConTasto[]): string => {
+    const lettera = tastoStrumento(voce.tasto);
+    if (lettera === null || voce.tasto === null || !("strumento" in voce.chiamata)) return "";
+    const scelto = strumentoDelTasto(strumenti, lettera, (id) => MOTORE_PRONTO.has(id));
+    return scelto === voce.chiamata.strumento ? scrittaStrumento(voce.tasto) : "";
+  };
   const strumentiDelCassetto = (): { famiglie?: readonly FamigliaCassetto[]; strumenti?: readonly StrumentoCassetto[] } => {
     if (!motoreAttivo() || indiceArrivato === null) return {};
     const regola = montaggio.regola();
     const famiglie: FamigliaCassetto[] = [];
     const strumenti: StrumentoCassetto[] = [];
+    const conTasto = strumentiConTasto(indiceArrivato);
     for (const voce of indiceArrivato.voci) {
       if (!("strumento" in voce.chiamata) || !voce.posto.startsWith("colonna/")) continue;
       const id = voce.chiamata.strumento;
@@ -1170,7 +1186,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (mostrato === null) continue;
       const famiglia = voce.posto.slice("colonna/".length);
       if (!famiglie.some((each) => each.id === famiglia)) famiglie.push({ id: famiglia, nome: percorsoPosto(famiglia) || famiglia });
-      strumenti.push({ id: `motore:${id}`, nome: mostrato.nome, icon: mostrato.icona, keys: tastoMostrato(regola, voce.id) ?? "", famiglia, altri: [voce.etichetta.it, voce.etichetta.en] });
+      strumenti.push({ id: `motore:${id}`, nome: mostrato.nome, icon: mostrato.icona, keys: tastoMostrato(regola, voce.id) ?? letteraDi(voce, conTasto), famiglia, altri: [voce.etichetta.it, voce.etichetta.en] });
     }
     return strumenti.length === 0 ? {} : { famiglie, strumenti };
   };
@@ -1278,6 +1294,16 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     conMotore() {
       return motoreAttivo();
     },
+    tasto(id) {
+      const regola = montaggio.regola();
+      const tasto = regola === null ? null : tastoDelComando(regola, id);
+      const scritta = tastoMostrato(regola, id);
+      return tasto === null || scritta === undefined ? null : { tasto, scritta };
+    },
+    scritta: scrittaTasto,
+    tastiStrumenti() {
+      return (strumentiDelCassetto().strumenti ?? []).flatMap((voce) => (voce.keys === "" ? [] : [[voce.keys, voce.nome] as const]));
+    },
     gemello(scelto, offerti) {
       return gemelloInColonna(scelto, colonnaDi(offerti));
     },
@@ -1289,7 +1315,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     },
     strumentoDelTasto(evento) {
       if (ctx.motore === null || indiceArrivato === null) return null;
-      const strumenti = indiceArrivato.voci.flatMap((voce) => ("strumento" in voce.chiamata ? [{ strumento: voce.chiamata.strumento, tasto: voce.tasto }] : []));
+      const strumenti = strumentiConTasto(indiceArrivato);
       for (const premuto of tastiPremuti(evento)) {
         const scelto = strumentoDelTasto(strumenti, premuto, (id) => MOTORE_PRONTO.has(id));
         if (scelto !== null) return scelto;

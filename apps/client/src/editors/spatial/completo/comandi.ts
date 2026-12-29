@@ -232,7 +232,25 @@ export function percorsoPosto(posto: string): string {
 /// legge come lo porta il suo tasto fisico sulla tastiera di chi scrive (`tastiera.ts`).
 export function tastoMostrato(regola: RegolaTasti | null, id: string): string | undefined {
   const tasto = regola === null ? null : tastoDelComando(regola, id);
-  return tasto === null ? undefined : scrittaDelTasto(displayBinding(tasto), keyboardPlatform(globalThis.navigator?.platform ?? "") === "mac");
+  if (tasto === null) return undefined;
+  const scritta = scrittaTasto(tasto);
+  return scritta !== displayBinding(tasto) && ZOOM_DI_CHI_SCRIVE.test(scritta) ? undefined : scritta;
+}
+
+/// Lo zoom vale per il carattere che il tasto scrive (`vault-images.ts`,
+/// `vistaComeVectorCraft`), e l'editor lo sente prima del motore: sulla tastiera
+/// italiana `Ctrl+]` del motore cade su Ctrl++, che ingrandisce.
+const ZOOM_DI_CHI_SCRIVE = /^(?:Ctrl\+|⌘)[+=-]$/;
+
+/// La lettera di uno strumento (`A`, `Shift+C`, `\\`) come si legge sulla tastiera di
+/// chi scrive; `+` e `-` valgono per il carattere, e restano come sono.
+export function scrittaStrumento(tasto: string): string {
+  return tasto === "+" || tasto === "-" ? tasto : scrittaDelTasto(tasto, keyboardPlatform(globalThis.navigator?.platform ?? "") === "mac");
+}
+
+/// Un tasto nella forma di Fub, come si legge sulla tastiera di chi scrive.
+export function scrittaTasto(tasto: string): string {
+  return scrittaDelTasto(displayBinding(tasto), keyboardPlatform(globalThis.navigator?.platform ?? "") === "mac");
 }
 
 /// Le file di ≡ › Selezione › Uguale (K6 T15, giro 6): prima gli oggetti, nell'ordine dell'indice, poi il testo

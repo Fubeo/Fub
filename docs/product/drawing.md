@@ -198,15 +198,14 @@ e offre «Riprova». Chiudere il disegno chiude la finestra senza eseguire
 niente. I valori dell'ultima volta restano per la sessione, non vanno sul
 disco.
 
-Nessun comando dell'editor apre ancora questa finestra: la usano le funzioni
-del motore che arrivano con le loro famiglie.
-
 ## Disporre
 
 Nello spazio Completo, finché c'è qualcosa di scelto, accanto alla selezione
 galleggia la barra «Disponi», o in cima al foglio se lo si sceglie nelle
 proprietà: `Alt+F10` ci porta il fuoco ed `Esc` lo riporta al foglio. Ogni
-comando è un passo di annulla, e la selezione segue ciò che ha fatto.
+comando è un passo di annulla, e la selezione segue ciò che ha fatto. I tasti
+scritti qui valgono finché il motore non arriva; poi valgono i
+[suoi](drawing-keys.md), e barre, menu e «Tasti» mostrano quelli.
 
 - **Duplica** (`Ctrl+D`) mette le copie sopra gli originali, 24 pixel più in
   basso a destra, con id nuovi; la selezione passa alle copie, e un secondo
@@ -293,7 +292,7 @@ carta, gli oggetti restano dove sono, ed è un passo di annulla. La voce si
 spegne, e dice perché, quando il disegno è vuoto o la pagina è già adattata.
 
 Nel Semplice la griglia si vede e aggancia come nel Completo: si accende con
-`#` e l'aggancio con `%`.
+`#` e l'aggancio con `%` (col motore `Ctrl+'` e `Ctrl+Maiusc+'`).
 
 ## Testo
 
@@ -315,7 +314,7 @@ verso un documento del vault: una nota, un altro disegno, un PDF. Gli altri
 programmi lo seguono come un link, e in Fub backlink e grafo contano i
 collegamenti dei disegni come quelli delle note.
 
-Nello spazio Completo, nella barra «Disponi»:
+Nello spazio Completo, nella barra «Disponi» (i tasti valgono senza motore):
 
 - **Collega a una nota…** (`Ctrl+K`) chiede il documento in un elenco dei
   file del vault, da filtrare per nome o percorso, e mette gli oggetti scelti

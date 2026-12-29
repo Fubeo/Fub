@@ -30,6 +30,13 @@ export interface CompletoMotore {
   strumentoDelTasto?(evento: KeyChord): string | null;
   /// Il motore c'è e il suo indice è arrivato: i tasti e gli strumenti sono quelli di VectorCraft.
   conMotore?(): boolean;
+  /// Il tasto che fa partire il comando del motore `id`, nella forma di Fub e come si legge
+  /// sulla tastiera di chi disegna; `null` se non ne ha uno.
+  tasto?(id: string): { readonly tasto: string; readonly scritta: string } | null;
+  /// Un tasto nella forma di Fub, come si legge sulla tastiera di chi disegna.
+  scritta?(tasto: string): string;
+  /// Gli strumenti del motore che si scelgono con un tasto: il tasto come si legge, e il nome.
+  tastiStrumenti?(): readonly (readonly [tasto: string, nome: string])[];
   /// Avvisa quando `conMotore` può essere cambiato (il motore arriva o si spegne). Il ritorno smette.
   ascoltaColonna?(ascolto: () => void): () => void;
   /// Fa partire il comando del motore `id` coi suoi valori, senza la sua finestra (le frecce: `object.nudge`).

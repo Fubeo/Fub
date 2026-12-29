@@ -28,7 +28,7 @@
 
 import { workspaceMenuItems } from "../../../../core/workspace-menu";
 import { rovingToolbar } from "../../../../../kit/toolbar-keys";
-import { displayBinding } from "../../../../../ui/commands";
+import { suggerimento } from "../tasto-che-vale";
 import { iconEl } from "../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../../../../../ui/menu";
@@ -350,10 +350,10 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     }
     const items: MenuItem[] = [
       { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
-      { label: "100 %", hint: displayBinding("Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
+      { label: "100 %", ...suggerimento(ctx, "Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
       { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
-      { label: t("draw.cornice.band.fit"), hint: displayBinding("Shift-1"), separator: true, run: () => ctx.fit() },
-      { label: t("draw.fit.selection"), hint: displayBinding("Shift-2"), disabled: ctx.selection.length === 0, run: () => ctx.fitSelection() },
+      { label: t("draw.cornice.band.fit"), ...suggerimento(ctx, "Shift-1"), separator: true, run: () => ctx.fit() },
+      { label: t("draw.fit.selection"), ...suggerimento(ctx, "Shift-2"), disabled: ctx.selection.length === 0, run: () => ctx.fitSelection() },
     ];
     openMenu(zoomBtn, event, items, t("draw.cornice.band.zoom"), false);
   });
@@ -377,7 +377,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     const items: MenuItem[] = [
       {
         label: t("draw.cornice.band.grid"),
-        hint: "#",
+        ...suggerimento(ctx, "#"),
         choice: "checkbox",
         checked: ctx.grid.shown,
         keep: true,
@@ -388,7 +388,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
       },
       {
         label: t("draw.cornice.band.snap_grid"),
-        hint: "%",
+        ...suggerimento(ctx, "%"),
         choice: "checkbox",
         checked: ctx.grid.snap,
         keep: true,
@@ -411,7 +411,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
         ? [
             {
               label: t("draw.cornice.band.outline"),
-              hint: displayBinding("Mod-y"),
+              ...suggerimento(ctx, "Mod-y"),
               choice: "checkbox" as const,
               checked: ctx.outline,
               keep: true,

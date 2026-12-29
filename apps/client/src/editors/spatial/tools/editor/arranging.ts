@@ -2,7 +2,7 @@
 // (`../editor.ts`): lavora sul contesto che i pezzi condividono.
 
 import { identifier } from "../../../../ui/a11y";
-import { displayBinding } from "../../../../ui/commands";
+import { suggerimento } from "./tasto-che-vale";
 import { showContextMenu, type MenuItem } from "../../../../ui/menu";
 import { linkName } from "../../describe";
 import type { Bounds } from "../../scene/geometry";
@@ -408,9 +408,9 @@ export function installArranging(ctx: EditorContext): void {
     const units = selectedUnits();
     const model = ctx.engine.model;
     const index = currentIndex();
-    return ORDERS.map(({ order, label, binding }) => ({
+    return ORDERS.map(({ order, label, binding, engine }) => ({
       label: t(label),
-      hint: displayBinding(binding),
+      ...suggerimento(ctx, binding, engine),
       disabled: model === null || units.length === 0 || orderOps(model, index, units, order, newIds()).ops.length === 0,
       run: () => orderSelection(order),
     }));

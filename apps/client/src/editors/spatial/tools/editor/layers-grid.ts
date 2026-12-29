@@ -34,6 +34,7 @@ import {
   type Shift,
 } from "../layers";
 import { BAR_FEATURES } from "./constants";
+import { suggerimento } from "./tasto-che-vale";
 import type { EditorContext } from "./context";
 import { ricorda } from "./follow-layer";
 import { checkedGrid, layerRefusal, layerState, layerTitle, union } from "./helpers";
@@ -668,20 +669,20 @@ export function installLayersGrid(ctx: EditorContext): void {
       : [];
     const turnItems: MenuItem[] = has("gestures")
       ? [
-          { label: t("draw.turn.left"), hint: "4", separator: true, run: () => turnView(nextTurn(ctx.camera.angle, -1)) },
-          { label: t("draw.turn.right"), hint: "6", run: () => turnView(nextTurn(ctx.camera.angle, 1)) },
-          { label: t("draw.turn.straighten"), hint: "5", disabled: ctx.camera.angle === 0, run: () => turnView(0) },
+          { label: t("draw.turn.left"), ...suggerimento(ctx, "4"), separator: true, run: () => turnView(nextTurn(ctx.camera.angle, -1)) },
+          { label: t("draw.turn.right"), ...suggerimento(ctx, "6"), run: () => turnView(nextTurn(ctx.camera.angle, 1)) },
+          { label: t("draw.turn.straighten"), ...suggerimento(ctx, "5"), disabled: ctx.camera.angle === 0, run: () => turnView(0) },
           { label: t("draw.touch.dialog"), run: () => void touchSettings() },
         ]
       : [];
     if (!has("grid")) return [...recognizeItems, ...barItems, ...turnItems];
     return [
-      { label: t("draw.grid.show"), choice: "checkbox", checked: ctx.grid.shown, hint: "#", run: () => changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) },
+      { label: t("draw.grid.show"), choice: "checkbox", checked: ctx.grid.shown, ...suggerimento(ctx, "#"), run: () => changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) },
       {
         label: t("draw.grid.snap"),
         choice: "checkbox",
         checked: ctx.grid.snap,
-        hint: "%",
+        ...suggerimento(ctx, "%"),
         description: t("draw.grid.snap.free", { key: modifierName("Mod") ?? "Ctrl" }),
         run: () => changeGrid({ ...ctx.grid, snap: !ctx.grid.snap }),
       },
