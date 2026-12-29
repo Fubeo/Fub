@@ -82,6 +82,23 @@ describe("ui.newArtboard: il dialogo", () => {
     pulsanteDelDialogo("apply").click();
     expect(await scelta).toEqual({ ...serie, width: 450 });
   });
+
+  it("OK legge anche il numero che si sta scrivendo, col fuoco ancora nel campo", async () => {
+    const serie = { name: "Tavola 2", x: 320, y: 0, width: 300, height: 200 };
+    const scelta = chiediNuovaTavola(serie, parola);
+    const larghezza = document.querySelector<HTMLInputElement>('[data-field="tavole.larghezza"] input')!;
+    const scrivi = (testo: string) => {
+      larghezza.focus();
+      larghezza.value = testo;
+      larghezza.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    scrivi("abc");
+    pulsanteDelDialogo("apply").click();
+    expect(document.querySelector(".draw-artboards-new-dialog")).not.toBeNull();
+    scrivi("450");
+    pulsanteDelDialogo("apply").click();
+    expect(await scelta).toEqual({ ...serie, width: 450 });
+  });
 });
 
 describe("ui.newArtboard: Alt+clic su Nuova tavola", () => {

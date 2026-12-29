@@ -290,6 +290,8 @@ class Sessione implements SessioneMotore {
   #trattenuti = 0;
   #lasciati: Promise<void> = Promise.resolve();
   #lascia: () => void = () => {};
+  /// Il tempo massimo di ogni trascinamento in corso.
+  readonly #scadenze = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(
     host: HostDisegno,
@@ -402,10 +404,13 @@ class Sessione implements SessioneMotore {
       if (lasciato) return;
       lasciato = true;
       clearTimeout(scadenza);
+      // Finita la sessione, i trascinamenti sono già stati lasciati tutti.
+      if (!this.#scadenze.delete(scadenza)) return;
       this.#trattenuti -= 1;
       if (this.#trattenuti === 0) this.#lascia();
     };
     const scadenza = setTimeout(lascia, TRATTIENI_AL_PIU_MS);
+    this.#scadenze.add(scadenza);
     return lascia;
   }
 
@@ -528,6 +533,8 @@ class Sessione implements SessioneMotore {
   /// La sessione è finita: i comandi che aspettavano la fine di un
   /// trascinamento partono subito, e la trovano ferma.
   #liberaTrattenuti(): void {
+    for (const scadenza of this.#scadenze) clearTimeout(scadenza);
+    this.#scadenze.clear();
     this.#trattenuti = 0;
     this.#lascia();
   }

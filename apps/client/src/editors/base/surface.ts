@@ -26,7 +26,7 @@ import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type Va
 import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
-import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
+import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, createHeadMenu, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
@@ -36,7 +36,7 @@ import { dateMoves } from "./date-moves";
 import { renderTimeline, timelineState, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
 import { declaredType, freeColor, NO_TYPES, optionsOf, parsePropertyTypes, sameTypes, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
-import { closeContextMenu, showContextMenu, type MenuItem } from "../../ui/menu";
+import type { MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
 import { keyboardPlatform } from "../../ui/commands";
 import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/field-history";
@@ -1210,13 +1210,8 @@ export function mountBaseSurface(
   // dopo non scrive. Lo stesso piano riletto (un'altra nota cambiata) li
   // lascia com'erano.
   const planKey = (of: BasePlan | null): string => of === null ? "" : JSON.stringify(of);
-  let menuOpen = false;
-  const closeMenus = (): void => {
-    toolbar.closeMenu();
-    if (!menuOpen) return;
-    menuOpen = false;
-    closeContextMenu();
-  };
+  const headMenu = createHeadMenu();
+  const closeMenus = (): void => { toolbar.closeMenu(); headMenu.close(); };
   const columnEntries = (column: string): ColumnEntry[] | null => {
     if (!plan) return null;
     const opened = planKey(plan);
@@ -1237,13 +1232,7 @@ export function mountBaseSurface(
   const openColumnMenu = (anchor: HTMLElement, column: string): void => {
     const entries = columnEntries(column);
     if (!entries) return;
-    anchor.setAttribute("aria-expanded", "true");
-    menuOpen = true;
-    showContextMenu(anchor, columnMenuItems(entries), {
-      label: t("base.column.menu", { name: labelOf(column) }),
-      header: { icon: "base-table", kind: t("base.column.kind"), name: labelOf(column) },
-      onClose: () => { menuOpen = false; anchor.setAttribute("aria-expanded", "false"); },
-    });
+    headMenu.toggle(anchor, columnMenuItems(entries), labelOf(column));
   };
   // Il nome nuovo della proprietà, chiesto accanto all'intestazione.
   const startRename = (column: string): void => {

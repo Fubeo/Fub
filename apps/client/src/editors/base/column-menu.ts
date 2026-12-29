@@ -16,7 +16,7 @@
 // qui si sceglie soltanto quale scrivere.
 import type { PropertyType } from "../../host/enums.generated";
 import { t } from "../../i18n/strings";
-import type { MenuItem } from "../../ui/menu";
+import { closeContextMenu, showContextMenu, type MenuItem } from "../../ui/menu";
 import { MENU_RULE, type SurfaceMenuEntry, type SurfaceMenuItem } from "../core/editor-menu";
 import type { BaseAggregate, BaseCellValue, BasePlan, BaseRow, BaseSummaryDef, BaseViewKey } from "./data";
 import { summariesValue } from "./data";
@@ -501,4 +501,33 @@ export function renamedInView(plan: BasePlan, from: string, to: string): [BaseVi
     out.push(["summaries", summariesValue(plan.summaries.map((summary) => summary.expression === null ? { ...summary, key: renamedKey(summary.key, from, to) } : summary))]);
   }
   return out;
+}
+
+/// Il menu aperto dall'intestazione di una colonna, uno alla volta.
+export function createHeadMenu(): {
+  toggle(anchor: HTMLElement, items: readonly MenuItem[], name: string): void;
+  close(): void;
+} {
+  let open = false;
+  return {
+    toggle: (anchor, items, name) => {
+      // Il secondo clic sull'intestazione chiude il suo menu; quello di un'altra
+      // si chiude prima di aprire questo, o il suo `onClose` lo direbbe chiuso.
+      const again = open && anchor.getAttribute("aria-expanded") === "true";
+      closeContextMenu();
+      if (again) return;
+      anchor.setAttribute("aria-expanded", "true");
+      open = true;
+      showContextMenu(anchor, items, {
+        label: t("base.column.menu", { name }),
+        header: { icon: "base-table", kind: t("base.column.kind"), name },
+        onClose: () => { open = false; anchor.setAttribute("aria-expanded", "false"); },
+      });
+    },
+    close: () => {
+      if (!open) return;
+      open = false;
+      closeContextMenu();
+    },
+  };
 }

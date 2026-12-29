@@ -96,7 +96,7 @@ export function chiediNuovaTavola(parti: NuovaTavola, parola: (chiave: string) =
     ],
     dismissValue: "annulla",
     lifetime: vita,
-    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo),
+    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo, [x, y, w, h]),
     submit: "apply",
     className: "draw-artboards-new-dialog",
   });

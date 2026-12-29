@@ -24,12 +24,17 @@ export function rifiutaGesto(ctx: EditorContext, g: MotoreGesture, refused: Draw
       return;
     case "locked":
     case "hidden": {
-      const layer = g.layer === null ? ctx.currentLayer() : (ctx.currentIndex().layers.find((each) => each.id === g.layer) ?? null);
+      // Senza un livello nel gesto il motore disegna nel primo libero, e
+      // rifiuta per i livelli solo se non ce n'è nessuno.
+      const { layers } = ctx.currentIndex();
+      const chiusi = layers.length > 0 && layers.every((each) => layerRefusal(each) !== null);
+      const layer = g.layer === null ? (chiusi && layers.length === 1 ? layers[0]! : null) : (layers.find((each) => each.id === g.layer) ?? null);
       const key = layer === null ? null : layerRefusal(layer);
-      if (layer === null) ctx.announce(t("draw.no_layer"));
-      // Il livello è libero: bloccato o nascosto è l'oggetto toccato.
-      else if (key === null) ctx.announce(t("draw.rejected", { reason: t("draw.reason.locked") }));
-      else ctx.announce(t(key, { name: layerTitle(layer) }));
+      if (layer !== null && key !== null) ctx.announce(t(key, { name: layerTitle(layer) }));
+      else if (chiusi) ctx.announce(t("draw.no_layer"));
+      // C'è un livello libero, o il disegno non ne ha: bloccato o nascosto è
+      // l'oggetto toccato.
+      else ctx.announce(t("draw.rejected", { reason: t("draw.reason.locked") }));
       return;
     }
     case "unmapped":
