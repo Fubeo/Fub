@@ -251,6 +251,10 @@ describe("il menu della scheda (T17)", () => {
     for (const id of ["canvas.color", "canvas.arrange", "canvas.duplicate", "canvas.paste_code", "canvas.delete", "canvas.trash_file", "canvas.connect"]) {
       expect(item(locked, id), id).toMatchObject({ enabled: false, description: why });
     }
+    // Un menu dentro il menu dice il perché come le altre voci: senza, la shell lo toglie.
+    expect((item(locked, "canvas.color").items as readonly SurfaceMenuItem[]).find((entry) => entry.id === "canvas.color.notes")).toMatchObject({ enabled: false, description: why });
+    const empty = menuOn(engine, viewport).context;
+    for (const id of ["canvas.add", "canvas.arrange"]) expect(item(empty, id), id).toMatchObject({ enabled: false, description: why });
     // «Copia come codice» non cambia la lavagna (LIC T25): resta acceso.
     expect(item(locked, "canvas.copy_code").enabled).toBe(true);
     // Apri e Apri a lato non cambiano la lavagna: restano accesi.

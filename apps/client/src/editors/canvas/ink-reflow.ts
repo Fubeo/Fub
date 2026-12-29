@@ -10,6 +10,7 @@
 // L'altezza non conta: allungare la scheda non rimanda a capo il testo.
 
 import { t } from "../../i18n/strings";
+import { cardKindOf } from "../core/cards/contract";
 import type { DryStroke } from "./ink-paint";
 import type { CanvasNode } from "./model";
 
@@ -17,9 +18,8 @@ import type { CanvasNode } from "./model";
 const SAME_WIDTH = 0.5;
 
 /** La scheda va a capo con la sua larghezza: una scheda di testo o una nota Markdown. */
-export function reflowsText(node: Pick<CanvasNode, "type" | "file">): boolean {
-  if (node.type === "text") return true;
-  return node.type === "file" && typeof node.file === "string" && /\.md$/i.test(node.file);
+export function reflowsText(node: CanvasNode): boolean {
+  return node.type === "text" || cardKindOf(node) === "note";
 }
 
 /**
@@ -29,7 +29,7 @@ export function reflowsText(node: Pick<CanvasNode, "type" | "file">): boolean {
  * quella dell'ultimo, il più recente. `null` anche quando la scheda è larga
  * come allora, o non va a capo.
  */
-export function inkReflowWidth(node: Pick<CanvasNode, "type" | "file" | "width">, drys: readonly DryStroke[]): number | null {
+export function inkReflowWidth(node: CanvasNode, drys: readonly DryStroke[]): number | null {
   if (!reflowsText(node)) return null;
   for (let at = drys.length - 1; at >= 0; at--) {
     const dry = drys[at]!;
