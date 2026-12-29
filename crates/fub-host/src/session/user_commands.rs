@@ -105,15 +105,22 @@ impl Host {
 
     /// L'«Annulla» accanto a un esito: rifiuta se `steps`, i passi che
     /// quell'esito dichiarò, non sono più quelli dell'ultima operazione del
-    /// vault. Chi lo chiede invoca subito dopo `vault.undo`.
-    pub fn check_last_operation(
+    /// vault, altrimenti invoca `command` (`vault.undo`).
+    ///
+    /// Domanda e annullamento stanno nello stesso turno di scrittura: un'altra
+    /// operazione ancora in corso finirebbe fra le due, e si disferebbe quella.
+    pub fn invoke_undo_of(
         &self,
         vault: Option<&str>,
         steps: &[UndoStep],
-    ) -> Result<(), PluginError> {
+        command: &str,
+        args: serde_json::Value,
+        mode: InvokeMode,
+    ) -> Result<CommandOutcome, PluginError> {
         let workspace = self.with_session(vault, |session| session.workspace.clone())?;
+        let _turn = workspace.write_turn();
         if workspace.read()?.last_undo_is(steps) {
-            return Ok(());
+            return self.invoke_user_command(vault, command, args, mode);
         }
         let refused = PluginError::Conflict(Text::key("host.vault.undo_not_last"));
         Err(self.localized_error(vault, refused))
