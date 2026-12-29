@@ -6,7 +6,7 @@
 // conosce l'editor, e sta coi pannelli.
 
 import { openDialog } from "../../../kit";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { t } from "../strings";
 
 export interface ToolbarRow {
@@ -31,8 +31,7 @@ export interface ToolbarDialogOptions {
 /// Apre la finestra; torna la colonna scelta, o `null` se si annulla.
 export function openToolbarDialog(options: ToolbarDialogOptions): Promise<string[] | null> {
   const { fixed, preview, announce } = options;
-  const own = openLifetime();
-  options.lifetime.add(() => own.close());
+  const own = options.lifetime.child();
   let rows: ToolbarRow[] = options.rows.map((row) => ({ ...row }));
   const names = new Map(rows.map((row) => [row.id, row.name]));
   const column = (): string[] => rows.filter((row) => row.on).map((row) => row.id);

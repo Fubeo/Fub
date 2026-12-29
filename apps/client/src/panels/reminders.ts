@@ -40,7 +40,7 @@ import { settings, vaultStatus } from "../host/query";
 import { errorText } from "../host/errors";
 import { openDialog, textButton } from "../kit";
 import { t, resolvedLanguage } from "../i18n/strings";
-import { openLifetime, type Lifetime } from "../ui/lifetime";
+import type { Lifetime } from "../ui/lifetime";
 import { permissionKey } from "../ui/permissions";
 import { onEvent } from "../state/kernel";
 import { on, openVaultRoot, vaultArg } from "../state/store";
@@ -324,8 +324,7 @@ export function showPastReminders(
   filter: PastFilter = NO_RUNG,
   vault: string | null = null,
 ): void {
-  const own = openLifetime();
-  lifetime.add(() => own.close());
+  const own = lifetime.child();
   const language = resolvedLanguage();
   const body = document.createElement("ul");
   body.className = "reminders-list";
@@ -555,10 +554,9 @@ export function mountReminders(lifetime: Lifetime, port: RemindersPort): void {
     if (!root) return;
     readPermission();
     if (shown.has(root)) return;
-    const own = openLifetime();
+    const own = lifetime.child();
     current = own;
     currentRoot = root;
-    lifetime.add(() => own.close());
     const since = Date.now();
     const look = async (): Promise<void> => {
       if (own.closed || openVaultRoot() !== root) return;

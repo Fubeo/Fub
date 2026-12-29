@@ -53,8 +53,7 @@ export function rotateDialogSpot(host: { width: number; height: number }, box: {
 }
 
 export function openRotateDialog(opts: RotateDialogOptions): RotateDialogHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   const doc = opts.host.ownerDocument;
   const step = opts.stepDeg ?? 15;
   let deg = opts.initialDeg ?? 90;

@@ -95,8 +95,7 @@ function nomeSegnato(nome: string, query: string): DocumentFragment {
 
 /// Apre la ricerca in mezzo alla tavola, col fuoco nel campo.
 export function apriRicerca<V extends VoceRicercata>(opts: RicercaOptions<V>): RicercaHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   let tipo: TipoVoce | "tutto" = "tutto";
   let mostrate: V[] = [];
   let attiva = -1;

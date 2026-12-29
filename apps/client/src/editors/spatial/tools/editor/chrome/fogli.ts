@@ -54,8 +54,7 @@ function keyOfField(event: KeyboardEvent): boolean {
 }
 
 export function openFloatingSheet(opts: FloatingSheetOptions): FloatingSheetHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   const placement = opts.placement ?? placementForSide(opts.side ?? "basso");
   const classes = ["context-menu", "draw-foglio", ...(opts.className ? opts.className.split(/\s+/).filter(Boolean) : [])].join(" ");
 

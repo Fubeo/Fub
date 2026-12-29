@@ -102,8 +102,7 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
   const replaceTo = found ? found.to : selection.to;
   const t = liveStrings.t;
 
-  const own = openLifetime();
-  owner.add(() => own.close());
+  const own = owner.child();
   const body = document.createElement("div");
   body.className = "md-link-dialog";
   const preview = document.createElement("p");

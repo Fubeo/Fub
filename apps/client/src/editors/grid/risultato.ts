@@ -25,7 +25,7 @@ import risultati from "./risultati.generated.json";
 import { openDialog } from "../../kit/dialog";
 import { resolvedLanguage } from "../../i18n/strings";
 import { writeClipboardText } from "../../platform/clipboard";
-import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import type { Lifetime } from "../../ui/lifetime";
 import { readResult } from "./dialogs/result";
 import { t as dialogT } from "./dialogs/strings";
 import type { GridRun } from "./engine";
@@ -258,8 +258,7 @@ export function openResult(request: ResultRequest): ResultWindow {
   current?.window.close();
   const { engine, motore, params } = request;
   const refs = engine.selectionRefs();
-  const life = openLifetime();
-  request.lifetime.add(() => life.close());
+  const life = request.lifetime.child();
 
   const body = document.createElement("div");
   body.className = "grid-dialog grid-result";

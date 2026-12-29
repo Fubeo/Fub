@@ -6,7 +6,7 @@
 // angoli di un tracciato; le lunghezze nell'unità del pannello; la finestra dalla ricerca del Completo
 // vero, che manda `object.setLiveShape` col tipo e il raggio. Il motore è finto.
 import { describe, expect, it, vi } from "vitest";
-import { openLifetime } from "../../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { SessioneMotore } from "../motore/sessione";
 import { t } from "../strings";
@@ -213,6 +213,16 @@ describe("nel Completo", () => {
     await Promise.resolve();
     expect(document.querySelector(".draw-shape-corners-dialog")).toBeNull();
     expect(mandati()).toHaveLength(0);
+  });
+
+  it("Angoli… chiusa con Annulla non lascia niente nella vita del disegno, che dura molto di più", async () => {
+    const life = openLifetime();
+    const figlia = vi.spyOn(life, "child");
+    const scelta = chiediAngoli(formaDa({ liveShape: { shape: null, corners: ANGOLI } })!.angoli!, PX, life);
+    document.querySelector<HTMLButtonElement>('.draw-shape-corners-dialog [data-action="cancel"]')!.click();
+    expect(await scelta).toBeNull();
+    expect(figlia.mock.results.map((r) => (r.value as Lifetime).closed)).toEqual([true]);
+    life.close();
   });
 
   it("Angoli… con un raggio che non si legge non chiude con OK, e porta al campo", async () => {
