@@ -48,6 +48,10 @@ export interface Editing {
   drafted: boolean;
   /// Vero se chi scrive ha messo del testo nel campo.
   typed: boolean;
+  /// Vero dall'apertura per un tasto che il browser deve ancora scrivere (un
+  /// carattere, un accento, una composizione) al primo testo arrivato davvero:
+  /// fin lì il campo vuoto non è una cella svuotata.
+  awaiting: boolean;
   /// Vero se in questa apertura si è già dato l'avviso `table.cell.outside`.
   toldOutside: boolean;
 }
@@ -71,15 +75,23 @@ export function openField(at: Cell, mode: Editing["mode"], original: string, ini
   input.spellcheck = true;
   input.value = initial ?? original;
   const life = openLifetime();
+  const awaiting = initial === "" && original !== "";
   const editing: Editing = {
-    row: at.row, column: at.column, input, mode, original, seen: original, settled: original, composing: false,
-    life, completion, proposal: null, proposing: false, drafted: false, typed: initial !== undefined && initial !== original,
-    toldOutside: false,
+    row: at.row, column: at.column, input, mode, original, seen: original, settled: awaiting ? "" : original, composing: false,
+    life, completion, proposal: null, proposing: false, drafted: false,
+    typed: !awaiting && initial !== undefined && initial !== original, awaiting, toldOutside: false,
   };
   nameField(editing);
   life.listen(input, "compositionstart", () => { editing.composing = true; });
-  life.listen(input, "compositionend", () => { editing.composing = false; });
-  life.listen(input, "input", () => { if (!editing.proposing) editing.typed = true; });
+  life.listen(input, "compositionend", () => {
+    editing.composing = false;
+    if (input.value !== "") editing.awaiting = false;
+  });
+  life.listen(input, "input", (event) => {
+    if (editing.proposing) return;
+    if (input.value !== "" && !editing.composing && !(event as InputEvent).isComposing) editing.awaiting = false;
+    if (!stillEmpty(editing)) editing.typed = true;
+  });
   return editing;
 }
 
@@ -104,6 +116,12 @@ export function completionAt(
 /// Il testo del campo come lo scriverebbe la conferma, senza la proposta.
 export function typedText(editing: Editing): string {
   return editing.input.value.replace(/\r?\n/g, " ");
+}
+
+/// Se il campo è vuoto perché il tasto che l'ha aperto non ha scritto niente
+/// (un accento o una composizione annullati): la cella tiene il suo testo.
+export function stillEmpty(editing: Editing): boolean {
+  return editing.awaiting && editing.input.value === "";
 }
 
 /// Se il campo ha testo di chi scrive che l'ospite non ha ancora.
@@ -132,7 +150,9 @@ export function tellReadOnly(editing: Editing, notice: ((text: string) => void) 
 export function mutateField(editing: Editing, change: (input: HTMLInputElement) => void): void {
   const before = editing.input.value;
   change(editing.input);
-  if (editing.input.value !== before) editing.typed = true;
+  if (editing.input.value === before) return;
+  editing.typed = true;
+  editing.awaiting = false;
 }
 
 /// Scrive `text` al posto della selezione del campo aperto e segna `typed` se
@@ -155,8 +175,10 @@ export function fieldKey(event: KeyboardEvent, host: { fieldHistory?(event: Keyb
 /// Alla fine di una composizione IME (`composing` è già tornato falso): `true`
 /// se ha aggiunto o cambiato testo (da portare a `draft`). Se è stata
 /// annullata, non scrive nulla: con un cambio arrivato da fuori il campo
-/// prende `editing.seen`, altrimenti resta com'è col suo cursore.
+/// prende `editing.seen`, altrimenti resta com'è col suo cursore. Un campo
+/// ancora in attesa del suo primo testo resta vuoto.
 export function endComposition(editing: Editing): boolean {
+  if (stillEmpty(editing)) return false;
   if (typedText(editing) !== editing.settled) return true;
   if (editing.seen.trim() !== editing.settled.trim()) takeOutside(editing, editing.seen);
   return false;
@@ -166,6 +188,7 @@ export function endComposition(editing: Editing): boolean {
 /// falso per annullare), e se la formula scritta va segnalata con
 /// `table.formula.text`; `null` se non c'è nulla da scrivere.
 export function closingEdit(editing: Editing, commit: boolean): { readonly edit: TableEdit; readonly formula: boolean } | null {
+  if (stillEmpty(editing)) return null;
   const typed = typedText(editing);
   // La proposta accettata scrive il valore della colonna com'è scritto lì:
   // «r» e Invio dà «Roma», come in Excel.
@@ -289,6 +312,7 @@ function followLine(from: readonly string[], to: readonly string[], index: numbe
 /// chiama lo dice.
 export function takeOutside(editing: Editing, text: string): boolean {
   editing.original = editing.seen = text;
+  if (stillEmpty(editing)) return true;
   if (unsettled(editing)) return false;
   const { input } = editing;
   const caret = input.selectionStart === input.value.length ? text.length : Math.min(input.selectionStart ?? text.length, text.length);
@@ -305,6 +329,10 @@ export function takeOutside(editing: Editing, text: string): boolean {
 /// questa apertura da rimettere, Esc resta sul testo dell'apertura.
 export function takeUndo(editing: Editing, text: string): void {
   if (text === editing.seen) return;
+  if (stillEmpty(editing)) {
+    editing.original = editing.seen = text;
+    return;
+  }
   if (editing.composing) {
     editing.seen = text;
     return;

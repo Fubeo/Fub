@@ -100,8 +100,9 @@ celle il puntatore resta la freccia.
   cella attiva, o dove sta il cursore se la cella è aperta.
 - Alt con una freccia sposta di un posto le righe (su, giù) o le colonne
   (sinistra, destra) della selezione, e la selezione le segue; l'intestazione
-  non si sposta. Con la cella aperta Alt con una freccia resta del campo: non
-  conferma e non sposta niente.
+  non si sposta. Con la cella aperta un tasto con Alt, Ctrl o Cmd che la
+  tabella non usa resta del campo o del sistema: Alt con una freccia non
+  conferma e non sposta niente, Ctrl con una freccia va di parola in parola.
 - Chi scrive una cella che comincia con un `=` solo (non `==`) vede, la prima volta, che nelle
   tabelle Markdown resta testo e che le formule che si aggiornano sono quelle
   del foglio.
@@ -175,7 +176,8 @@ altri riquadri sulla stessa nota restano al loro posto.
 Ciò che si scrive in una cella aperta entra nel testo della nota a ogni
 battuta, come nel resto della nota: la bozza e il salvataggio lo portano sul
 disco anche se la cella resta aperta, e «Salvato» vuol dire che il file ha
-anche quel testo. Le battute di una cella fanno un solo passo d'annullamento,
+anche quel testo. Un accento o una composizione annullati prima di scrivere
+qualcosa lasciano la cella com'era. Le battute di una cella fanno un solo passo d'annullamento,
 registrato quando la cella si conferma; Escape rimette la tabella com'era,
 byte per byte. I passi di prima della cella restano interi: dopo una cella
 confermata o lasciata con Escape, l'annullamento che toglie la tabella appena

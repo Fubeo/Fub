@@ -47,7 +47,7 @@ import { boundedShape, dataEdge, isMultiCell, nextInRange, type Cell, type Move,
 import { sourceOffsetAt } from "./cell-caret";
 import type { TableFrameHost } from "./host";
 import { cellNear } from "./near";
-import { closingEdit, completionAt, endComposition, fieldKey, followCell, graftCell, insertIntoField, keepTyped, listenCompletion, lostText, mutateField, nameField, NEEDS_CHOSEN, openField, outsideText, propose, takeUndo, tellReadOnly, typedText, type Editing } from "./open-cell";
+import { closingEdit, completionAt, endComposition, fieldKey, followCell, graftCell, insertIntoField, keepTyped, listenCompletion, lostText, mutateField, nameField, NEEDS_CHOSEN, openField, outsideText, propose, stillEmpty, takeUndo, tellReadOnly, typedText, type Editing } from "./open-cell";
 import { blank, columnName, inside, one, overlay } from "./pieces";
 
 export { columnName };
@@ -1096,7 +1096,7 @@ export class TableFrame {
   /// Porta all'ospite il testo che il campo ha adesso, se l'ospite lo vuole
   /// e la cella è ancora quella aperta.
   #draft(editing: Editing): void {
-    if (this.#editing !== editing) return;
+    if (this.#editing !== editing || stillEmpty(editing)) return;
     if (this.#host.readOnly()) return this.#finishEditing(false);
     if (!this.#host.draft) return;
     const typed = typedText(editing);
