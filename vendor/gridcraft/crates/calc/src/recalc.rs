@@ -1135,9 +1135,9 @@ impl Calc {
         self.rebuild(wb);
         for i in 0..wb.sheets.len() {
             // Spills go with their formula: one that is gone takes its values away.
-            let orphans: Vec<CellRef> = wb.sheet(i).map_or_else(Vec::new, |sh| {
-                sh.spill_ranges.keys().copied().filter(|&a| !self.graph.nodes.contains_key(&(i, a))).collect()
-            });
+            let orphans: Vec<CellRef> = wb
+                .sheet(i)
+                .map_or_else(Vec::new, |sh| sh.spill_ranges.keys().copied().filter(|&a| !self.graph.nodes.contains_key(&(i, a))).collect());
             if orphans.is_empty() {
                 continue;
             }

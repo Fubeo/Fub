@@ -81,7 +81,7 @@ sha256 = "sha256:b0e4410dabe4132b499d7ce4d8798375c083643bd20d79cb6200dce14f3c6ab
 
 [[patch]]
 path = "patches/0021-calcolo-manuale-e-struttura.patch"
-sha256 = "sha256:5d5a39956c4c40417c8dc0a9e09f350d97fb589aaa0c0090dcf4b2a06729f9d9"
+sha256 = "sha256:b31fdc9612ca5ffe91ad093143b264a94f3fec3040bd377db3aff98af20f2d45"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -110,7 +110,7 @@ upstream = "sha256:5aff054a446cc7b0dba8801d8d440e21825e275320218a7f2411b66cdfdc3
 [[file]]
 path = "crates/calc/src/recalc.rs"
 upstream = "sha256:dac9126e87a5e28dc9af100b8672324a41c965683adb41704bef7e7db6cccc85"
-result = "sha256:c10c5dac5a2a0d7ffd23c2d2d61547b226964c9d54fa09296bfa729322828065"
+result = "sha256:c02641f5d84f5d2d807ca3886e26d762d8174a2609b0098efb98579dde3da5c7"
 
 [[file]]
 path = "crates/calc/src/tests.rs"
