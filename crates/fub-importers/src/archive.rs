@@ -413,6 +413,7 @@ impl ArchiveImport {
                 let numeric = crate::csv::numeric_columns(&table);
                 for (idx, row) in table.rows.iter().enumerate() {
                     if report.documents.len() >= MAX_DOCS_PER_IMPORT {
+                        report.log.push(limit_reached(notes::LIMIT_ROWS, label));
                         break;
                     }
                     let note =
@@ -444,6 +445,7 @@ impl ArchiveImport {
                 let sha = content_hash_hex(text.as_bytes());
                 for (index, note) in notes.into_iter().enumerate() {
                     if report.documents.len() >= MAX_DOCS_PER_IMPORT {
+                        report.log.push(limit_reached(notes::LIMIT_ENTRIES, label));
                         break;
                     }
                     let title = crate::common::title_file_stem(&note.title)
@@ -480,6 +482,7 @@ impl ArchiveImport {
                 let notes = crate::enex::parse_enex(&text, name)?;
                 for n in notes {
                     if report.documents.len() >= MAX_DOCS_PER_IMPORT {
+                        report.log.push(limit_reached(notes::LIMIT_ENTRIES, label));
                         break;
                     }
                     let fstem = sanitize_component(&n.title).unwrap_or_else(|| "note".to_string());
@@ -509,14 +512,29 @@ impl ArchiveImport {
                 Ok(())
             }
             Route::Xml(text) => {
-                let body = crate::xml_generic::flatten(&text, name, label, report)?;
-                let doc_name = join_doc_path(&folder, &format!("{stem}.md"))
-                    .unwrap_or_else(|| "entry.md".to_string());
-                let text = format!(
-                    "---\ntitle: {}\nsource_file: {}\n---\n\n{body}\n",
-                    crate::common::yaml_scalar(&stem),
-                    crate::common::yaml_scalar(&format!("{archive_name}:{name}")),
-                );
+                // The same three readings the single file gets.
+                let source_file = format!("{archive_name}:{name}");
+                let root = crate::xml_helper::root_name(&text);
+                let mut folder = folder.clone();
+                let mut file = format!("{stem}.md");
+                let text = if ext == "note" && root.as_deref() == Some("note") {
+                    let note = crate::tomboy::parse_tomboy(&text)
+                        .map_err(|e| bad_args(format!("entry `{name}`: {e}")))?;
+                    folder.extend(note.folder());
+                    file = note.file();
+                    crate::tomboy::to_markdown(&note, &source_file, label, report)
+                } else if ext == "opml" || root.as_deref() == Some("opml") {
+                    crate::xml_generic::opml_to_markdown(&text, &source_file, &stem, label, report)?
+                } else {
+                    let body = crate::xml_generic::flatten(&text, name, label, report)?;
+                    format!(
+                        "---\ntitle: {}\nsource_file: {}\n---\n\n{body}\n",
+                        crate::common::yaml_scalar(&stem),
+                        crate::common::yaml_scalar(&source_file),
+                    )
+                };
+                let doc_name =
+                    join_doc_path(&folder, &file).unwrap_or_else(|| "entry.md".to_string());
                 self.write_raw(doc_name, &text, label, request, host, report, seen)
             }
             Route::Verbatim => {
@@ -777,6 +795,11 @@ impl ArchiveImport {
         crate::common::write_doc(host, request, &doc, text, outcome, label, report)
             .map_err(EntryError::Import)
     }
+}
+
+/// The import stopped at its ceiling inside `label`: what is left stays out.
+fn limit_reached(key: &str, label: &str) -> fub_abi::transfer::TransferNote {
+    notes::warning(key, vec![notes::count("limit", MAX_DOCS_PER_IMPORT)]).about(label.to_string())
 }
 
 impl ArchiveImport {

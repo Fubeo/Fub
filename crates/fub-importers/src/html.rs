@@ -750,6 +750,8 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                         let checked = checked.trim_start().starts_with("true");
                         blocks.checkbox(&mut state, &mut out, checked);
                     }
+                } else {
+                    blocks.item_close();
                 }
             }
             "mark" => {

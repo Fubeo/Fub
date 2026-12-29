@@ -232,6 +232,16 @@ fn sistemare_le_note_importate_si_legge_in_italiano() {
         .unwrap();
     in_italiano(dedupe.notify.as_ref().unwrap(), "esito di dedupe");
 
+    // Una nota che non si legge non è un doppione escluso in silenzio.
+    let missing = serde_json::json!({"docs": ["Pulita.md", "Manca.md"]});
+    for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+        let outcome = ImportCommands
+            .invoke("import.dedupe", missing.clone(), mode, &mut host)
+            .unwrap();
+        let partial = outcome.partial.expect("dice quale nota non ha letto");
+        assert!(format!("{partial:?}").contains("Manca.md"), "{partial:?}");
+    }
+
     host.create_document(&DocId::new("Bear.md"), bear).unwrap();
     let convert = ImportCommands
         .invoke(

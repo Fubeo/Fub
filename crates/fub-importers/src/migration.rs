@@ -47,7 +47,8 @@ use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
 use fub_abi::traits::{DataRead, HostApi};
 use fub_abi::transfer::{
-    ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportSource, SourceContent,
+    ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportSource, ImportedDocument,
+    NoteLevel, SourceContent, TransferNote,
 };
 use fub_abi::PluginError;
 
@@ -343,19 +344,24 @@ fn commit_with(
     let off_plan = add_off_plan(job, &mut journal, result.as_ref().ok(), host);
     let mut persist_error = off_plan.err();
     if let Ok(report) = &result {
-        if persist_error.is_none()
-            && report.documents == manifest.preview.documents
-            && !report
-                .documents
-                .iter()
-                .any(|d| matches!(d.outcome, ImportOutcome::Failed(_)))
-        {
+        let refused = report
+            .documents
+            .iter()
+            .any(|d| matches!(d.outcome, ImportOutcome::Failed(_)));
+        let absent = left_out(&manifest.preview.documents, report).filter(|_| !refused);
+        if let (None, Some(absent)) = (&persist_error, absent) {
             // Il journal committato è ciò che protegge dal rollback le
             // modifiche successive dell'utente: senza l'impronta del dopo, il
             // rollback non distinguerebbe l'import da ciò che l'utente ha
             // scritto poi. Un bersaglio che non si rilegge — assente dopo un
             // Created/Replaced, o un disco che non risponde — non si committa.
             for entry in &mut journal.entries {
+                // Ciò che l'import ha detto di non aver portato non è suo, a
+                // meno di una ricevuta che dica il contrario.
+                if absent.contains(&entry.doc) && entry.receipt.is_none() {
+                    entry.untouched = true;
+                    continue;
+                }
                 match host.read_document_bytes(&entry.doc) {
                     Ok(bytes) => entry.after_sha = Some(content_hash_hex(&bytes)),
                     Err(error) => {
@@ -370,7 +376,9 @@ fn commit_with(
                 // anche se l'apply ha avuto molto da dire.
                 journal.committed = Some(ImportReport {
                     log: if report.log.len() > manifest.preview.log.len() {
-                        manifest.preview.log.clone()
+                        let mut log = manifest.preview.log.clone();
+                        log.extend(why_left_out(&manifest.preview.documents, &absent, report));
+                        log
                     } else {
                         report.log.clone()
                     },
@@ -441,6 +449,45 @@ fn commit_with(
             &host.user_locale(),
         )),
     }
+}
+
+/// Ciò che il piano prometteva e l'apply non ha portato: un allegato che non si
+/// è scaricato non deve costare le note che c'erano. Vale solo se il resto è
+/// quello del piano, nello stesso ordine, e se di ogni assente il rapporto dice
+/// perché con un avviso sulla stessa voce; altrimenti `None`, cioè l'apply non
+/// ha fatto ciò che l'anteprima diceva.
+fn left_out(plan: &[ImportedDocument], report: &ImportReport) -> Option<HashSet<DocId>> {
+    let mut done = report.documents.iter().peekable();
+    let mut absent = HashSet::new();
+    for planned in plan {
+        if done.next_if_eq(&planned).is_some() {
+            continue;
+        }
+        if !report.log.iter().any(|note| explains(note, planned)) {
+            return None;
+        }
+        absent.insert(planned.doc.clone());
+    }
+    done.next().is_none().then_some(absent)
+}
+
+/// `note` è l'avviso che dice perché `planned` non è entrato?
+fn explains(note: &TransferNote, planned: &ImportedDocument) -> bool {
+    note.level == NoteLevel::Warning && note.entry.is_some() && note.entry == planned.entry
+}
+
+/// Gli avvisi sugli assenti: restano nel registro anche quando il resto delle
+/// note è quello dell'anteprima.
+fn why_left_out(
+    plan: &[ImportedDocument],
+    absent: &HashSet<DocId>,
+    report: &ImportReport,
+) -> Vec<TransferNote> {
+    plan.iter()
+        .filter(|planned| absent.contains(&planned.doc))
+        .filter_map(|planned| report.log.iter().find(|note| explains(note, planned)))
+        .cloned()
+        .collect()
 }
 
 /// Il rapporto dà a `doc` l'esito `outcome`?

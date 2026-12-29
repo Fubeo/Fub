@@ -24,7 +24,8 @@ Markdown nativo:
   immagini e al database seguono il nome nuovo;
 - un database arriva da Notion due volte, il `.csv` e la cartella con una
   pagina per riga. Il `.csv` entra così com'è, col nome pulito, e si apre
-  come foglio dal link che lo chiama. Ogni riga diventa **una** nota nella
+  dal link che lo chiama. Accanto al CSV con tutte le righe (`…_all.csv`)
+  quello della vista resta un file, senza note sue. Ogni riga diventa **una** nota nella
   cartella del database: la pagina della riga, col suo testo, e le colonne
   del CSV come proprietà. Le righe `Chiave: valore` che la pagina ripeteva
   lasciano il corpo; una riga che dice altro resta. Una riga senza pagina
@@ -97,8 +98,8 @@ Una pagina di Notion arriva con le forme che l'editor scrive da sé (vedi
   `Pagina/_index.md`, e al suo posto resta il link;
 - immagini, file, PDF, video e audio caricati su Notion si scaricano nella
   cartella degli allegati del vault, con un link relativo. Il link di Notion
-  scade dopo un'ora: un file che non si scarica tiene l'URL, e il rapporto
-  dice perché. Gli URL esterni restano come sono;
+  scade dopo un'ora: un file che non si scarica tiene l'URL, il resto
+  entra lo stesso e il rapporto dice perché. Gli URL esterni restano come sono;
 - un database dentro la pagina non entra con lei: al suo posto c'è un avviso
   col link, e lo si importa a parte con il suo id. Ciò che non ha una forma
   in Fub compare nel rapporto.

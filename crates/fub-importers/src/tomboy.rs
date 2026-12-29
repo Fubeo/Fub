@@ -30,7 +30,7 @@ fn media_base(media: Option<&str>) -> Option<&str> {
 }
 
 #[derive(Default)]
-struct TomboyNote {
+pub(crate) struct TomboyNote {
     title: String,
     notebook: Option<String>,
     tags: Vec<String>,
@@ -303,7 +303,7 @@ impl XmlSink for TomboyCollector {
     }
 }
 
-fn parse_tomboy(text: &str) -> Result<TomboyNote, PluginError> {
+pub(crate) fn parse_tomboy(text: &str) -> Result<TomboyNote, PluginError> {
     let mut collector = TomboyCollector::default();
     xml_helper::parse_str(text, &mut collector)?;
     let mut note = collector.note;
@@ -325,6 +325,63 @@ impl TomboyImport {
     }
 }
 
+impl TomboyNote {
+    /// La cartella del taccuino, se la nota ne ha uno.
+    pub(crate) fn folder(&self) -> Option<String> {
+        self.notebook.as_deref().map(|name| {
+            crate::common::sanitize_component(name).unwrap_or_else(|| "notebook".to_string())
+        })
+    }
+
+    /// Il nome del file viene dal titolo: quello di Tomboy è un identificativo,
+    /// e i collegamenti fra le note dicono il titolo.
+    pub(crate) fn file(&self) -> String {
+        let stem =
+            crate::common::sanitize_component(&self.title).unwrap_or_else(|| "note".to_string());
+        format!("{stem}.md")
+    }
+}
+
+/// La nota in Markdown con le sue proprietà. Ciò che il Markdown non ha finisce
+/// nel rapporto, detto di `about`. Lo usano anche gli archivi.
+pub(crate) fn to_markdown(
+    note: &TomboyNote,
+    source_file: &str,
+    about: &str,
+    report: &mut ImportReport,
+) -> String {
+    let mut fm = format!(
+        "---\ntitle: {}\nsource_file: {}\n",
+        crate::common::yaml_scalar(&note.title),
+        crate::common::yaml_scalar(source_file),
+    );
+    for (key, value) in [
+        ("notebook", &note.notebook),
+        ("created", &note.created),
+        ("updated", &note.updated),
+    ] {
+        if let Some(value) = value.as_deref() {
+            fm.push_str(&format!("{key}: {}\n", crate::common::yaml_scalar(value)));
+        }
+    }
+    if !note.tags.is_empty() {
+        fm.push_str("tags:\n");
+        for tag in &note.tags {
+            fm.push_str(&format!("  - {}\n", crate::common::yaml_scalar(tag)));
+        }
+    }
+    if !note.styles.is_empty() {
+        report.log.push(
+            notes::warning(
+                TOMBOY_STYLES,
+                vec![Arg::text("names", note.styles.join(", "))],
+            )
+            .about(about.to_string()),
+        );
+    }
+    format!("{fm}---\n\n{}\n", note.body.trim())
+}
+
 impl ImportProvider for TomboyImport {
     fn can_handle(&self, source: &ImportSource) -> bool {
         match source.extension().as_deref() {
@@ -344,11 +401,7 @@ impl ImportProvider for TomboyImport {
         let text = source.text(host)?;
         let note = parse_tomboy(&text)?;
         let mut report = ImportReport::new(request.mode);
-        let folder = note
-            .notebook
-            .as_deref()
-            .map(|n| crate::common::sanitize_component(n).unwrap_or_else(|| "notebook".to_string()))
-            .unwrap_or_default();
+        let folder = note.folder().unwrap_or_default();
         let req = if folder.is_empty() {
             request.clone()
         } else {
@@ -361,41 +414,9 @@ impl ImportProvider for TomboyImport {
                 ..request.clone()
             }
         };
-        let stem =
-            crate::common::sanitize_component(&note.title).unwrap_or_else(|| "note".to_string());
-        let wanted = req.destination(&format!("{stem}.md"));
+        let wanted = req.destination(&note.file());
         let (doc, outcome) = resolve_destination(host, &req, wanted, &source.name, &mut report.log);
-        let mut fm = format!(
-            "---\ntitle: {}\nsource_file: {}\n",
-            crate::common::yaml_scalar(&note.title),
-            crate::common::yaml_scalar(&source.name),
-        );
-        if let Some(nb) = note.notebook.as_deref() {
-            fm.push_str(&format!("notebook: {}\n", crate::common::yaml_scalar(nb)));
-        }
-        if let Some(c) = note.created.as_deref() {
-            fm.push_str(&format!("created: {}\n", crate::common::yaml_scalar(c)));
-        }
-        if let Some(u) = note.updated.as_deref() {
-            fm.push_str(&format!("updated: {}\n", crate::common::yaml_scalar(u)));
-        }
-        if !note.tags.is_empty() {
-            fm.push_str("tags:\n");
-            for t in &note.tags {
-                fm.push_str(&format!("  - {}\n", crate::common::yaml_scalar(t)));
-            }
-        }
-        fm.push_str("---\n\n");
-        let markdown = format!("{fm}{}\n", note.body.trim());
-        if !note.styles.is_empty() {
-            report.log.push(
-                notes::info(
-                    TOMBOY_STYLES,
-                    vec![Arg::text("names", note.styles.join(", "))],
-                )
-                .about(source.name.clone()),
-            );
-        }
+        let markdown = to_markdown(&note, &source.name, &source.name, &mut report);
         write_doc(
             host,
             &req,

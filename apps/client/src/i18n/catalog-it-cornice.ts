@@ -279,6 +279,7 @@ export const IT_CORNICE = {
 "import.more": "e altre {count}",
 "import.more.one": "e un'altra",
 "import.losses": "Ciò che non passa: {count}",
+"import.info": "Da sapere: {count}",
 "import.commit": "Importa {count} note",
 "import.done_title": "Import riuscito",
 "import.done": "Note importate: {count}.",

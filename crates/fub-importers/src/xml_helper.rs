@@ -35,6 +35,12 @@ pub trait XmlSink {
     fn start(&mut self, tag: &OpenTag) -> Result<(), PluginError>;
     fn text(&mut self, text: &str) -> Result<(), PluginError>;
     fn end(&mut self, name: &str) -> Result<(), PluginError>;
+    /// The document holds more than [`MAX_TOTAL_TEXT`]. A sink that can keep
+    /// what it has, and say so, returns `Ok` and the parse stops there; the
+    /// others refuse the document.
+    fn full(&mut self) -> Result<(), PluginError> {
+        Err(bad_args("XML text exceeds 32 MiB"))
+    }
 }
 
 /// Parse `xml` (already decoded UTF-8) into `sink`.
@@ -91,7 +97,7 @@ pub fn parse_str(xml: &str, sink: &mut dyn XmlSink) -> Result<(), PluginError> {
                 }
                 total_text += unescaped.len();
                 if total_text > MAX_TOTAL_TEXT {
-                    return Err(bad_args("XML text exceeds 32 MiB"));
+                    return sink.full();
                 }
                 if !unescaped.is_empty() {
                     sink.text(&unescaped)?;
@@ -105,7 +111,7 @@ pub fn parse_str(xml: &str, sink: &mut dyn XmlSink) -> Result<(), PluginError> {
                 }
                 total_text += raw.len();
                 if total_text > MAX_TOTAL_TEXT {
-                    return Err(bad_args("XML text exceeds 32 MiB"));
+                    return sink.full();
                 }
                 if !raw.is_empty() {
                     sink.text(raw)?;
@@ -128,7 +134,7 @@ pub fn parse_str(xml: &str, sink: &mut dyn XmlSink) -> Result<(), PluginError> {
                 };
                 total_text += text.len();
                 if total_text > MAX_TOTAL_TEXT {
-                    return Err(bad_args("XML text exceeds 32 MiB"));
+                    return sink.full();
                 }
                 sink.text(text)?;
             }
@@ -252,6 +258,11 @@ impl XmlSink for TreeSink {
     fn end(&mut self, _name: &str) -> Result<(), PluginError> {
         self.end_run();
         self.stack.pop();
+        Ok(())
+    }
+    fn full(&mut self) -> Result<(), PluginError> {
+        self.end_run();
+        self.truncated = true;
         Ok(())
     }
 }

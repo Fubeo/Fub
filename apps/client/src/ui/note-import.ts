@@ -549,12 +549,16 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       element("p", "note-import-tally", t("import.tally", count)),
       lines,
     ];
-    const warnings = [...result.losses, ...result.log.filter((note) => note.level !== "info").map(transferNoteLine)];
-    if (warnings.length > 0) {
-      const losses = element("ul", "note-import-losses");
-      for (const line of warnings) losses.append(element("li", "note-import-loss", line));
-      children.push(element("h3", "note-import-plan-title", t("import.losses", { count: warnings.length })), losses);
-    }
+    const said = (info: boolean): string[] => result.log.filter((note) => (note.level === "info") === info).map(transferNoteLine);
+    const list = (key: "import.losses" | "import.info", all: string[], item: string): void => {
+      if (all.length === 0) return;
+      const rows = element("ul", "note-import-losses");
+      for (const line of all) rows.append(element("li", item, line));
+      children.push(element("h3", "note-import-plan-title", t(key, { count: all.length })), rows);
+    };
+    list("import.losses", [...result.losses, ...said(false)], "note-import-loss");
+    // Ciò che cambia senza perdersi: id tolti dai nomi, colonne diventate date.
+    list("import.info", said(true), "note-import-info");
     plan.replaceChildren(...children);
   };
 
