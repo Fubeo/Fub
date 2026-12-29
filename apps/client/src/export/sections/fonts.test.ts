@@ -380,6 +380,22 @@ describe("i caratteri del vault", () => {
     expect(status()).toBe("");
   });
 
+  it("l'avviso di quello rifiutato se ne va appena se ne sceglie un altro, anche se poi si torna a quello di prima", async () => {
+    let release!: (bytes: Uint8Array | null) => void;
+    const held = new Promise<Uint8Array | null>((resolve) => {
+      release = resolve;
+    });
+    await open({ vaultFonts: source(() => Promise.resolve(LIST), (file) => (file === "Caratteri/Aperta.ttf" ? held : Promise.resolve(new Uint8Array([0, 1, 0, 0])))) });
+    $('[id^="export-font-testo-"][data-vault="Caratteri/Riservata.otf"]').click();
+    await settle();
+    expect(status()).toContain("«Riservata»");
+    $('[id^="export-font-testo-"][data-vault="Caratteri/Aperta.ttf"]').click();
+    $("#export-font-testo-newsreader").click();
+    release(new Uint8Array([0, 1, 0, 0]));
+    await settle();
+    expect(status()).not.toContain("«Riservata»");
+  });
+
   it("se lo spazio si chiude mentre un carattere del vault è in lettura, il profilo non cambia", async () => {
     let release!: (bytes: Uint8Array | null) => void;
     const held = new Promise<Uint8Array | null>((resolve) => {

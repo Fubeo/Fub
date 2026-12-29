@@ -787,10 +787,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       notify(t("errors.print.no_pages"), "guasto");
       return null;
     }
-    // Con un intervallo di pagine i fogli non sono più tutti: un segnalibro
-    // punterebbe alla pagina sbagliata, e si lasciano fuori.
-    const whole = sheets.length === decor.front + result.pagination.pages.length;
-    const bookmarks = profile.frontespizio.segnalibri && whole ? bookmarkList(result, headings, decor.front, settings.layout.page.margin.top) : [];
+    const bookmarks = profile.frontespizio.segnalibri ? bookmarkList(result, headings, decor.front, settings.layout.page.margin.top, sheets.length) : [];
     const holder = document.createElement("div");
     holder.append(...sheets);
     pages.element.append(holder);

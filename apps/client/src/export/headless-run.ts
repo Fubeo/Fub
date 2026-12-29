@@ -296,7 +296,7 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
         pages.show(result, host, settings.layout, decor);
         const sheets = pages.printable();
         sheetsHost.replaceChildren(...sheets);
-        const bookmarks = bookmarksOf(result, headings, decor.front, settings.layout.page.margin.top);
+        const bookmarks = bookmarksOf(result, headings, decor.front, settings.layout.page.margin.top, sheets.length);
         // Il paginatore ha finito: i fogli restano, la resa misurata no.
         resolve({ sheets, layout: settings.layout, bookmarks, memory, fontFaces: fonts.fontFaces(), dispose });
       } catch (error) {
