@@ -76,7 +76,7 @@ export const CASI = [
   { nome: "riga orizzontale", testo: "---", clicSu: ".cm-fub-hr, hr", sorgente: "la riga è fatta dei suoi tre trattini" },
   { nome: "immagine", testo: "![Schema del giro](../Risorse/schema.png)", clicSu: ".cm-content img:not(.cm-widgetBuffer)", clic: 2, sorgente: "l'indirizzo dell'immagine non ha altro posto", aspetta: ".cm-content img:not(.cm-widgetBuffer)", resta: ".cm-content img:not(.cm-widgetBuffer)" },
   { nome: "formula a blocco", testo: "$$\nx^2 + y^2 = z^2\n$$", clicSu: ".cm-content .math-block", sorgente: "la formula si scrive in LaTeX", aspetta: ".cm-content .math-block", resta: ".cm-content .math-block" },
-  { nome: "diagramma", testo: "```mermaid\ngraph LR\nA-->B\n```", clicSu: ".cm-content .cm-markdown-block", clic: 2, sorgente: "il diagramma si scrive in Mermaid", aspetta: ".cm-content .cm-markdown-block", resta: ".cm-content .mermaid-diagram", vuoto: 40, perche: "sotto il disegno aperto c'è il campo del suo titolo" },
+  { nome: "diagramma", testo: "```mermaid\ngraph LR\nA-->B\n```", clicSu: ".cm-content .cm-markdown-block", clic: 2, sorgente: "il diagramma si scrive in Mermaid", aspetta: '.cm-content .mermaid-diagram[data-state="ready"]', resta: ".cm-content .mermaid-diagram", vuoto: 40, perche: "sotto il disegno aperto c'è il campo del suo titolo" },
   // ── In fila e uno dentro l'altro ──
   { nome: "riquadro dentro un riquadro", testo: "> [!tip] Un titolo\n> Il corpo\n>\n> > [!note] Interno\n> > Il testo interno", ago: "testo", sorgente: "il riquadro di dentro, aperto, è testo del riquadro di fuori" },
   { nome: "citazione che chiude con un riquadro in fila", testo: "> Una frase\n\n> [!tip] Un titolo\n> Il corpo del riquadro", ago: "corpo", ...RIQUADRO },
