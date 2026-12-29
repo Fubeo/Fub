@@ -21,6 +21,12 @@ voci sono parenti, «Sposta nel cestino» in rosso per ultimo.
 | Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸, Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Questa pagina: Rinomina (apre il campo del nome nel titolo del foglio, lo stesso del doppio clic e di F2), Sposta in… (il selettore delle cartelle dell'albero), Copia il link alla nota, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio, Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
 | Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
 
+Il menu di una scheda agisce sempre su quella scheda: se mentre è aperto una
+sincronizzazione ne chiude o ne sposta un'altra, ogni voce ritrova la sua, e se
+la sua non c'è più non fa niente (`placeOfTab` in
+`apps/client/src/state/layout.ts`). Un file che si importa in un disegno porta
+per prima «Importa in un disegno…».
+
 ## Il menu «Nuovo»
 
 Il «+» del titolo dell'albero, anche al telefono, apre sotto di sé il menu
