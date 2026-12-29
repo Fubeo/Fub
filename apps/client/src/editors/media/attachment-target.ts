@@ -11,7 +11,7 @@
 // `split_file_name`, `relative_url` in `crates/fub-host/src/resources.rs`.
 import type { ResourceWriteOptions } from "../../host/contract";
 import { t } from "../../i18n/strings";
-import { folderForNote } from "../../rules/mirrored";
+import { folderForNote, trimmed } from "../../rules/mirrored";
 
 export const DEFAULT_ATTACHMENT_FOLDER = "attachments";
 
@@ -90,9 +90,9 @@ function encodeSegment(segment: string): string {
 
 /** Il path di deposito per un allegato: cartella fenced + nome sanificato. */
 export function attachmentTarget(folder: string, fileName: string): string {
-  const trimmed = folder.trim();
-  const clean = trimmed.replace(/\/+$/g, "");
-  if (trimmed.startsWith("/") || !clean || clean.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\") || /[\u0000-\u001f\u007f]/.test(part))) {
+  const written = trimmed(folder);
+  const clean = written.replace(/\/+$/g, "");
+  if (written.startsWith("/") || !clean || clean.split("/").some((part) => !part || part === "." || part === ".." || part.includes("\\") || /[\u0000-\u001f\u007f]/.test(part))) {
     throw new Error(t("errors.attachment.bad_folder", { folder }));
   }
   return `${clean}/${sanitizeFileName(fileName)}`;
@@ -192,7 +192,7 @@ function* attachmentCandidates(deposit: AttachmentDeposit, name: string): Genera
   // Una cartella con `./` segue la nota, e per una nota nella radice è la
   // radice stessa.
   const folder = folderForNote(deposit.folder, deposit.fromDocument);
-  const atRoot = folder === "" && deposit.folder.trim().startsWith(".");
+  const atRoot = folder === "" && trimmed(deposit.folder).startsWith(".");
   for (let n = 0; n <= 10_000; n++) {
     const file = attachmentCandidate("", stem, ext, n);
     yield atRoot ? sanitizeFileName(file) : attachmentTarget(folder, file);

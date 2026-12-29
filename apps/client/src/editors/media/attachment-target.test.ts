@@ -355,4 +355,13 @@ describe("depositFiles (più file trascinati o incollati)", () => {
     expect(inserted).toEqual([["../attachments/uno.png"], ["../attachments/due.png"]]);
     expect(outcome).toEqual({ refused: [], unlinked: [], skipped: [] });
   });
+
+  it("la cartella ha gli spazi ai bordi di Rust: U+0085 sì, U+FEFF no", async () => {
+    const root = fakeVault({}, "\u0085./", "Nota.md");
+    await depositAttachment(root.deposit, "foto.png", new Uint8Array([1]));
+    expect(root.attempts).toEqual(["foto.png"]);
+    const named = fakeVault({}, "\ufeffallegati", "Nota.md");
+    await depositAttachment(named.deposit, "foto.png", new Uint8Array([1]));
+    expect(named.attempts).toEqual(["\ufeffallegati/foto.png"]);
+  });
 });
