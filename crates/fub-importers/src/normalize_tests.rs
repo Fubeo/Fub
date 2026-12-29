@@ -41,6 +41,8 @@ fn normalizzare_tiene_a_capo_voluti_e_codice() {
     for (source, expected) in [
         // L'a-capo voluto resta, lo spazio perso no.
         ("uno  \ndue \t\ntre\t \n", Some("uno  \ndue\ntre\n")),
+        ("Testo\t^d \n", Some("Testo\t^d\n")),
+        ("- voce\t^id \n", Some("- voce\t^id\n")),
         ("uno   \r\ndue\r\n", Some("uno   \ndue\n")),
         // Tutto ciò che è codice, byte per byte.
         ("```\nx \n\t\n```\n", None),
@@ -101,9 +103,6 @@ fn normalizzare_non_tocca_cio_che_cambierebbe() {
         // Un codice mai chiuso dentro una voce: il parser ne dà solo l'inizio.
         "- ```\r\n  x \r\n\r\n",
         "<![CDATA[ \r\n>\r\n[r]: u \r\n",
-        // Dopo una tabulazione, senza lo spazio l'ancora sparirebbe.
-        "Testo\t^d \n",
-        "- voce\t^id \n",
     ] {
         assert_eq!(normalize(source), None, "{source:?}");
     }
@@ -124,6 +123,11 @@ fn un_link_di_un_altra_app_tiene_l_indirizzo_e_prende_un_segno() {
         ("<a href=\"$\">N</a>\n", "<a href=\"$\">N</a> [bear-link]\n"),
         ("**$** `$` $\n", "**$ [bear-link]** `$` $ [bear-link]\n"),
         ("$\\\nb\n", "$ [bear-link]\\\nb\n"),
+        (
+            "| a |\n|---|\n| x\t$ |\n",
+            "| a |\n|---|\n| x\t$ [bear-link] |\n",
+        ),
+        ("x\t#tag [N]($)\n", "x\t#tag [N]($) [bear-link]\n"),
         ("| a |\n|---|\n| $ |\n", "| a |\n|---|\n| $ [bear-link] |\n"),
     ] {
         let source = source.replace('$', X);
@@ -137,8 +141,8 @@ fn un_link_di_un_altra_app_tiene_l_indirizzo_e_prende_un_segno() {
     );
 }
 
-/// Dopo una tabulazione le posizioni del parser non tornano: il segno va
-/// comunque dopo il link intero, o manca; mai dentro l'indirizzo.
+/// Anche dopo una tabulazione il segno va dopo il link intero, mai dentro
+/// l'indirizzo.
 #[test]
 fn dopo_una_tabulazione_l_indirizzo_resta_intero() {
     for address in [X, "craftdocs://open?blockId=1"] {
