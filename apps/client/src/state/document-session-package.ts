@@ -28,8 +28,9 @@
 //   (insistere sarebbe la sovrascrittura che il CAS impedisce); le bozze
 //   continuano;
 // - all'apertura, una bozza scritta sulla revisione che il disco ha ancora è
-//   più nuova del file: si apre lei, sporca. Una bozza di un'altra revisione
-//   resta dov'è e la sessione lo dice;
+//   più nuova del file: si apre lei, sporca. Quella di un'altra revisione si
+//   apre sulla sua base, e il primo salvataggio trova il conflitto; se il file
+//   ha già quei byte si toglie, e se è di sola lettura resta dov'è e si dice;
 // - le aperture vanno una per volta, e un motore caduto lo riapre un giro
 //   solo. Si riparte da ciò che la persona stava scrivendo (l'ultima copia, o
 //   la bozza): il disco dice soltanto se è a posto, da salvare o in conflitto.
@@ -226,7 +227,14 @@ export interface PackageSessionsDeps<E extends PackageEngine> {
 interface PackageSessionDeps<E extends PackageEngine> extends PackageSessionsDeps<E> {
   /** `true` se un altro documento è aperto sotto questo nome. */
   readonly taken: (id: string) => boolean;
+  /** Il segno con cui il registro ricorda chi ha avuto un nome. */
+  readonly owner: object;
+  /** `true` se dopo questa sessione il nome l'ha avuto un'altra, anche già chiusa: file, bozza e notizie sono sue. */
+  readonly passed: (id: string) => boolean;
 }
+
+/// Un nome vale nel suo vault: lo stesso in un altro è un altro documento.
+const nameIn = (vault: string | null, id: string): string => `${vault ?? ""}\0${id}`;
 
 const vaultArg = (vault: string | null): [string] | [] => (vault ? [vault] : []);
 
@@ -352,6 +360,7 @@ class PackageSession<E extends PackageEngine> {
   get holders(): number { return this.#holders; }
   get closed(): boolean { return this.#closed; }
   get gone(): boolean { return this.#gone || this.#closed; }
+  get owner(): object { return this.#deps.owner; }
   get deleting(): boolean { return this.#deletion !== "no"; }
   meta(): PackageMeta | null { return this.#meta; }
   notice(): PackageNotice | null { return this.#notice; }
@@ -520,10 +529,10 @@ class PackageSession<E extends PackageEngine> {
       for (const name of [...this.#leftDrafts].reverse()) {
         if (name === this.id || this.#deps.taken(name)) continue;
         const left = await readDraft(name);
-        if (left && left.base === this.#base) {
+        if (left && (left.base === base || left.base === this.#chosenOver)) {
           return {
             bytes: left.bytes,
-            base: left.base,
+            base,
             dirty: true,
             kept: left.base === base && kept?.draft ? kept : null,
             draft: true,
@@ -811,7 +820,7 @@ class PackageSession<E extends PackageEngine> {
           bytes,
         ),
       );
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation || this.#passed()) return;
       this.#base = written.revision;
       this.#chosenOver = null;
       this.#fileCopy = copy ?? null;
@@ -832,12 +841,18 @@ class PackageSession<E extends PackageEngine> {
       this.#changed();
       this.#emit({ kind: "saved", id: this.id });
     } catch (error) {
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation || this.#passed()) return;
       // Rinominato mentre la scrittura era in volo: quel nome non c'è più, e il
       // testo va subito al nuovo, senza aspettare un'altra battuta.
       if (id !== this.id && !this.#closed) return this.#write();
       this.#failed(error);
     }
+  }
+
+  /// Chiusa, e il documento riaperto da un'altra sessione: ciò che finisce
+  /// adesso non è più affare suo, e la bozza sul disco può essere più nuova.
+  #passed(): boolean {
+    return this.#closed && this.#deps.passed(this.id);
   }
 
   #failed(error: unknown): void {
@@ -863,14 +878,18 @@ class PackageSession<E extends PackageEngine> {
       const edits = this.#edits;
       try {
         const out = await this.#serialize();
-        if (generation !== this.#generation) return false;
+        if (generation !== this.#generation || this.#passed()) return false;
         const id = this.id;
         await this.#deps.port.saveDraft(id, base, out.bytes, ...vaultArg(this.vault));
         // Rinominato mentre la bozza era in volo: è andata al nome di prima, e si rifà sul nuovo.
         if (generation === this.#generation && id !== this.id) return this.#closed ? false : await write();
         // Un salvataggio arrivato intanto ha cambiato la base: questa bozza è
         // già della revisione di prima, e si rifà.
-        if (generation === this.#generation && base !== this.#base) return await write();
+        if (generation === this.#generation && base !== this.#base) {
+          // Dopo un secondo «Tieni la mia» è questa la base che la bozza ha.
+          if (this.#chosenOver !== null) this.#chosenOver = base;
+          return await write();
+        }
         if (generation === this.#generation) {
           this.#draftCopy = out.copy ?? null;
           this.#chosenOver = null;
@@ -926,7 +945,7 @@ class PackageSession<E extends PackageEngine> {
     if (this.#leftDrafts.size === 0) return;
     for (const name of [...this.#leftDrafts]) {
       if (!this.#leftDrafts.delete(name)) continue;
-      if ((this.#deps.taken(name) && name !== this.id) || (name === this.id && this.#state.dirty)) continue;
+      if (this.#deps.passed(name) || (name === this.id && this.#state.dirty)) continue;
       try {
         await this.#deps.port.discardDraft(name, this.vault);
       } catch {
@@ -947,7 +966,7 @@ class PackageSession<E extends PackageEngine> {
       this.#drafted = -1;
       this.#draftCopy = null;
       // Chiusa questa sessione, quel nome può averlo già un'altra, con la sua bozza.
-      if ((id === this.id && !this.#closed) || !this.#deps.taken(id)) {
+      if (!this.#deps.passed(id)) {
         try {
           await this.#deps.port.discardDraft(id, this.vault);
         } catch {
@@ -1061,7 +1080,8 @@ class PackageSession<E extends PackageEngine> {
       // La scelta è scrivere sopra il disco che il conflitto ha visto.
       // La bozza è della revisione di prima: se non si salva si rifà su questa.
       if (this.#conflict !== null) {
-        this.#chosenOver = this.#base;
+        // Dopo due scelte di fila la bozza può essere ancora di prima della prima.
+        this.#chosenOver ??= this.#base;
         this.#base = this.#conflict;
         this.#drafted = -1;
         this.#draftCopy = null;
@@ -1198,7 +1218,8 @@ class PackageSession<E extends PackageEngine> {
       this.#closing = null;
       if (this.#holders > 0 || this.#closed || this.deleting) return;
       // Riaperta, scritta e lasciata mentre si chiudeva: anche quelle parole si salvano.
-      if (this.#edits !== edits && this.#state.dirty && this.#drafted !== this.#edits) return this.#leave();
+      // Col disco che scrive vanno nel file; se non scrive basta la bozza.
+      if (this.#edits !== edits && this.#state.dirty && (this.#state.result === "ok" || this.#drafted !== this.#edits)) return this.#leave();
       this.close();
       this.#onClosed();
     });
@@ -1257,6 +1278,8 @@ export async function createPackage(
 export class PackageSessions<E extends PackageEngine> implements PackageCompanion {
   readonly #deps: PackageSessionsDeps<E>;
   readonly #sessions = new Map<string, PackageSession<E>>();
+  /** Chi ha avuto ogni nome per ultimo, anche dopo che si è chiuso: un segno, non la sessione. */
+  readonly #lastOwner = new Map<string, object>();
   /** Chi si sta cancellando, col nome di quando è stato chiesto: una rinomina in mezzo non lo perde. */
   readonly #deleting = new Map<string, PackageSession<E>>();
   #emit: (event: DocumentSessionEvent) => void = () => {};
@@ -1275,12 +1298,23 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     let session = this.#sessions.get(id);
     if (!session || session.closed) {
       for (const other of this.#sessions.values()) other.forgetName(id);
+      const vault = this.#deps.vault();
+      const owner = {};
       session = new PackageSession(
         id,
-        { ...this.#deps, taken: (name) => this.#sessions.has(name) },
+        {
+          ...this.#deps,
+          owner,
+          taken: (name) => this.#sessions.has(name),
+          passed: (name) => {
+            const last = this.#lastOwner.get(nameIn(vault, name));
+            return last !== undefined && last !== owner;
+          },
+        },
         (event) => this.#emit(event),
       );
       this.#sessions.set(id, session);
+      this.#lastOwner.set(nameIn(vault, id), owner);
     }
     session.hold();
     const owner = session;
@@ -1387,6 +1421,7 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     this.#sessions.delete(from);
     session.renamed(to);
     this.#sessions.set(to, session);
+    this.#lastOwner.set(nameIn(session.vault, to), session.owner);
   }
 
   removed(id: string): ExternalRemovalResult | Promise<ExternalRemovalResult> | null {
