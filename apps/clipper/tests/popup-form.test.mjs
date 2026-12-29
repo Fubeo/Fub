@@ -22,6 +22,16 @@ describe("popup: la destinazione del modello", () => {
     assert.deepEqual(target(byId), ["create", "", ""]);
   });
 
+  it("un modello di un'altra pagina non porta la sua destinazione", async () => {
+    const other = { ...TEMPLATE, name: "Altrove", trigger: { url: ["https://altrove.example/*"] } };
+    const { byId } = await runPopup({ local: { "fub-templates": [TEMPLATE, other] } });
+    pick(byId, "Altrove");
+    assert.deepEqual(target(byId), ["create", "", ""]);
+    pick(byId, "Ricette");
+    pick(byId, "Altrove");
+    assert.deepEqual(target(byId), ["create", "", ""]);
+  });
+
   it("un campo scritto a mano resta", async () => {
     const { byId } = await runPopup({ local: { "fub-templates": [TEMPLATE] } });
     byId("folder").value = "Mia";
@@ -41,6 +51,14 @@ describe("popup: le immagini spuntate", () => {
     byId("title").value = "Titolo nuovo";
     byId("title").fire("input");
     assert.deepEqual(boxes(byId).map((c) => c.checked), [false, true]);
+  });
+
+  it("due immagini con lo stesso indirizzo hanno ciascuna la sua spunta", async () => {
+    const twice = '<img src="https://example.com/a.png"><img src="https://example.com/a.png">';
+    const { byId } = await runPopup({ page: { articleHtml: twice } });
+    boxes(byId)[0].checked = true;
+    byId("title").fire("input");
+    assert.deepEqual(boxes(byId).map((c) => c.checked), [true, false]);
   });
 
   it("cambiare cartella non rifà l'elenco", async () => {

@@ -363,6 +363,7 @@
       (reader.kind ? "\n" + t("popup.reader", "reader") + ": " + reader.kind + (reader.chars ? " (" + reader.chars + " " + t("popup.chars", "chars") + ")" : "") : "");
     $("pageMeta").textContent = head + (reader.summary ? "\n" + reader.summary : "");
     if (!$("title").value) $("title").value = (meta.title || (tab && tab.title) || t("popup.untitled", "Untitled")).slice(0, 512);
+    if (chosenEarly) useTemplateTarget();
     refresh();
     if (saveNew && $("persistHighlights").checked) {
       return persistMarks(data.highlights).then(function () {
@@ -426,12 +427,29 @@
     return FubTemplates.DEFAULT_TEMPLATE;
   }
 
+  // Prima che la pagina sia letta non si sa: il modello vale, e la lettura
+  // rifà la domanda.
+  var chosenEarly = false;
+  function templateFits(template) {
+    if (!current || typeof FubTemplates.matchTrigger !== "function") return true;
+    var kinds = (current.struct && current.struct.kinds) || [];
+    try {
+      return FubTemplates.matchTrigger(template, (current.metadata && current.metadata.url) || "", kinds);
+    } catch (e) {
+      return false;
+    }
+  }
+
   // Il modello scelto porta la sua destinazione nei campi. Un campo cambiato a
   // mano dopo resta com'è: si riscrive solo ciò che aveva messo il modello di
   // prima, o ciò che era vuoto.
   var fromTemplate = { mode: "create", folder: "", note: "" };
   function useTemplateTarget() {
-    var wanted = currentTemplate().target || {};
+    var template = currentTemplate();
+    chosenEarly = !current;
+    // Su una pagina che non è la sua il modello non si applica, e nemmeno la
+    // sua destinazione: il ritaglio grezzo finirebbe in coda alla nota sbagliata.
+    var wanted = (templateFits(template) && template.target) || {};
     ["mode", "folder", "note"].forEach(function (id) {
       var next = typeof wanted[id] === "string" ? wanted[id] : (id === "mode" ? "create" : "");
       var now = $(id).value;
@@ -534,7 +552,10 @@
         var label = document.createElement("label");
         var cb = document.createElement("input");
         cb.type = "checkbox"; cb.value = a.orig_url; cb.id = "asset-" + i;
-        cb.checked = kept.indexOf(a.orig_url) !== -1;
+        // Due immagini con lo stesso indirizzo hanno ciascuna la sua spunta.
+        var at = kept.indexOf(a.orig_url);
+        cb.checked = at !== -1;
+        if (at !== -1) kept.splice(at, 1);
         assetBoxes.push(cb);
         label.appendChild(cb);
         label.appendChild(document.createTextNode(" " + a.suggested_name + " (" + a.orig_url.slice(0, 60) + ")"));
