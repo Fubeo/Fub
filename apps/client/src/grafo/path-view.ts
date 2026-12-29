@@ -130,7 +130,7 @@ export function createPathView(options: PathViewOptions): PathView {
       stage.append(pillEl);
       pillEl.addEventListener("click", (ev) => {
         if (ev.target instanceof Element && ev.target.closest('[data-gp="x"]')) {
-          clearPath();
+          clear();
           stage.focus({ preventScroll: true });
         }
       });
@@ -368,7 +368,11 @@ export function createPathView(options: PathViewOptions): PathView {
     chart.kick(0);
   };
 
-  lifetime.add(onPathChange(() => apply()));
+  lifetime.add(onPathChange(() => {
+    // Una strada tolta o messa da altrove vince su quella ancora in cerca.
+    race.cancel();
+    apply();
+  }));
   lifetime.add(
     onLanguage(() => {
       if (currentPath()) renderPill();
@@ -393,7 +397,11 @@ export function createPathView(options: PathViewOptions): PathView {
       return;
     }
     void race.last(async (expected) => {
-      const res = await expected(findPath(seed, m.id));
+      const res = await expected(findPath(seed, m.id).catch(() => null));
+      if (!res) {
+        notify(t("grafo.state.error"), "guasto");
+        return;
+      }
       if ("miss" in res) {
         if (res.miss === "none") {
           notify(t("grafo.path.none_between", { from: titleOf(seed), to: m.t }));
@@ -409,6 +417,8 @@ export function createPathView(options: PathViewOptions): PathView {
   };
 
   const clear = (): boolean => {
+    // Una strada ancora in cerca non si accende dopo che la si è tolta.
+    race.cancel();
     if (!currentPath()) return false;
     clearPath();
     return true;

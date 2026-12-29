@@ -106,7 +106,12 @@ function renderVaultRow(vault: KnownVault, index: number): HTMLElement {
   // Il nome vuoto è il nome della cartella, e lo ricava chi disegna: tenerlo
   // scritto vorrebbe dire mostrare il nome vecchio dopo una rinomina.
   const { label, rename } = vaultNameEditor(vault, nameFolder(vault.root), `vault-name-${index}`, (name) => {
-    void writeVault(() => api.setVaultLook(vault.root, vault.icon ?? null, name));
+    void writeVault(async () => {
+      // L'aspetto si scrive intero: l'icona è quella di adesso, che un'altra
+      // finestra può avere cambiato da quando la riga è disegnata.
+      const now = (await api.knownVaults()).find((known) => known.root === vault.root) ?? vault;
+      await api.setVaultLook(vault.root, now.icon ?? null, name);
+    });
   }, openedLifetime);
   const path = row("muted setting-path", vault.root);
   text.append(label, path);
