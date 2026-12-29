@@ -374,7 +374,9 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
               onPress: () => {
                 void azioni.leggi("symbol.library", { library: libreria.id }).then((letto) => {
                   if (vita.closed) return;
-                  stato.libreria = { id: libreria.id, nome: libreria.nome, simboli: nomiDi(letto, "symbols") };
+                  // Una libreria che non si è letta non è una libreria vuota.
+                  stato.messaggio = letto === null ? t("draw.simboli.assente") : null;
+                  if (letto !== null) stato.libreria = { id: libreria.id, nome: libreria.nome, simboli: nomiDi(letto, "symbols") };
                   costruisci();
                 });
               },

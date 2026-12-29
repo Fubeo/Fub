@@ -379,10 +379,12 @@ export function apriColoreDelDisegno(
       opacita: {
         label: t("draw.cornice.color.opacity"),
         value: activeOpacityPct,
+        // Come nella fila: un tratto a zero non si vedrebbe.
+        min: inchiostro !== null ? 1 : 0,
         onChange: (pct) => {
           const frac = Math.round(Math.max(0, Math.min(100, pct))) / 100;
           if (inchiostro !== null) {
-            ctx.inkOpacity[inchiostro] = Math.max(0.01, frac);
+            ctx.inkOpacity[inchiostro] = frac;
           } else if (!full) {
             ctx.fillOpacity = frac;
             ctx.strokeOpacity = frac;
@@ -407,6 +409,7 @@ export function apriColoreDelDisegno(
                 ctx.strokeNone = false;
                 ctx.fillOpacity = 1;
                 ctx.strokeOpacity = 1;
+                if (inchiostro !== null) ctx.inkOpacity[inchiostro] = 1;
                 ctx.setColor("#000000");
                 ctx.syncShapeFill?.();
                 ctx.syncPenOptions();

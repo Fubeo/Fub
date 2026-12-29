@@ -19,6 +19,7 @@ import {
   effectsState,
   filterElem,
   followEffects,
+  holdsFilters,
   MAX_EFFECTS,
   parseEffects,
   regionOf,
@@ -428,6 +429,20 @@ describe("la regione di ciò che un `use` disegna", () => {
   it("anche una copia di una ripetizione, col `transform` dell'originale", () => {
     const opened = sheet('<g id="g" fub:repeat="grid 2 1 500 0"><rect id="oa" x="0" y="0" width="50" height="50" fill="#000000"/><use id="ocopy000" transform="matrix(1 0 0 1 500 0)" href="#oa"/></g>');
     expect(region(opened, "g").right).toBeGreaterThanOrEqual(550);
+  });
+
+  it("ha effetti chi disegna un simbolo o un originale che li ha", () => {
+    const blurred = '<filter id="fblur000"><feGaussianBlur stdDeviation="4"/></filter>';
+    const inner = '<rect id="oinside0" width="50" height="50" fill="#000000" filter="url(#fblur000)"/>';
+    const opened = sheet(
+      `<use id="ouse0000" href="#ssymbol0"/><use id="oplain00" href="#splain00"/><use id="onested0" href="#snested0"/><g id="g" fub:repeat="grid 2 1 500 0"><rect id="oa" width="50" height="50" filter="url(#fblur000)"/><use id="ocopy000" transform="matrix(1 0 0 1 500 0)" href="#oa"/></g>`,
+      `<defs id="fub-defs">${blurred}<symbol id="ssymbol0" overflow="visible">${inner}</symbol><symbol id="splain00" overflow="visible"><rect id="oplainin" width="5" height="5"/></symbol><symbol id="snested0" overflow="visible"><use id="oinner00" href="#ssymbol0"/></symbol></defs>`,
+    );
+    const holds = (id: string): boolean => holdsFilters(opened.engine.model!, opened.engine.holder(id)!);
+    expect(holds("ouse0000")).toBe(true);
+    expect(holds("onested0")).toBe(true);
+    expect(holds("ocopy000")).toBe(true);
+    expect(holds("oplain00")).toBe(false);
   });
 
   it("la regione del gruppo segue ciò che cambia dentro il simbolo", () => {

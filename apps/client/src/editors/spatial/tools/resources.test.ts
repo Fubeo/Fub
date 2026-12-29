@@ -340,6 +340,23 @@ describe("due sfumature che si vedono uguali", () => {
     expect(sameGradient(from("-2", "-1", "repeat"), from("-3", "-0.5", "repeat"), BOX)).toBe(false);
   });
 
+  it("lontano dai capi contano le stesse differenze, e i periodi interi no", () => {
+    const across = (x1: number, x2: number, spreadMethod: string) =>
+      gradientOfElem(linear({ gradientUnits: "userSpaceOnUse", x1: String(x1), y1: "0", x2: String(x2), y2: "0", spreadMethod }))!;
+    // Mezzo periodo dopo mille periodi è ancora mezzo periodo.
+    expect(sameGradient(across(-10000, -9990, "repeat"), across(-10005, -9995, "repeat"), BOX)).toBe(false);
+    // Una sfumatura corta nel mezzo del riquadro, spostata di metà.
+    expect(sameGradient(across(5, 5.01, "pad"), across(5.005, 5.015, "pad"), BOX)).toBe(false);
+    expect(sameGradient(across(5, 5.01, "pad"), across(5, 5.01, "pad"), BOX)).toBe(true);
+    // Spostata di un periodo si vede uguale; per una che si specchia, di due,
+    // o al contrario.
+    expect(sameGradient(across(0, 5, "repeat"), across(5, 10, "repeat"), BOX)).toBe(true);
+    expect(sameGradient(across(0, 5, "reflect"), across(5, 10, "reflect"), BOX)).toBe(false);
+    expect(sameGradient(across(0, 5, "reflect"), across(10, 15, "reflect"), BOX)).toBe(true);
+    expect(sameGradient(across(0, 5, "reflect"), across(0, -5, "reflect"), BOX)).toBe(true);
+    expect(sameGradient(across(0, 5, "repeat"), across(0, -5, "repeat"), BOX)).toBe(false);
+  });
+
   it("un'altra risorsa è la stessa a meno degli id", () => {
     const pattern = (id: string, fill: string): Elem => ({ tag: "pattern", attrs: { id, width: "4", height: "4" }, children: [{ tag: "rect", attrs: { id: `${id}r`, width: "2", height: "2", fill } }] });
     expect(sameResource(pattern("ra", "#000000"), pattern("rb", "#000000"))).toBe(true);

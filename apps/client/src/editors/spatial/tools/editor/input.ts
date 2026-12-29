@@ -652,7 +652,7 @@ export function installInput(ctx: EditorContext): void {
   /// che contiene: le ombre e i bagliori escono dalla geometria. `null` se
   /// non ha filtri, non disegna niente o non si sa.
   const effectsBox = (model: DocumentModel, node: ElementPart, matrix: Matrix): Bounds | null => {
-    if (!holdsFilters(node)) return null;
+    if (!holdsFilters(model, node)) return null;
     const box = visibleBox(model, node, measureText);
     if (box === null) return null;
     const out = new BoundsBuilder();
