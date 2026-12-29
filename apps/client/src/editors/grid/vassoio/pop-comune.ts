@@ -15,8 +15,10 @@ export type TrayPop = (ctx: TrayContext, anchor: HTMLElement) => HTMLElement | n
 
 /** Dove si lavora: il foglio e la cella attiva. */
 export const where = (ctx: TrayContext): string => {
-  const { focus, active } = ctx.engine.selection();
-  const { row, column } = active ?? focus;
+  // Come `GridEngine._active`: senza una cella attiva sua, è quella da cui la
+  // selezione è partita, non quella a cui è arrivata.
+  const { focus, anchor, active } = ctx.engine.selection();
+  const { row, column } = active ?? anchor ?? focus;
   return `${ctx.engine.activeSheetId?.() ?? ""}!${row},${column}`;
 };
 

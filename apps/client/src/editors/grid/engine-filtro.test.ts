@@ -117,6 +117,26 @@ describe("il filtro della colonna", () => {
     engine.destroy();
   });
 
+  it("con due filtri dati di seguito vale anche il secondo: è lui a nascondere la cella attiva", async () => {
+    const grid = workbookHost({
+      filter: () => FILTERED,
+      window: (window) => {
+        if (grid.given.length < 2) return;
+        (window as { rows: unknown }).rows = window.rows.map((row) => (row.index === 4 ? { ...row, hidden: true } : row));
+      },
+    });
+    const { engine, go } = await workbookMounted(grid, "", undefined, { onColumnFilter: () => {} });
+    await settle();
+    go(4, 0);
+    engine.filterColumn("B", { values: ["Milano"], blanks: false });
+    engine.filterColumn("B", { values: ["Roma"], blanks: false });
+    await settle();
+    await settle();
+    expect(grid.given.map((request) => request.command.id)).toEqual(["data.filterBy", "data.filterBy"]);
+    expect(engine.selectionRefs().active).toBe("B1");
+    engine.destroy();
+  });
+
   it("senza filtro nessun pulsante; senza il riquadro (la scheda) lo stato non si legge", async () => {
     const plain = await mounted({ range: null, active: [], rows: null });
     expect(plain.button(0)).toBeNull();

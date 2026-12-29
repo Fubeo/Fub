@@ -54,7 +54,8 @@ export interface FilterTracking {
   /// La colonna col riquadro aperto.
   open: string | null;
   /// La colonna appena filtrata, finché le righe nuove non sono arrivate.
-  hiding: number | null;
+  /// `params` dice di quale comando è, se ne parte un altro prima.
+  hiding: { readonly column: number; readonly params: string } | null;
   /// La colonna col riquadro chiuso dalla pressione in corso: premere di
   /// nuovo il suo pulsante lo chiude e basta.
   shut: string | null;
@@ -267,25 +268,27 @@ export const filtroMethods = {
   /// attiva, la selezione va sulla sua intestazione (`_selectFilteredHeader`).
   filterColumn(this: GridEngine, column: string, filter: ColumnFilter): void {
     const tracking = this._filter;
-    if (tracking) tracking.hiding = lettersToColIndex(column);
-    void this.run("data.filterBy", JSON.stringify({ column, ...filter })).then((run) => {
+    const params = JSON.stringify({ column, ...filter });
+    if (tracking) tracking.hiding = { column: lettersToColIndex(column), params };
+    void this.run("data.filterBy", params).then((run) => {
       // Preso, si aspettano le righe rilette (`_filterRead`): solo allora si sa
       // se la cella attiva è fra quelle nascoste.
-      if (tracking && !run.ok) tracking.hiding = null;
+      if (!run.ok) this._filterRead(params);
       if (!run.ok && run.error && !this._destroyed) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
     });
   },
 
-  /// Le righe di un filtro appena dato sono arrivate, o non è cambiato niente.
-  _filterRead(this: GridEngine): void {
-    if (this._filter) this._filter.hiding = null;
+  /// Le righe del filtro dato con `params` sono arrivate, o non è cambiato
+  /// niente. Un filtro dato dopo aspetta ancora le sue.
+  _filterRead(this: GridEngine, params: string): void {
+    if (this._filter?.hiding?.params === params) this._filter.hiding = null;
   },
 
   /// La cella attiva che il filtro ha appena nascosto passa sull'intestazione
   /// della colonna filtrata, come nel simulatore (`xlRowOK`).
   _selectFilteredHeader(this: GridEngine): void {
     const tracking = this._filter;
-    const column = tracking?.hiding;
+    const column = tracking?.hiding?.column;
     const bounds = tracking?.store.snapshot().bounds;
     if (tracking == null || column == null || !bounds || tracking.sheet !== this._sheet().id) return;
     if (this._rows.sizes[this._active().row] !== 0) return;
