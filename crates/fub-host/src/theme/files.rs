@@ -410,7 +410,10 @@ pub(super) fn check_id(id: &str) -> Result<(), ThemeError> {
         && id != ".."
         && !id.contains('/')
         && !id.contains('\\')
-        && !id.starts_with('.');
+        && !id.starts_with('.')
+        // Su Windows `C:nome` e `nome:flusso` portano altrove; su Linux un tema
+        // installato con i due punti resta buono.
+        && !(cfg!(windows) && id.contains(':'));
     if valid {
         Ok(())
     } else {

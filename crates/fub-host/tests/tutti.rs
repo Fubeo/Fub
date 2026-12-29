@@ -31,6 +31,7 @@ mod export_folder;
 mod export_html;
 mod files_from_outside;
 mod folder_commands;
+mod folder_move_paths;
 mod format_edits;
 mod format_guards;
 mod fubann_vault;

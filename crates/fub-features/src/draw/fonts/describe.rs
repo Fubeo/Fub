@@ -46,6 +46,19 @@ pub(crate) struct Axis {
     pub max: f64,
 }
 
+impl Axis {
+    /// `value` dentro l'asse. Un file può dichiarare gli estremi al rovescio,
+    /// e lì `f64::clamp` va in panico: vale l'estremo minimo.
+    pub(crate) fn hold(&self, value: f64) -> f64 {
+        hold(value, self.min, self.max)
+    }
+}
+
+/// `value` fra `min` e `max`; `min` se sono al rovescio.
+pub(crate) fn hold(value: f64, min: f64, max: f64) -> f64 {
+    value.min(max).max(min)
+}
+
 /// Un punto su un asse.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Coordinate {
@@ -134,9 +147,10 @@ pub(crate) fn describe(sfnt: &[u8]) -> Result<Vec<Face>, FontError> {
             .iter()
             .map(|axis| Axis {
                 tag: axis.tag().to_string(),
-                min: f64::from(axis.min_value()),
+                // Gli estremi al rovescio si fermano al valore di serie.
+                min: f64::from(axis.min_value().min(axis.default_value())),
                 default: f64::from(axis.default_value()),
-                max: f64::from(axis.max_value()),
+                max: f64::from(axis.max_value().max(axis.default_value())),
             })
             .collect();
         let weight = f64::from(info.weight.0);
@@ -214,7 +228,7 @@ fn slots(axes: &[Axis], style: Style) -> Vec<Slot> {
             } else {
                 Style::Oblique
             },
-            fixed: fixed("slnt", (-OBLIQUE).clamp(slnt.min, slnt.max.min(0.0))),
+            fixed: fixed("slnt", hold(-OBLIQUE, slnt.min, slnt.max.min(0.0))),
         });
         return slots;
     }

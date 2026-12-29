@@ -17,7 +17,7 @@ use write_fonts::tables::loca::LocaFormat;
 use write_fonts::tables::name::{Name, NameRecord as OwnedNameRecord};
 use write_fonts::{dump_table, FontBuilder};
 
-use super::describe::{Coordinate, WIDTHS};
+use super::describe::{hold, Coordinate, WIDTHS};
 use super::settle::{settle_gpos, settle_gsub};
 use super::{damaged, FontError};
 
@@ -61,7 +61,11 @@ pub(crate) fn instance(
             .rev()
             .find(|each| each.tag == tag)
             .map_or(f64::from(axis.default_value()), |each| each.value);
-        Some(value.clamp(f64::from(axis.min_value()), f64::from(axis.max_value())))
+        Some(hold(
+            value,
+            f64::from(axis.min_value().min(axis.default_value())),
+            f64::from(axis.max_value().max(axis.default_value())),
+        ))
     };
     let coords = location.coords();
     let default = LocationRef::from(&location).is_default();

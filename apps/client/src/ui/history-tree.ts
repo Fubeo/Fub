@@ -67,13 +67,15 @@ export function computeHistoryLayout(
   const live = new Set<number>();
   let top = head;
 
+  // Le madri arrivano da un provider, e possono girare in tondo: una versione
+  // che ha già la sua corsia chiude la catena.
   if (head !== undefined) {
-    for (let cur = byTs.get(head); cur; cur = cur.parent !== undefined ? byTs.get(cur.parent) : undefined) {
+    for (let cur = byTs.get(head); cur && !lane.has(cur.ts); cur = cur.parent !== undefined ? byTs.get(cur.parent) : undefined) {
       lane.set(cur.ts, 0);
       live.add(cur.ts);
     }
     if (top !== undefined) {
-      for (let child = (kids.get(top) ?? [])[0]; child; child = (kids.get(child.ts) ?? [])[0]) {
+      for (let child = (kids.get(top) ?? [])[0]; child && !lane.has(child.ts); child = (kids.get(child.ts) ?? [])[0]) {
         lane.set(child.ts, 0);
         top = child.ts;
       }
@@ -92,12 +94,14 @@ export function computeHistoryLayout(
 
   for (const v of vs) {
     if (lane.has(v.ts)) continue;
-    const chain: HistoryTreeRow[] = [];
+    const chain = new Set<HistoryTreeRow>();
     let x: HistoryTreeRow | undefined = v;
-    while (x && !lane.has(x.ts)) {
-      chain.push(x);
+    while (x && !lane.has(x.ts) && !chain.has(x)) {
+      chain.add(x);
       x = x.parent !== undefined ? byTs.get(x.parent) : undefined;
     }
+    // Un giro non si stacca da nessun'altra versione.
+    if (x && chain.has(x)) x = undefined;
     const a = row.get(v.ts) ?? 0;
     const b = x ? (row.get(x.ts) ?? vs.length - 1) : vs.length - 1;
     let l = 1;
