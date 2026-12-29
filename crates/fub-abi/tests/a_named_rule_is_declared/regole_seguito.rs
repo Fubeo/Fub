@@ -1173,19 +1173,6 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  che altri apriranno, non di dove richiamare.",
             ),
         ),
-        // -- ConfineDiCartella: comporre cartella e nome ----------------------
-        (
-            "crates/fub-cli/src/capture.rs::uri",
-            (
-                Family::FolderBoundary,
-                "compone `{cartella}/{prefisso}` per `fub://unique` tagliando gli slash della \
-                 cartella digitata nell'URI: la tolleranza è sul confine digitato, non \
-                 sull'identità della nota, che decide `note.unique`. Diverge da \
-                 `folders::normalized` perché qui la regola fabbrica il nome chiesto a un \
-                 comando, non normalizza un nome del vault. La cattura e `fub://new` non \
-                 compongono più: passano la cartella all'host.",
-            ),
-        ),
         // -- ConfineDiCartella: scope di cartella nei filtri ------------------
         (
             "crates/fub-cli/src/local.rs::build_matching",
