@@ -145,10 +145,14 @@ function excerpt(markdown: string | null | undefined): string {
 export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
   let running: Promise<void> | null = null;
   let again = false;
+  /// Una risposta arrivata a shell chiusa non ha più dove dirsi.
+  const say: IncomingPorts["notify"] = (message, level) => {
+    if (!life.closed) ports.notify(message, level);
+  };
 
   async function handle(link: IncomingLink): Promise<void> {
     if (link.error !== undefined || !link.action) {
-      ports.notify(t("incoming.invalid", { why: link.error ?? link.raw }), "guasto");
+      say(t("incoming.invalid", { why: link.error ?? link.raw }), "guasto");
       return;
     }
     if (link.action === "choose-vault") {
@@ -158,7 +162,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
     const vault = link.vault;
     if (vault && !vault.current) {
       if (!vault.root) {
-        ports.notify(t("incoming.unknown_vault", { vault: vault.asked }), "guasto");
+        say(t("incoming.unknown_vault", { vault: vault.asked }), "guasto");
         return;
       }
       const yes = await ports.confirm(t("incoming.switch.message", { vault: vault.asked, link: link.raw }), {
@@ -171,7 +175,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
     if (link.action === "open") {
       if (!link.note) return;
       const found = await ports.open(link.note, link.heading ?? null, link.block ?? null, placeOf(link));
-      if (!found) ports.notify(t("incoming.not_found", { note: link.note }), "guasto");
+      if (!found) say(t("incoming.not_found", { note: link.note }), "guasto");
       return;
     }
     if (link.action === "search") {
@@ -202,7 +206,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
       if (!yes || life.closed) return;
     }
     const done = await api.invokeCommand(URI_APPLY, { uri: link.raw }, "apply");
-    if (done.notify) ports.notify(done.notify, "info");
+    if (done.notify) say(done.notify, "info");
     if (life.closed) return;
     if (done.effect.kind === "navigate") await ports.show(done.effect.doc);
   }
@@ -211,13 +215,13 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
     do {
       again = false;
       const pending = await take();
-      if (pending.refused > 0) ports.notify(t("incoming.refused", { count: pending.refused }), "guasto");
+      if (pending.refused > 0) say(t("incoming.refused", { count: pending.refused }), "guasto");
       for (const link of pending.actions) {
         if (life.closed) return;
         try {
           await handle(link);
         } catch (error) {
-          ports.notify(t("incoming.failed", { reason: errorText(error) }), "guasto");
+          say(t("incoming.failed", { reason: errorText(error) }), "guasto");
         }
       }
     } while (again && !life.closed);
@@ -232,7 +236,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
       return;
     }
     running = drain()
-      .catch((error: unknown) => ports.notify(t("incoming.failed", { reason: errorText(error) }), "guasto"))
+      .catch((error: unknown) => say(t("incoming.failed", { reason: errorText(error) }), "guasto"))
       .finally(() => {
         running = null;
         if (again) ring();
@@ -249,7 +253,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
       ring();
     },
     (error: unknown) => {
-      ports.notify(t("incoming.failed", { reason: errorText(error) }), "guasto");
+      say(t("incoming.failed", { reason: errorText(error) }), "guasto");
       ring();
     },
   );
