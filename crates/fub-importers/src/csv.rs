@@ -226,12 +226,7 @@ fn infer_scalar(raw: &str) -> (String, bool) {
     if raw.len() > 500 || raw.contains('\n') || raw.contains('\r') {
         return (String::new(), false);
     }
-    let scalar = if raw.contains('#') || raw.chars().any(|c| c.is_control()) {
-        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
-    } else {
-        crate::common::yaml_scalar(raw)
-    };
-    (scalar, true)
+    (crate::common::yaml_text(raw), true)
 }
 
 /// Parsed table shared by the importer and the template preview.
