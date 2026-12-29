@@ -76,8 +76,8 @@ perché il nome basta a riportarla.
 
 Se il posto d'origine è occupato, il pannello chiede con che nome ripristinare,
 e la domanda resta aperta finché il nome scelto non va bene. «Svuota il cestino»
-vale per le voci che c'erano quando lo si è chiesto: se intanto ne arriva
-un'altra, la domanda si rifà.
+vale solo per le voci che c'erano quando lo si è chiesto: se intanto il cestino
+cambia, la domanda si chiude e non torna da sé.
 
 Finché una nota sta nel cestino, i suoi dati per-documento restano, ma non sotto
 il suo path: il path è l'identità di una nota viva, e una nota cestinata lo
