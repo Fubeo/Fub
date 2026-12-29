@@ -214,6 +214,32 @@ describe("Base, la vista Mappa", () => {
     } finally { done(); }
   });
 
+  it("la mappa si trascina anche dalle tessere, e l'ingrandimento le richiede solo a un altro livello", async () => {
+    const tile = vi.fn(async (_url: string, _kind: "raster" | "vector") => PNG);
+    const { host, done } = mount(["tiles.example.test"], tile);
+    try {
+      await vi.waitFor(() => expect(host.querySelector(".base-map-enable")).not.toBeNull());
+      host.querySelector<HTMLButtonElement>(".base-map-enable")!.click();
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-map-tiles image").length).toBe(4));
+      const atlas = host.querySelector<SVGSVGElement>(".base-map-atlas")!;
+      atlas.setPointerCapture = () => {};
+      atlas.getBoundingClientRect = () => new DOMRect(0, 0, 720, 360);
+      const image = host.querySelector(".base-map-tiles image")!;
+      image.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 100, clientY: 100 }));
+      image.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 130, clientY: 110 }));
+      expect(atlas.querySelector("g")!.getAttribute("transform")).toBe("translate(30 10) scale(1)");
+      const zoomIn = [...host.querySelectorAll<HTMLButtonElement>(".base-map button")].find((each) => each.textContent === "+")!;
+      // 1,2 volte: lo stesso livello, le stesse tessere.
+      zoomIn.click();
+      expect(tile).toHaveBeenCalledTimes(4);
+      expect(image.isConnected).toBe(true);
+      // Oltre il doppio: il livello 2, sedici tessere.
+      for (let step = 0; step < 3; step++) zoomIn.click();
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-map-tiles image").length).toBe(16));
+      expect(tile).toHaveBeenCalledTimes(20);
+    } finally { done(); }
+  });
+
   it("un rifiuto dell'host torna «non ammesse»; un guasto si dice e si riprova", async () => {
     let answer: () => Promise<ArrayBuffer> = async () => { throw { kind: "permission_denied", message: "no" }; };
     const tile = vi.fn(() => answer());

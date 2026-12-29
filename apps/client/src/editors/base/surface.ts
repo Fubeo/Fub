@@ -2083,7 +2083,10 @@ export function mountBaseSurface(
     attribution.className = "base-map-attribution";
     let tileRequest: AbortController | null = null;
     const tileUrls = new Set<string>();
+    // Il livello delle tessere chieste o dipinte; 0 senza tessere.
+    let tileLevel = 0;
     const releaseTiles = () => {
+      tileLevel = 0;
       tileRequest?.abort();
       tileRequest = null;
       for (const url of tileUrls) URL.revokeObjectURL(url);
@@ -2107,10 +2110,13 @@ export function mountBaseSurface(
     };
     const paintTiles = async () => {
       if (!tileSource || !kind || !firstTile || wrapper.dataset.provider === "offline") return;
+      // Un livello copre tutto il mondo: finché non cambia, le sue tessere restano.
+      const level = Math.min(3, Math.floor(Math.log2(zoom)) + 1), count = 2 ** level;
+      if (level === tileLevel) return;
       releaseTiles();
+      tileLevel = level;
       const request = new AbortController();
       tileRequest = request;
-      const level = Math.min(3, Math.floor(Math.log2(zoom)) + 1), count = 2 ** level;
       const cells: { col: number; row: number }[] = [];
       for (let col = 0; col < count; col++) for (let row = 0; row < count; row++) cells.push({ col, row });
       const images: (SVGElement | undefined)[] = [];
@@ -2149,7 +2155,7 @@ export function mountBaseSurface(
     };
     const zoomBy = (factor: number) => { zoom = Math.max(1, Math.min(8, zoom * factor)); update(); if (wrapper.dataset.provider !== "offline") void paintTiles(); };
     let drag: { x: number; y: number } | null = null;
-    atlas.addEventListener("pointerdown", (event) => { if (event.target !== atlas && event.target !== grid && !(event.target instanceof SVGLineElement)) return; drag = { x: event.clientX, y: event.clientY }; atlas.setPointerCapture(event.pointerId); });
+    atlas.addEventListener("pointerdown", (event) => { if ((event.target as Element).closest(".base-map-marker")) return; drag = { x: event.clientX, y: event.clientY }; atlas.setPointerCapture(event.pointerId); });
     atlas.addEventListener("pointermove", (event) => { if (!drag) return; const bounds = atlas.getBoundingClientRect(); x += (event.clientX - drag.x) * 720 / bounds.width; y += (event.clientY - drag.y) * 360 / bounds.height; drag = { x: event.clientX, y: event.clientY }; update(); });
     atlas.addEventListener("pointerup", () => { drag = null; });
     atlas.addEventListener("lostpointercapture", () => { drag = null; });
