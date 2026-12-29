@@ -175,6 +175,61 @@ impl Sheet {
     pub fn cell(&self, c: CellRef) -> Option<&Cell> {
         self.cells.get(c)
     }
+    /// Moves the rows from `from` on by `delta` ([`crate::CellStore::shift_rows`]), with the arrays
+    /// anchored there.
+    pub fn shift_rows(&mut self, from: u32, delta: i64) {
+        self.cells.shift_rows(from, delta);
+        self.shift_spills(from, delta, |c| Some(c.row), |c, row| CellRef::new(row, c.col));
+    }
+    /// Like [`Sheet::shift_rows`], for columns.
+    pub fn shift_cols(&mut self, from: u32, delta: i64) {
+        self.cells.shift_cols(from, delta);
+        self.shift_spills(from, delta, |c| Some(c.col), |c, col| CellRef::new(c.row, col));
+    }
+    /// Like [`Sheet::shift_cols`], within rows `r0..=r1`.
+    pub fn shift_cols_in_rows(&mut self, r0: u32, r1: u32, from: u32, delta: i64) {
+        self.cells.shift_cols_in_rows(r0, r1, from, delta);
+        self.shift_spills(from, delta, |c| (r0..=r1).contains(&c.row).then_some(c.col), |c, col| CellRef::new(c.row, col));
+    }
+    /// Like [`Sheet::shift_rows`], within columns `c0..=c1`.
+    pub fn shift_rows_in_cols(&mut self, c0: u32, c1: u32, from: u32, delta: i64) {
+        self.cells.shift_rows_in_cols(c0, c1, from, delta);
+        self.shift_spills(from, delta, |c| (c0..=c1).contains(&c.col).then_some(c.row), |c, row| CellRef::new(row, c.col));
+    }
+
+    /// Moves each spilled array whole with its anchor: `line` is the anchor's line when the shift
+    /// concerns it, `at` the anchor on another line. An anchor on a line the shift removes takes
+    /// its array away.
+    fn shift_spills(&mut self, from: u32, delta: i64, line: impl Fn(CellRef) -> Option<u32>, at: impl Fn(CellRef, u32) -> CellRef) {
+        let mut moved = Vec::new();
+        for (&anchor, &range) in &self.spill_ranges {
+            let Some(l) = line(anchor) else { continue };
+            if (l as i64) < from as i64 + delta.min(0) {
+                continue;
+            }
+            let to = (l >= from).then(|| u32::try_from(l as i64 + delta).ok()).flatten().map(|l| at(anchor, l));
+            moved.push((anchor, range, to));
+        }
+        let mut placed = Vec::new();
+        for (anchor, range, to) in moved {
+            self.spill_ranges.remove(&anchor);
+            let inside: Vec<CellRef> = self.spill.range(range.start..=range.end).map(|(c, _)| *c).filter(|c| range.contains(*c)).collect();
+            let values: Vec<(CellRef, Value)> = inside.into_iter().filter_map(|c| self.spill.remove(&c).map(|v| (c, v))).collect();
+            placed.extend(to.map(|to| (anchor, range, to, values)));
+        }
+        for (anchor, range, to, values) in placed {
+            let go = |c: CellRef| {
+                let row = c.row as i64 + to.row as i64 - anchor.row as i64;
+                let col = c.col as i64 + to.col as i64 - anchor.col as i64;
+                let inside = (0..gridcraft_core::MAX_ROWS as i64).contains(&row) && (0..gridcraft_core::MAX_COLS as i64).contains(&col);
+                inside.then(|| CellRef::new(row as u32, col as u32))
+            };
+            let (Some(start), Some(end)) = (go(range.start), go(range.end)) else { continue };
+            self.spill_ranges.insert(to, RangeRef::new(start, end));
+            self.spill.extend(values.into_iter().filter_map(|(c, v)| go(c).map(|c| (c, v))));
+        }
+    }
+
     /// The source of a non-anchor dynamic-array spill cell, from the current calc state.
     /// Anchors, ordinary cells and cells outside successfully generated spills return `None`.
     pub fn spill_anchor(&self, c: CellRef) -> Option<CellRef> {

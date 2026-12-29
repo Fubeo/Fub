@@ -1783,7 +1783,7 @@ fn a_full_recalculation_keeps_what_it_cannot_calculate() {
     for (at, formula, saved) in [
         ("B1", "=NOSUCHFUNCTION(A1)", 42.0),
         ("B2", "=IFERROR(NOSUCHFUNCTION(A1),0)", 43.0),
-        ("B3", "=[1]Sheet1!A1", 44.0),
+        ("B3", "='[1]Sheet1'!A1", 44.0),
         ("B4", "=A1*2", 45.0),
         ("B5", "=LET(f,LAMBDA(x,x+1),f(A1))", 46.0),
         ("B6", "=UNDEFINEDNAME", 47.0),
@@ -1805,4 +1805,66 @@ fn a_full_recalculation_keeps_what_it_cannot_calculate() {
     t.wb.sheet_mut(0).unwrap().cells.set(c("D1"), Cell::formula(Formula::new("=NOSUCHFUNCTION(1)")));
     t.calc.recalc_all(&mut t.wb);
     assert_eq!(t.get("D1"), Value::Error(CellError::Name));
+}
+
+/// The defined names and the LET and LAMBDA variables count for what they are where they are used.
+#[test]
+fn a_full_recalculation_looks_through_names_and_variables() {
+    let mut t = T::new();
+    t.set("A1", "3");
+    for (name, formula) in
+        [("Ext", "'[1]Sheet1'!$A$1"), ("Through", "Ext+1"), ("MyFn", "LAMBDA(x,NOSUCHFUNCTION(x))"), ("Loop", "Loop+1"), ("Two", "LAMBDA(x,x*2)")]
+    {
+        t.wb.names.push(gridcraft_model::DefinedName {
+            name: name.into(),
+            scope: None,
+            formula: formula.into(),
+            comment: String::new(),
+            hidden: false,
+        });
+    }
+    let cases = [
+        ("B1", "=Ext*2", 40.0, 40.0),
+        ("B2", "=Through", 41.0, 41.0),
+        ("B3", "=MyFn(A1)", 42.0, 42.0),
+        ("B4", "=Two(A1)", 43.0, 6.0),
+        ("B5", "=LET(d\u{142}ug,LAMBDA(x,x+1),D\u{141}UG(A1))", 44.0, 4.0),
+        ("B6", "=LET(fx,FX(A1),fx+1)", 45.0, 45.0),
+        ("B7", "=LET(f,1,f)+F(A1)", 46.0, 46.0),
+        ("B8", "=LET(f,LAMBDA(x,x+1),g,f(A1),g*2)", 47.0, 8.0),
+        ("B9", "=LET(Ext,5,Ext+1)", 48.0, 6.0),
+    ];
+    for (at, formula, saved, _) in cases {
+        let mut cell = Cell::formula(Formula::new(formula));
+        assert!(cell.formula.as_ref().unwrap().expr().is_some(), "{formula}");
+        cell.value = Value::Number(saved);
+        t.wb.sheet_mut(0).unwrap().cells.set(c(at), cell);
+    }
+    t.set("C1", "=Loop");
+    t.calc.recalc_all(&mut t.wb);
+    for (at, _, _, value) in cases {
+        assert_eq!(t.num(at), value, "{at}");
+    }
+}
+
+/// An array this engine can't calculate keeps the values it had spilled, and who reads them too.
+#[test]
+fn a_full_recalculation_keeps_the_array_it_cannot_calculate() {
+    let mut t = T::new();
+    let mut cell = Cell::formula(Formula::new("=NOSUCHFUNCTION(1)"));
+    cell.value = Value::Number(10.0);
+    let sheet = t.wb.sheet_mut(0).unwrap();
+    sheet.cells.set(c("B1"), cell);
+    sheet.spill.insert(c("B2"), Value::Number(20.0));
+    sheet.spill.insert(c("B3"), Value::Number(30.0));
+    sheet.spill_ranges.insert(c("B1"), gridcraft_core::RangeRef::new(c("B1"), c("B3")));
+    for (at, formula) in [("C1", "=SUM(B1:B3)"), ("C2", "=SUM(B1#)")] {
+        t.wb.sheet_mut(0).unwrap().cells.set(c(at), Cell::formula(Formula::new(formula)));
+    }
+    for _ in 0..2 {
+        t.calc.recalc_all(&mut t.wb);
+        for (at, value) in [("B1", 10.0), ("B2", 20.0), ("B3", 30.0), ("C1", 60.0), ("C2", 60.0)] {
+            assert_eq!(t.num(at), value, "{at}");
+        }
+    }
 }

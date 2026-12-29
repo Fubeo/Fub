@@ -1,0 +1,623 @@
+diff --git a/crates/calc/src/recalc.rs b/crates/calc/src/recalc.rs
+index a70489290..50d02a21e 100644
+--- a/crates/calc/src/recalc.rs
++++ b/crates/calc/src/recalc.rs
+@@ -436,6 +436,10 @@ struct PassHost<'a> {
+     /// Recalculating every formula, not what an edit touched: a formula this engine can't
+     /// calculate keeps the value it has ([`PassHost::kept_value`]).
+     full: bool,
++    /// What the formulas this engine can't calculate had spilled, in a full recalculation.
++    kept_arrays: HashMap<Key, std::sync::Arc<Array>>,
++    /// The defined names already looked at by [`unavailable`].
++    known_names: HashMap<(usize, String), bool>,
+ }
+ 
+ impl<'a> PassHost<'a> {
+@@ -467,57 +471,180 @@ impl<'a> PassHost<'a> {
+             tainted: HashSet::default(),
+             taint: false,
+             full: false,
++            kept_arrays: HashMap::default(),
++            known_names: HashMap::default(),
+         }
+     }
+ 
+     /// The value a formula keeps in a full recalculation because this engine can't calculate it:
+     /// it calls a function the engine doesn't have, or reads another workbook. Nothing it reads
+     /// needs to have changed (inserting a row elsewhere), so `#NAME?` or `#REF!` would replace a
+-    /// good value. A formula without a value yet is calculated as usual.
+-    fn kept_value(&self, k: Key, expr: &Expr) -> Option<Value> {
++    /// good value. A formula without a value yet is calculated as usual. What it had spilled stays too.
++    fn kept_value(&mut self, k: Key, expr: &Expr) -> Option<Value> {
+         if !self.full {
+             return None;
+         }
+         let cell = self.wb.sheet(k.0)?.cell(k.1)?;
+-        if matches!(cell.value, Value::Empty) || !unavailable(self.wb, k.0, expr) {
++        if matches!(cell.value, Value::Empty) || !unavailable(self.wb, k.0, expr, &mut self.known_names) {
+             return None;
+         }
++        if let Some(a) = self.kept_arrays.get(&k) {
++            self.spills.insert(k, a.clone());
++        }
+         Some(cell.value.clone())
+     }
+ }
+ 
+-/// Whether `expr` calls a function this engine doesn't have, or reads another workbook. A name the
+-/// workbook defines is not a missing function, nor is a LET or LAMBDA parameter.
+-fn unavailable(wb: &Workbook, sheet: usize, expr: &Expr) -> bool {
++/// A step of [`cannot_calculate`]'s walk: an expression to look at, or a LET or LAMBDA variable
++/// that comes into scope or goes out of it.
++enum Step<'e> {
++    Look(&'e Expr),
++    Bind(&'e str),
++    Unbind(usize),
++}
++
++/// Whether `expr` calls a function this engine doesn't have, or reads another workbook. The
++/// defined names it uses that no variable hides go to `names`: what they stand for counts too.
++fn cannot_calculate(wb: &Workbook, sheet: usize, expr: &Expr, names: &mut Vec<(usize, String)>) -> bool {
+     let external = |name: &str| name.contains('[');
+-    let mut found = false;
+-    let mut calls: Vec<&str> = Vec::new();
+-    let mut parameters: Vec<&str> = Vec::new();
+-    expr.walk(&mut |e| match e {
+-        Expr::Ref(r) => {
+-            found |= match &r.sheet {
+-                SheetSel::Current => false,
+-                SheetSel::Named(name) => external(name),
+-                SheetSel::Span(first, last) => external(first) || external(last),
+-            };
++    let mut scope: Vec<&str> = Vec::new();
++    let mut steps = vec![Step::Look(expr)];
++    while let Some(step) = steps.pop() {
++        let e = match step {
++            Step::Bind(name) => {
++                scope.push(name);
++                continue;
++            }
++            Step::Unbind(len) => {
++                scope.truncate(len);
++                continue;
++            }
++            Step::Look(e) => e,
++        };
++        let bound = |name: &str| scope.iter().any(|v| gridcraft_formula::same_name(v, name));
++        match e {
++            Expr::Ref(r) => {
++                let elsewhere = match &r.sheet {
++                    SheetSel::Current => false,
++                    SheetSel::Named(name) => external(name),
++                    SheetSel::Span(first, last) => external(first) || external(last),
++                };
++                if elsewhere {
++                    return true;
++                }
++            }
++            Expr::Name(name) if !bound(name) => {
++                if external(name) {
++                    return true;
++                }
++                match name.split_once('!') {
++                    Some((of, bare)) => names.extend(wb.sheet_index(&gridcraft_core::unquote_sheet(of)).map(|i| (i, bare.to_string()))),
++                    None => names.push((sheet, name.clone())),
++                }
++            }
++            // A variable is in scope from the value after its own to the end of the LET.
++            Expr::Call(name, args) if name == "LET" => {
++                steps.push(Step::Unbind(scope.len()));
++                for pair in args.chunks(2).rev() {
++                    match pair {
++                        [Expr::Name(variable), value] => steps.extend([Step::Bind(variable), Step::Look(value)]),
++                        other => steps.extend(other.iter().rev().map(Step::Look)),
++                    }
++                }
++            }
++            Expr::Call(name, args) if name == "LAMBDA" => {
++                steps.push(Step::Unbind(scope.len()));
++                if let Some((body, parameters)) = args.split_last() {
++                    steps.push(Step::Look(body));
++                    steps.extend(parameters.iter().map(|p| match p {
++                        Expr::Name(n) => Step::Bind(n.trim_start_matches('[').trim_end_matches(']')),
++                        other => Step::Look(other),
++                    }));
++                }
++            }
++            Expr::Call(name, args) => {
++                if !bound(name) && !crate::eval::is_known_function(name) {
++                    if wb.name(name, sheet).is_none() {
++                        return true;
++                    }
++                    names.push((sheet, name.clone()));
++                }
++                steps.extend(args.iter().rev().map(Step::Look));
++            }
++            Expr::Array(rows) => steps.extend(rows.iter().flatten().map(Step::Look)),
++            Expr::Unary(_, e) | Expr::Paren(e) => steps.push(Step::Look(e)),
++            Expr::Binary(_, a, b) => steps.extend([Step::Look(b), Step::Look(a)]),
++            Expr::Invoke(callee, args) => {
++                steps.extend(args.iter().rev().map(Step::Look));
++                steps.push(Step::Look(callee));
++            }
++            _ => {}
+         }
+-        Expr::Name(name) => found |= external(name),
+-        Expr::Call(name, args) => {
+-            if matches!(name.as_str(), "LET" | "LAMBDA") {
+-                parameters.extend(args.iter().filter_map(|a| match a {
+-                    Expr::Name(n) => Some(n.as_str()),
+-                    _ => None,
+-                }));
++    }
++    false
++}
++
++/// Whether this engine can't calculate `expr`, by itself or through the names the workbook
++/// defines. A name the workbook doesn't define is just an error. `known` keeps the answer for each
++/// name, as many formulas may use the same one.
++fn unavailable(wb: &Workbook, sheet: usize, expr: &Expr, known: &mut HashMap<(usize, String), bool>) -> bool {
++    let mut names = Vec::new();
++    if cannot_calculate(wb, sheet, expr, &mut names) {
++        return true;
++    }
++    names.into_iter().any(|(at, name)| {
++        let first = (at, name.to_ascii_uppercase());
++        if let Some(&answer) = known.get(&first) {
++            return answer;
++        }
++        // The names that this one leads to, each looked at once (names may refer to each other).
++        let mut seen: HashSet<(usize, String)> = HashSet::default();
++        let mut pending = vec![first.clone()];
++        let mut answer = false;
++        while let Some((at, name)) = pending.pop() {
++            if answer || !seen.insert((at, name.clone())) {
++                continue;
+             }
+-            if !crate::eval::is_known_function(name) {
+-                calls.push(name);
++            if let Some(def) = wb.name(&name, at)
++                && let Ok(e) = gridcraft_formula::parse_name(&def.formula)
++            {
++                let mut more = Vec::new();
++                answer = cannot_calculate(wb, def.scope.unwrap_or(at), &e, &mut more);
++                pending.extend(more.into_iter().map(|(at, name)| (at, name.to_ascii_uppercase())));
+             }
+         }
+-        _ => {}
+-    });
+-    found || calls.iter().any(|name| wb.name(name, sheet).is_none() && !parameters.iter().any(|p| p.eq_ignore_ascii_case(name)))
++        known.insert(first, answer);
++        answer
++    })
+ }
+ 
++/// The arrays that the formulas this engine can't calculate show now: the saved values around
++/// them go with theirs, as nothing else can give them again.
++fn kept_arrays(wb: &Workbook) -> HashMap<Key, std::sync::Arc<Array>> {
++    let mut known = HashMap::default();
++    let mut kept = HashMap::default();
++    for (si, sheet) in wb.sheets.iter().enumerate() {
++        for (&anchor, range) in &sheet.spill_ranges {
++            // A range in a file may cover the whole sheet, whatever it holds.
++            if range.width() as u64 * range.height() as u64 > MAX_KEPT_CELLS {
++                continue;
++            }
++            let Some(expr) = sheet.cell(anchor).and_then(|c| c.formula.as_ref()).and_then(|f| f.expr_arc()) else { continue };
++            if !unavailable(wb, si, &expr, &mut known) {
++                continue;
++            }
++            let values = range.iter().map(|c| sheet.value(c)).collect();
++            if let Some(a) = Array::new(range.height() as usize, range.width() as usize, values) {
++                kept.insert((si, anchor), std::sync::Arc::new(a));
++            }
++        }
++    }
++    kept
++}
++
++/// The largest saved array kept for a formula this engine can't calculate.
++const MAX_KEPT_CELLS: u64 = 1 << 20;
++
+ /// Whether an array result at `k` can't spill: it is in a table, or its area runs off the sheet,
+ /// overlaps merged cells, holds other cells, or another formula's spill (unless that formula is
+ /// recalculated in this pass, and so may spill elsewhere now).
+@@ -988,6 +1115,7 @@ impl Calc {
+         self.rebuild(wb);
+         // Spills are laid out again from the formulas where they are now (a structural edit moves
+         // or deletes the formulas, not the values they spilled).
++        let kept = kept_arrays(wb);
+         for i in 0..wb.sheets.len() {
+             if wb.sheet(i).is_some_and(|s| !s.spill_ranges.is_empty() || !s.spill.is_empty())
+                 && let Some(sh) = wb.sheet_mut(i)
+@@ -997,7 +1125,7 @@ impl Calc {
+             }
+         }
+         let all: Vec<Key> = self.graph.nodes.keys().copied().collect();
+-        self.run(wb, all, true);
++        self.run(wb, all, Some(kept));
+     }
+ 
+     /// Updates the graph for cells whose content changed and recalculates what depends on them.
+@@ -1034,7 +1162,7 @@ impl Calc {
+         if wb.calc.mode == CalcMode::Manual {
+             // Only the edited formulas themselves are evaluated.
+             let own: Vec<Key> = changed.iter().copied().filter(|k| self.graph.nodes.contains_key(k)).collect();
+-            self.run(wb, own, false);
++            self.run(wb, own, None);
+             return;
+         }
+         let mut seeds: Vec<Key> = changed.to_vec();
+@@ -1082,7 +1210,7 @@ impl Calc {
+         let dirty = self.dirty_closure(wb, &seeds);
+         let t1 = prof_now();
+         let n = dirty.len();
+-        self.run(wb, dirty, false);
++        self.run(wb, dirty, None);
+         if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {
+             eprintln!("recalc: {} seeds, closure {} cells {:.1} ms, run {:.1} ms", seeds.len(), n, t1 - t0, prof_now() - t1);
+         }
+@@ -1122,7 +1250,7 @@ impl Calc {
+     }
+ 
+     /// Evaluates the dirty set and writes results (and spills) back.
+-    fn run(&mut self, wb: &mut Workbook, mut dirty: Vec<Key>, full: bool) {
++    fn run(&mut self, wb: &mut Workbook, mut dirty: Vec<Key>, kept: Option<HashMap<Key, std::sync::Arc<Array>>>) {
+         let mut dynamic_again = !self.graph.dynamic.is_empty();
+         self.last_recalc_cells = 0;
+         for _round in 0..8 {
+@@ -1143,7 +1271,8 @@ impl Calc {
+             let (results, spills, cycles) = {
+                 let mut host = PassHost::new(wb, &exprs, &mut rng, now);
+                 host.iterate = wb.calc.iterative;
+-                host.full = full;
++                host.full = kept.is_some();
++                host.kept_arrays = kept.clone().unwrap_or_default();
+                 for k in &dirty {
+                     host.calculate(*k);
+                 }
+@@ -1261,7 +1390,7 @@ impl Calc {
+                     }
+                 }
+             }
+-            if full {
++            if kept.is_some() {
+                 // Everything was already evaluated once; spill dependents need another pass.
+             }
+             if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {
+diff --git a/crates/calc/src/tests.rs b/crates/calc/src/tests.rs
+index d3653d23b..75a506726 100644
+--- a/crates/calc/src/tests.rs
++++ b/crates/calc/src/tests.rs
+@@ -1783,7 +1783,7 @@ fn a_full_recalculation_keeps_what_it_cannot_calculate() {
+     for (at, formula, saved) in [
+         ("B1", "=NOSUCHFUNCTION(A1)", 42.0),
+         ("B2", "=IFERROR(NOSUCHFUNCTION(A1),0)", 43.0),
+-        ("B3", "=[1]Sheet1!A1", 44.0),
++        ("B3", "='[1]Sheet1'!A1", 44.0),
+         ("B4", "=A1*2", 45.0),
+         ("B5", "=LET(f,LAMBDA(x,x+1),f(A1))", 46.0),
+         ("B6", "=UNDEFINEDNAME", 47.0),
+@@ -1806,3 +1806,65 @@ fn a_full_recalculation_keeps_what_it_cannot_calculate() {
+     t.calc.recalc_all(&mut t.wb);
+     assert_eq!(t.get("D1"), Value::Error(CellError::Name));
+ }
++
++/// The defined names and the LET and LAMBDA variables count for what they are where they are used.
++#[test]
++fn a_full_recalculation_looks_through_names_and_variables() {
++    let mut t = T::new();
++    t.set("A1", "3");
++    for (name, formula) in
++        [("Ext", "'[1]Sheet1'!$A$1"), ("Through", "Ext+1"), ("MyFn", "LAMBDA(x,NOSUCHFUNCTION(x))"), ("Loop", "Loop+1"), ("Two", "LAMBDA(x,x*2)")]
++    {
++        t.wb.names.push(gridcraft_model::DefinedName {
++            name: name.into(),
++            scope: None,
++            formula: formula.into(),
++            comment: String::new(),
++            hidden: false,
++        });
++    }
++    let cases = [
++        ("B1", "=Ext*2", 40.0, 40.0),
++        ("B2", "=Through", 41.0, 41.0),
++        ("B3", "=MyFn(A1)", 42.0, 42.0),
++        ("B4", "=Two(A1)", 43.0, 6.0),
++        ("B5", "=LET(d\u{142}ug,LAMBDA(x,x+1),D\u{141}UG(A1))", 44.0, 4.0),
++        ("B6", "=LET(fx,FX(A1),fx+1)", 45.0, 45.0),
++        ("B7", "=LET(f,1,f)+F(A1)", 46.0, 46.0),
++        ("B8", "=LET(f,LAMBDA(x,x+1),g,f(A1),g*2)", 47.0, 8.0),
++        ("B9", "=LET(Ext,5,Ext+1)", 48.0, 6.0),
++    ];
++    for (at, formula, saved, _) in cases {
++        let mut cell = Cell::formula(Formula::new(formula));
++        assert!(cell.formula.as_ref().unwrap().expr().is_some(), "{formula}");
++        cell.value = Value::Number(saved);
++        t.wb.sheet_mut(0).unwrap().cells.set(c(at), cell);
++    }
++    t.set("C1", "=Loop");
++    t.calc.recalc_all(&mut t.wb);
++    for (at, _, _, value) in cases {
++        assert_eq!(t.num(at), value, "{at}");
++    }
++}
++
++/// An array this engine can't calculate keeps the values it had spilled, and who reads them too.
++#[test]
++fn a_full_recalculation_keeps_the_array_it_cannot_calculate() {
++    let mut t = T::new();
++    let mut cell = Cell::formula(Formula::new("=NOSUCHFUNCTION(1)"));
++    cell.value = Value::Number(10.0);
++    let sheet = t.wb.sheet_mut(0).unwrap();
++    sheet.cells.set(c("B1"), cell);
++    sheet.spill.insert(c("B2"), Value::Number(20.0));
++    sheet.spill.insert(c("B3"), Value::Number(30.0));
++    sheet.spill_ranges.insert(c("B1"), gridcraft_core::RangeRef::new(c("B1"), c("B3")));
++    for (at, formula) in [("C1", "=SUM(B1:B3)"), ("C2", "=SUM(B1#)")] {
++        t.wb.sheet_mut(0).unwrap().cells.set(c(at), Cell::formula(Formula::new(formula)));
++    }
++    for _ in 0..2 {
++        t.calc.recalc_all(&mut t.wb);
++        for (at, value) in [("B1", 10.0), ("B2", 20.0), ("B3", 30.0), ("C1", 60.0), ("C2", 60.0)] {
++            assert_eq!(t.num(at), value, "{at}");
++        }
++    }
++}
+diff --git a/crates/engine/src/cmd/formulas.rs b/crates/engine/src/cmd/formulas.rs
+index 5334784fa..3ae48f5ae 100644
+--- a/crates/engine/src/cmd/formulas.rs
++++ b/crates/engine/src/cmd/formulas.rs
+@@ -315,6 +315,11 @@ fn define_name(s: &mut Session, p: &Json) -> Result<Json> {
+         None => None,
+     };
+     edit(s, |cx| {
++        // A name that now stands for something else: what the formulas showed was the old one's.
++        let was = old.clone().unwrap_or((name.clone(), scope));
++        if cx.wb.names.iter().any(|n| n.name.eq_ignore_ascii_case(&was.0) && n.scope == was.1 && (n.formula != refers || n.scope != scope)) {
++            forget_values_of_name(&mut cx.wb, &was.0);
++        }
+         if let Some((old_name, old_scope)) = &old {
+             cx.wb.names.retain(|n| !(n.name.eq_ignore_ascii_case(old_name) && n.scope == *old_scope));
+             if !old_name.eq_ignore_ascii_case(&name) {
+@@ -374,6 +379,43 @@ fn rename_name_in_formulas(wb: &mut gridcraft_model::Workbook, old: &str, old_sc
+     }
+ }
+ 
++/// Empties the formulas that use a defined name, directly or through other names, before the name
++/// changes or goes: a full recalculation keeps the value of a formula it can't calculate, and
++/// theirs is no longer the right one.
++fn forget_values_of_name(wb: &mut gridcraft_model::Workbook, name: &str) {
++    let uses = |e: &gridcraft_formula::Expr, names: &[String]| {
++        let mut hit = false;
++        e.walk(&mut |x| {
++            if let gridcraft_formula::Expr::Name(n) | gridcraft_formula::Expr::Call(n, _) = x {
++                let bare = n.rsplit_once('!').map_or(n.as_str(), |(_, bare)| bare);
++                hit |= names.iter().any(|name| name.eq_ignore_ascii_case(bare));
++            }
++        });
++        hit
++    };
++    let mut names = vec![name.to_string()];
++    let others: Vec<(String, gridcraft_formula::Expr)> =
++        wb.names.iter().filter_map(|n| Some((n.name.clone(), gridcraft_formula::parse_name(&n.formula).ok()?))).collect();
++    loop {
++        let more: Vec<String> =
++            others.iter().filter(|(n, e)| !names.iter().any(|x| x.eq_ignore_ascii_case(n)) && uses(e, &names)).map(|(n, _)| n.clone()).collect();
++        if more.is_empty() {
++            break;
++        }
++        names.extend(more);
++    }
++    for i in 0..wb.sheets.len() {
++        let Some(sh) = wb.sheet_mut(i) else { continue };
++        let at: Vec<CellRef> =
++            sh.cells.iter().filter(|(_, x)| x.formula.as_ref().and_then(|f| f.expr()).is_some_and(|e| uses(&e, &names))).map(|(c, _)| c).collect();
++        for c in at {
++            if let Some(cell) = sh.cells.get_mut(c) {
++                cell.value = Value::Empty;
++            }
++        }
++    }
++}
++
+ fn delete_name(s: &mut Session, p: &Json) -> Result<Json> {
+     let name = str_param(p, "name").ok_or_else(|| bad("formulas.deleteName", "missing `name`"))?.to_string();
+     let scope = match str_param(p, "scope") {
+@@ -383,6 +425,7 @@ fn delete_name(s: &mut Session, p: &Json) -> Result<Json> {
+     };
+     edit(s, |cx| {
+         let before = cx.wb.names.len();
++        forget_values_of_name(&mut cx.wb, &name);
+         cx.wb.names.retain(|n| !(n.name.eq_ignore_ascii_case(&name) && scope.is_none_or(|sc| n.scope == sc)));
+         if cx.wb.names.len() == before {
+             return Err(bad("formulas.deleteName", "no such name"));
+@@ -790,4 +833,26 @@ mod tests {
+         // The union parses as one, so the preview is what the union gives in a cell, not #NAME?.
+         assert_eq!(u["value"], json!({"error": "#VALUE!"}));
+     }
++
++    /// A formula shows what its name is now: the value of a name that went, or that stands for
++    /// something else, isn't kept as one the engine can't calculate.
++    #[test]
++    fn a_name_that_goes_or_changes_takes_the_values_it_gave() {
++        let mut s = Session::new();
++        s.new_workbook();
++        s.execute("range.setValues", json!({"range": "A1", "values": [[3]]})).unwrap();
++        s.execute("formulas.defineName", json!({"name": "Double", "refersTo": "=LAMBDA(x,x*2)"})).unwrap();
++        s.execute("formulas.defineName", json!({"name": "Four", "refersTo": "=LAMBDA(x,Double(Double(x)))"})).unwrap();
++        for (cell, input) in [("B1", "=Double(A1)"), ("B2", "=Four(A1)")] {
++            s.execute("cell.set", json!({"cell": cell, "input": input})).unwrap();
++        }
++        let v = |s: &mut Session, a: &str| s.execute("cell.get", json!({"cell": a})).unwrap()["value"].clone();
++        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!(6.0), json!(12.0)));
++        s.execute("formulas.defineName", json!({"name": "Double", "refersTo": "=LAMBDA(x,NOSUCHFUNCTION(x))", "oldName": "Double"})).unwrap();
++        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!({"error": "#NAME?"}), json!({"error": "#NAME?"})));
++        s.execute("edit.undo", json!({})).unwrap();
++        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!(6.0), json!(12.0)));
++        s.execute("formulas.deleteName", json!({"name": "Double"})).unwrap();
++        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!({"error": "#NAME?"}), json!({"error": "#NAME?"})));
++    }
+ }
+diff --git a/crates/engine/src/cmd/insert.rs b/crates/engine/src/cmd/insert.rs
+index dd17a56ba..336e56101 100644
+--- a/crates/engine/src/cmd/insert.rs
++++ b/crates/engine/src/cmd/insert.rs
+@@ -288,7 +288,7 @@ fn insert_table(s: &mut Session, p: &Json) -> Result<Json> {
+             if sh.cells.iter_range(last).any(|(_, x)| x.formula.is_some() || !x.value.is_empty()) {
+                 return Err(EngineError::Other("To prevent possible loss of data, cells can't be pushed off the end of the worksheet.".into()));
+             }
+-            sh.cells.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, 1);
++            sh.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, 1);
+             // Like Insert Cells > Shift down: move merges, conditional formats, notes, links and pictures, and re-point every formula
+             // reference (on any sheet) at the cells that moved.
+             let e = Edit::InsertCells { axis: Axis::Rows, range: RangeRef::new(r.start, CellRef::new(r.start.row, r.end.col)) };
+diff --git a/crates/engine/src/cmd/sheet.rs b/crates/engine/src/cmd/sheet.rs
+index 7d048e6d2..ff3bcf8c7 100644
+--- a/crates/engine/src/cmd/sheet.rs
++++ b/crates/engine/src/cmd/sheet.rs
+@@ -292,8 +292,8 @@ fn insert_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
+         {
+             let sh = cx.sheet_mut(sheet)?;
+             match axis {
+-                Axis::Rows => sh.cells.shift_rows(at, count as i64),
+-                Axis::Cols => sh.cells.shift_cols(at, count as i64),
++                Axis::Rows => sh.shift_rows(at, count as i64),
++                Axis::Cols => sh.shift_cols(at, count as i64),
+             }
+             shift_sheet_features(sh, axis, at, count, true);
+             // New lines take the format of the line before (Excel's "Format Same As Above").
+@@ -367,8 +367,8 @@ fn delete_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
+                 };
+                 sh.take_cells(block);
+                 match axis {
+-                    Axis::Rows => sh.cells.shift_rows(at + count, -(count as i64)),
+-                    Axis::Cols => sh.cells.shift_cols(at + count, -(count as i64)),
++                    Axis::Rows => sh.shift_rows(at + count, -(count as i64)),
++                    Axis::Cols => sh.shift_cols(at + count, -(count as i64)),
+                 }
+                 shift_sheet_features(sh, axis, at, count, false);
+             }
+@@ -419,7 +419,7 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
+ 
+         {
+             let sh = cx.sheet_mut(sheet)?;
+-            sh.cells.shift_cols(before, count as i64);
++            sh.shift_cols(before, count as i64);
+             shift_sheet_features(sh, Axis::Cols, before, count, true);
+         }
+         rewrite(&mut cx.wb, &name, &Edit::Insert { axis: Axis::Cols, at: before, count });
+@@ -473,7 +473,7 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
+ 
+         {
+             let sh = cx.sheet_mut(sheet)?;
+-            sh.cells.shift_cols(delete_at + count, -(count as i64));
++            sh.shift_cols(delete_at + count, -(count as i64));
+             shift_sheet_features(sh, Axis::Cols, delete_at, count, false);
+         }
+         rewrite(&mut cx.wb, &name, &Edit::Delete { axis: Axis::Cols, at: delete_at, count });
+@@ -515,9 +515,9 @@ fn insert_cells(s: &mut Session, p: &Json) -> Result<Json> {
+     let out = edit(s, |cx| {
+         let sh = cx.sheet_mut(sheet)?;
+         if right {
+-            sh.cells.shift_cols_in_rows(r.start.row, r.end.row, r.start.col, r.width() as i64);
++            sh.shift_cols_in_rows(r.start.row, r.end.row, r.start.col, r.width() as i64);
+         } else {
+-            sh.cells.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, r.height() as i64);
++            sh.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, r.height() as i64);
+         }
+         shift_cell_features(sh, &e);
+         let name = cx.wb.sheet(sheet).map(|s| s.name.clone()).unwrap_or_default();
+@@ -549,9 +549,9 @@ fn delete_cells(s: &mut Session, p: &Json) -> Result<Json> {
+             let sh = cx.sheet_mut(sheet)?;
+             sh.take_cells(r);
+             if left {
+-                sh.cells.shift_cols_in_rows(r.start.row, r.end.row, r.end.col + 1, -(r.width() as i64));
++                sh.shift_cols_in_rows(r.start.row, r.end.row, r.end.col + 1, -(r.width() as i64));
+             } else {
+-                sh.cells.shift_rows_in_cols(r.start.col, r.end.col, r.end.row + 1, -(r.height() as i64));
++                sh.shift_rows_in_cols(r.start.col, r.end.col, r.end.row + 1, -(r.height() as i64));
+             }
+             shift_cell_features(sh, &e);
+         }
+diff --git a/crates/model/src/sheet.rs b/crates/model/src/sheet.rs
+index d71d80c2b..eeb49fbec 100644
+--- a/crates/model/src/sheet.rs
++++ b/crates/model/src/sheet.rs
+@@ -175,6 +175,61 @@ impl Sheet {
+     pub fn cell(&self, c: CellRef) -> Option<&Cell> {
+         self.cells.get(c)
+     }
++    /// Moves the rows from `from` on by `delta` ([`crate::CellStore::shift_rows`]), with the arrays
++    /// anchored there.
++    pub fn shift_rows(&mut self, from: u32, delta: i64) {
++        self.cells.shift_rows(from, delta);
++        self.shift_spills(from, delta, |c| Some(c.row), |c, row| CellRef::new(row, c.col));
++    }
++    /// Like [`Sheet::shift_rows`], for columns.
++    pub fn shift_cols(&mut self, from: u32, delta: i64) {
++        self.cells.shift_cols(from, delta);
++        self.shift_spills(from, delta, |c| Some(c.col), |c, col| CellRef::new(c.row, col));
++    }
++    /// Like [`Sheet::shift_cols`], within rows `r0..=r1`.
++    pub fn shift_cols_in_rows(&mut self, r0: u32, r1: u32, from: u32, delta: i64) {
++        self.cells.shift_cols_in_rows(r0, r1, from, delta);
++        self.shift_spills(from, delta, |c| (r0..=r1).contains(&c.row).then_some(c.col), |c, col| CellRef::new(c.row, col));
++    }
++    /// Like [`Sheet::shift_rows`], within columns `c0..=c1`.
++    pub fn shift_rows_in_cols(&mut self, c0: u32, c1: u32, from: u32, delta: i64) {
++        self.cells.shift_rows_in_cols(c0, c1, from, delta);
++        self.shift_spills(from, delta, |c| (c0..=c1).contains(&c.col).then_some(c.row), |c, row| CellRef::new(row, c.col));
++    }
++
++    /// Moves each spilled array whole with its anchor: `line` is the anchor's line when the shift
++    /// concerns it, `at` the anchor on another line. An anchor on a line the shift removes takes
++    /// its array away.
++    fn shift_spills(&mut self, from: u32, delta: i64, line: impl Fn(CellRef) -> Option<u32>, at: impl Fn(CellRef, u32) -> CellRef) {
++        let mut moved = Vec::new();
++        for (&anchor, &range) in &self.spill_ranges {
++            let Some(l) = line(anchor) else { continue };
++            if (l as i64) < from as i64 + delta.min(0) {
++                continue;
++            }
++            let to = (l >= from).then(|| u32::try_from(l as i64 + delta).ok()).flatten().map(|l| at(anchor, l));
++            moved.push((anchor, range, to));
++        }
++        let mut placed = Vec::new();
++        for (anchor, range, to) in moved {
++            self.spill_ranges.remove(&anchor);
++            let inside: Vec<CellRef> = self.spill.range(range.start..=range.end).map(|(c, _)| *c).filter(|c| range.contains(*c)).collect();
++            let values: Vec<(CellRef, Value)> = inside.into_iter().filter_map(|c| self.spill.remove(&c).map(|v| (c, v))).collect();
++            placed.extend(to.map(|to| (anchor, range, to, values)));
++        }
++        for (anchor, range, to, values) in placed {
++            let go = |c: CellRef| {
++                let row = c.row as i64 + to.row as i64 - anchor.row as i64;
++                let col = c.col as i64 + to.col as i64 - anchor.col as i64;
++                let inside = (0..gridcraft_core::MAX_ROWS as i64).contains(&row) && (0..gridcraft_core::MAX_COLS as i64).contains(&col);
++                inside.then(|| CellRef::new(row as u32, col as u32))
++            };
++            let (Some(start), Some(end)) = (go(range.start), go(range.end)) else { continue };
++            self.spill_ranges.insert(to, RangeRef::new(start, end));
++            self.spill.extend(values.into_iter().filter_map(|(c, v)| go(c).map(|c| (c, v))));
++        }
++    }
++
+     /// The source of a non-anchor dynamic-array spill cell, from the current calc state.
+     /// Anchors, ordinary cells and cells outside successfully generated spills return `None`.
+     pub fn spill_anchor(&self, c: CellRef) -> Option<CellRef> {
+diff --git a/crates/xlsx/src/sheet_read.rs b/crates/xlsx/src/sheet_read.rs
+index 1abc3541e..26a6c2cae 100644
+--- a/crates/xlsx/src/sheet_read.rs
++++ b/crates/xlsx/src/sheet_read.rs
+@@ -613,6 +613,10 @@ fn read_formula_text(cx: &mut Ctx<'_>, st: &mut RowState, f: &El, pos: CellRef,
+                 }
+             } else {
+                 fm.array = Some(range);
++                // Its saved values are its own, as after a calculation.
++                if !range.is_single() && range.width() as u64 * range.height() as u64 <= 1 << 20 {
++                    st.spills.push((pos, range));
++                }
+             }
+             Some(fm)
+         }
