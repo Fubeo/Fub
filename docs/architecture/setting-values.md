@@ -112,7 +112,11 @@ li toglie dove serve testo semplice (`ui/prose.ts`): non è Markdown, e una
 frase non porta mai HTML. La scorciatoia di un comando sta nella scheda
 «Scorciatoie» anche quando il comando è spento (`shortcutCommands` in
 `ui/commands.ts`), col titolo del comando e i tasti detti come lì; solo una
-chiave `keys.*` senza nessun comando resta nella configurazione.
+chiave `keys.*` senza nessun comando resta nella configurazione. Quelle che il
+file del vault porta senza che nessuno le abbia guardate su questa macchina
+(all'apertura, con un cambio di profilo, con una rilettura del file a vault
+aperto) restano sospese finché la scheda «Scorciatoie» non riceve una risposta;
+le già guardate si ricordano per ogni profilo.
 
 ## Preferenze della cornice
 

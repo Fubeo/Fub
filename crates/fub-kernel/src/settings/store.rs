@@ -145,8 +145,31 @@ impl SettingsStore {
     ) -> Result<(), String> {
         let file = change_vault_profiles(self.storage.as_ref(), &self.vault_path, change)?;
         let values = supported_values(&file);
+        let before = self.vault_keybindings();
         self.vault.update(|| Ok::<_, String>(values))?;
+        self.suspend_arrived(&before, None);
         Ok(())
+    }
+
+    /// Sospende le scorciatoie che l'ultima rilettura del file ha portato: chi
+    /// le ha scritte lì non è chi sta davanti allo schermo (un profilo arrivato
+    /// con la cartella, una sincronizzazione a vault aperto), e nessuno le ha
+    /// ancora guardate. `before` sono gli accordi di prima; `chosen` è la
+    /// chiave che una persona sta scrivendo adesso, che vale da subito.
+    ///
+    /// Una chiave uscita dal file esce anche dall'elenco: non c'è più niente da
+    /// sospendere.
+    fn suspend_arrived(&mut self, before: &BTreeMap<String, String>, chosen: Option<&str>) {
+        let now = self.vault_keybindings();
+        self.suspended.retain(|key| now.contains_key(key));
+        for (key, chord) in now {
+            if before.get(&key) != Some(&chord) {
+                self.suspended.insert(key);
+            }
+        }
+        if let Some(key) = chosen {
+            self.suspended.remove(key);
+        }
     }
 
     pub fn active_profile(&self) -> Result<String, String> {
@@ -425,6 +448,7 @@ impl SettingsStore {
                 // sapere che ci sono (vedi [`store_vault`]).
                 let (path, storage) = (&self.vault_path, self.storage.as_ref());
                 let key = spec.key.clone();
+                let before = self.vault_keybindings();
                 self.vault
                     .update(|| store_vault(storage, path, &key, value))
                     .map_err(|and| PluginError::Internal(and.into()))?;
@@ -441,8 +465,9 @@ impl SettingsStore {
                 // scorciatoia non ha guardato le altre cinque che quel vault
                 // portava, e adottargliele tutte al primo gesto sarebbe
                 // esattamente il sì che questa voce esiste per non far dare per
-                // sbaglio.
-                self.suspended.remove(&spec.key);
+                // sbaglio. Lo stesso vale per quelle che la fusione ha appena
+                // trovato nel file: arrivano sospese.
+                self.suspend_arrived(&before, Some(&spec.key));
             }
         }
         Ok(spec.scope)

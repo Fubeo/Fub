@@ -99,7 +99,7 @@ function command(id: string): CommandEntry {
 }
 
 function vault(root: string, extra: Partial<KnownVault> = {}): KnownVault {
-  return { root, name: "", icon: null, favorite: false, last_opened: 0, keys_seen: {}, ...extra };
+  return { root, name: "", icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {}, ...extra };
 }
 
 function changeLanguage(next: string): void {
