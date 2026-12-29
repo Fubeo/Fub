@@ -925,6 +925,24 @@ describe("document-window protocol", () => {
     expect(opened.request.profile).toBe("plain-text");
   });
 
+  it("una finestra chiesta su un punto lo riceve una volta, dopo il testo", async () => {
+    const doc = `${number}-punto.md`;
+    const opened = await attachRemoteSurface(doc, state.vaultRoot, PLAIN, 7);
+    handles.push(opened.handle);
+    const seen: string[] = [];
+    let text = "";
+    const child = () => attachChildBridge(opened.request, (next) => { text = next; seen.push("testo"); }, () => text,
+      observeState, undefined, (at) => seen.push(`punto ${at}`));
+    const first = child();
+    await settle();
+    expect(seen).toEqual(["testo", "punto 7"]);
+    // Ricaricata, la finestra non torna da sola al punto di partenza.
+    first.dispose();
+    children.push(child());
+    await settle();
+    expect(seen).toEqual(["testo", "punto 7", "testo"]);
+  });
+
   it("manda il tema montato al saluto e a ogni cambio, e riporta i link cliccati", async () => {
     document.documentElement.dataset.theme = "dark";
     document.documentElement.dataset.contrast = "normal";

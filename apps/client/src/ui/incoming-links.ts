@@ -62,6 +62,8 @@ export type OpenPlace = "here" | "row" | "col" | "window";
 export interface IncomingPorts {
   confirm(message: string, opts: ConfirmOptions): Promise<boolean>;
   notify(message: string, level: "info" | "guasto"): void;
+  /// La radice del vault aperto adesso; vuota se non ce n'è uno.
+  currentVault(): string;
   /// Apre il vault; `false` se non è diventato quello corrente.
   openVault(root: string): Promise<boolean>;
   /// Apre la nota al punto chiesto; `false` se non c'è.
@@ -150,7 +152,16 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
     if (!life.closed) ports.notify(message, level);
   };
 
-  async function handle(link: IncomingLink): Promise<void> {
+  /// Il vault del collegamento è quello aperto adesso? `current` lo dice
+  /// l'host per quando la coda è stata presa: un collegamento prima di questo,
+  /// o l'utente davanti a una domanda, può averne aperto un altro da allora, e
+  /// in quel caso si confronta la radice.
+  function isOpen(vault: { root: string | null; current: boolean }, takenIn: string): boolean {
+    const now = ports.currentVault();
+    return now === takenIn ? vault.current : now !== "" && now === vault.root;
+  }
+
+  async function handle(link: IncomingLink, takenIn: string): Promise<void> {
     if (link.error !== undefined || !link.action) {
       say(t("incoming.invalid", { why: link.error ?? link.raw }), "guasto");
       return;
@@ -160,7 +171,7 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
       return;
     }
     const vault = link.vault;
-    if (vault && !vault.current) {
+    if (vault && !isOpen(vault, takenIn)) {
       if (!vault.root) {
         say(t("incoming.unknown_vault", { vault: vault.asked }), "guasto");
         return;
@@ -214,12 +225,13 @@ export function mountIncomingLinks(life: Lifetime, ports: IncomingPorts): void {
   async function drain(): Promise<void> {
     do {
       again = false;
+      const takenIn = ports.currentVault();
       const pending = await take();
       if (pending.refused > 0) say(t("incoming.refused", { count: pending.refused }), "guasto");
       for (const link of pending.actions) {
         if (life.closed) return;
         try {
-          await handle(link);
+          await handle(link, takenIn);
         } catch (error) {
           say(t("incoming.failed", { reason: errorText(error) }), "guasto");
         }

@@ -306,6 +306,8 @@ export function bootDocumentWindow(series: SeriesFallback): void {
       mountMirroredTheme(theme);
       editor.setTheme(theme.light === "light" ? "light" : "dark");
     },
+    // Aperta su un titolo o un blocco: ci arriva, come la finestra principale.
+    (at) => editor.revealByteOffset(at),
   );
   // La finestra documento vive quanto la pagina: il suo proprietario è questo
   // `Lifetime`, chiuso dallo stesso `pagehide` che smonta tutto il resto.
