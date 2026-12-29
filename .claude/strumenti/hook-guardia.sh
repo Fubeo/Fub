@@ -47,12 +47,29 @@ if ! grep -q 'FUB_A_MANO=1' <<<"$c"; then
     exit 2
   fi
 fi
-grep -qE 'git( +-C +[^ ]+)? +commit|gh +(pr|issue) +(create|edit|comment|review)|gh +api' <<<"$c" || exit 0
+grep -qE 'git( +-[cC] +[^ ]+)* +commit|gh +(pr|issue) +(create|edit|comment|review)|gh +api' <<<"$c" || exit 0
 testo=$c
+# Il percorso può stare fra virgolette, cominciare con ~ o con una variabile
+# scritta nello stesso comando. Uno che non si risolve non si può leggere.
 while read -r f; do
-  f=${f#*=@}
-  [ -f "$f" ] && testo+=$'\n'"$(head -c 200000 "$f")"
-done < <(grep -oE '(-F|--body-file|--file)[= ]+[^ ;&|"'\'']+' <<<"$c" | sed -E 's/^(-F|--body-file|--file)[= ]+//')
+  f=${f//[\"\']/}
+  campo= giri=0
+  if [[ $f == *=@* ]]; then campo=1 f=${f#*=@}; fi
+  # Due variabili che si nominano a vicenda non finirebbero mai.
+  while ((giri++ < 20)) && [[ $f =~ \$\{?([A-Za-z_][A-Za-z0-9_]*)\}? ]]; do
+    v=${BASH_REMATCH[1]} intero=${BASH_REMATCH[0]}
+    if [ "$v" = HOME ]; then valore=$HOME
+    else valore=$(grep -oE "(^|[[:space:];&|(])$v=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)" <<<"$c" | tail -1 | sed -E "s/^[^=]*=//; s/[\"']//g"); fi
+    [ -n "$valore" ] && [[ $valore != *"$v"* ]] || break
+    f=${f/"$intero"/"$valore"}
+  done
+  f=${f/#\~\//$HOME/}
+  if [ -f "$f" ]; then testo+=$'\n'"$(head -c 200000 "$f")"
+  elif [[ $f == *\$* ]] && { [ -n "$campo" ] || ! grep -q 'gh  *api' <<<"$c"; }; then
+    echo "Il file del corpo ($f) non si può leggere prima di spedirlo: scrivi il percorso intero nel comando." >&2
+    exit 2
+  fi
+done < <(grep -oE '(-F|--body-file|--file)[= ]+([^ ;&|"'\'']|"[^"]*"|'\''[^'\'']*'\'')+' <<<"$c" | sed -E 's/^(-F|--body-file|--file)[= ]+//')
 if grep -qiE 'co-authored-by|claude-session|generated with \[?claude code|claude\.ai/code/session' <<<"$testo"; then
   echo "Firma o trailer di agente in un commit, una PR, un'issue o un commento: vietati (AGENTS.md). Toglili dal messaggio o dal file del corpo." >&2
   exit 2

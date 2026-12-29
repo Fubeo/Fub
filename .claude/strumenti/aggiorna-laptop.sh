@@ -66,10 +66,11 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
         noti=$(ssh-keygen -F "$cl_host" 2>/dev/null | grep -v '^#')
         [ -n "$noti" ] || { echo "la chiave del cluster ($cl_host) non è in known_hosts di questa macchina" >&2; exit 1; }
       fi
+      chiave=$(mktemp) || exit 1
       "${L[@]}" 'mkdir -p ~/.local/bin ~/.config/fub-aggiorna ~/.ssh && chmod 700 ~/.ssh &&
         { [ -f ~/.ssh/id_fub_aggiorna ] || ssh-keygen -q -t ed25519 -N "" -C fub-aggiorna-laptop -f ~/.ssh/id_fub_aggiorna; } &&
-        cat ~/.ssh/id_fub_aggiorna.pub' > "${TMPDIR:-/tmp}/.fub-laptop.pub" || { echo "portatile $FUB_LAPTOP non raggiungibile" >&2; exit 1; }
-      pub=$(command cat "${TMPDIR:-/tmp}/.fub-laptop.pub"); rm -f "${TMPDIR:-/tmp}/.fub-laptop.pub"
+        cat ~/.ssh/id_fub_aggiorna.pub' > "$chiave" || { rm -f "$chiave"; echo "portatile $FUB_LAPTOP non raggiungibile" >&2; exit 1; }
+      pub=$(command cat "$chiave"); rm -f "$chiave"
       [[ $pub =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+\ fub-aggiorna-laptop$ ]] || { echo "chiave del portatile inattesa: $pub" >&2; exit 1; }
       corpo=$(cut -d' ' -f2 <<<"$pub")
       # Sul cluster: lo script che serve, poi la chiave con il comando forzato

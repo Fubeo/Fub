@@ -72,6 +72,7 @@ export const LIMITI = {
   voci: 10000,
   foto: 6000,
   png: 5 * 1024 * 1024,
+  scompattate: 600 * 1024 * 1024,
   lato: 8192,
 };
 
@@ -303,10 +304,11 @@ export function classifica(zips, baselineRamo, baselineMain) {
   const attuali = new Map();
   const differenze = new Set();
   const ignorate = [];
+  const conto = { byte: 0 };
   // Un artefatto per luce: ognuno si legge da sé (una differenza vuole la sua
   // foto nello stesso artefatto), e una foto in due artefatti si rifiuta.
   for (const zip of Array.isArray(zips) ? zips : [zips]) {
-    const suoi = leggiArtefatto(zip, ignorate);
+    const suoi = leggiArtefatto(zip, ignorate, conto);
     for (const nome of suoi.attuali.keys()) {
       if (attuali.has(nome)) throw new Error(`attuale/${nome} in due artefatti`);
     }
@@ -317,8 +319,8 @@ export function classifica(zips, baselineRamo, baselineMain) {
   return confronta(attuali, differenze, ignorate, baselineRamo, baselineMain);
 }
 
-/** Le foto di un artefatto: `attuale/` e `differenze/`, convalidate. */
-function leggiArtefatto(zip, ignorate) {
+/** Le foto di un artefatto: `attuale/` e `differenze/`, convalidate. `conto` tiene il peso scompattato di tutti. */
+function leggiArtefatto(zip, ignorate, conto) {
   const voci = vociZip(zip);
   const attuali = new Map();
   const differenze = new Set();
@@ -334,6 +336,8 @@ function leggiArtefatto(zip, ignorate) {
     }
     if (resto.length !== 1 || !NOME_FOTO.test(resto[0])) throw new Error(`nome di foto non valido: ${voce.nome}`);
     const nome = resto[0];
+    conto.byte += voce.byte;
+    if (conto.byte > LIMITI.scompattate) throw new Error(`le foto scompattate pesano più di ${LIMITI.scompattate} byte`);
     const dati = datiVoce(zip, voce, LIMITI.png);
     const misura = misuraPng(dati);
     if (!misura) throw new Error(`${voce.nome} non è un PNG`);
@@ -650,6 +654,21 @@ function selfTest() {
     prova("un PNG oltre il limite si rifiuta", () =>
       rifiuta([["attuale/x.png", Buffer.concat([png(), Buffer.alloc(LIMITI.png)])]], ramo, /più di/),
     );
+    prova("le foto insieme oltre il limite si rifiutano, anche in due artefatti", () => {
+      const intero = LIMITI.scompattate;
+      const due = [zipDi([["attuale/x.png", png()]]), zipDi([["attuale/y.png", png()]])];
+      try {
+        LIMITI.scompattate = png().length * 2;
+        classifica(due, ramo, null);
+        LIMITI.scompattate -= 1;
+        classifica(due, ramo, null);
+        return false;
+      } catch (e) {
+        return LIMITI.scompattate === png().length * 2 - 1 && /scompattate/.test(e.message);
+      } finally {
+        LIMITI.scompattate = intero;
+      }
+    });
     prova("un CRC sbagliato si rifiuta", () => {
       const zip = zipDi([["attuale/x.png", png(), { metodo: 0 }]]);
       zip[30 + "attuale/x.png".length + 30] ^= 0xff;
