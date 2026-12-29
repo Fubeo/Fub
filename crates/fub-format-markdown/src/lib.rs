@@ -24,7 +24,7 @@ use fub_abi::options::syntax;
 use fub_abi::{FormatError, FormatProvider, TextEdit};
 
 pub use render::render_body;
-pub use transfer::{MarkdownExport, MarkdownImport, IMPORT_PHRASES, TARGET_FILES, TARGET_SINGLE};
+pub use transfer::{MarkdownExport, MarkdownImport, PHRASES, TARGET_FILES, TARGET_SINGLE};
 
 /// Provider markdown (dialetto Obsidian).
 #[derive(Default)]

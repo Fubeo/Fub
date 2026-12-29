@@ -23,7 +23,10 @@ jiff = { workspace = true }
 entities = { workspace = true }
 
 [dev-dependencies]
+# Per il catalogo delle frasi dei rapporti (`tests/ts_transfer_notes.rs`).
+fub-features = { workspace = true, features = ["draw", "lavagna"] }
 fub-format-markdown = { workspace = true }
+fub-format-xlsx = { workspace = true }
 fub-sdk = { workspace = true }
 serde_json = { workspace = true }
 

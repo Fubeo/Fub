@@ -29,6 +29,7 @@ import { api } from "../host/ipc";
 import { activeJobs } from "../host/query";
 import { on, openVaultRoot, vaultArg } from "../state/store";
 import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNotice, TransferNote } from "../host/contract";
+import type { TransferNoteArg } from "../host/contract-settings";
 import { ARTIFACT_JOB, INDEX_JOB } from "../ui/shell-ids.generated";
 import { isLeftVault, onAnyEvent } from "../state/kernel";
 import { notify, registerBellJobs, registerDock, showPanel, syncBellRing } from "../ui/notify";
@@ -347,6 +348,34 @@ export function exportArtifacts(notice: KernelNotice): ExportArtifact[] | null {
  * says. */
 const NOTES_MAX = 8;
 const NOTE_CHARS = 300;
+/** The bounds of a note's phrase: a longer key or a longer list of arguments
+ * is no phrase of a catalogue. */
+const NOTE_KEY_CHARS = 200;
+const NOTE_ARGS = 32;
+const ARG_KINDS: ReadonlySet<unknown> = new Set(["text", "int", "float", "timestamp"]);
+
+function clipNote(text: string): string {
+  return text.length > NOTE_CHARS ? `${text.slice(0, NOTE_CHARS - 1)}…` : text;
+}
+
+/** The phrase of a note, a key with its arguments, when it reads as one: it is
+ * what lets the panel say the note in the language of the interface. Without
+ * it the note keeps its English `message`. */
+function notePhrase(value: unknown): TransferNote["text"] {
+  if (!value || typeof value !== "object") return undefined;
+  const { key, args = [] } = value as Record<string, unknown>;
+  if (typeof key !== "string" || key === "" || key.length > NOTE_KEY_CHARS) return undefined;
+  if (!Array.isArray(args) || args.length > NOTE_ARGS) return undefined;
+  const kept: TransferNoteArg[] = [];
+  for (const arg of args as unknown[]) {
+    const { name, value: held } = (arg ?? {}) as Record<string, unknown>;
+    if (typeof name !== "string" || !held || typeof held !== "object") return undefined;
+    const { kind, value: said } = held as Record<string, unknown>;
+    if (!ARG_KINDS.has(kind) || (typeof said !== "string" && typeof said !== "number")) return undefined;
+    kept.push({ name, value: { kind: kind as TransferNoteArg["value"]["kind"], value: said } });
+  }
+  return { key, args: kept };
+}
 
 /** The notes of an export report that read as notes, bounded: what the export
  * wants the user to know about the files (a size reduced to the limits, a
@@ -358,14 +387,16 @@ export function exportNotes(notice: KernelNotice): TransferNote[] {
   for (const note of log as unknown[]) {
     if (notes.length === NOTES_MAX) break;
     if (!note || typeof note !== "object") continue;
-    const { level, message, entry } = note as Record<string, unknown>;
+    const { level, message, entry, text: said } = note as Record<string, unknown>;
     if ((level !== "info" && level !== "warning" && level !== "error") || typeof message !== "string") continue;
     const text = message.trim();
     if (text === "") continue;
+    const phrase = notePhrase(said);
     notes.push({
       level,
-      message: text.length > NOTE_CHARS ? `${text.slice(0, NOTE_CHARS - 1)}…` : text,
+      message: clipNote(text),
       entry: typeof entry === "string" ? entry : null,
+      ...(phrase ? { text: phrase } : {}),
     });
   }
   return notes;
@@ -840,7 +871,7 @@ function redraw(): void {
     for (const note of report.notes) {
       const item = document.createElement("li");
       item.className = note.level === "info" ? "muted" : "activity-row";
-      const message = transferNoteText(note);
+      const message = clipNote(transferNoteText(note));
       item.textContent = note.level === "info" ? message : t(`activity.note.${note.level}`, { message });
       list.append(item);
     }

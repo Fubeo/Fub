@@ -29,7 +29,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
 use fub_abi::error::PluginError;
-use fub_abi::transfer::{ArtifactSink, ExportReport, TransferNote};
+use fub_abi::text::Arg;
+use fub_abi::transfer::{ArtifactSink, ExportReport};
 use fub_scene::connectors::{Anchor, ConnectorEnd, ConnectorKind};
 use fub_scene::export::{Scope, Source};
 use fub_scene::{ConnectorFacts, Item, Role};
@@ -47,7 +48,8 @@ use ids::Names;
 use losses::Losses;
 use pictures::Wanted;
 
-use super::{data_uri, not_utf8, unreadable, Drawing, File, Outcome, Page, CHUNK};
+use super::phrases::{not_utf8, unreadable, Reason};
+use super::{data_uri, Drawing, File, Outcome, Page, CHUNK};
 
 /// Il namespace degli attributi di FubDraw.
 const FUB_NS: &str = "https://fubeo.github.io/ns/scene/1";
@@ -857,7 +859,7 @@ fn read_page(
     page: &Page<'_>,
     target: Target,
     losses: &mut Losses,
-) -> Result<Read, String> {
+) -> Result<Read, Reason> {
     let text = std::str::from_utf8(&page.text).map_err(|_| not_utf8())?;
     let unique = ids::unique(text, &parse(text)?);
     let (scene, text, names) = match &unique {
@@ -871,10 +873,8 @@ fn read_page(
             counts.strokes + counts.shapes + counts.texts + counts.images > 0
         })
     {
-        return Err(format!(
-            "the drawing is too large to become {} shapes",
-            target.name()
-        ));
+        let args = vec![Arg::text("target", target.name())];
+        return Err(Reason::new("shapes", args));
     }
     let tree = drawing.tree(text.as_bytes())?;
     let xml = parse(text)?;
@@ -1953,7 +1953,7 @@ pub(super) fn write(
             let value = excalidraw(&reads[0], &mut losses);
             let bytes = match serde_json::to_vec_pretty(&value) {
                 Ok(bytes) => bytes,
-                Err(error) => return Ok(Outcome::Failed(error.to_string())),
+                Err(error) => return Ok(Outcome::Failed(error.to_string().into())),
             };
             (bytes, "application/vnd.excalidraw+json")
         }
@@ -1972,10 +1972,8 @@ pub(super) fn write(
         }
     };
     if bytes.len() > drawing.room {
-        return Ok(Outcome::Failed(format!(
-            "the {} file would be larger than the export can hold",
-            target.name()
-        )));
+        let args = vec![Arg::text("target", target.name())];
+        return Ok(Outcome::Failed(Reason::new("file", args)));
     }
     let handle = out.open_artifact(&file.path, media_type)?;
     for piece in bytes.chunks(CHUNK) {
@@ -1983,11 +1981,8 @@ pub(super) fn write(
     }
     report.artifacts.push(out.close_artifact(handle)?);
     drawing.room = drawing.room.saturating_sub(bytes.len());
-    let about = file.about();
-    for note in losses.notes(target) {
-        report
-            .log
-            .push(TransferNote::warning(format!("{about}{note}")).about(drawing.doc.to_string()));
+    for note in losses.notes(target, &file.about()) {
+        report.log.push(note.about(drawing.doc.to_string()));
     }
     Ok(Outcome::Done)
 }

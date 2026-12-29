@@ -91,8 +91,12 @@ Ogni tappa della finestra è un lavoro del centro attività col nome della
 sorgente; dalla palette il lavoro si chiama «Importazione o esportazione». Gli errori
 degli importer e gli avvisi del rapporto arrivano nella lingua dell'interfaccia
 come chiavi con argomenti e ripiego inglese (`TransferNote::text` e `message`).
-Le frasi stanno in `crates/fub-importers/src/notes.rs`, nei singoli importer e
-in `crates/fub-format-markdown`, e la finestra le compone con
+Lo stesso vale per gli avvisi degli export di note, fogli, disegni e annotazioni
+dei PDF, che si leggono nel centro attività; quelli dei documenti Word e ODT
+restano in inglese, e così i dettagli tecnici dentro una frase. Le frasi stanno
+accanto a chi le dice (`crates/fub-importers/src/notes.rs` e i singoli importer,
+`crates/fub-format-markdown`, `crates/fub-format-xlsx/src/export/phrases.rs`,
+`crates/fub-features/src/draw/phrases.rs`), e il client le compone con
 `apps/client/src/ui/transfer-notes.generated.json` (ripiego inglese se una
 chiave manca).
 
