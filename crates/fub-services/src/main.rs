@@ -588,7 +588,7 @@ fn handle_static(
         data_dir,
         site_id,
         req_host,
-        &content_type,
+        content_type,
         &bytes,
     ) {
         fub_services::site_isolation::ServeDecision::DenyOrigin => {
