@@ -605,6 +605,25 @@ fn only_the_outline_follows_the_selection() {
     assert_eq!(follows(FOOTNOTES_VIEW), vec![ContextKind::Document]);
 }
 
+/// `[testo[^1]](url)`: il richiamo sta nell'etichetta del link, e la sua
+/// definizione non è orfana.
+#[test]
+fn a_reference_inside_a_link_label_is_counted() {
+    let host = seeded_markdown("Vedi [testo[^1]](https://example.com).\n\n[^1]: nota\n");
+    let model = host.read_model(&DocId::new("nota.md")).unwrap();
+    let kinds: Vec<_> = footnotes_of(&model.body)
+        .into_iter()
+        .map(|o| o.kind)
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            FootnoteKind::Reference("1".into()),
+            FootnoteKind::Definition("1".into())
+        ]
+    );
+}
+
 #[test]
 fn footnotes_view_reveals_utf8_byte_spans_and_groups_orphans() {
     let source = "# Été\nSee[^used] [^missing] and ^[emoji 🎯].\n\n[^used]: text\n[^alone]: text\n\n```\n[^code]\n```\n";
