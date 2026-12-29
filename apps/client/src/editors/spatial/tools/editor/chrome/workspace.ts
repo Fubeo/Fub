@@ -278,6 +278,7 @@ export function installWorkspace(ctx: EditorContext): void {
               selezione: () => ctx.selection,
               strumento: (id) => ctx.sceltaMotore(id),
               seleziona: (ids) => ctx.select(ids, true),
+              tornaAScegliere: () => void ctx.backToSelect(),
               inFila: (lavoro, tarda) => ctx.inFila(lavoro, tarda),
               anteprima: (anteprima) =>
                 ctx.showShape(
