@@ -59,6 +59,9 @@ const NOT_IN_VAULT: &str = "transfer.export_html.not_in_vault";
 const IMAGE_TOO_BIG: &str = "transfer.export_html.image_too_big";
 /// Una nota incorporata oltre il quarto livello: `{name}` è il suo nome.
 const EMBED_TOO_DEEP: &str = "transfer.export_html.embed_too_deep";
+/// Un brano di una nota incorporata, in un file con i commenti: `{name}` è la
+/// nota, e i suoi commenti non entrano.
+const EMBED_COMMENTS: &str = "transfer.export_html.embed_comments";
 /// Una nota che si incorpora in un giro: `{name}` è il suo nome.
 const EMBED_CYCLE: &str = "transfer.export_html.embed_cycle";
 
@@ -94,6 +97,11 @@ pub(crate) const PHRASES: &[notes::Phrase] = &[
         EMBED_CYCLE,
         "«{name}» si incorpora in un giro: la seconda volta resta il suo nome",
         "`{name}` embeds itself in a loop: the second time its name stays",
+    ),
+    (
+        EMBED_COMMENTS,
+        "«{name}» è incorporata in parte: gli eventuali commenti di quel brano non entrano nel file",
+        "`{name}` is embedded in part: any comments of that passage are not in the file",
     ),
 ];
 
@@ -191,7 +199,7 @@ impl ExportProvider for HtmlExport {
                     continue;
                 }
             };
-            let page = page(host, doc, rendered, with_comments, &mut report);
+            let page = page(host, doc, rendered, with_comments, out.room(), &mut report);
             let h = out.open_artifact(&name, "text/html")?;
             out.write_artifact(h, page.as_bytes())?;
             report.artifacts.push(out.close_artifact(h)?);
@@ -210,32 +218,60 @@ impl ExportProvider for HtmlExport {
     }
 }
 
-/// La pagina intera di `doc`, e nel rapporto ciò che non vi è entrato.
+/// La pagina intera di `doc`, e nel rapporto ciò che non vi è entrato. Con un
+/// tetto (`room`), se la pagina non vi sta le immagini si ricontano con meno
+/// spazio: il testo della nota esce lo stesso.
 fn page(
     host: &dyn ReadApi,
     doc: &DocId,
     rendered: RenderedDocument,
     with_comments: bool,
+    room: Option<usize>,
     report: &mut ExportReport,
 ) -> String {
+    let mut budget = room.unwrap_or(usize::MAX);
+    loop {
+        let (page, embedded, lost) = page_within(host, doc, &rendered, with_comments, budget);
+        let excess = page.len().saturating_sub(room.unwrap_or(usize::MAX));
+        if excess == 0 || embedded == 0 {
+            lost.into_notes(doc, report);
+            return page;
+        }
+        // Meno di quanto è entrato stavolta: il giro finisce.
+        budget = embedded.saturating_sub(excess);
+    }
+}
+
+/// La pagina con al più `budget` byte di immagini, quanti ne ha usati e ciò
+/// che non vi è entrato.
+fn page_within(
+    host: &dyn ReadApi,
+    doc: &DocId,
+    rendered: &RenderedDocument,
+    with_comments: bool,
+    budget: usize,
+) -> (String, usize, Lost) {
     let mut inliner = Inliner {
         host,
+        with_comments,
+        budget,
+        embedded: 0,
         images: 0,
         lost: Lost::default(),
         visited: BTreeSet::from([doc.clone()]),
     };
-    inliner.parts(&rendered);
+    inliner.parts(rendered);
     let body = inliner.inline(&rendered.html, doc, 0);
     let body = comment_notes(&body, with_comments);
-    inliner.lost.into_notes(doc, report);
     let title = fub_abi::html::escape(file_stem(doc));
-    format!(
+    let page = format!(
         "<!doctype html>\n<html><head><meta charset=\"utf-8\">\
 <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
 <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">\
 <meta name=\"generator\" content=\"Fub\">\
 <title>{title}</title><style>{STYLE}</style></head>\n<body><article>\n{body}\n</article></body></html>\n"
-    )
+    );
+    (page, inliner.embedded, inliner.lost)
 }
 
 /// Ciò che non è entrato in un file, contato per specie.
@@ -248,6 +284,8 @@ struct Lost {
     too_big: BTreeSet<String>,
     too_deep: BTreeSet<String>,
     cycles: BTreeSet<String>,
+    /// Le note incorporate a brani, in un file con i commenti.
+    comments: BTreeSet<String>,
 }
 
 impl Lost {
@@ -276,6 +314,7 @@ impl Lost {
             (&self.too_big, IMAGE_TOO_BIG),
             (&self.too_deep, EMBED_TOO_DEEP),
             (&self.cycles, EMBED_CYCLE),
+            (&self.comments, EMBED_COMMENTS),
         ] {
             for name in set {
                 report.log.push(about(notes::warning(
@@ -289,6 +328,11 @@ impl Lost {
 
 struct Inliner<'a> {
     host: &'a dyn ReadApi,
+    with_comments: bool,
+    /// Quanti byte di immagini può ancora portare la pagina, nella forma in cui
+    /// vi stanno (base64), e quanti ne porta già.
+    budget: usize,
+    embedded: usize,
     images: usize,
     lost: Lost,
     /// Le note già aperte sulla strada fino a qui: incorporarne una di nuovo
@@ -369,11 +413,16 @@ impl Inliner<'_> {
                 return None;
             }
         };
-        if bytes.len() > MAX_IMAGE || self.images + bytes.len() > MAX_IMAGES {
+        let written = bytes.len().div_ceil(3) * 4;
+        if bytes.len() > MAX_IMAGE
+            || self.images + bytes.len() > MAX_IMAGES
+            || written > self.budget - self.embedded
+        {
             self.lost.too_big.insert(id.to_string());
             return None;
         }
         self.images += bytes.len();
+        self.embedded += written;
         Some(format!(
             "<img alt=\"{}\" src=\"data:{mime};base64,{}\">",
             text_of(label),
@@ -394,25 +443,45 @@ impl Inliner<'_> {
             LinkTarget::Wiki { heading, block, .. } => (heading.clone(), block.clone()),
             _ => (None, None),
         };
+        let part = heading.is_some() || block.is_some();
         // La pagina si nomina col suo id risolto: il ritaglio è di quella nota,
         // non di un'omonima che il nome scritto potrebbe trovare da un'altra
         // cartella.
-        let embed = match self.host.query_index(IndexQuery::RenderEmbed {
-            page: strip_ext(id.as_str()),
-            heading,
-            block,
-        }) {
-            Ok(IndexResult::RenderEmbed(embed)) => embed,
+        // I messaggi dei commenti li porta solo la resa di stampa, che è di una
+        // nota intera: un brano si rende per lo schermo, e i suoi mancano.
+        let query = if self.with_comments && !part {
+            IndexQuery::RenderPrint { doc: id.clone() }
+        } else {
+            IndexQuery::RenderEmbed {
+                page: strip_ext(id.as_str()),
+                heading,
+                block,
+            }
+        };
+        let content = match self.host.query_index(query) {
+            Ok(IndexResult::RenderEmbed(embed)) => embed.content,
+            Ok(IndexResult::RenderPrint(rendered)) => rendered,
             _ => {
                 self.lost.unresolved.insert(id.to_string());
                 return None;
             }
         };
-        self.parts(&embed.content);
+        if self.with_comments && part && self.has_comments(id) {
+            self.lost.comments.insert(id.to_string());
+        }
+        self.parts(&content);
         self.visited.insert(id.clone());
-        let inner = self.inline(&embed.content.html, id, depth + 1);
+        let inner = self.inline(&content.html, id, depth + 1);
         self.visited.remove(id);
         Some(format!("<div class=\"embed\">{inner}</div>"))
+    }
+
+    /// La nota ha dei commenti: lo dice la sua resa di stampa.
+    fn has_comments(&self, id: &DocId) -> bool {
+        matches!(
+            self.host.query_index(IndexQuery::RenderPrint { doc: id.clone() }),
+            Ok(IndexResult::RenderPrint(rendered)) if rendered.html.contains(COMMENT_OPEN)
+        )
     }
 }
 

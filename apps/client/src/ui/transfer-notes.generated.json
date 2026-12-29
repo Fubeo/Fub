@@ -153,6 +153,10 @@
       "it": "La risorsa «{name}» non è decodificabile ({reason}): resta solo come riferimento",
       "en": "resource `{name}` undecodable ({reason}): kept as reference only"
     },
+    "transfer.export_html.embed_comments": {
+      "it": "«{name}» è incorporata in parte: gli eventuali commenti di quel brano non entrano nel file",
+      "en": "`{name}` is embedded in part: any comments of that passage are not in the file"
+    },
     "transfer.export_html.embed_cycle": {
       "it": "«{name}» si incorpora in un giro: la seconda volta resta il suo nome",
       "en": "`{name}` embeds itself in a loop: the second time its name stays"

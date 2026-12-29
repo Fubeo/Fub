@@ -329,10 +329,11 @@ export function exportWindow(r: Pane | undefined): SurfaceExportWindow | null {
 /// export della superficie.
 type ExportChoice = { readonly kind: "pdf" } | { readonly kind: "export"; readonly item: SurfaceExport };
 
-/// L'id con cui si ricorda una voce: il target dell'export, o quello dello
-/// spazio del PDF.
+/// L'id con cui si ricorda una voce: il target dell'export con le sue opzioni
+/// (l'HTML con i commenti è lo stesso target), o quello dello spazio del PDF.
 function choiceKey(choice: ExportChoice): string {
-  return choice.kind === "pdf" ? "pdf.space" : choice.item.target;
+  if (choice.kind === "pdf") return "pdf.space";
+  return `${choice.item.target} ${JSON.stringify(choice.item.options?.() ?? {})}`;
 }
 
 /// Il formato scelto l'ultima volta da «Esporta…», in questa sessione: la

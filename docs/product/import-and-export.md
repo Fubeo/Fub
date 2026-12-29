@@ -243,7 +243,8 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   cap-std ricostruisce il percorso dall'handle per rinominare e togliere: lì
   resta una finestra stretta fino all'operazione.
 - Una cartella del vault che non c'è, o che non contiene niente che il formato
-  sappia scrivere, è un errore e non un export vuoto riuscito. Se l'export
+  sappia scrivere, è un errore e non un export vuoto riuscito, anche per il
+  documento unico Markdown. Se l'export
   fallisce a metà, la cartella creata per lui si toglie.
 - Prima di partire si salvano i documenti in coda: l'host esporta ciò che è sul
   disco.
@@ -256,7 +257,8 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   testo su più righe non sta in una cella: l'avviso lo nomina e resta in
   `source_json`. Un frontmatter che il formato non sa leggere resta nel corpo,
   intero. Una cella che comincia con `=`, `+`, `-` o `@` prende un apostrofo
-  davanti, così un foglio di calcolo non la esegue.
+  davanti, così un foglio di calcolo non la esegue. «Con il testo originale di
+  ogni nota», spenta, toglie `source_json` e il rapporto dice cosa manca.
 
 L'esito resta nella finestra: quanti file, dove, e gli avvisi dell'exporter uno
 per riga. L'export di una nota sola dal suo riquadro arriva invece al centro
@@ -265,7 +267,7 @@ attività (vedi sotto).
 ## Esportare una nota
 
 Il menu ⋯ del riquadro di una nota ha «Esporta in PDF…» e «Esporta…», che
-chiede il formato fra gli altri (l'HTML). «Esporta…» della palette
+chiede il formato fra gli altri (l'HTML, con o senza commenti). «Esporta…» della palette
 chiede il formato fra gli stessi del menu, PDF compreso: anche con un formato
 solo si sceglie, e la scelta parte dall'ultimo formato usato in questa
 sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
@@ -279,13 +281,17 @@ un file non era stato salvato un avviso dice quale.
 
 - **HTML** (`importers.html`): un file per nota, che si apre da solo in un
   browser. Il corpo è la resa di stampa della nota. Le immagini del vault
-  entrano nel file come `data:` URI (fino a 16 MiB l'una, 64 MiB per file), e
+  entrano nel file come `data:` URI (fino a 16 MiB l'una, 64 MiB per file; da
+  «Esporta…», che consegna al centro attività, il file intero sta in 32 MiB e
+  l'immagine che non vi entra resta il suo nome), e
   le note incorporate entrano con la loro resa, fino a quattro livelli e senza
   giri. Il file porta una Content-Security-Policy che non esegue script e non
   carica niente da fuori. I messaggi dei commenti
-  (`{==passo==}{>>messaggio<<}`) non entrano; con l'opzione
-  `{"comments": true}` ogni discussione diventa un rimando numerato dopo il
-  passo e una nota in fondo alla pagina.
+  (`{==passo==}{>>messaggio<<}`) non entrano; con «HTML con i commenti», o
+  l'opzione «Con i commenti» di «Esporta il vault…» (`{"comments": true}`),
+  ogni discussione diventa un rimando numerato dopo il passo e una nota in
+  fondo alla pagina, anche nelle note incorporate intere. Di un brano
+  incorporato i commenti non entrano, e il rapporto lo dice.
 - **PDF**: «PDF…» apre lo spazio [«Esporta in PDF»](pdf-export.md), con le
   pagine vere, diagrammi, formule e immagini. Il vecchio PDF di solo testo
   non c'è più: i suoi id (`importers.pdf.single`, `importers.pdf`) restano
@@ -302,7 +308,8 @@ una nota incorporata troppo in profondità o in un giro.
 ## Stampare una cartella di Excel
 
 Una cartella di Excel si stampa in PDF dal menu del riquadro («PDF
-stampato»), dalla scheda Layout di pagina della barra dei fogli o con il
+stampato»), dal menu «Comandi» della barra dei fogli (Layout di pagina →
+Stampa) o con il
 comando `xlsx.export-pdf` della palette, che sceglie anche fra tutti i fogli
 visibili e il foglio attivo del file. Come per una nota, prima si salva, e il
 PDF arriva al centro attività: è la cartella salvata, impaginata con le
