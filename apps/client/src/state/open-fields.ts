@@ -198,14 +198,18 @@ export interface WrittenText {
   readonly field: OpenField;
   readonly name: string;
   readonly text: string;
+  /// I campi che c'erano già prima della scrittura: nessuno di loro è quello
+  /// ridisegnato al posto suo.
+  readonly others: ReadonlySet<OpenField>;
 }
 
 /// Se `field` è quello che ha già scritto `text`, anche ridisegnato: lo stesso
 /// campo, uno con lo stesso nome, o uno che ha preso il posto di chi non c'è più.
-/// Un altro campo ancora aperto con lo stesso testo («sì» in due proprietà) no.
+/// Un altro campo con lo stesso testo («sì» in due proprietà), che c'era già
+/// quando il primo ha scritto, no.
 function alreadyWrote(written: ReadonlySet<WrittenText>, field: OpenField, name: string, text: string): boolean {
   return [...written].some((each) => each.text === text
-    && (each.field === field || each.name === name || !fields.has(each.field)));
+    && (each.field === field || (!each.others.has(field) && (each.name === name || !fields.has(each.field)))));
 }
 
 /// Fa scrivere i campi che tengono del testo, e dice quali non ci sono
@@ -230,14 +234,15 @@ export async function commitFields(ms = HELD_WAIT_MS, written = new Set<WrittenT
   const refused = await Promise.all(held.map(async ({ field, name, text, again }): Promise<HeldRefusal | null> => {
     if (again) return { doc: name, reason: withExit(t("document.held_again")) };
     const told = closing !== undefined && sameIn(silent, field);
-    let started: object = field;
+    const others = new Set(fields);
+    let started = markOf(field);
     try {
       const done = field.commit();
       started = markOf(field);
       if (done) await inTime(done, told ? Math.min(ms, LEAVE_WAIT_MS) : ms);
       // Ha risposto: lo stesso testo riscritto più tardi si aspetta di nuovo per intero.
       silent.delete(started);
-      if (text !== null) written.add({ field, name, text });
+      if (text !== null) written.add({ field, name, text, others });
       return null;
     } catch (error) {
       const reason = heldReason(error) || t("document.held_refused");
@@ -249,6 +254,8 @@ export async function commitFields(ms = HELD_WAIT_MS, written = new Set<WrittenT
         silent.set(started, field.text());
         return { doc: name, reason: t("document.held_leave", { reason }) };
       }
+      // Anche un rifiuto è una risposta.
+      if (!stillSilent(reason)) silent.delete(started);
       return { doc: name, reason: field.explained?.() ? reason : withExit(reason) };
     }
   }));
