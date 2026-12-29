@@ -67,7 +67,8 @@ carta**, con l'opacità degli oggetti se è una sola. Per il riempimento di un
 testo dà il livello di WCAG del testo normale e di quello grande, per il blu
 `#0072b2` sul bianco «Contrasto con la carta 5,18:1. Testo normale: AA;
 testo grande: AAA.»; per il resto dice se basta il 3:1 di una forma. La
-carta è la prima del disegno, o il bianco; la riga non c'è per nessun
+carta è quella della tavola su cui sta il centro della selezione; fuori da
+ogni tavola è la prima del disegno, o il bianco. La riga non c'è per nessun
 colore, un valore misto, una sfumatura o un motivo, e con una carta di
 colore ignoto.
 
