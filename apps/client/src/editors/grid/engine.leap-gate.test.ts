@@ -48,6 +48,8 @@ const INDIFFERENT = [
   // Ciò che si vede adesso: chi agisce poi passa da un metodo qui sopra.
   "selection", "selectionRefs", "selectedText", "selectedObject", "cutRange", "rangeCount", "activeStyle", "activeComment",
   "activeCellBox", "activeSheetId", "editMode", "editingDraft", "sheetView", "lineSize", "viewportSize", "renderedCellCount", "cellRead",
+  // Se la mano sta ancora trascinando: lo chiede il pannello prima di seguire.
+  "dragging",
   // Letture del provider sulla selezione di adesso: non cambiano niente.
   "query",
   // La cartella, il catalogo e lo stato.
