@@ -144,8 +144,9 @@ async function installListeners(): Promise<void> {
   }
 }
 
-/** Native close-requested is intercepted by the host until this drain succeeds. */
-export async function openCurrentInNewWindow(doc: string | null = activeDoc() ?? state.currentDoc): Promise<void> {
+/** Native close-requested is intercepted by the host until this drain succeeds.
+ * `at` is the byte of the note the window opens on. */
+export async function openCurrentInNewWindow(doc: string | null = activeDoc() ?? state.currentDoc, at: number | null = null): Promise<void> {
   // Una piattaforma con una finestra sola (mobile) non ne apre altre: le voci
   // non vengono offerte, e chi arriva qui lo stesso riceve la ragione.
   if (!platformSupports("multipleWindows")) {
@@ -166,7 +167,7 @@ export async function openCurrentInNewWindow(doc: string | null = activeDoc() ??
   opening++;
   try {
     await installListeners();
-    const { request, handle } = await attachRemoteSurface(doc, vault, (source) => textProfileFor(doc, source));
+    const { request, handle } = await attachRemoteSurface(doc, vault, (source) => textProfileFor(doc, source), at);
     const owner = documentSessions.get(doc);
     if (!owner || state.vaultRoot !== vault) {
       await handle.dispose();
