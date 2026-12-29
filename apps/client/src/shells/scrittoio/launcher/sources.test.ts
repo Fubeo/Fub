@@ -573,7 +573,16 @@ describe("Tutto con un testo", () => {
   it("senza risultati distingue l'indice ancora in corso", async () => {
     expect((await ask("all", "x")).note).toBe('launcher.note.all.none {"query":"x"}');
     world.indexing = "running";
-    expect((await ask("all", "x")).note).toBe("launcher.note.all.indexing");
+    expect(await ask("all", "x")).toMatchObject({ note: "launcher.note.all.indexing", partial: true });
+  });
+
+  it("con l'indice in corso le righe trovate sono dette parziali", async () => {
+    world.names = ["Idea.md"];
+    expect((await ask("all", "Idea")).partial).toBeUndefined();
+    world.indexing = "running";
+    const answer = await ask("all", "Idea");
+    expect(answer.rows.length).toBeGreaterThan(0);
+    expect(answer.partial).toBe(true);
   });
 
   it("un elenco lungo si ferma a LIST_LIMIT righe scelte, e dice quante sono", async () => {

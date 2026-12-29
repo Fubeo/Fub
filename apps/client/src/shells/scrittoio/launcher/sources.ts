@@ -99,6 +99,8 @@ export interface Listing {
   note: string | null;
   /// Quanti sono in tutto, quando se ne mostra solo una parte.
   total: number | null;
+  /// Il vault sta ancora indicizzando: la risposta è quella di finora.
+  partial?: true;
   /// Il nome della nota che si può creare: c'è solo quando la frase lo
   /// propone, e solo allora Maiusc-Invio crea.
   create?: string;
@@ -375,10 +377,15 @@ async function everything(text: string): Promise<Listing> {
   }
   // Senza righe, la frase dice perché.
   const finish = async (rows: Row[]): Promise<Listing> => {
-    if (rows.length > 0) return capped(withPlaces(rows));
+    if (rows.length > 0) {
+      // Lo stato è una rifinitura: se non risponde, le righe restano.
+      const indexing = await vaultStatus().then((status) => status.indexing === "running").catch(() => false);
+      const found = capped(withPlaces(rows));
+      return indexing ? { ...found, partial: true } : found;
+    }
     if (syntax !== null) return nothing(syntax);
     const status = await vaultStatus();
-    if (status.indexing === "running") return nothing(t("launcher.note.all.indexing"));
+    if (status.indexing === "running") return { ...nothing(t("launcher.note.all.indexing")), partial: true };
     // Il testo che può essere un nome di nota si offre da creare: è l'unico
     // caso in cui Maiusc-Invio e «Crea la nota» creano.
     const name = searchedPath(written);

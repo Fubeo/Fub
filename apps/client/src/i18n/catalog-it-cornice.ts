@@ -526,6 +526,7 @@ export const IT_CORNICE = {
 "launcher.status.one": "1 risultato",
 "launcher.status.count": "{count} risultati",
 "launcher.status.count_of": "{count} risultati di {total}",
+"launcher.status.indexing": "indicizzazione in corso",
 "launcher.failed": "Il lanciatore non è riuscito: {reason}",
 "launcher.hint.open": "apre",
 "launcher.hint.split": "a lato",

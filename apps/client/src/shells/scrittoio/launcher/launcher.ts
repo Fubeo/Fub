@@ -37,6 +37,7 @@ import { ACTION_LOOKS } from "../../../panels/format-bar";
 import { isNoteDoc } from "../../../state/note-cards";
 import { Race } from "../../../ui/race";
 import { skeleton, SKELETON_DELAY_MS } from "../../../ui/skeleton";
+import { onEvent } from "../../../state/kernel";
 import { on, state } from "../../../state/store";
 import { actionRows, createNamed, step, toSearchPanel } from "./actions";
 import { declareLauncherCommands } from "./commands";
@@ -924,7 +925,8 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
           : count === 1
             ? t("launcher.status.one")
             : t("launcher.status.count", { count });
-      if (status.textContent !== counted) status.textContent = counted;
+      const announced = answer.partial && counted ? `${counted} · ${t("launcher.status.indexing")}` : counted;
+      if (status.textContent !== announced) status.textContent = announced;
       if (!keep) rows.scrollTop = 0;
       offerCreate();
       watch();
@@ -950,12 +952,13 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     };
 
     /// Rifà la domanda dell'elenco che si vede, se mostra note (o se una ricerca
-    /// non ha trovato niente), tenendo la scelta.
+    /// non ha trovato niente, o è stata fatta a indice incompleto), tenendo la
+    /// scelta.
     const refresh = (): void => {
       outdated = false;
       if (mode !== "all" && mode !== "people") return;
       const notes = shown?.rows.some((row) => row.kind === "note" || row.kind === "person") ?? false;
-      if (!notes && (visible > 0 || input.value.trim() === "")) return;
+      if (!notes && !shown?.partial && (visible > 0 || input.value.trim() === "")) return;
       stale = true;
       refreshing = true;
       query(true);
@@ -1185,13 +1188,21 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     // righe che si vedono intanto non sono quelle della risposta nuova
     // (`stale`): Maiusc-Invio non crea. Un risultato vecchio non scrive sopra
     // il nuovo: lo tiene la gara (`race`).
-    life.add(on("documents", () => {
+    const again = (): void => {
       rereadFiles();
       // Una risposta in arrivo può essere di prima del cambio, e le azioni non si
       // rifanno sotto le mani: l'elenco si rifà appena si vede.
       if (stale || actionsOf !== null) outdated = true;
       else refresh();
-    }));
+    };
+    life.add(on("documents", again));
+    // La fine dell'indicizzazione non cambia i documenti: la dice l'indice. Si
+    // rifà solo la risposta data a metà, o una in arrivo che può esserlo.
+    for (const event of ["index_updated", "batch_ended"] as const) {
+      life.add(onEvent(event, () => {
+        if (stale || shown?.partial) again();
+      }));
+    }
 
     life.listen(toPanel, "click", () => carry());
     life.listen(toCreate, "click", () => {

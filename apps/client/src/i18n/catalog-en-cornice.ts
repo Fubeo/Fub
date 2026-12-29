@@ -514,6 +514,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "launcher.status.one": "1 result",
 "launcher.status.count": "{count} results",
 "launcher.status.count_of": "{count} results of {total}",
+"launcher.status.indexing": "still indexing",
 "launcher.failed": "The launcher failed: {reason}",
 "launcher.hint.open": "opens",
 "launcher.hint.split": "beside",
