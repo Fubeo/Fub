@@ -63,6 +63,9 @@ fn the_double_answers_the_format_by_extension_and_none_for_what_nobody_claims() 
         host.format_of(&DocId::new("LICENSE")).is_none(),
         "un nome senza estensione non ha niente da chiedere al registro"
     );
+    // Come nel kernel: un nome fatto della sola estensione non ne ha.
+    assert!(host.format_of(&DocId::new("note/.md")).is_none());
+    assert!(host.format_of(&DocId::new("dir.md/LICENSE")).is_none());
 }
 
 /// Un modello non seminato è un errore, non un modello vuoto: chi prova una
