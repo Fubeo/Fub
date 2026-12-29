@@ -8,6 +8,7 @@
 // confronto; la prova rilegge il valore dal file.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
+import { t } from "../../i18n/strings";
 import { choiceLanes } from "./data";
 import { mountBaseSurface } from "./surface";
 import { closeContextMenu } from "../../ui/menu";
@@ -145,6 +146,21 @@ const drag = (from: HTMLElement, to: HTMLElement) => {
 afterEach(() => { closeContextMenu(); document.body.replaceChildren(); });
 
 describe("la Bacheca su uno Stato", () => {
+  it("una corsia fuori dalle opzioni non prende il nome di un'opzione vuota: le due si fonderebbero", async () => {
+    const { host, files, invokeCommand, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const outside = lanes(host).find((lane) => lane.dataset.group === "Rivista")!;
+      [...outside.querySelectorAll<HTMLButtonElement>("button")].find((each) => each.textContent === "Rinomina la colonna")!.click();
+      const input = host.querySelector<HTMLInputElement>('input[aria-label="Rinomina Rivista"]')!;
+      input.value = "In attesa";
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(host.querySelector(".base-status")!.textContent).toBe(t("base.lane.taken")));
+      expect(files.get("Vecchia.md")).toBe(NOTES["Vecchia.md"]);
+      expect(invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
+    } finally { done(); }
+  });
+
   it("le corsie sono le opzioni nei tre gruppi, anche vuote, con la pastiglia e il conto; un valore fuori resta testo, segnato", async () => {
     const { host, done } = mount(NOTES);
     try {

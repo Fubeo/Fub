@@ -188,6 +188,44 @@ describe("il menu della colonna nella superficie", () => {
     } finally { done(); }
   });
 
+  it("il numero ridisegnato mentre si modifica riprende i separatori quando torna al valore", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const field = [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value === "1.200")!;
+      const label = field.getAttribute("aria-label")!;
+      field.focus();
+      field.value = "12005";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      forwardNotice({ event: { type: "document_changed", id: "Opere/Campo.md", changes: { aspects: ["frontmatter"], properties: ["stato"], tags_added: [], tags_removed: [] } }, origin: { actor: { kind: "kernel" }, batch: null } });
+      await vi.waitFor(() => expect(field.isConnected).toBe(false));
+      await settled(host);
+      const again = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      expect([again.value, document.activeElement === again]).toEqual(["12005", true]);
+      again.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      again.blur();
+      expect(again.value).toBe("1.200");
+    } finally { done(); }
+  });
+
+  it("Invio in una scheda o nell'elenco conferma, e il fuoco resta nella Base", async () => {
+    for (const type of ["cards", "list"]) {
+      const { host, invokeCommand, done } = mount([{ name: "Vista", type, keys: { order: ["stato"] } }]);
+      try {
+        await vi.waitFor(() => expect(host.querySelectorAll(".base-card input").length).toBe(2));
+        const field = host.querySelector<HTMLInputElement>(".base-card input")!;
+        field.focus();
+        field.value = "Esposta";
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("note.property.set", expect.objectContaining({ value: JSON.stringify("Esposta") })));
+        await settled(host);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(host.contains(document.activeElement)).toBe(true);
+      } finally { done(); }
+    }
+  });
+
   it("un numero battuto uguale a quello coi separatori è ciò che si è battuto, non il valore di prima", async () => {
     const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
     try {

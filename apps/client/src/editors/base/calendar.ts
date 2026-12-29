@@ -39,7 +39,24 @@ export interface CalendarState {
   readonly expanded: Set<IsoDay>;
   /// Al prossimo disegno il fuoco torna sul giorno (o sulla nota scelta, se
   /// c'è ancora lì): dopo un gesto da tastiera che ha ridisegnato il mese.
-  refocus: "day" | "note" | null;
+  /// Un comando della testa (`HEAD_FOCUS`) tiene il suo: due volte Invio su
+  /// «Mese dopo» sono due mesi, non la nota del giorno.
+  refocus: "day" | "note" | HeadFocus | null;
+}
+
+/// I comandi della testa che ridisegnano il mese, col loro posto.
+const HEAD_FOCUS = { previous: ".base-cal-prev", next: ".base-cal-next", date: ".base-cal-date select" } as const;
+type HeadFocus = keyof typeof HEAD_FOCUS;
+
+/// Le note che hanno le proprietà in testa: solo quelle si spostano di giorno.
+export const MARKDOWN_NOTE = /\.(?:md|markdown)$/i;
+
+/// Prima di un ridisegno: il fuoco `active`, che è nel calendario, torna dov'è.
+export function keepCalendarFocus(state: CalendarState, active: HTMLElement): void {
+  const note = active.closest<HTMLElement>(".base-cal-event")?.dataset.doc;
+  if (note !== undefined) state.chosen = note;
+  const head = (Object.keys(HEAD_FOCUS) as HeadFocus[]).find((each) => active.matches(HEAD_FOCUS[each]));
+  state.refocus ??= note !== undefined ? "note" : head ?? "day";
 }
 
 /// Lo stato di partenza: il mese di oggi, col fuoco su oggi.
@@ -482,6 +499,7 @@ export function renderCalendar(input: CalendarInput): HTMLElement {
     if (!input.busy) state.refocus = null;
     // Dopo che la superficie ha messo il calendario nella pagina.
     queueMicrotask(() => {
+      if (wanted !== "day" && wanted !== "note") { root.querySelector<HTMLElement>(HEAD_FOCUS[wanted])?.focus(); return; }
       const day = cells.get(state.focus);
       if (!day?.isConnected) return;
       const note = wanted === "note" && state.chosen !== null
