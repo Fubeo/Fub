@@ -271,6 +271,7 @@ export const IT_ESPLORA = {
 "explorer.folder_trash_failed": "Non riesco a mettere la cartella {folder} nel cestino: {reason}",
 "explorer.root": "radice",
 "explorer.import_failed": "L'importazione non è riuscita: {reason}",
+"explorer.import_other_vault": "Intanto si è aperto un altro vault: non è stato importato niente.",
 "explorer.imported": "Voci importate in {folder}: {count}",
 "explorer.import_skipped": "Voci non importate: {count} · {list}",
 
