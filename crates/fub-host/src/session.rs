@@ -907,6 +907,8 @@ mod command_titles_tests;
 
 #[cfg(test)]
 mod user_value_refusal_tests;
+#[cfg(test)]
+mod wall_minute_tests;
 
 #[cfg(test)]
 mod local_keys_turn_tests;

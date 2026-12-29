@@ -8,6 +8,7 @@ import {
   askPast,
   mountReminders,
   readReminderList,
+  minuteBefore,
   readRung,
   readSeen,
   rememberSeen,
@@ -37,7 +38,7 @@ function fakePort(list: ReminderList, overrides: Partial<RemindersPort> = {}) {
     open: vi.fn(),
     indexed: vi.fn(async () => true),
     notificationsOn: vi.fn(async () => true),
-    rung: vi.fn(async (): Promise<ReadonlySet<string>> => new Set<string>()),
+    rung: vi.fn(async (_vault: string): Promise<ReadonlySet<string>> => new Set<string>()),
     seen: vi.fn(async (_vault: string): Promise<ReadonlySet<string>> => new Set<string>()),
     markSeen: vi.fn(async (_vault: string, _entries: readonly ReminderEntry[]) => {}),
     showRung: vi.fn(async () => false),
@@ -118,7 +119,7 @@ describe("il dialogo dei promemoria passati", () => {
     showPastReminders({ reminders: [call, send], more: false }, port, life, NOW);
     button(rows()[0]!, "Fatto").click();
     await vi.waitFor(() => expect(rows()).toHaveLength(1));
-    expect(port.ask).toHaveBeenCalledWith("2026-11-18 10:00", expect.any(Number));
+    expect(port.ask).toHaveBeenCalledWith("2026-11-13 09:00", 1_000, "2026-11-13 08:59");
     expect(port.done).toHaveBeenCalledWith("Lavoro/Clienti.md", 12);
     button(rows()[0]!, "Fatto").click();
     await vi.waitFor(() => expect(dialog()).toBeNull());
@@ -191,6 +192,35 @@ describe("il dialogo dei promemoria passati", () => {
     await vi.waitFor(() => expect(rows()).toHaveLength(1));
     expect(port.done).not.toHaveBeenCalled();
     life.close();
+  });
+
+  it("«Fatto» cerca il compito nel suo minuto, così lo trova anche fra migliaia di promemoria passati", async () => {
+    const life = openLifetime();
+    const ask = vi.fn(async (until: string, _limit: number, after?: string) =>
+      // Dal più vecchio, un elenco lungo non arriva mai fino a lui.
+      until === send.when && after === "2026-11-17 18:29"
+        ? { reminders: [send], more: false }
+        : { reminders: [call], more: true });
+    const port = fakePort({ reminders: [], more: false }, { ask });
+    showPastReminders({ reminders: [send], more: false }, port, life, NOW);
+    button(rows()[0]!, "Fatto").click();
+    await vi.waitFor(() => expect(port.done).toHaveBeenCalledWith(send.doc, send.at));
+    life.close();
+  });
+
+  it("se l'indice non arriva fino al compito, «Fatto» lo dice e lascia la riga", async () => {
+    const life = openLifetime();
+    const port = fakePort({ reminders: [call], more: true });
+    showPastReminders({ reminders: [send], more: false }, port, life, NOW);
+    button(rows()[0]!, "Fatto").click();
+    await vi.waitFor(() => expect(rows()[0]!.querySelector<HTMLElement>(".reminders-error")!.hidden).toBe(false));
+    expect(port.done).not.toHaveBeenCalled();
+    expect(rows()).toHaveLength(1);
+    life.close();
+  });
+
+  it("il minuto prima passa la mezzanotte e l'anno", () => {
+    expect(minuteBefore("2027-01-01 00:00")).toBe("2026-12-31 23:59");
   });
 
   it("se la spunta non riesce lo dice nella riga, e si può riprovare", async () => {

@@ -615,6 +615,29 @@ impl Host {
         Ok((ws.now_unix_millis(), ws.locale()))
     }
 
+    /// Il minuto del muro di adesso, per i promemoria, e il locale del vault.
+    ///
+    /// L'ora è quella dell'orologio del computer, la stessa del dialogo dei
+    /// promemoria passati, e il fuso si chiede al sistema a ogni sguardo: lo
+    /// scarto che la shell pubblica ([`publish_locale`](Self::publish_locale))
+    /// si rinnova solo quando la finestra torna in primo piano, e dopo il
+    /// cambio dell'ora o un volo farebbe suonare all'ora di prima. Vale quello
+    /// pubblicato solo se il sistema non sa dire il suo fuso.
+    pub fn wall_minute(&self, vault: Option<&str>) -> Result<(i64, fub_abi::Locale), PluginError> {
+        self.wall_minute_in(vault, &jiff::tz::TimeZone::system())
+    }
+
+    pub(super) fn wall_minute_in(
+        &self,
+        vault: Option<&str>,
+        zone: &jiff::tz::TimeZone,
+    ) -> Result<(i64, fub_abi::Locale), PluginError> {
+        let (now, locale) = self.vault_clock(vault)?;
+        let offset = crate::wall::offset_minutes(zone, now)
+            .unwrap_or(self.system_locale.get().utc_offset_minutes);
+        Ok((fub_abi::rules::tasks::civil_minute(offset, now), locale))
+    }
+
     /// Questa scrittura riguarda una chiave che **un vault non le serve**, e
     /// vault aperti non ce ne sono?
     ///

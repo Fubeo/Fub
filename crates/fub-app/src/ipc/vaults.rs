@@ -52,7 +52,13 @@ pub(crate) async fn open_vault(
     )
     .await;
     #[cfg(not(mobile))]
-    open_vault_in_lane(app, &corsie, path).await
+    {
+        let opened = open_vault_in_lane(app.clone(), &corsie, path).await;
+        if opened.is_ok() {
+            crate::promemoria::vault_opened(&app);
+        }
+        opened
+    }
 }
 
 // Su mobile `open_vault` apre da sé: questa resta per il desktop e le prove.
