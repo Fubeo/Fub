@@ -12,7 +12,10 @@
 //! è del solo proprietario (`0700`), ogni file e sottocartella dentro di lei
 //! anche (`0600`/`0700`, corretti in migrazione quando erano più larghi), e un
 //! collegamento simbolico o una voce di un altro utente fanno fallire
-//! l'avvio: un confine che non si può garantire non si finge. Su Windows i
+//! l'avvio: un confine che non si può garantire non si finge. Il solo
+//! collegamento ammesso è quello che la pubblicazione scrive da sé, `live` di
+//! un sito verso una delle sue versioni (`bundles/<numero>`): resta dentro la
+//! cartella, e ciò che indica si controlla come il resto. Su Windows i
 //! permessi restano quelli ereditati dalla cartella che l'operatore sceglie
 //! (il profilo utente è già privato per default); il lock vale uguale.
 
@@ -101,16 +104,34 @@ fn process_uid(dir: &Path) -> Result<u32, String> {
 #[cfg(unix)]
 fn confine(dir: &Path) -> Result<(), String> {
     let uid = process_uid(dir)?;
-    confine_entry(dir, uid, true)
+    confine_entry(dir, dir, uid, true)
+}
+
+/// Se `path` è il collegamento con cui la pubblicazione dice quale versione di
+/// un sito è in linea (o la sua copia temporanea, rimasta da un'interruzione).
+#[cfg(unix)]
+fn is_live_link(root: &Path, path: &Path) -> bool {
+    let Some((site, name)) = path.parent().zip(path.file_name().and_then(|n| n.to_str())) else {
+        return false;
+    };
+    site.parent() == Some(crate::publish::site::sites_root(root).as_path())
+        && (name == "live" || name.starts_with(".live-link-"))
+        && fs::read_link(path).is_ok_and(|target| {
+            target
+                .to_str()
+                .and_then(|t| t.strip_prefix("bundles/"))
+                .is_some_and(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+        })
 }
 
 /// Stringe una voce e, se è una cartella, tutto ciò che contiene. Non segue
-/// mai un collegamento: lo rifiuta.
+/// mai un collegamento: lo rifiuta, tranne quello di [`is_live_link`].
 #[cfg(unix)]
-fn confine_entry(path: &Path, uid: u32, is_root: bool) -> Result<(), String> {
+fn confine_entry(root: &Path, path: &Path, uid: u32, is_root: bool) -> Result<(), String> {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let meta = fs::symlink_metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    if meta.file_type().is_symlink() {
+    let link = meta.file_type().is_symlink();
+    if link && !is_live_link(root, path) {
         return Err(format!(
             "data dir: {} is a symlink (refused)",
             path.display()
@@ -122,6 +143,9 @@ fn confine_entry(path: &Path, uid: u32, is_root: bool) -> Result<(), String> {
             path.display()
         ));
     }
+    if link {
+        return Ok(());
+    }
     let mode = meta.permissions().mode() & 0o7777;
     let wanted = if meta.is_dir() { 0o700 } else { mode & 0o700 };
     if mode & 0o7077 != 0 {
@@ -131,7 +155,7 @@ fn confine_entry(path: &Path, uid: u32, is_root: bool) -> Result<(), String> {
     if meta.is_dir() {
         for entry in fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))? {
             let entry = entry.map_err(|e| format!("{}: {e}", path.display()))?;
-            confine_entry(&entry.path(), uid, false)?;
+            confine_entry(root, &entry.path(), uid, false)?;
         }
     } else if is_root {
         return Err("data dir: not a directory".to_string());
@@ -205,6 +229,40 @@ mod tests {
         let _ = fs::remove_file(&linked);
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&elsewhere);
+    }
+
+    /// `live` di un sito è un collegamento che scrive la pubblicazione: ferma
+    /// l'avvio solo se porta altrove, o se è altrove lui.
+    #[cfg(unix)]
+    #[test]
+    fn only_the_live_link_of_a_site_passes_and_only_towards_its_versions() {
+        let dir = temp_dir("live");
+        let site = dir.join("sites/blog");
+        fs::create_dir_all(site.join("bundles/3")).unwrap();
+        let try_link = |target: &str, link: &Path| {
+            std::os::unix::fs::symlink(target, link).unwrap();
+            let outcome = acquire(&dir).map(drop);
+            fs::remove_file(link).unwrap();
+            outcome
+        };
+        let live = site.join("live");
+        try_link("bundles/3", &live).unwrap();
+        try_link("bundles/3", &site.join(".live-link-1")).unwrap();
+        for target in [
+            "bundles/../../..",
+            "bundles/",
+            "bundles",
+            "/tmp",
+            "../altro",
+        ] {
+            assert!(try_link(target, &live).is_err(), "{target}");
+        }
+        assert!(try_link("bundles/3", &site.join("altro")).is_err());
+        assert!(try_link("bundles/3", &dir.join("live")).is_err());
+        // Una versione che è a sua volta un collegamento non passa.
+        std::os::unix::fs::symlink("/tmp", site.join("bundles/4")).unwrap();
+        assert!(try_link("bundles/4", &live).is_err());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]

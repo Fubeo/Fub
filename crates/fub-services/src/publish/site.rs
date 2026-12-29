@@ -1074,7 +1074,7 @@ pub fn resolve_static(
     data_dir: &Path,
     site_id: &str,
     request_path: &str,
-) -> Result<(Vec<u8>, String), SiteError> {
+) -> Result<(Vec<u8>, &'static str), SiteError> {
     recover_interrupted_commit(data_dir, site_id)?;
     read_static(data_dir, site_id, request_path)
 }
@@ -1086,7 +1086,7 @@ pub fn read_static(
     data_dir: &Path,
     site_id: &str,
     request_path: &str,
-) -> Result<(Vec<u8>, String), SiteError> {
+) -> Result<(Vec<u8>, &'static str), SiteError> {
     let record = load_record(data_dir, site_id)?;
     if record.live_version.is_none() {
         return Err(SiteError::NotPublished(site_id.to_string()));
@@ -1098,7 +1098,7 @@ pub fn read_static(
     }
     let base = public_base_path(data_dir, site_id);
     if let Ok(bytes) = fs::read(base.join(clean)) {
-        return Ok((bytes, content_type(clean)));
+        return Ok((bytes, static_content_type(clean)));
     }
     // A vanished URL (permalink) follows its redirect once, to a page of the
     // live version. Never a chain: a record written before redirects were
@@ -1107,7 +1107,7 @@ pub fn read_static(
     if let Some(target) = record.redirects.get(clean) {
         if check_publish_path(target).is_ok() {
             if let Ok(bytes) = fs::read(base.join(target)) {
-                return Ok((bytes, content_type(target)));
+                return Ok((bytes, static_content_type(target)));
             }
         }
     }
@@ -1130,10 +1130,6 @@ pub fn resolve_redirect(
         from: clean.to_string(),
         to: to.clone(),
     }))
-}
-
-fn content_type(path: &str) -> String {
-    static_content_type(path).to_string()
 }
 
 // ---------------------------------------------------------------------------

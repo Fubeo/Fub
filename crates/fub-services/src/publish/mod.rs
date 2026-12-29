@@ -821,9 +821,11 @@ fn handle_static(
     };
     match site::resolve_static(&state.data_dir, &site_id, clean) {
         Err(e) => site_err(e),
-        Ok((bytes, _)) => HttpResponse {
+        // The type is that of the page served: a moved page answers with the one
+        // its redirect leads to.
+        Ok((bytes, content_type)) => HttpResponse {
             status: 200,
-            content_type: site::static_content_type(clean),
+            content_type,
             body: bytes,
         },
     }

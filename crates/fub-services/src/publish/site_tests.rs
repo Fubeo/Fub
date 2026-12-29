@@ -100,7 +100,7 @@ fn interrupted_rollback_reconciles_to_durable_pointer_without_leaking_manifest()
             .contains("<main>two</main>")
     );
     let (html, content_type) = resolve_static(&data, "blog", "index.html").unwrap();
-    match crate::site_isolation::serve_headers(&data, "blog", None, &content_type, &html) {
+    match crate::site_isolation::serve_headers(&data, "blog", None, content_type, &html) {
         crate::site_isolation::ServeDecision::Allow(headers) => {
             let policy = headers
                 .iter()
