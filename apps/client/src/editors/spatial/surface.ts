@@ -1226,13 +1226,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         ...(imagePort === undefined ? {} : { read: (path: string, limit: number) => imagePort.read(path, limit) }),
       });
       if (choice === null || life.closed) return null;
-      if (choice.memory.what === "selection" && offer.naming !== null) {
-        // Gli id sono quelli del testo di quando la finestra si è aperta.
-        if (text !== base || editor === null || !editor.perform("draw.action.export_ids", offer.naming)) {
+      if (choice.memory.what === "selection") {
+        // Il riquadro e gli id sono quelli del testo di quando la finestra si
+        // è aperta: su un altro testo ritaglierebbero il posto di prima.
+        if (text !== base || (offer.naming !== null && editor?.perform("draw.action.export_ids", offer.naming) !== true)) {
           notify(t("vector.export.changed"), "guasto");
           return null;
         }
-        editor.select(offer.scene.selection!.ids);
+        if (offer.naming !== null) editor?.select(offer.scene.selection!.ids);
       }
       void saveExportMemory(documentId, choice.memory);
       return { target: choice.target, label: () => choice.label, detail: () => "", options: () => choice.options };

@@ -435,6 +435,27 @@ describe("la finestra «Esporta»", () => {
     });
   });
 
+  it("la selezione non si esporta dal posto di prima neanche quando ogni oggetto ha già un id", async () => {
+    const mountFresh = await fresh(createFakeHost({ settings: [drawSetting("draw.workspace")] }));
+    const notices = await import("../../ui/notify");
+    notices.clearHistory();
+    const surface = mountFresh(parent);
+    const NAMED = UNNAMED.replace("<path ", '<path id="ob2c3d4e5" ');
+    expect(NAMED).not.toBe(UNNAMED);
+    surface.buffer!.setDoc(NAMED);
+    await settle();
+    key(parent, { key: "a", ctrlKey: true });
+    const answer = surface.exportWindow!.open();
+    await settle();
+    choose("La selezione (2 oggetti)");
+    surface.buffer!.setDoc(NAMED.replace('x="60"', 'x="61"'));
+    submit();
+    expect(await answer).toBeNull();
+    expect(notices.recentNotices().map(({ text }) => text)).toContain(
+      "Il disegno è cambiato mentre sceglievi che cosa esportare: riapri «Esporta…» per vederlo com’è adesso.",
+    );
+  });
+
   it("«Esporta la selezione» dell'ispettore apre la finestra già sulla selezione, per quella volta", async () => {
     let asked = 0;
     const mountFresh = await fresh(createFakeHost({ settings: [drawSetting("draw.workspace")] }));
