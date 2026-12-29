@@ -493,6 +493,9 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     /// righe che si vedono sono ancora quelle, e un Invio vale per la riga
     /// scelta, se c'è ancora, non per la prima che arriva.
     let refreshing = false;
+    /// I documenti sono cambiati mentre una risposta era in arrivo o le azioni
+    /// erano aperte: quell'elenco nasce vecchio e, quando si vede, si rifà.
+    let outdated = false;
     /// La riga a cui va l'Invio dato durante un rifacimento.
     let deferredKey: string | null = null;
     /// Vero quando chi usa Fub ha mosso la scelta (frecce, puntatore): un
@@ -586,7 +589,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
         case "note": {
           // L'icona davanti alla riga è quella del formato di un documento che
           // non è una nota, o della specie di un file (un PDF, un'immagine).
-          named(pageName(row.doc));
+          named(row.alias ?? pageName(row.doc));
           // Un nome che nell'elenco c'è due volte porta accanto la cartella
           // che lo distingue, leggibile come il nome (UX-2800).
           if (row.place) {
@@ -603,6 +606,9 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
             // cercate, al posto della cartella (che dice l'anteprima).
             meta.append(highlighted(row.snippet.text, row.snippet.highlights));
             meta.setAttribute("data-snippet", "");
+          } else if (row.alias) {
+            // Trovata per un alias: il nome a sinistra è quello, qui di chi è.
+            meta.textContent = t("switcher.alias_of", { doc: row.doc });
           } else {
             // La cartella, anche fra le recenti: il gruppo «Recenti» dice già
             // che sono recenti, e scriverlo accanto a ogni riga sarebbe un doppione.
@@ -943,6 +949,18 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       if (target !== null) choose(target, way);
     };
 
+    /// Rifà la domanda dell'elenco che si vede, se mostra note (o se una ricerca
+    /// non ha trovato niente), tenendo la scelta.
+    const refresh = (): void => {
+      outdated = false;
+      if (mode !== "all" && mode !== "people") return;
+      const notes = shown?.rows.some((row) => row.kind === "note" || row.kind === "person") ?? false;
+      if (!notes && (visible > 0 || input.value.trim() === "")) return;
+      stale = true;
+      refreshing = true;
+      query(true);
+    };
+
     const failure = (error: unknown): Shown => ({
       rows: [],
       note: t("launcher.failed", { reason: errorText(error) }),
@@ -955,6 +973,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     function query(keep = false): void {
       window.clearTimeout(askTimer);
       askTimer = undefined;
+      outdated = false;
       let answer: Listing | Promise<Listing>;
       try {
         answer = listing(mode, input.value);
@@ -976,6 +995,10 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       void race.last(async (expected) => {
         const first: Shown = await expected(coming.catch(failure));
         show(first, keep);
+        if (outdated && !life.closed && !stale) {
+          refresh();
+          return;
+        }
         if (first.more) addLater(await expected(first.more.catch(() => null)));
       });
     }
@@ -1131,8 +1154,10 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       if (actionsOf === null) return;
       actionsOf = null;
       offerPanel();
-      if (shown !== null) paint(shown);
-      else {
+      if (shown !== null) {
+        paint(shown);
+        if (outdated) refresh();
+      } else {
         stale = true;
         query();
       }
@@ -1162,12 +1187,10 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     // il nuovo: lo tiene la gara (`race`).
     life.add(on("documents", () => {
       rereadFiles();
-      if (stale || actionsOf !== null || (mode !== "all" && mode !== "people")) return;
-      const notes = shown?.rows.some((row) => row.kind === "note" || row.kind === "person") ?? false;
-      if (!notes && (visible > 0 || input.value.trim() === "")) return;
-      stale = true;
-      refreshing = true;
-      query(true);
+      // Una risposta in arrivo può essere di prima del cambio, e le azioni non si
+      // rifanno sotto le mani: l'elenco si rifà appena si vede.
+      if (stale || actionsOf !== null) outdated = true;
+      else refresh();
     }));
 
     life.listen(toPanel, "click", () => carry());

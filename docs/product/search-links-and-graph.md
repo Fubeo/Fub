@@ -25,8 +25,10 @@ instrada ogni foglia al proprietario e ricompone l'AND/OR.
 
 «Vai alla nota» cerca le note per nome e per alias, perché l'indice tiene gli
 alias del frontmatter nello stesso campo del nome. Una nota trovata soltanto per
-un alias mostra l'alias, con le parole scritte segnate, e sotto «alias di» la
-nota. `Maiusc+Invio` crea la nota col nome scritto anche se qualcosa combacia.
+un alias mostra l'alias, con le parole scritte segnate, e «alias di» con la
+nota. Sul computer la domanda la fa il [lanciatore](command-space.md), dove
+`Maiusc+Invio` crea la nota col nome scritto quando non si trova niente; sul
+telefono l'elenco «Vai alla nota», dove la crea anche se qualcosa combacia.
 
 `Ctrl+F` cerca nella nota con una sola barra: in Sorgente e in Live è quella
 dell'editor (sostituisci, maiuscole, parola intera, espressioni regolari),
