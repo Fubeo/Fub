@@ -56,7 +56,7 @@ import { existingRecentNotes } from "./recent";
 import { onEvent } from "./kernel";
 import { documentPorts } from "./document-shell-ports";
 import { drawingFonts } from "./drawing-fonts";
-import { emit, on, readState, state, writeState } from "./store";
+import { emit, on, readState, state, vaultVisit, writeState } from "./store";
 import { depositCanvasFiles, resolveCanvasPaths } from "./canvas-intake";
 import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
@@ -759,12 +759,13 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   const removed = (id: string, origin: Origin): void => {
     withdrawUnsavedQuestion(id, { kind: "removed" });
     const vault = openVaultRoot();
+    const visit = vaultVisit();
     const outcome = documentSessions.handleExternalRemoval(id);
     // Un foglio che sta ancora scrivendo si aspetta per poco: fino ad allora la
     // scheda resta, e ciò che arriva è nell'avviso e nella bozza.
     if (outcome instanceof Promise) {
       void outcome.then((late) => {
-        if (openVaultRoot() === vault) removedWith(late, id, origin, vault);
+        if (vaultVisit() === visit) removedWith(late, id, origin, vault);
       });
     } else removedWith(outcome, id, origin, vault);
   };
@@ -794,12 +795,15 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // Il lavoro di un documento è tutto nella sua bozza, che si rilegge dal disco:
   // la scheda si è già chiusa, e l'avviso dei riquadri riceve il gesto appena c'è.
   const offerFromDraft = async (id: string, outside: boolean, vault: string | undefined, shownIn: readonly string[]): Promise<void> => {
+    const visit = vaultVisit();
     const draft = await leftDraftOf(id, vault).catch((error: unknown) => {
       // Resta sul disco, e si offre alla prossima apertura del vault.
       console.error(error);
       return null;
     });
-    if (draft === null) return;
+    // Lasciato intanto quel vault, anche per riaprirlo, i riquadri non sono più quelli:
+    // la bozza la offre la prossima apertura.
+    if (draft === null || visit === null || vaultVisit() !== visit) return;
     const recreate = offerRecreateDocument({ doc: id, vault, draft }, outside ? "document.recreate_document.deleted" : "document.recreate_document.removed_here");
     for (const paneId of shownIn) {
       const notice = removedNoticeOf(paneId);

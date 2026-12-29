@@ -177,6 +177,41 @@ describe("la bozza di un documento che non c'è più", { timeout: 20_000 }, () =
     await waitFor("il documento torna", () => written(host, DOC) === `${ZIP}lavoro`);
   });
 
+  /// Le bozze non si leggono, finché non si chiama ciò che rende.
+  const unreadable = (host: FakeHost): (() => void) => {
+    const { api } = host.module;
+    const { queryIndex } = api;
+    api.queryIndex = async (query, vault) => {
+      if (query.kind === "drafts") throw new Error("bozze illeggibili");
+      return await queryIndex(query, vault);
+    };
+    return () => void (api.queryIndex = queryIndex);
+  };
+
+  it("«Butta le modifiche» con le bozze che non si leggono lo dice, e l'offerta resta", async () => {
+    const host = await leftBehind();
+    await waitFor("l'offerta compare", () => toastOffers().length === 1, FIRST_IMPORT_MS);
+    const repair = unreadable(host);
+    actions("Butta le modifiche")[0]!.click();
+    await waitFor("lo dice", () => toastText().includes("bozze illeggibili"));
+    expect(toastOffers()).toHaveLength(1);
+    repair();
+    actions("Butta le modifiche")[0]!.click();
+    await waitFor("la bozza se ne va", () => host.packages.drafts.size === 0);
+    expect(toastOffers()).toHaveLength(0);
+  });
+
+  it("col vault lasciato e le bozze che non si leggono non dice che il lavoro sta solo lì", async () => {
+    const host = await leftBehind();
+    await waitFor("l'offerta compare", () => toastOffers().length === 1, FIRST_IMPORT_MS);
+    unreadable(host);
+    const { leaveVaultVisit } = await import("./state/store");
+    leaveVaultVisit();
+    toastOffers()[0]!.click();
+    await waitFor("lo dice", () => toastText().includes("non è più aperto"));
+    expect(toastText()).toContain("Se era in bozza");
+  });
+
   it("«Butta le modifiche» chiede conferma: un no le lascia, un sì le toglie", async () => {
     const host = await leftBehind();
     await waitFor("l'offerta compare", () => toastOffers().length === 1, FIRST_IMPORT_MS);
@@ -236,5 +271,28 @@ describe("un documento cancellato da fuori con modifiche non salvate", { timeout
     paneOffers()[0]!.click();
     await waitFor("il documento torna col lavoro", () => written(host, DOC) === `${ZIP}ciao`);
     await waitFor("gli avvisi si ritirano", () => paneOffers().length + toastOffers().length === 0);
+  });
+
+  it("col vault lasciato mentre si legge la bozza non offre niente ai riquadri di adesso", async () => {
+    const host = await start({ ...VAULT, [DOC]: `${ZIP.slice(1)}ciao` });
+    host.packages.drafts.set(DOC, { base: "1", at: "0", bytes: enc(`${ZIP}lavoro`) });
+    answerDrafts(host);
+    const { documentSessions } = await import("./state/document-session");
+    const { leaveVaultVisit } = await import("./state/store");
+    vi.spyOn(documentSessions, "handleExternalRemoval").mockReturnValue({ kind: "removed", dirty: true, package: true });
+    const { api } = host.module;
+    const { queryIndex } = api;
+    let asked = false;
+    api.queryIndex = async (query, vault) => {
+      if (query.kind === "drafts") {
+        asked = true;
+        leaveVaultVisit();
+      }
+      return await queryIndex(query, vault);
+    };
+    host.removeFromOutside(DOC);
+    await waitFor("la bozza si legge", () => asked);
+    await settle(20);
+    expect(paneOffers().length + toastOffers().length).toBe(0);
   });
 });

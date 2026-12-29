@@ -74,18 +74,20 @@ export function offerRecreateDocument({ doc, vault, draft }: RemovedDocument, me
   };
   const here = (): boolean => vaultVisit() !== null && openVaultRoot() === vault;
   /// La bozza sul disco tiene ancora questo lavoro? Un file rinato e modificato
-  /// l'ha riscritta col suo.
-  const drafted = (): Promise<boolean> =>
-    unsavedDrafts(vault).then((all) => all.some((each) => each.doc === doc && each.text === draft), () => false);
+  /// l'ha riscritta col suo. `null` se le bozze non si leggono: non si sa.
+  const inDrafts = async (): Promise<boolean> =>
+    (await unsavedDrafts(vault)).some((each) => each.doc === doc && each.text === draft);
+  const drafted = (): Promise<boolean | null> => inDrafts().catch(() => null);
+  /// Rifiuta anche se le bozze non si leggono: non si dice tolta una che può esserci.
   const dropDraft = async (): Promise<void> => {
-    if (await drafted()) await api.discardDraft(doc, vault);
+    if (await inDrafts()) await api.discardDraft(doc, vault);
   };
 
   const run = async (): Promise<void> => {
     if (!here()) {
       const kept = await drafted();
       return offer("document.recreate_document.vault_closed", {
-        kept: t(kept ? "document.recreate.in_draft" : "document.recreate.only_here"),
+        kept: t(kept === null ? "document.recreate.maybe_draft" : kept ? "document.recreate.in_draft" : "document.recreate.only_here"),
       }, !kept);
     }
     let made: string;
@@ -99,7 +101,7 @@ export function offerRecreateDocument({ doc, vault, draft }: RemovedDocument, me
     settled();
     // Una bozza rimasta offrirebbe di nuovo un documento che c'è: non è una perdita.
     await dropDraft().catch((error: unknown) => console.error(error));
-    if (made !== doc) notify(t("document.recreate_document.renamed", { doc: pageName(doc), name: pageName(made) }), "info");
+    if (pageName(made) !== pageName(doc)) notify(t("document.recreate_document.renamed", { doc: pageName(doc), name: pageName(made) }), "info");
     if (!here()) return;
     try {
       await openDocument(made, { visit: vaultVisit() });
@@ -111,9 +113,9 @@ export function offerRecreateDocument({ doc, vault, draft }: RemovedDocument, me
   const once = (act: () => Promise<void>): Promise<void> => {
     if (done) return Promise.resolve();
     running ??= act()
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         if (done) console.error(error);
-        else offer("document.recreate_document.failed", { reason: errorText(error) }, true);
+        else offer("document.recreate_document.failed", { reason: errorText(error) }, !await drafted());
       })
       .finally(() => { running = null; });
     return running;

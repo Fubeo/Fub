@@ -849,10 +849,10 @@ class PackageSession<E extends PackageEngine> {
     }
   }
 
-  /// Chiusa, e il documento riaperto da un'altra sessione: ciò che finisce
-  /// adesso non è più affare suo, e la bozza sul disco può essere più nuova.
+  /// Chiusa o col file sparito, e il documento riaperto da un'altra sessione: ciò
+  /// che finisce adesso non è più affare suo, e la bozza sul disco può essere più nuova.
   #passed(): boolean {
-    return this.#closed && this.#deps.passed(this.id);
+    return this.gone && this.#deps.passed(this.id);
   }
 
   #failed(error: unknown): void {
@@ -1296,7 +1296,9 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
   /** Il prestito di `id` per un riquadro: la sessione nasce col primo. */
   acquire(id: string): PackageLease<E> {
     let session = this.#sessions.get(id);
-    if (!session || session.closed) {
+    // Col file sparito la sessione non scrive più, anche mentre si chiude ancora:
+    // un documento rinato sotto quel nome ha la sua.
+    if (!session || session.gone) {
       for (const other of this.#sessions.values()) other.forgetName(id);
       const vault = this.#deps.vault();
       const owner = {};
