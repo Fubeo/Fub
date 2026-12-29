@@ -214,7 +214,8 @@ Le formule si ricalcolano come in Excel, con il motore di GridCraft
   valore del file ed è segnata come non aggiornata, con ogni formula che la
   legge; una formula salvata senza valore che il motore non sa calcolare resta
   vuota, e l'avviso lo dice. Un comando che ricalcola tutta la cartella (una
-  riga inserita, un ordinamento) lascia quei valori come sono; se cambia una
+  riga inserita, un ordinamento) lascia quei valori come sono, con quelli
+  versati nelle altre celle, che seguono la loro formula; se cambia una
   cella che la formula legge, dopo un comando la formula dà il suo errore;
 - **con il calcolo manuale** della cartella niente si ricalcola, come in
   Excel: le formule toccate restano segnate.

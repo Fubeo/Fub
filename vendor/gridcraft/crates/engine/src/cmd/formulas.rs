@@ -315,6 +315,11 @@ fn define_name(s: &mut Session, p: &Json) -> Result<Json> {
         None => None,
     };
     edit(s, |cx| {
+        // A name that now stands for something else: what the formulas showed was the old one's.
+        let was = old.clone().unwrap_or((name.clone(), scope));
+        if cx.wb.names.iter().any(|n| n.name.eq_ignore_ascii_case(&was.0) && n.scope == was.1 && (n.formula != refers || n.scope != scope)) {
+            forget_values_of_name(&mut cx.wb, &was.0);
+        }
         if let Some((old_name, old_scope)) = &old {
             cx.wb.names.retain(|n| !(n.name.eq_ignore_ascii_case(old_name) && n.scope == *old_scope));
             if !old_name.eq_ignore_ascii_case(&name) {
@@ -374,6 +379,43 @@ fn rename_name_in_formulas(wb: &mut gridcraft_model::Workbook, old: &str, old_sc
     }
 }
 
+/// Empties the formulas that use a defined name, directly or through other names, before the name
+/// changes or goes: a full recalculation keeps the value of a formula it can't calculate, and
+/// theirs is no longer the right one.
+fn forget_values_of_name(wb: &mut gridcraft_model::Workbook, name: &str) {
+    let uses = |e: &gridcraft_formula::Expr, names: &[String]| {
+        let mut hit = false;
+        e.walk(&mut |x| {
+            if let gridcraft_formula::Expr::Name(n) | gridcraft_formula::Expr::Call(n, _) = x {
+                let bare = n.rsplit_once('!').map_or(n.as_str(), |(_, bare)| bare);
+                hit |= names.iter().any(|name| name.eq_ignore_ascii_case(bare));
+            }
+        });
+        hit
+    };
+    let mut names = vec![name.to_string()];
+    let others: Vec<(String, gridcraft_formula::Expr)> =
+        wb.names.iter().filter_map(|n| Some((n.name.clone(), gridcraft_formula::parse_name(&n.formula).ok()?))).collect();
+    loop {
+        let more: Vec<String> =
+            others.iter().filter(|(n, e)| !names.iter().any(|x| x.eq_ignore_ascii_case(n)) && uses(e, &names)).map(|(n, _)| n.clone()).collect();
+        if more.is_empty() {
+            break;
+        }
+        names.extend(more);
+    }
+    for i in 0..wb.sheets.len() {
+        let Some(sh) = wb.sheet_mut(i) else { continue };
+        let at: Vec<CellRef> =
+            sh.cells.iter().filter(|(_, x)| x.formula.as_ref().and_then(|f| f.expr()).is_some_and(|e| uses(&e, &names))).map(|(c, _)| c).collect();
+        for c in at {
+            if let Some(cell) = sh.cells.get_mut(c) {
+                cell.value = Value::Empty;
+            }
+        }
+    }
+}
+
 fn delete_name(s: &mut Session, p: &Json) -> Result<Json> {
     let name = str_param(p, "name").ok_or_else(|| bad("formulas.deleteName", "missing `name`"))?.to_string();
     let scope = match str_param(p, "scope") {
@@ -383,6 +425,7 @@ fn delete_name(s: &mut Session, p: &Json) -> Result<Json> {
     };
     edit(s, |cx| {
         let before = cx.wb.names.len();
+        forget_values_of_name(&mut cx.wb, &name);
         cx.wb.names.retain(|n| !(n.name.eq_ignore_ascii_case(&name) && scope.is_none_or(|sc| n.scope == sc)));
         if cx.wb.names.len() == before {
             return Err(bad("formulas.deleteName", "no such name"));
@@ -789,5 +832,27 @@ mod tests {
         let u = list.as_array().and_then(|l| l.iter().find(|n| n["name"] == "u")).cloned().unwrap();
         // The union parses as one, so the preview is what the union gives in a cell, not #NAME?.
         assert_eq!(u["value"], json!({"error": "#VALUE!"}));
+    }
+
+    /// A formula shows what its name is now: the value of a name that went, or that stands for
+    /// something else, isn't kept as one the engine can't calculate.
+    #[test]
+    fn a_name_that_goes_or_changes_takes_the_values_it_gave() {
+        let mut s = Session::new();
+        s.new_workbook();
+        s.execute("range.setValues", json!({"range": "A1", "values": [[3]]})).unwrap();
+        s.execute("formulas.defineName", json!({"name": "Double", "refersTo": "=LAMBDA(x,x*2)"})).unwrap();
+        s.execute("formulas.defineName", json!({"name": "Four", "refersTo": "=LAMBDA(x,Double(Double(x)))"})).unwrap();
+        for (cell, input) in [("B1", "=Double(A1)"), ("B2", "=Four(A1)")] {
+            s.execute("cell.set", json!({"cell": cell, "input": input})).unwrap();
+        }
+        let v = |s: &mut Session, a: &str| s.execute("cell.get", json!({"cell": a})).unwrap()["value"].clone();
+        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!(6.0), json!(12.0)));
+        s.execute("formulas.defineName", json!({"name": "Double", "refersTo": "=LAMBDA(x,NOSUCHFUNCTION(x))", "oldName": "Double"})).unwrap();
+        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!({"error": "#NAME?"}), json!({"error": "#NAME?"})));
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!(6.0), json!(12.0)));
+        s.execute("formulas.deleteName", json!({"name": "Double"})).unwrap();
+        assert_eq!((v(&mut s, "B1"), v(&mut s, "B2")), (json!({"error": "#NAME?"}), json!({"error": "#NAME?"})));
     }
 }
