@@ -307,6 +307,21 @@ describe("le istanze dei simboli", () => {
     expect(index.get("i")?.bounds ?? null).toBeNull();
   });
 
+  it("un simbolo misurato dove è troppo annidato si misura di nuovo dove non lo è", () => {
+    let symbols = '<symbol id="s0" overflow="visible"><rect x="0" y="0" width="10" height="10"/></symbol>';
+    for (let i = 1; i <= 64; i++) symbols += `<symbol id="s${i}" overflow="visible"><use href="#s${i - 1}"/></symbol>`;
+    const { index } = open(doc(`<defs id="fub-defs">${symbols}</defs>${LAYER}<use id="deep" href="#s64"/><use id="shallow" href="#s1"/></g>`));
+    expect(index.get("deep")?.bounds ?? null).toBeNull();
+    expect(index.get("shallow")?.bounds).toEqual(box(0, 0, 10, 10));
+    expect(index.at([5, 5], 0)?.key).toBe("shallow");
+  });
+
+  it("collegamenti nascosti in simboli annidati a coppie non moltiplicano le visite", () => {
+    let symbols = '<symbol id="s0" overflow="visible"><a id="a0" href="uno.md" display="none"><rect x="0" y="0" width="10" height="10"/></a></symbol>';
+    for (let i = 1; i <= 40; i++) symbols += `<symbol id="s${i}" overflow="visible"><use href="#s${i - 1}"/><use href="#s${i - 1}"/></symbol>`;
+    expect(open(doc(`<defs id="fub-defs">${symbols}</defs>${LAYER}<use id="i" href="#s40"/></g>`)).links()).toEqual([]);
+  });
+
   it("isolato un simbolo da un'istanza, il contenuto si sceglie dov'è in lei", () => {
     const opened = open(SYMBOLS);
     const i1 = leaf(opened, "i1");
@@ -428,6 +443,25 @@ describe("le copie delle ripetizioni", () => {
     expect(unit.hits([1.5, 0.5], 0)).toBe(false);
     expect(unit.hits([1.5, 138.5], 0)).toBe(true);
     expect(unit.hits([1.5, 137.5], 0)).toBe(false);
+  });
+
+  /// Trenta ripetizioni una dentro l'altra, ognuna con l'originale e una
+  /// copia: 2^30 volte `inner`.
+  const nested = (inner: string, attrs = ""): string => {
+    let out = inner;
+    for (let i = 1; i <= 30; i++) out = `<g id="r${i}" fub:repeat="grid 2 1 0 0"${i === 30 ? attrs : ""}>${out}<use href="#r${i - 1}"/></g>`;
+    return out;
+  };
+
+  it.each([
+    ["vuote", '<g id="r0"/>', null],
+    ["piene", '<rect id="r0" x="0" y="0" width="10" height="10"/>', box(0, 0, 10, 10)],
+  ])("ripetizioni %s, annidate a coppie, non moltiplicano le visite", (_name, inner, bounds) => {
+    const clip = '<defs id="fub-defs"><clipPath id="k" fub:role="private" clipPathUnits="objectBoundingBox"><rect x="0" y="0" width="1" height="1"/></clipPath></defs>';
+    for (const attrs of ["", ' clip-path="url(#k)"']) {
+      const { index } = open(doc(`${clip}${LAYER}${nested(inner, attrs)}</g>`));
+      expect(index.get("r30")?.bounds ?? null).toEqual(bounds);
+    }
   });
 
   it("un ritaglio con objectBoundingBox prende la scatola delle copie", () => {

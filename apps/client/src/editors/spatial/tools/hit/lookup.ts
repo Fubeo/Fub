@@ -296,20 +296,21 @@ export function symbolPath(symbol: ContainerNode): number[] {
 }
 
 /// Vero se nel contenuto di `symbol`, anche attraverso le istanze di altri
-/// simboli, c'è un collegamento; `known` ricorda i simboli già visti.
-export function hasLink(symbol: ContainerNode, known: Map<ContainerNode, boolean>): boolean {
+/// simboli, c'è un collegamento fra ciò che `shown` dice visibile; `known`
+/// ricorda i simboli già visti.
+export function hasLink(symbol: ContainerNode, known: Map<ContainerNode, boolean>, shown: (node: ElementPart) => boolean): boolean {
   const seen = known.get(symbol);
   if (seen !== undefined) return seen;
   // Un ciclo non c'è, ma un documento rotto non deve girare per sempre.
   known.set(symbol, false);
   let found = false;
   const visit = (container: ContainerNode): void => childLoop(container, (child) => {
-    if (found || child.details === null) return;
+    if (found || child.details === null || !shown(child)) return;
     if (child.details.role === "link") found = true;
     else if (child.kind === "container") visit(child);
     else if (child.details.role === "instance") {
       const target = defsChild(child, child.details.symbol!, (node) => node.kind === "container" && node.details?.role === "symbol");
-      if (target !== null && hasLink(target as ContainerNode, known)) found = true;
+      if (target !== null && hasLink(target as ContainerNode, known, shown)) found = true;
     }
   });
   visit(symbol);
