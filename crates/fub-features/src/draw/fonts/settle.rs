@@ -19,6 +19,7 @@ use write_fonts::tables::layout::{
 use write_fonts::{dump_table, NullableOffsetMarker, OffsetMarker};
 
 use super::instance::clamp_i16;
+use super::weight::copies_small;
 
 // --- il GPOS e il GSUB in un punto ------------------------------------------
 
@@ -41,6 +42,9 @@ pub(super) fn settle_gpos(
         if !readable(variations) {
             return None;
         }
+    }
+    if !copies_small(read.clone(), read.offset_data().len()) {
+        return None;
     }
     let mut gpos: Gpos = read.to_owned_table();
     if let Some(store) = store {
@@ -68,6 +72,9 @@ pub(super) fn settle_gpos(
 pub(super) fn settle_gsub(font: &FontRef, coords: &[F2Dot14]) -> Option<Vec<u8>> {
     let read = font.gsub().ok()?;
     if !readable(&read.feature_variations()?.ok()?) {
+        return None;
+    }
+    if !copies_small(read.clone(), read.offset_data().len()) {
         return None;
     }
     let mut gsub: Gsub = read.to_owned_table();
