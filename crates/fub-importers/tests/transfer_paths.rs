@@ -605,7 +605,7 @@ fn evernote_rename_links_the_note_to_the_attachment_it_actually_created() {
     let file = new_asset.as_str().rsplit('/').next().unwrap();
     let note = host.read_document(&new_note).unwrap();
     assert!(
-        note.contains(&format!("](assets/{file})")),
+        note.contains(&format!("](<assets/{file}>)")),
         "the note must link `{file}`: {note}"
     );
 }

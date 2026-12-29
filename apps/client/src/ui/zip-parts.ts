@@ -20,7 +20,7 @@ import { crc32 } from "./folder-zip";
 export interface ZipEntry {
   /// Il nome in UTF-8, come lo si riscrive nella parte.
   readonly nameBytes: Uint8Array;
-  /// Il nome per chi legge: UTF-8 se il flag lo dice, altrimenti byte per byte.
+  /// Il nome per chi legge: dal campo Unicode, come UTF-8 o in pagina codici 850.
   readonly name: string;
   readonly flags: number;
   readonly method: number;
