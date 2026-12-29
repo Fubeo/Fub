@@ -59,7 +59,8 @@ per il documento (`DocumentWindowRequest.profile`) e lo monta su un
 `TextEngine` nudo, senza completamenti dal vault né slash palette. Un documento
 la cui superficie non è di testo — tela, foglio, base, media — non vi si apre,
 e la shell lo dice. Dal bridge del documento arrivano anche il tema, come
-strati montati (`theme/loader.ts`), e tornano indietro i link e i tag cliccati
+strati montati (`theme/loader.ts`), e, una volta sola, il punto del testo su cui
+la finestra è stata chiesta (`reveal`); tornano indietro i link e i tag cliccati
 nella finestra, che la finestra principale apre.
 
 La tastiera è ordinata per contesto: il popup di completamento e le keymap

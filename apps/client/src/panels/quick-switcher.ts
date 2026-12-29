@@ -41,13 +41,13 @@
 // propone non è la query così com'è: passa da `rules/nome-cercato.ts`, perché
 // `note.create` prende un **path** e una query può contenere uno slash.
 import { notesByNameWithAliases } from "../host/query";
+import { matchedAlias } from "../shells/scrittoio/launcher/names";
 import { Race } from "../ui/race";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { searchedName } from "../rules/searched-name";
 import { pageName } from "../rules/organizer";
-import { searchKey } from "../rules/mirrored";
 import {
   forgetAll,
   existingRecentNotes,
@@ -82,19 +82,6 @@ let dispatchOpen: (doc: string, mode: SwitcherOpenMode) => Promise<void> | void 
 
 /// Ctrl/Cmd apre accanto, con Maiusc in una finestra nuova. Dove la
 /// piattaforma ha una finestra sola, Maiusc resta un'apertura accanto.
-/// L'alias per cui una nota è fra i risultati: il primo che contiene tutte le
-/// parole scritte, e solo se il nome non le contiene già. L'indice cerca nome e
-/// alias insieme, senza accenti; qui si ritrova soltanto quale dei due spiega la riga.
-export function matchedAlias(doc: string, aliases: string[], text: string): string | undefined {
-  const terms = searchKey(text).split(/\s+/).filter(Boolean);
-  const holds = (name: string) => {
-    const lower = searchKey(name);
-    return terms.every((term) => lower.includes(term));
-  };
-  if (terms.length === 0 || holds(pageName(doc))) return undefined;
-  return aliases.find(holds);
-}
-
 function openMode(e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): SwitcherOpenMode {
   if (!e.ctrlKey && !e.metaKey) return "here";
   return e.shiftKey && platformSupports("multipleWindows") ? "window" : "split";

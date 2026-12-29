@@ -501,6 +501,14 @@ export function sameTab(a: Tab, b: Tab): boolean {
   return false;
 }
 
+/// Dov'è adesso, nel riquadro `id`, la scheda che un gesto ha preso a `index`,
+/// o -1 se non c'è più. Il posto di prima vale finché ci sta ancora lei.
+export function placeOfTab(id: string, tab: Tab, index: number, l: Layout = layout): number {
+  const tabs = l.panes[id]?.tabs ?? [];
+  const here = tabs[index];
+  return here && sameTab(here, tab) ? index : tabs.findIndex((each) => sameTab(each, tab));
+}
+
 /// La superficie scelta per una linguetta, o `null` per quella del registro.
 export function tabOverride(tab: Tab | null | undefined): SurfaceOverride | null {
   return tab?.k === "doc" && tab.override ? tab.override : null;

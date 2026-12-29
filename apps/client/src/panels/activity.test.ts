@@ -8,10 +8,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IndexResult, JobProgress, JobStatus, KernelEvent, KernelNotice } from "../host/contract";
 import { openLifetime } from "../ui/lifetime";
-import { forwardNotice, onAnyEvent } from "../state/kernel";
+import { enterVault, forwardNotice, leaveVault, onAnyEvent } from "../state/kernel";
 import { apply, exportArtifacts, exportNotes, mountActivity, nameJob, noticeOf, labelOf, queuedJob, remember, showActivity, PAST_LIMIT, type JobRow, type Past } from "./activity";
 import { api } from "../host/ipc";
-import { state } from "../state/store";
+import { emit, enterVaultVisit, state } from "../state/store";
 import samples from "../__fixtures__/mirror-samples.json";
 import { ARTIFACT_JOB } from "../ui/shell-ids.generated";
 import { clearHistory, recentNotices } from "../ui/notify";
@@ -921,6 +921,61 @@ describe("riconciliazione e cambio vault del centro attività", () => {
 
       forwardNotice(notice({ type: "vault_closed", root: "/B" }));
       expect(activeLabels()).toEqual([]);
+    } finally {
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("passando ad altro vault, la chiusura di quello lasciato non svuota i lavori del nuovo, e l'elenco è il suo", async () => {
+    document.body.innerHTML = PANEL;
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "/A";
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(async () =>
+      jobsResult(state.vaultRoot === "/A" ? [job("9", "export.a")] : [job("1", "index.b")]));
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      await flush();
+      expect(activeLabels()).toEqual(["export.a"]);
+      // L'ordine vero di un cambio: B si apre, parte il suo indice, la finestra
+      // lascia A, A si chiude, e solo allora la finestra è in B.
+      enterVault("/B");
+      forwardNotice(notice({ type: "vault_opened", root: "/B" }));
+      forwardNotice(notice({ type: "job_started", id: "1", job: "index.b" }));
+      leaveVault("/A");
+      forwardNotice(notice({ type: "vault_closed", root: "/A" }));
+      expect(activeLabels()).toContain("index.b");
+      await flush();
+      enterVaultVisit("/B");
+      emit("vault", "/B");
+      await flush();
+      expect(activeLabels()).toEqual(["index.b"]);
+    } finally {
+      enterVault("/A");
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("entrando in un vault di cui non si è ancora saputa l'apertura, l'elenco lo chiede solo l'annuncio", async () => {
+    document.body.innerHTML = PANEL;
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "";
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(async () => jobsResult([job("1", "index.b")]));
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      enterVaultVisit("/B");
+      emit("vault", "/B");
+      await flush();
+      expect(query).not.toHaveBeenCalled();
+      forwardNotice(notice({ type: "vault_opened", root: "/B" }));
+      await flush();
+      expect(query).toHaveBeenCalledTimes(1);
     } finally {
       state.vaultRoot = previousVault;
       lifetime.close();

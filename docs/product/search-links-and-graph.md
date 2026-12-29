@@ -25,8 +25,10 @@ instrada ogni foglia al proprietario e ricompone l'AND/OR.
 
 «Vai alla nota» cerca le note per nome e per alias, perché l'indice tiene gli
 alias del frontmatter nello stesso campo del nome. Una nota trovata soltanto per
-un alias mostra l'alias, con le parole scritte segnate, e sotto «alias di» la
-nota. `Maiusc+Invio` crea la nota col nome scritto anche se qualcosa combacia.
+un alias mostra l'alias, con le parole scritte segnate, e «alias di» con la
+nota. Sul computer la domanda la fa il [lanciatore](command-space.md), dove
+`Maiusc+Invio` crea la nota col nome scritto quando non si trova niente; sul
+telefono l'elenco «Vai alla nota», dove la crea anche se qualcosa combacia.
 
 `Ctrl+F` cerca nella nota con una sola barra: in Sorgente e in Live è quella
 dell'editor (sostituisci, maiuscole, parola intera, espressioni regolari),
@@ -94,9 +96,18 @@ portano l'icona della nota e si trascinano come lei, ma fuori dall'app non
 portano il file. Così anche un wikilink in Lettura, quando la nota esiste; in
 Live il collegamento è testo e trascinarlo sposta il testo.
 
+`Invio` nella casella apre il primo risultato del testo scritto: se la risposta
+non è ancora arrivata la aspetta, e con una domanda a metà non apre niente.
+«Mostra altri» fa la stessa domanda, con le stesse opzioni. Una ricerca salvata
+con l'espressione regolare accesa si salva fra barre (`/modello/`); un tag
+premuto o una ricerca salvata spengono l'opzione, perché sono già scritti nella
+sintassi della barra. «Applica» di «Sostituisci» vale per il vault in cui si è
+letta l'anteprima.
+
 Un nome seguito da `:` che non è un operatore resta testo, così un orario o un
 URL non producono un errore. Un errore di sintassi porta la specie e la
-colonna, e la barra lo mostra al posto dei risultati. Un gruppo negato non è
+colonna, e la barra lo dice sopra i risultati di prima, che restano finché la
+domanda non è completa. Un gruppo negato non è
 ammesso, e un'espressione che dopo la distribuzione supera 32 alternative viene
 rifiutata, come una che annida più di 32 gruppi uno dentro l'altro.
 
@@ -151,26 +162,25 @@ segue il file. Il kernel ricorda questi testi in memoria
 qualcuno la scrive o la toglie, o dopo la chiusura del vault, annullare porta al
 file giusto con il testo canonico.
 
-Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei
-due versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o un alias, parola intera in prosa: non in un
-link, in un indirizzo scritto nudo (`https://…`, `www.…`, una mail), nel codice,
-in un tag, in una formula, in un commento (`%%…%%`), nell'id di un blocco
-(`^riunione`), nel frontmatter o subito dopo una `[`, una `\` o un `!`; disegni, fogli e documenti non ne
-offrono, e la sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più
-di 32 nomi fra il suo e gli alias, si salta da sola e le altre restano; della
-nota aperta si cercano i primi 32, il suo compreso, e se è lei a passare i
-256 KiB la sezione delle uscenti dice che è troppo lunga. La converte
-`mention.link`: rilegge la nota alla revisione e allo span dichiarati, rifiuta
-se il testo è cambiato o non è più una menzione, e si annulla in un passo con
-«Annulla l'ultima operazione». Il riferimento scritto è il più corto che la
-risoluzione manda davvero alla nota (nome, con estensione, percorso senza o con
-estensione); un alias resta testo del link (`[[Rossi|Mario]]`, e
-`[[Rossi\|Mario]]` in una cella di tabella, che resta una).
-Il pannello tag mostra gerarchia piatta o ad albero, ordinamento per nome o
-conteggio e selezione multipla per esemplare; click e selezione lanciano
-tramite RunSearch la stessa ricerca che si scriverebbe nella barra
-(`tag:nome`, sotto-tag compresi). Pannelli collegati e backlink
-nel documento sono opzioni di presentazione degli stessi dati, non indici
+Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei due
+versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o
+un alias, parola intera in prosa: non in un link, in un indirizzo scritto nudo
+(`https://…`, `www.…`, una mail), nel codice, in un tag, in una formula, in un
+commento (`%%…%%`), nell'id di un blocco (`^riunione`), nel frontmatter o subito
+dopo una `[`, una `\` o un `!`; disegni, fogli e documenti non ne offrono, e la
+sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più di 32 nomi fra il
+suo e gli alias, si salta da sola e le altre restano; della nota aperta si cercano i
+primi 32, il suo compreso, e se è lei a passare i 256 KiB la sezione delle uscenti
+dice che è troppo lunga. La converte `mention.link`: rilegge la nota alla revisione
+e allo span dichiarati, rifiuta se il testo è cambiato o non è più una menzione, e
+si annulla in un passo con «Annulla l'ultima operazione». Il riferimento scritto è
+il più corto che la risoluzione manda davvero alla nota (nome, con estensione,
+percorso senza o con estensione); un alias resta testo del link (`[[Rossi|Mario]]`,
+e `[[Rossi\|Mario]]` in una cella di tabella, che resta una). Il pannello tag mostra
+gerarchia piatta o ad albero, ordinamento per nome o conteggio e selezione multipla
+per esemplare; click e selezione lanciano tramite RunSearch la stessa ricerca che si
+scriverebbe nella barra (`tag:nome`, sotto-tag compresi). Pannelli collegati e
+backlink nel documento sono opzioni di presentazione degli stessi dati, non indici
 duplicati.
 
 `tag.rename`, dalla palette, rinomina un tag e i tag sotto di lui in tutto il
@@ -265,8 +275,8 @@ query per vicini e direzione usano gli stessi dati di identità del grafo.
 Il grafo dei link tiene solo documenti. Un allegato nominato da una nota
 (`![[foto.png]]`, o un link Markdown a un PDF) entra nei vicini uscenti come foglia,
 un passo oltre la nota; la sua posizione dipende dalla cartella degli allegati,
-quindi si risolve al momento della domanda. I backlink di un allegato elencano
-le note che lo nominano. Il pannello Collegamenti elenca fra gli uscenti solo i
+quindi si risolve al momento della domanda. I backlink di un allegato elencano le
+note che lo nominano. Il pannello Collegamenti elenca fra gli uscenti solo i
 documenti.
 
 Il pannello Collegamenti mostra una sezione per parte (in entrata, dalle
@@ -332,12 +342,11 @@ dalla palette, dal menu Vista o dalla rail, uno per finestra: se è aperto,
 questi gesti, Indietro, Avanti e `Mod-Shift-t` lo mettono a fuoco nel suo
 riquadro. Spento il componente, spariscono anche loro.
 
-Il grafo dell'intero vault non si ridisegna da solo quando il vault cambia,
-perché ripartire farebbe saltare i nodi sotto lo sguardo di chi li guarda:
-nella barra compare il bottone «Il vault è cambiato: aggiorna il grafo», sia
-dopo una modifica sola (`index_updated`) sia dopo un lotto (`batch_ended`),
-come tanti file creati fuori da Fub. Il grafo locale invece segue il vault da
-solo.
+Il grafo dell'intero vault non si ridisegna da solo quando il vault cambia, perché
+ripartire farebbe saltare i nodi sotto lo sguardo di chi li guarda: nella barra
+compare il bottone «Il vault è cambiato: aggiorna il grafo», sia dopo una modifica
+sola (`index_updated`) sia dopo un lotto (`batch_ended`), come tanti file creati
+fuori da Fub. Il grafo locale invece segue il vault da solo.
 
 Questo confine deve restare stabile:
 
