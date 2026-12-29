@@ -904,6 +904,16 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-xlsx/src/rifiuti.rs::sheet_name",
+            (
+                Family::AsciiCase,
+                "dice perché il motore ha rifiutato il nome di un foglio: `History` è riservato, \
+                 e il confronto è quello di `Workbook::check_sheet_name`, che lo decide. È una \
+                 parola ASCII sola dentro un file, non un nome del vault, e la risposta sceglie \
+                 soltanto la frase da mostrare.",
+            ),
+        ),
+        (
             "crates/fub-format-xlsx/src/parts.rs::name_key",
             (
                 Family::ContextualCase,
