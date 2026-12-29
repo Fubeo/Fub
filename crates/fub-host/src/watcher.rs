@@ -71,6 +71,17 @@ pub trait VaultWatcher: Send + Sync {
     /// `VaultStatus.watching`, perché è lo stesso `AtomicBool`: due copie
     /// sarebbero due verità, e la seconda mentirebbe in silenzio.
     fn is_watching(&self) -> bool;
+
+    /// Perché l'avvio non è riuscito, se non è riuscito.
+    ///
+    /// Una fabbrica il cui avvio fallisce **dopo** che un suo thread può essere
+    /// già entrato rende il rilevatore com'è, con questo messaggio, invece di
+    /// un errore: fermarlo vuol dire aspettare quel thread, che a sua volta
+    /// aspetta il turno di chi apre. L'apertura fallisce lo stesso, ma lo ferma
+    /// dopo avere lasciato il turno.
+    fn start_failure(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Chi sa avviare un rilevatore su una radice.
@@ -137,6 +148,16 @@ impl RunningWatcher {
                 false
             }
         }
+    }
+
+    fn start_failure(&self) -> Option<String> {
+        let watcher = self.watcher.as_ref()?;
+        fub_kernel::safety::external(
+            "il watcher è andato in panico mentre diceva com'era partito",
+            |message| PluginError::Internal(message.into()),
+            || Ok(watcher.start_failure()),
+        )
+        .unwrap_or_else(|error| Some(error.to_string()))
     }
 
     /// Ferma esplicitamente il watcher e conserva l'errore per chi chiude.
@@ -230,8 +251,15 @@ impl<'a> OpeningWatcher<'a> {
             self.watcher.is_none(),
             "an opening can start exactly one watcher"
         );
-        self.watcher = Some(start_safely(factory, root, workspace, watching)?);
-        Ok(())
+        let running = start_safely(factory, root, workspace, watching)?;
+        let failure = running.start_failure();
+        self.watcher = Some(running);
+        match failure {
+            // Chi apre lascia cadere questo tratto: prima il turno, poi il
+            // rilevatore.
+            Some(message) => Err(PluginError::Io(message.into())),
+            None => Ok(()),
+        }
     }
 
     /// Pubblica il watcher solo dopo avere liberato il writer turn.

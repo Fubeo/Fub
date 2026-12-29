@@ -147,11 +147,17 @@ struct Debounced {
     /// La bandiera del kernel, che questo debouncer possiede finché è vivo.
     watching: Arc<AtomicBool>,
     lifecycle: Arc<SyncLifecycle>,
+    /// Perché la radice non si guarda (`VaultWatcher::start_failure`).
+    failure: Option<String>,
 }
 
 impl VaultWatcher for Debounced {
     fn is_watching(&self) -> bool {
         self.watching.load(Ordering::Relaxed)
+    }
+
+    fn start_failure(&self) -> Option<String> {
+        self.failure.clone()
     }
 }
 
@@ -418,15 +424,19 @@ impl WatcherFactory for NotifyWatcher {
             None => debouncer.watch(root.as_std_path(), RecursiveMode::Recursive),
         };
         drop(guard);
-        let debounced = Debounced {
+        // Un avvio fallito si ferma come una chiusura, col `Drop` che aspetta
+        // la consegna già partita: ma non qui, dove chi apre tiene ancora il
+        // turno che quella consegna aspetta.
+        let failure = started.err().map(|error| error.to_string());
+        if failure.is_some() {
+            watching.store(false, Ordering::Release);
+        }
+        Ok(Box::new(Debounced {
             state,
             watching,
             lifecycle,
-        };
-        // Un avvio fallito si ferma come una chiusura: il `Drop` aspetta la
-        // consegna già partita e abbassa la bandiera.
-        started.map_err(|error| error.to_string())?;
-        Ok(Box::new(debounced))
+            failure,
+        }))
     }
 }
 
@@ -450,7 +460,11 @@ mod tests {
             workspace,
             Arc::clone(&watching),
         );
-        assert!(started.is_err(), "a missing folder cannot be watched");
+        let started = started.expect("the opening stops the failed watcher");
+        assert!(
+            started.start_failure().is_some(),
+            "a missing folder cannot be watched"
+        );
         assert!(!watching.load(Ordering::Acquire));
     }
 
@@ -502,6 +516,7 @@ mod tests {
             })),
             watching: Arc::clone(&watching),
             lifecycle,
+            failure: None,
         };
 
         std::fs::write(dir.path().join("note.md"), b"hello").expect("a file that changes");
