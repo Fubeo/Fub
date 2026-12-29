@@ -303,3 +303,32 @@ fn una_nota_univoca_nasce_nella_cartella_del_collegamento() {
         "{made:?}"
     );
 }
+
+/// La cartella di un link si scrive anche con la barra rovesciata o con uno
+/// spazio davanti: la lettura del link la accetta, e la nota ci nasce, come con
+/// `fub://new`.
+#[test]
+fn una_nota_univoca_accetta_la_cartella_come_la_accetta_il_link() {
+    for (folder, wanted) in [
+        ("Progetti%5CSotto", "Progetti/Sotto"),
+        ("%20/Progetti", "Progetti"),
+    ] {
+        for rest in ["", "&prefix=Idea"] {
+            let (_dir, root, host) = vault("Primo");
+            let uri = format!("fub://unique?folder={folder}{rest}");
+            for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+                host.invoke_user_command(
+                    Some(root.as_str()),
+                    "uri.apply",
+                    json!({ "uri": uri }),
+                    mode,
+                )
+                .unwrap_or_else(|error| panic!("{uri} {mode:?}: {error:?}"));
+            }
+            let made = std::fs::read_dir(root.join(wanted))
+                .unwrap_or_else(|error| panic!("{uri}: {error}"))
+                .count();
+            assert_eq!(made, 1, "{uri}");
+        }
+    }
+}
