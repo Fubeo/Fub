@@ -97,6 +97,15 @@ pub fn is_ident(s: &str) -> bool {
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
 }
 
+/// Una destinazione dentro `](…)`: con spazi o parentesi regge solo fra `<>`.
+pub(crate) fn link_target(target: &str) -> std::borrow::Cow<'_, str> {
+    if target.contains([' ', '(', ')']) {
+        format!("<{target}>").into()
+    } else {
+        target.into()
+    }
+}
+
 /// Un testo come scalare YAML che si rilegge uguale: nudo quando si può, fra
 /// virgolette quando YAML lo taglierebbe (` #`, `:`), lo prenderebbe per un
 /// elenco (`- `, `? `) o un separatore (`---`), o ne cambierebbe il tipo

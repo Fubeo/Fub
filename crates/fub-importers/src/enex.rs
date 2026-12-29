@@ -495,8 +495,10 @@ impl ImportProvider for EnexImport {
                     if let Some((dir, _)) = asset.path.rsplit_once('/') {
                         let effective = format!("{dir}/{file}");
                         if effective != asset.path {
-                            markdown = markdown
-                                .replace(&format!("]({})", asset.path), &format!("]({effective})"));
+                            markdown = markdown.replace(
+                                &format!("]({})", asset.path),
+                                &format!("]({})", crate::common::link_target(&effective)),
+                            );
                         }
                     }
                 }

@@ -2,7 +2,7 @@
 //! le entità, un OPML con le sue note, una nota di Tomboy, un TextBundle con
 //! gli allegati rinominati, uno ZIP coi nomi di Windows.
 
-use fub_abi::traits::VaultRead;
+use fub_abi::traits::{VaultRead, VaultWrite};
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_importers::common::{yaml_key, yaml_scalar};
 use fub_importers::textpack::TextpackImport;
@@ -163,6 +163,25 @@ Vedi <link:url>https://esempio.it/a_b</link:url> e <link:internal>Mappa</link:in
     );
 }
 
+/// Un elenco dentro un collegamento toglie le righe vuote, ma non quelle di
+/// prima: il collegamento comincia ancora dove cominciava.
+#[test]
+fn un_elenco_dentro_un_collegamento_di_tomboy_non_ferma_l_import() {
+    for (inside, voice) in [
+        ("<list/>", ""),
+        ("<list><list-item>voce</list-item></list>", "voce"),
+    ] {
+        let xml = format!(
+            r#"<note version="0.3" xmlns:link="http://beatniksoftware.com/tomboy/link"><title>T</title><text><note-content version="0.1">prima{}<link:url>{inside}</link:url> dopo</note-content></text></note>"#,
+            "\n".repeat(9),
+        );
+        let (text, _) = note(&mut TomboyImport, "t.note", xml.as_bytes());
+        for part in ["prima", voice, "dopo"] {
+            assert!(text.contains(part), "{part:?} in {text}");
+        }
+    }
+}
+
 /// In Tomboy `*`, `[` o `# ` scritti a mano sono lettere: nella nota importata
 /// restano lettere, mentre il formato vero resta formato.
 #[test]
@@ -177,7 +196,8 @@ usa &amp;lt; e &lt;b&gt;
 <list><list-item># voce</list-item><list-item>due_tre_</list-item></list>
 <monospace>a*b*[c]</monospace> <link:internal>Nota_due_*</link:internal>
 <link:url>https://esempio.it/a_b_c</link:url> <link:url>www.esempio.it/a_b_</link:url> <link:url>/tmp/con spazio_a_</link:url>
-<link:url><bold>https://esempio.it/c</bold></link:url></note-content></text></note>"##;
+<link:url><bold>https://esempio.it/c</bold></link:url>
+<link:url url="https://esempio.it/a b">https://esempio.it/a b</link:url></note-content></text></note>"##;
     let (text, _) = note(&mut TomboyImport, "segni.note", xml.as_bytes());
     let body = text.split_once("---\n\n").unwrap().1;
     assert_eq!(
@@ -195,15 +215,17 @@ usa \&lt; e \<b>
 `a*b*[c]` [[Nota_due_*]]
 <https://esempio.it/a_b_c> [www.esempio.it/a\_b\_](<www.esempio.it/a_b_>) /tmp/con spazio\_a\_
 [**https://esempio.it/c**](<https://esempio.it/c>)
+[https://esempio.it/a b](<https://esempio.it/a b>)
 "
     );
 }
 
 #[test]
 fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
-    // `a.png` c'è già nel vault, e il pacchetto porta anche un `a-1.png`.
+    // `a.png` e la nota ci sono già nel vault, e il pacchetto porta anche un
+    // `a 1.png`, il nome che `a.png` prenderebbe.
     let info = br#"{"version":2,"type":"net.daringfireball.markdown"}"#;
-    let text = "![uno](assets/a.png) ![due](<assets/a-1.png> \"titolo\") \
+    let text = "![uno](assets/a.png) ![due](<assets/a 1.png> \"titolo\") \
                 ![tre](assets/con%20spazio.png) <img src=\"assets/a.png\"> \
                 ![quattro](assets/foto(1).png) [altro](altro(2).md \"t\")\n";
     let pack = zip(
@@ -211,7 +233,7 @@ fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
             (b"./Nota.textbundle/info.json", b"", info),
             (b"./Nota.textbundle/text.md", b"", text.as_bytes()),
             (b"./Nota.textbundle/assets/a.png", b"", b"primo"),
-            (b"./Nota.textbundle/assets/a-1.png", b"", b"secondo"),
+            (b"./Nota.textbundle/assets/a 1.png", b"", b"secondo"),
             (b"./Nota.textbundle/assets/con spazio.png", b"", b"terzo"),
             (b"./Nota.textbundle/assets/foto(1).png", b"", b"quarto"),
         ],
@@ -219,8 +241,19 @@ fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
     );
     let mut host = MemoryHost::new();
     run(&mut TextpackImport, &mut host, "Nota.textpack", &pack);
-    let report = run(&mut TextpackImport, &mut host, "Nota.textpack", &pack);
-    let doc = &report.documents[0].doc;
+    let mut request = ImportRequest::apply();
+    request.on_conflict = fub_abi::transfer::ConflictPolicy::Rename;
+    let source = ImportSource::from_bytes("Nota.textpack", pack.as_slice());
+    for file in ["assets/a.png", "Nota.textbundle/assets/a.png"] {
+        let id = fub_abi::model::DocId::new(file);
+        if let Ok(revision) = host.document_revision(&id) {
+            host.write_document_bytes(&id, b"vecchio", Some(revision))
+                .unwrap();
+        }
+    }
+    let report = TextpackImport.import(&source, &request, &mut host).unwrap();
+    let doc = &report.documents.last().unwrap().doc;
+    assert_ne!(doc.as_str(), "Nota.md", "{:?}", report.documents);
     let out = host.read_document(doc).unwrap();
     let folder = doc.as_str().rsplit_once('/').map_or("", |(dir, _)| dir);
     let target = |label: &str| {
@@ -243,6 +276,8 @@ fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
     assert_eq!(target("due"), b"secondo", "{out}");
     assert_eq!(target("tre"), b"terzo", "{out}");
     assert_eq!(target("quattro"), b"quarto", "{out}");
+    assert!(!out.contains("(assets/a.png)"), "{out}");
+    assert!(!out.contains("src=\"assets/a.png\""), "{out}");
     assert!(out.contains("\"titolo\")"), "{out}");
     // Un collegamento che non è a un allegato non cambia di una virgola.
     assert!(out.contains("[altro](altro(2).md \"t\")"), "{out}");

@@ -139,9 +139,9 @@ In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già 
 vault, porta con sé i collegamenti della nota, anche scritti con gli spazi
 codificati o con un titolo.
 
-I nomi delle voci di uno ZIP si leggono come UTF-8; se non lo sono, dal campo
-Unicode della voce o con la pagina codici 850 di Windows, così «Attività» resta
-«Attività».
+I nomi delle voci di uno ZIP si leggono dal campo Unicode della voce, quando c'è
+ed è di quel nome; altrimenti come UTF-8 e, se non lo sono, con la pagina codici
+850 di Windows, così «Attività» resta «Attività».
 
 ### Da Notion e da Airtable
 

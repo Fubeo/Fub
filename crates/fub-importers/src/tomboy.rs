@@ -124,9 +124,11 @@ impl TomboyCollector {
     }
 
     /// Le righe vuote in fondo al corpo si tolgono: ne decide chi scrive dopo.
+    /// Mai quelle prima di un collegamento aperto: `start` resta un suo posto.
     fn trim_lines(&mut self) {
-        let kept = self.note.body.trim_end_matches('\n').len();
-        self.note.body.truncate(kept);
+        let floor = self.link.as_ref().map_or(0, |link| link.start);
+        let kept = self.note.body[floor..].trim_end_matches('\n').len();
+        self.note.body.truncate(floor + kept);
     }
 
     /// Un `link:url`: Tomboy mette l'indirizzo nel testo dell'elemento.
@@ -148,7 +150,7 @@ impl TomboyCollector {
         if target.is_empty() || (url.is_none() && !plain) {
             // Un percorso con spazi, o niente: resta il testo.
             self.note.body.push_str(&text);
-        } else if !styled && target == raw && target.contains("://") {
+        } else if plain && !styled && target == raw && target.contains("://") {
             self.note.body.push_str(&format!("<{target}>"));
         } else {
             let shown = if shown.is_empty() {
