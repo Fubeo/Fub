@@ -9,7 +9,8 @@ import { confirm } from "../platform/confirm";
 import { promptText } from "../ui/dialogs";
 import { activeDoc, layout } from "./layout";
 import { applyWorkspace, deleteWorkspace, getWorkspace, renameWorkspace, updateWorkspace } from "./workspaces";
-import { emit, state } from "./store";
+import { emit, state, vaultVisit } from "./store";
+import { setCurrentWorkspace } from "./workspace-current";
 import { registerShellCommand, settingRowsReachable, showComponent, showSetting } from "../ui/commands";
 import { applyShellLayout } from "./shell-layout";
 import { addBookmark, bookmarkTitle, type BookmarkTarget } from "./bookmarks";
@@ -391,15 +392,18 @@ export function mountShellOwnerCommands(): void {
 /// Applica un workspace salvato al live con teardown corretto: chiude le
 /// sessioni non più guardate (flush+draft via `release`), smonta le view
 /// uscite, poi disegna. Il dirty non si perde: `release` fa flush prima di
-/// chiudere, e il layout corrente resta intatto se l’apply fallisce.
+/// chiudere, e il layout corrente resta intatto se l’apply fallisce. Se intanto
+/// si apre un altro vault, il workspace non è suo e non ne tocca niente.
 export async function applyWorkspaceById(id: string): Promise<void> {
+  const visit = vaultVisit();
   const { primaryView } = await import("../ui/views");
   const computed = await applyWorkspace(id, layout, (view) => primaryView(view) !== undefined);
+  if (vaultVisit() !== visit) return;
   if (!computed) {
     notify(t("workspaces.missing"), "guasto");
     return;
   }
-  if (!await applyShellLayout(computed.layout)) return;
+  if (!await applyShellLayout(computed.layout) || vaultVisit() !== visit) return;
   const entry = getWorkspace(id);
   if (entry) {
     applySurroundings({
@@ -410,7 +414,6 @@ export async function applyWorkspaceById(id: string): Promise<void> {
   } else if (computed.geometry) {
     restoreShellGeometry(computed.geometry);
   }
-  const { setCurrentWorkspace } = await import("./workspaces-ui");
   setCurrentWorkspace(id);
   if (computed.report.missingDocs.length > 0 || computed.report.undeclaredViews.length > 0) {
     notify(

@@ -476,4 +476,26 @@ describe("ui/lift (T2)", () => {
     expect(cancel).not.toHaveBeenCalled();
     expect(guide).not.toHaveBeenCalled();
   });
+
+  it("due dita su due elementi ne sollevano uno solo", () => {
+    const { app, box, a, b } = setupTwoItems();
+    const drops = [vi.fn(), vi.fn()];
+    [a, b].forEach((item, i) =>
+      liftDrag(pe("pointerdown", { clientX: 50, clientY: 20, pointerId: i + 1 }), {
+        item,
+        box,
+        items: () => [a, b],
+        drop: drops[i]!,
+        lifetime: life,
+      }));
+    window.dispatchEvent(pe("pointermove", { clientX: 50, clientY: 160, pointerId: 1 }));
+    window.dispatchEvent(pe("pointermove", { clientX: 50, clientY: 160, pointerId: 2 }));
+    expect(document.querySelectorAll(".fub-lift")).toHaveLength(1);
+    window.dispatchEvent(pe("pointerup", { clientX: 50, clientY: 160, pointerId: 2 }));
+    expect(app.dataset.lifting).toBe("");
+    window.dispatchEvent(pe("pointerup", { clientX: 50, clientY: 160, pointerId: 1 }));
+    expect(drops[0]).toHaveBeenCalledTimes(1);
+    expect(drops[1]).not.toHaveBeenCalled();
+    expect(app.dataset.lifting).toBeUndefined();
+  });
 });

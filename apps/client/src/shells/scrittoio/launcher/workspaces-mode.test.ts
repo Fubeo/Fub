@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// I workspace nel lanciatore (T17): caricamento, rinomina, file mancante e «Annulla».
+// I workspace nel lanciatore (T17): caricamento, file mancante e «Annulla».
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultLayout, layout, openIn, type Layout } from "../../../state/layout";
 import type { ShellGeometry } from "../../../state/shell-geometry";
@@ -29,6 +29,8 @@ const world = vi.hoisted(() => ({
   notified: [] as { message: string; tone: string; action?: { label: string; run: () => void }; withdrawn: number }[],
   /// Una scheda tiene del testo, e la disposizione non cambia.
   refused: false,
+  /// Quello che succede mentre si calcola il workspace, o mentre lo si applica.
+  during: { compute: null as (() => void) | null, apply: null as (() => void) | null },
 }));
 
 vi.mock("../../../host/ipc", () => ({
@@ -47,6 +49,7 @@ vi.mock("../../../state/shell-layout", () => ({
     world.appliedLayouts.push(structuredClone(next));
     if (world.refused) return false;
     Object.assign(layout, structuredClone(next));
+    world.during.apply?.();
     return true;
   },
 }));
@@ -80,6 +83,7 @@ vi.mock("../../../state/workspaces", () => ({
   },
   applyWorkspace: async (id: string) => {
     const w = world.workspaces.find((each) => each.id === id);
+    world.during.compute?.();
     if (!w) return null;
     return {
       layout: structuredClone(w.layout),
@@ -200,7 +204,7 @@ describe("workspaces-mode (T17)", () => {
     expect(await undoLastWorkspaceLoad()).toBe(false);
   });
 
-  it("segnala i file mancanti aprendo comunque il resto e rinomina sul posto", async () => {
+  it("segnala i file mancanti aprendo comunque il resto", async () => {
     const target = defaultLayout();
     openIn(target.focus, "Resta.md", target);
     world.workspaces.push({
@@ -279,6 +283,29 @@ describe("workspaces-mode (T17)", () => {
     } finally {
       window.removeEventListener("shell:restore-geometry", onRestore);
     }
+  });
+
+  it("se intanto si apre un altro vault, il workspace di prima non ne tocca niente", async () => {
+    const target = defaultLayout();
+    openIn(target.focus, "Dopo.md", target);
+    world.workspaces.push({ id: "w1", name: "Lavoro", panes: 1, tabs: 1, layout: target, expanded: ["Lavoro"] });
+    const elsewhere = () => {
+      leaveVaultVisit();
+      enterVaultVisit("/altro");
+      state.expanded.clear();
+    };
+
+    world.during.compute = elsewhere;
+    expect((await loadWorkspaceWithUndo("w1")).ok).toBe(false);
+    expect(world.appliedLayouts).toEqual([]);
+
+    world.during.compute = null;
+    world.during.apply = elsewhere;
+    expect((await loadWorkspaceWithUndo("w1")).ok).toBe(false);
+    expect([...state.expanded]).toEqual([]);
+    expect(currentWorkspaceId()).toBeNull();
+    expect(world.notified).toEqual([]);
+    world.during.apply = null;
   });
 
   it("dopo un cambio di vault Annulla risponde false, non tocca il layout e ritira l'avviso", async () => {

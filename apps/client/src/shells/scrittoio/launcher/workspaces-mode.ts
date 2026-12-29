@@ -88,19 +88,22 @@ export async function undoLastWorkspaceLoad(): Promise<boolean> {
 }
 
 /// Carica il workspace `id`, applica cartelle, spazio e geometria, memorizza
-/// lo stato precedente e mostra l'avviso con l'azione «Annulla» (T13).
+/// lo stato precedente e mostra l'avviso con l'azione «Annulla» (T13). Se
+/// intanto si apre un altro vault, il workspace non è suo e non ne tocca niente.
 export async function loadWorkspaceWithUndo(id: string): Promise<WorkspaceLoadResult> {
   const before = structuredClone(persistableLayout(layout));
   const beforeSurroundings = captureSurroundings();
   const visit = vaultVisit();
+  const unloaded = { ok: false, missingDocs: [], undeclaredViews: [] };
   const { primaryView } = await import("../../../ui/views");
   const computed = await applyWorkspace(id, layout, (view) => primaryView(view) !== undefined);
+  if (vaultVisit() !== visit) return unloaded;
   if (!computed) {
     notify(t("workspaces.missing"), "guasto");
-    return { ok: false, missingDocs: [], undeclaredViews: [] };
+    return unloaded;
   }
   const { applyShellLayout } = await import("../../../state/shell-layout");
-  if (!await applyShellLayout(computed.layout)) return { ok: false, missingDocs: [], undeclaredViews: [] };
+  if (!await applyShellLayout(computed.layout) || vaultVisit() !== visit) return unloaded;
   clearUndo();
   const entry = getWorkspace(id);
   if (entry) {

@@ -520,6 +520,11 @@ export function liftDrag(e: PointerEvent, o: LiftDragOptions): void {
     if (ev.pointerId !== pointerId) return;
     if (!d) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+      // Intanto un altro dito ha già sollevato: se ne porta uno solo alla volta.
+      if (lifting) {
+        stop(false);
+        return;
+      }
       d = lifting = liftStart(o, sx, sy);
     }
     liftTo(d, ev.clientX, ev.clientY);

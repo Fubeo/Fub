@@ -450,4 +450,42 @@ describe("desk-board (T12)", () => {
     split.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 300, pointerId: 1 }));
     expect(setViewState).not.toHaveBeenCalled();
   });
+
+  it("il divisore trascinato a metà non diventa la misura scelta: né per chi ridisegna, né per ciò che si scrive", async () => {
+    const { element, memory, teardown } = renderDeskBoard(makePayload(), () => {});
+    document.body.append(element);
+    await vi.waitFor(() => expect(memory().sizes).not.toBeNull());
+    element.querySelector<HTMLElement>(".d-board")!.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    const split = element.querySelector<HTMLElement>(".d-split")!;
+    split.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    split.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 400, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(split.getAttribute("aria-valuenow")).toBe("37");
+    expect(memory().sizes!.split).toBeCloseTo(0.54, 4);
+    teardown();
+    await vi.waitFor(() =>
+      expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.54, h: {} }));
+  });
+
+  it("Esc rimette il divisore dov'era, il rilascio lo salva dov'è", async () => {
+    const { element, memory, teardown } = renderDeskBoard(makePayload(), () => {});
+    document.body.append(element);
+    await vi.waitFor(() => expect(memory().sizes).not.toBeNull());
+    const boardEl = element.querySelector<HTMLElement>(".d-board")!;
+    boardEl.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    const split = element.querySelector<HTMLElement>(".d-split")!;
+    const drag = () => {
+      split.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 400, pointerId: 1 }));
+      window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 300, pointerId: 1 }));
+    };
+    drag();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(boardEl.style.getPropertyValue("--dsplit")).toBe("0.5000");
+    expect(split.getAttribute("aria-valuenow")).toBe("50");
+    drag();
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 300, pointerId: 1 }));
+    expect(memory().sizes!.split).toBeCloseTo(293 / 786, 4);
+    teardown();
+    await vi.waitFor(() => expect(setViewState).toHaveBeenCalledTimes(1));
+  });
 });
