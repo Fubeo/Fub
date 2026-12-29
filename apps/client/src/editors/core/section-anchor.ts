@@ -214,7 +214,7 @@ function headingsOf(lines: readonly Line[]): Heading[] {
 }
 
 /// Il testo di un titolo senza i segni più comuni: enfasi, codice, link.
-function plainHeading(text: string): string {
+export function plainHeading(text: string): string {
   return text
     .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2")
     .replace(/\[\[([^\]]*)\]\]/g, "$1")
