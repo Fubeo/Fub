@@ -27,7 +27,7 @@ use fub_abi::command::{
 };
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
-use fub_abi::model::{Block, DocId, DocumentModel, Inline, Span};
+use fub_abi::model::{custom_kind, Block, DocId, DocumentModel, Inline, Span};
 use fub_abi::options::source::PROSE;
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
@@ -89,9 +89,10 @@ impl Prose {
                 .filter(|span| span.start < leaf.end && span.end > leaf.start)
                 .map(|span| (span.start.max(leaf.start), span.end.min(leaf.end)))
                 .collect();
-            let codes = code_spans(text, leaf.start);
-            cuts.extend(comments(text, leaf.start, &codes));
-            cuts.extend(codes);
+            cuts.extend(code_spans(text, leaf.start));
+            cuts.sort_unstable();
+            let comments = comments(text, leaf.start, &cuts);
+            cuts.extend(comments);
             cuts.extend(bare_addresses(text, leaf.start));
             cuts.sort_unstable();
             let mut at = leaf.start;
@@ -117,9 +118,10 @@ impl Prose {
     }
 
     /// `source[start..end]` è una menzione: sta tutta nella prosa ed è una
-    /// parola intera (prima e dopo, niente lettere né cifre). Dopo una `[` o una
-    /// barra rovescia non lo è: il link nuovo si leggerebbe con quel segno
-    /// (`[[[riunione]]]`, `\[[riunione]]`) e non sarebbe più un link.
+    /// parola intera (prima e dopo, niente lettere né cifre). Dopo una `[`, una
+    /// barra rovescia o un `!` non lo è: il link nuovo si leggerebbe con quel
+    /// segno (`[[[riunione]]]`, `\[[riunione]]`, `![[riunione]]`) e non sarebbe
+    /// più un link, o mostrerebbe la nota intera.
     pub(super) fn is_mention(&self, source: &str, start: usize, end: usize) -> bool {
         if start >= end || source.get(start..end).is_none() {
             return false;
@@ -132,7 +134,7 @@ impl Prose {
         let before = source[..start].chars().next_back();
         inside
             && !word(before)
-            && !matches!(before, Some('[' | '\\'))
+            && !matches!(before, Some('[' | '\\' | '!'))
             && !word(source[end..].chars().next())
     }
 
@@ -187,6 +189,14 @@ fn walk_block(
 fn walk_inlines(inlines: &[Inline], excluded: &mut Vec<Span>) {
     for inline in inlines {
         match inline {
+            // Li fanno le regole di `blocks.rs` dopo la lettura, e il loro span è
+            // quello di tutto il blocco: toglierlo toglierebbe la frase intera. I
+            // commenti li trova `comments`, le parole evidenziate sono prosa.
+            Inline::Custom { custom_kind, .. }
+                if matches!(
+                    custom_kind.as_str(),
+                    custom_kind::COMMENT | custom_kind::HIGHLIGHT
+                ) => {}
             Inline::Link { span, .. }
             | Inline::TagRef { span, .. }
             | Inline::Custom { span, .. } => excluded.push(*span),
@@ -244,20 +254,33 @@ fn code_spans(text: &str, base: usize) -> Vec<(usize, usize)> {
 
 /// I commenti `%%…%%` di `text` (che comincia al byte `base` del sorgente),
 /// segni compresi: ciò che l'autore scrive per sé non è una frase della nota. Il
-/// modello porta un commento solo quando sta tutto in un testo: un grassetto o
-/// un a capo lo spezzano, e allora lo dicono i segni. Dentro il codice (`codes`)
-/// e sotto un escape `%%` è testo; un segno senza compagno non toglie niente.
-fn comments(text: &str, base: usize, codes: &[(usize, usize)]) -> Vec<(usize, usize)> {
+/// modello non dice dove sta un commento, e lo porta solo quando sta tutto in un
+/// testo: lo dicono i segni. Dentro ciò che testo non è (`skip`, in ordine:
+/// codice, formule, link) e sotto un escape `%%` non è un segno; uno senza
+/// compagno non toglie niente. Un messaggio dell'archivio delle discussioni che
+/// finisce per `%` si chiude con `%\%%` (`docs/reference/note-conventions.md`).
+fn comments(text: &str, base: usize, skip: &[(usize, usize)]) -> Vec<(usize, usize)> {
     let bytes = text.as_bytes();
-    let mut codes = codes.iter().peekable();
+    let mut skip = skip.iter().peekable();
     let mut out = Vec::new();
     let mut open = None;
     let mut i = 0;
     while i < bytes.len() {
-        if let Some(&(_, end)) = codes.next_if(|&&(start, _)| start == base + i) {
-            i = end - base;
+        if let Some(&(_, end)) = skip.next_if(|&&(start, _)| start <= base + i) {
+            i = i.max(end - base);
         } else if bytes[i] == b'\\' {
+            let archive = open.filter(|&start| {
+                let message = &text[start - base + 2..];
+                bytes[i - 1] == b'%'
+                    && bytes[i + 1..].starts_with(b"%%")
+                    && (message.starts_with('>') || message.starts_with("fub:"))
+            });
             i += 2;
+            if let Some(start) = archive {
+                i += 1;
+                out.push((start, base + i));
+                open = None;
+            }
         } else if bytes[i..].starts_with(b"%%") {
             i += 2;
             match open.take() {
@@ -489,11 +512,26 @@ mod tests {
     use fub_abi::FormatProvider;
     use fub_sdk::testing::MemoryHost;
 
-    fn prose(source: &str) -> Prose {
-        let model = fub_format_markdown::MarkdownProvider::new()
-            .parse(&source.into(), &ParseContext::obsidian("nota.md"))
+    /// Il modello come lo dà il kernel: la lettura e poi le regole di
+    /// `blocks.rs`, i cui nodi hanno lo span di tutto il blocco.
+    fn model(source: &str) -> DocumentModel {
+        let ctx = ParseContext::obsidian("nota.md");
+        let mut model = fub_format_markdown::MarkdownProvider::new()
+            .parse(&source.into(), &ctx)
             .expect("si legge");
-        Prose::of(&model, source)
+        let mut rules = fub_kernel::SyntaxRegistry::new();
+        rules
+            .register(Box::new(crate::blocks::CommentRule))
+            .expect("si registra");
+        rules
+            .register(Box::new(crate::blocks::HighlightRule))
+            .expect("si registra");
+        rules.apply(&mut model, &ctx, "markdown");
+        model
+    }
+
+    fn prose(source: &str) -> Prose {
+        Prose::of(&model(source), source)
     }
 
     fn found(source: &str, name: &str) -> Vec<String> {
@@ -575,6 +613,9 @@ mod tests {
             "a %%b **c** riunione%% d",
             "a %%b\nriunione%% c",
             "%%a `%%` riunione%% b",
+            "$100%%$ e %%b **c** riunione%% d",
+            "[a](https://sito.it/%%) e %%b **c** riunione%% d",
+            "%%fub:risolto 2026-11-16 14:02: sconto 10%\\%%\n%%> @Luca: **ok** riunione%%",
         ] {
             assert_eq!(found(hidden, "riunione"), Vec::<String>::new(), "{hidden}");
         }
@@ -583,6 +624,11 @@ mod tests {
             ("sconto 100%% riunione", 13),
             ("`%%` riunione `%%`", 5),
             ("\\%%a riunione %%b%%", 5),
+            ("$100%%$ alla riunione vale $50%%$.", 13),
+            (
+                "[a](https://sito.it/%%) riunione [b](https://sito.it/%%)",
+                24,
+            ),
         ] {
             assert_eq!(
                 found(shown, "riunione"),
@@ -592,10 +638,35 @@ mod tests {
         }
     }
 
-    /// Il link scritto dopo una `[` o una barra rovescia non sarebbe un link.
+    /// Le parole evidenziate sono della frase, e un'evidenziazione non toglie
+    /// quelle accanto.
+    #[test]
+    fn highlighted_words_are_prose() {
+        for (source, at) in [
+            ("==giallo== e riunione", 13),
+            ("la ==riunione== di ieri", 5),
+            ("# ==Titolo== riunione", 13),
+        ] {
+            assert_eq!(
+                found(source, "riunione"),
+                [format!("{at}:riunione")],
+                "{source}"
+            );
+        }
+        let table = "| a |\n|---|\n| ==x== riunione |\n";
+        assert_eq!(found(table, "riunione").len(), 1);
+    }
+
+    /// Il link scritto dopo una `[` o una barra rovescia non sarebbe un link, e
+    /// dopo un `!` mostrerebbe la nota intera.
     #[test]
     fn a_name_after_a_bracket_or_a_backslash_is_not_a_mention() {
-        for held in ["[riunione]", "[riunione di ieri]", "a \\riunione"] {
+        for held in [
+            "[riunione]",
+            "[riunione di ieri]",
+            "a \\riunione",
+            "Ecco!riunione",
+        ] {
             assert_eq!(found(held, "riunione"), Vec::<String>::new(), "{held}");
         }
         assert_eq!(found("[la riunione]", "riunione"), ["4:riunione"]);
@@ -634,12 +705,9 @@ mod tests {
     }
 
     fn note(source: &str) -> MemoryHost {
-        let model = fub_format_markdown::MarkdownProvider::new()
-            .parse(&source.into(), &ParseContext::obsidian("nota.md"))
-            .expect("si legge");
         MemoryHost::new()
             .with_document("nota.md", source)
-            .with_model("nota.md", model)
+            .with_model("nota.md", model(source))
     }
 
     fn revision(host: &MemoryHost) -> String {

@@ -155,7 +155,7 @@ Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei
 due versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o un alias, parola intera in prosa: non in un
 link, in un indirizzo scritto nudo (`https://…`, `www.…`, una mail), nel codice,
 in un tag, in una formula, in un commento (`%%…%%`), nell'id di un blocco
-(`^riunione`), nel frontmatter o subito dopo una `[` o una `\`; disegni, fogli e documenti non ne
+(`^riunione`), nel frontmatter o subito dopo una `[`, una `\` o un `!`; disegni, fogli e documenti non ne
 offrono, e la sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più
 di 32 nomi fra il suo e gli alias, si salta da sola e le altre restano; della
 nota aperta si cercano i primi 32, il suo compreso, e se è lei a passare i
