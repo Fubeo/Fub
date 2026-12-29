@@ -2,15 +2,15 @@
 //! prestito esclusivo del vault, una per nota e prima che la nota dopo sposti i
 //! suoi dati.
 //!
-//! Il disco finto fa durare [`APPEND`] ogni append ad `entries.json` e nessun
-//! altro: il prestito più lungo dice se uno è caduto dentro, il conto se le
-//! righe sono partite una alla volta. Un processo che muore subito dopo il
-//! gesto si imita rimettendo l'anagrafe com'era in quel momento.
+//! Il disco finto, a ogni append ad `entries.json`, prova a leggere il vault: se
+//! non può, l'append è caduto dentro il prestito. Il conto dice se le righe sono
+//! partite una alla volta. Niente orologio: una macchina lenta non cambia
+//! l'esito. Un processo che muore subito dopo il gesto si imita rimettendo
+//! l'anagrafe com'era in quel momento.
 
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::InvokeMode;
@@ -23,36 +23,49 @@ use crate::mount::VaultStorageSource;
 use crate::watcher::{ExternalChange, ExternalSync};
 use crate::{Custody, Host, NoWatcher};
 
-/// Quanto dura un append all'anagrafe sul disco finto.
-const APPEND: Duration = Duration::from_millis(400);
-
-/// Un prestito che lo contiene è lungo almeno quanto lui; senza, resta di pochi
-/// millisecondi anche su una macchina carica.
-const BUDGET: Duration = Duration::from_millis(300);
-
 const ENTRIES: &str = ".fub/data/entries.json";
 
-struct SlowEntries {
-    inner: RootedFsStorage,
-    appends: Arc<AtomicUsize>,
+/// Gli append all'anagrafe, e quanti sono caduti nel prestito esclusivo.
+#[derive(Default)]
+struct Appends {
+    made: AtomicUsize,
+    in_the_hold: AtomicUsize,
+    /// Il vault da guardare, solo mentre si misura un gesto.
+    vault: Mutex<Option<Custody<fub_kernel::Workspace>>>,
 }
 
-struct SlowDisk(Arc<AtomicUsize>);
+impl Appends {
+    /// In questi gesti chi appende tiene il turno di scrittura, quindi nessun
+    /// altro può avere il prestito: se il vault non si legge, a tenerlo è lui.
+    fn one_more(&self) {
+        let vault = self.vault.lock().expect("il vault da guardare");
+        if vault.as_ref().is_some_and(|v| v.try_read().is_none()) {
+            self.in_the_hold.fetch_add(1, Ordering::SeqCst);
+        }
+        self.made.fetch_add(1, Ordering::SeqCst);
+    }
+}
 
-impl VaultStorageSource for SlowDisk {
+struct WatchedEntries {
+    inner: RootedFsStorage,
+    appends: Arc<Appends>,
+}
+
+struct WatchedDisk(Arc<Appends>);
+
+impl VaultStorageSource for WatchedDisk {
     fn open(&self, root: &Utf8Path) -> io::Result<Arc<dyn VaultStorage>> {
-        Ok(Arc::new(SlowEntries {
+        Ok(Arc::new(WatchedEntries {
             inner: RootedFsStorage::open(root)?,
             appends: Arc::clone(&self.0),
         }))
     }
 }
 
-impl VaultStorage for SlowEntries {
+impl VaultStorage for WatchedEntries {
     fn append(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
         if path.ends_with(ENTRIES) {
-            std::thread::sleep(APPEND);
-            self.appends.fetch_add(1, Ordering::SeqCst);
+            self.appends.one_more();
         }
         self.inner.append(path, bytes)
     }
@@ -144,7 +157,7 @@ impl VaultStorage for SlowEntries {
 struct Bench {
     _dir: tempfile::TempDir,
     root: Utf8PathBuf,
-    appends: Arc<AtomicUsize>,
+    appends: Arc<Appends>,
 }
 
 impl Bench {
@@ -183,7 +196,7 @@ impl Bench {
 
     fn open(&self) -> Host {
         let host = Host::new()
-            .with_storage(Arc::new(SlowDisk(Arc::clone(&self.appends))))
+            .with_storage(Arc::new(WatchedDisk(Arc::clone(&self.appends))))
             .with_watcher(Box::new(NoWatcher));
         host.open(&self.root).expect("il vault si apre");
         host.wait_indexed(None).expect("l'apertura finisce");
@@ -193,17 +206,16 @@ impl Bench {
     /// Fa `gesture` e pretende `rows` append, tutti fuori dal prestito.
     #[track_caller]
     fn outside_the_hold(&self, host: &Host, what: &str, rows: usize, gesture: impl FnOnce()) {
-        let workspace = workspace(host);
-        workspace.forget_longest_hold();
-        let before = self.appends.load(Ordering::SeqCst);
+        let count = |n: &AtomicUsize| n.load(Ordering::SeqCst);
+        let watch = |vault| *self.appends.vault.lock().expect("il vault da guardare") = vault;
+        let before = (count(&self.appends.made), count(&self.appends.in_the_hold));
+        watch(Some(workspace(host)));
         gesture();
-        let longest = workspace.longest_hold();
-        let made = self.appends.load(Ordering::SeqCst) - before;
+        watch(None);
+        let made = count(&self.appends.made) - before.0;
+        let inside = count(&self.appends.in_the_hold) - before.1;
         assert_eq!(made, rows, "{what}: una riga per nota, a gesto finito");
-        assert!(
-            longest < BUDGET,
-            "{what}: l'append ({APPEND:?}) è caduto nel prestito esclusivo, tenuto {longest:?}"
-        );
+        assert_eq!(inside, 0, "{what}: append caduti nel prestito esclusivo");
     }
 
     /// Il processo muore adesso, e il vault si riapre: `gesture` fa la catena.
