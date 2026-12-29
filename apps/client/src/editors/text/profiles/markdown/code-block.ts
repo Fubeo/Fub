@@ -287,7 +287,7 @@ const plugin = ViewPlugin.fromClass(
     readonly life = openLifetime();
     constructor(readonly view: EditorView) { this.decorations = wrapDecorations(view); }
     update(update: ViewUpdate): void {
-      if (this.menuAt !== null) this.menuAt = update.changes.mapPos(this.menuAt, 1, MapMode.TrackDel);
+      if (this.menuAt !== null) this.menuAt = update.changes.mapPos(this.menuAt, 1, MapMode.TrackAfter);
       if (update.docChanged || codeWrapChanged(update)) {
         this.decorations = wrapDecorations(update.view);
       }

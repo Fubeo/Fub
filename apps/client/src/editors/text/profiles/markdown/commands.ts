@@ -539,11 +539,12 @@ export const indentListItem: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
-/// `Tab` su sole righe di citazione: il tasto si ferma qui senza scrivere. Il
-/// rientro di serie va davanti al `>`, e alla seconda battuta farebbe della
-/// citazione, o di una colonna, un blocco di codice.
+/// `Tab` su una selezione con una riga di citazione e senza voci di lista: il
+/// tasto si ferma qui senza scrivere. Il rientro di serie va davanti al `>`, e
+/// alla seconda battuta farebbe della citazione, o di una colonna, un blocco di
+/// codice; basta una riga vuota fra due citazioni per arrivarci.
 export const holdQuoteIndent: StateCommand = ({ state }) =>
-  !state.readOnly && selectedLines(state).every((line) => listItem(line.text)?.kind === "quote");
+  !state.readOnly && selectedLines(state).some((line) => listItem(line.text)?.kind === "quote");
 
 /// Quanto togliere dall'inizio riga per salire di un livello: l'unità
 /// configurata se c'è, altrimenti un tab, altrimenti gli spazi che restano.

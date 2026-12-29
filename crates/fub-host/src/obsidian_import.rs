@@ -815,7 +815,7 @@ pub(crate) fn invoke(
         ],
     ))
     .with_effect(CommandEffect::Custom {
-        ns: "fub.settings.imported".into(),
+        ns: fub_abi::ui::OBSIDIAN_IMPORTED_NS.into(),
         payload: serde_json::json!({
             "written": written.iter().map(|write| serde_json::json!({ "from": write.from, "key": write.key })).collect::<Vec<_>>(),
             "same": same.iter().map(|write| write.key).collect::<Vec<_>>(),

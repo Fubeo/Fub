@@ -493,7 +493,11 @@ fn inlines_footnotes(inlines: &[Inline], out: &mut Vec<FootnoteOccurrence>) {
             | Inline::Strong(children)
             | Inline::Superscript(children)
             | Inline::Subscript(children)
-            | Inline::Strikethrough(children) => inlines_footnotes(children, out),
+            | Inline::Strikethrough(children)
+            | Inline::Link {
+                label: Some(children),
+                ..
+            } => inlines_footnotes(children, out),
             _ => {}
         }
     }
@@ -664,7 +668,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 rename::E_INVALID,
-                "Il titolo nuovo è vuoto o contiene [ ] | # ^.",
+                "Il titolo nuovo è vuoto, contiene [ ] | # ^ o si leggerebbe in un altro modo.",
             )
             .with(
                 rename::E_SAME,
@@ -731,7 +735,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(rename::E_MISSING, "No heading “{heading}” in this note.")
             .with(
                 rename::E_INVALID,
-                "The new heading is empty or contains [ ] | # ^.",
+                "The new heading is empty, contains [ ] | # ^ or would be read differently.",
             )
             .with(
                 rename::E_SAME,

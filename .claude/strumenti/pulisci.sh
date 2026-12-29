@@ -156,14 +156,17 @@ if [ -s "$tmp/refs" ]; then
     { rm -f "$b"; echo "bundle non riuscito, non tolgo niente: $b"; exit 1; }
 fi
 tolti=0
+# Fra l'elenco e adesso un ramo può aver preso un commit: si riguarda prima di toglierlo.
+ancora() { g merge-base --is-ancestor "$1" origin/main || dentro "$1" || { echo "resta  $1: ha un commit nuovo"; false; }; }
 while IFS=$'\t' read -r w b; do
+  [ "$b" = "(staccato)" ] || ancora "$b" || continue
   f="$(git -C "$w" rev-parse --git-dir 2> /dev/null)/locked"
   [ -f "$f" ] && g worktree unlock "$w"
   [ -L "$w/apps/client/node_modules" ] && unlink "$w/apps/client/node_modules"
   g worktree remove "$w" && tolti=$((tolti + 1)) && echo "tolto  $(basename "$w")"
   [ "$b" != "(staccato)" ] && g branch -D -q "$b" 2> /dev/null
 done < "$tmp/via-wt"
-while read -r b; do g branch -D -q "$b" && tolti=$((tolti + 1)) && echo "tolto  ramo $b"; done < "$tmp/via-rami"
+while read -r b; do ancora "$b" && g branch -D -q "$b" && tolti=$((tolti + 1)) && echo "tolto  ramo $b"; done < "$tmp/via-rami"
 if [ "${FUB_PULIZIA_GITHUB:-1}" != 0 ]; then
   while read -r b; do
     g merge-base --is-ancestor "origin/$b" origin/main && g push -q --force-with-lease="refs/heads/$b:$(g rev-parse "origin/$b")" origin --delete "$b" 2> /dev/null &&

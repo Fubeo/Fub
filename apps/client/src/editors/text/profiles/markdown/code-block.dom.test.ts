@@ -143,6 +143,18 @@ describe("in Live con `mai`", () => {
     expect(view.state.doc.toString()).toBe(SOURCE.replace("rust", "python"));
   });
 
+  it("tolto il blocco, il suo menu aperto non cambia la lingua a quello dopo", () => {
+    const two = "```rust\nuno\n```\n\n```js\ndue\n```\n";
+    const view = mount(two, two.indexOf("uno"));
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-lang")!.click();
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-code-languages input")!;
+    field.value = "pyt";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    view.dispatch({ changes: { from: 0, to: two.indexOf("```js") } });
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(view.state.doc.toString()).toBe("```js\ndue\n```\n");
+  });
+
   it("«A capo» spento non scrive nel file", () => {
     const view = mount(SOURCE, SOURCE.indexOf("fn"));
     const wrap = () => document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!;

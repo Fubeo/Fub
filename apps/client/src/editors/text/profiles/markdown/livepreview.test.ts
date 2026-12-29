@@ -609,6 +609,12 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
     expect(hidden.some((d) => d.from === 5)).toBe(false);
   });
 
+  it("l'ID di un titolo sottolineato si nasconde, sopra i suoi segni", () => {
+    const doc = "Su due\ntitolo ^cap\n---\n\naltro";
+    const at = doc.indexOf("^cap");
+    expect(ofKind(decorate(doc), "hide")).toContainEqual({ from: at, to: at + 4, kind: "hide" });
+  });
+
   it("un embed con dimensione mostra il bersaglio e nasconde la misura", () => {
     const ds = decorate("![[video.mp4|320]]");
     expect(ofKind(ds, "embed-icon").map((d) => [d.from, d.to])).toEqual([[0, 3]]);

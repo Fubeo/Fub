@@ -27,6 +27,8 @@ use fub_kernel::storage::{DirEntry, FsStorage, Stat, VaultStorage};
 use fub_kernel::{data_root, FormatRegistry, KernelError, MachineSettings, Workspace};
 use fub_testkit::{restore_document, SampleExtractor};
 
+mod too_big;
+
 /// Un supporto che fa tutto come il disco tranne **una** mossa, che rifiuta.
 ///
 /// È il punto d'iniezione che un crash a metà non ha: non si aspetta che il
@@ -359,6 +361,19 @@ fn an_attachment_goes_to_the_trash_and_comes_back_byte_for_byte() {
 
     let restored = restore_document(&mut ws, &trashed, None).unwrap();
     assert_eq!(restored, DocId::new("img/logo.png"));
+    // Torna come si rinomina: una voce, con la sua specie, mai un documento.
+    let notices: Vec<_> = events.try_iter().map(|n| n.event).collect();
+    assert!(
+        notices.contains(&Event::EntryRenamed {
+            from: trashed.clone(),
+            to: restored.clone(),
+            kind: EntryKind::Asset,
+        }),
+        "{notices:?}"
+    );
+    assert!(!notices
+        .iter()
+        .any(|e| matches!(e, Event::DocumentRenamed { .. })));
     assert_eq!(
         fx.read_bytes("img/logo.png"),
         [0x89, b'P', b'N', b'G', 0, 1, 2]

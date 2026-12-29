@@ -705,7 +705,7 @@ fn i_commenti_del_blocco_fub_restano() {
 
 #[test]
 fn un_testo_su_piu_righe_non_si_scambia_per_un_commento() {
-    let source = "views:\n  - name: Tutte\n    type: table\n    filters:\n      condition:\n        property: titolo\n        op: is\n        value: |-\n          # titolo\n          vero\n";
+    let source = "views:\n  - name: Tutte\n    type: table\n    filters:\n      condition:\n        property: titolo\n        value: |-\n          # titolo\n        op: is\n";
     let out = edited(
         source,
         &set(
@@ -715,4 +715,58 @@ fn un_testo_su_piu_righe_non_si_scambia_per_un_commento() {
         ),
     );
     assert!(!out.contains('#'), "{out}");
+}
+
+#[test]
+fn un_cancelletto_o_un_maggiore_nel_valore_non_fa_perdere_i_commenti() {
+    for (before, after) in [
+        ("'Ticket #1'", "Ticket #2"),
+        ("\"Ticket #1\"", "b"),
+        ("Ticket", "l'ora di \"Ticket #1\""),
+        ("prezzo >10", "prezzo >20"),
+        ("\"a >\"", "a |"),
+    ] {
+        let source = format!("views:\n  - name: Tutte\n    type: table\n    filters:\n      # solo questi\n      condition:\n        property: titolo  # il nome\n        op: is\n        value: {before}  # cercato\n");
+        let out = edited(
+            &source,
+            &set(
+                "Tutte",
+                ViewKey::Filters,
+                json!({ "condition": { "property": "titolo", "op": "is", "value": after } }),
+            ),
+        );
+        for comment in [
+            "# solo questi\n",
+            "property: titolo  # il nome\n",
+            "  # cercato\n",
+        ] {
+            assert!(out.contains(comment), "{before} → {after}: {out}");
+        }
+    }
+}
+
+#[test]
+fn una_lista_con_un_testo_su_piu_righe_non_ne_fa_un_commento() {
+    let source = "views:\n  - name: Tutte\n    type: table\n    order:\n      - |-\n        # titolo\n      - file.name\n";
+    let out = edited(source, &set("Tutte", ViewKey::Order, json!(["file.name"])));
+    assert!(!out.contains('#'), "{out}");
+}
+
+#[test]
+fn il_commento_di_una_riga_comincia_fuori_dalle_virgolette() {
+    for (line, code) in [
+        ("value: 'l''ora #1' # sì", "value: 'l''ora #1' "),
+        ("- \"a \\\" #1\" # sì", "- \"a \\\" #1\" "),
+        (
+            "- {tag: 'a #1', op: \"b #2\"} # sì",
+            "- {tag: 'a #1', op: \"b #2\"} ",
+        ),
+        ("'chiave #1': x # sì", "'chiave #1': x "),
+        ("value: !!str 'a #1' # sì", "value: !!str 'a #1' "),
+        ("value: l'ora 'di # sì'", "value: l'ora 'di "),
+        ("value: a, 'b # sì'", "value: a, 'b "),
+        ("value: a#1", "value: a#1"),
+    ] {
+        assert_eq!(code_of(line), code);
+    }
 }

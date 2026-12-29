@@ -1,10 +1,10 @@
 // La finestra documento sui ganci dello Scrittoio.
 //
-// È la stessa finestra di `shells/document/entry.ts`, con lo stesso ponte e le
-// stesse garanzie: non ha IPC, resta in sola lettura finché la finestra
-// principale non risponde, le manda ogni battuta, mostra le due scelte quando
-// qualcosa resta in sospeso, rispecchia il suo tema e alla chiusura distrugge
-// l'editor soltanto se il ponte non ha più niente da consegnare.
+// Il ponte è quello di `state/document-bridge.ts`: la finestra non ha IPC,
+// resta in sola lettura finché la finestra principale non risponde, le manda
+// ogni battuta, mostra le due scelte quando qualcosa resta in sospeso,
+// rispecchia il suo tema e alla chiusura distrugge l'editor soltanto se il
+// ponte non ha più niente da consegnare.
 //
 // Cambia ciò che si vede: il testo sta su un foglio con la sua linguetta e la
 // sua testata, e lo stato è detto nella testata col punto e la parola dello
@@ -230,6 +230,14 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     keep.toggleAttribute("disabled", on);
     discard.toggleAttribute("disabled", on);
   };
+  /// Scelto: le due scelte vanno via subito, perché una seconda pressione prima
+  /// della risposta della finestra principale non avrebbe più un conflitto.
+  const settle = (): void => {
+    choices.hidden = true;
+    state.dataset.kind = "waiting";
+    state.textContent = "";
+    say("waiting", t("windows.waiting.detail"));
+  };
   const discardChosen = async (): Promise<void> => {
     if (busy) return;
     working(true);
@@ -246,10 +254,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
       calm();
       if (!keeps) {
         bridge.resolveConflict("theirs");
+        settle();
         return;
       }
       tell(t("windows.discard.keeping"));
       await bridge.discardKeeping();
+      settle();
     } catch (error) {
       calm();
       const text = t("windows.discard.keep_failed", { reason: errorText(error) });
@@ -307,7 +317,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   page.listen(keep, "click", () => {
     if (busy) return;
     calm();
-    bridge.resolveConflict("mine");
+    try {
+      bridge.resolveConflict("mine");
+      settle();
+    } catch (error) {
+      hold(errorText(error));
+    }
   });
   // Chi torna qui per scrivere sa subito se di là c'è ancora qualcuno.
   page.listen(window, "focus", () => bridge.check());

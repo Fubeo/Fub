@@ -43,14 +43,17 @@ fn spec(id: &str, title: &str, desc: &str) -> CommandSpec {
 /// Le note su cui lavorare: quelle nominate, o tutto il vault. In tutti e due
 /// i casi solo i documenti il cui sorgente è prosa: queste sono trasformazioni
 /// del testo importato, e sul JSON di un canvas o sullo YAML di un `.base`
-/// cambierebbero struttura e significato.
+/// cambierebbero struttura e significato. Una nota nominata due volte vale una:
+/// non è una copia di sé stessa, e la seconda modifica troverebbe la prima.
 fn target_docs(args: &Args<'_>, host: &dyn HostApi) -> Result<Vec<DocId>, PluginError> {
     let docs = match args.documents("docs") {
         Some(docs) => docs,
         None => host.list_documents(None)?.items,
     };
+    let mut named = std::collections::BTreeSet::new();
     Ok(docs
         .into_iter()
+        .filter(|doc| named.insert(doc.clone()))
         .filter(|doc| {
             host.format_of(doc).is_some_and(|format| {
                 format
@@ -933,16 +936,12 @@ impl CommandProvider for ImportCommands {
         {
             return crate::transfer_commands::invoke(command, args, mode, host);
         }
-        fub_abi::command::validate_params(
-            command,
-            &self
-                .commands()
-                .into_iter()
-                .find(|c| c.id == command)
-                .map(|c| c.params)
-                .unwrap_or_default(),
-            &args,
-        )?;
+        let spec = self
+            .commands()
+            .into_iter()
+            .find(|c| c.id == command)
+            .ok_or_else(|| PluginError::UnknownCommand(command.to_string().into()))?;
+        fub_abi::command::validate_params(command, &spec.params, &args)?;
         let a = Args::new(&args);
         match command {
             IMPORT_NORMALIZE => {
@@ -968,18 +967,21 @@ impl CommandProvider for ImportCommands {
                 )
             }
             IMPORT_DEDUPE => {
-                // Repeatable re-imports: group by (source_file, source_row)
-                // frontmatter; later duplicates of an identical hash plan a
+                // Repeatable re-imports: group by the source fields of the
+                // frontmatter (`source_key`); later duplicates of an identical hash plan a
                 // skip (reported), differing hashes plan nothing (conflict
                 // policy decides at import time, not here).
                 let docs = target_docs(&a, host)?;
                 let mut seen: std::collections::BTreeMap<String, DocId> =
                     std::collections::BTreeMap::new();
                 let mut dups: Vec<DocId> = Vec::new();
+                // Quante si sono guardate davvero: una nota illeggibile no.
+                let mut read = 0;
                 for doc in &docs {
                     let Ok(source) = host.read_document(doc) else {
                         continue;
                     };
+                    read += 1;
                     let key = source_key(&source).unwrap_or_else(|| doc.to_string());
                     if let Some(_first) = seen.get(&key) {
                         dups.push(doc.clone());
@@ -987,7 +989,7 @@ impl CommandProvider for ImportCommands {
                         seen.insert(key, doc.clone());
                     }
                 }
-                let counts = [("count", dups.len()), ("total", docs.len())];
+                let counts = [("count", dups.len()), ("total", read)];
                 if mode.is_dry_run() {
                     let mut plan = CommandPlan {
                         summary: counted(strings::DEDUPE_PLAN, &counts),
@@ -1012,6 +1014,8 @@ fn source_key(source: &str) -> Option<String> {
     let mut file = None;
     let mut row = None;
     let mut sha = None;
+    let mut id = None;
+    let mut entry = None;
     let mut in_fm = false;
     let mut first = true;
     for line in source.lines() {
@@ -1030,19 +1034,28 @@ fn source_key(source: &str) -> Option<String> {
                     "source_file" => file = Some(v.trim().to_string()),
                     "source_row" => row = Some(v.trim().to_string()),
                     "source_sha" => sha = Some(v.trim().to_string()),
+                    "source_id" => id = Some(v.trim().to_string()),
+                    "source_entry" => entry = Some(v.trim().to_string()),
                     _ => {}
                 }
             }
         }
     }
-    match (file, row, sha) {
-        (Some(f), r, s) => Some(format!(
-            "{f}|{}|{}",
-            r.unwrap_or_default(),
-            s.unwrap_or_default()
-        )),
-        _ => None,
+    // Pages of one source share its name: what tells them apart is the row, the
+    // hash or the id, whichever the importer wrote. A name alone proves nothing.
+    // Notes of one JSON file share its hash too: `source_entry` counts them.
+    if row.is_none() && sha.is_none() && id.is_none() {
+        return None;
     }
+    let part = |value: Option<String>| value.unwrap_or_default();
+    Some(format!(
+        "{}|{}|{}|{}|{}",
+        file?,
+        part(row),
+        part(sha),
+        part(id),
+        part(entry)
+    ))
 }
 
 #[cfg(test)]

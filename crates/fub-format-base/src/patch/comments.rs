@@ -32,6 +32,20 @@ struct ItemComments {
     inline: String,
 }
 
+/// Se la riga apre un testo su più righe (`value: |-`): lì sotto un `#` è testo.
+/// Un valore che finisce con una parola come `>10` non lo apre.
+fn opens_block_text(code: &str) -> bool {
+    let mut words = code.split_whitespace().rev();
+    let Some(mark) = words.next().and_then(|last| last.strip_prefix(['|', '>'])) else {
+        return false;
+    };
+    mark.len() <= 2
+        && mark.chars().all(|c| matches!(c, '+' | '-' | '1'..='9'))
+        && words.next().is_none_or(|before| {
+            before == "-" || before.ends_with(':') || before.starts_with(['!', '&'])
+        })
+}
+
 /// Le voci della lista di scalari scritta nelle righe `lines`, coi loro
 /// commenti. `None` se le righe non sono soltanto voci di una riga, commenti e
 /// righe vuote (una lista di mappe, un valore su più righe): allora non si
@@ -57,6 +71,9 @@ fn scalar_items(doc: &Doc<'_>, lines: std::ops::Range<usize>) -> Option<Vec<Item
         }
         let rest = text.trim_start().strip_prefix("- ")?;
         let code = code_of(rest).trim();
+        if opens_block_text(code) {
+            return None;
+        }
         let value: Value = serde_yaml_ng::from_str(code).ok()?;
         if value.is_array() || value.is_object() {
             return None;
@@ -175,8 +192,7 @@ fn nested_rows(texts: &[&str]) -> Option<Vec<Row>> {
             continue;
         }
         let code = code_of(text).trim();
-        let last = code.split_whitespace().next_back()?;
-        if last.starts_with(['|', '>']) {
+        if opens_block_text(code) {
             return None;
         }
         let says: Value = serde_yaml_ng::from_str(code).ok()?;

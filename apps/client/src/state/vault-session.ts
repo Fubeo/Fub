@@ -164,18 +164,22 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// Chiude nell'host il vault che la finestra ha lasciato. Non ferma
   /// l'apertura: il vault nuovo è già aperto, e un guasto chiudendo il vecchio
   /// non deve lasciare la shell a metà. Si dice, voce per voce.
-  async function closeLeftVault(root: string): Promise<void> {
+  /// Torna ciò che ha detto: una riapertura che poi fallisce ricarica la pagina, e
+  /// lo ridice dopo.
+  async function closeLeftVault(root: string): Promise<{ landed: boolean; troubles: string[] }> {
     // Un segnalibro o una disposizione ancora in coda hanno il nome di questo
     // vault: chiuso lui, l'host li rifiuterebbe.
-    if (!await settleStateWrites(root)) sayUnsaved();
+    const landed = await settleStateWrites(root);
+    if (!landed) sayUnsaved();
+    const troubles: string[] = [];
     try {
-      const troubles = await api.closeVault(root);
-      for (const trouble of troubles) ports.notify(t("vault.close.trouble", { error: errorText(trouble) }), "guasto");
+      for (const trouble of await api.closeVault(root)) troubles.push(t("vault.close.trouble", { error: errorText(trouble) }));
     } catch (error) {
       // Già chiuso da chi l'ha lasciato (la demo si chiude da sé): niente da dire.
-      if (isErrorKind(error, "not_found")) return;
-      ports.notify(t("vault.close.trouble", { error: errorText(error) }), "guasto");
+      if (!isErrorKind(error, "not_found")) troubles.push(t("vault.close.trouble", { error: errorText(error) }));
     }
+    for (const trouble of troubles) ports.notify(trouble, "guasto");
+    return { landed, troubles };
   }
 
   /// Il giro di chiusura in corso: chi apre il vault nuovo non riaspetta ciò che
@@ -523,11 +527,11 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// La riapertura: lo stesso svuotamento di un cambio di vault, poi la
   /// chiusura nell'host, poi l'apertura intera. Senza la chiusura l'host
   /// risponderebbe col vault ancora aperto, e il watcher non ripartirebbe.
-  async function reopenVault(turn: Turn, alive: () => boolean): Promise<void> {
+  /// `chosen` è il conto delle scelte quando la si è chiesta.
+  async function reopenVault(turn: Turn, chosen: number, alive: () => boolean): Promise<void> {
     const root = state.vaultRoot;
     if (!root || !alive()) return;
     if (!await emptied(turn, alive)) return;
-    const chosen = wanted;
     let left = false;
     try {
       // I riquadri si rileggono riaprendo: ciò che non è ancora scritto
@@ -540,7 +544,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
       // Da qui l'host non sa più niente di quel vault, finché non si riapre.
       vaultOpens(turn);
       leaveVaultVisit();
-      await closeLeftVault(root);
+      const closed = await closeLeftVault(root);
       if (!alive()) return;
       try {
         await openVaultPath(turn, root, alive, true);
@@ -549,7 +553,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
         // suo vault. Chiuso, ogni salvataggio andrebbe a un vault che non c'è.
         if (turn.opened || !alive()) throw error;
         left = true;
-        welcomeAfterFailure(root, wanted === chosen ? null : wanted, error, viewed);
+        welcomeAfterFailure(root, choices === chosen ? null : wanted, error, viewed && closed.landed, closed.troubles);
       }
     } finally {
       if (!left && !turn.dropped) releaseDocumentSurfaces();
@@ -559,7 +563,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// La riapertura è fallita e l'host ha già chiuso il vault: qui non si può
   /// più scrivere niente, quindi si torna al benvenuto e il perché si legge lì. `next` è
   /// il vault scelto intanto: si apre a pagina nuova.
-  function welcomeAfterFailure(root: string, next: string | null, error: unknown, viewed: boolean): void {
+  function welcomeAfterFailure(root: string, next: string | null, error: unknown, viewed: boolean, troubles: string[]): void {
     try {
       sessionStorage.setItem(CLOSED_VAULT, root);
     } catch {
@@ -571,6 +575,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // Un avviso dato prima della ricarica non lo leggerebbe nessuno.
     const said = [t("settings.open_failed", { reason: errorText(error) })];
     if (!viewed) said.push(t("state.leave_unsaved"));
+    said.push(...troubles);
     reloadWithNotice(said.join("\n"));
   }
 
@@ -668,6 +673,13 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
 
   /// Il vault dell'ultima scelta, o `null` se era una chiusura o la demo.
   let wanted: string | null = null;
+  /// Quante scelte si sono fatte: lo stesso vault scelto due volte è una scelta
+  /// nuova, che `wanted` da solo non distingue.
+  let choices = 0;
+  function want(vault: string | null): void {
+    wanted = vault;
+    choices++;
+  }
 
   /// Un giro abbandonato può aver lasciato fermi gli editor: li libera chi viene
   /// dopo, quando ha finito.
@@ -723,12 +735,12 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
       openAfterReload(dir);
       return Promise.resolve("overtaken");
     }
-    wanted = dir;
+    want(dir);
     return choose(dir, alive, (turn, here) => openVaultPath(turn, dir, here));
   }
 
   function switchTo(name: string, change: VaultChange, alive: () => boolean = ports.alive): Promise<OpenOutcome> {
-    wanted = null;
+    want(null);
     return choose(name, alive, async (turn, here) => {
       if (!await leaveCurrent(here)) return "stayed";
       vaultOpens(turn);
@@ -770,7 +782,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   }
 
   async function close(alive: () => boolean = ports.alive): Promise<void> {
-    wanted = null;
+    want(null);
     await choose(state.vaultRoot, alive, async (turn, here) => {
       await closeVault(turn, here);
       return "stayed";
@@ -781,10 +793,11 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// quello nuovo si è appena aperto.
   function reopen(alive: () => boolean = ports.alive): Promise<void> {
     const asked = state.vaultRoot;
+    const chosen = choices;
     return turns.follow(asked, async (turn) => {
       if (leaving || state.vaultRoot !== asked) return;
       try {
-        await reopenVault(turn, () => alive() && !turn.dropped);
+        await reopenVault(turn, chosen, () => alive() && !turn.dropped);
       } finally {
         await turnOver(turn);
       }

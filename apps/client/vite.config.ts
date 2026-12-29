@@ -609,7 +609,7 @@ export default defineConfig({
           // o farebbe un ciclo fra questo chunk e il ponte: il plugin
           // `bundle-size-budgets` ferma la build in tutti e due i casi
           // (`UNDER_THE_RENDER`).
-          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|frontmatter-range|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/hidden|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|frontmatter-range|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/hidden|comments\/strings|trailing-anchor)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
             return "markdown-render";
           }
           // Le discussioni dei commenti nella Live (il margine, il riquadro, il
@@ -622,7 +622,7 @@ export default defineConfig({
           // verso il basso: nessuna importa un modulo che starebbe nel chunk
           // condiviso, e il plugin `bundle-size-budgets` ferma la build se il
           // chunk entra in un ciclo.
-          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model|notice|link|count|spot)\.ts$|\/src\/editors\/text\/profiles\/markdown\/note-facts\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model|notice|link|count|spot)\.ts$|\/src\/editors\/text\/profiles\/markdown\/(note-facts|reading-blocks)\.ts$/.test(id)) {
             return "markdown-comments";
           }
           // Il renderer delle viste dichiarative (`UiNode`) con il suo

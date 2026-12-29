@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use gridcraft_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
 use gridcraft_model::{
     Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, LineInfo, NoteBox, NoteCorner, Orientation, Sheet,
-    SparklineKind, Style, Table, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
+    SparklineKind, Style, Table, TableFormats, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
 };
 
 use crate::drawing::{Obj, image_content_type, image_ext};
@@ -1228,6 +1228,29 @@ fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], out: &mu
     s
 }
 
+/// The attributes naming the formats of a table or of one of its columns.
+fn table_formats_xml(f: &TableFormats, dxfs: &mut Vec<Style>) -> String {
+    let mut s = String::new();
+    for (attr, style) in [
+        ("headerRowDxfId", &f.header),
+        ("dataDxfId", &f.data),
+        ("totalsRowDxfId", &f.totals),
+        ("headerRowBorderDxfId", &f.header_border),
+        ("tableBorderDxfId", &f.table_border),
+        ("totalsRowBorderDxfId", &f.totals_border),
+    ] {
+        if let Some(style) = style {
+            let _ = write!(s, " {attr}=\"{}\"", dxf_id(dxfs, style));
+        }
+    }
+    for (attr, name) in [("headerRowCellStyle", &f.header_style), ("dataCellStyle", &f.data_style), ("totalsRowCellStyle", &f.totals_style)] {
+        if let Some(name) = name {
+            let _ = write!(s, " {attr}=\"{}\"", esc_attr(name));
+        }
+    }
+    s
+}
+
 fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> String {
     let mut s =
         format!("{XML_DECL}<table xmlns=\"{NS_MAIN}\" id=\"{id}\" name=\"{0}\" displayName=\"{0}\" ref=\"{1}\"", esc_attr(name), t.range.a1());
@@ -1236,7 +1259,8 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
     }
     if t.totals_row {
         s.push_str(" totalsRowCount=\"1\"");
-    } else {
+    } else if t.columns.iter().all(|c| c.totals == TotalsFn::None && c.totals_label.is_none()) {
+        // A table that had a totals row keeps what it held in its columns, for when it comes back.
         s.push_str(" totalsRowShown=\"0\"");
     }
     if let Some(ty) = &t.table_type {
@@ -1245,6 +1269,10 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
     if let Some(c) = t.connection_id {
         let _ = write!(s, " connectionId=\"{c}\"");
     }
+    if let Some(c) = &t.description.comment {
+        let _ = write!(s, " comment=\"{}\"", esc_attr(&encode_xstring(c)));
+    }
+    s.push_str(&table_formats_xml(&t.formats, &mut out.dxfs));
     s.push('>');
     if t.header_row && t.filter_button {
         let end_row = if t.totals_row { t.range.end.row.saturating_sub(1).max(t.range.start.row) } else { t.range.end.row };
@@ -1260,27 +1288,28 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
         }
         let _ = write!(s, " name=\"{}\"", esc_attr(&encode_xstring(name)));
         let totals = col.map(|c| c.totals).unwrap_or_default();
-        if t.totals_row {
-            let f = match totals {
-                TotalsFn::None => None,
-                TotalsFn::Average => Some("average"),
-                TotalsFn::Count => Some("count"),
-                TotalsFn::CountNums => Some("countNums"),
-                TotalsFn::Max => Some("max"),
-                TotalsFn::Min => Some("min"),
-                TotalsFn::Sum => Some("sum"),
-                TotalsFn::StdDev => Some("stdDev"),
-                TotalsFn::Var => Some("var"),
-                TotalsFn::Custom => Some("custom"),
-            };
-            if let Some(f) = f {
-                let _ = write!(s, " totalsRowFunction=\"{f}\"");
-            } else if let Some(l) = col.and_then(|c| c.totals_label.as_ref()) {
-                let _ = write!(s, " totalsRowLabel=\"{}\"", esc_attr(l));
-            }
+        let f = match totals {
+            TotalsFn::None => None,
+            TotalsFn::Average => Some("average"),
+            TotalsFn::Count => Some("count"),
+            TotalsFn::CountNums => Some("countNums"),
+            TotalsFn::Max => Some("max"),
+            TotalsFn::Min => Some("min"),
+            TotalsFn::Sum => Some("sum"),
+            TotalsFn::StdDev => Some("stdDev"),
+            TotalsFn::Var => Some("var"),
+            TotalsFn::Custom => Some("custom"),
+        };
+        if let Some(f) = f {
+            let _ = write!(s, " totalsRowFunction=\"{f}\"");
+        } else if let Some(l) = col.and_then(|c| c.totals_label.as_ref()) {
+            let _ = write!(s, " totalsRowLabel=\"{}\"", esc_attr(l));
+        }
+        if let Some(c) = col {
+            s.push_str(&table_formats_xml(&c.formats, &mut out.dxfs));
         }
         let calc = col.and_then(|c| c.formula.as_ref()).filter(|f| !f.is_empty());
-        let custom = if t.totals_row && totals == TotalsFn::Custom { col.and_then(|c| c.totals_label.as_ref()) } else { None };
+        let custom = if totals == TotalsFn::Custom { col.and_then(|c| c.totals_label.as_ref()) } else { None };
         let xml = col.and_then(|c| c.xml.as_ref());
         if calc.is_none() && custom.is_none() && xml.is_none() {
             s.push_str("/>");
@@ -1307,9 +1336,20 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) -> 
     let style = if t.style.is_empty() { String::new() } else { format!(" name=\"{}\"", esc_attr(&t.style)) };
     let _ = write!(
         s,
-        "<tableStyleInfo{} showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/></table>",
+        "<tableStyleInfo{} showFirstColumn=\"{}\" showLastColumn=\"{}\" showRowStripes=\"{}\" showColumnStripes=\"{}\"/>",
         style, t.first_col as u8, t.last_col as u8, t.banded_rows as u8, t.banded_cols as u8
     );
+    let d = &t.description;
+    if d.alt_text.is_some() || d.alt_summary.is_some() {
+        let _ = write!(s, "<extLst><ext uri=\"{{504A1905-F514-4f6f-8877-14C23A59335A}}\" xmlns:x14=\"{X14_NS}\"><x14:table");
+        for (attr, text) in [("altText", &d.alt_text), ("altTextSummary", &d.alt_summary)] {
+            if let Some(text) = text {
+                let _ = write!(s, " {attr}=\"{}\"", esc_attr(&encode_xstring(text)));
+            }
+        }
+        s.push_str("/></ext></extLst>");
+    }
+    s.push_str("</table>");
     s
 }
 

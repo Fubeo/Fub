@@ -28,8 +28,10 @@ Il component model isola la memoria. Il runtime corrente:
   budget che riparte con la scadenza; oltre è una trap) perché un guest che genera identità o chiavi non riceva valori
   prevedibili; ogni altro import WASI è collegato a una trap;
 - non concede filesystem o rete diretti;
-- impone un limite alla memoria lineare e agli elementi di ogni tabella, che
-  l'host alloca per il componente;
+- impone un limite a tutte le memorie lineari dell'istanza insieme e a tutti gli
+  elementi delle sue tabelle, che l'host alloca per il componente;
+- legge un file `.wasm` fino a 64 MiB, installato o messo a mano nella cartella
+  dei componenti;
 - usa epoch interruption per la deadline;
 - converte trap e timeout in `PluginError`;
 - limita la profondità delle conversioni ricorsive;

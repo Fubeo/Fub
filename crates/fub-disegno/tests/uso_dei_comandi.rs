@@ -423,6 +423,36 @@ fn ogni_comando_da_le_stesse_operazioni_con_la_radice_scalata() {
     }
 }
 
+/// Taglia si prova prima di copiare: l'anteprima di un oggetto libero va e non tocca il disegno,
+/// quella di un oggetto bloccato o di un disegno in sola lettura è rifiutata.
+#[test]
+fn l_anteprima_di_taglia_dice_se_il_taglio_andrebbe() {
+    let prova = |testo: &str, scelto: &str| {
+        let (mut d, _) = apri(testo);
+        let prima = d.revisione();
+        let esito = d
+            .comando(DrawingCommandRequest {
+                revision: d.revisione(),
+                id: format!("{PREFISSO}edit.cut"),
+                selection: vec![scelto.to_string()],
+                value: json!({}),
+                preview: true,
+            })
+            .expect("il comando risponde");
+        assert!(esito.ops.is_none());
+        assert_eq!(d.revisione(), prima);
+        // Il taglio vero, dopo la prova, dà lo stesso rifiuto.
+        let vero = esegui(&mut d, "edit.cut", &[scelto], json!({})).expect("il comando risponde");
+        assert_eq!(vero.refused, esito.refused);
+        assert_eq!(vero.ops.is_some(), esito.refused.is_none());
+        esito.refused
+    };
+    assert_eq!(prova(NOMINATI, "oa1a1a1a1"), None);
+    assert_eq!(prova(NOMINATI, "ob2b2b2b2"), Some(DrawingRefusal::Locked));
+    let sola_lettura = NOMINATI.replacen(" fub:version=\"1\"", "", 1);
+    assert!(prova(&sola_lettura, "oa1a1a1a1").is_some());
+}
+
 /// Un simbolo che un `<use>` del file ripete senza essere un'istanza del motore non si toglie: il
 /// disegno del `<use>` sparirebbe.
 #[test]

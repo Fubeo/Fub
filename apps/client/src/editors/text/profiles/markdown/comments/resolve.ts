@@ -38,14 +38,16 @@ export interface ArchivedDiscussion {
   readonly messages: readonly MessageHeader[];
 }
 
-/// Il testo dentro una riga dell'archivio.
+/// Il testo dentro una riga dell'archivio. Un `%` seguito da un altro, o in
+/// fondo, prende una `\` in più di quelle che ha: così anche `%%%` non chiude
+/// il commento, e un `%\%` scritto a mano si rilegge com'era.
 export function archiveEscape(text: string): string {
-  return oneLine(text).replace(/%%/g, "%\\%").replace(/\{(==|>>)/g, "\\{$1").replace(/%$/, "%\\");
+  return oneLine(text).replace(/%(\\*)(?=%|$)/g, "%$1\\").replace(/\{(==|>>)/g, "\\{$1");
 }
 
 /// Il testo di una riga dell'archivio, come si legge.
 export function archiveUnescape(text: string): string {
-  return text.replace(/%\\$/, "%").replace(/\\\{(==|>>)/g, "{$1").replace(/%\\%/g, "%%");
+  return text.replace(/\\\{(==|>>)/g, "{$1").replace(/%(\\*)\\(?=%|$)/g, "%$1");
 }
 
 const HEAD = /^%%fub:risolto (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?): ?(.*)%%$/;

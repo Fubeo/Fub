@@ -64,6 +64,9 @@ describe("i tratteggi", () => {
     expect(dashOf("8 6", 4, "butt")).toBeNull();
     expect(dashOf("5 1 2", 2, "butt")).toBeNull();
     expect(dashOf("0 6", 2, "round")).toBe("dotted");
+    // Tutto a zero si disegna continuo.
+    expect(dashOf("0, 0", 2, "butt")).toBe("solid");
+    expect(dashOf("0", 2, "round")).toBe("solid");
   });
 });
 

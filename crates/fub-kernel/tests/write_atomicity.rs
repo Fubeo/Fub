@@ -257,3 +257,19 @@ fn opaque_bytes_change_an_entry_not_an_invented_document() {
         fub_abi::Event::DocumentChanged { id: changed, .. } if changed == &id
     )));
 }
+
+/// I ganci di scrittura girano dopo la preparazione: un nome già preso, anche
+/// scritto in un'altra forma Unicode, si rifiuta prima.
+#[test]
+fn a_new_file_whose_normalized_name_is_taken_is_refused_before_the_hooks() {
+    let mut ws = vault();
+    ws.write_document_bytes(&DocId::new("caff\u{e8}.fal"), b"uno\n", None)
+        .unwrap();
+
+    let refused = ws.prepare_document_bytes_write(&DocId::new("caffe\u{300}.fal"), None);
+
+    assert!(matches!(
+        refused.err(),
+        Some(fub_kernel::KernelError::AlreadyExists(_))
+    ));
+}

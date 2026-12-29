@@ -799,8 +799,11 @@ export async function openMenuUguale(page) {
   await apriGruppoDelMenu(page, "Selezione");
   const colore = rigaDelGruppo(page, /Colore tratto/);
   await colore.waitFor();
-  const scelta = (await colore.getAttribute("aria-disabled")) !== "true";
-  if (!scelta) throw new Error("l'ellisse non è scelta: le voci di Uguale restano spente");
+  // La riga compare prima che il motore abbia detto cosa è scelto: si aspetta che si accenda.
+  const riga = await colore.elementHandle();
+  await page.waitForFunction((el) => el.getAttribute("aria-disabled") !== "true", riga, { timeout: 5_000 }).catch(() => {
+    throw new Error("l'ellisse non è scelta: le voci di Uguale restano spente");
+  });
   await page.evaluate(() => document.fonts.ready);
 }
 

@@ -166,7 +166,7 @@ consenso e non ripiega mai sul vault privato.
 | `X/_index.<ext>` | utente | pagina della cartella `X` ([0229](../decisions/0229-pagina-della-cartella.md)) |
 | allegati e file sconosciuti | utente | contenuto da preservare |
 | `.trash/` | utente | file cestinati |
-| `.fub/` | servizio | stato, cache e storage namespaced |
+| `.fub/` | servizio | stato, cache e storage namespaced; come `.trash/` si riconosce con ogni maiuscola: su macOS e Windows `.FUB/` è la stessa cartella |
 
 Un file sconosciuto esiste anche se nessun provider lo riconosce. Non viene
 eliminato né escluso da un backup senza una scelta esplicita.

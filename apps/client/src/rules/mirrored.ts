@@ -240,8 +240,9 @@ const DOS_DEVICES = new Set([
 
 /// Le cartelle che sono lo **spazio macchina** del vault e non il suo
 /// contenuto. Gemella di `MACHINE_DIRS`: di là la politica di esclusione dice
-/// che la scansione non le guarda, qui che nessun nome le nomina.
-const MACHINE_DIRS = new Set([".fub", ".trash"]);
+/// che la scansione non le guarda, qui che nessun nome le nomina. In maiuscolo:
+/// su un disco che non distingue le maiuscole `.Fub` è `.fub`.
+const MACHINE_DIRS = new Set([".FUB", ".TRASH"]);
 
 /// Il massimo per **segmento**, in byte. Gemella di `MAX_SEGMENT_BYTES`.
 const MAX_SEGMENT_BYTES = 255;
@@ -287,7 +288,7 @@ export function nameFault(path: string, naming: Naming): NameFault | null {
     // stanno dentro il vault e non sono il vault. Arriva prima di `hidden`
     // perché a chi legge serve la frase giusta — quella cartella non è «un nome
     // che la scansione salterebbe», è la cartella di Fub.
-    if (MACHINE_DIRS.has(segment)) return "machine";
+    if (MACHINE_DIRS.has(segment.toUpperCase())) return "machine";
     if (naming === "existing") {
       // L'altra metà del recinto: un primo segmento che comincia con una
       // lettera di drive non nomina un posto **dentro** il vault, lo nomina al

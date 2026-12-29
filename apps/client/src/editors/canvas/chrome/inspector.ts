@@ -37,7 +37,7 @@ import { numberField, type NumberField } from "../../../kit";
 import { textCardName } from "../card-name";
 import { cardKindOf } from "../../core/cards/contract";
 import { DROP_MIN_SIZE } from "../drop-layout";
-import { edgeEnd, reversedEdge, type CanvasDocument, type CanvasEdge, type CanvasEdgeSide, type CanvasNode } from "../model";
+import { reversedEdge, type CanvasDocument, type CanvasEdge, type CanvasNode } from "../model";
 import { upsertEdgePatch, upsertNodePatch, type CanvasPatch } from "../operation";
 import { partsSections, type PartsHeading } from "../parts-picker";
 import { readingOrder, type ReadingEntry } from "../reading-order";
@@ -45,9 +45,12 @@ import { boardSources, sourceBar, sourceNeeds, type BoardSource, type SourceFact
 import { rawTable, type RawTable, type RawTablePort } from "./raw-table";
 import { colorWell, type ColorWell } from "./color-well";
 import { heldDrafts, type Draft, type DraftView } from "./drafts";
+import { SIDE_CHOICES, tipsOf, withLabel, withSide, withTips, type EdgeTips } from "./edge-choices";
 import { editingPart } from "./editing-part";
 import { typedText } from "./typed-text";
 import { ensureCanvasIcons } from "./icons";
+
+export { SIDE_CHOICES, tipsOf, withLabel, withSide, withTips, type EdgeTips, type SideChoice } from "./edge-choices";
 
 /** L'id della linguetta «Schede»: l'ispettore lo ricorda. */
 export const CARDS_PANEL_ID = "canvas.cards";
@@ -1532,47 +1535,6 @@ export function colorOf(nodes: readonly CanvasNode[]): string | undefined | null
   return common === "" ? undefined : common;
 }
 
-/** Le punte di un filo, come le sceglie «Punte». */
-export type EdgeTips = "none" | "start" | "end";
-
-/**
- * Le punte di un filo come le sceglie «Punte»; `null` se ne ha due, che la
- * scelta non dice. Senza `fromEnd` e `toEnd` il filo è come JSON Canvas lo
- * legge: nessuna punta all'inizio, una alla fine.
- */
-export function tipsOf(edge: CanvasEdge): EdgeTips | null {
-  const from = edgeEnd(edge, "from");
-  const to = edgeEnd(edge, "to");
-  if (from === to) return from === "none" ? "none" : null;
-  return from === "arrow" ? "start" : "end";
-}
-
-/** Il filo con le punte `tips`, scritte per intero da tutte e due le parti. */
-export function withTips(edge: CanvasEdge, tips: EdgeTips): CanvasEdge {
-  return { ...edge, fromEnd: tips === "start" ? "arrow" : "none", toEnd: tips === "end" ? "arrow" : "none" };
-}
-
-/** Le scelte di «Lato»: `auto` toglie il lato dal file. */
-export type SideChoice = "auto" | CanvasEdgeSide;
-export const SIDE_CHOICES: readonly SideChoice[] = ["auto", "top", "right", "bottom", "left"];
-
-/** Il filo con il lato `side` di una sua estremità; `auto` lo toglie. */
-export function withSide(edge: CanvasEdge, end: "from" | "to", side: SideChoice): CanvasEdge {
-  const next = { ...edge };
-  const key = end === "from" ? "fromSide" : "toSide";
-  if (side === "auto") delete next[key];
-  else next[key] = side;
-  return next;
-}
-
-/** Il filo con l'etichetta `label`; il testo vuoto la toglie. */
-export function withLabel(edge: CanvasEdge, label: string): CanvasEdge {
-  const next = { ...edge };
-  if (label === "") delete next.label;
-  else next.label = label;
-  return next;
-}
-
 /** Consegna agli elementi che si lasciano ciò che si era scritto per loro. */
 type Settle = (drafts: readonly Draft[]) => void;
 
@@ -1790,7 +1752,7 @@ function mountCard(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mou
     if (raw !== null && only !== undefined) raw.sync(only);
   };
 
-  const part = editingPart(() => chosenOf(edit).nodes, build, sync, () => settle(drafts()));
+  const part = editingPart(() => chosenOf(edit).nodes, build, sync, () => settle(drafts()), life);
   life.add(() => inner?.close());
   part.refresh();
   return {
@@ -1845,6 +1807,9 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mou
 
   const build = (edges: CanvasEdge[]): void => {
     inner?.close();
+    // Il campo nasce vuoto e nessuno ci ha scritto: per lo stesso filo il testo
+    // di prima lo farebbe passare per un'etichetta cancellata a mano.
+    typing.leave(null, "");
     const own = openLifetime();
     inner = own;
     box.replaceChildren();
@@ -1904,7 +1869,8 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mou
       }
       own.listen(select, "change", () => {
         const choice = SIDE_CHOICES.find((each) => each === select.value);
-        if (choice !== undefined) writeEdges(edit, [id], (edge) => withSide(edge, end, choice));
+        // Una scelta respinta torna a dire il lato del file.
+        if (choice === undefined || !writeEdges(edit, [id], (edge) => withSide(edge, end, choice))) part.refresh();
       });
       return select;
     };
@@ -1945,14 +1911,18 @@ function mountEdge(host: HTMLElement, edit: CanvasEditPort, settle: Settle): Mou
       option.setAttribute("aria-checked", String(choice === current));
       option.disabled = readOnly;
     }
-    if (parts.from !== dom.activeElement) parts.from.value = only.fromSide ?? "auto";
-    if (parts.to !== dom.activeElement) parts.to.value = only.toSide ?? "auto";
+    // Anche col fuoco dentro: la scelta si scrive subito, e un annulla non deve
+    // lasciare qui il lato di prima.
+    const from = only.fromSide ?? "auto";
+    const to = only.toSide ?? "auto";
+    if (parts.from.value !== from) parts.from.value = from;
+    if (parts.to.value !== to) parts.to.value = to;
     parts.from.disabled = readOnly;
     parts.to.disabled = readOnly;
     parts.reverse.disabled = readOnly;
   };
 
-  const part = editingPart(() => chosenOf(edit).edges, build, sync, () => settle(drafts()));
+  const part = editingPart(() => chosenOf(edit).edges, build, sync, () => settle(drafts()), life);
   life.add(() => inner?.close());
   part.refresh();
   return {

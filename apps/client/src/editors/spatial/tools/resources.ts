@@ -562,9 +562,16 @@ export class ResourceCopies {
       if (elem === null) return false;
     }
     const fresh = this.ids.next("resource");
+    const [known, written] = [this.renamed.size, this.adds.length];
     this.renamed.set(id, fresh);
     const copy = this.adopt(fitted(this.withIds(elem, fresh), fit));
-    if (copy === null) return false;
+    if (copy === null) {
+      // Né lei né ciò che si era già copiato per lei: chi la chiede ancora
+      // avrebbe un rimando a una copia che non c'è.
+      for (const each of [...this.renamed.keys()].slice(known)) this.renamed.delete(each);
+      this.adds.length = written;
+      return false;
+    }
     this.home ??= homeOf(this.model);
     this.adds.push({ op: "add", parent: this.home.parent, pos: { last: true }, elem: copy });
     return true;

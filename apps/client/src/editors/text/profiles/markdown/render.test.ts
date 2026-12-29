@@ -202,6 +202,19 @@ describe("contenuto Markdown reso", () => {
     expect(html).toContain('id="uno-segreto-x"');
   });
 
+  it("l'id di un titolo sottolineato vale come quello di un titolo con i cancelletti", () => {
+    for (const source of ["# Uno ^mio-id\n", "Uno ^mio-id\n===\n", "Uno ^mio-id  \n---\n", "> Uno ^mio-id\n> ===\n"]) {
+      const heading = content(`\`\`\`toc\n\`\`\`\n\n${source}`).querySelector("h1, h2")!;
+      expect(heading.id, source).toBe("mio-id");
+      expect(heading.textContent, source).toBe("Uno");
+    }
+    expect(renderMarkdown("```toc\n```\n\nUno ^mio-id\n===\n").html).not.toContain("^mio-id");
+    // Prima dei cancelletti di chiusura non è un id, come per il provider.
+    const closed = content("## Uno ^mio-id ##\n").querySelector("h2")!;
+    expect(closed.id).not.toBe("mio-id");
+    expect(closed.textContent).toBe("Uno ^mio-id");
+  });
+
   it("un wikilink scritto dentro il codice resta com'è nell'indice e nell'ancora", () => {
     const { html } = renderMarkdown("```toc\n```\n\n# Usa `[[Nota|Alias]]`");
     expect(html.match(/\[\[Nota\|Alias\]\]/g)).toHaveLength(2);

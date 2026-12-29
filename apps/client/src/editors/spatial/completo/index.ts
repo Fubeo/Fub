@@ -402,29 +402,35 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   const inViaggio = (lavoro: Promise<string | null | void>): void => {
     void (ctx.motore?.inViaggio?.segue(lavoro, (perche) => perche ?? null) ?? lavoro);
   };
+  /// La famiglia per un clic: una che era in errore si riprova. `null` se è pronta (o il Completo
+  /// si è chiuso), se no la frase detta, col nome della voce: lo stesso percorso serve Allinea,
+  /// Elaborazione tracciati e Trasforma, ognuna con la sua famiglia.
+  const preparaFamiglia = async (famiglia: string, comando: string): Promise<string | null> => {
+    const stato = carica.stato(famiglia).kind === "errore" ? await carica.riprova(famiglia) : await carica.famiglia(famiglia);
+    if (chiuso || stato.kind === "pronta") return null;
+    const chiave = stato.kind === "errore" && stato.perche === "no-memory" ? "draw.comando.nonPronto.memoria" : "draw.comando.nonPronto";
+    const frase = t(chiave, { comando });
+    dipendenze.annuncia(frase);
+    return frase;
+  };
   // Un comando dell'indice con altri valori fissi, dal percorso unico (`eseguiVoce`): la
   // sezione «Allinea» lo usa per i suoi pulsanti. Il primo clic porta la famiglia della voce
   // (chunk e preparazione), come la finestra di un comando; dopo un errore il clic la riprova.
   // Il comando parte solo da una famiglia pronta. Chiuso il Completo, non parte.
-  const eseguiPerId = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean; readonly rifatto?: boolean } = {}): Promise<void> => {
-    if (chiuso) return Promise.resolve();
+  /// `true` se il comando è andato (`eseguiVoce`).
+  const eseguiConEsito = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean; readonly rifatto?: boolean } = {}): Promise<boolean> => {
+    if (chiuso) return Promise.resolve(false);
     // Chi chiude sa del comando prima che l'indice e la famiglia arrivino.
     const partito = ctx.motore?.inViaggio?.parte();
     return indice().then(async (pronto) => {
-      if (chiuso) return;
+      if (chiuso) return false;
       const voce = pronto.voci.find((one) => one.id === id);
-      if (voce === undefined || !("comando" in voce.chiamata)) return;
-      const stato =
-        carica.stato(voce.famiglia).kind === "errore" ? await carica.riprova(voce.famiglia) : await carica.famiglia(voce.famiglia);
-      if (chiuso) return;
-      if (stato.kind !== "pronta") {
-        // Il nome della voce, non della sezione: lo stesso percorso serve Allinea,
-        // Elaborazione tracciati e Trasforma, ognuna con la sua famiglia.
-        const chiave = stato.kind === "errore" && stato.perche === "no-memory" ? "draw.comando.nonPronto.memoria" : "draw.comando.nonPronto";
-        const frase = t(chiave, { comando: nomeVoce(voce) });
-        dipendenze.annuncia(frase);
+      if (voce === undefined || !("comando" in voce.chiamata)) return false;
+      const frase = await preparaFamiglia(voce.famiglia, nomeVoce(voce));
+      if (chiuso) return false;
+      if (frase !== null) {
         partito?.(perduta(frase));
-        return;
+        return false;
       }
       const fisso = (voce.chiamata as { readonly valore?: unknown }).valore;
       const base = typeof fisso === "object" && fisso !== null ? (fisso as Readonly<Record<string, unknown>>) : {};
@@ -432,9 +438,17 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const senza = opzioni.senzaFinestra === true ? { ...voce, finestra: false } : voce;
       // Una finestra aspetta la persona: chi chiude non aspetta lei.
       if (senza.finestra) partito?.();
-      await lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: conValori(voce, base, valori) } }, opzioni.rifatto);
+      return lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: conValori(voce, base, valori) } }, opzioni.rifatto);
+    }, () => {
+      // L'indice non è arrivato: il clic lo dice, e quello dopo lo richiede.
+      if (chiuso) return false;
+      const frase = t("draw.completo.indice.failed");
+      dipendenze.annuncia(frase);
+      partito?.(perduta(frase));
+      return false;
     }).finally(() => partito?.());
   };
+  const eseguiPerId = (...argomenti: Parameters<typeof eseguiConEsito>): Promise<void> => eseguiConEsito(...argomenti).then(() => undefined);
   // L'ultima elaborazione andata (`object.pathfinder.*`, dalla sezione, dal menu o dai
   // tasti), che Ripeti Elaborazione tracciati rifà sugli oggetti scelti adesso (K6 T13,
   // come VectorCraft): le forme composte non contano. Vale finché il Completo è aperto.
@@ -468,9 +482,14 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// I Dati del grafico scelto (`grafico-dati-finestra.ts`), con le parole della famiglia
   /// «grafici», che arriva prima di aprire la finestra.
   const apriDatiGrafico = async (): Promise<void> => {
-    const stato = await carica.famiglia("grafici");
+    const stato = carica.stato("grafici").kind === "errore" ? await carica.riprova("grafici") : await carica.famiglia("grafici");
     if (chiuso) return;
-    const testi = stato.kind === "pronta" ? carica.testi("grafici") : null;
+    // Senza le parole della famiglia la finestra mostrerebbe i nomi grezzi dei campi.
+    if (stato.kind !== "pronta") {
+      dipendenze.annuncia(t("draw.window.failed"));
+      return;
+    }
+    const testi = carica.testi("grafici");
     const inglese = languageCurrent().startsWith("en");
     const parola = (chiave: string, valori: Readonly<Record<string, string>> = {}): string => {
       const una = testi?.[chiave];
@@ -482,8 +501,8 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // Le opzioni di un effetto già applicato: la sua finestra coi valori che ha, e OK manda
   // `effect.setParams` coi soli valori cambiati (la finestra non legge ogni valore, un colore, e
   // uno che non tocca resta com'è). La usano la sezione Aspetto e la domanda di «Effetto…».
-  const modificaEffetto = (voce: VoceIndice, posto: Readonly<Record<string, unknown>>, params: Readonly<Record<string, unknown>>): Promise<boolean> => {
-    if (chiuso) return Promise.resolve(false);
+  const modificaEffetto = async (voce: VoceIndice, posto: Readonly<Record<string, unknown>>, params: Readonly<Record<string, unknown>>): Promise<boolean> => {
+    if (chiuso || (await preparaFamiglia(voce.famiglia, nomeVoce(voce))) !== null || chiuso) return false;
     const iniziali = Object.fromEntries(
       Object.entries(params).filter((coppia): coppia is [string, string | number | boolean] => ["string", "number", "boolean"].includes(typeof coppia[1])),
     );
@@ -497,17 +516,18 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     });
   };
   /// `rifatto`: «Applica ultimo effetto», che non chiede e non diventa lui l'ultimo.
-  const lancia = async (scelta: VoceIndice, rifatto = false): Promise<void> => {
+  const lancia = async (scelta: VoceIndice, rifatto = false): Promise<boolean> => {
     let voce = scelta;
+    let partito: ((perche?: string | null) => void) | undefined;
     // «Modalità di disegno» (K6 T11): la voce senza modo apre la scelta; il comando parte col modo scelto.
     if (voce.id === "view.drawMode" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
       if (!chiuso) await apriModoDisegno(portaModoDisegno, ctx.life);
-      return;
+      return false;
     }
     // Dati del grafico: la tabella dei dati al posto della finestra dello schema.
     if (voce.id === "graph.setData" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
       if (!chiuso) await apriDatiGrafico();
-      return;
+      return false;
     }
     // Predefinito illuminazione 3D (menu Effetto): la finestra chiede il preset; il posto
     // dell'effetto 3D nella pila degli oggetti scelti lo trova il client, come lo vuole il motore.
@@ -515,10 +535,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const esito = await chiama(dipendenze, "disegno.effect.list", {}, false).catch(() => null);
       const pile = esito === null || esito.refused !== null ? null : pileDaLettura(esito.reading);
       const posto = pile === null ? "nessuno" : postoDel3D(pile);
-      if (chiuso) return;
+      if (chiuso) return false;
       if (typeof posto === "string") {
         dipendenze.annuncia(t(posto === "nessuno" ? "draw.lightingPreset.none" : "draw.lightingPreset.mixed"));
-        return;
+        return false;
       }
       voce = { ...voce, chiamata: { ...voce.chiamata, valore: posto } } as VoceIndice;
     }
@@ -531,7 +551,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const pile = esito === null || esito.refused !== null ? null : pileDaLettura(esito.reading);
       const prima = pile?.[0];
       const index = prima === undefined ? -1 : prima.effetti.findIndex((effetto) => effetto.id === voce.id);
-      if (chiuso) return;
+      if (chiuso) return false;
       if (prima !== undefined && index >= 0) {
         const effetto = etichettaDi(voce).replace(/…$/u, "");
         const modifica = await confirm(t("draw.effectExists.question", { effetto }), {
@@ -539,19 +559,28 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
           okLabel: t("draw.effectExists.edit"),
           cancelLabel: t("draw.effectExists.addNew"),
         });
-        if (chiuso) return;
+        if (chiuso) return false;
         if (modifica) {
           await modificaEffetto(voce, { index, item: null, ...((pile?.length ?? 0) > 1 ? { aligned: true } : {}) }, prima.effetti[index]!.params);
-          return;
+          return false;
         }
       }
     }
     const chiave = JSON.stringify([voce.id, voce.chiamata, dipendenze.selezione()]);
-    if (inVolo.has(chiave)) return;
+    if (inVolo.has(chiave)) return false;
     inVolo.add(chiave);
     try {
       // ≡ › Modifica › Cancella con dei punti scelti toglie quei punti, come Canc.
-      if (voce.id === "edit.clear" && cancellaPunti()) return;
+      if (voce.id === "edit.clear" && cancellaPunti()) return false;
+      // Una finestra si apre con le parole della sua famiglia, e una famiglia in errore si riprova:
+      // se non arriva, il clic lo dice e il prossimo la richiede.
+      if (voce.finestra || carica.stato(voce.famiglia).kind === "errore") {
+        // Un comando senza finestra è già partito: chi chiude lo sa mentre la famiglia si riprova.
+        partito = voce.finestra ? undefined : dipendenze.motore?.inViaggio?.parte();
+        const frase = await preparaFamiglia(voce.famiglia, nomeVoce(voce));
+        if (frase !== null) partito?.(perduta(frase));
+        if (chiuso || frase !== null) return false;
+      }
       const coiPunti = (dipendenze.punti?.() ?? []).length > 0;
       const andata = await eseguiVoce(voce, dipendenze);
       if (andata && ripetibili.has(voce.id)) ultimaElaborazione = voce.id;
@@ -561,8 +590,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (andata && voce.id === "view.drawMode" && (modo === "normal" || modo === "behind")) modoDiDisegno = modo;
       // I punti scelti possono essere cambiati: lo stato dello strumento si rilegge.
       if (andata && coiPunti && !chiuso) opzioni.tasti?.rileggiStato?.();
+      return andata;
     } finally {
       inVolo.delete(chiave);
+      partito?.();
     }
   };
   // La sezione «Allinea» (T13, giro 2): dall'indice, senza caricare la famiglia `trasforma`,
@@ -832,7 +863,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         const esito = await chiama(dipendenze, `disegno.${id}`, valore, false).catch(() => null);
         return esito === null || esito.refused !== null ? null : esito.reading;
       },
-      esegui: (id, valori) => eseguiPerId(id, valori, { senzaFinestra: true }),
+      esegui: (id, valori) => eseguiConEsito(id, valori, { senzaFinestra: true }),
     },
     simboloCorrente,
   );
@@ -975,26 +1006,25 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     rileggi?.();
     return null;
   };
+  /// Lo strumento che una voce sceglie al posto del suo comando, da ogni ingresso (menu, ricerca, tasto).
+  const strumentoDi = (voce: VoceIndice): string | null => {
+    // Il comando del pennello (`path.blob`) vuole il suo tratto, che solo lo strumento dà: la voce della
+    // ricerca sceglie lo strumento Pennello tondo (K6 T12, giro 2).
+    if (voce.id === "path.blob") return STRUMENTO_PENNELLO;
+    // Attacca degli Oggetti sul tracciato senza un tracciato sceglie lo strumento, il cui clic su un
+    // tracciato vi attacca gli oggetti scelti (come `attach` senza `path` in VectorCraft).
+    if (voce.id === "object.objectsOnPath.attach") return STRUMENTO_OGGETTI_SUL_TRACCIATO;
+    return "strumento" in voce.chiamata ? voce.chiamata.strumento : null;
+  };
   // Una voce del menu o della ricerca: uno strumento lo sceglie l'editor; un
   // comando del motore parte dal percorso unico.
   const avvia = (voce: VoceIndice, azioni: AzioniVoci): void => {
-    // Il comando del pennello (`path.blob`) vuole il suo tratto, che solo lo strumento dà: la voce della
-    // ricerca sceglie lo strumento Pennello tondo (K6 T12, giro 2).
-    if (voce.id === "path.blob") {
-      azioni.strumento(STRUMENTO_PENNELLO);
-      return;
-    }
-    // Attacca degli Oggetti sul tracciato senza un tracciato sceglie lo strumento, il cui clic su un
-    // tracciato vi attacca gli oggetti scelti (come `attach` senza `path` in VectorCraft).
-    if (voce.id === "object.objectsOnPath.attach") {
-      azioni.strumento(STRUMENTO_OGGETTI_SUL_TRACCIATO);
+    const strumento = strumentoDi(voce);
+    if (strumento !== null) {
+      azioni.strumento(strumento);
       return;
     }
     const chiamata = voce.chiamata;
-    if ("strumento" in chiamata) {
-      azioni.strumento(chiamata.strumento);
-      return;
-    }
     if ("client" in chiamata) {
       const propria = vociDelCompleto.get(chiamata.client);
       if (propria !== undefined) propria.esegui();
@@ -1037,8 +1067,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     esegui: (voce) => {
       if (chiuso) return;
       // Uno strumento del motore con tasto (Maiusc+B) lo sceglie l'editor, come dalla colonna.
-      if ("strumento" in voce.chiamata) {
-        opzioni.tasti?.strumento?.(voce.chiamata.strumento);
+      const strumento = strumentoDi(voce);
+      if (strumento !== null) {
+        opzioni.tasti?.strumento?.(strumento);
         return;
       }
       // Una voce del client col tasto di VectorCraft (Righelli Ctrl+R, Applica ultimo effetto

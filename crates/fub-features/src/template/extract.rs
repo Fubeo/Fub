@@ -88,8 +88,13 @@ pub(super) fn extract(
     let body = match grezzo {
         Some(grezzo) => {
             let ctx = context(host)?;
+            // Il segno si cerca nel modello, non in ciò che ne esce: il titolo
+            // può contenere `{{selection}}` come testo.
+            let mark = mark_for(&grezzo);
+            let marked = grezzo.replace(SELECTION, &mark);
             wrap_selection(
-                expand_full(&grezzo, &file_name(&id), &ctx, host)?,
+                expand_full(&marked, &file_name(&id), &ctx, host)?,
+                &mark,
                 &selected,
             )
         }
@@ -171,17 +176,33 @@ fn replacement(
     )
 }
 
+/// Dove un template vuole la selezione.
+const SELECTION: &str = "{{selection}}";
+
+/// Ciò che sta al posto di [`SELECTION`] mentre gli altri segnaposto si
+/// espandono: caratteri che il nome di una nota non può avere, in una sequenza
+/// che il modello non contiene già.
+fn mark_for(template: &str) -> String {
+    let mut n = 0usize;
+    loop {
+        let mark = format!("\0{n}\u{1}");
+        if !template.contains(&mark) {
+            return mark;
+        }
+        n += 1;
+    }
+}
+
 /// Il corpo della nota estratta da un template: la selezione dove il template
-/// dice `{{selection}}`, altrimenti in coda al suo testo dopo una riga vuota,
+/// ha il suo segno (`mark`), altrimenti in coda al suo testo dopo una riga vuota,
 /// con i terminatori di riga del template.
 ///
 /// La sorgente toglie la selezione in ogni caso (al suo posto un link, un
 /// embed o niente), quindi un template che non la colloca non può lasciarla
 /// fuori: il testo non starebbe più da nessuna parte (difetto I21).
-fn wrap_selection(expanded: String, selected: &str) -> String {
-    const SELECTION: &str = "{{selection}}";
-    if expanded.contains(SELECTION) {
-        return expanded.replace(SELECTION, selected);
+fn wrap_selection(expanded: String, mark: &str, selected: &str) -> String {
+    if expanded.contains(mark) {
+        return expanded.replace(mark, selected);
     }
     if expanded.is_empty() {
         return selected.to_string();
