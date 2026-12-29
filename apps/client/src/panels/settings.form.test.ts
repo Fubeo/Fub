@@ -1109,6 +1109,20 @@ describe("righe dipendenti (item.dep) nell'aggiornamento per riga e nella ricerc
     }
   });
 
+  it("una riga dipendente si spegne anche mentre ci si scrive, e il testo battuto resta", async () => {
+    await openFullPanel(copieRows(true));
+    const field = () => rowOf("versioning.interval").querySelector<HTMLInputElement>(".setting-step-input")!;
+    field().focus();
+    field().value = "25";
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+    stored("versioning.enabled").value = false;
+    settingChanged("versioning.enabled");
+    await vi.waitFor(() => expect(rowOf("versioning.interval").dataset.depOff).toBe("true"));
+    expect(rowOf("versioning.interval").querySelector(".setting-dep-note")).not.toBeNull();
+    expect(controlsOf(rowOf("versioning.interval")).every((ctrl) => ctrl.disabled)).toBe(true);
+    expect(field().value).toBe("25");
+  });
+
   it("una riga dipendente che cambia valore mentre il genitore è spento resta spenta", async () => {
     await openFullPanel(copieRows(false));
     const intervalBefore = rowOf("versioning.interval");
