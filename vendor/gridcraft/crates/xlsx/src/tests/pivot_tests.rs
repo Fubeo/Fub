@@ -65,7 +65,15 @@ fn workbook() -> Workbook {
         totals_row: false,
         columns: headers
             .iter()
-            .map(|h| TableColumn { name: (*h).into(), totals: TotalsFn::None, totals_label: None, formula: None, unique_name: None, xml: None })
+            .map(|h| TableColumn {
+                name: (*h).into(),
+                totals: TotalsFn::None,
+                totals_label: None,
+                formula: None,
+                unique_name: None,
+                xml: None,
+                formats: Default::default(),
+            })
             .collect(),
         style: "TableStyleMedium2".into(),
         banded_rows: true,
@@ -76,6 +84,8 @@ fn workbook() -> Workbook {
         filter: vec![],
         table_type: None,
         connection_id: None,
+        formats: Default::default(),
+        description: Default::default(),
     });
     wb.names.push(DefinedName { name: "SalesData".into(), scope: None, formula: "Data!$A$1:$F$9".into(), comment: String::new(), hidden: false });
 
