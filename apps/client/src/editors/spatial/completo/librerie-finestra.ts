@@ -17,7 +17,7 @@
 
 import { openDialog } from "../../../kit/dialog";
 import { formBody, formCheck, formError, formNote } from "../../../kit/form";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { t } from "../strings";
 import { applicaEsito, chiama, chiamaConArgomenti, type DipendenzeComando } from "./esegui";
 import { motivoDelRifiuto } from "../motore/rifiuto";
@@ -94,8 +94,7 @@ export function creaPortaLibrerie(dipendenze: DipendenzeComando, etichetta: stri
 
 /// Apre la finestra. `vita` è quella del Completo: chiuso il disegno, la finestra si chiude da sola.
 export function apriFinestraLibrerie(porta: PortaLibrerie, vita: Lifetime): void {
-  const own = openLifetime();
-  vita.add(() => own.close());
+  const own = vita.child();
 
   let libreria: string | null = null;
   let campioni: readonly CampioneVoce[] = [];

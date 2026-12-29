@@ -25,7 +25,6 @@
 //   come il comando.
 
 import { numberField, numberText, type NumberField } from "../../../kit/number-field";
-import { openLifetime } from "../../../ui/lifetime";
 import { showContextMenu, type MenuItem } from "../../../ui/menu";
 import { t, type DrawKey } from "../strings";
 import { registraSezione, type ContestoSezione, type ContornoSelezione, type Sezione, type Sezioni } from "./sezioni";
@@ -560,8 +559,7 @@ function disegnaContorno(contesto: ContestoSezione, azioni: AzioniContorno): () 
         }
         // Chi sta scrivendo in un campo non lo perde: la sezione si rifà quando il fuoco esce.
         // Una volta sola: rifatta la sezione, il campo di adesso è di chi ci scrive.
-        const attesa = openLifetime();
-        vita.add(() => attesa.close());
+        const attesa = vita.child();
         attesa.listen(corpo, "focusout", (evento) => {
           const verso = (evento as FocusEvent).relatedTarget;
           if ((verso instanceof Node && corpo.contains(verso)) || !corpo.isConnected) return;

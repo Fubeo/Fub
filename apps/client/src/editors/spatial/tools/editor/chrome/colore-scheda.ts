@@ -129,8 +129,7 @@ export function salvaCampione(
   if (motore?.conMotore?.() && motore.eseguiComando) {
     const prima = documentSwatches(model).length;
     // Si ascolta finché il campione arriva, o finché la scheda si chiude.
-    const lifeAttesa = openLifetime();
-    vita.add(() => lifeAttesa.close());
+    const lifeAttesa = vita.child();
     const arrivato = (): void => {
       const ora = ctx.engine.model;
       if (!ora || documentSwatches(ora).length <= prima) return;
@@ -152,8 +151,7 @@ export function apriColoreDelDisegno(
   anchor?: HTMLElement | null,
   onClose?: () => void,
 ): FloatingSheetHandle {
-  const life = openLifetime();
-  ctx.life.add(() => life.close());
+  const life = ctx.life.child();
   const doc = ctx.root.ownerDocument;
   const full = ctx.workspace === "full";
   // Lo strumento del motore, se in mano, conta più di quello di Fub.
@@ -492,7 +490,11 @@ export function apriColoreDelDisegno(
     content: hostWrap,
     label: t("draw.cornice.color.sheet_label"),
     className: "draw-colore-foglio",
-    onClose,
+    onClose: () => {
+      onClose?.();
+      // Chiusa la scheda finiscono anche i suoi ascolti, non solo col disegno.
+      life.close();
+    },
     lifetime: life,
   });
 

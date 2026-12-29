@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Lifetime, openLifetime } from "../../../../../ui/lifetime";
 import { SceneEngine } from "../../../scene/engine";
 import { createDrawEditor } from "../../editor";
 import { parseBrush } from "../../../../../ink/brush";
@@ -45,6 +45,19 @@ describe("scheda del colore della cornice (Piano 8 T16)", () => {
     expect(aperti()).toBe(0);
     piu().click();
     expect(aperti()).toBe(1);
+  });
+
+  it("aperta e chiusa più volte non lascia niente di aperto nella vita dell'editor", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
+    editor.setTool("rect");
+    const figlie = vi.spyOn(Lifetime.prototype, "child");
+    for (let i = 0; i < 6; i++) host.querySelector<HTMLButtonElement>(".draw-opzioni-more")!.click();
+    const aperte = figlie.mock.results.filter((r) => !(r.value as Lifetime).closed);
+    const nate = figlie.mock.results.length;
+    figlie.mockRestore();
+    expect(nate).toBeGreaterThan(2);
+    expect(aperte).toHaveLength(0);
+    expect(document.querySelectorAll(".draw-colore-foglio:not(.draw-foglio-esce)")).toHaveLength(0);
   });
 
   it("nel Semplice apre dalla fila opzioni, salva un campione in un passo di annulla e aggiorna l'opacità", () => {

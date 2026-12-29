@@ -47,8 +47,7 @@ export function nextGridStep(current: number, dir: -1 | 1): number {
 }
 
 export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   const doc = document;
   const wrap = doc.createElement("div");
   wrap.className = "draw-piu";
@@ -203,6 +202,7 @@ export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
     label: t("draw.cornice.piu.title"),
     className: "draw-piu-foglio",
     lifetime: life,
+    onClose: () => life.close(),
   });
   return sheet;
 }

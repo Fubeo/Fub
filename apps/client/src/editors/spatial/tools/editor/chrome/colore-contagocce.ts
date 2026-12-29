@@ -7,7 +7,6 @@
 
 import { openLayer } from "../../../../../kit/layers";
 import { parseColor, toHexText } from "../../../../../kit/color/model";
-import { openLifetime } from "../../../../../ui/lifetime";
 import { readEyedropperSample } from "../../../motore/contagocce-semplice";
 import { toScene } from "../../../view";
 import { HIT_PX } from "../constants";
@@ -52,8 +51,7 @@ export function coloreSottoIlPunto(
 export function apriContagocce(ctx: EditorContext, options: ContagocceOptions): Promise<string | null> {
   const doc = ctx.host.ownerDocument;
   const stage = ctx.stage;
-  const life = openLifetime();
-  ctx.life.add(() => life.close());
+  const life = ctx.life.child();
   const veil = doc.createElement("div");
   veil.className = "draw-colore-pick";
   const loupe = doc.createElement("div");
