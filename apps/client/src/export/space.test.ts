@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RenderedDocument } from "../host/contract";
+import { t } from "../i18n/strings";
 import { focusableElements } from "../ui/a11y";
 import type { ExportNote } from "./block-actions";
 import { blockId, printBlocks } from "./paginate/measure";
@@ -671,6 +672,85 @@ describe("lo spazio «Esporta in PDF»", () => {
     expect(space.profile.pagina.orizzontale).toBe(true);
     expect(space.element.querySelector(".export-profile-name")?.textContent).toBe("Profilo A · modificato");
     space.close();
+  });
+
+  it("un salvataggio finito mentre si scrive il nome nuovo resta: «Torna al profilo com'era» non lo toglie", async () => {
+    const profileA: ExportProfile = { ...defaultProfile(), nome: "Profilo A", tema: "relazione" };
+    const shelf: ProfileShelf = {
+      profiles: [{ id: "a", name: "Profilo A", profile: profileA, future: false }],
+      vaultDefault: null,
+      typeDefault: null,
+      noteType: null,
+      effective: "a",
+    };
+    const name = () => space.element.querySelector(".export-profile-name")?.textContent;
+    const { store, saves, renames } = controllableProfiles(shelf);
+    const { space } = open({ profile: profileA, profileId: "a", profiles: store });
+    await settle();
+    const rename = async (to: string) => {
+      await pickProfileMenu(space, t("pdf_export.profiles.rename"));
+      await settle();
+      const field = document.querySelector<HTMLInputElement>("[role=dialog] input, dialog input, .prompt-dialog input")!;
+      field.value = to;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      return () => field.form!.requestSubmit();
+    };
+
+    // Il salvataggio finisce mentre la domanda del nome è aperta.
+    space.setProfile({ ...space.profile, tema: "essenziale" });
+    await pickProfileMenu(space, "Salva in «Profilo A»");
+    const confirm = await rename("Tesi");
+    saves[0]!.gate.resolve("a");
+    await settle();
+    confirm();
+    await settle();
+    renames[0]!.gate.resolve();
+    await settle();
+    expect(name()).toBe("Tesi");
+    space.setProfile({ ...space.profile, tema: "classico" });
+    await pickProfileMenu(space, t("pdf_export.profiles.revert"));
+    expect([space.profile.tema, space.profile.nome]).toEqual(["essenziale", "Tesi"]);
+
+    // E uno che finisce dopo il nome nuovo non rimette quello di prima.
+    vi.mocked(store.list).mockResolvedValue({ ...shelf, profiles: [{ id: "a", name: "Tesi", profile: space.profile, future: false }] });
+    space.setProfile({ ...space.profile, tema: "classico" });
+    await pickProfileMenu(space, "Salva in «Tesi»");
+    (await rename("Tesi finale"))();
+    await settle();
+    renames[1]!.gate.resolve();
+    await settle();
+    saves[1]!.gate.resolve("a");
+    await settle();
+    expect(name()).toBe("Tesi finale");
+    expect(space.profile.tema).toBe("classico");
+    space.close();
+  });
+
+  it("dopo una resa fallita, «Stampa…» durante la resa nuova la aspetta", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    const next = deferred<RenderedDocument>();
+    let asked = 0;
+    let follow!: (event: "changed" | "saved") => void;
+    const render = vi.fn(() => (asked++ === 0 ? Promise.reject(new Error("niente")) : next.promise));
+    const { space } = open({ render, follow: (changed) => ((follow = changed), () => {}) });
+    try {
+      await settle();
+      follow("changed");
+      await new Promise((resolve) => setTimeout(resolve, FOLLOW_QUIET_MS + 50));
+      await settle();
+      expect(asked).toBe(2);
+      const printing = space.print();
+      await settle();
+      expect(print).not.toHaveBeenCalled();
+      next.resolve(note(8));
+      await settle();
+      await printing;
+      expect(print).toHaveBeenCalledTimes(1);
+    } finally {
+      space.close();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("«Stampa…» subito dopo un cambio di margini aspetta i fogli del nuovo layout", async () => {

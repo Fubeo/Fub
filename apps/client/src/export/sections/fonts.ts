@@ -134,6 +134,13 @@ export class PrintFonts {
 
   constructor(private readonly source: VaultFontSource | null) {}
 
+  /// Lascia cadere le scelte ancora in lettura: il profilo a cui andavano
+  /// non è più quello, e il carattere arrivato tardi cadrebbe sul nuovo.
+  dropChoices(): void {
+    this.choices.testo.cancel();
+    this.choices.titoli.cancel();
+  }
+
   /// L'elenco, se è arrivato.
   get list(): VaultFontList | null {
     return this.listed;
@@ -259,8 +266,7 @@ export class PrintFonts {
 
   dispose(): void {
     this.disposed = true;
-    this.choices.testo.cancel();
-    this.choices.titoli.cancel();
+    this.dropChoices();
     for (const face of this.added) document.fonts?.delete(face);
     this.added.length = 0;
     for (const file of this.css.keys()) setVaultFontFamily(file, null);

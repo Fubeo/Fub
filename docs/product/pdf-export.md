@@ -345,7 +345,8 @@ Il pulsante del profilo nella barra apre il menu «Profili di esportazione»:
   per le note «tipo»»: il segno dice se il profilo scelto lo è; un clic lo
   accende o lo spegne. Il predefinito del tipo vale prima di quello del
   vault.
-- «Torna al profilo com'era» rimette le regolazioni del profilo scelto.
+- «Torna al profilo com'era» rimette le regolazioni del profilo scelto; un
+  carattere del vault ancora in lettura non ci cade più sopra.
 
 Ogni voce passa dai comandi del core (`pdf.profiles`, `pdf.profile_save`,
 `pdf.profile_copy`, `pdf.profile_rename`, `pdf.profile_default`); un avviso
