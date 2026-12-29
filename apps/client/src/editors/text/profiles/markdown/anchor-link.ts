@@ -60,7 +60,9 @@ export function anchorAtCursor(state: EditorState, random: () => number = crypto
   if (!node) return null;
   // Con "\n": la lunghezza del testo è in posizioni anche in una nota CRLF.
   const slice = state.doc.sliceString(node.from, node.to);
-  const written = findTrailingAnchor(slice);
+  // Un titolo sottolineato tiene l'id sull'ultima riga del testo, sopra i segni.
+  const rule = node.name.startsWith("Setext") ? node.getChildren("HeaderMark").pop() : undefined;
+  const written = findTrailingAnchor(rule ? slice.slice(0, rule.from - node.from).trimEnd() : slice);
   if (HEADING.test(node.name)) {
     // Un titolo con un id scritto si risolve per quell'id, non per il testo.
     if (written) return { anchor: { kind: "block", id: written.raw }, insert: null };

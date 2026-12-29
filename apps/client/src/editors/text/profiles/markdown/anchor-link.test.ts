@@ -19,6 +19,8 @@ describe("anchorAtCursor", () => {
 
   it("un titolo con un id scritto si collega per l'id", () => {
     expect(anchorAtCursor(state("# Capitolo ^cap1\n", 3))?.anchor).toEqual({ kind: "block", id: "cap1" });
+    expect(anchorAtCursor(state("Capitolo ^cap1\n===\n", 3))).toEqual({ anchor: { kind: "block", id: "cap1" }, insert: null });
+    expect(anchorAtCursor(state("Su due\nrighe ^cap1  \n---\n", 3))?.anchor).toEqual({ kind: "block", id: "cap1" });
   });
 
   it("un paragrafo con l'id lo riusa, senza scrivere", () => {
