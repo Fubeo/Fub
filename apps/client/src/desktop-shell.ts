@@ -18,7 +18,7 @@ import { resolvedReference, settings } from "./host/query";
 import { forwardNotice, onEvent, startKernelRouter } from "./state/kernel";
 import { settingTouches } from "./state/setting-change";
 import { mountLocale } from "./state/locale";
-import { emit, on, setVaultName, state } from "./state/store";
+import { emit, on, setVaultName, state, vaultVisit } from "./state/store";
 import { loadLayout, layout as paneLayout } from "./state/layout";
 import { canSplit } from "./state/layout-limits";
 import { loadCommandSpecs } from "./state/vault";
@@ -133,7 +133,7 @@ import { createVaultSession, takeClosedVault, takeNextVault, type OpenOutcome } 
 import { newNoteInActiveSpace } from "./state/new-note";
 import { creationHost, paletteHost } from "./state/palette-host";
 import { vaultGestures } from "./ui/vault-gestures";
-import { FILES_STARTUP, FILES_STARTUP_NOTE, startupCommand, startupNote } from "./state/startup";
+import { FILES_STARTUP, FILES_STARTUP_NOTE, STARTUP_NEW_NOTE, startupCommand, startupNote } from "./state/startup";
 import { startupClock } from "./state/startup-timing";
 import { reportSlowStartup } from "./state/startup-report";
 import { preferredPaneMode } from "./state/pane-mode";
@@ -513,15 +513,17 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   // rimetterebbe il vault appena tolto.
   const recentReads = new Race();
   life.add(() => recentReads.cancel());
+  /// `true` solo se l'elenco a schermo è quello appena letto.
   const refreshRecents = () => recentReads.last(async (expected) => {
-    if (!recentWrap || !recentList) return;
+    // Una gara nuova partita dopo la chiusura non l'annulla più nessuno.
+    if (life.closed || !recentWrap || !recentList) return false;
     const vaults: Array<{ root: string; name: string; icon?: string | null }> =
       await expected(api.knownVaults().catch(() => []));
     // Solo se reali da host: mai lista finta (U02).
     recentList.replaceChildren();
     if (vaults.length === 0 || hasVault()) {
       recentWrap.hidden = true;
-      return;
+      return true;
     }
     recentWrap.hidden = false;
     for (const vault of vaults.slice(0, 8)) {
@@ -549,15 +551,17 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       item.append(open, forget, path);
       recentList.append(item);
     }
+    return true;
   });
   const forgetRecent = async (root: string): Promise<void> => {
     try {
       await api.forgetVault(root);
     } catch (error) {
-      notify(errorText(error), "guasto");
+      if (!life.closed) notify(errorText(error), "guasto");
       return;
     }
-    await refreshRecents();
+    // Superata da un'altra rilettura, il fuoco è suo o di dove si è andati.
+    if (await refreshRecents() !== true || life.closed) return;
     // Il bottone premuto non c'è più: il fuoco va al recente che ha preso il suo
     // posto, o all'apertura se l'elenco è finito.
     (recentList?.querySelector<HTMLElement>("button") ?? openBtn)?.focus();
@@ -1355,8 +1359,11 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
   // Un documento aperto mentre si legge la scelta è più nuovo di lei: la nota
   // d'avvio non lo scavalca.
   const decided = openingsSoFar();
+  // La scelta è di questo vault: in un altro, aperto intanto, non fa niente.
+  const visit = vaultVisit();
+  const here = (): boolean => alive() && vaultVisit() === visit;
   const entries = await settings();
-  if (!alive()) return;
+  if (!here()) return;
   const choice = entries.find((entry) => entry.spec.key === FILES_STARTUP)?.value;
   const note = startupNote(choice, entries.find((entry) => entry.spec.key === FILES_STARTUP_NOTE)?.value);
   if (note !== null) {
@@ -1364,17 +1371,27 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
     // una scheda vuota sopra la sessione.
     try {
       await api.readDocument(note);
-      if (!alive()) return;
-      await openDocument(note, { unlessOpenedSince: decided });
+      if (!here()) return;
+      await openDocument(note, { unlessOpenedSince: decided, visit });
     } catch (error) {
-      if (alive()) notify(t("app.startup_note_failed", { path: note, reason: errorText(error) }), "guasto");
+      if (here()) notify(t("app.startup_note_failed", { path: note, reason: errorText(error) }), "guasto");
     }
     return;
   }
   if (openingsSoFar() !== decided) return;
   const id = startupCommand(choice);
   const entry = id === null ? undefined : allCommands().find((candidate) => candidate.id === id);
-  if (entry) startCommand(entry, paletteHost);
+  if (!entry) return;
+  // Anche mentre il comando lavora un documento aperto intanto è più nuovo.
+  if (entry.id === STARTUP_NEW_NOTE) {
+    await newNoteInActiveSpace({ unlessOpenedSince: decided });
+    return;
+  }
+  startCommand(entry, {
+    ...paletteHost,
+    onEffect: (effect, vault) =>
+      effect.kind === "navigate" && openingsSoFar() !== decided ? undefined : paletteHost.onEffect(effect, vault),
+  });
 }
 
 async function pickVault(): Promise<void> {

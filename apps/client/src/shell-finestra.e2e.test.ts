@@ -7,7 +7,7 @@
 // `shell-e2e-support.ts`.
 import { describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
-import type { SettingEntry, KnownVault } from "./host/contract";
+import type { CommandSpec, SettingEntry, KnownVault } from "./host/contract";
 import { mount, start, settle, waitFor, textToVideo, VAULT, useShellHarness } from "./shell-e2e-support";
 
 // Ogni gesto monta la shell vera: qui un giro sta fra 0,5 e 3 s, sul runner CI
@@ -559,6 +559,64 @@ describe("aperture in gara: vince l'ultima chiesta", () => {
     expectShowing("Spesa", "pane, latte");
     expect(tabNames().some((name) => name.includes("Senza titolo"))).toBe(false);
     expect(host.atGate("invokeCommand").some((c) => c.args[0] === "note.create")).toBe(false);
+  });
+
+  it("la nota d'avvio di un vault non si apre in quello aperto intanto", async () => {
+    const choices = [["files.startup", "note"], ["files.startup-note", "note/Spesa.md"]]
+      .map(([key, value]) => ({ spec: { key }, value, source: "machine" }) as unknown as SettingEntry);
+    let read!: ReturnType<typeof hold>;
+    const { startup } = await mount(VAULT, choices, undefined, [], null, [], (fake) => {
+      read = hold(fake, "readDocument", (doc) => doc === "note/Spesa.md");
+    });
+    await read.reached;
+    const { openVault } = await import("./desktop-shell");
+    await openVault("/altro");
+    await settle();
+    read.release();
+    await startup;
+    await settle();
+    await settle();
+    expect(tabNames().some((name) => name.includes("Spesa"))).toBe(false);
+  });
+
+  it("la nota nuova d'avvio non nasce se intanto si è aperto un documento", async () => {
+    const choice = { spec: { key: "files.startup" }, value: "new", source: "machine" } as unknown as SettingEntry;
+    let types!: ReturnType<typeof hold>;
+    const { host, startup } = await mount(VAULT, [choice], undefined, [], null, [], (fake) => {
+      types = hold(fake, "invokeCommand", (id) => id === "note.type.list");
+    });
+    await types.reached;
+    const controller = await import("./state/document-controller");
+    await controller.openDocument("note/Spesa.md", { gesture: true });
+    types.release();
+    await startup;
+    await settle();
+    await settle();
+    expectShowing("Spesa", "pane, latte");
+    expect(host.atGate("invokeCommand").some((c) => c.args[0] === "note.create")).toBe(false);
+  });
+
+  it("la nota del giorno d'avvio non scavalca il documento aperto mentre nasceva", async () => {
+    const choice = { spec: { key: "files.startup" }, value: "daily", source: "machine" } as unknown as SettingEntry;
+    const daily: CommandSpec = { id: "note.daily", title: "Nota del giorno", description: "", params: [], keybinding: null, scope: { writes: true, reach: "vault", reversible: true }, surfaces: [] };
+    let born!: ReturnType<typeof hold>;
+    const { startup } = await mount(VAULT, [choice], undefined, [], null, [daily], (fake) => {
+      const api = fake.module.api;
+      const original = api.invokeCommand;
+      api.invokeCommand = ((id: string, ...rest: unknown[]) => id === "note.daily"
+        ? Promise.resolve({ notify: null, effect: { kind: "navigate", doc: "note/Riunione.md" }, undo: null, partial: null })
+        : (original as (...args: unknown[]) => unknown)(id, ...rest)) as typeof api.invokeCommand;
+      born = hold(fake, "invokeCommand", (id) => id === "note.daily");
+    });
+    await born.reached;
+    const controller = await import("./state/document-controller");
+    await controller.openDocument("note/Spesa.md", { gesture: true });
+    born.release();
+    await startup;
+    await settle();
+    await settle();
+    expectShowing("Spesa", "pane, latte");
+    expect(tabNames().some((name) => name.includes("Riunione"))).toBe(false);
   });
 
   it("durante un'apertura lenta il percorso in testa è già del documento chiesto", async () => {
