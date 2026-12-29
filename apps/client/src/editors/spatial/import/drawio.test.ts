@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TEXT_FAMILY } from "../tools/text";
 import type { Diagram, GroupNode, ImageNode, LineNode, Node, PathNode, ShapeNode, TextNode } from "./diagram";
 import { drawioInPng, NotDrawio, readDrawio } from "./drawio";
+import { pagesOf } from "./drawio/file";
 
 // I file delle prove, scritti come li scrive draw.io: un modello con la
 // radice, il livello di partenza e le celle.
@@ -97,6 +98,14 @@ describe("il file", () => {
     expect((find(diagram, "0:a") as ShapeNode).box).toEqual({ min: [10, 10], max: [110, 60] });
     expect((find(diagram, "1:b") as ShapeNode).box).toEqual({ min: [970, 40], max: [1010, 80] });
     expect(diagram.layers).toHaveLength(1);
+  });
+
+  it("le pagine compresse hanno un tetto in tutto, non una per una", async () => {
+    const bytes = new TextEncoder().encode(model(vertex("a", "", [0, 0, 40, 40], "Una")));
+    const page = `<diagram>${base64(await compressed(bytes, "deflate-raw"))}</diagram>`;
+    const file = `<mxfile>${page.repeat(3)}</mxfile>`;
+    expect(pagesOf(file, bytes.length * 3)).toHaveLength(3);
+    expect(() => pagesOf(file, bytes.length * 3 - 1)).toThrow(NotDrawio);
   });
 
   it("legge un modello solo, senza tavole, e la carta bianca non è un colore", () => {

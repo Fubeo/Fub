@@ -241,11 +241,10 @@ pub(super) fn convert_inlines<'a>(
                 });
             }
             NodeValue::Link(link) => {
-                let mut label_text = String::new();
-                let label =
-                    convert_inlines(child, source, offsets, ctx, acc, &mut label_text, down);
+                // L'etichetta si scrive subito nel testo del blocco: un link che
+                // ci sta dentro (`[![foto](a.png)](b.md)`) registra lì il suo posto.
                 let start = text_out.len();
-                text_out.push_str(&label_text);
+                let label = convert_inlines(child, source, offsets, ctx, acc, text_out, down);
                 push_link(
                     acc,
                     &mut out,
@@ -309,11 +308,8 @@ pub(super) fn convert_inlines<'a>(
                 let hand_written = written_alias(source, span)
                     || synthetic.as_deref() != parsed.target.wiki_inner().as_deref();
                 let (label, in_text) = if hand_written {
-                    let mut label_text = String::new();
-                    let the =
-                        convert_inlines(child, source, offsets, ctx, acc, &mut label_text, down);
                     let start = text_out.len();
-                    text_out.push_str(&label_text);
+                    let the = convert_inlines(child, source, offsets, ctx, acc, text_out, down);
                     (Some(the), start..text_out.len())
                 } else {
                     // Il testo mostrato entra nel testo del blocco lo stesso —
@@ -327,9 +323,10 @@ pub(super) fn convert_inlines<'a>(
                 push_link(acc, &mut out, parsed.target, label, embed, span, in_text);
             }
             NodeValue::Image(img) => {
-                let mut label_text = String::new();
-                let label =
-                    convert_inlines(child, source, offsets, ctx, acc, &mut label_text, down);
+                // L'etichetta si scrive subito nel testo del blocco: un link che
+                // ci sta dentro (`[![foto](a.png)](b.md)`) registra lì il suo posto.
+                let start = text_out.len();
+                let label = convert_inlines(child, source, offsets, ctx, acc, text_out, down);
                 // Un'immagine È un riferimento incorporato, e finché non entrava
                 // in `links` nessun riferimento ad allegato veniva aggiornato al
                 // rename, né risultava fra gli orfani (13.1): non perché il path
@@ -337,8 +334,6 @@ pub(super) fn convert_inlines<'a>(
                 // L'`alt` entra nel testo del blocco come l'etichetta di un
                 // link: è testo che l'autore ha scritto, e chi cerca la
                 // didascalia la trova. La posizione del link nel testo è la sua.
-                let start = text_out.len();
-                text_out.push_str(&label_text);
                 push_link(
                     acc,
                     &mut out,

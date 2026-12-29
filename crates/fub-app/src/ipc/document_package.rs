@@ -26,8 +26,9 @@ pub(crate) async fn read_document_package(
     vault: Option<String>,
     base: String,
 ) -> Result<tauri::ipc::Response, PackageFailure> {
-    let id = doc_id(&id)?;
-    let base = revision_of(&base)?;
+    let (id, base) = asked(&app, vault.as_deref(), || {
+        Ok((doc_id(&id)?, revision_of(&base)?))
+    })?;
     off_main(app, move |host| {
         host.read_document_package(vault.as_deref(), &id, &base)
             .map(tauri::ipc::Response::new)
@@ -46,16 +47,18 @@ pub(crate) async fn write_document_package(
     app: AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<String, PackageFailure> {
-    let header = document_write_header(request.headers())?;
-    let id = doc_id(&header.id)?;
-    let bytes = crate::resources::resource_write_body(&request)?;
-    if bytes.len() > PACKAGE_MAX_BYTES as usize {
-        return Err(DocumentPackageError::TooLarge {
-            limit: PACKAGE_MAX_BYTES,
+    let (header, id, bytes) = asked(&app, None, || {
+        let header = document_write_header(request.headers())?;
+        let id = doc_id(&header.id)?;
+        let bytes = crate::resources::resource_write_body(&request)?;
+        if bytes.len() > PACKAGE_MAX_BYTES as usize {
+            return Err(DocumentPackageError::TooLarge {
+                limit: PACKAGE_MAX_BYTES,
+            }
+            .into());
         }
-        .into());
-    }
-    let bytes = bytes.to_vec();
+        Ok((header, id, bytes.to_vec()))
+    })?;
     off_main(app, move |host| {
         let vault = header.vault.as_deref();
         host.write_document_package(vault, &id, &header, &bytes)
@@ -76,24 +79,26 @@ pub(crate) async fn save_document_draft(
     app: AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<(), PackageFailure> {
-    let header = document_write_header(request.headers())?;
-    if header.create {
-        return Err(PluginError::BadArgs(Text::message(
-            "host.document.write_header_shape",
-            vec![Arg::text("header", DOCUMENT_WRITE_HEADER)],
-        ))
-        .into());
-    }
-    let id = doc_id(&header.id)?;
-    let base = revision_of(&header.base)?;
-    let bytes = crate::resources::resource_write_body(&request)?;
-    if bytes.len() > DRAFT_PACKAGE_MAX_BYTES as usize {
-        return Err(DocumentPackageError::TooLarge {
-            limit: DRAFT_PACKAGE_MAX_BYTES,
+    let (header, id, base, bytes) = asked(&app, None, || {
+        let header = document_write_header(request.headers())?;
+        if header.create {
+            return Err(PluginError::BadArgs(Text::message(
+                "host.document.write_header_shape",
+                vec![Arg::text("header", DOCUMENT_WRITE_HEADER)],
+            ))
+            .into());
         }
-        .into());
-    }
-    let bytes = bytes.to_vec();
+        let id = doc_id(&header.id)?;
+        let base = revision_of(&header.base)?;
+        let bytes = crate::resources::resource_write_body(&request)?;
+        if bytes.len() > DRAFT_PACKAGE_MAX_BYTES as usize {
+            return Err(DocumentPackageError::TooLarge {
+                limit: DRAFT_PACKAGE_MAX_BYTES,
+            }
+            .into());
+        }
+        Ok((header, id, base, bytes.to_vec()))
+    })?;
     off_main(app, move |host| {
         let vault = header.vault.as_deref();
         host.save_document_draft(vault, &id, &base, &bytes)
@@ -114,7 +119,7 @@ pub(crate) async fn read_document_draft_package(
     id: String,
     vault: Option<String>,
 ) -> Result<tauri::ipc::Response, PackageFailure> {
-    let id = doc_id(&id)?;
+    let id = asked(&app, vault.as_deref(), || Ok(doc_id(&id)?))?;
     off_main(app, move |host| {
         host.read_document_draft_package(vault.as_deref(), &id)
             .map(|draft| tauri::ipc::Response::new(draft.map(draft_frame).unwrap_or_default()))
@@ -204,20 +209,37 @@ pub(crate) async fn read_document_rendition(
     app: AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<tauri::ipc::Response, PluginError> {
-    let bytes = crate::resources::resource_write_body(&request)?;
-    if bytes.len() > RENDITION_INPUT_MAX_BYTES {
-        return Err(PluginError::BadArgs(Text::message(
-            "host.document.rendition_too_large",
-            vec![Arg::int("max", RENDITION_INPUT_MAX_BYTES as i64)],
-        )));
-    }
-    let bytes = bytes.to_vec();
+    let bytes = rendition_body(&request);
+    let bytes = for_the_shell(&app.state::<Host>(), None, bytes)?;
     off_main(app, move |host| {
         Ok(tauri::ipc::Response::new(
             host.read_document_rendition(&bytes).unwrap_or_default(),
         ))
     })
     .await
+}
+
+/// I byte dell'immagine di [`read_document_rendition`], entro il tetto.
+fn rendition_body(request: &tauri::ipc::Request<'_>) -> Result<Vec<u8>, PluginError> {
+    let bytes = crate::resources::resource_write_body(request)?;
+    if bytes.len() > RENDITION_INPUT_MAX_BYTES {
+        return Err(PluginError::BadArgs(Text::message(
+            "host.document.rendition_too_large",
+            vec![Arg::int("max", RENDITION_INPUT_MAX_BYTES as i64)],
+        )));
+    }
+    Ok(bytes.to_vec())
+}
+
+/// Ciò che un comando legge dalla richiesta prima di ogni I/O: anche un rifiuto
+/// di qui esce nella lingua di chi guarda. La shell mostra solo una frase, e un
+/// messaggio ancora con la sua chiave lo sostituirebbe con uno generico.
+fn asked<T>(
+    app: &AppHandle,
+    vault: Option<&str>,
+    read: impl FnOnce() -> Result<T, PackageFailure>,
+) -> Result<T, PackageFailure> {
+    read().map_err(|failure| localized(&app.state::<Host>(), vault, failure))
 }
 
 /// Un errore dell'host nella lingua del vault, come [`for_the_shell`]; gli

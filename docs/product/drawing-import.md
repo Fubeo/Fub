@@ -38,7 +38,7 @@ delle porte.
 | File | Da dove |
 | --- | --- |
 | `.excalidraw`, `.excalidraw.json` | Excalidraw, «Salva su disco» o «Esporta» |
-| `.drawio`, `.dio`, `.drawio.xml` | draw.io, il file del diagramma, con le pagine compresse o no |
+| `.drawio`, `.dio`, `.drawio.xml` | draw.io, il file del diagramma, con le pagine compresse o no (al più 64 MiB in tutto, una volta aperte) |
 | `.drawio.svg`, `.drawio.png` | draw.io, un'immagine esportata col diagramma dentro |
 
 Il programma si riconosce dal contenuto, non dal nome: un `.json`, un `.xml`,

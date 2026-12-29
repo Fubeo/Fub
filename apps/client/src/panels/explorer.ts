@@ -879,7 +879,7 @@ export function treeEntries(): HTMLElement[] {
 }
 
 export function entry(path: string): HTMLElement | undefined {
-  return treeEntries().find((v) => v.dataset.path === path);
+  return fileListEl.querySelector<HTMLElement>(`li[role="treeitem"][data-path="${CSS.escape(path)}"]`) ?? undefined;
 }
 
 /// Accende il `tabindex` di **una** voce sola: quella che il tab troverà
@@ -928,7 +928,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     const li = document.createElement("li");
     const row = folderRow(sub);
     li.appendChild(row);
-    const open = state.expanded.has(sub.path);
+    const open = !empty(sub) && state.expanded.has(sub.path);
     const subPage = folderNoteIn(sub.path, state.handledExtensions, view.existing, legacyPages);
     // Il ruolo sta sul `<li>` e non sulla riga, perché il `<li>` è ciò che
     // contiene anche il sottoalbero: un `treeitem` che non contiene il proprio
@@ -1410,6 +1410,8 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
     clearDropMarks();
   });
   row.addEventListener("dragover", (e) => {
+    // Un trascinamento da fuori, sosta compresa, è di `wireOutsideDrops`.
+    if (!drag) return;
     const gesture = dropGesture(row, path, kind, e);
     if (!gesture) {
       cancelHoverOpen();
@@ -1473,7 +1475,11 @@ function wireRootDropTarget(lifetime: Lifetime): void {
       filesTitleEl.classList.add("drop-into");
     }
   });
-  lifetime.listen(filesTitleEl, "dragleave", () => filesTitleEl.classList.remove("drop-into"));
+  lifetime.listen(filesTitleEl, "dragleave", (e) => {
+    // Come in `wireDrag`: passare su un figlio del titolo non è lasciarlo.
+    if (e.relatedTarget instanceof Node && filesTitleEl.contains(e.relatedTarget)) return;
+    filesTitleEl.classList.remove("drop-into");
+  });
   lifetime.listen(filesTitleEl, "drop", async (e) => {
     filesTitleEl.classList.remove("drop-into");
     if (!drag) return;

@@ -26,7 +26,9 @@ export function rifiutaGesto(ctx: EditorContext, g: MotoreGesture, refused: Draw
     case "hidden": {
       const layer = g.layer === null ? ctx.currentLayer() : (ctx.currentIndex().layers.find((each) => each.id === g.layer) ?? null);
       const key = layer === null ? null : layerRefusal(layer);
-      if (layer === null || key === null) ctx.announce(t("draw.no_layer"));
+      if (layer === null) ctx.announce(t("draw.no_layer"));
+      // Il livello è libero: bloccato o nascosto è l'oggetto toccato.
+      else if (key === null) ctx.announce(t("draw.rejected", { reason: t("draw.reason.locked") }));
       else ctx.announce(t(key, { name: layerTitle(layer) }));
       return;
     }
@@ -37,6 +39,7 @@ export function rifiutaGesto(ctx: EditorContext, g: MotoreGesture, refused: Draw
       ctx.announce(t("draw.rejected", { reason: t("draw.reason.foreign") }));
       return;
     case "too_large":
+    case "no_memory":
       ctx.announce(t("draw.rejected", { reason: t("draw.reason.limit") }));
       return;
     case "not_ready":
@@ -44,6 +47,8 @@ export function rifiutaGesto(ctx: EditorContext, g: MotoreGesture, refused: Draw
       return;
     case "stale":
     case "closed":
+    case "no_preview":
+    case "unknown_tool":
       ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
       return;
   }

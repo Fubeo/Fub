@@ -61,6 +61,19 @@ function stemOf(base: string): string {
   return dot > 0 ? base.slice(0, dot) : base;
 }
 
+/// Il testo senza spazi ai bordi, con gli spazi di Unicode come `str::trim` di
+/// Rust. Il `trim()` di JavaScript toglie anche U+FEFF e lascia U+0085: lo
+/// stesso nome avrebbe due chiavi, una per parte.
+function trimmed(s: string): string {
+  let from = 0;
+  let to = s.length;
+  while (from < to && SPACE.test(s[from]!)) from += 1;
+  while (to > from && SPACE.test(s[to - 1]!)) to -= 1;
+  return s.slice(from, to);
+}
+
+const SPACE = /\p{White_Space}/u;
+
 /// La chiave con cui due nomi si scoprono lo stesso nome: trim, NFC, minuscolo.
 ///
 /// Gemella di `fub_abi::rules::path::resolution_key`, ed è **l'unico** modo in
@@ -71,7 +84,7 @@ function stemOf(base: string): string {
 /// il nome ambiguo non si riconosce — su un vault Linux tutto sembra a posto,
 /// che è il modo peggiore di sbagliare.
 export function resolutionKey(s: string): string {
-  return s.trim().normalize("NFC").toLowerCase();
+  return trimmed(s).normalize("NFC").toLowerCase();
 }
 
 /// Il testo senza accenti, come lo confronta chi **cerca**: chi digita `perche`
@@ -87,7 +100,7 @@ export function unaccented(s: string): string {
 
 /// La chiave con cui la ricerca confronta due testi: senza accenti né maiuscole.
 export function searchKey(s: string): string {
-  return unaccented(s).trim().toLowerCase();
+  return trimmed(unaccented(s)).toLowerCase();
 }
 
 /// I caratteri ASCII che restano nudi in un riferimento: il set «path» di RFC
@@ -266,7 +279,7 @@ function isDosDevice(segment: string): boolean {
 /// eredita.
 export function nameFault(path: string, naming: Naming): NameFault | null {
   const judgedPath = naming === "new" ? normalizedName(path) : path;
-  if (judgedPath.trim() === "") return "empty";
+  if (trimmed(judgedPath) === "") return "empty";
   const segments = judgedPath.split("/");
   for (const [i, segment] of segments.entries()) {
     if (segment === "" || segment === "." || segment === "..") return "traversal";
@@ -319,7 +332,7 @@ export function nameFault(path: string, naming: Naming): NameFault | null {
 export function normalizedName(path: string): string {
   return path
     .split("/")
-    .map((segment) => segment.trim().normalize("NFC"))
+    .map((segment) => trimmed(segment).normalize("NFC"))
     .join("/");
 }
 
@@ -546,9 +559,9 @@ export function topicMatches(prefix: string, topic: string): boolean {
 /// `fub_abi::rules::folders::for_note`: `./` comincia dalla cartella
 /// della nota, ogni altra cartella è del vault. `""` è la radice.
 export function folderForNote(declared: string, source: string): string {
-  const trimmed = declared.trim();
-  const rest = trimmed === "." ? "" : trimmed.startsWith("./") ? trimmed.slice(2) : null;
-  if (rest === null) return trimmed.replace(/^\/+|\/+$/g, "");
+  const folder = trimmed(declared);
+  const rest = folder === "." ? "" : folder.startsWith("./") ? folder.slice(2) : null;
+  if (rest === null) return folder.replace(/^\/+|\/+$/g, "");
   const own = source.includes("/") ? source.slice(0, source.lastIndexOf("/")) : "";
   const inner = rest.replace(/^\/+|\/+$/g, "");
   if (!own) return inner;
@@ -567,7 +580,7 @@ export const DAILY_FOLDERS: readonly (readonly [string, string])[] = [["en", "Da
 ///
 /// Gemella di `fub_abi::rules::folders::daily`.
 export function dailyFolderOf(written: string, language: string, hasNotes: (folder: string) => boolean): string {
-  const chosen = written.trim().replace(/^\/+|\/+$/g, "");
+  const chosen = trimmed(written).replace(/^\/+|\/+$/g, "");
   if (chosen) return chosen;
   const existing = DAILY_FOLDERS.find(([, name]) => hasNotes(name));
   if (existing) return existing[1];

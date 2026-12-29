@@ -187,8 +187,9 @@ pezzo di lavagna passa a un assistente, e le sue modifiche tornano.
   riassunto e un passo d'annulla. **Aggiorna le schede** (la proposta): ogni
   `add_card` con un id della lavagna diventa la `set` di quella scheda, al
   suo posto nell'ordine; ogni `connect` con l'id di un arco la `set`
-  dell'arco; un tratto cambiato si sostituisce con lo stesso id, uno uguale
-  resta. Il riassunto le conta come «schede aggiornate». Ciò che la lista non
+  dell'arco; un tratto cambiato si sostituisce con lo stesso id e resta sotto a
+  quelli che aveva sopra (se la lista cambia i tratti anche in altri modi, va
+  in cima), uno uguale resta. Il riassunto le conta come «schede aggiornate». Ciò che la lista non
   nomina resta com'è: una scheda che manca dalla lista non si toglie.
   **Aggiungi come copie**: le schede e gli archi coi nomi presi prendono un id
   nuovo, e le operazioni che li nominano lo seguono, solo nei campi che `OPS`

@@ -1,10 +1,10 @@
 // Il mese da cui si sceglie un giorno, nei riquadri delle date della nota: il
-// promemoria (`reminder-picker.ts`) e la scadenza (`due-picker.ts`). È la
-// testata `‹ mese anno ›` e la griglia `.dp-g` del prototipo, che comincia di
-// lunedì, con le frecce, Pagina su e giù, Inizio e Fine per muoversi. Le
-// classi sono quelle del riquadro della data delle proprietà, che ha lo
-// stesso aspetto.
+// promemoria (`reminder-picker.ts`), la scadenza (`due-picker.ts`) e le
+// proprietà (`page/properties/editors.ts`). È la testata `‹ mese anno ›` e la
+// griglia `.dp-g` del prototipo, con le frecce, Pagina su e giù, Inizio e Fine
+// per muoversi; comincia dal primo giorno della settimana di chi guarda.
 import type { Lifetime } from "../../../../ui/lifetime";
+import { firstWeekday } from "../../../../state/dates";
 import { isoDay } from "./dates";
 import { liveStrings } from "./strings";
 
@@ -53,6 +53,9 @@ export interface DayCalendar {
 export function dayCalendar(own: Lifetime, language: string, today: string, selected: string | null, pick: (day: string) => void): DayCalendar {
   let chosen = selected;
   let cursor = chosen ?? today;
+  const weekStart = firstWeekday() % 7;
+  /// Quanti giorni sono passati dal primo della sua settimana.
+  const intoWeek = (date: Date) => (date.getDay() - weekStart + 7) % 7;
 
   const head = document.createElement("div");
   head.className = "cm-fub-prop-date-head";
@@ -68,8 +71,8 @@ export function dayCalendar(own: Lifetime, language: string, today: string, sele
 
   const weekdays = (() => {
     const format = new Intl.DateTimeFormat(language, { weekday: "narrow" });
-    // Il 5 gennaio 2026 è un lunedì: la settimana comincia da lì.
-    return Array.from({ length: 7 }, (_, i) => format.format(new Date(2026, 0, 5 + i)));
+    // Il 4 gennaio 2026 è una domenica.
+    return Array.from({ length: 7 }, (_, i) => format.format(new Date(2026, 0, 4 + weekStart + i)));
   })();
   const long = new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -78,7 +81,7 @@ export function dayCalendar(own: Lifetime, language: string, today: string, sele
     const month = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(first);
     title.textContent = month;
     grid.setAttribute("aria-label", month);
-    const lead = (first.getDay() + 6) % 7;
+    const lead = intoWeek(first);
     const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     const cells: HTMLElement[] = weekdays.map((name) => {
       const cell = document.createElement("span");
@@ -116,8 +119,8 @@ export function dayCalendar(own: Lifetime, language: string, today: string, sele
       ArrowDown: () => addDays(cursor, 7),
       PageUp: () => addMonths(cursor, -1),
       PageDown: () => addMonths(cursor, 1),
-      Home: () => addDays(cursor, -((dateOf(cursor).getDay() + 6) % 7)),
-      End: () => addDays(cursor, 6 - ((dateOf(cursor).getDay() + 6) % 7)),
+      Home: () => addDays(cursor, -intoWeek(dateOf(cursor))),
+      End: () => addDays(cursor, 6 - intoWeek(dateOf(cursor))),
     };
     const move = moves[event.key];
     if (!move) return;

@@ -297,7 +297,7 @@ label. Nega le nuove finestre e i download.
 - **Siti approvati.** Si apre solo un host in `viewer.hosts` (lista di macchina): la shell lo aggiunge
   dopo il sì dell'utente e le impostazioni lo mostrano e tolgono. Si confronta nella forma canonica del
   parser URL (minuscole, accenti in punycode), come la finestra nativa: `https://città.example` si salva
-  come `xn--citt-3na.example` e un sito con accenti approvato si apre. Un sottodominio è un sito a parte.
+  come `xn--citt-3na.example` e un sito con accenti approvato si apre. Un sottodominio è un sito a parte. Una domanda alla volta: un altro sito aperto intanto ha la sua dopo, un redirect resta fermo.
 - **Navigazione fermata.** Una pagina che porta su un sito non approvato viene fermata. La finestra
   principale riceve l'evento `fub://viewer` e chiede; un sito rifiutato non si richiede solo finché
   la pagina mostrata continua a rimandarci, poi si richiede se il visore cambia pagina o si chiude.

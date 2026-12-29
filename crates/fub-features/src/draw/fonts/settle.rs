@@ -13,7 +13,7 @@ use write_fonts::tables::gsub::Gsub;
 use write_fonts::tables::layout::{
     Condition, DeviceOrVariationIndex, FeatureList, FeatureVariations,
 };
-use write_fonts::{dump_table, NullableOffsetMarker};
+use write_fonts::{dump_table, NullableOffsetMarker, OffsetMarker};
 
 use super::instance::clamp_i16;
 
@@ -76,10 +76,11 @@ fn settle_features(
         return;
     };
     for record in variations.feature_variation_records {
-        let holds = record
-            .condition_set
-            .as_ref()
-            .is_none_or(|set| set.conditions.iter().all(|each| holds(each, coords)));
+        let holds = record.condition_set.as_ref().is_none_or(|set| {
+            set.conditions
+                .iter()
+                .all(|each| holds(each, coords) == Some(true))
+        });
         if !holds {
             continue;
         }
@@ -97,22 +98,41 @@ fn settle_features(
     }
 }
 
-/// Se una condizione vale nel punto `coords`. Una condizione su un valore che
-/// varia (formato 2) non si sa calcolare qui, e non vale.
-fn holds(condition: &Condition, coords: &[F2Dot14]) -> bool {
+/// Se una condizione vale nel punto `coords`; `None` se non si sa. Una
+/// condizione su un valore che varia (formato 2) non si sa calcolare qui, e
+/// nemmeno la sua negazione: chi chiede la prende per falsa.
+pub(super) fn holds(condition: &Condition, coords: &[F2Dot14]) -> Option<bool> {
     match condition {
         Condition::Format1AxisRange(range) => {
             let value = coords
                 .get(usize::from(range.axis_index))
                 .copied()
                 .unwrap_or_default();
-            range.filter_range_min_value <= value && value <= range.filter_range_max_value
+            Some(range.filter_range_min_value <= value && value <= range.filter_range_max_value)
         }
-        Condition::Format2VariableValue(_) => false,
-        Condition::Format3And(all) => all.conditions.iter().all(|each| holds(each, coords)),
-        Condition::Format4Or(any) => any.conditions.iter().any(|each| holds(each, coords)),
-        Condition::Format5Negate(not) => !holds(&not.condition, coords),
+        Condition::Format2VariableValue(_) => None,
+        Condition::Format3And(all) => first(&all.conditions, false, coords),
+        Condition::Format4Or(any) => first(&any.conditions, true, coords),
+        Condition::Format5Negate(not) => holds(&not.condition, coords).map(|value| !value),
     }
+}
+
+/// L'esito di più condizioni insieme: `settles` se una lo dà, che decide da
+/// sola; se no il contrario, purché si sappiano tutte.
+fn first<const WIDTH: usize>(
+    conditions: &[OffsetMarker<Condition, WIDTH>],
+    settles: bool,
+    coords: &[F2Dot14],
+) -> Option<bool> {
+    let mut known = true;
+    for each in conditions {
+        match holds(each, coords) {
+            Some(value) if value == settles => return Some(settles),
+            Some(_) => {}
+            None => known = false,
+        }
+    }
+    known.then_some(!settles)
 }
 
 /// Somma le variazioni ai valori di una ricerca del `GPOS`.

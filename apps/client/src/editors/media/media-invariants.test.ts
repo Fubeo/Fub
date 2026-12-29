@@ -108,6 +108,10 @@ describe("i nomi di deposito non sfuggono", () => {
     const long = attachmentCandidate("", "x".repeat(251), "png", 1);
     expect(new TextEncoder().encode(long).byteLength).toBe(255);
     expect(long.endsWith(" 1.png")).toBe(true);
+    // Un'estensione che da sola riempie il nome si accorcia col nome, come nel gemello Rust.
+    const extension = "e".repeat(253);
+    expect(attachmentCandidate("", "a", extension, 0)).toBe(`a.${extension}`);
+    expect(attachmentCandidate("", "a", extension, 1)).toBe(`a.${extension.slice(0, 251)} 1`);
   });
 
   it("una cartella con ./ mette l'allegato accanto alla nota, o in una sua sottocartella", async () => {

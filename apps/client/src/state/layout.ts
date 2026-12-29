@@ -437,9 +437,9 @@ function openTabIn(id: string, tab: Tab, l: Layout): void {
   if (!p) return;
   pushHistory(p, p.active >= 0 && p.active < p.tabs.length ? p.tabs[p.active]! : null);
   placeTab(p, tab);
+  propagateToLinked(id, tab, l);
   l.focus = id;
   changed();
-  propagateToLinked(id, tab, l);
 }
 
 /// Rende attiva `tab` nel riquadro: se c'è già ci si sposta sopra, e una view

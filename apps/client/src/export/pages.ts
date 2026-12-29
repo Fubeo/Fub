@@ -27,6 +27,7 @@
 // sullo schermo, le quattro guide dei margini (`guides.ts`).
 
 import { t } from "../i18n/strings";
+import { noteWidth } from "./content";
 import { NOTE_OFFSET_MM } from "./content/comments";
 import { printBlocks } from "./paginate/measure";
 import type { Placement } from "./paginate/model";
@@ -520,11 +521,15 @@ export class ExportPages {
       bands.push({ band, inner, copy: copy.block, placement });
     }
     // Le note nel margine, accanto al loro paragrafo: fuori dalla colonna,
-    // poco oltre il suo bordo destro (il prototipo `.pnote`).
+    // poco oltre il suo bordo destro (il prototipo `.pnote`). A specchio il
+    // margine largo delle note passa a sinistra, e le note con lui: a destra
+    // resta quello stretto, che le taglierebbe.
     const bodyWidth = geometry.width - geometry.margin.left - geometry.margin.right;
+    const noteGap = NOTE_OFFSET_MM * MM;
+    const noteLeft = (scale: number) => (mirrored ? -(noteWidth(layout, "margine") * scale + noteGap) : bodyWidth + noteGap);
     for (const side of (sheet?.kind === "pagina" ? (result.pagination.pages[sheet.index]?.notes ?? []) : [])) {
       const note = notes.get(side.id);
-      if (note) body.append(noteCopy(note, bodyWidth + NOTE_OFFSET_MM * MM, side.y, side.scale));
+      if (note) body.append(noteCopy(note, noteLeft(side.scale), side.y, side.scale));
     }
     if (sheet) decor.draw(page, body, sheet, index);
     // Dove sta il blocco copiato dentro i suoi contenitori si legge in un

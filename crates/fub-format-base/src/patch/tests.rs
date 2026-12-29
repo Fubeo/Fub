@@ -583,3 +583,136 @@ fn la_prima_riga_dopo_il_bom_si_riscrive_e_il_bom_resta() {
     );
     assert_eq!(out, "\u{feff}views:\n  - name: Tutte\n    type: table\n");
 }
+
+#[test]
+fn togliere_la_chiave_sulla_riga_del_trattino_lascia_la_vista() {
+    let source = "views:\n  - limit: 10  # tetto\n    name: Tutte\n    type: table\n";
+    assert_eq!(
+        edited(source, &unset("Tutte", ViewKey::Limit)),
+        "views:\n  - name: Tutte\n    type: table\n"
+    );
+    // Il valore su più righe se ne va tutto, e una vista prima non si tocca.
+    let source = "views:\r\n- name: Altra\r\n  type: table\r\n- order:\r\n    - file.name\r\n  name: Tutte\r\n  type: table\r\n";
+    assert_eq!(
+        edited(source, &unset("Tutte", ViewKey::Order)),
+        "views:\r\n- name: Altra\r\n  type: table\r\n- name: Tutte\r\n  type: table\r\n"
+    );
+    // Un commento in mezzo resta sopra la sua chiave.
+    let source = "views:\n  - limit: 10\n    # il nome\n    name: Tutte\n    type: table\n";
+    assert_eq!(
+        edited(source, &unset("Tutte", ViewKey::Limit)),
+        "views:\n  -\n    # il nome\n    name: Tutte\n    type: table\n"
+    );
+}
+
+#[test]
+fn cambiare_tipo_con_fub_sulla_riga_del_trattino_lascia_la_vista() {
+    let source = "views:\n  - fub:\n      view: calendar\n    type: table\n    name: Mese\n";
+    assert_eq!(
+        edited(source, &set("Mese", ViewKey::Type, json!("list"))),
+        "views:\n  -\n    type: list\n    name: Mese\n"
+    );
+}
+
+#[test]
+fn spazi_dopo_il_marcatore_iniziale_non_fanno_un_altro_documento() {
+    let source = "---  \nviews:\n  - name: Tutte\n    type: table\n    limit: 5\n";
+    assert_eq!(
+        edited(source, &set("Tutte", ViewKey::Limit, json!(7))),
+        "---  \nviews:\n  - name: Tutte\n    type: table\n    limit: 7\n"
+    );
+}
+
+#[test]
+fn i_commenti_fra_gli_ordinamenti_vanno_con_la_loro_voce() {
+    let source = "views:\n  - name: Tutte\n    type: table\n    sort:\n      # prima lo stato\n      - key: prop.stato  # aperto, chiuso\n        descending: true\n      - key: prop.data\n        descending: true  # le nuove in alto\n";
+    let out = edited(
+        source,
+        &set(
+            "Tutte",
+            ViewKey::Sort,
+            json!([
+                { "key": "prop.data", "descending": true },
+                { "key": "prop.stato", "descending": false },
+            ]),
+        ),
+    );
+    assert_eq!(
+        out,
+        "views:\n  - name: Tutte\n    type: table\n    sort:\n      - key: prop.data\n        descending: true  # le nuove in alto\n      # prima lo stato\n      - key: prop.stato  # aperto, chiuso\n        descending: false\n"
+    );
+}
+
+#[test]
+fn i_commenti_fra_i_filtri_restano_e_una_voce_tolta_porta_via_i_suoi() {
+    // Scritte su una riga o distese, le condizioni sono le stesse.
+    let source = "views:
+  - name: Tutte
+    type: table
+    filters:
+      and:
+        # solo il lavoro
+        - condition: {tag: lavoro, op: is}
+        # non le vecchie
+        - condition:
+            property: anno
+            op: is  # proprio quello
+            value: 2020
+        # via i modelli
+        - condition: {file: modelli, op: is}
+";
+    let condition = |key: &str, name: &str, value: Value| {
+        let mut condition = json!({ "op": "is" });
+        condition[key] = json!(name);
+        if !value.is_null() {
+            condition["value"] = value;
+        }
+        json!({ "condition": condition })
+    };
+    // La seconda cambia sul posto, la terza non c'è più.
+    let out = edited(
+        source,
+        &set(
+            "Tutte",
+            ViewKey::Filters,
+            json!({ "and": [
+                condition("tag", "lavoro", Value::Null),
+                condition("property", "anno", json!(2022)),
+            ] }),
+        ),
+    );
+    let said: Vec<&str> = out.lines().skip(4).map(str::trim).collect();
+    assert_eq!(said[..3], ["and:", "# solo il lavoro", "- condition:"]);
+    let second = said
+        .iter()
+        .position(|line| *line == "# non le vecchie")
+        .expect("il commento della voce cambiata resta");
+    assert_eq!(said[second + 1], "- condition:");
+    assert!(said[second..].contains(&"op: is  # proprio quello"));
+    assert!(said[second..].contains(&"value: 2022"));
+    assert!(!out.contains("via i modelli"));
+    assert_eq!(out.matches('#').count(), 3);
+}
+
+#[test]
+fn i_commenti_del_blocco_fub_restano() {
+    let source = "views:\n  - name: Mese\n    type: table\n    fub:\n      # il calendario di Fub\n      view: calendar  # non toccare\n      date: creata\n";
+    assert_eq!(
+        edited(source, &set("Mese", ViewKey::Date, json!("scadenza"))),
+        "views:\n  - name: Mese\n    type: table\n    fub:\n      # il calendario di Fub\n      view: calendar  # non toccare\n      date: scadenza\n"
+    );
+}
+
+#[test]
+fn un_testo_su_piu_righe_non_si_scambia_per_un_commento() {
+    let source = "views:\n  - name: Tutte\n    type: table\n    filters:\n      condition:\n        property: titolo\n        op: is\n        value: |-\n          # titolo\n          vero\n";
+    let out = edited(
+        source,
+        &set(
+            "Tutte",
+            ViewKey::Filters,
+            json!({ "condition": { "property": "titolo", "op": "is", "value": "b" } }),
+        ),
+    );
+    assert!(!out.contains('#'), "{out}");
+}

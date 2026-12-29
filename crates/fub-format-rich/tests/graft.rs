@@ -669,6 +669,29 @@ fn gli_spazi_dei_nomi_usati_si_dichiarano_sulla_radice() {
     }
 }
 
+/// Da pedice ad apice, e il contrario: Word li scrive nello stesso posto, e
+/// togliere l'uno non toglie l'altro appena messo.
+#[test]
+fn da_pedice_ad_apice_e_ritorno() {
+    use fub_format_rich::projection::Mark;
+    for (before, mark, after) in [
+        ("subscript", Mark::Sup, "superscript"),
+        ("superscript", Mark::Sub, "subscript"),
+    ] {
+        let run = format!(
+            r#"<w:p><w:r><w:rPr><w:vertAlign w:val="{before}"/></w:rPr><w:t>2</w:t></w:r></w:p>"#
+        );
+        let file = package("", &run, &[]);
+        let mut p = projection(&file);
+        let Some(Inline::Text { m, .. }) = para_mut(&mut p, 0).c.first_mut() else {
+            panic!("il paragrafo non ha un testo")
+        };
+        *m = vec![mark];
+        let xml = main_part(&saved(&file, &p));
+        assert_eq!(values(&xml, "w:vertAlign", "w:val"), [after], "{xml}");
+    }
+}
+
 /// Un'immagine nuova entra con la sua relazione e il suo tipo di contenuto; un
 /// PNG che il file ha già riusa la sua.
 #[test]

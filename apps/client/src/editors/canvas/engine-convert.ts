@@ -3,7 +3,6 @@
 // (`editors/core/mix-methods.ts`).
 
 import { t } from "../../i18n/strings";
-import { openLifetime } from "../../ui/lifetime";
 import { notify } from "../../ui/notify";
 import { searchedName } from "../../rules/searched-name";
 import { cardKindOf } from "../core/cards/contract";
@@ -94,8 +93,7 @@ export const convertMethods = {
    * il dialogo.
    */
   _askNoteName(this: CanvasEngine, proposed: string, folder: string): Promise<string | null> {
-    const own = openLifetime();
-    this._life.add(() => own.close());
+    const own = this._life.child();
     const field = textField({
       label: t("canvas.extract.field"),
       value: proposed,

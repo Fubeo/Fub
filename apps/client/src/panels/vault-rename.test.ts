@@ -4,6 +4,7 @@
 // scritto per intero vale come «nessun nome scelto».
 import { expect, it, vi } from "vitest";
 import type { KnownVault } from "../host/contract";
+import { trapFocus } from "../ui/a11y";
 import { openLifetime } from "../ui/lifetime";
 import { recentNotices } from "../ui/notify";
 import { vaultNameEditor } from "./vault-rename";
@@ -142,4 +143,18 @@ it("chiudere la Lifetime dopo Esc non rilancia né sposta il fuoco", () => {
   expect(row.querySelector("input")).toBeNull();
   expect(document.activeElement).toBe(other);
   expect(saved).toEqual([]);
+});
+
+it("Esc nel campo lascia il campo, non le Impostazioni; il successivo le chiude", () => {
+  const { row, rename, input, saved } = mount("Diario");
+  const close = vi.fn();
+  const release = trapFocus(row, close, { moveFocus: false });
+  input.value = "Altro";
+  key(input, "Escape");
+  expect(close).not.toHaveBeenCalled();
+  expect(row.querySelector("input")).toBeNull();
+  expect(saved).toEqual([]);
+  rename.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(close).toHaveBeenCalledTimes(1);
+  release();
 });

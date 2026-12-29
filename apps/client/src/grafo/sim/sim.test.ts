@@ -108,6 +108,22 @@ describe("grafo/sim", () => {
     }
   });
 
+  it("il passo che si allunga a metà riusa la spinta del tick prima, non una vuota", () => {
+    const P = organic();
+    const w = makeWorld(3, [[0, 1]]);
+    w.r.fill(5);
+    worldPrep(w, P);
+    worldSeed(w, P, rnd(3), null);
+    w.alpha = 1;
+    worldStep(w, P);
+    expect(w.tick % 2).toBe(1);
+    expect(w.rx.some((force) => force !== 0)).toBe(true);
+    const kept = Array.from(w.rx);
+    w.eco = 1;
+    worldStep(w, P);
+    expect(Array.from(w.rx)).toEqual(kept);
+  });
+
   it("tenuta: ogni preset si posa entro 3600 passi, regge una spinta e poi resta fermo", () => {
     for (const n of [36, 120]) {
       for (const name of PRESET_IDS) {

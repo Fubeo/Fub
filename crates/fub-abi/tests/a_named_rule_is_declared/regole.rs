@@ -1028,7 +1028,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-xlsx/src/nomi_italiani.rs::ha_legami",
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::nomi_legati",
             (
                 Family::AsciiCase,
                 "riconosce le funzioni `LET` e `LAMBDA` (anche col prefisso `_xlfn.`) fra i token \
@@ -1170,6 +1170,24 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
                  inglesi e ASCII del catalogo chiuso delle librerie del motore («Earth Tones»), \
                  per controllare gli argomenti di `swatch.library.add` prima del motore. Non è il \
                  nome di una nota, di un tag, di un path o di un campione dell'utente.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/campioni.rs::riferimento",
+            (
+                Family::AsciiCase,
+                "riconosce la parola `url(` in testa a un `fill` o a uno `stroke`, che in CSS si \
+                 scrive maiuscola o minuscola ed è ASCII. L'id che segue resta com'è scritto: non \
+                 si piega e non si confronta qui.",
+            ),
+        ),
+        (
+            "crates/fub-disegno/src/campioni.rs::ha_il_colore",
+            (
+                Family::AsciiCase,
+                "confronta due colori `#rrggbb`, quello di un oggetto e quello del campione a cui \
+                 si lega: cifre esadecimali, ASCII per costruzione, dove `#FF0000` e `#ff0000` \
+                 sono lo stesso colore. Il nome del campione non passa di qui.",
             ),
         ),
         (

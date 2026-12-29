@@ -260,10 +260,18 @@ impl SearchIndex {
     /// revisione del testo di allora, e alla riapertura saltare un documento
     /// modificato.
     pub(super) fn notes_source(&mut self, id: &DocId) {
-        match self.announced.lock().expect("mutex").remove(id) {
+        let announced = self.announced.lock().expect("mutex").remove(id);
+        if self.sources.get(id) == announced.as_ref() {
+            return;
+        }
+        match announced {
             Some(revision) => self.sources.insert(id.clone(), revision),
             None => self.sources.remove(id),
         };
+        // Una revisione nuova a impronta uguale non muove l'epoca dell'indice:
+        // senza dirlo a `persist` il manifest terrebbe quella vecchia, e la
+        // nota si rileggerebbe a ogni apertura.
+        self.manifest_at = None;
     }
 
     /// Dimentica tutto di un documento: l'impronta del modello, quella del
@@ -760,14 +768,15 @@ impl SearchIndex {
         // della query si tokenizza una volta sola, e i termini differiscono
         // solo per il campo a cui sono legati. I tag restano un passaggio a
         // parte — col tokenizer `raw` il termine è la stringa intera.
-        let words = if wanted.iter().any(|(f, _)| *f != self.fields.tags) {
+        let prose_wanted = wanted.iter().any(|(f, _)| *f != self.fields.tags);
+        let words = if prose_wanted {
             self.token_texts(&text.text)?
         } else {
             Vec::new()
         };
         for (field, boost) in wanted {
             let terms = if field == self.fields.tags {
-                self.terms_of(field, &text.text)?
+                self.tag_alternatives(text, prose_wanted.then_some(&words))?
             } else {
                 words
                     .iter()
@@ -795,7 +804,11 @@ impl SearchIndex {
                         // Una frase il cui ultimo termine è incompleto è
                         // esattamente ciò che `PhrasePrefixQuery` esprime: la
                         // sequenza, e in coda un prefisso.
-                        (_, true) => Box::new(PhrasePrefixQuery::new(terms)),
+                        (_, true) => {
+                            let mut q = PhrasePrefixQuery::new(terms);
+                            q.set_max_expansions(PHRASE_MAX_EXPANSIONS);
+                            Box::new(q)
+                        }
                         (_, false) => Box::new(PhraseQuery::new(terms)),
                     };
                     for_field.push((Occur::Should, boosted(q, boost)));
@@ -928,18 +941,41 @@ impl SearchIndex {
         Ok(words)
     }
 
-    /// I termini di un testo secondo il tokenizer del campo. Per un campo
-    /// `STRING` (i tag) il tokenizer è `raw`, e il termine è la stringa intera —
-    /// che è esattamente ciò che serve.
-    fn terms_of(&self, field: Field, text: &str) -> Result<Vec<Term>, PluginError> {
-        let mut analyzer = self
-            .index
-            .tokenizer_for_field(field)
-            .map_err(|and| PluginError::Internal(reason(TOKENIZER, and)))?;
+    /// I termini del campo tag per il testo di una query: la forma canonica di
+    /// ciò che è scritto, la stessa con cui i tag sono indicizzati.
+    ///
+    /// Un tag non contiene spazi, quindi nel modo a termini è **ogni pezzo**
+    /// fra due spazi a poter essere un tag. `words` sono i termini di prosa
+    /// della stessa query, se se ne cercano: il termine alla posizione `n` è
+    /// un'alternativa alla parola `n`, e un pezzo che la prosa spezza
+    /// (`area/lavoro`) si ripete per ognuna delle sue parole.
+    fn tag_alternatives(
+        &self,
+        text: &TextQuery,
+        words: Option<&Vec<String>>,
+    ) -> Result<Vec<Term>, PluginError> {
+        let term = |piece: &str| {
+            Term::from_field_text(
+                self.fields.tags,
+                &canonical_tag(piece.trim().trim_start_matches('#')),
+            )
+        };
+        // Una query di soli segni non ha parole di prosa: resta un tag solo.
+        if text.mode == TextMode::Phrase || words.is_some_and(Vec::is_empty) {
+            return Ok(vec![term(&text.text)]);
+        }
         let mut terms = Vec::new();
-        let mut stream = analyzer.token_stream(text);
-        while let Some(token) = stream.next() {
-            terms.push(Term::from_field_text(field, &token.text));
+        for piece in text.text.split_whitespace() {
+            let times = match words {
+                Some(_) => self.token_texts(piece)?.len(),
+                None => 1,
+            };
+            terms.extend(std::iter::repeat_n(term(piece), times));
+        }
+        // La prosa che spezzasse il testo intero diversamente dai suoi pezzi
+        // non deve allungare la query di parole che non ha.
+        if let Some(words) = words {
+            terms.truncate(words.len());
         }
         Ok(terms)
     }
@@ -993,6 +1029,12 @@ pub(super) fn prefix_query(term: &Term) -> Box<dyn Query> {
 /// fuori le note che hanno solo quelli dopo: il prezzo di una o due lettere,
 /// che la lettera seguente toglie (`a_prefix_stops_at_its_cap`).
 pub(super) const PREFIX_MAX_EXPANSIONS: u32 = 10_000;
+
+/// Lo stesso tetto per l'ultima parola di una frase. È più basso perché qui
+/// ogni completamento si confronta con le posizioni di ogni nota che ha il
+/// resto della frase; di serie sono 50, e una frase finita con una lettera
+/// perdeva note che la contengono.
+pub(super) const PHRASE_MAX_EXPANSIONS: u32 = 1_000;
 
 fn boosted(query: Box<dyn Query>, boost: f32) -> Box<dyn Query> {
     if boost == 1.0 {

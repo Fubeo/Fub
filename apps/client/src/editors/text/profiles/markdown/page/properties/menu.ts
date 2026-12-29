@@ -37,9 +37,14 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
   const expected = entryStamp(host.current(entry.key) ?? entry);
   const type = kind.declared ?? kind.kind;
   const close = () => popover.close();
+  // «Rinomina» prende il posto del menu: chiudendosi, il menu non dice che si è
+  // finito, o la testata si ridisegna sotto e porta via il nome a cui il
+  // riquadro si àncora.
+  let handedOver = false;
   const main = (): MenuItem[] => [
     { id: "head", label: `${entry.key} · ${typeName(type)}`, role: "heading" },
     { id: "rename", label: liveStrings.t("page.properties.rename"), icon: "pen", role: "menuitem", run: () => {
+      handedOver = true;
       close();
       openRenameDialog(entry, anchor, host, life);
     } },
@@ -166,7 +171,7 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     onClose: () => {
       own.close();
       anchor.setAttribute("aria-expanded", "false");
-      host.editing(false);
+      if (!handedOver) host.editing(false);
     },
   });
   anchor.setAttribute("aria-expanded", "true");

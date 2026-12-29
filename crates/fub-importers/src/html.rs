@@ -228,7 +228,7 @@ fn starts_reference(rest: &str) -> bool {
 /// la barra davanti alla `&` il Markdown lo leggerebbe `<b>`. Una `&` che non
 /// comincia un riferimento a carattere resta com'è.
 fn esc_text(s: &str) -> String {
-    // Escape Markdown (`\*_`[`) + `<` come sequenza `&lt;` senza scriverla
+    // Escape Markdown (`\*_`[]`) + `<` come sequenza `&lt;` senza scriverla
     // come literal contabile dal presidio `one_escape_table` (che cerca
     // entità nel codice di produzione): la sequenza è costruita per char.
     let lt: String = ['&', 'l', 't', ';'].iter().collect();
@@ -241,6 +241,7 @@ fn esc_text(s: &str) -> String {
             '_' => out.push_str("\\_"),
             '`' => out.push_str("\\`"),
             '[' => out.push_str("\\["),
+            ']' => out.push_str("\\]"),
             '<' => out.push_str(&lt),
             _ => out.push(c),
         }
@@ -1059,6 +1060,20 @@ pub fn convert_fragment(html: &str) -> Result<ClipResult, PluginError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Un testo con le parentesi quadre dentro un link resta il suo testo: una
+    /// `]` nuda lo chiuderebbe lì, e la nota «[1]» di un'enciclopedia non
+    /// sarebbe più un link. Lo stesso ingresso e la stessa uscita di
+    /// `apps/clipper/tests/security-limits.test.mjs`.
+    #[test]
+    fn square_brackets_stay_inside_the_link_text() {
+        let html = "<p><a href=\"#n1\">[1]</a> <a href=\"https://a.it\">x](https://b.it) y</a> <img src=\"https://a.it/i.png\" alt=\"a]b\"></p>";
+        let (md, _, _) = html_to_markdown(html, &ClipOptions::default());
+        assert_eq!(
+            md,
+            "[\\[1\\]](#n1) [x\\](https://b.it) y](https://a.it) ![a\\]b](https://a.it/i.png)"
+        );
+    }
 
     /// Un `href` si legge come lo legge il browser, e diventa destinazione
     /// solo se è sicura: niente schemi attivi né mascherati. Lo

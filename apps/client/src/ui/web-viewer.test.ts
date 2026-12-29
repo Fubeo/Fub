@@ -122,6 +122,41 @@ describe("visore web", () => {
     expect(p.confirm).toHaveBeenCalledTimes(1);
   });
 
+  it("un altro sito aperto mentre una domanda è davanti ha la sua subito dopo", async () => {
+    const p = ports(true);
+    const first = deferred<boolean>();
+    p.confirm.mockImplementationOnce(() => first.promise);
+    const viewer = mountWebViewer(openLifetime(), document.body, p);
+    const one = viewer.open("https://uno.it/");
+    await settle();
+    const two = viewer.open("https://due.it/");
+    const again = viewer.open("https://due.it/altra");
+    await settle();
+    expect(p.confirm).toHaveBeenCalledTimes(1);
+    first.resolve(false);
+    expect(await one).toBe(false);
+    expect(await two).toBe(true);
+    expect(await again).toBe(true);
+    expect(p.confirm).toHaveBeenCalledTimes(2);
+    expect(approved).toEqual(["due.it"]);
+  });
+
+  it("i redirect arrivati mentre una domanda è davanti non ne mettono in fila altre", async () => {
+    const p = ports(false);
+    const first = deferred<boolean>();
+    p.confirm.mockImplementationOnce(() => first.promise);
+    const viewer = mountWebViewer(openLifetime(), document.body, p);
+    const one = viewer.open("https://uno.it/");
+    await settle();
+    fake.heard!({ kind: "blocked", url: "https://due.it/" } as ViewerEvent);
+    fake.heard!({ kind: "blocked", url: "https://tre.it/" } as ViewerEvent);
+    await settle();
+    first.resolve(false);
+    expect(await one).toBe(false);
+    await settle();
+    expect(p.confirm).toHaveBeenCalledTimes(1);
+  });
+
   it("un no non apre niente e non ricorda niente", async () => {
     const p = ports(false);
     const viewer = mountWebViewer(openLifetime(), document.body, p);

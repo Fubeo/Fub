@@ -406,17 +406,18 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // sezione «Allinea» lo usa per i suoi pulsanti. Il primo clic porta la famiglia della voce
   // (chunk e preparazione), come la finestra di un comando; dopo un errore il clic la riprova.
   // Il comando parte solo da una famiglia pronta. Chiuso il Completo, non parte.
-  const eseguiPerId = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean; readonly rifatto?: boolean } = {}): Promise<void> => {
-    if (chiuso) return Promise.resolve();
+  /// `true` se il comando è andato (`eseguiVoce`).
+  const eseguiConEsito = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean; readonly rifatto?: boolean } = {}): Promise<boolean> => {
+    if (chiuso) return Promise.resolve(false);
     // Chi chiude sa del comando prima che l'indice e la famiglia arrivino.
     const partito = ctx.motore?.inViaggio?.parte();
     return indice().then(async (pronto) => {
-      if (chiuso) return;
+      if (chiuso) return false;
       const voce = pronto.voci.find((one) => one.id === id);
-      if (voce === undefined || !("comando" in voce.chiamata)) return;
+      if (voce === undefined || !("comando" in voce.chiamata)) return false;
       const stato =
         carica.stato(voce.famiglia).kind === "errore" ? await carica.riprova(voce.famiglia) : await carica.famiglia(voce.famiglia);
-      if (chiuso) return;
+      if (chiuso) return false;
       if (stato.kind !== "pronta") {
         // Il nome della voce, non della sezione: lo stesso percorso serve Allinea,
         // Elaborazione tracciati e Trasforma, ognuna con la sua famiglia.
@@ -424,7 +425,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         const frase = t(chiave, { comando: nomeVoce(voce) });
         dipendenze.annuncia(frase);
         partito?.(perduta(frase));
-        return;
+        return false;
       }
       const fisso = (voce.chiamata as { readonly valore?: unknown }).valore;
       const base = typeof fisso === "object" && fisso !== null ? (fisso as Readonly<Record<string, unknown>>) : {};
@@ -432,9 +433,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const senza = opzioni.senzaFinestra === true ? { ...voce, finestra: false } : voce;
       // Una finestra aspetta la persona: chi chiude non aspetta lei.
       if (senza.finestra) partito?.();
-      await lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: conValori(voce, base, valori) } }, opzioni.rifatto);
+      return lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: conValori(voce, base, valori) } }, opzioni.rifatto);
     }).finally(() => partito?.());
   };
+  const eseguiPerId = (...argomenti: Parameters<typeof eseguiConEsito>): Promise<void> => eseguiConEsito(...argomenti).then(() => undefined);
   // L'ultima elaborazione andata (`object.pathfinder.*`, dalla sezione, dal menu o dai
   // tasti), che Ripeti Elaborazione tracciati rifà sugli oggetti scelti adesso (K6 T13,
   // come VectorCraft): le forme composte non contano. Vale finché il Completo è aperto.
@@ -497,17 +499,17 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     });
   };
   /// `rifatto`: «Applica ultimo effetto», che non chiede e non diventa lui l'ultimo.
-  const lancia = async (scelta: VoceIndice, rifatto = false): Promise<void> => {
+  const lancia = async (scelta: VoceIndice, rifatto = false): Promise<boolean> => {
     let voce = scelta;
     // «Modalità di disegno» (K6 T11): la voce senza modo apre la scelta; il comando parte col modo scelto.
     if (voce.id === "view.drawMode" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
-      if (!chiuso) await apriModoDisegno(portaModoDisegno);
-      return;
+      if (!chiuso) await apriModoDisegno(portaModoDisegno, ctx.life);
+      return false;
     }
     // Dati del grafico: la tabella dei dati al posto della finestra dello schema.
     if (voce.id === "graph.setData" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
       if (!chiuso) await apriDatiGrafico();
-      return;
+      return false;
     }
     // Predefinito illuminazione 3D (menu Effetto): la finestra chiede il preset; il posto
     // dell'effetto 3D nella pila degli oggetti scelti lo trova il client, come lo vuole il motore.
@@ -515,10 +517,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const esito = await chiama(dipendenze, "disegno.effect.list", {}, false).catch(() => null);
       const pile = esito === null || esito.refused !== null ? null : pileDaLettura(esito.reading);
       const posto = pile === null ? "nessuno" : postoDel3D(pile);
-      if (chiuso) return;
+      if (chiuso) return false;
       if (typeof posto === "string") {
         dipendenze.annuncia(t(posto === "nessuno" ? "draw.lightingPreset.none" : "draw.lightingPreset.mixed"));
-        return;
+        return false;
       }
       voce = { ...voce, chiamata: { ...voce.chiamata, valore: posto } } as VoceIndice;
     }
@@ -531,7 +533,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const pile = esito === null || esito.refused !== null ? null : pileDaLettura(esito.reading);
       const prima = pile?.[0];
       const index = prima === undefined ? -1 : prima.effetti.findIndex((effetto) => effetto.id === voce.id);
-      if (chiuso) return;
+      if (chiuso) return false;
       if (prima !== undefined && index >= 0) {
         const effetto = etichettaDi(voce).replace(/…$/u, "");
         const modifica = await confirm(t("draw.effectExists.question", { effetto }), {
@@ -539,19 +541,19 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
           okLabel: t("draw.effectExists.edit"),
           cancelLabel: t("draw.effectExists.addNew"),
         });
-        if (chiuso) return;
+        if (chiuso) return false;
         if (modifica) {
           await modificaEffetto(voce, { index, item: null, ...((pile?.length ?? 0) > 1 ? { aligned: true } : {}) }, prima.effetti[index]!.params);
-          return;
+          return false;
         }
       }
     }
     const chiave = JSON.stringify([voce.id, voce.chiamata, dipendenze.selezione()]);
-    if (inVolo.has(chiave)) return;
+    if (inVolo.has(chiave)) return false;
     inVolo.add(chiave);
     try {
       // ≡ › Modifica › Cancella con dei punti scelti toglie quei punti, come Canc.
-      if (voce.id === "edit.clear" && cancellaPunti()) return;
+      if (voce.id === "edit.clear" && cancellaPunti()) return false;
       const coiPunti = (dipendenze.punti?.() ?? []).length > 0;
       const andata = await eseguiVoce(voce, dipendenze);
       if (andata && ripetibili.has(voce.id)) ultimaElaborazione = voce.id;
@@ -561,6 +563,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (andata && voce.id === "view.drawMode" && (modo === "normal" || modo === "behind")) modoDiDisegno = modo;
       // I punti scelti possono essere cambiati: lo stato dello strumento si rilegge.
       if (andata && coiPunti && !chiuso) opzioni.tasti?.rileggiStato?.();
+      return andata;
     } finally {
       inVolo.delete(chiave);
     }
@@ -770,7 +773,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
           return;
         }
         const scena = { unita: "px", decimali: 2, allaScena: (v: number) => v, dallaScena: (v: number) => v };
-        const scelta = await chiediAngoli(angoli, scena);
+        const scelta = await chiediAngoli(angoli, scena, ctx.life);
         if (scelta === null || dipendenze.vita.closed) return;
         await eseguiPerId("object.setLiveShape", { kind: scelta.tipo, radius: scelta.raggio }, { senzaFinestra: true });
       }),
@@ -832,7 +835,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         const esito = await chiama(dipendenze, `disegno.${id}`, valore, false).catch(() => null);
         return esito === null || esito.refused !== null ? null : esito.reading;
       },
-      esegui: (id, valori) => eseguiPerId(id, valori, { senzaFinestra: true }),
+      esegui: (id, valori) => eseguiConEsito(id, valori, { senzaFinestra: true }),
     },
     simboloCorrente,
   );

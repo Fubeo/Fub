@@ -417,18 +417,16 @@ impl WatcherFactory for NotifyWatcher {
             Some(folders) => folders.cover(debouncer, root.as_std_path()),
             None => debouncer.watch(root.as_std_path(), RecursiveMode::Recursive),
         };
-        if let Err(error) = started {
-            let debouncer = backend.take();
-            drop(guard);
-            drop(debouncer);
-            return Err(error.to_string());
-        }
         drop(guard);
-        Ok(Box::new(Debounced {
+        let debounced = Debounced {
             state,
             watching,
             lifecycle,
-        }))
+        };
+        // Un avvio fallito si ferma come una chiusura: il `Drop` aspetta la
+        // consegna già partita e abbassa la bandiera.
+        started.map_err(|error| error.to_string())?;
+        Ok(Box::new(debounced))
     }
 }
 
@@ -436,6 +434,25 @@ impl WatcherFactory for NotifyWatcher {
 mod tests {
     use super::*;
     use notify::event::{AccessKind, AccessMode, CreateKind, DataChange, RemoveKind};
+
+    /// Un avvio che fallisce si ferma come una chiusura: la bandiera, alzata
+    /// prima di guardare, non resta a dire che qualcuno guarda.
+    #[test]
+    fn a_failed_start_does_not_say_it_is_watching() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = Utf8Path::from_path(dir.path()).expect("utf8").to_owned();
+        let host = crate::Host::without_watcher();
+        host.open(&root).expect("the vault opens");
+        let workspace = host.debug_workspace(None).expect("workspace");
+        let watching = Arc::new(AtomicBool::new(false));
+        let started = NotifyWatcher.start(
+            &root.join("cartella-che-non-c-e"),
+            workspace,
+            Arc::clone(&watching),
+        );
+        assert!(started.is_err(), "a missing folder cannot be watched");
+        assert!(!watching.load(Ordering::Acquire));
+    }
 
     /// 0159 — **chi lascia andare il rilevatore aspetta che abbia finito.**
     ///

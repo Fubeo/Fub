@@ -107,8 +107,8 @@ non è una data non ha giorno.
 Il tempo è in giorni: due note nello stesso giorno non si distinguono per l'ora.
 
 **Come si scrive.** `base.view.set` con `key` `date`, `start` o `end` scrive
-la chiave nel blocco `fub:` della vista, e riscrive quel blocco per intero: i
-commenti dentro `fub:` non restano. Le altre chiavi della vista restano com'erano.
+la chiave nel blocco `fub:` della vista, e riscrive quel blocco per intero, coi
+suoi commenti. Le altre chiavi della vista restano com'erano.
 Il valore è un nome di proprietà, come `"scadenza"`. La chiave si rifiuta se la
 vista non è del tipo giusto (`date` solo nel calendario, `start` e `end` solo
 nella linea del tempo). Cambiare il tipo di una vista di calendario o di linea
@@ -166,7 +166,7 @@ Il modello ha dei limiti fissi. Oltre, il file non si legge come Base.
 | il filtro del file, e quello di una vista | 64 KiB |
 | una vista | 64 KiB |
 | i riepiloghi di una vista | 32 |
-| la lunghezza di una formula | 8 KiB |
+| una formula: la sua lunghezza; un valore che costruisce (oltre, la cella dice `#BUDGET!`); i risultati di tutta la vista (oltre, lo dice la vista) | 8 KiB; 8 MiB e 64 liste una dentro l'altra; 256 MiB |
 | le note del vault che una Base legge (due domande all'indice; oltre, lo dice e non ne mostra una parte) | 20000 |
 
 ## Come si scrive il file
@@ -194,10 +194,10 @@ Ogni scrittura si annulla in un passo, e l'annulla riporta i byte di prima.
 Il comando cambia solo le righe della chiave o della vista che tocca. Il resto
 del file resta byte per byte:
 
-- i commenti, anche quelli fra due viste o sulla riga di una chiave; in una
-  lista di valori riscritta (le colonne di `order` spostate) i commenti di
-  ogni voce, in coda alla riga o sopra (anche staccati da una riga vuota, come
-  il titolo di un gruppo di colonne), vanno con la loro voce;
+- i commenti, anche quelli fra due viste o sulla riga di una chiave; in un valore
+  riscritto (`order`, `sort`, `filters`, `fub`) i commenti di ogni voce, in coda
+  alla riga o sopra, vanno con la loro voce, e una voce tolta porta via i suoi.
+  Dove un testo del valore va su più righe i commenti di quel valore non restano;
 - l'ordine delle chiavi che non si toccano;
 - le virgolette, i rientri e le righe vuote;
 - le fini di riga (`\n` o `\r\n`), il BOM in testa e l'a capo che manca in fondo;

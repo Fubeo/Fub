@@ -1187,6 +1187,47 @@ fn a_malformed_allowlist_fences_everything_out() {
     }
 }
 
+/// Un indirizzo che non si legge si rifiuta senza ripeterlo: del messaggio
+/// resta lo schema, quando c'è, e niente di ciò che gli sta attorno.
+#[test]
+fn an_unreadable_address_is_not_repeated_in_the_message() {
+    let guard = Guard::new(WithNetwork, with_network(&["api.acme.com", "localhost"]));
+    for (url, shown) in [
+        ("https://ada:parola@/x", "`https://<unreadable address>`"),
+        (
+            "https://ada:parola@:8080/x",
+            "`https://<unreadable address>`",
+        ),
+        ("ada:parola@api.acme.com/x", "`<unreadable address>`"),
+        (
+            "ada:parola@api.acme.com/?a=https://localhost/",
+            "`<unreadable address>`",
+        ),
+        ("://ada:parola@api.acme.com/", "`<unreadable address>`"),
+    ] {
+        let err = guard
+            .fetch(HttpRequest::get(url))
+            .expect_err("it is not an address");
+        let message = err.message().to_string();
+        assert!(matches!(err, PluginError::BadArgs(_)), "{url}: {err}");
+        assert!(message.contains(shown), "{url}: {message}");
+        assert!(!message.contains("parola"), "{url}: {message}");
+    }
+}
+
+/// Chi non ha la rete legge che gli manca il permesso, anche quando l'indirizzo
+/// non si legge.
+#[test]
+fn without_the_permission_an_unreadable_address_is_denied() {
+    let none = Granted::new("p", &PluginPermissions::of(&[]), Trust::Community);
+    let guard = Guard::new(WithNetwork, none);
+    let err = guard
+        .fetch(HttpRequest::get("ada:parola@/x"))
+        .expect_err("no permission");
+    assert!(matches!(err, PluginError::PermissionDenied(_)), "{err}");
+    assert!(!err.message().to_string().contains("parola"), "{err}");
+}
+
 /// **Una `DryRun` che scarica non è una simulazione.** L'effetto non è
 /// nell'host — un `POST` crea qualcosa dall'altra parte, e perfino un `GET`
 /// viene contato e registrato da chi risponde — quindi è la sola specie di

@@ -60,6 +60,7 @@ mod ritagli;
 mod ritagli_forma;
 mod ritagli_riscritti;
 mod sagomatore;
+mod scrittura_fedele;
 mod semplifica_testo_forme;
 mod sfumature_preimpostate;
 mod spessore;

@@ -4,6 +4,7 @@
 
 use fub_abi::traits::VaultRead;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
+use fub_importers::common::yaml_scalar;
 use fub_importers::textpack::TextpackImport;
 use fub_importers::{ArchiveImport, GenericXmlImport, TomboyImport};
 use fub_sdk::testing::MemoryHost;
@@ -162,6 +163,42 @@ Vedi <link:url>https://esempio.it/a_b</link:url> e <link:internal>Mappa</link:in
     );
 }
 
+/// In Tomboy `*`, `[` o `# ` scritti a mano sono lettere: nella nota importata
+/// restano lettere, mentre il formato vero resta formato.
+#[test]
+fn il_testo_di_tomboy_non_diventa_formato() {
+    let xml = r##"<note version="0.3" xmlns:link="http://beatniksoftware.com/tomboy/link">
+<title>Segni</title><text><note-content version="0.1"># non un titolo
+2 * 3 * 4, a_b_c e [x] #tag
+- non una voce
+1. nemmeno
+usa &amp;lt; e &lt;b&gt;
+<bold>forte *</bold>
+<list><list-item># voce</list-item><list-item>due_tre_</list-item></list>
+<monospace>a*b*[c]</monospace> <link:internal>Nota_due_*</link:internal>
+<link:url>https://esempio.it/a_b_c</link:url> <link:url>www.esempio.it/a_b_</link:url> <link:url>/tmp/con spazio_a_</link:url>
+<link:url><bold>https://esempio.it/c</bold></link:url></note-content></text></note>"##;
+    let (text, _) = note(&mut TomboyImport, "segni.note", xml.as_bytes());
+    let body = text.split_once("---\n\n").unwrap().1;
+    assert_eq!(
+        body,
+        r"\# non un titolo
+2 \* 3 \* 4, a\_b\_c e \[x\] \#tag
+\- non una voce
+1\. nemmeno
+usa \&lt; e \<b>
+**forte \***
+
+- \# voce
+- due\_tre\_
+
+`a*b*[c]` [[Nota_due_*]]
+<https://esempio.it/a_b_c> [www.esempio.it/a\_b\_](<www.esempio.it/a_b_>) /tmp/con spazio\_a\_
+[**https://esempio.it/c**](<https://esempio.it/c>)
+"
+    );
+}
+
 #[test]
 fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
     // `a.png` c'è già nel vault, e il pacchetto porta anche un `a-1.png`.
@@ -252,4 +289,41 @@ fn la_firma_di_fine_archivio_dentro_il_commento_non_inganna() {
     let mut host = MemoryHost::new();
     let report = run(&mut ArchiveImport, &mut host, "note.zip", &bytes);
     assert_eq!(report.documents.len(), 1);
+}
+
+/// Un titolo importato si rilegge com'era: YAML non lo taglia a un ` #`, non
+/// lo prende per un elenco e non ne fa un booleano o un numero.
+#[test]
+fn an_imported_title_reads_back_as_it_was() {
+    use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+    for title in [
+        "Riunione #3",
+        "- spesa",
+        "? dubbi",
+        "-",
+        "--- bozza",
+        "no",
+        "True",
+        "0x1F",
+        "2026-05-01",
+        "a\u{85}b",
+        "a\u{2028}b",
+        "a\u{7f}b",
+        // Questi restano nudi.
+        "C# per tutti",
+        "-5 gradi",
+        "Città, e note",
+    ] {
+        let front = format!("---\ntitle: {}\n---\n", yaml_scalar(title));
+        let model = fub_format_markdown::MarkdownProvider
+            .parse(
+                &DocumentSource::Text(front.clone()),
+                &ParseContext::obsidian("Nota.md"),
+            )
+            .unwrap();
+        let read = serde_json::to_value(&model.frontmatter).unwrap();
+        assert_eq!(read["title"], title, "{front}");
+    }
+    assert_eq!(yaml_scalar("C# per tutti"), "C# per tutti");
+    assert_eq!(yaml_scalar("-5 gradi"), "-5 gradi");
 }

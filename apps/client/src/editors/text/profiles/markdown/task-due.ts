@@ -33,6 +33,9 @@ export function dueLook(due: TaskDue, done: boolean, today: string): DueLook {
   return urgency === "later" ? "plain" : urgency;
 }
 
+/// Le classi della pastiglia in Lettura.
+export const taskDueClass = (look: DueLook): string => (look === "plain" ? "task-due" : `task-due task-due-${look}`);
+
 /// Un testo leggibile e, per ogni sua unità, la posizione da cui viene.
 export interface Projection {
   text: string;

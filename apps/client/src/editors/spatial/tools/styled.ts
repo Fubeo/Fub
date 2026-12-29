@@ -918,7 +918,10 @@ class Keeper {
     const parent = node.parent === null ? { m: IDENTITY, sym: "" } : this.work.world(node.parent);
     const inverse = invert(parent.m);
     if (parent.sym !== want.sym || inverse === null) refuse({ kind: "object", property: "transform" });
-    const own = compose(inverse, want.m);
+    // La trasformazione che si scrive gira attorno al punto fermo
+    // dell'elemento, se ne ha uno.
+    const at = this.work.origin(node) ?? [0, 0];
+    const own = compose(compose([1, 0, 0, 1, -at[0], -at[1]], compose(inverse, want.m)), [1, 0, 0, 1, at[0], at[1]]);
     const check = (): boolean => sameWorld(this.work.world(node), want);
     // Senza trasformazione, prima si prova a togliere quella che c'è.
     const identity = same(own, IDENTITY);
@@ -1021,6 +1024,12 @@ class Keeper {
       const fade1 = this.work.opacity(shown);
       if (fade0 === null || fade1 === null) {
         if (this.was.value(shown0, "opacity").key !== this.work.value(shown, "opacity").key) refuse({ kind: "copy" });
+        continue;
+      }
+      if (this.keeping.containers === "take") {
+        // Chi cambia contenitore ne prende l'opacità: conta solo la sua.
+        const own0 = this.was.value(use0, "opacity").key;
+        if (own0 !== this.work.value(use, "opacity").key || Math.abs(fade0 - fade1) > 1e-3) refuse({ kind: "copy" });
         continue;
       }
       const alpha0 = this.was.alpha(use0);
@@ -1336,14 +1345,19 @@ class Keeper {
     for (const p of this.tracked) {
       // Un ritaglio non guarda il colore, il contorno e le punte.
       if (clip && PAINTED.has(p) && !(mode === "from-clip" && (p === "fill" || p === "stroke"))) continue;
-      if (mode === "from-clip" && p === "clip-rule") continue;
+      // In un ritaglio la regola del riempimento la scrive il comando.
+      if (clip && p === "clip-rule") continue;
       if (!this.needs(c, p, this.work)) continue;
       let want = this.was.value(o, p);
       // Un pezzo di ritaglio senza colore si rilascia senza.
       if (mode === "from-clip" && !this.declared(o, p) && (p === "fill" || p === "stroke")) want = { key: "none", text: "none", attr: true, own: true, doubt: null, number: null };
       const have = this.work.value(c, p);
       if (want.key === have.key || this.linked(o, c, p, want, have)) continue;
-      if (!fix) refuse(want.doubt !== null ? doubted(want.doubt) : have.doubt !== null ? doubted(have.doubt) : { kind: "object", property: p });
+      if (!fix) {
+        // Come sotto: lo guardano i figli, che lo ereditano.
+        if (inherits(p) && !renders(c, p)) continue;
+        refuse(want.doubt !== null ? doubted(want.doubt) : have.doubt !== null ? doubted(have.doubt) : { kind: "object", property: p });
+      }
       if (want.doubt !== null) refuse(doubted(want.doubt));
       if (want.text !== null && want.attr && this.patch(c, p, want.text, () => this.work.value(c, p).key === want.key)) continue;
       // Un contenitore che non lo prende lo lascia ai figli, che lo ereditano.

@@ -23,6 +23,7 @@ import { gesture } from "../../edit";
 import { PALETTE } from "../../palette";
 import { SAME } from "../../selecting";
 import { coloriUsatiNelDisegno, COLORI_USATI_DESIGN_MAX, ricoloraColoreOps, type ColoriUsatiEntry } from "../colori-usati";
+import { formatUses } from "./colore-scheda";
 import type { EditorContext } from "../context";
 import type { CompletoMotore } from "./fila-motore";
 import { openAllForSheet, type AllForEntry } from "../../../chrome/tutto-per";
@@ -37,14 +38,6 @@ export interface DesignTestaHandle {
   sync(): void;
   /// La lingua è cambiata: la prossima `sync` rifà tutto.
   relabel(): void;
-}
-
-/// «2 riemp. · 3 contorni», come la scheda del colore.
-function usesText(entry: ColoriUsatiEntry): string {
-  const parts: string[] = [];
-  if (entry.fills > 0) parts.push(entry.fills === 1 ? t("draw.cornice.color.fills_one") : t("draw.cornice.color.fills_many", { count: entry.fills }));
-  if (entry.strokes > 0) parts.push(entry.strokes === 1 ? t("draw.cornice.color.strokes_one") : t("draw.cornice.color.strokes_many", { count: entry.strokes }));
-  return parts.join(" · ");
 }
 
 /// Monta la testa del Design in cima al pannello delle proprietà.
@@ -382,7 +375,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       // restano, spente col perché.
       block.append(heading(t("draw.design.colors"), ctx.editable() ? t("draw.design.colors.note") : ""));
       for (const entry of used) {
-        const uses = usesText(entry);
+        const uses = formatUses(entry.fills, entry.strokes);
         const control = button(`color ${entry.color}`, "draw-design-testa-crow", () => openRecolor(control, entry, used));
         control.setAttribute("aria-haspopup", "dialog");
         control.setAttribute("aria-label", t("draw.design.colors.row", { color: entry.color, uses }));

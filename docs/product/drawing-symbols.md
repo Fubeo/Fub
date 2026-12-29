@@ -67,7 +67,8 @@ quante istanze ha; il simbolo scelto nella lista (Ctrl ne sceglie altri) è
 quello su cui lavorano i pulsanti, ed è il simbolo che Spruzzo e Simbolismo
 spargono. Un pulsante che ha bisogno di un simbolo scelto o di oggetti
 scelti nel disegno è spento finché non li ha, e lo dice. Il campo **Nome**
-dà il nome al simbolo nuovo e a quello da rinominare.
+dà il nome al simbolo nuovo e a quello da rinominare; se un comando non
+riesce, il nome scritto e la scelta restano.
 
 - **Nuovo simbolo** fa un simbolo degli oggetti scelti e li sostituisce
   con un'istanza; **Ridefinisci simbolo** gli dà come arte gli oggetti

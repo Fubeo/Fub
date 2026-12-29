@@ -5,7 +5,6 @@
 import { t, plural, type Key } from "../../i18n/strings";
 import { type SurfaceClipboardOp } from "../core/editor-menu";
 import { clipboardSupports, readClipboard, writeClipboardData, writeClipboardText } from "../../platform/clipboard";
-import { openLifetime } from "../../ui/lifetime";
 import { parsePageRanges } from "./page-ranges";
 import { cardKindOf } from "../core/cards/contract";
 import { inkKey } from "./ink-erase";
@@ -475,8 +474,7 @@ export const clipboardMethods = {
    * pezzo che non si legge non chiude il dialogo, e il dialogo dice quale.
    */
   _askPages(this: CanvasEngine, name: string, count: number): Promise<readonly number[] | null> {
-    const own = openLifetime();
-    this._life.add(() => own.close());
+    const own = this._life.child();
     const note = document.createElement("p");
     note.className = "kit-dialog-description";
     const field = textField({
@@ -522,8 +520,7 @@ export const clipboardMethods = {
 
   /** La conferma prima di far nascere più di `SPREAD_CONFIRM_ABOVE` schede (T72); «Annulla» di serie. */
   _confirmSpread(this: CanvasEngine, count: number): Promise<boolean> {
-    const own = openLifetime();
-    this._life.add(() => own.close());
+    const own = this._life.child();
     const handle = openDialog<boolean>({
       title: t("canvas.spread.confirm.title", { n: String(count) }),
       description: t("canvas.spread.confirm.description", { n: String(count) }),
@@ -687,12 +684,15 @@ export const clipboardMethods = {
       }
       choices.push({ id: "paste", ops: read.ops, said, report });
     } else {
-      const update = asUpdates(doc, read.ops);
+      const update = asUpdates(doc, read.ops, this._inkLayersNow() ?? []);
       const copies = asCopies(doc, read.ops, seed, placedAt(spot.at));
-      for (const [id, ops, updated] of [["update", update.ops, update.updated], ["copies", copies, new Set<string>()]] as const) {
+      const none = new Set<string>();
+      for (const [id, ops, updated, restacked] of [
+        ["update", update.ops, update.updated, update.restacked], ["copies", copies, none, none],
+      ] as const) {
         const report = this._checkCode(ops, seed);
         if (!report) return;
-        const said = report.ok && report.summary ? summaryText(report.summary, updated) : "";
+        const said = report.ok && report.summary ? summaryText(report.summary, updated, restacked) : "";
         choices.push({ id, ops, said, report });
       }
       if (choices.every((choice) => choice.said === "")) {
@@ -734,8 +734,7 @@ export const clipboardMethods = {
    * come «Annulla».
    */
   _confirmPaste(this: CanvasEngine, choices: readonly PasteChoice[], clashes: CodeClashes | null): Promise<PasteChoice | null> {
-    const own = openLifetime();
-    this._life.add(() => own.close());
+    const own = this._life.child();
     const sentences: string[] = [];
     const usable = choices.filter((choice) => choice.said !== "");
     if (!clashes) sentences.push(t("canvas.paste_code.description", { summary: choices[0]!.said }));

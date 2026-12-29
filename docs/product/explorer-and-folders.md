@@ -81,7 +81,8 @@ nuova) sono un comando solo del kernel, `note.move`: un lotto, con i link
 riscritti, l'albero ridisegnato una volta alla fine e un annullamento che le
 riporta tutte indietro. Mentre va, un avviso lo dice («Sposto 60 note in
 Clienti…»); le note aperte restano ferme finché il comando non torna, poi
-seguono il path nuovo. Alla fine un avviso solo dice quante sono arrivate. Una
+seguono il path nuovo. Alla fine un avviso solo dice quante sono arrivate; chi
+era già nella cartella non si conta. Una
 nota che non si può spostare (la destinazione ha già una nota con quel nome,
 per esempio) resta dov'era, intera, e non ferma le altre: lo stesso avviso la
 nomina col motivo («59 note su 60 spostate in Clienti. Restano dove sono:
@@ -333,7 +334,8 @@ Da e verso gli altri programmi:
   WebKitGTK ne rifiuta la voce del file system («Path does not exist»), e
   `readDropped` (`ui/vault-transfer.ts`) ripiega sul `File`. Ciò che non si
   legge per nessuna strada resta fuori con una frase che dice di trascinarlo
-  dalla cartella del computer o di usare Importa ▸ File…;
+  dalla cartella del computer o di usare Importa ▸ File…. Se intanto si apre un
+  altro vault non entra niente, e un avviso lo dice;
 - «Importa file…» e «Importa una cartella…», nel menu di una cartella e del
   titolo, fanno lo stesso con il selettore del sistema, senza trascinare;
 - una voce trascinata fuori offre il file vero sul disco: `text/uri-list` con

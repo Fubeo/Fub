@@ -1,5 +1,23 @@
 import postcss, { type AtRule, type ChildNode, type Declaration, type Root, type Rule } from "postcss";
 import { t } from "../i18n/strings";
+import {
+  CSS_NAME_START,
+  decodeCssEscapes,
+  decodeEscape,
+  identifier,
+  nestingSelector,
+  outsideParentheses,
+  quotedRange,
+  selectorTokens,
+  skipAttribute,
+  skipComment,
+  skipQuoted,
+  skipTrivia,
+  splitTopLevel,
+  type NameAttribute,
+} from "./css-text";
+
+export { decodeCssEscapes };
 
 export type ThemeCssViolationCode =
   | "syntax-error"
@@ -347,11 +365,6 @@ interface IndexedViolation extends ThemeCssViolation {
   readonly index: number;
 }
 
-interface Token {
-  readonly text: string;
-  readonly index: number;
-}
-
 export interface ThemeAssetReference {
   /** Decoded URL accepted by the sanitizer. */
   readonly value: string;
@@ -367,13 +380,6 @@ interface IndexedUrl extends ThemeAssetReference {}
 interface ImageSetAnalysis {
   readonly candidates: IndexedUrl[];
   readonly invalid: string | null;
-}
-
-interface QuotedRange {
-  readonly value: string;
-  readonly next: number;
-  readonly start: number;
-  readonly end: number;
 }
 
 export class ThemeCssError extends Error {
@@ -513,155 +519,6 @@ function syntaxViolation(source: string, error: unknown): IndexedViolation {
   return violation(source, index, "syntax-error", value.reason ?? value.message ?? "CSS non valido");
 }
 
-function decodeEscape(input: string, start: number): { value: string; next: number } {
-  let i = start + 1;
-  if (i >= input.length) return { value: "", next: i };
-  const hexStart = i;
-  while (i < input.length && i - hexStart < 6 && /[0-9a-fA-F]/.test(input[i]!)) i += 1;
-  if (i > hexStart) {
-    const code = Number.parseInt(input.slice(hexStart, i), 16);
-    if (i < input.length && /\s/.test(input[i]!)) i += 1;
-    const safe = code === 0 || code > 0x10ffff ? 0xfffd : code;
-    return { value: String.fromCodePoint(safe), next: i };
-  }
-  if (input[i] === "\n" || input[i] === "\r" || input[i] === "\f") {
-    return { value: "", next: i + 1 };
-  }
-  return { value: input[i]!, next: i + 1 };
-}
-
-export function decodeCssEscapes(input: string): string {
-  // A tratti: il testo fra due `\` si copia in un colpo (all'avvio il foglio
-  // della pelle passa di qui intero, e carattere per carattere costava).
-  let out = "";
-  let i = 0;
-  for (let slash = input.indexOf("\\"); slash >= 0; slash = input.indexOf("\\", i)) {
-    out += input.slice(i, slash);
-    const escaped = decodeEscape(input, slash);
-    out += escaped.value;
-    i = escaped.next;
-  }
-  return i === 0 ? input : out + input.slice(i);
-}
-
-/// Un tratto di caratteri d'identificatore senza escape: ASCII `-_a-zA-Z0-9`
-/// e ogni unità UTF-16 da 0x80 in su (come `codePointAt(0) >= 0x80` su un
-/// carattere solo, surrogati compresi).
-const IDENT_RUN = /[-_a-zA-Z0-9\u0080-\uffff]+/y;
-const CSS_NAME_START = /^(?:-?[_a-z\u0080-\uffff]|--)/;
-
-function identifier(input: string, start: number): { value: string; next: number } | null {
-  let i = start;
-  let value = "";
-  while (i < input.length) {
-    IDENT_RUN.lastIndex = i;
-    const run = IDENT_RUN.exec(input);
-    if (run) {
-      value += run[0];
-      i = IDENT_RUN.lastIndex;
-      continue;
-    }
-    const ch = input[i]!;
-    if (ch === "\\") {
-      const escaped = decodeEscape(input, i);
-      value += escaped.value;
-      i = escaped.next;
-      continue;
-    }
-    break;
-  }
-  return value === "" ? null : { value, next: i };
-}
-
-function skipQuoted(input: string, start: number): number {
-  const quote = input[start]!;
-  let i = start + 1;
-  while (i < input.length) {
-    if (input[i] === "\\") {
-      i = decodeEscape(input, i).next;
-      continue;
-    }
-    if (input[i] === quote) return i + 1;
-    i += 1;
-  }
-  return i;
-}
-
-function skipComment(input: string, start: number): number {
-  const close = input.indexOf("*/", start + 2);
-  return close < 0 ? input.length : close + 2;
-}
-function skipAttribute(input: string, start: number): number {
-  let depth = 1;
-  let i = start + 1;
-  while (i < input.length && depth > 0) {
-    if (input.startsWith("/*", i)) {
-      i = skipComment(input, i);
-      continue;
-    }
-    if (input[i] === '"' || input[i] === "'") {
-      i = skipQuoted(input, i);
-      continue;
-    }
-    if (input[i] === "[") depth += 1;
-    else if (input[i] === "]") depth -= 1;
-    i += 1;
-  }
-  return i;
-}
-
-function selectorTokens(selector: string): {
-  hooks: Token[];
-  ids: Token[];
-  types: Token[];
-} {
-  const hooks: Token[] = [];
-  const ids: Token[] = [];
-  const types: Token[] = [];
-  let i = 0;
-  while (i < selector.length) {
-    if (selector.startsWith("/*", i)) {
-      i = skipComment(selector, i);
-      continue;
-    }
-    const ch = selector[i]!;
-    if (ch === '"' || ch === "'") {
-      i = skipQuoted(selector, i);
-      continue;
-    }
-    if (ch === "[") {
-      i = skipAttribute(selector, i);
-      continue;
-    }
-    if (ch === "." || ch === "#") {
-      const token = identifier(selector, i + 1);
-      if (token) {
-        (ch === "." ? hooks : ids).push({ text: token.value, index: i });
-        i = token.next;
-        continue;
-      }
-    }
-    if (ch === ":") {
-      i += selector[i + 1] === ":" ? 2 : 1;
-      const pseudo = identifier(selector, i);
-      if (pseudo) i = pseudo.next;
-      continue;
-    }
-    const token = identifier(selector, i);
-    if (token) {
-      // `of` è grammatica di :nth-child(), non un selettore di tipo. Tutti gli
-      // altri identificatori nudi sono type selector e il tema non li possiede.
-      if (token.value.toLowerCase() !== "of") {
-        types.push({ text: token.value, index: i });
-      }
-      i = token.next;
-      continue;
-    }
-    i += 1;
-  }
-  return { hooks, ids, types };
-}
-
 function selectorViolations(
   source: string,
   root: Root,
@@ -697,54 +554,10 @@ function selectorViolations(
 /// La classe dell'aspetto in cui il tema veste il contenuto.
 const LOOK_TEMA = "look-tema";
 
-/// Le parti di `selector` fra i separatori di primo livello (fuori da
-/// parentesi, attributi, stringhe e commenti), ciascuna col suo indice.
-function splitTopLevel(selector: string, separator: (ch: string) => boolean): { text: string; index: number }[] {
-  const out: { text: string; index: number }[] = [];
-  let depth = 0;
-  let from = 0;
-  let i = 0;
-  while (i < selector.length) {
-    if (selector.startsWith("/*", i)) {
-      i = skipComment(selector, i);
-      continue;
-    }
-    const ch = selector[i]!;
-    if (ch === '"' || ch === "'") {
-      i = skipQuoted(selector, i);
-      continue;
-    }
-    if (ch === "[") {
-      i = skipAttribute(selector, i);
-      continue;
-    }
-    if (ch === "\\") {
-      i = decodeEscape(selector, i).next;
-      continue;
-    }
-    if (ch === "(") depth += 1;
-    else if (ch === ")") depth -= 1;
-    else if (depth === 0 && separator(ch)) {
-      if (i > from) out.push({ text: selector.slice(from, i), index: from });
-      from = i + 1;
-    }
-    i += 1;
-  }
-  if (selector.length > from) out.push({ text: selector.slice(from), index: from });
-  return out.filter((part) => part.text.trim() !== "");
-}
-
 /// Le classi di un composto fuori dalle parentesi: `.look-tema` dentro un
 /// `:not()` non dice che il tema veste il contenuto.
 function ownClasses(compound: string): string[] {
-  let flat = "";
-  let depth = 0;
-  for (const ch of compound) {
-    if (ch === "(") depth += 1;
-    else if (ch === ")") depth -= 1;
-    else if (depth === 0) flat += ch;
-  }
-  return selectorTokens(flat).hooks.map((hook) => hook.text);
+  return selectorTokens(outsideParentheses(compound)).hooks.map((hook) => hook.text);
 }
 
 /// Un `*` fuori da attributi, stringhe e commenti.
@@ -765,38 +578,93 @@ function universal(compound: string): boolean {
   return false;
 }
 
+/// Una classe di contenuto cercata a pezzi (`[class*="rich-pa"]`), o con le
+/// maiuscole che vuole (`i`).
+function gatedAttribute(attributes: readonly NameAttribute[], hooks: ReadonlySet<string>): { hook: string; index: number } | null {
+  for (const { name, exact, names, index } of attributes) {
+    if (name !== "class") continue;
+    for (const written of names.map((piece) => piece.toLowerCase())) {
+      for (const hook of hooks) {
+        if (exact ? hook.toLowerCase() === written : hook.toLowerCase().includes(written)) return { hook, index };
+      }
+    }
+  }
+  return null;
+}
+
+/// Dove sta ciò che un selettore sceglie, per le regole annidate dentro.
+interface ContentPlace {
+  /// Un antenato è `.look-tema`.
+  readonly above: boolean;
+  /// Lo è un antenato o l'elemento stesso: vale per chi gli sta dentro.
+  readonly under: boolean;
+  readonly scope: string | null;
+}
+
 function contentLookViolations(source: string, root: Root, gate: ContentGate): IndexedViolation[] {
   const hooks = new Set(gate.hooks);
   const scopes = new Set(gate.scopes);
   const out: IndexedViolation[] = [];
+  const places = new Map<Rule, ContentPlace>();
   root.walkRules((rule: Rule) => {
+    let outer: ContentPlace | null = null;
     let parent: ChildNode | Root | undefined = rule.parent as ChildNode | Root | undefined;
     while (parent) {
       if (parent.type === "atrule" && /keyframes$/i.test(decodeCssEscapes(parent.name))) return;
+      if (parent.type === "rule") outer ??= places.get(parent) ?? null;
       parent = parent.parent as ChildNode | Root | undefined;
     }
     const start = nodeIndex(source, rule);
+    const reached: ContentPlace[] = [];
     for (const selector of splitTopLevel(rule.selector, (ch) => ch === ",")) {
-      let themed = false;
-      let scope: string | null = null;
+      // Un selettore annidato senza `&` sta dentro ciò che sceglie la regola
+      // di fuori, o accanto se comincia con `+` o `~`.
+      const nested = outer !== null && !nestingSelector(selector.text);
+      let above = nested && outer!.above;
+      let own = nested && outer!.under;
+      let scope = nested ? outer!.scope : null;
+      let end = 0;
       for (const compound of splitTopLevel(selector.text, (ch) => /[\s>+~]/.test(ch))) {
+        if (outsideParentheses(compound.text) === "" && !compound.text.includes("(")) continue; // solo un commento
+        const between = selector.text.slice(end, compound.index).replace(/\/\*[\s\S]*?\*\//g, "");
+        end = compound.index + compound.text.length;
+        // `.look-tema ~ .x`: un fratello non sta dentro.
+        if (!/[+~]/.test(between)) above ||= own;
+        own = false;
+        const nesting = outer ? nestingSelector(compound.text) : null;
+        if (outer && nesting) {
+          scope ??= outer.scope;
+          if (nesting === "own") {
+            above ||= outer.above;
+            own = outer.under;
+          }
+        }
         const tokens = selectorTokens(compound.text);
         const at = start + selector.index + compound.index;
-        const gated = tokens.hooks.find((hook) => hooks.has(hook.text));
-        if (!themed && gated) {
+        const named = tokens.hooks.find((hook) => hooks.has(hook.text));
+        const gated = named ? { hook: named.text, index: named.index } : gatedAttribute(tokens.attributes, hooks);
+        if (!above && gated) {
           out.push(violation(source, at + gated.index, "content-look",
-            `.${gated.text} è contenuto con l'aspetto del file: vale soltanto sotto .look-tema (.look-tema .${gated.text})`));
+            `.${gated.hook} è contenuto con l'aspetto del file: vale soltanto sotto .look-tema (.look-tema .${gated.hook})`));
+          own = false;
           break;
         }
-        if (!themed && scope && (tokens.types.length > 0 || universal(compound.text))) {
+        if (!above && scope && (tokens.types.length > 0 || universal(compound.text))) {
           out.push(violation(source, at, "content-look",
             `${compound.text.trim()} dentro .${scope} è contenuto con l'aspetto del file: vale soltanto sotto .look-tema`));
+          own = false;
           break;
         }
-        if (ownClasses(compound.text).includes(LOOK_TEMA)) themed = true;
+        own ||= ownClasses(compound.text).includes(LOOK_TEMA);
         scope ??= tokens.hooks.find((hook) => scopes.has(hook.text))?.text ?? null;
       }
+      reached.push({ above, under: above || own, scope });
     }
+    places.set(rule, {
+      above: reached.every((place) => place.above),
+      under: reached.every((place) => place.under),
+      scope: reached.find((place) => place.scope !== null)?.scope ?? null,
+    });
   });
   return out;
 }
@@ -854,59 +722,25 @@ function functionClose(input: string, open: number): number | null {
   return null;
 }
 
-function skipTrivia(input: string, start: number, end: number): number {
-  let i = start;
-  while (i < end) {
-    if (/\s/.test(input[i]!)) {
-      i += 1;
-    } else if (input.startsWith("/*", i)) {
-      i = Math.min(end, skipComment(input, i));
-    } else {
-      break;
-    }
-  }
-  return i;
-}
-
-function quotedRange(input: string, start: number, end: number): QuotedRange | null {
-  const quote = input[start];
-  if (quote !== '"' && quote !== "'") return null;
-  let i = start + 1;
-  while (i < end) {
-    if (input[i] === "\\") {
-      i = decodeEscape(input, i).next;
-    } else if (input[i] === quote) {
-      let valueStart = start + 1;
-      let valueEnd = i;
-      while (valueStart < valueEnd && /\s/.test(input[valueStart]!)) valueStart += 1;
-      while (valueEnd > valueStart && /\s/.test(input[valueEnd - 1]!)) valueEnd -= 1;
-      return {
-        value: decodeCssEscapes(input.slice(start + 1, i)).trim(),
-        next: i + 1,
-        start: valueStart,
-        end: valueEnd,
-      };
-    } else {
-      i += 1;
-    }
-  }
-  return null;
-}
-
 interface ScannedUrl extends IndexedUrl {
   readonly next: number;
 }
 
 function urlToken(input: string, index: number, nameNext: number, end = input.length): ScannedUrl | null {
-  let open = skipTrivia(input, nameNext, end);
+  const open = skipTrivia(input, nameNext, end);
   if (input[open] !== "(") return null;
-  let cursor = skipTrivia(input, open + 1, end);
+  // Come il browser, un indirizzo senza virgolette non ha commenti (`/*` ne fa
+  // parte). Con la parentesi staccata dal nome non è un indirizzo: si guarda lo
+  // stesso, e si guarda anche ciò che contiene.
+  const detached = open !== nameNext;
+  let cursor = open + 1;
+  while (cursor < end && /\s/.test(input[cursor]!)) cursor += 1;
   if (input[cursor] === '"' || input[cursor] === "'") {
     const quoted = quotedRange(input, cursor, end);
     if (!quoted) return null;
     cursor = skipTrivia(input, quoted.next, end);
     if (input[cursor] === ")") cursor += 1;
-    return { value: quoted.value, index, start: quoted.start, end: quoted.end, next: cursor };
+    return { value: quoted.value, index, start: quoted.start, end: quoted.end, next: detached ? open + 1 : cursor };
   }
 
   const begin = cursor;
@@ -926,7 +760,7 @@ function urlToken(input: string, index: number, nameNext: number, end = input.le
     index,
     start: valueStart,
     end: valueEnd,
-    next: cursor,
+    next: detached ? open + 1 : cursor,
   };
 }
 function topLevelCommaRanges(input: string, start: number, end: number): Array<[number, number]> {
@@ -1069,7 +903,8 @@ function valueViolation(value: string, vocabulary: Vocabulary = CORE_VOCABULARY)
         return "custom property non canonica in var()";
       }
     }
-    i = open + 1;
+    const url = name === "url" ? urlToken(value, i, token.next) : null;
+    i = url ? url.next : open + 1;
   }
   return null;
 }
@@ -1114,7 +949,7 @@ function declarationViolations(
       if (!customPropertyName(decodedProperty) || decl.prop !== decodedProperty) {
         out.push(violation(source, index, "disallowed-property", `custom property ${decl.prop} non canonica`, decl.prop));
       } else {
-        const invalid = valueViolation(decl.value, vocabulary);
+        const invalid = valueViolation(writtenValue(decl), vocabulary);
         if (invalid) out.push(violation(source, index, "disallowed-value", `${property}: ${invalid}`, property));
       }
       return;
@@ -1132,7 +967,7 @@ function declarationViolations(
       return;
     }
     if (skin && isStructuralProperty(property)) {
-      const invalid = valueViolation(decl.value, vocabulary);
+      const invalid = valueViolation(writtenValue(decl), vocabulary);
       if (invalid) out.push(violation(source, index, "disallowed-value", `${property}: ${invalid}`, property));
       return;
     }
@@ -1140,7 +975,7 @@ function declarationViolations(
       out.push(violation(source, index, "disallowed-property", `proprietà ${property} non ammessa`, property));
       return;
     }
-    const invalid = valueViolation(decl.value, vocabulary) ?? drawnOnlyViolation(property, decl.value);
+    const invalid = valueViolation(writtenValue(decl), vocabulary) ?? drawnOnlyViolation(property, writtenValue(decl));
     if (invalid) out.push(violation(source, index, "disallowed-value", `${property}: ${invalid}`, property));
   });
   return out;
@@ -1217,11 +1052,12 @@ function scanUrls(input: string): IndexedUrl[] {
   return out;
 }
 
-function valueStart(source: string, node: Declaration | AtRule, value: string): number {
-  const start = nodeIndex(source, node);
-  const rendered = node.toString();
-  const relative = rendered.indexOf(value);
-  return relative < 0 ? start : start + relative;
+/// Il valore di `decl` com'è scritto, `!important` compreso. `decl.value` ha già
+/// perso i commenti: ciò che ci sta dentro, e il posto degli indirizzi, si legge
+/// solo da qui.
+function writtenValue(decl: Declaration): string {
+  const value = decl.raws.value?.raw ?? decl.value;
+  return decl.important ? value + (decl.raws.important ?? "!important") : value;
 }
 
 function allUrls(source: string, root: Root): IndexedUrl[] {
@@ -1236,8 +1072,14 @@ function allUrls(source: string, root: Root): IndexedUrl[] {
       });
     }
   };
-  root.walkDecls((decl: Declaration) => add(decl.value, valueStart(source, decl, decl.value)));
-  root.walkAtRules((rule: AtRule) => add(rule.params, valueStart(source, rule, rule.params)));
+  root.walkDecls((decl: Declaration) => {
+    const prop = source.indexOf(decl.prop, nodeIndex(source, decl));
+    add(writtenValue(decl), prop + decl.prop.length + (decl.raws.between ?? ":").length);
+  });
+  root.walkAtRules((rule: AtRule) => {
+    const params = rule.raws.params?.raw ?? rule.params;
+    add(params, nodeIndex(source, rule) + 1 + rule.name.length + (rule.raws.afterName ?? "").length);
+  });
   return out.sort((a, b) => a.index - b.index);
 }
 

@@ -50,7 +50,9 @@ export const IT_ESPLORA = {
 "search.replace.toggle": "Sostituisci",
 "search.replace.label": "Sostituisci con",
 "search.replace.placeholder": "Sostituisci con…",
-"search.replace.nothing": "Niente da sostituire: nessuna nota contiene il testo cercato.",
+"search.replace.nothing": "Niente da sostituire: nessuna nota contiene il testo scritto esattamente così, maiuscole e accenti compresi.",
+"search.replace.untouched.one": "Un'altra nota trovata resta com'è: si sostituisce solo il testo scritto esattamente così, maiuscole e accenti compresi.",
+"search.replace.untouched.many": "Altre {count} note trovate restano come sono: si sostituisce solo il testo scritto esattamente così, maiuscole e accenti compresi.",
 "search.replace.empty": "Scrivi il testo da cercare, poi quello con cui sostituirlo.",
 "search.replace.not_text": "Si sostituisce un testo semplice: questa ricerca ha operatori, più parole, un modello o tolleranza agli errori.",
 "search.replace.too_many": "Troppe note per un'anteprima: restringi la ricerca o escludi qualche cartella.",
@@ -269,6 +271,7 @@ export const IT_ESPLORA = {
 "explorer.folder_trash_failed": "Non riesco a mettere la cartella {folder} nel cestino: {reason}",
 "explorer.root": "radice",
 "explorer.import_failed": "L'importazione non è riuscita: {reason}",
+"explorer.import_other_vault": "Intanto si è aperto un altro vault: non è stato importato niente.",
 "explorer.imported": "Voci importate in {folder}: {count}",
 "explorer.import_skipped": "Voci non importate: {count} · {list}",
 

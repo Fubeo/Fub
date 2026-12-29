@@ -225,6 +225,15 @@ describe("le voci dei fogli nella tavolozza", () => {
     expect(document.querySelector(".grid-command-dialog")).toBeNull();
   });
 
+  it("chiede i parametri a un comando coi puntini anche se sono tutti facoltativi; la barra lo dà subito", () => {
+    const engine = engineWith(ALL_ON);
+    const palette = mountGridPalette(engine);
+    palette.commands().find((entry) => entry.id === "fogli.review.allowEditRanges")!.run();
+    expect(palette.current()).not.toBeNull();
+    expect(engine.calls).toEqual([]);
+    palette.destroy();
+  });
+
   it("un comando che legge apre la finestra del risultato, una sola, anche dalla barra", async () => {
     const engine = engineWith(ALL_ON, {
       run: async (id, params) => {

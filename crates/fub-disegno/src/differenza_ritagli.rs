@@ -402,7 +402,13 @@ fn forma_che_ritaglia(c: &Node, locale: Affine) -> Result<Value, Rifiuto> {
                 no("un tracciato composto che ritaglia con pezzi che non si scrivono")
             })?;
             let mut attrs = Map::new();
-            attrs.insert("d".into(), json!(scrivi_d(&trasformato(&p, locale))));
+            attrs.insert(
+                "d".into(),
+                json!(scrivi_d(
+                    &trasformato(&p, locale),
+                    super::decimali_nel(locale)
+                )),
+            );
             ("path".to_string(), attrs, regola)
         }
         NodeKind::Path {

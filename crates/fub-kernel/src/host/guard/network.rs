@@ -6,8 +6,14 @@ impl<H: HostNetwork, P: Policy> Guard<H, P> {
     /// Il cancello di ogni richiesta di rete, qualunque sia il metodo: vedi
     /// [`fetch`](HostNetwork::fetch) qui sotto per l'ordine dei controlli.
     pub(super) fn admit_request(&self, request: &HttpRequest) -> Result<(), PluginError> {
-        let (scheme, host) = split_url(&request.url)?;
-        self.check(Capability::Network, || format!("connecting to `{host}`"))?;
+        // Prima il permesso anche quando l'indirizzo non si legge: chi non ha
+        // la rete deve sapere quello.
+        let read = split_url(&request.url);
+        self.check(Capability::Network, || match &read {
+            Ok((_, host)) => format!("connecting to `{host}`"),
+            Err(_) => "connecting to an unreadable address".to_owned(),
+        })?;
+        let (scheme, host) = read?;
         if let Some(why) = self.policy.denies_host(&host) {
             return Err(PluginError::PermissionDenied(
                 format!("connecting to `{host}`: {why}").into(),
@@ -84,10 +90,25 @@ impl<H: HostNetwork, P: Policy> HostNetwork for Guard<H, P> {
 /// `https://api.acme.com@evil.example/` avrebbe un «host» che comincia con un
 /// nome dichiarato e finisce su una macchina di qualcun altro. È il modo più
 /// vecchio di far leggere a un umano un indirizzo e a una macchina un altro.
+///
+/// Un indirizzo che non si legge non si ripete nel messaggio, che finisce a
+/// schermo e nel log: se ne dice lo schema, quando c'è, come fa `shown_url` di
+/// `fub-host` per le richieste partite.
 pub(super) fn split_url(url: &str) -> Result<(String, String), PluginError> {
-    let malformed =
-        || PluginError::BadArgs(format!("`{url}` is not a readable absolute URL").into());
-    let (scheme, rest) = url.split_once("://").ok_or_else(malformed)?;
+    let found = url.split_once("://").filter(|(scheme, _)| {
+        !scheme.is_empty()
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    });
+    let malformed = || {
+        let shown = found.map_or_else(
+            || "<unreadable address>".to_owned(),
+            |(scheme, _)| format!("{scheme}://<unreadable address>"),
+        );
+        PluginError::BadArgs(format!("`{shown}` is not a readable absolute URL").into())
+    };
+    let (scheme, rest) = found.ok_or_else(malformed)?;
     let authority = rest
         .split(['/', '?', '#'])
         .next()
@@ -104,7 +125,7 @@ pub(super) fn split_url(url: &str) -> Result<(String, String), PluginError> {
         return Err(malformed());
     }
     Ok((
-        scheme.trim().to_ascii_lowercase(),
+        scheme.to_ascii_lowercase(),
         normalized_host(host).into_string(),
     ))
 }

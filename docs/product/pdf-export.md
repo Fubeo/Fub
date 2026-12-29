@@ -212,7 +212,8 @@ identità degli altri.
 - **Commenti**: no, nel margine o in fondo. Ogni passo commentato prende un
   numero; i commenti di seguito sono una discussione sola. Nel margine la
   nota dice il primo nome, il testo e quante risposte, accanto al suo
-  paragrafo; con due colonne o un margine sotto i 22 mm va in fondo. In
+  paragrafo (a destra; a specchio, sulle pagine pari a sinistra, dove passa
+  quel margine); con due colonne o un margine sotto i 22 mm va in fondo. In
   fondo, sotto il titolo «Commenti», ogni messaggio col nome e la data. Un
   commento in una cella di tabella ha il numero nella cella. La resa per la
   stampa del core porta i commenti in `<template class="comment-note">`, che

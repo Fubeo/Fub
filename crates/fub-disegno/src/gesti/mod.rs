@@ -270,9 +270,13 @@ impl Banco {
             // Anche la sostituzione è andata in panico: una sessione nuova,
             // con le preferenze del disegno e non quelle di serie (che
             // altrimenti si salverebbero in `draw.motore` come un cambio).
-            if let Ok(mut s) = vectorcraft_engine::guard::catch_panic(Session::new) {
-                s.prefs = self.prefs.clone();
+            let prefs = &self.prefs;
+            if let Ok(s) = vectorcraft_engine::guard::catch_panic(|| {
+                let mut s = Session::new();
+                s.prefs = prefs.clone();
                 s.add_document((*copia.documento).clone(), None);
+                s
+            }) {
                 self.sessione = s;
             }
         }
@@ -483,6 +487,7 @@ pub(crate) fn selezione_di_fub(
     selezione: &[NodeId],
 ) -> Vec<String> {
     let mut fuori: Vec<String> = Vec::new();
+    let mut visti: std::collections::HashSet<String> = std::collections::HashSet::new();
     for n in selezione {
         // Il tracciato che ritaglia si sceglie con la forma del suo
         // `clipPath` quando il file le dà un id (`Mappa::lega_i_ritagli`);
@@ -506,7 +511,7 @@ pub(crate) fn selezione_di_fub(
                 .and_then(|e| e.id.clone())
         });
         if let Some(id) = id {
-            if !fuori.contains(&id) {
+            if visti.insert(id.clone()) {
                 fuori.push(id);
             }
         }

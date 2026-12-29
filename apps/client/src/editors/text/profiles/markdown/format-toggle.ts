@@ -12,6 +12,8 @@
 //   testo dell'uno apre l'altro subito dopo (`x^2^~|~`).
 // - Il testo di un apice o di un pedice è letterale (`^**x**^` mostra gli
 //   asterischi): un altro formato lo avvolge da fuori.
+// - Così un wikilink, un tag, un codice o una formula: dentro, i segni ne
+//   cambierebbero il nome (`format-atoms.ts`).
 // - Una selezione che contiene già pezzi dello stesso formato diventa tutta
 //   di quel formato, come in Word.
 // - I segni che non reggono (`^a b^`, `~~~x~~~`) lasciano il posto al tag
@@ -34,6 +36,7 @@ import { threadsIn } from "./comments/threads";
 import { mayCutComments } from "./comments/syntax";
 import { textSpans } from "../../../../rules/syntax";
 import { calloutMark, fixedLine } from "./text-parts";
+import { wholeAtoms } from "./format-atoms";
 import { signsHidden } from "../../live-reveal";
 import { type CursorElement, elementMarksAt, HTML_TWIN, type ElementMarks } from "./cursor-elements";
 import { emptyPairsOf, heldPairAt, openedPair, type EmptyPair } from "./empty-pair";
@@ -852,6 +855,9 @@ function atCursor(state: EditorState, cursor: number, element: FormatElement): O
   const stay = (changes: ChangeSet) => EditorSelection.cursor(changes.mapPos(pos, 1));
   const peeled = peel(state, pos, element);
   if (peeled) return peeled;
+  const atom = wholeAtoms(state, pos, pos);
+  if (!atom) return { changes: [], range: EditorSelection.cursor(cursor) };
+  if (atom.from < atom.to) return aroundAtom(state, pos, atom, element);
   const pair = emptyPairAt(state, pos, element);
   if (pair) return { changes: [{ from: pair.from, to: pair.to }], range: EditorSelection.cursor(pair.from) };
   const other = OTHER_LEAF[element];
@@ -916,6 +922,20 @@ function atCursor(state: EditorState, cursor: number, element: FormatElement): O
   const word = state.wordAt(pos);
   if (word && word.from < pos && pos < word.to) return wrapSpan(state, word.from, word.to, element, stay);
   return openPair(state, pos, element);
+}
+
+/// Il cursore in un tratto che i segni non possono spezzare: il formato lo
+/// prende tutto, o lo lascia tutto.
+function aroundAtom(state: EditorState, pos: number, atom: { from: number; to: number }, element: FormatElement): Outcome {
+  const span = { ...atom, empty: false };
+  const stay = (changes: ChangeSet) => EditorSelection.cursor(changes.mapPos(pos, 1));
+  const own = elementMarksAt(state, span, element);
+  if (own) return stillHeld(state, pos, reform(state, own, own.openTo, own.closeFrom, element, null, stay));
+  const other = OTHER_LEAF[element];
+  const otherLeaf = other ? elementMarksAt(state, span, other) : null;
+  if (otherLeaf && other) return stillHeld(state, pos, reform(state, otherLeaf, otherLeaf.openTo, otherLeaf.closeFrom, other, element, stay));
+  const whole = (other ? null : leafAt(state, span)) ?? atom;
+  return wrapSpan(state, whole.from, whole.to, element, stay);
 }
 
 function onSelection(state: EditorState, range: SelectionRange, from: number, to: number, element: FormatElement): Outcome {
@@ -990,7 +1010,8 @@ export function* textParts(state: EditorState, from: number, to: number, flows: 
     const text = doc.sliceString(a, b);
     if (!text.trim() || onlyMarks(state, a, b)) return [];
     const [start, end] = wholeComments(state, a + text.length - text.trimStart().length, b - text.length + text.trimEnd().length);
-    return [{ from: start, to: end }];
+    const whole = wholeAtoms(state, start, end);
+    return whole ? [whole] : [];
   };
   for (let at = Math.max(from, yaml?.to ?? 0); at < to;) {
     const line = doc.lineAt(at);
@@ -1017,7 +1038,9 @@ export function* textParts(state: EditorState, from: number, to: number, flows: 
 /// ognuna delle sue righe ha i suoi.
 function wraps(state: EditorState, element: FormatElement, from: number, to: number): boolean {
   const text = state.doc.sliceString(from, to);
-  const span = { from: from + text.length - text.trimStart().length, to: to - text.length + text.trimEnd().length };
+  // Si prova dove i segni andranno, attorno ai tratti che non si spezzano.
+  const span = wholeAtoms(state, from + text.length - text.trimStart().length, to - text.length + text.trimEnd().length);
+  if (!span) return true;
   if (elementMarksAt(state, { ...span, empty: false }, element)) return true;
   const edits = wrapSpan(state, span.from, span.to, element, () => EditorSelection.cursor(0)).changes;
   return !edits.some((edit) => edit.insert?.startsWith("<"));
@@ -1107,12 +1130,14 @@ function inTurn(state: EditorState, ranges: readonly SelectionRange[], first: Ou
   return { changes, ranges: done, pairs };
 }
 
-/// Dove arriva il gesto di una selezione: la scelta, l'elemento o la parola in
-/// cui sta il cursore.
+/// Dove arriva il gesto di una selezione: la scelta, l'elemento, il tratto che
+/// non si spezza o la parola in cui sta il cursore.
 function reach(state: EditorState, range: SelectionRange, element: FormatElement): { from: number; to: number } {
   if (!range.empty) return range;
   const own = elementMarksAt(state, range, element);
-  return own ?? state.wordAt(range.head) ?? range;
+  if (own) return own;
+  const atom = wholeAtoms(state, range.head, range.head);
+  return atom && atom.from < atom.to ? atom : state.wordAt(range.head) ?? range;
 }
 
 /// Il gesto di `element` su ogni selezione.

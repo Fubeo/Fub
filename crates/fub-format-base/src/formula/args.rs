@@ -202,14 +202,13 @@ pub(super) fn list_arg(value: &BaseValue, _fn: &str) -> Result<Vec<BaseValue>, E
 pub(super) fn aggregate_numbers(name: &str, args: Vec<BaseValue>) -> Result<BaseValue, EvalError> {
     let mut numbers = Vec::new();
     for arg in args {
-        match arg {
-            BaseValue::List(items) => {
-                for item in items {
-                    numbers.push(number_arg(&item, name)?);
-                }
-            }
-            BaseValue::Empty => {}
-            other => numbers.push(number_arg(&other, name)?),
+        let items = match arg {
+            BaseValue::List(items) => items,
+            single => vec![single],
+        };
+        // Un vuoto non conta, da solo o dentro un elenco.
+        for item in items.iter().filter(|item| **item != BaseValue::Empty) {
+            numbers.push(number_arg(item, name)?);
         }
     }
     if numbers.is_empty() {

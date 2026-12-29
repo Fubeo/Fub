@@ -1934,9 +1934,13 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const session = this.#sessions.get(id);
     return session !== undefined && !this.#journals.has(session);
   }
-  async renameKeepingBuffer(from: string, to: string): Promise<RenameResult> {
+  /// Se su `to` è aperto un altro documento: lì `from` non può arrivare.
+  destinationOpen(from: string, to: string): boolean {
     const target = this.#sessions.get(to);
-    if ((target && target !== this.#renameSource(from)) || (from !== to && this.#packages?.occupies(to))) return { kind: "collision", from, to };
+    return (target !== undefined && target !== this.#renameSource(from)) || (from !== to && this.#packages?.occupies(to) === true);
+  }
+  async renameKeepingBuffer(from: string, to: string): Promise<RenameResult> {
+    if (this.destinationOpen(from, to)) return { kind: "collision", from, to };
     let command;
     const [outcome] = await this.renameManyKeepingBuffers([[from, to]], async () => {
       command = await renameNote(from, to);
@@ -1988,9 +1992,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
       this.#blind.renaming(from, to, () => this.#packages!.rename(from, to));
       return { kind: "renamed", from, to };
     }
-    if (!session) {
-      return target ? { kind: "already-renamed", from, to } : { kind: "missing", from, to };
-    }
+    if (!session) return target ? { kind: "already-renamed", from, to } : { kind: "missing", from, to };
     if (session.id === to && target === session) return { kind: "already-renamed", from, to };
     if ((target && target !== session) || this.#packages?.occupies(to)) {
       session.resume();
@@ -2231,8 +2233,6 @@ export function flushBeforeClose(closing?: Closing): Promise<string[]> {
   return documentSessions.flushBeforeClose(closing);
 }
 
-export function renameKeepingBuffer(from: string, to: string): Promise<RenameResult> {
-  return documentSessions.renameKeepingBuffer(from, to);
-}
+export const renameKeepingBuffer = (from: string, to: string): Promise<RenameResult> => documentSessions.renameKeepingBuffer(from, to);
 export const renameManyKeepingBuffers: DocumentSessionCollection["renameManyKeepingBuffers"] = (pairs, run) =>
   documentSessions.renameManyKeepingBuffers(pairs, run);

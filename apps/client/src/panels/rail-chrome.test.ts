@@ -314,6 +314,24 @@ describe("dopo un gesto la rail torna a seguire le impostazioni della macchina",
     expect(button("search").hidden).toBe(true);
   });
 
+  it("«ripristina» fallito a metà lascia a schermo ciò che c'è sulla macchina", async () => {
+    fake.entries = [
+      entry("chrome.schema", 1),
+      entry("chrome.rail.order", ["search", "files"]),
+      entry("chrome.rail.hidden", ["files"]),
+    ];
+    fake.writeImpl = async (key) => {
+      if (key === "chrome.rail.hidden") throw new Error("scrittura negata");
+    };
+    unmount = (await import("./rail")).mountRail();
+    await vi.waitFor(() => expect(button("files").hidden).toBe(true));
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu.find((item) => item.label === "Ripristina ordine e icone predefiniti")!.run!();
+    await vi.waitFor(() => expect(button("files").hidden).toBe(true));
+    // L'ordine l'ha già dimenticato: quello di prima non torna.
+    expect(panels()).toEqual(["files", "search"]);
+  });
+
   it("una scrittura fallita rimette ciò che c'era, compreso il precedente stato di geometria", async () => {
     fake.writeImpl = async () => {
       throw new Error("scrittura negata");

@@ -54,10 +54,10 @@ afterEach(() => {
 
 /// Un motore finto: le risposte per ogni id di comando, e le chiamate registrate.
 function motoreFinto(risposte: Record<string, Partial<DrawingOutcome>> = {}) {
-  const chiamate: { id: string; value: unknown }[] = [];
+  const chiamate: { id: string; value: unknown; preview: boolean }[] = [];
   const sessione = {
-    comando: vi.fn(async (richiesta: { id: string; value: unknown }) => {
-      chiamate.push({ id: richiesta.id, value: richiesta.value });
+    comando: vi.fn(async (richiesta: { id: string; value: unknown; preview: boolean }) => {
+      chiamate.push({ id: richiesta.id, value: richiesta.value, preview: richiesta.preview });
       return esito(risposte[richiesta.id] ?? { refused: "unsupported" });
     }),
   };
@@ -124,14 +124,44 @@ describe("copia e taglia", () => {
     expect(await contenuto["text/plain"]!.text()).toBe("Ciao");
   });
 
-  it("taglia fa il passo di taglia e poi scrive gli appunti", async () => {
+  it("taglia scrive gli appunti e poi fa il passo di taglia", async () => {
     const ops = JSON.stringify([{ op: "remove", target: "oa1a1a1a1" }]);
-    const { motore, ids } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { ops } });
+    const { motore, ids, chiamate } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { ops } });
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.copia("cut");
-    expect(ids()[0]).toBe("disegno.edit.cut");
+    expect(ids().slice(0, 2)).toEqual(["disegno.edit.cut", "disegno.edit.copy"]);
+    expect(ids().slice(-1)[0]).toBe("disegno.edit.cut");
+    expect(chiamate.filter((c) => c.id === "disegno.edit.cut").map((c) => c.preview)).toEqual([true, false]);
+    expect(vi.mocked(dipendenze.annuncia)).toHaveBeenCalledWith(plural(1, "draw.cut.one", "draw.cut.other"));
     expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ ops }), t("draw.cut"));
     expect(vi.mocked(writeClipboardData)).toHaveBeenCalledOnce();
+  });
+
+  it("se gli appunti di sistema non prendono la copia, taglia lascia gli oggetti e lo dice", async () => {
+    const taglio = { ...RISPOSTE_COPIA, "disegno.edit.cut": { ops: "[]" } };
+    vi.mocked(writeClipboardData).mockRejectedValueOnce(new Error("negato"));
+    const negati = motoreFinto(taglio);
+    const uno = creaCon(negati.motore);
+    await uno.appunti.copia("cut");
+    // Il motore non sa dare niente: nemmeno così si taglia, e non si tace.
+    const vuoti = motoreFinto({ ...taglio, "disegno.clipboard.flavours": { reading: { flavours: [] } }, "disegno.clipboard.exportSvg": {} });
+    const due = creaCon(vuoti.motore);
+    await due.appunti.copia("cut");
+    for (const [chiamate, dipendenze] of [[negati.chiamate, uno.dipendenze], [vuoti.chiamate, due.dipendenze]] as const) {
+      expect(chiamate.filter((c) => c.id === "disegno.edit.cut" && !c.preview)).toEqual([]);
+      expect(vi.mocked(dipendenze.applica)).not.toHaveBeenCalled();
+      expect(vi.mocked(dipendenze.annuncia).mock.calls).toEqual([[t("draw.copy.failed")]]);
+    }
+  });
+
+  it("un taglio che il motore rifiuta dice il rifiuto, non «tagliati», e lascia gli appunti com'erano", async () => {
+    const { motore, ids } = motoreFinto({ ...RISPOSTE_COPIA, "disegno.edit.cut": { refused: "locked" } });
+    const { appunti, dipendenze } = creaCon(motore);
+    await appunti.copia("cut");
+    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ refused: "locked" }), t("draw.cut"));
+    expect(vi.mocked(dipendenze.annuncia)).not.toHaveBeenCalled();
+    expect(vi.mocked(writeClipboardData)).not.toHaveBeenCalled();
+    expect(ids()).toEqual(["disegno.edit.cut"]);
   });
 
   it("un motore che lancia lo dice, senza lasciare una promessa rifiutata", async () => {

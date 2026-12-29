@@ -15,7 +15,7 @@ import { t } from "../../../i18n/strings";
 import { createList, openPopover } from "../../../kit";
 import type { PopoverAnchor, PopoverCloseReason, PopoverHandle } from "../../../kit/popover";
 import { rankCommands, type FoundCommand } from "../../spatial/tools/editor/chrome/command-search";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { commandHint, type CanvasCommand } from "./commands";
 
 /// Quanti comandi recenti si ricordano per lavagna.
@@ -145,8 +145,7 @@ export interface CommandSearchHandle {
 
 /// Apre la ricerca dei comandi. Esc la chiude e rimette il fuoco dov'era.
 export function openCommandSearch(options: CommandSearchOptions): CommandSearchHandle {
-  const own = openLifetime();
-  options.lifetime.add(() => own.close());
+  const own = options.lifetime.child();
   const byId = new Map(options.commands.map((command) => [command.id, command]));
   const all = options.commands.map(found);
 

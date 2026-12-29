@@ -282,6 +282,39 @@ describe("«Note» sopra l'albero", () => {
   });
 });
 
+describe("l'albero e ciò che gli sta attorno", () => {
+  it("«Espandi tutto» non segna aperta una cartella vuota", async () => {
+    const host = await start();
+    await host.module.api.invokeCommand("folder.create", { path: "Vuota" });
+    await waitFor("la cartella nuova nell'albero", () => row("Vuota") !== null);
+    const { state } = await import("../state/store");
+    const { expandAll } = await import("./explorer-spaces");
+    await expandAll();
+    await quiet();
+    expect([...state.expanded].sort()).toEqual(["Guida", "Progetti", "Progetti/Archivio"]);
+    // Segnata aperta da chi la porta in vista, resta una foglia senza elenco.
+    state.expanded.add("Vuota");
+    await host.module.api.invokeCommand("folder.create", { path: "Altra" });
+    await waitFor("un ridisegno", () => row("Altra") !== null);
+    expect(row("Vuota")!.closest("li")!.querySelector("ul")).toBeNull();
+  });
+
+  it("il segno di rilascio sul titolo resta passando sui suoi figli", async () => {
+    await start();
+    const title = allTitle();
+    title.classList.add("drop-into");
+    const leave = (to: Element) => {
+      const event = new Event("dragleave", { bubbles: true });
+      Object.defineProperty(event, "relatedTarget", { value: to });
+      title.dispatchEvent(event);
+    };
+    leave(allCount());
+    expect(title.classList.contains("drop-into")).toBe(true);
+    leave(document.body);
+    expect(title.classList.contains("drop-into")).toBe(false);
+  });
+});
+
 describe("fra un vault e l'altro", () => {
   it("un clic su una cartella del vault di prima non la ricorda in quello nuovo", async () => {
     await start();

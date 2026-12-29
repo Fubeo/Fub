@@ -159,6 +159,10 @@ impl StatoFamiglia for Stato {
             let nodo = nodo_del_file(copia, file)?.0;
             valore["id"] = Value::from(nodo);
         }
+        // Chi dice il gruppo con `id` vuole quello, non quello scelto.
+        if valore.get("id").is_some_and(|v| !v.is_null()) && valore.get("group").is_none() {
+            return Ok(valore);
+        }
         let gruppo = match valore.get("group") {
             Some(Value::String(file)) => {
                 let nodo = nodo_del_file(copia, file)

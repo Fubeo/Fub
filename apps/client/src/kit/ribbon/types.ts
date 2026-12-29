@@ -88,6 +88,9 @@ export interface MenuControl<V, K extends string> extends ControlBase<V, K> {
   readonly items: (view: V) => readonly MenuEntry<K>[] | Promise<readonly MenuEntry<K>[]>;
   /// I comandi che lo fanno vedere, quando le voci arrivano dopo.
   readonly requires?: readonly string[];
+  /// Le voci arrivano dopo una lettura: chi vuole solo sapere che cosa c'è
+  /// non le chiede.
+  readonly later?: true;
   /// Apre da sé il suo menu sotto `anchor`, al posto delle voci `items`, che
   /// allora non si leggono: un menu che la barra non sa comporre (tutti i
   /// comandi, con la ricerca). Chi lo apre chiama `closed` quando il menu si

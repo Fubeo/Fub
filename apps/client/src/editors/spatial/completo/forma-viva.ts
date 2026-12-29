@@ -17,6 +17,7 @@ import { openDialog } from "../../../kit/dialog";
 import { numberField, type NumberField } from "../../../kit/number-field";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { t, type DrawKey } from "../strings";
+import { numeriLeggibili } from "./opzioni";
 
 /// Il tipo di un angolo, come `CornerKind` del motore.
 export type TipoAngolo = "round" | "invertedRound" | "chamfer";
@@ -295,9 +296,10 @@ export interface SceltaAngoli {
 }
 
 /// La finestra «Angoli…»: tipo e raggio, partendo da quelli comuni agli angoli (arrotondato e 0 se
-/// diversi). `null` se si annulla.
-export function chiediAngoli(angoli: AngoliForma, l: Lunghezza): Promise<SceltaAngoli | null> {
+/// diversi). `null` se si annulla, o se il disegno (`life`) si chiude prima.
+export function chiediAngoli(angoli: AngoliForma, l: Lunghezza, life: Lifetime): Promise<SceltaAngoli | null> {
   const vita = openLifetime();
+  life.add(() => vita.close());
   const corpo = document.createElement("div");
   corpo.className = "draw-shape-corners-dialog-body";
   let scelto: TipoAngolo = angoli.tipo ?? "round";
@@ -329,6 +331,7 @@ export function chiediAngoli(angoli: AngoliForma, l: Lunghezza): Promise<SceltaA
     ],
     dismissValue: "annulla",
     lifetime: vita,
+    confirm: (scelta) => scelta !== "ok" || numeriLeggibili(corpo),
     submit: "apply",
     className: "draw-shape-corners-dialog",
   });

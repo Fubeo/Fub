@@ -43,7 +43,6 @@ const EXCEPTIONS = new Map([
   // Un SVG che diventa un'immagine (`blob:`), con il suo `style`: la CSP della
   // pagina non entra in un documento immagine.
   [`${SOURCES}editors/spatial/painter/paint.ts`, { count: 2, why: "SVG di uno strato immagine" }],
-  // Un SVG che va in un file OpenDocument o diventa il PNG di ripiego.
   // L'HTML della resa passa dal sanitizzatore, che lo `style` ammesso lo
   // rimette con `element.style` (`ui/sanitize.ts`); l'export lo tiene così.
   [`${SOURCES}editors/text/profiles/markdown/render.ts`, { count: 1, why: "allineamento delle celle, via sanitizzatore" }],
@@ -61,7 +60,7 @@ function sourceFiles(directory, found = []) {
     const candidate = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       if (entry.name !== "node_modules") sourceFiles(candidate, found);
-    } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+    } else if (/\.(?:mts|tsx?)$/.test(entry.name) && !/\.test\.(?:mts|tsx?)$/.test(entry.name)) {
       found.push(candidate);
     }
   }
@@ -78,10 +77,18 @@ function loadTypeScript(repoRoot) {
   }
 }
 
-/// Il markup di stile dentro una stringa: un tag `<style` o un attributo
-/// `style=` con le virgolette (`[style=…]` di un selettore non ha virgolette
-/// subito dopo, perché il valore arriva da una sostituzione o da `cssString`).
+/// Un attributo `style` dentro un tag, con le virgolette o senza. I valori fra
+/// virgolette degli attributi prima si saltano interi: un `>` lì dentro non
+/// chiude il tag, e uno `style=` lì dentro non è un attributo.
+const STYLED_TAG = /<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*?\sstyle\s*=/i;
+
+/// Il markup di stile dentro una stringa: un tag `<style`, un attributo di un
+/// tag intero (`STYLED_TAG`) o un pezzo di tag con `style=` e le virgolette
+/// (`[style=…]` di un selettore non ha virgolette subito dopo, perché il valore
+/// arriva da una sostituzione o da `cssString`).
 const MARKUP = /<style[\s>/]|(?:^|[\s"'])style\s*=\s*["']/i;
+
+const hasMarkup = (text) => MARKUP.test(text) || STYLED_TAG.test(text);
 
 function literalText(typescript, node) {
   if (typescript.isStringLiteral(node) || typescript.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -110,10 +117,10 @@ function findings(typescript, fileName, text) {
       if (name === "setAttribute" && args[0]?.toLowerCase() === "style") add(node, "setAttribute(\"style\", …)");
       if (name === "setAttributeNS" && args[1]?.toLowerCase() === "style") add(node, "setAttributeNS(…, \"style\", …)");
     } else if (typescript.isStringLiteral(node) || typescript.isNoSubstitutionTemplateLiteral(node)) {
-      if (MARKUP.test(node.text)) add(node, "markup di stile in una stringa");
+      if (hasMarkup(node.text)) add(node, "markup di stile in una stringa");
     } else if (typescript.isTemplateExpression(node)) {
       const parts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
-      if (parts.some((part) => MARKUP.test(part))) add(node, "markup di stile in un modello");
+      if (parts.some(hasMarkup)) add(node, "markup di stile in un modello");
     } else if (typescript.isArrayLiteralExpression(node)) {
       const [tag, attrs] = node.elements;
       if (tag && attrs && literalText(typescript, tag) !== null && typescript.isObjectLiteralExpression(attrs)) {
@@ -138,7 +145,7 @@ function pageFindings(text) {
   for (const match of withoutComments.matchAll(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi)) {
     if (!NONCE_CARRIER.test(match[0])) found.push({ line: lineOf(match.index), what: "<style> che non è il portatore del nonce" });
   }
-  for (const match of withoutComments.matchAll(/<[a-z][^>]*\sstyle\s*=/gi)) {
+  for (const match of withoutComments.matchAll(new RegExp(STYLED_TAG, "gi"))) {
     found.push({ line: lineOf(match.index), what: "attributo style" });
   }
   return found;
@@ -189,6 +196,8 @@ function selfTest(typescript) {
     "setAttribute": `el.setAttribute("style", "color:red");`,
     "setAttributeNS": `el.setAttributeNS(null, "style", "color:red");`,
     "stringa": `el.innerHTML = '<td style="text-align:left">';`,
+    "stringa senza virgolette": `el.innerHTML = "<td style=color:red>";`,
+    "stringa dopo un attributo con >": `el.innerHTML = '<td title="a > b" style=color:red>';`,
     "modello": "el.innerHTML = `<b style='x'>${y}</b>`;",
     "tag style": "host.insertAdjacentHTML('beforeend', `<style>${css}</style>`);",
     "toDOM": "const toDOM = () => [\"span\", { \"data-x\": 1, style: `--file-font: ${f}` }, 0];",
@@ -196,6 +205,8 @@ function selfTest(typescript) {
   const pageClean = `<html><head><!-- <style>no</style> style="x" --><style data-fub-nonce></style></head><body><div class="a"></div></body></html>`;
   const pageStyle = `<html><head><style>body{}</style></head></html>`;
   const pageAttr = `<html><body><div style="color:red"></div></body></html>`;
+  const pageAfter = `<html><body><div title="a > b" style=color:red></div></body></html>`;
+  const pageQuoted = `<html><body><div title="lo style = questo"></div></body></html>`;
   const cases = [
     ["CSSOM, fogli costruiti, selettori e parseDOM passano", judge(typescript, { [file]: clean }, {}, new Map()), 0],
     ...Object.entries(dirty).map(([name, text]) => [`${name} fa fallire`, judge(typescript, { [file]: text }, {}, new Map()), 1]),
@@ -204,6 +215,8 @@ function selfTest(typescript) {
     ["una pagina col solo portatore del nonce passa", judge(typescript, {}, { "a.html": pageClean }, new Map()), 0],
     ["una pagina con un <style> fallisce", judge(typescript, {}, { "a.html": pageStyle }, new Map()), 1],
     ["una pagina con un attributo style fallisce", judge(typescript, {}, { "a.html": pageAttr }, new Map()), 1],
+    ["uno style dopo un attributo che contiene > fallisce", judge(typescript, {}, { "a.html": pageAfter }, new Map()), 1],
+    ["uno style= dentro un valore non è un attributo", judge(typescript, {}, { "a.html": pageQuoted }, new Map()), 0],
   ];
   const wrong = cases.filter(([, errors, expected]) => errors.length !== expected).map(([name, errors]) => `${name} (${errors.length})`);
   if (wrong.length > 0) throw new Error(wrong.join("; "));

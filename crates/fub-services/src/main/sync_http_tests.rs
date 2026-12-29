@@ -1231,3 +1231,50 @@ fn static_site_password_uses_header_and_domain_requires_provisioning() {
     assert_eq!(domain.0, 200);
     assert_eq!(domain.1, canonical.1);
 }
+
+/// Un indirizzo tolto rimanda alla home: la risposta porta il tipo della
+/// pagina servita, non quello che direbbe l'indirizzo chiesto.
+#[test]
+fn a_vanished_path_is_served_with_the_type_of_its_target() {
+    use fub_services::publish::site;
+    let dir = TempDir::new();
+    let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+    site::create_site(&dir.0, "web", "alice", None).unwrap();
+    let mut record = site::load_record(&dir.0, "web").unwrap();
+    record.live_version = Some(1);
+    record
+        .redirects
+        .insert("vecchia".to_string(), "index.html".to_string());
+    site::save_record(&dir.0, &record).unwrap();
+    let live = site::public_base_path(&dir.0, "web");
+    std::fs::create_dir_all(&live).unwrap();
+    std::fs::write(live.join(".fub-cache-epoch"), b"1").unwrap();
+    std::fs::write(live.join("index.html"), b"<h1>site</h1>").unwrap();
+
+    let bytes = exchange_raw(
+        &state,
+        &dir.0,
+        b"GET /s/web/vecchia HTTP/1.1\r\nHost: localhost\r\n\r\n",
+    );
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+    assert!(
+        text.contains("\r\ncontent-type: text/html; charset=utf-8\r\n"),
+        "{text}"
+    );
+    assert!(text.ends_with("<h1>site</h1>"), "{text}");
+}
+
+/// Oltre 64 header la risposta è 431, come promette il front-end.
+#[test]
+fn too_many_headers_are_a_431() {
+    let dir = TempDir::new();
+    let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+    let status = |headers: usize| {
+        let extra: String = (0..headers).map(|i| format!("x-{i}: 1\r\n")).collect();
+        let wire = format!("GET /v1/hello HTTP/1.1\r\nHost: localhost\r\n{extra}\r\n");
+        exchange(&state, &dir.0, wire.as_bytes()).0
+    };
+    assert_eq!(status(63), 200);
+    assert_eq!(status(64), 431);
+}

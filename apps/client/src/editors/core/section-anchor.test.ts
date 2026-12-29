@@ -60,6 +60,34 @@ describe("l'àncora di un tratto", () => {
     expect(slice(text, "#^c")).toBe("Corpo ^c");
   });
 
+  it("i trattini sotto il seguito di una voce o di una citazione sono un filetto", () => {
+    for (const block of [
+      "- voce\n  seguito\n---",
+      "- voce\nseguito\n---",
+      "1. voce\n\n   altro paragrafo\n---",
+      "- voce\n  - sotto\n\n  altro paragrafo\n---",
+      "> detto\nseguito\n---",
+      // Una tabulazione vale fino alla colonna quattro.
+      "-\tvoce\n\n    altro paragrafo\n---",
+      "1. voce\n\n\taltro paragrafo\n---",
+      // Il codice della voce non la chiude, anche attaccato.
+      "- voce\n\n  ```\ncodice\n  ```\n\n  altro paragrafo\n---",
+      "- voce\n  ```\n  codice\n  ```\n  altro paragrafo\n---",
+      // Il seguito meno rientrato di una voce ne fa ancora parte.
+      "- voce\nseguito\n\n  altro paragrafo\n---",
+    ]) {
+      const text = `## A\n\n${block}\n\nFine.\n`;
+      expect(slice(text, "#A"), block).toBe(text.trimEnd());
+    }
+    // Un paragrafo dopo l'elenco, fuori da lui, resta un titolo.
+    expect(slice("- voce\n\nTitolo\n---\n\nCorpo.\n", "#Titolo")).toBe("Titolo\n---\n\nCorpo.");
+    // Un filetto coi segni staccati non è una voce, e una riga di codice nemmeno.
+    expect(slice("* * *\nTitolo\n---\n\nCorpo.\n", "#Titolo")).toBe("Titolo\n---\n\nCorpo.");
+    expect(slice("- - -\n\n  Titolo\n---\n\nCorpo.\n", "#Titolo")).toBe("  Titolo\n---\n\nCorpo.");
+    expect(slice("```\n- finta\n```\n\n  Titolo\n---\n\nCorpo.\n", "#Titolo")).toBe("  Titolo\n---\n\nCorpo.");
+    expect(slice("- voce\n\nTesto.\n\n  Titolo\n---\n\nCorpo.\n", "#Titolo")).toBe("  Titolo\n---\n\nCorpo.");
+  });
+
   it("tre apici con altri apici sulla riga sono codice nel testo, non un recinto", () => {
     const text = "```foo``` nel testo.\n\n## B\n\nCorpo. ^b\n";
     expect(slice(text, "#B")).toBe("## B\n\nCorpo. ^b");

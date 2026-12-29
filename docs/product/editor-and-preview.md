@@ -150,7 +150,7 @@ tutta la riga ([I segni al cursore](editor-writing.md#i-segni-al-cursore)). Con 
 `^…^`, `~…~`, `#` e `>` non si vedono col cursore dentro: la barra dice gli stili
 premuti, il cursore si ferma due volte al bordo, Backspace cancella oltre i segni o il
 prefisso. Un link ha una pastiglia col dominio: Mod-k o un clic aprono il riquadro del link;
-col cursore dentro `](…)`, mentre si scrive l'indirizzo a mano, resta sorgente. I gesti di formato, come in Word, a metà di una parola la formattano tutta, al bordo
+col cursore dentro `](…)`, mentre si scrive l'indirizzo a mano, resta sorgente. I gesti di formato, come in Word, a metà di una parola la formattano tutta (un wikilink, un tag, un codice o una formula attorno, mai dentro), al bordo
 aprono una coppia nascosta che sparisce se il cursore esce o con Esc prima di scrivere,
 in un elemento lo tolgono e alla fine ne escono. Segni che non reggono (`^a b^`) passano al tag gemello (`<sup>`);
 un taglio a metà elemento ne tiene i segni, e lo spazio chiude apice e pedice (Backspace lo annulla). Queste correzioni valgono solo con `mai`: a vista, i segni li

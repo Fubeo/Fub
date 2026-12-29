@@ -172,8 +172,9 @@ impl<'c> Cards<'c> {
                     self.added.insert(id.clone(), file.clone());
                 }
                 card.file
-                    .clone()
+                    .as_deref()
                     .filter(|_| card.node.is_none() && card.content_size.is_none())
+                    .map(path_of)
             }
             CanvasOp::Resize(args) if args.fit.is_some() && args.content_size.is_none() => {
                 self.file(&args.id)
@@ -192,8 +193,7 @@ impl<'c> Cards<'c> {
         }
     }
 
-    /// Il file della scheda `id`: aggiunta prima nella lista, o nel modello. La
-    /// parte dal primo `#` non è del percorso.
+    /// Il file della scheda `id`: aggiunta prima nella lista, o nel modello.
     fn file(&self, id: &str) -> Option<String> {
         let file = self.added.get(id).cloned().or_else(|| {
             self.canvas
@@ -202,8 +202,14 @@ impl<'c> Cards<'c> {
                 .find(|node| node.id == id)
                 .and_then(|node| node.file.clone())
         })?;
-        Some(file.split('#').next().unwrap_or(&file).to_owned())
+        Some(path_of(&file))
     }
+}
+
+/// Il percorso nel riferimento `file` di una scheda: la parte dal primo `#`
+/// (`#page=2`) non ne fa parte.
+fn path_of(file: &str) -> String {
+    file.split('#').next().unwrap_or(file).to_owned()
 }
 
 /// Il conto delle pagine del file in `page_count`: se ne era dato un altro,
@@ -351,5 +357,26 @@ fn read_content(host: &dyn HostApi, file: &str) -> Option<Content> {
             let measured = [size.width as f64, size.height as f64];
             Some(Content::Image(measured))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Una scheda aggiunta con la pagina nel riferimento si misura dal suo
+    /// file, come fa poi `resize` sulla stessa scheda; il file si legge una
+    /// volta sola.
+    #[test]
+    fn una_scheda_con_la_pagina_si_misura_dal_suo_file() {
+        let ops: Vec<CanvasOp> = serde_json::from_value(serde_json::json!([
+            { "op": "add_card", "id": "pdf", "file": "Corsi/dispensa.pdf#page=2", "x": 0, "y": 0 },
+            { "op": "resize", "id": "pdf", "width": 240, "fit": "content" }
+        ]))
+        .expect("le operazioni si leggono");
+        assert_eq!(files_of(&Canvas::default(), &ops), ["Corsi/dispensa.pdf"]);
+
+        let first = &ops[..1];
+        assert_eq!(files_of(&Canvas::default(), first), ["Corsi/dispensa.pdf"]);
     }
 }
