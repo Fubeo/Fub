@@ -271,6 +271,23 @@ describe("mobile storage with the native bridge", () => {
     expect(copyButton.hidden).toBe(false);
   });
 
+  it("il selettore chiuso senza scegliere lascia scritto che serve il permesso, anche col fuoco che torna", async () => {
+    const { bridge } = nativeBridge(androidGrant);
+    await bridge.setStoragePreference({ version: 1, revision: "", choice: "private", grant: null });
+    const picked = deferred<null>();
+    const ports = { ...nativeStoragePorts(bridge, open), requestTreeGrant: vi.fn(() => picked.promise) };
+    mountMobileStorageStatus(lifetime, bridge, ports);
+    const { sharedButton, status } = panel();
+    await vi.waitFor(() => expect(status.textContent).toContain("private: read_write"));
+    sharedButton.click();
+    await vi.waitFor(() => expect(ports.requestTreeGrant).toHaveBeenCalled());
+    window.dispatchEvent(new Event("focus"));
+    picked.resolve(null);
+    await vi.waitFor(() => expect(status.textContent).toContain("shared: need_grant"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(status.textContent).toContain("shared: need_grant");
+  });
+
   it("due refresh sovrapposti mostrano l'esito del secondo anche se il primo risponde per ultimo", async () => {
     const { bridge } = fakeBridge();
     await bridge.setStoragePreference({ version: 1, revision: "", choice: "private", grant: null });

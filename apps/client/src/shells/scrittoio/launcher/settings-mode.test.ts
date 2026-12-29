@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingEntry } from "../../../host/contract";
+import { t } from "../../../i18n/strings";
+import { enterVaultVisit, leaveVaultVisit } from "../../../state/store";
 import {
   activateSetting,
   forgetSettings,
@@ -180,6 +182,28 @@ describe("settings-mode", () => {
       expect(outcome2.entry.value).toBe(false);
       expect(outcome2.label).toBe("Spento");
     }
+  });
+
+  it("un secondo Ctrl+Invio su una voce del vault non si scrive nel vault aperto intanto", async () => {
+    enterVaultVisit("/uno");
+    const first = deferred();
+    const write = vi.fn(() => first.promise);
+    const base = toggleEntry();
+    const row = toggleEntry({ spec: { ...base.spec, key: "versioning.enabled", scope: "vault" } });
+    const one = activateSetting(row, "split", { write });
+    const two = activateSetting(row, "split", { write });
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    leaveVaultVisit();
+    enterVaultVisit("/due");
+    // Nel vault nuovo la stessa voce parte dal suo valore.
+    const other = vi.fn(async () => {});
+    const three = activateSetting({ ...row, value: true }, "split", { write: other });
+    first.resolve();
+    expect((await one).kind).toBe("toggled");
+    expect(await two).toEqual({ kind: "failed", reason: t("settings.draft.vault_closed") });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect((await three).kind).toBe("toggled");
+    expect(other).toHaveBeenCalledWith("versioning.enabled", false);
   });
 
   it("se la prima di due scritture ravvicinate fallisce, la seconda scrive ancora acceso", async () => {

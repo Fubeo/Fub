@@ -11,6 +11,7 @@ import { api } from "../../../host/ipc";
 import { settings } from "../../../host/query";
 import { t } from "../../../i18n/strings";
 import { normalizeSearch, optionLabel, searchText, show, shownChoice } from "../../../panels/settings-model";
+import { vaultVisit } from "../../../state/store";
 import { keybindingKey, readBinding, shortcutCommands, showSetting } from "../../../ui/commands";
 import { isPermissionKey } from "../../../ui/permissions";
 import { Queue } from "../../../ui/race";
@@ -219,12 +220,20 @@ export async function activateSetting(
   if (locked !== null) return { kind: "blocked", reason: locked };
   const key = entry.spec.key;
   const write = deps.write ?? ((k: string, value: boolean) => api.setSetting(k, value));
-  const existing = inFlightToggles.get(key);
+  // Una voce del vault si scrive nel vault in cui la si è commutata: `setSetting`
+  // scrive in quello aperto quando arriva.
+  const ofVault = entry.spec.scope === "vault";
+  const visit = vaultVisit();
+  const slotKey = ofVault ? `${visit ?? ""}\n${key}` : key;
+  const existing = inFlightToggles.get(slotKey);
   const slot: InFlightToggle = existing ?? { pending: 0 };
-  if (!existing) inFlightToggles.set(key, slot);
+  if (!existing) inFlightToggles.set(slotKey, slot);
   slot.pending += 1;
   return toggleQueue.enqueue(async (): Promise<SettingOutcome> => {
     try {
+      if (ofVault && (visit === null || visit !== vaultVisit())) {
+        return { kind: "failed", reason: t("settings.draft.vault_closed") };
+      }
       const current = slot.last ?? Boolean(entry.value);
       const next = !current;
       try {
@@ -234,7 +243,7 @@ export async function activateSetting(
       }
       slot.last = next;
       const updated: SettingEntry = { ...entry, value: next, source: entry.spec.scope };
-      updateCached(updated);
+      if (!ofVault || visit === vaultVisit()) updateCached(updated);
       return {
         kind: "toggled",
         entry: updated,
@@ -242,7 +251,7 @@ export async function activateSetting(
       };
     } finally {
       slot.pending -= 1;
-      if (slot.pending === 0 && inFlightToggles.get(key) === slot) inFlightToggles.delete(key);
+      if (slot.pending === 0 && inFlightToggles.get(slotKey) === slot) inFlightToggles.delete(slotKey);
     }
   });
 }

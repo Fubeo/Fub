@@ -188,7 +188,23 @@ describe("settings-controls (T7)", () => {
     expect(mocks.showContextMenu).toHaveBeenCalledTimes(1);
     const [, items] = mocks.showContextMenu.mock.calls[0]!;
     expect(items).toHaveLength(2);
-    items[1].action();
+    items[1].run();
+    expect(mocks.setSetting).toHaveBeenCalledWith("locale.language", "en");
+  });
+
+  it("pick: nel menu vero la scelta di adesso ha la spunta, e un clic su un'altra la scrive", async () => {
+    const { showContextMenu } = await vi.importActual<typeof import("../ui/menu")>("../ui/menu");
+    mocks.showContextMenu.mockImplementationOnce(showContextMenu);
+    const entry = choiceEntry("locale.language", "it", [
+      { value: "it", label: "Italiano" },
+      { value: "en", label: "English" },
+    ]);
+    const el = renderMappedControl(entry, { key: entry.spec.key, form: "pick" }, "setting-locale.language")!;
+    document.body.append(el);
+    el.click();
+    const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    expect(rows.map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    rows[1]!.click();
     expect(mocks.setSetting).toHaveBeenCalledWith("locale.language", "en");
   });
 

@@ -148,13 +148,13 @@ function renderPickControl(entry: SettingEntry, controlId: string): HTMLElement 
   const openMenu = (): void => {
     if (btn.disabled) return;
     btn.setAttribute("aria-expanded", "true");
-    const items: MenuItem[] = options.map((opt) => {
+    const items = options.map((opt): MenuItem => {
       const text = optionLabel(opt);
       return {
         label: text,
-        role: "menuitemradio",
+        choice: "radio",
         checked: opt.value === current,
-        action: () => {
+        run: () => {
           if (opt.value === current) return;
           void writeRow(entry.spec.key, text, () => writeChoice(entry.spec.key, opt.value));
         },

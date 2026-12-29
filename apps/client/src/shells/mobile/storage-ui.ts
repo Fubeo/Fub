@@ -189,7 +189,13 @@ export function mountMobileStorageStatus(
       }
       await render(decision);
       if (lifetime.closed) return;
-      if (decision.needsGrant) { region.open = true; return; }
+      if (decision.needsGrant) {
+        // Il selettore si è chiuso senza un permesso: il motivo resta scritto, il
+        // ritorno del fuoco non lo copre con la scelta di prima.
+        region.open = true;
+        keepOutcome = true;
+        return;
+      }
       if (decision.choice === "shared" && decision.mount === "read_only") {
         // Sola lettura: `mount` rifiuta per far premere «Copia», l'esito disegnato resta valido.
         keepOutcome = true;

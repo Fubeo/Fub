@@ -1095,8 +1095,14 @@ async function refreshRows(): Promise<void> {
     // torna nel campo.
     const typing = drafts.every((draft) => old.querySelector<HTMLInputElement>(`[id="${CSS.escape(draft.id)}"]`)?.value === draft.value);
     if (focused && drafts.length > 0 && typing && !old.hasAttribute("aria-busy")) {
-      applySavedValues(old, renderRow(entry), drafts, viewParts);
-      continue;
+      const saved = renderRow(entry);
+      applyDependency(saved, placeOf(key)?.item, byKey);
+      // Una riga che si spegne perché è cambiata quella da cui dipende si rifà
+      // anche mentre ci si scrive; il testo battuto resta nel campo.
+      if (saved.dataset.depOff === old.dataset.depOff) {
+        applySavedValues(old, saved, drafts, viewParts);
+        continue;
+      }
     }
     const snapshot = focused ? focusSnapshot(false) : null;
     let next: HTMLElement;

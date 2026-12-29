@@ -723,13 +723,15 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     const toggleSettingInPlace = async (row: SettingRow): Promise<void> => {
       const outcome = await activateSetting(row.entry, "split");
       if (life.closed || outcome.kind === "opened") return;
-      const updatedRow: SettingRow = outcome.kind === "toggled"
-        ? { ...row, entry: outcome.entry, feedback: outcome.label, failed: false }
-        : { ...row, feedback: outcome.reason, failed: true };
+      // Un rifiuto tiene la voce che la riga mostra adesso: `row` può essere di
+      // prima di un altro Ctrl↵ andato a buon fine.
+      const updated = (candidate: SettingRow): SettingRow => outcome.kind === "toggled"
+        ? { ...candidate, entry: outcome.entry, feedback: outcome.label, failed: false }
+        : { ...candidate, feedback: outcome.reason, failed: true };
       if (shown) {
         shown = {
           ...shown,
-          rows: shown.rows.map((candidate) => (candidate.key === row.key ? updatedRow : candidate)),
+          rows: shown.rows.map((candidate) => (candidate.kind === "setting" && candidate.key === row.key ? updated(candidate) : candidate)),
         };
         paint(shown, true);
       }
