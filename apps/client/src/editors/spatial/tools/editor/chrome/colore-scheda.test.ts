@@ -96,6 +96,12 @@ describe("scheda del colore della cornice (Piano 8 T16)", () => {
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(row.value).toBe("40");
 
+    // Lo zero non c'è: un tratto così non si vedrebbe. Scheda e fila dicono
+    // lo stesso minimo.
+    field.value = "0";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect([field.value, row.value]).toEqual(["1", "1"]);
+
     // Coi tratti scelti li ridisegna, in un passo di annulla solo.
     const before = editor.engine.text;
     editor.select(["s1"]);
@@ -104,6 +110,10 @@ describe("scheda del colore della cornice (Piano 8 T16)", () => {
     expect(editor.engine.text).toContain('fill-opacity="0.25"');
     editor.undo();
     expect(editor.engine.text).toBe(before);
+
+    // «Predefiniti» vale anche per l'inchiostro.
+    [...sheet.querySelectorAll<HTMLButtonElement>(".kit-color-foot button")].find((each) => each.textContent === "Predefiniti")!.click();
+    expect(row.value).toBe("100");
   });
 
   it("nel Completo mostra le schede Riempimento/Contorno, Scambia e Pieno/Lineare/Radiale", () => {

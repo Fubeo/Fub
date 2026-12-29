@@ -726,11 +726,22 @@ export function visibleBox(model: DocumentModel, node: ElementPart, measure: Mea
 }
 
 /// Vero se `node`, o qualcosa che contiene, ha degli effetti o un filtro:
-/// allora ciò che si vede va oltre la sua geometria.
-export function holdsFilters(node: ElementPart): boolean {
+/// allora ciò che si vede va oltre la sua geometria. Un'istanza e una copia
+/// contengono ciò che disegnano: il loro simbolo, il loro originale. `seen`
+/// sono i simboli già guardati.
+export function holdsFilters(model: DocumentModel, node: ElementPart, seen = new Set<string>()): boolean {
   const own = plainAttributes(node).get("filter");
   if (own !== undefined && trim(own) !== "none") return true;
-  return node.kind === "container" && elementChildren(node).some(holdsFilters);
+  if (node.kind === "container") return elementChildren(node).some((child) => holdsFilters(model, child, seen));
+  if (node.details?.role === "copy") {
+    const original = originalOf(node);
+    return original !== null && holdsFilters(model, original, seen);
+  }
+  const id = node.details?.role === "instance" ? node.details.symbol : undefined;
+  if (id === undefined || seen.has(id)) return false;
+  seen.add(id);
+  const symbol = symbolOf(model, id);
+  return symbol !== null && holdsFilters(model, symbol, seen);
 }
 
 /// La regione del filtro che disegna `effects` su `node`, scritta; `null`

@@ -93,13 +93,6 @@ function writable(elem: Elem, parent: ContainerNode): boolean {
   }
 }
 
-/// `elem` con un id nuovo dove ne ha uno, a ogni profondità. Nessuno rimanda
-/// a questi id: un attributo che lo facesse non è del formato.
-function withNewIds(elem: Elem, ids: NewIds): Elem {
-  const attrs = elem.attrs.id === undefined ? elem.attrs : { ...elem.attrs, id: ids.next("object") };
-  return elem.children === undefined ? { ...elem, attrs } : { ...elem, attrs, children: elem.children.map((child) => withNewIds(child, ids)) };
-}
-
 function nameContainer(model: DocumentModel, node: ContainerNode, name: string, ids: NewIds): Arranged {
   const old = elementChildren(node).find((child) => isSvgElement(child, "title"));
   const was = old === undefined ? null : elemOf(old);
@@ -130,10 +123,7 @@ function nameLeaf(model: DocumentModel, node: ElementPart, name: string, ids: Ne
   else children[found.at] = { ...found.elem, text: name };
   const attrs: Record<string, string> = {};
   for (const [key, value] of Object.entries(elem.attrs)) if (key !== "id") attrs[key] = value;
-  // L'unità nuova si scrive prima di togliere la vecchia: gli id dentro di lei
-  // sono ancora presi, e ne ricevono di nuovi.
-  const inner = children.map((child) => withNewIds(child, ids));
-  const next: Elem = inner.length === 0 ? { tag: elem.tag, attrs } : { tag: elem.tag, attrs, children: inner };
+  const next: Elem = children.length === 0 ? { tag: elem.tag, attrs } : { tag: elem.tag, attrs, children };
   const plan = new Plan(model, ids);
   if (!replaceElem(plan, node, next)) return "foreign";
   return plan.finish([plan.idOf(node)]);

@@ -263,10 +263,25 @@ describe("la sezione", () => {
     bottone(p.corpo, "Seleziona non usati").click();
     await vi.waitFor(() => expect(p.corpo.textContent).toContain("Il motore non risponde"));
     expect(p.corpo.textContent).not.toContain("Ogni simbolo è usato");
+    // Scegliere un simbolo toglie il messaggio: quello dopo è nuovo.
+    bottone(p.corpo, "Stella").click();
+    expect(p.corpo.textContent).not.toContain("Il motore non risponde");
     bottone(p.corpo, "Librerie di simboli").click();
     await new Promise((fatto) => setTimeout(fatto, 0));
     expect(p.corpo.textContent).toContain("Il motore non risponde");
     expect(p.corpo.textContent).not.toContain("Non ci sono librerie");
+  });
+
+  it("una libreria che non si legge lo dice, e resta la lista", async () => {
+    const p = monta();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    bottone(p.corpo, "Librerie di simboli").click();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Frecce"));
+    p.leggi.mockImplementation(() => Promise.resolve(null));
+    bottone(p.corpo, "Frecce").click();
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Il motore non risponde"));
+    expect(p.corpo.textContent).not.toContain("un clic aggiunge");
+    expect(() => bottone(p.corpo, "Frecce")).not.toThrow();
   });
 
   it("un disegno senza simboli lo dice", async () => {

@@ -24,8 +24,8 @@ import type { Elem } from "../scene/serialize";
 import { elemOf, fubAttributes, nodeOf, Plan, type Arranged } from "./arrange";
 import { removeOps, type NewIds } from "./edit";
 import type { ForeignBlock, Unit } from "./hit";
-import { ResourceCopies } from "./resources";
-import { replaceable, replaceElem } from "./topath";
+import { ResourceCopies, resourcesOf } from "./resources";
+import { replaceable, replaceElem, withNewIds } from "./topath";
 
 /// Un tratto tagliato: i pezzi che restano, già scritti.
 export interface StrokeCut {
@@ -118,7 +118,7 @@ export function preciseEraseOps(
 ): Arranged & { readonly cut: number } {
   const plan = new Plan(model, ids);
   const gone = [...whole];
-  const kept: Array<{ readonly path: readonly number[]; readonly node: ElementPart; readonly pieces: readonly Elem[] }> = [];
+  const tried: Array<{ readonly path: readonly number[]; readonly node: ElementPart; readonly pieces: readonly Elem[] }> = [];
   for (const { unit, pieces } of cuts) {
     const node = nodeOf(model, unit);
     const elem = pieces.length === 0 ? null : elemOf(node);
@@ -126,11 +126,14 @@ export function preciseEraseOps(
     // Chi non si riscrive si toglie intero, insieme agli altri: i percorsi
     // dei tagli lo contano.
     if (elems.length === 0 || !elems.every((each) => replaceable(node, each))) gone.push(unit);
-    else kept.push({ path: unit.path, node, pieces: elems });
+    else tried.push({ path: unit.path, node, pieces: elems });
   }
-  kept.sort((a, b) => comparePaths(b.path, a.path));
   const removed = removeOps(gone, foreign);
   const paths = removedPaths(model, removed);
+  // Un tratto dentro ciò che si toglie, come una ripetizione rimasta senza
+  // originali, se ne va con lui.
+  const kept = tried.filter(({ path }) => !paths.some((r) => r.length < path.length && r.every((step, i) => step === path[i])));
+  kept.sort((a, b) => comparePaths(b.path, a.path));
   const shifted = (path: readonly number[]): number[] => {
     const out = [...path];
     for (const r of paths) {
@@ -144,17 +147,18 @@ export function preciseEraseOps(
   for (const { path, node, pieces } of kept) replaceElem(plan, node, pieces[0]!, shifted(path));
   const resources: Op[] = [];
   const adds: Op[] = [];
+  const known = resourcesOf(model);
   for (const { node, pieces } of kept) {
     const parent = plan.parentOf(node);
     let after = plan.idOf(node);
     for (const piece of pieces.slice(1)) {
-      const copies = new ResourceCopies(model, ids, elemOf);
+      const copies = new ResourceCopies(model, ids, elemOf, undefined, known);
       // Una risorsa che non si copia resta in comune, piuttosto che perdere
       // l'inchiostro.
       const own = copies.adopt(piece);
       if (own !== null) resources.push(...copies.ops(resources.length === 0));
       const id = ids.next("object");
-      const elem = own ?? piece;
+      const elem = withNewIds(own ?? piece, ids);
       adds.push({ op: "add", parent, pos: { after }, elem: { ...elem, attrs: { ...elem.attrs, id } } });
       after = id;
     }

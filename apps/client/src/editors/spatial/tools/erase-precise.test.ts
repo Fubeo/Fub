@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { quantizeInk, type InkSample } from "../../../ink/sample";
 import { encodeInk, inkFromQuantized } from "../ink/codec";
+import type { ContainerNode } from "../scene/model";
 import { doc } from "../scene/test-support";
 import { gesture, NewIds } from "./edit";
 import { cutStroke, preciseEraseOps, type StrokeCut } from "./erase-precise";
@@ -58,6 +59,41 @@ describe("la gomma precisa su più tratti", () => {
     const { text } = cut(opened, [last.key], units.filter((unit) => unit.node.facts.id === "r"));
     expect(text).not.toContain('id="r"');
     expect(text.match(/<path /g)).toHaveLength(2);
+  });
+
+  it("dentro una ripetizione aperta la copia tolta con l'originale sposta ciò che viene dopo", () => {
+    const copy = '<use id="c1" href="#sa" transform="translate(0 100)"/>';
+    const opened = open(doc(`${LAYER}<g id="r" fub:repeat="grid 1 2 0 100">${stroke(10, 'id="sa"')}${copy}${stroke(30, 'id="sb"')}</g></g>`));
+    const inside = opened.reindex(opened.engine.holder("r") as ContainerNode);
+    const { text } = cut({ ...opened, index: inside }, ["sb"], [inside.get("sa")!]);
+    expect(text).not.toContain('id="sa"');
+    expect(text).not.toContain('id="c1"');
+    expect(text.match(/<path /g)).toHaveLength(2);
+  });
+
+  it("un tratto dentro una ripetizione che se ne va non si taglia", () => {
+    const copy = '<use id="c1" href="#sa" transform="translate(0 100)"/>';
+    const opened = open(doc(`${LAYER}<g id="r" fub:repeat="grid 1 2 0 100">${stroke(10, 'id="sa"')}${copy}${stroke(30, "")}</g></g>`));
+    const inside = opened.reindex(opened.engine.holder("r") as ContainerNode);
+    const loose = inside.units.find((unit) => unit.node.facts.id === null && unit.node.kind === "leaf")!;
+    const { text, cut: done } = cut({ ...opened, index: inside }, [loose.key], [inside.get("sa")!]);
+    expect(done).toBe(0);
+    expect(text).not.toContain("<path ");
+  });
+
+  it("un filtro che non si copia resta in comune, e il tratto si taglia lo stesso", () => {
+    const defs = '<defs id="fub-defs"/><defs xmlns:altro="urn:altro"><filter altro:nota="1" id="rf000000" fub:role="private" x="0" y="0" width="100" height="100" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="2"/></filter></defs>';
+    const opened = open(doc(`${defs}${LAYER}${stroke(10, 'id="sa" filter="url(#rf000000)"')}</g>`));
+    const { text } = cut(opened, ["sa"]);
+    expect(text.match(/<path /g)).toHaveLength(2);
+    expect(text.match(/filter="url\(#rf000000\)"/g)).toHaveLength(2);
+  });
+
+  it("le parti con un id di un tratto si riscrivono in ogni pezzo", () => {
+    const written = stroke(10, 'id="sa"').replace(/\/>$/, '><title id="ttitle00">Firma</title></path>');
+    const { text } = cut(open(doc(`${LAYER}${written}</g>`)), ["sa"]);
+    expect(text.match(/>Firma<\/title>/g)).toHaveLength(2);
+    expect(text).not.toContain('id="ttitle00"');
   });
 
   it("ogni pezzo ha il suo effetto: la risorsa privata non resta in comune", () => {
