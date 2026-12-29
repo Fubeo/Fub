@@ -8,7 +8,7 @@
 
 import { resolvedLanguage, catalogLanguage, languageCurrent } from "../i18n/strings";
 import { settings, vaultEntries } from "../host/query";
-import { DAILY_FOLDERS, dailyFolderOf } from "../rules/mirrored";
+import { DAILY_FOLDERS, dailyFolderOf, trimmed } from "../rules/mirrored";
 import type { Weekday } from "../host/contract";
 import { Race } from "../ui/race";
 import type { Lifetime } from "../ui/lifetime";
@@ -240,7 +240,7 @@ export function firstWeekday(): number {
 /// La cartella scritta come `valid_folder` la legge: senza spazi e barre ai
 /// bordi; vuota o assente è `""`, cioè «di serie».
 export function writtenDailyFolder(value: unknown): string {
-  return typeof value === "string" ? value.trim().replace(/^\/+|\/+$/g, "") : "";
+  return typeof value === "string" ? trimmed(value).replace(/^\/+|\/+$/g, "") : "";
 }
 
 /// La prima cartella di serie che contiene già una nota, a qualunque

@@ -1362,6 +1362,89 @@
       }
     },
     {
+      "input": "[k:true] [n:>2]",
+      "typing": false,
+      "out": {
+        "ok": {
+          "any": [
+            {
+              "all": [
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "property",
+                    "filter": {
+                      "key": "k",
+                      "test": {
+                        "op": "contains",
+                        "kind": "bool",
+                        "value": true
+                      }
+                    }
+                  }
+                },
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "property",
+                    "filter": {
+                      "key": "n",
+                      "test": {
+                        "op": "greater_than",
+                        "kind": "number",
+                        "value": 2.0
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "input": "[﻿k] line:(rosa)",
+      "typing": false,
+      "out": {
+        "ok": {
+          "any": [
+            {
+              "all": [
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "property",
+                    "filter": {
+                      "key": "﻿k",
+                      "test": {
+                        "op": "exists"
+                      }
+                    }
+                  }
+                },
+                {
+                  "negated": false,
+                  "predicate": {
+                    "kind": "scoped",
+                    "scope": "line",
+                    "text": {
+                      "text": "rosa",
+                      "mode": "terms",
+                      "fields": [],
+                      "tolerance": "exact",
+                      "partial_last_term": false,
+                      "case_sensitive": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
       "input": "ore 10:30 https://esempio.it/x",
       "typing": false,
       "out": {

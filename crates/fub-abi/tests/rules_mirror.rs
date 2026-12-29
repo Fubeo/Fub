@@ -1008,6 +1008,9 @@ fn search_syntax_cases() -> Vec<Value> {
             false,
         ),
         ("[aliases:\"Home page\"] [n:+.5] [v:1.2.3]", false),
+        // Gli spazi di Rust: U+0085 ai bordi si toglie, U+FEFF resta.
+        ("[k:\u{85}true\u{85}] [\u{85}n\u{85}:>\u{85}2]", false),
+        ("[\u{feff}k] line:(\u{85}rosa\u{85})", false),
         ("ore 10:30 https://esempio.it/x", false),
         (
             "line:(rosa spina) -block:\"due parole\" section:lago",
