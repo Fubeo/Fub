@@ -78,6 +78,68 @@ describe("una nota trovata per un alias", () => {
   });
 });
 
+describe("trascinare una riga", () => {
+  const row = (n: number): HTMLElement => document.querySelectorAll<HTMLElement>(".launcher-row")[n]!;
+  const pressed = (cell: HTMLElement): boolean => {
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    cell.dispatchEvent(down);
+    return !down.defaultPrevented;
+  };
+  const lift = (cell: HTMLElement): Map<string, string> => {
+    const offered = new Map<string, string>();
+    const start = new Event("dragstart", { bubbles: true }) as DragEvent;
+    Object.defineProperty(start, "dataTransfer", {
+      value: { effectAllowed: "none", setData: (type: string, value: string) => offered.set(type, value) },
+    });
+    cell.dispatchEvent(start);
+    return offered;
+  };
+
+  it("porta la nota; il lanciatore lascia passare il rilascio e poi si chiude", async () => {
+    world.answer = () => listed("Uno.md", "Due.md");
+    launcher.open("all");
+    await settle();
+    expect(pressed(row(1))).toBe(true);
+    const offered = lift(row(1));
+    expect(offered.get("application/x-fub-note")).toBe("Due.md");
+    expect(offered.get("text/uri-list")).toContain("Due.md");
+    const layer = document.querySelector<HTMLElement>(".launcher-layer")!;
+    expect(layer.style.pointerEvents).toBe("");
+    const cell = row(1);
+    cell.dispatchEvent(new Event("drag", { bubbles: true }));
+    expect(layer.style.pointerEvents).toBe("none");
+    cell.dispatchEvent(new Event("dragend", { bubbles: true }));
+    expect(launcher.isOpen).toBe(false);
+  });
+
+  it("un file che non è un documento si offre come allegato", async () => {
+    world.answer = () => listed("Foto/mare.png");
+    launcher.open("all");
+    await settle();
+    const offered = lift(row(0));
+    expect(offered.has("application/x-fub-note")).toBe(false);
+    expect(JSON.parse(offered.get("application/x-fub-entries")!)).toEqual([{ id: "Foto/mare.png", note: false }]);
+  });
+
+  it("le altre righe non si trascinano, e premerle lascia il fuoco al campo", async () => {
+    world.answer = () => ({ rows: [{ kind: "tag", key: "t:a", name: "a", count: 1 } as Row], note: null, total: null });
+    launcher.open("all");
+    await settle();
+    expect(row(0).getAttribute("draggable")).toBeNull();
+    expect(pressed(row(0))).toBe(false);
+  });
+
+  it("premere e rilasciare senza trascinare rende il fuoco al campo", async () => {
+    world.answer = () => listed("Uno.md");
+    launcher.open("all");
+    await settle();
+    const input = document.querySelector<HTMLElement>(".launcher-input")!;
+    input.blur();
+    row(0).dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(document.activeElement).toBe(input);
+  });
+});
+
 describe("un elenco nato prima di un cambio dei documenti", () => {
   it("una risposta chiesta prima del cambio e arrivata dopo si rifà", async () => {
     let land!: (value: Listing) => void;

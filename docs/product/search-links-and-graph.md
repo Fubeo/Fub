@@ -89,8 +89,8 @@ ha dato; l'estratto del kernel resta breve e non cambia.
 
 Un risultato del pannello si trascina come una nota dell'albero: in una nota
 diventa un collegamento, sulla striscia delle schede si apre, nei segnalibri
-resta, e fuori dall'app arriva il file. Lo stesso vale per un risultato del
-cambio rapido: la modale lascia passare il rilascio e si chiude a gesto finito.
+resta, e fuori dall'app arriva il file. Lo stesso vale per una nota del
+lanciatore, che lascia passare il rilascio e si chiude a gesto finito.
 Anche le righe dei collegamenti (in entrata, in uscita, menzioni non collegate)
 portano l'icona della nota e si trascinano come lei, ma fuori dall'app non
 portano il file. Così anche un wikilink in Lettura, quando la nota esiste; in
@@ -232,8 +232,10 @@ flowchart LR
 Passando sopra un wikilink in Lettura, dopo un breve ritardo compare la nota
 collegata in una scheda di sola lettura; in Live serve Ctrl/Cmd, per non
 disturbare chi scrive. La scheda legge dal canale dati come gli embed, non apre
-sessioni né buffer, e si chiude uscendo dal link e dalla scheda o con Esc. Un
-link che non si risolve non apre niente.
+sessioni né buffer, e si chiude uscendo dal link e dalla scheda o con Esc.
+Con Ctrl/Cmd compare subito, e `editor.preview-modifier` lo chiede dappertutto.
+Un link che non si risolve, o che nomina un allegato, non apre niente; fa
+eccezione un PDF di cui un'app ha già fatto l'anteprima piccola.
 
 Nell'editor, Scrittura o Sorgente, `Alt+Invio` su un wikilink apre la nota, alla
 sezione o al blocco che nomina, nella [sbirciata](editor-links.md#la-sbirciata)
@@ -254,11 +256,6 @@ un percorso, quindi «più corto» lo scrive relativo, e negli appunti, che non
 sanno dove andrà, parte dalla radice (`/cartella/Nota.md#Titolo`). Un wikilink
 non ha forma relativa: «relativo» lo scrive dalla radice. Il `[[` digitato
 resta un wikilink.
-
-Passando col puntatore su un wikilink si apre l'anteprima della nota: in Lettura
-dopo un breve ritardo, subito con Ctrl/Cmd; mentre si scrive soltanto con
-Ctrl/Cmd. L'impostazione `editor.preview-modifier` chiede Ctrl/Cmd dappertutto.
-Un link che non si risolve, o che nomina un allegato, non apre niente.
 
 Un merge che cestina una sorgente citata da altre note porta i loro link sulla
 destinazione, con alias e frammenti intatti. Il piano lo calcola il kernel come
@@ -323,15 +320,15 @@ Due altri filtri, spenti di default, aggiungono nodi che non sono file:
 
 - **Tag** aggiunge un nodo `#nome` per ogni tag delle note mostrate, con un
   arco da ogni nota che lo porta; il click cerca il tag;
-- **Note mancanti** aggiunge un nodo per ogni destinazione di un link rotto,
+- **Note che non ci sono ancora** aggiunge un nodo per ogni destinazione di un link rotto,
   presa dal controllo di salute del vault, con l'arco dalla nota che la scrive.
   Il nodo è in trasparenza, e il click crea la nota come farebbe il suo
   wikilink. Un allegato mancante segue il filtro degli allegati.
 
 Spento, il grafo mostra solo i file che esistono; non è orfana una nota legata a un tag o in una proprietà.
-Tag e note mancanti non hanno cartella né data; la legenda isola un gruppo alla volta e un allegato esistente ha cartella sua.
+Tag e note che non ci sono ancora non hanno cartella né data; la legenda isola un gruppo alla volta e un allegato esistente ha cartella sua.
 
-Il campo **Filtro** della barra accende al volo i nodi che corrispondono mentre si scrive; con Invio applica la sintassi della barra di ricerca:
+Il campo **Filtra i nodi** della barra accende al volo i nodi che corrispondono mentre si scrive; con Invio applica la sintassi della barra di ricerca:
 restano le note che la ricerca trova, gli allegati collegati a loro e il seme
 della vista locale. Un filtro che non si legge, o che l'indice non sa servire,
 lascia il grafo intero e si segna non valido. Con **Colora i nodi per → Ricerca…** ogni
@@ -385,10 +382,6 @@ I nodi scalano con lo zoom e le etichette hanno una memoria di lato e opacità p
 Il ritmo dei fotogrammi segue `appearance.frame-rate` tramite `createFramePacer`, tenendo fisso il passo della fisica. La configurazione del grafo sta nella preferenza locale v3 (`fub.graph.conf.v3`), migrata automaticamente dalla v2.
 
 La **strada più corta** fra due note si calcola dall'indice (`neighbors` senza badare al verso, ricostruita su `via` nell'ordine del kernel) e si accende dalla palette (`Grafo: strada verso…`), dal grafo locale (linea di metro con «Mostra nel grafo») o con Maiusc+clic / Maiusc+Invio su un nodo del grafo grande: spegne gli altri nodi, anima gli archi da A a B, inquadra il percorso e mostra la pillola in alto con i passi e il tasto per toglierla (`Esc`).
-
-La modularizzazione del renderer è tracciata nell'issue
-[#12](https://github.com/Fubeo/Fub/issues/12). La prova di scala e durata è
-nell'issue [#6](https://github.com/Fubeo/Fub/issues/6).
 
 ## Proprietà nella nota
 
