@@ -26,12 +26,13 @@ import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type Va
 import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
+import { refocus, tableFocusOf, type TableFocus } from "./cell-focus";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, createHeadMenu, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { addDays, BASE_DOC_MIME, calendarState, goToDay, localDay, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
-import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
+import { addDays, BASE_DOC_MIME, calendarState, goToDay, keepCalendarFocus, localDay, MARKDOWN_NOTE, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
+import { byDatedRows, defaultDateKey, defaultLaneKey, isDay, viewKeyPicker } from "./view-keys";
 import { dateMoves } from "./date-moves";
 import { renderTimeline, timelineState, unitStart, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
@@ -215,32 +216,7 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<st
   return element;
 }
 
-/// Il posto del fuoco nella tabella, per ritrovarlo dopo un ridisegno: la cella
-/// (la nota e la colonna, e nel suo campo la scelta) o la griglia. Un fuoco
-/// fuori dalla tabella non ne ha.
-type TextChoice = readonly [start: number, end: number, direction: "forward" | "backward" | "none"];
-type TableFocus = { readonly doc: string; readonly column: string; readonly choice?: TextChoice } | "grid";
-/// Il fuoco che la Base ridà a una cella: il cursore torna dov'era (`choice`), o
-/// in fondo. Non si sceglie tutto come arrivando con Tab: la battuta dopo
-/// cancellerebbe il valore.
-function refocus(control: HTMLElement, choice?: TextChoice): void {
-  control.focus({ preventScroll: true });
-  if (!(control instanceof HTMLInputElement) || control.type !== "text" || document.activeElement !== control) return;
-  const end = control.value.length;
-  control.setSelectionRange(...(choice ?? [end, end, "none"] as const));
-}
 const draftKey = (doc: string, column: string): string => `${doc}\u0000${column}`;
-function tableFocusOf(target: Element | null): TableFocus | null {
-  if (target === null || target.closest(".base-table-viewport") === null) return null;
-  const cell = target.closest<HTMLTableCellElement>("tbody > tr[data-doc] > td[data-cell]");
-  const doc = cell?.parentElement?.dataset.doc;
-  if (cell === null || doc === undefined) return "grid";
-  const column = cell.dataset.cell === "0" ? FILE_COLUMN : cell.querySelector<HTMLElement>("[data-column]")?.dataset.column;
-  if (column === undefined) return "grid";
-  if (!(target instanceof HTMLInputElement) || target.type !== "text") return { doc, column };
-  const end = target.value.length;
-  return { doc, column, choice: [target.selectionStart ?? end, target.selectionEnd ?? end, target.selectionDirection ?? "none"] };
-}
 
 export function mountBaseSurface(
   profile: string, context: SurfaceMountContext, deps: BaseMountDeps,
@@ -1122,9 +1098,10 @@ export function mountBaseSurface(
     return keys;
   };
   const lanes = (): string | null => grouping() ?? plan?.group ?? declaredLane("status") ?? declaredLane("select") ?? defaultLaneKey(laneChoices(), rows);
-  // Le proprietà delle righe i cui valori sono date: la data di un
-  // calendario, dalla più presente nelle note della vista.
-  const dateProperties = (): string[] => byDatedRows(rowProperties().filter((key) => kinds(key) === "date"), rows);
+  // Le proprietà che in almeno una nota sono una data (un elenco di date non
+  // sta in un giorno): dalla più presente nelle note della vista. Una nota col
+  // valore sbagliato non toglie la proprietà alle altre.
+  const dateProperties = (): string[] => byDatedRows(rowProperties().filter((key) => (read.get(key) ?? []).some(isDay)), rows);
   // La data di un calendario nuovo: quella della vista aperta, o la
   // proprietà data che più note della vista hanno (IMP-3810).
   const calendarDate = (): string | null => plan?.dateKey ?? defaultDateKey(dateProperties(), rows);
@@ -1392,7 +1369,8 @@ export function mountBaseSurface(
           }
         } else cellDrafts.set(key, { doc: row.doc, column, view, text: control.value, expected: expectedProperty(row, column), state: "editing" });
       });
-      // Invio chiude la modifica: il fuoco passa alla griglia, e la scrittura
+      // Invio chiude la modifica: il fuoco passa alla griglia (nelle schede e
+      // nell'elenco, che non l'hanno, alla Base), e la scrittura
       // parte perdendo il fuoco. Il fuoco non cade così sul corpo della
       // pagina, e Ctrl+Z arriva alla Base (IMP-124). Esc lascia il testo
       // scritto e torna al valore del disco.
@@ -1400,7 +1378,7 @@ export function mountBaseSurface(
         if (composingKey(event)) return;
         if (event.key === "Enter") {
           if (cellDrafts.get(key)?.state === "refused") save(false);
-          control.closest<HTMLElement>(".base-table-viewport")?.focus({ preventScroll: true });
+          (control.closest<HTMLElement>(".base-table-viewport") ?? root).focus({ preventScroll: true });
         } else if (event.key === "Escape") {
           const left = cellDrafts.get(key);
           cellDrafts.delete(key);
@@ -1457,12 +1435,13 @@ export function mountBaseSurface(
       // butta quella battuta, e copiando si prenderebbe il numero scritto per
       // chi legge, non il valore. Il cursore invece va sulla cifra cliccata.
       const shown = shownText(value, resolvedLanguage());
-      if (!draft && value?.kind === "number" && shown !== control.value) {
-        const raw = control.value;
-        control.value = shown;
+      if (value?.kind === "number" && shown !== control.defaultValue) {
+        const raw = control.defaultValue;
+        if (!draft) control.value = shown;
         // Vero finché il campo mostra i separatori: un «1.200» battuto a mano è
-        // uno virgola due, e non si confonde col 1200 che si leggeva.
-        let dressed = true;
+        // uno virgola due, e non si confonde col 1200 che si leggeva. Un testo
+        // in modifica li riprende lasciando il campo, se è tornato al valore.
+        let dressed = !draft;
         // La cifra premuta, nel valore, finché il clic non finisce.
         let pressed: number | null = null;
         control.addEventListener("mousedown", (event) => {
@@ -1612,7 +1591,7 @@ export function mountBaseSurface(
       drawnRows = wantedRows;
       // Il ridisegno delle righe toglie il campo col fuoco: il fuoco torna su
       // di lui (la stessa cella), come dopo un ridisegno della tabella intera.
-      const kept = tableFocusOf(document.activeElement);
+      const kept = tableFocusOf(body, document.activeElement);
       const swap = (...nodes: Node[]): void => {
         retire(() => tableBody.replaceChildren(...nodes));
         if (kept !== null && kept !== "grid") focusKept(kept);
@@ -1851,7 +1830,7 @@ export function mountBaseSurface(
     // Le corsie: le opzioni di una Selezione o di uno Stato (T9), «Sì», «No»,
     // «Vuoto» di una casella, o i valori come compaiono (`kanban-lanes.ts`).
     const property = columnProperty(key);
-    const { choice, checkbox, groups, lanes, written, fresh } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: addedLanes.of(view) });
+    const { choice, checkbox, lanes, written, fresh } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: addedLanes.of(view) });
     const board = document.createElement("div");
     board.className = "base-kanban";
     const writable = !readOnly && !readOnlyColumn(key);
@@ -1897,8 +1876,8 @@ export function mountBaseSurface(
         lane.append(button(t("base.lane.rename"), () => {
           const input = laneInputs.rename(name, {
             // Tutte le righe della vista, anche quelle che la ricerca o la
-            // pagina non mostrano: due corsie non si fondono.
-            taken: (next) => next.length > 256 || groups.has(next) || rows.some((row) => cellText(row.values[key]) === next),
+            // pagina non mostrano, e le corsie vuote: due corsie non si fondono.
+            taken: (next) => next.length > 256 || lanes.some((each) => each.name === next) || rows.some((row) => cellText(row.values[key]) === next),
             write: async (next) => {
               const refuse = (message: string): string => { notice = message; draw(); return message; };
               // Le schede e il file di quando la colonna è stata rinominata:
@@ -2206,7 +2185,7 @@ export function mountBaseSurface(
     body.append(renderCalendar({
       rows: page, state: calendar, locale: resolvedLanguage(), today, dateKey: key,
       title: noteTitle,
-      movable: (row) => writableKey && !readOnly && /\.md$/i.test(row.doc) && movedDateValue(row.properties[key!], row.day ?? today) !== null,
+      movable: (row) => writableKey && !readOnly && MARKDOWN_NOTE.test(row.doc) && movedDateValue(row.properties[key!], row.day ?? today) !== null,
       busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
       labelOf: (key) => plan?.columnLabels[key] ?? key,
@@ -2233,7 +2212,7 @@ export function mountBaseSurface(
       title: noteTitle,
       writable: (row, edge) => {
         const key = edge === "start" ? startKey : endKey;
-        return writableKey(key) && !readOnly && /\.md$/i.test(row.doc) && movedDateValue(row.properties[key], today) !== null;
+        return writableKey(key) && !readOnly && MARKDOWN_NOTE.test(row.doc) && movedDateValue(row.properties[key], today) !== null;
       },
       busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
@@ -2252,12 +2231,10 @@ export function mountBaseSurface(
     tileCleanup?.();
     tileCleanup = null;
     // Il fuoco dentro il calendario torna dov'era dopo il ridisegno: sul
-    // giorno, o sulla nota se aveva quella.
+    // giorno, sulla nota o sul comando della testa che aveva.
     const active = document.activeElement;
     if (calendar && active instanceof HTMLElement && body.querySelector(".base-calendar")?.contains(active)) {
-      const note = active.closest<HTMLElement>(".base-cal-event")?.dataset.doc;
-      if (note !== undefined) calendar.chosen = note;
-      calendar.refocus ??= note !== undefined ? "note" : "day";
+      keepCalendarFocus(calendar, active);
     }
     // E nella linea del tempo, sulla riga.
     if (timeline && active instanceof HTMLElement && body.querySelector(".base-timeline")?.contains(active)) {
@@ -2270,7 +2247,7 @@ export function mountBaseSurface(
     scrollReset = false;
     // Il fuoco nella tabella (una cella, o la griglia) lo perde la tabella che
     // si disegna: `drawTable` lo riprende dov'era.
-    tableFocus = tableFocusOf(document.activeElement);
+    tableFocus = tableFocusOf(body, document.activeElement);
     const refocusLane = laneInputs.keepFocus();
     retire(() => body.replaceChildren());
     drawConflicts();
@@ -2507,7 +2484,7 @@ export function mountBaseSurface(
     return {
       target: column === undefined ? { kind: "row", ref: row.doc } : { kind: "cell", ref: column },
       context: items,
-      note: /\.md$/i.test(row.doc) ? { kind: "note", id: row.doc } : { kind: "file", id: row.doc },
+      note: MARKDOWN_NOTE.test(row.doc) ? { kind: "note", id: row.doc } : { kind: "file", id: row.doc },
       tail: viewItems(),
     };
   };

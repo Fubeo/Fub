@@ -43,7 +43,7 @@ aggiunge.
 Anche nelle altre bacheche una scheda posata prende il valore delle schede che
 stanno già nella corsia, della loro specie (un numero, un elenco, un link), e
 la corsia «∅» toglie la proprietà (`laneWrite`). Una corsia non si rinomina col
-nome di un'altra, nemmeno se la ricerca la nasconde. Il nome nuovo tiene la
+nome di un'altra, nemmeno se è vuota o la ricerca la nasconde. Il nome nuovo tiene la
 specie dei valori: «a, b» di un elenco diventa «a, c» come due voci; dove il
 nome non basta (un link, un oggetto, un numero che diventa parola) la corsia
 non si rinomina, lo si dice e nessuna nota è scritta (`laneRename`). Le

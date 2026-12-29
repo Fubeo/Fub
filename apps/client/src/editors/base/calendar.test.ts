@@ -309,6 +309,53 @@ describe("il calendario nella superficie", () => {
     } finally { done(); }
   });
 
+  it("i comandi della testa tengono il fuoco: due volte Invio su «Mese dopo» sono due mesi", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    const { host, onOpen, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const focused = () => document.activeElement as HTMLElement;
+      const title = () => host.querySelector(".base-cal-title")!.textContent;
+      host.querySelector<HTMLElement>(".base-cal-next")!.focus();
+      for (const month of ["Settembre 2026", "Ottobre 2026"]) {
+        focused().click();
+        await vi.waitFor(() => expect(focused().isConnected && focused().matches(".base-cal-next")).toBe(true));
+        expect(title()).toBe(month);
+      }
+      host.querySelector<HTMLElement>(".base-cal-prev")!.focus();
+      focused().click();
+      await vi.waitFor(() => expect(focused().matches(".base-cal-prev")).toBe(true));
+      expect(title()).toBe("Settembre 2026");
+      expect(onOpen).not.toHaveBeenCalled();
+      // Anche «Data», se un cambio del vault ridisegna il mese.
+      const select = host.querySelector<HTMLElement>(".base-cal-date select")!;
+      select.focus();
+      week.first = 7;
+      emit("dates");
+      await vi.waitFor(() => expect(select.isConnected).toBe(false));
+      await vi.waitFor(() => expect(focused().matches(".base-cal-date select")).toBe(true));
+    } finally { done(); }
+  });
+
+  it("una nota `.markdown` si sposta di giorno come una `.md`", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
+    const { host, files, done } = mount({ "Consegna.markdown": "---\nquando: 2026-08-03\n---\n" });
+    try {
+      await ready(host);
+      const note = day(host, "2026-08-03").querySelector<HTMLElement>(".base-cal-event")!;
+      expect(note.draggable).toBe(true);
+      drag(note, day(host, "2026-08-10"));
+      await vi.waitFor(() => expect(files.get("Consegna.markdown")!.text).toContain("2026-08-10"));
+    } finally { done(); }
+  });
+
+  it("una nota col valore che non è una data non toglie la proprietà dalla scelta", async () => {
+    const { host, done } = mount({ ...NOTES, "Incerta.md": "---\nquando: presto\n---\n" }, {});
+    try {
+      await vi.waitFor(() => expect([...host.querySelectorAll(".base-cal-date-key option:not([disabled])")].map((each) => each.textContent)).toEqual(["quando"]));
+    } finally { done(); }
+  });
+
   it("la nota spostata oltre la fine del mese porta il calendario con sé", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-19T09:30:00+02:00") });
     const { host, files, done } = mount({ "Mostra.md": "---\nquando: 2026-08-31\n---\n" });
