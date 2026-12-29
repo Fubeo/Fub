@@ -785,21 +785,19 @@ impl SearchIndex {
             } else {
                 words
                     .iter()
-                    .map(|p| Term::from_field_text(field, p))
+                    .enumerate()
+                    .map(|(at, p)| (Term::from_field_text(field, p), at + 1 == words.len()))
                     .collect()
             };
             if terms.is_empty() {
                 continue;
             }
-            // L'ultimo termine è quello che si sta ancora scrivendo, e solo
-            // lui: `arch async` cerca `async` per intero e `arch` come
-            // prefisso, cioè quello che ha sotto le dita chi digita.
-            let last = terms.len() - 1;
             match text.mode {
                 // La frase: la sequenza esatta, in un campo alla volta. Con un
                 // termine solo non c'è nessuna sequenza da rispettare, e
                 // `PhraseQuery` va in panico: è un termine.
                 TextMode::Phrase => {
+                    let terms: Vec<Term> = terms.into_iter().map(|(term, _)| term).collect();
                     let q: Box<dyn Query> = match (terms.len(), text.partial_last_term) {
                         (1, false) => Box::new(TermQuery::new(
                             terms[0].clone(),
@@ -821,18 +819,21 @@ impl SearchIndex {
                 // I termini: ognuno deve comparire (in qualche campo), che è
                 // ciò che si aspetta chi digita due parole.
                 TextMode::Terms => {
-                    for (at, term) in terms.into_iter().enumerate() {
+                    for (at, (term, last)) in terms.into_iter().enumerate() {
+                        // Si sta ancora scrivendo solo l'ultimo pezzo: `async
+                        // arch` cerca `async` per intero e `arch` come
+                        // prefisso, cioè quello che ha sotto le dita chi digita.
+                        let partial = last && text.partial_last_term;
                         // I tag sono chiavi, non parole: restano esatti.
                         let similar = match &near {
                             Some(searcher)
                                 if field != self.fields.tags && at < prose::MAX_FUZZY_WORDS =>
                             {
-                                let partial = at == last && text.partial_last_term;
                                 prose::near(searcher, field, &words[at], partial)?
                             }
                             _ => None,
                         };
-                        let q: Box<dyn Query> = if at == last && text.partial_last_term {
+                        let q: Box<dyn Query> = if partial {
                             prefix_query(&term)
                         } else {
                             Box::new(TermQuery::new(term, IndexRecordOption::WithFreqs))
@@ -954,28 +955,32 @@ impl SearchIndex {
     /// della stessa query, se se ne cercano: il termine alla posizione `n` è
     /// un'alternativa alla parola `n`, e un pezzo che la prosa spezza
     /// (`area/lavoro`) si ripete per ognuna delle sue parole.
+    ///
+    /// Ogni termine dice se viene dall'ultimo pezzo: mentre si scrive è a metà
+    /// in ogni sua copia, non solo nell'ultima. Un pezzo di soli `#` non è un
+    /// tag.
     fn tag_alternatives(
         &self,
         text: &TextQuery,
         words: Option<&Vec<String>>,
-    ) -> Result<Vec<Term>, PluginError> {
+    ) -> Result<Vec<(Term, bool)>, PluginError> {
         let term = |piece: &str| {
-            Term::from_field_text(
-                self.fields.tags,
-                &canonical_tag(piece.trim().trim_start_matches('#')),
-            )
+            let name = canonical_tag(piece.trim().trim_start_matches('#'));
+            Term::from_field_text(self.fields.tags, if name.is_empty() { "#" } else { &name })
         };
         // Una query di soli segni non ha parole di prosa: resta un tag solo.
         if text.mode == TextMode::Phrase || words.is_some_and(Vec::is_empty) {
-            return Ok(vec![term(&text.text)]);
+            return Ok(vec![(term(&text.text), true)]);
         }
         let mut terms = Vec::new();
-        for piece in text.text.split_whitespace() {
+        let mut pieces = text.text.split_whitespace().peekable();
+        while let Some(piece) = pieces.next() {
             let times = match words {
                 Some(_) => self.token_texts(piece)?.len(),
                 None => 1,
             };
-            terms.extend(std::iter::repeat_n(term(piece), times));
+            let last = pieces.peek().is_none();
+            terms.extend(std::iter::repeat_n((term(piece), last), times));
         }
         // La prosa che spezzasse il testo intero diversamente dai suoi pezzi
         // non deve allungare la query di parole che non ha.
