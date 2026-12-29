@@ -113,8 +113,8 @@ un nome unico fra i vault noti. Un collegamento non valido, o con una callback,
 arriva con il motivo e non si esegue.
 
 - `open` apre la nota al titolo o al blocco chiesti, nel riquadro col fuoco,
-  in uno nuovo (`split`) o in una finestra (`window`). Una nota che non c'è si
-  dice e non si crea.
+  in uno nuovo (`split`) o in una finestra (`window`), che nasce già su quel
+  punto. Una nota che non c'è si dice e non si crea.
 - `search` apre la ricerca con il testo e i filtri `tag:` e `folder:`.
 - `new`, `daily`, `unique` e `capture` scrivono con `uri.apply`, dopo la prova
   a vuoto (quale nota nascerà, l'inizio di una cattura) e la conferma.
@@ -125,7 +125,8 @@ arriva con il motivo e non si esegue.
 
 Un collegamento per un altro vault noto apre quel vault dopo una conferma, con
 lo stesso flusso del pulsante. Se il vault non si apre, il collegamento si
-ferma. Un vault sconosciuto non si apre mai da un collegamento. Un
+ferma. Più collegamenti arrivati insieme si eseguono in fila, ognuno nel suo
+vault: quale sia aperto si guarda quando tocca a lui. Un vault sconosciuto non si apre mai da un collegamento. Un
 collegamento che scrive e non nomina un vault scrive in quello di chi esegue
 `uri.apply`: nell'app, quello aperto davanti.
 

@@ -1,0 +1,144 @@
+// @vitest-environment happy-dom
+// Di quale domanda sono le righe che si vedono: «Invio» apre il primo risultato
+// del testo scritto, «Mostra altri» continua la stessa domanda con le stesse
+// opzioni, una ricerca che arriva da fuori si legge nella sintassi della barra.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { asked, opened, answers } = vi.hoisted(() => {
+  document.body.innerHTML = `
+    <nav id="views-ribbon"></nav>
+    <div id="views-left"></div>
+    <section id="files-panel"></section>
+    <section id="search-panel">
+      <input id="search-input">
+      <div id="search-summary"></div>
+      <ul id="search-results"></ul>
+    </section>`;
+  return {
+    asked: [] as { expression: string; limit: number }[],
+    opened: [] as string[],
+    /// Quanto tarda la risposta, in millisecondi.
+    answers: { after: 0, total: 1 },
+  };
+});
+
+vi.mock("../state/document-controller", () => ({
+  openDocument: async (doc: string) => (opened.push(doc), true),
+  reveal: () => {},
+}));
+vi.mock("../ui/panel-host", () => ({ registerPanel: () => {}, unregisterPanel: () => {}, refreshOn: () => [] }));
+vi.mock("../ui/palette", () => ({ planLines: () => [], deliverOutcome: async () => {} }));
+vi.mock("../state/palette-host", () => ({ paletteHost: { flushPendingSave: async () => [] } }));
+vi.mock("../host/query", async (original) => ({
+  ...(await original<typeof import("../host/query")>()),
+  // Ogni domanda trova una nota che porta il suo nome.
+  matchingDocuments: async (expression: unknown, window: { limit: number }) => {
+    const text = JSON.stringify(expression);
+    asked.push({ expression: text, limit: window.limit });
+    if (answers.after > 0) await new Promise((done) => setTimeout(done, answers.after));
+    const doc = `${/prima|seconda|tag|foto/.exec(text)?.[0] ?? "nota"}.md`;
+    return { items: [{ doc, occurrences: [] }], offset: 0, total: answers.total };
+  },
+  vaultStatus: async () => ({ indexing: false }),
+  entryTimes: async () => ({}),
+}));
+
+import { emit } from "../state/store";
+import { openLifetime, type Lifetime } from "../ui/lifetime";
+import { mountSearch, searchFor } from "./search";
+
+const input = () => document.getElementById("search-input") as HTMLInputElement;
+const last = () => asked[asked.length - 1]!;
+
+function write(text: string): void {
+  input().value = text;
+  input().dispatchEvent(new Event("input"));
+}
+
+function enter(): void {
+  input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+}
+
+function option(glyph: string): HTMLButtonElement {
+  return [...document.querySelectorAll<HTMLButtonElement>(".search-option")].find((b) => b.textContent === glyph)!;
+}
+
+let lifetime: Lifetime;
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  answers.after = 0;
+  answers.total = 1;
+  lifetime = openLifetime();
+  mountSearch(lifetime);
+  emit("vault", "/risposte");
+  write("prima");
+  await vi.advanceTimersByTimeAsync(400);
+  asked.length = 0;
+  opened.length = 0;
+});
+
+afterEach(() => {
+  lifetime.close();
+  vi.useRealTimers();
+});
+
+describe("Invio nella casella", () => {
+  it("con la risposta pronta apre il suo primo risultato", async () => {
+    enter();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(opened).toEqual(["prima.md"]);
+  });
+
+  it("aspetta la ricerca in volo, invece di aprire una riga di quella di prima", async () => {
+    answers.after = 1000;
+    write("seconda");
+    await vi.advanceTimersByTimeAsync(300);
+    enter();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(opened).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(opened).toEqual(["seconda.md"]);
+  });
+
+  it("superato da una ricerca più nuova non apre una riga vecchia", async () => {
+    answers.after = 1000;
+    write("seconda");
+    enter();
+    write("foto");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(opened).toEqual([]);
+  });
+
+  it("con la sintassi a metà non apre i risultati di prima", async () => {
+    write('"seconda');
+    enter();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(opened).toEqual([]);
+  });
+});
+
+it("«Mostra altri» continua la stessa domanda, con le opzioni accese", async () => {
+  answers.total = 120;
+  option("Aa").click();
+  await vi.advanceTimersByTimeAsync(0);
+  const first = last();
+  expect(first.expression).toContain('"case_sensitive":true');
+  const rows = [...document.querySelectorAll<HTMLButtonElement>("#search-results > li > button.search-result")];
+  rows[rows.length - 1]!.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(asked).toHaveLength(2);
+  expect(last().limit).toBeGreaterThan(first.limit);
+  expect(last().expression).toBe(first.expression);
+});
+
+it("un tag premuto con l'espressione regolare accesa si cerca come tag", async () => {
+  option(".*").click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(last().expression).toContain("regex");
+  searchFor("tag:casa");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(last().expression).not.toContain("regex");
+  expect(last().expression).toContain("casa");
+  expect(option(".*").getAttribute("aria-pressed")).toBe("false");
+});

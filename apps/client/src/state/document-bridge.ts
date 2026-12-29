@@ -46,6 +46,8 @@ export type RemoteMessage = Identity & (
   | { kind: "navigate"; target: NavigateTarget }
   /** Main to child: the theme as mounted, since the child has no IPC to mount its own. */
   | { kind: "theme"; theme: MirroredTheme }
+  /** Main to child: the byte of the text just sent where the window was asked to open. Once, after the first snapshot. */
+  | { kind: "reveal"; at: number }
   /** Child to main: would discarding the window's text keep it in History first? */
   | { kind: "keep-probe"; token: string }
   /** Main to child: the answer to `keep-probe`. */
@@ -179,6 +181,7 @@ export function isRemoteMessage(value: unknown): value is RemoteMessage {
       && !!m.token && counter(m.seq) && counter(m.revision);
     case "navigate": return validNavigateTarget(m.target);
     case "theme": return validMirroredTheme(m.theme);
+    case "reveal": return counter(m.at);
     case "keep-probe":
     case "kept": return typeof m.token === "string" && !!m.token;
     case "keep-mode": return typeof m.token === "string" && !!m.token && typeof m.keeps === "boolean";
@@ -214,6 +217,8 @@ interface Endpoint {
   drain: { token: string; resolve: () => void; reject: (reason: Error) => void; timer: number } | null;
   /// L'ultimo congelamento scaduto in silenzio e la risposta arrivata dopo.
   late: { token: string; answer: LateAnswer | null } | null;
+  /// Il byte su cui la finestra nasce, finché non l'ha ricevuto.
+  at: number | null;
 }
 /// Una autorità per **sessione**, non per percorso: una rinomina sposta la
 /// stessa sessione sotto un altro nome e la sua autorità resta sua, e il nome
@@ -261,9 +266,10 @@ export interface RemoteSurfaceHandle {
 export type LateAnswer = { kind: "drained" } | { kind: "refused"; reason: string };
 
 /** `profileFor` names the text profile the shell's registry shows the read
- * document with, or `null` when its surface is not text: then no window. */
-export function attachRemoteSurface(doc: string, vault: string, profileFor: ProfileFor): Promise<RemoteSurface> {
-  return attach(doc, vault, profileFor, null);
+ * document with, or `null` when its surface is not text: then no window.
+ * `at` is the byte the window opens on, when it was asked for a point. */
+export function attachRemoteSurface(doc: string, vault: string, profileFor: ProfileFor, at: number | null = null): Promise<RemoteSurface> {
+  return attach(doc, vault, profileFor, null, at);
 }
 
 type ProfileFor = (source: DocumentSurfaceDescriptor) => string | null;
@@ -314,7 +320,7 @@ export function awaitRemoteSurface(request: DocumentWindowRequest): RemoteArriva
   };
 }
 
-async function attach(doc: string, vault: string, profileFor: ProfileFor, left: Left | null): Promise<RemoteSurface> {
+async function attach(doc: string, vault: string, profileFor: ProfileFor, left: Left | null, at: number | null = null): Promise<RemoteSurface> {
   if (!doc || !vault || state.vaultRoot !== vault) throw new Error(t("errors.bridge.vault_gone"));
   const known = documentSessions.get(doc);
   let releaseLease = documentSessions.retain(doc);
@@ -387,7 +393,7 @@ async function attach(doc: string, vault: string, profileFor: ProfileFor, left: 
       session: authority.session, surfaceId: `remote:${unique()}`, profile,
     };
     const port = left?.port ?? new BroadcastChannel(request.channel);
-    const endpoint: Endpoint = { request, port, active: true, ready: false, lastSeq: 0, lastReply: null, frozenToken: null, drain: null, late: null };
+    const endpoint: Endpoint = { request, port, active: true, ready: false, lastSeq: 0, lastReply: null, frozenToken: null, drain: null, late: null, at };
     authority.endpoints.add(endpoint);
     // La finestra resta della sessione anche dopo una rinomina: la si cerca col
     // suo id di adesso (`owner.id`), mentre la richiesta resta l'identità del canale
@@ -419,6 +425,10 @@ async function attach(doc: string, vault: string, profileFor: ProfileFor, left: 
           revision: authority.revision, appliedSeq: endpoint.lastSeq, saved: onDisk(owner), now: owner.id,
           diskRevision: snapshot.base.kind === "descends_from" ? snapshot.base.value : "" });
         sendTheme(endpoint);
+        if (endpoint.at !== null) {
+          reply({ ...identity(request), kind: "reveal", at: endpoint.at });
+          endpoint.at = null;
+        }
         if (endpoint.drain) reply({ ...identity(request), kind: "freeze", epoch: authority.epoch, token: endpoint.drain.token });
         return;
       }
@@ -633,6 +643,7 @@ export function attachChildBridge(
   current: () => string,
   onState: (state: { kind: "ready" | "frozen" | "error" | "lost"; reason?: string }) => void,
   onTheme?: (theme: MirroredTheme) => void,
+  onReveal?: (at: number) => void,
 ): ChildBridge {
   const port = new BroadcastChannel(request.channel);
   const id = identity(request);
@@ -831,6 +842,7 @@ export function attachChildBridge(
     heard();
     if (message.kind === "renamed") return;
     if (message.kind === "theme") { onTheme?.(message.theme); return; }
+    if (message.kind === "reveal") { if (initialized && !resuming) onReveal?.(message.at); return; }
     if (message.kind === "keep-mode" || message.kind === "kept" || message.kind === "keep-failed") {
       asks.get(message.token)?.settle(message);
       return;
