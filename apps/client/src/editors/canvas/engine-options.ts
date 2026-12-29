@@ -391,6 +391,11 @@ export interface CanvasCards {
   /** Avvisa quando il file `path` cambia, sparisce o torna; restituisce come smettere. */
   watch(path: string, changed: () => void): () => void;
   /**
+   * Il file `path` c'è? Lo chiede la tela per le schede di file che nessun
+   * renderer mostra. Assente, quelle schede non dicono mai «File mancante».
+   */
+  exists?(path: string): Promise<boolean>;
+  /**
    * Le pagine di un PDF per «Spargi le pagine» (T72). Assente (senza il lettore
    * dei PDF): il comando è spento col perché.
    */

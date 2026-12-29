@@ -64,6 +64,7 @@ vi.mock("pdfjs-dist/build/pdf.min.mjs", () => {
 });
 
 const GUIDA = "Manuali/guida.pdf";
+const ARCHIVIO = "Manuali/dati.zip";
 
 async function settle(rounds = 6): Promise<void> {
   for (let i = 0; i < rounds; i += 1) await Promise.resolve();
@@ -78,7 +79,10 @@ async function start(): Promise<FakeHost> {
   vi.resetModules();
   const host: FakeHost = createFakeHost({
     file: { "Benvenuto.md": "# Benvenuto\n" },
-    resources: { [GUIDA]: { bytes: new TextEncoder().encode("test"), mime: "application/pdf" } },
+    resources: {
+      [GUIDA]: { bytes: new TextEncoder().encode("test"), mime: "application/pdf" },
+      [ARCHIVIO]: { bytes: new TextEncoder().encode("test"), mime: "application/zip" },
+    },
   });
   box.host = host;
   const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(rawHtml);
@@ -117,5 +121,19 @@ describe("il percorso di una scheda, col punto", () => {
     await vi.waitFor(() => expect(page()).toBe("3"), 3000);
     await openPath(`/${GUIDA}#page=4`, "Benvenuto.md");
     await vi.waitFor(() => expect(page()).toBe("4"), 3000);
+  });
+
+  it("un file senza visualizzatore lascia il riquadro com'è e lo dice, come dall'esploratore", async () => {
+    await start();
+    const { openPath, openPathBeside } = await import("../state/document-controller");
+    const { activeDoc, panes } = await import("../state/layout");
+    const before = activeDoc();
+    for (const open of [openPath, openPathBeside]) {
+      await open(`/${ARCHIVIO}`, "Benvenuto.md");
+      await quiet();
+      expect(activeDoc()).toBe(before);
+      expect(panes()).toHaveLength(1);
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Fub non ha un visualizzatore per dati.zip"), 3000);
+    }
   });
 });

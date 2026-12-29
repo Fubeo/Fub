@@ -40,12 +40,15 @@ export const cardOpenMethods = {
     return target === this._viewport || (target instanceof HTMLElement && target.classList.contains("canvas-node"));
   },
 
-  /** Il link sotto `target`, se sta nel contenuto della vista di una scheda. */
+  /**
+   * Il link sotto `target`, se sta nel contenuto della vista di una scheda o nel
+   * testo reso di una scheda di testo (che una vista non ce l'ha).
+   */
   _cardLinkAt(this: CanvasEngine, target: EventTarget | null): HTMLAnchorElement | null {
     if (!(target instanceof Element)) return null;
     const id = this._nodeAt(target);
     const entry = id === null ? undefined : this._cards.get(id);
-    if (!entry || !this._hasLiveContent(entry)) return null;
+    if (!entry || !(entry.node.type === "text" || this._hasLiveContent(entry))) return null;
     const link = target.closest("a");
     return link !== null && entry.body.contains(link) ? link : null;
   },
@@ -56,7 +59,9 @@ export const cardOpenMethods = {
    * passa e il link si segue (D-18 (c)); un pulsante della vista passa (il
    * suo «Apri»); ogni altro clic si ferma qui (A-12: sceglie, non segue), e
    * se la scheda era già la sola scelta prima del clic ci entra. Un link che
-   * porta a un file del vault lo segue la tela (T57), non la montatura.
+   * porta a un file del vault lo segue la tela (T57), non la montatura. In una
+   * scheda di testo valgono le stesse regole per i soli link: caselle, pulsanti
+   * e doppio clic restano suoi.
    */
   _cardClick(this: CanvasEngine, event: MouseEvent): void {
     const pressed = this._pressedSelected;
@@ -65,7 +70,18 @@ export const cardOpenMethods = {
     if (event.button !== 0 || !(target instanceof Element)) return;
     const id = this._nodeAt(target);
     const entry = id === null ? undefined : this._cards.get(id);
-    if (!id || !entry || !this._hasLiveContent(entry) || !entry.body.contains(target)) return;
+    if (!id || !entry || !entry.body.contains(target)) return;
+    if (entry.node.type === "text") {
+      if (this._cardLinkAt(target) === null) return;
+      if (event.ctrlKey || event.metaKey) {
+        this._followCardLink(event, entry);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (!this._hasLiveContent(entry)) return;
     if (this._crop?.editor?.contains(target)) return;
     const modifier = event.ctrlKey || event.metaKey;
     if ((modifier || this._activeId === id) && this._followCardLink(event, entry)) return;
@@ -190,7 +206,8 @@ export const cardOpenMethods = {
   _keepContentFocus(this: CanvasEngine, event: PointerEvent, id: string): void {
     const target = this._targetOf(event);
     const entry = this._cards.get(id);
-    if (!(target instanceof Element) || !entry || this._activeId === id || !this._hasLiveContent(entry)) return;
+    if (!(target instanceof Element) || !entry || this._activeId === id) return;
+    if (!this._hasLiveContent(entry) && this._cardLinkAt(target) === null) return;
     if (!entry.body.contains(target)) return;
     const button = target.closest("button");
     if (button !== null && entry.body.contains(button)) return;
