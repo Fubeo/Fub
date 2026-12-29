@@ -260,11 +260,15 @@ Questo flusso è distinto da `fub.versioning`:
 transazione dell'intero vault. È distinto anche dal drill backup/restore offline
 dell'issue [#7](https://github.com/Fubeo/Fub/issues/7), che conserva il proprio
 fixture e manifesto indipendente. La feature `fub.backup` resta invece uno
-snapshot namespaced dei documenti nello stesso vault. Copia i byte, mai il
-testo: un `.docx`, un PDF o una nota con un encoding suo entrano e tornano
-byte per byte, e il ripristino scrive soltanto dove il nome è ancora libero.
+snapshot namespaced dei file nello stesso vault: note, allegati e i tipi che Fub
+non riconosce. Copia i byte, mai il testo: un `.docx`, un PDF o una nota con un
+encoding suo entrano e tornano byte per byte, e il ripristino scrive soltanto
+dove il nome è ancora libero. Ogni snapshot contiene i file per intero: chi ha
+molti allegati grandi li lascia fuori spegnendo `backup.attachments`, in
+Impostazioni › Copie e sincronizzazione; le note entrano sempre.
 Un file che non si legge non ferma il backup: lo snapshot nasce con il resto,
-l'esito è parziale e il pannello nomina ogni file saltato con il perché; uno
+l'esito è parziale e il pannello nomina i primi cinque file saltati con il perché
+e conta gli altri; uno
 snapshot parziale non fa ruotare via i precedenti. Gli snapshot prendono il
 nome dal giorno, e un secondo backup nello stesso giorno sostituisce il
 precedente soltanto a copia finita. Se quel backup salta dei file, la copia che
@@ -276,11 +280,11 @@ del giorno (`<data>.1/`), il manifest `snapshots.json` passa a lei e solo allora
 la vecchia si cancella: un guasto a metà lascia intero lo snapshot precedente.
 Accanto alla cartella di ogni snapshot sta il suo inventario
 (`<data>.files.json`, o `<data>.1.files.json`): path, dimensione e impronta di
-ogni nota copiata. Il ripristino lo confronta con le copie prima di creare
-qualsiasi nota: una copia mancante, troncata o alterata ferma il ripristino con
-un errore che la nomina, invece di riportare meno note dichiarando di esserci
+ogni file copiato. Il ripristino lo confronta con le copie prima di creare
+qualsiasi file: una copia mancante, troncata o alterata ferma il ripristino con
+un errore che la nomina, invece di riportare meno file dichiarando di esserci
 riuscito. Gli snapshot scritti prima dell'inventario si controllano sul numero
-di note che il manifest ricorda. Dopo ogni backup riuscito restano gli snapshot più recenti indicati da
+di file che il manifest ricorda. Dopo ogni backup riuscito restano gli snapshot più recenti indicati da
 `backup.keep` (10 di serie; 0 li tiene tutti). Un manifest scritto da una
 versione più recente di Fub non si usa e non si riscrive; i campi che questa
 versione non conosce tornano su disco come erano.

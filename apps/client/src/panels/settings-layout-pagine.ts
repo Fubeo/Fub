@@ -324,7 +324,10 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
       {
         id: "backup",
         title: "settings.section.copie.backup.title",
-        items: [{ key: "backup.keep", form: "step" }],
+        items: [
+          { key: "backup.keep", form: "step" },
+          { key: "backup.attachments", form: "switch" },
+        ],
       },
       {
         id: "sync",

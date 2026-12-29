@@ -214,10 +214,23 @@ impl PreparedDocumentWrite {
 impl PreparedDocumentBytesWrite {
     /// Produce il modello attraverso la stessa pipeline dei salvataggi testuali.
     /// I file senza provider restano opachi; nessun buffer viene allocato per loro.
+    ///
+    /// **Un file che nasce e che il suo formato non sa leggere** (una nota non
+    /// UTF-8, oltre il tetto, rifiutata dal parser) resta opaco anche lui, come
+    /// all'apertura del vault: chi deposita byte riporta un file com'era, e
+    /// rifiutarlo lo perderebbe. Una **riscrittura** invece si rifiuta: il
+    /// documento ha già un modello, e resterebbe indietro rispetto al disco.
     pub fn parse(&self, bytes: &[u8]) -> Result<Option<DocumentModel>> {
         let Some(parser) = &self.parser else {
             return Ok(None);
         };
+        match self.model_of(parser, bytes) {
+            Err(_) if self.expected_bytes.is_none() => Ok(None),
+            read => read.map(Some),
+        }
+    }
+
+    fn model_of(&self, parser: &PreparedParse, bytes: &[u8]) -> Result<DocumentModel> {
         let source = match parser.source_kind() {
             SourceKind::Bytes => DocumentSource::Bytes(bytes.to_vec()),
             SourceKind::Text => {
@@ -232,7 +245,7 @@ impl PreparedDocumentBytesWrite {
                 DocumentSource::Text(text.to_string())
             }
         };
-        parser.invoke(source).map(Some)
+        parser.invoke(source)
     }
 
     /// I ganci esterni fra parse e disco, come nella via testuale.
@@ -593,7 +606,7 @@ impl Workspace {
     /// `Revision` raw (`of_bytes`) e testuale NON sono intercambiabili.
     /// Il parse gira detached in `PreparedDocumentBytesWrite::parse` (mai
     /// provider sotto lock); il commit usa `write_if_unchanged` in un colpo
-    /// solo. `model: None` = file opaco senza provider: anagrafe + `EntryChanged`,
+    /// solo. `model: None` = file opaco, senza provider o illeggibile: anagrafe + `EntryChanged`,
     /// nessun `DocumentChanged` inventato. Un preflight fallito non chiama hook.
     pub fn prepare_document_bytes_write(
         &self,
