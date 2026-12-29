@@ -17,7 +17,7 @@ import {
   WITHOUT_PAGE,
   documentsByFileName,
   matchingDocuments,
-  notesByName,
+  notesByNameWithAliases,
   searchExpression,
   vaultEntries,
   vaultStatus,
@@ -38,7 +38,7 @@ import { openVaultRoot, state, vaultArg } from "../../../state/store";
 import { allCommands, listedCommands, NOTE_FROM_TEMPLATE, paletteCommands, type CommandEntry } from "../../../ui/commands";
 import { filterCommands, orderCommands, paletteHistoryForTest, viewEntries } from "../../../ui/palette";
 import { filterByText, linePlace, lineTarget, type Mode } from "./model";
-import { homonymPlaces, rankedNames } from "./names";
+import { homonymPlaces, matchedAlias, rankedNames } from "./names";
 import {
   loadSettings,
   searchSettings,
@@ -80,7 +80,7 @@ export type NoteHit = "recent" | "name" | "text";
 
 export type Row =
   | { kind: "group"; key: string; title: string }
-  | { kind: "note"; key: string; doc: string; hit: NoteHit; at: number | null; snippet: { text: string; highlights: Span[] } | null; place?: string }
+  | { kind: "note"; key: string; doc: string; hit: NoteHit; at: number | null; snippet: { text: string; highlights: Span[] } | null; place?: string; alias?: string }
   | { kind: "command"; key: string; entry: CommandEntry }
   | { kind: "heading"; key: string; doc: string; level: number; text: string; at: number }
   | { kind: "tag"; key: string; name: string; count: number }
@@ -299,10 +299,17 @@ async function everything(text: string): Promise<Listing> {
   // Un nome di file intero («Esami.base») l'indice dei nomi non lo trova da
   // solo: lo cerca `documentsByFileName`. Se quella domanda cade, le note per
   // nome restano.
-  const [docs, byFile] = await Promise.all([
-    notesByName(written),
+  const [named, byFile] = await Promise.all([
+    notesByNameWithAliases(written),
     documentsByFileName(written).catch((): string[] => []),
   ]);
+  const docs = named.map((each) => each.doc);
+  // Una nota trovata per un alias dice quale: il suo nome non contiene ciò che
+  // si è scritto, e senza la riga non si spiegherebbe.
+  const aliases = new Map(named.flatMap(({ doc: each, aliases: all }) => {
+    const alias = matchedAlias(each, all, written);
+    return alias === undefined ? [] : [[each, alias] as const];
+  }));
   const docNames = new Set([...docs, ...byFile]);
   let syntax: string | null = null;
   const inText: Row[] = [];
@@ -334,7 +341,11 @@ async function everything(text: string): Promise<Listing> {
     const rows: Row[] = [];
     if (names.length > 0) {
       rows.push(group("files", t("launcher.group.files")));
-      rows.push(...names.map((each) => noteRow(each, "name", null, null)));
+      rows.push(...names.map((each) => {
+        const row = noteRow(each, "name", null, null);
+        const alias = aliases.get(each);
+        return alias === undefined ? row : { ...row, alias };
+      }));
     }
     if (inText.length > 0) {
       rows.push(group("text", t("launcher.group.text")));
