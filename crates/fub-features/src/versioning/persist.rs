@@ -807,7 +807,6 @@ pub(super) fn rebuild_from_store(
             .iter()
             .map(|v| (v.ts, v.clone()))
             .collect();
-        let present: HashSet<&str> = names.iter().copied().collect();
         let mut versions = Vec::new();
         for name in names {
             let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
@@ -816,10 +815,10 @@ pub(super) fn rebuild_from_store(
             };
             // Una rinomina che cambia l'estensione ricopia ogni contenuto col
             // nome nuovo: finché quello di prima non si toglie, lo stesso
-            // istante sta sul disco due volte. Si legge quello del nome di
-            // adesso, e ne basta uno.
-            let expected = snapshot_name(ts, &metadata.doc_id);
-            if name != expected && present.contains(expected.as_str()) {
+            // istante sta sul disco due volte. Vale solo il nome di adesso, che
+            // è l'unico che si legge: una copia col nome di prima, anche
+            // rimasta da sola, è di una versione che non c'è più.
+            if name != snapshot_name(ts, &metadata.doc_id) {
                 continue;
             }
             // Un'impronta registrata dalla scrittura vale più di una

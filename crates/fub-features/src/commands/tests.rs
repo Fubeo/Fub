@@ -791,6 +791,7 @@ fn archive_recovery_resumes_after_persisted_and_unpersisted_moves() {
             to: DocId::new(format!("Archivio/{from}")),
             preimage: host.document_revision(&DocId::new(from)).unwrap(),
             status: ArchiveStatus::Pending,
+            unproved: false,
         })
         .collect();
     items[0].status = ArchiveStatus::Done;
@@ -832,6 +833,7 @@ fn archive_recovery_conflicts_on_external_revision_without_overwriting_tail() {
             to: DocId::new(format!("Archivio/{from}")),
             preimage: host.document_revision(&DocId::new(from)).unwrap(),
             status: ArchiveStatus::Pending,
+            unproved: false,
         })
         .collect();
     archive_store(
@@ -872,6 +874,7 @@ fn a_note_rewritten_by_its_own_move_before_a_crash_is_archived() {
         to: DocId::new("Archivio/a.md"),
         preimage: host.document_revision(&DocId::new("a.md")).unwrap(),
         status: ArchiveStatus::Pending,
+        unproved: false,
     }];
     let batch = ArchiveBatch {
         schema_version: ARCHIVE_SCHEMA,
@@ -890,6 +893,35 @@ fn a_note_rewritten_by_its_own_move_before_a_crash_is_archived() {
 }
 
 #[test]
+fn a_note_that_was_not_proved_stays_out_of_the_undo_on_the_next_pass() {
+    let item = |from: &str| ArchiveItem {
+        from: DocId::new(from),
+        to: DocId::new(format!("Archivio/{from}")),
+        preimage: Revision::of("[c](c.md)"),
+        status: ArchiveStatus::Pending,
+        unproved: false,
+    };
+    let mut host = MemoryHost::new().with_document("Archivio/a.md", "[c](../c.md)");
+    let batch = ArchiveBatch {
+        schema_version: ARCHIVE_SCHEMA,
+        items: vec![item("a.md"), item("../b.md")],
+    };
+    archive_store(&mut host, &batch).unwrap();
+    // The pass stops at b.md, after recording that a.md arrived.
+    recover_archive_batch(&mut host).expect_err("a name outside the vault");
+
+    let left = host.data_read(ARCHIVE_RECOVERY).unwrap().unwrap();
+    let mut left: ArchiveBatch = serde_json::from_slice(&left).unwrap();
+    left.items[1] = item("b.md");
+    let mut host = host.with_document("Archivio/b.md", "[c](c.md)");
+    archive_store(&mut host, &left).unwrap();
+    let report = recover_archive_batch(&mut host).unwrap();
+    assert_eq!(report.done.len(), 2);
+    let moved: Vec<&str> = report.moved.iter().map(|(from, _)| from.as_str()).collect();
+    assert_eq!(moved, ["b.md"]);
+}
+
+#[test]
 fn an_earlier_batch_names_its_own_folder_and_can_be_undone() {
     let mut host = MemoryHost::new()
         .with_document("a.md", "a")
@@ -900,6 +932,7 @@ fn an_earlier_batch_names_its_own_folder_and_can_be_undone() {
         to: DocId::new(format!("Vecchie/{from}")),
         preimage: Revision::of(preimage),
         status: ArchiveStatus::Pending,
+        unproved: false,
     };
     let batch = ArchiveBatch {
         schema_version: ARCHIVE_SCHEMA,
@@ -964,6 +997,7 @@ fn a_new_archive_request_surfaces_an_earlier_conflict_before_starting() {
                 to: DocId::new("Archivio/a.md"),
                 preimage: Revision::of("original"),
                 status: ArchiveStatus::Pending,
+                unproved: false,
             }],
         },
     )
@@ -976,6 +1010,7 @@ fn a_new_archive_request_surfaces_an_earlier_conflict_before_starting() {
         InvokeMode::Apply,
     )
     .expect("the earlier conflict is an observable partial outcome");
+    assert!(outcome.undo.is_none(), "nothing moved: {:?}", outcome.undo);
     let partial = outcome.partial.expect("the previous batch conflicted");
     assert_eq!((partial.attempted, partial.done), (1, 0));
     assert_eq!(partial.failures.len(), 1);
