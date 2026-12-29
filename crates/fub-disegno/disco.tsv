@@ -68,6 +68,7 @@ crates/engine/src/cmd/links.rs	copy_into_folder	std::fs	links.relink	rifiutato	T
 crates/engine/src/cmd/package.rs	check_no_overwrite	canonicalize	file.package	rifiutato	T23	la cartella del pacchetto la rifiuta la guardia, e nessuna() comunque
 crates/engine/src/cmd/plugin.rs	load_folder	check_read	—	spento		feature `plugins` spenta (patch 0001, D9 a)
 crates/engine/src/cmd/plugin.rs	load_path	check_read	—	spento		feature `plugins` spenta (patch 0001, D9 a)
+crates/engine/src/cmd/recovery.rs	FolderStore::create_area	DirBuilder	file.recovery.save,file.recovery.list,file.recovery.restore,file.recovery.discard	fub		bozze e versioni sono del kernel: la guardia rifiuta i comandi del recupero
 crates/engine/src/cmd/recovery.rs	FolderStore::lock	OpenOptions	file.recovery.save,file.recovery.list,file.recovery.restore,file.recovery.discard	fub		bozze e versioni sono del kernel: la guardia rifiuta i comandi del recupero
 crates/engine/src/cmd/recovery.rs	FolderStore::names	Path::exists	file.recovery.save,file.recovery.list,file.recovery.restore,file.recovery.discard	fub		bozze e versioni sono del kernel: la guardia rifiuta i comandi del recupero
 crates/engine/src/cmd/recovery.rs	FolderStore::names	read_dir	file.recovery.save,file.recovery.list,file.recovery.restore,file.recovery.discard	fub		bozze e versioni sono del kernel: la guardia rifiuta i comandi del recupero

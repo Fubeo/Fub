@@ -477,6 +477,26 @@ export function leggiMappa(testo) {
   return { rev, righe: out, errori };
 }
 
+/// Le righe con la chiave di un'altra: rigenerando, una delle due perderebbe
+/// le colonne scritte a mano.
+export function doppie(righe) {
+  const viste = new Map();
+  const errori = [];
+  for (const r of righe) {
+    const k = chiave(r);
+    if (viste.has(k)) errori.push(`riga ${r.riga}: ${k.replace("\t", " ")} è già alla riga ${viste.get(k)}`);
+    else viste.set(k, r.riga);
+  }
+  return errori;
+}
+
+/// Scrive accanto e poi rinomina: una scrittura interrotta lascia il file di prima.
+function scrivi(file, testo) {
+  const accanto = `${file}.nuovo`;
+  fs.writeFileSync(accanto, testo);
+  fs.renameSync(accanto, file);
+}
+
 /// `tasti-interfaccia.tsv`: `id<TAB>tasto` per ogni voce `interfaccia` che ha un tasto, nell'ordine
 /// di `UI_COMMANDS`, come VectorCraft lo scrive (`Cmd+Shift+E`).
 export function scriviTastiInterfaccia(rev, estratte) {
@@ -519,8 +539,9 @@ function main(args) {
   const estratte = estrai();
   const rev = revisione();
   const vecchie = fs.existsSync(MAPPA) ? leggiMappa(leggi(MAPPA)) : { righe: [], errori: [] };
-  if (vecchie.errori.length > 0) {
-    console.error(`crates/fub-disegno/mappa.tsv non si legge:\n- ${vecchie.errori.join("\n- ")}`);
+  const guasti = [...vecchie.errori, ...doppie(vecchie.righe)];
+  if (guasti.length > 0) {
+    console.error(`crates/fub-disegno/mappa.tsv non si riscrive finché ha questi errori:\n- ${guasti.join("\n- ")}`);
     process.exit(1);
   }
   const { righe, nuove, sparite } = rigenera(vecchie.righe, estratte);
@@ -529,8 +550,8 @@ function main(args) {
     process.stdout.write(testo);
     return;
   }
-  fs.writeFileSync(MAPPA, testo);
-  fs.writeFileSync(TASTI_INTERFACCIA, scriviTastiInterfaccia(rev, estratte));
+  scrivi(MAPPA, testo);
+  scrivi(TASTI_INTERFACCIA, scriviTastiInterfaccia(rev, estratte));
   console.log(`crates/fub-disegno/mappa.tsv: ${righe.length} righe da VectorCraft ${rev.slice(0, 12)}.`);
   for (const k of nuove) console.log(`nuova, da fare e senza famiglia: ${k.replace("\t", " ")}`);
   for (const k of sparite) console.log(`sparita dal motore, tolta: ${k.replace("\t", " ")}`);

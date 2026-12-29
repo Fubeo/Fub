@@ -69,6 +69,26 @@ test("un nome importato è un sito come il suo cammino intero", () => {
   assert.deepEqual(trovati("use crate::byte::read;\nfn a(p: &str) { read(p); }\nfn b(r: R) { r.read(p); }\n"), []);
 });
 
+test("un nome importato due volte tiene tutti i suoi cammini", () => {
+  const src = "use std::fs::write;\nfn a(p: &str, b: &[u8]) { let _ = write(p, b); }\n#[cfg(test)]\nmod t { use std::fmt::write; }\n";
+  assert.deepEqual(trovati(src), ["a · std::fs"]);
+});
+
+test("un modulo con un altro nome si segue fino in fondo, e una volta sola", () => {
+  assert.deepEqual(trovati("use std::fs as f;\nfn a(p: &str) { let _ = f::File::open(p); }\n"), ["a · File::open"]);
+  assert.deepEqual(trovati("use std::fs as f;\nfn a(p: &str) { let _ = f::read_dir(p); }\n"), ["a · read_dir"]);
+  assert.deepEqual(trovati("use std as s;\nfn a(p: &str) { let _ = s::fs::read(p); }\n"), ["a · std::fs"]);
+  assert.deepEqual(trovati("use std as s;\nfn a(p: &str) { let _ = s::fs::File::open(p); }\n"), ["a · File::open"]);
+});
+
+test("creare una cartella e chiedere di un percorso con una funzione sono siti", () => {
+  assert.deepEqual(trovati("fn a(d: &Path) { std::fs::DirBuilder::new().create(d); }\n"), ["a · DirBuilder"]);
+  assert.deepEqual(trovati("fn a(p: &Path) -> bool { Path::exists(p) }\nfn b(ps: &[&Path]) -> bool { ps.iter().copied().any(Path::is_dir) }\n"), [
+    "a · Path::exists",
+    "b · Path::exists",
+  ]);
+});
+
 test("creare un file nuovo e chiedere se un percorso c'è sono siti", () => {
   assert.deepEqual(trovati("fn a() { File::create_new(p); }\nfn b(p: &Path) -> bool { p.exists() }\nfn c(p: &Path) -> bool { p.is_dir() }\n"), ["a · File::create_new", "b · Path::exists", "c · Path::exists"]);
 });
@@ -91,6 +111,7 @@ test("any(…) spegne un elemento solo se tutte le sue strade sono spente", () =
   assert.deepEqual(spento('any(feature = "pdf", unix)'), [false]);
   assert.deepEqual(spento('not(feature = "pdf")'), [false]);
   assert.deepEqual(spento("any(test, unix)"), [false]);
+  assert.deepEqual(spento('any(test, feature = "pdf")'), [true]);
 });
 
 test("un elenco che non si legge non si riscrive: le note a mano restano", (t) => {
