@@ -557,6 +557,11 @@ impl RegistryInner {
         if pending {
             self.write_deferred();
         }
+        // La coda si svuota **dentro** la scrittura, prima che il file sia a
+        // posto: se il thread lo aspetta già un altro `flush`, qui si vede la
+        // coda vuota con la scrittura ancora in corso. Il suo turno del disco
+        // finisce con lei.
+        drop(lock(&self.disk));
     }
 
     fn ensure_open(&self) -> Result<(), PluginError> {
@@ -1257,6 +1262,35 @@ mod tests {
             ["/b", "/a"],
             "dopo il flush il disco ha l'apertura"
         );
+    }
+
+    /// Due chiusure insieme: la seconda trova la coda vuota mentre l'ultima
+    /// scrittura è ancora sul disco, e la aspetta lo stesso.
+    #[test]
+    fn flush_waits_for_a_write_that_already_left_the_queue() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = Utf8PathBuf::from_path_buf(dir.path().join("vaults.json")).unwrap();
+        let (owner, _warning) = VaultRegistry::open(&path);
+        let reg = owner.handle();
+
+        let turn = reg.hold_disk_turn();
+        let (done, finished) = std::sync::mpsc::channel();
+        let flushing = {
+            let reg = reg.clone();
+            std::thread::spawn(move || {
+                reg.flush();
+                done.send(()).unwrap();
+            })
+        };
+        assert!(
+            finished
+                .recv_timeout(std::time::Duration::from_millis(200))
+                .is_err(),
+            "il flush non torna con una scrittura in corso"
+        );
+        drop(turn);
+        flushing.join().unwrap();
+        finished.recv().unwrap();
     }
 
     /// Un altro gesto che scrive mentre due aperture aspettano il thread non le
