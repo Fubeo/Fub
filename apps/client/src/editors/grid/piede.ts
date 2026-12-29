@@ -325,7 +325,19 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       );
     };
 
-    renaming = { cancel: () => end(false), forget: undeclare };
+    renaming = {
+      // Anche mentre il foglio sta rispondendo: la sua risposta non trova più
+      // un campo da chiudere o da rimettere a fuoco.
+      cancel: () => {
+        if (!over) close();
+      },
+      // Il foglio non c'è più: una risposta in ritardo non deve chiudere il
+      // campo di un'altra linguetta.
+      forget: () => {
+        over = true;
+        undeclare();
+      },
+    };
 
     input.addEventListener("keydown", (ev) => {
       ev.stopPropagation();

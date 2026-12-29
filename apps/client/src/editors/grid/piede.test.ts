@@ -212,6 +212,40 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     close();
   });
 
+  it("in sola lettura il nome si chiude anche mentre il foglio risponde", async () => {
+    const answer = deferred<boolean>();
+    const { host, ctrl, tab, close } = mounted({ onRenameSheet: () => answer.promise });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = "Altro";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ctrl.setReadOnly(true);
+    expect(host.querySelector(".xl-st input")).toBeNull();
+    answer.resolve(false);
+    await answer.promise;
+    await Promise.resolve();
+    expect(host.querySelector(".xl-st input")).toBeNull();
+    close();
+  });
+
+  it("la risposta in ritardo di un foglio tolto non chiude il nome di un altro", async () => {
+    const answer = deferred<boolean>();
+    const { host, ctrl, tab, close } = mounted({ onRenameSheet: () => answer.promise });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = "Altro";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ctrl.setSheets(SHEETS.slice(1), "s2");
+    tab("s2").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(host.querySelector(".xl-st.editing input")).not.toBeNull();
+    answer.resolve(true);
+    await answer.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(host.querySelector(".xl-st.editing input")).not.toBeNull();
+    close();
+  });
+
   it("chiuso il nome, la linguetta premuta è ancora la stessa: il clic arriva", () => {
     const { host, tab, close } = mounted({ onRenameSheet: () => true });
     tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));

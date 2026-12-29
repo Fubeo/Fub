@@ -51,6 +51,8 @@ interface Fake {
   mode: "ready" | "insert" | "edit";
   writable: boolean;
   at: { row: number; column: number };
+  /** Da dove è partita la selezione, se non è di una cella sola. */
+  from: { row: number; column: number } | null;
   table: GridTable | null;
 }
 
@@ -68,6 +70,7 @@ function fake(): Fake {
     mode: "ready",
     writable: true,
     at: { row: 1, column: 1 },
+    from: null,
     table: null,
   };
   const engine = {
@@ -76,7 +79,7 @@ function fake(): Fake {
     editMode: () => f.mode,
     activeCellBox: () => ({ left: 100, top: 40, right: 164, bottom: 60 }),
     activeSheetId: () => "s1",
-    selection: () => ({ focus: f.at }),
+    selection: () => ({ focus: f.at, anchor: f.from ?? f.at }),
     query: async (id: string, params = "{}") => {
       f.asked.push([id, JSON.parse(params)]);
       return id in f.queries ? JSON.stringify(f.queries[id]) : null;
@@ -230,6 +233,29 @@ describe("funzioni", () => {
     { name: "IF", category: "Logical", description: "Se" },
     { name: "ABS", category: "MathTrig", description: "Valore assoluto" },
   ];
+
+  it.each([
+    ["si comincia a scrivere", () => { f.mode = "insert"; }],
+    ["si va su un'altra cella", () => { f.at = { row: 8, column: 5 }; }],
+  ])("se %s mentre l'elenco arriva, il riquadro non si apre", async (_name, turn) => {
+    f.queries["formulas.functions"] = LIST;
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    const opening = functionsPop()(f.ctx, anchor());
+    turn();
+    expect(await opening).toBeNull();
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("allargare la selezione dalla stessa cella non ferma il riquadro", async () => {
+    f.queries["formulas.functions"] = LIST;
+    const opening = functionsPop()(f.ctx, anchor());
+    f.from = { ...f.at };
+    f.at = { row: 8, column: 3 };
+    expect(await opening).not.toBeNull();
+  });
 
   it("senza categoria le raggruppa sotto i titoletti, e una voce comincia la formula", async () => {
     f.queries["formulas.functions"] = LIST;

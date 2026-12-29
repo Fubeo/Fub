@@ -443,12 +443,12 @@ export const commandsMethods = {
     if (opening && current()) this._openAsked(opening.text);
     if (emptyEdit(outcome.commit.edit)) {
       if (last && command.id === "object.move") this._placed = null;
-      if (command.id === "data.filterBy") this._filterRead();
+      if (command.id === "data.filterBy") this._filterRead(command.params);
       this._showView(this._sheet().id, false);
       return true;
     }
     await this._refreshBytes(state, epoch);
-    if (command.id === "data.filterBy") this._filterRead();
+    if (command.id === "data.filterBy") this._filterRead(command.params);
     // Un oggetto già al bordo non si è mosso: il posto mostrato in anticipo
     // non ha un cambio che lo tolga, e allo zoom resterebbe fermo.
     if (last && command.id === "object.move" && this._placed && current()) {
