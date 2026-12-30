@@ -131,6 +131,10 @@ tauri-build = { version = "2.6.3", features = [] }
 # tauri-build aggiunto con `cargo add` (versione corrente)
 
 [[test]]
+name = "allocatore"
+path = "tests/allocatore.rs"
+
+[[test]]
 name = "tutti"
 path = "tests/tutti.rs"
 
