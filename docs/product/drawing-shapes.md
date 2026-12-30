@@ -23,7 +23,7 @@ profilo delle annotazioni PDF non riceve le forme nuove né il contagocce.
 
 Il **Contagocce** (`I`) legge riempimento, contorno e spessore dalla forma
 visibile più in alto sotto il clic (anche dentro un gruppo; ignora oggetti
-bloccati, nascosti o immagini). Se c'è una selezione e il clic cade fuori da
+bloccati o nascosti, e su un'immagine non prende niente). Se c'è una selezione e il clic cade fuori da
 essa, dà alla selezione il riempimento e il contorno della forma toccata, anche
 quando sono «nessuno», in un solo passo della cronologia (lo spessore no); una
 sfumatura, un campione o una campitura passano come sono;

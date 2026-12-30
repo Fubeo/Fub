@@ -42,7 +42,8 @@ colore solo, e chi lo usa scrive anche il colore, come ripiego.
   chi ne sceglie uno lo usa. Col Disegno completo si fanno e si cambiano da
   Risorse › Campioni (sotto).
 - **Ogni campione del file è globale**: cambiarlo cambia ogni oggetto che lo
-  usa. Il formato non ha tinte, colori spot né gruppi di colori.
+  usa. Il formato non ha tinte né colori spot; i campioni si possono
+  raccogliere in [gruppi di colori](drawing.md#campioni-e-gruppi-di-colori).
 - **I testi** usano un campione intero. Le righe e le parole non ne usano,
   perché il formato non dà loro riferimenti: quelle che scrivono un colore
   loro lo tengono.
@@ -197,10 +198,10 @@ mentre è aperta, e il fuoco resta dov'era.
 - **Elimina** toglie il campione scelto: chi lo usava tiene il suo colore.
 - **Duplica** fa una copia del campione scelto, subito dopo di lui; il motore
   la chiama «… copy», e si rinomina con Opzioni. **Ordina per nome** mette i
-  campioni in ordine di nome, e il file salva quell'ordine. **Unisci campioni**
-  e **Sposta campione** sono nell'indice dei comandi (Ctrl+/), senza un'interfaccia
-  nella sezione: chiedono i campioni da unire o da spostare, e dicono che cosa manca.
-  «Ordina per specie» non cambia niente, perché ogni campione è un colore.
+  campioni in ordine di nome, e il file salva quell'ordine. Il motore sa
+  anche unire e spostare i campioni (`swatch.merge`, `swatch.move`), ma non c'è ancora
+  un'interfaccia: vogliono i campioni su cui lavorare, e Ctrl+/ non li mostra.
+  «Ordina per tipo» non cambia niente, perché ogni campione è un colore.
 - **Nuovo gruppo colori…** (Ctrl+/) apre la finestra «Nuovo gruppo colori»: il nome
   (senza nome il gruppo si chiama «Gruppo colori») e, con una casella per campione, i
   campioni di colore pieno che ci entrano. OK li mette nel gruppo in un solo passo di
@@ -268,8 +269,8 @@ finestra.
   campo prima del motore. «Togli tema» toglie quello scelto. Se la lista non
   arriva il pannello lo dice, con «Riprova». La libreria sta nelle
   preferenze del motore (`draw.motore`): salvare e togliere non cambiano il disegno,
-  restano accesi anche su un disegno di sola lettura. «Aggiungi ai campioni» non c'è
-  ancora: crea un gruppo di colori, e il formato non ne ha.
+  restano accesi anche su un disegno di sola lettura. Il pannello non ha
+  ancora «Aggiungi ai campioni», che il motore sa già fare (`colorTheme.addToSwatches`).
 
 La sezione è in `apps/client/src/editors/spatial/completo/colore-sezione.ts`,
 Campioni in `completo/campioni-sezione.ts`;
