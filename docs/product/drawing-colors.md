@@ -278,13 +278,15 @@ nuovo, col selettore del kit. **Riduci colori** e **Colori casuali** riempiono
 le righe con le proposte del motore: con lo stesso seme la proposta è sempre
 la stessa, con un seme diverso un'altra. Ogni cambio mostra l'anteprima sul
 foglio senza passi nella cronologia; **OK** scrive un solo passo, **Annulla**
-ed Esc non lasciano niente.
+ed Esc non lasciano niente. **Riprova** rilegge i colori degli oggetti e toglie
+l'anteprima.
 
 - Senza niente di scelto, con un oggetto bloccato o con un tratto
   dell'Inchiostro di Fub la voce è spenta, col perché.
 - Un testo cambia il colore del testo; un'immagine non ha colori da cambiare
   e viene rifiutata.
-- Un oggetto legato a un campione globale si stacca dal campione quando lo ricolori: il campione e gli altri oggetti che lo usano restano com'erano.
+- Un oggetto legato a un campione globale si stacca dal campione quando lo
+  ricolori: il campione e gli altri oggetti che lo usano restano com'erano.
 - Una sfumatura cambia il colore delle sue fermate, e resta una sfumatura.
 - Lo stesso colore su riempimento e contorno cambia su tutti e due.
 - Un gruppo scelto cambia i colori dei suoi oggetti.
@@ -304,6 +306,8 @@ cronologia.
   base del motore, o i campioni del documento. Se il disegno non ha campioni,
   quella scelta è spenta e la frase lo dice. Le librerie personali non ci sono
   ancora.
+- La guida segue il disegno: cambiando il colore attivo, o un campione quando
+  il limite sono i campioni del documento, si ridisegna.
 - Senza niente di scelto la guida parte dal colore attivo del lato, e i suoi
   passi sono spenti: scegli un oggetto per dargli il colore.
 - Le scelte della guida valgono per la pagina aperta: non si salvano nel file,
