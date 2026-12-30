@@ -267,10 +267,14 @@ impl JobHost {
             let id = fenced_doc_id(id)?;
             if let Some(expected) = expected {
                 if ws.document_revision(&id).map_err(PluginError::from)? != *expected {
-                    return Err(PluginError::Conflict(Text::message(
+                    // La frase è dell'host: si risolve qui, perché chi riceve
+                    // l'errore lo cerca nelle stringhe del componente.
+                    let mut moved = PluginError::Conflict(Text::message(
                         "host.vault.moved",
                         vec![Arg::text("doc", id.as_str())],
-                    )));
+                    ));
+                    ws.localize_as(crate::settings::CORE_ID, &mut moved);
+                    return Err(moved);
                 }
             }
             ws.prepare_document_deletion(&id)
