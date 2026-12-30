@@ -35,7 +35,8 @@ disegno, anche in Visualizzazione. Dice chi scrive e la latenza mediana, o quant
 resta a un tablet caduto per tornare, e apre il pannello. Accanto c'è «Segui
 il tablet»: la vista del PC insegue quella del tablet, e salta senza
 animazione col moto ridotto. Chi muove la vista sul PC la riprende, e il
-seguito si spegne; la scelta resta nel vault.
+seguito si spegne per questa volta; nel vault resta la scelta fatta col
+pulsante, che vale alla diretta dopo.
 
 La latenza va dal campione sul tablet al fotogramma del PC che lo mostra,
 con lo scarto fra gli orologi stimato dalla sessione. Contano le ultime 512

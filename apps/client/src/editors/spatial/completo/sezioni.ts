@@ -71,6 +71,8 @@ export interface TestoSelezione {
   readonly famiglia: string | null;
   /// Le famiglie del menu: quelle di Fub e quelle che il disegno usa.
   readonly famiglie: readonly FamigliaSelezione[];
+  /// Perché il testo si vede con un altro carattere, e quale; manca se la famiglia c'è.
+  readonly nota?: string;
   /// Il corpo, nell'unità del pannello.
   readonly corpo?: MisuraSelezione;
   /// Il peso, da 100 a 900.

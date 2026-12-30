@@ -32,6 +32,7 @@ const { createFakeHost } = await import("../../../host/fake");
 const { checkAccessibility, formatIssues } = await import("../../../ui/a11y-check");
 const { setReducedMotionPreference } = await import("../../../theme/reduced-motion");
 const { openImport } = await import("./dialog");
+const { state } = await import("../../../state/store");
 
 /// Un file di draw.io con una forma e un testo a mano.
 const DRAWIO = [
@@ -177,6 +178,22 @@ describe("l'importazione", () => {
     expect(files["schemi/rete.svg"]).toContain('fub:version="1"');
     expect(shell.onEffect).toHaveBeenCalledWith({ kind: "navigate", doc: "schemi/rete.svg" });
     expect(shell.notify).toHaveBeenCalledWith("Disegno importato in «schemi/rete.svg».", "info");
+  });
+
+  it("legge e scrive nel vault in cui è nata, anche se intanto se ne apre un altro", async () => {
+    const before = state.vaultRoot;
+    try {
+      state.vaultRoot = "/A";
+      const fake = mount({ "rete.drawio": DRAWIO });
+      const shell = await open({ kind: "vault", path: "rete.drawio" });
+      state.vaultRoot = "/B";
+      await submit();
+      expect(fake.atGate("resourceOpen").map((call) => call.args)).toEqual([["rete.drawio", "/A"]]);
+      expect(fake.atGate("resourceWrite").map((call) => [call.args[0], call.args[3]])).toEqual([["rete.svg", "/A"]]);
+      expect(shell.onEffect).toHaveBeenCalledWith({ kind: "navigate", doc: "rete.svg" }, "/A");
+    } finally {
+      state.vaultRoot = before;
+    }
   });
 
   it("un nome occupato non si sovrascrive: il disegno prende il primo libero, e il titolo è quello", async () => {

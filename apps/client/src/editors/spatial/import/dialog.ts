@@ -29,6 +29,7 @@ import { errorText } from "../../../host/errors";
 import { api } from "../../../host/ipc";
 import { vaultFolders } from "../../../host/query";
 import { nameFault, normalizedName } from "../../../rules/mirrored";
+import { openVaultRoot, vaultArg } from "../../../state/store";
 import { identifier } from "../../../ui/a11y";
 import type { DrawingSource } from "../../../ui/commands";
 import { actions, openFrame } from "../../../ui/dialogs";
@@ -109,12 +110,12 @@ const sourceName = (from: DrawingSource): string => (from.kind === "vault" ? fro
 const folderOf = (path: string): string => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
 /// I byte di `from`. Lancia [`TooBig`] se passano `MAX_SOURCE_BYTES`.
-async function bytesOf(from: DrawingSource): Promise<Uint8Array> {
+async function bytesOf(from: DrawingSource, vault: string | undefined): Promise<Uint8Array> {
   if (from.kind === "file") {
     if (from.file.size > MAX_SOURCE_BYTES) throw new TooBig();
     return new Uint8Array(await from.file.arrayBuffer());
   }
-  const port = await openResourcePort(transport, from.path);
+  const port = await openResourcePort(transport, from.path, ...vaultArg(vault));
   try {
     if (port.descriptor.len > MAX_SOURCE_BYTES) throw new TooBig();
     return await port.readAll();
@@ -147,6 +148,9 @@ export function openImport(from: DrawingSource, host: Pick<PaletteHost, "onEffec
   }
   const fonts = options.fonts ?? appFonts;
   const pictures = options.pictures === undefined ? browserPictures() : options.pictures;
+  /// Il vault in cui la finestra è nata: il file si legge e il disegno si scrive lì, anche se
+  /// intanto la finestra di Fub passa a un altro.
+  const vault = openVaultRoot();
   const source = sourceName(from);
   const stem = importedName(source);
   const urls: string[] = [];
@@ -270,7 +274,7 @@ export function openImport(from: DrawingSource, host: Pick<PaletteHost, "onEffec
       const title = candidate.slice(candidate.lastIndexOf("/") + 1, -".svg".length);
       const bytes = new TextEncoder().encode(await textFor(title));
       try {
-        await api.resourceWrite(candidate, bytes, null);
+        await api.resourceWrite(candidate, bytes, null, ...vaultArg(vault));
         return candidate;
       } catch (error) {
         if (!taken(error)) throw error;
@@ -300,7 +304,7 @@ export function openImport(from: DrawingSource, host: Pick<PaletteHost, "onEffec
       finish();
       host.notify(t("draw.import.done", { path }), "info");
       try {
-        await host.onEffect({ kind: "navigate", doc: path });
+        await host.onEffect({ kind: "navigate", doc: path }, ...vaultArg(vault));
       } catch (error) {
         host.notify(errorText(error), "guasto");
       }
@@ -376,7 +380,7 @@ export function openImport(from: DrawingSource, host: Pick<PaletteHost, "onEffec
       .catch(() => {});
     let bytes: Uint8Array;
     try {
-      bytes = await bytesOf(from);
+      bytes = await bytesOf(from, vault);
     } catch (error) {
       if (!closed) refuse(unreadableText(error, true));
       return;
