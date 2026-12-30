@@ -17,7 +17,7 @@ pub(super) const KNOWN: &[&str] = &[
     "health", "instance", "interval", "jobs", "json", "key",
     "kind", "light", "limit", "list", "mode", "model",
     "n", "name", "neighbors", "no-color", "no-input", "no-watcher",
-    "note", "offset", "params", "password-file", "path", "payload",
+    "note", "offset", "over-remote", "params", "password-file", "path", "payload",
     "phrase", "plan", "prepend", "prop", "property", "q",
     "quiet", "r", "read", "recursive", "remove", "reset",
     "resolve", "revision", "select", "session", "set", "site",
