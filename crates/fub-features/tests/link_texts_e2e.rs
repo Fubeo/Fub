@@ -175,9 +175,9 @@ fn two_definitions_that_met_half_way_part_again() {
 fn many_refused_links_do_not_cost_the_square() {
     let links = 400;
     let body: String = (0..links)
-        .map(|i| format!("[z{i}](b.md)\n\n> [r{i}][x\n> y]\n\n"))
+        .map(|i| format!("[z{i}](b.md)\n\n[r{i}][SS]\n\n"))
         .collect();
-    let body = format!("{body}[x y]: img/foto.png\n[z]: img/foto.png\n");
+    let body = format!("{body}[ß]: img/foto.png\n[z]: img/foto.png\n");
     let vault = Vault::with(&[("a.md", &body), ("img/foto.png", "x"), ("b.md", "b")]);
     let mut ws = vault.open();
     let started = Instant::now();

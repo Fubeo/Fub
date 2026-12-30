@@ -263,9 +263,10 @@ impl Definitions {
     }
 
     /// La destinazione della definizione che il link `whole` usa. L'etichetta
-    /// si confronta come fa comrak; dove la sua normalizzazione e questa si
-    /// separano (maiuscole che si sciolgono in due lettere, un'etichetta a capo
-    /// dentro una citazione) decide il bersaglio, se è di una definizione sola.
+    /// si confronta come fa comrak, prima com'è scritta e poi senza i segni di
+    /// citazione che un a capo le lascia dentro; dove la sua normalizzazione e
+    /// questa si separano (maiuscole che si sciolgono in due lettere) decide il
+    /// bersaglio, se è di una definizione sola.
     fn of_link(&self, whole: &str, target: &LinkTarget) -> Option<Span> {
         let leads_there = |site: &DefinitionSite| LinkTarget::classify(&site.url) == *target;
         let by_label = self.by_label.get_or_init(|| {
@@ -275,10 +276,17 @@ impl Definitions {
             }
             first
         });
-        let named = reference_label(whole).and_then(|label| by_label.get(&normalized_label(label)));
-        if let Some(&at) = named {
+        let label = reference_label(whole);
+        if let Some(&at) = label.and_then(|label| by_label.get(&normalized_label(label))) {
             let site = &self.sites[at];
             return leads_there(site).then_some(site.dest);
+        }
+        let unquoted = label
+            .and_then(|label| by_label.get(&normalized_label(&without_quote_marks(label))))
+            .map(|&at| &self.sites[at])
+            .filter(|site| leads_there(site));
+        if let Some(site) = unquoted {
+            return Some(site.dest);
         }
         // Forse è un link inline che non si è saputo leggere. Un riferimento
         // finisce con la parentesi della sua etichetta.
@@ -317,6 +325,16 @@ fn after_last_bracket(text: &str) -> Option<&str> {
         }
     }
     after.map(|at| &text[at..])
+}
+
+/// L'etichetta senza i `>` con cui comincia ogni sua riga dopo la prima: in una
+/// citazione sono del blocco, e il parser non li mette nell'etichetta.
+fn without_quote_marks(label: &str) -> String {
+    let mut lines = label.lines();
+    let first = lines.next().unwrap_or_default().to_string();
+    lines.fold(first, |read, line| {
+        read + "\n" + line.trim_start_matches([' ', '\t', '>'])
+    })
 }
 
 fn normalized_label(label: &str) -> String {
@@ -495,6 +513,44 @@ mod tests {
             expected.sort();
             assert_eq!(found, expected, "{source:?}");
         }
+    }
+
+    /// Con due definizioni verso lo stesso file si riscrive quella che il link
+    /// nomina, anche quando la sua etichetta va a capo dentro una citazione.
+    #[test]
+    fn a_wrapped_label_inside_a_quote_finds_its_own_definition() {
+        let definitions = "\n\n[altra]: Old.md\n[due parole]: Old.md\n";
+        let expected = "\n\n[altra]: Old.md\n[due parole]: N\n";
+        for link in [
+            "[x][due\nparole]",
+            "> [x][due\n> parole]",
+            "> [due\n> parole]",
+            "> [due\n> parole][]",
+            "> [x][due\r\n> parole]",
+            ">[x][due\n>parole]",
+            "> > [x][due\n> > parole]",
+            "> > [x][due\n>> parole]",
+            "> [x][due\nparole]",
+            "> - [x][due\n>   parole]",
+            "- > [x][due\n  > parole]",
+            "> [!note]\n> ![x][due\n> parole]",
+        ] {
+            assert_eq!(
+                each_rewritten(&format!("{link}{definitions}")),
+                [format!("{link}{expected}")],
+                "{link:?}"
+            );
+        }
+    }
+
+    /// Un `>` che è una parola dell'etichetta resta suo, anche a inizio riga.
+    #[test]
+    fn a_literal_greater_than_stays_in_the_label() {
+        let source = "x [y][due\n    > parole]\n\n[due parole]: Old.md\n[due > parole]: Old.md\n";
+        assert_eq!(
+            each_rewritten(source),
+            [source.replace("[due > parole]: Old.md", "[due > parole]: N")]
+        );
     }
 
     /// Il bersaglio si legge come lo legge il parser, con gli escape sciolti:
