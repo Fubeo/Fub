@@ -114,7 +114,7 @@ altro disegno.
 | testo a sé | un testo, a punto o in area se in Excalidraw ha una larghezza fissa |
 | freccia agganciata, dritta, curva o a gomito | un [connettore](drawing-connectors.md) sugli stessi oggetti, col testo come sua etichetta |
 | freccia o linea libera | una linea con le stesse [punte](drawing-tips.md) |
-| tratto a mano libera | un tratto della Penna, con la pressione se il file la ha |
+| tratto a mano libera | un tratto della Penna, con la pressione se il file la ha; uno chiuso e riempito è un gruppo, col riempimento sotto |
 | immagine | un'[immagine](drawing-images.md) |
 | gruppo, cornice | un gruppo, una [tavola](drawing-boards.md) |
 
@@ -127,7 +127,7 @@ il carattere a larghezza fissa.
 | In draw.io | Nel disegno |
 | --- | --- |
 | pagine | [tavole](drawing-boards.md), l'una accanto all'altra; una pagina sola resta il foglio |
-| livelli | [livelli](drawing-layers.md) |
+| livelli | [livelli](drawing-layers.md); quelli uguali di più pagine sono uno solo, uno nascosto resta nascosto |
 | forme e archi fuori da un livello | un livello senza nome, nello stesso ordine di disegno |
 | rettangolo, ellisse, rombo, forme dei diagrammi di flusso | la stessa forma, dalla raccolta quando c'è |
 | triangolo, esagono, parallelogramma e le altre forme fatte di lati | un contorno uguale |
@@ -151,6 +151,8 @@ Il rapporto della finestra lo dice prima di scrivere, una frase per genere:
   legge restano fuori;
 - un oggetto senza posizione nel file, come una forma senza riquadro o una
   linea senza due capi, resta fuori; ciò che una forma così contiene entra;
+- un oggetto di draw.io nascosto da solo, o dentro un contenitore ripiegato,
+  resta fuori;
 - un collegamento su un oggetto o in un testo si perde: l'oggetto o il testo
   resta;
 - un pezzo dell'aspetto di un testo che il disegno non ha (un'immagine nel

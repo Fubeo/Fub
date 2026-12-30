@@ -285,6 +285,8 @@ export type NoteKind =
   | "shadow"
   /// Un segnaposto di draw.io (`%nome%`) lasciato com'è.
   | "placeholder"
+  /// Un oggetto nascosto da solo, o dentro un contenitore ripiegato.
+  | "hidden"
   /// Un oggetto senza posizione nel file: una forma senza riquadro, un arco
   /// senza due capi.
   | "placeless";

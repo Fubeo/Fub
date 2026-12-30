@@ -57,6 +57,28 @@ const byKey = (diagram: Diagram, key: string): Node => {
 };
 
 describe("la scena", () => {
+  it("tiene il testo di un contenitore che non entra o non lo porta", () => {
+    const diagram = read([element("rectangle", "r", { width: null }), text("t", "Uno", { containerId: "r" }), element("line", "l", { points: [[0, 0], [9, 9]] }), text("u", "Due", { containerId: "l" })]);
+    expect(top(diagram).map((node) => [node.key, node.type])).toEqual([["t", "text"], ["l", "path"], ["u", "text"]]);
+  });
+
+  it("tiene il riempimento di un tratto a mano libera chiuso", () => {
+    const loop = { points: [[0, 0], [40, 0], [40, 40], [0, 3]], backgroundColor: "#ffc9c9" };
+    const diagram = read([element("freedraw", "f", loop), element("freedraw", "aperto", { ...loop, points: [[0, 0], [40, 0], [40, 40]] }), element("freedraw", "vuoto", { ...loop, backgroundColor: "transparent" }), element("freedraw", "manca", { points: [] })]);
+    expect(top(diagram).map((node) => [node.key, node.type])).toEqual([["f", "group"], ["aperto", "ink"], ["vuoto", "ink"]]);
+    expect((byKey(diagram, "f") as GroupNode).children).toMatchObject([
+      { type: "path", closed: true, look: { stroke: null, fill: { kind: "color", color: "#ffc9c9" } } },
+      { type: "ink" },
+    ]);
+    expect(diagram.notes).toEqual([{ kind: "placeless", count: 1, sample: "" }]);
+  });
+
+  it("dice gli oggetti senza posizione, e gli altri entrano", () => {
+    const diagram = read([element("rectangle", "r"), element("rectangle", "senza", { width: null }), arrow("punto", [0, 0], [[0, 0]]), element("line", "vuota", { points: undefined })]);
+    expect(top(diagram).map((node) => node.key)).toEqual(["r"]);
+    expect(diagram.notes).toEqual([{ kind: "placeless", count: 3, sample: "" }]);
+  });
+
   it("dice perché un file non è di Excalidraw", () => {
     for (const bad of ["ciao", "null", "[1]", '{"type":"altro","elements":[]}', '{"type":"excalidraw","elements":{}}']) expect(() => readExcalidraw(bad), bad).toThrow(NotExcalidraw);
   });

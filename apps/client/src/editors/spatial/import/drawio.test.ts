@@ -178,6 +178,32 @@ describe("il file", () => {
     expect(find(diagram, "1:b").type).toBe("shape");
   });
 
+  it("unisce i livelli uguali di più pagine, e non quelli nascosti con quelli che si vedono", () => {
+    const page = (name: string, id: string, layers: string): string =>
+      `<diagram name="${name}" id="${name}"><mxGraphModel><root><mxCell id="0"/>${layers}${vertex(id, "", [0, 0, 40, 40], "", "2")}${vertex(`${id}2`, "", [50, 0, 40, 40], "", "1")}</root></mxGraphModel></diagram>`;
+    const layer = (id: string, name: string, visible = true): string => `<mxCell id="${id}" value="${name}" parent="0"${visible ? "" : ' visible="0"'}/>`;
+    const diagram = readDrawio(
+      `<mxfile>${page("Uno", "a", layer("1", "Base") + layer("2", "Note", false))}${page("Due", "b", layer("1", "Base") + layer("2", "Note"))}${page("Tre", "c", layer("2", "Note") + layer("1", "Base"))}</mxfile>`,
+    );
+    const found = diagram.layers.map(({ name, hidden, nodes }) => [name, hidden, nodes.map((node) => node.key)]);
+    expect(found).toEqual([
+      ["Base", false, ["0:a2", "1:b2"]],
+      ["Note", false, ["1:b", "2:c"]],
+      ["Base", false, ["2:c2"]],
+      ["Note", true, ["0:a"]],
+    ]);
+  });
+
+  it("dice quanti oggetti nascosti, o dentro un contenitore ripiegato, restano fuori", () => {
+    const hidden = vertex("x", "", [20, 0, 10, 10]).replace('vertex="1"', 'vertex="1" visible="0"');
+    const folded = vertex("s", "swimlane;", [0, 50, 90, 90], "Corsia").replace('vertex="1"', 'vertex="1" collapsed="1"');
+    const diagram = readDrawio(
+      model(`${vertex("a", "", [0, 0, 10, 10])}${hidden}${vertex("y", "", [1, 1, 5, 5], "", "x")}${folded}${vertex("d", "", [5, 30, 10, 10], "", "s")}`),
+    );
+    expect(diagram.notes).toEqual([{ kind: "hidden", count: 3, sample: "" }]);
+    expect(JSON.stringify(diagram.layers)).not.toContain('"key":"d"');
+  });
+
   it("non aggiunge un livello vuoto per le forme nascoste sotto la radice", () => {
     const hidden = vertex("x", "", [20, 0, 10, 10], "", "0").replace('vertex="1"', 'vertex="1" visible="0"');
     const diagram = readDrawio(
