@@ -17,12 +17,12 @@ import { readStatus } from "../core/read-status";
 import {
   BASE_FORMAT, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
   addBaseView, baseRowsToCsv, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
-  fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView,
-  planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
+  fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView, planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
 import { mountBaseToolbar, statusText } from "./toolbar";
+import { typedValue } from "./typed-value";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
 import { refocus, tableFocusOf, type TableFocus } from "./cell-focus";
@@ -32,7 +32,7 @@ import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, c
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { addDays, BASE_DOC_MIME, calendarState, goToDay, keepCalendarFocus, localDay, MARKDOWN_NOTE, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
+import { addDays, backToDay, BASE_DOC_MIME, calendarState, keepCalendarFocus, localDay, MARKDOWN_NOTE, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, isDay, viewKeyPicker } from "./view-keys";
 import { dateMoves } from "./date-moves";
 import { keepTimelineFocus, renderTimeline, timelineState, unitStart, type TimelineState } from "./timeline";
@@ -669,7 +669,7 @@ export function mountBaseSurface(
     if (!draft || draft.state !== "writing") return null;
     delete draft.again;
     const { doc, column, text, expected } = draft;
-    const value = text === "" ? null : JSON.stringify(text);
+    const value = text === "" ? null : JSON.stringify(typedValue(text, expected, column, rows, propertyTypes));
     const current = rows.find((each) => each.doc === doc);
     if (!closing && (!current || !sameExpected(expectedProperty(current, column), expected))) {
       draft.state = "conflict";
@@ -1794,7 +1794,7 @@ export function mountBaseSurface(
     const writable = !readOnly && !readOnlyColumn(key);
     /// Sposta una scheda in una corsia: la nota prende il valore, e un avviso lo dice.
     const move = (row: BaseRow, name: string) => {
-      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, written(name)), row.doc, property ?? key, laneLabel(name, checkbox));
+      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, written(name, row)), row.doc, property ?? key, laneLabel(name, checkbox));
     };
     /// Falso se le corsie aggiunte sono già troppe: niente è cambiato.
     const remember = (name: string, instead?: string): boolean => {
@@ -1980,7 +1980,7 @@ export function mountBaseSurface(
     started: () => { notice = null; draw(); },
     unwritten: (message, day) => unwritten(message, () => {
       notice = message;
-      if (calendar && day) goToDay(calendar, day);
+      if (calendar && day) backToDay(calendar, day);
     }),
     finished: async () => { if (!destroyed) await reload(false); },
   });
