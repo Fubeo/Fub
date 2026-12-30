@@ -46,6 +46,8 @@ ha restituito al sistema. I giri dicono se cresce: `R1.giri.primo.MiB` e
 stimatore di Theil e Sen), in MiB per giro; gli stessi valori ci sono per
 ogni gruppo. Una pendenza vicina a zero è memoria
 che torna o si riusa; una pendenza positiva è memoria che ogni giro lascia.
+`R1.giri.pendenza.senzaGradini.MiB` è la stessa pendenza senza le due salite
+più alte, oltre 40 MiB fra un giro e il successivo: ciò che cresce a ogni giro.
 Per ogni gruppo c'è anche la pendenza della sola memoria anonima
 (`R1.giri.app.anon.pendenza.MiB`: heap, JIT) e della sola memoria condivisa
 (`R1.giri.app.shmem.pendenza.MiB`: i buffer che WebKitGTK passa fra i
@@ -125,10 +127,16 @@ prima lettura a 10 s differiva da quella della più bassa del minuto di meno
 di mezzo MiB per giro, e quella dei primi quindici giri è andata da 3,8 a
 9,5 MiB per giro (trenta giri: da 3,4 a 11,0). Quindici giri con la quiete
 che finisce quando la memoria è ferma lasciano alla soglia lo stesso margine.
-La pendenza di Theil e Sen di una serie più k MiB per giro è quella della
-serie più k: con la soglia di 20 la CI scopre ogni perdita sopra 10,5 MiB
-per giro anche nella corsa peggiore vista, e `memory.test.mjs` lo prova su
-quella corsa.
+In 89 corse del runner del 29 e 30 dicembre 2026 la WebView è salita al più
+due volte per corsa di un gradino di 41–110 MiB, a un giro qualsiasi: quando
+cade a metà corsa la pendenza arriva a 19,6 MiB per giro senza che i giri
+lascino di più (#577), e scartare i primi giri non basta. Senza i due gradini
+più alti la pendenza va da 0,8 a 10,2. La CI guarda tutte e due: 15 MiB per
+giro senza gradini e 30 con i gradini, la seconda rete per una perdita che
+cresce a scatti. Su quelle corse, con una perdita aggiunta di 16 MiB per giro
+la prima soglia diventa rossa in 88 corse su 89, con 20 in tutte. Una perdita
+rada a scatti (64 MiB ogni cinque giri) in quindici giri somiglia
+all'assestamento e può passare: la cerca il giro lungo della notte.
 La tolleranza, fissata in K0, sta in `budgets.json`: come obiettivo (il
 cancello di K3) residuo entro 50 MiB e pendenza entro 1 MiB per giro, sul
 runner una volta e mezza il peggiore visto.
