@@ -358,6 +358,42 @@ describe("i limiti e la chiusura", () => {
   });
 });
 
+describe("un numero che segue una casella", () => {
+  const MISURA: ModuloFinestra = {
+    campi: [
+      { nome: "width", tipo: "numero", min: 0.001 },
+      { nome: "height", tipo: "numero", min: 0.001 },
+      { nome: "proportional", tipo: "sino" },
+    ],
+  };
+
+  it("con «Proporzionale» l'altezza è spenta e non si manda; senza, torna", async () => {
+    void apriFinestra(MISURA, Promise.resolve(), esegui, opzioni({ id: "addon.arrange.size", iniziali: { width: 100, height: 50, proportional: false } }));
+    await settle();
+    const height = numberInputs()[1]!;
+    const casella = dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(height.disabled).toBe(false);
+
+    // Un'altezza sbagliata non ferma OK quando segue la larghezza.
+    typeAndCommit(height, "0");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(action("ok").disabled).toBe(true);
+    casella.click();
+    expect(height.disabled).toBe(true);
+    expect(action("ok").disabled).toBe(false);
+    await vi.advanceTimersByTimeAsync(INTERVALLO_ANTEPRIMA_MS);
+    expect(chiamate[chiamate.length - 1]!.valori).toEqual({ width: 100, proportional: true });
+
+    casella.click();
+    expect(height.disabled).toBe(false);
+    expect(action("ok").disabled).toBe(true);
+    casella.click();
+    action("ok").click();
+    await settle();
+    expect(commits().map((call) => call.valori)).toEqual([{ width: 100, proportional: true }]);
+  });
+});
+
 describe("il campo colore", () => {
   const COLORE: ModuloFinestra = { campi: [{ nome: "color", tipo: "colore" }] };
 

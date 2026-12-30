@@ -207,7 +207,7 @@ della colonna e il più alto della riga. Scambia oggetti vuole esattamente due
 oggetti; Sostituisci con l'oggetto superiore, Raggruppa oggetti sovrapposti e
 Ordina oggetti ne vogliono almeno due; le altre bastano a una selezione. Imposta
 dimensione di ciascuno e Opacità casuale aprono una finestra: larghezza e altezza
-(con «Proporzionale» l'altezza segue), oppure minimo, massimo e seme. Lo stesso
+(con «Proporzionale» l'altezza segue e il suo campo è spento), oppure minimo, massimo e seme. Lo stesso
 seme, sugli stessi oggetti nello stesso ordine, dà la stessa scelta. Con un
 oggetto bloccato o con un inchiostro di Fub il comando non parte, e la voce dice
 perché; se non cambia niente, non parte.
@@ -215,7 +215,7 @@ perché; se non cambia niente, non parte.
 Trasforma singolarmente (Oggetto › Trasforma) sposta, scala e ruota
 ogni oggetto della selezione attorno al proprio centro, con la sua finestra e
 l'anteprima: la scala orizzontale e verticale da 0,01 % a 10000 %, lo spostamento
-in pt e l'angolo in gradi. Un valore fuori dai limiti è in errore accanto al
+in pixel e l'angolo in gradi. Un valore fuori dai limiti è in errore accanto al
 campo, e la scala a zero è rifiutata.
 
 ## Che cosa si scrive
