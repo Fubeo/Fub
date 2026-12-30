@@ -37,7 +37,7 @@ use crate::source_lines::{
 
 use fub_abi::command::{AppliedPlan, Choice, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
-use fub_abi::model::{canonical_anchor, heading_slug, Heading, LinkTarget, ListItem};
+use fub_abi::model::{canonical_anchor, custom_kind, heading_slug, Heading, LinkTarget, ListItem};
 use fub_abi::traits::{Page, ResolvedRef};
 
 /// Il blocco non lascia niente al suo posto.
@@ -486,6 +486,70 @@ fn moved_body(text: &str, code: bool) -> String {
         .join("\n")
 }
 
+/// Quello che sta prima di `at` in `target` finisce con un elenco, anche di
+/// definizioni, o con una nota a piè di pagina: un testo rientrato messo lì
+/// sotto, anche dopo una riga vuota, ne farebbe parte. `leaving` è il tratto
+/// che se ne va dalla stessa nota, che non conta.
+fn below_a_list(target: &Read, at: usize, leaving: Option<(usize, usize)>) -> bool {
+    target
+        .model
+        .body
+        .iter()
+        .filter(|block| {
+            let start = block.span().start;
+            start < at && !leaving.is_some_and(|(from, to)| (from..to).contains(&start))
+        })
+        .max_by_key(|block| block.span().start)
+        .is_some_and(|block| match block {
+            Block::List { .. } => true,
+            Block::Custom {
+                custom_kind: kind, ..
+            } => kind == custom_kind::FOOTNOTE_DEFINITION || kind == custom_kind::DEFINITION_LIST,
+            _ => false,
+        })
+}
+
+/// Il codice rientrato con cui comincia `body` (il testo che stava da `start`
+/// in `from`), scritto fra due recinti: resta un codice dovunque arrivi, e le
+/// sue righe non cambiano.
+fn code_in_a_fence(from: &Read, start: usize, body: &str) -> String {
+    let written = from
+        .model
+        .body
+        .iter()
+        .find(|block| code_indent(&from.source, block) == Some(start))
+        .and_then(|block| block_lines(&from.source, block.span()))
+        .map_or(0, |(start, end)| from.source[start..end].lines().count());
+    let lines: Vec<&str> = body.split('\n').collect();
+    let (code, rest) = lines.split_at(written.min(lines.len()));
+    let code: Vec<&str> = code.iter().map(|line| without_code_indent(line)).collect();
+    let longest = code
+        .iter()
+        .flat_map(|line| line.split(|c| c != '`'))
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let fence = "`".repeat((longest + 1).max(3));
+    let mut out = format!("{fence}\n{}\n{fence}", code.join("\n"));
+    for line in rest {
+        out.push('\n');
+        out.push_str(line);
+    }
+    out
+}
+
+/// `line` senza le quattro colonne che fanno il codice: quattro spazi, o meno
+/// e poi un tab, che arriva alla quarta.
+fn without_code_indent(line: &str) -> &str {
+    let spaces = line.bytes().take(4).take_while(|b| *b == b' ').count();
+    let rest = &line[spaces..];
+    if spaces < 4 {
+        rest.strip_prefix('\t').unwrap_or(rest)
+    } else {
+        rest
+    }
+}
+
 /// Il segno di voce in testa alla prima riga (`- `, `  1. `), senza la
 /// casella: ciò che si tiene davanti al link lasciato al posto di una voce,
 /// perché l'elenco resti un elenco.
@@ -895,7 +959,11 @@ fn plan_move(
         &reference(host, &request.doc)?,
         &target_reference,
     )?;
-    let mut body = moved_body(&carried, starts_with_code(&from, start));
+    let code = starts_with_code(&from, start);
+    let mut body = moved_body(&carried, code);
+    if code && below_a_list(&to, at, None) {
+        body = code_in_a_fence(&from, start, &body);
+    }
     // Il link e la trasclusione nominano il blocco col suo id, se ne ha uno;
     // la trasclusione glielo dà se non ce l'ha.
     let own_id = (touched.count == 1).then_some(touched.own_id).flatten();
@@ -1049,7 +1117,11 @@ fn plan_within(
     if at >= start && at <= cut_to {
         return Err(PluginError::BadArgs(Text::key(E_BLOCK_THERE)));
     }
-    let body = moved_body(&source[start..end], starts_with_code(&from, start));
+    let code = starts_with_code(&from, start);
+    let mut body = moved_body(&source[start..end], code);
+    if code && below_a_list(&from, at, Some((start, end))) {
+        body = code_in_a_fence(&from, start, &body);
+    }
     // Si toglie prima, poi si inserisce sul testo senza il blocco: le righe
     // vuote attorno al punto d'arrivo si contano su ciò che resterà.
     let mut without = String::with_capacity(source.len());
