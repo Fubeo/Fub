@@ -333,6 +333,9 @@ export function installWorkspace(ctx: EditorContext): void {
             ctx.syncRail(ctx.editable());
             ctx.syncInsert();
             ctx.sincronizzaFila();
+            // I tasti che i pulsanti mostrano sono quelli che valgono adesso.
+            ctx.syncKeyNames();
+            ctx.syncArrange();
             // L'indice o il motore che arrivano (o si spengono) cambiano le
             // lettere e la ricerca dell'invito del foglio vuoto.
             ridisegnaInvito(ctx);

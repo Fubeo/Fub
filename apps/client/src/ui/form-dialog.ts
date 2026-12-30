@@ -181,18 +181,20 @@ function colorPicker(input: HTMLInputElement, value: string): HTMLInputElement {
 
 /// Un gruppo dell'elenco dei tasti: il titolo, e per ogni riga i tasti, nella
 /// forma delle scorciatoie della shell (`Mod-z`, `Shift-ArrowLeft`), e che
-/// cosa fanno. Più tasti per la stessa cosa si separano con uno spazio.
+/// cosa fanno. Più tasti per la stessa cosa si separano con uno spazio; un
+/// elenco porta i tasti già scritti come si leggono.
 export interface KeyGroup {
   readonly title: string;
-  readonly rows: readonly (readonly [keys: string, action: string])[];
+  readonly rows: readonly (readonly [keys: string | readonly string[], action: string])[];
 }
 
 /// I tasti come si premono su questa piattaforma: `Mod-z` diventa `Ctrl+Z`, o
 /// `⌘Z` su macOS; un tasto da solo ha il suo nome, `Escape` è `Esc`.
-function keysOf(binding: string): HTMLElement[] {
-  return binding.split(" ").map((one) => {
+function keysOf(binding: string | readonly string[]): HTMLElement[] {
+  const written = typeof binding !== "string";
+  return (written ? binding : binding.split(" ")).map((one) => {
     const kbd = document.createElement("kbd");
-    kbd.textContent = modifierName(one) ?? (parseChords(one) === null ? keyName(one) : displayBinding(one));
+    kbd.textContent = written ? one : modifierName(one) ?? (parseChords(one) === null ? keyName(one) : displayBinding(one));
     return kbd;
   });
 }
@@ -235,6 +237,8 @@ export interface KeysExtras {
   /// Il nome del campo di ricerca, e la frase quando niente corrisponde.
   readonly search?: { readonly label: string; readonly empty: string };
   readonly changed?: KeyGroup;
+  /// Una frase sopra l'elenco: da dove vengono questi tasti.
+  readonly note?: string;
 }
 
 /// Le parole di una ricerca, in minuscolo e senza accenti.
@@ -301,6 +305,12 @@ export function showKeys(title: string, groups: readonly KeyGroup[], more?: More
     close.addEventListener("click", settle);
     row.append(close);
     const top: HTMLElement[] = [];
+    if (extras.note !== undefined) {
+      const source = document.createElement("p");
+      source.className = "keys-note";
+      source.textContent = extras.note;
+      top.push(source);
+    }
     if (extras.changed !== undefined) {
       const changed = document.createElement("details");
       changed.className = "keys-changed";

@@ -309,14 +309,14 @@ export async function openMenuOggetto(page) {
 
 /// Il secondo piano di un gruppo del menu ≡ del Completo (Piano 8 T12), come nel simulatore.
 /// Il menu si costruisce quando si apre: prima che il motore sia pronto la nota in fondo
-/// porta il tasto della ricerca, che col motore è un altro comando (`commands.ts`), e il
-/// menu aperto troppo presto si chiude e si riapre.
+/// porta Ctrl+/, il tasto della ricerca di Fub; col motore porta Ctrl+Maiusc+/
+/// (`commands.ts`). Il menu aperto troppo presto si chiude e si riapre.
 export async function apriGruppoDelMenu(page, gruppo) {
   for (let prova = 0; ; prova += 1) {
     await page.click('.draw-header button[aria-label="Disegno"]');
     await page.waitForSelector(`.draw-menu-foglio [data-gruppo]:has-text('${gruppo}')`);
-    if ((await page.locator(".draw-menu-foglio .menu-note kbd").count()) === 0) break;
-    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca");
+    if ((await page.locator(".draw-menu-foglio .menu-note kbd").filter({ hasNotText: /^Ctrl[ +]\/$/ }).count()) > 0) break;
+    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca di Fub");
     await page.keyboard.press("Escape");
     await page.waitForSelector(".draw-menu-foglio", { state: "hidden", timeout: 2000 }).catch(() => undefined);
     await page.waitForTimeout(500);

@@ -7,6 +7,7 @@
 
 import { CAMBIA_UNITA, cambiaUnita } from "./unita";
 import { displayBinding } from "../../../../../ui/commands";
+import { suggerimento, tastoCheVale } from "../tasto-che-vale";
 import type { MenuItem } from "../../../../../ui/menu";
 import { t } from "../../../strings";
 import { toolsOf, toolSpec, type ToolId } from "../../registry";
@@ -155,10 +156,11 @@ const menuAperti = new WeakMap<EditorContext, { handle: DrawMenuHandle; ancora: 
 function mostraMenu(ctx: EditorContext, ancora: HTMLButtonElement, voci: readonly MenuItem[]): void {
   const motore = ctx.completoMotore?.() ?? null;
   const conMotore = motore?.conMotore?.() === true;
-  // Col motore Ctrl+/ è un comando di VectorCraft, e la ricerca non ha tasto (`drawMenuItems`).
-  const note = conMotore
-    ? { text: t("draw.cornice.menu.note.full_bare"), key: null }
-    : { text: t("draw.cornice.menu.note.simple"), key: displayBinding("Mod-/") };
+  // Col motore Ctrl+/ è un comando di VectorCraft: la ricerca si apre con Ctrl+Maiusc+/.
+  const note = {
+    text: t(conMotore ? "draw.cornice.menu.note.full" : "draw.cornice.menu.note.simple"),
+    key: tastoCheVale(ctx, "Mod-/")?.scritta ?? null,
+  };
   const stato = { handle: null as unknown as DrawMenuHandle, ancora, chiusoAlle: Number.NEGATIVE_INFINITY };
   if (!premutoAlle.has(ancora)) {
     premutoAlle.set(ancora, Number.NEGATIVE_INFINITY);
@@ -225,15 +227,15 @@ export function installCommands(ctx: EditorContext): void {
       label: t(spec.label),
       path: tools,
       icon: ctx.toolIcon(spec.id),
-      hint: displayBinding(toolSpec(spec.id).shortcut),
+      ...suggerimento(ctx, toolSpec(spec.id).shortcut),
       context: "tool",
       disabled: !ctx.editable() && spec.id !== "select" && spec.id !== "hand" && spec.id !== "zoom",
       description: t(spec.description),
       run: () => ctx.setTool(spec.id),
     }));
     found.push(
-      { id: "draw.undo", label: t("draw.undo"), path: menu, icon: "draw-undo", hint: displayBinding("Mod-z"), context: "always", disabled: !ctx.editable() || !ctx.undoable(), run: () => ctx.undo() },
-      { id: "draw.redo", label: t("draw.redo"), path: menu, icon: "draw-redo", hint: displayBinding("Mod-Shift-z"), context: "always", disabled: !ctx.editable() || !ctx.redoable(), run: () => ctx.redo() },
+      { id: "draw.undo", label: t("draw.undo"), path: menu, icon: "draw-undo", ...suggerimento(ctx, "Mod-z"), context: "always", disabled: !ctx.editable() || !ctx.undoable(), run: () => ctx.undo() },
+      { id: "draw.redo", label: t("draw.redo"), path: menu, icon: "draw-redo", ...suggerimento(ctx, "Mod-Shift-z"), context: "always", disabled: !ctx.editable() || !ctx.redoable(), run: () => ctx.redo() },
     );
     // Il menu radiale da tastiera: in mezzo alla vista.
     if (ctx.radialHere()) {
@@ -262,7 +264,7 @@ export function installCommands(ctx: EditorContext): void {
           label: command.label(),
           path: bar,
           icon: command.icon,
-          ...(command.binding === null ? {} : { hint: displayBinding(command.binding) }),
+          ...(command.binding === null ? {} : suggerimento(ctx, command.binding, command.engine)),
           context: "selection",
           disabled: command.control.disabled,
           run: command.run,
