@@ -104,13 +104,13 @@ const PROBLEMI: Readonly<Record<string, DrawKey>> = {
   relative: "draw.properties.problem.relative",
 };
 
-/// Gli angoli del rettangolo nell'ordine dei suoi campi, coi loro nomi.
 /// Quanti lati può avere un poligono: oltre, il motore si ferma qui senza dirlo.
 const LATI_MASSIMI = 1000;
 /// La lunghezza più grande, nella scena, che i campi del poligono mandano: sotto il limite del motore
 /// (`MAX_COORD`) anche quando la radice del disegno ha una scala.
 const LUNGHEZZA_MASSIMA = 100_000;
 
+/// Gli angoli del rettangolo nell'ordine dei suoi campi, coi loro nomi.
 const ANGOLI_RETTANGOLO: readonly [number, DrawKey][] = [
   [0, "draw.forma.alto.sinistra"],
   [1, "draw.forma.alto.destra"],
