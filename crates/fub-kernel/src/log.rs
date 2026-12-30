@@ -345,6 +345,10 @@ fn tighten(_: &std::fs::File) -> std::io::Result<()> {
 /// volume dei ventisei punti, poco abbastanza da poter essere allegato.
 pub const ROTATE_AT: u64 = 10 * 1024 * 1024;
 
+/// Quanto si scrive ancora nel file che c'è prima di riprovare una rotazione
+/// fallita.
+const ROTATE_RETRY: u64 = 1024 * 1024;
+
 #[derive(Debug)]
 struct Open {
     file: std::fs::File,
@@ -538,12 +542,11 @@ impl Sink for FileSink {
         if open.written >= ROTATE_AT {
             match self.rotate() {
                 Ok(fresh) => *state = Some(fresh),
-                // Il file non si riapre: si smette di scrivere, in silenzio.
-                // Non c'è un canale in cui dirlo che non sia questo.
-                Err(_) => {
-                    *state = None;
-                    return;
-                }
+                // Un guasto può durare un istante, e un canale chiuso qui non
+                // si riaprirebbe più: si tiene il descrittore che c'è e si
+                // riprova fra un po'. Se il file si è già spostato, la riga
+                // dopo lo riapre da sé (vedi [`is_still_it`]).
+                Err(_) => open.written = ROTATE_AT - ROTATE_RETRY,
             }
         }
         write_line(state.as_mut(), line);
@@ -914,6 +917,40 @@ mod tests {
             "il file nuovo è nuovo: {}",
             current.len()
         );
+    }
+
+    /// Una rotazione che non riesce non spegne il log: le righe restano nel
+    /// file che c'è, e la rotazione si fa quando si può.
+    #[test]
+    fn a_failed_rotation_does_not_silence_the_log() {
+        let (_tmp, dir) = tempdir();
+        let path = dir.join("fub.log");
+        let sink = FileSink::open(&path).expect("il file si apre");
+        // Una cartella piena al posto di `.1`: niente ci si può spostare sopra.
+        let backup = Utf8PathBuf::from(format!("{path}.1"));
+        std::fs::create_dir(&backup).unwrap();
+        std::fs::write(backup.join("x"), "x").unwrap();
+
+        let long = "x".repeat(1024 * 1024);
+        for _ in 0..=ROTATE_AT / long.len() as u64 {
+            sink.write_line(&long);
+        }
+        sink.write_line("dopo il rifiuto");
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("dopo il rifiuto"));
+
+        std::fs::remove_dir_all(&backup).unwrap();
+        for _ in 0..2 {
+            sink.write_line(&long);
+        }
+        sink.write_line("dopo la rotazione");
+        assert!(std::fs::read_to_string(&backup)
+            .unwrap()
+            .contains("dopo il rifiuto"));
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("dopo la rotazione"));
     }
 
     /// **Un file di log tolto da sotto torna ad avere un file**, invece di

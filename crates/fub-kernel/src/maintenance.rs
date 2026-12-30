@@ -282,8 +282,8 @@ pub fn catalog() -> Vec<fub_abi::text::StringCatalog> {
             .with(
                 T_REPAIRED_PARZIALE,
                 "Raccolti {collected} spazi orfani. Restano fuori: {lost} righe del \
-                 registro illeggibili, {unread} drafts che non si sono lette, {orphans} \
-                 drafts senza la loro note — quelle sono l'unica copia di quel testo e \
+                 registro illeggibili, {unread} bozze che non si sono lette, {orphans} \
+                 bozze senza la loro nota — quelle sono l'unica copia di quel testo e \
                  non si buttano da sole.",
             )
             .with(T_CLEAR_JOURNAL_TITLE, "Svuota il registro delle modifiche")

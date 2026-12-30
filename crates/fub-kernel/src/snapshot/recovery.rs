@@ -103,12 +103,34 @@ fn list_records(parent: &Utf8Path, root_name: &str) -> Result<Vec<Utf8PathBuf>, 
             item.map_err(|source| io_error("read snapshot recovery record", parent, source))?;
         let name = item.file_name();
         let Some(name) = name.to_str() else { continue };
-        if name.starts_with(&prefix) && name.ends_with(RECORD_SUFFIX) {
+        let id = name
+            .strip_prefix(&prefix)
+            .and_then(|rest| rest.strip_suffix(RECORD_SUFFIX));
+        if id.is_some_and(|id| !of_a_longer_root(id)) {
             records.push(parent.join(name));
         }
     }
     records.sort();
     Ok(records)
+}
+
+/// Il record è di un vault accanto il cui nome comincia come questo?
+///
+/// `.fub-snapshot-a-b-<id>.record` comincia anche col prefisso di `a`: ciò che
+/// resta è allora `b-<id>`, cioè un id intero (le tre parti di
+/// [`super::disk::transaction_id`]) con altro davanti. Quel record lo recupera
+/// l'apertura di `a-b`, e qui non deve né leggersi né fermare niente.
+fn of_a_longer_root(id: &str) -> bool {
+    let mut parts = id.rsplitn(4, '-');
+    let hex = |part: Option<&str>| {
+        part.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    let sequence = hex(parts.next());
+    let process = parts
+        .next()
+        .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    let time = hex(parts.next());
+    sequence && process && time && parts.next().is_some()
 }
 
 pub(super) fn recover_locked(root: &Utf8Path) -> Result<SnapshotRecoveryReport, SnapshotError> {

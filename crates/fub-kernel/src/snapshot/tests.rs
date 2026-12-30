@@ -370,6 +370,37 @@ fn recovery_handles_root_absence_and_unknown_records_idempotently() {
     assert!(foreign.exists());
 }
 
+/// Il ripristino interrotto di «vault-b», accanto, non è affare di «vault»:
+/// nemmeno se il suo record non si legge.
+#[test]
+fn the_record_of_a_neighbour_with_a_longer_name_does_not_block() {
+    let (_dir, root) = root();
+    assert_eq!(root.file_name(), Some("vault"));
+    fs::write(root.join("note.md"), b"stable").expect("note");
+    let parent = root.parent().expect("parent");
+    let id = super::disk::transaction_id();
+    let neighbour = parent.join(format!(".fub-snapshot-vault-b-{id}.record"));
+    fs::write(&neighbour, b"non json").expect("neighbour record");
+    assert_eq!(
+        SnapshotApplier::recover(&root)
+            .expect("recovery of the shorter name")
+            .recovered,
+        0
+    );
+    assert!(neighbour.exists());
+
+    // Lo stesso record col nome giusto invece si guarda, e ferma.
+    fs::write(
+        parent.join(format!(".fub-snapshot-vault-{id}.record")),
+        b"non json",
+    )
+    .expect("own record");
+    assert!(matches!(
+        SnapshotApplier::recover(&root),
+        Err(SnapshotError::MalformedRecovery { .. })
+    ));
+}
+
 #[test]
 fn stale_base_and_fault_before_commit_leave_old_bytes_untouched() {
     let (_dir, root) = root();
