@@ -333,3 +333,16 @@ describe("un connettore spostato con un gesto", () => {
     expect(detto()).not.toContain("staccat");
   });
 });
+
+describe("l'unità del documento cambiata con una misura sul foglio", () => {
+  it("i segni del motore si rifanno nell'unità nuova, e solo allora", () => {
+    const ctx = contesto();
+    const rifatti = vi.fn();
+    ctx.motoreVista = rifatti;
+    expect(ctx.changeField("unit", "mm")).toBeNull();
+    expect(ctx.docUnit()).toBe("mm");
+    expect(rifatti).toHaveBeenCalledTimes(1);
+    ctx.refresh();
+    expect(rifatti).toHaveBeenCalledTimes(1);
+  });
+});

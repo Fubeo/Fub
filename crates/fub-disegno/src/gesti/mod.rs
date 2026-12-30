@@ -22,6 +22,7 @@
 
 /// Disegnare le forme.
 pub mod forme;
+mod misure;
 /// I punti scelti dagli strumenti del motore fra un gesto e il successivo.
 pub mod scelti;
 /// Selezionare, spostare, ridimensionare e ruotare.

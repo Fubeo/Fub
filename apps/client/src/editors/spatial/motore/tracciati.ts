@@ -15,8 +15,11 @@
 //   forma dello strato dell'anteprima, colorata coi token del tema.
 
 import type { DrawingOverlay, DrawingPoint } from "../../../host/contract";
+import { resolvedLanguage } from "../../../i18n/strings";
+import type { LengthUnit } from "../scene/rulers";
 import type { Elem } from "../scene/serialize";
 import { t, type DrawKey } from "../strings";
+import { toUnit } from "../tools/rulers";
 
 /// I ventuno strumenti di «disegnare» della famiglia `tracciati`, con l'id
 /// del motore.
@@ -99,9 +102,55 @@ const MISURE: Readonly<Record<string, DrawKey>> = {
   R2: "draw.engine.measure.R2",
   dX: "draw.engine.measure.dX",
   dY: "draw.engine.measure.dY",
+  dZ: "draw.engine.measure.dZ",
+  Length: "draw.engine.measure.Length",
+  Segment: "draw.engine.measure.Segment",
+  Path: "draw.engine.measure.Path",
+  Area: "draw.engine.measure.Area",
+  Tangent: "draw.engine.measure.Tangent",
+  In: "draw.engine.measure.In",
+  Out: "draw.engine.measure.Out",
 };
 
+/// Le righe di «Misura e ispeziona» (`measure_inspect.rs`) che non sono un nome e un numero.
+const RIGHE: readonly (readonly [RegExp, (parti: RegExpExecArray) => string])[] = [
+  [/^(Closed|Open) path · (\d+) anchors$/, (p) => t(p[1] === "Closed" ? "draw.engine.inspect.closed" : "draw.engine.inspect.open", { n: p[2]! })],
+  [/^Radius: straight$/, () => t("draw.engine.inspect.straight")],
+  [
+    /^Anchor (\d+) \((smooth|corner)\) · (?:Angle: (.+)|open end)$/,
+    (p) => {
+      const nodo = t(p[2] === "smooth" ? "draw.engine.inspect.smooth" : "draw.engine.inspect.corner", { n: p[1]! });
+      return `${nodo} · ${p[3] === undefined ? t("draw.engine.inspect.end") : `${t("draw.engine.measure.Angle")}: ${p[3]}`}`;
+    },
+  ],
+  [/^(In|Out): (.+) at (.+)$/, (p) => `${t(MISURE[p[1]!]!)}: ${t("draw.engine.inspect.handle", { length: p[2]!, angle: p[3]! })}`],
+];
+
+/// I numeri di una misura come si leggono: le lunghezze, che il motore dà in pixel della scena,
+/// nell'unità del documento, e la virgola della lingua dell'interfaccia.
+function numeriDellaMisura(testo: string, unita: LengthUnit): string {
+  const numero = (valore: number, decimali: number): string =>
+    new Intl.NumberFormat(resolvedLanguage(), { maximumFractionDigits: decimali }).format(Number(valore.toFixed(decimali)) || 0);
+  return testo.replace(/(-?\d+(?:\.\d+)?)( px²| px(?![\p{L}\d])|°|%)/gu, (_tutto, cifre: string, sigla: string) => {
+    const valore = Number(cifre);
+    if (sigla === " px²") return `${numero(toUnit(toUnit(valore, unita), unita), 2)} ${unita}²`;
+    if (sigla === " px") return `${numero(toUnit(valore, unita), 2)} ${unita}`;
+    return `${numero(valore, 1)}${sigla}`;
+  });
+}
+
+/// Lo spessore di un contorno («W: …» da solo, lo strumento Larghezza): resta in pixel, come i campi
+/// dello spessore, qualunque sia l'unità del documento.
+const SPESSORE = /^W: -?\d+(?:\.\d+)? px$/;
+
 const proprio = (tabella: object, chiave: string): boolean => Object.prototype.hasOwnProperty.call(tabella, chiave);
+
+/// La scritta di una misura, nella lingua dell'interfaccia e nell'unità del documento. Un numero di
+/// quota accanto al puntatore, senza un nome, è già nell'unità del suo stile.
+export function misuraDelMotore(testo: string, unita: LengthUnit, conNome: boolean): string {
+  if (conNome && /^-?\d/.test(testo) && !/[°%]$/.test(testo)) return testo;
+  return scrittaDelMotore(numeriDellaMisura(testo, SPESSORE.test(testo) ? "px" : unita));
+}
 
 /// Una scritta del motore tradotta riga per riga: una parola conosciuta diventa la
 /// sua, il nome di una misura prima dei due punti il suo; il resto (numeri, nomi
@@ -111,6 +160,10 @@ export function scrittaDelMotore(testo: string): string {
     .split("\n")
     .map((riga) => {
       if (proprio(PAROLE, riga)) return t(PAROLE[riga]!);
+      for (const [forma, scrivi] of RIGHE) {
+        const parti = forma.exec(riga);
+        if (parti !== null) return scrivi(parti);
+      }
       const due = riga.indexOf(": ");
       const nome = due > 0 ? riga.slice(0, due) : "";
       return nome !== "" && proprio(MISURE, nome) ? `${t(MISURE[nome]!)}${riga.slice(due)}` : riga;
@@ -118,7 +171,7 @@ export function scrittaDelMotore(testo: string): string {
     .join("\n");
 }
 
-export function segniComeForma(segni: readonly DrawingOverlay[], scala: number): Elem | null {
+export function segniComeForma(segni: readonly DrawingOverlay[], scala: number, unita: LengthUnit): Elem | null {
   const k = scala > 0 && Number.isFinite(scala) ? 1 / scala : 1;
   const tratto = (width: number, dashed: boolean): Record<string, string> => ({
     class: "draw-engine-line",
@@ -136,7 +189,7 @@ export function segniComeForma(segni: readonly DrawingOverlay[], scala: number):
   const scritta = (at: DrawingPoint, testo: string, classe: string): Elem => ({
     tag: "text",
     attrs: { x: String(at[0]), y: String(at[1]), "font-size": String(11 * k), class: classe },
-    children: scrittaDelMotore(testo).split("\n").map((riga, i) => ({
+    children: testo.split("\n").map((riga, i) => ({
       tag: "tspan",
       attrs: { x: String(at[0]), dy: i === 0 ? "0" : String(13 * k) },
       text: riga,
@@ -229,14 +282,14 @@ export function segniComeForma(segni: readonly DrawingOverlay[], scala: number):
         });
         break;
       case "label":
-        scritte.push(scritta(segno.at, segno.text, "draw-engine-text draw-engine-label"));
+        scritte.push(scritta(segno.at, scrittaDelMotore(segno.text), "draw-engine-text draw-engine-label"));
         break;
       case "measure":
-        scritte.push(scritta(segno.at, segno.text, "draw-engine-text"));
+        scritte.push(scritta(segno.at, misuraDelMotore(segno.text, unita, true), "draw-engine-text"));
         break;
       case "distance":
         linee.push({ tag: "path", attrs: { d: `M${punto(segno.a)} L${punto(segno.b)}`, ...tratto(1, false) } });
-        scritte.push(scritta([(segno.a[0] + segno.b[0]) / 2, (segno.a[1] + segno.b[1]) / 2], segno.text, "draw-engine-text draw-engine-label"));
+        scritte.push(scritta([(segno.a[0] + segno.b[0]) / 2, (segno.a[1] + segno.b[1]) / 2], misuraDelMotore(segno.text, unita, false), "draw-engine-text draw-engine-label"));
         break;
       case "highlight":
         fondi.push({ tag: "path", attrs: { d: `M${segno.quad.map(punto).join(" L")} Z`, class: "draw-engine-highlight" } });

@@ -142,7 +142,22 @@ export const CHROME_IT = {
   "draw.tool.hand": "Mano",
   "draw.tool.hand.hint": "Trascina per spostare la vista; tieni premuto Spazio per averla con qualunque strumento.",
   "draw.tool.zoom": "Zoom",
-  "draw.tool.zoom.hint": "Un clic ingrandisce, con Alt rimpicciolisce; trascina un riquadro per inquadrarlo."
+  "draw.tool.zoom.hint": "Un clic ingrandisce, con Alt rimpicciolisce; trascina un riquadro per inquadrarlo.",
+  "draw.engine.measure.dZ": "dZ",
+  "draw.engine.measure.Length": "Lunghezza",
+  "draw.engine.measure.Segment": "Segmento",
+  "draw.engine.measure.Path": "Tracciato",
+  "draw.engine.measure.Area": "Area",
+  "draw.engine.measure.Tangent": "Direzione",
+  "draw.engine.measure.In": "Maniglia in entrata",
+  "draw.engine.measure.Out": "Maniglia in uscita",
+  "draw.engine.inspect.closed": "Tracciato chiuso · ancoraggi: {n}",
+  "draw.engine.inspect.open": "Tracciato aperto · ancoraggi: {n}",
+  "draw.engine.inspect.straight": "Raggio: diritto",
+  "draw.engine.inspect.smooth": "Ancoraggio {n} (morbido)",
+  "draw.engine.inspect.corner": "Ancoraggio {n} (angolo)",
+  "draw.engine.inspect.end": "capo aperto",
+  "draw.engine.inspect.handle": "{length} a {angle}"
 } as const;
 
 /// L'inglese di quest'area, completo per tipo.
@@ -285,5 +300,20 @@ export const CHROME_EN: Record<keyof typeof CHROME_IT, string> = {
   "draw.tool.hand": "Hand",
   "draw.tool.hand.hint": "Drag to move the view; hold Space to get it with any tool.",
   "draw.tool.zoom": "Zoom",
-  "draw.tool.zoom.hint": "Click to zoom in, with Alt to zoom out; drag a box to frame it."
+  "draw.tool.zoom.hint": "Click to zoom in, with Alt to zoom out; drag a box to frame it.",
+  "draw.engine.measure.dZ": "dZ",
+  "draw.engine.measure.Length": "Length",
+  "draw.engine.measure.Segment": "Segment",
+  "draw.engine.measure.Path": "Path",
+  "draw.engine.measure.Area": "Area",
+  "draw.engine.measure.Tangent": "Tangent",
+  "draw.engine.measure.In": "In",
+  "draw.engine.measure.Out": "Out",
+  "draw.engine.inspect.closed": "Closed path · anchors: {n}",
+  "draw.engine.inspect.open": "Open path · anchors: {n}",
+  "draw.engine.inspect.straight": "Radius: straight",
+  "draw.engine.inspect.smooth": "Anchor {n} (smooth)",
+  "draw.engine.inspect.corner": "Anchor {n} (corner)",
+  "draw.engine.inspect.end": "open end",
+  "draw.engine.inspect.handle": "{length} at {angle}"
 };

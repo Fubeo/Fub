@@ -39,7 +39,9 @@ use vectorcraft_engine::{EngineError, Session, ViewInfo};
 use vectorcraft_geom::{Affine, BezPath, PathEl, Point};
 
 use super::testo::{sul_tracciato, TEXT_FAMILY, TEXT_FONT, TEXT_SIZE};
-use super::{esito_vuoto, evento, forme, scelti, selezione_di_fub, Banco, Contesto, InCorso};
+use super::{
+    esito_vuoto, evento, forme, misure, scelti, selezione_di_fub, Banco, Contesto, InCorso,
+};
 use crate::apertura::Copia;
 use crate::differenza::{self, numero};
 use crate::mappa::Posti;
@@ -1358,12 +1360,12 @@ fn segno(o: Overlay, radice: Affine, sessione: &Session) -> Option<DrawingOverla
         },
         Overlay::Measure { p: q, text } => DrawingOverlay::Measure {
             at: p(q),
-            text: testo(text),
+            text: testo(misure::accanto(&text, radice)),
         },
         Overlay::Distance { a, b, text, color } => DrawingOverlay::Distance {
             a: p(a),
             b: p(b),
-            text: testo(text),
+            text: testo(misure::in_scena(&text, radice)),
             role: r(color),
         },
         Overlay::Highlight { quad, color } => DrawingOverlay::Highlight {
