@@ -29,6 +29,7 @@ use fub_kernel::storage::{DirEntry, Merge, Stat, VaultStorage};
 use fub_kernel::{data_root, FormatRegistry, MachineSettings, Trust, Workspace};
 use fub_testkit::restore_document;
 
+mod interrupted_restore;
 #[cfg(unix)]
 mod unreadable_plugins;
 

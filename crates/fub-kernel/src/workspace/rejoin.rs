@@ -15,6 +15,7 @@ use crate::docdata::Occupant;
 use crate::rejoin::{FirstSeen, Rejoin};
 use crate::storage::FileIdentity;
 
+pub(super) mod live;
 mod matching;
 
 use matching::{Candidates, Index, Key, Matching, Present, Vanished};
@@ -27,6 +28,8 @@ pub(super) struct Newcomer {
     pub(super) first: FirstSeen,
     seen: FirstSeen,
     identity: Option<FileIdentity>,
+    /// Arrivato da fuori a Fub aperto, e non trovato da un'apertura.
+    live: bool,
 }
 
 /// Ciò che la scansione capisce di chi è sparito e di chi è comparso.
@@ -462,6 +465,7 @@ impl Workspace {
                         mtime: entry.mtime,
                     },
                     identity,
+                    live: false,
                 },
             );
         }
@@ -683,29 +687,9 @@ impl Workspace {
     pub fn rename_to_remember(&self, from: &Utf8Path, to: &Utf8Path) -> RenameToRemember {
         let id = |path| self.docs.vault.doc_id_for_path(path).ok();
         let ids = id(from).zip(id(to)).filter(|(from, to)| from != to);
-        let row = ids.as_ref().and_then(|(from, _)| {
-            let entry = self.indexes.core.entries.get(from)?;
-            // L'identità del file da cui viene l'impronta, o niente.
-            let identity = match self.indexes.core.learned_on(from) {
-                Some(read) => read.identity,
-                None => self
-                    .entry_store
-                    .ask_known(from, |row| {
-                        row.identity
-                            .filter(|_| row.fingerprint == entry.fingerprint)
-                    })
-                    .flatten(),
-            };
-            Some(StoredEntry {
-                size: entry.size,
-                mtime: entry.mtime,
-                change_stamp: None,
-                identity,
-                fingerprint: entry.fingerprint.clone(),
-                metadata: None,
-                rejoin: None,
-            })
-        });
+        let row = ids
+            .as_ref()
+            .and_then(|(from, _)| self.row_before_vanishing(from));
         RenameToRemember {
             paths: [from.to_owned(), to.to_owned()],
             ids,

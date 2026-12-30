@@ -295,6 +295,10 @@ impl Dispatcher {
     /// `&mut Workspace`: l'attore è **chi ha chiesto**, non chi esegue, e chi
     /// lo alza (il watcher, il dispatch verso un handler, `invoke_command`)
     /// sta orchestrando — cioè sta sul `Workspace`.
+    pub(crate) fn actor(&self) -> &Actor {
+        &self.actor
+    }
+
     pub(crate) fn swap_actor(&mut self, actor: Actor) -> Actor {
         std::mem::replace(&mut self.actor, actor)
     }

@@ -339,6 +339,15 @@ pub trait VaultStorage: Send + Sync {
     /// lettura ([`crate::journal`]).
     fn append(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()>;
 
+    /// [`append`](Self::append) che torna quando i byte sono **sul disco**.
+    ///
+    /// Per le righe che dicono dove sono finiti dati già spostati: la mossa
+    /// aspetta il disco, e senza corrente la riga che la racconta non può
+    /// restare indietro. Un supporto che non ha un disco da aspettare appende.
+    fn append_synced(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
+        self.append(path, bytes)
+    }
+
     /// Sposta, **creando le cartelle di destinazione che mancano**. Funziona
     /// per un file come per una cartella.
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> io::Result<()>;

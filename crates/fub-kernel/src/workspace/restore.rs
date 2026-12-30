@@ -619,7 +619,12 @@ mod tests {
             .unwrap()
             .invoke()
             .unwrap();
-        assert_eq!(std::fs::read(&sidecar).unwrap(), sidecar_before);
+        let moving: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&sidecar).unwrap()).unwrap();
+        assert_eq!(
+            moving["restoring"]["to"], "asset.bin",
+            "finché non è finito, il sidecar dice dove va la voce"
+        );
 
         let completed = match second.commit_document_restore(completed) {
             Ok(_) => panic!("another workspace accepted the restore"),
