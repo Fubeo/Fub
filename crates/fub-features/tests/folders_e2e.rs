@@ -326,6 +326,64 @@ fn a_case_only_rename_goes_through() {
     assert_eq!(readers(&ws, "Progetti/nota.md"), ["Altro.md"]);
 }
 
+/// Su un disco che distingue le maiuscole «Progetti» può essere un'altra
+/// cartella: con delle voci dentro è un nome preso, e niente si muove.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_case_only_rename_never_mixes_two_folders() {
+    let vault = Vault::with(&[
+        ("progetti/sotto/due.md", "due"),
+        ("Progetti/altra.md", "di un'altra cartella"),
+        ("Altro.md", "[[progetti/sotto/due]]"),
+    ]);
+    let mut ws = vault.open();
+    let refused = run(
+        &mut ws,
+        FOLDER_RENAME,
+        serde_json::json!({ "folder": "progetti", "to": "Progetti" }),
+    );
+    assert!(
+        matches!(refused, Err(PluginError::AlreadyExists(_))),
+        "{refused:?}"
+    );
+    assert_eq!(entries_in(&ws, "progetti"), ["progetti/sotto/due.md"]);
+    assert_eq!(entries_in(&ws, "Progetti"), ["Progetti/altra.md"]);
+    assert_eq!(text(&ws, "Altro.md"), "[[progetti/sotto/due]]");
+}
+
+/// Un file arrivato dopo l'ultima lettura del vault ferma il secondo passo: la
+/// cartella torna al suo nome, non resta sotto quello della tappa.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_case_only_rename_that_cannot_arrive_gives_the_folder_its_name_back() {
+    let vault = Vault::with(&[
+        ("progetti/nota.md", "testo"),
+        ("progetti/sotto/due.md", "due"),
+        ("Altro.md", "[[progetti/sotto/due]]"),
+    ]);
+    let mut ws = vault.open();
+    std::fs::create_dir_all(vault.root.join("Progetti/sotto")).unwrap();
+    std::fs::write(vault.root.join("Progetti/sotto/due.md"), "di un altro").unwrap();
+    let refused = run(
+        &mut ws,
+        FOLDER_RENAME,
+        serde_json::json!({ "folder": "progetti", "to": "Progetti" }),
+    );
+    assert!(refused.is_err(), "{refused:?}");
+    assert!(vault.on_disk("progetti/nota.md"));
+    assert!(vault.on_disk("progetti/sotto/due.md"));
+    assert!(
+        !folders(&ws).iter().any(|f| f.contains(".~")),
+        "{:?}",
+        folders(&ws)
+    );
+    assert_eq!(readers(&ws, "progetti/sotto/due.md"), ["Altro.md"]);
+    assert_eq!(
+        std::fs::read_to_string(vault.root.join("Progetti/sotto/due.md")).unwrap(),
+        "di un altro"
+    );
+}
+
 #[test]
 fn a_dry_run_names_the_readers_and_touches_nothing() {
     let vault = progetti();

@@ -105,6 +105,8 @@ export interface ColorPickerOptions {
   /// Che cosa dire quando un OKLCH scritto sta fuori dallo spazio dello schermo
   /// e il colore si porta dentro (Piano 8 T16).
   avvisoFuoriSchermo?: string;
+  /// Mostra subito quell'avviso: per chi rifà il selettore dopo la scelta.
+  fuoriSchermo?: boolean;
   /// Testata del Semplice (Piano 8 T16: «Colore / di ciò che disegni»).
   titolo?: { readonly heading: string; readonly subtitle?: string };
   /// Schede Riempimento / Contorno + Scambia del Completo (Piano 8 T16).
@@ -115,7 +117,8 @@ export interface ColorPickerOptions {
   piacere?: { readonly label: string; readonly expanded: boolean; readonly onToggle?: (expanded: boolean) => void };
   /// Opacità 0–100 % trascinabile/scrivibile con anteprima su scacchiera (Piano 8 T16).
   /// `onChange` segue il trascinamento, `onCommit` arriva una volta a gesto finito.
-  opacita?: { readonly label: string; readonly value: number; readonly onChange: (pct: number) => void; readonly onCommit?: (pct: number) => void };
+  /// `min` è il minimo che il valore può avere, 0 se manca.
+  opacita?: { readonly label: string; readonly value: number; readonly min?: number; readonly onChange: (pct: number) => void; readonly onCommit?: (pct: number) => void };
   /// Avviso contrasto basso sulla carta (< 3:1; Piano 8 T16).
   avvisoContrasto?: { readonly paperHex: string; readonly message: (ratio: string) => string; readonly active?: boolean };
   /// Nota sulla carta di notte (Piano 8 T16).
@@ -127,7 +130,8 @@ export interface ColorPickerOptions {
   /// Azioni in fondo nel Completo (Predefiniti, Scegli uguali…; Piano 8 T16).
   piede?: readonly { readonly label: string; readonly onClick: () => void }[];
   onInput?: (color: string) => void;
-  onChange: (color: string) => void;
+  /// `portato` è vero quando il codice scritto stava fuori dallo schermo.
+  onChange: (color: string, portato?: boolean) => void;
   lifetime: Lifetime;
 }
 
@@ -521,7 +525,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
 
   let opacityInput: HTMLInputElement | null = null;
   let opacityFill: HTMLElement | null = null;
-  let opacityPct = options.opacita ? Math.round(Math.max(0, Math.min(100, options.opacita.value))) : 100;
+  let opacityPct = options.opacita ? Math.round(Math.max(options.opacita.min ?? 0, Math.min(100, options.opacita.value))) : 100;
   if (free && options.opacita) {
     const opOpts = options.opacita;
     const opRow = document.createElement("div");
@@ -547,7 +551,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     prev.append(fill);
 
     const applyOpacity = (nextRaw: number) => {
-      opacityPct = Math.round(Math.max(0, Math.min(100, nextRaw)));
+      opacityPct = Math.round(Math.max(opOpts.min ?? 0, Math.min(100, nextRaw)));
       opIn.value = String(opacityPct);
       fill.style.opacity = String(opacityPct / 100);
       opOpts.onChange(opacityPct);
@@ -689,9 +693,10 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   };
 
   /// Un colore scelto, che parte.
-  const choose = (color: string): void => {
+  const choose = (color: string, portato = false): void => {
     load(color);
-    options.onChange(current!);
+    if (portato) options.onChange(current!, true);
+    else options.onChange(current!);
   };
 
   /// Un colore mentre si tira: si mostra, e parte al rilascio.
@@ -778,7 +783,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     const outside = oklchOutsideScreen(input.value);
     const color = toHexText(options.alpha ? parsed : { ...parsed, a: 1 });
     if (sameColor(color, current)) paint();
-    else choose(color);
+    else choose(color, outside);
     if (gamutEl) gamutEl.hidden = !outside;
   };
   lifetime.listen(input, "keydown", (event) => {
@@ -789,6 +794,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   lifetime.listen(input, "change", () => commitInput());
 
   load(current);
+  if (gamutEl) gamutEl.hidden = options.fuoriSchermo !== true;
 
   return {
     element,

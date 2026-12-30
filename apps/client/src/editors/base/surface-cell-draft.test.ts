@@ -121,6 +121,23 @@ describe("la cella in modifica e la nota cambiata da fuori (IMP-137)", () => {
     } finally { close(); }
   });
 
+  it("un'altra Base che si ridisegna non prende il fuoco, e il testo a metà non si scrive", async () => {
+    const writing = await opened();
+    const other = await opened();
+    try {
+      const typed = cell(writing.host, "Opere/Nebbia.md");
+      type(typed, "Testo a me");
+      const before = other.host.querySelector(".base-table-viewport");
+      switchView(other.host, "Vista");
+      other.surface.buffer.setDoc("views:\n  - {name: Vista, type: table}\n# di nuovo\n");
+      await vi.waitFor(() => expect(other.host.querySelector(".base-table-viewport")).not.toBe(before));
+      await vi.waitFor(() => expect(other.host.querySelectorAll(".base-table tbody tr[data-doc]").length).toBe(2));
+      expect(document.activeElement).toBe(typed);
+      expect(typed.value).toBe("Testo a me");
+      expect(writing.invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
+    } finally { other.close(); writing.close(); }
+  });
+
   it("Invio dopo il cambio non scrive in silenzio: chiede quale testo tenere, e «Mantieni» scrive con la CAS", async () => {
     const { host, notes, invokeCommand, queryIndex, close } = await opened();
     try {

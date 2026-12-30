@@ -1,5 +1,6 @@
 //! Plugin accesi, scorciatoie, impostazioni e profili, impostazioni della macchina.
 
+use super::access::seen_keys_of;
 use super::*;
 
 impl Host {
@@ -382,11 +383,25 @@ impl Host {
                 .and_then(|json| without_local_keys(&json, Some(name)))
                 .and_then(|json| self.machine.import_profile(&json))
                 .map_err(|e| PluginError::BadArgs(e.into())),
-            fub_abi::settings::SettingScope::Vault => self.in_session(vault, |session| {
-                with_event_drain(&session.workspace, |ws| {
-                    ws.duplicate_settings_profile(source, name)
-                })?
-            }),
+            fub_abi::settings::SettingScope::Vault => {
+                let root = self.session_root(vault)?;
+                let registry = self.vaults.handle();
+                let mut others = registry.seen_profile_keys(&root);
+                let workspace = self.session_workspace(Some(root.as_str()))?;
+                let (seen, active) = with_event_drain(&workspace, |ws| {
+                    ws.duplicate_settings_profile(source, name)?;
+                    Ok::<_, PluginError>((seen_keys_of(ws), ws.active_settings_profile()?))
+                })??;
+                // La copia ha gli stessi accordi dell'originale: ciò che si è
+                // guardato là vale anche qui.
+                let copied = if source == active {
+                    seen.clone()
+                } else {
+                    others.get(source).cloned().unwrap_or_default()
+                };
+                others.insert(name.to_string(), copied);
+                registry.notes_profile_keys_seen(&root, seen, others)
+            }
         }
     }
 
@@ -423,11 +438,26 @@ impl Host {
             }
             fub_abi::settings::SettingScope::Vault => {
                 let root = self.session_root(vault)?;
-                let vault = Some(root.as_str());
-                with_event_drain(&self.session_workspace(vault)?, |ws| {
-                    ws.switch_settings_profile(name)
+                let registry = self.vaults.handle();
+                let mut others = registry.seen_profile_keys(&root);
+                let workspace = self.session_workspace(Some(root.as_str()))?;
+                let seen = with_event_drain(&workspace, |ws| {
+                    let left = (ws.active_settings_profile()?, seen_keys_of(ws));
+                    ws.switch_settings_profile(name)?;
+                    others.insert(left.0, left.1);
+                    // I tasti del profilo in cui si entra arrivano sospesi: si
+                    // sciolgono quelli che qualcuno ha già guardato in lui, gli
+                    // altri aspettano una risposta come all'apertura (§23.13).
+                    let known = others.remove(name).unwrap_or_default();
+                    let waiting = crate::settings::keys_to_watch(&ws.vault_keybindings(), &known);
+                    let mut answered = ws.suspended_settings();
+                    answered.retain(|key| !waiting.contains(key));
+                    ws.resume_settings(&answered);
+                    let existing = ws.settings_profiles()?;
+                    others.retain(|profile, _| existing.contains(profile));
+                    Ok::<_, PluginError>(seen_keys_of(ws))
                 })??;
-                self.remember_seen_keys(vault)
+                registry.notes_profile_keys_seen(&root, seen, others)
             }
         }
     }
@@ -583,6 +613,29 @@ impl Host {
         let workspace = self.session_workspace(vault)?;
         let ws = workspace.read()?;
         Ok((ws.now_unix_millis(), ws.locale()))
+    }
+
+    /// Il minuto del muro di adesso, per i promemoria, e il locale del vault.
+    ///
+    /// L'ora è quella dell'orologio del computer, la stessa del dialogo dei
+    /// promemoria passati, e il fuso si chiede al sistema a ogni sguardo: lo
+    /// scarto che la shell pubblica ([`publish_locale`](Self::publish_locale))
+    /// si rinnova solo quando la finestra torna in primo piano, e dopo il
+    /// cambio dell'ora o un volo farebbe suonare all'ora di prima. Vale quello
+    /// pubblicato solo se il sistema non sa dire il suo fuso.
+    pub fn wall_minute(&self, vault: Option<&str>) -> Result<(i64, fub_abi::Locale), PluginError> {
+        self.wall_minute_in(vault, &jiff::tz::TimeZone::system())
+    }
+
+    pub(super) fn wall_minute_in(
+        &self,
+        vault: Option<&str>,
+        zone: &jiff::tz::TimeZone,
+    ) -> Result<(i64, fub_abi::Locale), PluginError> {
+        let (now, locale) = self.vault_clock(vault)?;
+        let offset = crate::wall::offset_minutes(zone, now)
+            .unwrap_or(self.system_locale.get().utc_offset_minutes);
+        Ok((fub_abi::rules::tasks::civil_minute(offset, now), locale))
     }
 
     /// Questa scrittura riguarda una chiave che **un vault non le serve**, e

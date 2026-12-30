@@ -372,6 +372,24 @@ describe("il tema collegato si rimonta a ogni salvataggio", () => {
     expect(skin()).not.toContain("v1");
   });
 
+  it("chiuso il montaggio, una rilettura rimandata non parte più", async () => {
+    const lifetime = start({ [FOLDER]: carta("v1") });
+    await vi.waitFor(() => expect(skin()).toContain("v1"));
+    await settle();
+    let release!: () => void;
+    box.slowNext = { name: "queryIndex", until: new Promise<void>((resolve) => (release = resolve)) };
+    box.settingChanged!({ key: DENSITY_KEY });
+    await vi.waitFor(() => expect(box.slowNext).toBeNull());
+    box.settingChanged!({ key: DENSITY_KEY });
+    lifetime.close();
+    // Una lettura in più consumerebbe questa.
+    const unread = { name: "queryIndex", until: Promise.resolve() };
+    box.slowNext = unread;
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(box.slowNext).toBe(unread);
+  });
+
   it("un elenco dei temi che non si legge non butta via le impostazioni lette", async () => {
     box.host = createFakeHost({
       settings: [
@@ -388,6 +406,8 @@ describe("il tema collegato si rimonta a ogni salvataggio", () => {
     mountTheme(lifetime, () => {});
     await whenThemeSettled();
     expect(mountedCss("preferenze")).toContain("--row-h: 24px");
+    // La scelta resta scritta anche mentre il tema non si può montare.
+    expect(currentThemeId()).toBe(ID);
 
     // Riletto l'elenco, il tema scelto torna da sé.
     repair();

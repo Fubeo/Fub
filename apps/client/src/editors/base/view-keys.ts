@@ -68,10 +68,16 @@ export function defaultLaneKey(keys: readonly string[], rows: readonly BaseRow[]
   return few ?? fewest?.key ?? checkbox;
 }
 
+/// Una data che sta in un giorno, come la legge il core (`civil_day`): un
+/// elenco di date non ci sta.
+export function isDay(value: unknown): boolean {
+  return (value as { kind?: unknown } | null | undefined)?.kind === "date";
+}
+
 /// Quante righe della vista hanno una data nella proprietà `key`.
 export function datedRows(key: string, rows: readonly BaseRow[]): number {
   let count = 0;
-  for (const row of rows) if (propertyValues(row.properties[key]).some((each) => each.kind === "date")) count++;
+  for (const row of rows) if (isDay(row.properties[key])) count++;
   return count;
 }
 

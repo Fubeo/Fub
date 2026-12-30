@@ -17,6 +17,17 @@ export function addedByContent(node: Node): boolean {
   return added.has(node);
 }
 
+/// Il testo che un blocco ha nella nota, senza ciò che la sezione Contenuto ci
+/// ha messo (il numero di una voce o di un commento, i numeri delle righe del
+/// codice): così si ritrova un blocco, e così un titolo va
+/// nell'indice, nella testata e nei segnalibri.
+export function ownText(node: Node): string {
+  if (node.nodeType !== Node.ELEMENT_NODE) return node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "") : "";
+  let text = "";
+  for (const child of node.childNodes) if (!addedByContent(child)) text += ownText(child);
+  return text;
+}
+
 export class ContentChanges {
   private readonly steps: (() => void)[] = [];
 

@@ -151,8 +151,10 @@ impl IndexProvider for SearchIndex {
                 // Il writer è andato — chiuso (decisione 0028) o rotto — e in
                 // entrambi i casi l'indice non è più affidabile: mentire è
                 // peggio che perdere il documento. Si dimentica l'impronta, così
-                // il prossimo passaggio riproverà.
+                // il prossimo passaggio riproverà; il testo di prima, ancora
+                // nell'indice, si cancella appena un writer si riapre.
                 if guard.is_none() {
+                    self.refused.lock().expect("mutex").push(doc.id.clone());
                     drop(guard);
                     self.forget(&doc.id);
                     lost.push(IndexLoss::new(
@@ -228,17 +230,34 @@ impl IndexProvider for SearchIndex {
     /// non c'è.
     fn on_documents_removed(&mut self, ids: &[DocId]) -> Vec<IndexLoss> {
         self.forget_refused();
+        // Con il writer rotto, una nota rifiutata non ha più l'impronta ma può
+        // avere una versione vecchia fra i risultati: anche lei è una perdita.
+        let waiting: HashSet<DocId> = self
+            .refused
+            .lock()
+            .expect("mutex")
+            .iter()
+            .cloned()
+            .collect();
         let mut lost = Vec::new();
         for id in ids {
             self.sources.remove(id);
-            if self.fingerprints.remove(id).is_none() {
+            // Finché il conto non è fatto (`unaccounted`), un documento senza
+            // impronta può essere comunque nell'indice.
+            let known = self.fingerprints.remove(id).is_some();
+            if !known && !self.unaccounted && !waiting.contains(id) {
                 continue;
             }
             let term = self.term_for(id);
             // In coda e non `delete_term`: deve prendere l'opstamp **dopo**
             // un'aggiunta dello stesso documento ancora in coda (vedi
             // [`Pending`]).
-            match self.writer.lock().expect("mutex").as_ref() {
+            let guard = self.writer.lock().expect("mutex");
+            if guard.is_none() {
+                // Si ritenta quando un writer si riapre.
+                self.refused.lock().expect("mutex").push(id.clone());
+            }
+            match guard.as_ref() {
                 Some(_) => {
                     let mut pending = self.pending.lock().expect("mutex");
                     pending.ops.push(UserOperation::Delete(term));
@@ -291,8 +310,8 @@ impl IndexProvider for SearchIndex {
             return Vec::new();
         }
         let terms: Vec<Term> = dead.iter().map(|id| self.term_for(id)).collect();
-        // Senza writer i morti restano dentro, e `forget` qui sotto toglierebbe
-        // anche l'unica traccia che permette di riprovare: sono perdite, e sono
+        // Senza writer i morti restano dentro finché non se ne riapre uno
+        // (`refused` li ricorda): sono perdite, e sono
         // esattamente il caso che `reconcile` esiste per chiudere — ciò che è
         // sparito ad app chiusa.
         let mut lost = Vec::new();
@@ -307,6 +326,10 @@ impl IndexProvider for SearchIndex {
                 self.dirty.store(true, Ordering::Release);
             }
             None => {
+                self.refused
+                    .lock()
+                    .expect("mutex")
+                    .extend(dead.iter().cloned());
                 lost = dead
                     .iter()
                     .map(|id| {
@@ -329,6 +352,10 @@ impl IndexProvider for SearchIndex {
     }
 
     fn flush(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError> {
+        // Un writer rotto che non si riapre è un errore, non un indice chiuso:
+        // il manifest resta quello di prima, che nomina ancora le note da
+        // togliere.
+        self.reopen_writer()?;
         self.forget_refused();
         self.commit()?;
         self.persist(host)
@@ -348,9 +375,11 @@ impl IndexProvider for SearchIndex {
     /// rifarli qui non costa niente (`dirty` è spento, il manifest cita
     /// l'opstamp corrente) e copre chi chiama `close` da solo.
     fn close(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError> {
+        self.reopen_writer()?;
         self.forget_refused();
         self.commit()?;
         self.persist(host)?;
+        self.closed = true;
         let Some(writer) = self.writer.lock().expect("mutex").take() else {
             // Già chiuso: chiudere due volte non è un errore, è un no-op — la
             // stessa regola di `data_remove`.

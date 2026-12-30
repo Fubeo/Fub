@@ -2,11 +2,11 @@
 //! le entità, un OPML con le sue note, una nota di Tomboy, un TextBundle con
 //! gli allegati rinominati, uno ZIP coi nomi di Windows.
 
-use fub_abi::traits::VaultRead;
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
-use fub_importers::common::yaml_scalar;
+use fub_abi::traits::{VaultRead, VaultWrite};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
+use fub_importers::common::{yaml_key, yaml_scalar};
 use fub_importers::textpack::TextpackImport;
-use fub_importers::{ArchiveImport, GenericXmlImport, TomboyImport};
+use fub_importers::{ArchiveImport, CsvImport, GenericXmlImport, TomboyImport};
 use fub_sdk::testing::MemoryHost;
 
 fn run(
@@ -163,6 +163,25 @@ Vedi <link:url>https://esempio.it/a_b</link:url> e <link:internal>Mappa</link:in
     );
 }
 
+/// Un elenco dentro un collegamento toglie le righe vuote, ma non quelle di
+/// prima: il collegamento comincia ancora dove cominciava.
+#[test]
+fn un_elenco_dentro_un_collegamento_di_tomboy_non_ferma_l_import() {
+    for (inside, voice) in [
+        ("<list/>", ""),
+        ("<list><list-item>voce</list-item></list>", "voce"),
+    ] {
+        let xml = format!(
+            r#"<note version="0.3" xmlns:link="http://beatniksoftware.com/tomboy/link"><title>T</title><text><note-content version="0.1">prima{}<link:url>{inside}</link:url> dopo</note-content></text></note>"#,
+            "\n".repeat(9),
+        );
+        let (text, _) = note(&mut TomboyImport, "t.note", xml.as_bytes());
+        for part in ["prima", voice, "dopo"] {
+            assert!(text.contains(part), "{part:?} in {text}");
+        }
+    }
+}
+
 /// In Tomboy `*`, `[` o `# ` scritti a mano sono lettere: nella nota importata
 /// restano lettere, mentre il formato vero resta formato.
 #[test]
@@ -177,7 +196,8 @@ usa &amp;lt; e &lt;b&gt;
 <list><list-item># voce</list-item><list-item>due_tre_</list-item></list>
 <monospace>a*b*[c]</monospace> <link:internal>Nota_due_*</link:internal>
 <link:url>https://esempio.it/a_b_c</link:url> <link:url>www.esempio.it/a_b_</link:url> <link:url>/tmp/con spazio_a_</link:url>
-<link:url><bold>https://esempio.it/c</bold></link:url></note-content></text></note>"##;
+<link:url><bold>https://esempio.it/c</bold></link:url>
+<link:url url="https://esempio.it/a b">https://esempio.it/a b</link:url></note-content></text></note>"##;
     let (text, _) = note(&mut TomboyImport, "segni.note", xml.as_bytes());
     let body = text.split_once("---\n\n").unwrap().1;
     assert_eq!(
@@ -195,15 +215,17 @@ usa \&lt; e \<b>
 `a*b*[c]` [[Nota_due_*]]
 <https://esempio.it/a_b_c> [www.esempio.it/a\_b\_](<www.esempio.it/a_b_>) /tmp/con spazio\_a\_
 [**https://esempio.it/c**](<https://esempio.it/c>)
+[https://esempio.it/a b](<https://esempio.it/a b>)
 "
     );
 }
 
 #[test]
 fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
-    // `a.png` c'è già nel vault, e il pacchetto porta anche un `a-1.png`.
+    // `a.png` e la nota ci sono già nel vault, e il pacchetto porta anche un
+    // `a 1.png`, il nome che `a.png` prenderebbe.
     let info = br#"{"version":2,"type":"net.daringfireball.markdown"}"#;
-    let text = "![uno](assets/a.png) ![due](<assets/a-1.png> \"titolo\") \
+    let text = "![uno](assets/a.png) ![due](<assets/a 1.png> \"titolo\") \
                 ![tre](assets/con%20spazio.png) <img src=\"assets/a.png\"> \
                 ![quattro](assets/foto(1).png) [altro](altro(2).md \"t\")\n";
     let pack = zip(
@@ -211,7 +233,7 @@ fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
             (b"./Nota.textbundle/info.json", b"", info),
             (b"./Nota.textbundle/text.md", b"", text.as_bytes()),
             (b"./Nota.textbundle/assets/a.png", b"", b"primo"),
-            (b"./Nota.textbundle/assets/a-1.png", b"", b"secondo"),
+            (b"./Nota.textbundle/assets/a 1.png", b"", b"secondo"),
             (b"./Nota.textbundle/assets/con spazio.png", b"", b"terzo"),
             (b"./Nota.textbundle/assets/foto(1).png", b"", b"quarto"),
         ],
@@ -219,8 +241,19 @@ fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
     );
     let mut host = MemoryHost::new();
     run(&mut TextpackImport, &mut host, "Nota.textpack", &pack);
-    let report = run(&mut TextpackImport, &mut host, "Nota.textpack", &pack);
-    let doc = &report.documents[0].doc;
+    let mut request = ImportRequest::apply();
+    request.on_conflict = fub_abi::transfer::ConflictPolicy::Rename;
+    let source = ImportSource::from_bytes("Nota.textpack", pack.as_slice());
+    for file in ["assets/a.png", "Nota.textbundle/assets/a.png"] {
+        let id = fub_abi::model::DocId::new(file);
+        if let Ok(revision) = host.document_revision(&id) {
+            host.write_document_bytes(&id, b"vecchio", Some(revision))
+                .unwrap();
+        }
+    }
+    let report = TextpackImport.import(&source, &request, &mut host).unwrap();
+    let doc = &report.documents.last().unwrap().doc;
+    assert_ne!(doc.as_str(), "Nota.md", "{:?}", report.documents);
     let out = host.read_document(doc).unwrap();
     let folder = doc.as_str().rsplit_once('/').map_or("", |(dir, _)| dir);
     let target = |label: &str| {
@@ -243,6 +276,8 @@ fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
     assert_eq!(target("due"), b"secondo", "{out}");
     assert_eq!(target("tre"), b"terzo", "{out}");
     assert_eq!(target("quattro"), b"quarto", "{out}");
+    assert!(!out.contains("(assets/a.png)"), "{out}");
+    assert!(!out.contains("src=\"assets/a.png\""), "{out}");
     assert!(out.contains("\"titolo\")"), "{out}");
     // Un collegamento che non è a un allegato non cambia di una virgola.
     assert!(out.contains("[altro](altro(2).md \"t\")"), "{out}");
@@ -326,4 +361,103 @@ fn an_imported_title_reads_back_as_it_was() {
     }
     assert_eq!(yaml_scalar("C# per tutti"), "C# per tutti");
     assert_eq!(yaml_scalar("-5 gradi"), "-5 gradi");
+}
+
+/// Un carattere di controllo o un separatore di riga in una cella, o nel nome
+/// di una colonna, non fa perdere le proprietà della nota e non cambia il testo.
+#[test]
+fn a_control_character_does_not_lose_the_imported_properties() {
+    use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+    let read = |text: String| {
+        let model = fub_format_markdown::MarkdownProvider
+            .parse(
+                &DocumentSource::Text(text),
+                &ParseContext::obsidian("Nota.md"),
+            )
+            .unwrap();
+        serde_json::to_value(&model.frontmatter).unwrap()
+    };
+    for odd in [
+        "a\u{7f}b",
+        "a\u{85}b",
+        "a\u{90}b",
+        "C#\u{2028}b",
+        "C#\u{2029}b",
+    ] {
+        let front = read(format!("---\n{}: ok\n---\n", yaml_key(odd)));
+        assert_eq!(front[odd], "ok", "{odd:?}");
+
+        let csv = format!("Nome,Testo\nUno,{odd}\n");
+        let mut host = MemoryHost::new();
+        let report = run(&mut CsvImport, &mut host, "righe.csv", csv.as_bytes());
+        let row = report
+            .documents
+            .iter()
+            .map(|written| read(host.read_document(&written.doc).unwrap()))
+            .find(|front| front.get("Testo").is_some())
+            .unwrap_or_else(|| panic!("nessuna riga con le sue proprietà: {odd:?}"));
+        assert_eq!(row["Testo"], odd, "{odd:?}");
+    }
+}
+
+/// Dentro un archivio una nota di Tomboy e un OPML si leggono come da soli: il
+/// titolo, le proprietà e il taccuino, non un elenco di etichette XML.
+#[test]
+fn in_un_archivio_tomboy_e_opml_si_leggono_come_da_soli() {
+    let tomboy = br#"<?xml version="1.0"?><note version="0.3" xmlns:size="s"><title>Lista della spesa</title><text><note-content>Lista della spesa
+Latte e <size:huge>pane</size:huge></note-content></text><create-date>2020-01-02T03:04:05</create-date><tags><tag>system:notebook:Casa</tag></tags></note>"#;
+    let opml = br#"<opml version="2.0"><head><title>Letture</title><ownerName>Ada</ownerName></head><body><outline text="Romanzi"><outline text="Il nome della rosa"/></outline></body></opml>"#;
+    let xml = br#"<ricetta><nome>Torta</nome></ricetta>"#;
+    let archive = zip(
+        &[
+            (b"note/8f3c.note", b"", tomboy),
+            (b"libri.opml", b"", opml),
+            (b"torta.xml", b"", xml),
+        ],
+        b"",
+    );
+    let mut host = MemoryHost::new();
+    let report = run(&mut ArchiveImport, &mut host, "a.zip", &archive);
+    let read = |ends: &str| {
+        let found = report
+            .documents
+            .iter()
+            .find(|d| d.doc.as_str().ends_with(ends))
+            .unwrap_or_else(|| panic!("{ends}: {:?}", report.documents));
+        host.read_document(&found.doc).unwrap()
+    };
+    let note = read("Casa/Lista della spesa.md");
+    assert!(note.contains("title: Lista della spesa\n"), "{note}");
+    assert!(note.contains("8f3c.note"), "{note}");
+    assert!(note.contains("notebook: Casa\n"), "{note}");
+    assert!(note.contains("2020-01-02T03:04:05"), "{note}");
+    assert!(note.contains("Latte e pane"), "{note}");
+    let outline = read("libri.md");
+    assert!(outline.contains("title: Letture\n"), "{outline}");
+    assert!(outline.contains("Il nome della rosa"), "{outline}");
+    assert!(!outline.contains("outline"), "{outline}");
+    assert!(read("torta.md").contains("Torta"));
+    // Ciò che non ha un posto in Markdown è un avviso, e dice di quale voce.
+    for (entry, lost) in [("8f3c.note", "size:huge"), ("libri.opml", "ownerName")] {
+        assert!(
+            report.log.iter().any(|n| n.level == NoteLevel::Warning
+                && n.message.contains(lost)
+                && n.entry.as_deref().is_some_and(|e| e.contains(entry))),
+            "{entry}: {:?}",
+            report.log
+        );
+    }
+}
+
+/// Un XML con più testo di quanto se ne tiene entra fin dove si può, e il
+/// rapporto dice che è tagliato.
+#[test]
+fn un_xml_con_troppo_testo_entra_tagliato_e_lo_dice() {
+    let line = "parole ".repeat(1024);
+    let count = 33 * 1024 * 1024 / line.len();
+    let xml = format!("<r>{}</r>", format!("<p>{line}</p>").repeat(count));
+    let (text, report) = note(&mut GenericXmlImport, "grande.xml", xml.as_bytes());
+    assert!(text.contains("parole"));
+    assert_eq!(report.log.len(), 1, "{:?}", report.log);
+    assert_eq!(report.log[0].level, NoteLevel::Warning);
 }

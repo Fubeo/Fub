@@ -117,6 +117,10 @@ impl VaultRead for ReadHost<'_> {
     fn list_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
         self.ws.list_trash().map_err(PluginError::from)
     }
+
+    fn list_emptiable_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
+        self.ws.list_emptiable_trash().map_err(PluginError::from)
+    }
 }
 
 impl DataRead for ReadHost<'_> {

@@ -47,7 +47,8 @@ export function treeArrows(lifetime: Lifetime): void {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "c" || e.key === "v")) {
       const path = current.dataset.path;
       if (path === undefined) return;
-      const folder = current.hasAttribute("aria-expanded");
+      // Una cartella vuota non ha `aria-expanded`: lo dice la riga, non lo stato.
+      const folder = folderRowOf(path) !== null;
       e.preventDefault();
       if (e.key === "c") copyEntries(folder ? [] : pickedOr(path));
       else void pasteEntries(folder ? path : parentPath(path));

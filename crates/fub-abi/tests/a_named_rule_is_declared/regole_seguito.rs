@@ -1173,19 +1173,6 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  che altri apriranno, non di dove richiamare.",
             ),
         ),
-        // -- ConfineDiCartella: comporre cartella e nome ----------------------
-        (
-            "crates/fub-cli/src/capture.rs::uri",
-            (
-                Family::FolderBoundary,
-                "compone `{cartella}/{prefisso}` per `fub://unique` tagliando gli slash della \
-                 cartella digitata nell'URI: la tolleranza è sul confine digitato, non \
-                 sull'identità della nota, che decide `note.unique`. Diverge da \
-                 `folders::normalized` perché qui la regola fabbrica il nome chiesto a un \
-                 comando, non normalizza un nome del vault. La cattura e `fub://new` non \
-                 compongono più: passano la cartella all'host.",
-            ),
-        ),
         // -- ConfineDiCartella: scope di cartella nei filtri ------------------
         (
             "crates/fub-cli/src/local.rs::build_matching",
@@ -1279,6 +1266,16 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  redirect: la tabella ha chiavi senza slash iniziale e la cortesia dell'URL non deve \
                  mancare la corrispondenza. Diverge da `read_static` perché qui la risposta è un \
                  «altrove», non un file.",
+            ),
+        ),
+        (
+            "crates/fub-host/src/link_card.rs::bare_host",
+            (
+                Family::AsciiCase,
+                "confronta l'host dell'icona con quello della pagina e coi nomi delle reti di casa: \
+                 l'host di un URL non distingue le maiuscole (RFC 3986). Diverge da \
+                 `normalized_host` del kernel perché non decide un permesso: serve solo a non \
+                 chiedere un'icona alla rete di casa. Non è un nome di Fub.",
             ),
         ),
     ]

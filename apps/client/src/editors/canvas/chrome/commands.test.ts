@@ -55,7 +55,7 @@ const STABLE_IDS = [
   "canvas.layout.grid", "canvas.layout.row", "canvas.layout.column", "canvas.layout.tree",
   "canvas.copy_code", "canvas.paste_code",
   "canvas.fit", "canvas.fit_selection", "canvas.zoom_in", "canvas.zoom_out", "canvas.zoom_reset", "canvas.grid_toggle",
-  "canvas.navigator.hide", "canvas.navigator.show", "canvas.bare", "canvas.radial", "canvas.finger_writes",
+  "canvas.navigator.hide", "canvas.navigator.show", "canvas.bare", "canvas.radial", "canvas.finger_writes", "canvas.ruler", "canvas.find",
   "canvas.pen_menu", "canvas.color_menu", "canvas.align_menu",
   "canvas.tips.none", "canvas.tips.start", "canvas.tips.end",
   "canvas.text_size.s", "canvas.text_size.m", "canvas.text_size.l", "canvas.text_size.xl",
@@ -403,6 +403,39 @@ describe("la tela legge il catalogo", () => {
     const before = button.getAttribute("aria-pressed");
     finger.run();
     expect(button.getAttribute("aria-pressed")).toBe(before === "true" ? "false" : "true");
+    engine.destroy();
+  });
+
+  it("«Righello» e «Cerca nella lavagna» sono comandi, anche in sola lettura", () => {
+    const { engine, host } = mounted();
+    engine.setReadOnly(true);
+    const of = (id: string) => engine.commands().find((command) => command.id === id)!;
+    const ruler = of("canvas.ruler");
+    expect(ruler.label).toBe(t("canvas.ruler"));
+    expect(ruler.disabled()).toBeNull();
+    const button = host.querySelector<HTMLElement>(".canvas-rail-ruler")!;
+    ruler.run();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    ruler.run();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+
+    const find = of("canvas.find");
+    expect(find.label).toBe(t("canvas.find"));
+    expect(find.disabled()).toBeNull();
+    const field = [...host.querySelectorAll("input")].find((input) => input.getAttribute("aria-label") === t("canvas.find"))!;
+    find.run();
+    expect(document.activeElement).toBe(field);
+    engine.destroy();
+  });
+
+  it("in sola lettura Annulla e Ripeti sono spenti e dicono perché", () => {
+    const { engine } = mounted();
+    const of = (id: string) => engine.commands().find((command) => command.id === id)!;
+    of("canvas.select_all").run();
+    of("canvas.nudge.right").run();
+    expect(of("canvas.undo").disabled()).toBeNull();
+    engine.setReadOnly(true);
+    for (const id of ["canvas.undo", "canvas.redo"]) expect(of(id).disabled(), id).toBe(t("canvas.commands.why.read_only"));
     engine.destroy();
   });
 });

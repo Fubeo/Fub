@@ -234,7 +234,10 @@ motore, in `crates/fub-disegno/src/famiglie/colore.rs`
 dell'Inchiostro di Fub come bersaglio, e un'immagine come sorgente si rifiutano
 (`locked`, `unmapped`, `unsupported`); una sorgente bloccata o un tratto
 dell'Inchiostro si leggono senza cambiarli. Senza selezione il clic cambia i
-valori predefiniti del motore (riempimento e contorno), non gli oggetti. Le sue
+valori predefiniti del motore (riempimento e contorno), non gli oggetti: le
+forme nuove però nascono con lo stile dell'editor, e quello lo aggiorna
+`tools/editor/chrome/contagocce-completo.ts` leggendo la forma sotto il clic
+(`readEyedropperSample`, la stessa lettura del Semplice). Le sue
 opzioni sono `eyedropper.setOptions`, una preferenza del motore che sta in
 `draw.motore`. Quando lo strumento è attivo, la fila delle opzioni (giro 7,
 `completo/famiglie/colore/opzioni-contagocce.ts`) legge le preferenze con

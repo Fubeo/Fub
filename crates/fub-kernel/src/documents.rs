@@ -598,13 +598,26 @@ impl DocumentStore {
     /// darebbe un buffer che nessun salvataggio potrebbe più scrivere. Un file
     /// senza formato resta una lettura e basta.
     pub(crate) fn read_text(&self, id: &DocId) -> Result<String> {
+        self.openable(id)?;
+        self.vault.read(id)
+    }
+
+    /// I byte di un file, per chi lo apre per modificarlo: lo stesso tetto di
+    /// [`read_text`](Self::read_text), per lo stesso motivo.
+    pub(crate) fn read_bytes_to_open(&self, id: &DocId) -> Result<Vec<u8>> {
+        self.openable(id)?;
+        self.vault.read_bytes(id)
+    }
+
+    /// Rifiuta un documento oltre il tetto senza leggerlo.
+    fn openable(&self, id: &DocId) -> Result<()> {
         let ext = extension_of(id).unwrap_or_default();
         if self.registry.descriptor_for_ext(&ext).is_some() {
             if let Some((size, _)) = self.vault.stat(id) {
                 within_source_limit(id, size)?;
             }
         }
-        self.vault.read(id)
+        Ok(())
     }
 
     /// Legge e parsa un documento nella forma che il suo provider chiede.

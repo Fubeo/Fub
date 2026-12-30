@@ -114,7 +114,7 @@ impl ImportProvider for GenericXmlImport {
         let (doc, outcome) =
             resolve_destination(host, request, wanted, &source.name, &mut report.log);
         let markdown = if is_opml {
-            opml_to_markdown(&text, &source.name, &mut report)?
+            opml_to_markdown(&text, &source.name, &source.name, &source.name, &mut report)?
         } else {
             let body = flatten(&text, &source.name, &source.name, &mut report)?;
             format!(
@@ -269,31 +269,35 @@ impl xml_helper::XmlSink for OutlineCollector {
     }
 }
 
-fn opml_to_markdown(
+/// La nota di un OPML. `untitled` è il titolo di quando l'intestazione non ne ha
+/// uno, `about` la voce di cui parla il rapporto. Lo usano anche gli archivi.
+pub(crate) fn opml_to_markdown(
     text: &str,
     source_name: &str,
+    untitled: &str,
+    about: &str,
     report: &mut ImportReport,
 ) -> Result<String, PluginError> {
     let mut c = OutlineCollector::default();
     xml_helper::parse_str(text, &mut c).map_err(|e| bad_args(format!("`{source_name}`: {e}")))?;
     if c.outlines == 0 {
         // No outlines: fall back to the generic flattening, reported.
-        let body = flatten(text, source_name, source_name, report)?;
+        let body = flatten(text, source_name, about, report)?;
         report
             .log
-            .push(notes::info(OPML_FLATTENED, Vec::new()).about(source_name.to_string()));
+            .push(notes::info(OPML_FLATTENED, Vec::new()).about(about.to_string()));
         return Ok(format!(
             "---\ntitle: {}\nsource_file: {}\n---\n\n{body}\n",
-            crate::common::yaml_scalar(source_name),
+            crate::common::yaml_scalar(untitled),
             crate::common::yaml_scalar(source_name),
         ));
     }
     if c.truncated {
         report
             .log
-            .push(notes::warning(OPML_TRUNCATED, Vec::new()).about(source_name.to_string()));
+            .push(notes::warning(OPML_TRUNCATED, Vec::new()).about(about.to_string()));
     }
-    let mut title = source_name;
+    let mut title = untitled;
     let mut dates = String::new();
     let mut left: Vec<&str> = Vec::new();
     for (name, value) in &c.head {
@@ -310,8 +314,8 @@ fn opml_to_markdown(
     }
     if !left.is_empty() {
         report.log.push(
-            notes::info(OPML_HEAD, vec![Arg::text("names", left.join(", "))])
-                .about(source_name.to_string()),
+            notes::warning(OPML_HEAD, vec![Arg::text("names", left.join(", "))])
+                .about(about.to_string()),
         );
     }
     Ok(format!(

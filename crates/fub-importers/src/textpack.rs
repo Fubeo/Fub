@@ -3,8 +3,8 @@
 //! they are included in the preview and staged commit journal.
 
 use crate::common::{
-    bad_args, content_hash_hex, entry_stem, resolve_binary_destination, resolve_destination,
-    sanitize_component, write_asset, write_doc,
+    bad_args, content_hash_hex, entry_stem, link_target, resolve_binary_destination,
+    resolve_destination, sanitize_component, write_asset, write_doc,
 };
 use crate::notes;
 use crate::zip;
@@ -80,15 +80,30 @@ fn bare_end(rest: &str) -> Option<usize> {
 fn relink(text: &str, to: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
+    // Dove comincia, nel testo intero, la prossima destinazione di ogni forma:
+    // si ricerca solo quella superata, o una forma che non c'è farebbe rileggere
+    // la nota intera a ogni collegamento dell'altra.
+    let next = |mark: &str, from: usize| {
+        text[from..]
+            .find(mark)
+            .map_or(usize::MAX, |at| from + at + mark.len())
+    };
+    let (mut link, mut src) = (next("](", 0), next("src=\"", 0));
     loop {
-        let link = rest.find("](").map(|at| (at + 2, false));
-        let src = rest.find("src=\"").map(|at| (at + 5, true));
-        let Some((at, quoted)) = [link, src].into_iter().flatten().min() else {
+        let here = text.len() - rest.len();
+        if link < here + 2 {
+            link = next("](", here);
+        }
+        if src < here + 5 {
+            src = next("src=\"", here);
+        }
+        let (at, quoted) = (link.min(src), src < link);
+        if at == usize::MAX {
             out.push_str(rest);
             return out;
-        };
-        out.push_str(&rest[..at]);
-        rest = &rest[at..];
+        }
+        out.push_str(&text[here..at]);
+        rest = &text[at..];
         let angled = !quoted && rest.starts_with('<');
         if angled {
             rest = &rest[1..];
@@ -103,14 +118,14 @@ fn relink(text: &str, to: impl Fn(&str) -> Option<String>) -> String {
         // Con uno spazio la destinazione regge solo fra `<>`, o in un attributo.
         let found = to(target).or_else(|| to(&crate::notion::percent_decode(target)));
         // Una che non si conosce resta com'è, un carattere alla volta.
-        let bracket = angled || (!quoted && found.iter().any(|to| to.contains([' ', '(', ')'])));
         let target = found.as_deref().unwrap_or(target);
-        if bracket {
+        if angled {
             out.push('<');
-        }
-        out.push_str(target);
-        if bracket && !angled {
-            out.push('>');
+            out.push_str(target);
+        } else if quoted || found.is_none() {
+            out.push_str(target);
+        } else {
+            out.push_str(&link_target(target));
         }
         rest = after;
     }
@@ -330,12 +345,17 @@ impl ImportProvider for TextpackImport {
             fm.push_str(&format!("source_url: {}\n", crate::common::yaml_scalar(u)));
         }
         fm.push_str("---\n\n");
-        let relinked = relink(text, |target| {
-            asset_links
-                .iter()
-                .find(|(original, actual)| original == target && original != actual)
-                .map(|(_, actual)| actual.clone())
-        });
+        let mut renamed = std::collections::HashMap::new();
+        for (original, actual) in &asset_links {
+            if original != actual {
+                renamed.entry(original.as_str()).or_insert(actual);
+            }
+        }
+        let relinked = if renamed.is_empty() {
+            text.to_string()
+        } else {
+            relink(text, |target| renamed.get(target).map(|to| (*to).clone()))
+        };
         let mut body = format!("{fm}{relinked}");
         if !asset_notes.is_empty() {
             body.push_str("\n\n<!-- assets preserved by hash:\n");
@@ -360,5 +380,25 @@ impl ImportProvider for TextpackImport {
             &mut report,
         )?;
         Ok(report)
+    }
+}
+
+#[cfg(test)]
+mod relink_tests {
+    use super::relink;
+
+    #[test]
+    fn la_nota_si_rilegge_una_volta_sola() {
+        let to = |target: &str| (target == "b").then(|| "c d".to_string());
+        assert_eq!(
+            relink("](b) src=\"b\" ](<b>) ](x) src=\"x\" ](b", to),
+            "](<c d>) src=\"c d\" ](<c d>) ](x) src=\"x\" ](<c d>"
+        );
+        for mark in ["[a](x) ", "<img src=\"x\"> "] {
+            let grows = crate::prose::growth(2_000, |n| {
+                assert_eq!(relink(&mark.repeat(n), to).len(), mark.len() * n);
+            });
+            assert!(grows < 8.0, "{mark}: quattro volte il testo costa {grows}");
+        }
     }
 }

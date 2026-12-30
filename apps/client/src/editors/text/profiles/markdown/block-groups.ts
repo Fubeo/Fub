@@ -88,7 +88,10 @@ export function blockAt(state: EditorState, pos: number): MarkdownBlock | null {
   const code = codeBlockAt(state, pos);
   if (code) return { kind: "code", start: code.from, language: code.language, code: code.code, info: code.info };
   const line = state.doc.lineAt(pos);
-  if (QUOTED.test(line.text)) {
+  // Un compito in una citazione o in un riquadro ha il suo gruppo: la scadenza
+  // si scrive solo da lì, mentre il tipo del riquadro si cambia da ogni altra
+  // sua riga, testata compresa.
+  if (QUOTED.test(line.text) && !taskAt(state, pos)) {
     // Si sale fino alla testata: un riquadro è la citazione che comincia con
     // `[!tipo]`, e una riga vuota o non citata lo chiude.
     for (let number = line.number; number >= 1; number--) {

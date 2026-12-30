@@ -47,7 +47,7 @@ Nello spazio **Semplice** la fila raccoglie, da sinistra a destra:
 Nello spazio **Completo** la fila mostra il nome dello strumento e poi:
 
 - con gli strumenti del motore (Penna, Matita, linee, archi, forme e gli altri),
-  le loro opzioni, le stesse che prima stavano nella barra in alto;
+  le loro opzioni;
 - con la **Penna** di Fub, anche la scelta della penna (a sfera, stilografica,
   pennarello e le altre), insieme alla levigatura;
 - con le cinque forme chiuse, la scelta del **Riempimento** (vedi sotto).

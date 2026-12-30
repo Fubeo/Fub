@@ -11,6 +11,9 @@
 //! - molti richiami `[^n]` senza definizione: una ricorsione per richiamo, e
 //!   ventimila sfondavano lo stack del thread, cioè il processo;
 //! - molte note citate: ogni riga chiedeva a ogni blocco se la copriva;
+//! - molte note senza richiami e molte definizioni: ogni nota le riguardava
+//!   tutte;
+//! - molti `![[` mai chiusi: ognuno cercava la sua chiusa fino in fondo;
 //! - una rinomina: ogni link da riscrivere si cercava fra tutti i link della
 //!   nota.
 //!
@@ -130,4 +133,55 @@ fn many_split_comments_in_one_paragraph_are_written_in_line() {
         .serialize(&model)
         .expect("markdown serializes");
     assert_eq!(written.matches("%%").count(), 2 * N);
+}
+
+/// Le definizioni di collegamento fuori dalle note restano tutte, e trovarne la
+/// nota costa una ricerca e non un giro per ogni nota.
+#[test]
+fn many_uncalled_footnotes_and_definitions_are_matched_once() {
+    let src = (0..N)
+        .map(|i| format!("[d{i}]: /u{i}\n"))
+        .collect::<String>()
+        + "\n"
+        + &(0..N)
+            .map(|i| format!("[^f{i}]: nota\n"))
+            .collect::<String>();
+    let model = parse(&src);
+    let count = |kind: &str| {
+        model
+            .body
+            .iter()
+            .filter(
+                |block| matches!(block, Block::Custom { custom_kind, .. } if custom_kind == kind),
+            )
+            .count()
+    };
+    assert_eq!(count(custom_kind::FOOTNOTE_DEFINITION), N);
+    assert_eq!(model.body.len(), 2 * N);
+}
+
+#[test]
+fn many_unclosed_embeds_are_text() {
+    let model = parse(&"![[ ".repeat(N));
+    assert!(model.links.is_empty());
+}
+
+/// Due etichette con un accento grave o un dollaro non si appaiano fra loro: le
+/// righe che continuano le due note restano loro.
+#[test]
+fn uncalled_footnotes_with_odd_labels_keep_every_paragraph() {
+    for mark in ['`', '$'] {
+        let src = format!(
+            "[^a{mark}b]: prima\n\n    continua uno\n\n[^c{mark}d]: seconda\n\n    continua due\n"
+        );
+        let paragraphs: Vec<usize> = parse(&src)
+            .body
+            .iter()
+            .filter_map(|block| match block {
+                Block::Custom { blocks, .. } => Some(blocks.len()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(paragraphs, [2, 2], "{src:?}");
+    }
 }

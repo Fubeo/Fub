@@ -333,7 +333,7 @@ export async function toggleRecorder(r: Pane, doc: string): Promise<void> {
       finishing: (work) => void trackStateWrite(vault, work),
       onEmbed: (link) => {
         if (r.surface !== surface) throw new Error(t("errors.document.editor_closed"));
-        insertAttachmentLinks(r, doc, [link]);
+        if (!insertAttachmentLinks(r, doc, [link])) throw new Error(t("errors.document.not_writable"));
       },
     });
   } catch (error) {

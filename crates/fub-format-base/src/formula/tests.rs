@@ -957,3 +957,54 @@ fn tags_scarta_le_voci_vuote() {
         ])
     );
 }
+
+/// Un numero che non sta in un f64 è un errore della sua cella: scritto in JSON
+/// diventerebbe `null`, e la vista intera non si aprirebbe.
+#[test]
+fn un_numero_fuori_misura_e_un_errore_della_cella() {
+    for source in [
+        "1e309",
+        "-1e309",
+        "1e308 * 10",
+        "1e308 + 1e308",
+        "-1e308 - 1e308",
+        "1e308 / 1e-10",
+        "number('inf')",
+        "number('NaN')",
+        "sum(1e308, 1e308)",
+        "round(1e308, 6)",
+        "[1, 1e308 * 10]",
+    ] {
+        assert!(
+            matches!(value_of(source), BaseValue::Error(_)),
+            "{source}: {:?}",
+            value_of(source)
+        );
+    }
+    assert_eq!(value_of("1e308"), BaseValue::Number(1e308));
+}
+
+#[test]
+fn una_durata_fuori_misura_non_si_ferma_al_bordo() {
+    for source in [
+        "duration(1e20)",
+        "duration(-1e20)",
+        "duration(9223372036854775808)",
+    ] {
+        assert!(matches!(value_of(source), BaseValue::Error(_)), "{source}");
+    }
+    assert_eq!(value_of("duration(1500)"), BaseValue::Duration(1500));
+}
+
+#[test]
+fn le_date_al_bordo_non_vanno_in_panico() {
+    assert!(super::methods::eval_date_field(i64::MIN, "day").is_err());
+    assert_eq!(
+        super::args::relative_time(i64::MIN, i64::MAX),
+        "584942417 years ago"
+    );
+    assert_eq!(
+        super::args::relative_time(i64::MAX, i64::MIN),
+        "in 584942417 years"
+    );
+}

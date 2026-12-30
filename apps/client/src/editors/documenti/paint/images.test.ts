@@ -112,15 +112,22 @@ describe("le immagini delle pagine (T19)", () => {
   });
 
   it("una lettura chiesta prima della riapertura non passa per quella nuova", async () => {
-    const parts: Record<string, Uint8Array | null | Error> = { "a.png": PNG };
-    const { images, closed } = setup(parts);
+    const { images, closed, bytes, onReady } = setup({ "a.png": text("GIF89a") });
+    // La prima lettura finisce dopo quella della riapertura: è l'ordine in cui
+    // la vecchia immagine coprirebbe la nuova.
+    let late!: (value: Uint8Array) => void;
+    bytes.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }));
     images.get("a.png");
     images.renew();
-    parts["a.png"] = text("GIF89a");
     images.get("a.png");
     await settled();
     expect(images.get("a.png")).toEqual({ kind: "ready", image: { format: "gif" } });
+    onReady.mockClear();
+    late(PNG);
+    await settled();
+    expect(images.get("a.png")).toEqual({ kind: "ready", image: { format: "gif" } });
     expect(closed).toEqual(["png"]);
+    expect(onReady).not.toHaveBeenCalled();
   });
 
   it("oltre il tetto di memoria lascia le immagini non chieste da più tempo, e le rilegge quando tornano", async () => {

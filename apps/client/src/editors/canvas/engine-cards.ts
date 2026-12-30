@@ -236,7 +236,14 @@ export const cardsMethods = {
     if (active !== null) {
       const node = nodes.find((candidate) => candidate.id === active);
       // Quella che scrive resta finché si scrive (T41).
-      if (!node || (!overlaps(node, view) && this._writingId !== active)) this._leaveCard(true, false);
+      if (!node) this._leaveCard(true, false);
+      else if (!overlaps(node, view) && this._writingId !== active) {
+        // Il fuoco che era dentro va alla lavagna e non a una scheda che non si
+        // vede più: Alt+← torna indietro anche dopo il salto di un link.
+        const inside = this._cards.get(active)?.article.contains(document.activeElement) === true;
+        this._leaveCard(false, false);
+        if (inside) this._viewport.focus({ preventScroll: true });
+      }
     }
     // La scheda attiva, e quella in cui si sta entrando, restano vive anche
     // se la regola le spegnerebbe (lo zoom, il limite).
@@ -465,7 +472,10 @@ export const cardsMethods = {
         return;
       }
       // Il doppio clic su «Apri» (UX-718) è già due clic suoi: la scheda non entra.
-      if (e.target instanceof Element && e.target.closest("[data-card-open]")) return;
+      if (e.target instanceof Element && e.target.closest("[data-card-open]")) {
+        this._armLostTyping(e.timeStamp);
+        return;
+      }
       // Dentro la scheda attiva il doppio clic è del contenuto (una parola);
       // in una nota che si legge comincia a scriverci (T41).
       // L'elemento sotto il gesto, per una scheda che scrive da lì (la cella
@@ -485,6 +495,9 @@ export const cardsMethods = {
       const takesGesture = entry.node.type === "file" || (kind !== null && DOUBLE_CLICK_ENTERS.has(kind));
       if (takesGesture) this._enterOrEdit(entry.node, from, { x: e.clientX, y: e.clientY });
       else this._beginCardEdit(entry.node, null, { x: e.clientX, y: e.clientY });
+      // Niente di aperto (la sola lettura, un file che manca): le lettere che
+      // seguono non diventano strumenti, come dopo un doppio clic su un filo.
+      if (this._editor === null && this._activeId === null && this._cardWait === null) this._armLostTyping(e.timeStamp);
     });
     return entry;
   },
@@ -552,9 +565,7 @@ export const cardsMethods = {
     // Una vista dipende solo dalla scheda; il corpo di sempre anche dalla
     // lingua, e quello di testo dalle sintassi e dalla sola lettura (il
     // pulsante che ne fa una nota).
-    const viewKey = cardBodyKey(node, renderer ? this._viewKeyOf(node)
-      : node.type === "text" ? `${this._languageRound}:${this._formsRound}:${this._readOnly}`
-      : `${this._languageRound}`);
+    const viewKey = this._bodyKeyOf(node, renderer !== null);
     // Il file cambiato (o la scheda) non è più quello che mancava: si riprova.
     if (entry.missingFor !== null && entry.missingFor !== viewKey) entry.missingFor = null;
     // Il segnaposto di un file mancante dipende dalla lingua e dalla sola lettura (i gesti).
@@ -569,7 +580,44 @@ export const cardsMethods = {
     entry.bodyKey = key;
     if (missing && cards) this._fillMissing(entry, body, node, cards);
     else if (renderer && kind && cards) this._mountView(entry, node, kind, renderer, cards.snapshots);
-    else this._fillBody(entry, body, node);
+    else {
+      this._fillBody(entry, body, node);
+      if (node.type === "file" && cards) this._watchPlainFile(entry, node, cards);
+    }
+  },
+
+  /** La chiave del corpo di `node` quando il suo file c'è, con la vista di un renderer (`viewed`) o senza. */
+  _bodyKeyOf(this: CanvasEngine, node: CanvasNode, viewed: boolean): string {
+    return cardBodyKey(node, viewed ? this._viewKeyOf(node)
+      : node.type === "text" ? `${this._languageRound}:${this._formsRound}:${this._readOnly}`
+      : `${this._languageRound}`);
+  },
+
+  /**
+   * Una scheda di file che nessun renderer mostra (un audio, un archivio) non
+   * legge il file, dunque non può accorgersi che manca: lo chiede la tela con
+   * `CanvasCards.exists`, subito e a ogni cambio del file. Nel dubbio (la
+   * domanda fallisce) la scheda resta com'è.
+   */
+  _watchPlainFile(this: CanvasEngine, entry: CardEntry, node: CanvasNode, cards: CanvasCards): void {
+    const exists = cards.exists;
+    const path = cardTarget(node).path;
+    if (!exists || path === "") return;
+    const life = openLifetime();
+    entry.viewLife = life;
+    // Due cambi vicini: conta solo la domanda più nuova.
+    let asked = 0;
+    const ask = async (): Promise<void> => {
+      const round = ++asked;
+      const there = await exists(path);
+      if (life.closed || round !== asked || there) return;
+      this._markMissing(entry);
+    };
+    const check = (): void => void ask().catch((error: unknown) => {
+      console.warn(`canvas: non so se il file della scheda ${entry.id} c'è`, error);
+    });
+    life.add(cards.watch(path, check));
+    check();
   },
 
   /**
@@ -683,7 +731,8 @@ export const cardsMethods = {
    * il file non torna (o cambia): allora la sua vista si rimonta.
    */
   _markMissing(this: CanvasEngine, entry: CardEntry): void {
-    entry.missingFor = cardBodyKey(entry.node, this._viewKeyOf(entry.node));
+    const kind = cardKindOf(entry.node);
+    entry.missingFor = this._bodyKeyOf(entry.node, !!(kind && this._options.cards?.registry.rendererFor(kind)));
     this._refreshCard(entry, entry.node, true);
   },
 
@@ -909,7 +958,7 @@ export const cardsMethods = {
         link.textContent = node.subpath ? `${path}${node.subpath}` : path;
         link.addEventListener("click", (e) => {
           e.stopPropagation();
-          void this._options.onOpenPath?.(`/${path.replace(/^\/+/, "")}${node.subpath ?? ""}`, this._options.documentId);
+          this._openFileNode(entry.node, e.ctrlKey || e.metaKey);
         });
         body.append(link);
         break;

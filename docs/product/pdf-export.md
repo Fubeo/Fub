@@ -345,7 +345,8 @@ Il pulsante del profilo nella barra apre il menu «Profili di esportazione»:
   per le note «tipo»»: il segno dice se il profilo scelto lo è; un clic lo
   accende o lo spegne. Il predefinito del tipo vale prima di quello del
   vault.
-- «Torna al profilo com'era» rimette le regolazioni del profilo scelto.
+- «Torna al profilo com'era» rimette le regolazioni del profilo scelto; un
+  carattere del vault ancora in lettura non ci cade più sopra.
 
 Ogni voce passa dai comandi del core (`pdf.profiles`, `pdf.profile_save`,
 `pdf.profile_copy`, `pdf.profile_rename`, `pdf.profile_default`); un avviso
@@ -370,7 +371,8 @@ spazio non si apre:
   nota, col suo nome. Un profilo nominato che non c'è è un errore che lo
   nomina;
 - se qualcosa va storto (la nota non si salva, l'impaginazione fallisce) un
-  avviso dice quale nota e perché. Una nota che non c'è si nomina col suo
+  avviso dice quale nota e perché, anche quando intanto si è aperto un altro
+  vault: il PDF si scrive solo in quello della richiesta. Una nota che non c'è si nomina col suo
   percorso nel vault, mai con quello del disco.
 
 Chi chiama ancora `export.run` con i due id del vecchio PDF di solo testo,
@@ -388,6 +390,8 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
   pagine dopo una pausa breve (400 ms). Se la resa nuova fallisce, l'errore
   si dice e restano le pagine di prima, che si finiscono di impaginare e
   seguono ancora le regolazioni.
+- Aprire un altro vault chiude lo spazio; l'avviso di un PDF già salvato apre
+  sempre quello del suo vault.
 - «Stampa…» (o Ctrl P nello spazio) aspetta l'impaginazione finale e manda
   al sistema le stesse pagine che si vedono, con il formato della carta.
 - «Esporta» su una nota scrive il PDF nel vault (`export/save.ts`):

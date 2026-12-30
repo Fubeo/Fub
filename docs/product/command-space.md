@@ -44,6 +44,7 @@ mostra le azioni di una nota).
 | Tutto | nessuno | i file per nome, il testo delle note, i titoli della nota aperta e le impostazioni |
 | Comandi | `>` | i comandi del registro e le viste |
 | Impostazioni | `,` | le voci di configurazione (Invio apre in Impostazioni; Ctrl-Invio commuta un interruttore sul posto) |
+| Workspace | `\|` | le disposizioni dei riquadri salvate, e la voce che salva quella di adesso |
 | Etichette | `#` | le etichette del vault, con quante note le portano |
 | Persone | `@` | le note della cartella delle persone; una persona che non c'è si crea |
 | Blocchi | `/` | i blocchi che il «/» della nota aperta sa inserire, con «Testo» in testa |
@@ -88,6 +89,8 @@ Con un testo Tutto mostra tre gruppi, nell'ordine:
   macOS, è la stessa `à`. Dentro un gradino i documenti
   vengono prima degli altri file (la nota `Capitolo 3` prima di
   `Capitolo 3.pdf`), e fra pari resta l'ordine di pertinenza dell'indice.
+  Una nota trovata soltanto per un suo alias mostra l'alias, e a destra «alias
+  di» col suo percorso.
   Tutto il gruppo dei nomi viene prima delle note che citano il testo nel
   contenuto. Due note con lo stesso nome in cartelle diverse portano accanto
   al nome, su un gettone, la cartella che le distingue: le ultime cartelle
@@ -123,6 +126,7 @@ metà o con un guasto la frase dice quello, e non si crea niente.
 |---|---|
 | Invio | apre la riga attiva qui, o esegue il comando, o inserisce il blocco |
 | Ctrl-Invio (Cmd-Invio su Mac) | apre a lato, in un riquadro accanto a quello col fuoco |
+| Trascinare la riga di una nota | la porta in una nota (un collegamento), sulle schede, nei segnalibri o fuori da Fub |
 | Alt-Invio | apre una nota nella [sbirciata](editor-links.md#la-sbirciata); un altro file a lato |
 | Maiusc-Invio | apre come Invio; quando la risposta offre di creare, crea la nota col nome scritto |
 | Tab | mostra le azioni della riga attiva, se è una nota o una persona |
@@ -178,7 +182,9 @@ la nota sparita esce dall'elenco e dall'anteprima, una ricerca che non trovava
 niente trova la nota arrivata nell'indice. La riga scelta con le frecce resta
 scelta, se c'è ancora; altrimenti la scelta è la prima riga. Un Invio dato
 mentre l'elenco si rifà vale per la riga su cui era; se quella è sparita, non
-apre niente. Le azioni aperte non si rifanno.
+apre niente. Le azioni aperte non si rifanno: l'elenco si rifà quando ci si
+torna. Se i documenti cambiano mentre una risposta è in arrivo, la domanda si
+ripete appena arriva.
 
 ### Riga e Aiuto
 

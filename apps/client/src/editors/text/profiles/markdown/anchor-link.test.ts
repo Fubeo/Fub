@@ -23,6 +23,20 @@ describe("anchorAtCursor", () => {
     expect(anchorAtCursor(state("Su due\nrighe ^cap1  \n---\n", 3))?.anchor).toEqual({ kind: "block", id: "cap1" });
   });
 
+  it("un titolo che il suo testo non ritrova prende un id, al posto dei segni che lo chiudono", () => {
+    expect(anchorAtCursor(state("# Con [[Nota]] dentro\n", 3))?.anchor).toEqual({ kind: "heading", text: "Con Nota dentro" });
+    const write = (doc: string, head: number) => {
+      const from = state(doc, head);
+      const found = anchorAtCursor(from, fixed)!;
+      let after = doc;
+      writeAnchor(found)({ state: from, dispatch: (tr) => { after = tr.state.doc.toString(); } });
+      expect(anchorAtCursor(state(after, head))).toEqual({ anchor: found.anchor, insert: null });
+      return after;
+    };
+    expect(write("# Note\n\n# Note ##\n", 10)).toMatch(/^# Note\n\n# Note \^\w{6}\n$/);
+    expect(write("Note\n===\n\nNote\n===\n", 11)).toMatch(/^Note\n===\n\nNote \^\w{6}\n===\n$/);
+  });
+
   it("un paragrafo con l'id lo riusa, senza scrivere", () => {
     const found = anchorAtCursor(state("prima riga\nseconda ^esiste\n", 2));
     expect(found).toEqual({ anchor: { kind: "block", id: "esiste" }, insert: null });

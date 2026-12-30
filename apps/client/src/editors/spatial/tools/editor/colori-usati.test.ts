@@ -97,6 +97,13 @@ describe("tools/editor/colori-usati (Piano 8 T15)", () => {
     expect([out.changed, out.lockedSkipped]).toEqual([1, 1]);
   });
 
+  it("il riempimento di una linea, che non si vede, non si ricolora e non si conta", () => {
+    const linea = `<line id="o1" x1="0" y1="0" x2="9" y2="9" fill="#ff0000" stroke="#00ff00"/>`;
+    const bloccata = `<line id="o2" x1="0" y1="9" x2="9" y2="0" fill="#ff0000" stroke="#00ff00" fub:locked="true"/>`;
+    const out = ricolora(wrap(linea + bloccata));
+    expect([out.changed, out.lockedSkipped, out.ops]).toEqual([0, 0, 0]);
+  });
+
   it("un gruppo con dentro un oggetto bloccato che eredita non cambia il colore del bloccato", () => {
     const out = ricolora(
       wrap(

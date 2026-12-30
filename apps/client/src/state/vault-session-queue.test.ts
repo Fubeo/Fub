@@ -34,6 +34,12 @@ const world = vi.hoisted(() => ({
   recordHeld: null as Promise<{ doc: string; reason: string }[]> | null,
   /// Quante volte è stato chiesto di svuotare le finestre di documento.
   drained: 0,
+  /// Lo smontaggio delle sessioni, se bloccato (una volta sola).
+  resetting: null as Promise<string[]> | null,
+  /// I vault dei quali non si ascoltano più i fatti.
+  left: [] as string[],
+  /// Con che cosa si apre un vault senza schede; `null`: c'è una scheda.
+  firstNote: null as (() => Promise<string>) | null,
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -64,7 +70,11 @@ vi.mock("../host/query", () => ({
 vi.mock("./document-controller", () => ({
   showHeldDocuments: async () => {},
   freezeDocumentSurfaces: (on: boolean) => { world.frozen = on; },
-  resetDocumentsForVault: async () => [],
+  resetDocumentsForVault: async () => {
+    const gate = world.resetting;
+    world.resetting = null;
+    return gate ? await gate : [];
+  },
   synchronize: async () => {
     const error = world.syncError;
     world.syncError = null;
@@ -78,14 +88,14 @@ vi.mock("./document-controller", () => ({
   openingsSoFar: () => 0,
   openDocument: async () => true,
 }));
-vi.mock("./layout", () => ({ activeTab: () => ({}), loadLayout: async () => { await world.viewed; } }));
+vi.mock("./layout", () => ({ activeTab: () => (world.firstNote ? null : {}), loadLayout: async () => { await world.viewed; } }));
 vi.mock("./organization", () => ({ loadOrganization: async () => {} }));
 vi.mock("./pane-mode", () => ({ preferredPaneMode: () => "read" }));
 vi.mock("../ui/primary-views", () => ({ setPrimaryViews: () => {} }));
 vi.mock("../ui/commands", () => ({ allCommands: () => [], keybindingKey: (id: string) => id, loadKeyOverrides: async () => {} }));
 vi.mock("../ui/key-conflicts", () => ({ conflictMessage: () => null }));
-vi.mock("./vault", () => ({ beforeNote: async () => null, loadCommandSpecs: async () => {} }));
-vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: () => {} }));
+vi.mock("./vault", () => ({ beforeNote: async () => (await world.firstNote?.()) ?? null, loadCommandSpecs: async () => {} }));
+vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: (root: string) => { world.left.push(root); } }));
 vi.mock("./document-windows", () => ({
   adoptDocumentWindows: async () => { world.adopted.push(vaultOpening() ? "apertura in corso" : state.vaultRoot ?? ""); },
   drainDocumentWindows: async () => { world.drained++; return true; },
@@ -158,6 +168,9 @@ beforeEach(() => {
   world.statusGates.clear();
   world.recordHeld = null;
   world.drained = 0;
+  world.resetting = null;
+  world.left.length = 0;
+  world.firstNote = null;
   notices.length = 0;
   sessionStorage.clear();
   state.vaultRoot = "/primo";
@@ -657,4 +670,73 @@ it("una chiusura abbandonata durante recordHeld che risponde dopo non ferma gli 
   await closing;
   expect(world.frozen).toBe(false);
   expect(world.drained).toBe(drained);
+});
+
+describe("un'apertura abbandonata che risponde dopo", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it("durante recordHeld non svuota le finestre di documento e non toglie il fuoco a chi scrive adesso", async () => {
+    let answerHeld!: (refused: { doc: string; reason: string }[]) => void;
+    world.recordHeld = new Promise((resolve) => { answerHeld = resolve; });
+    const vaults = session();
+    const stuck = vaults.open("/a");
+    await wait(1);
+    const chosen = vaults.open("/b");
+    await wait(CHOICE_PATIENCE_MS);
+    expect(await Promise.all([stuck, chosen])).toEqual(["overtaken", "opened"]);
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    let blurred = 0;
+    field.addEventListener("blur", () => { blurred++; });
+    const drained = world.drained;
+    const steps = world.steps.length;
+    answerHeld([]);
+    await wait(1);
+    expect(blurred).toBe(0);
+    expect(document.activeElement).toBe(field);
+    expect(world.drained).toBe(drained);
+    // Finita quella abbandonata, all'host si ridice solo il vault scelto.
+    expect(world.steps.slice(steps)).toEqual(["apre /b"]);
+    field.remove();
+  });
+
+  it("un rifiuto arrivato tardi non è un avviso per il vault di adesso", async () => {
+    let answerHeld!: (refused: { doc: string; reason: string }[]) => void;
+    world.recordHeld = new Promise((resolve) => { answerHeld = resolve; });
+    const vaults = session();
+    void vaults.open("/a");
+    await wait(1);
+    const chosen = vaults.open("/b");
+    await wait(CHOICE_PATIENCE_MS);
+    expect(await chosen).toBe("opened");
+    const said = notices.length;
+    answerHeld([{ doc: "conti.csv", reason: "formula non valida" }]);
+    await wait(1);
+    expect(notices).toHaveLength(said);
+  });
+
+  it("scelto di nuovo il vault di prima mentre le sue sessioni si smontano, i suoi fatti arrivano ancora", async () => {
+    let answerReset!: (dirty: string[]) => void;
+    world.resetting = new Promise((resolve) => { answerReset = resolve; });
+    const vaults = session();
+    const stuck = vaults.open("/a");
+    await wait(1);
+    const back = vaults.open("/primo");
+    await wait(CHOICE_PATIENCE_MS);
+    expect(await Promise.all([stuck, back])).toEqual(["overtaken", "opened"]);
+    expect(state.vaultRoot).toBe("/primo");
+    answerReset(["conti.csv"]);
+    await wait(1);
+    expect(world.left).not.toContain("/primo");
+    // Quel testo non è salvo, e nessun altro lo sa.
+    expect(notices.some((notice) => notice.includes("conti.csv"))).toBe(true);
+  });
+});
+
+it("la prima nota che non si trova non fa sembrare fallita un'apertura riuscita", async () => {
+  world.firstNote = () => Promise.reject(new Error("nessuna risposta"));
+  expect(await session().open("/a")).toBe("opened");
+  expect(state.vaultRoot).toBe("/a");
+  expect(notices).toEqual(["nessuna risposta"]);
 });

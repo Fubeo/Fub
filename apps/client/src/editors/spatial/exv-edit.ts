@@ -47,7 +47,7 @@ import { fitsStyle, STYLE_FIELDS } from "./exv-style-fields";
 import { EXV_DEFAULT_STYLE, type ExvStyleState, type ExvSurfaceHost, type ExvToolId } from "./exv-host";
 import { ExvHistory, type ExvStep } from "./exv-history";
 import { exvName } from "./exv-names";
-import { center, col, exvBounds, family, num, type Pt } from "./exv-render";
+import { center, col, exvAway, exvBounds, family, num, type Pt } from "./exv-render";
 import { placeTyping, typingCaret } from "./exv-type-place";
 import { relinkTyped, typedFile, typedFrom, typedNew, typedValue, writeTyped, type ExvTyping } from "./exv-typed";
 import { exvWrite, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
@@ -279,7 +279,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   const anyLocked = (els: readonly ExvElement[]): boolean => els.some((q) => q["locked"] === true);
   /** Tutto ciò che si prende: né ciò che è nascosto né ciò che ha il lucchetto. */
   const selectAll = (): void =>
-    select(live().filter((q) => q["locked"] !== true && !hiddenNow().has(q.id) && !(q.type === "text" && q["containerId"])).map((q) => q.id));
+    select(live().filter((q) => q["locked"] !== true && !exvAway(q, hiddenNow()) && !(q.type === "text" && q["containerId"])).map((q) => q.id));
 
   // ——— trovare: dall'alto; una forma vuota si prende dal bordo ———
   const tol = (): number => 6 / io.scale();
@@ -288,7 +288,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const m = byId(els);
     for (let i = els.length - 1; i >= 0; i--) {
       const e = els[i];
-      if (e.isDeleted || hiddenNow().has(e.id) || (!all && e["locked"] === true)) continue;
+      if (e.isDeleted || exvAway(e, hiddenNow()) || (!all && e["locked"] === true)) continue;
       if (!hitEl(e, p, tol())) continue;
       const ring = EXV_BOX.has(e.type) && col(e["backgroundColor"], "transparent") === "transparent" && !innerOf(m, e).length && !sel.includes(e.id);
       if (ring && hitEl(e, p, -tol())) continue;
@@ -310,7 +310,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const els = scene() ?? [];
     for (let i = els.length - 1; i >= 0; i--) {
       const q = els[i];
-      if (q.isDeleted || q.id === self || !EXV_BINDS.has(q.type) || (q.type === "text" && q["containerId"]) || hiddenNow().has(q.id)) continue;
+      if (q.isDeleted || q.id === self || !EXV_BINDS.has(q.type) || (q.type === "text" && q["containerId"]) || exvAway(q, hiddenNow())) continue;
       if (hitEl(q, p, tol() + 8 / io.scale())) return q.id;
     }
     return null;
@@ -536,7 +536,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       const m = by();
       const ids: string[] = [];
       for (const q of live()) {
-        if (q["locked"] === true || hiddenNow().has(q.id) || (q.type === "text" && q["containerId"])) continue;
+        if (q["locked"] === true || exvAway(q, hiddenNow()) || (q.type === "text" && q["containerId"])) continue;
         const B = exvBounds([q]);
         if (B && B[0] >= x0 && B[2] <= x1 && B[1] >= y0 && B[3] <= y1) ids.push(...groupOf(q.id, m));
       }
@@ -1035,8 +1035,13 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const chosen = selEls(m);
     // Ciò che una cornice o una forma scelta porta con sé si muove con lei: non
     // si allinea anche per conto suo.
-    const carried = new Set(chosen.flatMap((q) => [...moveSet([q.id])].filter((id) => id !== q.id)));
-    const S = chosen.filter((q) => !carried.has(q.id));
+    const chosenIds = new Set(chosen.map((q) => q.id));
+    const taken = (id: unknown, self: string): boolean => typeof id === "string" && id !== self && chosenIds.has(id);
+    const carried = (q: ExvElement): boolean => {
+      const box = q["containerId"];
+      return taken(q["frameId"], q.id) || taken(box, q.id) || (typeof box === "string" && taken(m.get(box)?.["frameId"], q.id));
+    };
+    const S = chosen.filter((q) => !carried(q));
     const units = new Map<string, ExvElement[]>();
     for (const q of S) {
       const g = (Array.isArray(q["groupIds"]) ? (q["groupIds"] as string[]) : []).slice(-1)[0] ?? q.id;

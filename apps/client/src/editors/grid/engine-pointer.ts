@@ -194,13 +194,22 @@ export const pointerMethods = {
     const down = this._pinned(event, this._under(event));
     this._touchDown(event);
     const touch = this._touch;
-    this._afterFormula(() => {
-      if (!this._pressTaken(down()) || !touch) return;
+    const run = (): void => {
+      const press = down();
+      // Anche la cella aperta dietro la prima formula può averne una da
+      // provare: il tocco aspetta pure quella, come `_holdPress`.
+      const leap = this._leaping;
+      if (leap && this._pressTries(press)) {
+        leap.next.unshift({ run, moves: true });
+        return;
+      }
+      if (!this._pressTaken(press) || !touch) return;
       touch.taken = true;
       // Il dito è ancora giù: il riferimento lo segue dal vivo.
       if (this._touch === touch) this._cancelTouch();
       else this._endDrag(false, false);
-    }, undefined, true, true);
+    };
+    this._afterFormula(run, undefined, true, true);
   },
 
   /// Un dito giù sulla griglia (B4). Sulla presa di una maniglia del tocco
@@ -417,6 +426,11 @@ export const pointerMethods = {
     drag.y = event.clientY;
     this._dragTo(drag);
     this._dragScrollIfOutside(drag);
+  },
+
+  /// Vero mentre si trascina nella griglia: la selezione non è ancora quella.
+  dragging(this: GridEngine): boolean {
+    return this._drag !== null;
   },
 
   /// Porta il gesto al punto `drag.x`, `drag.y`: fuori dalla griglia vale il

@@ -301,11 +301,16 @@ fn written_lines(source: &str, start: usize, end: usize) -> usize {
         .unwrap_or(1)
 }
 
-/// Quante righe di testo ha il titolo fra `start` ed `end`. Uno con `#` ne ha
-/// una; uno sottolineato con `===` o `---` le ha tutte tranne l'ultima: un id
-/// scritto lì non sarebbe un id, e il titolo non sarebbe più un titolo.
-fn heading_lines(source: &str, start: usize, end: usize) -> usize {
-    written_lines(source, start, end).saturating_sub(1).max(1)
+/// Quante righe ci sono da `start` alla fine del testo del titolo in `span`.
+/// Uno con `#` ha una riga sola, anche quando comincia sotto il segno della
+/// sua voce; uno sottolineato con `===` o `---` ne ha di più, e l'ultima non è
+/// testo: un id scritto lì non sarebbe un id, e il titolo non sarebbe più un
+/// titolo.
+fn heading_lines(source: &str, start: usize, span: Span) -> usize {
+    let underlined = written_lines(source, span.start, span.end) > 1;
+    // `start` può stare dentro il titolo: almeno una riga c'è sempre.
+    let lines = written_lines(source, start, span.end);
+    lines.saturating_sub(usize::from(underlined)).max(1)
 }
 
 /// Dove si scrive l'id di una voce di elenco, guardando il suo primo blocco
@@ -319,7 +324,7 @@ fn item_place(source: &str, start: usize, item: &ListItem) -> IdPlace {
             lines: written_lines(source, start, span.end),
         },
         Some(Block::Heading { span, .. }) => IdPlace::Lines {
-            lines: heading_lines(source, start, span.end),
+            lines: heading_lines(source, start, *span),
         },
         Some(_) => IdPlace::Nowhere,
     }
@@ -402,7 +407,7 @@ pub(super) fn blocks_in(source: &str, body: &[Block], start: usize, end: usize) 
                 if count == 0 {
                     place = Some(match block {
                         Block::Heading { .. } => IdPlace::Lines {
-                            lines: heading_lines(source, start, span.end),
+                            lines: heading_lines(source, start, span),
                         },
                         _ => IdPlace::Tail,
                     });

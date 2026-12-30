@@ -390,6 +390,20 @@ describe("i PDF e i documenti, di cui l'anteprima la fa un'app (T31)", () => {
     return { ...booted, asks };
   }
 
+  it("un PDF che cambia sul disco perde le sue risposte, anche se per il kernel è una risorsa", async () => {
+    const { host, previews, heard, asks } = await bootPdf((doc, size) => pdfPreview(doc, size, "off", png(8, 8)));
+    await previews.previewOf(GUIDA, "small");
+    host.emit({ type: "entry_changed", id: GUIDA, kind: "asset" });
+    await settle();
+    expect(heard).toContain(GUIDA);
+    expect(previews.peekPreview(GUIDA, "small")).toBeNull();
+    await previews.previewOf(GUIDA, "small");
+    expect(asks).toEqual([`${GUIDA}:small`, `${GUIDA}:small`]);
+    host.emit({ type: "entry_renamed", from: GUIDA, to: "Manuali/nuova.pdf", kind: "asset" });
+    await settle();
+    expect(previews.peekPreview(GUIDA, "small")).toBeNull();
+  });
+
   it("renderOnOpen col consenso acceso e l'anteprima che manca: craft_render una volta, piccola", async () => {
     const { host, previews, asks } = await bootPdf((doc, size) => pdfPreview(doc, size, "on"));
     await previews.renderOnOpen(GUIDA);

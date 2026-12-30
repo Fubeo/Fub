@@ -10,6 +10,7 @@
 import { releaseSession } from "./card-writes";
 import { panes, pane, panesWithDoc, setLayout, type Layout } from "./layout";
 import { mayLeave } from "./leave-pane";
+import { vaultVisit } from "./store";
 
 /// I documenti di adesso che `next` non mostra.
 function unwatchedIn(next: Layout): string[] {
@@ -40,9 +41,13 @@ function unwatchedIn(next: Layout): string[] {
 /// Fra il sì e il cambio non si aspetta niente: ciò che si batte dopo sta già
 /// nella disposizione nuova. I documenti che nessuno guarda più si lasciano alla
 /// fine, quando le loro superfici hanno consegnato ciò che tenevano.
+///
+/// Se mentre si aspetta il sì si apre un altro vault, `next` non è sua: `false`.
 export async function applyShellLayout(next: Layout): Promise<boolean> {
+  const visit = vaultVisit();
   const may = mayLeave((l) => setLayout(next, l));
   if (may !== true && !await may) return false;
+  if (vaultVisit() !== visit) return false;
   const unwatched = unwatchedIn(next);
   setLayout(next);
   const doc = await import("./document-controller");

@@ -81,6 +81,7 @@ function creaCon(motore: MotoreDelDisegno, selezione: string[] = ["oa1a1a1a1"]) 
     vita,
     selezione: () => selezione,
     applica: vi.fn(),
+    applicaEntrato: vi.fn(),
     annuncia: vi.fn(),
   };
   return { appunti: creaAppuntiCompleto(dipendenze), dipendenze, vita };
@@ -426,7 +427,7 @@ describe("le varianti d'incolla (K6 T11, giro F)", () => {
       const { appunti, dipendenze } = creaCon(motore);
       await appunti.incolla(letturaDi(ALTRO_SVG), { comando, etichetta: "Etichetta della voce" });
       expect(ids()).toEqual(["disegno.clipboard.importSvg", "disegno.clipboard.conflicts", `disegno.${comando}`]);
-      expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Etichetta della voce");
+      expect(vi.mocked(dipendenze.applicaEntrato)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Etichetta della voce");
     }
   });
 
@@ -444,7 +445,7 @@ describe("le varianti d'incolla (K6 T11, giro F)", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incollaDaMenu({ comando: "edit.pasteOnAllArtboards", etichetta: "Incolla su tutte le tavole" });
     expect(ids()).toEqual(["disegno.clipboard.importSvg", "disegno.clipboard.conflicts", "disegno.edit.pasteOnAllArtboards"]);
-    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Incolla su tutte le tavole");
+    expect(vi.mocked(dipendenze.applicaEntrato)).toHaveBeenCalledWith(expect.objectContaining({ ops: "[]" }), "Incolla su tutte le tavole");
   });
 
   it("senza opzioni l'incolla resta «Incolla» del motore", async () => {
@@ -452,7 +453,7 @@ describe("le varianti d'incolla (K6 T11, giro F)", () => {
     const { appunti, dipendenze } = creaCon(motore);
     await appunti.incolla(letturaDi(ALTRO_SVG));
     expect(ids()).toContain("disegno.edit.paste");
-    expect(vi.mocked(dipendenze.applica)).toHaveBeenCalledWith(expect.anything(), t("draw.paste"));
+    expect(vi.mocked(dipendenze.applicaEntrato)).toHaveBeenCalledWith(expect.anything(), t("draw.paste"));
   });
 });
 

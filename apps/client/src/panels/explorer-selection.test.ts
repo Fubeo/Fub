@@ -420,6 +420,26 @@ describe("scelta multipla dell'albero", () => {
     });
   });
 
+  it("i link copiati vanno nell'ordine dell'albero, non dei clic", () => {
+    click("c.md", { ctrlKey: true });
+    click("a.md", { ctrlKey: true });
+    const { items, searchable } = sel.menuFor("a.md")!;
+    items.find((item) => item.label === "Copia i link")!.run!();
+    searchable.find((item) => item.label === "Copia i file")!.run!();
+    expect(copyLinks).toHaveBeenCalledWith(["a.md", "c.md"]);
+    expect(copy).toHaveBeenCalledWith(["a.md", "c.md"]);
+  });
+
+  it("Esc a scelta svuotata col Ctrl-clic riporta la scelta di uno", () => {
+    current = "a.md";
+    click("a.md");
+    click("a.md", { ctrlKey: true });
+    click("a.md", { ctrlKey: true });
+    row("b.md").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    click("c.md", { ctrlKey: true });
+    expect(sel.paths()).toEqual(["a.md", "c.md"]);
+  });
+
   it("allo smontaggio toglie la barra e il segno sulla lista", () => {
     life.close();
     expect(document.querySelector(".tree-selection")).toBeNull();

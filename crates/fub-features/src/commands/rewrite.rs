@@ -219,6 +219,9 @@ pub(super) fn vault_replace(
         let (revision, spans) = match look() {
             Ok(Some(found)) => found,
             Ok(None) => continue,
+            // Un lavoro fermato non è un guasto di questa nota: si ferma tutto.
+            // Un permesso negato invece può essere del solo file.
+            Err(error @ PluginError::Cancelled(_)) => return Err(error),
             Err(error) => {
                 skipped.push(Failure::of(doc, error));
                 continue;
@@ -240,7 +243,20 @@ pub(super) fn vault_replace(
     }
 
     let occorrenze: usize = counts.iter().sum();
-    let summary = count_pair(P_REPLACE, A_OCCURRENCES, occorrenze, A_NOTES, planned.len());
+    // Le note che non si leggono si dicono già nel piano: chi lo guarda vede
+    // la frase, non l'esito parziale.
+    let summary = if skipped.is_empty() {
+        count_pair(P_REPLACE, A_OCCURRENCES, occorrenze, A_NOTES, planned.len())
+    } else {
+        Text::message(
+            P_REPLACE_PARTIAL,
+            vec![
+                Arg::int(A_OCCURRENCES, occorrenze as i64),
+                Arg::int(A_NOTES, planned.len() as i64),
+                Arg::text(A_FAILED, why(&skipped)),
+            ],
+        )
+    };
 
     if mode.is_dry_run() {
         let attempted = planned.len() + skipped.len();
@@ -274,6 +290,9 @@ pub(super) fn vault_replace(
                 replaced += count;
                 back.push(PlannedEdit::new(doc, report.inverse()));
             }
+            // Finché niente è scritto, come nella lettura; dopo no: chi legge
+            // deve sapere quali note sono cambiate, e poterle annullare.
+            Err(error @ PluginError::Cancelled(_)) if back.is_empty() => return Err(error),
             Err(and) => failed.push(Failure::of(doc, and)),
         }
     }

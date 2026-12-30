@@ -11,10 +11,18 @@ import { MENU_RULE, type SurfaceMenu } from "../editors/core/editor-menu";
 import type { EditorActionState } from "../editors/core/editor-actions";
 import type { CommandEntry } from "../ui/commands";
 import { closeContextMenu, type MenuItem } from "../ui/menu";
+import { enterVaultVisit, leaveVaultVisit } from "../state/store";
 import { composeEditorMenu, fromKeyboard, openEditorMenu, type EditorMenuHost } from "./editor-menu";
 
-// Le voci dei plugin passano dall'host vero: qui nessuna view ne offre.
-vi.mock("../ui/context-views", () => ({ contextMenuItems: async () => [], hasContextMenuViews: () => false }));
+// Le voci dei plugin passano dall'host vero: qui una view ne offre solo dove il test lo dice.
+const plugins = vi.hoisted(() => ({ on: false, asked: [] as string[] }));
+vi.mock("../ui/context-views", () => ({
+  contextMenuItems: async (target: { id: string }) => {
+    plugins.asked.push(target.id);
+    return [{ label: "Dal componente", run: () => {} }];
+  },
+  hasContextMenuViews: () => plugins.on,
+}));
 // «Comandi ▸» filtra le specifiche dichiarate per il «/», senza vault.
 vi.mock("../state/slash", () => ({
   slashCandidates: (specs: readonly CommandSpec[]) => specs.filter((spec) => spec.surfaces.includes("slash")),
@@ -328,5 +336,26 @@ describe("l'apertura dal riquadro", () => {
     expect(fromKeyboard(key)).toBe(true);
     openEditorMenu(key, pane, hostFor(surface, []));
     expect(asked).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("le voci dei plugin", () => {
+  afterEach(() => {
+    plugins.on = false;
+    plugins.asked.length = 0;
+  });
+
+  it("aperte dopo un cambio di vault non si chiedono per la nota di prima", async () => {
+    plugins.on = true;
+    enterVaultVisit("/uno");
+    const compose = () => composeEditorMenu({ target: { kind: "text" }, note: { kind: "note", id: "Nota.md" } }, hostFor(surfaceWith({}), []))
+      .items.find((item) => typeof item.items === "function")!.items as () => Promise<MenuItem[]>;
+    const before = compose();
+    expect(labels(await before())).toEqual(["Dal componente"]);
+    leaveVaultVisit();
+    enterVaultVisit("/due");
+    expect(await before()).toEqual([]);
+    expect(plugins.asked).toEqual(["Nota.md"]);
+    expect(labels(await compose()())).toEqual(["Dal componente"]);
   });
 });

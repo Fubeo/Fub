@@ -319,11 +319,16 @@ function heard(notice: KernelNotice): void {
     case "vault_closed":
       clear();
       return;
+    // Un PDF o un RAW non è un documento per il kernel: i suoi eventi sono
+    // `entry_*`.
     case "document_changed":
     case "document_removed":
+    case "entry_changed":
+    case "entry_removed":
       forget(event.id);
       return;
     case "document_renamed":
+    case "entry_renamed":
       forget(event.from);
       forget(event.to);
       return;

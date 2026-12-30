@@ -8,10 +8,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IndexResult, JobProgress, JobStatus, KernelEvent, KernelNotice } from "../host/contract";
 import { openLifetime } from "../ui/lifetime";
-import { forwardNotice, onAnyEvent } from "../state/kernel";
+import { enterVault, forwardNotice, leaveVault, onAnyEvent } from "../state/kernel";
 import { apply, exportArtifacts, exportNotes, mountActivity, nameJob, noticeOf, labelOf, queuedJob, remember, showActivity, PAST_LIMIT, type JobRow, type Past } from "./activity";
 import { api } from "../host/ipc";
-import { state } from "../state/store";
+import { emit, enterVaultVisit, state } from "../state/store";
 import samples from "../__fixtures__/mirror-samples.json";
 import { ARTIFACT_JOB } from "../ui/shell-ids.generated";
 import { clearHistory, recentNotices } from "../ui/notify";
@@ -548,6 +548,25 @@ describe("export artifacts from completed transfer jobs", () => {
     expect(lost()[0]).toContain("tre.csv");
     saved();
     await vi.waitFor(() => expect(text()).toContain("/scelta/uno.csv"));
+
+    // Con due esportazioni che si salvano insieme se ne tengono tre; alla fine
+    // del salvataggio si torna a due, via quella appena salvata.
+    let quattro: () => void = () => {};
+    save.mockImplementationOnce(() => new Promise((resolve) => {
+      quattro = () => resolve({ status: "saved", path: "/scelta/quattro.csv" });
+    })).mockImplementationOnce(() => new Promise(() => {}));
+    const pulsante = (file: string) => saveButtons().find((button) => button.closest("li")!.textContent!.includes(file))!;
+    finish("25", "cinque.csv");
+    await vi.waitFor(() => expect(text()).toContain("cinque.csv"));
+    pulsante("quattro.csv").click();
+    pulsante("cinque.csv").click();
+    finish("26", "sei.csv");
+    await vi.waitFor(() => expect(text()).toContain("sei.csv"));
+    expect(text()).toContain("quattro.csv");
+    quattro();
+    await vi.waitFor(() => expect(text()).not.toContain("quattro.csv"));
+    expect(text()).toContain("cinque.csv");
+    expect(lost()).toHaveLength(1);
     lifetime.close();
     save.mockRestore();
     query.mockRestore();
@@ -677,6 +696,52 @@ describe("the notes of an export report", () => {
     expect(exportNotes(done("2", [PNG], many))).toHaveLength(8);
     expect(exportNotes(done("3", [PNG], "rotto"))).toEqual([]);
     expect(exportNotes(notice({ type: "job_done", id: "4", job: "export.run", result: { Ok: { artifacts: [], log: many } } }))).toEqual([]);
+  });
+
+  /// La frase arriva come chiave con i suoi argomenti: senza, il pannello
+  /// mostrava il ripiego inglese anche con l'interfaccia in italiano.
+  const LIMIT = { key: "transfer.limit.reached", args: [{ name: "limit", value: { kind: "int", value: 2 } }] };
+
+  it("keeps the phrase of a note, and drops one that is not a phrase", () => {
+    const said = (text: unknown) =>
+      exportNotes(done("7", [PNG], [{ level: "warning", message: "fallback", entry: null, text }]))[0]!;
+    expect(said(LIMIT).text).toEqual(LIMIT);
+    expect(said({ key: "a.b" }).text).toEqual({ key: "a.b", args: [] });
+    for (const broken of [
+      null, "a.b", { key: 3 }, { key: "" }, { key: "k".repeat(201) },
+      { key: "a.b", args: "no" },
+      { key: "a.b", args: [null] },
+      { key: "a.b", args: [{ name: 1, value: { kind: "int", value: 2 } }] },
+      { key: "a.b", args: [{ name: "n", value: { kind: "html", value: "x" } }] },
+      { key: "a.b", args: [{ name: "n", value: { kind: "text", value: {} } }] },
+      { key: "a.b", args: Array.from({ length: 33 }, () => LIMIT.args[0]) },
+    ]) {
+      expect(said(broken), JSON.stringify(broken)).toEqual({ level: "warning", message: "fallback", entry: null });
+    }
+  });
+
+  it("says a note in the language of the interface, and keeps it short", () => {
+    document.body.innerHTML = `
+      <button id="activity-button"></button>
+      <section id="activity-panel" hidden><ul id="activity-list"></ul></section>
+    `;
+    const query = vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    const lifetime = openLifetime();
+    mountActivity(lifetime);
+    const long = { ...LIMIT, args: [{ name: "limit", value: { kind: "text", value: "9".repeat(900) } }] };
+    forwardNotice(done("8", [PNG], [
+      { level: "warning", message: "The import stopped", entry: null, text: LIMIT },
+      { level: "info", message: "The import stopped", entry: null, text: long },
+    ]));
+    document.getElementById("activity-button")!.click();
+    const texts = [...document.querySelectorAll("#activity-list li")].map((row) => row.textContent ?? "");
+    expect(texts.filter((text) => text.includes("The import stopped"))).toEqual([]);
+    expect(texts.some((text) => /^Attenzione: .*\b2\b/.test(text))).toBe(true);
+    const cut = texts.find((text) => text.includes("999"))!;
+    expect(cut).toHaveLength(300);
+    expect(cut.endsWith("…")).toBe(true);
+    lifetime.close();
+    query.mockRestore();
   });
 
   it("shows them under the files, warnings and errors in words too, even with no file", () => {
@@ -902,6 +967,61 @@ describe("riconciliazione e cambio vault del centro attività", () => {
 
       forwardNotice(notice({ type: "vault_closed", root: "/B" }));
       expect(activeLabels()).toEqual([]);
+    } finally {
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("passando ad altro vault, la chiusura di quello lasciato non svuota i lavori del nuovo, e l'elenco è il suo", async () => {
+    document.body.innerHTML = PANEL;
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "/A";
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(async () =>
+      jobsResult(state.vaultRoot === "/A" ? [job("9", "export.a")] : [job("1", "index.b")]));
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      await flush();
+      expect(activeLabels()).toEqual(["export.a"]);
+      // L'ordine vero di un cambio: B si apre, parte il suo indice, la finestra
+      // lascia A, A si chiude, e solo allora la finestra è in B.
+      enterVault("/B");
+      forwardNotice(notice({ type: "vault_opened", root: "/B" }));
+      forwardNotice(notice({ type: "job_started", id: "1", job: "index.b" }));
+      leaveVault("/A");
+      forwardNotice(notice({ type: "vault_closed", root: "/A" }));
+      expect(activeLabels()).toContain("index.b");
+      await flush();
+      enterVaultVisit("/B");
+      emit("vault", "/B");
+      await flush();
+      expect(activeLabels()).toEqual(["index.b"]);
+    } finally {
+      enterVault("/A");
+      state.vaultRoot = previousVault;
+      lifetime.close();
+      query.mockRestore();
+    }
+  });
+
+  it("entrando in un vault di cui non si è ancora saputa l'apertura, l'elenco lo chiede solo l'annuncio", async () => {
+    document.body.innerHTML = PANEL;
+    const previousVault = state.vaultRoot;
+    state.vaultRoot = "";
+    const query = vi.spyOn(api, "queryIndex").mockImplementation(async () => jobsResult([job("1", "index.b")]));
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      enterVaultVisit("/B");
+      emit("vault", "/B");
+      await flush();
+      expect(query).not.toHaveBeenCalled();
+      forwardNotice(notice({ type: "vault_opened", root: "/B" }));
+      await flush();
+      expect(query).toHaveBeenCalledTimes(1);
     } finally {
       state.vaultRoot = previousVault;
       lifetime.close();

@@ -148,7 +148,7 @@ impl FsStorage {
         let written = (|| -> io::Result<Stat> {
             // Una cartella chiusa in scrittura rifiuta il temporaneo: lo si dice
             // con la cartella, non con la prosa del sistema (UX-039).
-            let mut file = std::fs::File::create(&tmp)
+            let mut file = create_temporary_at(&tmp, existing.as_ref())
                 .map_err(|error| folder_refuses(path.parent().unwrap_or(path), error))?;
             file.write_all(bytes)?;
             if let Some(metadata) = &existing {

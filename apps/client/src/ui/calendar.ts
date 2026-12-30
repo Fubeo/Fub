@@ -221,6 +221,9 @@ export interface CalendarGridOptions {
   readonly keyPrefix?: string;
   readonly slideDir?: number;
   readonly popIso?: string | null;
+  /// Il clic apre anche un giorno del mese senza nota: chi riceve l'azione la
+  /// crea. Senza, quel giorno si sceglie soltanto.
+  readonly openMissing?: boolean;
 }
 
 export function calendarGrid(
@@ -395,7 +398,7 @@ export function calendarGrid(
         } else {
           options.onSelect?.(day.date, true);
         }
-        if (day.note) {
+        if (day.note || (options.openMissing && !day.out)) {
           onAction(day.open_action, []);
         }
       });

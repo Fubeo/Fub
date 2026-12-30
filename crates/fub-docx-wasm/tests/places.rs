@@ -171,3 +171,50 @@ fn a_pane_alone_and_unknown_names_change_nothing() {
     b.put("A", &lost, "Y");
     assert_eq!(b.text(4), "|UXno|YDue|Tre");
 }
+
+/// La lettera del banco appena aperta, senza nessun comando.
+fn untouched() -> Bench {
+    wordcraft_fonts::FontDb::init_test_fonts();
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../fub-format-rich/tests/corpus/banco/lettera.docx");
+    let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut docs = Docs::new();
+    let h = docs.open(&bytes, b"").expect("si apre").0;
+    Bench { docs, h }
+}
+
+#[test]
+fn a_place_given_before_any_command_is_kept_by_the_first_one() {
+    let mut b = untouched();
+    let one = b.caret(json!({"sel": at(2, 1), "pane": "A"}));
+    b.cmd("B", &at(0, 0), "text.newParagraph", json!({}));
+    assert_eq!(
+        b.caret(json!({"sel": one, "pane": "A"}))["focus"],
+        at(3, 1)["focus"]
+    );
+}
+
+#[test]
+fn a_place_in_a_box_with_a_reused_number_is_a_new_one() {
+    let mut b = untouched();
+    let place = at(2, 4);
+    let first = b.cmd("B", &place, "insert.textBox", json!({"text": "Orario"}));
+    let ends = json!({"anchor": first["anchor"], "focus": first["focus"]});
+    let old = b.caret(json!({"sel": ends, "pane": "A"}));
+    let mut whole = place.clone();
+    whole["focus"]["off"] = json!(7);
+    b.cmd("B", &whole, "text.delete", json!({}));
+    let second = b.cmd("B", &place, "insert.textBox", json!({"text": "Orario"}));
+    assert_eq!(second["focus"], first["focus"], "il motore riusa il numero");
+    // A sceglie lo stesso punto nella casella nuova.
+    let ends = json!({"anchor": second["anchor"], "focus": second["focus"]});
+    let new = b.caret(json!({"sel": ends, "pane": "A"}));
+    assert_ne!(new["place"], old["place"]);
+    // B scrive prima, nella stessa casella: il posto di A segue.
+    let mut start = ends["focus"].clone();
+    start["off"] = json!(0);
+    b.put("B", &json!({"anchor": start, "focus": start}), "abc");
+    let off = |sel: &Value| sel["focus"]["off"].as_u64().unwrap();
+    let now = b.caret(json!({"sel": new, "pane": "A"}));
+    assert_eq!(off(&now), off(&new) + 3);
+}

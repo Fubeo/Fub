@@ -27,10 +27,11 @@
 // [decisione 0035]: ../../../docs/decisions/0184-eventi-accodati-e-job.md
 import { api } from "../host/ipc";
 import { activeJobs } from "../host/query";
-import { openVaultRoot, vaultArg } from "../state/store";
+import { on, openVaultRoot, vaultArg } from "../state/store";
 import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNotice, TransferNote } from "../host/contract";
+import type { TransferNoteArg } from "../host/contract-settings";
 import { ARTIFACT_JOB, INDEX_JOB } from "../ui/shell-ids.generated";
-import { onAnyEvent } from "../state/kernel";
+import { isLeftVault, onAnyEvent } from "../state/kernel";
 import { notify, registerBellJobs, registerDock, showPanel, syncBellRing } from "../ui/notify";
 import type { NoticeAction, Tone } from "../ui/notify";
 import { asPluginError, errorText } from "../host/errors";
@@ -347,6 +348,34 @@ export function exportArtifacts(notice: KernelNotice): ExportArtifact[] | null {
  * says. */
 const NOTES_MAX = 8;
 const NOTE_CHARS = 300;
+/** The bounds of a note's phrase: a longer key or a longer list of arguments
+ * is no phrase of a catalogue. */
+const NOTE_KEY_CHARS = 200;
+const NOTE_ARGS = 32;
+const ARG_KINDS: ReadonlySet<unknown> = new Set(["text", "int", "float", "timestamp"]);
+
+function clipNote(text: string): string {
+  return text.length > NOTE_CHARS ? `${text.slice(0, NOTE_CHARS - 1)}…` : text;
+}
+
+/** The phrase of a note, a key with its arguments, when it reads as one: it is
+ * what lets the panel say the note in the language of the interface. Without
+ * it the note keeps its English `message`. */
+function notePhrase(value: unknown): TransferNote["text"] {
+  if (!value || typeof value !== "object") return undefined;
+  const { key, args = [] } = value as Record<string, unknown>;
+  if (typeof key !== "string" || key === "" || key.length > NOTE_KEY_CHARS) return undefined;
+  if (!Array.isArray(args) || args.length > NOTE_ARGS) return undefined;
+  const kept: TransferNoteArg[] = [];
+  for (const arg of args as unknown[]) {
+    const { name, value: held } = (arg ?? {}) as Record<string, unknown>;
+    if (typeof name !== "string" || !held || typeof held !== "object") return undefined;
+    const { kind, value: said } = held as Record<string, unknown>;
+    if (!ARG_KINDS.has(kind) || (typeof said !== "string" && typeof said !== "number")) return undefined;
+    kept.push({ name, value: { kind: kind as TransferNoteArg["value"]["kind"], value: said } });
+  }
+  return { key, args: kept };
+}
 
 /** The notes of an export report that read as notes, bounded: what the export
  * wants the user to know about the files (a size reduced to the limits, a
@@ -358,14 +387,16 @@ export function exportNotes(notice: KernelNotice): TransferNote[] {
   for (const note of log as unknown[]) {
     if (notes.length === NOTES_MAX) break;
     if (!note || typeof note !== "object") continue;
-    const { level, message, entry } = note as Record<string, unknown>;
+    const { level, message, entry, text: said } = note as Record<string, unknown>;
     if ((level !== "info" && level !== "warning" && level !== "error") || typeof message !== "string") continue;
     const text = message.trim();
     if (text === "") continue;
+    const phrase = notePhrase(said);
     notes.push({
       level,
-      message: text.length > NOTE_CHARS ? `${text.slice(0, NOTE_CHARS - 1)}…` : text,
+      message: clipNote(text),
       entry: typeof entry === "string" ? entry : null,
+      ...(phrase ? { text: phrase } : {}),
     });
   }
   return notes;
@@ -393,6 +424,9 @@ let staleReason = "";
 /// toccano né lista né stale — una risposta vecchia non può riaprire né
 /// svuotare ciò che una nuova ha già detto (I04).
 let generation = 0;
+/// Il vault a cui si è chiesto l'elenco per ultimo; `null` se non si è ancora
+/// chiesto niente.
+let askedOf: string | undefined | null = null;
 /// Chi ha aperto per ultimo il pannello, per riportargli il fuoco (C04).
 let opener: HTMLElement | null = null;
 let finished: FinishedExport[] = [];
@@ -456,6 +490,7 @@ export function mountActivity(lifetime: Lifetime): void {
     // Invalida ogni `request()` in volo, così una risposta tardiva non riporta
     // lavori né avvisi di un pannello smontato.
     generation++;
+    askedOf = null;
     waiting = null;
     jobs = [];
     stale = false;
@@ -556,8 +591,11 @@ export function mountActivity(lifetime: Lifetime): void {
     onAnyEvent((eventNotice) => {
       // Nel cambio da vault A a vault B, A si chiude dopo che B è già aperto:
       // il `vault_closed` di un altro vault non deve toccare lo stato di questo.
+      // Quello di A arriva quando la finestra lo ha lasciato e nomina ancora
+      // lui: i lavori già partiti, l'indice per primo, sono di B.
       if (eventNotice.event.type === "vault_closed") {
         const current = openVaultRoot();
+        if (isLeftVault(eventNotice.event.root)) return;
         if (current !== undefined && eventNotice.event.root !== current) return;
       }
       // Il dubbio della query fallita è del vault di prima: cambio vault non
@@ -620,6 +658,12 @@ export function mountActivity(lifetime: Lifetime): void {
       else if (resultNotice) notify(resultNotice.text, resultNotice.tone, undefined, resultNotice.quiet ? { quiet: true } : {});
     }),
   );
+  // L'apertura di un vault si annuncia prima che la finestra ci entri: l'elenco
+  // chiesto allora era ancora del vault di prima. Se non si è chiesto niente
+  // l'annuncio deve ancora arrivare, e chiederà lui.
+  lifetime.add(on("vault", () => {
+    if (askedOf !== null && openVaultRoot() !== askedOf) void request();
+  }));
   // La lingua che cambia rifà il pulsante e le righe: il pulsante porta un
   // conteggio, quindi il testo fermo di `index.html` non lo può possedere.
   lifetime.add(onLanguage(redraw));
@@ -702,6 +746,7 @@ function mergeJobs(fresh: readonly JobRow[], delta: WaitDelta): JobRow[] {
 /// il recupero sta sull'evento/overflow che la richiama, o sul Riprova.
 async function request(): Promise<void> {
   const mine = ++generation;
+  askedOf = openVaultRoot();
   // Ogni richiesta riparte pulita: ciò che è arrivato prima che partisse è già
   // nello stato vivo che `activeJobs()` legge nel kernel.
   const delta: WaitDelta = { done: new Set(), started: new Map(), progress: new Map() };
@@ -826,7 +871,7 @@ function redraw(): void {
     for (const note of report.notes) {
       const item = document.createElement("li");
       item.className = note.level === "info" ? "muted" : "activity-row";
-      const message = transferNoteText(note);
+      const message = clipNote(transferNoteText(note));
       item.textContent = note.level === "info" ? message : t(`activity.note.${note.level}`, { message });
       list.append(item);
     }
@@ -910,6 +955,8 @@ async function persistArtifact(report: FinishedExport, artifact: FinishedArtifac
     artifact.state = "failed";
     artifact.detail = errorText(error);
   }
+  // Mentre si salvava non poteva andarsene.
+  dropOldExports();
   redraw();
 }
 
@@ -936,6 +983,7 @@ async function printArtifact(report: FinishedExport, artifact: FinishedArtifact)
     artifact.detail = t("activity.artifact_print_failed", { reason: errorText(error) });
   }
   artifact.state = "ready";
+  dropOldExports();
   redraw();
 }
 

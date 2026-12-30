@@ -17,8 +17,8 @@ non in vista, d'accento per quello visibile in un riquadro. La riga scelta è
 evidenziata dalla pastiglia `.sel-glide` che scorre dietro le righe. Dopo sottocartelle e note mostra
 quindi anche allegati e file che nessun provider riconosce. Immagini, audio,
 video e PDF si aprono nel visualizzatore in sola lettura. Un SVG si apre invece
-come testo modificabile con l'anteprima accanto, e si salva a byte (vedi
-[Editor e anteprima](editor-and-preview.md)). Per gli altri file la shell
+come disegno, con la vista sorgente per il suo testo (vedi
+[Disegno](drawing.md)). Per gli altri file la shell
 avvisa che non c'è un visualizzatore e non tenta di leggerli come testo.
 
 Il visualizzatore delle immagini ingrandisce al cursore con la rotella o il
@@ -62,8 +62,9 @@ non compare per la sola nota aperta: aprire una nota è il gesto di ogni
 momento, e i gesti su una nota sola stanno nel menu della sua riga («Sposta
 in…», «Rinomina», «Sposta nel cestino»).
 Un clic semplice su una riga azzera la scelta e apre la nota. Un gesto della
-barra, o del menu del gruppo, prende le note scelte nel momento in cui parte:
-la scelta si svuota subito e resta vuota a gesto finito, così le note spostate
+barra, o del menu del gruppo, prende le note scelte nel momento in cui parte.
+Copiare ed esportare lasciano la scelta com'è; «Sposta in…», «Raggruppa» e il
+cestino la svuotano subito, e resta vuota a gesto finito, così le note spostate
 non restano scelte e ciò che si sceglie mentre uno spostamento lungo va è una
 scelta nuova, che la fine del primo non tocca. Se il dialogo si annulla, o la
 cartella nuova non nasce, la scelta torna com'era. Una nota spostata,
@@ -101,8 +102,9 @@ stesso livello l'albero non le disegna, e si aprono dal PDF. L'impostazione
 di vault `files.tree-show-annotations` («Mostra le annotazioni dei PDF
 nell'albero», spenta di serie) le mostra. Un `.fubann` senza il suo PDF
 accanto (il PDF rinominato, spostato o cestinato) si vede sempre, così non si
-perde; la ricerca e il selettore rapido le trovano comunque. Lo stesso fanno
-gli XMP con `craft.tree-show-xmp` ([File Craft](craft-files.md)). La regola è
+perde; la ricerca e il selettore rapido le trovano comunque. Gli XMP si vedono
+di serie: spegnendo `craft.tree-show-xmp`, che vale per tutto il computer,
+l'albero li nasconde tutti ([File Craft](craft-files.md)). La regola è
 `hiddenInTree` in `apps/client/src/panels/explorer-hiding.ts`.
 
 Un documento che non è una nota dice il suo formato con l'icona: un Word, un
@@ -141,7 +143,7 @@ In testa al cassetto, come nel simulatore, stanno gli spazi in un pozzetto
 usa un lettore di schermo) e due bottoni a icona: «Filtra le note», che apre e
 chiude il campo del filtro, e «Nuovo…», che apre il menu dei tipi da creare
 nello spazio attivo; senza un vault aperto è spento. Uno spazio nuovo nasce dal
-tasto destro sul pozzetto («Nuovo spazio da una cartella») o su una cartella.
+tasto destro sul pozzetto, che elenca le cartelle del vault, o su una cartella.
 Sotto, le sezioni hanno un'etichetta piccola in maiuscolo col loro conto:
 «Appuntate», «Tipi» e, subito sopra l'albero, «Note» (o il nome dello spazio
 attivo), che porta il numero delle voci di ciò che si vede, il vault o lo
@@ -178,8 +180,8 @@ bottone, chiude il campo col suo testo e il fuoco torna al bottone.
 L'elenco disegna duecento voci alla volta e dice quante ne restano.
 Il campo del pannello dei segnalibri segue la stessa regola, sul nome e sul
 percorso del segnalibro.
-Nella testata del foglio ogni cartella del percorso della nota si preme col
-puntatore: l'albero la apre e la porta in vista. Il nome resta il titolo che
+Nella testata del foglio la cartella della nota si preme col puntatore:
+l'albero la apre e la porta in vista. Il nome resta il titolo che
 si rinomina col doppio clic o con F2; col fuoco sul nome, scrivere apre il
 campo con la prima lettera già dentro. Il nome scritto, lì e con F2
 nell'explorer, segue la stessa regola del titolo (`placedTitle`): un nome
@@ -212,15 +214,16 @@ scrivere. La creazione non è annullabile dal registro dei comandi.
 
 ## La cartella scelta
 
-Un clic su una cartella (o Invio, o Spazio, sulla sua voce) la sceglie: la
-riga prende il segno a sinistra, e un file nuovo che non dice dove nascere ci
-nasce: la nota e ogni file del menu «Nuovo» del «+», Ctrl+N e il campo di
-«Nuova cartella» della palette, che compare sotto la sua riga. Con una pagina
+Un clic su una cartella (o Invio, o Spazio, sulla sua voce) la sceglie: un file
+nuovo che non dice dove nascere ci nasce. Il segno a sinistra resta di ciò che
+è aperto, e una cartella senza pagina non lo prende. Vale per la nota e ogni
+file del menu «Nuovo» del «+», Ctrl+N e il campo di «Nuova cartella» della
+palette, che compare sotto la sua riga. Con una pagina
 la cartella si apre anche, e resta scelta. La scelta cade quando si apre una
 nota che non è la sua pagina (dall'albero, dal selettore rapido, da un link),
 con un clic nel vuoto dell'albero, quando la cartella non si vede più (chiusa
 dentro un'altra, rinominata, cestinata) e al cambio di vault: un file non nasce
-in un posto che non si vede segnato. La regola è `newEntryPlace` e
+in una cartella che non si vede. La regola è `newEntryPlace` e
 `newNotePlace` in `apps/client/src/state/new-place.ts`; la scelta è
 `apps/client/src/panels/explorer-chosen.ts`.
 
@@ -282,13 +285,13 @@ al suo path; le sottocartelle vuote non tornano.
 Il raggio dei due comandi è il vault, non le note: anche una cartella vuota si
 rinomina, si sposta e si cestina. La sua prova a vuoto non ha note da elencare,
 e nella palette «Applica» approva il sommario. Il cestino di una cartella senza
-voci non offre «Annulla»: non c'è niente da ripristinare, e Ctrl+Z dopo di lui
+voci non offre «Annulla»: non c'è niente da ripristinare, e Ctrl+Alt+Z dopo di lui
 disfa il gesto di prima.
 
 Nell'explorer il menu contestuale di una cartella offre «Rinomina» (F2), «Sposta
 in…» e «Sposta nel cestino» (Canc), che chiede conferma finché l'impostazione del
 vault `files.confirm-trash` non è spenta; l'esito offre «Annulla». Una cartella
-trascinata su un'altra, o sul fondo del pannello, ci entra con `folder.rename`, mai
+trascinata su un'altra, o sul titolo del pannello, ci entra con `folder.rename`, mai
 dentro sé stessa. Prima del comando la shell salva i buffer aperti; le cartelle
 espanse e lo spazio attivo seguono il path nuovo, e l'esito offre «Annulla».
 
@@ -319,7 +322,7 @@ Una nota lasciata in un documento diventa un collegamento, un file un rimando
 relativo al documento; più voci entrano nell'ordine dell'albero. Un
 collegamento web del sistema (`.webloc`, `.url`) lasciato in una nota diventa
 un link alla pagina col nome del file come testo; uno che non si legge, o con
-uno schema diverso da `http`, `https`, `mailto` e `ftp`, entra come allegato.
+uno schema diverso da `http`, `https` e `mailto`, entra come allegato.
 
 Da e verso gli altri programmi:
 

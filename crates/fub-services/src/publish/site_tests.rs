@@ -1,5 +1,6 @@
 //! The life of a published site: commit, rollback, repair, leftovers.
 
+use super::super::leftovers::IN_PROGRESS;
 use super::super::manifest::{AssetEntry, PageBody, PageEntry};
 use super::*;
 use base64::Engine as _;
@@ -244,6 +245,88 @@ fn a_failed_publish_leaves_no_copy_behind_and_the_next_one_clears_a_crash() {
     assert_eq!(publish(&data, "two"), 2);
     assert_eq!(in_progress(&dir), Vec::<String>::new());
     assert!(dir.join("bundles/1/index.html").exists());
+    fs::remove_dir_all(data).unwrap();
+}
+
+/// Runs `work` while `folder` accepts no new entries.
+#[cfg(unix)]
+fn while_read_only<T>(folder: &Path, work: impl FnOnce() -> T) -> T {
+    use std::os::unix::fs::PermissionsExt as _;
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
+    let result = work();
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+    result
+}
+
+#[cfg(unix)]
+#[test]
+fn a_publish_that_fails_halfway_leaves_no_version_behind() {
+    let data = fixture();
+    publish(&data, "one");
+    let dir = site_dir(&data, "blog");
+    let mut second = request("two");
+    second.manifest.version = 2;
+    let quota = SiteQuota {
+        max_asset_bytes: 1024,
+        max_site_bytes: 65536,
+    };
+    let error = while_read_only(&dir.join("bundles"), || {
+        commit_site(&data, &second, &[], quota, 16, 1, false).unwrap_err()
+    });
+    assert!(matches!(error, SiteError::Io(_)), "{error:?}");
+    assert!(!dir.join("versions/2").exists());
+    assert_eq!(in_progress(&dir), Vec::<String>::new());
+    assert_eq!(read_live_version(&data, "blog").unwrap(), Some(1));
+    assert_eq!(publish(&data, "two"), 2);
+    fs::remove_dir_all(data).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_rollback_that_fails_leaves_no_copy_behind() {
+    let data = fixture();
+    publish(&data, "one");
+    publish(&data, "two");
+    let dir = site_dir(&data, "blog");
+    fs::remove_dir_all(dir.join("bundles/1")).unwrap();
+    while_read_only(&dir.join("bundles"), || {
+        rollback_site(&data, "blog", 1).unwrap_err()
+    });
+    assert_eq!(in_progress(&dir), Vec::<String>::new());
+    assert_eq!(
+        rollback_site(&data, "blog", 1).unwrap().live_version,
+        Some(1)
+    );
+    fs::remove_dir_all(data).unwrap();
+}
+
+#[test]
+fn a_live_tree_that_cannot_be_swapped_leaves_no_link_behind() {
+    let data = fixture();
+    publish(&data, "one");
+    let dir = site_dir(&data, "blog");
+    remove_live(&dir).unwrap();
+    // A folder from before the links, whose place for the backup is taken.
+    for folder in ["live", ".live-previous"] {
+        fs::create_dir(dir.join(folder)).unwrap();
+        fs::write(dir.join(folder).join("index.html"), "old").unwrap();
+    }
+    replace_live(&dir, 1).unwrap_err();
+    assert_eq!(in_progress(&dir), Vec::<String>::new());
+    fs::remove_dir_all(data).unwrap();
+}
+
+#[test]
+fn a_version_the_record_commits_to_is_never_discarded() {
+    let data = fixture();
+    publish(&data, "one");
+    let dir = site_dir(&data, "blog");
+    fs::create_dir_all(dir.join("versions/2/img")).unwrap();
+    discard_uncommitted(&data, "blog", 1);
+    discard_uncommitted(&data, "blog", 2);
+    assert!(dir.join("versions/1/index.html").exists());
+    assert!(dir.join("bundles/1/index.html").exists());
+    assert!(!dir.join("versions/2").exists());
     fs::remove_dir_all(data).unwrap();
 }
 

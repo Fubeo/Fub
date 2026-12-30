@@ -39,12 +39,14 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use fub_abi::model::DocId;
 use fub_abi::rules::media::mime_of;
 use fub_abi::traits::{EntryKind, IndexQuery, IndexResult, ReadApi, VaultEntry};
+use fub_abi::transfer::TransferNote;
 use resvg::usvg::{self, fontdb, FontFamily, FontResolver, FontStretch, FontStyle, Node, Tree};
 use skrifa::raw::FontRef;
 use skrifa::MetadataProvider;
 
 use super::fonts::{self, Coordinate, Face, FontError, Request, Style};
-use super::{fub_fonts, listed, MONO, SANS, SERIF};
+use super::phrases::listed;
+use super::{fub_fonts, MONO, SANS, SERIF};
 
 /// Quanti MiB di caratteri fissati porta al più un disegno.
 pub(super) const TYPEFACES_MIB: usize = 64;
@@ -256,46 +258,24 @@ impl<'h> Typefaces<'h> {
 
     /// Le note del log: le famiglie che mancano, i file che non si leggono,
     /// le facce oltre il tetto e il testo a tracciati.
-    pub(super) fn notes(&self) -> Vec<String> {
+    pub(super) fn notes(&self) -> Vec<TransferNote> {
         let state = lock(&self.state);
         let unreadable = if state.failed || !state.missing.is_empty() {
             &state.unreadable
         } else {
             &BTreeSet::new()
         };
+        let missing = if self.vault.is_some() {
+            "font_missing_vault"
+        } else {
+            "font_missing"
+        };
+        let limit = vec![TransferNote::count("limit", TYPEFACES_MIB)];
         [
-            if self.vault.is_some() {
-                listed(
-                    &state.missing,
-                    "font family is not in Fub or in the vault and was replaced",
-                    "font families are not in Fub or in the vault and were replaced",
-                )
-            } else {
-                listed(
-                    &state.missing,
-                    "font family is not in Fub and was replaced",
-                    "font families are not in Fub and were replaced",
-                )
-            },
-            listed(
-                unreadable,
-                "vault font file could not be read",
-                "vault font files could not be read",
-            ),
-            listed(
-                &state.over,
-                &format!(
-                    "font did not fit in the {TYPEFACES_MIB} MiB of fonts of a drawing and was replaced"
-                ),
-                &format!(
-                    "fonts did not fit in the {TYPEFACES_MIB} MiB of fonts of a drawing and were replaced"
-                ),
-            ),
-            listed(
-                &state.outlined,
-                "font does not allow embedding, so the PDF pages that use it have their text drawn as outlines",
-                "fonts do not allow embedding, so the PDF pages that use them have their text drawn as outlines",
-            ),
+            listed(missing, &state.missing, Vec::new()),
+            listed("font_unreadable", unreadable, Vec::new()),
+            listed("font_over", &state.over, limit),
+            listed("font_outlined", &state.outlined, Vec::new()),
         ]
         .into_iter()
         .flatten()
@@ -715,6 +695,11 @@ mod tests {
     use super::super::fonts::tests::{app_font, renamed, with_fs_type};
     use super::super::{options, Refused, DRAW_PDF, DRAW_PNG};
     use super::*;
+
+    /// Le note di `fonts`, nell'inglese di ripiego.
+    fn said(fonts: &Typefaces) -> Vec<String> {
+        fonts.notes().into_iter().map(|note| note.message).collect()
+    }
     use crate::{PdfExport, PngExport};
 
     const NAMES: [&str; 6] = [
@@ -870,14 +855,14 @@ mod tests {
         assert!(pixels(&text("Nessuna, sans-serif", 400, "Acqua"), &fonts) == inter);
         assert!(pixels(&text("'Neanche questa'", 400, "Acqua"), &fonts) == literata);
         assert_eq!(
-            fonts.notes(),
+            said(&fonts),
             ["2 font families are not in Fub or in the vault and were replaced: Neanche questa, Nessuna"]
         );
         // Senza il vault, come per le annotazioni di un PDF.
         let fub = Typefaces::new(None);
         pixels(&text("Nessuna, sans-serif", 400, "Acqua"), &fub);
         assert_eq!(
-            fub.notes(),
+            said(&fub),
             ["1 font family is not in Fub and was replaced: Nessuna"]
         );
     }
@@ -914,7 +899,7 @@ mod tests {
         let serif = pixels(&text("serif", 600, "Acqua"), &fonts);
         assert!(pixels(&text("'Prova Mono', serif", 600, "Acqua"), &fonts) == serif);
         assert_eq!(
-            fonts.notes(),
+            said(&fonts),
             ["3 fonts did not fit in the 64 MiB of fonts of a drawing and were replaced: Inter 600, Literata 600, Prova Mono 600"]
         );
     }

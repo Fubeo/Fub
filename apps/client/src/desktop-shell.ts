@@ -727,6 +727,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   mountIncomingLinks(pageWindowLifetime, {
     confirm,
     notify,
+    currentVault: () => state.vaultRoot,
     openVault: async (root) => {
       await openVaultFlow(root);
       return !life.closed && state.vaultRoot === root;
@@ -734,7 +735,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     open: async (note, heading, block, place) => {
       const target = await resolvedReference({ kind: "wiki", value: { page: note, heading, block } });
       if (!target) return false;
-      if (place === "window") await openCurrentInNewWindow(target.doc);
+      if (place === "window") await openCurrentInNewWindow(target.doc, target.at?.span.start ?? null);
       else if (!await (place === "here" ? openDocument(target.doc) : openDocumentBeside(target.doc, place))) return true;
       if (target.at && place !== "window") await reveal(target.doc, { span: target.at.span });
       return true;

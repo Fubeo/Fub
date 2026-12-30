@@ -219,6 +219,24 @@ describe("il form generico", () => {
     await vi.waitFor(() => expect(document.querySelector("#settings-body .settings-section-head button")).toBeNull());
   });
 
+  it("«Ripristina gruppo»: una voce che non si azzera non ferma le altre", async () => {
+    await openPanel([
+      toggle("editor.line-wrap", true, "machine"),
+      toggle("editor.typewriter", true, "machine"),
+    ]);
+    const chiave = (key: string) => fake.resetSetting.mock.calls.filter(([each]) => each === key).length;
+    const buono = fake.resetSetting.getMockImplementation()!;
+    let prima = "";
+    fake.resetSetting.mockImplementation(async (key: string) => {
+      prima ||= key;
+      if (key === prima) throw new Error("disco pieno");
+      return buono(key);
+    });
+    document.querySelector<HTMLButtonElement>("#settings-body .settings-section-head button")!.click();
+    await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(2));
+    expect([chiave("editor.line-wrap"), chiave("editor.typewriter")]).toEqual([1, 1]);
+  });
+
   it("in una sezione senza titolo «Ripristina gruppo» resta raggiungibile, e la testata sparisce quando non serve", async () => {
     const contrast = (value: string, source: SettingEntry["source"]) => entry(
       "appearance.contrast",
@@ -1089,6 +1107,20 @@ describe("righe dipendenti (item.dep) nell'aggiornamento per riga e nella ricerc
       expect(row.querySelector(".setting-dep-note")?.textContent).toContain("etichetta versioning.enabled");
       expect(controlsOf(row).every((ctrl) => ctrl.disabled)).toBe(true);
     }
+  });
+
+  it("una riga dipendente si spegne anche mentre ci si scrive, e il testo battuto resta", async () => {
+    await openFullPanel(copieRows(true));
+    const field = () => rowOf("versioning.interval").querySelector<HTMLInputElement>(".setting-step-input")!;
+    field().focus();
+    field().value = "25";
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+    stored("versioning.enabled").value = false;
+    settingChanged("versioning.enabled");
+    await vi.waitFor(() => expect(rowOf("versioning.interval").dataset.depOff).toBe("true"));
+    expect(rowOf("versioning.interval").querySelector(".setting-dep-note")).not.toBeNull();
+    expect(controlsOf(rowOf("versioning.interval")).every((ctrl) => ctrl.disabled)).toBe(true);
+    expect(field().value).toBe("25");
   });
 
   it("una riga dipendente che cambia valore mentre il genitore è spento resta spenta", async () => {

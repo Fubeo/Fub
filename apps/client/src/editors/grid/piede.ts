@@ -302,7 +302,7 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
         close();
         return;
       }
-      asking = Promise.resolve(name ? deps.onRenameSheet?.(sheetId, name) : false).then(
+      asking = Promise.resolve(deps.onRenameSheet?.(sheetId, name) ?? false).then(
         (taken) => {
           asking = null;
           if (life.closed || over) return true;

@@ -94,6 +94,12 @@ describe("chi si riconosce resta", () => {
     }
   });
 
+  it("un `id=` scritto nel valore di un altro attributo non è l'id", () => {
+    const nota = rect("#123456", 0, `fub:note='nota id="x"' `);
+    const conId = nota.replace(' x="0"', ' id="ovicino01" x="0"');
+    expect(nelLivello(["@1.0"], A + B + nota, A.replace("#aa0000", "#aa0001") + B + conId)).toEqual(["@1.0"]);
+  });
+
   it("un testo riscritto al suo posto", () => {
     const testo = (words: string): string => `<text x="1" y="2" fill="#000000" font-size="16"><tspan x="1" dy="0">${words}</tspan></text>`;
     expect(nelLivello(["@1.0"], testo("uno") + B, testo("due") + B)).toEqual(["@1.0"]);

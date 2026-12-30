@@ -456,6 +456,73 @@ describe("visore web", () => {
     });
   });
 
+  it("due letture accavallate: vale la prima che risponde, non la lista di prima", async () => {
+    approved = ["esempio.it"];
+    const p = ports(false);
+    const viewer = mountWebViewer(openLifetime(), document.body, p);
+    await settle();
+
+    const older = deferred<SettingEntry[]>();
+    const newer = deferred<SettingEntry[]>();
+    fake.settings.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    const first = viewer.open("https://esempio.it/a");
+    const second = viewer.open("https://esempio.it/b");
+    older.resolve([entry("viewer.hosts", []), entry("viewer.links", false)]);
+    expect(await first).toBe(false);
+    expect(p.confirm).toHaveBeenCalledTimes(1);
+    expect(fake.open).not.toHaveBeenCalled();
+    newer.resolve([entry("viewer.hosts", []), entry("viewer.links", false)]);
+    expect(await second).toBe(false);
+  });
+
+  it("un sito tolto mentre la domanda è davanti non torna nella lista", async () => {
+    approved = ["tolto.it"];
+    const answer = deferred<boolean>();
+    const p = ports(true);
+    p.confirm.mockReturnValueOnce(answer.promise);
+    const viewer = mountWebViewer(openLifetime(), document.body, p);
+    const opening = viewer.open("https://esempio.it/a");
+    await settle();
+    approved = [];
+    answer.resolve(true);
+    expect(await opening).toBe(true);
+    expect(fake.setSetting).toHaveBeenCalledWith("viewer.hosts", ["esempio.it"]);
+  });
+
+  it("una pagina aperta da una nota dimentica i rifiuti di quella di prima", async () => {
+    approved = ["esempio.it"];
+    const p = ports(false);
+    const viewer = mountWebViewer(openLifetime(), document.body, p);
+    await settle();
+    fake.heard?.({ kind: "navigated", url: "https://esempio.it/uno" });
+    fake.heard?.({ kind: "blocked", url: "https://altro.it/a" });
+    await settle();
+    expect(p.confirm).toHaveBeenCalledTimes(1);
+    expect(await viewer.open("https://esempio.it/due")).toBe(true);
+    fake.heard?.({ kind: "navigated", url: "https://esempio.it/due" });
+    fake.heard?.({ kind: "blocked", url: "https://altro.it/b" });
+    await settle();
+    expect(p.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("un no detto dopo il cambio pagina non zittisce la pagina nuova", async () => {
+    approved = ["esempio.it"];
+    const answer = deferred<boolean>();
+    const p = ports(false);
+    p.confirm.mockReturnValueOnce(answer.promise);
+    mountWebViewer(openLifetime(), document.body, p);
+    await settle();
+    fake.heard?.({ kind: "navigated", url: "https://esempio.it/uno" });
+    fake.heard?.({ kind: "blocked", url: "https://altro.it/a" });
+    await settle();
+    fake.heard?.({ kind: "navigated", url: "https://esempio.it/due" });
+    answer.resolve(false);
+    await settle();
+    fake.heard?.({ kind: "blocked", url: "https://altro.it/b" });
+    await settle();
+    expect(p.confirm).toHaveBeenCalledTimes(2);
+  });
+
   it("due clic su «Salva come nota» mentre il salvataggio è in volo fanno una sola nota", async () => {
     approved = ["esempio.it"];
     const first = deferred<{ notify: string; effect: { kind: "done" } }>();

@@ -13,7 +13,7 @@ import type { CraftPhotoSidecar } from "../../host/craft";
 import { onLanguage, t, type Key } from "../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { photoOf, watchPhoto } from "../../state/craft-photos";
-import { COLOR_NAMES, LABEL_COLORS, keywordTags, ratingText } from "./xmp-view";
+import { COLOR_NAMES, LABEL_COLORS, keywordChips, keywordList, ratingText } from "./xmp-view";
 
 /// Ciò che la riga chiede alla shell: gli stessi gesti della scheda dell'XMP.
 export interface PhotoDataDeps {
@@ -101,24 +101,13 @@ export function mountPhotoData(
     if (meta.rating !== null) line.append(meta.rating >= 0 ? stars(meta.rating) : span("", ratingText(meta.rating)));
     if (meta.label !== null) line.append(labelChip(meta.label));
     if (meta.flag !== null) line.append(span("", t(meta.flag === "pick" ? "craft.xmp.flag.pick" : "craft.xmp.flag.reject")));
-    const tags = keywordTags(meta.keywords);
-    if (line.childElementCount === 0 && tags.length === 0) line.append(absent("craft.photo.empty"));
+    const words = keywordChips(meta.keywords);
+    if (line.childElementCount === 0 && words.length === 0) line.append(absent("craft.photo.empty"));
     line.append(open);
-    if (tags.length > 0) {
-      const list = document.createElement("ul");
-      list.className = "craft-xmp-tags photo-data-tags";
+    if (words.length > 0) {
+      const list = keywordList(words, life, (tag) => deps.onSearchTag(tag));
+      list.classList.add("photo-data-tags");
       list.setAttribute("aria-label", t("craft.xmp.keywords"));
-      for (const tag of tags) {
-        const item = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "craft-xmp-tag";
-        button.textContent = `#${tag}`;
-        button.title = t("craft.xmp.search_tag", { tag: `#${tag}` });
-        life.listen(button, "click", () => deps.onSearchTag(tag));
-        item.append(button);
-        list.append(item);
-      }
       section.append(list);
     }
   }

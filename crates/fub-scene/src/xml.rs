@@ -439,11 +439,15 @@ struct Parser<'a> {
     top: Vec<NodeId>,
     root: Option<NodeId>,
     stack: Vec<NodeId>,
-    /// Le associazioni prefisso → namespace in vigore, dalla più vecchia.
-    bindings: Vec<(Option<&'a str>, usize)>,
+    /// I prefissi dichiarati dagli elementi aperti, dal più vecchio.
+    declared: Vec<Option<&'a str>>,
+    /// I namespace in vigore per ogni prefisso, l'ultimo è quello che vale. Si
+    /// cercano per nome: scorrerli costava dichiarazioni × elementi.
+    bindings: HashMap<Option<&'a str>, Vec<usize>>,
     /// Quante associazioni c'erano all'apertura di ogni elemento della pila.
     marks: Vec<usize>,
-    namespaces: Vec<String>,
+    /// Il numero di ogni namespace visto.
+    namespaces: HashMap<String, usize>,
     entities: HashMap<&'a str, Entity>,
     expanded: usize,
     encoding: Option<&'a str>,
@@ -470,9 +474,10 @@ impl<'a> Parser<'a> {
             top: Vec::new(),
             root: None,
             stack: Vec::new(),
-            bindings: vec![(Some("xml"), NS_XML)],
+            declared: Vec::new(),
+            bindings: HashMap::from([(Some("xml"), vec![NS_XML])]),
             marks: Vec::new(),
-            namespaces: namespaces.iter().map(|s| s.to_string()).collect(),
+            namespaces: namespaces.iter().map(|s| s.to_string()).zip(0..).collect(),
             entities: HashMap::new(),
             expanded: 0,
             encoding: None,
@@ -618,7 +623,7 @@ impl<'a> Parser<'a> {
         }
 
         // Prima le dichiarazioni, che valgono anche per il tag che le porta.
-        let mark = self.bindings.len();
+        let mark = self.declared.len();
         for (raw, value) in &attrs {
             let prefix = if raw.name == "xmlns" {
                 None
@@ -628,7 +633,8 @@ impl<'a> Parser<'a> {
                 continue;
             };
             let ns = self.declare(prefix, value, raw.start)?;
-            self.bindings.push((prefix, ns));
+            self.declared.push(prefix);
+            self.bindings.entry(prefix).or_default().push(ns);
         }
 
         let (prefix, local) = split_qname(tag.name).ok_or(XmlError {
@@ -683,7 +689,7 @@ impl<'a> Parser<'a> {
         }
         self.elements += 1;
         if empty {
-            self.bindings.truncate(mark);
+            self.undeclare(mark);
         } else {
             self.stack.push(id);
             self.marks.push(mark);
@@ -708,18 +714,31 @@ impl<'a> Parser<'a> {
                 return fail(at, XmlErrorKind::InvalidName);
             }
         }
-        Ok(match self.namespaces.iter().position(|ns| ns == uri) {
-            Some(ns) => ns,
-            None => {
-                self.namespaces.push(uri.to_owned());
-                self.namespaces.len() - 1
+        if let Some(&ns) = self.namespaces.get(uri) {
+            return Ok(ns);
+        }
+        let ns = self.namespaces.len();
+        self.namespaces.insert(uri.to_owned(), ns);
+        Ok(ns)
+    }
+
+    /// Toglie le dichiarazioni dalla `mark` in poi: l'elemento che le portava è
+    /// chiuso.
+    fn undeclare(&mut self, mark: usize) {
+        for prefix in self.declared.drain(mark..) {
+            if let Some(in_force) = self.bindings.get_mut(&prefix) {
+                in_force.pop();
             }
-        })
+        }
     }
 
     fn resolve(&self, prefix: Option<&str>) -> Option<usize> {
-        match self.bindings.iter().rev().find(|(p, _)| *p == prefix) {
-            Some(&(_, ns)) => Some(ns),
+        match self
+            .bindings
+            .get(&prefix)
+            .and_then(|in_force| in_force.last())
+        {
+            Some(&ns) => Some(ns),
             // Senza dichiarazioni il namespace predefinito è nessuno.
             None if prefix.is_none() => Some(NS_NONE),
             None => None,
@@ -744,7 +763,7 @@ impl<'a> Parser<'a> {
         if !empty {
             self.stack.pop();
             if let Some(mark) = self.marks.pop() {
-                self.bindings.truncate(mark);
+                self.undeclare(mark);
             }
         }
         if let Some(parent) = self.nodes[id].parent {
@@ -772,7 +791,7 @@ impl<'a> Parser<'a> {
         element.close_start = Some(start);
         node.end = end;
         if let Some(mark) = self.marks.pop() {
-            self.bindings.truncate(mark);
+            self.undeclare(mark);
         }
         Ok(())
     }

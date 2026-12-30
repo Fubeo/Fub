@@ -40,7 +40,7 @@ import { settings, vaultStatus } from "../host/query";
 import { errorText } from "../host/errors";
 import { openDialog, textButton } from "../kit";
 import { t, resolvedLanguage } from "../i18n/strings";
-import { openLifetime, type Lifetime } from "../ui/lifetime";
+import type { Lifetime } from "../ui/lifetime";
 import { permissionKey } from "../ui/permissions";
 import { onEvent } from "../state/kernel";
 import { on, openVaultRoot, vaultArg } from "../state/store";
@@ -101,7 +101,8 @@ export interface ReminderList {
 /// Ciò che l'elenco chiede al resto della shell: i test lo danno finto.
 export interface RemindersPort {
   /// I promemoria con l'ora fino a `until` compreso, in ordine d'ora.
-  ask(until: string, limit: number): Promise<ReminderList>;
+  /// Con `after`, solo quelli dopo quel minuto.
+  ask(until: string, limit: number, after?: string): Promise<ReminderList>;
   /// Spunta il compito della nota `doc` al byte `at`.
   done(doc: string, at: number): Promise<void>;
   /// Apre la nota sul compito.
@@ -110,8 +111,9 @@ export interface RemindersPort {
   indexed(): Promise<boolean>;
   /// Le notifiche dei compiti sono accese.
   notificationsOn(): Promise<boolean>;
-  /// I promemoria già suonati a schermo su questa macchina, per `rungKey`.
-  rung(): Promise<ReadonlySet<string>>;
+  /// I promemoria del vault `vault` già suonati a schermo su questa macchina,
+  /// per `rungKey`.
+  rung(vault: string): Promise<ReadonlySet<string>>;
   /// I promemoria che questo dialogo ha già mostrato nel vault `vault`, per
   /// `rungKey`.
   seen(vault: string): Promise<ReadonlySet<string>>;
@@ -215,7 +217,7 @@ export async function rememberSeen(store: SeenStore, shown: readonly Remembered[
 /// l'impostazione di serie.
 async function pastFilter(port: RemindersPort, vault: string): Promise<PastFilter> {
   const [rung, seen, showRung] = await Promise.all([
-    port.rung().catch(() => new Set<string>()),
+    port.rung(vault).catch(() => new Set<string>()),
     port.seen(vault).catch(() => new Set<string>()),
     port.showRung().catch(() => false),
   ]);
@@ -258,6 +260,13 @@ export function wallMinute(now: Date): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
+/// Il minuto prima di `when` (`AAAA-MM-GG HH:MM`). Si conta in UTC perché
+/// l'ora del muro è un'etichetta: il fuso di qui non deve spostarla.
+export function minuteBefore(when: string): string {
+  const at = Date.parse(`${when.replace(" ", "T")}:00Z`);
+  return new Date(at - 60_000).toISOString().slice(0, 16).replace("T", " ");
+}
+
 /// La risposta dell'indice, letta: `null` se non ha la forma.
 export function readReminderList(value: unknown): ReminderList | null {
   if (typeof value !== "object" || value === null) return null;
@@ -279,9 +288,9 @@ export function hostRemindersPort(open: (doc: string, at: number) => void): Remi
   /// prima, e non la copre.
   let remembering: Promise<void> = Promise.resolve();
   return {
-    ask: async (until, limit) => {
+    ask: async (until, limit, after) => {
       const answer = await api.queryIndex(
-        { kind: "custom", ns: TASKS, query: { kind: "reminders", version: 1, until, limit } },
+        { kind: "custom", ns: TASKS, query: { kind: "reminders", version: 1, until, limit, ...(after ? { after } : {}) } },
         ...vaultArg(openVaultRoot()),
       );
       const list = answer.kind === "custom" ? readReminderList(answer.value) : null;
@@ -294,7 +303,7 @@ export function hostRemindersPort(open: (doc: string, at: number) => void): Remi
     open,
     indexed: async () => (await vaultStatus()).indexing !== "running",
     notificationsOn: async () => (await settings(TASKS)).find((entry) => entry.spec.key === NOTIFICATIONS_SETTING)?.value !== false,
-    rung: async () => readRung(await api.viewState<unknown>(RUNG_STATE)),
+    rung: async (vault) => readRung(await api.viewState<unknown>(RUNG_STATE, ...vaultArg(vault))),
     seen: async (vault) => readSeen(await api.viewState<unknown>(SEEN_STATE, vault)),
     markSeen: (vault, entries) => {
       const store: SeenStore = {
@@ -324,8 +333,7 @@ export function showPastReminders(
   filter: PastFilter = NO_RUNG,
   vault: string | null = null,
 ): void {
-  const own = openLifetime();
-  lifetime.add(() => own.close());
+  const own = lifetime.child();
   const language = resolvedLanguage();
   const body = document.createElement("ul");
   body.className = "reminders-list";
@@ -444,11 +452,13 @@ export function showPastReminders(
     button.disabled = true;
     say.hidden = true;
     try {
-      // I nascosti stanno nella risposta come gli altri: se ne chiedono tanti
-      // in più, perché il compito sia trovato anche dietro di loro.
-      const fresh = await port.ask(wallMinute(now), Math.min(ASK_MAX, STARTUP_LIMIT * 4 + filter.rung.size + done.size));
+      // Solo il minuto di questo promemoria: chiederli tutti dal più vecchio
+      // lascerebbe fuori quelli oltre il tetto, e un compito che la risposta
+      // non contiene passerebbe per già fatto.
+      const fresh = await port.ask(entry.when, ASK_MAX, minuteBefore(entry.when));
       if (own.closed) return;
       const still = fresh.reminders.some((each) => each.doc === entry.doc && each.at === entry.at && each.when === entry.when);
+      if (!still && fresh.more) throw new Error(t("reminders.startup.crowded"));
       if (still) await port.done(entry.doc, entry.at);
       if (own.closed) return;
       done.add(keyOf(entry));
@@ -555,10 +565,9 @@ export function mountReminders(lifetime: Lifetime, port: RemindersPort): void {
     if (!root) return;
     readPermission();
     if (shown.has(root)) return;
-    const own = openLifetime();
+    const own = lifetime.child();
     current = own;
     currentRoot = root;
-    lifetime.add(() => own.close());
     const since = Date.now();
     const look = async (): Promise<void> => {
       if (own.closed || openVaultRoot() !== root) return;

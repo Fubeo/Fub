@@ -326,6 +326,21 @@ describe("la lettura del motore mentre si scrive nella sezione", () => {
     expect(numero(campo(corpo, t("draw.trasforma.x")))).toBe(10);
   });
 
+  it("il lucchetto fa il contrario di ciò che si vede, anche con la preferenza arrivata intanto", async () => {
+    const imposta = vi.fn();
+    const corpo = document.createElement("div");
+    document.body.replaceChildren(corpo);
+    const preferenze = () => Promise.resolve({ prefs: { constrainProportions: true } });
+    sezioneTrasforma({ esegui: vi.fn(), leggi: () => Promise.resolve({ transformBox: RIQUADRO }), preferenze, imposta }).disegna!({ corpo, sel: { numero: 1 }, motore: {}, aggiorna: () => undefined, vita: openLifetime() } as never);
+    campo(corpo, t("draw.trasforma.x")).focus();
+    await new Promise((fatto) => setTimeout(fatto, 0));
+    const lucchetto = corpo.querySelector<HTMLButtonElement>(".draw-transform-link")!;
+    expect(lucchetto.getAttribute("aria-pressed")).toBe("false");
+    lucchetto.click();
+    expect(lucchetto.getAttribute("aria-pressed")).toBe("true");
+    expect(imposta).toHaveBeenCalledWith("constrainProportions", true);
+  });
+
   it("il lucchetto premuto intanto resta com'è stato messo", async () => {
     const { corpo, imposta } = await conFuoco();
     corpo.querySelector<HTMLButtonElement>(".draw-transform-link")!.click();

@@ -432,6 +432,8 @@ function renderTileBody(
       onAction,
       lifetime: life,
       keyPrefix: "desk-month",
+      // `desk.day` crea la giornaliera che non c'è, col suo modello.
+      openMissing: true,
     });
     wrap.append(grid);
     return wrap;
@@ -519,10 +521,15 @@ function renderTileBody(
         const dispose = renderer(host, basePayload, onAction, { container: null, figure: noteFigure });
         if (dispose) life.add(dispose);
       }
+    } else if (missing) {
+      // Prima di «nessuna Base nel vault»: la Base scelta può essere stata
+      // l'unica, e chi la cerca deve sapere quale manca.
+      wrap.append(buildEmptyBlock(
+        t("scrivania.base.missing_title", { name: missing.title }),
+        noFiles ? t("scrivania.base.no_files_detail") : t("scrivania.base.missing_detail"),
+      ));
     } else if (noFiles) {
       wrap.append(buildEmptyBlock(t("scrivania.base.no_files_title"), t("scrivania.base.no_files_detail")));
-    } else if (missing) {
-      wrap.append(buildEmptyBlock(t("scrivania.base.missing_title"), t("scrivania.base.missing_detail")));
     } else {
       wrap.append(buildEmptyBlock(t("scrivania.base.unchosen_title"), t("scrivania.base.unchosen_detail")));
     }
@@ -769,7 +776,14 @@ export function renderDeskBoard(
     toHalf.stop();
     toStep.stop();
   };
-  const applySplit = (next: number, run: SpringValue | null = null, save = true): void => {
+  /// Il divisore mentre lo si trascina: si vede, ma la misura scelta cambia al
+  /// rilascio, e chi ridisegna o scrive intanto usa ancora quella.
+  const previewSplit = (split: number): void => {
+    stopSplit();
+    splitEl.setAttribute("aria-valuenow", String(Math.round(split * 100)));
+    showSplit(split);
+  };
+  const applySplit = (next: number, run: SpringValue | null = null): void => {
     stopSplit();
     sizes.split = clamp(next, SPLIT_MIN, SPLIT_MAX);
     splitEl.setAttribute("aria-valuenow", String(Math.round(sizes.split * 100)));
@@ -779,7 +793,7 @@ export function renderDeskBoard(
     } else {
       showSplit(sizes.split);
     }
-    if (save) saveSizes({ split: sizes.split });
+    saveSizes({ split: sizes.split });
   };
 
   const heights = openRuns(lifetime);
@@ -1010,7 +1024,7 @@ export function renderDeskBoard(
     // Presa a metà corsa, resta dov'è: la misura è quella che si vede.
     const caught = shownSplit !== sizes.split;
     const startSplit = shownSplit;
-    if (caught) applySplit(startSplit, null, false);
+    if (caught) previewSplit(startSplit);
     splitEl.dataset.drag = "";
     const app = document.getElementById("app");
     if (app) app.dataset.resizing = "";
@@ -1037,8 +1051,8 @@ export function renderDeskBoard(
       if (ended) return;
       ended = true;
       cleanup();
-      // Nello smontaggio non si scrive nulla; un annullamento torna allo split iniziale.
-      if (!teardown && moved) applySplit(startSplit, null, false);
+      // La misura scelta non è mai cambiata: un annullamento la fa rivedere.
+      if (!teardown && (moved || caught)) previewSplit(sizes.split);
     };
     abortSplit = cancel;
 
@@ -1048,13 +1062,13 @@ export function renderDeskBoard(
       moved = true;
       const denom = Math.max(1, r.width - 14);
       const v = clamp((ev.clientX - r.left - 7) / denom, SPLIT_MIN, SPLIT_MAX);
-      applySplit(Math.abs(v - 0.5) * denom < 9 ? 0.5 : v, null, false);
+      previewSplit(Math.abs(v - 0.5) * denom < 9 ? 0.5 : v);
     });
     dragLife.listen(window, "pointerup", (ev) => {
       if (ev.pointerId !== pointerId || ended) return;
       ended = true;
       cleanup();
-      if (moved || caught) saveSizes({ split: sizes.split });
+      if (moved || caught) applySplit(shownSplit);
     });
     dragLife.listen(window, "pointercancel", (ev) => {
       if (ev.pointerId !== pointerId) return;

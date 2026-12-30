@@ -114,11 +114,11 @@ const FALLBACK_COLORS: ThemeColors = {
 
 export function createGraphState(
   conf: GraphConf,
-  layout?: ReadonlyMap<string, [number, number]>,
+  layout?: { at: ReadonlyMap<string, [number, number]>; pins: ReadonlySet<string> },
 ): GraphState {
   const pos = new Map<string, [number, number]>();
   if (layout) {
-    for (const [id, pt] of layout) pos.set(id, [pt[0], pt[1]]);
+    for (const [id, pt] of layout.at) pos.set(id, [pt[0], pt[1]]);
   }
   return {
     w: worldMake(0, 0),
@@ -155,7 +155,7 @@ export function createGraphState(
     lit: 0,
     litTo: 0,
     pos,
-    pins: new Set(),
+    pins: new Set(layout?.pins),
     ready: false,
     C: FALLBACK_COLORS,
     colorKey: "",

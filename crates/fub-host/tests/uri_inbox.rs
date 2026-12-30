@@ -303,3 +303,67 @@ fn una_nota_univoca_nasce_nella_cartella_del_collegamento() {
         "{made:?}"
     );
 }
+
+/// La cartella di un link si scrive anche con la barra rovesciata o con uno
+/// spazio davanti: la lettura del link la accetta, e la nota ci nasce, come con
+/// `fub://new`.
+#[test]
+fn una_nota_univoca_accetta_la_cartella_come_la_accetta_il_link() {
+    for (folder, wanted) in [
+        ("Progetti%5CSotto", "Progetti/Sotto"),
+        ("%20/Progetti", "Progetti"),
+    ] {
+        for rest in ["", "&prefix=Idea"] {
+            let (_dir, root, host) = vault("Primo");
+            let uri = format!("fub://unique?folder={folder}{rest}");
+            for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+                host.invoke_user_command(
+                    Some(root.as_str()),
+                    "uri.apply",
+                    json!({ "uri": uri }),
+                    mode,
+                )
+                .unwrap_or_else(|error| panic!("{uri} {mode:?}: {error:?}"));
+            }
+            let made = std::fs::read_dir(root.join(wanted))
+                .unwrap_or_else(|error| panic!("{uri}: {error}"))
+                .count();
+            assert_eq!(made, 1, "{uri}");
+        }
+    }
+}
+
+/// Il nome di un `fub://unique` arriva al comando com'è: prende l'estensione
+/// scelta per le note nuove, e se ne porta già una la tiene.
+#[test]
+fn una_nota_univoca_ha_l_estensione_delle_note_nuove_o_la_sua() {
+    let (_dir, root, host) = vault("Primo");
+    let make = |uri: &str| {
+        let outcome = host
+            .invoke_user_command(
+                Some(root.as_str()),
+                "uri.apply",
+                json!({ "uri": uri }),
+                InvokeMode::Apply,
+            )
+            .unwrap();
+        match outcome.effect {
+            CommandEffect::Navigate { doc } => doc.as_str().to_string(),
+            other => panic!("{uri}: {other:?}"),
+        }
+    };
+    let own = make("fub://unique?prefix=Appunti.markdown");
+    assert!(own.ends_with(" Appunti.markdown"), "{own}");
+
+    host.set_setting_for_user(
+        Some(root.as_str()),
+        "files.new-note-extension",
+        fub_abi::settings::SettingValue::Text("markdown".into()),
+    )
+    .unwrap();
+    let chosen = make("fub://unique?folder=Progetti&prefix=Idea");
+    assert!(
+        chosen.starts_with("Progetti/") && chosen.ends_with(" Idea.markdown"),
+        "{chosen}"
+    );
+}

@@ -556,20 +556,32 @@ export function sheetCellOf(subpath: string | null | undefined): { readonly shee
 /// di una scheda di foglio) sulla cella che la parte nomina, senza scrivere
 /// niente. Se la cartella non è ancora mostrata, lo fa alla prima cella
 /// attiva che la superficie annuncia; una superficie che non lo sa fare
-/// resta dov'è.
-function landOnSheetCell(path: string, subpath: string | null): void {
-  const target = formatKindOf(path) === "sheet" ? sheetCellOf(subpath) : null;
-  if (target === null) return;
+/// resta dov'è, e la risposta è falsa. Il nome del foglio può essere scritto
+/// come in un URL (`%20`).
+export function landOnSheetCell(path: string, subpath: string | null): boolean {
+  const target = formatKindOf(path) === "sheet" ? sheetCellOf(decodedPart(subpath)) : null;
+  if (target === null) return false;
   const shown = panes.get(layout.focus);
-  if (shown?.shown?.k !== "doc" || shown.shown.doc !== path) return;
+  if (shown?.shown?.k !== "doc" || shown.shown.doc !== path) return false;
   const source = shown.surface?.activeCell;
-  if (!source?.select) return;
-  if (source.select(target.sheet, target.cell)) return;
+  if (!source?.select) return false;
+  if (source.select(target.sheet, target.cell)) return true;
+  // La cartella è già in vista e non ci va: non c'è altro da aspettare.
+  if (source.read() !== null) return false;
   const stop = source.subscribe(() => {
     if (source.read() === null) return;
     stop();
     source.select?.(target.sheet, target.cell);
   });
+  return true;
+}
+
+function decodedPart(part: string | null): string | null {
+  try {
+    return part === null ? null : decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 /// «Apri con…» da una scheda della lavagna (T18): il menu delle app di N7

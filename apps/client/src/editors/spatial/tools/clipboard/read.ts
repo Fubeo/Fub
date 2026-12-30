@@ -274,6 +274,6 @@ export function symbolKey(id: string, lookup: (id: string) => string | undefined
         return n === undefined ? part : `\u0000${n}`;
       })
       .join("");
-  const shape = joined.replace(/<style\b[^]*?<\/style\s*>|<(?:"[^"]*"|'[^']*'|[^'">])*>/g, numbered);
+  const shape = joined.replace(/<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<style\b[^]*?<\/style\s*>|<(?:"[^"]*"|'[^']*'|[^'">])*>/g, (part) => (part.startsWith("<!") ? part : numbered(part)));
   return [shape, ...sources].join("\u0001");
 }

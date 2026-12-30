@@ -19,7 +19,7 @@ import {
 } from "./media-types";
 import { attachmentCandidate, attachmentTarget, depositAttachment, relativeUrl, sanitizeFileName, saveRemoteAttachment, splitFileName } from "./attachment-target";
 import { makePdfJsLoader, type PdfJsModule } from "./pdf-engine";
-import { pdfIdWithoutFragment, pdfPageFromFragment } from "./pdf-ids";
+import { pdfIdWithoutFragment, pdfPageFromFragment, pdfPageFromLink } from "./pdf-ids";
 import { mountSlideDeck, splitRenderedSlides } from "../../ui/slides";
 import { printDocument } from "./print-view";
 import { createViewStateCrashDeposit } from "./recorder-store";
@@ -145,6 +145,11 @@ describe("i frammenti pagina dei PDF", () => {
     expect(pdfPageFromFragment("doc/manuale.pdf")).toBeNull();
     expect(pdfPageFromFragment("doc/manuale.pdf#page=0")).toBeNull();
     expect(pdfPageFromFragment("doc/manuale.pdf#sezione")).toBeNull();
+    expect(pdfPageFromFragment("doc/manuale.pdf#page=2abc")).toBeNull();
+    expect(pdfPageFromFragment("doc/manuale.pdf#page=2&zoom=3")).toBe(2);
+    expect(pdfPageFromLink("page=3")).toBe(3);
+    for (const wrong of ["page=0", "page=abc", "page=", "page=2.5"]) expect(pdfPageFromLink(wrong), wrong).toBe(1);
+    expect(pdfPageFromLink("sezione")).toBeNull();
   });
 
   it("l'id senza frammento nomina il PDF", () => {

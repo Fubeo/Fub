@@ -132,6 +132,12 @@ export interface Placed {
   readonly href: string;
 }
 
+/// Un'immagine codificata, col posto del suo file fra quelli dati: uno che
+/// non si legge non c'è, e gli altri non prendono il suo posto.
+export interface EncodedImage extends Placed {
+  readonly of: number;
+}
+
 /// Ciò che un incolla o un rilascio porta al disegno: un SVG scritto come
 /// testo, file SVG, immagini raster.
 export interface Carried {
@@ -148,13 +154,15 @@ export interface Carried {
 export interface ClipboardCommandsContext {
   codec: ImageCodec | null;
   sizeText: (bytes: number) => string;
+  /// Lascia lo strumento che disegna per la Selezione. Vero se è cambiato.
+  backToSelect: () => boolean;
   viewBounds: () => Bounds;
   inSight: (p: Point) => boolean;
   placeImages: (pictures: readonly Placed[], at: Point | null) => void;
   /// I byte di `sources` come entrano nel disegno, con le loro misure: dentro il peso che il
   /// disegno ha ancora, e se serve ridotti dopo averlo chiesto. `null` se non si fa, detto a voce;
   /// `gone` dice se nel frattempo l'editor è cambiato.
-  encodeImages: (sources: readonly Blob[], gone: () => boolean) => Promise<Placed[] | null>;
+  encodeImages: (sources: readonly Blob[], gone: () => boolean) => Promise<EncodedImage[] | null>;
   /// Fino a quando l'incolla dei tasti va nello stesso punto: Ctrl+Maiusc+V
   /// lo chiede, e l'evento del browser arriva subito dietro.
   inPlaceUntil: number;
@@ -246,16 +254,19 @@ export function installClipboardCommands(ctx: EditorContext): void {
 
   /// I byte di `sources` come entrano nel disegno, dentro il peso che resta: `null` se non si fa,
   /// detto a voce. `codec` c'è.
-  async function encodeImages(sources: readonly Blob[], gone: () => boolean): Promise<Placed[] | null> {
+  async function encodeImages(sources: readonly Blob[], gone: () => boolean): Promise<EncodedImage[] | null> {
     if (codec === null) {
       announce(t("draw.image.unreadable"));
       return null;
     }
     const pictures: Picture[] = [];
+    const places: number[] = [];
     try {
-      for (const source of sources) {
+      for (const [at, source] of sources.entries()) {
         const picture = await pictureOf(source, codec);
-        if (picture !== null) pictures.push(picture);
+        if (picture === null) continue;
+        pictures.push(picture);
+        places.push(at);
       }
       if (gone()) return null;
       if (pictures.length === 0) {
@@ -284,7 +295,8 @@ export function installClipboardCommands(ctx: EditorContext): void {
         }
         if (gone()) return null;
       }
-      return pictures.map((picture) => ({
+      return pictures.map((picture, i) => ({
+        of: places[i]!,
         width: picture.decoded.width,
         height: picture.decoded.height,
         href: dataUri(picture.encoded.type, picture.encoded.bytes),
@@ -333,6 +345,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
     if (drawing) ctx.tornaAllaSelezione();
     return other || drawing;
   };
+  ctx.backToSelect = backToSelect;
 
   /// Le immagini nel livello che riceve, una sopra l'altra con uno scarto.
   const placeImages = (pictures: readonly Placed[], at: Point | null): void => {
@@ -872,7 +885,7 @@ export function installClipboardCommands(ctx: EditorContext): void {
   if (options.motore) {
     life.add(
       registraCronologia(options.motore, () => {
-        ctx.history.clear();
+        ctx.history.clear(true);
         syncControls();
       }),
     );

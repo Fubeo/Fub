@@ -6,8 +6,8 @@
 
 ## Importare note
 
-«Importa note…» sta nel menu File, nel menu di una cartella dell'explorer
-(«Importa note qui…») e nella palette, dove il comando `import.prepare` apre la
+«Importa note…» sta nel menu del vault, nel menu di una cartella
+dell'explorer (**Importa ▸ Note da un'altra app…**) e nella palette, dove il comando `import.prepare` apre la
 stessa finestra. L'import ha tre tappe, e solo la seconda scrive nel vault.
 
 1. **Anteprima.** Si sceglie un file, la cartella del vault dove atterra e che
@@ -47,8 +47,8 @@ titolo, descrizione e campi nella lingua dell'interfaccia (catalogo
 `crates/fub-importers/src/command_strings.rs`). L'importazione su cui agire si
 **sceglie da un elenco**, non si scrive l'id: l'host riempie il campo `job` con
 le importazioni che quel comando accetta, ognuna col nome della sorgente, lo
-stato e la data («Diario.enex — in anteprima, 2026-11-29 10:14»). Completare o
-scartare offre solo quelle in anteprima, annullare solo quelle importate o
+stato e la data («Diario.enex — in anteprima, 2026-11-29 10:14»). Completare
+offre solo quelle in anteprima, scartare anche quelle che non ci sono arrivate, annullare solo quelle importate o
 interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
 elenco mostra il campo di testo di prima.
 
@@ -63,14 +63,15 @@ compreso il blocco del rollback automatico su una nota modificata; restano
 tecnici solo i guasti d'integrità (registro illeggibile o tetto superato). Il
 banco usa le stesse frasi (`?importazioni=1`, `apps/client/src/host/fake-import.ts`
 con `import-commands.generated.json`); lo stesso vale per `import.normalize`,
-`import.convert_legacy` e `import.dedupe` (piano, esito, falliti e «Annulla»).
+`import.convert_legacy` e `import.dedupe` (piano, esito e falliti; le prime due
+anche «Annulla», mentre `import.dedupe` elenca le ripetizioni e non cambia niente).
 
 `import.normalize` toglie gli spazi in coda e uniforma la fine delle righe
 dove il parser del formato legge testo: ciò che la nota dice resta uguale.
 Restano byte per byte gli a capo voluti (due o più spazi in fondo alla riga),
 codice, HTML, formule, commenti e definizioni di riferimento, il testo del
 frontmatter (tranne la fine delle righe) e un paragrafo in cui un codice o un
-tag va a capo, e una riga con un'ancora (`^id`) dopo una tabulazione. Nel dubbio si lascia tutto com'è: le righe vuote dentro elenchi e
+tag va a capo. Nel dubbio si lascia tutto com'è: le righe vuote dentro elenchi e
 citazioni tengono i loro spazi, le righe subito dopo un blocco di codice la loro
 fine, e non si toccano le note con dei ritorni a capo `\r` da soli o con un
 paragrafo rientrato sotto una nota a piè di pagina.
@@ -78,7 +79,7 @@ paragrafo rientrato sotto una nota a piè di pagina.
 `import.convert_legacy` mette un segno (`[bear-link]`, `[craft-link]`) accanto ai
 link `bear://` e `craftdocs://`, che nel vault non portano a niente: l'indirizzo
 resta nel link, il link resta valido, e un secondo giro non aggiunge un altro
-segno. Non tocca codice, HTML, frontmatter e definizioni di riferimento, e
+segno. Non tocca codice, blocchi e commenti HTML (un link `<a href>` nel testo sì), frontmatter e definizioni di riferimento, e
 nemmeno i titoli, perché altre note li citano col loro testo. Dove il link non si
 riconosce per intero, per esempio dopo una tabulazione in una cella di tabella, o
 dove una quadra è rimasta aperta, il segno manca e la nota resta com'è.
@@ -86,11 +87,16 @@ dove una quadra è rimasta aperta, il segno manca e la nota resta com'è.
 I due comandi chiedono al parser che cosa c'è nella nota: se la nota non si può
 leggere, o cambia nel frattempo, resta com'era e compare fra i falliti.
 
-Ogni tappa è un lavoro del centro attività col nome della sorgente; gli errori
+Ogni tappa della finestra è un lavoro del centro attività col nome della
+sorgente; dalla palette il lavoro si chiama «Importazione o esportazione». Gli errori
 degli importer e gli avvisi del rapporto arrivano nella lingua dell'interfaccia
 come chiavi con argomenti e ripiego inglese (`TransferNote::text` e `message`).
-Le frasi stanno in `crates/fub-importers/src/notes.rs`, nei singoli importer e
-in `crates/fub-format-markdown`, e la finestra le compone con
+Lo stesso vale per gli avvisi degli export di note, fogli, disegni e annotazioni
+dei PDF, che si leggono nel centro attività; quelli dei documenti Word e ODT
+restano in inglese, e così i dettagli tecnici dentro una frase. Le frasi stanno
+accanto a chi le dice (`crates/fub-importers/src/notes.rs` e i singoli importer,
+`crates/fub-format-markdown`, `crates/fub-format-xlsx/src/export/phrases.rs`,
+`crates/fub-features/src/draw/phrases.rs`), e il client le compone con
 `apps/client/src/ui/transfer-notes.generated.json` (ripiego inglese se una
 chiave manca).
 
@@ -124,6 +130,8 @@ Un XML generico diventa una nota con una riga per testo, preceduta dal suo
 percorso. L'elenco arriva a 32 MiB, contati sulle righe intere; oltre, il resto
 non entra e il rapporto lo dice.
 
+Ciò che segue vale anche per un file dentro un archivio.
+
 Un OPML (un `.opml`, o un `.xml` che comincia con `<opml>`) diventa una nota
 con un titolo per voce. Sotto il titolo stanno la nota della voce (`_note`) e
 gli altri suoi dati, uno per riga; un indirizzo diventa il collegamento del
@@ -139,9 +147,9 @@ In un TextBundle un allegato che prende un nome nuovo, perché il suo c'è già 
 vault, porta con sé i collegamenti della nota, anche scritti con gli spazi
 codificati o con un titolo.
 
-I nomi delle voci di uno ZIP si leggono come UTF-8; se non lo sono, dal campo
-Unicode della voce o con la pagina codici 850 di Windows, così «Attività» resta
-«Attività».
+I nomi delle voci di uno ZIP si leggono dal campo Unicode della voce, quando c'è
+ed è di quel nome; altrimenti come UTF-8 e, se non lo sono, con la pagina codici
+850 di Windows, così «Attività» resta «Attività».
 
 ### Da Notion e da Airtable
 
@@ -243,7 +251,8 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   cap-std ricostruisce il percorso dall'handle per rinominare e togliere: lì
   resta una finestra stretta fino all'operazione.
 - Una cartella del vault che non c'è, o che non contiene niente che il formato
-  sappia scrivere, è un errore e non un export vuoto riuscito. Se l'export
+  sappia scrivere, è un errore e non un export vuoto riuscito, anche per il
+  documento unico Markdown. Se l'export
   fallisce a metà, la cartella creata per lui si toglie.
 - Prima di partire si salvano i documenti in coda: l'host esporta ciò che è sul
   disco.
@@ -256,7 +265,8 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   testo su più righe non sta in una cella: l'avviso lo nomina e resta in
   `source_json`. Un frontmatter che il formato non sa leggere resta nel corpo,
   intero. Una cella che comincia con `=`, `+`, `-` o `@` prende un apostrofo
-  davanti, così un foglio di calcolo non la esegue.
+  davanti, così un foglio di calcolo non la esegue. «Con il testo originale di
+  ogni nota», spenta, toglie `source_json` e il rapporto dice cosa manca.
 
 L'esito resta nella finestra: quanti file, dove, e gli avvisi dell'exporter uno
 per riga. L'export di una nota sola dal suo riquadro arriva invece al centro
@@ -265,7 +275,7 @@ attività (vedi sotto).
 ## Esportare una nota
 
 Il menu ⋯ del riquadro di una nota ha «Esporta in PDF…» e «Esporta…», che
-chiede il formato fra gli altri (l'HTML). «Esporta…» della palette
+chiede il formato fra gli altri (l'HTML, con o senza commenti). «Esporta…» della palette
 chiede il formato fra gli stessi del menu, PDF compreso: anche con un formato
 solo si sceglie, e la scelta parte dall'ultimo formato usato in questa
 sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
@@ -279,13 +289,17 @@ un file non era stato salvato un avviso dice quale.
 
 - **HTML** (`importers.html`): un file per nota, che si apre da solo in un
   browser. Il corpo è la resa di stampa della nota. Le immagini del vault
-  entrano nel file come `data:` URI (fino a 16 MiB l'una, 64 MiB per file), e
+  entrano nel file come `data:` URI (fino a 16 MiB l'una, 64 MiB per file; da
+  «Esporta…», che consegna al centro attività, il file intero sta in 32 MiB e
+  l'immagine che non vi entra resta il suo nome), e
   le note incorporate entrano con la loro resa, fino a quattro livelli e senza
   giri. Il file porta una Content-Security-Policy che non esegue script e non
   carica niente da fuori. I messaggi dei commenti
-  (`{==passo==}{>>messaggio<<}`) non entrano; con l'opzione
-  `{"comments": true}` ogni discussione diventa un rimando numerato dopo il
-  passo e una nota in fondo alla pagina.
+  (`{==passo==}{>>messaggio<<}`) non entrano; con «HTML con i commenti», o
+  l'opzione «Con i commenti» di «Esporta il vault…» (`{"comments": true}`),
+  ogni discussione diventa un rimando numerato dopo il passo e una nota in
+  fondo alla pagina, anche nelle note incorporate intere. Di un brano
+  incorporato i commenti non entrano, e il rapporto lo dice.
 - **PDF**: «PDF…» apre lo spazio [«Esporta in PDF»](pdf-export.md), con le
   pagine vere, diagrammi, formule e immagini. Il vecchio PDF di solo testo
   non c'è più: i suoi id (`importers.pdf.single`, `importers.pdf`) restano
@@ -302,7 +316,8 @@ una nota incorporata troppo in profondità o in un giro.
 ## Stampare una cartella di Excel
 
 Una cartella di Excel si stampa in PDF dal menu del riquadro («PDF
-stampato»), dalla scheda Layout di pagina della barra dei fogli o con il
+stampato»), dal menu «Comandi» della barra dei fogli (Layout di pagina →
+Stampa) o con il
 comando `xlsx.export-pdf` della palette, che sceglie anche fra tutti i fogli
 visibili e il foglio attivo del file. Come per una nota, prima si salva, e il
 PDF arriva al centro attività: è la cartella salvata, impaginata con le

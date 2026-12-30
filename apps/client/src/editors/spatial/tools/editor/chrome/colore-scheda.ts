@@ -1,7 +1,7 @@
 // La scheda del colore della cornice (`svzColorPop` di `PLAN-ui/sorgenti/svg-v28.js`,
 // Piano 8 T16): costruita estendendo `kit/color/picker.ts` dentro `openFloatingSheet`,
-// con Tavolozza (Colore del testo + colori di sempre, Nessuno nel Completo),
-// «In questo disegno» (fino a 12 colori con conteggi riempimenti/contorni + campioni + «+»),
+// con Tavolozza (colori di sempre, Nessuno nel Completo),
+// «In questo disegno» (fino a 12 colori con conteggi riempimenti/contorni + tutti i campioni + «+»),
 // Recenti (fino a 8), «Colore a piacere» apribile con opacità 0–100% e contrasto,
 // e nel Completo schede Riempimento/Contorno + Scambia + Pieno/Lineare/Radiale + piede.
 
@@ -9,13 +9,14 @@ import { createColorPicker, type ColorChoice } from "../../../../../kit/color/pi
 import { createSegm } from "../../../../../kit/segm";
 import { animate } from "../../../../../moto";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { formaConRiempimento, strumentoConRiempimento } from "../../../motore/stile-forme";
+import { strumentoConRiempimento } from "../../../motore/stile-forme";
 import { currentColorSheet, saveColorSheet } from "../../../preferences";
+import { toScene } from "../../../view";
 import { t } from "../../../strings";
 import { drawPickerText } from "../../color-text";
 import { gesture } from "../../edit";
-import { PALETTE, RECENT_COLORS, swatchOf } from "../../palette";
-import { addSwatchOps, documentSwatches } from "../../swatches";
+import { customColor, PALETTE, RECENT_COLORS, swatchOf } from "../../palette";
+import { addSwatchOps, documentSwatches, paperColor } from "../../swatches";
 import { coloriUsatiNelDisegno } from "../colori-usati";
 import type { EditorContext } from "../context";
 import type { Riempimento } from "../types";
@@ -129,8 +130,7 @@ export function salvaCampione(
   if (motore?.conMotore?.() && motore.eseguiComando) {
     const prima = documentSwatches(model).length;
     // Si ascolta finché il campione arriva, o finché la scheda si chiude.
-    const lifeAttesa = openLifetime();
-    vita.add(() => lifeAttesa.close());
+    const lifeAttesa = vita.child();
     const arrivato = (): void => {
       const ora = ctx.engine.model;
       if (!ora || documentSwatches(ora).length <= prima) return;
@@ -147,12 +147,29 @@ export function salvaCampione(
   rifai();
 }
 
+/// Chi ha il fuoco nella scheda, prima di rifarla: la funzione che torna lo dà
+/// allo stesso controllo della scheda nuova, o al colore scelto se non c'è più.
+/// Senza, il fuoco cadrebbe sulla pagina, e con lui i tasti della scheda.
+function segnaFuoco(corpo: HTMLElement): () => void {
+  const attivo = corpo.ownerDocument.activeElement;
+  if (!(attivo instanceof HTMLElement) || !corpo.contains(attivo)) return () => {};
+  const nome = (el: HTMLElement): string =>
+    [el.classList[0], el.dataset.color, el.dataset.target, el.tagName === "BUTTON" ? el.textContent : ""].join("|");
+  const gruppo = (el: HTMLElement): string => el.closest(".kit-color-group")?.querySelector(".kit-color-group-title")?.textContent ?? "";
+  const [suoNome, suoGruppo] = [nome(attivo), gruppo(attivo)];
+  return () => {
+    const uguali = [...corpo.querySelectorAll<HTMLElement>("button, input, select, [tabindex]")].filter((el) => nome(el) === suoNome);
+    const suo = uguali.find((el) => gruppo(el) === suoGruppo) ?? uguali[0] ?? corpo.querySelector<HTMLElement>('.kit-color-swatch[aria-pressed="true"], button');
+    suo?.focus({ preventScroll: true });
+  };
+}
+
 export function apriColoreDelDisegno(
   ctx: EditorContext,
   anchor?: HTMLElement | null,
+  onClose?: () => void,
 ): FloatingSheetHandle {
-  const life = openLifetime();
-  ctx.life.add(() => life.close());
+  const life = ctx.life.child();
   const doc = ctx.root.ownerDocument;
   const full = ctx.workspace === "full";
   // Lo strumento del motore, se in mano, conta più di quello di Fub.
@@ -169,10 +186,21 @@ export function apriColoreDelDisegno(
     return ctx.strokeNone ? "none" : ctx.style().color;
   };
 
-  const applyColor = (next: string) => {
+  // Il colore di prima di un trascinamento: a gesto finito va fra i recenti
+  // con quello scelto, e quelli di passaggio no.
+  let primaDelTrascino: string | null = null;
+
+  const applyColor = (next: string, provvisorio = false) => {
+    if (provvisorio) {
+      primaDelTrascino ??= effectiveColor();
+    } else {
+      const usati = [next, primaDelTrascino ?? effectiveColor()].flatMap((each) => customColor(each) ?? []);
+      primaDelTrascino = null;
+      if (next !== "none") ctx.rememberColors(...usati);
+    }
     if (!full) {
       if (next === "none") return;
-      ctx.setColor(next);
+      ctx.setColor(next, true);
       return;
     }
     if (target === "fill") {
@@ -188,15 +216,28 @@ export function apriColoreDelDisegno(
         ctx.strokeNone = true;
       } else {
         ctx.strokeNone = false;
-        ctx.setColor(next);
+        ctx.setColor(next, true);
       }
     }
     ctx.syncPenOptions();
   };
 
+  /// Il contrasto si misura con la carta che sta al centro della vista.
+  const carta = (): string | null => {
+    const model = ctx.engine.model;
+    if (model === null) return "#ffffff";
+    const box = ctx.stage.getBoundingClientRect();
+    return paperColor(model, toScene(ctx.camera, [box.width / 2, box.height / 2]));
+  };
+
   let innerLife: Lifetime | null = null;
+  // Il codice appena scritto era fuori dallo schermo: la scheda rifatta lo dice.
+  let fuoriSchermo = false;
   const rebuild = () => {
+    // Lo strumento può essere cambiato con la scheda aperta.
+    if (!conRiempimento()) target = "stroke";
     const glide = hostWrap.isConnected ? glideFrom(hostWrap) : null;
+    const fuoco = segnaFuoco(hostWrap);
     const keep = hostWrap.parentElement?.scrollTop ?? 0;
     innerLife?.close();
     innerLife = openLifetime();
@@ -207,13 +248,11 @@ export function apriColoreDelDisegno(
     const savedSwatches = model ? documentSwatches(model) : [];
     const usedList = model ? coloriUsatiNelDisegno(model, (node) => ctx.engine.revision(node), 12) : [];
 
-    // 1. Tavolozza: «Colore del testo» (`currentColor`) + 8 colori di sempre
-    const recommended: ColorChoice[] = [
-      { color: "currentColor", name: t("draw.cornice.color.text_color") },
-      ...PALETTE.map((s) => ({ color: s.color, name: t(s.label) })),
-    ];
+    // 1. Tavolozza: gli 8 colori di sempre. Il «Colore del testo» del prototipo
+    // (`currentColor`) non c'è: il formato dei disegni non lo ammette.
+    const recommended: ColorChoice[] = PALETTE.map((s) => ({ color: s.color, name: t(s.label) }));
 
-    // 2. «In questo disegno»: fino a 12 colori usati + campioni salvati
+    // 2. «In questo disegno»: fino a 12 colori usati, e tutti i campioni salvati
     const docChoices: ColorChoice[] = [];
     const seen = new Set<string>();
     for (const u of usedList) {
@@ -240,6 +279,7 @@ export function apriColoreDelDisegno(
       });
 
     const isNight = ctx.root.dataset.carta === "notte";
+    const cartaDiGiorno = isNight ? null : carta();
     // Penna ed evidenziatore hanno la loro opacità, quella della fila.
     const inchiostro = ctx.motoreTool === null && (ctx.tool === "pen" || ctx.tool === "highlighter") ? ctx.tool : null;
     const activeOpacityPct = Math.round(
@@ -257,7 +297,7 @@ export function apriColoreDelDisegno(
       value: effectiveColor(),
       text: pickerText,
       recommended,
-      documentColors: docChoices.slice(0, 12),
+      documentColors: docChoices,
       recent: recentChoices,
       allowNone: full,
       titolo: full
@@ -331,7 +371,10 @@ export function apriColoreDelDisegno(
               label: t("draw.cornice.color.save_swatch"),
               onAdd: () => {
                 const currentHex = effectiveColor();
-                if (!currentHex || currentHex === "none" || currentHex === "currentColor") return;
+                if (currentHex === "none") {
+                  ctx.announce(t("draw.cornice.color.save_swatch_none"));
+                  return;
+                }
                 salvaCampione(ctx, currentHex, full, life, rebuild);
               },
             }
@@ -369,19 +412,22 @@ export function apriColoreDelDisegno(
           }),
       },
       avvisoFuoriSchermo: t("draw.cornice.color.gamut_warn"),
+      fuoriSchermo,
       avvisoContrasto: {
-        paperHex: isNight ? "#1b221e" : "#ffffff",
-        active: target === "stroke",
+        paperHex: isNight ? "#1b221e" : (cartaDiGiorno ?? "#ffffff"),
+        active: target === "stroke" && (isNight || cartaDiGiorno !== null),
         message: (ratio) => t("draw.cornice.color.contrast_warn", { ratio }),
       },
       notaCarta: isNight ? t("draw.cornice.color.night_note") : undefined,
       opacita: {
         label: t("draw.cornice.color.opacity"),
         value: activeOpacityPct,
+        // Come nella fila: un tratto a zero non si vedrebbe.
+        min: inchiostro !== null ? 1 : 0,
         onChange: (pct) => {
           const frac = Math.round(Math.max(0, Math.min(100, pct))) / 100;
           if (inchiostro !== null) {
-            ctx.inkOpacity[inchiostro] = Math.max(0.01, frac);
+            ctx.inkOpacity[inchiostro] = frac;
           } else if (!full) {
             ctx.fillOpacity = frac;
             ctx.strokeOpacity = frac;
@@ -406,6 +452,7 @@ export function apriColoreDelDisegno(
                 ctx.strokeNone = false;
                 ctx.fillOpacity = 1;
                 ctx.strokeOpacity = 1;
+                if (inchiostro !== null) ctx.inkOpacity[inchiostro] = 1;
                 ctx.setColor("#000000");
                 ctx.syncShapeFill?.();
                 ctx.syncPenOptions();
@@ -415,18 +462,22 @@ export function apriColoreDelDisegno(
           ]
         : undefined,
       onInput: (color) => {
-        applyColor(color);
+        applyColor(color, true);
       },
-      onChange: (color) => {
+      onChange: (color, portato) => {
+        fuoriSchermo = portato === true;
         applyColor(color);
-        rebuild();
+        // Un codice scritto parte anche uscendo dal campo: si rifà dopo, quando
+        // il fuoco o il clic sono arrivati al pulsante che cercavano.
+        if (doc.activeElement?.classList.contains("kit-color-input")) rifaiDopo();
+        else rebuild();
       },
       lifetime: innerLife,
     });
 
     // Nel Semplice, mostra Riempimento Vuoto/Tinta/Pieno solo se NON aperto dalla fila opzioni (che lo ha già)
     const openedFromOptions = Boolean(anchor && anchor.closest(".draw-opzioni"));
-    if (!full && formaConRiempimento(ctx.tool) && !openedFromOptions) {
+    if (!full && conRiempimento() && !openedFromOptions) {
       const fillRow = doc.createElement("div");
       fillRow.className = "draw-colore-fill-row";
       const lbl = doc.createElement("span");
@@ -452,8 +503,38 @@ export function apriColoreDelDisegno(
 
     hostWrap.append(picker.element);
     if (hostWrap.parentElement) hostWrap.parentElement.scrollTop = keep;
+    fuoco();
     glide?.();
   };
+
+  // Il puntatore premuto nella scheda: finché non si alza, il pulsante sotto
+  // deve restare quello, o il suo clic si perde.
+  let premuto = false;
+  let daRifare = false;
+  const rifaiDopo = (): void => {
+    daRifare = true;
+    if (!premuto) programma();
+  };
+  const programma = (): void => {
+    const timer = setTimeout(() => {
+      if (!daRifare || life.closed) return;
+      daRifare = false;
+      rebuild();
+    }, 0);
+    life.add(() => clearTimeout(timer));
+  };
+  life.listen(hostWrap, "pointerdown", () => void (premuto = true), { capture: true });
+  for (const fine of ["pointerup", "pointercancel"] as const) {
+    life.listen(
+      doc,
+      fine,
+      () => {
+        premuto = false;
+        if (daRifare) programma();
+      },
+      { capture: true },
+    );
+  }
 
   rebuild();
 
@@ -488,6 +569,11 @@ export function apriColoreDelDisegno(
     content: hostWrap,
     label: t("draw.cornice.color.sheet_label"),
     className: "draw-colore-foglio",
+    onClose: () => {
+      onClose?.();
+      // Chiusa la scheda finiscono anche i suoi ascolti, non solo col disegno.
+      life.close();
+    },
     lifetime: life,
   });
 

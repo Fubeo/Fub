@@ -469,7 +469,8 @@ export function asCopies(doc: CanvasDocument, ops: readonly unknown[], seed: big
   const nodes = new Set(doc.nodes.map((node) => node.id));
   const edges = new Set(doc.edges.map((edge) => edge.id));
   const board = layerStrokes(doc, "board");
-  const taken = new Set<string>([...nodes, ...edges, ...board.keys()]);
+  const inCards = doc.nodes.flatMap((node) => [...layerStrokes(doc, { node: node.id }).keys()]);
+  const taken = new Set<string>([...nodes, ...edges, ...board.keys(), ...inCards]);
   const clashing: string[] = [];
   for (const op of ops) {
     if (!isRecord(op)) continue;

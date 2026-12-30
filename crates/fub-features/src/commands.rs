@@ -269,6 +269,7 @@ const E_NOT_AN_OBJECT: &str = "err.not_an_object";
 const P_WIKILINK: &str = "plan.wikilink";
 const P_WIKILINK_MANY: &str = "plan.wikilink.many";
 const P_REPLACE: &str = "plan.replace";
+const P_REPLACE_PARTIAL: &str = "plan.replace_partial";
 const P_CREATE: &str = "plan.create";
 const P_RENAME: &str = "plan.rename";
 /// «Nuova sottopagina» che sposta la nota: da dove a dove, e la nota che nasce.
@@ -303,6 +304,7 @@ const D_MOVE: &str = "done.move";
 const D_TRASH: &str = "done.trash";
 const D_RESTORE: &str = "done.restore";
 const D_EMPTY_TRASH: &str = "done.empty_trash";
+const D_EMPTY_TRASH_KEPT: &str = "done.empty_trash.kept";
 const D_ARCHIVE: &str = "done.archive";
 const D_ARCHIVE_PARTIAL: &str = "done.archive_partial";
 /// Il lotto di prima, interrotto, è finito adesso con note rimaste indietro:
@@ -357,6 +359,7 @@ const A_FROM: &str = "from";
 const A_REASON: &str = "reason";
 const A_REASONS: &str = "reasons";
 const A_COUNT: &str = "count";
+const A_KEPT: &str = "kept";
 const A_SKIPPED: &str = "skipped";
 const A_OCCURRENCES: &str = "occurrences";
 const A_NOTES: &str = "notes";
@@ -427,6 +430,10 @@ struct ArchiveItem {
     to: DocId,
     preimage: Revision,
     status: ArchiveStatus,
+    /// Arrivata, ma con un testo che non si è potuto attribuire allo
+    /// spostamento: archiviata, e l'annullamento non la riporta indietro.
+    #[serde(default)]
+    unproved: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -627,7 +634,9 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
         let status = match &item.status {
             ArchiveStatus::Done => {
                 report.done.push(item.from.clone());
-                report.moved.push((item.from.clone(), item.to.clone()));
+                if !item.unproved {
+                    report.moved.push((item.from.clone(), item.to.clone()));
+                }
                 continue;
             }
             ArchiveStatus::Failed(error) => {
@@ -655,6 +664,8 @@ pub fn recover_archive_batch(host: &mut dyn HostApi) -> Result<ArchiveRecovery, 
                     }
                     if matches!(position, ArchivePosition::Moved) {
                         report.moved.push((item.from.clone(), item.to.clone()));
+                    } else {
+                        batch.items[index].unproved = true;
                     }
                     ArchiveStatus::Done
                 }
@@ -803,6 +814,7 @@ fn archive_items(
                 to,
                 preimage,
                 status: ArchiveStatus::Pending,
+                unproved: false,
             });
         }
     }
@@ -896,12 +908,9 @@ fn vault_archive(
         let mut look = previous.failures.clone();
         look.extend(previous.link_failures);
         let notify = archive(D_ARCHIVE_EARLIER, made, &previous.folder, Some(why(&look)));
-        return Ok(CommandOutcome::notify(notify)
-            .undoable(Undo {
-                label: archive(U_ARCHIVE, previous.moved.len(), &previous.folder, None),
-                steps: archive_back(previous.moved),
-            })
-            .partially(Partial::of(total, made, previous.failures)));
+        let count = Partial::of(total, made, previous.failures);
+        let outcome = CommandOutcome::notify(notify).partially(count);
+        return Ok(archive_undoable(outcome, previous.moved, &previous.folder));
     }
 
     let (items, mut failed) = archive_items(host, &docs, &folder);
@@ -925,12 +934,23 @@ fn vault_archive(
     failed.extend(report.failures);
     let notify = archive_done(made, &folder, &failed, &report.link_failures);
     let count = Partial::of(docs.len(), made, failed);
-    Ok(CommandOutcome::notify(notify)
-        .undoable(Undo {
-            label: archive(U_ARCHIVE, report.moved.len(), &folder, None),
-            steps: archive_back(report.moved),
-        })
-        .partially(count))
+    let outcome = CommandOutcome::notify(notify).partially(count);
+    Ok(archive_undoable(outcome, report.moved, &folder))
+}
+
+/// Offre l'annullamento solo se il lotto ha spostato qualcosa.
+fn archive_undoable(
+    outcome: CommandOutcome,
+    moved: Vec<(DocId, DocId)>,
+    folder: &str,
+) -> CommandOutcome {
+    if moved.is_empty() {
+        return outcome;
+    }
+    outcome.undoable(Undo {
+        label: archive(U_ARCHIVE, moved.len(), folder, None),
+        steps: archive_back(moved),
+    })
 }
 
 // ---------------------------------------------------------------------------

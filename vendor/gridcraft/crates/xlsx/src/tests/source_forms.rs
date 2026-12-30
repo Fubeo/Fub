@@ -493,6 +493,37 @@ fn the_workbooks_own_table_styles_stay_with_their_formats() {
 }
 
 #[test]
+fn a_table_style_keeps_its_number_formats_under_the_ids_of_the_new_file() {
+    let styles = r#"<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.0&quot; a&quot;"/><numFmt numFmtId="180" formatCode="0.0&quot; b&quot;"/></numFmts><fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs><dxfs count="3"><dxf><font><b/></font><numFmt numFmtId="164" formatCode="0.0&quot; c&quot;"/></dxf><dxf><numFmt numFmtId="180"/></dxf><dxf><numFmt numFmtId="999"/></dxf></dxfs><tableStyles count="1"><tableStyle name="Mio" count="3"><tableStyleElement type="wholeTable" dxfId="0"/><tableStyleElement type="headerRow" dxfId="1"/><tableStyleElement type="totalRow" dxfId="2"/></tableStyle></tableStyles></styleSheet>"#;
+    let file = super::minimal(
+        r#"<sheetData><row r="1"><c r="A1" s="1"><v>1</v></c></row></sheetData>"#,
+        &[("xl/styles.xml", styles)],
+        r#"<Relationship Id="rS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+        "",
+    );
+    let mut wb = read_xlsx(&file).unwrap().0;
+    for _ in 0..2 {
+        let out = write_xlsx(&wb).unwrap();
+        let styles = part(&out, "xl/styles.xml");
+        let root = crate::xml::parse(styles.as_bytes()).unwrap();
+        let listed: Vec<_> =
+            root.child("numFmts").unwrap().kids("numFmt").map(|f| (f.attr_u32("numFmtId").unwrap(), f.attr("formatCode").unwrap())).collect();
+        let dxfs: Vec<_> = root.child("dxfs").unwrap().kids("dxf").collect();
+        let own = root.path(&["tableStyles", "tableStyle"]).unwrap();
+        let format = |i: usize| dxfs[own.children[i].attr_u32("dxfId").unwrap() as usize].child("numFmt");
+        for (i, code) in ["0.0\" c\"", "0.0\" b\""].into_iter().enumerate() {
+            let f = format(i).unwrap_or_else(|| panic!("{styles}"));
+            assert_eq!(f.attr("formatCode"), Some(code));
+            assert_eq!(listed.iter().filter(|l| l.1 == code).map(|l| l.0).collect::<Vec<_>>(), [f.attr_u32("numFmtId").unwrap()], "{styles}");
+        }
+        // An id that nothing explains is left out, and its format keeps its number.
+        assert!(format(2).is_none());
+        assert_eq!(listed.len(), 3, "{styles}");
+        wb = read_xlsx(&out).unwrap().0;
+    }
+}
+
+#[test]
 fn a_table_keeps_its_formats_and_its_alternative_text() {
     let file = with_table(
         r#" comment="Vendite &amp; resi" headerRowDxfId="2" dataDxfId="0" tableBorderDxfId="2" headerRowCellStyle="Titolo &amp; 1""#,

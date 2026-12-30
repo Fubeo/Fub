@@ -301,11 +301,10 @@ fn chiavi(params: &str) -> Vec<(String, String)> {
             }
             let resto = resto.trim_start();
             let resto = resto.strip_prefix('?').unwrap_or(resto).trim_start();
-            let descrizione = match resto.strip_prefix(':') {
-                Some(d) => d.trim(),
-                None if resto.is_empty() => "",
-                None => return None,
-            };
+            // Una nota fra parentesi (`folder? (default: …)`), o ciò che non ha una
+            // forma nota: la chiave conta lo stesso, perché la guardia non deve
+            // perdere un percorso per come lo schema lo descrive.
+            let descrizione = resto.trim_start_matches([':', '(']).trim();
             Some((nome.to_string(), descrizione.to_string()))
         })
         .collect()
@@ -441,8 +440,21 @@ mod tests {
             a("{paths?: [path…], files?: [{name, dataBase64}…]}"),
             ["paths"]
         );
+        assert_eq!(
+            a("{folder? (default: the document's own), format?: a|b}"),
+            ["folder"]
+        );
+        assert!(a("{path? (id of the path)}").is_empty());
         assert!(a("{linksFolder: true}").is_empty());
         assert!(a("no object here").is_empty());
+    }
+
+    #[test]
+    fn una_cartella_descritta_fra_parentesi_si_rifiuta() {
+        assert!(matches!(
+            controlla("addon.document.saveTimestampedCopy", &json!({"folder": "/etc"})),
+            Err(RifiutoDisco::Percorso { argomento, .. }) if argomento == "folder"
+        ));
     }
 
     #[test]

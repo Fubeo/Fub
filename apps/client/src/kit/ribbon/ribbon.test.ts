@@ -346,6 +346,8 @@ describe("la barra del kit, il gruppo raccolto", () => {
   let focused: number;
   let room: Room;
   let reads = 0;
+  /// Un foglietto aperto al passo compatto, quando si vuole distinto dal pieno.
+  let compactWidth = 100;
   let scrolled: Element[];
   const originalScroll = HTMLElement.prototype.scrollIntoView;
 
@@ -360,9 +362,11 @@ describe("la barra del kit, il gruppo raccolto", () => {
         // cambiato: si contano.
         reads += 1;
         const dense = toolbar.closest<HTMLElement>("[data-dense]")?.dataset.dense === "true";
+        const compact = toolbar.closest<HTMLElement>("[data-compact]")?.dataset.compact === "true";
+        const open = dense ? 70 : compact ? compactWidth : 100;
         return [...toolbar.children]
           .filter((group) => !(group as HTMLElement).hidden)
-          .reduce((sum, group) => sum + ((group as HTMLElement).dataset.collapsed === "true" ? 40 : dense ? 70 : 100), 0);
+          .reduce((sum, group) => sum + ((group as HTMLElement).dataset.collapsed === "true" ? 40 : open), 0);
       },
     });
   }
@@ -442,6 +446,7 @@ describe("la barra del kit, il gruppo raccolto", () => {
     document.body.append(root);
     focused = 0;
     room = { width: 1000 };
+    compactWidth = 100;
     scrolled = [];
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options?: boolean | ScrollIntoViewOptions) {
       expect(options).toEqual({ block: "nearest", inline: "nearest" });
@@ -480,6 +485,18 @@ describe("la barra del kit, il gruppo raccolto", () => {
     await frame();
     expect(openNames()).toEqual(["tre"]);
     await settle(1000);
+    expect(openNames()).toEqual([]);
+  });
+
+  it("sul posto, quando ci stanno tutti stretti il gruppo aperto non resta segnato", async () => {
+    compactWidth = 85;
+    mount(true);
+    await settle(300);
+    toggleOf("tre").click();
+    await frame();
+    expect(openNames()).toEqual(["tre"]);
+    await settle(360);
+    expect(collapsedNames()).toEqual([]);
     expect(openNames()).toEqual([]);
   });
 

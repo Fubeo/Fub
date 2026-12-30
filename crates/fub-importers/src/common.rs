@@ -97,6 +97,15 @@ pub fn is_ident(s: &str) -> bool {
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
 }
 
+/// Una destinazione dentro `](…)`: con spazi o parentesi regge solo fra `<>`.
+pub(crate) fn link_target(target: &str) -> std::borrow::Cow<'_, str> {
+    if target.contains([' ', '(', ')']) {
+        format!("<{target}>").into()
+    } else {
+        target.into()
+    }
+}
+
 /// Un testo come scalare YAML che si rilegge uguale: nudo quando si può, fra
 /// virgolette quando YAML lo taglierebbe (` #`, `:`), lo prenderebbe per un
 /// elenco (`- `, `? `) o un separatore (`---`), o ne cambierebbe il tipo
@@ -196,14 +205,14 @@ pub(crate) fn plain_number(value: &str) -> Option<&str> {
 /// proprietà di testo di Notion, dallo ZIP e dall'API.
 pub(crate) fn yaml_text(raw: &str) -> String {
     if raw.contains('#') || raw.chars().any(char::is_control) {
-        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
+        yaml_quoted(raw)
     } else {
         yaml_scalar(raw)
     }
 }
 
 /// A property name as a YAML key that reads back as the same text: bare when
-/// it is a plain name (`Stato di lettura`, `Città`), JSON-quoted when a `:`,
+/// it is a plain name (`Stato di lettura`, `Città`), quoted when a `:`,
 /// a `#`, a leading special character or a typed look (`2021`, `true`) would
 /// change what YAML reads.
 pub fn yaml_key(raw: &str) -> String {
@@ -214,7 +223,7 @@ pub fn yaml_key(raw: &str) -> String {
     if scalar == raw && !raw.contains('#') && !raw.chars().any(char::is_control) {
         raw.to_string()
     } else {
-        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
+        yaml_quoted(raw)
     }
 }
 

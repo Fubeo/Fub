@@ -188,6 +188,44 @@ describe("il menu della colonna nella superficie", () => {
     } finally { done(); }
   });
 
+  it("il numero ridisegnato mentre si modifica riprende i separatori quando torna al valore", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const field = [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value === "1.200")!;
+      const label = field.getAttribute("aria-label")!;
+      field.focus();
+      field.value = "12005";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      forwardNotice({ event: { type: "document_changed", id: "Opere/Campo.md", changes: { aspects: ["frontmatter"], properties: ["stato"], tags_added: [], tags_removed: [] } }, origin: { actor: { kind: "kernel" }, batch: null } });
+      await vi.waitFor(() => expect(field.isConnected).toBe(false));
+      await settled(host);
+      const again = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      expect([again.value, document.activeElement === again]).toEqual(["12005", true]);
+      again.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      again.blur();
+      expect(again.value).toBe("1.200");
+    } finally { done(); }
+  });
+
+  it("Invio in una scheda o nell'elenco conferma, e il fuoco resta nella Base", async () => {
+    for (const type of ["cards", "list"]) {
+      const { host, invokeCommand, done } = mount([{ name: "Vista", type, keys: { order: ["stato"] } }]);
+      try {
+        await vi.waitFor(() => expect(host.querySelectorAll(".base-card input").length).toBe(2));
+        const field = host.querySelector<HTMLInputElement>(".base-card input")!;
+        field.focus();
+        field.value = "Esposta";
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("note.property.set", expect.objectContaining({ value: JSON.stringify("Esposta") })));
+        await settled(host);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(host.contains(document.activeElement)).toBe(true);
+      } finally { done(); }
+    }
+  });
+
   it("un numero battuto uguale a quello coi separatori è ciò che si è battuto, non il valore di prima", async () => {
     const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
     try {
@@ -426,6 +464,29 @@ describe("«+»: una vista nuova", () => {
       await vi.waitFor(() => expect(stored.get(lanes)).toEqual([]));
       await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="In attesa"]')).toBeNull());
     } finally { done(); }
+  });
+
+  it("le corsie aggiunte a mano seguono il file anche se la Base si chiude prima della risposta", async () => {
+    const lanes = "base.kanban-lanes:Opere.base:Bacheca";
+    for (const refused of [true, false]) {
+      const { host, invokeCommand, stored, done } = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato", "cliente"] } }], {}, PRATICHE);
+      try {
+        stored.set(lanes, ["In attesa"]);
+        await vi.waitFor(() => expect(host.querySelector(".base-kanban-head .base-view-key-select")).not.toBeNull());
+        let answer: () => void = () => {};
+        invokeCommand.mockImplementationOnce(() => new Promise((resolve, reject) => {
+          answer = () => refused ? reject({ kind: "conflict", message: "Il file è cambiato." }) : resolve({ effect: { kind: "custom", ns: "fub.base", payload: { revision: "r2" } }, undo: { label: "Rimetti" } } as never);
+        }));
+        const picker = host.querySelector<HTMLSelectElement>(".base-kanban-head .base-view-key-select")!;
+        picker.value = "cliente";
+        picker.dispatchEvent(new Event("change"));
+        await vi.waitFor(() => expect(sets(invokeCommand)).toHaveLength(1));
+        done();
+        answer();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(stored.get(lanes)).toEqual(refused ? ["In attesa"] : []);
+      } finally { done(); }
+    }
   });
 
   it("una bacheca senza corsie nel file lo dice e offre la scelta", async () => {

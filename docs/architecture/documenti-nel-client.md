@@ -297,8 +297,9 @@ shell vede un documento solo.
   in bozza, con un'attesa di quattro volte la serializzazione e almeno un
   secondo, e si butta dopo un salvataggio riuscito. All'apertura una bozza
   sulla stessa revisione del file si riprende (avviso «Modifiche non salvate
-  ritrovate»); una bozza di un'altra revisione resta da parte e la banda lo
-  dice. Il banco del recupero delle bozze di testo non le mostra
+  ritrovate»); quella di un'altra revisione si apre sulla sua base e trova il
+  conflitto, o resta da parte se il file è di sola lettura. Una sessione chiusa
+  non tocca più la bozza di chi ha riaperto il documento dopo di lei. Il banco del recupero delle bozze di testo non le mostra
   (`toRecover` in `state/drafts.ts`). Una bozza che non si scrive si dice come
   quelle delle note, con un avviso solo per tutti: resta finché ogni documento
   non salvato ha di nuovo la sua bozza (`BlindDrafts`).

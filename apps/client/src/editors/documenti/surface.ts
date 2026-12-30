@@ -552,8 +552,12 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       selection = { anchor: selection.anchor, focus: selection.anchor };
       caretState = null;
     }
-    // Anche il nome del posto è di quel motore.
-    else if (selection !== null) selection = unplaced(selection);
+    // Anche il nome del posto è di quel motore: col cursore da richiedere, quello
+    // nuovo ne prende uno suo, e da fermo segue ciò che scrive un altro riquadro.
+    else if (selection !== null) {
+      selection = unplaced(selection);
+      caretState = null;
+    }
     const meta = lease.meta();
     if (meta) applyMeta(meta);
     if (!await measure()) return;

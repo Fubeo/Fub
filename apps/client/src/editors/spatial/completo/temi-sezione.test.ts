@@ -79,7 +79,7 @@ describe("il pannello dei temi (riga color_themes)", () => {
     const porta = portaFinta();
     const { corpo } = monta(porta, {});
     await vi.waitFor(() => expect(bottone(corpo, "Salva tema").disabled).toBe(true));
-    expect(corpo.textContent).toContain("Scegli prima dei colori nel disegno");
+    expect(corpo.textContent).toContain("Scegli un oggetto con un colore pieno");
     expect(porta.salva).not.toHaveBeenCalled();
   });
 
@@ -198,6 +198,42 @@ describe("il pannello dei temi, con risposte in ritardo", () => {
     expect(corpo.textContent).not.toContain("Salva tema");
     bottone(corpo, "Riprova").click();
     await vi.waitFor(() => expect(corpo.textContent).toContain("Tramonto"));
+  });
+
+  it("una lettura non riuscita la rifà Riprova, non un altro oggetto scelto", async () => {
+    const porta = portaFinta();
+    porta.elenco.mockResolvedValue({ kind: "assente" });
+    const { corpo, disegna } = giri(porta);
+    disegna("#ff0000");
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Il motore non risponde"));
+    disegna("#0000ff");
+    disegna("#00ff00");
+    expect(porta.elenco).toHaveBeenCalledTimes(1);
+    expect(corpo.textContent).toContain("Il motore non risponde");
+  });
+
+  it("se la lista non si rilegge lo dice, e Togli aspetta la lista nuova", async () => {
+    const porta = portaFinta();
+    porta.salva.mockResolvedValueOnce({ kind: "fatto", nome: "Mare" });
+    const { corpo } = monta(porta, { riempimento: { valore: "#00ff00" } });
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Non ci sono temi salvati"));
+    const lista = rinviata<EsitoTemi>();
+    porta.elenco.mockReturnValueOnce(lista.promessa);
+    scrivi(corpo, "Mare");
+    const salva = bottone(corpo, "Salva tema");
+    salva.click();
+    await vi.waitFor(() => expect(porta.elenco).toHaveBeenCalledTimes(2));
+    scrivi(corpo, "Monte");
+    salva.disabled = false;
+    salva.click();
+    expect(porta.salva).toHaveBeenCalledTimes(1);
+    lista.risolvi({ kind: "assente" });
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Il motore non risponde"));
+    expect(corpo.textContent).not.toContain("Non ci sono temi salvati");
+    expect(bottone(corpo, "Togli tema").disabled).toBe(true);
+    porta.elenco.mockResolvedValueOnce({ kind: "pronti", temi: [{ nome: "Mare", colori: ["#00ff00"] }] });
+    bottone(corpo, "Riprova").click();
+    await vi.waitFor(() => expect(bottone(corpo, "Togli tema").disabled).toBe(false));
   });
 
   it("due clic su Salva mandano una richiesta sola", async () => {

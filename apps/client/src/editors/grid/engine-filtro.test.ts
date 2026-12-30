@@ -24,6 +24,31 @@ async function mounted(answer: unknown = FILTERED) {
 }
 
 describe("il filtro della colonna", () => {
+  it("un comando che porta su un altro foglio porta anche il suo filtro", async () => {
+    const grid = workbookHost({
+      filter: ({ sheet }) => (sheet === "s1" ? FILTERED : { range: "D1:D4", active: [], rows: { shown: 3, total: 3 } }),
+    });
+    const other = "s2";
+    const was = grid.host.gridBytesCommand!;
+    Object.assign(grid.host, {
+      gridBytesCommand: async (...args: Parameters<typeof was>) => {
+        const outcome = await was(...args);
+        return args[2].command.id === "home.italic" ? { ...outcome, selection: { sheet: other, selection: "A1", active: "A1" } } : outcome;
+      },
+    });
+    const { engine, cell } = await workbookMounted(grid, "", undefined, { onColumnFilter: () => {}, onFilter: () => {} });
+    await settle();
+    expect(engine.filteredRows()).toEqual({ shown: 3, total: 9 });
+    await engine.run("home.italic");
+    await settle();
+    expect(engine.activeSheetId()).toBe(other);
+    expect(engine.filteredRows()).toBeNull();
+    expect(engine.filtering()).toBe(true);
+    expect(cell(0, 3)?.querySelector(".grid-filter-button")).not.toBeNull();
+    expect(cell(0, 1)?.querySelector(".grid-filter-button")).toBeNull();
+    engine.destroy();
+  });
+
   it("mette un pulsante in ogni intestazione del filtro, pieno sulla colonna filtrata", async () => {
     const { engine, grid, button, onFilter, cell } = await mounted();
     expect(grid.calls).toContain("filtro {}");

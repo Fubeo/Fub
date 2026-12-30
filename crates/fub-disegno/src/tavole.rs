@@ -184,6 +184,41 @@ pub(crate) fn nome_nel_file(nome: &str) -> String {
     traduci(nome, "Artboard ", " copy", "Tavola ", " copia")
 }
 
+/// I nomi delle tavole di `poi` nel file. Un nome che il motore ha appena dato
+/// da sé (`Artboard N`, dal numero delle tavole) e che un'altra tavola ha già
+/// passa al primo numero libero: con «Tavola 1», «2» e «4» la quarta nasce
+/// «Tavola 5». Un nome scritto da chi disegna resta com'è, anche doppio.
+fn nomi_nel_file(prima: &HashMap<u32, &Artboard>, poi: &[Artboard]) -> Vec<String> {
+    let resta = |a: &Artboard| prima.get(&a.id).is_some_and(|v| v.name == a.name);
+    let mut presi: HashSet<String> = poi
+        .iter()
+        .filter(|a| resta(a))
+        .map(|a| nome_nel_file(&a.name))
+        .collect();
+    poi.iter()
+        .map(|a| {
+            let mut nome = nome_nel_file(&a.name);
+            if resta(a) {
+                return nome;
+            }
+            let numero = a
+                .name
+                .strip_prefix("Artboard ")
+                .and_then(|n| n.parse::<u32>().ok());
+            if let Some(numero) =
+                numero.filter(|_| !prima.contains_key(&a.id) && presi.contains(&nome))
+            {
+                nome = (numero..=u32::MAX)
+                    .map(|n| format!("Tavola {n}"))
+                    .find(|n| !presi.contains(n))
+                    .unwrap_or(nome);
+            }
+            presi.insert(nome.clone());
+            nome
+        })
+        .collect()
+}
+
 /// Il nome di una tavola del file nel motore: il contrario di
 /// [`nome_nel_file`].
 pub(crate) fn nome_nel_motore(nome: &str) -> String {
@@ -314,12 +349,12 @@ pub(crate) fn operazioni(
         json!({
             "tag": "view",
             "attrs": { "id": id, "fub:role": "board", "viewBox": s.join(" ") },
-            "children": [ { "tag": "title", "attrs": {}, "text": nome_nel_file(nome) } ]
+            "children": [ { "tag": "title", "attrs": {}, "text": nome } ]
         })
     };
     let mut precedente: Option<String> = None;
     let mut fuori: Option<Rect> = None;
-    for a in poi {
+    for (a, nome) in poi.iter().zip(&nomi_nel_file(&prima_per_id, poi)) {
         let s = scatola(a);
         let st = testo(s);
         let r = Rect::new(s[0], s[1], s[0] + s[2], s[1] + s[3]);
@@ -335,7 +370,7 @@ pub(crate) fn operazioni(
             if nome_cambiato {
                 ops.push(json!({ "op": "remove", "target": id }));
                 ordine.retain(|o| *o != id);
-                ops.push(json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, &a.name, &st) }));
+                ops.push(json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, nome, &st) }));
                 inserisci(&mut ordine, precedente.as_deref(), &id);
             } else {
                 if mossa {
@@ -362,7 +397,7 @@ pub(crate) fn operazioni(
         let id = id_nuovo(Specie::Tavola).ok_or(NonSiScrive::Id)?;
         nuove.insert(a.id, id.clone());
         ops.push(
-            json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, &a.name, &st) }),
+            json!({ "op": "add", "parent": "#root", "pos": pos, "elem": vista(&id, nome, &st) }),
         );
         inserisci(&mut ordine, precedente.as_deref(), &id);
         if let Some(c) = carta_libera.take() {
@@ -538,6 +573,29 @@ mod tests {
         assert!(testo.contains(r#""text":"Tavola 2""#), "{testo}");
         assert!(testo.contains(r#""id":"c00000003""#), "{testo}");
         assert_eq!(ops.last().unwrap()["op"], "page", "{testo}");
+    }
+
+    #[test]
+    fn il_nome_di_serie_salta_quelli_gia_presi() {
+        let r = Rect::new(0.0, 0.0, 10.0, 10.0);
+        let nomi = |prima: &[Artboard], poi: &[Artboard]| {
+            nomi_nel_file(&prima.iter().map(|a| (a.id, a)).collect(), poi)
+        };
+        let prima = [
+            tavola(1, "Artboard 1", r),
+            tavola(2, "Artboard 2", r),
+            tavola(3, "Artboard 4", r),
+        ];
+        let con = |nuove: &[Artboard]| [&prima[..], nuove].concat();
+        // Il motore chiama la quarta «Artboard 4», che c'è già; due insieme
+        // non prendono lo stesso numero.
+        let due = [tavola(4, "Artboard 4", r), tavola(5, "Artboard 4", r)];
+        assert_eq!(nomi(&prima, &con(&due))[3..], ["Tavola 5", "Tavola 6"]);
+        // Un nome libero, uno scritto a mano e quelli che c'erano restano.
+        let scritte = [tavola(4, "Artboard 3", r), tavola(5, "Tavola 4", r)];
+        assert_eq!(nomi(&prima, &con(&scritte))[3..], ["Tavola 3", "Tavola 4"]);
+        let doppie = [tavola(1, "Artboard 2", r), tavola(2, "Artboard 2", r)];
+        assert_eq!(nomi(&doppie, &doppie), ["Tavola 2", "Tavola 2"]);
     }
 
     #[test]

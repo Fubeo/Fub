@@ -196,6 +196,12 @@ pub struct MemoryHost {
     /// I path dello spazio dati su cui `data_write` rifiuta. Vuoto è il
     /// default. Si accende con [`MemoryHost::denies_write`].
     writes_negate: Mutex<std::collections::BTreeSet<String>>,
+    /// Il documento alla cui lettura il job risulta fermato. `None` è il
+    /// default. Si accende con [`MemoryHost::cancelled_on_reading`].
+    cancelled_on: Mutex<Option<String>>,
+    /// Il documento alla cui scrittura il job risulta fermato. `None` è il
+    /// default. Si accende con [`MemoryHost::cancelled_on_writing`].
+    cancelled_writing: Mutex<Option<String>>,
     /// Il **conto** delle `data_write`, per path: quante volte e quanti byte.
     ///
     /// I blob dicono com'è finito lo spazio dati; questo dice **quanto è
@@ -244,6 +250,9 @@ impl VaultRead for MemoryHost {
 
     fn read_document_bytes(&self, id: &DocId) -> Result<Vec<u8>, PluginError> {
         let id = fenced_doc_id(id)?;
+        if self.cancelled_on.lock().unwrap().as_deref() == Some(id.as_str()) {
+            return Err(PluginError::Cancelled("job annullato".into()));
+        }
         let bytes = self
             .docs
             .lock()

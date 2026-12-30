@@ -550,6 +550,7 @@ export const commandsMethods = {
       this._showSheet(true);
       this._sheetTabs?.footer.select(selection.sheet);
       void this._loadViewport();
+      this._refreshFilter();
     }
     this._selection = this._clampedSelection(next);
     // Righe o colonne intere (Inserisci o Elimina righe, e il loro annulla:

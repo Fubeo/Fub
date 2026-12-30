@@ -33,12 +33,12 @@ L'interfaccia (`ui-egui`) e il server MCP (`mcp`) non sono copiati.
 | `crates/formula/` | `crates/formula/` | nessuna |
 | `crates/functions/` | `crates/functions/` | nessuna |
 | `crates/numfmt/` | `crates/numfmt/` | nessuna |
-| `crates/model/` | `crates/model/` | `0005` (`src/sheet.rs`, `src/preserved.rs`); `0007` (`src/cell.rs`, `src/lib.rs`, `src/preserved.rs`, `src/sheet.rs`, `src/style.rs`); `0018` (`src/features.rs`) |
-| `crates/calc/` | `crates/calc/` | `0017` (`src/recalc.rs`, `src/tests.rs`); `0018` (`src/tests.rs`) |
-| `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); `0015` (`src/sheet_write.rs`, `src/styles.rs`); `0018` (`src/sheet_read.rs`, `src/sheet_write.rs`); i test di `src/tests/` di ciascuna |
+| `crates/model/` | `crates/model/` | `0005` (`src/sheet.rs`, `src/preserved.rs`); `0007` (`src/cell.rs`, `src/lib.rs`, `src/preserved.rs`, `src/sheet.rs`, `src/style.rs`); `0018` (`src/features.rs`); `0019` (`src/sheet.rs`) |
+| `crates/calc/` | `crates/calc/` | `0017` (`src/recalc.rs`, `src/tests.rs`); `0018` (`src/tests.rs`); `0019` (`src/recalc.rs`, `src/tests.rs`); `0021` (`src/recalc.rs`) |
+| `crates/xlsx/` | `crates/xlsx/` | `0001` (`src/package.rs`, `src/ods.rs` e nove file di `src/tests/`); `0003` (`src/sheet_read.rs`); `0005` (`src/read.rs`, `src/passthrough.rs`, `src/write.rs`); `0006` (`src/array_formula.rs`, `src/fmla.rs`, `src/read.rs`, `src/sheet_write.rs`); `0007` (`src/array_formula.rs`, `src/csv.rs`, `src/drawing.rs`, `src/passthrough.rs`, `src/read.rs`, `src/sheet_read.rs`, `src/sheet_write.rs`, `src/styles.rs`, `src/write.rs`, `src/xls/mod.rs`, `src/xml.rs`); `0008` (`src/passthrough.rs`, `src/sheet_write.rs`); `0012` (`src/csv.rs`, `src/lib.rs`); `0015` (`src/sheet_write.rs`, `src/styles.rs`); `0018` (`src/sheet_read.rs`, `src/sheet_write.rs`); `0019` (`src/sheet_read.rs`); `0020` (`src/styles.rs`); i test di `src/tests/` di ciascuna |
 | `crates/chart/` | `crates/chart/` | nessuna |
 | `crates/pdf/` | `crates/pdf/` | nessuna |
-| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `0016` (`src/cmd/format.rs`); `0018` (`src/cmd/` extra, forecast, insert e sheet); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012`, `0013` e `0018` |
+| `crates/engine/` | `crates/engine/` | `0001` (`tests/chart_workbook_names.rs`); `0004` (`src/lib.rs`); `0007` (`src/cmd/` analysis, edit, extra, forecast, format, insert, solver e whatif, `src/fill.rs`, `src/io.rs`, `src/pivot.rs`); `0009` (`src/lib.rs`, `src/chart_svg.rs`); `0010` (`src/cmd/insert.rs`); `0011` (`src/cmd/spelling.rs`, `src/display.rs`, con i loro test); `0012` (`src/display.rs`); `0013` (`src/cmd/edit.rs`); `0016` (`src/cmd/format.rs`); `0018` (`src/cmd/` extra, forecast, insert e sheet); `0019` (`src/cmd/` formulas, insert e sheet); `0021` (`src/cmd/mod.rs`); `src/tests.rs` per `0004`, `0006`, `0007`, `0010`, `0012`, `0013`, `0018` e `0021` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | nessuna |
 
@@ -223,6 +223,22 @@ Le patch di `patches/`, una per ragione:
   colonna non ne ha) e `xlsx/src/sheet_write.rs` li riscrive, rinumerati con gli altri
   `dxf`. Una colonna inserita non ne ha. In `xlsx/src/tests/source_forms.rs`
   i test lo dicono.
+- `0019-valori-che-restano-con-la-loro-formula`: i valori tenuti dalla `0017`
+  perdevano ciò che la formula versa nelle altre celle, e una riga inserita
+  sopra lasciava quei valori al posto di prima. Ora restano e si spostano con
+  la loro formula, anche per una matrice di una volta. Una formula si dice non
+  calcolabile anche attraverso i nomi definiti, e le variabili di `LET` e
+  `LAMBDA` contano solo dove valgono; un nome tolto o cambiato non lascia il
+  valore di prima.
+- `0020-formati-numerici-negli-stili-di-tabella`: gli stili di tabella tenuti
+  dalla `0015` perdevano il formato numerico (`numFmt`) dei loro `dxf`. Ora
+  `xlsx/src/styles.rs` lo tiene col suo codice e gli dà l'id della cartella
+  che scrive; uno di cui il file non dice il codice resta fuori.
+- `0021-calcolo-manuale-e-struttura`: col calcolo manuale una riga inserita,
+  un ordinamento o un foglio nuovo ricalcolavano comunque tutta la cartella.
+  Ora `calc/src/recalc.rs` (`structure_changed`) rifà il grafo e calcola
+  soltanto le formule che il comando scrive; `commit` in
+  `engine/src/cmd/mod.rs` la sceglie quando il calcolo è manuale.
 
 ### Le patch per tipo
 
@@ -257,12 +273,15 @@ Ogni patch ha un tipo, che dice quando può uscire dalla pila:
 | `0016-un-colore-di-altro-tipo` | UPSTREAM-BUGFIX | `formato_testo.rs`: `formato_celle_tiene_cio_che_non_cambia_e_sostituisce_i_colori` | da proporre | quando «Formato celle» accetta un colore a mano al posto di uno del tema |
 | `0017-valori-che-il-motore-non-sa-calcolare` | UPSTREAM-BUGFIX | `formula_provata.rs`: `una_riga_inserita_altrove_non_toglie_i_valori_che_il_motore_non_sa_calcolare` | da proporre | quando il ricalcolo di tutto tiene i valori che non sa calcolare |
 | `0018-formati-delle-tabelle` | UPSTREAM-BUGFIX | `corpus.rs`: `ogni_cartella_del_corpus_ha_la_sua_classe` (la cartella `tabella-con-formati`, che senza la patch diventa preservabile) | da proporre | quando lo scrittore tiene i formati delle tabelle |
+| `0019-valori-che-restano-con-la-loro-formula` | UPSTREAM-BUGFIX | `formula_provata.rs`: `una_matrice_che_il_motore_non_sa_calcolare_tiene_cio_che_versa` | da proporre | quando il ricalcolo di tutto tiene anche i valori versati |
+| `0020-formati-numerici-negli-stili-di-tabella` | UPSTREAM-BUGFIX | `inventory/tests.rs`: `uno_stile_di_tabella_tiene_i_suoi_formati_numerici` | da proporre | quando lo scrittore tiene i `numFmt` degli stili di tabella |
+| `0021-calcolo-manuale-e-struttura` | UPSTREAM-BUGFIX | `formula_provata.rs`: `col_calcolo_manuale_una_riga_inserita_tiene_i_valori` | da proporre | quando un comando di struttura non ricalcola col calcolo manuale |
 
 Senza `0005` o `0009` `fub-format-xlsx` non compila, e senza `0008` o
 `0010` il test della tabella fallisce: lo si è provato togliendo ciascuna
 dalla pila. `0003`, `0004`, `0006` e `0007` non si tolgono da sole, perché
 le patch che le seguono ne hanno il contesto: `0006` chiede `0004` (soltanto
-nei test), `0007` chiede `0003` e `0006`, `0008` e `0015` chiedono `0007`, `0018` chiede `0015`. Le altre si
+nei test), `0007` chiede `0003` e `0006`, `0008` e `0015` chiedono `0007`, `0018` chiede `0015`, `0019` chiede `0017` e `0018`, `0020` chiede `0015` e `0018`, `0021` chiede `0019`. Le altre si
 applicano da sole su `v0.11.1`.
 
 Le patch da proporre non sono ancora issue né PR dell'upstream: aprirle è

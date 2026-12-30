@@ -128,19 +128,21 @@ quello di sempre.
   non si sceglie. Le maschere d'opacità, il gruppo a foratura e la fusione
   isolata non ci sono ancora.
 - **Contorno**, solo col Disegno completo: lo Spessore, gli Estremi (Piatti,
-  Arrotondati, Sporgenti), gli Angoli (Vivi, Arrotondati, Smussati) e
-  «Tratteggiato», che acceso apre Trattino e Spazio; spento, il contorno torna
-  pieno. Un tratteggio con più di due lunghezze lo dice, e scrivere un trattino
-  o uno spazio lo sostituisce con quei due. Lo spessore e le lunghezze non
-  scendono sotto zero: un valore negativo diventa zero, e uno sopra 1000 porta a
-  1000. Lo stesso spessore che c’è già non fa nessun passo di Annulla. Un oggetto
-  senza contorno ha la sezione spenta: il pannello non gliene aggiunge uno. Il
-  Limite dell’angolo e
-  l’Allineamento si vedono spenti, a 4 e «Al centro», perché il file SVG non li
-  scrive. Con niente di scelto, con soli testi o tratti dell’Inchiostro, che un
-  contorno non l’hanno, o con un oggetto bloccato, la sezione è spenta e dice
-  perché; valori diversi fra gli oggetti scelti dicono «Più valori». Ogni
-  cambio è un passo di Annulla. Il profilo dello spessore non c’è ancora.
+  Arrotondati, Sporgenti), gli Angoli (Vivi, Arrotondati, Smussati), il Limite
+  dell’angolo (solo con gli angoli vivi) e l’Allineamento: al centro, o
+  all’interno e all’esterno se ogni oggetto scelto è una forma chiusa.
+  «Tratteggiato» apre tre coppie di Trattino e Spazio, con le lunghezze esatte o
+  adattate ad angoli ed estremità; spento, il contorno torna pieno. Le punte
+  d’inizio e di fine si scelgono e si scambiano; con almeno una punta si
+  cambiano la loro scala, legata o no fra le due, e il loro allineamento. Lo
+  spessore e le lunghezze non scendono sotto zero: un valore negativo diventa
+  zero, e uno sopra 1000 porta a 1000. Lo stesso spessore che c’è già non fa
+  nessun passo di Annulla. Un oggetto senza contorno ha la sezione spenta, che
+  dice dove darglielo: in «Colore». Con niente di scelto, con soli testi o
+  tratti dell’Inchiostro, che un contorno non l’hanno, o con un oggetto
+  bloccato, la sezione è spenta e dice perché; valori diversi fra gli oggetti
+  scelti dicono «Più valori». Ogni cambio è un passo di Annulla. Il profilo
+  dello spessore non c’è ancora.
 - **Sfumatura**, solo col Disegno completo: la sfumatura, lineare o radiale,
   del Riempimento o del Contorno, scelti in «Colore». Un colore pieno ha
   «Crea una sfumatura», che lo fa sfumare dal bianco al nero; il pulsante

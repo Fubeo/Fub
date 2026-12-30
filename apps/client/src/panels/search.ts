@@ -56,6 +56,10 @@ let searchTimer: number | undefined;
 /// tutt'e tre i modi: un giro per ricerca, il controllo anche nel ramo
 /// d'errore, e l'annullamento a mani vuote.
 const race = new Race();
+/// L'ultima ricerca partita: vero quando ha disegnato le **sue** righe, falso
+/// se una più nuova l'ha superata o se la sintassi è a metà, e in lista
+/// restano le righe di prima.
+let answered: Promise<boolean> = Promise.resolve(true);
 /// Le opzioni e la sostituzione, create da `mountSearch` e sciolte con lei.
 let searchTools: SearchTools | null = null;
 /// La query del vault **di questa sessione**: aprire un risultato non la azzera
@@ -83,15 +87,13 @@ export function mountSearch(lifetime: Lifetime): void {
     if (composingKey(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      // Una battuta ancora in attesa del debounce: prima si cerca il testo che
-      // c'è, poi si apre il suo primo risultato — non quello della query di prima.
-      if (searchTimer !== undefined) {
-        window.clearTimeout(searchTimer);
-        searchTimer = undefined;
-        void runSearch().then(openFirstResult);
-      } else {
-        openFirstResult();
-      }
+      // Si apre il primo risultato del testo che c'è, mai quello della query di
+      // prima: una battuta ancora nel debounce si cerca adesso, una ricerca in
+      // volo si aspetta.
+      if (searchTimer !== undefined) void runSearch();
+      void answered.then((own) => {
+        if (own) openFirstResult();
+      });
     } else if (e.key === "Escape") {
       searchInputEl.value = "";
       excluded.clear();
@@ -170,6 +172,10 @@ function clearSearchState(): void {
 /// `CommandEffect::RunSearch`): riempie la barra e usa lo stesso giro
 /// dell'utente, invece di una seconda strada che diverge.
 export function searchFor(query: string): void {
+  // Chi chiama scrive nella sintassi della barra: con l'espressione regolare
+  // accesa `tag:casa` diventerebbe un modello. E il piano di «Sostituisci»
+  // letto per la ricerca di prima non vale per questa.
+  searchTools?.readBarSyntax();
   excluded.clear();
   excludedFolders.clear();
   searchInputEl.value = query;
@@ -180,16 +186,25 @@ export function searchFor(query: string): void {
 /// una lista che nessuno legge, e si chiede di restringere la ricerca.
 const REPLACE_LIMIT = 500;
 
+/// La domanda che la casella fa adesso, opzioni ed esclusioni comprese. La
+/// fanno uguale la prima finestra, le successive e «Sostituisci».
+function currentExpression(query: string): ReturnType<typeof searchExpression> {
+  const options = searchTools?.options();
+  const expression = searchExpression(
+    options ? queryText(query, options) : query,
+    [...excluded],
+    [...excludedFolders],
+  );
+  return options ? applyOptions(expression, options) : expression;
+}
+
 /// Che cosa sostituirebbe la ricerca di adesso: la stringa, e le note **che i
 /// risultati mostrano** (esclusioni comprese), non il vault intero.
 async function currentReplacement(): Promise<Replacement> {
   const raw = searchInputEl.value.trim();
   const options = searchTools?.options();
   if (raw === "" || !options) return { reason: "empty" };
-  const expression = applyOptions(
-    searchExpression(queryText(raw, options), [...excluded], [...excludedFolders]),
-    options,
-  );
+  const expression = currentExpression(raw);
   const find = replaceableText(expression, options);
   if (find === null) return { reason: "not_text" };
   const docs: string[] = [];
@@ -226,7 +241,15 @@ function stopWaiting(): void {
   searchResultsEl.querySelector(":scope > .skeleton")?.remove();
 }
 
-async function runSearch(): Promise<void> {
+function runSearch(): Promise<boolean> {
+  window.clearTimeout(searchTimer);
+  searchTimer = undefined;
+  answered = drawSearch();
+  return answered;
+}
+
+/// Il giro di `runSearch`: vero se in lista ci sono le righe di questa ricerca.
+async function drawSearch(): Promise<boolean> {
   const query = searchInputEl.value.trim();
   drawExclusions();
   if (!query) {
@@ -234,25 +257,23 @@ async function runSearch(): Promise<void> {
     stopWaiting();
     searchResultsEl.innerHTML = "";
     searchSummaryEl.textContent = "";
-    return;
+    return true;
   }
   // Una sintassi a metà (`tag:` senza valore, una virgoletta aperta) è lo
   // stato normale di chi sta scrivendo, non un guasto: lo si dice nel
   // riepilogo e i risultati di prima restano dove sono.
   let expression: ReturnType<typeof searchExpression>;
   try {
-    const options = searchTools?.options();
-    expression = searchExpression(options ? queryText(query, options) : query, [...excluded], [...excludedFolders]);
-    if (options) expression = applyOptions(expression, options);
+    expression = currentExpression(query);
   } catch (error) {
     if (error instanceof SearchSyntaxError) {
       race.cancel();
       stopWaiting();
       searchSummaryEl.textContent = t("search.syntax_incomplete", { reason: error.message });
-      return;
+      return false;
     }
     showSearchResults([], errorText(error, "specie"), false, 0);
-    return;
+    return true;
   }
   // Caricamento: si mostra solo se il giro è ancora l'ultimo dopo
   // `SKELETON_DELAY_MS`, così una risposta rapida non lampeggia. Un elenco
@@ -265,7 +286,7 @@ async function runSearch(): Promise<void> {
       showPanel("search");
     }
   }, SKELETON_DELAY_MS);
-  await race.last(async (expected) => {
+  const drawn = await race.last(async (expected) => {
     try {
       // Ciò che l'utente digita è **testo cercato**, non una sintassi: la stringa
       // è il campo di una foglia, e non c'è più un parser di terzi che possa
@@ -285,6 +306,7 @@ async function runSearch(): Promise<void> {
       type SearchPage = { items: DocumentMatch[]; total: number };
       type SearchFailure = { error: string };
       const isFailure = (v: SearchPage | SearchFailure): v is SearchFailure => "error" in v;
+      const indexing = stillIndexing();
       const page = await expected(
         Promise.resolve()
           .then(() => loadHits(expression, 0))
@@ -292,36 +314,29 @@ async function runSearch(): Promise<void> {
       );
       if (isFailure(page)) {
         showSearchResults([], page.error, false, 0);
-        return;
+        return true;
       }
       const hits: DocumentMatch[] = page.items;
       const total = page.total;
 
-      // **Zero risultati mentre il vault indicizza non è «niente trovato»** (§15.7).
-      // Un vault si apre in due tempi: appena scansionato è utilizzabile, e la
-      // ricerca si popola dopo. Nei primi secondi di un vault grande la risposta
-      // vera è *non lo so ancora*, e disegnarla come una risposta negativa
-      // manderebbe a cercare altrove chi aveva cercato bene.
-      //
-      // Lo si chiede **solo quando la risposta è vuota**: è l'unico caso in cui la
-      // distinzione cambia cosa si scrive, e a ogni tasto premuto su una ricerca
-      // che trova non si paga niente.
-      let partial = false;
-      if (hits.length === 0) {
-        // Lo stato del vault è una **rifinitura del messaggio**: se non si riesce
-        // a chiederlo, si dice «nessun risultato» come si è sempre fatto. Un
-        // errore qui non deve togliere all'utente i risultati che ha.
-        partial = await expected(
-          vaultStatus()
-            .then((s) => s.indexing === "running")
-            .catch(() => false),
-        );
-      }
-      showSearchResults(hits, null, partial, total);
+      showSearchResults(hits, null, await expected(indexing), total);
+      return true;
     } finally {
       window.clearTimeout(slow);
     }
   });
+  return drawn ?? false;
+}
+
+/// **Una risposta data mentre il vault indicizza non è intera** (§15.7). Un
+/// vault si apre in due tempi: appena scansionato è utilizzabile, e la ricerca
+/// si popola dopo. Nei primi secondi di un vault grande zero risultati vuol
+/// dire *non lo so ancora*, e pochi risultati *finora*: il riassunto lo dice.
+///
+/// È una rifinitura del messaggio: se lo stato non si riesce a chiedere, non
+/// toglie a nessuno i risultati che ha.
+function stillIndexing(): Promise<boolean> {
+  return vaultStatus().then((s) => s.indexing === "running").catch(() => false);
 }
 
 /// Carica i risultati nell'ordine scelto. Per rilevanza è la finestra del
@@ -376,14 +391,15 @@ function showSearchResults(
     setTooltip(searchSummaryEl, error);
     return;
   }
+  const counted = total > hits.length
+    ? testoP8("search.count_limited", hits.length, total)
+    : t("search.count", { count: hits.length });
   searchSummaryEl.textContent =
     hits.length === 0
-      ? indexing
-        ? t("search.indexing")
-        : t("search.empty")
-      : total > hits.length
-        ? testoP8("search.count_limited", hits.length, total)
-        : t("search.count", { count: hits.length });
+      ? t(indexing ? "search.indexing" : "search.empty")
+      : indexing
+        ? `${counted} · ${t("search.indexing")}`
+        : counted;
 
   searchResultsEl.innerHTML = "";
   shownHits = hits;
@@ -747,9 +763,10 @@ async function runSearchMore(knownTotal: number): Promise<void> {
   const shown = shownHits.length;
   await race.last(async (expected) => {
     type SearchPage = { items: DocumentMatch[]; total: number };
+    const indexing = stillIndexing();
     const page: SearchPage | { error: string } = await expected(
       Promise.resolve()
-        .then(() => loadHits(searchExpression(query, [...excluded], [...excludedFolders]), shown))
+        .then(() => loadHits(currentExpression(query), shown))
         .then((p) => ({ items: p.items, total: p.total }))
         .catch((e: unknown) => ({ error: errorText(e, "specie") })),
     );
@@ -757,7 +774,7 @@ async function runSearchMore(knownTotal: number): Promise<void> {
       showSearchResults([], page.error);
       return;
     }
-    showSearchResults(page.items, null, false, Math.max(knownTotal, page.total));
+    showSearchResults(page.items, null, await expected(indexing), Math.max(knownTotal, page.total));
   });
 }
 

@@ -446,6 +446,16 @@ impl Host {
         let mut requested = Vec::new();
         for startup in startup_bundles {
             let (bundle, should_enable, claim) = startup.parts();
+            // Ancora niente è montato, e una voce non montata si lascerebbe
+            // sostituire da un'altra dello stesso proprietario: vale la prima.
+            let id = bundle.manifest().id;
+            if registry.is_owned(&id, &claim) {
+                tracing::error!(
+                    target: "fub.host",
+                    "startup bundle `{id}` skipped: id already claimed"
+                );
+                continue;
+            }
             let (id, known) = BundleRegistry::claimed(bundle, claim);
             let mut candidate = Some(known);
             match registry.remember_claimed(&mut candidate) {

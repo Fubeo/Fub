@@ -61,7 +61,7 @@ export const KNOWN_VAULTS = [
     icon: "📷",
     favorite: true,
     last_opened: 0,
-    keys_seen: {},
+    keys_seen: {}, keys_seen_profiles: {},
   },
   {
     root: "/Appunti",
@@ -69,7 +69,7 @@ export const KNOWN_VAULTS = [
     icon: null,
     favorite: false,
     last_opened: 0,
-    keys_seen: {},
+    keys_seen: {}, keys_seen_profiles: {},
   },
 ] satisfies KnownVault[];
 

@@ -45,6 +45,7 @@
 //! ed è del kernel.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use fub_abi::command::{CommandEffect, CommandOutcome};
 use fub_abi::error::PluginError;
@@ -120,9 +121,13 @@ const CONFIRM_EMPTY: &str = "confirm_empty";
 /// La stessa domanda con una voce sola: il plurale si sceglie con una chiave
 /// per forma, come nel resto dei cataloghi del kernel (UX-031).
 const CONFIRM_EMPTY_ONE: &str = "confirm_empty.one";
+/// Le voci che svuotare non tocca, sotto la domanda o al posto del bottone.
+const KEPT: &str = "kept";
+const KEPT_ONE: &str = "kept.one";
 const EXISTS_AGAIN: &str = "exists_again";
 const RESTORE_FAILED: &str = "restore_failed";
 const EMPTY_FAILED: &str = "empty_failed";
+const GONE: &str = "gone";
 
 /// Le stringhe del cestino. Vedi [`backlinks::catalog`](crate::backlinks::catalog)
 /// per il perché stiano nel componente e non nella shell.
@@ -140,15 +145,26 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Distruggo definitivamente {count} voci del cestino? Non si torna indietro.",
             )
             .with(
+                KEPT,
+                "Svuotare non tocca {count} voci: non le ha cestinate Fub, o stanno ancora \
+                 arrivando. Le ripristini da qui o le togli dalla cartella «.trash».",
+            )
+            .with(
+                KEPT_ONE,
+                "Svuotare non tocca una voce: non l'ha cestinata Fub, o sta ancora arrivando. \
+                 La ripristini da qui o la togli dalla cartella «.trash».",
+            )
+            .with(
                 CONFIRM_EMPTY_ONE,
-                "Distruggo definitivamente l'unica voce del cestino? Non si torna indietro.",
+                "Distruggo definitivamente una voce del cestino? Non si torna indietro.",
             )
             .with(
                 EXISTS_AGAIN,
                 "«{doc}» esiste di nuovo. Con che nome la ripristino?",
             )
             .with(RESTORE_FAILED, "Non ho ripristinato «{doc}»: {reason}")
-            .with(EMPTY_FAILED, "Non ho svuotato il cestino: {reason}"),
+            .with(EMPTY_FAILED, "Non ho svuotato il cestino: {reason}")
+            .with(GONE, "«{doc}» non è più nel cestino."),
         StringCatalog::new("en")
             .with(VIEW_TITLE, "Trash")
             .with(IS_EMPTY, "The trash is empty.")
@@ -161,15 +177,26 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Permanently destroy {count} trash entries? There is no way back.",
             )
             .with(
+                KEPT,
+                "Emptying leaves {count} entries alone: Fub did not trash them, or they are \
+                 still arriving. Restore them here or remove them from the «.trash» folder.",
+            )
+            .with(
+                KEPT_ONE,
+                "Emptying leaves one entry alone: Fub did not trash it, or it is still \
+                 arriving. Restore it here or remove it from the «.trash» folder.",
+            )
+            .with(
                 CONFIRM_EMPTY_ONE,
-                "Permanently destroy the only trash entry? There is no way back.",
+                "Permanently destroy one trash entry? There is no way back.",
             )
             .with(
                 EXISTS_AGAIN,
                 "«{doc}» exists again. What name should it take?",
             )
             .with(RESTORE_FAILED, "Could not restore «{doc}»: {reason}")
-            .with(EMPTY_FAILED, "Could not empty the trash: {reason}"),
+            .with(EMPTY_FAILED, "Could not empty the trash: {reason}")
+            .with(GONE, "«{doc}» is no longer in the trash."),
     ]
 }
 
@@ -188,23 +215,72 @@ pub fn catalog() -> Vec<StringCatalog> {
 #[derive(Default)]
 pub struct TrashView {
     /// esemplare → la domanda in corso.
-    asking: HashMap<String, Ask>,
+    asking: HashMap<String, Question>,
 }
 
 /// La domanda in corso in un esemplare del cestino.
+struct Question {
+    ask: Ask,
+    /// Un disegno ha trovato il cestino diverso da come la domanda lo diceva.
+    /// Da lì la domanda è finita: non torna da sé se poi il cestino ritorna
+    /// com'era, perché chi guarda l'ha già vista sparire.
+    over: AtomicBool,
+}
+
 enum Ask {
-    /// «Svuoto davvero?», con gli id delle voci di cui parla: una nota
-    /// cestinata dopo non è fra quelle che si è chiesto di distruggere.
-    Empty { entries: BTreeSet<String> },
+    /// «Svuoto davvero?», con le voci di cui parla: una nota cestinata dopo non
+    /// è fra quelle che si è chiesto di distruggere.
+    Empty { entries: BTreeSet<Print> },
     /// «Il path è di nuovo occupato: con che nome?», con il nome proposto.
-    Restore {
-        entry: String,
-        original: String,
-        name: String,
-    },
+    Restore { entry: Print, name: String },
+}
+
+/// Quale voce è, e non solo dove sta: id, origine, istante e misura.
+///
+/// L'id da solo non basta: `.trash/Uno.md`, tolto dal cestino, è di nuovo il
+/// posto della prossima nota che si chiama `Uno`, e una conferma data per la
+/// prima distruggerebbe la seconda.
+type Print = (String, String, u64, u64);
+
+fn print_of(entry: &TrashEntry) -> Print {
+    (
+        entry.id.0.clone(),
+        entry.original.0.clone(),
+        entry.deleted_at,
+        entry.size,
+    )
+}
+
+impl Question {
+    fn new(ask: Ask) -> Self {
+        Question {
+            ask,
+            over: AtomicBool::new(false),
+        }
+    }
+
+    /// La domanda, se parla ancora di queste voci; se no è finita per sempre.
+    /// `emptiable` sono, fra le `entries`, quelle che svuotare distruggerebbe.
+    fn still_about(&self, entries: &[TrashEntry], emptiable: &[TrashEntry]) -> Option<&Ask> {
+        let holds = match &self.ask {
+            Ask::Empty { entries: asked } => {
+                !emptiable.is_empty() && prints(emptiable).is_subset(asked)
+            }
+            Ask::Restore { entry, .. } => entries.iter().any(|e| print_of(e) == *entry),
+        };
+        if !holds {
+            self.over.store(true, Ordering::Relaxed);
+        }
+        (!self.over.load(Ordering::Relaxed)).then_some(&self.ask)
+    }
 }
 
 impl TrashView {
+    fn ask(&mut self, instance: &ViewInstance, ask: Ask) {
+        self.asking
+            .insert(instance.instance.clone(), Question::new(ask));
+    }
+
     /// Ridisegna con la domanda di questo esemplare, se ce n'è una.
     fn redraw(
         &self,
@@ -269,18 +345,29 @@ impl ViewProvider for TrashView {
                     Some(two) => two,
                     None => return Ok(ViewUpdate::None),
                 };
+                // Chi ripristina una voce non sta più rispondendo a «Svuoto
+                // davvero?».
+                if matches!(
+                    self.asking.get(&instance.instance),
+                    Some(Question {
+                        ask: Ask::Empty { .. },
+                        ..
+                    })
+                ) {
+                    self.asking.remove(&instance.instance);
+                }
                 match host.run_command(TRASH_RESTORE, serde_json::json!({ ENTRY: entry })) {
                     Ok(outcome) => Ok(open_restored(outcome, original)),
                     Err(PluginError::AlreadyExists(_)) => {
-                        let proposed_name = host.free_name(&DocId::new(&original));
-                        self.asking.insert(
-                            instance.instance.clone(),
-                            Ask::Restore {
-                                entry,
-                                original,
-                                name: proposed_name.0,
-                            },
-                        );
+                        let now = host.list_trash()?;
+                        if let Some(found) = now
+                            .iter()
+                            .find(|e| e.id.0 == entry && e.original.0 == original)
+                        {
+                            let name = host.free_name(&found.original).0;
+                            let entry = print_of(found);
+                            self.ask(instance, Ask::Restore { entry, name });
+                        }
                         self.redraw(instance, host, None)
                     }
                     // Ogni altro guasto è **un altro guasto**, e dirlo con la
@@ -309,18 +396,28 @@ impl ViewProvider for TrashView {
                     .unwrap_or_default()
                     .trim()
                     .to_string();
-                let Some(Ask::Restore { entry, name, .. }) =
-                    self.asking.get_mut(&instance.instance)
+                let Some(Question {
+                    ask: Ask::Restore { entry, name },
+                    ..
+                }) = self.asking.get_mut(&instance.instance)
                 else {
                     return self.redraw(instance, host, None);
                 };
                 if new.is_empty() {
                     return self.redraw(instance, host, None);
                 }
+                // La voce di cui si parlava non c'è più, e al suo posto può
+                // essercene un'altra: il nome scritto non è per lei.
+                if !host.list_trash()?.iter().any(|e| print_of(e) == *entry) {
+                    let doc = display_name(&DocId::new(&entry.1));
+                    self.asking.remove(&instance.instance);
+                    let gone = Text::message(GONE, vec![Arg::text("doc", doc)]);
+                    return self.redraw(instance, host, Some(gone));
+                }
                 // La domanda resta finché la nota non è tornata: un nome
                 // occupato si corregge lì, senza ricominciare.
                 name.clone_from(&new);
-                let entry = entry.clone();
+                let entry = entry.0.clone();
                 match host.run_command(
                     TRASH_RESTORE,
                     serde_json::json!({ ENTRY: entry, "to": new }),
@@ -346,28 +443,31 @@ impl ViewProvider for TrashView {
             // `CommandScope` di `trash.empty`, che è `irreversible`): si chiede,
             // e la domanda porta il conto di ciò che sta per sparire.
             EMPTY => {
-                let entries = ids(&host.list_trash()?);
+                let entries = prints(&host.list_emptiable_trash()?);
                 if entries.is_empty() {
-                    return Ok(ViewUpdate::None);
+                    // Le voci che c'erano se ne sono andate intanto: il
+                    // disegno vecchio non resta con un bottone a vuoto.
+                    return self.redraw(instance, host, None);
                 }
-                self.asking
-                    .insert(instance.instance.clone(), Ask::Empty { entries });
+                self.ask(instance, Ask::Empty { entries });
                 self.redraw(instance, host, None)
             }
             // Il sì vale solo per la domanda in corso in questo esemplare: un
             // `empty_confirm` arrivato senza — da un albero vecchio, da un
             // altro esemplare — non svuota niente.
             EMPTY_CONFIRM => {
-                let Some(Ask::Empty { entries: asked }) = self.asking.remove(&instance.instance)
-                else {
+                let question = self.asking.remove(&instance.instance);
+                let Some(question) = question.filter(|q| matches!(q.ask, Ask::Empty { .. })) else {
                     return self.redraw(instance, host, None);
                 };
                 // Intanto è arrivata una nota di cui la domanda non parlava: si
                 // chiede di nuovo, col conto di adesso.
-                let entries = ids(&host.list_trash()?);
-                if !entries.is_subset(&asked) {
-                    self.asking
-                        .insert(instance.instance.clone(), Ask::Empty { entries });
+                let now = host.list_emptiable_trash()?;
+                if question.still_about(&now, &now).is_none() {
+                    if !now.is_empty() {
+                        let entries = prints(&now);
+                        self.ask(instance, Ask::Empty { entries });
+                    }
                     return self.redraw(instance, host, None);
                 }
                 let outcome = host.run_command(TRASH_EMPTY, serde_json::Value::Null);
@@ -386,9 +486,8 @@ impl ViewProvider for TrashView {
     }
 }
 
-/// Gli id delle voci del cestino.
-fn ids(entries: &[TrashEntry]) -> BTreeSet<String> {
-    entries.iter().map(|entry| entry.id.0.clone()).collect()
+fn prints(entries: &[TrashEntry]) -> BTreeSet<Print> {
+    entries.iter().map(print_of).collect()
 }
 
 /// Apre la nota ripristinata dove il comando dice che è tornata: il nome
@@ -424,14 +523,16 @@ fn display_name(id: &DocId) -> String {
 /// `warning` è ciò che è appena andato storto, e non sta nello stato di vista: un
 /// guasto non deve sopravvivere alla chiusura del vault né tornare a galla alla
 /// riapertura, perché nel frattempo può essere stato riparato. Vive quanto
-/// l'albero che lo mostra, che è quanto deve. `ask` è la domanda in corso di
+/// l'albero che lo mostra, che è quanto deve. `question` è la domanda in corso di
 /// questo esemplare, che vive in [`TrashView`] per la stessa ragione.
 fn tree(
     host: &dyn ReadApi,
     warning: Option<Text>,
-    ask: Option<&Ask>,
+    question: Option<&Question>,
 ) -> Result<UiNode, PluginError> {
     let entries = host.list_trash()?;
+    let emptiable = host.list_emptiable_trash()?;
+    let ask = question.and_then(|question| question.still_about(&entries, &emptiable));
     let mut children = Vec::new();
 
     if let Some(warning) = warning {
@@ -446,11 +547,9 @@ fn tree(
     }
 
     let restoring = match ask {
-        Some(Ask::Restore {
-            entry,
-            original,
-            name,
-        }) => Some((entry.as_str(), original.as_str(), name.as_str())),
+        Some(Ask::Restore { entry, name }) => {
+            Some((entry.0.as_str(), entry.1.as_str(), name.as_str()))
+        }
         _ => None,
     };
     children.push(UiNode::list(
@@ -459,7 +558,17 @@ fn tree(
             .map(|entry| row(entry, restoring.filter(|(asked, ..)| *asked == entry.id.0)))
             .collect::<Vec<_>>(),
     ));
-    if matches!(ask, Some(Ask::Empty { entries: asked }) if ids(&entries).is_subset(asked)) {
+    // Le voci che svuotare lascerebbe dove sono: cestinate da un altro
+    // programma, o ancora a metà strada in un'altra finestra.
+    let kept = entries.len().saturating_sub(emptiable.len());
+    let asking = matches!(ask, Some(Ask::Empty { .. }));
+    if kept > 0 && (asking || emptiable.is_empty()) {
+        children.push(UiNode::text(Text::message(
+            if kept == 1 { KEPT_ONE } else { KEPT },
+            vec![Arg::int("count", kept as i64)],
+        )));
+    }
+    if asking {
         // La domanda al posto del bottone, dove l'occhio già stava, e con la
         // sua chiave: chiusa la domanda, il fuoco torna al bottone.
         children.push(UiNode::confirmation(
@@ -467,12 +576,12 @@ fn tree(
             ActionRef::new(CANCEL),
             vec![
                 UiNode::text(Text::message(
-                    if entries.len() == 1 {
+                    if emptiable.len() == 1 {
                         CONFIRM_EMPTY_ONE
                     } else {
                         CONFIRM_EMPTY
                     },
-                    vec![Arg::int("count", entries.len() as i64)],
+                    vec![Arg::int("count", emptiable.len() as i64)],
                 )),
                 UiNode::button(
                     Text::key(EMPTY_LABEL),
@@ -486,7 +595,7 @@ fn tree(
                 ),
             ],
         ));
-    } else {
+    } else if !emptiable.is_empty() {
         children.push(
             UiNode::button(
                 Text::key(EMPTY_LABEL),

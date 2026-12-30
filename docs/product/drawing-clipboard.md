@@ -160,7 +160,8 @@ disegno cambia mentre l'incolla lavora, l'incolla non entra e lo dice.
 Nello spazio [Completo](drawing.md#completo-e-semplice), **«Copia lo stile»**
 (`Ctrl+Alt+C` o `⌘⌥C`) prende lo stile del primo oggetto scelto, e **«Incolla
 lo stile»** (`Ctrl+Alt+V` o `⌘⌥V`) lo dà agli oggetti scelti, in un passo; i
-comandi sono anche nel menu della selezione. Lo stile è il riempimento, il
+comandi sono anche nel menu della selezione. Col motore si usano da lì, perché
+`Ctrl+Alt+V` è «Incolla senza formattazione». Lo stile è il riempimento, il
 contorno con spessore, tratteggio, estremi e angoli, l'opacità, gli effetti
 e il modo di fusione, in tutti e due gli spazi, perché si copia ciò che si vede
 ([Disegni, effetti e fusione](drawing-effects.md#con-gli-altri-comandi)) e,

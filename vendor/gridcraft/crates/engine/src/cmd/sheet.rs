@@ -292,8 +292,8 @@ fn insert_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
         {
             let sh = cx.sheet_mut(sheet)?;
             match axis {
-                Axis::Rows => sh.cells.shift_rows(at, count as i64),
-                Axis::Cols => sh.cells.shift_cols(at, count as i64),
+                Axis::Rows => sh.shift_rows(at, count as i64),
+                Axis::Cols => sh.shift_cols(at, count as i64),
             }
             shift_sheet_features(sh, axis, at, count, true);
             // New lines take the format of the line before (Excel's "Format Same As Above").
@@ -367,8 +367,8 @@ fn delete_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
                 };
                 sh.take_cells(block);
                 match axis {
-                    Axis::Rows => sh.cells.shift_rows(at + count, -(count as i64)),
-                    Axis::Cols => sh.cells.shift_cols(at + count, -(count as i64)),
+                    Axis::Rows => sh.shift_rows(at + count, -(count as i64)),
+                    Axis::Cols => sh.shift_cols(at + count, -(count as i64)),
                 }
                 shift_sheet_features(sh, axis, at, count, false);
             }
@@ -419,7 +419,7 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
 
         {
             let sh = cx.sheet_mut(sheet)?;
-            sh.cells.shift_cols(before, count as i64);
+            sh.shift_cols(before, count as i64);
             shift_sheet_features(sh, Axis::Cols, before, count, true);
         }
         rewrite(&mut cx.wb, &name, &Edit::Insert { axis: Axis::Cols, at: before, count });
@@ -473,7 +473,7 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
 
         {
             let sh = cx.sheet_mut(sheet)?;
-            sh.cells.shift_cols(delete_at + count, -(count as i64));
+            sh.shift_cols(delete_at + count, -(count as i64));
             shift_sheet_features(sh, Axis::Cols, delete_at, count, false);
         }
         rewrite(&mut cx.wb, &name, &Edit::Delete { axis: Axis::Cols, at: delete_at, count });
@@ -515,9 +515,9 @@ fn insert_cells(s: &mut Session, p: &Json) -> Result<Json> {
     let out = edit(s, |cx| {
         let sh = cx.sheet_mut(sheet)?;
         if right {
-            sh.cells.shift_cols_in_rows(r.start.row, r.end.row, r.start.col, r.width() as i64);
+            sh.shift_cols_in_rows(r.start.row, r.end.row, r.start.col, r.width() as i64);
         } else {
-            sh.cells.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, r.height() as i64);
+            sh.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, r.height() as i64);
         }
         shift_cell_features(sh, &e);
         let name = cx.wb.sheet(sheet).map(|s| s.name.clone()).unwrap_or_default();
@@ -549,9 +549,9 @@ fn delete_cells(s: &mut Session, p: &Json) -> Result<Json> {
             let sh = cx.sheet_mut(sheet)?;
             sh.take_cells(r);
             if left {
-                sh.cells.shift_cols_in_rows(r.start.row, r.end.row, r.end.col + 1, -(r.width() as i64));
+                sh.shift_cols_in_rows(r.start.row, r.end.row, r.end.col + 1, -(r.width() as i64));
             } else {
-                sh.cells.shift_rows_in_cols(r.start.col, r.end.col, r.end.row + 1, -(r.height() as i64));
+                sh.shift_rows_in_cols(r.start.col, r.end.col, r.end.row + 1, -(r.height() as i64));
             }
             shift_cell_features(sh, &e);
         }

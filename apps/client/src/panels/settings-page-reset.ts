@@ -14,7 +14,7 @@ import { notify } from "../ui/notify";
 import { icon } from "../ui/icons";
 import { setTooltip } from "../ui/tooltip";
 import { write } from "./settings";
-import { settleRows } from "./settings-writes";
+import { settleRows, writeEach } from "./settings-writes";
 
 /// Il pulsante, o `null` se la pagina non ha voci cambiate. `rows`: tutte le voci
 /// della pagina.
@@ -36,20 +36,6 @@ export function pageResetButton(
 
 function visitOver(visit: number | null): boolean {
   return visit === null || visit !== vaultVisit();
-}
-
-/// Una scrittura per voce: una che fallisce non ferma le altre. Il primo errore
-/// arriva a chi chiama quando il giro è finito; `false` da `one` lo ferma.
-async function writeEach<T>(entries: readonly T[], one: (entry: T) => Promise<boolean>): Promise<void> {
-  const errors: unknown[] = [];
-  for (const entry of entries) {
-    try {
-      if (!(await one(entry))) break;
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  if (errors.length > 0) throw errors[0];
 }
 
 async function resetPage(pageTitle: string, changed: readonly SettingEntry[], rows: readonly SettingEntry[]): Promise<void> {

@@ -324,7 +324,10 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
       {
         id: "backup",
         title: "settings.section.copie.backup.title",
-        items: [{ key: "backup.keep", form: "step" }],
+        items: [
+          { key: "backup.keep", form: "step" },
+          { key: "backup.attachments", form: "switch" },
+        ],
       },
       {
         id: "sync",
@@ -422,8 +425,12 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
         items: [
           { key: "desk.tiles", form: "list", order: true },
           { key: "desk.base", form: "text", mono: true },
-          { key: "tasks.startup_rung", form: "switch" },
         ],
+      },
+      {
+        id: "comp-tasks",
+        component: "fub.tasks",
+        items: [{ key: "tasks.startup_rung", form: "switch" }],
       },
       {
         id: "comp-canvas",

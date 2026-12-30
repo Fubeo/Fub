@@ -59,6 +59,7 @@ mod choose;
 mod describe;
 mod instance;
 mod settle;
+mod weight;
 
 #[cfg(test)]
 pub(crate) use choose::family_generic;

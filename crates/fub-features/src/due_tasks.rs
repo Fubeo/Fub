@@ -160,7 +160,7 @@ impl Refusal {
 pub(crate) fn toggle_task(host: &mut dyn HostApi, task: &TaskRef) -> Result<(), Refusal> {
     let model = match host.read_model(&task.doc) {
         Ok(m) => m,
-        Err(PluginError::NotFound(_)) => return Err(Refusal::Changed),
+        Err(PluginError::Conflict(_) | PluginError::NotFound(_)) => return Err(Refusal::Changed),
         Err(PluginError::PermissionDenied(_)) => return Err(Refusal::ReadOnly),
         Err(_) => return Err(Refusal::Failed),
     };

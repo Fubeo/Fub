@@ -58,16 +58,18 @@ esempio da un gesto con due dita; un clic, o 5, la raddrizza), le misure («x 12
 y 4» col puntatore sulla tavola, se no la misura della scelta, se no quella del
 foglio: nell'unità del disegno, come i campi X e Y, aggiornate al più una volta
 per fotogramma), che cosa è scelto («3 oggetti scelti», «Dentro Gruppo · Esc
-per uscire»), poi a destra **Aggancia**, **Navigatore** e **Viste** (griglia,
-aggancio alla griglia, guide sensibili, solo i contorni, passo della griglia e
-altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
+per uscire»; con un oggetto solo il livello e il suo nome, senza scelta il titolo
+del disegno), poi a destra **Aggancia**, **Navigatore** (nel Completo) e
+**Viste** (griglia, aggancio alla griglia, nel Completo guide sensibili e solo i
+contorni, passo della griglia e altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
 sotto i 640 px tiene solo le voci che ci stanno. Lo spazio di lavoro del disegno
 sta qui e nella barra: la riga in fondo alla finestra non lo ripete. La lingua
 che cambia rinomina le voci senza riaprire il disegno.
 
 «Passo della griglia e altro…» apre il foglio **Spazio di lavoro, griglia e
 guide**: lo spazio (Semplice o Completo) con la sua nota, gli interruttori della
-griglia, dell'aggancio, delle guide e dei contorni (solo nel Completo), il passo
+griglia, dell'aggancio e, solo nel Completo, delle guide sensibili (le stesse di
+≡ › Visualizza) e dei contorni, il passo
 della griglia col campo a passi delle impostazioni (ai capi il pulsante resta
 raggiungibile e dice che è spento), e **Sblocca tutto N** e **Mostra tutto N**
 solo quando ci sono oggetti bloccati o nascosti che si possono cambiare.
@@ -237,8 +239,8 @@ La vista si gira:
 - con **Ruota la vista a sinistra**, **Ruota la vista a destra** e
   **Raddrizza la vista**, in «Pagina e griglia».
 
-L'angolo va da −180° a 180°, in senso orario. Sul foglio girato, accanto allo
-zoom, un pulsante lo dice, «30°: raddrizza la vista», e un clic lo raddrizza.
+L'angolo va da −180° a 180°, in senso orario. Sul foglio girato lo dice un
+pulsante della banda in fondo, accanto allo zoom, e un clic lo raddrizza.
 Ogni passo si annuncia: «Vista ruotata di 30°.», «Vista diritta.». Girare la
 vista non è un passo di annulla e non modifica il documento.
 

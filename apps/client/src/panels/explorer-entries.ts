@@ -21,6 +21,7 @@ import { searchFor } from "../state/search-port";
 import { openDocument } from "../state/document-controller";
 import { declareField } from "../state/open-fields";
 import { newNoteInActiveSpace } from "../state/new-note";
+import { loadOrganization } from "../state/organization";
 import { newEntryPlace } from "../state/new-place";
 import { addBookmark, bookmarkTitle, type BookmarkTarget } from "../state/bookmarks";
 import {
@@ -448,6 +449,9 @@ async function moveFolder(
   markMoving(from, true);
   try {
     const outcome = await renameFolder(from, to);
+    // Prima l'organizzazione coi path nuovi: con quella vecchia lo spazio
+    // attivo, già rinominato, sembrerebbe tolto.
+    if (visit === vaultVisit()) await loadOrganization();
     if (visit === vaultVisit()) followFolder(from, to);
     notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }), visit);
   } catch (e) {

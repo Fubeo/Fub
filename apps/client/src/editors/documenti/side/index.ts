@@ -12,7 +12,7 @@ import type { SurfacePanel } from "../../core/registry";
 import { enter } from "../../../moto";
 import { officePop, officePopNow, officePopOff } from "../../../kit/office-bar/popover";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import { declareKept, declareUnsent } from "../../../state/open-fields";
+import { declareField, declareKept, declareUnsent } from "../../../state/open-fields";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { comparePos } from "../engine/pos";
@@ -339,9 +339,20 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     const before = kept.get(key);
     kept.set(key, before === undefined ? text : `${before}\n${text}`);
   };
+  /** Il commento a cui si rispondeva non c'è più: le parole aspettano «Commento», l'unico posto dove tornano. */
+  const orphaned = (id: string, text: string): void => {
+    const before = kept.get(id);
+    kept.delete(id);
+    const words = [before, text].filter((each) => each !== undefined && each.trim() !== "").join("\n");
+    if (words === "") return;
+    keep(NEW, words);
+    notify(docSideText("replyOrphan"), "guasto");
+  };
   const refused = (key: string, text: string, error: unknown): void => {
-    if (disposed) return;
     console.warn("documenti: il commento non è entrato nel documento", error);
+    // Chiuso il riquadro, un campo che le riprenda non c'è: le parole stanno nell'avviso.
+    if (disposed) return void notify(docSideText("commentLost", { text }), "guasto", [], { sole: true });
+    if (key !== NEW && !thread(key)) return orphaned(key, text);
     keep(key, text);
     if (key !== NEW && openThread?.id === key && officePopNow() === openThread.el) giveBack(openThread.el, key);
     notify(docSideText(key === NEW ? "commentKept" : "replyKept"), "guasto");
@@ -355,6 +366,24 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     field.setSelectionRange(text.length, text.length);
     kept.delete(key);
   };
+  /** I commenti e le risposte partiti, di cui il motore non ha ancora detto niente. */
+  const travelling = new Set<Promise<void>>();
+  let lastSent: object | null = null;
+  const follow = (sent: Promise<void>): void => {
+    const done: Promise<void> = sent.finally(() => travelling.delete(done));
+    travelling.add(done);
+    lastSent = done;
+  };
+  // Chi chiude li aspetta: rifiutati, le parole tornano qui sotto, e la chiusura si ferma su quelle.
+  lifetime.add(declareField({
+    name: () => docSideText("panelComments"),
+    holds: () => travelling.size > 0,
+    text: () => null,
+    mark: () => lastSent,
+    commit: () => Promise.all(travelling).then(() => {}),
+    explained: () => true,
+    at: () => ctx.pane.scroller,
+  }));
   lifetime.add(declareKept({
     name: () => {
       const comment = thread([...kept.keys()][0] ?? NEW);
@@ -374,7 +403,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
 
   const reply = (id: string, text: string, name: string | null): void => {
     if (readOnly()) return keep(id, text);
-    void signed("review.reply", { id: Number(id), text }, name).then(() => schedule(), (error: unknown) => refused(id, text, error));
+    follow(signed("review.reply", { id: Number(id), text }, name).then(() => schedule(), (error: unknown) => refused(id, text, error)));
   };
 
   /**
@@ -416,7 +445,10 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     }
     const comment = thread(open.id);
     if (!comment) {
+      const half = open.el.querySelector("textarea")?.value ?? "";
+      openThread = null;
       officePopOff();
+      orphaned(open.id, half);
       return;
     }
     const key = threadKey(comment);
@@ -567,18 +599,23 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   ];
 
   // ── Un commento nuovo ──────────────────────────────────────────────────
-  const send = (text: string, name: string | null): void => {
+  const send = (key: string, text: string, name: string | null): void => {
     officePopOff();
     back();
+    // Il modulo si apre anche in sola lettura, per mostrare le parole tenute a chi chiude.
+    if (readOnly()) {
+      keep(key, text);
+      return void notify(docSideText("sentReadOnly"));
+    }
     const sent = signed("review.newComment", { text }, name);
-    sent
+    follow(sent
       .then((outcome) => {
         if (disposed) return;
         const id = (outcome.result as { readonly id?: unknown } | null)?.id;
         fresh = typeof id === "number" ? String(id) : null;
         schedule();
       })
-      .catch((error: unknown) => refused(NEW, text, error));
+      .catch((error: unknown) => refused(key, text, error)));
     // Nella stessa fila, il cursore dopo il testo commentato: scrivere subito non lo cancella, nemmeno se
     // il commento non è riuscito.
     void ctx.pane.seek(async () => {
@@ -643,7 +680,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   /** Il modulo del commento nuovo, con le parole tenute sotto `key`. */
   const openNew = (key: string = NEW): HTMLElement | null =>
     officePop(ctx.pane.scroller, (into, own) => {
-      fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: send });
+      fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: (text, name) => send(key, text, name) });
       giveBack(into, key);
       declareComment(into, own, docSideText("newComment"));
     }, {

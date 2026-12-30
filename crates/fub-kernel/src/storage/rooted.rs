@@ -239,29 +239,13 @@ impl RootedFsStorage {
         }
         #[cfg(windows)]
         {
-            use std::mem::MaybeUninit;
-            use std::os::windows::io::AsRawHandle;
-            use windows_sys::Win32::Storage::FileSystem::{
-                GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS,
-            };
+            use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
             // Anche una cartella ha un'identità (lo spazio per-documento che
             // cambia solo le maiuscole): senza il flag si apre solo un file.
             let mut options = OpenOptions::new();
             options.read(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
             let file = self.dir.open_with(self.rel(path)?, &options)?;
-            let mut info = MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-            // SAFETY: l'handle resta vivo e il puntatore indica storage valido.
-            let ok =
-                unsafe { GetFileInformationByHandle(file.as_raw_handle() as _, info.as_mut_ptr()) };
-            if ok == 0 {
-                return Err(io::Error::last_os_error());
-            }
-            // SAFETY: un ritorno non-zero inizializza la struttura.
-            let info = unsafe { info.assume_init() };
-            Ok(FileIdentity {
-                volume: info.dwVolumeSerialNumber as u64,
-                file: ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64,
-            })
+            Self::handle_identity(&file.into_std())
         }
     }
 
@@ -493,14 +477,12 @@ impl RootedFsStorage {
         }
         let permissions = existing.map(|m| m.permissions());
 
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
         let (tmp, mut file) = {
             let mut opened = None;
             for _ in 0..64 {
                 let tmp_abs = parent.join(temp_name(name));
                 let tmp = self.rel_buf(&tmp_abs)?;
-                match self.dir.open_with(&tmp, &options) {
+                match super::create_temporary(&self.dir, tmp.as_ref(), permissions.as_ref()) {
                     Ok(file) => {
                         opened = Some((tmp, file));
                         break;
@@ -1015,15 +997,17 @@ impl VaultStorage for RootedFsStorage {
         if !opened.is_file() || Self::handle_link_count(&file, &opened)? != 1 {
             return Err(refuse("append rifiutato su un target non regolare"));
         }
+        let named = self.dir.symlink_metadata(self.rel(path)?)?;
         #[cfg(unix)]
-        {
+        let same = {
             use cap_std::fs::MetadataExt;
-            let named = self.dir.symlink_metadata(self.rel(path)?)?;
-            if named.file_type().is_symlink()
-                || (named.dev(), named.ino()) != (opened.dev(), opened.ino())
-            {
-                return Err(refuse("target cambiato durante l'append"));
-            }
+            (named.dev(), named.ino()) == (opened.dev(), opened.ino())
+        };
+        // Su Windows i metadati non hanno l'identità: la dicono gli handle.
+        #[cfg(windows)]
+        let same = Self::handle_identity(&file.try_clone()?.into_std())? == self.identity(path)?;
+        if named.file_type().is_symlink() || !same {
+            return Err(refuse("target cambiato durante l'append"));
         }
         file.write_all(bytes)
     }

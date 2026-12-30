@@ -1,9 +1,16 @@
 // Regole pure di scambio e spostamento dei riquadri (`piano/cornice-finestra`, T6).
 // Usate dal trascinamento della testata (T15): mantengono il fuoco sul riquadro
 // mosso e non perdono nessuna linguetta.
-import { flatten, layout, type Layout, type LayoutNode } from "./layout";
+import { flatten, layout, setLayout, type Layout, type LayoutNode } from "./layout";
 
 export type PaneEdge = "left" | "right" | "top" | "bottom";
+
+/// La disposizione della finestra si annuncia e si salva come dopo ogni altro suo
+/// cambio; una copia su cui si prova resta di chi l'ha fatta.
+function published(l: Layout): true {
+  if (l === layout) setLayout(l);
+  return true;
+}
 
 function swapInTree(node: LayoutNode, a: string, b: string): LayoutNode {
   if (node.k === "leaf") {
@@ -55,7 +62,7 @@ export function swapPanes(a: string, b: string, l: Layout = layout): boolean {
   if (a === b || !l.panes[a] || !l.panes[b]) return false;
   l.tree = swapInTree(l.tree, a, b);
   l.focus = a;
-  return true;
+  return published(l);
 }
 
 /// Stacca il riquadro `id` e lo posa sul lato `edge` del riquadro `target`,
@@ -66,7 +73,7 @@ export function movePane(id: string, target: string, edge: PaneEdge, l: Layout =
   if (!without) return false;
   l.tree = flatten(insertBeside(without, target, id, edge));
   l.focus = id;
-  return true;
+  return published(l);
 }
 
 /// Stacca il riquadro `id` e lo posa lungo l'intero lato esterno `edge`
@@ -84,5 +91,5 @@ export function movePaneOuter(id: string, edge: PaneEdge, l: Layout = layout): b
     children: before ? [moved, without] : [without, moved],
   });
   l.focus = id;
-  return true;
+  return published(l);
 }

@@ -265,6 +265,21 @@ describe("la patch di Formato celle", () => {
     expect(stylePatch(start, { ...start, lineColor: { Rgb: 0xff0000 } }).borders).toEqual({ top: { color: { Rgb: 0xff0000 } } });
   });
 
+  it("dà ai bordi la linea sottile e il colore automatico anche quando ne avevano altri", () => {
+    const red = { Rgb: 0xff0000 };
+    const thick = styleValues({ ...style, borders: { top: { style: "Thick", color: red } } });
+    expect([thick.line, thick.lineColor]).toEqual(["Thick", red]);
+    expect(stylePatch(thick, { ...thick, line: "Thin" }).borders).toEqual({ top: { style: "Thin" } });
+    expect(stylePatch(thick, { ...thick, lineColor: "Auto" }).borders).toEqual({ top: { color: "Auto" } });
+    // Bordi diversi: nessuna linea è scelta, e ognuna vale per tutti.
+    const mixed = styleValues({ ...style, borders: { top: { style: "Thick", color: red }, left: { style: "Thin", color: "Auto" } } });
+    expect([mixed.line, mixed.lineColor]).toEqual(["", ""]);
+    expect(stylePatch(mixed, { ...mixed, line: "Thin" }).borders).toEqual({ top: { style: "Thin" }, left: { style: "Thin" } });
+    expect(stylePatch(mixed, { ...mixed, lineColor: "Auto" }).borders).toEqual({ top: { color: "Auto" }, left: { color: "Auto" } });
+    // Un bordo nuovo senza una linea scelta è sottile e automatico.
+    expect(stylePatch(mixed, { ...mixed, right: true }).borders).toEqual({ right: { style: "Thin", color: "Auto" } });
+  });
+
   it("tiene apice e pedice nello stesso campo del modello", () => {
     const start = styleValues(style);
     expect(stylePatch(start, { ...start, superscript: true })).toEqual({ font: { vert: "Superscript" } });

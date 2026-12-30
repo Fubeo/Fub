@@ -12,10 +12,11 @@ import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricat
 import { perduta } from "../motore/in-viaggio";
 import { STRUMENTO_PENNELLO } from "../motore/pennello-tondo";
 import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
+import { COMANDO_PREFERENZE_LETTURA, copiaDi, type CopiaContagocce } from "./contagocce-lette";
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, percorsoPosto, statoComandi, tastoMostrato, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
+import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, percorsoPosto, scrittaStrumento, scrittaTasto, statoComandi, tastoMostrato, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
 import type { CampoFinestra, ModuloFinestra, ValoreCampo } from "../motore/finestre";
 import type { DrawingAnchor, DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -33,7 +34,7 @@ import { eGruppoSulTracciato, registraOggettiSulTracciato, STRUMENTO_OGGETTI_SUL
 import { registraTrasforma } from "./trasforma-sezione";
 // La Quota (K6, tavole): la sezione del Design delle quote scelte.
 import { eQuota, registraQuota } from "./quota";
-import { registraColore, type ColoriVisti, type LatoAttivo } from "./colore-sezione";
+import { nomeDi as nomeLatoColore, registraColore, type ColoriVisti, type LatoAttivo } from "./colore-sezione";
 // «Selettore colore…» (K6 T14, selettore): il selettore del pozzo da una voce del menu e della ricerca.
 import { VOCE_SELETTORE_COLORE, voceSelettoreColore } from "./selettore-colore";
 // «Nuovo gruppo colori…» (K6 T14, gruppi): la finestra del nome e dei campioni, dalla ricerca.
@@ -77,7 +78,7 @@ import { registraAppuntiCompleto } from "../tools/clipboard";
 import { PARTENZE_LETTE } from "./partenze";
 import { montaTasti } from "./montaggio-tasti";
 import { seguiTastiUtente } from "./segui-tasti";
-import { strumentoDelTasto, tastiPremuti, type ModificheTasti, type Piattaforma } from "./tasti";
+import { strumentoDelTasto, tastiPremuti, tastoDelComando, tastoStrumento, type ModificheTasti, type Piattaforma, type StrumentoConTasto } from "./tasti";
 export type { GruppoLayout } from "./colonna";
 
 export type { Caricatore, ContestoCompleto, StatoFamiglia, PercheErrore, ModuloFamiglia } from "./carica";
@@ -147,6 +148,8 @@ export interface Completo {
   /// Con `doppio` (il doppio clic o l'Alt+clic della Fusione) apre la finestra
   /// delle opzioni dello strumento, sulla selezione di adesso.
   clicStrumento(strumento: string, punto: { readonly x: number; readonly y: number }, doppio?: boolean): void;
+  /// Che cosa copia il Contagocce, dalle sue opzioni: tutto, se il motore non risponde.
+  copiaDelContagocce(): Promise<Record<CopiaContagocce, boolean>>;
   /// Un trascinamento di uno strumento del motore che ha cambiato il disegno: dopo uno strumento
   /// Grafico si aprono i Dati del grafico nuovo, come VectorCraft. Altrimenti non fa niente.
   gestoFinito(strumento: string): void;
@@ -161,6 +164,11 @@ export interface Completo {
   strumentoDelTasto(evento: KeyChord): string | null;
   /// Il motore c'è e l'indice è arrivato: la colonna e i tasti sono solo quelli di VectorCraft.
   conMotore(): boolean;
+  /// Il tasto del comando `id`, un tasto come si legge, e gli strumenti con un tasto: ciò che
+  /// l'editor mostra col motore (`tasto-che-vale.ts`).
+  tasto(id: string): { readonly tasto: string; readonly scritta: string } | null;
+  scritta(tasto: string): string;
+  tastiStrumenti(): readonly (readonly [tasto: string, nome: string])[];
   /// Fa partire il comando `id` del motore coi suoi valori, senza la sua finestra.
   eseguiComando(id: string, valori?: Readonly<Record<string, unknown>>): void;
   /// Fa partire il comando `id` del motore con la sua finestra, se ne ha una
@@ -250,6 +258,9 @@ export interface OpzioniTastiCompleto extends AzioniEsito {
   readonly attivo?: () => boolean;
   /// Sceglie lo strumento del motore `id`, come la colonna (`sceltaMotore`): un tasto di strumento lo usa.
   readonly strumento?: (id: string) => void;
+  /// Lascia lo strumento che disegna per la Selezione, quando qualcosa è entrato
+  /// nel disegno (`backToSelect` degli appunti di Fub).
+  readonly tornaAScegliere?: () => void;
   readonly selezione: () => readonly string[];
   readonly anteprima: (anteprima: DrawingPreview | null) => void;
   readonly stato: () => { readonly vuoleTesto: boolean; readonly componendo: boolean };
@@ -810,7 +821,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // La «Guida colori» del Design (K6 T14, giro 3): le armonie del lato attivo, lette dal motore.
   registraGuidaColori(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), () => dipendenze, ctx.life, latoAttivo);
   // La sezione «Campioni» di Risorse (K6 T14, giro 2): la griglia, la scelta, le finestre del kit.
-  registraCampioni(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), ctx.life, latoAttivo, vociDelCompleto);
+  registraCampioni(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), ctx.life, latoAttivo, vociDelCompleto, (testo) => dipendenze.annuncia(testo));
   // La finestra «Librerie di campioni» (K6 T14, finestra): la voce `window.swatchLibrary` apre il dialogo,
   // che parla col motore attraverso `dipendenze` (le letture e Aggiungi, col passo di Annulla).
   vociDelCompleto.set("window.swatchLibrary", {
@@ -953,6 +964,16 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     seleziona: opzioni.tasti?.seleziona ?? (() => undefined),
     annuncia: opzioni.tasti?.annuncia ?? (() => undefined),
     ...(opzioni.tasti?.diFub === undefined ? {} : { diFub: opzioni.tasti.diFub }),
+    lato: {
+      leggi: () => latoAttivo.lato,
+      porta: (lato) => {
+        // Il pozzo aperto lo ha già segnato: niente da ridisegnare né da dire.
+        if (latoAttivo.lato === lato) return;
+        latoAttivo.lato = lato;
+        sezioni.aggiorna();
+        dipendenze.annuncia(t("draw.colore.attivo", { lato: nomeLatoColore(lato) }));
+      },
+    },
     effettoApplicato: (voce, valori) => {
       ultimoEffetto = { id: voce.id, valori };
     },
@@ -971,6 +992,14 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       vita: ctx.life,
       selezione: dipendenze.selezione,
       applica: (esito, etichetta) => applicaEsito(esito, etichetta, dipendenze),
+      applicaEntrato: (esito, etichetta) =>
+        applicaEsito(esito, etichetta, {
+          ...dipendenze,
+          seleziona: (ids) => {
+            if (esito.refused === null) opzioni.tasti?.tornaAScegliere?.();
+            dipendenze.seleziona(ids);
+          },
+        }),
       annuncia: dipendenze.annuncia,
     });
     dipendenze.appunti = appunti;
@@ -1147,11 +1176,22 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// che la colonna sa mostrare (`strumentoMotore`), nell'ordine dell'indice, con
   /// la famiglia (il gruppo della colonna), il tasto della regola e i nomi
   /// dell'indice nelle due lingue per il filtro. Niente, se il motore non c'è.
+  /// Gli strumenti dell'indice col loro tasto, per `strumentoDelTasto`.
+  const strumentiConTasto = (arrivato: Indice): StrumentoConTasto[] =>
+    arrivato.voci.flatMap((voce) => ("strumento" in voce.chiamata ? [{ strumento: voce.chiamata.strumento, tasto: voce.tasto }] : []));
+  /// La lettera di uno strumento, se premendola è lui che si sceglie; se no niente.
+  const letteraDi = (voce: VoceIndice, strumenti: readonly StrumentoConTasto[]): string => {
+    const lettera = tastoStrumento(voce.tasto);
+    if (lettera === null || voce.tasto === null || !("strumento" in voce.chiamata)) return "";
+    const scelto = strumentoDelTasto(strumenti, lettera, (id) => MOTORE_PRONTO.has(id));
+    return scelto === voce.chiamata.strumento ? scrittaStrumento(voce.tasto) : "";
+  };
   const strumentiDelCassetto = (): { famiglie?: readonly FamigliaCassetto[]; strumenti?: readonly StrumentoCassetto[] } => {
     if (!motoreAttivo() || indiceArrivato === null) return {};
     const regola = montaggio.regola();
     const famiglie: FamigliaCassetto[] = [];
     const strumenti: StrumentoCassetto[] = [];
+    const conTasto = strumentiConTasto(indiceArrivato);
     for (const voce of indiceArrivato.voci) {
       if (!("strumento" in voce.chiamata) || !voce.posto.startsWith("colonna/")) continue;
       const id = voce.chiamata.strumento;
@@ -1159,7 +1199,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (mostrato === null) continue;
       const famiglia = voce.posto.slice("colonna/".length);
       if (!famiglie.some((each) => each.id === famiglia)) famiglie.push({ id: famiglia, nome: percorsoPosto(famiglia) || famiglia });
-      strumenti.push({ id: `motore:${id}`, nome: mostrato.nome, icon: mostrato.icona, keys: tastoMostrato(regola, voce.id) ?? "", famiglia, altri: [voce.etichetta.it, voce.etichetta.en] });
+      strumenti.push({ id: `motore:${id}`, nome: mostrato.nome, icon: mostrato.icona, keys: tastoMostrato(regola, voce.id) ?? letteraDi(voce, conTasto), famiglia, altri: [voce.etichetta.it, voce.etichetta.en] });
     }
     return strumenti.length === 0 ? {} : { famiglie, strumenti };
   };
@@ -1205,6 +1245,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         // Il grafico nuovo è scelto: si aprono i suoi dati, come dopo il trascinamento.
         if (andata && !chiuso && strumento in TIPO_DEL_GRAFICO) void apriDatiGrafico();
       });
+    },
+    async copiaDelContagocce() {
+      return copiaDi(await leggiPerLaFila(COMANDO_PREFERENZE_LETTURA, { key: "eyedropper" }));
     },
     gestoFinito(strumento) {
       if (!chiuso && strumento in TIPO_DEL_GRAFICO) void apriDatiGrafico();
@@ -1267,6 +1310,16 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     conMotore() {
       return motoreAttivo();
     },
+    tasto(id) {
+      const regola = montaggio.regola();
+      const tasto = regola === null ? null : tastoDelComando(regola, id);
+      const scritta = tastoMostrato(regola, id);
+      return tasto === null || scritta === undefined ? null : { tasto, scritta };
+    },
+    scritta: scrittaTasto,
+    tastiStrumenti() {
+      return (strumentiDelCassetto().strumenti ?? []).flatMap((voce) => (voce.keys === "" ? [] : [[voce.keys, voce.nome] as const]));
+    },
     gemello(scelto, offerti) {
       return gemelloInColonna(scelto, colonnaDi(offerti));
     },
@@ -1278,7 +1331,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     },
     strumentoDelTasto(evento) {
       if (ctx.motore === null || indiceArrivato === null) return null;
-      const strumenti = indiceArrivato.voci.flatMap((voce) => ("strumento" in voce.chiamata ? [{ strumento: voce.chiamata.strumento, tasto: voce.tasto }] : []));
+      const strumenti = strumentiConTasto(indiceArrivato);
       for (const premuto of tastiPremuti(evento)) {
         const scelto = strumentoDelTasto(strumenti, premuto, (id) => MOTORE_PRONTO.has(id));
         if (scelto !== null) return scelto;

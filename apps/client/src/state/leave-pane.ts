@@ -10,7 +10,7 @@ import type { Lifetime } from "../ui/lifetime";
 import { notify, showBesideField, type NoticeHandle } from "../ui/notify";
 import { panes, type Pane } from "./document-controller-state";
 import { Closing, HELD_WAIT_MS } from "./document-session-held";
-import { activateTab, activeDoc, activeTab, copyLayout, focusPane, followRenames, foresee, layout, openIn, sameOverride, sameTab, tabOverride, type Layout, type Tab } from "./layout";
+import { activateTab, activeDoc, activeTab, copyLayout, focusPane, followRenames, foresee, layout, openIn, placeOfTab, sameOverride, sameTab, tabOverride, type Layout, type Tab } from "./layout";
 import { commitFields, fieldsHold, focusedField, focusHeld, type WrittenText } from "./open-fields";
 
 /// Le parti che stanno registrando per andarsene.
@@ -229,10 +229,7 @@ function through<T>(change: Change<unknown>, options: LeaveOptions, end: (at: At
   const within = (l: Layout): At => (pane, index) => {
     if (!asked) return index;
     const was = asked.panes[pane]?.tabs[index];
-    const tabs = l.panes[pane]?.tabs ?? [];
-    if (!was) return -1;
-    const here = tabs[index];
-    return here && sameTab(here, was) ? index : tabs.findIndex((tab) => sameTab(tab, was));
+    return was ? placeOfTab(pane, was, index, l) : -1;
   };
   const step = (): T | null | Promise<T | null> => {
     const areas = changing((l) => change(l, within(l)), options.command);

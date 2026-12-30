@@ -826,6 +826,84 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
       expect(pop.querySelector("textarea")!.value).toBe("Quasi pronto");
     });
 
+    it("una risposta a metà, col commento tolto intanto, si ritrova con «Commento»", async () => {
+      const { context, settle, open, fake, fire, tick } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      write("Quasi pronto");
+      fake.comments = [];
+      fire(false);
+      await settle();
+      await tick();
+      expect(host.notify).toHaveBeenCalledWith(docSideText("replyOrphan"), "guasto");
+      expect(fieldsHold()).toBe(true);
+      context.pane.setSelection({ anchor: at(4), focus: at(9) });
+      context.bus.emit("comment:new");
+      await settle();
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Quasi pronto");
+    });
+
+    it("in sola lettura il modulo che mostra le parole non le invia, e le tiene per la risposta", async () => {
+      const { context, settle, open, fake } = setup();
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      write("Quasi pronto");
+      context.state.set({ readonly: true });
+      officePopOff();
+      await commitFields();
+      const before = fake.cmds.length;
+      press("ok");
+      await settle();
+      expect(fake.cmds.length).toBe(before);
+      expect(host.notify).toHaveBeenCalledWith(docSideText("sentReadOnly"));
+      expect(fieldsHold()).toBe(true);
+      context.state.set({ readonly: false });
+      el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+      await settle();
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Quasi pronto");
+    });
+
+    /** Un commento partito, col motore che non risponde finché non lo si fa rifiutare. */
+    const sending = async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const made = setup();
+      const { context, settle } = made;
+      context.pane.setSelection({ anchor: at(4), focus: at(9) });
+      context.bus.emit("comment:new");
+      await settle();
+      write("Da rivedere");
+      let reject!: (error: Error) => void;
+      vi.mocked(context.doc.cmd).mockImplementationOnce(() => new Promise((_, no) => (reject = no)));
+      press("ok");
+      await settle();
+      return { ...made, reject: () => reject(new Error("rifiutato")) };
+    };
+
+    it("chi chiude aspetta un commento partito, e se è rifiutato si ferma sulle sue parole", async () => {
+      const { settle, reject } = await sending();
+      expect(fieldsHold()).toBe(true);
+      const closing = commitFields();
+      reject();
+      expect(await closing).toEqual([]);
+      await settle();
+      expect(fieldsHold()).toBe(true);
+      expect(await commitFields()).toHaveLength(1);
+      expect(officePopNow()!.querySelector("textarea")!.value).toBe("Da rivedere");
+    });
+
+    it("rifiutato a riquadro già chiuso, l'avviso porta le parole", async () => {
+      const { handle, settle, reject } = await sending();
+      handle.close();
+      expect(fieldsHold()).toBe(false);
+      reject();
+      await settle();
+      expect(host.notify).toHaveBeenCalledWith(docSideText("commentLost", { text: "Da rivedere" }), "guasto", [], { sole: true });
+    });
+
     it("una risposta a metà sopravvive al documento che passa in sola lettura", async () => {
       const { context, settle, open } = setup();
       const { el } = open(DX_SIDE_PANELS.comments);

@@ -179,7 +179,7 @@ describe("la finestra senza vault", () => {
 describe("i vault recenti nella schermata senza vault", () => {
   it("si tolgono dall'elenco senza toccare la cartella, e il fuoco resta nell'elenco", async () => {
     const vault = (root: string, name: string): KnownVault => ({
-      root, name, icon: null, favorite: false, last_opened: 0, keys_seen: {},
+      root, name, icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {},
     });
     box.known = [vault("/Vecchio", "Vecchio"), vault("/Appunti", "Appunti")];
     const host = await start({}, [], null);

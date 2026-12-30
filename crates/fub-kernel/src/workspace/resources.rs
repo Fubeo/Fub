@@ -182,6 +182,15 @@ impl Workspace {
         self.docs.vault.read_bytes(id)
     }
 
+    /// I byte di un documento che si apre per modificarlo.
+    ///
+    /// Oltre [`MAX_DOCUMENT_SOURCE_BYTES`](crate::documents::MAX_DOCUMENT_SOURCE_BYTES)
+    /// è un errore prima di leggere: il documento si aprirebbe, e poi nessun
+    /// salvataggio potrebbe scriverlo.
+    pub fn read_source_bytes_to_open(&self, id: &DocId) -> Result<Vec<u8>> {
+        self.docs.read_bytes_to_open(id)
+    }
+
     /// Apre una lease di risorsa sul VERO Vault/storage di sessione/mount: recinto
     /// via `fenced_doc_id` + `resource_open_on`, mai `Vault::open` nuovo, mai
     /// getter grezzi. `revision` resta `None`: NON si copia l'eventuale

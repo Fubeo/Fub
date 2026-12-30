@@ -56,7 +56,7 @@ import { existingRecentNotes } from "./recent";
 import { onEvent } from "./kernel";
 import { documentPorts } from "./document-shell-ports";
 import { drawingFonts } from "./drawing-fonts";
-import { emit, on, readState, state, writeState } from "./store";
+import { emit, on, readState, state, vaultArg, vaultVisit, writeState } from "./store";
 import { depositCanvasFiles, resolveCanvasPaths } from "./canvas-intake";
 import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
@@ -97,6 +97,7 @@ import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { writeChrome } from "./machine-chrome";
+import { ensurePaneRecency } from "./pane-recency";
 import { onLanguage, t } from "../i18n/strings";
 import { type Lifetime } from "../ui/lifetime";
 
@@ -149,7 +150,7 @@ import {
   noteBlocks,
   vaultHeadings,
 } from "./document-controller-ports";
-import { headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
+import { closeExportSpaces, headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
 import { endRecentRound, registerCommands, loadLiveCommands, scrollLinks } from "./document-controller-commands";
 import { allowDrawing, synchronize, enqueueDraw, render } from "./document-controller-draw";
 import {
@@ -220,6 +221,7 @@ export {
 export {
   presentExport,
   presentBookExport,
+  closeExportSpaces,
   offeredExports,
   exportWindow,
   chooseExport,
@@ -313,6 +315,9 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   bindController(d, paneView);
   allowDrawing(true);
   slashPanelReady();
+  // Da subito: «Apri accanto» sceglie il riquadro usato per ultimo, anche la
+  // prima volta.
+  ensurePaneRecency();
   // Una finestra documento a parte non apre niente da sé: i link e i tag che
   // vi si cliccano tornano qui, dove ci sono i riquadri e la ricerca.
   setDocumentWindowNavigation({ navigate: followRemote });
@@ -357,6 +362,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // core che sa impaginare, e impagina fuori dallo schermo le note che un
   // agente chiede col comando `pdf.export_note`.
   let headlessGone = false;
+  lifetime.add(on("vault", closeExportSpaces));
   let stopHeadless: (() => void) | null = null;
   lifetime.add(() => {
     headlessGone = true;
@@ -374,7 +380,11 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       namesNoteType,
       keepLineBreaks: printKeepsLineBreaks,
       title: pageName,
-      invoke: (command, args, mode) => api.invokeCommand(command, args, mode),
+      invoke: (command, args, mode, vault) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
+      stay: () => {
+        const visit = vaultVisit();
+        return { vault: openVaultRoot(), holds: () => vaultVisit() === visit };
+      },
       listen: (handler) => onEvent("custom", (event) => handler(event.topic, event.payload)),
       notify: (message, kind) => {
         notify(message, kind);
@@ -759,12 +769,13 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   const removed = (id: string, origin: Origin): void => {
     withdrawUnsavedQuestion(id, { kind: "removed" });
     const vault = openVaultRoot();
+    const visit = vaultVisit();
     const outcome = documentSessions.handleExternalRemoval(id);
     // Un foglio che sta ancora scrivendo si aspetta per poco: fino ad allora la
     // scheda resta, e ciò che arriva è nell'avviso e nella bozza.
     if (outcome instanceof Promise) {
       void outcome.then((late) => {
-        if (openVaultRoot() === vault) removedWith(late, id, origin, vault);
+        if (vaultVisit() === visit) removedWith(late, id, origin, vault);
       });
     } else removedWith(outcome, id, origin, vault);
   };
@@ -794,12 +805,15 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // Il lavoro di un documento è tutto nella sua bozza, che si rilegge dal disco:
   // la scheda si è già chiusa, e l'avviso dei riquadri riceve il gesto appena c'è.
   const offerFromDraft = async (id: string, outside: boolean, vault: string | undefined, shownIn: readonly string[]): Promise<void> => {
+    const visit = vaultVisit();
     const draft = await leftDraftOf(id, vault).catch((error: unknown) => {
       // Resta sul disco, e si offre alla prossima apertura del vault.
       console.error(error);
       return null;
     });
-    if (draft === null) return;
+    // Lasciato intanto quel vault, anche per riaprirlo, i riquadri non sono più quelli:
+    // la bozza la offre la prossima apertura.
+    if (draft === null || visit === null || vaultVisit() !== visit) return;
     const recreate = offerRecreateDocument({ doc: id, vault, draft }, outside ? "document.recreate_document.deleted" : "document.recreate_document.removed_here");
     for (const paneId of shownIn) {
       const notice = removedNoticeOf(paneId);

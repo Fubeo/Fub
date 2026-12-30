@@ -585,11 +585,13 @@
 .modale .vault-export-note,
 .modale .note-import-doc,
 .modale .note-import-loss,
+.modale .note-import-info,
 .modale .note-import-more {
   overflow-wrap: anywhere;
 }
 .modale .vault-export-notes,
 .modale .note-import-loss,
+.modale .note-import-info,
 .modale .note-import-more {
   color: var(--muted);
 }

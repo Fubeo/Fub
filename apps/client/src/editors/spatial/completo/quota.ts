@@ -23,7 +23,7 @@ import { formBody, formCheck, formChoice, formNote, formNumber, formRow, formTex
 import { createGroupLabel } from "../../../kit/group-label";
 import { numberField } from "../../../kit/number-field";
 import type { DrawingToolState } from "../../../host/contract";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { drawPickerText } from "../tools/color-text";
 import { t, type DrawKey } from "../strings";
 import { problemaDelNumero, type AzioniFila, type FilaOpzioni } from "./opzioni";
@@ -391,8 +391,7 @@ export function corpoOpzioniQuota(iniziali: OpzioniQuota, cambia: (opzioni: Opzi
 /// Apre la finestra con `iniziali`: rende le opzioni di OK, o `null` con Annulla o Esc. `vita` la
 /// chiude (con `null`) quando chi l'ha aperta se ne va.
 export function apriOpzioniQuota(titolo: string, iniziali: OpzioniQuota, vita: Lifetime): Promise<OpzioniQuota | null> {
-  const finestra = openLifetime();
-  vita.add(() => finestra.close());
+  const finestra = vita.child();
   let opzioni = iniziali;
   let ok = true;
   const corpo = corpoOpzioniQuota(

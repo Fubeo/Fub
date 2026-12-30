@@ -510,6 +510,8 @@ export class CanvasEngine {
   /** Le trappole di fila senza un commit riuscito in mezzo. */
   _traps = 0;
   _editor: CardEditor | null = null;
+  /** Il testo è cambiato da fuori e il campo aperto non l'ha ancora preso: con una penna giù aspetta il ridisegno. */
+  _fieldBehind = false;
   /**
    * Le schede ridimensionate a mano da quando la lavagna è aperta: scrivendoci
    * non crescono più in larghezza, perché la misura l'ha scelta chi usa (T44).

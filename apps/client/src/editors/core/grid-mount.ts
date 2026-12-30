@@ -226,6 +226,14 @@ export function mountGrid(
     },
     () => {},
   );
+  // «Annulla» del vassoio si accende col testo battuto, e si rispegne: basta
+  // rileggerlo quando cambia l'uno o l'altro, non a ogni tasto.
+  let typed = false;
+  const unwatchTyped = engine.watchPending((pending) => {
+    if (pending === typed) return;
+    typed = pending;
+    tray?.schedule();
+  });
   // Sopra la barra della formula il vassoio della cornice (`grid/vassoio/`),
   // con le finestre del foglio. Tace da sé, con la riga `.of-say` della sua
   // barra: la riga del gufo qui sotto non serve.
@@ -268,6 +276,8 @@ export function mountGrid(
   let modeKept: ((mode: string) => void) | null = null;
   const applyReadOnly = (): void => {
     engine.setReadOnly(shellReadOnly || viewLocked, viewLocked && !shellReadOnly ? t("grid.view.refused") : null);
+    // I riquadri mostrano o tolgono i comandi che scrivono.
+    sideChanged();
   };
   // In Visualizzazione la barra tace: al posto delle sezioni e dei comandi,
   // il gufo e che cosa si può fare, come il vassoio «quieto» del simulatore
@@ -448,6 +458,7 @@ export function mountGrid(
       statusListeners.clear();
       looks.disconnect();
       reading.disconnect();
+      unwatchTyped();
       tray?.destroy();
       tray = null;
       palette?.destroy();

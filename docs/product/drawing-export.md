@@ -58,17 +58,15 @@ l'anteprima va sopra.
   una riga che dice che cosa dà.
 - **La misura**, per PNG e JPEG: la scala, da 1× a 4×, o la larghezza in
   pixel, da 1 a 16 384, che parte da quella della scala di prima.
-- **La pagina**, per il PDF, nel Completo: la carta, l'abbondanza e i
-  segni, descritti in [Per la stampa](#per-la-stampa).
 - **Lo sfondo:** la carta, o trasparente. Il JPEG non ha la trasparenza: esce
-  sempre con la carta, e la finestra lo dice.
+  sempre con la carta, e la finestra lo dice. La scelta torna con un altro
+  formato.
 
 **L'anteprima** è proprio ciò che l'host scrive, prima di scriverlo: il
 disegno ritagliato sulla tavola o sulla selezione, coi suoi caratteri e le
 immagini del vault, il più grande possibile nel suo riquadro. Sotto c'è
 una scacchiera dove il file sarà trasparente, il bianco per il JPEG e il
-PDF; un PDF su una carta col suo formato si vede sulla sua carta, col
-disegno al suo posto, l'abbondanza e i segni. Con più file, o più pagine del PDF, «‹» e «›» li sfogliano uno alla
+PDF. Con più file, o più pagine del PDF, «‹» e «›» li sfogliano uno alla
 volta, «File 2 di 3: Evaporazione». La misura sotto è quella del file: i
 pixel, contati come li conta l'host, le unità dell'SVG o le pagine del PDF
 in millimetri. Una misura che passa i limiti di un'immagine esce ridotta, e
@@ -151,33 +149,11 @@ PDF grande quanto il disegno misura il disegno, la tavola o la selezione, a
 
 ## Per la stampa
 
-Il gruppo «Pagina» della finestra dice su che carta va il PDF. C'è
-nel Completo, e per chi monta l'editor con le sue parti, con la parte «Pagina di stampa del PDF»;
-senza, e di serie, la carta è «Grande quanto il disegno»: la pagina misura
-il disegno, come sempre. Le scelte della pagina si ricordano anche quando
-il gruppo non c'è.
-
-- **La carta:** A2, A3, A4, A5 e A6, Lettera US, Legale US e Tabloid, o un
-  formato personalizzato, coi due lati in millimetri, da 10 a 5 000.
-  «Orientamento» la gira «Come il disegno», in verticale o in orizzontale.
-  Il disegno sta al centro, dentro i «Margini», di serie 10 mm: «Alla sua
-  misura, ridotto se non ci sta», o «Grande quanto la carta».
-- **L'abbondanza:** quanto il disegno continua oltre il bordo da tagliare,
-  per lato, fino a 25 mm, così chi stampa taglia senza lasciare un filo
-  bianco. La carta della tavola si allarga con lei, e un oggetto che passa
-  il bordo ci entra. Un disegno che non dice la sua misura, senza
-  `viewBox` né larghezza e altezza, esce senza abbondanza, e la finestra lo
-  dice.
-- **I segni:** quelli di taglio agli angoli e quelli di registro a metà dei
-  lati, fuori dall'abbondanza, nel colore che inchiostra ogni lastra.
-- **Il posto:** se margini, abbondanza e segni non lasciano posto al
-  disegno, la finestra lo dice e non esporta.
-
-La misura sotto l'anteprima dice la carta e il disegno sulla carta, in
-millimetri e in percentuale: «Carta 297 × 210 mm · disegno 158,8 × 105,8 mm
-al 100%». Il PDF dice a chi stampa dove si taglia e dove finisce
-l'abbondanza, e chiede di stampare senza adattare la pagina e di scegliere
-il cassetto dalla sua misura.
+La pagina del PDF è grande quanto il disegno, la tavola o la selezione. La
+scelta di una carta, l'abbondanza e i segni di taglio non stanno più nella
+finestra: se ne sono andati col livello Esperto (decisione 0231). Il comando
+che esporta li accetta ancora, coi nomi della
+[pagina di stampa](../reference/scene-format-export.md#7-la-pagina-di-stampa).
 
 **«Stampa…»**, nel centro attività accanto a «Salva…» di un PDF, lo apre
 nel programma che il sistema usa per i PDF: da lì si stampa, con la

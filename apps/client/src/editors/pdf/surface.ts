@@ -17,6 +17,7 @@ import { forgetPdfDoc, openPdfDoc, type PdfDoc } from "./doc";
 import { findFocus } from "./find";
 import { pageAt } from "./layout";
 import { announceStoreNotices } from "./marks";
+import { sha256, type PdfFacts } from "../spatial/pdf/pages";
 import { pdfMenu } from "./menu";
 import { createPdfPanels } from "./outline";
 import { retoneAll } from "./paper";
@@ -118,6 +119,10 @@ export function mountPdfSurface(
   // Il blocco della shell (file prestato, in attesa di eliminazione): la
   // Modifica resta scelta, ma nessun segno nuovo arriva al `.fubann`.
   let locked = false;
+  /// La versione del PDF che la vista mostra; `null` finché non è pronta.
+  let facts: PdfFacts | null = null;
+  /// Gli avvisi delle annotazioni già detti, finché valgono.
+  let told: ReadonlySet<string> = new Set();
   let wantedPage: number | null = context.page ?? pdfPageFromFragment(context.documentId);
   let currentMode: PdfModeId = "view";
   let annotationsVisible = true;
@@ -212,6 +217,47 @@ export function mountPdfSurface(
     );
   }
 
+  /// Un attributo sul contenitore, non lo stile di ogni pagina: così valgono
+  /// anche le pagine montate dopo scorrendo e lo sfondo dei segni di altre app.
+  function showAnnotations(shown: boolean): void {
+    annotationsVisible = shown;
+    if (shown) delete root.dataset.segni;
+    else root.dataset.segni = "nascosti";
+  }
+
+  function enterMode(next: PdfModeId): void {
+    // Con i segni nascosti si scriverebbe senza vedere ciò che si scrive.
+    if (next === "edit" && currentMode !== "edit") showAnnotations(true);
+    currentMode = next;
+    view?.setMode(next);
+  }
+
+  function tellNotices(): void {
+    if (!active || !annotations) return;
+    const action = deps.annotate?.available()
+      ? { label: t("pdf.menu.open_in_canvas"), run: () => deps.annotate!.run(bareId).catch(() => {}) }
+      : undefined;
+    told = announceStoreNotices(annotations.store, told, action);
+  }
+
+  /// `shown`, letto dai byte di impronta `digest`, è pronto: da qui i segni si
+  /// legano a questa versione, e se le annotazioni ne nominano un'altra si dice.
+  function learnFacts(shown: PdfDoc, digest: string | null): void {
+    const ready = (): boolean => {
+      if (shown.state !== "ready") return false;
+      if (active && doc === shown) {
+        facts = digest === null ? null : { digest, pages: shown.pageCount };
+        tellNotices();
+      }
+      return true;
+    };
+    if (ready()) return;
+    // Uno con la password è pronto solo dopo che la si è data.
+    const stop = shown.subscribe(() => {
+      if (ready()) stop();
+    });
+  }
+
   let loadGen = 0;
 
   /// `changed`: il file è cambiato sul disco e la vista mostra quello di
@@ -232,6 +278,9 @@ export function mountPdfSurface(
 
       const loader = deps.pdfLoader;
       if (!loader) return;
+      // Prima del lettore, che può tenersi i byte.
+      const digest = await sha256(bytes).catch(() => null);
+      if (!active || gen !== loadGen) return;
       const nextDoc = openPdfDoc(bareId, () => loader(bytes));
       // Le pagine di prima restano finché le nuove non sono pronte.
       if (changed) await settled(nextDoc);
@@ -262,12 +311,14 @@ export function mountPdfSurface(
             initialSource,
             pageSize: (p) => doc?.pages[p - 1] ?? sizes[p - 1] ?? [595, 842],
             createFile: deps.annotate?.create,
+            pdfFacts: () => facts,
           });
+          life.add(annotations.store.subscribe(tellNotices));
           annotations.store.setLocked(locked);
           await annotations.open().catch(() => {});
           // Prima di lasciare il posto a una lettura più nuova: quella trova la
           // sessione già aperta, e nessuno lo direbbe più.
-          if (active) announceStoreNotices(annotations.store.notices());
+          tellNotices();
           if (!active || gen !== loadGen) {
             // La sessione resta alla lettura che ha preso il posto di questa;
             // a superficie chiusa l'ha già sciolta `destroy`.
@@ -277,7 +328,9 @@ export function mountPdfSurface(
         }
       }
 
+      facts = null;
       present(mod, nextDoc);
+      learnFacts(nextDoc, digest);
     } catch (error) {
       if (!active || gen !== loadGen || (changed && view)) return;
       // Il file non si legge: la vista lo dice, con «Riprova», invece di
@@ -380,9 +433,7 @@ export function mountPdfSurface(
       annotations?.store.setLocked(next);
     },
     setMode(mode: string) {
-      const next: PdfModeId = mode === "edit" ? "edit" : "view";
-      currentMode = next;
-      view?.setMode(next);
+      enterMode(mode === "edit" ? "edit" : "view");
     },
     showPage(page: number) {
       wantedPage = page;
@@ -408,12 +459,7 @@ export function mountPdfSurface(
           },
           annotationsShown: () => annotationsVisible,
           toggleAnnotations() {
-            annotationsVisible = !annotationsVisible;
-            // Un attributo sul contenitore, non lo stile di ogni pagina: così
-            // valgono anche le pagine montate dopo scorrendo e lo sfondo dei
-            // segni di altre app.
-            if (annotationsVisible) delete root.dataset.segni;
-            else root.dataset.segni = "nascosti";
+            showAnnotations(!annotationsVisible);
           },
           annotate() {
             if (!deps.annotate?.available()) return null;
@@ -425,10 +471,7 @@ export function mountPdfSurface(
               hasSidecar,
               enterEditMode() {
                 if (deps.annotate?.enterEditMode) deps.annotate.enterEditMode(context.paneId);
-                else {
-                  currentMode = "edit";
-                  view?.setMode("edit");
-                }
+                else enterMode("edit");
               },
               openInCanvas: () => deps.annotate!.run(bareId),
             };

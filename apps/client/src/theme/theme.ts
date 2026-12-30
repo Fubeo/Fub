@@ -476,18 +476,19 @@ function valueOf(entries: Awaited<ReturnType<typeof settings>>, key: string): un
 /// riletture sono al più due per raffica, e l'ultima parte dopo l'ultimo
 /// evento arrivato, quindi legge tutto ciò che è stato scritto.
 let rereadInFlight: Promise<void> | null = null;
-let rereadAgain = false;
+/// Il montaggio che ha chiesto di rileggere ancora: chiuso, non rilegge più.
+let rereadAgainFor: number | null = null;
 
 function rereadForSetting(): void {
   if (rereadInFlight) {
-    rereadAgain = true;
+    rereadAgainFor = catalogEpoch;
     return;
   }
   rereadInFlight = reread().finally(() => {
     rereadInFlight = null;
-    if (!rereadAgain) return;
-    rereadAgain = false;
-    rereadForSetting();
+    const asked = rereadAgainFor;
+    rereadAgainFor = null;
+    if (asked === catalogEpoch) rereadForSetting();
   });
 }
 

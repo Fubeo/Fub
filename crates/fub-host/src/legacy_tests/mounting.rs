@@ -1116,6 +1116,13 @@ fn a_remembered_bundle_is_replaced_only_while_unmounted() {
         second.lock().unwrap().is_empty(),
         "a mounted bundle is not replaced"
     );
+    let left = first.lock().unwrap().len();
+    active(true);
+    active(false);
+    assert!(
+        first.lock().unwrap().len() > left && second.lock().unwrap().is_empty(),
+        "the bundle offered while mounted never took its place"
+    );
 
     let ended = first.lock().unwrap().len();
     remember(&third);
@@ -1125,6 +1132,25 @@ fn a_remembered_bundle_is_replaced_only_while_unmounted() {
         "the bundle given at the new start is the one mounted"
     );
     assert_eq!(first.lock().unwrap().len(), ended, "the old one stays out");
+    assert!(host.close().is_empty());
+}
+
+#[test]
+fn the_first_startup_bundle_of_an_id_is_the_one_mounted() {
+    const ID: &str = "test.startup.twice";
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let owner = fub_host::BundleClaim::new();
+    let (first, second) = (Journal::default(), Journal::default());
+    let startup = |journal: &Journal| {
+        fub_host::StartupBundle::new(Arc::new(BundleSpy::new(ID, journal)), true, owner.clone())
+    };
+    let host = fub_host::Host::new()
+        .with_watcher(Box::new(fub_host::NoWatcher))
+        .with_startup_source(Arc::new(vec![startup(&first), startup(&second)]));
+    host.open(&root).expect("open vault");
+    assert!(!first.lock().unwrap().is_empty(), "the first one mounts");
+    assert!(second.lock().unwrap().is_empty(), "the second stays out");
     assert!(host.close().is_empty());
 }
 

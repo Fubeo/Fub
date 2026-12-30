@@ -47,8 +47,7 @@ export function nextGridStep(current: number, dir: -1 | 1): number {
 }
 
 export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   const doc = document;
   const wrap = doc.createElement("div");
   wrap.className = "draw-piu";
@@ -78,6 +77,7 @@ export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
     onChange: (val) => {
       const ws: Workspace = val === "simple" ? "simple" : "full";
       updateNote(ws);
+      guidesRow.hidden = ws !== "full";
       outlineRow.hidden = ws !== "full";
       opts.onWorkspace(ws);
     },
@@ -114,6 +114,8 @@ export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
   const snapRow = makeSwitch(t("draw.cornice.band.snap_grid"), "%", st0.snap, opts.onToggleSnap);
   const guidesRow = makeSwitch(t("draw.cornice.band.guides"), null, st0.guides, opts.onToggleGuides);
   const outlineRow = makeSwitch(t("draw.cornice.band.outline"), "Ctrl Y", st0.outline, opts.onToggleOutline);
+  // Le guide sensibili e i contorni sono del Completo.
+  guidesRow.hidden = st0.workspace !== "full";
   outlineRow.hidden = st0.workspace !== "full";
 
   // Passo della griglia: lo `.setting-step` delle impostazioni (`set-step` del simulatore).
@@ -203,6 +205,7 @@ export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
     label: t("draw.cornice.piu.title"),
     className: "draw-piu-foglio",
     lifetime: life,
+    onClose: () => life.close(),
   });
   return sheet;
 }

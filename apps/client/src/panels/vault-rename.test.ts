@@ -10,7 +10,7 @@ import { recentNotices } from "../ui/notify";
 import { vaultNameEditor } from "./vault-rename";
 
 const vault = (name: string): KnownVault =>
-  ({ root: "/v/Appunti", name, icon: "📓", favorite: false, last_opened: 0, keys_seen: {} }) as KnownVault;
+  ({ root: "/v/Appunti", name, icon: "📓", favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} }) as KnownVault;
 
 function mount(name: string) {
   const saved: string[] = [];

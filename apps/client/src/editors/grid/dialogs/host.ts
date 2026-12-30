@@ -154,8 +154,7 @@ export function mountGridDialogs(engine: DialogEngine): GridDialogs {
       back = [];
     }
     const mine = ++ticket;
-    const own = openLifetime();
-    life.add(() => own.close());
+    const own = life.child();
     const error = document.createElement("p");
     error.className = "grid-dialog-error";
     error.setAttribute("role", "alert");

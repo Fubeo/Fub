@@ -21,10 +21,12 @@ use crate::common::{bad_args, content_hash_hex, resolve_destination, write_doc};
 use crate::notes;
 
 mod blocks;
+mod entities;
 mod inline;
 mod tokens;
 
 use blocks::Blocks;
+use entities::decode_entities;
 use inline::InlineState;
 use tokens::{attr, dropped_index, is_self_closing, parse_attrs, tag_name, tokenize, Token};
 
@@ -273,59 +275,14 @@ fn browser_href(raw: &str) -> String {
         .collect()
 }
 
-/// Le entità nominate che una destinazione risolve per vedere il suo schema:
-/// quelle che scrivono punteggiatura ASCII o un tab.
-const DEST_ENTITIES: [(&str, &str); 11] = [
-    ("amp", "&"),
-    ("colon", ":"),
-    ("sol", "/"),
-    ("quest", "?"),
-    ("num", "#"),
-    ("lt", "<"),
-    ("gt", ">"),
-    ("quot", "\""),
-    ("apos", "'"),
-    ("Tab", "\t"),
-    ("NewLine", "\n"),
-];
-
-/// Le entità nominate sciolte nel testo, dentro `<pre>` e negli attributi
-/// (`TEXT_ENTITIES` in `convert.js`).
-const TEXT_ENTITIES: [(&str, &str); 6] = [
-    ("amp", "&"),
-    ("lt", "<"),
-    ("gt", ">"),
-    ("quot", "\""),
-    ("nbsp", "\u{00a0}"),
-    ("apos", "'"),
-];
-
-/// Scioglie riferimenti numerici e nomi di `named` (`decodeEntities` in `convert.js`).
-fn decode_entities(s: &str, named: &[(&str, &str)]) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(c) = rest.chars().next() {
-        if c == '&' {
-            if let Some((decoded, len)) = entity_at(rest, named) {
-                out.push_str(&decoded);
-                rest = &rest[len..];
-                continue;
-            }
-        }
-        out.push(c);
-        rest = &rest[c.len_utf8()..];
-    }
-    out
-}
-
 fn attr_text(value: &str) -> String {
-    decode_entities(value, &TEXT_ENTITIES)
+    decode_entities(value)
 }
 
 /// Gli escape e le entità che il Markdown risolve in una destinazione,
 /// quanto basta per vedere lo schema che porterà: gli escape di
-/// punteggiatura, i riferimenti numerici e i nomi di [`DEST_ENTITIES`]; un
-/// nome sconosciuto resta com'è. Gemella di `markdownDestination` in
+/// punteggiatura, i riferimenti numerici e i nomi dell'HTML; un nome
+/// sconosciuto resta com'è. Gemella di `markdownDestination` in
 /// `convert.js`.
 fn markdown_destination(dest: &str) -> String {
     let mut unescaped = String::with_capacity(dest.len());
@@ -340,50 +297,7 @@ fn markdown_destination(dest: &str) -> String {
         }
         unescaped.push(c);
     }
-    decode_entities(&unescaped, &DEST_ENTITIES)
-}
-
-/// Il riferimento a carattere all'inizio di `s` (che comincia con `&`) e la
-/// sua lunghezza: `&#x` e da uno a sei esadecimali, `&#` e da una a sette
-/// cifre, o un nome di 2..=32 lettere e cifre, sempre chiusi da `;`.
-fn entity_at(s: &str, named: &[(&str, &str)]) -> Option<(String, usize)> {
-    let b = s.as_bytes();
-    let run = |from: usize, max: usize, ok: fn(&u8) -> bool| {
-        b.get(from..).map_or(0, |tail| {
-            tail.iter().take(max).take_while(|c| ok(c)).count()
-        })
-    };
-    let closed = |end: usize| b.get(end) == Some(&b';');
-    let numeric = |digits: &str, radix: u32| {
-        let code = u32::from_str_radix(digits, radix).unwrap_or(0);
-        let valid = code != 0 && !(0xd800..=0xdfff).contains(&code);
-        char::from_u32(code)
-            .filter(|_| valid)
-            .unwrap_or('\u{fffd}')
-            .to_string()
-    };
-    match (b.get(1), b.get(2)) {
-        (Some(b'#'), Some(b'x' | b'X')) => {
-            let n = run(3, 6, u8::is_ascii_hexdigit);
-            (n > 0 && closed(3 + n)).then(|| (numeric(&s[3..3 + n], 16), 4 + n))
-        }
-        (Some(b'#'), _) => {
-            let n = run(2, 7, u8::is_ascii_digit);
-            (n > 0 && closed(2 + n)).then(|| (numeric(&s[2..2 + n], 10), 3 + n))
-        }
-        (Some(first), _) if first.is_ascii_alphabetic() => {
-            let n = run(2, 31, u8::is_ascii_alphanumeric);
-            (n > 0 && closed(2 + n)).then(|| {
-                let name = &s[1..2 + n];
-                let decoded = named
-                    .iter()
-                    .find(|(known, _)| *known == name)
-                    .map_or(&s[..3 + n], |(_, value)| value);
-                (decoded.to_string(), 3 + n)
-            })
-        }
-        _ => None,
-    }
+    decode_entities(&unescaped)
 }
 
 /// Una destinazione non http che il Markdown può portare così com'è. Lo
@@ -534,7 +448,7 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 }
                 // Unescape HTML→testo in un solo passaggio (niente catene `replace`
                 // ordinate a mano: `&amp;lt;` deve restare `&lt;`, non diventare `<`).
-                let decoded = decode_entities(tok, &TEXT_ENTITIES);
+                let decoded = decode_entities(tok);
                 if pre_depth > 0 {
                     pre_text.push(decoded.replace('\u{00a0}', " "));
                     continue;
@@ -836,6 +750,8 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                         let checked = checked.trim_start().starts_with("true");
                         blocks.checkbox(&mut state, &mut out, checked);
                     }
+                } else {
+                    blocks.item_close();
                 }
             }
             "mark" => {
@@ -1065,6 +981,39 @@ mod tests {
     /// `]` nuda lo chiuderebbe lì, e la nota «[1]» di un'enciclopedia non
     /// sarebbe più un link. Lo stesso ingresso e la stessa uscita di
     /// `apps/clipper/tests/security-limits.test.mjs`.
+    #[test]
+    fn the_named_entities_of_a_page_become_their_characters() {
+        let md = |html: &str| html_to_markdown(html, &ClipOptions::default()).0;
+        let cases = [
+            (
+                "<p>&copy; Caff&egrave; &mdash; 5&nbsp;&euro; &hellip;</p>",
+                "© Caffè — 5 € …",
+            ),
+            (
+                "<pre>caff&egrave; &rarr; t&egrave;</pre>",
+                "```\ncaffè → tè\n```",
+            ),
+            (
+                "<p><a href=\"caff&egrave;.html\">t&egrave;</a></p>",
+                "[tè](caff&egrave;.html)",
+            ),
+            ("<p>a&ast;b&ast; &lbrack;c&rbrack;</p>", "a\\*b\\* \\[c\\]"),
+            (
+                "<p><img src=\"https://a.it/x.png\" alt=\"t&egrave;\"></p>",
+                "![tè](https://a.it/x.png)",
+            ),
+            // Mostrate come testo, o sconosciute: si vedono uguali nella nota.
+            (
+                "<p>&amp;egrave; &nonesiste;</p>",
+                "\\&egrave; \\&nonesiste;",
+            ),
+            ("<p><a href=\"javascript&colon;alert(1)\">x</a></p>", "x"),
+        ];
+        for (html, want) in cases {
+            assert_eq!(md(html).replace('\u{a0}', " ").trim(), want, "{html}");
+        }
+    }
+
     #[test]
     fn square_brackets_stay_inside_the_link_text() {
         let html = "<p><a href=\"#n1\">[1]</a> <a href=\"https://a.it\">x](https://b.it) y</a> <img src=\"https://a.it/i.png\" alt=\"a]b\"></p>";

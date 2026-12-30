@@ -4,7 +4,7 @@
 
 import { useGrafoIcons } from "../grafo/icons";
 import { GROUP_TOKENS } from "../grafo/paint/styles";
-import { askPath, clearPath, currentPath, onPathChange, selectPath, type GraphPath, type PathDir } from "../grafo/path";
+import { askPath, clearPath, currentPath, onPathChange, selectPath, setPath, type GraphPath, type PathDir } from "../grafo/path";
 import { lgvAnim, lgvPaint, type LocalAnimHandle, type LocalEdgeSprite, type LocalNodeSprite } from "../grafo/vicini/anim";
 import { layoutRings } from "../grafo/vicini/layout";
 import { readWalk, type Walk, type WalkDir } from "../grafo/vicini/walk";
@@ -735,6 +735,10 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
       clearPath();
       goBtn.focus({ preventScroll: true });
     } else if (act === "show") {
+      // Chiesta di nuovo, la strada torna nuova per il grafo grande: se lì è
+      // fuori da «Attorno a», il grafo passa a «Tutto» invece di tacerla.
+      const path = currentPath();
+      if (path) setPath({ ...path });
       showGraph();
     }
   });

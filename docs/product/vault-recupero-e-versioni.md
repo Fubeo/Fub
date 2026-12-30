@@ -76,8 +76,8 @@ perché il nome basta a riportarla.
 
 Se il posto d'origine è occupato, il pannello chiede con che nome ripristinare,
 e la domanda resta aperta finché il nome scelto non va bene. «Svuota il cestino»
-vale per le voci che c'erano quando lo si è chiesto: se intanto ne arriva
-un'altra, la domanda si rifà.
+vale solo per le voci che c'erano quando lo si è chiesto: se intanto il cestino
+cambia, la domanda si chiude e non torna da sé.
 
 Finché una nota sta nel cestino, i suoi dati per-documento restano, ma non sotto
 il suo path: il path è l'identità di una nota viva, e una nota cestinata lo
@@ -100,8 +100,11 @@ non ha parcheggiato niente e non dice la sua cartella: la raccolta conserva i
 dati di ogni nota con quel nome, in qualunque cartella. Al ripristino di una voce
 così i dati seguono la nota solo se il path d'origine è libero; se lo occupa una
 nota viva Fub non indovina di chi siano, li lascia dove stanno e lo dice con un
-avviso. Lo stesso vale per la cancellazione fatta con `trash.os`: lo stato resta
-sotto il path d'origine. Se il disco non sa dire se il cestino c'è, se il cestino
+avviso. Una nota che `trash.os` ha messo nel cestino del sistema non lascia
+niente sotto il suo path: i dati dei plugin passano sotto un'identità che nessuna
+voce del cestino tiene, e la prossima raccolta li toglie; icona, puntina e posto
+nell'elenco si dimenticano; resta la storia delle versioni. Se la nota ripiega
+sul cestino interno, lo stato si parcheggia come sempre. Se il disco non sa dire se il cestino c'è, se il cestino
 non si elenca, o se un sidecar presente non si legge o viene da una versione più
 nuova di Fub, la raccolta si ferma invece di indovinare da quale cartella
 venisse la nota. Anche l'elenco del cestino risponde con l'errore invece di
@@ -116,9 +119,16 @@ del vault la cancellazione non chiede conferma e offre «Annulla» nell'avviso;
 col cestino di sistema, da cui Fub non può ripristinare, chiede conferma.
 Svuotare il cestino interno resta un comando irreversibile separato.
 
+Svuotare cancella soltanto le voci di cui Fub ha registrato l'arrivo. Una voce
+senza sidecar resta nel cestino: l'ha messa lì un altro programma, come Obsidian,
+oppure sta ancora arrivando da un'altra finestra. Si ripristina dal pannello o si
+toglie a mano dalla cartella `.trash`.
+
 Il pannello Cestino chiede prima di svuotare: la domanda, col numero di voci
 che spariranno, prende il posto di «Svuota il cestino» con il sì e
-«Annulla». Se il nome d'origine di una voce è di nuovo occupato,
+«Annulla», e dice quante voci restano. Se svuotare non cancellerebbe niente, al
+posto del bottone c'è soltanto quella frase; anche l'esito del comando conta le
+voci rimaste. Se il nome d'origine di una voce è di nuovo occupato,
 «Ripristina» chiede con che nome rimetterla, sotto la voce stessa, con un
 nome libero già proposto nel campo. In entrambe Esc vale come «Annulla» e
 riporta il fuoco sul bottone che ha aperto la domanda. Le domande non si
@@ -147,15 +157,17 @@ condizionata usa quella revisione come confronto e scambio (CAS). Per gli writer
 cooperativi, una modifica intervenuta durante la lettura viene rifiutata come
 conflitto. Per gli writer esterni il controllo è best-effort: una modifica già
 osservabile al confronto produce lo stesso conflitto. Un riferimento o un blob
-non valido e gli errori di lettura o confronto non modificano né il documento né
-l'indice delle versioni. Le garanzie di un errore di scrittura dipendono dal
-supporto: per i file regolari sostituibili il valore precedente resta intatto;
-symlink, hardlink e filesystem senza conteggio dei nomi richiedono invece la
-scrittura in-place descritta nel riferimento tecnico.
+non valido e gli errori di lettura o confronto non modificano il documento. Un
+conflitto può però aver già fotografato il contenuto di adesso: quella versione
+resta nell'indice. Anche un errore di scrittura lascia intatto il valore
+precedente, perché il file si sostituisce intero; symlink, hardlink e file non
+regolari non si scrivono, e il ripristino risponde con l'errore.
 
-Il pannello cronologia elenca le versioni, la più recente in cima, con la data
-nella lingua dell'interfaccia (in italiano `18/11/2026 14:27`). Ogni riga porta
-il triangolo delle sezioni: scelta, si apre (il triangolo gira) e mostra la
+Il pannello Cronologia mostra le versioni, la più recente in cima, con la data
+nella lingua dell'interfaccia (in italiano `18/11/2026 14:27`), come l'albero
+descritto [più sotto](#lalbero-lanteprima-nella-pagina-e-i-rami). Una shell che
+non sa disegnare l'albero mostra invece un elenco: ogni riga porta
+il triangolo delle sezioni; scelta, si apre (il triangolo gira) e mostra la
 versione; scelta di nuovo, si richiude. Da tastiera si apre con Invio o Spazio.
 Una nota senza versioni dice perché: quando nasce la prima (al primo
 salvataggio di una modifica, poi una a ogni salvataggio o, con
@@ -166,7 +178,7 @@ quest'ultimo caso sotto il testo c'è il bottone «Apri le Impostazioni», che l
 apre su quella sezione: la vista risponde all'azione con l'intento
 `fub.settings.open` (vedi [ipc-contract.md](../reference/ipc-contract.md)).
 
-Il pannello mostra il testo di una versione oppure il suo confronto
+Nell'elenco il pannello mostra il testo di una versione oppure il suo confronto
 riga per riga con la nota attuale. Il testo di una versione si può anche
 copiare negli appunti, senza scrivere nel vault. Il confronto riassume le righe uguali
 lontane dai cambiamenti e dichiara quante righe non mostra oltre il limite del
@@ -227,11 +239,14 @@ cresciuta oltre quel limite, e il pannello non la legge per confrontarla.
 Il pannello della Cronologia (`fub:history-tree`) mostra le versioni come un
 albero a corsie: la linea viva a sinistra con l'indicatore «sei qui» sulla
 testa corrente e i rami laterali accanto quando si riparte da una versione
-precedente. Tre o più versioni consecutive sulla linea viva senza note né rami
+precedente. Se di una nota ci sono solo testi conservati a mano, nessuno è la
+versione del disco: «sei qui» non compare e ognuno si può ripristinare. Tre o più versioni consecutive sulla linea viva senza note né rami
 si piegano in una sola riga apribile con un clic. Selezionando una versione
 passata, l'anteprima si apre direttamente al posto della nota con una banda
-superiore (confronto a blocchi con la versione attuale, ripristino, copia del
-testo e chiusura con `Esc`); dopo un ripristino un avviso offre «Annulla» per
+superiore (confronto con la versione attuale, ripristino, copia del testo e
+chiusura con `Esc`). Una nota si confronta a blocchi; un altro file di testo
+riga per riga, con le righe aggiunte segnate e quelle sparite barrate al loro
+posto. Dopo un ripristino un avviso offre «Annulla» per
 tornare subito alla testa precedente, mentre alla prima biforcazione della
 sessione un avviso spiega che la versione successiva resta nel proprio ramo.
 
@@ -260,11 +275,15 @@ Questo flusso è distinto da `fub.versioning`:
 transazione dell'intero vault. È distinto anche dal drill backup/restore offline
 dell'issue [#7](https://github.com/Fubeo/Fub/issues/7), che conserva il proprio
 fixture e manifesto indipendente. La feature `fub.backup` resta invece uno
-snapshot namespaced dei documenti nello stesso vault. Copia i byte, mai il
-testo: un `.docx`, un PDF o una nota con un encoding suo entrano e tornano
-byte per byte, e il ripristino scrive soltanto dove il nome è ancora libero.
+snapshot namespaced dei file nello stesso vault: note, allegati e i tipi che Fub
+non riconosce. Copia i byte, mai il testo: un `.docx`, un PDF o una nota con un
+encoding suo entrano e tornano byte per byte, e il ripristino scrive soltanto
+dove il nome è ancora libero. Ogni snapshot contiene i file per intero: chi ha
+molti allegati grandi li lascia fuori spegnendo `backup.attachments`, in
+Impostazioni › Copie e sincronizzazione; le note entrano sempre.
 Un file che non si legge non ferma il backup: lo snapshot nasce con il resto,
-l'esito è parziale e il pannello nomina ogni file saltato con il perché; uno
+l'esito è parziale e il pannello nomina i primi cinque file saltati con il perché
+e conta gli altri; uno
 snapshot parziale non fa ruotare via i precedenti. Gli snapshot prendono il
 nome dal giorno, e un secondo backup nello stesso giorno sostituisce il
 precedente soltanto a copia finita. Se quel backup salta dei file, la copia che
@@ -276,11 +295,11 @@ del giorno (`<data>.1/`), il manifest `snapshots.json` passa a lei e solo allora
 la vecchia si cancella: un guasto a metà lascia intero lo snapshot precedente.
 Accanto alla cartella di ogni snapshot sta il suo inventario
 (`<data>.files.json`, o `<data>.1.files.json`): path, dimensione e impronta di
-ogni nota copiata. Il ripristino lo confronta con le copie prima di creare
-qualsiasi nota: una copia mancante, troncata o alterata ferma il ripristino con
-un errore che la nomina, invece di riportare meno note dichiarando di esserci
+ogni file copiato. Il ripristino lo confronta con le copie prima di creare
+qualsiasi file: una copia mancante, troncata o alterata ferma il ripristino con
+un errore che la nomina, invece di riportare meno file dichiarando di esserci
 riuscito. Gli snapshot scritti prima dell'inventario si controllano sul numero
-di note che il manifest ricorda. Dopo ogni backup riuscito restano gli snapshot più recenti indicati da
+di file che il manifest ricorda. Dopo ogni backup riuscito restano gli snapshot più recenti indicati da
 `backup.keep` (10 di serie; 0 li tiene tutti). Un manifest scritto da una
 versione più recente di Fub non si usa e non si riscrive; i campi che questa
 versione non conosce tornano su disco come erano.

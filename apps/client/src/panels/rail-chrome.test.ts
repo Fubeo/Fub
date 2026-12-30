@@ -292,6 +292,97 @@ describe("dopo un gesto la rail torna a seguire le impostazioni della macchina",
     expect(panels()).toEqual(["files", "search"]);
   });
 
+  /// Le scritture restano aperte finché il test non le chiude, in ordine.
+  function held(): Array<{ key: string; done(): void; fail(): void }> {
+    const writes: Array<{ key: string; done(): void; fail(): void }> = [];
+    fake.writeImpl = (key) => new Promise<void>((resolve, reject) => {
+      writes.push({ key, done: resolve, fail: () => reject(new Error("scrittura negata")) });
+    });
+    return writes;
+  }
+  const manage = (label: string): void => {
+    document.querySelector<HTMLButtonElement>(".rail-btn-manage")!.click();
+    fake.menu.find((item) => item.label === label)!.run!();
+  };
+  const hide = (panel: string): void => manage(`Nascondi ${button(panel).getAttribute("aria-label")}`);
+
+  it("due icone nascoste di seguito: il rifiuto della prima non riporta indietro la seconda", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    hide("files");
+    hide("search");
+    writes[0]!.fail();
+    await flush();
+    expect([button("files").hidden, button("search").hidden]).toEqual([true, true]);
+    writes[1]!.done();
+    await flush();
+    // Finite le scritture, le impostazioni della macchina tornano a comandare.
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.hidden", ["search"])]);
+    expect([button("files").hidden, button("search").hidden]).toEqual([false, true]);
+  });
+
+  it("se è la seconda a fallire resta la prima, e la macchina torna a comandare", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    hide("files");
+    hide("search");
+    writes[0]!.done();
+    writes[1]!.fail();
+    await flush();
+    expect([button("files").hidden, button("search").hidden]).toEqual([true, false]);
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.hidden", [])]);
+    expect(button("files").hidden).toBe(false);
+  });
+
+  it("un ordine rifiutato dopo uno più nuovo non lo tocca, e la macchina torna a comandare", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    const down = (id: string) => button(id).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    down("files");
+    down("search");
+    down("files");
+    writes[0]!.fail();
+    writes[1]!.fail();
+    await flush();
+    expect(panels()).toEqual(["search", "files"]);
+    writes[2]!.done();
+    await flush();
+    rail.applyRailMachineSettings([entry("chrome.schema", 1), entry("chrome.rail.order", ["files", "search"])]);
+    expect(panels()).toEqual(["files", "search"]);
+  });
+
+  it("un workspace applicato durante una scrittura rifiutata resta com'è", async () => {
+    const writes = held();
+    const rail = await import("./rail");
+    unmount = rail.mountRail();
+    await flush();
+    hide("files");
+    rail.configureRail({ hiddenPanels: ["search"] });
+    writes[0]!.fail();
+    await flush();
+    expect([button("files").hidden, button("search").hidden]).toEqual([false, true]);
+  });
+
+  it("un'icona nascosta mentre «ripristina» scrive non la cancella", async () => {
+    fake.entries = [entry("chrome.schema", 1), entry("chrome.rail.order", ["search", "files"])];
+    const writes = held();
+    unmount = (await import("./rail")).mountRail();
+    await vi.waitFor(() => expect(panels()).toEqual(["search", "files"]));
+    manage("Ripristina ordine e icone predefiniti");
+    hide("search");
+    for (const write of writes) write.done();
+    await flush();
+    expect(writes.map((write) => write.key)).toEqual(["chrome.rail.order", "chrome.rail.hidden"]);
+    expect(fake.writes[fake.writes.length - 1]).toEqual(["chrome.rail.hidden", ["search"]]);
+    expect(button("search").hidden).toBe(true);
+  });
+
   it("dopo «ripristina» riuscito la rail torna a seguire ordine e icone della macchina", async () => {
     fake.entries = [
       entry("chrome.schema", 1),

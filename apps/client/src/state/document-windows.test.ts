@@ -148,6 +148,13 @@ describe("native document-window close barrier", () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 
+  it("il punto chiesto parte con la finestra", async () => {
+    // Basta la richiesta: rifiutata, non lascia una finestra aperta ai casi dopo.
+    fixture.attach.mockRejectedValueOnce(new DocumentWindowUnsupported("nota.md"));
+    await openCurrentInNewWindow("nota.md", 42);
+    expect(fixture.attach).toHaveBeenCalledWith("nota.md", expect.any(String), expect.any(Function), 42);
+  });
+
   // I byte di un media non hanno un buffer da condividere; una tela o un foglio
   // hanno una superficie che la finestra non sa montare. In tutti e due i casi
   // la shell lo dice, invece di aprire una finestra sbagliata.

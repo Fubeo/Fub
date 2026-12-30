@@ -6,7 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use fub_abi::{GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, PluginError};
+use fub_abi::{
+    GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, GridJournalMatch, PluginError,
+};
 use gridcraft_core::{col_to_letters, letters_to_col, CellRef, RangeRef, Value};
 use gridcraft_engine::{
     cf::CfCache, cmd::data::filter_values, display::cell_text, DocState, Session,
@@ -20,20 +22,26 @@ use super::{bad, text_diff, Instance};
 
 const MAX_FILTER_SCAN_ROWS: u32 = 1_000_000;
 
-/// Il gruppo delle celle vuote nell'elenco dei valori di `filter_values`.
-const BLANKS: &str = "(Blanks)";
+/// Ciò che di una colonna passa un criterio. Le vuote stanno a parte: un testo
+/// «(Blanks)» scritto in una cella è un valore come gli altri.
+#[derive(Default)]
+struct Passing {
+    texts: BTreeSet<String>,
+    blanks: bool,
+}
 
-/// I valori della colonna `col` che passano `criterion`, con [`BLANKS`] per le
-/// vuote. Le righe visibili del foglio non bastano a dirlo, perché le nascondono
-/// anche i filtri delle altre colonne: il motore applica il solo criterio a una
-/// copia della sola colonna, senza formule da ricalcolare.
+/// I valori della colonna `col` che passano `criterion`. Le righe visibili del
+/// foglio non bastano a dirlo, perché le nascondono anche i filtri delle altre
+/// colonne: il motore applica il solo criterio a una copia della sola colonna,
+/// prima di ricalcolare. Le formule ci vanno soltanto quando il foglio le
+/// mostra: il criterio allora guarda il loro testo.
 fn passing_values(
     workbook: &Workbook,
     sheet: &Sheet,
     range: RangeRef,
     col: u32,
     criterion: &FilterCriterion,
-) -> Result<BTreeSet<String>, PluginError> {
+) -> Result<Passing, PluginError> {
     let column = RangeRef::new(
         CellRef::new(range.start.row, col),
         CellRef::new(range.end.row, col),
@@ -44,6 +52,8 @@ fn passing_values(
     alone.rows = sheet.rows.clone();
     alone.cols = sheet.cols.clone();
     alone.show_zeros = sheet.show_zeros;
+    alone.show_formulas = sheet.show_formulas;
+    alone.protection = sheet.protection.clone();
     for row in rows.clone() {
         let at = CellRef::new(row, col);
         let value = sheet.value(at);
@@ -52,6 +62,9 @@ fn passing_values(
         }
         let mut cell = Cell::value(value);
         cell.style = sheet.style_id(at);
+        if sheet.show_formulas {
+            cell.formula = sheet.cell(at).and_then(|cell| cell.formula.clone());
+        }
         alone.set_cell(at, cell);
     }
     alone.autofilter = Some(AutoFilter {
@@ -70,15 +83,15 @@ fn passing_values(
         .execute("data.reapply", json!({}))
         .and_then(|_| session.doc())
         .map_err(|error| bad(format!("{}: {error}", commands::FILTER_STATE)))?;
-    let mut passing = BTreeSet::new();
+    let mut passing = Passing::default();
     if let Some(alone) = filtered.wb.sheet(0) {
         for row in rows.filter(|&row| !alone.is_row_hidden(row)) {
             let at = CellRef::new(row, col);
             let value = sheet.value(at);
             if value.is_empty() || matches!(&value, Value::Text(text) if text.is_empty()) {
-                passing.insert(BLANKS.to_string());
+                passing.blanks = true;
             } else {
-                passing.insert(cell_text(workbook, sheet, at));
+                passing.texts.insert(cell_text(workbook, sheet, at));
             }
         }
     }
@@ -137,7 +150,7 @@ impl Instance {
         Ok(self.readonly_outcome(json!({ "sheets": tabs })))
     }
 
-    /// [`commands::FILTER_STATE`]: stato del filtro automatico del foglio attivo
+    /// [`commands::FILTER_STATE`]: stato del filtro automatico del foglio del comando
     /// (`{ range, active, rows, column? }`). Legge soltanto, senza aprire la facciata.
     fn filter_state(&mut self, command: &GridCommand) -> Result<GridCommandOutcome, PluginError> {
         let params: Json = serde_json::from_str(&command.params)
@@ -153,8 +166,8 @@ impl Instance {
             }
         };
 
+        let sheet_idx = self.command_sheet(command)?;
         let workbook = self.shown();
-        let sheet_idx = workbook.active_sheet;
         let Some(sheet) = workbook.sheet(sheet_idx) else {
             return Ok(self.readonly_outcome(json!({
                 "range": Json::Null,
@@ -212,6 +225,9 @@ impl Instance {
                     af.range
                 )));
             }
+            let written = self.written_column(sheet_idx, af.range, col);
+            let workbook = written.as_ref().unwrap_or(workbook);
+            let sheet = workbook.sheet(sheet_idx).unwrap_or(sheet);
             let header = cell_text(workbook, sheet, CellRef::new(af.range.start.row, col));
             let mut counts: BTreeMap<String, u32> = BTreeMap::new();
             let mut blank_count: u32 = 0;
@@ -237,7 +253,7 @@ impl Instance {
             }
 
             let numeric = non_blank_total > 0 && all_numeric;
-            let engine_vals = filter_values(workbook, sheet_idx, col);
+            let mut engine_vals = filter_values(workbook, sheet_idx, col);
             let off = col.saturating_sub(af.range.start.col);
             let criterion = af.criteria.iter().find(|(o, _)| *o == off).map(|(_, c)| c);
             // Un criterio che non è un elenco di valori (maggiore di, primi
@@ -247,31 +263,27 @@ impl Instance {
                 Some(criterion) => Some(passing_values(workbook, sheet, af.range, col, criterion)?),
             };
             let mut values_json: Vec<Json> = Vec::with_capacity(engine_vals.len());
-            let mut blanks_json: Option<Json> = None;
+            // Il motore mette le vuote in fondo all'elenco, con un nome che anche
+            // un testo può avere: le riconosce il posto, non il nome.
+            let blanks_json = if blank_count > 0 {
+                engine_vals.pop().map(|(_, engine_shown)| {
+                    let is_shown = passing.as_ref().map_or(engine_shown, |it| it.blanks);
+                    json!({ "shown": is_shown, "count": blank_count })
+                })
+            } else {
+                None
+            };
 
             for (text, engine_shown) in engine_vals {
                 let is_shown = passing
                     .as_ref()
-                    .map_or(engine_shown, |passing| passing.contains(&text));
-                if text == BLANKS && blank_count > 0 && !counts.contains_key(BLANKS) {
-                    blanks_json = Some(json!({ "shown": is_shown, "count": blank_count }));
-                } else {
-                    let count = counts.get(&text).copied().unwrap_or(0);
-                    values_json.push(json!({
-                        "text": text,
-                        "shown": is_shown,
-                        "count": count,
-                    }));
-                }
-            }
-
-            if blank_count > 0 && blanks_json.is_none() {
-                let blanks_shown = match (&passing, criterion) {
-                    (Some(passing), _) => passing.contains(BLANKS),
-                    (None, Some(FilterCriterion::Values { blanks, .. })) => *blanks,
-                    _ => true,
-                };
-                blanks_json = Some(json!({ "shown": blanks_shown, "count": blank_count }));
+                    .map_or(engine_shown, |passing| passing.texts.contains(&text));
+                let count = counts.get(&text).copied().unwrap_or(0);
+                values_json.push(json!({
+                    "text": text,
+                    "shown": is_shown,
+                    "count": count,
+                }));
             }
 
             let mut col_obj = json!({
@@ -286,6 +298,40 @@ impl Instance {
         }
 
         Ok(self.readonly_outcome(payload))
+    }
+
+    /// La cartella mostrata con ciò che la modalità a celle ha scritto o
+    /// ricalcolato nella colonna `col` del filtro `range`: lì la cartella tiene
+    /// ancora i valori del file. `None` se in quella colonna non è cambiato
+    /// niente.
+    fn written_column(&self, sheet: usize, range: RangeRef, col: u32) -> Option<Workbook> {
+        if self.commanding {
+            return None;
+        }
+        let written = self
+            .entries
+            .iter()
+            .filter(|(_, entry)| entry.state != GridJournalMatch::Applied)
+            .filter_map(|(key, _)| self.place(key));
+        let cells: BTreeSet<CellRef> = written
+            .chain(self.fresh.keys().copied())
+            .filter(|(index, at)| *index == sheet && at.col == col && range.contains(*at))
+            .map(|(_, at)| at)
+            .collect();
+        if cells.is_empty() {
+            return None;
+        }
+        let mut workbook = self.shown().clone();
+        let model = workbook.sheet_mut(sheet)?;
+        for at in cells {
+            let mut cell = model.cell(at).cloned().unwrap_or_else(|| Cell {
+                style: model.style_id(at),
+                ..Cell::value(Value::Empty)
+            });
+            cell.value = self.shown_value(sheet, at);
+            model.set_cell(at, cell);
+        }
+        Some(workbook)
     }
 
     /// [`commands::COMMENTS`]: tutti i commenti della cartella ordinati per

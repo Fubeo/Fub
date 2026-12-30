@@ -308,6 +308,34 @@ fn gli_stili_di_tabella_della_cartella_si_contano_con_i_loro_formati() {
     assert!(!all_differences(&file, &other).is_empty());
 }
 
+/// Un formato numerico in uno stile di tabella si conta e si riscrive, che il
+/// suo id sia nell'elenco della cartella, solo lì, di serie o di un altro.
+#[test]
+fn uno_stile_di_tabella_tiene_i_suoi_formati_numerici() {
+    let own = |format: &str| {
+        let tail = format!(
+            r#"<dxfs count="1"><dxf><font><b/></font>{format}</dxf></dxfs><tableStyles count="1" defaultTableStyle="Mio" defaultPivotStyle="PivotStyleLight16"><tableStyle name="Mio" pivot="0" count="1"><tableStyleElement type="headerRow" dxfId="0"/></tableStyle></tableStyles>"#
+        );
+        with_table_styles(&tail)
+    };
+    for format in [
+        r#"<numFmt numFmtId="170" formatCode="0.00&quot; kg&quot;"/>"#,
+        r#"<numFmt numFmtId="10" formatCode="0.00%"/>"#,
+        r#"<numFmt numFmtId="10"/>"#,
+    ] {
+        let file = own(format);
+        let before = inventory(&file).unwrap();
+        let after = inventory(&rewritten(&file, |_| {})).unwrap();
+        let lost: Vec<String> = differences(&before, &after, |_| true)
+            .iter()
+            .filter(|difference| difference.after < difference.before)
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(lost, Vec::<String>::new(), "{format}");
+        assert!(!all_differences(&file, &own("")).is_empty(), "{format}");
+    }
+}
+
 #[test]
 fn una_tabella_conta_i_formati_che_nomina_e_non_il_loro_numero() {
     let lost = |file: &[u8], edit: &dyn Fn(&mut gridcraft_model::Workbook)| -> Vec<String> {

@@ -4,8 +4,12 @@ import { markdown } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
+import { emit } from "../../../../state/store";
+import { forwardNotice } from "../../../../state/kernel";
+import { openLifetime } from "../../../../ui/lifetime";
 import { embeddedViewsDiscovered, setEmbeddedViewHost, type EmbeddedViewHost } from "../../../../ui/embedded-views";
-import { DAY_PAGE_VIEW, dayPageOf, type DayPageSource } from "./day-page";
+import { DAY_PAGE_VIEW, dayPageOf, refreshDayPage, type DayPageSource } from "./day-page";
+import { dayPageSource, followDayPage } from "./day-page-watch";
 import { markdownGrammar } from "./grammar";
 import { livePreview } from "./livepreview";
 
@@ -133,6 +137,66 @@ describe("la pagina del giorno", () => {
       expect(host.mount).not.toHaveBeenCalled();
       expect(dayPageOf(view.state)).toBeNull();
     } finally {
+      view.destroy();
+    }
+  });
+
+  it("cartella e formato arrivati dopo, o un nome nuovo: la pagina compare, cambia giorno e se ne va", () => {
+    let current: ReturnType<DayPageSource["current"]> = null;
+    const view = open({ current: () => current });
+    const page = () => view.contentDOM.querySelector(".cm-day-page");
+    try {
+      expect(page()).toBeNull();
+      current = DAILY;
+      refreshDayPage(view);
+      const first = page();
+      expect(first).not.toBeNull();
+      expect(dayPageOf(view.state)).toEqual(DAILY);
+      // La stessa giornaliera: la vista resta quella.
+      current = { ...DAILY };
+      refreshDayPage(view);
+      expect(page()).toBe(first);
+      expect(host.mount).toHaveBeenCalledTimes(1);
+      current = { doc: "Diario/2026-08-20.md", date: "2026-08-20" };
+      refreshDayPage(view);
+      expect(host.mount).toHaveBeenCalledTimes(2);
+      expect(host.mount.mock.calls[1]![3]).toEqual(current);
+      expect(host.unmount).toHaveBeenCalledTimes(1);
+      current = null;
+      refreshDayPage(view);
+      expect(page()).toBeNull();
+      expect(dayPageOf(view.state)).toBeNull();
+      expect(view.state.doc.toString()).toBe(TEXT);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it("segue le impostazioni delle date e il nome della nota, finché l'editor vive", () => {
+    let doc = "Nota.md";
+    let folder = "";
+    const life = openLifetime();
+    const dateOf = (id: string): string | null =>
+      folder !== "" && id.startsWith(folder) ? id.slice(folder.length, -".md".length) : null;
+    const view = open(dayPageSource(() => doc, dateOf));
+    const renamed = (from: string, to: string): void => {
+      doc = to;
+      forwardNotice({ event: { type: "document_renamed", from, to }, origin: { actor: { kind: "user" }, batch: null } });
+    };
+    try {
+      followDayPage((command) => command(view), () => doc, life);
+      renamed("Nota.md", DAILY.doc);
+      expect(dayPageOf(view.state)).toBeNull();
+      folder = "Diario/";
+      emit("dates");
+      expect(dayPageOf(view.state)).toEqual(DAILY);
+      renamed(DAILY.doc, "Nota.md");
+      expect(dayPageOf(view.state)).toBeNull();
+      life.close();
+      renamed("Nota.md", DAILY.doc);
+      expect(dayPageOf(view.state)).toBeNull();
+    } finally {
+      life.close();
       view.destroy();
     }
   });

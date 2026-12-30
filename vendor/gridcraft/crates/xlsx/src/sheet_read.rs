@@ -613,6 +613,10 @@ fn read_formula_text(cx: &mut Ctx<'_>, st: &mut RowState, f: &El, pos: CellRef, 
                 }
             } else {
                 fm.array = Some(range);
+                // Its saved values are its own, as after a calculation.
+                if !range.is_single() && range.width() as u64 * range.height() as u64 <= 1 << 20 {
+                    st.spills.push((pos, range));
+                }
             }
             Some(fm)
         }

@@ -73,6 +73,12 @@ function pulsante(testo: string, nota: string): HTMLButtonElement {
   return bottone;
 }
 
+/// Il suggerimento di un pulsante, che è anche il suo nome per lo screen reader: ciò che fa, o perché è spento.
+function nota(bottone: HTMLButtonElement, testo: string): void {
+  bottone.title = testo;
+  bottone.setAttribute("aria-label", testo);
+}
+
 /// La sezione «Colore» per la scheda Design, da registrare nel Completo aperto: `vita` è quella del
 /// Completo, con cui vivono i pozzi.
 export function sezioneColore(esegui: EseguiColore, vita: Lifetime, stato: LatoAttivo = { lato: "fill" }, visti?: ColoriVisti): Sezione {
@@ -97,11 +103,24 @@ export function sezioneColore(esegui: EseguiColore, vita: Lifetime, stato: LatoA
       p.nomi[lato].textContent = nomeDi(lato);
       p.nomi[lato].classList.toggle("draw-color-active", lato === stato.lato);
     }
-    p.nessuno.title = t("draw.colore.nessuno.nota", { lato: nomeDi(stato.lato) });
-    p.nessuno.setAttribute("aria-label", p.nessuno.title);
-    if (!p.sfumatura.disabled) {
-      p.sfumatura.title = t("draw.colore.sfumatura.nota", { lato: nomeDi(stato.lato) });
-      p.sfumatura.setAttribute("aria-label", p.sfumatura.title);
+  };
+
+  /// La selezione dell'ultimo giro: vuota, e perché la sfumatura non ci va.
+  let vuota = true;
+  let senzaSfumatura: string | null = null;
+
+  /// Spegne i pulsanti che adesso non fanno niente, col perché: vale a ogni giro e quando il lato cambia.
+  const spegni = (p: Parti): void => {
+    const niente = vuota ? t("draw.colore.scegli") : null;
+    const manca = colori[stato.lato] === undefined ? t("draw.colore.manca", { lato: nomeDi(stato.lato) }) : null;
+    for (const [bottone, perche, fa] of [
+      [p.scambia, niente, t("draw.colore.scambia.nota")],
+      [p.nessuno, niente ?? manca, t("draw.colore.nessuno.nota", { lato: nomeDi(stato.lato) })],
+      [p.diSerie, niente, t("draw.colore.diSerie.nota")],
+      [p.sfumatura, senzaSfumatura ?? manca, t("draw.colore.sfumatura.nota", { lato: nomeDi(stato.lato) })],
+    ] as const) {
+      bottone.disabled = perche !== null;
+      nota(bottone, perche ?? fa);
     }
   };
 
@@ -130,6 +149,7 @@ export function sezioneColore(esegui: EseguiColore, vita: Lifetime, stato: LatoA
       vita.listen(uno.button, "click", () => {
         if (stato.lato === lato || parti === null) return;
         stato.lato = lato;
+        spegni(parti);
         segna(parti);
         esegui("paint.toggleActive", { fill: lato === "fill" });
       });
@@ -189,27 +209,19 @@ export function sezioneColore(esegui: EseguiColore, vita: Lifetime, stato: LatoA
         mancanti.push(lato);
       }
     }
-    p.scambia.disabled = spenta;
-    p.nessuno.disabled = spenta;
-    p.diSerie.disabled = spenta;
     // La sfumatura non va sui testi (la scena non la scrive sui caratteri) né sugli oggetti bloccati,
     // né su un lato che la selezione non ha.
     const sfumature = contesto.misure?.sfumature;
-    const perche = spenta
+    vuota = spenta;
+    senzaSfumatura = spenta
       ? t("draw.sfumatura.vuota")
       : sfumature?.soloTesto === true
         ? t("draw.sfumatura.testo")
         : sfumature?.bloccato === true
           ? t("draw.sfumatura.bloccato")
-          : colori[stato.lato] === undefined
-            ? t("draw.colore.manca", { lato: nomeDi(stato.lato) })
-            : null;
-    p.sfumatura.disabled = perche !== null;
+          : null;
+    spegni(p);
     segna(p);
-    if (perche !== null) {
-      p.sfumatura.title = perche;
-      p.sfumatura.setAttribute("aria-label", perche);
-    }
     for (const lato of mancanti) {
       const perche = t(spenta ? "draw.colore.vuota" : "draw.colore.manca", { lato: nomeDi(lato) });
       p.pozzi[lato].button.title = perche;

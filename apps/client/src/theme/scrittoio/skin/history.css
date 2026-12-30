@@ -149,6 +149,10 @@
   word-break: break-word;
 }
 
+.version-preview-page > pre > :is(.dif-add, .dif-del) {
+  display: block;
+}
+
 .version-preview-page .dif-add,
 .version-preview-page .dif-chg,
 .version-preview-page .dif-del {

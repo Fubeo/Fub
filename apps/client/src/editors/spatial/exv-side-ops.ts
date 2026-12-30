@@ -274,7 +274,11 @@ export class ExvSideOps {
     const q = this.sel(m)[0];
     if (!q) return null;
     if (k === "a") return deg(q);
-    if (k === "sw") return num(q["strokeWidth"], 1);
+    if (k === "sw") {
+      // Il primo che ha un tratto: un testo in cima alla scelta non ne ha uno.
+      const line = this.sel(m).find((e) => fitsStyle(e.type, "strokeWidth"));
+      return line ? num(line["strokeWidth"], 1) : null;
+    }
     if (k === "op") return num(q["opacity"], 100);
     if (k === "fs") {
       const text = this.sel(m).flatMap((e) => [e, ...innerOf(m, e)]).find((e) => e.type === "text");

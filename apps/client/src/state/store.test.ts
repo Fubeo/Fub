@@ -224,6 +224,20 @@ describe("durata delle iscrizioni al bus", () => {
     offRemover();
   });
 
+  it("chi si sostituisce non fa partire il nuovo nello stesso giro", () => {
+    const next = vi.fn();
+    let offNext = (): void => {};
+    const off = on("dates", () => {
+      off();
+      offNext = on("dates", next);
+    });
+    emit("dates");
+    expect(next).not.toHaveBeenCalled();
+    emit("dates");
+    expect(next).toHaveBeenCalledTimes(1);
+    offNext();
+  });
+
   it("il disposer impedisce le chiamate future ed è idempotente", () => {
     const listener = vi.fn();
     const dispose = on("documents", listener);

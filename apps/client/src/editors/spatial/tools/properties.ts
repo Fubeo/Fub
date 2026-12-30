@@ -518,8 +518,8 @@ function misureDellaVista(vista: PropertiesView): MisureSelezione {
 }
 
 /// Il riempimento e il contorno come li ha la vista del pannello (K6 T14, giro 1): la sezione Colore
-/// del Completo li legge di qui, senza chiedere il motore.
-function coloriDellaVista(vista: PropertiesView): ColoriSelezione {
+/// del Completo e le sezioni di Risorse li leggono di qui, senza chiedere il motore.
+export function coloriDellaVista(vista: PropertiesView): ColoriSelezione {
   const colore = (id: PaintId): ColoreSelezione | undefined => {
     const campo = vista.fields[id];
     if (campo?.kind !== "paint") return undefined;

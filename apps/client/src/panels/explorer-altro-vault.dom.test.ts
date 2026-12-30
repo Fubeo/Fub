@@ -154,6 +154,21 @@ describe("un gesto finito quando il vault aperto è un altro non ne apre le cart
 describe("le righe del vault di prima non scrivono l'organizzazione di quello nuovo", () => {
   const written = (host: FakeHost, gate: string) => host.calls.filter((call) => call.gate === gate).map((call) => call.args);
 
+  it("il menu di una riga", async () => {
+    await start();
+    const menu = () => document.querySelector(".context-menu");
+    const press = () => row("Benvenuto.md").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    await openAnother(false);
+    press();
+    await quiet();
+    expect(menu()).toBeNull();
+    (await import("../state/store")).emit("documents");
+    await quiet();
+    press();
+    await quiet();
+    expect(menu(), "l'albero è del vault aperto").not.toBeNull();
+  });
+
   it("appuntare", async () => {
     const host = await start();
     const { togglePin } = await import("./explorer-spaces");

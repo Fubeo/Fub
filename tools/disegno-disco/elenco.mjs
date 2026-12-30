@@ -71,6 +71,7 @@ export const PRIMITIVE = [
   { nome: "File::create", percorso: ["File", "create"] },
   { nome: "File::create_new", percorso: ["File", "create_new"] },
   { nome: "OpenOptions", nomi: ["OpenOptions"] },
+  { nome: "DirBuilder", nomi: ["DirBuilder"] },
   { nome: "read_dir", nomi: ["read_dir"], chiamata: true },
   { nome: "canonicalize", nomi: ["canonicalize"], chiamata: true },
   { nome: "std::env::var_os", percorso: ["env", "var_os"] },
@@ -275,7 +276,7 @@ function leggiAttributo(p, da, a) {
   if (nomi[1] === "cfg" && nomi[2] === "(") {
     const manca = (spento) => valutaCfg(corpo, 3, spento).valore === false;
     out.test = manca({ test: true });
-    const spento = manca({ feature: SPENTE });
+    const spento = manca({ test: true, feature: SPENTE });
     for (let k = 0; k < corpo.length; k++) {
       if (corpo[k].v !== "feature" || corpo[k + 1]?.v !== "=") continue;
       const f = corpo[k + 2]?.testo;
@@ -288,8 +289,9 @@ function leggiAttributo(p, da, a) {
 
 /// I nomi che le `use` del file portano dalla libreria standard, col loro
 /// cammino intero: `use std::fs::read as leggi` dà `leggi` → `std::fs::read`.
-/// Un nome importato in una funzione vale per tutto il file: al più un sito in
-/// più da spiegare, mai uno in meno.
+/// Un nome importato in una funzione vale per tutto il file, e uno importato due
+/// volte tiene tutti i suoi cammini: al più un sito in più da spiegare, mai uno
+/// in meno.
 function importazioni(p) {
   const out = new Map();
   const albero = (i, prima) => {
@@ -308,7 +310,10 @@ function importazioni(p) {
       }
       const alias = p[i + 1]?.v === "as" ? p[i + 2]?.v : undefined;
       if (via.at(-1) === "self") via.pop();
-      if (via[0] === "std") out.set(alias ?? via.at(-1), via);
+      if (via[0] === "std") {
+        const nome = alias ?? via.at(-1);
+        out.set(nome, [...(out.get(nome) ?? []), via]);
+      }
       return alias === undefined ? i + 1 : i + 3;
     }
   };
@@ -506,7 +511,11 @@ function primitiva(p, i) {
       if (p[i - 1]?.v === "fn") continue;
       return pr.nome;
     }
-    if (pr.metodi && pr.metodi.includes(x.v) && p[i - 1]?.v === "." && p[i + 1]?.v === "(" && p[i + 2]?.v === ")") return pr.nome;
+    if (pr.metodi && pr.metodi.includes(x.v)) {
+      if (p[i - 1]?.v === "." && p[i + 1]?.v === "(" && p[i + 2]?.v === ")") return pr.nome;
+      // Come funzione: `Path::exists(p)`, `.any(Path::is_dir)`.
+      if (p[i - 1]?.v === "::" && ["Path", "PathBuf"].includes(p[i - 2]?.v)) return pr.nome;
+    }
     if (pr.percorso) {
       const [a, ...resto] = pr.percorso;
       if (x.v !== a) continue;
@@ -543,14 +552,17 @@ function primitiva(p, i) {
 /// La primitiva che un nome importato chiama in `p[i]`: `read(p)` dopo `use
 /// std::fs::read`, `f::write(…)` dopo `use std::fs as f`.
 function primitivaImportata(p, i, importati) {
-  const via = importati.get(p[i].v);
   const prima = p[i - 1]?.v;
-  if (!via || prima === "::" || prima === "." || prima === "fn") return null;
-  const intero = via.flatMap((v, k) => (k === 0 ? [{ t: "i", v }] : [{ t: "p", v: "::" }, { t: "i", v }]));
-  const seguito = [...intero, ...p.slice(i + 1, i + 6)];
-  for (let k = 0; k < intero.length; k += 2) {
-    const prim = primitiva(seguito, k);
-    if (prim) return prim;
+  if (prima === "::" || prima === "." || prima === "fn") return null;
+  for (const via of importati.get(p[i].v) ?? []) {
+    const intero = via.flatMap((v, k) => (k === 0 ? [{ t: "i", v }] : [{ t: "p", v: "::" }, { t: "i", v }]));
+    const seguito = [...intero, ...p.slice(i + 1, i + 10)];
+    // Tutto il cammino, anche i pezzi scritti dopo il nome (`f::File::open`),
+    // salvo quelli che `primitiva` riconosce già al loro posto.
+    for (let k = 0; seguito[k]?.t === "i" && (k === 0 || seguito[k - 1].v === "::"); k += 2) {
+      const prim = primitiva(seguito, k);
+      if (prim) return k >= intero.length && primitiva(p, i + k - intero.length + 1) ? null : prim;
+    }
   }
   return null;
 }

@@ -60,14 +60,19 @@ impl Places {
         (given && kept.now != kept.given).then(|| kept.now.clone())
     }
 
-    /// Prima di un comando di `pane`: il testo dove stanno i posti degli altri.
-    /// Con un riquadro solo non c'è niente da tenere.
-    pub(crate) fn before_command(&mut self, s: &Session, pane: Option<&str>) {
-        self.before = None;
+    /// I posti sono del documento aperto in `s`: quelli di un altro non valgono.
+    fn follow(&mut self, s: &Session) {
         if self.document != Some(s.document_id()) {
             self.document = Some(s.document_id());
             self.kept.clear();
         }
+    }
+
+    /// Prima di un comando di `pane`: il testo dove stanno i posti degli altri.
+    /// Con un riquadro solo non c'è niente da tenere.
+    pub(crate) fn before_command(&mut self, s: &Session, pane: Option<&str>) {
+        self.before = None;
+        self.follow(s);
         let mut stories = BTreeMap::new();
         for kept in self.kept.iter().filter(|kept| Some(&*kept.pane) != pane) {
             for story in [kept.now.anchor.story, kept.now.focus.story] {
@@ -117,7 +122,9 @@ impl Places {
     }
 
     /// Il nome della selezione di testo `sel`, che si sta dando al riquadro
-    /// `pane`: lo stesso, se è quella dell'ultima volta.
+    /// `pane`: lo stesso, se è quella dell'ultima volta e le sue storie sono
+    /// ancora quelle. Un nome può arrivare prima di ogni comando, quando un
+    /// riquadro chiede il cursore di un documento appena aperto.
     pub(crate) fn name(
         &mut self,
         s: &Session,
@@ -125,9 +132,11 @@ impl Places {
         pane: &str,
         sel: &Selection,
     ) -> u64 {
+        self.follow(s);
+        let named = [&sel.anchor, &sel.focus].map(|pos| stories.name(s, pos.story));
         let mut mine = self.kept.iter().filter(|kept| kept.pane == pane);
         if let Some(last) = mine.next_back() {
-            if last.given == *sel && last.now == *sel {
+            if last.given == *sel && last.now == *sel && last.stories == named {
                 return last.id;
             }
         }
@@ -139,14 +148,13 @@ impl Places {
         if self.kept.len() >= MAX_KEPT {
             self.kept.pop_front();
         }
-        let mut named = |pos: &Pos| stories.name(s, pos.story);
         let id = LAST.fetch_add(1, Ordering::Relaxed) + 1;
         self.kept.push_back(Kept {
             id,
             pane: pane.to_owned(),
             given: sel.clone(),
             now: sel.clone(),
-            stories: [named(&sel.anchor), named(&sel.focus)],
+            stories: named,
         });
         id
     }

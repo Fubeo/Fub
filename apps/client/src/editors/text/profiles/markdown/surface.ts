@@ -20,6 +20,7 @@ import { noteFactsActions, noteFactsChanged, noteFactsExtensions, noteFactsLabel
 import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
+import { dayPageSource, followDayPage } from "./day-page-watch";
 import { TYPES_FOLDER_SETTING } from "../../../../state/note-type-commands";
 import { NO_TYPES, parsePropertyTypes, sameTypes, type PropertyTypes } from "./page/properties/kind";
 import { api } from "../../../../host/ipc";
@@ -656,13 +657,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       // La pagina del giorno (E17): in fondo alla giornaliera, se questa nota
       // lo è con la cartella e il formato di adesso.
       ...(opts.completions.dates?.dailyDate ? {
-        dayPage: {
-          current: () => {
-            const doc = docId();
-            const date = opts.completions.dates?.dailyDate?.(doc) ?? null;
-            return date === null ? null : { doc, date };
-          },
-        },
+        dayPage: dayPageSource(docId, (doc) => opts.completions.dates?.dailyDate?.(doc) ?? null),
       } : {}),
       // La pagina del tipo (E5): in fondo alla nota di un tipo, quando il
       // core dice che lo è (`checkTypePage`).
@@ -1184,6 +1179,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   life.add(onEvent("document_renamed", (event) => {
     if (event.to === (docId())) checkTypePage();
   }));
+  followDayPage((command) => engine.runViewCommand(command), docId, life);
   life.add(onEvent("setting_changed", (event) => {
     if (event.key === TYPES_FOLDER_SETTING) checkTypePage();
   }));
@@ -1540,12 +1536,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const linkDialogHere = (): boolean => engine.readState((state) => state.facet(linkDialogOpener) !== null);
   const editorActions: SurfaceEditorActions = {
     has: (id) =>
-      MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id) || id === COMMENT_ACTION || id === BASE_ACTION || id === LINK_EDIT_ACTION ||
+      MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id) || id === COMMENT_ACTION || id === LINK_EDIT_ACTION ||
       id === REMINDER_ACTION || id === DUE_ACTION || id === TABLE_SHEET_ACTION ||
-      (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) ||
-      // La lavagna dal «/» (T47) dove la nota ha le schede vive, che la
-      // mostrano.
-      (id === CANVAS_ACTION && liveCards !== null),
+      // Queste tre creano o cercano file del vault: in una scheda della
+      // lavagna (`hosted`) non ci sono. La lavagna dal «/» (T47) dove la nota
+      // ha le schede vive, che la mostrano.
+      (!hosted && (id === BASE_ACTION || (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) || (id === CANVAS_ACTION && liveCards !== null))),
     editable,
     state(id): EditorActionState {
       if (!editable()) return ACTION_UNAVAILABLE;
@@ -2255,7 +2251,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
           // Come nel prototipo (C13): Scadenza… (il calendario), rientri, tipo.
           ...(writable ? [actionItem(DUE_ACTION, t("editor_menu.task.due"), { icon: "fmt-date" })] : []),
           ...indents,
-          ...listKind,
+          ...(item ? listKind : []), // Non dentro una citazione.
           MENU_RULE,
           ...paste,
           ...footnoteItem,

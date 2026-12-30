@@ -299,6 +299,16 @@ pub(crate) struct DefinitionSite {
     pub(crate) dest: Span,
 }
 
+impl DefinitionSite {
+    fn of(def: &Definition) -> Self {
+        DefinitionSite {
+            label: def.label.clone(),
+            url: def.url.clone(),
+            dest: def.dest,
+        }
+    }
+}
+
 /// Il parse, con le definizioni nell'ordine in cui stanno nella sorgente.
 pub(crate) fn parse_with_definitions(
     source: &str,
@@ -313,7 +323,7 @@ pub(crate) fn parse_with_definitions(
 fn parse_collecting(
     source: &str,
     ctx: &ParseContext,
-    sites: Option<&mut Vec<DefinitionSite>>,
+    mut sites: Option<&mut Vec<DefinitionSite>>,
 ) -> Result<DocumentModel, FormatError> {
     // `offsets` sulla sorgente **intera** — è lì che vivono gli `Span` — e a
     // comrak la vista senza BOM, perché per lui un `U+FEFF` in testa sarebbe
@@ -342,12 +352,8 @@ fn parse_collecting(
     // sourcepos dei paragrafi che restano: il contenuto residuo non comincia
     // più alla riga del primo `[`.
     let defs = recover_definitions(root, source, &offsets, &options);
-    if let Some(sites) = sites {
-        sites.extend(defs.iter().map(|def| DefinitionSite {
-            label: def.label.clone(),
-            url: def.url.clone(),
-            dest: def.dest,
-        }));
+    if let Some(sites) = sites.as_deref_mut() {
+        sites.extend(defs.iter().map(DefinitionSite::of));
     }
 
     let mut acc = Acc::default();
@@ -410,7 +416,8 @@ fn parse_collecting(
     let known: HashSet<usize> = defs.iter().map(|def| def.span.start).collect();
     insert_definitions(defs, &mut body);
     if ctx.enabled(syntax::FOOTNOTES) {
-        let mut others = recover_unreferenced_footnotes(source, frontmatter_end, ctx, &mut body);
+        let mut others =
+            recover_unreferenced_footnotes(source, frontmatter_end, ctx, &mut body, sites);
         others.retain(|def| !known.contains(&def.span.start));
         insert_definitions(others, &mut body);
     }
@@ -443,6 +450,7 @@ fn recover_unreferenced_footnotes(
     frontmatter_end: usize,
     ctx: &ParseContext,
     body: &mut Vec<Block>,
+    sites: Option<&mut Vec<DefinitionSite>>,
 ) -> Vec<Definition> {
     if !source.contains("[^") {
         return Vec::new();
@@ -493,7 +501,9 @@ fn recover_unreferenced_footnotes(
             if let Some((label, rest)) = definition {
                 if !label.is_empty() && !label.contains(['[', ']']) {
                     let start = text_start;
-                    labels.push_str(&format!("[^{label}] "));
+                    // Ognuno nel suo capoverso: due etichette con un accento
+                    // grave o un dollaro farebbero un codice o una formula.
+                    labels.push_str(&format!("[^{label}]\n\n"));
                     let text = rest.trim();
                     let blocks = if text.is_empty() {
                         Vec::new()
@@ -522,7 +532,7 @@ fn recover_unreferenced_footnotes(
     if labels.is_empty() {
         return Vec::new();
     }
-    let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx);
+    let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx, sites);
     for block in &mut body[first..] {
         let Some((whole, content)) = read.remove(&block.span().start) else {
             continue;
@@ -550,6 +560,7 @@ fn footnotes_as_if_cited(
     source: &str,
     labels: &str,
     ctx: &ParseContext,
+    sites: Option<&mut Vec<DefinitionSite>>,
 ) -> (CitedNotes, Vec<Definition>) {
     let cited = format!("{source}\n\n{labels}\n");
     let offsets = Offsets::new(&cited);
@@ -557,36 +568,58 @@ fn footnotes_as_if_cited(
     let options = build_options(ctx);
     let root = comrak::parse_document(&arena, text_policy::strip_bom(&cited), &options);
     code_beats_dollars(&arena, root, &cited, &options);
-    let mut found = HashMap::new();
     if exceeds_max_depth(root) {
-        return (found, Vec::new());
+        return (HashMap::new(), Vec::new());
     }
     escaped_pipes_in_cells(root, &cited, &offsets);
     // Le definizioni di collegamento scritte dentro queste note: chi legge il
     // documento non le vede, perché comrak ha tolto la nota dall'albero.
-    let mut defs = recover_definitions(root, &cited, &offsets, &options);
+    let defs = recover_definitions(root, &cited, &offsets, &options);
+    // Valgono però per tutto il documento: chi riscrive un link le deve trovare.
+    if let Some(sites) = sites {
+        let known: HashSet<usize> = sites.iter().map(|site| site.dest.start).collect();
+        sites.extend(
+            defs.iter()
+                .filter(|def| def.span.end <= source.len() && !known.contains(&def.dest.start))
+                .map(DefinitionSite::of),
+        );
+    }
+    let mut notes: Vec<(Span, Vec<Block>)> = Vec::new();
     for node in root.children() {
         if !matches!(node.data.borrow().value, NodeValue::FootnoteDefinition(_)) {
             continue;
         }
         let mut acc = Acc::default();
         let block = convert_block(node, &cited, &offsets, ctx, &mut acc, 1);
-        if let Some(Block::Custom {
-            mut blocks, span, ..
-        }) = block.filter(|_| !acc.depth_error)
-        {
+        if let Some(Block::Custom { blocks, span, .. }) = block.filter(|_| !acc.depth_error) {
             if span.end <= source.len() {
-                let (own, rest) = defs
-                    .into_iter()
-                    .partition(|def| contains_span(span, def.span));
-                defs = rest;
-                insert_definitions(own, &mut blocks);
-                found.insert(span.start, (span, blocks));
+                notes.push((span, blocks));
             }
         }
     }
-    defs.retain(|def| def.span.end <= source.len());
-    (found, defs)
+    // Le note non si accavallano: quella che può contenere una definizione è
+    // l'ultima che comincia non dopo di lei. Chiederlo a ogni nota costava
+    // note × definizioni.
+    notes.sort_unstable_by_key(|(span, _)| span.start);
+    let mut own: Vec<Vec<Definition>> = notes.iter().map(|_| Vec::new()).collect();
+    let mut others = Vec::new();
+    for def in defs {
+        let after = notes.partition_point(|(span, _)| span.start <= def.span.start);
+        match after.checked_sub(1) {
+            Some(at) if contains_span(notes[at].0, def.span) => own[at].push(def),
+            _ if def.span.end <= source.len() => others.push(def),
+            _ => {}
+        }
+    }
+    let found = notes
+        .into_iter()
+        .zip(own)
+        .map(|((span, mut blocks), own)| {
+            insert_definitions(own, &mut blocks);
+            (span.start, (span, blocks))
+        })
+        .collect();
+    (found, others)
 }
 
 /// Il titolo di un riquadro com'è scritto dopo `[!tipo]`.

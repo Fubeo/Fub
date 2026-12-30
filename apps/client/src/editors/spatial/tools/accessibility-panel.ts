@@ -11,8 +11,7 @@
 //   solo, che si annulla, e il pulsante dice che cosa farà: il colore con il
 //   suo campione e il contrasto che avrà, il corpo in pixel. Mai il solo
 //   colore: la gravità è un'icona e una parola. Due colori che si
-//   distinguono soltanto per la tinta si vedono accanto al testo, e la
-//   correzione dà una campitura a tutte le aree del colore.
+//   distinguono soltanto per la tinta si vedono accanto al testo.
 // - **Il fuoco resta dove si lavora.** Dopo una correzione la riga se ne va,
 //   e il fuoco passa alla riga che prende il suo posto, sullo stesso genere
 //   di pulsante: i problemi si correggono uno dopo l'altro con Invio.
@@ -63,8 +62,7 @@ export interface AccessView {
 export interface AccessPanelOptions {
   /// Sceglie l'oggetto `key` e lo mostra.
   onGo(key: string): void;
-  /// Applica la correzione di `problem`: un colore, un corpo, il titolo, una
-  /// campitura.
+  /// Applica la correzione di `problem`: un colore, un corpo, il titolo.
   onFix(problem: Problem): void;
   /// Scrive la descrizione `text` dell'immagine `key`, già pulita.
   onDescribe(key: string, text: string): void;

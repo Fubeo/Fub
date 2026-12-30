@@ -288,7 +288,7 @@ fn insert_table(s: &mut Session, p: &Json) -> Result<Json> {
             if sh.cells.iter_range(last).any(|(_, x)| x.formula.is_some() || !x.value.is_empty()) {
                 return Err(EngineError::Other("To prevent possible loss of data, cells can't be pushed off the end of the worksheet.".into()));
             }
-            sh.cells.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, 1);
+            sh.shift_rows_in_cols(r.start.col, r.end.col, r.start.row, 1);
             // Like Insert Cells > Shift down: move merges, conditional formats, notes, links and pictures, and re-point every formula
             // reference (on any sheet) at the cells that moved.
             let e = Edit::InsertCells { axis: Axis::Rows, range: RangeRef::new(r.start, CellRef::new(r.start.row, r.end.col)) };

@@ -537,18 +537,26 @@ fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
                 _ => out.lose(APP, name, Why::Value),
             },
             // I filtri di Obsidian sono cartelle o espressioni regolari fra
-            // due `/`: le cartelle diventano esclusioni, le espressioni no.
+            // due `/`: i nomi di cartella diventano esclusioni, i percorsi e
+            // le espressioni no.
             "userIgnoreFilters" => match value.as_array() {
                 Some(filters) => {
                     let mut folders = Vec::new();
-                    let mut regex = false;
+                    let mut lost = false;
                     for filter in filters.iter().filter_map(Value::as_str) {
                         let filter = filter.trim();
                         if filter.len() > 1 && filter.starts_with('/') && filter.ends_with('/') {
-                            regex = true;
+                            lost = true;
                             continue;
                         }
                         let folder = fub_abi::rules::folders::normalized(filter);
+                        // Un'esclusione di Fub è il nome di una cartella, a
+                        // qualunque profondità: un percorso non escluderebbe
+                        // niente.
+                        if folder.contains('/') {
+                            lost = true;
+                            continue;
+                        }
                         if !folder.is_empty() {
                             folders.push(folder.to_owned());
                         }
@@ -561,7 +569,7 @@ fn translate_app(app: &Map<String, Value>, out: &mut Translation) {
                             SettingValue::List(folders),
                         );
                     }
-                    if regex {
+                    if lost {
                         out.lose(APP, name, Why::Value);
                     }
                 }
@@ -908,6 +916,20 @@ mod tests {
                 why: Why::Value
             }]
         );
+    }
+
+    /// `files.excluded-folders` tiene nomi di cartella: un percorso non
+    /// escluderebbe niente, quindi si dice invece di scriverlo.
+    #[test]
+    fn a_filter_with_a_path_is_named_and_the_others_stay() {
+        let app = object(json!({"userIgnoreFilters": ["Archivio/", "Lavoro/Vecchio/"]}));
+        let out = translate(Some(&app), None, None);
+        assert_eq!(
+            written(&out, fub_kernel::ignore::EXCLUDED_FOLDERS),
+            Some(SettingValue::List(vec!["Archivio".into()]))
+        );
+        assert_eq!(out.lost.len(), 1, "{:?}", out.lost);
+        assert_eq!(out.lost[0].from, "app.json:userIgnoreFilters");
     }
 
     #[test]

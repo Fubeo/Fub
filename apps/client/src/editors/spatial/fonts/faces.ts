@@ -244,11 +244,20 @@ export function vaultNames(value: string): string[] {
 /// Le parole che ogni proprietà dei CSS legge a modo suo.
 const CSS_WIDE: ReadonlySet<string> = new Set(["inherit", "initial", "unset", "revert", "revert-layer", "default"]);
 
+/// Le generiche dei CSS che l'export non conosce.
+const OTHER_GENERICS: ReadonlySet<string> = new Set(["system-ui", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded", "math", "emoji", "fangsong"]);
+
+/// Vero se `name` non è una famiglia da dare a una faccia: una generica dei CSS
+/// che l'export non conosce, o una parola che vale per ogni proprietà.
+export function notAFace(name: string): boolean {
+  const word = name.toLowerCase();
+  return OTHER_GENERICS.has(word) || CSS_WIDE.has(word);
+}
+
 /// Una famiglia scritta per i CSS: fra virgolette, se non è una parola sola o
 /// se è una parola dei CSS, che i CSS leggono senza badare alle maiuscole.
 export function cssFamily(name: string): string {
-  const word = name.toLowerCase();
-  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) && !GENERICS.has(word) && !CSS_WIDE.has(word) ? name : `"${name.replace(/["\\]/g, "\\$&")}"`;
+  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) && !GENERICS.has(name.toLowerCase()) && !notAFace(name) ? name : `"${name.replace(/["\\]/g, "\\$&")}"`;
 }
 
 /// La famiglia `name` scritta in un `font-family` che il browser e l'export

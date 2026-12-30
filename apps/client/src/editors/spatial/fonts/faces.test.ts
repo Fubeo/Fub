@@ -78,7 +78,7 @@ describe("i nomi delle famiglie", () => {
   });
 
   it("una famiglia del vault con il nome di una parola dei CSS sta fra virgolette", () => {
-    for (const name of ["serif", "Monospace", "Inherit", "default"]) expect(cssFamily(name)).toBe(`"${name}"`);
+    for (const name of ["serif", "Monospace", "Inherit", "default", "Math", "emoji", "system-ui", "fangsong"]) expect(cssFamily(name)).toBe(`"${name}"`);
     expect(parseFamilies(cssFamily("serif"))).toEqual([{ name: "serif" }]);
   });
 

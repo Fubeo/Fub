@@ -13,7 +13,7 @@ import { themeColors } from "../comandi/palette";
 import type { DialogBuilder, DialogContext } from "./host";
 import { formDialog } from "./form";
 import { choices, type FieldSpec, type Values } from "./fields";
-import { colorField, colorHex, modelColor } from "./colors";
+import { colorField, colorHex, modelColor, sameColor } from "./colors";
 import { t, type DialogKey } from "./strings";
 
 type Json = Record<string, unknown>;
@@ -347,6 +347,21 @@ export function fillOf(values: Values): Json {
 
 // ── La finestra ─────────────────────────────────────────────────────────
 
+/// La linea da cui parte la scheda Bordo: quella dei bordi accesi, se è la
+/// stessa per tutti. Se sono diversi resta senza scelta (stringa vuota), così
+/// ogni linea scelta vale, anche quella sottile; senza bordi accesi è la
+/// sottile automatica, come in Excel.
+function lineValues(borders: Json): Values {
+  const lit = EDGES.map(([, field]) => object(borders[field])).filter((edge) => typeof edge.style === "string" && edge.style !== "None");
+  const [first] = lit;
+  if (!first) return { line: "Thin", lineColor: "Auto" };
+  const color = modelColor(first.color);
+  return {
+    line: lit.every((edge) => edge.style === first.style) ? first.style : "",
+    lineColor: lit.every((edge) => sameColor(modelColor(edge.color), color)) ? color : "",
+  };
+}
+
 /// I valori di partenza di tutte le schede, dallo stile del modello.
 export function styleValues(style: Json): Values {
   const font = object(style.font);
@@ -371,8 +386,7 @@ export function styleValues(style: Json): Values {
     strike: font.strike === true,
     superscript: font.vert === "Superscript",
     subscript: font.vert === "Subscript",
-    line: "Thin",
-    lineColor: "Auto",
+    ...lineValues(borders),
     ...fillValues(object(style.fill)),
     locked: protection.locked !== false,
     hidden: protection.hidden === true,
@@ -428,7 +442,7 @@ export function stylePatch(start: Values, values: Values): Json {
   if (changed("lineColor")) line.color = values.lineColor;
   for (const [key] of EDGES) {
     if (changed(key)) {
-      borders[key] = values[key] === true ? { style: values.line, color: values.lineColor } : { style: "None", color: "Auto" };
+      borders[key] = values[key] === true ? { style: values.line || "Thin", color: modelColor(values.lineColor) } : { style: "None", color: "Auto" };
     } else if (values[key] === true && Object.keys(line).length) {
       borders[key] = { ...line };
     }

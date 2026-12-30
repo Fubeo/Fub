@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandOutcome } from "../host/contract";
+import { fieldsHold } from "../state/open-fields";
 
 const fake = vi.hoisted(() => ({
   invokeCommand: vi.fn<(command: string, args?: Record<string, unknown>, mode?: string) => Promise<CommandOutcome>>(),
@@ -197,13 +198,17 @@ describe("la finestra «Importa note»", () => {
     };
     // Una chiave che il catalogo non conosce mostra il ripiego, non la chiave.
     const unknown = { level: "warning", message: "a third-party note", entry: null, text: { key: "terzi.nota" } };
-    done("1", { Ok: { preview: { mode: "preview", documents: [], log: [warning, unknown] }, losses: [] } });
+    const info = { level: "info", message: "3 names lost their id", entry: null, text: { key: "terzi.id" } };
+    done("1", { Ok: { preview: { mode: "preview", documents: [], log: [warning, info, unknown] }, losses: [] } });
     await settle();
     const losses = [...document.querySelectorAll(".note-import-loss")].map((item) => item.textContent);
     expect(losses).toEqual([
       "Diario.zip:Spese.csv: L'importazione si è fermata a 10000 note: 2 righe di questo database restano soltanto nel suo CSV",
       "a third-party note",
     ]);
+    // Ciò che cambia senza perdersi sta a parte, e non si conta fra le perdite.
+    expect([...document.querySelectorAll(".note-import-info")].map((item) => item.textContent)).toEqual(["3 names lost their id"]);
+    expect([...document.querySelectorAll(".note-import-plan-title")].map((item) => item.textContent)).toContain("Da sapere: 1");
     // Chiude la finestra: la sorgente depositata non resta al test dopo.
     fake.invokeCommand.mockResolvedValue({ notify: null, effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
     form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!.click();
@@ -218,11 +223,12 @@ describe("la finestra «Importa note»", () => {
     await settle();
     done("5", { Ok: manifest });
     await settle();
-    fake.invokeCommand.mockResolvedValue({ notify: null, effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
+    fake.invokeCommand.mockResolvedValue(queued("6"));
     form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!.click();
     await settle();
     const job = fake.invokeCommand.mock.calls[0]![1]!.job;
     expect(fake.invokeCommand.mock.calls[fake.invokeCommand.mock.calls.length - 1]).toEqual(["import.cancel", { job }, "apply"]);
+    expect(nameOf("6")).toBe("Pulizia dell'importazione lasciata a metà di «x.md»");
   });
 
   it("un job che fallisce lascia l'errore nella finestra, e un file troppo grande non parte", async () => {
@@ -476,6 +482,25 @@ describe("la finestra «Importa note»", () => {
     await settle();
     expect(uiHost.notify).toHaveBeenCalledWith("Note importate: 2.", "info");
     expect(form.querySelectorAll(".note-import-doc")).toHaveLength(2);
+  });
+
+  it("annullato l'import, un campo compilato prima non tiene aperta la finestra", async () => {
+    const { form, pending, okCommit } = await stageThreeParts();
+    const folder = form.querySelector<HTMLInputElement>("input[type=text], input:not([type])")!;
+    folder.value = "Archivio";
+    folder.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    expect(fieldsHold()).toBe(true);
+    form.requestSubmit();
+    await settle();
+    const first = pending.shift()!;
+    first.finish(okCommit(first.job));
+    await settle();
+    pending.shift()!.finish({ Err: { kind: "io", message: "disco pieno" } });
+    await settle();
+    [...form.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Annulla l'import")!.click();
+    for (let i = 0; i < 10; i++) await settle();
+    expect(form.querySelector(".note-import-tally")).not.toBeNull();
+    expect(fieldsHold()).toBe(false);
   });
 
   it("chiudere durante l'annullamento non toglie il suo esito", async () => {

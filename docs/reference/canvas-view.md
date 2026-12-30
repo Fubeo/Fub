@@ -427,7 +427,7 @@ col perché. Il punto, e il nome che lo dice:
 
 | Dove si è | Il percorso | Il nome |
 |---|---|---|
-| una cella che si scrive (il contesto della scheda, T42) | `/Conti/voti.xlsx#B3` | «Apri a lato su B3» |
+| una cella che si scrive (il contesto della scheda, T42) | `/Conti/voti.xlsx#'Voti 2025'!B3` | «Apri a lato su B3» |
 | un PDF (la pagina che mostra, `CardView.page`) | `/Libri/manuale.pdf#page=3` | «Apri a lato alla pagina 3» |
 | una scheda di nota con una sezione (il suo `subpath`) | `/Note/Fisica.md#Scopo` | «Apri a lato su «Scopo»» |
 | altrove | il file col `subpath` della scheda | «Apri a lato per questo» |
@@ -435,10 +435,10 @@ col perché. Il punto, e il nome che lo dice:
 Il percorso va a `onOpenPathBeside`, come «Apri a lato» del menu della
 scheda (`openPathBeside` in `state/document-controller-open.ts`): la shell lo
 risolve come un link (`resolvedReference`); `#page=N` di un PDF arriva alla
-pagina, un punto che la risoluzione porta si rivela (`reveal`), e un altro
-frammento apre il file in cima con l'avviso «Questa vista di … non sa portare
-a quel punto.». È il caso della cella: la griglia non riceve un punto da un
-link. Se il riquadro vicino, quello che la divisione metterebbe
+pagina, `#'Foglio'!B3` alla cella (`landOnSheetCell`), un punto che la
+risoluzione porta si rivela (`reveal`), e un altro frammento, come una cella
+senza foglio, apre il file in cima con l'avviso «Questa vista di … non sa
+portare a quel punto.». Se il riquadro vicino, quello che la divisione metterebbe
 a destra, mostra già il file, si torna lì invece di dividere
 (`openDocumentBeside` con `reuse`; un `fub://open` divide sempre). Anche in
 una disposizione annidata: il vicino sta nel ramo dopo quello del riquadro

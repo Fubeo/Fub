@@ -9,7 +9,7 @@ description = "First native FormatProvider: Obsidian-style markdown (comrak). Th
 
 [dependencies]
 comrak = "0.54.0"
-entities = "1.0.1"
+entities = { workspace = true }
 fub-abi = { workspace = true }
 fub-sdk = { workspace = true }
 serde = { workspace = true }

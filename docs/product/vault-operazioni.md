@@ -6,10 +6,13 @@
 
 ## Destinazione delle nuove note
 
-`files.new-note-folder` è un'impostazione del vault. Di serie vale `./`: Ctrl+N
-crea la nota nella cartella della nota aperta, come «Nuova nota qui» nel menu
-della cartella, e nella radice se nessuna nota del vault è aperta. Il valore
-vuoto crea le note sempre nella radice (è il valore che scrive l'import da
+Ctrl+N crea la nota nel primo di questi posti che c'è: la cartella scelta
+nell'esploratore; con il valore `./` di `files.new-note-folder`, la cartella
+della nota aperta; lo spazio attivo; la cartella di `files.new-note-folder`.
+
+`files.new-note-folder` è un'impostazione del vault e di serie vale `./`: se
+nessuna nota del vault è aperta e niente è scelto, la nota nasce nella radice.
+Il valore vuoto vuol dire la radice (è il valore che scrive l'import da
 Obsidian quando Obsidian le metteva lì); un altro nome è una cartella fissa.
 Un nome semplice viene creato nella cartella configurata, mentre un path
 esplicito conserva la propria cartella. Chi aveva scritto un valore lo tiene;
@@ -110,8 +113,8 @@ un nome unico fra i vault noti. Un collegamento non valido, o con una callback,
 arriva con il motivo e non si esegue.
 
 - `open` apre la nota al titolo o al blocco chiesti, nel riquadro col fuoco,
-  in uno nuovo (`split`) o in una finestra (`window`). Una nota che non c'è si
-  dice e non si crea.
+  in uno nuovo (`split`) o in una finestra (`window`), che nasce già su quel
+  punto. Una nota che non c'è si dice e non si crea.
 - `search` apre la ricerca con il testo e i filtri `tag:` e `folder:`.
 - `new`, `daily`, `unique` e `capture` scrivono con `uri.apply`, dopo la prova
   a vuoto (quale nota nascerà, l'inizio di una cattura) e la conferma.
@@ -122,7 +125,8 @@ arriva con il motivo e non si esegue.
 
 Un collegamento per un altro vault noto apre quel vault dopo una conferma, con
 lo stesso flusso del pulsante. Se il vault non si apre, il collegamento si
-ferma. Un vault sconosciuto non si apre mai da un collegamento. Un
+ferma. Più collegamenti arrivati insieme si eseguono in fila, ognuno nel suo
+vault: quale sia aperto si guarda quando tocca a lui. Un vault sconosciuto non si apre mai da un collegamento. Un
 collegamento che scrive e non nomina un vault scrive in quello di chi esegue
 `uri.apply`: nell'app, quello aperto davanti.
 

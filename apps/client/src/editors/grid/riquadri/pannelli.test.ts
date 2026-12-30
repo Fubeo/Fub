@@ -46,6 +46,7 @@ function setup(readOnly = false) {
     readOnly: () => readOnly,
     offers: () => true,
     selectionRefs: () => ({ active: "B4" }),
+    dragging: vi.fn(() => false),
     focus: vi.fn(),
   };
   const side = createGridSidePanels(engine as unknown as GridEngine, "Dati/Conti.xlsx");
@@ -105,6 +106,20 @@ describe("editors/grid/riquadri/pannelli", () => {
     expect(engine.query.mock.calls).toEqual([["fub.cellSide"]]);
     await settle(300);
     expect(engine.query.mock.calls).toEqual([["fub.cellSide"], ["fub.bookFacts"]]);
+  });
+
+  it("durante un trascinamento non legge, e finito legge una volta", async () => {
+    const { engine, side, mount } = setup();
+    mount(GRID_SIDE_CELL).seen.show(true);
+    await settle();
+    engine.query.mockClear();
+    engine.dragging.mockReturnValue(true);
+    side.refresh();
+    await settle(3000);
+    expect(engine.query).not.toHaveBeenCalled();
+    engine.dragging.mockReturnValue(false);
+    await settle(3000);
+    expect(engine.query).toHaveBeenCalledTimes(1);
   });
 
   it("una risposta vecchia non si disegna, e le letture non si accavallano", async () => {

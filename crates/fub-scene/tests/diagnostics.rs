@@ -316,11 +316,20 @@ fn s009_knows_what_paints_nothing_and_what_blends() {
     let yellow = label(r##"fill="#f0e442""##, "Sole");
     let cover = |attributes: &str| {
         let shape = format!(r#"<rect x="0" y="0" width="100" height="100" {attributes}/>"#);
-        let scene = on_paper("#ffffff", &format!("{shape}{yellow}"));
+        // La sfumatura c'è davvero: senza, la forma sarebbe un elemento
+        // estraneo e il suo riempimento non si guarderebbe.
+        let known = r##"<defs><linearGradient id="x"><stop offset="0" stop-color="#000000"/></linearGradient></defs>"##;
+        let paper =
+            r##"<rect id="fub-paper" fub:role="paper" width="100" height="100" fill="#ffffff"/>"##;
+        let scene = load(&titled(&format!(
+            r#"{known}{paper}<g fub:layer="A">{shape}{yellow}</g>"#
+        )));
         let found = details(&scene, Code::S009);
         found.into_iter().map(String::from).collect::<Vec<_>>()
     };
-    // Un colore che non si sa ma trasparente non copre il fondo.
+    // Un colore che non si sa rende ignoto il fondo, ma se è trasparente non
+    // lo copre.
+    assert!(cover(r##"fill="url(#x) none""##).is_empty());
     assert_eq!(cover(r##"fill="url(#x) none" opacity="0""##), ["1.32"]);
     assert_eq!(cover(r##"fill="url(#x) none" fill-opacity="0""##), ["1.32"]);
     // Fuso col fondo, il colore che si vede non è quello scritto.

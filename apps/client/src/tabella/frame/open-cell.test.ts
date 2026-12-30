@@ -104,6 +104,64 @@ describe("un ospite senza `draft`", () => {
   });
 });
 
+describe("la cella aperta da un tasto che scrive il browser", () => {
+  const trusted = (frame: TableFrame, key: string) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    Object.defineProperty(event, "isTrusted", { value: true });
+    frame.focus({ row: 1, column: 0 });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+  };
+  const compose = (field: HTMLInputElement, kind: string) => field.dispatchEvent(new CompositionEvent(kind, { bubbles: true }));
+
+  for (const draft of [true, false]) {
+    it(`un accento annullato non cancella la cella${draft ? "" : ", nemmeno senza `draft`"}`, () => {
+      const { frame, rows, edits, draft: drafts, notices, input } = mount([["A"], ["Ada"]], { draft });
+      trusted(frame, "Dead");
+      const field = input()!;
+      expect(field.value).toBe("");
+      expect(rows[1]![0]).toBe("Ada");
+      compose(field, "compositionstart");
+      typeIn(field, "^", true);
+      typeIn(field, "", true);
+      compose(field, "compositionend");
+      typeIn(field, "");
+      expect(field.value).toBe("");
+      rows[1]![0] = "Ada B.";
+      frame.update();
+      expect(field.value).toBe("");
+      frame.confirm();
+      expect(rows[1]![0]).toBe("Ada B.");
+      expect(frame.element.querySelector('[data-row="1"][data-col="0"]')!.textContent).toBe("Ada B.");
+      expect([drafts.mock.calls.length, edits, notices]).toEqual([0, [], []]);
+    });
+  }
+
+  it("la prima lettera è una battuta sola, e un testo scritto e poi tolto svuota la cella", () => {
+    const { frame, rows, draft, input } = mount([["A"], ["Ada"]], { draft: true });
+    trusted(frame, "a");
+    typeIn(input()!, "a");
+    expect(draft).toHaveBeenCalledTimes(1);
+    expect(rows[1]![0]).toBe("a");
+    typeIn(input()!, "");
+    frame.confirm();
+    expect(rows[1]![0]).toBe("");
+  });
+
+  it("dopo un accento annullato si può comporre e scrivere, al posto del testo di prima", () => {
+    const { frame, rows, input } = mount([["A"], ["Ada"]], { draft: true });
+    trusted(frame, "Dead");
+    const field = input()!;
+    compose(field, "compositionstart");
+    compose(field, "compositionend");
+    compose(field, "compositionstart");
+    typeIn(field, "ê", true);
+    compose(field, "compositionend");
+    expect(rows[1]![0]).toBe("ê");
+    frame.confirm();
+    expect(rows[1]![0]).toBe("ê");
+  });
+});
+
 describe("gli avvisi della cella aperta", () => {
   it("composizione in corso, tre cambi da fuori della cella: un solo `table.cell.outside`", () => {
     const { frame, rows, notices, input } = mount([["A"], ["uno"]], { draft: true });

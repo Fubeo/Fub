@@ -738,12 +738,14 @@ impl Famiglie {
         self: &Arc<Self>,
         famiglia: Famiglia,
     ) -> Result<Option<Arc<Nata>>, ErroreMotore> {
+        // Una preparazione in corso ha già guardato la memoria: ci si unisce,
+        // anche se la casella è già accesa. Senza, il lavoro di prima di uno
+        // spegnimento butterebbe la famiglia appena data.
+        let in_corso = self.raggiungi(famiglia, &mut self.preparazioni());
         if let Some(nata) = self.se_nata(famiglia) {
             nata.usata();
             return Ok(Some(nata));
         }
-        // Una preparazione in corso ha già guardato la memoria: ci si unisce.
-        let in_corso = self.preparazioni().in_corso[famiglia.indice()].is_some();
         if !in_corso && !self.c_e_memoria() {
             return Ok(None);
         }
@@ -757,9 +759,12 @@ impl Famiglie {
         famiglia: Famiglia,
         p: &mut Preparazioni,
     ) -> Option<Result<Preparazione, PluginError>> {
+        // Prima ci si unisce al lavoro in corso: la casella si accende prima
+        // che il lavoro guardi il giro, e chi la trova accesa la vuole tenere.
+        let nasce = self.raggiungi(famiglia, p);
         if self.casella(famiglia).acceso() {
             Some(Ok(Preparazione::Pronta))
-        } else if self.raggiungi(famiglia, p) {
+        } else if nasce {
             Some(Ok(Preparazione::InCorso))
         } else {
             p.fallite[famiglia.indice()]
@@ -809,28 +814,7 @@ impl Famiglie {
             if let Ok(nata) = &presa {
                 let _ = nata.casa.set(Arc::downgrade(&famiglie));
             }
-            let mut preparazioni = famiglie.preparazioni();
-            let giro = famiglie.giro.load(Ordering::SeqCst);
-            let atteso = preparazioni.in_corso[famiglia.indice()] == Some(giro);
-            match presa {
-                Ok(nata) if atteso => {
-                    drop(preparazioni);
-                    famiglie.iscrivi(&nata);
-                }
-                Ok(nata) => {
-                    // Spente mentre nasceva, e nessuno l'ha più chiesta: l'esito
-                    // si butta. «In corso» se ne va sotto lo stesso lucchetto,
-                    // così una richiesta dopo avvia un lavoro suo.
-                    famiglie.dimentica(&nata);
-                    preparazioni.in_corso[famiglia.indice()] = None;
-                    fine.gia_tolta();
-                }
-                Err(errore) if atteso => {
-                    // Il motivo arriva alla richiesta dopo, una volta.
-                    preparazioni.fallite[famiglia.indice()] = Some((giro, errore.to_string()));
-                }
-                Err(_) => {}
-            }
+            fine.con_esito(presa);
         });
         Ok(Preparazione::InCorso)
     }
@@ -894,7 +878,26 @@ struct FineDelLavoro {
 }
 
 impl FineDelLavoro {
-    fn gia_tolta(&mut self) {
+    /// Tiene, butta o segna come fallito l'esito del lavoro. «In corso» se ne
+    /// va sotto lo stesso lucchetto, in ogni caso: una richiesta dopo avvia un
+    /// lavoro suo, o riceve l'errore, invece di unirsi a uno già finito.
+    fn con_esito(&mut self, presa: Result<Arc<Nata>, ErroreMotore>) {
+        let famiglie = &self.famiglie;
+        let mut preparazioni = famiglie.preparazioni();
+        let giro = famiglie.giro.load(Ordering::SeqCst);
+        let atteso = preparazioni.in_corso[self.famiglia.indice()] == Some(giro);
+        match presa {
+            // Il `Budget` prende solo il suo lucchetto, e non richiama qui.
+            Ok(nata) if atteso => famiglie.iscrivi(&nata),
+            // Spente mentre nasceva, e nessuno l'ha più chiesta: si butta.
+            Ok(nata) => famiglie.dimentica(&nata),
+            // Il motivo arriva alla richiesta dopo, una volta.
+            Err(errore) if atteso => {
+                preparazioni.fallite[self.famiglia.indice()] = Some((giro, errore.to_string()));
+            }
+            Err(_) => {}
+        }
+        preparazioni.in_corso[self.famiglia.indice()] = None;
         self.tolta = true;
     }
 }

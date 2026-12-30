@@ -12,6 +12,14 @@
 // Non c'è nessun `import` verso `vitest` qui dentro apposta: questo modulo lo
 // carica anche il browser.
 
+/// Un numero come lo scrive il CSS: «0.» e «1.2.3» non lo sono, e il browser
+/// butta il colore che li usa.
+const NUMBER = "(\\d+(?:\\.\\d+)?|\\.\\d+)";
+const ALPHA = "([\\d.]+%?)";
+/// Le due scritture di un `rgb()`, che non si mescolano.
+const BY_COMMAS = new RegExp(`^rgba?\\(\\s*${NUMBER}\\s*,\\s*${NUMBER}\\s*,\\s*${NUMBER}\\s*(?:,\\s*${ALPHA}\\s*)?\\)$`, "i");
+const BY_SPACES = new RegExp(`^rgba?\\(\\s*${NUMBER}\\s+${NUMBER}\\s+${NUMBER}\\s*(?:/\\s*${ALPHA}\\s*)?\\)$`, "i");
+
 /// I tre canali di un colore.
 ///
 /// Legge `#rgb`, `#rrggbb` e la forma resa da `getComputedStyle`, che è sempre
@@ -36,17 +44,12 @@ export function channels(color: string): [number, number, number] {
 
   // `rgb(17, 20, 24)` e `rgb(17 20 24 / 0.5)`: il separatore è una virgola o
   // uno spazio, e l'alfa — se c'è — è ciò che questo modulo non sa comporre.
-  const rendered = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*([\d.%]+)\s*)?\)$/i.exec(
-    text,
-  );
+  const rendered = BY_COMMAS.exec(text) ?? BY_SPACES.exec(text);
   if (rendered) {
     if (rendered[4] !== undefined && rendered[4] !== "1" && rendered[4] !== "100%") {
       throw new Error(`«${color}» ha un'alfa: componilo su un fondo prima di contarlo`);
     }
     const read = [Number(rendered[1]), Number(rendered[2]), Number(rendered[3])] as [number, number, number];
-    // «1.2.3» non è un numero, e un rapporto fatto con lui non sarebbe sotto
-    // nessuna soglia: passerebbe ogni confronto.
-    if (!read.every(Number.isFinite)) throw new Error(`«${color}» ha un canale che non è un numero`);
     // Il browser ferma a 255 ciò che va oltre.
     return read.map((v) => Math.min(255, v)) as [number, number, number];
   }

@@ -278,21 +278,6 @@ fn line_end(source: &str, start: usize) -> (usize, usize) {
     (end, next)
 }
 
-/// Le righe intere, senza l'ultimo a capo, che `span` tocca.
-fn whole_lines(source: &str, span: &Range<usize>) -> Range<usize> {
-    let bytes = source.as_bytes();
-    let start = span.start.min(bytes.len());
-    let mut last = span.end.clamp(start, bytes.len());
-    if last > start && bytes[last - 1] == b'\n' {
-        last -= 1;
-    }
-    let before = bytes[..start].iter().rposition(|b| *b == b'\n');
-    let after = bytes[last..]
-        .iter()
-        .position(|b| matches!(b, b'\n' | b'\r'));
-    before.map_or(0, |at| at + 1)..after.map_or(bytes.len(), |at| last + at)
-}
-
 /// C'è qualcosa che [`normalize_source`] potrebbe togliere? Si risponde senza
 /// chiedere il modello della nota.
 fn may_normalize(source: &str) -> bool {
@@ -347,8 +332,7 @@ fn normalize_source(source: &str, model: &DocumentModel) -> Option<String> {
         }
         // Un a capo che il parser non rende sta dentro un codice, un tag o un
         // altro pezzo da non toccare; in un titolo conta come uno spazio.
-        // Il parser non sa dire dove finisce un capoverso attaccato a una tabella
-        // con le righe di Windows.
+        // Un tratto senza posto nel sorgente non si tocca.
         let lost = inside.is_empty() && !leaf.inlines.is_empty();
         // La sottolineatura di un titolo sta fuori dal suo testo.
         let underline = leaf.kind == LeafKind::Heading && !inside.starts_with('#');
@@ -417,11 +401,6 @@ fn keeps_its_blanks(line: &str, trimmed: &str) -> bool {
     if tail.next() == Some(']') && tail.nth(1) == Some('[') {
         return true;
     }
-    // Dopo una tabulazione il parser misura male il nome di un'ancora in fondo
-    // alla riga: togliere lo spazio la farebbe sparire o accorciare.
-    if trimmed.contains('\t') && trimmed.contains('^') {
-        return true;
-    }
     // `- ` in mezzo a un paragrafo è testo, `-` lo farebbe un titolo.
     let last = trimmed.rsplit([' ', '\t', '>']).next().unwrap_or(trimmed);
     last.chars().all(|c| "-=|:*_+#~`".contains(c))
@@ -457,20 +436,10 @@ fn convert_legacy_source(source: &str, model: &DocumentModel) -> Option<String> 
     if has_lone_return(source) || layout.labels.iter().any(taken) {
         return None;
     }
-    let mut tabs = Vec::new();
-    let mut at = 0;
-    while at < source.len() {
-        let (end, next) = line_end(source, at);
-        if source[at..end].contains('\t') {
-            tabs.push(at..next);
-        }
-        at = next;
-    }
-    merge(&mut tabs);
     let mut marks: Vec<(usize, &str)> = Vec::new();
     for leaf in &layout.leaves {
         if leaf.kind != LeafKind::Heading {
-            legacy_links(source, leaf, &tabs, &mut marks);
+            legacy_links(source, leaf, &mut marks);
         }
     }
     marks.retain(|(at, mark)| {
@@ -623,45 +592,9 @@ fn is_whole_link(source: &str, span: &Range<usize>, target: &LinkTarget) -> bool
     title.is_empty() || (tail.starts_with(char::is_whitespace) && title.len() > 1 && quoted)
 }
 
-/// Di quanti byte al più si cercano gli estremi di un link dopo una tabulazione.
-const MAX_SHIFT: usize = 32;
-
-/// Dove sta davvero il link che porta a `target` e che il parser ha dato a
-/// `span`. Una tabulazione gli fa dare l'inizio e la fine troppo presto, ognuno
-/// del suo: vale il primo link intero che si trova da lì in avanti.
-fn find_link(source: &str, span: &Range<usize>, target: &LinkTarget) -> Option<Range<usize>> {
-    let bytes = source.as_bytes();
-    let starts = (span.start..bytes.len().min(span.start + MAX_SHIFT + 1))
-        .filter(|at| matches!(bytes[*at], b'[' | b'<' | b'!'))
-        .filter(|at| !bytes[..*at].ends_with(b"\\"));
-    let ends = (span.end..=bytes.len().min(span.end + MAX_SHIFT))
-        .filter(|at| *at > 0 && matches!(bytes[*at - 1], b')' | b'>' | b']'));
-    starts
-        .flat_map(|start| ends.clone().map(move |end| start..end))
-        .filter(|span| span.start < span.end)
-        .find(|span| is_whole_link(source, span, target))
-}
-
-/// Dove mettere i segni nel tratto di testo `leaf`; `tabs` sono le righe con una
-/// tabulazione.
-fn legacy_links(
-    source: &str,
-    leaf: &Leaf<'_>,
-    tabs: &[Range<usize>],
-    marks: &mut Vec<(usize, &'static str)>,
-) {
-    // Dopo una tabulazione il parser dà posizioni spostate, anche al capoverso:
-    // valgono le righe intere, e ogni pezzo va riconosciuto da ciò che c'è
-    // scritto.
-    let tabbed = touches(tabs, leaf.span.start, leaf.span.end);
-    if tabbed && leaf.kind == LeafKind::Cell {
-        return;
-    }
-    let leaf_span = if tabbed {
-        whole_lines(source, &leaf.span)
-    } else {
-        leaf.span.clone()
-    };
+/// Dove mettere i segni nel tratto di testo `leaf`.
+fn legacy_links(source: &str, leaf: &Leaf<'_>, marks: &mut Vec<(usize, &'static str)>) {
+    let leaf_span = leaf.span.clone();
     let Some(text) = source
         .get(leaf_span.clone())
         .filter(|text| has_legacy(text))
@@ -675,27 +608,9 @@ fn legacy_links(
     if read.open > 0 {
         return;
     }
-    // Rimessi a posto i link, il resto si riconosce o non si tocca. Con un
-    // indirizzo dentro un codice un link trovato lì accanto potrebbe essere suo.
-    if tabbed && !read.links.is_empty() {
-        if read.apart.len() > read.links.len() || read.loose.iter().any(|(_, text)| !text) {
-            return;
-        }
-        for (target, span) in &mut read.links {
-            let Some(found) = find_link(source, span, target) else {
-                return;
-            };
-            *span = found;
-        }
-        read.links.sort_by_key(|(_, span)| (span.start, span.end));
-        if read.links.windows(2).any(|two| two[0].1 == two[1].1) {
-            return;
-        }
-        read.apart = read.links.iter().map(|(_, span)| span.clone()).collect();
-    }
     let slice = |span: &Range<usize>| source.get(span.clone()).unwrap_or_default();
-    // Un pezzo può non essere dove il parser dice, dopo una tabulazione o dopo un
-    // link a pagina su più righe: lì non si tocca niente. Meglio un segno in meno
+    // Un pezzo può non essere dove il parser dice, dopo un link a pagina
+    // su più righe: lì non si tocca niente. Meglio un segno in meno
     // che un indirizzo rotto.
     let placed = |span: &Range<usize>| {
         let piece = slice(span);
@@ -712,14 +627,9 @@ fn legacy_links(
     };
     let tag_placed = |span: &Range<usize>| {
         let piece = slice(span);
-        placed(span) && (!tabbed || (piece.starts_with('<') && piece.ends_with('>')))
+        placed(span) && piece.starts_with('<') && piece.ends_with('>')
     };
-    // Formule ed etichette non hanno un testo con cui riconoscerle.
-    let others = read.apart.len() - read.links.len() - read.html.len();
-    if !read.links.iter().all(link_placed)
-        || !read.html.iter().all(tag_placed)
-        || (tabbed && others > 0)
-    {
+    if !read.links.iter().all(link_placed) || !read.html.iter().all(tag_placed) {
         return;
     }
     for (target, span) in &read.links {
@@ -977,9 +887,14 @@ impl CommandProvider for ImportCommands {
                 let mut dups: Vec<DocId> = Vec::new();
                 // Quante si sono guardate davvero: una nota illeggibile no.
                 let mut read = 0;
+                let mut failures: Vec<Failure> = Vec::new();
                 for doc in &docs {
-                    let Ok(source) = host.read_document(doc) else {
-                        continue;
+                    let source = match host.read_document(doc) {
+                        Ok(source) => source,
+                        Err(e) => {
+                            failures.push(Failure::of(doc.clone(), e));
+                            continue;
+                        }
                     };
                     read += 1;
                     let key = source_key(&source).unwrap_or_else(|| doc.to_string());
@@ -990,6 +905,7 @@ impl CommandProvider for ImportCommands {
                     }
                 }
                 let counts = [("count", dups.len()), ("total", read)];
+                let partial = Partial::of(docs.len(), read, failures);
                 if mode.is_dry_run() {
                     let mut plan = CommandPlan {
                         summary: counted(strings::DEDUPE_PLAN, &counts),
@@ -998,12 +914,14 @@ impl CommandProvider for ImportCommands {
                     };
                     plan.docs.sort();
                     plan.docs.dedup();
-                    return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
+                    return Ok(CommandOutcome::done()
+                        .with_effect(CommandEffect::Plan(plan))
+                        .partially(partial));
                 }
-                Ok(CommandOutcome::notify(counted(
-                    strings::DEDUPE_DONE,
-                    &counts,
-                )))
+                Ok(
+                    CommandOutcome::notify(counted(strings::DEDUPE_DONE, &counts))
+                        .partially(partial),
+                )
             }
             other => Err(PluginError::UnknownCommand(other.to_string().into())),
         }

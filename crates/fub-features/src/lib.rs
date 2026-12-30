@@ -113,6 +113,10 @@ mod counted;
 mod formats;
 #[cfg(feature = "formatting")]
 pub mod formatting;
+// Dove stanno i link delle proprietà: li riscrivono la rinomina di una nota e
+// quella di un titolo.
+#[cfg(any(feature = "commands", feature = "outline"))]
+mod frontmatter_links;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod inventory;
@@ -170,8 +174,8 @@ pub use backlinks::{
 };
 #[cfg(feature = "backup")]
 pub use backup::{
-    BackupCommands, BackupView, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW, VAULT_BACKUP,
-    VAULT_BACKUP_RESTORE,
+    BackupCommands, BackupView, BACKUP_ATTACHMENTS_KEY, BACKUP_ID, BACKUP_KEEP_KEY, BACKUP_VIEW,
+    VAULT_BACKUP, VAULT_BACKUP_RESTORE,
 };
 #[cfg(feature = "base")]
 pub use base::{BaseIndex, BASE_ID};

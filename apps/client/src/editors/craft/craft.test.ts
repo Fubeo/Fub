@@ -320,6 +320,20 @@ describe("la scheda di un XMP", () => {
     expect(label.textContent).toBe("Da rivedere");
   });
 
+  it("una parola che non può essere un tag resta testo; la virgola separa, come nell'indice", async () => {
+    const { parent } = await xmp({ rating: null, label: null, flag: null, keywords: ["1990", "R&D", "mare,sole", "New York"] });
+    await until(() => parent.querySelector(".craft-xmp") !== null);
+    expect([...parent.querySelectorAll(".craft-xmp-tags li")].map((li) => li.textContent)).toEqual(["1990", "R&D", "#mare", "#sole", "#New-York"]);
+    expect([...parent.querySelectorAll(".craft-xmp-tag")].map((tag) => tag.textContent)).toEqual(["#mare", "#sole", "#New-York"]);
+  });
+
+  it("un XMP oltre il peso massimo dice il limite, non dati che mancano", async () => {
+    const { parent } = await mount(XMP, { docs: { [XMP]: { missing: "over_limit", limit_bytes: 8 * 1024 * 1024, info: { xmp: null, photo: null, edits: [] } } } });
+    await until(() => parent.querySelector(".craft-empty") !== null);
+    expect(text(parent, ".craft-empty-state")).toBe("Il file pesa più del massimo da leggere per un'anteprima (8\u00a0MiB)");
+    expect(parent.querySelector(".craft-xmp")).toBeNull();
+  });
+
   it("500 parole chiave stanno in una lista che va a capo", async () => {
     const keywords = Array.from({ length: 500 }, (_, i) => `parola ${i}`);
     const { parent } = await xmp({ rating: 1, label: null, flag: null, keywords });

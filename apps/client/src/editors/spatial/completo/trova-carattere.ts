@@ -16,7 +16,7 @@
 
 import { openDialog } from "../../../kit/dialog";
 import { formBody, formError, formNote } from "../../../kit/form";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { t } from "../strings";
 import {
   applicaRisposta,
@@ -184,8 +184,7 @@ export function apriTrovaCarattere(
   porta: PortaTrovaCarattere,
   vita: Lifetime,
 ): void {
-  const own = openLifetime();
-  vita.add(() => own.close());
+  const own = vita.child();
 
   let caratteri: readonly CarattereDelDisegno[] = [];
   let pronta = false;

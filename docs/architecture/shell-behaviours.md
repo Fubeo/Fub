@@ -76,8 +76,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   vault», che salva il sospeso, chiude e riapre il vault nell'host.
 - **«Annulla» accanto a un esito vale per quel gesto.** Manda `vault.undo` con
   `undoes`, i passi di `outcome.undo`: se intanto l'ultima operazione del vault
-  è un'altra, o quella è già stata annullata, l'host rifiuta con `conflict` e
-  non tocca niente (`Host::check_last_operation`). Senza `undoes`, come dalla
+  è un'altra, anche una che stava finendo, o quella è già stata annullata,
+  l'host rifiuta con `conflict` (`Host::invoke_undo_of`). Senza `undoes`, come dalla
   palette e dal tasto, `vault.undo` disfa l'ultima operazione.
 - **Scrittura.** La barra di formato ha tre forme (`editor.toolbar`:
   `compatta`, `completa`, `nascosta`; `chrome.formatbar.visible` spento da
@@ -163,8 +163,9 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
   regex, tolleranza, parola intera) e «Sostituisci nel vault»: prima il piano
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e
-  sensibile alle maiuscole, solo sulle note dei risultati. Una ricerca si
-  salva come segnalibro.
+  sensibile alle maiuscole, solo sulle note dei risultati; il piano nomina
+  quelle che non si leggono. Fermata a metà, dice quali ha già cambiato e si
+  annulla. Una ricerca si salva come segnalibro.
 - **Segnalibri.** Ogni modifica (`editBookmarks` in `state/bookmarks.ts`)
   rilegge l'elenco dal disco, lo ritocca e lo riscrive, una alla volta e per il
   vault in cui è stata chiesta. Un elenco non letto, rotto o di una versione

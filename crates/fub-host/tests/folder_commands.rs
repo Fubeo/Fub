@@ -117,14 +117,25 @@ fn undoing_from_a_notice_never_undoes_a_later_operation() {
     let first = trash("Uno");
     let second = trash("Due");
 
-    let refused = host.check_last_operation(None, &first).unwrap_err();
+    let undo = |steps: &[fub_abi::command::UndoStep]| {
+        host.invoke_undo_of(
+            None,
+            steps,
+            "vault.undo",
+            serde_json::Value::Null,
+            InvokeMode::Apply,
+        )
+    };
+
+    let refused = undo(&first).unwrap_err();
     assert!(
         matches!(&refused, fub_abi::PluginError::Conflict(why) if !why.to_string().contains("vault.undo")),
         "{refused:?}"
     );
-    host.check_last_operation(None, &second).unwrap();
-    run(&host, "vault.undo", serde_json::Value::Null);
+    assert!(!root.join("Due/b.md").exists());
+    undo(&second).unwrap();
     assert!(root.join("Due/b.md").exists());
     // Disfatta l'altra, la prima è di nuovo l'ultima.
-    host.check_last_operation(None, &first).unwrap();
+    undo(&first).unwrap();
+    assert!(root.join("Uno/a.md").exists());
 }

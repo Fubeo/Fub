@@ -18,7 +18,7 @@
 
 import { openDialog } from "../../../kit/dialog";
 import { formBody, formError, formNote } from "../../../kit/form";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { motivoDelRifiuto } from "../motore/rifiuto";
 import { t } from "../strings";
 import { applicaEsito, chiama, chiamaConArgomenti, type DipendenzeComando } from "./esegui";
@@ -162,8 +162,7 @@ export type ParoleDati = (chiave: string, valori?: Readonly<Record<string, strin
 
 /// Apre la finestra. `vita` è quella del Completo: chiuso il disegno, la finestra si chiude da sola.
 export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleDati, vita: Lifetime): void {
-  const own = openLifetime();
-  vita.add(() => own.close());
+  const own = vita.child();
 
   let foglio: Foglio = { serie: [""], categorie: [""], celle: [[""]] };
   let tipo: string | null = null;

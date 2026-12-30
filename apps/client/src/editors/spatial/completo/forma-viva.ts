@@ -15,7 +15,7 @@
 
 import { openDialog } from "../../../kit/dialog";
 import { numberField, type NumberField } from "../../../kit/number-field";
-import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { Lifetime } from "../../../ui/lifetime";
 import { t, type DrawKey } from "../strings";
 import { numeriLeggibili } from "./opzioni";
 
@@ -298,8 +298,7 @@ export interface SceltaAngoli {
 /// La finestra «Angoli…»: tipo e raggio, partendo da quelli comuni agli angoli (arrotondato e 0 se
 /// diversi). `null` se si annulla, o se il disegno (`life`) si chiude prima.
 export function chiediAngoli(angoli: AngoliForma, l: Lunghezza, life: Lifetime): Promise<SceltaAngoli | null> {
-  const vita = openLifetime();
-  life.add(() => vita.close());
+  const vita = life.child();
   const corpo = document.createElement("div");
   corpo.className = "draw-shape-corners-dialog-body";
   let scelto: TipoAngolo = angoli.tipo ?? "round";

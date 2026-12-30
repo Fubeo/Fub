@@ -22,7 +22,7 @@ import { DEFS_ID, newDefsId } from "../scene/ids";
 import { apply, compose, invert, IDENTITY, type Matrix, type Point } from "../scene/matrix";
 import { elementChildren, parseFragment, scopeOf, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../scene/model";
 import { ROOT, type Op } from "../scene/ops";
-import { formatTransform, type Elem } from "../scene/serialize";
+import { elemToOut, formatTransform, type Elem } from "../scene/serialize";
 import { fraction, length, opacity, paint, paintReference, reference, transform as parseTransform, trim, urlIds, type Paint, type Rgb } from "../scene/values";
 import { NS_NONE, NS_SVG, valueOf, type ElementNode, type XmlDocument } from "../scene/xml";
 import type { NewIds } from "./edit";
@@ -340,26 +340,62 @@ export function sameGradient(a: Gradient, b: Gradient, box: Bounds): boolean {
   return true;
 }
 
+/// Di quanto due sfumature possono scostarsi e vedersi uguali: un millesimo
+/// della loro lunghezza.
+const SAME_PLACE = 1e-3;
+
 /// [`sameGradient`] di due lineari con lo stesso modo di continuare. Il posto
 /// lungo una lineare è una funzione affine del punto: due che coincidono agli
 /// angoli coincidono dappertutto, ma solo prima di fermarsi ai capi o di
 /// ripetersi (0%-50% e 0%-100% ripetute hanno gli stessi angoli). Il conto è
-/// quindi sul posto intero; resta uguale anche il riquadro tutto oltre lo
-/// stesso capo, che è di un colore solo.
+/// quindi sul posto intero: una che si ferma ai capi conta dov'è fra loro, e
+/// fuori conta il capo; una che si ripete può stare avanti di periodi interi,
+/// e una che si specchia anche andare al contrario.
 function sameLinear(a: Gradient, b: Gradient, box: Bounds): boolean {
-  const places: (readonly [number, number])[] = [];
-  for (const x of [box.min[0], box.max[0]]) {
-    for (const y of [box.min[1], box.max[1]]) {
-      const s = gradientAt(a, [x, y], box);
-      const t = gradientAt(b, [x, y], box);
-      if (s === null || t === null) {
-        if (s !== t) return false;
-      } else places.push([s, t]);
-    }
+  const [x0, y0] = box.min;
+  const [x1, y1] = box.max;
+  const places: Place[] = [];
+  for (const corner of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as const) {
+    const s = gradientAt(a, corner, box);
+    const t = gradientAt(b, corner, box);
+    if (s === null || t === null) {
+      if (s !== t) return false;
+    } else places.push([s, t]);
   }
-  if (places.every(([s, t]) => s === t || Math.abs(s - t) <= 1e-3 * Math.max(1, Math.abs(s)))) return true;
-  const still = (t: number): boolean => a.spread === "pad" || !Number.isFinite(t);
-  return places.every(([s, t]) => still(s) && still(t) && s >= 1 && t >= 1) || places.every(([s, t]) => still(s) && still(t) && s <= 0 && t <= 0);
+  if (places.length === 0 || places.every(([s, t]) => s === t)) return true;
+  if (a.spread !== "pad") {
+    const period = a.spread === "repeat" ? 1 : 2;
+    const constant = (values: readonly number[]): boolean => {
+      const whole = period * Math.round(values[0]! / period);
+      return values.every((value) => Math.abs(value - whole) <= SAME_PLACE);
+    };
+    return constant(places.map(([s, t]) => s - t)) || (a.spread === "reflect" && constant(places.map(([s, t]) => s + t)));
+  }
+  const near = ([s, t]: Place): boolean => Math.abs(spreadOf(s, "pad") - spreadOf(t, "pad")) <= SAME_PLACE;
+  return places.every(near) && ([0, 1] as const).every((of) => between(places, of).every(near));
+}
+
+/// Il posto di un punto lungo due sfumature.
+type Place = readonly [number, number];
+
+/// La parte del poligono `places` dove il posto lungo la sfumatura `of` sta
+/// fra i suoi capi: i due posti sono affini, e lungo un lato cambiano insieme.
+function between(places: readonly Place[], of: 0 | 1): readonly Place[] {
+  let kept = places;
+  for (const inside of [(p: Place): number => p[of], (p: Place): number => 1 - p[of]]) {
+    const next: Place[] = [];
+    kept.forEach((p, at) => {
+      const q = kept[(at + 1) % kept.length]!;
+      const [d, e] = [inside(p), inside(q)];
+      if (d >= 0) next.push(p);
+      if (d >= 0 !== e >= 0) {
+        const k = d / (d - e);
+        next.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]);
+      }
+    });
+    kept = next;
+  }
+  return kept;
 }
 
 /// Vero se `a` e `b` sono la stessa risorsa a meno degli id, suoi e delle
@@ -458,7 +494,6 @@ export function swatchPaint(swatch: { readonly id: string; readonly color: strin
 /// la porta con sé; le condivise e quelle che non sono di FubDraw restano le
 /// stesse.
 export class ResourceCopies {
-  private readonly resources: Map<string, LeafNode>;
   /// Le risorse copiate: il loro id, e quello della copia.
   private renamed = new Map<string, string>();
   /// Le copie di [`paint`], per chi le riceve.
@@ -475,9 +510,10 @@ export class ResourceCopies {
     /// più di quelle del disegno, che nel frattempo possono essere cambiate
     /// o sparite.
     private readonly kept: ReadonlyMap<string, Elem> = new Map(),
-  ) {
-    this.resources = resourcesOf(model);
-  }
+    /// Le risorse di `model`: chi fa più copie dello stesso disegno le legge
+    /// una volta sola.
+    private readonly resources: ReadonlyMap<string, LeafNode> = resourcesOf(model),
+  ) {}
 
   /// `value`, un `fill` o uno `stroke` di un altro oggetto, per `owner`: una
   /// risorsa privata dell'altro diventa una copia sua, la stessa per tutti i
@@ -582,7 +618,7 @@ export class ResourceCopies {
     const [known, written] = [this.renamed.size, this.adds.length];
     this.renamed.set(id, fresh);
     const copy = this.adopt(fitted(this.withIds(elem, fresh), fit));
-    if (copy === null) {
+    if (copy === null || !this.writable(copy)) {
       // Né lei né ciò che si era già copiato per lei: chi la chiede ancora
       // avrebbe un rimando a una copia che non c'è.
       for (const each of [...this.renamed.keys()].slice(known)) this.renamed.delete(each);
@@ -592,6 +628,18 @@ export class ResourceCopies {
     this.home ??= homeOf(this.model);
     this.adds.push({ op: "add", parent: this.home.parent, pos: { last: true }, elem: copy });
     return true;
+  }
+
+  /// Vero se un'operazione sa scrivere `elem` fra le risorse: non dichiara
+  /// namespace, e un prefisso di un altro programma dichiarato sull'elemento
+  /// da cui si copia lì non vale.
+  private writable(elem: Elem): boolean {
+    try {
+      elemToOut(elem, scopeOf(resourceHome(this.model) ?? this.model.root));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /// `elem` con l'id `id`, e un id nuovo a ogni sua parte che ne ha uno.

@@ -307,15 +307,25 @@ enum State {
     Unless,
 }
 
-/// Il documento pulito.
-fn clean_document(doc: &Document<'_>, whole: bool) -> String {
-    let mut state = judge(doc, whole);
-    let needed = sweep(doc, &state);
-    let is_gone = |state: &[State], node: NodeId| match state[node] {
+/// Vero se `node` se ne va: `needed` sono i nodi «se ne va se» che restano.
+fn is_gone(state: &[State], needed: &[bool], node: NodeId) -> bool {
+    match state[node] {
         State::Kept => false,
         State::Removed => true,
         State::Unless => !needed[node],
-    };
+    }
+}
+
+/// Il documento pulito.
+fn clean_document(doc: &Document<'_>, whole: bool) -> String {
+    let mut state = judge(doc, whole, false);
+    let mut needed = sweep(doc, &state);
+    // Un foglio di stile o un'animazione che se ne va non riaccende niente:
+    // conta solo ciò che resta nel file, e ripulirlo non lo cambia più.
+    if hiding_is_final(doc, &|node| is_gone(&state, &needed, node)) {
+        state = judge(doc, whole, true);
+        needed = sweep(doc, &state);
+    }
     // Un `defs` rimasto vuoto: i figli vengono dopo il padre nell'arena,
     // quindi all'indietro un `defs` dentro un altro si giudica prima.
     for node in (0..doc.nodes.len()).rev() {
@@ -323,16 +333,16 @@ fn clean_document(doc: &Document<'_>, whole: bool) -> String {
             continue;
         };
         if element.is_svg("defs")
-            && !is_gone(&state, node)
+            && !is_gone(&state, &needed, node)
             && element.children.iter().all(|&child| {
-                is_gone(&state, child)
+                is_gone(&state, &needed, child)
                     || matches!(doc.nodes[child].kind, Kind::Text { blank: true, .. })
             })
         {
             state[node] = State::Removed;
         }
     }
-    let gone = |node: NodeId| is_gone(&state, node);
+    let gone = |node: NodeId| is_gone(&state, &needed, node);
 
     // Che cosa usano gli elementi che restano: i prefissi dei loro nomi, e gli
     // id a cui rimanda un `use`, che si disegnano dove lo dice lui.
@@ -441,8 +451,9 @@ fn active_element(element: &Element<'_>) -> bool {
     is_script(element) || (element.ns == NS_XHTML && EMBEDDERS.contains(&element.local))
 }
 
-/// Lo stato di ogni nodo, prima di contare i riferimenti.
-fn judge(doc: &Document<'_>, whole: bool) -> Vec<State> {
+/// Lo stato di ogni nodo, prima di contare i riferimenti. Gli elementi
+/// nascosti possono andarsene se `may_hide`.
+fn judge(doc: &Document<'_>, whole: bool, may_hide: bool) -> Vec<State> {
     let boards: HashSet<NodeId> = if whole {
         HashSet::new()
     } else {
@@ -451,7 +462,6 @@ fn judge(doc: &Document<'_>, whole: bool) -> Vec<State> {
             .map(|(node, _)| node)
             .collect()
     };
-    let may_hide = hiding_is_final(doc);
     let mut state = vec![State::Kept; doc.nodes.len()];
     // L'elemento, se sta in un `foreignObject` e se sta in una `defs`.
     let mut stack = vec![(doc.root, false, false)];
@@ -494,17 +504,16 @@ fn judge(doc: &Document<'_>, whole: bool) -> Vec<State> {
 
 /// Vero se un elemento nascosto resta nascosto: nessun foglio di stile, anche
 /// quello di un `foreignObject`, può cambiarne il `display`, e nessuna
-/// animazione lo cambia. Gli script e i gestori `on*`
-/// non contano: se ne vanno tutti.
-fn hiding_is_final(doc: &Document<'_>) -> bool {
-    doc.nodes.iter().all(|node| {
-        let Kind::Element(element) = &node.kind else {
-            return true;
-        };
+/// animazione lo cambia. Ciò che se ne va, `gone`, non conta, e così gli
+/// script e i gestori `on*`.
+fn hiding_is_final(doc: &Document<'_>, gone: &dyn Fn(NodeId) -> bool) -> bool {
+    let mut is_final = true;
+    walk_alive(doc, gone, |node| {
+        let element = doc.element(node).expect("si visitano elementi");
         if element.ns != NS_SVG && element.ns != NS_XHTML {
-            return true;
+            return;
         }
-        match element.local {
+        is_final &= match element.local {
             "set" | "animate" if element.ns == NS_SVG => {
                 element.value(NS_NONE, "attributeName") != Some("display")
             }
@@ -516,8 +525,9 @@ fn hiding_is_final(doc: &Document<'_>) -> bool {
                     _ => false,
                 }),
             _ => true,
-        }
-    })
+        };
+    });
+    is_final
 }
 
 /// Vero se il foglio di stile `css` può cambiare un `display`: lo nomina,
@@ -590,11 +600,7 @@ fn sweep(doc: &Document<'_>, state: &[State]) -> Vec<bool> {
     let mut needed = vec![false; doc.nodes.len()];
     let mut seen = HashSet::new();
     let mut queue = Vec::new();
-    let skip = |needed: &[bool], node: NodeId| match state[node] {
-        State::Kept => false,
-        State::Removed => true,
-        State::Unless => !needed[node],
-    };
+    let skip = |needed: &[bool], node: NodeId| is_gone(state, needed, node);
     let collect =
         |from: NodeId, needed: &[bool], seen: &mut HashSet<String>, queue: &mut Vec<String>| {
             let mut stack = vec![from];
@@ -1218,6 +1224,27 @@ mod tests {
         assert!(used.contains("id=\"a\""), "{used}");
         let reset = "<g display=\"none\" style=\"all: initial\"><text>ciao</text></g>";
         assert!(cleaned(&svg(reset)).contains("ciao"));
+    }
+
+    /// Un foglio di stile o un'animazione che non arriva nel file pulito non
+    /// tiene ciò che è nascosto: ripulirlo un'altra volta non lo cambia.
+    #[test]
+    fn what_goes_away_does_not_keep_hidden_things() {
+        let hidden = "<g display=\"none\"><text>ciao</text></g>";
+        for gone in [
+            "<style xmlns=\"http://www.w3.org/1999/xhtml\">g{display:inline}</style>",
+            "<metadata><style>g{display:inline}</style></metadata>",
+            "<defs><g><animate attributeName=\"display\" to=\"inline\"/></g></defs>",
+        ] {
+            let out = cleaned(&svg(&format!("{gone}{hidden}")));
+            assert!(!out.contains("ciao"), "{gone}: {out}");
+        }
+        // Un'animazione che resta, perché qualcosa la usa, può riaccenderlo.
+        let used = concat!(
+            "<defs><g id=\"a\"><set attributeName=\"display\" to=\"inline\"/></g></defs>",
+            "<use href=\"#a\"/>",
+        );
+        assert!(cleaned(&svg(&format!("{used}{hidden}"))).contains("ciao"));
     }
 
     #[test]

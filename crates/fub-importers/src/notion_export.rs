@@ -160,6 +160,9 @@ pub(crate) struct Layout {
     dirs: HashMap<String, String>,
     /// I database, per voce del CSV che porta le righe.
     databases: BTreeMap<String, Database>,
+    /// I CSV con la sola vista di un database che ha anche `_all.csv`: restano
+    /// file, le righe le porta l'altro.
+    views: HashSet<String>,
     /// Le pagine che sono la riga di un database: voce → (CSV, riga).
     rows: HashMap<String, (String, usize)>,
     /// Quante voci hanno perso l'id nel nome.
@@ -188,12 +191,18 @@ pub(crate) struct DatabaseEntry {
 
 impl Layout {
     /// Un export di Notion si riconosce dai nomi: almeno una pagina `.md` o un
-    /// database `.csv` col suo id in fondo. `names` sono le voci file, già
+    /// database `.csv` col suo id in fondo, oppure la cartella `Export-<uuid>`
+    /// sopra a tutto: la seconda parte di un export diviso può avere soltanto
+    /// immagini. `names` sono le voci file, già
     /// passate dai controlli di sicurezza dell'archivio.
     pub(crate) fn detect(names: &[&str]) -> Option<Layout> {
         let notion = names.iter().any(|name| {
             let parts = split_name(last(name), true);
-            !parts.id.is_empty() && (has_extension(name, "md") || has_extension(name, "csv"))
+            let page = has_extension(name, "md") || has_extension(name, "csv");
+            (!parts.id.is_empty() && page)
+                || name
+                    .split_once('/')
+                    .is_some_and(|(top, _)| is_export_root(top))
         });
         notion.then(|| Layout::plan(names))
     }
@@ -307,6 +316,7 @@ impl Layout {
         // stesso nome senza estensione). Con `_all.csv` accanto, le righe
         // vengono da quello: è il CSV con tutte le voci, non solo la vista.
         let mut databases = BTreeMap::new();
+        let mut views = HashSet::new();
         let mut by_folder: BTreeMap<String, String> = BTreeMap::new();
         for name in names {
             let parts = split_name(last(name), true);
@@ -317,8 +327,12 @@ impl Layout {
             match by_folder.get(&folder) {
                 Some(existing) if !parts.tail.is_empty() => {
                     databases.remove(existing);
+                    views.insert(existing.clone());
                 }
-                Some(_) => continue,
+                Some(_) => {
+                    views.insert(name.to_string());
+                    continue;
+                }
                 None => {}
             }
             by_folder.insert(folder.clone(), name.to_string());
@@ -348,6 +362,7 @@ impl Layout {
             files,
             dirs,
             databases,
+            views,
             rows: HashMap::new(),
             renamed,
         }
@@ -462,8 +477,9 @@ impl Layout {
         self.renamed
     }
 
+    /// Il CSV di un database, con tutte le voci o con la sola vista.
     pub(crate) fn is_database(&self, name: &str) -> bool {
-        self.databases.contains_key(name)
+        self.databases.contains_key(name) || self.views.contains(name)
     }
 
     /// Il CSV di un database: le note delle righe senza pagina e il rapporto.

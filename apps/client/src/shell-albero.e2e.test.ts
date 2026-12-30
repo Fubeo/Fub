@@ -224,7 +224,7 @@ describe("navigazione accessibile dell'esploratore", () => {
 
   it("una cartella del percorso nella testata si apre nell'esplora; il nome resta il titolo", async () => {
     // Il nome scelto dalla persona per il vault apre il percorso.
-    box.known = [{ root: "/vault", name: "Appunti", icon: null, favorite: false, last_opened: 0, keys_seen: {} }];
+    box.known = [{ root: "/vault", name: "Appunti", icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} }];
     await start(VAULT);
     const noteItem = () =>
       document.querySelector<HTMLElement>('#file-list li[data-path="note/Riunione.md"]');

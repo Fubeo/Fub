@@ -78,3 +78,82 @@ fn a_deletion_in_a_refused_commit_is_tried_again() {
     idx.flush(&mut host).expect("giro dopo");
     assert_eq!(found(&idx, "volpe"), ["due.md"]);
 }
+
+/// Toglie o ridà ogni permesso alla cartella dell'indice: così neanche il
+/// writer riparte. Da root risponde `false`, come [`lock`].
+fn shut(path: &Utf8Path, shut: bool) -> bool {
+    let mode = if shut { 0o000 } else { 0o700 };
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("permessi");
+    !shut || std::fs::read_dir(path).is_err()
+}
+
+/// Un indice con `uno.md` («la volpe») e `due.md`, a cui la cartella si è
+/// chiusa mentre `uno.md` si cancellava, e il writer non è ripartito.
+fn broken_while_deleting(path: &Utf8Path) -> Option<(SearchIndex, MemoryHost)> {
+    let (mut idx, mut host) = fresh(path);
+    idx.on_documents_indexed(&[doc("uno.md", "la volpe"), doc("due.md", "il cane")]);
+    idx.reconcile(&[DocId::new("uno.md"), DocId::new("due.md")]);
+    idx.flush(&mut host).expect("primo giro");
+    if !shut(path, true) {
+        return None;
+    }
+    idx.on_documents_removed(&[DocId::new("uno.md")]);
+    assert!(idx.flush(&mut host).is_err(), "il rifiuto si dice");
+    assert!(idx.writer.lock().unwrap().is_none(), "il writer è rotto");
+    Some((idx, host))
+}
+
+#[test]
+fn a_broken_writer_reopens_when_the_folder_comes_back() {
+    let (_guard, path) = tmp();
+    let Some((mut idx, mut host)) = broken_while_deleting(&path) else {
+        return;
+    };
+    assert!(idx.flush(&mut host).is_err(), "finché è rotto lo si ridice");
+    shut(&path, false);
+
+    assert!(idx
+        .on_documents_indexed(&[doc("tre.md", "il gatto")])
+        .is_empty());
+    idx.flush(&mut host).expect("giro dopo");
+    assert!(found(&idx, "volpe").is_empty());
+    assert_eq!(found(&idx, "gatto"), ["tre.md"]);
+}
+
+#[test]
+fn what_a_broken_writer_could_not_take_waits_for_the_next_one() {
+    let (_guard, path) = tmp();
+    let Some((mut idx, mut host)) = broken_while_deleting(&path) else {
+        return;
+    };
+    // Una modifica e due cancellazioni mentre il writer è rotto: si dicono.
+    assert_eq!(
+        idx.on_documents_indexed(&[doc("due.md", "il lupo")]).len(),
+        1
+    );
+    assert_eq!(idx.on_documents_removed(&[DocId::new("due.md")]).len(), 1);
+    assert_eq!(idx.on_documents_removed(&[DocId::new("mai.md")]).len(), 0);
+    shut(&path, false);
+
+    idx.flush(&mut host).expect("giro dopo");
+    assert!(found(&idx, "volpe").is_empty());
+    assert!(found(&idx, "cane").is_empty());
+}
+
+#[test]
+fn closing_with_a_broken_writer_leaves_no_ghost_after_reopening() {
+    let (_guard, path) = tmp();
+    let Some((mut idx, mut host)) = broken_while_deleting(&path) else {
+        return;
+    };
+    assert!(idx.close(&mut host).is_err(), "la chiusura non finge");
+    shut(&path, false);
+    drop(idx);
+
+    let mut idx = SearchIndex::open_dir(&path).expect("riapertura");
+    idx.activate(&mut host).expect("manifest");
+    idx.reconcile(&[DocId::new("due.md")]);
+    idx.flush(&mut host).expect("primo giro dopo");
+    assert!(found(&idx, "volpe").is_empty());
+    assert_eq!(found(&idx, "cane"), ["due.md"]);
+}

@@ -175,3 +175,61 @@ fn comments_leave_the_file_or_become_notes_at_the_bottom() {
     );
     assert!(!html.contains("<template"), "{html}");
 }
+
+/// Il file di una nota sola torna in memoria, entro il tetto dell'host: ciò che
+/// non vi sta resta il suo nome, e la nota esce lo stesso.
+#[test]
+fn images_beyond_the_room_of_the_host_stay_out_and_the_note_still_leaves() {
+    let big = vec![7u8; 13 * 1024 * 1024];
+    let report = export(
+        &[
+            (
+                "Foto.md",
+                b"# Foto\n\n![](uno.png)\n\n![](due.png)\n\nFine.\n",
+            ),
+            ("uno.png", &big),
+            ("due.png", &big),
+        ],
+        "Foto.md",
+    );
+    let html = page(&report);
+    assert_eq!(html.matches("src=\"data:image/png").count(), 1);
+    assert!(html.contains("Fine."));
+    let said: Vec<_> = report
+        .log
+        .iter()
+        .filter(|note| note.message.contains("over the image limit"))
+        .collect();
+    assert_eq!(said.len(), 1, "una sola non vi sta: {:?}", report.log);
+    assert!(said[0].message.contains("due.png"), "{said:?}");
+}
+
+/// Con i commenti, entrano anche quelli di una nota incorporata intera; di un
+/// brano incorporato il rapporto dice che non ci sono.
+#[test]
+fn comments_of_an_embedded_note_follow_the_choice() {
+    let files: &[(&str, &[u8])] = &[
+        ("Madre.md", b"# Madre\n\n![[Figlia]]\n"),
+        ("Brano.md", b"# Brano\n\n![[Figlia#Parte]]\n"),
+        (
+            "Figlia.md",
+            b"# Figlia\n\n## Parte\n\nUn {==passo==}{>>da rivedere<<} qui.\n",
+        ),
+    ];
+    let with = serde_json::json!({"comments": true});
+    let whole = export_with(files, "Madre.md", with.clone());
+    assert!(page(&whole).contains("da rivedere"), "{}", page(&whole));
+    assert!(!page(&export(files, "Madre.md")).contains("da rivedere"));
+
+    let clipped = export_with(files, "Brano.md", with);
+    assert!(page(&clipped).contains("passo"));
+    assert!(
+        clipped
+            .log
+            .iter()
+            .any(|note| note.message.contains("Figlia") && note.message.contains("comments")),
+        "{:?}",
+        clipped.log
+    );
+    assert!(export(files, "Brano.md").log.is_empty());
+}

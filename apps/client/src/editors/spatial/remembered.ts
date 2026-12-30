@@ -37,12 +37,16 @@ export function remembered<T, C>(
   let known = false;
   let early: C[] = [];
 
-  const settle = (value: unknown): void => {
+  /// Porta ciò che è salvato in `last`. Vero se sopra ci sono scelte fatte prima
+  /// della lettura, che nel file non sono ancora.
+  const settle = (value: unknown): boolean => {
     const base = parts.clean(value);
     const yields = parts.whole === true && value !== null && value !== undefined;
     last = yields ? base : early.reduce(parts.apply, base);
+    const unsaved = !yields && early.length > 0;
     early = [];
     known = true;
+    return unsaved;
   };
 
   return {
@@ -53,8 +57,12 @@ export function remembered<T, C>(
       try {
         const value = await api.viewState<unknown>(key);
         // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
-        if (ticket === saves) settle(value);
-        else await saving;
+        if (ticket !== saves) await saving;
+        else if (settle(value)) {
+          // La scrittura di quelle scelte non era riuscita: si rifà adesso.
+          saving = saving.then(() => api.setViewState(key, last)).catch(() => undefined);
+          await saving;
+        }
       } catch {
         // Lo stato di vista che non si legge lascia l'ultimo valore.
       }

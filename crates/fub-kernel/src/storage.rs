@@ -101,11 +101,12 @@ pub use fs_storage::{
     CHANGE_STAMP_GRAIN,
 };
 use fs_storage::{
-    change_stamp_of_file, lock_path, stat_of, stat_with, tmp_path, witness_of_file, TMP_SEQ,
+    change_stamp_of_file, create_temporary_at, lock_path, stat_of, stat_with, tmp_path,
+    witness_of_file, TMP_SEQ,
 };
 pub(crate) use fs_storage::{
-    folder_refuses, is_write_lock, is_write_temporary, refuse_read_only, temp_name, ReadOnlyFile,
-    ReadOnlyFolder, WriteBits, TEMP_FILE_EXPIRY_MS,
+    create_temporary, folder_refuses, is_write_lock, is_write_temporary, refuse_read_only,
+    temp_name, ReadOnlyFile, ReadOnlyFolder, WriteBits, TEMP_FILE_EXPIRY_MS,
 };
 #[cfg(windows)]
 pub(crate) use fs_storage::{windows_change_stamp, windows_identity};

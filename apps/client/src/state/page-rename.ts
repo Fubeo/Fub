@@ -125,7 +125,7 @@ export interface RenamedPage {
 /// dice perché no.
 export async function renamePage(doc: string, name: string): Promise<string | RenamedPage | null> {
   const typed = name.trim();
-  if (typed === "" || typed === pageName(doc)) return null;
+  if (typed === "" || typed === pageName(doc).trim()) return null;
   const target = pageRenameTarget(doc, typed);
   if (target.to === target.from) return null;
   const fault = nameFault(target.to, "new");

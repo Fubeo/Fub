@@ -261,6 +261,10 @@ export const CANVAS_COMMANDS: readonly CanvasCommandSpec[] = [
   // «Il dito scrive» (T64): l'interruttore in fondo alla colonna, anche da
   // Ctrl+/. È di questo computer, e vale anche in sola lettura.
   { id: "canvas.finger_writes", label: "canvas.finger", group: "tools", keys: [], context: "always" },
+  // «Righello» (T87), l'altro interruttore in fondo alla colonna.
+  { id: "canvas.ruler", label: "canvas.ruler", group: "tools", keys: [], context: "always" },
+  // «Cerca nella lavagna» (T60): il suo tasto, Ctrl+F, è dello Scrittoio.
+  { id: "canvas.find", label: "canvas.find", group: "view", keys: [], context: "always" },
   // La riga delle opzioni (T50): i menu che apre e le punte di Collega.
   { id: "canvas.pen_menu", label: "canvas.options.pen_menu", group: "tools", keys: [], context: "always" },
   { id: "canvas.color_menu", label: "canvas.options.color_menu", group: "color", keys: [], context: "selection" },

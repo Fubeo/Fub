@@ -241,17 +241,16 @@ export type EditingIntent =
 
 /// Dentro la cella aperta Alt+Invio fa come Invio (conferma e scende): il
 /// campo è di una riga sola, e l'a capo in una cella resta del testo
-/// Markdown (`<br>`).
+/// Markdown (`<br>`). Ogni altro tasto con Ctrl, Cmd o Alt resta del campo o
+/// del sistema: Ctrl+freccia va di parola in parola, Alt+Tab cambia finestra.
 export function editingIntent(event: KeyLike, mode: "replace" | "edit"): EditingIntent | null {
   const mod = event.ctrlKey || event.metaKey;
   const key = namedKey(event);
   const lower = key.toLowerCase();
   if (todayKey(event)) return { kind: "today" };
-  if (mod && !event.shiftKey && (lower === "b" || lower === "i")) return { kind: "format", which: lower === "b" ? "bold" : "italic" };
+  if (mod && !event.altKey && !event.shiftKey && (lower === "b" || lower === "i")) return { kind: "format", which: lower === "b" ? "bold" : "italic" };
   if (mod && event.shiftKey && !event.altKey && lower === "x") return { kind: "format", which: "strike" };
-  // Alt con una freccia resta del campo, come ogni tasto che la cella non
-  // usa: non conferma, non esce e non sposta righe o colonne.
-  if (event.altKey && key.startsWith("Arrow")) return null;
+  if ((mod || event.altKey) && key !== "Enter") return null;
   switch (key) {
     case "Enter": return { kind: "commit", rows: event.shiftKey ? -1 : 1, columns: 0 };
     case "Tab": return { kind: "commit-tab", step: event.shiftKey ? -1 : 1 };

@@ -8,18 +8,15 @@
 //   ramo di «raccogli» e di «applica» (`pickUp` e `apply`): un bool vale per tutto il
 //   ramo che nomina (`appearance.fill` sono colore, opacità e sovrastampa del riempimento).
 //
-// Le regole sono pure (`campioneDi`, `copiaDi`, i comandi): la fila le usa, e i test le
-// provano senza il DOM. Una modifica non ricostruisce la fila: il fuoco resta dov'è. La
+// Le regole sono pure (i comandi qui, `campioneDi` e `copiaDi` in `../../contagocce-lette.ts`):
+// la fila le usa, e i test le provano senza il DOM. Una modifica non ricostruisce la fila: il fuoco resta dov'è. La
 // lettura arrivata dopo il montaggio ricostruisce i controlli una volta sola.
 
 import { formCheck, formChoice } from "../../../../../kit/form";
 import type { Lifetime } from "../../../../../ui/lifetime";
+import { campioneDi, COMANDO_OPZIONI_CONTAGOCCE, COMANDO_PREFERENZE_LETTURA, copiaDi, type CopiaContagocce } from "../../contagocce-lette";
 import type { AzioniFila, FilaOpzioni } from "../../opzioni";
 import { t } from "../../../strings";
-
-/// Il comando che legge le preferenze del motore (`prefs.get`) e quello che le cambia.
-export const COMANDO_PREFERENZE_LETTURA = "disegno.prefs.get";
-export const COMANDO_OPZIONI_CONTAGOCCE = "disegno.eyedropper.setOptions";
 
 /// Le scelte del campione: un numero di punti che il motore accetta, con la sua parola.
 const CAMPIONI: readonly { readonly punti: number; readonly chiave: "draw.contagocce.punti.1" | "draw.contagocce.punti.3" | "draw.contagocce.punti.5" }[] = [
@@ -28,43 +25,13 @@ const CAMPIONI: readonly { readonly punti: number; readonly chiave: "draw.contag
   { punti: 5, chiave: "draw.contagocce.punti.5" },
 ];
 
-/// Che cosa copia: riempimento, contorno, opacità e testo, con la loro parola.
-export type CopiaContagocce = "riempimento" | "contorno" | "opacita" | "testo";
+/// Che cosa copia, con la parola di ogni voce.
 const COPIE: readonly { readonly voce: CopiaContagocce; readonly chiave: "draw.contagocce.riempimento" | "draw.contagocce.contorno" | "draw.contagocce.opacita" | "draw.contagocce.testo" }[] = [
   { voce: "riempimento", chiave: "draw.contagocce.riempimento" },
   { voce: "contorno", chiave: "draw.contagocce.contorno" },
   { voce: "opacita", chiave: "draw.contagocce.opacita" },
   { voce: "testo", chiave: "draw.contagocce.testo" },
 ];
-
-/// Le opzioni come le legge il motore: `sampleSize`, `pickUp` e `apply`. Un valore che manca o
-/// non è quello atteso vale quello di serie del motore (campione di 1 punto, tutto copiato).
-interface OpzioniLette {
-  readonly sampleSize?: unknown;
-  readonly pickUp?: unknown;
-}
-
-function oggetto(valore: unknown): Readonly<Record<string, unknown>> {
-  return valore !== null && typeof valore === "object" && !Array.isArray(valore) ? (valore as Record<string, unknown>) : {};
-}
-
-/// Il campione acceso, come testo della scelta (`"1"`, `"3"` o `"5"`).
-export function campioneDi(prefs: unknown): string {
-  const n = (prefs as OpzioniLette | null)?.sampleSize;
-  return n === 3 || n === 5 ? String(n) : "1";
-}
-
-/// Che cosa si copia, dal ramo che si raccoglie: una copia spenta è una chiave `false`.
-export function copiaDi(prefs: unknown): Record<CopiaContagocce, boolean> {
-  const raccolto = oggetto((prefs as OpzioniLette | null)?.pickUp);
-  const aspetto = oggetto(raccolto.appearance);
-  return {
-    riempimento: oggetto(aspetto.fill).color !== false,
-    contorno: oggetto(aspetto.stroke).color !== false,
-    opacita: aspetto.transparency !== false,
-    testo: raccolto.character !== false,
-  };
-}
 
 /// Il valore di `disegno.eyedropper.setOptions` per il campione `punti`.
 export function comandoDelCampione(punti: number): { readonly sampleSize: number } {

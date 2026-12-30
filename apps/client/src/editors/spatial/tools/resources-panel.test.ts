@@ -366,4 +366,28 @@ describe("il ciclo di vita", () => {
     fotogramma();
     expect(idMontati(panel.element)).toEqual(["documento"]);
   });
+
+  it("un giro rifà la sezione ma il fuoco resta sul controllo di prima, o sul titolo se non c'è più", () => {
+    const sezioni = creaSezioni();
+    let nomi = ["Uno", "Due"];
+    sezioni.registra(sezione("temi", {
+      disegna: ({ corpo }) => {
+        corpo.replaceChildren(...nomi.map((nome) => Object.assign(document.createElement("button"), { textContent: nome })));
+      },
+    }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    const due = (): HTMLButtonElement | undefined => [...panel.element.querySelectorAll("button")].find((uno) => uno.textContent === "Due");
+    const vecchio = due()!;
+    vecchio.focus();
+    panel.aggiorna();
+    fotogramma();
+    expect(due()).not.toBe(vecchio);
+    expect(document.activeElement).toBe(due());
+    nomi = ["Uno"];
+    panel.aggiorna();
+    fotogramma();
+    expect((document.activeElement as HTMLElement).classList.contains("draw-properties-toggle")).toBe(true);
+  });
 });

@@ -199,7 +199,9 @@ importatore porta i suoi (`evernote://`): la resa li filtra di nuovo. Le note di
 conversione segnalano solo i link che hanno perso l'indirizzo. Anche il `src`
 di un'immagine si legge come lo legge il browser. Un'entità che la pagina mostra
 come testo (`&lt;b&gt;`) prende una barra (`\&lt;`), così nella nota si vede
-uguale.
+uguale. Le entità con un nome (`&copy;`, `&egrave;`) diventano il loro
+carattere: un file importato le può avere tutte, una pagina ritagliata arriva
+con quelle che il browser scrive ancora.
 
 Gli elementi `script`, `style`, `noscript`, `template`, `iframe`, `object` ed
 `embed` vengono scartati con il loro contenuto e segnalati nelle note di

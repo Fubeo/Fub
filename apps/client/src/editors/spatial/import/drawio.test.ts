@@ -162,6 +162,11 @@ describe("il file", () => {
   it("legge una volta sola i figli di due celle con lo stesso id", () => {
     const diagram = readDrawio(model(`${vertex("a", "", [0, 0, 90, 90])}${vertex("a", "", [5, 5, 50, 50], "", "a")}${vertex("c", "", [1, 1, 10, 10], "", "a")}`));
     expect(JSON.stringify(diagram.layers).split('"key":"c"')).toHaveLength(2);
+    // Le due celle ci sono tutte e due: a leggersi una volta sola sono i figli.
+    expect(JSON.stringify(diagram.layers).split('"key":"a"')).toHaveLength(3);
+    const twins = readDrawio(model(`${vertex("a", "", [0, 0, 90, 90])}${vertex("a", "", [100, 0, 90, 90])}${vertex("c", "", [1, 1, 10, 10], "", "a")}`));
+    expect(JSON.stringify(twins.layers).split('"key":"a"')).toHaveLength(3);
+    expect(JSON.stringify(twins.layers).split('"key":"c"')).toHaveLength(2);
   });
 
   it("tiene anche una pagina con le forme direttamente sotto la radice", () => {

@@ -7,7 +7,7 @@
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2889 apps/client/bench/grid-gestures.mjs
 2150 apps/client/bench/webview/run.mjs
-2603 apps/client/src/editors/base/surface.ts
+2590 apps/client/src/editors/base/surface.ts
 1945 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
 1541 apps/client/src/editors/canvas/parity.test.ts
@@ -15,7 +15,7 @@
 1654 apps/client/src/editors/grid/engine.test.ts
 1741 apps/client/src/editors/spatial/motore/gesti.test.ts
 1740 apps/client/src/editors/spatial/painter/paint.ts
-1998 apps/client/src/editors/spatial/strings/completo.ts
+1890 apps/client/src/editors/spatial/strings/completo.ts
 1585 apps/client/src/editors/spatial/tools/objects.ts
 1960 apps/client/src/editors/spatial/tools/properties.ts
 1840 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
@@ -24,8 +24,8 @@
 1894 apps/client/src/editors/text/profiles/markdown/livepreview.ts
 1850 apps/client/src/editors/text/profiles/markdown/math/editor.ts
 1900 apps/client/src/editors/text/profiles/markdown/render.ts
-1695 apps/client/src/editors/text/profiles/markdown/surface.test.ts
-2567 apps/client/src/editors/text/profiles/markdown/surface.ts
+1605 apps/client/src/editors/text/profiles/markdown/surface.test.ts
+2563 apps/client/src/editors/text/profiles/markdown/surface.ts
 2439 apps/client/src/host/fake.ts
 2458 apps/client/src/host/mirror.test.ts
 1842 apps/client/src/kit/ribbon/ribbon.ts
@@ -69,12 +69,10 @@
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs
 1645 crates/fub-kernel/src/entries.rs
-1817 crates/fub-kernel/src/storage/rooted.rs
-2149 crates/fub-kernel/src/vault.rs
+1802 crates/fub-kernel/src/storage/rooted.rs
+2051 crates/fub-kernel/src/vault.rs
 1586 crates/fub-kernel/tests/rename_and_events.rs
 1595 crates/fub-sdk/src/testing/conformance.rs
-1508 crates/fub-services/src/publish/site.rs
 2256 crates/fub-services/tests/sync_invariants.rs
 1596 crates/fub-wasm-host/src/compat.rs
-1509 crates/fub-wasm-host/src/component.rs
 1591 crates/fub-wasm-host/src/model.rs

@@ -428,21 +428,10 @@ fn apply(
             date.map(|date| json!({ "date": date }))
                 .unwrap_or_else(|| json!({})),
         ),
-        FubUri::Unique { folder, prefix, .. } => {
-            let stem = prefix
-                .as_deref()
-                .map(str::trim)
-                .filter(|stem| !stem.is_empty());
-            let folder = fub_abi::rules::folders::normalized(folder.as_deref().unwrap_or(""));
-            // Una barra in coda è la cartella senza un nome: lo dà il comando.
-            let args = match (folder, stem) {
-                ("", None) => json!({}),
-                ("", Some(stem)) => json!({ "name": format!("{stem}.md") }),
-                (folder, None) => json!({ "name": format!("{folder}/") }),
-                (folder, Some(stem)) => json!({ "name": format!("{folder}/{stem}.md") }),
-            };
-            registry("note.unique", args)
-        }
+        FubUri::Unique { folder, prefix, .. } => registry(
+            "note.unique",
+            unique_args(folder.as_deref(), prefix.as_deref()),
+        ),
         FubUri::Capture {
             vault: asked,
             folder,
@@ -498,6 +487,27 @@ fn apply(
             };
             Ok(planned_or_done(doc, mode))
         }
+    }
+}
+
+/// Gli argomenti di `note.unique` per un `fub://unique`, uguali nell'app e
+/// dalla riga di comando.
+///
+/// Il nome va al comando com'è nel link: l'estensione la mette lui, quella
+/// scelta per le note nuove o quella che il nome porta già.
+pub fn unique_args(folder: Option<&str>, prefix: Option<&str>) -> serde_json::Value {
+    let stem = prefix.map(str::trim).filter(|stem| !stem.is_empty());
+    // La cartella arriva da fuori come quella di `fub://new`: spazi ai bordi e
+    // barre rovesciate le accetta già la lettura del link.
+    let folder = folder
+        .map(fub_abi::rules::path_policy::from_outside)
+        .unwrap_or_default();
+    // Una barra in coda è la cartella senza un nome: lo dà il comando.
+    match (fub_abi::rules::folders::normalized(&folder), stem) {
+        ("", None) => json!({}),
+        ("", Some(stem)) => json!({ "name": stem }),
+        (folder, None) => json!({ "name": format!("{folder}/") }),
+        (folder, Some(stem)) => json!({ "name": format!("{folder}/{stem}") }),
     }
 }
 

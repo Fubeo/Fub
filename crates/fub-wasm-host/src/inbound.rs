@@ -346,7 +346,16 @@ impl IndexProvider for WasmIndexProvider {
         };
         match index.call_up_to_date(&mut instance.store, &voci) {
             Ok(righe) => righe.into_iter().map(DocId).collect(),
-            Err(_) => Vec::new(),
+            // La porta risponde un elenco e non un esito: senza risposta si
+            // rilegge tutto, e la causa resta nel registro.
+            Err(error) => {
+                tracing::warn!(
+                    target: "fub.wasm",
+                    error = %crate::component::crash_text(&error),
+                    "l'indice del componente non dice cosa è aggiornato: si rilegge tutto"
+                );
+                Vec::new()
+            }
         }
     }
 }

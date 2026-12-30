@@ -71,6 +71,18 @@ sha256 = "sha256:fa0b193f1ba7fbfd730754f7ac472e4ca610f00e39695490defdd735b839558
 path = "patches/0018-formati-delle-tabelle.patch"
 sha256 = "sha256:be4aa521c5d70a09b03fa99dc248f8d62f28337c4e41d7f7a2a51ae8b5238105"
 
+[[patch]]
+path = "patches/0019-valori-che-restano-con-la-loro-formula.patch"
+sha256 = "sha256:085e72fb474354497d61349483ca86523306c410628ee82c340642ebf2b86535"
+
+[[patch]]
+path = "patches/0020-formati-numerici-negli-stili-di-tabella.patch"
+sha256 = "sha256:b0e4410dabe4132b499d7ce4d8798375c083643bd20d79cb6200dce14f3c6abd"
+
+[[patch]]
+path = "patches/0021-calcolo-manuale-e-struttura.patch"
+sha256 = "sha256:b31fdc9612ca5ffe91ad093143b264a94f3fec3040bd377db3aff98af20f2d45"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -98,12 +110,12 @@ upstream = "sha256:5aff054a446cc7b0dba8801d8d440e21825e275320218a7f2411b66cdfdc3
 [[file]]
 path = "crates/calc/src/recalc.rs"
 upstream = "sha256:dac9126e87a5e28dc9af100b8672324a41c965683adb41704bef7e7db6cccc85"
-result = "sha256:b221397ccadbcf7b7be8e2d1cc93671b7a4056e1fa612929524cb4f56f4be0be"
+result = "sha256:c02641f5d84f5d2d807ca3886e26d762d8174a2609b0098efb98579dde3da5c7"
 
 [[file]]
 path = "crates/calc/src/tests.rs"
 upstream = "sha256:afafceeada38d7b34b5b45c8f7e5002dc4e46be778813f842dcb16a9a1df5561"
-result = "sha256:d7138ba72c3c99185349d1ccba09a4c298dc245e2274329213accecfa4ab08e6"
+result = "sha256:6c1210da739cfd864bafc9504b29409c84fb9539fa4674d1ae73d931287fdf33"
 
 [[file]]
 path = "crates/calc/src/trimrange.rs"
@@ -242,11 +254,12 @@ result = "sha256:c025f8e92387806401035cf503da8bd187990c375259fca75d553eb45ad7d72
 [[file]]
 path = "crates/engine/src/cmd/formulas.rs"
 upstream = "sha256:9d829369593a394fe0bfee64d8cfafd6898a18ff6089fcfaa5efc4dd3aaee32d"
+result = "sha256:bb8b94eb994b52584fd14997836df99239cfc0ad042a1812d0bed8b54bee6224"
 
 [[file]]
 path = "crates/engine/src/cmd/insert.rs"
 upstream = "sha256:a27e8318ab194f5431e76a60e53d8055e92a8edd4db5ad29e0e2ebb153e8eb90"
-result = "sha256:26fcc0bc54c7b9dac1d977f83f6e49fc8ada7de0583685ca3d041227fe08ba2d"
+result = "sha256:6bf92fa7338a226579ada9325a6c7b1bc823100e3e0603398e1d6bc283b3a184"
 
 [[file]]
 path = "crates/engine/src/cmd/inspect.rs"
@@ -255,6 +268,7 @@ upstream = "sha256:d2dd3f0e7ab4a61db110ef07b7c40c8242916606f3739a3eab241d22a7880
 [[file]]
 path = "crates/engine/src/cmd/mod.rs"
 upstream = "sha256:8041953c95a29f05e9166364c2fb5f143518fe4852adc5ac2b5b88bbe3889bf4"
+result = "sha256:68d6d50c77fec55f9caec2648fd41c032a9654311a4794ca423cf3bfd0ab037c"
 
 [[file]]
 path = "crates/engine/src/cmd/pivot.rs"
@@ -271,7 +285,7 @@ upstream = "sha256:1b91902050601663e797638ed85271dada2dde0c4bab4817a199faf6ef1d1
 [[file]]
 path = "crates/engine/src/cmd/sheet.rs"
 upstream = "sha256:ab4665c8d591a5b93b84ceac16c8e4fb461b886c758c74e98235e25f3ea73ba0"
-result = "sha256:ce99c5beaac7b5f7ee08732ee011b23e91e32cdfcb57889edf15043ed10bba0d"
+result = "sha256:cd105d4cced68e19c42b3b369171f7de57b735067c75d01037ccc129bee245e9"
 
 [[file]]
 path = "crates/engine/src/cmd/slicer.rs"
@@ -352,7 +366,7 @@ upstream = "sha256:cef99c655829725036d15191d6a1d7099ee7a2e5905311e6a6820e3269d17
 [[file]]
 path = "crates/engine/src/tests.rs"
 upstream = "sha256:27dc31170fa41f0280740741bf62f3d6c0d0284bc398b897fef895c1c69e0757"
-result = "sha256:0df7b06b20f406896db7f92d171bab0811caa1e2003b952620697870ed5667f5"
+result = "sha256:2d617746a024e1962864f41f742b8acd46f464eacd85cd38053f9d3275ec8a73"
 
 [[file]]
 path = "crates/engine/tests/autofit_filter_buttons.rs"
@@ -606,7 +620,7 @@ result = "sha256:d232eef9a2943373f7e1b546fee65e75c03db473d1446162befaf4a9c5790c5
 [[file]]
 path = "crates/model/src/sheet.rs"
 upstream = "sha256:21993227d49a77eb849d0034d7ed8aae22d441fb3bccd2c073556e8f02e13422"
-result = "sha256:afebbff1f3c079fd581b1d3c254906de20a4d927fce9cc75c1fb1c4268948d0f"
+result = "sha256:0e3655e323f708c5a056e944a95692c596ed09b432cadce012ade514ef3c052e"
 
 [[file]]
 path = "crates/model/src/store.rs"
@@ -757,7 +771,7 @@ upstream = "sha256:e0bebe5d47528b39e000276099c4992d4d264fe336dc842a9c3412fd57adf
 [[file]]
 path = "crates/xlsx/src/sheet_read.rs"
 upstream = "sha256:dc8b3e39f127d65e6c471a26c8aaec59dacc64fd25d5e3b5b0c8f80d9949f012"
-result = "sha256:82eaadbb7f51bec872c2517cd1ec677ce105a2ab01f31f769ef770173ba240d5"
+result = "sha256:10ad3eed899d78a81f31b4900861fe3317e08ce915ab0dc70830dccdfa610c3d"
 
 [[file]]
 path = "crates/xlsx/src/sheet_write.rs"
@@ -767,7 +781,7 @@ result = "sha256:e035856f4813f1bf6e9df743e6fe7d5d2baab853ab85a4a3dfe94682cf38a6b
 [[file]]
 path = "crates/xlsx/src/styles.rs"
 upstream = "sha256:db2d4df5140569f03e3135e32db7bd756d9778a02b9d51d81d9df85b4afc72aa"
-result = "sha256:9207701e38be027c02044a5a423df1ab86a8376759ec0e78bfaa6633a0d0a3b8"
+result = "sha256:3d2989633641c37bda0f982ef7da83c1b220ab4925a117b8317f7af5394d3015"
 
 [[file]]
 path = "crates/xlsx/src/tables.rs"
@@ -897,7 +911,7 @@ upstream = "sha256:ec98cfda4c48151dd4b657e7d732411bf0e63836ba3bf6b2e0dc569685ca7
 [[file]]
 path = "crates/xlsx/src/tests/source_forms.rs"
 upstream = "none"
-result = "sha256:ead8d1a6c8cc8ba52aeba850d4f46b22b30831ee7b53a22973bbc9b12885bf8d"
+result = "sha256:32376e51432d38ec51c980009377dfba0c9d8d4dab145b573bca0214109ada35"
 
 [[file]]
 path = "crates/xlsx/src/tests/trendline_roundtrip.rs"

@@ -40,6 +40,7 @@ type Mocked = { [K in keyof IncomingPorts]: ReturnType<typeof vi.fn<IncomingPort
 function ports(answer = true, allowed: readonly string[] = []): Mocked {
   return {
     confirm: vi.fn<IncomingPorts["confirm"]>(async () => answer),
+    currentVault: vi.fn<IncomingPorts["currentVault"]>(() => here.root),
     notify: vi.fn<IncomingPorts["notify"]>(),
     openVault: vi.fn<IncomingPorts["openVault"]>(async () => true),
     open: vi.fn<IncomingPorts["open"]>(async () => true),
@@ -203,6 +204,26 @@ describe("collegamenti fub:// in arrivo", () => {
     expect(failed.open).not.toHaveBeenCalled();
   });
 
+  it("dopo un cambio di vault nello stesso giro, il vault corrente si guarda di nuovo", async () => {
+    const work = { asked: "Lavoro", root: "/v/Lavoro", current: false };
+    pendingSequence(queue([
+      { raw: "fub://open?vault=Lavoro&note=b", action: "open", vault: work, note: "b" },
+      { raw: "fub://open?vault=Lavoro&note=c", action: "open", vault: work, note: "c" },
+      { raw: "fub://open?vault=Diario&note=a", action: "open", vault: here, note: "a" },
+    ]));
+    const p = ports();
+    let now = here.root;
+    p.currentVault.mockImplementation(() => now);
+    p.openVault.mockImplementation(async (root) => { now = root; return true; });
+    const seen: string[] = [];
+    p.open.mockImplementation(async (note) => { seen.push(`${now} ${note}`); return true; });
+    mountIncomingLinks(openLifetime(), p);
+    await settle();
+    expect(seen).toEqual(["/v/Lavoro b", "/v/Lavoro c", "/v/Diario a"]);
+    // Una domanda per cambio: il secondo link di Lavoro lo trova già aperto.
+    expect(p.confirm).toHaveBeenCalledTimes(2);
+  });
+
   it("un collegamento non valido e la coda piena si dicono", async () => {
     pendingSequence(queue([{ raw: "fub://exec", error: "azione sconosciuta" }], 2));
     const p = ports();
@@ -349,5 +370,6 @@ describe("collegamenti fub:// in arrivo", () => {
     finishApply(outcome({ kind: "navigate", doc: "Ciao.md" }, "Creata Ciao.md"));
     await settle();
     expect(p.show).not.toHaveBeenCalled();
+    expect(p.notify).not.toHaveBeenCalled();
   });
 });

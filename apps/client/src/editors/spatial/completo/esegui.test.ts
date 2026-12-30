@@ -196,12 +196,12 @@ describe("eseguiVoce, senza finestra", () => {
     expect(azioni.annuncia).toHaveBeenLastCalledWith(t("draw.window.unanswered"));
   });
 
-  it("un rifiuto del motore non cambia il disegno: la selezione e il perché", async () => {
-    const { d, azioni } = dipendenze({ risposta: esito({ refused: "locked", selection: ["n9"] }) });
+  it("un rifiuto del motore non cambia il disegno né la selezione, e dice il perché", async () => {
+    const { d, azioni } = dipendenze({ risposta: esito({ refused: "locked", selection: [] }) });
     eseguiVoce(voce(), d);
     await tick();
     expect(azioni.commit).not.toHaveBeenCalled();
-    expect(azioni.seleziona).toHaveBeenCalledWith(["n9"]);
+    expect(azioni.seleziona).not.toHaveBeenCalled();
     expect(azioni.annuncia).toHaveBeenLastCalledWith(t("draw.reason.lockedSelection"));
     expect(azioni.annuncia).not.toHaveBeenCalledWith(t("draw.window.refused"));
   });
@@ -657,5 +657,31 @@ describe("eseguiVoce, Seleziona testo per font e Opzioni modifica globale (K6 T1
     await tick();
     expect(sessione.comando).toHaveBeenCalledWith({ id: "disegno.select.globalEditOptions", selection: ["n1", "n2"], value: { size: true }, preview: false });
     expect(azioni.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe("il lato attivo del colore", () => {
+  const alterna = voce({ id: "paint.toggleActive", chiamata: { comando: "disegno.paint.toggleActive" }, famiglia: "colore" });
+  const niente = voce({ id: "paint.none", chiamata: { comando: "disegno.paint.none" }, famiglia: "colore" });
+  const chiesto = (sessione: { comando: ReturnType<typeof vi.fn> }) => {
+    const { id, value } = sessione.comando.mock.calls[0]![0] as { id: string; value: unknown };
+    return [id, value];
+  };
+
+  it.each(["fill", "stroke"] as const)("X con %s davanti chiede l'altro, e chi lo mostra segue la risposta", async (davanti) => {
+    const { d, sessione } = dipendenze({ risposta: esito({ reading: { fillActive: davanti !== "fill" } as never }) });
+    const porta = vi.fn();
+    eseguiVoce(alterna, { ...d, lato: { leggi: () => davanti, porta } });
+    await vi.waitFor(() => expect(porta).toHaveBeenCalledWith(davanti === "fill" ? "stroke" : "fill"));
+    expect(chiesto(sessione)).toEqual(["disegno.paint.toggleActive", { fill: davanti !== "fill" }]);
+  });
+
+  it("/ toglie il colore del lato davanti, non quello che il motore ricorda", async () => {
+    for (const [davanti, comando] of [["fill", "disegno.paint.setFill"], ["stroke", "disegno.paint.setStroke"]] as const) {
+      const { d, sessione } = dipendenze();
+      eseguiVoce(niente, { ...d, lato: { leggi: () => davanti, porta: vi.fn() } });
+      await vi.waitFor(() => expect(sessione.comando).toHaveBeenCalled());
+      expect(chiesto(sessione)).toEqual([comando, { none: true }]);
+    }
   });
 });

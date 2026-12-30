@@ -43,8 +43,7 @@ export interface WidthCardHandle extends FloatingSheetHandle {
 }
 
 export function openWidthCard(opts: WidthCardOptions): WidthCardHandle {
-  const life = openLifetime();
-  opts.lifetime?.add(() => life.close());
+  const life = opts.lifetime?.child() ?? openLifetime();
   const doc = document;
 
   let widthPx = opts.widthPx;
@@ -161,6 +160,8 @@ export function openWidthCard(opts: WidthCardOptions): WidthCardHandle {
   };
 
   const commitInput = () => {
+    // Il campo mostra due decimali: uscirne senza averlo cambiato non arrotonda lo spessore.
+    if (input.value === formatWidthNumber(pxToUnit(widthPx, unit))) return;
     const parsed = parseWidthInput(input.value);
     if (parsed === null) {
       input.value = formatWidthNumber(pxToUnit(widthPx, unit));
@@ -236,7 +237,10 @@ export function openWidthCard(opts: WidthCardOptions): WidthCardHandle {
     label: t("draw.cornice.opts.width"),
     className: "draw-spessore-foglio",
     lifetime: life,
-    onClose: () => opts.onClose?.(),
+    onClose: () => {
+      opts.onClose?.();
+      life.close();
+    },
     // Entra come `svzWPop` (svg-v27.js 645): da 6 px più in basso e trasparente, in
     // 150 ms lungo la curva di `tween` del prototipo (core.js 38).
     motion: { from: { opacity: 0, y: 6 }, duration: 150, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" },

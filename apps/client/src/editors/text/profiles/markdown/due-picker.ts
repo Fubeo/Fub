@@ -2,7 +2,8 @@
 // «Scadenza» del gruppo «Compito» della barra e da «Cambia la data…» nel menu
 // della scadenza. È il riquadro `.dp` del prototipo (`datePicker`): il campo
 // che capisce le date a parole («venerdì», «fra due settimane», «20 marzo»),
-// le scelte rapide, il mese che comincia di lunedì e in fondo «Togli la data»
+// le scelte rapide, il mese che comincia dal giorno scelto
+// nelle impostazioni e in fondo «Togli la data»
 // e «Aggiungi l'ora». Il file riceve `📅 AAAA-MM-GG`, la forma del plugin
 // Tasks: la scadenza di un compito non ha ora, quindi «Aggiungi l'ora» passa
 // al promemoria dello stesso giorno, che l'ora ce l'ha. Ciò che non si capisce

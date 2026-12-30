@@ -25,8 +25,10 @@ instrada ogni foglia al proprietario e ricompone l'AND/OR.
 
 «Vai alla nota» cerca le note per nome e per alias, perché l'indice tiene gli
 alias del frontmatter nello stesso campo del nome. Una nota trovata soltanto per
-un alias mostra l'alias, con le parole scritte segnate, e sotto «alias di» la
-nota. `Maiusc+Invio` crea la nota col nome scritto anche se qualcosa combacia.
+un alias mostra l'alias, con le parole scritte segnate, e «alias di» con la
+nota. Sul computer la domanda la fa il [lanciatore](command-space.md), dove
+`Maiusc+Invio` crea la nota col nome scritto quando non si trova niente; sul
+telefono l'elenco «Vai alla nota», dove la crea anche se qualcosa combacia.
 
 `Ctrl+F` cerca nella nota con una sola barra: in Sorgente e in Live è quella
 dell'editor (sostituisci, maiuscole, parola intera, espressioni regolari),
@@ -87,16 +89,25 @@ ha dato; l'estratto del kernel resta breve e non cambia.
 
 Un risultato del pannello si trascina come una nota dell'albero: in una nota
 diventa un collegamento, sulla striscia delle schede si apre, nei segnalibri
-resta, e fuori dall'app arriva il file. Lo stesso vale per un risultato del
-cambio rapido: la modale lascia passare il rilascio e si chiude a gesto finito.
+resta, e fuori dall'app arriva il file. Lo stesso vale per una nota del
+lanciatore, che lascia passare il rilascio e si chiude a gesto finito.
 Anche le righe dei collegamenti (in entrata, in uscita, menzioni non collegate)
 portano l'icona della nota e si trascinano come lei, ma fuori dall'app non
 portano il file. Così anche un wikilink in Lettura, quando la nota esiste; in
 Live il collegamento è testo e trascinarlo sposta il testo.
 
+`Invio` nella casella apre il primo risultato del testo scritto: se la risposta
+non è ancora arrivata la aspetta, e con una domanda a metà non apre niente.
+«Mostra altri» fa la stessa domanda, con le stesse opzioni. Una ricerca salvata
+con l'espressione regolare accesa si salva fra barre (`/modello/`); un tag
+premuto o una ricerca salvata spengono l'opzione, perché sono già scritti nella
+sintassi della barra. «Applica» di «Sostituisci» vale per il vault in cui si è
+letta l'anteprima.
+
 Un nome seguito da `:` che non è un operatore resta testo, così un orario o un
 URL non producono un errore. Un errore di sintassi porta la specie e la
-colonna, e la barra lo mostra al posto dei risultati. Un gruppo negato non è
+colonna, e la barra lo dice sopra i risultati di prima, che restano finché la
+domanda non è completa. Un gruppo negato non è
 ammesso, e un'espressione che dopo la distribuzione supera 32 alternative viene
 rifiutata, come una che annida più di 32 gruppi uno dentro l'altro.
 
@@ -151,26 +162,25 @@ segue il file. Il kernel ricorda questi testi in memoria
 qualcuno la scrive o la toglie, o dopo la chiusura del vault, annullare porta al
 file giusto con il testo canonico.
 
-Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei
-due versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o un alias, parola intera in prosa: non in un
-link, in un indirizzo scritto nudo (`https://…`, `www.…`, una mail), nel codice,
-in un tag, in una formula, in un commento (`%%…%%`), nell'id di un blocco
-(`^riunione`), nel frontmatter o subito dopo una `[` o una `\`; disegni, fogli e documenti non ne
-offrono, e la sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più
-di 32 nomi fra il suo e gli alias, si salta da sola e le altre restano; della
-nota aperta si cercano i primi 32, il suo compreso, e se è lei a passare i
-256 KiB la sezione delle uscenti dice che è troppo lunga. La converte
-`mention.link`: rilegge la nota alla revisione e allo span dichiarati, rifiuta
-se il testo è cambiato o non è più una menzione, e si annulla in un passo con
-«Annulla l'ultima operazione». Il riferimento scritto è il più corto che la
-risoluzione manda davvero alla nota (nome, con estensione, percorso senza o con
-estensione); un alias resta testo del link (`[[Rossi|Mario]]`, e
-`[[Rossi\|Mario]]` in una cella di tabella, che resta una).
-Il pannello tag mostra gerarchia piatta o ad albero, ordinamento per nome o
-conteggio e selezione multipla per esemplare; click e selezione lanciano
-tramite RunSearch la stessa ricerca che si scriverebbe nella barra
-(`tag:nome`, sotto-tag compresi). Pannelli collegati e backlink
-nel documento sono opzioni di presentazione degli stessi dati, non indici
+Il pannello mostra incoming, outgoing con contesto, menzioni non collegate nei due
+versi con filtro, e la conversione esplicita in wikilink. Una menzione è il nome o
+un alias, parola intera in prosa: non in un link, in un indirizzo scritto nudo
+(`https://…`, `www.…`, una mail), nel codice, in un tag, in una formula, in un
+commento (`%%…%%`), nell'id di un blocco (`^riunione`), nel frontmatter o subito
+dopo una `[`, una `\` o un `!`; disegni, fogli e documenti non ne offrono, e la
+sezione delle uscenti lo dice. Una nota oltre 256 KiB, o con più di 32 nomi fra il
+suo e gli alias, si salta da sola e le altre restano; della nota aperta si cercano i
+primi 32, il suo compreso, e se è lei a passare i 256 KiB la sezione delle uscenti
+dice che è troppo lunga. La converte `mention.link`: rilegge la nota alla revisione
+e allo span dichiarati, rifiuta se il testo è cambiato o non è più una menzione, e
+si annulla in un passo con «Annulla l'ultima operazione». Il riferimento scritto è
+il più corto che la risoluzione manda davvero alla nota (nome, con estensione,
+percorso senza o con estensione); un alias resta testo del link (`[[Rossi|Mario]]`,
+e `[[Rossi\|Mario]]` in una cella di tabella, che resta una). Il pannello tag mostra
+gerarchia piatta o ad albero, ordinamento per nome o conteggio e selezione multipla
+per esemplare; click e selezione lanciano tramite RunSearch la stessa ricerca che si
+scriverebbe nella barra (`tag:nome`, sotto-tag compresi). Pannelli collegati e
+backlink nel documento sono opzioni di presentazione degli stessi dati, non indici
 duplicati.
 
 `tag.rename`, dalla palette, rinomina un tag e i tag sotto di lui in tutto il
@@ -196,9 +206,9 @@ trova. Sotto, «In entrata · N» elenca chi la cita, cinque righe e «e altri N
 
 `heading.rename`, dalla palette, rinomina un titolo della nota aperta e
 aggiorna i `[[nota#titolo]]` che lo nominano, nella nota stessa
-(`[[#titolo]]`) e nelle altre. Si tocca un link solo se porta a quel titolo
-e col nome nuovo smetterebbe di portarci: un link a un omonimo in
-un'altra nota, o scritto con l'id esplicito del titolo, resta com'è. Il
+(`[[#titolo]]`) e nelle altre, anche in una proprietà. Si tocca un link solo se
+porta a quel titolo e col nome nuovo smetterebbe di portarci: un link a un
+omonimo in un'altra nota, o scritto con l'id esplicito del titolo, resta com'è. Il
 comando rifiuta un titolo con formattazione nel testo, un nome che un altro
 titolo porta già, anche solo come id esplicito, un nome che il formato
 leggerebbe in un altro modo (`Fine <b>`) e una rinomina che sposterebbe
@@ -222,8 +232,10 @@ flowchart LR
 Passando sopra un wikilink in Lettura, dopo un breve ritardo compare la nota
 collegata in una scheda di sola lettura; in Live serve Ctrl/Cmd, per non
 disturbare chi scrive. La scheda legge dal canale dati come gli embed, non apre
-sessioni né buffer, e si chiude uscendo dal link e dalla scheda o con Esc. Un
-link che non si risolve non apre niente.
+sessioni né buffer, e si chiude uscendo dal link e dalla scheda o con Esc.
+Con Ctrl/Cmd compare subito, e `editor.preview-modifier` lo chiede dappertutto.
+Un link che non si risolve, o che nomina un allegato, non apre niente; fa
+eccezione un PDF di cui un'app ha già fatto l'anteprima piccola.
 
 Nell'editor, Scrittura o Sorgente, `Alt+Invio` su un wikilink apre la nota, alla
 sezione o al blocco che nomina, nella [sbirciata](editor-links.md#la-sbirciata)
@@ -232,9 +244,9 @@ lo apre solo se la policy di Lettura lo permette. Dentro il codice il tasto non 
 su un wikilink apre la sua scheda col fuoco sulle azioni; Esc torna al testo.
 
 «Copia il link a questo punto», dalla palette, mette negli appunti il link al
-titolo o al paragrafo dove sta il cursore: `[[Nota#Titolo]]`, o
-`[[Nota#^id]]` per un paragrafo, che riceve un id nuovo in coda se non ne ha
-uno. In Lettura si copia solo un id già scritto.
+titolo o al paragrafo dove sta il cursore: `[[Nota#Titolo]]`, o `[[Nota#^id]]`
+con un id nuovo in coda se non c'è, per un paragrafo e per un titolo che il testo
+non ritrova (doppio, con HTML o formule). In Lettura si copia solo un id già scritto.
 
 Come nasce un link a una nota, trascinata nel testo o copiata, lo decidono due
 impostazioni del vault in «File»: `files.link-style` (wikilink o link
@@ -244,11 +256,6 @@ un percorso, quindi «più corto» lo scrive relativo, e negli appunti, che non
 sanno dove andrà, parte dalla radice (`/cartella/Nota.md#Titolo`). Un wikilink
 non ha forma relativa: «relativo» lo scrive dalla radice. Il `[[` digitato
 resta un wikilink.
-
-Passando col puntatore su un wikilink si apre l'anteprima della nota: in Lettura
-dopo un breve ritardo, subito con Ctrl/Cmd; mentre si scrive soltanto con
-Ctrl/Cmd. L'impostazione `editor.preview-modifier` chiede Ctrl/Cmd dappertutto.
-Un link che non si risolve, o che nomina un allegato, non apre niente.
 
 Un merge che cestina una sorgente citata da altre note porta i loro link sulla
 destinazione, con alias e frammenti intatti. Il piano lo calcola il kernel come
@@ -265,8 +272,8 @@ query per vicini e direzione usano gli stessi dati di identità del grafo.
 Il grafo dei link tiene solo documenti. Un allegato nominato da una nota
 (`![[foto.png]]`, o un link Markdown a un PDF) entra nei vicini uscenti come foglia,
 un passo oltre la nota; la sua posizione dipende dalla cartella degli allegati,
-quindi si risolve al momento della domanda. I backlink di un allegato elencano
-le note che lo nominano. Il pannello Collegamenti elenca fra gli uscenti solo i
+quindi si risolve al momento della domanda. I backlink di un allegato elencano le
+note che lo nominano. Il pannello Collegamenti elenca fra gli uscenti solo i
 documenti.
 
 Il pannello Collegamenti mostra una sezione per parte (in entrata, dalle
@@ -313,15 +320,15 @@ Due altri filtri, spenti di default, aggiungono nodi che non sono file:
 
 - **Tag** aggiunge un nodo `#nome` per ogni tag delle note mostrate, con un
   arco da ogni nota che lo porta; il click cerca il tag;
-- **Note mancanti** aggiunge un nodo per ogni destinazione di un link rotto,
+- **Note che non ci sono ancora** aggiunge un nodo per ogni destinazione di un link rotto,
   presa dal controllo di salute del vault, con l'arco dalla nota che la scrive.
   Il nodo è in trasparenza, e il click crea la nota come farebbe il suo
   wikilink. Un allegato mancante segue il filtro degli allegati.
 
 Spento, il grafo mostra solo i file che esistono; non è orfana una nota legata a un tag o in una proprietà.
-Tag e note mancanti non hanno cartella né data; la legenda isola un gruppo alla volta e un allegato esistente ha cartella sua.
+Tag e note che non ci sono ancora non hanno cartella né data; la legenda isola un gruppo alla volta e un allegato esistente ha cartella sua.
 
-Il campo **Filtro** della barra accende al volo i nodi che corrispondono mentre si scrive; con Invio applica la sintassi della barra di ricerca:
+Il campo **Filtra i nodi** della barra accende al volo i nodi che corrispondono mentre si scrive; con Invio applica la sintassi della barra di ricerca:
 restano le note che la ricerca trova, gli allegati collegati a loro e il seme
 della vista locale. Un filtro che non si legge, o che l'indice non sa servire,
 lascia il grafo intero e si segna non valido. Con **Colora i nodi per → Ricerca…** ogni
@@ -332,12 +339,11 @@ dalla palette, dal menu Vista o dalla rail, uno per finestra: se è aperto,
 questi gesti, Indietro, Avanti e `Mod-Shift-t` lo mettono a fuoco nel suo
 riquadro. Spento il componente, spariscono anche loro.
 
-Il grafo dell'intero vault non si ridisegna da solo quando il vault cambia,
-perché ripartire farebbe saltare i nodi sotto lo sguardo di chi li guarda:
-nella barra compare il bottone «Il vault è cambiato: aggiorna il grafo», sia
-dopo una modifica sola (`index_updated`) sia dopo un lotto (`batch_ended`),
-come tanti file creati fuori da Fub. Il grafo locale invece segue il vault da
-solo.
+Il grafo dell'intero vault non si ridisegna da solo quando il vault cambia, perché
+ripartire farebbe saltare i nodi sotto lo sguardo di chi li guarda: nella barra
+compare il bottone «Il vault è cambiato: aggiorna il grafo», sia dopo una modifica
+sola (`index_updated`) sia dopo un lotto (`batch_ended`), come tanti file creati
+fuori da Fub. Il grafo locale invece segue il vault da solo.
 
 Questo confine deve restare stabile:
 
@@ -357,12 +363,11 @@ cambia misura (la legenda che compare, un pannello che si apre o si chiude),
 così la vista dipende solo dalla misura finale; dopo un gesto, un cambio di
 larghezza la scala in proporzione e uno di altezza la lascia com'è.
 
-Tornando alla linguetta del grafo, o rifacendo la vista dalla barra, la shell
-riprende posizioni, pin, temperatura e inquadratura del montaggio precedente se
-i due insiemi di nodi coincidono almeno al 60% in entrambi i versi; i nodi
-nuovi nascono accanto ai vicini già piazzati. Sotto la soglia, per esempio
-passando dal grafo globale a quello locale, il layout riparte dalla semina.
-Ridimensionare il riquadro tiene fermo il centro della vista.
+Tornando alla linguetta del grafo nello stesso vault, o rifacendo la vista dalla
+barra, ogni nota riparte da dov'era e quelle fissate restano fissate; un nodo
+nuovo nasce accanto a un vicino già piazzato, se ne ha uno. Riaprendo la
+linguetta l'inquadratura si rifà su tutto il grafo. Chiudendo Fub il layout si
+perde. Ridimensionare il riquadro tiene fermo il centro della vista.
 
 La simulazione usa un motore fisico deterministico a passo fisso (1/60 s) con sei preset che accoppiano forze e aspetto (**Lettura pulita**, **Organico**, **Compatto**, **Esplorazione densa**, **Arioso**, **Elastico**) e tre stili di nodo (**Cerchi**, **Sfumato**, **Anelli**). Le note isolate sentono un richiamo morbido verso il centro e sotto la soglia di raffreddamento il grafo si assesta fino a fermarsi senza moto perpetuo.
 
@@ -377,10 +382,6 @@ I nodi scalano con lo zoom e le etichette hanno una memoria di lato e opacità p
 Il ritmo dei fotogrammi segue `appearance.frame-rate` tramite `createFramePacer`, tenendo fisso il passo della fisica. La configurazione del grafo sta nella preferenza locale v3 (`fub.graph.conf.v3`), migrata automaticamente dalla v2.
 
 La **strada più corta** fra due note si calcola dall'indice (`neighbors` senza badare al verso, ricostruita su `via` nell'ordine del kernel) e si accende dalla palette (`Grafo: strada verso…`), dal grafo locale (linea di metro con «Mostra nel grafo») o con Maiusc+clic / Maiusc+Invio su un nodo del grafo grande: spegne gli altri nodi, anima gli archi da A a B, inquadra il percorso e mostra la pillola in alto con i passi e il tasto per toglierla (`Esc`).
-
-La modularizzazione del renderer è tracciata nell'issue
-[#12](https://github.com/Fubeo/Fub/issues/12). La prova di scala e durata è
-nell'issue [#6](https://github.com/Fubeo/Fub/issues/6).
 
 ## Proprietà nella nota
 
@@ -422,9 +423,9 @@ non è Markdown.
 - il layout visuale non è dato persistente del documento;
 - il comando esplicito **Riscalda** riattiva il loop; il runner lo verifica con
   un campione di 120 frame, senza tenere il lavoro acceso indefinitamente;
-- per cardinalità fino a 400 nodi la repulsione è esatta O(n²); da 401 a 2000
-  nodi usa Barnes–Hut con costo atteso O(n log n) e collisioni; oltre 2000 usa
-  Barnes–Hut atteso e omette le collisioni;
+- per cardinalità fino a 400 nodi la repulsione è esatta O(n²); da 401
+  nodi in su usa Barnes–Hut con costo atteso O(n log n). Le collisioni valgono a
+  ogni misura, se accese; oltre 2500 nodi si omette lo spazio personale;
 - lo sleep del loop è preservato quando alpha, camera e trascinamento non
   richiedono lavoro;
 - i valori osservati e i criteri provvisori sono raccolti nel

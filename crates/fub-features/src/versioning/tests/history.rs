@@ -433,6 +433,37 @@ fn a_copy_left_with_the_old_extension_is_not_a_second_version() {
     );
 }
 
+/// Se poi la versione viene sfoltita, la copia col nome di prima resta sola: non
+/// la fa tornare in elenco, dove nessuno potrebbe aprirla.
+#[test]
+fn a_copy_left_alone_with_the_old_extension_does_not_bring_a_version_back() {
+    let mut host = MemoryHost::new();
+    let store = VersionStore::open(&mut host).unwrap();
+    store
+        .snapshot(&id("appunti.md"), b"il corpo", &mut host)
+        .unwrap();
+    store
+        .rename(&id("appunti.md"), &id("appunti.txt"), &mut host)
+        .unwrap();
+    let kept = host
+        .data_list("")
+        .unwrap()
+        .into_iter()
+        .find(|path| path.ends_with(".txt"))
+        .unwrap();
+    let (dir, _) = kept.rsplit_once('/').unwrap();
+    host.data_write(&format!("{dir}/7.md"), b"una versione sfoltita")
+        .unwrap();
+    host.data_remove(INDEX_FILE).unwrap();
+
+    let rebuilt = VersionStore::open(&mut host).unwrap();
+    let versions = rebuilt.list(&id("appunti.txt"));
+    assert_eq!(versions.len(), 1);
+    assert!(rebuilt
+        .read(&id("appunti.txt"), versions[0].ts, &host)
+        .is_ok());
+}
+
 /// La storia che migra su un path che ne aveva già una: è il ripristino
 /// sotto un nome nuovo, e il caso in cui le due metà dello store possono
 /// contraddirsi.

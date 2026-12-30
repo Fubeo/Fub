@@ -577,6 +577,9 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     prepare: (page) => preparePrintVectors(page, diagramMemory),
     keepLineBreaks: options.keepLineBreaks,
     settings,
+    onStart: () => {
+      stalled = false;
+    },
     onUpdate,
     onError,
     scheduler: options.scheduler,
@@ -620,7 +623,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     const store = options.profiles;
     if (!store) {
       showContextMenu(anchor, [
-        { label: base.nome, choice: "radio", checked: true, run: () => space.setProfile(base) },
+        { label: base.nome, choice: "radio", checked: true, run: () => adopt(baseId, base) },
       ], { label: t("pdf_export.profile.menu") });
       return;
     }
@@ -640,15 +643,18 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   function adopt(id: string, next: ExportProfile): void {
     base = next;
     baseId = id;
+    fonts.dropChoices();
     space.setProfile(next);
   }
 
   /// Adotta `next` come base dopo un'azione asincrona senza perdere le
-  /// regolazioni fatte nel frattempo (tranne il nome).
+  /// regolazioni fatte nel frattempo (tranne il nome). Un nome cambiato
+  /// intanto non è una regolazione.
   function adoptKeeping(id: string, next: ExportProfile, was: ExportProfile): void {
     base = next;
     baseId = id;
-    space.setProfile(profile === was ? next : { ...profile, nome: next.nome });
+    const unnamed = (one: ExportProfile) => JSON.stringify({ ...one, nome: "" });
+    space.setProfile(profile === was || unnamed(profile) === unnamed(was) ? next : { ...profile, nome: next.nome });
   }
 
   /// Un nome chiesto a chi esporta; `null` se rinuncia.
@@ -689,7 +695,8 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
         try {
           await store.save(id, next);
           if (closed) return;
-          if (baseId === id) adoptKeeping(id, next, was);
+          // Un nome cambiato mentre si salvava resta quello nuovo.
+          if (baseId === id) adoptKeeping(id, { ...next, nome: base.nome }, was);
           notify(t("pdf_export.profiles.saved_over", { name: next.nome }), "info");
         } catch (error) {
           failed(error);
@@ -718,9 +725,10 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
           await store.rename(id, name);
           if (closed) return;
           if (baseId === id) {
-            // Il nome cambia, le regolazioni di adesso restano come sono.
-            const renamed = { ...from, nome: name };
-            adoptKeeping(id, renamed, from);
+            // Il nome cambia, le regolazioni di adesso restano come sono: la
+            // base è quella di ora, non di quando si è aperta la domanda.
+            const now = base;
+            adoptKeeping(id, { ...now, nome: name }, now);
           }
           notify(t("pdf_export.profiles.renamed", { name }), "info");
         } catch (error) {
@@ -744,7 +752,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
           failed(error);
         }
       })(),
-      revert: () => space.setProfile(base),
+      revert: () => adopt(baseId, base),
     };
   }
 
@@ -787,10 +795,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       notify(t("errors.print.no_pages"), "guasto");
       return null;
     }
-    // Con un intervallo di pagine i fogli non sono più tutti: un segnalibro
-    // punterebbe alla pagina sbagliata, e si lasciano fuori.
-    const whole = sheets.length === decor.front + result.pagination.pages.length;
-    const bookmarks = profile.frontespizio.segnalibri && whole ? bookmarkList(result, headings, decor.front, settings.layout.page.margin.top) : [];
+    const bookmarks = profile.frontespizio.segnalibri ? bookmarkList(result, headings, decor.front, settings.layout.page.margin.top, sheets.length) : [];
     const holder = document.createElement("div");
     holder.append(...sheets);
     pages.element.append(holder);

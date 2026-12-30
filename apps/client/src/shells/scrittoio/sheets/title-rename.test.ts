@@ -377,6 +377,19 @@ describe("aprire il campo", () => {
     expect(renames).toEqual([{ from: "Progetto Gestione Scorte.md", to: "Progetto scorte Ferramenta Bosco.md" }]);
   });
 
+  it("un nome con gli spazi agli estremi, aperto e confermato senza scrivere, non trattiene niente e non rinomina", async () => {
+    const bar = pane("main", "Guida/ Appunti .md");
+    mountTitleRename(lifetime);
+    dblclick(crumbOf(bar));
+    const input = inputOf(bar)!;
+    expect(input.value).toBe(" Appunti ");
+    expect(fieldsHold()).toBe(false);
+    press(input, "Enter");
+    await settled();
+    expect(renames).toEqual([]);
+    expect(flushes).toBe(0);
+  });
+
   it("le scorciatoie e i tasti che non scrivono, col fuoco sul titolo, non aprono il campo", () => {
     const bar = pane("main", "Guida/Nota.md");
     mountTitleRename(lifetime);

@@ -22,6 +22,7 @@ import {
   type BlockActionsHost,
   type ExportNote,
 } from "./block-actions";
+import { ContentChanges } from "./content/changes";
 import { printBlocks } from "./paginate/measure";
 
 // La nota e la sua resa: ogni blocco con la sua posizione in byte, come
@@ -420,4 +421,18 @@ it("due immagini senza testo alternativo si distinguono dal file", () => {
   // Tolta la prima immagine, la seconda è ancora quella lasciata fuori.
   expect(exclusions.resolve(page)).toEqual({ changed: true, lost: [] });
   expect(exclusions.ids).toEqual(["blocco:0"]);
+});
+
+it("un'immagine col numero del suo commento resta un'immagine", () => {
+  const page = document.createElement("article");
+  page.className = "print-page";
+  page.innerHTML = '<div class="print-body"><p><img alt="Foto" src="a.png"></p></div>';
+  document.body.append(page);
+  const image = page.querySelector("p")!;
+  const number = document.createElement("sup");
+  number.textContent = "1";
+  image.append(number);
+  new ContentChanges().add(number);
+  const target = { note: () => null, open: () => {}, exclusions: new BlockExclusions() } as unknown as BlockActionsHost;
+  expect(blockMenu({ element: image, firstOnPage: false }, target)?.header?.kind).toBe(t("editor_menu.head.image"));
 });

@@ -509,6 +509,11 @@ describe("elenco ed etichette", () => {
     expect(text(view)).toBe("---\ntemi: [storia, musica]\n---\nTesto");
   });
 
+  it("i tag della riga chiusa si leggono come nel loro elenco", () => {
+    const { view } = mount('---\ntags: ["##lavoro", "# casa"]\n---\n');
+    expect([...valueOf(view, "tags").children].map((chip) => chip.textContent)).toEqual(["#lavoro", "#casa"]);
+  });
+
   it("un'etichetta scritta nel file col suo # si mostra una volta sola col #, e non si aggiunge due volte", () => {
     const { view } = mount("---\ntags: ['#lavoro', casa]\n---\nTesto");
     valueOf(view, "tags").click();

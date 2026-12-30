@@ -282,7 +282,9 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
   lucchetto.disabled = azioni.imposta === undefined;
   vita.listen(lucchetto, "click", () => {
     if (azioni.imposta === undefined) return;
-    cambia({ proporzioni: !stato.preferenze.proporzioni });
+    // Il contrario di ciò che si vede: la preferenza letta può essere arrivata
+    // senza che la sezione si sia ancora rifatta.
+    cambia({ proporzioni: lucchetto.getAttribute("aria-pressed") !== "true" });
     lucchetto.setAttribute("aria-pressed", String(stato.preferenze.proporzioni));
     azioni.imposta("constrainProportions", stato.preferenze.proporzioni);
   });

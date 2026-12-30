@@ -1,5 +1,5 @@
 // «Copia il link al blocco» (H4): l'indirizzo con cui un'altra nota punta a
-// questo blocco. Un titolo si indirizza col suo testo; gli altri con un
+// questo blocco. Un titolo si indirizza col suo testo, se porta a lui; gli altri con un
 // `^id`, che si riusa se c'è e altrimenti si scrive dove il kernel lo legge:
 // in coda alla riga per un testo, un titolo e una voce, su una riga sua dopo
 // una riga vuota per i blocchi che finiscono con un delimitatore (codice,
@@ -9,6 +9,7 @@ import { type ChangeSpec, type EditorState } from "@codemirror/state";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block, type BlockKind } from "./model";
 import { subtreeEnd } from "./model";
+import { headingAddress, withoutClosing } from "../heading-address";
 import { ID_AT_END, LONE_ID_LINE } from "../../../../core/section-anchor";
 
 const ATX = /^\s{0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
@@ -58,16 +59,19 @@ export function blockAnchor(state: EditorState, blocks: readonly Block[], index:
   const block = blocks[index]!;
   const last = ownLastLine(state, blocks, index);
   if (INLINE.has(block.kind)) {
+    const own = block.kind === "heading" && ATX.test(last.text) ? withoutClosing(last.text) : last.text;
     const found = ID_AT_END.exec(last.text);
     if (found) return { fragment: `^${found[1]}`, changes: null };
     if (block.kind === "heading") {
       const heading = ATX.exec(state.doc.lineAt(block.from).text);
-      // Un titolo setext non ha una riga sola col testo: prende un id.
-      if (heading && heading[1]!.trim() !== "") return { fragment: heading[1]!.trim(), changes: null };
+      // Un titolo setext non ha una riga sola col testo: prende un id, come
+      // uno che il suo testo non basta a ritrovare.
+      const address = heading ? headingAddress(state, block.from, heading[1]!.trim()) : null;
+      if (address !== null) return { fragment: address, changes: null };
     }
     const id = freshId(state, random);
-    const insert = (/[ \t]$/.test(last.text) || last.text === "" ? "" : " ") + `^${id}`;
-    return { fragment: `^${id}`, changes: { from: last.to, insert } };
+    const insert = (/[ \t]$/.test(own) || own === "" ? "" : " ") + `^${id}`;
+    return { fragment: `^${id}`, changes: { from: last.from + own.length, to: own === last.text ? undefined : last.to, insert } };
   }
   // Il `^id` su una riga sua, attaccato al blocco dal modello.
   const tail = state.doc.lineAt(block.to);

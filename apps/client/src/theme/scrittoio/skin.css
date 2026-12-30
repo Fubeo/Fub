@@ -5832,8 +5832,9 @@ kbd,
 /* La scelta multipla (`data-picked`): tacca verticale dritta a sinistra.
    Una cartella senza pagina propria (`data-chosen`) non dipinge la tacca:
    solo la nota aperta o la cartella con pagina aperta porta `.sel-glide`
-   (`PLAN-ui/src/tree.css`). */
-[role="treeitem"][data-picked] > .tree-row::after {
+   (`PLAN-ui/src/tree.css`). La dipinge il nome, non la riga: `::after` della
+   riga è già il segno delle righe senza icona. */
+[role="treeitem"][data-picked] > .tree-row > .row-name::before {
   content: "";
   position: absolute;
   left: 3px;
@@ -16991,15 +16992,14 @@ textarea.of-in {
 /* I riquadri del foglio nella barra destra (`editors/grid/riquadri/`), come
    `xlsx-side` del simulatore. Le righe sono quelle dell'albero; le schede dei
    commenti riprendono le `dx-*` dei documenti, che qui valgono dentro
-   `.xl-side`. I colori dei riferimenti sono quelli del campo della cella
-   (`--doc-author-N`), non i `--g2…` del simulatore: la formula nel riquadro
-   ha gli stessi colori dei contorni sulla griglia. */
-.xl-side .xl-r0 { color: var(--doc-author-1); }
-.xl-side .xl-r1 { color: var(--doc-author-2); }
-.xl-side .xl-r2 { color: var(--doc-author-3); }
-.xl-side .xl-r3 { color: var(--doc-author-4); }
-.xl-side .xl-r4 { color: var(--doc-author-5); }
-.xl-side .xl-r5 { color: var(--doc-author-6); }
+   `.xl-side`. I colori dei riferimenti sono quelli dei contorni sulla griglia
+   (`--grid-ref-N`), nell'ordine del simulatore (`XL_REF`). */
+.xl-side .xl-r0 { color: var(--g2, var(--accent)); }
+.xl-side .xl-r1 { color: var(--g3, var(--accent)); }
+.xl-side .xl-r2 { color: var(--g4, var(--accent)); }
+.xl-side .xl-r3 { color: var(--g5, var(--accent)); }
+.xl-side .xl-r4 { color: var(--g8, var(--accent)); }
+.xl-side .xl-r5 { color: var(--g6, var(--accent)); }
 
 /* Le misure di `.insp-stack .tree-row`: più basse e più grigie dell'albero. */
 .xl-side .tree-row {
@@ -36410,11 +36410,13 @@ h6.ui-heading {
 .modale .vault-export-note,
 .modale .note-import-doc,
 .modale .note-import-loss,
+.modale .note-import-info,
 .modale .note-import-more {
   overflow-wrap: anywhere;
 }
 .modale .vault-export-notes,
 .modale .note-import-loss,
+.modale .note-import-info,
 .modale .note-import-more {
   color: var(--muted);
 }
@@ -46456,6 +46458,10 @@ footer.pane-status .status-focus-exit:hover {
   word-break: break-word;
 }
 
+.version-preview-page > pre > :is(.dif-add, .dif-del) {
+  display: block;
+}
+
 .version-preview-page .dif-add,
 .version-preview-page .dif-chg,
 .version-preview-page .dif-del {
@@ -52595,8 +52601,8 @@ footer.pane-status .status-focus-exit:hover {
 /* La figura davanti al titolo nella Base vera: 8 px dal nome e il colore del
    testo, come nella tabella finta del simulatore (`.d-base-r`); in riga, perché
    un nome lungo si tronchi ancora coi puntini. */
-.tile button:not(.d-row) > [data-figure] { margin-right: 8px; font-size: 13px; }
-.tile button:not(.d-row) > svg[data-figure] { vertical-align: -3px; }
+.tile :is(button:not(.d-row), [role="rowheader"]) > [data-figure] { margin-right: 8px; font-size: 13px; }
+.tile :is(button:not(.d-row), [role="rowheader"]) > svg[data-figure] { vertical-align: -3px; }
 .tile .cal { padding: 0 4px 4px; max-width: 420px; }
 .d-page .vuoto { position: relative; z-index: 1; padding: 6px 10px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; white-space: normal; }
 .d-page .vuoto b { display: block; margin-bottom: 2px; color: var(--text); font-weight: 600; }

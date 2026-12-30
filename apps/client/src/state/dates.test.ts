@@ -93,6 +93,9 @@ describe("writtenDailyFolder e dailyFormat", () => {
     expect(writtenDailyFolder(" /Diario/ ")).toBe("Diario");
     expect(writtenDailyFolder("")).toBe("");
     expect(writtenDailyFolder(undefined)).toBe("");
+    // Gli spazi sono quelli di Rust: U+0085 sì, U+FEFF no.
+    expect(writtenDailyFolder("\u0085")).toBe("");
+    expect(writtenDailyFolder("\ufeffDiario")).toBe("\ufeffDiario");
     expect(dailyFormat("  ")).toBe("YYYY-MM-DD");
   });
 });

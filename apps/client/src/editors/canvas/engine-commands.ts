@@ -401,6 +401,11 @@ export const commandsMethods = {
           disabled: () => null,
           run: () => this._setFingerWrites(!this._fingerWritesSetting),
         };
+      // «Righello» (T87), l'interruttore della colonna: non tocca il file.
+      case "canvas.ruler":
+        return { disabled: () => null, run: () => this._inkRuler?.set(this._inkRuler.ruler === null) };
+      case "canvas.find":
+        return { disabled: () => null, run: () => void this.find() };
       case "canvas.escape":
         return {
           disabled: () => (this._selection.length || this._edgeSelection.length || this._strokeSelection.size || this._tool !== "select"
@@ -414,9 +419,9 @@ export const commandsMethods = {
           },
         };
       case "canvas.undo":
-        return { disabled: () => (this._undo.length || this._pending ? null : t("canvas.commands.why.no_undo")), run: () => void this.undo() };
+        return { disabled: () => writable() ?? (this._undo.length || this._pending ? null : t("canvas.commands.why.no_undo")), run: () => void this.undo() };
       case "canvas.redo":
-        return { disabled: () => (this._redo.length ? null : t("canvas.commands.why.no_redo")), run: () => void this.redo() };
+        return { disabled: () => writable() ?? (this._redo.length ? null : t("canvas.commands.why.no_redo")), run: () => void this.redo() };
       case "canvas.commands":
         return { disabled: () => null, run: () => this._openCommandSearch() };
       case "canvas.add.text":
@@ -1110,9 +1115,13 @@ export const commandsMethods = {
           this._statusSettle();
           return;
         }
-        // Esc riporta il fuoco nel campo; un gesto fuori lo lascia, come
-        // l'avrebbe lasciato senza la ricerca.
-        if (editor && reason !== "escape" && !editor.place.contains(document.activeElement)) this._leaveField(false);
+        // Esc riporta il fuoco nel campo, anche se intanto si è riaperto su un
+        // testo arrivato da fuori; un gesto fuori lo lascia, come l'avrebbe
+        // lasciato senza la ricerca.
+        if (!editor || editor.place.contains(document.activeElement)) return;
+        if (reason !== "escape") this._leaveField(false);
+        else if (editor.live) editor.live.focus();
+        else editor.input.focus();
       },
     });
     this._commandSearch = search;

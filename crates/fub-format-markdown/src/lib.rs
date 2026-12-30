@@ -24,7 +24,7 @@ use fub_abi::options::syntax;
 use fub_abi::{FormatError, FormatProvider, TextEdit};
 
 pub use render::render_body;
-pub use transfer::{MarkdownExport, MarkdownImport, IMPORT_PHRASES, TARGET_FILES, TARGET_SINGLE};
+pub use transfer::{MarkdownExport, MarkdownImport, PHRASES, TARGET_FILES, TARGET_SINGLE};
 
 /// Provider markdown (dialetto Obsidian).
 #[derive(Default)]
@@ -1097,6 +1097,7 @@ mod tests {
         for (src, text, level) in [
             ("Titolo ^mio\n===\n", "Titolo", 1),
             ("Titolo ^mio\r\n---  \r\n", "Titolo", 2),
+            ("Titolo ^mio\r===\r", "Titolo", 1),
             ("Due\nrighe ^mio\n===\n", "Due righe", 1),
         ] {
             let doc = parse(src);

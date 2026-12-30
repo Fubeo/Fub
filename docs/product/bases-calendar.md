@@ -42,13 +42,15 @@ Le frecce vanno fra i giorni (anche nel mese prima o dopo, che si apre), Tab
 fra le note del giorno col fuoco, Invio apre la prima nota del giorno (o
 quella col fuoco). Maiusc con le frecce sposta la nota col fuoco, o la prima
 del giorno, di un giorno o di una settimana; il fuoco la segue nel giorno
-nuovo.
+nuovo. «Mese prima» e «Mese dopo» tengono il fuoco: Invio di nuovo passa a un
+altro mese.
 
 ## La proprietà della data
 
 «Data», nella testa, dice la proprietà data del calendario e la cambia: il
-menu offre le proprietà delle note che hanno per valori delle date, dalla più
-presente nelle note della vista alla meno. Sceglierne una scrive `date` nel
+menu offre le proprietà che in almeno una nota sono una data (un elenco di
+date non sta in un giorno), dalla più presente nelle note della vista alla
+meno. Sceglierne una scrive `date` nel
 blocco `fub:` con `base.view.set`, come lo scriverebbe la mano. In sola
 lettura e in una Base dentro una nota il menu la mostra ma è spento.
 

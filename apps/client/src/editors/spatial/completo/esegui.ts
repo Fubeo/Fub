@@ -82,9 +82,36 @@ export interface DipendenzeComando extends AzioniEsito {
   /// I comandi con finestra la cui finestra è aperta o si sta aprendo, per id: un secondo
   /// comando sulla stessa voce (un doppio clic) non apre una finestra in più. Senza, nessuna guardia.
   readonly finestreAperte?: Set<string>;
+  /// Il lato del colore, riempimento o contorno, che la sezione Colore mostra attivo. I tasti X e /
+  /// valgono su quello, anche quando il motore è ripartito e tiene davanti l'altro. Senza, decide il motore.
+  readonly lato?: LatoDelColore;
   /// Un effetto applicato con OK dalla sua finestra, coi valori della finestra: è l'«Ultimo
   /// effetto» (come VectorCraft). Le opzioni di un effetto già applicato non lo cambiano.
   readonly effettoApplicato?: (voce: VoceIndice, valori: Readonly<Record<string, ValoreCampo>>) => void;
+}
+
+/// Il lato attivo del colore, come lo leggono e lo cambiano i comandi del motore.
+export interface LatoDelColore {
+  leggi(): "fill" | "stroke";
+  /// Il motore ha portato davanti `lato`: chi lo mostra si ridisegna.
+  porta(lato: "fill" | "stroke"): void;
+}
+
+const ALTERNA_LATO = "disegno.paint.toggleActive";
+const NESSUN_COLORE = "disegno.paint.none";
+
+/// X e / chiesti senza un lato: partono per il lato che si vede attivo.
+function sulLatoAttivo(id: string, valore: Readonly<Record<string, unknown>>, lato: LatoDelColore | undefined): { readonly id: string; readonly valore: Readonly<Record<string, unknown>> } {
+  if (lato === undefined) return { id, valore };
+  if (id === ALTERNA_LATO && !("fill" in valore)) return { id, valore: { ...valore, fill: lato.leggi() !== "fill" } };
+  if (id === NESSUN_COLORE) return { id: lato.leggi() === "fill" ? "disegno.paint.setFill" : "disegno.paint.setStroke", valore: { none: true } };
+  return { id, valore };
+}
+
+/// Il lato che `paint.toggleActive` ha portato davanti, dalla sua lettura (`{fillActive}`).
+function latoDaLettura(lettura: unknown): "fill" | "stroke" | null {
+  const davanti = comeOggetto(lettura).fillActive;
+  return typeof davanti === "boolean" ? (davanti ? "fill" : "stroke") : null;
 }
 
 /// I comandi del motore che passano dagli appunti del Completo (`appunti.ts`). Le
@@ -199,13 +226,13 @@ export async function chiama(
   return esito === null || "kind" in esito ? null : esito;
 }
 
-/// Un esito che non è un'anteprima: la selezione, le operazioni in un passo, e
+/// Un esito che non è un'anteprima: le operazioni in un passo, la selezione, e
 /// lo si dice, con le perdite dell'esito se ce ne sono. Un rifiuto del motore si dice col suo motivo (`motivoDelRifiuto`,
 /// come per i colori) e non cambia niente. `true` se il comando è andato: le
 /// operazioni sono entrate (o non ce n'erano), senza un rifiuto.
 export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: AzioniEsito): boolean {
   if (esito.refused !== null) {
-    azioni.seleziona(esito.selection);
+    // La selezione resta quella che c'è: un rifiuto del motore la porta vuota.
     const motivo = motivoDelRifiuto(esito.refused);
     // Un oggetto bloccato nella selezione dice da sé di sbloccarlo o toglierlo (T13).
     if (motivo === "draw.reason.lockedSelection") {
@@ -364,13 +391,17 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
     }
     const parti = async (): Promise<boolean> => {
       if (dipendenze.vita.closed) return false;
-      const esito = await chiamaConArgomenti(dipendenze, comando.id, valoreDi(comando.id, comando.valore, dipendenze), false);
+      const chiesto = sulLatoAttivo(comando.id, valoreDi(comando.id, comando.valore, dipendenze), dipendenze.lato);
+      const esito = await chiamaConArgomenti(dipendenze, chiesto.id, chiesto.valore, false);
       if (dipendenze.vita.closed) return false;
       if (esito === null) {
         dipendenze.annuncia(t("draw.window.unanswered"));
         return false;
       }
-      return applicaRisposta(esito, etichetta, dipendenze);
+      const andata = applicaRisposta(esito, etichetta, dipendenze);
+      const davanti = andata && comando.id === ALTERNA_LATO && !("kind" in esito) ? latoDaLettura(esito.reading) : null;
+      if (davanti !== null) dipendenze.lato?.porta(davanti);
+      return andata;
     };
     if (dipendenze.inFila === undefined) return parti();
     const andato = await dipendenze.inFila(parti, () => {

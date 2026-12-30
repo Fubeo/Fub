@@ -593,7 +593,8 @@ fn trace_format(context: &Element) -> Result<Vec<Channel>, InkmlError> {
                     .and_then(|value| value.parse::<f64>().ok())
                     .filter(positive)
                     .unwrap_or(1.0);
-                1.0 / max
+                // Un massimo piccolissimo avrebbe un reciproco infinito.
+                Some(1.0 / max).filter(positive).unwrap_or(1.0)
             }
             "T" => match units {
                 "s" => 1000.0 / resolution,
@@ -832,6 +833,10 @@ fn trace_samples(text: &str, channels: &[Channel]) -> Result<Vec<Sample>, InkmlE
     if let Some(start) = samples.first().map(|s| s.t) {
         for sample in &mut samples {
             sample.t -= start;
+            // La differenza di due tempi finiti può non esserlo.
+            if !sample.t.is_finite() {
+                return Err(InkmlError::Unsupported("un tempo fuori misura".into()));
+            }
         }
     }
     Ok(samples)
@@ -1101,6 +1106,24 @@ mod tests {
         }
         // Lo stesso pennello si scrive una volta.
         assert_eq!(text.matches("<inkml:brush ").count(), 2);
+    }
+
+    #[test]
+    fn un_massimo_di_pressione_piccolissimo_non_perde_l_inchiostro() {
+        let text = r##"<ink xmlns="http://www.w3.org/2003/InkML"><definitions><context xml:id="c"><traceFormat>
+<channel name="X" type="decimal"/><channel name="Y" type="decimal"/><channel name="F" type="decimal" max="1e-320"/>
+</traceFormat></context></definitions><trace contextRef="#c">1 2 0, 3 4 0.5</trace></ink>"##;
+        let ink = from_inkml(text).unwrap();
+        let pressures: Vec<Option<f64>> = ink.strokes[0].samples.iter().map(|s| s.p).collect();
+        assert_eq!(pressures, vec![Some(0.0), Some(0.5)]);
+    }
+
+    #[test]
+    fn un_tempo_smisurato_si_rifiuta_come_un_punto() {
+        let text = r##"<ink xmlns="http://www.w3.org/2003/InkML"><definitions><context xml:id="c"><traceFormat>
+<channel name="X" type="decimal"/><channel name="Y" type="decimal"/><channel name="T" type="decimal"/>
+</traceFormat></context></definitions><trace contextRef="#c">1 2 -1.5e308, 3 4 1.5e308</trace></ink>"##;
+        assert!(matches!(from_inkml(text), Err(InkmlError::Unsupported(_))));
     }
 
     #[test]

@@ -17,6 +17,13 @@ describe("il riempimento di serie", () => {
     expect(fillSeries(["0.1", "0.2"], 2, false, "it")).toEqual(["0.3", "0.4"]);
   });
 
+  it("i numeri lunghi crescono con tutte le loro cifre, e uno enorme non ferma la serie", () => {
+    expect(fillSeries(["9007199254740993"], 2)).toEqual(["9007199254740994", "9007199254740995"]);
+    expect(fillSeries(["Pacco 8001234567890123456"], 1)).toEqual(["Pacco 8001234567890123457"]);
+    expect(fillSeries(["0", `1${"0".repeat(308)}`], 1)).toEqual([`2${"0".repeat(308)}`]);
+    expect(fillSeries(["0,5", "0,75"], 1, true)).toEqual(["0,25"]);
+  });
+
   it("all'indietro la serie scende", () => {
     expect(fillSeries(["3", "4"], 2, true)).toEqual(["2", "1"]);
   });

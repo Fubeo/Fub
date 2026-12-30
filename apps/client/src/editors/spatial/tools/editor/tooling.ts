@@ -30,7 +30,7 @@ export interface ToolingContext {
   offer: (next: ReadonlySet<Feature>) => void;
   setTool: (id: ToolId) => void;
   rememberColors: (...codes: string[]) => void;
-  setColor: (value: string) => void;
+  setColor: (value: string, provvisorio?: boolean) => void;
   setWidth: (value: number) => void;
   pickTool: (id: ToolId) => void;
   cancelGesture: () => void;
@@ -132,14 +132,16 @@ export function installTooling(ctx: EditorContext): void {
   /// `customColor`. Un colore fuori dalla tavolozza chiede i colori
   /// personalizzati. Anche il colore di prima resta fra i recenti, per il
   /// menu radiale.
-  function setColor(value: string): void {
+  /// Con `provvisorio` (un colore che si sta ancora trascinando) i recenti non
+  /// cambiano.
+  function setColor(value: string, provvisorio = false): void {
     const code = customColor(value);
     if (code === null) return;
     if (swatchOf(code) === null) {
       if (!has("colors")) return;
       ctx.custom = code;
     }
-    rememberColors(code, style().color);
+    if (!provvisorio) rememberColors(code, style().color);
     style().color = code;
     syncControls();
   }

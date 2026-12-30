@@ -107,6 +107,8 @@ interface Session {
   readonly loaded: number;
   /// Lo strumento scelto all'apertura: un altro chiude il ritaglio.
   readonly tool: string;
+  /// Lo strumento del motore in mano all'apertura: vale come l'altro.
+  readonly engineTool: string | null;
   readonly crop: Crop;
   rect: Bounds;
   drag: { readonly kind: "handle"; readonly handle: CropHandle; readonly from: Bounds; readonly offset: Point } | { readonly kind: "move"; readonly start: Point; readonly from: Bounds } | null;
@@ -141,17 +143,28 @@ export function installCropImage(ctx: EditorContext): void {
     svg?.replaceChildren();
   };
 
-  const draw = (): void => {
-    if (ctx.disposed) return;
-    if (session !== null && (ctx.loads !== session.loaded || !ctx.editable())) close();
+  /// L'immagine del riquadro aperto, se il riquadro vale ancora; se no lo
+  /// chiude senza scrivere e dà `null`.
+  const stillOpen = (): Unit | null => {
+    if (session === null) return null;
     const unit = unitNow();
-    if (session !== null && (unit === null || ctx.selection.length !== 1 || ctx.selection[0] !== session.key)) close();
+    if (ctx.loads !== session.loaded || !ctx.editable() || unit === null || ctx.selection.length !== 1 || ctx.selection[0] !== session.key) {
+      close();
+      return null;
+    }
     // Un altro strumento, o l'immagine ritagliata o cambiata da altri (Annulla, un altro riquadro):
     // il riquadro è di prima, e scriverlo la riporterebbe indietro.
-    if (session !== null && unit !== null && (ctx.tool !== session.tool || !sameCrop(session.crop, unit))) {
+    if (ctx.tool !== session.tool || (ctx.motoreTool ?? null) !== session.engineTool || !sameCrop(session.crop, unit)) {
       close();
       announce("draw.crop.cancelled");
+      return null;
     }
+    return unit;
+  };
+
+  const draw = (): void => {
+    if (ctx.disposed) return;
+    const unit = stillOpen();
     if (session === null || unit === null) {
       svg?.replaceChildren();
       return;
@@ -222,9 +235,10 @@ export function installCropImage(ctx: EditorContext): void {
 
   /// Scrive il ritaglio, se cambia ciò che si vede, e chiude.
   const applyCrop = (): void => {
+    // L'avviso di un cambio può non essere ancora arrivato: si ricontrolla qui.
+    const unit = stillOpen();
     const now = session;
-    const unit = unitNow();
-    if (now === null || unit === null) return close();
+    if (now === null || unit === null) return;
     const rect = now.rect;
     close();
     if (sameRect(rect, now.crop.rect)) return;
@@ -263,7 +277,7 @@ export function installCropImage(ctx: EditorContext): void {
     // Il riquadro è dell'immagine sola: la scelta si stringe a lei.
     if (ctx.selection.length !== 1 || ctx.selection[0] !== unit.key) ctx.select([unit.key]);
     const life = openLifetime();
-    session = { key: unit.key, loaded: ctx.loads, tool: ctx.tool, crop: state.crop, rect: startRect(state.crop), drag: null, life, url: null };
+    session = { key: unit.key, loaded: ctx.loads, tool: ctx.tool, engineTool: ctx.motoreTool ?? null, crop: state.crop, rect: startRect(state.crop), drag: null, life, url: null };
     const mine = session;
     if (state.kind === "crop") {
       const href = hrefOf(nodeOf(model, unit));

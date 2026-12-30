@@ -253,6 +253,21 @@ pub trait VaultRead: Send + Sync {
     /// È una **lettura** e sta fra le letture: un pannello "cestino" è una
     /// view, e una view disegna dal percorso di render.
     fn list_trash(&self) -> Result<Vec<TrashEntry>, PluginError>;
+
+    /// Le voci del cestino che [`empty_trash`](VaultStructure::empty_trash)
+    /// distruggerebbe adesso: quelle di cui il vault ha registrato l'arrivo.
+    ///
+    /// Serve a chi chiede conferma: una voce cestinata da un altro programma,
+    /// o ancora a metà strada in un'altra finestra, sta in
+    /// [`list_trash`](VaultRead::list_trash) ma svuotare non la tocca, e
+    /// contarla prometterebbe una distruzione che non avviene.
+    ///
+    /// Non attraversa il WIT, come
+    /// [`rename_document_reporting`](VaultStructure::rename_document_reporting):
+    /// chi non sa distinguere risponde con tutto il cestino.
+    fn list_emptiable_trash(&self) -> Result<Vec<TrashEntry>, PluginError> {
+        self.list_trash()
+    }
 }
 
 /// Scrivere il **testo** di un documento che già esiste — o che si sta creando
@@ -321,6 +336,11 @@ pub trait VaultWrite: VaultRead {
     /// l'impronta dei byte attuali e risponde `Conflict` senza modifiche se
     /// non coincide. Il controllo e la scrittura sono atomici. Non esiste
     /// una sovrascrittura cieca implicita.
+    ///
+    /// Un file **nuovo** che il suo formato non sa leggere (una nota non UTF-8,
+    /// per esempio) nasce lo stesso, senza modello, come all'apertura del vault.
+    /// Riscrivere un documento con byte illeggibili invece fallisce, e il file
+    /// resta com'era.
     ///
     /// La revisione restituita identifica i byte depositati. La precondizione
     /// si ottiene da `document_revision` o da una scrittura precedente, non

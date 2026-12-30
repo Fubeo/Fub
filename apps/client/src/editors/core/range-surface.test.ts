@@ -40,3 +40,24 @@ describe("una battuta in un tratto lascia i terminatori della nota", () => {
     expect(write(source, (slice) => slice.replace("Tre", "Tré"))).toBe(source.replace("Tre", "Tré"));
   });
 });
+
+describe("una sessione che non prende più battute", () => {
+  it("la battuta rifiutata non resta a schermo", () => {
+    const source = "# A\n\nUno.\n\n# B\n\nDue.\n";
+    const doc = session(source);
+    const port: RangeSessionPort = { ...doc.port, acceptSurfaceChange: () => ({ kind: "untracked" }) };
+    const surface = RangeSurface.open(port, { id: "r", anchor: { kind: "heading", heading: "B" } })!;
+    const before = surface.text();
+    let shown = "";
+    let readOnly = false;
+    surface.connect({
+      sync: (update) => { shown = update.text; },
+      setReadOnly: (value) => { readOnly = value; },
+    });
+    shown = before.replace("Due.", "Due. Perso");
+    expect(surface.write({ text: shown, operation: operationFromText(before, shown) })).toEqual({ kind: "refused" });
+    expect(shown).toBe(before);
+    expect(readOnly).toBe(true);
+    expect(doc.text()).toBe(source);
+  });
+});

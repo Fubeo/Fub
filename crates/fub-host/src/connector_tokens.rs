@@ -116,7 +116,20 @@ pub(crate) fn invoke(
     spec.validate_args(&args)?;
     let tokens = MachineTokens::new(config);
     if spec.id == CONNECTOR_TOKENS {
-        return Ok(CommandOutcome::done().with_effect(saved_effect(&tokens)));
+        let saved: Vec<&str> = CONNECTORS
+            .iter()
+            .filter(|id| tokens.token(id).is_some())
+            .map(|id| display(id))
+            .collect();
+        let said = if saved.is_empty() {
+            Text::key("host.connector.none")
+        } else {
+            Text::message(
+                "host.connector.list",
+                vec![Arg::text("connectors", saved.join(", "))],
+            )
+        };
+        return Ok(CommandOutcome::notify(said).with_effect(saved_effect(&tokens)));
     }
     let args = Args::new(&args);
     let connector = args.text(CONNECTOR).expect("spec validata");
@@ -195,6 +208,13 @@ mod tests {
 
         let listed = run(config, CONNECTOR_TOKENS, serde_json::json!({}));
         assert_eq!(saved(&listed), serde_json::json!(["notion"]));
+        // La risposta si legge anche dalla palette, senza il token.
+        let said = format!("{:?}", listed.notify);
+        assert!(
+            said.contains("host.connector.list") && said.contains("Notion"),
+            "{said}"
+        );
+        assert!(!said.contains("secret_abc"));
 
         let forgotten = run(
             config,

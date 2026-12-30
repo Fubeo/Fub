@@ -19,7 +19,7 @@ vi.mock("../../../state/note-cards", () => ({ isNoteDoc: (doc: string) => doc.en
 vi.mock("../../../state/document-controller", () => ({
   copyNoteLinks: async (docs: string[]) => world.log.push(`copy links ${docs.join(",")}`),
   focusEditor: () => world.log.push("focus editor"),
-  openDocument: async (doc: string) => (world.log.push(`open ${doc}`), true),
+  openDocument: async (doc: string, options?: { gesture?: boolean }) => (world.log.push(`open ${doc}${options?.gesture ? "" : " senza gesto"}`), true),
   openDocumentAside: async (doc: string) => world.log.push(`aside ${doc}`),
   peekDocument: async (doc: string) => world.log.push(`peek ${doc}`),
   reveal: async () => {},

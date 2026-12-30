@@ -592,6 +592,18 @@ function gatedAttribute(attributes: readonly NameAttribute[], hooks: ReadonlySet
   return null;
 }
 
+/// Un composto che sceglie elementi senza nominarne uno: un tipo, `*`,
+/// `[class]` (o `[class*=" "]`), una pseudo-classe da sola, `:not(…)`. Dentro
+/// una cornice del contenuto prende anche le celle.
+function nameless(compound: string, tokens: ReturnType<typeof selectorTokens>): boolean {
+  if (tokens.types.length > 0 || universal(compound)) return true;
+  if (ownClasses(compound).length > 0) return false;
+  if (tokens.attributes.some(({ name, exact, names }) => name === "class" && !exact && names.length === 0)) return true;
+  const start = compound.slice(skipTrivia(compound, 0, compound.length));
+  if (/^:not\(/i.test(start)) return true;
+  return /^:(?!:)/.test(start) && tokens.hooks.length === 0 && !start.includes("[");
+}
+
 /// Dove sta ciò che un selettore sceglie, per le regole annidate dentro.
 interface ContentPlace {
   /// Un antenato è `.look-tema`.
@@ -649,14 +661,14 @@ function contentLookViolations(source: string, root: Root, gate: ContentGate): I
           own = false;
           break;
         }
-        if (!above && scope && (tokens.types.length > 0 || universal(compound.text))) {
+        if (!above && scope && nameless(compound.text, tokens)) {
           out.push(violation(source, at, "content-look",
             `${compound.text.trim()} dentro .${scope} è contenuto con l'aspetto del file: vale soltanto sotto .look-tema`));
           own = false;
           break;
         }
         own ||= ownClasses(compound.text).includes(LOOK_TEMA);
-        scope ??= tokens.hooks.find((hook) => scopes.has(hook.text))?.text ?? null;
+        scope ??= tokens.hooks.find((hook) => scopes.has(hook.text))?.text ?? gatedAttribute(tokens.attributes, scopes)?.hook ?? null;
       }
       reached.push({ above, under: above || own, scope });
     }
@@ -896,9 +908,7 @@ function valueViolation(value: string, vocabulary: Vocabulary = CORE_VOCABULARY)
     ) {
       return `funzione ${name} non ammessa`;
     } else if (name === "var") {
-      let cursor = open + 1;
-      while (cursor < value.length && /\s/.test(value[cursor]!)) cursor += 1;
-      const argument = identifier(value, cursor);
+      const argument = identifier(value, skipTrivia(value, open + 1, value.length));
       if (!argument || !customPropertyName(decodeCssEscapes(argument.value))) {
         return "custom property non canonica in var()";
       }
@@ -1100,52 +1110,117 @@ function urlViolations(source: string, root: Root, assetNamespace: string): Inde
   return out;
 }
 
+/** Le condizioni (`@media`, `@supports`…) attorno a `decl`, da fuori a dentro. */
+function conditionsOf(decl: Declaration): string[] {
+  const conditions: string[] = [];
+  for (let up = decl.parent as ChildNode | Root | undefined; up && up.type !== "root"; up = up.parent as ChildNode | Root | undefined) {
+    if (up.type !== "atrule") continue;
+    const name = decodeCssEscapes(up.name).toLowerCase();
+    if (name !== "layer") conditions.unshift(`@${name} ${withoutComments(up.params)}`);
+  }
+  return conditions;
+}
+
+function withoutComments(value: string): string {
+  return value.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+}
+
+/** I ruoli che il foglio dichiara sempre: uno scritto solo dentro una
+ * condizione manca a chi non la soddisfa. */
 function declaredRoles(root: Root): Set<string> {
   const declared = new Set<string>();
   root.walkDecls((decl: Declaration) => {
     const property = decodeCssEscapes(decl.prop);
-    if (property.startsWith("--") && property.length > 2) declared.add(property.slice(2));
+    if (property.startsWith("--") && property.length > 2 && conditionsOf(decl).length === 0) declared.add(property.slice(2));
   });
   return declared;
 }
 
+/** Vero se `condition` vale soltanto coi colori forzati dal sistema: li
+ * chiedono tutte le sue alternative, e nessuna li nega. */
+function onlyForcedColors(condition: string): boolean {
+  if (!condition.startsWith("@media ")) return false;
+  return condition.slice("@media ".length).split(",").every((branch) =>
+    /\(\s*forced-colors\s*:\s*active\s*\)/i.test(branch) && !/\b(?:not|or)\b/i.test(branch));
+}
+
+/** Quanto pesa `:root` nella regola di `decl` (`:root:root` pesa due); zero se
+ * la regola sceglie altro, o `:root` soltanto in certi stati. */
+function rootWeight(decl: Declaration): number {
+  let weight = 0;
+  let rules = 0;
+  for (let up = decl.parent as ChildNode | Root | undefined; up && up.type !== "root"; up = up.parent as ChildNode | Root | undefined) {
+    if (up.type !== "rule") continue;
+    if (++rules > 1) return 0;
+    for (const selector of withoutComments(up.selector).split(",")) {
+      if (/^\s*(?::root)+\s*$/i.test(selector)) weight = Math.max(weight, selector.trim().length / ":root".length);
+    }
+  }
+  return weight;
+}
+
+interface RoleDeclaration {
+  readonly role: string;
+  readonly value: string;
+  readonly important: boolean;
+  readonly conditions: readonly string[];
+  /** Il peso di `:root`; zero per ogni altro selettore. */
+  readonly weight: number;
+}
+
 /**
  * I valori dei ruoli, come li vede il browser: prima il foglio da solo, poi
- * uno per ogni condizione (`@media`, `@supports`…) che ne cambia qualcuno, col
- * resto del foglio sotto. Dove i colori li forza il sistema il foglio non
- * decide, e la condizione non si conta. Un foglio che non si legge non ha
- * ruoli: lo rifiuta già `themeCssViolations`.
+ * uno per ogni condizione (`@media`, `@supports`…) che ne cambia qualcuno, con
+ * sotto le condizioni che la contengono e il resto del foglio. Fra due valori
+ * vince quello che vince nel browser: `!important`, poi il selettore più
+ * specifico, poi l'ultimo scritto. Se un ruolo cambia anche fuori da `:root`
+ * la condizione si guarda due volte, senza e con quei valori. Dove i colori li
+ * forza il sistema il foglio non decide, e la condizione non si conta. Un
+ * foglio che non si legge non ha ruoli: lo rifiuta già `themeCssViolations`.
  */
 export function themeRoleValues(css: string): Map<string, string>[] {
-  const groups = new Map<string, Map<string, { value: string; important: boolean }>>([["", new Map()]]);
+  const declarations: RoleDeclaration[] = [];
   try {
     parse(css).walkDecls((decl: Declaration) => {
       const property = decodeCssEscapes(decl.prop);
       if (!property.startsWith("--") || property.length <= 2) return;
-      const conditions: string[] = [];
-      for (let up: ChildNode | Root | undefined = decl.parent as ChildNode | Root | undefined; up && up.type !== "root"; up = up.parent as ChildNode | Root | undefined) {
-        if (up.type !== "atrule") continue;
-        const name = decodeCssEscapes(up.name).toLowerCase();
-        if (name !== "layer") conditions.unshift(`@${name} ${up.params}`);
-      }
-      if (conditions.some((condition) => /forced-colors\s*:\s*active/i.test(condition))) return;
-      const key = conditions.join(" ");
-      const roles = groups.get(key) ?? new Map<string, { value: string; important: boolean }>();
-      groups.set(key, roles);
-      const important = decl.important === true;
-      const role = property.slice(2);
-      if (roles.get(role)?.important && !important) return;
-      roles.set(role, { value: decl.value.replace(/\/\*[\s\S]*?\*\//g, "").trim(), important });
+      const conditions = conditionsOf(decl);
+      if (conditions.some(onlyForcedColors)) return;
+      declarations.push({
+        role: property.slice(2),
+        value: withoutComments(decl.value),
+        important: decl.important === true,
+        conditions,
+        weight: rootWeight(decl),
+      });
     });
   } catch {
     return [];
   }
-  const base = groups.get("")!;
-  return [...groups.values()].map((roles) => {
-    const seen = new Map([...base].map(([role, { value }]) => [role, value]));
-    for (const [role, { value, important }] of roles) if (important || !base.get(role)?.important) seen.set(role, value);
-    return seen;
+  const chains = new Map<string, readonly string[]>([["[]", []]]);
+  for (const { conditions } of declarations) chains.set(JSON.stringify(conditions), conditions);
+  return [...chains.values()].flatMap((chain) => {
+    const active = declarations.filter(({ conditions }) =>
+      conditions.length <= chain.length && conditions.every((condition, i) => condition === chain[i]));
+    const always = active.filter(({ weight }) => weight > 0);
+    return always.length === active.length ? [cascade(active)] : [cascade(always), cascade(active)];
   });
+}
+
+/** Il valore che vince per ogni ruolo; `declarations` è in ordine di foglio. */
+function cascade(declarations: readonly RoleDeclaration[]): Map<string, string> {
+  const winners = new Map<string, RoleDeclaration>();
+  // Un selettore che non è `:root` cambia il valore dove sceglie: sta sopra.
+  const weight = (declaration: RoleDeclaration): number => (declaration.weight === 0 ? Infinity : declaration.weight);
+  for (const next of declarations) {
+    const before = winners.get(next.role);
+    if (before !== undefined) {
+      if (before.important && !next.important) continue;
+      if (before.important === next.important && weight(before) > weight(next)) continue;
+    }
+    winners.set(next.role, next);
+  }
+  return new Map([...winners].map(([role, { value }]) => [role, value]));
 }
 
 /** The exact source ranges used by both sanitization and theme materialization. */

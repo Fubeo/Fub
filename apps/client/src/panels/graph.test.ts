@@ -7,6 +7,7 @@ import type { GraphState } from "../grafo/state";
 const hoisted = vi.hoisted(() => ({
   failLazy: false,
   lastEvents: null as GrafoChartEvents | null,
+  lastLayout: undefined as GrafoChartOptions["layout"],
   lastChart: null as ReturnType<typeof makeFakeChart> | null,
   openBesideMock: vi.fn(),
   openWikilinkMock: vi.fn().mockResolvedValue(undefined),
@@ -91,7 +92,10 @@ function makeFakeChart(conf: GraphConf, events: GrafoChartEvents) {
     setPath: vi.fn(),
     setA11yLabel: vi.fn(),
     nodeCount: vi.fn(() => state.meta?.length ?? 0),
-    snapshot: vi.fn(() => new Map<string, [number, number]>([["Note/A.md", [10, 20]]])),
+    snapshot: vi.fn(() => ({
+      at: new Map<string, [number, number]>([["Note/A.md", [10, 20]]]),
+      pins: new Set(["Note/A.md"]),
+    })),
     pulse: vi.fn(() => ({ data: new Float32Array(16), at: 0 })),
     state: () => state as GraphState,
   };
@@ -104,6 +108,7 @@ vi.mock("../grafo/lazy", () => ({
   createGrafoChart: (options: GrafoChartOptions) => {
     if (hoisted.failLazy) throw new Error("lazy-boom");
     hoisted.lastEvents = options.events;
+    hoisted.lastLayout = options.layout;
     const fake = makeFakeChart(options.conf, options.events);
     hoisted.lastChart = fake;
     return fake.chart;
@@ -141,6 +146,7 @@ vi.mock("./graph-commands", () => ({
 import { t } from "../i18n/strings";
 import { currentHints, resetHintSources } from "../editors/core/hints";
 import { customRenderer, NO_RENDER_CONTEXT } from "../ui/custom";
+import { state } from "../state/store";
 import { Lifetime } from "../ui/lifetime";
 import { activeGraphChart, GRAPH_NS, mountGraph } from "./graph";
 import { graphPanes, setGraphMode } from "./graph-pane";
@@ -230,6 +236,31 @@ describe("panels/graph (Piano 5 T19)", () => {
     expect(hoisted.lastChart!.spies.unmount).toHaveBeenCalledTimes(1);
     expect(graphPanes().length).toBe(0);
     expect(activeGraphChart()).toBeNull();
+  });
+
+  it("riapre col layout e i nodi fissati di prima, ma solo nello stesso vault", async () => {
+    const renderer = customRenderer(GRAPH_NS, {})!;
+    const visit = async (vault: string) => {
+      state.vaultRoot = vault;
+      const paneEl = document.createElement("div");
+      paneEl.dataset.pane = "p1";
+      const host = document.createElement("div");
+      paneEl.append(host);
+      document.body.append(paneEl);
+      const dispose = renderer(host, { nodes: ["Note/A.md"], edges: [] }, vi.fn(), NO_RENDER_CONTEXT);
+      await tick();
+      dispose?.();
+      return hoisted.lastLayout;
+    };
+    try {
+      await visit("/uno");
+      const again = await visit("/uno");
+      expect([...again!.pins]).toEqual(["Note/A.md"]);
+      expect(again!.at.get("Note/A.md")).toEqual([10, 20]);
+      expect(await visit("/due")).toBeUndefined();
+    } finally {
+      state.vaultRoot = "";
+    }
   });
 
   it("mostra lo stato vuoto con 0 nodi e lo stato errore con Riprova se il motore fallisce", async () => {

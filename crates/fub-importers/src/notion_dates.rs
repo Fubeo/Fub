@@ -312,7 +312,7 @@ fn api_offset(zone: &str) -> Option<String> {
     if zone == "Z" {
         return Some(zone.into());
     }
-    let (hour, minute) = zone.get(1..)?.split_once(':')?;
+    let (hour, minute) = zone.strip_prefix(['+', '-'])?.split_once(':')?;
     if !digits(hour, 2, 2) || !digits(minute, 2, 2) {
         return None;
     }
@@ -597,6 +597,8 @@ mod tests {
             "2026-10-02T25:00:00.000Z",
             "2026-10-02T15:30:61Z",
             "2026-10-02T15:30:00+2",
+            "2026-10-02T15:30:00x02:00",
+            "2026-10-02T15:30:00 02:00",
             "2026-10-02T15:30:00+02:00:00",
             "2026-10-02T1:30",
             "October 2, 2026",

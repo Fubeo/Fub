@@ -52,6 +52,10 @@ describe("i numeri nella lingua della tabella", () => {
     expect(read("2,520", "en-US")).toBe(2520);
     expect(read("1.240", "en")).toBe(1.24);
     expect(read("1.240,50", "en")).toBeNull();
+    // Le migliaia non cominciano da zero: non è centoventitré.
+    expect(read("0.123", "it")).toBeNull();
+    expect(read("0,123", "en")).toBeNull();
+    expect(read("0,123", "it")).toBe(0.123);
     expect(read("1,5", "en")).toBeNull();
   });
 

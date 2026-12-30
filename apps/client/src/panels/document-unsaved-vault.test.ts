@@ -274,4 +274,36 @@ describe("«Modifiche non salvate» ritirata al cambio vault o allo smontaggio",
     await settle();
     expect(sessions.inspect(BENVENUTO)).toMatchObject({ dirty: true });
   });
+
+  /// Due note con del testo che non si salva, nello stesso riquadro.
+  async function twoUnsaved(): Promise<{ paneId: string; asking: () => HTMLElement[] }> {
+    const { host, sessions } = await unsavedNote();
+    void host;
+    await open("Altra.md");
+    await waitFor("l'editor dell'altra", () => shows("Altra"));
+    appendToTextEditor(`\n${TYPED}`);
+    await waitFor("il testo nell'altra", () => sessions.isDirty("Altra.md") && sessions.isDirty(BENVENUTO));
+    const layouts = await import("../state/layout");
+    return { paneId: layouts.layout.focus, asking: await closeQuestions() };
+  }
+
+  it.each(["tutte le schede", "il riquadro"])("chiudendo %s, smontato il controller la domanda non torna per la nota dopo", async (what) => {
+    const { paneId, asking } = await twoUnsaved();
+    const layouts = await import("../state/layout");
+    const controller = await import("../state/document-controller");
+    if (what === "il riquadro") {
+      layouts.split(paneId, "row");
+      layouts.layout.focus = paneId;
+      const { allCommands } = await import("../ui/commands");
+      void allCommands().find((command) => command.id === "shell.pane.close")!.run!();
+    } else void controller.closeAllAndRelease(paneId);
+    await waitFor("la prima domanda", () => asking().length === 1);
+
+    const shell = await import("../desktop-shell");
+    (await shell.startup)();
+    for (let i = 0; i < 6; i += 1) {
+      await settle();
+      expect(asking()).toHaveLength(0);
+    }
+  });
 });

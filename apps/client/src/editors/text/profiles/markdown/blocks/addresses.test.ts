@@ -49,6 +49,38 @@ describe("«Copia il link al blocco»", () => {
   });
 });
 
+describe("il link a un titolo", () => {
+  const link = (doc: string, at = 0) => {
+    const state = stateOf(doc);
+    const index = blocksOf(state).findIndex((block) => block.from === at);
+    const { fragment, changes } = blockAnchor(state, blocksOf(state), index, () => 0.5);
+    return { fragment, doc: changes ? state.update({ changes }).state.doc.toString() : null };
+  };
+
+  it("usa il testo com'è, coi segni che chi risolve già ignora", () => {
+    for (const text of ["Semplice", "C# e F#", "Con **enfasi** e `codice`", "Ciao, Mondo!", "Costo 5$"]) {
+      expect(link(`# ${text}\n\nAltro`)).toEqual({ fragment: text, doc: null });
+    }
+  });
+
+  it("toglie i segni di un link dentro il titolo, che chiuderebbero il wikilink", () => {
+    expect(link("# Con [[Nota]] dentro")).toEqual({ fragment: "Con Nota dentro", doc: null });
+    expect(link("# Con [[Nota|un nome]]")).toEqual({ fragment: "Con un nome", doc: null });
+    expect(link("# Vedi [qui](https://esempio.it/a)")).toEqual({ fragment: "Vedi qui", doc: null });
+  });
+
+  it("dà un id a un titolo che il testo non ritrova", () => {
+    expect(link("# Note\n\nUno\n\n# Note\n\nDue", 13)).toEqual({ fragment: "^i00000", doc: "# Note\n\nUno\n\n# Note ^i00000\n\nDue" });
+    expect(link("# Note\n\nUno\n\n# Note\n\nDue")).toEqual({ fragment: "Note", doc: null });
+    expect(link("# Fine <b>x</b>")).toEqual({ fragment: "^i00000", doc: "# Fine <b>x</b> ^i00000" });
+    // Dopo un `^` il link leggerebbe un id, e senza il titolo è un altro.
+    expect(link("# Vale 2^10 volte")).toEqual({ fragment: "^i00000", doc: "# Vale 2^10 volte ^i00000" });
+    // L'id prende il posto dei `#` di chiusura: prima di loro non sarebbe un id.
+    expect(link("# Fine <b>x</b> ##")).toEqual({ fragment: "^i00000", doc: "# Fine <b>x</b> ^i00000" });
+    expect(link("# Fine <b>x</b> ^i00000")).toEqual({ fragment: "^i00000", doc: null });
+  });
+});
+
 describe("«Trasforma in» con l'indirizzo", () => {
   const to = (doc: string, target: TransformTarget, selection: EditorSelection | number = 0) => {
     const state = stateOf(doc, selection);

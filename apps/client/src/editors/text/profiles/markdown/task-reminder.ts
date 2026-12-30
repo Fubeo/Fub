@@ -14,6 +14,7 @@ import type { EditorState, TransactionSpec } from "@codemirror/state";
 import { REMINDER_MARK, taskChecked, taskReminder, type TaskReminder } from "../../../../rules/mirrored";
 import { listItem } from "../../../../rules/syntax";
 import { liveProjection, liveTaskEnd, type Projection } from "./task-due";
+import { markPlace, writeMark, type MarkPlace } from "./task-mark-write";
 
 /// Un promemoria scritto, e quello detto a parole: stanno con le date dette
 /// (`dates.ts`), che il «/» legge senza caricare l'editor.
@@ -23,8 +24,7 @@ import type { ReminderTime } from "./dates";
 /// Il promemoria di una proiezione, riportato alle posizioni d'origine:
 /// `[from, to)` copre il segno, la data e l'ora nel testo. `whole` dice se il
 /// tratto d'origine è tutto testo del compito, senza segni in mezzo (un
-/// codice, un link): solo allora la pastiglia lo sostituisce e la scrittura
-/// lo riscrive al suo posto.
+/// codice, un link): solo allora la pastiglia lo sostituisce.
 export function projectedReminder(projection: Projection): (TaskReminder & { source: [number, number]; whole: boolean }) | null {
   const reminder = taskReminder(projection.text);
   if (!reminder || reminder.to <= reminder.from) return null;
@@ -40,8 +40,8 @@ export interface ReminderTask {
   /// Dove finisce il testo del compito (il primo paragrafo).
   readonly textEnd: number;
   readonly checked: boolean;
-  /// Il promemoria che c'è, se c'è.
-  readonly reminder: (TaskReminder & { source: [number, number]; whole: boolean }) | null;
+  /// Il promemoria che c'è, se c'è, e dove si riscrive.
+  readonly reminder: (TaskReminder & { source: [number, number]; place: MarkPlace }) | null;
 }
 
 /// Il compito sulla riga di `pos`, o `null` se la riga non è un compito.
@@ -54,11 +54,12 @@ export function reminderTaskAt(state: EditorState, pos: number): ReminderTask | 
   const taskEnd = liveTaskEnd(tree, boxFrom, row.to);
   const source = state.doc.sliceString(row.from, taskEnd);
   const projection = liveProjection(tree, source, row.from, row.from + entry.boxTo, taskEnd);
+  const found = projectedReminder(projection);
   return {
     boxFrom,
     textEnd: taskEnd,
     checked: taskChecked(entry.symbol),
-    reminder: projectedReminder(projection),
+    reminder: found && { ...found, place: markPlace(projection, found.from, found.to, REMINDER_MARK) },
   };
 }
 
@@ -67,23 +68,10 @@ export function reminderSource(when: ReminderTime): string {
   return `${REMINDER_MARK} ${when.date} ${when.time}`;
 }
 
-/// La scrittura del promemoria del compito `task`: al posto di quello che
-/// c'è, se si può riscrivere dove sta, altrimenti in fondo al testo del
-/// compito, dove diventa l'ultimo `⏰` (quello che conta). `null` lo toglie,
-/// con lo spazio che lo precedeva. Un passo d'annullamento solo.
+/// La scrittura del promemoria del compito `task` (`writeMark`): al posto di
+/// quello che c'è, o in fondo al testo del compito. `null` lo toglie.
 export function writeReminder(state: EditorState, task: ReminderTask, when: ReminderTime | null): TransactionSpec | null {
-  const current = task.reminder;
-  if (current && current.whole) {
-    const [from, to] = current.source;
-    if (when) return { changes: { from, to, insert: reminderSource(when) }, userEvent: "input" };
-    const before = state.doc.sliceString(Math.max(0, from - 1), from);
-    return { changes: { from: before === " " || before === "\t" ? from - 1 : from, to, insert: "" }, userEvent: "input" };
-  }
-  if (!when) return null;
-  const line = state.doc.lineAt(task.textEnd);
-  const text = state.doc.sliceString(line.from, task.textEnd);
-  const end = line.from + text.trimEnd().length;
-  return { changes: { from: end, to: task.textEnd, insert: ` ${reminderSource(when)}` }, userEvent: "input" };
+  return writeMark(state, task.textEnd, task.reminder?.place ?? null, REMINDER_MARK, when && `${when.date} ${when.time}`);
 }
 
 /// `AAAA-MM-GG HH:MM` letto.

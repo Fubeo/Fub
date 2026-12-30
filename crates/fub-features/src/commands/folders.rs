@@ -216,6 +216,34 @@ fn move_folder(
     })
 }
 
+/// Riporta la cartella dalla tappa intermedia al nome che aveva, e dà l'errore
+/// da mostrare: il motivo `error`, o, se nemmeno il ritorno riesce, dov'è
+/// rimasta.
+fn back_from_hop(
+    host: &mut dyn HostApi,
+    hop: &str,
+    folder: &str,
+    error: PluginError,
+) -> PluginError {
+    let back = match folder_tree(host, hop) {
+        // Lo spostamento fallito non ha lasciato niente nella tappa.
+        Ok(None) => return error,
+        Ok(Some(tree)) => move_folder(host, hop, folder, &tree).map(|_| ()),
+        Err(failure) => Err(failure),
+    };
+    match back {
+        Ok(()) => error,
+        Err(failure) => PluginError::Conflict(Text::message(
+            E_FOLDER_ROLLBACK,
+            vec![
+                Arg::text(A_FOLDER, folder),
+                Arg::text(A_REASON, error.to_string()),
+                Arg::text(A_FAILED, format!("«{hop}» ({failure})")),
+            ],
+        )),
+    }
+}
+
 /// I perché da mostrare dopo uno spostamento o un cestinamento riuscito: i
 /// link rimasti vecchi e le cartelle rimaste piene.
 fn folder_leftovers(warnings: &[Failure], kept: &[String]) -> String {
@@ -280,15 +308,15 @@ pub(super) fn folder_rename(
     // è la stessa cartella, e si passa da una tappa intermedia.
     let only_case =
         fub_abi::rules::path::resolution_key(&to) == fub_abi::rules::path::resolution_key(&folder);
-    if !only_case {
-        let taken = match folder_tree(host, &to)? {
-            Some(there) => !there.entries.is_empty(),
-            // Non una cartella: forse un file con quel nome.
-            None => archive_revision(host, &DocId::new(&*to))?.is_some(),
-        };
-        if taken {
-            return Err(PluginError::AlreadyExists(to.into()));
-        }
+    let taken = match folder_tree(host, &to)? {
+        // Anche a parità di maiuscole: su un disco che le distingue è un'altra
+        // cartella, e le sue voci non si mescolano.
+        Some(there) => !there.entries.is_empty(),
+        // Non una cartella: forse un file con quel nome.
+        None => !only_case && archive_revision(host, &DocId::new(&*to))?.is_some(),
+    };
+    if taken {
+        return Err(PluginError::AlreadyExists(to.into()));
     }
 
     if mode.is_dry_run() {
@@ -330,7 +358,12 @@ pub(super) fn folder_rename(
         let first = move_folder(host, &folder, &hop, &tree)?;
         let hopped =
             folder_tree(host, &hop)?.ok_or_else(|| PluginError::NotFound(hop.clone().into()))?;
-        let mut second = move_folder(host, &hop, &to, &hopped)?;
+        // La tappa ha un nome che nessuno ha chiesto: se da lì non si arriva,
+        // la cartella torna a chiamarsi com'era.
+        let mut second = match move_folder(host, &hop, &to, &hopped) {
+            Ok(second) => second,
+            Err(error) => return Err(back_from_hop(host, &hop, &folder, error)),
+        };
         second.warnings.extend(first.warnings);
         second.kept.extend(first.kept);
         second

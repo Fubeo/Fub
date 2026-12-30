@@ -146,7 +146,7 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
   });
 
   it("rinomina sul posto: un nome rifiutato lascia il campo aperto, uno preso lo chiude e rende il fuoco", async () => {
-    const answers = [false, true];
+    const answers = [false, false, true];
     const onRenameSheet = vi.fn(async () => answers.shift()!);
     const onDone = vi.fn();
     const { host, tab, close } = mounted({ onRenameSheet, onDone });
@@ -163,6 +163,12 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     input.value = "";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(place.style.minWidth).toBe("36px");
+    // Anche il nome vuoto va al foglio, che dice perché non lo prende.
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onRenameSheet).toHaveBeenLastCalledWith("s2", "");
+    expect(host.querySelector(".xl-st.editing input")).toBe(input);
     input.value = "Ricavi";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(place.textContent).toBe("Ricavi");

@@ -188,6 +188,20 @@ describe("exportDialog", () => {
     expect((await answer)!.options).toEqual({ background: "none", scope: "boards", boards: ["b1", "b2"] });
   });
 
+  it("«Trasparente» torna quando si lascia il JPEG, e si ricorda", async () => {
+    const answer = open();
+    choose("Trasparente");
+    choose("JPEG");
+    choose("SVG");
+    expect(option("Trasparente").checked).toBe(true);
+    expect(option("Trasparente").disabled).toBe(false);
+    choose("JPEG");
+    submit();
+    const chosen = (await answer)!;
+    expect(chosen.options).toMatchObject({ background: "paper" });
+    expect(chosen.memory).toMatchObject({ format: "jpeg", background: "none" });
+  });
+
   it("il JPEG ha sempre la carta, e lo dice", async () => {
     const answer = open();
     choose("Trasparente");

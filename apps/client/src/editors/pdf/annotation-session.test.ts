@@ -28,7 +28,7 @@ function makeFakeHost(initial: Record<string, string> = {}) {
     },
     async readForSurface(id: string) {
       const text = files.get(id);
-      if (text === undefined) throw new Error("not found");
+      if (text === undefined) throw { kind: "not_found", message: id };
       return { text, revision: "1" } as unknown as Awaited<ReturnType<PdfAnnotationHost["readForSurface"]>>;
     },
     attachSurface(id: string, surface: { id: string; sync(update: { kind: "text"; text: string }): void }) {
@@ -131,6 +131,8 @@ describe("editors/pdf/annotation-session", () => {
       },
     });
     await sFail.open();
+    // Il file che non c'è ancora non è un guasto: l'avviso è del gesto.
+    expect(notifyMock).not.toHaveBeenCalled();
     expect(await sFail.add(1, { k: "rect", c: "#000000", s: 2, x: 0, y: 0, w: 10, h: 10 })).toBeNull();
     expect(notifyMock).toHaveBeenCalled();
     sFail.dispose();

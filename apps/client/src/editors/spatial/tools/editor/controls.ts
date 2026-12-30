@@ -69,6 +69,8 @@ export interface ControlsContext {
   /// Mostra il pulsante delle immagini del vault nella colonna: non col motore del
   /// Completo, dove come in VectorCraft l'immagine si mette da File › Inserisci.
   syncInsert: () => void;
+  /// La barra della selezione: i comandi che servono, i nomi e i tasti.
+  syncArrange: () => void;
   refresh: () => void;
 }
 
@@ -78,7 +80,7 @@ export function installControls(ctx: EditorContext): void {
     life, has, relabels, drawingFonts, style, widthsNow, root, surface, insertGroup, imageButton,
     widthButtons, showWidthLabels, undoButton, redoButton, deleteButton, selectionButton,
     propertiesButton, layerGroup, layersButton, layerText, layerStateText, historyPanel, accessPanel, panel, pageButton, historyButton, accessButton, titleInput, arrangeBar, nameArrange,
-    arrangeButtons, arrangeMore, duplicateButton, groupButton, ungroupButton, linkText, openLinkText, linkButton, openLinkButton, unlinkButton, orderButton,
+    arrangeButtons, arrangeMore, duplicateButton, groupButton, ungroupButton, linkButton, openLinkButton, unlinkButton, orderButton,
     intoButton, alignButton, shapeButton, opacityField, opacityInput, linkLayer, painter, builder, paintSource, chosenSheet, editable, isolatedNode, isolationChain, currentLayers, announce, showPage,
     readFirst, showGrid, viewArea, selectedUnits, inOrder, frameNow, showHandles, outlineNow,
     syncTree, showHistory, syncHistory, showAccess, syncAccess, syncDescriptions, showPanel, syncProperties, changeField, options
@@ -400,9 +402,9 @@ export function installControls(ctx: EditorContext): void {
     // Cercare i collegamenti fra gli oggetti scelti costa: se il pulsante non
     // c'è, non serve sapere se si spegne.
     linkButton.disabled = !linkButton.hidden && ctx.shownLink === null && units.length > 0 && holdsLinks(ctx.engine.model!, units);
-    nameArrange(linkButton, linkText(), "Mod-k");
     openLinkButton.hidden = options.links === undefined || (ctx.shownLink?.target ?? null) === null;
-    nameArrange(openLinkButton, openLinkText(), "Alt-Enter");
+    // I nomi seguono il collegamento scelto, e i tasti il motore che arriva o si spegne.
+    for (const command of ctx.barCommands) nameArrange(command.control, command.label(), command.binding, command.engine);
     unlinkButton.hidden = !has("links") || !units.some(isLink);
     // Con un livello solo, che ha già tutto, non c'è dove spostare.
     const layers = rootLayers(currentLayers());
@@ -434,6 +436,7 @@ export function installControls(ctx: EditorContext): void {
     else surface.focus({ preventScroll: true });
   };
 
+  ctx.syncArrange = syncArrange;
   ctx.syncInsert = () => {
     insertGroup.hidden = !ctx.insertsImages(ctx.features) || ctx.completoMotore?.()?.conMotore?.() === true;
   };

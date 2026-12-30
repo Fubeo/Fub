@@ -19,6 +19,7 @@ use write_fonts::{dump_table, FontBuilder};
 
 use super::describe::{hold, Coordinate, WIDTHS};
 use super::settle::{settle_gpos, settle_gsub};
+use super::weight::names_copy_small;
 use super::{damaged, FontError};
 
 // --- istanziare --------------------------------------------------------------
@@ -357,7 +358,11 @@ pub(super) fn shortest(value: f64) -> String {
 /// La tabella `name` col nome PostScript `postscript` in ogni record che lo
 /// porta, o in uno nuovo se non ce n'è.
 fn with_postscript_name(font: &FontRef, postscript: &str) -> Option<Vec<u8>> {
-    let mut name: Name = font.name().ok()?.to_owned_table();
+    let read = font.name().ok()?;
+    if !names_copy_small(&read) {
+        return None;
+    }
+    let mut name: Name = read.to_owned_table();
     let mut found = false;
     for record in name
         .name_record
