@@ -570,6 +570,7 @@ impl Workspace {
         // Il riferimento wiki nuovo dipende solo da `from` e `to`: si chiede
         // all'anagrafe alla prima wikilink che lo richiede, non a ognuna.
         let mut wiki_ref: Option<String> = None;
+        let mut wiki_paths = WikiPaths::new(from, to, true);
         for (src, metadata) in &self.indexes.core.metas {
             let mut rewrites = Vec::new();
             let mut paths = HashMap::new();
@@ -595,24 +596,35 @@ impl Workspace {
                     continue;
                 }
                 let replacement = match &link.target {
-                    LinkTarget::Wiki { .. } => wiki_ref
-                        .get_or_insert_with(|| {
-                            let name = to.as_str().rsplit('/').next().unwrap_or(to.as_str());
-                            let key = fub_abi::rules::path::resolution_key(name);
-                            let contended = self.indexes.core.entries.keys().any(|id| {
-                                id != to
-                                    && id != from
-                                    && fub_abi::rules::path::resolution_key(
-                                        id.as_str().rsplit('/').next().unwrap_or(id.as_str()),
-                                    ) == key
-                            });
-                            if contended {
-                                to.as_str().to_string()
-                            } else {
-                                name.to_string()
-                            }
+                    LinkTarget::Wiki { page, .. } => wiki_paths
+                        .text(page, || {
+                            let entries = self.indexes.core.entries.keys();
+                            entries.filter(|id| *id != to && *id != from)
                         })
-                        .clone(),
+                        .unwrap_or_else(|| {
+                            wiki_ref
+                                .get_or_insert_with(|| {
+                                    let name =
+                                        to.as_str().rsplit('/').next().unwrap_or(to.as_str());
+                                    let key = fub_abi::rules::path::resolution_key(name);
+                                    let contended = self.indexes.core.entries.keys().any(|id| {
+                                        id != to
+                                            && id != from
+                                            && fub_abi::rules::path::resolution_key(
+                                                id.as_str()
+                                                    .rsplit('/')
+                                                    .next()
+                                                    .unwrap_or(id.as_str()),
+                                            ) == key
+                                    });
+                                    if contended {
+                                        to.as_str().to_string()
+                                    } else {
+                                        name.to_string()
+                                    }
+                                })
+                                .clone()
+                        }),
                     LinkTarget::Path(written) => {
                         let Some(reference) = path_reference(written, src, to, true) else {
                             continue;
@@ -1242,6 +1254,10 @@ impl Workspace {
         // dire se c'è davvero qualcosa da riscrivere.
         sources.insert(from.clone());
 
+        let mut pages = WikiPaths::new(from, to, false);
+        let mut files = WikiPaths::new(from, to, true);
+        let rivals = || self.indexes.core.metas.keys().filter(|id| rival(id));
+
         let mut prepared = Vec::new();
         let mut link_texts = Vec::new();
         for source in sources {
@@ -1270,18 +1286,23 @@ impl Workspace {
                         let by_path = key == from_path
                             || stem == from_path
                             || (key.contains('/') && from_path.ends_with(&format!("/{stem}")));
-                        let with_extension = key == from_file || key == from_full;
+                        let with_extension = key == from_file
+                            || key == from_full
+                            || (key.contains('/') && from_full.ends_with(&format!("/{key}")));
                         if !(by_name || by_path || with_extension)
                             || self.indexes.core.graph.resolve_wiki(page).as_ref() != Some(from)
                         {
                             continue;
                         }
                         naming += 1;
-                        if with_extension {
-                            new_file_ref.clone()
+                        // Chi ha scritto un percorso lo ritrova; un nome
+                        // resta un nome.
+                        let (paths, name) = if with_extension {
+                            (&mut files, &new_file_ref)
                         } else {
-                            new_ref.clone()
-                        }
+                            (&mut pages, &new_ref)
+                        };
+                        paths.text(page, rivals).unwrap_or_else(|| name.clone())
                     }
                     LinkTarget::Path(_) => {
                         let Some(rebase) =

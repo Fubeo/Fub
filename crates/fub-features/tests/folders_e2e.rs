@@ -626,8 +626,11 @@ fn a_folder_page_and_a_homonym_note_contend_the_name_like_two_notes() {
         serde_json::json!({ "folder": "Viaggio", "to": "Vacanze" }),
     )
     .unwrap();
-    // Nessuno contende più «Vacanze»: il riferimento diventa il nome.
-    assert_eq!(text(&ws, "Diario.md"), "[[Vacanze]] e [[Altro/Viaggio]].");
+    // Chi aveva scritto il percorso lo ritrova.
+    assert_eq!(
+        text(&ws, "Diario.md"),
+        "[[Vacanze/_index]] e [[Altro/Viaggio]]."
+    );
     assert_eq!(readers(&ws, "Vacanze/_index.md"), ["Diario.md"]);
     assert_eq!(readers(&ws, "Altro/Viaggio.md"), ["Diario.md"]);
 }
@@ -1055,7 +1058,7 @@ fn a_pdf_beside_a_note_of_the_same_name_keeps_its_links() {
     assert_eq!(
         text(&ws, "Lettore.md"),
         "[[atti/Bando.pdf]] [[ATTI/bando.PDF]] [p](atti/Bando.pdf) \
-         [[Sunto]] [[Sunto]] [n](atti/Sunto.md)"
+         [[atti/Sunto]] [[Sunto]] [n](atti/Sunto.md)"
     );
 
     let vault = Vault::with(&[
@@ -1068,9 +1071,38 @@ fn a_pdf_beside_a_note_of_the_same_name_keeps_its_links() {
         .unwrap();
     assert_eq!(
         text(&ws, "Lettore.md"),
-        "[[Testo.pdf]] [[Testo.pdf]] [p](atti/Testo.pdf) \
+        "[[atti/Testo.pdf]] [[atti/Testo.pdf]] [p](atti/Testo.pdf) \
          [[atti/Bando]] [[Bando]] [n](atti/Bando.md)"
     );
+}
+
+/// Un wikilink col percorso resta col percorso, un nome resta un nome, e
+/// annullando torna il testo di prima, per una nota come per un allegato. Una
+/// coda contesa si allunga al percorso intero.
+#[test]
+fn a_wikilink_written_with_its_path_keeps_one_and_undo_gives_it_back() {
+    let body = "[[Lavoro/Bandi/Uno]] [[Bandi/Uno|b]] [[Bandi/Uno.md]] [[Uno]] \
+                [[Lavoro/foto/mare.png]] [[foto/mare.png]] [[mare.png]]";
+    let vault = Vault::with(&[
+        ("Lavoro/Bandi/Uno.md", "1"),
+        ("Lavoro/Bandi/Tre.md", "3"),
+        ("Vecchi/Bandi/Due.md", "2"),
+        ("Lavoro/foto/mare.png", "x"),
+        ("Diario.md", body),
+    ]);
+    let mut ws = vault.open();
+    moved(&mut ws, "Lavoro", "Ufficio");
+    assert_eq!(text(&ws, "Diario.md"), body.replace("Lavoro/", "Ufficio/"));
+    run(&mut ws, VAULT_UNDO, serde_json::Value::Null).unwrap();
+    assert_eq!(text(&ws, "Diario.md"), body);
+
+    mv(&mut ws, "Lavoro/Bandi/Uno.md", "Lavoro/Bandi/Due.md");
+    assert_eq!(
+        text(&ws, "Diario.md"),
+        "[[Lavoro/Bandi/Due]] [[Lavoro/Bandi/Due|b]] [[Lavoro/Bandi/Due.md]] \
+         [[Lavoro/Bandi/Due]] [[Lavoro/foto/mare.png]] [[foto/mare.png]] [[mare.png]]"
+    );
+    assert_eq!(readers(&ws, "Lavoro/Bandi/Due.md"), ["Diario.md"]);
 }
 
 #[cfg(unix)]
@@ -1349,7 +1381,7 @@ fn a_file_beside_a_note_keeps_its_links_whatever_its_extension() {
     mv(&mut ws, "x/B.md", "x/Sunto.md");
     assert_eq!(
         text(&ws, "a.md"),
-        body.replace("[[x/B]] [[x/B.md]]", "[[Sunto]] [[Sunto.md]]")
+        body.replace("[[x/B]] [[x/B.md]]", "[[x/Sunto]] [[x/Sunto.md]]")
     );
 }
 

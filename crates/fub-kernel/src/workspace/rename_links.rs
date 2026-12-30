@@ -10,8 +10,98 @@
 
 use std::collections::HashMap;
 
+use fub_abi::model::FOLDER_PAGE_STEM;
+
 use super::*;
 use crate::index::core::{DocTexts, LinkState, OriginalLink, Renamed};
+
+/// I testi nuovi dei wikilink scritti **col percorso** (`[[Progetti/Bando]]`)
+/// verso `to`. Chi aveva scritto il percorso intero lo ritrova intero, chi ne
+/// aveva scritto la coda (`[[Bandi/Uno]]` per `Lavoro/Bandi/Uno`) ne ritrova una
+/// con altrettante cartelle: così disfare la rinomina ridà il testo di prima.
+pub(super) struct WikiPaths {
+    /// `to` com'è scritto in un wikilink: con l'estensione, o senza.
+    full: String,
+    whole: String,
+    /// Le due chiavi di chi ha scritto il percorso intero di `from`.
+    from: [String; 2],
+    /// `to` è la pagina di una cartella: si nomina con la cartella, non `_index`.
+    folder_page: bool,
+    /// Per numero di pezzi della coda (0: percorso intero): la contesa si cerca
+    /// una volta sola.
+    found: HashMap<usize, String>,
+}
+
+impl WikiPaths {
+    pub(super) fn new(from: &DocId, to: &DocId, with_extension: bool) -> Self {
+        WikiPaths {
+            full: if with_extension {
+                to.as_str().to_string()
+            } else {
+                strip_ext(to.as_str())
+            },
+            whole: to.as_str().to_string(),
+            from: [
+                resolution_key(from.as_str()),
+                resolution_key(&strip_ext(from.as_str())),
+            ],
+            folder_page: to.is_folder_page(),
+            found: HashMap::new(),
+        }
+    }
+
+    /// Il testo che prende il posto di `written`; `None` se si scrive il nome:
+    /// `written` è un nome solo, `to` sta nella radice, o è diventata la pagina
+    /// di una cartella.
+    pub(super) fn text<'a, I: Iterator<Item = &'a DocId>>(
+        &mut self,
+        written: &str,
+        rivals: impl Fn() -> I,
+    ) -> Option<String> {
+        if !written.contains('/') || !self.full.contains('/') {
+            return None;
+        }
+        let last = written.rsplit('/').next().unwrap_or(written);
+        if self.folder_page && strip_ext(last) != FOLDER_PAGE_STEM {
+            return None;
+        }
+        let tail_pieces = if self.from.contains(&resolution_key(written)) {
+            0
+        } else {
+            written.split('/').count()
+        };
+        let WikiPaths {
+            full, whole, found, ..
+        } = self;
+        let text = found.entry(tail_pieces).or_insert_with(|| {
+            let same = |id: &DocId, matches: &dyn Fn(&str) -> bool| {
+                matches(&resolution_key(id.as_str()))
+                    || matches(&resolution_key(&strip_ext(id.as_str())))
+            };
+            // La coda di `to` lunga quanto quella scritta, se nessun altro
+            // finisce così; poi il percorso dalla radice, che precede ogni coda;
+            // poi quello con l'estensione.
+            let cut = tail_pieces
+                .checked_sub(1)
+                .and_then(|n| full.rmatch_indices('/').nth(n));
+            if let Some((at, _)) = cut {
+                let tail = &full[at + 1..];
+                let key = resolution_key(tail);
+                let ending = format!("/{key}");
+                if !rivals().any(|id| same(id, &|other| other == key || other.ends_with(&ending))) {
+                    return tail.to_string();
+                }
+            }
+            let key = resolution_key(full);
+            if rivals().any(|id| same(id, &|other| other == key)) {
+                whole.clone()
+            } else {
+                full.clone()
+            }
+        });
+        Some(text.clone())
+    }
+}
 
 /// Un link per percorso di una sorgente, prima e dopo la rinomina.
 struct Slot {
