@@ -308,6 +308,10 @@ export function installWorkspace(ctx: EditorContext): void {
                 return "ops" in letto ? letto.ops : null;
               },
               commit: (ops, nome) => ctx.commit({ name: nome }, gesture(ops)) !== null,
+              staccati: () => {
+                const agganciati = ctx.hookedIn(ctx.selectedUnits());
+                return () => ctx.detachedNote(agganciati);
+              },
               annuncia: (testo) => ctx.announce(testo),
               diFub: (id) => comandoDiFub(ctx, id),
               client: (id) => eseguiVoceClient(ctx, id),

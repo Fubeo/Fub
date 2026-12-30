@@ -69,7 +69,7 @@ export interface InputContext {
   geometryOf: (units: readonly Unit[]) => Bounds | null;
   visibleBoundsOf: (units: readonly Unit[]) => Bounds | null;
   effectsExtent: (model: DocumentModel) => Bounds | null;
-  placeSelection: (units: readonly Unit[], from: Bounds, to: Bounds) => boolean;
+  placeSelection: (units: readonly Unit[], from: Bounds, to: Bounds) => string | null;
   resizeSelection: (dw: number, dh: number) => void;
   moveOnGrid: (x: number, y: number, lines: number) => void;
   resizeOnGrid: (x: number, y: number, lines: number) => void;
@@ -701,7 +701,7 @@ export function installInput(ctx: EditorContext): void {
 
   /// Porta il riquadro `from` della selezione in `to`, e la tiene scelta: la
   /// pagina cresce se serve, come per ogni oggetto che ne esce.
-  const placeSelection = (units: readonly Unit[], from: Bounds, to: Bounds): boolean =>
+  const placeSelection = (units: readonly Unit[], from: Bounds, to: Bounds): string | null =>
     // Il riquadro va da `from` a `to` scalando sugli assi: ogni oggetto, il
     // suo contorno compreso, finisce dentro `to`.
     transformSelection(units, boxMatrix(from, to), to);
@@ -710,16 +710,17 @@ export function installInput(ctx: EditorContext): void {
   /// Applica `m`, una scala e una traslazione della scena, agli oggetti
   /// scelti, e li tiene scelti: la pagina cresce se `extent`, dove finiscono,
   /// ne esce.
-  const transformSelection = (units: readonly Unit[], m: Matrix, extent: Bounds): boolean => {
+  const transformSelection = (units: readonly Unit[], m: Matrix, extent: Bounds): string | null => {
     const moved = transformOps(units, m, newIds());
     const ops: Op[] = [...moved.ops];
     const page = grownPage(extent);
     if (page !== null) ops.push({ op: "page", viewBox: page });
-    if (commit("draw.action.resize", asGesture(ops)) === null) return false;
+    const hooked = ctx.hookedIn(units);
+    if (commit("draw.action.resize", asGesture(ops)) === null) return null;
     ctx.selection = inOrder(moved.keys);
     syncControls();
     showHandles();
-    return true;
+    return ctx.detachedNote(hooked);
   };
 
   /// Ctrl o ⌘ e le frecce: la selezione cresce o cala di (`dw`, `dh`),
@@ -735,7 +736,8 @@ export function installInput(ctx: EditorContext): void {
     const height = h > 0 ? Math.max(Math.min(h, MIN_SIZE), h + dh) : h;
     if (width === w && height === h) return;
     const to: Bounds = { min: from.min, max: [from.min[0] + width, from.min[1] + height] };
-    if (placeSelection(units, from, to)) announce(t("draw.resized", { width: lengthSpoken(width), height: lengthSpoken(height) }));
+    const note = placeSelection(units, from, to);
+    if (note !== null) announce(ctx.noted(t("draw.resized", { width: lengthSpoken(width), height: lengthSpoken(height) }), note));
   };
   ctx.resizeSelection = resizeSelection;
 
@@ -769,8 +771,9 @@ export function installInput(ctx: EditorContext): void {
     if (right === from.max[0] && bottom === from.max[1]) return;
     const m = boxMatrix(from, { min: from.min, max: [right, bottom] });
     const to = mappedBounds(shown, m);
-    if (transformSelection(units, m, to)) {
-      announce(t("draw.resized", { width: lengthSpoken(to.max[0] - to.min[0]), height: lengthSpoken(to.max[1] - to.min[1]) }));
+    const note = transformSelection(units, m, to);
+    if (note !== null) {
+      announce(ctx.noted(t("draw.resized", { width: lengthSpoken(to.max[0] - to.min[0]), height: lengthSpoken(to.max[1] - to.min[1]) }), note));
     }
   };
   ctx.resizeOnGrid = resizeOnGrid;

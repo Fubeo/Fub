@@ -389,6 +389,15 @@ describe("i connettori del file", () => {
     expect(banco.editor.engine.text).toBe(before);
   });
 
+  it("ridimensionato da solo coi tasti un connettore si stacca, e l'annuncio lo dice", () => {
+    mount(LINKED);
+    banco.editor.select([K]);
+    key("ArrowRight", { ctrlKey: true });
+    expect(attr(K, "fub:from")).toBeNull();
+    expect(attr(K, "fub:to")).toBeNull();
+    expect(spoken()).toContain("Il connettore si è staccato");
+  });
+
   it("l'oggetto eliminato lascia il connettore con l'ultima geometria e il capo libero", () => {
     mount(LINKED);
     const before = banco.editor.engine.text;

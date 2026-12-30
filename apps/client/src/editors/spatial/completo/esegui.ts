@@ -39,6 +39,9 @@ export interface AzioniEsito {
   readonly commit: (ops: readonly Op[], nome: string) => boolean;
   readonly seleziona: (ids: readonly string[]) => void;
   readonly annuncia: (testo: string) => void;
+  /// Chiesta prima del `commit`: la funzione che dà, chiamata dopo, dice i
+  /// connettori scelti che il comando ha staccato dai loro oggetti, o niente.
+  readonly staccati?: () => () => string;
 }
 
 /// La finestra di un comando con parametri: il suo schema e le sue parole, che
@@ -247,6 +250,7 @@ export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: A
     azioni.annuncia(t("draw.completo.key.failed"));
     return false;
   }
+  const staccati = azioni.staccati?.();
   if (ops.length > 0 && !azioni.commit(ops, etichetta)) {
     azioni.annuncia(t("draw.completo.key.failed"));
     return false;
@@ -255,11 +259,11 @@ export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: A
   // Quello che il comando non ha potuto scrivere (per esempio le sfumature di
   // «Campioni predefiniti») si dice con la frase del motore, mai in silenzio.
   const perdite = esito.losses.map((perdita) => perdita.detail).join(" ");
-  azioni.annuncia(
-    perdite === ""
-      ? t("draw.completo.key.done", { command: etichetta })
-      : t("draw.completo.key.doneWithLosses", { command: etichetta, losses: perdite }),
-  );
+  const fatto = perdite === ""
+    ? t("draw.completo.key.done", { command: etichetta })
+    : t("draw.completo.key.doneWithLosses", { command: etichetta, losses: perdite });
+  const nota = staccati?.() ?? "";
+  azioni.annuncia(nota === "" ? fatto : `${fatto} ${nota}`);
   return true;
 }
 
