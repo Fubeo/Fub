@@ -365,7 +365,8 @@ fn file_fields(path: &str) -> BTreeMap<String, BaseValue> {
     ])
 }
 fn date_ms(date: PropertyDate) -> Option<i64> {
-    // Civil date to Unix days; no implicit local timezone conversion.
+    // Civil date to Unix days; no implicit local timezone conversion. Un'ora
+    // senza fuso si legge com'è scritta, come fa `date()` nelle formule.
     if !(1..=12).contains(&date.month) || !(1..=31).contains(&date.day) {
         return None;
     }
@@ -383,7 +384,7 @@ fn date_ms(date: PropertyDate) -> Option<i64> {
             i64::from(time.hour) * 3_600_000
                 + i64::from(time.minute) * 60_000
                 + i64::from(time.second) * 1000,
-            i64::from(time.offset_minutes?),
+            i64::from(time.offset_minutes.unwrap_or(0)),
         ),
     };
     days.checked_mul(86_400_000)?
@@ -676,8 +677,7 @@ fn matches_filter(
                 .as_ref()
                 .map(|s| BaseValue::Text(s.clone()))
                 .unwrap_or_else(|| json_value(value));
-            // Il giorno anche per un orario senza fuso, che come istante non
-            // si legge (e resta un errore per ogni altro confronto).
+            // Il giorno scritto nella nota, che il fuso non sposta.
             let left = match property {
                 Some(name) if tag.is_none() && bare_date(&right) => days
                     .get(name.strip_prefix("prop.").unwrap_or(name))

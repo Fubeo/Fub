@@ -12,6 +12,7 @@ import { firstWeekday } from "../../state/dates";
 import { on } from "../../state/store";
 import { iconEl } from "../../ui/icons";
 import type { BaseRow } from "./data";
+import { readDate } from "./filter";
 import { sameKey } from "./sort";
 import { viewKeyPicker } from "./view-keys";
 
@@ -76,7 +77,7 @@ export function localDay(now: Date = new Date()): IsoDay {
   return isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-function isoOf(year: number, month: number, day: number): IsoDay {
+export function isoOf(year: number, month: number, day: number): IsoDay {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
@@ -169,6 +170,24 @@ export function movedDateValue(raw: unknown, day: IsoDay): string | null {
     zone = offset === 0 ? "Z" : `${offset < 0 ? "-" : "+"}${two(Math.floor(size / 60))}:${two(size % 60)}`;
   } else if (offset !== null && offset !== undefined) return null;
   return `${day}T${two(hour)}:${two(minute)}${second ? `:${two(second)}` : ""}${zone}`;
+}
+
+/// Come `movedDateValue`, ma `day` è il giorno che la Base mostra (`cellText`,
+/// in UTC): `2026-08-10T01:00+02:00` si legge il 9, e per leggerla l'11 il
+/// giorno da scrivere è il 12. `null` se il valore non è una data o `day` non
+/// è un giorno.
+export function dateShownOn(raw: unknown, day: string): string | null {
+  if (readDate(day) !== day) return null;
+  const time = (raw as { value?: { time?: Record<string, number | null> | null } | null } | null | undefined)?.value?.time;
+  const ahead = time ? Math.floor((time.hour! * 60 + time.minute! - (time.offset_minutes ?? 0)) / 1440) : 0;
+  return movedDateValue(raw, addDays(day, -ahead));
+}
+
+/// Riporta sul giorno di una nota che non si è spostata. Se quel giorno è già
+/// fra le settimane mostrate il mese resta quello che si guarda.
+export function backToDay(state: CalendarState, day: IsoDay): void {
+  const shown = monthWeeks(state.year, state.month, weekStart()).flat().find((cell) => cell.day === day);
+  if (!shown || shown.inMonth) goToDay(state, day);
 }
 
 /// Ciò che il calendario chiede alla superficie.
