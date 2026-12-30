@@ -1083,7 +1083,7 @@ fn i_risultati_delle_formule_hanno_un_tetto_insieme() {
     held.keep([&value, &value]).unwrap();
     held.keep([&value]).unwrap();
     let error = held.keep([&value]).unwrap_err();
-    assert!(format!("{error:?}").contains("risultati delle formule"));
+    assert!(format!("{error:?}").contains("base.read.e_too_heavy"));
 }
 
 /// Il conto si fa formula per formula, prima che la riga le tenga tutte, e una
@@ -1108,8 +1108,42 @@ fn i_risultati_di_una_riga_si_contano_mentre_nascono() {
     };
     let error = derive(40, 1).expect_err("quaranta copie passano il tetto");
     assert!(
-        format!("{error:?}").contains("risultati delle formule"),
+        format!("{error:?}").contains("base.read.e_too_heavy"),
         "{error:?}"
     );
     derive(3, 12).expect("le righe scartate non si sommano");
+}
+
+/// Chi apre una Base che non si legge vede quale parte sistemare, nella sua
+/// lingua, e mai le parole del lettore YAML.
+#[test]
+fn an_unreadable_base_names_the_part_to_fix() {
+    let key = |source: &str| match respond(json!({"version":1,"op":"parse","source":source})) {
+        Err(PluginError::BadArgs(Text::Message(message))) => (message.key, message.args.len()),
+        other => panic!("{source}: {other:?}"),
+    };
+    for (source, wanted) in [
+        ("views: [", ("base.read.e_yaml", 0)),
+        ("version: 7\n", ("base.read.e_version", 1)),
+        (
+            "filters:\n  and:\n    - file.inFolder(\"A\")\n",
+            ("base.read.e_part", 1),
+        ),
+        ("formulas:\n  somma: a + b\n", ("base.read.e_part", 1)),
+        (
+            "views:\n  - name: A\n    type: table\n  - name: B\n    type: ignota\n",
+            ("base.read.e_view", 1),
+        ),
+        (
+            "views:\n  - name: A\n    type: table\n  - name: A\n    type: list\n",
+            ("base.read.e_view", 1),
+        ),
+        ("solo testo", ("base.read.e_form", 0)),
+    ] {
+        let (found, args) = key(source);
+        assert_eq!((found.as_str(), args), wanted, "{source}");
+        for catalog in catalog() {
+            assert!(catalog.entries.contains_key(&found), "{found}");
+        }
+    }
 }

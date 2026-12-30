@@ -71,6 +71,62 @@ fn default_version() -> u32 {
     BASE_SCHEMA_VERSION
 }
 
+/// La parte del file che non si legge: la chiave in cima al file e, per una
+/// vista, il suo posto nella lista contando da uno.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fault {
+    pub part: &'static str,
+    pub nth: Option<usize>,
+}
+
+/// Dove sta il difetto di un `.base` che è YAML ma non si legge come Base.
+/// `None` se il testo non è YAML o se nessuna parte è rotta da sola.
+pub fn fault(source: &str) -> Option<Fault> {
+    if source.len() > MAX_BASE_SOURCE_BYTES || !yaml::within_budget(source) {
+        return None;
+    }
+    let value: Value = serde_yaml_ng::from_str(source).ok()?;
+    let broken = |part| Some(Fault { part, nth: None });
+    if let Some(filters) = value.get("filters") {
+        if FilterDef::deserialize(filters).is_err() {
+            return broken("filters");
+        }
+    }
+    if let Some(formulas) = value.get("formulas") {
+        let Ok(formulas) = Vec::<FormulaDef>::deserialize(formulas) else {
+            return broken("formulas");
+        };
+        let mut names = std::collections::HashSet::new();
+        if formulas
+            .iter()
+            .any(|formula| formula.name.trim().is_empty() || !names.insert(&formula.name))
+        {
+            return broken("formulas");
+        }
+    }
+    if let Some(properties) = value.get("properties") {
+        if Vec::<ColumnDef>::deserialize(properties).is_err() {
+            return broken("properties");
+        }
+    }
+    let views = value.get("views")?;
+    let Some(views) = views.as_array() else {
+        return broken("views");
+    };
+    let mut names = std::collections::HashSet::new();
+    let nth = views.iter().position(|view| {
+        let Ok(mut view) = BaseViewDef::deserialize(view) else {
+            return true;
+        };
+        view.resolve();
+        view.name.trim().is_empty() || view.validate().is_err() || !names.insert(view.name)
+    })?;
+    Some(Fault {
+        part: "views",
+        nth: Some(nth + 1),
+    })
+}
+
 impl BaseDefinition {
     pub fn parse(source: &str) -> Result<Self, BaseError> {
         if source.len() > MAX_BASE_SOURCE_BYTES {
