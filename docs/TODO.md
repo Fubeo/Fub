@@ -67,7 +67,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`)
-- lieve · Disegno con la radice scalata: un'istanza di simbolo con un contorno non è riconosciuta dal motore, e scollegarla o sostituirla si rifiuta
 - lieve · Banco: `bench/forma-ferma.mjs` non guarda ancora il testo dentro un disegno Excalidraw, che è disegnato e non è un elemento della pagina
 - lieve · Documenti Word molto lunghi: ogni lettera impagina di nuovo tutto il documento; a 15.000 paragrafi sono ancora circa 26 ms nel motore nativo (prima 42). Scendere ancora chiede di riprendere dalle pagine non cambiate (`crates/layout/src/pass.rs` di WordCraft)
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri

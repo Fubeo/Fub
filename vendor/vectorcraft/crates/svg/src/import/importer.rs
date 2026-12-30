@@ -171,7 +171,10 @@ impl Importer {
             xf *= aff(s.transform());
             inner = s;
         }
-        let mut kids = self.children(inner, Affine::IDENTITY);
+        // The root's scale goes into the art, strokes included, and not into the instance.
+        let k = self.symbol_scale;
+        xf *= Affine::scale(1.0 / k);
+        let mut kids = self.children(inner, Affine::scale(k));
         let art = match kids.len() {
             0 => return None,
             1 => Arc::unwrap_or_clone(kids.pop()?),
@@ -721,6 +724,7 @@ mod tests {
             sublayers: HashSet::new(),
             sublayer_groups: HashSet::new(),
             screen: 1.0,
+            symbol_scale: 1.0,
             converted_nodes: 0,
             max_nodes: 1000,
             error: None,

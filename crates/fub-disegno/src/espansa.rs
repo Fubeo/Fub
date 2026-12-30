@@ -110,15 +110,24 @@ const SEGNAPOSTO: &str = "fubpezzo";
 /// tavola nell'origine così le coordinate restano quelle dell'oggetto.
 pub(crate) struct Stampo {
     doc: Document,
+    /// Quanto l'arte dei simboli dello stampo ha in più di quella del motore: sta nelle misure del
+    /// file, come gli oggetti che si esportano, e così un'istanza si scrive uguale con ogni radice.
+    simboli: Affine,
 }
 
 impl Stampo {
-    /// Lo stampo per gli oggetti di `dopo`.
-    pub(crate) fn di(dopo: &Document) -> Stampo {
+    /// Lo stampo per gli oggetti di `dopo`; `radice` porta la scena nei suoi punti.
+    pub(crate) fn di(dopo: &Document, radice: Affine) -> Stampo {
         let mut doc = dopo.clone();
         doc.layers.clear();
         doc.page_isolate = false;
         doc.page_knockout = false;
+        let simboli = crate::simboli::arte_nel_file(radice);
+        if simboli != Affine::IDENTITY {
+            for s in &mut doc.symbols {
+                Arc::make_mut(&mut s.art).transform(simboli, Scaling::from(true));
+            }
+        }
         let mut tavola = Document::new(1.0, 1.0)
             .artboards
             .first()
@@ -130,7 +139,7 @@ impl Stampo {
             t.color = None;
             doc.artboards.push(t.clone());
         }
-        Stampo { doc }
+        Stampo { doc, simboli }
     }
 
     /// Il corpo espanso di `n` nello spazio del genitore (`locale` porta dal
@@ -168,6 +177,8 @@ impl Stampo {
         nomi.metti(&mut copia, &dentro, locale);
         nomi.proprio = riscritti.get(&n.id).map(|p| p.titoli.as_str());
         copia.transform(locale, Scaling::from(true));
+        let simboli = self.simboli.inverse();
+        crate::simboli::istanze_per(&mut copia, &|_| simboli);
         let mut livello = Node::layer(NodeId(u64::MAX), "", LayerColor::Preset(0));
         livello.name = None;
         if let Some(figli) = livello.children_mut() {
