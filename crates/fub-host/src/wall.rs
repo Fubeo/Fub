@@ -70,6 +70,12 @@ pub(crate) fn offset_minutes(zone: &TimeZone, utc_millis: u64) -> Option<i16> {
     i16::try_from(zone.to_offset(time).seconds().div_euclid(60)).ok()
 }
 
+/// Lo stesso per un fuso detto col nome: è ciò che il kernel chiede per il
+/// fuso del locale ([`fub_kernel::locale::ZoneOffset`]).
+pub(crate) fn named_offset(name: &str, utc_millis: u64) -> Option<i16> {
+    offset_minutes(&TimeZone::get(name).ok()?, utc_millis)
+}
+
 impl Zone {
     /// Il fuso di una sveglia: quello che dichiara, o quello della macchina.
     ///

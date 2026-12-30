@@ -24,7 +24,8 @@ Ogni compito cade in uno di cinque gruppi, nell'ordine in cui compaiono:
 - **Senza data**: il compito non ha una scadenza, oppure la data non si legge.
 
 Il giorno corrente e la settimana sono quelli di chi guarda: seguono il fuso
-orario e il primo giorno della settimana della macchina. A mezzanotte del
+orario e il primo giorno della settimana della macchina, o quelli scelti nelle
+impostazioni del vault. A mezzanotte del
 proprio fuso il giorno cambia: al disegno successivo il compito del giorno
 prima è in «Scaduti», anche se nessun file è cambiato.
 
