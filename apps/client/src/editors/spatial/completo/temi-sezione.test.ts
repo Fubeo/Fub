@@ -62,6 +62,25 @@ describe("il pannello dei temi (riga color_themes)", () => {
     expect(bottone(corpo, "Togli tema").disabled).toBe(false);
   });
 
+  it("dalla tastiera il fuoco resta sul tema scelto e su Salva, anche mentre lavora", async () => {
+    const porta = portaFinta({ kind: "pronti", temi: [{ nome: "Tramonto", colori: ["#ff0000"] }] });
+    const { corpo } = monta(porta, { riempimento: { valore: "#ff0000" } });
+    document.body.append(corpo);
+    await vi.waitFor(() => expect(corpo.textContent).toContain("Tramonto"));
+    bottone(corpo, "Tramonto").focus();
+    bottone(corpo, "Tramonto").click();
+    expect(document.activeElement).toBe(bottone(corpo, "Tramonto"));
+    scrivi(corpo, "Alba");
+    const salva = bottone(corpo, "Salva");
+    salva.focus();
+    salva.click();
+    // Il browser toglie il fuoco a un pulsante che si spegne.
+    if (salva.disabled) salva.blur();
+    await vi.waitFor(() => expect(bottone(corpo, "Salva")).not.toBe(salva));
+    expect(document.activeElement).toBe(bottone(corpo, "Salva"));
+    corpo.remove();
+  });
+
   it("con più temi li elenca tutti", async () => {
     const porta = portaFinta({
       kind: "pronti",

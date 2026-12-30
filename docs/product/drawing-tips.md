@@ -7,8 +7,12 @@
 
 Nello spazio Completo una linea, una spezzata, un connettore o un tracciato
 aperto possono avere una **punta** all'inizio e una alla fine, come nel
-pannello Traccia di Illustrator. Si scelgono in «Aspetto», nel [pannello
-delle proprietà](drawing-properties.md). Il modello è in
+pannello Traccia di Illustrator. Si scelgono in «Contorno», nel [pannello
+delle proprietà](drawing-properties.md). Col [Disegno completo](drawing.md)
+acceso le punte nuove sono quelle del motore, con la loro scala e il loro
+allineamento, nella sua sezione [Contorno](drawing-properties.md#le-sezioni);
+questa pagina dice delle punte di Fub, che lì si cambiano ancora sugli oggetti
+che le hanno già. Il modello è in
 `apps/client/src/editors/spatial/tools/tips.ts`; dove SVG mette e gira un
 marcatore, per la selezione e i riquadri, in `scene/markers.ts`.
 
@@ -32,9 +36,10 @@ marcatore, per la selezione e i riquadri, in `scene/markers.ts`.
 
 ## Nel pannello delle proprietà
 
-«Punta d’inizio» e «Punta di fine» vengono in «Aspetto», dopo gli altri campi
-del contorno, quando fra gli oggetti scelti c'è almeno una parte che può
-averle. Ognuno è un pulsante che mostra la punta di quel capo su un tratto di
+«Punta d’inizio» e «Punta di fine» vengono in «Contorno», dopo gli altri
+campi, quando fra gli oggetti scelti c'è almeno una parte che può averle. Col
+Disegno completo acceso stanno da sole nella sezione «Punte», e solo se un
+oggetto scelto ha già una punta di Fub. Ognuno è un pulsante che mostra la punta di quel capo su un tratto di
 linea, col suo nome, e apre un menu:
 
 - **le forme**, ciascuna con la sua figura, e «Nessuna» per toglierla;

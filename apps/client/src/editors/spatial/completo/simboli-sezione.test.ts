@@ -203,6 +203,22 @@ describe("la sezione", () => {
     expect(p.corpo.textContent).toContain("Luna");
   });
 
+  it("dalla tastiera il fuoco resta sul simbolo e sul pulsante premuti, anche se la lista si allunga", async () => {
+    const simboli = [{ name: "Stella", instances: 2 }];
+    const p = monta(1, simboli);
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
+    const premi = (testo: string): void => {
+      bottone(p.corpo, testo).focus();
+      bottone(p.corpo, testo).click();
+    };
+    premi("Stella");
+    expect(document.activeElement).toBe(bottone(p.corpo, "Stella"));
+    simboli.unshift({ name: "Aquila", instances: 0 });
+    premi("Duplica");
+    await vi.waitFor(() => expect(p.corpo.textContent).toContain("Aquila"));
+    expect(document.activeElement).toBe(bottone(p.corpo, "Duplica"));
+  });
+
   it("Rinomina manda options con il nome nuovo; vuoto non parte", async () => {
     const p = monta();
     await vi.waitFor(() => expect(p.corpo.textContent).toContain("Stella"));
