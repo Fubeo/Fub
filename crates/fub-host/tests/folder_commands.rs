@@ -43,11 +43,13 @@ fn a_folder_moves_and_comes_back_through_the_host() {
     assert!(root.join("Archivio/Progetti/Vuota").is_dir());
     assert!(!root.join("Progetti").exists());
     let index = std::fs::read_to_string(root.join("Indice.md")).unwrap();
-    assert!(!index.contains("[[Progetti/"), "{index}");
+    assert_eq!(index, "[[Archivio/Progetti/Piano]]\n");
 
     run(&host, "vault.undo", serde_json::Value::Null);
     assert!(root.join("Progetti/Sotto/Dettagli.md").exists());
     assert!(!root.join("Archivio/Progetti").exists());
+    let index = std::fs::read_to_string(root.join("Indice.md")).unwrap();
+    assert_eq!(index, "[[Progetti/Piano]]\n");
 }
 
 #[test]
