@@ -9,7 +9,7 @@ import type { PenCaseSaved } from "../../kit/pen-case";
 import { currentSavedPens, saveSavedPens } from "../../state/saved-pens";
 import { penCaseText } from "../../ui/astuccio-testi";
 import { notify } from "../../ui/notify";
-import { notifyHandChange, PDF_HAND, setHandTool, toolStyleGroup } from "./hand";
+import { chooseHand, PDF_HAND, toolStyleGroup } from "./hand";
 
 /// Ciò che si ha in mano: la penna, l'evidenziatore o altro. Nel PDF lo dice la mano (`handGroup`),
 /// nel documento il suo stato (`documenti/ink/strip.ts`); colori e spessori sono gli stessi.
@@ -57,25 +57,17 @@ export function savedForHand(tint: (color: string) => string, group: PenGroup = 
 }
 
 /// Prende la penna salvata `index`: l'evidenziatore, o la penna col suo tipo, il colore e lo
-/// spessore. `take` mette l'attrezzo in mano dove si scrive.
-export function useSavedPen(index: number, take: (tool: "pen" | "hi") => void = takeInPdf): void {
+/// spessore. `take` mette l'attrezzo in mano dove si scrive; senza, è quello della mano.
+export function useSavedPen(index: number, take?: (tool: "pen" | "hi") => void): void {
   const p = currentSavedPens()[index];
   if (p === undefined) return;
-  if (p.pen === "highlighter") {
-    PDF_HAND.style.hi.c = p.color;
-    PDF_HAND.style.hi.s = p.size;
-    take("hi");
-    return;
-  }
-  PDF_HAND.penKind = p.pen;
-  PDF_HAND.style.pen.c = p.color;
-  PDF_HAND.style.pen.s = p.size;
-  take("pen");
-}
-
-function takeInPdf(tool: "pen" | "hi"): void {
-  if (PDF_HAND.tool !== tool) setHandTool(tool);
-  else notifyHandChange();
+  const style = { c: p.color, s: p.size };
+  const tool = p.pen === "highlighter" ? "hi" : "pen";
+  chooseHand({
+    ...(take ? {} : { tool }),
+    ...(p.pen === "highlighter" ? { style: { hi: style } } : { penKind: p.pen, style: { pen: style } }),
+  });
+  take?.(tool);
 }
 
 /// Salva ciò che si ha in mano. Una penna uguale già salvata, o l'elenco pieno, lo dice un avviso.

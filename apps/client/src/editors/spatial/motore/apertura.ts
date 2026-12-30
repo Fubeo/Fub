@@ -46,8 +46,9 @@ export interface MotoreDelDisegno {
 /// Il motore di un disegno aperto, per chi l'ha aperto: sa che il motore si è
 /// spento, e lo chiude.
 export interface MotoreAperto extends MotoreDelDisegno {
-  /// Il motore si è spento nel vault: chiude la sessione (o scarta quella che
-  /// si sta aprendo) e dà «spento» subito, senza aspettare la richiesta dopo.
+  /// Il motore si è spento nel vault: dà «spento» subito, senza aspettare la
+  /// richiesta dopo, e chiude la sessione (o scarta quella che si sta aprendo)
+  /// dopo il tracciato aperto, se c'è (`SessioneMotore.concludi`).
   spento(): void;
   chiudi(): Promise<void>;
 }
@@ -227,8 +228,12 @@ export function motoreDa(apri: () => Promise<SessioneMotore | MotoreAssente>, in
       // L'apertura in volo, se c'è, è vecchia: il suo esito si chiude.
       giro++;
       lascia();
+      // Prima di «spento»: chi ha il tracciato aperto lo lascia alla sessione,
+      // e non lo dà per perso.
+      if (prima !== "apertura" && prima.kind === "sessione") {
+        prima.concludi().catch((error: unknown) => console.error(error));
+      }
       cambia({ kind: "assente", perche: "spento" });
-      if (prima !== "apertura" && prima.kind === "sessione") void prima.chiudi();
     },
     pronta(ms) {
       if (adesso() !== "apertura") return Promise.resolve(intera(adesso()));
