@@ -95,6 +95,31 @@ fn crea_toglie_i_tracciati_e_il_file_tiene_il_gruppo_vivo() {
     assert_eq!(info["faces"].as_array().map(Vec::len), Some(3), "{info}");
 }
 
+/// Un quadrato che non si chiude per 2 unità: la lettura elenca lo spazio come
+/// `[x0, y0, x1, y1]`, nelle misure della scena. Il client lo legge così
+/// (`spaziDellaLettura`).
+#[test]
+fn uno_spazio_vuoto_si_legge_come_quattro_numeri_della_scena() {
+    let i = BASE
+        .find("<path")
+        .or_else(|| BASE.find("<rect"))
+        .expect("una forma");
+    let fine = i + BASE[i..].find("/>").expect("la forma si chiude") + 2;
+    let aperto = r##"<path id="oa1a1a1a1" d="M100 100L200 100L200 200L100 200L100 102" fill="none" stroke="#000000" stroke-width="1"/>"##;
+    let testo = format!("{}{aperto}{}", &BASE[..i], &BASE[fine..]);
+    let (mut d, _) = apri(&testo);
+    let esito = comando(&mut d, "livePaint.make", &["oa1a1a1a1"], json!({}));
+    let t = scritto(&testo, &esito);
+    let info = info(&t, &gruppo(&t));
+    let spazi: Vec<Vec<f64>> =
+        serde_json::from_value(info["gaps"].clone()).expect("quattro numeri");
+    assert_eq!(spazi.len(), 1, "{info}");
+    for (letto, atteso) in spazi[0].iter().zip([100.0, 100.0, 100.0, 102.0]) {
+        assert!((letto - atteso).abs() < 1e-6, "{info}");
+    }
+    assert_eq!(spazi[0].len(), 4);
+}
+
 /// Un `group` nullo accanto a un `id` è un `group` che non c'è: risponde il
 /// gruppo dell'`id`, non quello scelto.
 #[test]

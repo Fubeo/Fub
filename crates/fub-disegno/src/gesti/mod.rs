@@ -21,6 +21,7 @@
 //! sessione si ricarica dalla copia e l'istanza resta viva.
 
 /// Disegnare le forme.
+mod difese;
 pub mod forme;
 mod misure;
 /// I punti scelti dagli strumenti del motore fra un gesto e il successivo.

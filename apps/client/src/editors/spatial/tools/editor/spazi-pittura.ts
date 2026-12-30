@@ -5,7 +5,6 @@
 // scelta o il disegno, e una lettura vecchia non sostituisce mai una più nuova.
 
 import type { OverlayHandle } from "../../painter/overlay";
-import type { Point } from "../../scene/matrix";
 import type { SceneEngine } from "../../scene/engine";
 import type { EditorContext } from "./context";
 
@@ -26,13 +25,11 @@ export function spaziDellaLettura(lettura: unknown): OverlayHandle[] {
   const { gaps, gapOptions } = lettura as { readonly gaps?: unknown; readonly gapOptions?: { readonly color?: unknown } };
   const colore = typeof gapOptions?.color === "string" && /^#[0-9a-f]{6}$/iu.test(gapOptions.color) ? gapOptions.color : "#ff4f4f";
   if (!Array.isArray(gaps)) return [];
-  const punto = (p: unknown): Point | null =>
-    Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0] as number, p[1] as number] : null;
-  return gaps.flatMap((gap): OverlayHandle[] => {
-    if (!Array.isArray(gap) || gap.length !== 2) return [];
-    const from = punto(gap[0]);
-    const to = punto(gap[1]);
-    return from === null || to === null ? [] : [{ kind: "gap", from, to, color: colore }];
+  // Ogni spazio è `[x0, y0, x1, y1]`, già nelle misure della scena (`gaps_json` del motore).
+  return gaps.flatMap((gap: unknown): OverlayHandle[] => {
+    if (!Array.isArray(gap) || gap.length !== 4 || !gap.every((n) => Number.isFinite(n))) return [];
+    const [x0, y0, x1, y1] = gap as [number, number, number, number];
+    return [{ kind: "gap", from: [x0, y0], to: [x1, y1], color: colore }];
   });
 }
 
