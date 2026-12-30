@@ -199,7 +199,7 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
     const own = openLifetime();
     canReplace = engine.writable();
     const made = createOfficeFindRow({
-      placeholder: t("find.row"),
+      placeholder: () => t("find.row"),
       canReplace,
       onSearch: status,
       onNext: () => step(1),

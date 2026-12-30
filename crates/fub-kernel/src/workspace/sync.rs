@@ -299,7 +299,11 @@ impl Workspace {
             let Ok(parser) = self.docs.prepare_parse(&to_id) else {
                 return fallback(false);
             };
-            let side_data = self.prepare_rename_side_data(&from_id, &to_id);
+            let side_data = self.prepare_rename_side_data(
+                &from_id,
+                &to_id,
+                self.docs.plugin_data_roots_and_fault(),
+            );
             return ExternalRenamePlan::Document(Box::new(PreparedExternalDocumentRename {
                 snapshot: ExternalRenameSnapshot {
                     workspace_id: self.workspace_id,
@@ -346,6 +350,7 @@ impl Workspace {
             (path, plan)
         })
         .collect();
+        let (doc_data_roots, doc_data_fault) = self.docs.plugin_data_roots_and_fault();
         ExternalRenamePlan::Asset(Box::new(PreparedExternalAssetRename {
             snapshot: ExternalRenameSnapshot {
                 workspace_id: self.workspace_id,
@@ -360,7 +365,8 @@ impl Workspace {
             },
             storage: Arc::clone(self.docs.vault.storage()),
             organization: Arc::clone(&self.organization),
-            doc_data_roots: self.docs.plugin_data_roots(),
+            doc_data_roots,
+            doc_data_fault: doc_data_fault.map(|fault| fault.to_string()),
             fallback: fallback_plans,
         }))
     }
@@ -544,6 +550,7 @@ impl Workspace {
             organization,
             storage,
             doc_data_roots,
+            doc_data_fault,
         } = parsed;
         let current_from = self.indexes.core.entries.get(&snapshot.from_id);
         let current_to = self.indexes.core.entries.get(&snapshot.to_id);
@@ -599,6 +606,7 @@ impl Workspace {
             organization,
             storage,
             doc_data_roots,
+            doc_data_fault,
         })
     }
 

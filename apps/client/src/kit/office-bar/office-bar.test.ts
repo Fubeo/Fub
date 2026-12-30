@@ -13,6 +13,15 @@ import {
 import { closeContextMenu } from "../../ui/menu";
 import { officePop, officePopOff } from "./popover";
 
+const heard = vi.hoisted(() => new Set<() => void>());
+vi.mock("../../i18n/strings", async (real) => ({
+  ...(await real<typeof import("../../i18n/strings")>()),
+  onLanguage: (listener: () => void) => {
+    heard.add(listener);
+    return () => heard.delete(listener);
+  },
+}));
+
 describe("kit/office-bar (Piano 7 T9)", () => {
   afterEach(() => {
     closeContextMenu();
@@ -362,7 +371,7 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     const onClose = vi.fn();
     const onReplaceOne = vi.fn(() => ({ current: 1, total: 1 }));
     const find = createOfficeFindRow({
-      placeholder: "Trova nel foglio",
+      placeholder: () => "Trova nel foglio",
       canReplace: true,
       onSearch: (q) => (q === "fub" ? { current: 1, total: 2 } : { current: 0, total: 0 }),
       onNext: () => ({ current: 2, total: 2 }),
@@ -399,6 +408,44 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(find.isOpen()).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(1);
     life.close();
+  });
+
+  it("la riga di ricerca aperta cambia parole con la lingua, e tiene ciò che si cerca", () => {
+    const life = openLifetime();
+    const onSearch = vi.fn(() => ({ current: 1, total: 2 }));
+    let placeholder = "Trova nel foglio";
+    const find = createOfficeFindRow({
+      placeholder: () => placeholder,
+      canReplace: true,
+      onSearch,
+      onNext: onSearch,
+      onPrev: onSearch,
+      onClose: () => {},
+      lifetime: life,
+    });
+    document.body.append(find.element);
+    find.open("fub", true);
+    find.replaceInput.value = "FUB";
+    find.replaceInput.focus();
+    onSearch.mockClear();
+
+    vi.stubGlobal("navigator", { language: "en-US" });
+    placeholder = "Find in sheet";
+    for (const listener of [...heard]) listener();
+    vi.unstubAllGlobals();
+
+    const button = (name: string): HTMLButtonElement => find.element.querySelector(`[data-f="${name}"]`)!;
+    expect(find.element.getAttribute("aria-label")).toBe("Find in sheet");
+    expect(find.input.placeholder).toBe("Find in sheet");
+    expect(find.element.querySelector(".of-fn")?.textContent).toBe("1 of 2");
+    expect(button("next").getAttribute("aria-label")).toBe("Next");
+    expect(button("one").textContent).toBe("Replace");
+    expect([find.input.value, find.replaceInput.value]).toEqual(["fub", "FUB"]);
+    expect(document.activeElement).toBe(find.replaceInput);
+    expect(button("one").disabled).toBe(false);
+    expect(onSearch).not.toHaveBeenCalled();
+    life.close();
+    expect(heard.size).toBe(0);
   });
 
   it("createOfficeZoomBox e ofNight calcolano tacche logaritmiche e schiarimento notturno senza style inline", () => {

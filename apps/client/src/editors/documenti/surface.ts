@@ -23,7 +23,7 @@ import { RICH_FAMILY, RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_MODES, RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "./modes";
 import type { PackageMeta } from "../../host/contract-documents";
 import type { PackageLease, PackageSessionEvent } from "../../state/document-session-package";
-import { t } from "../../i18n/strings";
+import { onLanguage, t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
 import { placeLost, DocCommandSkipped, DocWorkerCallError, type DocCaretState, type DocCommandOutcome, type DocPageList, type LostPlace } from "./engine/client";
 import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
@@ -215,7 +215,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const loadPage = el("div", "dx-load-pg");
   for (let i = 0; i < 6; i++) loadPage.append(document.createElement("i"));
   const loadText = document.createElement("span");
-  writeNamed(loadText, (n) => dxText("opening", { name: n! }), name);
+  /** Che cosa dice la scatola d'attesa: l'apertura, o che non è riuscita. */
+  let loadSays: "opening" | "failed" = "opening";
+  const sayLoad = (key: "opening" | "failed", of: string): void => {
+    loadSays = key;
+    writeNamed(loadText, (n) => dxText(key, { name: n! }), of);
+  };
+  sayLoad("opening", name);
   load.append(loadPage, loadText);
   body.append(scroll, inkLive, flow, load);
   root.append(bands, body);
@@ -475,7 +481,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     revealing = false;
     root.setAttribute("data-loading", "");
     load.setAttribute("aria-busy", "true");
-    writeNamed(loadText, (n) => dxText("opening", { name: n! }), nameOf(lease.id()));
+    sayLoad("opening", nameOf(lease.id()));
     parts.context.state.set({ broken: false });
     changed();
     fileChanged();
@@ -502,7 +508,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     revealing = false;
     root.setAttribute("data-loading", "");
     load.setAttribute("aria-busy", "false");
-    writeNamed(loadText, (n) => dxText("failed", { name: n! }), nameOf(lease.id()));
+    sayLoad("failed", nameOf(lease.id()));
     parts.context.state.set({ broken: true });
     changed();
     fileChanged();
@@ -1100,6 +1106,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const looks = new MutationObserver(() => parts.context.state.set({ look: shownLook(parent) }));
   looks.observe(parent, { attributes: true, attributeFilter: ["class"] });
 
+  // Le parole scritte qui una volta sola: quelle delle parti le seguono loro.
+  const stopLanguage = onLanguage(() => {
+    const now = nameOf(lease.id());
+    ime.setAttribute("aria-roledescription", dxText("document"));
+    flow.setAttribute("aria-label", dxText("flow", { name: now }));
+    sayLoad(loadSays, now);
+  });
+
   void open().catch(fail);
 
   // Revisioni, Commenti e Proprietà nell'ispettore, dalle parti (`side/`).
@@ -1199,6 +1213,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       looks.disconnect();
       stopOffers();
       selected.close();
+      stopLanguage();
       life.abort();
       parts.close();
       stopState();

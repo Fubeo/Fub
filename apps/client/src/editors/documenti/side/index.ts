@@ -11,6 +11,7 @@ import { selectionRect } from "../selection-rect";
 import type { SurfacePanel } from "../../core/registry";
 import { enter } from "../../../moto";
 import { officePop, officePopNow, officePopOff } from "../../../kit/office-bar/popover";
+import { onLanguage } from "../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { declareField, declareKept, declareUnsent } from "../../../state/open-fields";
 import { notify } from "../../../ui/notify";
@@ -166,6 +167,8 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     for (const [host, kind] of shown) draw(host, kind);
     if (openThread) refillThread();
   };
+
+  lifetime.add(onLanguage(paint));
 
   const refresh = async (): Promise<void> => {
     const mine = ++generation;

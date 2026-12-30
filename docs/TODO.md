@@ -15,7 +15,6 @@
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del motore:
-
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
 - T33 · La copia di PdfCraft, con le parti spente
@@ -40,7 +39,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del moto
 ## Barra fluttuante ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-barra-fluttuante/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)).
-
 - T5 · Banco di conformità precoce, animazioni e fixture di prova per `cornice-barra`
 - T13 · Assemblatore `mountFloatingBar`, API di banco `window.__fub.barre` e conformità motore + Libreria bianca (`mount.t
 - T15 · Adattatore `docx`/`odt` (Documenti Word) sopra `editors/documenti/` + `kit/office-bar/`
@@ -90,13 +88,11 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documenti Word molto lunghi: il primo spostamento del cursore dopo una lettera impagina di nuovo tutto (`session/layout.rs`), e a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
-- **grave, può perdere dati** · Rinominando o cestinando una nota mentre la cartella dei dati dei componenti non si riesce a leggere, i dati della nota restano al vecchio posto senza avviso e la raccolta successiva li cancella (`fub-kernel/src/documents.rs`, `plugin_data_roots`); trovato leggendo, manca la prova che lo riproduce
 - medio · Riga di comando: `pair pair`, `pair unpair` e `login` ignorano `--dry-run` e scrivono; `properties --set` si può fermare a metà senza dire che cosa ha già scritto
 - medio · Riga di comando: `publish watch` si ferma dopo una pubblicazione fatta altrove e non dice come ripartire; nella modalità interattiva un comando che chiede conferma blocca il programma, e `capture` è rifiutato se è partita con `--vault`
 - lieve · Riga di comando: `--offset` senza `--limit` è ignorato, `chiave?` non trova niente, la guida elenca forme che poi rifiuta
 - medio · Link: un percorso parziale verso un allegato (`[[atti/Bando.pdf]]` per `lavoro/atti/Bando.pdf`) non trova il file; e un link con percorso verso un allegato rinominato diventa il solo nome, che annullare non riporta com'era (`graph/link_graph.rs`, `workspace/rename.rs`)
 - grave · Impostazioni della macchina: se il file è un collegamento, `write` lo svuota e poi lo riscrive; a disco pieno resta vuoto (`storage/fs_atomic.rs` 138-145)
-- medio · Dati dei componenti: rinominare una nota va rifiutato quando le cartelle dei componenti non si leggono: ora la nota si rinomina e i dati restano indietro fino alla prossima apertura (`crates/fub-kernel/src/workspace/rename.rs` 344, 874)
 - medio · Dati dei componenti: se il programma muore fra l'uscita di una nota dal cestino e il ritorno dei suoi dati, la raccolta li cancella: vanno risparmiati finché la voce del cestino ha la sua scheda, e un'apertura deve riportare quelli il cui file è tornato (`crates/fub-kernel/src/docdata.rs`, `collect_parked`)
 - medio · Dati dei componenti: con una nota in dubbio, una rinomina vista ad app aperta come un file tolto e uno aggiunto fa cancellare i dati alla prossima apertura: il nome tolto va tenuto fra i comparsi e il file aggiunto uguale va fra i nomi possibili (`crates/fub-kernel/src/workspace/rejoin.rs`)
 - medio · Dati dei componenti: una nota creata in questa sessione, con Fub chiuso di colpo prima che scriva l'anagrafe e poi rinominata da fuori, perde i dati: non ha mai avuto una riga (`crates/fub-kernel/src/workspace/index_batch.rs`)
