@@ -183,7 +183,7 @@ scrive le scelte che Fub sa esprimere:
 
 - da `app.json`: cartella degli allegati (anche `./` e `./sotto`), posizione
   delle note nuove (radice, accanto alla nota aperta, una cartella), stile e
-  formato dei link, conferma e cestino, cartelle escluse, e gli interruttori
+  formato dei link, conferma e cestino, e gli interruttori
   dell'editor (modalità, rientro, numeri di riga, ortografia, Vim, parentesi,
   elenchi, guide di rientro, HTML incollato, destra a sinistra, piegatura,
   proprietà, interruzioni di riga rigorose);
@@ -201,12 +201,16 @@ scrive le scelte che Fub sa esprimere:
 
 Ogni impostazione va al suo livello, del vault o della macchina, con la stessa
 porta del pannello. Una chiave che Fub non sa dire (la larghezza leggibile, un
-tema di Obsidian, un filtro con un'espressione regolare, la radice come
-cartella degli allegati) torna nell'esito per nome, e così una chiave di una
-feature spenta e una scorciatoia che Fub non sa prendere: di un comando senza
+tema di Obsidian, la radice come cartella degli allegati) torna nell'esito per
+nome, e così i «File esclusi»: in Obsidian quelle note restano nel vault, in
+fondo a ricerca e suggerimenti, mentre le cartelle escluse di Fub ne escono.
+Tornano per nome anche un valore di un tipo diverso da quello che scrive
+Obsidian (la scelta di Fub resta com'era), una chiave di una feature spenta e
+una scorciatoia che Fub non sa prendere: di un comando senza
 gemello, con Ctrl distinto da Cmd, la seconda di un comando. I file di
 Obsidian si leggono soltanto, dentro la radice: un collegamento che porta fuori
-dal vault non si segue. Un file guasto ferma l'import prima di scrivere.
+dal vault non si segue. Un file guasto si
+nomina e gli altri si importano; se non c'è altro, l'esito è il suo errore.
 
 I segnalibri sono della shell, non impostazioni: l'host li consegna nell'esito
 così come Obsidian li scrive, e la shell li porta nei suoi
