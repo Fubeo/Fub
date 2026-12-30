@@ -68,9 +68,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`)
-- lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
 - lieve · Disegno con la radice scalata: un'istanza di simbolo con un contorno non è riconosciuta dal motore, e scollegarla o sostituirla si rifiuta
-- lieve · Ricaricando Fub si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 - lieve · Banco: `bench/forma-ferma.mjs` non guarda ancora il testo dentro un disegno Excalidraw, che è disegnato e non è un elemento della pagina
 - lieve · Documenti Word molto lunghi: a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera (`session/layout.rs`)
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri

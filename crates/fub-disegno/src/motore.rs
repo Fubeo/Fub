@@ -433,6 +433,12 @@ impl Disegno {
         self.pronta(revisione, massimo).is_ok()
     }
 
+    /// Se un gesto è cominciato e non è finito: un trascinamento, o un
+    /// tracciato aperto che aspetta il suo `commit`.
+    pub fn a_meta(&self) -> bool {
+        self.banco.in_corso.is_some()
+    }
+
     /// Un pezzo di gesto. Un gesto a una revisione diversa da quella del
     /// testo è `stale`; se il reimport non è finito lo aspetta.
     pub fn gesto(&mut self, gesto: DrawingGesture) -> Result<DrawingOutcome, PluginError> {

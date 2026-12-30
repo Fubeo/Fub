@@ -204,15 +204,15 @@ annulla e selezione).
 ### Quando il motore manca
 
 `motoreDa` (`motore/gesti.ts`) sa perché il motore manca: **spento** (la riga
-spenta, che la superficie sente da `onComponents` e chiude subito la sessione, o
-un `unserved` a metà sessione: spento in un vault, l'host chiude le sue istanze
-e libera il motore se non ne resta nessuna) o **fermo** (ogni altro errore, o 10
+spenta, che la superficie sente da `onComponents`, o un `unserved` a metà
+sessione: spento in un vault, l'host chiude le sue istanze, tiene per 10 s
+quelle con un gesto a metà, perché il riquadro chiuda in un passo il tracciato
+aperto, e libera il motore se non ne resta nessuna) o **fermo** (ogni altro errore, o 10
 s senza risposta; un `bad_args` no: [la sessione resta
 aperta](disegno-completo.md#argomenti-rifiutati)). **Riacceso**, o con «Riprova»
 del chip, `riapri()` apre un'istanza nuova col testo di quel momento, senza
-rimontare l'editor e una alla volta. Un gesto a metà quando il motore manca si
-annulla senza scrivere e lo si annuncia; il gesto dopo usa gli strumenti
-semplici. La sessione finisce col riquadro e con la `DocumentSession` (file
+rimontare l'editor e una alla volta. Un trascinamento a metà si annulla senza
+scrivere e lo si annuncia; il gesto dopo usa gli strumenti semplici. La sessione finisce col riquadro e con la `DocumentSession` (file
 cancellato, vault chiuso o cambiato); col file rinominato restano lei e l'editor.
 
 ## I comandi IPC
