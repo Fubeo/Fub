@@ -15,6 +15,7 @@ import { plural, t, type ImportKey as Key } from "./strings";
 const SENTENCES: Readonly<Record<NoteKind, readonly [Key, Key]>> = {
   unknown: ["draw.import.note.unknown.one", "draw.import.note.unknown.other"],
   placeless: ["draw.import.note.placeless.one", "draw.import.note.placeless.other"],
+  hidden: ["draw.import.note.hidden.one", "draw.import.note.hidden.other"],
   embed: ["draw.import.note.embed.one", "draw.import.note.embed.other"],
   image: ["draw.import.note.image.one", "draw.import.note.image.other"],
   shadow: ["draw.import.note.shadow.one", "draw.import.note.shadow.other"],

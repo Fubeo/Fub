@@ -5,7 +5,8 @@
 //
 // - **Le pagine** diventano tavole, l'una accanto all'altra nell'ordine del
 //   file; una pagina sola non ne ha bisogno. Una pagina compressa si apre
-//   qui (`inflate.ts`). I livelli di draw.io restano livelli.
+//   qui (`inflate.ts`). I livelli di draw.io restano livelli, e quelli uguali
+//   di più pagine sono uno solo.
 // - **Le forme** comuni restano forme: il rettangolo col suo angolo,
 //   l'ellisse, il rombo e le forme dei diagrammi di flusso, che FubDraw ha
 //   nella raccolta; il triangolo, l'esagono, il parallelogramma e le altre
@@ -72,12 +73,17 @@ export function readDrawio(text: string): Diagram {
     if (right === null || top === null) top = frame.min[1];
     right = frame.max[0] + dx;
     if (pages.length > 1) boards.push({ name: page.name, box: { min: [frame.min[0] + dx, frame.min[1] + dy], max: [frame.max[0] + dx, frame.max[1] + dy] } });
-    read.layers.forEach((layer, j) => {
+    // Un livello si unisce a quello delle pagine prima solo se è lo stesso: nome, nascosto e
+    // bloccato. Uniti per posto, un livello nascosto di una pagina nasconderebbe ciò che
+    // un'altra mostra. Si cerca sopra l'ultimo trovato, così l'ordine di ogni pagina resta.
+    let above = 0;
+    for (const layer of read.layers) {
       const nodes = layer.nodes.map((node) => shifted(node, dx, dy));
-      const into = layers[j];
-      if (into === undefined) layers.push({ ...layer, nodes });
-      else into.nodes.push(...nodes);
-    });
+      const same = layers.findIndex((each, j) => j >= above && each.name === layer.name && each.hidden === layer.hidden && each.locked === layer.locked);
+      if (same >= 0) layers[same]!.nodes.push(...nodes);
+      else layers.splice(above, 0, { ...layer, nodes });
+      above = (same >= 0 ? same : above) + 1;
+    }
   });
   return { source: "drawio", background: background === "#ffffff" ? null : background, layers, boards, notes: notes.list() };
 }

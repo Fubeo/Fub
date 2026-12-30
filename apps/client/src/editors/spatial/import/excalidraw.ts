@@ -126,6 +126,23 @@ function cornerOf(element: Element, side: number): number {
 /// Vero se l'elemento lineare è arrotondato.
 const rounded = (element: Element): boolean => (element.roundness !== undefined && element.roundness !== null) || element.strokeSharpness === "round";
 
+/// Vero se il file dice dove sta l'elemento: la posizione e la misura, o per una linea la
+/// posizione e almeno due punti, uno solo per un tratto a mano libera.
+function placed(element: Element): boolean {
+  const known = (...values: readonly unknown[]): boolean => values.every((value) => typeof value === "number");
+  if (!known(element.x, element.y)) return false;
+  if (element.type === "arrow" || element.type === "line") return (element.points ?? []).length >= 2;
+  if (element.type === "freedraw") return (element.points ?? []).length >= 1;
+  return known(element.width, element.height);
+}
+
+/// Gli elementi che portano un testo con sé, e che lo leggono: gli altri lo lasciano a sé.
+const LABELLED: ReadonlySet<string> = new Set(["rectangle", "ellipse", "diamond", "arrow"]);
+
+/// Quanto possono distare i capi di un tratto a mano libera che Excalidraw tiene per chiuso, e
+/// quindi riempie.
+const LOOP_GAP = 8;
+
 /// Lo spessore del tratto, 1 se manca.
 const widthOf = (element: Element): number => (element.strokeWidth !== undefined && element.strokeWidth > 0 ? element.strokeWidth : 1);
 
@@ -282,7 +299,7 @@ class Reader {
     for (const element of elements) this.byId.set(element.id, element);
     for (const element of elements) {
       const container = element.type === "text" && element.containerId ? this.byId.get(element.containerId) : undefined;
-      if (container !== undefined) this.inside.set(container.id, element);
+      if (container !== undefined && LABELLED.has(container.type) && placed(container)) this.inside.set(container.id, element);
     }
   }
 
@@ -293,7 +310,7 @@ class Reader {
     const stack: Open[] = [];
     let rough = 0;
     for (const element of this.elements) {
-      if (element.type === "text" && element.containerId && this.byId.has(element.containerId) && this.inside.get(element.containerId) === element) continue;
+      if (element.type === "text" && element.containerId && this.inside.get(element.containerId) === element) continue;
       if ((element.roughness ?? 0) > 0 && element.type !== "text" && element.type !== "freedraw" && element.type !== "image") rough++;
       const node = this.node(element);
       if (node === null) continue;
@@ -329,6 +346,10 @@ class Reader {
     // sua nota.
     const embed = element.type === "embeddable" || element.type === "iframe";
     if (!embed && element.link !== undefined && element.link !== null && element.link !== "") this.notes.add("link", element.link);
+    if (!placed(element)) {
+      this.notes.add("placeless");
+      return null;
+    }
     const base = { key: element.id, locked: element.locked === true, spin: spinOf(element) };
     switch (element.type) {
       case "rectangle": {
@@ -494,14 +515,15 @@ class Reader {
   }
 
   /// Un tratto a mano libera, con la pressione vera se Excalidraw non la
-  /// simula, e il pennello di `getFreeDrawSvgPath`.
+  /// simula, e il pennello di `getFreeDrawSvgPath`. Uno chiuso e riempito è un gruppo: il
+  /// riempimento, senza contorno, sotto il tratto.
   private freedraw(element: Element, base: { key: string; locked: boolean; spin: Spin | null }): Node | null {
     const points = element.points ?? [];
     if (points.length === 0) return null;
     const pressures = element.pressures ?? [];
     const real = element.simulatePressure === false && pressures.length === points.length;
     const samples = points.map(([px, py], i) => (real ? { x: element.x + px, y: element.y + py, p: Math.min(1, Math.max(0, pressures[i]!)) } : { x: element.x + px, y: element.y + py }));
-    return {
+    const ink: Node = {
       ...base,
       type: "ink",
       samples,
@@ -511,6 +533,23 @@ class Reader {
       color: strokeColor(element),
       opacity: opacityOf(element),
     };
+    const [first, last] = [points[0]!, points[points.length - 1]!];
+    if (points.length < 3 || Math.hypot(first[0] - last[0], first[1] - last[1]) > LOOP_GAP) return ink;
+    const look = { ...lookOf(element, this.notes, true), stroke: null };
+    if (look.fill === null) return ink;
+    const under: Node = {
+      key: `${element.id}:fill`,
+      locked: false,
+      spin: null,
+      type: "path",
+      points: points.map(([px, py]): Point => [element.x + px, element.y + py]),
+      smooth: true,
+      closed: true,
+      look,
+      start: null,
+      end: null,
+    };
+    return { ...base, type: "group", name: "", children: [under, { ...ink, key: `${element.id}:ink`, locked: false, spin: null }] };
   }
 
   /// Un'immagine incorporata, col suo ritaglio.

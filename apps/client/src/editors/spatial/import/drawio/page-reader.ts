@@ -244,9 +244,29 @@ export class PageReader {
     return this.boxOfCell(parent)?.min ?? [0, 0];
   }
 
+  /// Quante forme e quanti archi tiene `cell`, compresa lei.
+  private drawnIn(cell: Cell): number {
+    if (cell.edge) return 1;
+    return this.childrenOf(cell).reduce((sum, child) => sum + this.drawnIn(child), cell.vertex ? 1 : 0);
+  }
+
+  /// La nota di `count` oggetti che nel file non si vedono.
+  private leftOut(count: number): void {
+    if (count > 0) this.notes.add("hidden", "", count);
+  }
+
+  /// Ciò che un contenitore ripiegato nasconde: niente nodi, e la nota.
+  private folded(cell: Cell): Node[] {
+    this.leftOut(this.drawnIn(cell) - 1);
+    return [];
+  }
+
   /// I nodi di una cella e di ciò che contiene.
   private cell(cell: Cell, parentBox: Bounds | null): Node[] {
-    if (!cell.visible) return [];
+    if (!cell.visible) {
+      this.leftOut(this.drawnIn(cell));
+      return [];
+    }
     if (cell.edge) {
       this.cellNotes(cell);
       return this.edge(cell);
@@ -258,13 +278,13 @@ export class PageReader {
       // Senza riquadro la forma non ha dove stare, ma ciò che contiene ha la
       // sua posizione: entra, e la forma si dice.
       this.notes.add("placeless");
-      return cell.collapsed ? [] : this.nodesIn(cell, parentBox);
+      return cell.collapsed ? this.folded(cell) : this.nodesIn(cell, parentBox);
     }
     let own = this.own(cell, box);
     // Una cella che non si vede, come la riga di una tabella, tiene il suo
     // riquadro per gli archi che vi si agganciano.
     if (this.hooked.has(cell.id) && !own.some((node) => node.type === "shape")) own = [hookBox(box, nameIn(own)), ...own];
-    const inner = cell.collapsed ? [] : this.nodesIn(cell, box).concat(this.tableLines(cell, box));
+    const inner = cell.collapsed ? this.folded(cell) : this.nodesIn(cell, box).concat(this.tableLines(cell, box));
     const nodes = [...own, ...inner];
     if (nodes.length === 0) return [];
     if (nodes.length === 1 && inner.length === 0) return [{ ...nodes[0]!, key: this.key(cell.id) } as Node];
