@@ -405,18 +405,13 @@ fn testo_per_intero(op: &mut Value) {
     }
 }
 
+/// `valore` in un attributo: a capo e tabulazioni come riferimenti, che letti
+/// tali e quali diventerebbero spazi.
 fn in_un_attributo(valore: &str) -> String {
-    let mut fuori = String::with_capacity(valore.len());
-    for c in valore.chars() {
-        match c {
-            '&' => fuori.push_str("&amp;"),
-            '<' => fuori.push_str("&lt;"),
-            '"' => fuori.push_str("&quot;"),
-            '\n' | '\r' | '\t' => fuori.push_str(&format!("&#{};", u32::from(c))),
-            c => fuori.push(c),
-        }
-    }
-    fuori
+    fub_abi::html::escape(valore)
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+        .replace('\t', "&#9;")
 }
 
 /// Quale copia dello stesso oggetto è `c`, che ha l'id `id`.
