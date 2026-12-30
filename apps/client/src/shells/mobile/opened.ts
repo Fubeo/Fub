@@ -105,6 +105,7 @@ export function mountMobileOpenedActions(
           if (url.searchParams.has("date")) {
             throw new Error(t("errors.uri.no_daily_date"));
           }
+          if (!await leavesFor(null)) break;
           const outcome = await api.invokeCommand("note.daily", {});
           if (outcome.effect.kind === "navigate") await openMobileDoc(outcome.effect.doc);
           break;

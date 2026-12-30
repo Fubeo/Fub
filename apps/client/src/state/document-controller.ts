@@ -80,6 +80,7 @@ import {
   rename,
   removeEverywhere,
 } from "./layout";
+import { leavesFor } from "./leave-pane";
 import { createNote, handToSystem, loadCommandSpecs, openVaultRoot } from "./vault";
 import { lendHeld, renameLend } from "./lend";
 import { EXPORT_COMMAND } from "../ui/shell-ids.generated";
@@ -665,6 +666,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         },
         run: async (pdf) => {
           try {
+            if (!await leavesFor(null)) return;
             const outcome = await api.invokeCommand("pdf.annotate", { pdf }, "apply");
             if (outcome.notify) notify(outcome.notify, outcome.partial ? "guasto" : "info");
             await applyIntent(outcome.effect);

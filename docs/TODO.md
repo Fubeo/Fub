@@ -71,7 +71,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
-- lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)
 - lieve · Disegno «Completo»: ciò che si incolla, un simbolo inserito e una forma o un grafico fatti con un clic vanno nel livello più alto visibile e libero, non in quello corrente, con o senza id: quei comandi non dicono il livello (`famiglie/mod.rs` del motore; letto, da provare)
 - lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice

@@ -81,7 +81,7 @@ describe("un campo che scrive da sé", () => {
     for (let i = 1; i <= 2; i++) {
       expect(await leaveArea(pane)).toBe(false);
       expect(document.activeElement).toBe(input);
-      expect(said()[0]).toBe("La scheda resta aperta: Conti: il file è di sola lettura. Per lasciare il testo di prima premi Esc nel campo.");
+      expect(said()[0]).toBe("La scheda resta com'è: Conti: il file è di sola lettura. Per lasciare il testo di prima premi Esc nel campo.");
     }
   });
 
@@ -160,7 +160,7 @@ describe("un campo che aspetta un gesto", () => {
       expect(await leaveArea(pane)).toBe(false);
       expect(document.activeElement).toBe(input);
     }
-    expect(said()[0]).toBe("La scheda resta aperta: Risposta: il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo.");
+    expect(said()[0]).toBe("La scheda resta com'è: Risposta: il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo.");
     input.value = "";
     expect(leaveArea(pane)).toBe(true);
   });
