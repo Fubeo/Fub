@@ -602,6 +602,24 @@ mod tests {
             // Dentro una citazione, una lista, e in testa a un paragrafo.
             ("> [r]\n>\n> [r]: old.md\n", "> [r]\n>\n> [r]: new.md\n"),
             ("- [r]\n\n  [r]: old.md\n", "- [r]\n\n  [r]: new.md\n"),
+            // La destinazione sulla riga dopo, dentro i contenitori.
+            (
+                "> [a][r]\n>\n> [r]:\n> old.md\n",
+                "> [a][r]\n>\n> [r]:\n> new.md\n",
+            ),
+            (
+                "- > [a][r]\n  >\n  > [r]:\n  >   <old.md>\n  >   \"T\"\n",
+                "- > [a][r]\n  >\n  > [r]:\n  >   <new.md>\n  >   \"T\"\n",
+            ),
+            (
+                "> [r]:\r\n> old.md\r\n> testo [r]\r\n",
+                "> [r]:\r\n> new.md\r\n> testo [r]\r\n",
+            ),
+            // La seconda definizione di fila dentro una citazione.
+            (
+                "> [s]: altro.md\n> [r]: old.md\n\n[a][r]\n",
+                "> [s]: altro.md\n> [r]: new.md\n\n[a][r]\n",
+            ),
             ("[r]: old.md\ntesto [r]\n", "[r]: new.md\ntesto [r]\n"),
             (
                 "[a\\]b]\n\n[a\\]b]: old.md\n",
