@@ -23,11 +23,23 @@ use super::*;
 /// contenitore e non al testo. Serve a ricostruire il `line_offsets` di comrak
 /// (che è privato) per correggere le colonne degli inline residui.
 #[derive(Clone, Copy)]
-enum Container {
-    /// Una citazione: la larghezza del marcatore (`>` o `> `).
-    BlockQuote(usize),
-    /// Una voce di lista: rientro del marcatore e larghezza del suo prefisso.
-    ListItem { width: usize, indent: usize },
+struct Container {
+    rule: Continues,
+    /// La riga del sorgente su cui si apre.
+    line: usize,
+    /// La colonna, con i tab spianati, dove comincia il suo contenuto su
+    /// quella riga.
+    content: usize,
+}
+
+/// Come una riga successiva continua un contenitore.
+#[derive(Clone, Copy)]
+enum Continues {
+    /// Con un altro `>`, e uno spazio facoltativo.
+    Quote,
+    /// Con un rientro di almeno tante **colonne**: un tab ne vale fino a
+    /// quattro pur essendo un byte solo.
+    Indent(usize),
 }
 
 /// Una definizione letta dalla sorgente, già tradotta in byte e decodificata.
@@ -53,11 +65,15 @@ pub(super) fn recover_definitions<'a>(
     // Una definizione comincia con `[etichetta]:`, i due caratteri attaccati
     // anche quando l'etichetta va a capo: senza `]:` nella sorgente non ce n'è
     // nessuna, e non si paga il secondo parse dell'ombra.
-    if !source.contains("]:") {
-        return Vec::new();
-    }
     let mut defs = Vec::new();
     let mut containers: Vec<Container> = Vec::new();
+    if !source.contains("]:") {
+        // I sourcepos di un capoverso si correggono anche senza definizioni.
+        if source.contains('\t') || root.descendants().any(ends_by_newlines) {
+            walk_definitions(root, source, offsets, &mut defs, &mut containers);
+        }
+        return defs;
+    }
     // L'ombra si paga solo se una riga può aprire un paragrafo con
     // `[etichetta]:`: una nota a piè di pagina `[^1]:` o un `a[i]:` nel codice
     // non bastano più a rifare il parse di tutta la nota (vedi
@@ -230,8 +246,9 @@ fn count_shadow_parse() {}
 /// Quanto `walk_definitions` deve sapere di un nodo.
 enum WalkKind {
     Paragraph,
-    BlockQuote,
-    List,
+    /// Un contenitore con un prefisso di riga: `None` per la voce di compito,
+    /// di cui comrak non conserva il rientro.
+    Container(Option<Continues>),
     Other,
 }
 
@@ -246,9 +263,19 @@ fn walk_definitions<'a>(
     // il prestito si rilascia subito, perché il ramo del paragrafo misto
     // riscrive il sourcepos con `borrow_mut`.
     let kind = match &node.data.borrow().value {
+        // Anche il titolo sottolineato era un paragrafo, e le definizioni che
+        // ha in testa comrak le toglie allo stesso modo.
         NodeValue::Paragraph => WalkKind::Paragraph,
-        NodeValue::BlockQuote => WalkKind::BlockQuote,
-        NodeValue::List(_) => WalkKind::List,
+        NodeValue::Heading(heading) if heading.setext => WalkKind::Paragraph,
+        NodeValue::BlockQuote | NodeValue::Alert(_) => WalkKind::Container(Some(Continues::Quote)),
+        NodeValue::Item(item) => {
+            WalkKind::Container(Some(Continues::Indent(item.marker_offset + item.padding)))
+        }
+        NodeValue::TaskItem(_) => WalkKind::Container(None),
+        NodeValue::DescriptionItem(item) => {
+            WalkKind::Container(Some(Continues::Indent(item.marker_offset + item.padding)))
+        }
+        NodeValue::FootnoteDefinition(_) => WalkKind::Container(Some(Continues::Indent(4))),
         _ => WalkKind::Other,
     };
     let span = span_of(node, offsets);
@@ -261,69 +288,49 @@ fn walk_definitions<'a>(
             // finché la riga non comincia più con `[`.
             let before = defs.len();
             let pos = definitions_from_slice(slice, span.start, source, defs);
-            if defs.len() == before {
-                return;
-            }
             // Qui arrivano solo i paragrafi **misti**: quello di sola
             // definizione comrak lo stacca in `finalize_borrowed`, e lo
             // rilegge l'ombra (`gira_ombra`). Il contenuto residuo comincia
             // alla riga `n`+1, alla colonna del primo byte di contenuto di lì.
-            let n = terminators_in(&slice[..pos]);
-            let remainder = &slice[pos..];
-            if remainder.is_empty() {
+            let n = if defs.len() == before {
+                0
+            } else if slice[pos..].is_empty() {
                 // Difensivo: comrak ha già staccato il paragrafo vuoto, e se
                 // un residuo vuoto arrivasse qui non ci sarebbe nulla da
                 // riscontare.
                 return;
-            }
+            } else {
+                terminators_in(&slice[..pos])
+            };
             let mut sp = node.data.borrow().sourcepos;
             let row_zero = sp.start.line;
-            sp.start.line += n;
-            let (prefixes, virtual_prefixes) = row_prefixes(source, span.start, slice, containers);
-            sp.start.column = 1 + prefixes[n];
-            node.data.borrow_mut().sourcepos = sp;
-            let delta = |row: usize| -> isize {
-                // `comrak` conta le colonne come se ogni riga fosse la prima
-                // del paragrafo: il prefisso virtuale è quello implicito nei
-                // suoi sourcepos, mentre `prefixes[k]` è quello fisico.
-                let k = row.saturating_sub(row_zero) + n;
-                let physical = prefixes.get(k).copied().unwrap_or(0) as isize;
-                let virtual_prefix = virtual_prefixes.get(k).copied().unwrap_or(0) as isize;
-                physical - virtual_prefix
-            };
-            shift_descendants(node, n, &delta);
+            let rows = rows_of(sp.start.column, slice, containers);
+            if n > 0 {
+                let prefix = rows.get(n).map_or(0, |row| row.prefix);
+                sp.start.line += n;
+                let row_start = offsets.byte(sp.start.line, 1) + prefix;
+                sp.start.column = 1 + prefix + blanks(&source.as_bytes()[row_start..]);
+                node.data.borrow_mut().sourcepos = sp;
+            } else if rows.iter().all(|row| row.added == 0)
+                && !node.descendants().any(ends_by_newlines)
+            {
+                return;
+            }
+            let shift = Shift { rows, row_zero, n };
+            for child in node.children() {
+                shift.apply(child);
+            }
         }
-        WalkKind::BlockQuote => {
-            let width = blockquote_width(source, span.start);
-            containers.push(Container::BlockQuote(width));
+        WalkKind::Container(rule) => {
+            containers.push(open_container(node, rule, source, offsets, containers));
             for child in node.children() {
                 walk_definitions(child, source, offsets, defs, containers);
             }
             containers.pop();
         }
-        WalkKind::List => {
-            for item in node.children() {
-                let width = marker_width(source, offsets, item);
-                let item_start = item.data.borrow().sourcepos.start;
-                let line_start = offsets.byte(item_start.line, 1);
-                let marker_start = offsets.byte(item_start.line, item_start.column);
-                let marker_indent = marker_start.saturating_sub(line_start);
-                let line_end = source.as_bytes()[line_start..]
-                    .iter()
-                    .position(|&c| matches!(c, b'\r' | b'\n'))
-                    .map_or(source.len(), |end| line_start + end);
-                let parent_prefix = container_prefix(&source[line_start..line_end], containers);
-                let indent = marker_indent.saturating_sub(parent_prefix);
-                containers.push(Container::ListItem { width, indent });
-                for child in item.children() {
-                    walk_definitions(child, source, offsets, defs, containers);
-                }
-                containers.pop();
-            }
-        }
         WalkKind::Other => {
-            // Gli altri contenitori (footnote, definition list, html…) non
-            // aggiungono marcatori di riga propri; i figli si visitano uguale.
+            // Gli altri nodi non aggiungono marcatori di riga propri; i figli
+            // si visitano uguale.
             for child in node.children() {
                 walk_definitions(child, source, offsets, defs, containers);
             }
@@ -448,38 +455,30 @@ fn terminators_in(slice: &str) -> usize {
     n
 }
 
-/// I prefissi di riga del paragrafo: per ogni riga della fetta, quanti byte di
-/// marcatore e indentazione comrak ha consumato (il suo `line_offsets`, che il
-/// crate tiene privato). `slice_start` è il byte della prima riga nel sorgente.
-/// Restituisce il prefisso fisico della riga e quello virtuale che `comrak`
-/// riflette nei sourcepos.
-fn row_prefixes(
-    source: &str,
-    slice_start: usize,
-    slice: &str,
-    containers: &[Container],
-) -> (Vec<usize>, Vec<usize>) {
-    let mut prefixes = Vec::new();
-    let mut virtual_prefixes = Vec::new();
-    let mut row_start = slice_start;
-    for row in lines_of(slice) {
-        let end = row_start + row.len();
-        let row = &source[row_start..end];
-        let physical = row_prefix(row, containers);
-        prefixes.push(physical);
-        virtual_prefixes.push(virtual_prefix(row, containers));
-        row_start = end;
-        // il terminatore sta fra le righe della fetta? la riga seguente
-        // comincia dopo; `lines_of` non lo include.
-        if row_start < source.len() {
-            let was_cr = source.as_bytes()[row_start] == b'\r';
-            row_start += 1;
-            if was_cr && source.as_bytes().get(row_start) == Some(&b'\n') {
-                row_start += 1;
-            }
-        }
-    }
-    (prefixes, virtual_prefixes)
+/// Quanto di una riga di paragrafo comrak ha tolto dal contenuto, e quanto ci ha
+/// messo.
+#[derive(Clone, Copy, Default)]
+struct Row {
+    /// I byte di marcatore e rientro consumati: il suo `line_offsets`, che il
+    /// crate tiene privato.
+    prefix: usize,
+    /// Gli spazi che nel contenuto stanno al posto di un tab consumato a metà.
+    added: usize,
+}
+
+/// Le righe del paragrafo. `column` è la colonna dove comincia la prima: lì il
+/// prefisso è tutto ciò che la precede, coi marcatori che aprono i contenitori.
+fn rows_of(column: usize, slice: &str, containers: &[Container]) -> Vec<Row> {
+    lines_of(slice)
+        .enumerate()
+        .map(|(k, row)| match k {
+            0 => Row {
+                prefix: column - 1,
+                added: 0,
+            },
+            _ => row_prefix(row, containers),
+        })
+        .collect()
 }
 
 /// Le righe di una fetta, senza i terminatori.
@@ -507,171 +506,206 @@ fn lines_of(slice: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// La larghezza del marcatore della citazione sulla riga d'apertura.
-fn blockquote_width(source: &str, start: usize) -> usize {
-    let Some(row) = source.get(start..) else {
-        return 2;
+/// Quanti spazi e tab in testa.
+fn blanks(b: &[u8]) -> usize {
+    b.iter().take_while(|&&c| c == b' ' || c == b'\t').count()
+}
+
+/// Un punto della riga, in byte e in colonne: dentro un tab consumato a metà la
+/// colonna avanza e il byte resta sul tab.
+#[derive(Clone, Copy, Default)]
+struct Cursor {
+    at: usize,
+    column: usize,
+    /// Il tab sotto il cursore è consumato in parte.
+    halved: bool,
+}
+
+impl Cursor {
+    /// La colonna dopo il carattere sotto il cursore.
+    fn next_column(self, b: &[u8]) -> usize {
+        if b.get(self.at) == Some(&b'\t') {
+            self.column + 4 - self.column % 4
+        } else {
+            self.column + 1
+        }
+    }
+
+    /// Avanza di `columns` colonne, fermandosi in mezzo a un tab se serve.
+    fn advance(&mut self, b: &[u8], columns: usize) {
+        let goal = self.column + columns;
+        while self.column < goal && self.at < b.len() {
+            let next = self.next_column(b);
+            if next > goal {
+                self.column = goal;
+                self.halved = true;
+            } else {
+                self.column = next;
+                self.halved = false;
+                self.at += 1;
+            }
+        }
+    }
+
+    /// Il primo carattere non bianco da qui in poi.
+    fn first_nonspace(mut self, b: &[u8]) -> Self {
+        while matches!(b.get(self.at), Some(b' ' | b'\t')) {
+            self.column = self.next_column(b);
+            self.at += 1;
+        }
+        self
+    }
+}
+
+/// Consuma dalla riga i prefissi dei contenitori, come li riconosce comrak.
+/// `false` se uno non continua: la riga è pigra, e il cursore resta lì.
+fn skip_containers(b: &[u8], containers: &[Container]) -> (Cursor, bool) {
+    let mut cursor = Cursor::default();
+    for container in containers {
+        let text = cursor.first_nonspace(b);
+        let indent = text.column - cursor.column;
+        match container.rule {
+            Continues::Quote if indent <= 3 && b.get(text.at) == Some(&b'>') => {
+                cursor = text;
+                cursor.advance(b, 1);
+                if matches!(b.get(cursor.at), Some(b' ' | b'\t')) {
+                    cursor.advance(b, 1);
+                }
+            }
+            Continues::Indent(columns) if indent >= columns => cursor.advance(b, columns),
+            _ => return (cursor, false),
+        }
+    }
+    (cursor, true)
+}
+
+/// Quanto di una riga successiva alla prima sta fuori dal contenuto del
+/// paragrafo: i prefissi dei contenitori e il rientro. Di una riga pigra comrak
+/// tiene il rientro nel contenuto, e un tab consumato a metà ci entra come
+/// spazi.
+fn row_prefix(row: &str, containers: &[Container]) -> Row {
+    let b = row.as_bytes();
+    let (cursor, all) = skip_containers(b, containers);
+    if all {
+        return Row {
+            prefix: cursor.first_nonspace(b).at,
+            added: 0,
+        };
+    }
+    let halved = b.get(cursor.at) == Some(&b'\t') && cursor.halved;
+    Row {
+        prefix: cursor.at + usize::from(halved),
+        added: if halved {
+            cursor.next_column(b) - cursor.column
+        } else {
+            0
+        },
+    }
+}
+
+/// Il contenitore che `node` apre, dentro quelli già aperti.
+fn open_container<'a>(
+    node: &'a AstNode<'a>,
+    rule: Option<Continues>,
+    source: &str,
+    offsets: &Offsets<'_>,
+    containers: &[Container],
+) -> Container {
+    let start = node.data.borrow().sourcepos.start;
+    let line_start = offsets.byte(start.line, 1);
+    let b = &source.as_bytes()[line_start..offsets.line_end(start.line).max(line_start)];
+    // Dove cominciano le colonne sue: dopo il contenitore che lo racchiude,
+    // aperto su questa stessa riga o su una precedente.
+    let before = containers.partition_point(|c| c.line < start.line);
+    let base = match containers[before..].last() {
+        Some(outer) => outer.content,
+        None => skip_containers(b, containers).0.column,
     };
-    let line_end = row
-        .as_bytes()
-        .iter()
-        .position(|&c| matches!(c, b'\r' | b'\n'))
-        .unwrap_or(row.len());
-    let bytes = &row.as_bytes()[..line_end];
-    let Some(marker) = bytes.iter().position(|&c| c == b'>') else {
-        return 2;
+    let mut marker = Cursor::default();
+    while marker.at + 1 < start.column && marker.at < b.len() {
+        marker.column = marker.next_column(b);
+        marker.at += 1;
+    }
+    let content = match rule {
+        Some(Continues::Indent(columns)) => base + columns,
+        Some(Continues::Quote) => {
+            marker.advance(b, 1);
+            if matches!(b.get(marker.at), Some(b' ' | b'\t')) {
+                marker.advance(b, 1);
+            }
+            marker.column
+        }
+        // `- [ ] x`: il contenuto comincia dopo il marcatore e i suoi spazi.
+        None => {
+            while b.get(marker.at).is_some_and(|c| !matches!(c, b' ' | b'\t')) {
+                marker.advance(b, 1);
+            }
+            marker.first_nonspace(b).column
+        }
     };
-    1 + usize::from(bytes.get(marker + 1) == Some(&b' '))
+    Container {
+        rule: rule.unwrap_or(Continues::Indent(content.saturating_sub(base))),
+        line: start.line,
+        content,
+    }
 }
 
-/// I byte della riga che appartengono ai soli contenitori, senza
-/// l'indentazione del paragrafo.
-fn container_prefix(row: &str, containers: &[Container]) -> usize {
-    let b = row.as_bytes();
-    let mut the = 0;
-    for &m in containers {
-        match m {
-            Container::BlockQuote(_) => {
-                let indent = b[the..]
-                    .iter()
-                    .take_while(|&&c| c == b' ' || c == b'\t')
-                    .count();
-                the += indent;
-                if b.get(the) == Some(&b'>') {
-                    the += 1;
-                    if b.get(the) == Some(&b' ') {
-                        the += 1;
-                    }
-                } else {
-                    break;
-                }
-            }
-            Container::ListItem { width, .. } => {
-                let line_indent = b[the..]
-                    .iter()
-                    .take_while(|&&c| c == b' ' || c == b'\t')
-                    .count();
-                let marker = the + line_indent;
-                if matches!(b.get(marker), Some(b'-' | b'+' | b'*' | b'0'..=b'9')) {
-                    the = (marker + width).min(b.len());
-                } else {
-                    the = (the + line_indent.max(width)).min(b.len());
-                }
-            }
+/// `true` se la fine del nodo comrak l'ha contata dagli a capo che contiene
+/// (`adjust_node_newlines`).
+fn ends_by_newlines<'a>(node: &'a AstNode<'a>) -> bool {
+    let ast = node.data.borrow();
+    ast.sourcepos.end.line > ast.sourcepos.start.line
+        && matches!(
+            ast.value,
+            NodeValue::Code(_) | NodeValue::Math(_) | NodeValue::HtmlInline(_)
+        )
+}
+
+/// La correzione dei sourcepos dentro un paragrafo.
+struct Shift {
+    rows: Vec<Row>,
+    /// La riga del sorgente dove comincia il paragrafo intero.
+    row_zero: usize,
+    /// Quante righe hanno preso le definizioni in testa.
+    n: usize,
+}
+
+impl Shift {
+    fn row(&self, k: usize) -> Row {
+        self.rows.get(k).copied().unwrap_or_default()
+    }
+
+    /// La colonna vera di un punto che comrak mette sulla riga `line`, contata
+    /// col prefisso della riga `used` del paragrafo.
+    fn column(&self, line: usize, column: usize, used: usize) -> usize {
+        let row = self.row(line.saturating_sub(self.row_zero) + self.n);
+        (column + row.prefix)
+            .saturating_sub(self.row(used).prefix + row.added)
+            .max(1)
+    }
+
+    fn apply<'a>(&self, node: &'a AstNode<'a>) {
+        let mut sp = node.data.borrow().sourcepos;
+        // `comrak` toglie le definizioni dal contenuto ma non le loro righe dal
+        // suo `line_offsets`: la riga `k` del residuo porta il prefisso della
+        // riga `k` del paragrafo intero, mentre sta sulla riga `k + n`.
+        let start = sp.start.line.saturating_sub(self.row_zero);
+        let end = sp.end.line.saturating_sub(self.row_zero);
+        // La fine di un codice, di una formula o di un tag su più righe prende
+        // il prefisso contando le righe dal nodo invece che dal paragrafo.
+        let end_used = if ends_by_newlines(node) {
+            end - start
+        } else {
+            end
+        };
+        sp.start.column = self.column(sp.start.line, sp.start.column, start);
+        sp.end.column = self.column(sp.end.line, sp.end.column, end_used);
+        sp.start.line += self.n;
+        sp.end.line += self.n;
+        node.data.borrow_mut().sourcepos = sp;
+        for child in node.children() {
+            self.apply(child);
         }
-    }
-    the
-}
-
-/// Quanti byte della riga appartengono ai contenitori (e all'indentazione del
-/// paragrafo): per una riga pigra (citazione che non si apre) il contenuto
-/// reale resta nella stessa posizione fisica, anche se `comrak` ne assume
-/// il marcatore implicito.
-fn row_prefix(row: &str, containers: &[Container]) -> usize {
-    let b = row.as_bytes();
-    let the = container_prefix(row, containers);
-    the + b[the..]
-        .iter()
-        .take_while(|&&c| c == b' ' || c == b'\t')
-        .count()
-}
-
-/// Prefisso che `comrak` ha già incorporato nei sourcepos della riga.
-fn virtual_prefix(row: &str, containers: &[Container]) -> usize {
-    let b = row.as_bytes();
-    let mut the = 0;
-    let mut prefix = 0;
-    for &m in containers {
-        match m {
-            Container::BlockQuote(width) => {
-                let indent = b[the..]
-                    .iter()
-                    .take_while(|&&c| c == b' ' || c == b'\t')
-                    .count();
-                the += indent;
-                if b.get(the) == Some(&b'>') {
-                    let marker = 1 + usize::from(b.get(the + 1) == Some(&b' '));
-                    the += marker;
-                    prefix += indent + marker;
-                } else {
-                    prefix += width + indent;
-                    break;
-                }
-            }
-            Container::ListItem { width, indent } => {
-                let line_indent = b[the..]
-                    .iter()
-                    .take_while(|&&c| c == b' ' || c == b'\t')
-                    .count();
-                let marker = the + line_indent;
-                if matches!(b.get(marker), Some(b'-' | b'+' | b'*' | b'0'..=b'9')) {
-                    the = (marker + width).min(b.len());
-                    prefix += line_indent + width;
-                } else {
-                    the = (the + line_indent.max(width)).min(b.len());
-                    prefix += indent + width;
-                }
-            }
-        }
-    }
-    prefix
-}
-
-/// La larghezza in byte del marcatore della voce: `- ` → 2, `1. ` → 3.
-fn marker_width(source: &str, offsets: &Offsets<'_>, item: &AstNode<'_>) -> usize {
-    let sp = item.data.borrow().sourcepos.start;
-    let start = offsets.byte(sp.line, 1);
-    let row = &source[start..];
-    let rb = row.as_bytes();
-    let marker_start = offsets.byte(sp.line, sp.column).saturating_sub(start);
-    let mut the = marker_start;
-    if matches!(rb.get(the), Some(b'-' | b'+' | b'*')) {
-        the += 1;
-    } else {
-        let mut digits = 0;
-        while rb.get(the).is_some_and(|c| c.is_ascii_digit()) {
-            the += 1;
-            digits += 1;
-        }
-        if digits == 0 || !matches!(rb.get(the), Some(b'.' | b')')) {
-            return 2;
-        }
-        the += 1;
-    }
-    let spaces = rb[the..]
-        .iter()
-        .take_while(|&&c| c == b' ' || c == b'\t')
-        .take(4)
-        .count();
-    if spaces == 0 {
-        2
-    } else {
-        (the - marker_start) + spaces
-    }
-}
-
-/// Sposta i sourcepos dei discendenti di un paragrafo misto: righe di `n`,
-/// colonne secondo lo scarto fra il prefisso fisico e quello implicito nei
-/// sourcepos di `comrak`.
-fn shift_descendants<'a>(node: &'a AstNode<'a>, n: usize, delta: &dyn Fn(usize) -> isize) {
-    for child in node.children() {
-        shift_node(child, n, delta);
-    }
-}
-
-fn shift_node<'a>(node: &'a AstNode<'a>, n: usize, delta: &dyn Fn(usize) -> isize) {
-    let mut sp = node.data.borrow().sourcepos;
-    let start_line = sp.start.line;
-    let end_line = sp.end.line;
-    let start_delta = delta(start_line);
-    let end_delta = delta(end_line);
-    sp.start.line += n;
-    sp.end.line += n;
-    sp.start.column = (sp.start.column as isize + start_delta).max(1) as usize;
-    sp.end.column = (sp.end.column as isize + end_delta).max(1) as usize;
-    node.data.borrow_mut().sourcepos = sp;
-    for child in node.children() {
-        shift_node(child, n, delta);
     }
 }
 
