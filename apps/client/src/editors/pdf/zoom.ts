@@ -4,6 +4,7 @@ import { api } from "../../host/ipc";
 import { t } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
+import { openVaultRoot, vaultArg } from "../../state/store";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { PDF_PT } from "./doc";
@@ -48,11 +49,15 @@ function applyZoomNow(state: PdfViewState, z: number, sx: number, sy: number): v
   layoutView(state, anc, { x: sx, y: sy });
 }
 
+/// Chi ricorda lo zoom di una vista: anche la lente dell'astuccio, che sta altrove, lo sceglie.
+const REMEMBER = new WeakMap<PdfViewState, () => void>();
+
 /// Esportato per lo strumento lente dell'astuccio (T19): ingrandisce intorno al punto `(sx, sy)`.
 export function zoomTo(state: PdfViewState, z: number, sx?: number, sy?: number): void {
   const cx = sx ?? (state.cw || state.els.scroll.clientWidth || 800) / 2;
   const cy = sy ?? (state.ch || state.els.scroll.clientHeight || 600) / 2;
   applyZoomNow(state, z, cx, cy);
+  REMEMBER.get(state)?.();
 }
 
 export function wireZoom(state: PdfViewState, life: Lifetime): void {
@@ -65,18 +70,26 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
   let gestureTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
 
+  // Il vault di questa vista: la chiusura salva anche quando la finestra ne ha già un altro.
+  const vault = openVaultRoot();
+  const stateKey = `${ZOOM_STATE_PREFIX}${state.documentId}`;
+  /// Uno zoom scelto mentre la lettura di quello salvato era in volo.
+  let chosen = false;
+
   // Un gesto (rotella, cursore) cambia lo zoom a ogni passo: si salva quando
   // si ferma, non a ogni passo.
   let persistTimer: ReturnType<typeof setTimeout> | null = null;
   const persistZoom = (): void => {
+    chosen = true;
     if (persistTimer !== null) clearTimeout(persistTimer);
     persistTimer = setTimeout(saveZoom, ZOOM_SAVE_MS);
   };
   const saveZoom = (): void => {
     persistTimer = null;
     const payload = JSON.stringify({ fit: state.fit, z: +state.requestedZoom.toFixed(4) });
-    void api.setViewState(`${ZOOM_STATE_PREFIX}${state.documentId}`, payload).catch(() => {});
+    void api.setViewState(stateKey, payload, ...vaultArg(vault)).catch(() => {});
   };
+  REMEMBER.set(state, persistZoom);
 
   const markGesture = (): void => {
     state.zooming = true;
@@ -349,6 +362,7 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
   life.add(state.onEvent("state", syncBar));
   life.add(() => {
     disposed = true;
+    REMEMBER.delete(state);
     closePop();
     if (gestureTimer !== null) clearTimeout(gestureTimer);
     if (persistTimer !== null) {
@@ -357,11 +371,11 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
     }
   });
 
-  // Ripristina ultimo zoom salvato per documento
+  // Ripristina ultimo zoom salvato per documento, se nel frattempo non se n'è scelto uno
   void api
-    .viewState(`${ZOOM_STATE_PREFIX}${state.documentId}`)
+    .viewState(stateKey, ...vaultArg(vault))
     .then((raw) => {
-      if (disposed || typeof raw !== "string") return;
+      if (disposed || chosen || typeof raw !== "string") return;
       try {
         const parsed = JSON.parse(raw) as { fit?: PdfZoomFit; z?: number };
         if (parsed.fit === "auto" || parsed.fit === "width" || parsed.fit === "page" || parsed.fit === "none") {

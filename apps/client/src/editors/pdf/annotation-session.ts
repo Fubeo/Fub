@@ -47,6 +47,8 @@ export interface PdfAnnotationSession {
   open(): Promise<void>;
   add(page: number, draft: PdfMarkDraft): Promise<PdfMark | null>;
   del(page: number, ids: ReadonlySet<string>): Promise<boolean>;
+  /// Toglie i segni di più pagine in un passo d'annulla solo.
+  erase(doomed: ReadonlyMap<number, ReadonlySet<string>>): Promise<boolean>;
   set(page: number, changes: readonly PdfMarkChange[]): Promise<boolean>;
   swap(page: number, ids: ReadonlySet<string>, drafts: readonly PdfMarkDraft[]): Promise<PdfMark[]>;
   retract(page: number, id: string): Promise<boolean>;
@@ -352,6 +354,10 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
 
     async del(page, ids) {
       return change(() => store.del(page, ids));
+    },
+
+    async erase(doomed) {
+      return change(() => store.erase(doomed));
     },
 
     async set(page, changes) {
