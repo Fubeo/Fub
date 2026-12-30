@@ -652,6 +652,61 @@ fn a_sleeping_cli_stops_after_twenty_seconds() {
     assert!(took < Duration::from_secs(24), "{took:?}");
     assert_eq!(done.missing, Some(Missing::Failed));
     script.all_gone();
+    // Un computer lento non è colpa del file: la scheda offre di riprovare.
+    assert!(done.render.is_some());
+    assert!(vault.preview(DRAWING).render.is_some());
+}
+
+/// Due anteprime lente tengono i due thread dei job; la terza si annulla
+/// mentre è in coda, e il gesto dopo ne avvia un'altra.
+#[test]
+fn a_render_cancelled_in_the_queue_leaves_its_place() {
+    let _serial = serial();
+    let script = Script::new(
+        "[ -e \"$d/svelto\" ] && cat \"$d/good.png\" > \"$out\" && exit 0\n\
+         sleep 25 &\necho $! >> \"$d/pids\"\nwait",
+    );
+    let slow = ["a.vectorcraft", "b.vectorcraft"];
+    let files: Vec<(&str, Vec<u8>)> = slow
+        .into_iter()
+        .chain([DRAWING])
+        .map(|doc| (doc, drawing(doc, 0)))
+        .collect();
+    let vault = Vault::with(&script, &files, "on");
+    let events = vault.events();
+    let started = || loop {
+        let notice = events.recv_timeout(Duration::from_secs(10)).unwrap();
+        if let Event::JobStarted { id, job } = notice.event {
+            if job == RENDER_JOB {
+                break id;
+            }
+        }
+    };
+    let mut ids = Vec::new();
+    for doc in slow {
+        assert!(vault.render(doc).unwrap().queued, "{doc}");
+        ids.push(started());
+        let running = ids.len();
+        wait_for("the slow script starts", || script.calls() == running);
+    }
+    assert!(vault.render(DRAWING).unwrap().queued);
+    let waiting = started();
+    assert!(vault.render(DRAWING).unwrap().queued, "aspetta ancora");
+    vault.host.cancel_job(vault.vault(), waiting).unwrap();
+    for id in ids {
+        vault.host.cancel_job(vault.vault(), id).unwrap();
+    }
+    for _ in 0..3 {
+        let error = render_done(&events).unwrap_err();
+        assert!(matches!(error, PluginError::Cancelled(_)), "{error:?}");
+    }
+    assert_eq!(script.calls(), 2, "la terza non è partita");
+
+    std::fs::write(script.file("svelto"), "").unwrap();
+    assert!(vault.render(DRAWING).unwrap().queued);
+    let done = render_done(&events).unwrap();
+    assert_eq!(done.origin, PreviewOrigin::Cli);
+    assert_eq!(script.calls(), 3);
 }
 
 #[test]
