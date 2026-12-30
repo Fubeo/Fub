@@ -10,6 +10,7 @@ import { createGlider } from "../../moto/glider";
 import { motionLevel } from "../../moto/level";
 import { SPRINGS } from "../../moto/spring";
 import { declareField } from "../../state/open-fields";
+import { keepFieldHistory } from "../../ui/field-history";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { piedeText } from "./piede-strings";
@@ -341,6 +342,7 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
 
     input.addEventListener("keydown", (ev) => {
       ev.stopPropagation();
+      if (keepFieldHistory(ev)) return;
       if (ev.key === "Enter") {
         ev.preventDefault();
         end(true);

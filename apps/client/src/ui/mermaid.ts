@@ -23,6 +23,7 @@ import {
 } from "../theme/diagram-style";
 import { identifier } from "./a11y";
 import { displayBinding } from "./commands";
+import { keepFieldHistory } from "./field-history";
 import type {
   DiagramDirection,
   DiagramMenuModel,
@@ -1321,7 +1322,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
     life.listen(captionText, "keydown", (event: KeyboardEvent) => {
       // I tasti della didascalia sono suoi, non della nota attorno.
       event.stopPropagation();
-      if (composingKey(event)) return;
+      if (composingKey(event) || keepFieldHistory(event)) return;
       if (event.key === "Enter" || event.key === "Escape") {
         event.preventDefault();
         if (event.key === "Escape") {

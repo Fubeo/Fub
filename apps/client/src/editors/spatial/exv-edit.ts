@@ -14,6 +14,7 @@
 
 import { t } from "../../i18n/strings";
 import type { FloatingBarInsets } from "../../kit/floating-bar/types";
+import { keepFieldHistory } from "../../ui/field-history";
 import type { MenuItem } from "../../ui/menu";
 import {
   absPts,
@@ -870,7 +871,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     } else if (event.key === "Tab") {
       event.preventDefault();
       document.execCommand("insertText", false, "    ");
-    }
+    } else keepFieldHistory(event);
     event.stopPropagation();
   });
   ta.addEventListener("blur", typeSettle);

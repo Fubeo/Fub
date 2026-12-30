@@ -8,6 +8,7 @@ import { createSegm } from "../kit/segm";
 import { rovingToolbar } from "../kit/toolbar-keys";
 import { pageName } from "../rules/mirrored";
 import { promptText } from "../ui/dialogs";
+import { keepFieldHistory } from "../ui/field-history";
 import { iconEl } from "../ui/icons";
 import { Lifetime } from "../ui/lifetime";
 import { showContextMenu, type MenuItem } from "../ui/menu";
@@ -467,6 +468,7 @@ export function createGraphBar(host: GraphBarHost, lifetime: Lifetime): GraphBar
 
   ownLife.listen(filterInput, "keydown", (ev) => {
     ev.stopPropagation();
+    if (keepFieldHistory(ev)) return;
     if (ev.key === "Enter") {
       ev.preventDefault();
       host.onAction(QUERY, { [QUERY]: filterInput.value });

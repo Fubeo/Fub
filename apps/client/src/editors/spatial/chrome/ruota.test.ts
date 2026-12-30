@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../../ui/lifetime";
+import { KEPT_HISTORY, pressFieldHistory } from "../../../ui/field-history-test-support";
 import { formatRotateAngle, openRotateDialog, parseRotateAngle, rotateDialogSpot, stepRotateAngle } from "./ruota";
 
 const press = (target: Element, key: string): void => {
@@ -37,6 +38,7 @@ describe("spatial/chrome/ruota (Piano 8 T15)", () => {
     const onRotate = vi.fn();
     const dlg = openRotateDialog({ host, returnFocus: trigger, onRotate });
     expect(dlg.el.getAttribute("role")).toBe("dialog");
+    expect(pressFieldHistory(dlg.el.querySelector("input")!)).toEqual(KEPT_HISTORY);
     expect(dlg.el.textContent).toContain("Attorno al centro di ciò che hai scelto");
     expect([...dlg.el.querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["[", "]", "{", "}"]);
     const input = dlg.el.querySelector<HTMLInputElement>("input")!;

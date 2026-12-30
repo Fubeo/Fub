@@ -24,6 +24,7 @@ import { renderMarkdown } from "../editors/text/profiles/markdown/render";
 import { mountTree, unmountTree } from "./node";
 import type { UiNode } from "../host/contract";
 import { closeContextMenu } from "./menu";
+import { KEPT_HISTORY, pressFieldHistory } from "./field-history-test-support";
 import { closeLightbox } from "./lightbox";
 import { setReducedMotionPreference } from "../theme/reduced-motion";
 import { paletteFor } from "./mermaid-styles";
@@ -527,6 +528,7 @@ describe("il menu del tasto destro (E26)", () => {
     expect(renderer.render.mock.calls[renderer.render.mock.calls.length - 1]![1]).not.toContain("title");
     expect(caption.getAttribute("role")).toBe("textbox");
     caption.focus();
+    expect(pressFieldHistory(caption)).toEqual(KEPT_HISTORY);
     caption.textContent = "Altro";
     caption.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(caption.textContent).toBe("Il flusso");

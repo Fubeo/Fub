@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../ui/lifetime";
+import { KEPT_HISTORY, pressFieldHistory } from "../../ui/field-history-test-support";
 import { OF_INK, officeColors, officeList, officePop, officePopNow, officePopOff } from "./index";
 import { officeZoom } from "./zoom-box";
 
@@ -114,6 +115,11 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     officePop(a, () => {});
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(officePopNow()).toBeNull();
+  });
+
+  it("un campo dentro il riquadro annulla e ripete la sua scrittura", () => {
+    const p = officePop(anchor(), (el) => el.append(document.createElement("input")))!;
+    expect(pressFieldHistory(p.querySelector("input")!)).toEqual(KEPT_HISTORY);
   });
 
   it("Esc che chiude una composizione non chiude il riquadro", () => {

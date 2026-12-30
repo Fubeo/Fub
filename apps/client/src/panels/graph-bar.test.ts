@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphPayload } from "../grafo/payload";
 import * as dialogsMod from "../ui/dialogs";
 import { Lifetime } from "../ui/lifetime";
+import { KEPT_HISTORY, pressFieldHistory } from "../ui/field-history-test-support";
 import * as menuMod from "../ui/menu";
 import type { MenuItem } from "../ui/menu";
 import { createGraphBar, type GraphBarHost } from "./graph-bar";
@@ -129,6 +130,7 @@ describe("panels/graph-bar (Piano 5 T18)", () => {
     const input = bar.element.querySelector<HTMLInputElement>("#g-filter")!;
     expect(input.getAttribute("aria-invalid")).toBe("true");
 
+    expect(pressFieldHistory(input)).toEqual(KEPT_HISTORY);
     input.value = "mostra";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(fake.calls.onFilterInput).toHaveBeenCalledWith("mostra");

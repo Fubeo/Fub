@@ -5,6 +5,7 @@
 // tavola, a poco più di un quarto dell'altezza, come `svzPlace` senza ancora.
 
 import { resolvedLanguage } from "../../../i18n/strings";
+import { keepFieldHistory } from "../../../ui/field-history";
 import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { t } from "../strings";
@@ -161,6 +162,7 @@ export function openRotateDialog(opts: RotateDialogOptions): RotateDialogHandle 
     const ke = ev as KeyboardEvent;
     // I tasti restano qui: il disegno sotto non deve sentirli.
     ke.stopPropagation();
+    if (keepFieldHistory(ke)) return;
     if (ke.key === "Escape") {
       ke.preventDefault();
       close(true);

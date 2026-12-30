@@ -6,6 +6,7 @@ import { t, type Key } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { createGlider, type Glider } from "../../moto/glider";
 import { DURATION } from "../../moto/spring";
+import { keepFieldHistory } from "../field-history";
 import { iconEl } from "../icons";
 import { declareField } from "../../state/open-fields";
 import { openLifetime, type Lifetime } from "../lifetime";
@@ -422,6 +423,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     editLife.listen(box, "keydown", (e) => {
       // La tastiera della scheda (frecce, riordino) non deve muoversi mentre si scrive.
       e.stopPropagation();
+      if (keepFieldHistory(e)) return;
       if (e.key === "Enter" && e.target === input) {
         // Senza preventDefault l'Invio arriverebbe anche alla scheda appena
         // ridisegnata, e la riaprirebbe.

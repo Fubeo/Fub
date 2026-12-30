@@ -8,6 +8,9 @@ import type { GridBytesWindow, GridCommandOutcome } from "../../host/contract";
 import xlsx from "../../__fixtures__/xlsx-grid.json";
 import { declareClipboard } from "../../platform/clipboard";
 import { gridJournalText, parseGridJournal } from "../../state/grid-journal";
+import { openLifetime } from "../../ui/lifetime";
+import { mountKeyboard } from "../../ui/keyboard";
+import { pressFieldHistory } from "../../ui/field-history-test-support";
 import { findTextEditorOrThrow } from "../text/test-support";
 import { settle, workbookHost, workbookMounted } from "./test-support";
 
@@ -918,4 +921,13 @@ describe("il testo di una casella aperta", () => {
     undeclare();
     m.engine.destroy();
   });
+});
+
+it("Ctrl+Z nella casella aperta arriva alla tastiera dell'app, che muove la pila del campo", async () => {
+  const { field, engine } = await typing("Conti nuovi");
+  const life = openLifetime();
+  mountKeyboard(life, () => {});
+  expect(pressFieldHistory(field)).toEqual({ steps: ["undo", "redo"], prevented: [true, true], reached: 2 });
+  life.close();
+  engine.destroy();
 });

@@ -3,6 +3,7 @@
 import { t } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
+import { keepFieldHistory } from "../../ui/field-history";
 import { iconEl } from "../../ui/icons";
 import { notify } from "../../ui/notify";
 import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
@@ -488,6 +489,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
       state.els.scroll.focus({ preventScroll: true });
     } else {
       // Gli altri tasti restano al foglietto: Spazio su un colore non scorre il PDF.
+      keepFieldHistory(e);
       e.stopPropagation();
     }
   };

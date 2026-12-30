@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../ui/lifetime";
+import { KEPT_HISTORY, pressFieldHistory } from "../../ui/field-history-test-support";
 import { footerNumber, footerStats, footerTabColors, mountFooter, type FooterDeps, type FooterSelectionStats, type FooterTabColor } from "./piede";
 
 const SHEETS = [
@@ -154,6 +155,8 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
     expect(input).not.toBeNull();
     expect(input.spellcheck).toBe(false);
+    // Il campo ferma i suoi tasti: annulla e ripeti li muove lui.
+    expect(pressFieldHistory(input)).toEqual(KEPT_HISTORY);
     expect(input.getAttribute("aria-label")).not.toBe("");
     // Il nome tiene il posto sotto il campo: la linguetta è larga quanto lui.
     const place = host.querySelector<HTMLElement>(".xl-st.editing > .xl-st-name")!;
