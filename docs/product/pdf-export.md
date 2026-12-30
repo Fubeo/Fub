@@ -179,8 +179,8 @@ le guide dei margini in [`export/guides.ts`](../../apps/client/src/export/guides
   nota riparte da 1, senza il frontespizio e l'indice si contano solo nel
   totale delle pagine. A specchio, nelle pagine pari sinistra e destra si
   scambiano.
-- **Il frontespizio** ha l'icona della nota, il titolo, fino a quattro
-  proprietà, l'autore e la data, con il filo d'accento sul bordo; non ha
+- **Il frontespizio** ha l'icona della nota, il titolo, le prime quattro
+  proprietà nell'ordine del file, l'autore e la data, con il filo d'accento sul bordo; non ha
   testata né piè e non si numera. Con il frontespizio il titolo in cima
   alla nota esce dalle pagine. Il tipo della nota (`tipo: "[[Tipi/Libro]]"`)
   non è fra le proprietà; un `tipo` che non nomina un tipo di Fub

@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmbedContent, RenderedDocument } from "./contract";
 
 const queryIndex = vi.hoisted(() => vi.fn());
+const readDocument = vi.hoisted(() => vi.fn());
 
 vi.mock("./ipc", () => ({
-  api: { queryIndex },
+  api: { queryIndex, readDocument },
 }));
 
-import { documentOutline, documentsByFileName, renderEmbed, renderPreview } from "./query";
+import { documentOutline, documentsByFileName, noteProperties, notesByNameWithAliases, renderEmbed, renderPreview } from "./query";
 
 const rendered: RenderedDocument = { html: "<p>ciao</p>", parts: [] };
 const embedded: EmbedContent = { doc_id: "Nota.md", html: "<p>ritaglio</p>", parts: [] };
@@ -124,5 +125,45 @@ describe("i documenti per nome di file", () => {
     await expect(documentsByFileName(".base")).resolves.toEqual([]);
     await expect(documentsByFileName("Report v1. 2")).resolves.toEqual([]);
     expect(queryIndex).not.toHaveBeenCalled();
+  });
+});
+
+// Le risposte qui sotto hanno la forma vera dell'host: `PropertyValue` è
+// `{ kind, value }`, non un testo o una lista semplice.
+const answer = (doc: string, properties: { key: string; value: unknown }[]) =>
+  ({ kind: "documents", value: { items: [{ doc, properties }], offset: 0, total: 1 } });
+const text = (value: string) => ({ kind: "text", value });
+
+describe("le proprietà lette dall'indice", () => {
+  beforeEach(() => {
+    queryIndex.mockReset();
+    readDocument.mockReset();
+  });
+
+  it("gli alias di una nota sono i nomi scritti, in lista o da soli", async () => {
+    const aliases = async (properties: { key: string; value: unknown }[]) => {
+      queryIndex.mockResolvedValue(answer("Mario.md", properties));
+      return (await notesByNameWithAliases("capo"))[0]?.aliases;
+    };
+    expect(await aliases([{ key: "aliases", value: { kind: "list", value: [text("Il capo"), { kind: "number", value: 1984 }, { kind: "empty" }] } }])).toEqual(["Il capo", "1984"]);
+    expect(await aliases([{ key: "alias", value: text("Il capo") }])).toEqual(["Il capo"]);
+    expect(await aliases([{ key: "aliases", value: { kind: "empty" } }, { key: "alias", value: text("MR") }])).toEqual(["MR"]);
+    expect(await aliases([])).toEqual([]);
+  });
+
+  it("le proprietà per il PDF hanno valori semplici, nell'ordine del file", async () => {
+    queryIndex.mockResolvedValue(answer("Nota.md", [
+      { key: "autore", value: { kind: "link", value: { kind: "wiki", value: { page: "Persone/Ada", heading: null, block: null } } } },
+      { key: "quando", value: { kind: "date", value: { year: 2026, month: 8, day: 2, time: null } } },
+      { key: "voti", value: { kind: "number", value: 3 } },
+    ]));
+    readDocument.mockResolvedValue({ text: "---\nvoti: 3\nquando: 2026-08-02\nautore: \"[[Persone/Ada]]\"\n---\n" });
+    expect(await noteProperties("Nota.md")).toEqual([
+      { key: "voti", value: 3 },
+      { key: "quando", value: "2026-08-02" },
+      { key: "autore", value: "[[Persone/Ada]]" },
+    ]);
+    readDocument.mockRejectedValue(new Error("illeggibile"));
+    expect((await noteProperties("Nota.md")).map((p) => p.key)).toEqual(["autore", "quando", "voti"]);
   });
 });

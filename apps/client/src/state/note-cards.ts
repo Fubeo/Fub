@@ -27,6 +27,7 @@ import { backlinkCount, resolvedReference } from "../host/query";
 import type { NoteCard, NoteCardView } from "../editors/text/profiles/markdown/link-card";
 import { resolvedLanguage } from "../i18n/strings";
 import { pageName } from "../rules/mirrored";
+import { plainProperty } from "../rules/property-value";
 import { iconValue } from "./page-icons";
 import type { Lifetime } from "../ui/lifetime";
 import { onEvent } from "./kernel";
@@ -72,7 +73,7 @@ export function cardDate(value: unknown, language = resolvedLanguage()): string 
 /// La scheda di una nota dalla risposta dell'indice e dal conto dei suoi
 /// collegamenti; esportata per i test.
 export function noteCardOf(doc: string, match: DocumentMatch | undefined, links = 0, language = resolvedLanguage()): NoteCard {
-  const property = (key: string): unknown => match?.properties?.find((p) => p.key === key)?.value;
+  const property = (key: string): unknown => plainProperty(match?.properties?.find((p) => p.key === key)?.value);
   const description = text(property("description"));
   let date = "";
   for (const key of DATE_KEYS) {
