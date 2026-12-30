@@ -123,12 +123,18 @@ const PROBLEMI: Readonly<Record<QuantityProblem, DrawKey>> = {
 /// vanno sul disco.
 const RICORDATI = new Map<string, Readonly<Record<string, ValoreCampo>>>();
 
+/// I numeri che una casella della stessa finestra fa seguire, per comando: con la casella accesa il
+/// numero è spento e non si manda, perché il motore lo ricava solo quando manca.
+const SEGUE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "addon.arrange.size": { height: "proportional" },
+};
+
 /// Un campo mentre la finestra è aperta: da dove si legge il suo valore, se è
 /// valido e dove va il fuoco.
 interface CampoVivo {
   readonly nome: string;
   readonly nodo: HTMLElement;
-  /// Il valore da mandare; `undefined` se un testo facoltativo è vuoto.
+  /// Il valore da mandare; `undefined` se un testo facoltativo è vuoto, o se il numero segue.
   valore(): ValoreCampo | undefined;
   /// Vero se il valore si può prendere; un testo non valido dice perché.
   controlla(): boolean;
@@ -200,6 +206,14 @@ export function apriFinestra(
       event.preventDefault();
       ok.click();
     });
+
+    /// Vero se il numero `nome` segue una casella accesa (`SEGUE`).
+    const segue = (nome: string): boolean => {
+      const casella = SEGUE[opzioni.id]?.[nome];
+      return casella !== undefined && campi.some((campo) => campo.nome === casella && campo.valore() === true);
+    };
+    /// Spegne i numeri che seguono e riaccende gli altri: le mosse dei campi che dipendono da una casella.
+    let aggiornaSeguiti: (() => void)[] = [];
 
     const aggiornaOk = (): void => {
       ok.disabled = !formaPronta || campi.some((campo) => !campo.valido());
@@ -391,6 +405,7 @@ export function apriFinestra(
     const costruisci = (): void => {
       const partenza: Readonly<Record<string, ValoreCampo>> = { ...opzioni.iniziali, ...RICORDATI.get(opzioni.id), ...opzioni.dalDisegno };
       const righe: HTMLElement[] = [];
+      aggiornaSeguiti = [];
       campi = modulo.campi.map((campo) => {
         const etichetta = opzioni.campi[campo.nome] ?? campo.nome;
         switch (campo.tipo) {
@@ -436,12 +451,14 @@ export function apriFinestra(
               lifetime: own,
             });
             righe.push(formRow(campoNumero.element));
+            if (SEGUE[opzioni.id]?.[campo.nome] !== undefined) aggiornaSeguiti.push(() => campoNumero.setDisabled(segue(campo.nome)));
+            const valido = (): boolean => segue(campo.nome) || campoNumero.valid();
             return {
               nome: campo.nome,
               nodo: campoNumero.element,
-              valore: () => campoNumero.value(),
-              controlla: () => campoNumero.valid(),
-              valido: () => campoNumero.valid(),
+              valore: () => (segue(campo.nome) ? undefined : campoNumero.value()),
+              controlla: valido,
+              valido,
             };
           }
           case "scelta": {
@@ -466,7 +483,11 @@ export function apriFinestra(
             const casellaCampo = formCheck({
               label: etichetta,
               checked: partenza[campo.nome] === true,
-              onChange: () => pianificaAnteprima(),
+              onChange: () => {
+                for (const aggiorna of aggiornaSeguiti) aggiorna();
+                aggiornaOk();
+                pianificaAnteprima();
+              },
               lifetime: own,
             });
             righe.push(casellaCampo.element);
@@ -529,6 +550,7 @@ export function apriFinestra(
       riprova.hidden = true;
       ripeti = null;
       formaPronta = true;
+      for (const aggiorna of aggiornaSeguiti) aggiorna();
       aggiornaOk();
       const primo = campi[0];
       if (primo) primo.nodo.querySelector<HTMLElement>('[aria-checked="true"], input, button')?.focus();

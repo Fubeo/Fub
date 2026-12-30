@@ -314,6 +314,7 @@ export interface FormNumber {
   value(): number;
   /// Vero finché l'ultimo valore scritto non è in errore.
   valid(): boolean;
+  setDisabled(disabled: boolean): void;
   focus(): void;
 }
 
@@ -369,6 +370,7 @@ export function formNumber(options: FormNumberOptions): FormNumber {
     input: field.input,
     value: () => value,
     valid,
+    setDisabled: (disabled) => field.setDisabled(disabled),
     focus: () => field.focus(),
   };
 }
