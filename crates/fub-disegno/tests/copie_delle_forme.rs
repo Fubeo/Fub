@@ -441,3 +441,40 @@ fn nel_gruppo_ritagliato_copiato_il_connettore_segue_i_pezzi() {
     // L'etichetta resta nella grafica della copia, coi suoi contorni.
     assert!(ops.contains("d='M42.863 58.141"), "{ops}");
 }
+
+/// Un `<use>` di un altro programma è un estraneo: la copia del suo livello tiene i titoli che
+/// aveva, e il suo id, che per il motore è un nome, non diventa un titolo.
+#[test]
+fn la_copia_di_un_estraneo_non_prende_per_titolo_il_suo_id() {
+    for (titoli, attesi) in [
+        ("", ""),
+        (
+            "<title>Siepe &amp; muro</title>",
+            "<title>Siepe &amp; muro</title>",
+        ),
+    ] {
+        let svg = foglio(
+            DIRITTO,
+            &format!(
+                r##"<rect id="oa1a1a1a1" x="20" y="20" width="60" height="40" fill="#0000ff"/><g id="l1a2b3c4d" fub:layer="Uno"><use id="ob2b2b2b2" href="#oa1a1a1a1" x="100" y="50">{titoli}</use></g>"##
+            ),
+        );
+        let ds = motore();
+        let mut d = apri(&ds, &svg);
+        let ids = json!({"ids": [common::nodo(&mut d, "l1a2b3c4d")]});
+        let esito = comando(&mut d, "layer.duplicate", &[], ids);
+        let dopo = applica(&svg, &un_passo(&esito)).unwrap();
+        let copia = dopo
+            .split("fub:layer=\"Uno copia\"")
+            .nth(1)
+            .expect("la copia");
+        assert!(copia.contains("<path "), "{copia}");
+        assert!(!copia.contains("ob2b2b2b2"), "{copia}");
+        assert_eq!(
+            copia.matches("<title>").count(),
+            attesi.matches("<title>").count(),
+            "{copia}"
+        );
+        assert!(copia.contains(attesi), "{copia}");
+    }
+}

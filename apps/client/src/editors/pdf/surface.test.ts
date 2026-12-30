@@ -218,6 +218,64 @@ describe("editors/pdf/surface", () => {
     expect(destroyed).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["la prima lettura lo trova a metà", "prima"],
+    ["cambia mentre la prima lettura è in corso", "durante"],
+  ] as const)("un PDF scritto da un altro programma mentre si apre compare da sé: %s", async (_nome, quando) => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    let half = quando === "prima";
+    // La prima lettura resta ferma finché il test non la lascia andare.
+    let release = (): void => {};
+    let gate: Promise<void> | null = quando === "durante" ? new Promise((resolve) => { release = resolve; }) : null;
+    const id = `Libri/${quando}.pdf`;
+    const transport: ResourceTransport = {
+      open: async () => {
+        const wait = gate;
+        gate = null;
+        await wait;
+        return { id, mime: "application/pdf", len: 4, handle: "h1", revision: "1" } as unknown as Awaited<ReturnType<ResourceTransport["open"]>>;
+      },
+      read_chunk: async () => new Uint8Array(half ? [37, 80, 0, 0] : [37, 80, 68, 70]).buffer,
+      close: async () => {},
+    };
+    const loader = vi.fn(async (bytes: ArrayBuffer | Uint8Array) => {
+      if (new Uint8Array(bytes as ArrayBuffer)[2] === 0) throw new Error("troncato");
+      return { pageCount: 3, pageSize: async () => [595, 842] as const, destroy: () => {} } as unknown as PdfEngine;
+    });
+    let changed = (): void => {};
+    const surface = mountPdfSurface(
+      { paneId: "p1", documentId: id, formatId: "pdf", parent },
+      {
+        transport,
+        assetUrl: (h) => h,
+        pdfLoader: loader as never,
+        annotations: {
+          available: () => false,
+          read: async () => null,
+          watch: (watched, listener) => {
+            if (watched === id) changed = listener;
+            return () => {};
+          },
+        },
+      },
+    );
+    if (quando === "durante") {
+      half = true;
+      changed();
+      // La lettura del cambio, a metà, finisce prima di quella d'apertura.
+      await vi.waitFor(() => expect(loader).toHaveBeenCalledOnce());
+      release();
+    }
+    await vi.waitFor(() => expect(parent.querySelector(".pdv-fail")).not.toBeNull());
+
+    half = false;
+    changed();
+    await vi.waitFor(() => expect(surface.pages.total()).toBe(3));
+    expect(parent.querySelector(".pdv-fail")).toBeNull();
+    surface.destroy();
+  });
+
   it("il primo segno di una scheda chiusa entra con la misura della sua pagina, e la scheda riaperta lo mostra", async () => {
     sessions.length = 0;
     const FUBANN = "Libri/quadrato.pdf.fubann";
