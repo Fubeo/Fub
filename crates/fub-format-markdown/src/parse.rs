@@ -388,20 +388,7 @@ fn parse_collecting(
         let Some(block) = convert_block(child, source, &offsets, ctx, &mut acc, 1) else {
             continue;
         };
-        // L'ancora su riga propria (`^abc` da solo, subito dopo un blocco) è la
-        // sola forma con cui si indirizza un contenitore — una lista, una
-        // tabella, una citazione — perché lì dentro non c'è una coda di testo
-        // dove scriverla. Non è un blocco: appartiene a quello che la precede.
-        if let Some(id) = lone_anchor(&block) {
-            if let Some(prev) = body.last_mut().filter(|p| p.anchor().is_none()) {
-                set_anchor(prev, id);
-                if let Some(a) = acc.anchors.last_mut() {
-                    a.span = prev.span();
-                }
-                continue;
-            }
-        }
-        body.push(block);
+        push_block(&mut body, block, &mut acc);
     }
 
     if acc.depth_error {
@@ -659,8 +646,8 @@ pub(crate) use html_entities::decode_destination;
 use html_entities::{decode_segment, entity, under_escape};
 use inlines::{convert_inlines, is_escaped};
 use spans::{
-    clipped_after_sibling, clipped_to_child, heading_anchor, lone_anchor, set_anchor,
-    sourcepos_span, span_of, strip_marker, trailing_anchor, FoundAnchor,
+    clipped_after_sibling, clipped_to_child, heading_anchor, push_block, sourcepos_span, span_of,
+    strip_marker, trailing_anchor, FoundAnchor,
 };
 
 fn convert_block<'a>(
@@ -764,7 +751,7 @@ fn convert_block<'a>(
                 let mut blocks = Vec::new();
                 for b in item.children() {
                     if let Some(block) = convert_block(b, source, offsets, ctx, acc, down) {
-                        blocks.push(block);
+                        push_block(&mut blocks, block, acc);
                     }
                 }
                 items.push(ListItem {

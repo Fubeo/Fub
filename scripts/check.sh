@@ -349,6 +349,7 @@ else
   # varianti
   run "host senza draw (test)" tests -p fub-host --no-default-features --features notify-watcher,http-client,official-features,rich
   run "i disegni senza il motore (componenti, porte)" tests -p fub-host --no-default-features --features draw --test componenti --test drawing
+  run "il motore del disegno senza le famiglie" cargo check -p fub-disegno --no-default-features --locked
   run "fub-features con draw (test)" tests -p fub-features --features draw
   run "fub-features con engine-drawing (test)" tests -p fub-features --features engine-drawing
   run "fub-features con drawing-complete (test)" tests -p fub-features --features drawing-complete

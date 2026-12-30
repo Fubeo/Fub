@@ -63,6 +63,7 @@ mod the_storage;
 mod the_timers;
 mod transfer_dispatch;
 mod trash;
+mod trash_race;
 mod view_invalidation;
 mod view_state;
 mod view_trust;
