@@ -547,7 +547,7 @@ impl RootedFsStorage {
         }
         let parent = path.parent().unwrap_or(&self.root);
         let name = path.file_name().unwrap_or("senza-nome");
-        let lock_abs = parent.join(format!(".{name}.lock"));
+        let lock_abs = parent.join(super::lock_name(name));
         let lock_rel = self.rel_buf(&lock_abs)?;
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);

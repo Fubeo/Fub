@@ -183,7 +183,7 @@ essere la cartella di un motore nativo con lock propri: `.tantivy-writer.lock`
 e `.tantivy-meta.lock` dell'indice di ricerca restano, stabili per
 costruzione. La forma riservata riguarda i file: `Cargo.lock`, i contenuti di
 directory con nomi simili e un `.<nome>.lock` non vuoto restano dati
-dell'utente.
+dell'utente. Se il nome del lock passerebbe 255 byte, `<nome>` è `<inizio>~<impronta>`.
 
 ## Stato del vault
 
@@ -193,10 +193,10 @@ dell'utente.
 | `.fub/workspace.json` | autorevole | 1 | organizzazione; un'icona (`icons`) è un'emoji o `fub:<nome>`, una figura della shell (in lettura anche il nome nudo), e una versione di prima ne mostra il testo |
 | `.fub/journal.jsonl` | autorevole operativo | 1 | registro mutazioni |
 | `.fub/mounts.json` | autorevole | 1 | kernel/host mount esterni espliciti |
-| `.fub/drafts/` | autorevole | 1 | bozze non consolidate |
+| `.fub/drafts/` | autorevole | 1 | bozze non consolidate; un path che codificato passerebbe 255 byte ha per nome `<inizio>~<impronta>`, e il documento lo dice il record |
 | `.fub/rename-recovery/*.json` | autorevole operativo | 1 | kernel/host rinomina |
 | `.fub/data/entries.json` | derivata | 5 | anagrafe dei file |
-| `.fub/data/trash/*.json` | sidecar | 1 | provenienza del cestino |
+| `.fub/data/trash/*.json` | sidecar | 1 | provenienza del cestino; un nome che passerebbe 255 byte è `<inizio>~<impronta>` |
 | `.fub/plugins/<id>/` | per-plugin | proprio | storage persistente namespaced |
 | `.fub/plugins/fub.commands/archive-recovery.json` | autorevole operativo | 1 | `fub.commands` |
 | `.fub/plugins/fub.draw/profili/*.json`, `.fub/plugins/fub.draw/predefinito.json`, `.fub/plugins/fub.draw/doc/*/profilo-pdf.json`, `.fub/plugins/fub.draw/doc/*/esportazione-pdf.json` | autorevole | 1 | profili, predefiniti (del vault e per tipo) e memoria per nota dell'esportazione in PDF ([il formato](pdf-export-format.md)) |

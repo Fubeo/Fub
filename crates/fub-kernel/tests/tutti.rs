@@ -26,6 +26,7 @@ mod index_feeding;
 mod invoke_command;
 mod kernel_poison;
 mod log_floor_and_event_gate;
+mod long_names;
 mod maintenance;
 mod named_sections;
 mod no_lock_left_behind;
