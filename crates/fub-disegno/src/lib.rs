@@ -4,8 +4,7 @@
 //! modificare. I moduli sono vuoti: li riempiono i task del piano che li
 //! nominano.
 
-// Aiuti dei comandi delle famiglie, scritti accanto a ciò che leggono: senza
-// il Disegno completo nessuno li chiama.
+// Senza le famiglie restano aiuti che solo loro chiamano.
 #![cfg_attr(not(feature = "completo"), allow(dead_code))]
 #![forbid(unsafe_code)]
 

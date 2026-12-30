@@ -584,6 +584,9 @@ jobs:
       - name: i disegni senza il motore, la mappa dei componenti e le porte del disegno dell'host
         if: ${{ !cancelled() && matrix.gruppo == 'disegni senza motore' }}
         run: cargo nextest run -p fub-host --no-default-features --features draw --test componenti --test drawing --no-fail-fast --profile ci
+      - name: il motore del disegno senza le famiglie (`completo` spenta) compila
+        if: ${{ !cancelled() && matrix.gruppo == 'disegni senza motore' }}
+        run: cargo check -p fub-disegno --no-default-features --locked
       - name: l'oracolo a pixel, con la feature `pixel` del banco (FUORI_DAL_DEFAULT)
         if: ${{ !cancelled() && matrix.gruppo == 'feature e pixel' }}
         run: cargo nextest run -p fub-testkit --features pixel --no-fail-fast --profile ci

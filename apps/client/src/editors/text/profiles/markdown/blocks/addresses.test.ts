@@ -39,6 +39,22 @@ describe("«Copia il link al blocco»", () => {
     expect(link("- padre ^p\n\n  - figlio", "- padre")).toEqual({ fragment: "^p", doc: null });
   });
 
+  it("di una voce che finisce con del codice, una tabella o una formula scrive l'id nel testo", () => {
+    for (const tail of ["```\n  x\n  ```", "| a |\n  | --- |\n  | 1 |", "$$\n  x\n  $$", "<div>\n  x\n  </div>"]) {
+      const item = (id: string) => `- Voce${id}\n\n  ${tail}\n\n  - figlia`;
+      expect(link(item(""), "- Voce")).toEqual({ fragment: "^i00000", doc: item(" ^i00000") });
+      expect(link(item(" ^v"), "- Voce")).toEqual({ fragment: "^v", doc: null });
+    }
+    expect(link("- [ ] Fare\n\n  ```\n  x\n  ```", "- [ ]")).toEqual({ fragment: "^i00000", doc: "- [ ] Fare ^i00000\n\n  ```\n  x\n  ```" });
+    expect(link("- Voce\n\n  ```\n  x\n  ```\n\n  coda", "- Voce").doc).toBe("- Voce\n\n  ```\n  x\n  ```\n\n  coda ^i00000");
+  });
+
+  it("di una voce fatta solo di codice scrive l'id dentro la voce", () => {
+    const code = "- ```\n  x\n  ```";
+    expect(link(`${code}\n- altra`, "- ```")).toEqual({ fragment: "^i00000", doc: `${code}\n\n  ^i00000\n- altra` });
+    expect(link(`${code}\n\n  ^c\n- altra`, "- ```")).toEqual({ fragment: "^c", doc: null });
+  });
+
   it("di un titolo sottolineato scrive l'id sul testo, non sulla sottolineatura", () => {
     for (const rule of ["===", "---", "===  "]) {
       expect(link(`Titolo\n${rule}\n\nAltro`, "Titolo")).toEqual({ fragment: "^i00000", doc: `Titolo ^i00000\n${rule}\n\nAltro` });

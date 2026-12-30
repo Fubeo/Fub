@@ -178,9 +178,10 @@ impl Workspace {
         let snapshot = &parsed.snapshot;
         let current_from = self.indexes.core.entries.get(&snapshot.from);
         let current_to = self.indexes.core.entries.get(&snapshot.to);
+        // La data non conta: un file toccato senza cambiarlo ha la stessa
+        // impronta, ed è lo stesso contenuto.
         let source_matches = snapshot.from_entry.fingerprint.as_ref() == Some(&parsed.fingerprint)
-            && snapshot.from_entry.size == parsed.stat.size
-            && snapshot.from_entry.mtime == parsed.stat.mtime;
+            && snapshot.from_entry.size == parsed.stat.size;
         if snapshot.workspace_id != self.workspace_id
             || current_from != Some(&snapshot.from_entry)
             || current_to != snapshot.to_entry.as_ref()
@@ -388,13 +389,10 @@ impl Workspace {
         // cestino, che la prende solo alla prossima apertura — si riconosce da
         // dimensione e data, il criterio dell'anagrafe (§14.1). Chiedere
         // un'impronta che non c'è rispondeva `Stale` a ogni rinomina.
-        let source_matches = snapshot
-            .from_entry
-            .fingerprint
-            .as_ref()
-            .is_none_or(|fingerprint| *fingerprint == moved.fingerprint)
-            && snapshot.from_entry.size == moved.stat.size
-            && snapshot.from_entry.mtime == moved.stat.mtime;
+        let source_matches = snapshot.from_entry.fingerprint.as_ref().map_or(
+            snapshot.from_entry.mtime == moved.stat.mtime,
+            |fingerprint| *fingerprint == moved.fingerprint,
+        ) && snapshot.from_entry.size == moved.stat.size;
         let paths_match = self.docs.vault.path_for(&snapshot.from).ok().as_ref()
             == Some(&snapshot.from_path)
             && self.docs.vault.path_for(&snapshot.to).ok().as_ref() == Some(&snapshot.to_path);
