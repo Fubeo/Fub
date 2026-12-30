@@ -216,6 +216,17 @@ describe("la sezione Trasforma del Design", () => {
     c.chiudi();
   });
 
+  it("Alt+Invio che non conferma niente non fa una copia alla conferma dopo", async () => {
+    const { c, corpo, mandati } = completo(2, {}, RIQUADRO);
+    await letto(corpo);
+    const x = campo(corpo, t("draw.trasforma.x"));
+    invio(x, x.value, { altKey: true });
+    scrivi(x, "15");
+    await vi.waitFor(() => expect(mandati()).toHaveLength(1));
+    expect(mandati()[0]!.value).toEqual({ x: 15, reference: 4, copy: false });
+    c.chiudi();
+  });
+
   it("rotazione, inclinazione e riflessi girano attorno al punto di riferimento; lo stesso angolo non manda niente", async () => {
     const { c, corpo, mandati } = completo(2, {}, RIQUADRO);
     await letto(corpo);
