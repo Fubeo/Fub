@@ -29,8 +29,8 @@ use fub_kernel::storage::{DirEntry, Merge, Stat, VaultStorage};
 use fub_kernel::{data_root, FormatRegistry, MachineSettings, Trust, Workspace};
 use fub_testkit::restore_document;
 
-#[cfg(unix)]
 mod interrupted_restore;
+#[cfg(unix)]
 mod unreadable_plugins;
 
 /// Un provider che non legge niente: qui i documenti servono a esistere, non a
