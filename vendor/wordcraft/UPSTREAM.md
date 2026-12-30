@@ -38,7 +38,7 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | `crates/docbin/` | `crates/docbin/` | `src/model_bridge.rs`: l'identità delle celle (patch `0018`) |
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
-| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`); la formattazione risolta una volta per passata, `src/resolved.rs` e `src/tests/resolved.rs` nuovi, e la lista di una fascia di pagina, `src/display/band.rs` e `src/tests/bands.rs` nuovi (patch `0021`) |
+| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`); la formattazione risolta una volta per passata, `src/resolved.rs` e `src/tests/resolved.rs` nuovi, e la lista di una fascia di pagina, `src/display/band.rs` e `src/tests/bands.rs` nuovi (patch `0021`); la passata più leggera dei documenti lunghi (patch `0023`) |
 | `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`); le celle scelte in ogni riquadro, `src/session/kept.rs` e `src/tests/kept_cells.rs` nuovi (patch `0018`); destra e sinistra come si vedono (patch `0020`); il cursore fuori dalla parola scritta (patch `0022`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
@@ -195,6 +195,10 @@ Le patch di `patches/`, una per ragione:
   conta solo per la sottolineatura del correttore. A correttore spento, come in
   Fub, il cursore che ne esce tiene l'impaginazione che c'è invece di rifarla
   tutta. Va proposta all'upstream.
+- `0023-passata-dei-documenti-lunghi`: un paragrafo senza oggetti non si scorre
+  più lettera per lettera per cercarli, e cercare un paragrafo già impaginato
+  costa meno. A 15.000 paragrafi la passata di una lettera scende di circa il
+  40%. Va proposta all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

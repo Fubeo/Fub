@@ -40,8 +40,14 @@ impl<K, V> Default for Latest<K, V> {
 impl<K: PartialEq + Clone, V: PartialEq + Clone> Latest<K, V> {
     /// The value kept for `key` in `table`, or `make`'s, kept in its turn; and whether it was made.
     fn get(&self, key: &K, table: Option<&K>, make: impl FnOnce() -> V) -> (V, bool) {
+        self.find(|k, t| k == key && t == table, || (key.clone(), table.cloned()), make)
+    }
+
+    /// [`Latest::get`] for the entry `is` tells from its key and table, whose own `keys` are
+    /// built only to keep a new one.
+    fn find(&self, is: impl Fn(&K, Option<&K>) -> bool, keys: impl FnOnce() -> (K, Option<K>), make: impl FnOnce() -> V) -> (V, bool) {
         let mut kept = self.0.borrow_mut();
-        if let Some(i) = kept.iter().position(|e| e.key == *key && e.table.as_ref() == table) {
+        if let Some(i) = kept.iter().position(|e| is(&e.key, e.table.as_ref())) {
             if let Some(found) = kept.get_mut(..=i) {
                 found.rotate_right(1);
             }
@@ -54,7 +60,8 @@ impl<K: PartialEq + Clone, V: PartialEq + Clone> Latest<K, V> {
         }
         let value = make();
         kept.truncate(KEPT - 1);
-        kept.insert(0, Entry { key: key.clone(), table: table.cloned(), value: value.clone() });
+        let (key, table) = keys();
+        kept.insert(0, Entry { key, table, value: value.clone() });
         (value, true)
     }
 }
@@ -84,11 +91,11 @@ impl Resolved {
 
     /// Whether the mark of `p` is hidden ([`StyleSheet::resolve_char_in`]).
     fn mark_hidden(&self, styles: &StyleSheet, p: &Paragraph, table: Option<&CharProps>) -> bool {
-        let key = (p.props.style.clone(), p.mark.clone());
-        let table = table.map(|t| (None, t.clone()));
-        self.count(
-            self.marks.get(&key, table.as_ref(), || styles.resolve_char_in(p.props.style.as_deref(), table.as_ref().map(|(_, t)| t), &p.mark).hidden),
-        )
+        self.count(self.marks.find(
+            |(style, mark), t| *style == p.props.style && *mark == p.mark && t.map(|(_, t)| t) == table,
+            || ((p.props.style.clone(), p.mark.clone()), table.map(|t| (None, t.clone()))),
+            || styles.resolve_char_in(p.props.style.as_deref(), table, &p.mark).hidden,
+        ))
     }
 }
 
