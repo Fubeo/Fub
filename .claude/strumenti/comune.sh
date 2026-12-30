@@ -304,19 +304,27 @@ elenco_pr() {
 # doppioni, al più [righe] (12). Va anche a corsa ancora in giro.
 errori_job() {
   [ -n "${1:-}" ] || return 0
+  local log; log=$(mktemp "$FUB_LOG/job.XXXXXX")
   (cd "$FUB_REPO" &&
     gh api "repos/{owner}/{repo}/check-runs/$1/annotations" 2>/dev/null |
       jq -r '.[] | select(.message | test("Process completed with exit code|operation was canceled") | not)
              | "  ! \(.path):\(.start_line) \(.message | gsub("\\s+"; " ") | .[0:240])"' | head -n 6
     gh api "repos/{owner}/{repo}/actions/jobs/$1/logs" 2>/dev/null |
-      sed 's/^[^ ]* //; s/\x1b\[[0-9;]*m//g' |
-      grep -aE '##\[error\]|✘|✗|FAIL|×|AssertionError|error(\[| TS|:)|panicked|non può|timed out|Timeout|No space left|ROSSO|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|shutdown signal|lost communication' |
+      sed 's/^[^ ]* //; s/\x1b\[[0-9;]*m//g' > "$log"
+    righe=$(grep -aE '##\[error\]|✘|✗|FAIL|×|AssertionError|error(\[| TS|:)|error during build|RollupError|Could not resolve|is not exported by|panicked|non può|timed out|Timeout|No space left|ROSSO|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|shutdown signal|lost communication' "$log" |
       grep -avE 'Process completed with exit code|✓|visto:|^ *PASS |_ON_FAILURE' |
       # Il banco di accessibilità elenca rientrati di 4 spazi gli «indecisi» di
       # axe e i rilievi del debito dichiarato: non sono errori, il rosso è la
       # riga «✗ <scena>». Senza, un `.kit-form-error[role]` passa per errore.
       grep -avE '^ {4}[^ ]+ \((dark|light)\) \[[a-z0-9-]+\] ' |
       awk '!visto[$0]++' | cut -c1-260 | head -n "${2:-12}")
+    if [ -n "$righe" ]; then printf '%s\n' "$righe"
+    else
+      # Nessuna parola d'errore nota: le righe subito prima della caduta.
+      grep -a -B 8 -m1 'Process completed with exit code' "$log" | grep -avE '^\s*$|exit code' |
+        sed 's/^/  ? /' | cut -c1-260
+    fi)
+  rm -f "$log"
 }
 
 # instabile "<righe d'errore>": stampa l'issue se ogni riga è di un test

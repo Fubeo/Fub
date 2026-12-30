@@ -81,13 +81,13 @@ function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
   const doc = {
     cmd: vi.fn(async (command: string, params?: unknown, extra?: unknown): Promise<DocCommandOutcome> => {
       // L'incolla decide al suo turno che cosa mettere, o niente.
-      const decide = /^(edit\.paste|insert\.(picture|editHeader|editFooter)|styles\.modify)$/.test(command) ? (extra as DxCommandExtra | undefined)?.decide : undefined;
+      const decide = /^(edit\.paste|layout\.\w+|insert\.(picture|pageNumber|editHeader|editFooter)|styles\.modify)$/.test(command) ? (extra as DxCommandExtra | undefined)?.decide : undefined;
       if (decide) {
-        const { onlyIf } = extra as DxCommandExtra;
+        const { onlyIf, stay } = extra as DxCommandExtra & { readonly stay?: boolean };
         if (onlyIf && !(await onlyIf)) throw new DocCommandSkipped(command);
-        const decided = await decide({} as never);
+        const decided = await decide({ state: async () => now } as never);
         if (decided === null) throw new DocCommandSkipped(command);
-        sent.push({ command, params: decided });
+        sent.push({ command, params: decided, ...(command === "insert.pageNumber" ? { extra: { stay } } : {}) });
       } else sent.push({ command, ...(params === undefined ? {} : { params }), ...(extra === undefined ? {} : { extra }) });
       const result = command === "styles.list"
         ? [
@@ -435,11 +435,24 @@ describe("il vassoio del documento (T27)", () => {
     expect(Object.values(choose("paper", barText("paper.a4")))).toEqual(["false", "true", "false"]);
     // La carta che c'è già non si ridà: non farebbe che un passo di Annulla vuoto.
     choose("paper", barText("paper.a5"));
+    await new Promise((done) => setTimeout(done));
     expect(t.sent).toEqual([
       { command: "layout.margins", params: { preset: "narrow" } },
       { command: "layout.orientation", params: { value: "landscape" } },
       { command: "layout.size", params: { name: "A4" } },
     ]);
+  });
+
+  it("una scelta del menu conta anche se la spunta è ancora quella di prima", async () => {
+    const t = setup({ tab: "layout" });
+    await loaded(t);
+    // «Orizzontale» è appena passata, e il vassoio non l'ha ancora riletta.
+    t.setEngine({ page: { ...PAGE, landscape: true } });
+    t.btn("orient").click();
+    const portrait = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')][0]!;
+    expect(portrait.getAttribute("aria-checked")).toBe("true");
+    portrait.click();
+    await vi.waitFor(() => expect(t.sent).toEqual([{ command: "layout.orientation", params: { value: "portrait" } }]));
   });
 
   it("i passi vogliono una revisione nel documento, Accetta e Rifiuta il cursore sopra", async () => {
@@ -1171,6 +1184,7 @@ describe("i nomi degli stili di Word", () => {
     expect(choose(barText("pnum.of"))).toEqual(["false", "true", "false", "false"]);
     choose(barText("pnum.center"));
     choose(barText("pnum.none"));
+    await new Promise((done) => setTimeout(done));
     expect(t.sent).toEqual([
       { command: "insert.pageNumber", params: { format: "x of y", words }, extra: { stay: true } },
       { command: "insert.pageNumber", params: { remove: true, words }, extra: { stay: true } },
