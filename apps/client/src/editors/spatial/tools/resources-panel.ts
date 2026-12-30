@@ -25,7 +25,7 @@ import type { CampioneDocumento, CampioniDocumento, ContestoSezione, ColoriSelez
 import type { MotoreDelDisegno } from "../motore/gesti";
 import { elementChildren, type ContainerNode, type DocumentModel } from "../scene/model";
 import { t } from "../strings";
-import { fuocoDi } from "./kept-focus";
+import { bozzaIn, fuocoDi } from "./kept-focus";
 import { resourcesOf } from "./resources";
 
 /// Il pannello Risorse, come lo monta l'editor nella sua scheda.
@@ -210,6 +210,7 @@ function sezioneCampioni(modello: () => DocumentModel | null): Sezione {
 /// sezioni che la selezione vuole, nell'ordine di `elenco`.
 export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: OpzioniSezioniList): SezioniList {
   const montate = new Map<Sezione, Montata>();
+  const bozza = bozzaIn(host, life);
   /// Un giro è in attesa del suo fotogramma, e il suo numero per annullarlo.
   let pendente = false;
   let frame = 0;
@@ -363,7 +364,10 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       return m;
     });
     const prima = document.activeElement;
-    const tieni = fuocoDi(host);
+    const tieni = fuocoDi(host, bozza);
+    // Prima di staccarle: un campo che esce dalla pagina può perdere il fuoco, e confermerebbe un
+    // testo a metà sul disegno di prima.
+    for (const m of nuove) chiudi(m);
     // L'ordine nel contenitore è quello di `visibili`.
     host.replaceChildren(...nuove.map((m) => m.root));
     for (const m of nuove) disegna(m);

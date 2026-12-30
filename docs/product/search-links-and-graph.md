@@ -142,8 +142,9 @@ estensione abbia (`[[atti/Bando.doc]]`), scritto intero o come coda
 (`lavoro/atti/Bando.doc`). Heading e blocchi condividono slug e ancore; un
 punto rinominato apre la nota senza inventare una destinazione. Completamento e
 cambio rapido propongono nomi per pertinenza senza riordinare nella shell; la
-rinomina riscrive solo i wikilink che la nominavano (anche in una proprietà), e
-l'estensione se scritta.
+rinomina riscrive solo i wikilink che la nominavano (anche in una proprietà),
+con l'estensione se scritta e col percorso se scritto: `[[Progetti/Bando]]`
+diventa `[[Progetti/Avviso]]`, non `[[Avviso]]`.
 
 Un link Markdown per percorso (a `altra.md`, all'immagine `foto/mare.png`) segue
 invece anche chi lo scrive: spostare una nota, un disegno o una cartella ricalcola i

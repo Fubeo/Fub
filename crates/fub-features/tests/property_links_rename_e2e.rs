@@ -292,7 +292,7 @@ fn archiving_a_note_rewrites_its_property_links_like_the_body() {
     );
     assert_eq!(
         vault.read("Indice.md"),
-        "---\nprogetto: \"[[Archivio/Scorte]]\"\n---\n\nVedi [[Scorte]].\n"
+        "---\nprogetto: \"[[Archivio/Scorte]]\"\n---\n\nVedi [[Archivio/Scorte]].\n"
     );
     run(
         &mut ws,
@@ -301,12 +301,7 @@ fn archiving_a_note_rewrites_its_property_links_like_the_body() {
         InvokeMode::Apply,
     )
     .unwrap();
-    // Il percorso della proprietà torna com'era; il corpo lo riscrive il
-    // kernel col nome, che ora basta.
-    assert_eq!(
-        vault.read("Indice.md"),
-        INDICE.replace("Vedi [[Progetti/Scorte]]", "Vedi [[Scorte]]")
-    );
+    assert_eq!(vault.read("Indice.md"), INDICE);
 }
 
 /// Un'archiviazione interrotta fra la rinomina e la riscrittura dei link:

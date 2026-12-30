@@ -71,7 +71,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
-- lieve · Disegno «Completo»: ciò che è scritto a metà in un campo delle sezioni (nome, misura di una tavola) sparisce se arriva un testo da fuori, perché le sezioni si rifanno (`createSezioniList` in `spatial/tools/resources-panel.ts`): prima le tavole vanno riconosciute per id e non per posto
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)
 - lieve · Disegno «Completo»: ciò che si incolla, un simbolo inserito e una forma o un grafico fatti con un clic vanno nel livello più alto visibile e libero, non in quello corrente, con o senza id: quei comandi non dicono il livello (`famiglie/mod.rs` del motore; letto, da provare)
 - lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
@@ -84,7 +83,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documenti Word molto lunghi: il primo spostamento del cursore dopo una lettera impagina di nuovo tutto (`session/layout.rs`), e a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
-- lieve · Link: rinominare una nota o un allegato accorcia al solo nome un wikilink scritto col percorso, e annullare la rinomina non lo riporta com'era (`workspace/rename.rs`)
 - lieve · Rinominare o spostare una nota: in un link a riferimento (`[testo][r]`) la definizione dentro una citazione con la destinazione sulla riga dopo resta com'è, con un avviso (`fub-format-markdown/src/rewrite.rs`)
 - lieve · Due vault: le scelte della barra fluttuante si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`kit/floating-bar/store.ts`; aspetta il lavoro sulla barra)
 - lieve · Nucleo: rinomina di sole maiuscole insieme a un salvataggio su macOS/Windows, da provare lì (`storage/rooted.rs`, `with_move_locks`)
@@ -94,7 +92,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Pubblicazione: ogni ridisegno del pannello rilegge tutta la prova (`publish/views.rs`, `dry_run`)
 - lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; un `^id` scritto a mano prima dei `#` di chiusura di un titolo non è letto (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
 - lieve · «Sposta in…»: un codice rientrato messo in fondo a una nota che finisce con un elenco si legge come parte dell'ultima voce, e di solito come testo. Il testo arriva intero (`commands/move_block.rs`)
-- lieve · PDF: riscegliere lo strumento di serie prima che arrivi quello salvato non vale; i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese; un file scritto a metà da un altro programma mentre la prima lettura è in corso (`editors/pdf/surface.ts`) è da provare
+- lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese; un file scritto a metà da un altro programma mentre la prima lettura è in corso (`editors/pdf/surface.ts`) è da provare
 - lieve · Disegno, gruppo ritagliato: con l'opacità data a un gruppo che tiene un simbolo, il simbolo perde l'id e un connettore da fuori si stacca. Ritoccato con un altro programma si apre come grafica semplice, e alla prima modifica i suoi pezzi prendono id nuovi
 - lieve · Disegno, gruppo ritagliato che si riscrive: un pezzo con cose che Fub non legge (`data-*`, una classe, un commento, un `<tspan>` con un id) le perde, con id e titolo; i pezzi senza riempimento né traccia e i gruppi vuoti spariscono; i pezzi nascosti finiscono nel file dopo quelli ritagliati
 - lieve · Disegno, copie: la copia collegata di un pezzo con un effetto si vede senza; un connettore copiato coi suoi due oggetti punta ancora all'originale se un id ha uno spazio (`Pezzo copy`), e perde l'inizio se parte da una forma che ritaglia; le etichette non seguono la copia; duplicare un testo semplice si rifiuta
