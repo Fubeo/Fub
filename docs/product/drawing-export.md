@@ -167,7 +167,9 @@ salvato.
 Il file mostra ciò che mostra un browser che apre l'SVG: la pagina del disegno,
 la tavola o il riquadro della selezione, con quello che ci sta sopra. Ciò che
 sta fuori resta fuori; della selezione entrano soltanto gli oggetti scelti,
-con la carta sotto se lo sfondo è la carta.
+con la carta sotto se lo sfondo è la carta. Una copia collegata si vede anche
+se l'originale non è scelto: nell'SVG l'originale c'è, nascosto, perché la
+copia lo ripete.
 
 - **Immagini incollate:** entrano coi loro byte, se sono PNG, JPEG, GIF o WebP.
   Il formato lo dicono i byte, non il tipo dichiarato. Un SVG incorporato come

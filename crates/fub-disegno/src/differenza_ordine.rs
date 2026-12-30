@@ -98,7 +98,7 @@ impl Lavoro<'_> {
     /// Il valore dell'attributo `indice` di [`crate::mappa::PITTURE`] che il posto `genitore` dà a
     /// chi non lo scrive da sé; per la radice o un livello del motore senza elemento nel file vale
     /// quello scritto sulla radice `<svg>`.
-    fn pittura_dentro(&self, genitore: Option<NodeId>, indice: usize) -> Option<&str> {
+    pub(super) fn pittura_dentro(&self, genitore: Option<NodeId>, indice: usize) -> Option<&str> {
         let mappa = &self.copia.mappa;
         let mut corrente = genitore;
         while let Some(id) = corrente {
@@ -546,7 +546,7 @@ impl Lavoro<'_> {
         }
         // Lo stampo del corpo espanso, fatto alla prima ricetta del gesto.
         let mut stampo: Option<Stampo> = None;
-        // Se qualche oggetto nuovo è un connettore agganciato.
+        // Se qualche oggetto nuovo è un connettore o un'etichetta agganciati.
         let con_i_capi = nuovi.iter().any(|(_, f, i)| copie::ha_capi(f[*i]));
         let mut k = 0;
         while k < nuovi.len() {
@@ -722,23 +722,28 @@ impl Lavoro<'_> {
                 }
                 None if riscritto => None,
                 None => self
-                    .scrittore
-                    .filter(|_| !self.copia_di_un_testo_ricco(nodo, locale))
-                    .and_then(|s| s(nodo, locale))
-                    .map(|(tag, mut attrs)| {
-                        // Il colore di un campione resta legato a lui, e un
-                        // testo copiato tiene la sua opacità.
-                        if let (NodeKind::Text(t), "text") = (&nodo.kind, tag.as_str()) {
-                            let pieno = t.runs.first().map(|r| &r.style.fill);
-                            if let Some(c) = pieno.and_then(|p| self.riferimenti.scrivi(Some(p))) {
-                                attrs.insert("fill".into(), json!(c));
-                            }
-                            if nodo.opacity < 1.0 {
-                                let opacita = numero(f64::from(nodo.opacity), 3);
-                                attrs.insert("opacity".into(), json!(opacita));
-                            }
-                        }
-                        (tag, attrs)
+                    .testo_copiato(nodo, genitore, locale)
+                    .or_else(|| {
+                        self.scrittore
+                            .filter(|_| !self.copia_di_un_testo_ricco(nodo, locale))
+                            .and_then(|s| s(nodo, locale))
+                            .map(|(tag, mut attrs)| {
+                                // Il colore di un campione resta legato a lui, e un
+                                // testo copiato tiene la sua opacità.
+                                if let (NodeKind::Text(t), "text") = (&nodo.kind, tag.as_str()) {
+                                    let pieno = t.runs.first().map(|r| &r.style.fill);
+                                    if let Some(c) =
+                                        pieno.and_then(|p| self.riferimenti.scrivi(Some(p)))
+                                    {
+                                        attrs.insert("fill".into(), json!(c));
+                                    }
+                                    if nodo.opacity < 1.0 {
+                                        let opacita = numero(f64::from(nodo.opacity), 3);
+                                        attrs.insert("opacity".into(), json!(opacita));
+                                    }
+                                }
+                                (tag, attrs)
+                            })
                     })
                     .or_else(|| self.forma_copiata(nodo, locale, self.evenodd_dentro(genitore))),
             };
@@ -782,7 +787,10 @@ impl Lavoro<'_> {
                 if tag == "text" {
                     self.locali.insert(nodo.id, locale);
                 }
-                self.pieno_negli_attributi(&tag, nodo, genitore, &mut attrs);
+                // Un testo copiato ha già i suoi attributi.
+                if !attrs.contains_key(copie::DENTRO) {
+                    self.pieno_negli_attributi(&tag, nodo, genitore, &mut attrs);
+                }
                 attrs.insert("id".into(), json!(id));
                 if e_guida(nodo) {
                     attrs.insert("fub:guide".into(), json!("true"));

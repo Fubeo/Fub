@@ -725,5 +725,90 @@
     "expect": {
       "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"7.5 7.5 105 55\" width=\"105\" height=\"55\">\n  <rect id=\"fub-paper\" fub:role=\"paper\" x=\"0\" y=\"0\" width=\"800\" height=\"600\" fill=\"#ffffff\"/>\n  <g id=\"l1\" fub:layer=\"Livello 1\">\n    <rect id=\"o1\" x=\"10\" y=\"10\" width=\"100\" height=\"50\" fill=\"#0072b2\"/>\n  </g>\n</svg>\n"
     }
+  },
+  {
+    "name": "selection-copy-keeps-original",
+    "description": "una copia collegata senza il suo originale: dell'altro livello resta in defs solo l'originale, e l'originale di quello",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 800 600\" width=\"800\" height=\"600\">\n  <g id=\"l1\" fub:layer=\"A\">\n    <rect id=\"via\" width=\"9\" height=\"9\"/>\n    <g id=\"b\"><use id=\"a\" href=\"#r\"/><rect id=\"no\" width=\"1\" height=\"1\"/></g>\n    <rect id=\"r\" width=\"20\" height=\"20\"/>\n  </g>\n  <g id=\"l2\" fub:layer=\"B\">\n    <use id=\"c\" href=\"#a\" transform=\"translate(100 0)\"/>\n    <rect id=\"o\" width=\"5\" height=\"5\"/>\n  </g>\n</svg>\n",
+    "scope": {
+      "kind": "selection",
+      "ids": [
+        "c"
+      ],
+      "box": [
+        100,
+        0,
+        20,
+        20
+      ]
+    },
+    "background": "paper",
+    "expect": {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"100 0 20 20\" width=\"20\" height=\"20\">\n  <defs><use id=\"a\" href=\"#r\"/><rect id=\"r\" width=\"20\" height=\"20\"/></defs>\n  <g id=\"l2\" fub:layer=\"B\">\n    <use id=\"c\" href=\"#a\" transform=\"translate(100 0)\"/>\n  </g>\n</svg>\n"
+    }
+  },
+  {
+    "name": "selection-copy-of-group-once",
+    "description": "l'originale è un gruppo e un altro scelto ripete un suo pezzo: il pezzo non si scrive due volte",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 800 600\" width=\"800\" height=\"600\">\n  <g id=\"l1\">\n    <g id=\"g\"><rect id=\"r\" width=\"20\" height=\"20\"/></g>\n    <use id=\"c\" href=\"#g\" x=\"100\"/>\n    <use id=\"d\" href=\"#r\" x=\"100\"/>\n  </g>\n</svg>\n",
+    "scope": {
+      "kind": "selection",
+      "ids": [
+        "c",
+        "d"
+      ],
+      "box": [
+        100,
+        0,
+        20,
+        20
+      ]
+    },
+    "background": "paper",
+    "expect": {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"100 0 20 20\" width=\"20\" height=\"20\">\n  <g id=\"l1\">\n    <defs><g id=\"g\"><rect id=\"r\" width=\"20\" height=\"20\"/></g></defs>\n    <use id=\"c\" href=\"#g\" x=\"100\"/>\n    <use id=\"d\" href=\"#r\" x=\"100\"/>\n  </g>\n</svg>\n"
+    }
+  },
+  {
+    "name": "selection-text-on-removed-path",
+    "description": "un testo su un tracciato, e un ritaglio in defs che ripete una forma: tracciato e forma restano, col prefisso di SVG della radice",
+    "input": "<s:svg xmlns:s=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 800 600\" width=\"800\" height=\"600\">\n  <s:defs><s:clipPath id=\"k\"><s:use href=\"#f\"/></s:clipPath></s:defs>\n  <s:path id=\"p\" d=\"M0 20H50\"/>\n  <s:circle id=\"f\" r=\"9\"/>\n  <s:circle id=\"no\" r=\"1\"/>\n  <s:text id=\"t\" clip-path=\"url(#k)\"><s:textPath href=\"#p\">Ab</s:textPath></s:text>\n</s:svg>\n",
+    "scope": {
+      "kind": "selection",
+      "ids": [
+        "t"
+      ],
+      "box": [
+        0,
+        0,
+        50,
+        50
+      ]
+    },
+    "background": "paper",
+    "expect": {
+      "text": "<s:svg xmlns:s=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 50 50\" width=\"50\" height=\"50\">\n  <s:defs><s:clipPath id=\"k\"><s:use href=\"#f\"/></s:clipPath></s:defs>\n  <s:defs><s:path id=\"p\" d=\"M0 20H50\"/></s:defs>\n  <s:defs><s:circle id=\"f\" r=\"9\"/></s:defs>\n  <s:text id=\"t\" clip-path=\"url(#k)\"><s:textPath href=\"#p\">Ab</s:textPath></s:text>\n</s:svg>\n"
+    }
+  },
+  {
+    "name": "selection-link-is-not-a-copy",
+    "description": "un collegamento a un oggetto non lo tiene",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 800 600\" width=\"800\" height=\"600\">\n  <rect id=\"r\" width=\"20\" height=\"20\"/>\n  <a id=\"a\" href=\"#r\"><rect id=\"i\" width=\"5\" height=\"5\"/></a>\n</svg>\n",
+    "scope": {
+      "kind": "selection",
+      "ids": [
+        "a"
+      ],
+      "box": [
+        0,
+        0,
+        50,
+        50
+      ]
+    },
+    "background": "paper",
+    "expect": {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 50 50\" width=\"50\" height=\"50\">\n  <a id=\"a\" href=\"#r\"><rect id=\"i\" width=\"5\" height=\"5\"/></a>\n</svg>\n"
+    }
   }
 ]

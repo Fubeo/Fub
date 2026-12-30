@@ -20,6 +20,7 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use fub_scene::Annotations;
+use resvg::tiny_skia::Transform;
 use resvg::usvg::{roxmltree, Group, Node, Paint, Tree};
 
 const NS_SVG: &str = "http://www.w3.org/2000/svg";
@@ -413,7 +414,7 @@ pub(super) fn read_marks(sheets: &Sheets<'_>, number: u32, tree: &Tree) -> Readi
     walk(
         tree.root(),
         1.0,
-        false,
+        None,
         &page.uses,
         &mut |node, opacity, used| match node {
             Node::Path(path) => {
@@ -422,9 +423,13 @@ pub(super) fn read_marks(sheets: &Sheets<'_>, number: u32, tree: &Tree) -> Readi
                     && path
                         .fill()
                         .is_some_and(|fill| fill.opacity().get() >= 1.0 && opaque(fill.paint()));
-                if covers && (used || page.rects.contains(path.id())) {
+                if covers && (used.is_some() || page.rects.contains(path.id())) {
                     reading.covers += 1;
-                    let cover = node.abs_bounding_box();
+                    let cover = match used {
+                        Some(at) => path.data().clone().transform(at).map(|data| data.bounds()),
+                        None => None,
+                    }
+                    .unwrap_or_else(|| node.abs_bounding_box());
                     for (rect, covered) in reading.notes.iter().zip(&mut reading.covered) {
                         *covered |= rect.is_some_and(|[x0, y0, x1, y1]| {
                             x0 < f64::from(cover.right())
@@ -456,19 +461,27 @@ pub(super) fn read_marks(sheets: &Sheets<'_>, number: u32, tree: &Tree) -> Readi
 }
 
 /// Ogni nodo dell'albero con l'opacità che gli danno i gruppi che lo
-/// contengono, e se sta dentro uno dei `use` di `uses`. Il testo non si apre:
+/// contengono e, se sta dentro uno dei `use` di `uses`, la matrice fino al
+/// foglio: lì quella assoluta di `usvg` conta due volte la trasformazione del
+/// `use` (lo stesso caso è in `interop/around.rs`). Il testo non si apre:
 /// le sue forme non sono coperture.
 fn walk(
     group: &Group,
     opacity: f32,
-    used: bool,
+    used: Option<Transform>,
     uses: &BTreeSet<String>,
-    visit: &mut impl FnMut(&Node, f32, bool),
+    visit: &mut impl FnMut(&Node, f32, Option<Transform>),
 ) {
     for node in group.children() {
         visit(node, opacity, used);
         if let Node::Group(inner) = node {
-            let used = used || uses.contains(inner.id());
+            let used = match used {
+                Some(at) => Some(at.pre_concat(inner.transform())),
+                // Sopra il `use` le matrici di `usvg` sono giuste.
+                None => uses
+                    .contains(inner.id())
+                    .then(|| group.abs_transform().pre_concat(inner.transform())),
+            };
             walk(inner, opacity * inner.opacity().get(), used, uses, visit);
         }
     }
@@ -730,6 +743,23 @@ mod tests {
         assert!(sheets
             .svg(2, (595.0, 842.0))
             .contains("fub:note=\"Solo corpo\"/>"));
+    }
+
+    #[test]
+    fn a_moved_copy_covers_the_note_it_is_on() {
+        let source = format!(
+            "{HEAD}><defs><rect id=\"modello\" width=\"60\" height=\"40\" fill=\"#000\"/></defs>\
+             <g fub:page=\"1\" transform=\"translate(0 10)\">\
+             <text x=\"110\" y=\"30\" font-size=\"12\" fub:note=\"Sotto\">Ab</text>\
+             <text x=\"210\" y=\"30\" font-size=\"12\" fub:note=\"Accanto\">Ab</text>\
+             <use href=\"#modello\" transform=\"translate(100 0)\"/>\
+             </g></svg>"
+        );
+        let (_, sheets) = sheets(&source);
+        let marked = sheets.marked(1, (400.0, 100.0));
+        let reading = read_marks(&sheets, 1, &tree(&marked));
+        assert_eq!(reading.covers, 1);
+        assert_eq!(reading.covered, [true, false], "{:?}", reading.notes);
     }
 
     #[test]

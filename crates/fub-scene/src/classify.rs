@@ -63,11 +63,11 @@ pub use items::{
     Stroke, StyleFacts, StyleKind, Swatch, Tags, Tool, STYLE_GRAPHIC_POINTS,
 };
 use resources::{blank_or_meta, defs_allowed, path_resource_allowed, resource_allowed};
-pub(crate) use symbols::repeat_of;
 use symbols::{
     acyclic_symbols, originals_of, symbol_allowed, use_allowed, with_originals, COPY_ATTRIBUTES,
     INSTANCE_ATTRIBUTES,
 };
+pub(crate) use symbols::{references_of, references_within, repeat_of};
 
 /// I tag di §4.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

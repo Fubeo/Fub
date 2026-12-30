@@ -244,7 +244,7 @@ const CONNECTOR: &str = r##"<path id="c9" fub:shape="connector" fub:geom="straig
 #[test]
 fn objects_that_repeat_an_id_stay_apart() {
     let body = format!(
-        r##"<defs><filter id="f1"><feGaussianBlur stdDeviation="4"/></filter></defs>
+        r##"<defs><filter id="f1"><feGaussianBlur stdDeviation="4"/></filter><symbol id="s" overflow="visible"><rect id="sr" x="10" y="100" width="30" height="20" fill="#0f0"/></symbol><symbol id="sc" viewBox="0 0 40 40"><rect id="ssr" x="0" y="0" width="40" height="20" fill="#0f0"/></symbol></defs>
         <rect id="r1" x="10" y="10" width="40" height="20" fill="#ff0000" opacity="0.5"/>
         <rect id="r1" x="100" y="50" width="30" height="20" fill="#00ff00"/>
         <rect id="r1" x="150" y="90" width="30" height="20" fill="#0000ff" filter="url(#f1)"/>
@@ -318,7 +318,7 @@ fn a_style_rule_by_id_reaches_every_element_with_that_id() {
           [id=r1]{fill:#ffff00} #r1{stroke-width:3} rect#r1{fill-opacity:.5}
           #r1 + rect{fill:#00ffff} #k1{fill:#ff00ff} #r10{fill:#222222}
           text[data-x="#r1"]{fill:#333333}</style>
-        <defs><filter id="f1"><feGaussianBlur stdDeviation="4"/></filter></defs>
+        <defs><filter id="f1"><feGaussianBlur stdDeviation="4"/></filter><symbol id="s" overflow="visible"><rect id="sr" x="10" y="100" width="30" height="20" fill="#0f0"/></symbol><symbol id="sc" viewBox="0 0 40 40"><rect id="ssr" x="0" y="0" width="40" height="20" fill="#0f0"/></symbol></defs>
         <g id="l1" fub:layer="A"><rect id="a1" width="40" height="20" fill="#ff0000"/></g>
         <g id="l1" fub:layer="B">
           <rect id="a2" class="c" x="60" width="40" height="20" fill="#ff0000" style="stroke:#444444;stroke-width:2"/></g>
@@ -386,4 +386,44 @@ fn a_new_id_is_never_one_the_file_already_names() {
     );
     assert!(!file.contains("k_2"), "{file}");
     assert!(style(&file, "k_3").contains("fillColor=#0000ff;"), "{file}");
+}
+
+/// Una copia collegata e l'istanza di un simbolo escono come immagine, dove si
+/// vedono e con dentro ciò che ripetono, effetto compreso.
+#[test]
+fn a_copy_is_drawn_where_it_is_seen() {
+    let body = r##"<defs><filter id="f1"><feGaussianBlur stdDeviation="4"/></filter>
+<symbol id="s" overflow="visible"><rect x="10" y="100" width="30" height="20" fill="#0f0"/></symbol>
+<symbol id="sc" viewBox="0 0 40 40"><rect width="40" height="20" fill="#0f0"/></symbol></defs>
+<rect id="fub-paper" fub:role="paper" width="400" height="200"/>
+<g id="l1" fub:layer="A" transform="translate(0 5)">
+<rect id="r" x="50" y="10" width="20" height="20" fill="#f00" filter="url(#f1)"/>
+<rect id="p" x="50" y="90" width="20" height="20" fill="#f00"/>
+<use id="ombra" href="#r" transform="translate(100 0)"/>
+<use id="liscia" href="#p" transform="translate(100 0)"/>
+<use id="aperto" href="#s" transform="translate(200 0)"/>
+<use id="chiuso" href="#sc" x="20" y="100" width="40" height="40" transform="translate(200 0)"/>
+</g>"##;
+    let (file, _) = excalidraw(body);
+    for (id, x, y, inside) in [
+        ("ombra", 150.0, 15.0, "<filter"),
+        ("liscia", 150.0, 95.0, "id=\"p\""),
+        ("aperto", 210.0, 105.0, "<symbol"),
+        ("chiuso", 220.0, 105.0, "<symbol"),
+    ] {
+        let element = element(&file, id);
+        assert_eq!(element["type"], "image", "{id}");
+        for (axis, start) in [("x", x), ("y", y)] {
+            // Il margine dell'immagine, e quanto esce il filtro.
+            let at = element[axis].as_f64().unwrap();
+            assert!((start - 4.0..=start).contains(&at), "{id} {axis} {at}");
+        }
+        let picture = file["files"][element["fileId"].as_str().unwrap()]["dataURL"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("data:image/svg+xml;base64,")
+            .unwrap();
+        let picture = String::from_utf8(BASE64.decode(picture).unwrap()).unwrap();
+        assert!(picture.contains(inside), "{id} {picture}");
+    }
 }

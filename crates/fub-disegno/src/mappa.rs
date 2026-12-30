@@ -263,7 +263,25 @@ pub struct Pittura {
     /// I valori senza spazi ai bordi, solo per `svg`, `g` e `a`: le foglie
     /// possono essere decine di migliaia e i loro valori non si leggono mai.
     valori: Option<Box<[Option<String>; PITTURE.len()]>>,
+    /// Vero se un contenitore scrive ciò che un testo dentro eredita e che
+    /// non è pittura: il carattere, l'ancora, uno stile.
+    carattere: bool,
 }
+
+/// Gli attributi, oltre a quelli che cominciano per `font`, che cambiano un
+/// testo dentro il contenitore che li scrive.
+const DEL_CARATTERE: [&str; 10] = [
+    "class",
+    "direction",
+    "dominant-baseline",
+    "letter-spacing",
+    "style",
+    "text-anchor",
+    "text-rendering",
+    "word-spacing",
+    "writing-mode",
+    "xml:space",
+];
 
 impl Pittura {
     /// Legge gli attributi di pittura dal tag `tag` con gli attributi `attr`.
@@ -281,7 +299,20 @@ impl Pittura {
                 }
             }
         }
-        Pittura { scritti, valori }
+        let carattere = contenitore
+            && attr
+                .iter()
+                .any(|a| a.nome.starts_with("font") || DEL_CARATTERE.contains(&a.nome.as_str()));
+        Pittura {
+            scritti,
+            valori,
+            carattere,
+        }
+    }
+
+    /// [`Pittura::carattere`].
+    pub(crate) fn cambia_i_testi(&self) -> bool {
+        self.carattere
     }
 
     /// Vero se l'elemento scrive da sé l'attributo `indice` di [`PITTURE`].
@@ -323,6 +354,9 @@ pub struct InfoTesto {
     /// sciolte: un testo che si riscrive intero (in area, con un'altra
     /// interlinea) li tiene.
     pub attributi: Vec<(String, String)>,
+    /// Ciò che sta fra il tag di apertura e quello di chiusura, com'è scritto,
+    /// se una copia lo può portare con sé ([`dentro_un_testo`]).
+    pub dentro: Option<String>,
     /// `fub:wrap` letto: la larghezza di un testo in area.
     pub wrap: Option<f64>,
     /// L'id del tracciato privato che il `textPath` di un testo su tracciato segue (formato del
@@ -345,6 +379,33 @@ impl Elemento {
     pub fn id_del_file(&self) -> Option<&str> {
         self.id.as_deref()
     }
+}
+
+/// Il contenuto del `<text>` scritto in `corpo`, se vale anche in un altro
+/// posto del disegno: parole, `<tspan>`, titolo e descrizione, senza id e
+/// senza prefissi che non siano quello di Fub.
+pub(crate) fn dentro_un_testo(corpo: &str) -> Option<String> {
+    let (dopo_il_nome, attr) = crate::apertura::attributi(corpo, 0)?;
+    let fine = attr.last().map_or(dopo_il_nome, |a| a.a);
+    let dentro = corpo[fine..].trim_start().strip_prefix('>')?;
+    let dentro = dentro.strip_suffix("</text>")?;
+    for (i, _) in dentro.match_indices('<') {
+        let tag = dentro[i + 1..].trim_start_matches('/');
+        let nome = tag
+            .split(|c: char| c.is_ascii_whitespace() || matches!(c, '>' | '/'))
+            .next()?;
+        if !matches!(nome, "tspan" | "title" | "desc") {
+            return None;
+        }
+        let attr = crate::apertura::attributi(dentro, i)?.1;
+        let estraneo = |a: &crate::apertura::Attributo| {
+            a.nome == "id" || a.nome.split_once(':').is_some_and(|(p, _)| p != "fub")
+        };
+        if attr.iter().any(estraneo) {
+            return None;
+        }
+    }
+    Some(dentro.to_string())
 }
 
 /// Il motivo del `clipPath` privato di una maschera la cui forma è legata
