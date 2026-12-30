@@ -89,7 +89,7 @@ describe("la finestra delle Opzioni fusione… (riga ui.blendOptions)", () => {
       titolo: "Opzioni fusione",
       campi: { spacing: "Spaziatura", ramp: "Rampa", colorShift: "Spostamento colore" },
       scelte: { spacing: { smooth: "Colore uniforme" }, orientation: { path: "Allinea al tracciato" } },
-      unita: { distance: "pt", ramp: "%" },
+      unita: { distance: "px", ramp: "%" },
       iniziali: { spacing: "smooth", steps: 5, distance: 10, orientation: "page", easingType: "easeIn", ramp: 0, colorShift: 0 },
       dalDisegno: { spacing: "steps", steps: 7, distance: 10, orientation: "path", easingType: "easeOut", ramp: 40, colorShift: -25 },
     });

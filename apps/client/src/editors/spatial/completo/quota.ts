@@ -351,23 +351,23 @@ export function corpoOpzioniQuota(iniziali: OpzioniQuota, cambia: (opzioni: Opzi
       formCheck({ label: t("draw.quota.nascondiUnita"), checked: opzioni.hideUnits, onChange: (v) => metti("hideUnits", v), lifetime: vita }).element,
     ]),
     gruppo(t("draw.quota.linea"), [
-      formRow(numero("lineWeight", "draw.quota.spessore", "pt", 2)),
+      formRow(numero("lineWeight", "draw.quota.spessore", "px", 2)),
       tratto("lineType"),
       colore("lineColor"),
       tendina(t("draw.quota.frecce"), FRECCE, opzioni.arrowStyle, (v) => t(`draw.quota.freccia.${v}` as DrawKey), (v) => metti("arrowStyle", v), vita),
       formRow(numero("arrowScale", "draw.quota.scalaFrecce", "%", 0)),
     ]),
     gruppo(t("draw.quota.estensione"), [
-      formRow(numero("extensionWeight", "draw.quota.spessore", "pt", 2)),
+      formRow(numero("extensionWeight", "draw.quota.spessore", "px", 2)),
       tratto("extensionType"),
       colore("extensionColor"),
-      formRow(numero("extensionOffset", "draw.quota.spostamento", "pt", 2), numero("extensionLength", "draw.quota.lunghezza", "pt", 2)),
+      formRow(numero("extensionOffset", "draw.quota.spostamento", "px", 2), numero("extensionLength", "draw.quota.lunghezza", "px", 2)),
       formCheck({ label: t("draw.quota.nascondiEstensioni"), checked: opzioni.hideExtensions, onChange: (v) => metti("hideExtensions", v), lifetime: vita }).element,
     ]),
     gruppo(t("draw.quota.testo"), [
       famiglia.element,
       stile.element,
-      formRow(numero("fontSize", "draw.quota.dimensione", "pt", 2)),
+      formRow(numero("fontSize", "draw.quota.dimensione", "px", 2)),
       colore("textColor"),
       formChoice({
         label: t("draw.quota.posizione"),
@@ -383,7 +383,7 @@ export function corpoOpzioniQuota(iniziali: OpzioniQuota, cambia: (opzioni: Opzi
         onChange: (v) => metti("textAlignment", v as OpzioniQuota["textAlignment"]),
         lifetime: vita,
       }).element,
-      formRow(numero("textOffset", "draw.quota.spostamento", "pt", 2)),
+      formRow(numero("textOffset", "draw.quota.spostamento", "px", 2)),
     ]),
   ]);
 }
@@ -532,7 +532,7 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniQuota, stato: Sta
     label: t("draw.quota.distanza"),
     labelHidden: true,
     value: stato.distanza,
-    unit: "pt",
+    unit: "px",
     places: 2,
     min: -10000,
     max: 10000,

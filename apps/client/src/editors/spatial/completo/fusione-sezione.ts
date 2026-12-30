@@ -209,7 +209,7 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniFusione, stato: S
       ? numberField({
           label: t("draw.fusione.distanza"),
           value: info.distanza,
-          unit: "pt",
+          unit: "px",
           places: 2,
           min: 0.01,
           max: 10000,

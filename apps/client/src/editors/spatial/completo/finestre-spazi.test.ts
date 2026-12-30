@@ -65,10 +65,10 @@ describe("la finestra delle Opzioni spazi vuoti… (riga ui.livePaintGapOptions)
     expect(opzioni).toMatchObject({
       titolo: "Opzioni spazi vuoti",
       campi: { detect: "Rileva gli spazi vuoti", closeGaps: "Chiudi gli spazi con tracciati" },
-      scelte: { size: { small: "Piccoli (3 pt)", custom: "Personalizzati" } },
-      unita: { points: "pt" },
+      scelte: { size: { small: "Piccoli (3 px)", custom: "Personalizzati" } },
+      unita: { points: "px" },
       iniziali: { detect: false, size: "small", points: 3, color: "#ff4f4f", closeGaps: false },
-      // Una misura in punti è «personalizzata»; chiudere gli spazi è un'azione, sempre spenta.
+      // Una misura scritta è «personalizzata»; chiudere gli spazi è un'azione, sempre spenta.
       dalDisegno: { detect: true, size: "custom", points: 9, color: "#00ff00", closeGaps: false },
     });
     // La lettura è andata sul gruppo scelto, e nessun comando ha cambiato niente.

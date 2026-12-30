@@ -146,8 +146,8 @@ Generatore forme ci sono due strumenti:
 
 Il menu Oggetto › Pittura dinamica offre «Crea», «Fondi», «Rilascia»,
 «Espandi» e «Opzioni spazi vuoti». La finestra delle opzioni parte da quelle del gruppo scelto:
-rileva gli spazi, fin dove il colore si ferma (spazi piccoli 3 pt, medi 6,
-grandi 12, o i punti scritti fino a 72), il colore che li mostra e «Chiudi gli
+rileva gli spazi, fin dove il colore si ferma (spazi piccoli 3 px, medi 6,
+grandi 12, o i pixel scritti fino a 72), il colore che li mostra e «Chiudi gli
 spazi con tracciati», che aggiunge una linea senza colore su ogni spazio. Il
 gruppo vivo va nel file con la ricetta, opzioni comprese: riaperto, si dipinge
 ancora; un altro programma vede le facce e i bordi come forme normali.
@@ -188,7 +188,7 @@ Espandi, Sostituisci dorsale (una fusione e un tracciato), Inverti dorsale e
 Inverti davanti/dietro. Sono spenti, con la frase che dice perché, se fra gli
 oggetti scelti non c'è una fusione. La
 finestra «Opzioni fusione…» chiede la spaziatura (colore uniforme, passi da 1
-a 1000, distanza in punti), l'orientamento (alla pagina o al tracciato),
+a 1000, distanza in pixel), l'orientamento (alla pagina o al tracciato),
 l'andamento, la rampa (da 0 a 100 %) e lo spostamento del colore (da −100 a
 100). Parte dalle opzioni della fusione scelta; senza una fusione scelta
 cambia come nascono le fusioni nuove, e allora l'andamento e il colore restano

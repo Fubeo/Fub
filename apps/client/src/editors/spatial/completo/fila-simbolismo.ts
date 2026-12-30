@@ -163,10 +163,10 @@ export function filaSimbolismo(
       },
       () => undefined,
     );
-    voci.push({ element: campo("diameter", t("draw.simbolismo.diametro"), opzioni.diametro, LIMITI.diametro, "pt"), priorita: 2 });
+    voci.push({ element: campo("diameter", t("draw.simbolismo.diametro"), opzioni.diametro, LIMITI.diametro, "px"), priorita: 2 });
     voci.push({ element: campo("density", t("draw.simbolismo.densita"), opzioni.densita, LIMITI.densita), priorita: 1 });
   } else {
-    voci.push({ element: campo("diameter", t("draw.simbolismo.diametro"), opzioni.diametro, LIMITI.diametro, "pt"), priorita: 2 });
+    voci.push({ element: campo("diameter", t("draw.simbolismo.diametro"), opzioni.diametro, LIMITI.diametro, "px"), priorita: 2 });
     voci.push({ element: campo("intensity", t("draw.simbolismo.intensita"), opzioni.intensita, LIMITI.intensita), priorita: 1 });
   }
   element.append(...voci.map((v) => v.element));

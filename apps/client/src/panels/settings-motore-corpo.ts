@@ -296,16 +296,18 @@ function campo(r: RigaPreferenza, dip: DipendenzeMotore, prendi: (value: unknown
       return formCheck({ label: nome, checked: r.value === true, onChange: prendi, lifetime: vita }).element;
     case "number":
     case "integer": {
+      // Un punto del motore è un'unità della scena, cioè un pixel: `pt` altrove in Fub è 4/3 di pixel.
+      const unita = r.unit === "pt" ? "px" : r.unit || undefined;
       const numero = formNumber({
         label: nome,
         value: typeof r.value === "number" ? r.value : 0,
-        unit: r.unit || undefined,
+        unit: unita,
         min: r.min,
         max: r.max,
         places: r.kind === "integer" ? 0 : undefined,
         outOfRange: fuoriLimiti,
         problem: (problema) =>
-          t(problema === "mixed" ? PROBLEMI.syntax : PROBLEMI[problema], { units: r.unit ?? "" }),
+          t(problema === "mixed" ? PROBLEMI.syntax : PROBLEMI[problema], { units: unita ?? "" }),
         onChange: (valore) => prendi(r.kind === "integer" ? Math.round(valore) : valore),
         lifetime: vita,
       });
