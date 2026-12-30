@@ -101,10 +101,14 @@ campo: «Descrivi l’immagine appena aggiunta».
   foglio; alla fine tornano scelte tutte.
 - `Esc` chiude la barra per tutte: quelle rimaste senza descrizione restano
   fra i problemi del pannello.
+- Un'immagine che entra mentre se ne descrive un'altra aspetta il suo turno: le
+  parole già scritte nel campo restano.
 
 La barra non è una finestra: il foglio resta in uso mentre c'è. Se ne va da
 sola quando le immagini se ne vanno, con annulla o cancellandole, e quando il
-disegno passa in sola lettura o se ne apre un altro. Nel Semplice le
+disegno passa in sola lettura o se ne apre un altro; se il file cambia da un'altra
+parte resta, finché c'è l'immagine. Se nel campo c'erano parole
+non ancora scritte, un messaggio le ripete e dice perché. Nel Semplice le
 immagini entrano senza domande.
 
 ## Da tastiera e coi lettori di schermo

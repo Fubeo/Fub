@@ -73,7 +73,7 @@ export function selectionGradients(model: DocumentModel, units: readonly Unit[])
 /// Ciò che il pannello delle proprietà, gli attributi e la descrizione delle immagini dà agli altri pezzi dell'editor.
 export interface PanelContext {
   askDescriptions: (keys: readonly string[]) => void;
-  closeDescriptions: () => void;
+  followDescriptions: (follow: (key: string) => string | null) => void;
   showDescription: () => void;
   syncDescriptions: () => void;
   moveInReading: (key: string, later: boolean, confirmed: boolean) => string | null;
@@ -116,6 +116,22 @@ export function installPanel(ctx: EditorContext): void {
   /// Le immagini appena entrate a cui la barra chiede una descrizione, e
   /// quella di adesso.
   let asked: { readonly keys: readonly string[]; at: number } | null = null;
+  /// Vero mentre la barra stessa cambia l'immagine: ciò che c'è nel campo è
+  /// ciò che si scrive, o si è scelto di lasciarlo.
+  let answering = false;
+
+  /// Le parole nel campo che nessuno ha ancora scritto né lasciato.
+  const typed = (): string => (asked === null || answering ? "" : cleanName(describeInput.value));
+
+  /// Fa `change`, la risposta della barra all'immagine di adesso.
+  function answer(change: () => boolean): boolean {
+    answering = true;
+    try {
+      return change();
+    } finally {
+      answering = false;
+    }
+  }
 
   /// Vero se l'immagine `key` c'è, si sceglie e non ha né una descrizione né
   /// la dichiarazione di essere decorativa.
@@ -127,9 +143,17 @@ export function installPanel(ctx: EditorContext): void {
   };
 
   /// Chiede la descrizione delle immagini `keys`, appena entrate, se
-  /// l'interfaccia ha la verifica dell'accessibilità; il fuoco va al campo.
+  /// l'interfaccia ha la verifica dell'accessibilità; il fuoco va al campo. Se
+  /// nel campo c'è una descrizione cominciata, resta: le nuove vanno in coda.
   function askDescriptions(keys: readonly string[]): void {
     if (!has("accessibility") || !editable() || keys.length === 0) return;
+    if (asked !== null && typed() !== "" && undescribed(asked.keys[asked.at]!)) {
+      asked = { keys: [...asked.keys, ...keys], at: asked.at };
+      showDescription();
+      ctx.select([asked.keys[asked.at]!]);
+      describeInput.focus({ preventScroll: true });
+      return;
+    }
     asked = { keys, at: -1 };
     nextDescription(true);
   }
@@ -166,7 +190,14 @@ export function installPanel(ctx: EditorContext): void {
     }
     if (focused) surface.focus({ preventScroll: true });
   }
-  ctx.closeDescriptions = closeDescriptions;
+
+  /// Il disegno è stato riletto: la barra segue le sue immagini, con le parole
+  /// che ha nel campo. Di quella che non si ritrova si occupa `syncDescriptions`.
+  ctx.followDescriptions = (follow): void => {
+    if (asked === null) return;
+    const now = asked.keys.map((key) => follow(key) ?? "");
+    asked = { keys: now, at: asked.at };
+  };
 
   /// La barra, com'è adesso: il suo nome dice quale immagine, se sono più
   /// d'una.
@@ -183,12 +214,16 @@ export function installPanel(ctx: EditorContext): void {
   /// se l'interfaccia o il documento non la vogliono più.
   function syncDescriptions(): void {
     if (asked === null) return;
+    const text = typed();
     if (!has("accessibility") || !editable()) {
       closeDescriptions();
+      if (text !== "") ctx.announceToo(t("draw.describe.lost", { text }));
       return;
     }
     const current = asked.keys[asked.at];
-    if (current === undefined || !undescribed(current)) nextDescription(describeBar.contains(document.activeElement));
+    if (current !== undefined && undescribed(current)) return;
+    nextDescription(describeBar.contains(document.activeElement));
+    if (text !== "") ctx.announceToo(t("draw.access.describe.lost", { text }));
   }
   ctx.syncDescriptions = syncDescriptions;
 
@@ -202,7 +237,7 @@ export function installPanel(ctx: EditorContext): void {
       describeInput.focus({ preventScroll: true });
       return;
     }
-    if (!writeDescription(key, text)) {
+    if (!answer(() => writeDescription(key, text))) {
       describeInput.focus({ preventScroll: true });
       return;
     }
@@ -221,7 +256,7 @@ export function installPanel(ctx: EditorContext): void {
   life.listen(describeDecorative, "click", () => {
     const key = asked?.keys[asked.at];
     if (key === undefined) return;
-    if (!writeDecorative(key)) describeInput.focus({ preventScroll: true });
+    if (!answer(() => writeDecorative(key))) describeInput.focus({ preventScroll: true });
     else if (asked?.keys[asked.at] === key) nextDescription(true);
   });
   life.listen(describeSkip, "click", () => nextDescription(true));

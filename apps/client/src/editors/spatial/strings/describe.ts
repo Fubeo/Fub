@@ -162,6 +162,7 @@ export const DESCRIBE_IT = {
   "draw.describe.write": "Scrivi",
   "draw.describe.skip": "Salta",
   "draw.describe.skip.label": "Salta questa immagine: resta senza descrizione",
+  "draw.describe.lost": "La descrizione «{text}» non è stata scritta: il disegno adesso non si può modificare.",
   "draw.describe.empty": "Scrivi prima che cosa mostra l’immagine, oppure scegli «Decorativa» o «Salta».",
   "draw.surface.hint": "Le frecce muovono il cursore o la selezione; Spazio preme e rilascia; Tab passa all’oggetto dopo; Invio apre le proprietà; ? elenca i tasti.",
   // Col motore del Completo i tasti sono quelli di VectorCraft: Tab nasconde i pannelli.
@@ -329,6 +330,7 @@ export const DESCRIBE_EN: Record<keyof typeof DESCRIBE_IT, string> = {
   "draw.describe.write": "Write",
   "draw.describe.skip": "Skip",
   "draw.describe.skip.label": "Skip this image: it stays without a description",
+  "draw.describe.lost": "The description “{text}” was not written: the drawing can’t be edited now.",
   "draw.describe.empty": "First write what the image shows, or choose “Decorative” or “Skip”.",
   "draw.surface.hint": "Arrow keys move the cursor or the selection; Space presses and releases; Tab goes to the next object; Enter opens properties; ? lists the keys.",
   "draw.surface.hint.completo": "Letters choose the tools; arrow keys move the selection; Tab hides and shows the bar and panels, Shift+Tab only the panels; End then Tab leaves the canvas.",

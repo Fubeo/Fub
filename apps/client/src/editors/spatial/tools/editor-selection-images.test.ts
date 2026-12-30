@@ -830,6 +830,62 @@ describe("le immagini incollate", () => {
       expect(bar().hidden).toBe(true);
     });
 
+    it("le parole non ancora scritte non si perdono in silenzio: chi le toglie lo dice", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      input().value = "Il molo";
+      banco.editor.undo();
+      expect(bar().hidden).toBe(true);
+      await settle();
+      expect(spoken()).toContain("Annullato: Immagine. La descrizione «Il molo» non è stata data");
+      paste([file(PNG)]);
+      await settle();
+      input().value = "Le barche";
+      banco.editor.setReadOnly(true);
+      expect(bar().hidden).toBe(true);
+      await settle();
+      expect(spoken()).toContain("La descrizione «Le barche» non è stata scritta");
+    });
+
+    it("il disegno riletto dal disco tiene la barra e le parole, se l'immagine c'è ancora", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      input().value = "Il molo";
+      banco.editor.load(SceneEngine.open(banco.editor.engine.text));
+      expect(bar().hidden).toBe(false);
+      expect(input().value).toBe("Il molo");
+      banco.editor.load(SceneEngine.open(SOURCE));
+      expect(bar().hidden).toBe(true);
+      await settle();
+      expect(spoken()).toContain("La descrizione «Il molo» non è stata data");
+    });
+
+    it("un'altra immagine entra mentre si descrive la prima: le parole restano, e la nuova aspetta il suo turno", async () => {
+      mount(SOURCE, { imageCodec: codec(100, 50) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      const [first] = ids();
+      input().value = "Il molo";
+      surface().focus();
+      paste([file(PNG, "due.png")]);
+      await settle();
+      const second = ids().find((id) => id !== first)!;
+      expect(label()).toBe("Descrivi l’immagine 1 delle 2 appena aggiunte");
+      expect(input().value).toBe("Il molo");
+      expect(banco.editor.selection).toEqual([first]);
+      key("Enter", {}, input());
+      expect(banco.editor.engine.text).toContain("<title>Il molo</title>");
+      expect(spoken()).toBe("Descrizione scritta: «Il molo».");
+      expect(label()).toBe("Descrivi l’immagine 2 delle 2 appena aggiunte");
+      expect(input().value).toBe("");
+      expect(banco.editor.selection).toEqual([second]);
+    });
+
     it("nel Semplice non c'è: l'immagine entra e il fuoco resta sul foglio", async () => {
       mount(SOURCE, { workspace: "simple", imageCodec: codec(100, 50) });
       size(1000, 500);
