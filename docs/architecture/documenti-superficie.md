@@ -71,9 +71,12 @@ montano (`paneOnly`).
   cambia. Cursore, selezione, ricerca e clic vengono dal motore e delle
   fasce non sanno niente; chi legge la pagina intera (accessibilità, gomma,
   lazo) la chiede per una volta, senza farla seguire.
-- **La densità dei tasselli** (`paint/tiles.ts`): oltre `DX_MAXPX` pixel
-  dipende dalle misure della pagina, quindi un Invio in Scrittura la cambia
-  per tutta la pagina. Ogni tassello sta sempre dove lo mette la densità con
+- **La densità dei tasselli** (`paint/tiles.ts`): quella dello schermo, fino a
+  `DX_MAXPX` pixel per pagina; oltre, a uno zoom altissimo, la pagina resta
+  più morbida. Di una pagina più alta di un A4 della sua larghezza conta solo
+  quell'altezza: la pagina sola di Scrittura è nitida come le altre, per lungo
+  che sia il documento. Sotto quell'altezza, oltre il tetto, un Invio cambia
+  la densità di tutta la pagina. Ogni tassello sta sempre dove lo mette la densità con
   cui è dipinto: se cambia, quelli in vista si ridipingono e si spostano
   insieme, gli altri si buttano.
 - **La banda di stato**: la pagina letta (quella a due quinti dell'altezza) e
