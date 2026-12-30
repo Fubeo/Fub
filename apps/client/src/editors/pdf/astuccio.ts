@@ -5,7 +5,7 @@ import type { Lifetime } from "../../ui/lifetime";
 import type { PdfNoteColorIt } from "./annotations";
 import {
   loadPdfHand,
-  notifyHandChange,
+  chooseHand,
   onHandChange,
   PDF_HAND,
   setHandSide,
@@ -119,25 +119,15 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     },
     onTool: (tool) => setHandTool(tool),
     onSide: (side) => setHandSide(side),
-    onPenKind: (pen) => {
-      PDF_HAND.penKind = pen;
-      notifyHandChange();
-    },
+    onPenKind: (pen) => chooseHand({ penKind: pen }),
     onColor: (color) => {
       const g = toolStyleGroup(PDF_HAND.tool);
-      if (g === "pen") PDF_HAND.style.pen.c = color;
-      else if (g === "hi") PDF_HAND.style.hi.c = color;
-      else if (g === "shape") PDF_HAND.style.shape.c = color;
-      else if (g === "note") PDF_HAND.style.note.c = color as PdfNoteColorIt;
-      else if (g === "cover") PDF_HAND.style.cover.c = color;
-      notifyHandChange();
+      if (g === "note") chooseHand({ style: { note: { c: color as PdfNoteColorIt } } });
+      else if (g !== null) chooseHand({ style: { [g]: { c: color } } });
     },
     onWidth: (width) => {
       const g = toolStyleGroup(PDF_HAND.tool);
-      if (g === "pen") PDF_HAND.style.pen.s = width;
-      else if (g === "hi") PDF_HAND.style.hi.s = width;
-      else if (g === "shape") PDF_HAND.style.shape.s = width;
-      notifyHandChange();
+      if (g === "pen" || g === "hi" || g === "shape") chooseHand({ style: { [g]: { s: width } } });
     },
     onUndo: () => {
       void stepHistory(state, "undo");

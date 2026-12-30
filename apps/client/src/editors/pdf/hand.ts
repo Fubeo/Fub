@@ -77,6 +77,14 @@ const isSize = (value: unknown): value is number =>
 const listeners = new Set<() => void>();
 /// Il vault di cui si è letta la mano; `null` prima della prima lettura.
 let loaded: string | null = null;
+/// I valori scelti mentre la mano salvata è in arrivo («tool», «pen.c»…);
+/// `null` quando nessuna lettura è in volo.
+let chosen: Set<string> | null = null;
+
+/// Ciò che una scelta cambia nella mano.
+export type PdfHandChoice = Partial<Omit<PdfHandState, "style">> & {
+  readonly style?: { readonly [G in PdfStyleGroup]?: Partial<PdfHandState["style"][G]> };
+};
 
 export function toolStyleGroup(tool: PdfToolId): PdfStyleGroup | null {
   if (tool === "pen" || tool === "hi" || tool === "note" || tool === "cover") return tool;
@@ -84,7 +92,21 @@ export function toolStyleGroup(tool: PdfToolId): PdfStyleGroup | null {
   return null;
 }
 
-export function notifyHandChange(): void {
+/// Mette `choice` nella mano, la salva e lo dice. È la sola strada per
+/// cambiarla: una scelta uguale a quella che c'è conta lo stesso, contro una
+/// mano salvata che arriva dopo.
+export function chooseHand(choice: PdfHandChoice): void {
+  const { style, ...rest } = choice;
+  Object.assign(PDF_HAND, rest);
+  for (const key of Object.keys(rest)) chosen?.add(key);
+  for (const [group, values] of Object.entries(style ?? {})) {
+    Object.assign(PDF_HAND.style[group as PdfStyleGroup], values);
+    for (const key of Object.keys(values)) chosen?.add(`${group}.${key}`);
+  }
+  notifyHandChange();
+}
+
+function notifyHandChange(): void {
   void viewStateHere().write(PDF_HAND_KEY, JSON.stringify(PDF_HAND)).catch(() => {});
   for (const listener of [...listeners]) listener();
 }
@@ -98,25 +120,24 @@ export function onHandChange(listener: () => void): Teardown {
 
 export function setHandTool(tool: PdfToolId): void {
   if (!VALID_TOOLS.has(tool)) return;
-  if (tool === "hand" || tool === "zoom") PDF_HAND.nav = tool;
-  if (tool === "rect" || tool === "ellipse" || tool === "line" || tool === "arrow") PDF_HAND.shape = tool;
-  PDF_HAND.tool = tool;
-  notifyHandChange();
+  if (tool === "hand" || tool === "zoom") chooseHand({ tool, nav: tool });
+  else if (tool === "rect" || tool === "ellipse" || tool === "line" || tool === "arrow") chooseHand({ tool, shape: tool });
+  else chooseHand({ tool });
 }
 
 export function setHandSide(side: PdfDockSide): void {
-  if (!VALID_SIDES.has(side) || PDF_HAND.side === side) return;
-  PDF_HAND.side = side;
-  notifyHandChange();
+  if (!VALID_SIDES.has(side) || (PDF_HAND.side === side && chosen === null)) return;
+  chooseHand({ side });
 }
 
-/// Rilegge la mano salvata. Ogni valore si controlla da solo, e uno cambiato
+/// Rilegge la mano salvata. Ogni valore si controlla da solo, e uno scelto
 /// mentre la lettura era in volo resta quello di chi l'ha scelto.
 export async function loadPdfHand(): Promise<void> {
   const vault = openVaultRoot() ?? "";
   if (loaded === vault) return;
   loaded = vault;
-  const before = structuredClone(PDF_HAND);
+  const mine = new Set<string>();
+  chosen = mine;
   try {
     const raw = await viewStateHere().read<unknown>(PDF_HAND_KEY);
     if (loaded !== vault) return;
@@ -124,27 +145,28 @@ export async function loadPdfHand(): Promise<void> {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return;
     const saved = parsed as Record<keyof PdfHandState, unknown>;
-    const chosen = JSON.stringify(before) !== JSON.stringify(PDF_HAND);
-    const take = <T extends object, K extends keyof T>(now: T, was: T, from: unknown, key: K, ok: (value: unknown) => boolean): void => {
+    const take = <T extends object, K extends keyof T & string>(now: T, from: unknown, key: K, ok: (value: unknown) => boolean, group = ""): void => {
       const value = (from as Partial<Record<K, unknown>> | null | undefined)?.[key];
-      if (now[key] === was[key] && ok(value)) now[key] = value as T[K];
+      if (!mine.has(group + key) && ok(value)) now[key] = value as T[K];
     };
-    take(PDF_HAND, before, saved, "tool", (v) => VALID_TOOLS.has(v as string));
-    take(PDF_HAND, before, saved, "nav", (v) => v === "hand" || v === "zoom");
-    take(PDF_HAND, before, saved, "shape", (v) => v === "rect" || v === "ellipse" || v === "line" || v === "arrow");
-    take(PDF_HAND, before, saved, "side", (v) => VALID_SIDES.has(v as string));
-    take(PDF_HAND, before, saved, "penKind", (v) => typeof v === "string" && isPenId(v) && PENS[v].tool === "pen");
+    take(PDF_HAND, saved, "tool", (v) => VALID_TOOLS.has(v as string));
+    take(PDF_HAND, saved, "nav", (v) => v === "hand" || v === "zoom");
+    take(PDF_HAND, saved, "shape", (v) => v === "rect" || v === "ellipse" || v === "line" || v === "arrow");
+    take(PDF_HAND, saved, "side", (v) => VALID_SIDES.has(v as string));
+    take(PDF_HAND, saved, "penKind", (v) => typeof v === "string" && isPenId(v) && PENS[v].tool === "pen");
     const style = saved.style as Partial<Record<PdfStyleGroup, unknown>> | null | undefined;
     for (const g of ["pen", "hi", "shape"] as const) {
-      take(PDF_HAND.style[g], before.style[g], style?.[g], "c", isColor);
-      take(PDF_HAND.style[g], before.style[g], style?.[g], "s", isSize);
+      take(PDF_HAND.style[g], style?.[g], "c", isColor, `${g}.`);
+      take(PDF_HAND.style[g], style?.[g], "s", isSize, `${g}.`);
     }
-    take(PDF_HAND.style.note, before.style.note, style?.note, "c", (v) => VALID_NOTES.has(v as string));
-    take(PDF_HAND.style.cover, before.style.cover, style?.cover, "c", (v) => v === "carta" || isColor(v));
+    take(PDF_HAND.style.note, style?.note, "c", (v) => VALID_NOTES.has(v as string), "note.");
+    take(PDF_HAND.style.cover, style?.cover, "c", (v) => v === "carta" || isColor(v), "cover.");
     // La scelta arrivata prima ha salvato gli altri valori di serie: si riscrivono i suoi.
-    if (chosen) notifyHandChange();
+    if (mine.size > 0) notifyHandChange();
     else for (const listener of [...listeners]) listener();
   } catch {
     // Stato salvato illeggibile: restano i valori del prototipo
+  } finally {
+    if (chosen === mine) chosen = null;
   }
 }

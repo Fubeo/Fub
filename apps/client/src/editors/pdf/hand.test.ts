@@ -50,13 +50,31 @@ describe("editors/pdf/hand", () => {
   it("una scelta fatta prima della risposta resta, e non cancella le altre salvate", async () => {
     let reply!: (value: unknown) => void;
     answer = new Promise((resolve) => (reply = resolve));
-    const { loadPdfHand, notifyHandChange, PDF_HAND } = await import("./hand");
+    const { chooseHand, loadPdfHand, PDF_HAND } = await import("./hand");
     const loading = loadPdfHand();
-    PDF_HAND.style.pen.c = "#e07a12";
-    notifyHandChange();
+    chooseHand({ style: { pen: { c: "#e07a12" } } });
     reply(JSON.stringify(SAVED));
     await loading;
     const merged = { ...SAVED, style: { ...SAVED.style, pen: { c: "#e07a12", s: 2.75 } } };
+    expect(PDF_HAND).toEqual(merged);
+    expect(JSON.parse(written[written.length - 1]!)).toEqual(merged);
+  });
+
+  it("riscegliere il valore di serie prima della risposta conta come una scelta", async () => {
+    let reply!: (value: unknown) => void;
+    answer = new Promise((resolve) => (reply = resolve));
+    const { chooseHand, loadPdfHand, PDF_HAND, setHandSide, setHandTool } = await import("./hand");
+    const start = structuredClone(PDF_HAND);
+    const loading = loadPdfHand();
+    setHandTool(start.tool);
+    setHandSide(start.side);
+    chooseHand({ style: { hi: { c: start.style.hi.c } } });
+    reply(JSON.stringify(SAVED));
+    await loading;
+    const merged = {
+      ...SAVED, tool: start.tool, side: start.side,
+      style: { ...SAVED.style, hi: { c: start.style.hi.c, s: 20 } },
+    };
     expect(PDF_HAND).toEqual(merged);
     expect(JSON.parse(written[written.length - 1]!)).toEqual(merged);
   });
