@@ -44,7 +44,8 @@ menu ha i comandi su quello corrente:
   voce spenta dice perché;
 - **Individua oggetto** apre l'albero sulla riga dell'ultimo oggetto scelto,
   aprendo il livello e i gruppi che lo contengono, anche se erano stati chiusi
-  a mano; non cambia il disegno. Senza niente di scelto è spenta.
+  a mano, e svuotando un filtro che la nasconde; non cambia il disegno. Senza
+  niente di scelto è spenta.
 
 Penna, evidenziatore, forme, testi e immagini, incollate o dal vault, vanno nel
 livello corrente. Lo stesso vale, nel Completo, per ciò che si incolla, un
