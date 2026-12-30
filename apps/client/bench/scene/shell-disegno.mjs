@@ -3,6 +3,7 @@
 import {
   clicSullEllisse,
   clicSullEllisseSemplice,
+  editExcalidraw,
   focusWorkspaceButton,
   importBrokenKeySet,
   livelliCambiati,
@@ -21,6 +22,7 @@ import {
   rigaSceltaInVista,
   openElaborazione,
   openEnginePrefs,
+  openExcalidraw,
   openFormeFinestra,
   openFormeTendina,
   openLivelli,
@@ -50,17 +52,6 @@ import {
   scriviColTesto,
 } from "./gesti-disegno.mjs";
 import { openBoard } from "./gesti-scrittura.mjs";
-
-/// Apre un `.excalidraw.md` del banco e aspetta il disegno: le forme della
-/// scena dentro la superficie, non solo la barra.
-async function openExcalidraw(page, path) {
-  await page.evaluate(async (doc) => {
-    const { openDocument } = await import("/src/state/document-controller.ts");
-    await openDocument(doc);
-  }, path);
-  await page.waitForFunction(() => (document.querySelector(".pane.focus .exv-svg")?.querySelectorAll("path, rect, ellipse, text").length ?? 0) > 3);
-  await page.locator(".pane.focus .exv").focus();
-}
 
 /// La scheda della nota nella lavagna mostra il suo testo, e non «Apro…»: il
 /// testo arriva dopo i nodi, e il fuoco su una scheda non lo aspetta (#614).
@@ -456,10 +447,6 @@ export const S_DISEGNO = [
     id: "excalidraw-modifica",
     title: "Lo stesso disegno di Excalidraw in Modifica, con l'astuccio",
     query: "excalidraw=1",
-    prepare: async (page) => {
-      await openExcalidraw(page, "Disegni/Mappa.excalidraw.md");
-      await page.keyboard.press("Control+e");
-      await page.waitForSelector('.pane.focus .exv[data-mode="draw"]');
-    },
+    prepare: (page) => editExcalidraw(page, "Disegni/Mappa.excalidraw.md"),
   },
 ];

@@ -1098,3 +1098,21 @@ export async function openDrawingWindow(page, stato) {
   }
   await page.evaluate(() => document.fonts.ready);
 }
+
+/// Apre un `.excalidraw.md` del banco e aspetta il disegno: le forme della
+/// scena dentro la superficie, non solo la barra.
+export async function openExcalidraw(page, path) {
+  await page.evaluate(async (doc) => {
+    const { openDocument } = await import("/src/state/document-controller.ts");
+    await openDocument(doc);
+  }, path);
+  await page.waitForFunction(() => (document.querySelector(".pane.focus .exv-svg")?.querySelectorAll("path, rect, ellipse, text").length ?? 0) > 3);
+  await page.locator(".pane.focus .exv").focus();
+}
+
+/// Lo stesso, in Modifica.
+export async function editExcalidraw(page, path) {
+  await openExcalidraw(page, path);
+  await page.keyboard.press("Control+e");
+  await page.waitForSelector('.pane.focus .exv[data-mode="draw"]');
+}
