@@ -189,7 +189,9 @@ impl CaseKept {
     }
 
     fn writable(&self, path: &Utf8Path) -> std::io::Result<Utf8PathBuf> {
-        if self.1.load(Ordering::SeqCst) && path.as_str().contains(".fub/drafts") {
+        // Per componenti: su Windows il separatore è un altro.
+        let draft = path.components().any(|part| part.as_str() == "drafts");
+        if self.1.load(Ordering::SeqCst) && draft {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }
         Ok(self.real(path))
