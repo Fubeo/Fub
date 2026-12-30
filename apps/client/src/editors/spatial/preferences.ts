@@ -30,6 +30,7 @@
 
 import { errorText } from "../../host/errors";
 import { api } from "../../host/ipc";
+import { viewStateHere } from "../../state/here";
 import { settings } from "../../host/query";
 import { t } from "../../i18n/strings";
 import { onEvent } from "../../state/kernel";
@@ -419,10 +420,11 @@ function gridOf(value: unknown): Grid | null {
 /// si legge come griglia. Legge dopo le scritture in corso, e se la lettura
 /// non riesce resta quella di prima.
 export async function readGrid(): Promise<Grid> {
+  const here = viewStateHere();
   await saving;
   const ticket = saves;
   try {
-    const read = gridOf(await api.viewState<unknown>(GRID_KEY)) ?? DEFAULT_GRID;
+    const read = gridOf(await here.read<unknown>(GRID_KEY)) ?? DEFAULT_GRID;
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === saves) lastGrid = read;
   } catch {
@@ -436,8 +438,9 @@ export async function readGrid(): Promise<Grid> {
 export function saveGrid(grid: Grid): void {
   lastGrid = grid;
   saves += 1;
+  const here = viewStateHere();
   saving = saving
-    .then(() => api.setViewState(GRID_KEY, grid))
+    .then(() => here.write(GRID_KEY, grid))
     .catch((error: unknown) => {
       notify(t("vector.grid.save_failed", { reason: errorText(error) }), "guasto");
     });
@@ -451,10 +454,11 @@ export function currentPreciseCursors(): boolean {
 /// Legge la scelta dei cursori di precisione: spenta se non c'è, o se il valore non è vero o falso. Legge dopo
 /// le scritture in corso, e se la lettura non riesce resta quella di prima.
 export async function readPreciseCursors(): Promise<boolean> {
+  const here = viewStateHere();
   await preciseCursorsSaving;
   const ticket = preciseCursorsSaves;
   try {
-    const read = (await api.viewState<unknown>(PRECISE_CURSORS_KEY)) === true;
+    const read = (await here.read<unknown>(PRECISE_CURSORS_KEY)) === true;
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === preciseCursorsSaves) lastPreciseCursors = read;
   } catch {
@@ -467,8 +471,9 @@ export async function readPreciseCursors(): Promise<boolean> {
 /// di prima, e lo si dice. Le scritture vanno in fila.
 export function savePreciseCursors(on: boolean): Promise<boolean> {
   preciseCursorsSaves += 1;
+  const here = viewStateHere();
   const done = preciseCursorsSaving
-    .then(() => api.setViewState(PRECISE_CURSORS_KEY, on))
+    .then(() => here.write(PRECISE_CURSORS_KEY, on))
     .then(
       () => {
         lastPreciseCursors = on;
@@ -491,10 +496,11 @@ export function currentBarra(): BarraDisegno {
 /// Legge la scelta della barra: la barra fluttuante se non c'è o se il valore non è `"colonna"`. Legge dopo le
 /// scritture in corso, e se la lettura non riesce resta quella di prima.
 export async function readBarra(): Promise<BarraDisegno> {
+  const here = viewStateHere();
   await barraSaving;
   const ticket = barraSaves;
   try {
-    const read: BarraDisegno = (await api.viewState<unknown>(BARRA_KEY)) === "colonna" ? "colonna" : "fluttuante";
+    const read: BarraDisegno = (await here.read<unknown>(BARRA_KEY)) === "colonna" ? "colonna" : "fluttuante";
     if (ticket === barraSaves) lastBarra = read;
   } catch {
     // Lo stato di vista che non si legge lascia l'ultima scelta.
@@ -506,8 +512,9 @@ export async function readBarra(): Promise<BarraDisegno> {
 /// scelta di prima, e lo si dice. Le scritture vanno in fila.
 export function saveBarra(barra: BarraDisegno): Promise<boolean> {
   barraSaves += 1;
+  const here = viewStateHere();
   const done = barraSaving
-    .then(() => api.setViewState(BARRA_KEY, barra))
+    .then(() => here.write(BARRA_KEY, barra))
     .then(
       () => {
         lastBarra = barra;
@@ -547,10 +554,11 @@ export function currentRecentColors(): readonly string[] {
 /// le scritture in corso, e se la lettura non riesce restano quelli di
 /// prima.
 export async function readRecentColors(): Promise<readonly string[]> {
+  const here = viewStateHere();
   await coloring;
   const ticket = colorSaves;
   try {
-    const read = recentColorsOf(await api.viewState<unknown>(COLORS_KEY));
+    const read = recentColorsOf(await here.read<unknown>(COLORS_KEY));
     // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
     if (ticket === colorSaves) lastColors = read;
   } catch {
@@ -565,7 +573,8 @@ export async function readRecentColors(): Promise<readonly string[]> {
 export function saveRecentColors(colors: readonly string[]): void {
   lastColors = colors;
   colorSaves += 1;
-  coloring = coloring.then(() => api.setViewState(COLORS_KEY, { colors })).catch(() => undefined);
+  const here = viewStateHere();
+  coloring = coloring.then(() => here.write(COLORS_KEY, { colors })).catch(() => undefined);
 }
 
 /// Un disegno ricordato da «Esporta»: il suo `DocId` e le sue scelte.
@@ -596,9 +605,10 @@ function exportEntriesOf(value: unknown): ExportEntry[] {
 /// sono, o se lo stato di vista non si legge. Legge dopo le scritture in
 /// corso.
 export async function readExportMemory(doc: string): Promise<ExportMemory | null> {
+  const here = viewStateHere();
   await exporting;
   try {
-    return exportEntriesOf(await api.viewState<unknown>(EXPORT_KEY)).find((entry) => entry.doc === doc)?.memory ?? null;
+    return exportEntriesOf(await here.read<unknown>(EXPORT_KEY)).find((entry) => entry.doc === doc)?.memory ?? null;
   } catch {
     return null;
   }
@@ -610,10 +620,11 @@ export async function readExportMemory(doc: string): Promise<ExportMemory | null
 /// scelte sono una comodità. Se le altre non si leggono non si scrive: si
 /// perderebbero.
 export function saveExportMemory(doc: string, memory: ExportMemory): Promise<void> {
+  const here = viewStateHere();
   exporting = exporting
     .then(async () => {
-      const others = exportEntriesOf(await api.viewState<unknown>(EXPORT_KEY)).filter((entry) => entry.doc !== doc);
-      await api.setViewState(EXPORT_KEY, { drawings: [{ doc, memory }, ...others].slice(0, EXPORT_MEMORIES) });
+      const others = exportEntriesOf(await here.read<unknown>(EXPORT_KEY)).filter((entry) => entry.doc !== doc);
+      await here.write(EXPORT_KEY, { drawings: [{ doc, memory }, ...others].slice(0, EXPORT_MEMORIES) });
     })
     .catch(() => undefined);
   return exporting;
@@ -640,6 +651,7 @@ export function suggestedOf(value: unknown): readonly string[] {
 /// lettura riuscita dà `null`: senza memoria un suggerimento tornerebbe in
 /// ogni disegno.
 async function readSuggested(): Promise<Suggested | null> {
+  const here = viewStateHere();
   await suggesting;
   const ticket = suggestedSaves;
   let on = lastSuggested?.on ?? true;
@@ -651,7 +663,7 @@ async function readSuggested(): Promise<Suggested | null> {
   }
   let seen: readonly string[] | null = lastSuggested?.seen ?? null;
   try {
-    const read = suggestedOf(await api.viewState<unknown>(SUGGESTED_KEY));
+    const read = suggestedOf(await here.read<unknown>(SUGGESTED_KEY));
     // Uno visto mentre si leggeva è più recente di ciò che si è letto.
     seen = ticket === suggestedSaves ? read : (lastSuggested?.seen ?? read);
   } catch {
@@ -693,7 +705,8 @@ export function saveSuggested(seen: readonly string[]): void {
   const suggested: Suggested = { on: lastSuggested?.on ?? true, seen };
   lastSuggested = suggested;
   suggestedSaves += 1;
-  suggesting = suggesting.then(() => api.setViewState(SUGGESTED_KEY, { seen })).catch(() => undefined);
+  const here = viewStateHere();
+  suggesting = suggesting.then(() => here.write(SUGGESTED_KEY, { seen })).catch(() => undefined);
   for (const watcher of [...suggestedWatchers]) watcher(suggested);
 }
 

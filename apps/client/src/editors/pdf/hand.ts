@@ -1,6 +1,7 @@
 // La «mano» condivisa dell'astuccio PDF: una sola per tutti i fogli aperti (T19).
 // Portata da `PDF_HAND` di `PLAN-ui/src/pdf-tools.js` (riga 16), persistita in `pdf.hand`.
-import { api } from "../../host/ipc";
+import { viewStateHere } from "../../state/here";
+import { openVaultRoot } from "../../state/store";
 import { isPenId, MAX_PEN_SIZE, MIN_PEN_SIZE, PENS, type PenId } from "../../ink/pens";
 import type { Teardown } from "../../ui/lifetime";
 import type { PdfNoteColorIt } from "./annotations";
@@ -74,7 +75,8 @@ const isSize = (value: unknown): value is number =>
   typeof value === "number" && value >= MIN_PEN_SIZE && value <= MAX_PEN_SIZE;
 
 const listeners = new Set<() => void>();
-let loaded = false;
+/// Il vault di cui si è letta la mano; `null` prima della prima lettura.
+let loaded: string | null = null;
 
 export function toolStyleGroup(tool: PdfToolId): PdfStyleGroup | null {
   if (tool === "pen" || tool === "hi" || tool === "note" || tool === "cover") return tool;
@@ -83,7 +85,7 @@ export function toolStyleGroup(tool: PdfToolId): PdfStyleGroup | null {
 }
 
 export function notifyHandChange(): void {
-  void api.setViewState(PDF_HAND_KEY, JSON.stringify(PDF_HAND)).catch(() => {});
+  void viewStateHere().write(PDF_HAND_KEY, JSON.stringify(PDF_HAND)).catch(() => {});
   for (const listener of [...listeners]) listener();
 }
 
@@ -111,11 +113,13 @@ export function setHandSide(side: PdfDockSide): void {
 /// Rilegge la mano salvata. Ogni valore si controlla da solo, e uno cambiato
 /// mentre la lettura era in volo resta quello di chi l'ha scelto.
 export async function loadPdfHand(): Promise<void> {
-  if (loaded) return;
-  loaded = true;
+  const vault = openVaultRoot() ?? "";
+  if (loaded === vault) return;
+  loaded = vault;
   const before = structuredClone(PDF_HAND);
   try {
-    const raw = await api.viewState<unknown>(PDF_HAND_KEY);
+    const raw = await viewStateHere().read<unknown>(PDF_HAND_KEY);
+    if (loaded !== vault) return;
     if (typeof raw !== "string") return;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return;
