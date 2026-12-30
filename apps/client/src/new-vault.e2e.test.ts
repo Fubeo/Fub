@@ -319,7 +319,7 @@ describe("il benvenuto quando qualcosa va storto", () => {
     const fake = createFakeHost({
       file: {},
       initialVault: null,
-      knownVaults: ["Uno", "Due"].map((name) => ({ root: `/${name.toLowerCase()}`, name, icon: null, favorite: false, last_opened: 0, keys_seen: {} })),
+      knownVaults: ["Uno", "Due"].map((name) => ({ root: `/${name.toLowerCase()}`, name, icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} })),
     });
     await start(fake);
     await waitFor("i recenti si vedono", () => document.querySelectorAll("#onboarding-recent .link-button").length === 2);
