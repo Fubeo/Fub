@@ -9,7 +9,6 @@ import { createColorPicker, type ColorChoice } from "../../../../../kit/color/pi
 import { createSegm } from "../../../../../kit/segm";
 import { animate } from "../../../../../moto";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { strumentoConRiempimento } from "../../../motore/stile-forme";
 import { currentColorSheet, saveColorSheet } from "../../../preferences";
 import { toScene } from "../../../view";
 import { t } from "../../../strings";
@@ -20,6 +19,7 @@ import { addSwatchOps, documentSwatches, paperColor } from "../../swatches";
 import { coloriUsatiNelDisegno } from "../colori-usati";
 import type { EditorContext } from "../context";
 import type { Riempimento } from "../types";
+import { bersaglioColore, colora, coloreDi, conRiempimento, scambiaColori } from "./colore-bersaglio";
 import { apriContagocce } from "./colore-contagocce";
 import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
 
@@ -172,19 +172,13 @@ export function apriColoreDelDisegno(
   const life = ctx.life.child();
   const doc = ctx.root.ownerDocument;
   const full = ctx.workspace === "full";
-  // Lo strumento del motore, se in mano, conta più di quello di Fub.
-  const conRiempimento = (): boolean => strumentoConRiempimento(ctx.tool, ctx.motoreTool);
-  let target: "fill" | "stroke" = full && conRiempimento() ? "fill" : "stroke";
+  let target = bersaglioColore(ctx);
   let paintKind: "solid" | "linear" | "radial" = "solid";
 
   const hostWrap = doc.createElement("div");
   hostWrap.className = "draw-colore-corpo";
 
-  const effectiveColor = (): string => {
-    if (!full) return ctx.style().color;
-    if (target === "fill") return ctx.shapeFill === "vuoto" ? "none" : (ctx.fillColor ?? ctx.style().color);
-    return ctx.strokeNone ? "none" : ctx.style().color;
-  };
+  const effectiveColor = (): string => coloreDi(ctx, target);
 
   // Il colore di prima di un trascinamento: a gesto finito va fra i recenti
   // con quello scelto, e quelli di passaggio no.
@@ -198,28 +192,7 @@ export function apriColoreDelDisegno(
       primaDelTrascino = null;
       if (next !== "none") ctx.rememberColors(...usati);
     }
-    if (!full) {
-      if (next === "none") return;
-      ctx.setColor(next, true);
-      return;
-    }
-    if (target === "fill") {
-      if (next === "none") {
-        ctx.shapeFill = "vuoto";
-      } else {
-        ctx.fillColor = next;
-        if (ctx.shapeFill === "vuoto") ctx.shapeFill = "pieno";
-      }
-      ctx.syncShapeFill?.();
-    } else {
-      if (next === "none") {
-        ctx.strokeNone = true;
-      } else {
-        ctx.strokeNone = false;
-        ctx.setColor(next, true);
-      }
-    }
-    ctx.syncPenOptions();
+    colora(ctx, target, next);
   };
 
   /// Il contrasto si misura con la carta che sta al centro della vista.
@@ -235,7 +208,7 @@ export function apriColoreDelDisegno(
   let fuoriSchermo = false;
   const rebuild = () => {
     // Lo strumento può essere cambiato con la scheda aperta.
-    if (!conRiempimento()) target = "stroke";
+    target = bersaglioColore(ctx);
     const glide = hostWrap.isConnected ? glideFrom(hostWrap) : null;
     const fuoco = segnaFuoco(hostWrap);
     const keep = hostWrap.parentElement?.scrollTop ?? 0;
@@ -310,40 +283,23 @@ export function apriColoreDelDisegno(
         ? {
             label: t("draw.cornice.color.what"),
             active: target,
-            fillColor: ctx.shapeFill === "vuoto" ? "none" : (ctx.fillColor ?? ctx.style().color),
-            strokeColor: ctx.strokeNone ? "none" : ctx.style().color,
+            fillColor: coloreDi(ctx, "fill"),
+            strokeColor: coloreDi(ctx, "stroke"),
             fillLabel: t("draw.cornice.color.fill"),
             strokeLabel: t("draw.cornice.color.stroke"),
-            fillDisabled: !conRiempimento(),
+            fillDisabled: !conRiempimento(ctx),
             fillDisabledReason: t("draw.cornice.color.no_fill"),
             swapLabel: t("draw.cornice.color.swap"),
-            tastoAlterna: conRiempimento() ? t("draw.cornice.color.key_toggle") : undefined,
+            tastoAlterna: conRiempimento(ctx) ? t("draw.cornice.color.key_toggle") : undefined,
             tastoScambia: t("draw.cornice.color.key_swap"),
             onTarget: (next) => {
               if (next !== target) pulsaRiempimentoContorno(ctx.host, next, life);
+              ctx.paintTarget = next;
               target = next;
               rebuild();
             },
             onSwap: () => {
-              const prevFill = ctx.shapeFill === "vuoto" ? "none" : (ctx.fillColor ?? ctx.style().color);
-              const prevStroke = ctx.strokeNone ? "none" : ctx.style().color;
-              if (prevStroke === "none") {
-                ctx.shapeFill = "vuoto";
-              } else {
-                ctx.fillColor = prevStroke;
-                if (ctx.shapeFill === "vuoto") ctx.shapeFill = "pieno";
-              }
-              if (prevFill === "none") {
-                ctx.strokeNone = true;
-              } else {
-                ctx.strokeNone = false;
-                ctx.setColor(prevFill);
-              }
-              const oldFillOp = ctx.fillOpacity;
-              ctx.fillOpacity = ctx.strokeOpacity;
-              ctx.strokeOpacity = oldFillOp;
-              ctx.syncShapeFill?.();
-              ctx.syncPenOptions();
+              scambiaColori(ctx);
               pulsaRiempimentoContorno(ctx.host, "swap", life);
               rebuild();
             },
@@ -477,7 +433,7 @@ export function apriColoreDelDisegno(
 
     // Nel Semplice, mostra Riempimento Vuoto/Tinta/Pieno solo se NON aperto dalla fila opzioni (che lo ha già)
     const openedFromOptions = Boolean(anchor && anchor.closest(".draw-opzioni"));
-    if (!full && conRiempimento() && !openedFromOptions) {
+    if (!full && conRiempimento(ctx) && !openedFromOptions) {
       const fillRow = doc.createElement("div");
       fillRow.className = "draw-colore-fill-row";
       const lbl = doc.createElement("span");
@@ -546,7 +502,7 @@ export function apriColoreDelDisegno(
     if (el instanceof HTMLElement && el.closest("input, select, textarea")) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
-    if (key === "x" && full && conRiempimento()) {
+    if (key === "x" && full && conRiempimento(ctx)) {
       event.preventDefault();
       event.stopPropagation();
       const sel = event.shiftKey ? ".kit-color-swap" : `.kit-color-tab[data-target="${target === "fill" ? "stroke" : "fill"}"]`;

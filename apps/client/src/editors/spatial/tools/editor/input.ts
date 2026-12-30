@@ -14,14 +14,15 @@ import { holdsFilters, visibleBox } from "../effects";
 import { MIN_SIZE } from "../frame";
 import { lineBeyond } from "../grid";
 import { toolCommand } from "./chrome/commands";
-import { openRadial, type Radial, type RadialItem, type RadialOuterItem, type RadialPointer } from "../radial";
+import { openRadial, type Radial, type RadialItem, type RadialOuterItem, type RadialPointer, type RadialView } from "../radial";
+import { bersaglioColore, colora, coloreDi, conRiempimento, scambiaColori, type BersaglioColore } from "./chrome/colore-bersaglio";
 import { currentRadial, currentWidths, readRadial, readWidths, saveRadial } from "../../preferences";
 import { stepName } from "../history";
 import { placeInRadialSlot, syncRadialSlots, toggleRadialPin } from "./radiale-voci";
 import { formatWidthWithUnit } from "./spessore";
 import { nextTurn, normalTurn, panned, turnBy, turnTo, zoomAt } from "../../view";
 import type { Unit } from "../hit";
-import { isLight, PALETTE, swatchOf } from "../palette";
+import { customColor, isLight, PALETTE, swatchOf } from "../palette";
 import { toolKeyText, toolSpec, type ToolId } from "../registry";
 import { rovingToolbar } from "../../../../kit/toolbar-keys";
 import { DRAW_SCALE_LIMITS, ZOOM_SETTLE_MS } from "./constants";
@@ -80,7 +81,7 @@ export function installInput(ctx: EditorContext): void {
   const {
     life, has, measureText, style, history, header, surface, suggestions, titleInput, arrangeBar, editable, grownPage,
     newIds, announce, setCamera, snapStep, lengthSpoken, localPoint, viewCenter, announceTurn, selectedUnits, inOrder, showHandles, currentTitle,
-    syncControls, commit, undo, redo, moveSelection, setColor, pickTool, cancelGesture, pen
+    syncControls, commit, undo, redo, moveSelection, pickTool, cancelGesture, pen
   } = ctx;
   // --- Navigazione: tasto centrale, dita, rotella ------------------------------
 
@@ -201,6 +202,45 @@ export function installInput(ctx: EditorContext): void {
 
   const { toolIcon } = ctx;
 
+  /// Il nome di un colore del radiale: anche «Nessuno».
+  const radialColorName = (code: string): string => (code === "none" ? t("draw.cornice.radial.color_none") : colorName(code));
+
+  /// A che cosa va il colore, se lo strumento distingue riempimento e contorno.
+  const goesTo = (): string | null =>
+    conRiempimento(ctx) ? t(ctx.paintTarget === "fill" ? "draw.cornice.radial.to_fill" : "draw.cornice.radial.to_stroke") : null;
+  const colorDetail = (code: string): string => [code.toUpperCase(), goesTo() ?? ""].filter(Boolean).join(" · ");
+
+  /// Colora ciò che si sta colorando, come la scheda del colore: il colore
+  /// scelto e quello di prima restano fra i recenti.
+  const paint = (code: string): void => {
+    const target = bersaglioColore(ctx);
+    const before = coloreDi(ctx, target);
+    if (code !== "none") ctx.rememberColors(...[code, before].flatMap((each) => customColor(each) ?? []));
+    colora(ctx, target, code);
+    announce(t("draw.announce.color", { color: radialColorName(code) }));
+  };
+
+  const targetText = (target: BersaglioColore): string => t(target === "fill" ? "draw.cornice.radial.fs_fill" : "draw.cornice.radial.fs_stroke");
+  const switchTarget = (): void => {
+    ctx.paintTarget = ctx.paintTarget === "fill" ? "stroke" : "fill";
+    announce(targetText(ctx.paintTarget));
+  };
+
+  /// Un passo annullato (`-1`) o rifatto (`1`): che cosa, e quanti ne restano.
+  const stepDone = (dir: -1 | 1, step: string | undefined, before: number): readonly [string, string] | null => {
+    const { done } = ctx.history;
+    if (step === undefined || done === before) return null;
+    const left = dir < 0 ? done : ctx.history.steps().length - done;
+    const rest = left === 0 ? t(dir < 0 ? "draw.cornice.radial.was_first" : "draw.cornice.radial.was_last") : left === 1 ? t("draw.cornice.radial.left.one") : t("draw.cornice.radial.left.many", { count: left });
+    return [t(dir < 0 ? "draw.cornice.radial.undone" : "draw.cornice.radial.redone", { step }), rest];
+  };
+
+  /// Lo strumento in mano: quello del motore conta più di quello di Fub.
+  const toolInHand = (): { readonly icon: string; readonly name: string } => {
+    const engine = ctx.motoreTool === null ? null : (ctx.completo?.()?.strumentoMotore(ctx.motoreTool) ?? null);
+    return engine === null ? { icon: toolIcon(ctx.tool), name: t(ctx.toolLabel(ctx.tool)) } : { icon: engine.icona, name: engine.nome };
+  };
+
   /// Le otto voci, dall'alto in senso orario: in alto annulla e in basso
   /// ripete; a destra gli strumenti di prima, il più recente in orizzontale;
   /// a sinistra, allo stesso modo, i colori. Le caselle fissate (`draw.radial`)
@@ -209,8 +249,8 @@ export function installInput(ctx: EditorContext): void {
     // All'apertura lo strumento e il colore di adesso entrano nelle caselle
     // (`svrSync`): il meno usato che non è fissato lascia il posto.
     const usable = (id: string): id is ToolId => ctx.tools.some((spec) => spec.id === id);
-    const now = style().color;
-    const synced = syncRadialSlots(currentRadial(), ctx.workspace, usable(ctx.tool) ? ctx.tool : null, now === "none" ? null : now);
+    const now = coloreDi(ctx, bersaglioColore(ctx));
+    const synced = syncRadialSlots(currentRadial(), ctx.workspace, ctx.motoreTool === null && usable(ctx.tool) ? ctx.tool : null, now === "none" ? null : now);
     const radialPrefs = synced.changed ? saveRadial(synced.state) : synced.state;
     radialNote = synced.toolLeftOut ? t("draw.cornice.radial.all_pinned_tool") : synced.colorLeftOut ? t("draw.cornice.radial.all_pinned_color") : "";
     const wsPins = radialPrefs.pins[ctx.workspace];
@@ -232,6 +272,7 @@ export function installInput(ctx: EditorContext): void {
       const step = ctx.history.steps()[at];
       return step === undefined ? undefined : `«${stepName(step.label)}»`;
     };
+    const doneNow = ctx.history.done;
     const undoDetail = ctx.history.done > 0 ? stepAt(ctx.history.done - 1) : undefined;
     const redoDetail = stepAt(ctx.history.done);
     /// Una casella di strumento: vuota se lo spazio non ha quello strumento.
@@ -240,7 +281,7 @@ export function installInput(ctx: EditorContext): void {
       if (!usable(id)) return null;
       const item = fromCatalog(toolCommand(id));
       if (item === null) return null;
-      const on = id === ctx.tool;
+      const on = ctx.motoreTool === null && id === ctx.tool;
       return {
         ...item,
         slot,
@@ -264,23 +305,22 @@ export function installInput(ctx: EditorContext): void {
         slot,
         pinned: wsPins[slot] === true,
         active: code.toLowerCase() === now.toLowerCase(),
-        detail: code.toUpperCase(),
-        flash: [colorName(code), ""],
+        detail: colorDetail(code),
+        flash: [colorName(code), goesTo() ?? ""],
         run: () => {
           const next = placeInRadialSlot(currentRadial(), ctx.workspace, "c", code);
           if (next.placed) saveRadial(next.state);
-          setColor(code);
-          announce(t("draw.announce.color", { color: colorName(code) }));
+          paint(code);
         },
       };
     };
 
     return [
-      fromCatalog("draw.undo", { stay: true, why: t("draw.cornice.radial.undo_why"), ...(undoDetail === undefined ? {} : { detail: undoDetail }) }),
+      fromCatalog("draw.undo", { stay: true, why: t("draw.cornice.radial.undo_why"), done: () => stepDone(-1, undoDetail, doneNow), ...(undoDetail === undefined ? {} : { detail: undoDetail }) }),
       toolItem("t1"),
       toolItem("t0"),
       toolItem("t2"),
-      fromCatalog("draw.redo", { stay: true, why: t("draw.cornice.radial.redo_why"), ...(redoDetail === undefined ? {} : { detail: redoDetail }) }),
+      fromCatalog("draw.redo", { stay: true, why: t("draw.cornice.radial.redo_why"), done: () => stepDone(1, redoDetail, doneNow), ...(redoDetail === undefined ? {} : { detail: redoDetail }) }),
       colorItem("c2"),
       colorItem("c0"),
       colorItem("c1"),
@@ -291,7 +331,7 @@ export function installInput(ctx: EditorContext): void {
 
   const radialOuterArcs = (): { readonly leftArc: RadialOuterItem[]; readonly rightArc: RadialOuterItem[] } => {
     const full = ctx.workspace === "full";
-    const curColor = style().color.toLowerCase();
+    const curColor = coloreDi(ctx, bersaglioColore(ctx)).toLowerCase();
     const leftArc: RadialOuterItem[] = [
       {
         key: "more",
@@ -315,12 +355,10 @@ export function installInput(ctx: EditorContext): void {
         kind: "color",
         color: "none",
         label: t("draw.cornice.radial.color_none"),
-        active: ctx.strokeNone,
-        flash: [t("draw.cornice.radial.color_none"), ""],
-        run: () => {
-          ctx.strokeNone = true;
-          ctx.syncPenOptions();
-        },
+        detail: goesTo() ?? undefined,
+        active: curColor === "none",
+        flash: [t("draw.cornice.radial.color_none"), goesTo() ?? ""],
+        run: () => paint("none"),
       });
     }
     PALETTE.forEach((sw, i) => {
@@ -330,29 +368,23 @@ export function installInput(ctx: EditorContext): void {
         kind: "color",
         color: sw.color,
         label: nm,
-        detail: sw.color.toUpperCase(),
+        detail: colorDetail(sw.color),
         active: sw.color.toLowerCase() === curColor,
-        flash: [nm, ""],
-        run: () => {
-          setColor(sw.color);
-          announce(t("draw.announce.color", { color: nm }));
-        },
+        flash: [nm, goesTo() ?? ""],
+        run: () => paint(sw.color),
       });
     });
-    if (full) {
+    if (conRiempimento(ctx)) {
       leftArc.push({
         key: "fs",
         kind: "fs",
         stay: true,
         label: t("draw.cornice.radial.fs_toggle"),
-        detail: t(ctx.fillColor !== null ? "draw.cornice.radial.fs_fill" : "draw.cornice.radial.fs_stroke"),
-        fillColor: ctx.fillColor ?? style().color,
-        strokeColor: ctx.strokeNone ? "none" : style().color,
-        run: () => {
-          const prevFill = ctx.fillColor ?? style().color;
-          ctx.fillColor = ctx.fillColor === null ? style().color : null;
-          if (prevFill) ctx.syncPenOptions();
-        },
+        detail: targetText(ctx.paintTarget),
+        target: ctx.paintTarget,
+        fillColor: coloreDi(ctx, "fill"),
+        strokeColor: coloreDi(ctx, "stroke"),
+        run: switchTarget,
       });
     }
 
@@ -379,24 +411,42 @@ export function installInput(ctx: EditorContext): void {
     return { leftArc, rightArc };
   };
 
+  /// Tutto ciò che il menu mostra, riletto anche a menu aperto.
+  const radialView = (): RadialView => {
+    const voices = radialItems();
+    const hand = toolInHand();
+    const color = coloreDi(ctx, bersaglioColore(ctx));
+    return {
+      items: voices,
+      ...radialOuterArcs(),
+      ...(radialNote ? { note: radialNote } : {}),
+      center: { icon: hand.icon, color, zoom: ctx.camera.scale },
+      idle: [hand.name, `${radialColorName(color)} · ${formatWidthWithUnit(style().width, currentWidths().unit[ctx.workspace])}`],
+    };
+  };
+
   /// Apre il menu radiale in `x`, `y` sullo schermo. Un gesto a metà del
   /// puntatore che lo apre si annulla.
   function showRadial(x: number, y: number, held: RadialPointer | null, keyboard = false): void {
     if (ctx.current !== null) cancelGesture();
-    const { leftArc, rightArc } = radialOuterArcs();
-    ctx.radial = openRadial(x, y, radialItems(), {
+    const view = radialView();
+    ctx.radial = openRadial(x, y, view.items, {
+      ...view,
       label: t("draw.radial"),
       lifetime: ctx.life,
-      ...(radialNote ? { note: radialNote } : {}),
-      center: { icon: toolIcon(ctx.tool), color: style().color },
+      refresh: radialView,
+      texts: {
+        close: [t("draw.cornice.radial.close"), t("draw.cornice.radial.close_hint")],
+        pinned: t("draw.cornice.radial.pinned"),
+        pinTip: t("draw.cornice.radial.pin_tip"),
+        unpinTip: t("draw.cornice.radial.unpin_tip"),
+      },
       held,
       keyboard,
-      leftArc,
-      rightArc,
       onPin: (slot) => {
         const next = toggleRadialPin(currentRadial(), ctx.workspace, slot);
         saveRadial(next);
-        showRadial(x, y, null, true);
+        announce(t(next.pins[ctx.workspace][slot] === true ? "draw.cornice.radial.pinned" : "draw.cornice.radial.unpinned"));
       },
       onStepWidth: (dir) => {
         const list = currentWidths().mine;
@@ -407,22 +457,8 @@ export function installInput(ctx: EditorContext): void {
         const nextW = list[Math.max(0, Math.min(list.length - 1, idx + dir))]!;
         ctx.setWidth(nextW);
         ctx.syncPenOptions();
-        showRadial(x, y, null, true);
       },
-      onSwapTarget: ctx.workspace === "full"
-        ? (invert) => {
-            if (invert) {
-              const prevFill = ctx.fillColor ?? style().color;
-              const prevStroke = style().color;
-              ctx.fillColor = prevStroke;
-              setColor(prevFill);
-            } else {
-              ctx.fillColor = ctx.fillColor === null ? style().color : null;
-            }
-            ctx.syncPenOptions();
-            showRadial(x, y, null, true);
-          }
-        : undefined,
+      onSwapTarget: conRiempimento(ctx) ? (invert) => (invert ? scambiaColori(ctx) : switchTarget()) : undefined,
       // Il clic destro che il sistema manda dietro al tasto della penna.
       onRelease: (at) => {
         if (held?.pointerType === "pen") ctx.radialLift = at;
