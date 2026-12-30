@@ -140,7 +140,7 @@ const R1_LATE_MS = 60_000;
 /// raccolta forzata prima di ogni lettura (#284) la pendenza di quindici giri
 /// sul runner è andata da 3,8 a 9,5 MiB per giro in dieci corse di `main`
 /// (dal 18 al 20 novembre 2026), quella di trenta da 3,4 a 11,0: quindici
-/// giri lasciano alla soglia di 20 lo stesso margine, in metà tempo.
+/// giri danno la stessa forbice in metà tempo.
 /// `--rounds=N` ne chiede altri (`r1Rounds` in `memory.mjs`).
 const R1_ROUNDS = r1Rounds(args.rounds);
 /// La quiete di un giro dopo la chiusura (`quiet` in `memory.mjs`): la prima
@@ -1494,7 +1494,7 @@ const SCENARIOS = {
   /// l'attesa lunga, meno «vuota», per processo e in tutto.
   /// La **pendenza** dei giri è la mediana delle pendenze fra ogni coppia di
   /// giri (`pendenza` in `memory.mjs`), in MiB per giro: vicina a zero se la
-  /// memoria torna, positiva se ogni giro ne lascia un po'.
+  /// memoria torna, positiva se ogni giro ne lascia un po'; `pendenzaSenzaGradini` senza i salti.
   ///
   /// Prima di ogni lettura a schede chiuse (vuota, chiuse, giri, tardi) il
   /// banco chiede alla WebView una raccolta forzata e aspetta che finisca
