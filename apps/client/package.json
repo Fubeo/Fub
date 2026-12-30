@@ -25,6 +25,7 @@
     "bench:fidelity": "node bench/fidelity.mjs",
     "bench:grid": "node bench/grid-gestures.mjs",
     "bench:cursore": "node bench/cursore-fermo.mjs",
+    "bench:forma": "node bench/forma-ferma.mjs",
     "bench:large": "node bench/large.mjs",
     "bench:tree": "node bench/tree.mjs",
     "bench:giro": "node bench/giro.mjs",

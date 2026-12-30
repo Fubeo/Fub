@@ -273,7 +273,7 @@ Tutti i comandi girano da `apps/client/`; gli script sorgente sono in
 | `npm run bench:ink` | l'inchiostro in TypeScript e in WebAssembly, fianco a fianco |
 | `npm run bench:fidelity` | la fedeltà pixel dei disegni (foglio, PNG, Lettura) |
 | `npm run bench:grid` | i gesti della griglia con mouse e tastiera veri |
-| `npm run bench:cursore` | in Scrittura, elemento per elemento a 1280 e 700 px, un clic vero su una lettera: il cursore è su quella lettera, il testo e la cornice non si sono mossi più di 2 px, ciò che si batte compare lì (`-- --only=riquadro`, `-- --larga=700`; i casi in `bench/cursore-fermo-casi.mjs`) |
+| `npm run bench:cursore` | in Scrittura, elemento per elemento a 1280 e 700 px, un clic vero su una lettera: il cursore è su quella lettera, il testo e la cornice non si sono mossi più di 2 px, ciò che si batte compare lì (`-- --only=riquadro`, `-- --larga=700`; i casi in `bench/cursore-fermo-casi.mjs`); `npm run bench:forma` fa lo stesso fuori dalle note, a 1280 e 700 px, il doppio clic su un testo che si scrive sul posto (nome nella testata, cella e linguetta di un foglio, gruppo e scheda della lavagna): il testo e i vicini non si muovono più di 2 px, il carattere resta lo stesso, con Esc torna tutto com'era (`-- --only=lavagna`, `-- --larga=700`; `bench/forma-ferma.mjs`) |
 | `npm run bench:graph-scale` | il grafo a 2k/10k nodi: tempi, heap, soak |
 | `npm run bench:large` | i disegni grandi (da 200 a 49 900 elementi) nell'app vera |
 | `npm run bench:tree` | l'albero di un vault da 5.000 file: primo disegno, apertura, scorrimento, ricerca, a velocità normale e con la pagina quattro volte più lenta |
