@@ -304,10 +304,14 @@ function disegnaCorpo(contesto: ContestoSezione, azioni: AzioniTrasforma, riferi
     },
     { capture: true },
   );
-  vita.listen(corpo, "focusout", () => {
+  // Valgono per quell'Invio soltanto: se il campo non ha confermato (un valore uguale o
+  // sbagliato), la conferma dopo, con le frecce o uscendo, non fa una copia.
+  const dimentica = (): void => {
     tasti.ctrl = false;
     tasti.alt = false;
-  });
+  };
+  vita.listen(corpo, "keydown", dimentica);
+  vita.listen(corpo, "focusout", dimentica);
   const misureRiga = document.createElement("div");
   misureRiga.className = "draw-transform-size";
   misureRiga.append(locatore.element, griglia, lucchetto);
