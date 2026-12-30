@@ -416,7 +416,7 @@ impl Tool for DimensionTool {
                             out.push(Overlay::Anchor { p, color, filled: true, size: 6.0 });
                         }
                         if cx.measurement_labels
-                            && let Ok(text) = self.style.label(a.distance(b), false)
+                            && let Ok(text) = self.style.label(a.distance(b), false, cx.doc.dimension_px)
                         {
                             out.push(Overlay::Measure { p: self.at + Vec2::new(12.0, 12.0), text });
                         }

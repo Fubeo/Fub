@@ -228,10 +228,17 @@ impl DimensionOptions {
         }
         Ok(())
     }
-    /// `value` in points for a length, in degrees for an angle.
-    pub fn label(&self, value: f64, angle: bool) -> Result<String, String> {
+    /// `value` in points for a length, in degrees for an angle. `px` is the document's
+    /// [`Document::dimension_px`].
+    pub fn label(&self, value: f64, angle: bool, px: Option<f64>) -> Result<String, String> {
         self.validate()?;
-        let value = if angle { value } else { value * self.factor()? / self.units.unit().points() };
+        let unit = match px {
+            // A CSS pixel is 1/96 inch, 0.75 pt.
+            Some(px) if self.units == LengthUnit::Px => px,
+            Some(px) => self.units.unit().points() * px / 0.75,
+            None => self.units.unit().points(),
+        };
+        let value = if angle { value } else { value * self.factor()? / unit };
         if !value.is_finite() {
             return Err("Non-finite dimension".into());
         }
@@ -481,14 +488,15 @@ impl Dimension {
         let v = self.b - self.vertex;
         u.cross(v).atan2(u.dot(v))
     }
-    pub fn label(&self) -> Result<String, String> {
+    /// The text of the dimension; `px` is the document's [`Document::dimension_px`].
+    pub fn label(&self, px: Option<f64>) -> Result<String, String> {
         let value = match self.mode {
             DimensionMode::Angular => self.angle().abs().to_degrees(),
             DimensionMode::Radius => self.a.distance(self.b),
             DimensionMode::Diameter => self.a.distance(self.b) * 2.0,
             DimensionMode::Linear => self.a.distance(self.b),
         };
-        self.options.label(value, self.mode == DimensionMode::Angular)
+        self.options.label(value, self.mode == DimensionMode::Angular, px)
     }
 }
 
