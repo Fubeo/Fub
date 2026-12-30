@@ -445,8 +445,12 @@ export function installVaultImages(ctx: EditorContext): void {
       } else if (key === "enter" && !event.shiftKey && has("selection") && ctx.selection.length > 0) {
         if (ctx.pressed !== null || ctx.current !== null) return;
         isolateSelection();
-      } else if ((key === "l" || key === "h") && event.shiftKey && arranges("selection") && !inTree) {
+      } else if ((key === "l" || key === "h") && event.shiftKey && arranges("flags") && !inTree) {
         flagSelection(key === "l" ? "locked" : "hidden");
+      } else if ((key === "l" || key === "h") && event.shiftKey && onSurface && ctx.selection.length === 0 && ctx.flaggedCounts()[key === "l" ? "locked" : "hidden"] > 0) {
+        // Senza niente di scelto lo stesso tasto torna indietro, come dice il
+        // menu del foglio accanto a «Sblocca tutto» e «Mostra tutto».
+        ctx.unflagAll(key === "l" ? "locked" : "hidden");
       } else if (key === "0" && !event.shiftKey && onSurface) {
         // Col foglio a fuoco Ctrl+0 è il 100% del disegno, come «0»; col
         // fuoco altrove resta lo zoom dello Scrittoio.

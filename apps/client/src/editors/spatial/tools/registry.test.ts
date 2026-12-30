@@ -81,7 +81,7 @@ describe("il registro degli strumenti", () => {
   it("elenca le parti, prima gli strumenti nell'ordine della barra, poi i comandi, ciascuna una volta", () => {
     expect(FEATURES.map((feature) => feature.id)).toEqual([
       "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
-      "colors", "tips", "selection", "arrange", "layers", "grid", "recognize", "gestures", "links", "images", "properties", "style", "history", "accessibility", "export",
+      "colors", "tips", "selection", "flags", "arrange", "layers", "grid", "recognize", "gestures", "links", "images", "properties", "style", "history", "accessibility", "export",
     ]);
     expect(new Set(FEATURES.map((feature) => feature.label)).size).toBe(FEATURES.length);
     // Ogni strumento del disegno è una parte, tranne quelli della vista
@@ -113,7 +113,7 @@ describe("il registro degli strumenti", () => {
     );
     expect([...featuresFor("simple")]).toEqual([
       "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
-      "colors", "grid", "gestures", "images", "properties", "export",
+      "colors", "flags", "grid", "gestures", "images", "properties", "export",
     ]);
   });
 

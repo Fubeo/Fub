@@ -77,8 +77,6 @@ describe("la selezione avanzata, nel Completo", () => {
     expect(key("q").defaultPrevented).toBe(false);
     expect(banco.editor.tool).toBe("select");
     expect(selectionButton().hidden).toBe(true);
-    banco.editor.select([A]);
-    expect(key("L", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
     banco.editor.select([G]);
     expect(key("Enter", { ctrlKey: true }).defaultPrevented).toBe(false);
     doubleTap(20, 70);

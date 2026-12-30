@@ -153,7 +153,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
   /// Blocca o nasconde gli oggetti scelti, in un passo: non si scelgono più,
   /// o non si vedono più, e la selezione si svuota.
   const flagSelection = (flag: Flag): void => {
-    const units = arranging("selection");
+    const units = arranging("flags");
     if (units === null) return;
     const model = ctx.engine.model!;
     const arranged = flagOps(nodesOf(model, units), flag, true, newIds());
@@ -168,7 +168,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
   /// si vedono e si cambiano, nel gruppo isolato o in tutto il disegno; poi
   /// sono loro la selezione, quelli che si scelgono.
   const unflagAll = (flag: Flag): void => {
-    if (!has("selection") || !editable()) return;
+    if (!has("flags") || !editable()) return;
     const model = ctx.engine.model;
     if (model === null) return;
     const nodes = flagged(model, isolatedNode(), flag);
@@ -184,7 +184,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
   ctx.unflagAll = unflagAll;
   ctx.flaggedCounts = () => {
     const model = ctx.engine.model;
-    return has("selection") && editable() && model !== null ? countFlagged(model) : { locked: 0, hidden: 0 };
+    return has("flags") && editable() && model !== null ? countFlagged(model) : { locked: 0, hidden: 0 };
   };
 
   /// Un segno dell'albero, o Ctrl+Maiusc+L e H sulla sua riga attiva: blocca
@@ -203,7 +203,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
       ctx.layerWrite(ctx.layerFlag(layer, flag === "locked" ? "locked" : "hidden", on, false));
       return;
     }
-    if (!has("selection")) return;
+    if (!has("flags")) return;
     const node = nodeOf(model, outlined.item);
     const on = node.details?.[flag] !== true;
     // Il nome senza lo stato di prima: lo stato nuovo lo dice l'annuncio.
@@ -294,7 +294,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     // Un'istanza scelta da sola apre il suo simbolo.
     const lone = units.length === 1 ? units[0]! : null;
     const single = lone !== null && isolable(lone);
-    const isolate: MenuItem[] = [{
+    const isolate: MenuItem[] = !has("selection") ? [] : [{
       label: t(lone?.role === "instance" ? "draw.symbol.edit" : "draw.isolate"),
       separator: true,
       ...suggerimento(ctx, "Mod-Enter"),

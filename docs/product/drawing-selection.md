@@ -223,6 +223,10 @@ Un livello bloccato o nascosto resta com'è, e così ciò che contiene; dentro
 un gruppo bloccato non si mostra niente, e dentro uno nascosto non si
 sblocca niente, perché non si vedrebbe.
 
+Sul foglio `Ctrl+Maiusc+L` blocca gli oggetti scelti e `Ctrl+Maiusc+H` li
+nasconde; senza niente di scelto gli stessi tasti fanno «Sblocca tutto» e
+«Mostra tutto», e ciò che torna resta scelto.
+
 Nell'albero degli oggetti una riga bloccata ha il lucchetto, una nascosta
 l'occhio sbarrato, e il nome lo dice a parole: «Rettangolo, bloccato, Blu».
 Al passaggio del puntatore, o sulla riga attiva, i segni spenti si vedono
@@ -256,12 +260,17 @@ corrente» e «Riseleziona».
 
 ## Spazi e tasti
 
-Nel Semplice non c'è niente di questa pagina: la freccia sceglie gli
-oggetti in cima, e gli oggetti bloccati o nascosti da un file restano tali.
-Per chi monta l'editor con le sue parti la «Selezione avanzata» è una parte, come
-dice [Disegni, spazio di lavoro e barra](drawing-custom.md); senza
-non ci sono il menu, il clic dentro i gruppi, l'isolamento e il blocco, i
-gruppi dell'albero non si aprono e i suoi segni dicono lo stato senza
+Nel Semplice di questa pagina c'è solo «Bloccare e nascondere»: la freccia
+sceglie gli oggetti in cima. Si blocca con «Blocca» della
+[barretta](drawing-properties.md#la-barretta-del-semplice), si blocca e si
+nasconde coi comandi in cima a «Design» e coi tasti, e si torna indietro con
+«Sblocca tutto» e «Mostra tutto» del foglio della griglia, coi tasti senza
+niente di scelto o coi segni dell'albero.
+Per chi monta l'editor con le sue parti la «Selezione avanzata» e «Blocca e
+nascondi» sono due parti, come dice [Disegni, spazio di lavoro e
+barra](drawing-custom.md): senza la prima non ci sono il menu, il clic dentro
+i gruppi e l'isolamento, e i gruppi dell'albero non si aprono; senza la
+seconda non c'è il blocco, e i segni dell'albero dicono lo stato senza
 cambiarlo. In un documento in sola lettura si sceglie, si isola e si
 usa il menu, ma le voci che cambiano il file sono spente.
 

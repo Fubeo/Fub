@@ -273,13 +273,15 @@ vista, in `grid.bar`.
 
 Nel Semplice, sopra la scelta, c'è una **barretta** con le azioni di tutti i
 giorni: «Punti» (un tracciato o una forma sola), «Scrivi» (un testo solo),
-«Duplica», «Ruota di 90°», «Blocca» o «Sblocca», «Elimina» e «Altro», che apre
-il menu della scelta. Con «Punti» la barretta diventa quella dei punti: «Rendi
+«Duplica», «Ruota di 90°», «Blocca», «Elimina» e «Altro», che apre
+il menu della scelta. Un oggetto bloccato non si sceglie: si riprende con
+«Sblocca tutto» ([Disegni, selezione
+avanzata](drawing-selection.md#bloccare-e-nascondere)). Con «Punti» la barretta diventa quella dei punti: «Rendi
 curvo», «Togli il punto» e «Fine»; i primi due valgono sui punti scelti, con gli
 stessi comandi della fila dei punti del Completo
 (`apps/client/src/editors/spatial/motore/comando-punti.ts`). Una voce che adesso
-non vale resta spenta ma raggiungibile: il suggerimento dice perché (la scelta
-bloccata, nessun punto scelto), e premuta lo dice a chi usa un lettore di
+non vale resta spenta ma raggiungibile: il suggerimento dice perché (il
+documento in sola lettura, nessun punto scelto), e premuta lo dice a chi usa un lettore di
 schermo. Le parole sono quelle del catalogo, in italiano e in inglese
 (`apps/client/src/editors/spatial/tools/editor/barretta.ts`).
 
@@ -287,7 +289,7 @@ La barretta sta al centro della scelta, sopra la manopola che ruota (14 pixel
 sopra i punti); se lì non entra o coprirebbe gli strumenti che galleggiano
 sulla tavola (la barra fluttuante o la colonna) va sotto la scelta, e resta
 sempre a 6 pixel dai bordi. Compare salendo di 4 pixel in 140 ms; col moto
-ridotto solo con la dissolvenza. Durante un trascinamento si nasconde.
+ridotto c'è subito. Durante un trascinamento si nasconde.
 
 Nel Semplice prende il posto della barra della selezione del Completo, che
 lì non ha azioni: la barra «Disponi», i collegamenti e l'opacità sono parti

@@ -125,6 +125,7 @@ export type Feature =
   | "colors"
   | "tips"
   | "selection"
+  | "flags"
   | "arrange"
   | "layers"
   | "grid"
@@ -153,6 +154,9 @@ const COMMANDS: readonly FeatureSpec[] = [
   // comandi che le cambiano.
   { id: "tips", label: "draw.feature.tips" },
   { id: "selection", label: "draw.feature.selection" },
+  // Bloccare e nascondere, con le vie per tornare indietro: nel Semplice la
+  // barretta ha «Blocca», come nel simulatore.
+  { id: "flags", label: "draw.feature.flags", simple: true },
   { id: "arrange", label: "draw.feature.arrange" },
   { id: "layers", label: "draw.feature.layers" },
   // Nel Semplice la griglia si accende da Viste della banda e con «#», come nel

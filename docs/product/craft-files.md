@@ -271,8 +271,7 @@ sola lettura e porta la riga «Aperto in WordCraft. Fub non lo modifica
 finché non lo riprendi.» con il pulsante **Riprendi qui**. Ciò che l'app
 salva arriva sul disco, e la scheda lo ricarica come ogni cambio fatto da
 fuori, senza conflitto: in Fub non c'è niente di non salvato. Un file che
-Fub mostra già in sola lettura (un foglio `.xlsx`) prende la riga e resta
-com'era. Se il documento cambia nome, il prestito segue il nome nuovo.
+Fub mostra già in sola lettura prende la riga e resta com'era. Se il documento cambia nome, il prestito segue il nome nuovo.
 
 Il prestito finisce con **Riprendi qui**, con la chiusura dell'ultima scheda
 del documento e con la chiusura del vault. Fub non sa quando l'app si

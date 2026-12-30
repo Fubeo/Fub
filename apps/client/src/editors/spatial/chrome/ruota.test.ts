@@ -19,6 +19,10 @@ describe("spatial/chrome/ruota (Piano 8 T15)", () => {
     expect(parseRotateAngle("", 90)).toBe(90);
     expect(formatRotateAngle(22.5)).toBe("22,5°");
     expect(stepRotateAngle(90, -15)).toBe(75);
+    // In inglese il separatore è il punto.
+    vi.stubGlobal("navigator", { language: "en-US" });
+    expect(formatRotateAngle(22.5)).toBe("22.5°");
+    vi.unstubAllGlobals();
   });
 
   it("sta in mezzo alla tavola, a poco più di un quarto dell'altezza (svzPlace)", () => {
