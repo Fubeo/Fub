@@ -43,7 +43,7 @@ import { RECENT_COLORS } from "./tools/palette";
 import { SPAZI_COMPLETO, TOOLS, type ToolId, type Workspace } from "./tools/registry";
 import { DEFAULT_MINE_WIDTHS, DEFAULT_WIDTH_UNIT, isWidthUnit, type WidthUnit } from "./tools/editor/spessore";
 import { createDefaultRadialState, radialStateOf, type RadialSlotsState } from "./tools/editor/radiale-voci";
-import { leggiSpazi, spaziUsabili, type SpazioSalvato } from "./tools/saved-workspaces";
+import { leggiSpazi, salvaSpazio, type SpazioSalvato, spaziUsabili } from "./tools/saved-workspaces";
 import { remembered } from "./remembered";
 import type { SettingEntry } from "../../host/contract";
 import type { Suggested } from "./tools/suggestions";
@@ -180,6 +180,9 @@ export interface WorkspaceChoice {
   readonly savedRaw: readonly string[];
   /// Vuoto: la colonna di serie.
   readonly toolbar: readonly ToolId[];
+  /// I nomi di `draw.toolbar` che questa versione non conosce: non contano, e
+  /// chi riscrive la colonna li riporta.
+  readonly toolbarOthers?: readonly string[];
 }
 
 /// Chi segue lo spazio di lavoro (`watchWorkspace`).
@@ -201,6 +204,13 @@ function toolbarOf(value: unknown): ToolId[] {
   return [...new Set(value.filter((item): item is ToolId => typeof item === "string" && known.has(item)))];
 }
 
+/// I nomi di `value` che non sono strumenti di questa versione.
+function othersOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const known = new Set<string>(TOOLS.map((tool) => tool.id));
+  return value.filter((item): item is string => typeof item === "string" && !known.has(item));
+}
+
 /// Lo spazio e la colonna dalle impostazioni `entries` del bundle. Nessuna
 /// scelta: «Completo», colonna di serie.
 export function workspaceOf(entries: readonly SettingEntry[]): WorkspaceChoice {
@@ -215,7 +225,16 @@ export function workspaceOf(entries: readonly SettingEntry[]): WorkspaceChoice {
   // vale Completo: il valore resta nel file, come l'ha scritto chi l'ha messo.
   const stored = chosen(WORKSPACE_KEY);
   const space = typeof stored === "string" && spaceKnown(stored, saved) ? stored : "full";
-  return { space, workspace: space === "simple" ? "simple" : "full", saved, savedRaw, toolbar: toolbarOf(chosen(TOOLBAR_KEY)) };
+  const toolbar = chosen(TOOLBAR_KEY);
+  const others = othersOf(toolbar);
+  return {
+    space,
+    workspace: space === "simple" ? "simple" : "full",
+    saved,
+    savedRaw,
+    toolbar: toolbarOf(toolbar),
+    ...(others.length === 0 ? {} : { toolbarOthers: others }),
+  };
 }
 
 /// Le voci di `draw.workspaces` come stringhe: ciò che non è un elenco di
@@ -312,13 +331,24 @@ export function saveSavedWorkspaces(raw: readonly string[]): Promise<boolean> {
 }
 
 /// Scrive gli strumenti della colonna, da «Personalizza la barra…»; vuoto
-/// torna alla colonna di serie. Una scrittura che non riesce lo dice, e vale di
-/// nuovo la colonna di prima.
+/// torna alla colonna di serie. In uno spazio salvato la colonna è la sua: si
+/// riscrive quella, e `draw.toolbar` resta agli altri spazi. Una scrittura che
+/// non riesce lo dice, e vale di nuovo la colonna di prima.
 export function saveToolbar(toolbar: readonly ToolId[]): void {
+  const salvato = lastWorkspace.saved.find((each) => each.id === lastWorkspace.space);
+  if (salvato !== undefined) {
+    const raw = salvaSpazio(lastWorkspace.savedRaw, { ...salvato, colonna: [...toolbar, ...othersOf(salvato.colonna)] });
+    if (typeof raw === "string") return;
+    void saveSavedWorkspaces(raw).then((written) => {
+      if (!written) workspaceBack({});
+    });
+    return;
+  }
+  const others = lastWorkspace.toolbarOthers ?? [];
   lastWorkspace = { ...lastWorkspace, toolbar };
   const ticket = ++toolbarSaves;
   void Promise.resolve()
-    .then(() => api.setSetting(TOOLBAR_KEY, [...toolbar]))
+    .then(() => api.setSetting(TOOLBAR_KEY, [...toolbar, ...others]))
     .then(() => {
       writtenWorkspace = { ...writtenWorkspace, toolbar };
     })

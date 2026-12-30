@@ -9,6 +9,7 @@ import type { SettingEntry } from "../../host/contract";
 import type { FakeHost } from "../../host/fake";
 import { DEFAULT_CURVE } from "../../ink/input/pressure";
 import { DEFAULT_GRID } from "./tools/grid";
+import { scriviVoce } from "./tools/saved-workspaces";
 
 const box = vi.hoisted(() => ({ host: null as FakeHost | null }));
 
@@ -686,6 +687,46 @@ describe("lo spazio di lavoro del disegno", () => {
     await host.module.api.setSetting("draw.workspace", "simple");
     await settle();
     expect(applied[applied.length - 1], "dopo stop").toMatchObject({ space: "full", workspace: "full", toolbar: ["select", "pen"] });
+  });
+
+  it("la colonna scelta tiene gli strumenti che questa versione non conosce", async () => {
+    const host = createFakeHost({ settings: [drawEntry("draw.toolbar", ["pen", "domani", "select"])] });
+    const { currentWorkspace, saveToolbar, watchWorkspace } = await boot(host);
+    const stop = watchWorkspace(() => {});
+    await settle();
+    expect(currentWorkspace().toolbar).toEqual(["pen", "select"]);
+    saveToolbar(["select"]);
+    await settle();
+    expect(host.atGate("setSetting").map((call) => call.args)).toEqual([["draw.toolbar", ["select", "domani"]]]);
+    expect(currentWorkspace().toolbar).toEqual(["select"]);
+    stop();
+  });
+
+  it("dentro uno spazio salvato la colonna scelta va nel suo salvataggio, e quella degli altri resta", async () => {
+    const mio = scriviVoce({ id: "mio", nome: "Mio", colonna: ["select", "domani"], scheda: "layers", sezione: null, righelli: true });
+    const host = createFakeHost({
+      settings: [drawEntry("draw.workspace", "mio"), drawEntry("draw.toolbar", ["select", "rect"]), drawEntry("draw.workspaces", ["rotta", mio])],
+    });
+    const { currentWorkspace, saveToolbar, watchWorkspace } = await boot(host);
+    const seen = vi.fn();
+    const stop = watchWorkspace(seen);
+    await settle();
+    saveToolbar(["select", "pen"]);
+    await settle();
+    expect(host.atGate("setSetting").map((call) => call.args)).toEqual([
+      ["draw.workspaces", ["rotta", scriviVoce({ id: "mio", nome: "Mio", colonna: ["select", "pen", "domani"], scheda: "layers", sezione: null, righelli: true })]],
+    ]);
+    expect(currentWorkspace().toolbar).toEqual(["select", "rect"]);
+    expect(currentWorkspace().saved[0]!.colonna).toEqual(["select", "pen", "domani"]);
+
+    // Il disco rifiuta: i disegni aperti tornano alla colonna del salvataggio.
+    seen.mockClear();
+    host.module.api.setSetting = () => Promise.reject(new Error("disco pieno"));
+    saveToolbar(["select"]);
+    await settle();
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(currentWorkspace().saved[0]!.colonna).toEqual(["select", "pen", "domani"]);
+    stop();
   });
 
   it("una scrittura che non riesce lo dice", async () => {

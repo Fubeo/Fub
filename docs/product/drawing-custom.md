@@ -64,8 +64,10 @@ Che cosa fa ora, e che cosa resta:
 «Ripristina» riporta lo spazio in uso ai suoi dati. «Salva lo spazio di
 lavoro…» salva con un nome la colonna, la scheda, la sezione e i righelli
 dell'editor. Il nome di uno spazio di serie non si può usare; con quello di
-uno spazio salvato Fub chiede prima di sostituirlo. «Gestisci gli spazi di lavoro…» sceglie uno spazio salvato, e
-lo rinomina o lo elimina; eliminare lo spazio in uso torna al Completo.
+uno spazio salvato Fub chiede prima di sostituirlo. In uno spazio salvato
+«Personalizza la barra…» cambia la sua colonna, non quella degli altri.
+«Gestisci gli spazi di lavoro…» sceglie uno spazio salvato, e lo rinomina o lo
+elimina; eliminare lo spazio in uso torna al Completo.
 
 Gli spazi salvati sono in `draw.workspaces`, un elenco di voci JSON, ognuna
 con la sua versione (`"v": 1`). Una voce rotta non si usa e si lascia com'è;
@@ -100,8 +102,10 @@ e nella ricerca dei comandi.
 
 La colonna è un'altra impostazione del vault, `draw.toolbar`: l'elenco degli
 strumenti nel loro ordine, vuoto per quella di serie, e «Azzera» la riporta lì.
-Nelle Impostazioni ha una casella per strumento; l'ordine si sceglie
-nell'editor, e le Impostazioni lo conservano.
+Nelle Impostazioni ha una casella per strumento, accesa per quelli che la
+colonna mostra: tutte, con quella di serie. Quella della Selezione è ferma.
+Uno strumento rimesso va in fondo; l'ordine si sceglie nell'editor, e le
+Impostazioni lo conservano.
 
 ## Dalle versioni precedenti
 

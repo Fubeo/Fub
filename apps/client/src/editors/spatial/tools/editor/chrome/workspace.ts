@@ -21,7 +21,7 @@ import { segniComeForma } from "../../../motore/tracciati";
 import { IDENTITY } from "../../../scene/matrix";
 import type { Sezioni } from "../../../completo/sezioni";
 import { CONTAGOCCE, prendiLoStile } from "./contagocce-completo";
-import { railLayout } from "./rail";
+import { railLayout } from "../../column-layout";
 import { comandoDiFub, statoClienteCompleto, voceClienteCompleto } from "./status";
 import { eseguiVoceClient } from "./commands";
 import { statoFoglioVuoto } from "../foglio-vuoto";
