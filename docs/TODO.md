@@ -105,8 +105,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Bozze: una nota col percorso codificato oltre 255 byte non ha la bozza di riserva (`drafts.rs` 295)
 - medio · Promemoria: con un fuso scelto diverso da quello del sistema l'avviso suona all'ora di Greenwich (`locale.rs` 290-299)
 - medio · Allegati non usati: il controllo non guarda la cartella degli allegati e con due omonimi elenca quello usato (`health.rs` 61-63)
-- medio · Ripristino di un'istantanea: cartelle vuote e date di modifica si perdono per sempre, anche nella copia di sicurezza (`snapshot/apply.rs`, `snapshot/recovery.rs`)
-- medio · Istantanea: un nome come «Perché?.md» la fa fallire per tutto il vault, e con lei il ripristino (`snapshot.rs` 531; può essere voluto)
 - medio · Rinomina interrotta con un file cambiato nel frattempo: lo stesso avviso a ogni apertura, non si scarta, e i link dopo il primo in conflitto restano col nome vecchio (`fub-host/src/jobs.rs` 527-622)
 - medio · Stampa, export e anteprime: la nota è resa a pezzi, indice incompleto e ripiegabile rotto da un diagramma o una formula (`renderer.rs` 296-391)
 - medio · Una nota col nome fra circa 240 e 255 byte si apre ma non si salva, sposta o cestina (`storage/fs_storage.rs` 87, `temp_name`)
