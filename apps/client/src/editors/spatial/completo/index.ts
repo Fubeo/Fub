@@ -12,7 +12,7 @@ import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricat
 import { perduta } from "../motore/in-viaggio";
 import { STRUMENTO_PENNELLO } from "../motore/pennello-tondo";
 import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
-import { COMANDO_PREFERENZE_LETTURA, copiaDi, type CopiaContagocce } from "./famiglie/colore/opzioni-contagocce";
+import { COMANDO_PREFERENZE_LETTURA, copiaDi, type CopiaContagocce } from "./contagocce-lette";
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
