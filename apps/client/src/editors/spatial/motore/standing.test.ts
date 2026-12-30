@@ -450,6 +450,9 @@ function fakeSession(instance: string, losses: readonly DrawingLoss[]): Sessione
     comando: async () => null,
     tieniAperto: () => () => {},
     trattieni: () => () => {},
+    concludi: async () => {
+      stato = "chiusa";
+    },
     chiudi: async () => {
       stato = "chiusa";
     },
