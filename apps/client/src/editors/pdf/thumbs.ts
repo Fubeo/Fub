@@ -229,6 +229,11 @@ export function wireThumbs(state: PdfViewState, life: Lifetime): PdfThumbsHandle
   // Eventi dalla vista: pagina corrente, tono carta, stato documento
   life.add(state.onEvent("page", () => syncCurrent(false)));
   life.add(
+    state.onEvent("words", () => {
+      for (const [i, item] of live) item.el.setAttribute("aria-label", t("media.pdf.page_number", { page: i + 1 }));
+    }),
+  );
+  life.add(
     state.onEvent("tone", () => {
       if (!open) return;
       clearAll();
