@@ -253,10 +253,12 @@ pub struct DryRunView {
     pub diff: super::site::ManifestDiff,
 }
 
+/// La prova com'è scritta per il pannello, senza il corpo delle pagine: la
+/// scrive il comando della prova, accanto a quella intera che si pubblica.
 #[derive(serde::Deserialize)]
 struct CachedPreview {
     plan: DryRunView,
-    export: super::site::ExportSnapshot,
+    manifest: super::site::ClientManifest,
 }
 
 /// The site panel set.
@@ -317,15 +319,15 @@ impl PublishViews {
     }
 
     fn dry_run(host: &dyn ReadApi, site_id: &str) -> Option<CachedPreview> {
-        let path = format!("sites/{site_id}/export.json");
+        let path = format!("sites/{site_id}/preview.json");
         host.cache_read(&path)
             .ok()
             .flatten()
             .and_then(|bytes| serde_json::from_slice::<CachedPreview>(&bytes).ok())
             .filter(|preview| {
-                preview.export.manifest.site_id == site_id
-                    && preview.export.manifest.no_private_leak
-                    && preview.plan.would_publish == preview.export.manifest.allowlist
+                preview.manifest.site_id == site_id
+                    && preview.manifest.no_private_leak
+                    && preview.plan.would_publish == preview.manifest.allowlist
             })
     }
 }
@@ -417,7 +419,7 @@ impl ViewProvider for PublishViews {
             ACTION_COMMIT => {
                 let site = selected_site(&action, host)?;
                 if PublishViews::dry_run(host, &site)
-                    .is_none_or(|preview| preview.export.manifest.pages.is_empty())
+                    .is_none_or(|preview| preview.manifest.pages.is_empty())
                 {
                     return Err(PluginError::BadArgs(Text::key("commit.needs_dry_run")));
                 }
@@ -603,7 +605,7 @@ fn preview_tree(host: &dyn ReadApi, site_id: &str) -> UiNode {
     match &preview {
         None => children.push(UiNode::empty_state(Text::key("manifest.none"))),
         Some(preview) => {
-            let manifest = &preview.export.manifest;
+            let manifest = &preview.manifest;
             children.push(UiNode::text(Text::message(
                 "manifest.summary",
                 vec![
@@ -651,7 +653,7 @@ fn preview_tree(host: &dyn ReadApi, site_id: &str) -> UiNode {
         Intent::Neutral,
         ActionRef::with(ACTION_DRY_RUN, serde_json::json!({ SITE: site_id })),
     ));
-    if preview.is_some_and(|preview| !preview.export.manifest.pages.is_empty()) {
+    if preview.is_some_and(|preview| !preview.manifest.pages.is_empty()) {
         children.push(UiNode::button(
             Text::key("commit"),
             Intent::Primary,
@@ -798,7 +800,7 @@ mod tests {
         )
         .unwrap();
         host.cache_write(
-            "sites/blog/export.json",
+            "sites/blog/preview.json",
             &serde_json::to_vec(&serde_json::json!({
                 "plan": {
                     "would_publish": ["index.html"],
@@ -806,18 +808,13 @@ mod tests {
                     "warnings": ["review generated links"],
                     "diff": { "added": ["index.html"], "modified": [], "unchanged": [], "removed": [] }
                 },
-                "export": {
-                    "manifest": {
-                        "site_id": "blog",
-                        "version": "1",
-                        "allowlist": ["index.html"],
-                        "pages": [{ "path": "index.html", "doc_id": "index.md", "html_sha": "hash" }],
-                        "assets": [],
-                        "no_private_leak": true
-                    },
-                    "vault": [{ "doc_id": "index.md", "allowed": true, "excluded": false, "linked_only": false }],
-                    "pages": [{ "path": "index.html", "doc_id": "index.md", "html": "<h1>Index</h1>" }],
-                    "assets": []
+                "manifest": {
+                    "site_id": "blog",
+                    "version": "1",
+                    "allowlist": ["index.html"],
+                    "pages": [{ "path": "index.html", "doc_id": "index.md", "html_sha": "hash" }],
+                    "assets": [],
+                    "no_private_leak": true
                 }
             }))
             .unwrap(),

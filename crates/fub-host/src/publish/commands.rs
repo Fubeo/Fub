@@ -887,6 +887,14 @@ struct PreviewSnapshot {
     export: ExportSnapshot,
 }
 
+/// Quello che il pannello mostra di una prova, senza il corpo delle pagine e
+/// dei file: si rilegge a ogni ridisegno.
+#[derive(serde::Serialize)]
+struct PreviewShown<'a> {
+    plan: &'a DryRunPlan,
+    manifest: &'a site::ClientManifest,
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct DryRunPlan {
     would_publish: Vec<String>,
@@ -935,9 +943,19 @@ fn persist_dry_run(
     site: &str,
     preview: &PreviewSnapshot,
 ) -> Result<(), PluginError> {
-    let bytes = serde_json::to_vec(preview)
-        .map_err(|e| PluginError::Internal(format!("publish plan encode: {e}").into()))?;
-    host.cache_write(&format!("sites/{site}/export.json"), &bytes)
+    let encode_error =
+        |e: serde_json::Error| PluginError::Internal(format!("publish plan encode: {e}").into());
+    let shown = PreviewShown {
+        plan: &preview.plan,
+        manifest: &preview.export.manifest,
+    };
+    let shown = serde_json::to_vec(&shown).map_err(encode_error)?;
+    let whole = serde_json::to_vec(preview).map_err(encode_error)?;
+    // Prima quello che si vede, poi quello che si pubblica: se il secondo non
+    // si scrive, il pannello non offre un sì a un elenco diverso da quello
+    // che partirebbe.
+    host.cache_write(&format!("sites/{site}/preview.json"), &shown)?;
+    host.cache_write(&format!("sites/{site}/export.json"), &whole)
 }
 
 fn next_manifest_version(
@@ -1299,6 +1317,13 @@ mod tests {
             },
         )
         .unwrap();
+        // Il pannello legge un elenco senza il corpo delle pagine.
+        let shown = host.cache_read("sites/blog/preview.json").unwrap().unwrap();
+        let shown = String::from_utf8(shown).unwrap();
+        assert!(shown.contains("public.html"), "{shown}");
+        assert!(!shown.contains("<h1"), "{shown}");
+        let whole = host.cache_read("sites/blog/export.json").unwrap().unwrap();
+        assert!(String::from_utf8(whole).unwrap().contains("<h1"));
         let changed = "---\npublish: true\n---\n# Changed";
         let changed_model = provider
             .parse(&changed.into(), &ParseContext::obsidian("public.md"))
