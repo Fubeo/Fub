@@ -239,8 +239,8 @@ export function installCurvatureTool(ctx: EditorContext): void {
   const SCEGLIE_DEL_MOTORE: ReadonlySet<string> = new Set(["selection", "directSelection", "groupSelection"]);
   /// Vero se lo strumento di adesso ha il menu della selezione: Scegli di Fub, o
   /// Scegli e Nodi del motore nel Completo (la pressione lunga col dito resta lì).
-  const selectingTool = (): boolean =>
-    has("selection") && (ctx.motoreTool ? SCEGLIE_DEL_MOTORE.has(ctx.motoreTool) : ctx.tool === "select");
+  const choosing = (): boolean => (ctx.motoreTool ? SCEGLIE_DEL_MOTORE.has(ctx.motoreTool) : ctx.tool === "select");
+  const selectingTool = (): boolean => has("selection") && choosing();
 
   /// Vero se il clic destro apre il menu radiale: con i gesti,
   /// a chi può modificare, con gli strumenti che non hanno il menu della
@@ -280,9 +280,11 @@ export function installCurvatureTool(ctx: EditorContext): void {
     const kind = "pointerType" in event ? (event as PointerEvent).pointerType : "mouse";
     const touch = kind === "touch";
     // Con gli strumenti che disegnano, la penna e il dito aprono il menu
-    // radiale; il mouse il menu, che lo offre in fondo. Il tocco lungo che lo
-    // apre non lascia un punto sul foglio.
-    if (radialHere() && kind !== "mouse") {
+    // radiale; il mouse nel Completo il menu della selezione, che lo offre in
+    // fondo, e nel Semplice, che quel menu non ce l'ha, il radiale (con Scegli
+    // niente, come prima). Il tocco lungo che lo apre non lascia un punto sul
+    // foglio.
+    if (radialHere() && (kind !== "mouse" || (!has("selection") && !choosing()))) {
       if (ctx.pressed !== null || (ctx.current !== null && !(touch && ctx.current.pointer === "touch"))) return;
       event.preventDefault();
       // Se il puntatore è ancora giù, il menu lo segue.

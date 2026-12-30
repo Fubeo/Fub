@@ -103,10 +103,20 @@
   stroke-width: 1.6;
   stroke-linecap: round;
 }
-.draw-radial-fs {
+.draw-radial-fs::before {
   border-radius: 50%;
-  background: var(--c1, transparent);
-  box-shadow: inset 0 0 0 2.5px var(--c2, currentColor);
+  background: var(--c1, var(--tile));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.draw-radial-fs::after {
+  border-radius: 50%;
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), inset 0 0 0 3.2px var(--c2, currentColor);
+}
+.draw-radial-fs[data-no-fill]::before,
+.draw-radial-fs[data-no-stroke]::after {
+  background: linear-gradient(135deg, transparent 42%, var(--danger) 42% 58%, transparent 58%), var(--tile);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
 }
 
 .draw-radial-center {
@@ -114,6 +124,18 @@
   background: var(--tile);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
   color: var(--text);
+}
+
+.draw-radial-center[data-none] {
+  border-style: dashed;
+  border-color: var(--danger);
+}
+.draw-radial-center[data-hot] {
+  box-shadow: 0 0 0 1.4px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.draw-radial-center-dot {
+  border-radius: 50%;
+  background: var(--radial-color, currentColor);
 }
 
 .draw-radial-caption {

@@ -330,6 +330,11 @@ describe("il menu radiale", () => {
     expect(premuto).toBe(1);
   });
 
+  const caption = (): string => radial()!.querySelector(".draw-radial-caption")!.textContent ?? "";
+  /// Le voci degli archi esterni; `fs` è quella del riempimento o contorno.
+  const arcs = (): HTMLButtonElement[] => [...radial()!.querySelectorAll<HTMLButtonElement>(".draw-radial-arc-item")];
+  const arc = (what: "fs"): HTMLButtonElement => arcs().find((each) => each.querySelector(`.draw-radial-${what}`) !== null)!;
+
   it("il clic destro con la penna lo apre: annulla in alto, le caselle degli strumenti a destra, dei colori a sinistra", () => {
     mount(SOURCE);
     size(200, 100);
@@ -359,7 +364,15 @@ describe("il menu radiale", () => {
     expect(voices().slice(1, 4)).toEqual(["ne Inchiostro", "e Rettangolo", "se Evidenziatore"]);
     voice("Colore: Blu").click();
     expect(spoken()).toBe("Colore: Blu.");
+    // Il rettangolo ha un riempimento: è quello che si colora, e il contorno resta.
+    rightClick(100, 50);
+    expect(voice("Colore: Blu").getAttribute("aria-label")).toBe("Colore: Blu");
+    expect(arc("fs").querySelector<HTMLElement>(".draw-radial-fs")!.dataset.target).toBe("fill");
+    closeRadial();
     banco.editor.setTool("pen");
+    rightClick(100, 50);
+    expect(arcs().some((each) => each.getAttribute("aria-label") === "Riempimento o contorno")).toBe(false);
+    voice("Colore: Blu").click();
     // Sul foglio il pozzo non è più nella riga in alto: il colore scelto è quello
     // premuto nella fila delle opzioni della Penna (T11).
     const blu = PALETTE.find((swatch) => swatch.id === "blue")!.color;
@@ -372,10 +385,61 @@ describe("il menu radiale", () => {
     expect(voices().slice(5)).toEqual(["sw Colore: Blu", "w Colore: Nero", "nw Colore: Vermiglio"]);
   });
 
+  it("nel Completo un colore va al riempimento o al contorno, e X li alterna senza chiudere il menu", () => {
+    mount(SOURCE);
+    size(200, 100);
+    banco.editor.setTool("rect");
+    surface().focus();
+    rightClick(100, 50);
+    arc("fs").click();
+    expect(radial()).not.toBeNull();
+    expect(spoken()).toBe("ora colori il contorno");
+    expect(caption()).toBe("Riempimento o contorno · ora colori il contorno");
+    expect(arc("fs").querySelector<HTMLElement>(".draw-radial-fs")!.dataset.target).toBe("stroke");
+    key("x", {}, document.activeElement as HTMLElement);
+    expect(spoken()).toBe("ora colori il riempimento");
+    arcs().find((each) => each.getAttribute("aria-label") === "Nessuno")!.click();
+    expect(radial()).toBeNull();
+    rightClick(100, 50);
+    // Senza riempimento il centro lo dice, e il contorno ha ancora il suo colore.
+    expect(radial()!.querySelector(".draw-radial-center")!.hasAttribute("data-none")).toBe(true);
+    const chip = arc("fs").querySelector<HTMLElement>(".draw-radial-fs")!;
+    expect([chip.hasAttribute("data-no-fill"), chip.hasAttribute("data-no-stroke")]).toEqual([true, false]);
+    // Maiusc+X li scambia: ora il contorno è quello che non c'è.
+    key("X", { shiftKey: true }, document.activeElement as HTMLElement);
+    const after = arc("fs").querySelector<HTMLElement>(".draw-radial-fs")!;
+    expect([after.hasAttribute("data-no-fill"), after.hasAttribute("data-no-stroke")]).toEqual([false, true]);
+  });
+
+  it("dopo Annulla il menu resta e dice che cosa ha annullato e quanti passi restano", () => {
+    mount(SOURCE);
+    size(200, 100);
+    drag([[10, 10], [40, 10]]);
+    drag([[10, 30], [40, 30]]);
+    rightClick(100, 50);
+    voice("Annulla").click();
+    expect(caption()).toBe("Annullato «Tratto» · ancora un passo");
+    voice("Annulla").click();
+    expect(caption()).toBe("Annullato «Tratto» · era il primo passo");
+    expect(voice("Annulla").getAttribute("aria-disabled")).toBe("true");
+    voice("Ripeti").click();
+    expect(caption()).toBe("Ripetuto «Tratto» · ancora un passo");
+  });
+
+  it("nel Semplice il clic destro del mouse apre il radiale con chi disegna, non con Scegli", () => {
+    mount(SOURCE, { workspace: "simple" });
+    size(200, 100);
+    expect(rightClick(100, 50, { pointerType: "mouse" }).defaultPrevented).toBe(true);
+    expect(radial()).not.toBeNull();
+    closeRadial();
+    banco.editor.setTool("select");
+    expect(rightClick(100, 50, { pointerType: "mouse" }).defaultPrevented).toBe(false);
+    expect(radial()).toBeNull();
+  });
+
   it("il colore di adesso entra nelle caselle all'apertura; con le tre caselle fissate resta fuori e la didascalia lo dice", () => {
     /// Le voci a sinistra, quelle dei colori.
     const colors = (): string[] => voices().filter((each) => /^(sw|w|nw) /.test(each));
-    const caption = (): string => radial()!.querySelector(".draw-radial-caption")!.textContent ?? "";
     mount(SOURCE);
     size(200, 100);
     surface().focus();
@@ -383,7 +447,8 @@ describe("il menu radiale", () => {
     rightClick(100, 50);
     // Nessun colore è stato scelto dal menu: entra nella prima casella.
     expect(colors()).toEqual(["sw Colore: Blu", "w Colore: Porpora", "nw Colore: Vermiglio"]);
-    expect(caption()).toBe("");
+    // Senza niente di indicato la pillola dice ciò che si ha in mano.
+    expect(caption()).toBe("Inchiostro · Porpora · 3 pt");
     closeRadial();
     // Fissate tutte e tre, il colore nuovo non entra e la didascalia avvisa.
     const pinned = createDefaultRadialState();

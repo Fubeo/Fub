@@ -61,10 +61,28 @@
   width: var(--d, 6px);
   height: var(--d, 6px);
 }
+.draw-radial-center-dot {
+  display: block;
+  width: var(--d, 6px);
+  height: var(--d, 6px);
+}
 .draw-radial-fs {
+  position: relative;
   display: block;
   width: 13px;
   height: 13px;
+}
+.draw-radial-fs::before,
+.draw-radial-fs::after {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  transform: translate(2.8px, 2.8px);
+}
+.draw-radial-fs[data-target="fill"]::before,
+.draw-radial-fs[data-target="stroke"]::after {
+  z-index: 1;
+  transform: translate(-2.8px, -2.8px);
 }
 .draw-radial-center {
   position: absolute;
