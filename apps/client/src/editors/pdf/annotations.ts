@@ -129,6 +129,7 @@ export interface AnnotationStore {
   items(page: number): readonly PdfMark[];
   add(page: number, draft: PdfMarkDraft): PdfMark | null;
   del(page: number, ids: ReadonlySet<string>): boolean;
+  erase(doomed: ReadonlyMap<number, ReadonlySet<string>>): boolean;
   set(page: number, changes: readonly PdfMarkChange[]): boolean;
   swap(page: number, ids: ReadonlySet<string>, drafts: readonly PdfMarkDraft[]): PdfMark[];
   retract(page: number, id: string): boolean;
@@ -778,6 +779,19 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     });
   }
 
+  /// Toglie i segni di più pagine in un passo d'annulla solo, che riporta alla prima toccata.
+  function eraseMarks(doomed: ReadonlyMap<number, ReadonlySet<string>>): boolean {
+    const ops: Op[] = [];
+    let first: number | null = null;
+    for (const [page, ids] of doomed) {
+      const taken = (byPage.get(page) ?? []).filter((it) => ids.has(it.id));
+      if (taken.length === 0) continue;
+      first ??= page;
+      ops.push(...taken.reverse().map((it): Op => ({ op: "remove", target: it.id })));
+    }
+    return first !== null && applyOps(first, ops);
+  }
+
   function pageAddOps(page: number, elems: Elem[]): Op[] | null {
     if (!engine || !engine.model) return null;
     const model = engine.model;
@@ -802,14 +816,9 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
 
     add: addMark,
 
-    del(page: number, ids: ReadonlySet<string>): boolean {
-      if (!isWritableNow() || !engine || ids.size === 0) return false;
-      const list = byPage.get(page) ?? [];
-      const toRemove = list.filter((it) => ids.has(it.id));
-      if (toRemove.length === 0) return false;
-      const ops: Op[] = toRemove.reverse().map((it) => ({ op: "remove", target: it.id }));
-      return applyOps(page, ops);
-    },
+    del: (page: number, ids: ReadonlySet<string>): boolean => eraseMarks(new Map([[page, ids]])),
+
+    erase: eraseMarks,
 
     set: setMarks,
 

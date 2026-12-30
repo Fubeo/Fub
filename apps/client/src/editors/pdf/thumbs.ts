@@ -3,6 +3,7 @@
 import { api } from "../../host/ipc";
 import { t } from "../../i18n/strings";
 import { motionLevel } from "../../moto/level";
+import { openVaultRoot, vaultArg } from "../../state/store";
 import type { Lifetime } from "../../ui/lifetime";
 import type { PdfTileHandle } from "./doc";
 import { PDV } from "./layout";
@@ -73,6 +74,9 @@ export function wireThumbs(state: PdfViewState, life: Lifetime): PdfThumbsHandle
   let slots: readonly ThumbSlot[] = [];
   let open = false;
   let disposed = false;
+  /// Una scelta fatta mentre la lettura di quella salvata era in volo.
+  let chosen = false;
+  const vault = openVaultRoot();
 
   const freeThumb = (item: LiveThumb): void => {
     if (item.handle) {
@@ -202,10 +206,11 @@ export function wireThumbs(state: PdfViewState, life: Lifetime): PdfThumbsHandle
 
   const setOpen = (next: boolean): void => {
     if (disposed) return;
+    chosen = true;
     open = next;
     thumbs.hidden = !open;
     toggleBtn?.setAttribute("aria-pressed", String(open));
-    void api.setViewState(THUMB_STATE_KEY, open ? "1" : "0").catch(() => {});
+    void api.setViewState(THUMB_STATE_KEY, open ? "1" : "0", ...vaultArg(vault)).catch(() => {});
     if (!open) {
       clearAll();
       return;
@@ -243,9 +248,9 @@ export function wireThumbs(state: PdfViewState, life: Lifetime): PdfThumbsHandle
 
   // Ripristina stato salvato (se presente)
   void api
-    .viewState(THUMB_STATE_KEY)
+    .viewState(THUMB_STATE_KEY, ...vaultArg(vault))
     .then((saved) => {
-      if (disposed) return;
+      if (disposed || chosen) return;
       if (saved === "1" && !open) {
         open = true;
         thumbs.hidden = false;
