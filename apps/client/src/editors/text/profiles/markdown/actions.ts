@@ -26,6 +26,7 @@ import { t } from "../../../../i18n/strings";
 import { withLineBreaks } from "../../line-breaks";
 import { isStrictlyInsideCode } from "./parser";
 import {
+  besideWikilink,
   COMMENT_PAIR,
   enclosingAt,
   HIGHLIGHT_PAIR,
@@ -755,14 +756,18 @@ function given(params: Readonly<Record<string, unknown>>): boolean {
   return Object.keys(params).length > 0;
 }
 
+function inWikilink(state: EditorState): boolean {
+  const here = mainElements(state);
+  return here.has("wikilink") || here.has("embed");
+}
+
 /// Il link: la selezione ne diventa il testo, o l'indirizzo se lo è già; il
 /// cursore finisce dove resta da scrivere. Dentro un link lo toglie, e resta
 /// il testo. Un wikilink e un incorporamento sono già un collegamento, e non
 /// di questa forma: lì non c'è niente da fare.
 const toggleLink: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false;
-  const here = mainElements(state);
-  if (here.has("wikilink") || here.has("embed")) return false;
+  if (inWikilink(state)) return false;
   const link = enclosing(state, LINK);
   if (link) {
     const marks = link.getChildren("LinkMark");
@@ -782,7 +787,7 @@ const toggleLink: StateCommand = ({ state, dispatch }) => {
 function wrapLink(prefix: string): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
-    let { from, to } = state.selection.main;
+    let { from, to } = besideWikilink(state, state.selection.main);
     if (from === to && prefix === "") {
       const word = state.wordAt(from);
       if (word) ({ from, to } = word);
@@ -878,7 +883,7 @@ function diagramOf(id: string): StateCommand | null {
 function insertInline(text: string): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
-    const range = state.selection.main;
+    const range = besideWikilink(state, state.selection.main);
     const before = state.doc.sliceString(Math.max(0, range.from - 1), range.from);
     const insert = `${before === "" || /\s/.test(before) ? "" : " "}${text} `;
     dispatch(state.update({
@@ -909,7 +914,7 @@ const insertFootnote: StateCommand = ({ state, dispatch }) => {
   // davanti alla definizione si conta col richiamo già scritto: in fondo alla
   // nota sta lui sull'ultima riga.
   const nl = "\n";
-  const at = state.selection.main.to;
+  const at = besideWikilink(state, state.selection.main).to;
   const called = `${text.slice(0, at)}${reference}${text.slice(at)}`;
   const tail = called.endsWith(`${nl}${nl}`) ? "" : called.endsWith(nl) ? nl : `${nl}${nl}`;
   const definition = `${tail}${reference}: `;
@@ -1199,7 +1204,7 @@ const ACTIONS: readonly (readonly [string, MarkdownAction])[] = [
   [EDIT_FORMULA_ACTION, { run: editFormulaCommand, applicable: formulaAtCursor, chord: EDIT_FORMULA_CHORD }],
   ["markdown.comment", { run: toggleComment, active: pressed("comment"), prose: true }],
   ["markdown.clear", { run: clearFormatting, applicable: wouldRun(clearFormatting), prose: true }],
-  ["markdown.link", { run: perBlock(toggleLink), active: pressed("link"), prose: true }],
+  ["markdown.link", { run: perBlock(toggleLink), applicable: (state) => !inWikilink(state), active: pressed("link"), prose: true }],
   ["markdown.wikilink", {
     run: toggleWikilink,
     active: pressed("wikilink"),

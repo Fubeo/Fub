@@ -70,21 +70,20 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
-- lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)
+- lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`)
 - lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
 - lieve · Disegno con la radice scalata: un'istanza di simbolo con un contorno non è riconosciuta dal motore, e scollegarla o sostituirla si rifiuta
-- lieve · Disegno, «Rendi perfetto al pixel» su un testo: quando il motore ne conosce i caratteri lo stringe o lo allarga di meno di un pixel invece di spostarlo soltanto (`pixel_perfect` del motore; `tests/pixel_testo.rs` passa solo in un processo suo)
 - lieve · Chiudendo o ricaricando Fub restano scoperti: una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 - lieve · Banco: i casi della forma ferma (numero di una Base, casella e linguetta del foglio, gruppi e titoli della lavagna, Excalidraw, nome nella testata, Word) diventano fissi in `bench/cursore-fermo.mjs`, accanto alle note
 - lieve · Documenti Word molto lunghi: a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera (`session/layout.rs`)
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
-- lieve · Link: spostando una nota, un link in linea con la destinazione a capo dentro una citazione o un elenco non si riscrive (si dice quale)
+- lieve · Link: spostando una nota, un link per riferimento con l'etichetta a capo dentro una citazione non si riscrive (si dice quale) se due definizioni portano allo stesso file
 - lieve · Due vault: le scelte della barra fluttuante si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`kit/floating-bar/store.ts`; aspetta il lavoro sulla barra)
 - lieve · Nucleo: rinomina di sole maiuscole insieme a un salvataggio su macOS/Windows, da provare lì (`storage/rooted.rs`, `with_move_locks`)
 - lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
 - medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
-- lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; un `^id` scritto a mano prima dei `#` di chiusura di un titolo non è letto (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
+- lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; manca l'indirizzo di una voce annidata; formula incollata con più cursori
 - lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese
 - lieve · Disegno, gruppo ritagliato: ritoccato con un altro programma si apre come grafica semplice, e alla prima modifica i suoi pezzi prendono id nuovi. Quando Fub lo riscrive, un pezzo perde la classe, i commenti e i `<tspan>`; i pezzi senza riempimento né traccia e i gruppi vuoti spariscono; quelli nascosti finiscono nel file dopo i ritagliati; una linea dritta collegata, un poligono o una stella diventano grafica semplice
 

@@ -598,6 +598,18 @@ describe("il filtro", () => {
     expect(formatIssues(checkAccessibility(host))).toBe("");
   });
 
+  it("Individua oggetto svuota il filtro che nasconde la riga, e lascia quello che la mostra", () => {
+    mount(FILTERED);
+    tree.setFiltering(true);
+    find("porta", "shape");
+    expect(tree.locate("p")).toBe(true);
+    expect([search().value, kind().value]).toEqual(["porta", "shape"]);
+    expect(active()?.dataset.key).toBe("p");
+    expect(tree.locate("t")).toBe(true);
+    expect([search().value, kind().value, status()]).toEqual(["", "all", ""]);
+    expect(active()?.dataset.key).toBe("t");
+  });
+
   it("la stessa voce ridata con un nome nuovo si cerca col nome nuovo", () => {
     // Chi fa l'albero ridà la stessa voce quando l'oggetto non cambia, ma
     // ciò che la descrive può cambiare (il colore che si vede).

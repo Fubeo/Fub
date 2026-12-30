@@ -29,7 +29,7 @@ export async function prendiLoStile(ctx: EditorContext, punto: Point, copia: () 
   if (preso === null) return;
   const { riempimento, contorno } = await copia();
   if (ctx.disposed || ctx.motoreTool !== CONTAGOCCE || ctx.selection.length > 0) return;
-  const pieno = preso.fill !== "none";
+  const pieno = preso.paint.fill !== "none";
   // Una forma senza contorno dà il suo riempimento anche alle linee, come nel Semplice:
   // «Nessun contorno» farebbe nascere linee che non si vedono.
   const linea = preso.stroke !== "none" ? preso.stroke : preso.fill;
@@ -41,7 +41,7 @@ export async function prendiLoStile(ctx: EditorContext, punto: Point, copia: () 
   }
   if (contorno && preso.strokeWidth !== null) ctx.setWidth(preso.strokeWidth);
   if (riempimento) {
-    if (pieno) ctx.fillColor = preso.fill;
+    if (preso.fill !== "none") ctx.fillColor = preso.fill;
     ctx.shapeFill = pieno ? "pieno" : "vuoto";
   }
   if (!riempimento && !contorno) return;

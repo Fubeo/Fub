@@ -101,15 +101,16 @@ e rende il fuoco alla percentuale; aperto da tastiera, il fuoco ci entra.
 
 Nel Disegno completo, ≡ › Visualizza ha la griglia («Mostra griglia» e
 «Aggancia alla griglia», le stesse impostazioni del Semplice), «Aggancia ai
-pixel», «Guide sensibili», «Aggancia al punto», «Aggancia ai glifi», «Mostra
+pixel», «Guide sensibili», «Aggancia al punto», «Aggancia a glifo», «Mostra
 griglia trasparenza», il contorno, i righelli del bordo del foglio
-(«Mostra righelli»), «Nascondi bordi», «Nascondi riquadro di delimitazione» e
-«Nascondi tavole da disegno», «Reimposta rotazione vista», che è spenta finché
-la vista non è girata, e «Vai alla tavola da disegno…», spenta se il disegno non
-ha tavole. Le voci stanno in sette file, separate da una riga: griglia e
-aggancio; guide e agganci del motore; trasparenza, contorno e righelli; bordi,
-riquadro e tavole; la croce di precisione; la rotazione; la tavola da
-inquadrare. Le
+(«Mostra righelli»), le [guide](drawing-rulers.md), «Nascondi bordi», «Nascondi
+riquadro di delimitazione», «Nascondi tavole», «Mostra spazi vuoti pittura
+dinamica», «Ruota vista», «Reimposta rotazione vista», che è spenta finché la
+vista non è girata, «Vai alla tavola», spenta se il disegno non ha tavole, e la
+[«Modalità di disegno»](drawing-layers.md). Le voci stanno in file, separate da
+una riga: griglia e aggancio; guide sensibili e agganci del motore; trasparenza,
+contorno e righelli; guide; bordi, riquadro, tavole e spazi vuoti; la croce di
+precisione; la rotazione; la tavola da inquadrare; la modalità di disegno. Le
 voci «Nascondi» hanno la spunta quando nascondono davvero. «Usa cursori di
 precisione» mette la croce al posto del cursore degli strumenti che disegnano
 (penna, matita, forme, pennelli e gomma dei punti di ancoraggio); la scelta resta
@@ -124,14 +125,14 @@ restano quelle che si vedono. Le frecce spostano la selezione fino al pixel
 seguente, e con Maiusc di cinque. Nel Semplice l'aggancio al pixel non agisce:
 il valore resta salvato con la griglia, e lì i punti non si arrotondano.
 
-«Guide sensibili», «Aggancia al punto» e «Aggancia ai glifi» sono gli
+«Guide sensibili», «Aggancia al punto» e «Aggancia a glifo» sono gli
 interruttori di VectorCraft, con i suoi valori di serie: le prime due accese, la
 terza spenta. Valgono per gli strumenti del motore. Con le guide accese, un bordo
 o un punto tirato vicino al bordo, al centro o a un punto di un altro oggetto ci
 va sopra, e si vedono le linee della guida. Con le guide spente, «Aggancia al
 punto» porta il punto preso sul punto più vicino di un altro oggetto; spente
 tutte e due, il puntatore resta dov'è. Con la griglia che aggancia, le guide non
-agiscono, come in VectorCraft. «Aggancia ai glifi» arriva al motore, ma il motore
+agiscono, come in VectorCraft. «Aggancia a glifo» arriva al motore, ma il motore
 la usa solo con i testi.
 
 La carta del disegno è quella dei PDF: segue il tema, oppure resta chiara,
@@ -146,9 +147,9 @@ fondo suo: un PDF di sfondo, con la sua pagina, la copre. «Nascondi bordi»
 toglie il contorno di ogni oggetto scelto. «Nascondi riquadro di delimitazione»
 toglie la cornice della selezione, le sue maniglie, le misure e il rotore: senza
 maniglie non si ridimensiona né si gira la selezione con il mouse, ma la si
-sposta ancora trascinandola. «Nascondi tavole da disegno» toglie alle carte
+sposta ancora trascinandola. «Nascondi tavole» toglie alle carte
 delle tavole il bordo, l'ombra e il nome: le carte restano, col loro fondo.
-«Vai alla tavola da disegno…» apre un dialogo con le tavole in ordine, che parte
+«Vai alla tavola» apre un dialogo con le tavole in ordine, che parte
 da quella di adesso: «Vai» la inquadra nella finestra, Annulla ed Esc non
 cambiano la vista. Un clic su una tavola nella sezione «Tavole» del Design la
 inquadra allo stesso modo. I righelli stanno sul bordo in alto e a sinistra

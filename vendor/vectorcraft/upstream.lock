@@ -63,6 +63,10 @@ sha256 = "sha256:38838e56c7b94db9cc3cca277729b95b19ba0a0d79bcac7faed688b00724380
 path = "patches/0014-quote-in-pixel-css.patch"
 sha256 = "sha256:5fb8712097adb0c86eeab8683cc3f15b2d2c170f7ff6d91e38a1b7cbdcd595ca"
 
+[[patch]]
+path = "patches/0015-testo-al-pixel-senza-stringerlo.patch"
+sha256 = "sha256:ddfe827f3e6e2e77e81ab06f74e71021222bfc4d918144cc8ea73aeda95a1c5e"
+
 [[file]]
 path = "ASSETS.md"
 upstream = "sha256:2417b03b20596fb6d2b266c5acb2d31c1dd33a4922f1db49b4979f6d23975eaa"
@@ -1302,6 +1306,7 @@ upstream = "sha256:556a028514549c35387a95bf76d1badde19a5b39cce0223f22b62664e2dc5
 [[file]]
 path = "crates/engine/src/cmd/docinfo.rs"
 upstream = "sha256:da8d1a33de182105d43c42e5cf21f1e38f8a444f6c3c6c7b790b1603ff34cbe7"
+result = "sha256:e2a27035ac70870c463fd80e49080278719e480f2bec232431452acb8fd9e68b"
 
 [[file]]
 path = "crates/engine/src/cmd/docmenu.rs"

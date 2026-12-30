@@ -1256,11 +1256,11 @@ fn a_folder_with_a_reference_link_moves_and_the_undo_gives_the_text_back() {
     assert_eq!(text(&ws, "P/m.md"), body);
 }
 
-/// Un link che il formato non sa riscrivere (la destinazione a capo dentro una
-/// citazione) resta com'è e si nomina; il resto della nota si riscrive.
+/// Un link che il formato non sa riscrivere (l'etichetta a capo dentro una
+/// citazione, e due definizioni dello stesso file) resta com'è e si nomina; il resto della nota si riscrive.
 #[test]
 fn a_link_that_cannot_be_rewritten_is_named_and_does_not_stop_the_move() {
-    let body = "> ![](foto.png) ![f](\n> foto.png)\n";
+    let body = "> ![](foto.png) ![f][r\n> s]\n\n[r s]: foto.png\n[t]: foto.png\n";
     let vault = Vault::with(&[("a.md", body), ("foto.png", "x"), ("b.md", "[a](a.md)")]);
     let mut ws = vault.open();
     let error = ws

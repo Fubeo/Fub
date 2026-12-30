@@ -152,6 +152,21 @@ describe("collegamenti e rimandi", () => {
     expect(run("markdown.image", "|")).toBe("![|]()");
   });
 
+  it("dentro un wikilink non lo spezza: ciò che si inserisce va subito dopo", () => {
+    expect(run("markdown.image", "[[No|ta]] e")).toBe("[[Nota]]![|]() e");
+    expect(run("markdown.image", "![[No|ta]]")).toBe("![[Nota]]![|]()");
+    expect(run("markdown.image", "a ‹b [[No›ta]]")).toBe("a b [[Nota]]![|]()");
+    expect(run("markdown.footnote", "[[No|ta]] fine")).toBe("[[Nota]][^1] fine\n\n[^1]: |");
+    // Al bordo il posto è quello del cursore.
+    expect(run("markdown.image", "[[Nota]]|")).toBe("[[Nota]]![|]()");
+    expect(run("markdown.image", "|[[Nota]]")).toBe("![|]()[[Nota]]");
+  });
+
+  it("dentro un wikilink il pulsante del link è spento", () => {
+    expect(stateAt("markdown.link", "[[No|ta]]").enabled).toBe(false);
+    expect(stateAt("markdown.link", "[[Nota]]|").enabled).toBe(true);
+  });
+
   it("una nota prende il primo numero libero e si scrive in fondo", () => {
     expect(run("markdown.footnote", "Testo|")).toBe("Testo[^1]\n\n[^1]: |");
     expect(run("markdown.footnote", "Uno[^1] e due|\n\n[^1]: prima\n")).toBe(
