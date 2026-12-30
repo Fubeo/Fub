@@ -87,6 +87,19 @@ export const HTML_TWIN: Partial<Record<CursorElement, string>> = {
 };
 const htmlPair = (tag: string): RegExp => new RegExp(`<${tag}>(?:(?!</${tag}>)[^\\n])*?</${tag}>`, "g");
 
+/// Dove si inserisce qualcosa che ha parentesi sue (un'immagine, il richiamo di
+/// una nota, un altro collegamento): su `range`, o subito dopo il wikilink o
+/// l'incorporamento che un suo estremo spezzerebbe.
+export function besideWikilink(state: EditorState, range: Pick<Span, "from" | "to">): { from: number; to: number } {
+  for (const at of [range.to, range.from]) {
+    const link = pairAt(state, { from: at, to: at, empty: true }, WIKILINK_PAIR);
+    if (!link) continue;
+    const after = Math.max(range.to, link.to);
+    return { from: after, to: after };
+  }
+  return range;
+}
+
 /// Dentro una formula `$…$`, letta sul suo contenitore come fa la Lettura: può
 /// cominciare su una riga e chiudere sulla seguente.
 export function insideInlineMathAt(state: EditorState, range: Span): boolean {
