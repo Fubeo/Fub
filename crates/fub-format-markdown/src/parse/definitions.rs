@@ -71,7 +71,11 @@ pub(super) fn recover_definitions<'a>(
     let mut containers: Vec<Container> = Vec::new();
     if !source.contains("]:") {
         // I sourcepos di un capoverso si correggono anche senza definizioni.
-        if source.contains('\t') || root.descendants().any(ends_by_newlines) {
+        if source.contains('\t')
+            || root
+                .descendants()
+                .any(|node| ends_by_newlines(node) || may_swallow_newlines(node))
+        {
             walk_definitions(root, source, offsets, &mut defs, &mut containers);
         }
         return defs;
@@ -321,10 +325,15 @@ fn walk_definitions<'a>(
                 node.data.borrow_mut().sourcepos = sp;
             } else if rows.iter().all(|row| row.added == 0)
                 && !node.descendants().any(ends_by_newlines)
+                && !swallows_newlines(node, rows.len())
             {
                 return;
             }
-            let shift = Shift { rows, row_zero, n };
+            let mut shift = Shift {
+                rows,
+                row_zero,
+                anchor: (0, n),
+            };
             for child in node.children() {
                 shift.apply(child);
             }
@@ -526,6 +535,8 @@ struct Row {
     prefix: usize,
     /// Gli spazi che nel contenuto stanno al posto di un tab consumato a metà.
     added: usize,
+    /// Quanti byte ne restano nel contenuto, col terminatore.
+    len: usize,
 }
 
 /// Le righe del paragrafo. `column` è la colonna dove comincia la prima: lì il
@@ -533,12 +544,24 @@ struct Row {
 fn rows_of(column: usize, slice: &str, containers: &[Container]) -> Vec<Row> {
     lines_of(slice)
         .enumerate()
-        .map(|(k, row)| match k {
-            0 => Row {
-                prefix: column - 1,
-                added: 0,
-            },
-            _ => row_prefix(row, containers),
+        .map(|(k, line)| {
+            let mut row = match k {
+                0 => Row {
+                    prefix: column - 1,
+                    ..Row::default()
+                },
+                _ => row_prefix(line, containers),
+            };
+            // Il prefisso della prima riga sta fuori dalla fetta.
+            let cut = if k == 0 { 0 } else { row.prefix };
+            let end = line.as_ptr() as usize - slice.as_ptr() as usize + line.len();
+            let terminator = match &slice.as_bytes()[end..] {
+                [b'\r', b'\n', ..] => 2,
+                [_, ..] => 1,
+                [] => 0,
+            };
+            row.len = line.len().saturating_sub(cut) + row.added + terminator;
+            row
         })
         .collect()
 }
@@ -651,7 +674,7 @@ fn row_prefix(row: &str, containers: &[Container]) -> Row {
     if all {
         return Row {
             prefix: cursor.first_nonspace(b).at,
-            added: 0,
+            ..Row::default()
         };
     }
     let halved = b.get(cursor.at) == Some(&b'\t') && cursor.halved;
@@ -662,6 +685,7 @@ fn row_prefix(row: &str, containers: &[Container]) -> Row {
         } else {
             0
         },
+        len: 0,
     }
 }
 
@@ -723,13 +747,46 @@ fn ends_by_newlines<'a>(node: &'a AstNode<'a>) -> bool {
         )
 }
 
+/// `true` se comrak può averci letto dentro un a capo senza contarlo: la
+/// destinazione, il titolo o l'etichetta di un link.
+fn may_swallow_newlines<'a>(node: &'a AstNode<'a>) -> bool {
+    matches!(
+        node.data.borrow().value,
+        NodeValue::Link(_) | NodeValue::Image(_)
+    )
+}
+
+/// `true` se in un paragrafo di `rows` righe comrak ha contato meno a capo di
+/// quanti ce ne sono: gli altri li ha letti dentro un link.
+fn swallows_newlines<'a>(paragraph: &'a AstNode<'a>, rows: usize) -> bool {
+    if rows < 2 || !paragraph.descendants().any(may_swallow_newlines) {
+        return false;
+    }
+    let counted: usize = paragraph.descendants().map(newlines_counted).sum();
+    counted + 1 < rows
+}
+
+/// Gli a capo di cui comrak ha tenuto conto leggendo questo nodo.
+fn newlines_counted<'a>(node: &'a AstNode<'a>) -> usize {
+    if ends_by_newlines(node) {
+        let sp = node.data.borrow().sourcepos;
+        return sp.end.line - sp.start.line;
+    }
+    usize::from(matches!(
+        node.data.borrow().value,
+        NodeValue::SoftBreak | NodeValue::LineBreak
+    ))
+}
+
 /// La correzione dei sourcepos dentro un paragrafo.
 struct Shift {
     rows: Vec<Row>,
     /// La riga del sorgente dove comincia il paragrafo intero.
     row_zero: usize,
-    /// Quante righe hanno preso le definizioni in testa.
-    n: usize,
+    /// Una riga come la conta comrak (dall'inizio del paragrafo) e la riga del
+    /// paragrafo che è davvero. All'inizio le separano le definizioni in testa;
+    /// poi, ogni a capo letto dentro un link, che comrak non conta.
+    anchor: (usize, usize),
 }
 
 impl Shift {
@@ -737,37 +794,52 @@ impl Shift {
         self.rows.get(k).copied().unwrap_or_default()
     }
 
-    /// La colonna vera di un punto che comrak mette sulla riga `line`, contata
-    /// col prefisso della riga `used` del paragrafo.
-    fn column(&self, line: usize, column: usize, used: usize) -> usize {
-        let row = self.row(line.saturating_sub(self.row_zero) + self.n);
-        (column + row.prefix)
-            .saturating_sub(self.row(used).prefix + row.added)
-            .max(1)
+    /// La riga del paragrafo e la colonna vere di un punto che comrak mette
+    /// alla riga `line`, contata col prefisso della riga `used`.
+    fn place(&self, line: usize, column: usize, used: usize) -> (usize, usize) {
+        let (counted, real) = self.anchor;
+        let mut k = real + line.saturating_sub(counted);
+        // Dopo un a capo non contato la colonna continua oltre la fine della
+        // riga: quel che avanza sta sulle successive.
+        let mut at = column.saturating_sub(self.row(used).prefix + 1);
+        while k + 1 < self.rows.len() && at >= self.row(k).len {
+            at -= self.row(k).len;
+            k += 1;
+        }
+        let row = self.row(k);
+        (k, (at + row.prefix + 1).saturating_sub(row.added).max(1))
     }
 
-    fn apply<'a>(&self, node: &'a AstNode<'a>) {
+    /// Nell'ordine del sorgente: gli a capo che un nodo contiene spostano la
+    /// sua fine e tutto ciò che viene dopo.
+    fn apply<'a>(&mut self, node: &'a AstNode<'a>) {
         let mut sp = node.data.borrow().sourcepos;
         // `comrak` toglie le definizioni dal contenuto ma non le loro righe dal
         // suo `line_offsets`: la riga `k` del residuo porta il prefisso della
         // riga `k` del paragrafo intero, mentre sta sulla riga `k + n`.
         let start = sp.start.line.saturating_sub(self.row_zero);
         let end = sp.end.line.saturating_sub(self.row_zero);
-        // La fine di un codice, di una formula o di un tag su più righe prende
-        // il prefisso contando le righe dal nodo invece che dal paragrafo.
-        let end_used = if ends_by_newlines(node) {
-            end - start
-        } else {
-            end
-        };
-        sp.start.column = self.column(sp.start.line, sp.start.column, start);
-        sp.end.column = self.column(sp.end.line, sp.end.column, end_used);
-        sp.start.line += self.n;
-        sp.end.line += self.n;
-        node.data.borrow_mut().sourcepos = sp;
+        let by_newlines = ends_by_newlines(node);
+        let newlines = newlines_counted(node);
+        let (row, column) = self.place(start, sp.start.column, start);
+        sp.start.line = self.row_zero + row;
+        sp.start.column = column;
         for child in node.children() {
             self.apply(child);
         }
+        if by_newlines {
+            self.anchor = (end, row + newlines);
+        }
+        // La fine di un codice, di una formula o di un tag su più righe prende
+        // il prefisso contando le righe dal nodo invece che dal paragrafo.
+        let end_used = if by_newlines { newlines } else { end };
+        let (end_row, column) = self.place(end, sp.end.column, end_used);
+        sp.end.line = self.row_zero + end_row;
+        sp.end.column = column;
+        if newlines > 0 && !by_newlines {
+            self.anchor = (start + 1, row + 1);
+        }
+        node.data.borrow_mut().sourcepos = sp;
     }
 }
 
@@ -793,6 +865,56 @@ mod tests {
         let model = super::super::parse_markdown(source, &ParseContext::obsidian("nota.md"));
         FORCE_SHADOW.with(|f| f.set(false));
         format!("{model:?}")
+    }
+
+    /// Un a capo dentro un link non sposta ciò che lo segue: ogni coppia di
+    /// pezzi, in ogni contenitore, dà gli span dei pezzi com'è scritta.
+    #[test]
+    fn a_newline_inside_a_link_does_not_move_what_follows() {
+        const PIECES: [&str; 9] = [
+            "[a](~x.md)",
+            "![a](x.md \"t~u\")",
+            "[a][r~s]",
+            "[a~b](<x.md>)",
+            "`c~d`",
+            "<b~c>",
+            "*e~[f](~y.md)*",
+            "[[W]]",
+            "[g](z.md)",
+        ];
+        for next in ["\n", "\r\n", "\n> ", "\n  ", "\n>   ", "\n> > "] {
+            let first = match next.trim_start_matches(['\r', '\n']) {
+                "  " => "- ",
+                ">   " => "> - ",
+                other => other,
+            };
+            for one in PIECES {
+                for two in PIECES {
+                    for between in [" è ", "~"] {
+                        let text = format!("{one}{between}{two} [[Z]]~[z](z.md)");
+                        let body = text.replace('~', next);
+                        let source = format!("{first}{body}\n\n[r s]: x.md\n");
+                        let ctx = ParseContext::obsidian("nota.md");
+                        let model = super::super::parse_markdown(&source, &ctx).unwrap();
+                        let links = [one, two, "[[Z]]", "[z](z.md)"]
+                            .iter()
+                            .filter(|piece| piece.contains('['))
+                            .count();
+                        assert_eq!(model.links.len(), links, "{source:?}");
+                        // Con un a capo dopo la destinazione comrak chiude il
+                        // link alla fine di quella.
+                        for link in &model.links {
+                            let found = &source[link.span.start..link.span.end];
+                            assert!(
+                                (found.starts_with('[') || found.starts_with("!["))
+                                    && (found.ends_with([')', ']']) || found.ends_with("](x.md")),
+                                "{source:?}: {found:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

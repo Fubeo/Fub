@@ -180,6 +180,15 @@ fn dopo_una_tabulazione_l_indirizzo_resta_intero() {
     }
 }
 
+/// Un link a pagina su più righe non sposta le posizioni di ciò che segue.
+#[test]
+fn dopo_un_link_a_capo_il_segno_va_al_posto_giusto() {
+    assert_eq!(
+        convert("[[g\nh]]\n<bear://x>\n").as_deref(),
+        Some("[[g\nh]]\n<bear://x> [bear-link]\n")
+    );
+}
+
 #[test]
 fn codice_frontmatter_e_definizioni_non_prendono_il_segno() {
     for source in [
@@ -196,8 +205,6 @@ fn codice_frontmatter_e_definizioni_non_prendono_il_segno() {
         "a | `b\n|c bear://x` d\n",
         "<i t=\"`\"> `bear://x`\n",
         "a <!-- bear://x --> b\n",
-        // Un link a pagina su più righe sposta le posizioni di ciò che segue.
-        "[[g\nh]]\n<bear://x>\n",
         // La quadra del segno chiuderebbe quella aperta, e nascerebbe un link.
         "[i \nbear://x \n[[g \n]]>\n",
         // Il testo di un titolo è l'indirizzo con cui altre note lo citano.

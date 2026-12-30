@@ -281,8 +281,7 @@ impl Definitions {
             return leads_there(site).then_some(site.dest);
         }
         // Forse è un link inline che non si è saputo leggere. Un riferimento
-        // finisce con la parentesi della sua etichetta, salvo quando va a capo
-        // in una citazione, dove lo span di comrak si ferma prima.
+        // finisce con la parentesi della sua etichetta.
         if whole.contains("](") && !whole.ends_with(']') {
             return None;
         }
@@ -366,9 +365,17 @@ fn inline_destination(source: &str, rewrite: &LinkRewrite) -> Result<Option<Span
 /// La destinazione che comincia dopo la parentesi in `opener`, se il link si
 /// chiude in `end`.
 fn destination_closing_at(source: &str, opener: usize, end: usize) -> Option<Range<usize>> {
+    // Dopo un a capo la riga ricomincia coi segni delle citazioni che la
+    // contengono: non sono del link.
     let blanks = |at: usize| {
+        let mut line_start = false;
         let rest = source.as_bytes()[at..].iter();
-        at + rest.take_while(|byte| is_blank(**byte)).count()
+        at + rest
+            .take_while(|&&byte| {
+                line_start |= matches!(byte, b'\n' | b'\r');
+                is_blank(byte) || (line_start && byte == b'>')
+            })
+            .count()
     };
     let (after, dest, start) = dest_at(source, blanks(opener))?;
     let title = blanks(after);
@@ -425,6 +432,69 @@ mod tests {
             rewritten("prima ![[Old#Heading|label]] dopo", "New"),
             "prima ![[New#Heading|label]] dopo"
         );
+    }
+
+    /// Ogni link della nota, riscritto da solo.
+    fn each_rewritten(source: &str) -> Vec<String> {
+        let ctx = ParseContext::obsidian("note.md");
+        let model = parse_markdown(source, &ctx).expect("parse");
+        let one = |link: &fub_abi::model::Link| {
+            let rewrite = LinkRewrite {
+                span: link.span,
+                target: link.target.clone(),
+                replacement: "N".to_string(),
+            };
+            let edits = rewrite_links(source, &ctx, &[rewrite])
+                .unwrap_or_else(|e| panic!("{source:?}, {:?}: {e:?}", link.target));
+            let request = EditRequest::new(Revision::of(source), edits);
+            request.apply_to(source).expect("apply").0
+        };
+        model.links.iter().map(one).collect()
+    }
+
+    /// La destinazione, il titolo e l'etichetta di un link possono andare a
+    /// capo, anche dentro una citazione o una voce: si riscrive quel link, e
+    /// quelli che lo seguono nello stesso paragrafo.
+    #[test]
+    fn a_link_wrapped_inside_its_parentheses_is_rewritten_and_so_are_the_next() {
+        for source in [
+            "[a](\n@A)\n[b](@B)\n[[@C]]",
+            "[a](@A\n\"t\")\n[b](@B)",
+            "[a](@A \"t\nu\")\n[b](@B)",
+            "[a](\r\n@A)\r\n[b](@B) [[@C]]",
+            "> [a](\n> @A)",
+            "> [a](@A\n> \"t\") [b](@B)\n> [[@C]]",
+            "> [a](@A\n> )",
+            "> [a](@A \"t\n> u\") [b](@B)\n> [c](@C)",
+            "> [a](\n@A) [b](@B)",
+            ">[a](\n><@A>)",
+            "> > [a](\n> > @A)\n> > [b](@B)",
+            "- [a](\n  @A) è [b](@B)\n  [[@C]]",
+            "- [a](\n  @A\n  \"t\") [b](@B)",
+            "- [ ] [a](\n  @A) [b](@B)",
+            "> - [a](\n>   @A) *x\n>   [b](@B)*",
+            "> [!note]\n> [a](\n> @A)\n> [b](@B)",
+            "> ![a](\n> @A) [![i](\n> @B)](\n> @C)",
+            "- x [a](\n  @A) `c\n  d` [b](@B)\n  [c](@C)",
+            "[x]: z.md\n[a](\n@A) [b](@B)\n[c](@C)",
+            "Un[^1].\n\n[^1]: [a](\n    @A) [b](@B)\n    [[@C]]",
+        ] {
+            let names = ["A", "B", "C"]
+                .iter()
+                .filter(|n| source.contains(&format!("@{n}")));
+            let written = |changed: &str| {
+                let named = |text: String, name: &str| {
+                    let new = if name == changed { "N" } else { name };
+                    text.replace(&format!("@{name}"), new)
+                };
+                ["A", "B", "C"].into_iter().fold(source.to_string(), named)
+            };
+            let mut found = each_rewritten(&written(""));
+            let mut expected: Vec<String> = names.map(|name| written(name)).collect();
+            found.sort();
+            expected.sort();
+            assert_eq!(found, expected, "{source:?}");
+        }
     }
 
     /// Il bersaglio si legge come lo legge il parser, con gli escape sciolti:
