@@ -63,6 +63,10 @@ questi due gruppi non scendono in «…». La sbirciata, sotto i 620 px, lascia
 a vista solo una striscia di 40 px della nota. Al telefono valgono le regole
 sue.
 
+Un'immagine, il richiamo di una nota o un collegamento scelto dalle proposte,
+inseriti col cursore dentro un wikilink o un incorporamento, vanno subito dopo
+la sua chiusura, senza spezzarlo. Lì il pulsante del link è spento.
+
 ## Le forme della barra
 
 L'impostazione `editor.toolbar` sceglie la forma: `compatta` (di serie),
