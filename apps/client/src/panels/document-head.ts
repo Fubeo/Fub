@@ -168,7 +168,13 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest(".ph-dir, input, .sheet-title-edit")) return;
       if (event.detail > 1 || openEntries().length < 2) return;
-      openTabSwitcher({ paneId: r.id });
+      // Il nome si rinomina col doppio clic: la tavola che si apre al primo
+      // colpo copre il nome, e il secondo colpo le arriva sopra.
+      const name = target?.closest<HTMLElement>(".ph-name");
+      openTabSwitcher({
+        paneId: r.id,
+        second: name ? { over: name, run: () => void openTitleRename(r.id) } : undefined,
+      });
     });
     const fmt = document.createElement("span");
     fmt.className = "ph-fmt";

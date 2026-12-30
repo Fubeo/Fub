@@ -29,6 +29,9 @@ export interface TabSwitcherOptions {
   readonly mod?: string;
   readonly step?: number;
   readonly paneId?: string;
+  /// Chi ha aperto la tavola con un clic aspetta anche il doppio clic: il
+  /// secondo colpo, se cade ancora sopra `over`, chiude la tavola e fa `run`.
+  readonly second?: { readonly over: Element; readonly run: () => void } | undefined;
 }
 
 interface SwitcherState {
@@ -415,6 +418,19 @@ export function openTabSwitcher(options: TabSwitcherOptions = {}): void {
     renderList();
   });
   escBtn.addEventListener("click", () => closeTabSwitcher(false));
+  const second = options.second;
+  if (second) {
+    // In cattura: il doppio clic vale anche se la carta copre quel punto.
+    host.addEventListener("click", (event) => {
+      if (event.detail !== 2) return;
+      const at = second.over.getBoundingClientRect();
+      if (event.clientX < at.left || event.clientX > at.right || event.clientY < at.top || event.clientY > at.bottom) return;
+      event.stopPropagation();
+      event.preventDefault();
+      closeTabSwitcher(false);
+      second.run();
+    }, { capture: true });
+  }
   host.addEventListener("click", (event) => {
     if (event.target === host) {
       closeTabSwitcher(false);
