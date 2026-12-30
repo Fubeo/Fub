@@ -182,4 +182,22 @@ describe("la sezione Colore del Design", () => {
     ]);
     c.chiudi();
   });
+
+  it("i pulsanti spenti dicono perché: niente scelto, o il lato attivo che manca, anche quando il lato cambia", () => {
+    const { c, corpo } = completo(0);
+    const [scambia, nessuno, diSerie] = pulsanti(corpo);
+    for (const uno of [scambia, nessuno, diSerie]) {
+      expect(uno!.disabled).toBe(true);
+      expect(uno!.title).toBe(t("draw.colore.scegli"));
+    }
+    c.chiudi();
+    const linea = completo(1, { contorno: { valore: "#0000ff" } });
+    const [, spento, , sfumatura] = pulsanti(linea.corpo);
+    const manca = t("draw.colore.manca", { lato: t("draw.properties.fill") });
+    expect([spento!.disabled, spento!.title, sfumatura!.title]).toEqual([true, manca, manca]);
+    pozzi(linea.corpo)[1]!.querySelector("button")!.click();
+    expect(spento!.disabled).toBe(false);
+    expect(spento!.title).toBe(t("draw.colore.nessuno.nota", { lato: t("draw.properties.stroke") }));
+    linea.c.chiudi();
+  });
 });

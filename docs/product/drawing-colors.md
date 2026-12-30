@@ -156,15 +156,17 @@ Completo, i campi tornano.
 - **Riempimento e Contorno**, uno sotto l'altro, col colore che il pannello ha
   già: un colore, «nessuno», una sfumatura o un motivo per nome. Uno dei due è
   il **lato attivo**, col bordo accento e il nome in grassetto; aprire il
-  colore dell'altro lo fa attivo, anche per i tasti del motore. Un colore
-  scelto va sul suo lato con un comando solo.
+  colore dell'altro lo fa attivo, anche per i tasti del motore. Il tasto X
+  passa all'altro lato e la sezione lo mostra; il tasto / toglie il colore del
+  lato attivo. Un colore scelto va sul suo lato con un comando solo.
 - **Scambia** scambia riempimento e contorno; **Nessuno** toglie il colore del
   lato attivo; **Di serie** rimette il riempimento bianco e il contorno nero;
   **Sfumatura** dà al lato attivo l’ultima sfumatura usata (la prima volta, dal
   bianco al nero), che poi si cambia dalla sezione Sfumatura
-  ([Disegni, pannello delle proprietà](drawing-properties.md#le-sezioni)). È
-  spento, col perché, senza niente di scelto, con soli testi, con un oggetto
-  bloccato o su un lato che la selezione non ha.
+  ([Disegni, pannello delle proprietà](drawing-properties.md#le-sezioni)). Un
+  pulsante che adesso non fa niente è spento e dice perché: tutti senza niente
+  di scelto, Nessuno e Sfumatura su un lato che la selezione non ha, Sfumatura
+  anche con soli testi o con un oggetto bloccato.
 - Senza niente di scelto la sezione è spenta; un lato che gli oggetti scelti
   non hanno si spegne da solo e dice «Nessuno», col perché nel suggerimento
   («Contorno: la selezione non ne ha»): un'immagine non ha contorno, e
@@ -175,17 +177,23 @@ Completo, i campi tornano.
 
 Nella scheda **Risorse** la sezione **Campioni** mostra i campioni del
 documento in una griglia, col conto («24 campioni»); con molti campioni la
-griglia scorre dentro la scheda.
+griglia scorre dentro la scheda. La scheda segue il disegno e la selezione
+mentre è aperta, e il fuoco resta dov'era.
 
 - **Un clic sceglie** un campione (il segno ✓) e, se ci sono oggetti scelti,
   lo dà al lato attivo della sezione Colore, riempimento o contorno, con un
   comando solo. Il doppio clic apre le opzioni. Le frecce, Inizio e Fine
   muovono il fuoco fra i campioni.
 - **Nuovo…** apre la finestra «Nuovo campione»: il nome, il colore col
-  selettore dei colori e la nota che il campione è globale. Un nome vuoto o
-  già di un altro campione tiene la finestra aperta e lo dice.
+  selettore dei colori e la nota che il campione è globale. Un nome vuoto, già
+  di un altro campione (anche con altre maiuscole), che è un colore (`#ff0000`)
+  o riservato (`[None]`, `[Registration]`) tiene la finestra aperta e lo dice.
 - **Opzioni…** apre «Opzioni del campione» per quello scelto: rinominarlo o
   cambiarne il colore cambia tutti gli oggetti che lo usano, in un passo.
+- Due campioni con lo stesso nome possono arrivare da un altro programma: i
+  comandi valgono sul primo, e il secondo si può scegliere ma non usare finché
+  il primo non cambia nome. Lo stesso per un campione col nome riservato. Le
+  azioni sono spente e dicono perché.
 - **Elimina** toglie il campione scelto: chi lo usava tiene il suo colore.
 - **Duplica** fa una copia del campione scelto, subito dopo di lui; il motore
   la chiama «… copy», e si rinomina con Opzioni. **Ordina per nome** mette i
@@ -255,8 +263,8 @@ finestra.
 
 - **Temi di colore (K6 T14, temi).** Nella scheda Risorse, il pannello «Temi di
   colore» elenca i temi della libreria con i loro colori. «Salva tema dai colori
-  scelti» prende il riempimento e il contorno della selezione (senza selezione il
-  pulsante è spento, con la frase); un nome vuoto o già di un tema si dice sotto il
+  scelti» prende il riempimento e il contorno della selezione, se sono colori pieni
+  e uguali per tutti gli oggetti scelti (se no il pulsante è spento, con la frase); un nome vuoto o già di un tema si dice sotto il
   campo prima del motore. «Togli tema» toglie quello scelto. Se la lista non
   arriva il pannello lo dice, con «Riprova». La libreria sta nelle
   preferenze del motore (`draw.motore`): salvare e togliere non cambiano il disegno,

@@ -48,6 +48,8 @@ export interface OpzioniPannelloRisorse {
   readonly modello: () => DocumentModel | null;
   /// La selezione di adesso.
   readonly selezione: () => Selezione;
+  /// Il riempimento e il contorno della selezione, che «Temi di colore» salva; senza, non ce ne sono.
+  readonly colori?: () => ColoriSelezione;
 }
 
 /// Una lista di sezioni montata dentro un contenitore: le sezioni che si
@@ -143,9 +145,12 @@ export function campioniNonUsati(modello: DocumentModel): string[] {
 
 /// I campioni del documento per le sezioni della scheda: l'elenco subito, quelli non usati quando
 /// servono.
-function campioniPerSezioni(modello: DocumentModel | null): CampioniDocumento {
+function campioniPerSezioni(leggi: () => DocumentModel | null): CampioniDocumento {
+  const modello = leggi();
+  const elenco = (di: DocumentModel | null): CampioneDocumento[] => (di === null ? [] : campioniDel(di));
   return {
-    elenco: modello === null ? [] : campioniDel(modello),
+    elenco: elenco(modello),
+    adesso: () => elenco(leggi()),
     nonUsati: () => (modello === null ? [] : campioniNonUsati(modello)),
   };
 }
@@ -197,6 +202,36 @@ function sezioneCampioni(modello: () => DocumentModel | null): Sezione {
       contenitore.append(gruppo);
       corpo.append(contenitore);
     },
+  };
+}
+
+/// Le parti di `dentro` che prendono il fuoco, nell'ordine in cui stanno.
+const conFuoco = (dentro: Element): HTMLElement[] => [...dentro.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex]")];
+
+/// Il fuoco che sta dentro `host`, da rimettere dopo un giro: chi usa la tastiera resta dov'era anche
+/// se la sezione si rifà. Torna sullo stesso elemento, o su quello rifatto allo stesso posto con lo
+/// stesso nome; se non c'è più, sul titolo della sua sezione.
+function fuocoDi(host: HTMLElement): () => void {
+  const prima = document.activeElement;
+  if (!(prima instanceof HTMLElement) || prima === host || !host.contains(prima)) return () => undefined;
+  const sezione = prima.closest<HTMLElement>("[data-section]");
+  const nome = (uno: HTMLElement): string => `${uno.tagName} ${uno.getAttribute("aria-label") ?? uno.textContent ?? ""}`;
+  const posto = sezione === null ? -1 : conFuoco(sezione).indexOf(prima);
+  const suo = nome(prima);
+  const caret = prima instanceof HTMLInputElement ? prima.selectionStart : null;
+  return () => {
+    if (document.activeElement === prima) return;
+    // Un altro ha preso il fuoco durante il giro (una finestra che si apre): è suo.
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    if (sezione === null || !sezione.isConnected) return;
+    const rifatto = conFuoco(sezione)[posto];
+    const dove = prima.isConnected ? prima : rifatto !== undefined && nome(rifatto) === suo ? rifatto : null;
+    dove?.focus({ preventScroll: true });
+    if (dove !== null && document.activeElement === dove) {
+      if (dove !== prima && caret !== null && dove instanceof HTMLInputElement) dove.setSelectionRange(caret, caret);
+      return;
+    }
+    sezione.querySelector<HTMLElement>(".draw-properties-toggle")?.focus({ preventScroll: true });
   };
 }
 
@@ -351,9 +386,11 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       }
       return m;
     });
+    const tieni = fuocoDi(host);
     // L'ordine nel contenitore è quello di `visibili`.
     host.replaceChildren(...nuove.map((m) => m.root));
     for (const m of nuove) disegna(m);
+    tieni();
   }
 
   /// Un solo giro per fotogramma, anche se la selezione cambia in fretta: una
@@ -438,7 +475,8 @@ export function createResourcesPanel(life: Lifetime, opzioni: OpzioniPannelloRis
     },
     selezione: opzioni.selezione,
     motore: () => motore,
-    campioni: () => campioniPerSezioni(opzioni.modello()),
+    ...(opzioni.colori === undefined ? {} : { colori: opzioni.colori }),
+    campioni: () => campioniPerSezioni(opzioni.modello),
   });
 
   life.add(() => {

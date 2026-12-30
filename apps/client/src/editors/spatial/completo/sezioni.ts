@@ -179,6 +179,9 @@ export interface CampioneDocumento {
 export interface CampioniDocumento {
   /// Nell'ordine in cui stanno nel disegno.
   readonly elenco: readonly CampioneDocumento[];
+  /// L'elenco riletto dal disegno: con la scheda chiusa la sezione non si rifà, e chi apre una finestra
+  /// dal menu parte da qui.
+  readonly adesso?: () => readonly CampioneDocumento[];
   /// Gli id dei campioni che nessun oggetto usa; si contano solo quando servono.
   readonly nonUsati: () => readonly string[];
 }
@@ -263,6 +266,8 @@ export interface Sezioni {
   /// Chiama `listener` quando l'elenco cambia (una sezione nuova, il
   /// Completo chiuso). Il disposer lo toglie.
   ascolta(listener: () => void): Teardown;
+  /// Qualcosa che più sezioni mostrano è cambiato (il lato attivo del colore): le liste le ridisegnano.
+  aggiorna(): void;
   /// Il Completo si chiude: il registro si svuota e non accetta più niente.
   chiudi(): void;
 }
@@ -313,6 +318,9 @@ export function creaSezioni(): Sezioni {
       return () => {
         ascolti.delete(listener);
       };
+    },
+    aggiorna() {
+      if (!chiuso) avvisa();
     },
     chiudi() {
       if (chiuso) return;
