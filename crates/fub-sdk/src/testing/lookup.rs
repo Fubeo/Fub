@@ -7,7 +7,7 @@ impl MemoryHost {
     /// A cosa punta `target`, scritto in `from`, fra i documenti in memoria.
     ///
     /// È la regola di `fub_kernel::graph` (`resolve_wiki`/`resolve_path`) e
-    /// del ripiego sull'anagrafe (`resolve_entry_in`) scritta come scansione:
+    /// del ripiego sull'anagrafe (`resolve_entry_in_folder`) scritta come scansione:
     /// il doppio ha pochi documenti e nessun indice. La parità col kernel la
     /// prova `both_hosts_answer_alike`.
     pub(super) fn resolve(&self, target: &LinkTarget, from: Option<&DocId>) -> Option<DocId> {
@@ -110,8 +110,10 @@ impl MemoryHost {
                     }
                     let key_tail = format!("/{key}");
                     let file = |id: &DocId| !is_doc(id) && full(id).ends_with(&key_tail);
-                    if stem != key && ids.iter().any(file) {
-                        return None;
+                    if stem != key {
+                        if let Some(id) = ids.iter().find(|id| file(id)) {
+                            return Some(id.clone());
+                        }
                     }
                     if !attachment {
                         let found = tail(&key, &exact, &page_path)
@@ -150,10 +152,17 @@ impl MemoryHost {
                     return Some(id.clone());
                 }
                 // Il file per nome, estensione compresa (`[[foto.png]]`), o
-                // per path intero: il più vicino alla radice.
+                // per path, intero o in coda: il più vicino alla radice.
+                let tail = key.contains('/').then(|| format!("/{key}"));
+                let ends = |path: &str| {
+                    tail.as_ref()
+                        .is_some_and(|tail| resolution_key(path).ends_with(tail))
+                };
                 let named = ids.iter().find(|id| {
                     let name = id.as_str().rsplit('/').next().unwrap_or(id.as_str());
-                    resolution_key(name) == key || resolution_key(id.as_str()) == key
+                    resolution_key(name) == key
+                        || resolution_key(id.as_str()) == key
+                        || ends(id.as_str())
                 });
                 if let Some(id) = named {
                     return Some(id.clone());
@@ -175,7 +184,7 @@ impl MemoryHost {
                             return false;
                         }
                         let name = stem.rsplit('/').next().unwrap_or(&stem);
-                        resolution_key(name) == key || resolution_key(&stem) == key
+                        resolution_key(name) == key || resolution_key(&stem) == key || ends(&stem)
                     })
                     .cloned()
             }

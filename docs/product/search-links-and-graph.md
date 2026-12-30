@@ -138,7 +138,8 @@ sceglie l'altro. Un nome o un path che finisce con l'estensione di un allegato
 noto (`[[Bando.pdf]]`, `[[atti/Bando.pdf]]`) nomina quel file, mai un documento
 con un'estensione in più come `Bando.pdf.fubann` né la nota accanto con lo
 stesso nome, `Bando.md`. In un percorso vale per ogni file che c'è, qualunque
-estensione abbia (`[[atti/Bando.doc]]`). Heading e blocchi condividono slug e ancore; un
+estensione abbia (`[[atti/Bando.doc]]`), scritto intero o come coda
+(`lavoro/atti/Bando.doc`). Heading e blocchi condividono slug e ancore; un
 punto rinominato apre la nota senza inventare una destinazione. Completamento e
 cambio rapido propongono nomi per pertinenza senza riordinare nella shell; la
 rinomina riscrive solo i wikilink che la nominavano (anche in una proprietà), e
@@ -300,7 +301,8 @@ riconosciute, vicoli ciechi e allegati non usati; i link nelle proprietà contan
 come quelli del corpo, anche fra i rotti. Un vicolo cieco è una nota senza link
 verso il vault: un URL o un `[[#Sezione]]` non portano altrove, un link rotto
 invece conta come uscita. Un allegato non usato è un file di specie allegato che
-nessun link o embed raggiunge, risolto come per i link rotti.
+nessun link o embed raggiunge, risolto come per i link rotti: fra due omonimi è
+usato quello che la nota mostra, cartella degli allegati compresa.
 
 Un file non letto o non parsato non può produrre link affidabili; l'apertura lo
 dichiara invece di inventare un grafo completo.
