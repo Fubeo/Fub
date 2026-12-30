@@ -135,9 +135,9 @@ data ISO (`"2026-03-18"`) contro una data si confronta come data, un numero in
 forma canonica (`"3000"`, `"2.5"`) contro un numero come numero. Una data senza
 orario dice un giorno: contro una data con l'orario si confronta il giorno
 scritto nella nota, non l'istante (`2026-03-18T09:30+01:00` «è» `2026-03-18`,
-«dopo» parte dal 19), anche per un orario senza fuso; una data con l'orario nel
-filtro confronta l'istante. «contiene» non distingue le maiuscole, come la
-ricerca; su un numero è l'uguaglianza.
+«dopo» parte dal 19); una data con l'orario nel filtro confronta l'istante. Un
+orario senza fuso (`2026-08-10T10:30`) vale com'è scritto, come in `date()`.
+«contiene» ignora le maiuscole; su un numero è l'uguaglianza.
 
 Contro una data (`is`, `is_not`, `greater_than`, `less_than` e le versioni con
 `_or_equal`) conta come data anche un testo ISO scritto nella nota

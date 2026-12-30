@@ -583,7 +583,7 @@ export default defineConfig({
           // Rollup li fondeva nel chunk del ponte dei documenti, oltre la
           // soglia.
           if (
-            /\/src\/editors\/text\/(engine|theme|phrases|history-footprints|smart-lists|properties-display|live-reveal|paste-html|indent-guides|soft-cursor)\.ts$/.test(id) ||
+            /\/src\/editors\/text\/(engine|line-breaks|theme|phrases|history-footprints|smart-lists|properties-display|live-reveal|paste-html|indent-guides|soft-cursor)\.ts$/.test(id) ||
             /\/src\/theme\/(theme|loader|options|snippets|diagram-style|content-look)\.ts$/.test(id) ||
             /\/src\/(rules\/offsets|rules\/page-break|editors\/core\/tsv|tabella\/clipboard|tabella\/selection|state\/grid-journal)\.ts$/.test(id)
           ) {

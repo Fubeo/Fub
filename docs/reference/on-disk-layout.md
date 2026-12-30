@@ -183,7 +183,7 @@ essere la cartella di un motore nativo con lock propri: `.tantivy-writer.lock`
 e `.tantivy-meta.lock` dell'indice di ricerca restano, stabili per
 costruzione. La forma riservata riguarda i file: `Cargo.lock`, i contenuti di
 directory con nomi simili e un `.<nome>.lock` non vuoto restano dati
-dell'utente.
+dell'utente. Se il nome del lock passerebbe 255 byte, `<nome>` è `<inizio>~<impronta>`.
 
 ## Stato del vault
 
@@ -193,10 +193,10 @@ dell'utente.
 | `.fub/workspace.json` | autorevole | 1 | organizzazione; un'icona (`icons`) è un'emoji o `fub:<nome>`, una figura della shell (in lettura anche il nome nudo), e una versione di prima ne mostra il testo |
 | `.fub/journal.jsonl` | autorevole operativo | 1 | registro mutazioni |
 | `.fub/mounts.json` | autorevole | 1 | kernel/host mount esterni espliciti |
-| `.fub/drafts/` | autorevole | 1 | bozze non consolidate |
+| `.fub/drafts/` | autorevole | 1 | bozze non consolidate; un path che codificato passerebbe 255 byte ha per nome `<inizio>~<impronta>`, e il documento lo dice il record |
 | `.fub/rename-recovery/*.json` | autorevole operativo | 1 | kernel/host rinomina |
 | `.fub/data/entries.json` | derivata | 5 | anagrafe dei file |
-| `.fub/data/trash/*.json` | sidecar | 1 | provenienza del cestino |
+| `.fub/data/trash/*.json` | sidecar | 1 | provenienza del cestino; un nome che passerebbe 255 byte è `<inizio>~<impronta>` |
 | `.fub/plugins/<id>/` | per-plugin | proprio | storage persistente namespaced |
 | `.fub/plugins/fub.commands/archive-recovery.json` | autorevole operativo | 1 | `fub.commands` |
 | `.fub/plugins/fub.draw/profili/*.json`, `.fub/plugins/fub.draw/predefinito.json`, `.fub/plugins/fub.draw/doc/*/profilo-pdf.json`, `.fub/plugins/fub.draw/doc/*/esportazione-pdf.json` | autorevole | 1 | profili, predefiniti (del vault e per tipo) e memoria per nota dell'esportazione in PDF ([il formato](pdf-export-format.md)) |
@@ -213,12 +213,12 @@ Gli intent di rinomina hanno un nome deterministico derivato da sorgente,
 destinazione e revisione della preimmagine. Lo schema 1 conserva stato
 (`active` o `cancelled`), path, preimmagine e riscritture dei backlink con la
 revisione risultante attesa. L'intent viene pubblicato prima di spostare
-side-data o file. Alla riapertura, dopo l'indicizzazione completa, l'host
-classifica i byte osservati: riprende in avanti soltanto una preimmagine ancora
-alla sorgente, completa le riscritture se la stessa preimmagine è già alla
-destinazione e riprende all'indietro uno stato `cancelled`. Collisioni,
-preimmagini cambiate o posizioni ambigue restano conflitti senza
-sovrascrittura. Un record corrotto o con schema futuro resta sul disco e viene
+side-data o file. Alla riapertura, dopo l'indicizzazione completa, l'host guarda
+sotto quale dei due nomi sta il file, anche se cambiato: alla sorgente riprende
+in avanti, alla destinazione completa le riscritture, `cancelled` torna
+indietro. Un backlink cambiato nel frattempo resta com'è, con una riga nel
+registro; senza più nessuno dei due file l'intent si toglie, con tutti e due
+resta un conflitto senza sovrascrittura. Un record corrotto o con schema futuro resta sul disco e viene
 segnalato senza impedire il recupero degli altri record validi.
 
 `archive-recovery.json` conserva l'intero batch di `vault.archive`: ogni voce

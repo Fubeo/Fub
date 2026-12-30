@@ -370,7 +370,7 @@ fn una_data_senza_orario_nel_filtro_confronta_il_giorno() {
                 // Il 18 all'una e mezza a +02:00: in UTC è ancora il 17.
                 {"doc":"presto.md","props":{"consegna":at(18, 1, json!(120))}},
                 {"doc":"sera.md","props":{"consegna":at(18, 21, json!(0))}},
-                // Un orario senza fuso: l'istante non si sa, il giorno sì.
+                // Un orario senza fuso si legge com'è scritto.
                 {"doc":"locale.md","props":{"consegna":at(18, 9, Value::Null)}},
                 {"doc":"dopo.md","props":{"consegna":at(19, 0, json!(0))}},
                 {"doc":"prima.md","props":{"consegna":at(17, 23, json!(0))}}
@@ -396,12 +396,29 @@ fn una_data_senza_orario_nel_filtro_confronta_il_giorno() {
         kept("{property: consegna, op: less_than, value: '2026-03-18'}"),
         ["prima.md"]
     );
-    // Con l'orario nel filtro si confronta l'istante: l'orario senza fuso
-    // non ne ha uno, e non passa.
+    // Con l'orario nel filtro si confronta l'istante; un orario senza fuso
+    // vale com'è scritto, come in `date()` delle formule.
     assert_eq!(
         kept("{property: consegna, op: greater_than, value: '2026-03-18T12:00:00Z'}"),
         ["dopo.md", "sera.md"]
     );
+    assert_eq!(
+        kept("{property: consegna, op: less_than, value: '2026-03-18T12:00:00Z'}"),
+        ["locale.md", "presto.md", "prima.md"]
+    );
+}
+
+/// `2026-08-10T10:30` è una data in ogni cella, non un errore: è la forma
+/// delle date con l'ora di Obsidian, che non scrive il fuso.
+#[test]
+fn un_orario_senza_fuso_e_una_data_nella_cella() {
+    let derived = respond(json!({"version":1,"op":"derive","source":"views:\n  - name: T\n    type: table\n    order: [quando]\n","view":"T","now_ms":0,"rows":[
+        {"doc":"a.md","props":{"quando":{"kind":"date","value":{"year":2026,"month":8,"day":10,"time":{"hour":10,"minute":30,"second":0,"offset_minutes":null}}}}}
+    ]}))
+    .unwrap();
+    let values = derived["rows"][0]["values"].as_object().unwrap();
+    let cell = values.values().next().unwrap();
+    assert_eq!(cell, &json!({"kind":"date","value":1_786_357_800_000_i64}));
 }
 
 #[test]

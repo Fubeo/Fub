@@ -307,7 +307,13 @@ impl Shared {
             // la feature comandi; soltanto il batch `vault.archive` è opzionale.
             let mut recovery_host = JobHost::new(self.workspace.clone(), crate::settings::CORE_ID);
             let _resume_archive = match recovery_host.recover_explicit_renames() {
-                Ok(failures) => {
+                Ok(RenameRecovery {
+                    failures,
+                    stale_links,
+                }) => {
+                    for line in &stale_links {
+                        tracing::warn!(target: "fub.host", "{line}");
+                    }
                     for error in &failures {
                         tracing::warn!(
                             target: "fub.host",
@@ -601,51 +607,85 @@ impl Shared {
         Ok(self.workspace.read()?.locale().timezone)
     }
 
-    fn persist_cursors(
-        workspace: &Custody<Workspace>,
-        cursors: Vec<(String, String, fub_abi::traits::CivilTime)>,
-    ) -> Result<(), PluginError> {
-        let prepared = {
-            let workspace = workspace.read()?;
-            cursors
+    /// Scrive i cursori nel vault. Un disco pieno o un vault in sola lettura
+    /// **non** fermano il pool: le sveglie restano giuste in memoria, e si
+    /// ritenta al giro dopo. Esce con un errore solo un workspace avvelenato.
+    fn persist_cursors(&self, alarms: &mut Alarms) -> Result<(), PluginError> {
+        let prepared: Vec<_> = {
+            let workspace = self.workspace.read()?;
+            alarms
+                .cursors()
                 .into_iter()
                 .map(|(owner, timer, cursor)| {
-                    workspace
-                        .prepare_timer_cursors(&owner)
-                        .map(|token| (token, timer, cursor))
+                    let token = workspace.prepare_timer_cursors(&owner);
+                    (owner, timer, cursor, token)
                 })
-                .collect::<Result<Vec<_>, PluginError>>()?
+                .collect()
         };
-        for (token, timer, cursor) in prepared {
-            token.write(&timer, cursor)?;
+        let mut faults = HashMap::new();
+        let mut owners = HashSet::new();
+        for (owner, timer, cursor, token) in prepared {
+            if let Err(error) = token.and_then(|token| token.write(&timer, cursor)) {
+                faults.insert(owner.clone(), error);
+            }
+            owners.insert(owner);
+        }
+        for owner in owners {
+            match faults.get(&owner) {
+                Some(error) => Self::warn_cursors(alarms, &owner, error),
+                None => {
+                    alarms.unsaved.remove(&owner);
+                }
+            }
         }
         Ok(())
     }
 
-    /// Carica i cursori dal dato autorevole del vault.
+    /// Un avviso solo per componente, finché il suo file non torna a posto.
+    fn warn_cursors(alarms: &mut Alarms, owner: &str, error: &PluginError) {
+        if alarms.unsaved.insert(owner.to_owned()) {
+            tracing::warn!(
+                target: "fub.host",
+                "sveglie di {owner}: il punto a cui sono arrivate non si legge o non si salva, \
+                 e alla prossima apertura una può ripetersi o mancare: {error}"
+            );
+        }
+    }
+
+    /// Carica i cursori dal dato autorevole del vault, e i componenti il cui
+    /// file non si è potuto leggere: per loro si parte senza cursori.
+    #[allow(clippy::type_complexity)]
     fn load_cursors(
         &self,
         declared: &[(String, fub_abi::traits::TimerSpec)],
-    ) -> Result<HashMap<(String, String), fub_abi::traits::CivilTime>, PluginError> {
-        let prepared = {
+    ) -> Result<
+        (
+            HashMap<(String, String), fub_abi::traits::CivilTime>,
+            Vec<(String, PluginError)>,
+        ),
+        PluginError,
+    > {
+        let prepared: Vec<_> = {
             let workspace = self.workspace.read()?;
             let owners: HashSet<&str> = declared.iter().map(|(owner, _)| owner.as_str()).collect();
             owners
                 .into_iter()
-                .map(|owner| {
-                    workspace
-                        .prepare_timer_cursors(owner)
-                        .map(|token| (owner.to_owned(), token))
-                })
-                .collect::<Result<Vec<_>, PluginError>>()?
+                .map(|owner| (owner.to_owned(), workspace.prepare_timer_cursors(owner)))
+                .collect()
         };
         let mut cursors = HashMap::new();
+        let mut unread = Vec::new();
         for (owner, token) in prepared {
-            for (timer, cursor) in token.read()? {
-                cursors.insert((owner.clone(), timer), cursor);
+            match token.and_then(|token| token.read()) {
+                Ok(stored) => {
+                    for (timer, cursor) in stored {
+                        cursors.insert((owner.clone(), timer), cursor);
+                    }
+                }
+                Err(error) => unread.push((owner, error)),
             }
         }
-        Ok(cursors)
+        Ok((cursors, unread))
     }
 
     /// Fra quanto suona la prima sveglia, riallineando prima i quadranti a ciò
@@ -658,16 +698,19 @@ impl Shared {
             alarms.recoveries.clear();
             return Ok(None);
         }
-        let cursors = self.load_cursors(&declared)?;
+        let (cursors, unread) = self.load_cursors(&declared)?;
         let zone = self.machine_zone()?;
         let now = Instant::now();
         // Snapshot e persistenza stanno sotto lo stesso lock delle sveglie:
         // un worker che ha preso una fotografia più vecchia non può scriverla
         // dopo che un altro worker ha già avanzato il quadrante.
         let mut alarms = self.alarms.write()?;
+        for (owner, error) in &unread {
+            Self::warn_cursors(&mut alarms, owner, error);
+        }
         alarms.reconcile_with_cursors(&declared, now, &zone, &cursors);
         let until = alarms.time_until(now);
-        Self::persist_cursors(&self.workspace, alarms.cursors())?;
+        self.persist_cursors(&mut alarms)?;
         Ok(until)
     }
 
@@ -678,11 +721,16 @@ impl Shared {
     /// prima dell'evento, così un riavvio durante il dispatch non ripete
     /// l'occorrenza e due worker non possono invertire le fotografie persistite.
     fn ring(&self) -> Result<(), PluginError> {
+        // Chi chiude mentre si aspettava non deve trovare avanzato il cursore
+        // di una sveglia che poi non suona.
+        if self.stopping.load(Ordering::Acquire) {
+            return Ok(());
+        }
         let zone = self.machine_zone()?;
         let expired = {
             let mut alarms = self.alarms.write()?;
             let expired = alarms.expired(Instant::now(), &zone);
-            Self::persist_cursors(&self.workspace, alarms.cursors())?;
+            self.persist_cursors(&mut alarms)?;
             expired
         };
         for (owner, timer) in expired {

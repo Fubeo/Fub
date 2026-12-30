@@ -14,7 +14,7 @@ import type { LinkTarget } from "../../host/contract";
 import { errorText, isErrorKind } from "../../host/errors";
 import { t } from "../../i18n/strings";
 import { declaredType, type PropertyOption, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
-import { movedDateValue } from "./calendar";
+import { dateShownOn, isoOf, movedDateValue } from "./calendar";
 import { cellText, choiceLanes, type BaseCellValue, type BaseExpected, type BaseRow } from "./data";
 
 /// Quante corsie aggiunte a mano tiene una vista.
@@ -41,8 +41,9 @@ export interface BoardLanes {
   /// Le righe della pagina per valore, con le corsie aggiunte a mano.
   readonly groups: ReadonlyMap<string, BaseRow[]>;
   readonly lanes: BoardLane[];
-  /// Ciò che la nota di una scheda posata nella corsia riceve (`laneWrite`).
-  written(name: string): string | null;
+  /// Ciò che la nota di una scheda (`row`) posata nella corsia riceve
+  /// (`laneWrite`). Una data tiene l'ora che aveva.
+  written(name: string, row?: BaseRow): string | null;
   /// Il valore di una nota nuova creata nella corsia (`laneDefault`).
   fresh(name: string): unknown;
 }
@@ -87,8 +88,14 @@ function plainValue(read: unknown): unknown {
     return `[[${page}${block ? `#^${block}` : heading ? `#${heading}` : ""}]]`;
   }
   if (kind !== "list" || !Array.isArray(value)) return undefined;
-  const items = value.map(plainValue);
+  const items = value.map((item: unknown) => plainValue(item) ?? dateAsRead(item));
   return items.includes(undefined) ? undefined : items;
+}
+
+/// Una data dentro un elenco, scritta com'è: col suo giorno e la sua ora.
+function dateAsRead(read: unknown): string | undefined {
+  const { year, month, day } = ((read as { value?: unknown } | null)?.value ?? {}) as Record<string, unknown>;
+  return typeof year === "number" && typeof month === "number" && typeof day === "number" ? movedDateValue(read, isoOf(year, month, day)) ?? undefined : undefined;
 }
 
 /// Il valore che una nota nuova creata nella corsia riceve: quello delle
@@ -217,9 +224,18 @@ export function boardLanes(input: {
     const row = property === null ? undefined : input.rows.find((each) => cellText(each.values[key]) === name);
     return row?.properties[property!];
   };
+  // Una corsia senza schede fra soli elenchi di testo: «a, c» sono due voci,
+  // come le mostra `cellText` e come le scrive `laneRename`.
+  const lists = choice === null && (declared === null || declared === "list" || declared === "tags") && cells.length > 0
+    && cells.every((value) => value!.kind === "list" && value!.value.every((item) => item.kind === "text"));
+  const sample = (name: string): unknown => member(name) ?? (lists && name !== ""
+    ? { kind: "list", value: name.split(",").map((item) => item.trim()).filter(Boolean).map((value) => ({ kind: "text", value })) } : undefined);
   return {
     choice, checkbox, groups, lanes,
-    written: (name) => laneWrite(name, checkbox, member(name), numeric),
-    fresh: (name) => laneDefault(name, checkbox, member(name), numeric),
+    written: (name, row) => {
+      const date = row && property !== null ? dateShownOn(row.properties[property], name) : null;
+      return date === null ? laneWrite(name, checkbox, sample(name), numeric) : JSON.stringify(date);
+    },
+    fresh: (name) => laneDefault(name, checkbox, sample(name), numeric),
   };
 }

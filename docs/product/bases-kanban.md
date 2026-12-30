@@ -42,7 +42,9 @@ aggiunge.
 
 Anche nelle altre bacheche una scheda posata prende il valore delle schede che
 stanno già nella corsia, della loro specie (un numero, un elenco, un link), e
-la corsia «∅» toglie la proprietà (`laneWrite`). Una corsia non si rinomina col
+la corsia «∅» toglie la proprietà (`laneWrite`). Una data cambia giorno e tiene
+l'ora e il fuso che aveva (`dateShownOn`). In una corsia vuota, fra soli
+elenchi di testo, «a, c» sono due voci. Una corsia non si rinomina col
 nome di un'altra, nemmeno se è vuota o la ricerca la nasconde. Il nome nuovo tiene la
 specie dei valori: «a, b» di un elenco diventa «a, c» come due voci; dove il
 nome non basta (un link, un oggetto, un numero che diventa parola) la corsia

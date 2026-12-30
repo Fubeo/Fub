@@ -20,6 +20,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
 import { pickFromList } from "../../../../../ui/dialogs";
+import { openedFrom } from "../../../line-breaks";
 import { markdownSupport } from "../grammar";
 import { baseInsertion, revealEmbed, trackSlashRange } from "../slash";
 import { liveStrings } from "../strings";
@@ -115,11 +116,12 @@ export interface SyncCandidate {
 /// pochi millesimi (su una nota lunga, o un PC carico, a metà);
 /// `ensureSyntaxTree` finisce l'analisi ma non cambia quello stato: la
 /// transazione vuota ne fa uno con l'albero intero, che vale per chiunque lo
-/// legga (il modello, l'id del blocco).
+/// legga (il modello, l'id del blocco). Il testo si legge a righe qualunque
+/// siano i suoi a capo, e i byte dei blocchi restano quelli del file.
 export function stateOfSource(text: string): EditorState {
   const state = EditorState.create({
     doc: text,
-    extensions: [markdownSupport(), ...(text.includes("\r\n") ? [EditorState.lineSeparator.of("\r\n")] : [])],
+    extensions: [markdownSupport(), openedFrom(text, "\n")],
   });
   ensureSyntaxTree(state, state.doc.length, WHOLE_TREE_MS);
   return state.update({}).state;

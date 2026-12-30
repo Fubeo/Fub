@@ -55,7 +55,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::model::DocId;
 use fub_abi::rules::doc_data;
 
-use crate::storage::{EntryKind, VaultStorage};
+use crate::storage::{EntryKind, Stat, VaultStorage};
 
 /// Sposta lo spazio per-documento di `from` sotto `to`, in **ogni** spazio dati
 /// di plugin che ne ha uno. Restituisce ciò che va detto, per plugin.
@@ -117,7 +117,7 @@ impl Migration {
         let mut errors = Vec::new();
         for moved in self.moved.into_iter().rev() {
             let aside = move_aside(&moved.destination);
-            let leftover = match crate::error::optional(storage.stat(&aside)) {
+            let leftover = match there(storage.stat(&aside)) {
                 Ok(None) => Ok(None),
                 Ok(Some(_)) => displace(storage, &aside, &aside).map(Some),
                 Err(and) => Err(and),
@@ -201,14 +201,33 @@ pub(crate) fn migrate_with(
     })
 }
 
+/// Questo errore vuol dire che lì non c'è niente?
+///
+/// Lo dice anche un nome che il disco non può avere: il nome di uno spazio è il
+/// path della nota codificato in un segmento solo, e quello di una nota in fondo
+/// a molte cartelle può passare il limite del filesystem. Nessuno ci ha mai
+/// scritto niente, e chiamarlo guasto fermerebbe ogni rinomina di quella nota.
+fn is_absence(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidFilename
+    )
+}
+
+/// Cosa c'è a un path, con l'assenza letta da [`is_absence`].
+fn there(stat: std::io::Result<Stat>) -> std::io::Result<Option<Stat>> {
+    match stat {
+        Ok(stat) => Ok(Some(stat)),
+        Err(error) if is_absence(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// `doc` ha uno spazio in almeno un plugin? Un guasto vale sì.
 pub(crate) fn holds(storage: &dyn VaultStorage, roots: &[Utf8PathBuf], doc: &DocId) -> bool {
-    roots.iter().any(|root| {
-        !matches!(
-            crate::error::optional(storage.stat(&space_dir(root, doc))),
-            Ok(None)
-        )
-    })
+    roots
+        .iter()
+        .any(|root| !matches!(there(storage.stat(&space_dir(root, doc))), Ok(None)))
 }
 
 /// **Lo spazio di `doc` si fa da parte**, in ogni spazio dati di plugin: la nota
@@ -224,7 +243,7 @@ pub(crate) fn set_aside(
     for root in roots {
         let space = space_dir(root, doc);
         let plugin = root.file_name().unwrap_or(root.as_str());
-        match crate::error::optional(storage.stat(&space))
+        match there(storage.stat(&space))
             .and_then(|there| there.map(|_| displace(storage, &space, &space)).transpose())
         {
             Ok(None) => {}
@@ -294,7 +313,7 @@ fn migrate_between(
                     .push(format!("{plugin}: {source} is not a folder"));
                 continue;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) if is_absence(&error) => false,
             Err(error) => {
                 migration.strand(plugin, &source, error);
                 continue;
@@ -306,7 +325,7 @@ fn migrate_between(
             // sorgente manca, e qui la sorgente c'è. Lasciarlo lì fermerebbe
             // ogni rinomina futura di questa nota; si sposta di lato e si
             // dice, come ogni occupante.
-            match crate::error::optional(storage.stat(&aside)) {
+            match there(storage.stat(&aside)) {
                 Ok(None) => {}
                 Ok(Some(_)) => match displace(storage, &aside, &aside) {
                     Ok(stale) => migration.messages.push(format!(
@@ -332,7 +351,7 @@ fn migrate_between(
                         .push(format!("{plugin}: {aside} is not a folder"));
                     continue;
                 }
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) if is_absence(&error) => continue,
                 Err(error) => Err(error),
             }
         };
@@ -444,13 +463,13 @@ fn land(
     occupant: Occupant,
 ) -> std::io::Result<Landed> {
     if occupant == Occupant::Stays {
-        if let Some(stat) = crate::error::optional(storage.stat(destination))? {
+        if let Some(stat) = there(storage.stat(destination))? {
             if !stat.is_dir() || !storage.list(destination)?.is_empty() {
                 return displace(storage, aside, destination).map(Landed::Beside);
             }
         }
     }
-    let displaced = match crate::error::optional(storage.stat(destination))? {
+    let displaced = match there(storage.stat(destination))? {
         Some(_) => Some(displace(storage, destination, destination)?),
         None => None,
     };
@@ -532,7 +551,7 @@ fn move_space(
     occupant: Occupant,
 ) -> std::io::Result<Landed> {
     let aside = move_aside(source);
-    if crate::error::optional(storage.stat(&aside))?.is_some() {
+    if there(storage.stat(&aside))?.is_some() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::AlreadyExists,
             format!("{aside} contains an interrupted document-space move"),

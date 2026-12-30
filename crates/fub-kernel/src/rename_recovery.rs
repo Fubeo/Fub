@@ -167,16 +167,19 @@ impl RenameRecoveryScan {
 /// Ground truth found for a persisted rename intent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenameRecoveryPosition {
-    /// The original file is still present with the captured preimage.
+    /// The file is still under its old name: the move never landed. Its bytes
+    /// may have changed since, and the replay moves them as they are.
     Source,
-    /// The file already landed at the destination with the captured preimage.
+    /// The file already landed under its new name, possibly edited since.
     Destination,
     /// A rejected in-memory commit still has its file at the destination.
     /// Recovery must finish the reverse move, never replay the rejected rename.
     Rollback,
     /// A rejected in-memory commit already restored the source; only cleanup remains.
     Cancelled,
-    /// Neither safe state matches. Recovery must not overwrite either path.
+    /// Neither name exists any more: there is nothing left to finish.
+    Gone,
+    /// Both names exist. Recovery must not overwrite either path.
     Conflict(String),
 }
 
@@ -205,6 +208,10 @@ impl PendingRenameRecovery {
         &self.record.rewrites
     }
 
+    /// Which of the two names holds the file. One name alone settles it, whatever
+    /// its bytes: a file edited after the interruption is still the file being
+    /// renamed, every rewrite keeps its own revision check, and refusing it
+    /// would repeat the same warning at every opening with nothing to dismiss.
     pub fn classify(&self) -> Result<RenameRecoveryPosition> {
         let from = revision_at(
             self.storage.as_ref(),
@@ -215,20 +222,13 @@ impl PendingRenameRecovery {
             &self.root.join(self.record.to.as_str()),
         )?;
         Ok(match (self.record.state, from, to) {
-            (RecordState::Active, Some(found), None) if found == self.record.preimage => {
-                RenameRecoveryPosition::Source
-            }
-            (RecordState::Active, None, Some(found)) if found == self.record.preimage => {
-                RenameRecoveryPosition::Destination
-            }
-            (RecordState::Cancelled, Some(found), None) if found == self.record.preimage => {
-                RenameRecoveryPosition::Cancelled
-            }
-            (RecordState::Cancelled, None, Some(found)) if found == self.record.preimage => {
-                RenameRecoveryPosition::Rollback
-            }
+            (RecordState::Active, Some(_), None) => RenameRecoveryPosition::Source,
+            (RecordState::Active, None, Some(_)) => RenameRecoveryPosition::Destination,
+            (RecordState::Cancelled, Some(_), None) => RenameRecoveryPosition::Cancelled,
+            (RecordState::Cancelled, None, Some(_)) => RenameRecoveryPosition::Rollback,
+            (_, None, None) => RenameRecoveryPosition::Gone,
             (_, from, to) => RenameRecoveryPosition::Conflict(format!(
-                "la rinomina {} → {} non coincide più con la preimmagine (sorgente: {}, destinazione: {})",
+                "la rinomina {} → {} non si completa finché esistono tutti e due i file (sorgente: {}, destinazione: {})",
                 self.record.from,
                 self.record.to,
                 describe_revision(from.as_ref(), &self.record.preimage),
@@ -465,6 +465,41 @@ mod tests {
 
         receipt.complete().unwrap();
         assert!(scan(storage, root).0.is_empty());
+    }
+
+    #[test]
+    fn one_name_alone_settles_the_position_whatever_its_bytes() {
+        let (storage, root) = fixture();
+        storage.write(&root.join("a.md"), b"a").unwrap();
+        let mut receipt = persist(
+            Arc::clone(&storage),
+            &root,
+            DocId::new("a.md"),
+            DocId::new("b.md"),
+            Revision::of("a"),
+            Vec::new(),
+        )
+        .unwrap();
+        let position = || {
+            scan(Arc::clone(&storage), root.clone()).0[0]
+                .classify()
+                .unwrap()
+        };
+
+        storage.write(&root.join("a.md"), b"edited").unwrap();
+        assert_eq!(position(), RenameRecoveryPosition::Source);
+        storage
+            .rename_no_replace(&root.join("a.md"), &root.join("b.md"))
+            .unwrap();
+        assert_eq!(position(), RenameRecoveryPosition::Destination);
+        receipt.mark_cancelled().unwrap();
+        assert_eq!(position(), RenameRecoveryPosition::Rollback);
+        storage
+            .rename_no_replace(&root.join("b.md"), &root.join("a.md"))
+            .unwrap();
+        assert_eq!(position(), RenameRecoveryPosition::Cancelled);
+        storage.remove(&root.join("a.md")).unwrap();
+        assert_eq!(position(), RenameRecoveryPosition::Gone);
     }
 
     #[test]

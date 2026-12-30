@@ -31,7 +31,8 @@ i minuti, i secondi e il fuso (`2026-08-20T10:30` portata al 22 diventa
 Fub, in ISO e tra virgolette: una data scritta in un altro ordine
 (`20/08/2026`, letta con l'ordine del vault) torna ISO. L'avviso dice dove è
 andata la nota e ha «Annulla», che rimette la data di prima; se
-intanto è cambiata non la tocca e lo dice.
+intanto è cambiata non la tocca e lo dice. Se lo spostamento non riesce e il
+giorno della nota è fra le settimane mostrate, il mese non cambia.
 
 Non si spostano le note in sola lettura, quelle che non sono Markdown, le date
 che sono `file.*` o formule, e i valori che non sono date.
