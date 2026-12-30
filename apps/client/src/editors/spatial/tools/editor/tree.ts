@@ -276,7 +276,7 @@ export function installTree(ctx: EditorContext): void {
         selectable: unit !== undefined,
         locked,
         hidden: node.item.hidden === true,
-        toggles: editable() && (layer ? has("layers") : has("selection") && under === null),
+        toggles: editable() && (layer ? has("layers") : has("flags") && under === null),
         name,
         renames: editable() && has("layers"),
         moves,
@@ -427,7 +427,7 @@ export function installTree(ctx: EditorContext): void {
     const current = layer === null ? null : keyOf(layer);
     // Le voci dipendono anche da ciò che il livello offre e dal disegno che
     // si scrive.
-    const mode = `${editable()} ${has("layers")} ${has("selection")}`;
+    const mode = `${editable()} ${has("layers")} ${has("selection")} ${has("flags")}`;
     const moved = ctx.treeShown !== null && ctx.treeShown.layer !== current;
     currentKey = current;
     if (ctx.treeShown?.index !== index || ctx.treeShown.mode !== mode) {

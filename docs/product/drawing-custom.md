@@ -138,7 +138,8 @@ ritaglio e le raccolte di forme.
 | Pannello delle proprietà | Semplice | «Proprietà», il pannello accanto al foglio |
 | Finestra «Esporta» | Semplice | «Esporta…» apre la finestra con il disegno, la selezione o le tavole, i sei formati, la misura e l'anteprima ([Disegni, esportare](drawing-export.md)) |
 | Punte delle linee | Completo | nel pannello delle proprietà «Punta d’inizio» e «Punta di fine», in «Aspetto» ([Disegni, punte delle linee](drawing-tips.md)) |
-| Seleziona simili, isola i gruppi, blocca e nascondi | Completo | il menu «Selezione avanzata», anche col tasto destro e `Maiusc+F10`; il clic con `Ctrl` dentro i gruppi e i gruppi nell'albero; isolare un gruppo; bloccare e nascondere gli oggetti, coi segni dell'albero |
+| Seleziona simili e isola i gruppi | Completo | il menu «Selezione avanzata», anche col tasto destro e `Maiusc+F10`; il clic con `Ctrl` dentro i gruppi e i gruppi nell'albero; isolare un gruppo |
+| Blocca e nascondi | Semplice | bloccare e nascondere gli oggetti, e tornare indietro: «Blocca» della barretta, i comandi in cima a «Design», `Ctrl+Maiusc+L` e `Ctrl+Maiusc+H`, i segni dell'albero, «Sblocca tutto» e «Mostra tutto» ([Disegni, selezione avanzata](drawing-selection.md#bloccare-e-nascondere)) |
 | Raggruppa, ordina, allinea e distribuisci | Completo | questi comandi della barra «Disponi», coi loro tasti, e il suo campo «Opacità»; Duplica (`Ctrl+D`) c'è nei due spazi, nel Semplice anche nella barretta ([Disegni, trasformare](drawing-transform.md)) |
 | Livelli | Completo | il pulsante «Livelli» e «Sposta in un livello»; scegliere oggetti rende corrente il loro livello; nell'albero i nomi, il filtro, le miniature e le righe da trascinare |
 | Pagina e griglia | Semplice | la griglia e il suo aggancio, `#` e `%`, nel pulsante «Pagina e griglia» |

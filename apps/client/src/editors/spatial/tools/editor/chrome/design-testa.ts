@@ -274,7 +274,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     }
     const rotateButton = quickButton("rotate", "draw-rotate", t("draw.design.rotate"), keyOf("[ ]"), () => rotate(rotateButton));
     grid.append(rotateButton);
-    if (selection) {
+    if (ctx.has("flags")) {
       grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), keyOf("Mod-Shift-l", "object.lock"), engineOr("object.lock", () => ctx.flagSelection("locked"))));
       grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), keyOf("Mod-Shift-h", "object.hide"), engineOr("object.hide", () => ctx.flagSelection("hidden"))));
     }
