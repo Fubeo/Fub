@@ -20,6 +20,7 @@ import { elemDi, opsDellEsito } from "../../../motore/gesti";
 import { segniComeForma } from "../../../motore/tracciati";
 import { IDENTITY } from "../../../scene/matrix";
 import type { Sezioni } from "../../../completo/sezioni";
+import { CONTAGOCCE, prendiLoStile } from "./contagocce-completo";
 import { railLayout } from "./rail";
 import { comandoDiFub, statoClienteCompleto, voceClienteCompleto } from "./status";
 import { eseguiVoceClient } from "./commands";
@@ -322,7 +323,11 @@ export function installWorkspace(ctx: EditorContext): void {
           // (`sceltaMotore`): una famiglia che non arriva non fa partire il gesto.
           ctx.preparaStrumento = (id) => aperto!.preparaStrumento(id);
           // Il clic senza trascinare di uno strumento di forma apre la sua finestra (T13).
-          ctx.clicStrumento = (strumento, punto, doppio) => aperto?.clicStrumento(strumento, punto, doppio);
+          ctx.clicStrumento = (strumento, punto, doppio) => {
+            if (aperto === null) return;
+            if (strumento === CONTAGOCCE) void prendiLoStile(ctx, [punto.x, punto.y], aperto.copiaDelContagocce).catch((error: unknown) => console.error(error));
+            else aperto.clicStrumento(strumento, punto, doppio);
+          };
           // Un grafico disegnato trascinando apre i suoi dati.
           ctx.gestoFinito = (strumento) => aperto?.gestoFinito(strumento);
           // Le caselle degli strumenti del motore (K6 T11) cambiano col nome e

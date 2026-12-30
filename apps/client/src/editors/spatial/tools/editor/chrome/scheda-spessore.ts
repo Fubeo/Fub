@@ -160,6 +160,8 @@ export function openWidthCard(opts: WidthCardOptions): WidthCardHandle {
   };
 
   const commitInput = () => {
+    // Il campo mostra due decimali: uscirne senza averlo cambiato non arrotonda lo spessore.
+    if (input.value === formatWidthNumber(pxToUnit(widthPx, unit))) return;
     const parsed = parseWidthInput(input.value);
     if (parsed === null) {
       input.value = formatWidthNumber(pxToUnit(widthPx, unit));

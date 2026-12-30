@@ -12,6 +12,7 @@ import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricat
 import { perduta } from "../motore/in-viaggio";
 import { STRUMENTO_PENNELLO } from "../motore/pennello-tondo";
 import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
+import { COMANDO_PREFERENZE_LETTURA, copiaDi, type CopiaContagocce } from "./contagocce-lette";
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
@@ -147,6 +148,8 @@ export interface Completo {
   /// Con `doppio` (il doppio clic o l'Alt+clic della Fusione) apre la finestra
   /// delle opzioni dello strumento, sulla selezione di adesso.
   clicStrumento(strumento: string, punto: { readonly x: number; readonly y: number }, doppio?: boolean): void;
+  /// Che cosa copia il Contagocce, dalle sue opzioni: tutto, se il motore non risponde.
+  copiaDelContagocce(): Promise<Record<CopiaContagocce, boolean>>;
   /// Un trascinamento di uno strumento del motore che ha cambiato il disegno: dopo uno strumento
   /// Grafico si aprono i Dati del grafico nuovo, come VectorCraft. Altrimenti non fa niente.
   gestoFinito(strumento: string): void;
@@ -1232,6 +1235,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         // Il grafico nuovo è scelto: si aprono i suoi dati, come dopo il trascinamento.
         if (andata && !chiuso && strumento in TIPO_DEL_GRAFICO) void apriDatiGrafico();
       });
+    },
+    async copiaDelContagocce() {
+      return copiaDi(await leggiPerLaFila(COMANDO_PREFERENZE_LETTURA, { key: "eyedropper" }));
     },
     gestoFinito(strumento) {
       if (!chiuso && strumento in TIPO_DEL_GRAFICO) void apriDatiGrafico();

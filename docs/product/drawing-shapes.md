@@ -29,7 +29,13 @@ quando sono «nessuno», in un solo passo della cronologia (lo spessore no);
 altrimenti aggiorna lo stile con cui si disegna: porta il riempimento su
 **Vuoto** se la forma toccata non è riempita, oppure su **Pieno** se lo è, e
 aggiorna subito la scelta nella fila delle opzioni. Dopo il clic resta attivo
-il contagocce.
+il contagocce. Una forma senza contorno dà il suo colore anche alle linee, così
+nessuna nasce invisibile.
+
+Nel **Completo**, con una selezione, le dà anche lo spessore, e un clic su
+un'immagine lo rifiuta dicendolo. Senza selezione vale la stessa regola qui
+sopra, per ciò che le caselle **Riempimento** e **Contorno** della sua fila
+dicono di copiare; l'opacità non passa a ciò che si disegna dopo.
 
 ## Riempimento alla nascita
 
