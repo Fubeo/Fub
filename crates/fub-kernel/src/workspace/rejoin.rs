@@ -636,10 +636,18 @@ impl Workspace {
     /// Dopo la mossa di `from` in `to`, qualcosa è ancora sotto `from`? Uno
     /// spazio che non si riesce a guardare vale sì.
     fn left_something(&self, from: &DocId, to: &DocId) -> bool {
-        // Cambiate solo le maiuscole, su un disco che non le distingue i due
-        // nomi sono lo stesso posto: lo dice lui.
-        if self.indexes.core.entries.contains_key(from) || self.docs.vault.same_file(from, to) {
+        if self.indexes.core.entries.contains_key(from) {
             return false;
+        }
+        // Cambiate solo le maiuscole, su un disco che non le distingue i due
+        // nomi sono lo stesso posto: lo dice lui. Lì gli spazi dei plugin sono
+        // già quelli di `to`, ma di chi è la bozza lo dice il suo record: se non
+        // si è potuto riscrivere nomina ancora `from`.
+        if self.docs.vault.same_file(from, to) {
+            return match self.drafts.get(from) {
+                Ok(draft) => draft.is_some_and(|draft| draft.doc != *to),
+                Err(_) => true,
+            };
         }
         let (roots, fault) = self.docs.plugin_data_roots_and_fault();
         fault.is_some()

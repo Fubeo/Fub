@@ -244,6 +244,54 @@ pub fn senza_pixel(v: &Value) -> Value {
     }
 }
 
+/// `v` con ogni tracciato chiuso di sole curve fatto partire dal suo punto più a sinistra (poi più
+/// in alto): la figura è la stessa, e il giro anche. Da quale punto parte la sagoma del Pennello
+/// Blob lo decide l'ultima cifra della libreria matematica, che su ARM (macOS) è un'altra.
+pub fn dal_primo_punto(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, x)| match (k.as_str(), x) {
+                    ("d", Value::String(d)) => {
+                        (k.clone(), Value::String(giro(d).unwrap_or(d.clone())))
+                    }
+                    _ => (k.clone(), dal_primo_punto(x)),
+                })
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.iter().map(dal_primo_punto).collect()),
+        _ => v.clone(),
+    }
+}
+
+/// `M p C … C … p Z` riscritto dal suo primo punto; `None` se ha un'altra forma.
+fn giro(d: &str) -> Option<String> {
+    let (inizio, curve) = d
+        .strip_prefix('M')?
+        .strip_suffix('Z')?
+        .trim_end()
+        .split_once(" C")?;
+    let mut curve: Vec<Vec<&str>> = curve
+        .split(" C")
+        .map(|curva| curva.split(' ').collect())
+        .collect();
+    let numeri = |curva: &Vec<&str>| {
+        curva.len() == 6 && curva.iter().all(|numero| numero.parse::<f64>().is_ok())
+    };
+    if !curve.iter().all(numeri) || curve.last()?[4..].join(" ") != inizio {
+        return None;
+    }
+    let punto = |curva: &Vec<&str>| [4, 5].map(|i| curva[i].parse::<f64>().unwrap_or(f64::NAN));
+    let primo = (0..curve.len()).min_by(|a, b| {
+        let (a, b) = (punto(&curve[*a]), punto(&curve[*b]));
+        a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]))
+    })?;
+    curve.rotate_left(primo + 1);
+    let inizio = curve.last()?[4..].join(" ");
+    let curve: Vec<String> = curve.iter().map(|curva| curva.join(" ")).collect();
+    Some(format!("M{inizio} C{} Z", curve.join(" C")))
+}
+
 /// Gli id nuovi (quelli dati da `ident` e dagli `add`) diventano `@1`,
 /// `@2`… nell'ordine in cui compaiono.
 ///
@@ -656,6 +704,17 @@ pub fn nodo(d: &mut Disegno, id: &str) -> u64 {
 mod prove {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn un_tracciato_chiuso_e_lo_stesso_da_qualunque_punto_parta() {
+        let da = |d: &str| dal_primo_punto(&serde_json::json!([{ "attrs": { "d": d } }]));
+        let atteso = da("M0 5 C1 1 2 2 3 0 C4 4 5 5 0 5 Z");
+        assert_eq!(da("M3 0 C4 4 5 5 0 5 C1 1 2 2 3 0 Z"), atteso);
+        // Un giro al contrario, un punto mosso o un tracciato aperto restano diversi.
+        assert_ne!(da("M0 5 C5 5 4 4 3 0 C2 2 1 1 0 5 Z"), atteso);
+        assert_ne!(da("M3 0 C4 4 5 5 0 6 C1 1 2 2 3 0 Z"), atteso);
+        assert_ne!(da("M3 0 C4 4 5 5 0 5 C1 1 2 2 3 0"), atteso);
+    }
 
     #[test]
     fn id_nuovi_e_tolleranze() {

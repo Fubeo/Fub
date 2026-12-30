@@ -58,6 +58,13 @@ struct Known {
 /// la si guarda di nuovo e la shell lo sa.
 pub const THEME_WATCH_RETRY: Duration = Duration::from_secs(1);
 
+/// Il custode guarda da sé, ogni [`THEME_WATCH_RETRY`], se la cartella è
+/// ancora quella? Solo su macOS: FSEvents mette insieme ciò che è successo da
+/// poco a un file, e una cartella creata e tolta a breve distanza arriva come
+/// «creata e tolta»; il debounce le annulla a vicenda e nessuno dice che la
+/// cartella non c'è più.
+const LOOKS_AT_THE_FOLDER: bool = cfg!(target_os = "macos");
+
 /// Che cosa rileggere per decidere la cartella: la chiave e la modalità.
 type Resolve = Box<dyn FnOnce() -> (Option<Utf8PathBuf>, Option<Utf8PathBuf>) + Send>;
 
@@ -79,6 +86,8 @@ struct Slot {
     /// C'è una cartella collegata che nessuno guarda: il thread riprova ogni
     /// [`THEME_WATCH_RETRY`].
     degraded: bool,
+    /// C'è una cartella guardata da un osservatore vivo.
+    watching: bool,
     closed: bool,
 }
 
@@ -151,6 +160,9 @@ struct Mounted {
     /// Falso quando l'osservatore si è scoperto morto: la cartella è stata
     /// tolta (anche se poi è tornata, è un'altra), o il sistema ha smesso.
     alive: Arc<AtomicBool>,
+    /// Chi consegna per `watch`: con lui il custode dice da sé che la cartella
+    /// non è più quella.
+    delivery: Option<Delivery>,
 }
 
 impl Mounted {
@@ -368,9 +380,23 @@ impl ThemeKeeper {
         }
     }
 
+    /// La cartella guardata è ancora quella? Se è stata tolta, o rifatta, e
+    /// l'osservatore non l'ha detto, lo si dice qui: l'evento, e la riprova.
+    fn look(&self) {
+        let gone = {
+            let mounted = held(&self.ops);
+            match &mounted.delivery {
+                Some(delivery) if mounted.live() && !delivery.same_root() => delivery.clone(),
+                _ => return,
+            }
+        };
+        gone.changed(Vec::new(), true);
+    }
+
     fn unmount(&self, mounted: &mut Mounted) {
         // `drop` aspetta la consegna in volo del vecchio.
         mounted.watch = None;
+        mounted.delivery = None;
         mounted.folder = None;
         mounted.config_dir = None;
         *held(&self.known) = Known::default();
@@ -416,6 +442,7 @@ impl ThemeKeeper {
             Ok(watch) => {
                 mounted.watch = Some(watch);
                 mounted.alive = alive;
+                mounted.delivery = Some(announce.clone());
                 Some(announce)
             }
             Err(error) => {
@@ -429,9 +456,18 @@ impl ThemeKeeper {
         }
     }
 
-    /// Dice al thread se c'è una cartella collegata che nessuno guarda.
+    /// Dice al thread se c'è una cartella collegata, e se qualcuno la guarda.
     fn note_degraded(&self, mounted: &Mounted) {
-        held(&self.shared.slot).degraded = mounted.folder.is_some() && !mounted.live();
+        let live = mounted.live();
+        {
+            let mut slot = held(&self.shared.slot);
+            slot.degraded = mounted.folder.is_some() && !live;
+            slot.watching = live;
+        }
+        // Il thread può essere fermo ad aspettare senza scadenza.
+        if LOOKS_AT_THE_FOLDER && live {
+            self.shared.turn.notify_all();
+        }
     }
 
     /// Smonta l'osservatore (chiusura dell'app): dopo, nessuna richiesta
@@ -487,6 +523,21 @@ fn work(keeper: std::sync::Weak<ThemeKeeper>, shared: Arc<Shared>) {
                         slot.busy = true;
                         break None;
                     }
+                } else if LOOKS_AT_THE_FOLDER && slot.watching {
+                    let (again, waited) = shared
+                        .turn
+                        .wait_timeout(slot, THEME_WATCH_RETRY)
+                        .unwrap_or_else(PoisonError::into_inner);
+                    slot = again;
+                    if waited.timed_out() && slot.next.is_none() && !slot.recheck && !slot.closed {
+                        drop(slot);
+                        let Some(keeper) = keeper.upgrade() else {
+                            return;
+                        };
+                        keeper.look();
+                        drop(keeper);
+                        slot = held(&shared.slot);
+                    }
                 } else {
                     slot = shared
                         .turn
@@ -538,6 +589,11 @@ struct Delivery {
 
 #[cfg_attr(not(feature = "notify-watcher"), allow(dead_code))]
 impl Delivery {
+    /// La cartella è ancora quella che si è cominciata a guardare.
+    fn same_root(&self) -> bool {
+        self.root.is_some() && root_id(&self.folder) == self.root
+    }
+
     /// La cartella è cambiata: si rilegge con le porte e si dice. `touched`
     /// sono i path toccati, che diventano i file salvati; `lost` dice che
     /// l'osservatore stesso ha smesso: ha riportato un errore, o ha visto
@@ -554,7 +610,7 @@ impl Delivery {
     fn changed(&self, touched: impl IntoIterator<Item = std::path::PathBuf>, lost: bool) {
         let mut link = theme_link(self.config_dir.as_deref(), &self.folder);
         link.changed = saved_files(&self.folder, touched);
-        let lost = lost || self.root.is_none() || root_id(&self.folder) != self.root;
+        let lost = lost || !self.same_root();
         if lost {
             self.alive.store(false, Ordering::Release);
             self.shared.wake_recheck();
@@ -931,6 +987,47 @@ mod tests {
         keeper.request(move || (None, Some(first)));
         keeper.settle();
         assert_eq!(keeper.watched(), None);
+    }
+
+    /// Un osservatore vivo che non dice niente della cartella collegata: ne
+    /// guarda un'altra.
+    #[cfg(feature = "notify-watcher")]
+    fn silent(folder: &Utf8Path, deliver: Delivery) -> Result<FolderWatch, String> {
+        FolderWatch::start(&folder.with_file_name("altra"), deliver)
+    }
+
+    /// La cartella tolta mentre l'osservatore tace (su macOS capita quando la
+    /// si è appena creata): il custode, guardandola, lo dice e la riprova.
+    #[cfg(feature = "notify-watcher")]
+    #[test]
+    fn a_folder_removed_in_silence_is_found_by_looking() {
+        let keeper = Arc::new(ThemeKeeper::starting_with(silent));
+        let (_dir, root) = temporary();
+        let folder = root.join("carta");
+        write_theme(&folder, "acme.carta");
+        std::fs::create_dir(root.join("altra")).unwrap();
+        let (sent, got) = std::sync::mpsc::channel();
+        let sent = Mutex::new(sent);
+        *held(&keeper.sink) = Some(Arc::new(move |link: &ThemeLink| {
+            let _ = held(&sent).send(link.clone());
+        }));
+        keeper.watch_now(None, Some(&folder), true);
+        assert!(keeper.is_watching(&folder));
+        keeper.look();
+        assert!(keeper.is_watching(&folder), "la cartella è ancora quella");
+        assert!(got.try_recv().is_err());
+
+        std::fs::remove_dir_all(&folder).unwrap();
+        keeper.look();
+        let link = got.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(link.state, ThemeLinkState::Missing);
+        assert!(!link.watched);
+
+        write_theme(&folder, "acme.carta");
+        let link = got.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(link.state, ThemeLinkState::Ready);
+        assert!(link.watched);
+        keeper.close();
     }
 
     /// La cartella guardata tolta, o spostata via, ferma il suo osservatore;
