@@ -21,11 +21,13 @@ import {
   type SelectionFacts,
 } from "../fields";
 import { lookOf as selectionLook, lookOps } from "../look";
-import type { FieldId } from "../properties";
+import { coloriDellaVista, type FieldId, type PropertiesView } from "../properties";
+import type { ColoriSelezione } from "../../completo/sezioni";
 import { documentSwatches, paperColor } from "../swatches";
 import { tipOps, tipsLookOf, type TipChange } from "../tips";
 import { angleOf, frameCenter, frameSize, movedFrame, normalized, resizeMatrix, rotationMatrix, scales, type Axis as FrameAxis, type Frame } from "../frame";
 import { fromUnit } from "../rulers";
+import type { LengthUnit } from "../../scene/rulers";
 import type { Unit } from "../hit";
 import { gradientSummary, paintedParts, type GradientSummary, type PaintChannel } from "../gradients";
 import { lockedAbove } from "../follow";
@@ -85,6 +87,8 @@ export interface PanelContext {
   panelPending: boolean;
   showPanelByDefault: () => void;
   syncProperties: () => void;
+  /// Il riempimento e il contorno della selezione, anche col pannello chiuso.
+  selectionColors: () => ColoriSelezione;
   changeFromPanel: (label: DrawKey, ops: readonly Op[], keys: readonly string[] | null, extent?: Bounds | null) => string | null;
   withFaces: <R>(write: (late: () => boolean) => R, then?: (result: R) => void) => R;
   panelLater: (outcome: string | null) => void;
@@ -472,8 +476,46 @@ export function installPanel(ctx: EditorContext): void {
   };
 
 
+  /// La vista del pannello per il disegno e la selezione di adesso.
+  const viewNow = (reading: PanelReading, unit: LengthUnit, canEdit: boolean): PropertiesView => {
+    const list = boardsNow();
+    const model = ctx.engine.model;
+    const units = ctx.selection.length === 0 || model === null ? [] : selectedUnits();
+    const swatches = model === null ? [] : documentSwatches(model);
+    const facts = units.length === 0 ? null : (reading.facts ??= selectionFacts(units));
+    // Con il motore del disegno, i campi dei comandi che lui adesso non sa
+    // fare si mostrano disattivati (`motore/colori.ts`).
+    return ctx.campiDelMotore(propertiesView({
+      features: ctx.features,
+      unit,
+      editable: canEdit,
+      selection: facts,
+      document: { page: ctx.scene.root.page, boards: list.length > 0, desc: ctx.rootText("desc") },
+      grid: ctx.grid,
+      bar: BAR_FEATURES.some(has),
+      exportSelection: ctx.options.onExport !== undefined && has("export"),
+      swatches,
+      recent: ctx.recentColors,
+      paper: model === null ? null : paperColor(model, facts?.frame ? frameCenter(facts.frame) : null),
+      fonts: { families: [], notes: drawingFonts.fontNotes(), shown: drawingFonts.shown },
+    }));
+  };
+  /// Riempimento e contorno della selezione letti dal disegno, anche col pannello chiuso: li chiede
+  /// Risorse, che sta in un'altra scheda. Una lettura per disegno e selezione.
+  let coloriLetti: { readonly index: object; readonly keys: string; readonly colori: ColoriSelezione } | null = null;
+  ctx.selectionColors = () => {
+    if (ctx.selection.length === 0) return {};
+    const index = currentIndex();
+    const keys = ctx.selection.join("\n");
+    if (coloriLetti === null || coloriLetti.index !== index || coloriLetti.keys !== keys) {
+      coloriLetti = { index, keys, colori: coloriDellaVista(viewNow({}, docUnit(), editable())) };
+    }
+    return coloriLetti.colori;
+  };
+
   /// Porta il pannello, se è aperto, al disegno e alla selezione di adesso.
   function syncProperties(): void {
+    ctx.syncResources();
     if (panel.element.hidden) return;
     const index = currentIndex();
     const keys = ctx.selection.join("\n");
@@ -508,29 +550,7 @@ export function installPanel(ctx: EditorContext): void {
         ? last.reading
         : {};
     ctx.panelShown = { index, keys, unit, editable: canEdit, grid: ctx.grid, features: ctx.features, ratio: ctx.ratioLock, kept: ctx.kept, drawing, recent: ctx.recentColors, reading };
-    const list = boardsNow();
-    const model = ctx.engine.model;
-    const units = ctx.selection.length === 0 || model === null ? [] : selectedUnits();
-    const swatches = model === null ? [] : documentSwatches(model);
-    const facts = units.length === 0 ? null : (reading.facts ??= selectionFacts(units));
-    // Con il motore del disegno, i campi dei comandi che lui adesso non sa
-    // fare si mostrano disattivati (`motore/colori.ts`).
-    panel.update(
-      ctx.campiDelMotore(propertiesView({
-        features: ctx.features,
-        unit,
-        editable: canEdit,
-        selection: facts,
-        document: { page: ctx.scene.root.page, boards: list.length > 0, desc: ctx.rootText("desc") },
-        grid: ctx.grid,
-        bar: BAR_FEATURES.some(has),
-        exportSelection: ctx.options.onExport !== undefined && has("export"),
-        swatches,
-        recent: ctx.recentColors,
-        paper: model === null ? null : paperColor(model, facts?.frame ? frameCenter(facts.frame) : null),
-        fonts: { families: [], notes: drawingFonts.fontNotes(), shown: drawingFonts.shown },
-      })),
-    );
+    panel.update(viewNow(reading, unit, canEdit));
     ctx.designTesta.sync();
   }
   ctx.syncProperties = syncProperties;

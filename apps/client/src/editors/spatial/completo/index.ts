@@ -34,7 +34,7 @@ import { eGruppoSulTracciato, registraOggettiSulTracciato, STRUMENTO_OGGETTI_SUL
 import { registraTrasforma } from "./trasforma-sezione";
 // La Quota (K6, tavole): la sezione del Design delle quote scelte.
 import { eQuota, registraQuota } from "./quota";
-import { registraColore, type ColoriVisti, type LatoAttivo } from "./colore-sezione";
+import { nomeDi as nomeLatoColore, registraColore, type ColoriVisti, type LatoAttivo } from "./colore-sezione";
 // «Selettore colore…» (K6 T14, selettore): il selettore del pozzo da una voce del menu e della ricerca.
 import { VOCE_SELETTORE_COLORE, voceSelettoreColore } from "./selettore-colore";
 // «Nuovo gruppo colori…» (K6 T14, gruppi): la finestra del nome e dei campioni, dalla ricerca.
@@ -821,7 +821,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // La «Guida colori» del Design (K6 T14, giro 3): le armonie del lato attivo, lette dal motore.
   registraGuidaColori(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), () => dipendenze, ctx.life, latoAttivo);
   // La sezione «Campioni» di Risorse (K6 T14, giro 2): la griglia, la scelta, le finestre del kit.
-  registraCampioni(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), ctx.life, latoAttivo, vociDelCompleto);
+  registraCampioni(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), ctx.life, latoAttivo, vociDelCompleto, (testo) => dipendenze.annuncia(testo));
   // La finestra «Librerie di campioni» (K6 T14, finestra): la voce `window.swatchLibrary` apre il dialogo,
   // che parla col motore attraverso `dipendenze` (le letture e Aggiungi, col passo di Annulla).
   vociDelCompleto.set("window.swatchLibrary", {
@@ -964,6 +964,16 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     seleziona: opzioni.tasti?.seleziona ?? (() => undefined),
     annuncia: opzioni.tasti?.annuncia ?? (() => undefined),
     ...(opzioni.tasti?.diFub === undefined ? {} : { diFub: opzioni.tasti.diFub }),
+    lato: {
+      leggi: () => latoAttivo.lato,
+      porta: (lato) => {
+        // Il pozzo aperto lo ha già segnato: niente da ridisegnare né da dire.
+        if (latoAttivo.lato === lato) return;
+        latoAttivo.lato = lato;
+        sezioni.aggiorna();
+        dipendenze.annuncia(t("draw.colore.attivo", { lato: nomeLatoColore(lato) }));
+      },
+    },
     effettoApplicato: (voce, valori) => {
       ultimoEffetto = { id: voce.id, valori };
     },

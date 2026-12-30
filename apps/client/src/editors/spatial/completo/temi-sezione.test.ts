@@ -79,7 +79,7 @@ describe("il pannello dei temi (riga color_themes)", () => {
     const porta = portaFinta();
     const { corpo } = monta(porta, {});
     await vi.waitFor(() => expect(bottone(corpo, "Salva tema").disabled).toBe(true));
-    expect(corpo.textContent).toContain("Scegli prima dei colori nel disegno");
+    expect(corpo.textContent).toContain("Scegli un oggetto con un colore pieno");
     expect(porta.salva).not.toHaveBeenCalled();
   });
 

@@ -65,6 +65,8 @@ export interface StageContext {
   /// sezioni (`null` la toglie); `showResources` la apre o la chiude.
   collegaCompleto: (sezioni: Sezioni | null, motore: MotoreDelDisegno | null) => void;
   showResources: (open: boolean, focus?: boolean) => void;
+  /// Rifà le sezioni di Risorse, se la scheda si vede e il disegno o la selezione sono cambiati.
+  syncResources: () => void;
   /// Tab e Maiusc+Tab di VectorCraft (`window.dock`, `window.panels`): Tab nasconde la
   /// barra, la colonna e i pannelli che si vedono, o rimostra quelli che l'ultimo Tab ha
   /// nascosto (tutti e tre se nessuno si vede); `soloPannelli` mostra o nasconde i soli
@@ -168,6 +170,7 @@ export function installStage(ctx: EditorContext): void {
   const resources: PannelloRisorse = createResourcesPanel(life, {
     modello: () => ctx.engine.model,
     selezione: selezioneSezioni,
+    colori: () => ctx.selectionColors(),
   });
   resources.element.hidden = true;
   dichiaraRifiutati([panel.element, resources.element], life);
@@ -275,6 +278,16 @@ export function installStage(ctx: EditorContext): void {
     if (!completoAperto && !resources.element.hidden) ctx.showResources(false, false);
     ctx.chrome.refresh?.();
   };
+  /// Il disegno e la selezione che Risorse mostra; `null` finché non si è aperta.
+  let risorseViste: { readonly index: SceneIndex; readonly keys: string } | null = null;
+  ctx.syncResources = () => {
+    if (!completoAperto || resources.element.hidden) return;
+    const index = ctx.currentIndex();
+    const keys = ctx.selection.join("\n");
+    if (risorseViste !== null && risorseViste.index === index && risorseViste.keys === keys) return;
+    risorseViste = { index, keys };
+    resources.aggiorna();
+  };
   ctx.showResources = (open, focus = true) => {
     if (open && !completoAperto) return;
     // Nell'ispettore: la sua scheda, e il fuoco ci va.
@@ -285,6 +298,7 @@ export function installStage(ctx: EditorContext): void {
     if (!open && resources.element.contains(document.activeElement)) surface.focus({ preventScroll: true });
     resources.element.hidden = !open;
     ctx.syncDock();
+    ctx.syncResources();
     if (open && focus) resources.element.focus({ preventScroll: true });
   };
 
