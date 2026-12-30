@@ -16,7 +16,7 @@
 //! il testo, in una scrittura sola: è l'unico passo che ripetuto duplicherebbe
 //! qualcosa, quindi un nuovo tentativo dopo un errore non trova mai metà
 //! cattura. Una nota nata da questa cattura e rimasta senza testo torna nel
-//! cestino.
+//! cestino; una che c'era già riprende le proprietà che aveva.
 //!
 //! **Una destinazione sola.** Il documento si risolve una volta, sotto il turno
 //! di scrittura, col nome che avrà sul disco; un ambito ristretto
@@ -569,8 +569,17 @@ impl<'a> Capture<'a> {
                 }
             }
         };
+        // La nota com'era: se la cattura fallisce dopo una proprietà, torna così.
+        let before = if fresh {
+            None
+        } else {
+            self.host.read_document(self.vault, &doc).ok()
+        };
         // Che cosa questa cattura ha lasciato nella nota, finché ci riesce.
-        let mut left = self.revision(&doc);
+        let mut left = match &before {
+            Some((_, revision)) => Some(revision.clone()),
+            None => self.revision(&doc),
+        };
         let done = if doc == resolved {
             self.properties(&doc, &mut left)
                 .and_then(|()| self.text(&doc))
@@ -582,7 +591,20 @@ impl<'a> Capture<'a> {
         if let Err(error) = done {
             // Una nota che nel frattempo è cambiata contiene il lavoro di
             // qualcun altro: resta dov'è.
-            if fresh && self.only_ours(&doc, left.as_ref()) {
+            let start = before.as_ref().map(|(_, revision)| revision);
+            if start.is_some() && start == left.as_ref() {
+                // Nessuna proprietà scritta: non c'è niente da disfare.
+            } else if let (Some((source, start)), Some(last)) = (&before, &left) {
+                if self.only_ours(&doc, Some(start), Some(last)) {
+                    // Discende da `last`: chi scrive in mezzo vince lui.
+                    let _ = self.host.write_document(
+                        self.vault,
+                        &doc,
+                        source,
+                        WriteBase::DescendsFrom(last.clone()),
+                    );
+                }
+            } else if fresh && self.only_ours(&doc, None, left.as_ref()) {
                 // La nota è nata qui e non ha ricevuto il testo: torna nel
                 // cestino, così un nuovo tentativo ritrova il vault di prima.
                 // Se anche questo fallisce, l'errore da dire resta il primo.
@@ -603,15 +625,20 @@ impl<'a> Capture<'a> {
     /// `left` è una rilettura, e fra la scrittura e la rilettura un altro
     /// programma può aver scritto: da sola non prova niente. Lo prova il
     /// registro del vault, che di ogni scrittura di Fub dice da quale revisione
-    /// a quale: dalla nascita della nota fino a `left` la catena dev'essere
-    /// intera. Nel dubbio la risposta è no.
-    fn only_ours(&self, doc: &DocId, left: Option<&Revision>) -> bool {
+    /// a quale: da `start`, o dalla nascita della nota, fino a `left` la catena
+    /// dev'essere intera. Nel dubbio la risposta è no.
+    fn only_ours(&self, doc: &DocId, start: Option<&Revision>, left: Option<&Revision>) -> bool {
         let Some(left) = left else { return false };
         if self.revision(doc).as_ref() != Some(left) {
             return false;
         }
         let Ok(journal) = self.host.journal(self.vault) else {
             return false;
+        };
+        // Il punto della catena raggiunto: da `start` riparte ogni volta che
+        // una scrittura ne discende.
+        let reached = |last: Option<Revision>, from: &Revision| {
+            last.as_ref() == Some(from) || start == Some(from)
         };
         let mut last: Option<Revision> = None;
         for record in journal.records {
@@ -626,15 +653,15 @@ impl<'a> Capture<'a> {
                     to,
                     ..
                 } if &edited == doc => {
-                    last = last.filter(|last| !outside && *last == from).map(|_| to);
+                    last = (!outside && reached(last, &from)).then_some(to);
                 }
                 JournalOp::Written {
                     doc: written,
                     from,
                     to,
                 } if &written == doc => {
-                    last = last
-                        .filter(|last| !outside && from.as_ref() == Some(last))
+                    last = from
+                        .filter(|from| !outside && reached(last.take(), from))
                         .map(|_| to);
                 }
                 _ => {}
@@ -1128,6 +1155,51 @@ mod tests {
             host.read_document(None, &doc),
             Err(PluginError::NotFound(_))
         ));
+    }
+
+    /// Una nota che c'era già riprende le proprietà che aveva, a meno che un
+    /// altro programma non ci abbia scritto in mezzo.
+    #[test]
+    fn a_failed_capture_gives_back_the_properties_of_a_note_already_there() {
+        for elsewhere in [false, true] {
+            let (dir, host) = open_vault();
+            host.invoke_user_command(
+                None,
+                "property.type.set",
+                serde_json::json!({ "key": "voto", "type": "number" }),
+                InvokeMode::Apply,
+            )
+            .unwrap();
+            let doc = apply(&host, None, &daily("Prima"), None).unwrap();
+            let (before, _) = host.read_document(None, &doc).unwrap();
+            let mut wrong = daily("Seconda");
+            wrong.properties = serde_json::json!({ "autore": "io", "voto": "alto" })
+                .as_object()
+                .cloned();
+            let file = dir.path().join(doc.as_str());
+            let seen = Rc::new(Cell::new(false));
+            let written = Rc::clone(&seen);
+            let _act = on_meanwhile(move |moment| {
+                if moment != Moment::AfterACommand {
+                    return;
+                }
+                let text = std::fs::read_to_string(&file).unwrap();
+                if text.contains("autore") {
+                    written.set(true);
+                    if elsewhere {
+                        std::fs::write(&file, format!("{text}\nDi un altro.\n")).unwrap();
+                    }
+                }
+            });
+            apply(&host, None, &wrong, None).unwrap_err();
+            assert!(seen.get(), "la prima proprietà è stata scritta");
+            let after = std::fs::read_to_string(dir.path().join(doc.as_str())).unwrap();
+            if elsewhere {
+                assert!(after.contains("Di un altro."), "{after:?}");
+            } else {
+                assert_eq!(after, before);
+            }
+        }
     }
 
     #[test]

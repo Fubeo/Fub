@@ -89,7 +89,8 @@ Una cattura tiene il turno di scrittura del vault dalla nascita della nota al
 testo, e se la nota è cambiata sotto di lei la rilegge e riprova, al più tre
 volte; poi si rifiuta con un conflitto. Una cattura fallita rimette nel cestino
 soltanto una nota nata da lei e rimasta come l'ha lasciata: lo deve provare il
-registro del vault, scrittura per scrittura, e nel dubbio la nota resta.
+registro del vault, scrittura per scrittura, e nel dubbio la nota resta. A una
+nota che c'era già ridà le proprietà di prima, con la stessa prova.
 
 Con l'app chiusa ogni cattura apre il vault per conto suo. Se lo tiene
 un'altra, l'host nativo riprova per circa 5 secondi (`VAULT_WAIT`) e poi
