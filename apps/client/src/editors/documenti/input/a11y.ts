@@ -1,7 +1,7 @@
 // La copia del testo per i lettori di schermo (T24, da `dxMirror` del prototipo): le pagine in vista,
 // riga per riga, in `.dx-flow`. Il prototipo aveva l'albero del documento e scriveva titoli, elenchi e
 // tabelle; il client ha soltanto ciò che il motore disegna, quindi qui ci sono le righe di ogni pagina.
-import type { DxPartContext } from "../context";
+import type { Disposer, DxPartContext } from "../context";
 import type { DisplayItem, PageDisplay } from "../engine/display";
 import { onLanguage } from "../../../i18n/strings";
 import { visiblePages } from "../geometry";
@@ -91,7 +91,7 @@ function linesOf(runs: readonly Run[]): string[] {
     .filter(Boolean);
 }
 
-export function mountA11y(ctx: DxPartContext): { schedule(): void; dispose(): void } {
+export function mountA11y(ctx: DxPartContext): Disposer {
   const flow = ctx.layers.flow;
   const scroller = ctx.pane.scroller;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -169,17 +169,25 @@ export function mountA11y(ctx: DxPartContext): { schedule(): void; dispose(): vo
     timer = setTimeout(() => void write(), A11Y_DEBOUNCE_MS);
   };
   scroller.addEventListener("scroll", schedule, { passive: true });
+  // Il documento cambia anche senza un tasto di questo riquadro: la barra, un pannello, un altro
+  // riquadro, un file riletto da fuori.
+  const stopDoc = ctx.doc.subscribe(schedule);
+  // Lo zoom, la finestra o le pagine rimisurate mettono in vista altre pagine anche senza scorrere.
+  // Il cursore avvisa allo stesso modo, e da solo non fa rileggere niente.
+  const stopPane = ctx.pane.subscribe(() => {
+    const pages = visiblePages(ctx.pane.view(), scroller.scrollTop, scroller.clientHeight, ctx.doc.pageCount());
+    if (pages.length !== written.length || pages.some((page, i) => page !== written[i]!.page)) schedule();
+  });
   const stopLanguage = onLanguage(() => {
     for (const { page, section } of written) section.setAttribute("aria-label", inputText("page", { n: page + 1 }));
   });
   schedule();
-  return {
-    schedule,
-    dispose() {
-      token++;
-      if (timer !== null) clearTimeout(timer);
-      scroller.removeEventListener("scroll", schedule);
-      stopLanguage();
-    },
+  return () => {
+    token++;
+    if (timer !== null) clearTimeout(timer);
+    scroller.removeEventListener("scroll", schedule);
+    stopDoc();
+    stopPane();
+    stopLanguage();
   };
 }
