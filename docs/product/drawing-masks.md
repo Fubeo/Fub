@@ -29,7 +29,7 @@ crearle, in un passo di Annulla ciascuna:
 - **Rilascia**: il gruppo perde il ritaglio, e il tracciato che ritagliava
   torna primo nel gruppo, senza colore, perché si possa riprendere;
 - **Modifica contenuto**: sceglie gli oggetti dentro la maschera;
-- **Modifica maschera**: sceglie il tracciato che ritaglia, dal gruppo o da
+- **Modifica tracciato di ritaglio**: sceglie il tracciato che ritaglia, dal gruppo o da
   un oggetto dentro. Si sposta, si ruota e si scala
   come ogni oggetto, e il ritaglio segue. Non si elimina da
   solo, perché il gruppo resterebbe con un ritaglio vuoto: lo dice e indica
@@ -47,8 +47,12 @@ altro programma la legge com'è e Fub la riapre uguale. Si aprono e si
 rilasciano anche le maschere scritte da Inkscape, col loro `clipPath` in
 `<defs>`, che resta nel file. Un ritaglio scritto sull'oggetto stesso e non
 su un gruppo, come lo scrive Illustrator, si vede e si tiene, ma Rilascia
-non lo toglie ancora e lo dice. Il ritaglio di un livello non c'è ancora:
-è spento e dice perché.
+non lo toglie ancora e lo dice.
+
+**Anche un livello ritaglia.** «Crea maschera di ritaglio», nel [menu dei
+livelli](drawing-layers.md#nel-completo-la-scheda-livelli), usa l'oggetto più
+alto del livello corrente o del gruppo scelto, che deve essere un tracciato o
+una forma; la stessa voce poi lo rilascia.
 
 **Maschera di opacità.** Il comando Crea maschera di opacità, nel pannello
 Trasparenza, prende il più alto dei due o più oggetti scelti come maschera
@@ -56,7 +60,7 @@ degli altri: la luminanza della maschera fa da opacità, e il file la scrive
 con una `mask`. Con un oggetto solo, con una maschera che non ritaglia o
 invertita, e con un oggetto bloccato il comando non parte e dice perché.
 Rilascia, Disattiva, Scollega, le opzioni, la modifica della maschera e le
-impostazioni delle nuove maschere non ci sono ancora (K6 T15 giro maschere).
+impostazioni delle nuove maschere non ci sono ancora.
 
 ## Ciò che si vede è ciò che si tocca
 
