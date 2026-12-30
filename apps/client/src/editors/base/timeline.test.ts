@@ -101,7 +101,7 @@ const civil = (value: unknown): string | null => {
   return date?.kind === "date" ? `${date.value.year}-${String(date.value.month).padStart(2, "0")}-${String(date.value.day).padStart(2, "0")}` : null;
 };
 
-const mount = (notes: Record<string, string>, view: { start?: string; end?: string } = { start: "inizio", end: "fine" }, options: { conflictOn?: string; figure?: (doc: string) => Element } = {}) => {
+const mount = (notes: Record<string, string>, view: { start?: string; end?: string } = { start: "inizio", end: "fine" }, options: { conflictOn?: string; labels?: Record<string, string>; figure?: (doc: string) => Element } = {}) => {
   const files = new Map<string, Stored>(Object.entries(notes).map(([doc, text]) => [doc, { text }]));
   const host = document.createElement("div");
   document.body.append(host);
@@ -112,7 +112,7 @@ const mount = (notes: Record<string, string>, view: { start?: string; end?: stri
     if (!query) throw new Error("unexpected query");
     if (query.op === "parse") return { kind: "custom", value: { views: ["Tempi"], types: ["timeline"] } };
     if (query.op === "plan") return { kind: "custom", value: {
-      view: "Tempi", view_type: "timeline", columns: [], column_labels: {}, required_props: [], all_properties: false,
+      view: "Tempi", view_type: "timeline", columns: [], column_labels: options.labels ?? {}, required_props: [], all_properties: false,
       group: null, limit: null, map: null, create_defaults: {}, date_key: null, start_key: view.start ?? null, end_key: view.end ?? null,
     } };
     if (query.op === "derive") return { kind: "custom", value: { summaries: {}, rows: docs().map(({ doc, properties }) => {
@@ -409,6 +409,46 @@ describe("la linea del tempo nella superficie", () => {
       expect(host.querySelector(".base-tl-tick")!.textContent).toBe("2025");
       option("Settimane").click();
       expect(option("Settimane").getAttribute("aria-pressed")).toBe("true");
+    } finally { done(); }
+  });
+
+  it("la scala e la scelta dell'inizio dicono le proprietà col nome che il file dà loro", async () => {
+    const labels = { inizio: "Apertura", fine: "Chiusura" };
+    const { host, done } = mount(NOTES, undefined, { labels });
+    const without = mount(NOTES, {}, { labels });
+    try {
+      await ready(host);
+      expect(host.querySelector(".base-tl-axis-label")!.textContent).toBe("Apertura → Chiusura");
+      await vi.waitFor(() => expect(without.host.querySelector(".base-tl-empty")).not.toBeNull());
+      expect([...without.host.querySelectorAll(".base-tl-start-key option:not([disabled])")].map((each) => each.textContent)).toEqual(["Apertura", "Chiusura"]);
+    } finally { done(); without.done(); }
+  });
+
+  it("il fuoco resta sul comando della testa dopo il ridisegno", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, done } = mount(NOTES);
+    try {
+      await ready(host);
+      for (const command of [".base-tl-next", ".base-tl-prev", ".base-tl-today", '.base-tl-zoom-option[data-zoom="months"]']) {
+        const before = host.querySelector<HTMLButtonElement>(command)!;
+        before.focus();
+        before.click();
+        await vi.waitFor(() => expect(document.activeElement).toBe(host.querySelector(command)));
+        expect(before.isConnected).toBe(false);
+      }
+    } finally { done(); }
+  });
+
+  it("da tastiera un bordo non passa l'altro, e una barra rovesciata si raddrizza", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const { host, files, invokeCommand, done } = mount({ "Giorno.md": "---\ninizio: 2026-08-14\nfine: 2026-08-14\n---\n", "Rovescio.md": NOTES["Rovescio.md"] });
+    try {
+      await ready(host);
+      key(track(host, "Giorno.md"), "ArrowRight", { altKey: true });
+      key(track(host, "Giorno.md"), "ArrowLeft", { altKey: true, shiftKey: true });
+      expect(invokeCommand).not.toHaveBeenCalled();
+      key(track(host, "Rovescio.md"), "ArrowRight", { altKey: true, shiftKey: true });
+      await vi.waitFor(() => expect(files.get("Rovescio.md")!.text).toContain('fine: "2026-09-02"'));
     } finally { done(); }
   });
 

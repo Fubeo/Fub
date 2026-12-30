@@ -18,7 +18,7 @@ import { resolvedReference, settings } from "./host/query";
 import { forwardNotice, onEvent, startKernelRouter } from "./state/kernel";
 import { settingTouches } from "./state/setting-change";
 import { mountLocale } from "./state/locale";
-import { emit, on, setVaultName, state, vaultVisit } from "./state/store";
+import { emit, on, openVaultRoot, setVaultName, state, vaultArg, vaultVisit } from "./state/store";
 import { loadLayout, layout as paneLayout } from "./state/layout";
 import { canSplit } from "./state/layout-limits";
 import { loadCommandSpecs } from "./state/vault";
@@ -38,7 +38,7 @@ import { MINIBAR_SETTING, miniBarModeOf } from "./panels/mini-bar";
 import { listenForFailures, mountNotifications, notify, setWatcherOff } from "./ui/notify";
 import { listenForRenderingNotices } from "./ui/rendering-notice";
 import { listenForPageFaults } from "./ui/page-faults";
-import { closeCommandPalette, openCommandPalette, startCommand } from "./ui/palette";
+import { closeCommandPalette, deliverOutcome, openCommandPalette, startCommand } from "./ui/palette";
 import {
   allCommands,
   canImportDrawing,
@@ -1388,11 +1388,16 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
     await newNoteInActiveSpace({ unlessOpenedSince: decided });
     return;
   }
-  startCommand(entry, {
+  // Senza passare dal suo modulo: giorno, cartella e modello sono facoltativi,
+  // e all'avvio nessuno li ha chiesti.
+  const vault = openVaultRoot();
+  const outcome = await api.invokeCommand(entry.id, {}, "apply", ...vaultArg(vault));
+  if (!here()) return;
+  await deliverOutcome(outcome, {
     ...paletteHost,
-    onEffect: (effect, vault) =>
-      effect.kind === "navigate" && openingsSoFar() !== decided ? undefined : paletteHost.onEffect(effect, vault),
-  });
+    onEffect: (effect, origin) =>
+      effect.kind === "navigate" && openingsSoFar() !== decided ? undefined : paletteHost.onEffect(effect, origin),
+  }, undefined, vault, visit);
 }
 
 async function pickVault(): Promise<void> {

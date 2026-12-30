@@ -34,7 +34,7 @@ import { columnIcon, viewIcon } from "./icons";
 import { addDays, BASE_DOC_MIME, calendarState, goToDay, keepCalendarFocus, localDay, MARKDOWN_NOTE, movedDateValue, onBaseLocale, renderCalendar, weekStart, type CalendarState } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, isDay, viewKeyPicker } from "./view-keys";
 import { dateMoves } from "./date-moves";
-import { renderTimeline, timelineState, unitStart, type TimelineState } from "./timeline";
+import { keepTimelineFocus, renderTimeline, timelineState, unitStart, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
 import { declaredType, freeColor, NO_TYPES, optionsOf, parsePropertyTypes, sameTypes, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 import type { MenuItem } from "../../ui/menu";
@@ -2216,6 +2216,7 @@ export function mountBaseSurface(
       },
       busy: moves.busy || busy,
       dateChoices: lock() === null ? dateProperties() : null,
+      labelOf: (key) => plan?.columnLabels[key] ?? key,
       chooseStartKey: (key) => void writeView("start", key),
       open,
       move: (row, dates) => void moves.span(row, dates),
@@ -2236,10 +2237,9 @@ export function mountBaseSurface(
     if (calendar && active instanceof HTMLElement && body.querySelector(".base-calendar")?.contains(active)) {
       keepCalendarFocus(calendar, active);
     }
-    // E nella linea del tempo, sulla riga.
+    // E nella linea del tempo, sulla riga o sul comando della testa.
     if (timeline && active instanceof HTMLElement && body.querySelector(".base-timeline")?.contains(active)) {
-      const doc = active.closest<HTMLElement>(".base-tl-row")?.dataset.doc;
-      if (doc !== undefined) { timeline.focus = doc; timeline.refocus = true; }
+      keepTimelineFocus(timeline, active);
     }
     const shown = body.querySelector<HTMLElement>(".base-table-viewport");
     if (scrollReset) tableScroll = { top: 0, left: 0 };

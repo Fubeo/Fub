@@ -596,6 +596,22 @@ describe("aperture in gara: vince l'ultima chiesta", () => {
     expect(host.atGate("invokeCommand").some((c) => c.args[0] === "note.create")).toBe(false);
   });
 
+  it("la nota del giorno d'avvio si apre senza chiedere giorno, cartella e modello", async () => {
+    const choice = { spec: { key: "files.startup" }, value: "daily", source: "machine" } as unknown as SettingEntry;
+    const param = (name: string) => ({ name, title: name, description: "", kind: { kind: "text" }, required: false });
+    const daily = { id: "note.daily", title: "Nota del giorno", description: "", params: ["date", "folder", "template"].map(param), keybinding: null, scope: { writes: true, reach: "document", reversible: true }, surfaces: [] } as unknown as CommandSpec;
+    const { startup } = await mount(VAULT, [choice], undefined, [], null, [daily], (fake) => {
+      const api = fake.module.api;
+      const original = api.invokeCommand;
+      api.invokeCommand = ((id: string, ...rest: unknown[]) => id === "note.daily"
+        ? Promise.resolve({ notify: null, effect: { kind: "navigate", doc: "note/Riunione.md" }, undo: null, partial: null })
+        : (original as (...args: unknown[]) => unknown)(id, ...rest)) as typeof api.invokeCommand;
+    });
+    await startup;
+    await waitFor("la nota del giorno è aperta", () => tabNames().some((name) => name.includes("Riunione")));
+    expect(document.querySelector(".palette-form")).toBeNull();
+  });
+
   it("la nota del giorno d'avvio non scavalca il documento aperto mentre nasceva", async () => {
     const choice = { spec: { key: "files.startup" }, value: "daily", source: "machine" } as unknown as SettingEntry;
     const daily: CommandSpec = { id: "note.daily", title: "Nota del giorno", description: "", params: [], keybinding: null, scope: { writes: true, reach: "vault", reversible: true }, surfaces: [] };
