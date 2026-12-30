@@ -1,22 +1,24 @@
 // Lo spazio salvato, rinominato ed eliminato dalla banda: ciò che si dice e si
 // sceglie segue la scrittura, non la precede.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { confirm } from "../../platform/confirm";
 import { notify } from "../../ui/notify";
 import { pickFromList, promptText } from "../../ui/dialogs";
 import { t } from "./strings";
 import { salvaSpazio } from "./tools/saved-workspaces";
 import { createWorkspaceBand, type WorkspaceBandDeps } from "./workspace-band";
 
+vi.mock("../../platform/confirm", () => ({ confirm: vi.fn() }));
 vi.mock("../../ui/notify", () => ({ notify: vi.fn() }));
 vi.mock("../../ui/dialogs", () => ({ pickFromList: vi.fn(), promptText: vi.fn() }));
 
 const MIO = salvaSpazio([], { id: "mio", nome: "Mio", colonna: [], scheda: "design", sezione: null, righelli: false }) as readonly string[];
 
-function banda(scritto: boolean, savedRaw: readonly string[] = [], space = "full") {
+function banda(scritto: boolean, salvati: readonly string[] | (() => readonly string[]) = [], space = "full") {
   const choose = vi.fn();
   const writeSaved = vi.fn(() => Promise.resolve(scritto));
   const deps = {
-    read: () => ({ space, savedRaw }),
+    read: () => ({ space, savedRaw: typeof salvati === "function" ? salvati() : salvati }),
     componente: () => true,
     choose,
     writeSaved,
@@ -35,6 +37,7 @@ function banda(scritto: boolean, savedRaw: readonly string[] = [], space = "full
 }
 
 beforeEach(() => {
+  vi.mocked(confirm).mockReset();
   vi.mocked(notify).mockReset();
   vi.mocked(promptText).mockReset().mockResolvedValue("Nuovo");
   vi.mocked(pickFromList).mockReset();
@@ -53,6 +56,33 @@ describe("gli spazi salvati dalla banda", () => {
     expect(male.writeSaved).toHaveBeenCalledTimes(1);
     expect(male.choose).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("col nome di uno spazio salvato chiede prima di sostituirlo, e il no non cambia niente", async () => {
+    vi.mocked(promptText).mockResolvedValue("mio");
+    vi.mocked(confirm).mockResolvedValue(false);
+    const no = banda(true, MIO);
+    await no.run("salva");
+    expect(confirm).toHaveBeenCalledWith(t("draw.workspace.save.replace", { name: "Mio" }), expect.anything());
+    expect(no.writeSaved).not.toHaveBeenCalled();
+    expect(no.choose).not.toHaveBeenCalled();
+    vi.mocked(confirm).mockResolvedValue(true);
+    const si = banda(true, MIO);
+    await si.run("salva");
+    expect(si.writeSaved).toHaveBeenCalledTimes(1);
+    expect(si.choose.mock.calls).toEqual([["mio"]]);
+  });
+
+  it("uno spazio sparito mentre si sceglieva si dice con parole, non con un codice", async () => {
+    let salvati: readonly string[] = MIO;
+    vi.mocked(pickFromList).mockResolvedValueOnce("mio").mockImplementationOnce(() => {
+      salvati = [];
+      return Promise.resolve("elimina");
+    });
+    const b = banda(true, () => salvati, "mio");
+    await b.run("gestisci");
+    expect(notify).toHaveBeenCalledWith(t("draw.workspace.manage.gone"), "guasto");
+    expect(b.writeSaved).not.toHaveBeenCalled();
   });
 
   it("rinominato o eliminato solo se scritto", async () => {

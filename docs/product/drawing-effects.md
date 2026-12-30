@@ -75,18 +75,16 @@ contorno fa lo stesso col contorno, con spessore 1 se non ce n'è uno. Più
 oggetti scelti ricevono ciascuno il proprio, in un solo passo. Il file tiene
 più riempimenti come ricetta e si riapre con tutti. Su un testo, su una maschera
 di opacità, su un oggetto nascosto e su un tratto dell'Inchiostro il comando è
-spento, con la sua ragione (K6 T15 aggiungi aspetto).
+spento, con la sua ragione.
 
 ## Riduci ad aspetto di base
 
-Il comando Riduci ad aspetto di base (il pannello Aspetto con i suoi comandi
-arriva dopo) lascia un solo riempimento e un
-solo contorno visibili: con più riempimenti il file è una ricetta, e la
+Il comando Riduci ad aspetto di base lascia un solo riempimento e un solo
+contorno visibili: con più riempimenti il file è una ricetta, e la
 riapertura conserva quei riempimenti finché Riduci non ne toglie uno. Con
 niente scelto, con un oggetto bloccato o con una maschera di opacità il
 comando non parte e dice perché. Svuota l'aspetto non c'è ancora: un oggetto
-svuotato si riapre come grafica semplice, e questo il file non lo tiene (K6
-T15 aspetto).
+svuotato si riapre come grafica semplice, e questo il file non lo tiene.
 
 ## L'opacità nella barra
 
@@ -148,17 +146,18 @@ oggetto bloccato o su un disegno di sola lettura. Le voci:
 - **Stilizza ›** Arrotonda angoli, Ombra esterna, Bagliore interno, Bagliore
   esterno, Sfuma bordi, Scarabocchio (il metodo di fusione dell'ombra e dei
   bagliori si sceglie fra quelli del pannello Trasparenza);
-- **Sfocatura ›** Sfocatura gaussiana, Sfocatura radiale, Sfocatura migliore;
+- **Sfocatura ›** Sfocatura gaussiana, Sfocatura radiale, Sfocatura intelligente;
 - **Nitidezza ›** Maschera di contrasto;
 - **Artistico, Pennellate, Schizzo, Texture, Pixel, Video, Distorci ›** tutti
-  i filtri a pixel (Matita colorata, Neon, Acquerello, Sumi-e, Carboncino,
-  Cromatura, Mosaico, Vetro, Increspatura, Cristallizza, Deinterlaccia…), più
-  Bordi luminosi in Stilizza e **Rasterizza**: nel file l'oggetto diventa
+  i filtri a pixel (Matita colorata, Bagliore neon, Acquerello, Sumi-e,
+  Carboncino, Cromo, Tessere di mosaico, Vetro, Increspatura oceanica,
+  Cristallizza, Deinterlaccia…), più Bordi luminosi in Stilizza e
+  **Rasterizza**: nel file l'oggetto diventa
   un'immagine di come appare, e la ricetta tiene l'oggetto e l'effetto per
   cambiarlo ancora;
 - **Distorci e trasforma ›** Contrai e gonfia, Torci, Zig-zag, Irruvidisci,
   Ritocca, Trasforma (con le copie), Distorsione libera;
-- **Tracciato ›** Sposta tracciato, Contorna oggetto, Contorna traccia;
+- **Tracciato ›** Sposta tracciato, Contorna oggetto, Contorna tratto;
 - **Converti in forma ›** Rettangolo, Rettangolo arrotondato, Ellisse.
 - **Effetti tracciato ›** Tratti in geometria, Aggiungi punti di ancoraggio,
   Estendi tracciato, Chiudi tracciato, Smussa e Semplifica punti di
@@ -214,7 +213,8 @@ Se il primo oggetto scelto ha già nella sua pila l'effetto scelto dal menu,
 Fub chiede prima che cosa fare: **Modifica** apre la finestra di quell'effetto
 con i valori che ha, e OK li cambia al loro posto (con più oggetti scelti, in
 ognuno che ha l'effetto nello stesso posto); **Aggiungi nuovo** apre la finestra
-con i valori di serie e ne aggiunge un altro. Un effetto di un
+con i valori di serie e ne aggiunge un altro; **Annulla** o `Esc` non fanno
+niente. Un effetto di un
 riempimento o di un contorno si cambia dalla sezione Aspetto.
 
 ## Ultimo effetto

@@ -73,7 +73,6 @@ export const COMPLETO_IT = {
   "draw.workspace.manage.close": "Chiudi",
   "draw.workspace.manage.rename.done": "Spazio rinominato",
   "draw.workspace.manage.delete.done": "Spazio eliminato",
-  "draw.workspace.manage.failed": "Non si è potuto cambiare lo spazio: {reason}",
   // I tasti del motore (K6 T9b, `completo/esegui.ts`): il comando che aspetta, che
   // non ha la sua finestra, che è fatto, che non cambiava niente o non è andato.
   "draw.completo.key.waiting": "La parte del disegno per questo comando sta arrivando: il comando parte appena è pronta.",
@@ -834,7 +833,6 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.workspace.manage.close": "Close",
   "draw.workspace.manage.rename.done": "Workspace renamed",
   "draw.workspace.manage.delete.done": "Workspace deleted",
-  "draw.workspace.manage.failed": "The workspace could not be changed: {reason}",
   "draw.completo.key.waiting": "The part of the drawing for this command is on its way: the command runs as soon as it is ready.",
   "draw.completo.key.nowindow": "This command does not have its window yet.",
   "draw.completo.key.done": "{command}: done.",
