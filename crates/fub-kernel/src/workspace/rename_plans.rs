@@ -206,6 +206,9 @@ pub(super) struct PreparedRenameSideData {
     pub(super) drafts: Arc<Drafts>,
     pub(super) storage: Arc<dyn crate::storage::VaultStorage>,
     pub(super) doc_data_roots: Vec<Utf8PathBuf>,
+    /// Perché alcune radici mancano dall'elenco: solo una rinomina già fatta da
+    /// fuori arriva fin qui con un guasto, e lo riporta fra i suoi errori.
+    pub(super) doc_data_fault: Option<String>,
 }
 
 /// Errori recuperabili prodotti dalla migrazione detached dei side-data.
@@ -888,6 +891,7 @@ impl PreparedRenameSideData {
             drafts: Arc::clone(&self.drafts),
             storage: Arc::clone(&self.storage),
             doc_data_roots: self.doc_data_roots.clone(),
+            doc_data_fault: None,
         };
         let PreparedRenameSideData {
             from,
@@ -896,6 +900,7 @@ impl PreparedRenameSideData {
             drafts,
             storage,
             doc_data_roots,
+            doc_data_fault,
         } = self;
         if let Err(error) = organization.migrate(from.as_str(), to.as_str()) {
             organization.warn(format!(
@@ -904,6 +909,7 @@ impl PreparedRenameSideData {
         }
         let mut doc_data = crate::docdata::migrate(storage.as_ref(), &doc_data_roots, &from, &to);
         let mut errors = std::mem::take(&mut doc_data.messages);
+        errors.extend(doc_data_fault);
         let draft_move = match drafts.migrate_tracked(&from, &to) {
             Ok(moved) => moved,
             Err(error) => {
@@ -952,6 +958,7 @@ impl CompletedRenameSideData {
             drafts,
             storage,
             doc_data_roots: _,
+            doc_data_fault: _,
         } = rollback;
         let mut errors = Vec::new();
         if let Err(error) = organization.migrate(from.as_str(), to.as_str()) {

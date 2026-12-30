@@ -28,9 +28,10 @@ Se la destinazione ha già uno spazio per-documento, per esempio il residuo di
 una nota cancellata, i dati della nota rinominata la seguono comunque. Ciò che
 occupava la destinazione si sposta accanto, sotto `<nome>~displaced` (poi
 `~displaced-2` e così via), con i byte intatti, e l'avviso della rinomina dice
-dove. La raccolta non tocca quei nomi. Se uno spazio non si lascia spostare per
-un guasto del disco, una rinomina fatta da Fub si ferma prima di muovere il
-file e riporta indietro ciò che aveva già spostato. Una rinomina fatta da
+dove. La raccolta non tocca quei nomi. Se le cartelle dei plugin non si leggono,
+o uno spazio non si lascia spostare per un guasto del disco, una rinomina fatta
+da Fub si ferma prima di muovere il file e riporta indietro ciò che aveva già
+spostato. Una rinomina fatta da
 un'altra applicazione arriva a file già spostato: i dati restano sotto il nome
 vecchio e l'avviso lo segnala. La raccolta non li tocca e Fub ritenta alla
 prossima apertura ([come riconosce una rinomina](vault-and-files.md)).
