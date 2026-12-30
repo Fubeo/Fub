@@ -224,6 +224,8 @@ fn windows_reserved_syntax_is_refused_only_on_windows() {
             validate_path_on(path, true),
             Err(SnapshotError::InvalidPath(found)) if found == path
         ));
+        // Su Windows è `Path` a leggere `a:b` e `a\\b` in un altro modo.
+        #[cfg(not(windows))]
         assert!(
             validate_path_on(path, false).is_ok(),
             "un nome normale fuori da Windows: {path:?}"
