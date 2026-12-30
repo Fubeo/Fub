@@ -1,4 +1,5 @@
 use super::*;
+use crate::ignore::GITIGNORE_FILE;
 
 fn test_root() -> Utf8PathBuf {
     Utf8PathBuf::from_path_buf(std::env::current_dir().expect("current dir"))
@@ -96,19 +97,15 @@ fn the_vault_reads_gitignore_at_construction_and_scan() {
 }
 
 #[test]
-fn an_invalid_gitignore_is_an_observable_io_error() {
+fn a_gitignore_line_that_is_not_utf8_is_skipped_alone() {
     let root = test_root();
     let storage: Arc<dyn VaultStorage> = Arc::new(crate::storage::MemStorage::new());
     storage
-        .write(&root.join(GITIGNORE_FILE), &[0xFF])
-        .expect("invalid gitignore bytes");
-    match Vault::on(&root, storage) {
-        Err(KernelError::Io { path, source }) => {
-            assert_eq!(path, root.join(GITIGNORE_FILE));
-            assert_eq!(source.kind(), std::io::ErrorKind::InvalidData);
-        }
-        _ => panic!("an invalid .gitignore must fail visibly"),
-    }
+        .write(&root.join(GITIGNORE_FILE), b"perch\xe9/\ncache/\n")
+        .expect("gitignore bytes");
+    let vault = Vault::on(&root, storage).expect("the vault opens");
+    assert!(vault.is_ignored(&root.join("cache/drop.md")));
+    assert!(!vault.is_ignored(&root.join("note/Idea.md")));
 }
 
 #[test]

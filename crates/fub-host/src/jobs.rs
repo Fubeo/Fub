@@ -94,6 +94,14 @@ use fub_kernel::{
 mod porte_host;
 mod porte_vault;
 
+/// Com'è andato il recupero delle rinomine interrotte.
+pub(crate) struct RenameRecovery {
+    /// Ciò che un'altra apertura può ancora completare: l'intent resta.
+    pub failures: Vec<PluginError>,
+    /// Una riga per ogni nota i cui link non si aggiornano più.
+    pub stale_links: Vec<String>,
+}
+
 /// L'[`HostApi`] di un job: intestato a un plugin, servito da un workspace
 /// condiviso, **senza tenerlo**.
 ///
@@ -524,13 +532,18 @@ impl JobHost {
 
     /// Completa gli intent di rinomina rimasti da un'interruzione, senza
     /// tenere `Custody<Workspace>` durante I/O o riscritture provider-owned.
-    pub(crate) fn recover_explicit_renames(&mut self) -> Result<Vec<PluginError>, PluginError> {
+    ///
+    /// Un backlink cambiato dopo l'interruzione non si riscrive più, né ora né
+    /// alla prossima apertura: si dice una volta e l'intent si chiude. Resta
+    /// aperto soltanto ciò che un altro tentativo può completare.
+    pub(crate) fn recover_explicit_renames(&mut self) -> Result<RenameRecovery, PluginError> {
         let scan = self.workspace.read()?.prepare_rename_recovery_scan();
         let (pending, scan_failures) = scan.invoke().map_err(PluginError::from)?.into_parts();
         let mut failures = scan_failures
             .into_iter()
             .map(PluginError::from)
             .collect::<Vec<_>>();
+        let mut stale_links = Vec::new();
         for recovery in pending {
             let position = match recovery.classify() {
                 Ok(position) => position,
@@ -540,7 +553,7 @@ impl JobHost {
                 }
             };
             match position {
-                RenameRecoveryPosition::Cancelled => {
+                RenameRecoveryPosition::Cancelled | RenameRecoveryPosition::Gone => {
                     if let Err(error) = recovery.clear() {
                         failures.push(PluginError::from(error));
                     }
@@ -561,36 +574,43 @@ impl JobHost {
                     let from = recovery.from().clone();
                     let to = recovery.to().clone();
                     // `persist` riconosce lo stesso record: il retry non apre mai
-                    // una finestra senza intent fra due avvii.
-                    if let Err(error) = self.rename_document(&from, &to) {
-                        failures.push(error);
+                    // una finestra senza intent fra due avvii. Con il file
+                    // cambiato il record è un altro, e questo si toglie dopo.
+                    match self.rename_document(&from, &to) {
+                        Ok(()) => {
+                            if let Err(error) = recovery.clear() {
+                                failures.push(PluginError::from(error));
+                            }
+                        }
+                        Err(error) => failures.push(error),
                     }
                 }
                 RenameRecoveryPosition::Destination => {
-                    let mut failure = None;
+                    // Una sorgente che non si riscrive non ferma le altre.
+                    let mut retry = false;
                     for rewrite in recovery.rewrites() {
                         let source = rewrite.source();
                         let current = match self.document_revision(source) {
                             Ok(current) => current,
+                            // Cancellata nel frattempo: non ha più link.
+                            Err(PluginError::NotFound(_)) => continue,
                             Err(error) => {
-                                failure = Some(error);
-                                break;
+                                failures.push(error);
+                                retry = true;
+                                continue;
                             }
                         };
                         if &current == rewrite.result() {
                             continue;
                         }
                         if current != rewrite.request().base {
-                            failure = Some(PluginError::Conflict(
-                                format!(
-                                    "{} è cambiato durante il recupero della rinomina {} → {}",
-                                    source,
-                                    recovery.from(),
-                                    recovery.to()
-                                )
-                                .into(),
+                            stale_links.push(format!(
+                                "{source} è cambiato dopo la rinomina interrotta {} → {}: \
+                                 i suoi collegamenti possono avere ancora il nome vecchio",
+                                recovery.from(),
+                                recovery.to()
                             ));
-                            break;
+                            continue;
                         }
                         if let Err(error) =
                             self.apply_edit_detached_inner(source, rewrite.request().clone())
@@ -601,16 +621,16 @@ impl JobHost {
                             match self.document_revision(source) {
                                 Ok(after) if &after == rewrite.result() => {}
                                 _ => {
-                                    failure = Some(error);
-                                    break;
+                                    failures.push(error);
+                                    retry = true;
                                 }
                             }
                         }
                     }
-                    if let Some(error) = failure {
-                        failures.push(error);
-                    } else if let Err(error) = recovery.clear() {
-                        failures.push(PluginError::from(error));
+                    if !retry {
+                        if let Err(error) = recovery.clear() {
+                            failures.push(PluginError::from(error));
+                        }
                     }
                 }
                 RenameRecoveryPosition::Conflict(message) => {
@@ -618,7 +638,10 @@ impl JobHost {
                 }
             }
         }
-        Ok(failures)
+        Ok(RenameRecovery {
+            failures,
+            stale_links,
+        })
     }
 
     /// Una lettura: prestito **condiviso**, e N job che leggono non si aspettano

@@ -62,6 +62,9 @@ Le cartelle che il sistema scrive nella radice di un disco (`lost+found`,
 `System Volume Information`, `$RECYCLE.BIN`) stanno fra le cartelle escluse di
 serie, quindi un vault nella radice di una chiavetta si apre.
 
+Le righe del `.gitignore` che non sono scritte in UTF-8, spesso un commento in
+Latin-1, si saltano con un avviso nel log: le altre valgono e il vault si apre.
+
 L'anagrafe ricorda i file dell'apertura precedente: da lì Fub riconosce una
 nota rinominata ad app chiusa, per esempio da un client di sync, e le fa
 seguire icona, bozza e dati per-documento. Serve che il file sia lo stesso, con
