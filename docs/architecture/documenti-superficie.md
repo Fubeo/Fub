@@ -238,8 +238,9 @@ montano (`paneOnly`).
   (`editors/core/tab-exit.ts`): Esc concede per due secondi il Tab che porta
   il fuoco fuori, e lo dice al lettore di schermo, o l'impostazione
   `editor.tab-focus` lo fa uscire sempre. La copia per i lettori di schermo (`.dx-flow`) dà le righe delle
-  pagine in vista, rifatta 300 ms dopo l'ultima modifica cambiando solo i
-  paragrafi diversi (una pagina lunga si legge a fasce, e fra due il motore
+  pagine in vista, rifatta 300 ms dopo l'ultima modifica, da qualunque parte
+  arrivi (un tasto, la barra, un altro riquadro), e quando cambiano le pagine
+  in vista, toccando solo i paragrafi diversi (una pagina lunga si legge a fasce, e fra due il motore
   serve i tasti): la lista di
   disegno non ha titoli, elenchi o tabelle da dire. Il dito non c'è ancora.
 - **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e

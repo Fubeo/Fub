@@ -16,7 +16,6 @@ const reduced = (): boolean => typeof matchMedia === "function" && matchMedia("(
 
 export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   const caret = mountCaret(ctx);
-  const a11y = mountA11y(ctx);
   const scroller = ctx.pane.scroller;
   const warn = (error: unknown): void => {
     if (!skipped(error)) console.warn("documenti: il comando non è riuscito", error);
@@ -25,11 +24,9 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     const s = ctx.state.get();
     return !s.readonly && s.mode !== "lettura";
   };
-  /** Dopo un comando da tastiera: il cursore torna in vista; se il testo è cambiato, la copia si rifà. */
-  const after = (edited: boolean) => (): void => {
-    if (ctx.signal.aborted) return;
-    caret.reveal();
-    if (edited) a11y.schedule();
+  /** Dopo un comando da tastiera il cursore torna in vista. */
+  const after = (): void => {
+    if (!ctx.signal.aborted) caret.reveal();
   };
 
   /**
@@ -66,7 +63,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     }
     if (action.kind === "undo") {
       if (!editable()) return false;
-      void ctx.doc.undo(action.step).then(after(true), warn);
+      void ctx.doc.undo(action.step).then(after, warn);
       return true;
     }
     if (action.kind === "comment") {
@@ -77,7 +74,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     if (action.edit && !editable()) return false;
     // Scrivere con un attrezzo dell'inchiostro in mano: si torna a scrivere.
     if (action.edit && ctx.state.get().tool !== null) ctx.state.set({ tool: null });
-    void ctx.doc.cmd(action.command, action.params, { ...sparing(action.command, action.params), ...(action.onlyIf ? { onlyIf: action.onlyIf } : {}) }).then(after(action.edit), warn);
+    void ctx.doc.cmd(action.command, action.params, { ...sparing(action.command, action.params), ...(action.onlyIf ? { onlyIf: action.onlyIf } : {}) }).then(after, warn);
     return true;
   };
 
@@ -91,15 +88,15 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
       warn(error);
       return !placeLost(error);
     }
-    after(true)();
+    after();
     return true;
   };
 
   const stops: Disposer[] = [
     mountIme(ctx, { run, clear, page: () => scroller.clientHeight * 0.9 }),
-    mountClipboard(ctx, after(true)),
+    mountClipboard(ctx, after),
     mountClicks(ctx, ports.links),
-    a11y.dispose,
+    mountA11y(ctx),
     caret.dispose,
   ];
   return () => {
