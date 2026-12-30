@@ -3,6 +3,7 @@
 //! Agnostico rispetto al formato: conosce solo file, path e la mappatura
 //! path ⇆ [`DocId`]. Non sa cosa sia il markdown.
 
+mod gitignore;
 mod trash_list;
 
 use std::sync::Arc;
@@ -15,13 +16,14 @@ use fub_abi::DocId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{KernelError, Result};
-use crate::ignore::{parse_gitignore, GitignoreRules, IgnorePolicy, Kind, GITIGNORE_FILE};
+use crate::ignore::{GitignoreRules, IgnorePolicy, Kind};
 use crate::organization::ParkedOrganization;
 use crate::settings::SharedSettings;
 use crate::storage::{EntryKind, FileIdentity, Stat, VaultStorage};
 use crate::time::{stamp_from_unix, Clock, SystemClock};
 use crate::transfer::FileWitness;
 use fub_abi::schema::SchemaVersion;
+use gitignore::read_gitignore;
 
 fn is_absent_path_error(error: &std::io::Error) -> bool {
     matches!(
@@ -50,35 +52,6 @@ pub(crate) fn sized_fingerprint_of(
         hasher.update(piece);
     })?;
     Ok((hasher.finish(), size))
-}
-
-fn read_gitignore(storage: &dyn VaultStorage, root: &Utf8Path) -> Result<GitignoreRules> {
-    let path = root.join(GITIGNORE_FILE);
-    let bytes = match storage.read(&path) {
-        Ok(bytes) => bytes,
-        Err(source)
-            if source.kind() == std::io::ErrorKind::NotFound
-                || matches!(source.raw_os_error(), Some(2 | 3)) =>
-        {
-            return Ok(GitignoreRules::default());
-        }
-        Err(source) => return Err(KernelError::Io { path, source }),
-    };
-    match text_policy::decode(&bytes) {
-        Ok(text) => Ok(parse_gitignore(text)),
-        Err(at) => Err(KernelError::Io {
-            path,
-            source: std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!(
-                    "il file non è UTF-8: il primo byte non valido è a {at} \
-                     (0x{:02X}), su {} byte in tutto",
-                    bytes.get(at).copied().unwrap_or(0),
-                    bytes.len()
-                ),
-            ),
-        }),
-    }
 }
 
 /// La **radice unica** di ciò che Fub scrive dentro un vault

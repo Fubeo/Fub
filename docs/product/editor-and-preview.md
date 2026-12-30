@@ -247,10 +247,10 @@ dell'altro. Il pannello collega e scollega le superfici visibili, ma non
 coordina il buffer, il salvataggio o il fan-out delle modifiche.
 
 Una nota che va a capo tutta CRLF (scritta su Windows, per esempio) resta
-tutta CRLF: l'editor la apre con quel separatore, e ogni a capo che scrive
-(Invio, le azioni della barra e del «/», le proprietà, la griglia delle
-tabelle, il completamento, l'incolla, il trascinamento, Vim) prende quello
-della nota. Una nota già mista si normalizza a LF, com'è sempre stato. Chi
+tutta CRLF: ogni a capo che l'editor scrive (Invio, barra, «/», proprietà,
+tabelle, completamento, incolla, trascinamento, Vim) prende quello della nota.
+Una nota già mista si normalizza a LF quando la si modifica; fino ad allora le
+posizioni date ai comandi si contano sul testo del file (`sourceText`). Chi
 compone un inserimento lo fa con `"\n"`, e un filtro sulle transazioni porta
 ogni a capo nudo al separatore della nota (`editors/text/line-breaks.ts`);
 Vim legge le righe unite da `"\n"` (`editors/text/vim-lines.ts`).

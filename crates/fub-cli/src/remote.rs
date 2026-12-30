@@ -387,6 +387,38 @@ fn publish_commit(
     }
     Ok((result, version.to_string()))
 }
+/// Se `publish watch` riparte da dov'era. Il sito cambiato altrove (l'app, un
+/// altro computer, un ritorno a una versione) non si copre da solo: serve
+/// `--over-remote`, e allora `false`, si pubblica da capo.
+fn resumes(
+    site: &str,
+    saved: &PublishCursor,
+    live: Option<u64>,
+    over_remote: bool,
+) -> Result<bool, Failure> {
+    let live = live.map(|version| version.to_string());
+    if live.as_deref() == Some(saved.live_version.as_str()) {
+        return Ok(true);
+    }
+    if over_remote {
+        return Ok(false);
+    }
+    let now = match live {
+        Some(version) => format!("ora è pubblicata la versione {version}"),
+        None => "ora non c'è una versione pubblicata".to_string(),
+    };
+    Err(Failure::new(
+        5,
+        "conflict",
+        format!(
+            "il sito `{site}` è cambiato da quando watch ha pubblicato la versione {}: {now}. \
+             Per guardarlo: `fub-cli publish status {site}`. Per ripartire sostituendolo con \
+             questo vault: `fub-cli publish watch {site} --over-remote`",
+            saved.live_version
+        ),
+    ))
+}
+
 pub fn publish_cmd(
     connection: &Connection,
     global: &GlobalArgs,
@@ -467,6 +499,7 @@ pub fn publish_cmd(
         }
         PublishAction::Watch {
             site,
+            over_remote,
             interval_secs,
         } => {
             let interval = std::time::Duration::from_secs(interval_secs.max(1));
@@ -475,14 +508,8 @@ pub fn publish_cmd(
             let mut tick = 0u64;
             if let Some(saved) = cursor.as_ref() {
                 let status = client.status(&site).map_err(map_publish_err)?;
-                if status.live_version.map(|v| v.to_string()).as_deref()
-                    != Some(saved.live_version.as_str())
-                {
-                    return Err(Failure::new(
-                        5,
-                        "conflict",
-                        "publish cursor non coincide con il sito remoto; risolvere manualmente",
-                    ));
+                if !resumes(&site, saved, status.live_version, over_remote)? {
+                    cursor = None;
                 }
             }
             loop {
@@ -595,6 +622,38 @@ pub fn publish_cmd(
                 "version": version.to_string(),
             })));
             Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cursor(version: &str) -> PublishCursor {
+        PublishCursor {
+            v: 1,
+            fingerprint: "x".into(),
+            live_version: version.into(),
+        }
+    }
+
+    /// Un sito cambiato altrove ferma `watch`, ma non per sempre: l'errore
+    /// dice il comando che riparte, e quel comando riparte.
+    #[test]
+    fn a_site_changed_elsewhere_stops_watch_and_says_how_to_go_on() {
+        let resumes = |live, over| resumes("s", &cursor("4"), live, over);
+        assert!(resumes(Some(4), false).unwrap());
+        assert!(resumes(Some(4), true).unwrap());
+        for live in [Some(5), Some(3), None] {
+            assert!(!resumes(live, true).unwrap(), "{live:?}");
+            let stopped = resumes(live, false).unwrap_err();
+            assert_eq!((stopped.code, stopped.kind), (5, "conflict"));
+            assert!(
+                stopped.message.contains("publish watch s --over-remote"),
+                "{}",
+                stopped.message
+            );
         }
     }
 }

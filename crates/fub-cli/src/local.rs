@@ -98,9 +98,7 @@ pub fn files(
         descendants: args.recursive,
     });
     // Paginazione a finestre: si chiede per pagine finché basta.
-    let offset = global.offset.unwrap_or(0);
-    let limit = global.limit;
-    let page = limit.map(|n| fub_abi::Page::new(offset, n));
+    let page = global.page();
     let query = fub_abi::IndexQuery::Entries {
         of_kind,
         within,
@@ -224,7 +222,26 @@ fn parse_scalar(raw: &str) -> fub_abi::PropertyValue {
 }
 
 fn parse_property_flag(raw: &str) -> Result<fub_abi::QueryPredicate, Failure> {
-    // chiave=valore | chiave~=sottostringa | chiave!=valore | chiave?=exists-ish | chiave!=exists
+    // chiave=valore | chiave~=sottostringa | chiave!=valore | chiave? | chiave!=exists
+    // `chiave?=exists` è la forma lunga di `chiave?`.
+    let present = match raw.split_once('=') {
+        None => raw.trim().strip_suffix('?'),
+        Some((key, value)) if value.trim().eq_ignore_ascii_case("exists") => {
+            key.trim().strip_suffix('?')
+        }
+        Some(_) => None,
+    };
+    if let Some(key) = present {
+        if key.trim().is_empty() {
+            return Err(Failure::bad_args("--property con chiave vuota"));
+        }
+        return Ok(fub_abi::QueryPredicate::Property {
+            filter: fub_abi::PropertyFilter {
+                key: key.trim().to_string(),
+                test: fub_abi::PropertyTest::Exists,
+            },
+        });
+    }
     if let Some((key, value)) = raw.split_once("~=") {
         if key.trim().is_empty() {
             return Err(Failure::bad_args("--property con chiave vuota"));
@@ -277,7 +294,8 @@ fn parse_property_flag(raw: &str) -> Result<fub_abi::QueryPredicate, Failure> {
         });
     }
     Err(Failure::bad_args(
-        "--property vuole chiave=valore, chiave~=sottostringa o chiave!=valore",
+        "--property vuole chiave=valore, chiave~=sottostringa, chiave!=valore, chiave? \
+         (c'è) o chiave!=exists (non c'è)",
     ))
 }
 
@@ -494,9 +512,7 @@ pub fn diagnostics(
                 )))
             }
         };
-        let page = global
-            .limit
-            .map(|n| fub_abi::Page::new(global.offset.unwrap_or(0), n));
+        let page = global.page();
         match connection
             .host
             .query_index(

@@ -908,3 +908,31 @@ fn a_index_that_panics_in_up_to_date_gets_everything_and_stops_nothing() {
     assert_eq!(probe.seen.lock().unwrap().len(), notes, "e agli altri");
     assert_eq!(probe.existing.lock().unwrap().len(), notes);
 }
+
+/// Un `.gitignore` con una riga in un'altra codifica non chiude fuori dal vault:
+/// quella riga non vale, le altre sì.
+#[test]
+fn a_gitignore_that_is_not_all_utf8_does_not_stop_the_opening() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = camino::Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+    std::fs::write(
+        root.join(".gitignore"),
+        b"\xEF\xBB\xBFbozze/\r\n# perch\xe9\r\ncostruito/\r\n",
+    )
+    .unwrap();
+    for name in ["Nota.md", "bozze/b.md", "costruito/c.md"] {
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "testo").unwrap();
+    }
+
+    let vault = fub_kernel::Vault::open(&root).expect("il vault si apre");
+    let found: Vec<String> = vault
+        .scan()
+        .expect("la scansione riesce")
+        .files
+        .iter()
+        .map(|file| file.id.to_string())
+        .collect();
+    assert_eq!(found, ["Nota.md"]);
+}
