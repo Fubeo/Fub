@@ -456,7 +456,12 @@ fn pixel_perfect(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
             if let Some(b) = node.geometric_bounds() {
-                node.transform(snap_xf(b, odd), false);
+                let mut xf = snap_xf(b, odd);
+                // Text only moves: a whole-pixel box would stretch its letters.
+                if matches!(node.kind, NodeKind::Text(_)) {
+                    xf = Affine::translate(xf * b.origin() - b.origin());
+                }
+                node.transform(xf, false);
             }
         }
         Ok(())
@@ -648,5 +653,18 @@ mod tests {
         s.execute("object.makePixelPerfect", &json!({})).unwrap();
         let b = s.doc().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap();
         assert_eq!((b.x0.fract(), b.y0.fract()), (0.0, 0.0));
+    }
+
+    #[test]
+    fn pixel_perfect_moves_text_without_stretching_it() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
+        let id = s.execute("text.create", &json!({"x": 10.3, "y": 40.6, "text": "Hi"})).unwrap()["id"].as_u64().unwrap();
+        let bounds = |s: &Session| s.doc().unwrap().doc.node(NodeId(id)).unwrap().geometric_bounds().unwrap();
+        let was = bounds(&s);
+        s.execute("object.makePixelPerfect", &json!({"ids": [id]})).unwrap();
+        let b = bounds(&s);
+        assert!((b.width() - was.width()).abs() < 1e-9 && (b.height() - was.height()).abs() < 1e-9, "{was:?} {b:?}");
+        assert!((b.x0 - b.x0.round()).abs() < 1e-9 && (b.y0 - b.y0.round()).abs() < 1e-9, "{b:?}");
     }
 }
