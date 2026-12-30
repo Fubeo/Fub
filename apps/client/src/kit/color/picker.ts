@@ -105,6 +105,8 @@ export interface ColorPickerOptions {
   /// Che cosa dire quando un OKLCH scritto sta fuori dallo spazio dello schermo
   /// e il colore si porta dentro (Piano 8 T16).
   avvisoFuoriSchermo?: string;
+  /// Mostra subito quell'avviso: per chi rifà il selettore dopo la scelta.
+  fuoriSchermo?: boolean;
   /// Testata del Semplice (Piano 8 T16: «Colore / di ciò che disegni»).
   titolo?: { readonly heading: string; readonly subtitle?: string };
   /// Schede Riempimento / Contorno + Scambia del Completo (Piano 8 T16).
@@ -128,7 +130,8 @@ export interface ColorPickerOptions {
   /// Azioni in fondo nel Completo (Predefiniti, Scegli uguali…; Piano 8 T16).
   piede?: readonly { readonly label: string; readonly onClick: () => void }[];
   onInput?: (color: string) => void;
-  onChange: (color: string) => void;
+  /// `portato` è vero quando il codice scritto stava fuori dallo schermo.
+  onChange: (color: string, portato?: boolean) => void;
   lifetime: Lifetime;
 }
 
@@ -690,9 +693,10 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   };
 
   /// Un colore scelto, che parte.
-  const choose = (color: string): void => {
+  const choose = (color: string, portato = false): void => {
     load(color);
-    options.onChange(current!);
+    if (portato) options.onChange(current!, true);
+    else options.onChange(current!);
   };
 
   /// Un colore mentre si tira: si mostra, e parte al rilascio.
@@ -779,7 +783,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     const outside = oklchOutsideScreen(input.value);
     const color = toHexText(options.alpha ? parsed : { ...parsed, a: 1 });
     if (sameColor(color, current)) paint();
-    else choose(color);
+    else choose(color, outside);
     if (gamutEl) gamutEl.hidden = !outside;
   };
   lifetime.listen(input, "keydown", (event) => {
@@ -790,6 +794,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   lifetime.listen(input, "change", () => commitInput());
 
   load(current);
+  if (gamutEl) gamutEl.hidden = options.fuoriSchermo !== true;
 
   return {
     element,
