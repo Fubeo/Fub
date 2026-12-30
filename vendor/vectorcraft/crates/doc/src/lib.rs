@@ -321,6 +321,11 @@ pub struct Document {
     /// is set, so documents without any pay nothing for them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dimensions: bool,
+    /// Document points per CSS pixel (1/96 inch), for a host whose documents are drawn in CSS
+    /// pixels: dimensions then write true lengths. `None`: a point is 1/72 inch and a pixel is a
+    /// point. Set by the host, never saved.
+    #[serde(skip)]
+    pub dimension_px: Option<f64>,
     /// Where each node is in the tree, for lookups by id ([`id_index`]): a cache, never saved.
     #[serde(skip)]
     index: id_index::IdIndex,

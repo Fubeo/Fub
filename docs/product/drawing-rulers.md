@@ -131,6 +131,12 @@ estensione, le frecce e il numero.
   «disegno:reale» (1:10 scrive 10 per ogni unità del foglio), linea, frecce,
   linee di estensione e testo. La finestra non manda un valore fuori dai
   limiti e spegne OK con una scala sbagliata.
+- **Il numero** è la misura della scena, come nel resto di Fub: 96 pixel sono
+  un pollice, 25,4 mm o 72 punti, anche se il foglio ha un'altra scala.
+  L'unità è quella delle opzioni, all'inizio i punti, e non segue quella del
+  documento. Una quota disegnata quando Fub contava 72 pixel per pollice
+  tiene il numero di allora finché non la si cambia o non si usa «Applica a
+  tutti».
 - **La sezione «Quota» del Design** c'è quando ogni oggetto scelto è una
   quota: cambia la distanza della linea dall'oggetto misurato, apre le
   opzioni della prima quota (OK le manda a tutte le scelte) e «Applica a

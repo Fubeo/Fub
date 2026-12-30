@@ -287,9 +287,12 @@ fn dimension_options_are_persistent_and_invalid_updates_report_errors() {
     assert_eq!(s.tool_options_of("dimension")["style"]["scale"], "10:1");
     assert!(s.set_tool_option_cmd(&json!({"tool":"dimension","values":{"style":{"scale":"1:0"}}})).is_err());
     let o: vectorcraft_doc::dimension::DimensionOptions = serde_json::from_value(s.tool_options_of("dimension")["style"].clone()).unwrap();
-    assert_eq!(o.label(72.0, false).unwrap(), "2.540 mm");
+    assert_eq!(o.label(72.0, false, None).unwrap(), "2.540 mm");
+    // A document drawn in CSS pixels: 96 of them are an inch, whatever a point is.
+    assert_eq!(o.label(96.0, false, Some(1.0)).unwrap(), "2.540 mm");
+    assert_eq!(o.label(72.0, false, Some(0.75)).unwrap(), "2.540 mm");
     let picas: vectorcraft_doc::dimension::DimensionOptions = serde_json::from_value(json!({"units":"pc","precision":1})).unwrap();
-    assert_eq!(picas.label(72.0, false).unwrap(), "6.0 pc");
+    assert_eq!(picas.label(72.0, false, None).unwrap(), "6.0 pc");
     let prefs = serde_json::to_value(&s.prefs).unwrap();
     let mut fresh = Session::new();
     fresh.prefs = serde_json::from_value(prefs).unwrap();

@@ -176,3 +176,73 @@ fn aggiorna_e_applica_a_tutti_vogliono_una_quota() {
     assert!(spento(&d, "dimension.update", &[&id, A]).is_some());
     assert_eq!(spento(&d, "dimension.applyToAll", &[&id, A]), None);
 }
+
+/// Il numero scritto da ogni quota del file: il testo tenuto dalla ricetta (nel disegno è fatto
+/// di tracciati).
+fn numeri(testo: &str) -> Vec<String> {
+    vectorcraft_svg::recipes(testo)
+        .iter()
+        .flat_map(|r| {
+            let byte = vectorcraft_svg::base64_decode(&r.data).expect("base64");
+            let ricetta: Value = serde_json::from_slice(&byte).expect("JSON");
+            let figli = ricetta["node"]["kind"]["children"].as_array().cloned();
+            figli.unwrap_or_default()
+        })
+        .filter_map(|figlio| {
+            let testo = figlio["kind"]["runs"][0]["text"].as_str()?;
+            Some(testo.to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn una_quota_scrive_la_misura_vera_in_ogni_unita() {
+    // 96 pixel sono un pollice.
+    let (mut testo, id) = con_una_quota(BASE, [50.0, 50.0], [146.0, 50.0]);
+    for (opzioni, atteso) in [
+        (json!({"units": "px"}), "96.00 px"),
+        (json!({"units": "in"}), "1.00 in"),
+        (json!({"units": "mm"}), "25.40 mm"),
+        (json!({"units": "cm"}), "2.54 cm"),
+        (json!({"units": "pt"}), "72.00 pt"),
+        (json!({"units": "mm", "scale": "1:10"}), "254.00 mm"),
+    ] {
+        let mut d = apri(&testo);
+        let e = comando(
+            &mut d,
+            "dimension.update",
+            &[&id],
+            json!({"options": opzioni}),
+        );
+        testo = scritto(&testo, &e);
+        assert_eq!(numeri(&testo), [atteso]);
+    }
+}
+
+#[test]
+fn una_quota_misura_la_scena_anche_se_il_foglio_ha_un_altra_scala() {
+    // Il lato del quadrato è lungo 50 unità della scena in tutti e tre i fogli.
+    let radice = r#"viewBox="0 0 400 300" width="400" height="300""#;
+    for altra in [
+        radice,
+        r#"viewBox="0 0 400 300" width="800" height="600""#,
+        r#"viewBox="0 0 400 300" width="105.8333mm" height="79.375mm""#,
+    ] {
+        let testo = BASE.replacen(radice, altra, 1);
+        for (unita, atteso) in [("px", "50.00 px"), ("mm", "13.23 mm")] {
+            let mut d = apri(&testo);
+            let e = comando(
+                &mut d,
+                "dimension.create",
+                &[],
+                json!({
+                    "mode": "linear",
+                    "source": {"kind": "segment", "edge": {"node": A, "subpath": 0, "segment": 0}},
+                    "offset": 20,
+                    "options": {"units": unita},
+                }),
+            );
+            assert_eq!(numeri(&scritto(&testo, &e)), [atteso], "{altra}");
+        }
+    }
+}
