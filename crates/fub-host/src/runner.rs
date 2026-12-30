@@ -169,6 +169,7 @@ impl Flags {
 
     /// Se `id` è un job preso in carico e non finito, o emesso e non ancora
     /// drenato: lo stesso confine di [`Flags::cancel`].
+    #[cfg(feature = "craft")]
     fn is_open(&self, id: JobId, issued: u64) -> bool {
         let upcoming = self.seen.is_none_or(|seen| id.0 > seen);
         self.live.contains_key(&id) || (upcoming && id.0 < issued)

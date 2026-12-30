@@ -240,6 +240,7 @@ impl JobRunner {
     }
 
     /// Se l'esito del job `id` deve ancora arrivare: è in coda o in corso.
+    #[cfg(feature = "craft")]
     pub(crate) fn is_open(&self, id: JobId) -> bool {
         self.shared.is_open(id).unwrap_or(false)
     }

@@ -666,6 +666,7 @@ impl Host {
     }
 
     /// Se l'esito del job `id` deve ancora arrivare.
+    #[cfg(feature = "craft")]
     pub(crate) fn job_open(&self, vault: Option<&str>, id: JobId) -> Result<bool, PluginError> {
         self.with_session(vault, |s| s.job_open(id))
     }

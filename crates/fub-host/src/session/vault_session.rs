@@ -243,6 +243,7 @@ impl VaultSession {
     }
 
     /// Se l'esito del job `id` deve ancora arrivare.
+    #[cfg(feature = "craft")]
     pub(crate) fn job_open(&self, id: JobId) -> bool {
         self.runner.is_open(id)
     }
