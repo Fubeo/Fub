@@ -898,3 +898,60 @@ fn move_block_an_embed_of_an_underlined_heading_keeps_it_a_heading() {
         .iter()
         .any(|a| a.id == id));
 }
+
+/// Un codice rientrato resta un codice anche sotto un elenco o una nota a piè
+/// di pagina, che lo prenderebbero come loro testo: arriva fra due recinti, con
+/// le stesse righe. Altrove tiene il suo rientro.
+#[test]
+fn move_block_an_indented_code_below_a_list_stays_code() {
+    let block = "    uno ```\n\n      due\n\ttre";
+    let code_of = |source: &str| {
+        let body = model("Progetto.md", source).body;
+        body.into_iter()
+            .filter_map(|block| match block {
+                Block::CodeBlock { code, .. } => Some(code.trim_end().replace("\r\n", "\n")),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    for (dest, fenced) in [
+        ("- a\n- b\n", true),
+        ("Testo[^1].\n\n[^1]: nota\n", true),
+        ("1. a\r\n", true),
+        ("Voce\n\n: testo\n", true),
+        ("- a\n\nTesto.\n", false),
+        ("", false),
+    ] {
+        for leave in ["none", "embed"] {
+            let source = format!("Prima.\n\n{block}\n\nDopo.\n");
+            let mut host = vault(&[("Riunione.md", &source), ("Progetto.md", dest)]);
+            let outcome = apply(
+                &mut host,
+                json!({ "doc": "Riunione.md", "at": at(&source, block), "text": block, "to": "Progetto.md", "leave": leave }),
+            );
+            let there = text(&host, "Progetto.md");
+            assert!(there.starts_with(dest), "{there:?}");
+            assert_eq!(code_of(&there), ["uno ```\n\n  due\ntre"], "{there:?}");
+            assert_eq!(there.contains("````"), fenced, "{there:?}");
+            undo(&mut host, &outcome);
+            assert_eq!(text(&host, "Progetto.md"), dest);
+        }
+    }
+    // Nella stessa nota conta ciò che resta sopra il punto d'arrivo.
+    let source = format!("# A\n\n- a\n\n# B\n\n{block}\n\nDopo.\n");
+    let mut host = vault(&[("Riunione.md", &source)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(&source, block), "text": block, "to": "Riunione.md", "heading": "a", "leave": "none" }),
+    );
+    let there = text(&host, "Riunione.md");
+    assert_eq!(code_of(&there), ["uno ```\n\n  due\ntre"], "{there:?}");
+    let source = format!("- a\n\nTesto.\n\n{block}\n\n- z\n");
+    let mut host = vault(&[("Riunione.md", &source)]);
+    apply(
+        &mut host,
+        json!({ "doc": "Riunione.md", "at": at(&source, block), "text": block, "to": "Riunione.md", "leave": "none" }),
+    );
+    let there = text(&host, "Riunione.md");
+    assert_eq!(code_of(&there), ["uno ```\n\n  due\ntre"], "{there:?}");
+}
