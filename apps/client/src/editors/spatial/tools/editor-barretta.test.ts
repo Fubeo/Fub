@@ -88,7 +88,7 @@ describe("la barretta del Semplice nell'editor (Piano 8 T13)", () => {
     expect(host.querySelector<HTMLElement>(".draw-barretta")!.hidden).toBe(true);
   });
 
-  it("ciò che si blocca o si nasconde nel Semplice si riprende lì: dal foglio della griglia e col tasto", () => {
+  it("ciò che si blocca o si nasconde nel Semplice si riprende lì, con lo stesso tasto", () => {
     const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
     editor.setTool("select");
     editor.select(["r1"]);
