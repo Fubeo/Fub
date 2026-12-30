@@ -85,11 +85,12 @@ pub(super) fn tmp_path(path: &Utf8Path) -> Utf8PathBuf {
 /// suo — glielo dà il provider — quindi ciò che attraversa è una `&str`, e la
 /// regola resta scritta una volta sola (difetto 0183).
 pub(crate) fn temp_name(name: &str) -> String {
-    format!(
-        ".{name}.tmp{}-{}",
+    let tail = format!(
+        ".tmp{}-{}",
         std::process::id(),
         TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    )
+    );
+    format!(".{}{tail}", fitting(name, 1 + tail.len()))
 }
 
 /// Crea il temporaneo `name` dentro la cartella aperta `parent`, in modo
@@ -371,8 +372,16 @@ pub(crate) const TEMP_FILE_EXPIRY_MS: u64 = 24 * 60 * 60 * 1000;
 /// [`is_write_lock`] qui accanto.
 pub(super) fn lock_path(path: &Utf8Path) -> Utf8PathBuf {
     let dir = path.parent().unwrap_or(Utf8Path::new(""));
-    let name = path.file_name().unwrap_or("senza-nome");
-    dir.join(format!(".{name}.lock"))
+    dir.join(lock_name(path.file_name().unwrap_or("senza-nome")))
+}
+
+/// Il **nome** del lock di `name`, senza la cartella: uno solo per tutti i
+/// supporti, o due scrittori dello stesso file non si vedrebbero.
+pub(crate) fn lock_name(name: &str) -> String {
+    format!(
+        ".{}.lock",
+        fitting_any_case(name, ".".len() + ".lock".len())
+    )
 }
 
 /// Questo nome è il compagno di lock di un file?
