@@ -26,7 +26,15 @@ che spariscono muovono le cifre di qualche pixel. Tenerli fino alla prima
 battuta le lascerebbe ferme, ma il campo conterrebbe un testo diverso dal
 valore, e nell'app Linux la prima lettera si perderebbe.
 
-## La specie del valore
+## Le date
+
+Una data si legge come giorno e mese («12 ago») e col fuoco il campo diventa la
+data intera (`2026-08-12`), col cursore in fondo; il campo è già largo quanto
+quella. Un testo che non è una data ISO non si scrive: cambierebbe la data in
+testo. La cella lo dice e il testo resta nel campo; per togliere la data si
+svuota la cella.
+
+## Date con l'ora e celle vuote
 
 Una data con l'ora si legge nella cella col solo giorno: scriverci un altro
 giorno (`2026-08-12`) cambia quello e tiene ora e fuso. Un numero scritto in

@@ -669,7 +669,6 @@ export function mountBaseSurface(
     if (!draft || draft.state !== "writing") return null;
     delete draft.again;
     const { doc, column, text, expected } = draft;
-    const value = text === "" ? null : JSON.stringify(typedValue(text, expected, column, rows, propertyTypes));
     const current = rows.find((each) => each.doc === doc);
     if (!closing && (!current || !sameExpected(expectedProperty(current, column), expected))) {
       draft.state = "conflict";
@@ -679,6 +678,7 @@ export function mountBaseSurface(
     try {
       const view = names.includes(draft.view) ? draft.view : plan?.view;
       if (view === undefined) throw new Error(t("base.not_ready"));
+      const value = text === "" ? null : JSON.stringify(typedValue(text, expected, column, rows, propertyTypes));
       const mutations = await prepareBaseMutations(deps, source, view, [{ doc, key: column, expected, value }]);
       for (const mutation of mutations) await writeProperty(mutation);
       // Scritta: il testo resta in attesa fino a fine rilettura, poi si decide.
@@ -1289,7 +1289,7 @@ export function mountBaseSurface(
       control.setAttribute("aria-label", `${row.doc} ${column}`);
       control.addEventListener("change", () => void editCell(row, column, control.checked ? "true" : "false"));
       field.append(control);
-    } else if (pill) { field.append(pill); } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number")) {
+    } else if (pill) { field.append(pill); } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number" || value.kind === "date")) {
       const control = document.createElement("input");
       control.type = "text";
       control.value = cellText(value);
@@ -1383,8 +1383,8 @@ export function mountBaseSurface(
       });
       control.addEventListener("change", () => { if (!closing && !retired()) save(false); });
       control.addEventListener("blur", () => { const state = cellDrafts.get(key)?.state; if (!closing && !retired() && (state === "editing" || state === "writing")) save(false); });
-      // Un numero si legge coi separatori della lingua; col fuoco il campo
-      // torna al valore com'è, quello che si scrive. Un testo in modifica si
+      // Un numero si legge coi separatori della lingua e una data come giorno e
+      // mese; col fuoco il campo torna al valore com'è, quello che si scrive. Un testo in modifica si
       // mostra com'è.
       //
       // Qui la forma non resta ferma: i separatori che spariscono spostano le
@@ -1393,7 +1393,7 @@ export function mountBaseSurface(
       // butta quella battuta, e copiando si prenderebbe il numero scritto per
       // chi legge, non il valore. Il cursore invece va sulla cifra cliccata.
       const shown = shownText(value, resolvedLanguage());
-      if (value?.kind === "number" && shown !== control.defaultValue) {
+      if ((value?.kind === "number" || value?.kind === "date") && shown !== control.defaultValue) {
         const raw = control.defaultValue;
         if (!draft) control.value = shown;
         // Vero finché il campo mostra i separatori: un «1.200» battuto a mano è
@@ -1403,7 +1403,7 @@ export function mountBaseSurface(
         // La cifra premuta, nel valore, finché il clic non finisce.
         let pressed: number | null = null;
         control.addEventListener("mousedown", (event) => {
-          pressed = dressed && event.button === 0 ? rawCaret(shown, raw, fieldLetterAt(control, event.clientX) ?? shown.length) : null;
+          pressed = dressed && event.button === 0 ? (value.kind === "date" ? raw.length : rawCaret(shown, raw, fieldLetterAt(control, event.clientX) ?? shown.length)) : null;
         });
         control.addEventListener("focus", () => {
           if (!dressed) return;
@@ -1431,7 +1431,7 @@ export function mountBaseSurface(
       // vuoto, e non si stringe sotto il testo (un valore non si taglia: se
       // non ci sta, la tabella scorre di lato). Il resto della cella lo
       // riempie comunque.
-      const chars = Math.max(CELL_MIN_CHARS, control.value.length + 1);
+      const chars = Math.max(CELL_MIN_CHARS, control.value.length + 1, value?.kind === "date" ? control.defaultValue.length + 1 : 0);
       control.size = chars;
       control.style.minWidth = `calc(${chars}ch + ${CELL_INSET_PX}px)`;
       field.append(control);

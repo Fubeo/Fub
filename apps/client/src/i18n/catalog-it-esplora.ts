@@ -811,6 +811,7 @@ export const IT_ESPLORA = {
 "base.cell.conflict_waiting": "La scelta aspetta: niente è stato scritto.",
 "base.cell.conflict_closed": "La nota è cambiata mentre scrivevi in «{column}». Il tuo testo era: «{text}»",
 "base.cell.refused": "«{name}»: il testo «{text}», scritto in «{column}», non è stato salvato. {reason}",
+"base.cell.not_a_date": "Non è una data: scrivila come 2026-11-19, o svuota la cella.",
 "base.cell.closed": "La Base si è chiusa mentre si salvava il testo di prima.",
 "base.cell.option_empty": "Vuoto",
 "base.cell.option_written": "Scritto in «{doc}»: {key}: {value}.",
