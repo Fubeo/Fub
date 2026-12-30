@@ -1221,6 +1221,7 @@ mod tests {
         for (asked, written) in [
             ("Clips/ sub/x", "Clips/sub/x.md"),
             ("Clips /y", "Clips/y.md"),
+            ("Clips\\w", "Clips/w.md"),
             ("Cafe\u{301}/z", "Caf\u{e9}/z.md"),
         ] {
             payload.target.note = Some(asked.into());

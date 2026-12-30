@@ -532,6 +532,25 @@ mod con_il_motore {
         assert!(!acceso(&disegni), "spenti i disegni, il motore non nasce");
     }
 
+    /// Spenti i disegni dall'interruttore dei plugin, e non dalla mappa dei
+    /// componenti: le istanze aperte si chiudono lo stesso.
+    #[test]
+    fn spenti_i_disegni_dall_interruttore_le_istanze_si_chiudono() {
+        let disegni = motore();
+        let vault = Vault::on(Host::without_watcher().with_drawing_engine(Arc::clone(&disegni)));
+        let doc = doc_id("Disegno.svg").unwrap();
+        vault
+            .host
+            .drawing_open(vault.vault(), &doc, DISEGNO)
+            .unwrap();
+        vault
+            .host
+            .set_plugin_enabled(vault.vault(), "fub.draw", false)
+            .expect("spenti");
+        assert_eq!(vault.host.drawing_instances(vault.vault()).unwrap(), 0);
+        assert!(!acceso(&disegni), "nessuna istanza: il motore si libera");
+    }
+
     /// Aperto, spento: le istanze si chiudono, le loro richieste dopo sono
     /// `unserved` e il motore, senza più istanze, si libera. Riacceso,
     /// nessuna istanza si riapre da sé, e una nuova apertura funziona.

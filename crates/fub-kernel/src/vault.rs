@@ -16,14 +16,15 @@ use fub_abi::DocId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{KernelError, Result};
-use crate::ignore::{GitignoreRules, IgnorePolicy, Kind};
+use crate::ignore::{IgnorePolicy, Kind};
 use crate::organization::ParkedOrganization;
 use crate::settings::SharedSettings;
 use crate::storage::{EntryKind, FileIdentity, Stat, VaultStorage};
 use crate::time::{stamp_from_unix, Clock, SystemClock};
 use crate::transfer::FileWitness;
 use fub_abi::schema::SchemaVersion;
-use gitignore::read_gitignore;
+use gitignore::LiveGitignore;
+pub use gitignore::PreparedGitignore;
 
 fn is_absent_path_error(error: &std::io::Error) -> bool {
     matches!(
@@ -800,7 +801,9 @@ pub struct Vault {
     /// kernel montato senza il bundle del core — e vale il default della
     /// politica, cioè il comportamento di prima che fosse dichiarabile.
     settings: Option<SharedSettings>,
-    gitignore: GitignoreRules,
+    /// Le regole del `.gitignore` di adesso, le stesse per ogni copia di
+    /// questo vault: le aggiornano una scansione e il rilevatore.
+    gitignore: Arc<LiveGitignore>,
     /// L'orologio con cui il cestino timbra nomi e sidecar.
     clock: Arc<dyn Clock>,
 }
@@ -842,7 +845,7 @@ impl Vault {
                 path: root.clone(),
                 source,
             })?;
-        let gitignore = read_gitignore(storage.as_ref(), &root)?;
+        let gitignore = Arc::new(LiveGitignore::read(storage.as_ref(), &root)?);
         Ok(Vault {
             root,
             storage,
@@ -879,7 +882,7 @@ impl Vault {
 
     /// La politica di esclusione che vale **adesso** per questo vault (§15.6).
     pub(crate) fn ignore_policy(&self) -> IgnorePolicy {
-        crate::ignore::resolve(self.settings.as_ref()).with_gitignore(self.gitignore.clone())
+        crate::ignore::resolve(self.settings.as_ref()).with_gitignore(self.gitignore.rules())
     }
 
     pub fn root(&self) -> &Utf8Path {
@@ -982,7 +985,7 @@ impl Vault {
         // anche più giusto che comodo: una scansione mezza con una politica e
         // mezza con un'altra non è un elenco di niente.
         let policy = crate::ignore::resolve(self.settings.as_ref())
-            .with_gitignore(read_gitignore(self.storage.as_ref(), &self.root)?);
+            .with_gitignore(self.gitignore.refresh(self.storage.as_ref(), &self.root)?.0);
         self.walk(&self.root, &policy, &mut out)?;
         out.files.sort_by(|a, b| a.id.cmp(&b.id));
         out.folders.sort();
@@ -1036,7 +1039,7 @@ impl Vault {
             }
         }
         let policy = crate::ignore::resolve(self.settings.as_ref())
-            .with_gitignore(read_gitignore(self.storage.as_ref(), &self.root)?);
+            .with_gitignore(self.gitignore.refresh(self.storage.as_ref(), &self.root)?.0);
         if policy.excludes_path(rel, Kind::Folder) {
             return Ok(out);
         }
@@ -1832,11 +1835,7 @@ impl Vault {
         out: &mut Vec<CensusEntry>,
         locks: &mut Vec<Utf8PathBuf>,
     ) -> Result<()> {
-        let entries = self.storage.list(dir).map_err(|source| KernelError::Io {
-            path: dir.to_owned(),
-            source,
-        })?;
-        for entry in entries {
+        for entry in self.trash_dir_entries(dir)? {
             if entry.stat.is_dir() {
                 self.trash_entries_with_sidecars(&entry.path, out, locks)?;
                 continue;

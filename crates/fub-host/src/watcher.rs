@@ -787,6 +787,9 @@ impl ExternalSync {
         }
         // Fino alla fine, durevolezza compresa: la fila non è in silenzio.
         let _running = self.progress.enter();
+        let Some(rules_changed) = self.refresh_gitignore(changes) else {
+            return SyncDisposition::Fatal;
+        };
         // Fase 1a — politica e handle owned, senza I/O, sotto read.
         let preflights = {
             let ws = match self.workspace.read() {
@@ -844,6 +847,8 @@ impl ExternalSync {
             let scopes = admitted
                 .iter()
                 .map(|path| ws.prepare_catch_up_within(path))
+                // Con regole nuove i file riammessi non hanno un evento loro.
+                .chain(rules_changed.then(|| ws.prepare_catch_up()))
                 .collect::<Vec<_>>();
             (planned, scopes)
         };
@@ -925,6 +930,31 @@ impl ExternalSync {
             .filter(|(path, _)| !named.contains(path) && seen.insert(path.clone()))
             .collect();
         Some((plans, failed))
+    }
+
+    /// Rilegge il `.gitignore` se il lotto lo nomina, prima di chiedere quali
+    /// path ammettere: `true` se le regole sono cambiate. Un file che non si
+    /// legge lascia le regole di prima e un avviso nel log. `None` vuol dire
+    /// workspace inservibile, già riferito come guasto.
+    fn refresh_gitignore(&self, changes: &[ExternalChange]) -> Option<bool> {
+        let prepared = match self.workspace.read() {
+            Ok(ws) => changes.iter().find_map(|change| match change {
+                ExternalChange::Touched(path) => ws.prepare_gitignore(path),
+                ExternalChange::Renamed { from, to } => ws
+                    .prepare_gitignore(from)
+                    .or_else(|| ws.prepare_gitignore(to)),
+            }),
+            Err(error) => {
+                self.report_fatal(error);
+                return None;
+            }
+        };
+        Some(prepared.is_some_and(|prepared| {
+            prepared.invoke().unwrap_or_else(|error| {
+                tracing::warn!(target: "fub.host", "le regole del .gitignore restano quelle di prima: {error}");
+                false
+            })
+        }))
     }
 
     /// **Il primo lotto del rilevatore, calcolato per differenza** (§15.7).

@@ -33,6 +33,30 @@ impl Host {
         id: &str,
         enabled: bool,
     ) -> Result<Vec<PluginError>, PluginError> {
+        // La radice prima di scrivere: `vault` assente è quello corrente, che
+        // intanto può cambiare.
+        #[cfg(feature = "engine-drawing")]
+        let drawings = (id == fub_features::draw::DRAW_ID)
+            .then(|| self.session_root(vault))
+            .transpose()?;
+        #[cfg(feature = "engine-drawing")]
+        let vault = drawings.as_deref().map(camino::Utf8Path::as_str).or(vault);
+        let outcome = self.switch_plugin(vault, id, enabled);
+        // I disegni spenti spengono il loro motore: le istanze aperte si
+        // chiudono qui, da qualunque porta arrivi la scelta.
+        #[cfg(feature = "engine-drawing")]
+        if let Some(root) = &drawings {
+            self.drawing_engine_switched(root);
+        }
+        outcome
+    }
+
+    fn switch_plugin(
+        &self,
+        vault: Option<&str>,
+        id: &str,
+        enabled: bool,
+    ) -> Result<Vec<PluginError>, PluginError> {
         if id == crate::settings::CORE_ID {
             return Err(PluginError::BadArgs(
                 format!("`{id}` non si spegne: è chi tiene l'elenco di ciò che è spento").into(),

@@ -190,6 +190,12 @@ impl Workspace {
         self.docs.vault.prepare_is_ignored(abs)
     }
 
+    /// La rilettura del `.gitignore`, se `abs` è lui: chi guarda la cartella
+    /// la fa prima di chiedere quali path ammettere, e fuori dal prestito.
+    pub fn prepare_gitignore(&self, abs: &Utf8Path) -> Option<crate::vault::PreparedGitignore> {
+        self.docs.vault.prepare_gitignore(abs)
+    }
+
     /// Le cartelle che un rilevatore per-cartella deve guardare, con la
     /// politica di esclusione che vale **adesso** (§15.6).
     ///
@@ -793,13 +799,16 @@ impl Workspace {
                     }))
                 }
                 ParsedChangeState::Missing => {
-                    let removal =
-                        self.prepare_sync_document_removal(&snapshot.id)?
-                            .map(|removal| PendingSyncChange {
-                                snapshot,
-                                state: PendingSyncState::Removal(removal),
-                            });
-                    Ok(removal)
+                    let state = match self.prepare_sync_document_removal(&snapshot.id)? {
+                        Some(removal) => Some(PendingSyncState::Removal(removal)),
+                        // Un documento mai letto (troppo grande, illeggibile)
+                        // non è negli indici: di lui c'è solo la riga
+                        // d'anagrafe, che se ne va con il file.
+                        None => (!self.indexes.core.contains(&snapshot.id)
+                            && self.indexes.core.entries.contains_key(&snapshot.id))
+                        .then_some(PendingSyncState::Entry(None)),
+                    };
+                    Ok(state.map(|state| PendingSyncChange { snapshot, state }))
                 }
                 ParsedChangeState::Entry(stat) => Ok(Some(PendingSyncChange {
                     snapshot,
