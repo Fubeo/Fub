@@ -167,6 +167,10 @@ export interface SessioneMotore {
   /// Un trascinamento in corso nel motore: i comandi chiesti finché non lo
   /// si lascia (il ritorno, una volta) partono dopo, nell'ordine.
   trattieni(): Teardown;
+  /// Il motore si è spento altrove: il tracciato aperto, se c'è, si chiude
+  /// come al sync (un passo, l'esito a chi l'ha aperto), poi `chiudi()`.
+  /// L'host tiene l'istanza finché può arrivare quel `commit`.
+  concludi(): Promise<void>;
   /// Chiude l'istanza nel motore e si toglie dalla `DocumentSession`. Torna
   /// quando la chiusura è partita e ha risposto (o il suo tempo è scaduto).
   chiudi(): Promise<void>;
@@ -378,7 +382,7 @@ class Sessione implements SessioneMotore {
     // Il motore scarta il gesto lasciato a metà quando un comando cambia il
     // disegno: il tracciato aperto o il testo che si scrive si chiudono prima,
     // in un passo, come prima di un sync (K6 T16).
-    if (!NON_TOCCANO.has(request.id)) this.#chiudiAperto();
+    if (!NON_TOCCANO.has(request.id)) void this.#chiudiAperto();
     return this.#conRiprova((revision) =>
       this.#host.drawingCommand(this.instance, { ...request, revision }, this.#vault));
   }
@@ -414,6 +418,11 @@ class Sessione implements SessioneMotore {
     return lascia;
   }
 
+  async concludi(): Promise<void> {
+    if (this.#stato === "aperta") await this.#chiudiAperto();
+    await this.chiudi();
+  }
+
   async chiudi(): Promise<void> {
     if (this.#stato !== "aperta") return;
     this.#stato = "chiusa";
@@ -435,7 +444,7 @@ class Sessione implements SessioneMotore {
     // Il testo dopo il cambio, preso adesso: è quello che la copia avrà
     // quando questo sync sarà partito, anche se il documento intanto va oltre.
     const dopo = lineFeeds(update.text);
-    this.#chiudiAperto();
+    void this.#chiudiAperto();
     void this.#inFila(async () => {
       const revision = (this.#revisione + 1n).toString();
       await entro(this.#host.drawingSync(this.instance, { revision, change }, this.#vault));
@@ -447,12 +456,12 @@ class Sessione implements SessioneMotore {
   /// Il tracciato aperto, se c'è, si chiude in fila prima del sync che
   /// arriva: alla revisione del gesto, senza riprova (`stale` vorrebbe dire
   /// che è già perso, e la riprova lo ricomincerebbe vuoto).
-  #chiudiAperto(): void {
+  #chiudiAperto(): Promise<void> {
     const aperto = this.#aperto;
-    if (aperto === null) return;
+    if (aperto === null) return Promise.resolve();
     this.#nessunAperto();
     const gesture = aperto.chiusura();
-    void this.#inFila(() =>
+    return this.#inFila(() =>
       entro(this.#host.drawingGesture(this.instance, { ...gesture, revision: this.revision() }, this.#vault)),
     ).then((esito) => aperto.chiuso(esito));
   }

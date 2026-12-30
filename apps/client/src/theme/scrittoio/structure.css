@@ -5110,6 +5110,12 @@ body[data-context-menu] > .toast-stack {
 /* Nella scheda niente colonna dei numeri di riga né delle pieghe, anche
    quando i riquadri la mostrano: la nota sulla lavagna resta la nota letta,
    col cursore (prototipo T27). */
+/* Le righe vanno a capo dove andavano sulla scheda letta: con lo spazio di
+   CodeMirror (`break-spaces`) quello in fondo alla riga occupa posto, e
+   aprendo la scheda una parola che ci stava giusta scendeva sotto. */
+.canvas-card-note .cm-content.cm-lineWrapping {
+  white-space: pre-wrap;
+}
 .canvas-card-note > .cm-editor .cm-gutters {
   display: none;
 }

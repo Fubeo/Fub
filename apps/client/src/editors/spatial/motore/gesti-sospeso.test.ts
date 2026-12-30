@@ -270,12 +270,31 @@ describe("ciò che il disegno tiene aperto", () => {
     expect(sessions.holdsText()).toBe(false);
   });
 
-  it.each([["type", true], ["pen", false]] as const)("«%s» aperto e il motore spento da un'altra parte: lo si dice subito, e niente resta appeso", async (strumento, testo) => {
-    const { editor, tenuto } = await apri(strumento, finto(testo));
+  it.each([["type", true], ["pen", false]] as const)("«%s» aperto e il motore spento da un'altra parte: si chiude in un passo, poi l'istanza", async (strumento, testo) => {
+    const { editor, tenuto, fake } = await apri(strumento, finto(testo));
+    await clic(editor, 40, 60);
+    if (testo) await scrivi("Ciao");
+    else await clic(editor, 140, 160);
+    motore.spento();
+    expect(motore.assente()).toEqual({ kind: "assente", perche: "spento" });
+    expect(fake.atGate("closeDrawing")).toHaveLength(0);
+    await settle();
+    expect(fake.atGate("closeDrawing")).toHaveLength(1);
+    expect(tenuto[tenuto.length - 1]).toBe(false);
+    expect(sessions.holdsText()).toBe(false);
+    expect(sessions.text(DOC)).not.toBe(EMPTY);
+    editor.undo();
+    await settle();
+    expect(sessions.text(DOC)).toBe(EMPTY);
+  });
+
+  it.each([["type", true], ["pen", false]] as const)("«%s» aperto e il motore già chiuso nell'host: lo si dice subito, e niente resta appeso", async (strumento, testo) => {
+    const { editor, tenuto, fake } = await apri(strumento, finto(testo));
     await clic(editor, 40, 60);
     if (testo) await scrivi("Ciao");
     else await clic(editor, 140, 160);
     expect(sessions.holdsText()).toBe(true);
+    fake.fault("drawingGesture", { kind: "unserved", message: "spento" });
     motore.spento();
     await settle();
     expect(host.querySelector('.draw-editor > .sr-only[role="status"]')?.textContent).toContain("il motore del disegno si è spento");

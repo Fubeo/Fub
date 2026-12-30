@@ -30,12 +30,23 @@ const roots = ["crates", "tools", "esempi"];
 /// Una dipendenza da un crate del motore in un `Cargo.toml`, in ogni grafia:
 /// `vectorcraft-doc = …`, `vectorcraft-doc.workspace = true`, la tabella
 /// `[dependencies.vectorcraft-doc]` e il nome cambiato
-/// `doc = { package = "vectorcraft-doc", … }`.
+/// `doc = { package = "vectorcraft-doc", … }`; il nome anche fra virgolette,
+/// doppie o semplici.
 function dependency(engine) {
   return new RegExp(
-    `^\\s*(?:\\[[^\\]]*\\.)?${engine}-[a-z0-9-]+\\s*(?:=|\\.|\\])|\\bpackage\\s*=\\s*"${engine}-`,
+    `^\\s*(?:\\[[^\\]]*\\.\\s*)?["']?${engine}-[a-z0-9-]+["']?\\s*(?:=|\\.|\\])|\\bpackage\\s*=\\s*["']${engine}-`,
   );
 }
+
+/// Un crate del motore in un percorso di Rust: `wordcraft_doc::…`,
+/// `use wordcraft_docx;`, `extern crate wordcraft_doc as d`, e dentro un gruppo
+/// (`use {std::fs, wordcraft_doc};`). Il nome può avere più parti
+/// (`vectorcraft_three_d`); per WordCraft e GridCraft la seconda parte non era
+/// letta, e un crate chiamato così sarebbe passato (#509).
+function rustPath(names) {
+  return new RegExp(`\\b${names}\\s*(?:::|;|\\s+as\\b)|\\buse\\s*\\{[^;]*\\b${names}\\s*[,}]`);
+}
+
 /// I crate della copia di craft-libs, come li scrive un sorgente Rust
 /// (`craft_doc_binary`): i nomi vengono dalla cartella, così un crate copiato
 /// dopo è già sorvegliato. I moduli di Fub che cominciano per `craft_`
@@ -47,8 +58,7 @@ const craftLibs = fs.existsSync("vendor/craft-libs/crates")
 const engines = [
   {
     name: "WordCraft",
-    // Un percorso di Rust: `wordcraft_doc::…`, `use wordcraft_docx;`, `extern crate`.
-    crate: /\bwordcraft_[a-z]+\s*(?:::|;|\s+as\b)/,
+    crate: rustPath("wordcraft_[a-z0-9_]+"),
     allowed: [
       /^crates\/fub-format-rich\//,
       /^crates\/fub-docx-wasm\//,
@@ -68,7 +78,7 @@ const engines = [
   },
   {
     name: "GridCraft",
-    crate: /\bgridcraft_[a-z]+\s*(?:::|;|\s+as\b)/,
+    crate: rustPath("gridcraft_[a-z0-9_]+"),
     allowed: [/^crates\/fub-format-xlsx\//, /^tools\/motori-prova\//],
     dependency: dependency("gridcraft"),
     manifests: [/^crates\/fub-format-xlsx\/Cargo\.toml$/, /^tools\/motori-prova\//],
@@ -76,9 +86,7 @@ const engines = [
   },
   {
     name: "VectorCraft",
-    // `vectorcraft_engine::…`, ma anche `vectorcraft_three_d`: il nome di un
-    // crate di VectorCraft può avere più parti.
-    crate: /\bvectorcraft_[a-z0-9_]+\s*(?:::|;|\s+as\b)/,
+    crate: rustPath("vectorcraft_[a-z0-9_]+"),
     allowed: [/^crates\/fub-disegno\//, /^tools\/motori-prova\//],
     dependency: dependency("vectorcraft"),
     manifests: [/^crates\/fub-disegno\/Cargo\.toml$/, /^tools\/motori-prova\//],
@@ -86,13 +94,46 @@ const engines = [
   },
   {
     name: "craft-libs",
-    crate: craftLibs.length ? new RegExp(`\\b(?:${craftLibs.join("|")})\\s*(?:::|;|\\s+as\\b)`) : /(?!)/,
+    crate: craftLibs.length ? rustPath(`(?:${craftLibs.join("|")})`) : /(?!)/,
     allowed: [],
     dependency: dependency("craft"),
     manifests: [],
     hint: "I crate di craft-libs servono ai motori in vendor/: Fub passa dagli adattatori del motore.",
   },
 ];
+
+/// I casi che le due letture devono vedere e quelli che devono lasciare: girano
+/// prima di ogni controllo.
+function selfTest() {
+  const rust = [
+    ["use wordcraft_doc::Document;", true],
+    ["use wordcraft_docx;", true],
+    ["extern crate wordcraft_doc as doc;", true],
+    ["let d = wordcraft_doc_binary::read(b);", true],
+    ["use {std::fs, wordcraft_doc};", true],
+    ["fn wordcraft_only_for_a_document() {", false],
+    ["let wordcraft_path = 1;", false],
+  ];
+  const toml = [
+    ['wordcraft-doc = "1"', true],
+    ["wordcraft-doc.workspace = true", true],
+    ["[dependencies.wordcraft-doc]", true],
+    ['doc = { package = "wordcraft-doc", path = "x" }', true],
+    ["package = 'wordcraft-doc'", true],
+    ['"wordcraft-doc" = "1"', true],
+    ['[dependencies."wordcraft-doc"]', true],
+    ['name = "fub-wordcraft"', false],
+  ];
+  const [wordcraft] = engines;
+  for (const [cases, pattern] of [[rust, wordcraft.crate], [toml, wordcraft.dependency]]) {
+    for (const [line, expected] of cases) {
+      if (pattern.test(line) === expected) continue;
+      console.error(`autoprova fallita: ${line} doveva ${expected ? "essere vista" : "passare"}`);
+      process.exit(2);
+    }
+  }
+}
+selfTest();
 
 const bad = new Map(engines.map((engine) => [engine, []]));
 for (const root of roots) {

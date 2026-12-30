@@ -48,7 +48,8 @@ use crate::session::Host;
 #[cfg(feature = "engine-drawing")]
 mod engine {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
-    use std::sync::{Arc, Mutex, Once, OnceLock};
+    use std::sync::{Arc, Mutex, Once, OnceLock, TryLockError};
+    use std::time::{Duration, Instant};
 
     use camino::{Utf8Path, Utf8PathBuf};
     use fub_abi::{Arg, PluginError, Text, MAX_DRAWING_OPS};
@@ -61,6 +62,17 @@ mod engine {
     /// Radice del vault → istanza → disegno.
     type Open = BTreeMap<Utf8PathBuf, HashMap<String, Instance>>;
 
+    /// Quanto resta, spento il motore, un'istanza con un gesto a metà: il
+    /// tempo che il client dà a una risposta. Il riquadro ci manda il `commit`
+    /// del tracciato aperto e poi la chiude.
+    const CLOSING: Duration = Duration::from_secs(10);
+
+    /// Un'istanza spenta che aspetta il `commit`, fino alla sua scadenza.
+    struct Closing {
+        instance: Instance,
+        until: Instant,
+    }
+
     /// I disegni aperti nel motore, per vault.
     #[derive(Default)]
     pub(crate) struct Drawings {
@@ -68,6 +80,9 @@ mod engine {
         engine: OnceLock<Arc<Disegni>>,
         /// Le istanze aperte, per vault.
         open: Mutex<Open>,
+        /// Le istanze spente con un gesto a metà, per vault e istanza. Il suo
+        /// lucchetto non si prende mai con quello di `open`.
+        closing: Mutex<HashMap<(Utf8PathBuf, String), Closing>>,
         /// Chi legge, unisce e scrive `draw.motore` dopo un comando: due
         /// istanze che salvano insieme non si perdono le chiavi a vicenda.
         /// Non si tiene mai attraverso una chiamata al motore.
@@ -80,6 +95,7 @@ mod engine {
             Self {
                 engine: OnceLock::from(engine),
                 open: Mutex::default(),
+                closing: Mutex::default(),
                 prefs: Mutex::default(),
             }
         }
@@ -122,29 +138,83 @@ mod engine {
             root: &Utf8Path,
             instance: &str,
         ) -> Result<Instance, PluginError> {
-            self.map()?
+            let open = self
+                .map()?
                 .get(root)
                 .and_then(|open| open.get(instance))
-                .cloned()
+                .cloned();
+            open.or_else(|| self.still_closing(root, instance))
                 .ok_or_else(|| unknown(instance))
+        }
+
+        /// Le istanze che aspettano, senza quelle scadute.
+        fn closing(&self) -> std::sync::MutexGuard<'_, HashMap<(Utf8PathBuf, String), Closing>> {
+            let mut closing = self
+                .closing
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let now = Instant::now();
+            closing.retain(|_, each| each.until > now);
+            closing
+        }
+
+        fn still_closing(&self, root: &Utf8Path, instance: &str) -> Option<Instance> {
+            self.closing()
+                .get(&(root.to_owned(), instance.to_owned()))
+                .map(|each| Arc::clone(&each.instance))
         }
 
         /// Toglie l'istanza dal vault `root` e la restituisce, così che cada
         /// fuori dal lucchetto della mappa.
         pub(super) fn remove(&self, root: &Utf8Path, instance: &str) -> Option<Instance> {
-            let mut map = self.map().ok()?;
-            let open = map.get_mut(root)?;
-            let removed = open.remove(instance);
-            if open.is_empty() {
-                map.remove(root);
+            {
+                let mut map = self.map().ok()?;
+                if let Some(open) = map.get_mut(root) {
+                    let removed = open.remove(instance);
+                    if open.is_empty() {
+                        map.remove(root);
+                    }
+                    if removed.is_some() {
+                        return removed;
+                    }
+                }
+            }
+            let removed = self
+                .closing()
+                .remove(&(root.to_owned(), instance.to_owned()))
+                .map(|each| each.instance);
+            // L'ultima di un motore spento: si libera adesso.
+            if removed.is_some() {
+                self.free_if_idle();
             }
             removed
+        }
+
+        /// Senza disegni aperti né in attesa, il motore si libera. Solo uno
+        /// già nato: spegnere non lo costruisce.
+        fn free_if_idle(&self) {
+            let open = match self.open.lock() {
+                Ok(map) => !map.is_empty(),
+                Err(poisoned) => !poisoned.into_inner().is_empty(),
+            };
+            if open || !self.closing().is_empty() {
+                return;
+            }
+            if let Some(engine) = self.engine.get() {
+                let was_on = engine.libera();
+                engine.svuota();
+                tracing::debug!(
+                    was_on,
+                    "fub.disegno: nessun disegno aperto, il motore si libera"
+                );
+            }
         }
 
         /// Il vault `root` si chiude: le sue istanze lasciano la mappa e
         /// cadono qui, fuori dal lucchetto. Un gesto in corso tiene la sua
         /// istanza finché non finisce.
         pub(crate) fn forget_vault(&self, root: &Utf8Path) {
+            self.closing().retain(|(vault, _), _| vault != root);
             let gone = match self.open.lock() {
                 Ok(mut map) => map.remove(root),
                 Err(poisoned) => poisoned.into_inner().remove(root),
@@ -156,33 +226,37 @@ mod engine {
         }
 
         /// Il motore si è spento nel vault `root`: le sue istanze si chiudono
-        /// come alla chiusura del vault. Se non resta nessuna istanza in
-        /// nessun vault, il motore costruito si libera e la memoria torna al
-        /// sistema; un gesto in corso tiene il suo motore finché non finisce.
-        /// Dà quante istanze si sono chiuse.
+        /// come alla chiusura del vault, tranne quelle con un gesto a metà, che
+        /// aspettano il `commit` fino a `CLOSING`. Se non resta nessuna
+        /// istanza in nessun vault, il motore costruito si libera e la memoria
+        /// torna al sistema. Dà quante istanze si sono chiuse.
         pub(crate) fn switch_off(&self, root: &Utf8Path) -> usize {
-            let (gone, idle) = {
+            let gone = {
                 let mut map = match self.open.lock() {
                     Ok(map) => map,
                     Err(poisoned) => poisoned.into_inner(),
                 };
-                let gone = map.remove(root);
-                (gone, map.is_empty())
+                map.remove(root).unwrap_or_default()
             };
-            let closed = gone.as_ref().map_or(0, HashMap::len);
-            drop(gone);
-            tracing::debug!(vault = %root, instances = closed, "fub.disegno: il motore si spegne nel vault");
-            if idle {
-                // Solo un motore già nato: spegnere non lo costruisce.
-                if let Some(engine) = self.engine.get() {
-                    let was_on = engine.libera();
-                    engine.svuota();
-                    tracing::debug!(
-                        was_on,
-                        "fub.disegno: nessun disegno aperto, il motore si libera"
-                    );
+            let total = gone.len();
+            let until = Instant::now() + CLOSING;
+            let mut waiting = 0;
+            for (id, instance) in gone {
+                // Occupata, sta servendo un gesto: può restare a metà.
+                let halfway = match instance.try_lock() {
+                    Ok(drawing) => drawing.a_meta(),
+                    Err(TryLockError::WouldBlock) => true,
+                    Err(TryLockError::Poisoned(_)) => false,
+                };
+                if halfway {
+                    waiting += 1;
+                    self.closing()
+                        .insert((root.to_owned(), id), Closing { instance, until });
                 }
             }
+            let closed = total - waiting;
+            tracing::debug!(vault = %root, instances = closed, waiting, "fub.disegno: il motore si spegne nel vault");
+            self.free_if_idle();
             closed
         }
 
@@ -201,6 +275,7 @@ mod engine {
 
         /// Ogni vault si chiude.
         pub(crate) fn forget_all(&self) {
+            self.closing().clear();
             let gone = match self.open.lock() {
                 Ok(mut map) => std::mem::take(&mut *map),
                 Err(poisoned) => std::mem::take(&mut *poisoned.into_inner()),

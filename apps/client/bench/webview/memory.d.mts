@@ -8,6 +8,10 @@
 /// con meno di due letture.
 export function pendenza(ys: readonly (number | null)[]): number | null;
 
+/// La stessa pendenza senza i due gradini più alti della serie (oltre 40 MiB
+/// fra un giro e il successivo); `null` con meno di due letture.
+export function pendenzaSenzaGradini(ys: readonly (number | null)[]): number | null;
+
 /// Un giro di R1 come lo legge `roundValues`: il residuo e la pagina.
 export interface R1Round {
   readonly closed: unknown;

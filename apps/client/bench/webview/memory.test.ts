@@ -3,7 +3,7 @@
 // non la sposti come spostava la retta dei minimi quadrati (#284).
 import { describe, expect, it } from "vitest";
 
-import { pendenza, r1Rounds, roundValues } from "./memory.mjs";
+import { pendenza, pendenzaSenzaGradini, r1Rounds, roundValues } from "./memory.mjs";
 
 /// La retta dei minimi quadrati, quella che R1 usava prima: per confronto.
 function minimiQuadrati(ys: number[]): number {
@@ -52,6 +52,29 @@ describe("pendenza dei giri di R1", () => {
   it("con un numero pari di coppie è la media delle due di mezzo", () => {
     // Coppie: (1,2) 1, (1,3) 2, (1,4) 2, (2,3) 3, (2,4) 2.5, (3,4) 2 → 2, 2.
     expect(pendenza([0, 1, 4, 6])).toBe(2);
+  });
+});
+
+describe("pendenza dei giri di R1 senza i gradini", () => {
+  it("toglie due salite isolate e lascia la crescita di ogni giro", () => {
+    // Quindici giri da 2 MiB, con due salite di 72 al quarto e all'undicesimo.
+    const ys = Array.from({ length: 15 }, (_, i) => 2 * i + (i >= 3 ? 70 : 0) + (i >= 10 ? 70 : 0));
+    expect(pendenza(ys)).toBeGreaterThan(8);
+    // Il giro del gradino resta piatto: la crescita vera, appena sotto.
+    const steady = pendenzaSenzaGradini(ys) ?? Infinity;
+    expect(steady).toBeGreaterThan(1.5);
+    expect(steady).toBeLessThanOrEqual(2);
+  });
+
+  it("dal terzo gradino la salita conta", () => {
+    expect(pendenzaSenzaGradini([0, 60, 120, 180, 240])).toBeGreaterThan(0);
+    expect(pendenzaSenzaGradini([0, 60, 120])).toBe(0);
+  });
+
+  it("una discesa non è un gradino, e un giro senza lettura resta fuori", () => {
+    expect(pendenzaSenzaGradini([300, 200, 100])).toBe(-100);
+    expect(pendenzaSenzaGradini([0, null, 74, 76])).toBe(pendenza([0, null, 0, 2]));
+    expect(pendenzaSenzaGradini([null, 42])).toBeNull();
   });
 });
 
