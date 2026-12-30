@@ -4,8 +4,9 @@
 // non compare finché chi l'ha scelta non lo aggiunge.
 
 import { describe, expect, it } from "vitest";
+import { CASELLE_SALVATE_MAX, railLayout } from "../../column-layout";
 import { TOOLS, toolsFor } from "../../registry";
-import { CASELLE_SALVATE_MAX, casellePresenti, caselleCheStanno, misureColonna, MISURE_DI_SERIE, PASSO_CASELLA, railLayout, spazioCaselle, type MisureColonna } from "./rail";
+import { casellePresenti, caselleCheStanno, misureColonna, MISURE_DI_SERIE, PASSO_CASELLA, spazioCaselle, type MisureColonna } from "./rail";
 
 /// Misure senza fili né cornice: un bersaglio di 44 px per casella.
 const PIATTE: MisureColonna = { lato: 44, filoCasella: 0, filoGruppo: 0, respiroGruppo: 0, cornice: 0 };

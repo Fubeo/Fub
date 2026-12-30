@@ -30,13 +30,15 @@ const label = (tool: CanvasToolId): string => t(`canvas.tool.${tool}`);
 /// suo nome, e se ora è scelto.
 export type ToolbarWrite = (value: string[], part: string, checked: boolean) => void;
 
-/// Il campo: una casella per strumento. Un valore vuoto vuol dire la colonna di
-/// serie, e le caselle mostrano quella, tutte accese, così si vede che cosa c'è.
+/// Il campo: una casella per strumento. Un valore senza strumenti vuol dire la
+/// colonna di serie, e le caselle mostrano quella, tutte accese, così si vede
+/// che cosa c'è. La Selezione sta sempre nella colonna: la sua casella è ferma.
 /// Cambiata una casella, la lista si scrive nel suo ordine, e un nome che la
 /// lavagna non conosce resta in fondo.
 export function canvasToolbarField(entry: SettingEntry, id: string, write: ToolbarWrite): HTMLElement {
   const value = Array.isArray(entry.value) ? entry.value : [];
-  const shown: readonly string[] = value.length === 0 ? CANVAS_TOOLS : value;
+  const chosen = value.filter(isCanvasTool);
+  const shown: readonly string[] = chosen.length === 0 ? CANVAS_TOOLS : chosen;
   const unknown = value.filter((name) => !isCanvasTool(name));
   const root = document.createElement("div");
   root.className = "setting-features";
@@ -52,10 +54,13 @@ export function canvasToolbarField(entry: SettingEntry, id: string, write: Toolb
     const box = document.createElement("input");
     box.type = "checkbox";
     box.id = `${id}-${tool}`;
-    box.checked = shown.includes(tool);
+    box.checked = tool === "select" || shown.includes(tool);
+    box.disabled = tool === "select";
     box.addEventListener("change", () => {
-      const kept = shown.filter((each) => isCanvasTool(each) && each !== tool);
-      write([...(box.checked ? [...kept, tool] : kept), ...unknown], name, box.checked);
+      const kept = shown.filter((each) => each !== tool);
+      const next = box.checked ? [...kept, tool] : kept;
+      // Un elenco vuoto vorrebbe dire la colonna di serie.
+      write([...(next.length === 0 ? ["select"] : next), ...unknown], name, box.checked);
     });
     item.append(box, document.createTextNode(name));
     group.append(item);

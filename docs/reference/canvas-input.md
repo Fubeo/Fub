@@ -447,8 +447,8 @@ sopra «Il dito scrive».
 
 `canvas.toolbar` sceglie quali strumenti stanno nella colonna e in che ordine
 (`canvasRailLayout`): vuota è quella di serie; un nome che la lavagna non
-conosce si salta, la Selezione sta sempre in cima, uno strumento tolto resta
-nei tasti e in `Ctrl+/`. In sola lettura gli strumenti che scrivono si vedono
+conosce si salta, la Selezione c'è sempre (in cima, se la scelta non la nomina), uno
+strumento tolto resta nei tasti e in `Ctrl+/`. In sola lettura gli strumenti che scrivono si vedono
 spenti col perché nel nome; Selezione e Mano restano. Con la finestra fino a
 700 px, o un riquadro fino a 480, la colonna va sotto la lavagna, in riga.
 
