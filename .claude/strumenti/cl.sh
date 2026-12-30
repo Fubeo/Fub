@@ -197,7 +197,7 @@ CLONE
     # script scrive da sé (FUB_CLUSTER_ENV): là CARGO_TARGET_DIR è quello
     # della pesante.
     printf 'export FUB_TARGET=%s; FUB_DISCO_MIN_GB=%s\n' "$target" "${FUB_CLUSTER_DISCO_MIN_GB:-80}"
-    [ $corsia = lunga ] && echo 'export CARGO_TARGET_DIR=$FUB_TARGET'
+    echo 'export CARGO_TARGET_DIR=$FUB_TARGET'
     command cat <<'TARGET'
 # Il disco: la cartella delle compilazioni cresce con ogni ramo provato
 # (384 GB su 883 il 2026-12-16, disco pieno e tre lavori caduti). Sotto la
