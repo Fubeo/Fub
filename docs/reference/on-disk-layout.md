@@ -25,7 +25,7 @@ La cartella viene scelta in ordine:
 
 | Percorso relativo | Classe | Schema | Contenuto |
 |---|---|---:|---|
-| `settings.json` | autorevole | 2 | impostazioni della macchina |
+| `settings.json` | autorevole | 2 | impostazioni della macchina; se il file è un collegamento si sostituisce il file vero, il collegamento resta, e un disco pieno lascia il contenuto di prima |
 | `vaults.json` | autorevole | 1 | vault recenti, preferiti, nome e icona; le scorciatoie di ogni vault già guardate, anche profilo per profilo |
 | `view-state.json` | autorevole locale | 1 | stato delle view di questa macchina |
 | `themes/<id>/manifest.json` | installato | manifest | identità e compatibilità del tema; `extends`, `fonts` e `icons` facoltativi |

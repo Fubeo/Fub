@@ -150,6 +150,10 @@ Una sezione o un blocco di un'altra nota riportati con `![[Nota#Sezione]]` si sc
 dove stanno, con **Modifica qui**; lo stesso blocco in più note (`![[Nota#^id]]`) è il
 blocco sincronizzato: [La trasclusione viva](editor-transclusion.md).
 
+Il blocco si trova anche dentro un elenco, una citazione o un riquadro. L'id di una voce
+d'elenco riporta la voce intera, con la casella, il numero e le voci sotto; quello di un
+paragrafo in una citazione riporta solo il paragrafo.
+
 `[[^^parole` cerca un blocco in tutto il vault (la foglia `block:` dell'indice, dopo una pausa
 breve) e ne propone al più 50, col testo e la nota. La scelta scrive `[[Nota#^id]]` e dà l'id al
 blocco che non l'ha (`note.block.sync`); se l'id non entra il link nemmeno, e lo si dice; da una

@@ -15,7 +15,6 @@
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del motore:
-
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
 - T33 · La copia di PdfCraft, con le parti spente
@@ -40,7 +39,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del moto
 ## Barra fluttuante ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-barra-fluttuante/PLAN.md))
 
 In pausa ([scelte temporanee](project/scelte-temporanee.md)).
-
 - T5 · Banco di conformità precoce, animazioni e fixture di prova per `cornice-barra`
 - T13 · Assemblatore `mountFloatingBar`, API di banco `window.__fub.barre` e conformità motore + Libreria bianca (`mount.t
 - T15 · Adattatore `docx`/`odt` (Documenti Word) sopra `editors/documenti/` + `kit/office-bar/`
@@ -95,7 +93,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Riga di comando: `publish watch` si ferma dopo una pubblicazione fatta altrove e non dice come ripartire; nella modalità interattiva un comando che chiede conferma blocca il programma, e `capture` è rifiutato se è partita con `--vault`
 - lieve · Riga di comando: `--offset` senza `--limit` è ignorato, `chiave?` non trova niente, la guida elenca forme che poi rifiuta
 - medio · Link: un percorso parziale verso un allegato (`[[atti/Bando.pdf]]` per `lavoro/atti/Bando.pdf`) non trova il file; e un link con percorso verso un allegato rinominato diventa il solo nome, che annullare non riporta com'era (`graph/link_graph.rs`, `workspace/rename.rs`)
-- grave · Impostazioni della macchina: se il file è un collegamento, `write` lo svuota e poi lo riscrive; a disco pieno resta vuoto (`storage/fs_atomic.rs` 138-145)
 - medio · Dati dei componenti: se il programma muore fra l'uscita di una nota dal cestino e il ritorno dei suoi dati, la raccolta li cancella: vanno risparmiati finché la voce del cestino ha la sua scheda, e un'apertura deve riportare quelli il cui file è tornato (`crates/fub-kernel/src/docdata.rs`, `collect_parked`)
 - medio · Dati dei componenti: con una nota in dubbio, una rinomina vista ad app aperta come un file tolto e uno aggiunto fa cancellare i dati alla prossima apertura: il nome tolto va tenuto fra i comparsi e il file aggiunto uguale va fra i nomi possibili (`crates/fub-kernel/src/workspace/rejoin.rs`)
 - medio · Dati dei componenti: una nota creata in questa sessione, con Fub chiuso di colpo prima che scriva l'anagrafe e poi rinominata da fuori, perde i dati: non ha mai avuto una riga (`crates/fub-kernel/src/workspace/index_batch.rs`)
@@ -105,9 +102,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Allegati non usati: il controllo non guarda la cartella degli allegati e con due omonimi elenca quello usato (`health.rs` 61-63)
 - medio · Ripristino di un'istantanea: cartelle vuote e date di modifica si perdono per sempre, anche nella copia di sicurezza (`snapshot/apply.rs`, `snapshot/recovery.rs`)
 - medio · Istantanea: un nome come «Perché?.md» la fa fallire per tutto il vault, e con lei il ripristino (`snapshot.rs` 531; può essere voluto)
-- medio · Stampa, export e anteprime: la nota è resa a pezzi, indice incompleto e ripiegabile rotto da un diagramma o una formula (`renderer.rs` 296-391)
 - medio · Una nota col nome fra circa 240 e 255 byte si apre ma non si salva, sposta o cestina (`storage/fs_storage.rs` 87, `temp_name`)
-- medio · `![[Nota#^id]]` verso una voce d'elenco o un paragrafo in citazione non trova niente (`workspace.rs` 1170)
 - lieve · Rinominare o spostare una nota: in un link a riferimento (`[testo][r]`) la definizione dentro una citazione con la destinazione sulla riga dopo resta com'è, con un avviso (`fub-format-markdown/src/rewrite.rs`)
 - medio · Due vault: alcune preferenze di lavagne, disegni, Basi, PDF e barre si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`setViewState` in `editors/{canvas,spatial,base,pdf}`, `ui/{views,desk-board}.ts`, `kit/floating-bar/store.ts`); l'host finto dei banchi ignora il vault e non se ne accorge (`host/fake.ts`); una penna salvata in un disegno aperto non arriva all'altro, che può coprirla
 - lieve · Nucleo: registro: «conserva N giorni» si ferma a una riga rotta e si svuota se l'ultima operazione passa 10.000 righe (`journal.rs` 641-683); nome di recupero di una bozza con un punto nella cartella (`drafts.rs` 676)
