@@ -92,10 +92,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::error::PluginError;
+use crate::locale::Locale;
 use crate::model::DocId;
 use crate::rules::folders;
 use crate::rules::path::{resolution_key, strip_ext};
-use crate::text::Message;
+use crate::text::{Arg, Message, StringCatalog, Strings, Text};
 use crate::traits::{HostApi, IndexQuery, IndexResult, ReadApi, TransferRead};
 
 /// Quanto chiede per volta chi legge una sorgente intera.
@@ -173,6 +174,45 @@ impl TransferNote {
             entry: None,
             text: None,
         }
+    }
+
+    /// La riga per una frase di `phrases` (chiave, italiano, inglese): la
+    /// chiave con i suoi argomenti in `text`, l'inglese in `message`. Chi la
+    /// mostra compone la frase nella lingua di chi guarda, dallo stesso elenco.
+    /// Una chiave che l'elenco non ha resta la chiave, onesta e cercabile.
+    pub fn keyed(
+        level: NoteLevel,
+        phrases: &[(&str, &str, &str)],
+        key: &str,
+        args: Vec<Arg>,
+    ) -> Self {
+        let said = Message {
+            key: key.to_string(),
+            args,
+        };
+        let known = phrases.iter().find(|(known, _, _)| *known == key);
+        debug_assert!(known.is_some(), "la chiave {key} non è fra le frasi");
+        let english: Vec<StringCatalog> = known
+            .map(|(_, _, en)| StringCatalog::new("en").with(key, *en))
+            .into_iter()
+            .collect();
+        let locale = Locale {
+            language: "en".to_string(),
+            ..Locale::default()
+        };
+        let message = Strings::new(&english, "en", &locale).render(&Text::Message(said.clone()));
+        TransferNote {
+            level,
+            message,
+            entry: None,
+            text: Some(said),
+        }
+    }
+
+    /// Una quantità come argomento di una frase; una che non sta in un `i64`
+    /// si legge come il massimo.
+    pub fn count(name: &str, value: usize) -> Arg {
+        Arg::int(name, i64::try_from(value).unwrap_or(i64::MAX))
     }
 
     /// A quale entrata della sorgente si riferisce questa riga.
@@ -1110,6 +1150,22 @@ pub trait ExportProvider: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_keyed_note_says_the_english_phrase_and_keeps_the_key() {
+        let phrases = [("a.one", "{n} foglio", "{n} sheet of {doc}")];
+        let note = TransferNote::keyed(
+            NoteLevel::Info,
+            &phrases,
+            "a.one",
+            vec![TransferNote::count("n", 1), Arg::text("doc", "a {n} b")],
+        );
+        assert_eq!(note.level, NoteLevel::Info);
+        assert_eq!(note.message, "1 sheet of a {n} b");
+        let said = note.text.unwrap();
+        assert_eq!(said.key, "a.one");
+        assert_eq!(said.args.len(), 2);
+    }
 
     #[test]
     fn a_source_name_never_becomes_a_path() {

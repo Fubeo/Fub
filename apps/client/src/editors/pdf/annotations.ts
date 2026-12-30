@@ -83,6 +83,9 @@ export interface PdfMark {
   /// che la lavagna ne mostra.
   brush?: InkBrush;
   outline?: string;
+  /// Di una forma letta dal file: ciò che la lavagna le ha dato e qui non si
+  /// sceglie (riempimento, opacità, tratteggio, angoli), con i nomi di SVG.
+  look?: Readonly<Record<string, string>>;
 }
 
 export type PdfMarkDraft = Omit<PdfMark, "id"> & { id?: string };
@@ -108,9 +111,18 @@ export interface AnnotationStoreOptions {
   readonly fubannId: string;
   readonly pdfId: string;
   readonly pageSize?: (page: number) => readonly [number, number];
-  readonly pdfFacts?: PdfFacts;
+  /// La versione del PDF che si vede adesso; `null` finché non si sa. Il primo
+  /// gesto la scrive nel file, nello stesso passo d'annulla.
+  readonly pdfFacts?: () => PdfFacts | null;
   readonly writable?: boolean;
   readonly onCommit?: (commit: StoreCommit) => StoreRefusal | null;
+}
+
+/// Il PDF non è quello annotato: le pagine di allora, se il file le dice, e
+/// quelle di adesso.
+export interface PdfChange {
+  readonly before: number | null;
+  readonly after: number;
 }
 
 export interface AnnotationStore {
@@ -131,6 +143,8 @@ export interface AnnotationStore {
   canRedo(): boolean;
   count(): number;
   notices(): readonly BackdropNotice[];
+  /// Se il PDF è cambiato da quando è stato annotato; `null` se è lui, o se non si sa.
+  pdfChange(): PdfChange | null;
   backdrop(page: number, size?: readonly [number, number]): string | null;
   text(): string;
   sync(source: string): void;
@@ -213,6 +227,7 @@ export function hit(it: PdfMark, x: number, y: number, tol: number): boolean {
   if (it.k === "line" || it.k === "arrow") {
     return segDist(x, y, it.x ?? 0, it.y ?? 0, it.x2 ?? 0, it.y2 ?? 0) <= tol + (it.s ?? 1) / 2 + 1;
   }
+  if (it.look?.fill && it.k === "rect") return true;
   if (it.k === "rect") {
     const lim = tol + (it.s ?? 1) / 2 + 1;
     const ix = it.x ?? 0;
@@ -229,6 +244,7 @@ export function hit(it: PdfMark, x: number, y: number, tol: number): boolean {
     const ry = (it.h ?? 0) / 2;
     if (rx < 1 || ry < 1) return true;
     const q = Math.hypot((x - (it.x ?? 0) - rx) / rx, (y - (it.y ?? 0) - ry) / ry);
+    if (it.look?.fill && q <= 1) return true;
     return Math.abs(q - 1) * Math.min(rx, ry) <= tol + (it.s ?? 1) / 2 + 1;
   }
   return true;
@@ -309,6 +325,26 @@ function markToElem(mark: PdfMark, at: string | null = null): Elem | null {
     if (samples.length === 0) return null;
     return strokeElem(mark.id, mark.c, strokeBrush(mark), quantizeInk(samples), at, mark.k === "hi" ? "highlighter" : "pen");
   }
+  const shape = shapeOf(mark);
+  if (shape) return mark.look ? { ...shape, attrs: { ...shape.attrs, ...mark.look } } : shape;
+  if (mark.k === "note") {
+    const base = noteElem(mark.id, [mark.x ?? 0, mark.y ?? 0], "#000000", {
+      body: mark.text ?? "",
+      label: "",
+    });
+    return {
+      tag: "text",
+      attrs: {
+        ...base.attrs,
+        "fub:note-color": noteColorToAttr(mark.c),
+      },
+    };
+  }
+  return null;
+}
+
+/// L'elemento di una forma, senza `look`; `null` se `mark` non è una forma.
+function shapeOf(mark: PdfMark): Elem | null {
   if (mark.k === "rect" || mark.k === "ellipse" || mark.k === "cover") {
     const x = mark.x ?? 0;
     const y = mark.y ?? 0;
@@ -334,20 +370,40 @@ function markToElem(mark: PdfMark, at: string | null = null): Elem | null {
       0,
     );
   }
-  if (mark.k === "note") {
-    const base = noteElem(mark.id, [mark.x ?? 0, mark.y ?? 0], "#000000", {
-      body: mark.text ?? "",
-      label: "",
-    });
-    return {
-      tag: "text",
-      attrs: {
-        ...base.attrs,
-        "fub:note-color": noteColorToAttr(mark.c),
-      },
-    };
-  }
   return null;
+}
+
+/// Ciò che di una forma si porta in `look`, e quando il valore si sa disegnare.
+const NUMBER = /^\+?(?:\d+\.?\d*|\.\d+)$/;
+const LOOK: Readonly<Record<string, RegExp>> = {
+  "fill-opacity": NUMBER,
+  "stroke-opacity": NUMBER,
+  opacity: NUMBER,
+  "stroke-dasharray": /^(?:none|[\d.]+(?:[\s,]+[\d.]+)*)$/,
+  "stroke-linecap": /^(?:butt|round|square)$/,
+  "stroke-linejoin": /^(?:miter|round|bevel)$/,
+  rx: NUMBER,
+  ry: NUMBER,
+};
+
+/// L'aspetto di una forma oltre a ciò che dice il suo segno (`own`): `null` se
+/// ha qualcosa che la vista non sa disegnare uguale, e la forma resta nello
+/// sfondo, che la mostra com'è.
+function lookOf(attrs: Record<string, string>, own: readonly string[]): { look?: Record<string, string> } | null {
+  const look: Record<string, string> = {};
+  for (const [name, value] of Object.entries(attrs)) {
+    if (own.includes(name) || name === "id" || name.startsWith("fub:")) continue;
+    if (!LOOK[name]?.test(value.trim())) return null;
+    look[name] = value;
+  }
+  return Object.keys(look).length > 0 ? { look } : {};
+}
+
+/// Il riempimento di una forma col contorno: `null` se non si sa disegnare.
+/// Senza `fill` SVG riempie di nero, o come dice il gruppo: resta allo sfondo.
+function filled(fill: string | undefined, rest: { look?: Record<string, string> } | null): { look?: Record<string, string> } | null {
+  if (rest === null || !isSimpleColor(fill)) return null;
+  return fill === "none" ? rest : { look: { ...rest.look, fill } };
 }
 
 /// I campioni di un `fub:ink`, nei punti della pagina; `null` se non si legge.
@@ -418,7 +474,9 @@ function elemToMark(part: ElementPart): PdfMark | null {
     const geom = (fub.get("geom") ?? "").trim().split(/\s+/).map(Number);
     if (geom.length < 4 || geom.some((v) => !Number.isFinite(v))) return null;
     const s = numAttr(attrs, "stroke-width") ?? 2;
-    return { id, k: "arrow", c: stroke, s, x: geom[0]!, y: geom[1]!, x2: geom[2]!, y2: geom[3]! };
+    const look = lookOf(attrs, ["d", "fill", "stroke", "stroke-width"]);
+    if (look === null) return null;
+    return { id, k: "arrow", c: stroke, s, ...look, x: geom[0]!, y: geom[1]!, x2: geom[2]!, y2: geom[3]! };
   }
 
   if (elem.tag === "rect") {
@@ -431,11 +489,15 @@ function elemToMark(part: ElementPart): PdfMark | null {
     const stroke = attrs.stroke;
     if (fill && fill !== "none" && (!stroke || stroke === "none")) {
       if (!isSimpleColor(fill)) return null;
+      const look = lookOf(attrs, ["x", "y", "width", "height", "fill", "stroke", "stroke-width"]);
+      if (look === null) return null;
       const c = fill.toLowerCase() === "#ffffff" || fill.toLowerCase() === "#fff" ? "carta" : fill;
-      return { id, k: "cover", c, x, y, w, h };
+      return { id, k: "cover", c, ...look, x, y, w, h };
     }
     if (!isSimpleColor(stroke)) return null;
-    return { id, k: "rect", c: stroke, s: numAttr(attrs, "stroke-width") ?? 2, x, y, w, h };
+    const look = filled(fill, lookOf(attrs, ["x", "y", "width", "height", "fill", "stroke", "stroke-width"]));
+    if (look === null) return null;
+    return { id, k: "rect", c: stroke, ...look, s: numAttr(attrs, "stroke-width") ?? 2, x, y, w, h };
   }
 
   if (elem.tag === "ellipse") {
@@ -445,10 +507,13 @@ function elemToMark(part: ElementPart): PdfMark | null {
     const ry = numAttr(attrs, "ry");
     const stroke = attrs.stroke;
     if (cx === null || cy === null || rx === null || ry === null || !isSimpleColor(stroke)) return null;
+    const look = filled(attrs.fill, lookOf(attrs, ["cx", "cy", "rx", "ry", "fill", "stroke", "stroke-width"]));
+    if (look === null) return null;
     return {
       id,
       k: "ellipse",
       c: stroke,
+      ...look,
       s: numAttr(attrs, "stroke-width") ?? 2,
       x: cx - rx,
       y: cy - ry,
@@ -464,7 +529,9 @@ function elemToMark(part: ElementPart): PdfMark | null {
     const y2 = numAttr(attrs, "y2");
     const stroke = attrs.stroke;
     if (x1 === null || y1 === null || x2 === null || y2 === null || !isSimpleColor(stroke)) return null;
-    return { id, k: "line", c: stroke, s: numAttr(attrs, "stroke-width") ?? 2, x: x1, y: y1, x2, y2 };
+    const look = lookOf(attrs, ["x1", "y1", "x2", "y2", "fill", "stroke", "stroke-width"]);
+    if (look === null) return null;
+    return { id, k: "line", c: stroke, ...look, s: numAttr(attrs, "stroke-width") ?? 2, x: x1, y: y1, x2, y2 };
   }
 
   if (elem.tag === "text" && fub.has("note")) {
@@ -599,10 +666,10 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     // sfondo è quello di prima, e il file non si legge un'altra volta.
     if (current && engine && backdropSheet && others.length === before.length && others.every((part, i) => part === before[i])) return;
 
-    const bd = readBackdrop(source, options.fubannId, options.pdfId, liveIds, options.pdfFacts);
+    const bd = readBackdrop(source, options.fubannId, options.pdfId, liveIds);
     if (bd.kind === "ok") {
       backdropSheet = bd.backdrop;
-      currentNotices = bd.notice ? [bd.notice] : [];
+      currentNotices = [];
     } else {
       backdropSheet = null;
       currentNotices = bd.notice ? [bd.notice] : [];
@@ -698,6 +765,9 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
 
   function applyOps(page: number, ops: Op[], addedId?: string): boolean {
     if (!isWritableNow() || !engine || ops.length === 0) return false;
+    const facts = options.pdfFacts?.() ?? null;
+    const anchor = facts && engine.model ? verdict(rootFacts(engine.model), facts).op : null;
+    if (anchor) ops = [...ops, anchor];
     const op: Op = ops.length === 1 ? ops[0]! : { op: "batch", ops };
     const before = engine.text;
     const outcome = engine.apply(op);
@@ -717,10 +787,6 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     const dest = pageDestination(model, index, page, pageSizeOf(page), taken);
     if (!dest) return null;
     const ops: Op[] = [...dest.prelude];
-    if (options.pdfFacts) {
-      const rootOp = verdict(rootFacts(model), options.pdfFacts).op;
-      if (rootOp) ops.push(rootOp);
-    }
     for (const elem of elems) {
       ops.push({ op: "add", parent: dest.parent, pos: { last: true }, elem });
     }
@@ -818,6 +884,15 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
 
     notices(): readonly BackdropNotice[] {
       return currentNotices;
+    },
+
+    pdfChange(): PdfChange | null {
+      const facts = options.pdfFacts?.() ?? null;
+      // Un file che non si legge, o di un altro PDF, non ha uno sfondo.
+      if (!facts || !engine?.model || !backdropSheet) return null;
+      const written = rootFacts(engine.model);
+      if (verdict(written, facts).state !== "changed") return null;
+      return { before: written.pages, after: facts.pages };
     },
 
     backdrop(page: number, size?: readonly [number, number]): string | null {

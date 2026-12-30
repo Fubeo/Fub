@@ -4,7 +4,7 @@
 //! Una riga del rapporto ([`TransferNote`]) porta la frase come chiave con i
 //! suoi argomenti tipizzati (`text`) e, come ripiego, la stessa frase già
 //! scritta in inglese (`message`). Il rapporto arriva alla shell come JSON
-//! nell'esito del job, e il kernel non lo risolve: la finestra d'import la
+//! nell'esito del job, e il kernel non lo risolve: il client la
 //! compone nella lingua di chi guarda con questo catalogo, che il client
 //! riceve generato in `apps/client/src/ui/transfer-notes.generated.json`
 //! (`UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes`).
@@ -16,8 +16,8 @@
 //! le regole di `fub_abi::text`: un nome senza argomento resta a vista.
 //!
 //! Le chiavi cominciano con `transfer.`: il catalogo generato le somma a
-//! quelle dell'importatore Markdown (`markdown.`), e i due prefissi non si
-//! toccano.
+//! quelle degli altri rapporti (`markdown.`, `xlsx.`, `draw.`), e i prefissi
+//! non si toccano.
 
 use std::sync::OnceLock;
 
@@ -295,15 +295,10 @@ pub(crate) fn english(said: &Message) -> String {
 /// La riga del rapporto per una frase: la chiave in `text`, l'inglese in
 /// `message`.
 pub(crate) fn note(level: NoteLevel, said: Message) -> TransferNote {
-    let fallback = english(&said);
-    let note = match level {
-        NoteLevel::Warning => TransferNote::warning(fallback),
-        NoteLevel::Info | NoteLevel::Error => TransferNote {
-            level,
-            ..TransferNote::info(fallback)
-        },
-    };
-    note.said(said)
+    TransferNote {
+        level,
+        ..TransferNote::info(english(&said)).said(said)
+    }
 }
 
 /// Un avviso: [`note`] con [`NoteLevel::Warning`].
@@ -331,7 +326,7 @@ pub(crate) fn failed(error: &PluginError) -> TransferNote {
 /// Un numero come argomento: le quantità del rapporto stanno tutte in un
 /// `i64`, e una che non ci stesse si legge come il massimo.
 pub(crate) fn count(name: &str, value: usize) -> Arg {
-    Arg::int(name, i64::try_from(value).unwrap_or(i64::MAX))
+    TransferNote::count(name, value)
 }
 
 #[cfg(test)]

@@ -56,7 +56,7 @@ import { existingRecentNotes } from "./recent";
 import { onEvent } from "./kernel";
 import { documentPorts } from "./document-shell-ports";
 import { drawingFonts } from "./drawing-fonts";
-import { emit, on, readState, state, vaultVisit, writeState } from "./store";
+import { emit, on, readState, state, vaultArg, vaultVisit, writeState } from "./store";
 import { depositCanvasFiles, resolveCanvasPaths } from "./canvas-intake";
 import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
@@ -150,7 +150,7 @@ import {
   noteBlocks,
   vaultHeadings,
 } from "./document-controller-ports";
-import { headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
+import { closeExportSpaces, headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
 import { endRecentRound, registerCommands, loadLiveCommands, scrollLinks } from "./document-controller-commands";
 import { allowDrawing, synchronize, enqueueDraw, render } from "./document-controller-draw";
 import {
@@ -221,6 +221,7 @@ export {
 export {
   presentExport,
   presentBookExport,
+  closeExportSpaces,
   offeredExports,
   exportWindow,
   chooseExport,
@@ -361,6 +362,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // core che sa impaginare, e impagina fuori dallo schermo le note che un
   // agente chiede col comando `pdf.export_note`.
   let headlessGone = false;
+  lifetime.add(on("vault", closeExportSpaces));
   let stopHeadless: (() => void) | null = null;
   lifetime.add(() => {
     headlessGone = true;
@@ -378,7 +380,11 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       namesNoteType,
       keepLineBreaks: printKeepsLineBreaks,
       title: pageName,
-      invoke: (command, args, mode) => api.invokeCommand(command, args, mode),
+      invoke: (command, args, mode, vault) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
+      stay: () => {
+        const visit = vaultVisit();
+        return { vault: openVaultRoot(), holds: () => vaultVisit() === visit };
+      },
       listen: (handler) => onEvent("custom", (event) => handler(event.topic, event.payload)),
       notify: (message, kind) => {
         notify(message, kind);

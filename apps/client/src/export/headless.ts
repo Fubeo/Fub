@@ -66,6 +66,12 @@ export function parseRequest(payload: unknown): ExportRequest | null {
   return { request, note, target, replace: p["replace"] === true, profileId: text(p["profile_id"]) ?? "", profile: p["profile"] ?? null };
 }
 
+/// Il vault in cui una richiesta è arrivata.
+export interface VaultStay {
+  readonly vault: string | undefined;
+  readonly holds: () => boolean;
+}
+
 /// Chi aiuta l'esportazione fuori dallo schermo: la stessa resa, lo stesso
 /// montaggio e lo stesso salvataggio dello spazio.
 export interface HeadlessDeps {
@@ -81,7 +87,10 @@ export interface HeadlessDeps {
   /// rigorose» spente), letto a ogni richiesta come allo spazio.
   readonly keepLineBreaks?: () => Promise<boolean>;
   readonly title: (doc: string) => string;
-  readonly invoke: (command: string, args: Record<string, unknown>, mode: InvokeMode) => Promise<CommandOutcome>;
+  readonly invoke: (command: string, args: Record<string, unknown>, mode: InvokeMode, vault?: string) => Promise<CommandOutcome>;
+  /// Il vault aperto adesso, e se la finestra è ancora lì. Una richiesta vale
+  /// per il vault da cui arriva: in un altro la stessa via è un'altra nota.
+  readonly stay?: () => VaultStay;
   /// Si iscrive agli eventi `custom` del core; torna lo smontaggio.
   readonly listen: (handler: (topic: string, payload: unknown) => void) => () => void;
   readonly notify: (message: string, kind: "info" | "guasto") => void;
@@ -141,6 +150,7 @@ export function startHeadlessExport(deps: HeadlessDeps): () => void {
       return;
     }
     pending++;
+    const stay = deps.stay?.();
     // Una alla volta: due impaginazioni insieme si contenderebbero la pagina.
     chain = chain.then(async () => {
       try {
@@ -149,7 +159,7 @@ export function startHeadlessExport(deps: HeadlessDeps): () => void {
           deps.notify(t("pdf_export.headless.failed", { doc: deps.title(request.note), reason: errorText(error) }), "guasto");
           return null;
         });
-        if (run && !stopped) await run.exportRequested(request, deps);
+        if (run && !stopped) await run.exportRequested(request, deps, stay);
       } finally {
         pending--;
       }

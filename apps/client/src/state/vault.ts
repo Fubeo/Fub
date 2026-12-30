@@ -109,14 +109,16 @@ export async function duplicateNote(doc: string, folder?: string, vault = openVa
 
 /// Passa una voce del vault al sistema: la mostra nel file manager o, con
 /// `open`, la apre col programma che il sistema sceglie. Un programma non si
-/// apre (aprirlo vorrebbe dire eseguirlo): si mostra, e lo si dice.
-export async function handToSystem(path: string, open: boolean): Promise<void> {
+/// apre (aprirlo vorrebbe dire eseguirlo): si mostra, e lo si dice. `vault` è
+/// quello della voce: chi la offre in un avviso lo dà, perché al clic la
+/// finestra può averne aperto un altro.
+export async function handToSystem(path: string, open: boolean, vault = openVaultRoot()): Promise<void> {
   try {
-    const outcome = await api.revealInSystem(path, open, openVaultRoot());
+    const outcome = await api.revealInSystem(path, open, vault);
     if (outcome.status === "no_opener") notify(t("explorer.system_none"), "guasto");
     if (outcome.status === "executable") {
       notify(t("explorer.system_executable"), "info");
-      await handToSystem(path, false);
+      await handToSystem(path, false, vault);
     }
   } catch (error) {
     notify(t("explorer.system_failed", { reason: errorText(error) }), "guasto");

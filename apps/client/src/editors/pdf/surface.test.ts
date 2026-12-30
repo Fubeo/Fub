@@ -141,6 +141,9 @@ describe("editors/pdf/surface", () => {
     expect(holder.dataset.segni).toBe("nascosti");
     toggle();
     expect(holder.dataset.segni).toBeUndefined();
+    toggle();
+    surface.setMode("edit");
+    expect(holder.dataset.segni).toBeUndefined();
     surface.destroy();
   });
 
@@ -289,10 +292,10 @@ describe("editors/pdf/surface", () => {
   });
 
   /// Un PDF di `pages` pagine con le annotazioni `source`, che si può rompere.
-  function breakable(source: string) {
+  function breakable(source: string, annotationHost?: DocumentSessionCollection) {
     const parent = document.createElement("div");
     document.body.append(parent);
-    const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
+    let bytes = new Uint8Array([37, 80, 68, 70]).buffer;
     const now = { read: true, engine: true, pages: 3 };
     const destroyed = vi.fn();
     let changed = (): void => {};
@@ -314,6 +317,7 @@ describe("editors/pdf/surface", () => {
           },
           assetUrl: (h) => h,
           pdfLoader: loader,
+          annotationHost,
           annotations: {
             available: () => true,
             read: async () => source,
@@ -324,7 +328,11 @@ describe("editors/pdf/surface", () => {
           },
         },
       );
-    return { parent, now, destroyed, loader, mount, change: () => changed() };
+    const rewrite = (): void => {
+      bytes = new Uint8Array([37, 80, 68, 70, 45]).buffer;
+      changed();
+    };
+    return { parent, now, destroyed, loader, mount, rewrite, change: () => changed() };
   }
 
   it("dopo «Riprova» il PDF mostra le sue annotazioni, nella modalità scelta, e ascolta una vista sola", async () => {
@@ -396,5 +404,34 @@ describe("editors/pdf/surface", () => {
     expect(pdf.destroyed).toHaveBeenCalledOnce();
     surface.destroy();
     expect(pdf.destroyed).toHaveBeenCalledTimes(2);
+  });
+
+  it("i segni si legano alla versione del PDF, e un PDF cambiato si dice una volta sola", async () => {
+    const text = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="rotto2.pdf"></svg>';
+    const api = fakeApi();
+    api.readDocument = vi.fn(async () => ({ text, revision: "1", format_id: "fubann", source_kind: "text" as const, text_kind: "source" as const }));
+    const pdf = breakable(text, new DocumentSessionCollection(api, () => "casa"));
+    const notices = vi.spyOn(notify, "notify");
+    const opened = sessions.length;
+    const surface = pdf.mount();
+    try {
+      await vi.waitFor(() => expect(surface.pages.total()).toBe(3));
+      const { store } = sessions[opened]!;
+      expect(store.writable()).toBe(true);
+      store.add(1, { k: "cover", c: "carta", x: 10, y: 10, w: 40, h: 30 });
+      expect(store.text()).toMatch(/fub:digest="sha256:[0-9a-f]{64}"/);
+      expect(store.text()).toContain('fub:pages="3"');
+      expect(notices).not.toHaveBeenCalled();
+
+      pdf.now.pages = 5;
+      pdf.rewrite();
+      const said = `${t("pdf.changed")} ${t("pdf.changed.pages", { before: 3, after: 5 })}`;
+      await vi.waitFor(() => expect(notices).toHaveBeenCalledExactlyOnceWith(said, "info", undefined));
+      store.add(1, { k: "rect", c: "#111111", s: 2, x: 10, y: 60, w: 40, h: 30 });
+      expect(notices).toHaveBeenCalledOnce();
+    } finally {
+      notices.mockRestore();
+      surface.destroy();
+    }
   });
 });

@@ -271,4 +271,72 @@ describe("editors/pdf/annotations", () => {
     expect(store.undo()).toBe(true);
     expect(store.count()).toBe(0);
   });
+
+  describe("la versione del PDF", () => {
+    const facts = (byte: string, pages: number) => ({ digest: "sha256:" + byte.repeat(64), pages });
+    const open = (source: string, now: { facts: ReturnType<typeof facts> | null }) =>
+      createAnnotationStore({ source, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842], pdfFacts: () => now.facts });
+    const COVER = { k: "cover", c: "carta", x: 10, y: 10, w: 50, h: 20 } as const;
+
+    it("il primo gesto la scrive nel file, nello stesso passo d'annulla", () => {
+      const store = open(EMPTY_FUBANN, { facts: facts("a", 3) });
+      store.add(1, COVER);
+      expect(store.text()).toContain(`fub:digest="sha256:${"a".repeat(64)}"`);
+      expect(store.text()).toContain('fub:pages="3"');
+      expect(store.pdfChange()).toBeNull();
+      expect(store.undo()).toBe(true);
+      expect(store.text()).toBe(EMPTY_FUBANN);
+    });
+
+    it("saputa dopo il primo segno, la scrive il gesto dopo, anche se sposta soltanto", () => {
+      const now: { facts: ReturnType<typeof facts> | null } = { facts: null };
+      const store = open(EMPTY_FUBANN, now);
+      const mark = store.add(1, COVER)!;
+      expect(store.text()).not.toContain("fub:digest");
+      now.facts = facts("a", 3);
+      expect(store.set(1, [{ id: mark.id, patch: { x: 20 } }])).toBe(true);
+      expect(store.text()).toContain("fub:digest");
+    });
+
+    it("un PDF cambiato si dice con le pagine, e un gesto non lo conferma da sé", () => {
+      const now = { facts: facts("a", 3) };
+      const store = open(EMPTY_FUBANN, now);
+      store.add(1, COVER);
+      now.facts = facts("b", 5);
+      expect(store.pdfChange()).toEqual({ before: 3, after: 5 });
+      store.add(1, { ...COVER, y: 60 });
+      expect(store.text()).toContain("a".repeat(64));
+      expect(store.pdfChange()).toEqual({ before: 3, after: 5 });
+    });
+  });
+
+  describe("le forme della lavagna", () => {
+    const withShape = (shape: string) =>
+      createAnnotationStore({
+        source: EMPTY_FUBANN.replace("</svg>", `  <g id="p0001" fub:page="1" fub:page-size="595 842">\n    ${shape}\n  </g>\n</svg>`),
+        fubannId: "Bando.pdf.fubann",
+        pdfId: "Bando.pdf",
+        pageSize: () => [595, 842],
+      });
+
+    it.each([
+      ['<rect id="s1" x="10" y="10" width="40" height="20" fill="#ffe066" fill-opacity="0.4" stroke="#cc2222" stroke-width="2"/>', { fill: "#ffe066", "fill-opacity": "0.4" }],
+      ['<ellipse id="s1" cx="30" cy="20" rx="20" ry="10" fill="#ffe066" stroke="#cc2222" stroke-width="2"/>', { fill: "#ffe066" }],
+      ['<line id="s1" x1="10" y1="10" x2="50" y2="20" stroke="#cc2222" stroke-width="2" stroke-opacity="0.5" stroke-dasharray="6 4"/>', { "stroke-opacity": "0.5", "stroke-dasharray": "6 4" }],
+      ['<rect id="s1" x="10" y="10" width="40" height="20" fill="#ffe066" fill-opacity="0.4"/>', { "fill-opacity": "0.4" }],
+    ])("tengono riempimento, opacità e tratteggio: %s", (shape, look) => {
+      const store = withShape(shape);
+      const [mark] = store.items(1);
+      expect(mark!.look).toEqual(look);
+      expect(store.set(1, [{ id: "s1", patch: { x: 12 } }])).toBe(true);
+      for (const [name, value] of Object.entries(look)) expect(store.text()).toContain(`${name}="${value}"`);
+      expect(store.items(1)[0]!.look).toEqual(look);
+    });
+
+    it.each(['transform="rotate(5)"', 'style="opacity:.2"', 'filter="url(#f)"'])("con %s restano nello sfondo", (extra) => {
+      const store = withShape(`<rect id="s1" x="10" y="10" width="40" height="20" fill="none" stroke="#cc2222" ${extra}/>`);
+      expect(store.items(1)).toEqual([]);
+      expect(store.backdrop(1)).toContain('id="s1"');
+    });
+  });
 });
