@@ -566,12 +566,13 @@ export function lookOps(model: DocumentModel, units: readonly Unit[], change: Lo
 
 /// Le operazioni che danno a `units` riempimento e contorno insieme, in un piano
 /// solo: un elemento senza id ne riceve uno, una volta (il contagocce con una
-/// scelta, `svzDrop`). Come [`lookOps`] con `{ fill }` e poi `{ stroke }`.
-export function paintBothOps(model: DocumentModel, units: readonly Unit[], fill: string, stroke: string, measure: Measure, ids: NewIds): Restyled {
+/// scelta, `svzDrop`). Come [`lookOps`] con `{ fill }` e poi `{ stroke }`; `box` è il
+/// riquadro di chi li usava, per una sfumatura nelle sue coordinate.
+export function paintBothOps(model: DocumentModel, units: readonly Unit[], { fill, stroke, box }: { readonly fill: string; readonly stroke: string; readonly box: Bounds | null }, measure: Measure, ids: NewIds): Restyled {
   const changes = new Changes(new Plan(model, ids), model, measure);
   const parts = partsOf(model, units);
-  for (const part of parts.fills) changes.paint(part, "fill", fill, null);
-  for (const part of parts.strokes) changes.paint(part, INKED.has(part.role) ? "fill" : "stroke", stroke, null);
+  for (const part of parts.fills) changes.paint(part, "fill", fill, box);
+  for (const part of parts.strokes) changes.paint(part, INKED.has(part.role) ? "fill" : "stroke", stroke, box);
   return changes.finish(units);
 }
 

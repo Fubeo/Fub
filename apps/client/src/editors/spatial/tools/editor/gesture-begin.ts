@@ -181,7 +181,7 @@ export function installGestureBegin(ctx: EditorContext): void {
             // spessore no (il contagocce con una scelta ne copia i colori).
             // Un piano solo per i due colori: due `lookOps` darebbero due id allo stesso
             // elemento senza id, e il passo verrebbe rifiutato.
-            const { ops } = paintBothOps(model, units, picked.fill, picked.stroke, ctx.measureText, ids);
+            const { ops } = paintBothOps(model, units, picked.paint, ctx.measureText, ids);
             if (ops.length > 0) ctx.commit("draw.tool.eyedropper", asGesture(ops));
           },
           applyToDrawingStyle: ({ color, fillMode, strokeWidth }) => {
