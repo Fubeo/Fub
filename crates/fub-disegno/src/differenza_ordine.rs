@@ -663,12 +663,7 @@ impl Lavoro<'_> {
             // Come in VectorCraft, solo se il `<symbol>` sotto la sua
             // transform disegna come il motore: se no, la sua copia dell'arte.
             if let NodeKind::SymbolInstance { symbol, xf } = &nodo.kind {
-                let scala = self
-                    .simboli
-                    .scale
-                    .get(symbol)
-                    .copied()
-                    .unwrap_or(Affine::IDENTITY);
+                let scala = self.simboli.scala(symbol);
                 let rid = self
                     .simboli
                     .ids
@@ -771,7 +766,7 @@ impl Lavoro<'_> {
                     });
                     json!({ "raw": "" })
                 } else {
-                    let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo));
+                    let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo, self.copia.radice));
                     self.con_la_ricetta(stampo, nodo, genitore, locale, &id, &pezzi)?
                 }
             } else {
@@ -817,7 +812,7 @@ impl Lavoro<'_> {
         }
         for r in rimandati {
             let nodo = self.coi_capi_delle_copie(r.nodo, &r.pezzi, &copie);
-            let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo));
+            let stampo = stampo.get_or_insert_with(|| Stampo::di(dopo, self.copia.radice));
             let corpo =
                 self.con_la_ricetta(stampo, &nodo, r.genitore, r.locale, &r.id, &r.pezzi)?;
             self.add[r.posto]["raw"] = corpo["raw"].clone();
@@ -848,7 +843,7 @@ impl Lavoro<'_> {
         // basta, e la ricetta di prima cade. Un tracciato che non disegna
         // niente la tiene: l'import non lo porterebbe.
         if ricetta::esito_albero(nodo) > Esito::Corpo || ricetta::non_disegna(nodo) {
-            let byte = ricetta::codifica(nodo, locale).map_err(no)?;
+            let byte = ricetta::codifica(nodo, locale, &self.simboli).map_err(no)?;
             self.ricette.nuove.push(vectorcraft_svg::recipe_element(
                 id,
                 &ricetta::impronta(&raw),

@@ -126,11 +126,16 @@ impl Lavoro<'_> {
             return;
         };
         let mut conta = 0;
-        let di_nuovo =
-            Stampo::di(&self.copia.documento).corpo(n, locale, "corpo", &segni, &mut |specie| {
+        let di_nuovo = Stampo::di(&self.copia.documento, self.copia.radice).corpo(
+            n,
+            locale,
+            "corpo",
+            &segni,
+            &mut |specie| {
                 conta += 1;
                 Ok(format!("{}{conta:08}", specie.prefisso()))
-            });
+            },
+        );
         let di_nuovo = match di_nuovo {
             Ok(Some(raw)) => tratti(&raw),
             _ => None,

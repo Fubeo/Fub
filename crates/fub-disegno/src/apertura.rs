@@ -179,6 +179,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         testo,
         &scena.items,
         &mut elementi,
+        base,
         &mut documento,
         &mut perdite,
     );

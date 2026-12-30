@@ -167,12 +167,7 @@ impl Lavoro<'_> {
         };
         // Sotto una transform dove il `<symbol>` non disegna come il motore
         // si riscrive intero, con la sua copia dell'arte.
-        let scala = self
-            .simboli
-            .scale
-            .get(sa)
-            .copied()
-            .unwrap_or(Affine::IDENTITY);
+        let scala = self.simboli.scala(sa);
         if !self.simboli.si_riusa(sa, *xa) {
             self.riscritti.insert(a.id);
             return Ok(Some(()));
@@ -194,7 +189,7 @@ impl Lavoro<'_> {
         // La `transform` del `use` porta il contenuto scritto dove il motore
         // disegna l'arte: l'`xf` nello spazio del genitore, meno la misura
         // con cui il file tiene un'arte ridefinita.
-        let cambiata = scala != Affine::IDENTITY
+        let cambiata = scala != self.simboli.scala_del_file
             || (xa.as_coeffs().iter().zip(xb.as_coeffs())).any(|(p, q)| (p - q).abs() > 1e-9);
         if cambiata {
             let g = e

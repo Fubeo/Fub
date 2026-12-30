@@ -80,6 +80,30 @@ impl RootUnits {
         };
         Self { dpi, k, unit }
     }
+
+    /// Points per user unit inside the `viewBox` of `root`, shown at `size` (see
+    /// [`Importer::symbol_scale`](super::Importer)); 1 when the axes differ. `base` is what the
+    /// importer gives the art: its own (single precision) scale is used when it is that one, not
+    /// when a group around all the art scales it too.
+    pub(super) fn symbol_scale(&self, root: XNode, size: usvg::Size, base: Affine) -> f64 {
+        let view_box = root.attribute("viewBox").and_then(|v| svgtypes::ViewBox::from_str(v).ok());
+        let par = root.attribute("preserveAspectRatio").and_then(|v| svgtypes::AspectRatio::from_str(v).ok()).unwrap_or_default();
+        let same = |a: f64, b: f64| (a - b).abs() <= 1e-5 * a.abs().max(b.abs());
+        let fit = view_box.map_or(1.0, |v| {
+            let (x, y) = (size.width() as f64 / v.w, size.height() as f64 / v.h);
+            match par.align {
+                svgtypes::Align::None if !same(x, y) => f64::NAN,
+                _ if par.slice => x.max(y),
+                _ => x.min(y),
+            }
+        });
+        let k = self.k * fit;
+        if !k.is_finite() || k <= 0.0 {
+            return 1.0;
+        }
+        let [a, b, c, d, _, _] = base.as_coeffs();
+        if b == 0.0 && c == 0.0 && a == d && same(a, k) { a } else { k }
+    }
 }
 
 /// `'id' (feA, feB)` for each filter: its id and the primitives it uses, for warnings.
