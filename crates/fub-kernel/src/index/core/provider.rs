@@ -248,6 +248,7 @@ impl IndexProvider for CoreIndex {
                         graph: &self.graph,
                         entries: &self.entries,
                         names: &self.names,
+                        attachment_folder: self.attachment_folder(),
                     },
                     &self.registry.all_extensions(),
                     &self.date_formats(),
