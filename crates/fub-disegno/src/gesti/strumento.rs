@@ -40,15 +40,16 @@ use vectorcraft_geom::{Affine, BezPath, PathEl, Point};
 
 use super::testo::{sul_tracciato, TEXT_FAMILY, TEXT_FONT, TEXT_SIZE};
 use super::{
-    esito_vuoto, evento, forme, misure, scelti, selezione_di_fub, Banco, Contesto, InCorso,
+    esito_vuoto, evento, forme, misure, regole, scelti, selezione_di_fub, Banco, Contesto, InCorso,
 };
 use crate::apertura::Copia;
 use crate::differenza::{self, numero};
 use crate::mappa::Posti;
 
-/// Lo strumento `id` c'è nel catalogo del motore.
+/// Lo strumento `id` c'è nel catalogo del motore. Senza il Disegno completo
+/// nessuno: restano gli strumenti di Fub.
 pub(crate) fn conosciuto(id: &str) -> bool {
-    vectorcraft_engine::tools::tool_info(id).is_some()
+    cfg!(feature = "completo") && vectorcraft_engine::tools::tool_info(id).is_some()
 }
 
 /// Ciò che il ponte ricorda del gesto in corso, fra una richiesta e l'altra.
@@ -162,9 +163,7 @@ pub(crate) fn gesto(
             let e = sulla_griglia(*e, &cx);
             (copia.radice * Point::new(e.x, e.y), e.alt && !e.shift)
         });
-    if let Some(motivo) =
-        crate::famiglie::rifiuto_dello_strumento(id, copia, &gesto.selection, clic)
-    {
+    if let Some(motivo) = regole::rifiuto_dello_strumento(id, copia, &gesto.selection, clic) {
         return rifiuta(banco, esito, motivo);
     }
     if ricomincia {
@@ -301,11 +300,8 @@ pub(crate) fn gesto(
     // Uno strumento dei tracciati (forbici, coltello, gomma, penna…), o un altro che ne
     // sposta i punti come Rimodella e i pennelli che deformano, non cambia un tratto della
     // penna di Fub: `unmapped`, e niente cambia.
-    let dei_tracciati = id == "reshape"
-        || crate::famiglie::STRUMENTI_LIQUEFA.contains(&id)
-        || crate::famiglie::riga(crate::famiglie::Fonte::Strumento, id).and_then(|r| r.famiglia)
-            == Some(crate::famiglie::Famiglia::Tracciati);
-    if dei_tracciati && crate::famiglie::inchiostro_toccato(copia, &dopo) {
+    let dei_tracciati = regole::dei_tracciati(id);
+    if dei_tracciati && regole::inchiostro_toccato(copia, &dopo) {
         let _ = vectorcraft_engine::guard::catch_panic(|| banco.sessione.cancel_interaction());
         return rifiuta(banco, esito, DrawingRefusal::Unmapped);
     }
