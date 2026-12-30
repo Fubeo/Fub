@@ -402,6 +402,43 @@ describe("il modulo proprio di un comando", () => {
     expect(fake.invokeCommand).not.toHaveBeenCalled();
   });
 
+  it("un comando che crea e apre chiede prima alla scheda che si vede: rifiutato, non c'è né modulo né file", async () => {
+    let gives = false;
+    const leavesForNew = vi.fn(async () => gives);
+    Object.assign(host, { leavesForNew });
+    const opened: Record<string, string>[] = [];
+    registerCommandForm("drawing.create", (prefill) => opened.push({ ...prefill }));
+    const daily: CommandSpec = { ...command("note.daily", "Nota del giorno"), scope: { writes: true, reach: "document", reversible: true } };
+    const entry = (spec: CommandSpec): CommandEntry => ({ ...creation(), id: spec.id, title: spec.title, spec });
+    try {
+      startCommand(creation(), host);
+      startCommand(entry(daily), host);
+      await vi.runAllTimersAsync();
+      expect(leavesForNew).toHaveBeenCalledTimes(2);
+      expect(opened).toEqual([]);
+      expect(fake.invokeCommand).not.toHaveBeenCalled();
+      expect(document.getElementById("command-palette")).toBeNull();
+
+      const { input } = await openPalette([daily]);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await vi.runAllTimersAsync();
+      expect(fake.invokeCommand).not.toHaveBeenCalled();
+      expect(document.getElementById("command-palette")).toBeNull();
+
+      startCommand(entry(command("cmd.alpha", "Alpha")), host);
+      await vi.runAllTimersAsync();
+      expect(leavesForNew).toHaveBeenCalledTimes(3);
+      expect(fake.invokeCommand).toHaveBeenCalledTimes(1);
+
+      gives = true;
+      startCommand(creation(), host);
+      await vi.runAllTimersAsync();
+      expect(opened).toEqual([{}]);
+    } finally {
+      Reflect.deleteProperty(host, "leavesForNew");
+    }
+  });
+
   it("se la palette era aperta, la chiude e apre il modulo una volta sola", async () => {
     await openPalette([drawingCreateSpec()]);
     expect(document.getElementById("command-palette")).not.toBeNull();

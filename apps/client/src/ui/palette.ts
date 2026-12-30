@@ -30,6 +30,7 @@ import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
 import { allCommands, hasCommandForm, listedCommands, loadKeyOverrides, openCommandForm, paletteCommands, readBinding, type CommandEntry } from "./commands";
+import { whenRoomFor, type RoomForNew } from "./creates-and-opens";
 import { confirmLabel, needsPlan, planApplies, planList } from "./palette-plan";
 export { confirmLabel, needsPlan, planApplies, planLines, planList } from "./palette-plan";
 import { enterSurface, exitSurface } from "./motion";
@@ -52,7 +53,7 @@ import { proseNodes } from "./prose";
 /// Ciò che la palette chiede alla shell: executere gli intenti, dire qualcosa
 /// all'utente, e mettere in salvo i buffer prima di un comando che scrive. Il
 /// resto (invocare, disegnare, chiedere) è suo.
-export interface PaletteHost {
+export interface PaletteHost extends RoomForNew {
   /// `vault` è quello in cui il comando è partito.
   onEffect(effect: CommandEffect, vault?: string): Promise<void> | void;
   /// Dopo l'effetto: l'esito intero e il comando che l'ha dato, per chi deve
@@ -806,8 +807,9 @@ export function startCommand(entry: CommandEntry, host: PaletteHost, prefill: Re
     runShellCommand(entry, host);
     return;
   }
-  if (openOwnForm(entry, prefill)) return;
-  start(entry, openOverlay(), host, prefill);
+  whenRoomFor(entry.id, host, () => {
+    if (!openOwnForm(entry, prefill)) start(entry, openOverlay(), host, prefill);
+  });
 }
 
 /// Il comando ha un modulo proprio? Allora la palette si chiude, se era
@@ -1066,13 +1068,13 @@ function start(entry: CommandEntry, box: HTMLElement, host: PaletteHost, prefill
     runShellCommand(entry, host);
     return;
   }
-  if (openOwnForm(entry, prefill)) return;
   const spec = entry.spec!;
-  if (spec.params.length === 0) {
-    void execute(spec, {}, box, host);
-    return;
-  }
-  renderForm(spec, box, host, prefill);
+  whenRoomFor(spec.id, host, () => {
+    // Chiusa mentre la scheda registrava il suo testo: non si fa più niente.
+    if (!box.isConnected || openOwnForm(entry, prefill)) return;
+    if (spec.params.length === 0) void execute(spec, {}, box, host);
+    else renderForm(spec, box, host, prefill);
+  }, closeCommandPalette);
 }
 
 function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, prefill: Readonly<Record<string, string>> = {}) {

@@ -20,6 +20,7 @@ import { settingTouches } from "./state/setting-change";
 import { mountLocale } from "./state/locale";
 import { emit, on, openVaultRoot, setVaultName, state, vaultArg, vaultVisit } from "./state/store";
 import { loadLayout, layout as paneLayout } from "./state/layout";
+import { leavesFor } from "./state/leave-pane";
 import { canSplit } from "./state/layout-limits";
 import { loadCommandSpecs } from "./state/vault";
 import { $ } from "./ui/dom";
@@ -1221,8 +1222,9 @@ async function init(): Promise<Teardown> {
   // che arriva coi lettori dei due programmi la prima volta che serve.
   pageWindowLifetime.add(
     registerDrawingImport((from) => {
-      void import("./editors/spatial/import/dialog")
-        .then((module) => module.openImport(from, creationHost))
+      // Crea e apre anche lei, senza un comando: chiede prima della finestra.
+      void Promise.all([leavesFor(null), import("./editors/spatial/import/dialog")])
+        .then(([may, module]) => may && module.openImport(from, creationHost))
         .catch((error: unknown) => {
           notify(t("commands.failed", { command: t("commands.draw.import"), reason: errorText(error) }), "guasto");
         });
@@ -1391,6 +1393,7 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
   // Senza passare dal suo modulo: giorno, cartella e modello sono facoltativi,
   // e all'avvio nessuno li ha chiesti.
   const vault = openVaultRoot();
+  if (!await leavesFor(null) || !here() || openingsSoFar() !== decided) return;
   const outcome = await api.invokeCommand(entry.id, {}, "apply", ...vaultArg(vault));
   if (!here()) return;
   await deliverOutcome(outcome, {

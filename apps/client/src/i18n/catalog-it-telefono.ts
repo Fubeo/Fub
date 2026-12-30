@@ -878,7 +878,7 @@ export const IT_TELEFONO = {
 // Un rifiuto che si ripete dice come uscirne.
 "document.held_exit": "{reason}. Per lasciare il testo di prima premi Esc nel campo",
 // Una scheda che non si chiude, e un riquadro che un clic fuori non chiude.
-"document.kept_tab": "La scheda resta aperta: {reason}.",
+"document.kept_tab": "La scheda resta com'è: {reason}.",
 "document.kept_open": "{doc}: {reason}.",
 // Un campo che si scrive con un gesto: chiudere non lo fa al posto di chi scrive.
 "document.held_unsent": "il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo",

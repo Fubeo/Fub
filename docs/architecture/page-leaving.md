@@ -347,7 +347,9 @@ Chi apre sa com'è andata: `openDocument` e le altre aperture rendono `false` se
 campo ha tenuto la scheda, e chi poi farebbe altro (il cursore nella nota, un
 punto da mostrare, la ricerca da chiudere) si ferma. Chi crea una nota per aprirla
 chiede **prima** di crearla (`leavesFor`), o resterebbe un file che nessuno ha
-voluto.
+voluto. I comandi del kernel che creano e aprono (disegno, lavagna, base, nota
+del giorno o da un modello) sono elencati per nome in `ui/creates-and-opens.ts`:
+la palette chiede prima di mostrarne il modulo.
 
 Il riquadro è quello del gesto, letto prima di aspettare: se intanto si passa a un
 altro, il cambio avviene dov'era stato chiesto e il fuoco resta dove si è andati.
