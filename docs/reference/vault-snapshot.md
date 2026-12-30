@@ -38,6 +38,26 @@ classi proprie. Il preflight rifiuta versioni future, path assoluti o con
 traversal, duplicati, symlink, file speciali, entry mancanti e mismatch di
 dimensione o digest.
 
+Un nome che solo Windows non accetta (`Perché?.md`, `CON`, uno spazio in fondo)
+entra nello snapshot sugli altri sistemi. Su Windows uno snapshot che ne
+contiene uno viene rifiutato alla lettura, con il nome del file, prima di
+toccare il vault.
+
+Accanto al manifest, in `manifest.json`, due campi facoltativi portano ciò che
+le entry non dicono:
+
+- `folders`: le cartelle in cui non c'era niente da portare, come una cartella
+  vuota;
+- `modified`: la data di ultima modifica di ogni file, in secondi e nanosecondi
+  dal 1970.
+
+Stanno fuori dal digest, che resta quello del contenuto: uno snapshot scritto
+prima che esistessero si legge ancora, e una versione di Fub che non li conosce
+li ignora. Una cartella con un path non valido o una data senza il suo file
+fermano il preflight. Un disco che rifiuta una data non ferma il ripristino: il
+file prende la data del momento e il registro lo dice. La data di creazione dei
+file e le date delle cartelle non si conservano.
+
 ## Applicazione e recovery
 
 La base revision è il digest deterministico del manifest autorevole live.

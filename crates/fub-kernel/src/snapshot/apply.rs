@@ -9,7 +9,7 @@ use fub_abi::edit::Revision;
 use super::disk::{
     acquire_lock, canonical_apply_root, create_private_directory, create_private_directory_all,
     io_error, persist_record, recovery_root, sync_parent, sync_tree, transaction_id,
-    write_regular_file,
+    write_dated_file,
 };
 use super::recovery::{
     abort_precommit, finalize_record, has_records, recover_locked, RecoveryPhase, RecoveryRecord,
@@ -125,12 +125,17 @@ impl SnapshotApplier {
                     abort_precommit(&paths, io_error("create staged parent", parent, source))
                 })?;
             }
-            write_regular_file(
+            write_dated_file(
                 &destination,
                 snapshot.files.get(&entry.path).expect("validated payload"),
+                snapshot.extras.modified_at(&entry.path),
             )
             .map_err(|error| abort_precommit(&paths, error))?;
         }
+        snapshot
+            .extras
+            .create_folders(&paths.staging)
+            .map_err(|error| abort_precommit(&paths, error))?;
         sync_tree(&paths.staging).map_err(|error| abort_precommit(&paths, error))?;
 
         // Ultima rilettura immediatamente prima del commit: il lock esclude gli
