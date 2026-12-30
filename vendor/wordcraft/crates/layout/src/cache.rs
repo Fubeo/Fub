@@ -47,9 +47,9 @@ pub(crate) struct StylesEnv {
 /// Memoised paragraph layouts.
 #[derive(Default)]
 pub struct LayoutCache {
-    pub(crate) paras: HashMap<Key, Arc<ParaLayout>>,
+    pub(crate) paras: HashMap<Key, Arc<ParaLayout>, KeyHash>,
     /// Narrowest and widest content of paragraphs measured for table autofit ([`Ctx::para_measured`]).
-    pub(crate) measures: HashMap<Key, (f32, f32)>,
+    pub(crate) measures: HashMap<Key, (f32, f32), KeyHash>,
     /// Outlines of pictures' opaque pixels (Tight and Through wrapping), by media key, the
     /// media's bytes (address and length) and crop. Kept from one layout to the next, so each
     /// entry holds a weak reference to its bytes: their allocation isn't freed while the entry is
@@ -57,7 +57,7 @@ pub struct LayoutCache {
     pub(crate) outlines: Outlines,
     pub(crate) env: u64,
     pub(crate) styles_env: Option<StylesEnv>,
-    pub(crate) used: HashSet<Key>,
+    pub(crate) used: HashSet<Key, KeyHash>,
     /// The STYLEREF style index of the last pass and what it was built from: the body blocks
     /// (shared, so an edited block is a different pointer) and `env` (styles and numbering). Kept
     /// while both are unchanged, so headers using STYLEREF don't rebuild it on every pass.
@@ -100,6 +100,46 @@ impl LayoutCache {
         let ix = Arc::new(styleref::StyleIndex::build(doc));
         self.styleref = Some((doc.body.to_vec(), self.env, ix.clone()));
         ix
+    }
+}
+
+/// How the maps of paragraph layouts hash their keys: each pass looks every paragraph up, and the
+/// standard hash, made to withstand chosen keys, was a good part of a long document's pass. The
+/// revision in a [`Key`] is counted by the program, so a document can't choose keys that collide.
+pub(crate) type KeyHash = std::hash::BuildHasherDefault<KeyHasher>;
+
+/// Mixes in each word with a multiplication, then folds its high bits onto the low ones, as the
+/// maps look at both ends (64-bit steps only: 128-bit ones are slow in WebAssembly).
+#[derive(Default)]
+pub(crate) struct KeyHasher(u64);
+
+impl KeyHasher {
+    fn mix(&mut self, word: u64) {
+        let mixed = (self.0 ^ word).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        self.0 = mixed ^ (mixed >> 32);
+    }
+}
+
+impl std::hash::Hasher for KeyHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            self.mix(chunk.iter().rev().fold(0, |word, b| (word << 8) | u64::from(*b)));
+        }
+    }
+    fn write_u8(&mut self, n: u8) {
+        self.mix(n.into());
+    }
+    fn write_u32(&mut self, n: u32) {
+        self.mix(n.into());
+    }
+    fn write_u64(&mut self, n: u64) {
+        self.mix(n);
+    }
+    fn write_usize(&mut self, n: usize) {
+        self.mix(n as u64);
     }
 }
 

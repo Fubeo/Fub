@@ -95,6 +95,10 @@ sha256 = "sha256:4d95386917cd5c823b7562baca8503c9ec9fe86420da82d4a303dc1ab17be47
 path = "patches/0022-cursore-fuori-dalla-parola-scritta.patch"
 sha256 = "sha256:a1cc0a5d8e48207f6b30444fe5deea8eb0b5bcdf0ca03499508618b249511747"
 
+[[patch]]
+path = "patches/0023-passata-dei-documenti-lunghi.patch"
+sha256 = "sha256:83f054de79ab8b9fda99145d5f7cb819e6e98ddcaee6bffd74258378fe36e56e"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -1843,7 +1847,7 @@ result = "sha256:3f6ffae6f569e7baec4dd221e5a82e636c4133a9346e87b01c1abf86bd08169
 [[file]]
 path = "crates/layout/src/cache.rs"
 upstream = "sha256:5225d19c8fae9c65bb3aacd9b1fdb58be6dcb9f2b82d13a8e84ffc1e22ad9512"
-result = "sha256:fe00de305a2f8dc2476357ed60a9d6e88de2df9265fe818ba3c652f8b8398bb2"
+result = "sha256:c5f15e09811ca7dcea6f59e6c494bb8382ae3db90401b96674702d752c434e62"
 
 [[file]]
 path = "crates/layout/src/clock.rs"
@@ -1905,7 +1909,7 @@ upstream = "sha256:7e8b2316f07ffcceb310864c9cf39d7afbd8370074e3ce5c7564792f65664
 [[file]]
 path = "crates/layout/src/floats.rs"
 upstream = "sha256:ad69dd10a19a0f73992d11f43817a689b30a09d0473d97c6018e3cc1a9593bef"
-result = "sha256:00adbfc411e5d0110a88d364e9c40cb4269abb15da05d1103890cb1e0cadd5f3"
+result = "sha256:300cff2cd3538e4171f6429b2964cefbed8d6f14c3edaaf77f7c7463b2c7c27f"
 
 [[file]]
 path = "crates/layout/src/flow.rs"
@@ -2028,7 +2032,7 @@ upstream = "sha256:2f24a68e9cde385dc904d70326d5362908aab9da253b1787f64f4b736f21c
 [[file]]
 path = "crates/layout/src/pass.rs"
 upstream = "sha256:877f833dfb72207232fa530e22224572d2d021313fad8aeff3c4dc6d1d3c3d42"
-result = "sha256:0d4c023303c6fae84ff35e17ca2f816dceb4b080d958b81e138c90cc8ee235a5"
+result = "sha256:64e36b2661a3b61a84a4f3cb4ccfd7b8f0426ff2527f12aa905e4b9e01f6ae99"
 
 [[file]]
 path = "crates/layout/src/placed.rs"
@@ -2037,7 +2041,7 @@ upstream = "sha256:fa286c7dd36f303472ddee3a9f9f5a204db869994c1d279fdd12f9f2ec17a
 [[file]]
 path = "crates/layout/src/resolved.rs"
 upstream = "none"
-result = "sha256:68dac12398b350976499bfb8938e665cae3120b6e49aa291383a7e4d764c26dd"
+result = "sha256:4572c8a65db1e8a23bc3412e62d23ebaa94d5962c3488b4ccc159bacd909223d"
 
 [[file]]
 path = "crates/layout/src/strict.rs"
@@ -2158,7 +2162,7 @@ upstream = "sha256:d53ca6601fdeb905f8758079475078768eb1a6520faf10b23a5d1c98c10a8
 [[file]]
 path = "crates/layout/src/tests/resolved.rs"
 upstream = "none"
-result = "sha256:2b967aab7ec96c8282cb609bcad4507b37f0a94727aebaf4116de8cdbab208af"
+result = "sha256:6b5dbd250b1048a353545fb299fb25ab7c062208908ad6a5bacc55a08ba3ff58"
 
 [[file]]
 path = "crates/layout/src/tests/shape_alpha.rs"
