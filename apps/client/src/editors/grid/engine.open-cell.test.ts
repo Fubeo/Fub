@@ -300,6 +300,29 @@ describe("il puntatore con la barra della formula aperta", () => {
     expect(sheet.written()).toBe("[]");
   });
 
+  it.each([
+    ["la barra a destra", { clientX: 607, clientY: 200 }],
+    ["la barra in basso", { clientX: 200, clientY: 407 }],
+  ])("nella cella aperta %s fa scorrere e non conferma; il vuoto oltre le celle conferma", async (_name, at) => {
+    const sheet = await opened("9");
+    sized(sheet);
+    const press = (where: { clientX: number; clientY: number }): void => {
+      sheet.viewport.dispatchEvent(new PointerEvent("pointerdown", { ...point, buttons: 1, ...where }));
+      const mouse = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...where });
+      if (sheet.viewport.dispatchEvent(mouse)) sheet.viewport.focus();
+      sheet.viewport.dispatchEvent(new PointerEvent("pointerup", { ...point, ...where }));
+    };
+    press(at);
+    await sheet.turns();
+    field(sheet).dispatch({ changes: { from: 1, insert: "1" }, userEvent: "input" });
+    expect(sheet.engine.editingDraft()).toBe("91");
+    expect(sheet.written()).toBe("[]");
+    press({ clientX: 599, clientY: 399 });
+    await sheet.turns();
+    expect(sheet.engine.editingDraft()).toBeNull();
+    expect(sheet.shown(3, 1)).toBe("91");
+  });
+
   it("la barra di scorrimento con la barra della formula non toccata: niente cambia", async () => {
     const sheet = await inBar("9");
     sized(sheet);

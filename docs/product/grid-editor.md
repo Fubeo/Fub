@@ -114,7 +114,8 @@ come gli altri (`_closesFirst`): il testo aperto entra, Annulla lo toglie e
 Ripeti lo riporta; nel campo Ctrl+Z annulla le battute. Se una scrittura data
 prima di loro è rifiutata il passo non si fa (`_undoAfter`): ne toglierebbe uno più
 vecchio, e l'avviso resta col testo. Chi scrive nella barra può scorrere il foglio,
-col dito o con la barra di scorrimento, senza confermare. Una sola lettura decisa
+col dito o con la barra di scorrimento, senza confermare; chi scrive nella cella,
+con la rotella o con la barra di scorrimento. Una sola lettura decisa
 dalla shell aspetta che il testo aperto sia entrato; ciò che non può entrare lo
 ridice l'avviso. Gli id di righe e colonne sono la loro
 posizione, e dove va una cella dopo un comando lo sa soltanto il motore: il testo

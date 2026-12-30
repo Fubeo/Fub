@@ -4,7 +4,7 @@
 use super::*;
 
 /// Un paragrafo che è **soltanto** un'ancora: `^abc` su una riga sua.
-pub(super) fn lone_anchor(block: &Block) -> Option<String> {
+fn lone_anchor(block: &Block) -> Option<String> {
     match block {
         Block::Paragraph {
             inlines,
@@ -15,7 +15,7 @@ pub(super) fn lone_anchor(block: &Block) -> Option<String> {
     }
 }
 
-pub(super) fn set_anchor(block: &mut Block, id: String) {
+fn set_anchor(block: &mut Block, id: String) {
     match block {
         Block::Heading { anchor, .. }
         | Block::Paragraph { anchor, .. }
@@ -27,6 +27,26 @@ pub(super) fn set_anchor(block: &mut Block, id: String) {
         | Block::Table { anchor, .. }
         | Block::ReferenceDefinition { anchor, .. } => *anchor = Some(id),
     }
+}
+
+/// Aggiunge un blocco appena convertito ai suoi fratelli, di primo livello o
+/// dentro un contenitore.
+///
+/// L'ancora su riga propria (`^abc` da solo, subito dopo un blocco) è la sola
+/// forma con cui si indirizza un contenitore — una lista, una tabella, una
+/// citazione — perché lì dentro non c'è una coda di testo dove scriverla. Non è
+/// un blocco: appartiene a quello che la precede.
+pub(super) fn push_block(siblings: &mut Vec<Block>, block: Block, acc: &mut Acc) {
+    if let Some(id) = lone_anchor(&block) {
+        if let Some(prev) = siblings.last_mut().filter(|p| p.anchor().is_none()) {
+            set_anchor(prev, id);
+            if let Some(a) = acc.anchors.last_mut() {
+                a.span = prev.span();
+            }
+            return;
+        }
+    }
+    siblings.push(block);
 }
 
 pub(super) fn span_of<'a>(node: &'a AstNode<'a>, offsets: &Offsets<'_>) -> Span {

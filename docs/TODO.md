@@ -72,13 +72,10 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
-- lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)
 - lieve · Disegno «Completo»: ciò che si incolla, un simbolo inserito e una forma o un grafico fatti con un clic vanno nel livello più alto visibile e libero, non in quello corrente, con o senza id: quei comandi non dicono il livello (`famiglie/mod.rs` del motore; letto, da provare)
 - lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
 - lieve · Disegno con la radice scalata: un'istanza di simbolo con un contorno non è riconosciuta dal motore, e scollegarla o sostituirla si rifiuta
-- lieve · Disegno: le aperture di «Pittura dinamica» non si vedono mai, il motore le manda come quattro numeri e il client aspetta coppie di punti (`spazi-pittura.ts` 23-40)
-- lieve · `fub-disegno` non compila senza le funzioni predefinite (`--no-default-features`), e nessun controllo se ne accorge
 - lieve · Chiudendo o ricaricando Fub restano scoperti: una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 - lieve · Tutto Fub, app Linux: nella casella di testo e nella linguetta di un foglio, nella scheda del margine e nel testo Excalidraw Ctrl+Z non annulla (WebKitGTK lo lascia a `ui/keyboard.ts`, e quei campi fermano il tasto)
 - lieve · Banco: i casi della forma ferma (numero di una Base, casella e linguetta del foglio, gruppi e titoli della lavagna, Excalidraw, nome nella testata, Word) diventano fissi in `bench/cursore-fermo.mjs`, accanto alle note
@@ -95,7 +92,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
 - medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
 - lieve · Pubblicazione: ogni ridisegno del pannello rilegge tutta la prova (`publish/views.rs`, `dry_run`)
-- lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; il collegamento di una voce che finisce con del codice va sulla riga di chiusura; un `^id` da solo messo in una colonna perde il collegamento; `^id` su un titolo sottolineato o dopo i `#` di chiusura (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
+- lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; un `^id` scritto a mano prima dei `#` di chiusura di un titolo non è letto (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
 - lieve · «Sposta in…»: un codice rientrato messo in fondo a una nota che finisce con un elenco si legge come parte dell'ultima voce, e di solito come testo. Il testo arriva intero (`commands/move_block.rs`)
 - lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese; un file scritto a metà da un altro programma mentre la prima lettura è in corso (`editors/pdf/surface.ts`) è da provare
 - lieve · Disegno, gruppo ritagliato: con l'opacità data a un gruppo che tiene un simbolo, il simbolo perde l'id e un connettore da fuori si stacca. Ritoccato con un altro programma si apre come grafica semplice, e alla prima modifica i suoi pezzi prendono id nuovi
