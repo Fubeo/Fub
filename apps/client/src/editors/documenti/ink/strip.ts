@@ -11,7 +11,7 @@ import { ofNight } from "../../../kit/office-bar";
 import { onLanguage } from "../../../i18n/strings";
 import { penCaseText } from "../../../ui/astuccio-testi";
 import { openLifetime } from "../../../ui/lifetime";
-import { loadPdfHand, notifyHandChange, onHandChange, PDF_HAND, setHandSide, type PdfToolStyle } from "../../pdf/hand";
+import { chooseHand, loadPdfHand, onHandChange, PDF_HAND, setHandSide, type PdfToolStyle } from "../../pdf/hand";
 import { saveHandPen, savedForHand, unsavePen, useSavedPen, type PenGroup } from "../../pdf/saved-pens";
 import { readSavedPens } from "../../../state/saved-pens";
 import { DX_ATTR } from "../attrs";
@@ -119,28 +119,18 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
         ctx.state.set({ dock: side });
       }
     },
-    onPenKind: (pen) => {
-      PDF_HAND.penKind = pen;
-      notifyHandChange();
-    },
+    onPenKind: (pen) => chooseHand({ penKind: pen }),
     onColor: (color) => {
-      const style = styleOf();
-      if (!style) return;
-      style.c = color;
-      notifyHandChange();
+      const group = groupOf();
+      if (group) chooseHand({ style: { [group]: { c: color } } });
     },
     onWidth: (width) => {
-      const style = styleOf();
-      if (!style) return;
-      style.s = width;
-      notifyHandChange();
+      const group = groupOf();
+      if (group) chooseHand({ style: { [group]: { s: width } } });
     },
     onUndo: () => void ctx.doc.undo(-1).catch(() => {}),
     onRedo: () => void ctx.doc.undo(1).catch(() => {}),
-    onUseSaved: (index) => useSavedPen(index, (tool) => {
-      take(tool);
-      notifyHandChange();
-    }),
+    onUseSaved: (index) => useSavedPen(index, take),
     onSave: () => saveHandPen(groupOf()),
     onUnsave: unsavePen,
     life,

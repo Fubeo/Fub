@@ -7,7 +7,7 @@ import { keepFieldHistory } from "../../ui/field-history";
 import { iconEl } from "../../ui/icons";
 import { notify } from "../../ui/notify";
 import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
-import { notifyHandChange, PDF_HAND } from "./hand";
+import { chooseHand, PDF_HAND } from "./hand";
 import { pageX } from "./layout";
 import { goToPage } from "./pages";
 import type { Lifetime } from "../../ui/lifetime";
@@ -454,8 +454,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
         if (!cur) return;
         cur.color = c;
         // Il colore scelto è anche quello del prossimo foglietto.
-        PDF_HAND.style.note.c = c;
-        notifyHandChange();
+        chooseHand({ style: { note: { c } } });
         showColor(c);
         // Col mouse si torna a scrivere; dalla tastiera si resta sui colori.
         if (e.detail && textarea) textarea.focus({ preventScroll: true });
