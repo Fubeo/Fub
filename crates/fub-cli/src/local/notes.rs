@@ -58,9 +58,7 @@ pub fn templates(
                 path: templates_folder(connection),
                 descendants: true,
             }),
-            page: global
-                .limit
-                .map(|n| fub_abi::Page::new(global.offset.unwrap_or(0), n)),
+            page: global.page(),
         };
         match connection
             .host

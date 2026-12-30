@@ -191,9 +191,14 @@ pub fn pairing(
                 raw: serde_json::json!(new),
                 entry: Ok(new),
             });
-            save_lines(global, &lines)?;
-            let mut answer =
-                serde_json::json!({ "paired": extension_id, "vault": vault, "folder": folder });
+            let mut answer = if global.dry_run {
+                serde_json::json!({
+                    "dry_run": true, "would_pair": extension_id, "vault": vault, "folder": folder,
+                })
+            } else {
+                save_lines(global, &lines)?;
+                serde_json::json!({ "paired": extension_id, "vault": vault, "folder": folder })
+            };
             if wider {
                 answer["warning"] = format!(
                     "`{extension_id}` ha già un abbinamento più largo, che resta valido: può \
@@ -224,9 +229,16 @@ pub fn pairing(
             let before = lines.len();
             // Dalla voce com'è scritta: si toglie anche una che non si capisce.
             lines.retain(|line| line.raw["extension_id"] != extension_id.as_str());
+            let removed = before - lines.len();
+            if global.dry_run {
+                print(&envelope_ok(serde_json::json!({
+                    "dry_run": true, "would_unpair": extension_id, "would_remove": removed,
+                })));
+                return Ok(());
+            }
             save_lines(global, &lines)?;
             print(&envelope_ok(
-                serde_json::json!({ "unpaired": extension_id, "removed": before - lines.len() }),
+                serde_json::json!({ "unpaired": extension_id, "removed": removed }),
             ));
             Ok(())
         }

@@ -58,7 +58,7 @@ use jiff::Timestamp;
 use crate::wall::{verdict, Position, Zone};
 
 use crate::custody::Custody;
-use crate::jobs::{with_event_drain, JobHost};
+use crate::jobs::{with_event_drain, JobHost, RenameRecovery};
 use crate::records::UnreadDoc;
 use crate::registry::BundleRegistry;
 

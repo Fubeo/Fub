@@ -108,6 +108,13 @@ export function normalizeLineBreaks(text: string): string {
   return text.replace(/\r\n?/g, "\n");
 }
 
+/** Un indice del testo coi soli "\n" sul testo coi suoi a capo: ogni `\r\n` che precede vale uno in più. */
+export function normalizedToSourceIndex(text: string, index: number): number {
+  let source = index;
+  for (let at = text.indexOf("\r\n"); at !== -1 && at < source; at = text.indexOf("\r\n", at + 2)) source += 1;
+  return Math.min(source, text.length);
+}
+
 /** UTF-8 source spans to normalized UTF-16 offsets, in one source traversal. */
 export function byteToNormalizedCharIndices(text: string, byteOffsets: readonly number[]): number[] {
   const ordered = byteOffsets.map((offset, index) => ({

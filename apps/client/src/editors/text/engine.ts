@@ -58,7 +58,7 @@ import {
 import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
 import type { SyntaxNode } from "@lezer/common";
 import { vim } from "@replit/codemirror-vim";
-import { insertedLineBreaks } from "./line-breaks";
+import { insertedLineBreaks, openedFrom, sourceEffect, sourceOffset, sourceText } from "./line-breaks";
 import { vimLines } from "./vim-lines";
 import { lintKeymap } from "@codemirror/lint";
 import { currentTheme as getCurrentTheme, type Theme } from "../../theme/theme";
@@ -423,7 +423,7 @@ export class TextEngine {
     this.applyOrigin = "replace";
     try {
       this.view.setState(
-        EditorState.create({ doc: text, extensions: this.extensions(this.lineSeparator(text)) }),
+        EditorState.create({ doc: text, extensions: [this.extensions(this.lineSeparator(text)), openedFrom(text, this.lineSeparator(text) ?? "\n")] }),
       );
       this.footprints.reset();
     } finally {
@@ -438,7 +438,18 @@ export class TextEngine {
     const separator = this.view.state.lineBreak;
     const normalizedText = requested.text.replace(/\r\n?/g, "\n");
     const current = this.view.state.doc.toString();
-    if (current === normalizedText) return;
+    const changed = current !== normalizedText;
+    const source = sourceEffect(
+      this.view.state,
+      requested.text,
+      separator === "\n" ? normalizedText : normalizedText.split("\n").join(separator),
+      changed,
+    );
+    if (!changed) {
+      // Le stesse parole con altri a capo: cambiano solo le posizioni nel file.
+      if (source) this.view.dispatch({ effects: source });
+      return;
+    }
 
     let operation: TextOperation;
     if (requested.operation) {
@@ -460,6 +471,7 @@ export class TextEngine {
         Transaction.addToHistory.of(false),
         Transaction.remote.of(true),
       ],
+      effects: source ?? [],
       userEvent: "sync",
       // Profile filters shape local input, not the session's authoritative text.
       filter: false,
@@ -510,7 +522,7 @@ export class TextEngine {
   }
 
   public getDoc(): string {
-    return this.rendered();
+    return sourceText(this.view.state);
   }
 
   /// Apre la barra trova/sostituisci di CodeMirror, la stessa di `Mod-f` nel
@@ -528,7 +540,7 @@ export class TextEngine {
 
   public revealByteOffset(byteOffset: number): void {
     if (this.disposed) return;
-    const text = this.rendered();
+    const text = sourceText(this.view.state);
     const pos = byteToNormalizedCharIndices(text, [byteOffset])[0];
     this.view.dispatch({
       selection: { anchor: pos },
@@ -538,13 +550,13 @@ export class TextEngine {
   }
 
   public selections(): EditorSelections {
-    const text = this.rendered();
+    const text = sourceText(this.view.state);
     const { ranges, mainIndex } = this.view.state.selection;
     const endpoints = new Array<number>(ranges.length * 2);
     for (let i = 0; i < ranges.length; i += 1) {
       const range = ranges[i];
-      endpoints[2 * i] = this.renderedOffset(range.from);
-      endpoints[2 * i + 1] = this.renderedOffset(range.to);
+      endpoints[2 * i] = sourceOffset(this.view.state, range.from);
+      endpoints[2 * i + 1] = sourceOffset(this.view.state, range.to);
     }
     const byte = charToByteIndices(text, endpoints);
     const selections = ranges.map((_, i) => {
@@ -980,14 +992,8 @@ export class TextEngine {
     }
   }
 
-  private rendered(state: EditorState = this.view.state): string {
+  private rendered(state: EditorState): string {
     return state.doc.sliceString(0, state.doc.length, state.lineBreak);
-  }
-
-  private renderedOffset(pos: number): number {
-    return this.view.state.lineBreak === "\n"
-      ? pos
-      : pos + this.view.state.doc.lineAt(pos).number - 1;
   }
 
   private lineSeparator(text: string): string | null {

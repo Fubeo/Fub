@@ -873,7 +873,17 @@ fn a_recovery_of_wall_is_preserves_and_is_drains_a_time() {
     }
 
     alarms.reconcile_with_cursors(&declared, now, "", &HashMap::new());
+    assert_eq!(
+        alarms.time_until(now),
+        Some(Duration::ZERO),
+        "un recupero non aspetta la prossima occorrenza"
+    );
+    assert!(
+        alarms.cursors().is_empty(),
+        "il cursore di un recupero si scrive quando suona, non prima"
+    );
     let fired = alarms.expired(now, "");
+    assert_eq!(alarms.cursors().len(), 1);
     assert_eq!(
         fired,
         vec![("test.sveglia".to_string(), "digest".to_string())],

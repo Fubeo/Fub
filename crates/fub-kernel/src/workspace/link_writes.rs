@@ -41,7 +41,7 @@ pub(super) enum LinkFate {
 }
 
 /// Che cosa fare di un link per percorso scritto in una forma che il formato
-/// legge ma non riscrive.
+/// legge ma non riscrive, o in una sorgente che non si riesce a leggere.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Unwritable {
     /// Ferma il piano: non c'è un'operazione già decisa a cui dire l'avviso.
@@ -78,14 +78,15 @@ pub(super) struct PreparedLinkRewriteOutcome {
 /// per-file; i conflitti restano [`KernelError::Stale`]/`AlreadyExists`, senza
 /// protocollo parallelo.
 ///
-/// Due cose non fermano il piano. Una sorgente a byte ([`SourceKind::Bytes`])
+/// Tre cose non fermano il piano. Una sorgente a byte ([`SourceKind::Bytes`])
 /// che non sa riscriversi (provider assente o `Ok(None)`): i file Craft
 /// dichiarano i loro collegamenti ma Fub non li scrive mai (D-3); resta com'è e
 /// finisce in [`PreparedLinkRewriteOutcome::unwritable_bytes`]. E, con
 /// [`Unwritable::Leave`], un link per percorso che il formato legge ma rifiuta
 /// di riscrivere: resta com'è e finisce in [`PreparedLinkRewriteOutcome::left`].
-/// Chi chiama decide che cosa dirne. Una sorgente a byte che risponde con degli
-/// edit resta un errore.
+/// Lo stesso vale, sempre con [`Unwritable::Leave`], per una sorgente che non si
+/// legge più o non è UTF-8. Chi chiama decide che cosa dirne. Una sorgente a
+/// byte che risponde con degli edit resta un errore.
 pub(super) fn invoke_prepared_link_rewrites(
     storage: &dyn crate::storage::VaultStorage,
     rewrites: Vec<PreparedExplicitLinkRewrite>,
@@ -105,25 +106,20 @@ pub(super) fn invoke_prepared_link_rewrites(
             out.unwritable_bytes.push(destination);
             continue;
         }
-        let bytes = storage
-            .read(&prepared.source_path)
-            .map_err(|source| KernelError::Io {
-                path: prepared.source_path.clone(),
-                source,
-            })?;
-        let source = match prepared.source_kind {
-            SourceKind::Text => {
-                let text =
-                    fub_abi::rules::text_policy::decode(&bytes).map_err(|at| KernelError::Io {
-                        path: prepared.source_path.clone(),
-                        source: std::io::Error::new(
-                            std::io::ErrorKind::InvalidData,
-                            format!("il file non è UTF-8: il primo byte non valido è a {at}"),
-                        ),
-                    })?;
-                DocumentSource::Text(text.to_string())
+        let source = match read_source(storage, &prepared.source_path, prepared.source_kind) {
+            Ok(source) => source,
+            Err(source) if unwritable == Unwritable::Leave => {
+                out.left.push(format!(
+                    "{destination}: il file non si legge ({source}), i suoi collegamenti restano com'erano"
+                ));
+                continue;
             }
-            SourceKind::Bytes => DocumentSource::Bytes(bytes),
+            Err(source) => {
+                return Err(KernelError::Io {
+                    path: prepared.source_path,
+                    source,
+                })
+            }
         };
         let Some(provider) = prepared.provider else {
             return Err(no_link_rewrite(&destination));
@@ -186,6 +182,28 @@ pub(super) fn invoke_prepared_link_rewrites(
         ));
     }
     Ok(out)
+}
+
+/// La sorgente di un link, nella forma che il suo formato legge.
+fn read_source(
+    storage: &dyn crate::storage::VaultStorage,
+    path: &Utf8Path,
+    kind: SourceKind,
+) -> std::io::Result<DocumentSource> {
+    let bytes = storage.read(path)?;
+    Ok(match kind {
+        SourceKind::Text => DocumentSource::Text(
+            fub_abi::rules::text_policy::decode(&bytes)
+                .map_err(|at| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        format!("il file non è UTF-8: il primo byte non valido è a {at}"),
+                    )
+                })?
+                .to_string(),
+        ),
+        SourceKind::Bytes => DocumentSource::Bytes(bytes),
+    })
 }
 
 /// L'errore di una sorgente che il suo formato non sa riscrivere.

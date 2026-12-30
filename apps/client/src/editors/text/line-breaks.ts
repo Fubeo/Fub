@@ -13,7 +13,8 @@
 // La regola che vale per ogni inserimento, anche di chi non passa di qui (la
 // modalità Vim, gli appunti, un comando nuovo), è `insertedLineBreaks`: un
 // filtro sulle transazioni che porta gli a capo nudi al separatore della nota.
-import { EditorState, Prec, Text, type ChangeSpec, type Extension } from "@codemirror/state";
+import { EditorState, Prec, StateEffect, StateField, Text, type ChangeSpec, type Extension } from "@codemirror/state";
+import { normalizedToSourceIndex } from "../../rules/offsets";
 
 /// `text`, con le righe divise da "\n", pronto da inserire in `state`.
 export function withLineBreaks(state: EditorState, text: string): string {
@@ -31,6 +32,54 @@ export function withLineBreaks(state: EditorState, text: string): string {
 /// `sliceDoc` in ogni altro posto.
 export function fileText(state: EditorState, from?: number, to?: number): string {
   return state.sliceDoc(from, to);
+}
+
+const setSource = StateEffect.define<string | null>();
+
+/// Il testo com'è arrivato, quando `fileText` non saprebbe ridarlo: un file con
+/// a capo misti (CRLF e LF), che nel documento ha soltanto "\n". `null` se i
+/// due testi sono uguali, e da quando la nota cambia: da lì in poi il testo
+/// che si salva è quello di `fileText`.
+const givenSource = StateField.define<string | null>({
+  create: () => null,
+  update(value, tr) {
+    let next = tr.docChanged ? null : value;
+    for (const effect of tr.effects) if (effect.is(setSource)) next = effect.value;
+    return next;
+  },
+});
+
+const kept = (source: string, rendered: string): string | null => (source === rendered ? null : source);
+
+/// Lo stato ricorda `source`, il testo con cui la nota si apre.
+export function openedFrom(source: string, lineBreak: string): Extension {
+  const rendered = source.replace(/\r\n?|\n/g, lineBreak);
+  return givenSource.init(() => kept(source, rendered));
+}
+
+/// L'effetto che ricorda `source` per un documento che, coi suoi a capo, è
+/// `rendered`; `null` se lo stato lo ricorda già così.
+export function sourceEffect(state: EditorState, source: string, rendered: string, changed: boolean): StateEffect<string | null> | null {
+  const next = kept(source, rendered);
+  const now = changed ? null : state.field(givenSource, false) ?? null;
+  return next === now ? null : setSource.of(next);
+}
+
+/// Il testo della nota byte per byte com'è nel file, anche con a capo misti:
+/// da qui si contano le posizioni che i comandi leggono sul disco. `from` e
+/// `to` sono posizioni del documento.
+export function sourceText(state: EditorState, from = 0, to = state.doc.length): string {
+  const source = state.field(givenSource, false) ?? null;
+  if (source === null) return fileText(state, from, to);
+  if (from === 0 && to === state.doc.length) return source;
+  return source.slice(normalizedToSourceIndex(source, from), normalizedToSourceIndex(source, to));
+}
+
+/// Dove cade la posizione `pos` del documento in `sourceText(state)`.
+export function sourceOffset(state: EditorState, pos: number): number {
+  const source = state.field(givenSource, false) ?? null;
+  if (source !== null) return normalizedToSourceIndex(source, pos);
+  return state.lineBreak === "\n" ? pos : pos + state.doc.lineAt(pos).number - 1;
 }
 
 /// Un testo venuto da fuori (gli appunti, il convertitore dell'HTML), con a
