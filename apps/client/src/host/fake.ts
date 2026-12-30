@@ -40,6 +40,7 @@
 // la forma dei record; questo file non ne è un secondo, e infatti le risposte
 // che compone sono tipizzate dal contratto e non da sé.
 import { refuseClosedVaults } from "./fake-closed-vaults";
+import { fakeViewStates } from "./fake-view-states";
 import { fakeBases } from "./fake-base";
 import { fakeNoteTypes } from "./fake-note-types";
 import { type FakeLiveJob, fakeImports, importText } from "./fake-import";
@@ -207,7 +208,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   const docs = new Map<string, Document>();
   let known = [...(options.knownVaults ?? [])];
   const trash = new Map<string, Trashed>();
-  const viewStates = new Map<string, unknown>(Object.entries(options.viewStates ?? {}));
+  const viewStates = fakeViewStates(root, options.viewStates);
   const documentWindows = new Map<string, DocumentWindowRequest>();
   const windowCloseRequested = new Set<(event: DocumentWindowEvent) => void>();
   const windowClosed = new Set<(event: DocumentWindowEvent) => void>();
@@ -1574,6 +1575,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
       recoverConfig: (path, action) => gate("recoverConfig", [path, action], Promise.reject(new Error("host fake: recovery senza disco"))),
       openVault: (path) => {
         const extensions = ["md", "markdown", "docx", "odt", "rtf", "doc", "dot", ...XLSX_FAKE_EXTENSIONS, "canvas", "base", ...(options.draw === true ? ["svg", "fubann"] : []), ...(options.craft ? Object.keys(CRAFT_FAKE_APPS) : [])];
+        viewStates.enter(path);
         return gate("openVault", [path], Promise.resolve<VaultInfo>({ root: path, extensions, plugins: [], unread: [] }));
       },
       closeVault: (path) => gate("closeVault", [path], Promise.resolve([])),
@@ -2122,11 +2124,9 @@ export function createFakeHost(options: Options = {}): FakeHost {
       pendingKeybindings: () => gate("pendingKeybindings", [], Promise.resolve({})),
       adoptKeybindings: () => gate("adoptKeybindings", [], Promise.resolve()),
       discardKeybindings: () => gate("discardKeybindings", [], Promise.resolve()),
-      viewState: <T>(key: string) =>
-        gate("viewState", [key], Promise.resolve((viewStates.get(key) ?? null) as T | null)),
-      setViewState: (key, value) => {
-        if (value === null || value === undefined) viewStates.delete(key);
-        else viewStates.set(key, value);
+      viewState: <T>(key: string, vault?: string | null) => gate("viewState", [key], Promise.resolve(viewStates.get(key, vault) as T | null)),
+      setViewState: (key, value, vault) => {
+        viewStates.set(key, value, vault);
         return gate("setViewState", [key, value], Promise.resolve());
       },
       openDocumentWindow: (request) =>

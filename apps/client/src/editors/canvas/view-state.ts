@@ -21,6 +21,7 @@
 //
 // La scrittura è una comodità: aspetta 500 ms dopo l'ultimo cambio, parte
 // subito alla chiusura, e se non riesce lascia una riga nel registro e basta.
+import { openVaultRoot, vaultArg } from "../../state/store";
 
 /// La versione della forma che questo client legge e scrive.
 export const CANVAS_VIEW_VERSION = 1;
@@ -156,19 +157,19 @@ export function serializeCanvasView(
 /// La porta degli stati di vista di questo computer (`api.viewState` e
 /// `api.setViewState`).
 export interface CanvasViewStore {
-  get(key: string): Promise<unknown>;
-  set(key: string, value: unknown): Promise<void>;
+  get(key: string, ...vault: string[]): Promise<unknown>;
+  set(key: string, value: unknown, ...vault: string[]): Promise<void>;
 }
 
 /// Dove la lavagna legge e scrive la sua vista ricordata.
 export interface CanvasViewMemory {
   /// Lo stato grezzo della lavagna; legge dopo le scritture già chieste.
-  read(documentId: string): Promise<unknown>;
+  read(documentId: string, ...vault: string[]): Promise<unknown>;
   /// Scrive lo stato grezzo; le scritture vanno in fila, così resta l'ultima.
-  write(documentId: string, value: unknown): Promise<void>;
+  write(documentId: string, value: unknown, ...vault: string[]): Promise<void>;
 }
 
-/// La memoria sopra `store`: per ogni lavagna una fila, così una lettura
+/// La memoria sopra `store`: per ogni lavagna di ogni vault una fila, così una lettura
 /// (la lavagna riaperta) vede la scrittura dell'ultima chiusura. Una
 /// scrittura che fallisce non ferma la fila.
 export function createCanvasViewMemory(store: CanvasViewStore): CanvasViewMemory {
@@ -185,13 +186,13 @@ export function createCanvasViewMemory(store: CanvasViewStore): CanvasViewMemory
     return run;
   };
   return {
-    read: (documentId) => {
+    read: (documentId, ...vault) => {
       const key = canvasViewKey(documentId);
-      return enqueue(key, () => store.get(key));
+      return enqueue([key, ...vault].join("\n"), () => store.get(key, ...vault));
     },
-    write: (documentId, value) => {
+    write: (documentId, value, ...vault) => {
       const key = canvasViewKey(documentId);
-      return enqueue(key, () => store.set(key, value));
+      return enqueue([key, ...vault].join("\n"), () => store.set(key, value, ...vault));
     },
   };
 }
@@ -217,6 +218,9 @@ type RecorderStatus = "idle" | "reading" | "ready" | "frozen" | "closed";
 export class CanvasViewRecorder {
   readonly #memory: CanvasViewMemory;
   readonly #documentId: string;
+  /// Il vault della lavagna: si scrive con un ritardo, e intanto la finestra
+  /// può essere passata a un altro.
+  readonly #vault = vaultArg(openVaultRoot());
   readonly #snapshot: () => CanvasViewSnapshot;
   #status: RecorderStatus = "idle";
   #round = 0;
@@ -246,7 +250,7 @@ export class CanvasViewRecorder {
     this.#touched = new Map();
     let raw: unknown;
     try {
-      raw = await this.#memory.read(this.#documentId);
+      raw = await this.#memory.read(this.#documentId, ...this.#vault);
     } catch (error) {
       if (this.#stale(round)) return null;
       // Senza sapere che cosa c'è non si scrive: potrebbe essere di un'altra versione.
@@ -337,7 +341,7 @@ export class CanvasViewRecorder {
     const text = JSON.stringify(value);
     if (text === this.#last) return;
     this.#last = text;
-    void this.#memory.write(this.#documentId, value).catch((error: unknown) => {
+    void this.#memory.write(this.#documentId, value, ...this.#vault).catch((error: unknown) => {
       // Una comodità: la lavagna va avanti, e la prossima scrittura riprova.
       if (this.#last === text) this.#last = null;
       console.warn("canvas: la vista non si ricorda", error);

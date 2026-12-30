@@ -37,6 +37,7 @@ import type {
 import { confirm } from "../../../platform/confirm";
 import { errorText } from "../../../host/errors";
 import { api } from "../../../host/ipc";
+import { viewStateHere } from "../../../state/here";
 import { t } from "../../../i18n/strings";
 import { documentSessions, type DocumentSession, type DocumentSurfaceUpdate } from "../../../state/document-session";
 import { openLifetime } from "../../../ui/lifetime";
@@ -153,14 +154,14 @@ function titleOf(doc: string): string {
 
 async function flag(key: string): Promise<boolean> {
   try {
-    return (await api.viewState<boolean>(key)) === true;
+    return (await viewStateHere().read<boolean>(key)) === true;
   } catch {
     return false;
   }
 }
 
 function remember(key: string, value: boolean): void {
-  void api.setViewState(key, value).catch(() => {});
+  void viewStateHere().write(key, value).catch(() => {});
 }
 
 const windows = (): boolean => typeof navigator !== "undefined" && /^win/i.test(navigator.platform ?? "");
