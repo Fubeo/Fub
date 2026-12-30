@@ -36,6 +36,7 @@ import { utf8Length } from "../scene/text";
 import { plural, t, type DrawKey } from "../strings";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import { motivoDellaRisposta } from "../motore/in-viaggio";
+import { ACCANTO_AI_SCELTI, colLivello } from "../motore/livello-gesto";
 import type { ArgomentiRifiutati } from "../motore/sessione";
 import {
   cronologiaDi,
@@ -52,11 +53,20 @@ import {
 /// Quanto un comando aspetta la sessione del motore: come `esegui.ts`.
 const ATTESA_MOTORE_MS = 2_000;
 
+/// Dove va ciò che si incolla: il livello corrente, e gli oggetti scelti per chi incolla accanto.
+interface DoveIncolla {
+  readonly livello: string | null;
+  readonly accanto: readonly string[];
+}
+
 /// Ciò che il Completo dà alla sua copia degli appunti: il motore, la vita del
 /// disegno, la selezione, e come si mostra un esito (`applicaEsito` di
 /// `esegui.ts`, che porta il passo della cronologia).
 export interface DipendenzeAppunti {
   readonly motore: MotoreDelDisegno;
+  /// Il livello corrente e la regola di Fub, come in `DipendenzeComando`.
+  readonly livello?: () => string | null;
+  readonly diFub?: (id: string) => boolean;
   readonly vita: Lifetime;
   /// La selezione adesso, come id del motore.
   readonly selezione: () => readonly string[];
@@ -268,7 +278,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   /// Fa il comando d'incolla `comando` con quello che il motore ha negli appunti,
   /// dopo aver chiesto i conflitti di nomi: tutte le varianti vogliono la stessa
   /// scelta. `false` se il motore non ha niente da incollare.
-  async function incollaDalMotore(comando: ComandoIncolla, etichetta: string, viaggio: ReturnType<typeof tieni>): Promise<boolean> {
+  async function incollaDalMotore(comando: ComandoIncolla, etichetta: string, dove: DoveIncolla, viaggio: ReturnType<typeof tieni>): Promise<boolean> {
     const nomi = nomiDeiCampioni(letturaDi(await chiama("disegno.clipboard.conflicts", {})));
     let scelta: "merge" | "add" = "merge";
     if (nomi.length > 0) {
@@ -278,7 +288,8 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
       viaggio.riprendi();
       scelta = risposta;
     }
-    const esito = await fai(`disegno.${comando}`, { swatchConflict: scelta });
+    const id = `disegno.${comando}`;
+    const esito = await fai(id, colLivello(id, { swatchConflict: scelta }, dove.livello), dove.accanto);
     if (vita.closed || esito === null) return true;
     if (esito.refused === "empty") return false;
     applicaEntrato(esito, etichetta);
@@ -380,13 +391,20 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   async function incollaIn(lettura: LetturaAppunti, opzioni: OpzioniIncolla, viaggio: ReturnType<typeof tieni>): Promise<void> {
     const comando = opzioni.comando ?? "edit.paste";
     const etichetta = opzioni.etichetta ?? t("draw.paste");
+    // Il livello corrente non ha un id: si è detto come prepararlo, e non si incolla altrove.
+    if (dipendenze.diFub?.(`disegno.${comando}`) === true) return;
+    // Dove si incolla lo dice il momento del comando, non quello in cui il motore risponde.
+    const dove: DoveIncolla = {
+      livello: dipendenze.livello?.() ?? null,
+      accanto: ACCANTO_AI_SCELTI.has(`disegno.${comando}`) ? [...dipendenze.selezione()] : [],
+    };
     // Gli stessi appunti di una copia del Completo: il motore ha già gli oggetti.
     if (lettura.svg !== null && impronta !== null && stessoTesto(impronta, lettura.svg)) {
-      if (await incollaDalMotore(comando, etichetta, viaggio)) return;
+      if (await incollaDalMotore(comando, etichetta, dove, viaggio)) return;
     }
     impronta = null;
     if (!(await porta(lettura)) || vita.closed) return;
-    await incollaDalMotore(comando, etichetta, viaggio);
+    await incollaDalMotore(comando, etichetta, dove, viaggio);
   }
 
   async function incollaDaMenu(opzioni: OpzioniIncolla = {}): Promise<void> {

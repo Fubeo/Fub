@@ -569,15 +569,6 @@ impl StatoFamiglia for Stato {
         argomenti_del_punto(id, copia, valore)
     }
 
-    /// Un comando di Oggetto › Tracciato su un tratto della penna di Fub:
-    /// `unmapped`, prima di farlo girare.
-    /// Elaborazione tracciati con meno di due oggetti non ha niente da
-    /// combinare: `empty`; con un oggetto che il motore toglierebbe senza
-    /// usarlo, `unmapped`.
-    fn livello(id: &str, copia: &Copia, _valore: &Value) -> Result<Option<NodeId>, DrawingRefusal> {
-        mano::livello(id, copia)
-    }
-
     /// Semplifica e Smussa su solo testo o forme primitive: `unsupported`, prima dei nodi della scelta
     /// (che per un `rect` darebbero `unmapped`), con la stessa frase della voce spenta (K6 T12).
     fn rifiuto_prima_dei_nodi(
