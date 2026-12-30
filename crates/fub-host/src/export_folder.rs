@@ -13,9 +13,10 @@
 //! un export non sovrascrive mai niente. Un albero per metà sembrerebbe un
 //! export riuscito, quindi si scrive in `<nome>.part`, accanto, che prende il
 //! nome scelto solo quando è intero: se l'export fallisce la cartella si toglie,
-//! e se Fub si ferma di colpo il nome che resta dice che è incompleta. Gli avvisi dell'exporter (un allegato che
-//! non c'è, un documento che la destinazione non sa scrivere) tornano nel
-//! rapporto e nella notifica: niente si perde in silenzio.
+//! e se Fub si ferma di colpo il nome che resta dice che è incompleta. Gli
+//! avvisi dell'exporter (un allegato che non c'è, un documento che la
+//! destinazione non sa scrivere) tornano nel rapporto e nella notifica: niente
+//! si perde in silenzio.
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{
