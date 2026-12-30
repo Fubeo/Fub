@@ -670,10 +670,13 @@ export function installPanel(ctx: EditorContext): void {
   const transformFromPanel = (units: readonly Unit[], frame: Frame, m: Matrix, label: DrawKey): string | null => {
     const transformed = numericOps(units, m, newIds());
     if (transformed === null) return t("draw.transform.unwritable");
+    const hooked = ctx.hookedIn(units);
     const outcome = changeFromPanel(label, transformed.ops, transformed.keys, boundsAfter(units, m));
     if (outcome === null && transformed.changed > 0) {
       if (units.length > 1) keepFrame(movedFrame(frame, m));
       else ctx.kept = null;
+      const detached = ctx.detachedNote(hooked);
+      if (detached !== "") announce(detached);
     }
     return outcome;
   };

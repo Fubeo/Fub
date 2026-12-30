@@ -476,6 +476,23 @@ describe("applicaEsito", () => {
     expect(azioni.annuncia).toHaveBeenCalledWith(expect.stringContaining("Etichetta"));
   });
 
+  it("i connettori che il comando stacca si dicono dopo ciò che ha fatto; si guardano prima del passo", () => {
+    const giro: string[] = [];
+    const azioni = {
+      leggi: vi.fn(() => OPS),
+      commit: vi.fn(() => (giro.push("commit"), true)),
+      seleziona: vi.fn(),
+      annuncia: vi.fn((_testo: string) => undefined),
+      staccati: () => {
+        giro.push("prima");
+        return () => (giro.push("dopo"), "Il connettore si è staccato.");
+      },
+    };
+    applicaEsito(esito({ ops: "[1]", selection: ["a"] }), "Etichetta", azioni);
+    expect(giro).toEqual(["prima", "commit", "dopo"]);
+    expect(azioni.annuncia.mock.lastCall![0]).toMatch(/Etichetta.* Il connettore si è staccato\.$/);
+  });
+
   it("un esito senza operazioni (una lettura) non tocca la cronologia", () => {
     const azioni = { leggi: vi.fn(() => []), commit: vi.fn(() => true), seleziona: vi.fn(), annuncia: vi.fn() };
     applicaEsito(esito({ ops: null }), "Lettura", azioni);

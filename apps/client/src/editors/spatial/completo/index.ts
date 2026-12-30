@@ -961,6 +961,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     finestreAperte,
     leggi: opzioni.tasti?.leggi ?? (() => null),
     commit: opzioni.tasti?.commit ?? (() => false),
+    ...(opzioni.tasti?.staccati === undefined ? {} : { staccati: opzioni.tasti.staccati }),
     seleziona: opzioni.tasti?.seleziona ?? (() => undefined),
     annuncia: opzioni.tasti?.annuncia ?? (() => undefined),
     ...(opzioni.tasti?.diFub === undefined ? {} : { diFub: opzioni.tasti.diFub }),

@@ -203,8 +203,9 @@ export function installKeys(ctx: EditorContext): void {
       moveSelection(units, x - from.min[0], y - from.min[1]);
       return;
     }
-    if (placeSelection(units, from, { min: [x, y], max: [x + width, y + height] })) {
-      announce(t("draw.resized", { width: lengthSpoken(width), height: lengthSpoken(height) }));
+    const note = placeSelection(units, from, { min: [x, y], max: [x + width, y + height] });
+    if (note !== null) {
+      announce(ctx.noted(t("draw.resized", { width: lengthSpoken(width), height: lengthSpoken(height) }), note));
     }
   };
 

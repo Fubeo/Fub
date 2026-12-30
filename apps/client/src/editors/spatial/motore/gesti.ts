@@ -1379,6 +1379,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     }
     const inner = interni.get(g)!;
     if (read.ops.length > 0) {
+      const agganciati = ctx.hookedIn(ctx.unitsOf(outcome.selection));
       if (ctx.commit(g.label, asGesture(read.ops)) === null) {
         scegli(g.before);
         return false;
@@ -1388,7 +1389,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       // perché le cornici e il pannello la mostrino già.
       if (g.tool === "select" && !superato) tieniCornice(outcome.frame, outcome.selection);
       scegli(outcome.selection);
-      ctx.announce(said(g, inner, outcome.selection));
+      ctx.announce(ctx.noted(said(g, inner, outcome.selection), ctx.detachedNote(agganciati)));
       // Il testo nuovo si scrive subito, nel campo «Testo» dell'ispettore.
       if (g.tool === "text" && !superato) ctx.focusWords();
       return true;
