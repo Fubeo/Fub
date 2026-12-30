@@ -96,7 +96,7 @@ mod rejoin;
 pub use rejoin::*;
 mod rename;
 mod rename_links;
-use rename_links::{path_reference, PathRebase, PathTexts, RewrittenTexts};
+use rename_links::{path_reference, PathRebase, PathTexts, RewrittenTexts, WikiPaths};
 mod rename_plans;
 pub use rename_plans::*;
 mod resources;
