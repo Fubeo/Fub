@@ -307,7 +307,13 @@ impl Shared {
             // la feature comandi; soltanto il batch `vault.archive` è opzionale.
             let mut recovery_host = JobHost::new(self.workspace.clone(), crate::settings::CORE_ID);
             let _resume_archive = match recovery_host.recover_explicit_renames() {
-                Ok(failures) => {
+                Ok(RenameRecovery {
+                    failures,
+                    stale_links,
+                }) => {
+                    for line in &stale_links {
+                        tracing::warn!(target: "fub.host", "{line}");
+                    }
                     for error in &failures {
                         tracing::warn!(
                             target: "fub.host",

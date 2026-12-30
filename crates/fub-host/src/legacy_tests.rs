@@ -15,6 +15,7 @@ mod headless;
 mod host_public_lock;
 mod index_feed_lock;
 mod index_removal_lock;
+mod interrupted_rename;
 mod job_callback_lock;
 mod keys_from_outside;
 mod lifecycle_teardown_drop;

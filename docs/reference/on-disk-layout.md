@@ -213,12 +213,12 @@ Gli intent di rinomina hanno un nome deterministico derivato da sorgente,
 destinazione e revisione della preimmagine. Lo schema 1 conserva stato
 (`active` o `cancelled`), path, preimmagine e riscritture dei backlink con la
 revisione risultante attesa. L'intent viene pubblicato prima di spostare
-side-data o file. Alla riapertura, dopo l'indicizzazione completa, l'host
-classifica i byte osservati: riprende in avanti soltanto una preimmagine ancora
-alla sorgente, completa le riscritture se la stessa preimmagine è già alla
-destinazione e riprende all'indietro uno stato `cancelled`. Collisioni,
-preimmagini cambiate o posizioni ambigue restano conflitti senza
-sovrascrittura. Un record corrotto o con schema futuro resta sul disco e viene
+side-data o file. Alla riapertura, dopo l'indicizzazione completa, l'host guarda
+sotto quale dei due nomi sta il file, anche se cambiato: alla sorgente riprende
+in avanti, alla destinazione completa le riscritture, `cancelled` torna
+indietro. Un backlink cambiato nel frattempo resta com'è, con una riga nel
+registro; senza più nessuno dei due file l'intent si toglie, con tutti e due
+resta un conflitto senza sovrascrittura. Un record corrotto o con schema futuro resta sul disco e viene
 segnalato senza impedire il recupero degli altri record validi.
 
 `archive-recovery.json` conserva l'intero batch di `vault.archive`: ogni voce
