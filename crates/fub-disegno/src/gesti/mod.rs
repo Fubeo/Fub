@@ -20,8 +20,8 @@
 //! `vectorcraft_engine::guard::catch_panic`: il gesto è `unsupported`, la
 //! sessione si ricarica dalla copia e l'istanza resta viva.
 
-/// Disegnare le forme.
 mod difese;
+/// Disegnare le forme.
 pub mod forme;
 mod misure;
 /// I punti scelti dagli strumenti del motore fra un gesto e il successivo.
