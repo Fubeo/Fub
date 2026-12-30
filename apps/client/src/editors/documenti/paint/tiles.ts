@@ -134,13 +134,21 @@ export const DX_MAXPX = 16e6;
 /** La densità più alta che si dipinge, come nel prototipo. */
 export const MAX_DPR = 2;
 
+/**
+ * L'altezza di una pagina che conta per il tetto, in larghezze: quella di un
+ * A4. La pagina sola di Scrittura è alta quanto il documento, ma se ne dipinge
+ * ciò che si vede: contarla intera sfocherebbe le lettere dei documenti lunghi.
+ */
+const CAPPED_ASPECT = Math.SQRT2;
+
 /** Il lato di un tassello, in pixel del dispositivo. */
 export const TILE_SIZE = 512;
 
 /** I pixel del dispositivo per punto della pagina: lo zoom, la densità e il tetto. */
 export function deviceScale(pageWidthPt: number, pageHeightPt: number, pxPerPt: number, dpr: number): number {
   const density = Math.min(MAX_DPR, dpr > 0 && Number.isFinite(dpr) ? dpr : 1);
-  const area = Math.max(1, pageWidthPt * pxPerPt * pageHeightPt * pxPerPt);
+  const height = Math.min(pageHeightPt, pageWidthPt * CAPPED_ASPECT);
+  const area = Math.max(1, pageWidthPt * pxPerPt * height * pxPerPt);
   return pxPerPt * Math.min(density, Math.sqrt(DX_MAXPX / area));
 }
 
@@ -334,7 +342,7 @@ export function createPainter(options: PainterOptions): Painter {
         pages.set(paper, state);
       }
       const { scale, scaleKey, coords } = plan(page.w, page.h, view, state.id);
-      // Oltre `DX_MAXPX` la densità segue l'altezza della pagina: un Invio la cambia di
+      // Oltre `DX_MAXPX` la densità segue l'altezza di una pagina bassa: un Invio la cambia di
       // pochissimo, spesso meno di quanto dica la chiave. Le tele si tengono, ma ogni
       // tassello si ridipinge e si rimette al posto che ha con la densità nuova.
       const moved = state.scale !== scale;
