@@ -1147,6 +1147,33 @@ mod tests {
         assert_eq!(doc.anchors[0].span, doc.body[0].span());
     }
 
+    /// Vale anche dentro una colonna, una citazione o una voce.
+    #[test]
+    fn a_lone_anchor_line_belongs_to_the_block_before_it_in_a_container() {
+        for (src, block) in [
+            (
+                "> [!columns]\n> > [!column]\n> > ```\n> > x\n> > ```\n> >\n> > ^id\n",
+                "```\n> > x\n> > ```",
+            ),
+            ("> | a |\n> | - |\n>\n> ^id\n", "| a |\n> | - |"),
+            ("- ```\n  x\n  ```\n\n  ^id\n- altra\n", "```\n  x\n  ```"),
+        ] {
+            let doc = parse(src);
+            let [a] = doc.anchors.as_slice() else {
+                panic!("una sola ancora in {src:?}: {:?}", doc.anchors);
+            };
+            assert_eq!(&src[a.span.start..a.span.end], block);
+            assert_eq!(&src[a.marker.start..a.marker.end], "^id");
+            let html = MarkdownProvider::new()
+                .render_html(&doc, &RenderOptions::default())
+                .unwrap();
+            assert!(
+                !html.contains("<p></p>"),
+                "resta un paragrafo vuoto: {html}"
+            );
+        }
+    }
+
     #[test]
     fn a_heading_anchor_is_its_generated_slug() {
         let doc = parse("## Una Sezione Lunga\n");
