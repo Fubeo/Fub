@@ -97,4 +97,20 @@ describe("motore/contagocce-semplice (Piano 8 T4)", () => {
       strokeWidth: null,
     });
   });
+
+  it("di una sfumatura e di un campione prende il colore, anche se l'id somiglia a un colore", () => {
+    const { model, index } = buildScene(`<defs id="fub-defs">
+        <linearGradient id="fab123"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient>
+        <linearGradient id="cade12" fub:role="swatch" fub:name="Mare" gradientUnits="userSpaceOnUse"><stop stop-color="#009e73"/></linearGradient>
+      </defs><g id="l1" fub:layer="Livello 1">
+        <rect id="a" x="10" y="10" width="40" height="40" fill="url(#fab123)" stroke="none" />
+        <rect id="b" x="80" y="10" width="40" height="40" fill="url(#cade12) #111111" stroke="none" />
+        <rect id="c" x="150" y="10" width="40" height="40" fill="url(#fab123) #abcdef" stroke="none" /></g>`);
+    const at = (x: number) => readEyedropperSample(model, index, [x, 25], 4)!;
+    expect(at(25).fill).toBe("#800080");
+    expect(at(25).paint.fill).toBe("url(#fab123)");
+    expect(at(95).fill).toBe("#009e73");
+    expect(at(165).fill).toBe("#abcdef");
+    expect(at(165).paint.fill).toBe("url(#fab123) #abcdef");
+  });
 });
