@@ -1198,19 +1198,51 @@ fn block_of(model: &DocumentModel, block: &str) -> Option<DocumentModel> {
     let wanted = canonical_anchor(block);
     let still = model.anchors.iter().find(|a| a.id == wanted)?;
     let mut clipped = DocumentModel::empty(model.id.clone());
-    clipped.body = model
-        .body
-        .iter()
-        .filter(|b| {
-            let s = b.span().start;
-            s >= still.span.start && s < still.span.end.max(still.span.start + 1)
-        })
-        .cloned()
-        .collect();
     // Un'ancora che non ritaglia niente è un'ancora che non c'è: rispondere con
     // un documento vuoto vorrebbe dire mostrare il nulla invece di dire che il
     // bersaglio non si è trovato.
-    (!clipped.body.is_empty()).then_some(clipped)
+    clipped.body = blocks_at(&model.body, still.span)?;
+    Some(clipped)
+}
+
+/// I blocchi che cominciano dentro `span`, cercati dove stanno: al primo
+/// livello, o dentro la citazione, il riquadro o la voce che li contiene.
+///
+/// Il primo blocco di una voce **è** la voce: si ritaglia lei, con la sua
+/// casella, il suo numero e ciò che le sta sotto.
+fn blocks_at(blocks: &[Block], span: Span) -> Option<Vec<Block>> {
+    let inside = |at: usize| at >= span.start && at < span.end.max(span.start + 1);
+    let here: Vec<Block> = blocks
+        .iter()
+        .filter(|block| inside(block.span().start))
+        .cloned()
+        .collect();
+    if !here.is_empty() {
+        return Some(here);
+    }
+    blocks.iter().find_map(|block| match block {
+        Block::Quote { blocks, .. } | Block::Custom { blocks, .. } => blocks_at(blocks, span),
+        Block::List {
+            ordered,
+            items,
+            span: list,
+            start,
+            ..
+        } => items.iter().enumerate().find_map(|(at, item)| {
+            let first = item.blocks.first()?;
+            if !inside(first.span().start) {
+                return blocks_at(&item.blocks, span);
+            }
+            Some(vec![Block::List {
+                ordered: *ordered,
+                items: vec![item.clone()],
+                anchor: None,
+                span: if items.len() == 1 { *list } else { item.span },
+                start: start.map(|from| from.saturating_add(at as u32)),
+            }])
+        }),
+        _ => None,
+    })
 }
 
 impl QueryCore for Workspace {
