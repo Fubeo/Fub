@@ -266,7 +266,8 @@ fn restore_blocking(file: &File) -> io::Result<()> {
 /// L'errore dell'apertura. Un collegamento non seguito (`ELOOP`) o una FIFO
 /// senza lettori aperta per scrivere (`ENXIO`) sono il rifiuto; per ogni altro
 /// errore, se al path c'è una cartella o un collegamento (`EISDIR` su Unix,
-/// «accesso negato» su Windows) è il rifiuto lo stesso, uguale ovunque.
+/// «accesso negato» su Windows, «non c'è» su macOS per un collegamento che non
+/// porta a niente) è il rifiuto lo stesso, uguale ovunque.
 fn open_error(place: &Place<'_>, error: io::Error) -> io::Error {
     #[cfg(unix)]
     {
@@ -276,9 +277,6 @@ fn open_error(place: &Place<'_>, error: io::Error) -> io::Error {
         {
             return refused();
         }
-    }
-    if error.kind() == io::ErrorKind::NotFound {
-        return error;
     }
     match place.named() {
         Ok(named) if !named.regular => refused(),
@@ -331,6 +329,15 @@ mod tests {
         let missing = io::Error::from(io::ErrorKind::NotFound);
         let kept = open_error(&Place::Path(&dir.path().join("nessuno")), missing);
         assert_eq!(kept.kind(), io::ErrorKind::NotFound);
+        // Un collegamento che non porta a niente c'è, anche se il sistema lo
+        // chiama assente.
+        #[cfg(unix)]
+        {
+            let link = dir.path().join("collegamento");
+            std::os::unix::fs::symlink("nessuno", &link).unwrap();
+            let missing = io::Error::from(io::ErrorKind::NotFound);
+            assert!(is_not_regular(&open_error(&Place::Path(&link), missing)));
+        }
     }
 
     /// Un collegamento al posto del file non si segue, nemmeno verso un file

@@ -503,6 +503,12 @@ pub fn esegui(disegni: &Arc<Disegni>, caso: &Caso) -> Result<(), String> {
                     common::facce_in_ordine(&common::senza_pixel(attese)),
                     common::facce_in_ordine(&common::senza_pixel(&ottenute)),
                 )
+            } else if nome == "pennelli:strumento:blobBrush" {
+                // Lo stesso giro da un altro punto, secondo la libreria matematica del sistema.
+                (
+                    common::dal_primo_punto(attese),
+                    common::dal_primo_punto(&ottenute),
+                )
             } else {
                 (attese.clone(), ottenute.clone())
             };
