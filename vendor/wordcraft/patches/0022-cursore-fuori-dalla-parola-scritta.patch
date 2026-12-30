@@ -1,0 +1,36 @@
+Fub: la parola che si sta scrivendo decide solo dove manca la sottolineatura del correttore. A
+correttore spento il cursore che ne esce tiene l'impaginazione che c'è, invece di rifarla tutta.
+diff --git a/crates/engine/src/session/layout.rs b/crates/engine/src/session/layout.rs
+index d27ea1dd1..80896c9c0 100644
+--- a/crates/engine/src/session/layout.rs
++++ b/crates/engine/src/session/layout.rs
+@@ -9,7 +9,9 @@ use super::{Arc, DocLayout, Document, LayoutCache, LayoutOptions, Session, Story
+ impl Session {
+     /// The current layout (recomputed when the document or view changed).
+     pub fn layout(&mut self) -> Arc<DocLayout> {
+-        let typing = self.typing_word();
++        // Without spelling marks the word being typed changes nothing: the caret leaving it keeps
++        // the layout, which a long document makes slowly.
++        let typing = self.typing_word().filter(|_| self.view.proofing);
+         self.layout_with(typing)
+     }
+ 
+@@ -345,4 +347,18 @@ mod tests {
+         assert!(first_weak.upgrade().is_none(), "older revision layout must not remain live");
+         drop(after_edit);
+     }
++
++    /// The caret leaving the word being typed lays the document out again only for its squiggle.
++    #[test]
++    fn leaving_the_typed_word_keeps_the_layout_without_spelling_marks() {
++        let _dict_guard = crate::custom_dict::dict_test_lock();
++        for proofing in [false, true] {
++            let mut session = Session::new(Document::new());
++            session.view.proofing = proofing;
++            session.run("text.insert", &serde_json::json!({"text": "helo"})).expect("insert");
++            let typed = session.layout();
++            session.sel = Selection::caret(wordcraft_doc::Pos::body(0, 0));
++            assert_eq!(Arc::ptr_eq(&typed, &session.layout()), !proofing, "spelling marks: {proofing}");
++        }
++    }
+ }
