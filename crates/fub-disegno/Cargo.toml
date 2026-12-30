@@ -39,7 +39,8 @@ uuid = { workspace = true }
 # ognuna delle 26 famiglie della mappa e la via generica dei comandi
 # `disegno.<id>` del motore. Non accende feature del motore: le famiglie di
 # oggi non ne vogliono, e importatori, PDF, script e plug-in restano fuori
-# comunque. Spento, restano i tre comandi di K5, gli strumenti e i gesti.
+# comunque. Spento, restano i tre comandi di K5 e i gesti:
+# uno strumento del motore vuole le regole delle famiglie, e si rifiuta.
 default = ["completo"]
 completo = []
 

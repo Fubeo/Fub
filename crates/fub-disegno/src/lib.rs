@@ -3,6 +3,9 @@
 //! file, traduce i gesti e i comandi di Fub e dice ciò che il motore non sa
 //! modificare. I moduli sono vuoti: li riempiono i task del piano che li
 //! nominano.
+
+// Senza le famiglie restano aiuti che solo loro chiamano.
+#![cfg_attr(not(feature = "completo"), allow(dead_code))]
 #![forbid(unsafe_code)]
 
 /// Aprire un disegno nel motore a partire dai byte del file.
