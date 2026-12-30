@@ -484,6 +484,7 @@ pub(super) fn parse_command(
             let mut version: Option<u64> = None;
             let mut to_version: Option<u64> = None;
             let mut interval: u64 = 30;
+            let mut over_remote = false;
             let mut table = vec![
                 Opt::value(&["site"], "un valore", &mut site)
                     .name()
@@ -502,6 +503,7 @@ pub(super) fn parse_command(
                     interval = seconds(raw)?;
                     Ok(())
                 }));
+                table.push(Opt::flag(&["over-remote"], &mut over_remote));
             }
             parser.options(table)?;
             let site = site
@@ -513,6 +515,7 @@ pub(super) fn parse_command(
                 "commit" => PublishAction::Commit { site, version },
                 "watch" => PublishAction::Watch {
                     site,
+                    over_remote,
                     interval_secs: interval,
                 },
                 "unpublish" => PublishAction::Unpublish { site },

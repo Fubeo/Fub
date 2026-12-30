@@ -70,6 +70,18 @@ impl GlobalArgs {
             offset: line.offset.or(self.offset),
         })
     }
+
+    /// La finestra di `--limit` e `--offset`. Basta uno dei due: `--offset`
+    /// da solo salta i primi e dà tutti gli altri.
+    pub fn page(&self) -> Option<fub_abi::Page> {
+        if self.limit.is_none() && self.offset.is_none() {
+            return None;
+        }
+        Some(fub_abi::Page::new(
+            self.offset.unwrap_or(0),
+            self.limit.unwrap_or(u32::MAX),
+        ))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -390,6 +402,8 @@ pub enum PublishAction {
     },
     Watch {
         site: String,
+        /// Riparte anche se il sito è cambiato altrove, e lo sostituisce.
+        over_remote: bool,
         interval_secs: u64,
     },
     Unpublish {

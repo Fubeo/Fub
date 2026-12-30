@@ -240,3 +240,54 @@ fn a_wider_pairing_already_there_is_told() {
         assert_eq!(kept, if same { 1 } else { 2 });
     }
 }
+
+/// Una prova di `pair` dice che cosa farebbe, e il file degli abbinamenti
+/// resta com'è: abbinava e toglieva davvero.
+#[test]
+fn a_dry_run_pairs_and_unpairs_nothing() {
+    let vault = tempfile::tempdir().unwrap();
+    let config = tempfile::tempdir().unwrap();
+    let global = global_on(vault.path(), config.path());
+    let trial = GlobalArgs {
+        dry_run: true,
+        ..global.clone()
+    };
+    let path = config.path().join("clipper-pairing.json");
+    let unpair = PairAction::Remove {
+        extension_id: "clip".into(),
+    };
+
+    let answer = asked(&trial, pair_to(None, Some("Web")));
+    assert_eq!(answer["would_pair"], "clip", "{answer}");
+    assert!(!path.exists(), "a dry run paired");
+
+    asked(&global, pair_to(None, Some("Web")));
+    let before = std::fs::read(&path).unwrap();
+    let answer = asked(&trial, unpair.clone());
+    assert_eq!(answer["would_remove"], 1, "{answer}");
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(asked(&global, unpair)["removed"], 1);
+}
+
+#[test]
+fn a_property_that_is_there_is_asked_with_a_question_mark() {
+    use fub_abi::{PropertyFilter, PropertyTest, QueryPredicate};
+    let read = |raw: &str| match parse_property_flag(raw) {
+        Ok(QueryPredicate::Property {
+            filter: PropertyFilter { key, test },
+        }) => (key, test),
+        other => panic!("{raw}: {:?}", other.is_ok()),
+    };
+    for raw in ["stato?", " stato? ", "stato?=exists", "stato=exists"] {
+        assert_eq!(read(raw), ("stato".into(), PropertyTest::Exists), "{raw}");
+    }
+    assert_eq!(
+        read("stato!=exists"),
+        ("stato".into(), PropertyTest::Missing)
+    );
+    // Il `?` fa parte del nome quando si confronta un valore.
+    assert_eq!(read("fatto?=si").0, "fatto?");
+    for raw in ["?", "?=exists", "stato"] {
+        assert!(parse_property_flag(raw).is_err(), "{raw}");
+    }
+}

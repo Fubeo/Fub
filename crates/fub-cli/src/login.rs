@@ -178,6 +178,14 @@ fn map_status(path: &str, status: u16, value: &serde_json::Value) -> Failure {
     }
 }
 
+/// Dove `login` salva il token.
+fn token_path(global: &GlobalArgs) -> Result<std::path::PathBuf, Failure> {
+    match std::env::var("FUB_SERVICES_TOKEN_FILE") {
+        Ok(path) if !path.trim().is_empty() => Ok(std::path::PathBuf::from(path)),
+        _ => super::local::config_path(global, "services-token"),
+    }
+}
+
 pub fn login(
     _connection: &mut Connection,
     global: &GlobalArgs,
@@ -192,6 +200,28 @@ pub fn login(
         .filter(|s| !s.is_empty())
         .ok_or_else(|| Failure::bad_args("login vuole un user"))?;
     let password = read_password(args.password_file.as_deref())?;
+    let code = read_code(args.code_file.as_deref())?;
+    // Persist before reporting success: neither token nor MFA seed reaches
+    // process argv, REPL history, or the normal CLI output.
+    let path = token_path(global)?;
+    // Una prova legge ciò che servirebbe e si ferma qui: il server non sente
+    // niente, quindi nessun account nasce e nessun accesso si apre.
+    if global.dry_run {
+        let mut result = serde_json::json!({
+            "dry_run": true,
+            "would_login": user,
+            "server": account_base()?,
+            "with_code": code.is_some(),
+            "would_write": path.to_string_lossy(),
+            "note": "se l'account non esiste, login lo crea",
+        });
+        if args.enroll {
+            let secret_path = super::local::config_path(global, "mfa-secret")?;
+            result["would_write_mfa_secret"] = serde_json::json!(secret_path.to_string_lossy());
+        }
+        print(&envelope_ok(result));
+        return Ok(());
+    }
     // 1. register best-effort: account già esistente -> login; altri errori reali.
     const REGISTER: &str = "/v1/account/register";
     let (status, value) = account_response(
@@ -207,7 +237,7 @@ pub fn login(
     };
     // 2. login (con code TOTP quando fornito).
     let mut payload = serde_json::json!({ "name": user, "password": password });
-    if let Some(code) = read_code(args.code_file.as_deref())? {
+    if let Some(code) = code {
         payload["code"] = serde_json::json!(code);
     }
     let value = post_account("/v1/account/login", &payload)?;
@@ -224,13 +254,6 @@ pub fn login(
     if token.is_empty() {
         return Err(Failure::new(4, "protocol", "login senza token"));
     }
-    // Persist before reporting success: neither token nor MFA seed reaches
-    // process argv, REPL history, or the normal CLI output.
-    let path = std::env::var("FUB_SERVICES_TOKEN_FILE")
-        .ok()
-        .filter(|p| !p.trim().is_empty())
-        .map(std::path::PathBuf::from)
-        .unwrap_or(super::local::config_path(global, "services-token")?);
     super::local::save_owner_file(&path, token.as_bytes())?;
     let mut result = serde_json::json!({
         "account_id": account_id,
@@ -266,6 +289,14 @@ pub fn mfa_cmd(
             })?
         }
     };
+    if enroll && global.dry_run {
+        let secret_path = super::local::config_path(global, "mfa-secret")?;
+        print(&envelope_ok(serde_json::json!({
+            "dry_run": true, "would_enroll": true,
+            "would_write": secret_path.to_string_lossy(),
+        })));
+        return Ok(());
+    }
     if enroll {
         let value = mfa_post(&token, &serde_json::json!({ "enroll": true }))?;
         let secret = value
@@ -282,6 +313,12 @@ pub fn mfa_cmd(
     let code = read_code(code_file.as_deref())?.ok_or_else(|| {
         Failure::bad_args("mfa verify vuole --code-file F o FUB_SERVICES_MFA_CODE_FILE")
     })?;
+    if global.dry_run {
+        print(&envelope_ok(
+            serde_json::json!({ "dry_run": true, "would_verify": true }),
+        ));
+        return Ok(());
+    }
     let value = mfa_post(&token, &serde_json::json!({ "code": code }))?;
     print(&envelope_ok(serde_json::json!({
         "ok": value.get("ok").cloned().unwrap_or_default(),
