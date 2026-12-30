@@ -352,6 +352,10 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
           if (!andato && esito.refused === null) return { anteprima: null, rifiuto: "not_ready" };
           if (andato && altro === undefined && voce.fonte === "effetto") dipendenze.effettoApplicato?.(voce, valori);
         }
+        // Trova successivo senza un altro testo: si dice così, e le parole restano da cambiare.
+        if (voce.id === "edit.findNext" && esito.refused === "empty") {
+          return { anteprima: null, rifiuto: null, argomenti: t("draw.completo.find.none") };
+        }
         return { anteprima: esito.preview, rifiuto: esito.refused };
       };
       // La finestra risolve quando si chiude (OK, Annulla o Esc): allora la voce è di nuovo libera.

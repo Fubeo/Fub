@@ -21,7 +21,7 @@ motore	assets.list	Assets		web	F3	T22	da fare	interno	famiglia	lettura del motor
 motore	assets.export	Export Assets		web	F3	T22	da fare	ispettore/design/documento	famiglia		Esporta risorse
 motore	assets.settings.set	Asset Export Settings		web	F3	T22	da fare	ispettore/design/documento	famiglia		Impostazioni esportazione risorse
 motore	attributes.set	Attributes		dati	F4	T26	da fare	ispettore/design/documento	famiglia		Attributi
-motore	path.setFillRule	Fill Rule		tracciati	F1	T12	fatto	ispettore/design	famiglia	fill-rule sul tracciato, scritto solo dove cambia quello ereditato dal genitore (null se torna uguale, nonzero dentro un gruppo evenodd); Inverti e Rilascia su un composto evenodd la tengono; letto con attributes.info nella sezione Attributi del Design (test regola_di_riempimento, casi in tracciati.json)	Regola di riempimento
+motore	path.setFillRule	Fill Rule		tracciati	F1	T12	fatto	ispettore/design	famiglia	fill-rule sul tracciato, scritto solo dove cambia quello ereditato dal genitore (null se torna uguale, nonzero dentro un gruppo evenodd); Inverti e Rilascia su un composto evenodd la tengono; letto con attributes.info nella sezione Attributi del Design (test regola_di_riempimento, casi in tracciati.json); vuole i suoi valori	Regola di riempimento
 motore	brush.libraries	Brush Libraries		pennelli	F2	T17	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Librerie pennelli
 motore	brush.library	Brush Library		pennelli	F2	T17	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Libreria pennelli
 motore	brush.addFromLibrary	Add to Brushes	Window › Brush Libraries	pennelli	F2	T17	da fare	ispettore/risorse	famiglia		Aggiungi ai pennelli
@@ -48,24 +48,24 @@ motore	symbol.place	Place Symbol Instance		simboli	F3	T22	fatto	ispettore/risors
 motore	symbol.breakLink	Break Link to Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Interrompi collegamento al simbolo
 motore	symbol.edit	Edit Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia	la modalità di modifica dei simboli di Fub (il motore non tiene lo stato fra le richieste): apre il simbolo dove l'istanza sta; anche Ctrl+Invio, due tocchi, il pulsante e il doppio clic della sezione Simboli	Modifica simbolo
 motore	symbol.exitEditing	Exit Symbol Editing Mode		simboli	F3	T22	fatto	ispettore/risorse	famiglia	la modalità di modifica dei simboli di Fub (il motore non tiene lo stato fra le richieste): esce dal simbolo; anche Esc e la barra dell'isolamento	Esci dalla modalità modifica simbolo
-motore	symbol.update	Redefine Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Ridefinisci simbolo
-motore	symbol.delete	Delete Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Elimina simbolo
-motore	symbol.duplicate	Duplicate Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Duplica simbolo
-motore	symbol.replace	Replace Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Sostituisci simbolo
+motore	symbol.update	Redefine Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Ridefinisci simbolo
+motore	symbol.delete	Delete Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Elimina simbolo
+motore	symbol.duplicate	Duplicate Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Duplica simbolo
+motore	symbol.replace	Replace Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Sostituisci simbolo
 motore	symbol.instance.setAppearance	Symbol Instance Appearance		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Aspetto dell'istanza di simbolo
 motore	symbol.instance.reset	Reset Symbol Instance		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Reimposta istanza di simbolo
 motore	symbol.setCurrent	Current Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia	il simbolo corrente lo tiene la fila degli strumenti dei simboli e lo passa a ogni comando	Simbolo corrente
 motore	symbol.unused	Select All Unused		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Seleziona tutti gli elementi non usati
 motore	symbol.selectInstances	Select All Instances		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Seleziona tutte le istanze
-motore	symbol.spray	Symbol Sprayer		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Spruzzo simboli
-motore	symbol.adjust	Symbolism Tool		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Strumento Simbolismo
+motore	symbol.spray	Symbol Sprayer		simboli	F3	T22	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Spruzzo simboli
+motore	symbol.adjust	Symbolism Tool		simboli	F3	T22	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Strumento Simbolismo
 motore	shapeBuilder.merge	Shape Builder		forme	F1	T13	fatto	ispettore/design	famiglia		Generatore forme
 motore	shapeBuilder.regions	Shape Builder Regions		forme	F1	T13	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Aree del Generatore forme
-motore	livePaint.make	Make	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	i tracciati scelti diventano un gruppo vivo; il gruppo va nel file con la ricetta e si riapre vivo	Crea
-motore	livePaint.merge	Merge	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	porta i tracciati scelti nel gruppo vivo scelto, che tiene il suo id	Fondi
-motore	livePaint.release	Release	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	rende i tracciati di partenza e toglie la ricetta	Rilascia
-motore	livePaint.expand	Expand	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	lascia un gruppo semplice coi pezzi dipinti	Espandi
-motore	livePaint.gapOptions	Gap Options		trame	F2	T21	fatto	menu/oggetto	famiglia	finestra, che parte dalle opzioni del gruppo scelto; le opzioni restano nel file con la ricetta; la finestra è anche «ui.livePaintGapOptions»	Opzioni spazi vuoti
+motore	livePaint.make	Make	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto/pittura-dinamica	famiglia	i tracciati scelti diventano un gruppo vivo; il gruppo va nel file con la ricetta e si riapre vivo	Crea
+motore	livePaint.merge	Merge	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto/pittura-dinamica	famiglia	porta i tracciati scelti nel gruppo vivo scelto, che tiene il suo id	Fondi
+motore	livePaint.release	Release	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto/pittura-dinamica	famiglia	rende i tracciati di partenza e toglie la ricetta	Rilascia
+motore	livePaint.expand	Expand	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto/pittura-dinamica	famiglia	lascia un gruppo semplice coi pezzi dipinti	Espandi
+motore	livePaint.gapOptions	Gap Options		trame	F2	T21	fatto	menu/oggetto/pittura-dinamica	famiglia	finestra, che parte dalle opzioni del gruppo scelto; le opzioni restano nel file con la ricetta; la finestra è anche «ui.livePaintGapOptions»	Opzioni spazi vuoti
 motore	livePaint.fill	Live Paint Bucket		trame	F2	T21	fatto	interno	famiglia	lo usa il Secchiello: colora la faccia sotto il punto (fa vivi i tracciati scelti se serve)	Secchiello pittura dinamica
 motore	livePaint.strokeEdge	Live Paint Bucket (Stroke)		trame	F2	T21	fatto	interno	famiglia	lo usa il Secchiello: colora il bordo vicino al punto	Secchiello pittura dinamica (traccia)
 motore	livePaint.info	Live Paint Info		trame	F2	T21	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Informazioni pittura dinamica
@@ -105,9 +105,9 @@ motore	color.plates	Plates		colore	F1	T14	fatto	interno	famiglia	lettura del mot
 motore	edit.colors.overprintBlack	Overprint Black…	Edit › Edit Colors	colore	F1	T14	fatto	menu/modifica/colori	famiglia	finestra	Sovrastampa nero…
 motore	swatch.setSpot	Spot Color		colore	F1	T14	da fare	ispettore/design	famiglia	il formato non scrive la tinta piatta: il campione con spot è rifiutato da campioni.rs (T14)	Colore spot
 motore	colorTheme.list	Color Themes		colore	F1	T14	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Temi colore
-motore	colorTheme.save	Save Theme	Window › Color Themes	colore	F1	T14	fatto	ispettore/risorse	famiglia		Salva tema
+motore	colorTheme.save	Save Theme	Window › Color Themes	colore	F1	T14	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Salva tema
 motore	colorTheme.delete	Delete Theme	Window › Color Themes	colore	F1	T14	fatto	ispettore/risorse	famiglia		Elimina tema
-motore	colorTheme.addToSwatches	Add to Swatches	Window › Color Themes	colore	F1	T14	fatto	ispettore/risorse	famiglia	aggiunge i colori di un tema salvato come gruppo di colori col nome del tema (come swatch.newGroup): campioni globali con fub:group (scene-format-resources §2); il tema che non c'è è un errore degli argomenti in italiano (K6 T14 gruppi)	Aggiungi ai campioni
+motore	colorTheme.addToSwatches	Add to Swatches	Window › Color Themes	colore	F1	T14	fatto	ispettore/risorse	famiglia	aggiunge i colori di un tema salvato come gruppo di colori col nome del tema (come swatch.newGroup): campioni globali con fub:group (scene-format-resources §2); il tema che non c'è è un errore degli argomenti in italiano (K6 T14 gruppi); vuole i suoi valori	Aggiungi ai campioni
 motore	object.compoundShape.make	Make Compound Shape	Window › Pathfinder	forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia		Crea forma composta
 motore	object.compoundShape.setMode	Shape Mode	Window › Pathfinder	forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia	finestra, il metodo (T13: il campo in catalogo::FINESTRE_SCRITTE)	Metodo forma
 motore	object.compoundShape.release	Release Compound Shape	Window › Pathfinder	forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia		Rilascia forma composta
@@ -129,8 +129,8 @@ motore	css.selection	CSS Properties		web	F3	T22	da fare	interno	famiglia	lettura
 motore	css.generate	Generate CSS		web	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Genera CSS
 motore	css.export	Export CSS		web	F3	T22	da fare	ispettore/design/documento	famiglia		Esporta CSS
 motore	path.mirrorCut	Mirror & Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia		Specchia e taglia
-motore	path.lineCut	Line Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia		Taglio linea
-motore	path.rectCut	Rectangle Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia		Taglio rettangolare
+motore	path.lineCut	Line Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Taglio linea
+motore	path.rectCut	Rectangle Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Taglio rettangolare
 motore	dimension.create	Create Dimension		tavole	F2	T19	fatto	interno	famiglia	la crea lo strumento Quota col suo clic (i punti e il tipo arrivano dal gesto): fuori dalla ricerca	Crea quota
 motore	dimension.update	Update Dimensions		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Aggiorna quote
 motore	dimension.applyToAll	Apply to All		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Applica a tutti
@@ -138,8 +138,8 @@ motore	stroke.widthPoint.set	Width Point		aspetto	F1	T15	da fare	ispettore/desig
 motore	stroke.widthPoint.remove	Delete Width Point		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Elimina punto di larghezza
 motore	stroke.widthPoint.copy	Copy Width Point		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Copia punto di larghezza
 motore	stroke.widthProfile.set	Width Profile		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Profilo larghezza
-motore	object.liquify	Liquify		pennelli	F2	T17	fatto	ispettore/risorse	famiglia	il comando dei pennelli che deformano: i punti del pennello e le sue misure; con una selezione i tracciati scelti, senza quelli sotto il pennello; un tratto della penna di Fub è unmapped	Fluidifica
-motore	object.puppetWarp	Puppet Warp		trasforma	F1	T13	fatto	ispettore/design	famiglia		Alterazione marionetta
+motore	object.liquify	Liquify		pennelli	F2	T17	fatto	ispettore/risorse	famiglia	il comando dei pennelli che deformano: i punti del pennello e le sue misure; con una selezione i tracciati scelti, senza quelli sotto il pennello; un tratto della penna di Fub è unmapped; vuole i suoi valori	Fluidifica
+motore	object.puppetWarp	Puppet Warp		trasforma	F1	T13	fatto	ispettore/design	famiglia	vuole i suoi valori	Alterazione marionetta
 motore	object.puppetWarp.pins	Puppet Warp Pins		trasforma	F1	T13	fatto	ispettore/design	famiglia		Perni alterazione marionetta
 motore	perspective.grid.set	Define Perspective Grid		prospettiva	F4	T25	da fare	menu/visualizza	famiglia		Definisci griglia prospettica
 motore	perspective.grid.preset	Perspective Grid Preset		prospettiva	F4	T25	da fare	menu/visualizza	famiglia		Preset griglia prospettica
@@ -177,12 +177,12 @@ motore	view.guides.make	Make Guides	View › Guides	tavole	F2	T19	fatto	menu/vis
 motore	view.guides.release	Release Guides	View › Guides	tavole	F2	T19	fatto	menu/visualizza	famiglia	una guida del righello (index) diventa tracciato; i tracciati-guida vengono con Crea guide	Rilascia guide
 motore	view.guides.lock	Lock Guides	View › Guides	tavole	F2	T19	fatto	menu/visualizza	famiglia	blocco della sessione come in VectorCraft; il file ha anche il blocco di ogni guida (locked)	Blocca guide
 motore	view.guides.clear	Clear Guides	View › Guides	tavole	F2	T19	fatto	menu/visualizza	famiglia		Cancella guide
-motore	guide.add	Add Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Aggiungi guida
+motore	guide.add	Add Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	vuole i suoi valori	Aggiungi guida
 motore	guide.list	Guides		tavole	F2	T19	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Guide
 motore	guide.select	Select Guides		fub	—	T2	fub	fub	—	la scelta delle guide del client (tools/editor/guide-linee.ts): clic, Maiusc+clic, Canc, frecce (object.nudge con «guides»), trascinamento	Seleziona guide
-motore	guide.remove	Remove Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	più guide con «guides» (indici)	Rimuovi guida
-motore	guide.move	Move Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	più guide con «guides» (indici)	Sposta guida
-motore	guide.setLayer	Move Guide to Layer		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Sposta guida nel livello
+motore	guide.remove	Remove Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	più guide con «guides» (indici); vuole i suoi valori	Rimuovi guida
+motore	guide.move	Move Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	più guide con «guides» (indici); vuole i suoi valori	Sposta guida
+motore	guide.setLayer	Move Guide to Layer		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	vuole i suoi valori	Sposta guida nel livello
 motore	file.closeAll	Close All	File	fub	—	T2	fub	fub	—	chiudere le schede di Fub	Chiudi tutto
 motore	file.documentColorMode	Document Color Mode	File › Document Color Mode	formati	F3	T23	da fare	menu/file	famiglia		Metodo colore documento
 motore	file.info	File Info…	File	fub	—	T2	fub	fub	—	proprietà della nota di Fub; finestra	Informazioni file…
@@ -217,12 +217,12 @@ motore	edit.clear	Clear	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Cancella
 motore	edit.duplicate	Duplicate	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Duplica
 motore	effect.apply	Apply Effect		effetti	F2	T18	fatto	interno	famiglia	comando del motore dietro ogni voce del menu Effetto (la voce lo chiama col suo effetto e i valori della finestra); un effetto non fatto non è servito	Applica effetto
 motore	effect.list	Effects		effetti	F2	T18	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Effetti
-motore	effect.remove	Remove Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Rimuovi effetto
-motore	effect.setParams	Effect Options		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Opzioni effetto
+motore	effect.remove	Remove Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia	vuole i suoi valori	Rimuovi effetto
+motore	effect.setParams	Effect Options		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia	vuole i suoi valori	Opzioni effetto
 motore	effect.lightingPreset	3D Lighting Preset		effetti	F2	T18	fatto	menu/effetto	famiglia	finestra; la finestra chiede il preset (Standard, Diffusa, In alto a sinistra, Destra); il posto dell'effetto 3D nella pila degli oggetti scelti lo trova il client (completo/index.ts, aspetto-sezione.ts postoDel3D)	Predefinito illuminazione 3D
 motore	effect.expandAppearance	Expand Appearance	Object	effetti	F2	T18	fatto	menu/oggetto	famiglia		Espandi aspetto
-motore	effect.duplicate	Duplicate Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Duplica effetto
-motore	effect.move	Move Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Sposta effetto
+motore	effect.duplicate	Duplicate Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia	vuole i suoi valori	Duplica effetto
+motore	effect.move	Move Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia	vuole i suoi valori	Sposta effetto
 motore	object.expand	Expand…	Object	tracciati	F1	T12	fatto	menu/oggetto	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Espandi…
 motore	object.expand.info	Expand Options		tracciati	F1	T12	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Opzioni di espansione
 motore	text.missingFonts	Missing Fonts		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Font mancanti
@@ -230,7 +230,7 @@ motore	text.findFontFiles	Find Font Files		testo	F2	T16	da fare	interno	famiglia
 motore	text.addFontFiles	Add Font Files		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Aggiungi file dei font
 motore	text.fonts	Fonts in Document		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Font nel documento
 motore	text.replaceFont	Replace Font		testo	F2	T16	fatto	interno	famiglia	lo usa la finestra Trova carattere… del menu Testo: Cambia (solo i testi scelti) e Cambia tutto; un carattere che non c'è è un errore con il perché (BadArgs)	Sostituisci font
-motore	select.font	Select Text by Font		livelli	F1	T15	fatto	ispettore/livelli	famiglia	cerca i testi con il carattere (e lo stile, se c'è) in una delle loro parti, fra quelli visibili e sbloccati, dentro i gruppi e i livelli; la scelta della selezione non conta, e il comando non cambia il file. Un carattere che nel disegno non c'è, o c'è solo su testi nascosti o bloccati, è un errore con il perché (BadArgs)	Seleziona testo per font
+motore	select.font	Select Text by Font		livelli	F1	T15	fatto	ispettore/livelli	famiglia	cerca i testi con il carattere (e lo stile, se c'è) in una delle loro parti, fra quelli visibili e sbloccati, dentro i gruppi e i livelli; la scelta della selezione non conta, e il comando non cambia il file. Un carattere che nel disegno non c'è, o c'è solo su testi nascosti o bloccati, è un errore con il perché (BadArgs); vuole i suoi valori	Seleziona testo per font
 motore	text.fontList	Font List		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Elenco font
 motore	text.rescanFonts	Refresh Font List		testo	F2	T16	da fare	ispettore/design	famiglia		Aggiorna elenco font
 motore	paint.freeform.addPoint	Add Freeform Point		colore	F1	T14	da fare	ispettore/design	famiglia	il formato della scena non ha punti né linee per una sfumatura libera: una sfumatura si scrive solo come linearGradient o radialGradient (docs/reference/scene-format-resources.md), e famiglie/colore.rs la rifiuta (sfumatura_fuori_dalla_scena)	Aggiungi punto libero
@@ -244,9 +244,9 @@ motore	select.globalEdit	Start Global Edit	Select	livelli	F1	T15	da fare	menu/se
 motore	select.globalEditOptions	Global Edit Options		livelli	F1	T15	fatto	ispettore/livelli	famiglia	imposta le opzioni della modifica globale (Aspetto, Dimensione, tavole, oggetti fuori dalla tavola) nella sessione del motore, senza il file, e risponde con le opzioni e con il conteggio di ciò che Avvia prenderebbe (la stessa regola di appartenenza); un valore sbagliato è un errore con il perché. Avvia (select.globalEdit) è ancora da fare	Opzioni modifica globale
 motore	paint.editGradient	Gradient	Window › Gradient	colore	F1	T14	fatto	ispettore/design/sfumatura	famiglia	lineare e radiale, nella sezione Sfumatura: tipo, angolo, punti (aggiungi, togli, sposta, colore, opacità) e inverti; la scena la scrive come sfumatura privata. La sfumatura libera, il metodo percettivo, la retinatura, la sfumatura lungo il contorno e il punto di metà spostato la scena non li scrive: tornano non supportati	Sfumatura
 motore	paint.setGradientGeom	Gradient Vector		colore	F1	T14	fatto	ispettore/design/sfumatura	famiglia	gli estremi della sfumatura, dalla tavolozza dei comandi; sulla tela li mette lo strumento Sfumatura	Vettore sfumatura
-motore	gradient.selectStop	Select Gradient Stop		aspetto	F1	T15	fatto	ispettore/design/sfumatura	famiglia	scegliere un punto nella sezione Sfumatura lo dice al motore	Seleziona cursore colore
+motore	gradient.selectStop	Select Gradient Stop		aspetto	F1	T15	fatto	ispettore/design/sfumatura	famiglia	scegliere un punto nella sezione Sfumatura lo dice al motore; vuole i suoi valori	Seleziona cursore colore
 motore	gradient.presets.list	Gradient Presets		aspetto	F1	T15	fatto	interno	famiglia	lettura del motore: l'elenco della scelta nella sezione Sfumatura (le preimpostate del motore per tema, poi le salvate)	Gradient Presets
-motore	gradient.presets.apply	Apply Gradient Preset		aspetto	F1	T15	fatto	ispettore/design/sfumatura	famiglia	la scelta nella sezione Sfumatura: dà la preimpostata al colore mostrato (riempimento o contorno) degli oggetti scelti, in un passo di Annulla, con le regole di paint.editGradient	Apply Gradient Preset
+motore	gradient.presets.apply	Apply Gradient Preset		aspetto	F1	T15	fatto	ispettore/design/sfumatura	famiglia	la scelta nella sezione Sfumatura: dà la preimpostata al colore mostrato (riempimento o contorno) degli oggetti scelti, in un passo di Annulla, con le regole di paint.editGradient; vuole i suoi valori	Apply Gradient Preset
 motore	gradient.presets.save	Save Gradient Preset		aspetto	F1	T15	fatto	interno	famiglia	lettura del motore: «Salva» nella sezione Sfumatura; la preimpostata va nelle preferenze del motore (`draw.motore`), non nel file	Save Gradient Preset
 motore	gradient.presets.delete	Delete Gradient Preset		aspetto	F1	T15	fatto	interno	famiglia	lettura del motore: «Elimina» nella sezione Sfumatura, solo per una salvata	Delete Gradient Preset
 motore	object.vectorHalftone	Vector Halftone…	Object	immagini	F3	T20	da fare	menu/oggetto	famiglia	finestra	Retino vettoriale…
@@ -281,7 +281,7 @@ motore	layer.selectAll	Select Art		livelli	F1	T15	fatto	ispettore/livelli	famigl
 motore	layer.move	Move Rows		livelli	F1	T15	fatto	ispettore/livelli	famiglia	le righe vanno dentro, sopra o sotto il bersaglio; un livello o un gruppo bloccato non prende niente, una riga bloccata non si sposta (la sua copia, con `copy`, sì), una riga non va dentro se stessa	Sposta righe
 motore	node.move	Reorder		livelli	F1	T15	fatto	ispettore/livelli	famiglia	sposta una riga in un genitore e a un indice; una riga bloccata non si sposta, una riga non va dentro se stessa	Riordina
 motore	artboard.new	New Artboard	Window › Artboards	tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsante «Nuova tavola» della sezione Tavole del Design (senza oggetti scelti): una tavola nuova accanto all'ultima, che il file scrive come <svg> di tavola col suo foglio	Nuova tavola da disegno
-motore	artboard.delete	Delete Artboard	Window › Artboards	tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsante «Elimina tavola» della sezione Tavole: toglie la tavola scelta nell'elenco; spento con una tavola sola («Una tavola resta sempre.»)	Elimina tavola da disegno
+motore	artboard.delete	Delete Artboard	Window › Artboards	tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsante «Elimina tavola» della sezione Tavole: toglie la tavola scelta nell'elenco; spento con una tavola sola («Una tavola resta sempre.»); vuole i suoi valori	Elimina tavola da disegno
 motore	artboard.deleteEmpty	Delete Empty Artboards	Window › Artboards	tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsante «Elimina le tavole vuote» della sezione Tavole: toglie in un passo le tavole senza disegno	Elimina tavole da disegno vuote
 motore	artboard.setProps	Artboard Options…	Window › Artboards	tavole	F2	T19	fatto	ispettore/design/documento	famiglia	nella sezione Tavole il nome, la larghezza e l'altezza della tavola scelta; il colore, il blocco e i segni restano fuori finché il file non li tiene (scelta di formato aperta)	Opzioni tavola da disegno…
 motore	artboard.fitToArt	Fit to Artwork Bounds	Object › Artboards	tavole	F2	T19	fatto	menu/oggetto/tavole	famiglia	la tavola si adatta al disegno visibile che la tocca; dal menu, senza tavola, prende quella che ha il centro degli oggetti scelti, o la prima (VectorCraft prende quella attiva); la carta va con lei e la pagina cresce (test famiglie, caso tavola-adatta-disegno)	Adatta ai limiti della grafica
@@ -353,9 +353,9 @@ motore	appearance.newArt	New Art Appearance		aspetto	F1	T15	da fare	interno	fami
 motore	file.newPresets	New Document Presets		formati	F3	T23	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Preset nuovo documento
 motore	file.newPresets.save	Save Preset		formati	F3	T23	da fare	menu/file	famiglia		Salva preset
 motore	file.newPresets.delete	Delete Preset		formati	F3	T23	da fare	menu/file	famiglia		Elimina preset
-motore	object.objectsOnPath.attach	Attach	Object › Objects on Path	dinamici	F2	T21	fatto	menu/oggetto	famiglia	gli oggetti scelti vanno sul tracciato dato in un gruppo vivo, che il file tiene con la ricetta; dal menu, senza tracciato, sceglie lo strumento Oggetti sul tracciato	Aggancia
+motore	object.objectsOnPath.attach	Attach	Object › Objects on Path	dinamici	F2	T21	fatto	menu/oggetto/sul-tracciato	famiglia	gli oggetti scelti vanno sul tracciato dato in un gruppo vivo, che il file tiene con la ricetta; dal menu, senza tracciato, sceglie lo strumento Oggetti sul tracciato	Aggancia
 motore	object.objectsOnPath.options	Objects on Path Options		dinamici	F2	T21	fatto	ispettore/design	famiglia	la sezione «Oggetti sul tracciato» della scheda Design: punto di aggancio e rotazione dei gruppi scelti, come il pannello Proprietà di VectorCraft	Opzioni oggetti su tracciato
-motore	object.objectsOnPath.expand	Expand	Object › Objects on Path	dinamici	F2	T21	fatto	menu/oggetto	famiglia	il gruppo diventa un gruppo semplice del tracciato e degli oggetti, senza ricetta	Espandi
+motore	object.objectsOnPath.expand	Expand	Object › Objects on Path	dinamici	F2	T21	fatto	menu/oggetto/sul-tracciato	famiglia	il gruppo diventa un gruppo semplice del tracciato e degli oggetti, senza ricetta	Espandi
 motore	transparency.makeOpacityMask	Make Opacity Mask	Window › Transparency	aspetto	F1	T15	fatto	ispettore/design	famiglia	due o più oggetti: il più alto fa da maschera e la scena la scrive con la ricetta, con un `mask` e la sua regione (un oggetto solo, la maschera per clip spento o invertita sono unsupported; K6 T15 giro maschere)	Crea maschera di opacità
 motore	transparency.releaseOpacityMask	Release Opacity Mask	Window › Transparency	aspetto	F1	T15	da fare	ispettore/design	famiglia	Rilascia rimette il contenuto sopra ogni oggetto con id nuovi (il motore lo fa in più pezzi): la differenza non ha ancora una prova sul file, e senza prova non si scrive (K6 T15 giro maschere)	Rilascia maschera di opacità
 motore	transparency.disableOpacityMask	Disable Opacity Mask	Window › Transparency	aspetto	F1	T15	da fare	ispettore/design	famiglia	la scena non ha un attributo per una maschera disattivata, scollegata o invertita, né per una che non ritaglia: la ricetta la terrebbe, ma non è ancora provato che la riscrittura regga (K6 T15 giro maschere)	Disattiva maschera di opacità
@@ -372,39 +372,39 @@ motore	transparency.togglePageKnockoutGroup	Page Knockout Group	Window › Trans
 motore	object.setOverprint	Overprint		stampa	F4	T25	da fare	menu/file	famiglia		Sovrastampa
 motore	attributes.info	Attributes		dati	F4	T26	fatto	interno	famiglia	lettura del motore per l'ispettore, non una voce: gli ids tornano con l'id del file e un id del motore nel valore non passa (vale la selezione); la sezione Attributi del Design ne usa fillRule (test regola_di_riempimento). Sovrastampa, url e nota sono del motore: il file non li scrive (righe attributes.set e object.setOverprint)	Attributi
 motore	file.package	Package		formati	F3	T23	da fare	menu/file	famiglia		Crea pacchetto
-motore	paint.setFill	Fill		colore	F1	T14	fatto	ispettore/design	famiglia		Riempimento
-motore	paint.setStroke	Stroke		colore	F1	T14	fatto	ispettore/design	famiglia		Traccia
+motore	paint.setFill	Fill		colore	F1	T14	fatto	ispettore/design	famiglia	vuole i suoi valori	Riempimento
+motore	paint.setStroke	Stroke		colore	F1	T14	fatto	ispettore/design	famiglia	vuole i suoi valori	Traccia
 motore	paint.swap	Swap Fill and Stroke		colore	F1	T14	fatto	ispettore/design	famiglia		Inverti riempimento e traccia
 motore	paint.default	Default Fill and Stroke		colore	F1	T14	fatto	ispettore/design	famiglia		Riempimento e traccia predefiniti
 motore	paint.toggleActive	Toggle Fill/Stroke Focus		colore	F1	T14	fatto	ispettore/design	famiglia		Alterna attivazione riempimento/traccia
 motore	paint.none	None		colore	F1	T14	fatto	ispettore/design	famiglia		Nessuno
-motore	transparency.set	Transparency	Window › Transparency	aspetto	F1	T15	fatto	ispettore/design/trasparenza	famiglia		Trasparenza
+motore	transparency.set	Transparency	Window › Transparency	aspetto	F1	T15	fatto	ispettore/design/trasparenza	famiglia	vuole i suoi valori	Trasparenza
 motore	paint.invert	Invert		colore	F1	T14	fatto	ispettore/design	famiglia		Inverti
 motore	paint.complement	Complement		colore	F1	T14	fatto	ispettore/design	famiglia		Complementare
 motore	paint.lastColor	Apply Last Color		colore	F1	T14	fatto	ispettore/design	famiglia		Applica ultimo colore
 motore	paint.lastGradient	Apply Last Gradient		colore	F1	T14	fatto	ispettore/design/sfumatura	famiglia	il pulsante Sfumatura della sezione Colore, sul lato attivo	Applica ultima sfumatura
 motore	paint.recent	Recent Colors		colore	F1	T14	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Colori recenti
 motore	paint.proxies	Fill and Stroke		colore	F1	T14	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Riempimento e traccia
-motore	artboard.reorder	Move Artboard Up/Down		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsanti «Sposta su» e «Sposta giù» della sezione Tavole: cambiano l'ordine delle tavole nel file; spenti ai capi	Sposta tavola da disegno su/giù
+motore	artboard.reorder	Move Artboard Up/Down		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsanti «Sposta su» e «Sposta giù» della sezione Tavole: cambiano l'ordine delle tavole nel file; spenti ai capi; vuole i suoi valori	Sposta tavola da disegno su/giù
 motore	artboard.duplicate	Duplicate Artboard	Window › Artboards	tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsante «Duplica tavola» della sezione Tavole, col disegno se la casella «Il disegno va con la tavola» è spuntata; la copia si chiama «… copia»	Duplica tavola da disegno
 motore	artboard.copy	Copy Artboard		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsante «Copia tavola» della sezione Tavole (col disegno secondo la casella); poi Modifica › Incolla aggiunge la copia	Copia tavola da disegno
 motore	artboard.cut	Cut Artboard		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	pulsante «Taglia tavola» della sezione Tavole; spento con una tavola sola	Taglia tavola da disegno
 motore	text.setFormat	Character / Paragraph		testo	F2	T16	da fare	ispettore/design	famiglia		Carattere / Paragrafo
 motore	text.convertListToText	Convert to Text		testo	F2	T16	da fare	ispettore/design	famiglia		Converti in testo
-motore	path.appendAnchor	Add Anchor (Pen)		tracciati	F1	T12	fatto	ispettore/design	famiglia		Aggiungi ancoraggio (Penna)
-motore	path.close	Close Path		tracciati	F1	T12	fatto	ispettore/design	famiglia		Chiudi tracciato
+motore	path.appendAnchor	Add Anchor (Pen)		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Aggiungi ancoraggio (Penna)
+motore	path.close	Close Path		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Chiudi tracciato
 motore	path.moveAnchors	Move Anchors		tracciati	F1	T12	fatto	ispettore/design	famiglia		Sposta ancoraggi
-motore	path.setHandle	Move Direction Handle		tracciati	F1	T12	fatto	ispettore/design	famiglia		Sposta maniglia di direzione
-motore	path.moveAnchor	Move Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia		Sposta punto di ancoraggio
-motore	path.setAnchors	Set Anchors		tracciati	F1	T12	fatto	ispettore/design	famiglia		Imposta punti di ancoraggio
+motore	path.setHandle	Move Direction Handle		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Sposta maniglia di direzione
+motore	path.moveAnchor	Move Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Sposta punto di ancoraggio
+motore	path.setAnchors	Set Anchors		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Imposta punti di ancoraggio
 motore	path.reverse	Reverse Path Direction	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Inverti direzione tracciato
 motore	path.join	Join	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Unisci
 motore	path.average	Average…	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Media…
 motore	path.averageJoin	Average & Join…	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Media e unisci…
-motore	path.convertAnchors	Convert Anchor Points		tracciati	F1	T12	fatto	ispettore/design	famiglia		Converti punti di ancoraggio
+motore	path.convertAnchors	Convert Anchor Points		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Converti punti di ancoraggio
 motore	path.deleteAnchors	Delete Anchor Points		tracciati	F1	T12	fatto	ispettore/design	famiglia		Elimina punti di ancoraggio
-motore	path.reshape	Reshape		tracciati	F1	T12	fatto	ispettore/design	famiglia		Rimodella
-motore	path.insertAnchor	Add Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia		Aggiungi punto di ancoraggio
+motore	path.reshape	Reshape		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Rimodella
+motore	path.insertAnchor	Add Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Aggiungi punto di ancoraggio
 motore	path.cutAtAnchors	Cut Path at Selected Anchor Points		tracciati	F1	T12	fatto	ispettore/design	famiglia		Taglia tracciato nei punti di ancoraggio selezionati
 motore	object.pathfinder.unite	Unite	Window › Pathfinder	tracciati	F1	T12	fatto	menu/oggetto/elaborazione	famiglia		Unione
 motore	object.pathfinder.minusFront	Minus Front	Window › Pathfinder	tracciati	F1	T12	fatto	menu/oggetto/elaborazione	famiglia		Meno davanti
@@ -508,7 +508,7 @@ motore	select.key	Cancel Key Object		livelli	F1	T15	da fare	ispettore/livelli	fa
 motore	select.anchors	Select Anchors		livelli	F1	T15	da fare	ispettore/livelli	famiglia	non è una voce di menu: vuole un punto o un colore	Seleziona punti di ancoraggio
 motore	select.segments	Select Segments		livelli	F1	T15	da fare	ispettore/livelli	famiglia	non è una voce di menu: vuole un punto o un colore	Seleziona segmenti
 motore	select.anchorsMany	Select Anchors		livelli	F1	T15	da fare	ispettore/livelli	famiglia	non è una voce di menu: vuole un punto o un colore	Seleziona punti di ancoraggio
-motore	select.color	Select by Color		livelli	F1	T15	fatto	ispettore/livelli	famiglia	non è una voce di menu: vuole un colore di riempimento o di contorno, che si controlla in italiano prima del motore	Seleziona per colore
+motore	select.color	Select by Color		livelli	F1	T15	fatto	ispettore/livelli	famiglia	non è una voce di menu: vuole un colore di riempimento o di contorno, che si controlla in italiano prima del motore; vuole i suoi valori	Seleziona per colore
 motore	select.same.fillColor	Fill Color	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Colore riempimento
 motore	select.same.strokeColor	Stroke Color	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Colore traccia
 motore	select.same.strokeWeight	Stroke Weight	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Spessore traccia
@@ -524,8 +524,8 @@ motore	select.object.strayPoints	Stray Points	Select › Object	livelli	F1	T15	f
 motore	select.object.openPaths	Open Paths	Select › Object	livelli	F1	T15	fatto	menu/selezione/oggetto	famiglia		Tracciati aperti
 motore	select.same.graphicStyle	Graphic Style	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T15 Aspetto	Stile grafico
 motore	select.same.appearanceAttribute	Appearance Attribute	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T15 Aspetto	Attributo aspetto
-motore	shaper.scribble	Shaper		forme	F1	T13	fatto	colonna/forme	famiglia	dallo strumento Sagomatore: il gruppo Shaper va nel file come un elemento con la ricetta, le sorgenti dentro trasparenti, e riaperto si scarabocchia ancora	Shaper
-motore	shaper.select	Select Shaper Face		forme	F1	T13	fatto	colonna/forme	famiglia	dallo strumento Sagomatore: il clic sceglie una faccia del gruppo, il doppio clic la sorgente e passa alla Selezione	Seleziona faccia Shaper
+motore	shaper.scribble	Shaper		forme	F1	T13	fatto	colonna/forme	famiglia	dallo strumento Sagomatore: il gruppo Shaper va nel file come un elemento con la ricetta, le sorgenti dentro trasparenti, e riaperto si scarabocchia ancora; vuole i suoi valori	Shaper
+motore	shaper.select	Select Shaper Face		forme	F1	T13	fatto	colonna/forme	famiglia	dallo strumento Sagomatore: il clic sceglie una faccia del gruppo, il doppio clic la sorgente e passa alla Selezione; vuole i suoi valori	Seleziona faccia Shaper
 motore	shaper.release	Release Shaper Group	Object › Shaper	forme	F1	T13	da fare	menu/oggetto	famiglia	il gruppo Shaper ora sta nel file con la ricetta; manca il comando nel menu Oggetto › Shaper	Rilascia gruppo Shaper
 motore	shaper.expand	Expand Shaper Group	Object › Shaper	forme	F1	T13	da fare	menu/oggetto	famiglia	il gruppo Shaper ora sta nel file con la ricetta; manca il comando nel menu Oggetto › Shaper	Espandi gruppo Shaper
 motore	shaper.releaseSource	Remove from Shaper Group		forme	F1	T13	da fare	ispettore/design	famiglia	il gruppo Shaper ora sta nel file con la ricetta; manca il comando nel menu Oggetto › Shaper	Rimuovi dal gruppo Shaper
@@ -550,7 +550,7 @@ motore	object.slice.move	Move Slices		web	F3	T22	da fare	ispettore/design/docume
 motore	object.slice.delete	Delete Slices		web	F3	T22	da fare	ispettore/design/documento	famiglia		Elimina sezioni
 motore	object.slice.select	Select Slices		web	F3	T22	da fare	ispettore/design/documento	famiglia		Seleziona sezioni
 motore	stroke.set	Stroke Options	Window › Stroke	aspetto	F1	T15	fatto	ispettore/design/contorno	famiglia	spessore, estremi, angoli, limite dell'angolo, tratteggio e suo spostamento come attributi SVG; il tratto dentro (ritaglio) o fuori (maschera), il tratteggio adattato agli angoli e le frecce del motore disegnati in SVG con la ricetta (scene-format.md); i profili di spessore aspettano T27 (righe a parte)	Opzioni traccia
-motore	stroke.setAdvanced	Stroke Options		aspetto	F1	T15	fatto	ispettore/design/contorno	famiglia	la scala delle frecce del motore e lo scambio delle due punte, con le regole di stroke.set: le punte si ridisegnano in SVG e la ricetta ricorda la scala (tratto_avanzato.rs); il profilo rovesciato (come i profili di stroke.set) e il pennello non hanno ancora una forma nel file: unsupported	Opzioni traccia
+motore	stroke.setAdvanced	Stroke Options		aspetto	F1	T15	fatto	ispettore/design/contorno	famiglia	la scala delle frecce del motore e lo scambio delle due punte, con le regole di stroke.set: le punte si ridisegnano in SVG e la ricetta ricorda la scala (tratto_avanzato.rs); il profilo rovesciato (come i profili di stroke.set) e il pennello non hanno ancora una forma nel file: unsupported; vuole i suoi valori	Opzioni traccia
 motore	stroke.widthProfile.add	Add to Profiles		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Aggiungi ai profili
 motore	stroke.widthProfile.delete	Delete Profile		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Elimina profilo
 motore	stroke.widthProfile.reset	Reset Profiles		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Reimposta profili
@@ -574,36 +574,36 @@ motore	graphicStyle.addFromLibrary	Add to Graphic Styles	Window › Graphic Styl
 motore	graphicStyle.saveLibrary	Save Graphic Style Library…	Window › Graphic Styles	aspetto	F1	T15	da fare	ispettore/risorse	famiglia	finestra	Salva libreria stili grafici…
 motore	graphicStyle.loadLibrary	Other Library…	Window › Graphic Style Libraries	aspetto	F1	T15	da fare	ispettore/risorse	famiglia	finestra	Altra libreria…
 motore	swatch.new	New Swatch	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Nuovo campione
-motore	swatch.delete	Delete Swatch	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Elimina campione
-motore	swatch.newGroup	New Color Group	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	il gruppo è l'attributo fub:group dei suoi campioni (scene-format-resources §2), che il comando scrive; senza nome si chiama «Gruppo colori», i colori nuovi diventano campioni globali; un gruppo vuoto si rifiuta col perché in italiano, e si riapre uguale (K6 T14 gruppi, tests/campioni_gruppi.rs)	Nuovo gruppo colori
-motore	swatch.duplicate	Duplicate Swatch	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Duplica campione
+motore	swatch.delete	Delete Swatch	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Elimina campione
+motore	swatch.newGroup	New Color Group	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	il gruppo è l'attributo fub:group dei suoi campioni (scene-format-resources §2), che il comando scrive; senza nome si chiama «Gruppo colori», i colori nuovi diventano campioni globali; un gruppo vuoto si rifiuta col perché in italiano, e si riapre uguale (K6 T14 gruppi, tests/campioni_gruppi.rs); vuole i suoi valori	Nuovo gruppo colori
+motore	swatch.duplicate	Duplicate Swatch	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Duplica campione
 motore	swatch.sortByName	Sort by Name	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Ordina per nome
-motore	swatch.edit	Swatch Options	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Opzioni campione
+motore	swatch.edit	Swatch Options	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Opzioni campione
 motore	swatch.list	Swatches		colore	F1	T14	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Campioni
-motore	swatch.move	Move Swatch	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Sposta campione
+motore	swatch.move	Move Swatch	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Sposta campione
 motore	swatch.addUsedColors	Add Used Colors	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Aggiungi colori usati
 motore	swatch.unused	Select All Unused	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Seleziona tutti gli elementi non usati
-motore	swatch.merge	Merge Swatches	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia		Unisci campioni
-motore	swatch.ungroup	Ungroup Color Group	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	toglie fub:group dai campioni del gruppo, che restano dove sono; un gruppo che non c'è è un errore degli argomenti in italiano (K6 T14 gruppi)	Separa gruppo colori
+motore	swatch.merge	Merge Swatches	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Unisci campioni
+motore	swatch.ungroup	Ungroup Color Group	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	toglie fub:group dai campioni del gruppo, che restano dove sono; un gruppo che non c'è è un errore degli argomenti in italiano (K6 T14 gruppi); vuole i suoi valori	Separa gruppo colori
 motore	swatch.sortByKind	Sort by Kind	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	nel formato tutti i campioni sono colori pieni globali: l'ordine per specie non cambia niente, e il comando dà empty (K6 T14, campioni)	Ordina per tipo
 motore	swatch.spotOptions	Spot Colors	Window › Swatches	colore	F1	T14	da fare	ispettore/risorse	famiglia	il motore cambia un'opzione del documento (useLab) che il formato non scrive: il comando dà empty e al salvataggio l'opzione si perde (T14)	Colori spot
-motore	swatch.editGroup	Edit Color Group	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	cambia i colori del gruppo (chi usa un campione lo segue), ne aggiunge o ne toglie in fondo, e con rename lo rinomina: fub:group dei membri; senza colori si rifiuta col perché, il gruppo vuoto non si scrive (K6 T14 gruppi)	Modifica gruppo colori
+motore	swatch.editGroup	Edit Color Group	Window › Swatches	colore	F1	T14	fatto	ispettore/risorse	famiglia	cambia i colori del gruppo (chi usa un campione lo segue), ne aggiunge o ne toglie in fondo, e con rename lo rinomina: fub:group dei membri; senza colori si rifiuta col perché, il gruppo vuoto non si scrive (K6 T14 gruppi); vuole i suoi valori	Modifica gruppo colori
 motore	swatch.library.list	Swatch Libraries		colore	F1	T14	fatto	interno	famiglia		Librerie campioni
 motore	swatch.library.get	Swatch Library		colore	F1	T14	fatto	interno	famiglia		Libreria campioni
-motore	swatch.library.add	Add to Swatches	Window › Swatch Libraries	colore	F1	T14	fatto	ispettore/risorse	famiglia	i campioni entrano globali e senza gruppo, nell'ordine della libreria (decisione del coordinatore, T14); un nome già presente con lo stesso colore non si raddoppia, con un colore diverso prende un numero («Clay 1 2»); apply è spento (il colore si sceglie dopo)	Aggiungi ai campioni
+motore	swatch.library.add	Add to Swatches	Window › Swatch Libraries	colore	F1	T14	fatto	ispettore/risorse	famiglia	i campioni entrano globali e senza gruppo, nell'ordine della libreria (decisione del coordinatore, T14); un nome già presente con lo stesso colore non si raddoppia, con un colore diverso prende un numero («Clay 1 2»); apply è spento (il colore si sceglie dopo); vuole i suoi valori	Aggiungi ai campioni
 motore	swatch.resetDefaults	Default Swatches	Window › Swatch Libraries	colore	F1	T14	fatto	ispettore/risorse	famiglia	rimette i campioni di serie del motore coi nomi in italiano (campioni_predefiniti.rs), i grigi e i brillanti come gruppi; un nome già presente non torna; le quattro sfumature e i colori CMYK scritti in RGB sono perdite dell'esito; con replace chi usava un campione tolto tiene il suo colore, e un campione usato da un bloccato si rifiuta (locked) (K6 T14 gruppi)	Campioni predefiniti
 motore	swatch.library.save	Save Swatch Library…	Window › Swatches	colore	F1	T14	da fare	ispettore/risorse	famiglia	lettura pronta nel motore: il contenuto torna nella risposta, senza percorso né cartella utente. Da fare: l'indice del client non legge lo schema (path e data senza tipo, crates/fub-motori/src/modulo.rs)	Salva libreria campioni…
 motore	swatch.library.load	Other Library…	Window › Swatch Libraries	colore	F1	T14	da fare	ispettore/risorse	famiglia	lettura pronta nel motore: carica dai dati passati (data o dataBase64), mai da un percorso. Da fare: stessa causa dello schema (path e data senza tipo); la finestra è window.swatchLibrary.other	Altra libreria…
 motore	swatch.library.copyToUser	Copy to User Defined	Window › Swatch Libraries	colore	F1	T14	da fare	ispettore/risorse	famiglia	scrive la cartella utente del desktop, cioè su disco: il motore non lo fa (D11, 21/11: le librerie dell'utente stanno in .fub/plugins/fub.draw/librerie/, scritte da Fub)	Copia in Definito dall'utente
 motore	symbol.libraries	Symbol Libraries		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Librerie simboli
 motore	symbol.library	Symbol Library		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Libreria simboli
-motore	symbol.addFromLibrary	Add to Symbols	Window › Symbol Libraries	simboli	F3	T22	fatto	ispettore/risorse	famiglia		Aggiungi ai simboli
+motore	symbol.addFromLibrary	Add to Symbols	Window › Symbol Libraries	simboli	F3	T22	fatto	ispettore/risorse	famiglia	vuole i suoi valori	Aggiungi ai simboli
 motore	symbol.saveLibrary	Save Symbol Library…	Window › Symbols	simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Salva libreria simboli…
 motore	symbol.loadLibrary	Other Library…	Window › Symbol Libraries	simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Altra libreria…
 motore	text.tabs.set	Set Tab Stops	Window › Tabs	testo	F2	T16	da fare	ispettore/design	famiglia		Imposta tabulazioni
 motore	text.tabs.get	Tab Stops		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Tabulazioni
 motore	text.tabs.clear	Clear All Tabs	Window › Tabs	testo	F2	T16	da fare	ispettore/design	famiglia		Cancella tutte le tabulazioni
-motore	text.editRange	Edit Text		testo	F2	T16	fatto	ispettore/design	famiglia		Modifica testo
+motore	text.editRange	Edit Text		testo	F2	T16	fatto	ispettore/design	famiglia	vuole i suoi valori	Modifica testo
 motore	text.startList	Bullets and Numbering		testo	F2	T16	da fare	ispettore/design	famiglia		Punti elenco e numerazione
 motore	text.setRangeStyle	Character		testo	F2	T16	fatto	ispettore/design	famiglia		Carattere
 motore	text.touchType	Touch Type		testo	F2	T16	da fare	ispettore/design	famiglia		Ritocco testo
@@ -617,7 +617,7 @@ motore	type.size.increaseByFive	Increase Font Size by Five Steps		testo	F2	T16	f
 motore	type.size.decreaseByFive	Decrease Font Size by Five Steps		testo	F2	T16	fatto	ispettore/design	famiglia	Ctrl+Alt+Maiusc+,: −10 pt	Riduci dimensione font di cinque incrementi
 motore	type.resetTracking	Reset Tracking and Kerning		testo	F2	T16	fatto	ispettore/design	famiglia	Ctrl+Alt+Q: toglie la spaziatura	Reimposta spaziatura caratteri e crenatura
 motore	type.resetHorizontalScale	Reset Horizontal Scale		testo	F2	T16	fatto	ispettore/design	famiglia	il file non scrive la scala orizzontale: non c'è mai niente da reimpostare (rifiuto «vuoto»)	Reimposta scala orizzontale
-motore	text.discardEmpty	Discard Empty Type		testo	F2	T16	fatto	ispettore/design	famiglia		Scarta testo vuoto
+motore	text.discardEmpty	Discard Empty Type		testo	F2	T16	fatto	ispettore/design	famiglia	vuole i suoi valori	Scarta testo vuoto
 motore	object.textWrap.make	Make	Object › Text Wrap	testo	F2	T16	da fare	menu/oggetto	famiglia		Crea
 motore	object.textWrap.release	Release	Object › Text Wrap	testo	F2	T16	da fare	menu/oggetto	famiglia		Rilascia
 motore	object.textWrap.options	Text Wrap Options…	Object › Text Wrap	testo	F2	T16	da fare	menu/oggetto	famiglia	finestra	Opzioni testo attorno…
@@ -636,8 +636,8 @@ motore	type.systemLayout	System Layout		testo	F2	T16	da fare	ispettore/design	fa
 motore	type.fractionalWidths	Fractional Widths		testo	F2	T16	da fare	ispettore/design	famiglia		Larghezze frazionarie
 motore	text.setText	Set Text		testo	F2	T16	fatto	ispettore/design	famiglia		Imposta testo
 motore	text.areaOptions	Area Type Options…	Type	testo	F2	T16	fatto	menu/testo	famiglia	finestra	Opzioni testo in area…
-motore	text.reshapeArea	Reshape Type Area		testo	F2	T16	fatto	ispettore/design	famiglia		Rimodella area di testo
-motore	text.reshapePath	Reshape Type Path		testo	F2	T16	fatto	ispettore/design	famiglia		Reshape Type Path
+motore	text.reshapeArea	Reshape Type Area		testo	F2	T16	fatto	ispettore/design	famiglia	vuole i suoi valori	Rimodella area di testo
+motore	text.reshapePath	Reshape Type Path		testo	F2	T16	fatto	ispettore/design	famiglia	vuole i suoi valori	Reshape Type Path
 motore	text.fitHeadline	Fit Headline	Type	testo	F2	T16	da fare	menu/testo	famiglia		Adatta titolo
 motore	text.setStyle	Character		testo	F2	T16	fatto	ispettore/design	famiglia		Carattere
 motore	type.ruby	Ruby…		testo	F2	T16	da fare	ispettore/design	famiglia	finestra	Ruby…
@@ -649,7 +649,7 @@ motore	type.pathOptions	Type on a Path Options…	Type › Type on a Path	testo	
 motore	type.fillPlaceholder	Fill with Placeholder Text	Type	testo	F2	T16	fatto	menu/testo	famiglia	la frase di VectorCraft nel primo stile dei testi scelti; il testo in area si riempie fino alla cornice	Riempi con testo segnaposto
 motore	type.insert	Insert Character	Type	testo	F2	T16	fatto	menu/testo	famiglia	finestra; aggiunge in fondo ai testi scelti uno dei caratteri speciali di VectorCraft o un testo	Inserisci carattere
 motore	edit.findReplace	Find and Replace…	Edit	testo	F2	T16	fatto	menu/modifica	famiglia	finestra	Trova e sostituisci…
-motore	edit.findNext	Find Next	Edit	testo	F2	T16	fatto	menu/modifica	famiglia		Trova successivo
+motore	edit.findNext	Find Next	Edit	testo	F2	T16	fatto	menu/modifica	famiglia	finestra	Trova successivo
 motore	edit.pasteWithoutFormatting	Paste without Formatting	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla senza formattazione
 motore	variable.define	New Variable…	Window › Variables	dati	F4	T26	da fare	ispettore/design/documento	famiglia	finestra	Nuova variabile…
 motore	variable.delete	Delete Variable	Window › Variables	dati	F4	T26	da fare	ispettore/design/documento	famiglia		Elimina variabile
@@ -682,7 +682,7 @@ motore	view.saved.edit	Edit Views…	View	vista	F1	T11	da fare	menu/visualizza	f
 motore	view.saved.list	Saved Views		vista	F1	T11	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Viste salvate
 motore	view.transparencyGrid	Show Transparency Grid	View	vista	F1	T11	fatto	menu/visualizza	famiglia		Mostra griglia trasparenza
 motore	view.snapToGlyph.options	Snap to Glyph Options		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Opzioni di aggancio a glifo
-motore	select.magicWand	Magic Wand		livelli	F1	T15	fatto	ispettore/livelli	famiglia	il clic della Bacchetta magica; le opzioni sono della sessione del motore, come in VectorCraft (MenuState.wand): il client le ricorda per la corsa dell'app e le rimanda a ogni disegno aperto	Bacchetta magica
+motore	select.magicWand	Magic Wand		livelli	F1	T15	fatto	ispettore/livelli	famiglia	il clic della Bacchetta magica; le opzioni sono della sessione del motore, come in VectorCraft (MenuState.wand): il client le ricorda per la corsa dell'app e le rimanda a ogni disegno aperto; vuole i suoi valori	Bacchetta magica
 motore	magicWand.set	Magic Wand Options	Window › Magic Wand	livelli	F1	T15	fatto	ispettore/design	famiglia	la fila della Bacchetta magica (testata): caselle e tolleranze, una lettura che non fa un passo di annulla	Opzioni bacchetta magica
 motore	magicWand.options	Magic Wand Settings		livelli	F1	T15	fatto	interno	famiglia	la fila della Bacchetta magica le legge	Impostazioni bacchetta magica
 motore	document.exportForWeb	Save for Web		web	F3	T22	da fare	ispettore/design/documento	famiglia		Salva per il web
@@ -691,10 +691,10 @@ motore	webExport.settings	Save for Web Settings		web	F3	T22	da fare	interno	fami
 motore	webExport.presets.list	Save for Web Presets		web	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Preset di Salva per il web
 motore	webExport.presets.save	Save Save for Web Preset		web	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Salva preset di Salva per il web
 motore	webExport.presets.delete	Delete Save for Web Preset		web	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Elimina preset di Salva per il web
-motore	object.distort	Free Distort		trasforma	F1	T13	fatto	ispettore/design	famiglia		Distorsione libera
-motore	paint.sampleColor	Sample Color		colore	F1	T14	fatto	ispettore/design	famiglia		Campiona colore
+motore	object.distort	Free Distort		trasforma	F1	T13	fatto	ispettore/design	famiglia	vuole i suoi valori	Distorsione libera
+motore	paint.sampleColor	Sample Color		colore	F1	T14	fatto	ispettore/design	famiglia	vuole i suoi valori	Campiona colore
 motore	eyedropper.setOptions	Eyedropper Options		colore	F1	T14	fatto	ispettore/design	famiglia		Opzioni contagocce
-motore	artboard.move	Move Artboard		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	campi X e Y della sezione Tavole: spostano la tavola scelta, col disegno se la casella è spuntata	Sposta tavola da disegno
+motore	artboard.move	Move Artboard		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	campi X e Y della sezione Tavole: spostano la tavola scelta, col disegno se la casella è spuntata; vuole i suoi valori	Sposta tavola da disegno
 motore	addon.arrange.grid	Arrange in Grid	Object › Plug-ins › Arrange Tools	trasforma	F1	T13	fatto	menu/oggetto	famiglia		Disponi in griglia
 motore	addon.arrange.swap	Swap Objects	Object › Plug-ins › Arrange Tools	trasforma	F1	T13	fatto	menu/oggetto	famiglia		Scambia oggetti
 motore	addon.arrange.replace	Replace with Top Object	Object › Plug-ins › Arrange Tools	trasforma	F1	T13	fatto	menu/oggetto	famiglia		Sostituisci con l’oggetto superiore
@@ -716,10 +716,10 @@ motore	addon.color.applyNearestSwatch	Apply Nearest Swatch	Object › Plug-ins �
 motore	addon.document.saveTimestampedCopy	Save a Timestamped Copy	Object › Plug-ins › Document Tools	pulizia	F2	T17	da fare	menu/oggetto	famiglia		Salva una copia con data e ora
 motore	addon.document.exportAllOpen	Export All Open Documents	Object › Plug-ins › Document Tools	pulizia	F2	T17	da fare	menu/oggetto	famiglia		Export All Open Documents
 motore	addon.document.symbolsFromLayers	New Symbols from Layers	Object › Plug-ins › Document Tools	pulizia	F2	T17	da fare	menu/oggetto	famiglia		Nuovi simboli dai livelli
-motore	addon.pathtools.erase	Anchor Eraser Brush		tracciati	F1	T12	fatto	ispettore/design	famiglia		Pennello gomma punti di ancoraggio
-motore	addon.pathtools.extend	Extend Path		tracciati	F1	T12	fatto	ispettore/design	famiglia		Estendi tracciato
+motore	addon.pathtools.erase	Anchor Eraser Brush		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Pennello gomma punti di ancoraggio
+motore	addon.pathtools.extend	Extend Path		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Estendi tracciato
 motore	addon.pathtools.inspect	Measure & Inspect		tracciati	F1	T12	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Misura e ispeziona
-motore	addon.pathtools.setAnchor	Set Anchor		tracciati	F1	T12	fatto	ispettore/design	famiglia		Imposta punto di ancoraggio
+motore	addon.pathtools.setAnchor	Set Anchor		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Imposta punto di ancoraggio
 motore	addon.pathtools.smooth	Make Smooth	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rendi arrotondato
 motore	addon.pathtools.corner	Make Corner	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rendi angolo
 motore	addon.pathtools.equalize	Equalize Handles	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Uguaglia maniglie
@@ -727,15 +727,15 @@ motore	addon.pathtools.removeKeepShape	Remove Points, Keep Shape	Object › Plug
 motore	addon.pathtools.addPoints	Add Points to Segments…	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra: quanti punti per segmento, da 1 a 100 (una distanza il motore non la conosce). Test: tests/famiglie/tracciati.json (aperto due punti, chiuso un punto per segmento, bloccato, valori fuori); tests/aggiungi_punti.rs (spenta su niente, testo e forme primitive, con la frase; unsupported prima del motore); completo/finestre-aggiungi-punti.test.ts (finestra, OK una volta, Annulla, doppio clic, voce spenta); l'annullamento al byte è in completo/casi.test.ts	Aggiungi punti ai segmenti…
 motore	addon.pathtools.close	Close Path	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Chiudi tracciato
 motore	addon.pathtools.crossings	Add Points at Crossings	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Aggiungi punti agli incroci
-motore	addon.pathtools.slideAnchor	Slide Anchor Along Path		tracciati	F1	T12	fatto	ispettore/design	famiglia	tracciato chiuso: la matrice transform coincide col contorno riaperto a 0,01 pt (tests/tracciati_matrice.rs)	Fai scorrere il punto di ancoraggio lungo il tracciato
+motore	addon.pathtools.slideAnchor	Slide Anchor Along Path		tracciati	F1	T12	fatto	ispettore/design	famiglia	tracciato chiuso: la matrice transform coincide col contorno riaperto a 0,01 pt (tests/tracciati_matrice.rs); vuole i suoi valori	Fai scorrere il punto di ancoraggio lungo il tracciato
 motore	addon.pathtools.divideDashes	Divide into Dashes	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Dividi in trattini
 motore	addon.pathtools.expandDashes	Expand Dashes into Paths	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Espandi trattini in tracciati
-motore	addon.pen.append	Smart Pen		tracciati	F1	T12	fatto	ispettore/design	famiglia		Penna intelligente
-motore	addon.pen.close	Close Path		tracciati	F1	T12	fatto	ispettore/design	famiglia		Chiudi tracciato
-motore	addon.pen.segment	Straight or Curved Segment		tracciati	F1	T12	fatto	ispettore/design	famiglia		Segmento diritto o curvo
-motore	addon.pen.removePoint	Remove Points, Keep Shape		tracciati	F1	T12	fatto	ispettore/design	famiglia		Rimuovi punti, mantieni forma
-motore	addon.pen.togglePoint	Convert Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia		Converti punto di ancoraggio
-motore	addon.pen.reshape	Reshape Segment		tracciati	F1	T12	fatto	ispettore/design	famiglia		Rimodella segmento
+motore	addon.pen.append	Smart Pen		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Penna intelligente
+motore	addon.pen.close	Close Path		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Chiudi tracciato
+motore	addon.pen.segment	Straight or Curved Segment		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Segmento diritto o curvo
+motore	addon.pen.removePoint	Remove Points, Keep Shape		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Rimuovi punti, mantieni forma
+motore	addon.pen.togglePoint	Convert Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Converti punto di ancoraggio
+motore	addon.pen.reshape	Reshape Segment		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Rimodella segmento
 motore	addon.pen.nextSegment	Next Segment	Object › Plug-ins › Smart Pen	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	preferenza della penna intelligente (il prossimo segmento curvo o dritto), aspetta T12 (giro 3)	Segmento successivo
 motore	addon.pen.closeJoin	Close or Join	Object › Plug-ins › Smart Pen	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Chiudi o unisci
 motore	addon.cleanup.breakText	Break Text	Object › Plug-ins › Artwork Cleanup	pulizia	F2	T17	da fare	menu/oggetto	famiglia		Dividi testo
@@ -762,19 +762,19 @@ motore	clipboard.importText	Load Text into Clipboard		nucleo	F1	T11	fatto	intern
 motore	clipboard.importPdf	Load PDF into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	aspetta T23	Carica PDF negli appunti
 motore	clipboard.importEmf	Load Metafile into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	aspetta T23	Carica metafile negli appunti
 motore	clipboard.importEps	Load EPS into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	aspetta T23	Carica EPS negli appunti
-motore	path.freehand	Pencil		tracciati	F1	T12	fatto	ispettore/design	famiglia		Matita
-motore	path.curvature	Curvature		tracciati	F1	T12	fatto	ispettore/design	famiglia		Curvatura
-motore	path.curvatureEdit	Curvature		tracciati	F1	T12	fatto	ispettore/design	famiglia		Curvatura
-motore	path.removeAnchor	Delete Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia		Elimina punto di ancoraggio
+motore	path.freehand	Pencil		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Matita
+motore	path.curvature	Curvature		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Curvatura
+motore	path.curvatureEdit	Curvature		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Curvatura
+motore	path.removeAnchor	Delete Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Elimina punto di ancoraggio
 motore	path.removeAnchors	Remove Anchor Points	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rimuovi punti di ancoraggio
-motore	path.convertAnchor	Convert Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia		Converti punto di ancoraggio
-motore	path.reshapeSegment	Reshape Segment		tracciati	F1	T12	fatto	ispettore/design	famiglia		Rimodella segmento
-motore	path.split	Split Path		tracciati	F1	T12	fatto	ispettore/design	famiglia		Dividi tracciato
-motore	path.knife	Knife		tracciati	F1	T12	fatto	ispettore/design	famiglia		Coltello
-motore	path.eraseRegion	Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia		Gomma
-motore	path.eraseSegments	Path Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia		Gomma tracciato
-motore	path.smoothRegion	Smooth		tracciati	F1	T12	fatto	ispettore/design	famiglia		Smussa
-motore	path.joinScrub	Join		tracciati	F1	T12	fatto	ispettore/design	famiglia		Unisci
+motore	path.convertAnchor	Convert Anchor Point		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Converti punto di ancoraggio
+motore	path.reshapeSegment	Reshape Segment		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Rimodella segmento
+motore	path.split	Split Path		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Dividi tracciato
+motore	path.knife	Knife		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Coltello
+motore	path.eraseRegion	Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Gomma
+motore	path.eraseSegments	Path Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Gomma tracciato
+motore	path.smoothRegion	Smooth		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Smussa
+motore	path.joinScrub	Join		tracciati	F1	T12	fatto	ispettore/design	famiglia	vuole i suoi valori	Unisci
 motore	path.blob	Blob Brush		tracciati	F1	T12	fatto	ispettore/design	famiglia	colpo a rilascio col colore `color` (#rrggbb) e i punti; diametro di serie del motore (10 pt); fonde col tracciato pieno dello stesso colore che tocca; lo strumento in barra è la riga blobBrush	Pennello tondo
 motore	document.open	Open Document		fub	—	T2	fub	fub	—	aprire dal vault (il motore non legge il disco)	Apri documento
 motore	file.list	List Folder		fub	—	T2	fub	fub	—	le schede aperte di Fub	Elenca cartella
@@ -810,25 +810,25 @@ motore	flattener.presets.delete	Delete Transparency Flattener Preset		stampa	F4	
 motore	flattener.presets.import	Import Transparency Flattener Presets		stampa	F4	T25	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Importa preset appiattimento trasparenza
 motore	flattener.presets.export	Export Transparency Flattener Presets		stampa	F4	T25	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Esporta preset di appiattimento trasparenza
 motore	flattener.preview	Flattener Preview		stampa	F4	T25	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Anteprima appiattimento
-motore	graph.create	Create Graph		grafici	F4	T25	fatto	colonna	famiglia		Crea grafico
+motore	graph.create	Create Graph		grafici	F4	T25	fatto	colonna	famiglia	vuole i suoi valori	Crea grafico
 motore	graph.setData	Data…	Object › Graph	grafici	F4	T25	fatto	menu/oggetto	famiglia	finestra	Dati…
 motore	graph.setType	Type…	Object › Graph	grafici	F4	T25	fatto	menu/oggetto	famiglia	finestra	Tipo…
 motore	graph.design	Design…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Design…
 motore	graph.column	Column…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Colonna…
 motore	graph.marker	Marker…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Indicatore…
-motore	object.blend.make	Make	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	gli oggetti scelti (o `ids`) diventano una fusione viva; passi, distanza o colore uniforme, e i punti da cui parte; il file la tiene con la ricetta	Crea
-motore	object.blend.release	Release	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	tornano gli oggetti chiave, la dorsale resta come tracciato senza colore	Rilascia
-motore	object.blend.options	Blend Options…	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	la finestra parte dalle opzioni della fusione scelta, o da quelle delle fusioni nuove	Opzioni fusione…
-motore	object.blend.expand	Expand	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	la fusione diventa un gruppo delle chiavi e dei passi	Espandi
-motore	object.blend.replaceSpine	Replace Spine	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	il tracciato scelto diventa la dorsale della fusione scelta	Sostituisci dorsale
-motore	object.blend.reverseSpine	Reverse Spine	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	le chiavi invertono l'ordine lungo la dorsale	Inverti dorsale
+motore	object.blend.make	Make	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	gli oggetti scelti (o `ids`) diventano una fusione viva; passi, distanza o colore uniforme, e i punti da cui parte; il file la tiene con la ricetta	Crea
+motore	object.blend.release	Release	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	tornano gli oggetti chiave, la dorsale resta come tracciato senza colore	Rilascia
+motore	object.blend.options	Blend Options…	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	la finestra parte dalle opzioni della fusione scelta, o da quelle delle fusioni nuove	Opzioni fusione…
+motore	object.blend.expand	Expand	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	la fusione diventa un gruppo delle chiavi e dei passi	Espandi
+motore	object.blend.replaceSpine	Replace Spine	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	il tracciato scelto diventa la dorsale della fusione scelta	Sostituisci dorsale
+motore	object.blend.reverseSpine	Reverse Spine	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	le chiavi invertono l'ordine lungo la dorsale	Inverti dorsale
 motore	object.blend.info	Blend Info		dinamici	F2	T21	fatto	interno	famiglia	le opzioni della fusione scelta, con gli id del file	Informazioni fusione
-motore	object.blend.spine.moveAnchor	Move Spine Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	sposta un punto della dorsale (o una maniglia); la chiave sopra segue	Sposta punto dorsale
-motore	object.blend.spine.convertAnchor	Convert Anchor Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	punto della dorsale liscio o d'angolo	Converti punto di ancoraggio
-motore	object.blend.spine.reshapeSegment	Reshape Spine Segment		dinamici	F2	T21	fatto	menu/oggetto	famiglia	piega un tratto della dorsale	Rimodella segmento della dorsale
-motore	object.blend.spine.addAnchor	Add Spine Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	aggiunge un punto alla dorsale	Aggiungi punto alla dorsale
-motore	object.blend.spine.removeAnchor	Delete Spine Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	toglie un punto della dorsale senza chiave	Elimina punto della dorsale
-motore	object.blend.reverseFrontToBack	Reverse Front to Back	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	inverte l'ordine di sovrapposizione	Inverti davanti/dietro
+motore	object.blend.spine.moveAnchor	Move Spine Point		dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	sposta un punto della dorsale (o una maniglia); la chiave sopra segue; vuole i suoi valori	Sposta punto dorsale
+motore	object.blend.spine.convertAnchor	Convert Anchor Point		dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	punto della dorsale liscio o d'angolo; vuole i suoi valori	Converti punto di ancoraggio
+motore	object.blend.spine.reshapeSegment	Reshape Spine Segment		dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	piega un tratto della dorsale; vuole i suoi valori	Rimodella segmento della dorsale
+motore	object.blend.spine.addAnchor	Add Spine Point		dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	aggiunge un punto alla dorsale; vuole i suoi valori	Aggiungi punto alla dorsale
+motore	object.blend.spine.removeAnchor	Delete Spine Point		dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	toglie un punto della dorsale senza chiave; vuole i suoi valori	Elimina punto della dorsale
+motore	object.blend.reverseFrontToBack	Reverse Front to Back	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto/fusione	famiglia	inverte l'ordine di sovrapposizione	Inverti davanti/dietro
 motore	object.envelope.makeWithWarp	Make with Warp…	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia	finestra	Crea con alterazione…
 motore	object.envelope.makeWithMesh	Make with Mesh…	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia	finestra	Crea con trama…
 motore	object.envelope.makeWithTopObject	Make with Top Object	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Crea con oggetto superiore
@@ -841,13 +841,13 @@ motore	object.envelope.expand	Expand	Object › Envelope Distort	dinamici	F2	T21
 motore	object.envelope.editContents	Edit Contents	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Modifica contenuto
 motore	object.envelope.setMeshPoint	Move Envelope Mesh Point		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Sposta punto trama involucro
 motore	object.mesh.create	Create Gradient Mesh…	Object	trame	F2	T21	fatto	menu/oggetto	famiglia	la finestra chiede righe, colonne, aspetto e luce; un tracciato pieno, una sfumatura o un'immagine incorporata diventano trama; il file la tiene con la ricetta e la disegna a tasselli	Crea trama sfumatura…
-motore	object.mesh.setPointColor	Set Mesh Point Color		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Imposta colore punto trama
-motore	object.mesh.movePoint	Move Mesh Point		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Sposta punto trama
-motore	object.mesh.movePoints	Move Mesh Points		trame	F2	T21	fatto	ispettore/design	famiglia	id e items[].id tradotti dalla famiglia trame	Sposta punti trama
-motore	object.mesh.addLine	Add Mesh Line		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Aggiungi linea trama
-motore	object.mesh.deletePoint	Delete Mesh Point		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Elimina punto trama
+motore	object.mesh.setPointColor	Set Mesh Point Color		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame; vuole i suoi valori	Imposta colore punto trama
+motore	object.mesh.movePoint	Move Mesh Point		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame; vuole i suoi valori	Sposta punto trama
+motore	object.mesh.movePoints	Move Mesh Points		trame	F2	T21	fatto	ispettore/design	famiglia	id e items[].id tradotti dalla famiglia trame; vuole i suoi valori	Sposta punti trama
+motore	object.mesh.addLine	Add Mesh Line		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame; vuole i suoi valori	Aggiungi linea trama
+motore	object.mesh.deletePoint	Delete Mesh Point		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame; vuole i suoi valori	Elimina punto trama
 motore	object.mesh.expand	Expand Gradient Mesh	Object	trame	F2	T21	fatto	menu/oggetto	famiglia	senza una trama scelta il comando è spento con la frase di VectorCraft	Espandi trama sfumatura
-motore	object.transform	Transform		trasforma	F1	T13	fatto	ispettore/design	famiglia		Trasforma
+motore	object.transform	Transform		trasforma	F1	T13	fatto	ispettore/design	famiglia	vuole i suoi valori	Trasforma
 motore	object.move	Move…	Object › Transform	trasforma	F1	T13	fatto	menu/oggetto/trasforma	famiglia	finestra	Sposta…
 motore	object.rotate	Rotate…	Object › Transform	trasforma	F1	T13	fatto	menu/oggetto/trasforma	famiglia	finestra	Ruota…
 motore	object.scale	Scale…	Object › Transform	trasforma	F1	T13	fatto	menu/oggetto/trasforma	famiglia	finestra	Scala…
@@ -875,8 +875,8 @@ motore	object.clippingMask.editMask	Edit Clipping Path	Object › Clipping Mask	
 motore	object.isolate	Enter Isolation Mode		fub	—	T11	fub	fub	—	«Isola» di Fub nel tasto destro del disegno (il motore non tiene lo stato fra le richieste)	Entra in modalità isolamento
 motore	object.exitIsolation	Exit Isolation Mode		fub	—	T11	fub	fub	—	«Esci dall'isolamento» di Fub nel tasto destro, o Esc	Esci dalla modalità isolamento
 motore	object.setProps	Object Properties		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Proprietà oggetto
-motore	object.align	Align	Window › Align	trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Allinea
-motore	object.distribute	Distribute	Window › Align	trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Distribuisci
+motore	object.align	Align	Window › Align	trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia	vuole i suoi valori	Allinea
+motore	object.distribute	Distribute	Window › Align	trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia	vuole i suoi valori	Distribuisci
 motore	object.distributeSpacing	Distribute Spacing	Window › Align	trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Distribuisci spaziatura
 motore	object.setBounds	Set Bounds		trasforma	F1	T13	fatto	ispettore/design	famiglia		Imposta limiti
 motore	object.expandShape	Expand Shape	Object › Shape	forme	F1	T13	fatto	menu/oggetto	famiglia		Espandi forma

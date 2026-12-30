@@ -144,8 +144,8 @@ Generatore forme ci sono due strumenti:
   faccia scelta si colora dal pannello del colore. I bordi non si scelgono
   ancora come oggetti del file.
 
-Il menu Oggetto offre «Crea», «Unisci», «Rilascia», «Espandi» e «Opzioni
-spazi vuoti». La finestra delle opzioni parte da quelle del gruppo scelto:
+Il menu Oggetto › Pittura dinamica offre «Crea», «Fondi», «Rilascia»,
+«Espandi» e «Opzioni spazi vuoti». La finestra delle opzioni parte da quelle del gruppo scelto:
 rileva gli spazi, fin dove il colore si ferma (spazi piccoli 3 pt, medi 6,
 grandi 12, o i punti scritti fino a 72), il colore che li mostra e «Chiudi gli
 spazi con tracciati», che aggiunge una linea senza colore su ogni spazio. Il
@@ -184,9 +184,9 @@ casella del Generatore forme:
 - Alt-clic o doppio clic aprono le Opzioni fusione.
 
 Il menu Oggetto › Fusione offre Crea (almeno due oggetti scelti), Rilascia,
-Espandi, Sostituisci dorsale (una fusione e un tracciato), Inverti dorsale,
-Inverti davanti/dietro e i comandi sui punti della dorsale. Sono spenti, con
-la frase che dice perché, se fra gli oggetti scelti non c'è una fusione. La
+Espandi, Sostituisci dorsale (una fusione e un tracciato), Inverti dorsale e
+Inverti davanti/dietro. Sono spenti, con la frase che dice perché, se fra gli
+oggetti scelti non c'è una fusione. La
 finestra «Opzioni fusione…» chiede la spaziatura (colore uniforme, passi da 1
 a 1000, distanza in punti), l'orientamento (alla pagina o al tracciato),
 l'andamento, la rampa (da 0 a 100 %) e lo spostamento del colore (da −100 a
@@ -214,9 +214,8 @@ Gli Oggetti sul tracciato funzionano come in VectorCraft. Lo strumento
   di ogni oggetto che tocca il tracciato) e la Rotazione (da −360° a 360°):
   valgono per gli oggetti attaccati dopo.
 
-Il menu Oggetto › Oggetti sul tracciato offre Attacca (senza un tracciato
-sceglie lo strumento), Opzioni ed Espandi; Opzioni ed Espandi vogliono un
-gruppo fra gli oggetti scelti o attorno a uno. Il gruppo va nel file con la
+Il menu Oggetto › Oggetti sul tracciato offre Aggancia (sceglie lo strumento)
+ed Espandi, che vuole un gruppo fra gli oggetti scelti o attorno a uno. Il gruppo va nel file con la
 ricetta: modificando il tracciato gli oggetti lo seguono, anche dopo la
 riapertura. La sezione «Oggetti sul tracciato», nella scheda Design, c'è solo
 quando ogni oggetto scelto è un gruppo: Perno e Rotazione sono quelli dei

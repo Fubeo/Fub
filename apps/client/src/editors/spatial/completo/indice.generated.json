@@ -303,7 +303,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -335,7 +336,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -367,7 +369,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -383,7 +386,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -415,7 +419,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -431,7 +436,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -463,7 +469,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -479,7 +486,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -495,7 +503,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -511,7 +520,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -623,7 +633,8 @@
       "famiglia": "tavole",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -703,7 +714,8 @@
       "famiglia": "tavole",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -751,7 +763,8 @@
       "famiglia": "tavole",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -991,7 +1004,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1039,7 +1053,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1439,7 +1454,7 @@
       "famiglia": "testo",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": true
     },
     {
       "fonte": "motore",
@@ -1583,7 +1598,8 @@
       "famiglia": "effetti",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1647,7 +1663,8 @@
       "famiglia": "effetti",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1663,7 +1680,8 @@
       "famiglia": "effetti",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1679,7 +1697,8 @@
       "famiglia": "effetti",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1727,7 +1746,8 @@
       "famiglia": "aspetto",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1791,7 +1811,8 @@
       "famiglia": "aspetto",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1807,7 +1828,8 @@
       "famiglia": "grafici",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1855,7 +1877,8 @@
       "famiglia": "tavole",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1887,7 +1910,8 @@
       "famiglia": "tavole",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1903,7 +1927,8 @@
       "famiglia": "tavole",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -1919,7 +1944,8 @@
       "famiglia": "tavole",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2203,7 +2229,7 @@
         "it": "Espandi",
         "en": "Expand"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/pittura-dinamica",
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
@@ -2235,7 +2261,7 @@
         "it": "Opzioni spazi vuoti",
         "en": "Gap Options"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/pittura-dinamica",
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
@@ -2267,7 +2293,7 @@
         "it": "Crea",
         "en": "Make"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/pittura-dinamica",
       "famiglia": "trame",
       "tasto": "Cmd+Alt+X",
       "effetto": "cambia",
@@ -2283,7 +2309,7 @@
         "it": "Fondi",
         "en": "Merge"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/pittura-dinamica",
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
@@ -2299,7 +2325,7 @@
         "it": "Rilascia",
         "en": "Release"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/pittura-dinamica",
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
@@ -2383,7 +2409,8 @@
       "famiglia": "trasforma",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2475,7 +2502,7 @@
         "it": "Espandi",
         "en": "Expand"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
@@ -2507,7 +2534,7 @@
         "it": "Crea",
         "en": "Make"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": "Cmd+Alt+B",
       "effetto": "cambia",
@@ -2523,7 +2550,7 @@
         "it": "Opzioni fusione…",
         "en": "Blend Options…"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
@@ -2539,7 +2566,7 @@
         "it": "Rilascia",
         "en": "Release"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": "Cmd+Alt+Shift+B",
       "effetto": "cambia",
@@ -2555,7 +2582,7 @@
         "it": "Sostituisci dorsale",
         "en": "Replace Spine"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
@@ -2571,7 +2598,7 @@
         "it": "Inverti davanti/dietro",
         "en": "Reverse Front to Back"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
@@ -2587,7 +2614,7 @@
         "it": "Inverti dorsale",
         "en": "Reverse Spine"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
@@ -2603,11 +2630,12 @@
         "it": "Aggiungi punto alla dorsale",
         "en": "Add Spine Point"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2619,11 +2647,12 @@
         "it": "Converti punto di ancoraggio",
         "en": "Convert Anchor Point"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2635,11 +2664,12 @@
         "it": "Sposta punto dorsale",
         "en": "Move Spine Point"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2651,11 +2681,12 @@
         "it": "Elimina punto della dorsale",
         "en": "Delete Spine Point"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2667,11 +2698,12 @@
         "it": "Rimodella segmento della dorsale",
         "en": "Reshape Spine Segment"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/fusione",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2863,7 +2895,8 @@
       "famiglia": "trasforma",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -2879,7 +2912,8 @@
       "famiglia": "trasforma",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3023,7 +3057,8 @@
       "famiglia": "pennelli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3119,7 +3154,8 @@
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3151,7 +3187,8 @@
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3183,7 +3220,8 @@
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3199,7 +3237,8 @@
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3215,7 +3254,8 @@
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3259,7 +3299,7 @@
         "it": "Aggancia",
         "en": "Attach"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/sul-tracciato",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
@@ -3275,7 +3315,7 @@
         "it": "Espandi",
         "en": "Expand"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/sul-tracciato",
       "famiglia": "dinamici",
       "tasto": null,
       "effetto": "cambia",
@@ -3599,7 +3639,8 @@
       "famiglia": "trasforma",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3775,7 +3816,8 @@
       "famiglia": "trasforma",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -3999,7 +4041,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4015,7 +4058,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4047,7 +4091,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4095,7 +4140,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4159,7 +4205,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4175,7 +4222,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4191,7 +4239,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4223,7 +4272,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4239,7 +4289,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4287,7 +4338,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4303,7 +4355,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4319,7 +4372,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4335,7 +4389,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4367,7 +4422,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4383,7 +4439,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4399,7 +4456,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4431,7 +4489,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4463,7 +4522,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4479,7 +4539,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4511,7 +4572,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4527,7 +4589,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4559,7 +4622,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4575,7 +4639,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4591,7 +4656,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4607,7 +4673,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4623,7 +4690,8 @@
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4751,7 +4819,8 @@
       "famiglia": "livelli",
       "tasto": null,
       "effetto": "mostra",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4767,7 +4836,8 @@
       "famiglia": "livelli",
       "tasto": null,
       "effetto": "mostra",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -4815,7 +4885,8 @@
       "famiglia": "livelli",
       "tasto": null,
       "effetto": "mostra",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5455,7 +5526,8 @@
       "famiglia": "forme",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5471,7 +5543,8 @@
       "famiglia": "forme",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5503,7 +5576,8 @@
       "famiglia": "aspetto",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5535,7 +5609,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5551,7 +5626,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5567,7 +5643,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5583,7 +5660,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5599,7 +5677,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5663,7 +5742,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5679,7 +5759,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5711,7 +5792,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5775,7 +5857,8 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5807,7 +5890,8 @@
       "famiglia": "simboli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5823,7 +5907,8 @@
       "famiglia": "simboli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5855,7 +5940,8 @@
       "famiglia": "simboli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -5871,7 +5957,8 @@
       "famiglia": "simboli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6015,7 +6102,8 @@
       "famiglia": "simboli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6047,7 +6135,8 @@
       "famiglia": "simboli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6079,7 +6168,8 @@
       "famiglia": "simboli",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6143,7 +6233,8 @@
       "famiglia": "testo",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6159,7 +6250,8 @@
       "famiglia": "testo",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6239,7 +6331,8 @@
       "famiglia": "testo",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6255,7 +6348,8 @@
       "famiglia": "testo",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",
@@ -6399,7 +6493,8 @@
       "famiglia": "aspetto",
       "tasto": null,
       "effetto": "cambia",
-      "finestra": false
+      "finestra": false,
+      "valori": true
     },
     {
       "fonte": "motore",

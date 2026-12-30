@@ -11,6 +11,11 @@ export const TESTI: Readonly<
     en: "Finds the words in every text of the drawing and replaces them. A word split across two styles is not found.",
   },
   "azione:edit.findReplace": { it: "Sostituisci tutto", en: "Replace all" },
+  "descrizione:edit.findNext": {
+    it: "Sceglie il testo seguente del disegno che contiene queste parole.",
+    en: "Selects the next text in the drawing that contains these words.",
+  },
+  "azione:edit.findNext": { it: "Trova", en: "Find" },
   "campo:find": { it: "Trova", en: "Find" },
   "campo:replace": { it: "Sostituisci con", en: "Replace with" },
   "campo:matchCase": { it: "Maiuscole e minuscole uguali", en: "Match case" },

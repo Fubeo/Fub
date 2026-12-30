@@ -218,7 +218,9 @@ azioni della sua barra. La palette dello Scrittoio resta `Ctrl+Maiusc+P`.
   torna al disegno.
 
 Con il Disegno completo aperto la ricerca cerca fra i comandi del motore, dal
-loro indice, in italiano e in inglese ([i tasti](drawing-keys.md)). Il menu ≡
+loro indice, in italiano e in inglese ([i tasti](drawing-keys.md)). Un comando
+che vuole i valori del suo strumento o pannello (un punto, un colore, il nome
+di un campione) non è fra i risultati né nel menu: si usa da lì. Il menu ≡
 «Disegno» mostra gli stessi comandi a due piani, per gruppi, senza ricerca: una
 voce spenta dice il perché a destra del nome, e le frecce la saltano. Se l'indice
 non arriva, lo dicono tutti e due, con «Riprova». Finché nessuna funzione del

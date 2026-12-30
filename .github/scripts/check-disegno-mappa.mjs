@@ -96,7 +96,7 @@ const POSTO = new RegExp(
       "menu/(?:file|modifica|oggetto|testo|selezione|effetto|visualizza)",
       // Il terzo livello di ≡: `SOTTOMENU` di `crates/fub-disegno/src/catalogo.rs`.
       "menu/modifica/colori",
-      "menu/oggetto/(?:tracciato|trasforma|disponi|fusione|inviluppo|blocca|nascondi|elaborazione|ritaglio|tavole)",
+      "menu/oggetto/(?:tracciato|trasforma|disponi|fusione|pittura-dinamica|sul-tracciato|inviluppo|blocca|nascondi|elaborazione|ritaglio|tavole)",
       "menu/selezione/(?:uguale|oggetto)",
       "menu/effetto/(?:tre-d|artistico|sfocatura|pennellate|regolazioni|effetti-colore|converti|distorci|distorci-trasforma|tracciato|effetti-tracciato|elaborazione|pixel|nitidezza|schizzo|stilizza|texture|video|deforma)",
       "menu/visualizza/guide",

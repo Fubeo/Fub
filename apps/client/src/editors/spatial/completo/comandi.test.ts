@@ -10,6 +10,7 @@ import type { MotoreDelDisegno } from "../motore/gesti";
 import type { SessioneMotore } from "../motore/sessione";
 import { menuComando, menuNonCaricato, nomeVoce, percorsoPosto, statoComandi, statoVoce, testoPerche, vociRicerca, vociTuttoPer, type StatoComandi } from "./comandi";
 import { indiceDi, type VoceIndice } from "./indice";
+import indiceGenerato from "./indice.generated.json";
 import { risolviTasti } from "./tasti";
 import { t } from "../strings";
 
@@ -241,6 +242,40 @@ describe("le voci del client con la spunta (K6 T11, giro E)", () => {
     const composto = sottovoci(righe[4]);
     expect(composto.map((r) => r.label)).toEqual([nome("object.compoundPath.make"), nome("object.compoundPath.release")]);
     expect(composto.every((r) => r.disabled === true)).toBe(true);
+  });
+
+  it("Pittura dinamica e Oggetti sul tracciato hanno il loro sottomenu, col nome scritto", () => {
+    for (const [pezzo, ids] of [["pittura-dinamica", ["livePaint.make", "livePaint.release"]], ["sul-tracciato", ["object.objectsOnPath.attach"]]] as const) {
+      const voci = ids.map((id) => voce(id, `menu/oggetto/${pezzo}`));
+      const sotto = sottovoci(menuComando(indiceDi({ voci }), { per: null, assente: null }, vi.fn())[0])[0]!;
+      expect(sotto.label).toBe(t(`draw.completo.sotto.${pezzo}`));
+      expect(sotto.label).not.toContain("draw.completo");
+      expect(sottovoci(sotto).map((r) => r.label)).toEqual(voci.map(nomeVoce));
+    }
+  });
+
+  it("nell'indice vero nessun menu ha due righe con lo stesso nome", () => {
+    const doppie: string[] = [];
+    const guarda = (righe: readonly MenuItem[], dove: string): void => {
+      const nomi = righe.map((r) => r.label);
+      nomi.forEach((nome, i) => { if (nomi.indexOf(nome) !== i) doppie.push(`${dove} › ${nome}`); });
+      for (const riga of righe) guarda(sottovoci(riga), `${dove} › ${riga.label}`);
+    };
+    const indice = indiceDi(indiceGenerato as unknown as Parameters<typeof indiceDi>[0]);
+    const menu = menuComando(indice, { per: null, assente: null }, vi.fn());
+    expect(menu.length).toBeGreaterThan(5);
+    guarda(menu, "≡");
+    expect(doppie).toEqual([]);
+  });
+
+  it("una voce che vuole i valori del suo strumento non sta né nei menu né nella ricerca", () => {
+    const voci = [voce("path.join", "menu/oggetto/tracciato"), voce("path.split", "menu/oggetto/tracciato", { valori: true })];
+    const senza: StatoComandi = valgono(...voci.map((una) => ({ id: `disegno.${una.id}`, enabled: false, disabled_reason: "no_selection" }) as DrawingCommandInfo));
+    const buona = nomeVoce(voci[0]!);
+    const indice = indiceDi({ voci });
+    expect(sottovoci(sottovoci(menuComando(indice, senza, NESSUNO)[0])[0]).map((r) => r.label)).toEqual([buona]);
+    expect(vociRicerca(indice, senza, NESSUNO)).toHaveLength(1);
+    expect(vociTuttoPer(indice, senza, senza, NESSUNO)).toHaveLength(1);
   });
 
   it("≡ › Oggetto › Maschera di ritaglio ha il suo nome, e le voci nell'ordine di Illustrator: Crea, Rilascia, Modifica contenuto", () => {

@@ -109,6 +109,17 @@ describe("le righe della forma", () => {
     expect(mandati).toEqual([{ sides: 8 }, { polygonAngle: 30 }, { kind: "chamfer" }, { polygonRadius: 60 }, { sideLength: 40 }, { makeSidesEqual: true }]);
   });
 
+  it("poligono: un numero che il motore rifiuterebbe parte come il più vicino che vale", () => {
+    const forma = formaDa({ liveShape: { shape: "polygon", sides: 6, angle: 0, radius: 50, sideLength: 50, sidesEqual: true } })!;
+    const { corpo, mandati } = righe(forma);
+    scrivi(campo(corpo, t("draw.forma.raggio")), "0");
+    scrivi(campo(corpo, t("draw.forma.lato")), "0");
+    scrivi(campo(corpo, t("draw.forma.raggio")), "99999999");
+    scrivi(campo(corpo, t("draw.forma.lati")), "50000");
+    expect(mandati).toEqual([{ polygonRadius: 10 ** -PX.decimali }, { sideLength: 10 ** -PX.decimali }, { polygonRadius: 100_000 }, { sides: 1000 }]);
+    expect(numero(campo(corpo, t("draw.forma.lati")))).toBe(1000);
+  });
+
   it("Rendi i lati uguali è spento quando i lati sono già uguali", () => {
     const forma = formaDa({ liveShape: { shape: "polygon", sides: 5, angle: 0, radius: 50, sideLength: 58.78, sidesEqual: true } })!;
     expect(bottone(righe(forma).corpo, t("draw.forma.latiUguali")).disabled).toBe(true);

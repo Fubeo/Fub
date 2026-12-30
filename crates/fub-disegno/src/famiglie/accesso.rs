@@ -49,7 +49,8 @@ pub(super) fn uso(id: &str, legge: bool) -> Uso {
         | "swatch.library.save"
         | "swatch.library.load" => Uso::Legge,
         _ if legge || senza_cronologia => Uso::Legge,
-        "layer.selectAll" => Uso::Sceglie,
+        // Trova successivo sceglie il testo trovato: le parole non cambiano.
+        "layer.selectAll" | "edit.findNext" => Uso::Sceglie,
         _ if id.starts_with("select.") => Uso::Sceglie,
         // Questi, senza righe negli argomenti, prendono gli oggetti scelti.
         "layer.collectInNew"

@@ -80,3 +80,5 @@ mod tracciati_punti;
 mod tratto_avanzato;
 #[cfg(feature = "completo")]
 mod uso_dei_comandi;
+#[cfg(feature = "completo")]
+mod voci_coi_valori;

@@ -4,6 +4,29 @@
   "finestre": [
     {
       "fonte": "motore",
+      "id": "edit.findNext",
+      "campi": [
+        {
+          "nome": "find",
+          "tipo": "testo",
+          "facoltativo": false
+        },
+        {
+          "nome": "matchCase",
+          "tipo": "sino",
+          "facoltativo": false,
+          "predefinito": false
+        },
+        {
+          "nome": "wholeWord",
+          "tipo": "sino",
+          "facoltativo": false,
+          "predefinito": false
+        }
+      ]
+    },
+    {
+      "fonte": "motore",
       "id": "edit.findReplace",
       "campi": [
         {

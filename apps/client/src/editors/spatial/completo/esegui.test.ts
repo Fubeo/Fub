@@ -421,6 +421,18 @@ describe("eseguiVoce, con finestra", () => {
     expect(azioni.commit).not.toHaveBeenCalled();
   });
 
+  it("Trova successivo senza un altro testo lo dice nella finestra, che resta aperta", async () => {
+    const { d, azioni } = dipendenze({
+      finestra: () => Promise.resolve(schema()),
+      risposta: { ...esito(), refused: "empty" },
+    });
+    eseguiVoce(voce({ id: "edit.findNext", finestra: true }), d);
+    await tick();
+    const esegui = vi.mocked(apriFinestra).mock.calls[0]![2];
+    expect(await esegui({ find: "mela" }, false)).toEqual({ anteprima: null, rifiuto: null, argomenti: t("draw.completo.find.none") });
+    expect(azioni.commit).not.toHaveBeenCalled();
+  });
+
   it("l'anteprima della finestra non va alla cronologia, e ridà l'anteprima", async () => {
     const anteprima = { shape: null } as unknown as NonNullable<DrawingOutcome["preview"]>;
     const { d, sessione, azioni } = dipendenze({
@@ -589,6 +601,7 @@ describe("eseguiVoce, coi comandi del testo (K6 T16, testo base)", () => {
       expect(una.famiglia).toBe("testo");
     }
     expect(dellIndice("edit.findReplace").finestra).toBe(true);
+    expect(dellIndice("edit.findNext").finestra).toBe(true);
   });
 
   it("Crea contorni e Converti in testo in area arrivano al motore col loro id, sulla selezione", async () => {
