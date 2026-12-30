@@ -85,6 +85,31 @@ struct Moved {
     displaced: Option<Utf8PathBuf>,
 }
 
+/// Ciò che va detto dello stato per-documento che non ha seguito la sua nota.
+///
+/// Va nel log **quando succede**: chi lo raccoglie a parole
+/// ([`Workspace::doc_data_warnings`](crate::Workspace::doc_data_warnings)) può
+/// non passare mai.
+#[derive(Debug, Default)]
+pub(crate) struct Warnings(Vec<String>);
+
+impl Warnings {
+    pub(crate) fn push(&mut self, warning: String) {
+        tracing::warn!(target: "fub.kernel", "stato per-documento: {warning}");
+        self.0.push(warning);
+    }
+
+    pub(crate) fn extend(&mut self, warnings: impl IntoIterator<Item = String>) {
+        for warning in warnings {
+            self.push(warning);
+        }
+    }
+
+    pub(crate) fn take(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.0)
+    }
+}
+
 /// L'esito di [`migrate`].
 #[derive(Debug, Default)]
 pub(crate) struct Migration {
@@ -283,8 +308,9 @@ pub(crate) fn unpark(
     roots: &[Utf8PathBuf],
     trash: &DocId,
     to: &DocId,
+    occupant: Occupant,
 ) -> Migration {
-    migrate_between(storage, roots, trash, Occupant::GivesWay, &|root| {
+    migrate_between(storage, roots, trash, occupant, &|root| {
         (parked_dir(root, trash), space_dir(root, to))
     })
 }

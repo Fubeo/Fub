@@ -248,6 +248,9 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   (il documento unico Markdown) lo mette dentro quella cartella.
 - Una cartella che esiste già non si sovrascrive mai, e una destinazione dentro
   il vault si rifiuta.
+- Si scrive in `<nome>.part`, accanto, che prende il nome scelto solo a export
+  finito. Se Fub si ferma di colpo resta quella cartella, riconoscibile come
+  incompleta: si può cancellare, e non impedisce di rifare l'export.
 - La cartella scelta si apre una volta e ogni file si crea, si rinomina e si
   toglie attraverso le sue sottocartelle aperte (`fub_kernel::transfer::DirectorySink`):
   un collegamento che porta fuori dalla cartella scelta si rifiuta, anche se

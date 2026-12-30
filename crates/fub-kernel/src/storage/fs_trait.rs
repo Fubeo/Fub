@@ -2,6 +2,28 @@
 
 use super::*;
 
+/// Le voci di un elenco con le loro misure, senza quelle sparite nel frattempo.
+fn stat_entries(entries: &[(std::fs::DirEntry, Utf8PathBuf)]) -> io::Result<Vec<DirEntry>> {
+    let stat = |entry: &std::fs::DirEntry| -> io::Result<Stat> {
+        let file_type = entry.file_type()?;
+        stat_listed(file_type.is_dir(), file_type.is_file(), |kind| {
+            Ok(stat_with(kind, &entry.metadata()?))
+        })
+    };
+    let mut out = Vec::with_capacity(entries.len());
+    for (entry, path) in entries {
+        match stat(entry) {
+            Ok(stat) => out.push(DirEntry {
+                path: path.clone(),
+                stat,
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(out)
+}
+
 impl VaultStorage for FsStorage {
     fn read(&self, path: &Utf8Path) -> io::Result<Vec<u8>> {
         std::fs::read(path)
@@ -255,18 +277,9 @@ impl VaultStorage for FsStorage {
         let mut raw_entries = Vec::new();
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?;
-            let Some(path) = utf8_entry_path(dir, &entry.file_name()) else {
-                continue;
-            };
-            let file_type = entry.file_type()?;
-            let kind = if file_type.is_dir() {
-                EntryKind::Dir
-            } else if file_type.is_file() {
-                EntryKind::File
-            } else {
-                EntryKind::Other
-            };
-            raw_entries.push((entry, path, kind));
+            if let Some(path) = utf8_entry_path(dir, &entry.file_name()) {
+                raw_entries.push((entry, path));
+            }
         }
 
         let n = std::thread::available_parallelism()
@@ -279,26 +292,7 @@ impl VaultStorage for FsStorage {
             std::thread::scope(|s| {
                 let handles: Vec<_> = raw_entries
                     .chunks(chunk_size)
-                    .map(|chunk| {
-                        s.spawn(move || -> io::Result<Vec<DirEntry>> {
-                            let mut chunk_out = Vec::with_capacity(chunk.len());
-                            for (entry, path, kind) in chunk {
-                                let stat = match kind {
-                                    EntryKind::Other => Stat {
-                                        kind: *kind,
-                                        size: 0,
-                                        mtime: 0,
-                                    },
-                                    _ => stat_with(*kind, &entry.metadata()?),
-                                };
-                                chunk_out.push(DirEntry {
-                                    path: path.clone(),
-                                    stat,
-                                });
-                            }
-                            Ok(chunk_out)
-                        })
-                    })
+                    .map(|chunk| s.spawn(move || stat_entries(chunk)))
                     .collect();
 
                 let mut combined = Vec::with_capacity(raw_entries.len());
@@ -308,20 +302,13 @@ impl VaultStorage for FsStorage {
                 Ok::<Vec<DirEntry>, io::Error>(combined)
             })?
         } else {
-            let mut sequential_out = Vec::with_capacity(raw_entries.len());
-            for (entry, path, kind) in raw_entries {
-                let stat = match kind {
-                    EntryKind::Other => Stat {
-                        kind,
-                        size: 0,
-                        mtime: 0,
-                    },
-                    _ => stat_with(kind, &entry.metadata()?),
-                };
-                sequential_out.push(DirEntry { path, stat });
-            }
-            sequential_out
+            stat_entries(&raw_entries)?
         };
+        // Una voce tolta mentre si elenca è una voce in meno, non un elenco
+        // fallito: basta che ci sia ancora la cartella.
+        if out.len() < raw_entries.len() {
+            std::fs::metadata(dir)?;
+        }
 
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)

@@ -83,7 +83,7 @@ pub use api::{
 use durable::exclusive_lock_entro;
 pub use durable::{do_not_overwrite, update_atomic, write_atomic, Durable};
 use durable::{exclusive_lock, LOCK_RETRY_INTERVAL, RETRY_LOCK};
-pub(crate) use fs_atomic::{atomic_replace, rename_no_replace_path, utf8_entry_path};
+pub(crate) use fs_atomic::{atomic_replace, rename_no_replace_path, stat_listed, utf8_entry_path};
 #[cfg(windows)]
 use fs_atomic::{exclusive_lock_required, rename_no_replace_move_file};
 pub use fs_atomic::{folders_to_sync, sync_folder};

@@ -12,6 +12,8 @@ use super::{
     DirEntry, EntryKind, FileIdentity, FileWitness, Merge, Stat, VaultStorage, WriteBits,
 };
 
+mod append;
+
 /// Filesystem di produzione ancorato alla directory aperta al mount.
 ///
 /// `root` resta soltanto il namespace logico usato dal kernel. Le operazioni
@@ -306,6 +308,13 @@ impl RootedFsStorage {
             },
             mtime,
         }
+    }
+
+    fn stat_entry(entry: &cap_std::fs::DirEntry) -> io::Result<Stat> {
+        let file_type = entry.file_type()?;
+        super::stat_listed(file_type.is_dir(), file_type.is_file(), |kind| {
+            Ok(Self::stat_metadata(&entry.metadata()?, kind))
+        })
     }
 
     fn stat_following(&self, path: &Utf8Path) -> io::Result<Stat> {
@@ -974,42 +983,12 @@ impl VaultStorage for RootedFsStorage {
         })
     }
 
-    /// La stessa regola della scrittura ([`Self::unsafe_write_target`]): un
-    /// symlink, un hardlink o un target non regolare dentro il vault non si
-    /// appende, perché le righe finirebbero nel file a cui il collegamento
-    /// porta (un registro `.fub/journal.jsonl` che punta a una nota la
-    /// riempirebbe di JSON). Si guarda prima di aprire e di nuovo sul file
-    /// aperto, prima di scrivere un byte: un collegamento messo al posto del
-    /// file fra le due cose ha un'altra identità e si rifiuta.
     fn append(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
-        self.create_parent(path)?;
-        let refuse =
-            |why: &str| io::Error::new(io::ErrorKind::InvalidInput, format!("{why}: {path}"));
-        if self.unsafe_write_target(path)? {
-            return Err(refuse(
-                "append rifiutato su symlink, hardlink o target non regolare",
-            ));
-        }
-        let mut options = OpenOptions::new();
-        options.append(true).create(true);
-        let mut file = self.dir.open_with(self.rel(path)?, &options)?;
-        let opened = file.metadata()?;
-        if !opened.is_file() || Self::handle_link_count(&file, &opened)? != 1 {
-            return Err(refuse("append rifiutato su un target non regolare"));
-        }
-        let named = self.dir.symlink_metadata(self.rel(path)?)?;
-        #[cfg(unix)]
-        let same = {
-            use cap_std::fs::MetadataExt;
-            (named.dev(), named.ino()) == (opened.dev(), opened.ino())
-        };
-        // Su Windows i metadati non hanno l'identità: la dicono gli handle.
-        #[cfg(windows)]
-        let same = Self::handle_identity(&file.try_clone()?.into_std())? == self.identity(path)?;
-        if named.file_type().is_symlink() || !same {
-            return Err(refuse("target cambiato durante l'append"));
-        }
-        file.write_all(bytes)
+        self.append_to(path, bytes).map(|_| ())
+    }
+
+    fn append_synced(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
+        self.append_to(path, bytes)?.sync_data()
     }
 
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> io::Result<()> {
@@ -1102,30 +1081,22 @@ impl VaultStorage for RootedFsStorage {
         } else {
             self.dir.read_dir(self.rel(dir)?)?
         };
-        let mut out = Vec::new();
+        // Una voce tolta mentre si elenca è una voce in meno, non un elenco
+        // fallito: basta che ci sia ancora la cartella.
+        let (mut out, mut gone) = (Vec::new(), false);
         for entry in read {
             let entry = entry?;
             let Some(path) = super::utf8_entry_path(dir, &entry.file_name()) else {
                 continue;
             };
-            let file_type = entry.file_type()?;
-            let kind = if file_type.is_dir() {
-                EntryKind::Dir
-            } else if file_type.is_file() {
-                EntryKind::File
-            } else {
-                EntryKind::Other
-            };
-            let stat = if kind == EntryKind::Other {
-                Stat {
-                    kind,
-                    size: 0,
-                    mtime: 0,
-                }
-            } else {
-                Self::stat_metadata(&entry.metadata()?, kind)
-            };
-            out.push(DirEntry { path, stat });
+            match Self::stat_entry(&entry) {
+                Ok(stat) => out.push(DirEntry { path, stat }),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => gone = true,
+                Err(error) => return Err(error),
+            }
+        }
+        if gone {
+            self.stat_following(dir)?;
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)

@@ -892,6 +892,7 @@ impl Workspace {
                 Ok(self.as_actor(Actor::Watcher, |ws| {
                     let before = ws.indexes.core.entries.get(&snapshot.id).cloned();
                     let Some(stat) = stat else {
+                        ws.vanish_live(&snapshot.id);
                         let Some(kind) = ws.indexes.core.remove_entry(&snapshot.id) else {
                             return false;
                         };
@@ -1186,6 +1187,7 @@ impl Workspace {
                 ws.dispatch_pending();
                 return Ok(true);
             }
+            ws.vanish_live(id);
             let Some(kind) = ws.indexes.core.remove_entry(id) else {
                 return Ok(false);
             };
@@ -1200,6 +1202,7 @@ impl Workspace {
 
     /// Rimuove un documento (usato dal file watcher su cancellazione).
     pub fn remove_document(&mut self, id: &DocId) {
+        self.vanish_live(id);
         match self.prepare_document_removal(id) {
             Ok(Some(prepared)) => {
                 let completed = prepared.invoke();

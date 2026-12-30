@@ -441,6 +441,7 @@ impl Workspace {
             return Ok(None);
         }
         self.indexes.ensure_mutation_available()?;
+        self.vanish_live(id);
         let mut prepared = self.prepare_document_removal(id)?;
         if let Some(prepared) = &mut prepared {
             prepared.watcher = true;

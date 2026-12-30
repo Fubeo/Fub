@@ -305,6 +305,24 @@ pub(super) fn overwrite(
     Ok(())
 }
 
+/// Le misure di una voce elencata. Di ciò che non è né una cartella né un file,
+/// come un collegamento, si dice solo che c'è: non lo si segue e non si misura.
+pub(crate) fn stat_listed(
+    is_dir: bool,
+    is_file: bool,
+    measure: impl FnOnce(EntryKind) -> std::io::Result<Stat>,
+) -> std::io::Result<Stat> {
+    match (is_dir, is_file) {
+        (true, _) => measure(EntryKind::Dir),
+        (_, true) => measure(EntryKind::File),
+        _ => Ok(Stat {
+            kind: EntryKind::Other,
+            size: 0,
+            mtime: 0,
+        }),
+    }
+}
+
 /// Il path di una voce di directory, se il suo nome si scrive in UTF-8
 /// (vedi [`VaultStorage::list`]). Un nome che non si scrive non è una voce, e
 /// lo dice il log.

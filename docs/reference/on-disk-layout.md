@@ -431,13 +431,10 @@ La tabella intera si scrive a fine apertura e alla chiusura, ma una rinomina
 aggiunge subito in coda, a dati spostati, due righe: `upsert` del nome nuovo,
 senza `metadata` né `change_stamp`, e `remove` del vecchio (o `upsert`, se lì è
 rimasto qualcosa). Così un processo morto prima della scrittura intera non fa
-spostare i dati due volte. Una coda troncata si ferma all'ultima riga intera. Se
-l'aggiunta non riesce, le righe partono con la prossima. Sono le stesse
-operazioni del salvataggio a differenze: una copia di Fub più vecchia le legge,
-e per le rinomine fatte da lei torna a ricordare i nomi solo alla scrittura
-intera. L'aggiunta non aspetta il disco: dopo un'interruzione di corrente la
-riga può mancare, e i dati di una rinomina in fila possono finire in uno spazio
-`~displaced`, mai cancellati.
+spostare i dati due volte. Queste righe aspettano il disco; la prima riga di una
+nota nata nella sessione, e quella di una sparita in dubbio, no. Una coda
+troncata si ferma all'ultima riga intera. Se l'aggiunta non riesce, le righe
+partono con la prossima. Una copia di Fub più vecchia le legge.
 
 Finché un'apertura non ha finito il confronto, un file cambiato ad app chiusa
 tiene la riga di prima, se quel giorno è sparita qualche nota: dice di chi sono i
@@ -452,6 +449,9 @@ suo stato sta ancora sotto il path d'origine. Una
 copia di Fub più vecchia ignora il campo: ripristinando una voce nuova lascia lo
 stato parcheggiato (che la raccolta toglie poi, perché la voce non c'è più) e
 non riporta l'organizzazione.
+
+Il campo facoltativo `restoring` (`entry`, `to`) c'è solo durante un ripristino.
+Se Fub muore a metà, la prossima apertura riporta alla nota dati e organizzazione.
 
 Il comando esplicito `trash.os` (`doc` obbligatorio) tenta invece il cestino
 del sistema. Su Linux usa la directory Trash freedesktop sotto

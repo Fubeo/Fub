@@ -36,6 +36,7 @@ use fub_abi::FormatProvider;
 use fub_kernel::{FormatRegistry, Subscription, Workspace};
 
 mod known_renames;
+mod live_notes;
 mod other_identities;
 mod replaced_files;
 mod unseen_renames;

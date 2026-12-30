@@ -655,7 +655,7 @@ pub struct Workspace {
     /// avvisi: qui a scrivere è **solo** `migrate_identity`, che ha già il
     /// prestito esclusivo del workspace. Un lucchetto in più non renderebbe
     /// visibile niente a nessuno che non lo veda già.
-    doc_data_warnings: Vec<String>,
+    doc_data_warnings: crate::docdata::Warnings,
     /// I documenti spariti la cui sorte **non è decisa** (§23.1): tutti, dalla
     /// scansione fino alla fine dell'indicizzazione; poi quelli che potrebbero
     /// essere stati rinominati ad app chiusa senza che il ricongiungimento
@@ -827,7 +827,7 @@ impl Workspace {
             // note.
             journal: Arc::new(Journal::open(root, storage)),
             drafts,
-            doc_data_warnings: Vec::new(),
+            doc_data_warnings: crate::docdata::Warnings::default(),
             suspended_from_rejoin: BTreeMap::new(),
             unsettled: BTreeSet::new(),
             newcomers: BTreeMap::new(),

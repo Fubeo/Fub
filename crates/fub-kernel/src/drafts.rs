@@ -726,11 +726,13 @@ impl Drafts {
         // Lo stelo resta com'è, `~recovery` si attacca davanti all'estensione.
         // Un nome senza punti — o con il punto in testa o in coda — non ha
         // estensione da conservare, e il suffisso va in fondo al nome.
-        let (stem, extension) = match from.as_str().rsplit_once('.') {
+        // Il punto si cerca nel solo nome: quello di una cartella non lo è.
+        let start = from.as_str().rfind('/').map_or(0, |slash| slash + 1);
+        let (folders, name) = from.as_str().split_at(start);
+        let (stem, extension) = match name.rsplit_once('.') {
             Some((s, and)) if !s.is_empty() && !and.is_empty() => (s, Some(and)),
-            _ => (from.as_str(), None),
+            _ => (name, None),
         };
-        let start = stem.rfind('/').map_or(0, |slash| slash + 1);
         for n in 1u64.. {
             let mut tail = match n {
                 1 => "~recovery".to_owned(),
@@ -740,11 +742,7 @@ impl Drafts {
                 tail = format!("{tail}.{ext}");
             }
             let room = MAX_SEGMENT_BYTES.saturating_sub(tail.len());
-            let candidate = DocId::new(format!(
-                "{}{}{tail}",
-                &stem[..start],
-                head(&stem[start..], room)
-            ));
+            let candidate = DocId::new(format!("{folders}{}{tail}", head(stem, room)));
             let name = self.path(&candidate);
             let path = folder.join(name.file_name().unwrap_or_default());
             // Un nome già preso non si prova: riscrivere il record per poi
@@ -1334,6 +1332,24 @@ mod tests {
             serde_json::from_slice(&storage.read(&path).unwrap()).unwrap();
         assert_eq!(written["saving"], "sha256:11");
         assert_eq!(written["v"], 1, "the schema version does not move");
+    }
+
+    /// Il punto nel nome di una cartella non è l'inizio di un'estensione.
+    #[test]
+    fn a_recovery_name_ignores_the_dots_of_the_folders() {
+        for (from, to) in [
+            ("v1.2/Appunti", "v1.2/Appunti~recovery"),
+            ("v1.2/.nota", "v1.2/.nota~recovery"),
+            ("v1.2/Appunti.md", "v1.2/Appunti~recovery.md"),
+        ] {
+            let storage = Arc::new(MemStorage::new()) as Arc<dyn VaultStorage>;
+            let d = Arc::new(Drafts::open(Utf8Path::new("/vault"), storage));
+            let port = DraftPort::new(Arc::clone(&d), Arc::new(crate::time::SystemClock));
+            port.save(&doc(from), "testo", None, None).unwrap();
+            let seen = port.get(&doc(from)).unwrap().unwrap();
+            let moved = port.set_aside(&doc(from), &seen).unwrap().unwrap();
+            assert_eq!(moved.as_str(), to);
+        }
     }
 
     /// Una bozza che non si sa leggere si sposta a parte e resta fra le

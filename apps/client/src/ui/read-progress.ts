@@ -130,7 +130,7 @@ export async function loadReadProgress(): Promise<void> {
   writable = false;
   names.reading();
   const [stored] = await Promise.all([
-    api.viewState(RESUME_READ_KEY).then(
+    api.viewState(RESUME_READ_KEY, ...vaultArg(openVaultRoot())).then(
       (value) => ({ value: value as unknown }),
       () => null,
     ),
