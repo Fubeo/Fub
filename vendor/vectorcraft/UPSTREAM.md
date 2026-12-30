@@ -41,7 +41,7 @@ PDF (`crates/pdf`) e l'EPS (`crates/eps`).
 | `crates/text/` | `crates/text/` | `0008` (`src/lib.rs`, `src/fontdb.rs`, `src/fontdb/db.rs`, `src/fontdb/dirs.rs`) |
 | `crates/render/` | `crates/render/` | `0001` (`Cargo.toml`, una dipendenza dei test); `0003`, `0007` (`src/tests/placed_document.rs`); `0005` (`src/pattern/tests.rs`, `src/addons/halftone/tests.rs`); `0006` (`src/tests.rs`); `0008` (`src/lib.rs`, `src/images.rs`, `src/placed_document.rs`, `src/addons/halftone.rs`) |
 | `crates/svg/` | `crates/svg/` | `0004` (`src/import/convert.rs`, `tests/it/prop_svg.rs`); `0009` (`src/lib.rs`, `src/recipe.rs` nuovo) |
-| `crates/engine/` | `crates/engine/` | `0001` (22 file: `Cargo.toml`, 12 di `src/`, 9 di test); `0002` (85 file: `Cargo.toml`, 23 di `src/`, 61 di test); `0008` (`src/file_access.rs`, `src/lib.rs`, `src/tables.rs` nuovo); `0013` (`src/cmd/brushsym/symbols.rs`, `src/tests/brushsym.rs`); `0014` (`src/cmd/dimension.rs`, `tests/it/dimensions.rs`) |
+| `crates/engine/` | `crates/engine/` | `0001` (22 file: `Cargo.toml`, 12 di `src/`, 9 di test); `0002` (85 file: `Cargo.toml`, 23 di `src/`, 61 di test); `0008` (`src/file_access.rs`, `src/lib.rs`, `src/tables.rs` nuovo); `0013` (`src/cmd/brushsym/symbols.rs`, `src/tests/brushsym.rs`); `0014` (`src/cmd/dimension.rs`, `tests/it/dimensions.rs`); `0015` (`src/cmd/docinfo.rs`) |
 | `crates/ui-egui/src/menus/ui_commands.rs`, `panels.rs`, `panels/`, `i18n/it.tsv`, `workspaces.rs`, `shortcut_editor.rs`, `addons/arrange.rs`, `addons/pathtools/corner.rs`, `addons/pathtools/shared_edge.rs` | gli stessi | nessuna |
 | `xtask/src/sha256.rs`, `xtask/affinity-corpus.sha256` | gli stessi | nessuna |
 | `assets/fonts/` | `assets/fonts/` | nessuna |
@@ -109,7 +109,8 @@ suo elemento (entrambe **UPSTREAM-API**). L'undicesima e la
 dodicesima portano qui correzioni che l'upstream ha già, completate
 ciascuna in un punto; la tredicesima ne porta una da proporre (entrambi i
 casi **UPSTREAM-BUGFIX**). La quattordicesima dice alle quote quanto vale un
-pixel (**UPSTREAM-API**).
+pixel (**UPSTREAM-API**). La quindicesima lascia ai testi la loro forma
+(**UPSTREAM-BUGFIX**).
 
 | Patch | Tipo | File | Cosa fa | Upstream | Quando cade |
 |---|---|---|---|---|---|
@@ -127,6 +128,7 @@ pixel (**UPSTREAM-API**).
 | `0012-rientro-con-i-fori` | UPSTREAM-BUGFIX | 1, in `pathops` (`src/offset.rs`), +176 −37 | Sposta tracciato verso l'interno, il comando e l'effetto, poteva cancellare tutta la figura: l'isola lasciata dal rientro si giudica da un punto, che poteva cadere in un foro, vicino al contorno. Ora il punto si prende dentro la faccia, tolti i suoi fori, sulle curve vere. In più, di Fub: due fori che rientrando si toccano in un punto restano tutti e due; `linesweeper` segna il secondo contorno esterno, come nella `0011`, e il rientro lo toglieva come un'isola falsa | già corretto a monte, in craft-libs, dove `pathops` sta dal 2026-12-10: `6caeba9ec23d`, `750d8ce5d8aa` e `1923e079738e` (2026-12-20, vectorcraft#12686), presi interi; il secondo difetto l'upstream l'ha corretto nella sua copia di `linesweeper` | quando la copia passa a una revisione con quei commit e con un `linesweeper` che segna bene i fori |
 | `0013-spruzzo-e-blocchi` | UPSTREAM-BUGFIX | 2, in `engine` (`src/cmd/brushsym/symbols.rs`, `src/tests/brushsym.rs`), +35 −1 | lo Spruzzo di simboli con Alt (`symbol.spray` con `alt`) toglieva anche le istanze bloccate o nascoste, da sé o per il gruppo o il livello che le contiene. Ora le salta, come `symbol.adjust`. La correzione sta qui perché il gesto esegue il comando dentro la sessione del motore | da proporre a monte | quando lo Spruzzo dell'upstream le lascia stare |
 | `0014-quote-in-pixel-css` | UPSTREAM-API | 6 (`doc` 3, `engine` 2, `tools` 1), +32 −12 | una quota contava 72 pixel per pollice, mentre un disegno di Fub ne ha 96: i millimetri, i pollici e i punti venivano di un terzo più grandi. `Document::dimension_px`, che non si salva, dice quanti punti del documento vale un pixel CSS; Fub lo mette all'apertura (`crates/fub-disegno/src/apertura.rs`). Senza, vale la regola di VectorCraft | da proporre a monte | quando un documento dell'upstream dice alle quote la densità dei suoi pixel |
+| `0015-testo-al-pixel-senza-stringerlo` | UPSTREAM-BUGFIX | 1 (`engine`), +22 −1 | «Rendi perfetto al pixel» scalava un testo di meno di un pixel per arrotondarne il riquadro, e solo se i suoi caratteri erano caricati: lo stesso comando dava file diversi. Ora lo sposta soltanto | da proporre a monte | quando l'upstream sposta il testo senza scalarlo |
 
 La feature `pdf` non è dichiarata nel `Cargo.toml` di `engine`: dichiararla
 vorrebbe le dipendenze `vectorcraft-pdf` ed `vectorcraft-eps`, che il lock
