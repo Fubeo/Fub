@@ -127,8 +127,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Due Fub aperti sullo stesso vault: lo stato di vista si legge dalla memoria (`viewstate.rs`), e un segnalibro aggiunto in uno può coprire quello dell'altro
 - lieve · Annullare una tabella diventata foglio mentre il foglio è cambiato mostra la sigla `host.vault.moved` (`jobs/porte_vault.rs` 254-259); i pesi della ricerca restano fermi fino alla riapertura se mancavano le impronte (`mount.rs` 812-827)
 - lieve · Importazione da Obsidian: un file di `.obsidian` illeggibile ferma tutto; valori di tipo sbagliato sovrascrivono quelli di Fub senza dirlo (`obsidian_import.rs` 436-474, 700-721); scheda di un collegamento: tempo quadratico su una pagina ostile (`link_card.rs` 451-475)
-- medio · Una sveglia di un componente aggiunto che doveva suonare a Fub chiuso si recupera solo se altro sveglia il giro dei lavori; chiudendo prima il vault è persa
-- medio · Disco pieno o vault in sola lettura quando una sveglia avanza: tutti i lavori di sfondo si fermano fino alla riapertura del vault
 - lieve · Un allegato depositato senza nominare il vault, mentre cambia quello corrente, può ricevere «c'è già» guardando l'altro vault
 - lieve · Aprire un allegato da un disco lento mentre si apre o si chiude un altro vault può bloccare i comandi di tutti
 - lieve · Chiudere l'app durante uno snapshot non chiude in ordine nessun vault aperto
