@@ -318,7 +318,7 @@ impl Host {
             vaults: VaultRegistry::in_memory(),
             config_dir: None,
             job_threads: DEFAULT_JOB_THREADS,
-            system_locale: Arc::new(SystemLocale::default()),
+            system_locale: Arc::new(SystemLocale::with_zones(crate::wall::named_offset)),
             levels: Arc::new(fub_kernel::log::Levels::default()),
             writers: Mutex::new(BTreeMap::new()),
             drawings: crate::drawing::Drawings::default(),
@@ -378,6 +378,25 @@ impl Host {
     /// pannello, questo no — la lingua non è di un vault.
     pub fn publish_locale(&self, locale: fub_abi::Locale) -> bool {
         self.system_locale.publish(locale)
+    }
+
+    /// Il fuso della macchina per un host **senza shell**, come la riga di
+    /// comando: senza, «oggi» sarebbe il giorno di Greenwich. Lingua e
+    /// calendario restano quelli che erano.
+    pub fn publish_machine_zone(&self) -> bool {
+        self.publish_zone(&jiff::tz::TimeZone::system())
+    }
+
+    fn publish_zone(&self, zone: &jiff::tz::TimeZone) -> bool {
+        let now = fub_kernel::time::now_unix_millis();
+        let Some(utc_offset_minutes) = crate::wall::offset_minutes(zone, now) else {
+            return false;
+        };
+        self.system_locale.publish(fub_abi::Locale {
+            timezone: zone.iana_name().unwrap_or_default().to_string(),
+            utc_offset_minutes,
+            ..self.system_locale.get()
+        })
     }
 
     /// L'host di un'**installazione**: legge e scrive la configurazione della
