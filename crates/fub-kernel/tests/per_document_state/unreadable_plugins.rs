@@ -91,7 +91,15 @@ fn renamed_outside(ws: &mut Workspace, from: &Utf8Path, to: &Utf8Path) -> bool {
 #[test]
 fn an_external_rename_with_unreadable_plugins_keeps_the_state_for_later() {
     let (_g, root, mut ws) = vault();
-    std::fs::write(root.join("foto.png"), b"\x89PNG").expect("scrittura");
+    // Una data nel futuro (l'orologio di una macchina fotografica): di un file
+    // così l'anagrafe non scrive l'impronta, come di uno letto nell'istante in
+    // cui è nato.
+    let photo = std::fs::File::create(root.join("foto.png")).expect("scrittura");
+    std::io::Write::write_all(&mut &photo, b"\x89PNG").expect("scrittura");
+    photo
+        .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(86_400))
+        .expect("data");
+    drop(photo);
     ws.reindex().expect("reindex");
     let doc = notes(&mut ws, "Nota.md", "testo");
     let asset = DocId::new("foto.png");

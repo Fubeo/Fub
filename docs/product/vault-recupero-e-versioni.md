@@ -259,7 +259,8 @@ I file dello store e le loro regole di scrittura sono in
 
 Lo snapshot globale offline comprende l'intero stato autorevole del vault:
 documenti, allegati, file sconosciuti, `.trash/`, stato autorevole sotto
-`.fub/` e storage autorevole dei plugin. La configurazione macchina è esclusa.
+`.fub/` e storage autorevole dei plugin, con le cartelle vuote e la data di
+modifica di ogni file. La configurazione macchina è esclusa.
 Le cache dichiarate ricostruibili vengono invalidate e ricostruite alla
 riapertura, non copiate come se fossero autorità. In particolare,
 `.fub/data/plugins/<id>/` è cache soltanto se contiene `.fub-cache-root`; senza
