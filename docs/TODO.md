@@ -88,7 +88,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documenti Word molto lunghi: il primo spostamento del cursore dopo una lettera impagina di nuovo tutto (`session/layout.rs`), e a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
-- medio · Una nota col percorso molto lungo (oltre 255 byte una volta codificato) non si rinomina più appena un componente tiene dei dati nel vault, anche se quella nota non ne ha (`fub-kernel/src/docdata.rs`); trovato leggendo, manca la prova
 - medio · Riga di comando: `pair pair`, `pair unpair` e `login` ignorano `--dry-run` e scrivono; `properties --set` si può fermare a metà senza dire che cosa ha già scritto
 - medio · Riga di comando: `publish watch` si ferma dopo una pubblicazione fatta altrove e non dice come ripartire; nella modalità interattiva un comando che chiede conferma blocca il programma, e `capture` è rifiutato se è partita con `--vault`
 - lieve · Riga di comando: `--offset` senza `--limit` è ignorato, `chiave?` non trova niente, la guida elenca forme che poi rifiuta
@@ -97,10 +96,8 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Dati dei componenti: con una nota in dubbio, una rinomina vista ad app aperta come un file tolto e uno aggiunto fa cancellare i dati alla prossima apertura: il nome tolto va tenuto fra i comparsi e il file aggiunto uguale va fra i nomi possibili (`crates/fub-kernel/src/workspace/rejoin.rs`)
 - medio · Dati dei componenti: una nota creata in questa sessione, con Fub chiuso di colpo prima che scriva l'anagrafe e poi rinominata da fuori, perde i dati: non ha mai avuto una riga (`crates/fub-kernel/src/workspace/index_batch.rs`)
 - lieve · Dati dei componenti: la riga di una rinomina fatta in Fub non aspetta il disco: se manca la corrente subito dopo una fila di rinomine, i dati della prima nota finiscono in uno spazio `~displaced` invece che accanto a lei (`crates/fub-kernel/src/storage/rooted.rs`, `append`); gli avvisi sui dati che non hanno seguito si leggono solo all'apertura e finiscono nel log (`crates/fub-host/src/mount.rs` 655)
-- medio · Bozze: una nota col percorso codificato oltre 255 byte non ha la bozza di riserva (`drafts.rs` 295)
 - medio · Allegati non usati: il controllo non guarda la cartella degli allegati e con due omonimi elenca quello usato (`health.rs` 61-63)
 - medio · Rinomina interrotta con un file cambiato nel frattempo: lo stesso avviso a ogni apertura, non si scarta, e i link dopo il primo in conflitto restano col nome vecchio (`fub-host/src/jobs.rs` 527-622)
-- medio · Una nota col nome fra circa 240 e 255 byte si apre ma non si salva, sposta o cestina (`storage/fs_storage.rs` 87, `temp_name`)
 - medio · Con un `.gitignore` non UTF-8 il vault non si apre (`vault.rs` 53-80)
 - lieve · Rinominare o spostare una nota: in un link a riferimento (`[testo][r]`) la definizione dentro una citazione con la destinazione sulla riga dopo resta com'è, con un avviso (`fub-format-markdown/src/rewrite.rs`)
 - medio · Rinominare una nota citata da una nota illeggibile fallisce tutta, senza dire quale (`workspace/rename_plans.rs` 610-629)
