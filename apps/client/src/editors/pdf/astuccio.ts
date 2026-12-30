@@ -175,6 +175,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   if (state.annotations) life.add(state.annotations.onHistory(() => penCase.paint()));
   // Di notte il segno sotto la punta schiarisce con l'inchiostro sulla carta.
   life.add(state.onEvent("tone", () => penCase.paint()));
+  life.add(state.onEvent("words", () => penCase.setText(penCaseText())));
 
   // Gesti sulle pagine in modalità Modifica
   const onPointerDown = (e: PointerEvent): void => {

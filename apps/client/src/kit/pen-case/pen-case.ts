@@ -124,6 +124,8 @@ export interface PenCaseHandle {
   paint(): void;
   show(visible: boolean): void;
   closePop(): void;
+  /// Riscrive i nomi quando cambia la lingua; una finestrella aperta, coi nomi di prima, si chiude.
+  setText(text: PenCaseText): void;
 }
 
 export const PDK_FOLD = 532;
@@ -230,7 +232,8 @@ function makeGroup(children: HTMLElement[], extra = ""): HTMLSpanElement {
 }
 
 export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
-  const { stage, text, read, life } = options;
+  const { stage, read, life } = options;
+  let { text } = options;
   life.add(usePenCaseIcons());
 
   const dock = document.createElement("div");
@@ -814,5 +817,12 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
       if (!was) enterDock();
     },
     closePop,
+    setText(next: PenCaseText) {
+      text = next;
+      closePop();
+      dock.setAttribute("aria-label", text.toolbar);
+      grip.setAttribute("aria-label", text.move);
+      paint();
+    },
   };
 }

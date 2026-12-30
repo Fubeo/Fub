@@ -55,6 +55,8 @@ export interface PdfViewEventMap {
   marks: PdfPageRec;
   zoompop: HTMLElement;
   state: PdfDoc["state"];
+  /// La lingua è cambiata: ogni parte riscrive le parole che ha già in vista.
+  words: null;
 }
 
 export type PdfViewEvent = keyof PdfViewEventMap;
