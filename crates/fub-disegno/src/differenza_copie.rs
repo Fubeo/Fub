@@ -163,7 +163,7 @@ impl Lavoro<'_> {
                     id: Some(id),
                 });
             }
-            if pezzo.id.is_some() || !pezzo.titoli.is_empty() {
+            if pezzo.id.is_some() || !pezzo.titoli.is_empty() || pezzo.forma.is_some() {
                 fuori.insert(nuovo, pezzo);
             }
         }

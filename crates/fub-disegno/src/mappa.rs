@@ -438,6 +438,10 @@ pub struct Mappa {
     pittura_radice: Pittura,
     /// I contenitori con dentro qualcosa di estraneo che il motore non disegna.
     pub(crate) estranei: Vec<Vec<usize>>,
+    /// Gli oggetti del motore che nel file sono un estraneo con un id (un `<use>` con le sue
+    /// misure, una forma con un attributo che la scena non conosce): l'id e i titoli, com'erano
+    /// scritti. Un gruppo che si riscrive intero li rimette.
+    dagli_estranei: HashMap<NodeId, (String, String)>,
 }
 
 impl Mappa {
@@ -520,6 +524,7 @@ impl Mappa {
             ricette: Default::default(),
             pittura_radice: Pittura::default(),
             estranei: Vec::new(),
+            dagli_estranei: HashMap::new(),
         }
     }
 
@@ -528,6 +533,7 @@ impl Mappa {
     /// estranei che il motore non disegna, i testi estranei bloccati.
     pub(crate) fn leggi_il_resto(&mut self, testo: &str, items: &[Item], doc: &mut Document) {
         let mut coperti: Vec<&[usize]> = Vec::new();
+        let mut con_id: HashMap<String, String> = HashMap::new();
         for item in items {
             let figli = match item {
                 Item::Root(r) => {
@@ -564,8 +570,12 @@ impl Mappa {
                         // del suo corpo espanso, che il motore ricostruisce dalla ricetta.
                         if !coperti.iter().any(|c| p.starts_with(c)) {
                             let [da, a] = f.span.bytes;
-                            if non_disegnato(testo.get(da..a).unwrap_or("")) {
+                            let blocco = testo.get(da..a).unwrap_or("");
+                            if non_disegnato(blocco) {
                                 self.estranei.push(p.to_vec());
+                            }
+                            for t in crate::espansa::tratti(blocco).unwrap_or_default() {
+                                con_id.extend(t.id.map(|id| (id, t.titoli)));
                             }
                         }
                         0
@@ -576,6 +586,38 @@ impl Mappa {
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
         self.testi_bloccati(testo, items, doc);
+        self.lega_gli_estranei(con_id, doc);
+    }
+
+    /// Trova nel motore gli oggetti degli estranei `con_id` (l'id e i titoli). Un nome che più
+    /// oggetti hanno (un `<use>` ripete ciò che mostra) non dice quale è l'originale.
+    fn lega_gli_estranei(&mut self, mut con_id: HashMap<String, String>, doc: &Document) {
+        if con_id.is_empty() {
+            return;
+        }
+        let mut trovati: HashMap<&str, Vec<NodeId>> = HashMap::new();
+        doc.walk(|n| {
+            let nome = n.name.as_deref().filter(|nome| con_id.contains_key(*nome));
+            if let Some(nome) = nome {
+                trovati.entry(nome).or_default().push(n.id);
+            }
+        });
+        let soli: Vec<(NodeId, String)> = trovati
+            .into_iter()
+            .filter_map(|(nome, nodi)| match nodi[..] {
+                [nodo] if !self.per_nodo.contains_key(&nodo) => Some((nodo, nome.to_string())),
+                _ => None,
+            })
+            .collect();
+        for (nodo, id) in soli {
+            let titoli = con_id.remove(&id).unwrap_or_default();
+            self.dagli_estranei.insert(nodo, (id, titoli));
+        }
+    }
+
+    /// L'id e i titoli che il file dà a `nodo`, se lì è un estraneo.
+    pub(crate) fn dall_estraneo(&self, nodo: NodeId) -> Option<&(String, String)> {
+        self.dagli_estranei.get(&nodo)
     }
 
     /// Il corpo dell'elemento `id`, se ha una ricetta applicata.

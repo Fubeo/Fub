@@ -37,6 +37,65 @@ const DECIMALI: u8 = 3;
 pub(crate) struct Pezzo {
     pub id: Option<String>,
     pub titoli: String,
+    /// Se è una forma coi parametri, le sue misure nel file.
+    pub forma: Option<Forma>,
+}
+
+/// Le misure di una forma coi parametri e dove valgono.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Forma {
+    /// `fub:geom`, com'è scritto.
+    geom: String,
+    /// Dallo spazio di `geom` a quello del motore.
+    matrice: Affine,
+    /// L'oggetto con quelle misure: la differenza con quello di ora dice
+    /// dove è andato.
+    prima: Node,
+}
+
+impl Forma {
+    pub(crate) fn di(prima: &Node, geom: &str, matrice: Affine) -> Option<Forma> {
+        attributo_fub(prima, "shape").map(|_| Forma {
+            geom: geom.to_string(),
+            matrice,
+            prima: prima.clone(),
+        })
+    }
+
+    /// Le misure di `ora`, che è una `shape`, nello spazio di `locale`.
+    fn ora(&self, shape: &str, ora: &Node, locale: Affine) -> Option<String> {
+        let m = crate::differenza::movimento(&self.prima, ora)?;
+        crate::forma_mossa::mossa(shape, &self.geom, locale * m * self.matrice)
+    }
+}
+
+/// L'attributo di Fub `nome` che il motore ha tenuto dal file su `n`.
+pub(crate) fn attributo_fub(n: &Node, nome: &str) -> Option<String> {
+    let attrs = n.extras().attrs.as_deref()?;
+    let suo = |a: &&ForeignAttribute| a.ns == fub_scene::FUB_NS && a.name == nome;
+    attrs.foreign.iter().find(suo).map(|a| a.value.clone())
+}
+
+/// Porta le misure di `n`, che è il `pezzo`, dove `n` è adesso. Se non lo
+/// dicono più, gli attributi della forma se ne vanno: vale il `d`.
+fn con_le_misure(n: &mut Node, pezzo: &Pezzo, locale: Affine) {
+    let Some(shape) = attributo_fub(n, "shape") else {
+        return;
+    };
+    let geom = pezzo.forma.as_ref().and_then(|f| f.ora(&shape, n, locale));
+    n.edit_attrs(|x| match &geom {
+        Some(geom) => {
+            for a in &mut x.foreign {
+                if a.ns == fub_scene::FUB_NS && a.name == "geom" {
+                    a.value.clone_from(geom);
+                }
+            }
+        }
+        None => x.foreign.retain(|a| {
+            a.ns != fub_scene::FUB_NS
+                || !matches!(a.name.as_str(), "shape" | "geom" | "from" | "to")
+        }),
+    });
 }
 
 /// Gli oggetti di un corpo che c'erano già nel file.
@@ -103,7 +162,10 @@ impl Stampo {
         copia.visible = true;
         let mut nomi = Nomi::default();
         let dentro = |id: NodeId| riscritti.get(&id).filter(|_| id != n.id);
-        nomi.metti(&mut copia, &dentro);
+        if let Some(pezzo) = riscritti.get(&n.id) {
+            con_le_misure(&mut copia, pezzo, locale);
+        }
+        nomi.metti(&mut copia, &dentro, locale);
         nomi.proprio = riscritti.get(&n.id).map(|p| p.titoli.as_str());
         copia.transform(locale, Scaling::from(true));
         let mut livello = Node::layer(NodeId(u64::MAX), "", LayerColor::Preset(0));
@@ -194,16 +256,24 @@ impl<'a> Nomi<'a> {
     /// Dà un segnaposto a ogni oggetto dentro `n` che è in `riscritti`, e
     /// toglie il nome agli altri: l'esportazione ne farebbe id. La forma che
     /// ritaglia un gruppo finisce in un `clipPath`, e non ne prende.
-    fn metti(&mut self, n: &mut Node, riscritti: &dyn Fn(NodeId) -> Option<&'a Pezzo>) {
+    fn metti(
+        &mut self,
+        n: &mut Node,
+        riscritti: &dyn Fn(NodeId) -> Option<&'a Pezzo>,
+        locale: Affine,
+    ) {
         let ritaglia = n.clips();
         for (i, c) in n.children_mut().into_iter().flatten().enumerate() {
             let c = Arc::make_mut(c);
             let pezzo = riscritti(c.id).filter(|_| !(ritaglia && i == 0));
+            if let Some(p) = pezzo {
+                con_le_misure(c, p, locale);
+            }
             c.name = pezzo.map(|p| {
                 self.pezzi.push(p);
                 format!("{SEGNAPOSTO}{}", self.pezzi.len() - 1)
             });
-            self.metti(c, riscritti);
+            self.metti(c, riscritti, locale);
         }
     }
 
@@ -530,6 +600,8 @@ pub(crate) struct Tratto {
     pub id: Option<String>,
     /// I suoi `<title>` e `<desc>`, com'erano scritti.
     pub titoli: String,
+    /// Le misure di una forma coi parametri (`fub:geom`).
+    pub geom: Option<String>,
 }
 
 /// Gli elementi di `corpo`, dal primo all'ultimo, coi suoi estranei; `None`
@@ -582,6 +654,10 @@ pub(crate) fn tratti(corpo: &str) -> Option<Vec<Tratto>> {
         fuori.push(Tratto {
             percorso,
             tag: tag.to_string(),
+            geom: attr
+                .iter()
+                .find(|a| a.nome == "fub:geom")
+                .map(|a| a.valore.clone()),
             id: attr.into_iter().find(|a| a.nome == "id").map(|a| a.valore),
             titoli: String::new(),
         });

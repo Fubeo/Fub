@@ -161,6 +161,20 @@ pub(super) fn punti(n: &Node, out: &mut Vec<Point>) {
     }
 }
 
+/// La matrice che porta `b` in `a`, se una sola porta davvero ogni punto:
+/// `None` se i punti sono cambiati a mano.
+pub(crate) fn movimento(b: &Node, a: &Node) -> Option<Affine> {
+    let (mut p, mut q) = (Vec::new(), Vec::new());
+    punti(b, &mut p);
+    punti(a, &mut q);
+    let porta = |m: &Affine| {
+        let mut coppie = p.iter().zip(&q).map(|(p, q)| (*m * *p, *q));
+        coppie.all(|(p, q)| vicini(p.x, q.x) && vicini(p.y, q.y))
+    };
+    let intera = adatta(b, a).filter(porta);
+    intera.or_else(|| retta_mossa(b, a).filter(porta))
+}
+
 /// La matrice che porta i punti di `b` su quelli di `a`, ai minimi quadrati;
 /// `None` se i punti non sono gli stessi o non bastano a fissarla.
 pub(super) fn adatta(b: &Node, a: &Node) -> Option<Affine> {
