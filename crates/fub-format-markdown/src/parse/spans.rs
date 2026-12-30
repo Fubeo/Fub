@@ -42,6 +42,29 @@ pub(super) fn span_of<'a>(node: &'a AstNode<'a>, offsets: &Offsets<'_>) -> Span 
         let end = offsets.line_end(ast.sourcepos.end.line);
         return Span::new(span.start, end.max(span.start));
     }
+    // Una tabella tiene per intero la sua ultima riga, e con lei chi finisce con
+    // lei: comrak la chiude prima quando la riga è rientrata più del contenitore.
+    if ast.value.block() {
+        let mut last = Some(node);
+        while let Some(at) = last {
+            let ast = at.data.borrow();
+            if matches!(ast.value, NodeValue::Table(_)) {
+                let line = offsets.line_text_end(ast.sourcepos.end.line);
+                return Span::new(span.start, span.end.max(line));
+            }
+            last = at
+                .last_child()
+                .filter(|child| child.data.borrow().value.block());
+        }
+    }
+    // Un blocco finisce al più tardi con la sua ultima riga. Quello di HTML
+    // dentro una voce rientrata con un tab per comrak va oltre: del tab
+    // consumato a metà conta anche gli spazi che ha messo al suo posto, e le
+    // righe vuote che seguono finirebbero nel blocco, nella voce e nell'elenco.
+    if ast.value.block() {
+        let end = offsets.line_end(ast.sourcepos.end.line).max(span.start);
+        return Span::new(span.start, span.end.min(end));
+    }
     span
 }
 
