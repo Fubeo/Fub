@@ -105,7 +105,9 @@ Windows senza il prefisso `\\?\`),
 `changed`, `watched` e lo stato, nel campo `state`. `watched` dice se un
 osservatore vivo guarda la cartella: l'host la guarda solo se è `ready`, e
 `false` vuol dire che i salvataggi non arrivano (la cartella non era pronta,
-o il sistema non ha più osservatori). Aspetto lo dice con cosa fare. La
+o il sistema non ha più osservatori). Su macOS l'osservatore può tacere quando
+sparisce una cartella appena creata: lì l'host guarda anche da sé, ogni
+secondo, se è ancora quella. Aspetto lo dice con cosa fare. La
 chiave `developer.theme-folder` non viaggia coi profili di macchina (vedi
 [temi da una cartella](theme-folder-security.md#il-tema-collegato)). Gli
 stati:
