@@ -159,8 +159,8 @@ export const CANVAS_MOUNT: CanvasMountSignature = {
  * riaperta legge dopo l'ultima scrittura di quella chiusa.
  */
 const VIEW_MEMORY = createCanvasViewMemory({
-  get: (key) => api.viewState<unknown>(key),
-  set: (key, value) => api.setViewState(key, value),
+  get: (key, ...vault) => api.viewState<unknown>(key, ...vault),
+  set: (key, value, ...vault) => api.setViewState(key, value, ...vault),
 });
 
 /**

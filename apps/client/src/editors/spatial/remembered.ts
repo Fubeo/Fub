@@ -7,7 +7,8 @@
 // di serie cancellerebbe il resto: prima si legge, poi le scelte fatte intanto si
 // rimettono sopra. Se non si legge, non si scrive.
 
-import { api } from "../../host/ipc";
+import { viewStateHere, type VaultViewState } from "../../state/here";
+import { openVaultRoot } from "../../state/store";
 
 export interface Remembered<T, C> {
   /// L'ultimo valore letto o scelto.
@@ -36,6 +37,22 @@ export function remembered<T, C>(
   let saves = 0;
   let known = false;
   let early: C[] = [];
+  let home: string | undefined;
+
+  /// Il vault aperto adesso. In un altro vault si ricomincia: ciò che era
+  /// scelto di là non si scrive qui.
+  const enter = (): VaultViewState => {
+    const root = openVaultRoot();
+    if (root !== home) {
+      if (home !== undefined) {
+        last = parts.start;
+        known = false;
+        early = [];
+      }
+      home = root;
+    }
+    return viewStateHere();
+  };
 
   /// Porta ciò che è salvato in `last`. Vero se sopra ci sono scelte fatte prima
   /// della lettura, che nel file non sono ancora.
@@ -52,15 +69,20 @@ export function remembered<T, C>(
   return {
     current: () => last,
     async read() {
+      const here = enter();
+      const at = home;
       await saving;
+      if (at !== home) return last;
       const ticket = saves;
       try {
-        const value = await api.viewState<unknown>(key);
+        const value = await here.read<unknown>(key);
+        if (at !== home) return last;
         // Una scelta fatta mentre si leggeva è più recente di ciò che si è letto.
         if (ticket !== saves) await saving;
         else if (settle(value)) {
           // La scrittura di quelle scelte non era riuscita: si rifà adesso.
-          saving = saving.then(() => api.setViewState(key, last)).catch(() => undefined);
+          const mine = last;
+          saving = saving.then(() => here.write(key, mine)).catch(() => undefined);
           await saving;
         }
       } catch {
@@ -69,13 +91,24 @@ export function remembered<T, C>(
       return last;
     },
     save(change) {
+      const here = enter();
+      const at = home;
       last = parts.apply(last, change);
       if (!known) early.push(change);
       saves += 1;
+      const sure = known;
+      const mine = last;
       saving = saving
         .then(async () => {
-          if (!known) settle(await api.viewState<unknown>(key));
-          await api.setViewState(key, last);
+          if (at === home && !known) {
+            const value = await here.read<unknown>(key);
+            if (at === home) settle(value);
+          }
+          // Passati a un altro vault, `last` è il suo: qui va ciò che si era
+          // scelto di qua, sopra ciò che c'era se non si era ancora letto.
+          if (at === home) await here.write(key, last);
+          else if (sure) await here.write(key, mine);
+          else if (parts.whole !== true) await here.write(key, parts.apply(parts.clean(await here.read<unknown>(key)), change));
         })
         .catch(() => undefined);
       return last;

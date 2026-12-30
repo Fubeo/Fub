@@ -1207,7 +1207,7 @@ function buildInspector(): void {
     const viewId = panels[active]?.dataset.viewId;
     if (!viewId) return;
     chosenTab = viewId;
-    void api.setViewState("inspector.tab", viewId);
+    void api.setViewState("inspector.tab", viewId, ...vaultArg(openVaultRoot()));
   };
   selectTab = (viewId) => {
     const index = panels.findIndex((p) => p.dataset.viewId === viewId);
@@ -1370,7 +1370,7 @@ function buildInspector(): void {
 
   // Ripristina la scelta persistita senza rubare il fuoco a chi ha già
   // iniziato a usare l'inspector.
-  void api.viewState<string>("inspector.tab").then((saved) => {
+  void api.viewState<string>("inspector.tab", ...vaultArg(openVaultRoot())).then((saved) => {
     if (!saved || chosenTab !== null || round !== inspectorRound) return;
     chosenTab = saved;
     const idx = preferred();
