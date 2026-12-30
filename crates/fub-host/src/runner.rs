@@ -67,6 +67,8 @@ mod pool;
 mod shared;
 
 use alarms::Alarms;
+#[cfg(test)]
+use alarms::WALL_RECHECK;
 pub use pool::JobRunner;
 pub use shared::InProgress;
 use shared::Shared;

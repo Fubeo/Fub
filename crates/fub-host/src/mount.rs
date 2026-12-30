@@ -806,19 +806,20 @@ fn register_search(registrar: &mut Registrar<'_>) -> Vec<String> {
     };
     let settings = index.settings_handler();
     match registrar.register_index_provider(Box::new(index)) {
-        Ok(()) => match registrar.register_event_handler(Box::new(settings)) {
-            Ok(()) => Vec::new(),
-            Err(error) => vec![format!(
-                "search index: field weights will not update while vault is open: {error}"
-            )],
-        },
+        Ok(()) => {}
         // L'indice è registrato ma ha perso le impronte: reindex lo ricostruisce.
         // È l'unico degrado esplicitamente recuperabile del mount nativo.
         Err(RegistryError::Activate(error)) => {
             tracing::warn!(target: "fub.host", "{SEARCH_ID}: footprints not found, reindexing: {error}");
-            Vec::new()
         }
-        Err(error) => vec![format!("search index NOT registered: {error}")],
+        Err(error) => return vec![format!("search index NOT registered: {error}")],
+    }
+    // Anche senza impronte l'indice c'è, e i suoi pesi seguono le impostazioni.
+    match registrar.register_event_handler(Box::new(settings)) {
+        Ok(()) => Vec::new(),
+        Err(error) => vec![format!(
+            "search index: field weights will not update while vault is open: {error}"
+        )],
     }
 }
 

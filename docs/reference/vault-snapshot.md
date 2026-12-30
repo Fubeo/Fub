@@ -107,6 +107,10 @@ dello snapshot su quella appena catturata prima di applicarlo. La prova a vuoto
 esegue gli stessi controlli di destinazione e di lettura senza chiudere niente.
 Dopo il ripristino la shell ricarica la finestra, perché ogni stato in memoria
 appartiene al contenuto sostituito.
+
+Chiudere Fub durante uno snapshot chiude subito gli altri vault, poi aspetta al
+più 30 secondi che quello occupato finisca e si riapra, e chiude anche lui.
+Oltre, Fub esce lo stesso e la chiusura dice quale vault è rimasto occupato.
 La shell offre i due comandi nel menu File e nel menu del chip del vault. Nel
 loro modulo ogni path ha un «Scegli…» che apre il dialogo di sistema: una
 cartella esistente per `source`, il dialogo di salvataggio per un nome nuovo in

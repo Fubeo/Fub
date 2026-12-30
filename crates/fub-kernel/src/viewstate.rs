@@ -108,6 +108,21 @@ impl ViewStates {
         })
     }
 
+    /// Riprende dal disco ciò che un altro Fub ha salvato dopo la nostra
+    /// apertura del file. Si chiama aprendo un vault: mentre è aperto è di un
+    /// solo processo, ma prima può averlo tenuto un altro. Un file illeggibile
+    /// lascia in memoria ciò che c'era.
+    pub fn refresh(&self) -> Result<(), String> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        // Sotto il lock di scrittura: ogni nostra scrittura va prima su disco,
+        // quindi qui il file le contiene già tutte.
+        let mut vaults = self.vaults.write().expect("stato di vista");
+        *vaults = load(path)?;
+        Ok(())
+    }
+
     /// Ciò che questo esemplare aveva salvato sotto questa chiave.
     pub fn get(
         &self,
@@ -295,6 +310,23 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("path UTF-8");
         (dir, path)
+    }
+
+    #[test]
+    fn a_refresh_takes_what_another_fub_saved_meanwhile() {
+        let (_tmp, dir) = tempdir();
+        let path = dir.join("view-state.json");
+        let (states, _) = ViewStates::open(&path);
+        let (other, _) = ViewStates::open(&path);
+        let one = || Some(serde_json::json!(1));
+        other.set("/v", "p", "i", "k", one()).unwrap();
+        states.refresh().unwrap();
+        assert_eq!(states.get("/v", "p", "i", "k"), one());
+
+        // Un file che non si legge non svuota ciò che si sapeva.
+        std::fs::write(&path, "non è json").unwrap();
+        assert!(states.refresh().is_err());
+        assert_eq!(states.get("/v", "p", "i", "k"), one());
     }
 
     #[test]

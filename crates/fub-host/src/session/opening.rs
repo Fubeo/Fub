@@ -367,6 +367,10 @@ impl Host {
         };
         prepared_formats.extend(independent_formats);
         let mounting = tracing::info_span!(target: "fub.apertura", "mount").entered();
+        // Un altro Fub può aver tenuto questo vault dopo il nostro avvio.
+        if let Err(error) = self.view_states.refresh() {
+            tracing::warn!(target: "fub.host", "stato di vista non riletto: {error}");
+        }
         let crate::mount::Mounted {
             workspace: mut ws,
             mut registry,
