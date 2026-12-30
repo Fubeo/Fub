@@ -197,7 +197,7 @@ impl PendingRejoin {
             } else {
                 note(
                     entry_store
-                        .renamed(from, to, None, Vec::new(), |_| true)
+                        .renamed(from, to, None, None, Vec::new(), |_| true)
                         .and_then(|()| entry_store.flush()),
                 );
             }
@@ -597,10 +597,24 @@ impl Workspace {
             false => Vec::new(),
         };
         let now = self.indexes.core.entries.get(to);
+        // La riga di chi non ne ha mai avuta una è quella del file di adesso:
+        // è lo stesso, con un altro nome.
+        let unlisted = left.as_ref().and(now).map(|now| StoredEntry {
+            size: now.size,
+            mtime: now.mtime,
+            change_stamp: None,
+            identity: self.docs.vault.file_identity(to),
+            fingerprint: now.fingerprint.clone(),
+            metadata: None,
+            rejoin: None,
+        });
         let now = now.map(|now| (now.size, now.mtime));
         let is_to =
             move |row: &StoredEntry| now.is_some_and(|(size, mtime)| row.describes(size, mtime));
-        if let Err(and) = self.entry_store.renamed(from, to, left, doubts, is_to) {
+        if let Err(and) = self
+            .entry_store
+            .renamed(from, to, left, unlisted, doubts, is_to)
+        {
             tracing::warn!(target: "fub.kernel", "anagrafe: {and}");
         }
     }
