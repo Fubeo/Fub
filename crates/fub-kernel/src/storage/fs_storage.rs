@@ -463,8 +463,9 @@ pub enum FileNames {
 pub enum WriteMode {
     /// Temporaneo accanto, `fsync`, rename: atomica, e cambia l'inode.
     Replacing,
-    /// `create` + `sync_all` sull'inode che c'è: conserva i titolari, e perde
-    /// l'atomicità.
+    /// I byte nuovi sull'inode che c'è, più `sync_all`: conserva i titolari, e
+    /// perde l'atomicità. Un errore rimette il contenuto di prima; un crash a
+    /// metà no.
     InPlace,
 }
 
@@ -487,7 +488,9 @@ pub fn how_to_write(link: bool, names: FileNames) -> WriteMode {
         // La rename sostituirebbe il collegamento, e da quel momento il file
         // vero non riceverebbe più niente. Non serve contare: un symlink ha
         // già un altro titolare per definizione, ed è l'unico ramo che non è
-        // mai dipeso dalla piattaforma.
+        // mai dipeso dalla piattaforma. `write_with` ci arriva solo quando il
+        // collegamento non porta a un file normale: altrimenti la domanda la fa
+        // sul file vero.
         return WriteMode::InPlace;
     }
     match names {

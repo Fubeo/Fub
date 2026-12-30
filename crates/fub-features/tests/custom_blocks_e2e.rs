@@ -798,3 +798,57 @@ fn an_inline_rule_does_not_cross_an_inline_of_the_provider() {
         );
     }
 }
+
+/// Un diagramma o una formula non spezzano la nota: l'indice elenca i titoli
+/// di prima e di dopo, e un ripiegabile che li contiene si chiude al suo posto.
+#[test]
+fn a_diagram_and_a_formula_do_not_split_the_contents_nor_a_fold() {
+    let v = Vault::new();
+    v.put(
+        "Note.md",
+        "```toc\n```\n\n# Primo\n\n<details>\n<summary>Conti</summary>\n\n\
+         ```mermaid\ngraph TD\nA-->B\n```\n\ndentro\n\n```math\nx^2\n```\n\n</details>\n\n\
+         # Secondo\n\n```mermaid\ngraph TD\nC-->D\n```\n",
+    );
+    let mut ws = v.open();
+    ws.reindex().unwrap();
+
+    let r = preview(&ws, "Note.md");
+
+    assert_eq!(r.html.matches("fub-toc-item").count(), 2, "{}", r.html);
+    let order = [
+        "href=\"#secondo\"",
+        "<details",
+        "data-ui-slot=\"0\"",
+        "dentro",
+        "x^2",
+        "</details>",
+        ">Secondo</h1>",
+        "data-ui-slot=\"1\"",
+    ];
+    let mut from = 0;
+    for piece in order {
+        let at = r.html[from..].find(piece);
+        from += at.unwrap_or_else(|| panic!("«{piece}» fuori posto: {}", r.html));
+    }
+    assert_eq!(r.parts.len(), 2);
+    assert!(!r.html.contains("fubposto"), "{}", r.html);
+}
+
+/// La nota che contiene già il testo dei posti non sposta le parti.
+#[test]
+fn a_note_that_spells_a_place_does_not_move_the_parts() {
+    let v = Vault::new();
+    v.put(
+        "Note.md",
+        "fubpostodellaparte1fine\n\n```mermaid\ngraph TD\nA-->B\n```\n\ndopo\n",
+    );
+    let mut ws = v.open();
+    ws.reindex().unwrap();
+
+    let r = preview(&ws, "Note.md");
+    let at = |piece: &str| r.html.find(piece).unwrap_or_else(|| panic!("{}", r.html));
+    assert!(at("fubpostodellaparte1fine") < at("data-ui-slot=\"0\""));
+    assert!(at("data-ui-slot=\"0\"") < at("dopo"));
+    assert_eq!(r.html.matches("data-ui-slot").count(), 1);
+}

@@ -41,6 +41,8 @@ fn not_through_app(what: &str) -> PluginError {
 
 impl HostPort {
     pub fn new(local: Host) -> HostPort {
+        // Nessuna shell pubblica il fuso: «oggi» è il giorno della macchina.
+        local.publish_machine_zone();
         HostPort { local, app: None }
     }
 

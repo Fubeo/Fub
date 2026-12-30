@@ -608,3 +608,42 @@ fn the_temporary_of_a_private_file_is_born_private() {
     create_temporary(&dir, "nella-radice".as_ref(), Some(&existing)).unwrap();
     assert_eq!(mode("nella-radice"), 0o600);
 }
+
+/// Scrivendo dentro un file che non si può sostituire, un disco pieno lascia
+/// il contenuto di prima: sia quando non c'è posto per la parte in più, sia
+/// quando cede a metà di quella che si riscrive.
+#[test]
+fn a_write_in_place_that_fails_puts_back_what_was_there() {
+    use std::io::Write as _;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settings.json");
+    let open = || {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap()
+    };
+    for (new, good_writes) in [
+        (b"un contenuto molto piu' lungo".as_slice(), 0),
+        (b"un contenuto molto piu' lungo", 1),
+        (b"corto", 1),
+    ] {
+        std::fs::write(&path, b"quello di prima").unwrap();
+        let writes = std::cell::Cell::new(0);
+        super::fs_atomic::overwrite(&mut open(), new, |file, bytes| {
+            writes.set(writes.get() + 1);
+            if writes.get() > good_writes {
+                file.write_all(&bytes[..bytes.len() / 2])?;
+                return Err(io::Error::from(io::ErrorKind::StorageFull));
+            }
+            file.write_all(bytes)
+        })
+        .unwrap_err();
+        assert_eq!(std::fs::read(&path).unwrap(), b"quello di prima");
+    }
+    for new in [b"corto".as_slice(), b"un contenuto molto piu' lungo", b""] {
+        super::fs_atomic::overwrite(&mut open(), new, |file, bytes| file.write_all(bytes)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), new);
+    }
+}
