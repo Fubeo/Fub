@@ -171,11 +171,16 @@ impl Lavoro<'_> {
 
     /// I titoli di `e`, come figli di un `elem`.
     pub(super) fn titoli_dell_elemento(&self, e: &Elemento) -> Vec<Value> {
-        let titoli = self.copia.mappa.titoli(&e.percorso).iter();
-        titoli
-            .map(|t| json!({ "tag": t.tag, "attrs": {}, "text": t.testo }))
-            .collect()
+        in_elem(self.copia.mappa.titoli(&e.percorso))
     }
+}
+
+/// `titoli` come figli di un `elem`.
+pub(super) fn in_elem(titoli: &[Titolo]) -> Vec<Value> {
+    titoli
+        .iter()
+        .map(|t| json!({ "tag": t.tag, "attrs": {}, "text": t.testo }))
+        .collect()
 }
 
 fn scritti(titoli: &[Titolo]) -> String {

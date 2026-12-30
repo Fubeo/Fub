@@ -34,8 +34,8 @@ pub(super) fn gruppo_di_prima(n: &Node, prima: &Posti<'_>, riscritti: &HashSet<N
 /// un `g` vuoto e i suoi pezzi dentro.
 ///
 /// Il nome che il motore copia da un oggetto della copia (Crea profili dà al
-/// gruppo dei contorni il nome del testo, che è il suo id nel file) non è una
-/// proprietà del gruppo: il gruppo prende un id nuovo. Un altro nome (il
+/// gruppo dei contorni il nome del testo, che è il suo id nel file), o la copia
+/// da un estraneo (un `<use>`), non è una proprietà del gruppo: il gruppo prende un id nuovo. Un altro nome (il
 /// «Symbol Set» dello Spruzzatore di simboli) è il `title` del gruppo.
 ///
 /// `Some` col nome da scrivere, se ce n'è uno.
@@ -44,10 +44,11 @@ pub(super) fn gruppo_tutto_nuovo<'n>(
     prima: &Posti<'_>,
     mappa: &Mappa,
 ) -> Option<Option<&'n str>> {
-    let nome = n
-        .name
-        .as_deref()
-        .filter(|nome| mappa.dell_id(nome).is_none() && !nome.trim().is_empty());
+    let nome = n.name.as_deref().filter(|nome| {
+        mappa.dell_id(nome).is_none()
+            && mappa.titoli_dell_estraneo(nome).is_none()
+            && !nome.trim().is_empty()
+    });
     let mut senza_nome = n.clone();
     senza_nome.name = None;
     let n = &senza_nome;

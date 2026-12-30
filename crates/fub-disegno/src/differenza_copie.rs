@@ -132,6 +132,13 @@ impl Lavoro<'_> {
         self.elemento(nodo.id)
             .or_else(|| self.copiato(nodo, dopo).map(|(e, _)| e))
             .map(|e| self.titoli_dell_elemento(e))
+            .or_else(|| {
+                let titoli = self
+                    .copia
+                    .mappa
+                    .titoli_dell_estraneo(nodo.name.as_deref()?)?;
+                Some(riscrittura_intera::in_elem(titoli))
+            })
             .unwrap_or_default()
     }
 
