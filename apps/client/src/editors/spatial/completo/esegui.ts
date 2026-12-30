@@ -16,7 +16,7 @@ import type { InFila } from "../motore/fila";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { ArgomentiRifiutati } from "../motore/sessione";
 import { motivoDellaRisposta, perduta } from "../motore/in-viaggio";
-import { SUL_LIVELLO_CORRENTE } from "../motore/livello-gesto";
+import { colLivello } from "../motore/livello-gesto";
 import { motivoDelRifiuto } from "../motore/rifiuto";
 import type { Op } from "../scene/ops";
 import { t } from "../strings";
@@ -172,14 +172,10 @@ const SUI_PUNTI_SCELTI: ReadonlySet<string> = new Set([
 
 /// Il valore di partenza del comando `id`: quello fisso della voce, più i punti
 /// scelti adesso per un comando che li usa e non li ha già, o il livello
-/// corrente per Sposta sul livello corrente.
+/// corrente per un comando che vale lì.
 function valoreDi(id: string, valore: unknown, dipendenze: DipendenzeComando): Readonly<Record<string, unknown>> {
   const base = comeOggetto(valore);
-  if (id === SUL_LIVELLO_CORRENTE && !("layer" in base)) {
-    const livello = dipendenze.livello?.() ?? null;
-    return livello === null ? base : { ...base, layer: livello };
-  }
-  if (!SUI_PUNTI_SCELTI.has(id) || "anchors" in base) return base;
+  if (!SUI_PUNTI_SCELTI.has(id) || "anchors" in base) return colLivello(id, base, dipendenze.livello?.() ?? null);
   const punti = dipendenze.punti?.() ?? [];
   return punti.length === 0 ? base : { ...base, anchors: [...punti] };
 }

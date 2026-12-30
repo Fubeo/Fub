@@ -24,7 +24,7 @@
 
 use fub_abi::{DrawingDisabledReason, DrawingRefusal, PluginError};
 use serde_json::Value;
-use vectorcraft_doc::{Node, NodeId, NodeKind};
+use vectorcraft_doc::{Node, NodeKind};
 
 use super::super::nodi_scelti;
 use super::sceglie_inchiostro;
@@ -116,19 +116,6 @@ pub(super) fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<D
         .iter()
         .any(|n| copia.documento.node(*n).is_some_and(tracciato));
     (!ha_tracciati).then_some(DrawingRefusal::Unmapped)
-}
-
-/// La Matita non porta il livello: il tracciato va nel livello più alto, visibile
-/// e non bloccato, come le forme (`forme.rs`). Senza livello, o tutti bloccati,
-/// è `locked`. Gli altri comandi a mano libera lavorano dove sono.
-pub(super) fn livello(id: &str, copia: &Copia) -> Result<Option<NodeId>, DrawingRefusal> {
-    if id != MATITA {
-        return Ok(None);
-    }
-    let livello = copia.mappa.livello_dove_disegnare(None)?;
-    livello
-        .map(|e| e.nodo.ok_or(DrawingRefusal::Unmapped))
-        .transpose()
 }
 
 /// Il valore del comando nel documento del motore: i punti passano da coordinate

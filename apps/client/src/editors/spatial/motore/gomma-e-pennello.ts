@@ -74,5 +74,5 @@ export function installGommaEPennello(ctx: EditorContext, porta: MotoreDelDisegn
       if (!ctx.disposed) ctx.announce(rifiutati.message);
     },
   });
-  ctx.pennelloEnd = (punti, colore) => pennello.lancia(punti, colore);
+  ctx.pennelloEnd = (punti, colore) => pennello.lancia(punti, colore, ctx.currentLayer()?.id ?? null);
 }

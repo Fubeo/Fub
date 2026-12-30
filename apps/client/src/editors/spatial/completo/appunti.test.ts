@@ -431,6 +431,30 @@ describe("le varianti d'incolla (K6 T11, giro F)", () => {
     }
   });
 
+  it("si incolla nel livello corrente; davanti e dietro, accanto agli oggetti scelti", async () => {
+    for (const [comando, accanto] of [["edit.paste", []], ["edit.pasteInFront", ["oa1a1a1a1"]], ["edit.pasteInBack", ["oa1a1a1a1"]]] as const) {
+      const { motore, sessione } = motoreFinto({ ...RISPOSTE_INCOLLA, [`disegno.${comando}`]: { ops: "[]" } });
+      let livello: string | null = "l1a2b3c4d";
+      const { dipendenze } = creaCon(motore);
+      const incollato = creaAppuntiCompleto({ ...dipendenze, livello: () => livello }).incolla(letturaDi(ALTRO_SVG), { comando });
+      // Vale il livello di quando si è chiesto d'incollare.
+      livello = "l2b2b2b2b";
+      await incollato;
+      expect(sessione.comando).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: `disegno.${comando}`, selection: accanto, value: { swatchConflict: "merge", layer: "l1a2b3c4d" } }),
+      );
+    }
+  });
+
+  it("con la regola di Fub che ferma il comando non si incolla niente", async () => {
+    const { motore, ids } = motoreFinto(RISPOSTE_INCOLLA);
+    const { dipendenze } = creaCon(motore);
+    const diFub = vi.fn(() => true);
+    await creaAppuntiCompleto({ ...dipendenze, diFub }).incolla(letturaDi(ALTRO_SVG));
+    expect(diFub).toHaveBeenCalledWith("disegno.edit.paste");
+    expect(ids()).toEqual([]);
+  });
+
   it("la copia del motore vale per ogni variante: si chiede solo il comando, senza importare", async () => {
     const { motore, ids } = motoreFinto({ ...RISPOSTE_COPIA, ...RISPOSTE_INCOLLA, "disegno.edit.pasteInPlace": { ops: "[]" } });
     const { appunti } = creaCon(motore);

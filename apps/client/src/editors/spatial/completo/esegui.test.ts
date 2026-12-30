@@ -382,6 +382,10 @@ describe("eseguiVoce, con finestra", () => {
     eseguiVoce(sposta, { ...d, livello: () => null });
     await tick();
     expect(sessione.comando).toHaveBeenLastCalledWith(expect.objectContaining({ value: {} }));
+    // Un comando che mette un oggetto nuovo va anche lui nel livello corrente.
+    eseguiVoce(voce({ id: "symbol.place", famiglia: "simboli", chiamata: { comando: "disegno.symbol.place", valore: { name: "Uno" } } }), { ...d, livello: () => "l1a2b3c4d" });
+    await tick();
+    expect(sessione.comando).toHaveBeenLastCalledWith(expect.objectContaining({ id: "disegno.symbol.place", value: { name: "Uno", layer: "l1a2b3c4d" } }));
     // Un altro comando non riceve il livello.
     eseguiVoce(voce({ id: "object.arrange.sendToBack", famiglia: "nucleo", chiamata: { comando: "disegno.object.arrange.sendToBack" } }), { ...d, livello: () => "l1a2b3c4d" });
     await tick();

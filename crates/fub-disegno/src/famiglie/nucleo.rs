@@ -14,14 +14,6 @@ use vectorcraft_geom::Affine;
 use super::{nodi_scelti, StatoFamiglia};
 use crate::apertura::Copia;
 
-/// Sposta sul livello corrente (K6 T11): il livello corrente sta nel client,
-/// nella sessione del documento, e arriva nel valore del comando.
-pub(crate) const SUL_LIVELLO_CORRENTE: &str = "object.arrange.sendToCurrentLayer";
-
-/// Il campo del valore di Sposta sul livello corrente con l'id di Fub del
-/// livello corrente. Il ponte lo toglie prima del motore.
-const CAMPO_LIVELLO: &str = "layer";
-
 /// Lo stato della famiglia: non tiene niente.
 pub(crate) struct Stato;
 
@@ -92,17 +84,6 @@ impl StatoFamiglia for Stato {
             .then_some(DrawingRefusal::Unmapped)
     }
 
-    /// Il livello corrente di Sposta sul livello corrente (`livello_corrente`).
-    fn livello(id: &str, copia: &Copia, valore: &Value) -> Result<Option<NodeId>, DrawingRefusal> {
-        if id != SUL_LIVELLO_CORRENTE {
-            return Ok(None);
-        }
-        let scelto = valore.get(CAMPO_LIVELLO).and_then(Value::as_str);
-        livello_corrente(copia, scelto).map(Some)
-    }
-
-    /// Sposta sul livello corrente: l'id del livello corrente esce dal valore
-    /// (il motore non lo conosce); un id che non è una stringa è `BadArgs`.
     /// Ispeziona oggetto con `summary`: alle opzioni del contorno (`strokeOptions`) si aggiungono
     /// ciò che il pannello Contorno di VectorCraft legge dal tratto e il riassunto del motore non
     /// porta: la scala delle frecce (`arrowScale`, inizio e fine in %) e se l'allineamento dentro o
@@ -156,19 +137,6 @@ impl StatoFamiglia for Stato {
                 valore["id"] = Value::from(nodo.0);
             }
             return Ok(valore);
-        }
-        if id != SUL_LIVELLO_CORRENTE {
-            return Ok(valore);
-        }
-        if let Some(campi) = valore.as_object_mut() {
-            match campi.remove(CAMPO_LIVELLO) {
-                None | Some(Value::String(_)) => {}
-                Some(_) => {
-                    return Err(PluginError::BadArgs(
-                        "il livello corrente è l'id di un livello, scritto come testo".into(),
-                    ))
-                }
-            }
         }
         Ok(valore)
     }
@@ -325,33 +293,6 @@ fn si_allinea(n: &vectorcraft_doc::Node) -> bool {
         }
     }
     dipinte(n, true)
-}
-
-/// Il livello corrente nel documento del motore, dato l'id di Fub che il client
-/// ha scelto (`scelto`): quel livello, se c'è; se non c'è più, o il client non
-/// ne ha uno, il più alto né nascosto né bloccato, come le forme nuove. Il
-/// livello corrente nascosto è `hidden`, bloccato `locked`, e nessun livello
-/// dove andare `locked`. Senza livelli di Fub è la radice, il livello che
-/// l'import crea: gli oggetti vanno in cima al disegno.
-fn livello_corrente(copia: &Copia, scelto: Option<&str>) -> Result<NodeId, DrawingRefusal> {
-    // Un livello corrente che non c'è più vale come nessuno.
-    let scelto = scelto.filter(|id| {
-        let e = copia
-            .mappa
-            .dell_id(id)
-            .and_then(|i| copia.mappa.elemento(i));
-        e.is_some_and(|e| e.ruolo == Role::Layer)
-    });
-    let Some(e) = copia.mappa.livello_dove_disegnare(scelto)? else {
-        return copia
-            .documento
-            .layers
-            .iter()
-            .map(|l| l.id)
-            .find(|id| copia.mappa.e_radice(*id))
-            .ok_or(DrawingRefusal::Unmapped);
-    };
-    e.nodo.ok_or(DrawingRefusal::Unmapped)
 }
 
 /// I comandi che cambiano il file: gli oggetti, le incolle, pulisci e duplica,

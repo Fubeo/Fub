@@ -998,6 +998,8 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
           },
         }),
       annuncia: dipendenze.annuncia,
+      ...(dipendenze.livello === undefined ? {} : { livello: dipendenze.livello }),
+      ...(dipendenze.diFub === undefined ? {} : { diFub: dipendenze.diFub }),
     });
     dipendenze.appunti = appunti;
     ctx.life.add(registraAppuntiCompleto(ctx.motore, appunti));

@@ -43,10 +43,12 @@ use vectorcraft_engine::EngineError;
 use crate::apertura::Copia;
 use crate::differenza;
 use crate::gesti::{esito_vuoto, selezione_di_fub, Banco};
+pub use livello_corrente::METTONO_NEL_LIVELLO;
 #[cfg(test)]
 use mappa::leggi;
 pub use mappa::{famiglia_di, riga, righe, Filtro, Fonte, Riga, StatoRiga};
 
+mod livello_corrente;
 mod mappa;
 mod scala;
 
@@ -134,18 +136,6 @@ pub(crate) trait StatoFamiglia: Send + Sync + 'static {
         Self: Sized,
     {
         None
-    }
-
-    /// Il livello dove il comando `id` mette ciò che crea o sposta: la
-    /// richiesta non ha un campo per il livello (lo strumento sì), e un
-    /// comando che lo vuole lo legge dal suo `valore` (Sposta sul livello
-    /// corrente). Di serie `None`: il motore lascia lo stato del documento
-    /// com'è.
-    fn livello(_id: &str, _copia: &Copia, _valore: &Value) -> Result<Option<NodeId>, DrawingRefusal>
-    where
-        Self: Sized,
-    {
-        Ok(None)
     }
 
     /// Perché il comando `id` non si fa con questi argomenti sulla copia e sulla selezione, pur acceso:
@@ -356,20 +346,6 @@ macro_rules! famiglie {
                 match self {
                     $(Famiglia::$variante => {
                         <$modulo::Stato as StatoFamiglia>::uno_alla_volta(id, copia, selezione)
-                    })*
-                }
-            }
-
-            /// Il livello dove il comando `id` mette ciò che crea, se la famiglia lo sceglie.
-            fn livello(
-                self,
-                id: &str,
-                copia: &Copia,
-                valore: &Value,
-            ) -> Result<Option<NodeId>, DrawingRefusal> {
-                match self {
-                    $(Famiglia::$variante => {
-                        <$modulo::Stato as StatoFamiglia>::livello(id, copia, valore)
                     })*
                 }
             }
@@ -1062,18 +1038,19 @@ pub(crate) fn esegui(
     {
         return Ok(rifiuta(motivo));
     }
-    let livello = match famiglia.livello(&riga.id, copia, &richiesta.value) {
-        Ok(livello) => livello,
-        Err(motivo) => return Ok(rifiuta(motivo)),
-    };
+    // Il livello corrente, che il motore non conosce: tolto dal valore, dice dove il comando mette
+    // ciò che crea o sposta.
+    let mut valore = richiesta.value.clone();
+    let scelto = livello_corrente::togli(&riga.id, &mut valore)?;
+    let livello =
+        match livello_corrente::trova(&riga.id, copia, &richiesta.selection, scelto.as_deref()) {
+            Ok(livello) => livello,
+            Err(motivo) => return Ok(rifiuta(motivo)),
+        };
     // I punti scelti di un comando sui punti (T12): tolti dal valore, vanno
     // nella selezione del motore.
-    let mut valore = famiglia.argomenti_della_copia(
-        &riga.id,
-        copia,
-        &richiesta.selection,
-        richiesta.value.clone(),
-    )?;
+    let mut valore =
+        famiglia.argomenti_della_copia(&riga.id, copia, &richiesta.selection, valore)?;
     // Le misure che le finestre scrivono nella scena, nel documento del motore.
     scala::nel_motore(&riga.id, copia.radice, &mut valore);
     let punti = if famiglia == Famiglia::Tracciati

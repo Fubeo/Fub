@@ -157,6 +157,30 @@ describe("un livello senza id, che non è quello in cima", () => {
     expect(conto(editor)).toEqual(["Sotto2", "Sopra0"]);
   });
 
+  it("un comando che mette un oggetto nuovo si ferma, e dice come fare; con un livello che il motore conosce va al motore", async () => {
+    const editor = await apri();
+    const ctx = preso.ctx as EditorContext;
+    expect(comandoDiFub(ctx, "disegno.symbol.place")).toBe(false);
+    scegli("Sotto");
+    for (const id of ["disegno.symbol.place", "disegno.edit.paste", "disegno.edit.pasteInFront"]) expect(comandoDiFub(ctx, id), id).toBe(true);
+    expect(avviso()).toBe("Questo comando non può ancora aggiungere oggetti in «Sotto»: prima il livello va preparato. Il disegno non cambia, e si può annullare.");
+    expect(editor.engine.text).toBe(DUE);
+    expect(comandoDiFub(ctx, "disegno.object.group")).toBe(false);
+    preparaLivello().click();
+    await settle();
+    expect(comandoDiFub(ctx, "disegno.symbol.place")).toBe(false);
+  });
+
+  it("anche il Pennello tondo si ferma su un livello senza id", async () => {
+    const editor = await apri();
+    scegli("Sotto");
+    editor.setEngineTool("blobBrush");
+    await settle();
+    await trascina(editor);
+    expect(editor.engine.text).toBe(DUE);
+    expect(avviso()).toContain("non si può ancora disegnare in «Sotto»");
+  });
+
   it("il pulsante dell'avviso prepara il livello in un passo, senza altro cambio; poi lo strumento disegna lì", async () => {
     const editor = await apri();
     editor.setEngineTool("pencil");

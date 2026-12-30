@@ -14,7 +14,7 @@ import { plural, t } from "../../../strings";
 import type { Point } from "../../../scene/matrix";
 import type { EditorContext } from "../context";
 import { editSymbol, exitSymbol } from "../symbol-mode";
-import { livelloMuto, SUL_LIVELLO_CORRENTE } from "../../../motore/livello-gesto";
+import { diceMuto, livelloMuto, mutoPerComando, SUL_LIVELLO_CORRENTE } from "../../../motore/livello-gesto";
 import { creaMenuZoom, isComandoVista, type ComandoVista } from "./zoom-menu";
 import { COMANDO_ZOOM_SCELTA, comandoVisualizza, isComandoVisualizza, statoVisualizza, voceVisualizza, type ComandoVisualizza } from "./visualizza";
 
@@ -176,6 +176,13 @@ export function comandoDiFub(ctx: EditorContext, id: string): boolean {
     const muto = livelloMuto(ctx);
     if (muto === null) return false;
     ctx.moveIntoLayer(muto);
+    return true;
+  }
+  // Un comando che mette un oggetto in un livello che il motore non conosce: lo
+  // si dice, e non lo si mette altrove.
+  const muto = mutoPerComando(ctx, id);
+  if (muto !== null) {
+    diceMuto(ctx, muto, "draw.layer.engine.command");
     return true;
   }
   const comando = COMANDI_DI_FUB[id];
