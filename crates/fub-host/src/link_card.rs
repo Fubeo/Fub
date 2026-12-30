@@ -513,10 +513,7 @@ impl Page {
         let mut page = Page::default();
         let mut og_title = None;
         let mut og_description = None;
-        for (at, _) in lower.match_indices("<meta") {
-            let Some(attrs) = tag_attrs(&html[at..]) else {
-                continue;
-            };
+        for attrs in tags(html, lower, "<meta") {
             let key = attr(&attrs, "property").or_else(|| attr(&attrs, "name"));
             let content = attr(&attrs, "content").map(|c| decoded(&c));
             let (Some(key), Some(content)) = (key, content) else {
@@ -537,10 +534,7 @@ impl Page {
                 page.title = Some(decoded(&html[start..stop]));
             }
         }
-        for (at, _) in lower.match_indices("<link") {
-            let Some(attrs) = tag_attrs(&html[at..]) else {
-                continue;
-            };
+        for attrs in tags(html, lower, "<link") {
             let rel = attr(&attrs, "rel").unwrap_or_default().to_ascii_lowercase();
             if rel.split_whitespace().any(|word| word == "icon") {
                 if let Some(href) = attr(&attrs, "href") {
@@ -562,16 +556,35 @@ impl Page {
     }
 }
 
-/// Gli attributi di un tag che comincia in `tag` (`<meta …>`), nome in
-/// minuscolo e valore com'è scritto.
-fn tag_attrs(tag: &str) -> Option<Vec<(String, String)>> {
-    let body = &tag[tag.find(|c: char| c.is_whitespace())?..];
+type Attrs = Vec<(String, String)>;
+
+/// Gli attributi di ogni tag `open` (`<meta`), nell'ordine della pagina.
+/// `lower` è `html` in minuscolo. Ogni ricerca riparte da dove il tag di prima
+/// finisce: una pagina che non chiude i suoi tag si legge una volta sola, non
+/// una volta per tag.
+fn tags<'a>(html: &'a str, lower: &'a str, open: &'a str) -> impl Iterator<Item = Attrs> + 'a {
+    let mut from = 0;
+    std::iter::from_fn(move || loop {
+        let start = from + lower[from..].find(open)? + open.len();
+        from = start;
+        // `<metadata>` è un altro tag.
+        if html[start..].starts_with(|c: char| c.is_whitespace() || c == '/' || c == '>') {
+            let (attrs, rest) = tag_attrs(&html[start..]);
+            from = html.len() - rest.len();
+            return Some(attrs);
+        }
+    })
+}
+
+/// Gli attributi di un tag, dal suo nome in poi: nome in minuscolo e valore
+/// com'è scritto. Rende anche ciò che resta della pagina.
+fn tag_attrs(body: &str) -> (Attrs, &str) {
     let mut out = Vec::new();
     let mut rest = body;
     loop {
         rest = rest.trim_start();
         if rest.is_empty() || rest.starts_with('>') || rest.starts_with("/>") {
-            return Some(out);
+            return (out, rest);
         }
         let name_end = rest
             .find(|c: char| c.is_whitespace() || c == '=' || c == '>' || c == '/')
@@ -945,5 +958,21 @@ mod tests {
                 .get(fub_abi::options::permission::NETWORK),
             Some(&serde_json::json!(true))
         );
+    }
+
+    /// Una pagina di soli tag aperti si legge una volta, non una per tag: a
+    /// tag annidati il lavoro crescerebbe col quadrato.
+    #[test]
+    fn a_page_of_unclosed_tags_is_read_once() {
+        for piece in ["<meta a ", "<meta", "<link a='", "<link/"] {
+            let page = piece.repeat(20_000);
+            let (name, _) = piece.split_at(5);
+            let read: usize = tags(&page, &page, name).map(|attrs| attrs.len()).sum();
+            assert!(read <= 2 * 20_000, "{piece}: {read} attributi");
+        }
+        let page = "<metadata name=x><META/name='description'content=\"Sì\"><meta name=a>";
+        let all: Vec<Attrs> = tags(page, &page.to_ascii_lowercase(), "<meta").collect();
+        assert_eq!(all.len(), 2, "{all:?}");
+        assert_eq!(attr(&all[0], "content").as_deref(), Some("Sì"));
     }
 }

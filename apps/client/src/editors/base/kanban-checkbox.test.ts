@@ -65,6 +65,38 @@ describe("le corsie che non sono testo", () => {
     expect([fresh("3"), fresh("007"), fresh("")]).toEqual([3, "007", undefined]);
   });
 
+  const dated = (doc: string, day: number, time: Record<string, number | null> | null) => {
+    const at = Date.UTC(2026, 7, day, time?.hour ?? 0, (time?.minute ?? 0) - (time?.offset_minutes ?? 0));
+    return kept(doc, { kind: "date", value: at }, { kind: "date", value: { year: 2026, month: 8, day, time } });
+  };
+
+  it("una data portata in un'altra corsia tiene l'ora, e finisce nella corsia che si è scelta", () => {
+    const morning = dated("a.md", 10, { hour: 10, minute: 30, second: 0, offset_minutes: null });
+    // All'una di notte a +02:00: la corsia, in UTC, dice il giorno prima.
+    const night = dated("b.md", 10, { hour: 1, minute: 0, second: 0, offset_minutes: 120 });
+    const plain = dated("c.md", 12, null);
+    const { written, fresh } = board([morning, night, plain]);
+    expect(written("2026-08-12", morning)).toBe('"2026-08-12T10:30"');
+    expect(written("2026-08-12", night)).toBe('"2026-08-13T01:00+02:00"');
+    expect(written("2026-08-10", plain)).toBe('"2026-08-10"');
+    // Chi non ha una data prende il giorno, non l'ora di un'altra nota.
+    expect(written("2026-08-10", kept("d.md", { kind: "empty" }, null))).toBe('"2026-08-10"');
+    expect(written("", morning)).toBeNull();
+    expect(fresh("2026-08-10")).toBe("2026-08-10");
+  });
+
+  it("le voci di un elenco restano voci: le date com'erano, e «a, c» in una corsia ancora vuota", () => {
+    const list = (...items: unknown[]) => ({ kind: "list", value: items }) as never;
+    const text = (value: string) => ({ kind: "text", value });
+    const day = (n: number) => ({ kind: "date", value: { year: 2026, month: 8, day: n, time: null } });
+    const shown = (n: number) => ({ kind: "date", value: Date.UTC(2026, 7, n) });
+    expect(board([kept("a.md", list(shown(10), shown(11)), list(day(10), day(11)))]).written("2026-08-10, 2026-08-11")).toBe('["2026-08-10","2026-08-11"]');
+    const tags = board([kept("a.md", list(text("a"), text("b")), list(text("a"), text("b")))], ["a, c"]);
+    expect([tags.written("a, c"), tags.fresh("a, c")]).toEqual(['["a","c"]', ["a", "c"]]);
+    // Con un testo fra i valori la virgola è solo una virgola.
+    expect(board([kept("a.md", { kind: "text", value: "x" }, text("x"))], ["a, c"]).written("a, c")).toBe('"a, c"');
+  });
+
   it("il nome nuovo di una corsia tiene la specie del valore; dove non può, niente", () => {
     const text = (value: string) => ({ kind: "text", value });
     const list = (...items: unknown[]) => ({ kind: "list", value: items });

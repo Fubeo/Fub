@@ -15,7 +15,7 @@ import { isAllowedLink } from "../../../../ui/sanitize";
 import { notify } from "../../../../ui/notify";
 import { motionLevel } from "../../../../moto";
 import { concentrating } from "../../../../state/concentration";
-import { fileText, withLineBreaks } from "../../line-breaks";
+import { sourceText, withLineBreaks } from "../../line-breaks";
 import { armTabExit } from "../../tab-exit";
 import { followPath, followWikilink, textLinkGesture, type WikilinkFollow } from "./link-gesture";
 import { routeHref } from "./link-syntax";
@@ -194,11 +194,11 @@ class TableController {
     }
     const locale = frontmatterLanguage(view.state) ?? resolvedLanguage();
     const cells = sheetCells(located.parsed.rows, tableWidth(located.parsed), locale);
-    // I byte UTF-8 del file com'è sul disco: `sliceDoc` rende gli a capo del
-    // file, anche i `\r`.
+    // I byte UTF-8 del file com'è sul disco: `sourceText` rende gli a capo
+    // del file, anche misti.
     const encoder = new TextEncoder();
-    const start = encoder.encode(fileText(view.state, 0, located.from)).length;
-    const text = fileText(view.state, located.from, located.to);
+    const start = encoder.encode(sourceText(view.state, 0, located.from)).length;
+    const text = sourceText(view.state, located.from, located.to);
     const failed = await host.port.turn({ doc: host.doc(), at: [start, start + encoder.encode(text).length], text, cells });
     if (failed !== null) notify(failed, "guasto");
   }

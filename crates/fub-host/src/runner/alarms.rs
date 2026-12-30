@@ -41,6 +41,9 @@ pub(super) struct Alarms {
     /// recupero si perderebbe — [`position`](Quadrant::position) è già
     /// avanzato, e la chiamata dopo non lo rivede.
     pub(super) recoveries: Vec<(String, String)>,
+    /// I componenti il cui file dei cursori non si legge o non si scrive: se
+    /// ne avverte una volta, e di nuovo solo dopo che il file ha funzionato.
+    pub(super) unsaved: HashSet<String>,
 }
 
 pub(super) struct Quadrant {
@@ -156,9 +159,13 @@ impl Alarms {
     }
 
     /// Il cursore durevole dei timer di parete, pronto per il vault.
+    ///
+    /// Un recupero che aspetta di suonare **non** ha ancora il suo: scritto
+    /// prima, una chiusura prima della suonata lo perderebbe per sempre.
     pub(super) fn cursors(&self) -> Vec<(String, String, fub_abi::traits::CivilTime)> {
         self.quadrants
             .iter()
+            .filter(|(key, _)| !self.recoveries.contains(key))
             .filter_map(|((owner, timer), q)| {
                 q.schedule.wall_clock().and_then(|_| {
                     q.position
@@ -171,7 +178,11 @@ impl Alarms {
 
     /// Fra quanto suona la prima. `None` = nessuna sveglia viva, e chi aspetta
     /// può dormire senza scadenza come faceva prima che le sveglie esistessero.
+    /// Un recupero è già in ritardo: non aspetta la prossima occorrenza.
     pub(super) fn time_until(&self, now: Instant) -> Option<Duration> {
+        if !self.recoveries.is_empty() {
+            return Some(Duration::ZERO);
+        }
         self.quadrants
             .values()
             .filter_map(|q| q.next)
