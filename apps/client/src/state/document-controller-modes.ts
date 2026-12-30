@@ -22,6 +22,7 @@ import { renderPrint, resolvedReference } from "../host/query";
 import { type PaneMode, type ViewContext } from "../host/contract";
 import { linkPreference, markdownDestination, wikiPathCandidates, type LinkFormat, type LinkPreference } from "./note-links";
 import { emit, openVaultRoot, trackStateWrite } from "./store";
+import { recorderOpened } from "./open-recorders";
 import { syntaxForms } from "../host/query";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { dropPendingResume } from "./resume";
@@ -327,15 +328,26 @@ export async function toggleRecorder(r: Pane, doc: string): Promise<void> {
     if (r.surface !== surface || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
     // Un secondo clic mentre il codice arrivava ha già aperto il registratore.
     if (r.disposeRecorder) return;
-    r.disposeRecorder = mountRecorderSurface(view.recorderHost(r), {
+    let last = Promise.resolve();
+    const unmount = mountRecorderSurface(view.recorderHost(r), {
       staging: createViewStateCrashDeposit({ get: (key) => api.viewState(key, vault), set: (key, value) => api.setViewState(key, value, vault) }, vault),
       attachment,
-      finishing: (work) => void trackStateWrite(vault, work),
+      finishing: (work) => void (last = trackStateWrite(vault, work)),
       onEmbed: (link) => {
         if (r.surface !== surface) throw new Error(t("errors.document.editor_closed"));
         if (!insertAttachmentLinks(r, doc, [link])) throw new Error(t("errors.document.not_writable"));
       },
     });
+    const dispose = (): void => {
+      gone();
+      unmount();
+    };
+    const gone = recorderOpened(() => {
+      if (r.disposeRecorder === dispose) r.disposeRecorder = null;
+      dispose();
+      return last;
+    });
+    r.disposeRecorder = dispose;
   } catch (error) {
     notify(t("document.recorder_unavailable", { reason: errorText(error) }), "guasto");
   }
