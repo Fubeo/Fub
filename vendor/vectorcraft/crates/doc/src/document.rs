@@ -71,6 +71,7 @@ impl Document {
             puppet,
             new_art,
             dimensions,
+            dimension_px,
             retired_artboard_id: _,
             index: _,
         } = self;
@@ -140,6 +141,7 @@ impl Document {
             }
             && *new_art == other.new_art
             && *dimensions == other.dimensions
+            && *dimension_px == other.dimension_px
     }
 
     /// Document Raster Effects Settings › Resolution in ppi, 1 to 2400 (72 when the stored value
@@ -247,6 +249,7 @@ impl Document {
             puppet: None,
             new_art: Default::default(),
             dimensions: false,
+            dimension_px: None,
             retired_artboard_id: Default::default(),
             index: Default::default(),
         };

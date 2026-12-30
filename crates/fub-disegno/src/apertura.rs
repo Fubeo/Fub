@@ -206,6 +206,9 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
     campioni_del_file.coperti =
         campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
     let guide = crate::guide::leggi(testo, &scena.items, base, &mappa, &tavole, &mut documento);
+    // Le quote scrivono la misura della scena, dove 96 unità sono un pollice.
+    documento.dimension_px =
+        Some(crate::gesti::forme::scala(base)).filter(|k| k.is_finite() && *k > 0.0);
     perdite::classifica(&mut perdite, testo, &scena.items, &mappa);
     Ok(Copia {
         revisione,

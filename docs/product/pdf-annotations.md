@@ -16,7 +16,8 @@ continua di pagine dentro la cornice nuova, con il vassoio in testa
   avanti/indietro;
 - ingrandimento (`-`, percentuale con finestrella per adattamento automatico /
   larghezza / pagina, cursore logaritmico e scelta della carta chiara, scura o
-  di notte, `+`).
+  di notte, `+`). Ogni PDF ricorda il suo ingrandimento nel vault in cui sta,
+  anche quello scelto con lo strumento Zoom.
 
 La barra usa un solo punto di Tab con navigazione a frecce tra i controlli;
 nella vista la pagina si sfoglia anche con le frecce destra/sinistra, PagSu/PagGiù,
@@ -109,7 +110,7 @@ pagina; il Lazo prende tutti quelli che il giro racchiude e apre accanto a loro
 una barretta per ricolorarli, trasformare un tratto nella forma che somiglia,
 rivedere come sono stati scritti e toglierli. `Esc` lascia i segni presi,
 `Canc` li toglie; ogni gesto è un passo d'annulla. La Gomma toglie i segni
-interi: di una forma vuota conta il bordo, non l'interno. `Maiusc` tiene la
+interi, e una passata è un passo solo anche su più pagine: di una forma vuota conta il bordo, non l'interno. `Maiusc` tiene la
 penna dritta e le forme regolari, e la penna tenuta ferma alla fine di un
 tratto lo cambia nella forma che somiglia. Un dito sposta sempre la pagina.
 
