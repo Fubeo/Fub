@@ -1,6 +1,7 @@
 // Il fuoco che resta dov'era quando un pezzo del pannello si rifà: chi usa la
 // tastiera ritrova il controllo di prima, o il titolo della sua sezione. Con
 // `bozzaIn` ritrova anche ciò che stava scrivendo e non aveva confermato.
+import { composingKey } from "../../../kit/ime";
 import type { Lifetime } from "../../../ui/lifetime";
 
 /// L'attributo di chi mostra una cosa sola (la tavola scelta): il suo id. Un testo a metà torna solo
@@ -37,7 +38,7 @@ export function bozzaIn(host: HTMLElement, life: Lifetime): Bozza {
     if (aperta?.campo === event.target) confermata();
   });
   life.listen(host, "keydown", (event) => {
-    if (event.key !== "Enter" || event.isComposing || aperta?.campo !== event.target) return;
+    if (event.key !== "Enter" || composingKey(event) || aperta?.campo !== event.target) return;
     // Rifiutato: resta scritto, col suo errore.
     if (aperta?.campo.getAttribute("aria-invalid") !== "true") confermata();
   });
