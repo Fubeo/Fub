@@ -123,9 +123,7 @@ impl Place<'_> {
     fn open(&self, access: Access) -> io::Result<File> {
         match self {
             Place::Path(path) => options(access).open(path),
-            Place::In(dir, name) => dir
-                .open_with(name, &options_in(access))
-                .map(cap_std::fs::File::into_std),
+            Place::In(dir, name) => open_in(dir, name, access),
         }
     }
 
@@ -202,19 +200,42 @@ fn options(access: Access) -> OpenOptions {
     options
 }
 
-/// Le stesse opzioni di [`options`], per una cartella aperta.
-fn options_in(access: Access) -> cap_std::fs::OpenOptions {
+/// Apre `name` dentro `dir` con le stesse opzioni di [`options`]. L'apertura la
+/// fa il sistema (`openat`), non `cap-std`: dove manca `openat2` (macOS)
+/// quella legge da sé i collegamenti, `O_NOFOLLOW` o no, e creando creerebbe
+/// il file a cui portano. Per questo `name` è un nome solo, mai un path.
+#[cfg(unix)]
+fn open_in(dir: &Dir, name: &str, access: Access) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags};
+    if name.is_empty() || name == "." || name == ".." || name.contains('/') {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let flags = OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let flags = flags
+        | match access {
+            Access::Read => OFlags::RDONLY,
+            Access::Lock => OFlags::RDWR | OFlags::CREATE,
+        };
+    rustix::fs::openat(dir, name, flags, Mode::from_raw_mode(0o666))
+        .map(File::from)
+        .map_err(|errno| io::Error::from_raw_os_error(errno.raw_os_error()))
+}
+
+/// Apre `name` dentro `dir` con le stesse opzioni di [`options`].
+#[cfg(not(unix))]
+fn open_in(dir: &Dir, name: &str, access: Access) -> io::Result<File> {
     let mut options = cap_std::fs::OpenOptions::new();
     options.read(true);
     if access == Access::Lock {
         options.write(true).create(true).truncate(false);
     }
-    #[cfg(any(unix, windows))]
+    #[cfg(windows)]
     {
         use cap_std::fs::OpenOptionsExt;
         options.custom_flags(NOT_FOLLOWING);
     }
-    options
+    dir.open_with(name, &options)
+        .map(cap_std::fs::File::into_std)
 }
 
 /// L'ultimo componente non si segue, e una FIFO non blocca.
@@ -266,7 +287,8 @@ fn restore_blocking(file: &File) -> io::Result<()> {
 /// L'errore dell'apertura. Un collegamento non seguito (`ELOOP`) o una FIFO
 /// senza lettori aperta per scrivere (`ENXIO`) sono il rifiuto; per ogni altro
 /// errore, se al path c'è una cartella o un collegamento (`EISDIR` su Unix,
-/// «accesso negato» su Windows) è il rifiuto lo stesso, uguale ovunque.
+/// «accesso negato» su Windows, «non c'è» su macOS per un collegamento che non
+/// porta a niente) è il rifiuto lo stesso, uguale ovunque.
 fn open_error(place: &Place<'_>, error: io::Error) -> io::Error {
     #[cfg(unix)]
     {
@@ -276,9 +298,6 @@ fn open_error(place: &Place<'_>, error: io::Error) -> io::Error {
         {
             return refused();
         }
-    }
-    if error.kind() == io::ErrorKind::NotFound {
-        return error;
     }
     match place.named() {
         Ok(named) if !named.regular => refused(),
@@ -331,6 +350,15 @@ mod tests {
         let missing = io::Error::from(io::ErrorKind::NotFound);
         let kept = open_error(&Place::Path(&dir.path().join("nessuno")), missing);
         assert_eq!(kept.kind(), io::ErrorKind::NotFound);
+        // Un collegamento che non porta a niente c'è, anche se il sistema lo
+        // chiama assente.
+        #[cfg(unix)]
+        {
+            let link = dir.path().join("collegamento");
+            std::os::unix::fs::symlink("nessuno", &link).unwrap();
+            let missing = io::Error::from(io::ErrorKind::NotFound);
+            assert!(is_not_regular(&open_error(&Place::Path(&link), missing)));
+        }
     }
 
     /// Un collegamento al posto del file non si segue, nemmeno verso un file
@@ -402,6 +430,12 @@ mod tests {
             std::fs::remove_file(&link).unwrap();
         }
         assert!(!dir.path().join("nessuno").exists());
+        // Un nome solo: un path farebbe seguire i collegamenti di mezzo.
+        #[cfg(unix)]
+        for name in ["cartella/dentro", ".."] {
+            let error = open_regular_in(&here, name, Access::Lock).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{name}");
+        }
     }
 
     /// Il descrittore restituito è normale: `O_NONBLOCK` serviva soltanto

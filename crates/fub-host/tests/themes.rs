@@ -63,7 +63,14 @@ fn write_theme(root: &Utf8Path, id: &str, engine: &str, extra: &str) {
 
 fn folders() -> (tempfile::TempDir, Utf8PathBuf) {
     let dir = tempfile::tempdir().expect("tempdir");
-    let path = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+    // Su macOS la cartella temporanea si raggiunge da un collegamento (`/var`):
+    // l'host risponde col path vero, e il banco parte da quello.
+    // (Su Windows il path canonico ha un'altra scrittura, e il collegamento non
+    // c'è.)
+    let mut path = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+    if cfg!(unix) {
+        path = path.canonicalize_utf8().unwrap();
+    }
     (dir, path)
 }
 

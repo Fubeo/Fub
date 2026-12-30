@@ -151,6 +151,118 @@ fn on_a_case_insensitive_fs_the_draft_follows_the_case_correction() {
     assert_eq!(drafts.drafts[0].text, "il buffer sporco");
 }
 
+/// Un supporto che non distingue il caso ma **ricorda come i nomi sono scritti**,
+/// come fanno APFS e NTFS: alla riapertura la nota si elenca `Nota.md`, non col
+/// nome di prima. Con la bandiera alzata la cartella delle bozze non si lascia
+/// scrivere.
+#[derive(Default)]
+struct CaseKept(MemStorage, AtomicBool);
+
+impl CaseKept {
+    /// Il path com'è scritto sul supporto, dove una voce c'è già.
+    fn real(&self, path: &Utf8Path) -> Utf8PathBuf {
+        let mut real = Utf8PathBuf::new();
+        for part in path.components() {
+            let wanted = real.join(part.as_str());
+            let known = match self.0.stat(&wanted) {
+                Ok(_) => None,
+                Err(_) => self.0.list(&real).ok().and_then(|entries| {
+                    entries.into_iter().map(|entry| entry.path).find(|path| {
+                        path.file_name()
+                            .is_some_and(|name| name.eq_ignore_ascii_case(part.as_str()))
+                    })
+                }),
+            };
+            real = known.unwrap_or(wanted);
+        }
+        real
+    }
+
+    /// La destinazione di una mossa: se è la sorgente, il nome diventa quello
+    /// chiesto.
+    fn landing(&self, from: &Utf8Path, to: &Utf8Path) -> Utf8PathBuf {
+        let there = self.real(to);
+        match (there == from, there.parent(), to.file_name()) {
+            (true, Some(parent), Some(name)) => parent.join(name),
+            _ => there,
+        }
+    }
+
+    fn writable(&self, path: &Utf8Path) -> std::io::Result<Utf8PathBuf> {
+        if self.1.load(Ordering::SeqCst) && path.as_str().contains(".fub/drafts") {
+            return Err(std::io::ErrorKind::PermissionDenied.into());
+        }
+        Ok(self.real(path))
+    }
+}
+
+impl VaultStorage for CaseKept {
+    fn read(&self, path: &Utf8Path) -> std::io::Result<Vec<u8>> {
+        self.0.read(&self.real(path))
+    }
+    fn write(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<Stat> {
+        self.0.write(&self.writable(path)?, bytes)
+    }
+    fn update(&self, path: &Utf8Path, merge: Merge<'_>) -> std::io::Result<()> {
+        self.0.update(&self.writable(path)?, merge)
+    }
+    fn append(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+        self.0.append(&self.writable(path)?, bytes)
+    }
+    fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        let from = self.writable(from)?;
+        self.0.rename(&from, &self.landing(&from, to))
+    }
+    fn rename_no_replace(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        let from = self.writable(from)?;
+        self.0.rename_no_replace(&from, &self.landing(&from, to))
+    }
+    fn remove(&self, path: &Utf8Path) -> std::io::Result<()> {
+        self.0.remove(&self.writable(path)?)
+    }
+    fn list(&self, dir: &Utf8Path) -> std::io::Result<Vec<DirEntry>> {
+        self.0.list(&self.real(dir))
+    }
+    fn stat(&self, path: &Utf8Path) -> std::io::Result<Stat> {
+        self.0.stat(&self.real(path))
+    }
+    fn remove_empty_dir(&self, dir: &Utf8Path) -> std::io::Result<()> {
+        self.0.remove_empty_dir(&self.writable(dir)?)
+    }
+    fn same_file(&self, a: &Utf8Path, b: &Utf8Path) -> bool {
+        self.real(a) == self.real(b)
+    }
+}
+
+/// La bozza che non ha potuto seguire la correzione di una maiuscola la segue
+/// alla prossima apertura: i due nomi sono un posto solo, ma il suo record
+/// nomina ancora la nota di prima.
+#[test]
+fn a_draft_left_behind_by_a_case_correction_follows_at_the_next_opening() {
+    let storage = Arc::new(CaseKept::default());
+    storage
+        .write(&vault_path("nota.md"), b"il testo salvato")
+        .expect("scritto");
+    let mut ws = workspace(storage.clone());
+    ws.save_draft(&doc("nota.md"), "il buffer sporco", None)
+        .expect("bozza scritta");
+
+    storage.1.store(true, Ordering::SeqCst);
+    ws.rename_document(&doc("nota.md"), &doc("Nota.md"))
+        .expect("la nota si rinomina lo stesso");
+    storage.1.store(false, Ordering::SeqCst);
+    let left: Vec<_> = ws.drafts().expect("lette").drafts;
+    assert_eq!(left[0].doc, doc("nota.md"), "la bozza è rimasta indietro");
+    ws.store_entries();
+    drop(ws);
+
+    let ws = workspace(storage);
+    let drafts = ws.drafts().expect("lette").drafts;
+    assert_eq!(drafts.len(), 1, "una bozza sola: {drafts:?}");
+    assert_eq!(drafts[0].doc, doc("Nota.md"));
+    assert_eq!(drafts[0].text, "il buffer sporco");
+}
+
 /// Il lato «due file»: su un filesystem che distingue il caso, `Nota.md` è un
 /// omonimo vero — e uno che l'anagrafe non conosce, perché è comparso mentre il
 /// vault era aperto. Non si sovrascrive.
