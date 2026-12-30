@@ -503,6 +503,9 @@ pub struct Mappa {
     /// misure, una forma con un attributo che la scena non conosce): l'id e i titoli, com'erano
     /// scritti. Un gruppo che si riscrive intero li rimette.
     dagli_estranei: HashMap<NodeId, (String, String)>,
+    /// I titoli di ogni estraneo con un id, anche di quelli che il motore ripete: nel motore l'id
+    /// è un nome, che la copia porta con sé e che non è una parola di chi disegna.
+    titoli_degli_estranei: HashMap<String, Vec<Titolo>>,
 }
 
 impl Mappa {
@@ -586,6 +589,7 @@ impl Mappa {
             pittura_radice: Pittura::default(),
             estranei: Vec::new(),
             dagli_estranei: HashMap::new(),
+            titoli_degli_estranei: HashMap::new(),
         }
     }
 
@@ -647,6 +651,10 @@ impl Mappa {
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
         self.testi_bloccati(testo, items, doc);
+        for (id, titoli) in &con_id {
+            let titoli = titoli_in_testa(&format!("<g>{titoli}</g>"));
+            self.titoli_degli_estranei.insert(id.clone(), titoli);
+        }
         self.lega_gli_estranei(con_id, doc);
     }
 
@@ -679,6 +687,16 @@ impl Mappa {
     /// L'id e i titoli che il file dà a `nodo`, se lì è un estraneo.
     pub(crate) fn dall_estraneo(&self, nodo: NodeId) -> Option<&(String, String)> {
         self.dagli_estranei.get(&nodo)
+    }
+
+    /// I titoli dell'estraneo che il motore chiama `nome`, o di cui `nome` è una copia; `None` se
+    /// nessun estraneo ha quell'id.
+    pub(crate) fn titoli_dell_estraneo(&self, nome: &str) -> Option<&[Titolo]> {
+        [Some(nome), nome.strip_suffix(" copy")]
+            .into_iter()
+            .flatten()
+            .find_map(|id| self.titoli_degli_estranei.get(id))
+            .map(Vec::as_slice)
     }
 
     /// Il corpo dell'elemento `id`, se ha una ricetta applicata.
