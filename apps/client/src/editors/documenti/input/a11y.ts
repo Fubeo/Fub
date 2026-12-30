@@ -3,6 +3,7 @@
 // tabelle; il client ha soltanto ciò che il motore disegna, quindi qui ci sono le righe di ogni pagina.
 import type { DxPartContext } from "../context";
 import type { DisplayItem, PageDisplay } from "../engine/display";
+import { onLanguage } from "../../../i18n/strings";
 import { visiblePages } from "../geometry";
 import { LONG_PAGE_PT } from "../paint/bands";
 import { inputText } from "./strings";
@@ -168,6 +169,9 @@ export function mountA11y(ctx: DxPartContext): { schedule(): void; dispose(): vo
     timer = setTimeout(() => void write(), A11Y_DEBOUNCE_MS);
   };
   scroller.addEventListener("scroll", schedule, { passive: true });
+  const stopLanguage = onLanguage(() => {
+    for (const { page, section } of written) section.setAttribute("aria-label", inputText("page", { n: page + 1 }));
+  });
   schedule();
   return {
     schedule,
@@ -175,6 +179,7 @@ export function mountA11y(ctx: DxPartContext): { schedule(): void; dispose(): vo
       token++;
       if (timer !== null) clearTimeout(timer);
       scroller.removeEventListener("scroll", schedule);
+      stopLanguage();
     },
   };
 }

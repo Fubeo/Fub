@@ -8,6 +8,7 @@ import { createOfficeBar } from "../../../kit/office-bar";
 import { ensureFloatingBarIcons } from "../../../kit/floating-bar/icons";
 import { iconEl } from "../../../ui/icons";
 import { officePopNow } from "../../../kit/office-bar/popover";
+import { onLanguage } from "../../../i18n/strings";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
@@ -290,18 +291,28 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
 
   // La sezione scelta prima (un riquadro rimontato): la barra, nascendo, dice
   // la sua prima sezione a `onSection`.
-  const section = ctx.state.get().tab;
-  const bar = createOfficeBar({
-    ...docBarSpec(deps, colors),
-    lifetime: life,
-    onSection: (id) => ctx.state.set({ tab: id }),
-  });
-  bar.el.classList.add("dx-bar");
+  const build = () => {
+    const section = ctx.state.get().tab;
+    let born = section === null;
+    const own = openLifetime();
+    const made = createOfficeBar({
+      ...docBarSpec(deps, colors),
+      lifetime: own,
+      onSection: (id) => {
+        if (born) ctx.state.set({ tab: id });
+      },
+    });
+    born = true;
+    made.el.classList.add("dx-bar");
+    own.add(() => made.el.remove());
+    if (section) made.setSection(section, false);
+    return { made, own };
+  };
+  let { made: bar, own: barLife } = build();
+  life.add(() => barLife.close());
   // Nella scheda di una nota il vassoio non si mostra: resta il suo stato, che
   // le azioni, la mini-barra e il menu leggono.
   if (!ctx.compact) ctx.layers.root.prepend(bar.el);
-  life.add(() => bar.el.remove());
-  if (section) bar.setSection(section, false);
 
   // In Lettura il vassoio non ha comandi: lo dice al loro posto.
   let reading: boolean | null = null;
@@ -357,16 +368,35 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
 
   // Annulla e ripeti valgono anche col fuoco nel vassoio, come nel foglio:
   // un campo tiene il suo annulla del testo.
-  life.listen(bar.el, "keydown", (event) => {
+  const barKeys = (event: KeyboardEvent): void => {
     const key = event.key.toLowerCase();
     if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== "z" && key !== "y")) return;
     if (ownField(event.target) || !editable()) return;
     event.preventDefault();
     event.stopPropagation();
     undo(key === "y" || event.shiftKey ? 1 : -1);
-  });
-
-  if (!ctx.compact) life.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
+  };
+  const attach = (): void => {
+    barLife.listen(bar.el, "keydown", barKeys);
+    if (!ctx.compact) barLife.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
+  };
+  attach();
+  // Le parole del vassoio si scrivono quando nasce: con un'altra lingua ne
+  // nasce uno nuovo al suo posto, sulla stessa sezione.
+  life.add(onLanguage(() => {
+    const old = bar;
+    const oldLife = barLife;
+    const held = old.el.contains(document.activeElement)
+      ? document.activeElement?.closest<HTMLElement>("[data-c]")?.dataset["c"] ?? null
+      : null;
+    ({ made: bar, own: barLife } = build());
+    if (!ctx.compact) old.el.before(bar.el);
+    oldLife.close();
+    attach();
+    reading = null;
+    sync();
+    if (held !== null) bar.btn(held)?.focus({ preventScroll: true });
+  }));
   life.add(ctx.offer.status(() => (
     bar.st.cmd?.track === true
       ? [{ id: "tracking", text: barText("track.status"), hint: barText("track"), beat: true }]
