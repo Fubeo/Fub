@@ -11,6 +11,7 @@ import { isBareKey } from "./chrome/workspace";
 import { type CanvasDocument, type CanvasNode } from "./model";
 import { CanvasCoreError, type CanvasCompiled, type CanvasCoreErrorCode, type CanvasIntentOp } from "./wasm/core";
 import { composingKey } from "../../kit/ime";
+import { keepFieldHistory } from "../../ui/field-history";
 import { letterAt } from "../../ui/letter-at";
 import { CARD_PAUSE_MS, MAX_CARD_TEXT_BYTES, utf8 } from "./engine-options";
 import { CardEditor, CanvasStep, PendingText } from "./engine-parts";
@@ -338,7 +339,7 @@ export const textMethods = {
       if (passesToShell(event)) this._shellKeys.add(event);
       else event.stopPropagation();
       editor.recordOnInput = false;
-      if (composingKey(event) || editor.composing) return;
+      if (composingKey(event) || editor.composing || keepFieldHistory(event)) return;
       if (isCommandSearchKey(event)) {
         // Ctrl+/ si apre anche mentre si scrive; Esc torna nel campo.
         event.preventDefault();
@@ -612,7 +613,7 @@ export const textMethods = {
       // e la tela lo lascia passare.
       if (event instanceof KeyboardEvent && passesToShell(event)) this._shellKeys.add(event);
       else event.stopPropagation();
-      if (!(event instanceof KeyboardEvent) || composingKey(event) || editor.composing) return;
+      if (!(event instanceof KeyboardEvent) || composingKey(event) || editor.composing || keepFieldHistory(event)) return;
       if (event.key === "Escape" && !escapeForEditor) {
         event.preventDefault();
         this._leaveField(true, true);

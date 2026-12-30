@@ -12,6 +12,7 @@
 // il suo stato.
 import { animate, exitGhost, halt, motionLevel } from "../../moto";
 import { focusableElements } from "../../ui/a11y";
+import { keepFieldHistory } from "../../ui/field-history";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
 import { composingKey } from "../ime";
@@ -217,7 +218,9 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
   if (now !== me) return null;
   anchored?.setAttribute("aria-expanded", "true");
   own.listen(el, "keydown", (e) => {
-    if (e.key !== "Escape" && !o.keys) e.stopPropagation();
+    if (e.key === "Escape" || o.keys) return;
+    keepFieldHistory(e);
+    e.stopPropagation();
   });
   // Esc chiude anche col fuoco sul comando che l'ha aperto, o rimasto fuori
   // (`focus: false`): il tasto si ascolta sulla pagina, non solo sul

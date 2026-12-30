@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CARD_PAUSE_MS, type CanvasCorePort } from "./engine";
 import { applyOperation, lineFeeds } from "../core/text-operation";
 import { t } from "../../i18n/strings";
+import { KEPT_HISTORY, pressFieldHistory } from "../../ui/field-history-test-support";
 import agentBoard from "../../__fixtures__/canvas-ops/agent-board.json";
 import { CanvasCoreError, canvasCoreReady, openCore, openCoreNow, type CanvasCore, type CanvasIntentOp } from "./wasm/core";
 import { type CanvasPreferences } from "./preferences";
@@ -525,6 +526,16 @@ describe("CanvasEngine: il testo di una scheda", () => {
     opened[0]!.area.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     await settle();
     expect(opened[0]!.destroyed).toBe(true);
+    engine.destroy();
+  });
+
+  it("Ctrl+Z nel campo semplice annulla la sua scrittura, non un passo della lavagna", () => {
+    const { engine, host, changes } = mounted();
+    const input = openField(host, "t");
+    type(input, "Scritto");
+    expect(pressFieldHistory(input)).toEqual(KEPT_HISTORY);
+    expect(host.querySelector(".canvas-text-editor")).toBe(input);
+    expect(changes).toHaveLength(0);
     engine.destroy();
   });
 

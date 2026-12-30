@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../lifetime";
+import { KEPT_HISTORY, pressFieldHistory } from "../field-history-test-support";
 import { icon } from "../icons";
 import { marginIconName } from "./icons";
 import { notify } from "../notify";
@@ -110,6 +111,7 @@ describe("ui/margin/tabs (T10)", () => {
     container.querySelector<HTMLButtonElement>('.mtab[data-mtab="n2"]')!.click();
     const input = container.querySelector<HTMLInputElement>(".mtab.editing .mtab-in")!;
     expect(input).not.toBeNull();
+    expect(pressFieldHistory(input)).toEqual(KEPT_HISTORY);
     input.value = "Riferimenti";
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(layout.tabs.find((x) => x.id === "n2")?.name).toBe("Riferimenti");

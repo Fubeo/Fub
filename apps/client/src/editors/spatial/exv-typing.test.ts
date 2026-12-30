@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorChange } from "../core/text-operation";
 import { t } from "../../i18n/strings";
+import { KEPT_HISTORY, pressFieldHistory } from "../../ui/field-history-test-support";
 import type { RefusedText } from "../../state/document-session-contract";
 import { Leaving } from "../../state/document-session-held";
 import { exvParse, type ExvElement } from "./exv-scene";
@@ -61,6 +62,15 @@ const EXIT = t("document.held_exit", { reason: "" }).slice(2);
 afterEach(() => {
   notify.mockClear();
   document.body.replaceChildren();
+});
+
+it("Ctrl+Z e Ctrl+Maiusc+Z nel testo che si batte muovono la sua pila, non il disegno", () => {
+  const m = mount();
+  m.open();
+  m.type("uno mio");
+  expect(pressFieldHistory(m.ta)).toEqual(KEPT_HISTORY);
+  expect(m.ta.value).toBe("uno mio");
+  m.esc();
 });
 
 describe("exv-edit: lo stesso testo cambiato altrove mentre si batte", () => {

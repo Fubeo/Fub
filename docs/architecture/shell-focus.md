@@ -143,7 +143,9 @@
   (`EditorSurface.history`, nel Markdown e nel ricco), senza spostare il
   fuoco; il tasto è preso anche quando non c'è niente da annullare. In un
   campo di testo (la casella Trova, un campo delle Proprietà) Ctrl+Z resta
-  del campo (`ui/field-history.ts`).
+  del campo (`ui/field-history.ts`): su Linux WebKitGTK non lo lega da sé, e lo
+  fa `ui/keyboard.ts`. Un campo che ferma i suoi tasti, perché la superficie
+  sotto non li legga come suoi gesti, chiama prima `keepFieldHistory`.
 - **Fuoco su una voce che sparisce dall'albero.** Se il ridisegno dell'albero
   non trova più la voce col fuoco (Canc la cestina, uno spostamento o una
   rinomina la portano in un'altra cartella, una cartella chiusa la nasconde),
