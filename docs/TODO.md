@@ -56,7 +56,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Segnalazioni aperte
 
-- [#577](https://github.com/Fubeo/Fub/issues/577) Banco WebView R1: la pendenza della memoria per giro oscilla attorno alla soglia
 - [#576](https://github.com/Fubeo/Fub/issues/576) Disegni grandi: la pressione con Selezione è più lenta dopo #558 (regole `:has` del tema)
 - [#555](https://github.com/Fubeo/Fub/issues/555) Editor Markdown sul telefono: conformità al prototipo della cornice
 - [#525](https://github.com/Fubeo/Fub/issues/525) PDF: sfogliare una pagina blocca il thread principale per circa 22 ms
@@ -71,13 +70,12 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`)
 - lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
 - lieve · Disegno con la radice scalata: un'istanza di simbolo con un contorno non è riconosciuta dal motore, e scollegarla o sostituirla si rifiuta
-- lieve · Chiudendo o ricaricando Fub restano scoperti: una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
+- lieve · Ricaricando Fub si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 - lieve · Banco: `bench/forma-ferma.mjs` non guarda ancora il testo dentro un disegno Excalidraw, che è disegnato e non è un elemento della pagina
 - lieve · Documenti Word molto lunghi: a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera (`session/layout.rs`)
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
 - lieve · Due vault: le scelte della barra fluttuante si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`kit/floating-bar/store.ts`; aspetta il lavoro sulla barra)
-- lieve · Nucleo: rinomina di sole maiuscole insieme a un salvataggio su macOS/Windows, da provare lì (`storage/rooted.rs`, `with_move_locks`)
 - lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
 - medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
 - lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; manca l'indirizzo di una voce annidata; formula incollata con più cursori
