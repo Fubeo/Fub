@@ -13,6 +13,8 @@ use super::{
 };
 
 mod append;
+#[cfg(test)]
+mod case_only_tests;
 
 /// Filesystem di produzione ancorato alla directory aperta al mount.
 ///
@@ -907,8 +909,14 @@ struct HeldLock<'a> {
 
 impl Drop for HeldLock<'_> {
     fn drop(&mut self) {
-        for name in &self.names {
-            self.storage.remove_held_lock(name, &self.file);
+        for (index, name) in self.names.iter().enumerate() {
+            // Due nomi dello stesso lock (`nota` e `Nota` dove il caso non
+            // conta) sono una voce sola: tolto il primo, sotto il secondo può
+            // esserci già il lock nuovo di un altro writer, che non si tocca.
+            let ours = index == 0 || matches!(self.storage.still_names(name, &self.file), Ok(true));
+            if ours {
+                self.storage.remove_held_lock(name, &self.file);
+            }
         }
         // `file` si chiude dopo questo corpo, e con lui si rilascia il lock.
     }
@@ -1322,7 +1330,7 @@ mod tests {
     /// Esegue `operation` su un altro thread e rende il suo esito se è tornata
     /// entro `patience`: serve a provare che un'operazione **aspetta** un lock.
     /// Il ricevitore resta a chi deve raccogliere l'esito più tardi.
-    fn finishes_within<T: Send + 'static>(
+    pub(super) fn finishes_within<T: Send + 'static>(
         patience: std::time::Duration,
         operation: impl FnOnce() -> T + Send + 'static,
     ) -> (std::sync::mpsc::Receiver<T>, Option<T>) {
@@ -1469,38 +1477,6 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(30))
             .expect("due spostamenti incrociati si aspettano a vicenda");
         assert!(a.exists(&left) != a.exists(&right));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn move_between_aliases_of_one_lock_takes_it_once() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = Utf8PathBuf::from_path_buf(temp.path().to_owned()).unwrap();
-        let storage = RootedFsStorage::open(&root).unwrap();
-        let from = root.join("nota.md");
-        let to = root.join("Nota.md");
-        storage.write(&from, b"testo").unwrap();
-        // Dove il caso non conta (APFS di default) i due compagni di lock sono
-        // già lo stesso file; dove il caso conta lo diventano con un hardlink.
-        std::fs::write(root.join(".nota.md.lock"), b"").unwrap();
-        if let Err(error) =
-            std::fs::hard_link(root.join(".nota.md.lock"), root.join(".Nota.md.lock"))
-        {
-            assert_eq!(error.kind(), io::ErrorKind::AlreadyExists, "{error}");
-        }
-        {
-            use std::os::unix::fs::MetadataExt;
-            let inode = |name: &str| std::fs::metadata(root.join(name)).unwrap().ino();
-            assert_eq!(inode(".nota.md.lock"), inode(".Nota.md.lock"));
-        }
-
-        let (_, moved) = finishes_within(std::time::Duration::from_secs(5), move || {
-            storage.rename_no_replace(&from, &to)
-        });
-        moved
-            .expect("un lock preso due volte dallo stesso processo aspetta sé stesso")
-            .unwrap();
-        assert_eq!(std::fs::read(root.join("Nota.md")).unwrap(), b"testo");
     }
 
     #[cfg(unix)]

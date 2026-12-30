@@ -68,7 +68,7 @@
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs
 1645 crates/fub-kernel/src/entries.rs
-1773 crates/fub-kernel/src/storage/rooted.rs
+1748 crates/fub-kernel/src/storage/rooted.rs
 1849 crates/fub-kernel/src/vault.rs
 1586 crates/fub-kernel/tests/rename_and_events.rs
 1595 crates/fub-sdk/src/testing/conformance.rs
