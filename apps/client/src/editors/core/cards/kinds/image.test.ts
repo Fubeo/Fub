@@ -354,6 +354,21 @@ describe("l'SVG", () => {
     expect(card.root()).toBeNull();
   });
 
+  it("cambiato con la scheda viva, la copia di prima si lascia andare", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue(undefined);
+    const { port, change } = fakePort({ "logo.svg": { bytes: svg, descriptor: descriptor("l", "image/svg+xml") } });
+    const card = mount(port, "logo.svg");
+    await settle();
+    change("logo.svg");
+    await settle();
+    expect(urls).toHaveLength(2);
+    expect(revoked).toEqual([urls[0]]);
+    expect(card.host.querySelector("img")!.getAttribute("src")).toBe(urls[1]);
+
+    card.view.destroy();
+    expect(revoked).toEqual(urls);
+  });
+
   it("dipinto, va in cache per la scheda ferma; fermandosi l'URL si revoca", async () => {
     vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue(undefined);
     const { port } = fakePort({ "logo.svg": { bytes: svg, descriptor: descriptor("l", "image/svg+xml") } });
