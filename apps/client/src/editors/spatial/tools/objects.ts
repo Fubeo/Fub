@@ -888,6 +888,19 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     render();
   };
 
+  const clearFilter = (): void => {
+    [search.value, kindSelect.value] = ["", "all"];
+    applyFilter();
+  };
+
+  /// Porta la voce `key` fra le righe, svuotando un filtro che la nasconde. Vero se c'è.
+  const show = (key: string): boolean => {
+    if (!unfold(key)) return false;
+    flatten();
+    if (indexOf(key) < 0) clearFilter();
+    return true;
+  };
+
   /// Col disegno grande, la ricerca aspetta che si smetta di scrivere.
   const scheduleFilter = (): void => {
     clearTimeout(searchTimer);
@@ -1551,8 +1564,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       tree.focus({ preventScroll: true });
     },
     locate(key) {
-      if (!unfold(key)) return false;
-      flatten();
+      if (!show(key)) return false;
       active = key;
       render();
       reveal();
@@ -1561,23 +1573,10 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     setFiltering(on) {
       if (filterBar.hidden === !on) return;
       filterBar.hidden = !on;
-      if (on) return;
-      search.value = "";
-      kindSelect.value = "all";
-      applyFilter();
+      if (!on) clearFilter();
     },
     rename(key) {
-      if (indexOf(key) < 0) {
-        unfold(key);
-        flatten();
-        // Una voce che il filtro non mostra lo svuota.
-        if (indexOf(key) < 0 && filtering()) {
-          search.value = "";
-          kindSelect.value = "all";
-          applyFilter();
-        }
-        render();
-      }
+      if (indexOf(key) < 0 && show(key)) render();
       return startRename(key);
     },
     relabel,
