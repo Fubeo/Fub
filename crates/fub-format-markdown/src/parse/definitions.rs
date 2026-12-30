@@ -1,6 +1,8 @@
 //! Le definizioni di riferimento: dove stanno, attraverso i contenitori, e
 //! il sorgente in ombra che le ritrova.
 
+use std::borrow::Cow;
+
 use super::*;
 
 // ---------------------------------------------------------------------------
@@ -116,6 +118,7 @@ pub(super) fn recover_definitions<'a>(
         &real_spans,
         &real_notes,
         &mut defs,
+        &mut Vec::new(),
     );
     defs
 }
@@ -126,7 +129,7 @@ pub(super) fn recover_definitions<'a>(
 ///
 /// L'ombra aggiunge una definizione solo da un suo paragrafo che nessun
 /// paragrafo vero copre, e solo se la fetta vera di quel paragrafo comincia
-/// con `[etichetta]:` (`definitions_from_slice` legge in testa). Un paragrafo
+/// con `[etichetta]:` (`definitions_from_content` legge in testa). Un paragrafo
 /// comincia all'inizio di una riga, dopo i marcatori dei contenitori: rientro,
 /// `>` delle citazioni, marcatori di lista (`-`, `+`, `*`, `1.`, `1)`), `:`
 /// delle definition list, e gruppi fra parentesi quadre — la casella di un
@@ -252,17 +255,11 @@ enum WalkKind {
     Other,
 }
 
-fn walk_definitions<'a>(
-    node: &'a AstNode<'a>,
-    source: &str,
-    offsets: &Offsets<'_>,
-    defs: &mut Vec<Definition>,
-    containers: &mut Vec<Container>,
-) {
-    // Solo il genere del nodo, senza clonare il suo valore (testo, codice):
-    // il prestito si rilascia subito, perché il ramo del paragrafo misto
-    // riscrive il sourcepos con `borrow_mut`.
-    let kind = match &node.data.borrow().value {
+/// Solo il genere del nodo, senza clonare il suo valore (testo, codice): il
+/// prestito si rilascia subito, perché il ramo del paragrafo misto riscrive il
+/// sourcepos con `borrow_mut`.
+fn walk_kind<'a>(node: &'a AstNode<'a>) -> WalkKind {
+    match &node.data.borrow().value {
         // Anche il titolo sottolineato era un paragrafo, e le definizioni che
         // ha in testa comrak le toglie allo stesso modo.
         NodeValue::Paragraph => WalkKind::Paragraph,
@@ -277,7 +274,17 @@ fn walk_definitions<'a>(
         }
         NodeValue::FootnoteDefinition(_) => WalkKind::Container(Some(Continues::Indent(4))),
         _ => WalkKind::Other,
-    };
+    }
+}
+
+fn walk_definitions<'a>(
+    node: &'a AstNode<'a>,
+    source: &str,
+    offsets: &Offsets<'_>,
+    defs: &mut Vec<Definition>,
+    containers: &mut Vec<Container>,
+) {
+    let kind = walk_kind(node);
     let span = span_of(node, offsets);
     match kind {
         WalkKind::Paragraph => {
@@ -287,20 +294,21 @@ fn walk_definitions<'a>(
             // Definizioni in testa, come le consuma comrak: una dopo l'altra,
             // finché la riga non comincia più con `[`.
             let before = defs.len();
-            let pos = definitions_from_slice(slice, span.start, source, defs);
+            let content = Content::of(slice, span.start, containers);
+            let pos = definitions_from_content(&content, defs);
             // Qui arrivano solo i paragrafi **misti**: quello di sola
             // definizione comrak lo stacca in `finalize_borrowed`, e lo
             // rilegge l'ombra (`gira_ombra`). Il contenuto residuo comincia
             // alla riga `n`+1, alla colonna del primo byte di contenuto di lì.
             let n = if defs.len() == before {
                 0
-            } else if slice[pos..].is_empty() {
+            } else if content.text[pos..].is_empty() {
                 // Difensivo: comrak ha già staccato il paragrafo vuoto, e se
                 // un residuo vuoto arrivasse qui non ci sarebbe nulla da
                 // riscontare.
                 return;
             } else {
-                terminators_in(&slice[..pos])
+                terminators_in(&content.text[..pos])
             };
             let mut sp = node.data.borrow().sourcepos;
             let row_zero = sp.start.line;
@@ -405,6 +413,7 @@ fn walk_shadow<'a>(
     real_spans: &[Span],
     real_notes: &HashSet<usize>,
     defs: &mut Vec<Definition>,
+    containers: &mut Vec<Container>,
 ) {
     if matches!(node.data.borrow().value, NodeValue::FootnoteDefinition(_))
         && !real_notes.contains(&span_of(node, offsets).start)
@@ -421,12 +430,65 @@ fn walk_shadow<'a>(
             return;
         }
         if let Some(slice) = source.get(span.start..span.end) {
-            definitions_from_slice(slice, span.start, source, defs);
+            definitions_from_content(&Content::of(slice, span.start, containers), defs);
         }
         return;
     }
+    let opened = match walk_kind(node) {
+        WalkKind::Container(rule) => {
+            containers.push(open_container(node, rule, source, offsets, containers));
+            true
+        }
+        WalkKind::Paragraph | WalkKind::Other => false,
+    };
     for child in node.children() {
-        walk_shadow(child, source, offsets, real_spans, real_notes, defs);
+        walk_shadow(
+            child, source, offsets, real_spans, real_notes, defs, containers,
+        );
+    }
+    if opened {
+        containers.pop();
+    }
+}
+
+/// Il testo di un paragrafo come lo legge comrak: dalla seconda riga in poi
+/// senza i marcatori dei contenitori (`> `, il rientro di una voce), e con la
+/// strada per tornare alle posizioni della sorgente.
+pub(super) struct Content<'a> {
+    pub(super) text: Cow<'a, str>,
+    /// Dove comincia ogni riga, nel testo e nella sorgente.
+    rows: Vec<(usize, usize)>,
+}
+
+impl<'a> Content<'a> {
+    fn of(slice: &'a str, base: usize, containers: &[Container]) -> Self {
+        let mut content = Content {
+            text: Cow::Borrowed(slice),
+            rows: vec![(0, base)],
+        };
+        // Quasi tutti i paragrafi: niente da leggere in testa, o una riga sola.
+        if !slice.starts_with('[') || !slice.contains(['\n', '\r']) {
+            return content;
+        }
+        let mut text = String::with_capacity(slice.len());
+        let mut copied = 0;
+        for row in lines_of(slice).skip(1) {
+            // `lines_of` presta le righe dalla fetta: la distanza è il posto.
+            let at = row.as_ptr() as usize - slice.as_ptr() as usize;
+            text.push_str(&slice[copied..at]);
+            copied = at + row_prefix(row, containers).prefix;
+            content.rows.push((text.len(), base + copied));
+        }
+        text.push_str(&slice[copied..]);
+        content.text = Cow::Owned(text);
+        content
+    }
+
+    /// La posizione nella sorgente del byte `at` del testo.
+    pub(super) fn in_source(&self, at: usize) -> usize {
+        let row = self.rows.partition_point(|(text, _)| *text <= at) - 1;
+        let (text, source) = self.rows[row];
+        source + (at - text)
     }
 }
 

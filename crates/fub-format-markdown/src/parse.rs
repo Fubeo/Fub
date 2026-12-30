@@ -638,7 +638,7 @@ use blocks::{
     block_inlines, convert_block_children, convert_table, custom, push_link, synthetic_label,
     term_span, written_alias,
 };
-use definition_text::{contains_span, definitions_from_slice, insert_definitions};
+use definition_text::{contains_span, definitions_from_content, insert_definitions};
 pub(crate) use definition_text::{dest_at, title_at};
 use definitions::{recover_definitions, Definition};
 use frontmatter::{frontmatter_verbatim, parse_frontmatter};
