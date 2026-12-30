@@ -308,6 +308,13 @@ impl RootedFsStorage {
         }
     }
 
+    fn stat_entry(entry: &cap_std::fs::DirEntry) -> io::Result<Stat> {
+        let file_type = entry.file_type()?;
+        super::stat_listed(file_type.is_dir(), file_type.is_file(), |kind| {
+            Ok(Self::stat_metadata(&entry.metadata()?, kind))
+        })
+    }
+
     fn stat_following(&self, path: &Utf8Path) -> io::Result<Stat> {
         if path == self.root {
             let metadata = self.dir.dir_metadata()?;
@@ -1102,30 +1109,22 @@ impl VaultStorage for RootedFsStorage {
         } else {
             self.dir.read_dir(self.rel(dir)?)?
         };
-        let mut out = Vec::new();
+        // Una voce tolta mentre si elenca è una voce in meno, non un elenco
+        // fallito: basta che ci sia ancora la cartella.
+        let (mut out, mut gone) = (Vec::new(), false);
         for entry in read {
             let entry = entry?;
             let Some(path) = super::utf8_entry_path(dir, &entry.file_name()) else {
                 continue;
             };
-            let file_type = entry.file_type()?;
-            let kind = if file_type.is_dir() {
-                EntryKind::Dir
-            } else if file_type.is_file() {
-                EntryKind::File
-            } else {
-                EntryKind::Other
-            };
-            let stat = if kind == EntryKind::Other {
-                Stat {
-                    kind,
-                    size: 0,
-                    mtime: 0,
-                }
-            } else {
-                Self::stat_metadata(&entry.metadata()?, kind)
-            };
-            out.push(DirEntry { path, stat });
+            match Self::stat_entry(&entry) {
+                Ok(stat) => out.push(DirEntry { path, stat }),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => gone = true,
+                Err(error) => return Err(error),
+            }
+        }
+        if gone {
+            self.stat_following(dir)?;
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)

@@ -25,6 +25,7 @@ mod hot_opening_graph;
 mod index_feeding;
 mod invoke_command;
 mod kernel_poison;
+mod listing_while_files_vanish;
 mod log_floor_and_event_gate;
 mod long_names;
 mod maintenance;

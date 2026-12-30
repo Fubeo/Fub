@@ -638,12 +638,23 @@ fn pruned(raw: &[u8], days: u64, now: u64) -> Option<Vec<u8>> {
         let r: JournalRecord = serde_json::from_slice(row).ok()?;
         r.origin.batch.map(|b| (r.writer, b))
     };
-    while cut > 0 && cut < rows.len() {
-        let here = key(rows[cut]);
-        if here.is_none() || here != key(rows[cut - 1]) {
-            break;
+    if cut < rows.len() {
+        let across = key(rows[cut]);
+        if across.is_some() && across == key(rows[cut - 1]) {
+            let same = |row: &&&[u8]| key(row) == across;
+            let after = rows[cut..].iter().take_while(same).count();
+            if cut + after < rows.len() {
+                cut += after;
+            } else {
+                // L'operazione a cavallo del taglio è l'**ultima**: toglierla
+                // intera svuoterebbe il registro proprio di ciò che si può
+                // ancora voler annullare. Resta tutta, anche oltre il tetto.
+                cut -= rows[..cut].iter().rev().take_while(same).count();
+            }
         }
-        cut += 1;
+    }
+    if cut == 0 {
+        return None;
     }
     let mut bytes = Vec::new();
     for row in &rows[cut..] {
@@ -662,9 +673,10 @@ fn pruned(raw: &[u8], days: u64, now: u64) -> Option<Vec<u8>> {
 /// non ha passato. Potare non deve perdere ciò che non capisce (vedi
 /// [`Journal::prune`]) — svuotare sì, ma quello lo chiede l'utente.
 ///
-/// Per la stessa ragione una riga che non porta nemmeno `at` **ferma** la
-/// scansione invece di cadere: il conto delle scadute è un prefisso, e ciò che
-/// non si data non è vecchio, è ignoto.
+/// Una riga che non porta nemmeno `at` prende la data dalle vicine, perché il
+/// registro si scrive in ordine: se dopo di lei ce n'è una scaduta è scaduta
+/// anche lei, altrimenti resta, perché ciò che non si data non è vecchio, è
+/// ignoto. Senza questo, una riga rotta terrebbe per sempre tutte le seguenti.
 fn expired(rows: &[&[u8]], days: u64, now: u64) -> usize {
     if days == 0 {
         return 0;
@@ -674,12 +686,15 @@ fn expired(rows: &[&[u8]], days: u64, now: u64) -> usize {
         at: u64,
     }
     let threshold = now.saturating_sub(days.saturating_mul(86_400_000));
-    rows.iter()
-        .position(|row| match serde_json::from_slice::<When>(row) {
-            Ok(q) => q.at >= threshold,
-            Err(_) => true,
-        })
-        .unwrap_or(rows.len())
+    let mut out = 0;
+    for (n, row) in rows.iter().enumerate() {
+        match serde_json::from_slice::<When>(row) {
+            Ok(when) if when.at >= threshold => break,
+            Ok(_) => out = n + 1,
+            Err(_) => {}
+        }
+    }
+    out
 }
 
 /// Le righe intere di questa versione, e il conto di ciò che si è scartato.
@@ -822,6 +837,47 @@ mod tests {
         let read = reopened.read().expect("journal readable");
         assert_eq!(read.records.len(), CEILING);
         assert_eq!(read.records[0].op, rename(5), "the oldest drops out");
+    }
+
+    fn row(at: u64, batch: Option<u64>) -> String {
+        let mut origin = Origin::by(Actor::User);
+        origin.batch = batch.map(BatchId);
+        serde_json::to_string(&JournalRecord {
+            v: SCHEMA_VERSION,
+            at,
+            origin,
+            writer: "x".into(),
+            op: rename(0),
+        })
+        .unwrap()
+            + "\n"
+    }
+
+    /// Una riga rotta fra due scadute scade con loro; in coda alle scadute,
+    /// davanti a una riga ancora buona, resta.
+    #[test]
+    fn a_broken_row_does_not_stop_the_retention() {
+        let day = 86_400_000;
+        let (old, new) = (row(1, None), row(9 * day, None));
+        let raw = format!("{old}rotta\n{old}rotta\n{new}");
+        let kept = pruned(raw.as_bytes(), 2, 10 * day).expect("something expires");
+        assert_eq!(String::from_utf8(kept).unwrap(), format!("rotta\n{new}"));
+    }
+
+    /// L'ultima operazione resta intera anche se da sola passa il tetto; una
+    /// di mezzo, a cavallo del taglio, esce intera.
+    #[test]
+    fn the_last_operation_is_kept_whole_beyond_the_ceiling() {
+        let big = row(1, Some(7)).repeat(CEILING + 5);
+        assert_eq!(pruned(big.as_bytes(), 0, 1), None, "nothing else to cut");
+
+        let raw = format!("{}{big}", row(1, None));
+        let kept = pruned(raw.as_bytes(), 0, 1).expect("the older row goes");
+        assert!(kept == big.as_bytes(), "the operation is whole");
+
+        let raw = format!("{big}{}", row(1, None));
+        let kept = pruned(raw.as_bytes(), 0, 1).expect("the first one goes");
+        assert_eq!(String::from_utf8(kept).unwrap(), row(1, None));
     }
 
     /// UX-1800: aprire il registro di un vault che non ne ha uno non crea
