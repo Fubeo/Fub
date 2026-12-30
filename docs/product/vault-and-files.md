@@ -64,6 +64,9 @@ serie, quindi un vault nella radice di una chiavetta si apre.
 
 Le righe del `.gitignore` che non sono scritte in UTF-8, spesso un commento in
 Latin-1, si saltano con un avviso nel log: le altre valgono e il vault si apre.
+Con il vault aperto, un `.gitignore` cambiato vale subito per i file che
+riammette e per quelli nuovi; ciò che comincia a escludere ed era già
+nell'elenco ne esce alla prossima apertura.
 
 L'anagrafe ricorda i file dell'apertura precedente: da lì Fub riconosce una
 nota rinominata ad app chiusa, per esempio da un client di sync, e le fa

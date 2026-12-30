@@ -53,14 +53,25 @@ impl Vault {
         Ok(out)
     }
 
+    /// Ciò che sta in una cartella del cestino. Una sottocartella che un altro
+    /// processo toglie fra l'elenco di sopra e questo è vuota: le altre voci
+    /// restano da mostrare, e da svuotare.
+    pub(super) fn trash_dir_entries(
+        &self,
+        dir: &Utf8Path,
+    ) -> Result<Vec<crate::storage::DirEntry>> {
+        crate::error::optional(self.storage.list(dir))
+            .map(Option::unwrap_or_default)
+            .map_err(|source| KernelError::Io {
+                path: dir.to_owned(),
+                source,
+            })
+    }
+
     /// I file del cestino, con i loro metadati: la camminata che l'elenco e
     /// la raccolta condividono.
     pub(super) fn trash_files(&self, dir: &Utf8Path, out: &mut Vec<(DocId, Stat)>) -> Result<()> {
-        let entries = self.storage.list(dir).map_err(|and| KernelError::Io {
-            path: dir.to_owned(),
-            source: and,
-        })?;
-        for entry in entries {
+        for entry in self.trash_dir_entries(dir)? {
             if entry.stat.is_dir() {
                 self.trash_files(&entry.path, out)?;
                 continue;
