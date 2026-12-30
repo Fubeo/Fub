@@ -138,15 +138,18 @@ dice; `Esc` lascia tutto com'era.
 - **Col dito** la riga si tiene premuta un momento, e si solleva: un dito
   che si muove subito scorre l'elenco, come sempre.
 - **Dalla tastiera** `Alt` con `Freccia su` o `Freccia giù` porta la riga
-  attiva di un passo, davanti o dietro: entra in un gruppo aperto che
-  incontra, esce da quello che la contiene quando ne è al bordo e passa da
+  attiva di un passo, davanti o dietro: entra in un gruppo o in un
+  sottolivello aperto che incontra, esce da quello che la contiene quando ne è
+  al bordo e passa da
   un livello a quello accanto. Il passo conta anche le righe che il filtro
   non mostra, perché è un passo nel disegno. Al bordo lo si dice: «È già
   davanti a tutto.», «È già il primo livello.».
 
 Una riga scelta porta con sé le altre righe scelte, nell'ordine in cui
-stavano; una che non lo era prima si sceglie. Un livello va da solo, e soltanto
-fra i livelli; un oggetto va dentro un livello, non fra un livello e l'altro.
+stavano; una che non lo era prima si sceglie. Un livello va da solo: fra i
+livelli, o lasciato sul mezzo della riga di un altro livello dentro di lui, dove
+diventa un **sottolivello**. Un oggetto va dentro un livello, non fra un livello
+e l'altro; accanto a un sottolivello ci sta, sopra o sotto.
 Entrando in un gruppo o in un livello trasformato l'oggetto riceve la
 trasformazione che lo lascia dove si vedeva, come con «Sposta in un livello»,
 e tiene lo stile che ereditava; un foglio di stile del disegno che lo
@@ -165,7 +168,8 @@ Le righe restano dove sono, e l'editor dice perché, se si sposta:
 - qualcosa dentro un livello o un gruppo bloccato;
 - un collegamento dentro un altro collegamento;
 - un gruppo dentro sé stesso;
-- un livello insieme a degli oggetti, o un oggetto fra i livelli;
+- un livello insieme a degli oggetti o dentro un gruppo, o un oggetto fra i
+  livelli;
 - qualcosa dentro un livello o un gruppo che la sua trasformazione schiaccia,
   perché non si inverte;
 - qualcosa che un foglio di stile del disegno farebbe vedere diverso, quando
@@ -196,7 +200,7 @@ La modalità «Disegna dietro» mette il nuovo oggetto sotto il primo oggetto
 scelto, nello stesso livello; senza scelta va in fondo al livello. «Disegna
 normale» torna al modo di sempre, che mette il nuovo in cima. Il modo sta
 nella sessione: cambiarlo non cambia il file, e riaprendo il disegno torna
-normale. Il comando è `view.drawMode` (famiglia `vista`, K6 T11).
+normale. Si sceglie in ≡ › Visualizza › «Modalità di disegno».
 
 «Disegna dentro», che crea il nuovo oggetto dentro un tracciato, non c'è
 ancora nel Completo: il file non ha ancora il gruppo di ritaglio che serve.
@@ -217,6 +221,14 @@ ognuno è un passo di annulla.
   l'occhio restano attivi.
 - **Un livello nuovo** nasce sopra tutti gli altri, col primo nome «Livello N»
   libero, e diventa quello in cui si disegna.
+- **Il «Menu dei livelli»**, in testa alla scheda, ha i comandi di sempre e
+  altri che fa il motore: **Duplica** copia il livello subito sopra, e si
+  disegna sulla copia; **Nuovo sottolivello** ne mette uno vuoto in cima al
+  livello corrente, che resta quello in cui si disegna; **Crea maschera di
+  ritaglio** fa ritagliare il livello, o il gruppo scelto, dal suo oggetto più
+  alto, e **Rilascia** lo annulla; **Raccogli in un nuovo livello** ci porta gli
+  oggetti scelti; **Appiattisci** porta tutto il disegno nel livello corrente, e
+  scarta i livelli nascosti.
 - **Lo spostamento delle righe** resta quello di questa pagina: il motore non
   ha ancora un comando per spostare, e un livello dentro sé stesso resta
   rifiutato come prima.
