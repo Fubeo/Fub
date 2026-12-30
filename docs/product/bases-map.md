@@ -6,7 +6,9 @@ Il codice è `apps/client/src/editors/base/surface.ts` (`drawMap`).
 La vista Mappa mette un segnaposto per ogni riga con le coordinate (`lat_key`,
 `lon_key` della chiave `map`) su una griglia del mondo; un clic o Invio su un
 segnaposto apre la nota, `+` e `−` (o i tasti) ingrandiscono e le frecce la
-spostano. Di serie la mappa è offline e nessuna richiesta esce dal computer.
+spostano. L'ingrandimento tiene fermo il punto sotto il puntatore, o il centro
+coi pulsanti e i tasti. Una nota salvata nel vault aggiorna i segnaposto e
+lascia dov'erano il punto mostrato, le tessere attivate e il fuoco. Di serie la mappa è offline e nessuna richiesta esce dal computer.
 
 Le tessere di sfondo arrivano soltanto se la Base dichiara un fornitore
 (`provider` con `url_template` https e `network: true`) **e** il suo sito sta

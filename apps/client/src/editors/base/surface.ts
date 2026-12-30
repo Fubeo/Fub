@@ -2,7 +2,6 @@
 // choice and rendering; edits go through registered commands with CAS.
 import { currentTheme, type Theme } from "../../theme/theme";
 import { COMMANDS, EVERY_DOCUMENT, type UndoStep } from "../../host/contract";
-import { api } from "../../host/ipc";
 import { settings } from "../../host/query";
 import { errorText, isErrorKind } from "../../host/errors";
 import { resolvedLanguage, t } from "../../i18n/strings";
@@ -17,7 +16,7 @@ import { uniformRowRange } from "../core/row-window";
 import { readStatus } from "../core/read-status";
 import {
   BASE_FORMAT, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
-  addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
+  addBaseView, baseRowsToCsv, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
   fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView,
   planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
@@ -27,6 +26,8 @@ import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
 import { refocus, tableFocusOf, type TableFocus } from "./cell-focus";
+import { keepRowFocus } from "./row-focus";
+import { createMapView, type BaseMapTiles, type MapView } from "./map-view";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, createHeadMenu, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
@@ -49,32 +50,6 @@ import { relationKeys } from "../../state/relation-linkers";
 import { createAddedLanes } from "./added-lanes";
 import { boardLanes, laneAdded, laneLabel, laneRename, MAX_ADDED_LANES, writeLane } from "./kanban-lanes";
 import { laneFields } from "./lane-fields";
-
-/// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
-/// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
-/// non può darlo.
-export interface BaseMapTiles {
-  /// Gli host ammessi (`map.tile-hosts`): servono a non chiedere ciò che
-  /// l'host rifiuterebbe e a dire perché; l'autorità resta l'host.
-  hosts(): Promise<readonly string[]>;
-  /// I byte di una tessera, già controllati dall'host.
-  tile(url: string, kind: "raster" | "vector"): Promise<ArrayBuffer>;
-  /// Apre le Impostazioni sulla riga `key`.
-  readonly openSettings?: (key: string) => void;
-}
-
-/// Quante tessere una vista chiede insieme.
-const TILES_PER_VIEW = 2;
-
-/// Il tipo con cui una tessera diventa un blob. L'host ha già controllato tipo
-/// dichiarato e primi byte: qui si sceglie soltanto l'etichetta.
-function tileMime(kind: "raster" | "vector", bytes: ArrayBuffer): string {
-  if (kind === "vector") return "image/svg+xml";
-  const head = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
-  if (head[0] === 0x89 && head[1] === 0x50) return "image/png";
-  if (head[0] === 0xff && head[1] === 0xd8) return "image/jpeg";
-  return "image/webp";
-}
 
 export interface BaseMountDeps extends BaseSurfaceDeps {
   readonly onOpenDocument: (doc: string) => void | Promise<void>;
@@ -136,7 +111,6 @@ const PROPERTY_TYPES_KEY = "properties.types";
 /// se le righe le hanno.
 const LATITUDE_KEYS = ["lat", "latitude", "latitudine"];
 const LONGITUDE_KEYS = ["lon", "lng", "long", "longitude", "longitudine"];
-const SVG = "http://www.w3.org/2000/svg";
 const VISIBLE_STEP = 100;
 const TABLE_ROW_HEIGHT = 38;
 const TABLE_VIEWPORT_HEIGHT = 560;
@@ -163,19 +137,6 @@ const NOTE_NAME = "file.name";
 /// aperto: la dipendenza `propertyTypes` della Base nell'app.
 export async function vaultPropertyTypes(): Promise<unknown> {
   return (await settings()).find((entry) => entry.spec.key === PROPERTY_TYPES_KEY)?.value;
-}
-
-/// Le tessere della Mappa nell'app: gli host dalla riga di macchina
-/// `map.tile-hosts`, i byte dal comando `map_tile` dell'host.
-export function appMapTiles(openSettings?: (key: string) => void): BaseMapTiles {
-  return {
-    hosts: async () => {
-      const value = (await settings()).find((entry) => entry.spec.key === MAP_TILE_HOSTS_KEY)?.value;
-      return Array.isArray(value) ? value.filter((host): host is string => typeof host === "string") : [];
-    },
-    tile: (url, kind) => api.mapTile(url, kind),
-    ...(openSettings ? { openSettings } : {}),
-  };
 }
 
 export function noteTitle(doc: string): string {
@@ -208,11 +169,6 @@ function button(text: string, action: () => void): HTMLButtonElement {
   element.type = "button";
   element.textContent = text;
   element.addEventListener("click", action);
-  return element;
-}
-function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string>): SVGElementTagNameMap[K] {
-  const element = document.createElementNS(SVG, tag);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
   return element;
 }
 
@@ -329,7 +285,9 @@ export function mountBaseSurface(
   let replanWanted = false;
   const reading = readStatus();
   let pending: AbortController | null = null;
-  let tileCleanup: (() => void) | null = null;
+  // La mappa disegnata: finché la vista e le sue tessere sono le stesse resta
+  // lei, col punto mostrato e il consenso, e cambiano solo i segnaposto.
+  let map: MapView & { readonly key: string } | null = null;
   let persistQueue = Promise.resolve();
   const addedLanes = createAddedLanes(deps, context.documentId, (failure) => { if (!destroyed) presentError(failure); });
   // I gruppi chiusi di tabella, schede ed elenco, per vista: stato della
@@ -1922,9 +1880,11 @@ export function mountBaseSurface(
           title.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
           title.addEventListener("keydown", (event) => {
             if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+            // Anche in fondo: Alt con la freccia è pure «Indietro» e
+            // «Avanti» della finestra, e la Base se ne andrebbe.
+            event.preventDefault();
             const next = lanes[index + (event.key === "ArrowLeft" ? -1 : 1)];
             if (!next) return;
-            event.preventDefault();
             move(row, next.name);
           });
         }
@@ -1995,166 +1955,13 @@ export function mountBaseSurface(
   const drawMap = (page: BaseRow[]): void => {
     const config = plan?.map;
     if (!config) throw new Error("base: coordinate non configurate");
-    const wrapper = document.createElement("div");
-    wrapper.className = "base-map";
-    wrapper.dataset.provider = "offline";
-    // Un'applicazione, non un'immagine: tiene i suoi tasti (frecce, + e -) e
-    // contiene i segnaposto, che sono pulsanti raggiungibili col Tab.
-    const atlas = svg("svg", { viewBox: "0 0 720 360", role: "application", "aria-label": t("base.map.label"), tabindex: "0" });
-    atlas.classList.add("base-map-atlas");
-    const world = svg("g", {});
-    const tiles = svg("g", { class: "base-map-tiles" });
-    const grid = svg("g", { class: "base-map-grid" });
-    const mercatorY = (lat: number) => {
-      const phi = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
-      return (1 - Math.asinh(Math.tan(phi)) / Math.PI) * 180;
-    };
-    world.append(tiles);
-    for (let lon = -150; lon <= 150; lon += 30) grid.append(svg("line", { x1: String((lon + 180) * 2), x2: String((lon + 180) * 2), y1: "0", y2: "360", stroke: "currentColor", opacity: ".25" }));
-    for (let lat = -60; lat <= 60; lat += 30) grid.append(svg("line", { x1: "0", x2: "720", y1: String(mercatorY(lat)), y2: String(mercatorY(lat)), stroke: "currentColor", opacity: ".25" }));
-    world.append(grid);
-    for (const row of page) {
-      const lat = row.values[config.lat_key], lon = row.values[config.lon_key];
-      if (lat?.kind !== "number" || lon?.kind !== "number" || !Number.isFinite(lat.value) || !Number.isFinite(lon.value) || Math.abs(lat.value) > 90 || Math.abs(lon.value) > 180) continue;
-      const name = config.label_key ? cellText(row.values[config.label_key]) || row.doc : row.doc;
-      const marker = svg("circle", { cx: String((lon.value + 180) * 2), cy: String(mercatorY(lat.value)), r: "5", class: "base-map-marker", role: "button", tabindex: "0", "aria-label": name });
-      const color = config.color_key ? row.values[config.color_key] : undefined;
-      if (color?.kind === "text" && /^#[0-9a-fA-F]{3,8}$/.test(color.value)) marker.setAttribute("fill", color.value);
-      marker.append(svg("title", {}));
-      marker.querySelector("title")!.textContent = name;
-      marker.addEventListener("click", () => open(row.doc));
-      // Invio e Spazio sono il clic del pulsante, come per un `button`: uno solo.
-      marker.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); marker.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
-      world.append(marker);
+    const key = JSON.stringify([plan?.view, config, tileHosts, resolvedLanguage()]);
+    if (map?.key !== key) {
+      map?.release();
+      map = { key, ...createMapView({ config, tileHosts, tileSource: deps.mapTiles, open }) };
     }
-    atlas.append(world);
-    let zoom = 1, x = 0, y = 0;
-    const update = () => { world.setAttribute("transform", `translate(${x} ${y}) scale(${zoom})`); };
-    const provider = config.provider;
-    const tileSource = deps.mapTiles;
-    const template = provider?.url_template;
-    const kind = provider && provider.kind !== "offline" ? provider.kind : null;
-    // Il sito del modello, se la Base chiede la rete con un indirizzo che
-    // l'host accetterebbe; poi se questa macchina lo ammette.
-    const site = provider?.network && kind && template && tileSource ? baseTileUrl(template, kind, 1, 0, 0)?.hostname ?? null : null;
-    const tileUrlAt = (level: number, col: number, row: number): string | null =>
-      kind && template ? allowedBaseTileUrl(template, kind, tileHosts, level, col, row) : null;
-    const firstTile = site ? tileUrlAt(1, 0, 0) : null;
-    const attribution = document.createElement("p");
-    attribution.className = "base-map-attribution";
-    let tileRequest: AbortController | null = null;
-    const tileUrls = new Set<string>();
-    // Il livello delle tessere chieste o dipinte; 0 senza tessere.
-    let tileLevel = 0;
-    const releaseTiles = () => {
-      tileLevel = 0;
-      tileRequest?.abort();
-      tileRequest = null;
-      for (const url of tileUrls) URL.revokeObjectURL(url);
-      tileUrls.clear();
-      tiles.replaceChildren();
-    };
-    tileCleanup = releaseTiles;
-    const providerName = (): string => provider?.attribution ?? site ?? "";
-    // Tessere non ammesse su questa macchina: lo si dice, col rimando alla
-    // riga delle Impostazioni che le ammette.
-    const showNotAllowed = (name: string) => {
-      wrapper.dataset.provider = "offline";
-      wrapper.querySelector(".base-map-enable")?.remove();
-      attribution.replaceChildren(t("base.map.tiles_not_allowed", { site: name }));
-      const open = tileSource?.openSettings;
-      if (open) {
-        const link = button(t("base.map.open_settings"), () => open(MAP_TILE_HOSTS_KEY));
-        link.className = "link-button base-map-settings";
-        attribution.append(" ", link);
-      }
-    };
-    const paintTiles = async () => {
-      if (!tileSource || !kind || !firstTile || wrapper.dataset.provider === "offline") return;
-      // Un livello copre tutto il mondo: finché non cambia, le sue tessere restano.
-      const level = Math.min(3, Math.floor(Math.log2(zoom)) + 1), count = 2 ** level;
-      if (level === tileLevel) return;
-      releaseTiles();
-      tileLevel = level;
-      const request = new AbortController();
-      tileRequest = request;
-      const cells: { col: number; row: number }[] = [];
-      for (let col = 0; col < count; col++) for (let row = 0; row < count; row++) cells.push({ col, row });
-      const images: (SVGElement | undefined)[] = [];
-      let next = 0;
-      // Le tessere le scarica l'host (`map_tile`), che fa rispettare host
-      // ammessi, redirect, peso e tipo; qui al più TILES_PER_VIEW insieme.
-      const worker = async (): Promise<void> => {
-        while (next < cells.length && !request.signal.aborted) {
-          const index = next++;
-          const { col, row } = cells[index]!;
-          const url = tileUrlAt(level, col, row);
-          if (!url) throw { kind: "permission_denied", message: "" };
-          const bytes = await tileSource.tile(url, kind);
-          if (request.signal.aborted || !wrapper.isConnected) return;
-          const blobUrl = URL.createObjectURL(new Blob([bytes], { type: tileMime(kind, bytes) }));
-          tileUrls.add(blobUrl);
-          images[index] = svg("image", { x: String(col * 720 / count), y: String(row * 360 / count), width: String(720 / count), height: String(360 / count), preserveAspectRatio: "none", href: blobUrl });
-        }
-      };
-      try {
-        await Promise.all(Array.from({ length: TILES_PER_VIEW }, worker));
-        if (request.signal.aborted || !wrapper.isConnected) return;
-        tiles.replaceChildren(...images.filter((image): image is SVGElement => image !== undefined));
-        attribution.textContent = providerName();
-      } catch (reason) {
-        if (request.signal.aborted) return;
-        request.abort();
-        releaseTiles();
-        if (isErrorKind(reason, "permission_denied")) { showNotAllowed(site ?? ""); return; }
-        wrapper.dataset.provider = "offline";
-        attribution.textContent = t("base.map.tiles_failed", { reason: errorText(reason) });
-        // Il consenso resta: un altro clic riprova.
-        const retry = wrapper.querySelector<HTMLButtonElement>(".base-map-enable");
-        if (retry) retry.hidden = false;
-      }
-    };
-    const zoomBy = (factor: number) => { zoom = Math.max(1, Math.min(8, zoom * factor)); update(); if (wrapper.dataset.provider !== "offline") void paintTiles(); };
-    let drag: { x: number; y: number } | null = null;
-    atlas.addEventListener("pointerdown", (event) => { if ((event.target as Element).closest(".base-map-marker")) return; drag = { x: event.clientX, y: event.clientY }; atlas.setPointerCapture(event.pointerId); });
-    atlas.addEventListener("pointermove", (event) => { if (!drag) return; const bounds = atlas.getBoundingClientRect(); x += (event.clientX - drag.x) * 720 / bounds.width; y += (event.clientY - drag.y) * 360 / bounds.height; drag = { x: event.clientX, y: event.clientY }; update(); });
-    atlas.addEventListener("pointerup", () => { drag = null; });
-    atlas.addEventListener("lostpointercapture", () => { drag = null; });
-    atlas.addEventListener("wheel", (event) => { event.preventDefault(); zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
-    atlas.addEventListener("keydown", (event) => {
-      if (event.target !== atlas) return;
-      if (event.key === "+" || event.key === "=") zoomBy(1.2);
-      else if (event.key === "-") zoomBy(1 / 1.2);
-      else if (event.key === "ArrowLeft") x += 25;
-      else if (event.key === "ArrowRight") x -= 25;
-      else if (event.key === "ArrowUp") y += 25;
-      else if (event.key === "ArrowDown") y -= 25;
-      else return;
-      event.preventDefault(); update();
-    });
-    if (firstTile && kind) {
-      // Il sito è ammesso: il pulsante è il consenso per questa vista.
-      attribution.textContent = t("base.map.offline", { provider: providerName() });
-      const enable = button(t("base.map.enable"), () => {
-        enable.hidden = true;
-        atlas.focus();
-        wrapper.dataset.provider = kind;
-        attribution.textContent = t("base.map.tiles_loading", { provider: providerName() });
-        void paintTiles();
-      });
-      enable.classList.add("base-map-enable");
-      wrapper.append(enable);
-    } else if (site) {
-      showNotAllowed(site);
-    } else {
-      attribution.textContent = kind ? t("base.map.tiles_denied") : t("base.map.offline_only");
-    }
-    const zoomIn = button("+", () => zoomBy(1.2));
-    zoomIn.setAttribute("aria-label", t("base.map.zoom_in"));
-    const zoomOut = button("−", () => zoomBy(1 / 1.2));
-    zoomOut.setAttribute("aria-label", t("base.map.zoom_out"));
-    wrapper.append(zoomIn, zoomOut, atlas, attribution);
-    body.append(wrapper);
+    map.place(page);
+    body.append(map.wrapper);
   };
   // ---- Il calendario ----------------------------------------------------
   // Il mese mostrato, il fuoco e i giorni aperti restano fra un ridisegno e
@@ -2228,8 +2035,6 @@ export function mountBaseSurface(
   const draw = (): void => {
     const drawing = planKey(plan);
     if (drawing !== drawnPlan) { closeMenus(); drawnPlan = drawing; }
-    tileCleanup?.();
-    tileCleanup = null;
     // Il fuoco dentro il calendario torna dov'era dopo il ridisegno: sul
     // giorno, sulla nota o sul comando della testa che aveva.
     const active = document.activeElement;
@@ -2249,6 +2054,7 @@ export function mountBaseSurface(
     // si disegna: `drawTable` lo riprende dov'era.
     tableFocus = tableFocusOf(body, document.activeElement);
     const refocusLane = laneInputs.keepFocus();
+    const refocusRow = keepRowFocus(body);
     retire(() => body.replaceChildren());
     drawConflicts();
     // Le righe di prima non ci sono più: la scelta torna, se le sue celle ci
@@ -2260,7 +2066,9 @@ export function mountBaseSurface(
     picked = null;
     try {
       drawView();
+      if (map && !body.contains(map.wrapper)) { map.release(); map = null; }
       refocusLane();
+      refocusRow();
     } finally {
       // Anche le stesse celle possono mostrare valori nuovi: chi le somma
       // rilegge.
@@ -2549,7 +2357,7 @@ export function mountBaseSurface(
         }
       }
       closeMenus(); cells.stop(); laneInputs.stop();
-      destroyed = true; generation++; pending?.abort(); tileCleanup?.(); cellListeners.clear();
+      destroyed = true; generation++; pending?.abort(); map?.release(); cellListeners.clear();
       // Un gesto della barra già scritto non aspetta più il testo nuovo, che
       // a Base chiusa non arriva: finisce, e un gesto di più passi sa com'è andato.
       if (writing?.answered) settle(true);

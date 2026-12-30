@@ -58,6 +58,11 @@ Ogni scheda mostra il titolo della nota come la Tabella (`noteTitle`: il nome
 del file senza cartella né `.md`); il percorso intero sta nel suggerimento.
 Le Schede e l'Elenco seguono la stessa regola.
 
+Da tastiera, col fuoco sul titolo di una scheda, `Alt+←` e `Alt+→` la spostano
+nella corsia accanto; il fuoco la segue, e resta sulla stessa nota anche quando
+la vista si ridisegna. Nella prima e nell'ultima corsia non fanno niente, e non
+diventano «Indietro» e «Avanti» della finestra.
+
 ## Cambiare la proprietà
 
 Sopra le corsie, «Corsie per» dice la proprietà del raggruppamento e la
