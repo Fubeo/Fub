@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use resvg::tiny_skia::Rect;
+use resvg::tiny_skia::{Rect, Transform};
 use resvg::usvg::{Group, Node};
 
 /// Ciò che sta attorno a un oggetto.
@@ -17,6 +17,10 @@ pub(super) struct Around {
     pub(super) effects: bool,
     /// Dove disegna il filtro più esterno: l'ombra esce dall'oggetto.
     pub(super) filtered: Option<Rect>,
+    /// Dal sistema dell'oggetto (per un gruppo, da dentro) al foglio, moltiplicando
+    /// i gruppi uno per uno: sotto un `<use>` la matrice assoluta di `usvg` conta
+    /// la trasformazione due volte, o nessuna se il simbolo ritaglia.
+    pub(super) at: Transform,
 }
 
 impl Default for Around {
@@ -25,6 +29,7 @@ impl Default for Around {
             opacity: 1.0,
             effects: false,
             filtered: None,
+            at: Transform::identity(),
         }
     }
 }
@@ -48,11 +53,13 @@ fn walk<'t>(group: &'t Group, around: Around, found: &mut HashMap<&'t str, Aroun
         };
         let mut below = around;
         below.opacity *= inner.opacity().get() as f64;
+        below.at = around.at.pre_concat(inner.transform());
         if !inner.id().is_empty() {
             // L'opacità di un gruppo con l'id è dell'oggetto; i suoi effetti
             // li guarda chi ne legge la forma.
             found.entry(inner.id()).or_insert(Around {
                 opacity: below.opacity,
+                at: below.at,
                 ..around
             });
         }

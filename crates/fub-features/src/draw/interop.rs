@@ -1140,7 +1140,10 @@ fn object(
         }
     }
     let seen = around.filtered.unwrap_or_else(|| match node {
-        Node::Group(group) => group.abs_layer_bounding_box().to_rect(),
+        Node::Group(group) => {
+            let inside = group.layer_bounding_box().to_rect();
+            inside.transform(around.at).unwrap_or(inside)
+        }
         node => node.abs_stroke_bounding_box(),
     });
     let [x, y, w, h] = bounds(&reader.inv, seen);

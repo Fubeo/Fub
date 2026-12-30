@@ -13,7 +13,9 @@
 //!    intero, si allarga per lato, e le carte grandi quanto lui con lui;
 //! 2. **la selezione:** lungo la strada dalla radice a ogni oggetto scelto si
 //!    tolgono gli elementi grafici che non sono scelti, non ne contengono uno e
-//!    non sono una carta;
+//!    non sono una carta; di ciò che si toglie resta in una `defs`, dove non si
+//!    vede, quello che un oggetto scelto ripete o segue: l'originale di una
+//!    copia collegata, il tracciato di un testo;
 //! 3. **lo sfondo** [`Background::None`] toglie le carte.
 //!
 //! [`clean`] fa dal testo derivato l'SVG per il web, [`measure`] dice i
@@ -482,7 +484,7 @@ impl<'a> Source<'a> {
                 at = doc.nodes[holder].parent;
             }
         }
-        let mut edits = Vec::new();
+        let mut removed = Vec::new();
         for &holder in &holders {
             if chosen.contains(&holder) || inside.contains(&holder) {
                 continue;
@@ -498,10 +500,121 @@ impl<'a> Source<'a> {
                 if holder == doc.root && is_paper(element) {
                     continue;
                 }
-                edits.push(removal(doc, children, at));
+                removed.push((holder, at));
             }
         }
-        Ok(edits)
+        let gone = removed
+            .iter()
+            .map(|&(holder, at)| doc.children(holder)[at])
+            .collect();
+        let mut repeated = self.repeated(&chosen, &holders, &gone);
+        Ok(removed
+            .into_iter()
+            .map(|(holder, at)| {
+                let children = doc.children(holder);
+                match repeated.remove(&children[at]) {
+                    Some(kept) => self.keep_in_defs(holder, children[at], kept),
+                    None => removal(doc, children, at),
+                }
+            })
+            .collect())
+    }
+
+    /// Di ciò che si toglie (`gone`), gli elementi a cui rimandano gli oggetti
+    /// `chosen`, ciò che li contiene (`holders`) e, via via, ciò a cui si
+    /// arriva così: per ogni elemento tolto, quelli da tenere.
+    fn repeated(
+        &self,
+        chosen: &HashSet<NodeId>,
+        holders: &HashSet<NodeId>,
+        gone: &HashSet<NodeId>,
+    ) -> HashMap<NodeId, HashSet<NodeId>> {
+        let doc = &self.doc;
+        let mut ids = HashMap::new();
+        let mut stack = vec![doc.root];
+        while let Some(node) = stack.pop() {
+            let Some(element) = doc.element(node) else {
+                continue;
+            };
+            if let Some(id) = element.value(NS_NONE, "id") {
+                ids.entry(id).or_insert(node);
+            }
+            stack.extend(element.children.iter().rev());
+        }
+        let mut wanted: Vec<String> = holders
+            .iter()
+            .filter_map(|&holder| doc.element(holder))
+            .flat_map(classify::references_of)
+            .collect();
+        for &node in chosen {
+            wanted.extend(self.references_within(node));
+        }
+        let mut seen = HashSet::new();
+        let mut kept: HashMap<NodeId, HashSet<NodeId>> = HashMap::new();
+        while let Some(id) = wanted.pop() {
+            let Some(&target) = ids.get(id.as_str()) else {
+                continue;
+            };
+            if !seen.insert(target) {
+                continue;
+            }
+            wanted.extend(self.references_within(target));
+            let mut at = Some(target);
+            while let Some(node) = at {
+                if gone.contains(&node) {
+                    kept.entry(node).or_default().insert(target);
+                    break;
+                }
+                at = doc.nodes[node].parent;
+            }
+        }
+        kept
+    }
+
+    fn references_within(&self, node: NodeId) -> HashSet<String> {
+        self.doc
+            .element(node)
+            .map(|element| classify::references_within(&self.doc, element))
+            .unwrap_or_default()
+    }
+
+    /// Il cambio che di `node`, figlio di `holder`, lascia solo gli elementi
+    /// `kept`, in una `defs` al suo posto.
+    fn keep_in_defs(&self, holder: NodeId, node: NodeId, kept: HashSet<NodeId>) -> Edit {
+        let doc = &self.doc;
+        let nested = |target: NodeId| {
+            let mut at = target;
+            while at != node {
+                let Some(parent) = doc.nodes[at].parent else {
+                    return false;
+                };
+                at = parent;
+                if kept.contains(&at) {
+                    return true;
+                }
+            }
+            false
+        };
+        let mut spans: Vec<(usize, usize)> = kept
+            .iter()
+            .filter(|&&target| !nested(target))
+            .map(|&target| (doc.nodes[target].start, doc.nodes[target].end))
+            .collect();
+        spans.sort_unstable();
+        // Il prefisso di SVG è quello di chi li contiene.
+        let prefix = doc
+            .element(holder)
+            .and_then(|element| element.name.strip_suffix(element.local))
+            .unwrap_or_default();
+        let inside: String = spans
+            .into_iter()
+            .map(|(start, end)| &doc.source[start..end])
+            .collect();
+        Edit {
+            start: doc.nodes[node].start,
+            end: doc.nodes[node].end,
+            text: format!("<{prefix}defs>{inside}</{prefix}defs>"),
+        }
     }
 }
 
