@@ -11,7 +11,9 @@ L'**Inchiostro** (`P`) e l'**Evidenziatore** (`Maiusc+P`) del
 [disegno](drawing.md) scrivono tratti a mano libera. Nel Disegno completo
 c'è anche la **Penna** di Bézier del motore, che fa tracciati punto per punto
 ([più sotto](#la-penna-di-bézier-disegno-completo)); qui «la penna» senza
-altro è sempre l'Inchiostro. Ogni tratto tiene i suoi
+altro è sempre l'Inchiostro. Col motore acceso la colonna del Completo ha solo
+gli strumenti del motore: l'Inchiostro, l'Evidenziatore e la Gomma di Fub stanno
+nel Semplice, e nel Completo quando il motore è spento. Ogni tratto tiene i suoi
 campioni grezzi, posizione, pressione, inclinazione e tempo, in `fub:ink`, e
 il pennello con cui è nato in `fub:brush` (il formato è in
 [`scene-format-pens.md`](../reference/scene-format-pens.md)): per questo un tratto si
@@ -169,12 +171,14 @@ scrivono tracciati veri, `<path>`, non tratti a mano:
 | Casella | Strumenti |
 |---|---|
 | **Penna** | Penna, Penna intelligente, Curvatura, Aggiungi e Elimina punto di ancoraggio, Punto di ancoraggio, Angoli, Fai scorrere il punto di ancoraggio, Estendi tracciato |
-| **Matita** | Matita, poi l'Inchiostro e l'Evidenziatore di Fub, Pennello, Pennello tondo, Smussa, Unisci, Fondi bordo condiviso |
-| **Gomma** | Gomma (Completo), poi la gomma di Fub, Gomma tracciato, Pennello gomma punti, Forbici, Coltello, Specchia e taglia, Taglio linea, Taglio rettangolare |
+| **Matita** | Matita, Pennello, Pennello tondo, Smussa, Unisci, Fondi bordo condiviso |
+| **Gomma** | Gomma, Gomma tracciato, Pennello gomma punti, Forbici, Coltello, Specchia e taglia, Taglio linea, Taglio rettangolare |
 
 La tendina di una casella dà i nomi corti degli strumenti anche prima che la
-famiglia sia caricata. Gli strumenti del motore non hanno un tasto: la tendina
-non ne mostra. Con uno strumento del motore scelto, le opzioni dell'Inchiostro
+famiglia sia caricata, col tasto di chi ne ha uno: `P` la Penna, `N` la Matita,
+`B` il Pennello, `Maiusc+B` il Pennello tondo, `Maiusc+E` la Gomma, `C` le
+Forbici, `+` e `-` per aggiungere ed eliminare un punto, `Maiusc+C` il Punto di
+ancoraggio. Con uno strumento del motore scelto, le opzioni dell'Inchiostro
 e della gomma di Fub lasciano la riga: restano il colore, lo spessore e le
 opzioni dello strumento, prima di Modifica.
 
@@ -203,7 +207,7 @@ cambia lungo il tratto non si vede ancora.
 
 Gli strumenti dei tracciati non toccano i tratti dell'**Inchiostro**
 (`fub:ink`): Forbici, Coltello o Gomma su un tratto a mano sono spenti, e il
-disegno resta com'è. Per tagliare un tratto a mano c'è la gomma di Fub,
+disegno resta com'è. Un tratto a mano si taglia con la gomma di Fub, in modo
 **Precisa**.
 
 ### I punti scelti
@@ -255,8 +259,7 @@ Col Disegno completo acceso, la scheda **Design** dell'ispettore ha anche la
 sezione **Punto di ancoraggio**, con un oggetto o dei punti scelti: lì
 **Converti** in **Angolo** o **Morbido** manda lo stesso comando della riga
 delle opzioni sui punti scelti, e senza punti resta spento col perché. Il
-raggio dell'angolo e l'Elaborazione tracciati del prototipo non ci sono
-ancora: non hanno un comando del motore.
+raggio dell'angolo lì non c'è ancora.
 
 Come ci arrivano i punti, nel contratto: `DrawingToolState.anchors` e il
 `value` dei comandi ([IPC del disegno](../reference/drawing-ipc.md)).
@@ -289,6 +292,9 @@ stanno in quattro file, separate da una riga:
   per trattino);
 - **Chiudi o unisci** della Penna intelligente.
 
+**Semplifica automaticamente** e **Smussa automaticamente** fanno lo stesso
+delle voci coi tre puntini qui sotto, ma scelgono i valori da sé.
+
 Le file e il sottomenu sono del client (`FILE_TRACCIATO` e
 `RACCOLTE_DEI_MENU` in
 `apps/client/src/editors/spatial/completo/comandi.ts`); il posto
@@ -310,7 +316,7 @@ strumenti, i comandi non toccano i tratti dell'Inchiostro: con un tratto a
 mano scelto sono spenti e dicono «Un tratto dell'Inchiostro di Fub non si
 cambia da qui.».
 
-Sei voci aprono una finestra, con l'anteprima sul foglio:
+Altre voci aprono una finestra, con l'anteprima sul foglio dove è possibile:
 
 - **Sposta tracciato…**: un tracciato nuovo, parallelo, alla distanza
   scritta (un numero negativo lo porta dentro), con le giunzioni ad angolo
@@ -330,7 +336,8 @@ Sei voci aprono una finestra, con l'anteprima sul foglio:
 - **≡ › Oggetto › Tracciato › Pulisci…**: toglie i punti isolati, i tracciati
   senza riempimento né contorno e i testi vuoti. Vale su tutto il disegno, non
   sulla selezione; le tre caselle sono accese di serie, e un oggetto su un
-  livello nascosto o bloccato resta com'è.
+  livello nascosto o bloccato resta com'è;
+- **Dividi in griglia…**: righe, colonne e spazio fra le caselle, senza anteprima.
 
 L'anteprima mostra i contorni nuovi mentre si cambiano i valori: parte
 quando un campo prende il valore (Invio, Tab o un clic fuori), non a ogni
@@ -355,8 +362,7 @@ Tracciato, dopo Unisci, e aprono anche loro una finestra:
   spenta e dice «Scegli due tracciati aperti, o un tracciato aperto da
   chiudere.».
 
-Le altre voci con una finestra (Pulisci, Dividi in griglia…) non ci sono
-ancora: sono spente e dicono perché. Le maschere di ritaglio sono in
+Le maschere di ritaglio sono in
 [Ritagli e maschere](drawing-masks.md#maschere-di-ritaglio-nel-completo).
 
 ### Elaborazione tracciati

@@ -9,11 +9,11 @@ Una forma chiusa può avere un'etichetta: un testo scritto dentro di lei, al
 centro, che va a capo nella sua larghezza. Una forma chiusa è un rettangolo,
 un'ellisse, un cerchio, un poligono, una stella o un tracciato chiuso. Quando
 la forma si sposta, si gira o cambia misura, l'etichetta torna al centro e
-rifà le righe nello stesso passo di annulla. L'editor non scrive più
-etichette e non ne cambia il testo: con lo strumento Testo se n'è andato lo
-scrivere sul posto (decisione 0231), e `F2` su una forma la rinomina. Le
-etichette che un file ha già restano, si vedono e continuano a seguire le
-forme. Il posto e il seguire sono in
+rifà le righe nello stesso passo di annulla. L'editor non scrive etichette
+nuove, e `F2` su una forma la rinomina: il testo che si scrive con lo
+strumento Testo del [Disegno completo](drawing-typography.md#nel-disegno-completo)
+è un testo a sé, che non segue nessuna forma. Le etichette che un file ha già
+restano, si vedono e continuano a seguire le forme. Il posto e il seguire sono in
 `apps/client/src/editors/spatial/tools/labels.ts`, chi ha un'etichetta in
 `tools/label-hosts.ts`.
 

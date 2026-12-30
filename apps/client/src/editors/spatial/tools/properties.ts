@@ -528,21 +528,21 @@ export function coloriDellaVista(vista: PropertiesView): ColoriSelezione {
   return { riempimento: colore("fill"), contorno: colore("stroke") };
 }
 
-/// Il carattere e il paragrafo dei testi scelti come li ha la vista del pannello (K6 T16, giro 1):
-/// Carattere e Paragrafo del Completo li leggono di qui, senza chiedere il motore. `undefined` se la
-/// selezione non ha testi.
-function testoDellaVista(vista: PropertiesView): TestoSelezione | undefined {
+/// Il carattere e il paragrafo dei testi scelti, dalla vista del pannello (K6 T16): Carattere e Paragrafo
+/// del Completo li leggono di qui, non dal motore. `undefined` senza testi; `null` in un campo è misto.
+export function testoDellaVista(vista: PropertiesView): TestoSelezione | undefined {
   const { family, weight, emphasis, spacing, anchor } = vista.fields;
   if (family?.kind !== "choice") return undefined;
   const corpo = misuraDelCampo(vista, "size");
-  const corsivo = emphasis?.kind === "toggles" ? (emphasis.options.find((each) => each.value === "italic")?.on ?? false) : false;
+  const enfasi = emphasis?.kind === "toggles" ? emphasis.options.find((each) => each.value === "italic") : undefined;
   const peso = weight?.kind === "choice" && weight.value !== null ? Number(weight.value) : null;
   return {
     famiglia: family.value,
     famiglie: family.options.map((each) => ({ valore: each.value, nome: each.label })),
+    ...(family.note === undefined ? {} : { nota: family.note }),
     ...(corpo === undefined ? {} : { corpo }),
     peso: peso !== null && Number.isFinite(peso) ? peso : null,
-    corsivo,
+    corsivo: enfasi === undefined ? false : enfasi.on,
     ...(spacing?.kind === "number" ? { spaziatura: spacing.value } : {}),
     allineamento: anchor?.kind === "segment" ? anchor.value : null,
   };

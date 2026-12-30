@@ -9,9 +9,9 @@
 Il [disegno](drawing.md) ha la sua unità di misura, che vale per i campi e
 per ciò che l'editor dice. Le **guide del documento**, linee orizzontali e
 verticali scritte nel file, restano dove sono quando un disegno le porta,
-scritte da un altro programma o da una versione precedente. Lo Standard non
-le mostra, non le crea e non le cambia: i righelli e le guide se ne sono
-andati con lui (decisione 0231). Le unità sono in
+scritte da un altro programma o da una versione precedente. Il Semplice, e il
+Completo senza motore, non le mostrano, non le creano e non le cambiano
+(decisione 0231). Le unità sono in
 `apps/client/src/editors/spatial/tools/rulers.ts`.
 
 Il **Completo** col motore le riporta come in VectorCraft

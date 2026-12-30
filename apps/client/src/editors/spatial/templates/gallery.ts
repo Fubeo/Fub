@@ -36,7 +36,7 @@ import { errorText } from "../../../host/errors";
 import { api } from "../../../host/ipc";
 import { settings, vaultEntries, vaultFolders } from "../../../host/query";
 import { t as shell } from "../../../i18n/strings";
-import { readState, state, writeState } from "../../../state/store";
+import { openVaultRoot, readState, state, vaultArg, vaultVisit, writeState } from "../../../state/store";
 import { identifier } from "../../../ui/a11y";
 import { NEW_DRAWING } from "../../../ui/commands";
 import { actions, openFrame } from "../../../ui/dialogs";
@@ -138,6 +138,10 @@ export function openGallery(
   const fonts = options.fonts ?? appFonts;
   const files = options.files ?? TEMPLATE_FILES;
   const lang = previewLanguage();
+  /// Il vault in cui la galleria è nata: le cartelle e i disegni che mostra sono i suoi, e il
+  /// disegno nuovo nasce lì anche se intanto la finestra di Fub passa a un altro.
+  const vault = openVaultRoot();
+  const visit = vaultVisit();
   const spec = specOf();
   const cards = cardsOf(spec, lang);
   const withVault = offersVault(spec);
@@ -354,10 +358,10 @@ export function openGallery(
         }
       }
       writeState(CHOICE_KEY, memoryOf(selection));
-      const outcome = await api.invokeCommand(NEW_DRAWING, createArgs(name.value, folder.value, selection), "apply");
+      const outcome = await api.invokeCommand(NEW_DRAWING, createArgs(name.value, folder.value, selection), "apply", ...vaultArg(vault));
       finish();
       try {
-        await deliverOutcome(outcome, host, NEW_DRAWING);
+        await deliverOutcome(outcome, host, NEW_DRAWING, vault, visit);
       } catch (error) {
         host.notify(errorText(error), "guasto");
       }

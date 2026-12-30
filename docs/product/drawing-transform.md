@@ -193,7 +193,7 @@ ogni 45°, inclinazione ogni 15° fino a 60°), Rifletti in orizzontale e in
 verticale, Reimposta riquadro e le caselle Scala angoli e Scala tratti, che
 cambiano le preferenze del motore. Sotto ci sono le proprietà della forma viva
 scelta (rettangolo, poligono, ellisse, angoli di un tracciato: vedi
-`drawing-shapes.md`), lette da Ispeziona documento (`liveShape`). Senza una selezione i comandi sono spenti;
+[Disegni, forme](drawing-shapes.md)), lette da Ispeziona documento (`liveShape`). Senza una selezione i comandi sono spenti;
 il lucchetto e le caselle no. Senza motore i campi mostrano le misure della
 vista, nell'unità del pannello. Nel Disegno completo «Posizione e misure» e i
 gruppi Distribuisci non ci sono: li dà questa sezione e la sezione Allinea.
@@ -212,19 +212,16 @@ seme, sugli stessi oggetti nello stesso ordine, dà la stessa scelta. Con un
 oggetto bloccato o con un inchiostro di Fub il comando non parte, e la voce dice
 perché; se non cambia niente, non parte.
 
-Trasforma singolarmente (Oggetto › Trasforma, T13 giro 7) sposta, scala e ruota
+Trasforma singolarmente (Oggetto › Trasforma) sposta, scala e ruota
 ogni oggetto della selezione attorno al proprio centro, con la sua finestra e
 l'anteprima: la scala orizzontale e verticale da 0,01 % a 10000 %, lo spostamento
 in pt e l'angolo in gradi. Un valore fuori dai limiti è in errore accanto al
 campo, e la scala a zero è rifiutata.
 
-Sposta leggermente, Distorci e le forme dal vivo non ci sono ancora: le forme
-dal vivo aspettano T27.
-
 ## Che cosa si scrive
 
 Ogni gesto è un passo di annulla, «Ridimensionamento» o «Rotazione», e scrive
-un `transform` sugli oggetti, come la trasformazione in numeri del spazio
+un `transform` sugli oggetti, come la trasformazione in numeri dello spazio
 Completo: la forma resta scritta com'era, lo spessore del contorno segue la
 scala, e la pagina cresce se un oggetto ne esce. Un tocco su una maniglia,
 senza tirarla, non cambia niente, ed `Esc` a metà del gesto lascia tutto

@@ -143,8 +143,9 @@ Di queste il Semplice tiene l'evidenziatore, «Altro colore…», «Immagine dal
 vault…», il pannello delle proprietà e la vista ruotata coi gesti; il resto
 sparisce dalla colonna.
 
-Il Lazo, la Tavola, il Contagocce, la Sfumatura, il Connettore, il Poligono e
-il Testo se ne sono andati con lo Standard di FubDraw (decisione 0231), con i
+Col motore acceso il Completo ha i suoi strumenti, fra cui Lazo, Tavola,
+Contagocce, Sfumatura, Poligono e Testo. Quelli che Fub aveva con gli stessi
+nomi, e il Connettore, se ne sono andati con lo Standard di FubDraw (decisione 0231), con i
 colori e gli stili del documento, le campiture, le guide, i righelli e le
 misure, la simmetria della penna, il ritaglio delle immagini, le raccolte di
 forme e la presentazione. Ciò che hanno scritto nei file resta e si vede:
@@ -300,9 +301,10 @@ Un testo che il disegno porta, scritto da Fub o da un altro programma, si
 vede col suo carattere, il suo corpo, il suo colore e la sua trasformazione, e
 si sceglie, si sposta, si trasforma e si elimina come gli altri oggetti; i
 campi della sezione «Testo» delle proprietà ne cambiano il carattere, il corpo
-e l'allineamento. Il testo non si scrive più sul posto: lo strumento Testo e il
-campo in cui si scriveva se ne sono andati con lo Standard di FubDraw
-(decisione 0231), e le parole si cambiano con «Apri come sorgente». In Visualizzazione
+e l'allineamento. Nel Completo col motore un testo si scrive e si cambia sul
+posto, con lo strumento Testo ([nel Disegno
+completo](drawing-typography.md#nel-disegno-completo)); nel Semplice, e senza
+il motore, le parole si cambiano con «Apri come sorgente». In Visualizzazione
 e in una nota, dove il disegno è un'immagine, il testo ha i caratteri del
 foglio: l'immagine li porta dentro, fino a 384 KB, e il file non cambia. Come
 il file scrive un testo è in [Disegni, tipografia](drawing-typography.md).

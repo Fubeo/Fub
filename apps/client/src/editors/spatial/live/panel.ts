@@ -154,7 +154,8 @@ export function openLivePanel(control: LiveControl, onClosed: () => void): LiveP
     image.alt = t("live.qr");
     scan.hidden = !pairing;
     showQr(pairing ? state : { ...state, pairing: null });
-    expiry.hidden = !waiting;
+    // Il tablet caduto rientra da sé, senza codice: il QR già usato non è scaduto.
+    expiry.hidden = !waiting || (state.phase === "away" && !pairing);
     expiry.textContent = pairing ? t("live.expires", { time: formatLeft(state.pairingLeftMs ?? 0) }) : t("live.expired");
     unused.hidden = !state.unused;
     unused.textContent = t("live.unused");
