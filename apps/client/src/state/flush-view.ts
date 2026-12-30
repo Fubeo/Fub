@@ -1,9 +1,11 @@
 // Ciò che si scrive di come si guardava un vault, prima di lasciarlo o di
 // chiudere la finestra: i punti di lettura, le pagine lette, la disposizione del
-// margine. Un posto solo, perché le uscite sono tre e aspettano allo stesso modo.
+// margine, l'ultimo pezzo di una registrazione. Un posto solo, perché le uscite
+// sono tre e aspettano allo stesso modo.
 import { flushMarginLayouts, waitingMarginLayouts } from "../ui/margin/vault-layout";
 import { flushReadProgress } from "../ui/read-progress";
 import { inTime, LEAVE_WAIT_MS, type Closing } from "./document-session-held";
+import { closeRecorders } from "./open-recorders";
 import { captureOpenSpots, flushSpots } from "./resume";
 import { waitingWrites } from "./store";
 
@@ -15,7 +17,7 @@ export async function flushViewState(closing?: Closing): Promise<boolean> {
   captureOpenSpots();
   const landed = (work: Promise<void>): Promise<boolean> =>
     inTime(work.catch(() => {}), LEAVE_WAIT_MS).then(() => true, () => false);
-  const answers = await Promise.all([landed(flushSpots()), landed(flushReadProgress()), flushMarginLayouts(closing)]);
+  const answers = await Promise.all([landed(flushSpots()), landed(flushReadProgress()), landed(closeRecorders()), flushMarginLayouts(closing)]);
   return !answers.includes(false);
 }
 

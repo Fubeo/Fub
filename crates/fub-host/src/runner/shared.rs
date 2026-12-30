@@ -416,6 +416,12 @@ impl Shared {
         Ok(())
     }
 
+    #[cfg(feature = "craft")]
+    pub(super) fn is_open(&self, id: JobId) -> Result<bool, PluginError> {
+        let issued = self.workspace.read()?.jobs_issued();
+        Ok(self.flags.read()?.is_open(id, issued))
+    }
+
     fn forget(&self, id: JobId) -> Result<(), PluginError> {
         self.flags.write()?.live.remove(&id);
         Ok(())

@@ -69,8 +69,8 @@ mod methods;
 mod provider;
 mod states;
 
-use entries::{count_direct, resolve_entry_in_folder, subtree_start};
-pub(crate) use entries::{resolve_entry_in, EntryNames};
+use entries::{count_direct, subtree_start};
+pub(crate) use entries::{resolve_entry_in_folder, EntryNames};
 pub(crate) use link_texts::{DocTexts, LinkState, LinkTexts, OriginalLink, RawText, Renamed};
 pub(crate) use states::{JobsState, WatchState};
 

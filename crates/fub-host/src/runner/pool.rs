@@ -238,6 +238,12 @@ impl JobRunner {
         // fermato da sé, e la riga che spiega perché è già stata scritta.
         let _ = self.shared.cancel(id);
     }
+
+    /// Se l'esito del job `id` deve ancora arrivare: è in coda o in corso.
+    #[cfg(feature = "craft")]
+    pub(crate) fn is_open(&self, id: JobId) -> bool {
+        self.shared.is_open(id).unwrap_or(false)
+    }
     /// Restituisce il solo handle owned necessario a invocare un job.
     pub(crate) fn invoker(&self) -> JobInvoker {
         JobInvoker {

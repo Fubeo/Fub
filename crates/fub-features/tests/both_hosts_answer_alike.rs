@@ -982,8 +982,15 @@ fn a_second_format_is_seen_alike() {
                 "Archivio/Atti/Bando.doc",
             ),
             (LinkTarget::wiki("Bando.pdf"), "Archivio/Atti/Bando.pdf"),
-            (LinkTarget::wiki("Atti/Bando.pdf"), ""),
-            (LinkTarget::wiki("Atti/Bando.doc"), ""),
+            (
+                LinkTarget::wiki("Atti/Bando.pdf"),
+                "Archivio/Atti/Bando.pdf",
+            ),
+            (
+                LinkTarget::wiki("Atti/Bando.doc"),
+                "Archivio/Atti/Bando.doc",
+            ),
+            (LinkTarget::wiki("chivio/Atti/Bando.pdf"), ""),
             (LinkTarget::wiki("Atti/Bando.md"), "Archivio/Atti/Bando.md"),
             (LinkTarget::wiki("atti/bando"), "Archivio/Atti/Bando.md"),
             (

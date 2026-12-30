@@ -100,6 +100,12 @@ mod with_craft {
                 doc: doc.to_owned(),
                 size,
             };
+            // Un job annullato mentre era in coda si è chiuso senza partire.
+            if let Some(job) = render::queued_job(&binding) {
+                if !self.job_open(vault, job)? {
+                    render::give_up(&binding, job);
+                }
+            }
             let now = Instant::now();
             if render::in_progress(&binding, now) || !render::begin(&binding, now) {
                 preview.queued = true;
@@ -121,10 +127,13 @@ mod with_craft {
                 "size": size.as_str(),
                 "ticket": ticket,
             });
-            if let Err(error) = self.spawn_job(vault, CRAFT_ID, RENDER_JOB, payload) {
-                render::revoke(&ticket);
-                render::abandon(&binding);
-                return Err(error);
+            match self.spawn_job(vault, CRAFT_ID, RENDER_JOB, payload) {
+                Ok(id) => render::accepted(&binding, now, id),
+                Err(error) => {
+                    render::revoke(&ticket);
+                    render::abandon(&binding);
+                    return Err(error);
+                }
             }
             preview.queued = true;
             Ok(preview)

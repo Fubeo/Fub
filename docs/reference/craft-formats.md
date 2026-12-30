@@ -257,10 +257,14 @@ il suo programma non dà né offerta né domanda.
   revisione già fallita risponde `failed`, e in tutti e due i casi la CLI
   non parte. Un errore (programma che non parte, tempo scaduto, uscita non
   zero, un PDF cifrato che la CLI rifiuta, un'immagine cattiva) è un
-  `CraftPreview` con `origin: none`, `missing: "failed"` e `render: null`,
-  con la chiave `render.*` del catalogo del bundle nel log del job; la coppia (revisione, misura) resta «già provata»
-  e `craft.preview` risponde `failed` finché il file non cambia o Fub non
-  riparte. Un errore della cartella temporanea non segna il file.
+  `CraftPreview` con `origin: none` e `missing: "failed"`, con la chiave
+  `render.*` del catalogo del bundle nel log del job. Se è colpa del file
+  (uscita non zero, immagine cattiva) `render` è `null`, la coppia
+  (revisione, misura) resta «già provata» e `craft.preview` risponde `failed`
+  finché il file non cambia o Fub non riparte. Se non lo è (programma che
+  manca o non parte, tempo scaduto, cartella temporanea) il file non si segna
+  e `render` resta: la scheda offre di riprovare. Un job annullato mentre è in
+  coda libera subito il suo posto, e la richiesta dopo ne avvia un altro.
 - **Dove va.** L'esito del job arriva alla shell con `Event::JobDone`; la
   cache è quella di «Anteprima e cache».
 

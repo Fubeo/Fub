@@ -129,6 +129,15 @@ impl<'a> Offsets<'a> {
             .find(['\n', '\r'])
             .map_or(self.source.len(), |len| start + len)
     }
+
+    /// Il byte dopo l'ultimo carattere non bianco della riga (1-based).
+    pub fn line_text_end(&self, line: usize) -> usize {
+        let start = self.byte(line, 1);
+        start
+            + self.source[start..self.line_end(line)]
+                .trim_end_matches([' ', '\t'])
+                .len()
+    }
 }
 
 #[cfg(test)]

@@ -241,6 +241,12 @@ impl VaultSession {
     pub fn cancel_job(&self, id: JobId) {
         self.runner.cancel(id);
     }
+
+    /// Se l'esito del job `id` deve ancora arrivare.
+    #[cfg(feature = "craft")]
+    pub(crate) fn job_open(&self, id: JobId) -> bool {
+        self.runner.is_open(id)
+    }
 }
 
 /// Esegue il protocollo condiviso da chiusura pubblicata e rollback

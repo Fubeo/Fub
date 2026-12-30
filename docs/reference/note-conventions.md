@@ -149,6 +149,12 @@ contenga (tag, link, enfasi, codice, formule, un a capo).
   commento si vedrebbe nella pagina o nella sua sorgente, o sposterebbe gli
   altri. Si toglie da lì, e il sito si pubblica.
 - Una nota a piè di pagina richiamata solo da un commento non si pubblica.
+- Un link a una nota che non è pubblica ferma il sito, e così un'immagine che la
+  nota non nomina in `publish_assets` e il nome di un file non pubblico scritto
+  nel testo: il messaggio dice in quale nota e che cosa. Un link a una sezione
+  che non c'è porta alla pagina.
+- Un'attività si pubblica con la sua casella come segno, ☐ o ☑: dal sito non si
+  spunta.
 
 Le modifiche suggerite di CriticMarkup (`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`)
 non sono una convenzione di Fub: restano testo.
