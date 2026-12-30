@@ -37,7 +37,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::model::DocId;
 use fub_abi::settings::SettingValue;
 use fub_abi::text::Text;
-use fub_abi::traits::HostApi;
+use fub_abi::traits::{HostApi, JobId};
 use fub_abi::{PluginError, Revision, RevisionHasher};
 use fub_format_craft::{
     cache_key, CraftPreview, Missing, PreviewImage, PreviewOrigin, PreviewSize, PreviewSubject,
@@ -214,6 +214,9 @@ fn readers() -> &'static Mutex<HashMap<Utf8PathBuf, Ranged>> {
 /// biglietti di un lettore di prima per la stessa radice si buttano.
 pub(crate) fn remember_reader(root: Utf8PathBuf, ranged: Ranged) {
     locked(tickets()).drop_root(&root);
+    // I job in coda del vault di prima non partiranno più.
+    locked(work())
+        .retain(|binding, work| binding.root != root || !matches!(work, Work::Queued { .. }));
     locked(readers()).insert(root, ranged);
 }
 
@@ -364,8 +367,9 @@ pub(crate) fn revoke(token: &str) {
 // ---------------------------------------------------------------------------
 
 enum Work {
-    /// Il biglietto è dato e il job è in coda, fino a quest'ora.
-    Queued(Instant),
+    /// Il biglietto è dato e il job è in coda, al più fino a `until`. `job` è
+    /// il suo id, appena il job è accodato.
+    Queued { until: Instant, job: Option<JobId> },
     /// Il job ha consumato il biglietto e lavora.
     Running,
 }
@@ -381,11 +385,39 @@ pub(crate) fn begin(binding: &Binding, now: Instant) -> bool {
     let mut work = locked(work());
     match work.get(binding) {
         Some(Work::Running) => false,
-        Some(Work::Queued(until)) if now < *until => false,
+        Some(Work::Queued { until, .. }) if now < *until => false,
         _ => {
-            work.insert(binding.clone(), Work::Queued(now + TICKET_LIFE));
+            let until = now + TICKET_LIFE;
+            work.insert(binding.clone(), Work::Queued { until, job: None });
             true
         }
+    }
+}
+
+/// Il lavoro cominciato da [`begin`] a `now` è il job `id`. Se il job è già
+/// partito, o già finito, non c'è più niente da segnare.
+pub(crate) fn accepted(binding: &Binding, now: Instant, id: JobId) {
+    if let Some(Work::Queued { until, job }) = locked(work()).get_mut(binding) {
+        if *until == now + TICKET_LIFE {
+            *job = Some(id);
+        }
+    }
+}
+
+/// Il job che `binding` aspetta in coda.
+pub(crate) fn queued_job(binding: &Binding) -> Option<JobId> {
+    match locked(work()).get(binding) {
+        Some(Work::Queued { job, .. }) => *job,
+        _ => None,
+    }
+}
+
+/// Toglie `binding` dai lavori se aspetta ancora il job `id`, che si è chiuso
+/// senza partire (annullato mentre era in coda).
+pub(crate) fn give_up(binding: &Binding, id: JobId) {
+    let mut work = locked(work());
+    if matches!(work.get(binding), Some(Work::Queued { job: Some(job), .. }) if *job == id) {
+        work.remove(binding);
     }
 }
 
@@ -393,7 +425,7 @@ pub(crate) fn begin(binding: &Binding, now: Instant) -> bool {
 pub(crate) fn in_progress(binding: &Binding, now: Instant) -> bool {
     match locked(work()).get(binding) {
         Some(Work::Running) => true,
-        Some(Work::Queued(until)) => now < *until,
+        Some(Work::Queued { until, .. }) => now < *until,
         None => false,
     }
 }
@@ -469,10 +501,16 @@ impl Failure {
         }
     }
 
-    /// Un errore della cartella temporanea o del sistema non è colpa del
-    /// file: la stessa revisione si può riprovare.
+    /// Un programma che manca o non si può avviare, un computer troppo carico,
+    /// la cartella temporanea: non è colpa del file, e la stessa revisione si
+    /// può riprovare.
     fn about_the_file(self) -> bool {
-        !matches!(self, Failure::Copy | Failure::Io)
+        match self {
+            Failure::Failed | Failure::BadImage | Failure::TooBig => true,
+            Failure::NoCli | Failure::TimedOut | Failure::Denied | Failure::Io | Failure::Copy => {
+                false
+            }
+        }
     }
 
     fn of_launch(error: LaunchError) -> Failure {
@@ -611,8 +649,9 @@ fn render(
     Ok(preview)
 }
 
-/// L'anteprima di un tentativo andato male: niente immagine, niente offerta,
-/// e (se è colpa del file) la revisione segnata come già provata.
+/// L'anteprima di un tentativo andato male, senza immagine. Se è colpa del
+/// file la revisione è segnata come già provata e l'offerta cade; altrimenti
+/// l'offerta resta, e chi guarda può riprovare.
 fn failed(
     mut preview: CraftPreview,
     revision: Option<Revision>,
@@ -628,15 +667,15 @@ fn failed(
     if revision.is_some() {
         preview.revision = revision;
     }
-    if let Some(revision) = preview.revision.as_ref() {
-        if failure.about_the_file() {
+    if failure.about_the_file() {
+        if let Some(revision) = preview.revision.as_ref() {
             mark_tried(revision, size);
         }
+        preview.render = None;
     }
     preview.origin = PreviewOrigin::None;
     preview.image = None;
     preview.missing = Some(Missing::Failed);
-    preview.render = None;
     preview.queued = false;
     preview
 }
