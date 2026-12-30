@@ -487,9 +487,9 @@ fn moved_body(text: &str, code: bool) -> String {
 }
 
 /// Quello che sta prima di `at` in `target` finisce con un elenco, anche di
-/// definizioni, o con una nota a piè di pagina: un testo rientrato messo lì sotto, anche dopo una riga
-/// vuota, ne farebbe parte. `leaving` è il tratto che se ne va dalla stessa
-/// nota, che non conta.
+/// definizioni, o con una nota a piè di pagina: un testo rientrato messo lì
+/// sotto, anche dopo una riga vuota, ne farebbe parte. `leaving` è il tratto
+/// che se ne va dalla stessa nota, che non conta.
 fn below_a_list(target: &Read, at: usize, leaving: Option<(usize, usize)>) -> bool {
     target
         .model
