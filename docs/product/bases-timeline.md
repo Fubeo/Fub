@@ -19,9 +19,10 @@ Sopra le righe ci sono i giorni mostrati, i due passi, il pulsante che torna
 al giorno corrente e lo zoom: **Settimane** (otto colonne di una settimana,
 dal primo giorno della settimana scelto nelle impostazioni), **Mesi** (sei) e **Anni**
 (quattro). Si apre col giorno corrente nella seconda colonna. La riga della
-scala dice le due proprietà («richiesta → consegna») e il nome di ogni
-colonna; una riga verticale dell'accento segna il giorno corrente, e la sua
-scritta prende il posto del nome della colonna sotto. Come le altre viste, la linea del tempo mostra 100 note con una
+scala dice le due proprietà («richiesta → consegna», col nome che il file dà
+loro, se ne ha uno) e il nome di ogni colonna; una riga verticale dell'accento
+segna il giorno corrente, e la sua scritta prende il posto del nome della
+colonna sotto. Come le altre viste, la linea del tempo mostra 100 note con una
 data, poi «Mostra altre».
 
 ## Spostare le date
@@ -51,7 +52,10 @@ Ogni riga è una cella della griglia, e il fuoco ne ha una per volta: le
 frecce su e giù vanno fra le note (Home e Fine alla prima e all'ultima),
 quelle a sinistra e a destra spostano i giorni mostrati di una colonna, Invio
 apre la nota. Maiusc con le frecce sposta tutta la barra di un giorno, Alt
-sposta l'inizio e Alt+Maiusc la fine. «+» e «-» cambiano lo zoom.
+sposta l'inizio e Alt+Maiusc la fine: anche da qui un bordo non passa l'altro,
+e una nota con la fine prima dell'inizio si può rimettere a posto. «+» e «-»
+cambiano lo zoom. I comandi della testata tengono il fuoco dopo il ridisegno:
+due volte Invio sul passo avanti sono due passi.
 
 ## Senza l'inizio
 

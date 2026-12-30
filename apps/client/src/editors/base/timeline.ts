@@ -35,8 +35,20 @@ export interface TimelineState {
   /// La nota su cui stanno le frecce.
   focus: string | null;
   /// Al prossimo disegno il fuoco torna sulla riga della nota: dopo un gesto
-  /// da tastiera che ha ridisegnato la vista.
-  refocus: boolean;
+  /// da tastiera che ha ridisegnato la vista. Un comando della testa (il suo
+  /// selettore) tiene il proprio: due volte Invio sul passo sono due passi.
+  refocus: boolean | string;
+}
+
+/// I comandi della testa che ridisegnano la vista.
+const HEAD_COMMANDS = [".base-tl-prev", ".base-tl-next", ".base-tl-today", ...TIMELINE_ZOOMS.map((zoom) => `.base-tl-zoom-option[data-zoom="${zoom}"]`)];
+
+/// Prima di un ridisegno: il fuoco `active`, che è nella linea del tempo, torna
+/// dov'è, sul comando della testa o sulla riga.
+export function keepTimelineFocus(state: TimelineState, active: HTMLElement): void {
+  const doc = active.closest<HTMLElement>(".base-tl-row")?.dataset.doc;
+  if (doc !== undefined) state.focus = doc;
+  state.refocus ||= HEAD_COMMANDS.find((each) => active.matches(each)) ?? true;
 }
 
 /// Un intervallo di una nota come lo dice `derive`: i giorni civili d'inizio
@@ -217,6 +229,19 @@ export function movedSpan(span: TimelineSpan, grip: TimelineGrip, delta: number)
   return day === high ? {} : { [highKey]: day };
 }
 
+/// La data `edge` spostata di `delta` giorni: non passa l'altra, a meno che la
+/// fine non venga già prima dell'inizio, e allora si può rimettere a posto.
+/// `null` se resta dov'è, o se la nota non ha quella data.
+export function movedEdge(span: TimelineSpan, edge: "start" | "end", delta: number): IsoDay | null {
+  const current = span[edge];
+  if (current === null || delta === 0) return null;
+  const moved = addDays(current, delta);
+  const other = edge === "start" ? span.end : span.start;
+  if (other === null || span.inverted) return moved;
+  const day = edge === "start" ? (moved > other ? other : moved) : moved < other ? other : moved;
+  return day === current ? null : day;
+}
+
 /// Una riga della Base con il suo intervallo.
 export type TimelineRow = BaseRow & { readonly span: TimelineSpan };
 
@@ -245,6 +270,8 @@ export interface TimelineInput {
   /// Le proprietà data delle note, per scegliere l'inizio quando il file non
   /// lo dice; `null` se la Base non può scrivere il file.
   readonly dateChoices: readonly string[] | null;
+  /// Il nome da mostrare di una proprietà (il `display_name` del file).
+  readonly labelOf?: (key: string) => string;
   readonly chooseStartKey: (key: string) => void;
   readonly open: (doc: string) => void;
   readonly move: (row: TimelineRow, dates: { start?: IsoDay; end?: IsoDay }) => void;
@@ -325,6 +352,7 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
   zoom.setAttribute("aria-label", t("base.timeline.zoom"));
   for (const each of TIMELINE_ZOOMS) {
     const option = button("base-tl-zoom-option", t(`base.timeline.zoom.${each}`), () => zoomTo(each), null);
+    option.dataset.zoom = each;
     option.setAttribute("aria-pressed", String(each === state.zoom));
     zoom.append(option);
   }
@@ -365,7 +393,8 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
   const axisLabel = document.createElement("span");
   axisLabel.className = "base-tl-axis-label";
   axisLabel.setAttribute("role", "columnheader");
-  axisLabel.textContent = input.endKey === null ? input.startKey : t("base.timeline.axis", { start: input.startKey, end: input.endKey });
+  const named = (key: string): string => input.labelOf?.(key) ?? key;
+  axisLabel.textContent = input.endKey === null ? named(input.startKey) : t("base.timeline.axis", { start: named(input.startKey), end: named(input.endKey) });
   const scale = document.createElement("div");
   scale.className = "base-tl-scale";
   scale.setAttribute("role", "columnheader");
@@ -563,9 +592,10 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
       dates = movedSpan(row.span, "move", by);
     } else {
       const edge: "start" | "end" = start === null ? "end" : end === null ? "start" : key.shiftKey ? "end" : "start";
-      const current = row.span[edge];
-      if (current === null || input.busy || !input.writable(row, edge)) return;
-      dates = { [edge]: addDays(current, by) };
+      if (input.busy || !input.writable(row, edge)) return;
+      const day = movedEdge(row.span, edge, by);
+      if (day === null) return;
+      dates = { [edge]: day };
     }
     state.focus = doc;
     state.refocus = true;
@@ -676,10 +706,12 @@ export function renderTimeline(input: TimelineInput): HTMLElement {
   scroll.append(grid);
   root.append(head, scroll);
   if (state.refocus) {
+    const wanted = state.refocus;
     // Durante una scrittura il fuoco si tiene, e il disegno che la chiude lo
     // rimette sulla riga.
     if (!input.busy) state.refocus = false;
     queueMicrotask(() => {
+      if (typeof wanted === "string") { root.querySelector<HTMLElement>(wanted)?.focus(); return; }
       const track = state.focus === null ? undefined : tracks.get(state.focus);
       if (track?.isConnected) track.focus();
     });
@@ -739,7 +771,7 @@ function noStartKey(input: TimelineInput): HTMLElement {
   choose.append(prompt, ...input.dateChoices.map((key) => {
     const option = document.createElement("option");
     option.value = key;
-    option.textContent = key;
+    option.textContent = input.labelOf?.(key) ?? key;
     return option;
   }));
   choose.addEventListener("change", () => { if (choose.value) input.chooseStartKey(choose.value); });
