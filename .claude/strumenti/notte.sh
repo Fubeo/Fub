@@ -280,7 +280,7 @@ fi
 
 # I numeri della notte, il confronto con le notti prima e gli allarmi.
 python3 -I - "$N" "$D" "$testa" "$titolo" <<'PY' >> "$OPT/allarmi"
-import glob, json, os, re, statistics, sys, time
+import glob, json, os, platform, re, statistics, subprocess, sys, time
 
 N, D, testa, titolo = sys.argv[1:5]
 corto = testa[:9]
@@ -296,6 +296,27 @@ PERDITA_MIB, PERDITA_ELEMENTI = 2.0, 1.0
 
 def numero(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def macchina():
+    """Il PC della notte, per modello: processore, core, memoria e scheda
+    video. Mai il suo nome. I tempi e la memoria di due PC non si confrontano."""
+    def leggi(f):
+        try:
+            with open(f) as fh:
+                return fh.read()
+        except OSError:
+            return ""
+    cpu = re.search(r"^model name\s*:\s*(.+)$", leggi("/proc/cpuinfo"), re.M)
+    ram = re.search(r"^MemTotal:\s*(\d+)", leggi("/proc/meminfo"), re.M)
+    try:
+        pci = subprocess.run(["lspci"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        pci = ""
+    schede = sorted(re.findall(r"(?:VGA compatible|3D|Display) controller: (.+)$", pci, re.M))
+    return {"processore": cpu.group(1).strip() if cpu else platform.machine(), "core": os.cpu_count(),
+            "memoria_gib": round(int(ram.group(1)) / 2**20) if ram else None,
+            "scheda": "; ".join(schede) or None}
 
 
 def piatto(nome, r):
@@ -386,6 +407,10 @@ for p in glob.glob(os.path.join(N, "*", "numeri.json")):
             prima.append(json.load(fh))
     except (OSError, ValueError):
         pass
+# Solo le notti dello stesso PC. Quelle senza `macchina` sono di prima che il
+# referto la dicesse: stanno in questa cartella, che è di questo PC.
+pc = macchina()
+prima = [h for h in prima if h.get("macchina", pc) == pc]
 prima.sort(key=lambda x: x.get("t", 0))
 storia = prima[-STORIA:]
 ultima = prima[-1] if prima else {}
@@ -440,7 +465,7 @@ if os.path.exists(gl):
     except (OSError, ValueError) as e:
         errori.append(f"giro lungo: {e}")
 
-rec = {"commit": testa, "titolo": titolo, "t": int(time.time()), "numeri": numeri, "esiti": esiti,
+rec = {"commit": testa, "titolo": titolo, "t": int(time.time()), "macchina": pc, "numeri": numeri, "esiti": esiti,
        "peggiori": peggiori, "migliori": migliori, "conferme": conferme, "sim": sim, "errori": errori,
        "storia": len(storia), "instabili": instabili, "giro_lungo": giro}
 with open(os.path.join(D, "numeri.json.nuovo"), "w") as fh:
