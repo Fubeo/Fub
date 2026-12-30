@@ -56,7 +56,8 @@ impl EntryStore {
     /// Va chiamata **dopo** aver spostato i dati: una riga che manca fa rifare
     /// una mossa già fatta, una riga di troppo direbbe finita una mossa che non
     /// lo è. `left` è il dubbio da lasciare sotto `from`, se qualcosa ci è
-    /// rimasto; `doubts` sono le righe delle note sparite che nominavano `from`.
+    /// rimasto, e `unlisted` la riga su cui scriverlo se `from` non ne ha una;
+    /// `doubts` sono le righe delle note sparite che nominavano `from`.
     /// `is_to` dice se la riga che `to` ha già è quella del file di oggi: senza
     /// una riga di `from` da mettere al suo posto, resta.
     pub(crate) fn renamed(
@@ -64,6 +65,7 @@ impl EntryStore {
         from: &DocId,
         to: &DocId,
         left: Option<Rejoin>,
+        unlisted: Option<StoredEntry>,
         doubts: Vec<(DocId, StoredEntry)>,
         is_to: impl Fn(&StoredEntry) -> bool + Send + Sync + 'static,
     ) -> Result<(), String> {
@@ -77,10 +79,16 @@ impl EntryStore {
                 None if table.get(to).is_some_and(&is_to) => {}
                 None => changes.push((to.clone(), None)),
             }
-            let left = row.zip(left.clone()).map(|(row, left)| StoredEntry {
-                rejoin: left.written(),
-                ..certifies_nothing(row)
-            });
+            // Una nota nata da poco non ha ancora una riga: ciò che le è rimasto
+            // indietro ne vuole una lo stesso, o alla prossima apertura è di
+            // nessuno e la raccolta lo toglie.
+            let left = row
+                .or(unlisted.as_ref())
+                .zip(left.clone())
+                .map(|(row, left)| StoredEntry {
+                    rejoin: left.written(),
+                    ..certifies_nothing(row)
+                });
             changes.push((from.clone(), left));
             changes
         };

@@ -12,6 +12,7 @@ import type { DocSelection } from "../engine/protocol";
 import { animate } from "../../../moto";
 import { officeIcon, officePopNow } from "../../../kit/office-bar";
 import { readBinding } from "../../../ui/commands";
+import { onLanguage } from "../../../i18n/strings";
 import { openLifetime } from "../../../ui/lifetime";
 import { dismissTooltip } from "../../../ui/tooltip";
 import type { Disposer, DxPartContext } from "../context";
@@ -242,6 +243,12 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     if (bar) later();
   }));
   life.add(ctx.state.subscribe(later));
+  // Con un'altra lingua la barra in vista rinasce con le parole nuove.
+  life.add(onLanguage(() => {
+    if (!bar) return;
+    drop();
+    later();
+  }));
   life.add(off);
   return () => life.close();
 }

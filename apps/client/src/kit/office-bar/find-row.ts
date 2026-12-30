@@ -1,5 +1,6 @@
 // Riga «Trova / Sostituisci» comune al documento e al foglio (`PLAN.md` T9).
 // Porting fedele di `dxFindOpen` (`docx-cmd.js:629-653`) e `xlFindOpen` (`xlsx-ops.js:391-414`).
+import { onLanguage } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
 import type { Lifetime } from "../../ui/lifetime";
 import { setTooltip } from "../../ui/tooltip";
@@ -12,8 +13,8 @@ export interface OfficeFindStatus {
 }
 
 export interface OfficeFindOptions {
-  /** Che cosa dice il campo vuoto: «Trova nel foglio», «Trova nel documento». */
-  readonly placeholder: string;
+  /** Che cosa dice il campo vuoto: «Trova nel foglio», «Trova nel documento». Si richiede quando cambia la lingua. */
+  readonly placeholder: () => string;
   readonly canReplace: boolean;
   readonly onSearch: (query: string) => OfficeFindStatus;
   readonly onNext: () => OfficeFindStatus;
@@ -41,7 +42,6 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   const root = doc.createElement("div");
   root.className = "of-find";
   root.setAttribute("role", "search");
-  root.setAttribute("aria-label", opts.placeholder);
   root.hidden = true;
 
   // Prima riga: cerca + conteggio + prev/next + toggle replace + chiudi
@@ -59,8 +59,6 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   input.type = "text";
   input.className = "of-fi";
   input.spellcheck = false;
-  input.placeholder = opts.placeholder;
-  input.setAttribute("aria-label", officeText("find"));
 
   const countEl = doc.createElement("span");
   countEl.className = "of-fn";
@@ -70,8 +68,6 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   prevBtn.type = "button";
   prevBtn.className = "gb";
   prevBtn.dataset.f = "prev";
-  prevBtn.setAttribute("aria-label", officeText("prev"));
-  setTooltip(prevBtn, officeText("prev"), { tasti: officeText("prevKeys") });
   prevBtn.disabled = true;
   drawn(prevBtn, "caret-up");
 
@@ -79,8 +75,6 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   nextBtn.type = "button";
   nextBtn.className = "gb";
   nextBtn.dataset.f = "next";
-  nextBtn.setAttribute("aria-label", officeText("next"));
-  setTooltip(nextBtn, officeText("next"), { tasti: "↵" });
   nextBtn.disabled = true;
   drawn(nextBtn, "caret-down");
 
@@ -92,8 +86,6 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   repToggle.className = "gb";
   repToggle.dataset.f = "rep";
   repToggle.setAttribute("aria-expanded", "false");
-  repToggle.setAttribute("aria-label", officeText("toggleReplace"));
-  setTooltip(repToggle, officeText("toggleReplace"), { tasti: "Ctrl H" });
   repToggle.hidden = !opts.canReplace;
   drawn(repToggle, "replace");
 
@@ -101,8 +93,6 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   closeBtn.type = "button";
   closeBtn.className = "gb";
   closeBtn.dataset.f = "close";
-  closeBtn.setAttribute("aria-label", officeText("close"));
-  setTooltip(closeBtn, officeText("close"), { tasti: "Esc" });
   drawn(closeBtn, "close");
 
   row1.append(input, countEl, prevBtn, nextBtn, sep, repToggle, closeBtn);
@@ -116,21 +106,17 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   replaceInput.type = "text";
   replaceInput.className = "of-fi";
   replaceInput.spellcheck = false;
-  replaceInput.placeholder = officeText("replacePlaceholder");
-  replaceInput.setAttribute("aria-label", officeText("replacePlaceholder"));
 
   const oneBtn = doc.createElement("button");
   oneBtn.type = "button";
   oneBtn.className = "of-btn";
   oneBtn.dataset.f = "one";
-  oneBtn.textContent = officeText("replaceOne");
   oneBtn.disabled = true;
 
   const allBtn = doc.createElement("button");
   allBtn.type = "button";
   allBtn.className = "of-btn";
   allBtn.dataset.f = "all";
-  allBtn.textContent = officeText("replaceAll");
   allBtn.disabled = true;
 
   drawn(row2, "replace");
@@ -138,7 +124,9 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
   root.append(row1, row2);
 
   let lastAnnounced = "";
+  let shown: OfficeFindStatus = { current: 0, total: 0 };
   const setStatus = (status: OfficeFindStatus): void => {
+    shown = status;
     const q = input.value.trim();
     let label = "";
     if (q.length > 0) {
@@ -159,6 +147,30 @@ export function createOfficeFindRow(opts: OfficeFindOptions): OfficeFindRowHandl
     oneBtn.disabled = !hasMatches || !opts.canReplace;
     allBtn.disabled = !hasMatches || !opts.canReplace;
   };
+
+  const label = (button: HTMLElement, text: string, tasti: string): void => {
+    button.setAttribute("aria-label", text);
+    setTooltip(button, text, { tasti });
+  };
+  /// Le parole della riga: alla nascita e a ogni cambio di lingua. Ciò che si
+  /// sta cercando resta com'è, e la ricerca non riparte.
+  const say = (): void => {
+    const placeholder = opts.placeholder();
+    root.setAttribute("aria-label", placeholder);
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", officeText("find"));
+    label(prevBtn, officeText("prev"), officeText("prevKeys"));
+    label(nextBtn, officeText("next"), "↵");
+    label(repToggle, officeText("toggleReplace"), "Ctrl H");
+    label(closeBtn, officeText("close"), "Esc");
+    replaceInput.placeholder = officeText("replacePlaceholder");
+    replaceInput.setAttribute("aria-label", officeText("replacePlaceholder"));
+    oneBtn.textContent = officeText("replaceOne");
+    allBtn.textContent = officeText("replaceAll");
+    setStatus(shown);
+  };
+  say();
+  lifetime.add(onLanguage(say));
 
   const runSearch = (): void => {
     const q = input.value;

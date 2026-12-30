@@ -120,6 +120,10 @@ impl Workspace {
         // Il piano di riscrittura va calcolato PRIMA di toccare il grafo:
         // serve la risoluzione con il vecchio nome ancora in vigore.
         let (rewrites, link_texts) = self.prepare_explicit_link_rewrites(from, &to, false);
+        // Con gli spazi dati dei plugin illeggibili lo stato della nota
+        // resterebbe sotto il nome vecchio: il file non si è ancora mosso, e la
+        // rinomina si rifiuta.
+        let doc_data_roots = self.docs.data_roots()?;
         Ok(Some(PreparedExplicitRename {
             snapshot: ExplicitRenameSnapshot {
                 workspace_id: self.workspace_id,
@@ -137,7 +141,7 @@ impl Workspace {
             parser,
             source_kind: descriptor.source,
             rewrites,
-            side_data: self.prepare_rename_side_data(from, &to),
+            side_data: self.prepare_rename_side_data(from, &to, (doc_data_roots, None)),
             recovery_root: self.docs.vault.root().to_owned(),
         }))
     }
@@ -321,6 +325,8 @@ impl Workspace {
         // Il piano PRIMA di spostare: si risolve con il vecchio path ancora in
         // vigore, come per i documenti.
         let (rewrites, link_texts) = self.prepare_explicit_entry_link_rewrites(from, &to);
+        // Come per i documenti: senza vedere gli spazi dati non si sposta.
+        let doc_data_roots = self.docs.data_roots()?;
         Ok(Some(PreparedExplicitAssetRename {
             snapshot: ExplicitRenameSnapshot {
                 workspace_id: self.workspace_id,
@@ -341,7 +347,7 @@ impl Workspace {
                 to,
                 organization: Arc::clone(&self.organization),
                 storage: Arc::clone(self.docs.vault.storage()),
-                doc_data_roots: self.docs.plugin_data_roots(),
+                doc_data_roots,
             },
             recovery_root: self.docs.vault.root().to_owned(),
         }))
@@ -864,6 +870,7 @@ impl Workspace {
         &self,
         from: &DocId,
         to: &DocId,
+        (doc_data_roots, doc_data_fault): crate::documents::PluginRoots,
     ) -> PreparedRenameSideData {
         PreparedRenameSideData {
             from: from.clone(),
@@ -871,7 +878,8 @@ impl Workspace {
             organization: Arc::clone(&self.organization),
             drafts: Arc::clone(&self.drafts),
             storage: Arc::clone(self.docs.vault.storage()),
-            doc_data_roots: self.docs.plugin_data_roots(),
+            doc_data_roots,
+            doc_data_fault: doc_data_fault.map(|fault| fault.to_string()),
         }
     }
 
@@ -933,9 +941,14 @@ impl Workspace {
         // **E la bozza non salvata** (§15.2), che è l'**unica** copia di ciò che
         // l'utente ha scritto: se `to` ne ha già una sua, quella di `from`
         // prende un nome di recupero e si elenca come orfana.
-        let roots = self.docs.plugin_data_roots();
+        let (roots, fault) = self.docs.plugin_data_roots_and_fault();
         let storage = Arc::clone(self.docs.vault.storage());
         let mut warnings = Vec::new();
+        if let Some(fault) = fault {
+            warnings.push(format!(
+                "lo stato di {from} non ha potuto seguire la rinomina in {to} — {fault}"
+            ));
+        }
         migrate_side_data_on(
             &self.organization,
             &self.drafts,

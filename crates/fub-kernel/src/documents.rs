@@ -84,6 +84,14 @@ fn plugin_data_roots(vault: &Vault) -> PluginRoots {
     (roots, fault)
 }
 
+/// Tutte le radici, o il guasto se anche una sola non si lascia elencare.
+fn all_data_roots(vault: &Vault) -> Result<Vec<Utf8PathBuf>> {
+    match plugin_data_roots(vault) {
+        (roots, None) => Ok(roots),
+        (_, Some(fault)) => Err(fault),
+    }
+}
+
 /// **Mette al sicuro lo stato di una nota appena entrata nel cestino** (FUB-003).
 ///
 /// Il path di `doc` da qui è libero, e chi lo riprende non è la nota di prima:
@@ -398,10 +406,7 @@ impl DocumentStoreHandle {
 
     /// Le radici degli spazi dati, o il guasto se non si lasciano elencare.
     pub(crate) fn data_roots(&self) -> Result<Vec<Utf8PathBuf>> {
-        match plugin_data_roots(&self.vault) {
-            (roots, None) => Ok(roots),
-            (_, Some(fault)) => Err(fault),
-        }
+        all_data_roots(&self.vault)
     }
 
     /// Osserva una revisione soltanto se metadati e identità del file restano
@@ -755,20 +760,17 @@ impl DocumentStore {
     /// non può accorgersi di niente, ed è esattamente chi ha più bisogno che
     /// qualcun altro se ne accorga per lui.
     ///
-    /// Un guasto dell'elenco qui finisce solo nel log: chi ne ricava uno
-    /// spostamento o una cancellazione usa
-    /// [`plugin_data_roots_and_fault`](Self::plugin_data_roots_and_fault).
-    pub(crate) fn plugin_data_roots(&self) -> Vec<Utf8PathBuf> {
-        let (roots, fault) = plugin_data_roots(&self.vault);
-        if let Some(fault) = fault {
-            tracing::warn!(target: "fub.kernel", "spazi dati dei plugin non elencati: {fault}");
-        }
-        roots
-    }
-
-    /// Le radici leggibili, e il guasto di quelle che non lo sono.
+    /// Torna le radici leggibili, e il guasto di quelle che non lo sono: chi ne
+    /// ricava uno spostamento o una cancellazione deve guardarlo. Una mossa
+    /// chiesta dall'utente si rifiuta ([`data_roots`](Self::data_roots)), una
+    /// già avvenuta fuori da Fub lo dice e si riprende alla prossima apertura.
     pub(crate) fn plugin_data_roots_and_fault(&self) -> PluginRoots {
         plugin_data_roots(&self.vault)
+    }
+
+    /// Le radici degli spazi dati, o il guasto se non si lasciano elencare.
+    pub(crate) fn data_roots(&self) -> Result<Vec<Utf8PathBuf>> {
+        all_data_roots(&self.vault)
     }
 }
 
