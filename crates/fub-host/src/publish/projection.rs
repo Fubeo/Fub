@@ -1,9 +1,9 @@
 //! Static projection from the document AST. Never runs a dynamic block or
 //! follows a link to an unapproved vault document.
 use fub_abi::html::{attr, escape};
-use fub_abi::model::{custom_kind, Block, DocId, DocumentModel, Inline, LinkTarget};
+use fub_abi::model::{custom_kind, Block, DocId, DocumentModel, Inline, LinkTarget, ListItem};
 use fub_abi::rules::loads::text_payload;
-use fub_abi::rules::path::resolution_key;
+use fub_abi::rules::path::{percent_decode, resolution_key, resolve_against, split_fragment};
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::ReadApi;
 use fub_abi::PluginError;
@@ -20,6 +20,10 @@ pub enum Refused {
     /// Un `%%` è rimasto nel testo: forse un commento che non si chiude, e
     /// ciò che segue l'autore potrebbe averlo scritto per sé.
     OpenComment,
+    /// Un link a qualcosa che nel sito non c'è, com'è scritto nella nota.
+    Link(String),
+    /// Un'immagine che `publish_assets` non nomina, com'è scritta nella nota.
+    Image(String),
     /// Un costrutto senza resa statica. Quasi sempre una frase fissa; il kind
     /// di un `Custom` sconosciuto invece si legge nel modello.
     Construct(Cow<'static, str>),
@@ -41,6 +45,8 @@ impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Refused::OpenComment => f.write_str("a `%%` is left in the text"),
+            Refused::Link(target) => write!(f, "the link to `{target}` leads to no page"),
+            Refused::Image(target) => write!(f, "the image `{target}` is not approved"),
             Refused::Construct(reason) => f.write_str(reason),
         }
     }
@@ -64,13 +70,23 @@ impl fmt::Display for Refusal {
 
 impl From<Refusal> for PluginError {
     fn from(refusal: Refusal) -> Self {
-        PluginError::BadArgs(match refusal.reason {
-            Refused::OpenComment => Text::message(
-                "host.publish.open_comment",
-                vec![Arg::text("doc", refusal.doc)],
+        let doc = Arg::text("doc", refusal.doc);
+        let (key, args) = match refusal.reason {
+            Refused::OpenComment => ("host.publish.open_comment", vec![doc]),
+            Refused::Link(target) => (
+                "host.publish.link_outside",
+                vec![doc, Arg::text("target", target)],
             ),
-            Refused::Construct(_) => refusal.to_string().into(),
-        })
+            Refused::Image(target) => (
+                "host.publish.image_outside",
+                vec![doc, Arg::text("target", target)],
+            ),
+            Refused::Construct(what) => (
+                "host.publish.construct",
+                vec![doc, Arg::text("what", what.into_owned())],
+            ),
+        };
+        PluginError::BadArgs(Text::message(key, args))
     }
 }
 
@@ -114,22 +130,27 @@ impl<'a> Projection<'a> {
     /// L'indirizzo pubblicato di un titolo di `doc`: `written` è la sua ancora
     /// o il suo testo. Ciò che non porta a un titolo può dire le parole di un
     /// commento: il link porta alla pagina.
-    fn anchor(self, doc: &str, written: &str) -> Option<&'a str> {
+    fn anchor(self, doc: &str, written: &str) -> &'a str {
         if written.is_empty() {
-            return Some("");
+            return "";
         }
-        let safe = |text: &str| {
-            text.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        };
-        match self
-            .anchors
+        self.anchors
             .get(doc)
             .and_then(|public| public.find(written))
-        {
-            Some(address) => safe(address).then_some(address),
-            None => safe(written).then_some(""),
-        }
+            .filter(|address| {
+                address
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+            })
+            .unwrap_or("")
+    }
+
+    /// L'indirizzo di una pagina del sito, sul titolo `fragment` se c'è.
+    fn address(self, doc: &DocId, fragment: &str) -> Option<String> {
+        let route = self.pages.get(doc.as_str())?;
+        let fragment = self.anchor(doc.as_str(), fragment);
+        let hash = if fragment.is_empty() { "" } else { "#" };
+        Some(format!("/s/{}/{route}{hash}{fragment}", self.site))
     }
 }
 
@@ -257,9 +278,29 @@ fn label(attrs: &serde_json::Value) -> Option<&str> {
     attrs.get("label").and_then(|value| value.as_str())
 }
 
-/// The site route of a resolved vault document, if it is an approved page.
-fn route_of<'a>(p: Projection<'a>, doc: Option<&DocId>) -> Option<&'a String> {
-    p.pages.get(doc?.as_str())
+/// Una voce di elenco. La casella di un'attività apre il suo primo paragrafo,
+/// come testo: il servizio non accetta `<input>`.
+fn item_into(
+    item: &ListItem,
+    p: Projection<'_>,
+    out: &mut String,
+    depth: usize,
+) -> Result<(), Refused> {
+    let Some(task) = &item.task else {
+        return blocks(&item.blocks, p, out, depth);
+    };
+    out.push_str("<p>");
+    out.push(if task.checked() { '☑' } else { '☐' });
+    let rest = match item.blocks.split_first() {
+        Some((Block::Paragraph { inlines, .. }, rest)) => {
+            out.push(' ');
+            inlines_into(inlines, p, out, depth)?;
+            rest
+        }
+        _ => item.blocks.as_slice(),
+    };
+    out.push_str("</p>\n");
+    blocks(rest, p, out, depth)
 }
 
 fn blocks(
@@ -313,7 +354,7 @@ fn blocks(
                 }
                 for item in items {
                     out.push_str("<li>");
-                    blocks(&item.blocks, p, out, depth + 1)?;
+                    item_into(item, p, out, depth + 1)?;
                     out.push_str("</li>");
                 }
                 out.push_str(if *ordered { "</ol>\n" } else { "</ul>\n" });
@@ -523,28 +564,25 @@ fn inlines_into(
             } => {
                 let destination = match target {
                     LinkTarget::Url(url) if !*embed && safe_external(url) => url.clone(),
-                    LinkTarget::Path(path) => {
-                        let (path, fragment) = path.split_once('#').unwrap_or((path, ""));
-                        let target = p.links.paths.get(path);
-                        let doc = target.map_or("", |doc| doc.as_str());
-                        let fragment = p.anchor(doc, fragment).ok_or("unsafe link anchor")?;
-                        let id = source_path(p.source, path).ok_or("unsafe link path")?;
-                        if *embed {
-                            if !is_image(&id) || !p.assets.contains(&id) {
-                                return Err("image requires approved asset projection".into());
-                            }
-                            format!("/s/{}/{}", p.site, id)
+                    LinkTarget::Path(written) if *embed => {
+                        let asset = resolve_against(&DocId(p.source.to_string()), written)
+                            .filter(|id| is_image(id) && p.assets.contains(id))
+                            .ok_or_else(|| Refused::Image(written.clone()))?;
+                        format!("/s/{}/{asset}", p.site)
+                    }
+                    LinkTarget::Path(written) => {
+                        let (path, fragment) = split_fragment(written);
+                        let fragment = percent_decode(fragment.trim_start_matches('#'));
+                        // `[x](#titolo)` porta a questa stessa nota.
+                        let own = DocId(p.source.to_string());
+                        let target = if path.is_empty() {
+                            Some(&own)
                         } else {
-                            let route =
-                                route_of(p, target).ok_or("link target is not published")?;
-                            format!(
-                                "/s/{}/{}{}{}",
-                                p.site,
-                                route,
-                                if fragment.is_empty() { "" } else { "#" },
-                                fragment
-                            )
-                        }
+                            p.links.paths.get(path)
+                        };
+                        target
+                            .and_then(|doc| p.address(doc, &fragment))
+                            .ok_or_else(|| Refused::Link(written.clone()))?
                     }
                     LinkTarget::Wiki {
                         page,
@@ -554,28 +592,14 @@ fn inlines_into(
                         if block.is_some() {
                             return Err("block link needs verified projection".into());
                         }
-                        let route = if target.names_host() {
-                            p.pages.get(p.source)
-                        } else {
-                            route_of(p, p.links.wiki.get(page))
-                        }
-                        .ok_or("wikilink target is not published")?;
+                        let own = DocId(p.source.to_string());
                         let doc = if target.names_host() {
-                            Some(p.source)
+                            Some(&own)
                         } else {
-                            p.links.wiki.get(page).map(DocId::as_str)
+                            p.links.wiki.get(page)
                         };
-                        let fragment = heading.as_deref().unwrap_or("");
-                        let fragment = p
-                            .anchor(doc.unwrap_or(""), fragment)
-                            .ok_or("unsupported heading link")?;
-                        format!(
-                            "/s/{}/{}{}{}",
-                            p.site,
-                            route,
-                            if fragment.is_empty() { "" } else { "#" },
-                            fragment
-                        )
+                        doc.and_then(|doc| p.address(doc, heading.as_deref().unwrap_or("")))
+                            .ok_or_else(|| Refused::Link(page.clone()))?
                     }
                     _ => return Err("remote embed or unsafe link has no static projection".into()),
                 };
@@ -683,31 +707,6 @@ fn safe_external(url: &str) -> bool {
     (url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:"))
         && !url.contains(['<', '>', '"', '\'', '\\'])
         && !url.chars().any(char::is_control)
-}
-
-pub fn source_path(source: &str, path: &str) -> Option<String> {
-    if path.is_empty()
-        || path.starts_with('/')
-        || path.starts_with("//")
-        || path.contains(['?', '#', '%', '\\', ':'])
-    {
-        return None;
-    }
-    let mut parts: Vec<&str> = source
-        .rsplit_once('/')
-        .map(|(parent, _)| parent.split('/').collect())
-        .unwrap_or_default();
-    for part in path.split('/') {
-        match part {
-            "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            "" => return None,
-            _ => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
 }
 
 /// JSON Canvas has a deterministic, inert subset: text/group cards and

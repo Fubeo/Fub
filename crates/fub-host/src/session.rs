@@ -665,6 +665,12 @@ impl Host {
         self.with_session(vault, |s| s.cancel_job(id))
     }
 
+    /// Se l'esito del job `id` deve ancora arrivare.
+    #[cfg(feature = "craft")]
+    pub(crate) fn job_open(&self, vault: Option<&str>, id: JobId) -> Result<bool, PluginError> {
+        self.with_session(vault, |s| s.job_open(id))
+    }
+
     /// **Aspetta che l'indicizzazione di un vault abbia finito** (§15.7).
     ///
     /// Torna subito se ha già finito, e torna anche se è stata **interrotta**:

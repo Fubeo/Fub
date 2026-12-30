@@ -332,6 +332,40 @@ fn homonymous_attachments_without_extension_follow_the_naming_rule() {
     assert_eq!(resolve_bare(&entries, "dati", None), None);
 }
 
+/// Un path parziale trova l'allegato come trova una nota: è la coda del path a
+/// confine di cartella, il path intero precede e fra omonimi vince il più
+/// vicino alla radice.
+#[test]
+fn a_partial_path_reaches_the_attachment_at_a_folder_boundary() {
+    let entries: BTreeMap<DocId, VaultEntry> = [
+        "lavoro/atti/Bando.pdf",
+        "lavoro/vecchi/atti/Bando.pdf",
+        "lavoro/contratti/Bando.pdf",
+        "atti/Verbale.pdf",
+        "lavoro/atti/Verbale.pdf",
+    ]
+    .into_iter()
+    .map(|path| (DocId::new(path), asset(path)))
+    .collect();
+    for (page, right) in [
+        ("atti/Bando.pdf", Some("lavoro/atti/Bando.pdf")),
+        ("Atti/bando", Some("lavoro/atti/Bando.pdf")),
+        ("vecchi/atti/Bando", Some("lavoro/vecchi/atti/Bando.pdf")),
+        ("atti/Verbale.pdf", Some("atti/Verbale.pdf")),
+        ("atti/Verbale", Some("atti/Verbale.pdf")),
+        ("tratti/Bando.pdf", None),
+        ("tratti/Bando", None),
+        ("atti/Bando.png", None),
+        ("altro/Bando.pdf", None),
+    ] {
+        assert_eq!(
+            resolve_bare(&entries, page, None),
+            right.map(DocId::new),
+            "{page}"
+        );
+    }
+}
+
 /// Un allegato tolto o rinominato non lascia la sua chiave senza estensione.
 #[test]
 fn a_removed_attachment_leaves_no_name_without_extension() {

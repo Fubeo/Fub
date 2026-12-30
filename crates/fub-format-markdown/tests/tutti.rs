@@ -18,6 +18,7 @@ mod parsed_model_e2e;
 mod serialize_does_not_delete;
 mod spans_and_terminators;
 mod superscript_and_strikethrough;
+mod tab_nei_contenitori;
 mod task_reminder_text;
 mod the_pass_returns_to_bytes;
 mod vault_e2e;

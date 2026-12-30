@@ -97,7 +97,7 @@ fn a_construct_without_projection_names_itself_and_its_note() {
         panic!("{error:?}");
     };
     let message = message.to_string();
-    assert!(message.contains("`note/pagina.md`"), "{message}");
+    assert!(message.contains("doc=note/pagina.md"), "{message}");
     assert!(message.contains("`html` block"), "{message}");
 }
 

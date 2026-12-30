@@ -84,7 +84,15 @@ pub fn catalog() -> Vec<StringCatalog> {
         )
         .with(
             "manifest.summary",
-            "Prova v{version} · {pages} pagine · {assets} file · {private} private escluse",
+            "Prova · {pages} pagine · {assets} file · {private} private escluse",
+        )
+        .with(
+            "manifest.empty",
+            "Nessuna nota è segnata da pubblicare: usa «Pubblica questa nota».",
+        )
+        .with(
+            "manifest.empty_live",
+            "Nessuna nota è segnata da pubblicare. Per togliere il sito dalla rete usa «Ritira il sito».",
         )
         .with("manifest.added", "+ {path} (nuova)")
         .with("manifest.modified", "~ {path} (cambiata)")
@@ -157,7 +165,15 @@ pub fn catalog() -> Vec<StringCatalog> {
         )
         .with(
             "manifest.summary",
-            "Dry run v{version} · {pages} pages · {assets} files · {private} private excluded",
+            "Dry run · {pages} pages · {assets} files · {private} private excluded",
+        )
+        .with(
+            "manifest.empty",
+            "No note is marked to publish: use “Publish this note”.",
+        )
+        .with(
+            "manifest.empty_live",
+            "No note is marked to publish. To take the site offline use “Unpublish”.",
         )
         .with("manifest.added", "+ {path} (new)")
         .with("manifest.modified", "~ {path} (changed)")
@@ -591,7 +607,6 @@ fn preview_tree(host: &dyn ReadApi, site_id: &str) -> UiNode {
             children.push(UiNode::text(Text::message(
                 "manifest.summary",
                 vec![
-                    Arg::text("version", manifest.version.to_string()),
                     Arg::int("pages", manifest.pages.len() as i64),
                     Arg::int("assets", manifest.assets.len() as i64),
                     Arg::int("private", preview.plan.excluded_private.len() as i64),
@@ -614,6 +629,14 @@ fn preview_tree(host: &dyn ReadApi, site_id: &str) -> UiNode {
             }
             for path in &preview.plan.excluded_private {
                 children.push(line("manifest.private", path));
+            }
+            if manifest.pages.is_empty() {
+                let live = PublishViews::site(host, site_id).live_version.is_some();
+                children.push(UiNode::text(Text::key(if live {
+                    "manifest.empty_live"
+                } else {
+                    "manifest.empty"
+                })));
             }
             for warning in &preview.plan.warnings {
                 children.push(UiNode::text(Text::message(
