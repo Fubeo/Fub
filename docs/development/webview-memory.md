@@ -53,8 +53,8 @@ Per ogni gruppo c'è anche la pendenza della sola memoria anonima
 (`R1.giri.app.shmem.pendenza.MiB`: i buffer che WebKitGTK passa fra i
 processi), dalle righe `Pss_Anon` e `Pss_Shmem` di `smaps_rollup`; il referto
 le tiene anche per ogni processo. Dicono dove cresce un gruppo: sul runner
-(WebKitGTK 2.52) il processo dell'app sale di circa 6 MiB per giro, sul PC
-Debian (2.54, lo stesso Xvfb) resta piatto.
+(WebKitGTK 2.52) il processo dell'app saliva di circa 6 MiB per giro prima del
+limite alle [arene](#le-arene-del-processo-dellapp).
 Dopo ogni giro il banco conta anche gli elementi della pagina e le animazioni
 vive (`pageCount` in `memory.mjs`): `R1.giri.elementi.primo`,
 `R1.giri.elementi.ultimo` e `R1.giri.elementi.pendenza`, in elementi per
@@ -140,3 +140,27 @@ all'assestamento e può passare: la cerca il giro lungo della notte.
 La tolleranza, fissata in K0, sta in `budgets.json`: come obiettivo (il
 cancello di K3) residuo entro 50 MiB e pendenza entro 1 MiB per giro, sul
 runner una volta e mezza il peggiore visto.
+
+## Le arene del processo dell'app
+
+Con la glibc ogni thread può avere la sua arena, fino a otto per core, e
+un'arena tiene per sé le pagine liberate. Nell'app i documenti si aprono su
+thread diversi: a schede chiuse la memoria in uso resta la stessa, circa
+110 MiB, ma quella libera e trattenuta cresce a ogni giro. All'avvio, prima di
+ogni thread, `crates/fub-app/src/allocatore.rs` limita le arene del processo
+dell'app a due: ciò che libera un documento serve a quello dopo. I processi di
+WebKitGTK non cambiano. Chi avvia Fub con `MALLOC_ARENA_MAX` o con
+`glibc.malloc.arena_max` in `GLIBC_TUNABLES` sceglie da sé, e Fub non tocca
+niente. Il log dice `malloc arenas` all'avvio.
+
+Tre corse insieme di 20 giri sul server a 16 thread, il 30 dicembre 2026, con
+lo stesso eseguibile (processo dell'app):
+
+| Arene | Memoria anonima alla fine | Pendenza per giro | Un giro, mediana |
+|---|---:|---:|---:|
+| tante (`MALLOC_ARENA_MAX=160`; di serie qui 128) | 232-250 MiB | 1,5 MiB | 27,6 s |
+| due, da `allocatore.rs` | 166-171 MiB | 0,1 MiB | 26,6 s |
+| due, da `MALLOC_ARENA_MAX=2` | 156-174 MiB | -0,3 MiB | 26,8 s |
+
+Le arene passano da 137 a 3. `malloc_trim` da solo non basta: rende le pagine
+libere, non riunisce le arene, e quelle a pezzi restano.
