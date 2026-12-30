@@ -14,7 +14,7 @@ import { liveStrings } from "../strings";
 import type { Block } from "./model";
 import { type BlockRun, runParts } from "./move";
 import { spanOf } from "./selection";
-import { fileText } from "../../../line-breaks";
+import { sourceText } from "../../../line-breaks";
 
 /// Che cosa resta dove stava il blocco.
 export type MoveLeave = "link" | "none" | "embed";
@@ -53,13 +53,13 @@ export interface MoveBlockPort {
   move(request: MoveRequest): Promise<string | null>;
 }
 
-/// Il blocco in byte UTF-8 del file com'è sul disco: `state.sliceDoc()` rende
-/// gli a capo del file (`EditorState.lineSeparator`), quindi anche i `\r`.
+/// Il blocco in byte UTF-8 del file com'è sul disco: `sourceText` rende gli
+/// a capo del file, quindi anche i `\r`.
 export function blockBytes(state: EditorState, blocks: readonly Block[], run: BlockRun): { at: [number, number]; text: string } {
   const { from, to } = spanOf(blocks, run);
   const encoder = new TextEncoder();
-  const start = encoder.encode(fileText(state, 0, from)).length;
-  const text = fileText(state, from, to);
+  const start = encoder.encode(sourceText(state, 0, from)).length;
+  const text = sourceText(state, from, to);
   return { at: [start, start + encoder.encode(text).length], text };
 }
 
