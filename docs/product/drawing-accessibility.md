@@ -142,7 +142,9 @@ decorative. Come il formato le scrive, e come si misurano i problemi, sta in
 
 ## Da tastiera
 
-Ogni strumento funziona senza puntatore. Sul foglio le frecce muovono un
+Nel Disegno completo col motore del disegno i tasti sul foglio sono altri, e
+li dice il capoverso «Col motore», qui sotto. Nel Semplice, e nel Completo senza il
+motore, ogni strumento funziona senza puntatore. Sul foglio le frecce muovono un
 cursore, 10 pixel per volta, 50 con `Maiusc` e 1 con `Ctrl` o `⌘`; `Spazio`
 preme e, di nuovo, rilascia, e `Invio` rilascia anche lui. In mezzo il cursore
 traccia: un rettangolo, un tratto a penna, la gomma su ciò che attraversa, un
@@ -161,6 +163,15 @@ titolo, descrizione e pagina. `?` elenca i tasti, e `Ctrl+/` cerca fra i
 comandi ([come](drawing-view.md#cercare-un-comando)). Ridimensionare scrive un
 `transform`: anche lo spessore del contorno segue la scala, e il riquadro che
 si chiede è quello che l'oggetto occupa.
+
+Col motore le frecce spostano la selezione e non muovono un cursore, quindi
+gli strumenti che disegnano vogliono il puntatore. `Tab` nasconde e rimostra
+barra, colonna e pannelli, e `Maiusc+Tab` i soli pannelli: per uscire dal
+foglio si preme `Fine` e poi `Tab`. `Home`, `Spazio`, `PagSu` e `PagGiù`, `F2`,
+`?`, le cifre e le parentesi quadre e graffe non fanno ciò che dice questa
+pagina: gli oggetti si percorrono nell'albero degli oggetti, le misure e la
+rotazione stanno nelle proprietà. I comandi si cercano con `Ctrl+Maiusc+/`, e i
+tasti che valgono sono in [Disegni, tasti del motore](drawing-keys.md).
 
 «Oggetti», nella barra, apre accanto al foglio l'albero degli oggetti: i
 livelli e i loro oggetti, con la stessa selezione del foglio. Le frecce
