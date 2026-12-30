@@ -188,6 +188,8 @@ const NOMI_PEZZO: Readonly<Record<string, DrawKey>> = {
   tracciato: "draw.completo.sotto.tracciato",
   disponi: "draw.completo.sotto.disponi",
   fusione: "draw.completo.sotto.fusione",
+  "pittura-dinamica": "draw.completo.sotto.pittura-dinamica",
+  "sul-tracciato": "draw.completo.sotto.sul-tracciato",
   inviluppo: "draw.completo.sotto.inviluppo",
   blocca: "draw.completo.sotto.blocca",
   nascondi: "draw.completo.sotto.nascondi",
@@ -429,6 +431,7 @@ export function menuComando(indice: Indice, stato: StatoComandi, esegui: EseguiV
   const gruppi = new Map<string, Array<{ id: string; riga: MenuItem | string }>>();
   const sotti = new Map<string, Array<{ id: string; riga: MenuItem }>>();
   for (const voce of indice.voci) {
+    if (voce.valori === true) continue;
     const [scheda, gruppo, sotto, oltre] = voce.posto.split("/");
     if (scheda !== "menu" || gruppo === undefined || !(gruppo in NOMI_PEZZO) || oltre !== undefined) continue;
     if (sotto !== undefined && !(sotto in NOMI_PEZZO)) continue;
@@ -496,8 +499,9 @@ export function menuNonCaricato(riprova: () => void): MenuItem[] {
 /// Tutte le voci dell'indice per la ricerca Ctrl+/, col posto, il tasto e il
 /// perché di quelle spente. Chi le filtra sceglie con `rankCommands`.
 export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiVoce, regola: RegolaTasti | null = null): VoceRicerca[] {
-  // Le letture interne (posto `interno`) le usano l'ispettore e i test: non sono voci per chi cerca.
-  return indice.voci.filter((voce) => voce.posto !== "interno").map((voce) => {
+  // Le letture interne (posto `interno`) le usano l'ispettore e i test, e le voci coi loro `valori`
+  // il loro strumento o pannello: non sono voci per chi cerca.
+  return indice.voci.filter((voce) => voce.posto !== "interno" && voce.valori !== true).map((voce) => {
     const { disabled, perche } = statoVoce(voce, stato);
     const hint = tastoMostrato(regola, voce.id);
     return {
@@ -524,7 +528,7 @@ export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiV
 export function vociTuttoPer(indice: Indice, stato: StatoComandi, vuoto: StatoComandi, esegui: EseguiVoce, regola: RegolaTasti | null = null): VoceTuttoPer[] {
   if (vuoto.per === null) return [];
   const vuole = (voce: VoceIndice): boolean => {
-    if (voce.posto === "interno" || !("comando" in voce.chiamata)) return false;
+    if (voce.posto === "interno" || voce.valori === true || !("comando" in voce.chiamata)) return false;
     const info = vuoto.per?.get(voce.chiamata.comando);
     return info !== undefined && !info.enabled && info.disabled_reason === "no_selection";
   };

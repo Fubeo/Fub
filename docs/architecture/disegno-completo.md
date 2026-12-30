@@ -139,8 +139,8 @@ motore i comandi sul testo scelto; il formato è quello di
   larghezza arrotondata come il file la scrive, così chi riapre ritrova gli
   stessi a capo.
 - `type.createOutlines` trasforma il testo in tracciati; senza i caratteri
-  si rifiuta (`unsupported`). `edit.findReplace` ha una finestra scritta da
-  Fub (`FINESTRE_SCRITTE`, senza `ids`).
+  si rifiuta (`unsupported`). `edit.findReplace` ed `edit.findNext` hanno
+  una finestra scritta da Fub (`FINESTRE_SCRITTE`, senza `ids`).
 - **Gli strumenti** (`famiglie/testo.rs`) prendono l'oggetto dal valore:
   `text.create` (punto o area), `text.createInPath` (dentro o lungo un
   tracciato, `onPath`), `text.reshapeArea`, `text.reshapePath`,
@@ -215,33 +215,33 @@ In `fub-disegno` ci sono due mappe che non si toccano:
 ## L'indice e i pezzi pigri
 
 **L'indice dei comandi** è
-`apps/client/src/editors/spatial/completo/indice.generated.json`: una voce
-per ogni riga fatta della mappa e per ogni riga `fub` con un posto vero.
-Lo scrive il Rust (`crates/fub-disegno/src/catalogo.rs`, attraverso
-`fub_motori::importa`), e `cargo test -p fub-disegno --test ts_indice` cade
-se è stantio; `UPDATE_MIRROR=1` lo rigenera, con gli schemi delle finestre
-in `completo/famiglie/<id>/schema.generated.json` (campi, `predefinito`,
-`minimo`, `massimo`). Quando lo schema del motore descrive i parametri a
-parole, i campi li scrive Fub dal codice del comando (`FINESTRE_SCRITTE`
-in `catalogo.rs`: Sposta tracciato, Semplifica, Smussa, Espandi, Dividi in
-trattini); la frase, il verbo di OK, le parole delle scelte e le unità sono
+`apps/client/src/editors/spatial/completo/indice.generated.json`: una voce per
+ogni riga fatta della mappa e per ogni riga `fub` con un posto vero. Lo scrive
+il Rust (`crates/fub-disegno/src/catalogo.rs`, attraverso
+`fub_motori::importa`), e `cargo test -p fub-disegno --test ts_indice` cade se
+è stantio; `UPDATE_MIRROR=1` lo rigenera, con gli schemi delle finestre in
+`completo/famiglie/<id>/schema.generated.json` (campi, `predefinito`, `minimo`,
+`massimo`). Quando lo schema del motore descrive i parametri a parole, i campi
+li scrive Fub dal codice del comando (`FINESTRE_SCRITTE` in
+`catalogo/finestre.rs`: Sposta tracciato, Semplifica, Smussa, Espandi, Dividi
+in trattini); la frase, il verbo di OK, le parole delle scelte e le unità sono
 nei testi della famiglia (`descrizione:<id>`, `azione:<id>`,
 `campo:<id>:<nome>` o `campo:<nome>`, `scelta:<campo>:<valore>`,
-`unita:<campo>`). Una voce ha la fonte,
-l'id, la chiamata (un comando, un effetto con `disegno.effect.apply`, uno
-strumento o un'azione del client), le etichette italiana e inglese, il
-posto (`scheda/gruppo`), la famiglia, il tasto, l'effetto (`cambia`,
-`legge`, `mostra`) e se apre una finestra. Per un effetto i valori della
-finestra vanno nei `params` della chiamata (`conValori` in
-`completo/esegui.ts`), e il ponte (`famiglie::esegui`) serve
-`effect.apply` solo per un effetto la cui riga è servita come un comando: da
-fare con il filtro dell'IPC dà `host.drawing.not_done`, di Fub, escluso o
-assente è rifiutato. Le etichette passano per
-`crates/fub-disegno/glossario.tsv`, le parole del motore tradotte in quelle
-del disegno di Fub; un'etichetta senza traduzione resta inglese e il test
-la elenca. Il client legge l'indice con `completo/indice.ts`: un solo
-`import()` per tutte le chiamate (ripetuto se non arriva), e le voci per
-posto, per famiglia e per testo cercato.
+`unita:<campo>`). Una voce ha la fonte, l'id, la chiamata (un comando, un
+effetto con `disegno.effect.apply`, uno strumento o un'azione del client), le
+etichette italiana e inglese, il posto (`scheda/gruppo`), la famiglia, il
+tasto, l'effetto (`cambia`, `legge`, `mostra`) e se apre una finestra. `valori`
+segna un comando che senza i valori del suo strumento si rifiuta: menu e
+ricerca non lo mostrano (nota `vuole i suoi valori` nella mappa). Per un
+effetto i valori della finestra vanno nei `params` della chiamata (`conValori`
+in `completo/esegui.ts`), e il ponte (`famiglie::esegui`) serve `effect.apply`
+solo per un effetto la cui riga è servita come un comando: da fare con il
+filtro dell'IPC dà `host.drawing.not_done`, di Fub, escluso o assente è
+rifiutato. Le etichette passano per `crates/fub-disegno/glossario.tsv`, le
+parole del motore tradotte in quelle del disegno di Fub; un'etichetta senza
+traduzione resta inglese e il test la elenca. Il client legge l'indice con
+`completo/indice.ts`: un solo `import()` per tutte le chiamate (ripetuto se non
+arriva), e le voci per posto, per famiglia e per testo cercato.
 
 **I pezzi pigri del client** stanno in `apps/client/src/editors/spatial/completo/`:
 

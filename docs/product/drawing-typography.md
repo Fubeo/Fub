@@ -140,8 +140,9 @@ Col Completo il testo si fa e si cambia anche così:
   trasforma le lettere in tracciati pieni, che non si scrivono più (serve il
   carattere sul computer).
 - **Modifica › Trova e sostituisci…** cerca in tutti i testi del disegno
-  (maiuscole uguali, parole intere a scelta); **Trova successivo** sceglie il
-  testo che segue quello scelto. Una parola a cavallo di due stili non si
+  (maiuscole uguali, parole intere a scelta); **Trova successivo…** chiede le
+  parole e sceglie il primo testo che le contiene dopo quello scelto, anche in
+  sola lettura; se non ce n'è un altro la finestra lo dice. Una parola a cavallo di due stili non si
   trova.
 
 Un testo in area cambiato dal Completo è riscritto intero, con gli a capo

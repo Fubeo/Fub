@@ -126,6 +126,9 @@ fn voce(voce: &Voce) -> Value {
     out.insert("tasto".into(), json!(voce.tasto));
     out.insert("effetto".into(), json!(voce.comando.effetto.nome()));
     out.insert("finestra".into(), json!(voce.finestra));
+    if voce.valori {
+        out.insert("valori".into(), json!(true));
+    }
     if let Some(sotto) = &voce.sotto {
         out.insert("sotto".into(), json!(sotto));
     }
