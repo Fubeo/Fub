@@ -1259,7 +1259,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-kernel/src/snapshot.rs::validate_portable_component",
+            "crates/fub-kernel/src/snapshot.rs::validate_windows_component",
             (
                 Family::AsciiCase,
                 "canonizza soltanto il prefisso ASCII del componente per confrontarlo \

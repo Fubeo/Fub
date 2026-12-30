@@ -98,8 +98,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Dati dei componenti: una nota creata in questa sessione, con Fub chiuso di colpo prima che scriva l'anagrafe e poi rinominata da fuori, perde i dati: non ha mai avuto una riga (`crates/fub-kernel/src/workspace/index_batch.rs`)
 - lieve · Dati dei componenti: la riga di una rinomina fatta in Fub non aspetta il disco: se manca la corrente subito dopo una fila di rinomine, i dati della prima nota finiscono in uno spazio `~displaced` invece che accanto a lei (`crates/fub-kernel/src/storage/rooted.rs`, `append`); gli avvisi sui dati che non hanno seguito si leggono solo all'apertura e finiscono nel log (`crates/fub-host/src/mount.rs` 655)
 - medio · Bozze: una nota col percorso codificato oltre 255 byte non ha la bozza di riserva (`drafts.rs` 295)
-- medio · Ripristino di un'istantanea: cartelle vuote e date di modifica si perdono per sempre, anche nella copia di sicurezza (`snapshot/apply.rs`, `snapshot/recovery.rs`)
-- medio · Istantanea: un nome come «Perché?.md» la fa fallire per tutto il vault, e con lei il ripristino (`snapshot.rs` 531; può essere voluto)
 - medio · Rinomina interrotta con un file cambiato nel frattempo: lo stesso avviso a ogni apertura, non si scarta, e i link dopo il primo in conflitto restano col nome vecchio (`fub-host/src/jobs.rs` 527-622)
 - medio · Una nota col nome fra circa 240 e 255 byte si apre ma non si salva, sposta o cestina (`storage/fs_storage.rs` 87, `temp_name`)
 - medio · Con un `.gitignore` non UTF-8 il vault non si apre (`vault.rs` 53-80)
