@@ -18,6 +18,7 @@ import { openLifetime, type Lifetime, type Teardown } from "../../../ui/lifetime
 import { t } from "../strings";
 import { registraSezione, type ContestoSezione, type Sezione, type Sezioni } from "./sezioni";
 import { problemaDelTema, type EsitoTema, type EsitoTemi, type PortaTemi, type Tema } from "./temi-porta";
+import { fuocoDi } from "../tools/kept-focus";
 
 /// Un colore `#rrggbb` (in minuscolo) o `null`: quello che il pannello dà al tema.
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -106,8 +107,17 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
       const corpo = ctx.corpo;
       let giro = openLifetime();
       ctx.vita.add(() => giro.close());
+      /// Il fuoco di chi ha premuto Salva o Togli, che si spengono mentre lavorano.
+      let premuto: (() => void) | null = null;
+      /// Rifà il corpo; chi ha premuto un pulsante dalla tastiera ci resta sopra.
       const costruisci = (): void => {
         if (ctx.vita.closed) return;
+        const tieni = premuto ?? fuocoDi(corpo);
+        premuto = null;
+        componi();
+        tieni();
+      };
+      const componi = (): void => {
         giro.close();
         giro = openLifetime();
         corpo.replaceChildren();
@@ -168,6 +178,7 @@ export function sezioneTemi(porta: PortaTemi, vita: Lifetime): Sezione {
         // Senza colori scelti Salva è spento, e la frase dice perché (sempre, non solo dopo un clic).
         if (colori.length === 0) corpo.append(testo(t("draw.temi.nessuna.scelta")));
         const lavora = (): void => {
+          premuto = fuocoDi(corpo);
           salva.disabled = true;
           togli.disabled = true;
         };

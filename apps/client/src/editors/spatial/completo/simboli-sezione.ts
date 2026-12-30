@@ -17,6 +17,7 @@ import { formText } from "../../../kit/form";
 import type { Lifetime, Teardown } from "../../../ui/lifetime";
 import { t, type DrawKey } from "../strings";
 import { registraSezione, type ContestoSezione, type Sezione, type Sezioni } from "./sezioni";
+import { fuocoDi } from "../tools/kept-focus";
 
 /// Un simbolo del documento, come lo dà `symbol.list`.
 export interface Simbolo {
@@ -207,7 +208,13 @@ export function sezioneSimboli(azioni: AzioniSimboli, corrente: SimboloCorrente)
         });
       };
 
+      /// Rifà il corpo; chi ha premuto un pulsante dalla tastiera ci resta sopra.
       const costruisci = (): void => {
+        const tieni = fuocoDi(corpo);
+        componi();
+        tieni();
+      };
+      const componi = (): void => {
         daRifare = false;
         corpo.replaceChildren();
         corpo.setAttribute("aria-label", t("draw.simboli.titolo"));

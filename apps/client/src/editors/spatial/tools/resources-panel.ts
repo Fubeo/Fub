@@ -25,6 +25,7 @@ import type { CampioneDocumento, CampioniDocumento, ContestoSezione, ColoriSelez
 import type { MotoreDelDisegno } from "../motore/gesti";
 import { elementChildren, type ContainerNode, type DocumentModel } from "../scene/model";
 import { t } from "../strings";
+import { fuocoDi } from "./kept-focus";
 import { resourcesOf } from "./resources";
 
 /// Il pannello Risorse, come lo monta l'editor nella sua scheda.
@@ -205,36 +206,6 @@ function sezioneCampioni(modello: () => DocumentModel | null): Sezione {
   };
 }
 
-/// Le parti di `dentro` che prendono il fuoco, nell'ordine in cui stanno.
-const conFuoco = (dentro: Element): HTMLElement[] => [...dentro.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex]")];
-
-/// Il fuoco che sta dentro `host`, da rimettere dopo un giro: chi usa la tastiera resta dov'era anche
-/// se la sezione si rifà. Torna sullo stesso elemento, o su quello rifatto allo stesso posto con lo
-/// stesso nome; se non c'è più, sul titolo della sua sezione.
-function fuocoDi(host: HTMLElement): () => void {
-  const prima = document.activeElement;
-  if (!(prima instanceof HTMLElement) || prima === host || !host.contains(prima)) return () => undefined;
-  const sezione = prima.closest<HTMLElement>("[data-section]");
-  const nome = (uno: HTMLElement): string => `${uno.tagName} ${uno.getAttribute("aria-label") ?? uno.textContent ?? ""}`;
-  const posto = sezione === null ? -1 : conFuoco(sezione).indexOf(prima);
-  const suo = nome(prima);
-  const caret = prima instanceof HTMLInputElement ? prima.selectionStart : null;
-  return () => {
-    if (document.activeElement === prima) return;
-    // Un altro ha preso il fuoco durante il giro (una finestra che si apre): è suo.
-    if (document.activeElement !== null && document.activeElement !== document.body) return;
-    if (sezione === null || !sezione.isConnected) return;
-    const rifatto = conFuoco(sezione)[posto];
-    const dove = prima.isConnected ? prima : rifatto !== undefined && nome(rifatto) === suo ? rifatto : null;
-    dove?.focus({ preventScroll: true });
-    if (dove !== null && document.activeElement === dove) {
-      if (dove !== prima && caret !== null && dove instanceof HTMLInputElement) dove.setSelectionRange(caret, caret);
-      return;
-    }
-    sezione.querySelector<HTMLElement>(".draw-properties-toggle")?.focus({ preventScroll: true });
-  };
-}
-
 /// Monta una lista di sezioni dentro `host`, che la lista riempie da sola: le
 /// sezioni che la selezione vuole, nell'ordine di `elenco`.
 export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: OpzioniSezioniList): SezioniList {
@@ -295,6 +266,9 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
     return m;
   }
 
+  /// Il titolo dove un giro ha lasciato il fuoco perché il corpo non era ancora arrivato.
+  let sulTitolo: { readonly titolo: HTMLElement; readonly tieni: () => void } | null = null;
+
   /// Chiude il giro in corso: il disposer della sezione e la sua vita.
   function chiudi(m: Montata): void {
     const fine = m.fine;
@@ -337,7 +311,9 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       rileggi: () => opzioni.rileggi?.(),
       vita: giro,
       mostra: (visibile) => {
-        if (!giro.closed) m.root.hidden = !visibile;
+        if (giro.closed) return;
+        m.root.hidden = !visibile;
+        if (visibile) torna(m);
       },
     };
     try {
@@ -386,10 +362,25 @@ export function createSezioniList(host: HTMLElement, life: Lifetime, opzioni: Op
       }
       return m;
     });
+    const prima = document.activeElement;
     const tieni = fuocoDi(host);
     // L'ordine nel contenitore è quello di `visibili`.
     host.replaceChildren(...nuove.map((m) => m.root));
     for (const m of nuove) disegna(m);
+    tieni();
+    const ora = document.activeElement;
+    const titolo = nuove.find((m) => m.toggle === ora)?.toggle;
+    if (titolo === undefined) sulTitolo = null;
+    else if (titolo !== prima) sulTitolo = { titolo, tieni };
+  }
+
+  /// Il corpo di `m` è arrivato dopo il giro: il fuoco che aspettava sul titolo torna al suo controllo.
+  function torna(m: Montata): void {
+    if (sulTitolo?.titolo !== m.toggle) return;
+    const { titolo, tieni } = sulTitolo;
+    sulTitolo = null;
+    if (document.activeElement !== titolo) return;
+    titolo.blur();
     tieni();
   }
 

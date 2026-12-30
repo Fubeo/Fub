@@ -390,4 +390,36 @@ describe("il ciclo di vita", () => {
     fotogramma();
     expect((document.activeElement as HTMLElement).classList.contains("draw-properties-toggle")).toBe(true);
   });
+
+  it("se il corpo arriva dopo, dal motore, il fuoco torna dal titolo al controllo di prima", () => {
+    const sezioni = creaSezioni();
+    let arriva = (): void => undefined;
+    sezioni.registra(sezione("aspetto", {
+      disegna: ({ corpo, mostra }) => {
+        arriva = () => {
+          corpo.replaceChildren(...["Su", "Giù"].map((nome) => Object.assign(document.createElement("button"), { textContent: nome })));
+          mostra?.(true);
+        };
+      },
+    }));
+    const panel = pannello();
+    panel.collega(sezioni, null);
+    fotogramma();
+    arriva();
+    const giu = (): HTMLButtonElement => [...panel.element.querySelectorAll("button")].find((uno) => uno.textContent === "Giù")!;
+    giu().focus();
+    // Due giri prima della risposta: la selezione e il disegno.
+    for (let i = 0; i < 2; i++) {
+      panel.aggiorna();
+      fotogramma();
+    }
+    expect((document.activeElement as HTMLElement).classList.contains("draw-properties-toggle")).toBe(true);
+    arriva();
+    expect(document.activeElement).toBe(giu());
+    // Chi sul titolo ci va da sé ci resta.
+    const titolo = panel.element.querySelector<HTMLElement>(".draw-properties-toggle")!;
+    titolo.focus();
+    arriva();
+    expect(document.activeElement).toBe(titolo);
+  });
 });
