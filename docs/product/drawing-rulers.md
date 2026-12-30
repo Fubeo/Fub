@@ -23,10 +23,12 @@ Il **Completo** col motore le riporta come in VectorCraft
 - una guida nuova si tira dal righello in alto (orizzontale) o a sinistra
   (verticale), con qualunque strumento; con Alt cambia asse, con Maiusc si
   aggancia alle tacche del righello; con lo strumento Tavola è della tavola
-  sotto il puntatore; lasciata sopra un righello non nasce;
+  sotto il puntatore; lasciata sopra un righello non nasce; Esc a metà
+  trascinamento la annulla;
 - con gli strumenti di selezione una guida si prende e si sposta (il
   cursore lo dice), con Alt se ne lascia una copia, e lasciata sopra un
-  righello si toglie;
+  righello si toglie; Esc a metà la riporta dov'era, come fa un cambio
+  delle guide che arriva da un altro riquadro;
 - un clic su una guida la sceglie (si colora come la selezione e toglie gli
   oggetti scelti), Maiusc+clic ne aggiunge un'altra o la toglie, un clic
   fuori dalle guide le lascia; trascinarne una sposta tutte le scelte, Canc
