@@ -278,6 +278,8 @@ function mountImageCard(
     const piece = cropped ? zonePiece(picture, zone) : null;
     piece?.measured(image.width ?? 0, image.height ?? 0);
     show("vector", piece?.element ?? picture);
+    // Il file è cambiato con la scheda viva: la copia di prima non serve più.
+    if (vectorUrl !== null) revoke(vectorUrl);
     vectorUrl = image.url;
     seeAspect(shownAspect(image.width ?? 0, image.height ?? 0, zone));
     // L'immagine ferma dell'SVG, per quando la scheda sarà ferma: se il motore
