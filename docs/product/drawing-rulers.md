@@ -88,7 +88,10 @@ Nell'unità del documento ci sono:
   quarto; 6, 12, 18, 36 o 72 punti, da 12; in pixel restano quelli di
   sempre;
 - le misure che si leggono accanto al puntatore e quelle che si dicono:
-  «Misure: 20 millimetri × 10,6 millimetri.», e le coordinate del cursore.
+  «Misure: 20 millimetri × 10,6 millimetri.», e le coordinate del cursore;
+- le stesse misure quando le scrive il motore del Completo (la Misura, le
+  forme, i raggi, le distanze dell'aggancio, le aree in unità al quadrato),
+  coi numeri nella lingua dell'interfaccia.
 
 Lo spessore del contorno, la dimensione del testo e gli angoli restano nelle
 loro unità.

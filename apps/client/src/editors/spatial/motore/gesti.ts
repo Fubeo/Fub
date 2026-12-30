@@ -351,7 +351,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// lo strumento cambiato.
   let misura: readonly DrawingOverlay[] | null = null;
   const mostraMisura = (): void => {
-    if (misura !== null && tieneLaMisura(ctx.motoreTool)) ctx.showShape(segniComeForma(misura, ctx.camera.scale), IDENTITY);
+    if (misura !== null && tieneLaMisura(ctx.motoreTool)) ctx.showShape(segniComeForma(misura, ctx.camera.scale, ctx.docUnit()), IDENTITY);
   };
   const ingressi: DrawingInput[] = [];
   let fotogrammaScrittura: number | null = null;
@@ -599,7 +599,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     if (!segniSopra) return;
     segniSopra = false;
     if (ctx.current === null) {
-      ctx.showShape(segniComeForma(aperto?.segni ?? [], ctx.camera.scale), IDENTITY);
+      ctx.showShape(segniComeForma(aperto?.segni ?? [], ctx.camera.scale, ctx.docUnit()), IDENTITY);
       mostraMisura();
     }
   };
@@ -625,7 +625,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// `false` se non ce n'è nessuno.
   const mostraSopra = (id: string): boolean => {
     const conMisura = misura !== null && tieneLaMisura(id) ? misura : [];
-    const segni = segniComeForma([...conMisura, ...ultimiSopra], ctx.camera.scale);
+    const segni = segniComeForma([...conMisura, ...ultimiSopra], ctx.camera.scale, ctx.docUnit());
     if (segni === null) return false;
     segniSopra = true;
     ctx.showShape(segni, IDENTITY);
@@ -909,7 +909,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         return;
       }
       if (forma !== null) ctx.showShape(forma, layerMatrix(g.layer));
-      else ctx.showShape(segniComeForma(preview?.overlays ?? [], ctx.camera.scale), IDENTITY);
+      else ctx.showShape(segniComeForma(preview?.overlays ?? [], ctx.camera.scale, ctx.docUnit()), IDENTITY);
       // Il riquadro di selezione: nel campo suo, o fra i segni del motore
       // (la Selezione diretta lo dice come un segno `marquee`).
       const segnoRiquadro = (preview?.overlays ?? []).find((s): s is Extract<DrawingOverlay, { kind: "marquee" }> => s.kind === "marquee");
@@ -974,7 +974,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     const { id: _tolto, ...attrs } = forma.attrs;
     const testo: Elem = id === undefined ? forma : { ...forma, attrs };
     const nelLivello: Elem = { tag: "g", attrs: { transform: matrixText(layerMatrix(g.layer)) }, children: [testo] };
-    const cursore = segniComeForma(segni, ctx.camera.scale);
+    const cursore = segniComeForma(segni, ctx.camera.scale, ctx.docUnit());
     ctx.showShape({ tag: "g", attrs: {}, children: cursore === null ? [nelLivello] : [nelLivello, cursore] }, IDENTITY);
     const sotto = id === undefined ? null : ctx.currentIndex().get(id);
     ctx.painter.setDraft(sotto === null ? null : { hidden: new Set(sotto.paints) });

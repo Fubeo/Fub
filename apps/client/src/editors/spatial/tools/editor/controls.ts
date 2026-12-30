@@ -679,6 +679,7 @@ export function installControls(ctx: EditorContext): void {
   ctx.refresh = refresh;
 
   const refreshScene = (): void => {
+    const unita = ctx.scene.root.units;
     ctx.scene = builder.build(paintSource());
     // L'albero degli oggetti si ricava nel passo che cambia il disegno, o,
     // dentro un tratto, dopo il fotogramma (`panelsAfterFrame`): chi poi
@@ -703,6 +704,8 @@ export function installControls(ctx: EditorContext): void {
     showPage();
     // L'unità può essere cambiata, e con lei il passo della griglia.
     showGrid();
+    // E con lei le misure che il motore ha lasciato sul foglio.
+    if (ctx.scene.root.units !== unita) ctx.motoreVista?.();
     ctx.index = null;
     ctx.marks = null;
     ctx.selection = inOrder(ctx.selection);

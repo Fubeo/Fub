@@ -283,7 +283,7 @@ export function installWorkspace(ctx: EditorContext): void {
               inFila: (lavoro, tarda) => ctx.inFila(lavoro, tarda),
               anteprima: (anteprima) =>
                 ctx.showShape(
-                  anteprima === null ? null : (elemDi(anteprima.shape) ?? segniComeForma(anteprima.overlays ?? [], ctx.camera.scale)),
+                  anteprima === null ? null : (elemDi(anteprima.shape) ?? segniComeForma(anteprima.overlays ?? [], ctx.camera.scale, ctx.docUnit())),
                   IDENTITY,
                 ),
               stato: () => {
