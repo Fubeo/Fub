@@ -84,9 +84,8 @@ const RETTANGOLO: &str =
 const TESTO: &str =
     r##"id="oa1a1a1a1" x="50" y="100" fill="#ff0000" font-family="Inter" font-size="60""##;
 
-/// Alt e trascina su un testo: la copia di un testo semplice si scrive; quella
-/// che perderebbe un pezzo in grassetto, un colore, la rotazione o il contorno
-/// si rifiuta, e il file resta com'è.
+/// Alt e trascina su un testo: la copia tiene anche il pezzo in grassetto, il
+/// colore, la rotazione e il contorno dell'originale.
 #[test]
 fn la_copia_di_un_testo_non_perde_niente_in_silenzio() {
     let svg = foglio(
@@ -98,26 +97,30 @@ fn la_copia_di_un_testo_non_perde_niente_in_silenzio() {
     assert_eq!(dopo.matches("Ciao").count(), 2, "{dopo}");
     assert_eq!(dopo.matches("#ff0000").count(), 2, "{dopo}");
 
-    for (nome, attributi, dentro) in [
+    for (nome, attributi, dentro, tenuto) in [
         (
             "grassetto",
             "",
             r#"<tspan x="50" dy="0">Ciao </tspan><tspan font-weight="bold">forte</tspan>"#,
+            "bold",
         ),
         (
             "colore",
             "",
             r##"<tspan x="50" dy="0">Ciao </tspan><tspan fill="#00ff00">verde</tspan>"##,
+            "#00ff00",
         ),
         (
             "contorno",
             r##"stroke="#00ff00" stroke-width="2""##,
             r#"<tspan x="50" dy="0">Ciao</tspan>"#,
+            r##"stroke="#00ff00""##,
         ),
         (
             "ruotato",
             r#"transform="rotate(5 50 100)""#,
             r#"<tspan x="50" dy="0">Ciao</tspan>"#,
+            "transform=",
         ),
     ] {
         let svg = foglio(
@@ -125,11 +128,11 @@ fn la_copia_di_un_testo_non_perde_niente_in_silenzio() {
             &format!("<text {TESTO} {attributi}>{dentro}</text>{RETTANGOLO}"),
         );
         let esito = trascina_una_copia(&svg, "oa1a1a1a1");
-        assert_eq!(
-            esito.refused,
-            Some(DrawingRefusal::Unsupported),
-            "{nome}: {esito:?}"
-        );
+        assert_eq!(esito.refused, None, "{nome}: {esito:?}");
+        let dopo = applica(&svg, &un_passo(&esito)).expect("si applica");
+        assert_eq!(dopo.matches(dentro).count(), 2, "{nome}: {dopo}");
+        assert_eq!(dopo.matches(tenuto).count(), 2, "{nome}: {dopo}");
+        apri(&motore(), &dopo);
     }
 }
 
@@ -238,9 +241,11 @@ fn la_copia_di_un_testo_tiene_opacita_e_campione() {
         assert!(dopo.matches(tenuto).count() >= 2, "{tenuto}: {dopo}");
         apri(&motore(), &dopo);
     }
-    // Una fusione lo scrittore non la dice: la copia non la perde in silenzio.
+    // Anche la fusione passa alla copia.
     let svg = testo(r##"fill="#ff0000" style="mix-blend-mode:multiply""##);
-    assert!(trascina_una_copia(&svg, "oa1a1a1a1").refused.is_some());
+    let dopo =
+        applica(&svg, &un_passo(&trascina_una_copia(&svg, "oa1a1a1a1"))).expect("si applica");
+    assert_eq!(dopo.matches("multiply").count(), 2, "{dopo}");
 }
 
 /// Dentro un gruppo molto ingrandito la copia di un'istanza tiene le cifre che

@@ -11,10 +11,13 @@
 // dell'app lo ha preso.
 //
 // CodeMirror e gli editor ricchi (`contenteditable`) hanno la loro pila e i
-// loro tasti, e non passano di qui. Fuori da un campo, lo stesso tasto su un
+// loro tasti, e non passano di qui. Un campo che si tiene i tasti (perché la
+// superficie sotto non li legga come suoi gesti) non li fa arrivare a
+// `ui/keyboard.ts`: chi li ferma chiama prima `keepFieldHistory`. Fuori da un campo, lo stesso tasto su un
 // pannello del documento (Sostituisci, Revisioni, l'ispettore) va alla pila
 // del documento attivo (`ui/off-sheet-keys.ts`).
-import type { KeyboardPlatform } from "./commands";
+import { composingKey } from "../kit/ime";
+import { keyboardPlatform, type KeyboardPlatform } from "./commands";
 
 export type FieldHistoryStep = "undo" | "redo";
 
@@ -66,4 +69,19 @@ export function runFieldHistory(step: FieldHistoryStep, doc: Document = document
   } catch {
     return false;
   }
+}
+
+/// Annulla e ripeti per chi ferma i tasti di un campo: `ui/keyboard.ts` non li
+/// vedrà, e la pila si muove qui. Vale per il campo semplice col fuoco, e per un
+/// testo `contenteditable` che ascolta da sé i suoi tasti; un editor ricco
+/// dentro chi ascolta ha la sua pila. Vero se il tasto è consumato.
+export function keepFieldHistory(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || composingKey(event)) return false;
+  const { target } = event;
+  const own = target === event.currentTarget && isWritingField(target);
+  if (!own && !isPlainTextField(target, TEXT_INPUT_TYPES)) return false;
+  const step = fieldHistoryStep(event, keyboardPlatform(navigator.platform));
+  if (step === null || !runFieldHistory(step)) return false;
+  event.preventDefault();
+  return true;
 }

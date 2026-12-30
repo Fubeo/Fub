@@ -851,7 +851,6 @@ fn info_testo(testo: &str, e: &fub_scene::ElementItem) -> crate::mappa::InfoTest
     let righe = e.lines.clone().unwrap_or_default();
     let corpo = testo.get(e.span.bytes[0]..e.span.bytes[1]).unwrap_or("");
     let mut attributi_delle_righe = std::collections::BTreeSet::new();
-    let mut tspan = 0usize;
     let mut unioni = Vec::new();
     let mut scarti = Vec::new();
     let mut da = 0;
@@ -861,7 +860,6 @@ fn info_testo(testo: &str, e: &fub_scene::ElementItem) -> crate::mappa::InfoTest
         if !corpo[da..].starts_with(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/') {
             continue;
         }
-        tspan += 1;
         let mut unione = None;
         let mut scarto = None;
         for a in attributi(corpo, inizio).map(|(_, a)| a).unwrap_or_default() {
@@ -888,10 +886,11 @@ fn info_testo(testo: &str, e: &fub_scene::ElementItem) -> crate::mappa::InfoTest
         .unwrap_or_default();
     crate::mappa::InfoTesto {
         di_punto: e.wrap.is_none() && e.text_path.is_none() && e.along.is_none(),
-        pezzi: tspan > righe.len(),
+        pezzi: unioni.len() > righe.len(),
         righe,
         attributi_delle_righe,
         attributi: propri,
+        dentro: crate::mappa::dentro_un_testo(corpo),
         wrap: e.wrap,
         tracciato: e.text_path.clone().filter(|_| e.along.is_none()),
         unioni,

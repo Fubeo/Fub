@@ -290,3 +290,154 @@ fn la_copia_di_una_stella_tiene_titolo_e_descrizione() {
     let dopo = duplica(&foglio(DIRITTO, &con_titoli), &["oe5e5e5e5"]);
     assert_eq!(dopo.matches(titoli).count(), 2, "{dopo}");
 }
+
+const RIGHE: &str = r##"<title>T</title><tspan x="20" dy="0">Ciao &amp; <tspan font-weight="bold">tu</tspan></tspan><tspan x="20" dy="20">due</tspan>"##;
+
+/// Il `<text>` che non ha l'id `id`, fino alla chiusura.
+fn testo_copiato<'a>(svg: &'a str, id: &str) -> &'a str {
+    svg.split("<text ")
+        .skip(1)
+        .find(|t| !t.contains(&format!("id=\"{id}\"")))
+        .and_then(|t| t.split("</text>").next())
+        .unwrap_or_else(|| panic!("manca la copia del testo: {svg}"))
+}
+
+fn un_testo(attributi: &str) -> String {
+    format!(r##"<text id="of6f6f6f6" x="20" y="60" {attributi}>{RIGHE}</text>"##)
+}
+
+#[test]
+fn la_copia_di_un_testo_e_il_testo_com_e_scritto() {
+    for radice in [DIRITTO, SCALATO] {
+        for attributi in [
+            "",
+            r##"font-family="A &quot;B&quot;, serif" font-size="16" fill="#112233""##,
+            r##"font-size="16" transform="rotate(20)" stroke="#ff0000""##,
+        ] {
+            let dopo = duplica(&foglio(radice, &un_testo(attributi)), &["of6f6f6f6"]);
+            let copia = testo_copiato(&dopo, "of6f6f6f6");
+            assert!(copia.ends_with(&format!(">{RIGHE}")), "{copia}");
+            for nome in [
+                "x",
+                "y",
+                "font-family",
+                "font-size",
+                "fill",
+                "stroke",
+                "data-mio",
+            ] {
+                let prima = un_testo(attributi);
+                assert_eq!(
+                    attributo(&format!(" {copia}"), nome),
+                    attributo(&prima, nome)
+                );
+            }
+            let mossa = attributo(copia, "transform").unwrap();
+            assert!(mossa.ends_with(" 10 20)"), "{mossa}");
+        }
+    }
+}
+
+#[test]
+fn la_copia_di_un_etichetta_segue_la_copia_di_cio_che_nomina() {
+    for (nome, id, resto) in [
+        ("fub:along", "oc3c3c3c3", " 0.5 4"),
+        ("fub:inside", "oa1a1a1a1", ""),
+    ] {
+        let testo = un_testo(&format!(r#"font-size="16" {nome}="{id}{resto}""#));
+        let svg = foglio(DIRITTO, &format!("{FORME}{testo}"));
+        // Da sola è un testo qualunque.
+        let sola = duplica(&svg, &["of6f6f6f6"]);
+        assert_eq!(attributo(testo_copiato(&sola, "of6f6f6f6"), nome), None);
+        // L'ordine della scelta non conta.
+        for scelti in [[id, "of6f6f6f6"], ["of6f6f6f6", id]] {
+            let dopo = duplica(&svg, &scelti);
+            let valore = attributo(testo_copiato(&dopo, "of6f6f6f6"), nome).unwrap();
+            let nuovo = valore.strip_suffix(resto).unwrap();
+            assert_ne!(nuovo, id);
+            assert_eq!(
+                dopo.matches(&format!(" id=\"{nuovo}\"")).count(),
+                1,
+                "{dopo}"
+            );
+        }
+    }
+    // Un valore fuori dalla grammatica resta com'è.
+    let svg = foglio(DIRITTO, &un_testo(r#"fub:along="oc3c3c3c3 due""#));
+    let dopo = duplica(&svg, &["of6f6f6f6"]);
+    let copia = testo_copiato(&dopo, "of6f6f6f6");
+    assert_eq!(attributo(copia, "fub:along"), Some("oc3c3c3c3 due"));
+}
+
+#[test]
+fn un_livello_con_un_testo_si_duplica() {
+    let duplica = |livello: &str| {
+        let testo = un_testo(r#"stroke="none""#);
+        let svg = foglio(
+            DIRITTO,
+            &format!(r#"<g id="l1a2b3c4d" fub:layer="Uno" {livello}>{testo}</g>"#),
+        );
+        let ds = motore();
+        let mut d = apri(&ds, &svg);
+        let ids = json!({"ids": [common::nodo(&mut d, "l1a2b3c4d")]});
+        let esito = comando(&mut d, "layer.duplicate", &[], ids);
+        (svg, esito)
+    };
+    // Ciò che il testo prendeva dal livello lo scrive da sé.
+    let (svg, esito) = duplica(r##"fill="#0000ff""##);
+    let dopo = applica(&svg, &un_passo(&esito)).expect("si applica");
+    let copia = testo_copiato(&dopo, "of6f6f6f6");
+    assert!(copia.ends_with(&format!(">{RIGHE}")), "{copia}");
+    let livello = dopo.split("<g ").nth(2).unwrap();
+    assert!(
+        livello
+            .split("<tspan")
+            .next()
+            .unwrap()
+            .contains(r##"fill="#0000ff""##),
+        "{dopo}"
+    );
+    // Un carattere preso dal livello la copia non lo saprebbe tenere.
+    let (_, esito) = duplica(r#"font-size="30""#);
+    let esito = serde_json::to_value(&esito).unwrap();
+    assert!(!esito["refused"].is_null(), "{esito}");
+}
+
+#[test]
+fn nel_gruppo_ritagliato_copiato_il_connettore_segue_i_pezzi() {
+    let svg = foglio(
+        DIRITTO,
+        r##"<defs><clipPath id="k1"><rect id="kr" x="0" y="0" width="390" height="290"/></clipPath></defs>
+<g id="gg" clip-path="url(#k1)">
+<rect id="pa" x="20" y="20" width="40" height="30" fill="#ff0000"/>
+<rect id="pb" x="200" y="20" width="40" height="30" fill="#ff0000"/>
+<path id="co" fub:shape="connector" fub:from="pa auto" fub:to="pb auto" fub:geom="straight 60 35 200 35" d="M60 35L200 35" fill="none" stroke="#000000" stroke-width="2"/>
+<text id="et" x="40" y="38" text-anchor="middle" font-size="12" fub:inside="pa">Uno</text>
+</g>"##,
+    );
+    let ds = common::disegni_con_inter();
+    ds.filtra(fub_disegno::famiglie::Filtro::Tutte);
+    let (mut d, _) = fub_disegno::motore::Disegno::apri_con(&ds, &svg).unwrap();
+    let e = comando(
+        &mut d,
+        "edit.duplicate",
+        &["gg"],
+        json!({"dx": 10, "dy": 20}),
+    );
+    assert!(e.refused.is_none(), "{:?}", e.refused);
+    let ops = serde_json::to_string(&un_passo(&e))
+        .unwrap()
+        .replace("\\\"", "'");
+    let id_di = |segno: &str| {
+        let fino = ops
+            .find(segno)
+            .unwrap_or_else(|| panic!("manca {segno}: {ops}"));
+        let da = ops[..fino].rfind("id='").unwrap() + 4;
+        ops[da..].split('\'').next().unwrap().to_string()
+    };
+    let (a, b) = (id_di("' x='30' y='40'"), id_di("' x='210' y='40'"));
+    assert!(ops.contains(&format!("fub:from='{a} auto'")), "{ops}");
+    assert!(ops.contains(&format!("fub:to='{b} auto'")), "{ops}");
+    // L'etichetta resta nella grafica della copia, coi suoi contorni.
+    assert!(ops.contains("d='M42.863 58.141"), "{ops}");
+}

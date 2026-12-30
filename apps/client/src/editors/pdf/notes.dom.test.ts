@@ -5,6 +5,7 @@ const notices = vi.hoisted(() => [] as string[]);
 vi.mock("../../ui/notify", () => ({ notify: (message: string) => notices.push(message) }));
 
 import { t } from "../../i18n/strings";
+import { KEPT_HISTORY, pressFieldHistory } from "../../ui/field-history-test-support";
 import { createAnnotationStore } from "./annotations";
 import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle } from "./doc";
@@ -121,6 +122,7 @@ describe("editors/pdf/notes", () => {
     openNote(view.state, 1, session.store.items(1)[0]!.id, false);
     const dialog = host.querySelector<HTMLElement>(".pdk-note")!;
     const area = dialog.querySelector("textarea")!;
+    expect(pressFieldHistory(area)).toEqual(KEPT_HISTORY);
     const swatches = [...dialog.querySelectorAll<HTMLButtonElement>(".pdk-nc")];
     const other = swatches.find((b) => b.dataset.c !== "giallo")!;
 
