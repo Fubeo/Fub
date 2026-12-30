@@ -869,12 +869,13 @@ impl Workspace {
     /// quella di prima finché non si riavvia.
     pub fn locale(&self) -> Locale {
         let system = self.system_locale.get();
-        crate::locale::resolve(&system, |key| {
+        let locale = crate::locale::resolve(&system, |key| {
             self.setting(key).ok().and_then(|v| match v {
                 SettingValue::Text(s) => Some(s),
                 _ => None,
             })
-        })
+        });
+        self.system_locale.on_time(locale, self.now_unix_millis())
     }
 
     /// **Risolve i testi** di ciò che sta uscendo dal contratto, col catalogo di
