@@ -16,6 +16,19 @@ import { commitFields, fieldsHold } from "../../../state/open-fields";
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("../../../ui/notify", () => ({ notify }));
 
+const heard = vi.hoisted(() => new Set<() => void>());
+vi.mock("../../../i18n/strings", async (real) => ({
+  ...(await real<typeof import("../../../i18n/strings")>()),
+  onLanguage: (listener: () => void) => {
+    heard.add(listener);
+    return () => heard.delete(listener);
+  },
+}));
+const speak = (language: string): void => {
+  vi.stubGlobal("navigator", { language });
+  for (const listener of [...heard]) listener();
+};
+
 const INITIAL: DxStateValue = {
   mode: "pagina",
   look: null,
@@ -170,6 +183,7 @@ const press = (target: EventTarget, key: string, mods: { ctrl?: boolean; alt?: b
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -362,6 +376,37 @@ describe("il vassoio del documento (T27)", () => {
     const modify = t.doc.cmd.mock.calls.find((c) => c[0] === "styles.modify")!;
     expect(t.sent.find((s) => s.command === "styles.modify")!.params).toMatchObject({ style: "StileNuovo", chr: { font: "Georgia", size: 13, bold: true, color: "AA0000" }, next: "StileNuovo" });
     expect(modify[2]).toMatchObject({ join: true });
+  });
+
+  it("cambiando lingua il vassoio dice le parole nuove, sulla stessa sezione e con l'attrezzo in mano", async () => {
+    heard.clear();
+    vi.stubGlobal("navigator", { language: "it-IT" });
+    const t = setup({ tab: "draw", tool: "pen" });
+    await loaded(t);
+    t.ctx.state.set({ tool: "pen" });
+    const tabs: (string | null)[] = [];
+    t.ctx.state.subscribe((state) => tabs.push(state.tab));
+    const name = () => t.root.querySelector(".dx-bar")!.getAttribute("aria-label");
+    const undoName = () => t.root.querySelector('.dx-bar [data-c="undo"]')!.getAttribute("aria-label");
+    const italian = [name(), undoName()];
+    t.btn("undo").focus();
+
+    speak("en-US");
+    expect(t.root.querySelectorAll(".dx-bar")).toHaveLength(1);
+    expect(t.root.firstElementChild?.classList.contains("dx-bar")).toBe(true);
+    expect(name()).not.toBe(italian[0]);
+    expect(undoName()).not.toBe(italian[1]);
+    expect(t.ctx.state.get()).toMatchObject({ tab: "draw", tool: "pen" });
+    expect(tabs.every((tab) => tab === "draw")).toBe(true);
+    const undo = t.root.querySelector<HTMLElement>('.dx-bar [data-c="undo"]')!;
+    expect(document.activeElement).toBe(undo);
+    expect(undo.getAttribute("aria-disabled")).toBe("false");
+    press(undo, "z", { ctrl: true });
+    expect(t.doc.undo).toHaveBeenCalledTimes(1);
+
+    t.handle.close();
+    expect(heard.size).toBe(0);
+    expect(t.root.querySelector(".dx-bar")).toBeNull();
   });
 
   it("in Lettura il vassoio lo dice al posto dei comandi", async () => {

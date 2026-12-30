@@ -8,6 +8,7 @@
 // salvate sono le stesse del PDF e della lavagna (`pdf/saved-pens.ts`).
 import { mountPenCase, type PenCaseHandle, type PenCaseTool } from "../../../kit/pen-case";
 import { ofNight } from "../../../kit/office-bar";
+import { onLanguage } from "../../../i18n/strings";
 import { penCaseText } from "../../../ui/astuccio-testi";
 import { openLifetime } from "../../../ui/lifetime";
 import { loadPdfHand, notifyHandChange, onHandChange, PDF_HAND, setHandSide, type PdfToolStyle } from "../../pdf/hand";
@@ -79,10 +80,15 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
     return tool === "pen" || tool === "hi" ? tool : null;
   };
 
+  const text = () => {
+    const kit = penCaseText();
+    return { ...kit, toolbar: docInkText("toolbar"), tools: { ...kit.tools, eraser: docInkText("eraser") } };
+  };
+
   const handle = mountPenCase({
     stage: chrome,
     families: false,
-    text: { ...penCaseText(), toolbar: docInkText("toolbar"), tools: { ...penCaseText().tools, eraser: docInkText("eraser") } },
+    text: text(),
     read: () => {
       const state = ctx.state.get();
       const tool = caseTool(state.tool);
@@ -140,6 +146,7 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
     life,
   });
   handle.element.classList.add("dxk");
+  life.add(onLanguage(() => handle.setText(text())));
   // Le penne salvate (anche quelle della lavagna) arrivano dallo stato della vista.
   void readSavedPens().then(() => {
     if (!life.closed) handle.paint();
