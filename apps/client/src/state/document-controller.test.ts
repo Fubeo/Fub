@@ -175,6 +175,49 @@ describe("toggleRecorder", () => {
     }
   });
 
+  it("chi lascia il vault ferma la registrazione e ne aspetta l'ultimo pezzo", async () => {
+    const { state } = await import("./store");
+    const { flushViewState } = await import("./flush-view");
+    const { bindController, deps, view } = await import("./document-controller-state");
+    const { toggleRecorder } = await import("./document-controller-modes");
+    const recorder = await import("../editors/media/recorder-part");
+    let stopped = 0;
+    let last = (): void => {};
+    vi.spyOn(recorder, "mountRecorderSurface").mockImplementation((_host, ports) => () => {
+      stopped += 1;
+      ports.finishing(new Promise((resolve) => { last = resolve; }));
+    });
+    const [before, root] = [view, state.vaultRoot];
+    bindController(deps, { ...view, recorderHost: () => document.body });
+    try {
+      state.vaultRoot = "/primo";
+      const pane = { surface: {}, shown: { k: "doc", doc: "Home.md" }, disposeRecorder: null as (() => void) | null };
+      await toggleRecorder(pane as never, "Home.md");
+      let left = false;
+      const leaving = flushViewState().then((whole) => { left = true; return whole; });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(stopped).toBe(1);
+      expect(left).toBe(false);
+      last();
+      expect(await leaving).toBe(true);
+      // Il riquadro sa che il registratore è chiuso, e un'altra uscita non lo richiude.
+      expect(pane.disposeRecorder).toBeNull();
+      await flushViewState();
+      expect(stopped).toBe(1);
+      // Uno chiuso a mano non resta nel conto.
+      await toggleRecorder(pane as never, "Home.md");
+      await toggleRecorder(pane as never, "Home.md");
+      expect(stopped).toBe(2);
+      await flushViewState();
+      expect(stopped).toBe(2);
+    } finally {
+      last();
+      bindController(deps, before);
+      state.vaultRoot = root;
+      vi.restoreAllMocks();
+    }
+  });
+
   it("una nota che non prende il rimando lo fa dire al registratore", async () => {
     const { toggleRecorder } = await import("./document-controller-modes");
     const { bindController, deps, view } = await import("./document-controller-state");

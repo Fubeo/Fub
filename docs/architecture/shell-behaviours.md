@@ -210,9 +210,9 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Finché non si è letto l'interruttore di **quel** vault non si scrive e non si
   cancella niente.
 - **Lasciare un vault, chiudere la finestra.** `flushViewState`
-  (`state/flush-view.ts`) scrive punti di lettura, pagine lette e margine, e
-  `settleStateWrites` aspetta le scritture di stato del vault; ciascuno al più
-  `LEAVE_WAIT_MS`. Se l'host tace il vault si lascia lo stesso e un avviso dice
+  (`state/flush-view.ts`) scrive punti di lettura, pagine lette, margine e
+  l'ultimo pezzo di una registrazione, che ferma; `settleStateWrites` aspetta le
+  scritture di stato del vault; ciascuno al più `LEAVE_WAIT_MS`. Se l'host tace il vault si lascia lo stesso e un avviso dice
   che cosa può non essere salvato; la finestra si rifiuta di chiudersi una volta,
   con l'avviso, e la chiusura dopo passa. L'avviso vale per le scritture di cui
   parla: se dopo se ne fermano altre, la finestra lo ridice.
