@@ -213,7 +213,7 @@ avvisa "Fub aggiornato" "C'è la versione $corto: si usa dalla prossima apertura
 # (cambio di nota) e S6 (avvio) del banco WebView, sotto Xvfb, ancora col
 # lucchetto. I numeri si confrontano con la mediana delle ultime cinque
 # versioni di main: oltre una volta e un quarto (e oltre un margine in ms) si
-# rimisura una volta, e se peggiora ancora va una riga in $OPT/allarmi, che il
+# rimisura una volta a PC scarico, e se peggiora ancora va una riga in $OPT/allarmi, che il
 # custode dell'agente legge. Anche una tappa del giro che non arriva più o un
 # errore nuovo della pagina. L'app e le misure vanno nella cache di
 # `app-vera.sh` (~/fub-cluster/app-vera/<commit>), che le riusa come punto di
@@ -259,6 +259,13 @@ NODE
 }
 righe=$(confronta "$G/scenari/referto.json")
 if grep -q '^PEGGIORA' <<<"$righe"; then
+  # Un programma pesante accanto rallenta anche la rimisura: si aspetta che il
+  # PC si calmi (carico sotto un quarto dei core), al più dieci minuti.
+  for _ in $(seq 1 60); do
+    awk -v c="$(nproc)" '{ exit !($1 < c / 4) }' /proc/loadavg && break
+    sleep 10
+  done
+  carico=$(cut -d' ' -f1 /proc/loadavg)
   rm -rf "$G/scenari-2"; scenari "$G/scenari-2"
   righe=$(confronta "$G/scenari/referto.json" "$G/scenari-2/referto.json")
 fi
@@ -270,7 +277,7 @@ if [ -n "$precedente" ] && [ -f "$CACHE/$precedente/giro/giro.json" ]; then
 fi
 log "guardia $corto: $(tr '\n' ';' <<<"$righe")"
 titolo=$(git -C "$FUB_CLONE" log -1 --format=%s | cut -c1-60)
-{ grep '^PEGGIORA' <<<"$righe" | while IFS= read -r r; do echo "main $corto ($titolo) è più lento nell'app vera: ${r#PEGGIORA }"; done
+{ grep '^PEGGIORA' <<<"$righe" | while IFS= read -r r; do echo "main $corto ($titolo) è più lento nell'app vera: ${r#PEGGIORA } (carico del PC alla rimisura: ${carico:-?} su $(nproc) core)"; done
   [ -n "${giro:-}" ] && while IFS= read -r r; do echo "main $corto, giro dell'app vera: $r"; done <<<"$giro"
 } >> "$OPT/allarmi"
 ls -dt "$CACHE"/[0-9a-f]*/ 2>/dev/null | tail -n +21 | xargs -r rm -rf

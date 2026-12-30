@@ -230,5 +230,12 @@ ok "quando GitHub la dà si fa" prova2
 echo "il messaggio di main rosso"
 v=$(git -C "$O" rev-parse main~4)
 ok "nomina le PR unite nei due modi" [ "$(git -C "$O" log --first-parent --format=%s "$v..main" | sed -nE "$(grep -oE "s/\^Merge pull request.*/p" "$qui/custode.sh" | head -n 1)" | wc -l)" -ge 3 ]
+urgente_in_casella() ( # le funzioni vere del custode, su uno stato finto
+  S=$T/urgente; mkdir -p "$S"; : > "$S/avvisati"; prova=0; avvisi=(); ora() { date +%H:%M; }
+  eval "$(sed -n '/^avviso() {/,/^}/p; /^urgente() {/p' "$qui/custode.sh")"
+  avviso main-1 $'main rosso\n== un job'; avviso main-1 "di nuovo"
+  [ ${#avvisi[@]} = 1 ] && grep -qx '== un job' "$S/casella" && [ "$(grep -cx -- '--' "$S/casella")" = 1 ]
+)
+ok "sveglia ed è intero nella casella, una volta" urgente_in_casella
 
 if [ $rosse = 0 ]; then echo "prove-unione: tutte verdi"; else echo "prove-unione: $rosse ROSSE"; [ -n "${TIENI:-}" ] && { trap - EXIT; echo "cartella: $T"; }; exit 1; fi

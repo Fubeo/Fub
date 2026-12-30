@@ -12,7 +12,14 @@ segni() { for f in "$FUB_STATO/$1"/*; do [ -f "$f" ] && printf '%s\t%s\n' "${f##
 lette=$(segni approvate 1 | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | rtrimstr(" "))}] | add // {}')
 attese=$(segni dipende 99 | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | rtrimstr(" "))}] | add // {}')
 scelte=$(segni manutentore 1 | jq -Rn '[inputs | split("\t") | {(.[0]): true}] | add // {}')
-elenco_pr number,headRefName,headRefOid,isDraft,mergeable,author,statusCheckRollup |
+dati=$(elenco_pr number,headRefName,headRefOid,isDraft,mergeable,author,statusCheckRollup) || { echo "non leggo le PR da GitHub: riprova"; exit 1; }
+# L'elenco può dire «in conflitto» con un main già vecchio: prima di
+# scriverlo si richiede quella PR da sola.
+for n in $(jq -r '.[] | select(.mergeable == "CONFLICTING") | .number' <<<"$dati"); do
+  m=$(gh pr view "$n" --json mergeable -q .mergeable 2>/dev/null)
+  [ -n "$m" ] && dati=$(jq --argjson n "$n" --arg m "$m" 'map(if .number == $n then .mergeable = $m else . end)' <<<"$dati")
+done
+printf '%s\n' "$dati" |
 jq -r --arg io "$io" --argjson lette "$lette" --argjson attese "$attese" --argjson scelte "$scelte" '
   def stato: if .__typename == "StatusContext" then (.state | ascii_downcase)
              elif .status != "COMPLETED" then "pending"
