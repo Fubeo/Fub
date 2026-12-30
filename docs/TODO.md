@@ -89,7 +89,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Banco: la prova che la resa di un diagramma resta ferma misura prima che il disegno sia pronto, e può dare un rosso falso ([#987](https://github.com/Fubeo/Fub/issues/987), `bench/cursore-fermo-casi.mjs`)
 - lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
 - medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
-- lieve · Pubblicazione: ogni ridisegno del pannello rilegge tutta la prova (`publish/views.rs`, `dry_run`)
 - lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; un `^id` scritto a mano prima dei `#` di chiusura di un titolo non è letto (`spans.rs`); manca l'indirizzo di una voce annidata; immagine o link inseriti dentro un wikilink; formula incollata con più cursori
 - lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese; un file scritto a metà da un altro programma mentre la prima lettura è in corso (`editors/pdf/surface.ts`) è da provare
 - lieve · Disegno, gruppo ritagliato: con l'opacità data a un gruppo che tiene un simbolo, il simbolo perde l'id e un connettore da fuori si stacca. Ritoccato con un altro programma si apre come grafica semplice, e alla prima modifica i suoi pezzi prendono id nuovi
