@@ -103,7 +103,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 ## Più avanti
 
 - Telemetria: ogni dato porta le condizioni in cui è nato (agenti attivi davvero, chi lo ha prodotto, tipo e grandezza del lavoro, carico delle macchine) e i confronti si fanno solo fra dati simili, altrimenti «non confrontabile».
-- Cattura veloce: una cattura in aggiunta che fallisce lascia le proprietà della nota già cambiate.
 - Snellire il codice dove ha senso, a comportamento identico: strade doppie, codice che nessuno usa, passaggi inutili, riuso (cifratura fra app e servizio, opzioni della riga di comando, schede della lavagna, piccole funzioni comuni). Ogni file letto uno per uno; ciò che lascia lo stesso risultato si applica, ciò che si vede lo decide il manutentore
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))
 - Il piano sospeso della cronologia ad albero ([piano](https://github.com/Fubeo/Fub/blob/piano/cronologia-albero/PLAN.md))
