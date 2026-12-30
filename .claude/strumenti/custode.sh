@@ -61,8 +61,10 @@ avviso() { # <chiave> <testo>: una volta sola per chiave
   grep -qxF "$k" "$S/avvisati" && return 0
   if [ $prova = 1 ]; then echo "avviserebbe: $*"; return 0; fi
   echo "$k" >> "$S/avvisati"; echo "$(ora) DA VEDERE ${*%%$'\n'*}" >> "$S/eventi.log"
-  if urgente "$k"; then avvisi+=("$*"); return 0; fi
-  # Il resto aspetta l'agente nella casella: un avviso, poi una riga «--».
+  # L'urgente sveglia; va anche nella casella, perché ciò che stampa un custode
+  # staccato non lo legge nessuno e il registro ne tiene solo la prima riga.
+  urgente "$k" && avvisi+=("$*")
+  # La casella aspetta l'agente: un avviso, poi una riga «--».
   { echo "$(ora) $*"; echo "--"; } >> "$S/casella"
 }
 # Sveglia l'agente solo ciò che non può aspettare la fine del suo passo.
