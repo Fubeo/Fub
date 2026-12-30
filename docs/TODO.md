@@ -81,7 +81,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documenti Word molto lunghi: il primo spostamento del cursore dopo una lettera impagina di nuovo tutto (`session/layout.rs`), e a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
-- lieve · Link: spostando una nota, un link in linea con la destinazione a capo dentro una citazione o un elenco non si riscrive (si dice quale)
+- lieve · Link: spostando una nota, un link per riferimento con l'etichetta a capo dentro una citazione non si riscrive (si dice quale) se due definizioni portano allo stesso file
 - lieve · Due vault: le scelte della barra fluttuante si scrivono senza nominare il vault, e cambiandolo in quel momento finiscono nell'altro (`kit/floating-bar/store.ts`; aspetta il lavoro sulla barra)
 - lieve · Nucleo: rinomina di sole maiuscole insieme a un salvataggio su macOS/Windows, da provare lì (`storage/rooted.rs`, `with_move_locks`)
 - lieve · Banco: la prova che la resa di un diagramma resta ferma misura prima che il disegno sia pronto, e può dare un rosso falso ([#987](https://github.com/Fubeo/Fub/issues/987), `bench/cursore-fermo-casi.mjs`)
