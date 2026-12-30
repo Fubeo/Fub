@@ -322,3 +322,103 @@ fn la_ricetta_con_un_simbolo_d_altri_vale_alla_riapertura() {
         }
     }
 }
+
+/// Un pezzo che per la scena è un estraneo (un `<use>` con le sue misure, un
+/// `data-*`, una classe, un commento, un `<tspan>` con un id) tiene id e
+/// titoli, e il connettore che lo tocca da fuori resta attaccato.
+#[test]
+fn un_pezzo_che_la_scena_non_legge_resta_lo_stesso() {
+    let simbolo = r##"<symbol id="Segno" viewBox="0 0 40 30" overflow="visible"><rect x="0" y="0" width="40" height="30" fill="#0000ff"/></symbol></defs>"##;
+    let rect = r##"x="80" y="40" width="40" height="30" fill="#ff0000""##;
+    let ds = motore();
+    for (caso, id, pezzo, resta) in [
+        ("istanza", "ou1u1u1u1", r##"<use id="ou1u1u1u1" href="#Segno" x="80" y="40" width="40" height="30"><title>Mio</title></use>"##.to_string(), "<use"),
+        ("istanza con un nome", "Us", r##"<use id="Us" href="#Segno" x="80" y="40" width="40" height="30"><title>Mio</title></use>"##.into(), "<use"),
+        ("dato e classe", "od5d5d5d5", format!(r#"<rect id="od5d5d5d5" {rect} class="c" data-a="b"><title>Mio</title></rect>"#), " data-a=\"b\""),
+        ("gruppo", "Interno", format!(r#"<g id="Interno" data-a="b"><title>Mio</title><!-- nota --><rect id="od5d5d5d5" {rect}/></g>"#), " data-a=\"b\""),
+        ("nascosto", "od5d5d5d5", format!(r#"<rect id="od5d5d5d5" {rect} data-a="b" display="none"><title>Mio</title></rect>"#), " display=\"none\""),
+        ("scritta", "Scritta", r##"<text id="Scritta" x="30" y="60" font-family="sans-serif" font-size="20" fill="#ff0000"><title>Mio</title><tspan id="t1" x="30" dy="0">Ciao</tspan></text>"##.into(), "<title>Mio</title>"),
+    ] {
+        let fuori = FUORI.replace("oa1a1a1a1", id);
+        let g = gruppo("g1a2b3c4d", &format!("{PEZZI}{pezzo}"));
+        let svg = foglio(&(g + &fuori)).replace("</defs>", simbolo);
+        let mut testo = svg.clone();
+        for opaco in [50, 30] {
+            let mut d = apri(&ds, &testo);
+            let valore = json!({ "opacity": opaco });
+            let ops = un_passo(&comando(&mut d, "object.setProps", &["g1a2b3c4d"], valore));
+            testo = applica(&testo, &ops).unwrap_or_else(|e| panic!("{caso}: {e}: {ops}"));
+            let dopo = elementi(&testo);
+            let suo = uno(&dopo, id).unwrap_or_else(|| panic!("{caso}, {opaco}: manca {id}: {testo}"));
+            assert_eq!(titolo(&testo, suo, "title").as_deref(), Some("Mio"), "{caso}, {opaco}: {testo}");
+            assert!(testo[suo.da..suo.a].contains(resta), "{caso}, {opaco}: {testo}");
+            assert!(testo.contains(&format!(" fub:from=\"{id} right\"")), "{caso}, {opaco}: {testo}");
+        }
+    }
+}
+
+/// Due `<use>` dello stesso gruppo danno al motore più oggetti con un nome
+/// solo: nessuno ruba l'id, che resta uno.
+#[test]
+fn un_id_che_piu_oggetti_ripetono_resta_uno_solo() {
+    let ds = motore();
+    let altro = r##"<g id="Stampo" data-a="b"><rect id="Dentro" x="80" y="40" width="40" height="30" fill="#0000ff"/></g>"##;
+    let g = gruppo(
+        "g1a2b3c4d",
+        &format!(r##"{PEZZI}<use id="Us" href="#Stampo" x="9"/>"##),
+    );
+    let svg = foglio(&(altro.to_string() + &g));
+    let mut d = apri(&ds, &svg);
+    let ops = un_passo(&comando(
+        &mut d,
+        "object.setProps",
+        &["g1a2b3c4d"],
+        json!({"opacity": 50}),
+    ));
+    let dopo = applica(&svg, &ops).unwrap();
+    for id in ["Stampo", "Dentro"] {
+        assert_eq!(dopo.matches(&format!(" id=\"{id}\"")).count(), 1, "{dopo}");
+    }
+}
+
+/// Le misure di una forma coi parametri (`fub:geom`) vanno dove va la forma:
+/// lasciate a prima, il ritocco dopo la ridisegnerebbe altrove.
+#[test]
+fn le_misure_di_una_forma_vanno_con_lei() {
+    let ds = motore();
+    let forme = r##"<path id="oe5e5e5e5" fub:shape="arrow" fub:geom="80 80 140 80" d="M80 80 L140 80 M130 74 L140 80 L130 86" fill="none" stroke="#0000ff" stroke-width="2"/><path id="of6f6f6f6" fub:shape="connector" fub:geom="curved 60 35 100 35 160 60 200 60" d="M60 35 C100 35 160 60 200 60" fill="none" stroke="#000000"/>"##;
+    for (matrice, freccia, curva) in [
+        (
+            "translate(10 5)",
+            "90 85 150 85",
+            "curved 70 40 110 40 170 65 210 65",
+        ),
+        (
+            "scale(0.5)",
+            "40 40 70 40",
+            "curved 30 17.5 50 17.5 80 30 100 30",
+        ),
+    ] {
+        let gruppo = gruppo("g1a2b3c4d", &format!("{PEZZI}{forme}")).replacen(
+            "<g ",
+            &format!("<g transform=\"{matrice}\" "),
+            1,
+        );
+        let mut testo = foglio(&gruppo);
+        // Due volte: la seconda parte da ciò che ha scritto la prima.
+        for v in [json!({"opacity": 50}), json!({"opacity": 30})] {
+            let mut d = apri(&ds, &testo);
+            let ops = un_passo(&comando(&mut d, "object.setProps", &["g1a2b3c4d"], v));
+            testo = applica(&testo, &ops).unwrap();
+            for (id, geom) in [("oe5e5e5e5", freccia), ("of6f6f6f6", curva)] {
+                let e = elementi(&testo);
+                let s = uno(&e, id).unwrap();
+                let scritto = &testo[s.da..s.a];
+                assert!(
+                    scritto.contains(&format!("fub:geom=\"{geom}\"")),
+                    "{matrice}: {scritto}"
+                );
+            }
+        }
+    }
+}

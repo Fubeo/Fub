@@ -40,7 +40,6 @@ use vectorcraft_engine::EngineError;
 use super::tracciati::{inchiostro_toccato, tocca_inchiostro};
 use super::{nodi_scelti, StatoFamiglia};
 use crate::apertura::Copia;
-use crate::catalogo::COMANDI_DI_FORMA;
 
 /// Crea forma composta.
 const CREA_COMPOSTA: &str = "object.compoundShape.make";
@@ -358,19 +357,5 @@ impl StatoFamiglia for Stato {
     fn rifiuto_del_motore(id: &str, errore: &EngineError) -> Option<DrawingRefusal> {
         let vuoto = matches!(errore, EngineError::Other(m) if m.ends_with(RISULTATO_VUOTO));
         (SULLA_COMPOSTA.contains(&id) && vuoto).then_some(DrawingRefusal::Empty)
-    }
-
-    /// Una forma nuova va nello stesso livello dove andrebbe lo strumento senza
-    /// un livello scelto: il più alto che non è nascosto né bloccato. Senza
-    /// livelli, la radice (`None`). Un livello bloccato o nascosto per tutti
-    /// dice perché, come il gesto.
-    fn livello(id: &str, copia: &Copia, _valore: &Value) -> Result<Option<NodeId>, DrawingRefusal> {
-        if !COMANDI_DI_FORMA.contains(&id) {
-            return Ok(None);
-        }
-        let livello = copia.mappa.livello_dove_disegnare(None)?;
-        livello
-            .map(|e| e.nodo.ok_or(DrawingRefusal::Unmapped))
-            .transpose()
     }
 }

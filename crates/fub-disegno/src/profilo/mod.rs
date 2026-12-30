@@ -26,7 +26,8 @@ mod unione;
 use fub_scene::varwidth::{read_var_width, VarWidth, WidthCap, WidthJoin, MAX_POINTS, MIN_POINTS};
 
 use crate::differenza::numero;
-use curve::{jmax, jmin, leggi_d, scrivi_d, segno};
+use curve::{jmax, jmin, leggi_d, scrivi_d, segno, Curva, Segmento};
+use vectorcraft_geom::{Affine, Point};
 
 /// I decimali della posizione di un punto del profilo; le larghezze ne
 /// hanno due, come la geometria.
@@ -62,6 +63,46 @@ pub(crate) fn con_spessore(v: &VarWidth, larghezza: f64) -> Option<Scritto> {
         .collect();
     let linea = leggi_d(&v.spine).unwrap_or_default();
     attributi(v.cap, v.join, &profilo, &linea)
+}
+
+/// `fub:geom` della linea `v` dopo la similitudine `t`, di scala `k` e
+/// rotazione `gradi`; `None` se scritto non si rilegge.
+pub(crate) fn mossa(v: &VarWidth, t: Affine, k: f64, gradi: f64) -> Option<String> {
+    let p = |[x, y]: [f64; 2]| {
+        let p = t * Point::new(x, y);
+        [p.x, p.y]
+    };
+    let profilo: Vec<[f64; 3]> = v
+        .profile
+        .iter()
+        .map(|&[t, sinistra, destra]| [t, sinistra * k, destra * k])
+        .collect();
+    let linea: Vec<Segmento> = leggi_d(&v.spine)?
+        .into_iter()
+        .map(|s| match s {
+            Segmento::Muovi(a) => Segmento::Muovi(p(a)),
+            Segmento::Chiudi => Segmento::Chiudi,
+            Segmento::Curva(c) => Segmento::Curva(match c {
+                Curva::Linea(a) => Curva::Linea(p(a)),
+                Curva::Quad(c, a) => Curva::Quad(p(c), p(a)),
+                Curva::Cubica(c1, c2, a) => Curva::Cubica(p(c1), p(c2), p(a)),
+                Curva::Arco {
+                    raggi: [rx, ry],
+                    rotazione,
+                    grande,
+                    verso,
+                    a,
+                } => Curva::Arco {
+                    raggi: [rx * k, ry * k],
+                    rotazione: rotazione + gradi,
+                    grande,
+                    verso,
+                    a: p(a),
+                },
+            }),
+        })
+        .collect();
+    scrivi_geom(v.cap, v.join, &profilo, &linea)
 }
 
 fn parola_cap(c: WidthCap) -> &'static str {

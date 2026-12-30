@@ -47,7 +47,9 @@ menu ha i comandi su quello corrente:
   a mano; non cambia il disegno. Senza niente di scelto è spenta.
 
 Penna, evidenziatore, forme, testi e immagini, incollate o dal vault, vanno nel
-livello corrente. Se è nascosto o bloccato il gesto non scrive, e un annuncio
+livello corrente. Lo stesso vale, nel Completo, per ciò che si incolla, un
+simbolo, un grafico o una forma messi con un comando; **Incolla davanti** e
+**Incolla dietro**, con qualcosa di scelto, mettono accanto a quello. Se è nascosto o bloccato il gesto non scrive, e un annuncio
 dice perché e che cosa fare. Scegliere oggetti tutti in un livello lo rende
 corrente: la riga dell'albero degli oggetti mostra il nome («Note»), e
 per chi legge a voce il nome dice «Livello «Note», corrente».
@@ -61,8 +63,8 @@ Annulla o Ripeti, torna corrente. Lo stesso vale per un livello che un altro
 programma ha scritto senza un id: se dopo un cambio da fuori Fub non lo
 riconosce con certezza, il pulsante mostra il livello più alto invece di
 indicarne un altro. In un livello così, se non è quello in cui il Completo
-disegnerebbe da sé, i suoi strumenti si fermano e un avviso offre **Prepara il
-livello**: un passo che si annulla e non cambia il disegno, poi ci si disegna.
+disegnerebbe da sé, i suoi strumenti e i comandi che aggiungono oggetti si
+fermano e un avviso offre **Prepara il livello**: un passo che si annulla e non cambia il disegno, poi ci si disegna.
 Un nome che si sta scrivendo resta sul suo oggetto anche
 se il disegno cambia da fuori; se l'oggetto se ne va, un annuncio dice il nome
 non dato. Nel Completo, Oggetto › Disponi › **Sposta sul

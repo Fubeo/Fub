@@ -30,6 +30,8 @@ mod espansa;
 /// Le famiglie del Disegno completo, ognuna con il suo stato pigro.
 #[cfg(feature = "completo")]
 pub mod famiglie;
+/// `fub:geom` di una forma portato dove la forma è andata.
+mod forma_mossa;
 /// I gesti delle forme, della selezione e del testo.
 pub mod gesti;
 /// Le guide del righello di `fub:guides` nel motore.

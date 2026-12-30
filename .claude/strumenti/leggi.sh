@@ -40,5 +40,7 @@ grep -v '\.png$' <<<"$f"
 if [ "$foto" -gt 0 ]; then
   [[ $n =~ ^[0-9]+$ ]] && echo "(+ $foto foto: foto.sh $n per guardarle)" || echo "(+ $foto foto: foto.sh <pr> quando la PR c'è)"
 fi
-git diff "$base" "$sha" -- . ':!*.png' ':!*.generated.*' ':!**/skin.css' ':!apps/client/bench/baseline' ':!package-lock.json' ':!Cargo.lock' |
-  head -n "${2:-400}"
+d=$(git diff "$base" "$sha" -- . ':!*.png' ':!*.generated.*' ':!**/skin.css' ':!apps/client/bench/baseline' ':!package-lock.json' ':!Cargo.lock')
+tot=$(wc -l <<<"$d"); max=${2:-400}
+head -n "$max" <<<"$d"
+[ "$tot" -le "$max" ] || echo "TAGLIATO: lette $max righe su $tot; il resto con «fub leggi $n $tot»"

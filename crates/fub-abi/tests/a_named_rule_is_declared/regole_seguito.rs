@@ -1288,5 +1288,15 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  un lock si aspettano, e nessuno dei due viene scambiato per l'altro.",
             ),
         ),
+        (
+            "crates/fub-disegno/src/mappa.rs::dentro_un_testo",
+            (
+                Family::FolderBoundary,
+                "toglie la barra di un tag di chiusura (`</tspan>`) per leggerne il nome: è \
+                 sintassi XML, non un percorso, e decide soltanto se il contenuto di un testo si \
+                 può copiare per intero. Diverge dalle altre perché nessuna cartella e nessun \
+                 file passano di qui.",
+            ),
+        ),
     ]
 }

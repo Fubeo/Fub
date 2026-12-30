@@ -59,6 +59,11 @@ describe("colpo e valore", () => {
     expect(valorePennello([[1, 2]], "#ff0000")).not.toHaveProperty("size");
   });
 
+  it("il valore porta il livello corrente, se ha un id", () => {
+    expect(valorePennello([[1, 2]], "#ff0000", "l1a2b3c4d")).toEqual({ points: [[1, 2]], color: "#ff0000", layer: "l1a2b3c4d" });
+    expect(valorePennello([[1, 2]], "#ff0000", null)).not.toHaveProperty("layer");
+  });
+
   it("il segno del colpo è tratteggiato col suo colore, nella scena", () => {
     const segno = segnoDelColpo([[10, 10], [20, 12]], "#00ff00");
     expect(segno.attrs.d).toBe("M10 10 L20 12");

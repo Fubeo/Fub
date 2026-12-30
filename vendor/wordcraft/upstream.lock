@@ -91,6 +91,10 @@ sha256 = "sha256:1cc3c61052f8a6606ef5d1790a71798aafe0dc26d8c32d9da0921cfb670cdcc
 path = "patches/0021-battuta-nei-documenti-lunghi.patch"
 sha256 = "sha256:4d95386917cd5c823b7562baca8503c9ec9fe86420da82d4a303dc1ab17be47d"
 
+[[patch]]
+path = "patches/0022-cursore-fuori-dalla-parola-scritta.patch"
+sha256 = "sha256:a1cc0a5d8e48207f6b30444fe5deea8eb0b5bcdf0ca03499508618b249511747"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -1386,6 +1390,7 @@ result = "sha256:7cb57443bbb58f8496e15e653126d43b096b904fb48c0e277de819d5d227bc9
 [[file]]
 path = "crates/engine/src/session/layout.rs"
 upstream = "sha256:894b88b50e6c71b3df22f3720906e56d9462eef3070b1594a03543fcd9d0c7b4"
+result = "sha256:20dcbcf973ea4673bbe11987a097d3efb225b0b90283f9d6f0af5d4ef63e3f7a"
 
 [[file]]
 path = "crates/engine/src/session/lifecycle.rs"

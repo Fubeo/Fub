@@ -114,7 +114,11 @@ Cambia il testo del documento in tre punti, e lascia uguale ogni altro byte.
    non sono una carta. Gli elementi grafici sono `a`, `circle`, `ellipse`,
    `foreignObject`, `g`, `image`, `line`, `path`, `polygon`, `polyline`,
    `rect`, `svg`, `switch`, `text` e `use` di SVG; il resto resta, `defs`,
-   `style`, `title` e le risorse comprese.
+   `style`, `title` e le risorse comprese. Se a un elemento da togliere, o a
+   uno che contiene, rimanda un oggetto scelto (l'originale di una copia
+   collegata, il tracciato di un testo), anche passando per una risorsa o per
+   un'altra copia, al suo posto resta una `defs` coi soli elementi a cui si
+   rimanda: servono a disegnare la selezione e da soli non si vedono.
 3. **Lo sfondo** `none` toglie ogni carta, cioè ogni `rect` figlio della
    radice con `fub:role="paper"`.
 4. **L'abbondanza** di un PDF (§7), un numero di pixel della pagina maggiore

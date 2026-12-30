@@ -1,5 +1,6 @@
 //! La copia di una forma del formato: una freccia, un connettore, un
-//! poligono, una stella o un tratto della penna che un comando duplica.
+//! poligono, una stella o un tratto della penna che un comando duplica; e la
+//! copia di un testo.
 //!
 //! Il motore ne tiene i punti, e l'oggetto nuovo, scritto dai soli punti,
 //! sarebbe un tracciato qualunque: niente `fub:shape`, niente campioni della
@@ -12,7 +13,10 @@
 //! - **I capi di un connettore seguono la copia**, con le regole del client
 //!   (`connector-copies.ts`): `fub:from` e `fub:to` nominano la copia
 //!   dell'oggetto a cui è agganciato, se è copiato nello stesso comando, e se
-//!   no si tolgono. Un valore fuori dalla grammatica resta com'è.
+//!   no si tolgono. Così anche `fub:along` e `fub:inside` di un'etichetta, che
+//!   da sola resta un testo com'è. Un valore fuori dalla grammatica non cambia.
+//! - **Un testo si copia com'è scritto**, coi suoi pezzi in grassetto e il suo
+//!   titolo, se il comando lo ha solo spostato.
 
 use super::*;
 use crate::espansa::Riscritti;
@@ -23,7 +27,11 @@ use vectorcraft_doc::ForeignAttribute;
 /// nuovo li mette da sé.
 const DELL_ORIGINALE: [&str; 5] = ["id", "transform", "display", "fub:locked", "fub:guide"];
 
-const CAPI: [&str; 2] = ["fub:from", "fub:to"];
+const CAPI: [&str; 4] = ["fub:from", "fub:to", "fub:along", "fub:inside"];
+
+/// Fra gli attributi di un `<text>` copiato, ciò che ha dentro: non è un
+/// attributo, e [`Lavoro::aggancia_le_copie`] ne fa il testo dell'elemento.
+pub(super) const DENTRO: &str = "<dentro>";
 
 /// Un oggetto nuovo copiato da un altro.
 pub(super) struct Copiato {
@@ -163,7 +171,7 @@ impl Lavoro<'_> {
                     id: Some(id),
                 });
             }
-            if pezzo.id.is_some() || !pezzo.titoli.is_empty() {
+            if pezzo.id.is_some() || !pezzo.titoli.is_empty() || pezzo.forma.is_some() {
                 fuori.insert(nuovo, pezzo);
             }
         }
@@ -235,6 +243,76 @@ impl Lavoro<'_> {
         Some(("path".into(), attrs))
     }
 
+    /// Il `<text>` di `nodo`, copia di un testo di punto o in area, in un
+    /// genitore nuovo o in quello di prima: gli attributi dell'originale e, in
+    /// [`DENTRO`], ciò che ha dentro com'è scritto.
+    pub(super) fn testo_copiato(
+        &self,
+        nodo: &Node,
+        genitore: Option<NodeId>,
+        locale: Affine,
+    ) -> Option<(String, Map<String, Value>)> {
+        let e = self.originale(nodo)?;
+        let info = e.testo.as_ref().filter(|i| i.tracciato.is_none())?;
+        let dentro = info.dentro.as_ref()?;
+        if self.copia.mappa.ricette.applicata(e.id_del_file()?) {
+            return None;
+        }
+        let prima = self.copia.documento.node(e.nodo?)?;
+        // Uno spessore che non ha seguito la scala qui non si scrive.
+        let (m, true) = copia_mossa(prima, nodo)? else {
+            return None;
+        };
+        let nello_spazio = m * e.ctm()?;
+        let t = locale * nello_spazio;
+        if !t.is_finite() {
+            return None;
+        }
+        // In un altro genitore ciò che il testo eredita può cambiare.
+        let mappa = &self.copia.mappa;
+        let di_prima = e.genitore.and_then(|g| mappa.elemento(g)?.nodo);
+        let genitore = genitore.filter(|g| !mappa.e_radice(*g));
+        let mut attrs = Map::new();
+        if di_prima != genitore {
+            if self.carattere_dentro(di_prima) || self.carattere_dentro(genitore) {
+                return None;
+            }
+            for (i, voce) in crate::mappa::PITTURE.iter().enumerate() {
+                let ereditava = self.pittura_dentro(di_prima, i);
+                if ereditava != self.pittura_dentro(genitore, i) {
+                    let valore = ereditava.unwrap_or(voce.predefinito);
+                    attrs.insert(voce.nome.into(), json!(valore));
+                }
+            }
+        }
+        for (nome, valore) in &info.attributi {
+            if !DELL_ORIGINALE.contains(&nome.as_str()) {
+                attrs.insert(nome.clone(), json!(valore));
+            }
+        }
+        if !vicina_all_identita(t) {
+            let scritta = scrivi_trasformazione(t, locale.inverse(), nodo, 0.01);
+            attrs.insert("transform".into(), json!(scritta));
+        }
+        attrs.insert(DENTRO.into(), json!(dentro));
+        Some(("text".into(), attrs))
+    }
+
+    /// Vero se il posto `dentro` passa a un testo ciò che non è pittura
+    /// ([`crate::mappa::Pittura::cambia_i_testi`]). La radice vale per tutti.
+    fn carattere_dentro(&self, dentro: Option<NodeId>) -> bool {
+        let mappa = &self.copia.mappa;
+        let mut corrente = dentro;
+        while let Some(id) = corrente {
+            if let Some(i) = mappa.del_nodo(id) {
+                let mut sopra = mappa.risali(i);
+                return sopra.any(|e| e.tag != "svg" && e.pittura.cambia_i_testi());
+            }
+            corrente = self.gruppi_nuovi.get(&id).copied().flatten();
+        }
+        false
+    }
+
     fn per_id<'a>(&'a self, copie: &'a [Copiato]) -> PerId<'a> {
         let mut per_id = PerId::new();
         for c in copie {
@@ -245,9 +323,9 @@ impl Lavoro<'_> {
         per_id
     }
 
-    /// Rivolge alle copie i capi dei connettori copiati, quando ogni oggetto
-    /// nuovo ha il suo id: `copie` sono gli oggetti nuovi nell'ordine in cui
-    /// si scrivono. La copia numero `k` di un connettore si aggancia alla
+    /// Rivolge alle copie i capi dei connettori e le etichette copiati, quando
+    /// ogni oggetto nuovo ha il suo id: `copie` sono gli oggetti nuovi
+    /// nell'ordine in cui si scrivono. La copia numero `k` di un connettore si aggancia alla
     /// copia numero `k` dell'oggetto.
     pub(super) fn aggancia_le_copie(&mut self, copie: &[Copiato]) {
         let mut add = std::mem::take(&mut self.add);
@@ -265,11 +343,14 @@ impl Lavoro<'_> {
                 let Some(valore) = attrs.get(capo).and_then(Value::as_str) else {
                     continue;
                 };
-                match capo_della_copia(valore, |id| per_id.get(id)?.get(k?).copied()) {
+                match capo_della_copia(&capo[4..], valore, |id| per_id.get(id)?.get(k?).copied()) {
                     Some(nuovo) => attrs.insert(capo.into(), json!(nuovo)),
                     None => attrs.remove(capo),
                 };
             }
+        }
+        for op in &mut add {
+            testo_per_intero(op);
         }
         self.add = add;
     }
@@ -301,6 +382,38 @@ impl Lavoro<'_> {
     }
 }
 
+/// L'`add` di un `<text>` copiato ([`Lavoro::testo_copiato`]) col suo XML al
+/// posto dell'`elem`; ogni altro resta com'è.
+fn testo_per_intero(op: &mut Value) {
+    let Some(attrs) = op.pointer_mut("/elem/attrs").and_then(Value::as_object_mut) else {
+        return;
+    };
+    let Some(Value::String(dentro)) = attrs.remove(DENTRO) else {
+        return;
+    };
+    let mut raw = String::from("<text");
+    for (nome, valore) in attrs.iter() {
+        let valore = valore
+            .as_str()
+            .map_or_else(|| valore.to_string(), str::to_string);
+        raw.push_str(&format!(" {nome}=\"{}\"", in_un_attributo(&valore)));
+    }
+    raw.push_str(&format!(">{dentro}</text>"));
+    if let Some(op) = op.as_object_mut() {
+        op.remove("elem");
+        op.insert("raw".into(), json!(raw));
+    }
+}
+
+/// `valore` in un attributo: a capo e tabulazioni come riferimenti, che letti
+/// tali e quali diventerebbero spazi.
+fn in_un_attributo(valore: &str) -> String {
+    fub_abi::html::escape(valore)
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+        .replace('\t', "&#9;")
+}
+
 /// Quale copia dello stesso oggetto è `c`, che ha l'id `id`.
 fn numero(per_id: &PerId<'_>, c: &Copiato, id: &str) -> Option<usize> {
     let copie = per_id.get(c.originale.as_str())?;
@@ -309,18 +422,28 @@ fn numero(per_id: &PerId<'_>, c: &Copiato, id: &str) -> Option<usize> {
 
 /// Il capo `valore` rivolto alla copia del suo oggetto, che `copia` dà dal suo
 /// id; `None` se l'oggetto non è copiato.
-fn capo_della_copia<'a>(valore: &str, copia: impl Fn(&str) -> Option<&'a str>) -> Option<String> {
-    match fub_scene::connectors::read_connector_end(valore) {
-        Some(letto) => copia(&letto.id).map(|id| valore.replacen(&letto.id, id, 1)),
+fn capo_della_copia<'a>(
+    nome: &str,
+    valore: &str,
+    copia: impl Fn(&str) -> Option<&'a str>,
+) -> Option<String> {
+    let letto = match nome {
+        "along" => fub_scene::connectors::read_label_place(valore).map(|l| l.id),
+        "inside" => fub_scene::labels::read_inside(valore),
+        _ => fub_scene::connectors::read_connector_end(valore).map(|c| c.id),
+    };
+    match letto {
+        Some(letto) => copia(&letto).map(|id| valore.replacen(&letto, id, 1)),
         None => Some(valore.to_string()),
     }
 }
 
+/// Se `a` nomina l'oggetto a cui un connettore o un'etichetta si aggancia.
 fn e_un_capo(a: &ForeignAttribute) -> bool {
-    a.ns == fub_scene::FUB_NS && matches!(a.name.as_str(), "from" | "to")
+    a.ns == fub_scene::FUB_NS && matches!(a.name.as_str(), "from" | "to" | "along" | "inside")
 }
 
-/// Se `n`, o un oggetto dentro, è un connettore agganciato.
+/// Se `n`, o un oggetto dentro, è un connettore o un'etichetta agganciati.
 pub(super) fn ha_capi(n: &Node) -> bool {
     let suoi = n.extras().attrs.as_deref();
     suoi.is_some_and(|x| x.foreign.iter().any(e_un_capo))
@@ -336,7 +459,7 @@ fn cambia_i_capi<'a>(n: &mut Node, copia: &dyn Fn(&str) -> Option<&'a str>) {
             if !e_un_capo(a) {
                 return true;
             }
-            let nuovo = capo_della_copia(&a.value, copia);
+            let nuovo = capo_della_copia(&a.name, &a.value, copia);
             if let Some(nuovo) = &nuovo {
                 a.value = nuovo.clone();
             }

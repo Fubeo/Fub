@@ -157,7 +157,7 @@ pub(crate) fn references_of(element: &Element<'_>) -> Vec<String> {
 }
 
 /// Gli id a cui rimanda `element` con ciò che contiene, una volta ciascuno.
-fn references_within(doc: &Document<'_>, element: &Element<'_>) -> HashSet<String> {
+pub(crate) fn references_within(doc: &Document<'_>, element: &Element<'_>) -> HashSet<String> {
     let mut out = HashSet::new();
     let mut stack = vec![element];
     while let Some(at) = stack.pop() {

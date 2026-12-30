@@ -263,7 +263,25 @@ pub struct Pittura {
     /// I valori senza spazi ai bordi, solo per `svg`, `g` e `a`: le foglie
     /// possono essere decine di migliaia e i loro valori non si leggono mai.
     valori: Option<Box<[Option<String>; PITTURE.len()]>>,
+    /// Vero se un contenitore scrive ciò che un testo dentro eredita e che
+    /// non è pittura: il carattere, l'ancora, uno stile.
+    carattere: bool,
 }
+
+/// Gli attributi, oltre a quelli che cominciano per `font`, che cambiano un
+/// testo dentro il contenitore che li scrive.
+const DEL_CARATTERE: [&str; 10] = [
+    "class",
+    "direction",
+    "dominant-baseline",
+    "letter-spacing",
+    "style",
+    "text-anchor",
+    "text-rendering",
+    "word-spacing",
+    "writing-mode",
+    "xml:space",
+];
 
 impl Pittura {
     /// Legge gli attributi di pittura dal tag `tag` con gli attributi `attr`.
@@ -281,7 +299,20 @@ impl Pittura {
                 }
             }
         }
-        Pittura { scritti, valori }
+        let carattere = contenitore
+            && attr
+                .iter()
+                .any(|a| a.nome.starts_with("font") || DEL_CARATTERE.contains(&a.nome.as_str()));
+        Pittura {
+            scritti,
+            valori,
+            carattere,
+        }
+    }
+
+    /// [`Pittura::carattere`].
+    pub(crate) fn cambia_i_testi(&self) -> bool {
+        self.carattere
     }
 
     /// Vero se l'elemento scrive da sé l'attributo `indice` di [`PITTURE`].
@@ -323,6 +354,9 @@ pub struct InfoTesto {
     /// sciolte: un testo che si riscrive intero (in area, con un'altra
     /// interlinea) li tiene.
     pub attributi: Vec<(String, String)>,
+    /// Ciò che sta fra il tag di apertura e quello di chiusura, com'è scritto,
+    /// se una copia lo può portare con sé ([`dentro_un_testo`]).
+    pub dentro: Option<String>,
     /// `fub:wrap` letto: la larghezza di un testo in area.
     pub wrap: Option<f64>,
     /// L'id del tracciato privato che il `textPath` di un testo su tracciato segue (formato del
@@ -345,6 +379,33 @@ impl Elemento {
     pub fn id_del_file(&self) -> Option<&str> {
         self.id.as_deref()
     }
+}
+
+/// Il contenuto del `<text>` scritto in `corpo`, se vale anche in un altro
+/// posto del disegno: parole, `<tspan>`, titolo e descrizione, senza id e
+/// senza prefissi che non siano quello di Fub.
+pub(crate) fn dentro_un_testo(corpo: &str) -> Option<String> {
+    let (dopo_il_nome, attr) = crate::apertura::attributi(corpo, 0)?;
+    let fine = attr.last().map_or(dopo_il_nome, |a| a.a);
+    let dentro = corpo[fine..].trim_start().strip_prefix('>')?;
+    let dentro = dentro.strip_suffix("</text>")?;
+    for (i, _) in dentro.match_indices('<') {
+        let tag = dentro[i + 1..].trim_start_matches('/');
+        let nome = tag
+            .split(|c: char| c.is_ascii_whitespace() || matches!(c, '>' | '/'))
+            .next()?;
+        if !matches!(nome, "tspan" | "title" | "desc") {
+            return None;
+        }
+        let attr = crate::apertura::attributi(dentro, i)?.1;
+        let estraneo = |a: &crate::apertura::Attributo| {
+            a.nome == "id" || a.nome.split_once(':').is_some_and(|(p, _)| p != "fub")
+        };
+        if attr.iter().any(estraneo) {
+            return None;
+        }
+    }
+    Some(dentro.to_string())
 }
 
 /// Il motivo del `clipPath` privato di una maschera la cui forma è legata
@@ -438,6 +499,10 @@ pub struct Mappa {
     pittura_radice: Pittura,
     /// I contenitori con dentro qualcosa di estraneo che il motore non disegna.
     pub(crate) estranei: Vec<Vec<usize>>,
+    /// Gli oggetti del motore che nel file sono un estraneo con un id (un `<use>` con le sue
+    /// misure, una forma con un attributo che la scena non conosce): l'id e i titoli, com'erano
+    /// scritti. Un gruppo che si riscrive intero li rimette.
+    dagli_estranei: HashMap<NodeId, (String, String)>,
 }
 
 impl Mappa {
@@ -520,6 +585,7 @@ impl Mappa {
             ricette: Default::default(),
             pittura_radice: Pittura::default(),
             estranei: Vec::new(),
+            dagli_estranei: HashMap::new(),
         }
     }
 
@@ -528,6 +594,7 @@ impl Mappa {
     /// estranei che il motore non disegna, i testi estranei bloccati.
     pub(crate) fn leggi_il_resto(&mut self, testo: &str, items: &[Item], doc: &mut Document) {
         let mut coperti: Vec<&[usize]> = Vec::new();
+        let mut con_id: HashMap<String, String> = HashMap::new();
         for item in items {
             let figli = match item {
                 Item::Root(r) => {
@@ -564,8 +631,12 @@ impl Mappa {
                         // del suo corpo espanso, che il motore ricostruisce dalla ricetta.
                         if !coperti.iter().any(|c| p.starts_with(c)) {
                             let [da, a] = f.span.bytes;
-                            if non_disegnato(testo.get(da..a).unwrap_or("")) {
+                            let blocco = testo.get(da..a).unwrap_or("");
+                            if non_disegnato(blocco) {
                                 self.estranei.push(p.to_vec());
+                            }
+                            for t in crate::espansa::tratti(blocco).unwrap_or_default() {
+                                con_id.extend(t.id.map(|id| (id, t.titoli)));
                             }
                         }
                         0
@@ -576,6 +647,38 @@ impl Mappa {
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
         self.testi_bloccati(testo, items, doc);
+        self.lega_gli_estranei(con_id, doc);
+    }
+
+    /// Trova nel motore gli oggetti degli estranei `con_id` (l'id e i titoli). Un nome che più
+    /// oggetti hanno (un `<use>` ripete ciò che mostra) non dice quale è l'originale.
+    fn lega_gli_estranei(&mut self, mut con_id: HashMap<String, String>, doc: &Document) {
+        if con_id.is_empty() {
+            return;
+        }
+        let mut trovati: HashMap<&str, Vec<NodeId>> = HashMap::new();
+        doc.walk(|n| {
+            let nome = n.name.as_deref().filter(|nome| con_id.contains_key(*nome));
+            if let Some(nome) = nome {
+                trovati.entry(nome).or_default().push(n.id);
+            }
+        });
+        let soli: Vec<(NodeId, String)> = trovati
+            .into_iter()
+            .filter_map(|(nome, nodi)| match nodi[..] {
+                [nodo] if !self.per_nodo.contains_key(&nodo) => Some((nodo, nome.to_string())),
+                _ => None,
+            })
+            .collect();
+        for (nodo, id) in soli {
+            let titoli = con_id.remove(&id).unwrap_or_default();
+            self.dagli_estranei.insert(nodo, (id, titoli));
+        }
+    }
+
+    /// L'id e i titoli che il file dà a `nodo`, se lì è un estraneo.
+    pub(crate) fn dall_estraneo(&self, nodo: NodeId) -> Option<&(String, String)> {
+        self.dagli_estranei.get(&nodo)
     }
 
     /// Il corpo dell'elemento `id`, se ha una ricetta applicata.

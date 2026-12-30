@@ -187,7 +187,7 @@ describe("il Pennello tondo nell'editor", () => {
     expect(chiamate).toHaveLength(1);
     expect(chiamate[0]!.selection).toEqual([]);
     expect(chiamate[0]!.preview).toBe(false);
-    expect(chiamate[0]!.value).toEqual({ points: [[40, 60], [80, 64], [120, 60]], color: "#ff0000" });
+    expect(chiamate[0]!.value).toEqual({ points: [[40, 60], [80, 64], [120, 60]], color: "#ff0000", layer: "l1a2b3c4d" });
     expect(chiamate[0]!.value).not.toHaveProperty("size");
     expect(gesti(fake)).toHaveLength(0);
   });
@@ -218,7 +218,7 @@ describe("il Pennello tondo nell'editor", () => {
     await drag(editor, [[40, 60]]);
     const chiamate = comandi(fake);
     expect(chiamate).toHaveLength(1);
-    expect(chiamate[0]!.value).toEqual({ points: [[40, 60]], color: "#ff0000" });
+    expect(chiamate[0]!.value).toEqual({ points: [[40, 60]], color: "#ff0000", layer: "l1a2b3c4d" });
   });
 
   it("due colpi di fila sono due comandi, nell'ordine, col colore di ciascuno", async () => {

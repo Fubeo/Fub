@@ -6,20 +6,24 @@
 //!   ancora all'oggetto giusto. Non ha dove tenerli un pezzo che
 //!   l'esportazione non scrive: la forma che ritaglia, uno cotto in un
 //!   altro, uno senza riempimento né traccia, un gruppo vuoto.
-//! - **Restano fuori** i pezzi che nel file non sono un nodo solo e intero,
-//!   per ciò che il motore non legge (un `data-*`, una classe, un commento, un
-//!   `<tspan>` con un id): perdono id, titolo e quegli attributi. Così tutti i
-//!   pezzi di una ricetta che non vale più, che prendono id nuovi.
+//! - **Un pezzo che la scena non legge** (con un `data-*`, una classe, un
+//!   commento, un `<tspan>` con un id; un simbolo) tiene id e titolo se il
+//!   nome è di un oggetto solo. Classe, commento e `<tspan>` si perdono: il
+//!   motore non li ha.
+//! - **Restano fuori** i pezzi di una ricetta che non vale più: prendono id
+//!   nuovi.
 //! - **Il posto può cambiare**: i pezzi nascosti vanno dopo quelli ritagliati
 //!   (l'ordine resta nella ricetta), e di un pezzo con un effetto l'id sta
 //!   sulla forma dentro il filtro.
+//! - **Le misure di una forma coi parametri** (`fub:geom`) vanno dove va la
+//!   forma ([`crate::forma_mossa`]); se non la dicono più, resta un tracciato.
 //! - **Un id che non è della forma di Fub** (`g1a2b3c4d`, `Cerchio-1`) un
 //!   `add` non lo può dare: la scena lo vuole nuovo. Il gruppo nasce allora
 //!   in fondo alla radice con id provvisori, dove il suo percorso si conosce;
 //!   `ident` gli rende i suoi; un `move` lo porta al suo posto.
 
 use super::*;
-use crate::espansa::{tratti, Pezzo, Riscritti, Stampo};
+use crate::espansa::{attributo_fub, tratti, Forma, Pezzo, Riscritti, Stampo};
 use crate::mappa::Titolo;
 use fub_scene::{Item, Role};
 
@@ -61,6 +65,9 @@ impl Lavoro<'_> {
             Pezzo {
                 id: e.id.clone(),
                 titoli: scritti(mappa.titoli(&e.percorso)),
+                forma: e
+                    .ctm()
+                    .and_then(|ctm| Forma::di(n, &attributo_fub(n, "geom")?, ctm)),
             },
         );
         match e.id.as_deref().and_then(|id| mappa.corpo(id)) {
@@ -82,7 +89,17 @@ impl Lavoro<'_> {
             match suo.and_then(|i| Some((i, mappa.elemento(i)?))) {
                 Some((_, e)) if e.ritaglia => {}
                 Some((i, _)) => self.pezzo(c, i, fuori),
-                None => self.pezzi(c, sopra, fuori),
+                None => {
+                    if let Some((id, titoli)) = mappa.dall_estraneo(c.id) {
+                        let pezzo = Pezzo {
+                            id: Some(id.clone()),
+                            titoli: titoli.clone(),
+                            forma: None,
+                        };
+                        fuori.insert(c.id, pezzo);
+                    }
+                    self.pezzi(c, sopra, fuori)
+                }
             }
         }
     }
@@ -100,7 +117,7 @@ impl Lavoro<'_> {
             .map(|(k, n)| {
                 let pezzo = Pezzo {
                     id: Some(format!("k{k}")),
-                    titoli: String::new(),
+                    ..Pezzo::default()
                 };
                 (*n, pezzo)
             })
@@ -135,11 +152,17 @@ impl Lavoro<'_> {
                 .and_then(|k| k.parse::<usize>().ok())
                 .and_then(|k| numerati.get(k));
             if let Some(nodo) = nodo {
+                // Il motore tiene le misure di prima della ricetta: quelle di
+                // ora le dice il corpo, nello spazio del genitore.
+                let forma = nel_file.geom.as_deref().and_then(|geom| {
+                    Forma::di(self.copia.documento.node(*nodo)?, geom, e.ctm_genitore?)
+                });
                 fuori.insert(
                     *nodo,
                     Pezzo {
                         id: nel_file.id,
                         titoli: nel_file.titoli,
+                        forma,
                     },
                 );
             }
