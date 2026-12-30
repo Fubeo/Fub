@@ -372,7 +372,7 @@ impl Workspace {
     /// Quali spazi per-documento non hanno potuto seguire una rinomina (§13.2).
     /// Chi monta le mostra, e svuotandole se ne fa carico.
     pub fn doc_data_warnings(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.doc_data_warnings)
+        self.doc_data_warnings.take()
     }
 
     /// Porta dietro a una rinomina lo stato per-documento di **ogni** plugin
@@ -643,6 +643,9 @@ impl Workspace {
         if let Some(fault) = fault {
             return Err(fault);
         }
+        // Prima di raccogliere: ciò che un ripristino interrotto ha lasciato nel
+        // cestino è di una nota viva.
+        let still_parked = self.finish_interrupted_restores(&roots)?;
         if roots.is_empty() {
             return Ok(0);
         }
@@ -691,9 +694,57 @@ impl Workspace {
         // Lo spazio che una nota ha messo al sicuro cestinandosi vive quanto la
         // sua voce: finché è nel cestino è recuperabile, e con lei il suo stato.
         let parked = crate::docdata::collect_parked(storage.as_ref(), &roots, &|trash: &DocId| {
-            trashed.holds_entry(trash)
+            trashed.holds_entry(trash) || still_parked.contains(trash)
         })?;
         Ok(collected + parked)
+    }
+
+    /// Porta a termine i ripristini dal cestino che il programma non ha finito:
+    /// lo stato per-documento e l'organizzazione raggiungono la nota, che è già
+    /// tornata. Torna le voci il cui stato non si è lasciato spostare: la
+    /// raccolta lo lascia dov'è, e ci riprova l'apertura dopo.
+    ///
+    /// Ciò che la nota ha già sotto il suo nome è più nuovo, e resta suo.
+    fn finish_interrupted_restores(&self, roots: &[Utf8PathBuf]) -> Result<BTreeSet<DocId>> {
+        let vault = &self.docs.vault;
+        let mut waiting = BTreeSet::new();
+        for restore in vault.interrupted_restores()? {
+            if restore.ours {
+                waiting.insert(restore.trash);
+                continue;
+            }
+            let moved = crate::docdata::unpark(
+                vault.storage().as_ref(),
+                roots,
+                &restore.trash,
+                &restore.target,
+                crate::docdata::Occupant::Stays,
+            );
+            for message in &moved.messages {
+                tracing::warn!(
+                    target: "fub.kernel",
+                    "ripristino di {} ripreso: {message}",
+                    restore.target
+                );
+            }
+            let organized = restore.parked.as_ref().is_none_or(|parked| {
+                self.organization
+                    .unpark(restore.original.as_str(), restore.target.as_str(), parked)
+                    .inspect_err(|error| {
+                        self.organization.warn(format!(
+                            "l'organizzazione di {} non ha potuto tornare con la nota in {}: {error}",
+                            restore.original, restore.target
+                        ));
+                    })
+                    .is_ok()
+            });
+            if moved.stranded.is_none() && organized {
+                vault.settle_restore(&restore);
+            } else {
+                waiting.insert(restore.trash);
+            }
+        }
+        Ok(waiting)
     }
 
     /// I documenti da cui il cestino è passato: ciò che sta lì dentro **non è

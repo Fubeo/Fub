@@ -390,7 +390,13 @@ impl DocumentStoreHandle {
         trash: &DocId,
         to: &DocId,
     ) -> crate::docdata::Migration {
-        crate::docdata::unpark(self.vault.storage().as_ref(), roots, trash, to)
+        crate::docdata::unpark(
+            self.vault.storage().as_ref(),
+            roots,
+            trash,
+            to,
+            crate::docdata::Occupant::GivesWay,
+        )
     }
 
     /// Rimette nel cestino lo spazio che [`unpark_data`](Self::unpark_data) ne

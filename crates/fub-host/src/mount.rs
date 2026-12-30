@@ -652,9 +652,6 @@ pub(crate) fn mount_with_formats(
         for warning in ws.organization_warnings() {
             tracing::warn!(target: "fub.host", "organization: {warning}");
         }
-        for warning in ws.doc_data_warnings() {
-            tracing::warn!(target: "fub.host", "per-document state: {warning}");
-        }
         for kind in ws.undrawn_kinds() {
             tracing::warn!(target: "fub.host", "`{kind}` has no renderer: will degrade to generic rendering");
         }

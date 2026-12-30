@@ -955,6 +955,7 @@ impl Workspace {
         // in cui si guarda (vedi `CoreIndex::set_entry_observed`).
         let observed_at = crate::time::now_unix_millis();
         let Some((size, mtime)) = self.docs.vault.stat(id) else {
+            self.vanish_live(id);
             return self.indexes.core.remove_entry(id);
         };
         Some(self.set_entry_observed(id, size, mtime, fingerprint, observed_at))
@@ -998,6 +999,7 @@ impl Workspace {
         // senza questa riga una nota creata in una cartella nuova comparirebbe
         // in un albero che quella cartella non conosce fino alla riapertura.
         self.indexes.core.ensure_folders_of(id);
+        let before = self.indexes.core.entries.get(id).cloned();
         self.indexes.core.set_entry_observed(
             VaultEntry {
                 id: id.clone(),
@@ -1008,6 +1010,7 @@ impl Workspace {
             },
             observed_at,
         );
+        self.list_live(id, before.as_ref());
         kind
     }
 
@@ -1064,6 +1067,7 @@ impl Workspace {
         let _phase = tracing::info_span!(target: "fub.apertura", "store_entries").entered();
         let core = &self.indexes.core;
         let retained = self.retained_rows();
+        let resembling = super::rejoin::live::Resembling::new(&retained);
         // Ogni file si guarda **una volta**, qui, fuori dal lucchetto
         // dell'anagrafe: il confronto e la tabella nuova vengono dalle stesse
         // risposte. Guardarli due volte raddoppiava le domande al supporto
@@ -1117,7 +1121,10 @@ impl Workspace {
                     fingerprint: entry.fingerprint.clone().filter(|_| believed),
                     metadata: None,
                     rejoin: crate::rejoin::Rejoin {
-                        appeared: self.newcomers.get(&entry.id).map(|new| new.first),
+                        appeared: self
+                            .newcomers
+                            .get(&entry.id)
+                            .and_then(|new| resembling.first_seen(new)),
                         unread,
                         ..Default::default()
                     }

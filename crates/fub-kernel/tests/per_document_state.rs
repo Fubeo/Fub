@@ -30,6 +30,7 @@ use fub_kernel::{data_root, FormatRegistry, MachineSettings, Trust, Workspace};
 use fub_testkit::restore_document;
 
 #[cfg(unix)]
+mod interrupted_restore;
 mod unreadable_plugins;
 
 /// Un provider che non legge niente: qui i documenti servono a esistere, non a

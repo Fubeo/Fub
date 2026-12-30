@@ -18,6 +18,8 @@ pub(super) struct Pending {
     /// Le rinomine di una sessione che all'apertura non ha letto la tabella: le
     /// righe si compongono su quella del file, se adesso si legge.
     unread: Vec<UnreadMove>,
+    /// Fra le righe c'è una rinomina: aspettano il disco.
+    moved: bool,
     /// L'ultimo append non è riuscito: si riprova con la prossima riga, non a
     /// ogni evento del vault.
     stalled: bool,
@@ -79,7 +81,7 @@ impl EntryStore {
                 None if table.get(to).is_some_and(&is_to) => {}
                 None => changes.push((to.clone(), None)),
             }
-            // Una nota nata da poco non ha ancora una riga: ciò che le è rimasto
+            // Una nota di cui la riga non si è scritta: ciò che le è rimasto
             // indietro ne vuole una lo stesso, o alla prossima apertura è di
             // nessuno e la raccolta lo toglie.
             let left = row
@@ -106,7 +108,9 @@ impl EntryStore {
             let mut changes = moves(known);
             changes.extend(doubts.into_iter().map(|(id, row)| (id, Some(row))));
             changes
-        })
+        })?;
+        self.pending.lock().map_err(|and| and.to_string())?.moved = true;
+        Ok(())
     }
 
     /// La riga di `id` non dice più niente: ciò che stava sotto quel nome si è
@@ -164,25 +168,32 @@ impl EntryStore {
             std::mem::take(&mut *pending)
         };
         let written = self
-            .append_rows(&taken.rows)
+            .append_rows(&taken.rows, taken.moved)
             .and_then(|()| self.append_unread(&taken.unread));
         if written.is_err() {
             let mut pending = self.pending.lock().map_err(|and| and.to_string())?;
             taken.rows.append(&mut pending.rows);
             taken.unread.append(&mut pending.unread);
+            taken.moved |= pending.moved;
             taken.stalled = true;
             *pending = taken;
         }
         written
     }
 
-    fn append_rows(&self, rows: &[Mutation]) -> Result<(), String> {
+    /// `moved`: fra le righe c'è una rinomina, i cui dati sono già sul disco
+    /// sotto il nome nuovo.
+    fn append_rows(&self, rows: &[Mutation], moved: bool) -> Result<(), String> {
         if rows.is_empty() {
             return Ok(());
         }
-        self.storage
-            .append(&self.path, &serialize(rows))
-            .map_err(|and| format!("cannot write {}: {and}", self.path))
+        let bytes = serialize(rows);
+        let written = if moved {
+            self.storage.append_synced(&self.path, &bytes)
+        } else {
+            self.storage.append(&self.path, &bytes)
+        };
+        written.map_err(|and| format!("cannot write {}: {and}", self.path))
     }
 
     /// Le rinomine di una tabella che all'apertura non si leggeva. Il file può
@@ -214,7 +225,7 @@ impl EntryStore {
                 apply(&mut table, id, row);
             }
         }
-        self.append_rows(&rows)
+        self.append_rows(&rows, true)
     }
 
     /// Il file ha tutto ciò che la memoria sa? Lo chiede chi tiene `writer`.
@@ -323,4 +334,103 @@ pub(super) fn serialize(mutations: &[Mutation]) -> Vec<u8> {
         lines.push(b'\n');
     }
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    use camino::Utf8Path;
+
+    use super::*;
+    use crate::storage::{DirEntry, MemStorage, Merge, Stat, VaultStorage};
+
+    /// Conta le aggiunte che aspettano il disco e quelle che no.
+    #[derive(Default)]
+    struct Counting {
+        inner: MemStorage,
+        plain: AtomicUsize,
+        synced: AtomicUsize,
+    }
+
+    impl VaultStorage for Counting {
+        fn read(&self, path: &Utf8Path) -> std::io::Result<Vec<u8>> {
+            self.inner.read(path)
+        }
+        fn write(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<Stat> {
+            self.inner.write(path, bytes)
+        }
+        fn update(&self, path: &Utf8Path, merge: Merge<'_>) -> std::io::Result<()> {
+            self.inner.update(path, merge)
+        }
+        fn append(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+            self.plain.fetch_add(1, Ordering::Relaxed);
+            self.inner.append(path, bytes)
+        }
+        fn append_synced(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+            self.synced.fetch_add(1, Ordering::Relaxed);
+            self.inner.append(path, bytes)
+        }
+        fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+            self.inner.rename(from, to)
+        }
+        fn rename_no_replace(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+            self.inner.rename_no_replace(from, to)
+        }
+        fn remove(&self, path: &Utf8Path) -> std::io::Result<()> {
+            self.inner.remove(path)
+        }
+        fn list(&self, dir: &Utf8Path) -> std::io::Result<Vec<DirEntry>> {
+            self.inner.list(dir)
+        }
+        fn stat(&self, path: &Utf8Path) -> std::io::Result<Stat> {
+            self.inner.stat(path)
+        }
+        fn remove_empty_dir(&self, dir: &Utf8Path) -> std::io::Result<()> {
+            self.inner.remove_empty_dir(dir)
+        }
+    }
+
+    fn row(size: u64) -> StoredEntry {
+        StoredEntry {
+            size,
+            mtime: 1,
+            change_stamp: None,
+            identity: None,
+            fingerprint: None,
+            metadata: None,
+            rejoin: None,
+        }
+    }
+
+    /// Senza corrente subito dopo una rinomina, la riga che la racconta deve
+    /// esserci: i dati sono già sotto il nome nuovo. Il salvataggio di una nota
+    /// non aspetta niente.
+    #[test]
+    fn only_a_rename_waits_for_the_disk() {
+        let storage = Arc::new(Counting::default());
+        let store = EntryStore::open(Utf8Path::new("/v"), storage.clone());
+        let (from, to) = (DocId::new("a.md"), DocId::new("b.md"));
+        let counts = || {
+            (
+                storage.plain.load(Ordering::Relaxed),
+                storage.synced.load(Ordering::Relaxed),
+            )
+        };
+
+        store.remember(from.clone(), row(1)).unwrap();
+        store.flush().unwrap();
+        assert_eq!(counts(), (1, 0));
+
+        store
+            .renamed(&from, &to, None, None, Vec::new(), |_| false)
+            .unwrap();
+        store.flush().unwrap();
+        assert_eq!(counts(), (1, 1));
+
+        store.remember(to, row(2)).unwrap();
+        store.flush().unwrap();
+        assert_eq!(counts(), (2, 1));
+    }
 }

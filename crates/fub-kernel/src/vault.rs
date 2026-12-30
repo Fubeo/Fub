@@ -4,6 +4,7 @@
 //! path ⇆ [`DocId`]. Non sa cosa sia il markdown.
 
 mod gitignore;
+mod restore;
 mod trash_list;
 
 use std::sync::Arc;
@@ -24,6 +25,7 @@ use crate::time::{stamp_from_unix, Clock, SystemClock};
 use crate::transfer::FileWitness;
 use fub_abi::schema::SchemaVersion;
 use gitignore::read_gitignore;
+pub use restore::{CompletedVaultRestore, PreparedVaultRestore};
 
 fn is_absent_path_error(error: &std::io::Error) -> bool {
     matches!(
@@ -218,6 +220,10 @@ struct TrashSidecar {
     /// renderebbe illeggibili i sidecar di chi aggiorna.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     parked: Option<ParkedOrganization>,
+    /// Il ripristino in corso, scritto prima che il file esca dal cestino
+    /// ([`restore::Restoring`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    restoring: Option<restore::Restoring>,
 }
 
 /// Il timbro di un file: ciò che il supporto sa dirne **senza aprirlo**, e che
@@ -584,192 +590,6 @@ impl CompletedVaultTrash {
         &self.vault
     }
 }
-/// Ripristino preparato senza I/O. La voce, la destinazione e la revisione
-/// letta dal parser sono owned, quindi la mossa può avvenire senza custodire il
-/// workspace.
-#[must_use = "il ripristino preparato deve essere invocato"]
-pub struct PreparedVaultRestore {
-    vault: Vault,
-    entry: TrashEntry,
-    target: DocId,
-    revision: Revision,
-}
-
-/// File già uscito dal cestino, con tutto ciò che serve per committarlo,
-/// annullarlo una volta sola oppure finalizzarlo.
-#[must_use = "un ripristino completato deve essere finalizzato o annullato"]
-pub struct CompletedVaultRestore {
-    vault: Vault,
-    entry: TrashEntry,
-    target: DocId,
-    revision: Revision,
-    stat: Stat,
-    identity: Option<FileIdentity>,
-    sidecar: Option<Vec<u8>>,
-    /// Cosa la voce aveva messo al sicuro dell'organizzazione, **se** chi l'ha
-    /// cestinata metteva al sicuro lo stato (`None`: una voce di prima, o di
-    /// un'altra applicazione, o con un sidecar che non si comprende).
-    parked: Option<ParkedOrganization>,
-}
-
-impl PreparedVaultRestore {
-    /// Riconvalida la fotografia esatta del cestino e i byte letti dal parser,
-    /// poi esegue l'unica mossa autorevole senza rimuovere il sidecar.
-    pub fn invoke(self) -> Result<CompletedVaultRestore> {
-        let PreparedVaultRestore {
-            vault,
-            entry,
-            target,
-            revision,
-        } = self;
-        let current = vault
-            .list_trash()?
-            .into_iter()
-            .find(|candidate| candidate.id == entry.id)
-            .ok_or_else(|| KernelError::NotFound(entry.id.to_string()))?;
-        if current != entry {
-            return Err(KernelError::Stale(entry.id.to_string()));
-        }
-
-        let source = vault.path_for(&entry.id)?;
-        let stat_before = vault
-            .storage
-            .stat(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        if !stat_before.is_file() {
-            return Err(KernelError::Stale(entry.id.to_string()));
-        }
-        let identity_before = vault
-            .storage
-            .file_identity(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        let fingerprint =
-            fingerprint_of(vault.storage.as_ref(), &source).map_err(|source_error| {
-                KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                }
-            })?;
-        let stat_after = vault
-            .storage
-            .stat(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        let identity_after = vault
-            .storage
-            .file_identity(&source)
-            .map_err(|source_error| KernelError::Io {
-                path: source.clone(),
-                source: source_error,
-            })?;
-        if stat_before != stat_after || identity_before != identity_after || fingerprint != revision
-        {
-            return Err(KernelError::Stale(entry.id.to_string()));
-        }
-        let sidecar = vault.read_raw_trash_sidecar(&entry.id)?;
-        // Con le stesse verifiche di `list_trash`: un sidecar di un altro file o
-        // di una versione che non si conosce vale come un sidecar che non c'è.
-        let parked = vault
-            .read_trash_sidecar(&entry.id, &stat_after)?
-            .and_then(|sidecar| sidecar.parked);
-        vault.rename_no_replace(&entry.id, &target)?;
-        Ok(CompletedVaultRestore {
-            vault,
-            entry,
-            target,
-            revision,
-            stat: stat_after,
-            identity: identity_after,
-            sidecar,
-            parked,
-        })
-    }
-}
-
-impl CompletedVaultRestore {
-    pub fn entry(&self) -> &TrashEntry {
-        &self.entry
-    }
-
-    pub fn target(&self) -> &DocId {
-        &self.target
-    }
-
-    pub fn revision(&self) -> &Revision {
-        &self.revision
-    }
-
-    pub fn stat(&self) -> Stat {
-        self.stat
-    }
-
-    pub fn identity(&self) -> Option<FileIdentity> {
-        self.identity
-    }
-
-    /// L'organizzazione che la nota si era portata via cestinata, se la voce era
-    /// di chi metteva al sicuro lo stato: `None` vuol dire una voce di prima,
-    /// il cui stato sta ancora sotto il path d'origine.
-    pub fn parked_organization(&self) -> Option<&ParkedOrganization> {
-        self.parked.as_ref()
-    }
-
-    /// Rimette nel cestino soltanto il file ancora identico a quello mosso e
-    /// soltanto se anche il sidecar è rimasto byte per byte invariato.
-    pub fn rollback(self) -> Result<()> {
-        let source = self.vault.path_for(&self.target)?;
-        let current_stat =
-            self.vault
-                .storage
-                .stat(&source)
-                .map_err(|source_error| KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                })?;
-        let current_identity =
-            self.vault
-                .storage
-                .file_identity(&source)
-                .map_err(|source_error| KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                })?;
-        let current_revision =
-            fingerprint_of(self.vault.storage.as_ref(), &source).map_err(|source_error| {
-                KernelError::Io {
-                    path: source.clone(),
-                    source: source_error,
-                }
-            })?;
-        if self.vault.exists(&self.entry.id)
-            || current_stat != self.stat
-            || current_identity != self.identity
-            || current_revision != self.revision
-            || self.vault.read_raw_trash_sidecar(&self.entry.id)? != self.sidecar
-        {
-            return Err(KernelError::Stale(self.target.to_string()));
-        }
-        self.vault.rename_no_replace(&self.target, &self.entry.id)
-    }
-
-    /// Il file è ormai committato: il sidecar derivato può essere rimosso senza
-    /// cambiare l'esito autorevole del ripristino.
-    pub fn finalize(self) {
-        let _ = self
-            .vault
-            .storage
-            .remove(&self.vault.trash_sidecar_path(&self.entry.id));
-    }
-}
-
 /// Sweep distruttivo del cestino preparato senza eseguire I/O.
 ///
 /// Possiede la fotografia del vault — radice e handle dello storage inclusi —
@@ -803,6 +623,9 @@ pub struct Vault {
     gitignore: GitignoreRules,
     /// L'orologio con cui il cestino timbra nomi e sidecar.
     clock: Arc<dyn Clock>,
+    /// Le voci del cestino che **questa** apertura sta ripristinando: la
+    /// ripresa di un ripristino interrotto non tocca chi è ancora al lavoro.
+    restoring: Arc<crate::poison::Shelter<std::collections::BTreeSet<DocId>>>,
 }
 
 impl Vault {
@@ -847,6 +670,7 @@ impl Vault {
             root,
             storage,
             clock: Arc::new(SystemClock),
+            restoring: Arc::new(crate::poison::Shelter::new(Default::default())),
             settings: None,
             gitignore,
         })
@@ -1578,6 +1402,7 @@ impl Vault {
             // la aggiunge subito dopo ([`Vault::park_organization`]), ma il
             // marcatore c'è da subito, anche se il passo dopo non riesce.
             parked: Some(ParkedOrganization::default()),
+            restoring: None,
         })
         .expect("a path is always serializable");
         self.storage
