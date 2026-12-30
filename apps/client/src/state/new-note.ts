@@ -12,7 +12,7 @@ import { t } from "../i18n/strings";
 import type { PopoverAnchor } from "../kit";
 import { chooseNoteType } from "../ui/note-type-menu";
 import { notify } from "../ui/notify";
-import { focusEditor, openDocument, showNewNoteMode } from "./document-controller";
+import { focusEditor, openDocument, openingsSoFar, showNewNoteMode } from "./document-controller";
 import { markFreshTitle } from "./fresh-title";
 import { layout } from "./layout";
 import { leavesFor } from "./leave-pane";
@@ -35,6 +35,10 @@ export interface NewNoteOptions {
   readonly choose?: TypeChooser;
   /// Appena la nota è nata, prima di aprirla (l'albero apre la sua cartella).
   readonly beforeOpen?: (doc: string) => void;
+  /// Una nota che la shell fa da sola, senza un gesto (l'avvio): come in
+  /// `OpenOptions`. Se intanto si è aperto un documento non nasce, e se era già
+  /// nata resta nell'albero. Scelto un tipo dal menu il gesto c'è, e non conta più.
+  readonly unlessOpenedSince?: number;
 }
 
 export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promise<void> {
@@ -42,7 +46,8 @@ export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promis
   // La cartella è del vault in cui si è chiesto: se intanto la finestra ne apre
   // un altro la nota non nasce, e quella già nata non si apre lì.
   const visit = vaultVisit();
-  const here = (): boolean => visit === vaultVisit();
+  let decided = options.unlessOpenedSince;
+  const here = (): boolean => visit === vaultVisit() && (decided === undefined || decided === openingsSoFar());
   /// Se la scheda che si vede tiene del testo non si crea niente: la nota
   /// resterebbe un file che nessuno ha aperto. Si chiede al gesto, prima che il
   /// menu dei tipi prenda il fuoco, e di nuovo quando sta per nascere.
@@ -60,8 +65,11 @@ export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promis
       if (!await gives()) return;
       created = await createNote(undefined, folder);
     } else {
+      if (!here()) return;
       const chosen = await (options.choose ?? chooseNoteType)(list, options.anchor ?? newNoteAnchor());
-      if (chosen === undefined || !await gives()) return;
+      if (chosen === undefined) return;
+      decided = undefined;
+      if (!await gives()) return;
       created = chosen === null ? await createNote(undefined, folder) : await createFromType(chosen, folder);
       if (chosen !== null) refreshDocuments();
     }
@@ -70,7 +78,7 @@ export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promis
       options.beforeOpen?.(created);
       // Si è scritto altrove mentre nasceva: resta davanti quel testo, e la nota
       // è nell'albero.
-      if (!await openDocument(created, { pane })) return;
+      if (!await openDocument(created, { pane, unlessOpenedSince: decided })) return;
       // Nella modalità di serie, col titolo, anche da un riquadro in Sorgente.
       await showNewNoteMode(created, await preferredPaneMode());
       // Intanto si è andati in un altro riquadro: il cursore resta là.

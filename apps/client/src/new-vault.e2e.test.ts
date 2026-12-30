@@ -307,8 +307,30 @@ describe("il benvenuto quando qualcosa va storto", () => {
     await settle();
     forget(1);
     await waitFor("resta solo Tre", () => names().join() === "Tre");
+    // Si è già andati altrove: la rilettura superata non riporta indietro il fuoco.
+    document.getElementById("onboarding-create")!.focus();
     release();
     await settle();
     expect(names()).toEqual(["Tre"]);
+    expect(document.activeElement?.id).toBe("onboarding-create");
+  });
+
+  it("chiusa la finestra, un «togli» in viaggio non ridisegna i recenti", async () => {
+    const fake = createFakeHost({
+      file: {},
+      initialVault: null,
+      knownVaults: ["Uno", "Due"].map((name) => ({ root: `/${name.toLowerCase()}`, name, icon: null, favorite: false, last_opened: 0, keys_seen: {}, keys_seen_profiles: {} })),
+    });
+    await start(fake);
+    await waitFor("i recenti si vedono", () => document.querySelectorAll("#onboarding-recent .link-button").length === 2);
+    const unlock = fake.throttle("forgetVault");
+    document.querySelector<HTMLButtonElement>("#onboarding-recent .onboarding-forget")!.click();
+    await waitFor("la richiesta è partita", () => fake.atGate("forgetVault").length === 1);
+    activeStop!();
+    activeStop = null;
+    const reads = fake.atGate("knownVaults").length;
+    unlock();
+    await settle();
+    expect(fake.atGate("knownVaults")).toHaveLength(reads);
   });
 });
