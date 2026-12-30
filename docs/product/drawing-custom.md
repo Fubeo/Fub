@@ -63,8 +63,8 @@ Che cosa fa ora, e che cosa resta:
 
 «Ripristina» riporta lo spazio in uso ai suoi dati. «Salva lo spazio di
 lavoro…» salva con un nome la colonna, la scheda, la sezione e i righelli
-dell'editor, e non si può usare il nome di uno spazio di serie né di un altro
-spazio salvato. «Gestisci gli spazi di lavoro…» sceglie uno spazio salvato, e
+dell'editor. Il nome di uno spazio di serie non si può usare; con quello di
+uno spazio salvato Fub chiede prima di sostituirlo. «Gestisci gli spazi di lavoro…» sceglie uno spazio salvato, e
 lo rinomina o lo elimina; eliminare lo spazio in uso torna al Completo.
 
 Gli spazi salvati sono in `draw.workspaces`, un elenco di voci JSON, ognuna

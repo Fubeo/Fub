@@ -9,6 +9,7 @@
 // `ui/dialogs.ts`: niente DOM proprio qui oltre a quelle.
 
 import type { SurfaceWorkspace, SurfaceWorkspaceAction, SurfaceWorkspaceChoice } from "../core/registry";
+import { confirm } from "../../platform/confirm";
 import { notify } from "../../ui/notify";
 import { pickFromList, promptText } from "../../ui/dialogs";
 import { t, type DrawKey } from "./strings";
@@ -71,7 +72,7 @@ function messaggioEsito(esito: EsitoSalvataggio): string {
     case "nome-occupato":
       return t("draw.workspace.save.taken");
     case "non-trovato":
-      return t("draw.workspace.manage.failed", { reason: esito });
+      return t("draw.workspace.manage.gone");
   }
 }
 
@@ -89,6 +90,14 @@ export function createWorkspaceBand(deps: WorkspaceBandDeps): SurfaceWorkspace {
     if (nome === null) return;
     const pulito = nome.trim();
     if (!nomeUsabile(pulito)) return;
+    const occupato = leggi().salvati.find((spazio) => stessoNome(spazio.nome, pulito));
+    if (occupato !== undefined) {
+      const sostituisce = await confirm(t("draw.workspace.save.replace", { name: occupato.nome }), {
+        title: t("draw.workspace.save.title"),
+        okLabel: t("draw.workspace.save.replace.ok"),
+      });
+      if (!sostituisce) return;
+    }
     const stato = deps.read();
     const esistente = leggi().salvati.find((spazio) => stessoNome(spazio.nome, pulito));
     const id = esistente?.id ?? nuovoIdSpazio(stato.savedRaw);

@@ -150,6 +150,47 @@ describe("la finestra Dati del grafico", () => {
     expect(porta.leggi).toHaveBeenCalledTimes(1);
   });
 
+  it("mentre Applica lavora, e finché i dati non arrivano, le celle non si scrivono", async () => {
+    let letti!: (v: { dati: DatiGrafico; tipo: string | null }) => void;
+    let presi!: (v: { rifiuto: string | null }) => void;
+    const porta = portaFinta({
+      leggi: vi.fn(() => new Promise<{ dati: DatiGrafico; tipo: string | null }>((r) => (letti = r))),
+      manda: vi.fn(() => new Promise<{ rifiuto: string | null }>((r) => (presi = r))),
+    });
+    const ferme = (): boolean[] => [...new Set(celle().map((c) => c.readOnly))];
+    apriFinestraDatiGrafico(porta, parola, vita());
+    expect(ferme()).toEqual([]);
+    expect(tasto("addRow").disabled).toBe(true);
+    letti({ dati: DATI, tipo: "column" });
+    await attesa();
+    expect(ferme()).toEqual([false]);
+    scrivi(celle()[3]!, "9");
+    tasto("apply").focus();
+    tasto("apply").click();
+    expect(ferme()).toEqual([true]);
+    expect(tasto("revert").disabled).toBe(true);
+    presi({ rifiuto: null });
+    await attesa();
+    expect(ferme()).toEqual([true]);
+    letti({ dati: DATI, tipo: "column" });
+    await attesa();
+    expect(ferme()).toEqual([false]);
+    expect(document.activeElement).toBe(tasto("apply"));
+  });
+
+  it("un motore che cade durante Applica lo dice e lascia riprovare con ciò che si è scritto", async () => {
+    const porta = portaFinta({ manda: vi.fn(() => Promise.reject(new Error("caduto"))) });
+    apriFinestraDatiGrafico(porta, parola, vita());
+    await attesa();
+    scrivi(celle()[3]!, "9");
+    tasto("apply").click();
+    await attesa();
+    expect(finestra()!.textContent).toContain("dati:errore");
+    expect(tasto("apply").disabled).toBe(false);
+    expect(celle()[3]!.value).toBe("9");
+    expect(celle()[3]!.readOnly).toBe(false);
+  });
+
   it("senza un grafico scelto lo dice; Ripristina rilegge e la risposta vecchia non vince", async () => {
     let risolvi: ((v: { dati: DatiGrafico; tipo: string | null } | null) => void)[] = [];
     const porta = portaFinta({ leggi: vi.fn(() => new Promise<{ dati: DatiGrafico; tipo: string | null } | null>((r) => risolvi.push(r))) });

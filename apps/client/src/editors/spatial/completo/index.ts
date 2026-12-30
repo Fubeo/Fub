@@ -56,7 +56,7 @@ import { passoSulTesto, VOCI_DI_STILE } from "./facce-testo";
 import { ALLINEA_TESTO, registraTesto } from "./testo-sezioni";
 import type { Teardown } from "../../../ui/lifetime";
 import { languageCurrent } from "../../../i18n/strings";
-import { confirm } from "../../../platform/confirm";
+import { chiediEffettoGiaApplicato } from "./effetto-gia-applicato";
 import type { ToolSpec } from "../tools/registry";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { CassettoOptions, FamigliaCassetto, StrumentoCassetto } from "../tools/editor/chrome/drawer";
@@ -565,13 +565,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (chiuso) return false;
       if (prima !== undefined && index >= 0) {
         const effetto = etichettaDi(voce).replace(/…$/u, "");
-        const modifica = await confirm(t("draw.effectExists.question", { effetto }), {
-          title: t("draw.effectExists.title"),
-          okLabel: t("draw.effectExists.edit"),
-          cancelLabel: t("draw.effectExists.addNew"),
-        });
-        if (chiuso) return false;
-        if (modifica) {
+        const risposta = await chiediEffettoGiaApplicato(effetto, vitaFinestreColori);
+        if (chiuso || risposta === null) return false;
+        if (risposta === "modifica") {
           await modificaEffetto(voce, { index, item: null, ...((pile?.length ?? 0) > 1 ? { aligned: true } : {}) }, prima.effetti[index]!.params);
           return false;
         }
