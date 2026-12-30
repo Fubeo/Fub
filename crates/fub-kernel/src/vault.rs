@@ -1575,6 +1575,7 @@ impl Vault {
     /// timbrate) e ricostruibile senza stato.
     fn trash_sidecar_path(&self, trashed: &DocId) -> Utf8PathBuf {
         let name = file_name_of(trashed.as_str());
+        let name = crate::storage::fitting(name, ".json".len());
         self.trash_metadata_dir().join(format!("{name}.json"))
     }
 

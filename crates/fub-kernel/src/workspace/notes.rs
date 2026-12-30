@@ -122,19 +122,17 @@ impl Workspace {
         // cartella che non si svuota mai. Tutto il resto — anche un solo file
         // nascosto — la tiene in piedi.
         let listed = storage.list(&path).map_err(|source| io(&path, source))?;
-        let names: std::collections::HashSet<&str> = listed
+        let locks: std::collections::HashSet<String> = listed
             .iter()
             .filter_map(|entry| entry.path.file_name())
+            .map(crate::storage::lock_name)
             .collect();
         let mut orphans = Vec::new();
         for entry in &listed {
             let orphan = entry.stat.kind == crate::storage::EntryKind::File
-                && entry
-                    .path
-                    .file_name()
-                    .and_then(|name| name.strip_prefix('.'))
-                    .and_then(|name| name.strip_suffix(".lock"))
-                    .is_some_and(|owner| !owner.is_empty() && !names.contains(owner));
+                && entry.path.file_name().is_some_and(|name| {
+                    crate::storage::is_write_lock(name) && !locks.contains(name)
+                });
             if !orphan {
                 return Err(KernelError::Io {
                     path,
