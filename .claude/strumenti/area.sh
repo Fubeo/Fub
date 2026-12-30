@@ -43,7 +43,8 @@ case ${1:-} in
 import sys
 p, r, d = sys.argv[1:]
 import runpy
-ordina = runpy.run_path(f"{d}/todo-unione.py")["ordina"]
+u = runpy.run_path(f"{d}/todo-unione.py")
+ordina = lambda s: u["ordina"](u["piene"](s))
 s = open(p, encoding="utf-8").read().split("\n")
 if r in s:
     s.remove(r)
@@ -75,7 +76,8 @@ python3 - "$wt/$TODO" "$t" "$sez" "$FUB_DIR" <<'PY' || exit 1
 import sys
 p, t, sez, d = sys.argv[1:]
 import runpy
-ordina = runpy.run_path(f"{d}/todo-unione.py")["ordina"]
+u = runpy.run_path(f"{d}/todo-unione.py")
+ordina = lambda s: u["ordina"](u["piene"](s))
 s = open(p, encoding="utf-8").read().split("\n")
 riga = "- " + t
 if any(l.startswith("- ") and t in l for l in s):
