@@ -224,6 +224,29 @@ describe("la Bacheca su uno Stato", () => {
     } finally { done(); }
   });
 
+  it("da tastiera il fuoco segue la scheda spostata, e Alt con la freccia in fondo non passa alla finestra", async () => {
+    const { host, done } = mount(NOTES);
+    try {
+      await ready(host);
+      const opener = () => host.querySelector<HTMLButtonElement>('.base-kanban-card[data-doc="Campo.md"] button')!;
+      const press = (key: string): KeyboardEvent => {
+        const event = new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(event);
+        return event;
+      };
+      opener().focus();
+      for (const lane of ["In attesa", "In corso", "Da fare"]) {
+        press("ArrowLeft");
+        await vi.waitFor(() => {
+          expect(cardsOf(host, lane)).toContain("Campo.md");
+          expect(document.activeElement).toBe(opener());
+        });
+      }
+      expect(press("ArrowLeft").defaultPrevented).toBe(true);
+      expect(cardsOf(host, "Da fare")).toEqual(["Campo.md"]);
+    } finally { done(); }
+  });
+
   it("una scrittura che non riesce lascia la nota e la scheda dov'erano, e la barra lo dice", async () => {
     notified.length = 0;
     const { host, files, fail, done } = mount(NOTES);

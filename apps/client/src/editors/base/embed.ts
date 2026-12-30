@@ -6,7 +6,8 @@ import type { CustomRenderContext } from "../../ui/custom";
 import { onEvent } from "../../state/kernel";
 import { vaultArg } from "../../state/vault";
 import { BASE_RENDERER_NS, parseBaseEmbed, type BaseDocumentWrites } from "./data";
-import { appMapTiles, mountBaseSurface, vaultPropertyTypes } from "./surface";
+import { appMapTiles } from "./map-view";
+import { mountBaseSurface, vaultPropertyTypes } from "./surface";
 
 /// Una Base incorporata in una nota: un `![[Nome.base]]` (payload con `base`)
 /// ha la superficie, le porte e i gesti di un `.base` aperto e scrive nel file;

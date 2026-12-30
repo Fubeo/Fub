@@ -880,8 +880,9 @@ export function createDocumentSurfaceRegistry(
     // shell condivide con gli altri editor.
     factory: {
       load: async () => {
-        const [{ appMapTiles, mountBaseSurface, vaultPropertyTypes }, { baseSourceMode }, { withTextSource }] = await Promise.all([
+        const [{ mountBaseSurface, vaultPropertyTypes }, { appMapTiles }, { baseSourceMode }, { withTextSource }] = await Promise.all([
           import("../base/surface"),
+          import("../base/map-view"),
           import("../base/data"),
           import("../text/source-mode"),
         ]);
