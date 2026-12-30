@@ -74,6 +74,7 @@ mod fs_atomic;
 mod fs_storage;
 mod fs_trait;
 mod mem;
+mod service_name;
 
 pub use api::{
     ConditionalWrite, DirEntry, EntryKind, FileIdentity, FileWitness, Merge, Stat, VaultStorage,
@@ -105,12 +106,14 @@ use fs_storage::{
     witness_of_file, TMP_SEQ,
 };
 pub(crate) use fs_storage::{
-    create_temporary, folder_refuses, is_write_lock, is_write_temporary, refuse_read_only,
-    temp_name, ReadOnlyFile, ReadOnlyFolder, WriteBits, TEMP_FILE_EXPIRY_MS,
+    create_temporary, folder_refuses, is_write_lock, is_write_temporary, lock_name,
+    refuse_read_only, temp_name, ReadOnlyFile, ReadOnlyFolder, WriteBits, TEMP_FILE_EXPIRY_MS,
 };
 #[cfg(windows)]
 pub(crate) use fs_storage::{windows_change_stamp, windows_identity};
 pub use mem::MemStorage;
+use service_name::fitting_any_case;
+pub(crate) use service_name::{fitting, head, is_shortened};
 
 #[cfg(test)]
 mod tests;

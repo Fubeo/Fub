@@ -1278,5 +1278,15 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
                  chiedere un'icona alla rete di casa. Non è un nome di Fub.",
             ),
         ),
+        (
+            "crates/fub-kernel/src/storage/service_name.rs::fitting_any_case",
+            (
+                Family::ContextualCase,
+                "l'impronta di un nome accorciato, per il lock: su un disco che non distingue le \
+                 maiuscole due grafie sono lo stesso file e devono prendere lo stesso lock. Diverge \
+                 dalle altre perché sbagliare per eccesso non costa: due file distinti che dividono \
+                 un lock si aspettano, e nessuno dei due viene scambiato per l'altro.",
+            ),
+        ),
     ]
 }
