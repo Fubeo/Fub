@@ -1,6 +1,15 @@
 //! Avvisi della sessione, chiusura del vault e accesso alla sessione corrente.
 
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
 use super::*;
+
+/// Quanto la chiusura dell'app aspetta uno snapshot in corso. Oltre si esce lo
+/// stesso: ciò che resta a metà lo completa o lo annulla la prossima apertura.
+const CLOSE_PATIENCE: Duration = Duration::from_secs(30);
+/// Ogni quanto si riguarda se lo snapshot ha finito.
+const CLOSE_RECHECK: Duration = Duration::from_millis(20);
 
 impl Host {
     /// **Scrivere si dice**, anche quando a scrivere non è stato un vault.
@@ -218,32 +227,95 @@ impl Host {
     /// conoscono, non condividono provider e non condividono spazio dati.
     /// L'ordine che conta è dentro ciascuno — l'inverso della dichiarazione dei
     /// suoi plugin — e lo tiene [`Workspace::close`].
+    ///
+    /// Un vault occupato da uno snapshot non ferma la chiusura degli altri: si
+    /// chiudono subito, poi si aspetta lui, al più [`CLOSE_PATIENCE`], e si
+    /// chiude anche lui se alla fine si è riaperto.
     pub fn close(&self) -> Vec<PluginError> {
-        let claimed =
-            {
-                let mut sessions = match self.sessions.write() {
-                    Ok(sessions) => sessions,
-                    Err(and) => return vec![and],
-                };
-                if let Some(root) = sessions.slots.iter().find_map(|(root, slot)| {
-                    matches!(slot, SessionSlot::Applying(_)).then_some(root)
-                }) {
-                    return vec![applying_conflict(root)];
+        self.close_within(CLOSE_PATIENCE)
+    }
+
+    pub(super) fn close_within(&self, patience: Duration) -> Vec<PluginError> {
+        let limit = Instant::now() + patience;
+        let mut troubles = Vec::new();
+        let mut awaited = BTreeSet::new();
+        loop {
+            troubles.extend(self.close_open_sessions());
+            match self.busy_roots(&mut awaited) {
+                Ok(busy) if busy.is_empty() => break,
+                Ok(busy) if Instant::now() >= limit => {
+                    troubles.extend(busy.iter().map(|root| applying_conflict(root)));
+                    break;
                 }
-                let mut claimed = Vec::new();
-                for (root, slot) in &mut sessions.slots {
-                    if matches!(slot, SessionSlot::Open(_)) {
-                        let token = Arc::new(ClosingToken);
-                        let SessionSlot::Open(session) =
-                            std::mem::replace(slot, SessionSlot::Closing(Arc::clone(&token)))
-                        else {
-                            unreachable!("lo slot verificato era aperto")
-                        };
-                        claimed.push((root.clone(), token, *session));
-                    }
+                Ok(_) => std::thread::sleep(CLOSE_RECHECK),
+                Err(error) => {
+                    troubles.push(error);
+                    break;
                 }
-                claimed
+            }
+        }
+        // Chi spegne l'app non perde l'ultima apertura dai recenti: la sua riga
+        // si scrive dopo l'apertura (UX-1800), e qui la si aspetta.
+        self.vaults.flush();
+        troubles
+    }
+
+    /// I vault che qualcun altro sta chiudendo o tiene chiusi per uno snapshot.
+    ///
+    /// Fra il lavoro sul disco e la riapertura lo slot sparisce per un momento:
+    /// chi è già in `awaited` resta occupato finché qualcuno ne tiene il lease
+    /// di scrittura. Un vault che si sta solo aprendo non si aspetta.
+    fn busy_roots(
+        &self,
+        awaited: &mut BTreeSet<Utf8PathBuf>,
+    ) -> Result<Vec<Utf8PathBuf>, PluginError> {
+        let sessions = self.sessions.read()?;
+        awaited.extend(
+            sessions
+                .slots
+                .iter()
+                .filter(|(_, slot)| !matches!(slot, SessionSlot::Open(_)))
+                .map(|(root, _)| root.clone()),
+        );
+        let slots: BTreeSet<_> = sessions.slots.keys().cloned().collect();
+        drop(sessions);
+        let writers = self
+            .writers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(awaited
+            .iter()
+            .filter(|root| {
+                slots.contains(*root)
+                    || writers
+                        .get(*root)
+                        .is_some_and(|lease| lease.strong_count() > 0)
+            })
+            .cloned()
+            .collect())
+    }
+
+    /// Chiude ciò che è aperto adesso, e basta.
+    fn close_open_sessions(&self) -> Vec<PluginError> {
+        let claimed = {
+            let mut sessions = match self.sessions.write() {
+                Ok(sessions) => sessions,
+                Err(and) => return vec![and],
             };
+            let mut claimed = Vec::new();
+            for (root, slot) in &mut sessions.slots {
+                if matches!(slot, SessionSlot::Open(_)) {
+                    let token = Arc::new(ClosingToken);
+                    let SessionSlot::Open(session) =
+                        std::mem::replace(slot, SessionSlot::Closing(Arc::clone(&token)))
+                    else {
+                        unreachable!("lo slot verificato era aperto")
+                    };
+                    claimed.push((root.clone(), token, *session));
+                }
+            }
+            claimed
+        };
         let claimed: Vec<_> = claimed
             .into_iter()
             .map(|(root, token, session)| CloseClaim {
@@ -258,11 +330,7 @@ impl Host {
         // Costruire prima tutti i claim è parte della garanzia di unwind: se
         // una chiusura panica, gli elementi non ancora visitati vengono
         // comunque lasciati cadere e ritirano ciascuno il proprio marker.
-        let troubles = claimed.into_iter().flat_map(CloseClaim::close).collect();
-        // Chi spegne l'app non perde l'ultima apertura dai recenti: la sua riga
-        // si scrive dopo l'apertura (UX-1800), e qui la si aspetta.
-        self.vaults.flush();
-        troubles
+        claimed.into_iter().flat_map(CloseClaim::close).collect()
     }
 
     /// Restituisce la diagnostica tipizzata conservata dall'apertura del vault.

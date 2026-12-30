@@ -798,6 +798,54 @@ fn the_two_families_coexist_in_the_same_quadrant() {
     );
 }
 
+/// Un intervallo oltre ciò che l'orologio sa contare non suona mai, e non
+/// ferma il thread dei lavori.
+#[test]
+fn an_interval_beyond_the_clock_never_rings_and_never_panics() {
+    let mut alarms = Alarms::default();
+    let now = Instant::now();
+    let declared = [
+        declare("sempre", TimerSchedule::Every { seconds: u64::MAX }),
+        declare("dopo", TimerSchedule::After { seconds: u64::MAX }),
+    ];
+    alarms.reconcile_with_cursors(&declared, now, "", &HashMap::new());
+    assert_eq!(alarms.time_until(now), None);
+    assert!(alarms.expired(now, "").is_empty());
+    assert_eq!(alarms.quadrants.len(), 2, "restano dichiarate");
+}
+
+/// L'orologio monotòno si ferma mentre il computer è sospeso: con una sveglia
+/// di parete l'attesa è corta e si riguarda l'ora vera. Una di trascorso no.
+#[test]
+fn a_wall_clock_alarm_rechecks_the_hour_after_a_suspension() {
+    let now = Instant::now();
+    let evening: jiff::Timestamp = "2026-06-01T20:00:00Z".parse().unwrap();
+    let morning: jiff::Timestamp = "2026-06-02T09:00:30Z".parse().unwrap();
+    let digest = declare(
+        "digest",
+        TimerSchedule::AtWallClock(WallClock::daily(9, 0).anchored("UTC")),
+    );
+    let mut alarms = Alarms::default();
+    alarms.reconcile_with_cursors_at(
+        std::slice::from_ref(&digest),
+        now,
+        "",
+        &HashMap::new(),
+        evening,
+    );
+    assert_eq!(alarms.time_until(now), Some(WALL_RECHECK));
+
+    // Un minuto di orologio monotòno, una notte di quello vero.
+    let woken = now + WALL_RECHECK;
+    let ringing = alarms.expired_at(woken, "", morning);
+    assert_eq!(ringing, vec![("test.sveglia".into(), "digest".into())]);
+
+    let mut hourly = Alarms::default();
+    let every = declare("battito", TimerSchedule::Every { seconds: 3600 });
+    hourly.reconcile_with_cursors(&[every], now, "", &HashMap::new());
+    assert_eq!(hourly.time_until(now), Some(Duration::from_secs(3600)));
+}
+
 /// **Un fuso che il database non conosce non fa suonare la sveglia.**
 ///
 /// E la voce resta in mappa a non suonare, invece di sparire: sparire

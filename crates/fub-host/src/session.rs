@@ -910,6 +910,8 @@ mod vanished_session_key_tests;
 mod tests;
 
 #[cfg(test)]
+mod door_tests;
+#[cfg(test)]
 mod independent_service_lock_tests;
 
 #[cfg(test)]

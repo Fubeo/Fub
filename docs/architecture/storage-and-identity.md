@@ -332,9 +332,9 @@ servisse entrambi. È prudente di proposito: chi riusa un file scrive un
 collegamento a lui, e quel collegamento non deve cambiare estensione. Un `.txt`
 con i byte di una nota `.md` non è quella nota, e un file senza estensione
 trova solo un file senza estensione. Un contenuto di 0 byte non si ritrova mai.
-La domanda non legge `.fub/data/entries.json`: quella tabella si scrive alla
-fine dell'indicizzazione e alla chiusura, mentre l'indice vivo conosce subito
-un file scritto o cambiato nella sessione. Prima che la scansione abbia
+La domanda non legge `.fub/data/entries.json`: di un file cambiato nella
+sessione quella tabella sa solo alla chiusura, mentre l'indice vivo lo conosce
+subito. Prima che la scansione abbia
 installato l'anagrafe la risposta è «non so»; l'host però pubblica un vault
 solo dopo la scansione, e un rebuild svuota e rimette l'anagrafe nello stesso
 prestito, quindi da `Host::same_content` questo «non so» non arriva. Un file
