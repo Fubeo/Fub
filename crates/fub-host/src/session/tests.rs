@@ -172,7 +172,9 @@ fn closing_waits_for_the_snapshot_and_closes_the_vault_it_reopens() {
             std::thread::sleep(std::time::Duration::from_millis(80));
             drop(claim);
             std::thread::sleep(std::time::Duration::from_millis(80));
-            host.open(&root).expect("the vault reopens");
+            // `open_in_place`, come `close_and_reopen`: `open` poi lo renderebbe
+            // corrente, e chi chiude può averlo già richiuso.
+            host.open_in_place(&root).expect("the vault reopens");
         });
         claimed_rx.recv().expect("the snapshot has begun");
         assert_eq!(host.close(), Vec::new());
