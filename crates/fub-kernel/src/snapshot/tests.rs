@@ -189,7 +189,7 @@ fn path_preflight_rejects_noncanonical_forms() {
 }
 
 #[test]
-fn path_preflight_rejects_windows_reserved_syntax_on_every_platform() {
+fn windows_reserved_syntax_is_refused_only_on_windows() {
     for path in [
         "a:b",
         "a<b",
@@ -218,11 +218,18 @@ fn path_preflight_rejects_windows_reserved_syntax_on_every_platform() {
         "trailing.",
         "trailing ",
         "control\u{1}.txt",
+        "a\\b",
     ] {
         assert!(matches!(
-            validate_relative_path(path),
+            validate_path_on(path, true),
             Err(SnapshotError::InvalidPath(found)) if found == path
         ));
+        // Su Windows è `Path` a leggere `a:b` e `a\\b` in un altro modo.
+        #[cfg(not(windows))]
+        assert!(
+            validate_path_on(path, false).is_ok(),
+            "un nome normale fuori da Windows: {path:?}"
+        );
     }
     for path in [
         "CONSOLE.txt",
@@ -236,7 +243,7 @@ fn path_preflight_rejects_windows_reserved_syntax_on_every_platform() {
         "dir/NULable.txt",
     ] {
         assert!(
-            validate_relative_path(path).is_ok(),
+            validate_path_on(path, true).is_ok(),
             "valid near-case rejected: {path}"
         );
     }
@@ -576,4 +583,107 @@ fn recovery_beside_an_unwritable_parent_stops_only_on_a_record() {
         1
     );
     assert_eq!(fs::read(root.join("note.md")).expect("note"), b"stable");
+}
+
+fn dated(path: &Utf8Path, time: std::time::SystemTime) {
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .and_then(|file| file.set_modified(time))
+        .expect("set date");
+}
+
+#[test]
+fn restore_and_backup_keep_empty_folders_and_dates() {
+    let (_dir, root) = root();
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    fs::create_dir_all(root.join("Progetti/Da fare")).expect("empty folder");
+    fs::create_dir(root.join("Anni")).expect("folder");
+    fs::write(root.join("Anni/2001.md"), b"nota").expect("note");
+    dated(&root.join("Anni/2001.md"), old);
+
+    let artifact = root.parent().expect("parent").join("copia");
+    let taken = SnapshotBundle::capture(&root).expect("capture");
+    taken.write_to(&artifact).expect("write");
+    let read = SnapshotBundle::read_from(&artifact).expect("read");
+    assert_eq!(read, taken);
+
+    fs::remove_dir_all(root.join("Progetti")).expect("remove folder");
+    fs::write(root.join("Anni/2001.md"), b"dopo").expect("later");
+    let current = SnapshotBundle::capture(&root).expect("current");
+    let read = read
+        .rebased(current.base_revision().clone())
+        .expect("rebase");
+    SnapshotApplier::apply(&root, &read).expect("apply");
+
+    for base in [&root, &artifact.join(PAYLOAD_DIR)] {
+        assert!(base.join("Progetti/Da fare").is_dir(), "{base}");
+        let metadata = fs::metadata(base.join("Anni/2001.md")).expect("note");
+        assert_eq!(metadata.modified().expect("date"), old, "{base}");
+    }
+}
+
+#[test]
+fn a_snapshot_without_folders_and_dates_is_still_read() {
+    let (_dir, root) = root();
+    fs::create_dir(root.join("vuota")).expect("folder");
+    fs::write(root.join("note.md"), b"note").expect("note");
+    let artifact = root.parent().expect("parent").join("copia");
+    let taken = SnapshotBundle::capture(&root).expect("capture");
+    taken.write_to(&artifact).expect("write");
+    let manifest = artifact.join(MANIFEST_FILE);
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&fs::read(&manifest).expect("read")).expect("json");
+    let envelope = json.as_object_mut().expect("object");
+    assert!(envelope.remove("folders").is_some());
+    assert!(envelope.remove("modified").is_some());
+    fs::write(&manifest, serde_json::to_vec(&json).expect("json")).expect("rewrite");
+
+    let read = SnapshotBundle::read_from(&artifact).expect("an older snapshot");
+    assert_eq!(read.manifest().digest(), taken.manifest().digest());
+    assert_eq!(read.bytes("note.md"), Some(&b"note"[..]));
+}
+
+#[test]
+fn folders_and_dates_are_checked_before_the_vault_is_touched() {
+    let (_dir, root) = root();
+    fs::write(root.join("note.md"), b"note").expect("note");
+    let good = SnapshotBundle::capture(&root).expect("capture");
+    for folder in ["../fuori", "/fuori", "note.md", "note.md/dentro"] {
+        let mut bad = good.clone();
+        bad.extras.folders.insert(folder.into());
+        SnapshotApplier::apply(&root, &bad).expect_err(folder);
+    }
+    let mut bad = good.clone();
+    let date = bad.extras.modified["note.md"];
+    bad.extras.modified.insert("altra.md".into(), date);
+    SnapshotApplier::apply(&root, &bad).expect_err("date without a file");
+    assert_eq!(fs::read(root.join("note.md")).expect("note"), b"note");
+    assert_no_transaction_artifacts(&root);
+}
+
+#[test]
+fn dates_before_1970_and_out_of_range_are_not_a_fault() {
+    let before = std::time::UNIX_EPOCH - std::time::Duration::from_millis(1_500);
+    let date = FileDate::of(before).expect("date");
+    let mut extras = SnapshotExtras::default();
+    extras.modified.insert("a".into(), date);
+    assert_eq!(extras.modified_at("a"), Some(before));
+    let far =
+        serde_json::json!({ "modified": { "a": { "seconds": i64::MIN, "nanos": u32::MAX } } });
+    let far: SnapshotExtras = serde_json::from_value(far).expect("extras");
+    let _ = far.modified_at("a");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_name_windows_refuses_does_not_stop_the_snapshot() {
+    let (_dir, root) = root();
+    fs::write(root.join("Perché?.md"), b"domanda").expect("note");
+    let artifact = root.parent().expect("parent").join("copia");
+    let taken = SnapshotBundle::capture(&root).expect("capture");
+    taken.write_to(&artifact).expect("write");
+    let read = SnapshotBundle::read_from(&artifact).expect("read");
+    SnapshotApplier::apply(&root, &read).expect("apply");
+    assert_eq!(fs::read(root.join("Perché?.md")).expect("note"), b"domanda");
 }

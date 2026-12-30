@@ -1208,8 +1208,13 @@ impl Workspace {
             // Con la misura e la data di prima il contenuto dev'essere quello:
             // se non lo è, o non si è potuto leggere, la prova era sbagliata.
             let as_it_was = (entry.size, entry.mtime) == (gone.size, gone.mtime);
-            let contradicted =
-                as_it_was && (entry.fingerprint.is_none() || entry.fingerprint != gone.fingerprint);
+            // Una riga senza impronta (la data del file era quella della lettura,
+            // o nel futuro) non smentisce niente: la coppia l'ha vista Fub.
+            let contradicted = as_it_was
+                && gone
+                    .fingerprint
+                    .as_ref()
+                    .is_some_and(|read| entry.fingerprint.as_ref() != Some(read));
             return (!contradicted && (!taken || found.through_pair.contains(to)))
                 .then(|| to.clone());
         }
