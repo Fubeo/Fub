@@ -91,15 +91,18 @@ sopra il selettore del kit (`apps/client/src/kit/color/picker.ts`).
   Radiale la scheda mostra la sfumatura dal colore schiarito al colore e dice
   che si disegna col colore pieno e che la sfumatura (punti, angolo) si fa con
   lo strumento Sfumatura (G). In fondo Predefiniti (bianco e nero).
-- **Tavolozza**: Nessuno (solo nel Completo), «Colore del testo» e i colori di
-  sempre. **In questo disegno**: fino a 12 colori usati, col conto dei
-  riempimenti e dei contorni nel nome, i campioni e «+» Salva come campione.
-  **Recenti**: gli ultimi 8.
+- **Tavolozza**: Nessuno (solo nel Completo) e i colori di sempre.
+  **In questo disegno**: fino a 12 colori usati, col conto dei riempimenti e
+  dei contorni nel nome, tutti i campioni salvati e «+» Salva come campione
+  (con Nessuno non salva, e lo dice). Un campione scelto qui dà il suo colore
+  a ciò che si disegna, senza legarlo al campione.
+  **Recenti**: gli ultimi 8, anche del riempimento; trascinando nel quadrato o
+  nella tinta ci entra solo il colore del rilascio.
 - **Colore a piacere** si apre e si chiude e la macchina lo ricorda, col modo
   del codice (HEX, RGB, HSL, OKLCH), nello stato di vista `draw.colorSheet`.
   Dentro: il quadrato e la tinta, che si muovono anche con le frecce; il
   contagocce; il codice; un avviso quando il contorno si legge poco sulla
-  carta (sotto il 3:1); la nota della carta di notte; l'opacità in
+  carta che sta al centro della vista (sotto il 3:1); la nota della carta di notte; l'opacità in
   percentuale, scritta o trascinata, con l'anteprima. Un codice che non si
   legge resta rosso e il colore non cambia. Un OKLCH che lo schermo non sa
   mostrare si porta al più vicino che mostra, e la scheda lo dice.
