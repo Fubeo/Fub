@@ -3,7 +3,9 @@
 # secondi). Ogni `node .github/scripts/check-*.mjs` che ci.yml lancia senza
 # argomenti (l'elenco si legge da ci.yml: un controllo nuovo entra da solo),
 # più rustfmt sui .rs cambiati rispetto a main (fuori da vendor/) e la verifica dei derivati del
-# tema se il tema è cambiato. Stampa solo i rossi; esce 1 se ce n'è uno.
+# tema se il tema è cambiato. Con un cambio in crates/ anche i test di struttura
+# di fub-abi (dipendenze, regole dichiarate): leggono i sorgenti di tutti i crate,
+# e compilano solo fub-abi. Stampa solo i rossi; esce 1 se ce n'è uno.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 w=$(git -C "${1:-.}" rev-parse --show-toplevel) || exit 2
 out=$(mktemp -d "$FUB_LOG/statici.XXXXXX")
@@ -26,8 +28,14 @@ if git -C "$w" diff --name-only "$base" -- apps/client/src/theme apps/client/the
   [ -e "$w/apps/client/node_modules" ] || ln -s "$FUB_REPO/apps/client/node_modules" "$w/apps/client/node_modules"
   (cd "$w/apps/client" && npm run -s theme:verify) > "$out/theme-verify.log" 2>&1 || echo theme-verify >> "$out/rossi"
 fi
+abi=
+if [ -d "$w/crates/fub-abi" ] && command -v cargo > /dev/null &&
+  (cd "$w" && { git diff --name-only "$base" -- crates Cargo.toml Cargo.lock; git ls-files --others --exclude-standard -- crates; }) | grep -q .; then
+  abi=1
+  cargo test -q --manifest-path "$w/Cargo.toml" -p fub-abi --test tutti > "$out/fub-abi.log" 2>&1 || echo fub-abi >> "$out/rossi"
+fi
 if [ -s "$out/rossi" ]; then
   sort "$out/rossi" | while read -r s; do echo "✗ $s"; tail -n 8 "$out/$s.log" | sed 's/^/    /'; done
   exit 1
 fi
-echo "statici: $(wc -l < "$out/elenco") controlli verdi${rs:+, rustfmt}"; rm -rf "$out"
+echo "statici: $(wc -l < "$out/elenco") controlli verdi${rs:+, rustfmt}${abi:+, struttura dei crate}"; rm -rf "$out"

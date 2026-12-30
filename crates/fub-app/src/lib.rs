@@ -40,6 +40,10 @@ pub use fub_host::{
     BundleInfo, EmbedContent, ThemeInfo, ThemePayload, UnreadDoc, VaultEntry, VaultInfo,
 };
 pub use fub_wasm_host::managed::InstalledPluginInfo;
+/// Pubblico per la prova che conta le arene (`tests/allocatore.rs`).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[doc(hidden)]
+pub mod allocatore;
 /// I tipi degli appunti GTK senza proprietario, che fanno morire WebKitGTK:
 /// il `gtk_clipboard_request_targets` che l'eseguibile esporta (`main.rs`)
 /// chiama [`appunti_gtk::gtk_clipboard_request_targets`].
@@ -162,6 +166,9 @@ pub fn run() {
     if let Some(codice) = riga_di_comando::rispondi(std::env::args_os().skip(1)) {
         std::process::exit(codice);
     }
+    // Le arene dell'allocatore, prima di ogni thread (`allocatore.rs`).
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    let arene_limitate = allocatore::limita();
     // Il bootstrap sceglie la cartella canonica una volta sola. Log, host e
     // store installato ricevono lo stesso valore: nessun proprietario riapre
     // l'ambiente o deduce una seconda posizione.
@@ -195,6 +202,8 @@ pub fn run() {
     );
     let (levels, warning) = fub_host::install_logging(config_dir.as_deref());
     log_the_webview(webview);
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    tracing::info!(target: "fub.app", limited = arene_limitate, "malloc arenas");
     #[cfg(target_os = "linux")]
     vblank::scrivi_nel_log(&vblank);
     #[cfg(target_os = "linux")]

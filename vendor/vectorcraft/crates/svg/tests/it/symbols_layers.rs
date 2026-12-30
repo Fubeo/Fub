@@ -95,6 +95,38 @@ fn instances_the_def_cant_stand_for_get_their_own_art() {
     assert_similar(&render_artboard(&d), &resvg_render(&svg, 200, 120), 24.0, 0.002);
 }
 
+/// Fub: the root's scale goes into the art of the symbols (strokes included), and an instance keeps
+/// the transform the file gives it; with axes that differ the art keeps its own scale.
+#[test]
+fn the_roots_scale_goes_into_the_symbols_art() {
+    let read = |attrs: &str| {
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 60" {attrs}><defs><symbol id="S" overflow="visible"><rect x="-10" y="-10" width="20" height="20" stroke="#000" stroke-width="2"/></symbol></defs><use xlink:href="#S" transform="translate(30 30)"/></svg>"##
+        );
+        let d = import(&svg).unwrap();
+        let art = &d.symbols[0].art;
+        let (width, side) = (art.appearance.stroke().unwrap().width, art.path_data().unwrap().bounds().unwrap().width());
+        let mut xfs = vec![];
+        d.walk(|n| {
+            if let NodeKind::SymbolInstance { xf, .. } = &n.kind {
+                xfs.push(xf.as_coeffs());
+            }
+        });
+        (width, side, xfs)
+    };
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-3, "{a} {b}");
+    let (width, side, one) = read(r#"width="100" height="60""#);
+    let (width2, side2, two) = read(r#"width="200" height="120""#);
+    near(width2, 2.0 * width);
+    near(side2, 2.0 * side);
+    assert_eq!((one.len(), two.len()), (1, 1));
+    near(two[0][0], one[0][0]);
+    near(two[0][3], one[0][3]);
+    let (width3, side3, three) = read(r#"width="200" height="60" preserveAspectRatio="none""#);
+    near(width3 / side3, width / side);
+    assert!(three.is_empty(), "a stroke that the root stretches is no instance's: {three:?}");
+}
+
 #[test]
 fn pattern_paints_in_symbols_stay_on_the_page() {
     let mut d = Document::new(200.0, 120.0);

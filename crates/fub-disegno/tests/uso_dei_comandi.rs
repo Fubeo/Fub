@@ -247,10 +247,6 @@ fn senza_ricetta(v: &mut Value) {
     }
 }
 
-/// Il motivo dei comandi dei simboli: la loro misura la prova
-/// [`i_comandi_dei_simboli_hanno_la_misura_della_scena`], su un simbolo senza contorno.
-const CON_UN_CONTORNO: &str = "un'istanza con un contorno, scalata, per il motore non è un'istanza";
-
 /// I comandi che con la radice scalata danno altro, e perché è giusto così. Il secondo nome è il
 /// campo che lo decide: con quel campo negli argomenti il comando non è un'eccezione.
 const IN_PUNTI: &[(&str, &[(&str, &str)])] = &[
@@ -349,19 +345,9 @@ const IN_PUNTI: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
-        CON_UN_CONTORNO,
-        &[
-            ("symbol.adjust", ""),
-            ("symbol.breakLink", ""),
-            ("symbol.delete", ""),
-            ("symbol.edit", ""),
-            ("symbol.list", ""),
-            ("symbol.place", ""),
-            ("symbol.replace", ""),
-            ("symbol.selectInstances", ""),
-            ("symbol.spray", ""),
-            ("symbol.unused", ""),
-        ],
+        // La misura la prova `i_comandi_dei_simboli_hanno_la_misura_della_scena`.
+        "lo Spruzzo sparge a caso, e il caso nasce dai punti del motore",
+        &[("symbol.spray", "")],
     ),
 ];
 
@@ -454,15 +440,26 @@ fn l_anteprima_di_taglia_dice_se_il_taglio_andrebbe() {
 }
 
 /// Un simbolo che un `<use>` del file ripete senza essere un'istanza del motore non si toglie: il
-/// disegno del `<use>` sparirebbe.
+/// disegno del `<use>` sparirebbe. Con una scala diversa sui due assi il motore non riconosce
+/// un'istanza col contorno.
 #[test]
 fn un_simbolo_ancora_usato_dal_file_non_si_toglie() {
     let mut provati = 0;
     for caso in casi_del_motore().iter().filter(|c| c.id == "symbol.delete") {
-        let Some(doppio) = raddoppiato(&caso.disegno) else {
-            continue;
-        };
-        let esito = prova(caso, &doppio).expect("il comando risponde");
+        let dentro = caso
+            .disegno
+            .split_once("viewBox=\"0 0 ")
+            .expect("un viewBox")
+            .1;
+        let (l, resto) = dentro.split_once(' ').expect("la larghezza");
+        let a = resto.split_once('"').expect("l'altezza").0;
+        let largo = caso.disegno.replacen(
+            &format!("width=\"{l}\" height=\"{a}\""),
+            &format!("width=\"1000\" height=\"{a}\" preserveAspectRatio=\"none\""),
+            1,
+        );
+        assert_ne!(largo, caso.disegno);
+        let esito = prova(caso, &largo).expect("il comando risponde");
         provati += 1;
         assert!(esito.ops.is_none(), "{:?}", esito.ops);
         assert_eq!(esito.refused, Some(DrawingRefusal::Unsupported));
@@ -683,19 +680,31 @@ fn gli_spilli_letti_e_rimandati_non_muovono_niente() {
     }
 }
 
-/// I comandi dei simboli che nei casi del motore sono un'eccezione ([`CON_UN_CONTORNO`]) hanno qui la
-/// loro prova, su un simbolo che il motore riconosce anche con la radice scalata: stesse operazioni,
-/// stessi rifiuti e stesse letture, e ognuno fa qualcosa.
+/// I comandi dei simboli, su un simbolo senza contorno e su uno con: con la radice scalata danno le
+/// stesse operazioni, gli stessi rifiuti e le stesse letture, e ognuno fa qualcosa.
 #[test]
 fn i_comandi_dei_simboli_hanno_la_misura_della_scena() {
-    let due = UN_SIMBOLO
+    stesse_misure_con_la_radice_scalata(UN_SIMBOLO, "matrix(2 0 0 1 60 60)");
+    let con_contorno = UN_SIMBOLO.replace(
+        "/></symbol>",
+        r##" stroke="#000000" stroke-width="4"/></symbol>"##,
+    );
+    assert_ne!(con_contorno, UN_SIMBOLO);
+    // Col contorno un'istanza allargata non è più un'istanza per il motore: qui è girata.
+    stesse_misure_con_la_radice_scalata(&con_contorno, "matrix(0 1 -1 0 60 60)");
+}
+
+fn stesse_misure_con_la_radice_scalata(un_simbolo: &str, seconda: &str) {
+    let due = un_simbolo
         .replace("r1uno1uno", "r2due2due")
         .replace("Uno", "Due")
         .replace("osimbolo1", "osimbolo2")
         .replace("#ff0000", "#00ff00");
     let disegno = con_simboli(
-        &format!("{UN_SIMBOLO}{due}"),
-        r##"<use id="ou1u1u1u1" transform="matrix(1 0 0 1 60 60)" href="#r1uno1uno"/><g id="gc3c3c3c3" transform="translate(100 0)"><use id="ou2u2u2u2" transform="matrix(2 0 0 1 60 60)" href="#r1uno1uno"/></g>"##,
+        &format!("{un_simbolo}{due}"),
+        &format!(
+            r##"<use id="ou1u1u1u1" transform="matrix(1 0 0 1 60 60)" href="#r1uno1uno"/><g id="gc3c3c3c3" transform="translate(100 0)"><use id="ou2u2u2u2" transform="{seconda}" href="#r1uno1uno"/></g>"##
+        ),
     );
     let uno = ["ou1u1u1u1"].as_slice();
     let regola = |strumento: &str| json!({"tool": strumento, "points": [[62, 58], [70, 66]], "radius": 30, "intensity": 8, "color": "#0000ff"});
@@ -757,7 +766,14 @@ fn i_comandi_dei_simboli_hanno_la_misura_della_scena() {
     let punti = [[100.0, 100.0], [160.0, 130.0], [220.0, 160.0]];
     let valore = json!({"name": "Uno", "points": punti, "radius": 20, "density": 6, "scale": 0.5});
     for testo in [&disegno, &doppio] {
-        let messe = istanze(&dopo(testo, "symbol.spray", &[], valore.clone())).split_off(2);
+        let spruzzato = dopo(testo, "symbol.spray", &[], valore.clone());
+        let messe = istanze(&spruzzato).split_off(2);
+        if un_simbolo.contains("stroke=") {
+            // Il contorno non segue la scala dell'istanza: il file la tiene con la ricetta.
+            let ricette = spruzzato.matches("</vectorcraft:recipe>").count();
+            assert_eq!((messe.len(), ricette), (0, punti.len()), "{spruzzato}");
+            continue;
+        }
         assert_eq!(messe.len(), punti.len(), "{messe:?}");
         for (m, [x, y]) in messe.iter().zip(punti) {
             let m: Vec<f64> = (m.trim_start_matches("matrix(").trim_end_matches(')'))
@@ -771,14 +787,75 @@ fn i_comandi_dei_simboli_hanno_la_misura_della_scena() {
             );
         }
     }
-    let (_, eccezioni) = (IN_PUNTI.iter())
-        .find(|(perche, _)| *perche == CON_UN_CONTORNO)
-        .expect("le eccezioni dei simboli");
-    for (id, _) in *eccezioni {
-        assert!(
-            prove.iter().any(|(p, _, _)| p == id),
-            "{id} non ha la sua prova"
+}
+
+/// Un'istanza con un contorno in un disegno con la radice scalata è un'istanza del suo simbolo: si
+/// sostituisce restando un `use` con la sua matrice, si scioglie nel suo oggetto col contorno del
+/// file, e cambiarne l'opacità non tocca la matrice.
+#[test]
+fn un_istanza_con_un_contorno_si_riconosce_con_la_radice_scalata() {
+    let uno = UN_SIMBOLO.replace(
+        "/></symbol>",
+        r##" stroke="#000000" stroke-width="4"/></symbol>"##,
+    );
+    let due = uno
+        .replace("r1uno1uno", "r2due2due")
+        .replace("Uno", "Due")
+        .replace("osimbolo1", "osimbolo2");
+    let disegno = con_simboli(
+        &format!("{uno}{due}"),
+        r##"<use id="ou1u1u1u1" transform="matrix(1 0 0 1 60 60)" href="#r1uno1uno"/>"##,
+    );
+    for testo in [raddoppiato(&disegno).expect("si raddoppia"), disegno] {
+        let scelta = ["ou1u1u1u1"];
+        let messa = dopo(&testo, "symbol.replace", &scelta, json!({"name": "Due"}));
+        assert_eq!(istanze(&messa), istanze(&testo), "{messa}");
+        assert!(messa.contains("href=\"#r2due2due\""), "{messa}");
+        let sciolta = dopo(&testo, "symbol.breakLink", &scelta, json!({}));
+        assert!(istanze(&sciolta).is_empty(), "{sciolta}");
+        assert_eq!(
+            sciolta.matches("stroke-width=\"4\"").count(),
+            3,
+            "{sciolta}"
         );
+        let (mut d, _) = apri(&testo);
+        let velata =
+            esegui(&mut d, "object.setProps", &scelta, json!({"opacity": 50})).expect("risponde");
+        assert_eq!(velata.refused, None);
+        let ops = ops_di(&velata).to_string();
+        assert!(
+            ops.contains("opacity") && !ops.contains("transform"),
+            "{ops}"
+        );
+    }
+}
+
+/// Un'istanza che il file tiene con la ricetta è grande uguale anche se la radice cambia scala dopo:
+/// ridimensionata con una radice e sciolta con l'altra, dà lo stesso oggetto.
+#[test]
+fn la_ricetta_di_un_istanza_vale_con_ogni_radice() {
+    let uno = UN_SIMBOLO.replace(
+        "/></symbol>",
+        r##" stroke="#000000" stroke-width="4"/></symbol>"##,
+    );
+    let disegno = con_simboli(
+        &uno,
+        r##"<use id="ou1u1u1u1" transform="matrix(1 0 0 1 60 60)" href="#r1uno1uno"/>"##,
+    );
+    let regola = json!({"tool": "size", "points": [[62, 58], [70, 66]], "radius": 30, "intensity": 8, "color": "#0000ff"});
+    let stretto = dopo(&disegno, "symbol.adjust", &[], regola);
+    assert!(stretto.contains("vectorcraft:recipe"), "{stretto}");
+    let largo = raddoppiato(&stretto).expect("si raddoppia");
+    let sciolto = |testo: &str| {
+        let (mut d, _) = apri(testo);
+        let esito = esegui(&mut d, "symbol.breakLink", &["ou1u1u1u1"], json!({}));
+        let esito = esito.expect("risponde");
+        assert_eq!(esito.refused, None);
+        json!({ "ops": ops_di(&esito) })
+    };
+    let (a, b) = (sciolto(&stretto), sciolto(&largo));
+    if let Confronto::Diverse(dove) = confronta_ops(&a, &b, None) {
+        panic!("{dove}\n{a}\n{b}");
     }
 }
 

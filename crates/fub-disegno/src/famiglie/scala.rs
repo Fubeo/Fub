@@ -40,8 +40,6 @@ enum Misura {
     Area,
     /// Un punto `[x, y]`; ciò che segue (la pressione) resta com'è.
     Punto,
-    /// Una larghezza e un'altezza `[larghezza, altezza]`.
-    Lati,
     /// Un riquadro `[x, y, larghezza, altezza]`.
     Riquadro,
     /// Due punti di fila `[x0, y0, x1, y1]`: gli angoli di un riquadro, i capi di un segmento.
@@ -52,7 +50,7 @@ enum Misura {
     Tracciato,
 }
 
-use Misura::{Area, DuePunti, Dx, Dy, Lati, Lunghezza, Matrice, Punto, Riquadro, Tracciato, X, Y};
+use Misura::{Area, DuePunti, Dx, Dy, Lunghezza, Matrice, Punto, Riquadro, Tracciato, X, Y};
 
 /// I campi di un comando con la loro misura. Un campo è un percorso: `a.b` entra in un oggetto,
 /// `a[]` in ogni elemento di una lista.
@@ -407,7 +405,6 @@ const LETTI_DAL_MOTORE: &[(&str, Campi)] = &[
         "object.puppetWarp.pins",
         &[("pins[]", Punto), ("moved[]", Punto), ("expand", Lunghezza)],
     ),
-    ("symbol.list", &[("symbols[].size", Lati)]),
 ];
 
 /// La scala media della radice: la radice quadrata del determinante.
@@ -482,10 +479,9 @@ fn porta_uno(misura: Misura, m: Affine, v: &mut Value) {
         Dy => cambia(v, &|x| d * x),
         Lunghezza => cambia(v, &|x| x * media),
         Area => cambia(v, &|x| x * media * media),
-        Punto | Lati | Riquadro | DuePunti => {
+        Punto | Riquadro | DuePunti => {
             let misure = match misura {
                 Punto => [X, Y].as_slice(),
-                Lati => &[Dx, Dy],
                 Riquadro => &[X, Y, Dx, Dy],
                 _ => &[X, Y, X, Y],
             };

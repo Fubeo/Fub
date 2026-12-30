@@ -1,0 +1,136 @@
+Fub patch 0016-scala-della-radice-nei-simboli (UPSTREAM-BUGFIX).
+
+A root whose viewBox is larger or smaller than its viewport put that scale in
+the matrix of every symbol instance. An instance never scales its strokes, so a
+symbol with a stroke did not match its uses, and they came in as loose copies.
+A uniform root scale now goes into the symbols' art, strokes included.
+
+diff --git a/crates/svg/src/import.rs b/crates/svg/src/import.rs
+--- a/crates/svg/src/import.rs
++++ b/crates/svg/src/import.rs
+@@ -162,6 +162,7 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions, max_nodes: usize) -> Resul
+         sublayers: found.sublayers,
+         sublayer_groups: HashSet::new(),
+         screen: k,
++        symbol_scale: 1.0,
+         converted_nodes: 1,
+         max_nodes,
+         error: None,
+@@ -182,6 +183,7 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions, max_nodes: usize) -> Resul
+         base *= aff(g.transform());
+         top = g;
+     }
++    im.symbol_scale = units.symbol_scale(xml.root_element(), size, base);
+     if let Some(boards) = inkscape_pages(&xml, base) {
+         im.doc.artboards = boards;
+     }
+@@ -321,6 +323,10 @@ struct Importer {
+     /// Points per screen pixel (the root's user unit before its `viewBox`): what a non-scaling
+     /// stroke's width is measured in.
+     screen: f64,
++    /// Points per user unit inside the root's `viewBox`, when both axes have the same: the art of
++    /// the symbols is made at this scale, so an instance's transform is the one the file gives it
++    /// (the canvas doesn't scale the stroke widths of an instance's art).
++    symbol_scale: f64,
+     /// How many objects were converted so far.
+     converted_nodes: usize,
+     /// Most objects the document may expand to.
+diff --git a/crates/svg/src/import/importer.rs b/crates/svg/src/import/importer.rs
+--- a/crates/svg/src/import/importer.rs
++++ b/crates/svg/src/import/importer.rs
+@@ -171,7 +171,10 @@ impl Importer {
+             xf *= aff(s.transform());
+             inner = s;
+         }
+-        let mut kids = self.children(inner, Affine::IDENTITY);
++        // The root's scale goes into the art, strokes included, and not into the instance.
++        let k = self.symbol_scale;
++        xf *= Affine::scale(1.0 / k);
++        let mut kids = self.children(inner, Affine::scale(k));
+         let art = match kids.len() {
+             0 => return None,
+             1 => Arc::unwrap_or_clone(kids.pop()?),
+@@ -721,6 +724,7 @@ mod tests {
+             sublayers: HashSet::new(),
+             sublayer_groups: HashSet::new(),
+             screen: 1.0,
++            symbol_scale: 1.0,
+             converted_nodes: 0,
+             max_nodes: 1000,
+             error: None,
+diff --git a/crates/svg/src/import/layers.rs b/crates/svg/src/import/layers.rs
+--- a/crates/svg/src/import/layers.rs
++++ b/crates/svg/src/import/layers.rs
+@@ -80,6 +80,30 @@ impl RootUnits {
+         };
+         Self { dpi, k, unit }
+     }
++
++    /// Points per user unit inside the `viewBox` of `root`, shown at `size` (see
++    /// [`Importer::symbol_scale`](super::Importer)); 1 when the axes differ. `base` is what the
++    /// importer gives the art: its own (single precision) scale is used when it is that one, not
++    /// when a group around all the art scales it too.
++    pub(super) fn symbol_scale(&self, root: XNode, size: usvg::Size, base: Affine) -> f64 {
++        let view_box = root.attribute("viewBox").and_then(|v| svgtypes::ViewBox::from_str(v).ok());
++        let par = root.attribute("preserveAspectRatio").and_then(|v| svgtypes::AspectRatio::from_str(v).ok()).unwrap_or_default();
++        let same = |a: f64, b: f64| (a - b).abs() <= 1e-5 * a.abs().max(b.abs());
++        let fit = view_box.map_or(1.0, |v| {
++            let (x, y) = (size.width() as f64 / v.w, size.height() as f64 / v.h);
++            match par.align {
++                svgtypes::Align::None if !same(x, y) => f64::NAN,
++                _ if par.slice => x.max(y),
++                _ => x.min(y),
++            }
++        });
++        let k = self.k * fit;
++        if !k.is_finite() || k <= 0.0 {
++            return 1.0;
++        }
++        let [a, b, c, d, _, _] = base.as_coeffs();
++        if b == 0.0 && c == 0.0 && a == d && same(a, k) { a } else { k }
++    }
+ }
+ 
+ /// `'id' (feA, feB)` for each filter: its id and the primitives it uses, for warnings.
+diff --git a/crates/svg/tests/it/symbols_layers.rs b/crates/svg/tests/it/symbols_layers.rs
+--- a/crates/svg/tests/it/symbols_layers.rs
++++ b/crates/svg/tests/it/symbols_layers.rs
+@@ -95,6 +95,38 @@ fn instances_the_def_cant_stand_for_get_their_own_art() {
+     assert_similar(&render_artboard(&d), &resvg_render(&svg, 200, 120), 24.0, 0.002);
+ }
+ 
++/// Fub: the root's scale goes into the art of the symbols (strokes included), and an instance keeps
++/// the transform the file gives it; with axes that differ the art keeps its own scale.
++#[test]
++fn the_roots_scale_goes_into_the_symbols_art() {
++    let read = |attrs: &str| {
++        let svg = format!(
++            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 60" {attrs}><defs><symbol id="S" overflow="visible"><rect x="-10" y="-10" width="20" height="20" stroke="#000" stroke-width="2"/></symbol></defs><use xlink:href="#S" transform="translate(30 30)"/></svg>"##
++        );
++        let d = import(&svg).unwrap();
++        let art = &d.symbols[0].art;
++        let (width, side) = (art.appearance.stroke().unwrap().width, art.path_data().unwrap().bounds().unwrap().width());
++        let mut xfs = vec![];
++        d.walk(|n| {
++            if let NodeKind::SymbolInstance { xf, .. } = &n.kind {
++                xfs.push(xf.as_coeffs());
++            }
++        });
++        (width, side, xfs)
++    };
++    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-3, "{a} {b}");
++    let (width, side, one) = read(r#"width="100" height="60""#);
++    let (width2, side2, two) = read(r#"width="200" height="120""#);
++    near(width2, 2.0 * width);
++    near(side2, 2.0 * side);
++    assert_eq!((one.len(), two.len()), (1, 1));
++    near(two[0][0], one[0][0]);
++    near(two[0][3], one[0][3]);
++    let (width3, side3, three) = read(r#"width="200" height="60" preserveAspectRatio="none""#);
++    near(width3 / side3, width / side);
++    assert!(three.is_empty(), "a stroke that the root stretches is no instance's: {three:?}");
++}
++
+ #[test]
+ fn pattern_paints_in_symbols_stay_on_the_page() {
+     let mut d = Document::new(200.0, 120.0);

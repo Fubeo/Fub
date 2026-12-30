@@ -605,6 +605,7 @@ pub(crate) fn leggi(
     testo: &str,
     items: &[Item],
     elementi: &mut [Elemento],
+    radice: Affine,
     doc: &mut Document,
     perdite: &mut Perdite,
 ) -> (Ricette, Option<String>) {
@@ -722,7 +723,7 @@ pub(crate) fn leggi(
             None | Some([]) => Err(Posto::di(elementi, i)),
             Some(_) => Err(None),
         };
-        match applica(doc, &elementi[i], nodo, &byte) {
+        match applica(doc, &elementi[i], nodo, &byte, radice) {
             Ok(ruolo) => {
                 ricette.nomi.extend(ruolo);
                 voce.stato = Stato::Valida;
@@ -898,6 +899,7 @@ fn applica(
     e: &Elemento,
     nodo: Result<NodeId, Option<Posto>>,
     byte: &[u8],
+    radice: Affine,
 ) -> Result<Option<(NodeId, Option<String>)>, Rifiutata> {
     let manca = || Rifiutata::Motivo("non trova il suo oggetto nel motore".into());
     if matches!(nodo, Err(None)) {
@@ -951,6 +953,8 @@ fn applica(
         senza_nomi_dentro(n);
         n.name = nome_del_file;
         n.transform(ctm, Scaling::from(true));
+        let simboli = crate::simboli::arte_nel_file(radice);
+        crate::simboli::istanze_per(n, &|_| simboli);
         n.visible = visibile;
         n.locked = bloccato;
         // Una fusione col nome del file sarebbe una fusione con un nome:
@@ -1144,8 +1148,13 @@ fn nome_di_ruolo(shaper: bool, grafico: bool, pittura: bool, nome: &str) -> bool
 /// I byte della ricetta di `n`, nello spazio del suo elemento (`locale`
 /// porta dal documento del motore lì), senza i nomi degli oggetti dentro. Il
 /// nome di un gruppo della Pittura dinamica resta: è il suo ruolo, e senza il
-/// motore non lo riconoscerebbe alla riapertura (`is_live_paint`).
-pub(crate) fn codifica(n: &Node, locale: Affine) -> Result<Vec<u8>, String> {
+/// motore non lo riconoscerebbe alla riapertura (`is_live_paint`). Un'istanza ha la matrice che va
+/// con l'arte del simbolo com'è nel file: la ricetta resta giusta se la radice cambia scala.
+pub(crate) fn codifica(
+    n: &Node,
+    locale: Affine,
+    simboli: &crate::simboli::ScritturaDeiSimboli,
+) -> Result<Vec<u8>, String> {
     let mut copia = n.clone();
     if !vectorcraft_tools::builder::is_live_paint(&copia) {
         copia.name = None;
@@ -1154,6 +1163,7 @@ pub(crate) fn codifica(n: &Node, locale: Affine) -> Result<Vec<u8>, String> {
     let dentro = ids_dentro(&copia);
     senza_legami_esterni(&mut copia, &dentro);
     copia.transform(locale, Scaling::from(true));
+    crate::simboli::istanze_per(&mut copia, &|nome| simboli.scala(nome).inverse());
     let byte = vectorcraft_svg::recipe_of(&copia);
     match senza_file(&byte) {
         Ok(()) => Ok(byte),
@@ -1286,7 +1296,14 @@ mod prove {
         );
         let mut doc = Document::new(0.0, 0.0);
         let mut perdite = Perdite::nuove();
-        let (ricette, motivo) = leggi(&testo, &[], &mut [], &mut doc, &mut perdite);
+        let (ricette, motivo) = leggi(
+            &testo,
+            &[],
+            &mut [],
+            Affine::IDENTITY,
+            &mut doc,
+            &mut perdite,
+        );
         assert!(motivo.is_some_and(|m| m.contains("ricette")));
         assert_eq!(ricette.quante(), MAX_RICETTE + 1);
         assert!(ricette.applicate.is_empty());

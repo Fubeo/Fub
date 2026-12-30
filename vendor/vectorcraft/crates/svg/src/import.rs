@@ -162,6 +162,7 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions, max_nodes: usize) -> Resul
         sublayers: found.sublayers,
         sublayer_groups: HashSet::new(),
         screen: k,
+        symbol_scale: 1.0,
         converted_nodes: 1,
         max_nodes,
         error: None,
@@ -182,6 +183,7 @@ pub(crate) fn import(svg: &str, opts: &ImportOptions, max_nodes: usize) -> Resul
         base *= aff(g.transform());
         top = g;
     }
+    im.symbol_scale = units.symbol_scale(xml.root_element(), size, base);
     if let Some(boards) = inkscape_pages(&xml, base) {
         im.doc.artboards = boards;
     }
@@ -321,6 +323,10 @@ struct Importer {
     /// Points per screen pixel (the root's user unit before its `viewBox`): what a non-scaling
     /// stroke's width is measured in.
     screen: f64,
+    /// Points per user unit inside the root's `viewBox`, when both axes have the same: the art of
+    /// the symbols is made at this scale, so an instance's transform is the one the file gives it
+    /// (the canvas doesn't scale the stroke widths of an instance's art).
+    symbol_scale: f64,
     /// How many objects were converted so far.
     converted_nodes: usize,
     /// Most objects the document may expand to.
