@@ -15,7 +15,7 @@ export const TESTI: Readonly<Record<string, { readonly it: string; readonly en: 
   "campo:object.blend.options:easingType": { it: "Andamento", en: "Type" },
   "campo:object.blend.options:ramp": { it: "Rampa", en: "Ramp" },
   "campo:object.blend.options:colorShift": { it: "Spostamento colore", en: "Color Shift" },
-  "unita:distance": { it: "pt", en: "pt" },
+  "unita:distance": { it: "px", en: "px" },
   "unita:ramp": { it: "%", en: "%" },
   "scelta:spacing:smooth": { it: "Colore uniforme", en: "Smooth Color" },
   "scelta:spacing:steps": { it: "Passi specificati", en: "Specified Steps" },

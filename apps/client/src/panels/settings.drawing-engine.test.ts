@@ -221,6 +221,13 @@ describe("la sezione Motore del disegno", () => {
     );
   });
 
+  it("una lunghezza del motore è in pixel, l'unità della scena", async () => {
+    await openSection();
+    const generale = document.querySelector<HTMLDetailsElement>('details[data-details-key="drawing-engine:General"]')!;
+    expect(generale.textContent).toContain("px");
+    expect(generale.textContent).not.toMatch(/\bpt\b/);
+  });
+
   it("il colore è il pozzo del kit col codice accanto, nella riga col nome a sinistra", async () => {
     await openSection();
     const griglia = document.querySelector<HTMLElement>('details[data-details-key="drawing-engine:Guides & Grid"]')!;

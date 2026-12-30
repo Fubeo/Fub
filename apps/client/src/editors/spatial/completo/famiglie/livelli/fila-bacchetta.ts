@@ -60,7 +60,7 @@ export const VOCI_BACCHETTA: readonly {
 }[] = [
   { casella: "fillColor", chiave: "draw.bacchetta.riempimento", tolleranza: { chiave: "fillTolerance", max: 255 } },
   { casella: "strokeColor", chiave: "draw.bacchetta.contorno", tolleranza: { chiave: "strokeTolerance", max: 255 } },
-  { casella: "strokeWeight", chiave: "draw.bacchetta.spessore", tolleranza: { chiave: "weightTolerance", max: 1000, unita: "pt" } },
+  { casella: "strokeWeight", chiave: "draw.bacchetta.spessore", tolleranza: { chiave: "weightTolerance", max: 1000, unita: "px" } },
   { casella: "opacity", chiave: "draw.bacchetta.opacita", tolleranza: { chiave: "opacityTolerance", max: 100, unita: "%" } },
   { casella: "blendingMode", chiave: "draw.bacchetta.fusione" },
 ];

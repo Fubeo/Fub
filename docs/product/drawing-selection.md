@@ -92,7 +92,7 @@ simili, come in VectorCraft: un clic su un oggetto sceglie tutti quelli col
 riempimento vicino al suo; con `Maiusc` li aggiunge alla selezione, con `Alt`
 li toglie; un clic nel vuoto toglie la selezione. La fila dello strumento, in
 testata, dice che cosa conta: colore del riempimento, colore del contorno,
-spessore del contorno (in punti), opacità (in percentuale) e metodo di fusione,
+spessore del contorno (in pixel), opacità (in percentuale) e metodo di fusione,
 ognuno con la sua casella e, tranne il metodo di fusione, con la sua
 tolleranza (da 0 a 255 per i colori, fino a 1000 per lo spessore, fino a 100
 per l'opacità). Di serie conta solo il riempimento, con tolleranza 32.

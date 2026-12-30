@@ -215,7 +215,7 @@ perché; se non cambia niente, non parte.
 Trasforma singolarmente (Oggetto › Trasforma) sposta, scala e ruota
 ogni oggetto della selezione attorno al proprio centro, con la sua finestra e
 l'anteprima: la scala orizzontale e verticale da 0,01 % a 10000 %, lo spostamento
-in pt e l'angolo in gradi. Un valore fuori dai limiti è in errore accanto al
+in pixel e l'angolo in gradi. Un valore fuori dai limiti è in errore accanto al
 campo, e la scala a zero è rifiutata.
 
 ## Che cosa si scrive

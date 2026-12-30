@@ -104,7 +104,7 @@ describe("le finestre di trasformazione dal Completo", () => {
     c.chiudi();
   });
 
-  it("Rifletti: l'asse è una scelta, con le sue parole; Sposta: due misure in pt, con il suo verbo", async () => {
+  it("Rifletti: l'asse è una scelta, con le sue parole; Sposta: due misure in px, con il suo verbo", async () => {
     vi.mocked(apriFinestra).mockClear();
     const { c } = completo();
     await apriVoce(c, "Rifletti…");
