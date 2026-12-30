@@ -1278,6 +1278,18 @@ jobs:
           name: banco-cursore-${{ github.sha }}
           path: apps/client/bench/.output/cursore-fermo/
           include-hidden-files: true
+      - name: nella testata, nei fogli e sulla lavagna il testo che si apre resta fermo
+        id: bench_forma
+        if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'cornice') || contains(needs.changes.outputs.aree, 'foglio') || contains(needs.changes.outputs.aree, 'disegno')) }}
+        run: npm run bench:forma
+        working-directory: apps/client
+      - name: il referto e le foto del banco della forma ferma
+        if: ${{ failure() && steps.bench_forma.outcome == 'failure' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: banco-forma-${{ github.sha }}
+          path: apps/client/bench/.output/forma-ferma/
+          include-hidden-files: true
       - name: cinquantamila elementi si aprono e si muovono senza scatti
         id: bench_large
         if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'disegno')) }}
