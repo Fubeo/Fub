@@ -425,7 +425,7 @@ fn a_clipped_line_in_a_turned_box_is_drawn_once_turned_and_clipped() {
     let float = wordcraft_doc::para::Float { wrap: wordcraft_doc::para::Wrap::Square, x: 20.0, y: 100.0, rot: 30.0, ..Default::default() };
     let b = text_box_with(&mut d, 0, text, 144.0, 200.0, TextBody::default(), float);
     let l = lay(&d);
-    let mut page = l.pages[0].clone();
+    let mut page = Page::clone(&l.pages[0]);
     let in_box: Vec<usize> = page
         .items
         .iter()
