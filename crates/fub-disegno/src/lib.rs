@@ -48,6 +48,7 @@ pub mod perdite;
 pub mod preferenze;
 /// Lo spessore delle linee a spessore variabile: il profilo e il contorno.
 mod profilo;
+mod resto;
 /// La ricetta di un oggetto ricco accanto all'elemento.
 pub mod ricetta;
 /// Le sfumature del motore scritte come risorse private della scena.

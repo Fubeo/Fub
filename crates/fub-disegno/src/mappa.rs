@@ -11,7 +11,7 @@
 //! I livelli del motore che non vengono da un elemento (quello che l'import
 //! crea quando la radice non ha solo livelli) stanno per la radice, `#root`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use fub_abi::DrawingRefusal;
@@ -20,6 +20,8 @@ use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 use vectorcraft_geom::Affine;
 
 use crate::apertura::{attributi, valore};
+use crate::espansa::Tratto;
+use crate::resto::{DelFile, Resto};
 
 /// La lunghezza massima del nome di un livello di Fub, in caratteri
 /// (`fub:layer`, `docs/reference/scene-format.md` §3).
@@ -500,9 +502,14 @@ pub struct Mappa {
     /// I contenitori con dentro qualcosa di estraneo che il motore non disegna.
     pub(crate) estranei: Vec<Vec<usize>>,
     /// Gli oggetti del motore che nel file sono un estraneo con un id (un `<use>` con le sue
-    /// misure, una forma con un attributo che la scena non conosce): l'id e i titoli, com'erano
-    /// scritti. Un gruppo che si riscrive intero li rimette.
-    dagli_estranei: HashMap<NodeId, (String, String)>,
+    /// misure, una forma con un attributo che la scena non conosce): il suo percorso.
+    dagli_estranei: HashMap<NodeId, Vec<usize>>,
+    /// Gli elementi estranei dentro un contenitore, per percorso. Un gruppo che si riscrive
+    /// intero ne rimette l'id, i titoli e il resto.
+    tratti_estranei: BTreeMap<Vec<usize>, Tratto>,
+    /// Ciò che il motore non tiene degli elementi della scena, per percorso.
+    resti: HashMap<Vec<usize>, Resto>,
+    del_file: DelFile,
     /// I titoli di ogni estraneo con un id, anche di quelli che il motore ripete: nel motore l'id
     /// è un nome, che la copia porta con sé e che non è una parola di chi disegna.
     titoli_degli_estranei: HashMap<String, Vec<Titolo>>,
@@ -589,6 +596,9 @@ impl Mappa {
             pittura_radice: Pittura::default(),
             estranei: Vec::new(),
             dagli_estranei: HashMap::new(),
+            tratti_estranei: BTreeMap::new(),
+            resti: HashMap::new(),
+            del_file: DelFile::default(),
             titoli_degli_estranei: HashMap::new(),
         }
     }
@@ -598,13 +608,14 @@ impl Mappa {
     /// estranei che il motore non disegna, i testi estranei bloccati.
     pub(crate) fn leggi_il_resto(&mut self, testo: &str, items: &[Item], doc: &mut Document) {
         let mut coperti: Vec<&[usize]> = Vec::new();
-        let mut con_id: HashMap<String, String> = HashMap::new();
+        let mut commenti: Vec<(&[usize], usize, String)> = Vec::new();
         for item in items {
             let figli = match item {
                 Item::Root(r) => {
                     if let Some((_, attr)) = attributi(testo, r.span.bytes[0]) {
                         self.pittura_radice = Pittura::di("svg", &attr);
                     }
+                    self.del_file = DelFile::di(testo, r.span.bytes[0]);
                     0
                 }
                 Item::Element(e) => {
@@ -613,6 +624,10 @@ impl Mappa {
                     if let Some(id) = e.id.as_ref().filter(|id| self.ricette.applicata(id)) {
                         self.corpi.insert(id.clone(), scritto.to_string());
                         coperti.push(e.path.as_slice());
+                    }
+                    let resto = self.del_file.sicuro(&Resto::dell_elemento(scritto));
+                    if resto != Resto::default() {
+                        self.resti.insert(e.path.clone(), resto);
                     }
                     if let Role::Title | Role::Desc = e.role {
                         if let Some((k, sopra)) = e.path.split_last() {
@@ -639,8 +654,17 @@ impl Mappa {
                             if non_disegnato(blocco) {
                                 self.estranei.push(p.to_vec());
                             }
-                            for t in crate::espansa::tratti(blocco).unwrap_or_default() {
-                                con_id.extend(t.id.map(|id| (id, t.titoli)));
+                            let letto = crate::espansa::tratti_e_commenti(blocco);
+                            let (tratti, dopo) = letto.unwrap_or_default();
+                            for mut t in tratti {
+                                let mut percorso = p.to_vec();
+                                percorso.extend(&t.percorso);
+                                percorso[p.len()] += f.elements[0];
+                                t.resto = self.del_file.sicuro(&t.resto);
+                                self.tratti_estranei.insert(percorso, t);
+                            }
+                            if !dopo.is_empty() {
+                                commenti.push((p, f.elements[1], dopo));
                             }
                         }
                         0
@@ -651,16 +675,77 @@ impl Mappa {
             self.figli_della_radice = self.figli_della_radice.max(figli);
         }
         self.testi_bloccati(testo, items, doc);
-        for (id, titoli) in &con_id {
-            let titoli = titoli_in_testa(&format!("<g>{titoli}</g>"));
+        self.lega_i_commenti(commenti, items);
+        let mut con_id = HashMap::new();
+        for (percorso, t) in &self.tratti_estranei {
+            let Some(id) = &t.id else { continue };
+            let titoli = titoli_in_testa(&format!("<g>{}</g>", t.titoli));
             self.titoli_degli_estranei.insert(id.clone(), titoli);
+            con_id.insert(id.clone(), percorso.clone());
         }
         self.lega_gli_estranei(con_id, doc);
     }
 
-    /// Trova nel motore gli oggetti degli estranei `con_id` (l'id e i titoli). Un nome che più
+    /// Dà ogni commento (il contenitore, l'elemento che lo segue, com'è scritto) all'elemento
+    /// che lo segue, saltati i titoli; senza, al contenitore, in fondo.
+    fn lega_i_commenti(&mut self, commenti: Vec<(&[usize], usize, String)>, items: &[Item]) {
+        if commenti.is_empty() {
+            return;
+        }
+        let elementi = items.iter().filter_map(|i| match i {
+            Item::Element(e) => {
+                let titolo = matches!(e.role, Role::Title | Role::Desc);
+                Some((e.path.as_slice(), titolo))
+            }
+            _ => None,
+        });
+        let elementi: HashMap<&[usize], bool> = elementi.collect();
+        for (sopra, k, scritto) in commenti {
+            let mut percorso = sopra.to_vec();
+            percorso.push(k);
+            while elementi.get(percorso.as_slice()) == Some(&true) {
+                percorso[sopra.len()] += 1;
+            }
+            if let Some(t) = self.tratti_estranei.get_mut(&percorso) {
+                t.resto.prima.insert_str(0, &scritto);
+            } else if elementi.contains_key(percorso.as_slice()) {
+                self.resti.entry(percorso).or_default().prima += &scritto;
+            } else {
+                self.resti.entry(sopra.to_vec()).or_default().coda += &scritto;
+            }
+        }
+    }
+
+    /// Ciò che il motore non tiene dell'elemento `percorso`, che la scena legge.
+    pub(crate) fn resto(&self, percorso: &[usize]) -> Resto {
+        self.resti.get(percorso).cloned().unwrap_or_default()
+    }
+
+    /// `resto`, letto da un corpo del file, senza ciò che non si può rimettere.
+    pub(crate) fn resto_sicuro(&self, resto: &Resto) -> Resto {
+        self.del_file.sicuro(resto)
+    }
+
+    /// L'elemento estraneo `percorso`.
+    pub(crate) fn estraneo(&self, percorso: &[usize]) -> Option<&Tratto> {
+        self.tratti_estranei.get(percorso)
+    }
+
+    /// I percorsi degli estranei che sono figli dell'elemento `sopra`, nell'ordine del file.
+    pub(crate) fn estranei_in<'a>(
+        &'a self,
+        sopra: &'a [usize],
+    ) -> impl Iterator<Item = &'a [usize]> + 'a {
+        self.tratti_estranei
+            .range(sopra.to_vec()..)
+            .map(|(p, _)| p.as_slice())
+            .take_while(move |p| p.starts_with(sopra))
+            .filter(move |p| p.len() == sopra.len() + 1)
+    }
+
+    /// Trova nel motore gli oggetti degli estranei `con_id` (l'id e il percorso). Un nome che più
     /// oggetti hanno (un `<use>` ripete ciò che mostra) non dice quale è l'originale.
-    fn lega_gli_estranei(&mut self, mut con_id: HashMap<String, String>, doc: &Document) {
+    fn lega_gli_estranei(&mut self, mut con_id: HashMap<String, Vec<usize>>, doc: &Document) {
         if con_id.is_empty() {
             return;
         }
@@ -679,14 +764,15 @@ impl Mappa {
             })
             .collect();
         for (nodo, id) in soli {
-            let titoli = con_id.remove(&id).unwrap_or_default();
-            self.dagli_estranei.insert(nodo, (id, titoli));
+            if let Some(percorso) = con_id.remove(&id) {
+                self.dagli_estranei.insert(nodo, percorso);
+            }
         }
     }
 
-    /// L'id e i titoli che il file dà a `nodo`, se lì è un estraneo.
-    pub(crate) fn dall_estraneo(&self, nodo: NodeId) -> Option<&(String, String)> {
-        self.dagli_estranei.get(&nodo)
+    /// Il percorso di `nodo` nel file, se lì è un estraneo con un id.
+    pub(crate) fn dall_estraneo(&self, nodo: NodeId) -> Option<&[usize]> {
+        self.dagli_estranei.get(&nodo).map(Vec::as_slice)
     }
 
     /// I titoli dell'estraneo che il motore chiama `nome`, o di cui `nome` è una copia; `None` se
