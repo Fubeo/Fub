@@ -235,22 +235,24 @@ fn hide_edge(t: &mut Table, vertical: bool, line: usize, (lo, hi): (usize, usize
         let start = t.grid_col(r, ci);
         let Some(cell) = t.rows.get_mut(r).and_then(|row| row.cells.get_mut(ci)) else { return };
         let end = start + cell.span();
-        let b = cell.props.borders.get_or_insert_with(Default::default);
+        let mut b = cell.props.borders.unwrap_or_default();
         if before && end == line {
             b.right = Some(nil);
         } else if !before && start == line {
             b.left = Some(nil);
         }
+        cell.props.set_borders(Some(b));
     };
     let set_h = |t: &mut Table, r: usize, g: usize, above: bool| {
         let Some(ci) = t.cell_at_grid(r, g) else { return };
         let Some(cell) = t.rows.get_mut(r).and_then(|row| row.cells.get_mut(ci)) else { return };
-        let b = cell.props.borders.get_or_insert_with(Default::default);
+        let mut b = cell.props.borders.unwrap_or_default();
         if above {
             b.bottom = Some(nil);
         } else {
             b.top = Some(nil);
         }
+        cell.props.set_borders(Some(b));
     };
     if vertical {
         for r in lo..=hi.min(t.rows.len().saturating_sub(1)) {

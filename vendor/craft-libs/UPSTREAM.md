@@ -77,8 +77,9 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 | `0013-cornice-delle-immagini.patch` | la cornice di un'immagine o di una forma tiene ciò che il file ne diceva e il modello non legge (`Float::kept`, `wordmodel/src/para/frame.rs` nuovo): nome, blocchi, identificativi, distanze diverse da un lato all'altro, compressione, estensioni e, di un'immagine, bordo e forma |
 | `0014-colori-del-tema.patch` | un colore di testo, di sottolineatura o di sfondo tiene accanto il colore del tema da cui viene (`ThemeColor`, `wordmodel/src/props/color.rs`); lo scrittore DOCX lo riscrive finché il colore è ancora quello |
 | `0015-segni-dello-stile-di-tabella.patch` | un paragrafo, una riga e una cella tengono le parti dello stile di tabella che Word vi segna (`w:cnfStyle`, `Cnf` in `wordmodel/src/props/table_props.rs`), corrette dallo scrittore DOCX secondo il posto; un tratto tiene il suggerimento del carattere (`w:hint`, `FontHint`) |
+| `0016-colori-del-tema-nei-bordi.patch` | ogni lato di un bordo di testo, paragrafo, tabella o cella tiene accanto il colore del tema da cui viene (`BordersTheme`, `wordmodel/src/props/para_props.rs`); una riga tiene il suo allineamento (`w:trPr/w:jc`) e, come la tabella, lo spazio fra le celle (`w:tblCellSpacing`) |
 
-Le patch `0003`, `0004`, `0005`, `0009`, `0011`, `0012`, `0013`, `0014` e `0015` vanno proposte all'upstream, come prima a
+Le patch `0003`, `0004`, `0005`, `0009`, `0011`, `0012`, `0013`, `0014`, `0015` e `0016` vanno proposte all'upstream, come prima a
 WordCraft; la `0006`, la `0007`, la `0008` e la `0010` sono soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
 nel `Cargo.toml` di questa cartella, che è di Fub.
 

@@ -44,8 +44,8 @@ pub use char_props::{
 };
 pub use color::{Rgb, TextColor, ThemeColor, ThemeColorChange, ThemeColorName};
 pub use para_props::{
-    Align, Border, BorderStyle, Borders, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader, TabStop,
-    TextAlignment, TextFrame,
+    Align, Border, BorderStyle, Borders, BordersTheme, LineSpacing, NumRef, ParaProps, ParagraphTextDirection, TAB_POS_EPS, TabAlign, TabLeader,
+    TabStop, TextAlignment, TextFrame,
 };
 pub use table_props::{
     CellMergeChange, CellPicture, CellProps, Cnf, HeightRule, MergeMark, PictureRepeat, RowProps, TableFloat, TableLook, TableProps, TextDirection,

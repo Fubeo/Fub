@@ -189,6 +189,10 @@ pub(super) fn properties(s: &mut Session, v: &Value) -> CmdResult {
     with_table(s, |t| {
         if let Some(a) = align {
             t.props.align = Some(a);
+            // Word writes the table's alignment on its rows too, where it wins.
+            for r in &mut t.rows {
+                r.props.align = r.props.align.map(|_| a);
+            }
         }
         if let Some(on) = rtl {
             t.props.bidi_visual = on;
@@ -341,10 +345,10 @@ pub(super) fn borders(s: &mut Session, v: &Value) -> CmdResult {
             "right" => cur.right = Some(b),
             _ => {}
         }
-        t.props.borders = Some(cur);
+        t.props.set_borders(Some(cur));
         for r in &mut t.rows {
             for c in &mut r.cells {
-                c.props.borders = None;
+                c.props.set_borders(None);
             }
         }
     })
@@ -441,7 +445,7 @@ pub(crate) fn cell_block_borders(s: &mut Session, range: &crate::CellRange, kind
         let Some(cl) = t.rows.get_mut(r).and_then(|row| row.cells.get_mut(c)) else { continue };
         let mut cur = cl.props.borders.unwrap_or_default();
         *side_mut(&mut cur, i) = Some(new);
-        cl.props.borders = Some(cur);
+        cl.props.set_borders(Some(cur));
     }
     touch_cells(s, &range.table)?;
     sel_result(s)

@@ -257,3 +257,42 @@ fn one_side_completes_a_line_over_a_row_that_skips_columns() {
     borders(&mut s, "bottom");
     assert!(drawn(&s, 0, 0)[2], "the selected cell's bottom gets the line all along it");
 }
+
+/// The accent-1 link a border read from a file keeps beside its colour.
+fn accent() -> wordcraft_doc::props::ThemeColor {
+    wordcraft_doc::props::ThemeColor { name: wordcraft_doc::props::ThemeColorName::Accent1, slot: 4, change: None, fixed: None }
+}
+
+#[test]
+fn a_changed_side_leaves_the_theme_and_the_others_stay_linked() {
+    use wordcraft_doc::props::{BordersTheme, Rgb};
+    let line = Border { color: Some(Rgb(0x44, 0x72, 0xC4)), ..Border::single(0.5) };
+    let mut p = Paragraph::with_text("text", Default::default());
+    p.props.borders = Some(Borders { top: Some(line), bottom: Some(line), ..Default::default() });
+    p.props.borders_theme = BordersTheme { top: Some(accent()), bottom: Some(accent()), ..Default::default() }.boxed();
+    let mut d = Document::new();
+    d.body = vec![para_block(p)];
+    let mut s = Session::new(d);
+    let theme = |s: &Session| s.doc.body[0].as_para().unwrap().props.borders_theme.as_deref().copied();
+    s.run("para.borders", &json!({"kind": "left", "color": "#FF0000"})).unwrap();
+    assert_eq!(theme(&s), Some(BordersTheme { top: Some(accent()), bottom: Some(accent()), ..Default::default() }));
+    // The visible top line goes, and its link with it.
+    s.run("para.borders", &json!({"kind": "top"})).unwrap();
+    assert_eq!(theme(&s), Some(BordersTheme { bottom: Some(accent()), ..Default::default() }));
+    s.run("para.borders", &json!({"kind": "all", "color": "#FF0000"})).unwrap();
+    assert_eq!(theme(&s), None);
+}
+
+#[test]
+fn aligning_a_table_moves_the_rows_that_have_their_own_alignment() {
+    use wordcraft_doc::props::Align;
+    let mut s = doc();
+    let mut t = table(&s).clone();
+    t.props.align = Some(Align::Center);
+    t.rows[0].props.align = Some(Align::Center);
+    s.doc.body[0] = Arc::new(Block::Table(t));
+    s.run("table.properties", &json!({"align": "right"})).unwrap();
+    assert_eq!(table(&s).props.align, Some(Align::Right));
+    let rows: Vec<_> = table(&s).rows.iter().map(|r| r.props.align).collect();
+    assert_eq!(rows, [Some(Align::Right), None, None]);
+}

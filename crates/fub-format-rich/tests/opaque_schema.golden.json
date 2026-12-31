@@ -1,5 +1,5 @@
 {
-  "opaque_schema": 10,
+  "opaque_schema": 12,
   "surface": {
     "fub-format-rich/odt/keys.rs::AtomKey": [
       "struct AtomKey",
@@ -1028,7 +1028,9 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] color_theme : Option < ThemeColor >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] underline_color_theme : Option < ThemeColor >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] font_hint : Option < FontHint >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] font_hint : Option < FontHint >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] border_theme : Option < ThemeColor >",
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] link_frame : Option < LinkFrame >"
     ],
     "wordcraft-doc/props/char_props.rs::CharProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == CharProps :: default () }"
@@ -1089,6 +1091,13 @@
       "contextual : bool",
       "historical : bool",
       "discretional : bool"
+    ],
+    "wordcraft-doc/props/char_props.rs::LinkFrame": [
+      "# [serde (rename_all = \"camelCase\")] enum LinkFrame",
+      "Blank",
+      "Same",
+      "Parent",
+      "Top"
     ],
     "wordcraft-doc/props/char_props.rs::LinkHistory": [
       "# [serde (rename_all = \"camelCase\")] enum LinkHistory",
@@ -1229,6 +1238,15 @@
       "between : Option < Border >",
       "inside_v : Option < Border >"
     ],
+    "wordcraft-doc/props/para_props.rs::BordersTheme": [
+      "# [serde (default , rename_all = \"camelCase\")] struct BordersTheme",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] top : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] left : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] bottom : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] right : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] between : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] inside_v : Option < ThemeColor >"
+    ],
     "wordcraft-doc/props/para_props.rs::LineSpacing": [
       "# [serde (rename_all = \"camelCase\" , tag = \"rule\" , content = \"value\")] enum LineSpacing",
       "Multiple (f32)",
@@ -1288,7 +1306,8 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] text_alignment : Option < TextAlignment >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] list_item : Option < u8 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] borders_theme : Option < Box < BordersTheme > >"
     ],
     "wordcraft-doc/props/para_props.rs::ParaProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == ParaProps :: default () }"
@@ -1391,7 +1410,8 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] merge_change : Option < CellMergeChange >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] picture : Option < Box < CellPicture > >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] borders_theme : Option < Box < BordersTheme > >"
     ],
     "wordcraft-doc/props/table_props.rs::Cnf": [
       "# [serde (transparent)] struct Cnf",
@@ -1426,7 +1446,9 @@
       "# [serde (skip_serializing_if = \"is_zero\")] grid_after : u32",
       "# [serde (skip_serializing_if = \"Option::is_none\")] w_after : Option < f32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < RowProps > > >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cnf : Option < Cnf >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] align : Option < Align >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cell_spacing : Option < f32 >"
     ],
     "wordcraft-doc/props/table_props.rs::TableFloat": [
       "# [serde (default , rename_all = \"camelCase\")] struct TableFloat",
@@ -1467,7 +1489,9 @@
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] bidi_visual : bool",
       "# [serde (skip_serializing_if = \"Option::is_none\")] space_before : Option < f32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] space_after : Option < f32 >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] shading_theme : Option < ThemeColor >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] borders_theme : Option < Box < BordersTheme > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] cell_spacing : Option < f32 >"
     ],
     "wordcraft-doc/props/table_props.rs::TextDirection": [
       "# [serde (rename_all = \"camelCase\")] enum TextDirection",
@@ -1919,7 +1943,8 @@
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] remove_date_time : bool",
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] hide_spelling_errors : bool",
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] hide_grammar_errors : bool",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] odf : Option < OdfLayout >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] odf : Option < OdfLayout >",
+      "# [serde (default , skip_serializing_if = \"std::collections::BTreeMap::is_empty\")] bookmark_columns : std :: collections :: BTreeMap < String , (u32 , u32) >"
     ],
     "wordcraft-doc/settings.rs::Source": [
       "# [serde (default , rename_all = \"camelCase\")] struct Source",
@@ -1964,7 +1989,7 @@
       "TextWidth"
     ],
     "wordcraft-doc/settings.rs::impl Default for Settings": [
-      "impl Default for Settings { fn default () -> Self { Settings { track_changes : false , track_moves : true , default_tab : 36.0 , even_odd_headers : false , mirror_margins : false , gutter_at_top : false , auto_hyphenation : false , hyphenation_zone : DEFAULT_HYPHENATION_ZONE , hyphenate_caps : true , consecutive_hyphen_limit : 0 , page_color : None , page_picture : None , watermark : None , major_font : styles :: HEADING_FONT . into () , minor_font : styles :: BODY_FONT . into () , theme_ea_script : None , theme_colors : THEME_COLORS . to_vec () , theme_name : \"Craft\" . into () , footnote_format : section :: NumFormat :: Decimal , endnote_format : section :: NumFormat :: LowerRoman , footnote_pr : section :: NoteProps :: default () , endnote_pr : section :: NoteProps :: default () , protection : None , protect_formatting : false , protect_hash : Vec :: new () , compat_mode : COMPAT_MODE_CURRENT , roman_fonts : Vec :: new () , modern_fonts : Vec :: new () , font_alt_names : Vec :: new () , sum_paragraph_spacing : false , do_not_expand_shift_return : false , allow_space_of_same_style_in_table : false , do_not_suppress_indentation : false , grid_h : DEFAULT_GRID , grid_v : DEFAULT_GRID , math : None , bib_style : None , attached_template : None , link_styles : false , zoom : None , remove_personal_info : false , remove_date_time : false , hide_spelling_errors : false , hide_grammar_errors : false , odf : None , } } }"
+      "impl Default for Settings { fn default () -> Self { Settings { track_changes : false , track_moves : true , default_tab : 36.0 , even_odd_headers : false , mirror_margins : false , gutter_at_top : false , auto_hyphenation : false , hyphenation_zone : DEFAULT_HYPHENATION_ZONE , hyphenate_caps : true , consecutive_hyphen_limit : 0 , page_color : None , page_picture : None , watermark : None , major_font : styles :: HEADING_FONT . into () , minor_font : styles :: BODY_FONT . into () , theme_ea_script : None , theme_colors : THEME_COLORS . to_vec () , theme_name : \"Craft\" . into () , footnote_format : section :: NumFormat :: Decimal , endnote_format : section :: NumFormat :: LowerRoman , footnote_pr : section :: NoteProps :: default () , endnote_pr : section :: NoteProps :: default () , protection : None , protect_formatting : false , protect_hash : Vec :: new () , compat_mode : COMPAT_MODE_CURRENT , roman_fonts : Vec :: new () , modern_fonts : Vec :: new () , font_alt_names : Vec :: new () , sum_paragraph_spacing : false , do_not_expand_shift_return : false , allow_space_of_same_style_in_table : false , do_not_suppress_indentation : false , grid_h : DEFAULT_GRID , grid_v : DEFAULT_GRID , math : None , bib_style : None , attached_template : None , link_styles : false , zoom : None , remove_personal_info : false , remove_date_time : false , hide_spelling_errors : false , hide_grammar_errors : false , odf : None , bookmark_columns : std :: collections :: BTreeMap :: new () , } } }"
     ],
     "wordcraft-doc/settings.rs::impl Default for Watermark": [
       "impl Default for Watermark { fn default () -> Self { Watermark { text : \"DRAFT\" . into () , font : styles :: BODY_FONT . into () , color : Rgb (0xC0 , 0xC0 , 0xC0) , diagonal : true , semitransparent : true , size : None , } } }"

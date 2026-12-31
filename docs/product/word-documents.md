@@ -173,14 +173,16 @@ link restano com'erano quando cambi il testo. Il carattere smette di seguire il
 tema quando ne scegli un altro; il suggerimento segue il link anche verso un
 altro indirizzo e se ne va quando togli il link.
 
-Lo stesso vale per i colori del tema nel testo, nella sottolineatura e nello
-sfondo di testo, paragrafi, tabelle e celle: restano legati al tema finché non
-ne scegli un altro. Uno sfondo a motivo (righe, puntini) chiude ancora la parte
-che lo contiene.
+Lo stesso vale per i colori del tema nel testo, nella sottolineatura, nello
+sfondo e nei bordi di testo, paragrafi, tabelle e celle: restano legati al tema
+finché non ne scegli un altro. Di un bordo conta ogni lato per sé. Uno sfondo a
+motivo (righe, puntini) chiude ancora la parte che lo contiene.
 
 Anche una tabella con uno stile si modifica: i segni con cui Word ricorda la
 riga di testa, la prima colonna e le fasce colorate restano nel file, e si
-correggono da soli quando aggiungi, togli o sposti una riga.
+correggono da soli quando aggiungi, togli o sposti una riga. Restano anche
+l'allineamento e lo spazio fra le celle che Word scrive riga per riga; la pagina
+non disegna quello spazio.
 
 Un documento cifrato, vuoto o rotto non si apre: la pagina dice che cosa è
 successo e offre **Riprova**. Il limite è 256 MiB.

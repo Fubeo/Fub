@@ -1,6 +1,6 @@
 use super::char_props::PropChange;
 use super::color::{Rgb, ThemeColor};
-use super::para_props::{Align, Borders};
+use super::para_props::{Align, Borders, BordersTheme};
 use super::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -167,6 +167,12 @@ pub struct TableProps {
     /// The theme colour `shading` comes from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shading_theme: Option<ThemeColor>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
+    /// Space between the cells, points (`w:tblCellSpacing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
 }
 
 /// Where a floating table sits; the text after it wraps around it.
@@ -322,6 +328,12 @@ pub struct RowProps {
     /// The table style's parts it is marked with (`w:cnfStyle`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cnf: Option<Cnf>,
+    /// The row's own alignment (`w:jc`): Word writes the table's on every row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
+    /// Space between the cells, points (`w:tblCellSpacing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
 }
 
 fn is_zero(v: &u32) -> bool {
@@ -384,6 +396,9 @@ pub struct CellProps {
     /// The table style's parts it is marked with (`w:cnfStyle`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cnf: Option<Cnf>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
 }
 
 /// A cell's background picture: drawn at its own size where `align` puts it, tiled, or stretched

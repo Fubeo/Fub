@@ -532,6 +532,9 @@ pub struct CharProps {
     /// Which of the fonts sets the characters more than one script uses.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font_hint: Option<FontHint>,
+    /// The theme colour of `border`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border_theme: Option<ThemeColor>,
     /// The window the hyperlink opens in (`w:tgtFrame`), which Word keeps from a web page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link_frame: Option<LinkFrame>,
@@ -697,8 +700,8 @@ impl CharProps {
 
     fn minus_text_style(&mut self, base: &CharProps) {
         drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
-            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
-        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme);
+            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        drop_same_themed!(self, base; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
     }
 
     fn minus_run_visibility(&mut self, base: &CharProps) {
@@ -766,8 +769,8 @@ impl CharProps {
 
     fn overlay_text_style(&mut self, patch: &CharProps) {
         overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, strike, double_strike, highlight,
-            border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
-        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme);
+            vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+        overlay_themed!(self, patch; underline_color underline_color_theme, color color_theme, shading shading_theme, border border_theme);
     }
 
     fn overlay_run_visibility(&mut self, patch: &CharProps) {
