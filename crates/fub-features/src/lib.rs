@@ -113,10 +113,34 @@ mod counted;
 mod formats;
 #[cfg(feature = "formatting")]
 pub mod formatting;
-// Dove stanno i link delle proprietà: li riscrivono la rinomina di una nota e
-// quella di un titolo.
-#[cfg(any(feature = "commands", feature = "outline"))]
+// Dove stanno i link delle proprietà: li riscrivono la rinomina di una nota,
+// quella di un titolo e l'unione.
+#[cfg(any(feature = "commands", feature = "outline", feature = "template"))]
 mod frontmatter_links;
+// Quali link delle proprietà arrivano a una nota, e il nome nuovo da scriverci.
+#[cfg(any(feature = "commands", feature = "template"))]
+#[allow(dead_code)]
+mod property_links;
+// Il frontmatter nella sorgente (dove finisce, quali righe sono di quale
+// chiave): lo usano proprietà, tag, link rinominati e modelli.
+#[cfg(any(
+    feature = "commands",
+    feature = "outline",
+    feature = "properties",
+    feature = "tags",
+    feature = "template",
+    feature = "draw"
+))]
+#[allow(dead_code)]
+mod frontmatter;
+// I link e le note a piè di pagina di un testo che cambia nota: «Sposta in…»,
+// l'estrazione e l'unione; il pannello delle note a piè di pagina usa le stesse.
+#[cfg(any(feature = "commands", feature = "template", feature = "outline"))]
+#[allow(dead_code)]
+mod carried;
+#[cfg(any(feature = "commands", feature = "template", feature = "outline"))]
+#[allow(dead_code)]
+mod footnotes;
 #[cfg(feature = "graph")]
 pub mod graph;
 pub mod inventory;
@@ -124,7 +148,12 @@ pub mod inventory;
 pub mod lavagna;
 // Le righe intere di una nota e ciò che si toglie quando un blocco la lascia:
 // le usano i comandi sui blocchi e la lavagna; non nomina nessuna feature.
-#[cfg(any(feature = "commands", feature = "lavagna"))]
+#[cfg(any(
+    feature = "commands",
+    feature = "lavagna",
+    feature = "template",
+    feature = "outline"
+))]
 #[allow(dead_code)]
 mod source_lines;
 // I tipi di nota: i modelli ne creano le note, le proprietà ne cambiano il

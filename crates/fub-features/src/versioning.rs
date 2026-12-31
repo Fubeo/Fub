@@ -196,6 +196,8 @@ const DIFF_TRUNCATED_ONE: &str = "diff.truncated.one";
 const DIFF_BINARY: &str = "diff.binary";
 const DIFF_CURRENT_TOO_LARGE: &str = "diff.current_too_large";
 const RESTORE_TOO_LARGE: &str = "restore.too_large";
+const RESTORE_CHANGED: &str = "restore.changed";
+const RESTORE_UNSAVED: &str = "restore.unsaved";
 /// Il titolo di una riga e dell'anteprima: **l'istante**, declinato. È una
 /// chiave e non un `Arg::timestamp` nudo perché un `Text::Message` senza
 /// template nel catalogo ricade sulla chiave nuda — e prima di questa chiave

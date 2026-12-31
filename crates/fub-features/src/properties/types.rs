@@ -42,19 +42,6 @@ pub(super) fn set_note_type(
     }
     let source = host.read_document(&doc)?;
     let model = host.read_model(&doc)?;
-    if let Some(Block::Custom {
-        custom_kind, attrs, ..
-    }) = model.body.first()
-    {
-        if custom_kind == fub_abi::model::custom_kind::FRONTMATTER_UNPARSED {
-            return Err(yaml_error(
-                attrs
-                    .get("error")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default(),
-            ));
-        }
-    }
     let registry = property_types(host);
     let link = serde_json::Value::String(found.reference.wikilink());
     let same_type = model.frontmatter.get(note_types::TYPE_KEY) == Some(&link);
@@ -223,13 +210,8 @@ fn type_edits(
             .map(|(key, value)| note_types::frontmatter_line(key, value)),
     );
     let start = source_start(source);
-    if !model.frontmatter_present {
-        // Il blocco nuovo va a capo come il resto della nota.
-        let eol = if source.contains("\r\n") {
-            "\r\n"
-        } else {
-            "\n"
-        };
+    if !has_frontmatter(source, model, note_types::TYPE_KEY)? {
+        let eol = note_eol(source);
         let mut block = format!("---{eol}{}{eol}---{eol}", lines.join(eol));
         if start < source.len() {
             block.push_str(eol);
@@ -246,24 +228,24 @@ fn type_edits(
         )?);
     }
     if !lines.is_empty() {
-        let (inner_start, closing) = frontmatter_bounds(source, start)
-            .ok_or_else(|| yaml_error("delimitatori frontmatter non validi"))?;
-        let eol = if source[inner_start..closing].contains("\r\n") {
+        let (_, _, closing) = written_entries(source)?;
+        let eol = if source[..closing].ends_with("\r\n") {
             "\r\n"
         } else {
             "\n"
-        };
-        let prefix = if closing > inner_start && !source[..closing].ends_with(['\n', '\r']) {
-            eol
-        } else {
-            ""
         };
         let text = lines
             .iter()
             .map(|line| format!("{line}{eol}"))
             .collect::<String>();
-        edits.push(TextEdit::insert(closing, format!("{prefix}{text}")));
+        edits.push(TextEdit::insert(closing, text));
     }
+    only_this_changes(source, &edits, note_types::TYPE_KEY, |map| {
+        map.insert(note_types::TYPE_KEY.to_string(), link.clone());
+        for (key, value) in missing {
+            map.insert(key.clone(), value.clone());
+        }
+    })?;
     Ok(edits)
 }
 

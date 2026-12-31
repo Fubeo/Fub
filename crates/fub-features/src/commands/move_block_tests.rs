@@ -955,3 +955,93 @@ fn move_block_an_indented_code_below_a_list_stays_code() {
     let there = text(&host, "Riunione.md");
     assert_eq!(code_of(&there), ["uno ```\n\n  due\ntre"], "{there:?}");
 }
+
+/// Sposta `block` da `Riunione.md` a `Progetto.md` e dice come restano le due
+/// note; l'annulla le rimette com'erano.
+fn move_with_notes(
+    source: &str,
+    dest: &str,
+    block: &str,
+    extra: serde_json::Value,
+) -> (String, String) {
+    let mut host = vault(&[("Riunione.md", source), ("Progetto.md", dest)]);
+    let mut args = json!({ "doc": "Riunione.md", "at": at(source, block), "text": block, "to": "Progetto.md" });
+    for (key, value) in extra.as_object().unwrap() {
+        args[key] = value.clone();
+    }
+    let outcome = apply(&mut host, args);
+    let after = (text(&host, "Riunione.md"), text(&host, "Progetto.md"));
+    undo(&mut host, &outcome);
+    assert_eq!(text(&host, "Riunione.md"), source);
+    assert_eq!(text(&host, "Progetto.md"), dest);
+    after
+}
+
+#[test]
+fn move_block_takes_its_footnotes_along() {
+    let source = "Resta[^b].\n\nVa[^a] e[^b].\n\n[^a]: nota a, vedi[^c]\n[^b]: nota b\n[^c]: nota c, [[#Capo]]\n\n# Capo\n\nFine.\n";
+    let (from, to) = move_with_notes(
+        source,
+        "Intro.\n",
+        "Va[^a] e[^b].",
+        json!({"leave": "none"}),
+    );
+    assert_eq!(from, "Resta[^b].\n\n[^b]: nota b\n\n# Capo\n\nFine.\n");
+    assert_eq!(
+        to,
+        "Intro.\n\nVa[^a] e[^b].\n\n[^a]: nota a, vedi[^c]\n\n[^b]: nota b\n\n[^c]: nota c, [[Riunione#Capo]]\n"
+    );
+}
+
+#[test]
+fn move_block_renames_a_footnote_the_target_already_has() {
+    let source = "Va[^1], [^2] e[^Fonte].\n\n[^1]: uno\n\n[^2]: due\n\n[^Fonte]: libro\n";
+    let dest =
+        "C'è[^1] e[^fonte].\n\n## Sotto\n\nQui.\n\n## Fine\n\n[^1]: altro\n\n[^fonte]: rivista\n";
+    let (from, to) = move_with_notes(
+        source,
+        dest,
+        "Va[^1], [^2] e[^Fonte].",
+        json!({"heading": "sotto"}),
+    );
+    assert_eq!(from, "[[Progetto]]\n");
+    assert_eq!(
+        to,
+        "C'è[^1] e[^fonte].\n\n## Sotto\n\nQui.\n\nVa[^3], [^2] e[^Fonte-2].\n\n## Fine\n\n[^1]: altro\n\n[^fonte]: rivista\n\n[^3]: uno\n\n[^2]: due\n\n[^Fonte-2]: libro\n"
+    );
+}
+
+#[test]
+fn move_block_reuses_the_same_footnote_and_keeps_one_still_cited() {
+    // La stessa nota c'è già: non si scrive due volte.
+    let source = "Resta[^1].\n\nVa[^1].\n\n[^1]: uno\n";
+    let (from, to) = move_with_notes(
+        source,
+        "C'è[^1].\n\n[^1]: uno\n",
+        "Va[^1].",
+        json!({"leave": "none"}),
+    );
+    assert_eq!(from, "Resta[^1].\n\n[^1]: uno\n");
+    assert_eq!(to, "C'è[^1].\n\n[^1]: uno\n\nVa[^1].\n");
+    // La definizione sta nel blocco e la partenza la richiama ancora.
+    let source = "Resta[^1].\r\n\r\n[^1]: uno\r\n\r\nFine.\r\n";
+    let (from, to) = move_with_notes(source, "Intro.\n", "[^1]: uno", json!({}));
+    assert_eq!(
+        from,
+        "Resta[^1].\r\n\r\n[[Progetto]]\r\n\r\n[^1]: uno\r\n\r\nFine.\r\n"
+    );
+    assert_eq!(to, "Intro.\n\n[^1]: uno\n");
+}
+
+#[test]
+fn move_block_leaves_an_undefined_or_inline_footnote_as_it_is() {
+    let source = "Va[^9] e ^[in linea].\n\nResta.\n";
+    let (from, to) = move_with_notes(
+        source,
+        "C'è[^9].\n\n[^9]: nove\n",
+        "Va[^9] e ^[in linea].",
+        json!({"leave": "none"}),
+    );
+    assert_eq!(from, "Resta.\n");
+    assert_eq!(to, "C'è[^9].\n\n[^9]: nove\n\nVa[^9] e ^[in linea].\n");
+}

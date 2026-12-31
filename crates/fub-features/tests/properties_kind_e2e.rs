@@ -158,6 +158,44 @@ fn a_text_over_an_observed_value_keeps_its_kind() {
     assert!(vault.read("n.md").contains("dati: {x: 1}\n"));
 }
 
+/// La prima voce scritta in una cella vuota di una proprietà a elenco apre
+/// l'elenco, anche se la nota non ha ancora la proprietà.
+#[test]
+fn a_text_in_an_empty_list_cell_starts_the_list() {
+    let vault = Vault::new();
+    vault.put("n.md", "---\ntags:\n---\n");
+    let mut ws = vault.open();
+    for (doc, key, expected, wanted) in [
+        (
+            "n.md",
+            "tags",
+            serde_json::json!({ "kind": "value", "value": { "kind": "empty" } }),
+            "tags: [\"lavoro\"]\n",
+        ),
+        (
+            "n.md",
+            "aliases",
+            serde_json::json!({ "kind": "absent" }),
+            "aliases: [\"lavoro\"]\n",
+        ),
+    ] {
+        ws.invoke_command(
+            NOTES_PROPERTY_SET,
+            serde_json::json!({
+                "doc": doc,
+                "key": key,
+                "value": "\"lavoro\"",
+                "expected": expected.to_string(),
+            }),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect(key);
+        let now = vault.read(doc);
+        assert!(now.contains(wanted), "{doc}: {now}");
+    }
+}
+
 /// Senza il valore letto la scrittura resta quella chiesta: `"1500"` fra
 /// virgolette è un testo, com'era.
 #[test]

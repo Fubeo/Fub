@@ -55,6 +55,31 @@ che non finisce con `.pdf` o un PDF che non c'è non si annotano. Il PDF non si
 scrive mai. Impronta e numero di pagine li scrive l'editor col primo gesto,
 come racconta [Annotazioni dei PDF](pdf-annotations.md).
 
+## Estrarre e unire note
+
+«Estrai in una nota» sposta il testo scelto, «Unisci note» aggiunge una o più
+note a un'altra, in coda o in testa. In tutti e due i casi:
+
+- le **note a piè di pagina** seguono il testo che le richiama. Se la nota di
+  arrivo ha già quell'etichetta, chi entra ne riceve una libera; una
+  definizione richiamata anche da ciò che resta è copiata, non tolta;
+- i **link wiki** verso un titolo o un blocco spostato, nella nota di partenza e
+  nelle altre, passano alla nota di arrivo;
+- la simulazione mostra il testo che poi si trova, e un annullamento solo
+  riporta tutto com'era.
+
+Unendo, le proprietà di una nota che entra non diventano testo: quelle che
+mancano passano fra le proprietà della nota di arrivo, scritte com'erano, e agli
+elenchi presenti in tutte e due si aggiungono le voci nuove. Dove i valori sono
+diversi resta quello della nota di arrivo, e così il suo `title`: il messaggio
+nomina le proprietà lasciate fuori. Proprietà che non si leggono, o che il
+formato della nota di arrivo non ha, restano nel testo parola per parola.
+
+Le note che citano quella unita, nel testo o in una proprietà, passano a citare
+la nota di arrivo prima che l'altra vada nel cestino. Un collegamento che non si
+può riscrivere ferma l'unione prima di toccare le note, e il messaggio dice
+quale; con `trash: false` le note unite restano, e i collegamenti con loro.
+
 ## Explorer e cartelle
 
 L'albero dei file, le cartelle nuove e le operazioni su una cartella intera
@@ -195,6 +220,27 @@ strutturati modificano la sola chiave interessata e conservano commenti, ordine,
 virgolette, terminatori e corpo; rinominare o togliere una chiave da tutto il
 vault (`property.key.rename`, `property.key.delete`, `property.keys.migrate`)
 si vede in anteprima e si annulla. YAML non rappresentabile resta sorgente.
+
+- Prima di scrivere, il frontmatter cambiato si rilegge: se un'altra proprietà
+  ne uscirebbe diversa, o se quello che c'è non si legge, Fub rifiuta e la nota
+  resta com'è. Lo stesso vale per i tag rinominati e per le proprietà di un
+  modello. Confermare un campo senza cambiarlo non scrive niente.
+- Due `---` attaccati in testa sono un frontmatter vuoto, e la proprietà nuova
+  va lì dentro. Una frase o un elenco fra due `---` è testo della nota: la
+  proprietà va in un blocco nuovo sopra, e «Togli tutte» non toglie quel testo.
+- Ciò che si scrive in un campo resta tutto: `nota: importante`, `# titolo` o
+  `voto #1` sono testi, e nel file vanno fra virgolette. Numeri, sì/no, date ed
+  elenchi fra parentesi tengono il loro tipo; un campo vuoto, `null` e `~`
+  scrivono un valore vuoto.
+- Una proprietà che ha dentro altre voci non si sostituisce con un valore
+  semplice: si cambia nel sorgente.
+- Rinominare una proprietà in tutto il vault porta con sé tipo, opzioni e
+  bersaglio. Il registro cambia solo se è cambiata almeno una nota. «Annulla» rimette le note e toglie dal registro ciò che la
+  rinomina ha dato al nome nuovo, se nessuno l'ha cambiato; il resto del
+  registro non si tocca.
+
+Rinominare un file aggiorna anche i link scritti in una nota a piè di pagina che
+nessun richiamo usa.
 
 ## Importare ed esportare
 

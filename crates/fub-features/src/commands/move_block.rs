@@ -30,6 +30,8 @@
 //! partenza), e che il link porti davvero lì lo dice la risoluzione del vault.
 
 use super::*;
+use crate::carried::{backlinkers, carried_links, read, request_of, retarget, Names, Read};
+use crate::footnotes::{Carried, Taken};
 use crate::source_lines::{
     block_at, block_lines, code_indent, content_start, holds_caret, id_owner, is_lone_id,
     line_range, removal, still_there, with_own_id,
@@ -38,7 +40,6 @@ use crate::source_lines::{
 use fub_abi::command::{AppliedPlan, Choice, Reversal, WritePlan, WriteStep};
 use fub_abi::format::LinkInsert;
 use fub_abi::model::{canonical_anchor, custom_kind, heading_slug, Heading, LinkTarget, ListItem};
-use fub_abi::traits::{Page, ResolvedRef};
 
 /// Il blocco non lascia niente al suo posto.
 pub(super) const LEAVE_NONE: &str = "none";
@@ -100,28 +101,6 @@ enum Leave {
     None,
     Link,
     Embed,
-}
-
-/// Una nota letta per il piano: la revisione su cui si calcola, il testo e il
-/// modello.
-pub(super) struct Read {
-    pub(super) revision: Revision,
-    pub(super) source: String,
-    pub(super) model: DocumentModel,
-}
-
-pub(super) fn read(host: &dyn HostApi, doc: &DocId) -> Result<Read, PluginError> {
-    // Prima la revisione, poi il testo: se la nota cambia in mezzo, la
-    // modifica ha una base vecchia e la scrittura è un conflitto, non un
-    // taglio nei byte sbagliati.
-    let revision = host.document_revision(doc)?;
-    let source = host.read_document(doc)?;
-    let model = host.read_model(doc)?;
-    Ok(Read {
-        revision,
-        source,
-        model,
-    })
 }
 
 pub(super) fn notes_block_move(
@@ -677,188 +656,6 @@ pub(super) fn reference(host: &dyn HostApi, doc: &DocId) -> Result<String, Plugi
     crate::formats::link_reference(host, doc)
 }
 
-/// Il link wiki `page` scritto in `from` porta a `doc`? Una pagina vuota è la
-/// nota stessa.
-fn resolves_to(
-    host: &dyn HostApi,
-    page: &str,
-    from: &DocId,
-    doc: &DocId,
-) -> Result<bool, PluginError> {
-    if page.trim().is_empty() {
-        return Ok(from == doc);
-    }
-    match host.query_index(IndexQuery::Resolve {
-        target: LinkTarget::wiki(page),
-        from: Some(from.clone()),
-    }) {
-        Ok(IndexResult::Resolved(Some(ResolvedRef { doc: found, .. }))) => Ok(found == *doc),
-        Ok(_) => Ok(false),
-        // Un host che non sa risolvere: il nome della pagina basta, com'è
-        // scritto o col percorso senza estensione.
-        Err(PluginError::Unserved(_)) => Ok(page == doc.page_name()
-            || doc
-                .as_str()
-                .rsplit_once('.')
-                .is_some_and(|(stem, _)| stem == page)),
-        Err(error) => Err(error),
-    }
-}
-
-/// Ciò che il blocco si porta dietro e per cui un link lo può nominare: gli id
-/// (`^abc`, canonici) e gli slug dei titoli.
-#[derive(Default)]
-struct Names {
-    ids: Vec<String>,
-    slugs: Vec<String>,
-}
-
-impl Names {
-    fn of(model: &DocumentModel, start: usize, end: usize) -> Self {
-        let mut names = Names::default();
-        for anchor in &model.anchors {
-            if anchor.marker.start >= start && anchor.marker.end <= end {
-                names.ids.push(anchor.id.clone());
-            }
-        }
-        for heading in &model.outline {
-            if heading.span.start < start || heading.span.start >= end {
-                continue;
-            }
-            if heading.explicit_anchor.is_some() {
-                names.ids.push(heading.slug.clone());
-            }
-            names.slugs.push(heading.slug.clone());
-        }
-        names
-    }
-
-    fn is_empty(&self) -> bool {
-        self.ids.is_empty() && self.slugs.is_empty()
-    }
-
-    /// Il link nomina qualcosa che si sposta?
-    fn named(&self, heading: Option<&str>, block: Option<&str>) -> bool {
-        match (block, heading) {
-            (Some(block), _) => self.ids.contains(&canonical_anchor(block)),
-            (None, Some(heading)) => self.slugs.contains(&heading_slug(heading)),
-            (None, None) => false,
-        }
-    }
-}
-
-/// Le modifiche che portano verso `reference` i link di `doc` che nominano ciò
-/// che si sposta da `from`, fuori da `skip` (il blocco stesso, che si porta
-/// dietro i suoi). Si riscrive soltanto la pagina dentro `[[…]]`.
-fn retarget(
-    host: &dyn HostApi,
-    doc: &DocId,
-    read: &Read,
-    from: &DocId,
-    names: &Names,
-    reference: &str,
-    skip: Option<(usize, usize)>,
-) -> Result<Vec<TextEdit>, PluginError> {
-    let mut edits = Vec::new();
-    for link in &read.model.links {
-        let LinkTarget::Wiki {
-            page,
-            heading,
-            block,
-        } = &link.target
-        else {
-            continue;
-        };
-        if !names.named(heading.as_deref(), block.as_deref()) {
-            continue;
-        }
-        if skip.is_some_and(|(start, end)| link.span.start >= start && link.span.end <= end) {
-            continue;
-        }
-        if !resolves_to(host, page, doc, from)? {
-            continue;
-        }
-        let Some(written) = read.source.get(link.span.start..link.span.end) else {
-            continue;
-        };
-        let open = if written.starts_with("![[") {
-            3
-        } else if written.starts_with("[[") {
-            2
-        } else {
-            continue;
-        };
-        let inner = &written[open..];
-        let page_len = inner.find(['#', '|', ']']).unwrap_or(inner.len());
-        let at = link.span.start + open;
-        edits.push(TextEdit::replace(Span::new(at, at + page_len), reference));
-    }
-    Ok(edits)
-}
-
-/// Il testo del blocco `[start, end)` di `doc` con i suoi link wiki pronti per
-/// la nota d'arrivo: chi nomina un titolo o un blocco della partenza che
-/// **resta** lì (`[[#Titolo]]`, `[[#^id]]`) riceve la pagina della partenza
-/// (`source_reference`), e chi nomina con la pagina della partenza ciò che si
-/// sposta col blocco (`[[Riunione#^id]]`) la pagina dell'arrivo, come fa
-/// [`retarget`] per i link fuori dal blocco. Un `[[#…]]` verso ciò che si
-/// sposta resta com'è: nell'arrivo nomina la stessa cosa. Si riscrive soltanto
-/// la pagina dentro `[[…]]`.
-fn carried_links(
-    host: &dyn HostApi,
-    doc: &DocId,
-    read: &Read,
-    (start, end): (usize, usize),
-    names: &Names,
-    source_reference: &str,
-    target_reference: &str,
-) -> Result<String, PluginError> {
-    let mut edits: Vec<(usize, usize, &str)> = Vec::new();
-    for link in &read.model.links {
-        if link.span.start < start || link.span.end > end {
-            continue;
-        }
-        let LinkTarget::Wiki {
-            page,
-            heading,
-            block,
-        } = &link.target
-        else {
-            continue;
-        };
-        if heading.is_none() && block.is_none() {
-            continue;
-        }
-        let moves = names.named(heading.as_deref(), block.as_deref());
-        let own_page = page.trim().is_empty();
-        let reference = match (own_page, moves) {
-            (true, false) => source_reference,
-            (false, true) if resolves_to(host, page, doc, doc)? => target_reference,
-            _ => continue,
-        };
-        let Some(written) = read.source.get(link.span.start..link.span.end) else {
-            continue;
-        };
-        let open = if written.starts_with("![[") {
-            3
-        } else if written.starts_with("[[") {
-            2
-        } else {
-            continue;
-        };
-        let inner = &written[open..];
-        let page_len = inner.find(['#', '|', ']']).unwrap_or(inner.len());
-        let at = link.span.start + open - start;
-        edits.push((at, at + page_len, reference));
-    }
-    let mut text = read.source[start..end].to_string();
-    edits.sort_by_key(|&(from, _, _)| std::cmp::Reverse(from));
-    for (from, to, reference) in edits {
-        text.replace_range(from..to, reference);
-    }
-    Ok(text)
-}
-
 /// Un id nuovo per il blocco, che non c'è né nella nota di partenza né in
 /// quella d'arrivo: sei caratteri in base 36, come quelli dell'editor.
 pub(super) fn fresh_id(host: &dyn HostApi, sources: &[&str]) -> Result<String, PluginError> {
@@ -948,7 +745,11 @@ fn plan_move(
     let heading_arg = || heading_text(&to);
 
     let touched = blocks_in(&from.source, &from.model.body, start, end);
-    let names = Names::of(&from.model, start, end);
+    let notes = Carried::of(&from, (start, end), &Taken::of(&to));
+    let mut names = Names::of(&from.model, start, end);
+    for span in &notes.leaving {
+        names.add(&from.model, span.start, span.end);
+    }
     let target_reference = reference(host, &request.to)?;
     let carried = carried_links(
         host,
@@ -958,6 +759,7 @@ fn plan_move(
         &names,
         &reference(host, &request.doc)?,
         &target_reference,
+        notes.renames(),
     )?;
     let code = starts_with_code(&from, start);
     let mut body = moved_body(&carried, code);
@@ -988,9 +790,37 @@ fn plan_move(
         _ => own_id,
     };
 
+    // Le note a piè di pagina che il blocco richiama vanno in fondo alla nota
+    // d'arrivo, dopo il blocco se ci va anche lui.
+    let mut definitions = Vec::new();
+    for span in &notes.brought {
+        definitions.push(carried_links(
+            host,
+            &request.doc,
+            &from,
+            (span.start, span.end),
+            &names,
+            &reference(host, &request.doc)?,
+            &target_reference,
+            notes.renames(),
+        )?);
+    }
+    let definitions = definitions.join("\n\n").replace("\r\n", "\n");
     // La nota d'arrivo: il blocco al suo posto, e i link che lei stessa aveva
     // verso ciò che arriva.
-    let mut target_edits = vec![TextEdit::insert(at, insertion(&to.source, at, &body))];
+    let mut target_edits = Vec::new();
+    if !definitions.is_empty() {
+        let end = to.source.len();
+        if at == end {
+            body = format!("{}\n\n{definitions}", body.trim_end());
+        } else {
+            target_edits.push(TextEdit::insert(
+                end,
+                insertion(&to.source, end, &definitions),
+            ));
+        }
+    }
+    target_edits.push(TextEdit::insert(at, insertion(&to.source, at, &body)));
     if !names.is_empty() {
         target_edits.extend(retarget(
             host,
@@ -999,7 +829,7 @@ fn plan_move(
             &request.doc,
             &names,
             &target_reference,
-            None,
+            &[],
         )?);
     }
 
@@ -1024,13 +854,35 @@ fn plan_move(
             Some(format!("{prefix}{written}"))
         }
     };
-    let mut source_edits = vec![match leave_text {
-        None => {
-            let (from_byte, to_byte) = removal(&from.source, start, end);
-            TextEdit::delete(Span::new(from_byte, to_byte))
-        }
-        Some(text) => TextEdit::replace(Span::new(start, end), text),
-    }];
+    // Una nota a piè di pagina scritta nel blocco e richiamata anche da ciò che
+    // resta sta in tutte e due le note.
+    let eol = eol_of(&from.source);
+    let left: Vec<String> = leave_text
+        .into_iter()
+        .chain(
+            notes
+                .kept
+                .iter()
+                .map(|span| from.source[span.start..span.end].to_string()),
+        )
+        .collect();
+    let mut gone = notes.lines_leaving(&from.source, (start, end));
+    let mut source_edits = Vec::new();
+    if left.is_empty() {
+        gone.push(removal(&from.source, start, end));
+    } else {
+        source_edits.push(TextEdit::replace(
+            Span::new(start, end),
+            left.join(&eol.repeat(2)),
+        ));
+    }
+    source_edits.extend(
+        crate::footnotes::joined(gone)
+            .into_iter()
+            .map(|(from, to)| TextEdit::delete(Span::new(from, to))),
+    );
+    let mut moved = notes.leaving.clone();
+    moved.push(Span::new(start, end));
     if !names.is_empty() {
         source_edits.extend(retarget(
             host,
@@ -1039,7 +891,7 @@ fn plan_move(
             &request.doc,
             &names,
             &target_reference,
-            Some((start, end)),
+            &moved,
         )?);
     }
 
@@ -1070,7 +922,7 @@ fn plan_move(
                 &request.doc,
                 &names,
                 &target_reference,
-                None,
+                &[],
             )?;
             if !edits.is_empty() {
                 plan = plan.edit(linking, request_of(read.revision, edits));
@@ -1162,42 +1014,6 @@ fn plan_within(
         ],
     );
     Ok(Planned { plan, done })
-}
-
-pub(super) fn request_of(revision: Revision, mut edits: Vec<TextEdit>) -> EditRequest {
-    edits.sort_by_key(|edit| (edit.span.start, edit.span.end));
-    EditRequest::new(revision, edits)
-}
-
-/// Le note che linkano `doc`, tutte, pagina per pagina.
-pub(super) fn backlinkers(host: &dyn HostApi, doc: &DocId) -> Result<Vec<DocId>, PluginError> {
-    const WINDOW: u32 = 200;
-    let mut out: Vec<DocId> = Vec::new();
-    let mut offset = 0u32;
-    loop {
-        let page = match host.query_index(IndexQuery::Backlinks {
-            target: doc.clone(),
-            page: Some(Page {
-                offset,
-                limit: WINDOW,
-            }),
-        }) {
-            Ok(result) => result.backlinks()?,
-            // Senza indice dei backlink i link delle altre note restano com'erano.
-            Err(PluginError::Unserved(_)) => return Ok(out),
-            Err(error) => return Err(error),
-        };
-        let got = page.items.len() as u32;
-        for found in page.items {
-            if !out.contains(&found.source) {
-                out.push(found.source);
-            }
-        }
-        offset += got;
-        if got == 0 || offset >= page.total {
-            return Ok(out);
-        }
-    }
 }
 
 #[cfg(test)]

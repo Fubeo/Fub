@@ -58,6 +58,10 @@ use fub_abi::traits::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::property_links::{
+    E_RELINK_CHANGED, E_RELINK_FORM, E_RELINK_INDEX, E_RELINK_UNREACHABLE, E_RELINK_UNWRITABLE,
+};
+
 pub(crate) mod recurrence;
 
 /// Id del provider: lo spazio dati e la registrazione, come per le view.
@@ -256,11 +260,6 @@ const AND_NOT_A_NUMBER: &str = "err.not_a_number";
 const E_EMPTY_FOLDER: &str = "err.empty_folder";
 const E_FOLDER_INTO_ITSELF: &str = "err.folder_into_itself";
 const E_FOLDER_ROLLBACK: &str = "err.folder_rollback";
-const E_RELINK_CHANGED: &str = "err.relink_changed";
-const E_RELINK_UNREACHABLE: &str = "err.relink_unreachable";
-const E_RELINK_UNWRITABLE: &str = "err.relink_unwritable";
-const E_RELINK_FORM: &str = "err.relink_form";
-const E_RELINK_INDEX: &str = "err.relink_index";
 const E_UNDECLARED_KEY: &str = "err.undeclared_key";
 const E_NOT_PROGRAM_WRITABLE: &str = "err.not_program_writable";
 const E_NOT_JSON: &str = "err.not_json";
@@ -531,9 +530,10 @@ fn archive_rewritten_by(
     host: &dyn HostApi,
     batch: &ArchiveBatch,
     index: usize,
-    found: &BTreeMap<DocId, Vec<relink::PropertyLink>>,
+    found: &BTreeMap<DocId, Vec<crate::property_links::PropertyLink>>,
 ) -> Vec<usize> {
-    let mut sources = move_block::backlinkers(host, &batch.items[index].from).unwrap_or_default();
+    let mut sources =
+        crate::carried::backlinkers(host, &batch.items[index].from).unwrap_or_default();
     sources.extend(relink::property_link_sources(found));
     batch
         .items
@@ -585,7 +585,7 @@ fn archive_property_links(
     host: &mut dyn HostApi,
     batch: &mut ArchiveBatch,
     rewritten: &[usize],
-    found: &BTreeMap<DocId, Vec<relink::PropertyLink>>,
+    found: &BTreeMap<DocId, Vec<crate::property_links::PropertyLink>>,
     moved: &[(DocId, DocId)],
 ) -> Vec<Failure> {
     let sources = relink::property_link_sources(found);

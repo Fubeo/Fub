@@ -412,8 +412,8 @@ fn malformed_template_properties_fail_before_any_text_is_extracted() {
 
 /// **Il frontmatter di un template è quello che il provider legge**: chiude
 /// soltanto una riga `---` non indentata. Un `---` dentro un blocco YAML è
-/// del valore, e `...` o un `---` senza niente in mezzo sono testo, come
-/// nella nota.
+/// del valore, e `...` è testo, come nella nota. Due `---` attaccati sono un
+/// blocco vuoto, anche se più sotto ce n'è un altro.
 #[test]
 fn a_template_frontmatter_closes_where_the_provider_closes_it() {
     let src = "---\ndesc: |\n  ---\n  ...\ntitle: T\n---\nCorpo\n";
@@ -426,7 +426,6 @@ fn a_template_frontmatter_closes_where_the_provider_closes_it() {
     assert!(props.iter().any(|(key, _)| key == "title"), "{props:?}");
     for text in [
         "---\ntitle: T\n...\nCorpo\n",
-        "---\n---\nCorpo\n",
         "---\ntitle: T\n---x\nCorpo\n",
         "---\ntitle: T\n --- \nCorpo\n",
     ] {
@@ -434,10 +433,13 @@ fn a_template_frontmatter_closes_where_the_provider_closes_it() {
         assert!(props.is_empty(), "{text:?}: {props:?}");
         assert_eq!(body, text);
     }
+    let (props, body) = split_frontmatter("---\n---\nCorpo\n\n---\nfine\n").unwrap();
+    assert!(props.is_empty(), "{props:?}");
+    assert_eq!(body, "Corpo\n\n---\nfine\n");
     // Con terminatori misti comrak cerca prima la chiusura seguita da CRLF.
     let mixed = "---\ntitle: T\n---\nCorpo\n---\r\nAltro\r\n";
     assert_eq!(
-        frontmatter_bounds(mixed).unwrap().1,
+        crate::frontmatter::bounds(mixed).unwrap().1,
         mixed.find("Altro").unwrap()
     );
 }
@@ -951,6 +953,8 @@ fn an_insertion_does_not_land_in_a_note_rewritten_while_it_was_read() {
             .with_document("nota.md", "prima dopo")
             .with_document("Templates/t.md", "CORPO")
             .with_document("sorgente.md", "SORGENTE")
+            .with_model("nota.md", parsed_model("nota.md", "prima dopo"))
+            .with_model("sorgente.md", parsed_model("sorgente.md", "SORGENTE"))
             .with_backlink("sorgente.md", &[]);
         host.set_active(Some("nota.md"));
         host.set_caret(Some(6));

@@ -403,8 +403,14 @@ fn parse_collecting(
     let known: HashSet<usize> = defs.iter().map(|def| def.span.start).collect();
     insert_definitions(defs, &mut body);
     if ctx.enabled(syntax::FOOTNOTES) {
-        let mut others =
-            recover_unreferenced_footnotes(source, frontmatter_end, ctx, &mut body, sites);
+        let mut others = recover_unreferenced_footnotes(
+            source,
+            frontmatter_end,
+            ctx,
+            &mut body,
+            &mut acc.links,
+            sites,
+        );
         others.retain(|def| !known.contains(&def.span.start));
         insert_definitions(others, &mut body);
     }
@@ -431,12 +437,14 @@ fn parse_collecting(
 /// `[^etichetta]:` con al più tre spazi di rientro. Entrano marcate
 /// `unreferenced`, in fondo come le altre definizioni, e la resa le salta come
 /// faceva comrak. Il loro testo non entra nella proiezione piatta: non c'era
-/// prima, e la ricerca resta quella di sempre.
+/// prima, e la ricerca resta quella di sempre. I loro link sì, in `links`:
+/// senza, rinominare il file a cui portano li lascerebbe rotti.
 fn recover_unreferenced_footnotes(
     source: &str,
     frontmatter_end: usize,
     ctx: &ParseContext,
     body: &mut Vec<Block>,
+    links: &mut Vec<(Link, Range<usize>)>,
     sites: Option<&mut Vec<DefinitionSite>>,
 ) -> Vec<Definition> {
     if !source.contains("[^") {
@@ -521,9 +529,10 @@ fn recover_unreferenced_footnotes(
     }
     let (mut read, others) = footnotes_as_if_cited(source, &labels, ctx, sites);
     for block in &mut body[first..] {
-        let Some((whole, content)) = read.remove(&block.span().start) else {
+        let Some((whole, content, written)) = read.remove(&block.span().start) else {
             continue;
         };
+        links.extend(written);
         if let Block::Custom { blocks, span, .. } = block {
             *blocks = content;
             *span = whole;
@@ -532,8 +541,11 @@ fn recover_unreferenced_footnotes(
     others
 }
 
-/// Per ogni nota, dal byte in cui comincia: tutto il suo span e il contenuto.
-type CitedNotes = HashMap<usize, (Span, Vec<Block>)>;
+/// Una nota letta: tutto il suo span, il contenuto e i link che ci sono scritti.
+type CitedNote = (Span, Vec<Block>, Vec<(Link, Range<usize>)>);
+
+/// Le note lette, ognuna dal byte in cui comincia.
+type CitedNotes = HashMap<usize, CitedNote>;
 
 /// Le definizioni di nota lette come se qualcuno le richiamasse: ognuna con le
 /// righe che la continuano, dal byte in cui comincia.
@@ -571,7 +583,7 @@ fn footnotes_as_if_cited(
                 .map(DefinitionSite::of),
         );
     }
-    let mut notes: Vec<(Span, Vec<Block>)> = Vec::new();
+    let mut notes: Vec<CitedNote> = Vec::new();
     for node in root.children() {
         if !matches!(node.data.borrow().value, NodeValue::FootnoteDefinition(_)) {
             continue;
@@ -580,18 +592,18 @@ fn footnotes_as_if_cited(
         let block = convert_block(node, &cited, &offsets, ctx, &mut acc, 1);
         if let Some(Block::Custom { blocks, span, .. }) = block.filter(|_| !acc.depth_error) {
             if span.end <= source.len() {
-                notes.push((span, blocks));
+                notes.push((span, blocks, acc.links));
             }
         }
     }
     // Le note non si accavallano: quella che può contenere una definizione è
     // l'ultima che comincia non dopo di lei. Chiederlo a ogni nota costava
     // note × definizioni.
-    notes.sort_unstable_by_key(|(span, _)| span.start);
+    notes.sort_unstable_by_key(|(span, ..)| span.start);
     let mut own: Vec<Vec<Definition>> = notes.iter().map(|_| Vec::new()).collect();
     let mut others = Vec::new();
     for def in defs {
-        let after = notes.partition_point(|(span, _)| span.start <= def.span.start);
+        let after = notes.partition_point(|(span, ..)| span.start <= def.span.start);
         match after.checked_sub(1) {
             Some(at) if contains_span(notes[at].0, def.span) => own[at].push(def),
             _ if def.span.end <= source.len() => others.push(def),
@@ -601,9 +613,9 @@ fn footnotes_as_if_cited(
     let found = notes
         .into_iter()
         .zip(own)
-        .map(|((span, mut blocks), own)| {
+        .map(|((span, mut blocks, links), own)| {
             insert_definitions(own, &mut blocks);
-            (span.start, (span, blocks))
+            (span.start, (span, blocks, links))
         })
         .collect();
     (found, others)

@@ -184,6 +184,9 @@ const E_AT_NOT_OFFSET: &str = "e_at_not_offset";
 const E_MULTI_SELECTION: &str = "e_multi_selection";
 const E_STALE_SELECTION: &str = "e_stale_selection";
 const E_ASSET_MOVE: &str = "e_asset_move";
+use crate::property_links::{
+    E_RELINK_FORM, E_RELINK_INDEX, E_RELINK_UNREACHABLE, E_RELINK_UNWRITABLE,
+};
 const E_REFERENCED_SOURCE: &str = "e_referenced_source";
 const E_EXTRACT_CLEANUP: &str = "e_extract_cleanup";
 const E_SOURCE_CHANGED: &str = "e_source_changed";
@@ -200,6 +203,7 @@ const D_FROM_TYPE: &str = "d_from_type";
 const U_FROM_TYPE: &str = "u_from_type";
 const P_DAILY: &str = "p_daily";
 const D_DAILY: &str = "d_daily";
+const D_DAILY_NO_TPL: &str = "d_daily_no_tpl";
 const U_DAILY: &str = "u_daily";
 const D_DAILY_OPEN: &str = "d_daily_open";
 const P_UNIQUE: &str = "p_unique";
@@ -219,10 +223,12 @@ const U_EXTRACT: &str = "u_extract";
 const P_MERGE: &str = "p_merge";
 const D_MERGE: &str = "d_merge";
 const D_MERGE_PARTIAL: &str = "d_merge_partial";
+const D_MERGE_ALREADY: &str = "d_merge_already";
 const U_MERGE: &str = "u_merge";
 const A_DOC: &str = "doc";
 const A_COUNT: &str = "count";
 const A_FAILED: &str = "failed";
+const A_KEYS: &str = "keys";
 const A_VALUE: &str = "value";
 
 pub fn catalog() -> Vec<StringCatalog> {
@@ -248,8 +254,8 @@ use create::{
 use create::{context_at, valid_date};
 use extract::{check_relative_assets, extract};
 #[cfg(test)]
-use insert::{datetime_now, frontmatter_bounds, insert_target, split_frontmatter};
-use insert::{insert_datetime, insert_template, snap_to_boundary, why};
+use insert::{datetime_now, insert_target, split_frontmatter};
+use insert::{insert_datetime, insert_template, why};
 use marks::{strip_marks, unmarked_properties};
 pub use marks::{MARKS_DEFAULT, MARKS_KEY};
 use merge::merge;

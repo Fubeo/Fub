@@ -296,8 +296,8 @@ static OFFICIALS: &[OfficialFeature] = &[
         // registrano — insieme all'handler e sotto l'interruttore del
         // versioning — e lo dice `wiring`.
         view: Some(|| Box::new(HistoryView::default())),
-        // Senza store: lo svuotamento lo aggiunge chi monta, che lo store ce
-        // l'ha (`VersioningCommands::over`).
+        // Senza store: i comandi che si eseguono li costruisce chi monta, che
+        // lo store ce l'ha (`VersioningCommands::over`).
         commands: Some(|| Box::new(VersioningCommands::default())),
         index: None,
         syntax: None,

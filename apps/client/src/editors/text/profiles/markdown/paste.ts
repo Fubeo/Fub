@@ -20,7 +20,7 @@ import { escapePipes } from "./table-model";
 // una nota resta commento, invece di passare dall'HTML che non lo porta. Lo
 // stesso un link interno `[[…]]`: dal menu gli appunti non hanno il segno di
 // Fub (`FUB_SOURCE_TYPE`), e decide il testo.
-const markdownSource = /(?:^|\n)[ \t]{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|\[[^\]\n]+\]\([^\n)]+\)|\*{1,2}[^*\n]+\*{1,2}|_{1,2}[^_\n]+_{1,2}|`[^`\n]+`|\{>>[^\n]*?<<\}|\[\[[^\]\n]+\]\]/u;
+const markdownSource = /(?:^|\n)[ \t]{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|\[[^\]\n]+\]\([^\n)]+\)|\*{1,2}[^*\n]+\*{1,2}|(?<=^|[\s([{"'«“‘*~])_{1,2}(?=\S)[^_\n]+(?<=\S)_{1,2}(?![\p{L}\p{N}_/])|`[^`\n]+`|\{>>[^\n]*?<<\}|\[\[[^\]\n]+\]\]/u;
 const contentAnchorPrefix = `#${inContentSpace("")}`;
 
 // Turndown serve solo a un incolla ricco, e stava nel chunk che le tre

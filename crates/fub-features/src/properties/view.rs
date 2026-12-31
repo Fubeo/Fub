@@ -108,8 +108,14 @@ impl ViewProvider for PropertiesView {
                 let Some(value) = yaml_from_field(&action, key) else {
                     return Ok(ViewUpdate::None);
                 };
+                let doc = action.payload.get(DOC).and_then(|v| v.as_str());
+                if untouched(host, doc, key, &value) {
+                    return Ok(ViewUpdate::Replace {
+                        root: tree(host, None)?,
+                    });
+                }
                 let mut args = serde_json::json!({ KEY: key, VALUE: value });
-                if let Some(doc) = action.payload.get(DOC).and_then(|v| v.as_str()) {
+                if let Some(doc) = doc {
                     args[DOC] = serde_json::Value::String(doc.to_string());
                 }
                 command_then_tree(host, NOTES_PROPERTY_SET, args)
@@ -225,6 +231,44 @@ fn yaml_from_field(action: &UiAction, key: &str) -> Option<String> {
     action.text_field(key).map(str::to_string)
 }
 
+/// Il campo di `key` è tornato com'era mostrato? Allora non si scrive: riletto
+/// come un testo digitato, `"42"` diventerebbe un numero e `""` niente.
+fn untouched(host: &dyn ReadApi, doc: Option<&str>, key: &str, returned: &str) -> bool {
+    let doc = doc
+        .map(DocId::new)
+        .or_else(|| host.active_context().and_then(|c| c.doc));
+    let Some(model) = doc.and_then(|doc| host.read_model(&doc).ok()) else {
+        return false;
+    };
+    let types = property_types(host);
+    let raw = model.frontmatter.get(key);
+    model
+        .frontmatter
+        .property_with_types(key, &date_formats(host), &types)
+        .and_then(|value| {
+            let choices = choices_of(&types, key, &value);
+            field(key, &value, raw, choices, serde_json::Value::Null)
+        })
+        .and_then(|field| shown(&field))
+        // Un campo di testo non tiene gli a capo: chi non tocca niente rimanda
+        // il testo senza.
+        .is_some_and(|shown| shown == returned || shown.replace(['\n', '\r'], "") == returned)
+}
+
+/// Il valore che un campo mostra, come [`yaml_from_field`] lo leggerebbe se
+/// tornasse indietro.
+fn shown(field: &UiNode) -> Option<String> {
+    match &field.kind {
+        UiKind::TextInput { value, .. } => Some(value.clone()),
+        UiKind::Number { value, .. } => value.map(yaml_number),
+        UiKind::Checkbox { value, .. } => Some(value.to_string()),
+        UiKind::DatePicker { value, .. } => value.clone(),
+        UiKind::Select { value, .. } => value.first().cloned(),
+        UiKind::Custom { fallback, .. } => fallback.first().and_then(shown),
+        _ => None,
+    }
+}
+
 fn yaml_number(n: f64) -> String {
     if n.is_finite() && n.fract() == 0.0 && n.abs() < (i64::MAX as f64) {
         format!("{}", n as i64)
@@ -302,10 +346,7 @@ fn tree(host: &dyn ReadApi, warning: Option<Text>) -> Result<UiNode, PluginError
         children.push(UiNode::empty_state(Text::key(EMPTY_NO_PROPS)));
     } else {
         children.extend(props.iter().map(|(k, v)| {
-            let choices = match types.option_match(k, v) {
-                Some(OptionMatch::Found(_)) => types.options(k),
-                _ => &[],
-            };
+            let choices = choices_of(&types, k, v);
             row(
                 &doc,
                 k,
@@ -349,16 +390,17 @@ fn status_count(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
     .with_key(STATUS_COUNT))
 }
 
+/// Il blocco delle proprietà, dal primo `---` alla fine della riga che lo
+/// chiude, anche vuoto o con uno YAML rotto dentro; vuoto dove non c'è.
 pub(super) fn frontmatter_span(source: &str) -> Span {
     let start = source_start(source);
-    if let Some((_, closing)) = frontmatter_bounds(source, start) {
-        let end = source[closing..]
-            .find('\n')
-            .map_or(source.len(), |n| closing + n + 1);
-        Span::new(start, end)
-    } else {
-        Span::new(start, start)
-    }
+    let end = match bounds(source) {
+        // Una frase o un elenco fra due `---` è testo della nota.
+        Some((block, _)) if matches!(read(&source[block.clone()]), Ok(None)) => start,
+        Some((_, body)) => body,
+        None => start,
+    };
+    Span::new(start, end)
 }
 
 fn source_button(doc: &DocId) -> UiNode {
@@ -473,6 +515,41 @@ fn same_day_list(host: &dyn ReadApi, doc: &DocId, day: &str) -> Result<UiNode, P
     ))
 }
 
+/// Le opzioni fra cui si sceglie, se il valore è una di loro.
+fn choices_of<'a>(
+    types: &'a PropertyTypes,
+    key: &str,
+    value: &PropertyValue,
+) -> &'a [PropertyOption] {
+    match types.option_match(key, value) {
+        Some(OptionMatch::Found(_)) => types.options(key),
+        _ => &[],
+    }
+}
+
+/// Il campo con cui si cambia un valore; `None` se si cambia solo nel sorgente.
+fn field(
+    key: &str,
+    value: &PropertyValue,
+    raw: Option<&serde_json::Value>,
+    choices: &[PropertyOption],
+    payload: serde_json::Value,
+) -> Option<UiNode> {
+    let source_only = matches!(value, PropertyValue::Unknown(_) | PropertyValue::Empty)
+        || matches!(value, PropertyValue::List(items) if items.iter().any(|v|
+            matches!(v, PropertyScalar::Unknown(_) | PropertyScalar::Date(fub_abi::model::PropertyDate { time: Some(_), .. }))
+        ));
+    if source_only {
+        return None;
+    }
+    Some(match value {
+        PropertyValue::Text(current) if !choices.is_empty() => {
+            choice_widget(key, current, choices, payload)
+        }
+        _ => widget(key, value, payload, raw),
+    })
+}
+
 fn row(
     doc: &DocId,
     key: &str,
@@ -482,11 +559,9 @@ fn row(
     choices: &[PropertyOption],
 ) -> UiNode {
     let payload = serde_json::json!({ KEY: key, DOC: doc.as_str() });
-    let source_only = matches!(value, PropertyValue::Unknown(_) | PropertyValue::Empty)
-        || matches!(value, PropertyValue::List(items) if items.iter().any(|v|
-            matches!(v, PropertyScalar::Unknown(_) | PropertyScalar::Date(fub_abi::model::PropertyDate { time: Some(_), .. }))
-        ));
-    let field = if source_only {
+    let field = field(key, value, raw, choices, payload.clone());
+    let source_only = field.is_none();
+    let field = field.unwrap_or_else(|| {
         UiNode::new(UiKind::Text {
             content: Text::message(
                 SOURCE_ONLY,
@@ -499,11 +574,7 @@ fn row(
                 ],
             ),
         })
-    } else if let (PropertyValue::Text(current), false) = (value, choices.is_empty()) {
-        choice_widget(key, current, choices, payload.clone())
-    } else {
-        widget(key, value, payload.clone(), raw)
-    };
+    });
     let mut controls = vec![field];
     if source_only {
         controls.push(source_button(doc));
@@ -627,14 +698,19 @@ fn widget(
         PropertyValue::Link(t) => UiNode::new(UiKind::TextInput {
             field: key.to_string(),
             label,
-            value: show_link(t),
+            value: raw
+                .and_then(serde_json::Value::as_str)
+                .map_or_else(|| show_link(t), str::to_string),
             placeholder: None,
             action,
         }),
         PropertyValue::List(items) => UiNode::new(UiKind::TextInput {
             field: key.to_string(),
             label,
-            value: show_list(items),
+            value: match raw {
+                Some(serde_json::Value::Array(raw)) => show_values(raw.clone()),
+                _ => show_list(items),
+            },
             placeholder: None,
             action,
         }),
@@ -683,10 +759,16 @@ pub(super) fn show_date(date: &fub_abi::model::PropertyDate) -> String {
 /// Il campo che lo mostra è un `<input>`, che non tiene gli a capo: lo YAML a
 /// blocchi (`- mostra\n- tema`) vi diventava `- mostra- tema`, e correggere il
 /// campo salvava quel testo al posto dell'elenco. La forma senza virgolette si
-/// usa solo se, riletta da [`super::parse_yaml_value`], ridà lo stesso elenco;
+/// usa solo se, riletta da [`super::typed_value`], ridà lo stesso elenco;
 /// altrimenti ogni voce va fra virgolette (JSON, che è YAML valido).
 pub(super) fn show_list(items: &[fub_abi::model::PropertyScalar]) -> String {
-    let vals: Vec<serde_json::Value> = items.iter().map(scalar_to_json).collect();
+    show_values(items.iter().map(scalar_to_json).collect())
+}
+
+/// [`show_list`] sui valori come sono scritti nella nota: il campo che si
+/// modifica mostra questi, perché dal valore letto il testo di un collegamento
+/// (`[[Kant|Immanuel]]`) e la forma di una data non tornano.
+fn show_values(vals: Vec<serde_json::Value>) -> String {
     let plain = vals
         .iter()
         .map(|v| match v {
@@ -697,7 +779,7 @@ pub(super) fn show_list(items: &[fub_abi::model::PropertyScalar]) -> String {
         .join(", ");
     let plain = format!("[{plain}]");
     let wanted = serde_json::Value::Array(vals);
-    if super::parse_yaml_value(&plain) == wanted {
+    if super::typed_value(&plain) == wanted {
         plain
     } else {
         serde_json::to_string(&wanted).unwrap_or_default()

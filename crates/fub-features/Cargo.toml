@@ -58,7 +58,8 @@ search = [
 versioning = []
 backlinks = []
 outline = []
-tags = []
+# Dopo aver riscritto i tag del frontmatter lo rilegge, prima di salvarlo.
+tags = ["dep:serde_yaml_ng"]
 properties = ["dep:serde_yaml_ng"]
 # Il template fonde le proprietà del proprio frontmatter nella nota con
 # `note.property.set`, che è un comando di `properties`: come per il cestino è

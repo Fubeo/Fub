@@ -58,8 +58,12 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     } }]),
     { id: "remove", label: liveStrings.t("page.properties.remove"), icon: "trash", role: "menuitem", danger: true, run: () => {
       close();
-      if (host.remove) host.remove(entry.key, expected);
-      else host.write(entry.key, null, expected);
+      const outcome = host.remove ? host.remove(entry.key, expected) : host.write(entry.key, null, expected);
+      // Se nel frattempo è sparita del tutto, il gesto ha già il suo esito.
+      const now = host.current(entry.key);
+      if (outcome === "conflict" && now) {
+        host.notify?.(liveStrings.t("page.properties.remove.conflict", { key: entry.key, value: now.value }), "info");
+      }
     } },
   ];
   const types = (): MenuItem[] => [

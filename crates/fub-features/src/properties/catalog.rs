@@ -20,8 +20,10 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(ADD_SECTION, "Nuova proprietà")
             .with(REMOVE_LABEL, "Rimuovi")
             .with(E_EMPTY_KEY, "Manca il nome della proprietà.")
+            .with(E_KEY_TAKEN, "La nota ha già una proprietà «{key}».")
             .with(E_OBJECT, "«{key}» ha dentro altre voci, che andrebbero perse: si cambia nel sorgente della nota.")
             .with(AND_NO_NOTES, "Nessuna nota su cui scrivere la proprietà.")
+            .with(E_UNSAFE, "Non ho cambiato «{key}»: scrivendola si rovinerebbero altre proprietà della nota. Si cambia nel sorgente.")
             .with(E_YAML, "Non ho potuto scrivere le proprietà della nota: {reason}")
             .with(P_SET, "Proprietà «{key}» in {doc}")
             .with(P_REMOVE, "Tolta «{key}» da {doc}")
@@ -250,8 +252,10 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(ADD_SECTION, "New property")
             .with(REMOVE_LABEL, "Remove")
             .with(E_EMPTY_KEY, "The property needs a name.")
+            .with(E_KEY_TAKEN, "The note already has a property «{key}».")
             .with(E_OBJECT, "«{key}» holds other entries, which would be lost: change it in the note's source.")
             .with(AND_NO_NOTES, "No note to write the property on.")
+            .with(E_UNSAFE, "«{key}» was not changed: writing it would damage other properties of the note. Change it in the source.")
             .with(E_YAML, "Could not write the note's properties: {reason}")
             .with(P_SET, "Property «{key}» in {doc}")
             .with(P_REMOVE, "Removed «{key}» from {doc}")
@@ -579,7 +583,7 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
         )
         .with(
             "property.types.restore.desc",
-            "Rimette il registro dei tipi a un testo di prima, se nessuno l'ha cambiato: è l'annullo delle opzioni.",
+            "Rimette il registro dei tipi a un testo di prima, se nessuno l'ha cambiato: è l'annullo delle opzioni e della rinomina di una proprietà.",
         )
         .with("property.types.restore.value.title", "Registro di prima")
         .with(
@@ -590,6 +594,11 @@ fn options_it(catalog: StringCatalog) -> StringCatalog {
         .with(
             "property.types.restore.expected.desc",
             "Il testo che il registro deve avere perché si rimetta quello di prima.",
+        )
+        .with("property.types.restore.key.title", "Solo questa proprietà")
+        .with(
+            "property.types.restore.key.desc",
+            "Se il registro è cambiato, rimette la sola voce di questa proprietà, e solo se è ancora com'era stata lasciata.",
         )
         .with(P_TARGET_SET, "Le note di «{key}» si scelgono fra «{target}»")
         .with(P_TARGET_CLEAR, "Le note di «{key}» si scelgono fra tutte")
@@ -691,7 +700,7 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
         .with("property.types.restore.title", "Put back property types")
         .with(
             "property.types.restore.desc",
-            "Put the type registry back to an earlier text, if nobody changed it: the undo of options.",
+            "Put the type registry back to an earlier text, if nobody changed it: the undo of options and of renaming a property.",
         )
         .with("property.types.restore.value.title", "Earlier registry")
         .with("property.types.restore.value.desc", "The text to put back.")
@@ -699,6 +708,11 @@ fn options_en(catalog: StringCatalog) -> StringCatalog {
         .with(
             "property.types.restore.expected.desc",
             "The text the registry must have for the earlier one to be put back.",
+        )
+        .with("property.types.restore.key.title", "This property only")
+        .with(
+            "property.types.restore.key.desc",
+            "If the registry changed, put back only this property's entry, and only if it is still as it was left.",
         )
         .with(P_TARGET_SET, "Notes for «{key}» are picked from «{target}»")
         .with(P_TARGET_CLEAR, "Notes for «{key}» are picked from all notes")

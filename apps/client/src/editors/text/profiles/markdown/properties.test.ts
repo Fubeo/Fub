@@ -248,13 +248,13 @@ describe("riordinare le proprietà", () => {
 describe("il frontmatter in Live", () => {
   const doc = "---\ntitle: Nota\ntags: [a, b]\n---\nTesto";
 
-  function mount(display: PropertiesDisplay, head: number): EditorView {
+  function mount(display: PropertiesDisplay, head: number, text = doc): EditorView {
     const parent = document.createElement("div");
     document.body.append(parent);
     return new EditorView({
       parent,
       state: EditorState.create({
-        doc,
+        doc: text,
         selection: EditorSelection.single(head),
         extensions: [propertiesDisplay.of(display), propertiesExtension()],
       }),
@@ -308,6 +308,28 @@ describe("il frontmatter in Live", () => {
     view.dispatch({ changes: { from: line, to: closing, insert: "tags: [c]\n" }, userEvent: "input.paste" });
     expect(view.state.doc.toString()).toBe("---\ntitle: Nota\ntags: [c]\n---\nTesto");
     view.destroy();
+  });
+
+  it("«Togli tutte» toglie anche il frontmatter coperto", () => {
+    const view = mount("visible", doc.length);
+    expect(view.dom.querySelector(".cm-fub-properties")).not.toBeNull();
+    expect(clearProperties(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe("Testo");
+    view.destroy();
+  });
+
+  it("un blocco `---` che non si legge resta testo, non «Nessuna proprietà»", () => {
+    for (const [text, seen] of [["---\nsolo testo\n---\nCorpo", "solo testo"], ["---\nsenza due punti\nstato: aperto\n---\nCorpo", "senza due punti"]] as const) {
+      for (const display of ["visible", "hidden"] as const) {
+        const view = mount(display, text.length, text);
+        expect(view.dom.querySelector(".cm-fub-properties")).toBeNull();
+        expect(view.contentDOM.textContent).toContain(seen);
+        view.destroy();
+      }
+    }
+    const empty = mount("visible", 9, "---\n\n---\nCorpo");
+    expect(empty.dom.querySelector(".cm-fub-properties-empty")).not.toBeNull();
+    empty.destroy();
   });
 
   it("ciò che si scrive prima del widget scende sotto il frontmatter", () => {

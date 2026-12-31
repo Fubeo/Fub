@@ -1,6 +1,7 @@
 //! Inserire data, ora e template in una nota, con il frontmatter che si unisce.
 
 use super::*;
+use crate::frontmatter::bounds;
 
 /// Il documento e la posizione in cui inserire: `doc` detto, o quello aperto;
 /// `at` detto, o il cursore del pannello attivo. Solo selezioni **placed**:
@@ -279,52 +280,13 @@ pub(super) fn insert_template(
         .with_effect(effect))
 }
 
-/// Il frontmatter `---\n…\n---\n` in testa a `src`, dopo un eventuale BOM:
-/// l'intervallo del YAML e l'offset dove comincia il corpo, dopo la riga che lo
-/// chiude. `None` se la testa non apre un frontmatter o non lo chiude.
-///
-/// La regola è quella con cui il provider Markdown lo legge (il delimitatore
-/// `---` di comrak): chiude soltanto una riga che è esattamente `---`, non
-/// indentata, e la cerca prima seguita da CRLF, poi da LF, poi dalla fine del
-/// file. Una regola più larga chiuderebbe su un `---` dentro un blocco YAML, e
-/// le proprietà si spezzerebbero; una diversa farebbe di un testo un
-/// frontmatter.
-pub(super) fn frontmatter_bounds(src: &str) -> Option<(std::ops::Range<usize>, usize)> {
-    let bom = text_policy::bom_len(src);
-    let after_open = src[bom..].strip_prefix("---")?;
-    let eol = if after_open.starts_with('\n') {
-        1
-    } else if after_open.starts_with("\r\n") {
-        2
-    } else {
-        return None;
-    };
-    let open = bom + "---".len() + eol;
-    let rest = &src[open..];
-    let close = ["\n---\r\n", "\n---\n", "\n---"]
-        .iter()
-        .find_map(|delimiter| rest.find(delimiter))?;
-    let after = open + close + "\n---".len();
-    let tail = &src[after..];
-    let body = if tail.is_empty() {
-        after
-    } else if tail.starts_with('\n') {
-        after + 1
-    } else if tail.starts_with("\r\n") {
-        after + 2
-    } else {
-        return None;
-    };
-    Some((open..open + close, body))
-}
-
 /// Divide `---\n…\n---\n` dal corpo, per un template il cui formato dichiara
 /// [`syntax::FRONTMATTER`]: il frontmatter si riconosce solo in testa
 /// (dopo un eventuale BOM), il corpo resta byte-identico. Le proprietà sono
 /// parse come una mappa YAML vera e serializzate una per una come YAML flow:
 /// liste e strutture annidate restano strutture, mai chiavi piatte inventate.
 pub(super) fn split_frontmatter(src: &str) -> Result<(Vec<(String, String)>, String), PluginError> {
-    let Some((yaml, body_start)) = frontmatter_bounds(src) else {
+    let Some((yaml, body_start)) = bounds(src) else {
         return Ok((Vec::new(), src.to_string()));
     };
     let yaml = src[yaml]
