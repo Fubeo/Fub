@@ -40,8 +40,9 @@ più qualche nota di prova, ma non fotografa: **fa**. Con la tastiera e il mouse
 scrive in una nota, un foglio e un documento Word, spunta un'attività
 ricorrente, rinomina una nota citata da altre, cerca un alias, corregge celle di
 una Base, cestina e annulla, chiude e riapre schede e un PDF, toglie e aggiunge
-una forma in un disegno, scrive e crea una scheda in una lavagna. L'esito si
-legge sul disco o nella pagina. Trova quello che i test con l'host finto non vedono:
+una forma in un disegno, scrive e crea una scheda in una lavagna, sostituisce in
+tutto il vault e annulla. Cambia anche i file da fuori mentre scrive: la nota
+aperta, e la cartella che la contiene. L'esito si legge sul disco o nella pagina. Trova quello che i test con l'host finto non vedono:
 l'interfaccia e l'host che si aspettano due forme diverse dello stesso dato.
 
 ```bash

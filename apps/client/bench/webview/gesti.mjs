@@ -12,7 +12,7 @@
 // un gesto non riesce. I gesti vanno in ordine sullo stesso vault: uno rosso
 // può farne cadere uno dopo che usa la stessa nota. Con `--only` girano soltanto
 // quelli scelti, e chi ne presuppone un altro lo dice con `needs`.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -41,6 +41,10 @@ export const NOTES = {
   "Prove/Schede.md": "# Schede\n\nPrima.\n\n[[Descritta]]\n\nDopo.\n",
   "Prove/Elimina.md": "# Elimina\n",
   "Prove/Lunga.md": `# Lunga\n\n${Array.from({ length: 400 }, (_, i) => `Riga ${i}`).join("\n\n")}\n`,
+  "Prove/Contesa.md": "# Contesa\n\nprima riga\n",
+  "Prove/Zebra uno.md": "---\nk: zebrato\n---\n# Zebra uno\n\nzebrato e [[Zebra due|zebrato]].\n",
+  "Prove/Zebra due.md": "# Zebra due\r\n\r\nuno zebrato 🦓 zebrato\r\n",
+  "Traslochi/Nota.md": "# Nota\n\nprima riga\n",
   "Prove/Scala.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100mm\" height=\"80mm\" viewBox=\"0 0 100 80\"><defs><symbol id=\"s\" overflow=\"visible\"><rect width=\"20\" height=\"10\" fill=\"#8ac\" stroke=\"#234\"/></symbol></defs><use href=\"#s\" x=\"10\" y=\"10\"/><use href=\"#s\" x=\"50\" y=\"30\"/></svg>\n",
   "Prove/Forme.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100mm\" height=\"80mm\" viewBox=\"0 0 100 80\"><!-- di un altro programma --><rect id=\"a\" x=\"10\" y=\"10\" width=\"20\" height=\"10\" fill=\"#88aacc\"/><rect id=\"b\" x=\"50\" y=\"30\" width=\"20\" height=\"10\" fill=\"#cc8844\"/></svg>\n",
   "Prove/Piano.canvas": `${JSON.stringify({
@@ -301,6 +305,47 @@ export const GESTURES = [
     await h.open("Prove/Descritta.md");
     await until("l'icona", async () => (await h.textOf(treeRow("Prove/Descritta.md"))).includes("🐙"));
   } },
+  { id: "cartella-spostata", name: "cartella rinominata da fuori mentre si scrive: la nota la segue", async run(h) {
+    await h.open("Traslochi/Nota.md");
+    await h.session.click(WRITING);
+    await h.session.keys(KEY.control + END);
+    await h.session.keys("PRIMA");
+    renameSync(h.file("Traslochi"), h.file("Arrivati"));
+    await until("la nota nella cartella nuova", () => h.has(paneName("Arrivati/Nota.md")));
+    await h.session.keys(" DOPO");
+    await h.disk("Arrivati/Nota.md", "prima riga", "PRIMA DOPO");
+    if (existsSync(h.file("Traslochi"))) throw new Error("la cartella di prima è rinata");
+  } },
+  { id: "sostituisci-vault", name: "sostituisci in tutto il vault: scrive, e «Annulla» rimette i byte di prima", async run(h) {
+    const notes = ["Prove/Zebra uno.md", "Prove/Zebra due.md"];
+    const before = notes.map(h.bytes);
+    const same = () => notes.every((path, i) => h.bytes(path).equals(before[i]));
+    const button = (css, label) => h.session.execute(
+      "[...document.querySelectorAll(arguments[0])].find((b) => b.textContent.startsWith(arguments[1])).click();", [css, label]);
+    await h.session.keys(`${KEY.control}${KEY.shift}f`);
+    await until("la ricerca", () => h.has(".search-input"));
+    await h.focus(".search-input");
+    await h.session.keys("zebrato");
+    await button(".search-action", "Options");
+    await button(".search-action", "Replace");
+    await until("il campo della sostituzione", () => h.has(".search-replace input"));
+    await h.focus(".search-replace input");
+    await h.session.keys("$&rigato");
+    await button(".search-replace button", "Preview");
+    await until("l'anteprima", () => h.has(".search-replace-apply"));
+    await h.session.click(".search-replace-apply");
+    // Il testo si scrive com'è (`$&` non è un segno) e gli a capo restano.
+    await h.disk(notes[1], "uno $&rigato 🦓 $&rigato\r\n");
+    await h.disk(notes[0], "[[Zebra due|$&rigato]]");
+    await until("l'offerta di annullare", () => h.has(".toast .toast-action"));
+    await h.session.click(".toast .toast-action");
+    await until("i byte di prima", same);
+    // Subito all'albero, che serve ai gesti dopo: i risultati rifatti per
+    // l'annulla arrivano adesso, e non si riprendono la barra.
+    await h.session.keys(`${KEY.control}${KEY.shift}e`);
+    await pause(1_000);
+    if (!await h.has("#sidebar[data-panel=files]")) throw new Error("la ricerca si è ripresa la barra laterale");
+  } },
   { id: "apri-e-basta", name: "disegno e lavagna: aprirli non cambia il file", async run(h) {
     for (const path of ["Disegni/Mappa del quartiere.svg", "Prove/Scala.svg", "Lavagne/Città con BOM.canvas"]) {
       const before = h.bytes(path);
@@ -371,6 +416,20 @@ export const GESTURES = [
     await h.session.keys(`${KEY.control}${KEY.shift}t`);
     await until("la scheda riaperta", () => h.has(paneName("Prove/Gamma.md")));
   } },
+  { id: "nota-contesa", name: "nota cambiata da fuori mentre si scrive: Fub chiede, e nessuno dei due testi si perde", async run(h) {
+    const path = "Prove/Contesa.md";
+    await h.open(path);
+    await h.session.click(WRITING);
+    await h.session.keys(KEY.control + END);
+    await h.session.keys("MIO");
+    h.write(path, "# Contesa\n\nprima cambiata\n");
+    await until("la domanda", () => h.has(".pane.focus .conflict-banner:not([hidden]) .conflict-actions button.primary"));
+    // La risposta passa da una conferma del sistema, che WebDriver non vede.
+    await h.session.keys(" ANCORA");
+    await pause(3_000);
+    wants(await h.textOf(WRITING), "prima riga", "MIO ANCORA");
+    if (h.text(path) !== "# Contesa\n\nprima cambiata\n") throw new Error(`il disco è cambiato senza chiedere: ${h.text(path)}`);
+  } },
 ];
 
 /// I gesti scelti con `--only`, con quelli da cui dipendono, nell'ordine
@@ -434,7 +493,8 @@ async function main() {
   try {
     await waitForDriver(base);
     session = await openSession(base, app);
-    await session.waitFor("return !!document.querySelector('#file-list .tree-row');", [], 120_000);
+    // L'albero c'è già sotto lo strato d'avvio, ma lì niente prende il fuoco.
+    await session.waitFor("return !!document.querySelector('#file-list .tree-row') && !document.querySelector('#app[inert]');", [], 120_000);
     await session.execute(ERRORS_SCRIPT);
     const h = hands(session, vault, out);
     for (const { id, name, run } of gestures) {
