@@ -174,6 +174,31 @@ corpo che non sarebbe un elemento del formato fa rifiutare il gesto
 (`unsupported`): la ricetta non lo troverebbe alla riapertura. Le
 coordinate hanno tre decimali, come l'esportazione del motore.
 
+Un gruppo ritagliato si riscrive intero quando cambia la forma che ritaglia
+o ciò che è del gruppo. I suoi pezzi non cambiano allora né posto né id:
+
+- **Ciò che il motore non sa di un pezzo** torna dal testo di prima
+  (`crates/fub-disegno/src/resto.rs`): `class`, `role`, gli attributi
+  `aria-*` e `data-*`, i nomi che gli ha dato Inkscape, e i commenti. Gli
+  altri attributi di Inkscape no: descrivono una geometria che il gesto può
+  aver cambiato. Una classe che il foglio di stile del disegno usa nemmeno:
+  coprirebbe i colori nuovi.
+- **I pezzi nascosti e le guide** restano fra i fratelli dove stavano, con
+  `display="none"` (le guide anche con `fub:guide="true"`).
+- **Un connettore, un poligono e una stella** sono `<path>` col loro
+  `fub:shape`, anche quando l'esportazione li scriverebbe `<line>` o
+  `<polygon>`: la scena li riconosce soltanto così.
+- **Un pezzo senza id** ne prende uno, che poi tiene.
+- **I testi** nel corpo sono contorni, come in ogni corpo espanso: le parole
+  sono nella ricetta.
+- **Un pezzo senza riempimento né contorno e un gruppo vuoto** il motore non
+  li porta: la riscrittura li perderebbe, e il gesto si rifiuta
+  (`unmapped`) senza scrivere niente.
+
+Un pezzo che esce dal gruppo e diventa un oggetto a sé lascia `class`,
+`role`, `aria-*` e `data-*`: la scena leggerebbe come estraneo un oggetto
+che li porta.
+
 Un gesto che non tocca ricette non tocca il `<metadata>`, e un file senza
 ricette torna byte per byte. Gli altri metadati (RDF, Inkscape, spazi dei
 nomi di altri programmi) restano parola per parola.

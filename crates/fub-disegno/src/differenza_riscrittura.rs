@@ -5,16 +5,20 @@
 //!   da fuori o da dentro (i capi di un connettore, un `<use>`), punta
 //!   ancora all'oggetto giusto. Non ha dove tenerli un pezzo che
 //!   l'esportazione non scrive: la forma che ritaglia, uno cotto in un
-//!   altro, uno senza riempimento né traccia, un gruppo vuoto.
-//! - **Un pezzo che la scena non legge** (con un `data-*`, una classe, un
-//!   commento, un `<tspan>` con un id; un simbolo) tiene id e titolo se il
-//!   nome è di un oggetto solo. Classe, commento e `<tspan>` si perdono: il
-//!   motore non li ha.
+//!   altro.
+//! - **Tengono anche ciò che il motore non sa** ([`crate::resto`]): la
+//!   classe, i commenti, i nomi che un altro programma dà loro. Un pezzo che
+//!   la scena non legge (con un `data-*`, una classe, un commento; un
+//!   simbolo) si riconosce dal nome che il motore gli lascia o, se quello è
+//!   un altro o manca, dal posto fra i fratelli. Un testo nel corpo è fatto
+//!   di contorni: i suoi `<tspan>` stanno solo nella ricetta.
+//! - **Un gruppo con dentro ciò che il motore non porta** (una forma senza
+//!   riempimento né traccia, un gruppo vuoto) non si riscrive: il gesto si
+//!   rifiuta ([`crate::perdite`]).
 //! - **Restano fuori** i pezzi di una ricetta che non vale più: prendono id
 //!   nuovi.
-//! - **Il posto può cambiare**: i pezzi nascosti vanno dopo quelli ritagliati
-//!   (l'ordine resta nella ricetta), e di un pezzo con un effetto l'id sta
-//!   sulla forma dentro il filtro.
+//! - **Il posto resta quello**, anche di un pezzo nascosto o di una guida;
+//!   di un pezzo con un effetto l'id sta sulla forma dentro il filtro.
 //! - **Le misure di una forma coi parametri** (`fub:geom`) vanno dove va la
 //!   forma ([`crate::forma_mossa`]); se non la dicono più, resta un tracciato.
 //! - **Un id che non è della forma di Fub** (`g1a2b3c4d`, `Cerchio-1`) un
@@ -51,6 +55,10 @@ impl Lavoro<'_> {
             });
             if let (Some(i), Some(prima)) = (suo, self.copia.documento.node(c.id)) {
                 self.pezzo(prima, i, fuori);
+                // I commenti prima di lui restano dov'era.
+                if let Some(pezzo) = fuori.get_mut(&c.id) {
+                    pezzo.resto.prima.clear();
+                }
             }
             self.pezzi_entrati(c, fuori);
         }
@@ -65,6 +73,7 @@ impl Lavoro<'_> {
             Pezzo {
                 id: e.id.clone(),
                 titoli: scritti(mappa.titoli(&e.percorso)),
+                resto: mappa.resto(&e.percorso),
                 forma: e
                     .ctm()
                     .and_then(|ctm| Forma::di(n, &attributo_fub(n, "geom")?, ctm)),
@@ -72,15 +81,17 @@ impl Lavoro<'_> {
         );
         match e.id.as_deref().and_then(|id| mappa.corpo(id)) {
             Some(corpo) => self.pezzi_del_corpo(n, e, corpo, fuori),
-            None => self.pezzi(n, i, fuori),
+            None => self.pezzi(n, i, &e.percorso, fuori),
         }
     }
 
-    /// I figli di `n`, che nel file stanno dentro l'elemento `sopra`. Un
-    /// oggetto del motore senza un suo elemento (il gruppo che
-    /// l'importazione aggiunge) si attraversa.
-    fn pezzi(&self, n: &Node, sopra: usize, fuori: &mut Riscritti) {
+    /// I figli di `n`, che nel file stanno dentro l'elemento `sopra`, o
+    /// dentro l'estraneo `percorso` che sta in lui. Un oggetto del motore
+    /// senza un suo elemento (il gruppo che l'importazione aggiunge) si
+    /// attraversa.
+    fn pezzi(&self, n: &Node, sopra: usize, percorso: &[usize], fuori: &mut Riscritti) {
         let mappa = &self.copia.mappa;
+        let dal_posto = self.dal_posto(n, percorso);
         for c in n.children().into_iter().flatten() {
             let suo = mappa.del_nodo(c.id).or_else(|| {
                 let i = mappa.dell_id(c.name.as_deref()?)?;
@@ -90,18 +101,101 @@ impl Lavoro<'_> {
                 Some((_, e)) if e.ritaglia => {}
                 Some((i, _)) => self.pezzo(c, i, fuori),
                 None => {
-                    if let Some((id, titoli)) = mappa.dall_estraneo(c.id) {
+                    let suo = mappa
+                        .dall_estraneo(c.id)
+                        .or_else(|| dal_posto.get(&c.id).copied());
+                    if let Some(t) = suo.and_then(|p| mappa.estraneo(p)) {
                         let pezzo = Pezzo {
-                            id: Some(id.clone()),
-                            titoli: titoli.clone(),
+                            id: t.id.clone(),
+                            titoli: t.titoli.clone(),
+                            resto: t.resto.clone(),
                             forma: None,
                         };
                         fuori.insert(c.id, pezzo);
                     }
-                    self.pezzi(c, sopra, fuori)
+                    self.pezzi(c, sopra, suo.unwrap_or(percorso), fuori)
                 }
             }
         }
+    }
+
+    /// Gli estranei dentro `percorso` che il motore non chiama col loro id
+    /// (non ne hanno, o un altro programma ha dato loro un nome): fra due
+    /// fratelli riconosciuti, se gli oggetti sono tanti quanti gli elementi,
+    /// sono quelli, nell'ordine.
+    fn dal_posto<'a>(&'a self, n: &Node, percorso: &'a [usize]) -> HashMap<NodeId, &'a [usize]> {
+        let mappa = &self.copia.mappa;
+        let mut fuori = HashMap::new();
+        let figli: Vec<&Node> = n
+            .children()
+            .into_iter()
+            .flatten()
+            .skip(usize::from(n.clips()))
+            .map(|c| &**c)
+            .collect();
+        let noti: HashSet<&[usize]> = figli
+            .iter()
+            .filter_map(|c| mappa.dall_estraneo(c.id))
+            .collect();
+        let liberi: Vec<&[usize]> = mappa
+            .estranei_in(percorso)
+            .filter(|p| !noti.contains(p))
+            .collect();
+        if liberi.is_empty() {
+            return fuori;
+        }
+        let posto = |c: &Node| {
+            let suo = mappa.dall_estraneo(c.id).or_else(|| {
+                let i = mappa.del_nodo(c.id)?;
+                Some(mappa.elemento(i)?.percorso.as_slice())
+            })?;
+            (suo.len() == percorso.len() + 1 && suo.starts_with(percorso))
+                .then(|| suo[percorso.len()])
+        };
+        // Da dove comincia il tratto aperto; `None` se non si sa.
+        let mut da = Some(0);
+        let mut tratto: Vec<&Node> = Vec::new();
+        let mut chiudi = |tratto: &mut Vec<&Node>, da: Option<usize>, a: Option<usize>| {
+            let nodi = std::mem::take(tratto);
+            let (Some(da), Some(a)) = (da, a) else { return };
+            let suoi = liberi
+                .iter()
+                .filter(|p| (da..a).contains(&p[percorso.len()]));
+            let suoi: Vec<&[usize]> = suoi.copied().collect();
+            let stesso_tipo = |(c, p): (&&Node, &&[usize])| {
+                let testo = mappa.estraneo(p).is_some_and(|t| t.tag == "text");
+                testo == matches!(c.kind, NodeKind::Text(_))
+            };
+            if suoi.len() == nodi.len() && nodi.iter().zip(&suoi).all(stesso_tipo) {
+                fuori.extend(nodi.iter().map(|c| c.id).zip(suoi));
+            }
+        };
+        for c in figli {
+            match posto(c) {
+                Some(k) => {
+                    chiudi(&mut tratto, da, Some(k));
+                    da = Some(k + 1);
+                }
+                None if self.ha_un_elemento(c) => {
+                    chiudi(&mut tratto, da, None);
+                    da = None;
+                }
+                None => tratto.push(c),
+            }
+        }
+        chiudi(&mut tratto, da, Some(usize::MAX));
+        fuori
+    }
+
+    /// Vero se `n`, o un oggetto dentro, si riconosce nel file.
+    fn ha_un_elemento(&self, n: &Node) -> bool {
+        let mappa = &self.copia.mappa;
+        mappa.del_nodo(n.id).is_some()
+            || mappa.dall_estraneo(n.id).is_some()
+            || n.children()
+                .into_iter()
+                .flatten()
+                .any(|c| self.ha_un_elemento(c))
     }
 
     /// I pezzi di un oggetto con la ricetta: nel file sono gli elementi del
@@ -125,31 +219,29 @@ impl Lavoro<'_> {
         let Some(locale) = e.ctm_genitore.map(|m| m.inverse()) else {
             return;
         };
-        let mut conta = 0;
-        let di_nuovo = Stampo::di(&self.copia.documento, self.copia.radice).corpo(
-            n,
-            locale,
-            "corpo",
-            &segni,
-            &mut |specie| {
+        let Some(del_file) = tratti(corpo) else {
+            return;
+        };
+        let come_ora = |mut stampo: Stampo| {
+            let mut conta = 0;
+            let raw = stampo.corpo(n, locale, "corpo", &segni, &mut |specie| {
                 conta += 1;
                 Ok(format!("{}{conta:08}", specie.prefisso()))
-            },
-        );
-        let di_nuovo = match di_nuovo {
-            Ok(Some(raw)) => tratti(&raw),
-            _ => None,
+            });
+            let di_nuovo = tratti(&raw.ok()??)?;
+            let uguali = di_nuovo.len() == del_file.len()
+                && di_nuovo
+                    .iter()
+                    .zip(&del_file)
+                    .all(|(a, b)| a.percorso == b.percorso && stesso_disegno(&a.tag, &b.tag));
+            uguali.then_some(di_nuovo)
         };
-        let (Some(di_nuovo), Some(del_file)) = (di_nuovo, tratti(corpo)) else {
+        let stampo = || Stampo::di(&self.copia.documento, self.copia.radice);
+        let Some(di_nuovo) = come_ora(stampo()).or_else(|| come_ora(stampo().di_prima())) else {
             return;
         };
-        let uguali = di_nuovo.len() == del_file.len()
-            && di_nuovo
-                .iter()
-                .zip(&del_file)
-                .all(|(a, b)| (&a.percorso, &a.tag) == (&b.percorso, &b.tag));
-        if !uguali {
-            return;
+        if let (Some(pezzo), Some(intero)) = (fuori.get_mut(&n.id), del_file.first()) {
+            pezzo.resto.coda.clone_from(&intero.resto.coda);
         }
         for (segnato, nel_file) in di_nuovo.iter().zip(del_file) {
             let numero = segnato.id.as_deref().and_then(|id| id.strip_prefix('k'));
@@ -167,6 +259,7 @@ impl Lavoro<'_> {
                     Pezzo {
                         id: nel_file.id,
                         titoli: nel_file.titoli,
+                        resto: self.copia.mappa.resto_sicuro(&nel_file.resto),
                         forma,
                     },
                 );
@@ -190,6 +283,19 @@ pub(super) fn in_elem(titoli: &[Titolo]) -> Vec<Value> {
 
 fn scritti(titoli: &[Titolo]) -> String {
     titoli.iter().map(|t| t.scritto.as_str()).collect()
+}
+
+/// Vero se due elementi di un corpo possono essere lo stesso oggetto: una
+/// forma si scrive col suo tag o come `<path>`, e i corpi non sono tutti
+/// dello stesso Fub.
+fn stesso_disegno(a: &str, b: &str) -> bool {
+    let forma = |t: &str| {
+        matches!(
+            t,
+            "path" | "line" | "polyline" | "polygon" | "rect" | "circle" | "ellipse"
+        )
+    };
+    a == b || (forma(a) && forma(b))
 }
 
 /// Gli oggetti dentro `n`, dal primo all'ultimo.

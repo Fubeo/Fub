@@ -74,7 +74,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - medio · Pubblicazione: immagini e fogli di stile di un vault vero non si pubblicano mai («publish asset missing from vault», `publish/site.rs` 964, 1044-1051); da chiudere insieme al togliere luogo e apparecchio dalle foto
 - lieve · Editor delle note, blocchi: una recinzione di codice non chiusa spostata in su prende ciò che segue; manca l'indirizzo di una voce annidata; formula incollata con più cursori
 - lieve · PDF: i nomi in `floating-bar-pdf.ts` sono scritti in italiano nel codice e gli stati del registratore in inglese
-- lieve · Disegno, gruppo ritagliato: ritoccato con un altro programma si apre come grafica semplice, e alla prima modifica i suoi pezzi prendono id nuovi. Quando Fub lo riscrive, un pezzo perde la classe, i commenti e i `<tspan>`; i pezzi senza riempimento né traccia e i gruppi vuoti spariscono; quelli nascosti finiscono nel file dopo i ritagliati; una linea dritta collegata, un poligono o una stella diventano grafica semplice
+- lieve · Disegno, gruppo ritagliato che Fub ha riscritto: ritoccato con un altro programma si apre come grafica semplice, e molte modifiche ai suoi pezzi si rifiutano; un altro programma vede i testi come contorni delle lettere, senza le parole
 
 ## Più avanti
 
