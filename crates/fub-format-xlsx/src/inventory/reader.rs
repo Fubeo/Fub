@@ -372,6 +372,9 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
             "fileVersion" => {
                 // Chi ha salvato, non che cosa.
             }
+            "{http://schemas.microsoft.com/office/spreadsheetml/2014/revision}revisionPtr" => {
+                // L'ultima revisione salvata nel cloud, non che cosa.
+            }
             "mc:AlternateContent" if only_save_path(kid) => {
                 // Dove il file è stato salvato l'ultima volta, non che cosa.
             }
