@@ -198,7 +198,7 @@ del vault resta l'originale.
 ## 4. La misura
 
 - **PNG e JPEG con `scale`:** la scala più grande, fino a quella chiesta, a
-  cui l'immagine resta entro 16 384 pixel per lato e 32 milioni in tutto, e i
+  cui l'immagine resta entro 16 384 pixel per lato e 33 554 432 in tutto, e i
   lati arrotondati per eccesso.
 - **Con `width`** l'immagine è larga esattamente `width` pixel e alta
   `ceil(h × s)`, con la scala `s = width / w`; se così supera i limiti esce

@@ -34,7 +34,7 @@ PDF](pdf-annotations.md#esportare).
     selezione ha la sua voce.
   - «Esporta selezione…» apre la finestra sulla selezione; senza oggetti
     scelti è spenta, e dice perché.
-  - Le altre scelte (misura, sfondo, pagina) restano quelle ricordate. Come
+  - Le altre scelte (misura, sfondo) restano quelle ricordate. Come
     il resto dell'export, le voci ci sono anche in sola lettura.
 
 L'export lo fa l'host leggendo il file del vault, quindi c'è in Disegno e in
@@ -46,8 +46,8 @@ sono.
 
 ## La finestra «Esporta»
 
-A sinistra le scelte, in quattro gruppi e, per il PDF, un quinto; a destra
-l'anteprima, con la misura del file sotto. Su uno schermo stretto
+A sinistra le scelte, in quattro gruppi al più: la misura c'è per PNG e JPEG;
+a destra l'anteprima, con la misura del file sotto. Su uno schermo stretto
 l'anteprima va sopra.
 
 - **Che cosa:** il disegno intero; la selezione, se c'è, col numero degli
@@ -86,8 +86,7 @@ da una casella, `Esc` chiude, e il fuoco torna dov'era.
 **Le scelte si ricordano** per disegno, su questa macchina e non nel vault,
 come la griglia: per gli ultimi 100 disegni esportati. La selezione si
 ricorda come scelta, i suoi oggetti no; delle tavole si ricordano quelle
-tolte, così una tavola nuova parte scelta. Si ricorda anche la pagina del
-PDF.
+tolte, così una tavola nuova parte scelta.
 
 ## I formati
 
@@ -110,9 +109,8 @@ PDF.
   restano vettoriali, e gli [effetti](drawing-effects.md#in-visualizzazione-e-nellexport),
   che il PDF non ha, si dipingono a 300 punti per pollice. Il disegno e la
   selezione sono una pagina; le tavole una pagina per tavola, nell'ordine
-  del disegno, ciascuna della sua misura e con un segnalibro col suo nome,
-  o tutte sulla stessa carta. Il titolo del disegno va fra le proprietà del
-  file.
+  del disegno, ciascuna della sua misura e con un segnalibro col suo nome.
+  Il titolo del disegno va fra le proprietà del file.
 
 - **Excalidraw:** un file `.excalidraw` che Excalidraw apre e modifica.
   Rettangoli, angoli tondi compresi, ellissi, rombi, linee, frecce e
@@ -141,7 +139,7 @@ avvicinati e gli stili misti di un testo ridotti al primo; in draw.io i
 gruppi sciolti e, per il disegno intero, le tavole su una pagina sola.
 
 **La misura delle immagini.** Un'immagine resta entro 16 384 pixel per lato e
-32 milioni di pixel in tutto: oltre, esce alla scala più grande che ci sta.
+33 milioni di pixel in tutto: oltre, esce alla scala più grande che ci sta.
 PNG e JPEG portano la densità della scala, 96 punti per pollice a 1×, così un
 programma di impaginazione li mette alla misura del disegno. Una pagina del
 PDF grande quanto il disegno misura il disegno, la tavola o la selezione, a
