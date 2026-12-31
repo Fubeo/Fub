@@ -416,5 +416,5 @@ fn callouts_and_columns_come_out_as_they_read_and_formulas_are_declared() {
         .map(|n| format!("{:?}", n.message))
         .collect();
     assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].contains("2 formulas"), "{said:?}");
+    assert!(said[0].contains("draws them: 2"), "{said:?}");
 }
