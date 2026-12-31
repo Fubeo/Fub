@@ -33,6 +33,24 @@ function visitOver(visit: number | null): boolean {
   return visit === null || visit !== vaultVisit();
 }
 
+/// Le note di cui un gesto sta salvando il testo: la cancellazione pendente
+/// comincia dopo, e fino ad allora è questo a fermare un secondo gesto.
+const saving = new Set<string>();
+
+/// Le ultime battute vanno sul disco **prima** della nota nel cestino: è il file
+/// che ci finisce, ed è quello che «Annulla» e il ripristino riportano. Da
+/// `beginDeletion` in poi la sessione non salva più e, a cose fatte, scarta la
+/// bozza. Restituisce le note che non si sono salvate: quelle non si cestinano.
+async function saveFirst(ids: readonly string[]): Promise<string[]> {
+  for (const id of ids) saving.add(id);
+  try {
+    const unsaved = await Promise.all(ids.map((id) => documentSessions.flush(id).catch(() => true)));
+    return ids.filter((_, i) => unsaved[i]);
+  } finally {
+    for (const id of ids) saving.delete(id);
+  }
+}
+
 /// Cestina una nota. Il cestino del vault è reversibile — dall'«Annulla»
 /// dell'avviso o dal pannello Cestino — quindi non chiede conferma; quello del
 /// sistema porta la nota fuori dal vault, e lì la domanda resta. La sessione
@@ -44,7 +62,13 @@ export async function trashWithConfirm(id: string): Promise<void> {
   // A second gesture for the same open document must not create a second
   // confirmation or race the first destructive command. An unopened document
   // has no owner, so its `beginDeletion` rejection is intentionally ignored.
-  if (documentSessions.isDeletionPending(id)) return;
+  if (saving.has(id) || documentSessions.isDeletionPending(id)) return;
+  const unsaved = await saveFirst([id]);
+  if (visitOver(visit)) return;
+  if (unsaved.length > 0) {
+    notify(t("document.unsaved_blocks", { doc: pageName(id) }), "guasto");
+    return;
+  }
   documentSessions.beginDeletion(id);
 
   if (await trashesToSystem()) {
@@ -109,7 +133,14 @@ export async function trashManyWithConfirm(ids: readonly string[]): Promise<numb
   const vault = openVaultRoot();
   // Una nota già in cancellazione ha il suo gesto in corso: non se ne apre un
   // secondo (stessa regola del gesto singolo).
-  const mine = [...new Set(ids)].filter((id) => !documentSessions.isDeletionPending(id));
+  const asked = [...new Set(ids)].filter((id) => !saving.has(id) && !documentSessions.isDeletionPending(id));
+  if (asked.length === 0) return 0;
+  const unsaved = await saveFirst(asked);
+  if (visitOver(visit)) return 0;
+  if (unsaved.length > 0) {
+    notify(t("document.unsaved_blocks", { doc: unsaved.map(pageName).join(", ") }), "guasto");
+  }
+  const mine = asked.filter((id) => !unsaved.includes(id));
   if (mine.length === 0) return 0;
   for (const id of mine) documentSessions.beginDeletion(id);
 
