@@ -24,7 +24,14 @@ describe("il testo scritto in una cella", () => {
     const date = { kind: "value" as const, value: { kind: "date", value: { year: 2026, month: 8, day: 10, time: { hour: 10, minute: 30, second: 0, offset_minutes: null } } } };
     const on = (text: string) => typedValue(text, date, "quando", [], NO_TYPES);
     expect(on("2026-08-12")).toBe("2026-08-12T10:30");
-    expect([on("2026-08-12T09:00"), on("2026-02-30"), on("domani")]).toEqual(["2026-08-12T09:00", "2026-02-30", "domani"]);
+    for (const text of ["2026-08-12T09:00", "2026-08-12 09:00:30", "2026-08-12T09:00:00+02:00", "2026-08-12T09:00Z"]) expect(on(text)).toBe(text);
+  });
+
+  it("su una data un testo che non è una data si rifiuta: la cambierebbe in testo", () => {
+    const date = { kind: "value" as const, value: { kind: "date", value: { year: 2026, month: 8, day: 10, time: null } } };
+    for (const text of ["2026-02-30", "domani", "10/08/2026", "2026-08-10T25:00", "2026-08-10 alle 9"]) expect(() => typedValue(text, date, "quando", [], NO_TYPES), text).toThrow("Non è una data");
+    // Dove non c'era una data il testo resta testo.
+    expect(typedValue("domani", { kind: "absent" }, "quando", [], NO_TYPES)).toBe("domani");
   });
 });
 

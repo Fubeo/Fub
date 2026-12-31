@@ -403,7 +403,7 @@ filo divide le colonne. Le date si leggono come giorno e mese («2 mar», con
 l'anno se non è questo) e i numeri col separatore delle migliaia («2.600»):
 è solo da guardare, perché il campo di una cella col fuoco torna al valore
 com'è, e la ricerca, il CSV e le copie usano il valore. Le colonne `file.*`,
-`container.*`, `linked_from.*` e le formule sono di sola lettura: la loro cella è testo. La cella di una Selezione o di uno Stato è la pastiglia dell'opzione, e il clic apre il menu delle opzioni ([Nella tabella di una Base](../reference/property-types.md#nella-tabella-di-una-base)). In fondo alle righe
+`container.*`, `linked_from.*` e le formule sono di sola lettura: la loro cella è testo. Anche un elenco e un collegamento qui si leggono e basta: si cambiano nelle proprietà della nota. La cella di una Selezione o di uno Stato è la pastiglia dell'opzione, e il clic apre il menu delle opzioni ([Nella tabella di una Base](../reference/property-types.md#nella-tabella-di-una-base)). In fondo alle righe
 «Nuova nota» fa quello che fa «Nuova» nella barra; in sola lettura non c'è. La colonna `linked_from.<chiave>` mostra le note che legano la riga: [la colonna «Collegata da»](bases-linked-from.md).
 Una modifica chiesta (cella, colonna della bacheca, nota spostata nel calendario o nella linea del tempo, gesto della barra) passa anche se il vault cambia o la Base si chiude; se la nota o il file è cambiato o la Base è in sola lettura no, e lo dice la riga di stato o, a Base chiusa, un avviso, che per un gesto rimasto a metà dice che cosa manca. Il testo di una cella non ancora confermato e la nota cambiata da fuori: [la cella in modifica](bases-cell-edit.md).
 

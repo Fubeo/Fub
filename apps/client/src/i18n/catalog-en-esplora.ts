@@ -731,6 +731,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.cell.conflict_waiting": "The choice is waiting: nothing was written.",
 "base.cell.conflict_closed": "The note changed while you were typing in “{column}”. Your text was: “{text}”",
 "base.cell.refused": "“{name}”: the text “{text}”, typed in “{column}”, was not saved. {reason}",
+"base.cell.not_a_date": "This is not a date: write it as 2026-11-19, or clear the cell.",
 "base.cell.closed": "The Base was closed while the earlier text was being saved.",
 "base.cell.option_empty": "Empty",
 "base.cell.option_written": "Written to “{doc}”: {key}: {value}.",
