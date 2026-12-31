@@ -13,6 +13,15 @@ fuori, lo scorrimento, un indice aggiornato) rifà le celle. Il campo che si
 stava scrivendo riprende il suo testo, il fuoco e il cursore dov'era (o ciò che
 vi si era scelto), non il valore del disco.
 
+Lo stesso vale per il titolo di un gruppo e per «Nuova nota»: chi apre e chiude
+i gruppi con la tastiera resta sul titolo che ha premuto.
+
+## La riga su cui si sta è sempre in vista
+
+L'intestazione e il piede restano fermi mentre la tabella scorre, e in un
+riquadro basso la tabella si stringe con lui. La riga raggiunta con le frecce,
+con Tab o con un clic si ferma fra i due, mai sotto.
+
 ## I numeri
 
 Un numero si legge coi separatori della lingua («12.000», «3,14»). Quando la

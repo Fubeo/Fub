@@ -9,17 +9,19 @@ const docOf = (opener: Element): string | null => opener.closest("[data-doc]")!.
 const groupOf = (opener: Element): string | null => opener.closest("[data-group]")?.getAttribute("data-group") ?? null;
 
 /// Prima di un ridisegno di `body`; ciò che torna, chiamato dopo, rimette il
-/// fuoco sulla stessa nota (o sullo stesso comando, se è rimasto), se intanto
-/// non l'ha preso altro. La vista scorre fin lì solo se la nota ha cambiato
-/// corsia.
+/// fuoco sulla stessa nota (o sul titolo dello stesso gruppo, o sullo stesso
+/// comando, se è rimasto), se intanto non l'ha preso altro. La vista scorre fin
+/// lì solo se la nota ha cambiato corsia.
 export function keepRowFocus(body: HTMLElement): () => void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement || active instanceof SVGElement) || !body.contains(active)) return () => {};
   const doc = active.matches(OPENERS) ? docOf(active) : null;
   const group = groupOf(active);
+  const toggle = active.matches(".base-group-toggle");
   return () => {
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     if (body.contains(active)) { active.focus({ preventScroll: true }); return; }
+    if (toggle && group !== null) { body.querySelector<HTMLElement>(`[data-group="${CSS.escape(group)}"] .base-group-toggle`)?.focus({ preventScroll: true }); return; }
     if (doc === null) return;
     const same = [...body.querySelectorAll<HTMLElement | SVGElement>(OPENERS)].filter((each) => docOf(each) === doc);
     const next = same.find((each) => groupOf(each) === group) ?? same[0];

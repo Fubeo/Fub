@@ -25,7 +25,7 @@ import { mountBaseToolbar, statusText } from "./toolbar";
 import { typedValue } from "./typed-value";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, placeBoxes, type CellDraft } from "./cell-field";
-import { refocus, tableFocusOf, type TableFocus } from "./cell-focus";
+import { controlAt, refocus, tableFocusOf, type TableFocus } from "./cell-focus";
 import { keepRowFocus } from "./row-focus";
 import { createMapView, type BaseMapTiles, type MapView } from "./map-view";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, createHeadMenu, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
@@ -1520,17 +1520,14 @@ export function mountBaseSurface(
     // che non c'è in sola lettura.
     const addRow = readOnly ? null : newNoteRow(columns);
     // Il fuoco torna dov'era dopo un ridisegno: sulla cella della stessa nota e
-    // colonna, se la tabella ne ha ancora una, altrimenti sulla griglia (che
-    // resta nella tabella, e lì Ctrl+Z arriva alla Base).
+    // colonna, sul gruppo o su «Nuova nota», se ci sono ancora; altrimenti sulla
+    // griglia (che resta nella tabella, e lì Ctrl+Z arriva alla Base).
     const focusKept = (wanted: TableFocus | null): void => {
       if (wanted === null) return;
       if (wanted !== "grid") {
-        const row = [...tableBody.querySelectorAll<HTMLTableRowElement>("tr[data-doc]")].find((each) => each.dataset.doc === wanted.doc);
-        const at = wanted.column === FILE_COLUMN ? 0 : gridColumns().indexOf(wanted.column) + 1;
-        const cell = at > 0 || wanted.column === FILE_COLUMN ? row?.querySelector(`td[data-cell="${at}"]`) : null;
-        const control = cell?.querySelector<HTMLElement>("input, button");
+        const control = controlAt(tableBody, wanted, gridColumns());
         if (control) {
-          refocus(control, wanted.choice);
+          refocus(control, typeof wanted === "object" && "choice" in wanted ? wanted.choice : undefined);
           if (document.activeElement === control) return;
         }
       }
@@ -1611,10 +1608,10 @@ export function mountBaseSurface(
       if (!cell || !tableBody.contains(cell)) return null;
       return { row: Number(cell.parentElement!.dataset.index), column: Number(cell.dataset.cell) };
     };
-    // La riga del fuoco resta in vista quando le frecce la portano fuori.
+    // La riga delle frecce resta in vista, fra l'intestazione e il piede.
     const reveal = (row: number): void => {
       const top = row * TABLE_ROW_HEIGHT;
-      const height = viewport.clientHeight || TABLE_VIEWPORT_HEIGHT;
+      const height = (viewport.clientHeight || TABLE_VIEWPORT_HEIGHT) - table.tHead!.offsetHeight - (table.tFoot?.offsetHeight ?? 0);
       if (top < viewport.scrollTop) viewport.scrollTop = top;
       else if (top + TABLE_ROW_HEIGHT > viewport.scrollTop + height) viewport.scrollTop = top + TABLE_ROW_HEIGHT - height;
       else return;
