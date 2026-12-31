@@ -1133,9 +1133,12 @@
                   "first": true
                 },
                 "elem": {
-                  "tag": "path",
+                  "tag": "rect",
                   "attrs": {
-                    "d": "M15 10 L65 10 L65 60 L15 60 Z",
+                    "x": "15",
+                    "y": "10",
+                    "width": "50",
+                    "height": "50",
                     "fill": "#800080",
                     "id": "obts7v8cr"
                   }
@@ -1148,9 +1151,12 @@
                   "after": "obts7v8cr"
                 },
                 "elem": {
-                  "tag": "path",
+                  "tag": "rect",
                   "attrs": {
-                    "d": "M205 25 L255 25 L255 75 L205 75 Z",
+                    "x": "205",
+                    "y": "25",
+                    "width": "50",
+                    "height": "50",
                     "fill": "#800080",
                     "id": "oqjc0uend"
                   }
@@ -1185,9 +1191,12 @@
                   "after": "oa1a1a1a1"
                 },
                 "elem": {
-                  "tag": "path",
+                  "tag": "rect",
                   "attrs": {
-                    "d": "M15 10 L65 10 L65 60 L15 60 Z",
+                    "x": "15",
+                    "y": "10",
+                    "width": "50",
+                    "height": "50",
                     "fill": "#800080",
                     "id": "ofsssg4mo"
                   }
@@ -1200,9 +1209,12 @@
                   "after": "ob2b2b2b2"
                 },
                 "elem": {
-                  "tag": "path",
+                  "tag": "rect",
                   "attrs": {
-                    "d": "M205 25 L255 25 L255 75 L205 75 Z",
+                    "x": "205",
+                    "y": "25",
+                    "width": "50",
+                    "height": "50",
                     "fill": "#800080",
                     "id": "opif6cpgc"
                   }

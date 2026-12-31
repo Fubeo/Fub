@@ -478,3 +478,79 @@ fn la_copia_di_un_estraneo_non_prende_per_titolo_il_suo_id() {
         assert!(copia.contains(attesi), "{copia}");
     }
 }
+
+/// Il tag di apertura della copia dell'unica forma del foglio.
+fn copia_della_forma(forma: &str, scelto: &str) -> String {
+    let dopo = duplica(&foglio(SCALATO, forma), &[scelto]);
+    let fuori = dopo
+        .split('<')
+        .filter(|t| t.contains("#aa0000") && !t.contains("oa1a1a1a1"))
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    assert_eq!(fuori.len(), 1, "{dopo}");
+    fuori[0].clone()
+}
+
+/// Una forma da chiudere, il suo tag e gli attributi attesi nella copia.
+type Caso = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
+
+#[test]
+fn la_copia_di_una_forma_semplice_resta_quella_forma() {
+    let casi: [Caso; 4] = [
+        (
+            r#"<rect x="20" y="30" width="60" height="40""#,
+            "rect ",
+            &[("x", "30"), ("y", "50"), ("width", "60"), ("height", "40")],
+        ),
+        (
+            r#"<rect x="20" y="30" width="60" height="40" rx="8""#,
+            "rect ",
+            &[("x", "30"), ("width", "60"), ("rx", "8"), ("ry", "8")],
+        ),
+        (
+            r#"<circle cx="50" cy="60" r="20""#,
+            "circle ",
+            &[("cx", "60"), ("cy", "80"), ("r", "20")],
+        ),
+        (
+            r#"<ellipse cx="50" cy="60" rx="20" ry="10""#,
+            "ellipse ",
+            &[("cx", "60"), ("cy", "80"), ("rx", "20"), ("ry", "10")],
+        ),
+    ];
+    for (forma, tag, attesi) in casi {
+        let aspetto = r##"id="oa1a1a1a1" fill="#aa0000" stroke="#000000" stroke-width="3""##;
+        let copia = copia_della_forma(&format!("{forma} {aspetto}/>"), "oa1a1a1a1");
+        assert!(copia.starts_with(tag), "{copia}");
+        for (nome, valore) in attesi {
+            assert_eq!(attributo(&copia, nome), Some(*valore), "{copia}");
+        }
+        assert_eq!(attributo(&copia, "transform"), None, "{copia}");
+        assert_eq!(attributo(&copia, "stroke-width"), Some("3"), "{copia}");
+
+        // Ruotata, ha le misure dell'originale e la sua `transform`.
+        let girata = format!(r#"{forma} {aspetto} transform="rotate(30)"/>"#);
+        let copia = copia_della_forma(&girata, "oa1a1a1a1");
+        assert!(copia.starts_with(tag), "{copia}");
+        assert!(attributo(&copia, "transform").is_some(), "{copia}");
+        assert_eq!(attributo(&copia, "stroke-width"), Some("3"), "{copia}");
+
+        // Dentro un gruppo in scala.
+        let dentro = format!(r#"<g id="g1a2b3c4d" transform="scale(2)">{forma} {aspetto}/></g>"#);
+        let copia = copia_della_forma(&dentro, "oa1a1a1a1");
+        assert!(copia.starts_with(tag), "{copia}");
+        assert_eq!(attributo(&copia, "stroke-width"), Some("3"), "{copia}");
+        assert_eq!(attributo(&copia, "transform"), None, "{copia}");
+    }
+}
+
+#[test]
+fn la_copia_di_un_rettangolo_inclinato_e_un_tracciato() {
+    let forma = r##"<rect x="20" y="30" width="60" height="40" id="oa1a1a1a1" fill="#aa0000" transform="skewX(20)"/>"##;
+    let copia = copia_della_forma(forma, "oa1a1a1a1");
+    assert!(copia.starts_with("path "), "{copia}");
+}

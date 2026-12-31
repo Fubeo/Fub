@@ -534,7 +534,7 @@
       "id": "edit.duplicate",
       "disegno": "base.svg",
       "selezione": ["oa1a1a1a1"],
-      "atteso": { "ops": [{ "op": "add", "parent": "l1a2b3c4d", "pos": { "after": "oa1a1a1a1" }, "elem": { "tag": "path", "attrs": { "d": "M100 100 L200 100 L200 150 L100 150 Z", "fill": "#000000", "id": "oduplica1" } } }] },
+      "atteso": { "ops": [{ "op": "add", "parent": "l1a2b3c4d", "pos": { "after": "oa1a1a1a1" }, "elem": { "tag": "rect", "attrs": { "x": "100", "y": "100", "width": "100", "height": "50", "fill": "#000000", "id": "oduplica1" } } }] },
       "dopo": "duplica-rettangolo.svg"
     },
     {
@@ -1056,9 +1056,12 @@
                   "last": true
                 },
                 "elem": {
-                  "tag": "path",
+                  "tag": "rect",
                   "attrs": {
-                    "d": "M670 50 L730 50 L730 100 L670 100 Z",
+                    "x": "670",
+                    "y": "50",
+                    "width": "60",
+                    "height": "50",
                     "fill": "#000000",
                     "id": "ofif51k3h"
                   }

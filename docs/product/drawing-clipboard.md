@@ -65,6 +65,9 @@ permesso; dove non si può lo dicono, e i tasti funzionano sempre.
 Nel [Disegno completo](drawing.md#completo-e-semplice) copiare, tagliare e
 incollare passano dal motore del disegno: un oggetto che il motore conosce, con
 i suoi campioni e i suoi stili, resta tale fra due disegni del Completo.
+Nello stesso disegno anche un rettangolo, un cerchio o un'ellisse restano tali,
+con le loro misure; incollati in un altro disegno, o copiati quando sono
+inclinati, diventano un tracciato con lo stesso aspetto.
 
 - **Copia e taglia** mettono negli appunti di sistema un SVG, un PNG (dove il
   sistema lo consente) e il testo, quando gli oggetti ne hanno uno: il testo

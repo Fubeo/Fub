@@ -867,9 +867,12 @@
                   "last": true
                 },
                 "elem": {
-                  "tag": "path",
+                  "tag": "rect",
                   "attrs": {
-                    "d": "M670 50 L730 50 L730 100 L670 100 Z",
+                    "x": "670",
+                    "y": "50",
+                    "width": "60",
+                    "height": "50",
                     "fill": "#000000",
                     "id": "owcnvjqlf"
                   }

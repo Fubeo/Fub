@@ -489,6 +489,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 velati,
                 pittura: crate::mappa::Pittura::di(e.tag, &attr),
                 scritti: crate::mappa::scritti(e.role, &attr),
+                misure: crate::forma_letta::misure(e.role, &attr),
             });
         }
         // La forma di un `clipPath` privato: la scena non scende in una
@@ -497,7 +498,9 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
         if let (Some(k), "clipPath", true) =
             (indice, e.tag, valore(&attr, "fub:role") == Some("private"))
         {
-            if let Some((tag, ruolo, inizio)) = forma_del_ritaglio(testo, e.span.bytes) {
+            if let Some((tag, ruolo, inizio)) =
+                crate::forma_letta::forma_del_ritaglio(testo, e.span.bytes)
+            {
                 let a = attributi(testo, inizio).map(|(_, a)| a).unwrap_or_default();
                 let mut percorso = e.path.clone();
                 percorso.push(0);
@@ -525,6 +528,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                     velati: [false; 2],
                     pittura: Default::default(),
                     scritti: Vec::new(),
+                    misure: None,
                 });
             }
         }
@@ -540,31 +544,6 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
         );
     }
     fuori
-}
-
-/// La prima forma dentro il `clipPath` che occupa `span` nel testo: il tag,
-/// il ruolo e dove comincia. `None` se il primo figlio non è una forma (un
-/// commento, un testo, un `use`) o se il `clipPath` è vuoto.
-fn forma_del_ritaglio(testo: &str, span: [usize; 2]) -> Option<(&'static str, Role, usize)> {
-    let b = testo.as_bytes();
-    let (dopo_il_nome, attr) = attributi(testo, span[0])?;
-    let da = attr.last().map_or(dopo_il_nome, |a| a.a);
-    let fine = da + testo.get(da..span[1])?.find('>')?;
-    if b.get(fine.checked_sub(1)?) == Some(&b'/') {
-        return None;
-    }
-    let inizio = fine + 1 + testo.get(fine + 1..span[1])?.find('<')?;
-    let (nome, _) = attributi(testo, inizio)?;
-    let (tag, ruolo) = match testo.get(inizio + 1..nome)? {
-        "path" => ("path", Role::Path),
-        "rect" => ("rect", Role::Rect),
-        "ellipse" => ("ellipse", Role::Ellipse),
-        "circle" => ("circle", Role::Circle),
-        "polygon" => ("polygon", Role::Polygon),
-        "polyline" => ("polyline", Role::Polyline),
-        _ => return None,
-    };
-    Some((tag, ruolo, inizio))
 }
 
 /// Come il file scrive un paragrafo vuoto di un testo in area: uno spazio
