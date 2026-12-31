@@ -1185,7 +1185,8 @@ impl Document {
             if to == para.len() && (from == 0 || p != a.path) {
                 let style = para.mark.style.clone();
                 f(&mut para.mark);
-                if para.mark.link.take().is_some() {
+                if para.mark.link.is_some() {
+                    para.mark.set_link(None);
                     para.mark.style = style.filter(|s| s != "Hyperlink");
                 }
             }

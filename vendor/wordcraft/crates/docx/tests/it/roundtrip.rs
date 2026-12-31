@@ -133,6 +133,10 @@ fn every_char_prop_round_trips() {
         font_cs: Some("B Nazanin".into()),
         font_ea: Some("宋体".into()),
         font_ea_theme: Some(wordcraft_doc::props::ThemeFont::MinorEastAsia),
+        // The Latin slots are written while they name `font` in the document's theme (below).
+        font_ascii_theme: Some(wordcraft_doc::props::ThemeFont::MinorHAnsi),
+        font_hansi_theme: Some(wordcraft_doc::props::ThemeFont::MinorAscii),
+        font_cs_theme: Some(wordcraft_doc::props::ThemeFont::MinorBidi),
         size_cs: Some(13.0),
         bold_cs: Some(false),
         italic_cs: Some(true),
@@ -146,13 +150,17 @@ fn every_char_prop_round_trips() {
             vert_compress: Some(true),
         }),
         link: None,
+        // Only with a link: `link_tooltip_and_history_round_trip`.
+        link_tooltip: None,
+        link_history: None,
         ins: None,
         del: None,
         fmt_change: None,
     };
     let auto =
         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
-    let d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
+    let mut d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
+    d.settings.minor_font = "Georgia".into();
     let r = rt(&d);
     let p = paras(&r)[0];
     assert_eq!(p.text, "plain everything auto");
@@ -160,6 +168,22 @@ fn every_char_prop_round_trips() {
     assert_eq!(p.runs[1].props, all);
     assert_eq!(p.runs[2].props, auto);
     assert_eq!(p.runs[0].props, CharProps::default());
+}
+
+#[test]
+fn link_tooltip_and_history_round_trip() {
+    use wordcraft_doc::props::LinkHistory;
+    let link = |tooltip: Option<&str>, link_history| CharProps {
+        link: Some("https://example.invalid/".into()),
+        link_tooltip: tooltip.map(Into::into),
+        link_history,
+        ..Default::default()
+    };
+    let props = [link(Some("Go"), None), link(None, Some(LinkHistory::Off)), link(Some("On"), Some(LinkHistory::Omitted))];
+    let d = doc_with(props.iter().map(|p| para_runs(&[("here", p.clone())])).collect());
+    let r = rt(&d);
+    let read: Vec<_> = paras(&r).iter().map(|p| p.runs[0].props.clone()).collect();
+    assert_eq!(read, props);
 }
 
 #[test]

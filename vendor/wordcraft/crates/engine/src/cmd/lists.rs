@@ -119,8 +119,8 @@ pub fn level_from(mut l: Level, i: usize, v: &Value) -> Level {
         None => {}
     }
     match v.get("font") {
-        Some(Value::Null) => l.chr.font = None,
-        Some(Value::String(s)) => l.chr.font = Some(s.chars().take(64).collect()).filter(|s: &String| !s.trim().is_empty()),
+        Some(Value::Null) => l.chr.set_font(None),
+        Some(Value::String(s)) => l.chr.set_font(Some(s.chars().take(64).collect()).filter(|s: &String| !s.trim().is_empty())),
         _ => {}
     }
     if let Some(b) = p::bool(v, "bold") {
@@ -232,7 +232,7 @@ pub fn define_bullet(s: &mut Session, v: &Value) -> CmdResult {
     for l in used {
         if let Some(lv) = levels.get_mut(usize::from(l)) {
             lv.text = ch.to_string();
-            lv.chr.font = font.clone();
+            lv.chr.set_font(font.clone());
             if size.is_some() {
                 lv.chr.size = size;
             }

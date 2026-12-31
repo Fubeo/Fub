@@ -168,6 +168,11 @@ In un documento che si scrive, una modifica può toccare una parte che Fub non
 sa riscrivere senza perdite. In quel caso il salvataggio si ferma e lo dice: il
 file resta com'era e il lavoro resta in una bozza.
 
+I caratteri presi dal tema del documento, il suggerimento e la cronologia di un
+link restano com'erano quando cambi il testo. Il carattere smette di seguire il
+tema quando ne scegli un altro; il suggerimento segue il link anche verso un
+altro indirizzo e se ne va quando togli il link.
+
 Un documento cifrato, vuoto o rotto non si apre: la pagina dice che cosa è
 successo e offre **Riprova**. Il limite è 256 MiB.
 
