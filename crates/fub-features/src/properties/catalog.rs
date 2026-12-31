@@ -195,6 +195,10 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(E_NOTE_CHANGED, "{doc} è cambiata mentre sceglievi: riprova.")
             .with(
+                E_PROPERTY_CHANGED,
+                "Intanto la proprietà «{key}» è cambiata: riprova.",
+            )
+            .with(
                 P_NOTE_TYPE,
                 "Tipo «{type}» per {doc} · proprietà aggiunte: {count}",
             )
@@ -424,6 +428,10 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "The note; the active one if omitted.",
             )
             .with(E_NOTE_CHANGED, "{doc} changed while you were choosing: try again.")
+            .with(
+                E_PROPERTY_CHANGED,
+                "The property «{key}» changed in the meantime: try again.",
+            )
             .with(
                 P_NOTE_TYPE,
                 "Type «{type}» for {doc} · properties added: {count}",

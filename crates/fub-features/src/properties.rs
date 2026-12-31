@@ -229,6 +229,8 @@ const SAME_DAY_ROWS: usize = 50;
 const E_BOTH_FORMS: &str = "e_both_forms";
 /// Il tipo della nota (E5).
 const E_NOTE_CHANGED: &str = "e_note_changed";
+/// La proprietà non ha più il valore che chi chiama ha letto.
+const E_PROPERTY_CHANGED: &str = "e_property_changed";
 const P_NOTE_TYPE: &str = "p_note_type";
 const P_TYPE_SAME: &str = "p_type_same";
 const U_NOTE_TYPE: &str = "u_note_type";

@@ -278,7 +278,7 @@ impl ViewProvider for OutlineView {
             Some(active) if active.as_str() == drawn => {
                 if let Some(base) = action.payload.get(BASE).and_then(|value| value.as_str()) {
                     if host.document_revision(&active)?.0 != base {
-                        return Err(PluginError::Conflict("The shown span is stale.".into()));
+                        return Err(PluginError::Conflict(Text::key(E_STALE)));
                     }
                 }
                 Ok(ViewUpdate::Reveal {
@@ -330,17 +330,17 @@ fn move_section(action: &UiAction, host: &mut dyn HostApi) -> Result<(), PluginE
         .map(DocId::as_str)
         != Some(id)
     {
-        return Err(PluginError::Conflict("The active document changed.".into()));
+        return Err(PluginError::Conflict(Text::key(E_STALE)));
     }
     let doc = DocId::new(id);
     let base = Revision::new(base);
     if host.document_revision(&doc)? != base {
-        return Err(PluginError::Conflict("The outline is stale.".into()));
+        return Err(PluginError::Conflict(Text::key(E_STALE)));
     }
     let model = host.read_model(&doc)?;
     let headings = &model.outline;
     if headings.get(index).map(|heading| heading.span) != Some(span) {
-        return Err(PluginError::Conflict("The section changed.".into()));
+        return Err(PluginError::Conflict(Text::key(E_STALE)));
     }
     let up = action.action.0 == MOVE_UP;
     let neighbor = sibling(headings, index, up)
@@ -372,9 +372,7 @@ fn move_section(action: &UiAction, host: &mut dyn HostApi) -> Result<(), PluginE
         && headings[first].span.end <= b
         && headings[second].span.end <= c)
     {
-        return Err(PluginError::BadArgs(
-            "Section boundaries are invalid.".into(),
-        ));
+        return Err(PluginError::BadArgs(Text::key(E_NESTED)));
     }
     let (upper, lower) = (&source[a..b], &source[b..c]);
     let replacement = if lower.ends_with('\n') {
@@ -493,6 +491,10 @@ fn placeholder(key: &str) -> UiNode {
 const VIEW_TITLE: &str = "view_title";
 /// Nessuna nota aperta: non è un errore, è uno stato.
 const NO_ACTIVE_DOC: &str = "no_active_doc";
+/// La nota è cambiata fra il disegno del pannello e il gesto.
+const E_STALE: &str = "e_stale";
+/// Il titolo non comincia a inizio riga: sta in una citazione o in un elenco.
+const E_NESTED: &str = "e_nested";
 /// La nota aperta non ha heading.
 const EMPTY: &str = "empty";
 
@@ -523,6 +525,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(INCOMING_MORE_ONE, "e un altro")
             .with(NO_ACTIVE_DOC, "Nessuna nota aperta.")
             .with(EMPTY, "Nessun titolo.")
+            .with(E_STALE, "Intanto la nota è cambiata: riprova.")
+            .with(
+                E_NESTED,
+                "Una sezione dentro una citazione o un elenco non si sposta da qui.",
+            )
             .with("heading.rename.title", "Rinomina titolo")
             .with(
                 "heading.rename.desc",
@@ -596,6 +603,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(INCOMING_MORE_ONE, "and one more")
             .with(NO_ACTIVE_DOC, "No note open.")
             .with(EMPTY, "No headings.")
+            .with(E_STALE, "The note changed in the meantime: try again.")
+            .with(
+                E_NESTED,
+                "A section inside a quote or a list can't be moved from here.",
+            )
             .with("heading.rename.title", "Rename heading")
             .with(
                 "heading.rename.desc",
