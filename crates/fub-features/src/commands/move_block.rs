@@ -30,7 +30,9 @@
 //! partenza), e che il link porti davvero lì lo dice la risoluzione del vault.
 
 use super::*;
-use crate::carried::{backlinkers, carried_links, read, request_of, retarget, Names, Read};
+use crate::carried::{
+    backlinkers, carried_links, read, request_of, retarget, Arrival, Names, Read,
+};
 use crate::footnotes::{Carried, Taken};
 use crate::source_lines::{
     block_at, block_lines, code_indent, content_start, holds_caret, id_owner, is_lone_id,
@@ -751,6 +753,10 @@ fn plan_move(
         names.add(&from.model, span.start, span.end);
     }
     let target_reference = reference(host, &request.to)?;
+    let arrival = Arrival {
+        doc: &request.to,
+        page: &target_reference,
+    };
     let carried = carried_links(
         host,
         &request.doc,
@@ -758,7 +764,7 @@ fn plan_move(
         (start, end),
         &names,
         &reference(host, &request.doc)?,
-        &target_reference,
+        &arrival,
         notes.renames(),
     )?;
     let code = starts_with_code(&from, start);
@@ -801,7 +807,7 @@ fn plan_move(
             (span.start, span.end),
             &names,
             &reference(host, &request.doc)?,
-            &target_reference,
+            &arrival,
             notes.renames(),
         )?);
     }
@@ -828,7 +834,7 @@ fn plan_move(
             &to,
             &request.doc,
             &names,
-            &target_reference,
+            &arrival,
             &[],
         )?);
     }
@@ -890,7 +896,7 @@ fn plan_move(
             &from,
             &request.doc,
             &names,
-            &target_reference,
+            &arrival,
             &moved,
         )?);
     }
@@ -915,15 +921,7 @@ fn plan_move(
                 continue;
             }
             let read = read(host, &linking)?;
-            let edits = retarget(
-                host,
-                &linking,
-                &read,
-                &request.doc,
-                &names,
-                &target_reference,
-                &[],
-            )?;
+            let edits = retarget(host, &linking, &read, &request.doc, &names, &arrival, &[])?;
             if !edits.is_empty() {
                 plan = plan.edit(linking, request_of(read.revision, edits));
             }

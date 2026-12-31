@@ -206,6 +206,70 @@ fn move_block_a_heading_takes_its_links_along() {
 }
 
 #[test]
+fn move_block_markdown_links_follow_like_the_wiki_ones() {
+    let part =
+        "## Sezione\n\n[qui](#sezione), [su](#Resto), [nota](Riunione.md#sezione)\n\nTesto ^b1";
+    let source = format!("[a](#sezione), [b](Riunione.md#^b1), [c](#Resto)\n\n{part}\n\n# Resto\n");
+    let other = "[a](../note/Riunione.md#sezione \"t\"), [b](/note/Riunione.md#%5Eb1), [c](../note/Riunione.md#Resto), [d](../note/Riunione.md)\n";
+    let (from, to, third) = (
+        "note/Riunione.md",
+        "archivio/Il Progetto.md",
+        "altre/Terza.md",
+    );
+    let mut host =
+        vault(&[(from, &source), (to, "Arrivo.\n"), (third, other)]).with_backlink(from, &[third]);
+    let outcome = apply(
+        &mut host,
+        json!({ "doc": from, "at": at(&source, part), "to": to, "leave": "none" }),
+    );
+    assert_eq!(
+        text(&host, to),
+        "Arrivo.\n\n## Sezione\n\n[qui](#sezione), [su](../note/Riunione.md#Resto), [nota](#sezione)\n\nTesto ^b1\n"
+    );
+    assert_eq!(
+        text(&host, from),
+        "[a](../archivio/Il%20Progetto.md#sezione), [b](../archivio/Il%20Progetto.md#^b1), [c](#Resto)\n\n# Resto\n"
+    );
+    assert_eq!(
+        text(&host, third),
+        "[a](../archivio/Il%20Progetto.md#sezione \"t\"), [b](/archivio/Il%20Progetto.md#%5Eb1), [c](../note/Riunione.md#Resto), [d](../note/Riunione.md)\n"
+    );
+    undo(&mut host, &outcome);
+    assert_eq!(text(&host, from), source);
+    assert_eq!(text(&host, third), other);
+}
+
+#[test]
+fn move_block_relative_links_are_rewritten_from_the_new_folder() {
+    let part = "[x](Altra.md) [y](/note/Altra.md#Capo) [z](manca.md) [w](https://a.it) [r][rif] [![i](Altra.md)](Altra.md)";
+    let source = format!("{part}\n\nResto.\n");
+    let notes = [
+        ("note/Riunione.md", source.as_str()),
+        ("note/Altra.md", "# Capo\n"),
+        ("note/Vicina.md", "Qui.\n"),
+        ("archivio/Progetto.md", "Arrivo.\n"),
+    ];
+    for (to, expected) in [
+        (
+            "archivio/Progetto.md",
+            part.replace("(Altra.md)", "(../note/Altra.md)"),
+        ),
+        ("note/Vicina.md", part.to_string()),
+    ] {
+        let mut host = vault(&notes);
+        apply(
+            &mut host,
+            json!({ "doc": "note/Riunione.md", "at": at(&source, part), "to": to, "leave": "none" }),
+        );
+        assert!(
+            text(&host, to).ends_with(&format!("\n\n{expected}\n")),
+            "{to}: {}",
+            text(&host, to)
+        );
+    }
+}
+
+#[test]
 fn move_block_several_blocks_move_together() {
     let mut host = vault(&[("Riunione.md", SOURCE), ("Progetto.md", DEST)]);
     let block = "Primo punto.\n\nDa spostare, con **grassetto**.";
