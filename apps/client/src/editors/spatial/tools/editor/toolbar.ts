@@ -30,6 +30,7 @@ import { installPenOptions } from "./chrome/pen-options";
 import { installRail } from "./chrome/rail";
 import { createDesignTesta, type DesignTestaHandle } from "./chrome/design-testa";
 import type { EditorContext } from "./context";
+import { haInchiostro } from "./foglio-vuoto";
 import type { PanelReading } from "./types";
 
 /// La lettera dei pulsanti delle dimensioni del testo, in pixel.
@@ -458,6 +459,7 @@ export function installToolbar(ctx: EditorContext): void {
       return plan !== null && typeof plan !== "string";
     },
     onMove: (keys, drop) => ctx.moveRows(keys, drop),
+    hasInk: () => haInchiostro(ctx.engine.model),
     onEdge: (key, front) => ctx.announce(t(ctx.outlineNow().byKey.get(key)?.item.role === "layer" ? (front ? "draw.layer.edge.top" : "draw.layer.edge.bottom") : front ? "draw.move.edge.front" : "draw.move.edge.back")),
   });
   ctx.tree = tree;

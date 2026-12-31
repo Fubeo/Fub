@@ -202,9 +202,10 @@ export interface ObjectTreeOptions {
   onMove?(keys: readonly string[], drop: TreeDrop): readonly string[] | null;
   /// La voce di cui si scriveva il nome non c'è più, e `name` è rimasto fuori.
   onNameLost?(name: string): void;
-  /// Alt e una freccia non hanno dove portare la voce `key`: è già davanti a
-  /// tutto (`front`), o dietro.
+  /// Alt e una freccia non spostano la voce `key`, già davanti a tutto (`front`) o dietro.
   onEdge?(key: string, front: boolean): void;
+  /// Vero se il disegno mostra qualcosa anche senza voci: parti che Fub non modifica.
+  hasInk?(): boolean;
 }
 
 export interface ObjectTree {
@@ -688,6 +689,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     const said = !filtering() ? "" : found === 0 ? t("draw.objects.found.none") : plural(found, "draw.objects.found.one", "draw.objects.found.other");
     if (status.textContent !== said) status.textContent = said;
     empty.hidden = entries.length > 0;
+    if (!empty.hidden) empty.textContent = t(options.hasInk?.() === true ? "draw.objects.foreign" : "draw.objects.empty");
     scroller.hidden = rows.length === 0;
     if (indexOf(active) < 0) active = rows[0]?.entry.key ?? null;
     const virtual = rows.length > VIRTUAL_AFTER;
@@ -1485,7 +1487,6 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
 
   const relabel = (): void => {
     heading.textContent = t("draw.objects");
-    empty.textContent = t("draw.objects.empty");
     search.placeholder = t("draw.objects.search");
     search.setAttribute("aria-label", t("draw.objects.search.label"));
     kindSelect.setAttribute("aria-label", t("draw.objects.kind"));
