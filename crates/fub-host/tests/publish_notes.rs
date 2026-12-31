@@ -49,8 +49,42 @@ fn a_callout_publishes_as_a_quote_with_its_title() {
     );
     assert!(
         html.contains(
-            "<blockquote class=\"callout\" data-callout=\"tip\"><p>senza titolo</p>\n</blockquote>"
+            "<blockquote class=\"callout\" data-callout=\"tip\">\
+             <p class=\"callout-title\"><strong>Tip</strong></p><p>senza titolo</p>\n</blockquote>"
         ),
+        "{html}"
+    );
+}
+
+/// Un tipo scritto per Obsidian, uno ripiegabile e le colonne escono come si
+/// leggono nella nota, non con `[!info]` nel testo.
+#[test]
+fn callouts_of_any_kind_and_columns_publish_as_they_read() {
+    let html = page(
+        "---\npublish: true\n---\n> [!info] Il **peso**[^1]\n> corpo[^2]\n\n\
+         > [!note]- Chiuso\n> dentro\n\n\
+         > [!columns]\n> > [!column]\n> > uno\n>\n> > [!column]\n> > due\n\n\
+         > citazione\n\n[^1]: prima\n[^2]: seconda\n",
+    );
+    assert!(!html.contains("[!"), "{html}");
+    assert!(
+        html.contains(
+            "<blockquote class=\"callout\" data-callout=\"info\">\
+             <p class=\"callout-title\"><strong>Il <strong>peso</strong>"
+        ),
+        "{html}"
+    );
+    assert!(html.contains("<strong>Chiuso</strong>"), "{html}");
+    assert!(
+        html.contains(
+            "<div class=\"fub-columns\" data-columns=\"2\">\
+             <div class=\"fub-column\"><p>uno</p>\n</div>\
+             <div class=\"fub-column\"><p>due</p>\n</div></div>"
+        ),
+        "{html}"
+    );
+    assert!(
+        html.contains("<blockquote><p>citazione</p>\n</blockquote>"),
         "{html}"
     );
 }

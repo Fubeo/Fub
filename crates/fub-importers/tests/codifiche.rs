@@ -43,6 +43,21 @@ fn il_csv_semplice_di_excel_si_legge_e_avvisa() {
     );
 }
 
+/// Una Base legge qualsiasi nome di colonna: il riassunto non dice il contrario.
+#[test]
+fn il_riassunto_del_csv_dice_righe_e_separatore() {
+    let (report, _) = import("citta.csv", b"Nome;Citt\xE0\r\nLuca;Forl\xEC\r\n".to_vec()).unwrap();
+    let summary = report
+        .log
+        .iter()
+        .filter_map(|note| note.text.as_ref())
+        .find(|text| text.key.starts_with("transfer.csv.summary"))
+        .expect("il riassunto");
+    assert_eq!(summary.key, "transfer.csv.summary_sniffed_char");
+    let args: Vec<_> = summary.args.iter().map(|arg| arg.name.as_str()).collect();
+    assert_eq!(args, ["rows", "delimiter"]);
+}
+
 #[test]
 fn una_pagina_dice_la_sua_codifica() {
     let page = b"<html><head><meta charset=\"iso-8859-2\"></head><body><p>\xB1</p></body></html>";

@@ -22,8 +22,8 @@ pub(crate) const HTML_TWINS: &str = "transfer.archive.keep_html_twins";
 pub(crate) const PHRASES: &[notes::Phrase] = &[
     (
         REMINDERS,
-        "Promemoria e assegnatari non ricostruibili: dichiarati",
-        "reminders/assignees not reconstructible: declared",
+        "Promemoria e assegnatari non entrano: Fub non sa ricostruirli",
+        "reminders and assignees do not come in: Fub cannot rebuild them",
     ),
     (
         ATTACHMENTS,

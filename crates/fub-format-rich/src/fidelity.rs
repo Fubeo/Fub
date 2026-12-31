@@ -454,8 +454,11 @@ fn written_separators() -> Option<&'static (NoteSeparators, NoteSeparators)> {
 }
 
 /// Mezzo twip in punti: la più piccola differenza che il file sa scrivere è
-/// un twip (1/20 di punto), e l'EMU è più fine ancora.
-const MEASURE_TOLERANCE: f64 = 0.025;
+/// un twip (1/20 di punto), e l'EMU è più fine ancora. Il millesimo in più è
+/// l'arrotondamento delle misure, che sono `f32`: di una larghezza di mezzo
+/// twip (`w:w="4000.5"`, come le scrive Google Documenti) la differenza letta
+/// può superare il mezzo twip esatto di pochi milionesimi.
+const MEASURE_TOLERANCE: f64 = 0.025 + 0.001;
 
 /// Due valori uguali, salvo i numeri non interi entro [`MEASURE_TOLERANCE`].
 fn close(a: &serde_json::Value, b: &serde_json::Value) -> bool {

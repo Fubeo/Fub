@@ -979,7 +979,7 @@ mod tests {
             ("![a](b.png \"c %%segreto%%\")", "b.png"),
             ("[a][r]\n\n[r]: https://e.it \"b %%segreto%%\"", ">a"),
             ("a {>>b %%segreto%%<<} c", "a "),
-            ("> [!note%%segreto%%] T\n> c", "[!note] T"),
+            ("> [!note%%segreto%%] T\n> c", "data-callout=\"note\""),
         ] {
             let model = read(source);
             for target in [RenderTarget::Screen, RenderTarget::Print] {
