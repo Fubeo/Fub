@@ -207,6 +207,9 @@ Le patch di `patches/`, una per ragione:
   (la sua patch `0013`), tiene ciò che il file diceva della cornice di un
   oggetto; i comandi delle immagini tolgono ciò che non vale più. Va proposta
   all'upstream con quella.
+- `0026-colori-del-tema`: `ThemeColor`, come nel modello di craft-libs (la sua
+  patch `0014`): un colore tiene il colore del tema da cui viene, e i comandi
+  che ne scelgono un altro lo tolgono. Va proposta all'upstream con quella.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili
