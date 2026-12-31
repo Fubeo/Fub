@@ -19,7 +19,7 @@
 //!   titolo, se il comando lo ha solo spostato.
 
 use super::*;
-use crate::espansa::Riscritti;
+use crate::espansa::{Pezzo, Riscritti};
 use crate::ricetta::Costrutto;
 use vectorcraft_doc::ForeignAttribute;
 
@@ -178,7 +178,7 @@ impl Lavoro<'_> {
                     id: Some(id),
                 });
             }
-            if pezzo.id.is_some() || !pezzo.titoli.is_empty() || pezzo.forma.is_some() {
+            if pezzo != Pezzo::default() {
                 fuori.insert(nuovo, pezzo);
             }
         }

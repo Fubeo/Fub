@@ -59,6 +59,7 @@ mod ricette_riapertura;
 mod riquadro_trasforma;
 mod ritagli;
 mod ritagli_forma;
+mod ritagli_interi;
 mod ritagli_riscritti;
 mod sagomatore;
 mod scrittura_fedele;

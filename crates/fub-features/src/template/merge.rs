@@ -25,9 +25,12 @@ pub(super) fn merge(
     mode: InvokeMode,
     host: &mut dyn HostApi,
 ) -> Result<CommandOutcome, PluginError> {
-    let sources = args
+    let mut sources = args
         .documents(FROM)
         .expect("l'host ha convalidato un parametro obbligatorio");
+    // La stessa nota nominata due volte entra una volta sola.
+    let mut seen = std::collections::BTreeSet::new();
+    sources.retain(|source| seen.insert(source.clone()));
     if sources.is_empty() {
         return Err(PluginError::BadArgs(Text::key(E_NO_SOURCES)));
     }
@@ -71,10 +74,9 @@ pub(super) fn merge(
         }
         check_relative_assets(host, source, &into, None)?;
         // Una sorgente che altri citano si può cestinare solo se i loro link
-        // passano alla destinazione: lo dice qui il piano dell'host, così la
-        // simulazione li mostra (anche quelli delle proprietà, che non sono
-        // backlink del testo), e un host che non lo sa fare rifiuta prima di
-        // toccare niente.
+        // passano alla destinazione, quelli del testo e quelli delle
+        // proprietà. Si sa già qui: la simulazione li mostra, e uno che non
+        // può passare ferma l'unione prima di toccare niente.
         if trash_sources {
             relinks.extend(retarget(host, source, &into)?);
         }

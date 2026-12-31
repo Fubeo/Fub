@@ -4,8 +4,7 @@
 //! e il provider li ha misurati. Un link scritto in una proprietà
 //! (`progetto: "[[Progetto Gestione Scorte]]"`) non è un arco: lo legge questa
 //! feature delle proprietà, come fa per «Collegata da». Lo riscrivono quindi
-//! i comandi che spostano note, accanto alla rinomina che chiamano
-//! (`note.rename`, `folder.rename`) raccolgono **prima** i link che arrivano
+//! i comandi che spostano note (`note.rename`, `folder.rename`): raccolgono **prima** i link che arrivano
 //! alla nota, quando il nome vecchio porta ancora da lei, e li riscrivono
 //! **dopo**, col nome nuovo.
 //!

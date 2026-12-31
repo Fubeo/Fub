@@ -49,6 +49,14 @@ rilasciano anche le maschere scritte da Inkscape, col loro `clipPath` in
 su un gruppo, come lo scrive Illustrator, si vede e si tiene, ma Rilascia
 non lo toglie ancora e lo dice.
 
+**Cambiare la maschera non tocca il contenuto.** Quando cambiano la forma che
+ritaglia, l'opacità o gli effetti del gruppo, i pezzi restano nello stesso
+ordine, anche quelli nascosti, e tengono nomi, classi e commenti scritti da un
+altro programma; connettori, poligoni e stelle restano tali. Se nel gruppo c'è
+un pezzo senza riempimento né contorno, o un gruppo vuoto, la modifica non si
+fa, perché andrebbero persi. Un testo dentro il gruppo resta un testo per Fub,
+ma un altro programma ne vede i contorni delle lettere.
+
 **Anche un livello ritaglia.** «Crea maschera di ritaglio», nel [menu dei
 livelli](drawing-layers.md#nel-completo-la-scheda-livelli), usa l'oggetto più
 alto del livello corrente o del gruppo scelto, che deve essere un tracciato o
