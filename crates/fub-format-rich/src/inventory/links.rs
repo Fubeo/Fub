@@ -184,13 +184,12 @@ pub(crate) fn as_links(xml: &[u8]) -> Option<Links> {
                     let depth = level - paragraph.level;
                     let in_run = paragraph.run.is_some() && depth >= 2;
                     match name.as_str() {
+                        "r" if depth == 1 && empty => {}
                         "r" if depth == 1 => {
-                            if !empty {
-                                paragraph.run = Some(Run {
-                                    start,
-                                    ..Run::default()
-                                });
-                            }
+                            paragraph.run = Some(Run {
+                                start,
+                                ..Run::default()
+                            });
                         }
                         "proofErr" | "lastRenderedPageBreak" => {}
                         // Le proprietà di una corsa: quelle di un segno non si
