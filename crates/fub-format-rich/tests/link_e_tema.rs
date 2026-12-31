@@ -1,12 +1,11 @@
-//! Le proprietà che WordCraft 0.21 legge in più (i posti del tema nei
-//! caratteri, il suggerimento e la cronologia di un link) non arrivano al
-//! modello dei documenti di Fub: un paragrafo che le ha resta chiuso, cioè si
-//! mostra ma non si cambia, e il salvataggio lo riscrive com'era nel file. Il
-//! testo intorno si cambia come sempre.
+//! I posti del tema nei caratteri, il suggerimento e la cronologia di un link:
+//! un paragrafo che li ha si cambia come gli altri, e il salvataggio li tiene.
+//! Se ne vanno solo con ciò a cui appartengono: i posti del tema quando si
+//! sceglie un altro carattere, il suggerimento quando si toglie il link.
 
 use std::io::Write;
 
-use fub_format_rich::{open, save, Codec, RichError, Saved};
+use fub_format_rich::{open, save, Codec, Saved};
 use serde_json::Value;
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -70,45 +69,79 @@ fn document_xml(bytes: &[u8]) -> String {
     xml
 }
 
-#[test]
-fn un_paragrafo_col_tema_o_col_suggerimento_resta_chiuso() {
-    let start = docx();
-    let opened = open(Codec::Docx, &start).unwrap();
-    assert_eq!(opened.readonly, None);
-    let p: Value = serde_json::from_str(&opened.projection).unwrap();
-    assert_eq!(locked(&p), [true, true, false], "{}", opened.projection);
-}
-
-#[test]
-fn cambiare_un_paragrafo_chiuso_non_scrive_niente() {
-    let start = docx();
-    let opened = open(Codec::Docx, &start).unwrap();
-    for (at, text) in [(0, "Testo a tema"), (1, "il link")] {
-        let mut p: Value = serde_json::from_str(&opened.projection).unwrap();
-        let run = texts(&mut p).into_iter().find(|t| t["x"] == text).unwrap();
-        run["x"] = Value::from("cambiato");
-        match save(Codec::Docx, &start, &p.to_string()) {
-            Err(RichError::Locked(Some(found))) => assert_eq!(found, at),
-            other => panic!("il blocco {at} doveva restare chiuso: {other:?}"),
-        }
-    }
-}
-
-#[test]
-fn il_resto_si_salva_e_i_paragrafi_chiusi_restano_come_nel_file() {
+/// La proiezione di partenza e quella salvata dopo `change` sul tratto `text`.
+fn after(text: &str, change: impl FnOnce(&mut Value)) -> String {
     let start = docx();
     let opened = open(Codec::Docx, &start).unwrap();
     let mut p: Value = serde_json::from_str(&opened.projection).unwrap();
     let run = texts(&mut p)
         .into_iter()
-        .find(|t| t["x"] == "senza cronologia")
-        .unwrap();
-    run.as_object_mut().unwrap().remove("href");
+        .find(|t| t["x"] == text)
+        .unwrap_or_else(|| panic!("manca il tratto {text}"));
+    change(run);
     let out = saved(&start, &p);
-    let xml = document_xml(&out);
+    assert_eq!(open(Codec::Docx, &out).unwrap().readonly, None);
+    document_xml(&out)
+}
+
+#[test]
+fn nessun_paragrafo_resta_chiuso() {
+    let opened = open(Codec::Docx, &docx()).unwrap();
+    assert_eq!(opened.readonly, None);
+    let p: Value = serde_json::from_str(&opened.projection).unwrap();
+    assert_eq!(locked(&p), [false; 3], "{}", opened.projection);
+}
+
+#[test]
+fn scrivere_nel_testo_a_tema_ne_tiene_i_posti() {
+    let xml = after("Testo a tema", |run| run["x"] = "Testo cambiato".into());
+    assert!(xml.contains("Testo cambiato"), "{xml}");
     assert!(xml.contains(r#"w:asciiTheme="minorHAnsi""#), "{xml}");
+    assert!(xml.contains(r#"w:hAnsiTheme="minorHAnsi""#), "{xml}");
     assert!(xml.contains(r#"w:tooltip="Vai al sito""#), "{xml}");
+}
+
+#[test]
+fn un_altro_carattere_toglie_i_posti_del_tema() {
+    let xml = after("Testo a tema", |run| {
+        run["f"] = serde_json::json!({"font": "Georgia"})
+    });
+    assert!(xml.contains(r#"w:ascii="Georgia""#), "{xml}");
+    assert!(!xml.contains("asciiTheme"), "{xml}");
+    assert!(!xml.contains("hAnsiTheme"), "{xml}");
+}
+
+#[test]
+fn scrivere_nel_link_ne_tiene_il_suggerimento() {
+    let xml = after("il link", |run| run["x"] = "il sito".into());
+    assert!(xml.contains("il sito"), "{xml}");
+    assert_eq!(
+        xml.matches(r#"w:tooltip="Vai al sito""#).count(),
+        1,
+        "{xml}"
+    );
+    // Nel file la cronologia non c'era: non nasce salvando.
+    assert!(!xml.contains("w:history"), "{xml}");
+}
+
+#[test]
+fn un_altro_indirizzo_tiene_il_suggerimento_come_in_word() {
+    let xml = after("il link", |run| {
+        run["href"] = "https://altro.invalid/".into()
+    });
+    assert_eq!(
+        xml.matches(r#"w:tooltip="Vai al sito""#).count(),
+        1,
+        "{xml}"
+    );
+}
+
+#[test]
+fn togliere_il_link_toglie_il_suggerimento() {
+    let xml = after("il link", |run| {
+        run.as_object_mut().unwrap().remove("href");
+    });
+    assert!(xml.contains("il link"), "{xml}");
+    assert!(!xml.contains("w:tooltip"), "{xml}");
     assert_eq!(xml.matches("<w:hyperlink").count(), 1, "{xml}");
-    let again = open(Codec::Docx, &out).unwrap().projection;
-    assert!(again.contains("senza cronologia"), "{again}");
 }

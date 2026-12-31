@@ -70,7 +70,7 @@ pub(super) fn with_marks(
     // Un link nuovo o cambiato prende lo stile «Hyperlink», come in Word, dopo
     // l'enfasi: il suo aspetto è quello che il link aggiunge.
     if let Some(href) = href.filter(|href| props.link.as_deref() != Some(href)) {
-        props.link = Some(href.to_string());
+        props.set_link(Some(href.to_string()));
         if props.style.is_none() {
             props.style = builtin_style(styles, "Hyperlink");
         }
@@ -80,7 +80,7 @@ pub(super) fn with_marks(
 
 /// Toglie il link da un tratto, e con lui lo stile «Hyperlink».
 fn unlink(props: &mut CharProps) {
-    props.link = None;
+    props.set_link(None);
     if props.style.as_deref() == Some("Hyperlink") {
         props.style = None;
     }
@@ -102,9 +102,11 @@ pub(super) fn with_look(
 
     let font = look.font.clone().unwrap_or_else(|| plain.font.clone());
     if shown(&props).font != font {
-        props.font = None;
+        // Con il carattere se ne vanno i suoi posti nel tema: Word li legge
+        // prima del nome, e nasconderebbero quello appena scelto.
+        props.set_font(None);
         if shown(&props).font != font {
-            props.font = Some(font);
+            props.set_font(Some(font));
         }
     }
     let size = look.size.unwrap_or(plain.size);

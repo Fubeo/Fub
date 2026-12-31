@@ -1,5 +1,5 @@
 {
-  "opaque_schema": 6,
+  "opaque_schema": 7,
   "surface": {
     "fub-format-rich/odt/keys.rs::AtomKey": [
       "struct AtomKey",
@@ -999,7 +999,12 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] link : Option < String >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] ins : Option < u32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] del : Option < u32 >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < CharProps > > >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < CharProps > > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] font_ascii_theme : Option < ThemeFont >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] font_hansi_theme : Option < ThemeFont >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] font_cs_theme : Option < ThemeFont >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] link_tooltip : Option < Arc < str > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] link_history : Option < LinkHistory >"
     ],
     "wordcraft-doc/props/char_props.rs::CharProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == CharProps :: default () }"
@@ -1054,6 +1059,11 @@
       "contextual : bool",
       "historical : bool",
       "discretional : bool"
+    ],
+    "wordcraft-doc/props/char_props.rs::LinkHistory": [
+      "# [serde (rename_all = \"camelCase\")] enum LinkHistory",
+      "Off",
+      "Omitted"
     ],
     "wordcraft-doc/props/char_props.rs::NumChange": [
       "# [serde (default , rename_all = \"camelCase\")] struct NumChange",

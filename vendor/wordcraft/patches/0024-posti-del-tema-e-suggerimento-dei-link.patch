@@ -1,0 +1,636 @@
+Fub: un paragrafo coi caratteri del tema, o con un link che ha un suggerimento o non dice la
+cronologia, si apriva chiuso, perché riscriverlo li avrebbe persi. Il modello comune di craft-libs
+li tiene già; qui le proprietà del carattere hanno gli stessi campi, con le stesse regole, e i
+comandi che cambiano carattere o link passano da `set_font`, `set_font_cs` e `set_link`, così un
+posto del tema non copre il carattere appena scelto.
+diff --git a/crates/doc/src/edit.rs b/crates/doc/src/edit.rs
+--- a/crates/doc/src/edit.rs
++++ b/crates/doc/src/edit.rs
+@@ -1185,7 +1185,8 @@ impl Document {
+             if to == para.len() && (from == 0 || p != a.path) {
+                 let style = para.mark.style.clone();
+                 f(&mut para.mark);
+-                if para.mark.link.take().is_some() {
++                if para.mark.link.is_some() {
++                    para.mark.set_link(None);
+                     para.mark.style = style.filter(|s| s != "Hyperlink");
+                 }
+             }
+diff --git a/crates/doc/src/props.rs b/crates/doc/src/props.rs
+--- a/crates/doc/src/props.rs
++++ b/crates/doc/src/props.rs
+@@ -23,8 +23,8 @@ mod para_props;
+ mod table_props;
+ 
+ pub use char_props::{
+-    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, NumChange, PropChange, ThemeFont, Underline,
+-    VertAlign,
++    CharProps, CombineBrackets, DEFAULT_FONT_SIZE, EastAsianLayout, EmphasisMark, Highlight, Ligatures, LinkHistory, NumChange, PropChange,
++    ThemeFont, Underline, VertAlign,
+ };
+ pub use color::{Rgb, TextColor};
+ pub use para_props::{
+@@ -40,6 +40,78 @@ pub use table_props::{
+ mod tests {
+     use super::*;
+ 
++    /// A run's theme slot equal to its base's stays while the run's named font differs: overlaid
++    /// alone, that font would clear the base's slot, so the round trip would lose the slot.
++    #[test]
++    fn minus_keeps_a_theme_slot_whose_font_stays() {
++        let s = |v: &str| Some(v.to_string());
++        let base = CharProps {
++            font: s("Aptos"),
++            font_ascii_theme: Some(ThemeFont::MinorHAnsi),
++            font_hansi_theme: Some(ThemeFont::MinorHAnsi),
++            font_ea: s("SimSun"),
++            font_ea_theme: Some(ThemeFont::MinorEastAsia),
++            font_cs: s("Arial"),
++            font_cs_theme: Some(ThemeFont::MinorBidi),
++            ..Default::default()
++        };
++        let run = CharProps { font: s("Georgia"), font_ea: s("MS Mincho"), font_cs: s("Times New Roman"), ..base.clone() };
++        let patch = run.clone().minus(&base);
++        assert_eq!((patch.font_ea_theme, patch.font_cs_theme), (Some(ThemeFont::MinorEastAsia), Some(ThemeFont::MinorBidi)));
++        assert_eq!(patch.font_ascii_theme, Some(ThemeFont::MinorHAnsi));
++        let mut back = base.clone();
++        back.overlay(&patch);
++        assert_eq!(back, run, "base plus the patch is the run again");
++        // A font equal to the base's goes, and its slot with it.
++        let same = base.clone().minus(&base);
++        assert_eq!((same.font_ea_theme, same.font_cs_theme, same.font_ascii_theme), (None, None, None));
++    }
++
++    /// A run that names its base's font but none of its slots (a font chosen in place of the
++    /// theme's) keeps that font in the patch, so overlaying it clears the slots again.
++    #[test]
++    fn minus_keeps_a_same_font_that_clears_its_slots() {
++        let s = |v: &str| Some(v.to_string());
++        let base = CharProps {
++            font: s("Aptos"),
++            font_ascii_theme: Some(ThemeFont::MinorHAnsi),
++            font_hansi_theme: Some(ThemeFont::MinorHAnsi),
++            font_ea: s("SimSun"),
++            font_ea_theme: Some(ThemeFont::MinorEastAsia),
++            font_cs: s("Arial"),
++            font_cs_theme: Some(ThemeFont::MinorBidi),
++            ..Default::default()
++        };
++        let run = CharProps { font_ascii_theme: None, font_hansi_theme: None, font_ea_theme: None, font_cs_theme: None, ..base.clone() };
++        let mut back = base.clone();
++        back.overlay(&run.clone().minus(&base));
++        assert_eq!(back, run);
++    }
++
++    /// A named font with only one of its Latin slots replaces the other slot too: the base's
++    /// would name another font.
++    #[test]
++    fn a_font_with_one_latin_slot_replaces_both() {
++        let mut base = CharProps {
++            font: Some("Verdana".into()),
++            font_ascii_theme: Some(ThemeFont::MinorHAnsi),
++            font_hansi_theme: Some(ThemeFont::MinorHAnsi),
++            ..Default::default()
++        };
++        base.overlay(&CharProps { font: Some("Georgia".into()), font_ascii_theme: Some(ThemeFont::MajorAscii), ..Default::default() });
++        assert_eq!((base.font_ascii_theme, base.font_hansi_theme), (Some(ThemeFont::MajorAscii), None));
++    }
++
++    /// Another target keeps the ScreenTip and history, as in Word; no target takes them away.
++    #[test]
++    fn a_link_removed_takes_its_tooltip_away() {
++        let mut c = CharProps { link: Some("a".into()), link_tooltip: Some("Go".into()), link_history: Some(LinkHistory::Off), ..Default::default() };
++        c.set_link(Some("b".into()));
++        assert_eq!((c.link.as_deref(), c.link_tooltip.as_deref(), c.link_history), (Some("b"), Some("Go"), Some(LinkHistory::Off)));
++        c.set_link(None);
++        assert_eq!(c, CharProps::default());
++    }
++
+     #[test]
+     fn rgb_hex() {
+         assert_eq!(Rgb(255, 0, 16).hex(), "FF0010");
+diff --git a/crates/doc/src/props/char_props.rs b/crates/doc/src/props/char_props.rs
+--- a/crates/doc/src/props/char_props.rs
++++ b/crates/doc/src/props/char_props.rs
+@@ -1,3 +1,5 @@
++use std::sync::Arc;
++
+ use super::color::{Rgb, TextColor};
+ use super::para_props::Border;
+ use super::{Deserialize, Serialize};
+@@ -101,6 +103,18 @@ impl Ligatures {
+     }
+ }
+ 
++/// A hyperlink's `w:history` when a .docx file didn't have it on. Only the .docx reader sets one.
++/// A link with none, whether made in the app, read from another format or read with history on,
++/// is written with history on, so it reads back the same.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub enum LinkHistory {
++    /// `w:history` was off.
++    Off,
++    /// The hyperlink had no `w:history`, so none is written back.
++    Omitted,
++}
++
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+ #[serde(rename_all = "camelCase")]
+ pub enum VertAlign {
+@@ -363,6 +377,26 @@ pub struct CharProps {
+     /// Tracked formatting change (`w:rPrChange`): the formatting before it.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub fmt_change: Option<Box<PropChange<CharProps>>>,
++    // The five below stay last: a `CharProps` can also be given as an array, by position.
++    /// The theme font slots `font` came from (`w:rFonts/@w:asciiTheme`, `@w:hAnsiTheme`:
++    /// `minorHAnsi`, `majorAscii`…), kept so saving writes them back and the text keeps following
++    /// the theme's fonts in Word. Layout reads `font` only. Saving writes a slot only while it
++    /// still names `font` in the document's theme, so a font chosen later is never hidden by it.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub font_ascii_theme: Option<ThemeFont>,
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub font_hansi_theme: Option<ThemeFont>,
++    /// The theme font slot of the complex-script font (`w:rFonts/@w:cstheme`: `minorBidi`…), kept
++    /// so saving writes it back, like `font_ea_theme`.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub font_cs_theme: Option<ThemeFont>,
++    /// Optional ScreenTip for the hyperlink. Runs from one link can share its text.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub link_tooltip: Option<Arc<str>>,
++    /// The hyperlink's `w:history` when a .docx file had it off or left it out. `None` writes it
++    /// on, as Word does for a new link.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub link_history: Option<LinkHistory>,
+ }
+ 
+ /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
+@@ -539,6 +573,30 @@ pub struct NumChange {
+ }
+ 
+ impl CharProps {
++    /// Set the hyperlink's target, or remove the hyperlink. As in Word, a link that gets another
++    /// target keeps its ScreenTip and history; a removed one takes them away.
++    pub fn set_link(&mut self, link: Option<String>) {
++        if link.is_none() {
++            self.link_tooltip = None;
++            self.link_history = None;
++        }
++        self.link = link;
++    }
++
++    /// Set the font to a named one, or to the inherited one. The theme slots go: Word reads them
++    /// over the named font, so they would hide the font just chosen.
++    pub fn set_font(&mut self, font: Option<String>) {
++        self.font = font;
++        self.font_ascii_theme = None;
++        self.font_hansi_theme = None;
++    }
++
++    /// [`Self::set_font`] for complex-script text.
++    pub fn set_font_cs(&mut self, font: Option<String>) {
++        self.font_cs = font;
++        self.font_cs_theme = None;
++    }
++
+     /// The same formatting outside a hyperlink: no link target, and no "Hyperlink" character
+     /// style that came with it. What a paragraph mark or text typed next to a link gets.
+     pub fn unlinked(&self) -> CharProps {
+@@ -546,19 +604,38 @@ impl CharProps {
+         if c.link.take().is_some() && c.style.as_deref() == Some("Hyperlink") {
+             c.style = None;
+         }
++        c.link_tooltip = None;
++        c.link_history = None;
+         c
+     }
+ 
+     /// The fields of `self` that differ from `base` (equal ones unset): what `self` adds when
+     /// overlaid on `base`.
+     pub fn minus(mut self, base: &CharProps) -> CharProps {
++        let font = self.font.clone();
+         self.minus_text_style(base);
++        self.minus_latin_theme(base, font);
+         self.minus_run_visibility(base);
+         self.minus_script_style(base);
+         self.minus_document_marks(base);
+         self
+     }
+ 
++    fn minus_latin_theme(&mut self, base: &CharProps, font: Option<String>) {
++        // A slot stays with a font that stays: overlaid alone, the font would clear the base's
++        // slots (`overlay_latin_theme`), so dropping a slot equal to the base's would lose it.
++        let keep = (self.font_ascii_theme, self.font_hansi_theme);
++        drop_same_fields!(self, base; font_ascii_theme, font_hansi_theme);
++        // And a font equal to the base's stays when its slots differ (a chosen font clears
++        // them): without it the patch's `None` slots would inherit the base's again.
++        if self.font.is_none() && font.is_some() && keep != (base.font_ascii_theme, base.font_hansi_theme) {
++            self.font = font;
++        }
++        if self.font.is_some() {
++            (self.font_ascii_theme, self.font_hansi_theme) = keep;
++        }
++    }
++
+     fn minus_text_style(&mut self, base: &CharProps) {
+         drop_same_fields!(self, base; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
+             shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+@@ -569,20 +646,32 @@ impl CharProps {
+     }
+ 
+     fn minus_script_style(&mut self, base: &CharProps) {
+-        // A theme slot stays while its named font does; a same font stays when its slot differs.
+-        let keep = self.font_ea_theme;
+-        let ea = self.font_ea.clone();
+-        drop_same_fields!(self, base; cs, font_cs, font_ea, font_ea_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+-        if self.font_ea.is_none() && keep != base.font_ea_theme {
++        // As for the Latin slots: a slot stays while its named font does.
++        let keep = (self.font_ea_theme, self.font_cs_theme);
++        let (ea, cs) = (self.font_ea.clone(), self.font_cs.clone());
++        drop_same_fields!(self, base; cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
++        // A font equal to the base's stays when its slot differs, as for the Latin slots.
++        if self.font_ea.is_none() && keep.0 != base.font_ea_theme {
+             self.font_ea = ea;
+         }
++        if self.font_cs.is_none() && keep.1 != base.font_cs_theme {
++            self.font_cs = cs;
++        }
+         if self.font_ea.is_some() {
+-            self.font_ea_theme = keep;
++            self.font_ea_theme = keep.0;
++        }
++        if self.font_cs.is_some() {
++            self.font_cs_theme = keep.1;
+         }
+     }
+ 
+     fn minus_document_marks(&mut self, base: &CharProps) {
+-        drop_same_fields!(self, base; link, ins, del, ligatures);
++        if self.link == base.link && self.link_tooltip == base.link_tooltip && self.link_history == base.link_history {
++            self.link = None;
++            self.link_tooltip = None;
++            self.link_history = None;
++        }
++        drop_same_fields!(self, base; ins, del, ligatures);
+     }
+ 
+     /// Apply every `Some` field of `patch` on top of `self`.
+@@ -591,6 +680,7 @@ impl CharProps {
+     /// format both scripts must set both values explicitly.
+     pub fn overlay(&mut self, patch: &CharProps) {
+         self.overlay_text_style(patch);
++        self.overlay_latin_theme(patch);
+         self.overlay_run_visibility(patch);
+         self.overlay_script_style(patch);
+         self.overlay_document_marks(patch);
+@@ -599,6 +689,16 @@ impl CharProps {
+         }
+     }
+ 
++    fn overlay_latin_theme(&mut self, patch: &CharProps) {
++        // A font set replaces both slots with its own, `None` included (as for `font_ea_theme`):
++        // a slot left from the base would name another font, and Word reads it over `font`.
++        if patch.font.is_some() {
++            (self.font_ascii_theme, self.font_hansi_theme) = (patch.font_ascii_theme, patch.font_hansi_theme);
++        } else {
++            overlay_fields!(self, patch; font_ascii_theme, font_hansi_theme);
++        }
++    }
++
+     fn overlay_text_style(&mut self, patch: &CharProps) {
+         overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
+             shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
+@@ -609,16 +709,24 @@ impl CharProps {
+     }
+ 
+     fn overlay_script_style(&mut self, patch: &CharProps) {
+-        // A named East Asian font without a theme slot replaces the slot too: Word gives the slot
+-        // precedence over the named font, so keeping it would hide the font just chosen.
++        // A font set without a theme slot replaces the slot too: in Word the slot wins over the
++        // named font, so keeping it would hide the font just chosen.
+         if patch.font_ea.is_some() && patch.font_ea_theme.is_none() {
+             self.font_ea_theme = None;
+         }
+-        overlay_fields!(self, patch; cs, font_cs, font_ea, font_ea_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
++        if patch.font_cs.is_some() && patch.font_cs_theme.is_none() {
++            self.font_cs_theme = None;
++        }
++        overlay_fields!(self, patch; cs, font_cs, font_ea, font_ea_theme, font_cs_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+     }
+ 
+     fn overlay_document_marks(&mut self, patch: &CharProps) {
+-        overlay_fields!(self, patch; link, ins, del, fmt_change, ligatures);
++        if let Some(link) = &patch.link {
++            self.link = Some(link.clone());
++            self.link_tooltip = patch.link_tooltip.clone();
++            self.link_history = patch.link_history;
++        }
++        overlay_fields!(self, patch; ins, del, fmt_change, ligatures);
+     }
+     pub fn overlaid(mut self, patch: &CharProps) -> CharProps {
+         self.overlay(patch);
+@@ -643,6 +751,8 @@ impl CharProps {
+     pub fn cleared(&self) -> CharProps {
+         CharProps {
+             link: self.link.clone(),
++            link_tooltip: self.link_tooltip.clone(),
++            link_history: self.link_history,
+             ins: self.ins,
+             del: self.del,
+             fmt_change: self.fmt_change.clone(),
+@@ -653,6 +763,6 @@ impl CharProps {
+     }
+     /// Just the formatting: without the link, revision marks and tracked formatting change.
+     pub fn formatting(&self) -> CharProps {
+-        CharProps { link: None, ins: None, del: None, fmt_change: None, ..self.clone() }
++        CharProps { link: None, link_tooltip: None, link_history: None, ins: None, del: None, fmt_change: None, ..self.clone() }
+     }
+ }
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -133,6 +133,10 @@ fn every_char_prop_round_trips() {
+         font_cs: Some("B Nazanin".into()),
+         font_ea: Some("宋体".into()),
+         font_ea_theme: Some(wordcraft_doc::props::ThemeFont::MinorEastAsia),
++        // The Latin slots are written while they name `font` in the document's theme (below).
++        font_ascii_theme: Some(wordcraft_doc::props::ThemeFont::MinorHAnsi),
++        font_hansi_theme: Some(wordcraft_doc::props::ThemeFont::MinorAscii),
++        font_cs_theme: Some(wordcraft_doc::props::ThemeFont::MinorBidi),
+         size_cs: Some(13.0),
+         bold_cs: Some(false),
+         italic_cs: Some(true),
+@@ -146,13 +150,17 @@ fn every_char_prop_round_trips() {
+             vert_compress: Some(true),
+         }),
+         link: None,
++        // Only with a link: `link_tooltip_and_history_round_trip`.
++        link_tooltip: None,
++        link_history: None,
+         ins: None,
+         del: None,
+         fmt_change: None,
+     };
+     let auto =
+         CharProps { color: Some(TextColor::Auto), highlight: Some(Highlight::None), vert_align: Some(VertAlign::Subscript), ..Default::default() };
+-    let d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
++    let mut d = doc_with(vec![para_runs(&[("plain ", CharProps::default()), ("everything", all.clone()), (" auto", auto.clone())])]);
++    d.settings.minor_font = "Georgia".into();
+     let r = rt(&d);
+     let p = paras(&r)[0];
+     assert_eq!(p.text, "plain everything auto");
+@@ -162,6 +170,22 @@ fn every_char_prop_round_trips() {
+     assert_eq!(p.runs[0].props, CharProps::default());
+ }
+ 
++#[test]
++fn link_tooltip_and_history_round_trip() {
++    use wordcraft_doc::props::LinkHistory;
++    let link = |tooltip: Option<&str>, link_history| CharProps {
++        link: Some("https://example.invalid/".into()),
++        link_tooltip: tooltip.map(Into::into),
++        link_history,
++        ..Default::default()
++    };
++    let props = [link(Some("Go"), None), link(None, Some(LinkHistory::Off)), link(Some("On"), Some(LinkHistory::Omitted))];
++    let d = doc_with(props.iter().map(|p| para_runs(&[("here", p.clone())])).collect());
++    let r = rt(&d);
++    let read: Vec<_> = paras(&r).iter().map(|p| p.runs[0].props.clone()).collect();
++    assert_eq!(read, props);
++}
++
+ #[test]
+ fn every_para_prop_round_trips() {
+     let b = Border { style: BorderStyle::Double, width: 0.75, color: Some(Rgb(9, 8, 7)), space: 4.0 };
+diff --git a/crates/engine/src/cmd/controls.rs b/crates/engine/src/cmd/controls.rs
+--- a/crates/engine/src/cmd/controls.rs
++++ b/crates/engine/src/cmd/controls.rs
+@@ -189,7 +189,7 @@ fn ensure_placeholder_style(s: &mut Session) {
+ /// Formatting for placeholder text based on `base`.
+ fn placeholder_props(s: &mut Session, base: &CharProps) -> CharProps {
+     ensure_placeholder_style(s);
+-    CharProps { style: Some(placeholder_style_id(&s.doc)), link: None, ..base.clone() }
++    CharProps { style: Some(placeholder_style_id(&s.doc)), ..base.unlinked() }
+ }
+ 
+ /// `base` without the placeholder style (for real content), whatever its localized id.
+@@ -678,7 +678,7 @@ fn toggle_check_box(s: &mut Session, v: &Value) -> CmdResult {
+     let (ch, font) = if now { (*checked_char, checked_font) } else { (*unchecked_char, unchecked_font) };
+     let mut props = replacement_props(s, &r);
+     if !font.is_empty() {
+-        props.font = Some(font.clone());
++        props.set_font(Some(font.clone()));
+     }
+     set_content(s, &r, &ch.to_string(), &props)?;
+     if let Some(c) = s.doc.control_mut(&r.start) {
+diff --git a/crates/engine/src/cmd/defaults.rs b/crates/engine/src/cmd/defaults.rs
+--- a/crates/engine/src/cmd/defaults.rs
++++ b/crates/engine/src/cmd/defaults.rs
+@@ -220,7 +220,7 @@ impl Session {
+ fn char_patch(v: &Value) -> Result<CharProps, CmdError> {
+     let mut c: CharProps = serde_json::from_value(v.get("props").cloned().unwrap_or(Value::Null)).map_err(|e| CmdError::Params(e.to_string()))?;
+     c.style = None;
+-    c.link = None;
++    c.set_link(None);
+     c.ins = None;
+     c.del = None;
+     c.fmt_change = None;
+diff --git a/crates/engine/src/cmd/fmt_revisions.rs b/crates/engine/src/cmd/fmt_revisions.rs
+--- a/crates/engine/src/cmd/fmt_revisions.rs
++++ b/crates/engine/src/cmd/fmt_revisions.rs
+@@ -402,7 +402,14 @@ fn words(s: &str) -> String {
+ pub fn resolve_char(c: &mut CharProps, accept: bool) {
+     let Some(ch) = c.fmt_change.take() else { return };
+     if !accept {
+-        *c = CharProps { link: c.link.take(), ins: c.ins, del: c.del, ..ch.old.formatting() };
++        *c = CharProps {
++            link: c.link.take(),
++            link_tooltip: c.link_tooltip.take(),
++            link_history: c.link_history,
++            ins: c.ins,
++            del: c.del,
++            ..ch.old.formatting()
++        };
+     }
+ }
+ 
+diff --git a/crates/engine/src/cmd/format.rs b/crates/engine/src/cmd/format.rs
+--- a/crates/engine/src/cmd/format.rs
++++ b/crates/engine/src/cmd/format.rs
+@@ -427,8 +427,8 @@ fn font(s: &mut Session, v: &Value) -> CmdResult {
+     });
+     apply(s, &|c| {
+         if let Some(n) = &name {
+-            c.font = Some(n.clone());
+-            c.font_cs = Some(n.clone());
++            c.set_font(Some(n.clone()));
++            c.set_font_cs(Some(n.clone()));
+         }
+         if let Some(n) = &ea {
+             c.font_ea = Some(n.clone());
+@@ -523,7 +523,8 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
+             if to == p.len() && (from == 0 || path != a.path) {
+                 let style = p.mark.style.clone();
+                 format(&mut p.mark);
+-                if p.mark.link.take().is_some() {
++                if p.mark.link.is_some() {
++                    p.mark.set_link(None);
+                     p.mark.style = style.filter(|s| s != "Hyperlink");
+                 }
+             }
+diff --git a/crates/engine/src/cmd/insert.rs b/crates/engine/src/cmd/insert.rs
+--- a/crates/engine/src/cmd/insert.rs
++++ b/crates/engine/src/cmd/insert.rs
+@@ -60,7 +60,7 @@ pub fn specs() -> Vec<CommandSpec> {
+         ),
+         CommandSpec::new("link.targets", "Link", "Insert › Links", link_targets).pure(),
+         CommandSpec::new("insert.removeLink", "Remove Hyperlink", "Insert › Links", |s, _| super::format::apply(s, &|c| {
+-            c.link = None;
++            c.set_link(None);
+             if c.style.as_deref() == Some("Hyperlink") {
+                 c.style = None;
+             }
+diff --git a/crates/engine/src/cmd/insert/items.rs b/crates/engine/src/cmd/insert/items.rs
+--- a/crates/engine/src/cmd/insert/items.rs
++++ b/crates/engine/src/cmd/insert/items.rs
+@@ -491,7 +491,7 @@ pub(super) fn symbol(s: &mut Session, v: &Value) -> CmdResult {
+         if u32::from(ch) <= 0xFFFF && (font_is_symbol || private_use) {
+             props.sym_font = Some(font.to_string());
+         } else {
+-            props.font = Some(font.to_string());
++            props.set_font(Some(font.to_string()));
+         }
+         s.pending = Some(props);
+         r = type_text(s, ch.encode_utf8(&mut buf));
+diff --git a/crates/engine/src/cmd/insert/links.rs b/crates/engine/src/cmd/insert/links.rs
+--- a/crates/engine/src/cmd/insert/links.rs
++++ b/crates/engine/src/cmd/insert/links.rs
+@@ -57,7 +57,7 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
+     if s.sel.is_collapsed() {
+         let text = p::str(v, "text").unwrap_or(&label).to_string();
+         let mut props = s.typing_props();
+-        props.link = Some(url.clone());
++        props.set_link(Some(url.clone()));
+         props.style = style;
+         let at = s.sel.focus.clone();
+         let end = s.doc.insert_text(&at, &text, &props)?;
+@@ -69,7 +69,7 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
+         let end = s.sel.focus.clone();
+         let start = Pos { off: end.off.saturating_sub(text.len()), ..end.clone() };
+         s.doc.format_range(&start, &end, &|c| {
+-            c.link = Some(url.clone());
++            c.set_link(Some(url.clone()));
+             c.style = style.clone();
+         })?;
+         s.sel = Selection::caret(end);
+@@ -80,7 +80,7 @@ pub(super) fn link(s: &mut Session, v: &Value) -> CmdResult {
+         let kept = p::str(v, "text").is_some_and(|t| !t.is_empty() && one_line_selection(s) != Some(t) && s.selected_text() != t);
+         let (a, b) = s.sel.ordered();
+         s.doc.format_range(&a, &b, &|c| {
+-            c.link = Some(url.clone());
++            c.set_link(Some(url.clone()));
+             c.style = style.clone();
+         })?;
+         if kept {
+diff --git a/crates/engine/src/cmd/inspector.rs b/crates/engine/src/cmd/inspector.rs
+--- a/crates/engine/src/cmd/inspector.rs
++++ b/crates/engine/src/cmd/inspector.rs
+@@ -137,6 +137,8 @@ fn clear(s: &mut Session, v: &Value) -> CmdResult {
+                 *c = CharProps {
+                     style: c.style.clone(),
+                     link: c.link.clone(),
++                    link_tooltip: c.link_tooltip.clone(),
++                    link_history: c.link_history,
+                     ins: c.ins,
+                     del: c.del,
+                     lang: c.lang.clone(),
+diff --git a/crates/engine/src/cmd/lists.rs b/crates/engine/src/cmd/lists.rs
+--- a/crates/engine/src/cmd/lists.rs
++++ b/crates/engine/src/cmd/lists.rs
+@@ -119,8 +119,8 @@ pub fn level_from(mut l: Level, i: usize, v: &Value) -> Level {
+         None => {}
+     }
+     match v.get("font") {
+-        Some(Value::Null) => l.chr.font = None,
+-        Some(Value::String(s)) => l.chr.font = Some(s.chars().take(64).collect()).filter(|s: &String| !s.trim().is_empty()),
++        Some(Value::Null) => l.chr.set_font(None),
++        Some(Value::String(s)) => l.chr.set_font(Some(s.chars().take(64).collect()).filter(|s: &String| !s.trim().is_empty())),
+         _ => {}
+     }
+     if let Some(b) = p::bool(v, "bold") {
+@@ -232,7 +232,7 @@ pub fn define_bullet(s: &mut Session, v: &Value) -> CmdResult {
+     for l in used {
+         if let Some(lv) = levels.get_mut(usize::from(l)) {
+             lv.text = ch.to_string();
+-            lv.chr.font = font.clone();
++            lv.chr.set_font(font.clone());
+             if size.is_some() {
+                 lv.chr.size = size;
+             }
+diff --git a/crates/engine/src/cmd/para/styles.rs b/crates/engine/src/cmd/para/styles.rs
+--- a/crates/engine/src/cmd/para/styles.rs
++++ b/crates/engine/src/cmd/para/styles.rs
+@@ -84,8 +84,8 @@ type Reset = (fn(&CharProps) -> bool, fn(&mut CharProps));
+ /// Word keeps highlight, superscript and subscript, scale, shading, borders, the underline's
+ /// colour, language, no-proof and the character style whatever they cover, so they are not here.
+ const RESETS: [Reset; 24] = [
+-    (|c| c.font.is_some(), |c| c.font = None),
+-    (|c| c.font_cs.is_some(), |c| c.font_cs = None),
++    (|c| c.font.is_some(), |c| c.set_font(None)),
++    (|c| c.font_cs.is_some() || c.font_cs_theme.is_some(), |c| c.set_font_cs(None)),
+     (
+         |c| c.font_ea.is_some() || c.font_ea_theme.is_some(),
+         |c| {
+@@ -208,7 +208,7 @@ pub(super) fn create_style(s: &mut Session, v: &Value) -> CmdResult {
+         // A symbol's own font is the symbol's, not the style's.
+         st.chr = para.props_at(s.sel.focus.off).clone().without_symbol();
+         st.chr.style = None;
+-        st.chr.link = None;
++        st.chr.set_link(None);
+         st.chr.ins = None;
+         st.chr.del = None;
+         st.chr.fmt_change = None;
+diff --git a/crates/engine/src/cmd/paste.rs b/crates/engine/src/cmd/paste.rs
+--- a/crates/engine/src/cmd/paste.rs
++++ b/crates/engine/src/cmd/paste.rs
+@@ -429,6 +429,8 @@ fn merge_formatting_from(s: &Session, frag: &mut Fragment, source_styles: &Style
+                     run.props.strike = Some(true);
+                 }
+                 run.props.link = src.link;
++                run.props.link_tooltip = src.link_tooltip;
++                run.props.link_history = src.link_history;
+                 // Tracked changes are not formatting: text deleted in the source stays deleted.
+                 run.props.ins = src.ins;
+                 run.props.del = src.del;
+diff --git a/crates/engine/src/cmd/table_style.rs b/crates/engine/src/cmd/table_style.rs
+--- a/crates/engine/src/cmd/table_style.rs
++++ b/crates/engine/src/cmd/table_style.rs
+@@ -486,8 +486,8 @@ fn region(r: &Value, f: &mut PartFormat) -> Result<(), CmdError> {
+     match r.get("font") {
+         None => {}
+         // Null or empty: the part's font is inherited again.
+-        Some(Value::Null) => chr.font = None,
+-        Some(Value::String(n)) => chr.font = Some(n.trim()).filter(|n| !n.is_empty()).map(|n| n.chars().take(256).collect()),
++        Some(Value::Null) => chr.set_font(None),
++        Some(Value::String(n)) => chr.set_font(Some(n.trim()).filter(|n| !n.is_empty()).map(|n| n.chars().take(256).collect())),
+         Some(_) => return Err(CmdError::Params("`font` is a name or null".into())),
+     }
+     let name = |k: &str| -> Result<Option<Option<&str>>, CmdError> {
+diff --git a/crates/engine/src/cmd/tools/typing.rs b/crates/engine/src/cmd/tools/typing.rs
+--- a/crates/engine/src/cmd/tools/typing.rs
++++ b/crates/engine/src/cmd/tools/typing.rs
+@@ -128,13 +128,13 @@ pub fn autocorrect_word(s: &mut Session, on_enter: bool) -> Result<(), CmdError>
+         let href = if lower.starts_with("www.") { format!("http://{url}") } else { url.to_string() };
+         let url_end = start + url.len();
+         s.doc.format_range(&at(start), &at(url_end), &|c| {
+-            c.link = Some(href.clone());
++            c.set_link(Some(href.clone()));
+             c.style = Some("Hyperlink".into());
+         })?;
+         // Typing after the link isn't part of it (but keeps the text's other formatting, or
+         // the formatting outside a `*bold*` or `_italic_` span).
+         let mut after = outside.unwrap_or_else(|| s.doc.para_at(&f).map(|p| p.props_of_char(start).clone()).unwrap_or_default());
+-        after.link = None;
++        after.set_link(None);
+         after.style = None;
+         s.pending = Some(after);
+         return Ok(());

@@ -427,8 +427,8 @@ fn font(s: &mut Session, v: &Value) -> CmdResult {
     });
     apply(s, &|c| {
         if let Some(n) = &name {
-            c.font = Some(n.clone());
-            c.font_cs = Some(n.clone());
+            c.set_font(Some(n.clone()));
+            c.set_font_cs(Some(n.clone()));
         }
         if let Some(n) = &ea {
             c.font_ea = Some(n.clone());
@@ -523,7 +523,8 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
             if to == p.len() && (from == 0 || path != a.path) {
                 let style = p.mark.style.clone();
                 format(&mut p.mark);
-                if p.mark.link.take().is_some() {
+                if p.mark.link.is_some() {
+                    p.mark.set_link(None);
                     p.mark.style = style.filter(|s| s != "Hyperlink");
                 }
             }

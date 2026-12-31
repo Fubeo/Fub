@@ -33,13 +33,13 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | Percorso qui | Percorso upstream | Modifiche |
 |---|---|---|
 | `crates/geom/` | `crates/geom/` | nessuna |
-| `crates/doc/` | `crates/doc/` | `src/table.rs`: la divisione delle celle accanto a righe rientrate, nel limite delle colonne e con lo stesso aspetto (patch `0015`, `0016`, `0017`); le colonne accanto a righe rientrate (patch `0019`); l'identità delle celle, anche in `src/edit.rs`, `src/compare.rs` e `src/lib.rs` (patch `0018`) |
+| `crates/doc/` | `crates/doc/` | `src/table.rs`: la divisione delle celle accanto a righe rientrate, nel limite delle colonne e con lo stesso aspetto (patch `0015`, `0016`, `0017`); le colonne accanto a righe rientrate (patch `0019`); l'identità delle celle, anche in `src/edit.rs`, `src/compare.rs` e `src/lib.rs` (patch `0018`); i posti del tema e il suggerimento di un link, in `src/props/char_props.rs`, `src/props.rs` e `src/edit.rs` (patch `0024`) |
 | `crates/docx/` | `crates/docx/` | `src/ink.rs` nuovo, `src/lib.rs` e `src/model_bridge.rs` per l'inchiostro e le impostazioni (patch `0002`); `src/model_bridge.rs` per l'identità delle celle (patch `0018`) |
 | `crates/docbin/` | `crates/docbin/` | `src/model_bridge.rs`: l'identità delle celle (patch `0018`) |
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
 | `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`); la formattazione risolta una volta per passata, `src/resolved.rs` e `src/tests/resolved.rs` nuovi, e la lista di una fascia di pagina, `src/display/band.rs` e `src/tests/bands.rs` nuovi (patch `0021`); la passata più leggera dei documenti lunghi (patch `0023`) |
-| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`); le celle scelte in ogni riquadro, `src/session/kept.rs` e `src/tests/kept_cells.rs` nuovi (patch `0018`); destra e sinistra come si vedono (patch `0020`); il cursore fuori dalla parola scritta (patch `0022`) |
+| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`); le celle scelte in ogni riquadro, `src/session/kept.rs` e `src/tests/kept_cells.rs` nuovi (patch `0018`); destra e sinistra come si vedono (patch `0020`); il cursore fuori dalla parola scritta (patch `0022`); i posti del tema e il suggerimento dei link nei comandi (patch `0024`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | del materiale di terzi restano le righe dei caratteri, quello che questa copia porta; il paragrafo di chiusura è di Fub (patch `0001`) |
@@ -199,6 +199,10 @@ Le patch di `patches/`, una per ragione:
   più lettera per lettera per cercarli, e cercare un paragrafo già impaginato
   costa meno. A 15.000 paragrafi la passata di una lettera scende di circa il
   40%. Va proposta all'upstream.
+- `0024-posti-del-tema-e-suggerimento-dei-link`: le proprietà del carattere
+  tengono i posti del tema (`asciiTheme`, `hAnsiTheme`, `cstheme`), il
+  suggerimento e la cronologia di un link, che il modello comune di craft-libs
+  aveva già e la conversione perdeva. Va proposta all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili
