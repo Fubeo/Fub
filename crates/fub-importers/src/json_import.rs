@@ -4,17 +4,14 @@
 //!
 //! Claims `.json` by extension or `application/json` without an extension.
 //! Shapes (checked in order):
-//! - Roam: `[{title, children:[{string, children…}]}]` → one note per
-//!   top-level page, blocks as nested bullets, `((uid))` refs kept verbatim
-//!   + reported;
+//! - Roam and Logseq: outlines of blocks, one note per page (see
+//!   `outline`);
 //! - Keep: `{"notes":[{title, textContent/listContent, labels, isArchived…}]}`
 //!   (Takeout `Keep/*.json` merged or single) → checklist to `- [ ]`,
 //!   labels to `tags`, reminders/assignees reported as
 //!   non-reconstructible (see `keep`);
 //! - Bear: `{"notes":[{"title","text","tags","trashed"…}]}` → text + tags;
 //! - Craft: `{"pages"|"documents":[{"title","content_markdown"|"content"}]}`;
-//! - Logseq graph: `{"blocks":[…]}` file-graph → outline bullets,
-//!   `query`/`macro` values kept as text when non-translatable;
 //! - Generic: pretty fenced `json` body + scalar top-level keys as
 //!   frontmatter. Arrays/objects without a mapping stay as source text,
 //!   never dropped.
@@ -22,7 +19,7 @@
 //! Attachments referenced by path/URL are kept verbatim + reported; nothing
 //! is downloaded here.
 
-use fub_abi::text::{Arg, Message};
+use fub_abi::text::Message;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_abi::PluginError;
@@ -33,14 +30,8 @@ use crate::common::{
 };
 use crate::notes;
 
-/// Un riferimento a blocco `((uid))` di Roam, tenuto come è scritto.
-const ROAM_REFS: &str = "transfer.json.roam_refs";
 /// Un collegamento Craft che non è nella forma standard, tenuto com'è.
 const CRAFT_LINKS: &str = "transfer.json.craft_links";
-/// Un riferimento a blocco di Logseq, tenuto come è scritto.
-const LOGSEQ_REFS: &str = "transfer.json.logseq_refs";
-/// Una chiave di Logseq che resta testo: `{key}` è la chiave.
-const KEY_AS_TEXT: &str = "transfer.json.key_as_text";
 /// Un JSON senza una corrispondenza: la struttura resta come testo della fonte.
 const GENERIC: &str = "transfer.json.generic";
 /// I link e gli allegati specifici di Bear, che restano nel testo della fonte.
@@ -49,24 +40,9 @@ const BEAR_LINKS: &str = "transfer.json.bear_links";
 /// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
 pub(crate) const PHRASES: &[notes::Phrase] = &[
     (
-        ROAM_REFS,
-        "I riferimenti a blocchi ((uid)) restano come sono scritti: nel vault non hanno equivalente",
-        "block references ((uid)) kept verbatim (no vault equivalent)",
-    ),
-    (
         CRAFT_LINKS,
         "I collegamenti Craft non standard restano come sono scritti",
         "non-standard Craft links kept verbatim",
-    ),
-    (
-        LOGSEQ_REFS,
-        "I riferimenti a blocchi restano come sono scritti",
-        "block references kept verbatim",
-    ),
-    (
-        KEY_AS_TEXT,
-        "«{key}» resta come testo (non traducibile)",
-        "`{key}` preserved as text (not translatable)",
     ),
     (
         GENERIC,
@@ -84,29 +60,6 @@ fn str_field(v: &serde_json::Value, key: &str) -> Option<String> {
     v.get(key).and_then(|x| x.as_str()).map(|s| s.to_string())
 }
 
-fn render_blocks(children: &serde_json::Value, depth: usize, out: &mut String, refs: &mut bool) {
-    let Some(arr) = children.as_array() else {
-        return;
-    };
-    for child in arr {
-        let s = child
-            .get("string")
-            .or_else(|| child.get("text"))
-            .and_then(|x| x.as_str())
-            .unwrap_or("");
-        if s.contains("((") {
-            *refs = true;
-        }
-        let indent = "  ".repeat(depth.min(12));
-        if !s.trim().is_empty() {
-            out.push_str(&format!("{indent}- {s}\n"));
-        }
-        if let Some(sub) = child.get("children") {
-            render_blocks(sub, depth + 1, out, refs);
-        }
-    }
-}
-
 pub(crate) struct Note {
     pub(crate) title: String,
     pub(crate) markdown: String,
@@ -119,48 +72,8 @@ pub(crate) fn convert(
     source_name: &str,
     beside: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Vec<Note>, PluginError> {
-    // Roam: top-level array of {title, children}.
-    if let Some(arr) = value.as_array() {
-        if !arr.is_empty()
-            && arr
-                .iter()
-                .all(|p| p.get("title").and_then(|t| t.as_str()).is_some())
-        {
-            let mut notes = Vec::new();
-            for page in arr {
-                let title = str_field(page, "title").unwrap_or_else(|| "Untitled".to_string());
-                let mut body = String::new();
-                let mut refs = false;
-                if let Some(children) = page.get("children") {
-                    render_blocks(children, 0, &mut body, &mut refs);
-                }
-                let mut warnings = Vec::new();
-                if refs {
-                    warnings.push(notes::message(ROAM_REFS, Vec::new()));
-                }
-                let mut fm = format!(
-                    "---\ntitle: {}\nsource_file: {}\n",
-                    crate::common::yaml_scalar(&title),
-                    crate::common::yaml_scalar(source_name),
-                );
-                if let Some(uid) = page.get("uid").and_then(|v| v.as_str()) {
-                    fm.push_str(&format!("source_id: {}\n", crate::common::yaml_scalar(uid)));
-                }
-                if let Some(created) = page.get("create-time").and_then(|v| v.as_i64()) {
-                    fm.push_str(&format!("source_created_ms: {created}\n"));
-                }
-                fm.push_str(&format!(
-                    "source_payload_json: {}\n---\n\n",
-                    crate::common::yaml_scalar(&page.to_string())
-                ));
-                notes.push(Note {
-                    title,
-                    markdown: format!("{fm}{}", body.trim_end()),
-                    warnings,
-                });
-            }
-            return Ok(notes);
-        }
+    if let Some(notes) = crate::outline::roam(value, source_name) {
+        return Ok(notes);
     }
     // Keep Takeout: {"notes":[…]} or a single note object.
     if let Some(obj) = value.as_object() {
@@ -222,43 +135,8 @@ pub(crate) fn convert(
                 return Ok(out);
             }
         }
-        // Logseq file-graph sidecar: {"blocks":[…], "properties":{…}}.
-        if let Some(blocks) = obj.get("blocks") {
-            let title = str_field(value, "title")
-                .or_else(|| str_field(value, "page"))
-                .unwrap_or_else(|| "Untitled".to_string());
-            let mut body = String::new();
-            let mut refs = false;
-            render_blocks(blocks, 0, &mut body, &mut refs);
-            let mut warnings = Vec::new();
-            if refs {
-                warnings.push(notes::message(LOGSEQ_REFS, Vec::new()));
-            }
-            for key in ["query", "macro", "macros"] {
-                if obj.contains_key(key) {
-                    warnings.push(notes::message(KEY_AS_TEXT, vec![Arg::text("key", key)]));
-                }
-            }
-            let mut fm = format!(
-                "---\ntitle: {}\nsource_file: {}\n",
-                crate::common::yaml_scalar(&title),
-                crate::common::yaml_scalar(source_name),
-            );
-            if let Some(props) = obj.get("properties") {
-                fm.push_str(&format!(
-                    "source_properties_json: {}\n",
-                    crate::common::yaml_scalar(&props.to_string())
-                ));
-            }
-            fm.push_str(&format!(
-                "source_payload_json: {}\n---\n\n",
-                crate::common::yaml_scalar(&value.to_string())
-            ));
-            return Ok(vec![Note {
-                title,
-                markdown: format!("{fm}{}", body.trim_end()),
-                warnings,
-            }]);
+        if let Some(notes) = crate::outline::logseq(value, source_name) {
+            return Ok(notes);
         }
     }
     // Generic: scalars to frontmatter, rest fenced.
@@ -304,7 +182,13 @@ pub(crate) fn convert(
 fn bear_note(n: &serde_json::Value, source_name: &str) -> Note {
     let title = str_field(n, "title").unwrap_or_else(|| "Untitled".to_string());
     let text = str_field(n, "text").unwrap_or_default();
-    let mut warnings = vec![notes::message(BEAR_LINKS, Vec::new())];
+    let mut warnings = Vec::new();
+    if ["bear://", "[image:", "[file:"]
+        .iter()
+        .any(|own| text.contains(own))
+    {
+        warnings.push(notes::message(BEAR_LINKS, Vec::new()));
+    }
     let mut fm = format!(
         "---\ntitle: {}\nsource_file: {}\n",
         crate::common::yaml_scalar(&title),

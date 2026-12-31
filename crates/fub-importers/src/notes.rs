@@ -250,6 +250,7 @@ const GROUPS: &[&[Phrase]] = &[
     crate::html::PHRASES,
     crate::json_import::PHRASES,
     crate::keep::PHRASES,
+    crate::outline::PHRASES,
     crate::text::PHRASES,
     crate::textpack::PHRASES,
     crate::tomboy::PHRASES,

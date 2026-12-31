@@ -900,6 +900,24 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
+            "crates/fub-importers/src/outline.rs::function",
+            (
+                Family::AsciiCase,
+                "abbassa il nome di una funzione di Roam o di Logseq (`TODO`, `embed`): un vocabolario \
+                 chiuso e ASCII di quelle app. Il suo argomento, che può essere il titolo di una \
+                 pagina, resta com'è scritto.",
+            ),
+        ),
+        (
+            "crates/fub-importers/src/outline.rs::org_mark",
+            (
+                Family::AsciiCase,
+                "riconosce `#+BEGIN_` e `#+END_` di Logseq e abbassa il nome del riquadro (`NOTE`, \
+                 `QUOTE`): parole chiave di Org, ASCII per definizione. Diverge da `function` \
+                 perché qui la parola apre e chiude un riquadro su più righe.",
+            ),
+        ),
+        (
             "crates/fub-importers/src/notion_export.rs::has_extension",
             (
                 Family::AsciiCase,

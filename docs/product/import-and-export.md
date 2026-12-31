@@ -160,6 +160,16 @@ Fub ne fa una sola dal JSON, con date, etichette, elenchi e link. Il testo di
 Keep non ha formato, quindi i suoi segni restano segni. Una nota senza titolo
 prende il nome dalle sue prime parole, o dal giorno in cui è nata.
 
+Da un JSON di Roam o di Logseq ogni pagina è una nota, coi blocchi come elenco:
+un blocco di più righe resta una voce sola e il codice resta codice. Un
+riferimento a un blocco dello stesso file diventa un link a quel blocco con le
+sue prime parole; gli altri restano come sono scritti, e il rapporto lo dice.
+Compiti, scadenze e ricorrenze diventano quelli di Fub; un compito annullato di
+Logseq resta barrato. Una funzione senza equivalente, come una ricerca, resta
+scritta come codice. Se un titolo ha segni che il nome di un file o un link non
+può avere, la nota ha un alias che la fa trovare. Il JSON di Logseq non contiene
+gli allegati: la cartella `assets` va copiata accanto alle note.
+
 Le etichette di Evernote, Keep, Bear e Tomboy diventano tag. Un tag non ha
 spazi: «Lista spesa» diventa `Lista-spesa`, e il rapporto lo dice.
 

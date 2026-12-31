@@ -805,18 +805,6 @@
       "it": "Promemoria e assegnatari non entrano: Fub non sa ricostruirli",
       "en": "reminders and assignees do not come in: Fub cannot rebuild them"
     },
-    "transfer.json.key_as_text": {
-      "it": "«{key}» resta come testo (non traducibile)",
-      "en": "`{key}` preserved as text (not translatable)"
-    },
-    "transfer.json.logseq_refs": {
-      "it": "I riferimenti a blocchi restano come sono scritti",
-      "en": "block references kept verbatim"
-    },
-    "transfer.json.roam_refs": {
-      "it": "I riferimenti a blocchi ((uid)) restano come sono scritti: nel vault non hanno equivalente",
-      "en": "block references ((uid)) kept verbatim (no vault equivalent)"
-    },
     "transfer.limit.entries_skipped": {
       "it": "L'importazione si è fermata a {limit} note: le altre voci non sono entrate",
       "en": "stopped after {limit} notes; remaining entries skipped"
@@ -916,6 +904,26 @@
     "transfer.opml.truncated": {
       "it": "OPML troncato a 10 000 elementi «outline»",
       "en": "OPML truncated at 10 000 outlines"
+    },
+    "transfer.outline.assets": {
+      "it": "Questo file non contiene gli allegati: copia la cartella «assets» accanto alle note perché immagini e documenti si vedano",
+      "en": "this file does not hold the attachments: copy the `assets` folder beside the notes for pictures and documents to show"
+    },
+    "transfer.outline.logbook": {
+      "it": "I tempi registrati sui compiti non entrano nel testo: restano nelle proprietà della nota",
+      "en": "the time tracked on tasks does not enter the text: it stays in the note's properties"
+    },
+    "transfer.outline.macros": {
+      "it": "Queste funzioni non hanno un equivalente e restano scritte come codice: {names}",
+      "en": "these functions have no equivalent and stay written as code: {names}"
+    },
+    "transfer.outline.org": {
+      "it": "Una parte del testo è in formato Org: resta come è scritta",
+      "en": "part of the text is in Org format: it stays as written"
+    },
+    "transfer.outline.refs": {
+      "it": "I riferimenti ((…)) a blocchi che non sono in questo file restano come sono scritti",
+      "en": "references ((…)) to blocks that are not in this file stay as written"
     },
     "transfer.tags_renamed": {
       "it": "Un tag non ha spazi né segni, quindi alcune etichette sono cambiate: {names}",
