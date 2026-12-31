@@ -237,7 +237,7 @@ e barrato valgono anche se li dice lo stile e non il tag, e un `<b>` che lo
 stile riporta al peso normale non è grassetto. Un blocco di codice porta il
 linguaggio della classe `language-…` o `lang-…`. Apici e pedici di un pezzo solo
 diventano `^2^` e `~2~`. Una formula che tiene accanto il suo TeX (KaTeX,
-MathJax, Wikipedia, arXiv) diventa `$…$` o `$$…$$`, senza il doppione disegnato;
+Wikipedia, arXiv) diventa `$…$` o `$$…$$`, senza il doppione disegnato;
 le altre restano testo. Un testo che a inizio riga aprirebbe un titolo, un
 elenco, una citazione o una tabella, e quello che sembrerebbe un'evidenziazione,
 un commento o una formula, prendono una barra: nella nota si leggono come nella
