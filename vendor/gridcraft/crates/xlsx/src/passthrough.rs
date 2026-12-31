@@ -120,6 +120,151 @@ const WORKBOOK_ELEMENTS: &[(&str, &[&str])] = &[
     ("webPublishing", &["css", "thicket", "longFileNames", "vml", "allowPng", "targetScreenSize", "dpi", "codePage", "characterSet"]),
     ("fileRecoveryPr", &["autoRecover", "crashSave", "dataExtractLoad", "repairLoad"]),
 ];
+/// Attributes of a workbook's saved view (`customWorkbookView`).
+const WORKBOOK_VIEW_ATTRS: &[&str] = &[
+    "name",
+    "guid",
+    "autoUpdate",
+    "mergeInterval",
+    "changesSavedWin",
+    "onlySync",
+    "personalView",
+    "includePrintSettings",
+    "includeHiddenRowCol",
+    "maximized",
+    "minimized",
+    "showHorizontalScroll",
+    "showVerticalScroll",
+    "showSheetTabs",
+    "xWindow",
+    "yWindow",
+    "windowWidth",
+    "windowHeight",
+    "tabRatio",
+    "activeSheetId",
+    "showFormulaBar",
+    "showStatusbar",
+    "showComments",
+    "showObjects",
+];
+/// What a sheet's saved views hold, with the prefixes they are written with. Google Sheets writes
+/// its filter views here, with an id of its own. Page breaks and formats by number are not listed:
+/// a view that has them is not kept.
+const SHEET_VIEWS_ELEMENTS: &[(&str, &str)] = &[
+    ("customSheetViews", ""),
+    ("customSheetView", ""),
+    ("pane", ""),
+    ("selection", ""),
+    ("pageMargins", ""),
+    ("printOptions", ""),
+    ("pageSetup", ""),
+    ("autoFilter", ""),
+    ("filterColumn", ""),
+    ("filters", ""),
+    ("filter", ""),
+    ("dateGroupItem", ""),
+    ("customFilters", ""),
+    ("customFilter", ""),
+    ("top10", ""),
+    ("dynamicFilter", ""),
+    ("sortState", ""),
+    ("sortCondition", ""),
+    ("extLst", ""),
+    ("ext", ""),
+    ("sheetsCustomData", "go:"),
+];
+const GOOGLE_SHEETS_NS: &str = "http://customooxmlschemas.google.com/";
+const SHEET_VIEWS_ATTRS: &[&str] = &[
+    // customSheetView
+    "guid",
+    "scale",
+    "colorId",
+    "showPageBreaks",
+    "showFormulas",
+    "showGridLines",
+    "showRowCol",
+    "outlineSymbols",
+    "zeroValues",
+    "fitToPage",
+    "printArea",
+    "filter",
+    "showAutoFilter",
+    "hiddenRows",
+    "hiddenColumns",
+    "state",
+    "filterUnique",
+    "view",
+    "showRuler",
+    "topLeftCell",
+    // pane, selection
+    "xSplit",
+    "ySplit",
+    "activePane",
+    "pane",
+    "activeCell",
+    "activeCellId",
+    "sqref",
+    // margins, printOptions, pageSetup (never its printer settings' `r:id`)
+    "left",
+    "right",
+    "top",
+    "bottom",
+    "header",
+    "footer",
+    "horizontalCentered",
+    "verticalCentered",
+    "headings",
+    "gridLines",
+    "gridLinesSet",
+    "paperSize",
+    "fitToWidth",
+    "fitToHeight",
+    "orientation",
+    "paperHeight",
+    "paperWidth",
+    "firstPageNumber",
+    "pageOrder",
+    "usePrinterDefaults",
+    "blackAndWhite",
+    "draft",
+    "cellComments",
+    "useFirstPageNumber",
+    "errors",
+    "horizontalDpi",
+    "verticalDpi",
+    "copies",
+    // filters
+    "ref",
+    "colId",
+    "hiddenButton",
+    "showButton",
+    "blank",
+    "calendarType",
+    "val",
+    "and",
+    "operator",
+    "percent",
+    "filterVal",
+    "type",
+    "maxVal",
+    "year",
+    "month",
+    "day",
+    "hour",
+    "minute",
+    "second",
+    "dateTimeGrouping",
+    // sorts
+    "columnSort",
+    "caseSensitive",
+    "sortMethod",
+    "descending",
+    "sortBy",
+    "customList",
+    // Google's filter view
+    "uri",
+    "filterViewId",
+];
 /// Attributes of `<sheetPr>` and its children GridCraft does not model (it writes `tabColor` and
 /// `fitToPage`).
 const SHEET_PR_ATTRS: &[&str] = &[
@@ -579,6 +724,12 @@ impl KeptReader {
                 push_source(&mut p.sources, name, String::new(), format!("<{name}{}/>", attrs_of(e, attrs)));
             }
         }
+        if let Some(x) = wb_xml
+            .child("customWorkbookViews")
+            .and_then(|e| xml::prefixed_xml(e, &[("customWorkbookViews", ""), ("customWorkbookView", "")], WORKBOOK_VIEW_ATTRS))
+        {
+            push_source(&mut p.sources, "customWorkbookViews", String::new(), x);
+        }
         if let Some(r) = wb_rels.iter().find(|r| is_kind(r, &["theme"]) && !r.external)
             && let Some(data) = self.source_part(cx, &r.target)
         {
@@ -889,6 +1040,12 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
     }
     if let Some(x) = sort(root) {
         push_source(&mut out, "sortState", model_of(&sheet.cells.used_range()), x);
+    }
+    // Saved views, and Google Sheets' filter views, as the file wrote them.
+    if let Some(x) = root.child("customSheetViews").and_then(|e| xml::prefixed_xml(e, SHEET_VIEWS_ELEMENTS, SHEET_VIEWS_ATTRS)) {
+        let x =
+            if x.contains("<go:") { x.replacen("<customSheetViews", &format!("<customSheetViews xmlns:go=\"{GOOGLE_SHEETS_NS}\""), 1) } else { x };
+        push_source(&mut out, "customSheetViews", String::new(), x);
     }
     if let Some(e) = root.child("printOptions") {
         push_source(&mut out, "printOptions", String::new(), attrs_of(e, &["gridLinesSet"]));

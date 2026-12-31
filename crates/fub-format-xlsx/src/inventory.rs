@@ -46,6 +46,7 @@ use sha2::{Digest, Sha256};
 use crate::package::{normalize, Package, PackageError, Rel};
 
 mod canonical;
+mod plain;
 mod reader;
 mod styles;
 mod xml;
@@ -307,6 +308,42 @@ pub(crate) const NORMALIZATIONS: &[(&str, &str)] = &[
     (
         "priorità delle regole",
         "la priority di una regola di formattazione condizionale conta come il suo posto fra le regole del foglio, perché un codec la rinumera",
+    ),
+    (
+        "id delle revisioni",
+        "gli attributi uid degli spazi dei nomi revision di Excel e xr:revisionPtr servono a chi scrive il file in più persone nel cloud: Excel li rifà",
+    ),
+    (
+        "attributi che la regola non usa",
+        "rank, percent e bottom fuori da top10, text fuori dalle regole sul testo, aboveAverage, equalAverage e stdDev fuori da aboveAverage (LibreOffice li scrive su ogni regola), e il val di una soglia min o max",
+    ),
+    (
+        "misure di una barra dei dati descritta due volte",
+        "minLength e maxLength di una dataBar che nomina la sua regola di Excel 2010, presente nel foglio: le misure sono quelle dell'altra",
+    ),
+    (
+        "formula ripetuta di una regola",
+        "la formula di una regola sulle date, quando è quella che Excel ricava dal periodo, e le parentesi attorno a una sola stringa o a una sola cella in una regola sul testo",
+    ),
+    (
+        "filtro del foglio",
+        "l'area del filtro con o senza $, l'and di una condizione sola e l'operatore equal, che è quello predefinito",
+    ),
+    (
+        "interruzioni di pagina",
+        "manualBreakCount è un conteggio, e un'interruzione senza id o con id 0 non spezza niente",
+    ),
+    (
+        "formula vuota",
+        "una cella con <f></f> senza attributi non ha formula",
+    ),
+    (
+        "disegno vuoto",
+        "un foglio che nomina un disegno senza niente dentro è come un foglio senza disegno",
+    ),
+    (
+        "convalide di Excel 2010",
+        "una x14:dataValidation di extLst conta come una dataValidation, che dice le stesse cose e può nominare un altro foglio",
     ),
 ];
 
@@ -790,7 +827,7 @@ fn sheet(
                 (_, Some(raw)) => value.push_str(&format!("n:{}", number(raw))),
                 (_, None) => {}
             }
-            if let Some(formula) = cell.child("f") {
+            if let Some(formula) = cell.child("f").filter(|f| !plain::empty_formula(f)) {
                 let text = formula_text(formula, at, &mut shared);
                 value.push_str(&format!(" f:{text:?}"));
                 match formula.attr("t") {
@@ -840,6 +877,7 @@ fn sheet(
     reader.colors = colors;
     let mut root = root?;
     reader.colors.fix(&mut root, false);
+    plain::plain(&mut root);
     let default_style = style(None);
     for (at, value) in cells {
         // Una cella senza valore, senza formula e con l'aspetto predefinito
@@ -988,7 +1026,9 @@ fn sheet(
             }
             name => {
                 let value = reader.canonical_with_rels(kid, &rels, &mut used, "")?;
-                if value != format!("<{name}></>") {
+                // Fogli Google dà a ogni foglio un disegno, anche senza niente dentro.
+                let blank = value == r#"<drawing r:id="drawing -> <xdr:wsDr></>"></>"#;
+                if !blank && value != format!("<{name}></>") {
                     out.add(owner, name, None, value);
                 }
             }

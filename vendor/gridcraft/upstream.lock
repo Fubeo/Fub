@@ -91,6 +91,10 @@ sha256 = "sha256:06a4d28650933701c883cd3629198114817efca0bfe80687cc6bd67234b2b09
 path = "patches/0023-riscritture-senza-perdite.patch"
 sha256 = "sha256:58731ac420a5b7c2e742e4cc4e6f661e61e837938335f66e2289e628ce033eee"
 
+[[patch]]
+path = "patches/0024-viste-salvate.patch"
+sha256 = "sha256:7e4c7499f2e0f1cbab7b80fabfdba655f6abbb717feb136e588d2406a362706b"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -775,7 +779,7 @@ result = "sha256:28840681ebdb5aa3c2d084e8eb11e147b79f08c26da964899b5b80e3fc290c3
 [[file]]
 path = "crates/xlsx/src/passthrough.rs"
 upstream = "sha256:40cbd89364e3a06594fb29ac7899cc83333dd9c2c2610cc82dad6487e669630e"
-result = "sha256:6916d19a521e6f81623336b74bb8e6bf3ca022a16b7c3feeb5b1091c91c30457"
+result = "sha256:edae07256b00ea2c3ade8a4b5016c7cc5948fa7f65fa4df02e38bbc2deb73c3c"
 
 [[file]]
 path = "crates/xlsx/src/pivot.rs"
@@ -798,7 +802,7 @@ result = "sha256:3b61b5d6548cc225f38d8c469b70b6121029711edbb7de3a1306310a47f30a1
 [[file]]
 path = "crates/xlsx/src/sheet_write.rs"
 upstream = "sha256:4d5cfe1cc60b2df444665f58dabb9a596e4205906be158fbe754d50242c78bee"
-result = "sha256:0c9f02943778cf6c2ae68fc8f4f10c15dbdfda1794445b8ac48821727be0f844"
+result = "sha256:91b92cef7ee384f853d089f44a8f2b5cc72920a2ad2a7b90530f2f8e310b99da"
 
 [[file]]
 path = "crates/xlsx/src/styles.rs"
@@ -960,7 +964,7 @@ upstream = "sha256:6cef46e3a45abd124c1c1240f23962c57f1096392104a6e38f997ae58fb2e
 [[file]]
 path = "crates/xlsx/src/write.rs"
 upstream = "sha256:6a105ac1a62f628733801867ba1e4e03bd63844b1ceed17da27badf51efdbf4d"
-result = "sha256:7322c4ba0956b6453b0c6e0bf70505a40426f8100ae25924afea65ee464c2388"
+result = "sha256:b1b7791695b99a9744a1583f9577eb6d760cc6ac73ddae5ec49c7601f5d599a4"
 
 [[file]]
 path = "crates/xlsx/src/xls/formula.rs"

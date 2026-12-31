@@ -225,6 +225,11 @@ Le formule si ricalcolano come in Excel, con il motore di GridCraft
   inserita, un ordinamento o un foglio nuovo: si calcolano soltanto le formule
   che quel comando scrive, e «Calcola ora» aggiorna il resto.
 
+Si modificano anche le cartelle scritte da Excel nel cloud, Fogli Google,
+LibreOffice e openpyxl; le viste filtro di Google restano nel file, ma non si
+spostano con le righe inserite. Se un comando perdesse qualcosa del file che
+il motore non sa riscrivere, come uno scenario, Fub lo rifiuta.
+
 Il ricalcolo si fa alla conferma della cella, mai a ogni tasto: su un foglio
 di 10.000 celle con 1.000 formule in catena costa circa 3–8 ms, e il
 salvataggio circa 20 ms (build di rilascio, `cargo test --release -p

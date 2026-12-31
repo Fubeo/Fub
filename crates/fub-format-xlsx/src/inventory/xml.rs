@@ -75,6 +75,13 @@ fn namespace(result: &ResolveResult<'_>) -> String {
     }
 }
 
+/// Se è uno degli spazi dei nomi delle revisioni di Excel (`xr`, `xr2`, `xr3`…).
+fn revision(ns: &str) -> bool {
+    ns.strip_prefix("http://schemas.microsoft.com/office/spreadsheetml/")
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(_, name)| name.starts_with("revision"))
+}
+
 /// Il contatore degli elementi letti, per [`Limits::elements`].
 pub(super) struct Budget {
     pub(super) elements: u64,
@@ -201,6 +208,10 @@ fn parse_within(
             let attr_ns = namespace(&attr_ns);
             let attr_name = String::from_utf8_lossy(attr_local.as_ref()).into_owned();
             if attr_ns == NS_MC && matches!(attr_name.as_str(), "Ignorable" | "MustUnderstand") {
+                continue;
+            }
+            // L'id che Excel dà a un elemento per chi scrive insieme nel cloud.
+            if attr_name == "uid" && revision(&attr_ns) {
                 continue;
             }
             let value = attr
