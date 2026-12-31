@@ -71,8 +71,10 @@ export const SCENE = [
       await disegna(page);
       await tratto(page, ONDA);
       await tratto(page, TAGLIO);
-      await page.locator('.pane.focus .of-bar[data-sec="draw"] [data-c="k-play"]').click();
-      await page.waitForSelector('.pane.focus .dx-inkl[data-pen="play"]');
+      // L'attesa parte prima del clic: «Riproduci» dura meno di un secondo, e su una macchina lenta chi
+      // comincia a guardare dopo il clic la trova già finita.
+      const parte = page.waitForSelector('.pane.focus .dx-inkl[data-pen="play"]');
+      await Promise.all([parte, page.locator('.pane.focus .of-bar[data-sec="draw"] [data-c="k-play"]').click()]);
       await page.waitForFunction(() => !document.querySelector(".pane.focus .dx-inkl")?.hasAttribute("data-pen"));
       await page.waitForSelector('.pane.focus .of-bar[data-sec="draw"] [data-c="k-play"]:not([aria-pressed="true"])');
       await page.mouse.move(0, 0);
