@@ -19,7 +19,7 @@
     ],
     "txt": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy",
-      "tables missing from the TXT copy: 1 of 1"
+      "tables that are no longer tables in the TXT copy: 1 of 1"
     ],
     "latex": [
       "Fub reads only part of this format: what it does not read (notes, comments, text boxes, shapes, most styles) does not reach the copy"

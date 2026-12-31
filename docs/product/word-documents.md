@@ -260,8 +260,10 @@ l'importatore del suo formato e si confronta con il documento: parole, titoli,
 voci d'elenco, tabelle, link, enfasi, note, commenti, intestazioni e piè di
 pagina, immagini, grafici, forme, equazioni, campi, segnalibri, revisioni e
 oggetti non interpretati. Ogni voce che manca o diminuisce è un avviso nella
-lingua di Fub, con quanti ne mancano su quanti; impaginazione, caratteri, colori e stili non si misurano, e un avviso
-lo dice, come per un documento letto da un importatore (`.rtf`, `.doc`, `.odt`).
+lingua di Fub, con quanti su quanti: ciò di cui resta solo il testo (un titolo,
+una tabella, il grassetto) è detto così, non come mancante. Impaginazione,
+caratteri, colori e stili non si misurano, e un avviso lo dice, come per un
+documento letto da un importatore (`.rtf`, `.doc`, `.odt`).
 In HTML, nel testo semplice e in LaTeX le note a piè di pagina e di chiusura
 vanno in fondo come testo, con il numero al posto del rimando (`[1]` nel testo
 semplice), e un'informazione dice quante; una nota il cui rimando è nascosto o

@@ -71,7 +71,10 @@ fn warnings(report: &ExportReport) -> Vec<&TransferNote> {
 fn lost(report: &ExportReport) -> String {
     warnings(report)
         .iter()
-        .filter(|note| note.message.contains("missing from"))
+        .filter(|note| {
+            let key = note.text.as_ref().map(|text| text.key.as_str());
+            key.is_some_and(|key| key.starts_with("rich.export.missing."))
+        })
         .map(|note| note.message.clone())
         .collect::<Vec<_>>()
         .join("\n")
@@ -189,12 +192,12 @@ fn plain_text_says_what_it_does_not_carry() {
     let report = export(&host, Target::Txt, &["Lettera.docx"]).unwrap();
     let lost = lost(&report);
     for item in [
-        "headings missing from the TXT copy: 1 of 1",
-        "list items missing from the TXT copy: 2 of 2",
-        "tables missing from the TXT copy: 1 of 1",
-        "links missing from the TXT copy: 1 of 1",
+        "headings that are no longer headings in the TXT copy: 1 of 1",
+        "list items that are no longer in a list in the TXT copy: 2 of 2",
+        "tables that are no longer tables in the TXT copy: 1 of 1",
+        "links that are no longer links in the TXT copy: 1 of 1",
         "images missing from the TXT copy: 1 of 1",
-        "bold characters",
+        "characters that lose bold",
     ] {
         assert!(lost.contains(item), "{item} not in: {lost}");
     }
@@ -380,14 +383,14 @@ fn a_heading_and_a_highlight_that_arrive_are_not_called_lost() {
         let report = export(&host, target, &["Lettera.docx"]).unwrap();
         let lost = lost(&report);
         assert!(
-            !lost.contains("highlighted") && !lost.contains("bold"),
+            !lost.contains("highlighting") && !lost.contains("bold"),
             "{target:?}: {lost}"
         );
     }
     let latex = export(&host, Target::Latex, &["Lettera.docx"]).unwrap();
     assert!(!lost(&latex).contains("bold"), "{}", lost(&latex));
     // LaTeX l'evidenziatore lo perde davvero.
-    assert!(lost(&latex).contains("highlighted"), "{}", lost(&latex));
+    assert!(lost(&latex).contains("highlighting"), "{}", lost(&latex));
 }
 
 #[test]
