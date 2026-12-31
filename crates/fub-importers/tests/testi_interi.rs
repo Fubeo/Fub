@@ -220,6 +220,56 @@ usa \&lt; e \<b>
     );
 }
 
+/// Uno stile di Tomboy prende anche lo spazio dopo la parola, mezza parola o
+/// più paragrafi: Markdown lo legge solo coi segni attaccati alle parole.
+#[test]
+fn gli_stili_di_tomboy_restano_stili() {
+    let xml = r##"<note version="0.3" xmlns:link="l"><title>Prove C#</title><text><note-content version="0.1"><underline>Prove C#</underline>
+
+<bold>forte </bold>poi <italic> piano</italic>, mezza<italic>parola</italic> e <bold> </bold>niente
+<bold>uno
+
+due <italic>e tre</italic></bold><bold> ancora</bold>
+<bold>vedi <link:internal>Uno/Due</link:internal></bold> e <link:internal>C#</link:internal>
+<monospace>let a = "*";
+  a_b_c
+</monospace>dopo <monospace>x`y </monospace>fine
+<list><list-item><bold>voce
+</bold>seguito</list-item><list-item><monospace>uno
+due</monospace></list-item></list></note-content></text></note>"##;
+    let (text, _) = note(&mut TomboyImport, "stili.note", xml.as_bytes());
+    let body = text.split_once("---\n\n").unwrap().1;
+    assert_eq!(
+        body,
+        r##"**forte** poi  _piano_, mezza*parola* e  niente
+**uno**
+
+**due _e tre_ ancora**
+**vedi [[Uno-Due|Uno/Due]]** e [C#](<C%23.md>)
+```
+let a = "*";
+  a_b_c
+```
+dopo ``x`y`` fine
+
+- **voce**
+  seguito
+- `uno`
+  `due`
+"##
+    );
+}
+
+/// Il file prende il nome dal titolo anche quando un nome di file non lo può
+/// portare intero, e i collegamenti lo trovano.
+#[test]
+fn un_titolo_con_la_barra_resta_il_nome_della_nota() {
+    let xml = br#"<note><title>Uno/Due</title><text><note-content>Uno/Due</note-content></text><tags><tag>system:notebook:Casa/Orto</tag></tags></note>"#;
+    let mut host = MemoryHost::new();
+    let report = run(&mut TomboyImport, &mut host, "8f.note", xml);
+    assert_eq!(report.documents[0].doc.as_str(), "Casa-Orto/Uno-Due.md");
+}
+
 #[test]
 fn gli_allegati_rinominati_di_un_textpack_restano_quelli_giusti() {
     // `a.png` e la nota ci sono già nel vault, e il pacchetto porta anche un

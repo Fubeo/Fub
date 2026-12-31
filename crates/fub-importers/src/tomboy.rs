@@ -2,7 +2,7 @@
 //!
 //! Claims `.note` by extension or `application/x-tomboy-note`: title, notebook
 //! (→ destination folder + frontmatter), tags, dates and inline formatting
-//! (bold/italic/strike/highlight/lists/links) convert to Markdown; the styling
+//! (bold/italic/strike/highlight/code/lists/links) convert to Markdown; the styling
 //! Markdown has no form for degrades to text, and the report names it.
 
 use fub_abi::text::Arg;
@@ -12,7 +12,7 @@ use fub_abi::PluginError;
 
 use crate::common::{bad_args, resolve_destination, write_doc};
 use crate::notes;
-use crate::notion::{escape, guard_lines};
+use crate::notion::{code_span, escape, guard_lines, longest_run, wikilink};
 use crate::xml_helper::{self, OpenTag, XmlSink};
 
 /// Gli stili di una nota di Tomboy che il Markdown non ha: resta il testo.
@@ -57,25 +57,42 @@ struct TomboyCollector {
     field: Option<Field>,
     buf: String,
     list_depth: usize,
-    /// Un elenco appena chiuso ha già scritto l'a capo che la nota ha dopo.
-    list_closed: bool,
+    /// Un blocco appena chiuso ha già scritto l'a capo che la nota ha dopo.
+    block_closed: bool,
     /// Il testo del corpo non ancora scritto: un'entità (`&amp;`) arriva a
     /// parte, e per sapere che cosa è sintassi serve la corsa intera.
     run: String,
     /// Una voce appena aperta: il suo testo comincia una riga.
     item_open: bool,
-    /// Quanti elementi aperti vogliono il testo com'è: `monospace` e
-    /// `link:internal`.
-    verbatim: usize,
-    link: Option<OpenLink>,
+    /// Gli elementi aperti che danno un segno; `None` per uno stile dentro lo
+    /// stesso stile.
+    wanted: Vec<Option<Mark>>,
+    /// I segni scritti e non ancora chiusi, dal più esterno.
+    written: Vec<Written>,
+    /// Gli spazi dopo l'ultima parola: stanno fuori dai segni, perché
+    /// `**parola **` non è grassetto.
+    space: String,
+    /// Il testo di un `monospace` aperto, com'è.
+    code: Option<String>,
+    /// Quanti `link:internal` sono aperti.
+    internal: usize,
+    links: usize,
+    /// La prima riga del corpo com'è nella nota, finché non finisce: Tomboy ci
+    /// ripete il titolo.
+    first_line: Option<String>,
 }
 
-/// Un `link:url` aperto.
-struct OpenLink {
+/// Uno stile o un `link:url`, che col suo numero resta distinto dal vicino.
+#[derive(Clone, PartialEq)]
+enum Mark {
+    Style(&'static str),
+    Link(usize, Option<String>),
+}
+
+struct Written {
+    mark: Mark,
     /// Dove comincia nel corpo.
     start: usize,
-    /// L'indirizzo, se l'elemento lo dice a parte.
-    url: Option<String>,
     /// Il testo com'è nella nota, che è anche l'indirizzo quando manca.
     raw: String,
     /// Vero se dentro c'è uno stile: `<indirizzo>` non lo terrebbe.
@@ -93,75 +110,238 @@ impl TomboyCollector {
         std::mem::take(&mut self.buf).trim().to_string()
     }
 
-    /// Scrive il testo raccolto. In una nota di Tomboy `*`, `[` o `# ` sono
-    /// lettere: si proteggono, o Markdown ne farebbe formato.
+    /// Scrive il testo raccolto, una riga alla volta.
     fn flush_run(&mut self) {
-        if self.run.is_empty() {
-            return;
-        }
         let run = std::mem::take(&mut self.run);
-        let closed = std::mem::take(&mut self.list_closed);
-        let text = run.strip_prefix('\n').filter(|_| closed).unwrap_or(&run);
-        if let Some(link) = &mut self.link {
-            link.raw.push_str(text);
-        }
-        let item_open = std::mem::take(&mut self.item_open);
-        if self.verbatim > 0 {
-            self.note.body.push_str(text);
+        if let Some(code) = &mut self.code {
+            code.push_str(&run);
             return;
         }
-        let body = &mut self.note.body;
-        let text = escape(text);
-        if item_open || body.is_empty() || body.ends_with('\n') {
-            body.push_str(&guard_lines(&text));
-        } else if let Some((first, rest)) = text.split_once('\n') {
-            body.push_str(first);
-            body.push('\n');
-            body.push_str(&guard_lines(rest));
+        for (i, line) in run.split('\n').enumerate() {
+            if i > 0 {
+                self.newline();
+            }
+            if self.internal > 0 {
+                self.piece(line, internal_link);
+            } else {
+                // In una nota di Tomboy `*`, `[` o `# ` sono lettere: si
+                // proteggono, o Markdown ne farebbe formato.
+                self.piece(line, escape);
+            }
+        }
+    }
+
+    /// Un segno di Markdown non passa da un paragrafo all'altro: si chiude a
+    /// fine riga e si riapre con la parola che segue.
+    fn newline(&mut self) {
+        self.close_marks(0, None);
+        self.space.clear();
+        self.item_open = false;
+        if self.drop_title() || std::mem::take(&mut self.block_closed) {
+            return;
+        }
+        self.note.body.push('\n');
+    }
+
+    /// Toglie la prima riga quando ripete il titolo, che la nota ha già nelle
+    /// proprietà e nel nome del file.
+    fn drop_title(&mut self) -> bool {
+        let repeated = self
+            .first_line
+            .take()
+            .is_some_and(|line| !line.trim().is_empty() && line.trim() == self.note.title);
+        if repeated {
+            self.note.body.clear();
+        }
+        repeated
+    }
+
+    fn at_line_start(&self) -> bool {
+        self.item_open || self.note.body.is_empty() || self.note.body.ends_with('\n')
+    }
+
+    /// Scrive un pezzo di riga fra i segni voluti, con gli spazi fuori.
+    fn piece(&mut self, text: &str, render: impl Fn(&str) -> String) {
+        let core = text.trim();
+        if let Some(line) = &mut self.first_line {
+            line.push_str(text);
+        }
+        if core.is_empty() {
+            self.space.push_str(text);
+            return;
+        }
+        let before = text.len() - text.trim_start().len();
+        self.space.push_str(&text[..before]);
+        let line_start = self.at_line_start();
+        self.block_closed = false;
+        if line_start {
+            self.space.clear();
+            if !std::mem::take(&mut self.item_open) && !self.note.body.is_empty() {
+                // Una riga in più di una voce resta nella voce.
+                self.note.body.push_str(&"  ".repeat(self.list_depth));
+            }
+        }
+        let wanted: Vec<Mark> = self.wanted.iter().flatten().cloned().collect();
+        let kept = self
+            .written
+            .iter()
+            .zip(&wanted)
+            .take_while(|(written, mark)| written.mark == **mark)
+            .count();
+        let next = core.chars().next().filter(|_| self.space.is_empty());
+        self.close_marks(kept, next);
+        let space = std::mem::take(&mut self.space);
+        self.note.body.push_str(&space);
+        for open in &mut self.written {
+            open.raw.push_str(&space);
+        }
+        for mark in &wanted[kept..] {
+            for open in &mut self.written {
+                open.styled = true;
+            }
+            self.written.push(Written {
+                mark: mark.clone(),
+                start: self.note.body.len(),
+                raw: String::new(),
+                styled: false,
+            });
+            if let Mark::Style(sign) = mark {
+                self.note.body.push_str(sign);
+            }
+        }
+        for open in &mut self.written {
+            open.raw.push_str(core);
+        }
+        let shown = render(core);
+        if line_start && self.written.is_empty() {
+            self.note.body.push_str(&guard_lines(&shown));
         } else {
-            body.push_str(&text);
+            self.note.body.push_str(&shown);
+        }
+        self.space.push_str(&text[before + core.len()..]);
+    }
+
+    /// Chiude i segni scritti oltre i primi `kept`. `next` è la lettera che
+    /// segue attaccata.
+    fn close_marks(&mut self, kept: usize, next: Option<char>) {
+        while self.written.len() > kept {
+            let Some(open) = self.written.pop() else {
+                return;
+            };
+            match open.mark {
+                Mark::Style(sign) => {
+                    let body = &mut self.note.body;
+                    let joined = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+                    let inside_word =
+                        joined(next) || joined(body[..open.start].chars().next_back());
+                    if sign == "_" && inside_word {
+                        // `a_b_c` è una parola sola: dentro una parola serve `*`.
+                        body.replace_range(open.start..open.start + 1, "*");
+                        body.push('*');
+                    } else {
+                        body.push_str(sign);
+                    }
+                }
+                Mark::Link(_, url) => {
+                    let text = self.note.body.split_off(open.start);
+                    let link = web_link(&text, url.as_deref(), &open.raw, open.styled);
+                    self.note.body.push_str(&link);
+                }
+            }
+        }
+    }
+
+    /// Un `monospace` chiuso: più righe intere sono un blocco di codice, il
+    /// resto è codice in riga.
+    fn close_code(&mut self) {
+        let Some(code) = self.code.take() else {
+            return;
+        };
+        let text = code.trim_start_matches('\n');
+        for _ in text.len()..code.len() {
+            self.newline();
+        }
+        let inner = text.trim_end_matches('\n');
+        let after = text.len() - inner.len();
+        if inner.contains('\n') && self.list_depth == 0 && self.at_line_start() {
+            self.close_marks(0, None);
+            self.space.clear();
+            self.first_line = None;
+            let fence = "`".repeat(longest_run(inner, '`').max(2) + 1);
+            let block = format!("{fence}\n{inner}\n{fence}\n");
+            self.note.body.push_str(&block);
+            self.block_closed = true;
+        } else {
+            for (i, line) in inner.split('\n').enumerate() {
+                if i > 0 {
+                    self.newline();
+                }
+                self.piece(line, code_span);
+            }
+        }
+        for _ in 0..after {
+            self.newline();
         }
     }
 
     /// Le righe vuote in fondo al corpo si tolgono: ne decide chi scrive dopo.
-    /// Mai quelle prima di un collegamento aperto: `start` resta un suo posto.
     fn trim_lines(&mut self) {
-        let floor = self.link.as_ref().map_or(0, |link| link.start);
-        let kept = self.note.body[floor..].trim_end_matches('\n').len();
-        self.note.body.truncate(floor + kept);
+        let kept = self.note.body.trim_end_matches('\n').len();
+        self.note.body.truncate(kept);
     }
 
-    /// Un `link:url`: Tomboy mette l'indirizzo nel testo dell'elemento.
-    fn close_link(&mut self) {
-        let Some(OpenLink {
-            start,
-            url,
-            raw,
-            styled,
-        }) = self.link.take()
-        else {
-            return;
-        };
-        let text = self.note.body.split_off(start);
-        let shown = text.trim();
-        let raw = raw.trim();
-        let target = url.as_deref().unwrap_or(raw);
-        let plain = !target.contains(char::is_whitespace) && !target.contains(['<', '>']);
-        if target.is_empty() || (url.is_none() && !plain) {
-            // Un percorso con spazi, o niente: resta il testo.
-            self.note.body.push_str(&text);
-        } else if plain && !styled && target == raw && target.contains("://") {
-            self.note.body.push_str(&format!("<{target}>"));
-        } else {
-            let shown = if shown.is_empty() {
-                escape(target)
-            } else {
-                shown.to_string()
-            };
-            let target = target.replace('<', "%3C").replace('>', "%3E");
-            self.note.body.push_str(&format!("[{shown}](<{target}>)"));
+    /// Un elenco o una voce comincia: ciò che c'era prima finisce la sua riga.
+    fn end_line(&mut self) {
+        if self.code.is_some() {
+            self.close_code();
+            self.code = Some(String::new());
+        }
+        self.close_marks(0, None);
+        self.space.clear();
+        self.drop_title();
+        self.block_closed = false;
+    }
+
+    fn lost(&mut self, name: &str) {
+        if !self.note.styles.iter().any(|seen| seen == name) {
+            self.note.styles.push(name.to_string());
         }
     }
+}
+
+/// Un `link:url`: Tomboy mette l'indirizzo nel testo dell'elemento.
+fn web_link(text: &str, url: Option<&str>, raw: &str, styled: bool) -> String {
+    let target = url.unwrap_or(raw);
+    let plain = !target.contains(char::is_whitespace) && !target.contains(['<', '>']);
+    if url.is_none() && !plain {
+        // Un percorso con spazi: resta il testo.
+        return text.to_string();
+    }
+    if plain && !styled && target == raw && target.contains("://") {
+        return format!("<{target}>");
+    }
+    let target = target.replace('<', "%3C").replace('>', "%3E");
+    format!("[{text}](<{target}>)")
+}
+
+/// Un `link:internal` dice il titolo di una nota, e il suo file ne prende il
+/// nome ([`TomboyNote::file`]).
+fn internal_link(title: &str) -> String {
+    let stem = crate::common::title_file_stem(title).unwrap_or_else(|| title.to_string());
+    if !stem.contains(['#', '^', '[', ']', '|']) {
+        return wikilink(&stem, title);
+    }
+    // `[[C#]]` porterebbe a un titolo dentro la nota «C».
+    let mut path = String::new();
+    for c in stem.chars() {
+        match c {
+            '#' | '^' | '[' | ']' | '|' | '%' | '<' | '>' => {
+                path.push_str(&format!("%{:02X}", u32::from(c)));
+            }
+            c => path.push(c),
+        }
+    }
+    format!("[{}](<{path}.md>)", escape(title))
 }
 
 /// Il segno Markdown che apre e chiude uno stile.
@@ -171,7 +351,6 @@ fn mark(name: &str) -> Option<&'static str> {
         "italic" => "_",
         "strikethrough" => "~~",
         "highlight" => "==",
-        "monospace" => "`",
         _ => return None,
     })
 }
@@ -182,6 +361,7 @@ impl XmlSink for TomboyCollector {
             self.flush_run();
             match tag.name.as_str() {
                 "list" => {
+                    self.end_line();
                     self.trim_lines();
                     if self.list_depth == 0 && !self.note.body.is_empty() {
                         self.note.body.push('\n');
@@ -189,6 +369,7 @@ impl XmlSink for TomboyCollector {
                     self.list_depth += 1;
                 }
                 "list-item" => {
+                    self.end_line();
                     // La prima voce tiene la riga vuota che stacca l'elenco.
                     if !self.note.body.ends_with('\n') || self.list_depth > 1 {
                         self.trim_lines();
@@ -201,33 +382,25 @@ impl XmlSink for TomboyCollector {
                     self.note.body.push_str("- ");
                     self.item_open = true;
                 }
-                "link:internal" => {
-                    self.note.body.push_str("[[");
-                    self.verbatim += 1;
-                }
+                "monospace" if self.code.is_none() => self.code = Some(String::new()),
+                // Nel codice un segno resterebbe scritto com'è.
+                name if self.code.is_some() => self.lost(name),
+                "link:internal" => self.internal += 1,
                 "link:url" => {
                     let url = tag.attrs.iter().find(|(k, _)| k == "url");
-                    self.link = Some(OpenLink {
-                        start: self.note.body.len(),
-                        url: url
-                            .map(|(_, v)| v.trim().to_string())
-                            .filter(|v| !v.is_empty()),
-                        raw: String::new(),
-                        styled: false,
-                    });
+                    let url = url
+                        .map(|(_, v)| v.trim().to_string())
+                        .filter(|v| !v.is_empty());
+                    self.links += 1;
+                    self.wanted.push(Some(Mark::Link(self.links, url)));
                 }
                 name => match mark(name) {
-                    Some(mark) => {
-                        self.note.body.push_str(mark);
-                        if let Some(link) = &mut self.link {
-                            link.styled = true;
-                        }
-                        self.verbatim += usize::from(name == "monospace");
+                    Some(sign) => {
+                        let style = Some(Mark::Style(sign));
+                        let again = self.wanted.contains(&style);
+                        self.wanted.push(style.filter(|_| !again));
                     }
-                    None if !self.note.styles.iter().any(|seen| seen == name) => {
-                        self.note.styles.push(name.to_string());
-                    }
-                    None => {}
+                    None => self.lost(name),
                 },
             }
             return Ok(());
@@ -242,7 +415,10 @@ impl XmlSink for TomboyCollector {
             }
             "create-date" => self.begin(Field::Created),
             "last-change-date" => self.begin(Field::Updated),
-            "note-content" => self.begin(Field::Body),
+            "note-content" => {
+                self.begin(Field::Body);
+                self.first_line = Some(String::new());
+            }
             _ => {}
         }
         Ok(())
@@ -260,27 +436,33 @@ impl XmlSink for TomboyCollector {
     fn end(&mut self, name: &str) -> Result<(), PluginError> {
         if self.field == Some(Field::Body) {
             self.flush_run();
-            if matches!(name, "monospace" | "link:internal") {
-                self.verbatim = self.verbatim.saturating_sub(1);
-            }
         }
         match (name, self.field) {
-            ("note-content", Some(Field::Body)) => self.field = None,
+            ("note-content", Some(Field::Body)) => {
+                self.close_code();
+                self.close_marks(0, None);
+                self.drop_title();
+                self.field = None;
+            }
             ("list", Some(Field::Body)) => {
+                self.end_line();
                 self.list_depth = self.list_depth.saturating_sub(1);
                 if self.list_depth == 0 {
                     // Senza una riga vuota il testo dopo entra nell'ultima voce.
                     self.trim_lines();
                     self.note.body.push_str("\n\n");
-                    self.list_closed = true;
+                    self.item_open = false;
+                    self.block_closed = true;
                 }
             }
-            ("link:internal", Some(Field::Body)) => self.note.body.push_str("]]"),
-            ("link:url", Some(Field::Body)) => self.close_link(),
-            (name, Some(Field::Body)) => {
-                if let Some(mark) = mark(name) {
-                    self.note.body.push_str(mark);
-                }
+            ("list-item", Some(Field::Body)) => {}
+            ("monospace", Some(Field::Body)) => self.close_code(),
+            (_, Some(Field::Body)) if self.code.is_some() => {}
+            ("link:internal", Some(Field::Body)) => {
+                self.internal = self.internal.saturating_sub(1);
+            }
+            (name, Some(Field::Body)) if name == "link:url" || mark(name).is_some() => {
+                self.wanted.pop();
             }
             ("title", Some(Field::Title)) => self.note.title = self.taken(),
             ("tag", Some(Field::Tag)) => {
@@ -329,7 +511,7 @@ impl TomboyNote {
     /// La cartella del taccuino, se la nota ne ha uno.
     pub(crate) fn folder(&self) -> Option<String> {
         self.notebook.as_deref().map(|name| {
-            crate::common::sanitize_component(name).unwrap_or_else(|| "notebook".to_string())
+            crate::common::title_file_stem(name).unwrap_or_else(|| "notebook".to_string())
         })
     }
 
@@ -337,7 +519,7 @@ impl TomboyNote {
     /// e i collegamenti fra le note dicono il titolo.
     pub(crate) fn file(&self) -> String {
         let stem =
-            crate::common::sanitize_component(&self.title).unwrap_or_else(|| "note".to_string());
+            crate::common::title_file_stem(&self.title).unwrap_or_else(|| "note".to_string());
         format!("{stem}.md")
     }
 }
