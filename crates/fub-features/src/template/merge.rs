@@ -2,12 +2,24 @@
 
 use super::*;
 
+mod entering;
+mod links;
+
+use crate::carried::{read, Read};
+use crate::footnotes::Taken;
+use entering::{after, changed, Entering};
+use links::retarget;
+
 /// Unisce note dentro una destinazione (P05.5): per ogni sorgente si legge il
 /// corpo, si accoda/prepone alla destinazione via edit CAS, e **solo dopo**
 /// che la destinazione è sicura la sorgente va nel cestino. Se l'edit
 /// fallisce, la sorgente resta dov'è e il guasto si conta e si dice
 /// (`Partial`): mai perdita silenziosa, mai merge distruttivo diretto.
 /// Undo: inverso degli edit + ripristino delle sorgenti cestinate.
+///
+/// Di ogni sorgente entrano il corpo, le proprietà che alla destinazione
+/// mancano e le voci nuove dei suoi elenchi; le note a piè di pagina con
+/// un'etichetta già presa ne ricevono una libera ([`Entering`]).
 pub(super) fn merge(
     args: Args<'_>,
     mode: InvokeMode,
@@ -53,28 +65,20 @@ pub(super) fn merge(
     // Preflight references and assets before editing *any* destination:
     // otherwise a failure discovered halfway through would leave a merge
     // duplicated in one note while the rest were silently skipped.
-    let mut bodies: Vec<(DocId, String)> = Vec::new();
+    let mut bodies: Vec<(DocId, Read)> = Vec::new();
     let mut relinks: Vec<PlannedEdit> = Vec::new();
     for source in &sources {
-        let body = host.read_document(source)?;
-        if text_policy::strip_bom(&body).trim().is_empty() {
+        let body = read(host, source)?;
+        if text_policy::strip_bom(&body.source).trim().is_empty() {
             continue;
         }
         check_relative_assets(host, source, &into, None)?;
         // Una sorgente che altri citano si può cestinare solo se i loro link
-        // passano alla destinazione: lo dice qui il piano dell'host, così la
-        // simulazione li mostra (anche quelli delle proprietà, che non sono
-        // backlink del testo), e un host che non lo sa fare rifiuta prima di
-        // toccare niente.
+        // passano alla destinazione, quelli del testo e quelli delle
+        // proprietà. Si sa già qui: la simulazione li mostra, e uno che non
+        // può passare ferma l'unione prima di toccare niente.
         if trash_sources {
-            match host.link_retarget_edits(source, &into) {
-                Ok(edits) => relinks.extend(edits.into_iter().filter(|edit| &edit.doc != source)),
-                Err(PluginError::Unserved(_)) if has_backlinks(host, source)? => {
-                    return Err(referenced(source))
-                }
-                Err(PluginError::Unserved(_)) => {}
-                Err(and) => return Err(and),
-            }
+            relinks.extend(retarget(host, source, &into)?);
         }
         bodies.push((source.clone(), body));
     }
@@ -89,22 +93,40 @@ pub(super) fn merge(
         ],
     );
     if mode.is_dry_run() {
-        let revision = host.document_revision(&into)?;
-        let source = host.read_document(&into)?;
-        let (at, lead) = if prepend {
-            merge_head(host, &into, &source)?
-        } else {
-            (source.len(), "")
+        let target = read(host, &into)?;
+        let mut taken = Taken::of(&target);
+        let mut text = target.source.clone();
+        let mut order: Vec<&(DocId, Read)> = bodies.iter().collect();
+        if prepend {
+            order.reverse();
+        }
+        for (source, body) in order {
+            // I link che l'unione porterà sulla destinazione, anche quelli di
+            // una sorgente verso sé stessa o verso un'altra che entra.
+            let moving: Vec<TextEdit> = relinks
+                .iter()
+                .filter(|edit| &edit.doc == source)
+                .flat_map(|edit| edit.edit.edits.iter().cloned())
+                .collect();
+            let entering = Entering::of(
+                host,
+                (source, body),
+                (&into, &text),
+                &mut taken,
+                &moving,
+                (prepend, &separator),
+            )?;
+            text = after(&text, &entering.edits);
+        }
+        let mut edits = vec![PlannedEdit::new(
+            into,
+            EditRequest::new(target.revision.clone(), changed(&target, &text)),
+        )];
+        let own = |edit: &PlannedEdit| {
+            let same = |(source, _): &(DocId, Read)| *source == edit.doc;
+            bodies.iter().any(same)
         };
-        let at = snap_to_boundary(&source, at);
-        let preview = if prepend {
-            format!("{lead}{}{separator}", join_bodies(&bodies, &separator))
-        } else {
-            format!("{separator}{}", join_bodies(&bodies, &separator))
-        };
-        let request = EditRequest::new(revision, vec![TextEdit::insert(at, preview)]);
-        let mut edits = vec![PlannedEdit::new(into, request)];
-        edits.extend(relinks);
+        edits.extend(relinks.into_iter().filter(|edit| !own(edit)));
         // Una sorgente che va nel cestino è una nota toccata.
         let trashed = bodies.iter().filter(|_| trash_sources);
         let plan = trashed.fold(
@@ -128,11 +150,16 @@ pub(super) fn merge(
     // Il testo che ogni sorgente deve avere ancora: quello letto prima, o
     // quello che le ha dato questa stessa unione portando sulla destinazione
     // un suo link verso una sorgente già entrata.
-    let mut expected: BTreeMap<DocId, String> = bodies.iter().cloned().collect();
+    let count = bodies.len();
+    let mut expected: BTreeMap<DocId, String> = bodies
+        .into_iter()
+        .map(|(source, body)| (source, body.source))
+        .collect();
+    let mut already: BTreeSet<String> = BTreeSet::new();
     for source in &queue {
         let body = expected[source].clone();
-        match host.read_document(source) {
-            Ok(latest) if latest == body => {}
+        let latest = match read(host, source) {
+            Ok(latest) if latest.source == body => latest,
             Ok(_) => {
                 failed.push(Failure::of(
                     source.clone(),
@@ -147,45 +174,33 @@ pub(super) fn merge(
                 failed.push(Failure::of(source.clone(), and));
                 continue;
             }
-        }
-        // La revisione prima del testo, come nella simulazione: così una
-        // destinazione cambiata fra le due domande è un conflitto.
-        let revision = match host.document_revision(&into) {
-            Ok(revision) => revision,
+        };
+        let entering = read(host, &into).and_then(|target| {
+            let mut taken = Taken::of(&target);
+            let entering = Entering::of(
+                host,
+                (source, &latest),
+                (&into, &target.source),
+                &mut taken,
+                &[],
+                (prepend, &separator),
+            )?;
+            Ok((
+                EditRequest::new(target.revision, entering.edits),
+                entering.already,
+            ))
+        });
+        let (request, differing) = match entering {
+            Ok(entering) => entering,
             Err(and) => {
                 failed.push(Failure::of(source.clone(), and));
                 continue;
             }
         };
-        let current = match host.read_document(&into) {
-            Ok(current) => current,
-            Err(and) => {
-                failed.push(Failure::of(source.clone(), and));
-                continue;
-            }
-        };
-        let (at, lead) = if prepend {
-            match merge_head(host, &into, &current) {
-                Ok(head) => head,
-                Err(and) => {
-                    failed.push(Failure::of(source.clone(), and));
-                    continue;
-                }
-            }
-        } else {
-            (current.len(), "")
-        };
-        let at = snap_to_boundary(&current, at);
-        let inserted = text_policy::strip_bom(&body);
-        let text = if prepend {
-            format!("{lead}{inserted}{separator}")
-        } else {
-            format!("{separator}{inserted}")
-        };
-        let request = EditRequest::new(revision, vec![TextEdit::insert(at, text)]);
         match host.apply_edit(&into, request) {
             Ok(report) => {
                 made += 1;
+                already.extend(differing);
                 back_edits.push(PlannedEdit::new(into.clone(), report.inverse()));
                 if trash_sources {
                     // I link verso la sorgente passano alla destinazione, che
@@ -219,7 +234,17 @@ pub(super) fn merge(
             Err(and) => failed.push(Failure::of(source.clone(), and)),
         }
     }
-    let notify = if failed.is_empty() {
+    let notify = if failed.is_empty() && !already.is_empty() {
+        let keys: Vec<String> = already.into_iter().collect();
+        Text::message(
+            D_MERGE_ALREADY,
+            vec![
+                Arg::int(A_COUNT, made as i64),
+                Arg::text(A_DOC, into.as_str()),
+                Arg::text(A_KEYS, keys.join(", ")),
+            ],
+        )
+    } else if failed.is_empty() {
         Text::message(
             D_MERGE,
             vec![
@@ -267,7 +292,7 @@ pub(super) fn merge(
         ),
         steps,
     };
-    let count = Partial::of(bodies.len(), made, failed);
+    let count = Partial::of(count, made, failed);
     Ok(CommandOutcome::notify(notify)
         .undoable(undo)
         .partially(count))
@@ -305,15 +330,7 @@ fn move_links(
     back_edits: &mut Vec<PlannedEdit>,
     expected: &mut BTreeMap<DocId, String>,
 ) -> Result<(), PluginError> {
-    let edits = match host.link_retarget_edits(source, into) {
-        Ok(edits) => edits,
-        Err(PluginError::Unserved(_)) if has_backlinks(host, source)? => {
-            return Err(referenced(source))
-        }
-        Err(PluginError::Unserved(_)) => return Ok(()),
-        Err(and) => return Err(and),
-    };
-    for edit in edits {
+    for edit in retarget(host, source, into)? {
         if &edit.doc == source {
             continue;
         }
@@ -324,43 +341,4 @@ fn move_links(
         }
     }
     Ok(())
-}
-
-/// Dove entra un'unione in testa: dopo il BOM e dopo il frontmatter della
-/// destinazione, che deve restare la prima cosa del file. Lo dice il modello
-/// ([`fub_abi::model::DocumentModel::body_start`]), qualunque sia la sintassi
-/// del frontmatter.
-/// Il secondo valore è il terminatore che manca quando il frontmatter chiude il
-/// file senza andare a capo.
-fn merge_head(
-    host: &dyn HostApi,
-    doc: &DocId,
-    source: &str,
-) -> Result<(usize, &'static str), PluginError> {
-    // Un modello che non viene da `source`: la destinazione è cambiata fra le
-    // due letture.
-    let start = host.read_model(doc)?.body_start(source).map_err(|_| {
-        PluginError::Conflict(Text::message(
-            E_SOURCE_CHANGED,
-            vec![Arg::text(A_DOC, doc.as_str())],
-        ))
-    })?;
-    Ok(match start {
-        None => (text_policy::bom_len(source), ""),
-        Some(at) if at == source.len() && !source.ends_with(['\n', '\r']) => {
-            (at, text_policy::line_break(source))
-        }
-        Some(at) => (at, ""),
-    })
-}
-
-/// I corpi uniti nell'ordine delle sorgenti, senza il loro BOM, col separatore
-/// fra i blocchi e mai ai bordi del documento: chi chiama aggiunge il
-/// separatore dal lato giusto (testa per prepend, coda per append).
-fn join_bodies(bodies: &[(DocId, String)], separator: &str) -> String {
-    bodies
-        .iter()
-        .map(|(_, b)| text_policy::strip_bom(b))
-        .collect::<Vec<_>>()
-        .join(separator)
 }

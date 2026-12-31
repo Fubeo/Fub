@@ -255,6 +255,11 @@ Lo stesso presidio rifiuta, nelle due lingue, i modi della riga di comando:
 backtick, la parola «path» e «Assente =» (o «Absent =») per dire cosa succede
 a un campo vuoto.
 
+Il campo obbligatorio che chiede su quale documento agire (il parametro `doc`)
+parte dal documento aperto nel riquadro col fuoco. Se è il primo campo il suo
+testo è già scelto, e scrivere lo sostituisce. Gli altri campi che chiedono un
+documento, come la destinazione, restano vuoti.
+
 ## Limiti
 
 - Il modo Persone elenca le persone, non i giorni.

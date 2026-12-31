@@ -415,3 +415,23 @@ describe("svuotare le proprietà", () => {
     expect(state.doc.toString()).toBe(doc);
   });
 });
+
+describe("togliere l'ultima proprietà", () => {
+  const without = (doc: string): string => {
+    const state = EditorState.create({ doc });
+    const change = setProperty(state, "a", null);
+    return change ? state.update({ changes: change }).state.doc.toString() : doc;
+  };
+
+  it("toglie anche le due righe ---", () => {
+    expect(without("---\na: 1\n---\n# Testo\n")).toBe("# Testo\n");
+    expect(without("---\na:\n  - x\n  - y\n\n---")).toBe("");
+    expect(without("\ufeff---\na: 1\n---\nTesto")).toBe("\ufeffTesto");
+  });
+
+  it("le lascia se il blocco ha altro, o se il testo diventerebbe un frontmatter", () => {
+    expect(without("---\na: 1\nb: 2\n---\nTesto")).toBe("---\nb: 2\n---\nTesto");
+    expect(without("---\n# nota\na: 1\n---\nTesto")).toBe("---\n# nota\n---\nTesto");
+    expect(without("---\na: 1\n---\n---\nb: 2\n---\n")).toBe("---\n---\n---\nb: 2\n---\n");
+  });
+});

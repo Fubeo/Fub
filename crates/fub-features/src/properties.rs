@@ -132,6 +132,10 @@ const ADD_SUBMIT: &str = "add_submit";
 const ADD_SECTION: &str = "add_section";
 const REMOVE_LABEL: &str = "remove_label";
 const E_EMPTY_KEY: &str = "e_empty_key";
+/// Una proprietà rinominata con il suo stesso nome.
+const E_SAME_KEY: &str = "e_same_key";
+/// Il nome nuovo di una proprietà ha già, nel vault, un tipo diverso.
+const E_KEY_OTHER_TYPE: &str = "e_key_other_type";
 /// Il nome nuovo di una proprietà è già di un'altra, nella stessa nota.
 const E_KEY_TAKEN: &str = "e_key_taken";
 /// Un testo al posto di una proprietà che è un oggetto YAML.
@@ -506,7 +510,11 @@ fn only_this_changes(
 ) -> Result<(), PluginError> {
     let (mut wanted, after) = reread(source, edits).map_err(yaml_error)?;
     change(&mut wanted);
-    let mut after = after.ok_or_else(|| unsafe_edit(key))?;
+    // Senza più proprietà il blocco può non esserci.
+    let mut after = match after {
+        None if wanted.is_empty() => Map::new(),
+        after => after.ok_or_else(|| unsafe_edit(key))?,
+    };
     if after.remove(key).is_some() == wanted.remove(key).is_some() && after == wanted {
         return Ok(());
     }
@@ -643,9 +651,20 @@ fn property_edit(
                 let end = source[entry.end..closing]
                     .find('\n')
                     .map_or(entry.end, |offset| entry.end + offset + 1);
-                // Fra i due `---` resta almeno una riga: attaccati non sono più
-                // un frontmatter, e nella nota si vedrebbero come due righe.
-                let empty = end == closing && entries.len() == 1 && entry.key.line == first;
+                let blank = |around: std::ops::Range<usize>| source[around].trim().is_empty();
+                let empty = blank(first..entry.key.line) && blank(end..closing);
+                let whole = frontmatter_span(source);
+                let text_opens_one = source[whole.end..]
+                    .lines()
+                    .next()
+                    .is_some_and(|line| line.trim() == "---");
+                if empty && !text_opens_one {
+                    // Due `---` rimaste sole non dicono niente.
+                    return Ok(TextEdit::replace(whole, String::new()));
+                }
+                // Il testo che comincia con `---` diventerebbe lui il blocco:
+                // questo resta, con una riga, perché due `---` attaccati non
+                // sono più un frontmatter.
                 TextEdit::replace(
                     Span::new(entry.key.line, end),
                     if empty { eol } else { "" }.to_string(),

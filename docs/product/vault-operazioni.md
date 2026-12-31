@@ -55,6 +55,31 @@ che non finisce con `.pdf` o un PDF che non c'è non si annotano. Il PDF non si
 scrive mai. Impronta e numero di pagine li scrive l'editor col primo gesto,
 come racconta [Annotazioni dei PDF](pdf-annotations.md).
 
+## Estrarre e unire note
+
+«Estrai in una nota» sposta il testo scelto, «Unisci note» aggiunge una o più
+note a un'altra, in coda o in testa. In tutti e due i casi:
+
+- le **note a piè di pagina** seguono il testo che le richiama. Se la nota di
+  arrivo ha già quell'etichetta, chi entra ne riceve una libera; una
+  definizione richiamata anche da ciò che resta è copiata, non tolta;
+- i **link wiki** verso un titolo o un blocco spostato, nella nota di partenza e
+  nelle altre, passano alla nota di arrivo;
+- la simulazione mostra il testo che poi si trova, e un annullamento solo
+  riporta tutto com'era.
+
+Unendo, le proprietà di una nota che entra non diventano testo: quelle che
+mancano passano fra le proprietà della nota di arrivo, scritte com'erano, e agli
+elenchi presenti in tutte e due si aggiungono le voci nuove. Dove i valori sono
+diversi resta quello della nota di arrivo, e così il suo `title`: il messaggio
+nomina le proprietà lasciate fuori. Proprietà che non si leggono, o che il
+formato della nota di arrivo non ha, restano nel testo parola per parola.
+
+Le note che citano quella unita, nel testo o in una proprietà, passano a citare
+la nota di arrivo prima che l'altra vada nel cestino. Un collegamento che non si
+può riscrivere ferma l'unione prima di toccare le note, e il messaggio dice
+quale; con `trash: false` le note unite restano, e i collegamenti con loro.
+
 ## Explorer e cartelle
 
 L'albero dei file, le cartelle nuove e le operazioni su una cartella intera

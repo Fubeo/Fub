@@ -531,8 +531,12 @@ const guardOpening = EditorState.transactionFilter.of((transaction) => {
   const openingEnd = doc.lineAt(block.from).to;
   const closingFrom = doc.line(block.closing).from;
   const seen: { inserted: string | null } = { inserted: null };
+  // La testata che toglie l'ultima voce toglie il blocco intero: niente resta
+  // a metà. Una cancellazione da tastiera (`delete…`) non è questo caso.
+  const byHeader = transaction.annotation(Transaction.userEvent) === "input";
   transaction.changes.iterChanges((fromA, toA, _fromB, _toB, text) => {
     if (fromA > block.to || toA < block.from) return;
+    if (byHeader && text.length === 0 && toA >= block.to && /^\ufeff?$/u.test(doc.sliceString(block.from, fromA))) return;
     // Fino a `closingFrom` compreso solo da un inizio di riga: togliere l'a
     // capo prima della chiusura la attaccherebbe alla voce (`stato: x---`).
     if (fromA > openingEnd && (toA < closingFrom || (toA === closingFrom && fromA === doc.lineAt(fromA).from))) return;
@@ -766,6 +770,20 @@ function keyLength(line: string): number {
   return line.slice(0, line.indexOf(":")).trimEnd().length;
 }
 
+/// Il frontmatter intero, righe `---` comprese, se `entry` è tutto ciò che ha:
+/// due `---` rimaste sole non dicono niente. Un commento lo tiene, e lo tiene
+/// un testo che comincia con `---`, che diventerebbe lui il frontmatter.
+function emptiedBlock(state: EditorState, block: PropertyBlock, entry: PropertyEntry): { from: number; to: number; insert: string } | null {
+  const doc = state.doc;
+  const opening = doc.lineAt(block.from);
+  const closing = doc.line(block.closing);
+  const others = doc.sliceString(opening.to, entry.from) + doc.sliceString(entry.to, closing.from);
+  if (block.unreadable || others.trim() !== "") return null;
+  if (block.closing < doc.lines && doc.line(block.closing + 1).text.trim() === "---") return null;
+  const from = doc.sliceString(0, 1) === "\ufeff" ? 1 : block.from;
+  return { from, to: Math.min(closing.to + 1, doc.length), insert: "" };
+}
+
 function setPropertyText(
   state: EditorState,
   block: PropertyBlock | null,
@@ -779,6 +797,8 @@ function setPropertyText(
   }
   if (entry) {
     if (text === null) {
+      const whole = emptiedBlock(state, block, entry);
+      if (whole) return whole;
       const to = entry.to < state.doc.length ? entry.to + 1 : entry.to;
       return { from: entry.from, to, insert: "" };
     }

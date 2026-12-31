@@ -633,7 +633,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     ? { cellValue: (slot: HTMLElement, life: Lifetime) => hostCellSlot(slot, life, cellValues) }
     : {};
   const profile = createMarkdownProfile({
-    nextOccurrence: nextTaskOccurrence,
+    nextOccurrence: nextTaskOccurrence, inCard: hosted,
     ...(opts.noteFacts ? { noteFacts: noteFactsExtensions({ current: () => facts, actions: factsActions }) } : {}),
     callbacks: {
       openWikilink,

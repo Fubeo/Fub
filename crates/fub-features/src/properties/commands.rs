@@ -912,9 +912,10 @@ fn rename_property_key(
         return Err(PluginError::BadArgs(Text::key(E_EMPTY_KEY)));
     }
     if old == new {
-        return Err(PluginError::BadArgs(
-            "la nuova chiave deve essere diversa".into(),
-        ));
+        return Err(PluginError::BadArgs(Text::message(
+            E_SAME_KEY,
+            vec![Arg::text(KEY, new)],
+        )));
     }
     // Un tipo incompatibile si dice prima di toccare le note.
     let carried = carried_type(host, old, new)?;
@@ -1043,9 +1044,10 @@ fn carried_type(
         return Ok(None);
     };
     if types.resolve(new).is_some_and(|existing| existing != kind) {
-        return Err(PluginError::Conflict(
-            format!("tipo incompatibile per «{new}»").into(),
-        ));
+        return Err(PluginError::Conflict(Text::message(
+            E_KEY_OTHER_TYPE,
+            vec![Arg::text(KEY, new)],
+        )));
     }
     types.types.insert(new.to_string(), kind);
     // Le opzioni di una Selezione o di uno Stato e il bersaglio di una
