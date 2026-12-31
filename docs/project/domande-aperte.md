@@ -63,3 +63,8 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   stesso colore. Le strade: allontanare la tinta dei segni d'errore, come già
   fa lo stato; lasciare così. Consigliata: allontanarla, con le foto di prima e
   dopo. Chiesta il 2026-12-29.
+- **Il lavoro fermo sull'editor delle note** (cartella `editor-note-live`):
+  riprenderlo dalle modifiche non salvate e unirlo a controlli verdi, o
+  lasciarlo fermo. Consigliata: riprenderlo, perché diversi difetti veri
+  dell'editor stanno nei suoi file; dopo, il restauro grafico o i file ODT.
+  Chiesta il 2026-12-31.

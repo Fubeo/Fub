@@ -260,6 +260,10 @@ parte dal documento aperto nel riquadro col fuoco. Se è il primo campo il suo
 testo è già scelto, e scrivere lo sostituisce. Gli altri campi che chiedono un
 documento, come la destinazione, restano vuoti.
 
+Un comando rifiutato lascia aperta la palette e dice il motivo in fondo al
+modulo o al piano, una volta sola. Se la palette è stata chiusa prima della
+risposta, il motivo arriva come avviso.
+
 ## Limiti
 
 - Il modo Persone elenca le persone, non i giorni.
