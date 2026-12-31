@@ -6,6 +6,7 @@ import io
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import tempfile
@@ -354,6 +355,16 @@ class Sfuggiti(Prova):
         difetti.raccogli_riparazioni({})
         esito = {x["n"]: (x["corr"], x["vicine"]) for x in difetti.sfuggiti(ORA - G, ORA, rossi=[])}
         self.assertEqual(esito, {1: ([3], []), 2: ([], [3]), 3: ([], [])})
+
+    def test_un_rosso_a_caso_noto_non_e_un_difetto_sfuggito(self):
+        self.metti(difetti, "instabili_noti", lambda: [("#588", re.compile("compito lungo"))])
+        base.aggiungi("pr", {"t": round(ORA - 7200), "n": 1, "titolo": "feat: a", "unita": True, "ramo": "r1", "merge": "m1", "file": ["a.py"]})
+        base.aggiungi("ci", {"t": round(ORA - 3600), "sha": "m1", "flusso": "CI", "ramo": "main", "evento": "push", "esito": "failure"})
+        for prove, main, caso in ((["un compito lungo"], [], ["un compito lungo"]), (["un compito lungo", "vero"], ["vero"], []), ([], ["banco"], [])):
+            with self.subTest(prove=prove):
+                rosso = {"sha": "m1", "job": "banco", "ramo": "main", "evento": "push", "caso": False, "prove": prove}
+                [x] = difetti.sfuggiti(ORA - G, ORA, rossi=[rosso])
+                self.assertEqual((x["main"], x["main_caso"]), (main, caso))
 
 
 class Metodo(Prova):

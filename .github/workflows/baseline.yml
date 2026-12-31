@@ -2,7 +2,7 @@ name: baseline dal runner
 
 # Quando la CI di una PR cade soltanto sul banco visivo, questo workflow
 # committa sul ramo della PR le foto che il runner ha scattato (le nuove e le
-# cambiate) e rilancia `ci.yml` a mano con `riuso_di`: la corsa nuova rifà
+# diverse, anche sotto la soglia del confronto) e rilancia `ci.yml` a mano con `riuso_di`: la corsa nuova rifà
 # soltanto il banco visivo e conta gli altri job come nella corsa caduta
 # (docs/development/testing-and-quality.md#le-baseline-dal-runner).
 #

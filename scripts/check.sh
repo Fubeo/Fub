@@ -153,6 +153,7 @@ rust_guards() {
   run "profilo dev deciso" node .github/scripts/check-dev-profile.mjs
   run "file di prova compilati" bash -c 'node .github/scripts/check-test-binari.mjs --self-test && node .github/scripts/check-test-binari.mjs'
   run "test Rust che leggono il client" bash -c 'node .github/scripts/prove-del-client.mjs --self-test && node .github/scripts/prove-del-client.mjs > /dev/null'
+  run "test del client per posto" node .github/scripts/test-del-client-toccati.mjs --self-test
   run "SBOM = Cargo.lock" bash -c "node .github/scripts/sbom.mjs --self-test && node .github/scripts/sbom.mjs --out '$LOG_DIR/fub-sbom.spdx.json'"
 }
 
