@@ -21,6 +21,7 @@ import { formulaPaste } from "./math/paste";
 import { openLinkKeymap } from "./open-link";
 import { markdownSupport } from "./grammar";
 import { bareBrackets } from "./bare-brackets";
+import { cardNote } from "./card-rows";
 import { frontmatterRange } from "./render";
 import { blockIdMarks } from "./block-id";
 import { transformKeymap } from "./blocks/transform";
@@ -149,6 +150,9 @@ export interface MarkdownProfileOptions {
   /// La regola della ricorrenza dei compiti (`task-toggle.ts`): senza, la
   /// spunta di un compito `🔁` non fa nascere il successivo.
   readonly nextOccurrence?: NextOccurrence;
+  /// La nota si scrive in una scheda della lavagna: in Scrittura le righe
+  /// stanno dove le mette la scheda letta (`card-rows.ts`).
+  readonly inCard?: boolean;
 }
 
 export interface MarkdownProfile {
@@ -205,6 +209,7 @@ export function createMarkdownProfile(options: MarkdownProfileOptions): Markdown
         // I Blocchi stanno dentro Scrittura, sopra la resa viva; la
         // rivelazione dei segni resta quella di `editor.live-reveal`.
         previewOn && blocks !== null ? blocks : [],
+        previewOn && options.inCard ? cardNote() : [],
         previewOn && options.noteFacts ? [options.noteFacts.field, blocks === null ? options.noteFacts.live : []] : [],
         markdownCompletions(options.completions),
         options.nextOccurrence ? taskRecurrence.of(options.nextOccurrence) : [],

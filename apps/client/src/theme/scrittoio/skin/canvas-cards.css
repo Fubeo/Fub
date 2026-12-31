@@ -1044,14 +1044,63 @@
    lascia fra loro, e dopo un titolo quella distanza la dà già il titolo:
    aprendo la scheda i blocchi sotto non scendono. Sotto il cursore, e in
    fondo al testo, torna una riga intera, perché ci si scrive. */
-.canvas-card-note .cm-content > .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+.canvas-card-note .cm-content > .cm-line:not(.cm-activeLine, :last-child):is(.cm-fub-card-blank, :has(> br:only-child)) {
   height: var(--space-4);
   overflow: hidden;
   line-height: var(--space-4);
 }
-.canvas-card-note .cm-content > .cm-fub-heading-line + .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+.canvas-card-note .cm-content > .cm-line.cm-fub-card-blank.cm-fub-card-none:not(.cm-activeLine, :last-child),
+.canvas-card-note .cm-content > .cm-fub-heading-line + .cm-line:not(.cm-activeLine, :last-child):is(.cm-fub-card-blank, :has(> br:only-child)) {
   height: 0;
   line-height: 0;
+}
+/* Due blocchi senza riga vuota in mezzo (le voci di un elenco, un elenco subito
+   sotto il suo paragrafo) sulla scheda letta hanno la stessa distanza: qui la
+   porta la riga di sotto (`card-rows.ts`). */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-card-gap {
+  padding-top: var(--space-4);
+}
+/* La voce di un elenco sta al rientro della scheda letta (`ul, ol`, più sopra),
+   uno per ogni lista che la contiene, e il suo segno alla sua sinistra. Il testo
+   di un compito comincia dopo la casella e va a capo sotto di lei: la casella ha
+   le misure che ha a riposo (`controls.css`). */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-card-item {
+  padding-left: calc(1.3em * var(--file-depth));
+}
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-card-task {
+  text-indent: calc(16px - var(--file-hang));
+}
+/* Il margine a sinistra del pallino resterebbe fuori dalla misura del segno, e
+   sposterebbe il testo. */
+.canvas-card-note .cm-editor .cm-content .cm-fub-bullet {
+  margin-inline-start: 0;
+}
+.canvas-card-note .cm-editor .cm-content .cm-fub-checkbox {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  vertical-align: -3px;
+}
+/* La citazione letta su una scheda è testo come l'altro, senza filo né rientro:
+   aprendola resta lì. Il suo `>`, sulla riga del cursore, sta nel margine. */
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-quote {
+  border-left: 0;
+  color: inherit;
+  font-style: inherit;
+}
+.canvas-card-note .cm-editor .cm-content > .cm-line.cm-fub-quote:not(.cm-fub-card-item) {
+  padding-left: 0;
+}
+/* I segni a sinistra del testo (il numero di una voce, il `>`) si disegnano nel
+   margine della scheda: l'editor, che ritaglia ciò che esce, ci arriva. */
+.canvas-text-live,
+.canvas-card-note:not(.canvas-text-live) > .cm-editor {
+  margin-inline: calc(-1 * var(--space-5));
+}
+.canvas-card-note .cm-editor .cm-scroller {
+  padding-inline: var(--space-5);
 }
 /* La testata della pagina (titolo grande, proprietà, fatti) è del foglio: la
    nota letta nella scheda non ce l'ha, e aprendola spingerebbe giù il testo.

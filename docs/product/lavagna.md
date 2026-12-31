@@ -165,7 +165,9 @@ disco ([scrivere dentro una scheda](../reference/canvas-cards.md#scrivere-dentro
   quella appena nata. Le lettere scritte subito dopo un doppio clic che non
   apre niente (su un filo, su un controllo, a lavagna di sola lettura) non
   diventano tasti degli strumenti: la barra dice che non sono finite in nessuna
-  scheda; il clic seguente le rende di nuovo tasti. Il testo resta nel
+  scheda; il clic seguente le rende di nuovo tasti. Aprendo una scheda per
+  scriverci le righe restano dov'erano, anche in elenchi e citazioni; sulla
+  riga del cursore compaiono i segni del Markdown. Il testo resta nel
   `.canvas`. La scheda cresce col testo fino a
   480 px di larghezza, poi va a capo; Ctrl+Invio apre una scheda nuova sotto,
   Ctrl+Maiusc+Invio a destra con un filo. «Aggiungi testo» (la barra dei

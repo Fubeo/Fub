@@ -4,6 +4,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { forceParsing } from "@codemirror/language";
 import { EditorState, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
+import { insideCard } from "./card-rows";
 import { markdownGrammar } from "./grammar";
 import { listPrefixes, widthsHold } from "./hanging";
 
@@ -47,6 +48,24 @@ describe("le righe che continuano una voce", () => {
       ["> - ", null],
       [">   ", "> - in citazione"],
     ]);
+  });
+});
+
+describe("le voci in una scheda della lavagna", () => {
+  const doc = "- uno\n\n  altro paragrafo\n  - due\n- [/] tre\n- [ ] quattro";
+  const found = (card: boolean) => {
+    const view = new EditorView({ parent: document.body, state: EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), insideCard.of(card)] }) });
+    views.push(view);
+    forceParsing(view, doc.length, 10_000);
+    return listPrefixes(view).map(({ line, end, depth, task }) => [doc.slice(line, end), depth, task === true]);
+  };
+
+  it("dicono quante liste le contengono, e portano con sé i loro altri paragrafi e ogni casella", () => {
+    expect(found(true)).toEqual([["- ", 1, false], ["  ", 1, false], ["  - ", 2, false], ["- [/] ", 1, true], ["- [ ] ", 1, true]]);
+  });
+
+  it("fuori da una scheda restano com'erano", () => {
+    expect(found(false)).toEqual([["- ", 1, false], ["  - ", 2, false], ["- ", 1, false], ["- [ ] ", 1, true]]);
   });
 });
 

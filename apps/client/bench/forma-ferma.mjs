@@ -3,6 +3,8 @@
 // della lavagna. Per le note c'è `cursore-fermo.mjs`. Le celle di una Base sono
 // già campi, e non aprono niente; il titolo di una scheda mostra il suo `#`
 // quando il cursore ci arriva, come nelle note, e qui si prova il paragrafo.
+// «lavagna righe» apre una scheda con elenchi, compiti e una citazione, e guarda
+// ogni parola invece della prima.
 //
 //     npm run bench:forma                          # tutti, a 1280 e a 700 px
 //     node bench/forma-ferma.mjs --only=foglio     # quelli col nome che comincia così (più d'uno con le virgole)
@@ -160,15 +162,64 @@ async function prova(page, base, caso, larga) {
   return { nome: caso.nome, difetti, numeri };
 }
 
+/// Una scheda con ogni specie di riga che ha un rientro o una distanza sua. Il
+/// cursore entra nella prima riga, che non ha segni: le altre non hanno ragione
+/// di muoversi. Le parole sono tutte diverse: ognuna si ritrova dal suo nome.
+const RIGHE = [
+  "capo", "a capo semplice", "- voce lunga che non sta tutta sulla riga della scheda e scende", "- altra", "  - dentro", "    1. fondo", "",
+  "9. nove", "10. dieci", "", "- [ ] compito che prende anche lui due righe intere, forse tre", "- [x] fatto", "", "- [ ] staccato", "",
+  "> citata", "> seguente", ">", "> - elencata", "> - ultima", "", "fine",
+].join("\n");
+
+/// Dove comincia ogni parola della scheda, letta o aperta.
+function parole(page) {
+  return page.evaluate(() => {
+    const radice = document.querySelector(".pane.focus .canvas-text-live:not([hidden]) .cm-content") ?? document.querySelector(".pane.focus .canvas-markdown");
+    const giro = document.createTreeWalker(radice, NodeFilter.SHOW_TEXT);
+    const viste = {};
+    while (giro.nextNode()) for (const m of giro.currentNode.data.matchAll(/\p{L}{4,}/gu)) {
+      const r = document.createRange();
+      r.setStart(giro.currentNode, m.index); r.setEnd(giro.currentNode, m.index + m[0].length);
+      const b = r.getClientRects()[0];
+      if (b) viste[m[0]] ??= { x: b.left, y: (b.top + b.bottom) / 2 };
+    }
+    return viste;
+  });
+}
+
+async function provaRighe(page, base, larga) {
+  const nome = "lavagna righe";
+  const tela = JSON.stringify({ nodes: [{ id: "righe", type: "text", x: 0, y: 0, width: 300, height: 640, text: RIGHE }], edges: [] });
+  await apriNota(page, base, luce, { query: LAVAGNA.query, finestra: { width: larga, height: 1000 }, scena: async (p) => {
+    await p.evaluate((testo) => window.bench.writeFromOutside("Lavagne/Statistica.canvas", testo), tela);
+    await openBoard(p, "Lavagne/Statistica.canvas");
+    await p.waitForSelector(".pane.focus .canvas-markdown li");
+  } });
+  await fotogrammi(page, 20);
+  const prima = await parole(page);
+  await page.mouse.dblclick(prima.capo.x + 6, prima.capo.y);
+  await page.waitForSelector(".pane.focus .canvas-text-live:not([hidden]) .cm-content");
+  await fotogrammi(page, 30);
+  await page.screenshot({ path: join(cartella, `${larga}-lavagna-righe.png`) });
+  const dopo = await parole(page);
+  const difetti = [];
+  for (const [parola, da] of Object.entries(prima)) {
+    const a = dopo[parola];
+    if (!a) difetti.push(`«${parola}» non si vede più`);
+    else if (Math.abs(a.x - da.x) > SOGLIA || Math.abs(a.y - da.y) > SOGLIA) difetti.push(`«${parola}» si sposta di ${px(a.x - da.x)}, ${px(a.y - da.y)}`);
+  }
+  return { nome, difetti, numeri: { parole: Object.keys(prima).length } };
+}
+
 await mkdir(cartella, { recursive: true });
 const palco = await openStage({ port: Number(opzione("port") ?? process.env.FUB_BENCH_PORT ?? 1431), watch: false });
 const referto = [];
 try {
   for (const larga of larghe) {
     const page = await openPage(palco.browser, luce, { clock: false });
-    for (const caso of CASI) {
+    for (const caso of [...CASI, { nome: "lavagna righe" }]) {
       if (solo && !solo.some((s) => caso.nome.startsWith(s))) continue;
-      const esito = await prova(page, palco.base, caso, larga)
+      const esito = await (caso.partenza ? prova(page, palco.base, caso, larga) : provaRighe(page, palco.base, larga))
         .catch((e) => ({ nome: caso.nome, difetti: [`il gesto è fallito: ${String(e).slice(0, 200)}`] }));
       referto.push({ larga, ...esito });
       console.log(`${esito.difetti.length === 0 ? "ok  " : "ROSSO"} ${larga} ${esito.nome}  ${JSON.stringify(esito.numeri ?? {})}`);
