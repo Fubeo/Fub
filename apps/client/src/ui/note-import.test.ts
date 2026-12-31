@@ -155,6 +155,7 @@ describe("la finestra «Importa note»", () => {
     expect(plan.textContent).toContain("Kant.md: un allegato non c'è");
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     expect(submit.disabled).toBe(false);
+    expect(submit.textContent).toBe("Importa una nota");
 
     fake.invokeCommand.mockResolvedValueOnce(queued("2"));
     form.requestSubmit();

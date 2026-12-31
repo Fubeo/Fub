@@ -15,7 +15,8 @@ use crate::notion::{escape, guard_lines};
 const REMINDERS: &str = "transfer.json.keep_reminders";
 /// Allegati che la nota nomina e che non sono arrivati con lei: `{names}`.
 const ATTACHMENTS: &str = "transfer.json.keep_attachments";
-/// Le `{count}` copie HTML di note che entrano dal loro JSON.
+/// Le `{count}` pagine HTML di Google Takeout che non portano niente: le copie
+/// di note che entrano dal loro JSON e l'indice dell'archivio.
 pub(crate) const HTML_TWINS: &str = "transfer.archive.keep_html_twins";
 
 /// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
@@ -32,8 +33,8 @@ pub(crate) const PHRASES: &[notes::Phrase] = &[
     ),
     (
         HTML_TWINS,
-        "Google Keep scrive ogni nota due volte: lasciate fuori {count} copie HTML, le note entrano dal loro JSON",
-        "Google Keep writes every note twice: left out {count} HTML copies, the notes come from their JSON",
+        "Google Takeout scrive ogni nota di Keep due volte e aggiunge un indice: le note entrano dal loro JSON, le pagine HTML lasciate fuori sono {count}",
+        "Google Takeout writes every Keep note twice and adds an index: the notes come from their JSON, HTML pages left out: {count}",
     ),
 ];
 
@@ -46,8 +47,11 @@ pub(crate) fn is_note(value: &Value) -> bool {
         || (has("userEditedTimestampUsec") && has("isTrashed") && has("isPinned"))
 }
 
+/// L'indice che Takeout mette nell'archivio, con i collegamenti ai suoi file.
+const TAKEOUT_INDEX: &str = "archive_browser.html";
+
 /// Le voci HTML di un archivio che ripetono una nota di Keep: stessa cartella
-/// e stesso nome del suo JSON. `read` dà il testo di una voce.
+/// e stesso nome del suo JSON. Con loro resta fuori l'indice di Takeout. `read` dà il testo di una voce.
 pub(crate) fn html_twins(
     names: &[&str],
     mut read: impl FnMut(&str) -> Option<String>,
@@ -66,6 +70,10 @@ pub(crate) fn html_twins(
         {
             twins.insert(name.to_string());
         }
+    }
+    if !twins.is_empty() {
+        let index = |name: &&&str| name.rsplit('/').next() == Some(TAKEOUT_INDEX);
+        twins.extend(names.iter().filter(index).map(|name| name.to_string()));
     }
     twins
 }
