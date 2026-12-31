@@ -761,3 +761,37 @@ fn a_deletion_leaves_a_tombstone_and_the_content_stays_readable() {
     let inner = store.inner.lock().unwrap();
     assert_eq!(inner.docs["a.md"].deleted_at, None);
 }
+
+#[test]
+fn a_change_told_after_the_note_moved_is_not_a_failure() {
+    // Una nota arrivata da fuori e la sua cartella rinominata subito: «è
+    // cambiata» si consegna quando il path di prima non c'è più.
+    let mut host = MemoryHost::new().with_document("Sopra/a.md", "testo");
+    let store = VersionStore::open(&mut host).unwrap();
+    store
+        .snapshot(&id("Sotto/a.md"), b"prima", &mut host)
+        .unwrap();
+    let mut handler = VersioningHandler::new(store.clone());
+
+    handler
+        .handle(
+            &Notice::of(Event::DocumentChanged {
+                id: id("Sotto/a.md"),
+                changes: None,
+            }),
+            &mut host,
+        )
+        .expect("una nota già spostata non è un guasto");
+    handler
+        .handle(
+            &Notice::of(Event::DocumentRenamed {
+                from: id("Sotto/a.md"),
+                to: id("Sopra/a.md"),
+            }),
+            &mut host,
+        )
+        .unwrap();
+
+    assert_eq!(store.list(&id("Sopra/a.md")).len(), 1);
+    assert!(store.list(&id("Sotto/a.md")).is_empty());
+}
