@@ -22,6 +22,14 @@ L'intestazione e il piede restano fermi mentre la tabella scorre, e in un
 riquadro basso la tabella si stringe con lui. La riga raggiunta con le frecce,
 con Tab o con un clic si ferma fra i due, mai sotto.
 
+## I testi su più righe
+
+Un testo su più righe (`note: |`) nella cella si legge su una riga e non si
+cambia: il campo butterebbe gli a capo e la nota li perderebbe. Si cambia nella
+nota, come gli elenchi e i collegamenti. Se diventa di più righe mentre lo si
+sta scrivendo nella cella, il campo resta col testo scritto. Nella Bacheca,
+aprire il nome di una colonna così e uscire senza cambiarlo non la rinomina.
+
 ## I numeri
 
 Un numero si legge coi separatori della lingua («12.000», «3,14»). Quando la

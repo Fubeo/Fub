@@ -16,7 +16,7 @@ import { uniformRowRange } from "../core/row-window";
 import { readStatus } from "../core/read-status";
 import {
   BASE_FORMAT, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
-  addBaseView, baseRowsToCsv, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
+  addBaseView, baseRowsToCsv, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, fitsOneField, groupBaseRows,
   fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView, planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
@@ -1289,7 +1289,7 @@ export function mountBaseSurface(
       control.setAttribute("aria-label", `${row.doc} ${column}`);
       control.addEventListener("change", () => void editCell(row, column, control.checked ? "true" : "false"));
       field.append(control);
-    } else if (pill) { field.append(pill); } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number" || value.kind === "date")) {
+    } else if (pill) { field.append(pill); } else if (writable && (fitsOneField(value) || cellDrafts.has(draftKey(row.doc, column)))) {
       const control = document.createElement("input");
       control.type = "text";
       control.value = cellText(value);

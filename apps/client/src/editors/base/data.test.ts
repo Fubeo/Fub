@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import {
-  allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, cellText, deriveBaseRows, expectedProperty, fetchAllDocuments, linkedNotes,
+  allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, cellText, deriveBaseRows, fitsOneField, expectedProperty, fetchAllDocuments, linkedNotes,
   parseBaseEmbed, parseBaseViews, planBaseView, prepareBaseMutations,
   persistBaseView, restoreBaseView, setBaseViewKey, writtenLines, type BaseSurfaceDeps,
 } from "./data";
@@ -203,6 +203,17 @@ describe("Base contract", () => {
     expect(parseBaseEmbed({ node: "custom", ns: "fub:base", payload: { base: "Opere.base" }, fallback: [] }))
       .toEqual({ base: "Opere.base", view: null, container: null });
     expect(cellText({ kind: "file", value: { path: "a.png", label: null } })).toBe("a.png");
+  });
+  it("un oggetto si legge come nella nota, non come lo tiene Fub", () => {
+    const one = { kind: "number", value: 1 } as const, word = { kind: "text", value: "b" } as const;
+    expect(cellText({ kind: "object", value: { a: one, c: word } })).toBe("a: 1, c: b");
+    expect(cellText({ kind: "object", value: { a: { kind: "object", value: { b: one } }, c: { kind: "list", value: [one, word] } } })).toBe("a: {b: 1}, c: [1, b]");
+  });
+  it("un testo su più righe non sta in un campo, uno su una riga sì", () => {
+    for (const value of ["una\ndue", "una\r\ndue\n"]) expect(fitsOneField({ kind: "text", value })).toBe(false);
+    for (const value of ["", "una", "una sola\n"]) expect(fitsOneField({ kind: "text", value })).toBe(true);
+    expect(fitsOneField(undefined)).toBe(true);
+    expect(fitsOneField({ kind: "list", value: [] })).toBe(false);
   });
   it("threads the containing document through derivation without confusing it with a member", async () => {
     const seen: unknown[] = [];

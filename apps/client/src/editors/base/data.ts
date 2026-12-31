@@ -694,10 +694,21 @@ export function cellText(value: BaseCellValue | undefined): string {
     case "text": case "error": return value.value;
     case "bool": return value.value ? "true" : "false";
     case "list": return value.value.map(cellText).join(", ");
-    case "object": return JSON.stringify(value.value);
+    case "object": return Object.entries(value.value).map(([key, item]) => {
+      const text = cellText(item);
+      return `${key}: ${item.kind === "object" ? `{${text}}` : item.kind === "list" ? `[${text}]` : text}`;
+    }).join(", ");
     case "file": return value.value.label ?? value.value.path;
     case "link": return value.value.label ?? value.value.target;
   }
+}
+/// Se il valore si scrive in un campo di testo della tabella. Un testo su più
+/// righe no: il campo ne ha una sola e butta gli a capo, così scriverci una
+/// lettera le unirebbe nella nota. L'a capo in fondo di un blocco YAML non conta.
+export function fitsOneField(value: BaseCellValue | undefined): boolean {
+  if (!value) return true;
+  if (value.kind === "text") return !/[\r\n]/.test(value.value.trimEnd());
+  return value.kind === "empty" || value.kind === "number" || value.kind === "date";
 }
 /// Una Base incorporata: o il path del file `.base` da cui viene (`base`), e
 /// allora le sue viste si scrivono in quel file; o il sorgente di un blocco
