@@ -1,0 +1,81 @@
+//! File che non sono UTF-8, dalla sorgente alla nota: il testo arriva giusto e
+//! il rapporto dice quando la codifica è stata presunta.
+
+use fub_abi::traits::VaultRead;
+use fub_abi::transfer::{ImportReport, ImportRequest, ImportSource, NoteLevel};
+use fub_abi::PluginError;
+use fub_sdk::testing::MemoryHost;
+
+use crate::notion_export::stored_zip;
+
+fn import(name: &str, bytes: Vec<u8>) -> Result<(ImportReport, String), PluginError> {
+    let mut host = MemoryHost::new();
+    let source = ImportSource::from_bytes(name, bytes);
+    let mut provider = fub_importers::import_providers()
+        .into_iter()
+        .find(|provider| provider.can_handle(&source))
+        .expect("un importatore per il file");
+    let report = provider.import(&source, &ImportRequest::apply(), &mut host)?;
+    let mut text = String::new();
+    for document in &report.documents {
+        text.push_str(&host.read_document(&document.doc)?);
+    }
+    Ok((report, text))
+}
+
+fn keys(report: &ImportReport) -> Vec<(NoteLevel, String)> {
+    report
+        .log
+        .iter()
+        .filter_map(|note| Some((note.level, note.text.as_ref()?.key.clone())))
+        .filter(|(_, key)| key.starts_with("transfer.text."))
+        .collect()
+}
+
+#[test]
+fn il_csv_semplice_di_excel_si_legge_e_avvisa() {
+    let (report, text) =
+        import("citta.csv", b"Nome;Citt\xE0\r\nLuca;Forl\xEC\r\n".to_vec()).unwrap();
+    assert!(text.contains("Città: Forlì"), "{text}");
+    assert_eq!(
+        keys(&report),
+        [(NoteLevel::Warning, "transfer.text.guessed".to_string())]
+    );
+}
+
+#[test]
+fn una_pagina_dice_la_sua_codifica() {
+    let page = b"<html><head><meta charset=\"iso-8859-2\"></head><body><p>\xB1</p></body></html>";
+    let (report, text) = import("pagina.html", page.to_vec()).unwrap();
+    assert!(text.contains('ą'), "{text}");
+    assert_eq!(
+        keys(&report),
+        [(NoteLevel::Info, "transfer.text.decoded".to_string())]
+    );
+}
+
+#[test]
+fn il_segno_iniziale_non_entra_nella_nota() {
+    let (report, text) = import("nota.txt", "\u{feff}# Titolo\n".into()).unwrap();
+    assert!(text.contains("\n# Titolo"), "{text}");
+    assert!(!text.contains('\u{feff}'));
+    assert_eq!(keys(&report), []);
+}
+
+#[test]
+fn in_uno_zip_vale_lo_stesso() {
+    let mut wide = vec![0xFF, 0xFE];
+    wide.extend("perché".encode_utf16().flat_map(u16::to_le_bytes));
+    let zip = stored_zip(&[
+        ("a.txt".to_string(), b"cos\xEC".to_vec()),
+        ("b.txt".to_string(), wide),
+    ]);
+    let (report, text) = import("note.zip", zip).unwrap();
+    assert!(text.contains("così") && text.contains("perché"), "{text}");
+    assert_eq!(keys(&report).len(), 2);
+}
+
+#[test]
+fn un_file_che_non_e_testo_si_rifiuta() {
+    assert!(import("dati.csv", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec()).is_err());
+}

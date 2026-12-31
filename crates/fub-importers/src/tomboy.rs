@@ -398,9 +398,10 @@ impl ImportProvider for TomboyImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, true)?;
         let note = parse_tomboy(&text)?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let folder = note.folder().unwrap_or_default();
         let req = if folder.is_empty() {
             request.clone()

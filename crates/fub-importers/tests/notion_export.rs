@@ -91,7 +91,7 @@ fn export() -> Vec<(String, Vec<u8>)> {
 }
 
 /// Uno ZIP con le voci memorizzate (senza compressione), nomi in UTF-8.
-fn stored_zip(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn stored_zip(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
     fn crc32(data: &[u8]) -> u32 {
         let mut crc = !0u32;
         for &byte in data {

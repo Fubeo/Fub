@@ -612,11 +612,12 @@ impl fub_abi::transfer::ImportProvider for TextImport {
         request: &fub_abi::transfer::ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<fub_abi::transfer::ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, false)?;
         let stem = source
             .stem()
             .ok_or_else(|| bad_args(format!("`{}` gives no usable document name", source.name)))?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let wanted = request.destination(&format!("{stem}.md"));
         let (doc, outcome) =
             resolve_destination(host, request, wanted, &source.name, &mut report.log);

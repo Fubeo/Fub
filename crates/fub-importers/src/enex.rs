@@ -450,12 +450,13 @@ impl ImportProvider for EnexImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, true)?;
         let notes = parse_enex(&text, &source.name)?;
         if notes.is_empty() {
             return Err(bad_args(format!("`{}`: no notes found", source.name)));
         }
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let mut seen = std::collections::HashSet::new();
         for (index, n) in notes.into_iter().enumerate() {
             let stem = sanitize_component(&n.title).unwrap_or_else(|| "note".to_string());
