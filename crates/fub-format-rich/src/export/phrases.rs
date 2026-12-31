@@ -191,8 +191,8 @@ pub const PHRASES: &[(&str, &str, &str)] = &[
     ),
     (
         "rich.export.missing.fields",
-        "campi che nella copia {format} non sono più campi: {n} su {total}",
-        "fields that are no longer fields in the {format} copy: {n} of {total}",
+        "campi che mancano nella copia {format}: {n} su {total}",
+        "fields missing from the {format} copy: {n} of {total}",
     ),
     (
         "rich.export.missing.bookmarks",

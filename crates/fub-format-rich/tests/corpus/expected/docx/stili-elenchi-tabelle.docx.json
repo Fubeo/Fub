@@ -30,22 +30,22 @@
   "export": {
     "html": [
       "headers and footers missing from the HTML copy: 1 of 1",
-      "fields that are no longer fields in the HTML copy: 1 of 1"
+      "fields missing from the HTML copy: 1 of 1"
     ],
     "txt": [
       "headings that are no longer headings in the TXT copy: 2 of 2",
       "list items that are no longer in a list in the TXT copy: 2 of 2",
       "tables that are no longer tables in the TXT copy: 1 of 1",
       "headers and footers missing from the TXT copy: 1 of 1",
-      "fields that are no longer fields in the TXT copy: 1 of 1"
+      "fields missing from the TXT copy: 1 of 1"
     ],
     "latex": [
       "headers and footers missing from the LaTeX copy: 1 of 1",
-      "fields that are no longer fields in the LaTeX copy: 1 of 1"
+      "fields missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [
       "headers and footers missing from the RTF copy: 1 of 1",
-      "fields that are no longer fields in the RTF copy: 1 of 1"
+      "fields missing from the RTF copy: 1 of 1"
     ],
     "odt": [],
     "wordxml": []

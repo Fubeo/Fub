@@ -20,19 +20,19 @@
   },
   "export": {
     "html": [
-      "fields that are no longer fields in the HTML copy: 1 of 1"
+      "fields missing from the HTML copy: 1 of 1"
     ],
     "txt": [
-      "fields that are no longer fields in the TXT copy: 1 of 1"
+      "fields missing from the TXT copy: 1 of 1"
     ],
     "latex": [
-      "fields that are no longer fields in the LaTeX copy: 1 of 1"
+      "fields missing from the LaTeX copy: 1 of 1"
     ],
     "rtf": [
-      "fields that are no longer fields in the RTF copy: 1 of 1"
+      "fields missing from the RTF copy: 1 of 1"
     ],
     "odt": [
-      "fields that are no longer fields in the OpenDocument copy: 1 of 1"
+      "fields missing from the OpenDocument copy: 1 of 1"
     ],
     "wordxml": []
   },

@@ -606,8 +606,8 @@
       "en": "equations missing from the {format} copy: {n} of {total}"
     },
     "rich.export.missing.fields": {
-      "it": "campi che nella copia {format} non sono più campi: {n} su {total}",
-      "en": "fields that are no longer fields in the {format} copy: {n} of {total}"
+      "it": "campi che mancano nella copia {format}: {n} su {total}",
+      "en": "fields missing from the {format} copy: {n} of {total}"
     },
     "rich.export.missing.footnotes": {
       "it": "note a piè di pagina che mancano nella copia {format}: {n} su {total}",
