@@ -116,6 +116,8 @@ pub struct Elemento {
     /// Gli attributi di una forma del formato, come sono nel file: la sua
     /// copia li porta con sé. Vuoto per ogni altro elemento.
     pub scritti: Vec<(String, String)>,
+    /// Le misure di un rettangolo, un cerchio o un'ellisse, com'è nel file.
+    pub misure: Option<Box<crate::forma_letta::Misure>>,
 }
 
 /// [`Elemento::scritti`]: di una freccia, un connettore, un poligono, una

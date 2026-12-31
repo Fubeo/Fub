@@ -740,7 +740,10 @@ impl Lavoro<'_> {
                                 (tag, attrs)
                             })
                     })
-                    .or_else(|| self.forma_copiata(nodo, locale, self.evenodd_dentro(genitore))),
+                    .or_else(|| self.forma_copiata(nodo, locale, self.evenodd_dentro(genitore)))
+                    .or_else(|| {
+                        self.forma_semplice_copiata(nodo, locale, self.evenodd_dentro(genitore))
+                    }),
             };
             // Un oggetto ricco, o uno riscritto, va con il corpo espanso (la
             // grafica che il motore disegna) e la sua ricetta, se nessuno dei

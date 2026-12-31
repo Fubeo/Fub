@@ -161,7 +161,7 @@ fn alt_invio_applica_a_una_copia() {
     // L'originale resta dov'era, e accanto c'è la copia spostata.
     assert_eq!(testo.matches(" id=\"o").count(), 3, "{testo}");
     assert!(
-        testo.contains("M300 100 L400 100 L400 150 L300 150 Z"),
+        testo.contains(r#"<rect x="300" y="100" width="100" height="50""#),
         "{testo}"
     );
     let (mut d, _) = apri(&testo);

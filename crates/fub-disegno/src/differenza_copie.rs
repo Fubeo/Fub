@@ -15,11 +15,15 @@
 //!   dell'oggetto a cui è agganciato, se è copiato nello stesso comando, e se
 //!   no si tolgono. Così anche `fub:along` e `fub:inside` di un'etichetta, che
 //!   da sola resta un testo com'è. Un valore fuori dalla grammatica non cambia.
+//! - **Un rettangolo, un cerchio o un'ellisse restano tali**, con le misure
+//!   del posto nuovo; girati, con quelle dell'originale e la `transform`.
+//!   Inclinati diventano un tracciato.
 //! - **Un testo si copia com'è scritto**, coi suoi pezzi in grassetto e il suo
 //!   titolo, se il comando lo ha solo spostato.
 
 use super::*;
 use crate::espansa::{Pezzo, Riscritti};
+use crate::forma_letta::Misure;
 use crate::ricetta::Costrutto;
 use vectorcraft_doc::ForeignAttribute;
 
@@ -250,6 +254,90 @@ impl Lavoro<'_> {
         Some(("path".into(), attrs))
     }
 
+    /// Il `<rect>`, il `<circle>` o l'`<ellipse>` di `nodo`, copia di una
+    /// forma semplice, in un genitore che ha `locale` come inversa della sua
+    /// matrice.
+    pub(super) fn forma_semplice_copiata(
+        &self,
+        nodo: &Node,
+        locale: Affine,
+        evenodd_genitore: bool,
+    ) -> Option<(String, Map<String, Value>)> {
+        let e = self.originale(nodo)?;
+        let misure = **e.misure.as_ref()?;
+        if self.copia.mappa.ricette.applicata(e.id_del_file()?) {
+            return None;
+        }
+        let (m, _) = copia_mossa(self.copia.documento.node(e.nodo?)?, nodo)?;
+        let nello_spazio = m * e.ctm()?;
+        let t = locale * nello_spazio;
+        let [a, b, c, d, dx, dy] = t.as_coeffs();
+        // Una scala lungo gli assi, anche a specchio, sta nelle misure.
+        let grande = a.abs().max(d.abs());
+        let dritta = b.abs().max(c.abs()) <= 1e-9 * grande;
+        let ((sx, sy, ox, oy), spazio) = if dritta {
+            ((a, d, dx, dy), locale)
+        } else {
+            // Di una forma inclinata, o schiacciata mentre gira, lo spessore
+            // non sta in un numero solo. È anche il caso del pezzo di un
+            // taglio, i cui punti sono quelli dell'originale stirati.
+            if !simile(nello_spazio) {
+                return None;
+            }
+            ((1.0, 1.0, 0.0, 0.0), nello_spazio.inverse())
+        };
+        if !t.is_finite() || !spazio.is_finite() {
+            return None;
+        }
+        let decimali = decimali_nel(spazio);
+        let mut attrs = Map::new();
+        let mut scrivi = |nome: &str, v: f64| {
+            attrs.insert(nome.into(), json!(super::numero(v, decimali)));
+        };
+        let tag = match misure {
+            Misure::Rettangolo([x, y, w, h, rx, ry]) => {
+                let (x0, y0) = (sx * x + ox, sy * y + oy);
+                scrivi("x", x0.min(x0 + sx * w));
+                scrivi("y", y0.min(y0 + sy * h));
+                scrivi("width", sx.abs() * w);
+                scrivi("height", sy.abs() * h);
+                if rx > 0.0 && ry > 0.0 {
+                    scrivi("rx", sx.abs() * rx);
+                    scrivi("ry", sy.abs() * ry);
+                }
+                "rect"
+            }
+            Misure::Ellisse([cx, cy, rx, ry]) => {
+                scrivi("cx", sx * cx + ox);
+                scrivi("cy", sy * cy + oy);
+                let (rx, ry) = (sx.abs() * rx, sy.abs() * ry);
+                if e.tag == "circle" && vicini(rx, ry) {
+                    scrivi("r", rx);
+                    "circle"
+                } else {
+                    scrivi("rx", rx);
+                    scrivi("ry", ry);
+                    "ellipse"
+                }
+            }
+        };
+        scrivi_aspetto(nodo, spazio, tag, &self.riferimenti, &mut attrs).ok()?;
+        if let NodeKind::Path { rule, .. } = &nodo.kind {
+            let regola = scrivi_regola(*rule, evenodd_genitore);
+            if !regola.is_null() {
+                attrs.insert("fill-rule".into(), regola);
+            }
+        }
+        if !dritta {
+            let g = locale.inverse();
+            attrs.insert(
+                "transform".into(),
+                json!(scrivi_trasformazione(t, g, nodo, 0.01)),
+            );
+        }
+        Some((tag.into(), attrs))
+    }
+
     /// Il `<text>` di `nodo`, copia di un testo di punto o in area, in un
     /// genitore nuovo o in quello di prima: gli attributi dell'originale e, in
     /// [`DENTRO`], ciò che ha dentro com'è scritto.
@@ -419,6 +507,14 @@ fn in_un_attributo(valore: &str) -> String {
         .replace('\n', "&#10;")
         .replace('\r', "&#13;")
         .replace('\t', "&#9;")
+}
+
+/// Se `m` gira, specchia, sposta e scala allo stesso modo in ogni direzione.
+fn simile(m: Affine) -> bool {
+    let [a, b, c, d, ..] = m.as_coeffs();
+    let (x, y) = (a.hypot(b), c.hypot(d));
+    let grande = x.max(y);
+    (x - y).abs() <= 1e-6 * grande && (a * c + b * d).abs() <= 1e-6 * grande * grande
 }
 
 /// Quale copia dello stesso oggetto è `c`, che ha l'id `id`.
