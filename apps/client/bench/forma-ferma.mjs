@@ -23,6 +23,7 @@ import { OUTPUT, openPage, openStage } from "./stage.mjs";
 import { apriNota, fotogrammi } from "./gesti/aiuti.mjs";
 import { openBase, openWorkbook } from "./scene/gesti-documenti.mjs";
 import { openBoard } from "./scene/gesti-scrittura.mjs";
+import { editExcalidraw } from "./scene/gesti-disegno.mjs";
 
 const SOGLIA = 2;
 const opzione = (nome) => process.argv.find((a) => a.startsWith(`--${nome}=`))?.slice(`--${nome}=`.length);
@@ -33,6 +34,7 @@ const cartella = join(OUTPUT, "forma-ferma");
 
 const BASE = { scena: openBase, query: "base=1&tipi=1" };
 const FOGLIO = { scena: (p) => openWorkbook(p), query: "workbook=1" };
+const EXCALIDRAW = { scena: (p) => editExcalidraw(p, "Disegni/Mappa.excalidraw.md"), query: "excalidraw=1" };
 const LAVAGNA = { scena: (p) => openBoard(p, "Lavagne/Statistica.canvas"), query: "lavagna=1" };
 
 /// `dove` è l'elemento che si preme, `testo` ciò che ci si legge. `gesti` sono
@@ -44,6 +46,7 @@ const CASI = [
   { nome: "foglio linguetta", partenza: FOGLIO, dove: ".pane.focus .xl-st-name", testo: "Conti" },
   { nome: "lavagna gruppo", partenza: LAVAGNA, dove: ".pane.focus .canvas-group-label", testo: "Media" },
   { nome: "lavagna scheda", partenza: LAVAGNA, dove: ".pane.focus .canvas-card-body *", testo: "Quanto i dati" },
+  { nome: "excalidraw testo", partenza: EXCALIDRAW, dove: ".pane.focus .exv-svg text", testo: "Idea" },
 ];
 
 /// Le misure del testo che si legge, o del campo che ha preso il suo posto.
@@ -56,7 +59,13 @@ function misura(page, { dove, testo }, letto = null) {
       while (giro.nextNode()) if (giro.currentNode.data.trim() && visibile(giro.currentNode.parentElement)) trovati.push(giro.currentNode);
       return trovati;
     };
-    const carattere = (e) => { const s = getComputedStyle(e); return { famiglia: s.fontFamily, corpo: s.fontSize, peso: s.fontWeight }; };
+    // Un testo disegnato (`<text>`) ha il corpo nelle misure del disegno: si
+    // porta a quelle dello schermo, come il campo che lo scrive.
+    const carattere = (e) => {
+      const s = getComputedStyle(e);
+      const scala = e.closest("text")?.getScreenCTM()?.a ?? 1;
+      return { famiglia: s.fontFamily, corpo: `${Math.round(parseFloat(s.fontSize) * scala * 100) / 100}px`, peso: s.fontWeight };
+    };
     const delNodo = (nodo) => {
       const da = nodo.data.search(/\S/);
       const a = nodo.data.trimEnd().length;
