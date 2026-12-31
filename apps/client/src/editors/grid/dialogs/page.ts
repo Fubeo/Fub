@@ -26,6 +26,7 @@ interface PrintSettings {
   readonly paper?: unknown;
   readonly margins?: unknown;
   readonly print_area?: unknown;
+  readonly more_print_areas?: unknown;
   readonly title_rows?: unknown;
   readonly title_cols?: unknown;
   readonly scale?: unknown;
@@ -117,7 +118,10 @@ export function setupValues(settings: PrintSettings | null): Values {
     footerLeft,
     footerCenter,
     footerRight,
-    printArea: areaText(settings?.print_area),
+    printArea: [settings?.print_area, ...(Array.isArray(settings?.more_print_areas) ? settings.more_print_areas : [])]
+      .map(areaText)
+      .filter(Boolean)
+      .join(","),
     titleRows: rows ? `${rows[0] + 1}:${rows[1] + 1}` : "",
     titleCols: columns ? `${columnLetters(columns[0])}:${columnLetters(columns[1])}` : "",
     gridlines: settings?.gridlines === true,
@@ -164,7 +168,9 @@ export function setupParams(values: Values): Record<string, unknown> | string {
     centerV: values.centerV === true,
     header: joinHeaderFooter([field("headerLeft"), field("headerCenter"), field("headerRight")]),
     footer: joinHeaderFooter([field("footerLeft"), field("footerCenter"), field("footerRight")]),
-    printArea: field("printArea"),
+    // Più aree si separano con una virgola; il punto e virgola è lo stesso segno
+    // nelle formule scritte in italiano.
+    printArea: field("printArea").replace(/;/g, ","),
     titleRows: titleRows && !titleRows.includes(":") ? `${titleRows}:${titleRows}` : titleRows,
     titleCols: titleCols && !titleCols.includes(":") ? `${titleCols}:${titleCols}` : titleCols,
     gridlines: values.gridlines === true,

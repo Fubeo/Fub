@@ -299,6 +299,9 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
             }
             "definedNames" => {
                 for name in kid.children("definedName") {
+                    if spent_print_name(name) {
+                        continue;
+                    }
                     let mut name = name.clone();
                     for (key, value) in &mut name.attrs {
                         if key == "localSheetId" {
@@ -384,6 +387,19 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         out.add(Owner::Workbook, &format!("rel:{}", rel.kind), None, value);
     }
     Ok(out)
+}
+
+/// Un'area di stampa o dei titoli da ripetere di cui è rimasto solo `#REF!`,
+/// perché le celle sono state eliminate: Excel la ignora, e non c'è niente da
+/// perdere.
+fn spent_print_name(name: &Node) -> bool {
+    matches!(
+        name.attr("name"),
+        Some("_xlnm.Print_Area" | "_xlnm.Print_Titles")
+    ) && name
+        .text
+        .split(',')
+        .all(|part| part.trim().ends_with("#REF!"))
 }
 
 /// Il blocco di compatibilità che porta soltanto `x15ac:absPath`, la cartella
