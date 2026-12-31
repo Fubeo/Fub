@@ -55,6 +55,10 @@ sha256 = "sha256:edac454e4fc444af33d3fafa59e9978a240fda45737dc21442a669146adc68e
 path = "patches/0012-lingua-del-documento-rtf.patch"
 sha256 = "sha256:62bdf81c94f10c49bfa4eb98e89260495f60c4e7eebe4f02239aa71e9efa6f5b"
 
+[[patch]]
+path = "patches/0013-cornice-delle-immagini.patch"
+sha256 = "sha256:a82272fa650ba67c69c8ff028982927301808dc3ed1831ced9cb4e9104b29ed2"
+
 [[file]]
 path = "ATTRIBUTION.md"
 upstream = "sha256:0e1a29c1c195d3685aa26560f3664366a6178e23df1beb7f4afd388b8bd7f7b9"
@@ -467,7 +471,7 @@ upstream = "sha256:d34550e757998e4dad6bbbcc94c3e9a9d61aa66d41f1f94e881109c04083a
 [[file]]
 path = "crates/docx/src/read/story/drawing.rs"
 upstream = "sha256:5f60c85194be5898b4d7cdacf66209f7d917a17902d8741d261517216a98e4b3"
-result = "sha256:a2f871f0d8a411cbc49a988c093db61aafc8ae52696bfd3dead729c349ba597f"
+result = "sha256:ccb2c906f4832caee1993a388f00dbe9c0ed083f4e31cf4025ad7ad749c9dc69"
 
 [[file]]
 path = "crates/docx/src/read/story/fields.rs"
@@ -587,7 +591,7 @@ upstream = "sha256:780848208f7f4eda609a03dd6c5e1f3b09009f8e4502762c7e39cc1539abb
 [[file]]
 path = "crates/docx/src/write/story/drawing.rs"
 upstream = "sha256:2d7459f1432ff8aba0ea1d1be3b86b9c425d2f265a8e79fdb9fc4d335426de11"
-result = "sha256:ceade3c87f7b58ae79751ea5d808494f222b002bae4d92e4ec807c351997d33f"
+result = "sha256:3c4948dc412ffcfccf90ef4ddd2b8ade862e606ff20fcf39f89520266df50e7f"
 
 [[file]]
 path = "crates/docx/src/write/story/field.rs"
@@ -596,6 +600,7 @@ upstream = "sha256:d4d60b71e12801edf077678d32115506b9d978976930a86d6319f16ae9a56
 [[file]]
 path = "crates/docx/src/write/story/object.rs"
 upstream = "sha256:aacb3b4cc34a60825f26696fcc5197398d811e6e5226572e314412f959c92b26"
+result = "sha256:8fb3792445b0352a1cb09d1fded0120ff59800dc5bd13eb0f4c9ae37b585ba3b"
 
 [[file]]
 path = "crates/docx/src/write/story/para.rs"
@@ -624,7 +629,7 @@ upstream = "sha256:d84ccc0f3f87cc7242536e20a7c8905abd66ee7c9541db6093c1f5d4b8744
 [[file]]
 path = "crates/docx/src/xml.rs"
 upstream = "sha256:98e4dbf90166b8c7c806c757f42c275ae837934ffa4e190bfadd63ebba6415a6"
-result = "sha256:04f1786f37c6aa9ab83b0dcc43162367c2cc546927c8d17472756b372833a9ea"
+result = "sha256:21056f964b0b7d92beb0e338bf22bfac93a93dfc9da39ccc9912b0b7bd1fbd3b"
 
 [[file]]
 path = "crates/docx/tests/it/alt_chunks.rs"
@@ -3968,6 +3973,7 @@ upstream = "sha256:ed5a945a853a0c827c74fba3f4727b11f315668bd8d2b00120323eadc2dda
 [[file]]
 path = "crates/wordmodel/src/para.rs"
 upstream = "sha256:95321fcbab73bc480a49540683a4b3cfa9b4406d9811001e58c8090ec0d05cc6"
+result = "sha256:a8cd3b0a5e63e1878bfc6e708e3a7187d153600959b595514c7e42060f28f37d"
 
 [[file]]
 path = "crates/wordmodel/src/para/file_orders.rs"
@@ -3976,6 +3982,12 @@ upstream = "sha256:9373b260954291bc5e32e9eee53678eafa5583c94e458914c1d820b8653c3
 [[file]]
 path = "crates/wordmodel/src/para/float.rs"
 upstream = "sha256:ea410aff55e133fefdc7d85b28049cbcbc53a5ebe29d59a42b311739e68abe2c"
+result = "sha256:ce651f0187672301190b89bcb03a92cd5985e2934d6e8a31ff5652afd18cee5c"
+
+[[file]]
+path = "crates/wordmodel/src/para/frame.rs"
+upstream = "none"
+result = "sha256:1e0cabed6fd1c625e666e91b67aa3e487783002d624b9d158e09ae6952ad3177"
 
 [[file]]
 path = "crates/wordmodel/src/para/inline_kinds.rs"

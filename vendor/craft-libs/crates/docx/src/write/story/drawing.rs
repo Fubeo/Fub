@@ -34,14 +34,20 @@ impl Writer<'_> {
     /// A picture's `pic:pic` (the image in `media/{file}`), at `off` in its group (or 0, 0).
     pub(super) fn pic(&mut self, w: &mut W, o: &InlineObject, file: &str, member: MemberInfo<'_>, rels: &mut PartRels) {
         let InlineObject::Image { media, w: iw, h: ih, alt, crop, float, fx, .. } = o else { return };
+        let kept = float.kept.as_deref().unwrap_or_else(|| &NOTHING_KEPT);
         let rid = rels.add(rt::IMAGE, &format!("media/{file}"), false);
         self.used_media.insert(media.clone());
         w.open("pic:pic", &[]);
         w.open("pic:nvPicPr", &[]);
-        nv_props(w, "pic:cNvPr", (member.id.unwrap_or("0"), file), alt, &float.alt, float.hidden, member.link);
-        w.open("pic:cNvPicPr", &[]);
-        w.empty("a:picLocks", &[("noChangeAspect", "1"), ("noChangeArrowheads", "1")]);
-        w.close("pic:cNvPicPr");
+        let name = kept.picture_name.as_deref().unwrap_or(file);
+        nv_props_with(w, "pic:cNvPr", (member.id.unwrap_or("0"), name), alt, &float.alt, float.hidden, member.link, &kept.picture_extensions);
+        if kept.picture_locks.is_empty() {
+            w.open("pic:cNvPicPr", &[]);
+            w.empty("a:picLocks", &[("noChangeAspect", "1"), ("noChangeArrowheads", "1")]);
+            w.close("pic:cNvPicPr");
+        } else {
+            w.raw(&kept.picture_locks);
+        }
         w.close("pic:nvPicPr");
         w.open("pic:blipFill", &[]);
         // Brightness, contrast and transparency (#1711, #1766) as `a:blip` effects (ECMA-376
@@ -50,23 +56,35 @@ impl Writer<'_> {
         // An SVG picture: the PNG for readers without SVG, the SVG beside it (Office 2016). Added
         // in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
         let svg = crate::ink::svg_key_of(self.doc, media).and_then(|key| self.media_files.get(&key).cloned().map(|file| (key, file)));
-        if !fx.changes_pixels() && fx.transparency == 0 && svg.is_none() {
-            w.empty("a:blip", &[("r:embed", &rid)]);
+        let mut blip = vec![("r:embed", rid.as_str())];
+        if !kept.compression.is_empty() {
+            blip.push(("cstate", kept.compression.as_str()));
+        }
+        if !fx.changes_pixels() && fx.transparency == 0 && svg.is_none() && kept.blip_extensions.is_empty() {
+            w.empty("a:blip", &blip);
         } else {
-            w.open("a:blip", &[("r:embed", &rid)]);
+            w.open("a:blip", &blip);
             if fx.transparency != 0 {
                 w.empty("a:alphaModFix", &[("amt", &n(i64::from(100_000 - fx.transparency)))]);
             }
             if fx.bright != 0 || fx.contrast != 0 {
                 w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
             }
+            let listed = svg.is_some() || !kept.blip_extensions.is_empty();
+            if listed {
+                w.open("a:extLst", &[]);
+                for e in &kept.blip_extensions {
+                    w.raw(&e.xml);
+                }
+            }
             if let Some((key, svg_file)) = svg {
                 let svg_rid = rels.add(rt::IMAGE, &format!("media/{svg_file}"), false);
                 self.used_media.insert(key);
-                w.open("a:extLst", &[]);
                 w.open("a:ext", &[("uri", crate::ink::SVG_EXT)]);
                 w.empty("asvg:svgBlip", &[("xmlns:asvg", crate::ink::SVG_NS), ("r:embed", &svg_rid)]);
                 w.close("a:ext");
+            }
+            if listed {
                 w.close("a:extLst");
             }
             w.close("a:blip");
@@ -81,9 +99,14 @@ impl Writer<'_> {
         w.close("pic:blipFill");
         w.open("pic:spPr", &[("bwMode", "auto")]);
         xfrm(w, member.off, *iw, *ih, float.spin());
-        w.open("a:prstGeom", &[("prst", "rect")]);
-        w.empty("a:avLst", &[]);
-        w.close("a:prstGeom");
+        if kept.geometry.is_empty() {
+            w.open("a:prstGeom", &[("prst", "rect")]);
+            w.empty("a:avLst", &[]);
+            w.close("a:prstGeom");
+        } else {
+            w.raw(&kept.geometry);
+        }
+        w.raw(&kept.outline);
         if let Some(radius) = fx.soft_edge_emu {
             w.open("a:effectLst", &[]);
             w.empty("a:softEdge", &[("rad", &n(i64::from(radius)))]);
@@ -279,12 +302,11 @@ impl Writer<'_> {
 
     /// A `w:drawing` holding `graphic` (an `a:graphic`) in a frame of the object's size and place.
     pub(super) fn graphic_frame(&mut self, w: &mut W, info: DrawingInfo<'_>, graphic: &crate::xml::El) {
-        let inline = info.float.wrap == Wrap::Inline;
+        let float = info.float;
         w.open("w:drawing", &[]);
         self.drawing_open(w, info);
-        w.empty("wp:cNvGraphicFramePr", &[]);
         w.raw(&graphic.to_xml());
-        w.close(if inline { "wp:inline" } else { "wp:anchor" });
+        drawing_close(w, float);
         w.close("w:drawing");
     }
 
@@ -301,31 +323,43 @@ impl Writer<'_> {
     }
     pub(super) fn drawing_open(&mut self, w: &mut W, info: DrawingInfo<'_>) {
         let DrawingInfo { float, size: (iw, ih), docpr, name, alt, link } = info;
+        let kept = float.kept.as_deref().unwrap_or_else(|| &NOTHING_KEPT);
+        let mut ids: Vec<(&str, &str)> = Vec::new();
+        for (key, id) in [("wp14:anchorId", &kept.anchor_id), ("wp14:editId", &kept.edit_id)] {
+            if !id.is_empty() {
+                ids.push((key, id));
+            }
+        }
         let (cx, cy) = (emu(iw.max(0.0)), emu(ih.max(0.0)));
         if float.wrap == Wrap::Inline {
-            w.open("wp:inline", &[("distT", "0"), ("distB", "0"), ("distL", "0"), ("distR", "0")]);
+            let [t, b, l, r] = kept.dist.unwrap_or_default().map(|d| emu(d.clamp(0.0, 1584.0)));
+            let mut attrs = vec![("distT", t.as_str()), ("distB", &b), ("distL", &l), ("distR", &r)];
+            attrs.extend(ids);
+            w.open("wp:inline", &attrs);
         } else {
-            let d = emu(float.dist.clamp(0.0, 1584.0));
+            // The file's own left and right, until the distance is changed here.
+            let sides = kept.dist.map(|[_, _, l, r]| [l, r]).filter(|[l, r]| l.max(*r) == float.dist).unwrap_or([float.dist; 2]);
+            let [dl, dr] = sides.map(|d| emu(d.clamp(0.0, 1584.0)));
             let (dt, db) = (emu(float.dist_top.clamp(0.0, 1584.0)), emu(float.dist_bottom.clamp(0.0, 1584.0)));
             // A stacking order read from a file is kept (one less: see `Float::z`); objects made
             // here go above those.
             let z = self.drawing_order(float);
             let behind = if float.wrap == Wrap::BehindText { "1" } else { "0" };
-            w.open(
-                "wp:anchor",
-                &[
-                    ("distT", &dt),
-                    ("distB", &db),
-                    ("distL", &d),
-                    ("distR", &d),
-                    ("simplePos", "0"),
-                    ("relativeHeight", &z.to_string()),
-                    ("behindDoc", behind),
-                    ("locked", "0"),
-                    ("layoutInCell", if float.outside_cell { "0" } else { "1" }),
-                    ("allowOverlap", "1"),
-                ],
-            );
+            let z = z.to_string();
+            let mut attrs = vec![
+                ("distT", dt.as_str()),
+                ("distB", &db),
+                ("distL", &dl),
+                ("distR", &dr),
+                ("simplePos", "0"),
+                ("relativeHeight", &z),
+                ("behindDoc", behind),
+                ("locked", if kept.locked { "1" } else { "0" }),
+                ("layoutInCell", if float.outside_cell { "0" } else { "1" }),
+                ("allowOverlap", if kept.no_overlap { "0" } else { "1" }),
+            ];
+            attrs.extend(ids);
+            w.open("wp:anchor", &attrs);
             w.empty("wp:simplePos", &[("x", "0"), ("y", "0")]);
             let rel = |a: Anchor, horiz: bool| match (a, horiz) {
                 (Anchor::Margin, _) => "margin",
@@ -382,9 +416,30 @@ impl Writer<'_> {
             Wrap::TopAndBottom => w.empty("wp:wrapTopAndBottom", &[]),
             Wrap::BehindText | Wrap::InFrontOfText => w.empty("wp:wrapNone", &[]),
         }
-        nv_props(w, "wp:docPr", (docpr, name), alt, &float.alt, float.hidden, link);
+        let name = kept.name.as_deref().unwrap_or(name);
+        nv_props_with(w, "wp:docPr", (docpr, name), alt, &float.alt, float.hidden, link, &kept.extensions);
+        if kept.frame_locks.is_empty() {
+            w.empty("wp:cNvGraphicFramePr", &[]);
+        } else {
+            w.raw(&kept.frame_locks);
+        }
     }
 }
+
+/// Close what [`Writer::drawing_open`] opened.
+pub(super) fn drawing_close(w: &mut W, float: &Float) {
+    if float.wrap == Wrap::Inline {
+        w.close("wp:inline");
+        return;
+    }
+    if let Some(kept) = &float.kept {
+        w.raw(&kept.own_size);
+    }
+    w.close("wp:anchor");
+}
+
+/// For a drawing without a [`craft_wordmodel::para::KeptFrame`].
+static NOTHING_KEPT: std::sync::LazyLock<craft_wordmodel::para::KeptFrame> = std::sync::LazyLock::new(Default::default);
 
 /// A shape's `cNvPr`/`docPr` name: ink is "Ink <pen> <id>" (and "#<order>" when its drawing
 /// order is known), which reading looks for.
@@ -584,6 +639,21 @@ pub(in super::super) fn spin_attrs(spin: craft_wordmodel::geom::Spin) -> Vec<(&'
 /// from a file with no description) is not written twice. `link` is the relationship id of the
 /// drawing's hyperlink (`a:hlinkClick`, the first child the schema allows).
 pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str), descr: &str, alt: &AltText, hidden: bool, link: Option<&str>) {
+    nv_props_with(w, tag, (id, name), descr, alt, hidden, link, &[]);
+}
+
+/// [`nv_props`] with the extensions kept from the file. Added in Fub's vendored copy.
+#[allow(clippy::too_many_arguments)]
+fn nv_props_with(
+    w: &mut W,
+    tag: &str,
+    (id, name): (&str, &str),
+    descr: &str,
+    alt: &AltText,
+    hidden: bool,
+    link: Option<&str>,
+    kept: &[craft_wordmodel::connector::KeptExtension],
+) {
     let mut attrs = vec![("id", id), ("name", name)];
     if descr != alt.title || descr.is_empty() {
         attrs.push(("descr", descr));
@@ -594,7 +664,7 @@ pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str),
     if hidden {
         attrs.push(("hidden", "1"));
     }
-    if !alt.decorative && link.is_none() {
+    if !alt.decorative && link.is_none() && kept.is_empty() {
         w.empty(tag, &attrs);
         return;
     }
@@ -602,11 +672,16 @@ pub(in super::super) fn nv_props(w: &mut W, tag: &str, (id, name): (&str, &str),
     if let Some(rid) = link {
         w.empty("a:hlinkClick", &[("r:id", rid)]);
     }
-    if alt.decorative {
+    if alt.decorative || !kept.is_empty() {
         w.open("a:extLst", &[]);
-        w.open("a:ext", &[("uri", crate::xml::DECORATIVE_EXT)]);
-        w.empty("adec:decorative", &[("xmlns:adec", crate::xml::DECORATIVE_NS), ("val", "1")]);
-        w.close("a:ext");
+        for e in kept {
+            w.raw(&e.xml);
+        }
+        if alt.decorative {
+            w.open("a:ext", &[("uri", crate::xml::DECORATIVE_EXT)]);
+            w.empty("adec:decorative", &[("xmlns:adec", crate::xml::DECORATIVE_NS), ("val", "1")]);
+            w.close("a:ext");
+        }
         w.close("a:extLst");
     }
     w.close(tag);

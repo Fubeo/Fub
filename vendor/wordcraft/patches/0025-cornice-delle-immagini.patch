@@ -1,0 +1,282 @@
+Fub: il modello di WordCraft ha lo stesso campo `Float::kept` di craft-libs (patch 0013 di quella
+copia), così la conversione fra i due non perde ciò che il file diceva della cornice. Un comando che
+cambia l'immagine toglie ciò che descriveva quella di prima; un bordo o uno stile scelto qui prende
+il posto di quello del file; «Reset Picture» lo toglie.
+diff --git a/crates/doc/src/para.rs b/crates/doc/src/para.rs
+--- a/crates/doc/src/para.rs
++++ b/crates/doc/src/para.rs
+@@ -14,11 +14,13 @@ use crate::section::SectionProps;
+ use crate::{DocError, Result};
+ 
+ mod float;
++mod frame;
+ mod inline_kinds;
+ mod inline_object;
+ mod run;
+ 
+ pub use float::{AltText, Anchor, Float, FloatAlign, MAX_ALT_TEXT, MAX_SHARE_LEN, RelSize, SizeFrom, Wrap, WrapText, cap_alt};
++pub use frame::{KeptFrame, MAX_FRAME_NAME};
+ pub use inline_kinds::{NoteKind, PTabAlign, PTabBase, RubyAlign, ShapeKind, ruby_offset, ruby_raise};
+ pub use inline_object::{CanvasStyle, GroupChild, InlineObject, MAX_GROUP_CHILDREN};
+ pub use run::{COLUMN_BREAK, LINE_BREAK, NB_HYPHEN, NBSP, OBJ, PAGE_BREAK, Run, SOFT_HYPHEN, next_rev};
+diff --git a/crates/doc/src/para/float.rs b/crates/doc/src/para/float.rs
+--- a/crates/doc/src/para/float.rs
++++ b/crates/doc/src/para/float.rs
+@@ -243,6 +243,22 @@ pub struct Float {
+     /// the turned object overhang it (see [`Float::line_pad`]). Cleared by [`Float::set_spin`].
+     #[serde(skip_serializing_if = "is_false")]
+     pub bare_turn: bool,
++    /// What the file says of the frame that isn't shown or edited here, kept for saving. Added in
++    /// Fub's vendored copy.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub kept: Option<std::sync::Arc<super::KeptFrame>>,
++}
++
++impl Float {
++    /// Change what is kept of the file's frame, if anything is.
++    pub fn edit_kept(&mut self, change: impl FnOnce(&mut super::KeptFrame)) {
++        if let Some(kept) = &mut self.kept {
++            change(std::sync::Arc::make_mut(kept));
++            if kept.is_empty() {
++                self.kept = None;
++            }
++        }
++    }
+ }
+ 
+ /// Longest alternative text kept (characters): hostile files and commands are capped.
+diff --git a/crates/doc/src/para/frame.rs b/crates/doc/src/para/frame.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/doc/src/para/frame.rs
+@@ -0,0 +1,82 @@
++//! What a file says of a drawing's frame that Fub neither shows nor edits. Added in Fub's
++//! vendored copy.
++
++use super::{Deserialize, Serialize};
++use crate::connector::KeptExtension;
++
++/// Longest name or identifier kept, in characters.
++pub const MAX_FRAME_NAME: usize = 1_000;
++
++/// The parts of a drawing's frame kept as the file had them, so a save writes them back: the name
++/// the user gave it, its locks, the identifiers other programs track it by, and a picture's
++/// outline. Empty for a drawing made here. Every `String` of markup stands on its own (it declares
++/// its namespaces) and names no relationship.
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
++#[serde(default, rename_all = "camelCase")]
++pub struct KeptFrame {
++    /// `wp:docPr/@name`, unless it is one the writer numbers itself.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub name: Option<String>,
++    /// `pic:cNvPr/@name`, unless it is the image's file name, which the writer gives itself.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub picture_name: Option<String>,
++    /// `wp14:anchorId` and `wp14:editId`.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub anchor_id: String,
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub edit_id: String,
++    /// `wp:anchor/@locked`: the anchor stays on its paragraph.
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub locked: bool,
++    /// `wp:anchor/@allowOverlap="0"`.
++    #[serde(skip_serializing_if = "std::ops::Not::not")]
++    pub no_overlap: bool,
++    /// The distances from the text the model has no place for: an inline drawing's, or left and
++    /// right ones that differ. Points: top, bottom, left, right.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub dist: Option<[f32; 4]>,
++    /// The whole `wp:cNvGraphicFramePr`, when it locks something.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub frame_locks: String,
++    /// The whole `pic:cNvPicPr`, when it says more than the writer does.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub picture_locks: String,
++    /// `wp14:sizeRelH` and `wp14:sizeRelV` of 0 %, which leave the object its own size.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub own_size: String,
++    /// The extensions of `wp:docPr`, `pic:cNvPr` and `a:blip` the model doesn't read.
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub extensions: Vec<KeptExtension>,
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub picture_extensions: Vec<KeptExtension>,
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub blip_extensions: Vec<KeptExtension>,
++    /// `a:blip/@cstate`: how far the image was compressed.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub compression: String,
++    /// A picture's own `a:prstGeom`, when it isn't the plain rectangle.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub geometry: String,
++    /// A picture's fill and outline (`a:noFill`, `a:solidFill`, `a:ln`).
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub outline: String,
++}
++
++impl KeptFrame {
++    pub fn is_empty(&self) -> bool {
++        *self == KeptFrame::default()
++    }
++
++    /// The frame round another image: what described the old image's bytes goes.
++    pub fn forget_image(&mut self) {
++        self.picture_name = None;
++        self.compression.clear();
++        self.blip_extensions.clear();
++    }
++
++    /// The frame without the picture's own shape and outline, for a command that gives it others.
++    pub fn forget_outline(&mut self) {
++        self.geometry.clear();
++        self.outline.clear();
++    }
++}
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -538,6 +538,23 @@ fn images_round_trip() {
+         ole: None,
+     };
+     let mut floats = vec![floating.clone(), aligned];
++    // What the file said of the frame. Added in Fub's vendored copy.
++    let kept = wordcraft_doc::para::KeptFrame {
++        name: Some("Il mare".into()),
++        picture_name: Some("mare d'estate.jpg".into()),
++        anchor_id: "4A3B2C1D".into(),
++        edit_id: "1A2B3C4D".into(),
++        locked: true,
++        no_overlap: true,
++        dist: Some([0.0, 0.0, 1.0, 9.0]),
++        compression: "print".into(),
++        ..Default::default()
++    };
++    let mut framed = floating.clone();
++    if let InlineObject::Image { float, .. } = &mut framed {
++        float.kept = Some(std::sync::Arc::new(kept));
++    }
++    floats.push(framed);
+     for wrap in [Wrap::Tight, Wrap::Through, Wrap::TopAndBottom, Wrap::BehindText, Wrap::InFrontOfText] {
+         floats.push(InlineObject::Image {
+             media: key.clone(),
+diff --git a/crates/engine/src/cmd/objects/picture.rs b/crates/engine/src/cmd/objects/picture.rs
+--- a/crates/engine/src/cmd/objects/picture.rs
++++ b/crates/engine/src/cmd/objects/picture.rs
+@@ -298,8 +298,9 @@ pub(super) fn adjust_media(
+         .unwrap_or_else(|| cur.clone().unwrap_or_else(|| key.clone()));
+     s.originals.entry(key.clone()).or_insert(orig);
+     with_obj(s, |o| {
+-        if let InlineObject::Image { media, fx: pic_fx, .. } = o {
++        if let InlineObject::Image { media, fx: pic_fx, float, .. } = o {
+             *media = key.clone();
++            float.edit_kept(|k| k.forget_image());
+             fx(pic_fx);
+         }
+     })
+@@ -364,6 +365,7 @@ pub(super) fn relook(s: &mut Session, change: impl FnOnce(&mut PictureLook)) ->
+         });
+     }
+     let l = look.clone();
++    let framed = look.style.is_some() || look.border.is_some();
+     // Styles, borders and effects leave the file's brightness, contrast and transparency alone.
+     let out = adjust_media(
+         s,
+@@ -388,6 +390,14 @@ pub(super) fn relook(s: &mut Session, change: impl FnOnce(&mut PictureLook)) ->
+     {
+         s.picture_looks.insert(media, PictureLook { drawn, ..look });
+     }
++    if framed {
++        // The new border or style is drawn on the image: the file's own would be a second one.
++        return with_obj(s, |o| {
++            if let InlineObject::Image { float, .. } = o {
++                float.edit_kept(|k| k.forget_outline());
++            }
++        });
++    }
+     Ok(out)
+ }
+ 
+@@ -428,7 +438,13 @@ pub(super) fn reset(s: &mut Session, _: &Value) -> CmdResult {
+     // Like Word, Reset Picture discards every correction, those read from the file (`fx`:
+     // brightness, contrast, transparency, #1711, #1766) included.
+     with_obj(s, |o| {
+-        if let InlineObject::Image { media, crop, fx, .. } = o {
++        if let InlineObject::Image { media, crop, fx, float, .. } = o {
++            float.edit_kept(|k| {
++                k.forget_outline();
++                if *media != orig {
++                    k.forget_image();
++                }
++            });
+             *media = orig.clone();
+             *crop = [0.0; 4];
+             *fx = PicFx::default();
+diff --git a/crates/engine/src/cmd/objects/specs.rs b/crates/engine/src/cmd/objects/specs.rs
+--- a/crates/engine/src/cmd/objects/specs.rs
++++ b/crates/engine/src/cmd/objects/specs.rs
+@@ -182,8 +182,9 @@ pub fn specs() -> Vec<CommandSpec> {
+                 })?;
+             let key = s.doc.add_media(bytes.clone(), crate::cmd::insert::image_ext(&bytes));
+             with_obj(s, |o| {
+-                if let InlineObject::Image { media, w, h, crop, .. } = o {
++                if let InlineObject::Image { media, w, h, crop, float, .. } = o {
+                     *media = key.clone();
++                    float.edit_kept(|k| k.forget_image());
+                     // The replacement keeps the picture's width and takes its own aspect ratio, so a
+                     // picture of another shape isn't stretched into the old frame. The old crop
+                     // described the old picture, so it is dropped.
+diff --git a/crates/engine/src/cmd/objects/tests.rs b/crates/engine/src/cmd/objects/tests.rs
+--- a/crates/engine/src/cmd/objects/tests.rs
++++ b/crates/engine/src/cmd/objects/tests.rs
+@@ -1,4 +1,5 @@
+ use super::*;
++use wordcraft_doc::para::KeptFrame;
+ use wordcraft_doc::picfx::PicFx;
+ 
+ fn png(w: u32, h: u32) -> Vec<u8> {
+@@ -650,6 +651,45 @@ fn picture_pipeline() {
+     assert!(s.run("picture.crop", &json!({"left": 0.1})).is_err());
+ }
+ 
++/// What the file said of a picture's frame follows the picture: another image drops what described
++/// the old one, a border or style made here takes the place of the file's outline, and everything
++/// else stays. Added in Fub's vendored copy.
++#[test]
++fn a_picture_command_drops_only_what_the_file_said_of_the_old_picture() {
++    let old = super::super::insert::base64_encode(&png(20, 10));
++    let new = super::super::insert::base64_encode(&png(30, 10));
++    let kept = KeptFrame {
++        name: Some("Il mare".into()),
++        picture_name: Some("mare.jpg".into()),
++        compression: "print".into(),
++        outline: "<a:ln/>".into(),
++        locked: true,
++        ..Default::default()
++    };
++    let after = |id: &str, params: Value| {
++        let mut s = Session::new(wordcraft_doc::Document::new());
++        s.run("insert.picture", &json!({"data": old})).unwrap();
++        with_obj(&mut s, |o| {
++            if let InlineObject::Image { float, .. } = o {
++                float.kept = Some(std::sync::Arc::new(kept.clone()));
++            }
++        })
++        .unwrap();
++        s.run(id, &params).unwrap();
++        let (_, o) = selected(&s).unwrap();
++        let InlineObject::Image { float, .. } = o else { panic!("not a picture") };
++        float.kept.as_deref().cloned().unwrap_or_default()
++    };
++    let no_image = KeptFrame { picture_name: None, compression: String::new(), ..kept.clone() };
++    let neither = KeptFrame { outline: String::new(), ..no_image.clone() };
++    assert_eq!(after("picture.size", json!({"width": 50})), kept);
++    assert_eq!(after("picture.change", json!({"data": new})), no_image);
++    assert_eq!(after("picture.color", json!({"mode": "grayscale"})), no_image);
++    assert_eq!(after("picture.border", json!({"width": 3})), neither);
++    // The same image: only its outline goes.
++    assert_eq!(after("picture.reset", json!({})), KeptFrame { outline: String::new(), ..kept.clone() });
++}
++
+ /// A `sharpen` too small to be a normal blur width must not reach the blur, which asserts on it.
+ #[test]
+ fn a_tiny_sharpen_value_does_not_panic() {

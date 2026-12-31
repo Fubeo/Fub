@@ -281,13 +281,12 @@ impl Writer<'_> {
         let link = Self::drawing_link(props, rels);
         let name = format!("Picture {docpr}");
         self.drawing_open(w, DrawingInfo { float, size: (*iw, *ih), docpr: &docpr, name: &name, alt, link: link.as_deref() });
-        w.empty("wp:cNvGraphicFramePr", &[]);
         w.open("a:graphic", &[]);
         w.open("a:graphicData", &[("uri", "http://schemas.openxmlformats.org/drawingml/2006/picture")]);
         self.pic(w, o, &file, MemberInfo { id: None, off: (0.0, 0.0), link: None }, rels);
         w.close("a:graphicData");
         w.close("a:graphic");
-        w.close(if float.wrap == Wrap::Inline { "wp:inline" } else { "wp:anchor" });
+        super::drawing::drawing_close(w, float);
         w.close("w:drawing");
         w.close("w:r");
         self.rev_close(w, props);
@@ -401,13 +400,12 @@ impl Writer<'_> {
         // This shape's stacking order, as its anchor gave it: floating objects in its text box
         // write anchors of their own.
         let z = self.anchor_z;
-        w.empty("wp:cNvGraphicFramePr", &[]);
         w.open("a:graphic", &[]);
         w.open("a:graphicData", &[("uri", "http://schemas.microsoft.com/office/word/2010/wordprocessingShape")]);
         let content = self.wsp(w, o, MemberInfo { id: None, off: (0.0, 0.0), link: None }, rels, depth);
         w.close("a:graphicData");
         w.close("a:graphic");
-        w.close(if float.wrap == Wrap::Inline { "wp:inline" } else { "wp:anchor" });
+        super::drawing::drawing_close(w, float);
         w.close("w:drawing");
         if fallback {
             w.close("mc:Choice");
@@ -567,7 +565,6 @@ impl Writer<'_> {
         let link = Self::drawing_link(props, rels);
         let name = format!("{} {docpr}", if canvas.is_some() { "Canvas" } else { "Group" });
         self.drawing_open(w, DrawingInfo { float, size: (*gw, *gh), docpr: &docpr, name: &name, alt: o.alt_text(), link: link.as_deref() });
-        w.empty("wp:cNvGraphicFramePr", &[]);
         w.open("a:graphic", &[]);
         let outer = match canvas {
             Some(c) => {
@@ -619,7 +616,7 @@ impl Writer<'_> {
         w.close(outer);
         w.close("a:graphicData");
         w.close("a:graphic");
-        w.close(if float.wrap == Wrap::Inline { "wp:inline" } else { "wp:anchor" });
+        super::drawing::drawing_close(w, float);
         w.close("w:drawing");
         w.close("w:r");
         self.rev_close(w, props);

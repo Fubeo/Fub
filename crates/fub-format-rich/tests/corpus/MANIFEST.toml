@@ -99,8 +99,8 @@ programma = "examples/genera_corpus.rs"
 licenza = "MIT OR Apache-2.0"
 matrice = "Oggetti"
 esercita = "immagine in riga e ancorata, casella di testo DrawingML con ripiego VML, equazione OMML"
-atteso = "solo il corpo, blocchi chiusi: 0 1 2"
-perché = "il motore di oggi perde i nomi delle immagini e della casella di testo, la profondità di un'immagine ancorata e il ripiego VML di mc:AlternateContent; i tre blocchi che li portano restano i byte del file"
+atteso = "solo il corpo, blocchi chiusi: 2"
+perché = "il motore perde il ripiego VML di mc:AlternateContent: il blocco della casella di testo resta i byte del file; le due immagini si modificano e tengono nome e posto"
 
 [[file]]
 path = "docx/altchunk.docx"

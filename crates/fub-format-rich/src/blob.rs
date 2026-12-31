@@ -57,8 +57,11 @@ use crate::RichError;
 /// - 7: le proprietà del carattere hanno in più, tutti facoltativi, i posti del
 ///   tema da cui viene il carattere (`fontAsciiTheme`, `fontHansiTheme`,
 ///   `fontCsTheme`) e, di un link, il suggerimento (`linkTooltip`) e la
-///   cronologia (`linkHistory`).
-pub const OPAQUE_SCHEMA: u32 = 7;
+///   cronologia (`linkHistory`);
+/// - 8: il posto di un oggetto mobile (`Float`) ha in più, facoltativo, ciò che
+///   il file diceva della sua cornice e Fub non mostra (`kept`: nome, blocchi,
+///   identificativi, distanze, bordo e forma di un'immagine).
+pub const OPAQUE_SCHEMA: u32 = 8;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -87,6 +90,9 @@ pub(crate) fn readable(schema: u32) -> bool {
         // e la cronologia di un link, facoltativi: in un suo dato mancano e
         // valgono assenti.
         6 => true,
+        // Il 7 è la forma dell'8 senza ciò che il file diceva della cornice di
+        // un oggetto, facoltativo: in un suo dato manca e vale assente.
+        7 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }
