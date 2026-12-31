@@ -76,6 +76,28 @@ if [ -d "$repo/.git" ] && python3 "$dest/todo-unione.py" --prova; then
   git -C "$repo" config merge.fub-todo.name "docs/TODO.md riga per riga"
   git -C "$repo" config merge.fub-todo.driver "python3 $dest/todo-unione.py %O %A %B"
 fi
+# Le copie che i timer eseguono sul PC delle prove (qui, nel local mode): lo
+# script soltanto, mai i valori né il timer, che sono di `--installa`. Senza,
+# una prova aggiunta a uno dei due non parte e nessuno se ne accorge.
+aggiorna_timer() (
+  . "$dest/comune.sh"
+  [ -n "${FUB_CLUSTER:-}" ] || exit 0
+  for c in aggiorna-pc.sh:fub-aggiorna notte.sh:fub-notte; do
+    f=$dest/${c%%:*}; b=${c#*:}
+    ora=$(sul_cluster "[ -f .local/bin/$b ] && sha256sum < .local/bin/$b || echo manca" 2> /dev/null) ||
+      { echo "$b: il PC delle prove non risponde, la sua copia resta com'è"; continue; }
+    case $ora in
+      manca) ;;   # il timer non c'è: lo mette `--installa`
+      "$(sha256sum < "$f")") ;;
+      *)
+        # Su un nome provvisorio, poi al suo posto: un giro in corso continua
+        # a leggere la sua versione.
+        if al_cluster "$f" ".local/bin/.$b.nuovo" && sul_cluster "chmod +x .local/bin/.$b.nuovo && mv -f .local/bin/.$b.nuovo .local/bin/$b"
+        then echo "$b: aggiornato sul PC delle prove"; else echo "$b: copia non riuscita"; fi ;;
+    esac
+  done
+)
+aggiorna_timer || echo "copie dei timer: non controllate"
 # Le prove della telemetria, su dati finti: meno di un secondo.
 if ! prove=$("$dest/telemetria.sh" prova 2>&1); then echo "telemetria: prove ROSSE"; tail -n 15 <<<"$prove"; fi
 for g in "$src"/hook-*.sh; do

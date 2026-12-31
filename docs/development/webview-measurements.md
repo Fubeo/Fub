@@ -225,17 +225,16 @@ violazioni che la pagina ha visto. Lo scenario fa cinque giri nella stessa
 pagina (`L1_ROUNDS`), ognuno col modulo compilato da capo: prima istanza
 (`L1.istanza.prima`), prima apertura e primo commit sono del primo giro, il
 solo a freddo, e restano nel referto senza soglia; l'istanza (`L1.istanza`)
-e i p95 di `open` e `commit` sono la mediana dei giri (`l1Values`). Il p95 di
-venti aperture è la seconda più lenta: due intoppi del runner nello stesso
-giro lo spostano, ma non spostano la mediana dei giri, mentre un nucleo più
-lento sposta tutti i giri e la mediana con loro. Lo stesso per l'istanza:
-WebKit non riusa il codice già compilato, ogni giro paga di nuovo la
-compilazione, e la prima nella pagina ha sul runner una coda lunga (fino a
-90 ms con gli altri giri sui 13) che la mediana dei giri non vede. Il referto
-tiene i giri in `rounds`, con compilare e istanziare separati (`compileMs`,
+è il giro più veloce e i p95 di `open` e `commit` sono la mediana dei giri
+(`l1Values`). Il p95 di venti aperture è la seconda più lenta: due intoppi del
+runner nello stesso giro lo spostano, ma non spostano la mediana dei giri,
+mentre un nucleo più lento sposta tutti i giri e la mediana con loro. Per
+l'istanza basta il giro più veloce: WebKit non riusa il codice già compilato,
+ogni giro rifà lo stesso lavoro e il runner può solo aggiungervi tempo, a volte
+in più giri (#864); un modulo più lento alza anche il più veloce. Il referto tiene i giri in `rounds`, con compilare e istanziare separati (`compileMs`,
 `instantiateMs`). Le soglie della CI vengono da 192 job del runner
 ([misura](../misure/2026-11-15-lavagna-wasm-runner.md), #388); quella
-dell'istanza da 105 job coi cinque giri
+dell'istanza da 105 job coi cinque giri, quando era la loro mediana
 ([misura](../misure/2026-11-17-lavagna-wasm-istanza-runner.md), #434), quella
 di `L1.open.50.p95` da 128
 ([misura](../misure/2026-11-17-banco-webview-s1-l1-runner.md), #388). La stessa misura

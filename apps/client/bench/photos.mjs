@@ -172,9 +172,8 @@ const UNSTABLE_RECORD = join(SET.output, "instabili.json");
 /// Le foto uguali ma con una differenza sotto la soglia e sopra il rumore
 /// (`isNear` in `photos-outcomes.mjs`).
 const NEAR_RECORD = join(SET.output, "sottosoglia.json");
-/// Le loro differenze, fuori da `differenze/`: il robot delle baseline
-/// committa ogni foto che ha lì la sua differenza, e una foto uguale non va
-/// committata.
+/// Le loro differenze, fuori da `differenze/`: da sole non fanno cadere il
+/// banco. Se cade per altre foto, il robot delle baseline rifà anche queste.
 const NEAR = join(SET.output, "sottosoglia");
 const SHEET = join(SET.output, "foglio-di-contatto.html");
 

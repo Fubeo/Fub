@@ -62,9 +62,9 @@ punti cambiata sta tutta qui) non fa cadere il banco, ma si dice: una riga nel
 riepilogo, una nella pagina della corsa, la foto con la sua differenza nel
 foglio di contatto, e `.output/sottosoglia.json`; la CI carica l'artefatto anche
 col job verde. Chi approva la PR la guarda (`foto.sh <pr> ultima`). La
-differenza sta in `.output/sottosoglia/`, fuori da `differenze/`: se il banco
-cade per un'altra scena, il robot di `baseline.yml` non committa queste foto,
-che sono uguali e porterebbero nelle baseline il rumore del runner.
+differenza sta in `.output/sottosoglia/`, fuori da `differenze/`. Se il banco
+cade per un'altra scena della stessa luce, il robot di `baseline.yml` rifà anche
+queste foto, così nessuna baseline resta indietro; quelle entro il rumore no.
 
 Nel foglio di contatto ogni esito ha il suo colore: verde «uguale» e
 «scritta», rosso «cambiata», «senza baseline» e «instabile», giallo

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
 import type { UiNode } from "../../host/contract";
+import type { HistoryTreePayload } from "../../host/contract-history";
+import { renderHistoryTree } from "../history-tree";
 import { openLifetime } from "../lifetime";
 import { LIST_PAGE, mountTree } from "../node";
 import { countBox } from "./count";
@@ -45,6 +47,16 @@ describe("la nota accanto al nome del riquadro", () => {
     expect(box.note()).toBe("nov");
     await box.show('<button class="cal-day" data-day="2026-12-01"></button>');
     expect(box.note()).toBe("dic");
+  });
+
+  it("Cronologia: le versioni della nota, e niente quando la nota aperta non ne ha", async () => {
+    const box = mount("history");
+    const versions = [3, 2, 1].map((ts) => ({ ts, note: "", add: 1, del: 0 }));
+    renderHistoryTree(box.body, { doc: "a.md", head: 3, versions } as unknown as HistoryTreePayload, () => {});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(box.note()).toBe("3");
+    await box.show(node({ node: "empty_state", title: "Nessuna versione.", detail: null, action: null }));
+    expect(box.note()).toBe("");
   });
 
   it("Compiti: quelli aperti; tace quando la lista è tagliata", async () => {

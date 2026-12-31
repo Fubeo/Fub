@@ -242,7 +242,9 @@ albero a corsie: la linea viva a sinistra con l'indicatore «sei qui» sulla
 testa corrente e i rami laterali accanto quando si riparte da una versione
 precedente. Se di una nota ci sono solo testi conservati a mano, nessuno è la
 versione del disco: «sei qui» non compare e ognuno si può ripristinare. Tre o più versioni consecutive sulla linea viva senza note né rami
-si piegano in una sola riga apribile con un clic. Selezionando una versione
+si piegano in una sola riga apribile con un clic. Il numero accanto al titolo
+del riquadro conta tutte le versioni, anche le piegate, e manca quando la nota
+non ne ha. Selezionando una versione
 passata, l'anteprima si apre direttamente al posto della nota con una banda
 superiore (confronto con la versione attuale, ripristino, copia del testo e
 chiusura con `Esc`). Una nota si confronta a blocchi; un altro file di testo
