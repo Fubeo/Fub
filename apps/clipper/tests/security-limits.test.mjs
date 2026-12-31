@@ -373,7 +373,7 @@ describe("convert mirror (TransferOwner schema)", () => {
       ["<p>a<b><a href=\"\"></a></b>b</p>", "ab"],
       ["<p>a <a href=\"data:text/html,x\"> b</a> c</p>", "a b c"],
       ["<p><code>a</code><a href=\"data:text/html,x\"><code>b</code></a></p>", "`ab`"],
-      ["<p><a href=\"https://a.it\">uno <a href=\"data:text/html,x\">due</a> tre</a></p>", "[uno due tre](https://a.it)"],
+      ["<p><a href=\"https://a.it\">uno <a href=\"data:text/html,x\">due</a> tre</a></p>", "[uno](https://a.it) due tre"],
       ["<p><a href=\"data:text/html,x\">uno <a href=\"https://a.it\">due</a> tre</a></p>", "uno [due](https://a.it) tre"]
     ]) {
       assert.equal(Convert.htmlToMarkdown(html, {}, [], []), expected, `input: ${html}`);
@@ -412,9 +412,9 @@ describe("convert mirror (TransferOwner schema)", () => {
       ["<pre>a  \t\nb  </pre>", "```\na  \t\nb  \n```"],
       ["<pre>x</pre> due", "```\nx\n```\n\ndue"],
       ["<pre>a</pre><pre>b</pre>", "```\na\n```\n\n```\nb\n```"],
-      ["<ul><li>uno<pre>a  \n\n\nb</pre></li><li>due</li></ul>", "- uno\n\n```\na  \n\n\nb\n```\n\n- due"],
-      ["<ul><li><pre>x</pre></li></ul>", "-\n\n```\nx\n```"],
-      ["<ul><li>uno<ul><li><pre>x</pre></li><li>due</li></ul></li></ul>", "- uno\n\n  -\n\n```\nx\n```\n\n  - due"],
+      ["<ul><li>uno<pre>a  \n\n\nb</pre></li><li>due</li></ul>", "- uno\n\n  ```\n  a  \n\n\n  b\n  ```\n\n- due"],
+      ["<ul><li><pre>x</pre></li></ul>", "- ```\n  x\n  ```"],
+      ["<ul><li>uno<ul><li><pre>x</pre></li><li>due</li></ul></li></ul>", "- uno\n\n  - ```\n    x\n    ```\n\n  - due"],
       ["<blockquote><pre>a  \n\n\nb</pre></blockquote>", "> ```\n> a  \n> \n> \n> b\n> ```"],
       ["<blockquote><p>uno</p><pre>a  \n\n\nb</pre>", "> uno\n> \n> ```\n> a  \n> \n> \n> b\n> ```"],
       ["<p>```</p><p>a</p><div></div><div><br></div><p>b</p><p>```</p>", "\\`\\`\\`\n\na\n\nb\n\n\\`\\`\\`"]

@@ -220,11 +220,28 @@ larghezza è quella della riga più lunga, un a capo dentro una cella diventa
 `<br />` e una barra verticale si scrive `\|`. La didascalia va prima della
 tabella. Una tabella che impagina (una cella sola, oppure titoli, blocchi di
 codice, citazioni o altre tabelle dentro le celle) resta un seguito di
-paragrafi; le celle unite tengono il testo ma non la larghezza. Il segno di
-citazione sta solo sulle righe citate, fino a sedici livelli, e una citazione
-che non si chiude comincia comunque dove si apre. Una voce di elenco che
-contiene un paragrafo tiene il testo accanto al suo segno. Le caselle da
-spuntare di Evernote diventano `- [ ]` e `- [x]`.
+paragrafi. Il Markdown non unisce le celle: una che occupa più colonne o più
+righe lascia vuoti gli altri suoi posti, così le vicine restano sotto la loro
+testata. Il segno di citazione sta solo sulle righe citate, fino a sedici
+livelli; due citazioni vicine restano due, e una che non si chiude comincia
+comunque dove si apre. Una voce di elenco tiene il testo accanto al suo segno;
+i paragrafi, le tabelle, il codice e le citazioni che contiene rientrano sotto
+di lei. In un elenco di definizioni la definizione comincia con `: `. Le caselle
+da spuntare, della pagina o di Evernote, diventano `- [ ]` e `- [x]`.
+
+Un titolo sta su una riga, anche se la pagina lo divide in più blocchi. Un link
+che contiene più blocchi si chiude e si riapre in ognuno, e uno aperto dentro
+un altro chiude il primo, come nel browser. Spazi, virgolette e parentesi
+angolari di un indirizzo diventano la loro codifica (`%20`). Grassetto, corsivo
+e barrato valgono anche se li dice lo stile e non il tag, e un `<b>` che lo
+stile riporta al peso normale non è grassetto. Un blocco di codice porta il
+linguaggio della classe `language-…` o `lang-…`. Apici e pedici di un pezzo solo
+diventano `^2^` e `~2~`. Una formula che tiene accanto il suo TeX (KaTeX,
+MathJax, Wikipedia, arXiv) diventa `$…$` o `$$…$$`, senza il doppione disegnato;
+le altre restano testo. Un testo che a inizio riga aprirebbe un titolo, un
+elenco, una citazione o una tabella, e quello che sembrerebbe un'evidenziazione,
+un commento o una formula, prendono una barra: nella nota si leggono come nella
+pagina.
 
 Il corpo della cattura conserva il Markdown riga per riga (titoli, paragrafi,
 elenchi e blocchi di codice), mentre l'estratto resta su una riga sola. Nei

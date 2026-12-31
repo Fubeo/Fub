@@ -363,7 +363,10 @@ describe("convert: entità negli attributi delle immagini", () => {
     assert.equal(onePass.assets[0].orig_url, "https://e.com/i?x=&lt;");
     assert.ok(onePass.markdown.includes("![L](https://e.com/i?x=&amp;lt;)"), onePass.markdown);
 
-    const rejected = Convert.clipHtml('<p><img src="https://e.com/i?x=&lt;bad" alt="A &amp; B"></p>', { title: "Bad" });
+    const encoded = Convert.clipHtml('<p><img src="https://e.com/i?x=&lt;b c" alt="A"></p>', { title: "Encoded" });
+    assert.equal(encoded.assets[0].orig_url, "https://e.com/i?x=%3Cb%20c");
+
+    const rejected = Convert.clipHtml('<p><img src="blob:https://e.com/1" alt="A &amp; B"></p>', { title: "Bad" });
     assert.equal(rejected.assets.length, 0);
     assert.ok(rejected.notes.some((n) => n.entry === "img"));
     assert.ok(rejected.markdown.endsWith("\n\nA & B"), rejected.markdown);
@@ -454,7 +457,7 @@ describe("convert: blocchi di codice senza tag né segni di Markdown", () => {
   it("raccoglie solo testo nei <pre>, gestisce a capo, entità, backtick e blocchi aperti o vuoti", () => {
     assert.equal(
       Convert.htmlToMarkdown('<pre><code class="language-js">a &lt; b\n  <span>c</span>\n</code></pre><p>x <code>y</code></p>', {}, [], []),
-      "```\na < b\n  c\n```\n\nx `y`"
+      "```js\na < b\n  c\n```\n\nx `y`"
     );
 
     assert.equal(

@@ -1,14 +1,18 @@
 //! Stato inline della conversione HTML→Markdown: spazi in sospeso, segni di
 //! enfasi aperti o pendenti e raccolta del codice in linea.
 
-use super::esc_text;
+use super::{esc_text, md_url};
+
+/// La barra che toglie a un inizio di riga il suo senso di blocco: un pezzo a
+/// sé, che nelle celle di una tabella cade.
+pub(super) const LINE_ESCAPE: &str = "\\";
 
 /// Stato degli spazi, dei segni di enfasi pendenti e del codice in linea
 /// durante la conversione in Markdown (gemello delle funzioni omonime in
 /// `apps/clipper/src/convert.js`).
 pub(super) struct InlineState {
     pub(super) pending_space: bool,
-    depth: [usize; 4],
+    depth: [usize; 5],
     pending: Vec<&'static str>,
     opened: Vec<&'static str>,
     /// Numero di segni di chiusura consecutivi appena scritti in fondo a `out`.
@@ -22,13 +26,20 @@ pub(super) struct InlineState {
     last_code_text: String,
     last_code_piece: String,
     last_code_end: usize,
+    /// La chiusura del link aperto, che si comporta come un segno di enfasi:
+    /// si chiude a fine blocco e si riapre nel blocco dopo.
+    link_end: String,
+    /// Lunghezza di `out` subito dopo una riga di sole cifre.
+    digits_end: usize,
 }
 
 impl InlineState {
     pub(super) fn new() -> Self {
         Self {
             pending_space: false,
-            depth: [0; 4],
+            depth: [0; 5],
+            link_end: String::new(),
+            digits_end: 0,
             pending: Vec::new(),
             opened: Vec::new(),
             closers: 0,
@@ -47,6 +58,7 @@ impl InlineState {
             "_" => 1,
             "~~" => 2,
             "==" => 3,
+            "[" => 4,
             _ => unreachable!("segno di enfasi sconosciuto: {marker}"),
         }
     }
@@ -63,7 +75,11 @@ impl InlineState {
         while at > 0 && out[at - 1] == "  \n" {
             at -= 1;
         }
-        let closers = markers.iter().rev().map(|&m| m.to_string());
+        let link_end = &self.link_end;
+        let closers = markers.iter().rev().map(|&m| match m {
+            "[" => link_end.clone(),
+            _ => m.to_string(),
+        });
         if at == out.len() {
             if out.len() == self.closers_end {
                 self.closers += markers.len();
@@ -185,7 +201,31 @@ impl InlineState {
         }
         self.flush(out);
         let collapsed = decoded.split_whitespace().collect::<Vec<_>>().join(" ");
-        out.push(esc_text(&collapsed));
+        // I pezzi di testo non finiscono con uno spazio: lo fanno solo i segni
+        // di una voce o di una citazione, e i `#` di un titolo.
+        let line_start = out.last().is_none_or(|s| {
+            s.ends_with('\n') || (s.len() > 1 && s.ends_with(' ') && !s.starts_with('#'))
+        });
+        let escape = if line_start {
+            block_mark(&collapsed)
+        } else if out.len() == self.digits_end {
+            Some(0).filter(|_| ends_number(&collapsed))
+        } else {
+            None
+        };
+        if let Some(at) = escape {
+            let (before, after) = collapsed.split_at(at);
+            if !before.is_empty() {
+                out.push(before.to_string());
+            }
+            out.push(LINE_ESCAPE.to_string());
+            out.push(esc_text(after));
+        } else {
+            out.push(esc_text(&collapsed));
+            if line_start && collapsed.bytes().all(|b| b.is_ascii_digit()) {
+                self.digits_end = out.len();
+            }
+        }
         self.pending_space = decoded.ends_with(char::is_whitespace);
     }
 
@@ -204,9 +244,23 @@ impl InlineState {
     }
 
     pub(super) fn close(&mut self, out: &mut Vec<String>, marker: &'static str) {
-        if self.code_depth > 0 {
-            return;
+        if self.code_depth == 0 {
+            self.shut(out, marker);
         }
+    }
+
+    /// Apre un link; quello ancora aperto finisce qui, come nel browser.
+    pub(super) fn link_open(&mut self, out: &mut Vec<String>, dest: &str) {
+        self.link_close(out);
+        self.link_end = format!("]({})", md_url(dest));
+        self.open(out, "[");
+    }
+
+    pub(super) fn link_close(&mut self, out: &mut Vec<String>) {
+        self.shut(out, "[");
+    }
+
+    fn shut(&mut self, out: &mut Vec<String>, marker: &'static str) {
         let slot = Self::marker_slot(marker);
         if self.depth[slot] == 0 {
             return;
@@ -236,6 +290,7 @@ impl InlineState {
     pub(super) fn forget_positions(&mut self) {
         self.closers = 0;
         self.closers_end = usize::MAX;
+        self.digits_end = usize::MAX;
         self.last_code_end = usize::MAX;
     }
 
@@ -248,4 +303,31 @@ impl InlineState {
         }
         self.pending_space = false;
     }
+}
+
+/// Dove va la barra se una riga che comincia così aprirebbe un blocco: titolo,
+/// citazione, elenco, definizione, tabella, riga orizzontale o recinto.
+fn block_mark(text: &str) -> Option<usize> {
+    let first = text.chars().next()?;
+    let run = text.len() - text.trim_start_matches(first).len();
+    let alone = |len: usize| text.len() == len || text[len..].starts_with(' ');
+    let opens = match first {
+        '#' => run <= 6 && alone(run),
+        '>' | '|' => true,
+        '+' => alone(1),
+        '-' | ':' => alone(1) || text.chars().all(|c| matches!(c, '-' | ':' | '|' | ' ')),
+        // Due o più, come `~~~`, hanno già la loro barra.
+        '=' => text.len() == 1,
+        _ => false,
+    };
+    if opens {
+        return Some(0);
+    }
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    ((1..=9).contains(&digits) && ends_number(&text[digits..])).then_some(digits)
+}
+
+/// Il punto o la parentesi che dopo delle cifre fa una voce numerata.
+fn ends_number(text: &str) -> bool {
+    text.starts_with(['.', ')']) && (text.len() == 1 || text[1..].starts_with(' '))
 }

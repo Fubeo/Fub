@@ -23,11 +23,15 @@ use crate::notes;
 mod blocks;
 mod entities;
 mod inline;
+mod style;
 mod tokens;
 
 use blocks::Blocks;
 use entities::decode_entities;
 use inline::InlineState;
+use style::{
+    code_language, emphasis, formula, formula_ends, has_class, raised, span, styled_index, MARKERS,
+};
 use tokens::{attr, dropped_index, is_self_closing, parse_attrs, tag_name, tokenize, Token};
 
 /// Il tetto di immagini di un import è pieno: le altre restano come indirizzi.
@@ -245,6 +249,15 @@ fn esc_text(s: &str) -> String {
             '[' => out.push_str("\\["),
             ']' => out.push_str("\\]"),
             '<' => out.push_str(&lt),
+            // Evidenziato, barrato e commento, e le formule: come li scioglie
+            // chi scrive il Markdown di Fub.
+            '=' | '~' | '%' if s[at + 1..].starts_with(c) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '$' if s[at + 1..].starts_with(|next: char| !next.is_whitespace()) => {
+                out.push_str("\\$");
+            }
             _ => out.push(c),
         }
     }
@@ -273,6 +286,23 @@ fn browser_href(raw: &str) -> String {
         .chars()
         .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
         .collect()
+}
+
+/// Un indirizzo come destinazione: gli spazi e i segni che la chiuderebbero
+/// diventano la loro codifica percentuale, come nella barra del browser.
+/// Gemella di `linkAddress` in `convert.js`.
+fn link_address(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for c in browser_href(raw).chars() {
+        match c {
+            ' ' => out.push_str("%20"),
+            '"' => out.push_str("%22"),
+            '<' => out.push_str("%3C"),
+            '>' => out.push_str("%3E"),
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 fn attr_text(value: &str) -> String {
@@ -337,33 +367,8 @@ fn md_url(u: &str) -> String {
 /// `convert.js`.
 const MAX_LIST_START: u64 = 999_999_999;
 
-/// Pulisce un tratto di Markdown fuori dai blocchi di codice in tempo lineare:
-/// toglie spazi e tab in fondo a ogni riga, lascia al più una riga vuota di
-/// seguito e scarta le righe vuote in testa e in coda al tratto, tenendo il
-/// rientro iniziale delle righe non vuote. Gemella di `cleanStretch` in
-/// `apps/clipper/src/convert.js`.
-fn clean_stretch(stretch: &str) -> String {
-    let mut out = String::with_capacity(stretch.len());
-    let mut pending_blank = false;
-    for line in stretch.split('\n') {
-        let trimmed = line.trim_end_matches([' ', '\t']);
-        if trimmed.is_empty() {
-            if !out.is_empty() {
-                pending_blank = true;
-            }
-            continue;
-        }
-        if !out.is_empty() {
-            out.push('\n');
-            if pending_blank {
-                out.push('\n');
-            }
-        }
-        pending_blank = false;
-        out.push_str(trimmed);
-    }
-    out
-}
+/// Tetto di colonne o righe che una cella dice di occupare.
+const MAX_SPAN: usize = 1000;
 
 /// Converte il sottoinsieme HTML comune in Markdown (gemella di
 /// `htmlToMarkdown` in `apps/clipper/src/convert.js`): i tag sconosciuti
@@ -378,10 +383,17 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
     let mut assets: Vec<ClipAsset> = Vec::new();
     let mut notes: Vec<ClipNote> = Vec::new();
     let mut out: Vec<String> = Vec::new();
-    let mut blocks = Blocks::default();
+    let mut blocks = Blocks::new();
     let mut state = InlineState::new();
-    let mut list_stack: Vec<(bool, u64)> = Vec::new(); // (ordered, next)
-    let mut link_stack: Vec<Option<String>> = Vec::new();
+    // Per ogni tag che porta enfasi, i segni aperti dai suoi elementi.
+    let mut styled: [Vec<[bool; 4]>; 10] = Default::default();
+    let mut pre_language: Option<String> = None;
+    // I pezzi prima di questo posto sono già letti.
+    let mut resume = 0usize;
+    // Dopo una formula, il suo doppione disegnato si salta.
+    let mut formula_seen = false;
+    // Una formula senza TeX, già guardata per intero, finisce qui.
+    let mut no_formula = 0usize;
     let mut pre_depth = 0usize;
     let mut pre_text: Vec<String> = Vec::new();
     let mut skip: Option<(usize, usize)> = None;
@@ -393,8 +405,10 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
     let close_pre = |state: &mut InlineState,
                      pre_text: &mut Vec<String>,
                      out: &mut Vec<String>,
-                     blocks: &mut Blocks| {
+                     blocks: &mut Blocks,
+                     language: &mut Option<String>| {
         state.block(out);
+        let language = language.take().unwrap_or_default();
         let joined = pre_text.concat();
         pre_text.clear();
         let normalized = if joined.contains('\r') {
@@ -415,7 +429,7 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
             fence_len = fence_len.max(run + 1);
         }
         let fence = "`".repeat(fence_len);
-        blocks.code_block(out, format!("{fence}\n{body}\n{fence}"));
+        blocks.code_block(out, format!("{fence}{language}\n{body}\n{fence}"));
     };
     let push_asset = |url: &str, assets: &mut Vec<ClipAsset>, notes: &mut Vec<ClipNote>| {
         if assets.len() >= MAX_ASSETS {
@@ -440,7 +454,11 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
             }
         }
     }
+    let ends = formula_ends(&tokens);
     for (ti, token) in tokens.iter().enumerate() {
+        if ti < resume {
+            continue;
+        }
         let tok = match *token {
             Token::Text(tok) => {
                 if skip.is_some() {
@@ -452,6 +470,9 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 if pre_depth > 0 {
                     pre_text.push(decoded.replace('\u{00a0}', " "));
                     continue;
+                }
+                if !decoded.trim().is_empty() {
+                    blocks.before_text(&mut out);
                 }
                 state.text(&mut out, &decoded);
                 continue;
@@ -506,8 +527,18 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 } else {
                     pre_depth -= 1;
                     if pre_depth == 0 {
-                        close_pre(&mut state, &mut pre_text, &mut out, &mut blocks);
+                        close_pre(
+                            &mut state,
+                            &mut pre_text,
+                            &mut out,
+                            &mut blocks,
+                            &mut pre_language,
+                        );
                     }
+                }
+            } else if name == "code" && !closing {
+                if pre_language.is_none() && pre_text.iter().all(|text| text.trim().is_empty()) {
+                    pre_language = code_language(&attrs);
                 }
             } else if name == "br" {
                 pre_text.push("\n".to_string());
@@ -549,10 +580,26 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 Vec::new(),
             ));
             if name == "a" && state.code_depth == 0 {
-                if !closing {
-                    link_stack.push(None);
-                } else {
-                    link_stack.pop();
+                state.link_close(&mut out);
+            }
+            continue;
+        }
+        if let Some(slot) = styled_index(&name) {
+            if !closing {
+                if formula_seen && has_class(&attrs, "katex-html") {
+                    if let Some(end) = ends.get(&ti) {
+                        resume = end + 1;
+                        continue;
+                    }
+                }
+                let on = emphasis(slot, &attrs);
+                for (marker, _) in MARKERS.iter().zip(on).filter(|(_, on)| *on) {
+                    state.open(&mut out, marker);
+                }
+                styled[slot].push(on);
+            } else if let Some(on) = styled[slot].pop() {
+                for (marker, _) in MARKERS.iter().zip(on).rev().filter(|(_, on)| *on) {
+                    state.close(&mut out, marker);
                 }
             }
             continue;
@@ -560,16 +607,21 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
         match name.as_str() {
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 state.block(&mut out);
-                blocks.not_a_cell();
-                let level = name[1..2].parse::<usize>().unwrap_or(1);
                 if !closing {
-                    blocks.open(&mut out);
-                    out.push(format!("{} ", "#".repeat(level)));
+                    let level = name[1..2].parse::<usize>().unwrap_or(1);
+                    blocks.heading_open(&mut out, level);
                 } else {
-                    out.push("\n\n".to_string());
+                    blocks.heading_close(&mut out);
                 }
             }
             "p" | "div" | "section" | "article" | "header" | "footer" | "main" => {
+                if blocks.in_heading() {
+                    // Un titolo sta su una riga: i suoi pezzi si staccano con
+                    // uno spazio.
+                    state.emit_code(&mut out);
+                    state.pending_space = true;
+                    continue;
+                }
                 state.block(&mut out);
                 if !closing {
                     blocks.open(&mut out);
@@ -580,6 +632,9 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
             "br" => {
                 if state.code_depth > 0 {
                     state.text(&mut out, " ");
+                } else if blocks.in_heading() {
+                    state.emit_code(&mut out);
+                    state.pending_space = true;
                 } else {
                     state.emit_code(&mut out);
                     if out.last().is_some_and(|s| s == "  \n") {
@@ -594,27 +649,6 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 blocks.standalone(&mut out);
                 out.push("---\n\n".to_string());
             }
-            "strong" | "b" => {
-                if !closing {
-                    state.open(&mut out, "**");
-                } else {
-                    state.close(&mut out, "**");
-                }
-            }
-            "em" | "i" => {
-                if !closing {
-                    state.open(&mut out, "_");
-                } else {
-                    state.close(&mut out, "_");
-                }
-            }
-            "s" | "strike" | "del" => {
-                if !closing {
-                    state.open(&mut out, "~~");
-                } else {
-                    state.close(&mut out, "~~");
-                }
-            }
             "code" => {
                 if !closing {
                     state.code_depth += 1;
@@ -625,7 +659,9 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
             "pre" => {
                 state.block(&mut out);
                 if !closing {
-                    blocks.standalone(&mut out);
+                    blocks.not_a_cell();
+                    blocks.open(&mut out);
+                    pre_language = code_language(&attrs);
                     pre_text.clear();
                     pre_depth = 1;
                 }
@@ -638,32 +674,49 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                     blocks.quote_close(&mut out);
                 }
             }
+            "a" if closing => state.link_close(&mut out),
             "a" if state.code_depth == 0 => {
-                if !closing {
-                    // Un link con destinazione non usabile non apre nemmeno la `[`:
-                    // il testo resta testo semplice (senza quadre che una definizione
-                    // `[etichetta]: …` farebbe tornare link) e lo stack tiene un
-                    // segnaposto così `</a>` chiude il link giusto.
-                    let dest = browser_href(attr(&attrs, "href").unwrap_or(""));
-                    if is_http_img(&dest) {
-                        state.inline(&mut out, "[".to_string());
-                        link_stack.push(Some(dest));
-                    } else if !dest.is_empty() {
-                        if safe_destination(&dest) {
-                            state.inline(&mut out, "[".to_string());
-                            link_stack.push(Some(dest));
-                        } else {
-                            link_stack.push(None);
-                            notes.push(ClipNote::said("info", "a", LINK_KEPT_AS_TEXT, Vec::new()));
-                        }
-                    } else {
-                        link_stack.push(None);
+                // Un link con destinazione non usabile non apre nemmeno la `[`:
+                // il testo resta testo semplice, senza quadre che una
+                // definizione `[etichetta]: …` farebbe tornare link.
+                let dest = link_address(attr(&attrs, "href").unwrap_or(""));
+                if is_http_img(&dest) || (!dest.is_empty() && safe_destination(&dest)) {
+                    state.link_open(&mut out, &dest);
+                } else {
+                    state.link_close(&mut out);
+                    if !dest.is_empty() {
+                        notes.push(ClipNote::said("info", "a", LINK_KEPT_AS_TEXT, Vec::new()));
                     }
-                } else if let Some(Some(dest)) = link_stack.pop() {
-                    state.emit_code(&mut out);
-                    out.push(format!("]({})", md_url(&dest)));
                 }
             }
+            "sup" | "sub" if !closing && state.code_depth == 0 => {
+                if let Some(piece) = raised(&tokens, ti, &name) {
+                    blocks.before_text(&mut out);
+                    state.inline(&mut out, piece);
+                    resume = ti + 3;
+                }
+            }
+            "math" if !closing && state.code_depth == 0 && ti >= no_formula => {
+                if let Some(&end) = ends.get(&ti) {
+                    no_formula = end;
+                    if let Some(piece) = formula(&tokens[ti..end], &attrs) {
+                        blocks.before_text(&mut out);
+                        state.inline(&mut out, piece);
+                        resume = end + 1;
+                        formula_seen = true;
+                    }
+                }
+            }
+            "input" if !closing && blocks.in_fresh_item(&out) => {
+                let kind = attr(&attrs, "type").unwrap_or("");
+                if kind.eq_ignore_ascii_case("checkbox") {
+                    let checked = attr(&attrs, "checked").is_some();
+                    blocks.checkbox(&mut state, &mut out, checked);
+                }
+            }
+            "img"
+                if formula_seen
+                    && attr(&attrs, "class").is_some_and(|c| c.contains("mwe-math-fallback")) => {}
             "img" => {
                 if state.code_depth > 0 {
                     if !closing {
@@ -672,8 +725,8 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                         }
                     }
                 } else {
-                    let src = browser_href(attr(&attrs, "src").unwrap_or(""));
-                    let decoded_src = attr_text(&src);
+                    let src = link_address(attr(&attrs, "src").unwrap_or(""));
+                    let decoded_src = link_address(&attr_text(&src));
                     let cleaned = attr_text(attr(&attrs, "alt").unwrap_or(""))
                         .split_ascii_whitespace()
                         .collect::<Vec<_>>()
@@ -683,6 +736,9 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                     } else {
                         cleaned
                     };
+                    if !src.is_empty() {
+                        blocks.before_text(&mut out);
+                    }
                     if is_http_img(&decoded_src) {
                         push_asset(&decoded_src, &mut assets, &mut notes);
                         let short: String = alt.chars().take(120).collect();
@@ -696,36 +752,25 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                     }
                 }
             }
-            "ul" => {
+            "ul" | "ol" | "dl" => {
                 state.block(&mut out);
                 if !closing {
-                    blocks.open(&mut out);
-                    list_stack.push((false, 0));
+                    let start = (name == "ol").then(|| {
+                        attr(&attrs, "start")
+                            .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+                            .and_then(|s| s.parse::<u64>().ok())
+                            .filter(|&n| n <= MAX_LIST_START)
+                            .unwrap_or(1)
+                    });
+                    blocks.list_open(&mut out, start);
                 } else {
-                    list_stack.pop();
-                    out.push("\n".to_string());
-                }
-            }
-            "ol" => {
-                state.block(&mut out);
-                if !closing {
-                    blocks.open(&mut out);
-                    let start = attr(&attrs, "start")
-                        .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-                        .and_then(|s| s.parse::<u64>().ok())
-                        .filter(|&n| n <= MAX_LIST_START)
-                        .unwrap_or(1);
-                    list_stack.push((true, start));
-                } else {
-                    list_stack.pop();
-                    out.push("\n".to_string());
+                    blocks.list_close(&mut out);
                 }
             }
             "li" => {
                 state.block(&mut out);
                 if !closing {
-                    let depth = list_stack.len().saturating_sub(1);
-                    if depth > MAX_LIST_INDENT && !flattened {
+                    if blocks.list_item(&mut out) && !flattened {
                         flattened = true;
                         notes.push(ClipNote::said(
                             "warn",
@@ -734,16 +779,6 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                             vec![notes::count("limit", MAX_LIST_INDENT)],
                         ));
                     }
-                    let indent = "  ".repeat(depth.min(MAX_LIST_INDENT));
-                    let marker = match list_stack.last_mut() {
-                        Some((true, n)) => {
-                            let m = format!("{n}. ");
-                            *n = (*n + 1).min(MAX_LIST_START);
-                            m
-                        }
-                        _ => "- ".to_string(),
-                    };
-                    blocks.item(&mut out, format!("\n{indent}{marker}"));
                     // Le liste di cose da fare di Evernote dopo la 10.
                     let style = attr(&attrs, "style").unwrap_or("");
                     if let Some((_, checked)) = style.split_once("--en-checked:") {
@@ -751,14 +786,17 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                         blocks.checkbox(&mut state, &mut out, checked);
                     }
                 } else {
-                    blocks.item_close();
+                    blocks.list_item_close(&out);
                 }
             }
-            "mark" => {
-                if !closing {
-                    state.open(&mut out, "==");
+            "dt" | "dd" => {
+                state.block(&mut out);
+                if closing {
+                    blocks.definition_close(&mut out);
+                } else if name == "dt" {
+                    blocks.term_open(&mut out);
                 } else {
-                    state.close(&mut out, "==");
+                    blocks.definition_open(&mut out);
                 }
             }
             "en-todo" if !closing && state.code_depth == 0 => {
@@ -785,7 +823,8 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
             "th" | "td" => {
                 state.block(&mut out);
                 if !closing {
-                    blocks.cell_open(&mut out);
+                    let (across, down) = (span(&attrs, "colspan"), span(&attrs, "rowspan"));
+                    blocks.cell_open(&mut out, across, down);
                 } else {
                     blocks.cell_close(&mut out);
                 }
@@ -795,7 +834,13 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
         let _ = opts;
     }
     if pre_depth > 0 {
-        close_pre(&mut state, &mut pre_text, &mut out, &mut blocks);
+        close_pre(
+            &mut state,
+            &mut pre_text,
+            &mut out,
+            &mut blocks,
+            &mut pre_language,
+        );
     }
     state.block(&mut out);
     (blocks.finish(&mut state, out), assets, notes)
@@ -1287,7 +1332,7 @@ mod tests {
             ),
             (
                 "<p><a href=\"https://a.it\">uno <a href=\"data:text/html,x\">due</a> tre</a></p>",
-                "[uno due tre](https://a.it)",
+                "[uno](https://a.it) due tre",
             ),
             (
                 "<p><a href=\"data:text/html,x\">uno <a href=\"https://a.it\">due</a> tre</a></p>",
@@ -1410,12 +1455,12 @@ mod tests {
             ("<pre>a</pre><pre>b</pre>", "```\na\n```\n\n```\nb\n```"),
             (
                 "<ul><li>uno<pre>a  \n\n\nb</pre></li><li>due</li></ul>",
-                "- uno\n\n```\na  \n\n\nb\n```\n\n- due",
+                "- uno\n\n  ```\n  a  \n\n\n  b\n  ```\n\n- due",
             ),
-            ("<ul><li><pre>x</pre></li></ul>", "-\n\n```\nx\n```"),
+            ("<ul><li><pre>x</pre></li></ul>", "- ```\n  x\n  ```"),
             (
                 "<ul><li>uno<ul><li><pre>x</pre></li><li>due</li></ul></li></ul>",
-                "- uno\n\n  -\n\n```\nx\n```\n\n  - due",
+                "- uno\n\n  - ```\n    x\n    ```\n\n  - due",
             ),
             (
                 "<blockquote><pre>a  \n\n\nb</pre></blockquote>",
