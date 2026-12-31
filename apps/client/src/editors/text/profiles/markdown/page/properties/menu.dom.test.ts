@@ -290,10 +290,11 @@ describe("il menu della proprietà", () => {
       expect(shown(view)).toContain("luogo");
     });
 
-    it("l'ultima proprietà: il frontmatter resta, e «Annulla» la rimette", () => {
+    it("l'ultima proprietà porta via il frontmatter, e «Annulla» la rimette", () => {
       const { view } = mount("---\nstato: aperto\n---\nTesto");
       keyButton(view, "stato").click();
       item("Togli dalla nota").click();
+      expect(text(view)).toBe("Testo");
       lastToast().action!.run();
       expect(text(view)).toBe("---\nstato: aperto\n---\nTesto");
     });
@@ -305,6 +306,15 @@ describe("il menu della proprietà", () => {
       view.dispatch({ changes: { from: view.state.doc.length, insert: " nuovo" }, userEvent: "input.type" });
       lastToast().action!.run();
       expect(text(view)).toBe(`${NOTE} nuovo`);
+    });
+
+    it("l'ultima proprietà torna anche dopo aver scritto nel testo", () => {
+      const { view } = mount("---\nstato: aperto\n---\nTesto");
+      keyButton(view, "stato").click();
+      item("Togli dalla nota").click();
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "A" }, userEvent: "input.type" });
+      lastToast().action!.run();
+      expect(text(view)).toBe("---\nstato: aperto\n---\nA");
     });
 
     it("«Annulla» quando la chiave è stata riscritta non la raddoppia", () => {
