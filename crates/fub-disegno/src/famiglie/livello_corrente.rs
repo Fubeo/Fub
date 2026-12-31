@@ -72,8 +72,8 @@ pub(super) fn togli(id: &str, valore: &mut Value) -> Result<Option<String>, Plug
 /// Il livello del motore dove il comando `id` mette ciò che crea o sposta, dato il livello corrente
 /// `scelto`: quello, se c'è; se non c'è più, o il client non ne ha uno, il più alto né nascosto né
 /// bloccato. Il livello corrente nascosto è `hidden`, bloccato `locked`, e nessun livello dove andare
-/// `locked`. Per Nuovo livello è quello accanto a cui nasce, comunque sia. `None` lascia fare al motore: il comando non mette niente nel livello corrente, o il
-/// disegno non ha livelli.
+/// `locked`. Per Nuovo livello è quello accanto a cui nasce, comunque sia, se c'è. `None` lascia
+/// fare al motore: il comando non mette niente nel livello corrente, o il disegno non ha livelli.
 pub(super) fn trova(
     id: &str,
     copia: &Copia,
