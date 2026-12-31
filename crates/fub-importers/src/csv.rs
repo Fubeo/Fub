@@ -4,9 +4,8 @@
 //! Import claims `.csv`/`.tsv` (extension or `text/csv` / `text/tab-separated-
 //! values`). Delimiter is sniffed from `,`/`;`/`\t`/`|` by header + first
 //! rows, outside the quotes; Excel's `sep=;` first line names it, and a
-//! declared `delimiter` option overrides both. Encoding: UTF-8, with or
-//! without a byte order mark, else
-//! `BadArgs` (no guessing — the loss would be silent). Oversized rows
+//! declared `delimiter` option overrides both. Encoding: see
+//! `crate::text` (UTF-8, else what the file declares, else a guess it reports). Oversized rows
 //! fail explicitly instead of silently dropping the overflow cells.
 //!
 //! Each row becomes one note: every column is a frontmatter key under its
@@ -38,7 +37,7 @@ use fub_abi::PluginError;
 
 use crate::common::{
     bad_args, content_hash_hex, is_ident, plain_number, resolve_destination, title_file_stem,
-    without_bom, write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
+    write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
 
@@ -278,7 +277,7 @@ pub struct CsvTable {
 pub fn parse_table(text: &str, forced_delim: Option<u8>) -> Result<CsvTable, PluginError> {
     // Excel's «CSV UTF-8» opens with a byte order mark: it is not part of the
     // first column's name, and it would hide the quotes around it.
-    let text = without_bom(text);
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let (declared, text, skipped) = match declared_delimiter(text) {
         Some((delim, rest)) => (Some(delim), rest, 1),
         None => (None, text, 0),
@@ -498,7 +497,7 @@ impl ImportProvider for CsvImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, false)?;
         let forced = option_delim(request)?;
         // TSV extension without an explicit option still wins over sniffing.
         let forced = forced.or_else(|| {
@@ -510,6 +509,7 @@ impl ImportProvider for CsvImport {
         });
         let table = parse_table(&text, forced)?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let stem_base = source
             .stem()
             .filter(|s| !s.is_empty())

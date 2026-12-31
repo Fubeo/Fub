@@ -22,12 +22,6 @@ use crate::receipts;
 pub const MAX_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
 /// Largest single archive entry after inflation.
 pub const MAX_ENTRY_BYTES: u64 = 32 * 1024 * 1024;
-/// The text without the byte order mark some Windows programs put first: it is
-/// not content, and parsers would take it for the first name or refuse it.
-pub(crate) fn without_bom(text: &str) -> &str {
-    text.strip_prefix('\u{feff}').unwrap_or(text)
-}
-
 /// Largest total inflation of one archive (zip-bomb ceiling).
 pub const MAX_TOTAL_UNCOMPRESSED: u64 = 256 * 1024 * 1024;
 /// Most entries accepted from one archive.
@@ -618,11 +612,12 @@ impl fub_abi::transfer::ImportProvider for TextImport {
         request: &fub_abi::transfer::ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<fub_abi::transfer::ImportReport, PluginError> {
-        let text = source.text(host)?;
+        let (text, encoding) = crate::text::read(source, host, false)?;
         let stem = source
             .stem()
             .ok_or_else(|| bad_args(format!("`{}` gives no usable document name", source.name)))?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let wanted = request.destination(&format!("{stem}.md"));
         let (doc, outcome) =
             resolve_destination(host, request, wanted, &source.name, &mut report.log);

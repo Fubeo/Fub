@@ -28,7 +28,7 @@ use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSourc
 use fub_abi::PluginError;
 
 use crate::common::{
-    bad_args, content_hash_hex, resolve_destination, sanitize_component, without_bom, write_doc,
+    bad_args, content_hash_hex, resolve_destination, sanitize_component, write_doc,
     MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
@@ -450,11 +450,12 @@ impl ImportProvider for JsonImport {
         request: &ImportRequest,
         host: &mut dyn HostApi,
     ) -> Result<ImportReport, PluginError> {
-        let text = source.text(host)?;
-        let value: serde_json::Value = serde_json::from_str(without_bom(&text))
+        let (text, encoding) = crate::text::read(source, host, false)?;
+        let value: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| bad_args(format!("`{}` is not JSON: {e}", source.name)))?;
         let notes = convert(&value, &source.name)?;
         let mut report = ImportReport::new(request.mode);
+        report.log.extend(encoding);
         let source_sha = content_hash_hex(text.as_bytes());
         let mut seen = std::collections::HashSet::new();
         for (index, n) in notes.into_iter().enumerate() {

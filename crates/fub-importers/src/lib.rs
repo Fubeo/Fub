@@ -69,6 +69,7 @@ mod prose;
 pub mod receipts;
 mod tar;
 pub mod template;
+mod text;
 pub mod textpack;
 pub mod tomboy;
 pub mod transfer_commands;

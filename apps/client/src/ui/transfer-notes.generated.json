@@ -897,6 +897,14 @@
       "it": "OPML troncato a 10 000 elementi «outline»",
       "en": "OPML truncated at 10 000 outlines"
     },
+    "transfer.text.decoded": {
+      "it": "Il testo era in {encoding}: è stato convertito in UTF-8",
+      "en": "The text was in {encoding}: it was converted to UTF-8"
+    },
+    "transfer.text.guessed": {
+      "it": "Il file non è in UTF-8 e non dice in che codifica è: letto come {encoding}. Controlla le lettere accentate",
+      "en": "The file is not UTF-8 and does not say its encoding: read as {encoding}. Check the accented letters"
+    },
     "transfer.textpack.asset_listed": {
       "it": "Allegato conservato: {asset}",
       "en": "asset preserved: {asset}"

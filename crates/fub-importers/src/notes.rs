@@ -241,6 +241,7 @@ const GROUPS: &[&[Phrase]] = &[
     crate::export_html::PHRASES,
     crate::html::PHRASES,
     crate::json_import::PHRASES,
+    crate::text::PHRASES,
     crate::textpack::PHRASES,
     crate::tomboy::PHRASES,
     crate::xml_generic::PHRASES,
