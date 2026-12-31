@@ -1,6 +1,7 @@
 //! Il confronto fra due inventari: le differenze, le normalizzazioni
 //! dichiarate (`NORMALIZATIONS`) e le perdite.
 
+use super::plain;
 use super::*;
 
 /// Una chiave che il confronto trova diversa.
@@ -51,6 +52,14 @@ pub(crate) enum Skip {
         ns: &'static str,
         name: &'static str,
     },
+    /// Questi elementi nelle proprietà di un run che sta in un campo.
+    InField {
+        ns: &'static str,
+        names: &'static [&'static str],
+    },
+    /// Le forme che [`plain`](super::plain) toglie o riscrive prima del
+    /// conteggio.
+    Plain,
     /// Il paragrafo vuoto dopo una tabella che chiude il corpo: nel file si
     /// conta come se ci fosse.
     TrailingParagraph,
@@ -208,6 +217,17 @@ pub(crate) const NORMALIZATIONS: &[Normalization] = &[
         },
     },
     Normalization {
+        what: "w:noProof in un campo",
+        why: "chiede a Word di non controllare l'ortografia del risultato di un \
+              campo; Word lo rimette quando lo ricalcola, spesso solo su una \
+              parte («Figura 1»: il numero), e il codec dà al risultato un \
+              formato solo",
+        skip: Skip::InField {
+            ns: NS_W,
+            names: &["noProof"],
+        },
+    },
+    Normalization {
         what: "w:cnfStyle",
         why: "in quali parti dello stile di tabella stanno una riga, una cella o \
               un paragrafo: Word lo ricalcola dal loro posto e dalle opzioni \
@@ -267,6 +287,41 @@ pub(crate) const NORMALIZATIONS: &[Normalization] = &[
             ns: &[NS_W14],
             prefix: "textId",
         },
+    },
+    Normalization {
+        what: plain::NO_SHADING,
+        why: "uno sfondo senza motivo e senza riempimento (`<w:shd w:val=\"clear\" w:fill=\"auto\"/>`), che Google Documenti scrive su ogni corsa, paragrafo e cella: è lo sfondo che avrebbero senza, finché nessuno stile del file (né la tabella) ne mette uno. Se uno lo mette, conta",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::EMPTY_RUN,
+        why: "una corsa con soltanto le proprietà, che Google Documenti scrive in ogni paragrafo vuoto: senza testo non formatta niente, e l'altezza della riga la dà il segno di paragrafo",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::NO_BORDER,
+        why: "un bordo di paragrafo, di pagina o di carattere `none` è `nil`, che scrive il codec: nessun bordo. Fra le celle di una tabella i due valori si comportano in modo diverso, e contano",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::NO_LEADER,
+        why: "una tabulazione con il riempimento `none` è una tabulazione senza riempimento",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::ROW_OFF,
+        why: "una riga che «non» si ripete e «si può» dividere (`w:tblHeader` e `w:cantSplit` spenti) è una riga qualunque, finché nessuno stile del file ne parla. Se uno ne parla, conta",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::GRID_CHANGE,
+        why: "le colonne di prima di una revisione, che Google Documenti scrive in ogni tabella: Word non la mostra, e non la fa accettare né rifiutare",
+        skip: Skip::Plain,
+    },
+    Normalization {
+        what: plain::MEASURE,
+        why: "i ventesimi di punto sono numeri interi: quelli con la virgola di Google Documenti contano arrotondati, meno di mezzo ventesimo di punto. Una larghezza in percento (`100%`) conta in cinquantesimi, come la scrive Word, e una larghezza `nil` come una automatica",
+        skip: Skip::Plain,
     },
 ];
 
@@ -482,6 +537,15 @@ pub(crate) fn empty_properties(ns: &str, name: &str) -> Option<&'static str> {
         Skip::EmptyProperties { ns: n_ns, names } if ns == n_ns && names.contains(&name) => {
             Some(n.what)
         }
+        _ => None,
+    })
+}
+
+/// La normalizzazione che salta questa proprietà di un run dentro un campo,
+/// se c'è.
+pub(crate) fn skipped_in_field(ns: &str, name: &str) -> Option<&'static str> {
+    NORMALIZATIONS.iter().find_map(|n| match n.skip {
+        Skip::InField { ns: n_ns, names } if ns == n_ns && names.contains(&name) => Some(n.what),
         _ => None,
     })
 }

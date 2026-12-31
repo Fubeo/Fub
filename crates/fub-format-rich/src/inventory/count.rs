@@ -126,6 +126,8 @@ struct Paragraph {
     text: String,
     instructions: String,
     runs: BTreeSet<Key>,
+    /// Quanti campi sono aperti in questo punto del paragrafo.
+    fields: usize,
 }
 
 fn put(parsed: &mut Parsed, pending: &mut Counts, target: Target, key: Key) {
@@ -239,6 +241,11 @@ pub(super) fn count_xml(
                     }
                 }
                 let pair = (&*open.ns, &*open.name);
+                if let (Some(_), Some(paragraph)) =
+                    (simple_field(&open.ns, &open.name), paragraphs.last_mut())
+                {
+                    paragraph.fields = paragraph.fields.saturating_sub(1);
+                }
                 if context.main
                     && pair == (NS_W, "body")
                     && stack.len() == 1
@@ -424,11 +431,27 @@ pub(super) fn count_xml(
                 }
                 if let (false, Some(open)) = (empty, stack.last_mut()) {
                     open.skipped = true;
+                    paragraph.fields += 1;
                 }
                 buf.clear();
                 continue;
             }
-            if let Some(what) = skipped_element(&ns, &name) {
+            if let (true, "fldChar", Some(paragraph)) = (w, &*name, paragraphs.last_mut()) {
+                match attributes
+                    .iter()
+                    .find(|(_, name, _)| &**name == "fldCharType")
+                    .map(|(_, _, value)| &**value)
+                {
+                    Some("begin") => paragraph.fields += 1,
+                    Some("end") => paragraph.fields = paragraph.fields.saturating_sub(1),
+                    _ => {}
+                }
+            }
+            let in_field =
+                run_props.is_some() && paragraphs.last().is_some_and(|open| open.fields > 0);
+            if let Some(what) = skipped_element(&ns, &name)
+                .or_else(|| skipped_in_field(&ns, &name).filter(|_| in_field))
+            {
                 *parsed.normalized.entry(what).or_default() += 1;
                 if let (false, Some(open)) = (empty, stack.last_mut()) {
                     open.skipped = true;
@@ -442,6 +465,7 @@ pub(super) fn count_xml(
                     text: String::new(),
                     instructions: String::new(),
                     runs: BTreeSet::new(),
+                    fields: 0,
                 });
             }
             // Un figlio di `w:body`: document (0) → body (1) → blocco (2).

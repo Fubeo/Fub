@@ -61,15 +61,20 @@ use quick_xml::NsReader;
 use sha2::{Digest, Sha256};
 
 mod count;
+mod links;
 mod normalize;
+mod plain;
+mod rewrite;
 
 use count::{add, count_xml, each_element, Context};
 pub(crate) use count::{MARKERS, WRAPPERS};
+pub(crate) use links::as_links;
 pub(crate) use normalize::{
     empty_properties, equal_differences, equivalent_attribute, open_differences, open_losses,
-    renumbered, side_element, simple_field, skipped_attribute, skipped_element, Difference,
-    NORMALIZATIONS, TRAILING_PARAGRAPH,
+    renumbered, side_element, simple_field, skipped_attribute, skipped_element, skipped_in_field,
+    Difference, NORMALIZATIONS, TRAILING_PARAGRAPH,
 };
+pub(crate) use plain::{plain, Styles};
 
 /// I limiti della lettura, indipendenti da quelli del codec.
 #[derive(Clone, Copy, Debug)]
@@ -646,6 +651,7 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
 pub(crate) fn inventory_with(bytes: &[u8], limits: &Limits) -> Result<Inventory, InventoryError> {
     let zip = Zip::read(bytes, limits)?;
     let types = ContentTypes::read(&zip, limits)?;
+    let styles = Styles::of(&zip, &types);
     let mut inventory = Inventory::default();
     let mut elements = 0u64;
 
@@ -682,6 +688,19 @@ pub(crate) fn inventory_with(bytes: &[u8], limits: &Limits) -> Result<Inventory,
             match class_of(&types.of(&part)) {
                 Some(class) => {
                     let main = class == DOCUMENT && inventory.body.is_empty();
+                    let plain = plain(bytes, styles);
+                    if let Some((_, counts)) = &plain {
+                        for (what, n) in counts {
+                            *inventory.normalized.entry(what).or_default() += n;
+                        }
+                    }
+                    let bytes = plain.as_ref().map_or(bytes, |(part, _)| &part.xml);
+                    let links = as_links(bytes);
+                    let bytes = links.as_ref().map_or(bytes, |links| &links.part.xml);
+                    let mut by_id = by_id;
+                    for (id, target) in links.iter().flat_map(|links| &links.rels) {
+                        by_id.insert(id, target.clone());
+                    }
                     let context = Context {
                         part: &part,
                         class: &class,
