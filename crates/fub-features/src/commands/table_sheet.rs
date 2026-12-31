@@ -25,13 +25,14 @@
 //! foglio è cambiato dopo la trasformazione non tocca niente e lo dice; se la
 //! nota è cambiata altrove ritrova l'embed e rimette la tabella lì.
 
+use crate::carried::read;
 use fub_abi::format::LinkInsert;
 use fub_abi::model::LinkTarget;
 use fub_abi::rules::folders;
 use fub_abi::rules::path_policy::{self, Naming};
 use fub_format_xlsx::values::{self, Currency, Filled, NumberLook, ValuesError, MAX_DECIMALS};
 
-use super::move_block::{given_bytes, read};
+use super::move_block::given_bytes;
 use super::*;
 
 pub(super) const E_SHEET_NO_CELLS: &str = "err.table_sheet.no_cells";

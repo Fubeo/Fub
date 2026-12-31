@@ -953,6 +953,8 @@ fn an_insertion_does_not_land_in_a_note_rewritten_while_it_was_read() {
             .with_document("nota.md", "prima dopo")
             .with_document("Templates/t.md", "CORPO")
             .with_document("sorgente.md", "SORGENTE")
+            .with_model("nota.md", parsed_model("nota.md", "prima dopo"))
+            .with_model("sorgente.md", parsed_model("sorgente.md", "SORGENTE"))
             .with_backlink("sorgente.md", &[]);
         host.set_active(Some("nota.md"));
         host.set_caret(Some(6));

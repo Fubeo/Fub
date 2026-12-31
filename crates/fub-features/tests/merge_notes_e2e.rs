@@ -557,3 +557,206 @@ fn a_merge_into_a_note_written_by_name() {
         "target text\n\nsource text"
     );
 }
+
+/// Unisce le sorgenti in `target.md`; l'anteprima sulla destinazione deve dire
+/// il testo che poi si trova.
+#[cfg(all(feature = "properties", feature = "commands"))]
+fn merged(target: &str, sources: &[(&str, &str)], mode: &str) -> (String, String) {
+    let vault = Vault::new();
+    vault.put("target.md", target);
+    for (name, text) in sources {
+        vault.put(name, text);
+    }
+    let mut ws = vault.open_with_properties();
+    let from: Vec<&str> = sources.iter().map(|(name, _)| *name).collect();
+    let args = serde_json::json!({ "from": from, "into": "target.md", "mode": mode });
+    let CommandEffect::Plan(plan) = ws
+        .invoke_command(NOTES_MERGE, args.clone(), InvokeMode::DryRun, Actor::User)
+        .expect("il piano")
+        .effect
+    else {
+        panic!("un piano");
+    };
+    let into = DocId::new("target.md");
+    let mut edits: Vec<_> = plan
+        .edits
+        .into_iter()
+        .filter(|planned| planned.doc == into)
+        .flat_map(|planned| planned.edit.edits)
+        .collect();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.span.start));
+    let mut foreseen = target.to_string();
+    for edit in edits {
+        foreseen.replace_range(edit.span.start..edit.span.end, &edit.text);
+    }
+    let outcome = ws
+        .invoke_command(NOTES_MERGE, args, InvokeMode::Apply, Actor::User)
+        .expect("l'unione");
+    assert!(outcome.partial.is_none(), "{:?}", outcome.partial);
+    let text = ws.read_source(&into).unwrap();
+    assert_eq!(foreseen, text, "l'anteprima dice ciò che succede");
+    ws.invoke_command(
+        VAULT_UNDO,
+        serde_json::Value::Null,
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("un annullamento solo");
+    assert_eq!(ws.read_source(&into).unwrap(), target);
+    for (name, source) in sources {
+        assert_eq!(&ws.read_source(&DocId::new(*name)).unwrap(), source);
+    }
+    let said = outcome.notify.map(|text| format!("{text:?}"));
+    (text, said.unwrap_or_default())
+}
+
+/// **Le proprietà di una sorgente non diventano testo**: quelle che mancano
+/// entrano fra le proprietà, com'erano scritte; gli elenchi si uniscono; dove
+/// c'è già un valore, resta quello e il messaggio lo dice.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn the_properties_of_a_source_join_those_of_the_destination() {
+    let (text, said) = merged(
+        "---\ntags:\n  - uno # mio\nstato: aperto\n---\nT\n",
+        &[
+            (
+                "a.md",
+                "---\ntitle: A\ntags: [uno, due]\nstato: chiuso\nvoto: 007 # note\nlungo: |\n  una\n  due\n---\n\n# A\n",
+            ),
+            ("b.md", "---\ntags: [tre]\nvoto: 9\n---\nB"),
+        ],
+        "append",
+    );
+    assert_eq!(
+        text,
+        "---\ntags:\n  - uno # mio\n  - \"due\"\n  - \"tre\"\nstato: aperto\nvoto: 007 # note\nlungo: |\n  una\n  due\n---\nT\n\n\n# A\n\n\nB"
+    );
+    for key in ["title", "stato", "voto"] {
+        assert!(said.contains(key), "{key}: {said}");
+    }
+}
+
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn a_destination_without_properties_receives_them() {
+    let sources = [("a.md", "---\nstato: aperto\n---\nA"), ("b.md", "B")];
+    let (text, _) = merged("\u{feff}T", &sources, "append");
+    assert_eq!(text, "\u{feff}---\nstato: aperto\n---\nT\n\nA\n\nB");
+    let (text, _) = merged("T", &sources, "prepend");
+    assert_eq!(text, "---\nstato: aperto\n---\nA\n\nB\n\nT");
+    // Una nota di sole proprietà non aggiunge righe al testo.
+    let (text, _) = merged("T", &[("a.md", "---\nx: 1\n---\n")], "append");
+    assert_eq!(text, "---\nx: 1\n---\nT");
+}
+
+/// Proprietà che non si leggono restano nel testo, parola per parola.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn unreadable_properties_stay_in_the_text() {
+    let broken = "---\na: [1\n---\nA";
+    let (text, _) = merged("T", &[("a.md", broken)], "append");
+    assert_eq!(text, format!("T\n\n{broken}"));
+}
+
+/// Due note con la nota a piè di pagina «1» restano due note diverse.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn footnotes_with_the_same_label_stay_apart() {
+    let sources = [
+        ("a.md", "A[^1].\n\n[^1]: Di a.\n"),
+        ("b.md", "B[^1] e [^2].\n\n[^1]: Di b.\n\n[^2]: Altra.\n"),
+    ];
+    let target = "T[^1].\n\n[^1]: Di t.\n";
+    for mode in ["append", "prepend"] {
+        let (text, _) = merged(target, &sources, mode);
+        for said in ["Di t.", "Di a.", "Di b.", "Altra."] {
+            let line = text
+                .lines()
+                .find(|line| line.ends_with(&format!("]: {said}")))
+                .expect("la definizione");
+            let label = line.split_once(':').expect("un'etichetta").0;
+            assert_eq!(text.matches(label).count(), 2, "{said}: {text}");
+        }
+    }
+}
+
+/// L'anteprima dice anche i link che la sorgente ha verso sé stessa e verso le
+/// altre che entrano con lei.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn the_plan_foresees_the_links_between_the_sources() {
+    let (text, _) = merged(
+        "T",
+        &[("a.md", "A di [[a]] e [[b]]"), ("b.md", "B di [[a#X]]")],
+        "append",
+    );
+    assert_eq!(
+        text,
+        "T\n\nA di [[target]] e [[target]]\n\nB di [[target#X]]"
+    );
+}
+
+/// Un link fra le proprietà che entrano segue la nota come quelli del testo.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn the_links_in_the_joined_properties_follow_too() {
+    let (text, _) = merged(
+        "T",
+        &[
+            ("a.md", "---\nvedi: \"[[b]]\"\n---\nA di [[b]]"),
+            ("b.md", "B"),
+        ],
+        "append",
+    );
+    assert_eq!(
+        text,
+        "---\nvedi: \"[[target]]\"\n---\nT\n\nA di [[target]]\n\nB"
+    );
+}
+
+/// Anche chi resta fuori dall'unione e nomina la sorgente in una proprietà la
+/// segue: il cestino lo lascerebbe con un collegamento rotto. Il piano lo dice,
+/// una volta per nota, e un solo annulla riporta tutto.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn a_reader_that_names_the_source_in_a_property_follows_it() {
+    let vault = Vault::new();
+    let before = "---\nvedi: \"[[source|la fonte]]\"\naltri:\n  - \"[[source#Parte]]\"\n  - \"[[altra]]\"\n---\nE [[source]]";
+    vault.put("source.md", "# Parte\ntesto");
+    vault.put("altra.md", "altra");
+    vault.put("target.md", "T");
+    vault.put("reader.md", before);
+    vault.put("solo.md", "---\nvedi: \"[[source]]\"\n---\n");
+    let mut ws = vault.open_with_properties();
+    let args = serde_json::json!({"from":["source.md"], "into":"target.md"});
+    let CommandEffect::Plan(plan) = ws
+        .invoke_command(NOTES_MERGE, args.clone(), InvokeMode::DryRun, Actor::User)
+        .expect("the plan")
+        .effect
+    else {
+        panic!("a merge plans first");
+    };
+    let planned: Vec<&str> = plan.edits.iter().map(|edit| edit.doc.as_str()).collect();
+    assert_eq!(planned, ["target.md", "reader.md", "solo.md"]);
+
+    ws.invoke_command(NOTES_MERGE, args, InvokeMode::Apply, Actor::User)
+        .expect("the merge");
+    let text = |ws: &fub_kernel::Workspace, doc: &str| ws.read_source(&DocId::new(doc)).unwrap();
+    assert_eq!(
+        text(&ws, "reader.md"),
+        "---\nvedi: \"[[target|la fonte]]\"\naltri:\n  - \"[[target#Parte]]\"\n  - \"[[altra]]\"\n---\nE [[target]]"
+    );
+    assert_eq!(text(&ws, "solo.md"), "---\nvedi: \"[[target]]\"\n---\n");
+
+    ws.invoke_command(
+        VAULT_UNDO,
+        serde_json::json!({}),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("the undo");
+    assert_eq!(text(&ws, "reader.md"), before);
+    assert_eq!(text(&ws, "solo.md"), "---\nvedi: \"[[source]]\"\n---\n");
+    assert_eq!(text(&ws, "source.md"), "# Parte\ntesto");
+    assert_eq!(text(&ws, "target.md"), "T");
+}

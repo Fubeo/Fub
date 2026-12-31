@@ -246,7 +246,7 @@ fn for_the_backlink(ws: &Workspace) -> usize {
 /// La seconda domanda del dry-run, isolata: chi nomina la nota in un link del
 /// frontmatter (IMP-2805), con la foglia `fub:property-link` che legge gli
 /// archi delle proprietà tenuti dal grafo (#503). È la stessa che pone
-/// `commands::relink`, e su questo vault, dove nessuna proprietà nomina il
+/// `property_links`, e su questo vault, dove nessuna proprietà nomina il
 /// bersaglio, risponde vuota.
 fn for_the_properties(ws: &Workspace) -> usize {
     match ws
