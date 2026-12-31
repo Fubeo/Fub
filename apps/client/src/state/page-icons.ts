@@ -10,6 +10,7 @@
 import { api } from "../host/ipc";
 import type { DocumentMatch } from "../host/contract";
 import { pageName } from "../rules/mirrored";
+import { plainProperty } from "../rules/property-value";
 import { pageMarkValue, readPageMark } from "../ui/page-mark";
 import { Race } from "../ui/race";
 import type { Lifetime } from "../ui/lifetime";
@@ -75,7 +76,7 @@ export function iconsFrom(items: readonly DocumentMatch[]): { byDoc: Map<string,
   const docs = new Map<string, string>();
   const names = new Map<string, string | null>();
   for (const item of items) {
-    const icon = iconValue(item.properties?.find((p) => p.key === KEY)?.value);
+    const icon = iconValue(plainProperty(item.properties?.find((p) => p.key === KEY)?.value));
     if (icon === null) continue;
     docs.set(item.doc, icon);
     const name = pageName(item.doc).toLowerCase();

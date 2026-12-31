@@ -50,27 +50,28 @@ menu ha i comandi su quello corrente:
 Penna, evidenziatore, forme, testi e immagini, incollate o dal vault, vanno nel
 livello corrente. Lo stesso vale, nel Completo, per ciò che si incolla, un
 simbolo, un grafico o una forma messi con un comando; **Incolla davanti** e
-**Incolla dietro**, con qualcosa di scelto, mettono accanto a quello. Se è nascosto o bloccato il gesto non scrive, e un annuncio
-dice perché e che cosa fare. Scegliere oggetti tutti in un livello lo rende
-corrente: la riga dell'albero degli oggetti mostra il nome («Note»), e
-per chi legge a voce il nome dice «Livello «Note», corrente».
+**Incolla dietro**, con qualcosa di scelto, mettono accanto a quello. Se è
+nascosto o bloccato il gesto non scrive, e un annuncio dice perché e che cosa
+fare. Scegliere oggetti tutti in un livello lo rende corrente: la riga
+dell'albero degli oggetti mostra il nome («Note»), e per chi legge a voce il
+nome dice «Livello «Note», corrente».
 
 Il livello corrente è del disegno, non del riquadro: due riquadri sullo stesso
 disegno disegnano nello stesso livello, e la scelta resta quando l'editor si
 rimonta o il file si rilegge, finché il documento resta aperto. Se il livello
 corrente se ne va (cancellato da un altro riquadro, dal testo, annullato) si
-disegna nel livello più alto che si vede e non è bloccato; se torna, con
-Annulla o Ripeti, torna corrente. Lo stesso vale per un livello che un altro
-programma ha scritto senza un id: se dopo un cambio da fuori Fub non lo
-riconosce con certezza, il pulsante mostra il livello più alto invece di
-indicarne un altro. In un livello così, se non è quello in cui il Completo
-disegnerebbe da sé, i suoi strumenti e i comandi che aggiungono oggetti si
-fermano e un avviso offre **Prepara il livello**: un passo che si annulla e non cambia il disegno, poi ci si disegna.
-Un nome che si sta scrivendo resta sul suo oggetto anche
-se il disegno cambia da fuori; se l'oggetto se ne va, un annuncio dice il nome
-non dato. Nel Completo, Oggetto › Disponi › **Sposta sul
-livello corrente** porta gli oggetti scelti in cima a quel livello; un livello
-corrente nascosto o bloccato non li riceve, e l'annuncio dice perché.
+disegna nel livello più alto che si vede e non è bloccato; se torna, con Annulla
+o Ripeti, torna corrente. Lo stesso vale per un livello che un altro programma
+ha scritto senza un id: se dopo un cambio da fuori Fub non lo riconosce con
+certezza, il pulsante mostra il livello più alto invece di indicarne un altro.
+In un livello così, se non è quello in cui il Completo disegnerebbe da sé, i
+suoi strumenti e i comandi che aggiungono oggetti si fermano e un avviso offre
+**Prepara il livello**: un passo che si annulla e non cambia il disegno, poi ci
+si disegna. Un nome che si sta scrivendo resta sul suo oggetto anche se il
+disegno cambia da fuori; se l'oggetto se ne va, un annuncio dice il nome non
+dato. Nel Completo, Oggetto › Disponi › **Sposta sul livello corrente** porta
+gli oggetti scelti in cima a quel livello; un livello corrente nascosto o
+bloccato non li riceve, e l'annuncio dice perché.
 
 Nella barra «Disponi», **Sposta in un livello** porta gli oggetti scelti in cima
 a un altro livello, nell'ordine in cui stavano, dove si vedevano e con lo stile

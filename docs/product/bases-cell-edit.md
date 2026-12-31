@@ -34,13 +34,6 @@ quella. Un testo che non è una data ISO non si scrive: cambierebbe la data in
 testo. La cella lo dice e il testo resta nel campo; per togliere la data si
 svuota la cella.
 
-## Date con l'ora e celle vuote
-
-Una data con l'ora si legge nella cella col solo giorno: scriverci un altro
-giorno (`2026-08-12`) cambia quello e tiene ora e fuso. Un numero scritto in
-una cella vuota è un numero se la proprietà non ha un tipo dichiarato e ogni
-altro valore della colonna lo è; «007» resta testo (`typed-value.ts`).
-
 ## La conferma
 
 Alla conferma (Invio, Tab, un clic fuori) la cella si scrive contro il valore
@@ -83,6 +76,11 @@ Cambiare vista fa prima partire la scrittura delle celle ancora in modifica,
 contro la vista di partenza.
 
 ## La specie del valore
+
+Una data con l'ora si legge nella cella col solo giorno: scriverci un altro
+giorno (`2026-08-12`) cambia quello e tiene ora e fuso. Un numero scritto in
+una cella vuota è un numero se la proprietà non ha un tipo dichiarato e ogni
+altro valore della colonna lo è; «007» resta testo (`typed-value.ts`).
 
 Il testo scritto tiene la specie che la proprietà aveva: un numero resta un
 numero, un sì/no un sì/no, un elenco un elenco (di quella sola voce). Il tipo

@@ -29,10 +29,12 @@ mod evaluate;
 mod filter_dates;
 mod limits;
 mod new_note;
+mod refusals;
 use evaluate::evaluate_formula;
 use filter_dates::{bare_date, compares_dates, text_date};
 use limits::{check_intermediate, Held, MAX_FORMULA_RESULTS_BYTES};
 use new_note::{create_defaults, create_folder};
+use refusals::{refused, unreadable};
 
 pub const BASE_ID: &str = "fub.base";
 pub const MAX_BASE_QUERY_BYTES: usize = 8 * 1024 * 1024;
@@ -279,7 +281,7 @@ fn check_file_field(field: &str) -> Result<(), PluginError> {
     if matches!(field, "path" | "name" | "folder" | "ext") {
         Ok(())
     } else {
-        Err(bad(format!("base: metadato file non disponibile: {field}")))
+        Err(refusals::file_field(field))
     }
 }
 fn collect_filter(filter: &FilterDef, keys: &mut BTreeSet<String>) {
@@ -324,14 +326,12 @@ fn validate_filter(filter: &FilterDef) -> Result<(), PluginError> {
             .count()
                 != 1
             {
-                return Err(bad("base: filtro deve indicare un solo campo"));
+                return Err(refused(refusals::ONE_FIELD));
             }
             // DocumentMatch only carries selected frontmatter properties; the
             // authoritative inline tags belong to the index, not to `props`.
             if tag.is_some() {
-                return Err(bad(
-                    "base: filtro tag richiede il predicato tag dell'indice",
-                ));
+                return Err(refused(refusals::TAG));
             }
             if let Some(field) = file {
                 check_file_field(field)?;
@@ -965,7 +965,7 @@ fn derive(
     linked: Vec<InputLinked>,
 ) -> Result<Value, PluginError> {
     if rows.len() > MAX_BASE_ROWS_PER_CALL {
-        return Err(bad("base: troppe righe per derivazione"));
+        return Err(refusals::too_many(MAX_BASE_ROWS_PER_CALL));
     }
     required(plan)?;
     let linked = linked_notes(linked)?;
@@ -1157,8 +1157,8 @@ fn respond(query: Value) -> Result<Value, PluginError> {
     if request.version != 1 {
         return Err(bad("base: versione query non supportata"));
     }
-    let definition =
-        BaseDefinition::parse(&request.source).map_err(|error| bad(format!("base: {error}")))?;
+    let definition = BaseDefinition::parse(&request.source)
+        .map_err(|error| unreadable(&request.source, &error))?;
     match request.op.as_str() {
         // Con i nomi, il tipo di ogni vista nello stesso ordine: le linguette
         // della Base ne disegnano la figura anche quando non sono scelte.
@@ -1916,7 +1916,11 @@ const STRINGS: &[(&str, &str, &str)] = &[
 pub fn catalog() -> Vec<StringCatalog> {
     let mut catalogs = fub_format_base::embed_catalog();
     for catalog in &mut catalogs {
-        for (key, italiano, english) in STRINGS.iter().chain(create::STRINGS) {
+        for (key, italiano, english) in STRINGS
+            .iter()
+            .chain(create::STRINGS)
+            .chain(refusals::STRINGS)
+        {
             let template = match catalog.locale.as_str() {
                 "it" => italiano,
                 "en" => english,

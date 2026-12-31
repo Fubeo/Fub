@@ -150,8 +150,8 @@ accanto al conteggio, con l'invito a scrivere la data come `2026-11-19`. La
 Base non indovina le date scritte in altri modi: legge solo l'ISO e il formato
 che il vault dichiara (ADR 0003).
 
-Un filtro scritto come testo libero, che il modello non legge, rende il file
-illeggibile come Base: la Base lo mostra come sorgente e non lo tocca.
+Un file che non si legge come Base (un filtro scritto come testo libero) resta
+com'è: la Base dice quale parte sistemare nel Sorgente, e «Riprova» la rilegge.
 
 ## Limiti
 

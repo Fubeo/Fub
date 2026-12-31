@@ -138,7 +138,7 @@ impl LinkedByFolder {
 
 pub(super) fn linked_notes(linked: Vec<InputLinked>) -> Result<LinkedByFolder, PluginError> {
     if linked.len() > MAX_BASE_ROWS_PER_CALL {
-        return Err(bad("base: troppe note legate per derivazione"));
+        return Err(super::refusals::too_many(MAX_BASE_ROWS_PER_CALL));
     }
     let mut notes = LinkedNotes::new();
     let mut by_folder: BTreeMap<String, LinkedNotes> = BTreeMap::new();

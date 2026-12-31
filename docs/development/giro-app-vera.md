@@ -12,6 +12,11 @@ della pagina e il testo degli avvisi in pila in `giro.json`; la pila degli
 avvisi resta fuori dalle foto, perché arriva quando vuole (un dizionario che
 manca sul PC, un salvataggio).
 
+Un'app che non risponde entro due minuti si riavvia una volta, come nel banco
+degli scenari, su un vault e impostazioni rifatti da capo, e `giro.json` lo dice
+(`retries`). La luce dopo parte solo quando i processi di quella prima sono
+usciti: Fub ha un'istanza sola, e la nuova cederebbe a quella ancora viva.
+
 ```bash
 xvfb-run -a node bench/webview/giro.mjs --app=../../target/release/fub \
   --out=/tmp/giro --native-driver=/usr/bin/WebKitWebDriver

@@ -87,11 +87,13 @@ export function propertyText(value: unknown): string {
   const text = value.trim();
   const link = /^\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]$/u.exec(text);
   if (link) return (link[2] ?? link[1].split("/").pop() ?? link[1]).trim();
-  const date = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(text);
+  // Con l'ora, il giorno per esteso e l'ora com'è scritta, senza spostarla di fuso.
+  const date = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2})(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?)?$/u.exec(text);
   if (date) {
     const day = new Date(Date.UTC(Number(date[1]), Number(date[2]) - 1, Number(date[3])));
     if (!Number.isNaN(day.getTime()) && day.getUTCDate() === Number(date[3])) {
-      return new Intl.DateTimeFormat(resolvedLanguage(), { dateStyle: "long", timeZone: "UTC" }).format(day);
+      const said = new Intl.DateTimeFormat(resolvedLanguage(), { dateStyle: "long", timeZone: "UTC" }).format(day);
+      return date[4] ? `${said}, ${date[4]}` : said;
     }
   }
   return text;
