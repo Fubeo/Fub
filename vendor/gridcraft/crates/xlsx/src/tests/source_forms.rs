@@ -298,7 +298,7 @@ fn a_link_keeps_the_text_it_displays_and_a_zero_default_width_stays() {
     for kept in [
         r#"<hyperlink ref="A1" location="Dati!B2" display="Vai al totale"/>"#,
         r#"<hyperlink ref="A2" location="Dati!B2" display="Totale"/>"#,
-        r#"<hyperlink ref="A3" location="Dati!C3" display="Dati!C3"/>"#,
+        r#"<hyperlink ref="A3" location="Dati!C3"/>"#,
     ] {
         assert!(out.contains(kept), "{kept} in {out}");
     }
@@ -309,7 +309,7 @@ fn a_link_keeps_the_text_it_displays_and_a_zero_default_width_stays() {
     let a1 = links.remove(&gridcraft_core::CellRef::new(0, 0)).unwrap();
     links.insert(gridcraft_core::CellRef::new(4, 0), a1);
     let out = part(&saved(&wb), "xl/worksheets/sheet1.xml");
-    assert!(out.contains(r#"<hyperlink ref="A4" location="Dati!C3" display="Dati!C3"/>"#), "{out}");
+    assert!(out.contains(r#"<hyperlink ref="A4" location="Dati!C3"/>"#), "{out}");
     assert!(out.contains(r#"<hyperlink ref="A5" location="Dati!B2" display="Dati!B2"/>"#), "{out}");
 }
 
@@ -606,4 +606,18 @@ fn indexed_colours_keep_the_palette_of_the_file() {
     let out = write_xlsx(&wb).unwrap();
     assert_eq!(color(&read_xlsx(&out).unwrap().0), gridcraft_model::Color::Rgb(0x0C4080));
     assert!(part(&out, "xl/styles.xml").contains(r#"<mruColors><color rgb="FF010203"/></mruColors>"#));
+}
+
+#[test]
+fn automatic_breaks_and_hidden_filter_buttons_stay_as_the_file_had_them() {
+    let body = r#"<sheetFormatPr baseColWidth="12" defaultColWidth="9.14" defaultRowHeight="14.4" customHeight="1" zeroHeight="1" outlineLevelRow="1" outlineLevelCol="1" thickTop="1" thickBottom="1"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><v>3</v></c></row></sheetData>"#;
+    let kept = [
+        r#"<autoFilter ref="A1:C2"><filterColumn colId="0" hiddenButton="1"/><filterColumn colId="1"><filters><filter val="3"/></filters></filterColumn><filterColumn colId="2" showButton="0"/></autoFilter>"#,
+        r#"<rowBreaks count="2" manualBreakCount="1"><brk id="4" max="16383"/><brk id="8" max="16383" man="1"/></rowBreaks>"#,
+    ];
+    let (wb, _) = read_xlsx(&super::minimal(&format!("{body}{}", kept.concat()), &[], "", "")).unwrap();
+    let out = part(&write_xlsx(&wb).unwrap(), "xl/worksheets/sheet1.xml");
+    for kept in kept.into_iter().chain([r#" defaultColWidth="9.14""#]) {
+        assert!(out.contains(kept), "{kept} in {out}");
+    }
 }

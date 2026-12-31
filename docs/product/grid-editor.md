@@ -305,8 +305,11 @@ tutto)» e una casella per valore col numero delle righe, «Cancella filtro» e
 comando solo, e un passo solo di Annulla; ordinare manda prima le spunte in
 attesa. Se la cella attiva finisce in una riga nascosta, la selezione passa
 sull'intestazione. Una colonna filtrata con un criterio (maggiore di, i primi
-dieci, un colore) ha spuntati soltanto i valori che lo passano. In sola
-lettura il riquadro mostra i valori con caselle e Ordina spenti.
+dieci, un colore, una data: «questo mese», un anno, un mese o un giorno scelti
+in Excel) ha spuntati soltanto i valori che lo passano. In sola
+lettura il riquadro mostra i valori con caselle e Ordina spenti. Il criterio
+segue la sua colonna quando se ne inseriscono, tolgono o spostano altre; tolta
+la colonna filtrata, le sue righe tornano visibili.
 
 «Filtro» nel vassoio accende il filtro se manca; se c'è e la cella attiva gli
 sta dentro apre il riquadro della sua colonna, fuori lo spegne. Quando il

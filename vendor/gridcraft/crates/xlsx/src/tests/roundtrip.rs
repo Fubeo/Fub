@@ -156,6 +156,7 @@ fn sample() -> Workbook {
         CfRule::IconSet {
             set: "3Arrows".into(),
             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Percent(33.0), CfValueKind::Percent(67.0)],
+            above: vec![1],
             reverse: true,
             show_value: false,
         },
@@ -183,6 +184,7 @@ fn sample() -> Workbook {
         kind: ValidationKind::Decimal,
         op: CfOperator::GreaterOrEqual,
         f1: "0".into(),
+        ime: Some("off".into()),
         error_style: ErrorStyle::Information,
         error_title: "Bad".into(),
         error_message: "No".into(),
@@ -261,6 +263,7 @@ fn sample() -> Workbook {
     );
     s.autofilter = Some(AutoFilter {
         range: rr("K1:N20"),
+        hidden_buttons: vec![(1, HiddenButton::Hidden)],
         criteria: vec![
             (0, FilterCriterion::Values { values: vec!["a".into(), "b".into()], blanks: true }),
             (1, FilterCriterion::Custom { a: (">=".into(), "5".into()), b: Some(("<".into(), "9".into())), and: true }),
@@ -976,7 +979,7 @@ fn icon_sets_always_write_one_cfvo_per_icon() {
     {
         s.cond_formats.push(CondFormat {
             ranges: vec![rr(&format!("A{}", i + 1))],
-            rule: CfRule::IconSet { set: set.into(), thresholds, reverse: false, show_value: true },
+            rule: CfRule::IconSet { set: set.into(), thresholds, above: vec![], reverse: false, show_value: true },
             priority: i as u32 + 1,
             stop_if_true: false,
         });
@@ -1466,8 +1469,11 @@ fn a_table_filter_criteria_survive_a_round_trip() {
     });
     // The dropdown of a table's header cell installs the sheet AutoFilter over the table's
     // range, and `data.filterBy` stores its criteria there.
-    s.autofilter =
-        Some(AutoFilter { range: rr("A1:A4"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
+    s.autofilter = Some(AutoFilter {
+        range: rr("A1:A4"),
+        hidden_buttons: vec![],
+        criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })],
+    });
     s.rows.entry(1).or_default().hidden = true;
 
     let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
@@ -1518,8 +1524,11 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
         formats: Default::default(),
         description: Default::default(),
     });
-    s.autofilter =
-        Some(AutoFilter { range: rr("B1:B3"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
+    s.autofilter = Some(AutoFilter {
+        range: rr("B1:B3"),
+        hidden_buttons: vec![],
+        criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })],
+    });
 
     let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
     assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);

@@ -7,6 +7,7 @@ pub mod draw;
 pub mod edit;
 pub mod extra;
 pub mod file;
+pub(crate) mod filter_columns;
 pub mod forecast;
 pub mod format;
 pub mod formulas;

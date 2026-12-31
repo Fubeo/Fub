@@ -548,7 +548,7 @@ fn install_filter(s: &mut Session, p: &Json) -> Result<Json> {
         }
     }
     edit(s, |cx| {
-        cx.sheet_mut(sheet)?.autofilter = Some(AutoFilter { range: r, criteria: vec![] });
+        cx.sheet_mut(sheet)?.autofilter = Some(AutoFilter { range: r, criteria: vec![], hidden_buttons: vec![] });
         Ok(json!({"filter": true, "range": r.a1()}))
     })
 }
@@ -652,6 +652,34 @@ fn filter_blank(v: &Value) -> bool {
     v.is_empty() || matches!(v, Value::Text(t) if t.is_empty())
 }
 
+/// Whether a filter's list of shown values has this one.
+fn value_listed(values: &[String], blanks: bool, v: &Value, text: &str) -> bool {
+    if filter_blank(v) { blanks } else { values.iter().any(|x| x.eq_ignore_ascii_case(text) || x.eq_ignore_ascii_case(&v.display())) }
+}
+
+/// Whether a date falls in one of `periods` (see [`FilterCriterion::Dates`]).
+fn in_periods(sys: gridcraft_core::DateSystem, v: &Value, periods: &[Vec<u32>]) -> bool {
+    let Value::Number(n) = v else { return false };
+    let Some(d) = gridcraft_core::date::datetime_from_serial(sys, *n) else { return false };
+    let parts = [d.year.unsigned_abs(), d.month, d.day, d.hour, d.minute, d.second];
+    periods.iter().any(|p| parts.starts_with(p))
+}
+
+fn month_of(sys: gridcraft_core::DateSystem, v: &Value) -> Option<u32> {
+    let Value::Number(n) = v else { return None };
+    gridcraft_core::date::datetime_from_serial(sys, *n).map(|d| d.month)
+}
+
+/// The months of a dynamic filter that names them: `M1`…`M12`, `Q1`…`Q4`.
+fn months_of(kind: &str) -> Option<std::ops::RangeInclusive<u32>> {
+    let (unit, n) = kind.split_at_checked(1)?;
+    match (unit, n.parse::<u32>().ok()?) {
+        ("M", m @ 1..=12) => Some(m..=m),
+        ("Q", q @ 1..=4) => Some(q * 3 - 2..=q * 3),
+        _ => None,
+    }
+}
+
 /// Hides rows of the autofilter range that fail any criterion.
 pub(crate) fn apply_filter(wb: &mut Workbook, sheet: usize) {
     let Some(sh) = wb.sheet(sheet) else { return };
@@ -684,12 +712,18 @@ pub(crate) fn apply_filter(wb: &mut Workbook, sheet: usize) {
             let v = sh.value(c);
             let text = crate::display::cell_text(wb, sh, c);
             let ok = match crit {
-                FilterCriterion::Values { values, blanks } => {
-                    if filter_blank(&v) {
-                        *blanks
-                    } else {
-                        values.iter().any(|x| x.eq_ignore_ascii_case(&text) || x.eq_ignore_ascii_case(&v.display()))
-                    }
+                FilterCriterion::Values { values, blanks } => value_listed(values, *blanks, &v, &text),
+                FilterCriterion::Dates { values, blanks, periods } => {
+                    value_listed(values, *blanks, &v, &text) || in_periods(wb.date_system, &v, periods)
+                }
+                // A month or quarter of any year, else the bounds the file states; without them the
+                // row keeps its current visibility.
+                FilterCriterion::Period { kind, min: None, max: None } => match months_of(kind) {
+                    Some(months) => month_of(wb.date_system, &v).is_some_and(|m| months.contains(&m)),
+                    None => !sh.is_row_hidden(row),
+                },
+                FilterCriterion::Period { min, max, .. } => {
+                    matches!(v, Value::Number(n) if min.is_none_or(|m| n >= m) && max.is_none_or(|m| n < m))
                 }
                 FilterCriterion::Custom { a, b, and } => {
                     let x = custom_ok(&v, &text, &a.0, &a.1);
@@ -781,6 +815,9 @@ pub fn filter_values(wb: &Workbook, sheet: usize, col: u32) -> Vec<(String, bool
                 } else {
                     values.iter().any(|x| x.eq_ignore_ascii_case(&t))
                 }
+            }
+            Some(FilterCriterion::Dates { values, blanks, periods }) => {
+                value_listed(values, *blanks, &v, &t) || in_periods(wb.date_system, &v, periods)
             }
             _ => true,
         };
@@ -1108,6 +1145,7 @@ fn validation(s: &mut Session, p: &Json) -> Result<Json> {
         error_message: str_param(p, "errorMessage").unwrap_or("").into(),
         error_style,
         show_error: true,
+        ime: None,
     };
     edit(s, |cx| {
         let sh = cx.sheet_mut(sheet)?;

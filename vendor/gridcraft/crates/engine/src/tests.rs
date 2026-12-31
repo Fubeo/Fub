@@ -3847,6 +3847,29 @@ fn print_titles_keeps_the_axis_it_is_not_given() {
     assert_eq!(titles(&s), (Some((1, 1)), None));
 }
 
+/// The repeated rows and columns are cells of the sheet: they move with them.
+#[test]
+fn print_titles_follow_their_rows_and_columns() {
+    let mut s = s();
+    s.execute("pageLayout.printTitles", json!({"rows": "1:2", "cols": "A:A"})).unwrap();
+    let titles = |s: &Session| {
+        let sh = s.doc().unwrap().wb.active().unwrap();
+        (sh.print.title_rows, sh.print.title_cols)
+    };
+    s.execute("home.insertRows", json!({"rows": "1:1"})).unwrap();
+    s.execute("home.insertColumns", json!({"cols": "A:B"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 2)), Some((2, 2))));
+    s.execute("home.deleteRows", json!({"rows": "2:2"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
+    // Cells moved inside the sheet do not move whole rows.
+    s.execute("home.insertCells", json!({"range": "A1:A1", "shift": "down"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
+    s.execute("home.deleteColumns", json!({"cols": "C:C"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), None));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
+}
+
 /// Sorting and removing duplicates rewrite the rows of a range. The cells, pictures, row heights
 /// and anchors travel with them, but the notes and hyperlinks hung off their old cells: a note
 /// describing one record ended up annotating whatever landed on that row, and on a removed row it
@@ -3992,6 +4015,7 @@ fn icon_set_thresholds_from_files_pick_the_icon() {
         rule: CfRule::IconSet {
             set: "3Arrows".into(),
             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Number(10.0), CfValueKind::Number(25.0)],
+            above: vec![],
             reverse: false,
             show_value: true,
         },
@@ -3999,6 +4023,11 @@ fn icon_set_thresholds_from_files_pick_the_icon() {
         stop_if_true: false,
     }];
     assert_eq!([icon(&s, "A1"), icon(&s, "A2"), icon(&s, "A3"), icon(&s, "A4")], [Some(0), Some(1), Some(1), Some(2)]);
+    // An icon that starts above its threshold leaves out the value equal to it.
+    let sh = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
+    let CfRule::IconSet { above, .. } = &mut sh.cond_formats[0].rule else { unreachable!() };
+    *above = vec![1];
+    assert_eq!([icon(&s, "A1"), icon(&s, "A2"), icon(&s, "A3"), icon(&s, "A4")], [Some(0), Some(0), Some(1), Some(2)]);
 }
 
 /// `home.conditionalFormat` styles take colours the way the other formatting commands do, refuse
@@ -4777,4 +4806,99 @@ fn a_legacy_formula_intersects_after_an_edit() {
     saved.execute("cell.set", json!({"cell": "A2", "input": "5"})).unwrap();
     assert_eq!(v(&saved, "E2"), Value::Number(15.0));
     assert_eq!(v(&saved, "E3"), Value::Empty, "no spill");
+}
+
+/// A filter stays on its own column when columns are inserted, deleted or moved, and one whose
+/// column is deleted shows its rows again.
+#[test]
+fn a_filter_follows_its_column() {
+    let start = || {
+        let mut s = s();
+        s.execute("range.setValues", json!({"range": "A1", "values": [["a", "b", "c"], [1, "x", 5], [2, "y", 6], [3, "x", 7]]})).unwrap();
+        s.execute("data.filter", json!({"range": "A1:C4"})).unwrap();
+        s.execute("data.filterBy", json!({"column": "B", "values": ["x"]})).unwrap();
+        s
+    };
+    let look = |s: &Session| {
+        let sh = s.doc().unwrap().wb.active().unwrap().clone();
+        let af = sh.autofilter.as_ref().unwrap();
+        let offsets: Vec<u32> = af.criteria.iter().map(|(o, _)| *o).collect();
+        (af.range.a1(), offsets, (0..5).filter(|r| sh.is_row_hidden(*r)).collect::<Vec<_>>())
+    };
+    assert_eq!(look(&start()), ("A1:C4".into(), vec![1], vec![2]));
+    for (cmd, params, range, offsets, hidden) in [
+        ("home.insertColumns", json!({"cols": "B:B"}), "A1:D4", vec![2], vec![2]),
+        ("home.insertColumns", json!({"cols": "C:C"}), "A1:D4", vec![1], vec![2]),
+        ("home.insertColumns", json!({"cols": "A:A"}), "B1:D4", vec![1], vec![2]),
+        ("home.deleteColumns", json!({"cols": "A:A"}), "A1:B4", vec![0], vec![2]),
+        ("home.deleteColumns", json!({"cols": "B:B"}), "A1:B4", vec![], vec![]),
+        ("home.insertCells", json!({"range": "B1:B4", "shift": "right"}), "A1:D4", vec![2], vec![2]),
+        ("home.insertCells", json!({"range": "B2", "shift": "right"}), "A1:C4", vec![1], vec![2]),
+        ("home.deleteCells", json!({"range": "B1:B4", "shift": "left"}), "A1:B4", vec![], vec![]),
+        ("sheet.moveColumns", json!({"cols": "B:B", "before": 0}), "A1:C4", vec![0], vec![2]),
+        ("sheet.moveColumns", json!({"cols": "B:B", "before": 3}), "A1:C4", vec![2], vec![2]),
+        ("sheet.moveColumns", json!({"cols": "A:A", "before": 2}), "A1:C4", vec![0], vec![2]),
+        ("sheet.moveColumns", json!({"cols": "C:C", "before": 0}), "A1:C4", vec![2], vec![2]),
+        ("sheet.moveColumns", json!({"cols": "A:B", "before": 3}), "A1:C4", vec![2], vec![2]),
+        ("sheet.moveColumns", json!({"cols": "B:B", "before": 6}), "A1:B4", vec![], vec![]),
+        ("home.insertRows", json!({"rows": "1:1"}), "A2:C5", vec![1], vec![3]),
+    ] {
+        let mut s = start();
+        s.execute(cmd, params.clone()).unwrap();
+        assert_eq!(look(&s), (range.to_string(), offsets, hidden), "{cmd} {params}");
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(look(&s), ("A1:C4".into(), vec![1], vec![2]), "undo {cmd} {params}");
+    }
+}
+
+/// So does the filter of a table.
+#[test]
+fn a_table_filter_follows_its_column() {
+    use gridcraft_model::FilterCriterion;
+    let start = || {
+        let mut s = s();
+        s.execute("range.setValues", json!({"range": "A1", "values": [["a", "b", "c", "d"], [1, "x", 5, 1], [2, "y", 6, 2]]})).unwrap();
+        s.execute("insert.table", json!({"range": "A1:D3", "hasHeaders": true})).unwrap();
+        let sh = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
+        sh.tables[0].filter = vec![(1, FilterCriterion::Values { values: vec!["x".into()], blanks: false })];
+        sh.rows.entry(2).or_default().hidden = true;
+        s
+    };
+    for (cmd, params, offsets, hidden) in [
+        ("home.insertColumns", json!({"cols": "B:B"}), vec![2], true),
+        ("home.deleteColumns", json!({"cols": "A:A"}), vec![0], true),
+        ("home.deleteColumns", json!({"cols": "B:B"}), vec![], false),
+        ("sheet.moveColumns", json!({"cols": "B:B", "before": 3}), vec![2], true),
+    ] {
+        let mut s = start();
+        s.execute(cmd, params.clone()).unwrap();
+        let sh = s.doc().unwrap().wb.active().unwrap();
+        let found: Vec<u32> = sh.tables[0].filter.iter().map(|(o, _)| *o).collect();
+        assert_eq!((found, sh.is_row_hidden(2)), (offsets, hidden), "{cmd} {params}");
+    }
+}
+
+/// Months, quarters and stated bounds of a date filter, checked against the cells' own dates.
+#[test]
+fn a_date_filter_hides_the_rows_outside_its_dates() {
+    use gridcraft_model::{AutoFilter, FilterCriterion};
+    let mut s = s();
+    // 2026-01-15, 2026-02-10, 2025-02-20, 2026-05-01.
+    s.execute("range.setValues", json!({"range": "A1", "values": [["giorno"], [46037], [46063], [45708], [46143]]})).unwrap();
+    let mut hidden = |c: FilterCriterion| {
+        let sh = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
+        let range = gridcraft_core::RangeRef::parse("A1:A5").unwrap();
+        sh.autofilter = Some(AutoFilter { range, criteria: vec![(0, c)], hidden_buttons: vec![] });
+        s.execute("data.reapply", json!({})).unwrap();
+        let sh = s.doc().unwrap().wb.active().unwrap();
+        (1..5).filter(|r| sh.is_row_hidden(*r)).collect::<Vec<u32>>()
+    };
+    let dates = |periods: Vec<Vec<u32>>| FilterCriterion::Dates { values: vec![], blanks: false, periods };
+    let period = |kind: &str, min, max| FilterCriterion::Period { kind: kind.into(), min, max };
+    assert_eq!(hidden(dates(vec![vec![2026]])), [3]);
+    assert_eq!(hidden(dates(vec![vec![2026, 2], vec![2025]])), [1, 4]);
+    assert_eq!(hidden(dates(vec![vec![2026, 5, 1]])), [1, 2, 3]);
+    assert_eq!(hidden(period("M2", None, None)), [1, 4]);
+    assert_eq!(hidden(period("Q2", None, None)), [1, 2, 3]);
+    assert_eq!(hidden(period("thisMonth", Some(46054.0), Some(46082.0))), [1, 3, 4]);
 }

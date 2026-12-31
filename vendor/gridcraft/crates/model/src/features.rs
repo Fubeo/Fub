@@ -253,6 +253,9 @@ pub enum CfRule {
     IconSet {
         set: String,
         thresholds: Vec<CfValueKind>,
+        /// The icons a value takes only above their threshold, not at it (`gte="0"`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        above: Vec<usize>,
         reverse: bool,
         show_value: bool,
     },
@@ -318,6 +321,9 @@ pub struct Validation {
     pub error_message: String,
     pub error_style: ErrorStyle,
     pub show_error: bool,
+    /// The input method the cells ask for (`imeMode`), as the file names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ime: Option<String>,
 }
 
 impl Default for Validation {
@@ -337,6 +343,7 @@ impl Default for Validation {
             error_message: String::new(),
             error_style: ErrorStyle::Stop,
             show_error: true,
+            ime: None,
         }
     }
 }
@@ -720,6 +727,21 @@ pub enum FilterCriterion {
         set: String,
         id: Option<u32>,
     },
+    /// Like `Values`, plus whole periods of dates (`dateGroupItem`): each is a year followed by as
+    /// many of month, day, hour, minute and second as the period states.
+    Dates {
+        values: Vec<String>,
+        blanks: bool,
+        periods: Vec<Vec<u32>>,
+    },
+    /// A period relative to when the filter was last applied (`dynamicFilter`: `today`, `Q1`,
+    /// `M5`…), as the file states it, with the bounds computed then: `min` inclusive, `max`
+    /// exclusive. Kept from files.
+    Period {
+        kind: String,
+        min: Option<f64>,
+        max: Option<f64>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -727,6 +749,18 @@ pub struct AutoFilter {
     pub range: RangeRef,
     /// Column offset within `range` → criterion.
     pub criteria: Vec<(u32, FilterCriterion)>,
+    /// Column offset within `range` → how the file hides that column's dropdown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_buttons: Vec<(u32, HiddenButton)>,
+}
+
+/// How a filter column hides its dropdown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HiddenButton {
+    /// `hiddenButton="1"`: a macro turned the dropdown off.
+    Hidden,
+    /// `showButton="0"`: the header cell is merged with its neighbour's.
+    NotShown,
 }
 
 /// A slicer: an on-sheet filter widget bound to one column of a table. Clicking its value tiles

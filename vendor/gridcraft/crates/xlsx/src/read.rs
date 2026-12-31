@@ -5,6 +5,7 @@ use std::sync::Arc;
 use gridcraft_core::{DateSystem, RangeRef};
 use gridcraft_model::{CalcMode, CellPicture, DefinedName, PhoneticString, Sheet, ShowObjects, Style, StyleId, StyleTable, Visibility, Workbook};
 
+use crate::names::Held;
 use crate::package::{Package, Rel};
 use crate::styles::{StylesIn, read_styles};
 use crate::xml::{self, El};
@@ -323,6 +324,7 @@ pub fn read_xlsx(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
 
     // Defined names. Chartex parts refer to their data through hidden `_xlchart.*` names.
     let mut chart_names: Vec<(String, String)> = vec![];
+    let mut file_names = crate::names::FileNames::default();
     if let Some(dn) = wb_xml.child("definedNames") {
         for d in dn.kids("definedName") {
             let Some(name) = d.attr("name") else { continue };
@@ -353,9 +355,12 @@ pub fn read_xlsx(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
                         sheet.print.title_rows = rows;
                         sheet.print.title_cols = cols;
                     }
+                    let held = if lname == "_xlnm.print_area" { Held::Area(si) } else { Held::Titles(si) };
+                    file_names.push(held, d);
                 }
                 continue;
             }
+            file_names.push(Held::Name(wb.names.len()), d);
             wb.names.push(DefinedName {
                 name: name.to_string(),
                 scope,
@@ -416,6 +421,10 @@ pub fn read_xlsx(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
     wb.preserved = kept.workbook(&mut cx, &wb_part, &wb_xml, &file_to_model, &wb.theme, &wb.props);
     // Calls of LAMBDA names are spelled like the names (the parser upper-cases them).
     wb.apply_name_call_case();
+    let names = file_names.sources(&wb);
+    if !names.is_empty() {
+        std::sync::Arc::make_mut(wb.preserved.get_or_insert_default()).sources.extend(names);
+    }
     // Excel evaluates a formula saved without dynamic-array metadata with implicit
     // intersection: read it as Excel shows it, with its `@`, so it never spills.
     crate::array_formula::lift_legacy_formulas(&mut wb);
@@ -444,7 +453,7 @@ fn strip_sheet(s: &str) -> &str {
 }
 
 /// The parts of a union (`A1:B2,D1:E2`): a comma inside a quoted sheet name doesn't split.
-fn union_parts(text: &str) -> impl Iterator<Item = &str> {
+pub fn union_parts(text: &str) -> impl Iterator<Item = &str> {
     let mut quoted = false;
     text.split(move |c| {
         quoted ^= c == '\'';
@@ -463,6 +472,18 @@ pub fn parse_print_titles(text: &str) -> (Option<(u32, u32)>, Option<(u32, u32)>
     let mut cols = None;
     for part in union_parts(text) {
         let p = strip_sheet(part.trim()).replace('$', "");
+        // Whole rows or columns may be written as cells (`$A$1:$XFD$2`).
+        match RangeRef::parse(&p) {
+            Some(r) if r.is_full_rows() && !r.is_full_cols() => {
+                rows = Some((r.start.row, r.end.row));
+                continue;
+            }
+            Some(r) if r.is_full_cols() && !r.is_full_rows() => {
+                cols = Some((r.start.col, r.end.col));
+                continue;
+            }
+            _ => {}
+        }
         let Some((a, b)) = p.split_once(':') else { continue };
         if let (Ok(r0), Ok(r1)) = (a.parse::<u32>(), b.parse::<u32>()) {
             if r0 >= 1 && r1 >= r0 && r1 <= gridcraft_core::MAX_ROWS {

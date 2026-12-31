@@ -7,6 +7,7 @@ use gridcraft_formula::adjust::{Axis, Edit};
 use gridcraft_model::{Anchor, AnchorMode, Sheet, Visibility};
 use serde_json::{Value as Json, json};
 
+use super::filter_columns::{Filtered, follow, header_column, moves_columns, reordered};
 use super::*;
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -165,11 +166,13 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
         dv.ranges = dv.ranges.iter().filter_map(|r| map_range(*r)).collect();
     }
     sh.validations.retain(|dv| !dv.ranges.is_empty());
+    let map_col = |c: u32| if axis == Axis::Cols { map_line(c) } else { Some(c) };
     for t in sh.tables.iter_mut() {
         if let Some(r) = map_range(t.range) {
             if axis == Axis::Cols {
                 shift_table_columns(t, at, count, insert);
             }
+            follow(&mut t.filter, t.range, r, &map_col);
             t.range = r;
         } else {
             t.range = RangeRef::default();
@@ -178,7 +181,11 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
     sh.tables.retain(|t| t.range != RangeRef::default() && !t.columns.is_empty());
     if let Some(af) = sh.autofilter.as_mut() {
         match map_range(af.range) {
-            Some(r) => af.range = r,
+            Some(r) => {
+                follow(&mut af.criteria, af.range, r, &map_col);
+                follow(&mut af.hidden_buttons, af.range, r, &map_col);
+                af.range = r;
+            }
             None => sh.autofilter = None,
         }
     }
@@ -210,6 +217,7 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
     }
     let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(&map_range).collect();
     sh.print.set_print_areas(areas);
+    map_titles(sh, &map_range);
     // PivotTables follow their report cells. A deleted anchor line collapses onto the line that
     // takes its place; a report deleted entirely has no last area until the next refresh.
     for pt in sh.pivots.iter_mut() {
@@ -356,6 +364,7 @@ fn delete_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
     let out = edit(s, |cx| {
         let name = cx.wb.sheet(sheet).map(|s| s.name.clone()).unwrap_or_default();
         cx.protection_checked = true;
+        let filtered = Filtered::of(cx.sheet_mut(sheet)?);
         // Last area first, so the earlier ones keep their positions.
         for (at, count) in areas {
             {
@@ -372,6 +381,9 @@ fn delete_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
                 shift_sheet_features(sh, axis, at, count, false);
             }
             rewrite(&mut cx.wb, &name, &Edit::Delete { axis, at, count });
+        }
+        if axis == Axis::Cols {
+            filtered.settle(&mut cx.wb, sheet);
         }
         cx.structural = true;
         Ok(Json::Null)
@@ -416,8 +428,11 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
         let name = cx.wb.sheet(sheet).map(|sh| sh.name.clone()).unwrap_or_default();
         cx.protection_checked = true;
 
+        let (filtered, in_place);
         {
             let sh = cx.sheet_mut(sheet)?;
+            filtered = Filtered::of(sh);
+            in_place = sh.autofilter.as_ref().and_then(|af| reordered(af, from, count, before));
             sh.shift_cols(before, count as i64);
             shift_sheet_features(sh, Axis::Cols, before, count, true);
         }
@@ -474,8 +489,12 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
             let sh = cx.sheet_mut(sheet)?;
             sh.shift_cols(delete_at + count, -(count as i64));
             shift_sheet_features(sh, Axis::Cols, delete_at, count, false);
+            if in_place.is_some() {
+                sh.autofilter = in_place;
+            }
         }
         rewrite(&mut cx.wb, &name, &Edit::Delete { axis: Axis::Cols, at: delete_at, count });
+        filtered.settle(&mut cx.wb, sheet);
         *cx.sel = crate::Selection {
             active: CellRef::new(active_row, final_start),
             anchor: CellRef::new(active_row, final_start),
@@ -544,8 +563,10 @@ fn delete_cells(s: &mut Session, p: &Json) -> Result<Json> {
     let left = shift == "left";
     let out = edit(s, |cx| {
         let name = cx.wb.sheet(sheet).map(|s| s.name.clone()).unwrap_or_default();
+        let filtered;
         {
             let sh = cx.sheet_mut(sheet)?;
+            filtered = Filtered::of(sh);
             sh.take_cells(r);
             if left {
                 sh.shift_cols_in_rows(r.start.row, r.end.row, r.end.col + 1, -(r.width() as i64));
@@ -556,6 +577,7 @@ fn delete_cells(s: &mut Session, p: &Json) -> Result<Json> {
         }
         // References into the deleted cells become #REF!; the rest move.
         rewrite(&mut cx.wb, &name, &e);
+        filtered.settle(&mut cx.wb, sheet);
         cx.structural = true;
         Ok(Json::Null)
     })?;
@@ -999,6 +1021,14 @@ fn step_sheet(s: &mut Session, dir: isize) -> Result<Json> {
     ok()
 }
 
+/// The rows and columns repeated on every page follow their cells, as the print areas do.
+fn map_titles(sh: &mut Sheet, map: &dyn Fn(RangeRef) -> Option<RangeRef>) {
+    let rows = sh.print.title_rows.and_then(|(a, b)| map(RangeRef::rows(a.min(b), a.max(b))));
+    let cols = sh.print.title_cols.and_then(|(a, b)| map(RangeRef::cols(a.min(b), a.max(b))));
+    sh.print.title_rows = rows.map(|r| (r.start.row, r.end.row));
+    sh.print.title_cols = cols.map(|r| (r.start.col, r.end.col));
+}
+
 /// Where a range of the edited sheet goes after a structural edit (`None` = deleted).
 pub(crate) fn map_range(r: RangeRef, e: &Edit) -> Option<RangeRef> {
     let expr = gridcraft_formula::Expr::Ref(gridcraft_formula::Reference {
@@ -1039,12 +1069,23 @@ pub(super) fn shift_cell_features(sh: &mut Sheet, e: &Edit) {
         {
             shift_table_columns(t, range.start.col, range.width(), matches!(e, Edit::InsertCells { .. }));
         }
-        t.range = map_range(t.range, e).unwrap_or_default();
+        let r = map_range(t.range, e).unwrap_or_default();
+        if moves_columns(e, t.range) {
+            follow(&mut t.filter, t.range, r, &header_column(t.range.start.row, &map_cell));
+        }
+        t.range = r;
     }
     sh.tables.retain(|t| t.range != RangeRef::default() && !t.columns.is_empty());
     if let Some(af) = sh.autofilter.as_mut() {
         match map_range(af.range, e) {
-            Some(r) => af.range = r,
+            Some(r) => {
+                if moves_columns(e, af.range) {
+                    let map_col = header_column(af.range.start.row, &map_cell);
+                    follow(&mut af.criteria, af.range, r, &map_col);
+                    follow(&mut af.hidden_buttons, af.range, r, &map_col);
+                }
+                af.range = r;
+            }
             None => sh.autofilter = None,
         }
     }
@@ -1059,6 +1100,7 @@ pub(super) fn shift_cell_features(sh: &mut Sheet, e: &Edit) {
     }
     let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(|pa| map_range(pa, e)).collect();
     sh.print.set_print_areas(areas);
+    map_titles(sh, &|r| map_range(r, e));
 }
 
 /// Columns inserted inside a table become new table columns (with names no other column has);
