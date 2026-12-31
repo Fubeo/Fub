@@ -32,6 +32,15 @@ export interface TypedText {
   leave(next: string | null, value: string): LeftText | null;
 }
 
+/**
+ * L'etichetta come la dice un campo di una riga: ogni a capo è uno spazio, come
+ * sul filo. Il campo da solo li toglierebbe, attaccando le parole e facendo
+ * passare per scritta a mano un'etichetta che nessuno ha toccato.
+ */
+export function onOneLine(text: string): string {
+  return text.replace(/\r\n|[\r\n]/g, " ");
+}
+
 export function typedText(): TypedText {
   let owner: string | null = null;
   let base = "";

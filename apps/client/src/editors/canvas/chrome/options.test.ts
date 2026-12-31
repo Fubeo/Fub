@@ -379,6 +379,21 @@ describe("il filo scelto (IMP-715)", () => {
     engine.destroy();
   });
 
+  it("un'etichetta su più righe si legge su una e, se nessuno la scrive, resta com'è", () => {
+    const { engine, host, changes } = mounted(WIRED.replace('"poi"', '"poi\\nforse"'));
+    const label = () => readCanvas(engine.getDoc()).edges.find((edge) => edge.id === "e1")!.label;
+    pickEdge(host, "e1");
+    expect(field(host).value).toBe("poi forse");
+    field(host).focus();
+    field(host).dispatchEvent(new Event("change", { bubbles: true }));
+    pickEdge(host, "e2");
+    pickEdge(host, "e1");
+    pickEdge(host, "");
+    expect(label()).toBe("poi\nforse");
+    expect(changes).toHaveLength(0);
+    engine.destroy();
+  });
+
   it("in sola lettura il testo rimasto nel campo non va al filo cambiando scelta", () => {
     const { engine, host } = mounted(WIRED);
     pickEdge(host, "e1");
