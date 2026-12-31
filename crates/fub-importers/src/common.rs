@@ -97,6 +97,42 @@ pub fn is_ident(s: &str) -> bool {
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
 }
 
+/// Le etichette di un altro programma come proprietà `tags`: ognuna un tag
+/// solo, anche se il suo nome ha spazi. Quelle scritte in altro modo
+/// finiscono in `warnings`; una che non può essere un tag resta com'è.
+pub(crate) fn tags_property<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+    warnings: &mut Vec<fub_abi::text::Message>,
+) -> String {
+    let mut out = String::new();
+    let mut changed = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for name in names {
+        let name = name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let tag = fub_abi::rules::tag::tag_from_name(name).unwrap_or_else(|| name.to_string());
+        if tag != name.trim_start_matches('#') {
+            changed.push(format!("{name} → #{tag}"));
+        }
+        if seen.insert(tag.clone()) {
+            out.push_str(&format!("  - {}\n", yaml_scalar(&tag)));
+        }
+    }
+    if !changed.is_empty() {
+        warnings.push(crate::notes::message(
+            crate::notes::TAGS_RENAMED,
+            vec![fub_abi::text::Arg::text("names", changed.join(", "))],
+        ));
+    }
+    if out.is_empty() {
+        out
+    } else {
+        format!("tags:\n{out}")
+    }
+}
+
 /// Una destinazione dentro `](…)`: con spazi o parentesi regge solo fra `<>`.
 pub(crate) fn link_target(target: &str) -> std::borrow::Cow<'_, str> {
     if target.contains([' ', '(', ')']) {

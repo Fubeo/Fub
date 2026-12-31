@@ -2723,6 +2723,7 @@ dependencies = [
  "fub-format-xlsx",
  "fub-sdk",
  "jiff",
+ "md-5",
  "quick-xml",
  "serde",
  "serde_json",

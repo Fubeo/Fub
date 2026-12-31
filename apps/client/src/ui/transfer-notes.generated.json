@@ -557,6 +557,10 @@
       "it": "«{entry}» uscirebbe dalla cartella dell'archivio: non è entrato",
       "en": "entry `{entry}` escapes the archive root: skipped"
     },
+    "transfer.archive.keep_html_twins": {
+      "it": "Google Keep scrive ogni nota due volte: lasciate fuori {count} copie HTML, le note entrano dal loro JSON",
+      "en": "Google Keep writes every note twice: left out {count} HTML copies, the notes come from their JSON"
+    },
     "transfer.asset_kept": {
       "it": "File entrato identico, byte per byte (sha256:{sha})",
       "en": "binary asset preserved byte-for-byte (sha256:{sha})"
@@ -677,6 +681,10 @@
       "it": "Il contenuto a inchiostro non ha equivalente nel vault: è citato, non convertito",
       "en": "ink content has no vault equivalent: referenced, not converted"
     },
+    "transfer.enex.media_missing": {
+      "it": "Il testo cita allegati che il file non contiene: al loro posto non c'è niente",
+      "en": "the text shows attachments the file does not carry: their place is empty"
+    },
     "transfer.enex.resource_encoding": {
       "it": "La risorsa «{name}» usa la codifica «{encoding}»: resta solo come riferimento",
       "en": "resource `{name}` uses encoding `{encoding}`: kept as reference only"
@@ -780,6 +788,10 @@
     "transfer.json.generic": {
       "it": "Nessuna corrispondenza precisa: la struttura resta come testo della fonte",
       "en": "no specific mapping: structure preserved as source text"
+    },
+    "transfer.json.keep_attachments": {
+      "it": "La nota ha allegati che non sono in ciò che hai importato: {names}. Per averli importa lo zip intero di Google Takeout",
+      "en": "the note has attachments that are not in what you imported: {names}. To get them import the whole Google Takeout zip"
     },
     "transfer.json.keep_reminders": {
       "it": "Promemoria e assegnatari non ricostruibili: dichiarati",
@@ -896,6 +908,10 @@
     "transfer.opml.truncated": {
       "it": "OPML troncato a 10 000 elementi «outline»",
       "en": "OPML truncated at 10 000 outlines"
+    },
+    "transfer.tags_renamed": {
+      "it": "Un tag non ha spazi né segni, quindi alcune etichette sono cambiate: {names}",
+      "en": "a tag has no spaces or signs, so some labels changed: {names}"
     },
     "transfer.text.decoded": {
       "it": "Il testo era in {encoding}: è stato convertito in UTF-8",

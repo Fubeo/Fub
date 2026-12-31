@@ -9,8 +9,8 @@
 //!   + reported;
 //! - Keep: `{"notes":[{title, textContent/listContent, labels, isArchived…}]}`
 //!   (Takeout `Keep/*.json` merged or single) → checklist to `- [ ]`,
-//!   labels to `#tags` + frontmatter, reminders/assignees reported as
-//!   non-reconstructible;
+//!   labels to `tags`, reminders/assignees reported as
+//!   non-reconstructible (see `keep`);
 //! - Bear: `{"notes":[{"title","text","tags","trashed"…}]}` → text + tags;
 //! - Craft: `{"pages"|"documents":[{"title","content_markdown"|"content"}]}`;
 //! - Logseq graph: `{"blocks":[…]}` file-graph → outline bullets,
@@ -28,7 +28,7 @@ use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSourc
 use fub_abi::PluginError;
 
 use crate::common::{
-    bad_args, content_hash_hex, resolve_destination, sanitize_component, write_doc,
+    bad_args, content_hash_hex, resolve_destination, title_file_stem, write_doc,
     MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
@@ -45,8 +45,6 @@ const KEY_AS_TEXT: &str = "transfer.json.key_as_text";
 const GENERIC: &str = "transfer.json.generic";
 /// I link e gli allegati specifici di Bear, che restano nel testo della fonte.
 const BEAR_LINKS: &str = "transfer.json.bear_links";
-/// Promemoria e assegnatari di Google Keep, che non si ricostruiscono.
-const KEEP_REMINDERS: &str = "transfer.json.keep_reminders";
 
 /// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
 pub(crate) const PHRASES: &[notes::Phrase] = &[
@@ -79,11 +77,6 @@ pub(crate) const PHRASES: &[notes::Phrase] = &[
         BEAR_LINKS,
         "I link e gli allegati specifici di Bear restano nel testo della fonte: gli allegati citati richiedono l'esportazione originale",
         "Bear-specific links and attachments retained in source text; referenced assets require their original export",
-    ),
-    (
-        KEEP_REMINDERS,
-        "Promemoria e assegnatari non ricostruibili: dichiarati",
-        "reminders/assignees not reconstructible: declared",
     ),
 ];
 
@@ -120,9 +113,11 @@ pub(crate) struct Note {
     pub(crate) warnings: Vec<Message>,
 }
 
+/// `beside` dice con che nome entra un file che sta accanto alla sorgente.
 pub(crate) fn convert(
     value: &serde_json::Value,
     source_name: &str,
+    beside: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Vec<Note>, PluginError> {
     // Roam: top-level array of {title, children}.
     if let Some(arr) = value.as_array() {
@@ -173,9 +168,7 @@ pub(crate) fn convert(
             let bear = notes
                 .iter()
                 .any(|n| n.get("text").and_then(|t| t.as_str()).is_some());
-            let keep = notes
-                .iter()
-                .any(|n| n.get("textContent").is_some() || n.get("listContent").is_some());
+            let keep = notes.iter().any(crate::keep::is_note);
             if bear && keep {
                 return Err(bad_args(
                     "mixed Bear and Google Keep note shapes: refusing to discard either schema",
@@ -184,10 +177,13 @@ pub(crate) fn convert(
             if bear {
                 return Ok(notes.iter().map(|n| bear_note(n, source_name)).collect());
             }
-            return Ok(notes.iter().map(|n| keep_note(n, source_name)).collect());
+            return Ok(notes
+                .iter()
+                .map(|n| crate::keep::note(n, source_name, beside))
+                .collect());
         }
-        if obj.contains_key("textContent") || obj.contains_key("listContent") {
-            return Ok(vec![keep_note(value, source_name)]);
+        if crate::keep::is_note(value) {
+            return Ok(vec![crate::keep::note(value, source_name, beside)]);
         }
         // Craft: {"pages"|"documents":[{title, content_markdown|content}]}.
         for key in ["pages", "documents"] {
@@ -308,6 +304,7 @@ pub(crate) fn convert(
 fn bear_note(n: &serde_json::Value, source_name: &str) -> Note {
     let title = str_field(n, "title").unwrap_or_else(|| "Untitled".to_string());
     let text = str_field(n, "text").unwrap_or_default();
+    let mut warnings = vec![notes::message(BEAR_LINKS, Vec::new())];
     let mut fm = format!(
         "---\ntitle: {}\nsource_file: {}\n",
         crate::common::yaml_scalar(&title),
@@ -321,10 +318,10 @@ fn bear_note(n: &serde_json::Value, source_name: &str) -> Note {
         fm.push_str(&format!("source_id: {}\n", crate::common::yaml_scalar(id)));
     }
     if let Some(tags) = n.get("tags").and_then(|v| v.as_array()) {
-        fm.push_str("tags:\n");
-        for t in tags.iter().filter_map(|t| t.as_str()) {
-            fm.push_str(&format!("  - {}\n", crate::common::yaml_scalar(t)));
-        }
+        fm.push_str(&crate::common::tags_property(
+            tags.iter().filter_map(|t| t.as_str()),
+            &mut warnings,
+        ));
     }
     for key in ["created", "modified"] {
         if let Some(value) = n.get(key).and_then(|v| v.as_str()) {
@@ -342,83 +339,6 @@ fn bear_note(n: &serde_json::Value, source_name: &str) -> Note {
     Note {
         title,
         markdown: format!("{fm}{}", text.trim_end()),
-        warnings: vec![notes::message(BEAR_LINKS, Vec::new())],
-    }
-}
-
-fn keep_note(n: &serde_json::Value, source_name: &str) -> Note {
-    let title = str_field(n, "title")
-        .filter(|t| !t.trim().is_empty())
-        .unwrap_or_else(|| "Untitled".to_string());
-    let mut body = String::new();
-    let mut warnings = Vec::new();
-    if let Some(text) = n.get("textContent").and_then(|v| v.as_str()) {
-        body.push_str(text.trim_end());
-    }
-    if let Some(items) = n.get("listContent").and_then(|v| v.as_array()) {
-        for item in items {
-            let t = item.get("text").and_then(|v| v.as_str()).unwrap_or("");
-            let checked = item
-                .get("isChecked")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
-            body.push_str(&format!("\n- [{}] {t}", if checked { "x" } else { " " }));
-        }
-        body = body.trim_start_matches('\n').to_string();
-    }
-    let labels: Vec<String> = n
-        .get("labels")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|l| l.get("name").and_then(|x| x.as_str()).map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
-    if n.get("reminders").is_some_and(|v| !v.is_null()) {
-        warnings.push(notes::message(KEEP_REMINDERS, Vec::new()));
-    }
-    let mut fm = format!(
-        "---\ntitle: {}\nsource_file: {}\n",
-        crate::common::yaml_scalar(&title),
-        crate::common::yaml_scalar(source_name),
-    );
-    if n.get("isArchived")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        fm.push_str("archived: true\n");
-    }
-    if n.get("isTrashed")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        fm.push_str("trashed: true\n");
-    }
-    if !labels.is_empty() {
-        fm.push_str("labels:\n");
-        for l in &labels {
-            fm.push_str(&format!("  - {}\n", crate::common::yaml_scalar(l)));
-        }
-    }
-    fm.push_str(&format!(
-        "source_payload_json: {}\n",
-        crate::common::yaml_scalar(&n.to_string())
-    ));
-    fm.push_str("---\n\n");
-    if !labels.is_empty() {
-        body = format!(
-            "{}\n\n{body}",
-            labels
-                .iter()
-                .map(|l| format!("#{l}"))
-                .collect::<Vec<_>>()
-                .join(" ")
-        );
-    }
-    Note {
-        title,
-        markdown: format!("{fm}{}", body.trim_end()),
         warnings,
     }
 }
@@ -453,7 +373,7 @@ impl ImportProvider for JsonImport {
         let (text, encoding) = crate::text::read(source, host, false)?;
         let value: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| bad_args(format!("`{}` is not JSON: {e}", source.name)))?;
-        let notes = convert(&value, &source.name)?;
+        let notes = convert(&value, &source.name, &|_| None)?;
         let mut report = ImportReport::new(request.mode);
         report.log.extend(encoding);
         let source_sha = content_hash_hex(text.as_bytes());
@@ -469,7 +389,7 @@ impl ImportProvider for JsonImport {
                 );
                 break;
             }
-            let stem = sanitize_component(&n.title).unwrap_or_else(|| "note".to_string());
+            let stem = title_file_stem(&n.title).unwrap_or_else(|| "note".to_string());
             let mut name = format!("{stem}.md");
             let mut suffix = 1;
             while !seen.insert(name.clone()) {
@@ -525,7 +445,7 @@ mod tests {
             "title": "altro",
             "source_file": "/etc/passwd",
         });
-        let notes = convert(&value, "dati.json").unwrap();
+        let notes = convert(&value, "dati.json", &|_| None).unwrap();
         let markdown = &notes[0].markdown;
         let (front, body) = markdown[4..].split_once("\n---\n").unwrap();
         assert_eq!(

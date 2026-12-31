@@ -364,11 +364,14 @@ pub(crate) fn to_markdown(
             fm.push_str(&format!("{key}: {}\n", crate::common::yaml_scalar(value)));
         }
     }
-    if !note.tags.is_empty() {
-        fm.push_str("tags:\n");
-        for tag in &note.tags {
-            fm.push_str(&format!("  - {}\n", crate::common::yaml_scalar(tag)));
-        }
+    let mut renamed = Vec::new();
+    fm.push_str(&crate::common::tags_property(
+        note.tags.iter().map(String::as_str),
+        &mut renamed,
+    ));
+    for message in renamed {
+        let note = notes::note(fub_abi::transfer::NoteLevel::Warning, message);
+        report.log.push(note.about(about.to_string()));
     }
     if !note.styles.is_empty() {
         report.log.push(

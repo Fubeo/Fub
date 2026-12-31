@@ -209,6 +209,26 @@ impl ArchiveImport {
                 );
             }
         }
+        let mut over = false;
+        let twins = crate::keep::html_twins(&names, |name| {
+            // Oltre il tetto non si gonfia più niente: lo dice il giro
+            // principale.
+            if over {
+                return None;
+            }
+            let (index, entry) = archive
+                .entries
+                .iter()
+                .enumerate()
+                .find(|(_, entry)| entry.name == name)?;
+            // Una sola volta per voce: il giro principale riusa questi byte.
+            let extracted = early
+                .entry(index)
+                .or_insert_with(|| zip::extract_entry(archive.data(), entry, &mut total));
+            over = matches!(extracted, Err(zip::EntryFailure::Archive(_)));
+            Some(String::from_utf8_lossy(extracted.as_ref().ok()?).into_owned())
+        });
+        report_twins(twins.len(), archive_name, report);
         for (index, entry) in archive.entries.iter().enumerate() {
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                 report.log.push(
@@ -224,7 +244,7 @@ impl ArchiveImport {
             if entry.is_dir || entry.name.ends_with('/') {
                 continue;
             }
-            if is_noise(&entry.name) {
+            if is_noise(&entry.name) || twins.contains(&entry.name) {
                 continue;
             }
             // Traversal: any `..` / absolute / drive / empty component, or a
@@ -304,6 +324,7 @@ impl ArchiveImport {
                     report,
                     &label,
                     &mut seen_names,
+                    &names,
                 ),
                 None => self.import_entry(
                     archive_name,
@@ -314,6 +335,7 @@ impl ArchiveImport {
                     report,
                     &label,
                     &mut seen_names,
+                    &names,
                 ),
             };
             if let Err(failure) = done {
@@ -341,6 +363,7 @@ impl ArchiveImport {
         report: &mut ImportReport,
         label: &str,
         seen: &mut HashSet<String>,
+        names: &[&str],
     ) -> Result<(), EntryError> {
         // Folder structure: sanitized components, files at root when nothing
         // namable remains above them. Collisions across folders with the same
@@ -444,7 +467,9 @@ impl ArchiveImport {
                 let value: serde_json::Value = serde_json::from_str(&text)
                     .map_err(|e| bad_args(format!("entry `{name}` is not JSON: {e}")))?;
                 let source_file = format!("{archive_name}:{name}");
-                let notes = crate::json_import::convert(&value, &source_file)?;
+                let notes = crate::json_import::convert(&value, &source_file, &|file| {
+                    beside(names, name, file)
+                })?;
                 let destination = folder.clone();
                 let sha = content_hash_hex(text.as_bytes());
                 for (index, note) in notes.into_iter().enumerate() {
@@ -489,7 +514,8 @@ impl ArchiveImport {
                         report.log.push(limit_reached(notes::LIMIT_ENTRIES, label));
                         break;
                     }
-                    let fstem = sanitize_component(&n.title).unwrap_or_else(|| "note".to_string());
+                    let fstem = crate::common::title_file_stem(&n.title)
+                        .unwrap_or_else(|| "note".to_string());
                     let mut f = folder.clone();
                     f.push(sanitize_component(&stem).unwrap_or_else(|| "enex".to_string()));
                     let doc_name = join_doc_path(&[], &format!("{}-{fstem}.md", f.join("-")))
@@ -501,6 +527,11 @@ impl ArchiveImport {
                             .push(notes::note(NoteLevel::Warning, w).about(label.to_string()));
                     }
                     for asset in n.assets {
+                        // Il nome è l'impronta: due note con lo stesso
+                        // allegato ne hanno uno solo.
+                        if seen.contains(&asset.path) {
+                            continue;
+                        }
                         let asset_label = format!("{label}:{}", asset.name);
                         self.write_binary(
                             asset.path,
@@ -573,6 +604,7 @@ impl ArchiveImport {
         report: &mut ImportReport,
         label: &str,
         seen: &mut HashSet<String>,
+        names: &[&str],
     ) -> Result<(), EntryError> {
         let target = layout.target(name);
         let doc_name = |path: &str| {
@@ -668,6 +700,7 @@ impl ArchiveImport {
             report,
             label,
             seen,
+            names,
         )
     }
 
@@ -801,6 +834,33 @@ impl ArchiveImport {
     }
 }
 
+fn report_twins(count: usize, archive_name: &str, report: &mut ImportReport) {
+    if count > 0 {
+        let args = vec![notes::count("count", count)];
+        report
+            .log
+            .push(notes::info(crate::keep::HTML_TWINS, args).about(archive_name.to_string()));
+    }
+}
+
+/// Con che nome entra il file `file` citato dalla voce `name`: sta nella sua
+/// cartella. Takeout a volte scrive `.jpeg` di un file che si chiama `.jpg`.
+fn beside(names: &[&str], name: &str, file: &str) -> Option<String> {
+    let folder = name.rsplit_once('/').map_or("", |(folder, _)| folder);
+    let mut near = names.iter().filter_map(|other| {
+        let (dir, base) = other.rsplit_once('/').unwrap_or(("", other));
+        (dir == folder).then_some(base)
+    });
+    let stem = |file: &str| file.rsplit_once('.').map(|(stem, _)| stem.to_string());
+    let found = near.clone().find(|base| *base == file).or_else(|| {
+        near.find(|base| {
+            stem(base) == stem(file) && !base.ends_with(".json") && !base.ends_with(".html")
+        })
+    })?;
+    let ext = found.rsplit_once('.')?.1.to_ascii_lowercase();
+    Some(format!("{}.{ext}", entry_stem(found)?))
+}
+
 /// The import stopped at its ceiling inside `label`: what is left stays out.
 fn limit_reached(key: &str, label: &str) -> fub_abi::transfer::TransferNote {
     notes::warning(key, vec![notes::count("limit", MAX_DOCS_PER_IMPORT)]).about(label.to_string())
@@ -817,7 +877,16 @@ impl ArchiveImport {
     ) -> Result<(), PluginError> {
         let entries = crate::tar::entries(bytes)?;
         let mut seen = HashSet::new();
-        for (name, payload) in entries {
+        let names: Vec<&str> = entries.iter().map(|(name, _)| name.as_str()).collect();
+        let twins = crate::keep::html_twins(&names, |name| {
+            let (_, bytes) = entries.iter().find(|(entry, _)| entry == name)?;
+            Some(String::from_utf8_lossy(bytes).into_owned())
+        });
+        report_twins(twins.len(), archive_name, report);
+        for (name, payload) in &entries {
+            if twins.contains(name) {
+                continue;
+            }
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                 report.log.push(
                     notes::warning(
@@ -828,8 +897,8 @@ impl ArchiveImport {
                 );
                 break;
             }
-            let label = entry_label(archive_name, &name, None);
-            if is_traversal(&name) {
+            let label = entry_label(archive_name, name, None);
+            if is_traversal(name) {
                 report.documents.push(fub_abi::transfer::ImportedDocument {
                     doc: request.destination("unsafe-entry.md"),
                     outcome: ImportOutcome::Failed(format!(
@@ -841,13 +910,14 @@ impl ArchiveImport {
             }
             if let Err(failure) = self.import_entry(
                 archive_name,
-                &name,
+                name,
                 payload,
                 request,
                 host,
                 report,
                 &label,
                 &mut seen,
+                &names,
             ) {
                 let e = failure.skippable()?;
                 report.documents.push(fub_abi::transfer::ImportedDocument {

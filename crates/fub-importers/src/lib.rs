@@ -56,6 +56,7 @@ pub mod export_html;
 pub mod export_pdf;
 pub mod html;
 pub mod json_import;
+mod keep;
 pub mod migration;
 pub mod normalize;
 pub mod notes;
