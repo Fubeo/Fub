@@ -105,6 +105,44 @@ describe("Base table windows", () => {
     }
   });
 
+  it("le frecce tengono la riga fra l'intestazione e il piede, e «Nuova nota» tiene il fuoco mentre si scorre", async () => {
+    // Una finestra di 257 px, con 34 d'intestazione e 32 di piede appiccicati.
+    const tall = (heights: Record<string, number>) => function (this: HTMLElement) {
+      return Object.entries(heights).find(([selector]) => this.matches(selector))?.[1] ?? 0;
+    };
+    const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(tall({ ".base-table-viewport": 257 }));
+    const offset = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(tall({ thead: 34, tfoot: 32 }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const surface = mountBaseSurface("base", { paneId: "base-test", documentId: "views/all.base", parent: host }, {
+      queryIndex: vi.fn(query),
+      invokeCommand: vi.fn(async () => ({})),
+      viewState: async () => null,
+      setViewState: async () => {},
+      onOpenDocument: () => {},
+    });
+    try {
+      surface.buffer.setDoc("views:\n  - {name: Table, type: table}\n");
+      await vi.waitFor(() => expect(host.querySelectorAll(".base-table tbody tr[data-doc]").length).toBeGreaterThan(8));
+      const viewport = host.querySelector<HTMLElement>(".base-table-viewport")!;
+      host.querySelector('tr[data-index="0"] > td[data-cell="0"]')!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      viewport.focus();
+      for (let row = 1; row <= 7; row++) viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true }));
+      // Otto righe da 38, meno i 191 px liberi fra intestazione e piede.
+      expect(viewport.scrollTop).toBe(8 * 38 - 191);
+      const add = host.querySelector<HTMLButtonElement>(".base-add-row-button")!;
+      add.focus();
+      viewport.scrollTop = 10_000 * 38;
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(document.activeElement).toBe(add);
+    } finally {
+      surface.destroy();
+      host.remove();
+      client.mockRestore();
+      offset.mockRestore();
+    }
+  });
+
   it("al primo disegno mostra le righe che stanno nel tetto, anche se la finestra vuota è bassa", async () => {
     // Una finestra con l'altezza del contenuto: vuota, è alta quanto
     // l'intestazione. Prima la Base disegnava allora tre righe su otto.
@@ -185,6 +223,18 @@ describe("Base raggruppata", () => {
       expect(host.querySelector(".base-group-toggle")!.getAttribute("aria-expanded")).toBe("false");
       host.querySelector<HTMLButtonElement>(".base-group-toggle")!.click();
       expect(docs()).toEqual(["a.md", "c.md", "b.md", "d.md"]);
+    } finally { done(); }
+  });
+
+  it.each(["table", "cards"])("chiuso con la tastiera, il titolo del gruppo tiene il fuoco (%s)", async (type) => {
+    const { host, done } = mount(type);
+    try {
+      await vi.waitFor(() => expect(toggles(host)).toHaveLength(3));
+      const second = () => host.querySelectorAll<HTMLButtonElement>(".base-group-toggle")[1]!;
+      second().focus();
+      second().click();
+      expect(second().getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(second());
     } finally { done(); }
   });
 

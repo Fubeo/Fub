@@ -5981,6 +5981,20 @@ body[data-context-menu] > .toast-stack {
   overflow: auto;
 }
 
+/* La tabella scorre in una finestra sola: in un riquadro basso si stringe con
+   lui, così intestazione e piede restano in vista. */
+.base-body:has(> .base-table-viewport) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Una cella che prende il fuoco non resta sotto l'intestazione o il piede. */
+.base-table-viewport {
+  /* Sotto un avviso resta almeno una riga, fra intestazione e piede. */
+  min-height: 104px;
+  scroll-padding-block: 36px 34px;
+}
+
 .base-table {
   width: 100%;
   border-collapse: collapse;
