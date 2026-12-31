@@ -777,6 +777,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "palette.apply": "Apply",
 "palette.required": "{title} *",
 "palette.docs_placeholder": "one id per line (empty = the whole vault)",
+"palette.docs_required_placeholder": "one id per line",
 "palette.numbers_placeholder": "one number per line",
 "palette.reach.session": "this session",
 "palette.reach.document": "one note",

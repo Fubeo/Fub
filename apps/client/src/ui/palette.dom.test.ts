@@ -503,6 +503,46 @@ describe("il modulo proprio di un comando", () => {
     );
   });
 
+  it("una casella facoltativa nasce né sì né no: intatta non si manda, spenta vale «no»", async () => {
+    const spec = {
+      ...command("note.merge", "Unisci"),
+      params: [{ name: "trash", title: "Cestina", description: "", kind: { kind: "bool" as const }, required: false }],
+    };
+    const send = async (clicks: number) => {
+      fake.invokeCommand.mockClear();
+      startCommand({ id: spec.id, title: spec.title, spec } as unknown as CommandEntry, host);
+      const box = document.querySelector<HTMLInputElement>('#command-palette input[type="checkbox"]')!;
+      expect(box.indeterminate).toBe(true);
+      for (let i = 0; i < clicks; i += 1) {
+        box.checked = i % 2 === 0;
+        box.indeterminate = false;
+      }
+      document.querySelector("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      await vi.waitFor(() => expect(fake.invokeCommand).toHaveBeenCalled());
+      const sent = fake.invokeCommand.mock.calls[0]![1];
+      closeCommandPalette();
+      vi.runAllTimers();
+      return sent;
+    };
+    expect(await send(0)).not.toHaveProperty("trash");
+    expect(await send(1)).toMatchObject({ trash: true });
+    expect(await send(2)).toMatchObject({ trash: false });
+  });
+
+  it("un elenco di note obbligatorio non dice che vuoto vale tutto il vault", () => {
+    const hint = (required: boolean) => {
+      const docs = { name: "docs", title: "Note", description: "", kind: { kind: "documents" as const }, required };
+      const spec = { ...command("vault.archive", "Archivia"), params: [docs] };
+      startCommand({ id: spec.id, title: spec.title, spec } as unknown as CommandEntry, host);
+      const text = document.querySelector<HTMLTextAreaElement>("#command-palette textarea")!.placeholder;
+      closeCommandPalette();
+      vi.runAllTimers();
+      return text;
+    };
+    expect(hint(false)).toContain("vault");
+    expect(hint(true)).not.toContain("vault");
+  });
+
   it("un comando di shell non ha moduli: parte com'è", () => {
     const run = vi.fn();
     registerCommandForm("shell.qualcosa", () => {
