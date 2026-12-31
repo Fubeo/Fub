@@ -104,7 +104,11 @@ export function postiDeiTest(radice) {
     const dipendenze = [];
     const posti = new Set();
     const risale = (scritto) => {
-      const posto = relativo(path.resolve(qui, scritto));
+      const intero = path.resolve(qui, scritto);
+      // Un file del client nominato e non importato (`vite.bench.config.ts`,
+      // che il palco dà a Vite): si carica lo stesso, coi suoi posti.
+      if (file.has(intero)) dipendenze.push(intero);
+      const posto = relativo(intero);
       // Sopra la radice, o la radice stessa: da lì si arriva ovunque.
       if (posto === "" || posto.startsWith("..")) posti.add("");
       else if (fuori(posto)) posti.add(posto);
@@ -174,6 +178,8 @@ function autoprova() {
     metti("apps/client/src/modelli.test.ts", 'export * from "./modelli";\n');
     metti("apps/client/src/pezzi.test.ts", 'const f = path.resolve(qui, "..", "..", "..", "docs", "y.md");\n');
     metti("apps/client/src/radice.test.ts", 'const r = new URL("../../../", import.meta.url);\n');
+    metti("apps/client/banco.config.ts", 'leggi(qui("../../crates/fub-y/app.json"));\n');
+    metti("apps/client/src/palco.test.ts", 'const c = new URL("../banco.config.ts", import.meta.url);\n');
     metti("apps/client/src/nome.test.ts", 'leggi("docs/z.md");\n');
     atteso(["apps/client/src/b.ts"], "tutti");
     atteso(["crates/fub-x/src/lib.rs", "Cargo.lock"], "tutti");
@@ -181,6 +187,7 @@ function autoprova() {
     atteso(["crates/fub-x/templates/a.svg"], "src/modelli.test.ts src/radice.test.ts");
     atteso(["crates/fub-nucleo/src/lib.rs"], "src/lavagna.test.ts src/radice.test.ts");
     atteso(["crates/fub-prove/src/lib.rs"], "src/radice.test.ts");
+    atteso(["crates/fub-y/app.json"], "src/palco.test.ts src/radice.test.ts");
     atteso(["docs/y.md"], "src/pezzi.test.ts src/radice.test.ts");
     atteso(["docs/z.md"], "src/nome.test.ts src/pezzi.test.ts src/radice.test.ts");
     fs.rmSync(path.join(radice, "apps/client/src/radice.test.ts"));
