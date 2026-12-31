@@ -36,7 +36,8 @@ export const NOTES = {
   "Prove/Beta.md": "---\nstato: chiuso\nvoti: 12000\nvedi: \"[[Alfa]]\"\n---\n# Beta\n\n[[Alfa]] e [testo](Alfa.md) e ![[Alfa#Alfa]] e [[Alfa|altro]].\n",
   "Prove/Gamma.md": "# Gamma\n\n- [ ] Innaffiare 🔁 every day 📅 2026-12-30\n- [ ] Una volta\n",
   "Prove/Cestinata.md": "---\nstato: a\n---\n# Cestinata\n\nCon [[Gamma]].\n",
-  "Prove/Descritta.md": "---\nicon: 🐙\ndescription: Una riga che la descrive\n---\n# Descritta\n\nTesto.\n",
+  "Prove/Descritta.md": "---\nicon: 🐙\ncover: \"#a3c4f3\"\ndescription: Una riga che la descrive\n---\n# Descritta\n\nTesto.\n",
+  "Prove/Fresca.md": "---\nstato: a\n---\n# Fresca\n\nPrima riga.\n",
   "Prove/Schede.md": "# Schede\n\nPrima.\n\n[[Descritta]]\n\nDopo.\n",
   "Prove/Elimina.md": "# Elimina\n",
   "Prove/Lunga.md": `# Lunga\n\n${Array.from({ length: 400 }, (_, i) => `Riga ${i}`).join("\n\n")}\n`,
@@ -280,9 +281,21 @@ export const GESTURES = [
     if (!h.bytes(path).equals(before)) throw new Error("il PDF è cambiato");
     return `${first} → ${chosen}`;
   } },
-  { id: "scheda-nota", name: "link da solo: la scheda mostra la descrizione", async run(h) {
+  { id: "scheda-nota", name: "link da solo: la scheda mostra descrizione e copertina", async run(h) {
     await h.open("Prove/Schede.md");
     await until("la scheda", async () => wants(await h.textOf(".pane.focus .cm-fub-note-card"), "Descritta", "Una riga che la descrive"));
+    const cover = await h.session.execute("const c = document.querySelector('.pane.focus .cm-fub-note-card-cover'); return c && getComputedStyle(c).backgroundColor;");
+    if (cover !== "rgb(163, 196, 243)") throw new Error(`la copertina: ${cover}`);
+  } },
+  { id: "nota-comando", name: "nota appena aperta: un comando agisce sul testo che si vede", async run(h) {
+    const path = "Prove/Fresca.md";
+    await h.open(path);
+    await h.session.keys(`${KEY.control}${KEY.shift}p`);
+    await until("il lanciatore dei comandi", () => h.has(".launcher-input"));
+    await h.session.keys("Heading 2");
+    await until("il comando", async () => (await h.textOf(".launcher-results [data-kind=command]")).includes("Heading 2"));
+    await h.session.keys(KEY.enter);
+    await h.disk(path, "stato: a", "\n# Fresca\n", "\n## Prima riga.");
   } },
   { id: "icona-albero", name: "albero: l'icona scritta nella nota si vede", async run(h) {
     await h.open("Prove/Descritta.md");
