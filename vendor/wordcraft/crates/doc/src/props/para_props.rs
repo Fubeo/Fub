@@ -337,6 +337,49 @@ impl Borders {
     }
 }
 
+/// The theme colours the lines of a [`Borders`] come from, side by side with them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct BordersTheme {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub top: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub left: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub right: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub between: Option<ThemeColor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inside_v: Option<ThemeColor>,
+}
+
+impl BordersTheme {
+    /// `None` when no side has one.
+    pub fn boxed(self) -> Option<Box<BordersTheme>> {
+        (self != BordersTheme::default()).then(|| Box::new(self))
+    }
+
+    /// What is left of `theme` when the borders `old` become `new`: a side keeps its link while
+    /// its colour stays the same.
+    pub fn kept(theme: Option<Box<BordersTheme>>, old: Option<&Borders>, new: Option<&Borders>) -> Option<Box<BordersTheme>> {
+        let (theme, old, new) = (theme?, old?, new?);
+        let side = |link: Option<ThemeColor>, old: Option<Border>, new: Option<Border>| {
+            link.filter(|_| new.is_some_and(|n| n.color.is_some() && Some(n.color) == old.map(|o| o.color)))
+        };
+        BordersTheme {
+            top: side(theme.top, old.top, new.top),
+            left: side(theme.left, old.left, new.left),
+            bottom: side(theme.bottom, old.bottom, new.bottom),
+            right: side(theme.right, old.right, new.right),
+            between: side(theme.between, old.between, new.between),
+            inside_v: side(theme.inside_v, old.inside_v, new.inside_v),
+        }
+        .boxed()
+    }
+}
+
 /// A reference to a numbering definition and level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NumRef {
@@ -519,6 +562,9 @@ pub struct ParaProps {
     /// never by a style.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cnf: Option<Cnf>,
+    /// The theme colours `borders` come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borders_theme: Option<Box<BordersTheme>>,
 }
 
 impl ParaProps {
@@ -530,8 +576,11 @@ impl ParaProps {
 
     fn overlay_layout(&mut self, patch: &ParaProps) {
         overlay_fields!(self, patch; style, align, indent_left, indent_right, indent_first, indent_left_chars, indent_right_chars, indent_first_chars,
-            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs, borders);
+            space_before, space_after, space_before_auto, space_after_auto, line_spacing, contextual_spacing, mirror_indents, adjust_right_indent, tabs);
         overlay_themed!(self, patch; shading shading_theme);
+        if patch.borders.is_some() {
+            (self.borders, self.borders_theme) = (patch.borders, patch.borders_theme.clone());
+        }
     }
 
     fn overlay_pagination(&mut self, patch: &ParaProps) {
@@ -549,6 +598,11 @@ impl ParaProps {
     }
     pub fn is_empty(&self) -> bool {
         *self == ParaProps::default()
+    }
+    /// Sets the borders; each side's theme colour stays while its colour does.
+    pub fn set_borders(&mut self, borders: Option<Borders>) {
+        self.borders_theme = BordersTheme::kept(self.borders_theme.take(), self.borders.as_ref(), borders.as_ref());
+        self.borders = borders;
     }
     /// After setting indents in points: keep the indents in characters (left, right, first line)
     /// an inherited style may set from winning over them, as Word does (`w:firstLineChars="0"`).

@@ -89,6 +89,12 @@ fn every_char_prop_round_trips() {
         highlight: Some(Highlight::Turquoise),
         shading: Some(Rgb(0xEE, 0xEE, 0x00)),
         border: Some(Border { style: BorderStyle::Double, width: 1.5, color: Some(Rgb(0xC0, 0, 0)), space: 2.0 }),
+        border_theme: Some(wordcraft_doc::props::ThemeColor {
+            name: wordcraft_doc::props::ThemeColorName::Accent3,
+            slot: 6,
+            change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
+            fixed: Some(Rgb(0xC0, 0, 0)),
+        }),
         vert_align: Some(VertAlign::Superscript),
         caps: Some(true),
         small_caps: Some(false),
@@ -184,6 +190,7 @@ fn every_char_prop_round_trips() {
     d.settings.theme_colors[4] = Rgb(0xAA, 0x10, 0x20);
     d.settings.theme_colors[2] = Rgb(1, 2, 3);
     d.settings.theme_colors[5] = Rgb(0xEE, 0xEE, 0x00);
+    d.settings.theme_colors[6] = Rgb(0xC0, 0, 0);
     let r = rt(&d);
     let p = paras(&r)[0];
     assert_eq!(p.text, "plain everything auto");
@@ -285,6 +292,16 @@ fn every_para_prop_round_trips() {
             fixed: Some(Rgb(0xDD, 0xEE, 0xFF)),
         }),
         cnf: None, // only in a table: see its own test
+        borders_theme: wordcraft_doc::props::BordersTheme {
+            bottom: Some(wordcraft_doc::props::ThemeColor {
+                name: wordcraft_doc::props::ThemeColorName::Accent2,
+                slot: 5,
+                change: Some(wordcraft_doc::props::ThemeColorChange::Tint(255)),
+                fixed: Some(Rgb(9, 8, 7)),
+            }),
+            ..Default::default()
+        }
+        .boxed(),
     };
     let variants = [
         ParaProps { line_spacing: Some(LineSpacing::AtLeast(14.0)), indent_first: Some(24.0), align: Some(Align::Center), ..Default::default() },
@@ -302,6 +319,7 @@ fn every_para_prop_round_trips() {
         ps.push(p);
     }
     let mut d = doc_with(ps);
+    d.settings.theme_colors[5] = Rgb(9, 8, 7);
     d.settings.theme_colors[6] = Rgb(0xDD, 0xEE, 0xFF);
     let r = rt(&d);
     let got = paras(&r);
@@ -420,7 +438,15 @@ fn tables_with_merges_round_trip() {
     t.props.look = TableLook { header_row: true, total_row: true, banded_rows: false, first_column: false, last_column: true, banded_columns: true };
     t.props.shading = Some(Rgb(1, 1, 1));
     t.props.caption = Some("Sales".into());
-    t.rows[0].props = RowProps { height: Some(20.0), height_rule: HeightRule::Exact, header: true, cant_split: true, ..Default::default() };
+    t.rows[0].props = RowProps {
+        height: Some(20.0),
+        height_rule: HeightRule::Exact,
+        header: true,
+        cant_split: true,
+        align: Some(Align::Center),
+        cell_spacing: Some(1.0),
+        ..Default::default()
+    };
     t.rows[1].props = RowProps { height: Some(15.0), height_rule: HeightRule::AtLeast, ..Default::default() };
     t.merge(0, 0, 0, 1); // horizontal
     t.merge(1, 2, 2, 2); // vertical

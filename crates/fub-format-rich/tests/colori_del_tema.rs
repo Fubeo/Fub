@@ -1,4 +1,4 @@
-//! I colori presi dal tema nel testo, nella sottolineatura e negli sfondi: un
+//! I colori presi dal tema nel testo, nella sottolineatura, negli sfondi e nei bordi: un
 //! paragrafo o una cella che li ha si cambia come gli altri, e il salvataggio
 //! tiene il legame con il tema. Se ne va solo scegliendo un altro colore.
 
@@ -17,10 +17,16 @@ const SFONDO_TESTO: &str = r#"<w:shd w:val="clear" w:color="auto" w:fill="FFF2CC
 const SFONDO_PARAGRAFO: &str = r#"<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3" w:themeFill="accent1" w:themeFillTint="33"/>"#;
 const SFONDO_CELLA: &str =
     r#"<w:shd w:val="clear" w:color="auto" w:fill="E7E6E6" w:themeFill="background2"/>"#;
+const BORDO_TESTO: &str =
+    r#"<w:bdr w:val="single" w:sz="4" w:space="0" w:color="4472C4" w:themeColor="accent1"/>"#;
+const BORDO_PARAGRAFO: &str = r#"<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="4472C4" w:themeColor="accent1"/></w:pBdr>"#;
+const BORDO_TABELLA: &str = r#"w:val="single" w:sz="4" w:space="0" w:color="8EAADB" w:themeColor="accent1" w:themeTint="99""#;
+const BORDO_CELLA: &str =
+    r#"<w:bottom w:val="single" w:sz="12" w:space="0" w:color="ED7D31" w:themeColor="accent2"/>"#;
 
 fn docx() -> Vec<u8> {
     let body = format!(
-        r#"<w:p><w:pPr>{SFONDO_PARAGRAFO}</w:pPr><w:r><w:rPr>{TESTO}{SOTTO}{SFONDO_TESTO}</w:rPr><w:t>Testo a tema</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/>{SFONDO_CELLA}</w:tcPr><w:p><w:r><w:t>In cella</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>Fine</w:t></w:r></w:p><w:sectPr/>"#
+        r#"<w:p><w:pPr>{BORDO_PARAGRAFO}{SFONDO_PARAGRAFO}</w:pPr><w:r><w:rPr>{TESTO}{SOTTO}{BORDO_TESTO}{SFONDO_TESTO}</w:rPr><w:t>Testo a tema</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblCellSpacing w:w="15" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top {BORDO_TABELLA}/><w:insideH {BORDO_TABELLA}/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:trPr><w:tblCellSpacing w:w="15" w:type="dxa"/><w:jc w:val="center"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/><w:tcBorders>{BORDO_CELLA}</w:tcBorders>{SFONDO_CELLA}</w:tcPr><w:p><w:r><w:t>In cella</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>Fine</w:t></w:r></w:p><w:sectPr/>"#
     );
     let theme = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst/><a:lnStyleLst/><a:effectStyleLst/><a:bgFillStyleLst/></a:fmtScheme></a:themeElements></a:theme>"#;
     let entries = [
@@ -89,7 +95,16 @@ fn niente_resta_chiuso() {
 fn scrivere_nel_testo_ne_tiene_i_colori_del_tema() {
     let xml = after("Testo a tema", |r| r["x"] = "Testo cambiato".into());
     assert!(xml.contains("Testo cambiato"), "{xml}");
-    for part in [TESTO, SOTTO, SFONDO_TESTO, SFONDO_PARAGRAFO, SFONDO_CELLA] {
+    for part in [
+        TESTO,
+        SOTTO,
+        SFONDO_TESTO,
+        SFONDO_PARAGRAFO,
+        SFONDO_CELLA,
+        BORDO_TESTO,
+        BORDO_PARAGRAFO,
+        BORDO_CELLA,
+    ] {
         assert_eq!(xml.matches(part).count(), 1, "manca {part} in {xml}");
     }
 }
@@ -105,6 +120,21 @@ fn scrivere_nella_cella_ne_tiene_lo_sfondo_del_tema() {
 fn un_altro_colore_non_segue_piu_il_tema() {
     let xml = after("Testo a tema", |r| r["f"]["color"] = "#FF0000".into());
     assert!(xml.contains(r#"<w:color w:val="FF0000"/>"#), "{xml}");
-    assert!(!xml.contains(r#"w:themeColor="accent1""#), "{xml}");
+    assert!(!xml.contains("w:themeShade"), "{xml}");
     assert_eq!(xml.matches(SFONDO_PARAGRAFO).count(), 1, "{xml}");
+}
+
+/// Word scrive l'allineamento e lo spazio fra le celle sulla tabella e su ogni
+/// sua riga: scrivendo in una cella restano, con i bordi del tema.
+#[test]
+fn scrivere_nella_cella_tiene_bordi_allineamento_e_spazi() {
+    let xml = after("In cella", |r| r["x"] = "Cambiata".into());
+    assert_eq!(xml.matches(BORDO_TABELLA).count(), 2, "{xml}");
+    assert_eq!(xml.matches(BORDO_CELLA).count(), 1, "{xml}");
+    for part in [
+        r#"<w:tblCellSpacing w:w="15" w:type="dxa"/>"#,
+        r#"<w:jc w:val="center"/>"#,
+    ] {
+        assert_eq!(xml.matches(part).count(), 2, "manca {part} in {xml}");
+    }
 }
