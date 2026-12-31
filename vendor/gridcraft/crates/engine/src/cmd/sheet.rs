@@ -215,9 +215,9 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
             sp.cell = c;
         }
     }
-    if let Some(pa) = sh.print.print_area {
-        sh.print.print_area = map_range(pa);
-    }
+    let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(&map_range).collect();
+    sh.print.set_print_areas(areas);
+    map_titles(sh, &map_range);
     // PivotTables follow their report cells. A deleted anchor line collapses onto the line that
     // takes its place; a report deleted entirely has no last area until the next refresh.
     for pt in sh.pivots.iter_mut() {
@@ -1021,6 +1021,14 @@ fn step_sheet(s: &mut Session, dir: isize) -> Result<Json> {
     ok()
 }
 
+/// The rows and columns repeated on every page follow their cells, as the print areas do.
+fn map_titles(sh: &mut Sheet, map: &dyn Fn(RangeRef) -> Option<RangeRef>) {
+    let rows = sh.print.title_rows.and_then(|(a, b)| map(RangeRef::rows(a.min(b), a.max(b))));
+    let cols = sh.print.title_cols.and_then(|(a, b)| map(RangeRef::cols(a.min(b), a.max(b))));
+    sh.print.title_rows = rows.map(|r| (r.start.row, r.end.row));
+    sh.print.title_cols = cols.map(|r| (r.start.col, r.end.col));
+}
+
 /// Where a range of the edited sheet goes after a structural edit (`None` = deleted).
 pub(crate) fn map_range(r: RangeRef, e: &Edit) -> Option<RangeRef> {
     let expr = gridcraft_formula::Expr::Ref(gridcraft_formula::Reference {
@@ -1090,9 +1098,9 @@ pub(super) fn shift_cell_features(sh: &mut Sheet, e: &Edit) {
             sp.cell = c;
         }
     }
-    if let Some(pa) = sh.print.print_area {
-        sh.print.print_area = map_range(pa, e);
-    }
+    let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(|pa| map_range(pa, e)).collect();
+    sh.print.set_print_areas(areas);
+    map_titles(sh, &|r| map_range(r, e));
 }
 
 /// Columns inserted inside a table become new table columns (with names no other column has);

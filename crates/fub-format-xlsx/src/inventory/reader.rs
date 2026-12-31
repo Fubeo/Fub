@@ -302,7 +302,8 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
                     // Il rettangolo dell'ultimo filtro: Excel lo riscrive da sé
                     // dal filtro del foglio, contato lì, e lo lascia indietro
                     // quando il filtro si toglie.
-                    if name.attr("name") == Some("_xlnm._FilterDatabase") {
+                    let last_filter = name.attr("name") == Some("_xlnm._FilterDatabase");
+                    if last_filter || spent_print_name(name) {
                         continue;
                     }
                     let mut name = name.clone();
@@ -390,6 +391,19 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
         out.add(Owner::Workbook, &format!("rel:{}", rel.kind), None, value);
     }
     Ok(out)
+}
+
+/// Un'area di stampa o dei titoli da ripetere di cui è rimasto solo `#REF!`,
+/// perché le celle sono state eliminate: Excel la ignora, e non c'è niente da
+/// perdere.
+fn spent_print_name(name: &Node) -> bool {
+    matches!(
+        name.attr("name"),
+        Some("_xlnm.Print_Area" | "_xlnm.Print_Titles")
+    ) && name
+        .text
+        .split(',')
+        .all(|part| part.trim().ends_with("#REF!"))
 }
 
 /// Il blocco di compatibilità che porta soltanto `x15ac:absPath`, la cartella

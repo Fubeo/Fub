@@ -3847,6 +3847,29 @@ fn print_titles_keeps_the_axis_it_is_not_given() {
     assert_eq!(titles(&s), (Some((1, 1)), None));
 }
 
+/// The repeated rows and columns are cells of the sheet: they move with them.
+#[test]
+fn print_titles_follow_their_rows_and_columns() {
+    let mut s = s();
+    s.execute("pageLayout.printTitles", json!({"rows": "1:2", "cols": "A:A"})).unwrap();
+    let titles = |s: &Session| {
+        let sh = s.doc().unwrap().wb.active().unwrap();
+        (sh.print.title_rows, sh.print.title_cols)
+    };
+    s.execute("home.insertRows", json!({"rows": "1:1"})).unwrap();
+    s.execute("home.insertColumns", json!({"cols": "A:B"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 2)), Some((2, 2))));
+    s.execute("home.deleteRows", json!({"rows": "2:2"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
+    // Cells moved inside the sheet do not move whole rows.
+    s.execute("home.insertCells", json!({"range": "A1:A1", "shift": "down"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
+    s.execute("home.deleteColumns", json!({"cols": "C:C"})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), None));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
+}
+
 /// Sorting and removing duplicates rewrite the rows of a range. The cells, pictures, row heights
 /// and anchors travel with them, but the notes and hyperlinks hung off their old cells: a note
 /// describing one record ended up annotating whatever landed on that row, and on a removed row it

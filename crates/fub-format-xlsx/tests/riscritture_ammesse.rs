@@ -171,3 +171,72 @@ fn un_filtro_segue_la_sua_colonna() {
     let livelli = r#"<sheetFormatPr defaultRowHeight="15" outlineLevelRow="2"/>"#;
     dopo(&format!("{livelli}{DATI}"), "home.bold", "{}", "A1");
 }
+
+/// `workbook.xml` salvato dopo il comando.
+fn cartella_dopo(coda: &str, id: &str, params: &str) -> String {
+    let bytes = Package {
+        sheets: vec![sheet("Foglio1", DATI)],
+        workbook_tail: coda,
+        ..Package::default()
+    }
+    .bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let outcome = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command(id, params, "A1"),
+    )
+    .unwrap_or_else(|errore| panic!("{id} su {coda}: {errore:?}"));
+    let saved = provider
+        .bytes_to_write(&session.instance, outcome.commit.revision)
+        .unwrap();
+    part(&saved, "xl/workbook.xml")
+}
+
+#[test]
+fn i_nomi_e_il_calcolo_restano_come_li_ha_scritti_il_file() {
+    let nomi = [
+        r#"<definedName name="T">SUM( Foglio1!$A$1 , 2 )</definedName>"#,
+        r#"<definedName name="T">Foglio1!#REF!</definedName>"#,
+        r##"<definedName name="Macro" hidden="1" function="1" vbProcedure="1">#N/A</definedName>"##,
+        r#"<definedName name="_xlnm.Print_Area" localSheetId="0" hidden="1">Foglio1!$A$1:$B$2</definedName>"#,
+        r#"<definedName name="_xlnm.Print_Area" localSheetId="0">Foglio1!A1:B2</definedName>"#,
+        r#"<definedName name="_xlnm.Print_Titles" localSheetId="0">Foglio1!$1:$2,Foglio1!$A:$A</definedName>"#,
+        r#"<definedName name="_xlnm.Print_Titles" localSheetId="0">Foglio1!$A$1:$XFD$2</definedName>"#,
+    ];
+    for nome in nomi {
+        let coda = format!("<definedNames>{nome}</definedNames>");
+        let scritto = cartella_dopo(&coda, "home.bold", "{}");
+        assert!(scritto.contains(nome), "{nome} in {scritto}");
+    }
+    let calcolo = cartella_dopo(
+        r#"<calcPr calcId="191029" refMode="R1C1" calcOnSave="0" concurrentCalc="0" forceFullCalc="1"/>"#,
+        "home.bold",
+        "{}",
+    );
+    for tenuto in [
+        r#" refMode="R1C1""#,
+        r#" calcOnSave="0""#,
+        r#" concurrentCalc="0""#,
+        r#" forceFullCalc="1""#,
+    ] {
+        assert!(calcolo.contains(tenuto), "{tenuto} in {calcolo}");
+    }
+    // Il rettangolo rimasto da un filtro tolto non ferma le modifiche.
+    let filtro = r#"<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Foglio1!$A$1:$B$2</definedName></definedNames>"#;
+    cartella_dopo(filtro, "home.bold", "{}");
+}
+
+#[test]
+fn un_nome_spostato_da_una_riga_si_riscrive() {
+    let coda = r#"<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0" hidden="1">Foglio1!A1:B2</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">Foglio1!$A$1:$XFD$2</definedName><definedName name="T">SUM( Foglio1!$A$2 , 2 )</definedName></definedNames>"#;
+    let scritto = cartella_dopo(coda, "home.insertRows", r#"{"rows":"1:1"}"#);
+    for atteso in [
+        r#"localSheetId="0" hidden="1">Foglio1!$A$2:$B$3<"#,
+        "Foglio1!$2:$3<",
+        "SUM(Foglio1!$A$3,2)<",
+    ] {
+        assert!(scritto.contains(atteso), "{atteso} in {scritto}");
+    }
+}

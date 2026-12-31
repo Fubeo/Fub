@@ -5,9 +5,9 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use gridcraft_core::RangeRef;
-use gridcraft_formula::quote_sheet;
 use gridcraft_model::{CalcMode, CalcSettings, PhoneticString, ShowObjects, Style, Visibility, Workbook};
 
+use crate::names::{Held, NameWriter};
 use crate::package::ZipOut;
 use crate::xml::{esc, esc_attr};
 use crate::{IoError, XlsxKind};
@@ -284,8 +284,9 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>) 
 
     // Defined names, then print areas and titles.
     let mut names = String::new();
+    let forms = NameWriter::new(wb);
     let mut seen = std::collections::HashSet::new();
-    for n in &wb.names {
+    for (i, n) in wb.names.iter().enumerate() {
         if n.name.is_empty() || !seen.insert((n.name.to_ascii_lowercase(), n.scope)) {
             continue;
         }
@@ -304,7 +305,9 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>) 
         if !n.comment.is_empty() {
             let _ = write!(names, " comment=\"{}\"", esc_attr(&n.comment));
         }
-        let _ = write!(names, ">{}</definedName>", esc(&crate::fmla::text_to_file(&n.formula)));
+        let held = Held::Name(i);
+        names.push_str(&forms.attrs(held));
+        let _ = write!(names, ">{}</definedName>", esc(&forms.text(held).unwrap_or_default()));
     }
     for (i, f) in out.chart_names.iter().enumerate() {
         let _ = write!(
@@ -314,30 +317,15 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>) 
             esc(&crate::fmla::text_to_file(f))
         );
     }
-    for (i, sheet) in wb.sheets.iter().enumerate() {
-        let q = quote_sheet(&sheet.name);
-        if let Some(pa) = &sheet.print.print_area {
+    for i in 0..wb.sheets.len() {
+        for (name, held) in [("Print_Area", Held::Area(i)), ("Print_Titles", Held::Titles(i))] {
+            let Some(text) = forms.text(held) else { continue };
             let _ = write!(
                 names,
-                "<definedName name=\"_xlnm.Print_Area\" localSheetId=\"{}\">{}!{}</definedName>",
+                "<definedName name=\"_xlnm.{name}\" localSheetId=\"{}\"{}>{}</definedName>",
                 kept.file_index(i),
-                esc(&q),
-                abs_range(pa)
-            );
-        }
-        let mut titles = vec![];
-        if let Some((c0, c1)) = sheet.print.title_cols {
-            titles.push(format!("{q}!{}", abs_range(&RangeRef::cols(c0.min(c1), c0.max(c1)))));
-        }
-        if let Some((r0, r1)) = sheet.print.title_rows {
-            titles.push(format!("{q}!{}", abs_range(&RangeRef::rows(r0.min(r1), r0.max(r1)))));
-        }
-        if !titles.is_empty() {
-            let _ = write!(
-                names,
-                "<definedName name=\"_xlnm.Print_Titles\" localSheetId=\"{}\">{}</definedName>",
-                kept.file_index(i),
-                esc(&titles.join(","))
+                forms.attrs(held),
+                esc(&text)
             );
         }
     }
@@ -392,6 +380,7 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>) 
     if out.needs_calc {
         w.push_str(" fullCalcOnLoad=\"1\"");
     }
+    crate::passthrough::push_attrs(&mut w, kept_source, "calcPr");
     w.push_str("/>");
     w.push_str(&pivots.workbook_xml(&mut wb_rels));
     for slot in ["webPublishing", "fileRecoveryPr"] {

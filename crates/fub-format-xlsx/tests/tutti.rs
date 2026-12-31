@@ -3,6 +3,7 @@
 //! che per file. I file che toccano lo stato del processo restano
 //! eseguibili a sé (vedi `[[test]]` nel Cargo.toml).
 
+mod aree_di_stampa;
 mod celle_ferme;
 mod commands;
 mod commenti_letti;

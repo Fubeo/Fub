@@ -1,0 +1,1591 @@
+diff --git a/crates/calc/src/tests.rs b/crates/calc/src/tests.rs
+--- a/crates/calc/src/tests.rs
++++ b/crates/calc/src/tests.rs
+@@ -1026,7 +1026,7 @@ fn subtotal_skips_filtered_rows() {
+         formats: Default::default(),
+         description: Default::default(),
+     });
+-    sh.autofilter = Some(AutoFilter { range: gridcraft_core::RangeRef::parse("C1:C7").unwrap(), criteria: crit() });
++    sh.autofilter = Some(AutoFilter { range: gridcraft_core::RangeRef::parse("C1:C7").unwrap(), criteria: crit(), hidden_buttons: vec![] });
+     // Rows 3 and 5 are filtered out; row 9 (outside both filters) is hidden by hand.
+     for row in [2, 4, 8] {
+         sh.rows.insert(row, LineInfo { hidden: true, ..Default::default() });
+diff --git a/crates/engine/src/cf.rs b/crates/engine/src/cf.rs
+--- a/crates/engine/src/cf.rs
++++ b/crates/engine/src/cf.rs
+@@ -302,7 +302,7 @@ impl CfCache {
+                     }
+                     None
+                 }
+-                CfRule::IconSet { set, thresholds, reverse, show_value } => {
++                CfRule::IconSet { set, thresholds, above, reverse, show_value } => {
+                     if let Some(n) = v.as_f64() {
+                         let k = icon_count(set);
+                         // One threshold per icon, the first being the lower bound (as in the file);
+@@ -317,7 +317,8 @@ impl CfCache {
+                             }
+                         };
+                         let cuts: Vec<f64> = lower.iter().map(|t| threshold(wb, sheet, c, st, t)).collect();
+-                        let mut idx = cuts.iter().filter(|cut| n >= **cut).count();
++                        let past = |(i, cut): &(usize, &f64)| if above.contains(&(i + 1)) { n > **cut } else { n >= **cut };
++                        let mut idx = cuts.iter().enumerate().filter(past).count();
+                         if *reverse {
+                             idx = k - 1 - idx.min(k - 1);
+                         }
+diff --git a/crates/engine/src/cmd/data.rs b/crates/engine/src/cmd/data.rs
+--- a/crates/engine/src/cmd/data.rs
++++ b/crates/engine/src/cmd/data.rs
+@@ -548,7 +548,7 @@ fn install_filter(s: &mut Session, p: &Json) -> Result<Json> {
+         }
+     }
+     edit(s, |cx| {
+-        cx.sheet_mut(sheet)?.autofilter = Some(AutoFilter { range: r, criteria: vec![] });
++        cx.sheet_mut(sheet)?.autofilter = Some(AutoFilter { range: r, criteria: vec![], hidden_buttons: vec![] });
+         Ok(json!({"filter": true, "range": r.a1()}))
+     })
+ }
+@@ -652,6 +652,34 @@ fn filter_blank(v: &Value) -> bool {
+     v.is_empty() || matches!(v, Value::Text(t) if t.is_empty())
+ }
+ 
++/// Whether a filter's list of shown values has this one.
++fn value_listed(values: &[String], blanks: bool, v: &Value, text: &str) -> bool {
++    if filter_blank(v) { blanks } else { values.iter().any(|x| x.eq_ignore_ascii_case(text) || x.eq_ignore_ascii_case(&v.display())) }
++}
++
++/// Whether a date falls in one of `periods` (see [`FilterCriterion::Dates`]).
++fn in_periods(sys: gridcraft_core::DateSystem, v: &Value, periods: &[Vec<u32>]) -> bool {
++    let Value::Number(n) = v else { return false };
++    let Some(d) = gridcraft_core::date::datetime_from_serial(sys, *n) else { return false };
++    let parts = [d.year.unsigned_abs(), d.month, d.day, d.hour, d.minute, d.second];
++    periods.iter().any(|p| parts.starts_with(p))
++}
++
++fn month_of(sys: gridcraft_core::DateSystem, v: &Value) -> Option<u32> {
++    let Value::Number(n) = v else { return None };
++    gridcraft_core::date::datetime_from_serial(sys, *n).map(|d| d.month)
++}
++
++/// The months of a dynamic filter that names them: `M1`…`M12`, `Q1`…`Q4`.
++fn months_of(kind: &str) -> Option<std::ops::RangeInclusive<u32>> {
++    let (unit, n) = kind.split_at_checked(1)?;
++    match (unit, n.parse::<u32>().ok()?) {
++        ("M", m @ 1..=12) => Some(m..=m),
++        ("Q", q @ 1..=4) => Some(q * 3 - 2..=q * 3),
++        _ => None,
++    }
++}
++
+ /// Hides rows of the autofilter range that fail any criterion.
+ pub(crate) fn apply_filter(wb: &mut Workbook, sheet: usize) {
+     let Some(sh) = wb.sheet(sheet) else { return };
+@@ -684,12 +712,18 @@ pub(crate) fn apply_filter(wb: &mut Workbook, sheet: usize) {
+             let v = sh.value(c);
+             let text = crate::display::cell_text(wb, sh, c);
+             let ok = match crit {
+-                FilterCriterion::Values { values, blanks } => {
+-                    if filter_blank(&v) {
+-                        *blanks
+-                    } else {
+-                        values.iter().any(|x| x.eq_ignore_ascii_case(&text) || x.eq_ignore_ascii_case(&v.display()))
+-                    }
++                FilterCriterion::Values { values, blanks } => value_listed(values, *blanks, &v, &text),
++                FilterCriterion::Dates { values, blanks, periods } => {
++                    value_listed(values, *blanks, &v, &text) || in_periods(wb.date_system, &v, periods)
++                }
++                // A month or quarter of any year, else the bounds the file states; without them the
++                // row keeps its current visibility.
++                FilterCriterion::Period { kind, min: None, max: None } => match months_of(kind) {
++                    Some(months) => month_of(wb.date_system, &v).is_some_and(|m| months.contains(&m)),
++                    None => !sh.is_row_hidden(row),
++                },
++                FilterCriterion::Period { min, max, .. } => {
++                    matches!(v, Value::Number(n) if min.is_none_or(|m| n >= m) && max.is_none_or(|m| n < m))
+                 }
+                 FilterCriterion::Custom { a, b, and } => {
+                     let x = custom_ok(&v, &text, &a.0, &a.1);
+@@ -782,6 +816,9 @@ pub fn filter_values(wb: &Workbook, sheet: usize, col: u32) -> Vec<(String, bool
+                     values.iter().any(|x| x.eq_ignore_ascii_case(&t))
+                 }
+             }
++            Some(FilterCriterion::Dates { values, blanks, periods }) => {
++                value_listed(values, *blanks, &v, &t) || in_periods(wb.date_system, &v, periods)
++            }
+             _ => true,
+         };
+         let key = if blank { sort_key(&Value::Empty) } else { sort_key(&v) };
+@@ -1108,6 +1145,7 @@ fn validation(s: &mut Session, p: &Json) -> Result<Json> {
+         error_message: str_param(p, "errorMessage").unwrap_or("").into(),
+         error_style,
+         show_error: true,
++        ime: None,
+     };
+     edit(s, |cx| {
+         let sh = cx.sheet_mut(sheet)?;
+diff --git a/crates/engine/src/cmd/filter_columns.rs b/crates/engine/src/cmd/filter_columns.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/engine/src/cmd/filter_columns.rs
+@@ -0,0 +1,90 @@
++//! What a sheet or table filter does when the columns under it move: each criterion stays with
++//! its own column, and goes with it when that column is deleted.
++
++use gridcraft_core::{CellRef, RangeRef};
++use gridcraft_formula::adjust::{Axis, Edit};
++use gridcraft_model::{AutoFilter, Sheet, Workbook};
++
++/// The offsets of `entries` (a filter over `old`, now over `new`) once `map_col` has moved the
++/// columns. An entry whose column is gone, or is outside the filter, goes away.
++pub(super) fn follow<T>(entries: &mut Vec<(u32, T)>, old: RangeRef, new: RangeRef, map_col: &dyn Fn(u32) -> Option<u32>) {
++    let was = std::mem::take(entries);
++    entries.extend(was.into_iter().filter_map(|(off, x)| {
++        let col = map_col(old.start.col.checked_add(off)?)?;
++        (new.start.col..=new.end.col).contains(&col).then(|| (col - new.start.col, x))
++    }));
++}
++
++/// Whether `e` moves whole columns of a filter over `r`: inserting or deleting cells over part of
++/// its height leaves its columns where they are.
++pub(super) fn moves_columns(e: &Edit, r: RangeRef) -> bool {
++    match e {
++        Edit::InsertCells { axis: Axis::Cols, range } | Edit::DeleteCells { axis: Axis::Cols, range } => {
++            range.start.row <= r.start.row && range.end.row >= r.end.row
++        }
++        Edit::Move { from, .. } => from.start.row <= r.start.row && from.end.row >= r.end.row,
++        _ => false,
++    }
++}
++
++/// The criteria of a sheet and the rows they hide, taken before an edit that can delete columns.
++pub(super) struct Filtered {
++    criteria: usize,
++    rows: Vec<u32>,
++}
++
++impl Filtered {
++    pub(super) fn of(sh: &Sheet) -> Filtered {
++        Filtered { criteria: criteria(sh), rows: sh.rows.keys().copied().filter(|r| sh.is_row_filtered(*r)).collect() }
++    }
++
++    /// Shows again the rows hidden by a criterion that went away with its column.
++    pub(super) fn settle(self, wb: &mut Workbook, sheet: usize) {
++        let Some(sh) = wb.sheet_mut(sheet) else { return };
++        if criteria(sh) >= self.criteria {
++            return;
++        }
++        for r in self.rows {
++            if !sh.is_row_filtered(r)
++                && let Some(info) = sh.rows.get_mut(&r)
++            {
++                info.hidden = false;
++            }
++        }
++        if sh.autofilter.as_ref().is_some_and(|af| !af.criteria.is_empty()) {
++            super::data::apply_filter(wb, sheet);
++        }
++    }
++}
++
++/// The sheet filter `af` once its columns `from..from + count` stand before `before`, when they
++/// only change order among themselves: the filter keeps its range, its first and last columns
++/// included.
++pub(super) fn reordered(af: &AutoFilter, from: u32, count: u32, before: u32) -> Option<AutoFilter> {
++    let (start, end) = (af.range.start.col, af.range.end.col + 1);
++    if from < start || from + count > end || !(start..=end).contains(&before) {
++        return None;
++    }
++    let place = |col: u32| {
++        Some(if (from..from + count).contains(&col) {
++            if before > from { before - count + (col - from) } else { before + (col - from) }
++        } else {
++            let closed = if col > from { col - count } else { col };
++            let opening = if before > from { before - count } else { before };
++            if closed >= opening { closed + count } else { closed }
++        })
++    };
++    let mut af = af.clone();
++    follow(&mut af.criteria, af.range, af.range, &place);
++    follow(&mut af.hidden_buttons, af.range, af.range, &place);
++    Some(af)
++}
++
++fn criteria(sh: &Sheet) -> usize {
++    sh.autofilter.as_ref().map_or(0, |af| af.criteria.len()) + sh.tables.iter().map(|t| t.filter.len()).sum::<usize>()
++}
++
++/// Where `e` takes the column `col`, seen from the header row of the filter.
++pub(super) fn header_column(header: u32, map_cell: &dyn Fn(CellRef) -> Option<CellRef>) -> impl Fn(u32) -> Option<u32> {
++    move |col| map_cell(CellRef::new(header, col)).map(|c| c.col)
++}
+diff --git a/crates/engine/src/cmd/insert.rs b/crates/engine/src/cmd/insert.rs
+--- a/crates/engine/src/cmd/insert.rs
++++ b/crates/engine/src/cmd/insert.rs
+@@ -1635,6 +1635,7 @@ fn add_cf(s: &mut Session, p: &Json) -> Result<Json> {
+         "iconSet" => CfRule::IconSet {
+             set: g("set").unwrap_or_else(|| "3TrafficLights1".into()),
+             thresholds: vec![],
++            above: vec![],
+             reverse: rule.get("reverse").and_then(Json::as_bool).unwrap_or(false),
+             show_value: true,
+         },
+diff --git a/crates/engine/src/cmd/mod.rs b/crates/engine/src/cmd/mod.rs
+--- a/crates/engine/src/cmd/mod.rs
++++ b/crates/engine/src/cmd/mod.rs
+@@ -7,6 +7,7 @@ pub mod draw;
+ pub mod edit;
+ pub mod extra;
+ pub mod file;
++pub(crate) mod filter_columns;
+ pub mod forecast;
+ pub mod format;
+ pub mod formulas;
+diff --git a/crates/engine/src/cmd/sheet.rs b/crates/engine/src/cmd/sheet.rs
+--- a/crates/engine/src/cmd/sheet.rs
++++ b/crates/engine/src/cmd/sheet.rs
+@@ -7,6 +7,7 @@ use gridcraft_formula::adjust::{Axis, Edit};
+ use gridcraft_model::{Anchor, AnchorMode, Sheet, Visibility};
+ use serde_json::{Value as Json, json};
+ 
++use super::filter_columns::{Filtered, follow, header_column, moves_columns, reordered};
+ use super::*;
+ 
+ pub fn specs() -> Vec<CommandSpec> {
+@@ -165,11 +166,13 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
+         dv.ranges = dv.ranges.iter().filter_map(|r| map_range(*r)).collect();
+     }
+     sh.validations.retain(|dv| !dv.ranges.is_empty());
++    let map_col = |c: u32| if axis == Axis::Cols { map_line(c) } else { Some(c) };
+     for t in sh.tables.iter_mut() {
+         if let Some(r) = map_range(t.range) {
+             if axis == Axis::Cols {
+                 shift_table_columns(t, at, count, insert);
+             }
++            follow(&mut t.filter, t.range, r, &map_col);
+             t.range = r;
+         } else {
+             t.range = RangeRef::default();
+@@ -178,7 +181,11 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
+     sh.tables.retain(|t| t.range != RangeRef::default() && !t.columns.is_empty());
+     if let Some(af) = sh.autofilter.as_mut() {
+         match map_range(af.range) {
+-            Some(r) => af.range = r,
++            Some(r) => {
++                follow(&mut af.criteria, af.range, r, &map_col);
++                follow(&mut af.hidden_buttons, af.range, r, &map_col);
++                af.range = r;
++            }
+             None => sh.autofilter = None,
+         }
+     }
+@@ -210,6 +217,7 @@ fn shift_sheet_features(sh: &mut Sheet, axis: Axis, at: u32, count: u32, insert:
+     }
+     let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(&map_range).collect();
+     sh.print.set_print_areas(areas);
++    map_titles(sh, &map_range);
+     // PivotTables follow their report cells. A deleted anchor line collapses onto the line that
+     // takes its place; a report deleted entirely has no last area until the next refresh.
+     for pt in sh.pivots.iter_mut() {
+@@ -356,6 +364,7 @@ fn delete_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
+     let out = edit(s, |cx| {
+         let name = cx.wb.sheet(sheet).map(|s| s.name.clone()).unwrap_or_default();
+         cx.protection_checked = true;
++        let filtered = Filtered::of(cx.sheet_mut(sheet)?);
+         // Last area first, so the earlier ones keep their positions.
+         for (at, count) in areas {
+             {
+@@ -373,6 +382,9 @@ fn delete_lines(s: &mut Session, p: &Json, axis: Axis) -> Result<Json> {
+             }
+             rewrite(&mut cx.wb, &name, &Edit::Delete { axis, at, count });
+         }
++        if axis == Axis::Cols {
++            filtered.settle(&mut cx.wb, sheet);
++        }
+         cx.structural = true;
+         Ok(Json::Null)
+     })?;
+@@ -416,8 +428,11 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
+         let name = cx.wb.sheet(sheet).map(|sh| sh.name.clone()).unwrap_or_default();
+         cx.protection_checked = true;
+ 
++        let (filtered, in_place);
+         {
+             let sh = cx.sheet_mut(sheet)?;
++            filtered = Filtered::of(sh);
++            in_place = sh.autofilter.as_ref().and_then(|af| reordered(af, from, count, before));
+             sh.shift_cols(before, count as i64);
+             shift_sheet_features(sh, Axis::Cols, before, count, true);
+         }
+@@ -474,8 +489,12 @@ fn move_columns(s: &mut Session, p: &Json) -> Result<Json> {
+             let sh = cx.sheet_mut(sheet)?;
+             sh.shift_cols(delete_at + count, -(count as i64));
+             shift_sheet_features(sh, Axis::Cols, delete_at, count, false);
++            if in_place.is_some() {
++                sh.autofilter = in_place;
++            }
+         }
+         rewrite(&mut cx.wb, &name, &Edit::Delete { axis: Axis::Cols, at: delete_at, count });
++        filtered.settle(&mut cx.wb, sheet);
+         *cx.sel = crate::Selection {
+             active: CellRef::new(active_row, final_start),
+             anchor: CellRef::new(active_row, final_start),
+@@ -544,8 +563,10 @@ fn delete_cells(s: &mut Session, p: &Json) -> Result<Json> {
+     let left = shift == "left";
+     let out = edit(s, |cx| {
+         let name = cx.wb.sheet(sheet).map(|s| s.name.clone()).unwrap_or_default();
++        let filtered;
+         {
+             let sh = cx.sheet_mut(sheet)?;
++            filtered = Filtered::of(sh);
+             sh.take_cells(r);
+             if left {
+                 sh.shift_cols_in_rows(r.start.row, r.end.row, r.end.col + 1, -(r.width() as i64));
+@@ -556,6 +577,7 @@ fn delete_cells(s: &mut Session, p: &Json) -> Result<Json> {
+         }
+         // References into the deleted cells become #REF!; the rest move.
+         rewrite(&mut cx.wb, &name, &e);
++        filtered.settle(&mut cx.wb, sheet);
+         cx.structural = true;
+         Ok(Json::Null)
+     })?;
+@@ -999,6 +1021,14 @@ fn step_sheet(s: &mut Session, dir: isize) -> Result<Json> {
+     ok()
+ }
+ 
++/// The rows and columns repeated on every page follow their cells, as the print areas do.
++fn map_titles(sh: &mut Sheet, map: &dyn Fn(RangeRef) -> Option<RangeRef>) {
++    let rows = sh.print.title_rows.and_then(|(a, b)| map(RangeRef::rows(a.min(b), a.max(b))));
++    let cols = sh.print.title_cols.and_then(|(a, b)| map(RangeRef::cols(a.min(b), a.max(b))));
++    sh.print.title_rows = rows.map(|r| (r.start.row, r.end.row));
++    sh.print.title_cols = cols.map(|r| (r.start.col, r.end.col));
++}
++
+ /// Where a range of the edited sheet goes after a structural edit (`None` = deleted).
+ pub(crate) fn map_range(r: RangeRef, e: &Edit) -> Option<RangeRef> {
+     let expr = gridcraft_formula::Expr::Ref(gridcraft_formula::Reference {
+@@ -1039,12 +1069,23 @@ pub(super) fn shift_cell_features(sh: &mut Sheet, e: &Edit) {
+         {
+             shift_table_columns(t, range.start.col, range.width(), matches!(e, Edit::InsertCells { .. }));
+         }
+-        t.range = map_range(t.range, e).unwrap_or_default();
++        let r = map_range(t.range, e).unwrap_or_default();
++        if moves_columns(e, t.range) {
++            follow(&mut t.filter, t.range, r, &header_column(t.range.start.row, &map_cell));
++        }
++        t.range = r;
+     }
+     sh.tables.retain(|t| t.range != RangeRef::default() && !t.columns.is_empty());
+     if let Some(af) = sh.autofilter.as_mut() {
+         match map_range(af.range, e) {
+-            Some(r) => af.range = r,
++            Some(r) => {
++                if moves_columns(e, af.range) {
++                    let map_col = header_column(af.range.start.row, &map_cell);
++                    follow(&mut af.criteria, af.range, r, &map_col);
++                    follow(&mut af.hidden_buttons, af.range, r, &map_col);
++                }
++                af.range = r;
++            }
+             None => sh.autofilter = None,
+         }
+     }
+@@ -1059,6 +1100,7 @@ pub(super) fn shift_cell_features(sh: &mut Sheet, e: &Edit) {
+     }
+     let areas: Vec<RangeRef> = sh.print.print_areas().filter_map(|pa| map_range(pa, e)).collect();
+     sh.print.set_print_areas(areas);
++    map_titles(sh, &|r| map_range(r, e));
+ }
+ 
+ /// Columns inserted inside a table become new table columns (with names no other column has);
+diff --git a/crates/engine/src/cmd/slicer.rs b/crates/engine/src/cmd/slicer.rs
+--- a/crates/engine/src/cmd/slicer.rs
++++ b/crates/engine/src/cmd/slicer.rs
+@@ -86,7 +86,7 @@ fn reapply_slicer(wb: &mut Workbook, sheet: usize, id: u32) {
+     let Some((table_range, abs_col, selected)) = info else { return };
+     {
+         let Some(sh) = wb.sheet_mut(sheet) else { return };
+-        let af = sh.autofilter.get_or_insert_with(|| AutoFilter { range: table_range, criteria: vec![] });
++        let af = sh.autofilter.get_or_insert_with(|| AutoFilter { range: table_range, criteria: vec![], hidden_buttons: vec![] });
+         let off = abs_col.saturating_sub(af.range.start.col);
+         af.criteria.retain(|(o, _)| *o != off);
+         if let Some(values) = selected {
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -3847,6 +3847,29 @@ fn print_titles_keeps_the_axis_it_is_not_given() {
+     assert_eq!(titles(&s), (Some((1, 1)), None));
+ }
+ 
++/// The repeated rows and columns are cells of the sheet: they move with them.
++#[test]
++fn print_titles_follow_their_rows_and_columns() {
++    let mut s = s();
++    s.execute("pageLayout.printTitles", json!({"rows": "1:2", "cols": "A:A"})).unwrap();
++    let titles = |s: &Session| {
++        let sh = s.doc().unwrap().wb.active().unwrap();
++        (sh.print.title_rows, sh.print.title_cols)
++    };
++    s.execute("home.insertRows", json!({"rows": "1:1"})).unwrap();
++    s.execute("home.insertColumns", json!({"cols": "A:B"})).unwrap();
++    assert_eq!(titles(&s), (Some((1, 2)), Some((2, 2))));
++    s.execute("home.deleteRows", json!({"rows": "2:2"})).unwrap();
++    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
++    // Cells moved inside the sheet do not move whole rows.
++    s.execute("home.insertCells", json!({"range": "A1:A1", "shift": "down"})).unwrap();
++    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
++    s.execute("home.deleteColumns", json!({"cols": "C:C"})).unwrap();
++    assert_eq!(titles(&s), (Some((1, 1)), None));
++    s.execute("edit.undo", json!({})).unwrap();
++    assert_eq!(titles(&s), (Some((1, 1)), Some((2, 2))));
++}
++
+ /// Sorting and removing duplicates rewrite the rows of a range. The cells, pictures, row heights
+ /// and anchors travel with them, but the notes and hyperlinks hung off their old cells: a note
+ /// describing one record ended up annotating whatever landed on that row, and on a removed row it
+@@ -3992,6 +4015,7 @@ fn icon_set_thresholds_from_files_pick_the_icon() {
+         rule: CfRule::IconSet {
+             set: "3Arrows".into(),
+             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Number(10.0), CfValueKind::Number(25.0)],
++            above: vec![],
+             reverse: false,
+             show_value: true,
+         },
+@@ -3999,6 +4023,11 @@ fn icon_set_thresholds_from_files_pick_the_icon() {
+         stop_if_true: false,
+     }];
+     assert_eq!([icon(&s, "A1"), icon(&s, "A2"), icon(&s, "A3"), icon(&s, "A4")], [Some(0), Some(1), Some(1), Some(2)]);
++    // An icon that starts above its threshold leaves out the value equal to it.
++    let sh = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
++    let CfRule::IconSet { above, .. } = &mut sh.cond_formats[0].rule else { unreachable!() };
++    *above = vec![1];
++    assert_eq!([icon(&s, "A1"), icon(&s, "A2"), icon(&s, "A3"), icon(&s, "A4")], [Some(0), Some(0), Some(1), Some(2)]);
+ }
+ 
+ /// `home.conditionalFormat` styles take colours the way the other formatting commands do, refuse
+@@ -4778,3 +4807,98 @@ fn a_legacy_formula_intersects_after_an_edit() {
+     assert_eq!(v(&saved, "E2"), Value::Number(15.0));
+     assert_eq!(v(&saved, "E3"), Value::Empty, "no spill");
+ }
++
++/// A filter stays on its own column when columns are inserted, deleted or moved, and one whose
++/// column is deleted shows its rows again.
++#[test]
++fn a_filter_follows_its_column() {
++    let start = || {
++        let mut s = s();
++        s.execute("range.setValues", json!({"range": "A1", "values": [["a", "b", "c"], [1, "x", 5], [2, "y", 6], [3, "x", 7]]})).unwrap();
++        s.execute("data.filter", json!({"range": "A1:C4"})).unwrap();
++        s.execute("data.filterBy", json!({"column": "B", "values": ["x"]})).unwrap();
++        s
++    };
++    let look = |s: &Session| {
++        let sh = s.doc().unwrap().wb.active().unwrap().clone();
++        let af = sh.autofilter.as_ref().unwrap();
++        let offsets: Vec<u32> = af.criteria.iter().map(|(o, _)| *o).collect();
++        (af.range.a1(), offsets, (0..5).filter(|r| sh.is_row_hidden(*r)).collect::<Vec<_>>())
++    };
++    assert_eq!(look(&start()), ("A1:C4".into(), vec![1], vec![2]));
++    for (cmd, params, range, offsets, hidden) in [
++        ("home.insertColumns", json!({"cols": "B:B"}), "A1:D4", vec![2], vec![2]),
++        ("home.insertColumns", json!({"cols": "C:C"}), "A1:D4", vec![1], vec![2]),
++        ("home.insertColumns", json!({"cols": "A:A"}), "B1:D4", vec![1], vec![2]),
++        ("home.deleteColumns", json!({"cols": "A:A"}), "A1:B4", vec![0], vec![2]),
++        ("home.deleteColumns", json!({"cols": "B:B"}), "A1:B4", vec![], vec![]),
++        ("home.insertCells", json!({"range": "B1:B4", "shift": "right"}), "A1:D4", vec![2], vec![2]),
++        ("home.insertCells", json!({"range": "B2", "shift": "right"}), "A1:C4", vec![1], vec![2]),
++        ("home.deleteCells", json!({"range": "B1:B4", "shift": "left"}), "A1:B4", vec![], vec![]),
++        ("sheet.moveColumns", json!({"cols": "B:B", "before": 0}), "A1:C4", vec![0], vec![2]),
++        ("sheet.moveColumns", json!({"cols": "B:B", "before": 3}), "A1:C4", vec![2], vec![2]),
++        ("sheet.moveColumns", json!({"cols": "A:A", "before": 2}), "A1:C4", vec![0], vec![2]),
++        ("sheet.moveColumns", json!({"cols": "C:C", "before": 0}), "A1:C4", vec![2], vec![2]),
++        ("sheet.moveColumns", json!({"cols": "A:B", "before": 3}), "A1:C4", vec![2], vec![2]),
++        ("sheet.moveColumns", json!({"cols": "B:B", "before": 6}), "A1:B4", vec![], vec![]),
++        ("home.insertRows", json!({"rows": "1:1"}), "A2:C5", vec![1], vec![3]),
++    ] {
++        let mut s = start();
++        s.execute(cmd, params.clone()).unwrap();
++        assert_eq!(look(&s), (range.to_string(), offsets, hidden), "{cmd} {params}");
++        s.execute("edit.undo", json!({})).unwrap();
++        assert_eq!(look(&s), ("A1:C4".into(), vec![1], vec![2]), "undo {cmd} {params}");
++    }
++}
++
++/// So does the filter of a table.
++#[test]
++fn a_table_filter_follows_its_column() {
++    use gridcraft_model::FilterCriterion;
++    let start = || {
++        let mut s = s();
++        s.execute("range.setValues", json!({"range": "A1", "values": [["a", "b", "c", "d"], [1, "x", 5, 1], [2, "y", 6, 2]]})).unwrap();
++        s.execute("insert.table", json!({"range": "A1:D3", "hasHeaders": true})).unwrap();
++        let sh = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
++        sh.tables[0].filter = vec![(1, FilterCriterion::Values { values: vec!["x".into()], blanks: false })];
++        sh.rows.entry(2).or_default().hidden = true;
++        s
++    };
++    for (cmd, params, offsets, hidden) in [
++        ("home.insertColumns", json!({"cols": "B:B"}), vec![2], true),
++        ("home.deleteColumns", json!({"cols": "A:A"}), vec![0], true),
++        ("home.deleteColumns", json!({"cols": "B:B"}), vec![], false),
++        ("sheet.moveColumns", json!({"cols": "B:B", "before": 3}), vec![2], true),
++    ] {
++        let mut s = start();
++        s.execute(cmd, params.clone()).unwrap();
++        let sh = s.doc().unwrap().wb.active().unwrap();
++        let found: Vec<u32> = sh.tables[0].filter.iter().map(|(o, _)| *o).collect();
++        assert_eq!((found, sh.is_row_hidden(2)), (offsets, hidden), "{cmd} {params}");
++    }
++}
++
++/// Months, quarters and stated bounds of a date filter, checked against the cells' own dates.
++#[test]
++fn a_date_filter_hides_the_rows_outside_its_dates() {
++    use gridcraft_model::{AutoFilter, FilterCriterion};
++    let mut s = s();
++    // 2026-01-15, 2026-02-10, 2025-02-20, 2026-05-01.
++    s.execute("range.setValues", json!({"range": "A1", "values": [["giorno"], [46037], [46063], [45708], [46143]]})).unwrap();
++    let mut hidden = |c: FilterCriterion| {
++        let sh = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
++        let range = gridcraft_core::RangeRef::parse("A1:A5").unwrap();
++        sh.autofilter = Some(AutoFilter { range, criteria: vec![(0, c)], hidden_buttons: vec![] });
++        s.execute("data.reapply", json!({})).unwrap();
++        let sh = s.doc().unwrap().wb.active().unwrap();
++        (1..5).filter(|r| sh.is_row_hidden(*r)).collect::<Vec<u32>>()
++    };
++    let dates = |periods: Vec<Vec<u32>>| FilterCriterion::Dates { values: vec![], blanks: false, periods };
++    let period = |kind: &str, min, max| FilterCriterion::Period { kind: kind.into(), min, max };
++    assert_eq!(hidden(dates(vec![vec![2026]])), [3]);
++    assert_eq!(hidden(dates(vec![vec![2026, 2], vec![2025]])), [1, 4]);
++    assert_eq!(hidden(dates(vec![vec![2026, 5, 1]])), [1, 2, 3]);
++    assert_eq!(hidden(period("M2", None, None)), [1, 4]);
++    assert_eq!(hidden(period("Q2", None, None)), [1, 2, 3]);
++    assert_eq!(hidden(period("thisMonth", Some(46054.0), Some(46082.0))), [1, 3, 4]);
++}
+diff --git a/crates/engine/tests/autofit_filter_buttons.rs b/crates/engine/tests/autofit_filter_buttons.rs
+--- a/crates/engine/tests/autofit_filter_buttons.rs
++++ b/crates/engine/tests/autofit_filter_buttons.rs
+@@ -64,7 +64,7 @@ fn autofit_supports_ordinary_autofilters_without_double_counting_table_buttons()
+     let mut s = table();
+     let table_width = fit(&mut s);
+     sheet_mut(&mut s).autofilter =
+-        Some(gridcraft_engine::model::AutoFilter { range: gridcraft_engine::core::RangeRef::parse("A1:A2").unwrap(), criteria: vec![] });
++        Some(gridcraft_engine::model::AutoFilter { range: gridcraft_engine::core::RangeRef::parse("A1:A2").unwrap(), criteria: vec![], hidden_buttons: vec![] });
+     assert_eq!(fit(&mut s), table_width, "overlapping filters occupy one button slot");
+     sheet_mut(&mut s).tables.clear();
+     assert_eq!(fit(&mut s), table_width, "ordinary filter headers reserve the same space");
+diff --git a/crates/model/src/features.rs b/crates/model/src/features.rs
+--- a/crates/model/src/features.rs
++++ b/crates/model/src/features.rs
+@@ -253,6 +253,9 @@ pub enum CfRule {
+     IconSet {
+         set: String,
+         thresholds: Vec<CfValueKind>,
++        /// The icons a value takes only above their threshold, not at it (`gte="0"`).
++        #[serde(default, skip_serializing_if = "Vec::is_empty")]
++        above: Vec<usize>,
+         reverse: bool,
+         show_value: bool,
+     },
+@@ -318,6 +321,9 @@ pub struct Validation {
+     pub error_message: String,
+     pub error_style: ErrorStyle,
+     pub show_error: bool,
++    /// The input method the cells ask for (`imeMode`), as the file names it.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub ime: Option<String>,
+ }
+ 
+ impl Default for Validation {
+@@ -337,6 +343,7 @@ impl Default for Validation {
+             error_message: String::new(),
+             error_style: ErrorStyle::Stop,
+             show_error: true,
++            ime: None,
+         }
+     }
+ }
+@@ -720,6 +727,21 @@ pub enum FilterCriterion {
+         set: String,
+         id: Option<u32>,
+     },
++    /// Like `Values`, plus whole periods of dates (`dateGroupItem`): each is a year followed by as
++    /// many of month, day, hour, minute and second as the period states.
++    Dates {
++        values: Vec<String>,
++        blanks: bool,
++        periods: Vec<Vec<u32>>,
++    },
++    /// A period relative to when the filter was last applied (`dynamicFilter`: `today`, `Q1`,
++    /// `M5`…), as the file states it, with the bounds computed then: `min` inclusive, `max`
++    /// exclusive. Kept from files.
++    Period {
++        kind: String,
++        min: Option<f64>,
++        max: Option<f64>,
++    },
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+@@ -727,6 +749,18 @@ pub struct AutoFilter {
+     pub range: RangeRef,
+     /// Column offset within `range` → criterion.
+     pub criteria: Vec<(u32, FilterCriterion)>,
++    /// Column offset within `range` → how the file hides that column's dropdown.
++    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    pub hidden_buttons: Vec<(u32, HiddenButton)>,
++}
++
++/// How a filter column hides its dropdown.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
++pub enum HiddenButton {
++    /// `hiddenButton="1"`: a macro turned the dropdown off.
++    Hidden,
++    /// `showButton="0"`: the header cell is merged with its neighbour's.
++    NotShown,
+ }
+ 
+ /// A slicer: an on-sheet filter widget bound to one column of a table. Clicking its value tiles
+diff --git a/crates/xlsx/src/lib.rs b/crates/xlsx/src/lib.rs
+--- a/crates/xlsx/src/lib.rs
++++ b/crates/xlsx/src/lib.rs
+@@ -20,6 +20,7 @@ mod csv;
+ mod drawing;
+ mod feature_bags;
+ mod fmla;
++mod names;
+ mod ods;
+ mod package;
+ mod passthrough;
+diff --git a/crates/xlsx/src/names.rs b/crates/xlsx/src/names.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/xlsx/src/names.rs
+@@ -0,0 +1,155 @@
++//! Defined names, print areas and print titles as the file spelled them: GridCraft writes its own
++//! form only for those the model changed.
++
++use std::fmt::Write as _;
++
++use gridcraft_core::RangeRef;
++use gridcraft_formula::quote_sheet;
++use gridcraft_model::{PreservedSource, Workbook};
++
++use crate::passthrough::{attrs_of, model_of};
++use crate::write::abs_range;
++use crate::xml::El;
++
++/// Attributes of `<definedName>` GridCraft does not model.
++const NAME_ATTRS: &[&str] = &[
++    "customMenu",
++    "description",
++    "help",
++    "statusBar",
++    "function",
++    "vbProcedure",
++    "xlm",
++    "functionGroupId",
++    "shortcutKey",
++    "publishToServer",
++    "workbookParameter",
++];
++const TEXT: &str = "definedName";
++const ATTRS: &str = "definedNameAttrs";
++
++/// What a `<definedName>` was read into: a name, or the print setup of a sheet.
++#[derive(Clone, Copy)]
++pub enum Held {
++    Name(usize),
++    Area(usize),
++    Titles(usize),
++}
++
++/// The `<definedName>`s of a file, by what they were read into.
++#[derive(Default)]
++pub struct FileNames(Vec<(Held, String, String)>);
++
++impl FileNames {
++    pub fn push(&mut self, held: Held, e: &El) {
++        let mut attrs = attrs_of(e, NAME_ATTRS);
++        if !matches!(held, Held::Name(_)) {
++            attrs.push_str(&attrs_of(e, &["hidden", "comment"]));
++        }
++        self.0.push((held, e.text.trim().to_string(), attrs));
++    }
++
++    /// The forms to keep, once `wb` is as the file has it.
++    pub fn sources(&self, wb: &Workbook) -> Vec<PreservedSource> {
++        let mut out = vec![];
++        let mut keep = |slot: &str, model: String, data: &str| {
++            out.push(PreservedSource { slot: slot.into(), model, data: data.as_bytes().into() });
++        };
++        let sheets = sheet_names(wb);
++        for (held, text, attrs) in &self.0 {
++            if !attrs.is_empty() {
++                keep(ATTRS, whose(wb, *held), attrs);
++            }
++            if let Some((model, own)) = held_text(wb, *held)
++                && own != *text
++                && whole(wb, *held, text)
++            {
++                keep(TEXT, model + &sheets, text);
++            }
++        }
++        out
++    }
++}
++
++/// Whether the model holds all of `text`: titles read by halves are not the file's.
++fn whole(wb: &Workbook, held: Held, text: &str) -> bool {
++    let Held::Titles(i) = held else { return true };
++    let Some(sheet) = wb.sheets.get(i) else { return false };
++    let read = usize::from(sheet.print.title_rows.is_some()) + usize::from(sheet.print.title_cols.is_some());
++    crate::read::union_parts(text).count() == read
++}
++
++/// A text naming sheets is the file's only while the sheets are called as they were.
++fn sheet_names(wb: &Workbook) -> String {
++    wb.sheets.iter().fold(String::new(), |mut s, sheet| {
++        let _ = write!(s, "\n{}", sheet.name);
++        s
++    })
++}
++
++/// The name an attribute belongs to, whatever it now refers to.
++fn whose(wb: &Workbook, held: Held) -> String {
++    let sheet = |i: usize| wb.sheets.get(i).map(|s| &s.name);
++    match held {
++        Held::Name(i) => model_of(&wb.names.get(i).map(|n| (&n.name, n.scope.and_then(sheet)))),
++        Held::Area(i) => model_of(&("area", sheet(i))),
++        Held::Titles(i) => model_of(&("titles", sheet(i))),
++    }
++}
++
++/// The model of a name's text and the text GridCraft writes for it; `None` with nothing to write.
++fn held_text(wb: &Workbook, held: Held) -> Option<(String, String)> {
++    match held {
++        Held::Name(i) => {
++            let formula = &wb.names.get(i)?.formula;
++            Some((model_of(formula), crate::fmla::text_to_file(formula)))
++        }
++        Held::Area(i) => {
++            let sheet = wb.sheets.get(i)?;
++            let q = quote_sheet(&sheet.name);
++            let areas: Vec<RangeRef> = sheet.print.print_areas().collect();
++            let text: Vec<String> = areas.iter().map(|a| format!("{q}!{}", abs_range(a))).collect();
++            (!areas.is_empty()).then(|| (model_of(&("area", &sheet.name, &areas)), text.join(",")))
++        }
++        Held::Titles(i) => {
++            let sheet = wb.sheets.get(i)?;
++            let q = quote_sheet(&sheet.name);
++            let (rows, cols) = (sheet.print.title_rows, sheet.print.title_cols);
++            let cols_text = cols.map(|(a, b)| RangeRef::cols(a.min(b), a.max(b)));
++            let rows_text = rows.map(|(a, b)| RangeRef::rows(a.min(b), a.max(b)));
++            let text: Vec<String> = cols_text.iter().chain(&rows_text).map(|r| format!("{q}!{}", abs_range(r))).collect();
++            (!text.is_empty()).then(|| (model_of(&("titles", &sheet.name, rows, cols)), text.join(",")))
++        }
++    }
++}
++
++/// Writes the names of `wb`, in the file's own form where it still holds.
++pub struct NameWriter<'a> {
++    wb: &'a Workbook,
++    sheets: String,
++    kept: bool,
++}
++
++impl<'a> NameWriter<'a> {
++    pub fn new(wb: &'a Workbook) -> Self {
++        let kept = wb.preserved.as_ref().is_some_and(|p| p.sources.iter().any(|s| s.slot == TEXT || s.slot == ATTRS));
++        NameWriter { wb, sheets: sheet_names(wb), kept }
++    }
++
++    /// The text of a name; `None` with nothing to write.
++    pub fn text(&self, held: Held) -> Option<String> {
++        let (model, own) = held_text(self.wb, held)?;
++        Some(self.source(TEXT, model + &self.sheets).unwrap_or(own))
++    }
++
++    /// The attributes GridCraft does not model.
++    pub fn attrs(&self, held: Held) -> String {
++        self.source(ATTRS, whose(self.wb, held)).unwrap_or_default()
++    }
++
++    fn source(&self, slot: &str, model: String) -> Option<String> {
++        let kept = self.kept.then_some(self.wb.preserved.as_deref()).flatten();
++        let data = crate::passthrough::source(kept, slot, &model)?;
++        std::str::from_utf8(data).ok().map(str::to_string)
++    }
++}
+diff --git a/crates/xlsx/src/passthrough.rs b/crates/xlsx/src/passthrough.rs
+--- a/crates/xlsx/src/passthrough.rs
++++ b/crates/xlsx/src/passthrough.rs
+@@ -113,6 +113,9 @@ const WORKBOOK_PR_ATTRS: &[&str] = &[
+     "refreshAllConnections",
+     "defaultThemeVersion",
+ ];
++/// Attributes of `<calcPr>` GridCraft does not model.
++const CALC_PR_ATTRS: &[&str] =
++    &["refMode", "calcCompleted", "calcOnSave", "concurrentCalc", "concurrentManualCount", "forceFullCalc"];
+ /// Workbook elements GridCraft never reads, with their attributes (they have no children).
+ const WORKBOOK_ELEMENTS: &[(&str, &[&str])] = &[
+     ("webPublishing", &["css", "thicket", "longFileNames", "vml", "allowPng", "targetScreenSize", "dpi", "codePage", "characterSet"]),
+@@ -569,6 +572,9 @@ impl KeptReader {
+         if let Some(e) = wb_xml.child("workbookPr") {
+             push_source(&mut p.sources, "workbookPr", String::new(), attrs_of(e, WORKBOOK_PR_ATTRS));
+         }
++        if let Some(e) = wb_xml.child("calcPr") {
++            push_source(&mut p.sources, "calcPr", String::new(), attrs_of(e, CALC_PR_ATTRS));
++        }
+         for (name, attrs) in WORKBOOK_ELEMENTS {
+             if let Some(e) = wb_xml.child(name) {
+                 push_source(&mut p.sources, name, String::new(), format!("<{name}{}/>", attrs_of(e, attrs)));
+@@ -781,11 +787,43 @@ pub(crate) fn attrs_of(e: &xml::El, names: &[&str]) -> String {
+     s
+ }
+ 
++const SHEET_PROTECTION_ATTRS: &[&str] = &[
++    "password",
++    "algorithmName",
++    "hashValue",
++    "saltValue",
++    "spinCount",
++    "sheet",
++    "objects",
++    "scenarios",
++    "formatCells",
++    "formatColumns",
++    "formatRows",
++    "insertColumns",
++    "insertRows",
++    "insertHyperlinks",
++    "deleteColumns",
++    "deleteRows",
++    "selectLockedCells",
++    "sort",
++    "autoFilter",
++    "pivotTables",
++    "selectUnlockedCells",
++];
++
++/// A sort by colour or icon names a format by number, and the numbers change on writing: it is
++/// not kept.
++const SORT_ATTRS: &[&str] = &["columnSort", "caseSensitive", "sortMethod", "ref", "descending", "sortBy", "customList"];
++
+ /// The source forms of a sheet part GridCraft does not model: attributes of the elements it
+ /// writes, and elements it never reads. `sheet` is the sheet as read from `root`.
+ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
+     let mut out = Vec::new();
+     if let Some(e) = root.child("sheetPr") {
++        // The tint to all its digits, while the tab colour is the one read.
++        if let Some(t) = e.child("tabColor") {
++            push_source(&mut out, "tabColor", model_of(&sheet.tab_color), attrs_of(t, &["auto", "indexed", "rgb", "theme", "tint"]));
++        }
+         push_source(&mut out, "sheetPr", String::new(), attrs_of(e, SHEET_PR_ATTRS));
+         if let Some(o) = e.child("outlinePr") {
+             push_source(&mut out, "outlinePr", String::new(), attrs_of(o, OUTLINE_PR_ATTRS));
+@@ -796,10 +834,13 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
+     }
+     if let Some(e) = root.child("sheetFormatPr") {
+         push_source(&mut out, "sheetFormatPr", String::new(), attrs_of(e, SHEET_FORMAT_PR_ATTRS));
++        let own_width = (sheet.default_col_width - gridcraft_model::DEFAULT_COL_WIDTH).abs() <= 0.01;
+         let custom = if e.flag("customHeight", false) { "1" } else { "0" };
+         push_source(&mut out, "sheetFormatPr.customHeight", model_of(&sheet.default_row_height), custom);
+-        // A default width GridCraft does not take (`0`, with every column hidden by default).
+-        if let Some(w) = e.attr("defaultColWidth").filter(|w| w.trim().parse::<f64>().is_ok_and(|v| crate::tables::col_width_to_px(v) <= 0.0)) {
++        // A default width GridCraft does not take (`0`, with every column hidden by default), or
++        // does not write because it is its own.
++        let unwritten = |w: &&str| w.trim().parse::<f64>().is_ok_and(|v| crate::tables::col_width_to_px(v) <= 0.0) || own_width;
++        if let Some(w) = e.attr("defaultColWidth").filter(unwritten) {
+             push_source(&mut out, "sheetFormatPr.defaultColWidth", model_of(&sheet.default_col_width), w.trim());
+         }
+         // A default width the file derives from `baseColWidth`.
+@@ -835,6 +876,32 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
+             push_source(&mut out, "width", model_of(&crate::tables::col_width_to_px(v)), w.trim());
+         }
+     }
++    if let Some(e) = root.child("sheetProtection").filter(|_| sheet.protection.is_some()) {
++        // What the file leaves open (objects, scenarios) and its password's older forms.
++        push_source(&mut out, "sheetProtection", model_of(&sheet.protection), attrs_of(e, SHEET_PROTECTION_ATTRS));
++    }
++    // The last sort of the filter and of the sheet, while the cells it names are where they were.
++    let sort = |e: &xml::El| {
++        let s = e.child("sortState")?;
++        xml::prefixed_xml(s, &[("sortState", ""), ("sortCondition", "")], SORT_ATTRS)
++    };
++    if let (Some(af), Some(x)) = (&sheet.autofilter, root.child("autoFilter").and_then(sort)) {
++        push_source(&mut out, "autoFilter.sortState", model_of(&af.range), x);
++    }
++    if let Some(x) = sort(root) {
++        push_source(&mut out, "sortState", model_of(&sheet.cells.used_range()), x);
++    }
++    if let Some(e) = root.child("printOptions") {
++        push_source(&mut out, "printOptions", String::new(), attrs_of(e, &["gridLinesSet"]));
++    }
++    // How far each page break reaches, and whether it is manual or a pivot table set it.
++    for tag in ["rowBreaks", "colBreaks"] {
++        for b in root.child(tag).into_iter().flat_map(|l| l.kids("brk")) {
++            if let Some(id) = b.attr_u32("id") {
++                push_source(&mut out, tag, id.to_string(), attrs_of(b, &["min", "max", "man", "pt"]));
++            }
++        }
++    }
+     if let Some(e) = root.child("sheetCalcPr") {
+         push_source(&mut out, "sheetCalcPr", String::new(), format!("<sheetCalcPr{}/>", attrs_of(e, &["fullCalcOnLoad"])));
+     }
+diff --git a/crates/xlsx/src/read.rs b/crates/xlsx/src/read.rs
+--- a/crates/xlsx/src/read.rs
++++ b/crates/xlsx/src/read.rs
+@@ -5,6 +5,7 @@ use std::sync::Arc;
+ use gridcraft_core::{DateSystem, RangeRef};
+ use gridcraft_model::{CalcMode, CellPicture, DefinedName, PhoneticString, Sheet, ShowObjects, Style, StyleId, StyleTable, Visibility, Workbook};
+ 
++use crate::names::Held;
+ use crate::package::{Package, Rel};
+ use crate::styles::{StylesIn, read_styles};
+ use crate::xml::{self, El};
+@@ -323,6 +324,7 @@ pub fn read_xlsx(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
+ 
+     // Defined names. Chartex parts refer to their data through hidden `_xlchart.*` names.
+     let mut chart_names: Vec<(String, String)> = vec![];
++    let mut file_names = crate::names::FileNames::default();
+     if let Some(dn) = wb_xml.child("definedNames") {
+         for d in dn.kids("definedName") {
+             let Some(name) = d.attr("name") else { continue };
+@@ -353,9 +355,12 @@ pub fn read_xlsx(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
+                         sheet.print.title_rows = rows;
+                         sheet.print.title_cols = cols;
+                     }
++                    let held = if lname == "_xlnm.print_area" { Held::Area(si) } else { Held::Titles(si) };
++                    file_names.push(held, d);
+                 }
+                 continue;
+             }
++            file_names.push(Held::Name(wb.names.len()), d);
+             wb.names.push(DefinedName {
+                 name: name.to_string(),
+                 scope,
+@@ -416,6 +421,10 @@ pub fn read_xlsx(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
+     wb.preserved = kept.workbook(&mut cx, &wb_part, &wb_xml, &file_to_model, &wb.theme, &wb.props);
+     // Calls of LAMBDA names are spelled like the names (the parser upper-cases them).
+     wb.apply_name_call_case();
++    let names = file_names.sources(&wb);
++    if !names.is_empty() {
++        std::sync::Arc::make_mut(wb.preserved.get_or_insert_default()).sources.extend(names);
++    }
+     // Excel evaluates a formula saved without dynamic-array metadata with implicit
+     // intersection: read it as Excel shows it, with its `@`, so it never spills.
+     crate::array_formula::lift_legacy_formulas(&mut wb);
+@@ -444,7 +453,7 @@ fn strip_sheet(s: &str) -> &str {
+ }
+ 
+ /// The parts of a union (`A1:B2,D1:E2`): a comma inside a quoted sheet name doesn't split.
+-fn union_parts(text: &str) -> impl Iterator<Item = &str> {
++pub fn union_parts(text: &str) -> impl Iterator<Item = &str> {
+     let mut quoted = false;
+     text.split(move |c| {
+         quoted ^= c == '\'';
+@@ -463,6 +472,18 @@ pub fn parse_print_titles(text: &str) -> (Option<(u32, u32)>, Option<(u32, u32)>
+     let mut cols = None;
+     for part in union_parts(text) {
+         let p = strip_sheet(part.trim()).replace('$', "");
++        // Whole rows or columns may be written as cells (`$A$1:$XFD$2`).
++        match RangeRef::parse(&p) {
++            Some(r) if r.is_full_rows() && !r.is_full_cols() => {
++                rows = Some((r.start.row, r.end.row));
++                continue;
++            }
++            Some(r) if r.is_full_cols() && !r.is_full_rows() => {
++                cols = Some((r.start.col, r.end.col));
++                continue;
++            }
++            _ => {}
++        }
+         let Some((a, b)) = p.split_once(':') else { continue };
+         if let (Ok(r0), Ok(r1)) = (a.parse::<u32>(), b.parse::<u32>()) {
+             if r0 >= 1 && r1 >= r0 && r1 <= gridcraft_core::MAX_ROWS {
+diff --git a/crates/xlsx/src/sheet_read.rs b/crates/xlsx/src/sheet_read.rs
+--- a/crates/xlsx/src/sheet_read.rs
++++ b/crates/xlsx/src/sheet_read.rs
+@@ -8,7 +8,7 @@ use gridcraft_core::date::{serial_from_ymd, time_fraction};
+ use gridcraft_core::{CellError, CellRef, DateSystem, MAX_COLS, MAX_ROWS, RangeRef, Value};
+ use gridcraft_formula::Expr;
+ use gridcraft_model::{
+-    AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, Hyperlink, LineInfo,
++    AutoFilter, Cell, CfOperator, CfRule, CfValueKind, Comment, CondFormat, EditRange, ErrorStyle, FilterCriterion, Formula, HiddenButton, Hyperlink, LineInfo,
+     NoteBox, NoteCorner, Orientation, PasswordHash, Sheet, SheetProtection, Sparkline, SparklineKind, Style, Table, TableColumn, TableDescription,
+     TableFormats, TotalsFn, Validation, ValidationKind, XmlColumnPr,
+ };
+@@ -244,6 +244,10 @@ pub fn read_sheet(cx: &mut Ctx<'_>, part: &str, name: &str) -> Result<Sheet, IoE
+             _ => {}
+         }
+     }
++    // A sheet fitted to its pages with no page setup of its own fits to one page.
++    if fit_to_page && root.child("pageSetup").is_none() {
++        sheet.print.fit_to = Some((1, 1));
++    }
+     // Comments are related to the sheet without an element in it.
+     let mut note_runs = Vec::new();
+     for rel in rels.iter().filter(|r| r.kind == "comments") {
+@@ -771,6 +775,7 @@ fn read_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet) {
+                 CfRule::IconSet {
+                     set: is.attr("iconSet").unwrap_or("3TrafficLights1").to_string(),
+                     thresholds: cfvos(is),
++                    above: is.kids("cfvo").enumerate().filter(|(_, c)| !c.flag("gte", true)).map(|(i, _)| i).collect(),
+                     reverse: is.flag("reverse", false),
+                     show_value: is.flag("showValue", true),
+                 }
+@@ -840,6 +845,7 @@ fn read_validation(v: &El) -> Option<Validation> {
+             _ => ErrorStyle::Stop,
+         },
+         show_error: v.flag("showErrorMessage", false),
++        ime: v.attr("imeMode").filter(|m| *m != "noControl").map(str::to_string),
+     })
+ }
+ 
+@@ -867,6 +873,20 @@ fn read_hyperlinks(cx: &mut Ctx<'_>, name: &str, e: &El, rels: &[Rel], sheet: &m
+         let display = h.attr("display");
+         if let Some(d) = display {
+             moved.entry(crate::passthrough::link_model(None, &link)).and_modify(|r| *r = r.take().filter(|r| r == d)).or_insert(Some(d.to_string()));
++        } else if !link.external {
++            // A place in this workbook whose text the file leaves out.
++            cx.sources.push(gridcraft_model::PreservedSource {
++                slot: "hyperlink.plain".into(),
++                model: crate::passthrough::link_model(None, &link),
++                data: std::sync::Arc::from(&b"1"[..]),
++            });
++        }
++        if !range.is_single() {
++            cx.sources.push(gridcraft_model::PreservedSource {
++                slot: "hyperlink.range".into(),
++                model: crate::passthrough::link_model(None, &link),
++                data: std::sync::Arc::from(range.a1().as_bytes()),
++            });
+         }
+         for c in range.iter() {
+             if cells >= MAX_HYPERLINK_CELLS {
+@@ -903,16 +923,31 @@ fn filter_op(s: Option<&str>) -> &'static str {
+     }
+ }
+ 
++/// The parts of a date period, from the widest (`dateGroupItem`).
++pub const DATE_PARTS: [&str; 6] = ["year", "month", "day", "hour", "minute", "second"];
++
++/// A `dateGroupItem`: its parts down to the one it groups by.
++fn read_date_period(e: &El) -> Option<Vec<u32>> {
++    let last = DATE_PARTS.iter().position(|p| Some(*p) == e.attr("dateTimeGrouping"))?;
++    DATE_PARTS.iter().take(last + 1).map(|p| e.attr_u32(p)).collect()
++}
++
+ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
+     let range = e.attr("ref").and_then(RangeRef::parse)?;
+     let mut criteria = vec![];
++    let mut hidden_buttons = vec![];
+     for fc in e.kids("filterColumn") {
+         let Some(col) = fc.attr_u32("colId") else { continue };
++        if fc.flag("hiddenButton", false) {
++            hidden_buttons.push((col, HiddenButton::Hidden));
++        } else if !fc.flag("showButton", true) {
++            hidden_buttons.push((col, HiddenButton::NotShown));
++        }
+         let crit = if let Some(f) = fc.child("filters") {
+-            FilterCriterion::Values {
+-                values: f.kids("filter").filter_map(|x| x.attr("val")).map(str::to_string).collect(),
+-                blanks: f.flag("blank", false),
+-            }
++            let values = f.kids("filter").filter_map(|x| x.attr("val")).map(str::to_string).collect();
++            let blanks = f.flag("blank", false);
++            let periods: Vec<Vec<u32>> = f.kids("dateGroupItem").filter_map(read_date_period).collect();
++            if periods.is_empty() { FilterCriterion::Values { values, blanks } } else { FilterCriterion::Dates { values, blanks, periods } }
+         } else if let Some(cf) = fc.child("customFilters") {
+             let mut it = cf.kids("customFilter").map(|c| (filter_op(c.attr("operator")).to_string(), c.attr("val").unwrap_or("").to_string()));
+             let Some(a) = it.next() else { continue };
+@@ -927,10 +962,12 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
+             match d.attr("type") {
+                 Some("aboveAverage") => FilterCriterion::AboveAverage(true),
+                 Some("belowAverage") => FilterCriterion::AboveAverage(false),
+-                _ => {
+-                    cx.warn("date filters in AutoFilters are not supported");
+-                    continue;
+-                }
++                Some(kind) => FilterCriterion::Period {
++                    kind: kind.to_string(),
++                    min: d.attr_f64("val").filter(|v| v.is_finite()),
++                    max: d.attr_f64("maxVal").filter(|v| v.is_finite()),
++                },
++                None => continue,
+             }
+         } else if let Some(c) = fc.child("colorFilter") {
+             let Some(dxf) = c.attr_u32("dxfId").and_then(|i| cx.dxfs.get(i as usize)) else { continue };
+@@ -943,7 +980,7 @@ pub fn read_autofilter(cx: &mut Ctx<'_>, e: &El) -> Option<AutoFilter> {
+         };
+         criteria.push((col, crit));
+     }
+-    Some(AutoFilter { range, criteria })
++    Some(AutoFilter { range, criteria, hidden_buttons })
+ }
+ 
+ /// The formats `e` (a table or one of its columns) names for its parts. A number no format
+diff --git a/crates/xlsx/src/sheet_write.rs b/crates/xlsx/src/sheet_write.rs
+--- a/crates/xlsx/src/sheet_write.rs
++++ b/crates/xlsx/src/sheet_write.rs
+@@ -5,7 +5,7 @@ use std::fmt::Write as _;
+ 
+ use gridcraft_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
+ use gridcraft_model::{
+-    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, LineInfo, NoteBox, NoteCorner, Orientation, Sheet,
++    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, ErrorStyle, FilterCriterion, HiddenButton, LineInfo, NoteBox, NoteCorner, Orientation, Sheet,
+     SparklineKind, Style, Table, TableFormats, TotalsFn, Validation, ValidationKind, Workbook, default_icon_thresholds, icon_count,
+ };
+ 
+@@ -147,12 +147,21 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+         .filter_map(|f| Some((f.model.as_str(), std::str::from_utf8(&f.data).ok()?)))
+         .collect();
+     let kept = |slot: &str| !crate::passthrough::source_xml(source, slot).is_empty();
++    // The source form `slot` while the model holds `model`, or nothing.
++    let kept_text = |slot: &str, model: &str| crate::passthrough::source(source, slot, model).and_then(|d| std::str::from_utf8(d).ok()).unwrap_or("");
+     if sheet.tab_color.is_some() || fit || kept("sheetPr") || kept("outlinePr") || kept("pageSetUpPr") {
+         s.push_str("<sheetPr");
+         crate::passthrough::push_attrs(&mut s, source, "sheetPr");
+         s.push('>');
+         if let Some(c) = &sheet.tab_color {
+-            let _ = write!(s, "<tabColor {}/>", color_attrs(c));
++            match kept_text("tabColor", &crate::passthrough::model_of(&sheet.tab_color)) {
++                "" => {
++                    let _ = write!(s, "<tabColor {}/>", color_attrs(c));
++                }
++                file => {
++                    let _ = write!(s, "<tabColor{file}/>");
++                }
++            }
+         }
+         if kept("outlinePr") {
+             s.push_str("<outlinePr");
+@@ -400,7 +409,10 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+     s.push_str(crate::passthrough::source_xml(source, "sheetCalcPr"));
+ 
+     // sheetProtection
+-    if let Some(p) = &sheet.protection {
++    let file_protection = kept_text("sheetProtection", &crate::passthrough::model_of(&sheet.protection));
++    if !file_protection.is_empty() {
++        let _ = write!(s, "<sheetProtection{file_protection}/>");
++    } else if let Some(p) = &sheet.protection {
+         s.push_str("<sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\"");
+         for (attr, allowed) in [
+             ("formatCells", p.format_cells),
+@@ -433,8 +445,10 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+     if let Some(af) = &sheet.autofilter
+         && !sheet.tables.iter().any(|t| t.range.intersects(&af.range))
+     {
+-        s.push_str(&autofilter_xml(af.range, &af.criteria, out));
++        let sort = kept_text("autoFilter.sortState", &crate::passthrough::model_of(&af.range));
++        s.push_str(&autofilter_xml(af.range, &af.criteria, &af.hidden_buttons, sort, out));
+     }
++    s.push_str(kept_text("sortState", &crate::passthrough::model_of(&sheet.cells.used_range())));
+     if !sheet.merges.is_empty() {
+         let merges: Vec<&RangeRef> = sheet.merges.iter().filter(|m| !m.is_single()).collect();
+         let _ = write!(s, "<mergeCells count=\"{}\">", merges.len());
+@@ -486,11 +500,24 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+     }
+     if !sheet.hyperlinks.is_empty() {
+         s.push_str("<hyperlinks>");
++        // Links the file gives to a whole range, while every cell of it still has that link.
++        let ranges = sheet.preserved.iter().flat_map(|p| &p.sources).filter(|f| f.slot == "hyperlink.range");
++        let mut whole: HashMap<CellRef, RangeRef> = HashMap::new();
++        let mut covered: HashSet<CellRef> = HashSet::new();
++        for f in ranges {
++            let Some(r) = std::str::from_utf8(&f.data).ok().and_then(RangeRef::parse) else { continue };
++            let same = |c: CellRef| sheet.hyperlinks.get(&c).is_some_and(|h| crate::passthrough::link_model(None, h) == f.model);
++            if r.iter().all(|c| !covered.contains(&c) && same(c)) {
++                covered.extend(r.iter());
++                whole.insert(r.start, r);
++            }
++        }
+         for (c, h) in &sheet.hyperlinks {
+             let t = h.target.trim();
+-            if t.is_empty() {
++            if t.is_empty() || (covered.contains(c) && !whole.contains_key(c)) {
+                 continue;
+             }
++            let at = whole.get(c).map_or_else(|| c.a1(), |r| r.a1());
+             // `external` is what the file said, or what Insert › Link chose; the scheme test covers
+             // links made before the flag existed.
+             let external = h.external
+@@ -498,7 +525,7 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+                 || t.to_ascii_lowercase().starts_with("mailto:")
+                 || t.starts_with("\\\\")
+                 || t.to_ascii_lowercase().starts_with("file:");
+-            let _ = write!(s, "<hyperlink ref=\"{}\"", c.a1());
++            let _ = write!(s, "<hyperlink ref=\"{at}\"");
+             let kept = |at| crate::passthrough::source(source, "hyperlink.display", &crate::passthrough::link_model(at, h));
+             let display = kept(Some(*c)).or_else(|| kept(None)).and_then(|d| std::str::from_utf8(d).ok());
+             if external {
+@@ -516,7 +543,11 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+                 }
+             } else {
+                 let location = t.trim_start_matches('#');
+-                let _ = write!(s, " location=\"{}\" display=\"{}\"", esc_attr(location), esc_attr(display.unwrap_or(location)));
++                let _ = write!(s, " location=\"{}\"", esc_attr(location));
++                let plain = !kept_text("hyperlink.plain", &crate::passthrough::link_model(None, h)).is_empty();
++                if let Some(d) = display.or_else(|| (!plain).then_some(location)) {
++                    let _ = write!(s, " display=\"{}\"", esc_attr(d));
++                }
+             }
+             if let Some(tt) = &h.tooltip {
+                 let _ = write!(s, " tooltip=\"{}\"", esc_attr(tt));
+@@ -527,13 +558,14 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+     }
+     // Printing.
+     let p = &sheet.print;
+-    if p.gridlines || p.headings || p.center_h || p.center_v {
++    if p.gridlines || p.headings || p.center_h || p.center_v || kept("printOptions") {
+         s.push_str("<printOptions");
+         for (a, v) in [("horizontalCentered", p.center_h), ("verticalCentered", p.center_v), ("headings", p.headings), ("gridLines", p.gridlines)] {
+             if v {
+                 let _ = write!(s, " {a}=\"1\"");
+             }
+         }
++        crate::passthrough::push_attrs(&mut s, source, "printOptions");
+         s.push_str("/>");
+     }
+     // Unmodelled content kept from the source file (printer settings, controls, OLE objects…).
+@@ -618,7 +650,9 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+             ("firstFooter", &p.first_footer),
+         ] {
+             if !text.is_empty() {
+-                let _ = write!(s, "<{tag}>{}</{tag}>", esc(text));
++                // Spaces at the ends are part of the text only when the file says so.
++                let space = if text.trim() == text.as_str() { "" } else { " xml:space=\"preserve\"" };
++                let _ = write!(s, "<{tag}{space}>{}</{tag}>", esc(text));
+             }
+         }
+         s.push_str("</headerFooter>");
+@@ -626,9 +660,21 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
+     for (tag, list, max) in [("rowBreaks", &p.row_breaks, 16383u32), ("colBreaks", &p.col_breaks, 1048575)] {
+         let list: Vec<u32> = list.iter().copied().filter(|&b| b > 0).collect();
+         if !list.is_empty() {
+-            let _ = write!(s, "<{tag} count=\"{0}\" manualBreakCount=\"{0}\">", list.len());
++            let manual = list.iter().map(|b| kept_text(tag, &b.to_string())).filter(|file| file.is_empty() || file.contains(" man=")).count();
++            let _ = write!(s, "<{tag} count=\"{}\"", list.len());
++            if manual > 0 {
++                let _ = write!(s, " manualBreakCount=\"{manual}\"");
++            }
++            s.push('>');
+             for b in list {
+-                let _ = write!(s, "<brk id=\"{b}\" max=\"{max}\" man=\"1\"/>");
++                match kept_text(tag, &b.to_string()) {
++                    "" => {
++                        let _ = write!(s, "<brk id=\"{b}\" max=\"{max}\" man=\"1\"/>");
++                    }
++                    file => {
++                        let _ = write!(s, "<brk id=\"{b}\"{file}/>");
++                    }
++                }
+             }
+             let _ = write!(s, "</{tag}>");
+         }
+@@ -980,7 +1026,9 @@ fn cf_rule_xml(cf: &CondFormat, priority: u32, ext_id: Option<&str>, out: &mut O
+     let mut dxf = |st: &Style| dxf_id(&mut out.dxfs, st);
+     let f = |x: &str| format!("<formula>{}</formula>", esc(&text_to_file(x)));
+     let simple = |ty: &str, st: &Style, extra: &str, body: String, dxf: &mut dyn FnMut(&Style) -> u32| {
+-        format!("<cfRule type=\"{ty}\" dxfId=\"{}\" priority=\"{priority}\"{stop}{extra}>{body}</cfRule>", dxf(st))
++        // A rule with no format of its own ("No Format Set") only stops the rules after it.
++        let format = if *st == Style::default() { String::new() } else { format!(" dxfId=\"{}\"", dxf(st)) };
++        format!("<cfRule type=\"{ty}\"{format} priority=\"{priority}\"{stop}{extra}>{body}</cfRule>")
+     };
+     match &cf.rule {
+         CfRule::CellIs { op, a, b, style } => {
+@@ -1081,7 +1129,7 @@ fn cf_rule_xml(cf: &CondFormat, priority: u32, ext_id: Option<&str>, out: &mut O
+                 None => solid_bar_ext(&solid_bar_id(priority)),
+             }
+         ),
+-        CfRule::IconSet { set, thresholds, reverse, show_value } => {
++        CfRule::IconSet { set, thresholds, above, reverse, show_value } => {
+             let mut b = format!("<iconSet iconSet=\"{}\"", esc_attr(set));
+             if *reverse {
+                 b.push_str(" reverse=\"1\"");
+@@ -1098,8 +1146,14 @@ fn cf_rule_xml(cf: &CondFormat, priority: u32, ext_id: Option<&str>, out: &mut O
+                 n if n + 1 == k => defaults.iter().take(1).chain(thresholds).collect(),
+                 _ => defaults.iter().collect(),
+             };
+-            for t in cfvos {
+-                b.push_str(&cfvo_xml(t));
++            for (i, t) in cfvos.into_iter().enumerate() {
++                let x = cfvo_xml(t);
++                match x.strip_suffix("/>").filter(|_| above.contains(&i)) {
++                    Some(open) => {
++                        let _ = write!(b, "{open} gte=\"0\"/>");
++                    }
++                    None => b.push_str(&x),
++                }
+             }
+             b.push_str("</iconSet>");
+             format!("<cfRule type=\"iconSet\" priority=\"{priority}\"{stop}>{b}</cfRule>")
+@@ -1132,6 +1186,9 @@ fn validation_xml(v: &Validation) -> String {
+         ErrorStyle::Warning => s.push_str(" errorStyle=\"warning\""),
+         ErrorStyle::Information => s.push_str(" errorStyle=\"information\""),
+     }
++    if let Some(ime) = &v.ime {
++        let _ = write!(s, " imeMode=\"{}\"", esc_attr(ime));
++    }
+     if v.op != CfOperator::Between && !matches!(v.kind, ValidationKind::List | ValidationKind::Custom | ValidationKind::Any) {
+         let _ = write!(s, " operator=\"{}\"", cf_op_name(v.op));
+     }
+@@ -1174,22 +1231,59 @@ fn filter_operator(op: &str) -> &'static str {
+     }
+ }
+ 
+-fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], out: &mut Out) -> String {
++/// The `filters` element: the values shown, then the periods of dates.
++fn filters_xml(values: &[String], blanks: bool, periods: &[Vec<u32>]) -> String {
++    let mut s = format!("<filters{}>", if blanks { " blank=\"1\"" } else { "" });
++    for v in values {
++        let _ = write!(s, "<filter val=\"{}\"/>", esc_attr(v));
++    }
++    for period in periods {
++        let parts = || crate::sheet_read::DATE_PARTS.iter().zip(period);
++        let Some((grouping, _)) = parts().last() else { continue };
++        s.push_str("<dateGroupItem");
++        for (part, n) in parts() {
++            let _ = write!(s, " {part}=\"{n}\"");
++        }
++        let _ = write!(s, " dateTimeGrouping=\"{grouping}\"/>");
++    }
++    s.push_str("</filters>");
++    s
++}
++
++/// `sort` is the filter's own `sortState`, empty when it has none.
++fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], hidden: &[(u32, HiddenButton)], sort: &str, out: &mut Out) -> String {
+     let mut s = format!("<autoFilter ref=\"{}\"", range.a1());
+-    if criteria.is_empty() {
++    if criteria.is_empty() && hidden.is_empty() && sort.is_empty() {
+         s.push_str("/>");
+         return s;
+     }
+     s.push('>');
+-    for (col, c) in criteria {
+-        let _ = write!(s, "<filterColumn colId=\"{col}\">");
++    let button = |col: u32| match hidden.iter().find(|(c, _)| *c == col) {
++        Some((_, HiddenButton::Hidden)) => " hiddenButton=\"1\"",
++        Some((_, HiddenButton::NotShown)) => " showButton=\"0\"",
++        None => "",
++    };
++    let bare = hidden.iter().map(|(col, _)| *col).filter(|col| criteria.iter().all(|(c, _)| c != col));
++    let mut columns: Vec<(u32, Option<&FilterCriterion>)> = criteria.iter().map(|(col, c)| (*col, Some(c))).chain(bare.map(|c| (c, None))).collect();
++    columns.sort_by_key(|(col, _)| *col);
++    for (col, c) in columns {
++        let _ = write!(s, "<filterColumn colId=\"{col}\"{}", button(col));
++        let Some(c) = c else {
++            s.push_str("/>");
++            continue;
++        };
++        s.push('>');
+         match c {
+-            FilterCriterion::Values { values, blanks } => {
+-                let _ = write!(s, "<filters{}>", if *blanks { " blank=\"1\"" } else { "" });
+-                for v in values {
+-                    let _ = write!(s, "<filter val=\"{}\"/>", esc_attr(v));
++            FilterCriterion::Values { values, blanks } => s.push_str(&filters_xml(values, *blanks, &[])),
++            FilterCriterion::Dates { values, blanks, periods } => s.push_str(&filters_xml(values, *blanks, periods)),
++            FilterCriterion::Period { kind, min, max } => {
++                let _ = write!(s, "<dynamicFilter type=\"{}\"", esc_attr(kind));
++                for (attr, v) in [("val", min), ("maxVal", max)] {
++                    if let Some(v) = v {
++                        let _ = write!(s, " {attr}=\"{}\"", num(*v));
++                    }
+                 }
+-                s.push_str("</filters>");
++                s.push_str("/>");
+             }
+             FilterCriterion::Custom { a, b, and } => {
+                 let _ = write!(s, "<customFilters{}>", if *and { " and=\"1\"" } else { "" });
+@@ -1224,6 +1318,7 @@ fn autofilter_xml(range: RangeRef, criteria: &[(u32, FilterCriterion)], out: &mu
+         }
+         s.push_str("</filterColumn>");
+     }
++    s.push_str(sort);
+     s.push_str("</autoFilter>");
+     s
+ }
+@@ -1277,7 +1372,7 @@ fn table_xml(t: &Table, cols: &[String], name: &str, id: u32, out: &mut Out) ->
+     if t.header_row && t.filter_button {
+         let end_row = if t.totals_row { t.range.end.row.saturating_sub(1).max(t.range.start.row) } else { t.range.end.row };
+         let r = RangeRef::new(t.range.start, CellRef::new(end_row, t.range.end.col));
+-        s.push_str(&autofilter_xml(r, &t.filter, out));
++        s.push_str(&autofilter_xml(r, &t.filter, &[], "", out));
+     }
+     let _ = write!(s, "<tableColumns count=\"{}\">", cols.len());
+     for (i, name) in cols.iter().enumerate() {
+diff --git a/crates/xlsx/src/tests/roundtrip.rs b/crates/xlsx/src/tests/roundtrip.rs
+--- a/crates/xlsx/src/tests/roundtrip.rs
++++ b/crates/xlsx/src/tests/roundtrip.rs
+@@ -156,6 +156,7 @@ fn sample() -> Workbook {
+         CfRule::IconSet {
+             set: "3Arrows".into(),
+             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Percent(33.0), CfValueKind::Percent(67.0)],
++            above: vec![1],
+             reverse: true,
+             show_value: false,
+         },
+@@ -183,6 +184,7 @@ fn sample() -> Workbook {
+         kind: ValidationKind::Decimal,
+         op: CfOperator::GreaterOrEqual,
+         f1: "0".into(),
++        ime: Some("off".into()),
+         error_style: ErrorStyle::Information,
+         error_title: "Bad".into(),
+         error_message: "No".into(),
+@@ -261,6 +263,7 @@ fn sample() -> Workbook {
+     );
+     s.autofilter = Some(AutoFilter {
+         range: rr("K1:N20"),
++        hidden_buttons: vec![(1, HiddenButton::Hidden)],
+         criteria: vec![
+             (0, FilterCriterion::Values { values: vec!["a".into(), "b".into()], blanks: true }),
+             (1, FilterCriterion::Custom { a: (">=".into(), "5".into()), b: Some(("<".into(), "9".into())), and: true }),
+@@ -976,7 +979,7 @@ fn icon_sets_always_write_one_cfvo_per_icon() {
+     {
+         s.cond_formats.push(CondFormat {
+             ranges: vec![rr(&format!("A{}", i + 1))],
+-            rule: CfRule::IconSet { set: set.into(), thresholds, reverse: false, show_value: true },
++            rule: CfRule::IconSet { set: set.into(), thresholds, above: vec![], reverse: false, show_value: true },
+             priority: i as u32 + 1,
+             stop_if_true: false,
+         });
+@@ -1467,7 +1470,7 @@ fn a_table_filter_criteria_survive_a_round_trip() {
+     // The dropdown of a table's header cell installs the sheet AutoFilter over the table's
+     // range, and `data.filterBy` stores its criteria there.
+     s.autofilter =
+-        Some(AutoFilter { range: rr("A1:A4"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
++        Some(AutoFilter { range: rr("A1:A4"), hidden_buttons: vec![], criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
+     s.rows.entry(1).or_default().hidden = true;
+ 
+     let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+@@ -1519,7 +1522,7 @@ fn a_partial_sheet_filter_is_not_folded_into_a_table() {
+         description: Default::default(),
+     });
+     s.autofilter =
+-        Some(AutoFilter { range: rr("B1:B3"), criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
++        Some(AutoFilter { range: rr("B1:B3"), hidden_buttons: vec![], criteria: vec![(0, FilterCriterion::Values { values: vec!["East".into()], blanks: false })] });
+ 
+     let (back, rep) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+     assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
+diff --git a/crates/xlsx/src/tests/source_forms.rs b/crates/xlsx/src/tests/source_forms.rs
+--- a/crates/xlsx/src/tests/source_forms.rs
++++ b/crates/xlsx/src/tests/source_forms.rs
+@@ -298,7 +298,7 @@ fn a_link_keeps_the_text_it_displays_and_a_zero_default_width_stays() {
+     for kept in [
+         r#"<hyperlink ref="A1" location="Dati!B2" display="Vai al totale"/>"#,
+         r#"<hyperlink ref="A2" location="Dati!B2" display="Totale"/>"#,
+-        r#"<hyperlink ref="A3" location="Dati!C3" display="Dati!C3"/>"#,
++        r#"<hyperlink ref="A3" location="Dati!C3"/>"#,
+     ] {
+         assert!(out.contains(kept), "{kept} in {out}");
+     }
+@@ -309,7 +309,7 @@ fn a_link_keeps_the_text_it_displays_and_a_zero_default_width_stays() {
+     let a1 = links.remove(&gridcraft_core::CellRef::new(0, 0)).unwrap();
+     links.insert(gridcraft_core::CellRef::new(4, 0), a1);
+     let out = part(&saved(&wb), "xl/worksheets/sheet1.xml");
+-    assert!(out.contains(r#"<hyperlink ref="A4" location="Dati!C3" display="Dati!C3"/>"#), "{out}");
++    assert!(out.contains(r#"<hyperlink ref="A4" location="Dati!C3"/>"#), "{out}");
+     assert!(out.contains(r#"<hyperlink ref="A5" location="Dati!B2" display="Dati!B2"/>"#), "{out}");
+ }
+ 
+@@ -607,3 +607,17 @@ fn indexed_colours_keep_the_palette_of_the_file() {
+     assert_eq!(color(&read_xlsx(&out).unwrap().0), gridcraft_model::Color::Rgb(0x0C4080));
+     assert!(part(&out, "xl/styles.xml").contains(r#"<mruColors><color rgb="FF010203"/></mruColors>"#));
+ }
++
++#[test]
++fn automatic_breaks_and_hidden_filter_buttons_stay_as_the_file_had_them() {
++    let body = r#"<sheetFormatPr baseColWidth="12" defaultColWidth="9.14" defaultRowHeight="14.4" customHeight="1" zeroHeight="1" outlineLevelRow="1" outlineLevelCol="1" thickTop="1" thickBottom="1"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><v>3</v></c></row></sheetData>"#;
++    let kept = [
++        r#"<autoFilter ref="A1:C2"><filterColumn colId="0" hiddenButton="1"/><filterColumn colId="1"><filters><filter val="3"/></filters></filterColumn><filterColumn colId="2" showButton="0"/></autoFilter>"#,
++        r#"<rowBreaks count="2" manualBreakCount="1"><brk id="4" max="16383"/><brk id="8" max="16383" man="1"/></rowBreaks>"#,
++    ];
++    let (wb, _) = read_xlsx(&super::minimal(&format!("{body}{}", kept.concat()), &[], "", "")).unwrap();
++    let out = part(&write_xlsx(&wb).unwrap(), "xl/worksheets/sheet1.xml");
++    for kept in kept.into_iter().chain([r#" defaultColWidth="9.14""#]) {
++        assert!(out.contains(kept), "{kept} in {out}");
++    }
++}
+diff --git a/crates/xlsx/src/write.rs b/crates/xlsx/src/write.rs
+--- a/crates/xlsx/src/write.rs
++++ b/crates/xlsx/src/write.rs
+@@ -5,9 +5,9 @@ use std::fmt::Write as _;
+ use std::sync::Arc;
+ 
+ use gridcraft_core::RangeRef;
+-use gridcraft_formula::quote_sheet;
+ use gridcraft_model::{CalcMode, CalcSettings, PhoneticString, ShowObjects, Style, Visibility, Workbook};
+ 
++use crate::names::{Held, NameWriter};
+ use crate::package::ZipOut;
+ use crate::xml::{esc, esc_attr};
+ use crate::{IoError, XlsxKind};
+@@ -284,8 +284,9 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>)
+ 
+     // Defined names, then print areas and titles.
+     let mut names = String::new();
++    let forms = NameWriter::new(wb);
+     let mut seen = std::collections::HashSet::new();
+-    for n in &wb.names {
++    for (i, n) in wb.names.iter().enumerate() {
+         if n.name.is_empty() || !seen.insert((n.name.to_ascii_lowercase(), n.scope)) {
+             continue;
+         }
+@@ -304,7 +305,9 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>)
+         if !n.comment.is_empty() {
+             let _ = write!(names, " comment=\"{}\"", esc_attr(&n.comment));
+         }
+-        let _ = write!(names, ">{}</definedName>", esc(&crate::fmla::text_to_file(&n.formula)));
++        let held = Held::Name(i);
++        names.push_str(&forms.attrs(held));
++        let _ = write!(names, ">{}</definedName>", esc(&forms.text(held).unwrap_or_default()));
+     }
+     for (i, f) in out.chart_names.iter().enumerate() {
+         let _ = write!(
+@@ -314,30 +317,15 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>)
+             esc(&crate::fmla::text_to_file(f))
+         );
+     }
+-    for (i, sheet) in wb.sheets.iter().enumerate() {
+-        let q = quote_sheet(&sheet.name);
+-        let areas: Vec<String> = sheet.print.print_areas().map(|pa| format!("{q}!{}", abs_range(&pa))).collect();
+-        if !areas.is_empty() {
+-            let _ = write!(
+-                names,
+-                "<definedName name=\"_xlnm.Print_Area\" localSheetId=\"{}\">{}</definedName>",
+-                kept.file_index(i),
+-                esc(&areas.join(","))
+-            );
+-        }
+-        let mut titles = vec![];
+-        if let Some((c0, c1)) = sheet.print.title_cols {
+-            titles.push(format!("{q}!{}", abs_range(&RangeRef::cols(c0.min(c1), c0.max(c1)))));
+-        }
+-        if let Some((r0, r1)) = sheet.print.title_rows {
+-            titles.push(format!("{q}!{}", abs_range(&RangeRef::rows(r0.min(r1), r0.max(r1)))));
+-        }
+-        if !titles.is_empty() {
++    for i in 0..wb.sheets.len() {
++        for (name, held) in [("Print_Area", Held::Area(i)), ("Print_Titles", Held::Titles(i))] {
++            let Some(text) = forms.text(held) else { continue };
+             let _ = write!(
+                 names,
+-                "<definedName name=\"_xlnm.Print_Titles\" localSheetId=\"{}\">{}</definedName>",
++                "<definedName name=\"_xlnm.{name}\" localSheetId=\"{}\"{}>{}</definedName>",
+                 kept.file_index(i),
+-                esc(&titles.join(","))
++                forms.attrs(held),
++                esc(&text)
+             );
+         }
+     }
+@@ -392,6 +380,7 @@ pub fn write_xlsx_named(wb: &Workbook, kind: XlsxKind, book_name: Option<&str>)
+     if out.needs_calc {
+         w.push_str(" fullCalcOnLoad=\"1\"");
+     }
++    crate::passthrough::push_attrs(&mut w, kept_source, "calcPr");
+     w.push_str("/>");
+     w.push_str(&pivots.workbook_xml(&mut wb_rels));
+     for slot in ["webPublishing", "fileRecoveryPr"] {

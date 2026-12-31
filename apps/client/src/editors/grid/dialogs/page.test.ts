@@ -43,6 +43,13 @@ const SETTINGS = {
 };
 
 describe("i valori di Imposta pagina", () => {
+  it("tengono tutte le aree di stampa, e il punto e virgola le separa come la virgola", () => {
+    const values = setupValues({ ...SETTINGS, more_print_areas: [{ start: { row: 0, col: 7 }, end: { row: 4, col: 8 } }] });
+    expect(values.printArea).toBe("A1:F40,H1:I5");
+    expect(setupParams(values)).toMatchObject({ printArea: "A1:F40,H1:I5" });
+    expect(setupParams({ ...values, printArea: "A1:B2; D1:E2" })).toMatchObject({ printArea: "A1:B2, D1:E2" });
+  });
+
   it("leggono le impostazioni del provider in centimetri e in A1", () => {
     const values = setupValues(SETTINGS);
     expect(values).toMatchObject({

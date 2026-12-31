@@ -4,10 +4,11 @@
 use std::fmt::Write as _;
 
 use gridcraft_core::RangeRef;
+use gridcraft_formula::quote_sheet;
 use gridcraft_model::{PreservedSource, Workbook};
 
 use crate::passthrough::{attrs_of, model_of};
-use crate::write::{abs_range, quote_sheet};
+use crate::write::abs_range;
 use crate::xml::El;
 
 /// Attributes of `<definedName>` GridCraft does not model.
