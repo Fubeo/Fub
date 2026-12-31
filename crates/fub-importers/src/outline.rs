@@ -484,7 +484,7 @@ impl Writer<'_, '_> {
 
         let kept;
         if self.export.app == App::Logseq {
-            kept = self.planning(text, &mut head);
+            kept = self.planning(&fenced(text), &mut head);
             text = kept.trim_matches('\n').trim_end();
             self.assets |= text.contains("](../assets/");
         }
@@ -1069,38 +1069,73 @@ fn recurrence(word: &str) -> Option<String> {
     })
 }
 
-/// `#+BEGIN_…` di Logseq: citazioni, riquadri e codice.
+/// `#+BEGIN_<nome> resto` o `#+END_<nome>`, secondo `prefix`.
+fn org_mark(line: &str, prefix: &str) -> Option<(String, String)> {
+    let line = line.trim();
+    let head = line.get(..prefix.len())?;
+    let rest = head
+        .eq_ignore_ascii_case(prefix)
+        .then(|| &line[prefix.len()..])?;
+    let (kind, info) = rest.split_once(' ').unwrap_or((rest, ""));
+    Some((kind.to_ascii_lowercase(), info.trim().to_string()))
+}
+
+/// I blocchi di codice `#+BEGIN_SRC` di Logseq come recinti, prima che il loro
+/// testo si legga come prosa. Uno che non si chiude resta scritto.
+fn fenced(text: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    // Dove comincia il blocco aperto, col suo nome e il linguaggio.
+    let mut open: Option<(usize, String, String)> = None;
+    let mut fence = false;
+    for line in text.split('\n') {
+        match &open {
+            Some((from, kind, language)) => {
+                if org_mark(line, "#+END_").is_some_and(|(end, _)| end == *kind) {
+                    let ticks = out[from + 1..]
+                        .iter()
+                        .map(|line| longest(line, b'`') + 1)
+                        .fold(3, usize::max);
+                    let mark = "`".repeat(ticks);
+                    out[*from] = format!("{mark}{language}");
+                    out.push(mark);
+                    open = None;
+                    continue;
+                }
+            }
+            None if line.trim_start().starts_with("```") => fence = !fence,
+            None if !fence => {
+                open = org_mark(line, "#+BEGIN_").and_then(|(kind, info)| {
+                    let language = match kind.as_str() {
+                        "src" => info,
+                        "example" | "query" | "verse" | "export" => String::new(),
+                        _ => return None,
+                    };
+                    Some((out.len(), kind, language))
+                });
+            }
+            None => {}
+        }
+        out.push(line.to_string());
+    }
+    out.join("\n")
+}
+
+/// `#+BEGIN_…` di Logseq: citazioni e riquadri.
 fn containers(rows: Vec<Row>) -> Vec<Row> {
-    let mark = |row: &Row, prefix: &str| -> Option<(String, String)> {
-        let text = row.text.trim();
-        let head = text.get(..prefix.len()).filter(|_| !row.code)?;
-        let rest = head
-            .eq_ignore_ascii_case(prefix)
-            .then(|| &text[prefix.len()..])?;
-        let (kind, info) = rest.split_once(' ').unwrap_or((rest, ""));
-        Some((kind.to_ascii_lowercase(), info.trim().to_string()))
+    let mark = |row: &Row, prefix: &str| match row.code {
+        true => None,
+        false => org_mark(&row.text, prefix),
     };
     let mut out = Vec::with_capacity(rows.len());
     let mut rows = rows.into_iter().peekable();
     let mut pending: Vec<Row> = Vec::new();
     let mut open: Option<(String, String)> = None;
     while let Some(row) = rows.next() {
-        let Some((kind, info)) = &open else {
+        let Some((kind, _)) = &open else {
             open = mark(&row, "#+BEGIN_").filter(|(kind, _)| {
                 matches!(
                     kind.as_str(),
-                    "quote"
-                        | "note"
-                        | "tip"
-                        | "important"
-                        | "caution"
-                        | "warning"
-                        | "pinned"
-                        | "src"
-                        | "example"
-                        | "query"
-                        | "verse"
-                        | "export"
+                    "quote" | "note" | "tip" | "important" | "caution" | "warning" | "pinned"
                 )
             });
             match open {
@@ -1114,26 +1149,16 @@ fn containers(rows: Vec<Row>) -> Vec<Row> {
             continue;
         }
         let inside = pending.drain(..).skip(1);
-        match kind.as_str() {
-            "src" | "example" | "query" | "verse" | "export" => {
-                let language = if kind == "src" { info.as_str() } else { "" };
-                out.push(Row::code(format!("```{language}")));
-                out.extend(inside.map(|row| Row::code(row.text)));
-                out.push(Row::code("```"));
-            }
-            kind => {
-                let callout = match kind {
-                    "quote" => None,
-                    "pinned" => Some("note"),
-                    kind => Some(kind),
-                };
-                out.extend(callout.map(|kind| Row::text(format!("> [!{kind}]"))));
-                out.extend(inside.map(|row| Row::text(format!("> {}", row.text))));
-                // Una riga di prosa attaccata continuerebbe la citazione.
-                if rows.peek().is_some() {
-                    out.push(Row::text(""));
-                }
-            }
+        let callout = match kind.as_str() {
+            "quote" => None,
+            "pinned" => Some("note"),
+            kind => Some(kind),
+        };
+        out.extend(callout.map(|kind| Row::text(format!("> [!{kind}]"))));
+        out.extend(inside.map(|row| Row::text(format!("> {}", row.text))));
+        // Una riga di prosa attaccata continuerebbe la citazione.
+        if rows.peek().is_some() {
+            out.push(Row::text(""));
         }
         open = None;
     }

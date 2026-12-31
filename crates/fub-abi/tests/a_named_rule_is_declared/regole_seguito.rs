@@ -909,7 +909,7 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-importers/src/outline.rs::containers",
+            "crates/fub-importers/src/outline.rs::org_mark",
             (
                 Family::AsciiCase,
                 "riconosce `#+BEGIN_` e `#+END_` di Logseq e abbassa il nome del riquadro (`NOTE`, \

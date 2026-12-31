@@ -221,6 +221,16 @@ fn i_compiti_di_logseq_tengono_stato_e_date() {
             "#+BEGIN_QUOTE\nparole\naltre\n#+END_QUOTE",
             "- > parole\n  > altre",
         ),
+        // Il codice resta com'è, anche dove somiglia alla sintassi di Logseq.
+        (
+            "ecco\n#+BEGIN_SRC bash\n[[ -f x ]] && echo ^^a^^\n---\nSCHEDULED: <2024-01-02 Tue>\n#+END_SRC\ndopo",
+            "- ecco\n  ```bash\n  [[ -f x ]] && echo ^^a^^\n  ---\n  SCHEDULED: <2024-01-02 Tue>\n  ```\n  dopo",
+        ),
+        (
+            "#+BEGIN_EXAMPLE\n```\ndentro\n```\n#+END_EXAMPLE",
+            "- ````\n  ```\n  dentro\n  ```\n  ````",
+        ),
+        ("#+BEGIN_SRC\nmai chiuso", "- #+BEGIN_SRC  \n  mai chiuso"),
         (
             "#+BEGIN_WARNING\nattento\n#+END_WARNING",
             "- > [!warning]\n  > attento",
