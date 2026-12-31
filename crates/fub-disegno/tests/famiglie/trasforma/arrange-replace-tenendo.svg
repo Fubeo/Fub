@@ -2,9 +2,9 @@
   <rect id="fub-paper" fub:role="paper" x="0" y="0" width="400" height="300" fill="#ffffff"/>
   <g id="l1a2b3c4d" fub:layer="Livello 1">
     <rect id="oa1a1a1a1" x="20" y="20" width="40" height="30" fill="#000000"/>
-    <path id="ofsssg4mo" d="M15 10 L65 10 L65 60 L15 60 Z" fill="#800080"/>
+    <rect id="ofsssg4mo" x="15" y="10" width="50" height="50" fill="#800080"/>
     <rect id="ob2b2b2b2" x="200" y="40" width="60" height="20" fill="#ff0000"/>
-    <path id="opif6cpgc" d="M205 25 L255 25 L255 75 L205 75 Z" fill="#800080"/>
+    <rect id="opif6cpgc" x="205" y="25" width="50" height="50" fill="#800080"/>
     <rect id="oc3c3c3c3" x="120" y="100" width="30" height="60" fill="#00aa00"/>
     <rect id="od4d4d4d4" x="100" y="30" width="50" height="40" fill="#0000ff"/>
     <rect id="oe5e5e5e5" x="300" y="200" width="50" height="50" fill="#ff8800"/>

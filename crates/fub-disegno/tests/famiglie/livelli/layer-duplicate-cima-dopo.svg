@@ -7,6 +7,6 @@
     <rect id="ob2b2b2b2" x="220" y="100" width="60" height="50" fill="#0000ff"/>
   </g>
   <g id="l00000000" fub:layer="Livello 2 copia">
-    <path id="o00000001" d="M220 100 L280 100 L280 150 L220 150 Z" fill="#0000ff"/>
+    <rect id="o00000001" x="220" y="100" width="60" height="50" fill="#0000ff"/>
   </g>
 </svg>
