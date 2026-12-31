@@ -15,7 +15,7 @@ import { drawingCreateSpec } from "../host/fake";
 import { allCommands, registerCommandForm, resetCommandForms, type CommandEntry } from "./commands";
 import { state } from "../state/store";
 import { commitFields, fieldsHold } from "../state/open-fields";
-import { closeCommandPalette, deliverOutcome, DOCUMENT_ASK_DELAY_MS, openCommandPalette, startCommand } from "./palette";
+import { closeCommandPalette, deliverOutcome, DOCUMENT_ASK_DELAY_MS, openCommandPalette, openSlashPalette, startCommand } from "./palette";
 
 function command(id: string, title: string): CommandSpec {
   return {
@@ -367,6 +367,27 @@ describe("combobox della palette", () => {
 
     expect(document.getElementById("command-palette")).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe("la scatola accanto al cursore", () => {
+  it("dice quanto posto ha dal suo lato, e non lo lascia alla palette seguente", async () => {
+    const slash = { ...command("cmd.slash", "Slash"), surfaces: ["slash" as const] };
+    fake.listCommands.mockResolvedValue([slash]);
+    fake.settings.mockResolvedValue([]);
+    const owner = document.createElement("div");
+    document.body.append(owner);
+    const open = (top: number) =>
+      openSlashPalette(owner, "", () => true, { ...host, publishContext: async () => {} }, undefined, {
+        left: 100, right: 101, top, bottom: top + 20,
+      });
+    const box = () => document.querySelector<HTMLElement>("#command-palette .palette-box")!;
+    await open(100);
+    expect(box().style.getPropertyValue("--caret-room")).toBe(`${window.innerHeight - 126 - 6}px`);
+    await open(window.innerHeight - 40);
+    expect(box().style.getPropertyValue("--caret-room")).toBe(`${window.innerHeight - 40 - 6 - 6}px`);
+    await openPalette();
+    expect(box().style.getPropertyValue("--caret-room")).toBe("");
   });
 });
 

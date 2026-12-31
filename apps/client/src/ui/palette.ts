@@ -765,6 +765,10 @@ export function slashPlace(
 function placeAtCaret(box: HTMLElement, anchor: SelectionBox): void {
   const at = slashPlace(anchor, { width: window.innerWidth, height: window.innerHeight });
   box.style.left = `${at.left}px`;
+  // Il posto che c'è davvero da quel lato: un modulo, più alto dell'elenco, lo
+  // usa per non tagliare i suoi pulsanti.
+  const room = at.above ? at.top - SLASH_GAP : window.innerHeight - at.top - SLASH_GAP;
+  box.style.setProperty("--caret-room", `${Math.max(0, Math.round(room))}px`);
   // Sopra la riga la scatola cresce verso l'alto: il suo bordo basso sta al
   // cursore, qualunque sia l'altezza dell'elenco. Si ancora con `bottom` e non
   // con una traslazione, che l'animazione d'ingresso sovrascriverebbe.
@@ -866,7 +870,7 @@ function openOverlay(closePrevious = true): HTMLElement {
   // aveva ancorato al cursore non deve restargli addosso.
   overlay.removeAttribute("data-anchor");
   const stale = overlay.querySelector<HTMLElement>(".palette-box");
-  for (const property of ["left", "top", "bottom"]) stale?.style.removeProperty(property);
+  for (const property of ["left", "top", "bottom", "--caret-room"]) stale?.style.removeProperty(property);
   enterSurface(overlay);
   // Dopo l'inserimento nel documento: `intrappolaFuoco` mette a fuoco il primo
   // elemento, e un elemento fuori dal documento non lo può prendere.
