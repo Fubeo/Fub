@@ -224,9 +224,11 @@ export interface SurfaceBuffer {
    * Records the held-back text now, as the end of its pause would. A surface
    * whose record reaches the document through an asynchronous step (a grid
    * cell confirmed by its provider) returns the promise of that step: the
-   * session waits for it before it saves, reads the disk or closes.
+   * session waits for it before it saves, reads the disk or closes. With
+   * `keepOpen` the person is still writing (a save, a changed file): a surface
+   * that can leaves the field open.
    */
-  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
+  commitPending?(keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome>;
   /**
    * Calls `listener` each time the held-back text changes, with whether some
    * is left. The call does no other work: the session asks `pendingText` only

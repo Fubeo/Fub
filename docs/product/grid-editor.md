@@ -237,7 +237,9 @@ WIT](../reference/abi-and-wit.md).
 
 Il salvataggio automatico scrive le celle confermate e lascia aperta, col
 fuoco, la cella in cui si sta scrivendo: si scrive quando la si conferma (o
-quando si chiude il foglio). Fino ad allora un valore entra nella copia di
+quando si chiude il foglio). Ctrl+S, e un file cambiato da fuori, ne registrano
+subito il testo e la lasciano aperta, così ciò che si scrive dopo lo continua
+(`_recordOpen`); una casella di testo invece si chiude. Fino ad allora un valore entra nella copia di
 recupero; una formula, o una cella battuta dopo un comando, no: la copia tiene
 ciò che era già confermato. Una formula entra anche in una cartella che l'innesto ha segnato da
 ricalcolare all'apertura (`fullCalcOnLoad`): la riscrittura tiene il segno.

@@ -595,7 +595,7 @@ function registrationOf(surface: EditorSurface): DocumentSurface {
     // Il testo che la superficie tiene ancora (una scheda prima della pausa):
     // la sessione lo mette in bozza e lo fa registrare prima di leggere il buffer.
     pendingText: buffer?.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
-    commitPending: buffer?.commitPending ? () => commitBuffer(buffer) : undefined,
+    commitPending: buffer?.commitPending ? (keepOpen) => commitBuffer(buffer, keepOpen) : undefined,
     watchPending: buffer?.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
     inFlight: buffer?.inFlight,
   };

@@ -37,8 +37,9 @@ export interface DocumentSurface {
   /// superficie ne dà la promessa, e la sessione la aspetta prima di
   /// salvare, leggere il disco o chiudersi (`settled`). Rifiuta se il testo non
   /// entra; `"nothing"` se alla fine non c'era niente da scrivere, o se la
-  /// sessione ha già tutto.
-  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
+  /// sessione ha già tutto. `keepOpen`: chi salva o rilegge il disco mentre si
+  /// scrive; il campo aperto resta aperto, se la superficie sa farlo.
+  commitPending?(keepOpen?: boolean): CommitOutcome | Promise<CommitOutcome>;
   /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta, e
   /// subito se all'iscrizione ce n'è già: una superficie messa da parte torna
   /// con ciò che non è entrato.
