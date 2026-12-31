@@ -22,6 +22,12 @@ use crate::receipts;
 pub const MAX_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
 /// Largest single archive entry after inflation.
 pub const MAX_ENTRY_BYTES: u64 = 32 * 1024 * 1024;
+/// The text without the byte order mark some Windows programs put first: it is
+/// not content, and parsers would take it for the first name or refuse it.
+pub(crate) fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
 /// Largest total inflation of one archive (zip-bomb ceiling).
 pub const MAX_TOTAL_UNCOMPRESSED: u64 = 256 * 1024 * 1024;
 /// Most entries accepted from one archive.

@@ -160,6 +160,11 @@ diventano pagine, database, date e proprietà:
 
 ### Le colonne di un CSV
 
+Il separatore (virgola, punto e virgola, tabulazione o `|`) si riconosce da
+solo, senza farsi ingannare da quelli dentro le virgolette; se la prima riga è
+il `sep=;` di Excel, vale quello. Il file è in UTF-8, anche con il segno
+iniziale che Excel scrive in «CSV UTF-8»; un'altra codifica si rifiuta.
+
 In ogni CSV, anche fuori da Notion, una colonna con spazi o accenti nel nome
 («Stato di lettura», «Città») è una proprietà come le altre; solo le celle
 lunghe o su più righe vanno nel corpo. Il nome resta intero e si rilegge

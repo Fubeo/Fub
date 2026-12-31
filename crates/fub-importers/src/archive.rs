@@ -437,8 +437,9 @@ impl ArchiveImport {
                 Ok(())
             }
             Route::Json(text) => {
-                let value: serde_json::Value = serde_json::from_str(&text)
-                    .map_err(|e| bad_args(format!("entry `{name}` is not JSON: {e}")))?;
+                let value: serde_json::Value =
+                    serde_json::from_str(crate::common::without_bom(&text))
+                        .map_err(|e| bad_args(format!("entry `{name}` is not JSON: {e}")))?;
                 let source_file = format!("{archive_name}:{name}");
                 let notes = crate::json_import::convert(&value, &source_file)?;
                 let destination = folder.clone();
