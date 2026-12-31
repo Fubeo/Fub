@@ -70,6 +70,7 @@ fn passing_values(
     alone.autofilter = Some(AutoFilter {
         range: column,
         criteria: vec![(0, criterion.clone())],
+        hidden_buttons: Vec::new(),
     });
     let mut copy = Workbook::new();
     copy.styles = workbook.styles.clone();

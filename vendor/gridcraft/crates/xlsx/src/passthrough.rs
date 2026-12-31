@@ -113,6 +113,9 @@ const WORKBOOK_PR_ATTRS: &[&str] = &[
     "refreshAllConnections",
     "defaultThemeVersion",
 ];
+/// Attributes of `<calcPr>` GridCraft does not model.
+const CALC_PR_ATTRS: &[&str] =
+    &["refMode", "calcCompleted", "calcOnSave", "concurrentCalc", "concurrentManualCount", "forceFullCalc"];
 /// Workbook elements GridCraft never reads, with their attributes (they have no children).
 const WORKBOOK_ELEMENTS: &[(&str, &[&str])] = &[
     ("webPublishing", &["css", "thicket", "longFileNames", "vml", "allowPng", "targetScreenSize", "dpi", "codePage", "characterSet"]),
@@ -569,6 +572,9 @@ impl KeptReader {
         if let Some(e) = wb_xml.child("workbookPr") {
             push_source(&mut p.sources, "workbookPr", String::new(), attrs_of(e, WORKBOOK_PR_ATTRS));
         }
+        if let Some(e) = wb_xml.child("calcPr") {
+            push_source(&mut p.sources, "calcPr", String::new(), attrs_of(e, CALC_PR_ATTRS));
+        }
         for (name, attrs) in WORKBOOK_ELEMENTS {
             if let Some(e) = wb_xml.child(name) {
                 push_source(&mut p.sources, name, String::new(), format!("<{name}{}/>", attrs_of(e, attrs)));
@@ -781,11 +787,43 @@ pub(crate) fn attrs_of(e: &xml::El, names: &[&str]) -> String {
     s
 }
 
+const SHEET_PROTECTION_ATTRS: &[&str] = &[
+    "password",
+    "algorithmName",
+    "hashValue",
+    "saltValue",
+    "spinCount",
+    "sheet",
+    "objects",
+    "scenarios",
+    "formatCells",
+    "formatColumns",
+    "formatRows",
+    "insertColumns",
+    "insertRows",
+    "insertHyperlinks",
+    "deleteColumns",
+    "deleteRows",
+    "selectLockedCells",
+    "sort",
+    "autoFilter",
+    "pivotTables",
+    "selectUnlockedCells",
+];
+
+/// A sort by colour or icon names a format by number, and the numbers change on writing: it is
+/// not kept.
+const SORT_ATTRS: &[&str] = &["columnSort", "caseSensitive", "sortMethod", "ref", "descending", "sortBy", "customList"];
+
 /// The source forms of a sheet part GridCraft does not model: attributes of the elements it
 /// writes, and elements it never reads. `sheet` is the sheet as read from `root`.
 pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
     let mut out = Vec::new();
     if let Some(e) = root.child("sheetPr") {
+        // The tint to all its digits, while the tab colour is the one read.
+        if let Some(t) = e.child("tabColor") {
+            push_source(&mut out, "tabColor", model_of(&sheet.tab_color), attrs_of(t, &["auto", "indexed", "rgb", "theme", "tint"]));
+        }
         push_source(&mut out, "sheetPr", String::new(), attrs_of(e, SHEET_PR_ATTRS));
         if let Some(o) = e.child("outlinePr") {
             push_source(&mut out, "outlinePr", String::new(), attrs_of(o, OUTLINE_PR_ATTRS));
@@ -796,10 +834,13 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
     }
     if let Some(e) = root.child("sheetFormatPr") {
         push_source(&mut out, "sheetFormatPr", String::new(), attrs_of(e, SHEET_FORMAT_PR_ATTRS));
+        let own_width = (sheet.default_col_width - gridcraft_model::DEFAULT_COL_WIDTH).abs() <= 0.01;
         let custom = if e.flag("customHeight", false) { "1" } else { "0" };
         push_source(&mut out, "sheetFormatPr.customHeight", model_of(&sheet.default_row_height), custom);
-        // A default width GridCraft does not take (`0`, with every column hidden by default).
-        if let Some(w) = e.attr("defaultColWidth").filter(|w| w.trim().parse::<f64>().is_ok_and(|v| crate::tables::col_width_to_px(v) <= 0.0)) {
+        // A default width GridCraft does not take (`0`, with every column hidden by default), or
+        // does not write because it is its own.
+        let unwritten = |w: &&str| w.trim().parse::<f64>().is_ok_and(|v| crate::tables::col_width_to_px(v) <= 0.0) || own_width;
+        if let Some(w) = e.attr("defaultColWidth").filter(unwritten) {
             push_source(&mut out, "sheetFormatPr.defaultColWidth", model_of(&sheet.default_col_width), w.trim());
         }
         // A default width the file derives from `baseColWidth`.
@@ -833,6 +874,32 @@ pub fn sheet_sources(root: &xml::El, sheet: &Sheet) -> Vec<PreservedSource> {
             && seen.insert(w)
         {
             push_source(&mut out, "width", model_of(&crate::tables::col_width_to_px(v)), w.trim());
+        }
+    }
+    if let Some(e) = root.child("sheetProtection").filter(|_| sheet.protection.is_some()) {
+        // What the file leaves open (objects, scenarios) and its password's older forms.
+        push_source(&mut out, "sheetProtection", model_of(&sheet.protection), attrs_of(e, SHEET_PROTECTION_ATTRS));
+    }
+    // The last sort of the filter and of the sheet, while the cells it names are where they were.
+    let sort = |e: &xml::El| {
+        let s = e.child("sortState")?;
+        xml::prefixed_xml(s, &[("sortState", ""), ("sortCondition", "")], SORT_ATTRS)
+    };
+    if let (Some(af), Some(x)) = (&sheet.autofilter, root.child("autoFilter").and_then(sort)) {
+        push_source(&mut out, "autoFilter.sortState", model_of(&af.range), x);
+    }
+    if let Some(x) = sort(root) {
+        push_source(&mut out, "sortState", model_of(&sheet.cells.used_range()), x);
+    }
+    if let Some(e) = root.child("printOptions") {
+        push_source(&mut out, "printOptions", String::new(), attrs_of(e, &["gridLinesSet"]));
+    }
+    // How far each page break reaches, and whether it is manual or a pivot table set it.
+    for tag in ["rowBreaks", "colBreaks"] {
+        for b in root.child(tag).into_iter().flat_map(|l| l.kids("brk")) {
+            if let Some(id) = b.attr_u32("id") {
+                push_source(&mut out, tag, id.to_string(), attrs_of(b, &["min", "max", "man", "pt"]));
+            }
         }
     }
     if let Some(e) = root.child("sheetCalcPr") {

@@ -302,7 +302,7 @@ impl CfCache {
                     }
                     None
                 }
-                CfRule::IconSet { set, thresholds, reverse, show_value } => {
+                CfRule::IconSet { set, thresholds, above, reverse, show_value } => {
                     if let Some(n) = v.as_f64() {
                         let k = icon_count(set);
                         // One threshold per icon, the first being the lower bound (as in the file);
@@ -317,7 +317,8 @@ impl CfCache {
                             }
                         };
                         let cuts: Vec<f64> = lower.iter().map(|t| threshold(wb, sheet, c, st, t)).collect();
-                        let mut idx = cuts.iter().filter(|cut| n >= **cut).count();
+                        let past = |(i, cut): &(usize, &f64)| if above.contains(&(i + 1)) { n > **cut } else { n >= **cut };
+                        let mut idx = cuts.iter().enumerate().filter(past).count();
                         if *reverse {
                             idx = k - 1 - idx.min(k - 1);
                         }

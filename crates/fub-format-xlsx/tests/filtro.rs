@@ -424,3 +424,42 @@ fn filter_state_conta_cio_che_si_e_appena_scritto() {
     let computed = read_filter(&mut provider, &session.instance, &revision, Some("B"));
     assert_eq!(texts(&computed), ["10", "14"]);
 }
+
+#[test]
+fn filter_state_con_un_filtro_per_data_spunta_i_giorni_che_passano() {
+    let date = |filtro: &str| {
+        let body = format!(
+            r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2" hidden="1"><c r="A2"><v>45397</v></c></row><row r="3"><c r="A3"><v>45427</v></c></row></sheetData><autoFilter ref="A1:A3"><filterColumn colId="0">{filtro}</filterColumn></autoFilter>"#
+        );
+        let pkg = Package {
+            sheets: vec![sheet("Dati", &body)],
+            ..Default::default()
+        };
+        let (mut provider, session) = open(&pkg.bytes(), &GridJournal::default());
+        let state = read_filter(
+            &mut provider,
+            &session.instance,
+            &session.revision,
+            Some("A"),
+        );
+        let values = state["column"]["values"]
+            .as_array()
+            .expect("values")
+            .clone();
+        values
+            .iter()
+            .map(|it| {
+                (
+                    it["text"].as_str().unwrap().to_string(),
+                    it["shown"].as_bool().unwrap(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    // 45397 è il 15 aprile 2024, 45427 il 15 maggio.
+    let attesi = vec![("45397".to_string(), false), ("45427".to_string(), true)];
+    let mese =
+        r#"<filters><dateGroupItem year="2024" month="5" dateTimeGrouping="month"/></filters>"#;
+    assert_eq!(date(mese), attesi);
+    assert_eq!(date(r#"<dynamicFilter type="M5"/>"#), attesi);
+}

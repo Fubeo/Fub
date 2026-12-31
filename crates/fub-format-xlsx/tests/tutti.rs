@@ -24,4 +24,5 @@ mod provider;
 mod rifiuti;
 mod righe_con_buchi;
 mod riquadri_letti;
+mod riscritture_ammesse;
 mod vassoio;

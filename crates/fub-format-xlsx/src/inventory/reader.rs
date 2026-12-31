@@ -299,6 +299,12 @@ pub(crate) fn inventory(bytes: &[u8]) -> Result<Inventory, InventoryError> {
             }
             "definedNames" => {
                 for name in kid.children("definedName") {
+                    // Il rettangolo dell'ultimo filtro: Excel lo riscrive da sé
+                    // dal filtro del foglio, contato lì, e lo lascia indietro
+                    // quando il filtro si toglie.
+                    if name.attr("name") == Some("_xlnm._FilterDatabase") {
+                        continue;
+                    }
                     let mut name = name.clone();
                     for (key, value) in &mut name.attrs {
                         if key == "localSheetId" {
