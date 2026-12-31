@@ -189,6 +189,35 @@ describe("una scrittura chiesta nella Base va fino in fondo o si dice (#484)", (
     } finally { close(); }
   });
 
+  it("un testo su più righe nella tabella si legge e basta: il campo ne butterebbe gli a capo", async () => {
+    const { host, notes, close } = mount("table");
+    try {
+      await vi.waitFor(() => expect(host.querySelectorAll('td[data-cell="1"] input').length).toBe(2));
+      notes[0]!.stato = "riga una\nriga due\n";
+      changed("Opere/Nebbia.md", "stato");
+      await vi.waitFor(() => expect(host.querySelectorAll('td[data-cell="1"] input').length).toBe(1));
+      expect(host.querySelector('tr[data-doc="Opere/Nebbia.md"] td[data-cell="1"]')?.textContent).toContain("riga una\nriga due");
+    } finally { close(); }
+  });
+
+  it("uscire dal nome di una colonna su più righe senza scrivere non la rinomina", async () => {
+    const { host, notes, invokeCommand, release, close } = mount("kanban");
+    try {
+      release();
+      notes[0]!.stato = "riga una\nriga due";
+      changed("Opere/Nebbia.md", "stato");
+      const column = () => [...host.querySelectorAll<HTMLElement>(".base-kanban-column")].find((each) => each.textContent?.includes("riga una"));
+      await vi.waitFor(() => expect(column()).toBeTruthy());
+      [...column()!.querySelectorAll("button")].find((each) => each.textContent === "Rinomina la colonna")!.click();
+      const input = host.querySelector<HTMLInputElement>('input[aria-label^="Rinomina"]')!;
+      expect(input).toBeTruthy();
+      input.dispatchEvent(new Event("blur"));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(invokeCommand).not.toHaveBeenCalledWith("note.property.set", expect.anything());
+      expect(notes[0]!.stato).toBe("riga una\nriga due");
+    } finally { close(); }
+  });
+
   it("la colonna rinominata nella Bacheca si scrive anche se la Base si chiude nel frattempo", async () => {
     notified.length = 0;
     const { host, notes, release, mutating, close } = mount("kanban");

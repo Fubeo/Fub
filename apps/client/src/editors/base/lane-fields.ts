@@ -80,6 +80,9 @@ export function laneFields(ports: LanePorts): LaneFields {
     rename(name, lane) {
       const input = document.createElement("input");
       input.value = name;
+      // Quello che il campo mostra: di un nome su più righe butta gli a capo, e
+      // uscire senza scrivere non deve rinominare la colonna.
+      const shown = input.value;
       input.setAttribute("aria-label", t("base.lane.rename_named", { name }));
       let finished = false;
       const finish = (): Written | null => {
@@ -87,7 +90,7 @@ export function laneFields(ports: LanePorts): LaneFields {
         finished = true;
         renaming = null;
         const next = input.value.trim();
-        if (!next || next === name) { ports.draw(); return null; }
+        if (!next || next === name || input.value === shown) { ports.draw(); return null; }
         if (lane.taken(next)) { ports.draw(); ports.say(t("base.lane.taken")); return null; }
         const write = lane.write(next);
         sending = write;
