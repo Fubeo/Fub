@@ -406,6 +406,7 @@ pub fn resolve_char(c: &mut CharProps, accept: bool) {
             link: c.link.take(),
             link_tooltip: c.link_tooltip.take(),
             link_history: c.link_history,
+            link_frame: c.link_frame.take(),
             ins: c.ins,
             del: c.del,
             ..ch.old.formatting()
