@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { KEY, openSession, waitForDriver } from "./driver.mjs";
+import { drag } from "./gesture.mjs";
 import { CORPUS, STILL_SCRIPT, clickSteady } from "./giro.mjs";
 import { spawnDriver, stopDriver } from "./processi.mjs";
 
@@ -27,6 +28,7 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const HOME = "\uE011";
 const END = "\uE010";
 const DELETE = "\uE017";
+const TAB = "\uE004";
 
 /// Le note delle prove, accanto alla copia di `CORPUS`.
 export const NOTES = {
@@ -39,10 +41,20 @@ export const NOTES = {
   "Prove/Elimina.md": "# Elimina\n",
   "Prove/Lunga.md": `# Lunga\n\n${Array.from({ length: 400 }, (_, i) => `Riga ${i}`).join("\n\n")}\n`,
   "Prove/Scala.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100mm\" height=\"80mm\" viewBox=\"0 0 100 80\"><defs><symbol id=\"s\" overflow=\"visible\"><rect width=\"20\" height=\"10\" fill=\"#8ac\" stroke=\"#234\"/></symbol></defs><use href=\"#s\" x=\"10\" y=\"10\"/><use href=\"#s\" x=\"50\" y=\"30\"/></svg>\n",
+  "Prove/Forme.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100mm\" height=\"80mm\" viewBox=\"0 0 100 80\"><!-- di un altro programma --><rect id=\"a\" x=\"10\" y=\"10\" width=\"20\" height=\"10\" fill=\"#88aacc\"/><rect id=\"b\" x=\"50\" y=\"30\" width=\"20\" height=\"10\" fill=\"#cc8844\"/></svg>\n",
+  "Prove/Piano.canvas": `${JSON.stringify({
+    nodes: [
+      { id: "uno", type: "text", x: 0, y: 0, width: 260, height: 120, text: "Prima scheda" },
+      { id: "due", type: "text", x: 420, y: 0, width: 260, height: 120, text: "Seconda scheda", color: "4", altro: { mio: true } },
+    ],
+    edges: [{ id: "filo", fromNode: "uno", fromSide: "right", toNode: "due", toSide: "left", label: "poi" }],
+  }, null, 2)}\n`,
   "Prove/Tavola.base": "# commento a mano\nfilters:\n  and:\n    - condition: {file: path, op: in_folder, value: Prove}\nviews:\n  - type: table # la vista\n    name: Tutte\n    order:\n      - file.name\n      - stato\n      - voti\n      - quando\n",
 };
 
 const WRITING = ".pane.focus .pane-editor .cm-content";
+const DRAWING = ".pane.focus .draw-editor .draw-surface";
+const BOARD = ".pane.focus .canvas-viewport";
 const treeRow = (path) => `li[role="treeitem"][data-path="${path}"] > .tree-row`;
 const paneName = (path) => `.ph-name[data-path="${path}"]`;
 const baseCell = (doc, column) => `.pane.focus .base-cell[data-column="${column}"] input[aria-label="${doc} ${column}"]`;
@@ -95,6 +107,13 @@ function hands(session, vault, out) {
       await until(`${path} aperto`, () => h.has(paneName(path)));
       await pause(800);
     },
+    focus: (css) => session.execute("document.querySelector(arguments[0]).focus();", [css]),
+    box: (css) => session.execute("const r = document.querySelector(arguments[0]).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };", [css]),
+    /// Preme il mouse in mezzo a `box`, `times` volte di fila.
+    press: (box, times = 1) => session.actions([{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
+      { type: "pointerMove", x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2), duration: 0, origin: "viewport" },
+      ...Array.from({ length: times }, () => [{ type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]).flat(),
+    ] }]),
     focusRow: (path) => session.execute("document.querySelector(arguments[0]).closest('li').focus();", [treeRow(path)]),
     async rename(path, name) {
       await until(`la riga di ${path}`, () => h.has(treeRow(path)));
@@ -278,6 +297,60 @@ export const GESTURES = [
       await pause(800);
       if (!h.bytes(path).equals(before)) throw new Error(`${path} è cambiato`);
     }
+  } },
+  { id: "disegno-togli", name: "disegno: un oggetto tolto si salva, e «Annulla» lo rimette", async run(h) {
+    const path = "Prove/Forme.svg";
+    const shapes = () => h.text(path).match(/<rect\b/g)?.length ?? 0;
+    await h.open(path);
+    // Un SVG di un altro programma: Modifica lo dice, e il pulsante lo adotta.
+    await h.session.keys(`${KEY.control}e`);
+    await until("il pulsante che adotta", () => h.has(".pane.focus .vector-notice-action:not([hidden])"));
+    await h.session.click(".pane.focus .vector-notice-action");
+    await until("la tela", () => h.box(DRAWING).then((box) => box.width > 0));
+    await h.press(await h.box(`${DRAWING} [data-scene-id="a"]`));
+    await pause(500);
+    await h.session.keys(DELETE);
+    await until("un rettangolo in meno sul disco", () => shapes() === 1);
+    wants(h.text(path), 'width="100mm"', 'viewBox="0 0 100 80"', "<!-- di un altro programma -->");
+    await h.session.keys(`${KEY.control}z`);
+    await until("il rettangolo di nuovo sul disco", () => shapes() === 2);
+  } },
+  { id: "disegno-rettangolo", name: "disegno: un rettangolo tirato col mouse si salva", needs: "disegno-togli", async run(h) {
+    const path = "Prove/Forme.svg";
+    const before = h.text(path).match(/<(rect|path)\b/g).length;
+    await h.focus(DRAWING);
+    await h.session.keys("m");
+    const box = await h.box(DRAWING);
+    // A sinistra del foglio: in mezzo c'è la barra della forma scelta.
+    await h.session.actions(drag({ x: Math.round(box.x + 50), y: Math.round(box.y + box.height / 2), dx: 90, dy: 60, ms: 300 }));
+    await until("una forma in più sul disco", () => h.text(path).match(/<(rect|path)\b/g).length > before);
+    await h.closeTab(path);
+  } },
+  { id: "lavagna-scrivi", name: "lavagna: il testo di una scheda si salva, il resto resta", async run(h) {
+    const path = "Prove/Piano.canvas";
+    const before = JSON.parse(h.text(path));
+    await h.open(path);
+    await h.focus(BOARD);
+    await h.session.keys(TAB);
+    await h.session.keys(KEY.enter);
+    await until("la scheda che si scrive", () => h.has(`${BOARD} .cm-content, ${BOARD} textarea`));
+    await h.session.keys(" con altre parole");
+    await h.session.keys(KEY.escape);
+    await h.disk(path, "Prima scheda con altre parole");
+    const after = JSON.parse(h.text(path));
+    before.nodes[0].text = "Prima scheda con altre parole";
+    // La scheda può crescere col testo: conta che il resto sia quello di prima.
+    before.nodes[0].height = after.nodes[0].height;
+    if (JSON.stringify(after) !== JSON.stringify(before)) throw new Error(`è cambiato altro: ${JSON.stringify(after)}`);
+  } },
+  { id: "lavagna-nuova", name: "lavagna: il doppio clic nel vuoto fa nascere una scheda", needs: "lavagna-scrivi", async run(h) {
+    const path = "Prove/Piano.canvas";
+    const box = await h.box(BOARD);
+    await h.press({ ...box, y: box.y + box.height / 4 }, 2);
+    await until("la scheda nuova che si scrive", () => h.has(`${BOARD} .cm-content, ${BOARD} textarea`));
+    await h.session.keys("Nata qui");
+    await h.closeTab(path);
+    await h.disk(path, "Nata qui", "Seconda scheda", '"filo"');
   } },
   { id: "riapri", name: "scheda chiusa: si riapre", async run(h) {
     await h.open("Prove/Gamma.md");
