@@ -41,16 +41,6 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-features/src/outline.rs::build_footnotes_view",
-            (
-                Family::ContextualCase,
-                "riconcilia definizioni e riferimenti di footnote piegando le etichette in \
-                 full-Unicode: un'etichetta è testo dell'autore e due grafie dello stesso nome \
-                 devono incontrarsi. Diverge da `canonical_anchor` perché qui l'identità è locale \
-                 al documento e non passa da nessuna chiave di risoluzione.",
-            ),
-        ),
-        (
             "crates/fub-features/src/properties.rs::global_tree",
             (
                 Family::ContextualCase,
