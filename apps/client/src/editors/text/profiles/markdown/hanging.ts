@@ -18,11 +18,10 @@
 // numero (`--file-depth`) e quanto è largo ciò che precede il testo, e la pelle
 // mette le righe al loro posto.
 import { syntaxTree } from "@codemirror/language";
-import type { SyntaxNode } from "@lezer/common";
 import { type ChangeSet, type Extension, type Range, StateEffect } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { openLifetime } from "../../../../ui/lifetime";
-import { BOX, insideCard } from "./card-rows";
+import { BOX, insideCard, listDepth } from "./card-rows";
 
 /// I blocchi che possono contenere voci: negli altri (paragrafi, titoli,
 /// codice, tabelle) non si scende, e le loro parti in riga non si guardano.
@@ -55,7 +54,10 @@ export function listPrefixes(view: EditorView): Prefix[] {
       while (index < visible.length && visible[index]!.to <= line.from) index++;
       if (index === visible.length || visible[index]!.from > line.from) return;
       let end = mark.to;
-      const paragraph = node.node.getChild("Paragraph") ?? node.node.getChild("Task");
+      // Il testo della voce è il primo dei due: dopo un compito può venire un
+      // altro paragrafo.
+      const [plain, boxedText] = [node.node.getChild("Paragraph"), node.node.getChild("Task")];
+      const paragraph = plain && boxedText ? (plain.from < boxedText.from ? plain : boxedText) : plain ?? boxedText;
       const task = paragraph?.getChild("Task")?.getChild("TaskMarker") ?? paragraph?.getChild("TaskMarker");
       if (task && doc.lineAt(task.from).number === line.number) end = task.to;
       // La scheda letta disegna la casella con qualunque segno (`[/]`), che per la
@@ -95,13 +97,6 @@ export function listPrefixes(view: EditorView): Prefix[] {
 /// rientro scritto. `depth`: quante liste contengono la voce; `task`: la riga
 /// d'apertura ha la casella.
 type Prefix = { line: number; end: number; of?: number; depth: number; task?: boolean };
-
-/// Quante liste contengono la voce `item`, la sua compresa.
-function listDepth(item: SyntaxNode): number {
-  let depth = 0;
-  for (let up = item.parent; up; up = up.parent) if (up.name === "BulletList" || up.name === "OrderedList") depth++;
-  return depth;
-}
 
 /// Le larghezze misurate valgono ancora dopo `changes` (già portate sulle
 /// posizioni nuove): ogni voce visibile ne ha una e nessuna modifica cade fra

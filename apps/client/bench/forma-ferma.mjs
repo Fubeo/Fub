@@ -3,8 +3,9 @@
 // della lavagna. Per le note c'è `cursore-fermo.mjs`. Le celle di una Base sono
 // già campi, e non aprono niente; il titolo di una scheda mostra il suo `#`
 // quando il cursore ci arriva, come nelle note, e qui si prova il paragrafo.
-// «lavagna righe» apre una scheda con elenchi, compiti e una citazione, e guarda
-// ogni parola invece della prima.
+// I casi di `SCHEDE` aprono una scheda con elenchi, compiti e citazioni, una con
+// blocchi di codice e una che mostra una nota coi compiti, e guardano ogni parola
+// invece della prima.
 //
 //     npm run bench:forma                          # tutti, a 1280 e a 700 px
 //     node bench/forma-ferma.mjs --only=foglio     # quelli col nome che comincia così (più d'uno con le virgole)
@@ -162,45 +163,88 @@ async function prova(page, base, caso, larga) {
   return { nome: caso.nome, difetti, numeri };
 }
 
-/// Una scheda con ogni specie di riga che ha un rientro o una distanza sua. Il
-/// cursore entra nella prima riga, che non ha segni: le altre non hanno ragione
-/// di muoversi. Le parole sono tutte diverse: ognuna si ritrova dal suo nome.
+/// Le schede guardate parola per parola, ognuna con le specie di riga che hanno
+/// un rientro o una distanza loro. Il cursore entra nella prima riga, che non ha
+/// segni: le altre non hanno ragione di muoversi. Le parole sono tutte diverse:
+/// ognuna si ritrova dal suo nome.
 const RIGHE = [
   "capo", "a capo semplice", "- voce lunga che non sta tutta sulla riga della scheda e scende", "- altra", "  - dentro", "    1. fondo", "",
   "9. nove", "10. dieci", "", "- [ ] compito che prende anche lui due righe intere, forse tre", "- [x] fatto", "", "- [ ] staccato", "",
   "> citata", "> seguente", ">", "> - elencata", "> - ultima", "", "fine",
 ].join("\n");
 
+const CODICE = [
+  "capo", "", "```js", "const primo = 1;", "", "  rientrata();", "lunghissima(argomento, secondo, terzo, quarto);", "```", "", "dopo il codice un paragrafo che scende sulla riga successiva",
+  "```", "attaccato", "```", "sotto", "", "- voce", "", "  ```", "  annidato", "  ```", "", "- altra", "", "> ```", "> citato", "> ```", "",
+  "    quattro spazi", "    ancora", "", "# Titolo", "", "~~~", "tilde", "~~~", "", "fine",
+].join("\n");
+
+const COMPITI = [
+  "capo", "", "- [ ] compito che prende anche lui due righe intere, forse tre", "- [x] fatto", "  - [ ] dentro", "  - puntata", "- [/] mezzo", "",
+  "- [ ] staccato", "", "  secondo paragrafo", "", "fine",
+].join("\n");
+/// Le voci di `COMPITI` come le dà il kernel (`Block::List` in
+/// `crates/fub-format-markdown/src/render.rs`): la casella, poi il paragrafo.
+const compito = (segno, testo, dopo = "") => `<li class="task" data-task="${segno}"><input type="checkbox" disabled${segno === "x" ? " checked" : ""}><p>${testo}</p>${dopo}</li>`;
+const COMPITI_RESI = `<p>capo</p><ul>${compito("", "compito che prende anche lui due righe intere, forse tre")}${
+  compito("x", "fatto", `<ul>${compito("", "dentro")}<li><p>puntata</p></li></ul>`)}${compito("/", "mezzo")}${
+  compito("", "staccato", "<p>secondo paragrafo</p>")}</ul><p>fine</p>`;
+
+/// `nota`: la scheda mostra una nota, con questa resa del kernel, invece di
+/// portare il testo nella lavagna. `clic` è la parola su cui si apre.
+const SCHEDE = [
+  { nome: "lavagna righe", testo: RIGHE, pronta: "li" },
+  { nome: "lavagna codice", testo: CODICE, pronta: "pre" },
+  { nome: "lavagna codice dentro", testo: CODICE, pronta: "pre", clic: "primo" },
+  { nome: "lavagna codice stretta", testo: CODICE, pronta: "pre", width: 180 },
+  { nome: "lavagna nota", testo: COMPITI, pronta: "li.task", nota: COMPITI_RESI },
+  { nome: "lavagna nota stretta", testo: COMPITI, pronta: "li.task", nota: COMPITI_RESI, width: 180 },
+];
+const LETTA = ".pane.focus :is(.canvas-markdown, .canvas-card-note-content)";
+const APERTA = ".pane.focus .canvas-card-note:not([hidden]) .cm-content";
+
 /// Dove comincia ogni parola della scheda, letta o aperta.
 function parole(page) {
-  return page.evaluate(() => {
-    const radice = document.querySelector(".pane.focus .canvas-text-live:not([hidden]) .cm-content") ?? document.querySelector(".pane.focus .canvas-markdown");
+  return page.evaluate(([letta, aperta]) => {
+    const radice = document.querySelector(aperta) ?? document.querySelector(letta);
     const giro = document.createTreeWalker(radice, NodeFilter.SHOW_TEXT);
     const viste = {};
-    while (giro.nextNode()) for (const m of giro.currentNode.data.matchAll(/\p{L}{4,}/gu)) {
+    while (giro.nextNode()) if (!giro.currentNode.parentElement.closest("button")) for (const m of giro.currentNode.data.matchAll(/\p{L}{4,}/gu)) {
       const r = document.createRange();
       r.setStart(giro.currentNode, m.index); r.setEnd(giro.currentNode, m.index + m[0].length);
       const b = r.getClientRects()[0];
       if (b) viste[m[0]] ??= { x: b.left, y: (b.top + b.bottom) / 2 };
     }
     return viste;
-  });
+  }, [LETTA, APERTA]);
 }
 
-async function provaRighe(page, base, larga) {
-  const nome = "lavagna righe";
-  const tela = JSON.stringify({ nodes: [{ id: "righe", type: "text", x: 0, y: 0, width: 300, height: 640, text: RIGHE }], edges: [] });
+async function provaRighe(page, base, { nome, testo, pronta, nota, clic = "capo", width = 300 }, larga) {
+  const scheda = nota === undefined ? { type: "text", text: testo } : { type: "file", file: "Compiti.md" };
+  const tela = JSON.stringify({ nodes: [{ id: "righe", x: 0, y: 0, width, height: 640, ...scheda }], edges: [] });
   await apriNota(page, base, luce, { query: LAVAGNA.query, finestra: { width: larga, height: 1000 }, scena: async (p) => {
-    await p.evaluate((testo) => window.bench.writeFromOutside("Lavagne/Statistica.canvas", testo), tela);
+    await p.evaluate(async ({ tela, testo, nota }) => {
+      if (nota !== undefined) {
+        const { api } = await import("/bench/fake-ipc.ts");
+        const chiedi = api.queryIndex;
+        api.queryIndex = (domanda, ...resto) => domanda.kind === "render_embed" && domanda.page === "Compiti.md"
+          ? Promise.resolve({ kind: "render_embed", value: { doc_id: "Compiti.md", html: nota, parts: [] } })
+          : chiedi(domanda, ...resto);
+        window.bench.writeFromOutside("Compiti.md", testo);
+      }
+      window.bench.writeFromOutside("Lavagne/Statistica.canvas", tela);
+    }, { tela, testo, nota });
     await openBoard(p, "Lavagne/Statistica.canvas");
-    await p.waitForSelector(".pane.focus .canvas-markdown li");
+    await p.waitForSelector(`${LETTA} ${pronta}`);
   } });
   await fotogrammi(page, 20);
+  const foto = `${larga}-${luce}-${nome.replaceAll(" ", "-")}`;
+  await page.screenshot({ path: join(cartella, `${foto}-letta.png`) });
   const prima = await parole(page);
-  await page.mouse.dblclick(prima.capo.x + 6, prima.capo.y);
-  await page.waitForSelector(".pane.focus .canvas-text-live:not([hidden]) .cm-content");
+  await page.mouse.dblclick(prima[clic].x + 6, prima[clic].y);
+  await page.waitForSelector(APERTA);
   await fotogrammi(page, 30);
-  await page.screenshot({ path: join(cartella, `${larga}-lavagna-righe.png`) });
+  await page.screenshot({ path: join(cartella, `${foto}.png`) });
   const dopo = await parole(page);
   const difetti = [];
   for (const [parola, da] of Object.entries(prima)) {
@@ -217,9 +261,9 @@ const referto = [];
 try {
   for (const larga of larghe) {
     const page = await openPage(palco.browser, luce, { clock: false });
-    for (const caso of [...CASI, { nome: "lavagna righe" }]) {
+    for (const caso of [...CASI, ...SCHEDE]) {
       if (solo && !solo.some((s) => caso.nome.startsWith(s))) continue;
-      const esito = await (caso.partenza ? prova(page, palco.base, caso, larga) : provaRighe(page, palco.base, larga))
+      const esito = await (caso.partenza ? prova(page, palco.base, caso, larga) : provaRighe(page, palco.base, caso, larga))
         .catch((e) => ({ nome: caso.nome, difetti: [`il gesto è fallito: ${String(e).slice(0, 200)}`] }));
       referto.push({ larga, ...esito });
       console.log(`${esito.difetti.length === 0 ? "ok  " : "ROSSO"} ${larga} ${esito.nome}  ${JSON.stringify(esito.numeri ?? {})}`);
